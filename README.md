@@ -48,7 +48,7 @@ You need [Rust](https://rustup.rs) (stable) and the art.
 booster packs, sigils, the field, music and sounds) isn't in this
 repository: it belongs to Konami and others, not to this project. The game
 draws each card's face from its artwork as it's shown. Download
-`ygo-rogue-linux.tar.gz` from the releases and copy the `assets/` folder
+`ygo-rogue.zip` from the releases and copy the `assets/` folder
 inside it into the repository's root, which fills in `assets/img/`,
 `assets/sound/` and `assets/textures/`. The game runs without it, but you
 won't see much.
@@ -63,17 +63,17 @@ Run it from the repository root: the game reads its cards, art, sounds
 and Rogue Mode data from `assets/`, and keeps saves in `saves/` and duel
 logs in `logs/`.
 
-To make the release, one file for Linux:
+To make the release, one file for Windows and Linux (run it on Windows):
 
 ```sh
 python tools/release.py
 ```
 
-It builds the game without any path from your machine in it (your user
-name included) and packs it with `run.sh` and its assets into
-`dist/ygo-rogue-linux.tar.gz`. On Windows it builds in WSL, whose Ubuntu
-needs Rust and the game's build libraries (see `tools/release.py`).
-Players unpack it and start `run.sh`.
+It builds the game for Windows, and for Linux in WSL (whose Ubuntu needs
+Rust and the game's build libraries: see `tools/release.py`), without any
+path from your machine in either (your user name included), and packs both
+with their assets into `dist/ygo-rogue.zip`. Players unzip it and start
+`YGO Rogue.exe` on Windows, `run.sh` on Linux.
 
 Optional features of the game (`-p duel_ui --features ...`):
 
