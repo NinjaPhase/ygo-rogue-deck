@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mock</title>
+<link rel="stylesheet" href="base.css">
+<script src="data.js"></script>
+<script src="screens.js"></script>
+<script src="prompts.js"></script>
+<link rel="stylesheet" href="prompts.css">
+<script src="curses.js"></script>
+<link rel="stylesheet" href="curses.css">
+<script src="counters.js"></script>
+<link rel="stylesheet" href="counters.css">
+<script>
+  // mock.html?theme=<t>&screen=<s>[&freeze=<ms>]
+  // freeze pauses every animation at that time (for screenshots/storyboards).
+  window.Q = new URLSearchParams(location.search);
+  window.THEME = Q.get('theme') || 'cyberse';
+  window.SCREEN = Q.get('screen') || 'title';
+  window.THEME_HOOKS = {};
+  document.write(`<link rel="stylesheet" href="themes/${THEME}.css">`);
+  document.write(`<script src="themes/${THEME}.js" onerror="void 0"><\/script>`);
+</script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+  document.body.className = `theme-${THEME}`;
+  const make = (THEME_HOOKS.screens && THEME_HOOKS.screens[SCREEN]) || SCREENS[SCREEN];
+  app.innerHTML = make ? make() : `<p style="color:#fff">No screen ${SCREEN}</p>`;
+  if (THEME_HOOKS.decorate) THEME_HOOKS.decorate(SCREEN, app);
+
+  const freeze = Q.get('freeze');
+  const imgs = [...document.images].map(i => i.complete ? null : new Promise(r => { i.onload = i.onerror = r; }));
+  Promise.all([document.fonts.ready, ...imgs]).then(() => {
+    if (freeze !== null) {
+      for (const a of document.getAnimations()) { a.pause(); a.currentTime = +freeze; }
+    }
+    document.documentElement.dataset.ready = '1';
+  });
+  // Live view: R replays the screen's entrance.
+  addEventListener('keydown', e => { if (e.key === 'r') location.reload(); });
+</script>
+</body>
+</html>

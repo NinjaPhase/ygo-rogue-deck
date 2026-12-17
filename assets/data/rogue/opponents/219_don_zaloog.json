@@ -1,0 +1,42 @@
+{
+  "id": "don_zaloog",
+  "name": "Don Zaloog",
+  "portrait": "DonZaloog.png",
+  "theme": "Don Zaloog leads this deck, backed by Dark Scorpion - Meanae the Thorn and The A. Forces.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 219},
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (Xaddgx, Discord cpu-decks forum \"Dark Scorpions\"; CPU deck review 2026-12-14); Tier 3: dark-scorpions (40+0), deck sim 94.0% T1 / 85.9% T2 / 59.5% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: submitted/user cutout",
+      "main": [
+        {"id": 76922029, "count": 2, "name": "Don Zaloog"},
+        {"id": 68191243, "count": 1, "name": "Mustering of the Dark Scorpions"},
+        {"id": 61587183, "count": 1, "name": "Dark Scorpion - Chick the Yellow"},
+        {"id": 6967870, "count": 1, "name": "Dark Scorpion - Cliff the Trap Remover"},
+        {"id": 74153887, "count": 3, "name": "Dark Scorpion - Meanae the Thorn"},
+        {"id": 48768179, "count": 1, "name": "Dark Scorpion - Gorg the Strong"},
+        {"id": 32807846, "count": 2, "name": "Reinforcement of the Army"},
+        {"id": 403847, "count": 2, "name": "The A. Forces"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 34124316, "count": 1, "name": "Cyber Jar"},
+        {"id": 40619825, "count": 1, "name": "Axe of Despair"},
+        {"id": 83746708, "count": 1, "name": "Mage Power"},
+        {"id": 56747793, "count": 1, "name": "United We Stand"},
+        {"id": 53582587, "count": 2, "name": "Torrential Tribute"},
+        {"id": 53129443, "count": 1, "name": "Dark Hole"},
+        {"id": 2460565, "count": 2, "name": "Marauding Captain"},
+        {"id": 44095762, "count": 1, "name": "Mirror Force"},
+        {"id": 85602018, "count": 3, "name": "Last Will"},
+        {"id": 74131780, "count": 1, "name": "Exiled Force"},
+        {"id": 10375182, "count": 2, "name": "Command Knight"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 18144506, "count": 1, "name": "Harpie's Feather Duster"},
+        {"id": 59546797, "count": 3, "name": "Juragedo"},
+        {"id": 55713623, "count": 3, "name": "Shrink"},
+        {"id": 57728570, "count": 2, "name": "Crush Card Virus"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "ultimate_baseball_kid",
+  "name": "Ultimate Baseball Kid",
+  "portrait": "UltimateBaseballKid.png",
+  "theme": "Ultimate Baseball Kid leads this deck, backed by DNA Transplant and Gravity Bind.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 225},
+  "stall": [3],
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (Xaddgx, Discord cpu-decks forum \"Ultimate Baseball Kid\"; CPU deck review 2026-12-14); Tier 2: ultimate-baseball-kid (40+0), deck sim 71.1% T1 / 59.0% T2 / 36.7% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: submitted/user cutout Moved up a tier (user, 2026-12-15: \"bistro butcher should be T2 and baseball kid T3\").",
+      "main": [
+        {"id": 67934141, "count": 3, "name": "Ultimate Baseball Kid"},
+        {"id": 56769674, "count": 3, "name": "DNA Transplant"},
+        {"id": 85742772, "count": 3, "name": "Gravity Bind"},
+        {"id": 3136426, "count": 3, "name": "Level Limit - Area B"},
+        {"id": 32807846, "count": 2, "name": "Reinforcement of the Army"},
+        {"id": 70368879, "count": 1, "name": "Upstart Goblin"},
+        {"id": 73628505, "count": 2, "name": "Terraforming"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 19384334, "count": 2, "name": "Molten Destruction"},
+        {"id": 60806437, "count": 3, "name": "UFO Turtle"},
+        {"id": 29843091, "count": 2, "name": "Ojama Trio"},
+        {"id": 95638658, "count": 2, "name": "Shooting Star Bow - Ceal"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 26202165, "count": 1, "name": "Sangan"},
+        {"id": 85602018, "count": 1, "name": "Last Will"},
+        {"id": 73915051, "count": 3, "name": "Scapegoat"},
+        {"id": 10375182, "count": 2, "name": "Command Knight"},
+        {"id": 48686504, "count": 3, "name": "Lonefire Blossom"},
+        {"id": 15341821, "count": 1, "name": "Dandylion"},
+        {"id": 39180960, "count": 1, "name": "Rigorous Reaver"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

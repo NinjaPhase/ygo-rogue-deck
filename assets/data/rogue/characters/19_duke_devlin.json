@@ -1,0 +1,53 @@
+{
+  "id": "duke_devlin",
+  "name": "Duke Devlin",
+  "portrait": "Duke.png",
+  "status": "playable",
+  "unlock": "Roll 10 dice and toss 10 coins",
+  "unlock_by": {
+    "feat": {
+      "metric": "dice_and_coins",
+      "target": 10
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Dungeon Dice",
+      "packs": [
+        "DUKE-DEVLIN",
+        "DUKE-DEVLIN",
+        "LOD",
+        "MRD"
+      ],
+      "staples": [
+        3549275,
+        126218,
+        46303688
+      ],
+      "relic": "lets_go_gambling",
+      "favored": [
+        "weighted_dice",
+        "weighted_coins",
+        "dice_jar",
+        "fiend_horn",
+        "light_orb",
+        "infernal_recruiter"
+      ]
+    },
+    {
+      "name": "Dark Scorpion Gang",
+      "packs": [
+        "DUKE-DEVLIN",
+        "DUKE-DEVLIN",
+        "DR1",
+        "BE2"
+      ],
+      "staples": [
+        76922029,
+        61587183,
+        68191243
+      ],
+      "relic": "dark_scorpion_squad"
+    }
+  ]
+}

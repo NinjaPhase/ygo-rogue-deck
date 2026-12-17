@@ -1,0 +1,202 @@
+{
+  "id": "ryou_bakura",
+  "name": "Ryou Bakura",
+  "portrait": "RyouBakura.png",
+  "status": "playable",
+  "unlock": "Win a duel with only monsters in your Main Deck (no Spells or Traps)",
+  "unlock_by": {
+    "feat": {
+      "metric": "normal_win",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Twisted Fate",
+      "random_packs": true,
+      "packs": [],
+      "staples": [
+        33508719,
+        4031928,
+        54652250
+      ],
+      "relic": "duelists_catalogue",
+      "favored": [
+        "granite_heart",
+        "restless_stone",
+        "earth_orb",
+        "tiny_courage",
+        "the_underdog_clause",
+        "bedrock",
+        "resupply",
+        "structured_approach",
+        "earth_transplant"
+      ]
+    },
+    {
+      "name": "Fortune's Favorite",
+      "packs": [],
+      "staples": [
+        33508719,
+        4031928
+      ],
+      "relic": "",
+      "booster_relics": {
+        "ARKANA": [
+          "magicians_bond",
+          "master_and_apprentice"
+        ],
+        "BANDIT-KEITH": [
+          "fusion_chamber"
+        ],
+        "DARTZ": [
+          "archfiend_contract",
+          "magicians_bond",
+          "master_and_apprentice",
+          "demonic_pact"
+        ],
+        "DUKE-DEVLIN": [
+          "archfiend_contract",
+          "demonic_pact"
+        ],
+        "ESPA-ROBA": [
+          "toon_world",
+          "union_dock"
+        ],
+        "ISHIZU-ISHTAR": [
+          "necrovalley_tablet",
+          "gravekeepers_union"
+        ],
+        "JOEY-WHEELER": [
+          "fusion_chamber",
+          "twin_eyes",
+          "dragon_blood_fusion"
+        ],
+        "LUMIS-AND-UMBRA": [
+          "ritual_dagger"
+        ],
+        "MAI-VALENTINE": [
+          "amazoness_standard",
+          "harpie_feather",
+          "harpies_call",
+          "amazoness_hunters",
+          "harpies_of_a_feather"
+        ],
+        "MAKO-TSUNAMI": [
+          "ocean_relic"
+        ],
+        "MARIK-ISHTAR": [
+          "fusion_chamber",
+          "ritual_dagger"
+        ],
+        "MAXIMILLION-PEGASUS": [
+          "toon_world",
+          "magicians_bond",
+          "master_and_apprentice"
+        ],
+        "MOKUBA-KAIBA": [
+          "fusion_chamber",
+          "evolution_tablet",
+          "twin_eyes",
+          "dragon_blood_fusion",
+          "level_one",
+          "level_up"
+        ],
+        "NOAH-KAIBA": [
+          "ritual_dagger"
+        ],
+        "ODION": [
+          "necrovalley_tablet",
+          "gravekeepers_union"
+        ],
+        "PANIK": [
+          "archfiend_contract",
+          "demonic_pact"
+        ],
+        "PARADOX-BROTHERS": [
+          "archfiend_contract",
+          "fusion_chamber",
+          "union_dock",
+          "ocean_relic",
+          "twin_eyes",
+          "dragon_blood_fusion",
+          "demonic_pact"
+        ],
+        "RAFAEL": [
+          "guardian_arsenal"
+        ],
+        "REBECCA-HAWKINS": [
+          "fusion_chamber"
+        ],
+        "REX-RAPTOR": [
+          "fusion_chamber",
+          "guardian_arsenal",
+          "ocean_relic",
+          "twin_eyes",
+          "dragon_blood_fusion"
+        ],
+        "SERENITY-WHEELER": [
+          "fusion_chamber"
+        ],
+        "SETO-KAIBA": [
+          "fusion_chamber",
+          "union_dock"
+        ],
+        "SHADI": [
+          "necrovalley_tablet",
+          "scorpion_emblem",
+          "magicians_bond",
+          "master_and_apprentice",
+          "dark_scorpion_squad",
+          "gravekeepers_union"
+        ],
+        "SOLOMON-MUTO": [
+          "legendary_shackles",
+          "evolution_tablet",
+          "level_one",
+          "level_up"
+        ],
+        "TEA-GARDNER": [
+          "fusion_chamber",
+          "harpie_feather",
+          "magicians_bond",
+          "master_and_apprentice",
+          "harpies_call",
+          "harpies_of_a_feather"
+        ],
+        "TRISTAN-TAYLOR": [
+          "fusion_chamber",
+          "amazoness_standard",
+          "ninja_scroll",
+          "amazoness_hunters",
+          "substitution_jutsu"
+        ],
+        "WEEVIL-UNDERWOOD": [
+          "evolution_tablet",
+          "level_one",
+          "level_up"
+        ],
+        "YAMI-BAKURA": [
+          "archfiend_contract",
+          "destiny_hourglass",
+          "demonic_pact"
+        ],
+        "YAMI-MARIK": [
+          "archfiend_contract",
+          "ritual_dagger",
+          "demonic_pact"
+        ],
+        "YAMI-YUGI": [
+          "fusion_chamber",
+          "magicians_bond",
+          "master_and_apprentice"
+        ],
+        "YUGI-MUTO": [
+          "evolution_tablet",
+          "level_one",
+          "level_up"
+        ]
+      }
+    }
+  ]
+}

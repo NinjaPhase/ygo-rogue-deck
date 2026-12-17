@@ -1,0 +1,41 @@
+{
+  "id": "dandylion",
+  "name": "Dandylion",
+  "portrait": "Dandylion.png",
+  "theme": "A Plant deck whose Dandylion and Scapegoat Tokens feed Horn of Heaven, Share the Pain and Creature Swap, while The World Tree grows.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 162},
+  "stall": [3],
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (Xaddgx, Discord \"Dandylion (T2 | T3)\", list submitted as \"Dandylion T3\", 2026-12-07; CPU deck review 2026-12-08; deck sim 2026-12-08: 81.9% T1 / 79.3% T2 / 55.6% T3, rated Tier 3; the \"Dandylion T2\" list also rated Tier 3 (89.9% / 77.3% / 40.4%), further from 50%, not placed), placed as Dandylion Tier 3, 2026-12-08; portrait: placeholder until the user's art",
+      "main": [
+        {"id": 60764581, "count": 3, "name": "Stray Lambs"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 56747793, "count": 1, "name": "United We Stand"},
+        {"id": 46571052, "count": 1, "name": "Vampiric Orchis"},
+        {"id": 12965761, "count": 1, "name": "Des Dendle"},
+        {"id": 46411259, "count": 3, "name": "Metamorphosis"},
+        {"id": 56830749, "count": 2, "name": "Share the Pain"},
+        {"id": 98069388, "count": 3, "name": "Horn of Heaven"},
+        {"id": 40320754, "count": 2, "name": "Lord Poison"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 31036355, "count": 2, "name": "Creature Swap"},
+        {"id": 70368879, "count": 1, "name": "Upstart Goblin"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 73915051, "count": 3, "name": "Scapegoat"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 18144506, "count": 1, "name": "Harpie's Feather Duster"},
+        {"id": 15341821, "count": 3, "name": "Dandylion"},
+        {"id": 81439173, "count": 3, "name": "Foolish Burial"},
+        {"id": 53257892, "count": 2, "name": "Gigaplant"},
+        {"id": 20546916, "count": 2, "name": "Botanical Lion"},
+        {"id": 5973663, "count": 3, "name": "The World Tree"}
+      ],
+      "extra": [
+        {"id": 63519819, "count": 3, "name": "Thousand-Eyes Restrict"}
+      ],
+      "pending": []
+    }
+  ]
+}

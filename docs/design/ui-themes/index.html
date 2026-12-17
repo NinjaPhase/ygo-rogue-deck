@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duel Simulator · Cyberse Link UI</title>
+<script src="data.js"></script>
+<script src="screens.js"></script>
+<script src="prompts.js"></script>
+<script src="curses.js"></script>
+<script src="counters.js"></script>
+<style>
+  @font-face { font-family: 'Orbitron'; src: url(fonts/Orbitron.ttf); font-weight: 400 900; }
+  @font-face { font-family: 'Share Tech Mono'; src: url(fonts/ShareTechMono.ttf); }
+  @font-face { font-family: 'Material Symbols Rounded'; src: url(fonts/MaterialSymbolsRounded.woff2) format('woff2'); font-weight: 400 700; font-display: block; }
+
+  :root {
+    --cy: #19f0ff; --mg: #ff2bd6; --lime: #b6ff3b; --ink: #02070d; --deep: #041320;
+    --fill: rgba(4, 28, 40, .82); --line: rgba(25, 240, 255, .28); --dim: rgba(170, 235, 245, .6); --fg: #e6fbff;
+    --side: 288px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: grid; grid-template-columns: var(--side) 1fr; grid-template-rows: 64px 1fr; height: 100vh; overflow: hidden;
+    color: var(--fg); font: 14px/1.4 'Share Tech Mono', monospace;
+    background: radial-gradient(900px 600px at 75% 30%, rgba(10, 120, 150, .18), transparent 60%),
+                radial-gradient(700px 500px at 5% 95%, rgba(255, 43, 214, .08), transparent 60%), var(--ink);
+  }
+  .ico { font-family: 'Material Symbols Rounded'; font-weight: normal; font-style: normal; line-height: 1; letter-spacing: 0; text-transform: none; white-space: nowrap; font-size: 20px; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  a { color: inherit; }
+
+  /* ---- top bar */
+  header {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 22px;
+    border-bottom: 1px solid var(--line); background: linear-gradient(180deg, rgba(6, 42, 58, .55), rgba(2, 10, 16, .4));
+  }
+  .brand { display: flex; align-items: baseline; gap: 12px; }
+  .brand b { font: 900 18px 'Orbitron', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+  .brand b em { font-style: normal; color: var(--cy); }
+  .brand span { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .18em; }
+  .brand span::before { content: '// '; color: var(--mg); }
+  header .spacer { flex: 1; }
+  .hlink { display: flex; align-items: center; gap: 8px; padding: 7px 14px; text-decoration: none; font: 700 12px 'Orbitron', sans-serif; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--cy); border: 1px solid var(--line); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+  .hlink:hover { background: rgba(25, 240, 255, .12); }
+  .hlink .ico { font-size: 18px; }
+
+  /* ---- sidebar: screens by area, with thumbnails */
+  nav { overflow-y: auto; padding: 14px 12px 40px 16px; border-right: 1px solid var(--line); background: rgba(2, 10, 16, .55); scrollbar-width: thin; scrollbar-color: var(--cy) transparent; }
+  .group { margin-bottom: 14px; }
+  .group h3 { margin: 6px 4px 8px; font: 700 11px 'Orbitron', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--mg); display: flex; align-items: center; gap: 8px; }
+  .group h3::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255, 43, 214, .4), transparent); }
+  .item { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; width: 100%; padding: 6px; text-align: left; border: 1px solid transparent; margin-bottom: 4px; transition: background .15s, border-color .15s; }
+  .item:hover { background: rgba(25, 240, 255, .06); border-color: rgba(25, 240, 255, .18); }
+  .item img { width: 96px; height: 60px; object-fit: cover; display: block; border: 1px solid rgba(25, 240, 255, .2); background: #000; }
+  .item .nm { font: 700 12px 'Orbitron', sans-serif; letter-spacing: .06em; display: block; }
+  .item .no { font-size: 11px; color: var(--dim); }
+  .item.on { background: linear-gradient(90deg, rgba(25, 240, 255, .2), rgba(25, 240, 255, .04)); border-color: var(--cy); box-shadow: inset 3px 0 0 var(--cy); }
+  .item.on .nm { color: var(--cy); }
+  .item.on img { border-color: var(--cy); box-shadow: 0 0 12px rgba(25, 240, 255, .45); }
+  .item.new .no::after { content: 'new'; margin-left: 6px; padding: 0 5px; color: #0b1a00; background: var(--lime); font: 700 9px 'Orbitron', sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+
+  /* ---- main: toolbar, stage, notes */
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 16px 22px 14px; gap: 12px; }
+  .bar { display: flex; align-items: center; gap: 14px; }
+  .title { min-width: 0; }
+  .title h1 { margin: 0; font: 800 22px 'Orbitron', sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title p { margin: 2px 0 0; color: var(--dim); font-size: 13px; }
+  .bar .spacer { flex: 1; }
+  .seg { display: flex; border: 1px solid var(--line); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+  .seg button { padding: 8px 14px; font: 700 11px 'Orbitron', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button:hover { color: var(--fg); background: rgba(25, 240, 255, .08); }
+  .seg button.on { color: #001418; background: var(--cy); }
+  .seg button .ico { font-size: 17px; }
+  .iconbtn { width: 36px; height: 36px; flex: none; display: grid; place-items: center; text-decoration: none; font: 700 20px 'Orbitron', sans-serif; color: var(--cy); border: 1px solid var(--line); background: rgba(25, 240, 255, .05); }
+  .iconbtn:hover { background: rgba(25, 240, 255, .16); }
+  .iconbtn:disabled { opacity: .3; cursor: default; }
+
+  /* ---- variant tabs */
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  .tab { position: relative; padding: 6px 12px; font: 700 11px 'Orbitron', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--dim);
+    border: 1px solid rgba(25, 240, 255, .16); background: rgba(25, 240, 255, .03); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+  .tab:hover { color: var(--fg); background: rgba(25, 240, 255, .1); }
+  .tab.on { color: #001418; background: var(--cy); border-color: var(--cy); }
+  .tab.new::after { content: ''; position: absolute; right: 3px; top: 3px; width: 5px; height: 5px; background: var(--lime); }
+  .tab.on.new::after { background: #001418; }
+
+  .stage-wrap { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; }
+  .stage { position: relative; aspect-ratio: 1280 / 800; overflow: hidden; background: #000;
+    box-shadow: 0 0 0 1px var(--line), 0 0 0 6px rgba(2, 10, 16, .9), 0 0 0 7px rgba(25, 240, 255, .14), 0 30px 80px rgba(0, 0, 0, .7); }
+  .stage::before, .stage::after { content: ''; position: absolute; width: 22px; height: 22px; z-index: 3; pointer-events: none; }
+  .stage::before { left: -1px; top: -1px; border-left: 2px solid var(--cy); border-top: 2px solid var(--cy); }
+  .stage::after { right: -1px; bottom: -1px; border-right: 2px solid var(--mg); border-bottom: 2px solid var(--mg); }
+  .stage iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; border: 0; transform-origin: 0 0; }
+  .stage img, .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+  .hidden { display: none !important; }
+
+  .foot { display: flex; align-items: center; gap: 18px; color: var(--dim); font-size: 12px; }
+  .foot .keys { display: flex; gap: 14px; flex-wrap: wrap; }
+  .foot kbd { font: 700 10px 'Orbitron', sans-serif; color: var(--cy); border: 1px solid var(--line); padding: 1px 6px; margin-right: 4px; }
+  .foot .path { margin-left: auto; opacity: .8; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Duel <em>Simulator</em></b><span>Cyberse Link UI</span></div>
+  <div class="spacer"></div>
+  <a class="hlink" href="packs.html"><span class="ico">auto_awesome</span>Pack opening lab</a>
+</header>
+
+<nav id="nav"></nav>
+
+<main>
+  <div class="bar">
+    <button class="iconbtn" id="prev" title="Previous (←)">‹</button>
+    <button class="iconbtn" id="next" title="Next (→)">›</button>
+    <div class="title"><h1 id="h1"></h1><p id="desc"></p></div>
+    <div class="spacer"></div>
+    <div class="seg" id="modes"></div>
+    <button class="iconbtn" id="replay" title="Replay the entrance (R)"><span class="ico">replay</span></button>
+    <a class="iconbtn" id="open" title="Open on its own" target="_blank">↗</a>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="stage-wrap" id="wrap">
+    <div class="stage" id="stage">
+      <iframe id="frame" title="Mockup"></iframe>
+      <img id="still" class="hidden" alt="">
+      <video id="video" class="hidden" controls loop playsinline></video>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="keys"><span><kbd>←</kbd><kbd>→</kbd>variants</span><span><kbd>↑</kbd><kbd>↓</kbd>pages</span><span><kbd>1</kbd>–<kbd>4</kbd>view</span><span><kbd>R</kbd>replay</span></div>
+    <span class="path" id="path"></span>
+  </div>
+</main>
+
+<script>
+  // Pages by area, each with its variants (shown as tabs over the stage).
+  // Ids are SCREEN_ORDER's (screens.js); their stills are
+  // shots/cyberse/<NN>-<id>.png, NN its place in that order.
+  // [group, [[page, [[id, tab, description], ...]], ...]]
+  const GROUPS = [
+    ['Menus', [
+      ['Title', [['title', 'Title', 'Main menu']]],
+      ['Save slots', [['slots', 'Slots', 'Pick a Rogue save: your run character, round, coins, sigils'], ['slots-delete', 'Delete', 'The confirm modal']]],
+      ['Many sigils', [['slots-many', 'Many sigils', 'Fan: 01 has 7 (one cursed), 02 has 14: seven and +7; coins keep five digits\' room']]],
+    ]],
+    ['Rogue run', [
+      ['Starting character', [['character', 'Pick', 'Pick a duelist: loadout, packs, staples, relic, Challenge level'], ['character-loadout', 'Loadout II', 'X: the second loadout (unlocked at Lv. 2)'], ['character-locked', 'Locked', 'A locked duelist and how to unlock them'], ['character-soon', 'Coming soon', 'A duelist not in the game yet']]],
+      ['Starting sigil', [['sigil', 'Sigil', 'Pick 1 of 3 to start a run']]],
+      ['Cursed sigil', [['sigil-cursed', 'Choose', 'After a Shadow Duel win: pick 1 of 3 cursed sigils (a boon and a curse each); no skip'], ['sigil-cursed-long', 'Long text', 'The longest cursed text (Berserker\'s Pact) highlighted']]],
+      ['Choose opponent', [['path', 'Choose', 'Ordinary rounds: pick 1 of 3, each with a shop boost'], ['path-sigil', 'Sigil info', 'X: the highlighted boost\'s sigil and what it does, in a modal']]],
+      ['Shadow duelist', [['shadow-duelist', 'Shadow duelist', 'Shadow rounds: a random duelist, reroll, curses'], ['shadow-duelist-sigil', 'Sigil info', 'X: the shop boost\'s sigil and what it does, in a modal']]],
+      ['Round hub', [['round-normal', 'Ordinary', 'Before an ordinary duel'], ['round', 'Shadow', 'Before a Shadow Duel'], ['round-many', 'Many sigils', 'The sigil list overflows and scrolls'], ['round-info', 'Sigil info', 'Y: check a sigil to see what it does; Dark Orb\'s fusion (Chaos Orb, made before) top right, 1/2'], ['round-fuse', 'Fusions', 'Ember Orb is in 3 fusions: a tag each, silhouettes for ones never made'], ['round-cursed', 'Cursed sigil', 'A cursed sigil among the others: red, a skull mark'], ['round-cursed-info', 'Cursed info', 'Y: a cursed sigil checked: its boon and its curse'], ['round-cursed-long', 'Cursed · long', 'A cursed sigil with long text: the box keeps its height and scrolls']]],
+      ['Run end', [['runend', 'Won', 'End-of-run summary'], ['runend-lost', 'Lost', 'End-of-run summary']]],
+    ]],
+    ['Deck', [
+      ['Trunk', [
+        ['trunk', 'Trunk', 'Trunk, the card beside it, then the deck'],
+        ['trunk-attr', 'Attribute filter', 'Popup: icon grid, picks in gold'],
+        ['trunk-type', 'Type filter', 'Popup: the biggest icon grid'],
+        ['trunk-level', 'Level filter', 'Popup: a word list'],
+        ['trunk-sort', 'Sort', 'Popup: the sort list'],
+        ['trunk-detail', 'Details', 'SELECT: the card big enough to read, over the trunk'],
+        ['trunk-detail-many', 'Details · many sigils', '7 sigils: a total, then compact chips that scroll'],
+        ['trunk-related', 'Related', 'LB: cards related to the highlighted one, most related first; the card panel shows the highlighted one'],
+        ['trunk-related-unowned', 'Related · Unowned', 'X: the related cards you don\'t own, and where to find them'],
+        ['trunk-related-added', 'Related · Added', 'A: a related card\'s copy moves into the deck'],
+        ['trunk-related-list', 'Related · List', 'Option B: rows with the matching words lit up'],
+        ['trunk-related-list-unowned', 'Related · List · Unowned', 'Option B, Unowned'],
+        ['trunk-related-end', 'Related · End', 'Scrolled to the end: the broadest links, Level 7, Normal Monster, any monster'],
+        ['trunk-related-field', 'Related · Field Spell', 'Umi: cards that name it, Field Spell support, then any Spell'],
+        ['trunk-related-trap', 'Related · Trap', 'Destiny Board (Continuous Trap): its Spirit Messages, Spell & Trap support, then any Trap'],
+      ]],
+    ]],
+    ['Shop', [
+      ['Shop', [['shop', 'Card', 'Card highlighted'], ['shop-pack', 'Pack', 'Pack highlighted'], ['shop-sigil', 'Sigil', 'Sigil highlighted: buying Dark Orb makes Chaos Orb (lime tag)'], ['shop-sigil-fuse', 'Sigil · fusions', 'Ember Orb: 3 fusion tags; buying it makes Inferno Crown, never made: ???']]],
+    ]],
+    ['Duel', [
+      ['VS', [['vs-normal', 'VS', 'Duel intro: your run duelist vs theirs, a banner of names and LP, the round on the seam'], ['vs', 'VS · Shadow', 'Shadow Duel intro'], ['vs-card', 'VS · Card option', 'Option: your ace card instead of your duelist'], ['vs-long', 'VS · Long names', 'Maximillion Pegasus vs Paradox Brothers']]],
+      ['Battle', [['battle', 'Battle', 'Your Main Phase'], ['battle-shadow', 'Shadow', 'Shadow Duel field'], ['battle-prompt', 'Response prompt', '"Activate the effect of a card?"'], ['battle-sigils', 'Sigil stats', 'A hand card previews its sigil-raised ATK/DEF (green), in the card info too'], ['battle-phases', 'Phase overlay', 'X / right click: the phase track in a modal (DP SP M1 BP M2 EP, End Turn), Close under it, full width']]],
+      ['Sigil effect', [['battle-sigil-ask', 'Ask', 'Immortal Dark Magic: the sigil named, its question, Yes / No in a row'], ['battle-sigil-pick', 'Pick', 'Yes: a grid of the cards it can take (all from the Deck, so no tags), step 1 of 2'], ['battle-sigil-pick-multi', 'Pick · Deck + Extra', 'Cards from two places: each tagged DECK / EXTRA at its bottom right'], ['battle-sigil-pick-hand', 'Pick · Hand + Deck', 'Black Chaos Rite: the same card in the HAND and in the DECK'], ['battle-sigil-pick-many', 'Pick · Many', 'Dark Lotus: 23 cells, copies stacked (×2), 2 rows + a peek, scroll bar, All / Deck / Extra tabs'], ['battle-sigil-pick-many-scrolled', 'Pick · Many, scrolled', 'Two rows down: the thumb moves, the row above fades out'], ['battle-sigil-pick-many-tab', 'Pick · Many, Extra tab', 'RB to the Extra tab: one place, so no tags; fits, so no scroll']]],
+      ['Sigil panel (#171)', [
+        ['sigil-overflow', 'Today · overflow', '7 sigils in the card info panel: the text is pushed out and the list runs past the frame'],
+        ['sigil-closed', 'Info panel · shut', 'No list in the panel: a one-line badge (icons, count, Select); Start is the menu'],
+        ['sigil-a-drawer', 'A · Drawer', 'Select: a panel docked to the right, net ATK/DEF on top, one row a sigil with its change and effect; RS scrolls'],
+        ['sigil-a-scrolled', 'A · Drawer, scrolled', 'Scrolled to the end with the right stick: cursed sigils, boon and curse'],
+        ['sigil-b-ledger', 'B · Ledger', 'Select: the same place as a sum, printed figures, a line a sigil in ATK/DEF columns, the total pinned'],
+        ['sigil-c-flip', 'C · Flip', 'Select: the info panel turns over to a sigil side; no second panel, the field stays clear'],
+      ]],
+      ['Turn banner', [['turn', 'Turn banner', 'Start of turn splash']]],
+      ['Victory', [['victory', 'Victory', 'Coin scorecard']]],
+    ]],
+    ['Battle prompts', [
+      ['Response window', [['bp-chain', 'Chain', 'A 5-link chain: links as rows, newest on top with who played it, the list scrolls; Yes / No with the key at the edge']]],
+      ['Choose on the field', [['bp-target', 'Target', 'Throwstone Unit: a banner, the card\'s name over the question with the figure filled in (1,200 ATK), 0 / 1, Cancel under it; targets lit, the rest dimmed']]],
+      ['Choose from a pile', [['bp-deck', 'Deck', 'Last Will: cards from the Deck as cards (not "Name (Deck)" buttons); the "(Done: wait ...)" aside is a hint and a button'], ['bp-gy-pick', 'Either GY', 'Monster Reborn: a section per Graveyard, Spells/Traps dimmed, the pick checked']]],
+      ['Graveyard', [['bp-gy', 'View', 'A Graveyard, newest first; LB / RB change pile (yours, theirs, banished, Extra Deck), each with its count']]],
+      ['Choose in the hand', [['bp-hand', 'Discard', 'Magic Jammer\'s cost: picks rise with a check, cards that can be picked lit, the rest dimmed; 1 / 2 in the banner'], ['bp-hand-confirm', 'Confirm', '"Discard these 2 cards?" with the cards'], ['bp-summon', 'Extra summon', 'Ultimate Offering: Summon / Set on the hand card, as in your Main Phase, instead of a row of "Summon X" / "Set X" buttons']]],
+      ['Choose an effect', [['bp-option', 'Options', 'Chick the Yellow: long options as full-width rows, left-aligned, numbered']]],
+      ['Declare', [['bp-type', 'Type', 'DNA Surgery: an icon grid; Types on the field now marked'], ['bp-attr', 'Attribute', 'DNA Transplant: 6 big icons'], ['bp-name', 'Card name', 'Prohibition: search, then cards seen this duel first, each with its art'], ['bp-number', 'Level', 'Reasoning (the opponent\'s): 1 to 12 as tiles'], ['bp-lp', 'LP amount', 'Wall of Revealing Light: a stepper in 1,000s, and what it leaves you and stops'], ['bp-coin', 'Coin call', 'Time Wizard: Heads / Tails as coins, what each outcome does']]],
+    ]],
+    ['Sigils & curses on the field', [
+      ['Activation', [['ca-show-boss', 'Boss curse', 'Rain of Mercy fires in the boss\'s Standby Phase: its own face (skull, Curse, the boss\'s name, the effect) instead of the blank card; +400 over their half'], ['ca-show-you', 'Your curse', 'Shadow Toll at the end of your turn: the same face, marked Yours; -200 over yours'], ['ca-show-sigil', 'Your sigil', 'Immortal Dark Magic: its icon in the art window, cyan frame']]],
+      ['Chain', [['ca-chain', 'Boss curses', 'Time Limit and Rain of Mercy chained in the boss\'s first Standby Phase: skull thumbnails, a Curse tag and the boss\'s name; the info panel shows the highlighted curse and whose it is']]],
+      ['Faces', [['ca-faces', 'Faces', 'Today\'s blank card beside the sigil face, your curse and the boss\'s curse; the chain rows they make']]],
+    ]],
+    ['Counters & tokens', [
+      ['Turn timers', [['ct-field', 'On the field', 'Swords of Revealing Light: a gold plate under it, 2 turns left of 3, a pip a turn; Blue-Eyes under Yugi\'s Ekibyo Drakmord: a skull tag with its 2'], ['ct-tick-down', 'Tick · −1', 'End of Yugi\'s turn: Swords pops, "−1 TURN" rises over it, 2 rolls to 1, a pip drains; at 1 the plate turns red'], ['ct-drakmord', 'Tick · doomed', 'End of your turn 7: Drakmord −1, and Blue-Eyes\'s skull tag goes red'], ['ct-info-timer', 'Card info', 'Drakmord highlighted: the timer badge (hourglass, 2) on its picture\'s top right']]],
+      ['Counters', [['ct-tick-up', 'Gain · +1', 'Yugi\'s Spell resolves: Royal Magical Library pops, "+1 SPELL COUNTER", 2 rolls to 3, lime at max'], ['ct-info-counters', 'Card info', 'Library highlighted: the counter badge (2) on its picture\'s top right'], ['ct-info-counters-one', 'Card info · Breaker', 'Breaker the Magical Warrior: 1, lime at max']]],
+      ['Tokens', [['ct-tokens', 'Tokens', 'Two Sheep Tokens in DEF: their own art says Token, so nothing added; the info is a plain monster\'s'], ['ct-token-gone', 'Token leaves', 'A Sheep Token is destroyed: it breaks up where it stood, no flight to the GY']]],
+      ['Sheet', [['ct-sheet', 'Parts', 'Every badge big: timer 3 / 2 / last, a 20-turn timer (no pips past 3), the opponent\'s, the doomed tag, Spell Counter, at max, other counters, the change chips']]],
+    ]],
+    ['System', [
+      ['Components', [['components', 'Buttons & controls', 'Buttons & controls'], ['components-2', 'Stats & info', 'Stats & info'], ['components-3', 'Panels, rows & cards', 'Panels, rows & cards']]],
+    ]],
+  ];
+  const NEW = ['ct-field', 'ct-tick-down', 'ct-drakmord', 'ct-info-timer', 'ct-tick-up', 'ct-info-counters', 'ct-info-counters-one', 'ct-tokens', 'ct-token-gone', 'ct-sheet', 'ca-show-boss', 'ca-show-you', 'ca-show-sigil', 'ca-chain', 'ca-faces', 'bp-chain', 'bp-target', 'bp-deck', 'bp-gy-pick', 'bp-gy', 'bp-hand', 'bp-hand-confirm', 'bp-summon', 'bp-option', 'bp-type', 'bp-attr', 'bp-name', 'bp-number', 'bp-lp', 'bp-coin', 'battle-phases', 'sigil-cursed', 'sigil-cursed-long', 'round-cursed', 'round-cursed-info', 'round-cursed-long', 'shadow-duelist-sigil', 'path-sigil', 'battle-sigils', 'trunk-related', 'trunk-related-unowned', 'trunk-related-added', 'trunk-related-list', 'trunk-related-list-unowned', 'trunk-related-field', 'trunk-related-trap', 'trunk-related-end', 'trunk-detail', 'trunk-detail-many', 'character', 'character-loadout', 'character-locked', 'character-soon', 'trunk-attr', 'trunk-type', 'trunk-level', 'trunk-sort', 'components', 'components-2', 'components-3', 'round-fuse', 'shop-sigil-fuse', 'round-info', 'shop-sigil', 'sigil'];
+  const MODES = [['live', 'Live'], ['still', 'Still'], ['flow', 'Flow'], ['video', 'Video']];
+  const PAGES = GROUPS.flatMap(([, pages]) => pages.map(([name, vars]) => ({ name, vars })));
+  const META = Object.fromEntries(PAGES.flatMap(p => p.vars.map(([id, tab, desc]) => [id, { page: p, tab, desc }])));
+  const ORDER = PAGES.flatMap(p => p.vars.map(([id]) => id));
+  const shot = id => `shots/cyberse/${String(SCREEN_ORDER.indexOf(id) + 1).padStart(2, '0')}-${id}.png`;
+
+  const $ = id => document.getElementById(id);
+  const st = Object.assign({ screen: 'title', mode: 'live' }, Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+  if (!META[st.screen]) st.screen = 'title';
+
+  // Sidebar: one item per page, its first variant's still as the thumbnail.
+  $('nav').innerHTML = GROUPS.map(([group, pages]) => `
+    <div class="group"><h3>${group}</h3>${pages.map(([name, vars]) => `
+      <button class="item ${vars.some(([id]) => NEW.includes(id)) ? 'new' : ''}" data-page="${name}">
+        <img src="${shot(vars[0][0])}" alt="" loading="lazy">
+        <span><span class="nm">${name}</span><span class="no">${vars.length > 1 ? `${vars.length} variants` : vars[0][0]}</span></span>
+      </button>`).join('')}</div>`).join('');
+  const live = () => (st.mode === 'flow' || st.mode === 'video' ? 'live' : st.mode);
+  for (const b of document.querySelectorAll('.item')) b.onclick = () => go({ screen: PAGES.find(p => p.name === b.dataset.page).vars[0][0], mode: live() });
+
+  $('modes').innerHTML = MODES.map(([m, label], k) => `<button data-m="${m}" title="${label} (${k + 1})">${label}</button>`).join('');
+  for (const b of $('modes').children) b.onclick = () => go({ mode: b.dataset.m });
+
+  const step = d => go({ screen: ORDER[(ORDER.indexOf(st.screen) + d + ORDER.length) % ORDER.length], mode: live() });
+  // Up / down: the previous / next page, at its first variant.
+  const stepPage = d => { const k = PAGES.indexOf(META[st.screen].page); go({ screen: PAGES[(k + d + PAGES.length) % PAGES.length].vars[0][0], mode: live() }); };
+  $('prev').onclick = () => step(-1);
+  $('next').onclick = () => step(1);
+  $('replay').onclick = () => { if (!$('frame').classList.contains('hidden')) $('frame').src = $('frame').src; };
+
+  // The stage fits the space left, at 16:10; the 1280x800 page scales into it.
+  function fit() {
+    const w = $('wrap').clientWidth, h = $('wrap').clientHeight;
+    const sw = Math.min(w, h * 1.6);
+    $('stage').style.width = sw + 'px';
+    $('frame').style.transform = `scale(${sw / 1280})`;
+  }
+  addEventListener('resize', fit);
+
+  function go(patch) {
+    Object.assign(st, patch);
+    location.hash = new URLSearchParams(st).toString();
+    render();
+  }
+
+  function render() {
+    const m = META[st.screen], whole = st.mode === 'flow' || st.mode === 'video';
+    for (const b of document.querySelectorAll('.item')) {
+      const on = b.dataset.page === m.page.name && !whole;
+      b.classList.toggle('on', on);
+      const first = PAGES.find(p => p.name === b.dataset.page).vars[0][0];
+      const src = shot(on ? st.screen : first);
+      if (!b.querySelector('img').src.endsWith(src)) b.querySelector('img').src = src;
+    }
+    // The page's variants as tabs (none for a page of one).
+    $('tabs').classList.toggle('hidden', whole || m.page.vars.length < 2);
+    $('tabs').innerHTML = m.page.vars.map(([id, tab]) => `<button class="tab ${id === st.screen ? 'on' : ''} ${NEW.includes(id) ? 'new' : ''}" data-id="${id}">${tab}</button>`).join('');
+    for (const b of $('tabs').children) b.onclick = () => go({ screen: b.dataset.id });
+    for (const b of $('modes').children) b.classList.toggle('on', b.dataset.m === st.mode);
+    $('h1').textContent = whole ? 'Walk-through' : m.page.vars.length > 1 ? `${m.page.name} · ${m.tab}` : m.page.name;
+    $('desc').textContent = whole ? 'A run through the game with page transitions' : m.desc;
+    $('prev').disabled = $('next').disabled = whole;
+
+    const live = `mock.html?theme=cyberse&screen=${st.screen}`;
+    $('frame').classList.toggle('hidden', !(st.mode === 'live' || st.mode === 'flow'));
+    $('still').classList.toggle('hidden', st.mode !== 'still');
+    $('video').classList.toggle('hidden', st.mode !== 'video');
+    $('replay').disabled = !(st.mode === 'live' || st.mode === 'flow');
+    if (st.mode !== 'video') $('video').pause();
+
+    let path;
+    if (st.mode === 'live') { path = live; if (!$('frame').src.endsWith(path)) $('frame').src = path; }
+    else if (st.mode === 'flow') { path = 'flow.html?theme=cyberse&loop=1'; if (!$('frame').src.endsWith(path)) $('frame').src = path; }
+    else if (st.mode === 'still') { path = shot(st.screen); $('still').src = path; }
+    else { path = 'shots/cyberse/flow.mp4'; if (!$('video').src.endsWith(path)) $('video').src = path; $('video').play().catch(() => {}); }
+    $('open').href = path;
+    $('path').textContent = path;
+    fit();
+    document.querySelector('.item.on')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea')) return;
+    if (e.key === 'ArrowRight') { step(1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { stepPage(1); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { stepPage(-1); e.preventDefault(); }
+    else if (e.key === 'r') $('replay').click();
+    else if (/^[1-4]$/.test(e.key)) go({ mode: MODES[+e.key - 1][0] });
+  });
+  // Keys pressed inside the live page still move between screens.
+  $('frame').addEventListener('load', () => {
+    try { $('frame').contentWindow.addEventListener('keydown', e => { if (e.key.startsWith('Arrow') || /^[1-4]$/.test(e.key)) dispatchEvent(new KeyboardEvent('keydown', { key: e.key })); }); } catch (_) {}
+  });
+  render();
+</script>
+</body>
+</html>

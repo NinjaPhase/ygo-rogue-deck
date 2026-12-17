@@ -1,0 +1,43 @@
+{
+  "id": "relinquished",
+  "name": "Relinquished",
+  "portrait": "Relinquished.png",
+  "theme": "A Ritual deck that calls Relinquished with Black Illusion Ritual and turns it into Thousand-Eyes Restrict, backed by Chaos Sorcerer.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 141},
+  "decks": [
+    {
+      "tier": 4,
+      "name": "Relinquished Turbo chaos",
+      "source": "Player decklist (Araw, Discord \"Relinquished Turbo chaos\", 2026-11-30), placed by the user as Relinquished Tier 4 (Endless), 2026-12-01",
+      "main": [
+        {"id": 72989439, "count": 1, "name": "Black Luster Soldier - Envoy of the Beginning"},
+        {"id": 9596126, "count": 3, "name": "Chaos Sorcerer"},
+        {"id": 40737112, "count": 1, "name": "Dark Magician of Chaos"},
+        {"id": 95492061, "count": 3, "name": "Manju of the Ten Thousand Hands"},
+        {"id": 23401839, "count": 3, "name": "Senju of the Thousand Hands"},
+        {"id": 57617178, "count": 1, "name": "Sonic Bird"},
+        {"id": 34853266, "count": 3, "name": "Tsukuyomi"},
+        {"id": 64631466, "count": 3, "name": "Relinquished"},
+        {"id": 41426869, "count": 3, "name": "Black Illusion Ritual"},
+        {"id": 14087893, "count": 2, "name": "Book of Moon"},
+        {"id": 72892473, "count": 1, "name": "Card Destruction"},
+        {"id": 44763025, "count": 1, "name": "Delinquent Duo"},
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 46411259, "count": 3, "name": "Metamorphosis"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 45986603, "count": 1, "name": "Snatch Steal"},
+        {"id": 70368879, "count": 2, "name": "Upstart Goblin"},
+        {"id": 12607053, "count": 1, "name": "Waboku"},
+        {"id": 8131171, "count": 1, "name": "Sinister Serpent"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 73915051, "count": 2, "name": "Scapegoat"}
+      ],
+      "extra": [
+        {"id": 63519819, "count": 3, "name": "Thousand-Eyes Restrict"}
+      ],
+      "pending": []
+    }
+  ]
+}

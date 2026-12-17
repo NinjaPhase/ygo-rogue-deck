@@ -1,0 +1,36 @@
+{
+  "id": "the_chef",
+  "name": "The Chef",
+  "portrait": "TheChef.png",
+  "theme": "A kitchen Ritual deck that cooks up Hungry Burger with Hamburger Recipe and serves stolen monsters a Bad Reaction to Simochi.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 139},
+  "decks": [
+    {
+      "tier": 2,
+      "source": "Player decklist (MAGIKYLE, Discord \"The Chef T2\", 2026-11-30; CPU deck review 2026-11-30; deck sim 2026-11-30: 76.6% T1 / 62.1% T2 / 27.5% T3), placed by the user as The Chef Tier 2, 2026-11-30; portrait: the user's picture",
+      "main": [
+        {"id": 57617178, "count": 3, "name": "Sonic Bird"},
+        {"id": 91782219, "count": 3, "name": "Crab Turtle"},
+        {"id": 30243636, "count": 3, "name": "Hungry Burger"},
+        {"id": 80811661, "count": 3, "name": "Hamburger Recipe"},
+        {"id": 76806714, "count": 3, "name": "Turtle Oath"},
+        {"id": 71107816, "count": 3, "name": "The Bistro Butcher"},
+        {"id": 29401950, "count": 3, "name": "Bottomless Trap Hole"},
+        {"id": 53129443, "count": 1, "name": "Dark Hole"},
+        {"id": 23771716, "count": 3, "name": "7 Colored Fish"},
+        {"id": 70046172, "count": 1, "name": "Rush Recklessly"},
+        {"id": 8842266, "count": 1, "name": "Poison of the Old Man"},
+        {"id": 41872150, "count": 1, "name": "Swarm of Locusts"},
+        {"id": 40633297, "count": 1, "name": "Bad Reaction to Simochi"},
+        {"id": 83011277, "count": 3, "name": "Mystic Tomato"},
+        {"id": 45986603, "count": 1, "name": "Snatch Steal"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 95265975, "count": 3, "name": "Ghoul with an Appetite"},
+        {"id": 35712107, "count": 1, "name": "Monstrous Bird"},
+        {"id": 31305911, "count": 2, "name": "Marshmallon"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

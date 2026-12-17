@@ -1,0 +1,51 @@
+{
+  "id": "mako_tsunami",
+  "name": "Mako Tsunami",
+  "portrait": "MakoTsunami.png",
+  "status": "playable",
+  "unlock": "Win a run with Espa Roba",
+  "unlock_by": {
+    "won_as": "espa_roba"
+  },
+  "loadouts": [
+    {
+      "name": "Legends of the Sea",
+      "packs": [
+        "MAKO-TSUNAMI",
+        "MAKO-TSUNAMI",
+        "IOC",
+        "MRL"
+      ],
+      "staples": [
+        3643300,
+        22702055,
+        295517
+      ],
+      "relic": "shell_spikes",
+      "favored": [
+        "ocean_relic",
+        "tide_orb",
+        "field_amplifier",
+        "terraforming",
+        "tribute_power",
+        "riptide",
+        "water_transplant"
+      ]
+    },
+    {
+      "name": "Penguin Patrol",
+      "packs": [
+        "MAKO-TSUNAMI",
+        "MAKO-TSUNAMI",
+        "LOD",
+        "SOD"
+      ],
+      "staples": [
+        93920745,
+        81306586,
+        295517
+      ],
+      "relic": "tiny_courage"
+    }
+  ]
+}

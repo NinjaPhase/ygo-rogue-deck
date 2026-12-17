@@ -1,0 +1,58 @@
+{
+  "id": "rebecca_hawkins",
+  "name": "Rebecca Hawkins",
+  "portrait": "RebeccaHawkins.png",
+  "status": "playable",
+  "unlock": "Win a duel with no duplicate cards in your Main Deck",
+  "unlock_by": {
+    "feat": {
+      "metric": "singleton_win",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Golden Grave",
+      "packs": [
+        "REBECCA-HAWKINS",
+        "REBECCA-HAWKINS",
+        "PGD",
+        "MRL"
+      ],
+      "staples": [
+        30778711,
+        78010363,
+        26202165
+      ],
+      "relic": "grave_lantern",
+      "favored": [
+        "parting_gift",
+        "stars_aligned",
+        "ghost_destruction",
+        "hot_deck",
+        "the_creator",
+        "eclipse_locket",
+        "commoners_epitaph",
+        "soul_fusion",
+        "crowded_crypt",
+        "golden_grave",
+        "sands_of_time"
+      ]
+    },
+    {
+      "name": "Dragon Heiress",
+      "packs": [
+        "REBECCA-HAWKINS",
+        "REBECCA-HAWKINS",
+        "LOD",
+        "FET"
+      ],
+      "staples": [
+        11091375,
+        31553716,
+        81385346
+      ],
+      "relic": "dragons_claws"
+    }
+  ]
+}

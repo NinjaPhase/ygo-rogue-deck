@@ -1,0 +1,54 @@
+{
+  "id": "seto_kaiba",
+  "name": "Seto Kaiba",
+  "portrait": "SetoKaiba.png",
+  "status": "playable",
+  "loadouts": [
+    {
+      "name": "Blue-Eyes Supremacy",
+      "packs": [
+        "SETO-KAIBA",
+        "SETO-KAIBA",
+        "LOB",
+        "MFC"
+      ],
+      "staples": [
+        89631139,
+        89631139,
+        17655904
+      ],
+      "relic": "dragon_crest",
+      "favored": [
+        "dragons_claws",
+        "light_orb",
+        "tribute_power",
+        "boss_monster",
+        "tribute_free",
+        "tribute_dividend",
+        "dark_lotus",
+        "blue_eyes_radiance",
+        "dragon_lords_decree",
+        "twin_eyes",
+        "dragon_blood_fusion",
+        "titans_charge",
+        "waning_star"
+      ]
+    },
+    {
+      "name": "Union Commander",
+      "packs": [
+        "SETO-KAIBA",
+        "SETO-KAIBA",
+        "DB1",
+        "DR1"
+      ],
+      "staples": [
+        62651957,
+        65622692,
+        64500000
+      ],
+      "relic": "union_hangar"
+    }
+  ],
+  "source_pack": "DRAFT-SETO-KAIBA"
+}

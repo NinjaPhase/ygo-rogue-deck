@@ -1,0 +1,58 @@
+{
+  "id": "marik_ishtar",
+  "name": "Marik Ishtar",
+  "portrait": "MarikIshtar.png",
+  "status": "playable",
+  "unlock": "Summon 2 or more Ritual Monsters in one duel",
+  "unlock_by": {
+    "feat": {
+      "metric": "two_rituals",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Divine Phoenix",
+      "packs": [
+        "MARIK-ISHTAR",
+        "MARIK-ISHTAR",
+        "LON",
+        "PSV"
+      ],
+      "staples": [
+        4335645,
+        56948373,
+        10000010
+      ],
+      "relic": "burn_proficiency",
+      "favored": [
+        "fiend_horn",
+        "dark_orb",
+        "damage_echo",
+        "this_life_is_mine",
+        "divine_might",
+        "infernal_tithe",
+        "infernal_recruiter",
+        "ring_of_defense",
+        "no_pain_no_gain",
+        "desert_sunlight",
+        "seal_of_the_sun"
+      ]
+    },
+    {
+      "name": "Egyptian Gods",
+      "packs": [
+        "MARIK-ISHTAR",
+        "MARIK-ISHTAR",
+        "LOD",
+        "AST"
+      ],
+      "staples": [
+        10000000,
+        10000020,
+        10000010
+      ],
+      "relic": "divine_might"
+    }
+  ]
+}

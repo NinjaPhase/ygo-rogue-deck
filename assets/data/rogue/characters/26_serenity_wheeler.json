@@ -1,0 +1,57 @@
+{
+  "id": "serenity_wheeler",
+  "name": "Serenity Wheeler",
+  "portrait": "SerenityWheeler.png",
+  "status": "playable",
+  "unlock": "Beat a boss with 500 LP or less remaining before healing",
+  "unlock_by": {
+    "feat": {
+      "metric": "clutch_boss",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Saintly Fusion",
+      "packs": [
+        "SERENITY-WHEELER",
+        "SERENITY-WHEELER",
+        "MRD",
+        "FET"
+      ],
+      "staples": [
+        21175632,
+        33550694,
+        57579381,
+        84080938
+      ],
+      "relic": "fusion_chamber",
+      "favored": [
+        "fusion_time",
+        "fusion_dividend",
+        "silver_halo",
+        "light_orb",
+        "tainted_goddess_blessing",
+        "the_divine_knowledge_from_agents",
+        "blessing_of_mars",
+        "herald_of_heaven",
+        "light_transplant"
+      ]
+    },
+    {
+      "name": "Zera's Sanctuary",
+      "packs": [
+        "SERENITY-WHEELER",
+        "SERENITY-WHEELER",
+        "308",
+        "MRL"
+      ],
+      "staples": [
+        56433456,
+        66073051,
+        18378582
+      ],
+      "relic": "herald_of_heaven"
+    }
+  ]
+}

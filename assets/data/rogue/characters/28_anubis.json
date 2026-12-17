@@ -1,0 +1,61 @@
+{
+  "id": "anubis",
+  "name": "Anubis",
+  "portrait": "Anubis.png",
+  "status": "playable",
+  "unlock": "Win a duel with 5 or more banished cards",
+  "unlock_by": {
+    "feat": {
+      "metric": "five_banished",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Pyramid of Light",
+      "packs": [
+        "ANUBIS",
+        "ANUBIS",
+        "PGD",
+        "LOB"
+      ],
+      "staples": [
+        53569894,
+        15013468,
+        51402177,
+        87997872
+      ],
+      "relic": "boss_monster",
+      "favored": [
+        "granite_heart",
+        "earth_orb",
+        "light_orb",
+        "tribute_power",
+        "patient_guardian",
+        "bedrock",
+        "feral_instinct",
+        "territory",
+        "beast_fang",
+        "earth_transplant",
+        "pyramid_of_lightning",
+        "bond_of_egypt",
+        "shadow_of_anubis"
+      ]
+    },
+    {
+      "name": "Patient Sphinx",
+      "packs": [
+        "ANUBIS",
+        "ANUBIS",
+        "AST",
+        "FET"
+      ],
+      "staples": [
+        40659562,
+        31812496,
+        37083210
+      ],
+      "relic": "patient_guardian"
+    }
+  ]
+}

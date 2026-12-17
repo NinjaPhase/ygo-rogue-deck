@@ -1,0 +1,47 @@
+{
+  "id": "bobasa",
+  "name": "Bobasa",
+  "portrait": "Bobasa.png",
+  "theme": "A Lamp deck whose genies pour out of its lamps, backed by Jars that flip into surprises.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 101},
+  "decks": [
+    {
+      "tier": 1,
+      "source": "User-provided Lamp/Jar decklist (CPU deck review 2026-11-22), placed by the user as Bobasa Tier 1, 2026-11-22",
+      "main": [
+        {"id": 97590747, "count": 3, "name": "La Jinn the Mystical Genie of the Lamp"},
+        {"id": 98049915, "count": 3, "name": "Mystic Lamp"},
+        {"id": 24094653, "count": 2, "name": "Polymerization"},
+        {"id": 59197169, "count": 2, "name": "Yami"},
+        {"id": 4206964, "count": 1, "name": "Trap Hole"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 37120512, "count": 2, "name": "Sword of Dark Destruction"},
+        {"id": 2118022, "count": 1, "name": "Hyosube"},
+        {"id": 51838385, "count": 1, "name": "Theban Nightmare"},
+        {"id": 86801871, "count": 1, "name": "Cobra Jar"},
+        {"id": 3549275, "count": 1, "name": "Dice Jar"},
+        {"id": 83968380, "count": 2, "name": "Jar of Greed"},
+        {"id": 4614116, "count": 1, "name": "Dark Energy"},
+        {"id": 66788016, "count": 1, "name": "Fissure"},
+        {"id": 43434803, "count": 1, "name": "The Shallow Grave"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 12607053, "count": 1, "name": "Waboku"},
+        {"id": 70046172, "count": 1, "name": "Rush Recklessly"},
+        {"id": 21597117, "count": 1, "name": "A Hero Emerges"},
+        {"id": 98045062, "count": 1, "name": "Enemy Controller"},
+        {"id": 63308047, "count": 1, "name": "Terra the Terrible"},
+        {"id": 99510761, "count": 3, "name": "Lord of the Lamp"},
+        {"id": 33508719, "count": 1, "name": "Morphing Jar"},
+        {"id": 28450915, "count": 2, "name": "Invader from Another Dimension"},
+        {"id": 97843505, "count": 1, "name": "Djinn the Watcher of the Wind"},
+        {"id": 54912977, "count": 3, "name": "Ancient Lamp"},
+        {"id": 26902560, "count": 1, "name": "Fusion Sage"}
+      ],
+      "extra": [
+        {"id": 19066538, "count": 2, "name": "Roaring Ocean Snake"},
+        {"id": 72869010, "count": 2, "name": "Soul Hunter"}
+      ],
+      "pending": []
+    }
+  ]
+}

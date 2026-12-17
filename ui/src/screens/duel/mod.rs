@@ -1,0 +1,83 @@
+//! The duel screen: the scene with the panels, prompts and menus over it.
+
+use gpui_kit::*;
+use crate::scale::px;
+
+use crate::app::{AppView, Screen};
+use crate::screens;
+use crate::widgets::nav;
+
+mod ask;
+mod card_list;
+mod choices;
+pub mod hud_view;
+mod menus;
+mod panels;
+mod phases;
+mod pick_grid;
+mod prompt;
+pub(crate) mod scene;
+mod victory;
+
+/// Width of the card detail panel down the left.
+pub(crate) const DETAIL_W: f32 = 270.0;
+
+impl AppView {
+    pub(crate) fn render_battle(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let pad = self.pad_focus(cx);
+        let scene = self.scene_image(pad, window);
+        let (w, h) = self.view_size;
+        let Screen::Battle(b) = &self.screen else {
+            return div();
+        };
+        self.register_scene_targets(b, cx);
+        // Bottom-right controls sit above the controls ribbon.
+        let bottom = nav::RIBBON_H + 12.0;
+        // Built in the order the controller's targets should register.
+        let scene_layer = scene::scene_layer(scene, cx);
+        let detail = self.detail_panel(b, cx);
+        let drawer = self.sigil_drawer(b, cx);
+        let card_list = b.card_list();
+        // A new pick (or another tab of it) starts at the top.
+        let grid = b.pick_grid();
+        let shown = grid.as_ref().map(|g| format!("{}|{:?}", g.title, g.tab));
+        if shown != self.pick_shown {
+            self.pick_scroll.set_offset(point(px(0.0), px(0.0)));
+            self.pick_shown = shown;
+        }
+        let ask = ask::Ask { b, renderer: self.renderer.as_ref(), paths: &self.paths, w, h };
+        let pick_grid = grid.map(|g| pick_grid::pick_grid_layer(&ask, g, &self.pick_scroll, cx));
+        let prompt = prompt::prompt_layer(&ask, card_list.is_some(), &self.prompt_scroll, cx);
+        let list = card_list.map(|(title, cards)| card_list::card_list_layer(&ask, title, cards, &self.list_scroll, cx));
+        let chain_badge = prompt::chain_badge(b);
+        let menu = menus::command_menu(b, w, h, &self.paths.glyphs, cx);
+        let menu_button = menus::menu_button(bottom, cx);
+        let pause = b.pause.map(|pane| screens::settings::pause_modal(pane, &self.settings, cx));
+        let log = panels::log_panel(b, bottom, h);
+        let result = self.result_layer(b, window, cx);
+        let phases = phases::phase_overlay(b, w, h, &self.paths.glyphs, cx);
+        let surrender = menus::surrender_modal(b, cx);
+        let pick_modal = prompt::pick_modal(&ask, cx);
+        div()
+            .size_full()
+            .relative()
+            .bg(black())
+            .child(scene_layer)
+            .children(detail)
+            .children(drawer)
+            .children(panels::opponent_portrait(b, w))
+            .children(panels::player_portrait(b, h))
+            .children(prompt)
+            .children(chain_badge)
+            .children(menu)
+            .children(b.result_text().is_none().then_some(menu_button))
+            .children(log)
+            .children(list)
+            .children(pick_grid)
+            .children(result)
+            .children(phases)
+            .children(pick_modal)
+            .children(surrender)
+            .children(pause)
+    }
+}

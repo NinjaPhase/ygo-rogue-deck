@@ -1,0 +1,28 @@
+{
+  "id": "copycat",
+  "name": "Copycat",
+  "portrait": "Copycat.png",
+  "status": "playable",
+  "unlock": "Win a run at Challenge Lv. 5",
+  "unlock_by": {
+    "level": 5
+  },
+  "loadouts": [
+    {
+      "name": "Mirror Match",
+      "copies_deck": true,
+      "packs": [],
+      "staples": [
+        26376390
+      ],
+      "relic": "echo_glass",
+      "favored": [
+        "magic_mirror",
+        "magician_staff",
+        "light_orb",
+        "deck_spyglass",
+        "millennium_eye"
+      ]
+    }
+  ]
+}

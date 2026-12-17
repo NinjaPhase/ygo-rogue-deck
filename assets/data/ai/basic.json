@@ -1,0 +1,32 @@
+{
+  "executor": "windbot",
+  "tables": {
+    "thresholds": {
+      "face_down_power": 0
+    }
+  },
+  "rules": [
+    {"action": "respond", "pick": "lowest_atk"},
+    {"action": "flip_effect", "when": ["target_opponent"], "pick": "highest_atk"},
+    {"action": "flip_effect", "pick": "highest_atk"},
+    {"action": "activate", "effect": "destroy_all", "when": ["opponent_more_monsters"]},
+    {"action": "activate", "effect": "destroy_opponent", "when": ["target_opponent"]},
+    {"action": "activate", "effect": "destroy_opponent"},
+    {"action": "activate", "effect": "damage"},
+    {"action": "activate", "effect": "draw"},
+    {"action": "activate", "effect": "fusion", "pick": "highest_atk"},
+    {"action": "activate", "effect": "lasting", "when": ["opponent_more_monsters"]},
+    {"action": "activate", "effect": "revive", "pick": "highest_atk"},
+    {"action": "activate", "effect": "banish"},
+    {"action": "activate", "effect": "recover", "when": [{"lp_below": 7000}]},
+    {"action": "activate", "effect": "control", "when": ["target_opponent"], "pick": "highest_atk"},
+    {"action": "activate", "effect": "coin", "when": ["target_opponent"], "pick": "highest_atk"},
+    {"action": "activate", "effect": "coin", "when": ["opponent_more_monsters"]},
+    {"action": "activate", "effect": "search"},
+    {"action": "activate", "effect": "weaken", "when": ["target_opponent"], "pick": "highest_atk"},
+    {"action": "activate", "effect": "tribute_burn", "when": [{"opponent_lp_below": 1300}], "pick": "highest_atk"},
+    {"action": "activate", "effect": "equip", "when": ["target_own"], "pick": "highest_atk"},
+    {"action": "activate", "effect": "field"},
+    {"action": "activate", "effect": "position", "when": ["target_opponent"], "pick": "lowest_atk"}
+  ]
+}

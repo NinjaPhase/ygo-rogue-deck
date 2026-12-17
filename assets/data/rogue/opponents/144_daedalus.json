@@ -1,0 +1,36 @@
+{
+  "id": "daedalus",
+  "name": "Daedalus",
+  "portrait": "Daedalus.png",
+  "theme": "A WATER deck whose Levia-Dragon - Daedalus sends A Legendary Ocean to wipe the field, while Fenrir, Aqua Spirit and Dimension Fusion bring it back.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 144},
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (Araw, Discord \"Deadalus Bomb\", 2026-11-30; CPU deck review 2026-11-30; deck sim 2026-11-30: 84.1% T1 / 76.3% T2 / 57.7% T3, rated Tier 3), placed by the user as Tier 3, 2026-12-01; portrait: the user's picture",
+      "main": [
+        {"id": 37721209, "count": 3, "name": "Levia-Dragon - Daedalus"},
+        {"id": 295517, "count": 3, "name": "A Legendary Ocean"},
+        {"id": 73628505, "count": 3, "name": "Terraforming"},
+        {"id": 43040603, "count": 3, "name": "Monster Gate"},
+        {"id": 58577036, "count": 3, "name": "Reasoning"},
+        {"id": 40916023, "count": 3, "name": "Aqua Spirit"},
+        {"id": 40737112, "count": 1, "name": "Dark Magician of Chaos"},
+        {"id": 218704, "count": 3, "name": "Fenrir"},
+        {"id": 44763025, "count": 1, "name": "Delinquent Duo"},
+        {"id": 23557835, "count": 3, "name": "Dimension Fusion"},
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 45986603, "count": 1, "name": "Snatch Steal"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 18318842, "count": 2, "name": "Abyss Soldier"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 73915051, "count": 3, "name": "Scapegoat"},
+        {"id": 87910978, "count": 3, "name": "Brain Control"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

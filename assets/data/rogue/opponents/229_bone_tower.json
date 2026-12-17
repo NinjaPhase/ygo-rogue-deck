@@ -1,0 +1,44 @@
+{
+  "id": "bone_tower",
+  "name": "Bone Tower",
+  "portrait": "BoneTower.png",
+  "theme": "Soul-Absorbing Bone Tower leads this deck, backed by Pyramid Turtle and Book of Life.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 229},
+  "decks": [
+    {
+      "tier": 2,
+      "source": "Player decklist (Xaddgx, Discord cpu-decks forum \"Zombie Apocalypse\"; CPU deck review 2026-12-14); Tier 2: zombie-apocalypse (40+0), deck sim 59.4% T1 / 48.6% T2 / 32.3% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: submitted/user cutout",
+      "main": [
+        {"id": 63012333, "count": 3, "name": "Soul-Absorbing Bone Tower"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 43434803, "count": 1, "name": "The Shallow Grave"},
+        {"id": 74701381, "count": 2, "name": "DNA Surgery"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 2204140, "count": 3, "name": "Book of Life"},
+        {"id": 16435215, "count": 2, "name": "Dragged Down into the Grave"},
+        {"id": 58577036, "count": 3, "name": "Reasoning"},
+        {"id": 77044671, "count": 3, "name": "Pyramid Turtle"},
+        {"id": 53839837, "count": 1, "name": "Vampire Lord"},
+        {"id": 23205979, "count": 2, "name": "Spirit Reaper"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 47693640, "count": 1, "name": "Zombie Tiger"},
+        {"id": 10209545, "count": 1, "name": "Decayed Commander"},
+        {"id": 3136426, "count": 1, "name": "Level Limit - Area B"},
+        {"id": 85742772, "count": 1, "name": "Gravity Bind"},
+        {"id": 45894482, "count": 2, "name": "Gilasaurus"},
+        {"id": 34124316, "count": 1, "name": "Cyber Jar"},
+        {"id": 72892473, "count": 1, "name": "Card Destruction"},
+        {"id": 57953380, "count": 1, "name": "Card of Safe Return"},
+        {"id": 40737112, "count": 1, "name": "Dark Magician of Chaos"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 18144506, "count": 1, "name": "Harpie's Feather Duster"},
+        {"id": 33508719, "count": 1, "name": "Morphing Jar"},
+        {"id": 54447022, "count": 1, "name": "Soul Charge"},
+        {"id": 28378427, "count": 2, "name": "Damage Condenser"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

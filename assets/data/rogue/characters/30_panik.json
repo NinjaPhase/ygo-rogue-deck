@@ -1,0 +1,55 @@
+{
+  "id": "panik",
+  "name": "PaniK",
+  "portrait": "PaniK.png",
+  "status": "playable",
+  "unlock": "Win a duel with a 60-card Main Deck",
+  "unlock_by": {
+    "feat": {
+      "metric": "sixty_win",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Dark Illusions",
+      "packs": [
+        "PANIK",
+        "PANIK",
+        "MRD",
+        "LON"
+      ],
+      "staples": [
+        62121,
+        59197169,
+        18161786
+      ],
+      "relic": "field_amplifier",
+      "favored": [
+        "fiend_horn",
+        "dark_orb",
+        "terraforming",
+        "dark_transplant",
+        "tribute_power",
+        "infernal_tithe",
+        "infernal_recruiter",
+        "archfiend_contract"
+      ]
+    },
+    {
+      "name": "Archfiend Dominion",
+      "packs": [
+        "PANIK",
+        "PANIK",
+        "DCR",
+        "DR1"
+      ],
+      "staples": [
+        35975813,
+        94585852,
+        49881766
+      ],
+      "relic": "archfiend_contract"
+    }
+  ]
+}

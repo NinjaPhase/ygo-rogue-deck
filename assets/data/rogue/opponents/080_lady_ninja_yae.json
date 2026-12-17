@@ -1,0 +1,40 @@
+{
+  "id": "lady_ninja_yae",
+  "name": "Lady Ninja Yae",
+  "portrait": "LadyNinjaYae.png",
+  "theme": "A Ninja deck built around Warrior support and tactical disruption.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 80},
+  "decks": [
+    {
+      "tier": 2,
+      "name": "Way of the Ninja",
+      "source": "User-provided deck assignment",
+      "main": [
+        {"id": 70861343, "count": 3, "name": "Ninjitsu Art of Transformation"},
+        {"id": 89628781, "count": 3, "name": "Ninjitsu Art of Decoy"},
+        {"id": 9373534, "count": 3, "name": "Fuhma Shuriken"},
+        {"id": 41006930, "count": 3, "name": "Strike Ninja"},
+        {"id": 4041838, "count": 3, "name": "Ninja Grandmaster Sasuke"},
+        {"id": 82005435, "count": 3, "name": "Lady Ninja Yae"},
+        {"id": 11987744, "count": 3, "name": "Nin-Ken Dog"},
+        {"id": 9076207, "count": 2, "name": "Armed Ninja"},
+        {"id": 14618326, "count": 2, "name": "Crimson Ninja"},
+        {"id": 42129512, "count": 1, "name": "Big Koala"},
+        {"id": 28143906, "count": 1, "name": "Roc from the Valley of Haze"},
+        {"id": 45986603, "count": 1, "name": "Snatch Steal"},
+        {"id": 17375316, "count": 1, "name": "Confiscation"},
+        {"id": 35316708, "count": 1, "name": "Time Seal"},
+        {"id": 56120475, "count": 1, "name": "Sakuretsu Armor"},
+        {"id": 21597117, "count": 3, "name": "A Hero Emerges"},
+        {"id": 63102017, "count": 1, "name": "Stop Defense"},
+        {"id": 34016756, "count": 1, "name": "Riryoku"},
+        {"id": 73915051, "count": 1, "name": "Scapegoat"},
+        {"id": 77754944, "count": 1, "name": "Widespread Ruin"},
+        {"id": 19877898, "count": 1, "name": "Ultimate Insect LV7"},
+        {"id": 58775978, "count": 1, "name": "Nightmare's Steelcage"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

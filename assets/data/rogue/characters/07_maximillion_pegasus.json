@@ -1,0 +1,51 @@
+{
+  "id": "maximillion_pegasus",
+  "name": "Maximillion Pegasus",
+  "portrait": "MaximillionPegasus.png",
+  "status": "playable",
+  "unlock": "Win a run with Lumis and Umbra",
+  "unlock_by": {
+    "won_as": "lumis_and_umbra"
+  },
+  "loadouts": [
+    {
+      "name": "Restricting Eye",
+      "packs": [
+        "MAXIMILLION-PEGASUS",
+        "MAXIMILLION-PEGASUS",
+        "DL1",
+        "MFC"
+      ],
+      "staples": [
+        64631466,
+        41426869,
+        38247752
+      ],
+      "relic": "ten_thousand_hands",
+      "favored": [
+        "toon_world",
+        "ritual_dagger",
+        "ritual_vestment",
+        "magician_staff",
+        "dark_orb",
+        "silent_rite",
+        "ritual_archive"
+      ]
+    },
+    {
+      "name": "Toon Creator",
+      "packs": [
+        "MAXIMILLION-PEGASUS",
+        "MAXIMILLION-PEGASUS",
+        "MRL",
+        "LON"
+      ],
+      "staples": [
+        15259703,
+        65458948,
+        89997728
+      ],
+      "relic": "toon_world"
+    }
+  ]
+}

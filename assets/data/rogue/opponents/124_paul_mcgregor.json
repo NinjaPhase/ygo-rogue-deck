@@ -1,0 +1,42 @@
+{
+  "id": "paul_mcgregor",
+  "name": "Paul McGregor",
+  "portrait": "PaulMcGregor.png",
+  "theme": "A detective deck that takes cards from the opponent's hand with White Magical Hat and Great Phantom Thief, backed by Shrink and Magical Dimension.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 124},
+  "decks": [
+    {
+      "tier": 1,
+      "source": "Player decklist (Kyky, Discord #Paul McGregor, 2026-11-28; CPU deck review 2026-11-28), placed by the user as Paul McGregor Tier 1, 2026-11-29",
+      "main": [
+        {"id": 15150365, "count": 3, "name": "White Magical Hat"},
+        {"id": 10809984, "count": 3, "name": "Great Phantom Thief"},
+        {"id": 93382620, "count": 2, "name": "Rope of Life"},
+        {"id": 55773067, "count": 2, "name": "Drop Off"},
+        {"id": 15800838, "count": 1, "name": "Mind Crush"},
+        {"id": 57882509, "count": 2, "name": "Mask of Weakness"},
+        {"id": 10189126, "count": 2, "name": "Masked Sorcerer"},
+        {"id": 76922029, "count": 1, "name": "Don Zaloog"},
+        {"id": 88279736, "count": 1, "name": "Robbin' Goblin"},
+        {"id": 87557188, "count": 1, "name": "The Stern Mystic"},
+        {"id": 45141844, "count": 1, "name": "Old Vindictive Magician"},
+        {"id": 26202165, "count": 1, "name": "Sangan"},
+        {"id": 31560081, "count": 1, "name": "Magician of Faith"},
+        {"id": 94192409, "count": 2, "name": "Compulsory Evacuation Device"},
+        {"id": 20228463, "count": 1, "name": "Ceremonial Bell"},
+        {"id": 51351302, "count": 3, "name": "A Man with Wdjat"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 56120475, "count": 1, "name": "Sakuretsu Armor"},
+        {"id": 46820049, "count": 1, "name": "Mefist the Infernal General"},
+        {"id": 53119267, "count": 2, "name": "Magical Thorn"},
+        {"id": 55713623, "count": 3, "name": "Shrink"},
+        {"id": 423585, "count": 1, "name": "Summoner Monk"},
+        {"id": 28553439, "count": 2, "name": "Magical Dimension"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

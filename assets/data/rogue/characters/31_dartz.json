@@ -1,0 +1,57 @@
+{
+  "id": "dartz",
+  "name": "Dartz",
+  "portrait": "Dartz.png",
+  "status": "playable",
+  "unlock": "Own six different relics at once",
+  "unlock_by": {
+    "feat": {
+      "metric": "relic_variety",
+      "target": 6
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Shadow Realm",
+      "packs": [
+        "DARTZ",
+        "DARTZ",
+        "IOC",
+        "MRL"
+      ],
+      "staples": [
+        53982768,
+        48179391,
+        16475472
+      ],
+      "relic": "eclipse_locket",
+      "favored": [
+        "ocean_relic",
+        "tide_orb",
+        "field_amplifier",
+        "terraforming",
+        "dark_orb",
+        "infernal_tithe",
+        "infernal_recruiter",
+        "riptide",
+        "archfiend_contract",
+        "water_transplant"
+      ]
+    },
+    {
+      "name": "Banished Legion",
+      "packs": [
+        "DARTZ",
+        "DARTZ",
+        "PGD",
+        "FET"
+      ],
+      "staples": [
+        36584821,
+        40133511,
+        5758500
+      ],
+      "relic": "exile_standard"
+    }
+  ]
+}

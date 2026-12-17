@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duel Simulator · Pack opening lab</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="themes/cyberse.css">
+<link rel="stylesheet" href="packs.css">
+<script src="data.js"></script>
+</head>
+<body class="lab">
+<h1>Pack opening lab</h1>
+<p class="sub">Samples for flipping cards out of a pack: a flip sound on every card, an effect per rarity that grows with the rarity, and a signature popup for the ace cards. Sounds are the game's own files (<code>assets/sound/</code>) plus placeholder stingers synthesized in the browser. Click once anywhere first so the browser allows sound. In a popup, click or press Z to dismiss it.</p>
+
+<div class="bar"><span class="lab-l">Open</span>
+  <button class="pill go" data-play="random">Random pack</button>
+  <button class="pill" data-play="ultra">Ultra pull</button>
+  <button class="pill" data-play="secret">Secret pull</button>
+  <button class="pill" data-play="blueeyes">Blue-Eyes pull</button>
+  <button class="pill" data-play="exodia">Exodia pull</button>
+  <span class="sep"></span>
+  <button class="pill" id="skip">Skip ▸▸</button>
+</div>
+<div class="bar"><span class="lab-l">One card</span>
+  <button class="pill" data-one="common">Common</button>
+  <button class="pill" data-one="short_print">Short Print</button>
+  <button class="pill" data-one="rare">Rare</button>
+  <button class="pill" data-one="super">Super</button>
+  <button class="pill" data-one="ultra">Ultra</button>
+  <button class="pill" data-one="secret">Secret</button>
+  <span class="sep"></span>
+  <button class="pill" data-ace="89631139">Blue-Eyes</button>
+  <button class="pill" data-ace="74677422">Red-Eyes</button>
+  <button class="pill" data-ace="46986414">Dark Magician</button>
+  <button class="pill" data-ace="33396948">Exodia</button>
+</div>
+<div class="bar"><span class="lab-l">Options</span>
+  <span class="seg" id="opt-flip"><span>Flip</span><button class="pill on" data-v="3d">3D</button><button class="pill" data-v="squash">Squash</button></span>
+  <span class="seg" id="opt-intro"><span>Pack tear</span><button class="pill on" data-v="on">On</button><button class="pill" data-v="off">Off</button></span>
+  <span class="seg" id="opt-speed"><span>Speed</span><button class="pill on" data-v="1">1×</button><button class="pill" data-v="4">Fast 4×</button></span>
+  <span class="seg" id="opt-sound"><span>Sound</span><button class="pill on" data-v="on">On</button><button class="pill" data-v="off">Off</button></span>
+  <input type="range" id="vol" min="0" max="100" value="70" title="Volume">
+</div>
+<div id="log"></div>
+
+<div class="stage" id="stage">
+  <div class="scr theme-cyberse" id="scr">
+    <div class="bgfx"><i class="l1"></i><i class="l2"></i><i class="l3"></i></div>
+    <div class="po" id="po">
+      <div class="plate"></div><i class="brk tl"></i><i class="brk br"></i>
+      <div class="po-head"><h2 id="po-title">Pack opening lab</h2><span class="pk-count" id="po-count"></span></div>
+      <div class="po-grid" id="grid"></div>
+      <div class="po-foot"><span id="po-hint">Pick something to open above</span><span class="pk-tally" id="tally"></span></div>
+    </div>
+    <div id="layer"></div>
+    <canvas id="fx" width="1280" height="800" style="position:absolute;inset:0;z-index:70;pointer-events:none"></canvas>
+    <div class="overlay"></div>
+  </div>
+</div>
+
+<div class="notes">
+  <div>
+    <h3>What's built</h3>
+    <ul>
+      <li><b>Flip sound:</b> <code>flip.wav</code> and <code>flip2.wav</code> alternate, each pitched ±6% at random so nine in a row don't sound like a machine.</li>
+      <li><b>3D flip</b> by default. Every card but a Common gets a rarity badge at its top corner: <b>SP</b>, <b>R</b>, <b>SR</b>, <b>UR</b> or <b>ScR</b>.</li>
+      <li><b>Short Print:</b> a white glint sweeps across. Soft tick.</li>
+      <li><b>Rare:</b> a blue scan line sweeps down the card while a light runs twice round its edge, leaving it outlined in blue. Glass chime.</li>
+      <li><b>Super:</b> a looping holo foil over the art, a shake, and a violet glow. Chime and sparkle.</li>
+      <li><b>Ultra:</b> the back trembles and glows gold <i>before</i> the flip. On the reveal: a flash, a harder shake (the whole pack jolts too), holo foil on the art, gold foil running along the name, spinning rays and falling gold sparks. Riser into a bell, with <code>reveal.wav</code>.</li>
+      <li><b>Secret:</b> the screen dims and the back trembles pink. On the reveal: a glitch with an RGB split, the hardest shake, prismatic foil over the whole card, pink rays and a "SECRET RARE" title. Reverse swell, boom, sparkle run.</li>
+      <li><b>Foils loop with no seam:</b> the stripes tile, and each loop slides exactly one tile.</li>
+      <li><b>Blue-Eyes thunder</b> (files in <code>sounds/</code>): the thunder clap's hit lands on the opening flash, the dry thunder rolls underneath, and the loud thunder brings a second, bigger strike about 1.5 s in. Long tails fade out when the popup closes.</li>
+      <li><b>Ace popups:</b> Blue-Eyes (lightning), Red-Eyes (black fire and red eyes), Dark Magician (magic circle), and Exodia (sealed in chains that snap, then "1 / 5 pieces").</li>
+    </ul>
+  </div>
+  <div>
+    <h3>More ideas (not built)</h3>
+    <ul>
+      <li><b>Rarity tell:</b> the rare slot's back already glows its rarity colour faintly before any flip, so you know a big one is coming.</li>
+      <li><b>Tap to flip:</b> the player flips each card (or flips all with one button). The auto-flip stays for fast mode.</li>
+      <li><b>Duplicates:</b> a second copy slides onto the first with a "×2" counter, instead of taking a slot.</li>
+      <li><b>NEW stamp:</b> a lime "NEW" stamps onto first copies with a thunk.</li>
+      <li><b>Best pull spotlight:</b> the summary opens with the best card enlarged and the rest fanned behind it.</li>
+      <li><b>Exodia pieces:</b> any Forbidden One piece shows how many of the 5 you own, and the full set unlocks a gold popup.</li>
+      <li><b>Godpack:</b> rarely, every card is foil, and the whole pack's backs shimmer before the first flip.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Bringing it into the game</h3>
+    <ul>
+      <li>The game draws the pack modal in GPUI, which has no 3D transforms, so the <b>squash flip</b> is the one that ports directly (it is what the game does now). The 3D toggle is for comparison.</li>
+      <li><b>Glows, sweeps, rings, rays, the dim and titles</b> are quads, gradients and opacity, which GPUI already draws.</li>
+      <li><b>Particles and lightning</b> need either the wgpu scene layer (as the duel's effects do) or small sprite sheets.</li>
+      <li><b>Sounds:</b> new <code>Sfx</code> variants (flip, a stinger per rarity, one per ace). The synth stingers here are placeholders to swap for real files.</li>
+      <li>Ace popups key on the card's name, so every print of a card (Dark Magician has two ids) gets the same one.</li>
+    </ul>
+  </div>
+</div>
+
+<script src="packs.js"></script>
+</body>
+</html>

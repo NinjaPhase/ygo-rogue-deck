@@ -1,0 +1,69 @@
+// A release opens no console window beside the game.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod app;
+mod battle;
+#[cfg(feature = "control")]
+mod control;
+mod faces;
+mod fx;
+mod gamepad;
+mod paths;
+#[cfg(any(test, feature = "scenario"))]
+#[cfg_attr(not(feature = "scenario"), allow(dead_code))]
+mod runner;
+mod scale;
+mod scene;
+mod screens;
+mod settings;
+mod sound;
+mod theme;
+mod util;
+mod widgets;
+#[cfg(windows)]
+mod wgi_probe;
+
+use gpui_kit::*;
+
+/// The window's title.
+pub(crate) const TITLE: &str = "YGO Rogue - Deck Edition";
+
+fn main() {
+    // `duel_ui scenario ...`: run Lua scenario scripts (see `runner`).
+    #[cfg(feature = "scenario")]
+    {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.first().is_some_and(|a| a == "scenario") {
+            std::process::exit(runner::main(&args[1..]));
+        }
+    }
+    // `duel_ui control ...`: the game driven by JSON (see `control`).
+    #[cfg(feature = "control")]
+    {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.first().is_some_and(|a| a == "control") {
+            std::process::exit(control::main(&args[1..]));
+        }
+    }
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::Assets)
+        .run(|cx| {
+            gpui_kit::init(cx);
+            theme::apply(cx);
+            cx.set_global(widgets::nav::PadNav::default());
+            let (w, h) = scale::window_size(cx.primary_display().map(|d| d.visible_bounds().size));
+            let bounds = Bounds::centered(None, size(px(w), px(h)), cx);
+            let window_bounds = if settings::Settings::load().fullscreen {
+                WindowBounds::Fullscreen(bounds)
+            } else {
+                WindowBounds::Windowed(bounds)
+            };
+            let options = WindowOptions {
+                window_bounds: Some(window_bounds),
+                titlebar: Some(TitlebarOptions { title: Some(TITLE.into()), ..Default::default() }),
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| app::AppView::new()))
+                .detach_and_log_err(cx);
+        });
+}

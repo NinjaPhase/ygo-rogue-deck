@@ -1,0 +1,873 @@
+//! Card data definitions and the JSON card database.
+//!
+//! Field names follow the EDOPro/BabelCdb `datas`/`texts` columns where
+//! practical so a cdb -> JSON conversion is a direct mapping.
+
+use std::collections::HashMap;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::effects::EffectDecl;
+use crate::DuelError;
+
+pub type CardId = u32;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CardKind {
+    Monster,
+    Spell,
+    Trap,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Subtype {
+    Normal,
+    Effect,
+    Fusion,
+    Ritual,
+    Continuous,
+    Equip,
+    Field,
+    QuickPlay,
+    Counter,
+    Flip,
+    Token,
+    Toon,
+    Union,
+    /// A Spirit monster: it can't be Special Summoned and returns to the
+    /// hand in the End Phase of the turn it is Normal Summoned or flipped.
+    Spirit,
+}
+
+/// How rare a card is in a set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Rarity {
+    Common,
+    ShortPrint,
+    Rare,
+    Super,
+    Ultra,
+    Secret,
+}
+
+impl Rarity {
+    pub const ALL: [Rarity; 6] = [
+        Rarity::Common,
+        Rarity::ShortPrint,
+        Rarity::Rare,
+        Rarity::Super,
+        Rarity::Ultra,
+        Rarity::Secret,
+    ];
+
+    /// Drawn in a pack's last (rare) slot rather than the common slots.
+    pub fn is_rare_slot(self) -> bool {
+        self >= Rarity::Rare
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Rarity::Common => "Common",
+            Rarity::ShortPrint => "Short Print",
+            Rarity::Rare => "Rare",
+            Rarity::Super => "Super Rare",
+            Rarity::Ultra => "Ultra Rare",
+            Rarity::Secret => "Secret Rare",
+        }
+    }
+
+    fn from_db(s: &str) -> Option<Self> {
+        serde_json::from_value(serde_json::Value::String(s.into())).ok()
+    }
+}
+
+/// How a set's packs are drawn (`sets.short_print_chance` and
+/// `sets.rare_odds`; the defaults when a set gives none).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PackOdds {
+    /// Chance that a common slot holds a Short Print instead of a Common.
+    pub short_print_chance: f64,
+    /// Rare-slot rarities and their weights.
+    pub rare_odds: Vec<(Rarity, u32)>,
+}
+
+impl Default for PackOdds {
+    fn default() -> Self {
+        Self {
+            short_print_chance: 1.0 / 6.0,
+            rare_odds: vec![(Rarity::Secret, 1), (Rarity::Ultra, 8), (Rarity::Super, 16), (Rarity::Rare, 75)],
+        }
+    }
+}
+
+/// What a set is: a booster the shops sell, a fixed deck list (a starter
+/// deck) that is never sold as packs (`sets.kind`), a promotional product
+/// (a game's or a tin's promo cards: only the cards we carry, never sold),
+/// or a duelist's own booster (a custom pack,
+/// `assets/data/cards/packs/*.json`), opened only through that duelist's
+/// loadout.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SetKind {
+    #[default]
+    Pack,
+    Deck,
+    Promo,
+    Character,
+}
+
+/// Where a set was released (`sets.region`): a TCG product, or an OCG one
+/// (Vol.1, Booster 1...). OCG sets are listed but never sold.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Region {
+    #[default]
+    Tcg,
+    Ocg,
+}
+
+/// A card set (`sets` and `set_cards` tables): a booster the shop sells,
+/// or a deck list.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CardSet {
+    pub code: String,
+    pub name: String,
+    pub kind: SetKind,
+    /// First North American release, `YYYY-MM-DD` (sets are listed in this
+    /// order; `None`: unknown, listed last).
+    pub released: Option<String>,
+    /// File name in the packs image folder.
+    pub pack_image: String,
+    pub price: u32,
+    pub pack_size: usize,
+    /// Every card in the set, in set-number order.
+    pub cards: Vec<(CardId, Rarity)>,
+    pub odds: PackOdds,
+    /// Prints in this set with their own art (`set_cards.art`): card id and
+    /// art key, its image `<id>_<art>.jpg`. Other cards use the standard art.
+    pub arts: Vec<(CardId, String)>,
+    /// Cards drawn more (or less) often than the rest of their rarity: id
+    /// and weight (every other card weighs 1).
+    pub weights: Vec<(CardId, f64)>,
+    /// Each card's print number (`set_cards.number`, e.g. `DDS-005`), where
+    /// known. A promo set lists only some of its product's cards, so its
+    /// numbers don't follow from list order.
+    pub numbers: Vec<(CardId, String)>,
+    pub region: Region,
+    /// `cards` is only part of the set's real list (`sets.complete = 0`):
+    /// the rest isn't imported yet.
+    pub incomplete: bool,
+    /// Whether the shops sell it, where that isn't the rule
+    /// ([`CardSet::on_sale`]): a shop pack file's own booster, OCG ones too
+    /// (`Some(true)`), or a set one of them stands in for (`Some(false)`).
+    pub shop: Option<bool>,
+    /// In only this share of the shops' pack rotations (Stinkers: 0.25);
+    /// `None`: in all of them.
+    pub shop_chance: Option<f64>,
+}
+
+impl CardSet {
+    /// How often `id` is drawn against the other cards of its rarity.
+    pub fn weight(&self, id: CardId) -> f64 {
+        self.weights.iter().find(|(c, _)| *c == id).map_or(1.0, |(_, w)| *w)
+    }
+
+    pub fn is_pack(&self) -> bool {
+        self.kind == SetKind::Pack
+    }
+
+    pub fn is_ocg(&self) -> bool {
+        self.region == Region::Ocg
+    }
+
+    /// Sold in the shops: a complete TCG booster with cards, or a shop pack
+    /// file's booster ([`CardSet::shop`]). Decks, promos, our OCG sets and
+    /// partial sets ([`CardSet::incomplete`]) are only listed.
+    pub fn on_sale(&self) -> bool {
+        self.is_pack() && !self.cards.is_empty() && self.shop.unwrap_or(!self.is_ocg() && !self.incomplete)
+    }
+
+    /// The release year, if known.
+    pub fn year(&self) -> Option<&str> {
+        self.released.as_deref().and_then(|d| d.get(..4))
+    }
+
+    /// The print number of `id` in this set, if stored.
+    pub fn number(&self, id: CardId) -> Option<&str> {
+        self.numbers.iter().find(|(c, _)| *c == id).map(|(_, n)| n.as_str())
+    }
+
+    /// The art key of `id` printed in this set (`None`: standard art).
+    pub fn art(&self, id: CardId) -> Option<&str> {
+        self.arts.iter().find(|(c, _)| *c == id).map(|(_, a)| a.as_str())
+    }
+
+    pub fn odds(&self) -> &PackOdds {
+        &self.odds
+    }
+
+    pub fn of_rarity(&self, r: Rarity) -> impl Iterator<Item = CardId> + '_ {
+        self.cards.iter().filter(move |(_, x)| *x == r).map(|(id, _)| *id)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CardData {
+    pub id: CardId,
+    pub name: String,
+    pub kind: CardKind,
+    #[serde(default)]
+    pub subtypes: Vec<Subtype>,
+    #[serde(default)]
+    pub attribute: Option<String>,
+    #[serde(default)]
+    pub race: Option<String>,
+    #[serde(default)]
+    pub level: u8,
+    #[serde(default)]
+    pub atk: i32,
+    #[serde(default)]
+    pub def: i32,
+    #[serde(default)]
+    pub text: String,
+    /// Declarative effect scripts (parsed, not yet executed).
+    #[serde(default)]
+    pub effects: Vec<EffectDecl>,
+    /// The set the card was released in (e.g. `vol1`); packs draw from it.
+    #[serde(default)]
+    pub set_code: String,
+}
+
+impl CardData {
+    pub fn is_monster(&self) -> bool {
+        self.kind == CardKind::Monster
+    }
+
+    /// Extra Deck cards (Fusion Monsters) can't go in the main deck.
+    pub fn is_extra_deck(&self) -> bool {
+        self.subtypes.contains(&Subtype::Fusion)
+    }
+
+    /// A Token: it exists only on the field.
+    pub fn is_token(&self) -> bool {
+        self.subtypes.contains(&Subtype::Token)
+    }
+
+    /// Fusion, Ritual and Special-Summon-only monsters: revived only if
+    /// properly summoned first (ygopro's STATUS_PROC_COMPLETE).
+    pub fn needs_proper(&self) -> bool {
+        self.is_extra_deck()
+            || (self.is_monster()
+                && (self.subtypes.contains(&Subtype::Ritual)
+                    || self.effects.iter().any(|e| e.trigger == crate::effects::Trigger::SpecialOnly)))
+    }
+
+    /// Whether it can be Normal Summoned or Set (not a Special-Summon-only
+    /// monster, nor a Fusion, Ritual Monster or Token).
+    pub fn can_normal_summon(&self) -> bool {
+        self.is_monster()
+            && !self.is_extra_deck()
+            && !self.is_token()
+            && !self.subtypes.contains(&Subtype::Ritual)
+            && !self.effects.iter().any(|e| e.trigger == crate::effects::Trigger::SpecialOnly)
+    }
+
+    /// Whether a filter's name part `part` (an archetype: "Toon") picks this
+    /// card: its name contains it, or its text says it is "always treated
+    /// as a "X" card" with X containing it (Manga Ryu-Ran is a "Toon" card;
+    /// upstream gives such cards the archetype's setcode).
+    pub fn in_archetype(&self, part: &str) -> bool {
+        let part = part.to_lowercase();
+        if self.name.to_lowercase().contains(&part) {
+            return true;
+        }
+        ["always treated as a \"", "always treated as an \""].iter().any(|clause| {
+            self.text.split(clause).skip(1).any(|rest| {
+                rest.split_once("\" card").is_some_and(|(x, _)| !x.contains('"') && x.to_lowercase().contains(&part))
+            })
+        })
+    }
+
+    /// Monsters level 4 or lower can be Normal Summoned without tributes.
+    pub fn tributes_required(&self) -> usize {
+        match self.level {
+            0..=4 => 0,
+            5 | 6 => 1,
+            _ => 2,
+        }
+    }
+}
+
+/// How one card relates to another (the trunk's Related list), most
+/// specific first: the derive order of `Ord` is the list order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Link {
+    /// Names it ("Dark Magician"), or is named by it.
+    Name,
+    /// Picks cards with a word of its name.
+    Archetype,
+    /// Picks its Monster Type.
+    Race,
+    /// Picks its Attribute.
+    Attribute,
+    /// Picks its Level.
+    Level,
+    /// Picks Normal Monsters.
+    Normal,
+    /// Picks its Spell/Trap kind (Field Spells, Continuous Traps).
+    Kind,
+    /// Counts or uses your Spells and Traps.
+    SpellTrap,
+    AnySpell,
+    AnyTrap,
+    /// Equips or boosts any monster.
+    AnyMonster,
+}
+
+impl Link {
+    pub fn from_db(s: &str) -> Option<Self> {
+        Some(match s {
+            "name" => Self::Name,
+            "archetype" => Self::Archetype,
+            "race" => Self::Race,
+            "attribute" => Self::Attribute,
+            "level" => Self::Level,
+            "normal" => Self::Normal,
+            "kind" => Self::Kind,
+            "spell_trap" => Self::SpellTrap,
+            "any_spell" => Self::AnySpell,
+            "any_trap" => Self::AnyTrap,
+            "any_monster" => Self::AnyMonster,
+            _ => return None,
+        })
+    }
+}
+
+/// A card related to another (`card_relations`, built by
+/// `tools/cards/relations.py`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Relation {
+    pub id: CardId,
+    pub link: Link,
+    /// What the link is about: the name, `spellcaster`, `dark`, `7`, `field`.
+    pub param: Option<String>,
+    /// Order inside the link, lower first.
+    pub rank: i32,
+    /// Words in this card's text that made the match, to light up.
+    pub matched: Vec<String>,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct CardDb {
+    cards: HashMap<CardId, CardData>,
+    /// Card sets, in release order (see [`sort_sets`]).
+    sets: Vec<CardSet>,
+    /// Each card's related cards, in list order (link, rank, name).
+    relations: HashMap<CardId, Vec<Relation>>,
+}
+
+impl CardDb {
+    pub fn from_cards(cards: impl IntoIterator<Item = CardData>) -> Self {
+        Self {
+            cards: cards.into_iter().map(|c| (c.id, c)).collect(),
+            sets: Vec::new(),
+            relations: HashMap::new(),
+        }
+    }
+
+    /// Add (or replace) a card.
+    pub fn insert(&mut self, card: CardData) {
+        self.cards.insert(card.id, card);
+    }
+
+    /// Add relations (for tests; [`CardDb::load`] reads them from the
+    /// database). Each card's list is kept in order.
+    pub fn with_relations(mut self, rels: impl IntoIterator<Item = (CardId, Relation)>) -> Self {
+        for (id, r) in rels {
+            self.relations.entry(id).or_default().push(r);
+        }
+        self.sort_relations();
+        self
+    }
+
+    /// The cards related to `id`, most related first.
+    pub fn related(&self, id: CardId) -> &[Relation] {
+        self.relations.get(&id).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    fn sort_relations(&mut self) {
+        let cards = &self.cards;
+        let name = |id: CardId| cards.get(&id).map(|c| c.name.as_str()).unwrap_or("");
+        for list in self.relations.values_mut() {
+            list.sort_by(|a, b| (a.link, a.rank, name(a.id)).cmp(&(b.link, b.rank, name(b.id))));
+        }
+    }
+
+    /// Add (or replace) a booster set.
+    pub fn with_set(mut self, set: CardSet) -> Self {
+        self.sets.retain(|s| s.code != set.code);
+        self.sets.push(set);
+        sort_sets(&mut self.sets);
+        self
+    }
+
+    /// Add (or replace) a set.
+    pub fn add_set(&mut self, set: CardSet) {
+        self.sets.retain(|s| s.code != set.code);
+        self.sets.push(set);
+        sort_sets(&mut self.sets);
+    }
+
+    /// Read the custom packs (`<dir>/*.json`, see [`CustomPack`]) and add
+    /// them as sets. A missing folder adds none. Every card a pack draws
+    /// must be in the database (its `pending` cards wait for that).
+    pub fn load_custom_packs(&mut self, dir: impl AsRef<Path>) -> Result<(), DuelError> {
+        let dir = dir.as_ref();
+        if !dir.is_dir() {
+            return Ok(());
+        }
+        let mut files: Vec<_> = std::fs::read_dir(dir)?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "json"))
+            .collect();
+        files.sort();
+        let mut replaced = Vec::new();
+        for f in files {
+            let bad = |msg: String| DuelError::CustomPack(format!("{}: {msg}", f.display()));
+            let pack: CustomPack = serde_json::from_str(&std::fs::read_to_string(&f)?).map_err(|e| bad(e.to_string()))?;
+            // A promo listing (the few cards we carry from a product) gives
+            // way to the whole pack, keeping its prints' art and numbers.
+            let promo = match self.set(&pack.code) {
+                Some(s) if s.kind == SetKind::Promo => Some(s.clone()),
+                Some(_) => return Err(bad(format!("set code {:?} is used twice", pack.code))),
+                None => None,
+            };
+            if let Some(c) = pack.cards.iter().find(|c| !self.cards.contains_key(&c.id)) {
+                return Err(bad(format!("{} ({}) is not in the card database: move it to \"pending\"", c.name, c.id)));
+            }
+            replaced.extend(pack.replaces.iter().cloned());
+            let mut set = pack.into_set();
+            if let Some(old) = promo {
+                set.arts = old.arts;
+                set.numbers = old.numbers;
+                set.released = set.released.or(old.released);
+            }
+            self.add_set(set);
+        }
+        for code in replaced {
+            if let Some(s) = self.sets.iter_mut().find(|s| s.code == code) {
+                s.shop = Some(false);
+            }
+        }
+        Ok(())
+    }
+
+    /// Every set, packs and decks, oldest first.
+    pub fn sets(&self) -> &[CardSet] {
+        &self.sets
+    }
+
+    /// The booster sets with cards to sell, oldest first (decks, promos,
+    /// OCG sets and partial sets are never sold as packs).
+    pub fn pack_sets(&self) -> Vec<&CardSet> {
+        self.sets.iter().filter(|s| s.on_sale()).collect()
+    }
+
+    /// `id` was only ever printed in the OCG: it is in some set, and every
+    /// set holding it is an OCG one.
+    pub fn is_ocg_only(&self, id: CardId) -> bool {
+        let mut holding = self.sets.iter().filter(|s| s.cards.iter().any(|(c, _)| *c == id)).peekable();
+        holding.peek().is_some() && holding.all(CardSet::is_ocg)
+    }
+
+    /// The art key of `id` as printed in set `code` (`None`: standard art,
+    /// or no such set).
+    pub fn art(&self, code: &str, id: CardId) -> Option<&str> {
+        self.set(code)?.art(id)
+    }
+
+    pub fn set(&self, code: &str) -> Option<&CardSet> {
+        self.sets.iter().find(|s| s.code == code)
+    }
+
+    /// Load every card from a SQLite card database (`assets/data/cards/cards.db`; schema
+    /// in `tools/cards/schema.sql`). `subtypes` and `effects` are JSON arrays.
+    pub fn load(path: impl AsRef<Path>) -> Result<Self, DuelError> {
+        use rusqlite::{Connection, OpenFlags};
+
+        let path = path.as_ref();
+        // Opening a missing file read-only fails cleanly instead of creating it.
+        let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut stmt = conn.prepare(
+            "SELECT id, name, kind, subtypes, attribute, race, level, atk, def, text, effects, set_code
+             FROM cards",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, CardId>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, Option<String>>(4)?,
+                r.get::<_, Option<String>>(5)?,
+                r.get::<_, u8>(6)?,
+                r.get::<_, i32>(7)?,
+                r.get::<_, i32>(8)?,
+                r.get::<_, String>(9)?,
+                r.get::<_, String>(10)?,
+                r.get::<_, String>(11)?,
+            ))
+        })?;
+        let mut cards = Vec::new();
+        for row in rows {
+            let (id, name, kind, subtypes, attribute, race, level, atk, def, text, effects, set_code) = row?;
+            cards.push(CardData {
+                id,
+                name,
+                kind: serde_json::from_value(serde_json::Value::String(kind))?,
+                subtypes: serde_json::from_str(&subtypes)?,
+                attribute,
+                race,
+                level,
+                atk,
+                def,
+                text,
+                effects: serde_json::from_str(&effects)?,
+                set_code,
+            });
+        }
+        let mut db = Self::from_cards(cards);
+        db.sets = load_sets(&conn)?;
+        db.relations = load_relations(&conn)?;
+        db.relations.retain(|id, _| db.cards.contains_key(id));
+        for list in db.relations.values_mut() {
+            list.retain(|r| db.cards.contains_key(&r.id));
+        }
+        db.sort_relations();
+        Ok(db)
+    }
+
+    /// All card ids but Tokens, sorted (stable order for seeded deck
+    /// building).
+    pub fn ids(&self) -> Vec<CardId> {
+        let mut ids: Vec<_> = self.cards.values().filter(|c| !c.is_token()).map(|c| c.id).collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    /// Build a random deck of `size` cards from the whole pool, at most
+    /// `max_copies` of each card (fewer if the pool is too small).
+    pub fn random_deck(&self, size: usize, max_copies: usize, seed: u64) -> Vec<CardId> {
+        use rand::SeedableRng;
+        use rand::seq::SliceRandom;
+        let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
+        let mut pool: Vec<CardId> = self
+            .ids()
+            .into_iter()
+            .filter(|id| !self.cards[id].is_extra_deck())
+            .flat_map(|id| std::iter::repeat_n(id, max_copies))
+            .collect();
+        pool.shuffle(&mut rng);
+        pool.truncate(size);
+        pool
+    }
+
+    /// An Extra Deck for an AI: one of each Fusion Monster among `pool`
+    /// (at most 15), sorted.
+    pub fn extra_deck_from(&self, pool: impl IntoIterator<Item = CardId>) -> Vec<CardId> {
+        let mut ids: Vec<CardId> =
+            pool.into_iter().filter(|id| self.cards.get(id).is_some_and(|c| c.is_extra_deck())).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.truncate(crate::save::EXTRA_MAX);
+        ids
+    }
+
+    /// The ids of every card in `set` (e.g. `vol1`), sorted.
+    pub fn ids_in_set(&self, set: &str) -> Vec<CardId> {
+        let mut ids: Vec<_> = self.cards.values().filter(|c| c.set_code == set).map(|c| c.id).collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    pub fn get(&self, id: CardId) -> Option<&CardData> {
+        self.cards.get(&id)
+    }
+
+    /// The card named `name` (case and surrounding spaces ignored). Errors
+    /// when no card or more than one card has that name.
+    pub fn find_by_name(&self, name: &str) -> Result<CardId, String> {
+        let want = name.trim().to_lowercase();
+        let mut hits: Vec<CardId> =
+            self.cards.values().filter(|c| c.name.to_lowercase() == want).map(|c| c.id).collect();
+        hits.sort_unstable();
+        match hits.as_slice() {
+            [id] => Ok(*id),
+            [] => Err(format!("no card is named {name:?}")),
+            _ => Err(format!("{} cards are named {name:?}: {hits:?}", hits.len())),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.cards.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.cards.is_empty()
+    }
+}
+
+/// Booster sets and their card lists. A database without the `sets` table
+/// (older card files) simply has no sets.
+fn load_sets(conn: &rusqlite::Connection) -> Result<Vec<CardSet>, DuelError> {
+    let has_sets: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'set_cards')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !has_sets {
+        return Ok(Vec::new());
+    }
+    // Pack odds columns came later: older databases use the defaults.
+    let has_odds: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('sets') WHERE name = 'rare_odds')",
+        [],
+        |r| r.get(0),
+    )?;
+    let odds_cols = if has_odds { "short_print_chance, rare_odds" } else { "NULL, NULL" };
+    let has_column = |table: &str, column: &str| -> Result<bool, rusqlite::Error> {
+        conn.query_row(
+            &format!("SELECT EXISTS (SELECT 1 FROM pragma_table_info('{table}') WHERE name = ?)"),
+            [column],
+            |r| r.get(0),
+        )
+    };
+    // Set kinds, dates and art came later still.
+    let kind_cols = if has_column("sets", "kind")? { "kind, released" } else { "'pack', NULL" };
+    let art_col = if has_column("set_cards", "art")? { "art" } else { "NULL" };
+    // And regions after those.
+    let region_cols = if has_column("sets", "region")? { "region, complete" } else { "'tcg', 1" };
+    let mut stmt = conn.prepare(&format!(
+        "SELECT code, name, pack_image, price, pack_size, {odds_cols}, {kind_cols}, {region_cols} FROM sets"
+    ))?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((
+                CardSet {
+                    code: r.get(0)?,
+                    name: r.get(1)?,
+                    pack_image: r.get(2)?,
+                    price: r.get(3)?,
+                    pack_size: r.get::<_, u32>(4)? as usize,
+                    cards: Vec::new(),
+                    odds: PackOdds::default(),
+                    kind: match r.get::<_, String>(7)?.as_str() {
+                        "deck" => SetKind::Deck,
+                        "promo" => SetKind::Promo,
+                        _ => SetKind::Pack,
+                    },
+                    released: r.get(8)?,
+                    arts: Vec::new(),
+                    weights: Vec::new(),
+                    numbers: Vec::new(),
+                    region: if r.get::<_, String>(9)? == "ocg" { Region::Ocg } else { Region::Tcg },
+                    incomplete: r.get::<_, i64>(10)? == 0,
+                    shop: None,
+                    shop_chance: None,
+                },
+                r.get::<_, Option<f64>>(5)?,
+                r.get::<_, Option<String>>(6)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut sets = Vec::new();
+    for (mut set, short_print, rare) in rows {
+        if let Some(c) = short_print {
+            set.odds.short_print_chance = c;
+        }
+        if let Some(json) = rare {
+            let map: std::collections::BTreeMap<String, u32> = serde_json::from_str(&json)?;
+            let odds: Vec<(Rarity, u32)> =
+                map.iter().filter_map(|(k, &w)| Some((Rarity::from_db(k)?, w))).filter(|(_, w)| *w > 0).collect();
+            if !odds.is_empty() {
+                set.odds.rare_odds = odds;
+            }
+        }
+        sets.push(set);
+    }
+    let mut stmt =
+        conn.prepare(&format!("SELECT card_id, rarity, {art_col}, number FROM set_cards WHERE set_code = ? ORDER BY number"))?;
+    for set in &mut sets {
+        let rows = stmt.query_map([&set.code], |r| {
+            Ok((
+                r.get::<_, CardId>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, String>(3)?,
+            ))
+        })?;
+        for row in rows {
+            let (id, rarity, art, number) = row?;
+            if let Some(rarity) = Rarity::from_db(&rarity) {
+                set.cards.push((id, rarity));
+                set.numbers.push((id, number));
+            }
+            if let Some(art) = art.filter(|a| !a.is_empty()) {
+                set.arts.push((id, art));
+            }
+        }
+    }
+    sort_sets(&mut sets);
+    Ok(sets)
+}
+
+/// The `card_relations` table; none in a database without it.
+fn load_relations(conn: &rusqlite::Connection) -> Result<HashMap<CardId, Vec<Relation>>, DuelError> {
+    let has: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_relations')",
+        [],
+        |r| r.get(0),
+    )?;
+    let mut out: HashMap<CardId, Vec<Relation>> = HashMap::new();
+    if !has {
+        return Ok(out);
+    }
+    let mut stmt = conn.prepare("SELECT card_id, related_id, link, param, rank, match FROM card_relations")?;
+    let rows = stmt.query_map([], |r| {
+        Ok((
+            r.get::<_, CardId>(0)?,
+            r.get::<_, CardId>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, Option<String>>(3)?,
+            r.get::<_, i32>(4)?,
+            r.get::<_, Option<String>>(5)?,
+        ))
+    })?;
+    for row in rows {
+        let (card, id, link, param, rank, matched) = row?;
+        let Some(link) = Link::from_db(&link) else { continue };
+        let matched = matched.map(|m| m.split('|').filter(|w| !w.is_empty()).map(String::from).collect()).unwrap_or_default();
+        out.entry(card).or_default().push(Relation { id, link, param, rank, matched });
+    }
+    Ok(out)
+}
+
+/// Oldest first; sets without a date last; then by code.
+fn sort_sets(sets: &mut [CardSet]) {
+    sets.sort_by(|a, b| {
+        (a.released.is_none(), &a.released, &a.code).cmp(&(b.released.is_none(), &b.released, &b.code))
+    });
+}
+
+/// A custom pack file (`assets/data/cards/packs/<code>.json`): a duelist's
+/// own booster (`tools/rogue/import_character_pack.py`, see
+/// `docs/rogue/CHARACTERS.md`), or a booster the shops sell, kind `pack`
+/// (`tools/rogue/import_shop_packs.py`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct CustomPack {
+    pub code: String,
+    pub name: String,
+    #[serde(default = "character_kind")]
+    pub kind: SetKind,
+    pub pack_image: String,
+    pub pack_size: usize,
+    #[serde(default)]
+    pub price: u32,
+    #[serde(default)]
+    pub short_print_chance: Option<f64>,
+    /// Rare-slot weights by rarity (`{"rare": 80, "ultra": 20}`).
+    #[serde(default)]
+    pub rare_odds: Option<std::collections::BTreeMap<Rarity, u32>>,
+    /// The cards it draws, in list order.
+    pub cards: Vec<CustomPackCard>,
+    /// Cards it will draw once they are in the database (never drawn now).
+    #[serde(default)]
+    pub pending: Vec<CustomPackCard>,
+    /// First release, `YYYY-MM-DD` (where it is listed).
+    #[serde(default)]
+    pub released: Option<String>,
+    #[serde(default)]
+    pub region: Region,
+    /// See [`CardSet::shop_chance`].
+    #[serde(default)]
+    pub shop_chance: Option<f64>,
+    /// Sets this pack takes off sale (the Tournament Pack Collection: TP1-TP5).
+    #[serde(default)]
+    pub replaces: Vec<String>,
+}
+
+fn character_kind() -> SetKind {
+    SetKind::Character
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CustomPackCard {
+    pub id: CardId,
+    #[serde(default)]
+    pub name: String,
+    pub rarity: Rarity,
+    /// Upstream's card weight: may be a fraction (1.5).
+    #[serde(default = "one")]
+    pub weight: f64,
+}
+
+fn one() -> f64 {
+    1.0
+}
+
+impl CustomPack {
+    pub fn into_set(self) -> CardSet {
+        let mut odds = PackOdds::default();
+        if let Some(c) = self.short_print_chance {
+            odds.short_print_chance = c;
+        }
+        if let Some(r) = self.rare_odds.filter(|r| r.values().any(|w| *w > 0)) {
+            odds.rare_odds = r.into_iter().filter(|(_, w)| *w > 0).collect();
+        }
+        CardSet {
+            weights: self.cards.iter().filter(|c| c.weight != 1.0).map(|c| (c.id, c.weight)).collect(),
+            cards: self.cards.iter().map(|c| (c.id, c.rarity)).collect(),
+            code: self.code,
+            name: self.name,
+            shop: (self.kind == SetKind::Pack).then_some(true),
+            kind: self.kind,
+            released: self.released,
+            pack_image: self.pack_image,
+            price: self.price,
+            pack_size: self.pack_size.max(1),
+            odds,
+            arts: Vec::new(),
+            numbers: Vec::new(),
+            region: self.region,
+            incomplete: false,
+            shop_chance: self.shop_chance,
+        }
+    }
+}
+
+/// A deck list: card ids in the main deck.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeckList {
+    pub name: String,
+    pub main: Vec<CardId>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeckFile {
+    pub decks: Vec<DeckList>,
+}
+
+impl DeckFile {
+    pub fn from_json_str(s: &str) -> Result<Self, DuelError> {
+        Ok(serde_json::from_str(s)?)
+    }
+
+    pub fn load_json(path: impl AsRef<Path>) -> Result<Self, DuelError> {
+        let s = std::fs::read_to_string(path)?;
+        Self::from_json_str(&s)
+    }
+}

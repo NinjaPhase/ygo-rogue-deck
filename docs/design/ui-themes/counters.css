@@ -1,0 +1,151 @@
+/* Counters, turn timers and Tokens (counters.js). */
+
+/* My span / b rules must not reach the icon font (ico() is a span). */
+.scr :is(.ct-b, .ct-pop, .ct-tag, .ct-owner, .ct-kindrow) .ico { font-family: 'Material Symbols Rounded' !important; font-weight: normal !important; letter-spacing: normal !important; text-transform: none !important; margin: 0 !important; color: inherit; }
+
+/* ---- badges on a field card. `.scr .zone >` beats the theme's `.zone > *` (position: relative). */
+.scr .zone > .ct-b { position: absolute; z-index: 4; display: flex; align-items: center; gap: 3px; white-space: nowrap; pointer-events: none;
+  font: 900 15px/1 var(--font-head, sans-serif); color: var(--fg, #e6fbff); background: rgba(2, 14, 20, .94); }
+.ct-b .ico { font-size: 16px; }
+.ct-n { position: relative; display: inline-grid; min-width: .7em; text-align: center; overflow: hidden; }
+.ct-n i { grid-area: 1 / 1; font-style: normal; }
+
+/* Timer: a plate under the card, where a monster's ATK/DEF plate goes. */
+.scr .zone > .ct-timer { left: 50%; bottom: -14px; translate: -50% 0; padding: 3px 7px 3px 5px; color: var(--gold, #ffd34d);
+  border: 1px solid rgba(255, 211, 77, .75); box-shadow: 0 0 12px rgba(255, 211, 77, .35);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.scr .zone > .ct-timer.opp { border-color: rgba(255, 43, 214, .8); box-shadow: 0 0 12px rgba(255, 43, 214, .35); }
+.scr .zone > .ct-timer.last { color: var(--red, #ff4567); border-color: var(--red, #ff4567); box-shadow: 0 0 14px rgba(255, 69, 103, .55); }
+.ct-pips { display: inline-flex; gap: 3px; margin-left: 3px; }
+.ct-pips i { width: 7px; height: 10px; background: rgba(255, 255, 255, .14); transform: skewX(-14deg); }
+.ct-timer .ct-pips i.on, .ct-sec-timer .ct-pips i.on { background: var(--gold, #ffd34d); box-shadow: 0 0 6px rgba(255, 211, 77, .8); }
+.ct-timer.last .ct-pips i.on, .ct-sec-timer.last .ct-pips i.on { background: var(--red, #ff4567); box-shadow: 0 0 6px rgba(255, 69, 103, .9); }
+
+/* The doomed monster's skull tag: top right. */
+.scr .zone > .ct-doom { right: 0; top: 0; padding: 3px 6px 3px 4px; color: #ffd0d8; border: 1px solid rgba(255, 69, 103, .7);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px)); }
+.scr .zone > .ct-doom.last { background: #5a0718; color: #fff; border-color: var(--red, #ff4567); box-shadow: 0 0 14px rgba(255, 69, 103, .8); animation: ctThrob 1.1s ease-in-out infinite; }
+
+/* Counters: top left, a gem and the count (/max dim). */
+.scr .zone > .ct-ctr { left: 4px; top: 0; padding: 3px 6px 3px 5px; color: var(--cy, #19f0ff); border: 1px solid rgba(25, 240, 255, .7); box-shadow: 0 0 10px rgba(25, 240, 255, .4);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+.ct-ctr s { text-decoration: none; font-size: 11px; color: var(--dim, rgba(170, 235, 245, .6)); font-weight: 700; }
+.ct-gem { width: 9px; height: 9px; flex: none; background: currentColor; transform: rotate(45deg); box-shadow: 0 0 6px currentColor; margin: 0 2px; }
+.scr .zone > .ct-ctr.full { color: var(--lime, #b6ff3b); border-color: rgba(182, 255, 59, .8); box-shadow: 0 0 12px rgba(182, 255, 59, .5); }
+.ct-ctr.full s { color: rgba(182, 255, 59, .7); }
+.scr .zone > .ct-ctr.other { color: var(--lime, #b6ff3b); border-color: rgba(182, 255, 59, .6); }
+.ct-ctr.other .ct-gem { border-radius: 50%; transform: none; }
+.scr :is(.r-opp-mon, .r-opp-st) .zone > .ct-ctr:not(.full) { border-color: rgba(255, 43, 214, .7); box-shadow: 0 0 10px rgba(255, 43, 214, .35); }
+
+/* A card in DEF is a landscape 80 x 117 rotated: its top edge sits lower in the zone. */
+.scr .zone:has(> .pos-def) > .ct-ctr { top: 16px; left: -4px; }
+.scr .zone:has(> .pos-def) > .ct-doom { top: 16px; right: -4px; }
+
+/* ---- highlights */
+.theme-cyberse .zone.ct-focus .fc { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--cy), 0 0 26px rgba(25, 240, 255, .9) !important; }
+.theme-cyberse .zone.ct-doomed .fc { box-shadow: 0 0 0 2px var(--red), 0 0 24px rgba(255, 69, 103, .8) !important; }
+
+/* ---- a number changes. One 2.4s loop, started .48s in, so a still (6s) lands 30% in: the chip up, the new number in. */
+.ct-popping .fc, .ticking .ct-n i, .ct-pips i.drain, .ct-pips i.fill, .ct-pop:not(.still), .ticking, .ct-gone .fc, .ct-gone .stat-plate {
+  animation-duration: 2.4s; animation-delay: .48s; animation-iteration-count: infinite; animation-fill-mode: both; }
+.ct-popping .fc { animation-name: ctCardPop; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+.ticking { animation-name: ctBadgePop; }
+.ticking .ct-n .was { animation-name: ctRollOut; }
+.ticking .ct-n .now { animation-name: ctRollIn; }
+.ct-pips i.drain { animation-name: ctDrain; }
+.ct-pips i.fill { animation-name: ctFill; }
+.ct-ctr .ct-pips { display: none; }
+
+@keyframes ctCardPop {
+  0%, 6% { transform: var(--rot, none) scale(1); filter: none; }
+  12% { transform: var(--rot, none) scale(1.2); filter: brightness(1.9); }
+  30%, 100% { transform: var(--rot, none) scale(1); filter: none; }
+}
+.zone .pos-def { --rot: rotate(90deg); }
+.r-opp-mon .pos-def { --rot: rotate(-90deg); }
+.r-opp-mon .pos-atk, .r-opp-st .card { --rot: rotate(180deg); }
+@keyframes ctBadgePop { 0%, 8% { scale: 1; } 14% { scale: 1.35; filter: brightness(1.8); } 26%, 100% { scale: 1; filter: none; } }
+@keyframes ctRollOut { 0%, 10% { transform: none; opacity: 1; } 20%, 100% { transform: translateY(-110%); opacity: 0; } }
+@keyframes ctRollIn { 0%, 10% { transform: translateY(110%); opacity: 0; } 20%, 100% { transform: none; opacity: 1; } }
+@keyframes ctDrain { 0%, 9% { background: var(--gold, #ffd34d); } 14% { background: #fff; scale: 1.7; } 26%, 100% { background: rgba(255, 255, 255, .14); box-shadow: none; scale: 1; } }
+@keyframes ctFill { 0%, 9% { background: rgba(255, 255, 255, .14); } 14% { background: #fff; scale: 1.7; } 26%, 100% { scale: 1; } }
+@keyframes ctThrob { 50% { box-shadow: 0 0 22px rgba(255, 69, 103, 1); } }
+
+/* The chip that rises over the card: a dark plate so it reads over any art; the pop is the card's whole effect. */
+.ct-pop { filter: drop-shadow(0 0 14px rgba(0, 0, 0, .9)); }
+.scr .zone > .ct-pop { position: absolute; left: 50%; top: 46%; translate: -50% -50%; z-index: 8; display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  animation-name: ctRise; }
+.ct-pop b { font: 900 34px/1 var(--font-head, sans-serif); padding: 3px 12px 4px; background: rgba(2, 14, 20, .9); border: 2px solid currentColor;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.ct-pop span:not(.ico) { margin-top: 2px; padding: 2px 7px; font: 700 10px var(--font-head, sans-serif); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; background: rgba(2, 14, 20, .92); }
+.ct-pop.down b { color: var(--gold, #ffd34d); text-shadow: 2px 0 0 rgba(255, 43, 214, .8), 0 0 12px rgba(255, 211, 77, .9); }
+.ct-pop.down.opp b { border-color: var(--mg, #ff2bd6); }
+.ct-pop.down span:not(.ico) { color: var(--gold, #ffd34d); border: 1px solid rgba(255, 211, 77, .6); }
+.ct-pop.down.opp span:not(.ico) { border-color: rgba(255, 43, 214, .7); }
+.ct-pop.up b { color: var(--cy, #19f0ff); text-shadow: 2px 0 0 rgba(255, 43, 214, .8), 0 0 12px rgba(25, 240, 255, .9); }
+.ct-pop.up span:not(.ico) { color: var(--cy, #19f0ff); border: 1px solid rgba(25, 240, 255, .6); }
+@keyframes ctRise {
+  0%, 7% { opacity: 0; transform: translateY(10px) scale(.5); }
+  14% { opacity: 1; transform: translateY(-6px) scale(1.25); }
+  22% { transform: translateY(-4px) scale(1); }
+  70% { opacity: 1; transform: translateY(-26px) scale(1); }
+  84%, 100% { opacity: 0; transform: translateY(-36px) scale(1); }
+}
+
+/* ---- a Token leaves the field: it breaks up where it stands (no flight to the GY). */
+.ct-gone .fc { animation-name: ctShatter; }
+.ct-gone .stat-plate { animation-name: ctFadeOut; }
+.scr .zone > .ct-shards { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 8; pointer-events: none; }
+.ct-shards::before { content: ''; position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; background: var(--mg, #ff2bd6);
+  box-shadow: -30px -18px 0 #ff7be6, 26px -24px 0 #fff, -18px 22px 0 var(--mg, #ff2bd6), 34px 14px 0 #ff7be6, -40px 6px 0 #fff, 8px -36px 0 var(--mg, #ff2bd6), 14px 30px 0 #fff, -6px -30px 0 #ff7be6;
+  animation: ctShards 2.4s .48s infinite both; }
+@keyframes ctShatter {
+  0%, 6% { opacity: 1; filter: none; clip-path: inset(0); transform: var(--rot, none); }
+  12% { opacity: 1; filter: brightness(2.6) saturate(0); transform: var(--rot, none) scale(1.08); }
+  30% { opacity: 0; filter: brightness(3) blur(3px); transform: var(--rot, none) scale(1.15); clip-path: polygon(0 0, 100% 10%, 80% 100%, 10% 85%); }
+  92% { opacity: 0; }
+  100% { opacity: 1; filter: none; transform: var(--rot, none); }
+}
+@keyframes ctFadeOut { 0%, 10% { opacity: 1; } 24%, 92% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes ctShards { 0%, 10% { opacity: 0; scale: .3; } 16% { opacity: 1; scale: 1; } 40% { opacity: 0; scale: 2.2; } 100% { opacity: 0; } }
+
+/* ---- card info: the badge on the picture's top right (the field badge's twin) */
+.ct-panel { display: flex; flex-direction: column; }
+.ct-panel .tdc-text { flex: 1; min-height: 0; }
+.ct-pic { position: relative; flex: none; }
+.ct-tag { position: absolute; right: 3px; top: 3px; z-index: 2; display: flex; align-items: center; gap: 3px; padding: 3px 6px 3px 5px; white-space: nowrap;
+  font: 900 15px/1 var(--font-head, sans-serif); background: rgba(2, 14, 20, .95);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px)); }
+.ct-tag .ico { font-size: 16px; }
+.ct-tag.ct-timer { color: var(--gold, #ffd34d); border: 1px solid rgba(255, 211, 77, .8); box-shadow: 0 0 12px rgba(255, 211, 77, .4); }
+.ct-tag.ct-timer.opp { border-color: rgba(255, 43, 214, .85); }
+.ct-tag.ct-timer.last { color: var(--red, #ff4567); border-color: var(--red, #ff4567); box-shadow: 0 0 14px rgba(255, 69, 103, .6); }
+.ct-tag .ct-pips { margin-left: 2px; gap: 2px; }
+.ct-tag .ct-pips i { width: 5px; height: 9px; }
+.ct-tag.ct-ctr { color: var(--cy, #19f0ff); border: 1px solid rgba(25, 240, 255, .75); box-shadow: 0 0 10px rgba(25, 240, 255, .4); }
+.ct-tag.ct-ctr.full { color: var(--lime, #b6ff3b); border-color: rgba(182, 255, 59, .8); box-shadow: 0 0 12px rgba(182, 255, 59, .5); }
+.ct-tag.ct-ctr.other { color: var(--lime, #b6ff3b); }
+.ct-tag.ct-ctr.other .ct-gem { border-radius: 50%; transform: none; }
+.ct-tag s { text-decoration: none; font-size: 11px; font-weight: 700; color: var(--dim, rgba(170, 235, 245, .6)); }
+.ct-tag.full s { color: rgba(182, 255, 59, .7); }
+/* Spell info: its kind and whose it is beside the picture. */
+.ct-st { justify-content: flex-start; gap: 8px; }
+.ct-kindrow { display: flex; align-items: center; gap: 6px; }
+.ct-kindrow b { font: 800 13px var(--font-head, sans-serif) !important; letter-spacing: .12em; text-transform: uppercase; color: var(--fg, #e6fbff) !important; }
+.ct-owner { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--cy, #19f0ff); }
+.ct-owner.opp { color: var(--mg, #ff2bd6); }
+.ct-owner em { font: 700 10px var(--font-head, sans-serif); letter-spacing: .16em; text-transform: uppercase; font-style: normal; color: var(--dim, rgba(170, 235, 245, .6)); }
+
+/* ---- the sheet */
+.scr-cts { display: flex; flex-direction: column; align-items: center; padding-top: 30px; background: radial-gradient(900px 600px at 70% 30%, rgba(10, 120, 150, .18), transparent 60%), #02070d; }
+.cts-row { position: relative; z-index: 2; display: flex; justify-content: center; gap: 16px; margin-top: 20px; }
+.cts-cell { width: 196px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.cts-demo { height: 200px; overflow: hidden; width: 100%; display: grid; place-items: center; border: 1px solid rgba(25, 240, 255, .14); background: rgba(4, 28, 40, .5); }
+.cts-zone { scale: 1.35; }
+.cts-zone .zone { width: 96px; height: 124px; }
+.cts-cell > b { font: 800 13px var(--font-head, sans-serif); letter-spacing: .1em; text-transform: uppercase; color: var(--cy, #19f0ff); }
+.cts-cell > span { font-size: 12px; color: var(--dim, rgba(170, 235, 245, .6)); line-height: 1.3; }
+.cts-pops { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 14px; align-items: flex-end; }
+.cts-pops .ct-pop { position: static; display: flex; flex-direction: column; align-items: center; }
+.cts-pops .ct-pop b { font-size: 34px; }
+.cts-pops 

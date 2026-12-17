@@ -1,0 +1,5 @@
+<svg width="64" height="64" xmlns="http://www.w3.org/2000/svg">
+  <!-- Create / Share: a slim pill with rays -->
+  <rect x="26" y="24" width="12" height="30" rx="6" fill="#FFFFFF"/>
+  <path d="M32 8 L32 18 M20 12 L25 20 M44 12 L39 20" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+</svg>

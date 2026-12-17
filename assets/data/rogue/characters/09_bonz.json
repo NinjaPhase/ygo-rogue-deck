@@ -1,0 +1,50 @@
+{
+  "id": "bonz",
+  "name": "Bonz",
+  "portrait": "Bonz.png",
+  "status": "playable",
+  "unlock": "Win a run with Maximillion Pegasus",
+  "unlock_by": {
+    "won_as": "maximillion_pegasus"
+  },
+  "loadouts": [
+    {
+      "name": "Rising Undead",
+      "packs": [
+        "BONZ",
+        "BONZ",
+        "PGD",
+        "MRD"
+      ],
+      "staples": [
+        29155212,
+        97077563,
+        62121
+      ],
+      "relic": "zombie_crystal",
+      "favored": [
+        "restless_dead",
+        "dark_orb",
+        "normal_power",
+        "commoners_epitaph",
+        "tribute_power",
+        "grave_lantern"
+      ]
+    },
+    {
+      "name": "Restless Crypt",
+      "packs": [
+        "BONZ",
+        "BONZ",
+        "BE2",
+        "AST"
+      ],
+      "staples": [
+        63012333,
+        77044671,
+        2204140
+      ],
+      "relic": "restless_dead"
+    }
+  ]
+}

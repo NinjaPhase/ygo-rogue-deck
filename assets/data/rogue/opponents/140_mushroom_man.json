@@ -1,0 +1,34 @@
+{
+  "id": "mushroom_man",
+  "name": "Mushroom Man",
+  "portrait": "MushroomMan.png",
+  "theme": "A burn lock deck that hands Mushroom Man #2 to the opponent while Kaiser Colosseum and Gravity Bind keep their monsters in check.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 140},
+  "stall": [3],
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (Araw, Discord \"Mushroom Man Controll\", built from the Yami Yugi Tier 1 slot, 2026-11-29; CPU deck review 2026-11-30; deck sim 2026-11-30: 68.6% T1 / 62.9% T2 / 52.8% T3, rated Tier 3), placed by the user as Mushroom Man Tier 3, 2026-11-30; portrait: the user's picture",
+      "main": [
+        {"id": 93900406, "count": 3, "name": "Mushroom Man #2"},
+        {"id": 3136426, "count": 3, "name": "Level Limit - Area B"},
+        {"id": 85742772, "count": 3, "name": "Gravity Bind"},
+        {"id": 35346968, "count": 3, "name": "Solemn Wishes"},
+        {"id": 26202165, "count": 3, "name": "Sangan"},
+        {"id": 72302403, "count": 3, "name": "Swords of Revealing Light"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 35059553, "count": 3, "name": "Kaiser Colosseum"},
+        {"id": 29843091, "count": 3, "name": "Ojama Trio"},
+        {"id": 3510565, "count": 3, "name": "Stealth Bird"},
+        {"id": 29549364, "count": 3, "name": "Mask of Restrict"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 12580477, "count": 1, "name": "Raigeki"},
+        {"id": 97077563, "count": 3, "name": "Call of the Haunted"},
+        {"id": 31036355, "count": 1, "name": "Creature Swap"},
+        {"id": 57728570, "count": 3, "name": "Crush Card Virus"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

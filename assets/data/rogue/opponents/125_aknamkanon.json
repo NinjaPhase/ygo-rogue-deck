@@ -1,0 +1,35 @@
+{
+  "id": "aknamkanon",
+  "name": "Aknamkanon",
+  "portrait": "Aknamkanon.png",
+  "theme": "A servants deck that opens The First, Second and Third Sarcophagus to call Spirit of the Pharaoh, while Great Dezard rises into Fushioh Richie.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 125},
+  "decks": [
+    {
+      "tier": 1,
+      "source": "Player decklist (Badaaron, Discord #Pharaoh Aknamkanon, 2026-11-28; CPU deck review 2026-11-28), placed by the user as Pharaoh Aknamkanon Tier 1, 2026-11-29",
+      "main": [
+        {"id": 31076103, "count": 3, "name": "The First Sarcophagus"},
+        {"id": 78697395, "count": 1, "name": "The Third Sarcophagus"},
+        {"id": 4081094, "count": 1, "name": "The Second Sarcophagus"},
+        {"id": 25343280, "count": 1, "name": "Spirit of the Pharaoh"},
+        {"id": 52550973, "count": 3, "name": "Pharaoh's Servant"},
+        {"id": 89959682, "count": 3, "name": "Pharaonic Protector"},
+        {"id": 30531525, "count": 3, "name": "Enchanting Fitting Room"},
+        {"id": 30353551, "count": 2, "name": "Human-Wave Tactics"},
+        {"id": 39019325, "count": 2, "name": "Order to Smash"},
+        {"id": 88989706, "count": 3, "name": "Great Dezard"},
+        {"id": 39711336, "count": 1, "name": "Fushioh Richie"},
+        {"id": 78986941, "count": 2, "name": "Order to Charge"},
+        {"id": 5703682, "count": 2, "name": "Thousand Energy"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 92667214, "count": 3, "name": "Clown Zombie"},
+        {"id": 93788854, "count": 3, "name": "The Wandering Doomed"},
+        {"id": 75500286, "count": 3, "name": "Gold Sarcophagus"},
+        {"id": 58775978, "count": 3, "name": "Nightmare's Steelcage"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

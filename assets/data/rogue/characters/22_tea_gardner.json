@@ -1,0 +1,56 @@
+{
+  "id": "tea_gardner",
+  "name": "Tea Gardner",
+  "portrait": "TéaGardner.png",
+  "status": "playable",
+  "unlock": "Win a duel with 10,000 or more LP",
+  "unlock_by": {
+    "feat": {
+      "metric": "ten_thousand_lp",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Healing Flames",
+      "packs": [
+        "TEA-GARDNER",
+        "TEA-GARDNER",
+        "308",
+        "MRL"
+      ],
+      "staples": [
+        35346968,
+        12607053,
+        64752646
+      ],
+      "relic": "healing_spring",
+      "favored": [
+        "silver_halo",
+        "light_orb",
+        "healing_echo",
+        "silver_chalice",
+        "jade_pendant",
+        "the_divine_knowledge_from_agents",
+        "blessing_of_mars",
+        "herald_of_heaven",
+        "light_transplant"
+      ]
+    },
+    {
+      "name": "Kindred Spirits",
+      "packs": [
+        "TEA-GARDNER",
+        "TEA-GARDNER",
+        "AST",
+        "FET"
+      ],
+      "staples": [
+        64734921,
+        39552864,
+        27288416
+      ],
+      "relic": "kindred_bond"
+    }
+  ]
+}

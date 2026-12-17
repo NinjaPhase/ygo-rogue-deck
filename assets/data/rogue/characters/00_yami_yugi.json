@@ -1,0 +1,48 @@
+{
+  "id": "yami_yugi",
+  "name": "Yami Yugi",
+  "portrait": "YamiYugi.png",
+  "status": "playable",
+  "loadouts": [
+    {
+      "name": "Pharaoh's Magic",
+      "packs": [
+        "YAMI-YUGI",
+        "YAMI-YUGI",
+        "MFC",
+        "DL2"
+      ],
+      "staples": [
+        46986414,
+        38033121,
+        40640057
+      ],
+      "relic": "magician_staff",
+      "favored": [
+        "dark_orb",
+        "tribute_power",
+        "eclipse_locket",
+        "magicians_bond",
+        "master_and_apprentice",
+        "black_chaos_rite"
+      ]
+    },
+    {
+      "name": "Fusion Master",
+      "packs": [
+        "YAMI-YUGI",
+        "YAMI-YUGI",
+        "DB1",
+        "LOB"
+      ],
+      "staples": [
+        98502113,
+        46986414,
+        78193831,
+        24094653
+      ],
+      "relic": "fusion_time"
+    }
+  ],
+  "source_pack": "DRAFT-YAMI-YUGI"
+}

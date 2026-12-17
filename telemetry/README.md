@@ -1,0 +1,90 @@
+# duel_telemetry
+
+The duel log server. A game built with the `telemetry` feature sends each finished duel's log to the server at `DUEL_TELEMETRY_URL` (built in; see `.env.example`). Without the feature, or without a server, duels are only logged locally. The viewer at `/` lists the duels and shows each one. For the log format see `duel_core::log` (`core/src/log/mod.rs`).
+
+## Tokens
+
+Every `/v1` route needs `Authorization: Bearer <token>`.
+
+| token | what it is | can |
+|---|---|---|
+| bootstrap key (`BOOTSTRAP_TOKEN`) | built into the game from `telemetry/keys/telemetry.key` | only `POST /v1/token` |
+| app token | a JWT (HS256, signed with `JWT_SECRET`, lasts `TOKEN_TTL_DAYS`, default 30) for one player id | only `POST /v1/duels`, with that player's logs |
+| read token (`READ_TOKEN`) | yours | everything |
+
+How the game gets its app token:
+1. On first run it makes a random UUID as its player id and keeps it in `saves/settings.txt` (`player_id=`, beside the game's settings).
+2. It sends `POST /v1/token` with the bootstrap key as the bearer token and `{"player_id": "<uuid>"}` as the body. The reply is `{"token": "<jwt>", "token_type": "Bearer", "expires_at": <unix>}`.
+3. It keeps the app token in `settings.txt` (`telemetry_token=`) and sends logs with it. When the server answers 401 (expired, or the secret changed), it gets a new token and tries once more.
+
+App tokens are stateless; the server keeps no record of them. The server refuses a log whose header `player_id` isn't the token's player (403).
+
+Anyone with a game binary can pull the bootstrap key out of it, so it is effectively public. All it can do is make app tokens (`TOKENS_PER_MINUTE`, 60), and those can only add logs (`INGEST_PER_MINUTE`, 120; 8 MB a request). Never give out `READ_TOKEN` or `JWT_SECRET`.
+
+To rotate a secret, change it in the server's environment and restart it:
+- **New `JWT_SECRET`:** every app token stops working, and each game quietly gets a new one.
+- **New `BOOTSTRAP_TOKEN`:** builds with the old key can't get new tokens. Put the new key in `telemetry/keys/telemetry.key` and rebuild.
+- **New `READ_TOKEN`:** enter it in the viewer again.
+
+Make each with `openssl rand -hex 32`.
+
+## API
+
+| route | token | |
+|---|---|---|
+| `POST /v1/token` | bootstrap | Body: `{"player_id": "<uuid>"}`. Returns an app token for that player. |
+| `POST /v1/duels` | app (or read) | Body: the `.jsonl` log, optionally gzipped (`Content-Encoding: gzip`). Stored by `duel_id`; sending it again replaces it. Returns 201 if new, 200 if replaced. |
+| `GET /v1/duels?player=&opponent=&mode=&outcome=win\|loss\|draw\|open&since=2026-12-01&limit=200` | read | The duels, newest first. |
+| `GET /v1/duels/{id}` | read | One log as JSONL. |
+| `GET /v1/players/{player_id}` | read | That player's totals and recent duels. |
+| `GET /v1/stats?<same filters>` | read | Totals across the matching logs (up to 500): results, AI rule use, fallbacks, opponents. |
+| `GET /`, `GET /duel/{id}` | none | The viewer page. It holds no data. |
+| `GET /healthz` | none | Returns `ok`. |
+
+```sh
+curl -H "Authorization: Bearer $READ_TOKEN" "$DUEL_TELEMETRY_URL/v1/duels?outcome=loss&limit=20"
+curl -H "Authorization: Bearer $READ_TOKEN" "$DUEL_TELEMETRY_URL/v1/duels/<id>" > duel.jsonl
+```
+
+## Run locally
+
+```sh
+BOOTSTRAP_TOKEN=local-bootstrap-key-0123456789 READ_TOKEN=local-read-token-0123456789 \
+  JWT_SECRET=local-jwt-secret-0123456789abcdef012345 \
+  BIND=127.0.0.1:8088 DB_PATH=target/duels.db cargo run -p duel_telemetry
+
+# Self-play into it:
+DUEL_TELEMETRY_URL=http://127.0.0.1:8088 DUEL_TELEMETRY_KEY=local-bootstrap-key-0123456789 \
+  cargo run -p duel_core --release --features upload --example selfplay -- --games 20 --upload
+```
+
+Then open http://127.0.0.1:8088/ and enter the read token.
+
+## Deploy
+
+`telemetry/Dockerfile` builds the server image from the repository root:
+
+```sh
+docker build -f telemetry/Dockerfile -t duel-telemetry .
+docker run -d --name duel-telemetry -p 8080:8080 -v duel-telemetry-data:/data \
+  -e BOOTSTRAP_TOKEN=... -e READ_TOKEN=... -e JWT_SECRET=... duel-telemetry
+```
+
+Its settings are environment variables (see `telemetry/src/main.rs`):
+
+| Variable | |
+|---|---|
+| `BOOTSTRAP_TOKEN`, `READ_TOKEN`, `JWT_SECRET` | Required, all different: at least 24, 24 and 32 characters. Each can be read from a file instead: `<NAME>_FILE`. |
+| `BIND` | Default `0.0.0.0:8080`. |
+| `DB_PATH` | The SQLite database. Default `/data/duels.db` (the image's volume). |
+| `TOKEN_TTL_DAYS`, `INGEST_PER_MINUTE`, `TOKENS_PER_MINUTE` | Defaults 30, 120, 60. |
+
+Serve it over HTTPS behind a reverse proxy, and build the game with that
+address in `DUEL_TELEMETRY_URL` and `BOOTSTRAP_TOKEN` as its key.
+
+Check it:
+
+```sh
+curl "$DUEL_TELEMETRY_URL/healthz"                                                # ok
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$DUEL_TELEMETRY_URL/v1/duels"   # 401
+```

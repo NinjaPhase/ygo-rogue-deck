@@ -1,0 +1,381 @@
+//! The duel log server: the game sends finished duels' logs here; the
+//! viewer reads them back.
+//!
+//! Every `/v1` route needs `Authorization: Bearer <token>`, one of:
+//! - the **bootstrap** key (built into the game): only `POST /v1/token`,
+//!   which trades a player id (a UUID) for an app token;
+//! - an **app token**: a JWT the server signed (see [`jwt`]), bound to that
+//!   player id, that may only `POST /v1/duels` with logs of that player.
+//!   Nothing is stored for it: changing `JWT_SECRET` ends them all (the
+//!   game then asks for a new one);
+//! - the **read** token: everything.
+//!
+//! The viewer pages (`/`, `/duel/{id}`) hold no data: they ask for the read
+//! token once (kept in the browser) and fetch from `/v1`.
+
+pub mod db;
+pub mod jwt;
+
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use duel_core::log::{self, Summary};
+use rusqlite::Connection;
+use serde::Serialize;
+
+/// The most a request body may be (gzipped or not).
+pub const MAX_BODY: usize = 8 * 1024 * 1024;
+/// The most a log may be once unzipped.
+pub const MAX_LOG: u64 = 64 * 1024 * 1024;
+
+pub struct Config {
+    /// Built into the game: may only get app tokens.
+    pub bootstrap_token: String,
+    pub read_token: String,
+    /// Signs app tokens.
+    pub jwt_secret: Vec<u8>,
+    /// How long an app token lasts, in seconds.
+    pub token_ttl: u64,
+    /// Logs accepted per minute (all senders together).
+    pub ingest_per_minute: u32,
+    /// App tokens handed out per minute.
+    pub tokens_per_minute: u32,
+}
+
+/// At most `per_minute` things a minute.
+struct Limiter {
+    per_minute: u32,
+    /// Start of the current minute and the things taken in it.
+    window: Mutex<(Instant, u32)>,
+}
+
+impl Limiter {
+    fn new(per_minute: u32) -> Self {
+        Self { per_minute, window: Mutex::new((Instant::now(), 0)) }
+    }
+
+    fn take(&self) -> bool {
+        let mut w = self.window.lock().expect("rate window");
+        if w.0.elapsed() >= Duration::from_secs(60) {
+            *w = (Instant::now(), 0);
+        }
+        if w.1 >= self.per_minute {
+            return false;
+        }
+        w.1 += 1;
+        true
+    }
+}
+
+pub struct AppState {
+    cfg: Config,
+    db: Mutex<Connection>,
+    ingests: Limiter,
+    tokens: Limiter,
+}
+
+pub type Shared = Arc<AppState>;
+
+impl AppState {
+    pub fn new(cfg: Config, db: Connection) -> Shared {
+        let (ingests, tokens) = (Limiter::new(cfg.ingest_per_minute), Limiter::new(cfg.tokens_per_minute));
+        Arc::new(Self { cfg, db: Mutex::new(db), ingests, tokens })
+    }
+}
+
+/// Who the bearer token says the caller is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Caller {
+    Read,
+    Bootstrap,
+    /// An app token's player.
+    App(String),
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// `8-4-4-4-12` hex digits.
+pub fn is_uuid(s: &str) -> bool {
+    s.len() == 36
+        && s.bytes().enumerate().all(|(i, b)| if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_hexdigit() })
+}
+
+/// Equal, taking the same time wherever they differ.
+fn same(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// Who the request's bearer token says it is, if anyone.
+fn caller(state: &AppState, headers: &HeaderMap) -> Option<Caller> {
+    let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+    let token = value.strip_prefix("Bearer ").or_else(|| value.strip_prefix("bearer "))?.trim();
+    if token.is_empty() {
+        return None;
+    }
+    if same(token.as_bytes(), state.cfg.read_token.as_bytes()) {
+        return Some(Caller::Read);
+    }
+    if same(token.as_bytes(), state.cfg.bootstrap_token.as_bytes()) {
+        return Some(Caller::Bootstrap);
+    }
+    let claims = jwt::verify(&state.cfg.jwt_secret, token, unix_now()).ok()?;
+    (claims.scope == jwt::SCOPE_INGEST && is_uuid(&claims.sub)).then_some(Caller::App(claims.sub))
+}
+
+fn error(status: StatusCode, msg: impl Into<String>) -> Response {
+    #[derive(Serialize)]
+    struct E {
+        error: String,
+    }
+    let mut r = (status, Json(E { error: msg.into() })).into_response();
+    if status == StatusCode::UNAUTHORIZED {
+        r.headers_mut().insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+    }
+    r
+}
+
+/// The caller, if it is one of `allowed`.
+#[allow(clippy::result_large_err)]
+fn allow(state: &AppState, headers: &HeaderMap, allowed: &[fn(&Caller) -> bool]) -> Result<Caller, Response> {
+    match caller(state, headers) {
+        Some(c) if allowed.iter().any(|f| f(&c)) => Ok(c),
+        Some(_) => Err(error(StatusCode::FORBIDDEN, "this token can't do that")),
+        None => Err(error(StatusCode::UNAUTHORIZED, "a valid bearer token is needed")),
+    }
+}
+
+fn reader(c: &Caller) -> bool {
+    *c == Caller::Read
+}
+fn bootstrap(c: &Caller) -> bool {
+    *c == Caller::Bootstrap
+}
+fn app_token(c: &Caller) -> bool {
+    matches!(c, Caller::App(_))
+}
+
+pub fn app(state: Shared) -> Router {
+    Router::new()
+        .route("/healthz", get(|| async { "ok" }))
+        .route("/", get(viewer))
+        .route("/duel/{id}", get(viewer))
+        .route("/v1/token", post(token))
+        .route("/v1/duels", post(ingest).get(list))
+        .route("/v1/duels/{id}", get(one))
+        .route("/v1/players/{id}", get(player))
+        .route("/v1/stats", get(stats))
+        .layer(DefaultBodyLimit::max(MAX_BODY))
+        .with_state(state)
+}
+
+async fn viewer() -> Response {
+    let mut r = axum::response::Html(log::VIEWER_HTML).into_response();
+    let h = r.headers_mut();
+    h.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(
+            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        ),
+    );
+    h.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
+    h.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    r
+}
+
+#[derive(serde::Deserialize)]
+struct TokenRequest {
+    player_id: String,
+}
+
+#[derive(Serialize)]
+struct TokenResponse {
+    token: String,
+    token_type: &'static str,
+    /// Unix seconds.
+    expires_at: u64,
+}
+
+/// Trade the bootstrap key and a player id for an app token.
+async fn token(State(st): State<Shared>, headers: HeaderMap, body: Bytes) -> Response {
+    if let Err(r) = allow(&st, &headers, &[bootstrap, reader]) {
+        return r;
+    }
+    let Ok(req) = serde_json::from_slice::<TokenRequest>(&body) else {
+        return error(StatusCode::BAD_REQUEST, "expected {\"player_id\": \"<uuid>\"}");
+    };
+    if !is_uuid(&req.player_id) {
+        return error(StatusCode::BAD_REQUEST, "player_id is not a UUID");
+    }
+    if !st.tokens.take() {
+        return error(StatusCode::TOO_MANY_REQUESTS, "too many tokens this minute");
+    }
+    let now = unix_now();
+    let claims = jwt::Claims {
+        sub: req.player_id.to_ascii_lowercase(),
+        scope: jwt::SCOPE_INGEST.into(),
+        iss: jwt::ISSUER.into(),
+        iat: now,
+        exp: now + st.cfg.token_ttl,
+    };
+    Json(TokenResponse { token: jwt::sign(&st.cfg.jwt_secret, &claims), token_type: "Bearer", expires_at: claims.exp })
+        .into_response()
+}
+
+#[derive(Serialize)]
+struct Stored {
+    duel_id: String,
+    new: bool,
+}
+
+async fn ingest(State(st): State<Shared>, headers: HeaderMap, body: Bytes) -> Response {
+    let who = match allow(&st, &headers, &[app_token, reader]) {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+    if !st.ingests.take() {
+        return error(StatusCode::TOO_MANY_REQUESTS, "too many logs this minute");
+    }
+    let gz = headers
+        .get(header::CONTENT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.eq_ignore_ascii_case("gzip"))
+        || body.starts_with(&[0x1f, 0x8b]);
+    let raw = if gz {
+        match db::gunzip(&body, MAX_LOG) {
+            Ok(b) => b,
+            Err(e) => return error(StatusCode::BAD_REQUEST, e),
+        }
+    } else {
+        body.to_vec()
+    };
+    let Ok(text) = String::from_utf8(raw) else { return error(StatusCode::BAD_REQUEST, "the log is not UTF-8") };
+    let checked = match db::check(&text) {
+        Ok(c) => c,
+        Err(e) => return error(StatusCode::BAD_REQUEST, e),
+    };
+    // An app token sends only its own player's duels.
+    if let Caller::App(player) = &who
+        && !checked.row.player_id.eq_ignore_ascii_case(player)
+    {
+        return error(StatusCode::FORBIDDEN, "this log is another player's");
+    }
+    let duel_id = checked.row.duel_id.clone();
+    let res = {
+        let c = st.db.lock().expect("db");
+        db::upsert(&c, &checked, &text, &log::utc_now())
+    };
+    match res {
+        Ok(new) => (if new { StatusCode::CREATED } else { StatusCode::OK }, Json(Stored { duel_id, new })).into_response(),
+        Err(e) => error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn list(State(st): State<Shared>, headers: HeaderMap, Query(f): Query<db::Filter>) -> Response {
+    if let Err(r) = allow(&st, &headers, &[reader]) {
+        return r;
+    }
+    let res = db::list(&st.db.lock().expect("db"), &f);
+    match res {
+        Ok(rows) => Json(rows).into_response(),
+        Err(e) => error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+fn valid_id(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+async fn one(State(st): State<Shared>, headers: HeaderMap, Path(id): Path<String>) -> Response {
+    if let Err(r) = allow(&st, &headers, &[reader]) {
+        return r;
+    }
+    if !valid_id(&id) {
+        return error(StatusCode::NOT_FOUND, "no such duel");
+    }
+    let res = db::body(&st.db.lock().expect("db"), &id);
+    match res {
+        Ok(Some(gz)) => match db::gunzip(&gz, MAX_LOG) {
+            Ok(text) => ([(header::CONTENT_TYPE, "application/x-ndjson; charset=utf-8")], text).into_response(),
+            Err(e) => error(StatusCode::INTERNAL_SERVER_ERROR, e),
+        },
+        Ok(None) => error(StatusCode::NOT_FOUND, "no such duel"),
+        Err(e) => error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+#[derive(Serialize)]
+struct PlayerInfo {
+    player_id: String,
+    duels: usize,
+    finished: usize,
+    wins: usize,
+    losses: usize,
+    recent: Vec<db::Listed>,
+}
+
+async fn player(State(st): State<Shared>, headers: HeaderMap, Path(id): Path<String>) -> Response {
+    if let Err(r) = allow(&st, &headers, &[reader]) {
+        return r;
+    }
+    let f = db::Filter { player: Some(id.clone()), limit: Some(5000), ..Default::default() };
+    let res = db::list(&st.db.lock().expect("db"), &f);
+    match res {
+        Ok(rows) => {
+            let finished = rows.iter().filter(|r| r.row.reason.is_some()).count();
+            let wins = rows.iter().filter(|r| r.row.reason.is_some() && r.row.winner.is_some() && r.row.winner == r.row.human).count();
+            let losses = rows
+                .iter()
+                .filter(|r| r.row.human.is_some() && r.row.winner.is_some() && r.row.winner != r.row.human)
+                .count();
+            Json(PlayerInfo {
+                player_id: id,
+                duels: rows.len(),
+                finished,
+                wins,
+                losses,
+                recent: rows.into_iter().take(50).collect(),
+            })
+            .into_response()
+        }
+        Err(e) => error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn stats(State(st): State<Shared>, headers: HeaderMap, Query(f): Query<db::Filter>) -> Response {
+    if let Err(r) = allow(&st, &headers, &[reader]) {
+        return r;
+    }
+    let st2 = st.clone();
+    // Unzipping and adding up many logs: off the async threads.
+    let res = tokio::task::spawn_blocking(move || -> Result<Summary, String> {
+        let bodies = db::bodies(&st2.db.lock().expect("db"), &f).map_err(|e| e.to_string())?;
+        let logs: Vec<(Vec<log::Line>, String)> = bodies
+            .into_iter()
+            .filter_map(|(id, gz)| {
+                let text = String::from_utf8(db::gunzip(&gz, MAX_LOG).ok()?).ok()?;
+                Some((log::parse(&text), format!("/duel/{id}")))
+            })
+            .collect();
+        Ok(Summary::of(logs.iter().map(|(l, href)| (l.as_slice(), Some(href.clone())))))
+    })
+    .await;
+    match res {
+        Ok(Ok(s)) => Json(s).into_response(),
+        Ok(Err(e)) => error(StatusCode::INTERNAL_SERVER_ERROR, e),
+        Err(e) => error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests;

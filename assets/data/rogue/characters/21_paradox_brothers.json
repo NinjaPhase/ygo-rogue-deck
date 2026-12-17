@@ -1,0 +1,64 @@
+{
+  "id": "paradox_brothers",
+  "name": "Paradox Brothers",
+  "portrait": "ParadoxBrothers.png",
+  "status": "playable",
+  "unlock": "Win a duel with 6 or 7 Level 5+ monsters in your Main Deck",
+  "unlock_by": {
+    "feat": {
+      "metric": "tribute_roster",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Guardians Labyrinth",
+      "packs": [
+        "PARADOX-BROTHERS",
+        "PARADOX-BROTHERS",
+        "MRD",
+        "LOB"
+      ],
+      "staples": [
+        25955164,
+        62340868,
+        98434877,
+        25833572
+      ],
+      "relic": "tribute_free",
+      "favored": [
+        "lightning_fire",
+        "gale_orb",
+        "tribute_power",
+        "the_third_gate",
+        "boss_monster",
+        "tailwind",
+        "tribute_dividend",
+        "gate_calling",
+        "jin_trio",
+        "dark_lotus",
+        "titans_charge",
+        "wind_transplant",
+        "waning_star",
+        "overcharge",
+        "twin_banner"
+      ]
+    },
+    {
+      "name": "Magnet Warriors",
+      "packs": [
+        "PARADOX-BROTHERS",
+        "PARADOX-BROTHERS",
+        "IOC",
+        "DR1"
+      ],
+      "staples": [
+        99785935,
+        39256679,
+        11549357,
+        75347539
+      ],
+      "relic": "field_of_attraction"
+    }
+  ]
+}

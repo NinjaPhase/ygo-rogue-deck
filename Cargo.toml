@@ -1,0 +1,29 @@
+[workspace]
+members = ["core", "ui", "telemetry", "card_face"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+
+# Line numbers in backtraces, no full debug info: full debug info made
+# multi-hundred-MB PDBs and slow links. Set `debug = true` locally to step
+# through with a debugger.
+[profile.dev]
+debug = "line-tables-only"
+
+# Image decoding and the wgpu backend are slow unoptimized. No debug info:
+# nobody steps through them, and it was most of every link.
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+# A little optimization for the UI's own code (frame building); level 2
+# cost 30-70s per UI edit, 0 is faster still if the game runs well at it.
+[profile.dev.package.duel_ui]
+opt-level = 1
+
+# Card faces are drawn as they're shown: slow unoptimized.
+[profile.dev.package.card_face]
+opt-level = 3
+debug = false

@@ -1,0 +1,40 @@
+{
+  "id": "animal_march",
+  "name": "Animal March",
+  "portrait": "AnimalMarch.png",
+  "theme": "A petting zoo of Beasts that rally behind The Big March of Animals, while Rescue Cat and Scapegoat call in more friends.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 138},
+  "decks": [
+    {
+      "tier": 1,
+      "source": "Player decklist (MAGIKYLE, Discord \"Animal March\" / \"Petting Zoo\", submitted as Tier 1, 2026-11-29; CPU deck review 2026-11-29; deck sim 2026-11-30: 47.5% T1 / 30.3% T2 / 11.1% T3), placed by the user as Animal March Tier 1, 2026-11-30; portrait: the user's picture",
+      "main": [
+        {"id": 60764581, "count": 3, "name": "Stray Lambs"},
+        {"id": 76539047, "count": 3, "name": "Poison Fangs"},
+        {"id": 46009906, "count": 2, "name": "Beast Fangs"},
+        {"id": 1689516, "count": 3, "name": "The Big March of Animals"},
+        {"id": 60102563, "count": 3, "name": "Maji-Gire Panda"},
+        {"id": 76909279, "count": 2, "name": "Enraged Battle Ox"},
+        {"id": 14878871, "count": 3, "name": "Rescue Cat"},
+        {"id": 48148828, "count": 1, "name": "D.D. Crazy Beast"},
+        {"id": 7489323, "count": 3, "name": "Milus Radiant"},
+        {"id": 97017120, "count": 3, "name": "Giant Rat"},
+        {"id": 56594520, "count": 3, "name": "Gaia Power"},
+        {"id": 22567609, "count": 3, "name": "Nimble Momonga"},
+        {"id": 86652646, "count": 1, "name": "Skull Dog Marron"},
+        {"id": 87430998, "count": 2, "name": "Forest"},
+        {"id": 22996376, "count": 1, "name": "Behemoth the King of All Animals"},
+        {"id": 59380081, "count": 1, "name": "Big-Tusked Mammoth"},
+        {"id": 11548522, "count": 1, "name": "Outstanding Dog Marron"},
+        {"id": 96501677, "count": 1, "name": "Catnipped Kitty"},
+        {"id": 60082869, "count": 1, "name": "Dust Tornado"},
+        {"id": 66788016, "count": 1, "name": "Fissure"},
+        {"id": 6104968, "count": 3, "name": "Bubonic Vermin"},
+        {"id": 53239672, "count": 1, "name": "Spirit Barrier"},
+        {"id": 73915051, "count": 3, "name": "Scapegoat"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

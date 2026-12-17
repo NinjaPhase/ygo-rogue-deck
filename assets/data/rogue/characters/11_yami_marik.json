@@ -1,0 +1,55 @@
+{
+  "id": "yami_marik",
+  "name": "Yami Marik",
+  "portrait": "YamiMarik.png",
+  "status": "playable",
+  "unlock": "Win a run with Bonz",
+  "unlock_by": {
+    "won_as": "bonz"
+  },
+  "loadouts": [
+    {
+      "name": "Eternal Flames",
+      "packs": [
+        "YAMI-MARIK",
+        "YAMI-MARIK",
+        "LON",
+        "IOC"
+      ],
+      "staples": [
+        102380,
+        54704216,
+        56043446
+      ],
+      "relic": "eternal_flame",
+      "favored": [
+        "fiend_horn",
+        "ember_orb",
+        "burn_proficiency",
+        "damage_echo",
+        "divine_might",
+        "infernal_tithe",
+        "infernal_recruiter",
+        "funeral_pyre",
+        "fire_transplant",
+        "desert_sunlight",
+        "seal_of_the_sun"
+      ]
+    },
+    {
+      "name": "Inferno",
+      "packs": [
+        "YAMI-MARIK",
+        "YAMI-MARIK",
+        "EE2",
+        "RDS"
+      ],
+      "staples": [
+        45985838,
+        41089128,
+        26205777
+      ],
+      "relic": "lightning_fire"
+    }
+  ]
+}

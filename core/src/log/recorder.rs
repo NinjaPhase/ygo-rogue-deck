@@ -1,0 +1,192 @@
+//! Writes a duel log as the duel is played.
+
+use std::fs::{File, OpenOptions};
+use std::io::{BufWriter, Write};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use super::describe::{describe_action, describe_event, describe_prompt};
+use super::{Actor, Decision, Header, Line, ResultLine, Snapshot, StepLine};
+use crate::state::DuelResult;
+use crate::{Action, Duel, Event};
+
+enum Sink {
+    File { file: BufWriter<File>, path: PathBuf },
+    Memory(Vec<String>),
+}
+
+/// Records one duel. Call [`Recorder::before`] with the action about to be
+/// taken, apply it, then [`Recorder::after`] with what happened; once the
+/// duel is over, [`Recorder::finish`].
+pub struct Recorder {
+    sink: Sink,
+    duel_id: String,
+    n: u32,
+    started: Instant,
+    last: Instant,
+    last_turn: u32,
+    finished: bool,
+}
+
+/// A step that has been decided but not yet applied.
+pub struct Pending {
+    line: StepLine,
+}
+
+impl Recorder {
+    /// Append to `dir/<duel_id>.jsonl` (created if needed), starting with
+    /// `header`. A resumed duel continues its file: `n` carries on from
+    /// the steps already there.
+    pub fn to_dir(mut header: Header, dir: &Path) -> std::io::Result<Self> {
+        std::fs::create_dir_all(dir)?;
+        let path = dir.join(format!("{}.jsonl", header.duel_id));
+        let (segment, n) = match std::fs::read_to_string(&path) {
+            Ok(text) => {
+                let lines = super::parse(&text);
+                let headers = lines.iter().filter(|l| matches!(l, Line::Header(_))).count() as u32;
+                let steps = lines.iter().filter(|l| matches!(l, Line::Step(_))).count() as u32;
+                (headers, steps)
+            }
+            Err(_) => (0, 0),
+        };
+        header.segment = segment;
+        let file = OpenOptions::new().create(true).append(true).open(&path)?;
+        let mut r = Self::new(Sink::File { file: BufWriter::new(file), path }, &header);
+        r.n = n;
+        r.write(&Line::Header(header));
+        r.flush();
+        Ok(r)
+    }
+
+    /// Keep the lines in memory ([`Recorder::lines`]), for tests.
+    pub fn in_memory(header: Header) -> Self {
+        let mut r = Self::new(Sink::Memory(Vec::new()), &header);
+        r.write(&Line::Header(header));
+        r
+    }
+
+    fn new(sink: Sink, header: &Header) -> Self {
+        let now = Instant::now();
+        Self {
+            sink,
+            duel_id: header.duel_id.clone(),
+            n: 0,
+            started: now,
+            last: now,
+            last_turn: 0,
+            finished: false,
+        }
+    }
+
+    pub fn duel_id(&self) -> &str {
+        &self.duel_id
+    }
+
+    /// Where the log is written (`None` in memory).
+    pub fn path(&self) -> Option<&Path> {
+        match &self.sink {
+            Sink::File { path, .. } => Some(path),
+            Sink::Memory(_) => None,
+        }
+    }
+
+    /// The lines written so far, in memory mode.
+    pub fn lines(&self) -> &[String] {
+        match &self.sink {
+            Sink::Memory(v) => v,
+            Sink::File { .. } => &[],
+        }
+    }
+
+    /// `actor` is about to do `action` in `duel` (decided with `decision`).
+    pub fn before(&self, duel: &Duel, action: &Action, actor: Actor, decision: Option<Decision>) -> Pending {
+        let legal = duel.legal_actions();
+        let prompt = duel.prompt();
+        Pending {
+            line: StepLine {
+                n: self.n,
+                turn: duel.turn,
+                phase: duel.phase.label().to_string(),
+                player: prompt.player,
+                actor,
+                prompt: describe_prompt(duel),
+                chosen: legal.iter().position(|a| a == action),
+                legal: legal.iter().map(|a| describe_action(duel, a)).collect(),
+                action: describe_action(duel, action),
+                raw: action.clone(),
+                decision,
+                before: Snapshot::of(duel),
+                after: Snapshot::default(),
+                events: Vec::new(),
+                ms: self.last.elapsed().as_millis() as u64,
+            },
+        }
+    }
+
+    /// The pending step was applied: `duel` is the result, `events` what
+    /// happened.
+    pub fn after(&mut self, p: Pending, duel: &Duel, events: &[Event]) {
+        let mut line = p.line;
+        line.after = Snapshot::of(duel);
+        line.events = events.iter().map(|e| describe_event(duel, e)).collect();
+        self.n += 1;
+        self.last = Instant::now();
+        let new_turn = duel.turn != self.last_turn;
+        self.last_turn = duel.turn;
+        self.write(&Line::Step(Box::new(line)));
+        if new_turn {
+            self.flush();
+        }
+    }
+
+    /// The duel is over: write the result. Does nothing if it is not over
+    /// or the result was already written.
+    pub fn finish(&mut self, duel: &Duel) {
+        let Some(result) = duel.result else { return };
+        if self.finished {
+            return;
+        }
+        self.finished = true;
+        let (winner, reason) = match result {
+            DuelResult::Win { winner, reason } => (Some(winner), format!("{reason:?}")),
+            DuelResult::Draw => (None, "Draw".to_string()),
+        };
+        let line = ResultLine {
+            winner,
+            reason,
+            turns: duel.turn,
+            steps: self.n,
+            lp: [duel.players[0].lp, duel.players[1].lp],
+            duration_ms: self.started.elapsed().as_millis() as u64,
+        };
+        self.write(&Line::Result(line));
+        self.flush();
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.finished
+    }
+
+    fn write(&mut self, line: &Line) {
+        let Ok(text) = serde_json::to_string(line) else { return };
+        match &mut self.sink {
+            // A log is never worth stopping the game for.
+            Sink::File { file, .. } => {
+                let _ = writeln!(file, "{text}");
+            }
+            Sink::Memory(v) => v.push(text),
+        }
+    }
+
+    pub fn flush(&mut self) {
+        if let Sink::File { file, .. } = &mut self.sink {
+            let _ = file.flush();
+        }
+    }
+}
+
+impl Drop for Recorder {
+    fn drop(&mut self) {
+        self.flush();
+    }
+}

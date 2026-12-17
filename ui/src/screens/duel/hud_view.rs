@@ -1,0 +1,156 @@
+//! What the duel's in-frame HUD and effects show now.
+
+use std::time::Instant;
+
+use crate::battle::Battle;
+use crate::fx::{Badge, CueKind};
+use crate::scene::hud::{CardBadges, ChipKind, Hud, HudEffect, PlayerHud, ShowFace, Shown};
+use crate::scene::{FxView, HUMAN};
+use crate::theme;
+
+/// What the in-frame HUD shows now. Its phase track only shows where the
+/// duel is (nothing in it is clickable: the phase overlay changes phase).
+pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
+    let d = &b.duel;
+    let players = [0, 1].map(|p| PlayerHud {
+        name: b.name(p),
+        lp: b.fx.shown_lp(p, now),
+        start_lp: if p == HUMAN { duel_core::state::STARTING_LP } else { b.stats.opponent_start_lp },
+        active: d.turn_player == p && !d.is_over(),
+        avatar: if p == HUMAN { b.player_portrait.is_some() } else { b.opponent_portrait.is_some() },
+    });
+    let center = b.result_text().unwrap_or_else(|| {
+        format!(
+            "Turn {} \u{B7} {}",
+            d.turn,
+            if d.turn_player == HUMAN { "Your turn" } else { "Opponent's turn" }
+        )
+    });
+    let effect = b.fx.current(now).and_then(|(kind, t)| match kind {
+        CueKind::Banner(text) => Some(HudEffect::Banner { text: text.clone(), t }),
+        CueKind::Showcase { card, style, .. } => Some(HudEffect::Showcase {
+            card: *card,
+            style: *style,
+            t,
+            face: show_face(b, *card),
+        }),
+        CueKind::Lp { player, from, to } => Some(HudEffect::Lp {
+            player: *player,
+            delta: to - from,
+            t,
+        }),
+        CueKind::Coin { results } => Some(HudEffect::Coin { results: results.clone(), t }),
+        CueKind::Dice { result } => Some(HudEffect::Dice { result: *result, t }),
+        _ => None,
+    });
+    Hud {
+        players,
+        center,
+        turn: d.turn,
+        over: d.is_over(),
+        shadow: theme::shadow(),
+        phase: d.phase,
+        enabled: Vec::new(),
+        hover: None,
+        pad_focus: None,
+        labels: b.monster_stats(),
+        badges: badges(b, now),
+        effect,
+    }
+}
+
+/// The field part of the effect playing now, for the 3D scene.
+pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
+    let mut v = FxView {
+        ghosts: b.fx.ghosts(),
+        grave_pending: [0, 1].map(|p| b.fx.grave_pending(p)),
+        draw_pending: [0, 1].map(|p| b.fx.draw_pending(p)),
+        time: b.fx.elapsed(now),
+        ..Default::default()
+    };
+    match b.fx.current(now) {
+        Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
+        Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
+        Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),
+        Some((CueKind::ToGrave(g), t)) if g.token => v.vanish = Some((*g, t)),
+        _ => {}
+    }
+    v
+}
+
+/// The badges on field cards (see `docs/design/ui-themes/counters.js`):
+/// each number as the duel has it, or (its tick still waiting) as it was,
+/// or rolling over while its tick plays; and the chip over a card whose
+/// number is changing.
+pub(crate) fn badges(b: &Battle, now: Instant) -> Vec<CardBadges> {
+    let mut out = Vec::new();
+    let d = &b.duel;
+    for (r, _, m) in b.field_marks().into_iter().chain(ticking_only(b, now)) {
+        let defense = d.field_card(r).is_some_and(|f| !f.position.is_attack());
+        let mut chip = None;
+        let mut shown = |badge: Badge, now_val: Option<(u32, Option<u32>)>| -> Option<Shown> {
+            match b.fx.tick_of(r, badge, now) {
+                Some((tk, None)) => (tk.from > 0).then_some(Shown { n: tk.from, max: tk.max, from: None, roll: 1.0 }),
+                Some((tk, Some(t))) => {
+                    let kind = match badge {
+                        Badge::Counter if tk.spell => ChipKind::SpellCounter,
+                        Badge::Counter => ChipKind::Counter,
+                        Badge::Timer | Badge::Doom => ChipKind::Turn,
+                    };
+                    // One chip a card: the timer's, else the doom's.
+                    if chip.is_none() || badge == Badge::Timer {
+                        chip = Some((tk.to as i32 - tk.from as i32, kind, t));
+                    }
+                    (tk.to > 0 || t < 0.2).then_some(Shown { n: if t < 0.2 && tk.to == 0 { tk.from } else { tk.to }, max: tk.max, from: Some(tk.from), roll: t })
+                }
+                None => now_val.map(|(n, max)| Shown { n, max, from: None, roll: 1.0 }),
+            }
+        };
+        // While the last action's effects play, badges it brought stay
+        // hidden until they're done (the card lands, then its timer shows).
+        let was = b.fx.busy().then(|| b.marks_before.iter().find(|(br, bc, _)| *br == r && Some(*bc) == d.card_at(r)).map(|x| x.2).unwrap_or_default());
+        let m = match was {
+            Some(w) => duel_core::Marks {
+                timer: m.timer.filter(|_| w.timer.is_some()),
+                doom: m.doom.filter(|_| w.doom.is_some()),
+                spell: m.spell.filter(|_| w.spell.is_some()),
+                other: m.other.filter(|_| w.other.is_some()),
+            },
+            None => m,
+        };
+        let timer = shown(Badge::Timer, m.timer.map(|t| (t.left, Some(t.of))));
+        let doom = shown(Badge::Doom, m.doom.map(|t| (t.left, Some(t.of))));
+        let spell = m.spell.is_some() || (m.other.is_none() && b.fx.tick_of(r, Badge::Counter, now).is_some_and(|(tk, _)| tk.spell));
+        let counter = shown(Badge::Counter, m.spell.map(|(n, max)| (n, max)).or(m.other.map(|n| (n, None))));
+        if timer.is_some() || doom.is_some() || counter.is_some() || chip.is_some() {
+            out.push(CardBadges { r, defense, timer, doom, counter, spell, chip });
+        }
+    }
+    out
+}
+
+/// Cards with a tick queued or playing whose marks are gone now (their
+/// last counters removed): kept so the old number and the chip still show.
+fn ticking_only(b: &Battle, now: Instant) -> Vec<crate::fx::FieldMarks> {
+    let marked: Vec<_> = b.field_marks().into_iter().map(|(r, ..)| r).collect();
+    let mut out: Vec<crate::fx::FieldMarks> = Vec::new();
+    for (r, card) in b.fx.ticking_cards(now) {
+        if !marked.contains(&r) && b.duel.card_at(r) == Some(card) && !out.iter().any(|(o, ..)| *o == r) {
+            out.push((r, card, duel_core::Marks::default()));
+        }
+    }
+    out
+}
+
+/// The face a sigil or curse is shown with (it has no card picture).
+pub(crate) fn show_face(b: &Battle, card: duel_core::CardId) -> Option<ShowFace> {
+    let s = b.sigil_badge(card)?;
+    Some(ShowFace {
+        name: s.name.clone(),
+        curse: s.curse,
+        owner: b.sigil_owner(s),
+        theirs: s.owner != HUMAN,
+        text: s.text.clone(),
+        icon: (!s.curse).then(|| s.icon.clone()),
+    })
+}

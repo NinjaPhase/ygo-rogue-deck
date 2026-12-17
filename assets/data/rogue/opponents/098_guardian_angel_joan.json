@@ -1,0 +1,47 @@
+{
+  "id": "guardian_angel_joan",
+  "name": "Guardian Angel Joan",
+  "portrait": "GuardianAngelJoan.png",
+  "theme": "A LIGHT Fairy deck that heals whenever its angels win a battle.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 98},
+  "decks": [
+    {
+      "tier": 3,
+      "source": "User-provided Fairy decklist (CPU deck review 2026-11-21), placed by the user as Guardian Angel Joan Tier 3, 2026-11-21",
+      "main": [
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 4206964, "count": 1, "name": "Trap Hole"},
+        {"id": 56120475, "count": 1, "name": "Sakuretsu Armor"},
+        {"id": 44095762, "count": 1, "name": "Mirror Force"},
+        {"id": 21597117, "count": 2, "name": "A Hero Emerges"},
+        {"id": 68007326, "count": 2, "name": "Guardian Angel Joan"},
+        {"id": 77527210, "count": 1, "name": "Soul of Purity and Light"},
+        {"id": 18036057, "count": 1, "name": "Airknight Parshath"},
+        {"id": 21297224, "count": 1, "name": "Hysteric Fairy"},
+        {"id": 16556849, "count": 1, "name": "Freed the Brave Wanderer"},
+        {"id": 87303357, "count": 2, "name": "Shining Abyss"},
+        {"id": 95956346, "count": 3, "name": "Shining Angel"},
+        {"id": 67629977, "count": 1, "name": "Hoshiningen"},
+        {"id": 84080938, "count": 1, "name": "The Forgiving Maiden"},
+        {"id": 7572887, "count": 1, "name": "D.D. Warrior Lady"},
+        {"id": 28106077, "count": 1, "name": "Cestus of Dagla"},
+        {"id": 53129443, "count": 1, "name": "Dark Hole"},
+        {"id": 66788016, "count": 1, "name": "Fissure"},
+        {"id": 42703248, "count": 1, "name": "Giant Trunade"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 68005187, "count": 2, "name": "Soul Exchange"},
+        {"id": 43250041, "count": 2, "name": "Draining Shield"},
+        {"id": 83968380, "count": 1, "name": "Jar of Greed"},
+        {"id": 44472639, "count": 1, "name": "Solar Ray"},
+        {"id": 35346968, "count": 1, "name": "Solemn Wishes"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 12493482, "count": 3, "name": "Dunames Dark Witch"},
+        {"id": 60694662, "count": 2, "name": "Skelengel"},
+        {"id": 31305911, "count": 1, "name": "Marshmallon"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

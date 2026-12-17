@@ -1,0 +1,43 @@
+{
+  "id": "blast_magician",
+  "name": "Blast Magician",
+  "portrait": "BlastMagician.png",
+  "theme": "Blast Magician gathers a Spell Counter for every Spell, while Messenger of Peace and Spell Absorption keep it safe and Giant Trunade sends the Spells back to be played again.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 212},
+  "stall": [2],
+  "decks": [
+    {
+      "tier": 2,
+      "source": "Player decklist (Xaddgx, Discord cpu-decks forum \"Blast Magician\", 2026-12-11, with CPU notes; CPU deck review 2026-12-14, recheck and play check 2026-12-14; deck sim 2026-12-15 after the CPU fixes: 66.5% T1 / 50.3% T2 / 27.9% T3), placed as Blast Magician Tier 2 (user, 2026-12-14: \"move blast magician to T2\"); portrait: the user's cutout",
+      "main": [
+        {"id": 73628505, "count": 1, "name": "Terraforming"},
+        {"id": 19384334, "count": 3, "name": "Molten Destruction"},
+        {"id": 21051146, "count": 3, "name": "Blast Magician"},
+        {"id": 98239899, "count": 1, "name": "Blast with Chain"},
+        {"id": 60806437, "count": 3, "name": "UFO Turtle"},
+        {"id": 70368879, "count": 1, "name": "Upstart Goblin"},
+        {"id": 44656491, "count": 3, "name": "Messenger of Peace"},
+        {"id": 51481927, "count": 2, "name": "Spell Absorption"},
+        {"id": 43711255, "count": 1, "name": "Prohibition"},
+        {"id": 83746708, "count": 1, "name": "Mage Power"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 56747793, "count": 1, "name": "United We Stand"},
+        {"id": 42703248, "count": 3, "name": "Giant Trunade"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 72302403, "count": 1, "name": "Swords of Revealing Light"},
+        {"id": 34124316, "count": 1, "name": "Cyber Jar"},
+        {"id": 64752646, "count": 1, "name": "Fire Princess"},
+        {"id": 32062913, "count": 1, "name": "Mega Ton Magical Cannon"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 15270885, "count": 1, "name": "Toon Goblin Attack Force"},
+        {"id": 26302522, "count": 1, "name": "Blast Sphere"},
+        {"id": 75500286, "count": 3, "name": "Gold Sarcophagus"},
+        {"id": 54447022, "count": 1, "name": "Soul Charge"},
+        {"id": 89997728, "count": 3, "name": "Toon Table of Contents"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

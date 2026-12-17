@@ -1,0 +1,33 @@
+{
+  "id": "judge_man",
+  "name": "Judge Man",
+  "portrait": "JudgeMan.png",
+  "theme": "Judge Man leads this deck, backed by The Judgement Hand and Ms. Judge.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 233},
+  "decks": [
+    {
+      "tier": 1,
+      "source": "Player decklist (Xaddgx, Discord cpu-decks forum \"Judge Man T1\"; CPU deck review 2026-12-14); Tier 1: judge-man-t1 (40+0), deck sim 41.9% T1 / 26.4% T2 / 9.8% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: submitted/user cutout",
+      "main": [
+        {"id": 28003512, "count": 3, "name": "The Judgement Hand"},
+        {"id": 30113682, "count": 2, "name": "Judge Man"},
+        {"id": 41420027, "count": 3, "name": "Solemn Judgment"},
+        {"id": 55256016, "count": 2, "name": "Judgment of Anubis"},
+        {"id": 44595286, "count": 2, "name": "Light of Judgment"},
+        {"id": 91345518, "count": 1, "name": "The Agent of Judgment - Saturn"},
+        {"id": 56433456, "count": 3, "name": "The Sanctuary in the Sky"},
+        {"id": 14318794, "count": 3, "name": "Life Absorbing Machine"},
+        {"id": 78986941, "count": 2, "name": "Order to Charge"},
+        {"id": 30531525, "count": 3, "name": "Enchanting Fitting Room"},
+        {"id": 17358176, "count": 3, "name": "Lady of Faith"},
+        {"id": 85309439, "count": 3, "name": "Ray & Temperature"},
+        {"id": 58577036, "count": 3, "name": "Reasoning"},
+        {"id": 73628505, "count": 2, "name": "Terraforming"},
+        {"id": 86767655, "count": 2, "name": "Ms. Judge"},
+        {"id": 15552258, "count": 3, "name": "Half or Nothing"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

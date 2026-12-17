@@ -1,0 +1,14 @@
+[package]
+name = "card_face"
+edition.workspace = true
+version.workspace = true
+description = "Card faces drawn from their artwork, frame layers and the card's text"
+
+[dependencies]
+duel_core = { path = "../core" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+fontdue = "0.9"
+
+[[bin]]
+name = "card-sample"
+path = "src/bin/card_sample.rs"

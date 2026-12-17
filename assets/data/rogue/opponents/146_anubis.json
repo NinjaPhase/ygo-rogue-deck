@@ -1,0 +1,41 @@
+{
+  "id": "anubis",
+  "name": "Anubis",
+  "portrait": "Anubis.png",
+  "theme": "A Sphinx deck: Pyramid of Light calls Andro Sphinx and Sphinx Teleia, Skill Drain lets them attack at once, and A Cat of Ill Omen digs out the Pyramid.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 146},
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (Araw, Discord \"Anubis copeium\", 2026-11-30; CPU deck review 2026-11-30; deck sim 2026-11-30: 83.0% T1 / 72.3% T2 / 46.9% T3, rated Tier 3), placed by the user as Anubis Tier 3, 2026-12-01; the playable Anubis' portrait and Guardian Sphinx background, as Shadi's opponent identity 143 does",
+      "main": [
+        {"id": 71413901, "count": 1, "name": "Breaker the Magical Warrior"},
+        {"id": 33184167, "count": 1, "name": "Tribe-Infecting Virus"},
+        {"id": 24140059, "count": 2, "name": "A Cat of Ill Omen"},
+        {"id": 78658564, "count": 3, "name": "Goblin Attack Force"},
+        {"id": 22567609, "count": 3, "name": "Nimble Momonga"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 44763025, "count": 1, "name": "Delinquent Duo"},
+        {"id": 72302403, "count": 1, "name": "Swords of Revealing Light"},
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 45986603, "count": 1, "name": "Snatch Steal"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 71044499, "count": 2, "name": "Nobleman of Crossout"},
+        {"id": 44095762, "count": 1, "name": "Mirror Force"},
+        {"id": 53582587, "count": 1, "name": "Torrential Tribute"},
+        {"id": 83555666, "count": 1, "name": "Ring of Destruction"},
+        {"id": 41420027, "count": 3, "name": "Solemn Judgment"},
+        {"id": 82732705, "count": 3, "name": "Skill Drain"},
+        {"id": 87997872, "count": 1, "name": "Theinen the Great Sphinx"},
+        {"id": 33508719, "count": 1, "name": "Morphing Jar"},
+        {"id": 15013468, "count": 3, "name": "Andro Sphinx"},
+        {"id": 51402177, "count": 3, "name": "Sphinx Teleia"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 53569894, "count": 3, "name": "Pyramid of Light"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

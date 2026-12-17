@@ -1,0 +1,69 @@
+# Cyberse Link
+
+**Concept:** the UI is a duel-disk HUD. Black-teal space, cyan and magenta circuitry, hex grids, chamfered "plates" with corner brackets, and everything glitches in and out. Shadow Duels switch the HUD into a red **"boss protocol"** mode with tearing bands and a hazard marquee. A lost run reads "SIGNAL LOST".
+
+**Palette:** ink `#02070d`, deep `#041320`, cyan `#19f0ff` / `#0aa6c2`, magenta `#ff2bd6`, lime `#b6ff3b` (bonuses, deck OK), gold `#ffd34d` (coins), red `#ff4567` (danger). Shadow mode: `#ff3b5c` + hazard amber `#ffb020`.
+
+**Type:** Orbitron 700–900, uppercase and tracked, for labels, buttons and every big number (LP, coins, round). Share Tech Mono for readouts and body.
+
+**Buttons:** chamfered plates (cut top-left and bottom-right corners), 1px cyan edge, dark teal body, and an icon in a small square socket. Hover adds a scan-line sweep. Gamepad focus fills the plate with a solid cyan gradient and dark text, adds a glow, breathing corner brackets and a ▶ cursor that nudges. Pressed flashes magenta; disabled is hatched. Primary uses a magenta→cyan edge.
+
+**Motion:**
+- Entrances: each element glitches in, clipping from the left, then a skew jitter, then it settles (staggered).
+- Scorecard rows type in one by one.
+- The grade stamps in.
+- Damage numbers pop with chromatic aberration and a shake.
+- "Your Turn" is a band that expands from a scan line, then the text glitches in.
+- Page transition: the old screen glitch-burns out while 5 vertical "data-stream" strips drop in and sweep away.
+- Idle: hex grid drift, travelling scan line, spinning rings behind the title cards.
+
+## GPUI port feasibility
+| Effect | Cost |
+|---|---|
+| Palette, Orbitron/Share Tech Mono fonts, big numerals | cheap (`add_fonts`, colours in `theme.rs`) |
+| Chamfered plates / zones / hex nodes | canvas `PathBuilder` behind the content (one helper: `chamfer(bounds, cut)`); borders = stroke the same path |
+| Corner brackets, ▶ cursor, pips, segmented LP bar | cheap: small divs / quads |
+| Glow on focus | box-shadow on a rect approximates it; a true glow around the chamfered shape needs a pre-baked 9-slice image or a blurred path (costly) |
+| Gradient fills (focus, primary, LP bar) | cheap: linear gradients |
+| Hex grid / circuit background | pre-baked tiling image (cheap), scrolled with `with_animation` |
+| Scan sweep on buttons | `with_animation` moving a gradient div; needs clipping to the chamfer (canvas) or accept a rect |
+| Glitch entrances (clip + skew), chromatic text, gradient-clipped text | not possible on divs: approximate with opacity + offset + a duplicated text layer in magenta behind; text gradients need baked images |
+| Data-stream wipe | cheap: 5 full-height rects animated with `with_animation` |
+| Battle HUD (LP, damage pop, splash band) | wgpu HUD pass: textured quads + fontdue; colour/offset tricks are easy there |
+| Shadow mode recolour | cheap if the palette is a theme struct swapped per round; tear bands = animated rects |
+
+## Sigil fusion tags
+Mockups: `round-info`, `round-fuse`, `shop-sigil`, `shop-sigil-fuse`, `character`, `sigil`, `path-sigil` / `shadow-duelist-sigil` (modal), and the *Fusion tags* row on Components (3).
+
+- **Where:** the top right of every sigil info box: the hub's SIGIL INFO (in its header line), the shop's info panel, the duelist's starting relic, the starting-sigil text box and the sigil-info modal.
+- **One tag per fusion** the sigil is a material of, in data order. Most sigils have one; Ember Orb has three (Four Elements, Wildfire, Inferno Crown). A sigil that is in no fusion shows no tags.
+- **Icon:** the fusion's own sigil icon. It is **blacked out** (a silhouette with a thin cyan rim) until that fusion has been made once in any run, and **in colour** after that.
+- **Badge:** a parallelogram on the icon's top-right corner, `owned/needed` materials. The sigil counts if the run owns it. In the hub it can never be full (owning them all fuses them).
+- **Ready** (shop, shop boost): if buying the sigil would complete a fusion, that tag turns lime and pulses. The shop's info panel also shows a note under the text: `material + material = result`. A fusion never made shows **"Fuses into ???"** with the result as a silhouette.
+- **Needs a game-wide save:** "made before" is per player, not per run. It needs a profile save outside the run slots, e.g. `fused: Vec<String>` (sigil ids). A fusion is added when it happens (`state.fusion`). It survives the run ending, losing and deleting the slot.
+- **Asset note:** 54 of the 391 sigil icons have no transparency (Inferno Crown, Immortal Dark Magic, Dark Ruler's Court, Eye of the Typhoon...), so their silhouette is a black square. They need cut-out PNGs, or a per-icon mask, before silhouettes read.
+
+## Shop (matches `ui/src/screens/rogue/shop.rs`)
+- It sits under the run's status bar (`with_status`).
+- **Header:** icon, title and kicker, then Reroll (price, Y) and Back. No coin chip; coins are on the status bar.
+- **Stock** (core `SHOP_CARDS` 10, `GUIDED_CARDS` 5, `SHOP_PACKS` 3, `SHOP_SIGILS` 3): the guided category's 5 cards, then "Cards" with 5 more. Each row has room for 6. Packs: 3 (room for 4). Sigils: 3 (room for 4).
+- **Info panel:**
+  - Card: card, rarity bar, name, meta, text, "You own ×N", Buy.
+  - Pack: hero, BOOSTER PACK bar, name, code · year, facts, rare-slot odds, chase cards, Buy.
+  - Sigil: hex hero, lime SIGIL bar, name, text, "You own N sigils", Buy. No race or ATK/DEF lines.
+
+## Card roulette (post-duel reward reels)
+Lab: `roulette.html` (with `roulette.css`, `roulette.js`; shots via `roulette_shoot.py` into `shots/roulette/`). This is ygo-rogue-duelist's reward reel (`android/web/reward-slots.js`).
+
+- **Chosen (2026-12-17): style C, Data carousel, in the grid layout.** Styles A (reel), B (slot machine) and D (shuffle & deal) stay in the lab for comparison only.
+- **Layouts by count:** 1 and 2 cards side by side and centred. 5 and 6 go in a 3-wide grid (3 + 2 staggered, or 3 × 2), not one row.
+- **Carousel:** the cards ride a ring at 30° per card with a radius of 2.1 card widths, tilted back by 8°. Cards further from the front dim and fade. Corner brackets mark the front slot, over a cyan grid floor. The ring eases out (cubic) over 3.2 s, plus 80 ms per slot further along, then snaps: it overshoots by 0.14 of a card and settles back.
+- **Reel contents:** a card back first, then 14 of the beaten Deck's other cards (never the same card twice in a row, never the prize), the prize, and 2 more after it. The prize is decided in core before the spin; the reel only shows it.
+- **Landing:** the brackets fade out. Common gets a cyan frame, Rare the blue edge trace, Super the violet holo and a ring, and Ultra gold rays plus a screen flash, shake, gold beams, sparks and an ULTRA RARE banner. Under the card are its name, a rarity tag and ⟳ 15 to reroll it.
+- **Controls:** tap a slot or Spin All. Continue stays disabled until every slot has landed. With reduced motion on, the spin takes 180 ms and has no rays or shake.
+- **In the game:** `ui/src/screens/rogue/spoils.rs`. It shows after the duel's own choices (a sigil's, then the cursed sigil after a Shadow Duel), and again if a save with spoils pending is loaded. The cards are already in the trunk; Continue (Start) accepts them.
+- **Roulette Mode** (Settings → Display) picks how the reels are drawn:
+  - **3D** (default): the ring on the scene renderer's clear layer, as the pack opening's cards are, each card cut to its window. Landings reuse the pack opening's effects (halo, rare trace, holo and gold foils, sparks), plus the Ultra's turning rays.
+  - **2.5D**: the lab's C2. Plain GPUI images, narrowed by cos(angle) and shrunk by depth, with no renderer and no foils (a sweeping sheen instead). It's for machines where 3D is too heavy.
+  - **SLOT**: the lab's style B. A vertical reel with pay lines and chasing bulbs, overshooting 0.32, the reels stopping 0.35 s apart under Spin All.
+- In every mode, an Ultra flashes the screen, shakes the window and shows the ULTRA RARE banner.

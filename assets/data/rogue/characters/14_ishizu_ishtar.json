@@ -1,0 +1,52 @@
+{
+  "id": "ishizu_ishtar",
+  "name": "Ishizu Ishtar",
+  "portrait": "IshizuIshtar.png",
+  "status": "playable",
+  "unlock": "Win a run with Tristan Taylor",
+  "unlock_by": {
+    "won_as": "tristan_taylor"
+  },
+  "loadouts": [
+    {
+      "name": "Future's Will",
+      "packs": [
+        "ISHIZU-ISHTAR",
+        "ISHIZU-ISHTAR",
+        "308",
+        "MRL"
+      ],
+      "staples": [
+        16268841,
+        17484499,
+        80441106
+      ],
+      "relic": "silver_halo",
+      "favored": [
+        "earth_orb",
+        "healing_echo",
+        "trap_weaver",
+        "necrovalley_tablet",
+        "tribute_power",
+        "the_divine_knowledge_from_agents",
+        "blessing_of_mars",
+        "herald_of_heaven"
+      ]
+    },
+    {
+      "name": "Keeper of the Valley",
+      "packs": [
+        "ISHIZU-ISHTAR",
+        "ISHIZU-ISHTAR",
+        "PGD",
+        "DR1"
+      ],
+      "staples": [
+        24317029,
+        25262697,
+        47355498
+      ],
+      "relic": "necrovalley_tablet"
+    }
+  ]
+}

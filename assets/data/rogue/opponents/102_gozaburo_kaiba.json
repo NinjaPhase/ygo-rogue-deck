@@ -1,0 +1,42 @@
+{
+  "id": "gozaburo_kaiba",
+  "name": "Gozaburo Kaiba",
+  "portrait": "GozaburoKaiba.png",
+  "theme": "An Exodia Necross deck that buries all five Forbidden One pieces to call up a Necross that grows stronger every turn.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 102},
+  "decks": [
+    {
+      "tier": 1,
+      "source": "Player decklist (Nori, Discord #Gozaburo Kaiba T1, 2026-11-23; CPU deck review 2026-11-23), placed by the user as Gozaburo Kaiba Tier 1, 2026-11-23",
+      "main": [
+        {"id": 33396948, "count": 1, "name": "Exodia the Forbidden One"},
+        {"id": 8124921, "count": 1, "name": "Right Leg of the Forbidden One"},
+        {"id": 70903634, "count": 1, "name": "Right Arm of the Forbidden One"},
+        {"id": 44519536, "count": 1, "name": "Left Leg of the Forbidden One"},
+        {"id": 7902349, "count": 1, "name": "Left Arm of the Forbidden One"},
+        {"id": 33244944, "count": 3, "name": "Contract with Exodia"},
+        {"id": 74191942, "count": 3, "name": "Painful Choice"},
+        {"id": 12600382, "count": 3, "name": "Exodia Necross"},
+        {"id": 31560081, "count": 2, "name": "Magician of Faith"},
+        {"id": 83011277, "count": 3, "name": "Mystic Tomato"},
+        {"id": 44763025, "count": 1, "name": "Delinquent Duo"},
+        {"id": 69162969, "count": 1, "name": "Lightning Vortex"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 72302403, "count": 1, "name": "Swords of Revealing Light"},
+        {"id": 49010598, "count": 2, "name": "Divine Wrath"},
+        {"id": 60082869, "count": 1, "name": "Dust Tornado"},
+        {"id": 4178474, "count": 1, "name": "Raigeki Break"},
+        {"id": 83968380, "count": 2, "name": "Jar of Greed"},
+        {"id": 78010363, "count": 3, "name": "Witch of the Black Forest"},
+        {"id": 12607053, "count": 1, "name": "Waboku"},
+        {"id": 72892473, "count": 1, "name": "Card Destruction"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 73915051, "count": 1, "name": "Scapegoat"},
+        {"id": 81439173, "count": 3, "name": "Foolish Burial"},
+        {"id": 37812118, "count": 1, "name": "Cup of Ace"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

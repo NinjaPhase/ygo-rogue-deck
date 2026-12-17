@@ -1,0 +1,43 @@
+{
+  "id": "yako_tenma",
+  "name": "Yako Tenma",
+  "portrait": "YakoTenma.png",
+  "theme": "Summoner Monk, Cost Down and Fiend's Sanctuary race to the Wicked Gods, while Rogue Doll, Mystical Elf and Silent Doom hold the line.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 214},
+  "decks": [
+    {
+      "tier": 1,
+      "source": "Player decklist (DingoStarr, Discord cpu-decks forum \"Yako Tenma\"; CPU deck review 2026-12-14) with v2 (user, Dec 14: keep one copy of each removed card, cut weak monsters instead): 1 each of Owner's Seal, Trap of Darkness and Multiply kept, Hourglass of Life x1, Hourglass of Courage x2, 53 cards; deck sim 49.6% T1 / 29.0% T2 / 10.0% T3; placed at Tier 1 (user, 2026-12-15: \"Yes, add all five\"); portrait: the user's cutout",
+      "main": [
+        {"id": 40640057, "count": 1, "name": "Kuriboh"},
+        {"id": 26495087, "count": 1, "name": "Vampire Lady"},
+        {"id": 15025844, "count": 3, "name": "Mystical Elf"},
+        {"id": 21417692, "count": 3, "name": "Dark Elf"},
+        {"id": 83994646, "count": 3, "name": "4-Starred Ladybug of Doom"},
+        {"id": 8783685, "count": 1, "name": "Hourglass of Life"},
+        {"id": 73216412, "count": 3, "name": "Worm Drake"},
+        {"id": 23265313, "count": 3, "name": "Cost Down"},
+        {"id": 19159413, "count": 3, "name": "De-Spell"},
+        {"id": 91939608, "count": 3, "name": "Rogue Doll"},
+        {"id": 21208154, "count": 1, "name": "The Wicked Avatar"},
+        {"id": 62180201, "count": 1, "name": "The Wicked Dreadroot"},
+        {"id": 57793869, "count": 1, "name": "The Wicked Eraser"},
+        {"id": 24857466, "count": 1, "name": "Van'Dalgyon the Dark Dragon Lord"},
+        {"id": 40703222, "count": 1, "name": "Multiply"},
+        {"id": 34294855, "count": 1, "name": "Vampire's Curse"},
+        {"id": 36931229, "count": 1, "name": "Castle Gate"},
+        {"id": 43530283, "count": 2, "name": "Hourglass of Courage"},
+        {"id": 42534368, "count": 3, "name": "Silent Doom"},
+        {"id": 423585, "count": 3, "name": "Summoner Monk"},
+        {"id": 24874630, "count": 3, "name": "Fiend's Sanctuary"},
+        {"id": 9720537, "count": 1, "name": "Owner's Seal"},
+        {"id": 86871614, "count": 3, "name": "Cloning"},
+        {"id": 30888983, "count": 3, "name": "The Selection"},
+        {"id": 79766336, "count": 1, "name": "Trap of Darkness"},
+        {"id": 60694662, "count": 3, "name": "Skelengel"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

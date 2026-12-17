@@ -1,0 +1,53 @@
+{
+  "id": "yugi_muto",
+  "name": "Yugi Muto",
+  "portrait": "YugiMuto.png",
+  "status": "playable",
+  "unlock": "Win a run with Yami Marik",
+  "unlock_by": {
+    "won_as": "yami_marik"
+  },
+  "loadouts": [
+    {
+      "name": "Blinding Blades",
+      "packs": [
+        "YUGI-MUTO",
+        "YUGI-MUTO",
+        "MFC",
+        "DL2"
+      ],
+      "staples": [
+        78193831,
+        72302403,
+        31560081
+      ],
+      "relic": "sun_and_moon_dial",
+      "favored": [
+        "granite_heart",
+        "earth_orb",
+        "field_of_attraction",
+        "warrior_blade",
+        "tribute_power",
+        "vanguard_call",
+        "bedrock",
+        "court_audience",
+        "earth_transplant"
+      ]
+    },
+    {
+      "name": "Silent Resolve",
+      "packs": [
+        "YUGI-MUTO",
+        "YUGI-MUTO",
+        "SOD",
+        "RDS"
+      ],
+      "staples": [
+        1995985,
+        74388798,
+        25290459
+      ],
+      "relic": "evolution_tablet"
+    }
+  ]
+}

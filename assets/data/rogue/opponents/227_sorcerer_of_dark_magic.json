@@ -1,0 +1,40 @@
+{
+  "id": "sorcerer_of_dark_magic",
+  "name": "Sorcerer of Dark Magic",
+  "portrait": "SorcererOfDarkMagic.png",
+  "theme": "Sorcerer of Dark Magic leads this deck, backed by Dark Magician and Magical Dimension.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 227},
+  "decks": [
+    {
+      "tier": 2,
+      "source": "Player decklist (Xaddgx, Discord cpu-decks forum \"Sorcerer of Dark Magic\"; CPU deck review 2026-12-14); Tier 2: sorcerer-of-dark-magic (40+3), deck sim 65.5% T1 / 54.2% T2 / 34.7% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: submitted/user cutout",
+      "main": [
+        {"id": 49563947, "count": 2, "name": "Neo Aqua Madoor"},
+        {"id": 26202165, "count": 1, "name": "Sangan"},
+        {"id": 78010363, "count": 1, "name": "Witch of the Black Forest"},
+        {"id": 34206604, "count": 1, "name": "Magical Scientist"},
+        {"id": 4259068, "count": 3, "name": "Spell Economics"},
+        {"id": 87880531, "count": 1, "name": "Diffusion Wave-Motion"},
+        {"id": 69279219, "count": 3, "name": "My Body as a Shield"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 46986414, "count": 3, "name": "Dark Magician"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 9156135, "count": 3, "name": "Apprentice Magician"},
+        {"id": 70368879, "count": 1, "name": "Upstart Goblin"},
+        {"id": 2314238, "count": 2, "name": "Dark Magic Attack"},
+        {"id": 88619463, "count": 2, "name": "Sorcerer of Dark Magic"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 28553439, "count": 3, "name": "Magical Dimension"},
+        {"id": 99789342, "count": 3, "name": "Dark Magic Curtain"},
+        {"id": 9287078, "count": 3, "name": "Dark Renewal"},
+        {"id": 87910978, "count": 2, "name": "Brain Control"},
+        {"id": 25280974, "count": 2, "name": "Legion the Fiend Jester"}
+      ],
+      "extra": [
+        {"id": 53539634, "count": 3, "name": "Sanwitch"}
+      ],
+      "pending": []
+    }
+  ]
+}

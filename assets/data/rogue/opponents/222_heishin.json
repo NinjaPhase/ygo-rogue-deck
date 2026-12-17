@@ -1,0 +1,50 @@
+{
+  "id": "heishin",
+  "name": "Heishin",
+  "portrait": "Heishin.png",
+  "theme": "Mausoleum of the Emperor leads this deck, backed by Monster Gate and Reasoning.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 222},
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (UberTrainer3000, Discord cpu-decks forum \"Heishin's deck T3\"; CPU deck review 2026-12-14); Tier 3: heishin-t3 (40+0), deck sim 86.2% T1 / 71.7% T2 / 45.3% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: submitted/user cutout",
+      "main": [
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 41142615, "count": 1, "name": "The Cheerful Coffin"},
+        {"id": 72892473, "count": 1, "name": "Card Destruction"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 12580477, "count": 1, "name": "Raigeki"},
+        {"id": 44095762, "count": 1, "name": "Mirror Force"},
+        {"id": 62279055, "count": 1, "name": "Magic Cylinder"},
+        {"id": 43040603, "count": 3, "name": "Monster Gate"},
+        {"id": 58577036, "count": 3, "name": "Reasoning"},
+        {"id": 70781052, "count": 1, "name": "Summoned Skull"},
+        {"id": 38479725, "count": 1, "name": "The Trojan Horse"},
+        {"id": 15090429, "count": 1, "name": "Whirlwind Prodigy"},
+        {"id": 92084010, "count": 1, "name": "Unshaven Angler"},
+        {"id": 41089128, "count": 1, "name": "Flame Ruler"},
+        {"id": 44436472, "count": 1, "name": "Double Coston"},
+        {"id": 38670435, "count": 1, "name": "Black Tyranno"},
+        {"id": 98434877, "count": 1, "name": "Suijin"},
+        {"id": 62340868, "count": 1, "name": "Kazejin"},
+        {"id": 25955164, "count": 1, "name": "Sanga of the Thunder"},
+        {"id": 40737112, "count": 1, "name": "Dark Magician of Chaos"},
+        {"id": 61441708, "count": 1, "name": "Sacred Phoenix of Nephthys"},
+        {"id": 98446407, "count": 1, "name": "Hand of Nephthys"},
+        {"id": 45894482, "count": 2, "name": "Gilasaurus"},
+        {"id": 32362575, "count": 1, "name": "Magical Merchant"},
+        {"id": 71466592, "count": 1, "name": "Maryokutai"},
+        {"id": 75285069, "count": 1, "name": "Moisture Creature"},
+        {"id": 18144506, "count": 1, "name": "Harpie's Feather Duster"},
+        {"id": 17444133, "count": 1, "name": "Kaiser Sea Horse"},
+        {"id": 80921533, "count": 3, "name": "Mausoleum of the Emperor"},
+        {"id": 23087070, "count": 1, "name": "Rose Witch"},
+        {"id": 11819616, "count": 1, "name": "Tytannial, Princess of Camellias"},
+        {"id": 48766543, "count": 1, "name": "Cyber-Tech Alligator"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

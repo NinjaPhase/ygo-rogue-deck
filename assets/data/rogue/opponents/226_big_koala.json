@@ -1,0 +1,43 @@
+{
+  "id": "big_koala",
+  "name": "Big Koala",
+  "portrait": "BigKoala.png",
+  "theme": "Big Koala leads this deck, backed by Des Kangaroo and Ninjitsu Art of Transformation.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 226},
+  "decks": [
+    {
+      "tier": 2,
+      "source": "Player decklist (Xaddgx, Discord cpu-decks forum \"Big Koala\"; CPU deck review 2026-12-14); Tier 2: big-koala-v3 (40+3), deck sim 79.1% T1 / 58.3% T2 / 25.6% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: submitted/user cutout",
+      "main": [
+        {"id": 77121851, "count": 2, "name": "Manticore of Darkness"},
+        {"id": 76909279, "count": 2, "name": "Enraged Battle Ox"},
+        {"id": 35149085, "count": 2, "name": "Beast Soul Swap"},
+        {"id": 70861343, "count": 3, "name": "Ninjitsu Art of Transformation"},
+        {"id": 61166988, "count": 2, "name": "Wild Nature's Release"},
+        {"id": 39168895, "count": 2, "name": "Berserk Gorilla"},
+        {"id": 42129512, "count": 3, "name": "Big Koala"},
+        {"id": 11021521, "count": 1, "name": "Neko Mane King"},
+        {"id": 78613627, "count": 2, "name": "Des Kangaroo"},
+        {"id": 40133511, "count": 1, "name": "Bazoo the Soul-Eater"},
+        {"id": 79109599, "count": 2, "name": "King of the Swamp"},
+        {"id": 24094653, "count": 2, "name": "Polymerization"},
+        {"id": 22996376, "count": 1, "name": "Behemoth the King of All Animals"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 4041838, "count": 3, "name": "Ninja Grandmaster Sasuke"},
+        {"id": 88696724, "count": 1, "name": "The Earth - Hex-Sealed Fusion"},
+        {"id": 32807846, "count": 2, "name": "Reinforcement of the Army"},
+        {"id": 23557835, "count": 1, "name": "Dimension Fusion"},
+        {"id": 72892473, "count": 1, "name": "Card Destruction"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 34124316, "count": 1, "name": "Cyber Jar"},
+        {"id": 33508719, "count": 1, "name": "Morphing Jar"},
+        {"id": 15341821, "count": 1, "name": "Dandylion"},
+        {"id": 81439173, "count": 2, "name": "Foolish Burial"}
+      ],
+      "extra": [
+        {"id": 27134689, "count": 3, "name": "Master of Oz"}
+      ],
+      "pending": []
+    }
+  ]
+}

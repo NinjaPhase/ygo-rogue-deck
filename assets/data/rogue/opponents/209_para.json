@@ -1,0 +1,44 @@
+{
+  "id": "para",
+  "name": "Para",
+  "portrait": "Para.png",
+  "theme": "Kazejin and Whirlwind Prodigy lead a WIND Tribute deck, while Brain Control steals monsters and Messenger of Peace and Widespread Ruin hold off attackers.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 209},
+  "decks": [
+    {
+      "tier": 2,
+      "source": "Player decklist (Araw, Discord cpu-decks forum \"Para Yugioh Tag Force 1 Gate 4\", 2026-12-14, a Yu-Gi-Oh! Tag Force 1 recreation; CPU deck review 2026-12-14; deck sim 2026-12-14: 52.3% T1 / 48.0% T2 / 29.8% T3, rated Tier 2), placed as Para Tier 2 (user, 2026-12-14: \"the para gate 4 and dox gate 4 decks are for para and dox\"); portrait: the user's cutout",
+      "main": [
+        {"id": 85489096, "count": 2, "name": "Arsenal Summoner"},
+        {"id": 11384280, "count": 2, "name": "Cannon Soldier"},
+        {"id": 25833572, "count": 1, "name": "Gate Guardian"},
+        {"id": 62340868, "count": 2, "name": "Kazejin"},
+        {"id": 83011277, "count": 2, "name": "Mystic Tomato"},
+        {"id": 58551308, "count": 3, "name": "Spear Cretin"},
+        {"id": 52101615, "count": 1, "name": "The Dark - Hex-Sealed Fusion"},
+        {"id": 15090429, "count": 2, "name": "Whirlwind Prodigy"},
+        {"id": 34236961, "count": 3, "name": "Ante"},
+        {"id": 31036355, "count": 2, "name": "Creature Swap"},
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 44656491, "count": 3, "name": "Messenger of Peace"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 45986603, "count": 1, "name": "Snatch Steal"},
+        {"id": 95281259, "count": 1, "name": "The Warrior Returning Alive"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 77414722, "count": 2, "name": "Magic Jammer"},
+        {"id": 83555666, "count": 1, "name": "Ring of Destruction"},
+        {"id": 41420027, "count": 1, "name": "Solemn Judgment"},
+        {"id": 35346968, "count": 1, "name": "Solemn Wishes"},
+        {"id": 77754944, "count": 2, "name": "Widespread Ruin"},
+        {"id": 87910978, "count": 2, "name": "Brain Control"},
+        {"id": 81439173, "count": 1, "name": "Foolish Burial"},
+        {"id": 80921533, "count": 1, "name": "Mausoleum of the Emperor"}
+      ],
+      "extra": [
+        {"id": 99551425, "count": 3, "name": "Labyrinth Tank"}
+      ],
+      "pending": []
+    }
+  ]
+}

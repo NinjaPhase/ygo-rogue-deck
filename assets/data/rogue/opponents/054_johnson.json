@@ -1,0 +1,113 @@
+{
+  "id": "johnson",
+  "name": "Johnson",
+  "portrait": "Johnson.png",
+  "theme": "Punishment and counterplay suit the courtroom-themed Big Five member.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 54},
+  "decks": [
+    {
+      "tier": 1,
+      "name": "Lawyer's Assembly",
+      "source": "https://yugioh.fandom.com/wiki/Yu-Gi-Oh!_World_Championship_Tournament_2004_Opponents",
+      "main": [
+        {"id": 65622692, "count": 3, "name": "Y-Dragon Head"},
+        {"id": 64500000, "count": 3, "name": "Z-Metal Tank"},
+        {"id": 8964854, "count": 3, "name": "Combination Attack"},
+        {"id": 46181000, "count": 1, "name": "Frontline Base"},
+        {"id": 26931058, "count": 3, "name": "Formation Union"},
+        {"id": 87621407, "count": 3, "name": "Dekoichi the Battlechanted Locomotive"},
+        {"id": 66788016, "count": 1, "name": "Fissure"},
+        {"id": 98045062, "count": 1, "name": "Enemy Controller"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 4206964, "count": 1, "name": "Trap Hole"},
+        {"id": 85359414, "count": 3, "name": "Freezing Beast"},
+        {"id": 23265594, "count": 3, "name": "Heavy Mech Support Platform"},
+        {"id": 59364406, "count": 3, "name": "Burning Beast"},
+        {"id": 8715625, "count": 3, "name": "Bokoichi the Freightening Car"},
+        {"id": 62651957, "count": 3, "name": "X-Head Cannon"},
+        {"id": 14315573, "count": 1, "name": "Negate Attack"},
+        {"id": 60399954, "count": 3, "name": "Union Attack"}
+      ],
+      "extra": [],
+      "pending": []
+    },
+    {
+      "tier": 2,
+      "name": "Lawyer's Assembly",
+      "source": "https://yugioh.fandom.com/wiki/Yu-Gi-Oh!_World_Championship_Tournament_2004_Opponents",
+      "main": [
+        {"id": 62651957, "count": 3, "name": "X-Head Cannon"},
+        {"id": 65622692, "count": 3, "name": "Y-Dragon Head"},
+        {"id": 64500000, "count": 3, "name": "Z-Metal Tank"},
+        {"id": 8964854, "count": 3, "name": "Combination Attack"},
+        {"id": 46181000, "count": 2, "name": "Frontline Base"},
+        {"id": 26931058, "count": 3, "name": "Formation Union"},
+        {"id": 23171610, "count": 3, "name": "Limiter Removal"},
+        {"id": 95956346, "count": 3, "name": "Shining Angel"},
+        {"id": 87621407, "count": 3, "name": "Dekoichi the Battlechanted Locomotive"},
+        {"id": 26202165, "count": 1, "name": "Sangan"},
+        {"id": 66788016, "count": 1, "name": "Fissure"},
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 12580477, "count": 1, "name": "Raigeki"},
+        {"id": 98045062, "count": 1, "name": "Enemy Controller"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 56120475, "count": 1, "name": "Sakuretsu Armor"},
+        {"id": 4206964, "count": 1, "name": "Trap Hole"},
+        {"id": 18144506, "count": 1, "name": "Harpie's Feather Duster"},
+        {"id": 14315573, "count": 1, "name": "Negate Attack"},
+        {"id": 77754944, "count": 1, "name": "Widespread Ruin"},
+        {"id": 60399954, "count": 1, "name": "Union Attack"}
+      ],
+      "extra": [
+        {"id": 2111707, "count": 3, "name": "XY-Dragon Cannon"},
+        {"id": 25119460, "count": 3, "name": "YZ-Tank Dragon"},
+        {"id": 91998119, "count": 3, "name": "XYZ-Dragon Cannon"},
+        {"id": 99724761, "count": 3, "name": "XZ-Tank Cannon"}
+      ],
+      "pending": []
+    },
+    {
+      "tier": 3,
+      "name": "Lawyer's Assembly",
+      "source": "https://yugioh.fandom.com/wiki/Yu-Gi-Oh!_World_Championship_Tournament_2004_Opponents",
+      "main": [
+        {"id": 62651957, "count": 3, "name": "X-Head Cannon"},
+        {"id": 65622692, "count": 3, "name": "Y-Dragon Head"},
+        {"id": 64500000, "count": 3, "name": "Z-Metal Tank"},
+        {"id": 8964854, "count": 1, "name": "Combination Attack"},
+        {"id": 46181000, "count": 1, "name": "Frontline Base"},
+        {"id": 26931058, "count": 1, "name": "Formation Union"},
+        {"id": 23171610, "count": 3, "name": "Limiter Removal"},
+        {"id": 95956346, "count": 3, "name": "Shining Angel"},
+        {"id": 87621407, "count": 3, "name": "Dekoichi the Battlechanted Locomotive"},
+        {"id": 26202165, "count": 1, "name": "Sangan"},
+        {"id": 66788016, "count": 1, "name": "Fissure"},
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 12580477, "count": 1, "name": "Raigeki"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 4206964, "count": 1, "name": "Trap Hole"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 56120475, "count": 1, "name": "Sakuretsu Armor"},
+        {"id": 53582587, "count": 1, "name": "Torrential Tribute"},
+        {"id": 29401950, "count": 1, "name": "Bottomless Trap Hole"},
+        {"id": 18144506, "count": 1, "name": "Harpie's Feather Duster"},
+        {"id": 14315573, "count": 1, "name": "Negate Attack"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 27174286, "count": 3, "name": "Return from the Different Dimension"},
+        {"id": 77754944, "count": 1, "name": "Widespread Ruin"}
+      ],
+      "extra": [
+        {"id": 2111707, "count": 3, "name": "XY-Dragon Cannon"},
+        {"id": 25119460, "count": 3, "name": "YZ-Tank Dragon"},
+        {"id": 91998119, "count": 3, "name": "XYZ-Dragon Cannon"},
+        {"id": 99724761, "count": 3, "name": "XZ-Tank Cannon"}
+      ],
+      "pending": []
+    }
+  ]
+}

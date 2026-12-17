@@ -1,0 +1,55 @@
+{
+  "id": "mai_valentine",
+  "name": "Mai Valentine",
+  "portrait": "MaiValentine.png",
+  "status": "playable",
+  "unlock": "Win a run with Seto Kaiba",
+  "unlock_by": {
+    "won_as": "seto_kaiba"
+  },
+  "loadouts": [
+    {
+      "name": "Harpie Storm",
+      "packs": [
+        "MAI-VALENTINE",
+        "MAI-VALENTINE",
+        "MFC",
+        "MRD"
+      ],
+      "staples": [
+        76812113,
+        12206212,
+        90219263
+      ],
+      "relic": "wind_plume",
+      "favored": [
+        "harpie_feather",
+        "harpies_of_a_feather",
+        "gale_orb",
+        "field_amplifier",
+        "terraforming",
+        "tailwind",
+        "feral_instinct",
+        "harpies_call",
+        "amazoness_standard",
+        "wind_transplant"
+      ]
+    },
+    {
+      "name": "Amazoness Commander",
+      "packs": [
+        "MAI-VALENTINE",
+        "MAI-VALENTINE",
+        "303",
+        "DR1"
+      ],
+      "staples": [
+        94004268,
+        47480070,
+        712559
+      ],
+      "relic": "amazoness_standard"
+    }
+  ],
+  "source_pack": "DRAFT-MAI-VALENTINE"
+}

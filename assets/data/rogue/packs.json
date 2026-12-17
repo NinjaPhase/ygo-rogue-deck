@@ -1,0 +1,26 @@
+{
+  "_note": "How Rogue Mode opens and prices booster packs (core/src/rogue/packs.rs). Free play always opens packs by rarity slots. opening: \"slots\" (free play's: Commons, sometimes a Short Print, and one rare-slot card, each set's own pack size) or \"premium_starters\" (ygo-rogue-duelist's: one premium card from the rare list, up to `starters` Level 1-4 monsters that can be Normal Summoned, then commons up to `size`; never the same card twice in a pack). price: a shop pack before discounts and sigils (upstream's 35). starter_support: starters a pack may give that aren't in its set, by set code. extra_cards: cards a run's packs of a set hold beyond its real list (cards.db keeps the real lists), with their rarity, by set code; Dark Crisis as upstream sells it.",
+  "opening": "premium_starters",
+  "price": 35,
+  "size": 9,
+  "starters": 3,
+  "starter_support": {
+    "PP7": [
+      5053103,
+      5818798,
+      13039848,
+      15025844,
+      44287299,
+      48305365,
+      68846917,
+      97017120
+    ]
+  },
+  "extra_cards": {
+    "DCR": {
+      "28601770": "common",
+      "48675364": "common",
+      "59907935": "common"
+    }
+  }
+}

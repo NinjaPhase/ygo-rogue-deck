@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duel Simulator · Card roulette lab</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="themes/cyberse.css">
+<link rel="stylesheet" href="packs.css">
+<link rel="stylesheet" href="roulette.css">
+<script src="data.js"></script>
+</head>
+<body class="lab">
+<h1>Card roulette lab</h1>
+<p class="sub">After a won duel, each card you win is a slot that spins through the beaten opponent's Deck and lands on the prize. Core has already picked the prize; the reel only puts on a show. This is ygo-rogue-duelist's reward reel, restyled for Cyberse, in four styles to compare, for 1, 2, 5 and 6 cards. Click a slot to spin it, or use Spin All. Once a slot lands you can reroll it for 15 coins. Click once anywhere first so the browser allows sound.</p>
+
+<div class="bar"><span class="lab-l">Cards</span>
+  <span class="seg" id="opt-count"><button class="pill" data-v="1">1</button><button class="pill on" data-v="2">2</button><button class="pill" data-v="5">5</button><button class="pill" data-v="6">6</button></span>
+  <span class="seg" id="opt-layout"><span>5 / 6 as</span><button class="pill on" data-v="grid">Grid</button><button class="pill" data-v="row">One row</button></span>
+</div>
+<div class="bar"><span class="lab-l">Style</span>
+  <span class="seg" id="opt-style">
+    <button class="pill" data-v="A">A · Reel</button>
+    <button class="pill" data-v="B">B · Slot machine</button>
+    <button class="pill on" data-v="C">C · Data carousel ✓</button>
+    <button class="pill" data-v="C2">C · 2.5D (as GPUI)</button>
+    <button class="pill" data-v="D">D · Shuffle &amp; deal</button>
+  </span>
+</div>
+<div class="bar"><span class="lab-l">Result</span>
+  <span class="seg" id="opt-rar"><button class="pill on" data-v="mixed">Mixed</button><button class="pill" data-v="common">Common</button><button class="pill" data-v="rare">Rare</button><button class="pill" data-v="super">Super</button><button class="pill" data-v="ultra">Ultra</button></span>
+  <span class="sep"></span>
+  <button class="pill go" id="spin-all-lab">Spin all</button>
+  <button class="pill" id="skip">Skip ▸▸</button>
+  <button class="pill" id="reset">Reset</button>
+</div>
+<div class="bar"><span class="lab-l">Options</span>
+  <span class="seg" id="opt-speed"><span>Speed</span><button class="pill on" data-v="1">1×</button><button class="pill" data-v="4">Fast 4×</button></span>
+  <span class="seg" id="opt-reduced"><span>Reduced motion</span><button class="pill on" data-v="off">Off</button><button class="pill" data-v="on">On</button></span>
+  <span class="seg" id="opt-sound"><span>Sound</span><button class="pill on" data-v="on">On</button><button class="pill" data-v="off">Off</button></span>
+  <input type="range" id="vol" min="0" max="100" value="60" title="Volume">
+</div>
+<div id="log"></div>
+
+<div class="stage" id="stage">
+  <div class="scr theme-cyberse" id="scr">
+    <div class="bgfx"><i class="l1"></i><i class="l2"></i><i class="l3"></i></div>
+    <div class="rw" id="rw">
+      <div class="plate"></div><i class="brk tl"></i><i class="brk br"></i>
+      <header class="rw-head">
+        <div class="rw-title"><span class="kicker">Victory · Seto Kaiba</span><h2>Spoils</h2></div>
+        <div class="rw-chips">
+          <span class="rchip earned"><i class="coin"></i><b>+240</b></span>
+          <span class="rchip"><small>LP</small><b>3,200 → 4,000</b></span>
+          <span class="rchip wallet"><small>Wallet</small><i class="coin"></i><b id="wallet">1,120</b></span>
+        </div>
+      </header>
+      <div class="rw-grid" id="grid"></div>
+      <footer class="rw-foot">
+        <button class="cbtn" id="spin-all"><span>Spin all</span></button>
+        <span class="rw-hint" id="hint">Tap a card to spin</span>
+        <button class="cbtn go" id="continue" disabled><span>Continue ▸</span></button>
+      </footer>
+    </div>
+    <div id="layer"></div>
+    <div class="overlay"></div>
+  </div>
+</div>
+
+<div class="notes">
+  <div>
+    <h3>The four styles</h3>
+    <ul>
+      <li><b>A · Reel:</b> upstream's look. A strip of the opponent's cards slides left under a magenta pointer and eases out (cubic) over 3.2 s, plus 80 ms for each slot further along. The stopping point is nudged a little at random, but the pointer always ends inside the prize.</li>
+      <li><b>B · Slot machine:</b> a vertical reel behind a payline, with the next and last cards peeking. The reels stop one after another from left to right (staggered by 0.35 s), each with an overshoot and a clunk.</li>
+      <li><b>C · Data carousel:</b> the cards ride a tilted 3D ring that slows down and snaps the prize to the front. It has the most Cyberse feel, and the hardest to port (see right).</li>
+      <li><b>D · Shuffle &amp; deal:</b> the opponent's cards riffle off the top of a stack, face up. The last card comes off face down, then turns over with a squash flip.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Shared by every style</h3>
+    <ul>
+      <li>Each slot starts as a card back saying <b>TAP TO SPIN</b>; Spin All starts every slot that hasn't been spun yet. Continue stays disabled until every slot has landed.</li>
+      <li>Ticks get lower and further apart as the reel slows down. The landing sound depends on the rarity, using the pack sounds (<code>pack_rare</code>, <code>pack_super</code>, <code>pack_ultra</code>).</li>
+      <li><b>Landing:</b> Common gets a plain cyan frame. Rare gets the blue edge trace from the pack lab, Super the violet holo, and Ultra gold rays, a flash and a screen shake.</li>
+      <li>A landed slot shows the card's name, its rarity tag and <b>⟳ 15</b> to reroll it. A reroll spins that slot again.</li>
+      <li>With <b>reduced motion</b> on, the spin takes 180 ms with no blur, rays or shake.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Bringing it into the game</h3>
+    <ul>
+      <li><b>A</b> and <b>B</b> port directly to GPUI: a clipped row (or column) of card images with an animated offset. They are the cheapest options.</li>
+      <li><b>D</b> uses only translate, rotate and squash. GPUI has no rotation for elements, so the tilt would come from the wgpu scene layer, or be dropped.</li>
+      <li><b>C</b> needs real 3D, so it would be drawn in the wgpu scene, as the duel's cards are.</li>
+      <li>The prize stays decided in core, as upstream does it. The reel is built from the beaten Deck, with the prize placed where the reel stops.</li>
+    </ul>
+  </div>
+</div>
+
+<script src="roulette.js"></script>
+</body>
+</html>

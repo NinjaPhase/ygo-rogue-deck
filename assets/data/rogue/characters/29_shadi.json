@@ -1,0 +1,57 @@
+{
+  "id": "shadi",
+  "name": "Shadi",
+  "portrait": "Shadi.png",
+  "status": "playable",
+  "unlock": "Win a duel after summoning a Fusion Monster",
+  "unlock_by": {
+    "feat": {
+      "metric": "fusion_win",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Millennium Defender",
+      "packs": [
+        "SHADI",
+        "SHADI",
+        "LOB",
+        "MFC"
+      ],
+      "staples": [
+        76232340,
+        47986555,
+        32012841
+      ],
+      "relic": "millennium_shield",
+      "favored": [
+        "necrovalley_tablet",
+        "gravekeepers_union",
+        "millennium_eye",
+        "light_orb",
+        "earth_orb",
+        "bedrock",
+        "anime_rule_1",
+        "earth_transplant",
+        "sword_and_shield",
+        "quiet_library"
+      ]
+    },
+    {
+      "name": "Sands of Judgment",
+      "packs": [
+        "SHADI",
+        "SHADI",
+        "DB1",
+        "AST"
+      ],
+      "staples": [
+        79106360,
+        81843628,
+        38699854
+      ],
+      "relic": "hot_deck"
+    }
+  ]
+}

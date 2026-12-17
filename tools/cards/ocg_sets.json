@@ -1,0 +1,18 @@
+[
+  {"code": "VOL1", "name": "Vol.1", "released": "1999-02-04"},
+  {"code": "B1", "name": "Booster 1", "released": "1999-03-01"},
+  {"code": "SBTR", "name": "Starter Box: Theatrical Release", "released": "1999-03-06"},
+  {"code": "SB", "name": "Starter Box", "released": "1999-03-18"},
+  {"code": "VOL2", "name": "Vol.2", "released": "1999-03-27"},
+  {"code": "B2", "name": "Booster 2", "released": "1999-05-25"},
+  {"code": "VOL3", "name": "Vol.3", "released": "1999-05-27"},
+  {"code": "B3", "name": "Booster 3", "released": "1999-07-05"},
+  {"code": "VOL4", "name": "Vol.4", "released": "1999-07-22"},
+  {"code": "B4", "name": "Booster 4", "released": "1999-08-26"},
+  {"code": "VOL5", "name": "Vol.5", "released": "1999-09-23"},
+  {"code": "B5", "name": "Booster 5", "released": "1999-10-17"},
+  {"code": "VOL6", "name": "Vol.6", "released": "1999-11-18"},
+  {"code": "B6", "name": "Booster 6", "released": "1999-12-01"},
+  {"code": "VOL7", "name": "Vol.7", "released": "2000-01-27"},
+  {"code": "B7", "name": "Booster 7", "released": "2000-03-01"}
+]

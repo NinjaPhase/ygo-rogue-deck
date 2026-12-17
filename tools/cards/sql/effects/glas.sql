@@ -1,0 +1,11 @@
+-- Declarative effects for the opponent cards first printed in Gladiator's Assault (see core/src/effects.rs).
+-- A partial set: import the opponent cards first:
+--   python tools/cards/import_promos.py --list tools/cards/partial_sets.json
+-- then apply:  python tools/cards/apply_sql.py tools/cards/sql/effects/glas.sql
+-- Re-running is safe: each statement overwrites the card's effects.
+
+UPDATE cards SET effects = '[{"trigger":{"on":"ignition"},"once_per_turn":true,"operation":[{"op":"coin_count","times":3,"cases":[{"heads":3,"then":[{"op":"destroy","what":{"select":"all","filter":{"zone":["monster"],"controller":"opponent"}}}]},{"heads":2,"then":[{"op":"discard_random","to":"opponent","count":1}]},{"heads":1,"then":[{"op":"pick","name":"own","prompt":"Choose a card of yours to destroy","filter":{"zone":["monster","spell_trap","field"],"controller":"you","include_self":true}},{"op":"destroy","what":{"select":"chosen","name":"own"}}]},{"heads":0,"then":[{"op":"discard","what":{"select":"all","filter":{"zone":["hand"],"controller":"you"}}}]}]}]}]' WHERE id = 2196767; -- Gambler of Legend
+UPDATE cards SET effects = '[{"trigger":{"on":"activate"},"condition":[{"if":"free_zones","min":1}],"choose":[{"name":"target","prompt":"Choose a Normal Monster in your GY","filter":{"zone":["grave"],"controller":"you","kind":"monster","subtype":"normal"},"min":1}],"operation":[{"op":"special_summon","what":{"select":"targets"},"position":"defense"},{"op":"no_attack_for_good","what":{"select":"summoned"}}]}]' WHERE id = 42534368; -- Silent Doom
+
+UPDATE cards SET effects = '[{"trigger":{"on":"activate"},"choose":[{"name":"target","prompt":"Choose a face-up Dark Magician or Dark Magician Girl to equip","filter":{"zone":["monster"],"face_up":true,"ids":[46986414,36996508,38033121]},"min":1}],"operation":[{"op":"equip","atk":700,"def":0}]},{"trigger":{"on":"left_field_to_grave"},"operation":[{"op":"recover","to":"you","amount":1000}]}]' WHERE id = 67227834; -- Magic Formula
+UPDATE cards SET effects = '[{"trigger":{"on":"activate"},"choose":[{"name":"target","prompt":"Choose a face-up monster your opponent controls to destroy","filter":{"zone":["monster"],"controller":"opponent","face_up":true},"min":1}],"operation":[{"op":"destroy","what":{"select":"targets"}},{"op":"recover","to":"opponent","amount":1000}]}]' WHERE id = 81510157; -- Soul Taker

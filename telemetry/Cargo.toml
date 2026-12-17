@@ -1,0 +1,21 @@
+[package]
+name = "duel_telemetry"
+version.workspace = true
+edition.workspace = true
+description = "Receives and serves duel logs"
+
+[dependencies]
+duel_core = { path = "../core" }
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+flate2 = "1"
+hmac = "0.13"
+sha2 = "0.11"
+base64 = "0.22"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

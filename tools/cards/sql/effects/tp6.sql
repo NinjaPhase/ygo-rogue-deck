@@ -1,0 +1,10 @@
+-- Declarative effects for the opponent cards first printed in Tournament Pack 6 (see core/src/effects.rs).
+-- A partial set: import the opponent cards first:
+--   python tools/cards/import_promos.py --list tools/cards/partial_sets.json
+-- then apply:  python tools/cards/apply_sql.py tools/cards/sql/effects/tp6.sql
+-- Re-running is safe: each statement overwrites the card's effects.
+
+UPDATE cards SET effects = '[{"trigger":{"on":"activate"},"condition":[{"if":"count","filter":{"zone":["deck"],"controller":"you","ids":[24094653]},"min":1}],"operation":[{"op":"pick","name":"card","good":true,"prompt":"Choose Polymerization to add to your hand","filter":{"zone":["deck"],"controller":"you","ids":[24094653]}},{"op":"add_to_hand","what":{"select":"chosen","name":"card"}},{"op":"shuffle_deck"}]}]' WHERE id = 26902560; -- Fusion Sage
+UPDATE cards SET effects = '[{"trigger":{"on":"activate"},"condition":[{"if":"count","filter":{"zone":["deck"],"controller":"you","name_has":"Toon"},"min":1}],"operation":[{"op":"pick","name":"card","good":true,"prompt":"Choose a \"Toon\" card to add to your hand","filter":{"zone":["deck"],"controller":"you","name_has":"Toon"}},{"op":"add_to_hand","what":{"select":"chosen","name":"card"}},{"op":"shuffle_deck"}]}]' WHERE id = 89997728; -- Toon Table of Contents
+UPDATE cards SET effects = '[{"trigger":{"on":"activate"},"player_target":true,"condition":[{"if":"count","filter":{"zone":["hand"],"controller":"opponent"},"min":1}],"operation":[{"op":"damage","to":"opponent","amount":{"per":{"zone":["hand"],"controller":"opponent"},"each":200}}]}]' WHERE id = 99518961; -- Restructer Revolution
+UPDATE cards SET effects = '[{"trigger":{"on":"passive"},"statics":[{"static":"no_attack_summon_turn"},{"static":"toon_attack"},{"static":"dies_with","ids":[15259703]}]},{"trigger":{"on":"ignition"},"choose":[{"name":"cost","prompt":"Choose a monster to Tribute","filter":{"zone":["monster"],"controller":"you","include_self":true},"min":1}],"cost":[{"op":"tribute","what":{"select":"chosen","name":"cost"}}],"operation":[{"op":"damage","to":"opponent","amount":500}]}]' WHERE id = 79875176; -- Toon Cannon Soldier

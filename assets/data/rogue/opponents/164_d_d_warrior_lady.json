@@ -1,0 +1,38 @@
+{
+  "id": "d_d_warrior_lady",
+  "name": "D.D. Warrior Lady",
+  "portrait": "DDWarriorLady.png",
+  "theme": "A banishing deck: D.D. Warrior Lady, Bottomless Trap Hole and Nobleman of Crossout remove monsters, Soul Absorption gains LP from it, and Dimension Fusion brings the banished back.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 164},
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (Xaddgx, Discord \"D.D. Warrior Lady\", 2026-12-07, no tier given; CPU deck review 2026-12-08; deck sim 2026-12-08: 84.1% T1 / 78.0% T2 / 56.9% T3, rated Tier 3), placed as D.D. Warrior Lady Tier 3, 2026-12-08; portrait: placeholder until the user's art",
+      "main": [
+        {"id": 7572887, "count": 3, "name": "D.D. Warrior Lady"},
+        {"id": 71044499, "count": 2, "name": "Nobleman of Crossout"},
+        {"id": 29401950, "count": 3, "name": "Bottomless Trap Hole"},
+        {"id": 61528025, "count": 2, "name": "Banisher of the Light"},
+        {"id": 70231910, "count": 2, "name": "Dark Core"},
+        {"id": 9596126, "count": 2, "name": "Chaos Sorcerer"},
+        {"id": 72892473, "count": 1, "name": "Card Destruction"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 5318639, "count": 2, "name": "Mystical Space Typhoon"},
+        {"id": 23557835, "count": 2, "name": "Dimension Fusion"},
+        {"id": 32807846, "count": 2, "name": "Reinforcement of the Army"},
+        {"id": 68073522, "count": 3, "name": "Soul Absorption"},
+        {"id": 72989439, "count": 1, "name": "Black Luster Soldier - Envoy of the Beginning"},
+        {"id": 23701465, "count": 1, "name": "Primal Seed"},
+        {"id": 34124316, "count": 1, "name": "Cyber Jar"},
+        {"id": 17449108, "count": 2, "name": "Nobleman of Extermination"},
+        {"id": 52624755, "count": 3, "name": "Peten the Dark Clown"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 18144506, "count": 1, "name": "Harpie's Feather Duster"},
+        {"id": 75500286, "count": 3, "name": "Gold Sarcophagus"},
+        {"id": 9748752, "count": 2, "name": "Caius the Shadow Monarch"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

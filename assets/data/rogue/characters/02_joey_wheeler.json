@@ -1,0 +1,57 @@
+{
+  "id": "joey_wheeler",
+  "name": "Joey Wheeler",
+  "portrait": "JoeyWheeler.png",
+  "status": "playable",
+  "unlock": "Win a run with Yami Yugi",
+  "unlock_by": {
+    "won_as": "yami_yugi"
+  },
+  "loadouts": [
+    {
+      "name": "Brooklyn Bladers",
+      "packs": [
+        "JOEY-WHEELER",
+        "JOEY-WHEELER",
+        "MRD",
+        "LOD"
+      ],
+      "staples": [
+        74677422,
+        99597615,
+        71625222
+      ],
+      "relic": "warrior_blade",
+      "favored": [
+        "lets_go_gambling",
+        "weighted_coins",
+        "weighted_dice",
+        "ember_orb",
+        "fusion_chamber",
+        "vanguard_call",
+        "funeral_pyre",
+        "feral_instinct",
+        "tainted_goddess_blessing",
+        "twin_eyes",
+        "dragon_blood_fusion",
+        "fire_transplant"
+      ]
+    },
+    {
+      "name": "Armed Duelist",
+      "packs": [
+        "JOEY-WHEELER",
+        "JOEY-WHEELER",
+        "MRL",
+        "FET"
+      ],
+      "staples": [
+        423705,
+        75417459,
+        57046845
+      ],
+      "relic": "arcane_resonance"
+    }
+  ],
+  "source_pack": "DRAFT-JOEY-WHEELER"
+}

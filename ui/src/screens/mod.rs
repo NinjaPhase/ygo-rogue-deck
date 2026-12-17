@@ -1,0 +1,14 @@
+//! The screens, one module each (the duel's state is `crate::battle`).
+
+pub mod duel;
+pub mod hub;
+pub mod pack_fx;
+pub mod pack_open;
+pub mod rogue;
+pub mod settings;
+pub mod shop;
+pub mod sigil_fusion;
+pub mod slots;
+pub mod title;
+pub mod trunk;
+pub mod vs_intro;

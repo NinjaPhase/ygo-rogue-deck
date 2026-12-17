@@ -1,0 +1,1068 @@
+//! The duel's effects timeline, modelled on EDOPro's message handling
+//! (`gframe/duelclient.cpp`): each engine event becomes a short cue (a
+//! banner, a card showcase, the attack arrow, a destroyed card fading, an LP
+//! change) played one after another, each starting its sound as it begins.
+//! The duel waits for the cues: the AI and the human act only once
+//! [`Fx::busy`] is false.
+
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+use duel_core::state::{FieldCard, Player};
+use duel_core::*;
+
+use crate::scene::HUMAN;
+use crate::sound::Sfx;
+
+const BANNER: Duration = Duration::from_millis(700);
+const PHASE_BANNER: Duration = Duration::from_millis(550);
+const SHOWCASE: Duration = Duration::from_millis(650);
+/// Long enough for the activation boom's four steps and fade.
+const ACTIVATE: Duration = Duration::from_millis(900);
+const ATTACK: Duration = Duration::from_millis(700);
+const LP: Duration = Duration::from_millis(800);
+/// A card flying from where it was to the graveyard.
+const TO_GRAVE: Duration = Duration::from_millis(350);
+/// One coin's flip and landing; each extra coin starts [`COIN_STAGGER`]
+/// after the one before.
+pub const COIN: Duration = Duration::from_millis(1600);
+pub const COIN_STAGGER: Duration = Duration::from_millis(250);
+/// A Token leaving the field: it breaks up where it stood (it has no GY
+/// to fly to).
+const TOKEN_GONE: Duration = Duration::from_millis(600);
+/// Counters and turn timers changing: the cards pop, a chip rises.
+const TICKS: Duration = Duration::from_millis(1000);
+/// A die tumbling and settling.
+const DICE: Duration = Duration::from_millis(1500);
+/// The gap between drawn cards leaving the Deck: shorter than their flight
+/// ([`crate::scene::anim::DRAW`]), so an opening hand deals out quickly.
+const DRAW: Duration = Duration::from_millis(120);
+
+/// How a card is shown big beside the field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShowStyle {
+    /// Faded in with a white boom over it, then faded out.
+    Activate,
+    /// Faded in, held, faded out fast.
+    Summon,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum CueKind {
+    /// Text sliding across the field: a new turn or phase, the result.
+    Banner(String),
+    /// A card shown big; `glow` is the zone that lights up (activations).
+    Showcase {
+        card: CardId,
+        style: ShowStyle,
+        glow: Option<CardRef>,
+    },
+    /// The attack arrow; `to` is `None` for a direct attack.
+    Attack { from: CardRef, to: Option<CardRef> },
+    /// A player's LP changing.
+    Lp { player: PlayerId, from: i32, to: i32 },
+    /// A card leaving a field zone for the graveyard (destroyed, tributed,
+    /// resolved); it stays drawn in the zone until this starts.
+    ToGrave(Ghost),
+    /// Coins flipping and landing on `results`, side by side.
+    Coin { results: Vec<bool> },
+    /// A die tumbling and landing on `result` (1 to 6).
+    Dice { result: u8 },
+    /// A card leaving the Deck for the hand; it is left out of the hand
+    /// until this starts.
+    Draw(Drawn),
+    /// Counters or turn timers changing on field cards, all at once: each
+    /// card pops and its number rolls (see `docs/design/ui-themes/counters.js`).
+    Ticks(Vec<Tick>),
+    /// Only a sound.
+    Sound,
+}
+
+/// Which badge on a field card a number is shown in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Badge {
+    /// A turn timer: a lasting card's, or a dooming equip's.
+    Timer,
+    /// A doomed monster's turns left.
+    Doom,
+    /// Counters on it (Spell Counters or others).
+    Counter,
+}
+
+/// A number on a field card changing from `from` to `to`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Tick {
+    pub at: CardRef,
+    pub badge: Badge,
+    pub from: u32,
+    pub to: u32,
+    /// The timer's turns in all, or the counters' limit.
+    pub max: Option<u32>,
+    /// Spell Counters (not other counters).
+    pub spell: bool,
+    /// The card it is on.
+    pub card: CardId,
+}
+
+/// A field card's marks, for [`Fx::push_ticks`]: where, which card, what.
+pub type FieldMarks = (CardRef, CardId, Marks);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cue {
+    pub kind: CueKind,
+    pub dur: Duration,
+    pub sfx: Option<Sfx>,
+}
+
+impl Cue {
+    fn new(kind: CueKind, dur: Duration, sfx: Option<Sfx>) -> Self {
+        Self { kind, dur, sfx }
+    }
+    fn sound(sfx: Sfx) -> Self {
+        Self::new(CueKind::Sound, Duration::ZERO, Some(sfx))
+    }
+}
+
+/// A card on its way to the graveyard, still drawn where it was: a field
+/// zone, or (for a discard) a hand slot.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ghost {
+    pub card: CardId,
+    pub at: CardRef,
+    pub defense: bool,
+    pub face_down: bool,
+    /// For a hand card: how many copies of it came earlier in the hand
+    /// (its animation slot).
+    pub nth: usize,
+    /// A Token: it breaks up in its zone instead of flying to the GY.
+    pub token: bool,
+    /// A Token: what summoned it (`FieldCard::token_from`), for its artwork.
+    pub token_from: Option<(CardId, u8)>,
+}
+
+/// A drawn card on its way from the Deck to the hand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Drawn {
+    pub player: PlayerId,
+    pub card: CardId,
+    /// How many copies of it come earlier in the hand (its animation slot).
+    pub nth: usize,
+}
+
+/// How long the coin cue lasts for `n` coins.
+pub fn coin_duration(n: usize) -> Duration {
+    COIN + COIN_STAGGER * n.saturating_sub(1) as u32
+}
+
+pub struct Fx {
+    queue: VecDeque<Cue>,
+    active: Option<(Cue, Instant)>,
+    shown_lp: [i32; 2],
+    sounds: Vec<Sfx>,
+    /// Cards that started moving to the graveyard (see [`Fx::take_moves`]).
+    moves: Vec<Ghost>,
+    /// Cards that started flying from the Deck (see [`Fx::take_draws`]).
+    draws: Vec<Drawn>,
+    /// Skip all timing (tests): events change LP at once and queue nothing.
+    instant: bool,
+    /// Where the last batch's "Your Turn" banner went in the queue: the
+    /// turn's counted timers pop before it (see [`Fx::push_ticks`]).
+    turn_cue: Option<usize>,
+}
+
+impl Fx {
+    pub fn new(lp: [i32; 2]) -> Self {
+        Self {
+            queue: VecDeque::new(),
+            active: None,
+            shown_lp: lp,
+            sounds: Vec::new(),
+            moves: Vec::new(),
+            draws: Vec::new(),
+            instant: false,
+            turn_cue: None,
+        }
+    }
+
+    /// No effects at all: for tests that drive the duel directly.
+    #[cfg(test)]
+    pub fn instant(lp: [i32; 2]) -> Self {
+        Self {
+            instant: true,
+            ..Self::new(lp)
+        }
+    }
+
+    /// Whether effects are still playing (or waiting to).
+    pub fn busy(&self) -> bool {
+        self.active.is_some() || !self.queue.is_empty()
+    }
+
+    /// Advance the timeline to `now`: finish cues whose time is up and start
+    /// the next ones, collecting their sounds (see [`Fx::take_sounds`]).
+    pub fn update(&mut self, now: Instant) {
+        loop {
+            if let Some((cue, start)) = &self.active {
+                if now.saturating_duration_since(*start) < crate::settings::scaled(cue.dur) {
+                    return;
+                }
+                if let CueKind::Lp { player, to, .. } = cue.kind {
+                    self.shown_lp[player] = to;
+                }
+                self.active = None;
+            }
+            let Some(cue) = self.queue.pop_front() else { return };
+            self.sounds.extend(cue.sfx);
+            match cue.kind {
+                CueKind::ToGrave(g) if !g.token => self.moves.push(g),
+                CueKind::Draw(d) => self.draws.push(d),
+                _ => {}
+            }
+            self.active = Some((cue, now));
+        }
+    }
+
+    /// Sounds of cues that started since the last call.
+    pub fn take_sounds(&mut self) -> Vec<Sfx> {
+        std::mem::take(&mut self.sounds)
+    }
+
+    /// Cards whose flight to the graveyard started since the last call,
+    /// with where they leave from.
+    pub fn take_moves(&mut self) -> Vec<Ghost> {
+        std::mem::take(&mut self.moves)
+    }
+
+    /// Cards whose flight from the Deck to the hand started since the last
+    /// call.
+    pub fn take_draws(&mut self) -> Vec<Drawn> {
+        std::mem::take(&mut self.draws)
+    }
+
+    /// `p`'s drawn cards still waiting in the Deck (not shown in the hand
+    /// yet), as `(card, nth)`.
+    pub fn draw_pending(&self, p: PlayerId) -> Vec<(CardId, usize)> {
+        self.queue
+            .iter()
+            .filter_map(|c| match c.kind {
+                CueKind::Draw(d) if d.player == p => Some((d.card, d.nth)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// `p`'s graveyard cards still waiting in their zones (not shown in the
+    /// graveyard yet).
+    pub fn grave_pending(&self, p: PlayerId) -> Vec<CardId> {
+        self.queue
+            .iter()
+            .filter_map(|c| match c.kind {
+                CueKind::ToGrave(g) if g.at.player == p => Some(g.card),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The cue playing now and how far through it is (0..1).
+    pub fn current(&self, now: Instant) -> Option<(&CueKind, f32)> {
+        let (cue, start) = self.active.as_ref()?;
+        let t = if cue.dur.is_zero() {
+            1.0
+        } else {
+            let dur = crate::settings::scaled(cue.dur);
+            (now.saturating_duration_since(*start).as_secs_f32() / dur.as_secs_f32()).min(1.0)
+        };
+        Some((&cue.kind, t))
+    }
+
+    /// Seconds since the current cue started, in effect time (faster or
+    /// slower with the animation speed).
+    pub fn elapsed(&self, now: Instant) -> f32 {
+        self.active.as_ref().map_or(0.0, |(_, start)| {
+            now.saturating_duration_since(*start).as_secs_f32() / crate::settings::anim_scale()
+        })
+    }
+
+    /// The LP to display: counts towards the new value during an LP cue.
+    pub fn shown_lp(&self, p: PlayerId, now: Instant) -> i32 {
+        if let Some((CueKind::Lp { player, from, to }, t)) = self.current(now)
+            && *player == p
+        {
+            // EDOPro shows the change first, then counts.
+            let k = ((t - 0.3) / 0.4).clamp(0.0, 1.0);
+            return from + ((to - from) as f32 * k).round() as i32;
+        }
+        self.shown_lp[p]
+    }
+
+    /// Cards that left the field but are still drawn in their zones,
+    /// waiting for their turn to fly to the graveyard.
+    pub fn ghosts(&self) -> Vec<Ghost> {
+        self.queue
+            .iter()
+            .filter_map(|c| match c.kind {
+                CueKind::ToGrave(g) => Some(g),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Mark the queued cards leaving for the GY that are Tokens: they break
+    /// up in their zones instead (and take a little longer doing it).
+    pub fn mark_tokens(&mut self, is_token: impl Fn(CardId) -> bool) {
+        for cue in &mut self.queue {
+            if let CueKind::ToGrave(g) = &mut cue.kind
+                && g.at.loc != Location::Hand
+                && !g.token
+                && is_token(g.card)
+            {
+                g.token = true;
+                cue.dur = TOKEN_GONE;
+            }
+        }
+    }
+
+    /// Queue one cue for the numbers that changed on field cards between
+    /// `before` and `after` (the same card in the same zone): counters
+    /// placed or removed, turn timers counting down. It plays before the
+    /// last batch's new-turn banner, if any (a timer counts in the End
+    /// Phase), else after everything else.
+    pub fn push_ticks(&mut self, before: &[FieldMarks], after: &[FieldMarks]) {
+        if self.instant {
+            return;
+        }
+        let mut ticks = Vec::new();
+        for &(r, card, now) in after {
+            let Some(&(_, _, was)) = before.iter().find(|(br, bc, _)| *br == r && *bc == card) else { continue };
+            let counter = |m: &Marks| m.spell.map(|(n, max)| (n, max, true)).or(m.other.map(|n| (n, None, false)));
+            let pairs = [
+                (Badge::Timer, was.timer.map(|t| (t.left, Some(t.of), false)), now.timer.map(|t| (t.left, Some(t.of), false))),
+                (Badge::Doom, was.doom.map(|t| (t.left, Some(t.of), false)), now.doom.map(|t| (t.left, Some(t.of), false))),
+                (Badge::Counter, counter(&was), counter(&now)),
+            ];
+            for (badge, a, b) in pairs {
+                let (from, to) = (a.map_or(0, |x| x.0), b.map_or(0, |x| x.0));
+                // A timer that just started or ran out isn't a tick.
+                if from == to || (badge != Badge::Counter && (a.is_none() || b.is_none())) {
+                    continue;
+                }
+                let (max, spell) = b.or(a).map_or((None, false), |x| (x.1, x.2));
+                ticks.push(Tick { at: r, badge, from, to, max, spell, card });
+            }
+        }
+        if ticks.is_empty() {
+            return;
+        }
+        let sfx = if ticks.iter().any(|t| t.to > t.from) { Sfx::AddCounter } else { Sfx::RemoveCounter };
+        let cue = Cue::new(CueKind::Ticks(ticks), TICKS, Some(sfx));
+        match self.turn_cue.take().filter(|&i| i <= self.queue.len()) {
+            Some(i) => self.queue.insert(i, cue),
+            None => self.queue.push_back(cue),
+        }
+    }
+
+    /// A number changing on the badge `badge` of the card at `at`: its old
+    /// and new values, and how far through its cue is (`None`: waiting, so
+    /// the old value still shows).
+    pub fn tick_of(&self, at: CardRef, badge: Badge, now: Instant) -> Option<(Tick, Option<f32>)> {
+        if let Some((CueKind::Ticks(ts), t)) = self.current(now)
+            && let Some(tk) = ts.iter().find(|tk| tk.at == at && tk.badge == badge)
+        {
+            return Some((*tk, Some(t)));
+        }
+        self.queue.iter().find_map(|c| match &c.kind {
+            CueKind::Ticks(ts) => ts.iter().find(|tk| tk.at == at && tk.badge == badge).map(|tk| (*tk, None)),
+            _ => None,
+        })
+    }
+
+    /// The zones with a tick queued or playing (see [`Fx::tick_of`]).
+    pub fn ticking_cards(&self, now: Instant) -> Vec<(CardRef, CardId)> {
+        let active = self.current(now).map(|(k, _)| k);
+        active
+            .into_iter()
+            .chain(self.queue.iter().map(|c| &c.kind))
+            .filter_map(|k| match k {
+                CueKind::Ticks(ts) => Some(ts.iter().map(|t| (t.at, t.card))),
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    }
+
+    /// Queue the cues for `events`, produced by one action that turned the
+    /// players' state from `before` into `after`.
+    pub fn push_events(&mut self, events: &[Event], before: &[Player; 2], after: &[Player; 2]) {
+        if self.instant {
+            for e in events {
+                if let Event::LpChanged { player, lp, .. } = e {
+                    self.shown_lp[*player] = *lp;
+                }
+            }
+            return;
+        }
+        self.turn_cue = None;
+        let mut ghosted: Vec<CardRef> = Vec::new();
+        // Each player's LP as of the events so far: the engine stops LP at
+        // 0 but reports the whole hit, so a final blow's `lp - delta` would
+        // count up from above the LP they had.
+        let mut lp_now = [before[0].lp, before[1].lp];
+        // The zone of the card being activated: where it stays, else where
+        // it was set, else (from the hand) the first free zone, which is
+        // where the engine puts it.
+        let mut activated: Option<(CardId, CardRef)> = None;
+        // Hand slots of discarded cards already accounted for.
+        let mut discarded: Vec<usize> = Vec::new();
+        // A card leaving field zone `at` (as it was before) for the GY.
+        let leave = |at: CardRef, card: CardId, sfx: Option<Sfx>| {
+            let fc = match at.loc {
+                Location::Monster => before[at.player].monsters[at.idx].as_ref(),
+                Location::FieldZone => before[at.player].field_zone.as_ref(),
+                _ => before[at.player].spell_traps[at.idx].as_ref(),
+            };
+            let pos = fc.map_or(Position::FaceUpAttack, |f| f.position);
+            Cue::new(
+                CueKind::ToGrave(Ghost {
+                    card,
+                    at,
+                    defense: !pos.is_attack() && at.loc == Location::Monster,
+                    // Activated cards are face-up by the time they leave.
+                    face_down: !pos.is_face_up() && at.loc == Location::Monster,
+                    nth: 0,
+                    token: false,
+                    token_from: fc.and_then(|f| f.token_from),
+                }),
+                TO_GRAVE,
+                sfx,
+            )
+        };
+        for (i, e) in events.iter().enumerate() {
+            let cue = match e {
+                Event::DuelStart { .. } => continue,
+                Event::TurnStart { player, .. } => {
+                    self.turn_cue.get_or_insert(self.queue.len());
+                    Cue::new(
+                    CueKind::Banner(if *player == HUMAN { "Your Turn" } else { "Opponent's Turn" }.into()),
+                    BANNER,
+                    Some(Sfx::NextTurn),
+                )
+                }
+                Event::PhaseChanged { phase, .. } => Cue::new(
+                    CueKind::Banner(format!("{} Phase", phase.label())),
+                    PHASE_BANNER,
+                    Some(Sfx::Phase),
+                ),
+                Event::Draw { player, card } => {
+                    // Drawn cards go to the end of the hand, so this one is
+                    // the copy before any drawn later in the same batch.
+                    let p = *player;
+                    let in_hand = after[p].hand.iter().filter(|&&c| c == *card).count();
+                    let later = events[i + 1..]
+                        .iter()
+                        .filter(|e| matches!(e, Event::Draw { player, card: c } if *player == p && c == card))
+                        .count();
+                    let nth = in_hand.saturating_sub(1 + later);
+                    Cue::new(CueKind::Draw(Drawn { player: p, card: *card, nth }), DRAW, Some(Sfx::Draw))
+                }
+                Event::Summon { set: true, .. } | Event::SetSpellTrap { .. } => Cue::sound(Sfx::Set),
+                Event::Summon { card, .. } => Cue::new(
+                    CueKind::Showcase {
+                        card: *card,
+                        style: ShowStyle::Summon,
+                        glow: None,
+                    },
+                    SHOWCASE,
+                    Some(Sfx::Summon),
+                ),
+                Event::FlipSummon { card, .. } => Cue::new(
+                    CueKind::Showcase {
+                        card: *card,
+                        style: ShowStyle::Summon,
+                        glow: None,
+                    },
+                    SHOWCASE,
+                    Some(Sfx::Flip),
+                ),
+                Event::Flip { .. } => Cue::sound(Sfx::Flip),
+                Event::Activate { player, card, .. } => {
+                    let p = *player;
+                    // A sigil or curse has no zone on the field to light.
+                    let sigil = *card >= duel_core::SIGIL_ID_BASE;
+                    let zone = spell_zone_of(&after[p], p, *card)
+                        .or_else(|| spell_zone_of(&before[p], p, *card))
+                        // A flip effect: the monster's zone.
+                        .or_else(|| field_zone_of(&before[p], p, *card, &[]).map(|(r, _)| r))
+                        .or_else(|| before[p].free_spell_trap_zone().map(|z| CardRef::spell_trap(p, z)))
+                        .filter(|_| !sigil);
+                    activated = zone.map(|z| (*card, z));
+                    Cue::new(
+                        CueKind::Showcase {
+                            card: *card,
+                            style: ShowStyle::Activate,
+                            glow: zone,
+                        },
+                        ACTIVATE,
+                        Some(Sfx::Activate),
+                    )
+                }
+                Event::SentToGrave { player, card } => {
+                    let from = match activated {
+                        Some((c, z)) if c == *card && z.player == *player && !ghosted.contains(&z) => Some(z),
+                        _ => field_zone_of(&before[*player], *player, *card, &ghosted)
+                            .map(|(r, _)| r)
+                            .filter(|r| matches!(r.loc, Location::SpellTrap | Location::FieldZone)),
+                    };
+                    let Some(from) = from else { continue };
+                    ghosted.push(from);
+                    leave(from, *card, None)
+                }
+                Event::Tribute { player, card } => {
+                    let Some((at, _)) = field_zone_of(&before[*player], *player, *card, &ghosted) else { continue };
+                    ghosted.push(at);
+                    leave(at, *card, None)
+                }
+                // Discards leave the hand at once (alongside the other
+                // effects), since the hand closes up around them.
+                Event::Discard { player, card } => {
+                    let hand = &before[*player].hand;
+                    if let Some(i) = (0..hand.len()).find(|&i| hand[i] == *card && !discarded.contains(&i)) {
+                        discarded.push(i);
+                        self.moves.push(Ghost {
+                            card: *card,
+                            at: CardRef::hand(*player, i),
+                            defense: false,
+                            face_down: false,
+                            nth: hand[..i].iter().filter(|&&c| c == *card).count(),
+                            token: false,
+                            token_from: None,
+                        });
+                    }
+                    continue;
+                }
+                Event::Equip { .. } => Cue::sound(Sfx::Equip),
+                Event::Attack { player, attacker, target } => {
+                    let to = match target {
+                        AttackTarget::Monster(z) => Some(CardRef::monster(1 - player, *z)),
+                        AttackTarget::Direct => None,
+                    };
+                    Cue::new(
+                        CueKind::Attack {
+                            from: CardRef::monster(*player, *attacker),
+                            to,
+                        },
+                        ATTACK,
+                        Some(if to.is_some() { Sfx::Attack } else { Sfx::DirectAttack }),
+                    )
+                }
+                Event::Destroyed { player, card, .. } => {
+                    match field_zone_of(&before[*player], *player, *card, &ghosted) {
+                        Some((at, _)) => {
+                            ghosted.push(at);
+                            leave(at, *card, Some(Sfx::Destroyed))
+                        }
+                        None => Cue::sound(Sfx::Destroyed),
+                    }
+                }
+                Event::LpChanged { player, delta, lp, .. } => {
+                    let from = if *lp == 0 { (lp - delta).min(lp_now[*player]) } else { lp - delta };
+                    lp_now[*player] = *lp;
+                    Cue::new(
+                        CueKind::Lp {
+                            player: *player,
+                            from,
+                            to: *lp,
+                        },
+                        LP,
+                        Some(if *delta < 0 { Sfx::Damage } else { Sfx::Recover }),
+                    )
+                }
+                Event::DuelEnd { result } => Cue::new(
+                    CueKind::Banner(
+                        match result {
+                            DuelResult::Draw => "Draw",
+                            DuelResult::Win { winner, .. } if *winner == HUMAN => "You Win",
+                            DuelResult::Win { .. } => "You Lose",
+                        }
+                        .into(),
+                    ),
+                    BANNER * 2,
+                    None,
+                ),
+                Event::PositionChanged { .. } | Event::FieldActivated { .. } => continue,
+                Event::ChainResolving { .. } => continue,
+                Event::Revealed { card, .. } => Cue::new(
+                    CueKind::Showcase {
+                        card: *card,
+                        style: ShowStyle::Activate,
+                        glow: None,
+                    },
+                    SHOWCASE,
+                    Some(Sfx::Flip),
+                ),
+                Event::HandRevealed { .. } => continue,
+                Event::SpecialSummon { card, .. }
+                | Event::FusionSummon { card, .. }
+                | Event::RitualSummon { card, .. } => Cue::new(
+                    CueKind::Showcase {
+                        card: *card,
+                        style: ShowStyle::Summon,
+                        glow: None,
+                    },
+                    SHOWCASE,
+                    Some(Sfx::Summon),
+                ),
+                Event::ReturnedToHand { .. } | Event::ReturnedToExtra { .. } => Cue::sound(Sfx::Set),
+                Event::Banished { .. } => Cue::sound(Sfx::Destroyed),
+                // Like EDOPro's MSG_TOSS_COIN popup: every result at once.
+                Event::CoinToss { results, .. } => Cue::new(
+                    CueKind::Coin { results: results.clone() },
+                    coin_duration(results.len()),
+                    Some(Sfx::Coin),
+                ),
+                // The human's own call needs no banner: they just made it.
+                Event::CoinCalled { player, heads } if *player != HUMAN => Cue::new(
+                    CueKind::Banner(format!("Opponent called {}", coin_face(*heads))),
+                    BANNER,
+                    None,
+                ),
+                Event::CoinCalled { .. } => continue,
+                Event::Declared { player, label, .. } if *player != HUMAN => Cue::new(
+                    CueKind::Banner(format!("Opponent declared {}", declared_label(*player, label))),
+                    BANNER,
+                    None,
+                ),
+                Event::Declared { .. } => continue,
+                Event::TurnSkipped { player } => Cue::new(
+                    CueKind::Banner(if *player == HUMAN { "Your turn is skipped".into() } else { "Opponent's turn is skipped".into() }),
+                    BANNER,
+                    None,
+                ),
+                Event::Negated { card, .. } => Cue::new(
+                    CueKind::Showcase {
+                        card: *card,
+                        style: ShowStyle::Activate,
+                        glow: None,
+                    },
+                    SHOWCASE,
+                    Some(Sfx::Destroyed),
+                ),
+                Event::ControlChanged { .. } => Cue::sound(Sfx::Summon),
+                Event::AddedToHand { .. } => Cue::sound(Sfx::Draw),
+                Event::Placed { .. } => Cue::sound(Sfx::Set),
+                Event::ReturnedToDeck { .. } => Cue::sound(Sfx::Set),
+                Event::DeckShuffled { .. } | Event::BattlePhaseEnded { .. } => continue,
+                Event::DiceRolled { result, .. } => {
+                    Cue::new(CueKind::Dice { result: (*result).clamp(1, 6) }, DICE, Some(Sfx::Dice))
+                }
+                Event::AttackNegated { .. } => Cue::new(CueKind::Banner("Attack negated".into()), BANNER, Some(Sfx::Destroyed)),
+                Event::AttackChanged { .. } => continue,
+            };
+            self.queue.push_back(cue);
+        }
+    }
+}
+
+/// The spell/trap zone (or field zone) holding `card`, if any.
+/// A declaration as the human reads it: a zone the opponent named "Your
+/// Monster Zone" is the opponent's own.
+pub fn declared_label(player: PlayerId, label: &str) -> String {
+    if player == HUMAN {
+        return label.to_string();
+    }
+    if let Some(rest) = label.strip_prefix("Your ") {
+        format!("Opponent's {rest}")
+    } else if let Some(rest) = label.strip_prefix("Opponent's ") {
+        format!("Your {rest}")
+    } else {
+        label.to_string()
+    }
+}
+
+/// "Heads" or "Tails" (EDOPro's system strings 60 and 61).
+pub fn coin_face(heads: bool) -> &'static str {
+    if heads { "Heads" } else { "Tails" }
+}
+
+/// Coin results joined by `sep`, in the order tossed.
+pub fn coin_faces(results: &[bool], sep: &str) -> String {
+    results.iter().map(|&h| coin_face(h)).collect::<Vec<_>>().join(sep)
+}
+
+fn spell_zone_of(pl: &Player, p: PlayerId, card: CardId) -> Option<CardRef> {
+    if pl.field_zone.as_ref().is_some_and(|f| f.card == card) {
+        return Some(CardRef::field_zone(p));
+    }
+    let z = pl.spell_traps.iter().position(|s| s.as_ref().is_some_and(|f| f.card == card))?;
+    Some(CardRef::spell_trap(p, z))
+}
+
+/// The field zone holding `card` (monsters first), skipping zones in `used`.
+fn field_zone_of<'a>(pl: &'a Player, p: PlayerId, card: CardId, used: &[CardRef]) -> Option<(CardRef, &'a FieldCard)> {
+    let monsters = pl.monsters.iter().enumerate().map(|(z, m)| (CardRef::monster(p, z), m));
+    let spells = pl.spell_traps.iter().enumerate().map(|(z, s)| (CardRef::spell_trap(p, z), s));
+    let field = std::iter::once((CardRef::field_zone(p), &pl.field_zone));
+    monsters
+        .chain(spells)
+        .chain(field)
+        .find_map(|(r, f)| f.as_ref().filter(|f| f.card == card && !used.contains(&r)).map(|f| (r, f)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn players(lp: i32) -> [Player; 2] {
+        let mut p = [Player::new(vec![]), Player::new(vec![])];
+        p[0].lp = lp;
+        p[1].lp = lp;
+        p
+    }
+
+    #[test]
+    fn a_sigil_or_curse_activating_lights_no_zone() {
+        let before = players(8000);
+        let card = duel_core::SIGIL_ID_BASE + 3;
+        let events = [Event::Activate { player: 1, card, targets: vec![] }];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &before);
+        let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
+        assert_eq!(kinds, vec![CueKind::Showcase { card, style: ShowStyle::Activate, glow: None }]);
+    }
+
+    #[test]
+    fn a_final_blow_counts_down_from_the_lp_left() {
+        // 1000 LP hit for 3000: the engine reports the whole hit and LP 0.
+        let before = players(1000);
+        let mut after = before.clone();
+        after[1].lp = 0;
+        let events = [Event::LpChanged { player: 1, delta: -3000, lp: 0, battle: true }];
+        let mut fx = Fx::new([1000, 1000]);
+        fx.push_events(&events, &before, &after);
+        let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
+        assert_eq!(kinds, vec![CueKind::Lp { player: 1, from: 1000, to: 0 }]);
+    }
+
+    #[test]
+    fn battle_plays_attack_then_destroy_then_damage() {
+        let mut before = players(8000);
+        before[1].monsters[2] = Some(FieldCard::new(77, Position::FaceUpAttack, 1));
+        let mut after = before.clone();
+        after[1].monsters[2] = None;
+        after[1].lp = 7500;
+        let events = [
+            Event::Attack {
+                player: 0,
+                attacker: 1,
+                target: AttackTarget::Monster(2),
+            },
+            Event::Destroyed { player: 1, card: 77, battle: true },
+            Event::SentToGrave { player: 1, card: 77 },
+            Event::LpChanged {
+                player: 1,
+                delta: -500,
+                lp: 7500,
+                battle: true,
+            },
+        ];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &after);
+        let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
+        assert_eq!(kinds, vec![
+            CueKind::Attack {
+                from: CardRef::monster(0, 1),
+                to: Some(CardRef::monster(1, 2)),
+            },
+            CueKind::ToGrave(Ghost {
+                card: 77,
+                at: CardRef::monster(1, 2),
+                defense: false,
+                face_down: false,
+                nth: 0,
+                token: false,
+                token_from: None,
+            }),
+            CueKind::Lp {
+                player: 1,
+                from: 8000,
+                to: 7500,
+            },
+        ]);
+
+        // The destroyed card stays visible during the attack.
+        let t0 = Instant::now();
+        fx.update(t0);
+        assert_eq!(fx.take_sounds(), vec![Sfx::Attack]);
+        assert_eq!(fx.ghosts().len(), 1);
+        assert_eq!(fx.grave_pending(1), vec![77]);
+        assert!(fx.take_sounds().is_empty(), "each sound once");
+
+        // Then it flies from its zone to the graveyard.
+        let t1 = t0 + ATTACK;
+        fx.update(t1);
+        assert_eq!(fx.take_sounds(), vec![Sfx::Destroyed]);
+        assert_eq!(fx.take_moves().iter().map(|g| g.at).collect::<Vec<_>>(), vec![CardRef::monster(1, 2)]);
+        assert!(fx.ghosts().is_empty());
+
+        let t2 = t1 + TO_GRAVE;
+        fx.update(t2);
+        assert_eq!(fx.take_sounds(), vec![Sfx::Damage]);
+        assert_eq!(fx.shown_lp(1, t2), 8000, "LP shows the old value first");
+        assert_eq!(fx.shown_lp(1, t2 + LP / 2), 7750, "then counts");
+        fx.update(t2 + LP);
+        assert_eq!(fx.shown_lp(1, t2 + LP), 7500);
+        assert!(!fx.busy());
+    }
+
+    #[test]
+    fn hand_spell_rests_in_its_zone_then_goes_to_the_graveyard() {
+        let mut before = players(8000);
+        before[0].spell_traps[0] = Some(FieldCard::new(9, Position::FaceDownDefense, 1));
+        let mut after = before.clone();
+        after[0].graveyard.push(42);
+        after[1].lp = 7500;
+        let events = [
+            Event::Activate {
+                player: 0,
+                card: 42,
+                targets: vec![],
+            },
+            Event::LpChanged {
+                player: 1,
+                delta: -500,
+                lp: 7500,
+                battle: true,
+            },
+            Event::SentToGrave { player: 0, card: 42 },
+        ];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &after);
+        let zone = CardRef::spell_trap(0, 2);
+        let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
+        assert_eq!(kinds[0], CueKind::Showcase {
+            card: 42,
+            style: ShowStyle::Activate,
+            glow: Some(zone),
+        });
+        assert!(matches!(kinds[1], CueKind::Lp { .. }));
+        let held = Ghost {
+            card: 42,
+            at: zone,
+            defense: false,
+            face_down: false,
+            nth: 0,
+            token: false,
+            token_from: None,
+        };
+        assert_eq!(kinds[2], CueKind::ToGrave(held));
+
+        // Held in the zone, not yet in the graveyard, until its move.
+        let t0 = Instant::now();
+        fx.update(t0);
+        assert_eq!(fx.grave_pending(0), vec![42]);
+        assert!(fx.grave_pending(1).is_empty());
+        assert_eq!(fx.ghosts(), vec![held]);
+        assert!(fx.take_moves().is_empty());
+
+        assert_eq!(fx.queue.front().map(|c| c.dur), Some(LP), "after a 900 ms activation");
+        let t1 = t0 + ACTIVATE + LP;
+        fx.update(t0 + ACTIVATE);
+        fx.update(t1);
+        assert_eq!(fx.take_moves(), vec![held]);
+        assert!(fx.take_moves().is_empty(), "each move once");
+        assert!(fx.grave_pending(0).is_empty());
+        assert!(fx.ghosts().is_empty(), "drawn in the graveyard while it flies");
+    }
+
+    #[test]
+    fn equip_goes_to_the_graveyard_from_its_zone() {
+        let mut before = players(8000);
+        before[0].monsters[0] = Some(FieldCard::new(5, Position::FaceUpAttack, 1));
+        before[0].spell_traps[3] = Some(FieldCard::new(6, Position::FaceUpAttack, 1));
+        let after = players(8000);
+        let events = [
+            Event::SentToGrave { player: 0, card: 6 },
+            Event::Destroyed { player: 0, card: 5, battle: false },
+        ];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &after);
+        assert!(matches!(fx.queue[0].kind, CueKind::ToGrave(g) if g.card == 6 && g.at == CardRef::spell_trap(0, 3)));
+        assert!(matches!(fx.queue[1].kind, CueKind::ToGrave(g) if g.card == 5 && g.at == CardRef::monster(0, 0)));
+    }
+
+    #[test]
+    fn tributes_fly_from_their_zone_and_discards_leave_the_hand_at_once() {
+        let mut before = players(8000);
+        before[0].monsters[1] = Some(FieldCard::new(5, Position::FaceDownDefense, 1));
+        before[0].hand = vec![7, 8, 7];
+        let after = players(8000);
+        let events = [
+            Event::Tribute { player: 0, card: 5 },
+            Event::PhaseChanged {
+                player: 0,
+                phase: Phase::End,
+            },
+            Event::Discard { player: 0, card: 7 },
+            Event::Discard { player: 0, card: 7 },
+        ];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &after);
+        assert_eq!(fx.queue[0].kind, CueKind::ToGrave(Ghost {
+            card: 5,
+            at: CardRef::monster(0, 1),
+            defense: true,
+            face_down: true,
+            nth: 0,
+            token: false,
+            token_from: None,
+        }));
+        // Discards don't wait for the banner.
+        let moves = fx.take_moves();
+        assert_eq!(moves.iter().map(|g| (g.at, g.nth)).collect::<Vec<_>>(), vec![
+            (CardRef::hand(0, 0), 0),
+            (CardRef::hand(0, 2), 1)
+        ]);
+        assert_eq!(fx.grave_pending(0), vec![5]);
+    }
+
+    #[test]
+    fn turns_and_phases_get_banners_and_instant_skips_everything() {
+        let p = players(8000);
+        let events = [
+            Event::TurnStart { turn: 2, player: 1 },
+            Event::PhaseChanged {
+                player: 1,
+                phase: Phase::Draw,
+            },
+            Event::Draw { player: 1, card: 5 },
+        ];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &p, &p);
+        assert_eq!(fx.queue[0].kind, CueKind::Banner("Opponent's Turn".into()));
+        assert_eq!(fx.queue[1].kind, CueKind::Banner("Draw Phase".into()));
+        assert_eq!(fx.queue[2].sfx, Some(Sfx::Draw));
+        assert_eq!(fx.queue[2].kind, CueKind::Draw(Drawn { player: 1, card: 5, nth: 0 }));
+
+        let mut fx = Fx::instant([8000, 8000]);
+        fx.push_events(&events, &p, &p);
+        assert!(!fx.busy());
+    }
+
+    #[test]
+    fn coins_and_dice_get_their_own_cues() {
+        let p = players(8000);
+        let mut fx = Fx::new([8000, 8000]);
+        let events = [
+            Event::CoinToss { player: 0, results: vec![true, false, true] },
+            Event::DiceRolled { player: 1, result: 4 },
+        ];
+        fx.push_events(&events, &p, &p);
+        assert_eq!(fx.queue[0].kind, CueKind::Coin { results: vec![true, false, true] });
+        assert_eq!(fx.queue[0].sfx, Some(Sfx::Coin));
+        assert_eq!(fx.queue[0].dur, COIN + COIN_STAGGER * 2, "later coins start staggered");
+        assert_eq!(fx.queue[1].kind, CueKind::Dice { result: 4 });
+        assert_eq!(fx.queue[1].sfx, Some(Sfx::Dice));
+    }
+
+    #[test]
+    fn draws_wait_in_the_deck_then_fly_once_each() {
+        let before = players(8000);
+        let mut after = before.clone();
+        // One copy of 7 was already in hand; two more and a 9 are drawn.
+        after[0].hand = vec![7, 7, 9, 7];
+        let events = [
+            Event::Draw { player: 0, card: 7 },
+            Event::Draw { player: 0, card: 9 },
+            Event::Draw { player: 0, card: 7 },
+        ];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &after);
+        assert_eq!(fx.draw_pending(0), vec![(7, 1), (9, 0), (7, 2)]);
+        assert!(fx.draw_pending(1).is_empty());
+
+        let t0 = Instant::now();
+        fx.update(t0);
+        assert_eq!(fx.take_draws(), vec![Drawn { player: 0, card: 7, nth: 1 }]);
+        assert!(fx.take_draws().is_empty(), "each draw once");
+        assert_eq!(fx.draw_pending(0), vec![(9, 0), (7, 2)]);
+
+        // Each starts once the one before has had its turn.
+        fx.update(t0 + Duration::from_secs(5));
+        fx.update(t0 + Duration::from_secs(10));
+        assert_eq!(fx.take_draws().len(), 2);
+        assert!(fx.draw_pending(0).is_empty());
+    }
+
+    fn timer(left: u32, of: u32) -> Option<duel_core::Timer> {
+        Some(duel_core::Timer { left, of })
+    }
+
+    #[test]
+    fn a_timer_counting_down_ticks_before_the_turn_banner() {
+        let swords = CardRef::spell_trap(0, 2);
+        let library = CardRef::monster(1, 0);
+        let marks = |t: u32, n: u32| {
+            vec![
+                (swords, 72302403, Marks { timer: timer(t, 3), ..Default::default() }),
+                (library, 70791313, Marks { spell: Some((n, Some(3))), ..Default::default() }),
+            ]
+        };
+        let p = players(8000);
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&[Event::TurnStart { turn: 2, player: 1 }], &p, &p);
+        let banner = fx.queue.len() - 1;
+        fx.push_ticks(&marks(3, 1), &marks(2, 1));
+        let CueKind::Ticks(ts) = &fx.queue[banner].kind else { panic!("no tick cue before the banner: {:?}", fx.queue) };
+        assert_eq!(ts.len(), 1, "only the timer changed");
+        assert_eq!((ts[0].at, ts[0].badge, ts[0].from, ts[0].to, ts[0].max), (swords, Badge::Timer, 3, 2, Some(3)));
+        assert_eq!(fx.queue[banner].sfx, Some(Sfx::RemoveCounter));
+        // Waiting: the badge still shows the old number.
+        assert_eq!(fx.tick_of(swords, Badge::Timer, Instant::now()).map(|(t, k)| (t.from, k)), Some((3, None)));
+
+        // A Spell Counter placed: one cue, the add sound.
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_ticks(&marks(2, 1), &marks(2, 2));
+        let CueKind::Ticks(ts) = &fx.queue[0].kind else { panic!() };
+        assert_eq!((ts[0].at, ts[0].badge, ts[0].from, ts[0].to, ts[0].spell), (library, Badge::Counter, 1, 2, true));
+        assert_eq!(fx.queue[0].sfx, Some(Sfx::AddCounter));
+    }
+
+    #[test]
+    fn timers_starting_or_ending_and_other_cards_are_no_ticks() {
+        let r = CardRef::spell_trap(0, 0);
+        let on = |m: Marks| vec![(r, 1, m)];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_ticks(&[], &on(Marks { timer: timer(3, 3), ..Default::default() }));
+        fx.push_ticks(&on(Marks { timer: timer(1, 3), ..Default::default() }), &[]);
+        fx.push_ticks(&on(Marks { timer: timer(1, 3), ..Default::default() }), &on(Marks::default()));
+        // Another card now in the zone.
+        fx.push_ticks(&on(Marks { other: Some(2), ..Default::default() }), &[(r, 2, Marks { other: Some(1), ..Default::default() })]);
+        assert!(fx.queue.is_empty(), "{:?}", fx.queue);
+        // The last counter removed is a tick (to 0).
+        fx.push_ticks(&on(Marks { other: Some(1), ..Default::default() }), &on(Marks::default()));
+        assert!(matches!(&fx.queue[0].kind, CueKind::Ticks(ts) if ts[0].from == 1 && ts[0].to == 0));
+    }
+
+    #[test]
+    fn a_token_leaving_breaks_up_without_reaching_the_gy() {
+        let mut before = players(8000);
+        before[0].monsters[0] = Some(FieldCard::new(73915052, Position::FaceUpDefense, 1));
+        before[0].monsters[1] = Some(FieldCard::new(5, Position::FaceUpAttack, 1));
+        let after = players(8000);
+        let events = [
+            Event::Destroyed { player: 0, card: 73915052, battle: false },
+            Event::Destroyed { player: 0, card: 5, battle: false },
+        ];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &after);
+        fx.mark_tokens(|c| c == 73915052);
+        let tokens: Vec<_> = fx.queue.iter().filter_map(|c| match c.kind { CueKind::ToGrave(g) => Some(g.token), _ => None }).collect();
+        assert_eq!(tokens, vec![true, false]);
+        let t0 = Instant::now();
+        let mut moved = Vec::new();
+        for i in 0..6 {
+            fx.update(t0 + Duration::from_secs(10 * i));
+            moved.extend(fx.take_moves().iter().map(|g| g.card));
+        }
+        assert_eq!(moved, vec![5], "only the real card flies to the GY");
+    }
+}

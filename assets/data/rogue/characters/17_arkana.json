@@ -1,0 +1,50 @@
+{
+  "id": "arkana",
+  "name": "Arkana",
+  "portrait": "Arkana.png",
+  "status": "playable",
+  "unlock": "Win a run with Odion",
+  "unlock_by": {
+    "won_as": "odion"
+  },
+  "loadouts": [
+    {
+      "name": "Crimson Magic",
+      "packs": [
+        "ARKANA",
+        "ARKANA",
+        "MFC",
+        "303"
+      ],
+      "staples": [
+        46986414,
+        99789342,
+        2314238
+      ],
+      "relic": "this_life_is_mine",
+      "favored": [
+        "magician_staff",
+        "dark_orb",
+        "tribute_power",
+        "spell_provider",
+        "counterweight",
+        "ring_of_defense"
+      ]
+    },
+    {
+      "name": "Arcane Reservoir",
+      "packs": [
+        "ARKANA",
+        "ARKANA",
+        "FET",
+        "DR1"
+      ],
+      "staples": [
+        8034697,
+        9156135,
+        34029630
+      ],
+      "relic": "counterweight"
+    }
+  ]
+}

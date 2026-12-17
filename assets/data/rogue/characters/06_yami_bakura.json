@@ -1,0 +1,53 @@
+{
+  "id": "yami_bakura",
+  "name": "Yami Bakura",
+  "portrait": "YamiBakura.png",
+  "status": "playable",
+  "unlock": "Win a run with Bandit Keith",
+  "unlock_by": {
+    "won_as": "bandit_keith"
+  },
+  "loadouts": [
+    {
+      "name": "Darkness Necromancer",
+      "packs": [
+        "YAMI-BAKURA",
+        "YAMI-BAKURA",
+        "LON",
+        "PGD"
+      ],
+      "staples": [
+        31829185,
+        93599951,
+        26202165
+      ],
+      "relic": "dark_orb",
+      "favored": [
+        "destiny_hourglass",
+        "fiend_horn",
+        "zombie_crystal",
+        "restless_dead",
+        "ghost_destruction",
+        "infernal_tithe",
+        "infernal_recruiter",
+        "grave_lantern",
+        "final_hour"
+      ]
+    },
+    {
+      "name": "Final Message",
+      "packs": [
+        "YAMI-BAKURA",
+        "YAMI-BAKURA",
+        "DCR",
+        "PSV"
+      ],
+      "staples": [
+        94212438,
+        31893528,
+        95308449
+      ],
+      "relic": "destiny_hourglass"
+    }
+  ]
+}

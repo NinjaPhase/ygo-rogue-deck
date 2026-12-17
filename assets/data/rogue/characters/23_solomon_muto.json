@@ -1,0 +1,52 @@
+{
+  "id": "solomon_muto",
+  "name": "Solomon Muto",
+  "portrait": "SolomonMuto.png",
+  "status": "playable",
+  "unlock": "Buy 50 single cards across runs",
+  "unlock_by": {
+    "feat": {
+      "metric": "singles_bought",
+      "target": 50
+    }
+  },
+  "loadouts": [
+    {
+      "name": "The Forbidden One",
+      "packs": [
+        "SOLOMON-MUTO",
+        "SOLOMON-MUTO",
+        "LOB",
+        "MRL"
+      ],
+      "staples": [
+        33396948,
+        55144522,
+        26202165
+      ],
+      "relic": "merchant_sigil",
+      "favored": [
+        "legendary_shackles",
+        "bottomless_draw",
+        "deep_pockets",
+        "magician_staff",
+        "dark_orb"
+      ]
+    },
+    {
+      "name": "Old-School Army",
+      "packs": [
+        "SOLOMON-MUTO",
+        "SOLOMON-MUTO",
+        "AST",
+        "SOD"
+      ],
+      "staples": [
+        13039848,
+        69140098,
+        78986941
+      ],
+      "relic": "veterans_might"
+    }
+  ]
+}

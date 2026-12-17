@@ -1,0 +1,55 @@
+{
+  "id": "lumis_and_umbra",
+  "name": "Lumis and Umbra",
+  "portrait": "LumisandUmbra.png",
+  "status": "playable",
+  "unlock": "Win a run with Mai Valentine",
+  "unlock_by": {
+    "won_as": "mai_valentine"
+  },
+  "loadouts": [
+    {
+      "name": "Masquerade Shadows",
+      "packs": [
+        "LUMIS-AND-UMBRA",
+        "LUMIS-AND-UMBRA",
+        "DCR",
+        "MRD"
+      ],
+      "staples": [
+        48948935,
+        13676474,
+        86569121,
+        22610082
+      ],
+      "relic": "fiend_horn",
+      "favored": [
+        "ritual_dagger",
+        "ritual_vestment",
+        "ritual_incense",
+        "corpse_ritual",
+        "dark_orb",
+        "infernal_tithe",
+        "infernal_recruiter",
+        "silent_rite",
+        "ritual_archive",
+        "twin_banner"
+      ]
+    },
+    {
+      "name": "Masked Ritual",
+      "packs": [
+        "LUMIS-AND-UMBRA",
+        "LUMIS-AND-UMBRA",
+        "SM",
+        "LON"
+      ],
+      "staples": [
+        49064413,
+        94377247,
+        95492061
+      ],
+      "relic": "ritual_vestment"
+    }
+  ]
+}

@@ -1,0 +1,378 @@
+//! Loads the skin textures (EDOPro file names) and card images.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use duel_core::CardId;
+use gpui_kit::ImageSource;
+use image::RgbaImage;
+use image::imageops::FilterType;
+
+use super::gpu::{Filter, Gpu, TexId};
+
+/// Card faces are drawn this wide for 3D sampling (full size for showing a
+/// card big).
+const CARD_TEX_WIDTH: u32 = 240;
+
+pub struct Textures {
+    pub bg: TexId,
+    pub field: TexId,
+    pub cover: TexId,
+    pub cover_opponent: TexId,
+    pub attack: TexId,
+    pub equip: TexId,
+    /// The activation glow spun under an activated card.
+    pub act: TexId,
+    /// A soft-edged white disc (the activation boom).
+    pub disc: TexId,
+    /// The coin's faces: tails, heads (index by `heads as usize`).
+    pub coin: [TexId; 2],
+    /// Die faces 1 to 6 (index `n - 1`).
+    pub die: [TexId; 6],
+    pub unknown: TexId,
+    cards: HashMap<CardId, TexId>,
+    /// A Token's other artworks' faces, by name (`crate::faces::token_arts`).
+    token_arts: HashMap<CardId, (Vec<String>, Vec<TexId>)>,
+    /// Cards with no face (not drawn again).
+    missing: std::collections::HashSet<CardId>,
+    /// Full-size card art, for showing a card big (HUD effects).
+    full: HashMap<CardId, TexId>,
+    /// Pictures loaded by path (a sigil's icon on its face), `None` if missing.
+    files: HashMap<PathBuf, Option<TexId>>,
+    img_dir: PathBuf,
+}
+
+/// Load `<dir>/<stem>.png` or `.jpg`, downscaled to at most `max_w` wide.
+fn load_stem(dir: &Path, stem: &str, max_w: Option<u32>) -> Result<RgbaImage, String> {
+    for ext in ["png", "jpg", "jpeg"] {
+        let p = dir.join(format!("{stem}.{ext}"));
+        if p.exists() {
+            return load_file(&p, max_w);
+        }
+    }
+    Err(format!("missing texture {}/{stem}.png", dir.display()))
+}
+
+fn load_file(path: &Path, max_w: Option<u32>) -> Result<RgbaImage, String> {
+    let img = image::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let img = match max_w {
+        Some(w) if img.width() > w => {
+            let h = (img.height() as f32 * w as f32 / img.width() as f32).round() as u32;
+            img.resize_exact(w, h, FilterType::Triangle)
+        }
+        _ => img,
+    };
+    Ok(img.into_rgba8())
+}
+
+/// A white disc filling a 256x256 image, with an antialiased edge.
+fn disc_image() -> RgbaImage {
+    const N: u32 = 256;
+    let r = N as f32 / 2.0 - 1.0;
+    RgbaImage::from_fn(N, N, |x, y| {
+        let (dx, dy) = (x as f32 + 0.5 - N as f32 / 2.0, y as f32 + 0.5 - N as f32 / 2.0);
+        let d = (dx * dx + dy * dy).sqrt();
+        let a = ((r - d) / 1.5 + 0.5).clamp(0.0, 1.0);
+        image::Rgba([255, 255, 255, (a * 255.0).round() as u8])
+    })
+}
+
+/// Side of the generated coin and die images.
+const FX_N: u32 = 256;
+
+/// An image whose pixels are `color(x, y)` (straight RGBA, 0..1) averaged
+/// over a 4x4 grid inside each pixel: antialiased edges for shapes given as
+/// plain inside/outside tests.
+fn supersampled(color: impl Fn(f32, f32) -> [f32; 4]) -> RgbaImage {
+    const S: u32 = 4;
+    RgbaImage::from_fn(FX_N, FX_N, |x, y| {
+        let mut acc = [0.0f32; 4];
+        for sy in 0..S {
+            for sx in 0..S {
+                let c = color(x as f32 + (sx as f32 + 0.5) / S as f32, y as f32 + (sy as f32 + 0.5) / S as f32);
+                // Premultiplied while averaging, so edges don't darken.
+                for i in 0..3 {
+                    acc[i] += c[i] * c[3];
+                }
+                acc[3] += c[3];
+            }
+        }
+        let n = (S * S) as f32;
+        let a = acc[3] / n;
+        let ch = |v: f32| ((if a > 0.0 { v / n / a } else { 0.0 }).clamp(0.0, 1.0) * 255.0).round() as u8;
+        image::Rgba([ch(acc[0]), ch(acc[1]), ch(acc[2]), (a * 255.0).round() as u8])
+    })
+}
+
+fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    let t = t.clamp(0.0, 1.0);
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+/// Whether `(x, y)` is inside the polygon `pts` (even-odd rule).
+fn in_polygon(pts: &[(f32, f32)], x: f32, y: f32) -> bool {
+    let mut inside = false;
+    let mut j = pts.len() - 1;
+    for i in 0..pts.len() {
+        let ((xi, yi), (xj, yj)) = (pts[i], pts[j]);
+        if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+/// A gold coin: a bevelled rim, a ring, and a raised star (heads) or a
+/// crescent and a dot (tails).
+pub(crate) fn coin_image(heads: bool) -> RgbaImage {
+    let c = FX_N as f32 / 2.0;
+    let r = c - 2.0;
+    let gold = [0.98, 0.80, 0.25];
+    let deep = [0.62, 0.42, 0.08];
+    let light = [1.0, 0.93, 0.62];
+    // A five-pointed star, point up.
+    let star: Vec<(f32, f32)> = (0..10)
+        .map(|i| {
+            let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;
+            let rr = if i % 2 == 0 { r * 0.5 } else { r * 0.21 };
+            (c + rr * a.cos(), c + rr * a.sin())
+        })
+        .collect();
+    supersampled(|x, y| {
+        let (dx, dy) = (x - c, y - c);
+        let d = (dx * dx + dy * dy).sqrt() / r;
+        if d > 1.0 {
+            return [0.0; 4];
+        }
+        // Light from the top left.
+        let lit = 0.5 - 0.5 * (dx + dy) / (r * 1.42);
+        let base = if d > 0.86 {
+            // The rim: a bevel, lit on the top left, dark on the bottom right.
+            mix(deep, light, lit * 1.2)
+        } else if (0.76..0.8).contains(&d) {
+            deep
+        } else {
+            mix(gold, light, lit * 0.6 - d * 0.25)
+        };
+        let emblem = if heads {
+            in_polygon(&star, x, y)
+        } else {
+            // A crescent (a disc minus a shifted disc), and a dot beside it.
+            let (mx, my) = (dx + r * 0.1, dy);
+            let moon = (mx * mx + my * my).sqrt() < r * 0.42;
+            let bite = ((mx - r * 0.16).powi(2) + (my + r * 0.06).powi(2)).sqrt() < r * 0.36;
+            let dot = ((dx - r * 0.3).powi(2) + (dy + r * 0.24).powi(2)).sqrt() < r * 0.08;
+            (moon && !bite) || dot
+        };
+        let rgb = if emblem { mix(light, deep, 0.15 + lit * 0.2) } else { base };
+        [rgb[0], rgb[1], rgb[2], 1.0]
+    })
+}
+
+/// Where the pips of a die face sit, in units of the face's half-width.
+fn pips(n: u8) -> &'static [(f32, f32)] {
+    const L: f32 = -0.5;
+    const R: f32 = 0.5;
+    match n {
+        1 => &[(0.0, 0.0)],
+        2 => &[(L, L), (R, R)],
+        3 => &[(L, L), (0.0, 0.0), (R, R)],
+        4 => &[(L, L), (R, L), (L, R), (R, R)],
+        5 => &[(L, L), (R, L), (0.0, 0.0), (L, R), (R, R)],
+        _ => &[(L, L), (R, L), (L, 0.0), (R, 0.0), (L, R), (R, R)],
+    }
+}
+
+/// An ivory die face with `n` pips (a red one for 1).
+pub(crate) fn die_image(n: u8) -> RgbaImage {
+    let c = FX_N as f32 / 2.0;
+    let half = c - 4.0;
+    let corner = half * 0.3;
+    let ivory = [0.98, 0.96, 0.9];
+    let shade = [0.78, 0.74, 0.66];
+    let pip = if n == 1 { [0.8, 0.1, 0.12] } else { [0.12, 0.1, 0.1] };
+    let pip_r = if n == 1 { half * 0.24 } else { half * 0.16 };
+    supersampled(|x, y| {
+        let (dx, dy) = (x - c, y - c);
+        // Signed distance to the rounded square (negative inside).
+        let (qx, qy) = (dx.abs() - (half - corner), dy.abs() - (half - corner));
+        let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
+        let sd = outside + qx.max(qy).min(0.0) - corner;
+        if sd > 0.0 {
+            return [0.0; 4];
+        }
+        // Darker towards the edge, and on the bottom right.
+        let edge = (1.0 + sd / (half * 0.18)).clamp(0.0, 1.0);
+        let lit = 0.5 + 0.5 * (dx + dy) / (half * 2.0);
+        let mut rgb = mix(ivory, shade, edge * 0.8 + lit * 0.25);
+        for &(px, py) in pips(n) {
+            let (ex, ey) = (dx - px * half, dy - py * half);
+            let d = (ex * ex + ey * ey).sqrt();
+            if d < pip_r {
+                // A little shading inside the pip, as if hollowed.
+                rgb = mix(pip, [0.0, 0.0, 0.0], ((ex + ey) / (pip_r * 2.0) + 0.3).clamp(0.0, 0.5));
+            }
+        }
+        [rgb[0], rgb[1], rgb[2], 1.0]
+    })
+}
+
+impl Textures {
+    /// `skin_dir` holds EDOPro-named textures (`field.png`, `cover.png`, ...);
+    /// `img_dir` holds the artwork card faces are drawn from (`crate::faces`).
+    pub fn load(skin_dir: &Path, img_dir: &Path, gpu: &mut Gpu) -> Result<Self, String> {
+        let up_disc = gpu.upload(&disc_image(), Filter::Smooth);
+        let coin = [false, true].map(|h| gpu.upload(&coin_image(h), Filter::Smooth));
+        let die = [1, 2, 3, 4, 5, 6].map(|n| gpu.upload(&die_image(n), Filter::Smooth));
+        let mut up = |stem: &str, max_w, filter| load_stem(skin_dir, stem, max_w).map(|img| gpu.upload(&img, filter));
+        let card = Some(CARD_TEX_WIDTH);
+        let cover = up("cover", card, Filter::Crisp)?;
+        let cover_opponent = up("cover2", card, Filter::Crisp).unwrap_or(cover);
+        Ok(Self {
+            bg: up("bg", Some(1920), Filter::Smooth)?,
+            field: up("field", None, Filter::Smooth)?,
+            cover,
+            cover_opponent,
+            attack: up("attack", None, Filter::Smooth)?,
+            equip: up("equip", None, Filter::Smooth)?,
+            act: up("act", None, Filter::Smooth)?,
+            disc: up_disc,
+            coin,
+            die,
+            unknown: up("unknown", card, Filter::Crisp)?,
+            cards: HashMap::new(),
+            token_arts: HashMap::new(),
+            missing: Default::default(),
+            full: HashMap::new(),
+            files: HashMap::new(),
+            img_dir: img_dir.to_path_buf(),
+        })
+    }
+
+    /// A card's picture for the screens (its face).
+    pub fn card_path(&self, id: CardId) -> ImageSource {
+        crate::paths::card_path(&self.img_dir, id)
+    }
+
+    /// Draw and cache the faces of these cards, several at once (a card
+    /// with no face gets the `unknown` texture).
+    pub fn preload(&mut self, ids: impl IntoIterator<Item = CardId>, gpu: &mut Gpu) {
+        let mut todo: Vec<CardId> = ids.into_iter().filter(|id| !self.cards.contains_key(id) && !self.missing.contains(id)).collect();
+        todo.sort_unstable();
+        todo.dedup();
+        if todo.is_empty() {
+            return;
+        }
+        let dir = &self.img_dir;
+        // Each face: the card's own, and a Token's other artworks.
+        let faces: Vec<(CardId, Option<String>)> =
+            todo.iter().flat_map(|&id| std::iter::once((id, None)).chain(crate::faces::token_arts(dir, id).into_iter().map(move |a| (id, Some(a))))).collect();
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(faces.len());
+        let drawn: Vec<(CardId, Option<String>, Option<RgbaImage>)> = std::thread::scope(|s| {
+            let jobs: Vec<_> = faces
+                .chunks(faces.len().div_ceil(threads))
+                .map(|chunk| {
+                    s.spawn(move || chunk.iter().map(|(id, art)| (*id, art.clone(), crate::faces::render(dir, *id, art.as_deref(), CARD_TEX_WIDTH))).collect::<Vec<_>>())
+                })
+                .collect();
+            jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
+        });
+        for (id, art, img) in drawn {
+            match (art, img) {
+                (None, Some(img)) => {
+                    self.cards.insert(id, gpu.upload(&img, Filter::Crisp));
+                }
+                (None, None) => {
+                    self.missing.insert(id);
+                }
+                (Some(art), Some(img)) => {
+                    let tex = gpu.upload(&img, Filter::Crisp);
+                    let (names, texs) = self.token_arts.entry(id).or_default();
+                    names.push(art);
+                    texs.push(tex);
+                }
+                (Some(_), None) => {}
+            }
+        }
+    }
+
+    /// The full-size face of a card, drawn on first use.
+    pub fn full(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
+        if let Some(&t) = self.full.get(&id) {
+            return t;
+        }
+        let t = match crate::faces::render(&self.img_dir, id, None, crate::faces::SCREEN_W) {
+            Some(img) => gpu.upload(&img, Filter::Smooth),
+            None => self.unknown,
+        };
+        self.full.insert(id, t);
+        t
+    }
+
+    /// The picture at `path`, loaded on first use (`None`: not there).
+    pub fn file(&mut self, path: &Path, gpu: &mut Gpu) -> Option<TexId> {
+        if let Some(&t) = self.files.get(path) {
+            return t;
+        }
+        let t = load_file(path, None).ok().map(|img| gpu.upload(&img, Filter::Smooth));
+        self.files.insert(path.to_path_buf(), t);
+        t
+    }
+
+    pub fn card(&self, id: CardId) -> TexId {
+        self.cards.get(&id).copied().unwrap_or(self.unknown)
+    }
+
+    /// Card `id`'s face on the field: a Token with several artworks shows
+    /// the one for what summoned it (`FieldCard::token_from`).
+    pub fn card_on_field(&self, id: CardId, token_from: Option<(CardId, u8)>) -> TexId {
+        let Some((names, texs)) = self.token_arts.get(&id) else { return self.card(id) };
+        match crate::faces::token_art(token_from, names).and_then(|a| names.iter().position(|n| n == a)) {
+            Some(i) => texs[i],
+            None => self.card(id),
+        }
+    }
+
+    /// Distinct handles with no GPU behind them, for build-stage tests.
+    #[cfg(test)]
+    pub fn fake() -> Self {
+        let id = TexId::fake;
+        Self {
+            bg: id(1),
+            field: id(2),
+            cover: id(3),
+            cover_opponent: id(4),
+            attack: id(5),
+            equip: id(6),
+            unknown: id(7),
+            act: id(8),
+            disc: id(9),
+            coin: [id(10), id(11)],
+            die: [id(12), id(13), id(14), id(15), id(16), id(17)],
+            cards: HashMap::new(),
+            token_arts: HashMap::new(),
+            missing: Default::default(),
+            full: HashMap::new(),
+            files: HashMap::new(),
+            img_dir: PathBuf::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generated_coin_and_dice_are_opaque_inside_and_clear_outside() {
+        for img in [coin_image(true), coin_image(false), die_image(1), die_image(6)] {
+            assert_eq!(img.dimensions(), (FX_N, FX_N));
+            assert_eq!(img.get_pixel(1, 1)[3], 0, "corner is clear");
+            assert_eq!(img.get_pixel(FX_N / 2, FX_N / 2 + 40)[3], 255, "middle is solid");
+        }
+        // The two coin faces differ, and so do the die faces.
+        assert_ne!(coin_image(true), coin_image(false));
+        assert_ne!(die_image(2), die_image(3));
+    }
+}

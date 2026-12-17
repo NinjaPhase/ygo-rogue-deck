@@ -1,0 +1,52 @@
+{
+  "id": "odion",
+  "name": "Odion",
+  "portrait": "Odion.png",
+  "status": "playable",
+  "unlock": "Win a run with Yugi Muto",
+  "unlock_by": {
+    "won_as": "yugi_muto"
+  },
+  "loadouts": [
+    {
+      "name": "Serket's Tomb",
+      "packs": [
+        "ODION",
+        "ODION",
+        "PSV",
+        "PGD"
+      ],
+      "staples": [
+        89194033,
+        29762407,
+        28649820
+      ],
+      "relic": "life_shield",
+      "favored": [
+        "trap_weaver",
+        "earth_orb",
+        "granite_heart",
+        "arcane_resonance",
+        "millennium_shield",
+        "bedrock",
+        "anime_rule_1",
+        "returning_tide"
+      ]
+    },
+    {
+      "name": "Living Traps",
+      "packs": [
+        "ODION",
+        "ODION",
+        "RDS",
+        "AST"
+      ],
+      "staples": [
+        28649820,
+        79852326,
+        26905245
+      ],
+      "relic": "trap_weaver"
+    }
+  ]
+}

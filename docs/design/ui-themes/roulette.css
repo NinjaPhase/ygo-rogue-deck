@@ -1,0 +1,160 @@
+/* Card roulette lab (roulette.html): the post-duel reward reels. The stage
+   reuses the Cyberse theme and the pack lab's chrome and rarity effects
+   (packs.css); everything here is the reward window and its four reel styles. */
+
+/* ------------------------------------------------------------- the window */
+.rw { position: absolute; left: 100px; top: 50px; width: 1080px; height: 700px; z-index: 10; }
+.rw .plate { position: absolute; inset: 0; background: rgba(25, 240, 255, .45);
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); }
+.rw .plate::after { content: ''; position: absolute; inset: 1px; background: linear-gradient(160deg, rgba(6, 46, 62, .97), rgba(3, 22, 32, .97)); clip-path: inherit; }
+.rw .brk { position: absolute; width: 18px; height: 18px; border: 2px solid var(--cy); }
+.rw .brk.tl { left: -6px; top: -6px; border-right: 0; border-bottom: 0; }
+.rw .brk.br { right: -6px; bottom: -6px; border-left: 0; border-top: 0; }
+.rw.shake { animation: rwShake .45s linear; }
+@keyframes rwShake { 0%, 100% { transform: translate(0, 0); } 15% { transform: translate(-6px, 3px); } 30% { transform: translate(5px, -4px); } 45% { transform: translate(-4px, -2px); } 60% { transform: translate(3px, 3px); } 80% { transform: translate(-1px, 1px); } }
+
+.rw-head { position: absolute; left: 30px; right: 30px; top: 18px; display: flex; align-items: flex-end; gap: 16px; }
+.rw-title h2 { font-size: 26px; margin-top: 2px; color: #fff; text-shadow: -2px 0 rgba(255, 43, 214, .6), 2px 0 rgba(25, 240, 255, .6); }
+.rw-title .kicker { font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--cy); }
+.rw-chips { margin-left: auto; display: flex; gap: 10px; }
+.rchip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; background: rgba(25, 240, 255, .08); border: 1px solid rgba(25, 240, 255, .3);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); font-size: 15px; }
+.rchip small { color: var(--dim); letter-spacing: .14em; text-transform: uppercase; font-size: 12px; }
+.rchip b { font-weight: 400; color: var(--fg); }
+.rchip.earned b { color: var(--gold); }
+.rchip.wallet.paid { animation: paid .5s; }
+@keyframes paid { 0% { background: rgba(255, 69, 103, .5); } 100% { background: rgba(25, 240, 255, .08); } }
+.coin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff6c2, #ffd34d 45%, #b88a00); box-shadow: 0 0 6px rgba(255, 211, 77, .6); }
+
+.rw-grid { position: absolute; left: 20px; right: 20px; top: 92px; bottom: 82px; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; }
+.rw-foot { position: absolute; left: 30px; right: 30px; bottom: 20px; height: 46px; display: flex; align-items: center; gap: 18px; }
+.rw-hint { flex: 1; text-align: center; color: var(--dim); letter-spacing: .14em; text-transform: uppercase; font-size: 13px; }
+.cbtn { position: relative; height: 44px; padding: 0 26px; font: 700 15px var(--font-head); letter-spacing: .16em; text-transform: uppercase; color: var(--fg); cursor: pointer;
+  background: rgba(25, 240, 255, .1); border: 0; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  box-shadow: inset 0 0 0 1px rgba(25, 240, 255, .55); }
+.cbtn:hover:not(:disabled) { background: var(--cy); color: #02070d; }
+.cbtn.go { background: rgba(255, 43, 214, .16); box-shadow: inset 0 0 0 1px rgba(255, 43, 214, .7); }
+.cbtn.go:hover:not(:disabled) { background: var(--mg); color: #fff; }
+.cbtn:disabled { opacity: .35; cursor: default; }
+
+/* ------------------------------------------------------------- a slot */
+.rs { position: relative; display: flex; flex-direction: column; align-items: center; }
+.rs .win { position: relative; width: var(--ww); height: var(--wh); cursor: pointer; overflow: hidden;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(2, 16, 24, .6)); box-shadow: inset 0 0 0 1px rgba(25, 240, 255, .25);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.rs.done .win, .rs.spinning .win { cursor: default; }
+.rs .lane { position: absolute; inset: 0; }
+.rs .cd { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); will-change: transform; }
+.rs .cd img { width: 100%; height: 100%; display: block; border-radius: 3px; }
+.rs .tap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; pointer-events: none; white-space: nowrap;
+  font: 700 calc(var(--cw) * .1) var(--font-head); letter-spacing: .16em; color: #fff; text-shadow: 0 0 8px var(--cy), 0 0 2px #000;
+  animation: tapFloat 1.8s ease-in-out infinite; }
+@keyframes tapFloat { 0%, 100% { opacity: .55; transform: translate(-50%, -46%); } 50% { opacity: 1; transform: translate(-50%, -54%); } }
+.rs.spinning .tap, .rs.done .tap { display: none; }
+.rs:not(.spinning):not(.done) .win:hover { box-shadow: inset 0 0 0 2px var(--cy), 0 0 18px rgba(25, 240, 255, .5); }
+
+/* label row */
+.rs .meta { width: var(--ww); height: 50px; display: flex; align-items: center; gap: 8px; padding: 6px 2px 0; }
+.rs .nm { flex: 1; min-width: 0; font-size: 14px; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs .nm.wait { color: var(--dim); letter-spacing: .14em; text-transform: uppercase; font-size: 12px; }
+.rs .rt { font: 700 10px var(--font-head); letter-spacing: .1em; padding: 3px 6px 2px; color: #02070d; visibility: hidden;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+.rs.done .rt { visibility: visible; }
+.rs .rr { height: 26px; padding: 0 9px; border: 0; cursor: pointer; font: 14px var(--font-body); color: var(--gold); display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(255, 211, 77, .1); box-shadow: inset 0 0 0 1px rgba(255, 211, 77, .45); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.rs .rr:hover:not(:disabled) { background: var(--gold); color: #02070d; }
+.rs .rr:disabled { opacity: .3; cursor: default; }
+.rs .rr .coin { width: 11px; height: 11px; }
+/* small slots: the name gives way, its full text in the title */
+.sm .rs .meta { flex-wrap: wrap; height: 58px; gap: 4px 6px; }
+.sm .rs .nm { flex-basis: 100%; font-size: 12px; }
+.sm .rs .rr { height: 22px; font-size: 12px; padding: 0 7px; }
+
+.rt-common { background: #bfc8cc; }
+.rt-rare { background: #60a5fa; }
+.rt-super { background: #a78bfa; }
+.rt-ultra { background: linear-gradient(135deg, #fff2a8, #facc15 45%, #d89a00); }
+
+/* ------------------------------------------------------------- landed frames */
+.rs .hit { position: absolute; left: 50%; top: 50%; width: var(--cw); height: var(--ch); transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
+.rs .hit > * { position: absolute; }
+.rs.l-common .win { box-shadow: inset 0 0 0 1px rgba(25, 240, 255, .6); }
+.rs.l-rare .win { box-shadow: inset 0 0 0 1px rgba(96, 165, 250, .8), 0 0 18px rgba(96, 165, 250, .35); }
+.rs.l-super .win { box-shadow: inset 0 0 0 1px rgba(167, 139, 250, .9), 0 0 22px rgba(167, 139, 250, .45); }
+.rs.l-ultra .win { box-shadow: inset 0 0 0 2px #facc15, 0 0 30px rgba(250, 204, 21, .55); }
+.rs .glowbox { inset: -4px; border-radius: 6px; }
+.rs.l-common .glowbox { box-shadow: 0 0 0 2px rgba(25, 240, 255, .8), 0 0 14px rgba(25, 240, 255, .5); }
+.rs.l-super .glowbox { box-shadow: 0 0 0 2px #a78bfa, 0 0 22px #a78bfa; }
+.rs.l-ultra .glowbox { box-shadow: 0 0 0 2px #facc15, 0 0 28px #facc15, 0 0 60px rgba(250, 204, 21, .5); }
+.rs .rays { z-index: -1; }
+.rs .lane .rays { position: absolute; }
+.spinny { animation: spinny 6s linear infinite; }
+@keyframes spinny { to { rotate: 360deg; } }
+.rs .pop { animation: landPop .35s cubic-bezier(.2, 1.6, .5, 1); }
+@keyframes landPop { 0% { scale: 1; } 40% { scale: 1.08; } 100% { scale: 1; } }
+.flashw { position: absolute; inset: 0; background: #fff; pointer-events: none; z-index: 60; }
+.ultra-banner { position: absolute; left: 0; right: 0; top: 330px; text-align: center; z-index: 55; pointer-events: none;
+  font: 900 54px var(--font-head); letter-spacing: .14em; color: #fff3b0; text-transform: uppercase;
+  text-shadow: 0 0 20px #facc15, 0 0 50px rgba(250, 204, 21, .7), -3px 0 rgba(255, 43, 214, .7), 3px 0 rgba(25, 240, 255, .7); }
+.beam { position: absolute; left: 50%; top: -20%; width: 120px; height: 140%; margin-left: -60px; pointer-events: none; z-index: 50;
+  background: linear-gradient(90deg, transparent, rgba(250, 204, 21, .35), rgba(255, 246, 194, .6), rgba(250, 204, 21, .35), transparent); mix-blend-mode: screen; }
+.spark { position: absolute; width: 6px; height: 6px; border-radius: 1px; background: #facc15; box-shadow: 0 0 6px #facc15; z-index: 52; pointer-events: none; }
+
+/* ------------------------------------------------------------- A · reel */
+.st-A .rs .win::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; z-index: 4; pointer-events: none;
+  background: linear-gradient(180deg, var(--mg), rgba(255, 43, 214, .15) 20%, rgba(255, 43, 214, .15) 80%, var(--mg)); }
+.st-A .rs .win::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(90deg, rgba(2, 10, 16, .92), transparent 22%, transparent 78%, rgba(2, 10, 16, .92)); }
+.st-A .rs.done .win::before { opacity: 0; transition: opacity .3s; }
+.st-A .ptr { position: absolute; left: 50%; z-index: 7; width: 0; height: 0; margin-left: -9px; border: 9px solid transparent; pointer-events: none; filter: drop-shadow(0 0 5px var(--mg)); }
+.st-A .ptr.t { top: 0; border-top-color: var(--mg); }
+.st-A .ptr.b { bottom: 0; border-bottom-color: var(--mg); }
+.st-A .rs.done .ptr { opacity: .35; }
+
+/* ------------------------------------------------------------- B · slot machine */
+.st-B .rs .win::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(180deg, rgba(2, 10, 16, .95), transparent 26%, transparent 74%, rgba(2, 10, 16, .95)); }
+.st-B .pay { position: absolute; left: 6px; right: 6px; top: 50%; height: calc(var(--ch) + 10px); transform: translateY(-50%); z-index: 4; pointer-events: none;
+  border-top: 2px solid rgba(255, 43, 214, .75); border-bottom: 2px solid rgba(255, 43, 214, .75); }
+.st-B .pay::before, .st-B .pay::after { content: ''; position: absolute; top: 50%; margin-top: -8px; border: 8px solid transparent; }
+.st-B .pay::before { left: -6px; border-left-color: var(--mg); }
+.st-B .pay::after { right: -6px; border-right-color: var(--mg); }
+.st-B .rs.done .pay { border-color: transparent; }
+.st-B .bulbs { position: absolute; top: 8px; bottom: 8px; width: 6px; z-index: 4; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.st-B .bulbs.l { left: 6px; } .st-B .bulbs.r { right: 6px; }
+.st-B .bulbs i { width: 6px; height: 6px; border-radius: 50%; background: rgba(25, 240, 255, .25); }
+.st-B .rs.spinning .bulbs i { animation: bulb .5s steps(1) infinite; }
+.st-B .rs.spinning .bulbs i:nth-child(odd) { animation-delay: .25s; }
+.st-B .rs.done .bulbs i { background: var(--rc, var(--cy)); box-shadow: 0 0 6px var(--rc, var(--cy)); }
+@keyframes bulb { 0% { background: var(--cy); box-shadow: 0 0 6px var(--cy); } 50% { background: rgba(25, 240, 255, .25); box-shadow: none; } }
+
+/* ------------------------------------------------------------- C · data carousel */
+.st-C .rs .win { perspective: calc(var(--cw) * 6); }
+.st-C .rs .lane { transform-style: preserve-3d; transform: rotateX(-8deg); }
+.st-C .rs .cd img { box-shadow: 0 0 0 1px rgba(25, 240, 255, .35); }
+.st-C .floor { position: absolute; left: 10%; right: 10%; bottom: 6px; height: 24px; z-index: 0; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(25, 240, 255, .45), rgba(25, 240, 255, .08) 55%, transparent 70%); }
+.st-C .rs.spinning .floor { animation: floorPulse .4s ease-in-out infinite alternate; }
+@keyframes floorPulse { to { opacity: .45; } }
+.st-C .grid-lines { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .35;
+  background: repeating-linear-gradient(90deg, rgba(25, 240, 255, .12) 0 1px, transparent 1px 22px), repeating-linear-gradient(0deg, rgba(25, 240, 255, .08) 0 1px, transparent 1px 22px);
+  mask-image: linear-gradient(180deg, transparent 30%, #000); -webkit-mask-image: linear-gradient(180deg, transparent 30%, #000); }
+.st-C .brk2 { position: absolute; width: calc(var(--cw) + 18px); height: calc(var(--ch) + 18px); left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none;
+  background:
+    linear-gradient(var(--cy), var(--cy)) 0 0 / 14px 2px, linear-gradient(var(--cy), var(--cy)) 0 0 / 2px 14px,
+    linear-gradient(var(--cy), var(--cy)) 100% 0 / 14px 2px, linear-gradient(var(--cy), var(--cy)) 100% 0 / 2px 14px,
+    linear-gradient(var(--cy), var(--cy)) 0 100% / 14px 2px, linear-gradient(var(--cy), var(--cy)) 0 100% / 2px 14px,
+    linear-gradient(var(--cy), var(--cy)) 100% 100% / 14px 2px, linear-gradient(var(--cy), var(--cy)) 100% 100% / 2px 14px;
+  background-repeat: no-repeat; filter: drop-shadow(0 0 4px var(--cy)); }
+.st-C .rs.done .brk2 { opacity: 0; transition: opacity .3s; }
+
+/* ------------------------------------------------------------- D · shuffle & deal */
+.st-D .pile { position: absolute; left: 50%; top: 50%; width: var(--cw); height: var(--ch); margin: calc(var(--ch) / -2) 0 0 calc(var(--cw) / -2); z-index: 0; }
+.st-D .pile i { position: absolute; inset: 0; border-radius: 3px; background: url('../../../assets/textures/linkevo/Textures/cover.png') center / cover; box-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.st-D .rs.done .pile, .st-D .rs.dealt .pile { opacity: 0; transition: opacity .25s; }
+.st-D .counter { position: absolute; right: 8px; top: 6px; z-index: 6; font-size: 12px; color: var(--cy); letter-spacing: .1em; pointer-events: none; }
+.st-D .rs:not(.spinning) .counter { display: none; }
+
+/* C2: the carousel as GPUI could draw it: flat cards, scaled, no 3D. */
+.st-C2 .rs .win { perspective: none; }
+.st-C2 .rs .lane { transform: none; transform-style: flat; }

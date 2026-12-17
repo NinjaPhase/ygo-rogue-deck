@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flow</title>
+<link rel="stylesheet" href="base.css">
+<script src="data.js"></script>
+<script src="screens.js"></script>
+<script>
+  // flow.html?theme=<t>[&loop=1] — plays a scripted run through the game:
+  // focus moves, presses, and the theme's screen-to-screen transitions.
+  //
+  // Transition contract (themes/<t>.css):
+  //   --t-leave on .theme-<t> (ms, unitless): how long the old screen leaves
+  //   .scr.leaving / .scr.leaving .enter   the old screen's exit animation
+  //   .wipe.cover i / .wipe.reveal i       an optional full-screen wipe (5 <i> strips)
+  //   new screens play their .enter entrances as soon as they're inserted.
+  window.Q = new URLSearchParams(location.search);
+  window.THEME = Q.get('theme') || 'cyberse';
+  window.THEME_HOOKS = {};
+  document.write(`<link rel="stylesheet" href="themes/${THEME}.css">`);
+  document.write(`<script src="themes/${THEME}.js" onerror="void 0"><\/script>`);
+</script>
+<style>
+  #stage { position: relative; width: 1280px; height: 800px; overflow: hidden; }
+  #stage > .scr { position: absolute; inset: 0; }
+  .wipe { position: absolute; inset: 0; z-index: 90; pointer-events: none; }
+  .wipe i { position: absolute; display: block; }
+  .caption { position: absolute; left: 12px; top: 10px; z-index: 100; font: 600 11px/1 'Inter', sans-serif; color: rgba(255,255,255,.55);
+    background: rgba(0,0,0,.45); padding: 5px 8px; border-radius: 4px; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<div id="stage"><div class="wipe"><i></i><i></i><i></i><i></i><i></i></div><div class="caption"></div></div>
+<script>
+  document.body.className = `theme-${THEME}`;
+  const stage = document.getElementById('stage');
+  const wipe = stage.querySelector('.wipe');
+  const caption = stage.querySelector('.caption');
+  // ?vt=1: a virtual clock the recorder steps with __advance(ms), so every
+  // frame is rendered exactly on time however slow painting is.
+  const VT = Q.has('vt');
+  let vt = 0, sleepers = [], busy = true;
+  const births = new WeakMap();
+  const sleep = ms => VT ? new Promise(r => { sleepers.push({ at: vt + ms, r }); busy = false; }) : new Promise(r => setTimeout(r, ms));
+  const later = (ms, fn) => VT ? sleepers.push({ at: vt + ms, r: fn, bg: true }) : setTimeout(fn, ms);
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  window.__idle = () => !busy || !!window.FLOW_DONE;
+  window.__advance = async ms => {
+    vt += ms;
+    for (;;) {
+      const due = sleepers.filter(s => s.at <= vt).sort((a, b) => a.at - b.at);
+      if (!due.length) break;
+      sleepers = sleepers.filter(s => !due.includes(s));
+      for (const s of due) { if (!s.bg) busy = true; s.r(); }
+      while (busy && !window.FLOW_DONE) await tick();
+    }
+    for (const a of document.getAnimations()) {
+      if (!births.has(a)) { births.set(a, vt); a.pause(); }
+      a.currentTime = vt - births.get(a);
+    }
+  };
+  const leaveMs = () => +(getComputedStyle(document.body).getPropertyValue('--t-leave') || 450);
+  let cur = null;
+
+  function render(name) {
+    const make = (THEME_HOOKS.screens && THEME_HOOKS.screens[name]) || SCREENS[name];
+    const tmp = document.createElement('div');
+    tmp.innerHTML = make();
+    const el = tmp.firstElementChild;
+    if (THEME_HOOKS.decorate) THEME_HOOKS.decorate(name, tmp);
+    return el;
+  }
+
+  async function go(name, label) {
+    caption.textContent = label || name;
+    const next = render(name);
+    if (cur) {
+      cur.classList.add('leaving');
+      wipe.className = 'wipe cover';
+      await sleep(leaveMs());
+      cur.remove();
+    }
+    stage.insertBefore(next, wipe);
+    cur = next;
+    if (wipe.classList.contains('cover')) {
+      wipe.className = 'wipe reveal';
+      later(900, () => { if (wipe.classList.contains('reveal')) wipe.className = 'wipe'; });
+    }
+    await waitImages(next);
+  }
+
+  function waitImages(el) {
+    return Promise.all([...el.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+  }
+
+  const KINDS = ['btn', 'slot', 'ware', 'offer', 'h', 'choice', 'mini', 'ctile'];
+  function focus(sel) {
+    const t = cur.querySelector(sel);
+    if (!t) return console.warn('no', sel);
+    const kind = KINDS.find(k => t.classList.contains(k));
+    cur.querySelectorAll(`.${kind}.focus`).forEach(e => e.classList.remove('focus'));
+    t.classList.add('focus');
+    return t;
+  }
+  async function press(sel) {
+    const t = sel ? cur.querySelector(sel) : cur.querySelector('.focus');
+    if (!t) return;
+    t.classList.add('pressed');
+    await sleep(200);
+    t.classList.remove('pressed');
+  }
+
+  async function run() {
+    await document.fonts.ready;
+    await go('title', 'Title');
+    await sleep(1500);
+    focus('.title-menu .btn:nth-child(2)'); await sleep(700);
+    await press();
+    await go('slots', 'Save slots');
+    await sleep(1200);
+    focus('.slot:nth-child(2)'); await sleep(450);
+    focus('.slot:nth-child(3)'); await sleep(450);
+    await press('.slot.focus');
+    await go('character', 'New run · choose a duelist');
+    await sleep(1400);
+    focus('.ctile:nth-child(3)'); await sleep(450);
+    focus('.ctile:nth-child(2)'); await sleep(450);
+    focus('.ctile:nth-child(1)'); await sleep(600);
+    await press('.ch-start .btn');
+    await go('sigil', 'New run · choose a sigil');
+    await sleep(1400);
+    focus('.offer-col:nth-child(1) .offer'); await sleep(450);
+    focus('.offer-col:nth-child(3) .offer'); await sleep(450);
+    focus('.offer-col:nth-child(2) .offer'); await sleep(600);
+    await press();
+    await go('round', '… two rounds later: round hub (Shadow Duel)');
+    await sleep(1400);
+    focus('.round-menu .btn:nth-child(3)'); await sleep(600);
+    await press();
+    await go('trunk', 'Trunk');
+    await sleep(1300);
+    focus('.mini:nth-child(3)'); await sleep(400);
+    focus('.mini:nth-child(9)'); await sleep(400);
+    focus('.mini:nth-child(8)'); await sleep(600);
+    await go('round', 'Back to round');
+    await sleep(900);
+    focus('.round-menu .btn:nth-child(2)'); await sleep(550);
+    await press();
+    await go('shop', 'Shop');
+    await sleep(1200);
+    focus('.shelf-cards .ware:nth-child(2)'); await sleep(450);
+    focus('.shelf-cards .ware:nth-child(4)'); await sleep(450);
+    focus('.shelf-cards .ware:nth-child(1)'); await sleep(600);
+    await go('round', 'Back to round');
+    await sleep(1000);
+    await press();
+    await go('shadow-duelist', 'Shadow duelist · curses, reroll');
+    await sleep(2200);
+    focus('.sd-actions .btn:nth-child(2)'); await sleep(700);
+    focus('.sd-actions .btn:nth-child(1)'); await sleep(600);
+    await press();
+    await go('vs', 'VS intro');
+    await sleep(3300);
+    await go('battle-shadow', 'Duel (Shadow)');
+    await sleep(1500);
+    focus('.hand .h:nth-child(2)'); await sleep(450);
+    focus('.hand .h:nth-child(5)'); await sleep(700);
+    // The turn changes: the splash plays over the field.
+    const tmp = document.createElement('div'); tmp.innerHTML = SCREENS.turn();
+    const splash = tmp.querySelector('.splash');
+    caption.textContent = 'Your turn';
+    cur.appendChild(splash);
+    await sleep(1900);
+    splash.remove();
+    await sleep(500);
+    await go('victory', 'Victory · scorecard');
+    await sleep(3200);
+    await press();
+    await go('path', 'Next round: choose your opponent');
+    await sleep(1500);
+    focus('.choice:nth-child(2)'); await sleep(500);
+    focus('.choice:nth-child(3)'); await sleep(500);
+    focus('.choice:nth-child(1)'); await sleep(600);
+    await press();
+    await go('runend', '… the rest of the run: run end');
+    await sleep(3200);
+    window.FLOW_DONE = true;
+    busy = false;
+    if (Q.get('loop')) { await sleep(800); location.reload(); }
+  }
+  run();
+</script>
+</body>
+</html>

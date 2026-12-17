@@ -1,0 +1,206 @@
+{
+  "_extends": "basic.json",
+  "executor": "classic2004",
+  "tables": {
+    "names": {
+      "72989439": "Black Luster Soldier - Envoy of the Beginning",
+      "77585513": "Jinzo",
+      "18036057": "Airknight Parshath",
+      "71413901": "Breaker the Magical Warrior",
+      "7572887": "D.D. Warrior Lady",
+      "88240808": "Kycoo the Ghost Destroyer",
+      "39168895": "Berserk Gorilla",
+      "26202165": "Sangan",
+      "78010363": "Witch of the Black Forest",
+      "8131171": "Sinister Serpent",
+      "31560081": "Magician of Faith",
+      "23205979": "Spirit Reaper",
+      "34853266": "Tsukuyomi",
+      "55144522": "Pot of Greed",
+      "79571449": "Graceful Charity",
+      "44763025": "Delinquent Duo",
+      "42829885": "The Forceful Sentry",
+      "17375316": "Confiscation",
+      "4031928": "Change of Heart",
+      "45986603": "Snatch Steal",
+      "83764718": "Monster Reborn",
+      "70828912": "Premature Burial",
+      "18144506": "Harpie's Feather Duster",
+      "19613556": "Heavy Storm",
+      "5318639": "Mystical Space Typhoon",
+      "53129443": "Dark Hole",
+      "12580477": "Raigeki",
+      "14087893": "Book of Moon",
+      "44095762": "Mirror Force",
+      "53582587": "Torrential Tribute",
+      "83555666": "Ring of Destruction",
+      "97077563": "Call of the Haunted",
+      "41420027": "Solemn Judgment"
+    },
+    "priority": {
+      "72989439": 5600,
+      "77585513": 4300,
+      "18036057": 3200,
+      "71413901": 3900,
+      "7572887": 3600,
+      "88240808": 2900,
+      "39168895": 1700,
+      "26202165": 2500,
+      "78010363": 2600,
+      "8131171": 2100,
+      "31560081": 3300,
+      "23205979": 2700,
+      "34853266": 3100,
+      "55144522": 6000,
+      "79571449": 5700,
+      "44763025": 5400,
+      "42829885": 5200,
+      "17375316": 4700,
+      "4031928": 5200,
+      "45986603": 5200,
+      "83764718": 5600,
+      "70828912": 4200,
+      "18144506": 5200,
+      "19613556": 4500,
+      "5318639": 3400,
+      "53129443": 4300,
+      "12580477": 5400,
+      "14087893": 3300,
+      "44095762": 5000,
+      "53582587": 4400,
+      "83555666": 4300,
+      "97077563": 3900,
+      "41420027": 4700
+    },
+    "sacrifice": {
+      "8131171": -5000,
+      "26202165": -2200,
+      "78010363": -2200,
+      "23205979": -500,
+      "72989439": 3000,
+      "77585513": 3000
+    },
+    "sacrifice_face_up": {
+      "31560081": -1800
+    },
+    "summon_bonus": {
+      "31560081": [
+        {
+          "if": "behind",
+          "yes": 5000,
+          "no": 1000
+        }
+      ],
+      "23205979": [
+        {
+          "if": "behind",
+          "yes": 4500,
+          "no": 300
+        }
+      ],
+      "26202165": [
+        {
+          "if": "behind",
+          "yes": 2200,
+          "no": 400
+        }
+      ],
+      "78010363": [
+        {
+          "if": "behind",
+          "yes": 2200,
+          "no": 400
+        }
+      ],
+      "71413901": [
+        {
+          "if": "opponent_has_spells",
+          "yes": 4200
+        }
+      ],
+      "7572887": [
+        {
+          "if": "opponent_has_monsters",
+          "yes": 2800
+        }
+      ],
+      "88240808": [
+        {
+          "if": "opponent_gy_not_empty",
+          "yes": 1200
+        }
+      ],
+      "34853266": [
+        {
+          "if": {
+            "own_face_up": {
+              "card": 31560081
+            }
+          },
+          "yes": 5000
+        }
+      ]
+    },
+    "tribute_score": {
+      "77585513": {
+        "if": "opponent_has_spells",
+        "yes": 9000,
+        "no": 6500
+      },
+      "18036057": {
+        "if": "opponent_has_defender",
+        "yes": 7800,
+        "no": 6400
+      }
+    },
+    "hand_threat": {
+      "55144522": 2500,
+      "79571449": 2500,
+      "12580477": 2500,
+      "18144506": 2500,
+      "19613556": 2500,
+      "83764718": 2500,
+      "4031928": 2500,
+      "45986603": 2500
+    },
+    "grave_threat": {
+      "8131171": 2500,
+      "31560081": 1200,
+      "72989439": 2500
+    },
+    "always_set": [
+      31560081
+    ],
+    "set_when_outclassed": [
+      23205979,
+      26202165,
+      78010363
+    ],
+    "never_summon": [
+      72989439
+    ],
+    "thresholds": {
+      "solemn_lp": 4000,
+      "solemn_low_lp": 2000,
+      "solemn_monster_threat": 3800,
+      "solemn_spell_threat": 3500,
+      "mirror_force_threat": 3400,
+      "mirror_force_atk": 1900,
+      "torrential_threat": 4100,
+      "ring_threat": 3700,
+      "book_of_moon_threat": 3400,
+      "call_end_phase_value": 3000,
+      "feather_duster_threat": 3200,
+      "raigeki_threat": 3200,
+      "dark_hole_margin": 1800,
+      "dark_hole_threat": 4200,
+      "premature_burial_lp": 800,
+      "premature_burial_value": 2600,
+      "hand_spell_lp": 1000,
+      "bls_threat": 3600,
+      "dd_lady_threat": 3300,
+      "dd_lady_power": 1800
+    }
+  },
+  "rules": []
+}

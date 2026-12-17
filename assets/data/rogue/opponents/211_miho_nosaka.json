@@ -1,0 +1,55 @@
+{
+  "id": "miho_nosaka",
+  "name": "Miho Nosaka",
+  "portrait": "MihoNosaka.png",
+  "theme": "Mermaid Knight, Cure Mermaid and Abyss Soldier rule A Legendary Ocean, while King of the Swamp and Fusion Gate call up her ocean Fusion Monsters.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 211},
+  "decks": [
+    {
+      "tier": 1,
+      "source": "Player decklist (UberTrainer3000, Discord cpu-decks forum \"Miho Nosaka (T1)\", 2026-12-06; CPU deck review 2026-12-14; user changes 2026-12-14: third copies of Polymerization, Fusion Gate, Enchanting Mermaid and Amazon of the Seas -> Pot of Greed, Swords of Revealing Light, Trap Hole, Sakuretsu Armor, then Ice Water, Enchanting Mermaid, Amazon of the Seas, Supply and Red Archery Girl -> Mermaid Knight, 2 Cure Mermaid, 2 Abyss Soldier; deck sim 2026-12-14: 50.0% T1 / 35.6% T2 / 14.4% T3, rated Tier 1), placed as Miho Nosaka Tier 1 (user, 2026-12-14: \"Yes, add her\"); portrait: the user's cutout",
+      "main": [
+        {"id": 24094653, "count": 2, "name": "Polymerization"},
+        {"id": 33550694, "count": 2, "name": "Fusion Gate"},
+        {"id": 295517, "count": 1, "name": "A Legendary Ocean"},
+        {"id": 73628505, "count": 1, "name": "Terraforming"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 4206964, "count": 2, "name": "Trap Hole"},
+        {"id": 95286165, "count": 1, "name": "De-Fusion"},
+        {"id": 27967615, "count": 1, "name": "Fusion Weapon"},
+        {"id": 79109599, "count": 3, "name": "King of the Swamp"},
+        {"id": 75376965, "count": 1, "name": "Enchanting Mermaid"},
+        {"id": 24435369, "count": 3, "name": "Mermaid Knight"},
+        {"id": 85802526, "count": 3, "name": "Cure Mermaid"},
+        {"id": 22359980, "count": 1, "name": "Mirror Wall"},
+        {"id": 17653779, "count": 1, "name": "Fairy's Hand Mirror"},
+        {"id": 99426834, "count": 1, "name": "Beastking of the Swamps"},
+        {"id": 38142739, "count": 1, "name": "Petit Angel"},
+        {"id": 83464209, "count": 1, "name": "Mystical Sheep #2"},
+        {"id": 96947648, "count": 1, "name": "Salvage"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 72302403, "count": 1, "name": "Swords of Revealing Light"},
+        {"id": 56120475, "count": 1, "name": "Sakuretsu Armor"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 18318842, "count": 2, "name": "Abyss Soldier"},
+        {"id": 93343894, "count": 1, "name": "Water Magician"},
+        {"id": 17968114, "count": 1, "name": "Amazon of the Seas"},
+        {"id": 29402771, "count": 1, "name": "Rainbow Marine Mermaid"},
+        {"id": 71746462, "count": 1, "name": "Sea Kamen"},
+        {"id": 65623423, "count": 1, "name": "Gruesome Goo"},
+        {"id": 94022093, "count": 1, "name": "Behegon"},
+        {"id": 86100785, "count": 1, "name": "Zone Eater"},
+        {"id": 26902560, "count": 1, "name": "Fusion Sage"},
+        {"id": 7935043, "count": 1, "name": "Aegis of the Ocean Dragon Lord"}
+      ],
+      "extra": [
+        {"id": 1641882, "count": 1, "name": "Fusionist"},
+        {"id": 80516007, "count": 1, "name": "Rare Fish"},
+        {"id": 86164529, "count": 1, "name": "Aqua Dragon"},
+        {"id": 80727036, "count": 1, "name": "Man-Eating Black Shark"},
+        {"id": 29929832, "count": 1, "name": "Marine Beast"}
+      ],
+      "pending": []
+    }
+  ]
+}

@@ -1,0 +1,620 @@
+//! Battle state for the UI: the duel, the AI opponent, and the human's
+//! in-progress choices (command menu, target selection), plus the overlay
+//! drawn on top of the 3D field. By concern: the command menu
+//! (`commands`), picking cards (`selection`), response windows (`prompt`)
+//! and the duel log and card text (`log`).
+
+use duel_core::log::{Actor, Recorder};
+use duel_core::save::SavedBattle;
+use duel_core::rogue::DuelStats;
+use duel_core::state::{MONSTER_ZONES, SPELL_TRAP_ZONES};
+use duel_core::*;
+
+use crate::fx::Fx;
+use crate::scene::{HUMAN, Play};
+
+mod commands;
+mod log;
+mod pick_grid;
+mod prompt;
+mod selection;
+
+pub use commands::{Menu, MenuItem, PhaseChoice, PhaseRow, Then};
+pub use log::describe;
+pub use pick_grid::{PickGrid, place_tag};
+pub use prompt::{ChainMode, Face, Head, Look, WindowPrompt, fill_figures, split_head};
+pub use selection::{PromptHead, SelKind, Selection};
+
+pub const AI_SEAT: PlayerId = 1 - HUMAN;
+
+/// A card in a card list: where it is, the card, whether it can be
+/// picked, and whether it already is.
+pub type ListCard = (CardRef, CardId, bool, bool);
+
+/// Piles that are picked from a card list rather than on the field.
+pub fn off_field(r: CardRef) -> bool {
+    matches!(r.loc, Location::Grave | Location::Extra | Location::Banished | Location::Deck)
+}
+
+/// A sigil or curse with duel effects (either player's), as the duel
+/// screen shows it: it has no card picture, so it gets a face of its own.
+#[derive(Debug, Clone)]
+pub struct SigilBadge {
+    /// Its card in the duel (in its owner's sigil zone).
+    pub card: CardId,
+    /// Whose sigil zone it is in.
+    pub owner: PlayerId,
+    pub name: String,
+    pub icon: std::path::PathBuf,
+    pub text: String,
+    /// A Shadow Duel curse (shown with a skull, not an icon).
+    pub curse: bool,
+}
+
+pub struct Battle {
+    pub duel: Duel,
+    ai: RuleAgent,
+    pub log: Vec<String>,
+    pub hover: Option<CardRef>,
+    /// The card shown in the detail panel.
+    pub detail: Option<CardId>,
+    /// Where the detail card was picked from (to show its field ATK).
+    pub detail_at: Option<CardRef>,
+    pub menu: Option<Menu>,
+    pub selection: Option<Selection>,
+    pub show_log: bool,
+    /// Bumped whenever the drawn scene changes.
+    pub version: u64,
+    /// Cards played from a hand since the scene last looked, for the
+    /// hand-to-field animation.
+    pub plays: Vec<Play>,
+    /// Effects playing for what just happened; the duel waits for them.
+    pub fx: Fx,
+    /// What the human did this duel (for the Rogue scorecard).
+    pub stats: DuelStats,
+    /// The opponent's name.
+    pub opponent_name: String,
+    /// The opponent's picture (a Rogue duelist's), shown in the corner.
+    pub opponent_portrait: Option<std::path::PathBuf>,
+    /// The human's character in a Rogue run: their name on the name plate
+    /// ("You" without one) and their picture beside it.
+    pub player_name: Option<String>,
+    pub player_portrait: Option<std::path::PathBuf>,
+    /// The phase overlay (X, or a right click) is open.
+    pub phase_overlay: bool,
+    /// The sigil drawer (Select) is open beside the card info panel; it
+    /// shows while the detail card has sigils boosting it.
+    pub sigil_panel: bool,
+    /// "Surrender?" is waiting for an answer.
+    pub confirm_surrender: bool,
+    /// "Discard these cards?" is waiting for an answer (a hand pick that has
+    /// all its cards).
+    pub confirm_pick: bool,
+    /// The human's monster zone that just attacked: once they can act
+    /// again, the controller moves to the next monster that can attack.
+    pub attacked_from: Option<usize>,
+    /// Set while A (full) or B (skip) is held.
+    pub chain_mode: Option<ChainMode>,
+    /// A pile shown as a card list (a Graveyard, your Extra Deck).
+    pub viewer: Option<CardRef>,
+    /// A choice just started: the controller should go to this card.
+    pub focus_request: Option<CardRef>,
+    /// The pause menu is open (the duel waits).
+    pub pause: Option<crate::screens::settings::PausePane>,
+    /// A scenario script plays both sides: `tick` only plays effects and
+    /// never acts.
+    pub scripted: bool,
+    /// The duel log being written (none in scenario runs or with
+    /// `DUEL_LOG=0`).
+    pub recorder: Option<Recorder>,
+    /// Who chose the action about to be applied, and why (the AI's
+    /// trace); unset: the human.
+    next_actor: Option<(Actor, Option<Decision>)>,
+    /// The human's sigils with duel effects (a Rogue run's), in sigil-zone
+    /// order.
+    pub sigils: Vec<SigilBadge>,
+    /// The tab the pick grid shows (LB / RB), for the pick with this title:
+    /// one place's cards instead of all of them.
+    pub pick_tab: Option<(String, Location)>,
+    /// The field's marks before the last action: while its effects play, a
+    /// badge that wasn't there yet stays hidden (a timer appears with its
+    /// card, not before the card has landed).
+    pub marks_before: Vec<crate::fx::FieldMarks>,
+}
+
+impl Battle {
+    pub fn new(duel: Duel, events: Vec<Event>, ai: RuleAgent, opponent_name: String) -> Self {
+        let lp = [0, 1].map(|p| duel.players[p].lp);
+        let stats = DuelStats::new(lp[AI_SEAT]);
+        let mut b = Self {
+            duel,
+            ai,
+            log: Vec::new(),
+            hover: None,
+            detail: None,
+            detail_at: None,
+            menu: None,
+            selection: None,
+            show_log: false,
+            version: 0,
+            plays: Vec::new(),
+            fx: Fx::new(lp),
+            stats,
+            opponent_name,
+            opponent_portrait: None,
+            player_name: None,
+            player_portrait: None,
+            phase_overlay: false,
+            sigil_panel: false,
+            confirm_surrender: false,
+            confirm_pick: false,
+            attacked_from: None,
+            chain_mode: None,
+            viewer: None,
+            focus_request: None,
+            pause: None,
+            scripted: false,
+            recorder: None,
+            next_actor: None,
+            sigils: Vec::new(),
+            marks_before: Vec::new(),
+            pick_tab: None,
+        };
+        let players = b.duel.players.clone();
+        b.fx.push_events(&events, &players, &players);
+        b.record(&events);
+        b
+    }
+
+    /// Rebuild a duel left mid-way: its log and reward stats as they were,
+    /// with nothing replayed on screen.
+    pub fn resume(db: duel_core::CardDb, saved: &SavedBattle, ai: RuleAgent) -> Result<Self, String> {
+        let (duel, events) = Duel::replay(db, &saved.record).map_err(|e| e.to_string())?;
+        let start_lp = saved.record.cfg.starting_lp.map_or(duel_core::state::STARTING_LP, |lp| lp[AI_SEAT]);
+        let mut b = Self::new(duel, Vec::new(), ai, saved.opponent_name.clone());
+        b.stats = DuelStats::new(start_lp);
+        b.record(&events);
+        Ok(b)
+    }
+
+    /// The duel as a quick-save.
+    pub fn saved(&self) -> SavedBattle {
+        SavedBattle {
+            record: self.duel.record(),
+            opponent_name: self.opponent_name.clone(),
+            duel_id: self.recorder.as_ref().map(|r| r.duel_id().to_string()),
+        }
+    }
+
+    /// Log the duel from here on (see `duel_core::log`).
+    pub fn start_log(&mut self, recorder: Recorder) {
+        self.recorder = Some(recorder);
+    }
+
+    pub fn name(&self, p: PlayerId) -> String {
+        if p == HUMAN { self.player_name.clone().unwrap_or_else(|| "You".into()) } else { self.opponent_name.clone() }
+    }
+
+    /// Whether the human may act now: their prompt, with no effects playing.
+    pub fn human_to_act(&self) -> bool {
+        !self.duel.is_over() && self.duel.prompt().player == HUMAN && !self.fx.busy()
+    }
+
+    /// One automatic step: the AI's action, or moving the human through
+    /// the Draw, Standby and End Phases when there is nothing else to do
+    /// there. Main 1, Battle and Main 2 always wait for the human, even with
+    /// no moves left. Returns false once the duel is over.
+    pub fn tick(&mut self) -> bool {
+        if self.duel.is_over() {
+            return false;
+        }
+        self.fx.update(std::time::Instant::now());
+        if self.fx.busy() {
+            return true;
+        }
+        if self.scripted {
+            return true;
+        }
+        // Cards of their own hand to pick (a discard): in the hand.
+        if self.sync_hand_pick() {
+            return true;
+        }
+        let prompt = self.duel.prompt();
+        let legal = self.duel.legal_actions();
+        // A flip effect of the human's: pick its targets now.
+        if prompt.player == HUMAN
+            && let PromptKind::ChooseTargets { source } = prompt.kind
+            && self.selection.is_none()
+            && !legal.contains(&Action::Pass)
+        {
+            self.menu = None;
+            self.selection = Some(Selection { forced: true, ..Selection::targets(source, legal) });
+            self.focus_request = self.first_option();
+            self.version += 1;
+            return true;
+        }
+        let action = if prompt.player == AI_SEAT {
+            if self.recorder.is_some() {
+                let (a, why) = self.ai.choose_traced(&self.duel, &legal);
+                Some((a, Actor::Ai, why))
+            } else {
+                Some((self.ai.choose(&self.duel, &legal), Actor::Ai, None))
+            }
+        } else if matches!(prompt.kind, PromptKind::Window { .. })
+            && self.chain_mode == Some(ChainMode::Skip)
+            && self.selection.is_none()
+        {
+            Some((Action::Pass, Actor::Auto, None))
+        } else if prompt.kind == PromptKind::Idle
+            && matches!(self.duel.phase, Phase::Draw | Phase::Standby | Phase::End)
+            && legal.len() == 1
+            && matches!(legal[0], Action::NextPhase | Action::EndTurn)
+        {
+            Some((legal[0].clone(), Actor::Auto, None))
+        } else {
+            None
+        };
+        if let Some((a, actor, why)) = action {
+            self.next_actor = Some((actor, why));
+            self.apply(a);
+        }
+        !self.duel.is_over()
+    }
+
+    pub fn apply(&mut self, a: Action) {
+        if let Err(e) = self.apply_events(a) {
+            self.log.push(format!("engine error: {e}"));
+        }
+    }
+
+    /// Like [`Battle::apply`], returning what happened (or the engine's
+    /// error).
+    pub fn apply_events(&mut self, a: Action) -> Result<Vec<Event>, String> {
+        if let Action::Attack { attacker, .. } = a
+            && self.duel.prompt().player == HUMAN
+        {
+            self.attacked_from = Some(attacker);
+        }
+        let source = self.play_source(&a);
+        let before = source.map(|(p, ..)| self.zone_cards(p));
+        let players_before = self.duel.players.clone();
+        let marks_before = self.field_marks();
+        let (actor, why) = self.next_actor.take().unwrap_or((Actor::Human, None));
+        let pending = self.recorder.as_ref().map(|r| r.before(&self.duel, &a, actor, why));
+        let result = match self.duel.apply(a) {
+            Ok(events) => {
+                if let (Some(r), Some(p)) = (&mut self.recorder, pending) {
+                    r.after(p, &self.duel, &events);
+                    r.finish(&self.duel);
+                }
+                self.fx.push_events(&events, &players_before, &self.duel.players);
+                self.fx.push_ticks(&marks_before, &self.field_marks());
+                self.marks_before = marks_before;
+                self.fx.mark_tokens(|c| self.duel.card(c).is_some_and(|d| d.is_token()));
+                if let (Some((player, hand_idx, hand_len, card, nth)), Some(before)) = (source, before)
+                    && let Some(to) = self.landing(player, card, &before)
+                {
+                    self.plays.push(Play {
+                        player,
+                        card,
+                        nth,
+                        hand_idx,
+                        hand_len,
+                        to,
+                    });
+                }
+                self.record(&events);
+                Ok(events)
+            }
+            Err(e) => Err(e.to_string()),
+        };
+        self.menu = None;
+        self.selection = None;
+        self.confirm_pick = false;
+        self.version += 1;
+        result
+    }
+
+    /// For an action that plays a card from hand: (player, hand index, hand
+    /// size, card, how many copies of it come earlier in the hand).
+    fn play_source(&self, a: &Action) -> Option<(PlayerId, usize, usize, CardId, usize)> {
+        let player = self.duel.prompt().player;
+        let hand_idx = match a {
+            Action::NormalSummon { hand_idx, .. }
+            | Action::SummonDefense { hand_idx, .. }
+            | Action::SetMonster { hand_idx, .. }
+            | Action::LpSummon { hand_idx, .. }
+            | Action::SetSpellTrap { hand_idx } => *hand_idx,
+            Action::Activate { source, .. } if source.loc == Location::Hand && source.player == player => source.idx,
+            _ => return None,
+        };
+        let hand = &self.duel.players[player].hand;
+        let card = *hand.get(hand_idx)?;
+        let nth = hand[..hand_idx].iter().filter(|&&c| c == card).count();
+        Some((player, hand_idx, hand.len(), card, nth))
+    }
+
+    /// What a player's monster and spell/trap zones hold, and the graveyard
+    /// size.
+    fn zone_cards(&self, p: PlayerId) -> (Vec<Option<CardId>>, usize) {
+        let pl = &self.duel.players[p];
+        let zones = pl
+            .monsters
+            .iter()
+            .chain(pl.spell_traps.iter())
+            .map(|z| z.as_ref().map(|f| f.card))
+            .collect();
+        (zones, pl.graveyard.len())
+    }
+
+    /// Where `card`, just played from `p`'s hand, came to rest: a zone that
+    /// newly holds it. A spell that resolved and went to the graveyard
+    /// lands in the zone it was activated in (the first free one, as the
+    /// engine picks); the effects move it on to the graveyard afterwards.
+    fn landing(&self, p: PlayerId, card: CardId, before: &(Vec<Option<CardId>>, usize)) -> Option<CardRef> {
+        let (now, grave) = self.zone_cards(p);
+        if let Some(i) = (0..now.len()).find(|&i| now[i] == Some(card) && before.0[i] != Some(card)) {
+            return Some(if i < MONSTER_ZONES {
+                CardRef::monster(p, i)
+            } else {
+                CardRef::spell_trap(p, i - MONSTER_ZONES)
+            });
+        }
+        let pl = &self.duel.players[p];
+        if grave <= before.1 || pl.graveyard.last() != Some(&card) {
+            return None;
+        }
+        Some(match duel_core::state::ZONE_FILL_ORDER.into_iter().find(|&z| before.0[MONSTER_ZONES + z].is_none()) {
+            Some(z) => CardRef::spell_trap(p, z),
+            None => CardRef::new(p, Location::Grave, 0),
+        })
+    }
+
+    /// The card id the human may look at in a slot, if any.
+    pub fn visible_card(&self, r: CardRef) -> Option<CardId> {
+        let d = &self.duel;
+        match r.loc {
+            Location::Hand => (r.player == HUMAN || d.hand_revealed(r.player)).then(|| d.card_at(r)).flatten(),
+            Location::Monster | Location::SpellTrap | Location::FieldZone => {
+                let f = d.field_card(r)?;
+                (f.position.is_face_up() || r.player == HUMAN).then_some(f.card)
+            }
+            Location::Grave => d.players[r.player].graveyard.last().copied(),
+            Location::Banished => d.players[r.player].banished.last().copied(),
+            Location::Deck | Location::Extra => None,
+            Location::Sigil => d.card_at(r),
+        }
+    }
+
+    /// Update hover; returns whether anything visible changed.
+    pub fn set_hover(&mut self, r: Option<CardRef>) -> bool {
+        if self.hover == r {
+            return false;
+        }
+        self.hover = r;
+        if let Some((r, id)) = r.and_then(|r| Some((r, self.visible_card(r)?))) {
+            self.detail = Some(id);
+            self.detail_at = Some(r);
+        }
+        true
+    }
+
+    /// The badge of the sigil or curse whose card is `id` (either player's).
+    pub fn sigil_badge(&self, id: CardId) -> Option<&SigilBadge> {
+        self.sigils.iter().find(|s| s.card == id)
+    }
+
+    /// The human's sigils and curses, in their sigil zone's order.
+    #[cfg(test)]
+    pub fn human_sigils(&self) -> impl Iterator<Item = &SigilBadge> {
+        self.sigils.iter().filter(|s| s.owner == HUMAN)
+    }
+
+    /// Whose a sigil or curse is, as its face says: "Yours", or the
+    /// opponent's name.
+    pub fn sigil_owner(&self, s: &SigilBadge) -> String {
+        if s.owner == HUMAN { "Yours".into() } else { self.name(s.owner) }
+    }
+
+    /// Handle a left click on the field or hand.
+    pub fn click(&mut self, r: Option<CardRef>) {
+        if let Some((r, id)) = r.and_then(|r| Some((r, self.visible_card(r)?))) {
+            self.detail = Some(id);
+            self.detail_at = Some(r);
+        }
+        if let Some(sel) = self.selection.take() {
+            self.pick(sel, r);
+            self.version += 1;
+            return;
+        }
+        self.menu = None;
+        // A Graveyard, or your Extra Deck: show its cards.
+        if let Some(r) = r
+            && (r.loc == Location::Grave || (r.loc == Location::Extra && r.player == HUMAN))
+            && !self.pile(r).is_empty()
+        {
+            self.viewer = Some(CardRef::new(r.player, r.loc, 0));
+            self.version += 1;
+            return;
+        }
+        // Your deck: give up (any time until the duel ends).
+        if r == Some(CardRef::new(HUMAN, Location::Deck, 0)) && !self.duel.is_over() {
+            self.menu = Some(Menu {
+                at: CardRef::new(HUMAN, Location::Deck, 0),
+                items: vec![MenuItem {
+                    label: "Surrender".into(),
+                    then: Then::Surrender,
+                }],
+            });
+        } else if let Some(r) = r
+            && self.human_to_act()
+            && self.duel.prompt().kind == PromptKind::Idle
+        {
+            let items = self.commands_for(r);
+            if !items.is_empty() {
+                self.menu = Some(Menu { at: r, items });
+            }
+        }
+        self.version += 1;
+    }
+
+    pub fn cancel(&mut self) {
+        // "No": back to picking, the cards still picked.
+        if self.confirm_pick {
+            self.confirm_pick = false;
+            self.version += 1;
+            return;
+        }
+        // A Yes / No window: B answers No.
+        if self.menu.is_none()
+            && self.viewer.is_none()
+            && let Some(wp) = self.window_prompt()
+            && let Some(i) = wp.no_index()
+        {
+            self.run(wp.options[i].1.clone());
+            return;
+        }
+        self.menu = None;
+        self.viewer = None;
+        if self.selection.as_ref().is_some_and(|s| s.forced) {
+            // Mandatory: step back one pick instead.
+            if let Some(sel) = &mut self.selection {
+                sel.picked.pop();
+            }
+        } else {
+            self.selection = None;
+        }
+        self.confirm_surrender = false;
+        self.version += 1;
+    }
+
+    /// Run the menu entry `i`.
+    pub fn choose_menu(&mut self, i: usize) {
+        let Some(menu) = self.menu.take() else { return };
+        let Some(item) = menu.items.into_iter().nth(i) else { return };
+        self.run(item.then);
+    }
+
+    /// Do what a menu entry or response button stands for.
+    pub fn run(&mut self, then: Then) {
+        match then {
+            Then::Apply(a) => self.apply(a),
+            Then::Select(sel) => {
+                self.selection = Some(sel);
+                self.focus_request = self.first_option();
+                self.version += 1;
+            }
+            Then::Surrender => {
+                self.confirm_surrender = true;
+                self.version += 1;
+            }
+        }
+    }
+
+    /// Give up the duel: the opponent wins.
+    pub fn surrender(&mut self) {
+        let players_before = self.duel.players.clone();
+        let events = self.duel.surrender(HUMAN);
+        if let Some(r) = &mut self.recorder {
+            r.finish(&self.duel);
+        }
+        self.fx.push_events(&events, &players_before, &self.duel.players);
+        self.record(&events);
+        self.menu = None;
+        self.selection = None;
+        self.phase_overlay = false;
+        self.confirm_surrender = false;
+        self.confirm_pick = false;
+        self.version += 1;
+    }
+
+    /// Every face-up field card's marks (turn timers, doom, counters), for
+    /// its badges and to see them change (see [`crate::fx::Fx::push_ticks`]).
+    pub fn field_marks(&self) -> Vec<crate::fx::FieldMarks> {
+        let mut out = Vec::new();
+        for p in 0..2 {
+            let zones = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)));
+            for r in zones {
+                let Some(card) = self.duel.card_at(r) else { continue };
+                let m = self.duel.marks(r);
+                if m != duel_core::Marks::default() {
+                    out.push((r, card, m));
+                }
+            }
+        }
+        out
+    }
+
+    /// Monsters with their current and printed ATK/DEF, for their plates:
+    /// face-up ones, and the human's own face-down ones.
+    pub fn monster_stats(&self) -> Vec<crate::scene::hud::StatPlate> {
+        let mut out = Vec::new();
+        for p in 0..2 {
+            for z in 0..MONSTER_ZONES {
+                let r = CardRef::monster(p, z);
+                let Some(m) = self.duel.field_card(r) else { continue };
+                if !(m.position.is_face_up() || p == HUMAN) {
+                    continue;
+                }
+                let Some(c) = self.duel.card(m.card) else { continue };
+                out.push(crate::scene::hud::StatPlate {
+                    r,
+                    atk: self.duel.atk(r),
+                    def: self.duel.def(r),
+                    base_atk: c.atk,
+                    base_def: c.def,
+                    defense: !m.position.is_attack(),
+                });
+            }
+        }
+        out
+    }
+
+    /// Whether the detail card is one in the human's hand.
+    pub fn detail_in_hand(&self) -> bool {
+        self.detail_at.is_some_and(|r| {
+            r.loc == Location::Hand && r.player == HUMAN && self.duel.card_at(r) == self.detail
+        })
+    }
+
+    /// The detail card's ATK/DEF on the field now (with equips, field
+    /// spells and sigils), while it is still a visible monster there.
+    pub fn detail_field_stats(&self) -> Option<(i32, i32)> {
+        let r = self.detail_at.filter(|r| r.loc == Location::Monster)?;
+        let m = self.duel.field_card(r)?;
+        (Some(m.card) == self.detail && (m.position.is_face_up() || r.player == HUMAN)).then(|| (self.duel.atk(r), self.duel.def(r)))
+    }
+}
+
+/// What activating the card at `source` does: activate at once, or pick
+/// targets among `acts` first.
+fn activation(source: CardRef, acts: Vec<Action>) -> Option<Then> {
+    let first = acts.first()?.clone();
+    let targeted = acts.iter().any(|a| matches!(a, Action::Activate { targets, .. } if !targets.is_empty()));
+    Some(if targeted { Then::Select(Selection::targets(source, acts)) } else { Then::Apply(first) })
+}
+
+/// The human's card an action is about (what you click to get it).
+fn action_subject(a: &Action) -> Option<CardRef> {
+    Some(match a {
+        Action::NormalSummon { hand_idx, .. }
+        | Action::SummonDefense { hand_idx, .. }
+        | Action::SetMonster { hand_idx, .. }
+        | Action::LpSummon { hand_idx, .. }
+        | Action::SetSpellTrap { hand_idx } => CardRef::hand(HUMAN, *hand_idx),
+        Action::FlipSummon { zone } | Action::ChangePosition { zone } => CardRef::monster(HUMAN, *zone),
+        Action::Attack { attacker, .. } => CardRef::monster(HUMAN, *attacker),
+        Action::Activate { source, .. } => *source,
+        _ => return None,
+    })
+}
+
+/// The monster a summon's tribute index names: one of your zones, or
+/// (`MONSTER_ZONES + z`) the opponent's zone `z`, tributed as if yours
+/// (Soul Exchange).
+fn tribute_ref(z: usize) -> CardRef {
+    duel_core::action::tribute_ref(HUMAN, z)
+}
+
+#[cfg(test)]
+mod tests;

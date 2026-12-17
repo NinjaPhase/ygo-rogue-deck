@@ -1,0 +1,55 @@
+{
+  "id": "weevil_underwood",
+  "name": "Weevil Underwood",
+  "portrait": "WeevilUnderwood.png",
+  "status": "playable",
+  "unlock": "Win a run with Rex Raptor",
+  "unlock_by": {
+    "won_as": "rex_raptor"
+  },
+  "loadouts": [
+    {
+      "name": "Swarming Hive",
+      "packs": [
+        "WEEVIL-UNDERWOOD",
+        "WEEVIL-UNDERWOOD",
+        "MRD",
+        "IOC"
+      ],
+      "staples": [
+        91512835,
+        23615409,
+        27911549
+      ],
+      "relic": "wildwood_charm",
+      "favored": [
+        "chitin_carapace",
+        "earth_orb",
+        "evolution_tablet",
+        "tribute_power",
+        "token_resonance",
+        "bedrock",
+        "moth_brood",
+        "parasite_infestation",
+        "earth_transplant",
+        "token_regiment",
+        "token_martyrs"
+      ]
+    },
+    {
+      "name": "Overgrown Garden",
+      "packs": [
+        "WEEVIL-UNDERWOOD",
+        "WEEVIL-UNDERWOOD",
+        "SAVAGE-WILDS",
+        "EE2"
+      ],
+      "staples": [
+        48686504,
+        53257892,
+        20546916
+      ],
+      "relic": "pollinator"
+    }
+  ]
+}

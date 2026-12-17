@@ -1,0 +1,42 @@
+{
+  "id": "shadow_coliseum_manager",
+  "name": "Shadow Coliseum Manager",
+  "portrait": "ShadowColiseumManager.png",
+  "theme": "Kaiser Colosseum keeps the opponent's field no bigger than his own, while Gagagigo, Negate Attack and Attack and Receive hold off their attacks.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 216},
+  "stall": [1],
+  "decks": [
+    {
+      "tier": 1,
+      "source": "Player decklist (UberTrainer3000, Discord cpu-decks forum \"Shadow Coliseum manager (T1-3)\"; CPU deck review 2026-12-14) with v8 (the user's changes, Dec 14: one Terraforming, the Dian Ketos kept, Graceful Charity and Fissure out; then Drooling Lizard, Beaked Snake and Niwatori -> Swords of Revealing Light, a 2nd Sakuretsu Armor and Monster Reborn), 42 cards; deck sim 43.4% T1 / 24.4% T2 / 10.2% T3; placed at Tier 1 (user, 2026-12-15: \"Yes, add all five\"); portrait: the user's cutout",
+      "main": [
+        {"id": 35059553, "count": 3, "name": "Kaiser Colosseum"},
+        {"id": 49003308, "count": 3, "name": "Gagagigo"},
+        {"id": 93599951, "count": 3, "name": "Dark Spirit of the Silent"},
+        {"id": 5318639, "count": 2, "name": "Mystical Space Typhoon"},
+        {"id": 63689843, "count": 3, "name": "Attack and Receive"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 56120475, "count": 2, "name": "Sakuretsu Armor"},
+        {"id": 77491079, "count": 2, "name": "Gale Lizard"},
+        {"id": 71829750, "count": 1, "name": "Serpentine Princess"},
+        {"id": 75109441, "count": 2, "name": "Cobraman Sakuzy"},
+        {"id": 43230671, "count": 1, "name": "Ancient Lizard Warrior"},
+        {"id": 15480588, "count": 1, "name": "Armored Lizard"},
+        {"id": 73628505, "count": 1, "name": "Terraforming"},
+        {"id": 84257639, "count": 3, "name": "Dian Keto the Cure Master"},
+        {"id": 72302403, "count": 1, "name": "Swords of Revealing Light"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 14315573, "count": 3, "name": "Negate Attack"},
+        {"id": 8131171, "count": 1, "name": "Sinister Serpent"},
+        {"id": 11250655, "count": 1, "name": "Emperor of the Land and Sea"},
+        {"id": 76512652, "count": 1, "name": "Krokodilus"},
+        {"id": 94412545, "count": 1, "name": "Mechaleon"},
+        {"id": 17115745, "count": 1, "name": "Yormungarde"},
+        {"id": 2906250, "count": 1, "name": "Grappler"},
+        {"id": 30888983, "count": 3, "name": "The Selection"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

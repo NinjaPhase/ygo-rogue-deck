@@ -1,0 +1,51 @@
+{
+  "id": "tristan_taylor",
+  "name": "Tristan Taylor",
+  "portrait": "TristanTaylor.png",
+  "status": "playable",
+  "unlock": "Win a run with Weevil Underwood",
+  "unlock_by": {
+    "won_as": "weevil_underwood"
+  },
+  "loadouts": [
+    {
+      "name": "Gagagoogoo",
+      "packs": [
+        "TRISTAN-TAYLOR",
+        "TRISTAN-TAYLOR",
+        "LOD",
+        "MFC"
+      ],
+      "staples": [
+        49003308,
+        43793530,
+        39674352
+      ],
+      "relic": "normal_power",
+      "favored": [
+        "warrior_blade",
+        "earth_orb",
+        "commoners_epitaph",
+        "normal_barrier",
+        "tenacity_of_the_weak",
+        "vanguard_call",
+        "earth_transplant"
+      ]
+    },
+    {
+      "name": "Hidden Blade",
+      "packs": [
+        "TRISTAN-TAYLOR",
+        "TRISTAN-TAYLOR",
+        "IOC",
+        "SOD"
+      ],
+      "staples": [
+        41006930,
+        4041838,
+        70861343
+      ],
+      "relic": "ninja_scroll"
+    }
+  ]
+}

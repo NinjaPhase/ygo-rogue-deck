@@ -1,0 +1,50 @@
+{
+  "id": "espa_roba",
+  "name": "Espa Roba",
+  "portrait": "EspaRoba.png",
+  "status": "playable",
+  "unlock": "Win a run with Ishizu Ishtar",
+  "unlock_by": {
+    "won_as": "ishizu_ishtar"
+  },
+  "loadouts": [
+    {
+      "name": "Psychic Units",
+      "packs": [
+        "ESPA-ROBA",
+        "ESPA-ROBA",
+        "PSV",
+        "MFC"
+      ],
+      "staples": [
+        77585513,
+        303660,
+        2851070
+      ],
+      "relic": "mind_reader",
+      "favored": [
+        "ancient_gear",
+        "dark_orb",
+        "union_dock",
+        "unionize",
+        "tribute_power",
+        "union_hangar"
+      ]
+    },
+    {
+      "name": "Power Grid",
+      "packs": [
+        "ESPA-ROBA",
+        "ESPA-ROBA",
+        "MRD",
+        "BE2"
+      ],
+      "staples": [
+        63142001,
+        19733961,
+        61181383
+      ],
+      "relic": "overcharge"
+    }
+  ]
+}

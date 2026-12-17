@@ -1,0 +1,38 @@
+{
+  "id": "cats_chasing_a_bird",
+  "name": "Cats Chasing a Bird",
+  "portrait": "CatsChasingABird.png",
+  "theme": "Rescue Cat and Last Will fetch Hand of Nephthys to call Sacred Phoenix of Nephthys, while The Seal of Orichalcos clears the field around it.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 163},
+  "decks": [
+    {
+      "tier": 2,
+      "source": "Player decklist (Xaddgx, Discord \"Cats Chasing a Bird\", 2026-12-08, no tier given; CPU deck review 2026-12-08; deck sim 2026-12-08: 58.6% T1 / 55.0% T2 / 39.7% T3, rated Tier 2), placed as Cats Chasing a Bird Tier 2, 2026-12-08; portrait: placeholder until the user's art",
+      "main": [
+        {"id": 24140059, "count": 2, "name": "A Cat of Ill Omen"},
+        {"id": 14878871, "count": 3, "name": "Rescue Cat"},
+        {"id": 85602018, "count": 3, "name": "Last Will"},
+        {"id": 8634636, "count": 1, "name": "Dark Cat with White Tail"},
+        {"id": 14087893, "count": 2, "name": "Book of Moon"},
+        {"id": 98446407, "count": 2, "name": "Hand of Nephthys"},
+        {"id": 34124316, "count": 1, "name": "Cyber Jar"},
+        {"id": 61441708, "count": 2, "name": "Sacred Phoenix of Nephthys"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 53129443, "count": 1, "name": "Dark Hole"},
+        {"id": 53582587, "count": 3, "name": "Torrential Tribute"},
+        {"id": 73628505, "count": 2, "name": "Terraforming"},
+        {"id": 70368879, "count": 1, "name": "Upstart Goblin"},
+        {"id": 83968380, "count": 3, "name": "Jar of Greed"},
+        {"id": 95841282, "count": 2, "name": "Cat's Ear Tribe"},
+        {"id": 58577036, "count": 3, "name": "Reasoning"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 26376390, "count": 1, "name": "Copycat"},
+        {"id": 48179391, "count": 2, "name": "The Seal of Orichalcos"},
+        {"id": 57728570, "count": 1, "name": "Crush Card Virus"},
+        {"id": 30461781, "count": 3, "name": "Legacy of Yata-Garasu"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

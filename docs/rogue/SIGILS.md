@@ -1,0 +1,82 @@
+# Sigils
+
+Rogue Mode's sigils are ygo-rogue-duelist's relics (CC0): 390 of them,
+including 85 fusions and 56 cursed sigils. Each has upstream's text and price, has been checked
+against upstream's code, and has a test (`core/tests/it/sigils_*.rs`).
+Where this game differs from upstream, the test has an
+`// Upstream: ... Here: ...` comment. The cursed sigils are in
+[CURSED_SIGILS.md](CURSED_SIGILS.md).
+
+Sigil text follows Problem-Solving Card Text, and says "LP", never "Life Points".
+
+## Where they live
+
+- **Data:** `assets/data/rogue/sigils/NN_<theme>.json`, one file per theme
+  (`01_stats` ... `10_systems`, and `10_cursed`). Fused sigils are in `00_core.json`, in
+  upstream's FUSED order, which is the order fusions are tried.
+- **Upstream's list:** `tools/sigils/relics.json` has every relic's text,
+  price, art and fusion pieces (`python tools/sigils/import_relics.py`).
+  The art is in `assets/img/sigils/` (`python tools/sigils/fetch_art.py`).
+- **Out-of-duel effects:** `RunEffect` (`core/src/rogue/sigil_run.rs`).
+- **Duel effects:** the card effect DSL ([EFFECTS.md](../cards/EFFECTS.md)),
+  plus per-theme engine modules (`core/src/engine/sigil_*.rs`, `start.rs`).
+
+## Fusions
+
+- **Recipes:** a fusion lists its `fusion` pieces. `fusion_needed` makes a
+  partial recipe: Attribute Mutation takes any 3 of its 6 Surgeries.
+  `fusion_required` names pieces that must be there: Unstable DNA needs DNA
+  Rewrite, Kindred Bond and 1 Surgery. A piece gained after its fusion is
+  owned is absorbed quietly.
+- **Fusions of fusions:** Genetic Override fuses Attribute Mutation and
+  Unstable DNA, in the same gain if both complete (`Fusion.then`). Owning a
+  fusion counts as owning its pieces' pieces (`RogueData::have` / `absorbed`).
+  A piece shared by several fusions stays on offer until all of them are
+  owned (`obtainable`).
+- **Shop weighting:** as upstream's FUSED_STOCK. A fusion that absorbed a
+  shop-stock sigil weighs that sigil's cards ×4 among the shop's singles
+  (at most 30, after the Deck's multipliers): the `fused_stock` run effect,
+  read by `stock_multipliers` (`rogue/shop.rs`). The fusion gets no stock
+  slot of its own. The exception is Oblivion Fusion Destruction, which keeps
+  Fusion Chamber's slot as well as the weight, as upstream does.
+- **Custom Tokens:** upstream has Tokens that the card database lacks (Moth
+  Token, Dandelion Token). They live in `assets/data/rogue/tokens.json`,
+  with their artwork in `assets/img/cards_cropped/`, never in cards.db. A sigil that
+  summons one carries it (`SigilCard.tokens`) into the Duel's card list.
+  Everywhere else the real Tokens are used: Sheep (Scapegoat Pasture, `plain`:
+  without the Sheep Token's own restrictions), Lamb and Clone.
+
+## Engine limit
+
+A card's effects are told apart by their trigger, so one sigil can't have two
+effects with the same trigger: both would run the first. Put them in one
+effect, using `if` operations.
+
+## Differences from upstream
+
+Each is also an `// Upstream: ... Here: ...` comment on its test. Among them:
+
+- Unstable DNA and Genetic Override declare when the Duel starts, not at the
+  first Draw Phase. In play it is the same moment.
+- Machine King's Coating and Machine Duplication use the card database's
+  Clone Token (a DARK Fiend), where upstream has a custom DARK Machine Token.
+  The copy makes it a Machine with the copied Level and Attribute, so only
+  the printed Type differs.
+- Chimera Sphinx's Summon from the Deck follows the normal Summoning
+  conditions; upstream ignores them.
+
+## Not ported
+
+- **Faulty Printer.** We don't port misprints, or any mechanic that makes
+  custom or randomised cards. Don't port it, or anything like it.
+
+## Base-game changes the sigils brought
+
+- **Prices:** each sigil costs upstream's price, not a flat 50, so the
+  early-price offer rule applies.
+- **Shop rerolls:** a reroll gives general stock, as upstream does. The
+  singles drop the guided card type, and the duelist's booster isn't
+  restocked. The guided pack stays until it is bought. The guided sigil stays
+  only with Resupply (upstream: "Rerolls don't keep it").
+- **Starter and Structure Decks** are sold in the shop only with Structured
+  Approach (a flat 20%).

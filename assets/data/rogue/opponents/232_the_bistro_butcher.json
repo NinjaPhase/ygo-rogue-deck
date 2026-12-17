@@ -1,0 +1,39 @@
+{
+  "id": "the_bistro_butcher",
+  "name": "The Bistro Butcher",
+  "portrait": "TheBistroButcher.png",
+  "theme": "The Bistro Butcher leads this deck, backed by Greed and Hiro's Shadow Scout.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 232},
+  "stall": [2],
+  "decks": [
+    {
+      "tier": 2,
+      "source": "Player decklist (Grandiloquent Goblin, Discord cpu-decks forum \"Butcher's Greed\"; CPU deck review 2026-12-14); Tier 1: butchers-greed (40+0), deck sim 40.6% T1 / 35.9% T2 / 22.4% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: placeholder from the card art of The Bistro Butcher Moved up a tier (user, 2026-12-15: \"bistro butcher should be T2 and baseball kid T3\").",
+      "main": [
+        {"id": 89405199, "count": 3, "name": "Greed"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 71107816, "count": 3, "name": "The Bistro Butcher"},
+        {"id": 77379481, "count": 3, "name": "Sasuke Samurai #3"},
+        {"id": 77561728, "count": 2, "name": "Disturbance Strategy"},
+        {"id": 81863068, "count": 3, "name": "Hiro's Shadow Scout"},
+        {"id": 43434803, "count": 1, "name": "The Shallow Grave"},
+        {"id": 72302403, "count": 1, "name": "Swords of Revealing Light"},
+        {"id": 72892473, "count": 1, "name": "Card Destruction"},
+        {"id": 7089711, "count": 3, "name": "Hane-Hane"},
+        {"id": 94192409, "count": 2, "name": "Compulsory Evacuation Device"},
+        {"id": 39537362, "count": 1, "name": "Ordeal of a Traveler"},
+        {"id": 24140059, "count": 3, "name": "A Cat of Ill Omen"},
+        {"id": 42703248, "count": 1, "name": "Giant Trunade"},
+        {"id": 77491079, "count": 3, "name": "Gale Lizard"},
+        {"id": 53119267, "count": 2, "name": "Magical Thorn"},
+        {"id": 33508719, "count": 1, "name": "Morphing Jar"},
+        {"id": 14315573, "count": 2, "name": "Negate Attack"},
+        {"id": 93920745, "count": 1, "name": "Penguin Soldier"},
+        {"id": 37812118, "count": 2, "name": "Cup of Ace"},
+        {"id": 58775978, "count": 1, "name": "Nightmare's Steelcage"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

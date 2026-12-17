@@ -1,0 +1,89 @@
+use serde::{Deserialize, Serialize};
+
+use crate::action::AttackTarget;
+use crate::card::CardId;
+use crate::state::{CardRef, DuelResult, PlayerId, Position};
+use crate::Phase;
+
+/// Something that happened in the duel, for logs and UI animation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Event {
+    DuelStart { first_player: PlayerId },
+    TurnStart { turn: u32, player: PlayerId },
+    PhaseChanged { player: PlayerId, phase: Phase },
+    Draw { player: PlayerId, card: CardId },
+    Summon { player: PlayerId, card: CardId, zone: usize, set: bool },
+    FlipSummon { player: PlayerId, card: CardId, zone: usize },
+    PositionChanged { player: PlayerId, zone: usize, position: Position },
+    /// A Spell/Trap was Set (`card`: which; 0 in logs from before it was kept).
+    SetSpellTrap {
+        player: PlayerId,
+        zone: usize,
+        #[serde(default)]
+        card: CardId,
+    },
+    Activate { player: PlayerId, card: CardId, targets: Vec<CardRef> },
+    Equip { player: PlayerId, card: CardId, to: CardRef },
+    Tribute { player: PlayerId, card: CardId },
+    Attack { player: PlayerId, attacker: usize, target: AttackTarget },
+    Flip { player: PlayerId, zone: usize, card: CardId },
+    /// `battle`: destroyed by battle (else by a card effect or rule).
+    Destroyed { player: PlayerId, card: CardId, #[serde(default)] battle: bool },
+    SentToGrave { player: PlayerId, card: CardId },
+    Discard { player: PlayerId, card: CardId },
+    /// A monster was Special Summoned from a Graveyard.
+    SpecialSummon { player: PlayerId, card: CardId, zone: usize },
+    /// A Fusion Monster was summoned from the Extra Deck.
+    FusionSummon { player: PlayerId, card: CardId, zone: usize },
+    /// A Ritual Monster was Ritual Summoned.
+    RitualSummon { player: PlayerId, card: CardId, zone: usize },
+    /// `player`'s hand was shown to their opponent.
+    HandRevealed { player: PlayerId, cards: Vec<CardId> },
+    /// A Fusion Monster went back to the Extra Deck.
+    ReturnedToExtra { player: PlayerId, card: CardId },
+    /// A set card was shown to both players and stays set.
+    Revealed { player: PlayerId, card: CardId },
+    /// The chain starts resolving (`links` cards, last first).
+    ChainResolving { links: usize },
+    /// A monster on the field went back to its owner's hand.
+    ReturnedToHand { player: PlayerId, card: CardId },
+    /// A card was banished from a Graveyard.
+    /// `by`: the player whose effect banished it.
+    Banished { player: PlayerId, card: CardId, #[serde(default)] by: PlayerId },
+    /// A Field Spell was activated into `player`'s field zone.
+    FieldActivated { player: PlayerId, card: CardId },
+    /// `battle`: battle damage (else effect damage, a cost or a gain).
+    LpChanged { player: PlayerId, delta: i32, lp: i32, #[serde(default)] battle: bool },
+    /// `player` called a coin toss (heads or tails), like ygopro's
+    /// `HINT_OPSELECTED` after `Duel.AnnounceCoin`.
+    CoinCalled { player: PlayerId, heads: bool },
+    /// Coins were tossed for `player`'s effect, all at once (`true`:
+    /// heads), like ygopro's `MSG_TOSS_COIN`.
+    CoinToss { player: PlayerId, results: Vec<bool> },
+    /// `player` took control of a monster, now in their zone `zone`.
+    ControlChanged { player: PlayerId, card: CardId, zone: usize },
+    /// An activation or summon was negated and the card destroyed.
+    Negated { player: PlayerId, card: CardId },
+    /// A card went from a GY or Deck to its owner's hand.
+    AddedToHand { player: PlayerId, card: CardId },
+    /// A card was put on top of (or under) its owner's Deck.
+    ReturnedToDeck { player: PlayerId, card: CardId, bottom: bool },
+    DeckShuffled { player: PlayerId },
+    /// The turn player's Battle Phase ended early.
+    BattlePhaseEnded { player: PlayerId },
+    /// A die was rolled for `player`'s effect.
+    DiceRolled { player: PlayerId, result: u8 },
+    /// The attack of `player`'s monster was negated.
+    AttackNegated { player: PlayerId },
+    /// The current attack changed: now `attacker` (zone) attacks `target`.
+    AttackChanged { player: PlayerId, attacker: usize, target: AttackTarget },
+    /// `player` declared `label` (a Type, Attribute, card name, zone or
+    /// option) for `card`'s effect.
+    Declared { player: PlayerId, card: CardId, label: String },
+    /// `player`'s turn was skipped.
+    TurnSkipped { player: PlayerId },
+    DuelEnd { result: DuelResult },
+    /// A card was put face-up in a Spell & Trap Zone or the Field Zone
+    /// without being activated (a sigil, as the duel starts).
+    Placed { player: PlayerId, card: CardId },
+}

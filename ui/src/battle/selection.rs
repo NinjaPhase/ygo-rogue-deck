@@ -1,0 +1,618 @@
+//! Choosing cards: what a selection is, which cards it can take, and how
+//! picks become an action.
+
+use duel_core::*;
+use duel_core::effects::Choice;
+use duel_core::engine::opponent;
+use duel_core::state::MONSTER_ZONES;
+
+use crate::scene::HUMAN;
+use super::{Battle, ListCard, action_subject, activation, off_field, tribute_ref};
+
+/// What the human is choosing after picking a command.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SelKind {
+    /// Monsters to tribute (count).
+    Tributes(usize),
+    /// The targets of an effect, picked one card at a time.
+    Target,
+    /// The monster to attack.
+    AttackTarget,
+    /// The card whose effect to activate ("Activate the effect of a
+    /// card?" answered Yes): its targets, if any, come next.
+    Activation,
+    /// Cards of the human's own hand an effect takes as it resolves (a
+    /// discard: Graceful Charity): between `min` and `max` of them, picked
+    /// in the hand and confirmed with Done.
+    HandPick { min: usize, max: usize },
+}
+
+#[derive(Debug, Clone)]
+pub struct Selection {
+    pub title: String,
+    pub kind: SelKind,
+    /// The legal actions still compatible with what was picked so far.
+    pub candidates: Vec<Action>,
+    pub picked: Vec<CardRef>,
+    /// The attacking monster (for the attack marker).
+    pub attacker: Option<CardRef>,
+    /// The card whose effect is choosing targets.
+    pub source: Option<CardRef>,
+    /// A mandatory choice (a flip effect): it can't be cancelled.
+    pub forced: bool,
+}
+
+impl Selection {
+    pub(crate) fn new(title: String, kind: SelKind, candidates: Vec<Action>) -> Self {
+        Self { title, kind, candidates, picked: vec![], attacker: None, source: None, forced: false }
+    }
+
+    pub(crate) fn targets(source: CardRef, candidates: Vec<Action>) -> Self {
+        Self { source: Some(source), ..Self::new(String::new(), SelKind::Target, candidates) }
+    }
+}
+
+/// A prompt's heading: the card asking (its art and name), a word on what
+/// it asks, the question, and how many cards are picked of how many.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PromptHead {
+    pub source: Option<CardId>,
+    pub what: &'static str,
+    pub head: super::Head,
+    pub count: Option<(usize, usize)>,
+    /// A rule asking, not a card (the hand size limit): its name and icon.
+    pub rule: Option<(&'static str, &'static str)>,
+}
+
+/// Where a selection stands: the cards that may be picked next, the
+/// action that the picks so far already make, and which choice is next.
+pub(crate) struct Progress {
+    options: Vec<CardRef>,
+    complete: Option<Action>,
+    choice: usize,
+}
+
+/// A target list split by the effect's choices (as the engine splits it:
+/// each choice but the last takes its minimum, the last the rest).
+pub(crate) fn segments(choices: &[Choice], targets: &[CardRef]) -> Vec<Vec<CardRef>> {
+    if choices.is_empty() {
+        return vec![targets.to_vec()];
+    }
+    let mut out = Vec::new();
+    let mut rest = targets;
+    for (i, c) in choices.iter().enumerate() {
+        let n = if i + 1 == choices.len() { rest.len() } else { c.min.min(rest.len()) };
+        out.push(rest[..n].to_vec());
+        rest = &rest[n..];
+    }
+    out
+}
+
+impl Battle {
+    /// Cards/zones to outline as clickable.
+    pub fn selectable(&self) -> Vec<CardRef> {
+        if let Some(sel) = &self.selection {
+            return self.selection_options(sel);
+        }
+        if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for a in self.duel.legal_actions() {
+            if let Some(r) = action_subject(&a)
+                && !out.contains(&r)
+            {
+                out.push(r);
+            }
+        }
+        out
+    }
+
+    pub(crate) fn selection_options(&self, sel: &Selection) -> Vec<CardRef> {
+        // Every card the effect offers, those picked already included (to
+        // pick them back).
+        if let SelKind::HandPick { .. } = sel.kind {
+            return self.duel.pick_options();
+        }
+        let op = opponent(HUMAN);
+        let mut out = Vec::new();
+        for a in &sel.candidates {
+            let refs: Vec<CardRef> = match (&sel.kind, a) {
+                (
+                    SelKind::Tributes(_),
+                    Action::NormalSummon { tributes, .. }
+                    | Action::SummonDefense { tributes, .. }
+                    | Action::SetMonster { tributes, .. },
+                ) => {
+                    let refs: Vec<CardRef> = tributes.iter().map(|&z| tribute_ref(z)).collect();
+                    if sel.picked.iter().all(|p| refs.contains(p)) {
+                        refs.into_iter().filter(|r| !sel.picked.contains(r)).collect()
+                    } else {
+                        vec![]
+                    }
+                }
+                (SelKind::Target, _) => return self.progress(sel).options,
+                (
+                    SelKind::AttackTarget,
+                    Action::Attack {
+                        target: AttackTarget::Monster(z),
+                        ..
+                    },
+                ) => vec![CardRef::monster(op, *z)],
+                (SelKind::Activation, Action::Activate { source, .. }) => vec![*source],
+                _ => vec![],
+            };
+            for r in refs {
+                if !out.contains(&r) {
+                    out.push(r);
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether the selection in progress takes cards of the human's hand
+    /// (or already has): the hand shows its inactive / hovered / selected
+    /// states.
+    pub fn hand_picking(&self) -> bool {
+        let in_hand = |r: &CardRef| r.player == HUMAN && r.loc == Location::Hand;
+        self.selection.as_ref().is_some_and(|sel| sel.picked.iter().any(in_hand) || self.selection_options(sel).iter().any(in_hand))
+    }
+
+    /// The hand cards a selection has picked: they stay raised.
+    pub fn lifted(&self) -> &[CardRef] {
+        match &self.selection {
+            Some(sel) if self.hand_picking() => &sel.picked,
+            _ => &[],
+        }
+    }
+
+    /// The choice to highlight first in the selection in progress: for an
+    /// attack, the target zone closest to the attacker's.
+    pub fn first_option(&self) -> Option<CardRef> {
+        let sel = self.selection.as_ref()?;
+        let opts = self.selection_options(sel);
+        let from = sel.attacker.map_or(0, |a| a.idx) as i32;
+        opts.into_iter().min_by_key(|o| ((o.idx as i32 - from).abs(), o.player != HUMAN, o.idx))
+    }
+
+    /// The human's next monster (after zone `from`, wrapping round) that
+    /// can still attack now.
+    pub fn next_attacker(&self, from: usize) -> Option<CardRef> {
+        if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {
+            return None;
+        }
+        let ready: Vec<usize> = self
+            .duel
+            .legal_actions()
+            .into_iter()
+            .filter_map(|a| match a {
+                Action::Attack { attacker, .. } => Some(attacker),
+                _ => None,
+            })
+            .collect();
+        (1..=MONSTER_ZONES)
+            .map(|k| (from + k) % MONSTER_ZONES)
+            .find(|z| ready.contains(z))
+            .map(|z| CardRef::monster(HUMAN, z))
+    }
+
+    pub(crate) fn pick(&mut self, mut sel: Selection, r: Option<CardRef>) {
+        let Some(r) = r else {
+            self.selection = Some(sel);
+            return;
+        };
+        if !self.selection_options(&sel).contains(&r) {
+            self.selection = Some(sel);
+            return;
+        }
+        match sel.kind {
+            SelKind::HandPick { max, .. } => {
+                // Picking a card again takes it back.
+                if let Some(i) = sel.picked.iter().position(|p| *p == r) {
+                    sel.picked.remove(i);
+                } else if sel.picked.len() < max {
+                    sel.picked.push(r);
+                }
+                // All the cards: sure about them?
+                self.confirm_pick = sel.picked.len() == max;
+                self.selection = Some(sel);
+            }
+            SelKind::Tributes(n) => {
+                sel.picked.push(r);
+                if sel.picked.len() < n {
+                    self.selection = Some(sel);
+                    return;
+                }
+                let picked = sel.picked.clone();
+                let found = sel.candidates.into_iter().find(|a| match a {
+                    Action::NormalSummon { tributes, .. }
+                    | Action::SummonDefense { tributes, .. }
+                    | Action::SetMonster { tributes, .. } => {
+                        tributes.len() == picked.len() && tributes.iter().all(|&z| picked.contains(&tribute_ref(z)))
+                    }
+                    _ => false,
+                });
+                if let Some(a) = found {
+                    self.apply(a);
+                }
+            }
+            SelKind::Target => {
+                sel.picked.push(r);
+                let p = self.progress(&sel);
+                match p.complete {
+                    // Nothing more to pick: go.
+                    Some(a) if p.options.is_empty() => self.apply(a),
+                    _ => self.selection = Some(sel),
+                }
+            }
+            SelKind::Activation => {
+                let group: Vec<Action> = sel
+                    .candidates
+                    .into_iter()
+                    .filter(|a| matches!(a, Action::Activate { source, .. } if *source == r))
+                    .collect();
+                if let Some(then) = activation(r, group) {
+                    self.run(then);
+                }
+            }
+            SelKind::AttackTarget => {
+                let found = sel.candidates.into_iter().find(|a| {
+                    matches!(a, Action::Attack { target: AttackTarget::Monster(z), .. } if *z == r.idx)
+                });
+                if let Some(a) = found {
+                    self.apply(a);
+                }
+            }
+        }
+    }
+
+    /// Where a target selection stands (see [`Progress`]).
+    pub(crate) fn progress(&self, sel: &Selection) -> Progress {
+        let choices = sel.source.map(|s| self.duel.choices(s)).unwrap_or_default();
+        let mut p = Progress { options: Vec::new(), complete: None, choice: usize::MAX };
+        for a in &sel.candidates {
+            let Action::Activate { targets, .. } = a else { continue };
+            if !sel.picked.iter().all(|x| targets.contains(x)) {
+                continue;
+            }
+            let segs = segments(&choices, targets);
+            // The first choice not fully picked yet.
+            let Some(k) = segs.iter().position(|seg| seg.iter().any(|t| !sel.picked.contains(t))) else {
+                // Ordered picks (Big Eye): the action in the order picked.
+                if targets.len() == sel.picked.len() && (p.complete.is_none() || targets == &sel.picked) {
+                    p.complete = Some(a.clone());
+                }
+                continue;
+            };
+            // Picks must all belong to that choice or earlier ones.
+            if !sel.picked.iter().all(|x| segs[..=k].iter().any(|seg| seg.contains(x))) {
+                continue;
+            }
+            p.choice = p.choice.min(k);
+            for &t in &segs[k] {
+                if !sel.picked.contains(&t) && !p.options.contains(&t) {
+                    p.options.push(t);
+                }
+            }
+        }
+        p
+    }
+
+    /// The selection in progress as its banner shows it: the card asking,
+    /// what it asks (the card's own name off the front, "this card's ATK"
+    /// as the figure, an aside as a hint) and how many are picked.
+    pub fn selection_head(&self) -> Option<PromptHead> {
+        let sel = self.selection.as_ref()?;
+        let hand_source = || match self.duel.prompt().kind {
+            PromptKind::Pick { card } => Some(card),
+            _ => None,
+        };
+        match &sel.kind {
+            // The hand size limit: the rule asks, with the limit as a hint.
+            SelKind::HandPick { max, .. } if self.duel.hand_limit_discard().is_some() => {
+                let (limit, held) = self.duel.hand_limit_discard().expect("checked");
+                let mut head = super::split_head("", &sel.title);
+                head.hint = Some(format!("Your hand size limit is {limit} · you hold {held}"));
+                Some(PromptHead {
+                    source: None,
+                    what: "End Phase",
+                    head,
+                    count: Some((sel.picked.len(), *max)),
+                    rule: Some(("Hand size limit", "back_hand")),
+                })
+            }
+            SelKind::HandPick { max, .. } => {
+                let source = hand_source();
+                let name = source.map(|id| self.card_name(id)).unwrap_or_default();
+                let good = self.duel.pick_prompt().is_some_and(|(_, good)| good);
+                Some(PromptHead {
+                    source,
+                    what: if good { "From your hand" } else { "Discard" },
+                    head: super::split_head(&name, &sel.title),
+                    count: Some((sel.picked.len(), *max)),
+                    rule: None,
+                })
+            }
+            SelKind::Target => {
+                let source = sel.source?;
+                let forced = self.duel.choosing_card().filter(|_| sel.forced);
+                let id = forced.map(|(id, _)| id).or_else(|| self.duel.card_at(source));
+                let p = self.progress(sel);
+                let choices = self.duel.choices(source);
+                // Picks made for this choice: the earlier ones each took
+                // their minimum (see `segments`).
+                let before: usize = choices.iter().take(p.choice).map(|c| c.min).sum();
+                let choice = choices.into_iter().nth(p.choice);
+                let prompt = choice.as_ref().map(|c| c.prompt.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| "Choose a target".into());
+                // The card's figures as they are now, while it is a monster
+                // on the field.
+                let on_field = source.loc == Location::Monster && self.duel.field_card(source).is_some();
+                let prompt = if on_field {
+                    super::fill_figures(&prompt, Some(self.duel.atk(source)), Some(self.duel.def(source)))
+                } else {
+                    prompt
+                };
+                let name = id.map(|id| self.card_name(id)).unwrap_or_default();
+                let count = choice.map(|c| (sel.picked.len().saturating_sub(before), c.max.unwrap_or(c.min).max(1)));
+                Some(PromptHead {
+                    source: id,
+                    what: if matches!(forced, Some((_, true))) { "Flip effect" } else { "Effect" },
+                    head: super::split_head(&name, &prompt),
+                    count,
+                    rule: None,
+                })
+            }
+            SelKind::Tributes(n) => Some(PromptHead {
+                source: None,
+                what: "",
+                head: super::split_head("", &sel.title),
+                count: Some((sel.picked.len(), *n)),
+                rule: None,
+            }),
+            SelKind::AttackTarget | SelKind::Activation => Some(PromptHead {
+                source: sel.attacker.and_then(|r| self.duel.card_at(r)),
+                what: if sel.kind == SelKind::AttackTarget { "Attack" } else { "" },
+                head: super::split_head("", &sel.title),
+                count: None,
+                rule: None,
+            }),
+        }
+    }
+
+    /// The banner text for the selection in progress.
+    pub fn selection_title(&self) -> String {
+        let Some(sel) = &self.selection else { return String::new() };
+        if let SelKind::HandPick { max, .. } = sel.kind {
+            return format!("{} ({}/{max})", sel.title, sel.picked.len());
+        }
+        if sel.kind != SelKind::Target {
+            return sel.title.clone();
+        }
+        let source = sel.source.expect("target selections have a source");
+        // A mandatory effect's card may no longer be where it was used from
+        // (Sangan in the GY, Share the Pain's follow-up).
+        let forced = self.duel.choosing_card().filter(|_| sel.forced);
+        let name = forced
+            .map(|(id, _)| id)
+            .or_else(|| self.duel.card_at(source))
+            .map(|id| self.card_name(id))
+            .unwrap_or_default();
+        let p = self.progress(sel);
+        let choice = self.duel.choices(source).into_iter().nth(p.choice);
+        let mut prompt = choice
+            .as_ref()
+            .map(|c| c.prompt.clone())
+            .filter(|t| !t.is_empty())
+            .unwrap_or_else(|| "Choose a target".into());
+        // Cards chosen in the hand (a discard): how many of how many.
+        let in_hand = |r: &CardRef| r.player == HUMAN && r.loc == Location::Hand;
+        if let Some(c) = &choice
+            && !p.options.is_empty()
+            && p.options.iter().all(in_hand)
+        {
+            let n = sel.picked.iter().filter(|r| in_hand(r)).count();
+            prompt = format!("{prompt} ({n}/{})", c.max.unwrap_or(c.min));
+        }
+        let what = match forced {
+            Some((_, true)) => format!("{name}'s flip effect"),
+            _ => name,
+        };
+        format!("{what}: {prompt}")
+    }
+
+    /// The selection's picks already make a whole action but more may be
+    /// added (e.g. 1 of "up to 2"): it can be finished with a Done button.
+    /// A pick from the hand can always be confirmed once it has its
+    /// minimum.
+    pub fn can_finish(&self) -> bool {
+        let Some(sel) = &self.selection else { return false };
+        match sel.kind {
+            SelKind::HandPick { min, .. } => sel.picked.len() >= min,
+            SelKind::Target => {
+                let p = self.progress(sel);
+                p.complete.is_some() && !p.options.is_empty()
+            }
+            _ => false,
+        }
+    }
+
+    /// The Done button in the prompt bar. A hand pick with a set number of
+    /// cards asks "Discard these cards?" by itself once it has them, so it
+    /// has none; one that takes "up to" some number does.
+    pub fn done_in_bar(&self) -> bool {
+        let fixed = self.selection.as_ref().is_some_and(|s| matches!(s.kind, SelKind::HandPick { min, max } if min == max));
+        self.can_finish() && !fixed
+    }
+
+    /// Done was pressed: a hand pick asks first.
+    pub fn done(&mut self) {
+        if self.selection.as_ref().is_some_and(|s| matches!(s.kind, SelKind::HandPick { .. })) {
+            if self.can_finish() {
+                self.confirm_pick = true;
+                self.version += 1;
+            }
+        } else {
+            self.finish();
+        }
+    }
+
+    /// The question over a hand pick's cards, once asked: its title and the
+    /// cards picked (to preview).
+    pub fn pick_confirm(&self) -> Option<(String, Vec<CardId>)> {
+        let sel = self.selection.as_ref().filter(|s| self.confirm_pick && matches!(s.kind, SelKind::HandPick { .. }))?;
+        let good = self.duel.pick_prompt().is_some_and(|(_, good)| good);
+        let title = if good { "Choose these cards?" } else { "Discard these cards?" };
+        Some((title.into(), sel.picked.iter().filter_map(|&r| self.duel.card_at(r)).collect()))
+    }
+
+    /// Use the picks so far (the Done button).
+    pub fn finish(&mut self) {
+        self.confirm_pick = false;
+        let Some(sel) = &self.selection else { return };
+        if let SelKind::HandPick { min, max } = sel.kind {
+            if sel.picked.len() >= min {
+                let picked = sel.picked.clone();
+                self.take_hand_picks(&picked, max);
+            }
+            return;
+        }
+        if let Some(a) = self.progress(sel).complete {
+            self.apply(a);
+        }
+    }
+
+    /// The cards a hand pick takes from, if the engine is asking the
+    /// human to pick from their own hand alone (anything else stays a
+    /// window prompt's list).
+    pub(crate) fn hand_pick_options(&self) -> Option<Vec<CardRef>> {
+        let prompt = self.duel.prompt();
+        if self.scripted || prompt.player != HUMAN || !matches!(prompt.kind, PromptKind::Pick { .. }) {
+            return None;
+        }
+        let options = self.duel.pick_options();
+        (!options.is_empty() && options.iter().all(|r| r.player == HUMAN && r.loc == Location::Hand)).then_some(options)
+    }
+
+    /// Open the hand pick the engine is asking for (once effects have
+    /// played). Returns whether it did.
+    pub(crate) fn sync_hand_pick(&mut self) -> bool {
+        if self.selection.is_some() || self.fx.busy() || self.duel.is_over() {
+            return false;
+        }
+        let Some(options) = self.hand_pick_options() else { return false };
+        let Some(progress) = self.duel.pick_progress() else { return false };
+        let PromptKind::Pick { card } = self.duel.prompt().kind else { return false };
+        let title = self
+            .duel
+            .pick_prompt()
+            .map(|(p, _)| p.to_string())
+            .filter(|p| !p.is_empty())
+            .unwrap_or_else(|| format!("{}: choose cards from your hand", self.card_name(card)));
+        // No cancel: B takes back the last pick.
+        self.selection = Some(Selection {
+            forced: true,
+            ..Selection::new(title, SelKind::HandPick { min: progress.min, max: progress.max }, Vec::new())
+        });
+        self.menu = None;
+        self.focus_request = options.first().copied();
+        self.version += 1;
+        true
+    }
+
+    /// Hand the engine the cards picked in the hand, one pick at a time,
+    /// then stop picking if the effect takes fewer than `max`.
+    fn take_hand_picks(&mut self, picked: &[CardRef], max: usize) {
+        for &r in picked {
+            if !self.duel.pick_options().contains(&r) {
+                break;
+            }
+            self.apply(Action::Pick { card: r });
+        }
+        // Short of the most the effect takes: it is still asking, and this
+        // is enough ("up to").
+        if picked.len() < max && self.duel.pick_progress().is_some() && self.duel.legal_actions().contains(&Action::Pass) {
+            self.apply(Action::Pass);
+        }
+    }
+
+    /// The cards of the pile `r` stands for.
+    pub fn pile(&self, r: CardRef) -> &[CardId] {
+        let pl = &self.duel.players[r.player];
+        match r.loc {
+            Location::Grave => &pl.graveyard,
+            Location::Extra => &pl.extra,
+            Location::Banished => &pl.banished,
+            _ => &[],
+        }
+    }
+
+    /// The piles the viewer can show, in tab order: both Graveyards, both
+    /// players' banished cards and your Extra Deck, those with cards (and
+    /// the one open).
+    pub fn viewer_piles(&self) -> Vec<CardRef> {
+        let op = opponent(HUMAN);
+        [(HUMAN, Location::Grave), (op, Location::Grave), (HUMAN, Location::Banished), (op, Location::Banished), (HUMAN, Location::Extra)]
+            .into_iter()
+            .map(|(p, loc)| CardRef::new(p, loc, 0))
+            .filter(|&r| !self.pile(r).is_empty() || self.viewer == Some(r))
+            .collect()
+    }
+
+    /// A pile's tab label: "Your GY", "Yugi's GY", "Banished", "Extra Deck".
+    pub fn pile_label(&self, r: CardRef) -> String {
+        let whose = if r.player == HUMAN { "Your".to_string() } else { format!("{}'s", self.opponent_name) };
+        match r.loc {
+            Location::Extra => "Extra Deck".into(),
+            Location::Banished => format!("{whose} banished"),
+            _ => format!("{whose} GY"),
+        }
+    }
+
+    /// LB / RB in the viewer: the previous / next pile, round the ends.
+    pub fn step_viewer(&mut self, d: i32) -> bool {
+        let Some(v) = self.viewer else { return false };
+        let piles = self.viewer_piles();
+        let Some(i) = piles.iter().position(|&p| p == v) else { return false };
+        let n = piles.len() as i32;
+        let next = piles[((i as i32 + d).rem_euclid(n)) as usize];
+        if next == v {
+            return false;
+        }
+        self.viewer = Some(next);
+        self.version += 1;
+        true
+    }
+
+    /// A card list to show over the field: the off-field cards a selection
+    /// can pick (and those already picked), or the pile being viewed.
+    /// Each entry: (where it is, the card, whether it can be picked, picked).
+    pub fn card_list(&self) -> Option<(String, Vec<ListCard>)> {
+        if let Some(sel) = &self.selection {
+            let opts: Vec<CardRef> = self.selection_options(sel).into_iter().filter(|r| off_field(*r)).collect();
+            let picked: Vec<CardRef> = sel.picked.iter().copied().filter(|r| off_field(*r)).collect();
+            if opts.is_empty() {
+                return None;
+            }
+            let mut refs: Vec<CardRef> = picked.iter().chain(&opts).copied().collect();
+            refs.sort_by_key(|r| (r.player != HUMAN, r.loc as u8, r.idx));
+            refs.dedup();
+            let cards = refs
+                .into_iter()
+                .filter_map(|r| Some((r, self.duel.card_at(r)?, opts.contains(&r), picked.contains(&r))))
+                .collect();
+            return Some((self.selection_title(), cards));
+        }
+        let v = self.viewer?;
+        let whose = if v.player == HUMAN { "Your" } else { "Opponent's" };
+        let what = match v.loc {
+            Location::Extra => "Extra Deck",
+            Location::Banished => "banished cards",
+            _ => "Graveyard",
+        };
+        let pile = self.pile(v);
+        // Newest first.
+        let cards = (0..pile.len()).rev().map(|i| (CardRef::new(v.player, v.loc, i), pile[i], false, false)).collect();
+        Some((format!("{whose} {what}"), cards))
+    }
+}

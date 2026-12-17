@@ -1,0 +1,56 @@
+{
+  "id": "the_creator",
+  "name": "The Creator",
+  "portrait": "TheCreator.png",
+  "theme": "The Creator and The Creator Incarnate bring fallen monsters back, while Metamorphosis turns Fusilier Dragon into Twin-Headed Thunder Dragon.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 165},
+  "decks": [
+    {
+      "tier": 4,
+      "name": "The Creator",
+      "source": "Player decklist (AngelSad, Discord \"The Creator of Chaos\", 2026-12-07), placed as The Creator Tier 4 (Endless), 2026-12-08",
+      "main": [
+        {"id": 61505339, "count": 2, "name": "The Creator"},
+        {"id": 97093037, "count": 3, "name": "The Creator Incarnate"},
+        {"id": 16226786, "count": 2, "name": "Night Assailant"},
+        {"id": 31560081, "count": 2, "name": "Magician of Faith"},
+        {"id": 87621407, "count": 2, "name": "Dekoichi the Battlechanted Locomotive"},
+        {"id": 18036057, "count": 1, "name": "Airknight Parshath"},
+        {"id": 51632798, "count": 2, "name": "Fusilier Dragon, the Dual-Mode Beast"},
+        {"id": 40737112, "count": 1, "name": "Dark Magician of Chaos"},
+        {"id": 9596126, "count": 1, "name": "Chaos Sorcerer"},
+        {"id": 72989439, "count": 1, "name": "Black Luster Soldier - Envoy of the Beginning"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 45986603, "count": 1, "name": "Snatch Steal"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 71044499, "count": 1, "name": "Nobleman of Crossout"},
+        {"id": 14087893, "count": 3, "name": "Book of Moon"},
+        {"id": 46411259, "count": 2, "name": "Metamorphosis"},
+        {"id": 43040603, "count": 2, "name": "Monster Gate"},
+        {"id": 44095762, "count": 1, "name": "Mirror Force"},
+        {"id": 83555666, "count": 1, "name": "Ring of Destruction"},
+        {"id": 4178474, "count": 2, "name": "Raigeki Break"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 60082869, "count": 1, "name": "Dust Tornado"},
+        {"id": 8131171, "count": 1, "name": "Sinister Serpent"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 73915051, "count": 2, "name": "Scapegoat"}
+      ],
+      "extra": [
+        {"id": 63519819, "count": 2, "name": "Thousand-Eyes Restrict"},
+        {"id": 58528964, "count": 1, "name": "Flame Ghost"},
+        {"id": 17881964, "count": 1, "name": "Darkfire Dragon"},
+        {"id": 66235877, "count": 1, "name": "Fiend Skull Dragon"},
+        {"id": 86805855, "count": 1, "name": "Dark Blade the Dragon Knight"},
+        {"id": 80071763, "count": 1, "name": "Dark Balter the Terrible"},
+        {"id": 49868263, "count": 1, "name": "Ryu Senshi"},
+        {"id": 86099788, "count": 1, "name": "The Last Warrior from Another Planet"},
+        {"id": 54752875, "count": 1, "name": "Twin-Headed Thunder Dragon"},
+        {"id": 87751584, "count": 1, "name": "Gatling Dragon"}
+      ],
+      "pending": []
+    }
+  ]
+}

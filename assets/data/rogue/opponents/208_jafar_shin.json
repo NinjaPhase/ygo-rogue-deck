@@ -1,0 +1,46 @@
+{
+  "id": "jafar_shin",
+  "name": "Jafar Shin",
+  "portrait": "JafarShin.png",
+  "theme": "A curry stall deck: Mooyan Curry, Bean Soldier and Mystic Tomato hold the line while Final Flame, Just Desserts and Pineapple Blast wear the opponent down.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 208},
+  "stall": [1],
+  "decks": [
+    {
+      "tier": 1,
+      "source": "Player decklist (Araw, Discord cpu-decks forum \"Satyr Spirit Caller Curry deck\", 2026-12-14; CPU deck review 2026-12-14; user swaps 2026-12-14: 2 Mushroom Man, 1 Red Archery Girl and 1 Emergency Provisions out, Pot of Greed, Tribute to the Doomed, Compulsory Evacuation Device and Back to Square One in; deck sim 2026-12-14: 38.5% T1 / 23.4% T2 / 9.5% T3, placed at Tier 1 by the user), placed as Jafar Shin Tier 1, 2026-12-14; portrait: the user's cutout",
+      "main": [
+        {"id": 18246479, "count": 2, "name": "Battle Steer"},
+        {"id": 84990171, "count": 2, "name": "Bean Soldier"},
+        {"id": 40640057, "count": 2, "name": "Kuriboh"},
+        {"id": 31560081, "count": 1, "name": "Magician of Faith"},
+        {"id": 83011277, "count": 3, "name": "Mystic Tomato"},
+        {"id": 26202165, "count": 1, "name": "Sangan"},
+        {"id": 41872150, "count": 3, "name": "Swarm of Locusts"},
+        {"id": 71107816, "count": 2, "name": "The Bistro Butcher"},
+        {"id": 71453557, "count": 1, "name": "Autonomous Action Unit"},
+        {"id": 53046408, "count": 1, "name": "Emergency Provisions"},
+        {"id": 73134081, "count": 1, "name": "Final Flame"},
+        {"id": 99597615, "count": 1, "name": "Malevolent Nuzzler"},
+        {"id": 5758500, "count": 1, "name": "Soul Release"},
+        {"id": 60082869, "count": 1, "name": "Dust Tornado"},
+        {"id": 60866277, "count": 1, "name": "Earthshaker"},
+        {"id": 24068492, "count": 1, "name": "Just Desserts"},
+        {"id": 90669991, "count": 2, "name": "Pineapple Blast"},
+        {"id": 28121403, "count": 1, "name": "Really Eternal Rest"},
+        {"id": 3819470, "count": 1, "name": "Seven Tools of the Bandit"},
+        {"id": 65570596, "count": 2, "name": "Red Archery Girl"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 79759861, "count": 1, "name": "Tribute to the Doomed"},
+        {"id": 94192409, "count": 1, "name": "Compulsory Evacuation Device"},
+        {"id": 47453433, "count": 1, "name": "Back to Square One"},
+        {"id": 14181608, "count": 1, "name": "Mushroom Man"},
+        {"id": 31305911, "count": 1, "name": "Marshmallon"},
+        {"id": 58074572, "count": 3, "name": "Mooyan Curry"},
+        {"id": 57728570, "count": 1, "name": "Crush Card Virus"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

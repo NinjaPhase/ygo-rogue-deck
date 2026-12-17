@@ -1,0 +1,56 @@
+{
+  "id": "noah_kaiba",
+  "name": "Noah Kaiba",
+  "portrait": "NoahKaiba.png",
+  "status": "playable",
+  "unlock": "Win a duel with all six monster Attributes represented in your Main Deck",
+  "unlock_by": {
+    "feat": {
+      "metric": "six_attributes",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Ark Genesis",
+      "packs": [
+        "NOAH-KAIBA",
+        "NOAH-KAIBA",
+        "DCR",
+        "308"
+      ],
+      "staples": [
+        86327225,
+        60365591,
+        2134346
+      ],
+      "relic": "light_orb",
+      "favored": [
+        "ritual_dagger",
+        "ritual_vestment",
+        "silver_halo",
+        "good_spirits",
+        "spiritual_retribution",
+        "crump_card",
+        "silent_rite",
+        "ritual_archive",
+        "herald_of_heaven"
+      ]
+    },
+    {
+      "name": "Spirit Ascension",
+      "packs": [
+        "NOAH-KAIBA",
+        "NOAH-KAIBA",
+        "LOD",
+        "SOD"
+      ],
+      "staples": [
+        76862289,
+        75745607,
+        40695128
+      ],
+      "relic": "good_spirits"
+    }
+  ]
+}

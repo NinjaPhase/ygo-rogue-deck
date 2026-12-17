@@ -1,0 +1,49 @@
+#![allow(clippy::needless_range_loop)]
+//! Headless duel engine.
+
+pub mod action;
+pub mod ai;
+pub mod card;
+pub mod datfile;
+pub mod effects;
+pub mod engine;
+pub mod event;
+pub mod log;
+pub mod phase;
+pub mod rogue;
+#[cfg(feature = "scenario")]
+pub mod scenario;
+pub mod save;
+pub mod settings_file;
+pub mod state;
+
+pub use action::{Action, AttackTarget};
+pub use ai::{Agent, Decision, ExecutorKind, PassAgent, RuleAgent};
+pub use card::{CardData, CardDb, CardId, CardSet, DeckFile, DeckList, Link, PackOdds, Rarity, Region, Relation};
+pub use engine::{Duel, DuelConfig, Marks, Timer, Luck, PickProgress, Prompt, PromptKind, SigilCard, TreatAs, SIGIL_ID_BASE};
+pub use event::Event;
+pub use phase::Phase;
+pub use save::{Mode, SaveData, SaveStore, SlotInfo, StartKind};
+pub use state::{CardRef, DuelResult, Location, PlayerId, Position, WinReason};
+
+#[derive(Debug, thiserror::Error)]
+pub enum DuelError {
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("json error: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("card database error: {0}")]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("unknown card id {0}")]
+    UnknownCard(CardId),
+    #[error("illegal action {0:?}")]
+    IllegalAction(Action),
+    #[error("the duel is already over")]
+    DuelOver,
+    #[error("rogue data: {0}")]
+    RogueData(String),
+    #[error("custom pack {0}")]
+    CustomPack(String),
+    #[error("save file: {0}")]
+    SaveFile(String),
+}

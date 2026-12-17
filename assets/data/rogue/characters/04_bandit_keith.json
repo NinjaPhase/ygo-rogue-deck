@@ -1,0 +1,49 @@
+{
+  "id": "bandit_keith",
+  "name": "Bandit Keith",
+  "portrait": "BanditKeith.png",
+  "status": "playable",
+  "unlock": "Win a run with Joey Wheeler",
+  "unlock_by": {
+    "won_as": "joey_wheeler"
+  },
+  "loadouts": [
+    {
+      "name": "Lucky Metal",
+      "packs": [
+        "BANDIT-KEITH",
+        "BANDIT-KEITH",
+        "PSV",
+        "MRD"
+      ],
+      "staples": [
+        81480460,
+        86198326,
+        3797883
+      ],
+      "relic": "ancient_gear",
+      "favored": [
+        "metal_coating",
+        "gadget_call",
+        "gadget_stronghold",
+        "machine_duplication",
+        "lets_go_gambling"
+      ]
+    },
+    {
+      "name": "Fiendish Engine",
+      "packs": [
+        "BANDIT-KEITH",
+        "BANDIT-KEITH",
+        "STONE-AND-STEEL",
+        "302"
+      ],
+      "staples": [
+        18891691,
+        82556058,
+        12607053
+      ],
+      "relic": "machine_duplication"
+    }
+  ]
+}

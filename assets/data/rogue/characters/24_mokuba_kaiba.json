@@ -1,0 +1,56 @@
+{
+  "id": "mokuba_kaiba",
+  "name": "Mokuba Kaiba",
+  "portrait": "MokubaKaiba.png",
+  "status": "playable",
+  "unlock": "Hold 300 coins at once",
+  "unlock_by": {
+    "feat": {
+      "metric": "max_gold",
+      "target": 300
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Thunder Thief",
+      "packs": [
+        "MOKUBA-KAIBA",
+        "MOKUBA-KAIBA",
+        "LOB",
+        "LOD"
+      ],
+      "staples": [
+        31786629,
+        31786629,
+        45986603,
+        54752875
+      ],
+      "relic": "travel_satchel",
+      "favored": [
+        "lightning_fire",
+        "light_orb",
+        "tribute_power",
+        "dragon_crest",
+        "normal_power",
+        "tailwind",
+        "dragon_lords_decree",
+        "wind_transplant"
+      ]
+    },
+    {
+      "name": "Dragon Hatchlings",
+      "packs": [
+        "MOKUBA-KAIBA",
+        "MOKUBA-KAIBA",
+        "SOD",
+        "FET"
+      ],
+      "staples": [
+        980973,
+        46384672,
+        39191307
+      ],
+      "relic": "level_bonus"
+    }
+  ]
+}

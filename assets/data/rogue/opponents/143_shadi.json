@@ -1,0 +1,37 @@
+{
+  "id": "shadi",
+  "name": "Shadi",
+  "portrait": "Shadi.png",
+  "theme": "A flip lock deck whose Des Lacooda, Golem Sentry and Medusa Worm flip again and again, while Threatening Roar and Gravity Bind stop attacks.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 143},
+  "stall": [4],
+  "decks": [
+    {
+      "tier": 4,
+      "name": "Pacman",
+      "source": "Player decklist (Araw, Discord \"Pacman\", 2026-11-30), placed by the user as Shadi Tier 4 (Endless), 2026-12-01",
+      "main": [
+        {"id": 2326738, "count": 3, "name": "Des Lacooda"},
+        {"id": 52323207, "count": 3, "name": "Golem Sentry"},
+        {"id": 41872150, "count": 2, "name": "Swarm of Locusts"},
+        {"id": 15383415, "count": 3, "name": "Swarm of Scarabs"},
+        {"id": 14087893, "count": 3, "name": "Book of Moon"},
+        {"id": 44763025, "count": 1, "name": "Delinquent Duo"},
+        {"id": 3136426, "count": 2, "name": "Level Limit - Area B"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 71044499, "count": 2, "name": "Nobleman of Crossout"},
+        {"id": 94192409, "count": 3, "name": "Compulsory Evacuation Device"},
+        {"id": 85742772, "count": 2, "name": "Gravity Bind"},
+        {"id": 41420027, "count": 3, "name": "Solemn Judgment"},
+        {"id": 36361633, "count": 3, "name": "Threatening Roar"},
+        {"id": 17078030, "count": 3, "name": "Wall of Revealing Light"},
+        {"id": 83555666, "count": 1, "name": "Ring of Destruction"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 2694423, "count": 3, "name": "Medusa Worm"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

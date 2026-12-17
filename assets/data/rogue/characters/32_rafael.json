@@ -1,0 +1,56 @@
+{
+  "id": "rafael",
+  "name": "Rafael",
+  "portrait": "Rafael.png",
+  "status": "playable",
+  "unlock": "Beat a run without buying any relics",
+  "unlock_by": {
+    "feat": {
+      "metric": "relicless_shop",
+      "target": 1
+    }
+  },
+  "loadouts": [
+    {
+      "name": "Sacred Guardian",
+      "packs": [
+        "RAFAEL",
+        "RAFAEL",
+        "DCR",
+        "MRL"
+      ],
+      "staples": [
+        47150851,
+        32022366,
+        32022366
+      ],
+      "relic": "lancer_spear",
+      "favored": [
+        "guardian_arsenal",
+        "armory_crest",
+        "armory_aid",
+        "warrior_blade",
+        "earth_orb",
+        "vanguard_call",
+        "inherited_blade",
+        "guardians_call",
+        "ultimate_armory"
+      ]
+    },
+    {
+      "name": "Master of Arms",
+      "packs": [
+        "RAFAEL",
+        "RAFAEL",
+        "304",
+        "FET"
+      ],
+      "staples": [
+        93013676,
+        84430950,
+        40619825
+      ],
+      "relic": "armory_crest"
+    }
+  ]
+}

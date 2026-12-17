@@ -1,0 +1,40 @@
+{
+  "id": "amazoness_paladin",
+  "name": "Amazoness Paladin",
+  "portrait": "AmazonessPaladin.png",
+  "theme": "Amazoness Warriors supported by Village, equips and battle traps.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 69},
+  "decks": [
+    {
+      "tier": 2,
+      "name": "Queens of the Jungle",
+      "source": "User-approved exact 40-card deck; 205/430 wins against current T2 roster.",
+      "main": [
+        {"id": 91869203, "count": 1, "name": "Amazoness Archer"},
+        {"id": 55821894, "count": 3, "name": "Amazoness Fighter"},
+        {"id": 47480070, "count": 3, "name": "Amazoness Paladin"},
+        {"id": 94004268, "count": 3, "name": "Amazoness Swords Woman"},
+        {"id": 65475294, "count": 2, "name": "The Unfriendly Amazon"},
+        {"id": 81325903, "count": 1, "name": "Amazoness Spellcaster"},
+        {"id": 67987611, "count": 2, "name": "Amazoness Archers"},
+        {"id": 80193355, "count": 2, "name": "Dramatic Rescue"},
+        {"id": 10979723, "count": 2, "name": "Amazoness Tiger"},
+        {"id": 56747793, "count": 1, "name": "United We Stand"},
+        {"id": 31036355, "count": 1, "name": "Creature Swap"},
+        {"id": 5318639, "count": 2, "name": "Mystical Space Typhoon"},
+        {"id": 70231910, "count": 1, "name": "Dark Core"},
+        {"id": 97077563, "count": 2, "name": "Call of the Haunted"},
+        {"id": 77414722, "count": 1, "name": "Magic Jammer"},
+        {"id": 3819470, "count": 1, "name": "Seven Tools of the Bandit"},
+        {"id": 73574678, "count": 2, "name": "Amazoness Blowpiper"},
+        {"id": 29654737, "count": 1, "name": "Amazoness Chain Master"},
+        {"id": 14315573, "count": 1, "name": "Negate Attack"},
+        {"id": 53162898, "count": 2, "name": "Amazoness Sage"},
+        {"id": 89567993, "count": 3, "name": "Amazoness Trainee"},
+        {"id": 712559, "count": 3, "name": "Amazoness Village"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

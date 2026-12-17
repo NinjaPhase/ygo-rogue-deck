@@ -1,0 +1,1399 @@
+//! EDOPro's 3D duel field, rendered with wgpu (see `gpu.rs`) into a BGRA
+//! image for gpui.
+
+pub mod anim;
+pub mod camera;
+pub mod gpu;
+pub mod hud;
+pub mod layout;
+pub mod math;
+pub mod sprites;
+pub mod text;
+pub mod textures;
+
+use std::path::Path;
+use std::time::Instant;
+
+use duel_core::state::{MONSTER_ZONES, SPELL_TRAP_ZONES};
+use duel_core::{CardId, CardRef, Duel, Location, PlayerId};
+
+use anim::{AnimKey, Animator, PLAY};
+use camera::Camera;
+use gpu::{Canvas, DrawItem, Gpu, TexId};
+use layout::{Placement, Rect};
+use math::{Vec3, v3};
+use hud::{Hud, HudEffect};
+use text::Font;
+use textures::Textures;
+
+/// The human player's seat (bottom of the screen).
+pub const HUMAN: PlayerId = 0;
+
+const SELECTABLE: [u8; 4] = [255, 214, 64, 255];
+const SELECTED: [u8; 4] = [90, 200, 255, 255];
+const HOVER_FILL: [u8; 4] = [255, 255, 255, 56];
+/// Over a hand card that can't be picked now.
+const DIM_FILL: [u8; 4] = [0, 0, 0, 150];
+/// EDOPro's `DUELFIELD_HIGHLIGHTING_CARD_OUTLINE` and `DUELFIELD_ATTACK_ARROW`.
+const HIGHLIGHT: [u8; 4] = [0, 255, 255, 255];
+const ARROW: [u8; 4] = [0, 255, 0, 128];
+/// Peak height of the attack arrow (EDOPro `GenArrow`: z = 2(1 - y^2)).
+const ARROW_HEIGHT: f32 = 2.0;
+const ARROW_HALF_WIDTH: f32 = 0.1;
+/// Where a direct attack points (EDOPro `MSG_ATTACK`).
+const DIRECT_X: f32 = 3.95;
+const DIRECT_Y: f32 = 3.5;
+/// Seconds for the bright pulse to run the length of the arrow.
+const ARROW_PULSE: f32 = 0.5;
+/// Activation glow spin, radians per second (EDOPro `act_rot`).
+const ACT_SPIN: f32 = 1.2;
+const ACT_HALF: f32 = 0.7;
+const OUTLINE_WIDTH: f32 = 2.5;
+/// A Monster Zone that can't be used: a dark red wash.
+const LOCKED_FILL: [u8; 4] = [120, 20, 20, 110];
+
+/// The controller's highlight: the theme's blue, bolder than the others.
+const PAD_FOCUS: [u8; 4] = [59, 130, 246, 255];
+/// Targets to choose for an equip or other targeted effect: a yellow glow
+/// pulsing this many times a second.
+const TARGET_PULSE_HZ: f32 = 1.5;
+const PAD_FOCUS_WIDTH: f32 = 4.0;
+
+/// What to draw on top of the duel state.
+pub struct View<'a> {
+    pub duel: &'a Duel,
+    pub hover: Option<CardRef>,
+    /// Cards/zones the player may click now (dashed outline).
+    pub selectable: &'a [CardRef],
+    /// Cards already chosen (solid outline).
+    pub selected: &'a [CardRef],
+    /// The human's hand cards are being picked (a discard): a card is
+    /// inactive (dimmed when it can't be chosen), hovered (raised, outlined)
+    /// or selected (kept raised, outlined), with no dashed outlines.
+    pub hand_pick: bool,
+    /// Monster zone of the human's monster choosing an attack target.
+    pub attacker: Option<CardRef>,
+    /// The card or zone the controller highlights.
+    pub pad_focus: Option<CardRef>,
+    /// Seconds since a target choice started: the selectable zones glow
+    /// yellow, pulsing (equips and other targeted effects).
+    pub target_pulse: Option<f32>,
+    /// Effects drawn on the field (attack arrow, activation glow, cards
+    /// fading out).
+    pub fx: FxView,
+    /// The HUD drawn over the field, if any.
+    pub hud: Option<Hud>,
+    /// Physical pixels per logical pixel (the HUD is laid out in logical).
+    pub scale: f32,
+}
+
+/// The field part of the effects playing now (see `crate::fx`).
+#[derive(Debug, Clone, Default)]
+pub struct FxView {
+    /// Attacker, defender (`None`: direct attack).
+    pub arrow: Option<(CardRef, Option<CardRef>)>,
+    /// A zone whose card is being activated.
+    pub glow: Option<CardRef>,
+    /// Cards still shown in zones they left (destroyed, or resolved
+    /// spells waiting to go to the graveyard).
+    pub ghosts: Vec<crate::fx::Ghost>,
+    /// Per player, graveyard cards that haven't arrived yet.
+    pub grave_pending: [Vec<CardId>; 2],
+    /// Per player, drawn cards still on their way out of the Deck, as
+    /// `(card, nth)`: left out of the hand until they start flying.
+    pub draw_pending: [Vec<(CardId, usize)>; 2],
+    /// Seconds into the current effect (animates the arrow and glow).
+    pub time: f32,
+    /// Cards whose counters or timers are changing, 0..1 through it: each
+    /// pops (a bigger copy over it, a white flash).
+    pub pops: Vec<(CardRef, f32)>,
+    /// A Token leaving the field, 0..1 through it: it breaks up in its
+    /// zone (it has no GY to fly to).
+    pub vanish: Option<(crate::fx::Ghost, f32)>,
+}
+
+/// Where an attack arrow ends: the defender's zone, or the defending
+/// player's side for a direct attack.
+fn arrow_ends(from: CardRef, to: Option<CardRef>) -> (Vec3, Vec3) {
+    let centre = |r: CardRef| {
+        let (x, y) = zone_rect(r).expect("monster zone").center();
+        v3(x, y, 0.02)
+    };
+    let a = centre(from);
+    let b = match to {
+        Some(t) => centre(t),
+        None => v3(DIRECT_X, if from.player == HUMAN { -DIRECT_Y } else { DIRECT_Y }, 0.02),
+    };
+    (a, b)
+}
+
+/// The arrow's path at `s` (0 = attacker, 1 = target): a parabola rising
+/// to `ARROW_HEIGHT` midway, as EDOPro's `GenArrow`.
+fn arrow_point(a: Vec3, b: Vec3, s: f32) -> Vec3 {
+    let y = 2.0 * s - 1.0;
+    let mut p = a + (b - a) * s;
+    p.z += ARROW_HEIGHT * (1.0 - y * y);
+    p
+}
+
+/// Quads (Irrlicht order) of the arrow between path fractions `s0..s1`,
+/// with a head at `s1` when `head`.
+fn arrow_quads(a: Vec3, b: Vec3, s0: f32, s1: f32, head: bool) -> Vec<[Vec3; 4]> {
+    const STEPS: usize = 24;
+    let d = b - a;
+    let len = (d.x * d.x + d.y * d.y).sqrt().max(1e-4);
+    let side = v3(-d.y / len, d.x / len, 0.0);
+    let head_len = 0.12;
+    let body_end = if head { (s1 - head_len).max(s0) } else { s1 };
+    let n = ((STEPS as f32 * (body_end - s0)).ceil() as usize).max(1);
+    let at = |s: f32, w: f32| {
+        let p = arrow_point(a, b, s);
+        (p + side * w, p - side * w)
+    };
+    let mut out = Vec::new();
+    for i in 0..n {
+        let (u0, u1) = (s0 + (body_end - s0) * i as f32 / n as f32, s0 + (body_end - s0) * (i + 1) as f32 / n as f32);
+        let (l0, r0) = at(u0, ARROW_HALF_WIDTH);
+        let (l1, r1) = at(u1, ARROW_HALF_WIDTH);
+        out.push([l0, r0, l1, r1]);
+    }
+    if head && s1 > body_end {
+        let (l0, r0) = at(body_end, ARROW_HALF_WIDTH * 2.0);
+        let tip = arrow_point(a, b, s1);
+        out.push([l0, r0, tip, tip]);
+    }
+    out
+}
+
+/// A card played from a hand onto the field (or straight to the graveyard),
+/// recorded by the battle so the scene can fly it there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Play {
+    pub player: PlayerId,
+    pub card: CardId,
+    /// Copies of `card` before it in the hand (its hand animation key).
+    pub nth: usize,
+    pub hand_idx: usize,
+    pub hand_len: usize,
+    /// Where it landed: a monster/spell-trap zone, or the graveyard.
+    pub to: CardRef,
+}
+
+pub struct Renderer {
+    gpu: Gpu,
+    pub textures: Textures,
+    animator: Animator,
+    font: Font,
+    /// The sprite layer's generated textures (see `sprites`).
+    fx: Option<sprites::FxTextures>,
+}
+
+/// The field rectangle of a zone reference, if it has one.
+pub fn zone_rect(r: CardRef) -> Option<Rect> {
+    Some(match r.loc {
+        Location::Monster => layout::monster_zone(r.player, r.idx),
+        Location::SpellTrap => layout::spell_zone(r.player, r.idx),
+        Location::Grave => layout::grave_zone(r.player),
+        Location::Deck => layout::deck_zone(r.player),
+        Location::FieldZone => layout::field_spell_zone(r.player),
+        Location::Banished => layout::banished_zone(r.player),
+        Location::Extra => layout::extra_zone(r.player),
+        // Hands and sigils aren't on the field.
+        Location::Hand | Location::Sigil => return None,
+    })
+}
+
+/// The animation slot of a player's graveyard top card.
+fn grave_ref(p: PlayerId) -> CardRef {
+    CardRef::new(p, Location::Grave, 0)
+}
+
+/// The hands the human can see: their own, and the opponent's while it is
+/// revealed (The Eye of Truth, Respect Play).
+fn shown_hands(duel: &Duel) -> Vec<PlayerId> {
+    let mut out = vec![HUMAN];
+    if duel.hand_revealed(1 - HUMAN) {
+        out.push(1 - HUMAN);
+    }
+    out
+}
+
+/// A hand card's place: raised while hovered or `lifted` (selected).
+fn hand_placement(duel: &Duel, r: CardRef, hover: Option<CardRef>, lifted: &[CardRef]) -> Placement {
+    let count = duel.players[r.player].hand.len();
+    // The Eye of Truth, Respect Play: the opponent's hand is shown.
+    let hidden = r.player != HUMAN && !duel.hand_revealed(r.player);
+    layout::hand_placement(r.player, r.idx, count, hidden, hover == Some(r) || lifted.contains(&r))
+}
+
+fn quad_points(q: [(Vec3, (f32, f32)); 4]) -> [Vec3; 4] {
+    q.map(|(v, _)| v)
+}
+
+/// Whether `(x, y)` lies inside the convex screen quad (Irrlicht order).
+fn in_screen_quad(cam: &Camera, quad: [Vec3; 4], x: f32, y: f32) -> bool {
+    let p = quad.map(|v| {
+        let s = cam.project(v);
+        (s.x, s.y)
+    });
+    let poly = [p[0], p[1], p[3], p[2]];
+    let mut sign = 0.0f32;
+    for i in 0..4 {
+        let (a, b) = (poly[i], poly[(i + 1) % 4]);
+        let cross = (b.0 - a.0) * (y - a.1) - (b.1 - a.1) * (x - a.0);
+        if cross.abs() < 1e-6 {
+            continue;
+        }
+        if sign == 0.0 {
+            sign = cross.signum();
+        } else if cross.signum() != sign {
+            return false;
+        }
+    }
+    true
+}
+
+/// Turns the duel state into draw items, in painter's order.
+struct Builder<'a> {
+    cam: &'a Camera,
+    t: &'a Textures,
+    anim: &'a mut Animator,
+    now: Instant,
+    items: Vec<DrawItem>,
+}
+
+impl Builder<'_> {
+    fn quad(&mut self, corners: [(Vec3, (f32, f32)); 4], tex: TexId) {
+        self.items.push(DrawItem::Quad { corners, tex, alpha: 1.0 });
+    }
+
+    /// A card at `place` with no animation.
+    fn still_card(&mut self, place: Placement, face: TexId, back: TexId) {
+        self.quad(layout::card_quad(&place), if place.face_down { back } else { face });
+    }
+
+    /// A card eased towards `target`. The cover is drawn whenever its back
+    /// faces the camera, so a flip shows the face turning over. Returns the
+    /// drawn quad.
+    fn card(&mut self, key: AnimKey, target: Placement, face: TexId, back: TexId) -> [Vec3; 4] {
+        let mut place = self.anim.place(key, target, self.now);
+        place.face_down = layout::shows_back(&place, self.cam.eye());
+        let quad = layout::card_quad(&place);
+        self.quad(quad, if place.face_down { back } else { face });
+        quad_points(quad)
+    }
+
+    /// A card whose counters or timer are changing: a bigger copy over it
+    /// swells and settles, with a white flash (the mockup's 1.2x pop).
+    fn pop(&mut self, view: &View, r: CardRef, quad: [Vec3; 4], face: TexId) {
+        let Some(&(_, k)) = view.fx.pops.iter().find(|(p, _)| *p == r) else { return };
+        let b = hud::bump(k, 0.04, 0.26);
+        if b <= 0.0 {
+            return;
+        }
+        let c = quad.iter().fold(v3(0.0, 0.0, 0.0), |a, &v| a + v) * 0.25;
+        let grow = 1.0 + 0.2 * b;
+        let uv = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)];
+        let corners = [0, 1, 2, 3].map(|i| {
+            let v = quad[i];
+            (v3(c.x + (v.x - c.x) * grow, c.y + (v.y - c.y) * grow, v.z + 0.05 * b), uv[i])
+        });
+        self.items.push(DrawItem::Quad { corners, tex: face, alpha: 1.0 });
+        self.items.push(DrawItem::Fill { corners: quad_points(corners), rgba: [255, 255, 255, (150.0 * b) as u8] });
+    }
+
+    fn outline(&mut self, corners: [Vec3; 4], rgba: [u8; 4], dashed: bool) {
+        self.items.push(DrawItem::Outline {
+            corners,
+            rgba,
+            width: OUTLINE_WIDTH,
+            dashed,
+        });
+    }
+
+    fn pad_outline(&mut self, corners: [Vec3; 4]) {
+        self.items.push(DrawItem::Outline {
+            corners,
+            rgba: PAD_FOCUS,
+            width: PAD_FOCUS_WIDTH,
+            dashed: false,
+        });
+    }
+
+    // Seats and zones are indexed alongside other per-seat state.
+    #[allow(clippy::needless_range_loop)]
+    fn build(mut self, view: &View) -> Vec<DrawItem> {
+        let (t, duel) = (self.t, view.duel);
+        self.items.push(DrawItem::Background { tex: t.bg });
+        let field = layout::FIELD.corners(0.0);
+        let uv = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)];
+        self.quad([0, 1, 2, 3].map(|i| (field[i], uv[i])), t.field);
+
+        // Activation glow under the activated card (EDOPro `tAct`).
+        if let Some(r) = view.fx.glow
+            && let Some(rect) = zone_rect(r)
+        {
+            let (cx, cy) = rect.center();
+            let (sin, cos) = (view.fx.time * ACT_SPIN).sin_cos();
+            let corner = |x: f32, y: f32| v3(cx + x * cos - y * sin, cy + x * sin + y * cos, 0.004);
+            let h = ACT_HALF;
+            self.quad(
+                [
+                    (corner(-h, -h), (0.0, 0.0)),
+                    (corner(h, -h), (1.0, 0.0)),
+                    (corner(-h, h), (0.0, 1.0)),
+                    (corner(h, h), (1.0, 1.0)),
+                ],
+                t.act,
+            );
+        }
+
+        // Hovered empty-or-occupied zone highlight.
+        if let Some(r) = view.hover
+            && let Some(rect) = zone_rect(r)
+        {
+            self.items.push(DrawItem::Fill {
+                corners: rect.corners(0.005),
+                rgba: HOVER_FILL,
+            });
+        }
+        // Zones that can't be used: Monster Zones (Ground Collapse,
+        // Dimensionhole, Narrow Gate) and Spell & Trap Zones (Narrow Gate).
+        for p in 0..2 {
+            let monsters = duel.players[p].locked_zones.iter().map(|&z| CardRef::monster(p, z));
+            let spell_traps = duel.players[p].locked_st_zones.iter().map(|&z| CardRef::new(p, duel_core::Location::SpellTrap, z));
+            for r in monsters.chain(spell_traps) {
+                if let Some(rect) = zone_rect(r) {
+                    self.items.push(DrawItem::Fill { corners: rect.corners(0.004), rgba: LOCKED_FILL });
+                }
+            }
+        }
+
+        for p in 0..2 {
+            let pl = &duel.players[p];
+            let cover = if p == HUMAN { t.cover } else { t.cover_opponent };
+            // Deck: a face-down stack.
+            if !pl.deck.is_empty() {
+                let z = 0.01 * (pl.deck.len() as f32 / 8.0).min(5.0);
+                let place = layout::field_placement(p, layout::deck_zone(p), false, true, z);
+                self.still_card(place, cover, cover);
+            }
+            // Extra Deck: face-down too.
+            if !pl.extra.is_empty() {
+                let z = 0.01 * (pl.extra.len() as f32 / 8.0).min(2.0);
+                let place = layout::field_placement(p, layout::extra_zone(p), false, true, z);
+                self.still_card(place, cover, cover);
+            }
+            // Graveyard: top card face-up (animated, so plays can land here).
+            if let Some(top) = grave_top(&pl.graveyard, &view.fx.grave_pending[p]) {
+                let place = layout::field_placement(p, layout::grave_zone(p), false, false, 0.0);
+                self.card(AnimKey::Field(grave_ref(p), top), place, t.card(top), cover);
+            }
+            if let Some(f) = &pl.field_zone {
+                let place = layout::field_placement(p, layout::field_spell_zone(p), false, false, 0.0);
+                self.card(AnimKey::Field(CardRef::field_zone(p), f.card), place, t.card(f.card), cover);
+            }
+            for z in 0..SPELL_TRAP_ZONES {
+                let Some(st) = &pl.spell_traps[z] else { continue };
+                let face_down = !st.position.is_face_up();
+                let place = layout::field_placement(p, layout::spell_zone(p, z), false, face_down, 0.0);
+                let quad = self.card(AnimKey::Field(CardRef::spell_trap(p, z), st.card), place, t.card(st.card), cover);
+                self.pop(view, CardRef::spell_trap(p, z), quad, t.card(st.card));
+            }
+            for z in 0..MONSTER_ZONES {
+                let Some(m) = &pl.monsters[z] else { continue };
+                let defense = !m.position.is_attack();
+                let face_down = !m.position.is_face_up();
+                let r = CardRef::monster(p, z);
+                let place = layout::field_placement(p, layout::monster_zone(p, z), defense, face_down, 0.0);
+                let face = t.card_on_field(m.card, m.token_from);
+                let quad = self.card(AnimKey::Field(r, m.card), place, face, cover);
+                self.pop(view, r, quad, face);
+                if !duel.equips_of(r).is_empty() {
+                    let rect = layout::monster_zone(p, z);
+                    let corner = v3(rect.max_x() - 0.18, rect.min_y() + 0.18, 0.03);
+                    self.quad(layout::symbol_quad(corner, 0.15), t.equip);
+                }
+            }
+        }
+
+        // Cards that left the field, still shown in their zones until they
+        // fly to the graveyard (animated: a spell played from the hand lands
+        // here first).
+        for g in &view.fx.ghosts {
+            let Some(rect) = zone_rect(g.at) else { continue };
+            let p = g.at.player;
+            let place = layout::field_placement(p, rect, g.defense, g.face_down, 0.0);
+            let cover = if p == HUMAN { t.cover } else { t.cover_opponent };
+            self.card(AnimKey::Field(g.at, g.card), place, t.card_on_field(g.card, g.token_from), cover);
+        }
+
+        // A Token leaving: brightening, swelling and fading where it stood,
+        // shards flying out.
+        if let Some((g, k)) = view.fx.vanish
+            && let Some(rect) = zone_rect(g.at)
+        {
+            let place = layout::field_placement(g.at.player, rect, g.defense, false, 0.0);
+            let quad = layout::card_quad(&place);
+            let (cx, cy) = rect.center();
+            let grow = 1.0 + 0.15 * (k / 0.4).min(1.0);
+            let alpha = 1.0 - (k / 0.45).min(1.0);
+            let corners = quad.map(|(v, uv)| (v3(cx + (v.x - cx) * grow, cy + (v.y - cy) * grow, v.z + 0.02), uv));
+            if alpha > 0.0 {
+                self.items.push(DrawItem::Quad { corners, tex: t.card_on_field(g.card, g.token_from), alpha });
+                let flash = (255.0 * 0.8 * hud::bump(k, 0.0, 0.4)) as u8;
+                self.items.push(DrawItem::Fill { corners: quad_points(corners), rgba: [255, 255, 255, flash] });
+            }
+            let shards = (1.0 - ((k - 0.1) / 0.5).clamp(0.0, 1.0)) * ((k - 0.05) / 0.1).clamp(0.0, 1.0);
+            if shards > 0.0 {
+                for i in 0..10 {
+                    let ang = i as f32 * 2.399 + 0.4;
+                    let dist = 0.15 + 0.8 * k * (0.6 + 0.4 * ((i * 7 % 5) as f32 / 4.0));
+                    let (sx, sy) = (cx + ang.cos() * dist, cy + ang.sin() * dist);
+                    let hs = 0.035 + 0.015 * (i % 3) as f32;
+                    let rgba = if i % 3 == 0 { [255, 255, 255, (230.0 * shards) as u8] } else { [255, 43, 214, (230.0 * shards) as u8] };
+                    let c = [v3(sx - hs, sy - hs, 0.06), v3(sx + hs, sy - hs, 0.06), v3(sx - hs, sy + hs, 0.06), v3(sx + hs, sy + hs, 0.06)];
+                    self.items.push(DrawItem::Fill { corners: c, rgba });
+                }
+            }
+        }
+
+        // The activated card's highlight (EDOPro `is_highlighting`).
+        if let Some(r) = view.fx.glow
+            && let Some(rect) = zone_rect(r)
+        {
+            self.outline(rect.corners(0.03), HIGHLIGHT, false);
+        }
+
+        // Targets to choose glow yellow, pulsing.
+        if let Some(t) = view.target_pulse {
+            let wave = 0.5 + 0.5 * (t * TARGET_PULSE_HZ * std::f32::consts::TAU).sin();
+            let fill = [SELECTABLE[0], SELECTABLE[1], SELECTABLE[2], (40.0 + 90.0 * wave) as u8];
+            for &r in view.selectable {
+                if let Some(rect) = zone_rect(r).filter(|_| r.loc != Location::Hand) {
+                    self.items.push(DrawItem::Fill {
+                        corners: rect.corners(0.025),
+                        rgba: fill,
+                    });
+                }
+            }
+        }
+        // Selection outlines on the field.
+        let pulsing = view.target_pulse.is_some();
+        for (list, color, dashed) in [(view.selectable, SELECTABLE, !pulsing), (view.selected, SELECTED, false)] {
+            for &r in list {
+                if r.loc == Location::Hand {
+                    continue;
+                }
+                if let Some(rect) = zone_rect(r) {
+                    self.outline(rect.corners(0.02), color, dashed);
+                }
+            }
+        }
+        if let Some(r) = view.pad_focus
+            && let Some(rect) = zone_rect(r)
+        {
+            self.pad_outline(rect.corners(0.035));
+        }
+        // The attack arrow: a faint line from attacker to target, with a
+        // bright pulse running along it (EDOPro `GenArrow` / `attack_sv`).
+        if let Some((from, to)) = view.fx.arrow {
+            let (a, b) = arrow_ends(from, to);
+            let faint = [ARROW[0], ARROW[1], ARROW[2], ARROW[3] / 2];
+            for corners in arrow_quads(a, b, 0.0, 1.0, true) {
+                self.items.push(DrawItem::Fill { corners, rgba: faint });
+            }
+            let front = ((view.fx.time / ARROW_PULSE).fract() * 1.3).min(1.0);
+            let back = (front - 0.35).max(0.0);
+            if front > back {
+                for corners in arrow_quads(a, b, back, front, true) {
+                    self.items.push(DrawItem::Fill { corners, rgba: ARROW });
+                }
+            }
+        }
+        if let Some(a) = view.attacker
+            && let Some(rect) = zone_rect(a)
+        {
+            let (cx, cy) = rect.center();
+            self.quad(layout::symbol_quad(v3(cx, cy, 0.05), 0.35), t.attack);
+        }
+
+        // Hands: opponent's face-down, then ours (drawn last, on top).
+        for p in [1 - HUMAN, HUMAN] {
+            let hand = &duel.players[p].hand;
+            let mut copies: Vec<(CardId, usize)> = Vec::new();
+            let keyed: Vec<(usize, CardId, usize)> = hand
+                .iter()
+                .enumerate()
+                .map(|(i, &id)| {
+                    let nth = match copies.iter_mut().find(|(c, _)| *c == id) {
+                        Some((_, n)) => {
+                            *n += 1;
+                            *n
+                        }
+                        None => {
+                            copies.push((id, 0));
+                            0
+                        }
+                    };
+                    (i, id, nth)
+                })
+                // Drawn cards wait in the Deck until their flight starts.
+                .filter(|&(_, id, nth)| !view.fx.draw_pending[p].contains(&(id, nth)))
+                .collect();
+            let shown = keyed.len();
+            for (slot, &(i, id, nth)) in keyed.iter().enumerate() {
+                let r = CardRef::hand(p, i);
+                let picking = view.hand_pick && p == HUMAN;
+                let lifted = if picking { view.selected } else { &[] };
+                let target = if shown == hand.len() {
+                    hand_placement(duel, r, view.hover, lifted)
+                } else {
+                    let hidden = p != HUMAN && !duel.hand_revealed(p);
+                    layout::hand_placement(p, slot, shown, hidden, view.hover == Some(r) || lifted.contains(&r))
+                };
+                let back = if p == HUMAN { t.cover } else { t.cover_opponent };
+                let quad = self.card(AnimKey::Hand(p, id, nth), target, t.card(id), back);
+                let can = view.selectable.contains(&r);
+                if picking {
+                    // Inactive: dimmed if it can't be chosen. Hovered: lit.
+                    // Selected: the outline below.
+                    if !can && !view.selected.contains(&r) {
+                        self.items.push(DrawItem::Fill { corners: quad, rgba: DIM_FILL });
+                    } else if can && view.hover == Some(r) {
+                        self.outline(quad, SELECTABLE, false);
+                    }
+                } else if can {
+                    self.outline(quad, SELECTABLE, true);
+                }
+                if view.selected.contains(&r) {
+                    self.outline(quad, SELECTED, false);
+                }
+                if view.pad_focus == Some(r) {
+                    self.pad_outline(quad);
+                }
+            }
+        }
+        self.anim.sweep();
+        self.items
+    }
+}
+
+/// Start `play`'s flight from where its card was last drawn in the hand.
+fn start_play(anim: &mut Animator, play: &Play, now: Instant) {
+    let p = play.player;
+    let from = anim
+        .current(AnimKey::Hand(p, play.card, play.nth), now)
+        .unwrap_or_else(|| layout::hand_placement(p, play.hand_idx, play.hand_len, p != HUMAN, false));
+    let to = match play.to.loc {
+        Location::Grave => grave_ref(p),
+        _ => play.to,
+    };
+    anim.start_from(AnimKey::Field(to, play.card), from, PLAY, now);
+}
+
+/// Where a drawn card leaves from: the top of its owner's Deck pile, face
+/// down.
+fn deck_top(p: PlayerId) -> Placement {
+    let mut place = layout::field_placement(p, layout::deck_zone(p), false, true, 0.04);
+    // The opponent's pile is turned to face them; their hand isn't, and a
+    // half-spin on the way would look odd.
+    place.rot.z = 0.0;
+    place
+}
+
+/// Start a drawn card's flight from the Deck to its hand slot, with the
+/// rest of that hand sliding over in step.
+fn start_draw(anim: &mut Animator, d: &crate::fx::Drawn, now: Instant) {
+    let key = AnimKey::Hand(d.player, d.card, d.nth);
+    anim.shift_hand(d.player, key, anim::HAND_SHIFT);
+    anim.start_from(key, deck_top(d.player), anim::DRAW, now);
+}
+
+/// Start a card's flight from where it was last drawn (a field zone or a
+/// hand slot) to its owner's graveyard.
+fn start_to_grave(anim: &mut Animator, g: &crate::fx::Ghost, now: Instant) {
+    let p = g.at.player;
+    let start = if g.at.loc == Location::Hand {
+        anim.current(AnimKey::Hand(p, g.card, g.nth), now)
+            .or_else(|| Some(layout::hand_placement(p, g.at.idx, g.at.idx + 1, p != HUMAN, false)))
+    } else {
+        anim.current(AnimKey::Field(g.at, g.card), now)
+            .or_else(|| zone_rect(g.at).map(|rect| layout::field_placement(p, rect, g.defense, g.face_down, 0.0)))
+    };
+    if let Some(start) = start {
+        anim.start_from(AnimKey::Field(grave_ref(p), g.card), start, PLAY, now);
+    }
+}
+
+/// The graveyard card to draw on top: the last one that has arrived
+/// (cards in `pending` are still on their way, each skipped once).
+fn grave_top(grave: &[CardId], pending: &[CardId]) -> Option<CardId> {
+    let mut pending = pending.to_vec();
+    grave.iter().rev().copied().find(|c| match pending.iter().position(|p| p == c) {
+        Some(i) => {
+            pending.swap_remove(i);
+            false
+        }
+        None => true,
+    })
+}
+
+fn build(t: &Textures, anim: &mut Animator, cam: &Camera, view: &View, now: Instant) -> Vec<DrawItem> {
+    Builder {
+        cam,
+        t,
+        anim,
+        now,
+        items: Vec::new(),
+    }
+    .build(view)
+}
+
+impl Renderer {
+    /// Open the GPU and upload the skin. `skin_dir` holds EDOPro-named
+    /// textures; `img_dir` holds card art as `<id>.jpg`.
+    pub fn new(skin_dir: &Path, img_dir: &Path) -> Result<Self, String> {
+        let mut gpu = Gpu::new()?;
+        let textures = Textures::load(skin_dir, img_dir, &mut gpu).map_err(|e| format!("textures: {e}"))?;
+        let mut font = Font::load()?;
+        font.sync(&mut gpu, &mut []);
+        Ok(Self {
+            gpu,
+            textures,
+            animator: Animator::default(),
+            font,
+            fx: None,
+        })
+    }
+
+    /// Decode and upload the art for these cards.
+    pub fn preload(&mut self, ids: impl IntoIterator<Item = CardId>) {
+        self.textures.preload(ids, &mut self.gpu);
+    }
+
+    /// Fly a card that was just played from its spot in the hand to where
+    /// it landed. Call before the next render.
+    pub fn play(&mut self, play: &Play) {
+        self.play_at(play, Instant::now());
+    }
+
+    /// [`Renderer::play`] starting at `now` (a scenario's clock).
+    pub fn play_at(&mut self, play: &Play, now: Instant) {
+        start_play(&mut self.animator, play, now);
+    }
+
+    /// Fly a card that was just drawn from its owner's Deck into the hand.
+    pub fn draw_card(&mut self, d: &crate::fx::Drawn) {
+        self.draw_card_at(d, Instant::now());
+    }
+
+    /// [`Renderer::draw_card`] starting at `now`.
+    pub fn draw_card_at(&mut self, d: &crate::fx::Drawn, now: Instant) {
+        start_draw(&mut self.animator, d, now);
+    }
+
+    /// Fly a card from the field zone `from` to its owner's graveyard.
+    pub fn send_to_grave(&mut self, g: &crate::fx::Ghost) {
+        self.send_to_grave_at(g, Instant::now());
+    }
+
+    /// [`Renderer::send_to_grave`] starting at `now`.
+    pub fn send_to_grave_at(&mut self, g: &crate::fx::Ghost, now: Instant) {
+        start_to_grave(&mut self.animator, g, now);
+    }
+
+    /// Render the scene at `w` x `h` pixels. Also returns whether cards are
+    /// still moving, i.e. whether another frame should follow.
+    pub fn render(&mut self, w: usize, h: usize, view: &View) -> Result<(Canvas, bool), String> {
+        self.render_at(w, h, view, Instant::now())
+    }
+
+    /// [`Renderer::render`] as of `now` (a scenario's clock, so runs
+    /// without a window don't wait for real time).
+    pub fn render_at(&mut self, w: usize, h: usize, view: &View, now: Instant) -> Result<(Canvas, bool), String> {
+        let cam = Camera::new(w as f32, h as f32);
+        // Cards that came onto the field from no Deck (Tokens) were never
+        // preloaded: load their art now.
+        let on_field = view.duel.players.iter().flat_map(|p| {
+            p.monsters.iter().chain(p.spell_traps.iter()).chain(std::iter::once(&p.field_zone)).flatten().map(|f| f.card)
+        });
+        self.textures.preload(on_field.collect::<Vec<_>>(), &mut self.gpu);
+        let mut items = build(&self.textures, &mut self.animator, &cam, view, now);
+        if let Some(hud) = &view.hud {
+            let showcase = match &hud.effect {
+                // A sigil's or curse's face: its icon, if it has one.
+                Some(HudEffect::Showcase { face: Some(f), .. }) => f.icon.as_deref().and_then(|p| self.textures.file(p, &mut self.gpu)),
+                Some(HudEffect::Showcase { card, .. }) => Some(self.textures.full(*card, &mut self.gpu)),
+                _ => None,
+            };
+            let s = view.scale.max(0.1);
+            let tex = hud::FxTex {
+                disc: self.textures.disc,
+                coin: self.textures.coin,
+                die: self.textures.die,
+            };
+            items.extend(hud::build(hud, w as f32 / s, h as f32 / s, s, &mut self.font, showcase, &tex));
+        }
+        self.font.sync(&mut self.gpu, &mut items);
+        let canvas = self.gpu.draw(&cam, &items)?;
+        Ok((canvas, self.animator.busy(now)))
+    }
+
+
+    /// What is under pixel `(x, y)`: one of the human's hand cards (or the
+    /// opponent's, while it is revealed), or a field zone (monster /
+    /// spell-trap / graveyard / deck) of either player.
+    #[allow(clippy::needless_range_loop)]
+    pub fn pick(w: f32, h: f32, duel: &Duel, x: f32, y: f32, hover: Option<CardRef>, lifted: &[CardRef]) -> Option<CardRef> {
+        let cam = Camera::new(w, h);
+        for p in shown_hands(duel) {
+            // Later cards are drawn on top: test them first. The hovered
+            // card is lifted, so test it in its lifted position.
+            for i in (0..duel.players[p].hand.len()).rev() {
+                let r = CardRef::hand(p, i);
+                let place = hand_placement(duel, r, hover, lifted);
+                if in_screen_quad(&cam, quad_points(layout::card_quad(&place)), x, y) {
+                    return Some(r);
+                }
+            }
+        }
+        let (fx, fy) = cam.ray_to_field(x, y)?;
+        for p in 0..2 {
+            for z in 0..MONSTER_ZONES {
+                if layout::monster_zone(p, z).contains(fx, fy) {
+                    return Some(CardRef::monster(p, z));
+                }
+            }
+            for z in 0..SPELL_TRAP_ZONES {
+                if layout::spell_zone(p, z).contains(fx, fy) {
+                    return Some(CardRef::spell_trap(p, z));
+                }
+            }
+            if layout::field_spell_zone(p).contains(fx, fy) {
+                return Some(CardRef::field_zone(p));
+            }
+            if layout::grave_zone(p).contains(fx, fy) {
+                let top = duel.players[p].graveyard.len().saturating_sub(1);
+                return Some(CardRef::new(p, Location::Grave, top));
+            }
+            if layout::deck_zone(p).contains(fx, fy) {
+                return Some(CardRef::new(p, Location::Deck, 0));
+            }
+            if layout::extra_zone(p).contains(fx, fy) {
+                return Some(CardRef::extra(p, 0));
+            }
+        }
+        None
+    }
+
+    /// What a controller can move between, with each one's screen box
+    /// (logical px, x0 y0 x1 y1): the human's hand, then every zone on the
+    /// field (both sides, empty or not), graveyards and decks.
+    pub fn nav_points(w: f32, h: f32, duel: &Duel, hover: Option<CardRef>, lifted: &[CardRef]) -> Vec<(CardRef, [f32; 4])> {
+        let cam = Camera::new(w, h);
+        let bbox = |pts: [Vec3; 4]| {
+            let p = pts.map(|v| cam.project(v));
+            let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+            for s in p {
+                x0 = x0.min(s.x);
+                y0 = y0.min(s.y);
+                x1 = x1.max(s.x);
+                y1 = y1.max(s.y);
+            }
+            [x0, y0, x1, y1]
+        };
+        let mut out = Vec::new();
+        for p in shown_hands(duel) {
+            for i in 0..duel.players[p].hand.len() {
+                let r = CardRef::hand(p, i);
+                out.push((r, bbox(quad_points(layout::card_quad(&hand_placement(duel, r, hover, lifted))))));
+            }
+        }
+        for p in [HUMAN, 1 - HUMAN] {
+            let pl = &duel.players[p];
+            let mut zones: Vec<CardRef> = Vec::new();
+            zones.extend((0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)));
+            zones.extend((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)));
+            zones.push(CardRef::field_zone(p));
+            // The top card, as `pick` gives it.
+            zones.push(CardRef::new(p, Location::Grave, pl.graveyard.len().saturating_sub(1)));
+            zones.push(CardRef::new(p, Location::Deck, 0));
+            if p == HUMAN {
+                zones.push(CardRef::extra(p, 0));
+            }
+            for r in zones {
+                if let Some(rect) = zone_rect(r) {
+                    out.push((r, bbox(rect.corners(0.0))));
+                }
+            }
+        }
+        out
+    }
+
+    /// Where card or zone `r` is on screen now (logical px, x0 y0 x1 y1),
+    /// a hand card lifted when it is `hover`ed.
+    pub fn card_rect(w: f32, h: f32, duel: &Duel, r: CardRef, hover: Option<CardRef>) -> Option<[f32; 4]> {
+        Self::nav_points(w, h, duel, hover, &[]).into_iter().find(|(c, _)| *c == r).map(|(_, rect)| rect)
+    }
+
+    /// A monster's stat plate: the screen x span of a card in zone `r`
+    /// (its width, whatever its position) at the zone's edge nearer the
+    /// camera (under the card, for both players), and that edge's y.
+    pub fn plate_anchor(w: f32, h: f32, r: CardRef) -> Option<(f32, f32, f32)> {
+        let cam = Camera::new(w, h);
+        let rect = zone_rect(r)?;
+        let (cx, _) = rect.center();
+        let y = rect.max_y();
+        let (a, b) = (cam.project(v3(cx - 0.35, y, 0.0)), cam.project(v3(cx + 0.35, y, 0.0)));
+        Some((a.x.min(b.x), a.x.max(b.x), a.y))
+    }
+
+    /// The screen box (logical px, x0 y0 x1 y1) of a face-up card in zone
+    /// `r`, upright or (`defense`) on its side: where its badges go.
+    pub fn card_box(w: f32, h: f32, r: CardRef, defense: bool) -> Option<[f32; 4]> {
+        let cam = Camera::new(w, h);
+        let (cx, cy) = zone_rect(r)?.center();
+        let (hw, hh) = if defense { (0.5, 0.35) } else { (0.35, 0.5) };
+        let pts = [(-hw, -hh), (hw, -hh), (-hw, hh), (hw, hh)].map(|(x, y)| cam.project(v3(cx + x, cy + y, 0.01)));
+        let (xs, ys) = (pts.map(|p| p.x), pts.map(|p| p.y));
+        let fold = |v: [f32; 4], f: fn(f32, f32) -> f32| v.into_iter().reduce(f).unwrap_or(0.0);
+        Some([fold(xs, f32::min), fold(ys, f32::min), fold(xs, f32::max), fold(ys, f32::max)])
+    }
+
+    /// Screen position of a field point (for overlay widgets).
+    pub fn project(w: f32, h: f32, x: f32, y: f32) -> (f32, f32) {
+        let s = Camera::new(w, h).project(v3(x, y, 0.0));
+        (s.x, s.y)
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use duel_core::{Agent, CardDb, DuelConfig};
+
+    use crate::paths::ROOT;
+
+    fn sample_duel() -> Duel {
+        let db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
+        let decks = [db.random_deck(40, 3, 5), db.random_deck(40, 3, 6)];
+        let (mut duel, _) = Duel::new(db, decks, DuelConfig::default()).unwrap();
+        // Play a few AI turns so the field has cards on it.
+        let mut ai = duel_core::RuleAgent::load(format!("{ROOT}/assets/data/ai/2004.json")).unwrap();
+        while duel.turn < 5 && !duel.is_over() {
+            let legal = duel.legal_actions();
+            let a = ai.choose(&duel, &legal);
+            duel.apply(a).unwrap();
+        }
+        duel
+    }
+
+    fn view(duel: &Duel) -> View<'_> {
+        View {
+            duel,
+            hover: None,
+            selectable: &[],
+            selected: &[],
+            hand_pick: false,
+            attacker: None,
+            pad_focus: None,
+            target_pulse: None,
+            fx: FxView::default(),
+            hud: None,
+            scale: 1.0,
+        }
+    }
+
+    #[test]
+    fn nav_points_cover_hand_and_every_zone() {
+        let duel = sample_duel();
+        let (w, h) = (1280.0, 800.0);
+        let points = Renderer::nav_points(w, h, &duel, None, &[]);
+        let hand = duel.players[HUMAN].hand.len();
+        let hands = points.iter().filter(|(r, _)| r.loc == Location::Hand).count();
+        assert_eq!(hands, hand, "every hand card");
+        let count = |loc: Location| points.iter().filter(|(r, _)| r.loc == loc).count();
+        assert_eq!(count(Location::Monster), 2 * MONSTER_ZONES, "empty monster zones too");
+        assert_eq!(count(Location::SpellTrap), 2 * SPELL_TRAP_ZONES);
+        assert_eq!((count(Location::Grave), count(Location::Deck)), (2, 2));
+        for (r, [x0, y0, x1, y1]) in &points {
+            assert!(x0 < x1 && y0 < y1, "{r:?} has a box");
+            assert!(*x0 >= 0.0 && *x1 <= w && *y0 >= 0.0 && *y1 <= h, "{r:?} is on screen");
+        }
+        // The hand sits below the human's field.
+        let hand_y = points.iter().find(|(r, _)| r.loc == Location::Hand).map(|(_, b)| b[1]);
+        let zone_y = points
+            .iter()
+            .find(|(r, _)| *r == CardRef::monster(HUMAN, 2))
+            .map(|(_, b)| b[1])
+            .expect("a monster zone");
+        if let Some(hand_y) = hand_y {
+            assert!(hand_y > zone_y);
+        }
+    }
+
+    #[test]
+    fn a_revealed_hand_can_be_pointed_at() {
+        let mut duel = sample_duel();
+        let opp = 1 - HUMAN;
+        duel.players[opp].hand = vec![34694160, 34694160];
+        let (w, h) = (1280.0, 800.0);
+        let shown = |d: &Duel| Renderer::nav_points(w, h, d, None, &[]).iter().filter(|(r, _)| r.loc == Location::Hand && r.player == opp).count();
+        assert_eq!(shown(&duel), 0, "hidden");
+        // The Eye of Truth, face-up on the human's side.
+        let z = duel.players[HUMAN].spell_traps.iter().position(Option::is_none).unwrap_or(0);
+        duel.players[HUMAN].spell_traps[z] =
+            Some(duel_core::state::FieldCard::new(34694160, duel_core::state::Position::FaceUpAttack, 1));
+        assert!(duel.hand_revealed(opp));
+        assert_eq!(shown(&duel), 2);
+        let [x0, y0, x1, y1] = Renderer::nav_points(w, h, &duel, None, &[])
+            .into_iter()
+            .find(|(r, _)| *r == CardRef::hand(opp, 0))
+            .map(|(_, b)| b)
+            .unwrap();
+        let picked = Renderer::pick(w, h, &duel, x0 + (x1 - x0) * 0.2, (y0 + y1) / 2.0, None, &[]);
+        assert_eq!(picked.map(|r| (r.player, r.loc)), Some((opp, Location::Hand)));
+    }
+
+    #[test]
+    fn pad_focus_draws_a_white_outline() {
+        let duel = sample_duel();
+        let t = Textures::fake();
+        let cam = Camera::new(1280.0, 800.0);
+        let white = |items: &[DrawItem]| {
+            items
+                .iter()
+                .filter(|i| matches!(i, DrawItem::Outline { rgba, .. } if *rgba == PAD_FOCUS))
+                .count()
+        };
+        let plain = build(&t, &mut Animator::default(), &cam, &view(&duel), Instant::now());
+        assert_eq!(white(&plain), 0);
+        for r in [CardRef::monster(1 - HUMAN, 0), CardRef::hand(HUMAN, 0)] {
+            let mut v = view(&duel);
+            v.pad_focus = Some(r);
+            let items = build(&t, &mut Animator::default(), &cam, &v, Instant::now());
+            assert_eq!(white(&items), 1, "{r:?}");
+        }
+    }
+
+    #[test]
+    fn a_hand_pick_has_inactive_hovered_and_selected_cards() {
+        let duel = sample_duel();
+        let n = duel.players[HUMAN].hand.len();
+        assert!(n >= 3, "the sample hand has cards");
+        let t = Textures::fake();
+        let cam = Camera::new(1280.0, 800.0);
+        let hand: Vec<CardRef> = (0..n).map(|i| CardRef::hand(HUMAN, i)).collect();
+        let count = |items: &[DrawItem], rgba: [u8; 4]| {
+            items
+                .iter()
+                .filter(|i| matches!(i, DrawItem::Fill { rgba: c, .. } | DrawItem::Outline { rgba: c, .. } if *c == rgba))
+                .count()
+        };
+        let run = |v: &View| build(&t, &mut Animator::default(), &cam, v, Instant::now());
+        // Card 0 can be chosen, 1 is chosen; the others are inactive.
+        let (can, picked) = ([hand[0], hand[1]], [hand[1]]);
+        let mut v = view(&duel);
+        v.hand_pick = true;
+        v.selectable = &can;
+        v.selected = &picked;
+        let idle = run(&v);
+        assert_eq!(count(&idle, DIM_FILL), n - 2, "only cards that can't be chosen are dimmed");
+        assert_eq!(count(&idle, SELECTED), 1, "the chosen card is outlined");
+        assert_eq!(count(&idle, SELECTABLE), 0, "no dashed outlines in the hand");
+        // Hovered: the card that can be chosen lights up.
+        v.hover = Some(hand[0]);
+        assert_eq!(count(&run(&v), SELECTABLE), 1);
+        // A picked card stays raised when not hovered.
+        let rest = layout::hand_placement(HUMAN, 1, n, false, false);
+        let lifted = hand_placement(&duel, hand[1], None, &picked);
+        assert!(lifted.pos.z > rest.pos.z && lifted.pos.y < rest.pos.y, "raised like a hovered card");
+    }
+
+    #[test]
+    fn attack_arrow_runs_between_zone_centres_and_arcs() {
+        let from = CardRef::monster(HUMAN, 1);
+        let to = CardRef::monster(1 - HUMAN, 3);
+        let (a, b) = arrow_ends(from, Some(to));
+        let (ax, ay) = layout::monster_zone(HUMAN, 1).center();
+        let (bx, by) = layout::monster_zone(1 - HUMAN, 3).center();
+        assert_eq!((a.x, a.y, b.x, b.y), (ax, ay, bx, by));
+        assert!((arrow_point(a, b, 0.5).z - (0.02 + ARROW_HEIGHT)).abs() < 1e-4, "peaks midway");
+        let quads = arrow_quads(a, b, 0.0, 1.0, true);
+        let tip = quads.last().unwrap()[3];
+        assert!((tip.x - b.x).abs() < 1e-4 && (tip.y - b.y).abs() < 1e-4, "head ends on the target");
+        let first = quads[0];
+        let mid = (first[0] + first[1]) * 0.5;
+        assert!((mid.x - a.x).abs() < 1e-4 && (mid.y - a.y).abs() < 1e-4, "starts on the attacker");
+
+        // A direct attack by the human points at the opponent's side.
+        let (_, d) = arrow_ends(from, None);
+        assert_eq!((d.x, d.y), (DIRECT_X, -DIRECT_Y));
+    }
+
+    #[test]
+    fn effects_add_arrow_glow_and_ghosts() {
+        let duel = sample_duel();
+        let t = Textures::fake();
+        let cam = Camera::new(1280.0, 800.0);
+        let plain = build(&t, &mut Animator::default(), &cam, &view(&duel), Instant::now()).len();
+        let mut v = view(&duel);
+        v.fx = FxView {
+            arrow: Some((CardRef::monster(HUMAN, 0), None)),
+            glow: Some(CardRef::spell_trap(HUMAN, 2)),
+            ghosts: vec![crate::fx::Ghost {
+                card: 1,
+                at: CardRef::monster(1 - HUMAN, 4),
+                defense: true,
+                face_down: false,
+                nth: 0,
+                token: false,
+                token_from: None,
+            }],
+            time: 0.2,
+            ..Default::default()
+        };
+        let mut anim = Animator::default();
+        let now = Instant::now();
+        let items = build(&t, &mut anim, &cam, &v, now);
+        assert!(items.len() > plain + 20, "arrow quads, glow, outline and ghost");
+        assert!(items.iter().any(|i| matches!(i, DrawItem::Quad { tex, .. } if *tex == t.act)));
+        assert!(anim.current(AnimKey::Field(CardRef::monster(1 - HUMAN, 4), 1), now).is_some());
+    }
+
+    #[test]
+    fn drawn_card_waits_in_the_deck_then_flies_while_the_hand_slides() {
+        let mut duel = sample_duel();
+        // A hand small enough to spread out: past six cards the first one
+        // stays put as cards come in.
+        duel.players[HUMAN].hand.truncate(4);
+        // A drawn card no other hand card shares.
+        let drawn: CardId = 999_999;
+        duel.players[HUMAN].hand.push(drawn);
+        let n = duel.players[HUMAN].hand.len();
+        let t = Textures::fake();
+        let cam = Camera::new(1280.0, 800.0);
+        let first = duel.players[HUMAN].hand[0];
+        let first_nth = 0;
+
+        // Still waiting: the hand is laid out without it.
+        let mut v = view(&duel);
+        v.fx.draw_pending[HUMAN] = vec![(drawn, 0)];
+        let mut anim = Animator::default();
+        let now = Instant::now();
+        build(&t, &mut anim, &cam, &v, now);
+        assert!(anim.current(AnimKey::Hand(HUMAN, drawn, 0), now).is_none(), "not in the hand yet");
+        let before = anim.current(AnimKey::Hand(HUMAN, first, first_nth), now).unwrap();
+        assert_eq!(before, layout::hand_placement(HUMAN, 0, n - 1, false, false));
+
+        // Its flight starts on the Deck, face down, and ends in its slot.
+        let later = now + std::time::Duration::from_millis(1);
+        let d = crate::fx::Drawn { player: HUMAN, card: drawn, nth: 0 };
+        start_draw(&mut anim, &d, later);
+        v.fx = FxView::default();
+        build(&t, &mut anim, &cam, &v, later);
+        let from = anim.current(AnimKey::Hand(HUMAN, drawn, 0), later).unwrap();
+        // (The tween reports the target's face; the cover shows while the
+        // back faces the camera.)
+        assert_eq!((from.pos, from.rot), (deck_top(HUMAN).pos, deck_top(HUMAN).rot));
+        assert!(layout::shows_back(&from, cam.eye()), "leaves face down");
+        let end = later + anim::DRAW.dur;
+        assert_eq!(anim.current(AnimKey::Hand(HUMAN, drawn, 0), end).unwrap(), layout::hand_placement(HUMAN, n - 1, n, false, false));
+
+        // The rest of the hand slides over in step with it, not in a quick
+        // nudge.
+        let mid = later + anim::DURATION;
+        assert_ne!(anim.current(AnimKey::Hand(HUMAN, first, first_nth), mid).unwrap(), layout::hand_placement(HUMAN, 0, n, false, false));
+        assert_eq!(anim.current(AnimKey::Hand(HUMAN, first, first_nth), end).unwrap(), layout::hand_placement(HUMAN, 0, n, false, false));
+    }
+
+    #[test]
+    fn resolved_spell_waits_in_its_zone_before_the_graveyard_shows_it() {
+        let mut duel = sample_duel();
+        duel.players[HUMAN].graveyard.extend([501, 502]);
+        let t = Textures::fake();
+        let cam = Camera::new(1280.0, 800.0);
+        let zone = CardRef::spell_trap(HUMAN, 1);
+        let mut v = view(&duel);
+        v.fx.grave_pending[HUMAN] = vec![502];
+        let ghost = crate::fx::Ghost {
+            card: 502,
+            at: zone,
+            defense: false,
+            face_down: false,
+            nth: 0,
+            token: false,
+            token_from: None,
+        };
+        v.fx.ghosts = vec![ghost];
+        let mut anim = Animator::default();
+        let now = Instant::now();
+        let items = build(&t, &mut anim, &cam, &v, now);
+        let grave = |c| anim.current(AnimKey::Field(grave_ref(HUMAN), c), now);
+        assert!(grave(501).is_some(), "the card below is the graveyard top");
+        assert!(grave(502).is_none(), "the resolved spell isn't there yet");
+        assert!(anim.current(AnimKey::Field(zone, 502), now).is_some(), "it is held in its zone");
+        assert!(items.iter().all(|i| !matches!(i, DrawItem::Quad { alpha, .. } if *alpha < 1.0)));
+
+        // Its move starts from the zone and ends on the graveyard.
+        let later = now + std::time::Duration::from_millis(1);
+        start_to_grave(&mut anim, &ghost, later);
+        v.fx = FxView::default();
+        let from = anim.current(AnimKey::Field(grave_ref(HUMAN), 502), later).unwrap();
+        build(&t, &mut anim, &cam, &v, later);
+        let at = anim.current(AnimKey::Field(grave_ref(HUMAN), 502), later + PLAY.dur).unwrap();
+        assert_eq!(from, layout::field_placement(HUMAN, layout::spell_zone(HUMAN, 1), false, false, 0.0));
+        assert_eq!(at, layout::field_placement(HUMAN, layout::grave_zone(HUMAN), false, false, 0.0));
+
+        // A discard flies from where it was drawn in the hand.
+        let hand_card = duel.players[HUMAN].hand[0];
+        let hand_at = anim.current(AnimKey::Hand(HUMAN, hand_card, 0), later).unwrap();
+        let discard = crate::fx::Ghost {
+            card: hand_card,
+            at: CardRef::hand(HUMAN, 0),
+            defense: false,
+            face_down: false,
+            nth: 0,
+            token: false,
+            token_from: None,
+        };
+        start_to_grave(&mut anim, &discard, later);
+        assert_eq!(anim.current(AnimKey::Field(grave_ref(HUMAN), hand_card), later), Some(hand_at));
+
+        assert_eq!(grave_top(&[1, 2, 1], &[1]), Some(2), "only one copy is on its way");
+        assert_eq!(grave_top(&[1], &[1]), None);
+    }
+
+    /// Whether the art (supplied separately) is there to render with.
+    fn art() -> bool {
+        Path::new(&format!("{ROOT}/assets/textures/linkevo/Textures")).is_dir()
+    }
+
+    fn renderer(duel: &Duel) -> Renderer {
+        let mut r = Renderer::new(
+            Path::new(&format!("{ROOT}/assets/textures/linkevo/Textures")),
+            Path::new(&format!("{ROOT}/assets/img")),
+        )
+        .unwrap();
+        let ids: Vec<_> = (0..2)
+            .flat_map(|p| {
+                let pl = &duel.players[p];
+                pl.hand
+                    .iter()
+                    .chain(pl.graveyard.iter())
+                    .copied()
+                    .chain(pl.monsters.iter().flatten().map(|m| m.card))
+                    .chain(pl.spell_traps.iter().flatten().map(|m| m.card))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        r.preload(ids);
+        r
+    }
+
+    #[test]
+    fn pick_returns_drawn_hand_cards_and_zones() {
+        let duel = sample_duel();
+        let (w, h) = (1280.0, 800.0);
+        let cam = Camera::new(w, h);
+        for i in 0..duel.players[HUMAN].hand.len() {
+            let r = CardRef::hand(HUMAN, i);
+            let place = hand_placement(&duel, r, None, &[]);
+            let q = quad_points(layout::card_quad(&place));
+            // A point near the card's left edge: later cards lie on top,
+            // and past six cards they cover each one's right edge.
+            let a = cam.project(q[0]);
+            let b = cam.project(q[2]);
+            let (x, y) = ((a.x + b.x) / 2.0 + 3.0, (a.y + b.y) / 2.0);
+            assert_eq!(Renderer::pick(w, h, &duel, x, y, None, &[]), Some(r), "hand {i}");
+        }
+        for p in 0..2 {
+            for z in 0..5 {
+                let (cx, cy) = layout::monster_zone(p, z).center();
+                let s = cam.project(v3(cx, cy, 0.0));
+                assert_eq!(Renderer::pick(w, h, &duel, s.x, s.y, None, &[]), Some(CardRef::monster(p, z)));
+            }
+        }
+    }
+
+    /// The side facing the camera agrees with `face_down` for every resting
+    /// placement, so choosing the texture by facing keeps today's look.
+    #[test]
+    fn shows_back_matches_resting_placements() {
+        let eye = Camera::new(1280.0, 800.0).eye();
+        for p in 0..2 {
+            for z in 0..5 {
+                for defense in [false, true] {
+                    for face_down in [false, true] {
+                        let pl = layout::field_placement(p, layout::monster_zone(p, z), defense, face_down, 0.0);
+                        assert_eq!(layout::shows_back(&pl, eye), face_down, "p{p} z{z} def={defense}");
+                    }
+                }
+            }
+            for i in 0..8 {
+                for hovered in [false, true] {
+                    let face_down = p != HUMAN;
+                    let pl = layout::hand_placement(p, i, 8, face_down, hovered);
+                    assert_eq!(layout::shows_back(&pl, eye), face_down, "hand p{p} {i}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn build_orders_hand_last() {
+        let duel = sample_duel();
+        let t = Textures::fake();
+        let cam = Camera::new(1280.0, 800.0);
+        let items = build(&t, &mut Animator::default(), &cam, &view(&duel), Instant::now());
+        assert!(matches!(items[0], DrawItem::Background { .. }));
+        let (ours, theirs) = (duel.players[HUMAN].hand.len(), duel.players[1 - HUMAN].hand.len());
+        let tail: Vec<TexId> = items[items.len() - ours - theirs..]
+            .iter()
+            .map(|i| match i {
+                DrawItem::Quad { tex, .. } => *tex,
+                other => panic!("expected a hand card, got {other:?}"),
+            })
+            .collect();
+        let (opp, mine) = tail.split_at(theirs);
+        assert!(opp.iter().all(|&x| x == t.cover_opponent), "opponent hand shows backs");
+        assert!(mine.iter().all(|&x| x == t.unknown), "our hand shows faces");
+    }
+
+    #[test]
+    fn gpu_render_smoke() {
+        if !art() {
+            return;
+        }
+        let duel = sample_duel();
+        let mut r = renderer(&duel);
+        let (a, busy) = r.render(1280, 800, &view(&duel)).unwrap();
+        assert_eq!((a.w, a.h, a.px.len()), (1280, 800, 1280 * 800 * 4));
+        assert!(!busy, "nothing moves on the first frame");
+        let pixels = a.px.as_chunks::<4>().0;
+        assert!(pixels.iter().all(|p| p[3] == 255), "opaque");
+        assert!(pixels.iter().any(|p| *p != pixels[0]), "not a blank frame");
+        let (b, _) = r.render(1280, 800, &view(&duel)).unwrap();
+        assert!(a.px == b.px, "deterministic");
+
+        // Hovering a hand card starts a lift animation.
+        let mut v = view(&duel);
+        v.hover = Some(CardRef::hand(HUMAN, 0));
+        let (_, busy) = r.render(1280, 800, &v).unwrap();
+        assert!(busy);
+    }
+
+    #[test]
+    fn played_card_flies_from_hand_to_zone() {
+        let duel = sample_duel();
+        let t = Textures::fake();
+        let cam = Camera::new(1280.0, 800.0);
+        let mut anim = Animator::default();
+        let t0 = Instant::now();
+        // Draw once so the hand cards are on screen, as in the app.
+        build(&t, &mut anim, &cam, &view(&duel), t0);
+        assert!(!anim.busy(t0));
+
+        // Pretend our first hand card was just summoned to monster zone 4.
+        let card = duel.players[HUMAN].hand[0];
+        let key = AnimKey::Hand(HUMAN, card, 0);
+        let from = anim.current(key, t0).unwrap();
+        let to = CardRef::monster(HUMAN, 4);
+        start_play(
+            &mut anim,
+            &Play {
+                player: HUMAN,
+                card,
+                nth: 0,
+                hand_idx: 0,
+                hand_len: duel.players[HUMAN].hand.len(),
+                to,
+            },
+            t0,
+        );
+        let target = layout::field_placement(HUMAN, layout::monster_zone(HUMAN, 4), false, false, 0.0);
+        let k = AnimKey::Field(to, card);
+        assert_eq!(anim.place(k, target, t0).pos, from.pos, "starts in the hand");
+        assert!(anim.busy(t0 + anim::DURATION), "still flying");
+        assert_eq!(anim.place(k, target, t0 + PLAY.dur), target, "lands in the zone");
+    }
+
+    /// Writes a frame to `$SCENE_OUT` (e.g. for checking the layout by eye).
+    /// `$SCENE_FACE` = `sigil` or `curse` shows a sigil's or the boss's
+    /// curse's face activating instead of a card (a Shadow Duel's for a curse).
+    #[test]
+    fn render_snapshot() {
+        let Ok(out) = std::env::var("SCENE_OUT") else { return };
+        let face = std::env::var("SCENE_FACE").ok().map(|k| {
+            let curse = k == "curse";
+            hud::ShowFace {
+                name: if curse { "Rain of Mercy" } else { "Immortal Dark Magic" }.into(),
+                curse,
+                owner: if curse { "Yugi Muto" } else { "Yours" }.into(),
+                theirs: curse,
+                text: if curse {
+                    "At the start of your opponent's Standby Phase, they gain 400 LP."
+                } else {
+                    "When you Normal Summon a Spellcaster monster: You can Special Summon 1 \"Dark Magician\" monster from your Deck, and add 1 card that mentions \"Dark Magician\" from your Deck to your hand."
+                }
+                .into(),
+                icon: (!curse).then(|| format!("{}/assets/img/sigils/ImmortalDarkMagic.png", crate::paths::ROOT).into()),
+            }
+        });
+        let duel = sample_duel();
+        let mut r = renderer(&duel);
+        let sel = [CardRef::monster(1, 2), CardRef::hand(HUMAN, 1)];
+        let mut v = view(&duel);
+        v.hover = Some(CardRef::hand(HUMAN, 2));
+        v.selectable = &sel;
+        // An attack in progress and a glowing spell/trap zone, for checking
+        // the effects by eye.
+        v.fx = FxView {
+            arrow: Some((CardRef::monster(HUMAN, 0), Some(CardRef::monster(1 - HUMAN, 2)))),
+            glow: Some(CardRef::spell_trap(HUMAN, 4)),
+            ghosts: Vec::new(),
+            time: 0.3,
+            ..Default::default()
+        };
+        let player = |p: usize| hud::PlayerHud {
+            name: if p == HUMAN { "You" } else { "Opponent" }.into(),
+            lp: duel.players[p].lp,
+            start_lp: 8000,
+            active: duel.turn_player == p,
+            avatar: false,
+        };
+        v.hud = Some(Hud {
+            players: [player(0), player(1)],
+            center: format!("Turn {} \u{B7} Your turn", duel.turn),
+            turn: duel.turn,
+            over: false,
+            shadow: face.as_ref().is_some_and(|f| f.curse),
+            phase: duel_core::Phase::Main1,
+            enabled: vec![hud::HudButton::Phase(duel_core::Phase::Battle), hud::HudButton::Phase(duel_core::Phase::End)],
+            hover: Some(hud::HudButton::Phase(duel_core::Phase::Battle)),
+            pad_focus: None,
+            labels: vec![
+                hud::StatPlate { r: CardRef::monster(HUMAN, 0), atk: 1400, def: 800, base_atk: 1200, base_def: 800, defense: false },
+                hud::StatPlate { r: CardRef::monster(HUMAN, 1), atk: 1600, def: 1100, base_atk: 1600, base_def: 1400, defense: true },
+            ],
+            badges: vec![],
+            effect: Some(HudEffect::Showcase {
+                card: duel.players[HUMAN].hand[0],
+                style: crate::fx::ShowStyle::Activate,
+                t: 0.6,
+                face,
+            }),
+        });
+        r.render(1280, 800, &v).unwrap(); // warm-up (pipeline, targets)
+        let t0 = std::time::Instant::now();
+        let (c, _) = r.render(1280, 800, &v).unwrap();
+        eprintln!("render: {:?}", t0.elapsed());
+        let mut rgba = c.px.clone();
+        for p in rgba.as_chunks_mut::<4>().0 {
+            p.swap(0, 2);
+        }
+        image::RgbaImage::from_raw(c.w as u32, c.h as u32, rgba).unwrap().save(out).unwrap();
+    }
+}

@@ -1,0 +1,44 @@
+{
+  "id": "orichalcos_soldier",
+  "name": "Orichalcos Soldier",
+  "portrait": "OrichalcosSoldier.png",
+  "theme": "The Seal of Orichalcos leads this deck, backed by Dark Titan of Terror and Reaper on the Nightmare.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 224},
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (UberTrainer3000, Discord cpu-decks forum \"Orichalcos Soldier (T1-3)\"; CPU deck review 2026-12-14); Tier 3: orichalcos-soldier-v2 (40+12), deck sim 77.0% T1 / 68.5% T2 / 42.5% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: submitted/user cutout",
+      "main": [
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 45121025, "count": 3, "name": "Ogre of the Black Shadow"},
+        {"id": 41855169, "count": 3, "name": "Jowgen the Spiritualist"},
+        {"id": 46411259, "count": 1, "name": "Metamorphosis"},
+        {"id": 12580477, "count": 1, "name": "Raigeki"},
+        {"id": 82828051, "count": 1, "name": "Earthquake"},
+        {"id": 89494469, "count": 3, "name": "Dark Titan of Terror"},
+        {"id": 58577036, "count": 2, "name": "Reasoning"},
+        {"id": 43040603, "count": 2, "name": "Monster Gate"},
+        {"id": 44095762, "count": 1, "name": "Mirror Force"},
+        {"id": 62279055, "count": 1, "name": "Magic Cylinder"},
+        {"id": 47606319, "count": 3, "name": "Gigantes"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 76184692, "count": 3, "name": "Hitotsu-Me Giant"},
+        {"id": 78266168, "count": 1, "name": "Giant Axe Mummy"},
+        {"id": 73698349, "count": 1, "name": "Giant Orc"},
+        {"id": 95956346, "count": 3, "name": "Shining Angel"},
+        {"id": 17078030, "count": 3, "name": "Wall of Revealing Light"},
+        {"id": 72302403, "count": 1, "name": "Swords of Revealing Light"},
+        {"id": 73915051, "count": 1, "name": "Scapegoat"},
+        {"id": 72299832, "count": 1, "name": "Giant Mech-Soldier"},
+        {"id": 48179391, "count": 3, "name": "The Seal of Orichalcos"}
+      ],
+      "extra": [
+        {"id": 63519819, "count": 3, "name": "Thousand-Eyes Restrict"},
+        {"id": 54541900, "count": 3, "name": "Karbonala Warrior"},
+        {"id": 85684223, "count": 3, "name": "Reaper on the Nightmare"},
+        {"id": 3366982, "count": 3, "name": "Alligator's Sword Dragon"}
+      ],
+      "pending": []
+    }
+  ]
+}

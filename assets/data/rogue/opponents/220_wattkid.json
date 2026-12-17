@@ -1,0 +1,44 @@
+{
+  "id": "wattkid",
+  "name": "Wattkid",
+  "portrait": "Wattkid.png",
+  "theme": "Twin-Headed Thunder Dragon leads this deck, backed by Electric Virus and Thunder Nyan Nyan.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 220},
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (Xaddgx, Discord cpu-decks forum \"Wattkid\"; CPU deck review 2026-12-14); Tier 3: wattkid (40+3), deck sim 88.5% T1 / 78.6% T2 / 47.4% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: submitted/user cutout",
+      "main": [
+        {"id": 51945556, "count": 2, "name": "Zaborg the Thunder Monarch"},
+        {"id": 31786629, "count": 3, "name": "Thunder Dragon"},
+        {"id": 61505339, "count": 2, "name": "The Creator"},
+        {"id": 70797118, "count": 3, "name": "Thunder Nyan Nyan"},
+        {"id": 69162969, "count": 3, "name": "Lightning Vortex"},
+        {"id": 79109599, "count": 2, "name": "King of the Swamp"},
+        {"id": 24094653, "count": 3, "name": "Polymerization"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 16255442, "count": 1, "name": "Beckoning Light"},
+        {"id": 72302403, "count": 1, "name": "Swords of Revealing Light"},
+        {"id": 12580477, "count": 1, "name": "Raigeki"},
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 74701381, "count": 2, "name": "DNA Surgery"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 17078030, "count": 1, "name": "Wall of Revealing Light"},
+        {"id": 44095762, "count": 1, "name": "Mirror Force"},
+        {"id": 4031928, "count": 1, "name": "Change of Heart"},
+        {"id": 27324313, "count": 1, "name": "Wattkid"},
+        {"id": 18144506, "count": 1, "name": "Harpie's Feather Duster"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 24725825, "count": 3, "name": "Electric Virus"},
+        {"id": 36354007, "count": 1, "name": "Gilford the Lightning"},
+        {"id": 31305911, "count": 2, "name": "Marshmallon"}
+      ],
+      "extra": [
+        {"id": 54752875, "count": 3, "name": "Twin-Headed Thunder Dragon"}
+      ],
+      "pending": []
+    }
+  ]
+}

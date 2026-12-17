@@ -1,0 +1,26 @@
+/target
+/saves
+/.claude/worktrees/
+__pycache__/
+/logs
+/telemetry/keys/*
+!/telemetry/keys/README.md
+.codegraph/
+.env
+# Mockup screenshots: made by the mockups' shoot.py / record.py
+/docs/design/**/shots/
+# Personal scripts (Steam Deck and telemetry server deploys, worktree helpers)
+/.claude/tools/
+# Release builds (tools/release.py)
+/dist
+# The art isn't ours to share: it's a separate download (see the README)
+/assets/img/cards/
+/assets/img/cards_cropped/
+/assets/img/card_face/
+/assets/img/duelists/
+/assets/img/packs/
+/assets/img/sigils/
+/assets/img/ui/
+/assets/sound/
+/assets/textures/
+/docs/design/ui-themes/sounds/

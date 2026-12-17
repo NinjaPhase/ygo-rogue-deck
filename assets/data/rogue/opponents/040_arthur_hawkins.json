@@ -1,0 +1,52 @@
+{
+  "id": "arthur_hawkins",
+  "name": "Arthur Hawkins",
+  "portrait": "ArthurHawkins.png",
+  "theme": "An ancient-card collector concept built around Exodia; not his documented deck.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 40},
+  "decks": [
+    {
+      "tier": 1,
+      "name": "Old Friend's Blue-Eyes",
+      "source": "https://yugioh.fandom.com/wiki/Yu-Gi-Oh!_World_Championship_Tournament_2004_Opponents",
+      "main": [
+        {"id": 89631139, "count": 1, "name": "Blue-Eyes White Dragon"},
+        {"id": 96981563, "count": 1, "name": "Giant Turtle Who Feeds on Flames"},
+        {"id": 36121917, "count": 1, "name": "Monster Egg"},
+        {"id": 38142739, "count": 1, "name": "Petit Angel"},
+        {"id": 7902349, "count": 1, "name": "Left Arm of the Forbidden One"},
+        {"id": 44519536, "count": 1, "name": "Left Leg of the Forbidden One"},
+        {"id": 70903634, "count": 1, "name": "Right Arm of the Forbidden One"},
+        {"id": 8124921, "count": 1, "name": "Right Leg of the Forbidden One"},
+        {"id": 33396948, "count": 1, "name": "Exodia the Forbidden One"},
+        {"id": 83011277, "count": 2, "name": "Mystic Tomato"},
+        {"id": 26202165, "count": 1, "name": "Sangan"},
+        {"id": 78010363, "count": 1, "name": "Witch of the Black Forest"},
+        {"id": 66788016, "count": 2, "name": "Fissure"},
+        {"id": 53129443, "count": 1, "name": "Dark Hole"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 72302403, "count": 1, "name": "Swords of Revealing Light"},
+        {"id": 70368879, "count": 1, "name": "Upstart Goblin"},
+        {"id": 36280194, "count": 1, "name": "Backup Soldier"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 83968380, "count": 3, "name": "Jar of Greed"},
+        {"id": 94192409, "count": 1, "name": "Compulsory Evacuation Device"},
+        {"id": 18807108, "count": 1, "name": "Spellbinding Circle"},
+        {"id": 13039848, "count": 1, "name": "Giant Soldier of Stone"},
+        {"id": 43250041, "count": 1, "name": "Draining Shield"},
+        {"id": 4206964, "count": 2, "name": "Trap Hole"},
+        {"id": 93920745, "count": 1, "name": "Penguin Soldier"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 14315573, "count": 2, "name": "Negate Attack"},
+        {"id": 89558090, "count": 1, "name": "Dark Prisoner"},
+        {"id": 49370026, "count": 1, "name": "Genin"},
+        {"id": 3985011, "count": 1, "name": "Lucky Trinket"},
+        {"id": 61201220, "count": 1, "name": "Phantom Ghost"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

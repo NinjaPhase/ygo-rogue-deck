@@ -1,0 +1,11 @@
+{
+  "id": "dueling_engine",
+  "name": "Dueling Engine",
+  "portrait": "DuelEngine.png",
+  "status": "soon",
+  "unlock": "Buy a starter or structure deck from the shop",
+  "relic_hint": "Broke Man's Rulebook",
+  "todo": [
+    "No booster: in ygo-rogue-duelist the Dueling Engine starts with a random starter deck and picks opponent decks after wins (engine_deck)"
+  ]
+}

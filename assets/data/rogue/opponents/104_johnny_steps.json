@@ -1,0 +1,44 @@
+{
+  "id": "johnny_steps",
+  "name": "Johnny Steps",
+  "portrait": "JohnnySteps.png",
+  "theme": "A Fusion deck that calls Musician King and Empress Judge and arms them with Metalmorph and Fusion Weapon.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 104},
+  "decks": [
+    {
+      "tier": 1,
+      "source": "Player decklist (Kyky, Discord #Johnny Steps T1, 2026-11-22; CPU deck review 2026-11-23), placed by the user as Johnny Steps Tier 1, 2026-11-23",
+      "main": [
+        {"id": 80770678, "count": 3, "name": "Spirit of the Harp"},
+        {"id": 78010363, "count": 3, "name": "Witch of the Black Forest"},
+        {"id": 17358176, "count": 3, "name": "Lady of Faith"},
+        {"id": 64501875, "count": 3, "name": "Hibikime"},
+        {"id": 5901497, "count": 1, "name": "Queen's Double"},
+        {"id": 2483611, "count": 3, "name": "Water Omotics"},
+        {"id": 53493204, "count": 1, "name": "Goddess with the Third Eye"},
+        {"id": 81380218, "count": 2, "name": "Chorus of Sanctuary"},
+        {"id": 27967615, "count": 1, "name": "Fusion Weapon"},
+        {"id": 24094653, "count": 3, "name": "Polymerization"},
+        {"id": 5318639, "count": 1, "name": "Mystical Space Typhoon"},
+        {"id": 98045062, "count": 1, "name": "Enemy Controller"},
+        {"id": 66788016, "count": 1, "name": "Fissure"},
+        {"id": 4206964, "count": 1, "name": "Trap Hole"},
+        {"id": 12607053, "count": 1, "name": "Waboku"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 74694807, "count": 1, "name": "Re-Fusion"},
+        {"id": 56120475, "count": 1, "name": "Sakuretsu Armor"},
+        {"id": 31560081, "count": 1, "name": "Magician of Faith"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 38942059, "count": 3, "name": "Sonic Maid"},
+        {"id": 68540058, "count": 2, "name": "Metalmorph"},
+        {"id": 14315573, "count": 1, "name": "Negate Attack"},
+        {"id": 55550921, "count": 1, "name": "Battle Warrior"}
+      ],
+      "extra": [
+        {"id": 56907389, "count": 3, "name": "Musician King"},
+        {"id": 15237615, "count": 1, "name": "Empress Judge"}
+      ],
+      "pending": []
+    }
+  ]
+}

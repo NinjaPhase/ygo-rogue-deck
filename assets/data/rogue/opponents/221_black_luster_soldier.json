@@ -1,0 +1,45 @@
+{
+  "id": "black_luster_soldier",
+  "name": "Black Luster Soldier",
+  "portrait": "BlackLusterSoldier.png",
+  "theme": "Black Luster Soldier leads this deck, backed by Manju of the Ten Thousand Hands and Super Rejuvenation.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 221},
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (Xaddgx, Discord cpu-decks forum \"Black Luster Soldier\"; CPU deck review 2026-12-14); Tier 3: black-luster-soldier-v1 (40+9), deck sim 86.6% T1 / 76.9% T2 / 46.1% T3; placed (user, 2026-12-15: \"Yes, add them all\"; existing duelists get a deck only in a tier where they have none); portrait: submitted/user cutout",
+      "main": [
+        {"id": 27770341, "count": 3, "name": "Super Rejuvenation"},
+        {"id": 95492061, "count": 3, "name": "Manju of the Ten Thousand Hands"},
+        {"id": 39191307, "count": 3, "name": "Masked Dragon"},
+        {"id": 12580477, "count": 1, "name": "Raigeki"},
+        {"id": 11091375, "count": 3, "name": "Luster Dragon"},
+        {"id": 43040603, "count": 2, "name": "Monster Gate"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 20065549, "count": 2, "name": "Non-Spellcasting Area"},
+        {"id": 57617178, "count": 1, "name": "Sonic Bird"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 34124316, "count": 1, "name": "Cyber Jar"},
+        {"id": 44095762, "count": 1, "name": "Mirror Force"},
+        {"id": 62113340, "count": 1, "name": "Divine Dragon Ragnarok"},
+        {"id": 94192409, "count": 3, "name": "Compulsory Evacuation Device"},
+        {"id": 24094653, "count": 1, "name": "Polymerization"},
+        {"id": 43586926, "count": 1, "name": "Twin-Headed Behemoth"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 5405694, "count": 3, "name": "Black Luster Soldier"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+        {"id": 30451366, "count": 1, "name": "Mystical Sheep #1"},
+        {"id": 18144506, "count": 1, "name": "Harpie's Feather Duster"},
+        {"id": 55761792, "count": 3, "name": "Black Luster Ritual"},
+        {"id": 33508719, "count": 1, "name": "Morphing Jar"}
+      ],
+      "extra": [
+        {"id": 13756293, "count": 3, "name": "King Dragun"},
+        {"id": 62873545, "count": 3, "name": "Dragon Master Knight"},
+        {"id": 99267150, "count": 3, "name": "Five-Headed Dragon"}
+      ],
+      "pending": []
+    }
+  ]
+}

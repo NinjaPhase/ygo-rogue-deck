@@ -1,0 +1,42 @@
+{
+  "id": "rebecca_hawkins",
+  "name": "Rebecca Hawkins",
+  "portrait": "RebeccaHawkins.png",
+  "theme": "A Beast OTK deck: Rescue Cat calls Milus Radiant and Gyaku-Gire Panda, and Last Will brings a second Rescue Cat for the finishing blow.",
+  "source": {"repo": "Thronior/ygo-rogue-duelist", "commit": "f8db07955bbc5d0c297e858390d9a1cca1df5ef4", "character": 145},
+  "decks": [
+    {
+      "tier": 3,
+      "source": "Player decklist (Araw, Discord \"Rescue Rabbits OTK\", 2026-11-30; CPU deck review 2026-11-30; deck sim 2026-11-30: 76.3% T1 / 65.1% T2 / 46.9% T3, rated Tier 3), placed by the user as Rebecca Hawkins Tier 3, 2026-12-01; the playable Rebecca Hawkins' portrait and Last Will background, as Shadi's opponent identity 143 does",
+      "main": [
+        {"id": 7489323, "count": 3, "name": "Milus Radiant"},
+        {"id": 97017120, "count": 3, "name": "Giant Rat"},
+        {"id": 74131780, "count": 1, "name": "Exiled Force"},
+        {"id": 34124316, "count": 1, "name": "Cyber Jar"},
+        {"id": 9817927, "count": 3, "name": "Gyaku-Gire Panda"},
+        {"id": 79575620, "count": 1, "name": "Injection Fairy Lily"},
+        {"id": 14878871, "count": 3, "name": "Rescue Cat"},
+        {"id": 26202165, "count": 1, "name": "Sangan"},
+        {"id": 14087893, "count": 2, "name": "Book of Moon"},
+        {"id": 42703248, "count": 3, "name": "Giant Trunade"},
+        {"id": 19613556, "count": 1, "name": "Heavy Storm"},
+        {"id": 85602018, "count": 3, "name": "Last Will"},
+        {"id": 3136426, "count": 2, "name": "Level Limit - Area B"},
+        {"id": 71044499, "count": 2, "name": "Nobleman of Crossout"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 45986603, "count": 1, "name": "Snatch Steal"},
+        {"id": 56747793, "count": 1, "name": "United We Stand"},
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 36468556, "count": 1, "name": "Ceasefire"},
+        {"id": 62279055, "count": 1, "name": "Magic Cylinder"},
+        {"id": 83555666, "count": 1, "name": "Ring of Destruction"},
+        {"id": 53582587, "count": 1, "name": "Torrential Tribute"},
+        {"id": 33508719, "count": 1, "name": "Morphing Jar"},
+        {"id": 79571449, "count": 1, "name": "Graceful Charity"}
+      ],
+      "extra": [],
+      "pending": []
+    }
+  ]
+}

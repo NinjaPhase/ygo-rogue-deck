@@ -1,0 +1,35 @@
+[package]
+name = "duel_core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.8"
+rand_chacha = "0.3"
+thiserror = "2"
+# Card text features for Rogue's offer weighting (`rogue::affinity`).
+regex = "1"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+# Save files (`datfile`): a CBOR body signed with HMAC-SHA256.
+ciborium = "0.2"
+hmac = "0.13"
+sha2 = "0.11"
+# Lua scenario scripts (`duel_core::scenario`): for tests and the scenario
+# runner only, never in the game's normal build.
+mlua = { version = "0.10", features = ["lua54", "vendored"], optional = true }
+# Sending duel logs to the telemetry server (`log::upload`).
+# rustls with ring: ureq's default provider, aws-lc, is a C library that took
+# three minutes of a clean build.
+ureq = { version = "3", default-features = false, features = ["json", "rustls-no-provider", "rustls-webpki-roots"], optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"], optional = true }
+flate2 = { version = "1", optional = true }
+
+[features]
+scenario = ["dep:mlua"]
+upload = ["dep:ureq", "dep:rustls", "dep:flate2"]
+
+[dev-dependencies]
+# `cargo test` turns the scenario module on.
+duel_core = { path = ".", features = ["scenario", "upload"] }

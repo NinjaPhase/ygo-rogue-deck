@@ -1,0 +1,19 @@
+This project ports the duel field layout of EDOPro (Project Ignis):
+https://github.com/edo9300/edopro (AGPL-3.0).
+
+Ported from EDOPro: the field camera constants (gframe/game.h, gframe/game.cpp),
+the zone geometry (gframe/materials.cpp) and the card placement formulas
+(ClientField::GetCardDrawCoordinates in gframe/client_field.cpp).
+See ui/src/scene/camera.rs and ui/src/scene/layout.rs.
+
+The duel effects (activation, summon, phase banners, attack arrow, LP changes)
+follow EDOPro's gframe/duelclient.cpp and gframe/drawing.cpp, including the
+attack arrow shape (Materials::GenArrow in gframe/materials.cpp) and the music
+choice by life points (gframe/game.cpp). See ui/src/fx.rs and ui/src/scene.
+
+Controller button glyphs (assets/img/gamepad) are from Kenney's "Input Prompts"
+pack (https://kenney.nl/assets/input-prompts), CC0 1.0; see
+assets/img/gamepad/License.txt.
+
+Card info icons (assets/img/icons/ygo) are from
+https://github.com/SantiagoRivera92/Yugioh-Icons; see assets/img/icons/ygo/README.txt.

@@ -1,0 +1,51 @@
+{
+  "id": "rex_raptor",
+  "name": "Rex Raptor",
+  "portrait": "RexRaptor.png",
+  "status": "playable",
+  "unlock": "Win a run with Yami Bakura",
+  "unlock_by": {
+    "won_as": "yami_bakura"
+  },
+  "loadouts": [
+    {
+      "name": "Jurassic Stampede",
+      "packs": [
+        "REX-RAPTOR",
+        "REX-RAPTOR",
+        "LOB",
+        "IOC"
+      ],
+      "staples": [
+        94119974,
+        51267887,
+        65287621
+      ],
+      "relic": "scales_and_claws",
+      "favored": [
+        "earth_orb",
+        "tribute_power",
+        "lancer_spear",
+        "boss_monster",
+        "fusion_chamber",
+        "stampede",
+        "earth_transplant"
+      ]
+    },
+    {
+      "name": "Cold-Blooded Survivors",
+      "packs": [
+        "REX-RAPTOR",
+        "REX-RAPTOR",
+        "EE2",
+        "STORM-TIDE"
+      ],
+      "staples": [
+        22431243,
+        8131171,
+        39674352
+      ],
+      "relic": "mimicry"
+    }
+  ]
+}
