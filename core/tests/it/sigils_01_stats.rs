@@ -398,3 +398,33 @@ fn sword_and_shield_switches_every_monsters_original_stats() {
     up(&mut d, 0, 0, CELTIC);
     assert_eq!(stats(&d, 0, 0), (1400, 1200));
 }
+
+// The info panel's ATK/DEF for a monster in the hand (or a Search's Deck):
+// what it would have if played now, with sigils and other cards' effects.
+#[test]
+fn preview_stats_read_a_hand_monster_as_if_played() {
+    const STAR_BOY: CardId = 8201910; // WATER +500 ATK, FIRE -400 ATK
+    const COLORED_FISH: CardId = 23771716; // WATER fish normal 1800/800
+    // Sword and Shield switches its original ATK and DEF.
+    let mut d = duel(&["sword_and_shield"]);
+    d.players[0].hand.push(CELTIC);
+    assert_eq!(d.preview_stats(0, CELTIC), Some((1200, 1400)));
+    // Star Boy raises a WATER monster; a FIRE one is lowered.
+    let mut d = duel(&[]);
+    up(&mut d, 0, 0, STAR_BOY);
+    d.players[0].hand.extend([COLORED_FISH, INPACHI]);
+    assert_eq!(d.preview_stats(0, COLORED_FISH), Some((2300, 800)));
+    assert_eq!(d.preview_stats(0, INPACHI), Some((1450, 0)));
+    // From the hand or Deck; nothing is left changed.
+    let (hand, deck) = (d.players[0].hand.clone(), d.players[0].deck.clone());
+    assert_eq!(d.preview_stats(0, SILVER_FANG), Some((1200, 800)));
+    assert_eq!((&d.players[0].hand, &d.players[0].deck), (&hand, &deck));
+    assert!(d.players[0].monsters[1].is_none());
+    assert_eq!(d.preview_stats(0, SKULL_DICE), None, "not a monster");
+    // With every Monster Zone full, still read (and the zone put back).
+    for z in 1..5 {
+        up(&mut d, 0, z, CELTIC);
+    }
+    assert_eq!(d.preview_stats(0, COLORED_FISH), Some((2300, 800)));
+    assert_eq!(d.players[0].monsters[4].as_ref().map(|m| m.card), Some(CELTIC));
+}

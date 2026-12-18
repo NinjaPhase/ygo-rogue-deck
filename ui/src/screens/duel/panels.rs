@@ -11,7 +11,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 
 use crate::app::{AppView, Screen};
 use crate::battle::Battle;
-use crate::screens::trunk;
 use crate::theme;
 use crate::widgets::card_detail;
 use crate::scene::hud;
@@ -57,12 +56,10 @@ impl AppView {
         let info = b.card_info(id)?;
         let card = b.duel.card(id)?;
         let path = self.renderer.as_ref()?.textures.card_path(id);
-        // A monster in the human's hand, in a Rogue run: its stats with sigils.
-        let data = self.rogue_data().ok();
-        let rogue = self.save.as_ref().and_then(|s| s.rogue.as_ref()).zip(data.as_deref()).filter(|_| b.detail_in_hand());
-        let stats = trunk::sigil_stats(card, rogue);
-        // On the field: what it has now.
-        let stats = b.detail_field_stats().or(stats);
+        // A monster in the human's hand (or one they are picking from a
+        // pile): its stats if they played it now. On the field: what it
+        // has now.
+        let stats = b.detail_field_stats().or_else(|| b.detail_preview());
         let sigils = self.detail_sigils(b);
         // On the field: its timer and counters, a short badge on the
         // picture's top right (as the field shows them).
@@ -100,9 +97,11 @@ impl AppView {
     }
 
     /// The run's sigils boosting the detail card, each with what it does
-    /// now: a monster in the human's hand, in a Rogue run (none otherwise).
+    /// now: a monster in the human's hand, on their field, or in a pile
+    /// they are picking from, in a Rogue run (none otherwise).
     pub(crate) fn detail_sigils(&self, b: &Battle) -> Vec<(SigilDef, String)> {
-        let Some(card) = b.detail.filter(|_| b.detail_in_hand()).and_then(|id| b.duel.card(id)) else { return Vec::new() };
+        let shown = b.detail_previewed() || b.detail_on_own_field();
+        let Some(card) = b.detail.filter(|_| shown).and_then(|id| b.duel.card(id)) else { return Vec::new() };
         let Ok(data) = self.rogue_data() else { return Vec::new() };
         let Some(run) = self.save.as_ref().and_then(|s| s.rogue.as_ref()) else { return Vec::new() };
         if !card.is_monster() {
@@ -180,6 +179,8 @@ const DRAWER_GAP: f32 = 10.0;
 const DRAWER_TOP: f32 = 66.0;
 /// Most sigil icons the badge shows before "+N".
 const BADGE_ICONS: usize = 4;
+/// The badge's room for the count: three digits (runs reach 300 sigils).
+const COUNT_W: f32 = 36.0;
 
 /// The info panel's foot while sigils boost its card: one line however
 /// many there are. Up to four icons overlapped (a cursed one ringed red),
@@ -202,7 +203,7 @@ fn sigil_badge(sigils: &[(SigilDef, String)], dir: &Path, open: bool, glyphs: &P
             .child(crate::screens::rogue::sigil_icon(dir, s, 20.0))
     });
     let more = sigils.len().saturating_sub(BADGE_ICONS);
-    let count = format!("{} {}", sigils.len(), if sigils.len() == 1 { "SIGIL" } else { "SIGILS" });
+    let word = if sigils.len() == 1 { "SIGIL" } else { "SIGILS" };
     let edge = if open { theme::cy() } else { theme::cya(0.3) };
     h_flex()
         .id("sigil-badge")
@@ -218,8 +219,20 @@ fn sigil_badge(sigils: &[(SigilDef, String)], dir: &Path, open: bool, glyphs: &P
         .cursor_pointer()
         .child(h_flex().items_center().children(chips))
         .children((more > 0).then(|| div().font_family(theme::DISPLAY).text_size(px(12.0)).text_color(theme::cy()).child(format!("+{more}"))))
-        .child(cy::spaced(&count, 12.0, 0.14).font_family(theme::DISPLAY).font_weight(FontWeight::BOLD).text_color(theme::fg()))
-        .child(div().ml_auto().size(px(22.0)).flex().items_center().justify_center().child(nav::glyph(glyphs, cx.global::<PadNav>(), PadButton::Select)))
+        // The count right-aligned in room for three digits, so the word
+        // keeps its place from 1 to 300.
+        .child(
+            h_flex()
+                .ml_auto()
+                .items_center()
+                .font_family(theme::DISPLAY)
+                .font_weight(FontWeight::BOLD)
+                .text_color(theme::fg())
+                .child(h_flex().flex_none().w(px(COUNT_W)).justify_end().child(cy::spaced(&sigils.len().to_string(), 12.0, 0.14)))
+                .child(div().w(px(4.0)))
+                .child(cy::spaced(word, 12.0, 0.14)),
+        )
+        .child(div().flex_none().size(px(22.0)).flex().items_center().justify_center().child(nav::glyph(glyphs, cx.global::<PadNav>(), PadButton::Select)))
         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
             this.toggle_sigil_drawer();
             cx.notify();
