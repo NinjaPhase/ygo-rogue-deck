@@ -2,7 +2,77 @@
 
 use super::*;
 
+type Lasting = Vec<(PlayerId, CardRef, Static)>;
+
+/// `raw_statics` and `statics`, kept while the duel can't change: inside
+/// [`Duel::steady`], whose `&self` borrow stops anything but the guards
+/// (`checking_while` ...) from changing. Emptied when the outermost one
+/// ends; a copy of the duel starts with none.
+#[derive(Default)]
+pub(crate) struct StaticsCache {
+    depth: std::cell::Cell<u32>,
+    raw: std::cell::RefCell<Option<Lasting>>,
+    live: std::cell::RefCell<Option<Lasting>>,
+}
+
+impl Clone for StaticsCache {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl std::fmt::Debug for StaticsCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("StaticsCache")
+    }
+}
+
+/// Leaves a [`Duel::steady`] scope, even on a panic.
+struct Steady<'a>(&'a StaticsCache);
+
+impl Drop for Steady<'_> {
+    fn drop(&mut self) {
+        let depth = self.0.depth.get() - 1;
+        self.0.depth.set(depth);
+        if depth == 0 {
+            self.0.raw.replace(None);
+            self.0.live.replace(None);
+        }
+    }
+}
+
 impl Duel {
+    /// Run `f`, which only reads the duel, keeping the lasting effects it
+    /// looks up (they are asked for hundreds of times in one choice).
+    pub(crate) fn steady<R>(&self, f: impl FnOnce() -> R) -> R {
+        let c = &self.statics_cache;
+        c.depth.set(c.depth.get() + 1);
+        let _leave = Steady(c);
+        f()
+    }
+
+    /// Whether lookups may use the cache now: in a `steady` scope, with no
+    /// guard up that changes what they find.
+    fn statics_cacheable(&self) -> bool {
+        self.statics_cache.depth.get() > 0
+            && !self.checking_while.get()
+            && !self.finding_stand_ins.get()
+            && !self.sigf_traits_guarded()
+    }
+
+    /// `compute`, or the copy `slot` keeps of it.
+    fn cached(&self, slot: &std::cell::RefCell<Option<Lasting>>, compute: impl FnOnce() -> Lasting) -> Lasting {
+        if !self.statics_cacheable() {
+            return compute();
+        }
+        if let Some(v) = slot.borrow().as_ref() {
+            return v.clone();
+        }
+        let v = compute();
+        slot.replace(Some(v.clone()));
+        v
+    }
+
     /// A resolving link waits for a player: a pick, or an extra summon.
     pub(super) fn link_waiting(&self) -> bool {
         self.picking.is_some() || self.extra_summon.is_some() || self.gambling.is_some()
@@ -36,14 +106,26 @@ impl Duel {
     /// Lasting effects in force: (the card's controller, where it is, the
     /// static). From face-up monsters, Spells/Traps and Field Spells.
     pub(super) fn statics(&self) -> Vec<(PlayerId, CardRef, Static)> {
-        self.raw_statics()
-            .into_iter()
-            .filter(|(_, src, _)| !self.negated_at(*src) && self.declarations_made(*src))
-            .map(|(p, src, s)| match self.declared_at(src) {
-                Some(d) => (p, src, bind(&s, d)),
-                None => (p, src, s),
-            })
-            .collect()
+        self.cached(&self.statics_cache.live, || self.statics_uncached())
+    }
+
+    fn statics_uncached(&self) -> Lasting {
+        let raw = self.raw_statics();
+        // Each source's negation check reads the same statics: gathered
+        // once here, not again per source (five Sheep Tokens made every
+        // call gather them eleven times).
+        let negated = |src: CardRef| self.effects_negated_in(src, &raw) || self.negated_depth(src, 1);
+        let kept: Vec<bool> = raw.iter().map(|(_, src, _)| !negated(*src) && self.declarations_made(*src)).collect();
+        // In place: a `Static` is big to copy.
+        let mut raw = raw;
+        let mut keep = kept.into_iter();
+        raw.retain(|_| keep.next().unwrap_or(false));
+        for (_, src, s) in &mut raw {
+            if let Some(d) = self.declared_at(*src) {
+                *s = bind(s, d);
+            }
+        }
+        raw
     }
 
     /// What the card at `r` declared for its lasting effect: a field card's,
@@ -80,7 +162,7 @@ impl Duel {
             self.negations.iter().filter(|(_, t)| *t >= self.turn).map(|(f, _)| (None, f.clone(), false)).collect();
         for (_, src, s) in self.raw_statics() {
             if let Static::Negate { filter, no_activate } = s {
-                out.push((Some(src), filter, no_activate));
+                out.push((Some(src), *filter, no_activate));
             }
         }
         out
@@ -180,14 +262,22 @@ impl Duel {
         if !is_field(r.loc) {
             return false;
         }
-        if self.skill_drained(r) || self.sod_gorgon_negates(r) {
+        self.effects_negated_in(r, &self.raw_statics())
+    }
+
+    /// [`Duel::effects_negated`] with the statics in force as printed
+    /// (`raw_statics`) already gathered.
+    fn effects_negated_in(&self, r: CardRef, raw: &[(PlayerId, CardRef, Static)]) -> bool {
+        if !is_field(r.loc) {
+            return false;
+        }
+        if self.skill_drained_in(r, raw) || self.sod_gorgon_negates(r) {
             return true;
         }
         // Rescue Cat: summoned with its effects negated.
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.negated) {
             return true;
         }
-        let raw = self.raw_statics();
         let flips = raw.iter().any(|(_, _, s)| *s == Static::NegateFlipEffects);
         let equips = raw.iter().any(|(_, _, s)| *s == Static::NegateEquips);
         (flips || equips) && self.negated_by(r, flips, equips)
@@ -431,6 +521,10 @@ impl Duel {
 
     /// Statics of every face-up card, even negated ones, as printed.
     pub(super) fn raw_statics(&self) -> Vec<(PlayerId, CardRef, Static)> {
+        self.cached(&self.statics_cache.raw, || self.raw_statics_uncached())
+    }
+
+    fn raw_statics_uncached(&self) -> Lasting {
         let mut out = Vec::new();
         for p in 0..2 {
             let zones = (0..MONSTER_ZONES)
@@ -454,21 +548,28 @@ impl Duel {
                     continue;
                 }
                 for e in self.card(fc.card).map(|c| c.effects.as_slice()).unwrap_or_default() {
-                    if is_monster && (e.from == Some(Zone::SpellTrap)) != union {
+                    if e.statics.is_empty() || (is_monster && (e.from == Some(Zone::SpellTrap)) != union) {
                         continue;
                     }
-                    out.extend(self.ast_expand(p, r, &e.statics));
+                    self.ast_expand_into(p, r, &e.statics, &mut out);
                 }
             }
             // Rogue sigils (and Shadow Duel curses) hold their statics for
             // the whole duel.
             for (r, id) in self.sigil_cards(p) {
                 for e in self.card(id).map(|c| c.effects.as_slice()).unwrap_or_default() {
-                    out.extend(self.ast_expand(p, r, &e.statics));
+                    self.ast_expand_into(p, r, &e.statics, &mut out);
                 }
             }
         }
         out
+    }
+
+    /// Whether any card's `own_statics` could hold a static matching `f`:
+    /// one in force, or one a sigil's `Grant` gives. False: none does, so a
+    /// look through every card's own statics for it can be skipped.
+    pub(super) fn any_own_static(&self, f: impl Fn(&Static) -> bool) -> bool {
+        self.statics().iter().any(|(_, _, s)| f(s) || matches!(s, Static::Grant { statics, .. } if statics.iter().any(&f)))
     }
 
     /// The statics of the face-up card at `r` itself.

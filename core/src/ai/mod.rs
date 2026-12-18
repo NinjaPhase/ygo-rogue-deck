@@ -335,12 +335,12 @@ fn respond_ok(duel: &Duel, me: PlayerId) -> bool {
 
 impl Agent for RuleAgent {
     fn choose(&mut self, duel: &Duel, legal: &[Action]) -> Action {
-        self.decide(duel, legal, None)
+        duel.steady(|| self.decide(duel, legal, None))
     }
 
     fn choose_traced(&mut self, duel: &Duel, legal: &[Action]) -> (Action, Option<Decision>) {
         let mut d = Decision::default();
-        let a = self.decide(duel, legal, Some(&mut d));
+        let a = duel.steady(|| self.decide(duel, legal, Some(&mut d)));
         (a, Some(d))
     }
 }

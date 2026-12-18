@@ -5,6 +5,10 @@ use super::*;
 impl Duel {
     /// All actions the prompted player may take right now.
     pub fn legal_actions(&self) -> Vec<Action> {
+        self.steady(|| self.legal_actions_now())
+    }
+
+    fn legal_actions_now(&self) -> Vec<Action> {
         if self.is_over() {
             return Vec::new();
         }
@@ -525,6 +529,10 @@ impl Duel {
     /// (set before this turn) whose trigger fits, and monster effects used
     /// from the hand or field. Only Counter Traps answer a Counter Trap.
     pub(super) fn responses(&self, p: PlayerId, cause: WindowCause) -> Vec<Action> {
+        self.steady(|| self.responses_now(p, cause))
+    }
+
+    fn responses_now(&self, p: PlayerId, cause: WindowCause) -> Vec<Action> {
         let mut out = Vec::new();
         let triggers = self.window_triggers(p, cause);
         let tc = self.window_trigger_card(cause);

@@ -137,7 +137,7 @@ impl Duel {
                             && self.card_at(t) == Some(id)
                             && match &filter {
                                 None => t == src,
-                                Some(f) => self.matches(&CardFilter { include_self: true, ..f.clone() }, owner, t, Some(src)),
+                                Some(f) => self.matches(&CardFilter { include_self: true, ..CardFilter::clone(&f) }, owner, t, Some(src)),
                             }
                     });
                     // Let's Go Gambling: this roll comes before the link
@@ -216,7 +216,7 @@ impl Duel {
         self.statics().into_iter().any(|(owner, src, s)| match s {
             Static::Indestructible { filter, battle: true, vs, same_atk, .. } => {
                 self.protects(owner, src, &filter, r)
-                    && vs.is_none_or(|f| self.matches(&CardFilter { include_self: true, ..f }, owner, other, Some(src)))
+                    && vs.is_none_or(|f| self.matches(&CardFilter { include_self: true, ..*f }, owner, other, Some(src)))
                     && (!same_atk || self.atk(r) == self.atk(other))
             }
             _ => false,
@@ -225,10 +225,10 @@ impl Duel {
 
     /// Whether `filter` (none: the card at `src` itself) covers the card at
     /// `r`.
-    fn protects(&self, owner: PlayerId, src: CardRef, filter: &Option<CardFilter>, r: CardRef) -> bool {
+    fn protects(&self, owner: PlayerId, src: CardRef, filter: &Option<Box<CardFilter>>, r: CardRef) -> bool {
         match filter {
             None => src == r,
-            Some(f) => self.matches(&CardFilter { include_self: true, ..f.clone() }, owner, r, Some(src)),
+            Some(f) => self.matches(&CardFilter { include_self: true, ..CardFilter::clone(f) }, owner, r, Some(src)),
         }
     }
 
@@ -326,6 +326,9 @@ impl Duel {
     /// (Exodia Necross). Whether any was.
     pub(super) fn monsters_needing_cards(&mut self, ev: &mut Vec<Event>) -> bool {
         let mut changed = false;
+        if !self.any_own_static(|s| matches!(s, Static::NeedsCard { .. })) {
+            return changed;
+        }
         for p in 0..2 {
             for z in 0..MONSTER_ZONES {
                 let r = CardRef::monster(p, z);
@@ -526,13 +529,14 @@ impl Duel {
     }
 
     /// Skill Drain: the face-up monster at `r` has its effects negated.
-    pub(super) fn skill_drained(&self, r: CardRef) -> bool {
+    /// `raw` is `raw_statics`, gathered by the caller.
+    pub(super) fn skill_drained_in(&self, r: CardRef, raw: &[(PlayerId, CardRef, Static)]) -> bool {
         r.loc == Location::Monster
             && self.field_card(r).is_some_and(|m| m.position.is_face_up())
-            && self.raw_statics().into_iter().any(|(o, src, s)| {
-                (s == Static::NegateMonsterEffects && src.loc != Location::Monster && !self.negated_at(src))
+            && raw.iter().any(|(o, src, s)| {
+                (*s == Static::NegateMonsterEffects && src.loc != Location::Monster && !self.negated_at(*src))
                     // Iron Silence: its holder's own monsters.
-                    || (s == Static::SilenceOwnMonsters && o == r.player)
+                    || (*s == Static::SilenceOwnMonsters && *o == r.player)
             })
     }
 
