@@ -16,6 +16,7 @@ use crate::widgets::card_detail;
 use crate::scene::hud;
 use crate::widgets::card_info::stats_beside;
 use crate::widgets::cy;
+use crate::widgets::marquee::marquee;
 use crate::gamepad::PadButton;
 use crate::widgets::nav::{self, PadNav};
 use super::DETAIL_W;
@@ -48,7 +49,7 @@ impl AppView {
                 v_flex()
                     .gap_2()
                     .child(h_flex().gap_3().items_center().child(super::ask::sigil_art(s, 96.0)).child(label))
-                    .child(cy::title(&s.name, 18.0).truncate())
+                    .child(marquee("detail-name", &self.detail_name_scroll, self.detail_since, || cy::title(&s.name, 18.0)))
                     .child(card_detail::text_box("detail-text", s.text.clone(), theme::fg(), 15.0, &self.detail_scroll)),
             ));
         }
@@ -73,7 +74,7 @@ impl AppView {
             v_flex()
                 .size_full()
                 .gap(px(10.0))
-                .child(cy::title(&info.name, 18.0).flex_none().min_w_0().truncate())
+                .child(marquee("detail-name", &self.detail_name_scroll, self.detail_since, || cy::title(&info.name, 18.0)).flex_none())
                 .child(h_flex().flex_none().gap(px(14.0)).items_start().child(art).child(stats_beside(card, stats)))
                 .child(card_detail::text_box("detail-text", info.text, theme::fg(), 15.0, &self.detail_scroll))
                 .children((!sigils.is_empty()).then(|| sigil_badge(&sigils, &self.paths.sigils, b.sigil_panel, &self.paths.glyphs, cx))),

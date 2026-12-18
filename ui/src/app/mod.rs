@@ -152,6 +152,10 @@ pub struct AppView {
     /// The card `detail_scroll` was last scrolled for (a new card's text
     /// starts at the top).
     detail_for: Option<duel_core::CardId>,
+    /// The info panel's name (a marquee when it doesn't fit), and when its
+    /// card came up (a new one starts with the wait).
+    pub(crate) detail_name_scroll: ScrollHandle,
+    pub(crate) detail_since: Option<Instant>,
     pub(crate) renderer: Option<Renderer>,
     pub(crate) frame: Option<(FrameKey, Arc<RenderImage>)>,
     /// The last frame had cards in motion: draw again next frame.
@@ -262,6 +266,8 @@ impl AppView {
             info_scroll: ScrollHandle::new(),
             log_shown: None,
             detail_for: None,
+            detail_name_scroll: ScrollHandle::new(),
+            detail_since: None,
             renderer: None,
             frame: None,
             animating: false,
@@ -404,6 +410,7 @@ impl Render for AppView {
             && b.detail != self.detail_for
         {
             self.detail_for = b.detail;
+            self.detail_since = Some(Instant::now());
             self.detail_scroll.set_offset(point(px(0.0), px(0.0)));
             self.sigil_scroll.set_offset(point(px(0.0), px(0.0)));
         }
@@ -550,7 +557,9 @@ impl Render for AppView {
         // they're up (the duel's scene draws its own frames); not while the
         // window is in the background.
         let battle = matches!(self.screen, Screen::Battle(_));
-        let idle_fx = !battle && window.is_window_active();
+        // In the duel: the info panel's name sliding (too long to fit).
+        let name_slides = battle && crate::widgets::marquee::overflows(&self.detail_name_scroll);
+        let idle_fx = (!battle || name_slides) && window.is_window_active();
         if nav.animating.get() || wipe_t.is_some() || age < theme::ENTRANCE_SECS || idle_fx {
             window.request_animation_frame();
         }
