@@ -71,8 +71,9 @@ pub struct View<'a> {
     /// inactive (dimmed when it can't be chosen), hovered (raised, outlined)
     /// or selected (kept raised, outlined), with no dashed outlines.
     pub hand_pick: bool,
-    /// Monster zone of the human's monster choosing an attack target.
-    pub attacker: Option<CardRef>,
+    /// The human's monsters that can attack now (or are choosing an attack
+    /// target): each shows the attack marker.
+    pub attackers: &'a [CardRef],
     /// The card or zone the controller highlights.
     pub pad_focus: Option<CardRef>,
     /// Seconds since a target choice started: the selectable zones glow
@@ -511,11 +512,11 @@ impl Builder<'_> {
                 }
             }
         }
-        if let Some(a) = view.attacker
-            && let Some(rect) = zone_rect(a)
-        {
-            let (cx, cy) = rect.center();
-            self.quad(layout::symbol_quad(v3(cx, cy, 0.05), 0.35), t.attack);
+        for &a in view.attackers {
+            if let Some(rect) = zone_rect(a) {
+                let (cx, cy) = rect.center();
+                self.quad(layout::symbol_quad(v3(cx, cy, 0.05), 0.35), t.attack);
+            }
         }
 
         // Hands: opponent's face-down, then ours (drawn last, on top).
@@ -897,7 +898,7 @@ mod tests {
             selectable: &[],
             selected: &[],
             hand_pick: false,
-            attacker: None,
+            attackers: &[],
             pad_focus: None,
             target_pulse: None,
             fx: FxView::default(),

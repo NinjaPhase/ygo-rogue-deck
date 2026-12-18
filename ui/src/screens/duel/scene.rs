@@ -79,13 +79,14 @@ impl AppView {
         }
         let renderer = self.renderer.as_mut()?;
         let selected = b.selection.as_ref().map(|s| s.picked.clone()).unwrap_or_default();
+        let attackers = b.attack_markers();
         let rendered = renderer.render(pw, ph, &View {
             duel: &b.duel,
             hover: b.hover,
             selectable: &selectable,
             selected: &selected,
             hand_pick: b.hand_picking(),
-            attacker: b.selection.as_ref().and_then(|s| s.attacker),
+            attackers: &attackers,
             pad_focus: pad.card,
             target_pulse: pulse,
             fx: fx_view(b, now),

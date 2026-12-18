@@ -176,13 +176,12 @@ impl Battle {
         opts.into_iter().min_by_key(|o| ((o.idx as i32 - from).abs(), o.player != HUMAN, o.idx))
     }
 
-    /// The human's next monster (after zone `from`, wrapping round) that
-    /// can still attack now.
-    pub fn next_attacker(&self, from: usize) -> Option<CardRef> {
+    /// The human's monster zones whose monster can attack now.
+    fn ready_zones(&self) -> Vec<usize> {
         if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {
-            return None;
+            return vec![];
         }
-        let ready: Vec<usize> = self
+        let mut ready: Vec<usize> = self
             .duel
             .legal_actions()
             .into_iter()
@@ -191,6 +190,27 @@ impl Battle {
                 _ => None,
             })
             .collect();
+        ready.sort_unstable();
+        ready.dedup();
+        ready
+    }
+
+    /// The monsters that show the attack marker: every one of the human's
+    /// that can attack now, and the one choosing a target.
+    pub fn attack_markers(&self) -> Vec<CardRef> {
+        let mut v: Vec<CardRef> = self.ready_zones().into_iter().map(|z| CardRef::monster(HUMAN, z)).collect();
+        if let Some(a) = self.selection.as_ref().and_then(|s| s.attacker)
+            && !v.contains(&a)
+        {
+            v.push(a);
+        }
+        v
+    }
+
+    /// The human's next monster (after zone `from`, wrapping round) that
+    /// can still attack now.
+    pub fn next_attacker(&self, from: usize) -> Option<CardRef> {
+        let ready = self.ready_zones();
         (1..=MONSTER_ZONES)
             .map(|k| (from + k) % MONSTER_ZONES)
             .find(|z| ready.contains(z))

@@ -189,7 +189,7 @@ impl HeadlessHost {
             selectable: &selectable,
             selected: &[],
             hand_pick: false,
-            attacker: None,
+            attackers: &[],
             pad_focus: None,
             target_pulse: None,
             fx: fx_view(b, now),
