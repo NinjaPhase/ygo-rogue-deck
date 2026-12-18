@@ -499,7 +499,8 @@ mod tests {
         let (sfx, music) = scan(&dir);
         let missing: Vec<_> = Sfx::ALL.iter().filter(|s| !sfx.contains_key(s)).collect();
         assert!(missing.is_empty(), "missing effects: {missing:?}");
-        for b in Bgm::ALL {
+        // Advantage and disadvantage music isn't played (see `Bgm::for_lp`).
+        for b in Bgm::ALL.into_iter().filter(|b| !matches!(b, Bgm::Advantage | Bgm::Disadvantage)) {
             assert!(!music[&b].is_empty(), "no {b:?} music");
         }
         for s in Sfx::ALL {
