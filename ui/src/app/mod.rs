@@ -40,10 +40,16 @@ mod flow;
 mod input;
 mod pack;
 mod prefs;
+#[cfg(feature = "seed")]
+mod seed;
 mod telemetry;
 mod transition;
 
 use telemetry::telemetry_file;
+
+/// Builds a duel from the decks and config a duel would start with (see
+/// [`AppView::seed_board`]).
+pub(crate) type BoardBuilder = Box<dyn FnOnce(CardDb, [Vec<duel_core::CardId>; 2], duel_core::DuelConfig) -> Result<duel_core::Duel, String>>;
 use transition::{POP_GAP, WIPE, wipe};
 
 /// Rogue Mode's data (`paths::rogue_dir`).
@@ -165,6 +171,14 @@ pub struct AppView {
     pub(crate) screen_at: Instant,
     /// A scenario's duel is shown as a Shadow Duel.
     pub(crate) scenario_shadow: bool,
+    /// `duel_ui seed`: lays out the board of the next duel to start, in
+    /// place of a fresh deal.
+    pub(crate) seed_board: Option<BoardBuilder>,
+    /// `duel_ui seed`: the duel starts whatever the deck rules say, and one
+    /// on a laid-out board is never quick-saved (its record doesn't
+    /// replay to it).
+    pub(crate) seeded: bool,
+    pub(crate) no_quicksave: bool,
     /// Entrances on this screen already given their pop-in sound, and when
     /// the last one played.
     pub(crate) popped: u32,
@@ -259,6 +273,9 @@ impl AppView {
             wipe_at: None,
             screen_at: Instant::now(),
             scenario_shadow: false,
+            seed_board: None,
+            seeded: false,
+            no_quicksave: false,
             popped: 0,
             pop_at: None,
             last_hot: (None, false),

@@ -69,6 +69,13 @@ impl Default for Setup {
 /// board. The duel's record no longer replays to this state, so it must not
 /// be saved.
 pub fn build(db: CardDb, setup: &Setup) -> Result<Duel, String> {
+    build_with(db, setup, DuelConfig::default())
+}
+
+/// [`build`] with the rest of `cfg` (sigils, boosts, starting LP, hand
+/// limits...): its seed, first player and Extra Decks are `setup`'s. A
+/// sigil's start (a Token, a card to the hand) is laid over by the board.
+pub fn build_with(db: CardDb, setup: &Setup, cfg: DuelConfig) -> Result<Duel, String> {
     if setup.turn == 0 {
         return Err("turn must be 1 or more".into());
     }
@@ -84,7 +91,7 @@ pub fn build(db: CardDb, setup: &Setup) -> Result<Duel, String> {
         seed: setup.seed,
         first_player,
         extra: [setup.players[0].extra.clone(), setup.players[1].extra.clone()],
-        ..Default::default()
+        ..cfg
     };
     // Plenty of filler to draw while getting to the turn; replaced below.
     let filler = vec![FILLER; 20 + setup.turn as usize];

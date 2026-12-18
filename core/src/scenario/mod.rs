@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 pub use crate::log::describe::{describe_action, describe_event, event_table};
 pub use lua::run_file;
-pub use setup::{PlacedMonster, PlacedSpell, Setup, Side, build};
+pub use setup::{PlacedMonster, PlacedSpell, Setup, Side, build, build_with};
 
 use crate::{Action, Duel, Event, PlayerId};
 

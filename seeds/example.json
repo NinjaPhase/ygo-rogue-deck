@@ -1,0 +1,32 @@
+{
+  "name": "Shadow Duel vs Kaiba, sigils and curses, a board in Main Phase 1",
+  "seed": 7,
+  "round": 2,
+  "character": "yami_yugi",
+  "lp": 6000,
+  "sigils": ["divine_might", "level_bonus"],
+  "curses": ["relic_seal", "drain"],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "deck": [
+    46986414, 46986414, "Celtic Guardian", "Celtic Guardian", "Giant Soldier of Stone",
+    "Summoned Skull", "Feral Imp", "Mystical Elf", "Beaver Warrior", "Gaia The Fierce Knight",
+    "Monster Reborn", "Dark Hole", "Swords of Revealing Light", "Trap Hole", "Mirror Force",
+    "Celtic Guardian", "Silver Fang", "Silver Fang", "Silver Fang", "Silver Fang"
+  ],
+  "board": {
+    "turn": 2,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [46986414, "Monster Reborn", "Celtic Guardian"],
+      "monsters": [{ "card": "Summoned Skull", "pos": "atk" }],
+      "spell_traps": [{ "card": "Trap Hole" }],
+      "grave": ["Feral Imp"]
+    },
+    "them": {
+      "hand": ["Blue-Eyes White Dragon", "Saggi the Dark Clown"],
+      "monsters": [{ "card": "Battle Ox" }, { "card": "Saggi the Dark Clown", "pos": "set" }]
+    }
+  }
+}

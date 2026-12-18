@@ -15,6 +15,8 @@ mod runner;
 mod scale;
 mod scene;
 mod screens;
+#[cfg(feature = "seed")]
+mod seed;
 mod settings;
 mod sound;
 mod theme;
@@ -44,6 +46,14 @@ fn main() {
         let args: Vec<String> = std::env::args().skip(1).collect();
         if args.first().is_some_and(|a| a == "control") {
             std::process::exit(control::main(&args[1..]));
+        }
+    }
+    // `duel_ui seed <file>`: straight into a seeded duel (see `seed`).
+    #[cfg(feature = "seed")]
+    {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.first().is_some_and(|a| a == "seed") {
+            std::process::exit(seed::main(&args[1..]));
         }
     }
     // Finish an update a past run staged, before anything else.

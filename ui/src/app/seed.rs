@@ -1,0 +1,285 @@
+//! `duel_ui seed <file.json>`: open the game straight into a Rogue duel set
+//! up by a seed file, to play through by hand (see `crate::seed` and
+//! `docs/SEEDS.md`).
+//!
+//! The run (round, sigils, curses, opponent, deck) is a real one, and the
+//! duel starts the way a round's does (`AppView::start_battle`), so sigils,
+//! curses, Challenge levels and LP all behave as in a run. A `board` then
+//! lays out the duel's turn, phase and zones (`duel_core::scenario`).
+
+use duel_core::rogue::{Offer, Stage};
+use duel_core::scenario::{PlacedMonster, PlacedSpell, Setup, Side, build_with};
+use duel_core::{CardDb, CardId, Mode, Phase, Position, SaveData, StartKind};
+use gpui_kit::*;
+use serde_json::Value;
+
+use crate::battle::AI_SEAT;
+use crate::scene::HUMAN;
+use super::{AppView, Screen, now_seed};
+
+/// A seed without a `deck`: this many random cards.
+const RANDOM_DECK: usize = 40;
+
+impl AppView {
+    /// Start the duel `seed` describes; on failure, the title screen shows
+    /// why.
+    pub(crate) fn start_seed(&mut self, seed: &Value, cx: &mut Context<Self>) {
+        if let Err(e) = self.seed_run(seed) {
+            eprintln!("duel_ui seed: {e}");
+            self.screen = Screen::Title { error: Some(format!("Seed: {e}")) };
+            return cx.notify();
+        }
+        self.seeded = true;
+        self.start_battle(cx);
+    }
+
+    /// Make the save and run `seed` describes, and the board to lay out.
+    fn seed_run(&mut self, seed: &Value) -> Result<(), String> {
+        let obj = seed.as_object().ok_or("the seed must be a JSON object")?;
+        if let Some(k) = obj.keys().find(|k| !KEYS.contains(&k.as_str())) {
+            return Err(format!("unknown key {k:?} (keys: {})", KEYS.join(", ")));
+        }
+        let db = self.card_db()?;
+        let data = self.rogue_data()?;
+        let rng = seed.get("seed").map(|v| v.as_u64().ok_or("seed: a number")).transpose()?.unwrap_or_else(now_seed);
+
+        let mut save = SaveData::new(Mode::Rogue, 0, StartKind::Scratch, &db, Some(&data), rng);
+        let run = save.rogue.as_mut().ok_or("no Rogue data")?;
+        run.stage = Stage::Ready;
+        if seed.get("round").is_some() && seed.get("shadow").is_some() {
+            return Err("give round or shadow, not both (the round decides it)".into());
+        }
+        run.round = match (seed.get("round"), seed.get("shadow").and_then(Value::as_bool)) {
+            (Some(r), _) => r.as_u64().ok_or("round: a number (rounds won before this duel)")? as u32,
+            (None, Some(true)) => {
+                data.rounds.iter().position(|r| r.shadow).ok_or("the Rogue data has no Shadow Duel round")? as u32
+            }
+            _ => 0,
+        };
+        if let Some(level) = seed.get("challenge") {
+            let level = level.as_u64().ok_or("challenge: a number")? as u8;
+            run.set_challenge(&data, level, rng);
+        }
+        if let Some(id) = str_of(seed, "character")? {
+            data.character(&id).ok_or_else(|| format!("character: no duelist {id:?}"))?;
+            run.character = Some(id);
+        }
+        if let Some(lp) = seed.get("lp") {
+            run.lp = lp.as_i64().ok_or("lp: a number")? as i32;
+        }
+        if let Some(list) = seed.get("sigils") {
+            run.sigils = ids(list, "sigils", |id| data.sigil(id).is_some())?;
+        }
+        if let Some(list) = seed.get("curses") {
+            run.curses = ids(list, "curses", |id| data.curses.iter().any(|c| c.id == id))?;
+        }
+        run.offers.clear();
+        run.opponent_pick = 0;
+        if let Some(id) = str_of(seed, "opponent")? {
+            let opp = data.opponent_by_id(&id).ok_or_else(|| format!("opponent: no duelist {id:?}"))?;
+            let deck = seed.get("opponent_deck").map(|v| v.as_u64().ok_or("opponent_deck: a number")).transpose()?.unwrap_or(0) as usize;
+            if deck >= opp.decks.len() {
+                return Err(format!("opponent_deck: {id} has {} decks (0-{})", opp.decks.len(), opp.decks.len() - 1));
+            }
+            run.offers = vec![Offer { opponent: id, deck }];
+        }
+        // Anything else of the run, by its saved field names.
+        if let Some(more) = seed.get("run") {
+            let more = more.as_object().ok_or("run: an object of RogueRun fields")?;
+            let mut v = serde_json::to_value(&*run).map_err(|e| e.to_string())?;
+            let fields = v.as_object_mut().ok_or("the run isn't an object")?;
+            for (k, x) in more {
+                if !fields.contains_key(k) {
+                    return Err(format!("run: no field {k:?}"));
+                }
+                fields.insert(k.clone(), x.clone());
+            }
+            *run = serde_json::from_value(v).map_err(|e| format!("run: {e}"))?;
+        }
+        // Opponents on offer, and a Shadow Duel's curses, when not given.
+        run.normalize(Some(&data));
+
+        save.deck = match seed.get("deck") {
+            Some(list) => cards(&db, list, "deck")?,
+            None => db.random_deck(RANDOM_DECK, 3, rng),
+        };
+        if let Some(list) = seed.get("extra") {
+            save.extra = cards(&db, list, "extra")?;
+        }
+        self.save = Some(save);
+        self.seed_board = seed.get("board").map(|b| board(&db, b, rng)).transpose()?;
+        Ok(())
+    }
+}
+
+/// The seed file's keys.
+const KEYS: &[&str] = &[
+    "name", "desc", "seed", "round", "shadow", "challenge", "character", "lp", "sigils", "curses", "opponent",
+    "opponent_deck", "deck", "extra", "run", "board",
+];
+
+const SIDE_KEYS: &[&str] = &["lp", "hand", "deck", "extra", "grave", "banished", "monsters", "spell_traps", "field"];
+
+fn str_of(v: &Value, key: &str) -> Result<Option<String>, String> {
+    v.get(key).map(|x| x.as_str().map(str::to_string).ok_or(format!("{key}: a string"))).transpose()
+}
+
+/// A list of ids, each checked with `known`.
+fn ids(list: &Value, what: &str, known: impl Fn(&str) -> bool) -> Result<Vec<String>, String> {
+    let list = list.as_array().ok_or(format!("{what}: a list of ids"))?;
+    list.iter()
+        .map(|v| {
+            let id = v.as_str().ok_or(format!("{what}: a list of ids"))?;
+            if known(id) { Ok(id.to_string()) } else { Err(format!("{what}: unknown id {id:?}")) }
+        })
+        .collect()
+}
+
+/// A card by name (case ignored) or id.
+fn card(db: &CardDb, v: &Value, what: &str) -> Result<CardId, String> {
+    let id = match v {
+        Value::String(name) => db.find_by_name(name).map_err(|e| format!("{what}: {e}"))?,
+        Value::Number(n) => n.as_u64().ok_or(format!("{what}: bad card id {n}"))? as CardId,
+        _ => return Err(format!("{what}: a card is a name or an id, not {v}")),
+    };
+    db.get(id).ok_or(format!("{what}: unknown card id {id}"))?;
+    Ok(id)
+}
+
+fn cards(db: &CardDb, list: &Value, what: &str) -> Result<Vec<CardId>, String> {
+    list.as_array().ok_or(format!("{what}: a list of cards"))?.iter().map(|v| card(db, v, what)).collect()
+}
+
+/// `board`: the turn, the phase and both sides, as a scenario's.
+fn board(db: &CardDb, b: &Value, rng: u64) -> Result<super::BoardBuilder, String> {
+    let obj = b.as_object().ok_or("board: an object")?;
+    if let Some(k) = obj.keys().find(|k| !["turn", "active", "phase", "you", "them"].contains(&k.as_str())) {
+        return Err(format!("board: unknown key {k:?} (turn, active, phase, you, them)"));
+    }
+    let mut setup = Setup { seed: rng, ..Default::default() };
+    if let Some(t) = b.get("turn") {
+        setup.turn = t.as_u64().ok_or("board.turn: a number")? as u32;
+    }
+    setup.active = match str_of(b, "active")?.as_deref() {
+        None | Some("you") => HUMAN,
+        Some("them") => AI_SEAT,
+        Some(x) => return Err(format!("board.active: \"you\" or \"them\", not {x:?}")),
+    };
+    if let Some(p) = str_of(b, "phase")? {
+        setup.phase = Phase::ALL
+            .into_iter()
+            .find(|ph| format!("{ph:?}").eq_ignore_ascii_case(&p))
+            .ok_or(format!("board.phase: one of draw, standby, main1, battle, main2, end, not {p:?}"))?;
+    }
+    // Each side's Deck and Extra Deck, when the board leaves them out: the
+    // duel's own (less the cards the board puts elsewhere), shuffled.
+    let mut given = [(false, false); 2];
+    for (key, seat) in [("you", HUMAN), ("them", AI_SEAT)] {
+        if let Some(s) = b.get(key) {
+            setup.players[seat] = side(db, s, &format!("board.{key}"))?;
+            given[seat] = (s.get("deck").is_some(), s.get("extra").is_some());
+        }
+    }
+    Ok(Box::new(move |db, decks, cfg| {
+        let mut setup = setup;
+        for seat in [HUMAN, AI_SEAT] {
+            let side = &mut setup.players[seat];
+            let (deck_given, extra_given) = given[seat];
+            if !extra_given {
+                side.extra = cfg.extra[seat].clone();
+            }
+            if !deck_given {
+                let mut deck = decks[seat].clone();
+                let placed = side
+                    .hand
+                    .iter()
+                    .chain(side.grave.iter().map(|(id, _)| id))
+                    .chain(&side.banished)
+                    .chain(side.monsters.iter().map(|m| &m.card))
+                    .chain(side.spell_traps.iter().map(|s| &s.card))
+                    .chain(&side.field);
+                for id in placed {
+                    if let Some(i) = deck.iter().position(|d| d == id) {
+                        deck.remove(i);
+                    }
+                }
+                shuffle(&mut deck, rng ^ seat as u64);
+                side.deck = Some(deck);
+            }
+        }
+        build_with(db, &setup, cfg)
+    }))
+}
+
+fn side(db: &CardDb, s: &Value, at: &str) -> Result<Side, String> {
+    let obj = s.as_object().ok_or(format!("{at}: an object"))?;
+    if let Some(k) = obj.keys().find(|k| !SIDE_KEYS.contains(&k.as_str())) {
+        return Err(format!("{at}: unknown key {k:?} ({})", SIDE_KEYS.join(", ")));
+    }
+    let list = |key: &str| -> Result<Vec<CardId>, String> {
+        s.get(key).map_or(Ok(Vec::new()), |l| cards(db, l, &format!("{at}.{key}")))
+    };
+    let mut side = Side {
+        lp: s.get("lp").map(|v| v.as_i64().ok_or(format!("{at}.lp: a number"))).transpose()?.map(|n| n as i32),
+        hand: list("hand")?,
+        deck: s.get("deck").map(|l| cards(db, l, &format!("{at}.deck"))).transpose()?,
+        extra: list("extra")?,
+        banished: list("banished")?,
+        ..Default::default()
+    };
+    if let Some(f) = s.get("field") {
+        side.field = Some(card(db, f, &format!("{at}.field"))?);
+    }
+    for g in s.get("grave").and_then(Value::as_array).into_iter().flatten() {
+        let what = format!("{at}.grave");
+        side.grave.push(match g.get("card") {
+            Some(c) => (card(db, c, &what)?, g.get("proper").and_then(Value::as_bool).unwrap_or(false)),
+            None => (card(db, g, &what)?, false),
+        });
+    }
+    for m in s.get("monsters").and_then(Value::as_array).into_iter().flatten() {
+        let what = format!("{at}.monsters");
+        let (c, pos) = match m.get("card") {
+            Some(c) => (c, m.get("pos").and_then(Value::as_str).unwrap_or("atk")),
+            None => (m, "atk"),
+        };
+        let position = match pos {
+            "atk" => Position::FaceUpAttack,
+            "def" => Position::FaceUpDefense,
+            "set" => Position::FaceDownDefense,
+            x => return Err(format!("{what}: pos is atk, def or set, not {x:?}")),
+        };
+        side.monsters.push(PlacedMonster {
+            zone: zone(m, &what)?,
+            card: card(db, c, &what)?,
+            position,
+            this_turn: m.get("this_turn").and_then(Value::as_bool).unwrap_or(false),
+        });
+    }
+    for t in s.get("spell_traps").and_then(Value::as_array).into_iter().flatten() {
+        let what = format!("{at}.spell_traps");
+        let c = t.get("card").unwrap_or(t);
+        side.spell_traps.push(PlacedSpell {
+            zone: zone(t, &what)?,
+            card: card(db, c, &what)?,
+            face_up: t.get("up").and_then(Value::as_bool).unwrap_or(false),
+            this_turn: t.get("this_turn").and_then(Value::as_bool).unwrap_or(false),
+        });
+    }
+    Ok(side)
+}
+
+fn zone(v: &Value, what: &str) -> Result<Option<usize>, String> {
+    v.get("zone").map(|z| z.as_u64().map(|n| n as usize).ok_or(format!("{what}: zone is a number"))).transpose()
+}
+
+/// Fisher-Yates with a small xorshift, so the same seed deals the same Deck.
+fn shuffle(deck: &mut [CardId], seed: u64) {
+    let mut x = seed | 1;
+    for i in (1..deck.len()).rev() {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        deck.swap(i, (x % (i as u64 + 1)) as usize);
+    }
+}

@@ -1,0 +1,68 @@
+# Seeds
+
+A seed file opens the game straight into a Rogue duel you play yourself (the
+AI plays the opponent): the run, its sigils and curses, the opponent, your
+Deck and, if you like, the board mid-duel. For testing a bug or a tweak
+without playing a run up to it.
+
+```
+cargo run -p duel_ui --features seed -- seed seeds/example.json
+```
+
+The run is a real one and the duel starts the way a round's does, so sigils,
+curses, Challenge levels and LP behave as in a run. After the duel the run
+carries on (rewards, the shop, the next round). It is a sandbox: saves in
+`target/seed/saves` (emptied each time; your `saves/settings.txt` is copied
+in), duel logs in `target/seed/logs`, nothing sent anywhere. Options:
+`--saves DIR`, `--logs DIR`.
+
+A seed that doesn't load opens the title screen with the reason (and prints
+it).
+
+## The file
+
+Everything is optional. Cards are names (case ignored) or ids.
+
+| key | |
+|---|---|
+| `seed` | the duel's seed (shuffles, coins, dice); left out: the time |
+| `round` | rounds won before this duel (0: round 1). The round decides the opponent's tier and whether it is a Shadow Duel (`assets/data/rogue/rounds.json`: rounds 3, 6 and 9, i.e. `round` 2, 5 and 8) |
+| `shadow` | `true`: the first Shadow Duel round (instead of `round`) |
+| `challenge` | Challenge level (sets the run's LP as a run at it would start) |
+| `character` | the duelist you play as (`assets/data/rogue/characters/`), e.g. `"yami_yugi"` |
+| `lp` | your LP (the run's, carried into the duel) |
+| `sigils` | sigil ids (`assets/data/rogue/sigils/`) |
+| `curses` | curse ids (`assets/data/rogue/curses.json`). Only a Shadow Duel has curses; one left without is given random ones |
+| `opponent`, `opponent_deck` | an opponent id (`assets/data/rogue/opponents/`) and which of their decks (0 first); left out: rolled for the round |
+| `deck`, `extra` | your Main and Extra Deck; no `deck`: 40 random cards. The deck rules aren't checked |
+| `run` | any other field of the saved run (`RogueRun`), by name, e.g. `{"chosen": {"dna_rewrite": {"race": "Dragon"}}}` for a sigil's choice |
+| `board` | the board to start from, below; left out: a normal turn 1 deal |
+| `name`, `desc` | notes, unused |
+
+### `board`
+
+```json
+"board": {
+  "turn": 2, "active": "you", "phase": "main1",
+  "you":  { "hand": [...], "monsters": [...], ... },
+  "them": { ... }
+}
+```
+
+- `turn` (default 2: turn 1 has no Battle Phase), `active`: `"you"` or
+  `"them"` (default you), `phase`: draw, standby, main1 (default), battle,
+  main2, end.
+- Each side: `lp`, `hand`, `deck` (top card first), `extra`, `grave`
+  (bottom first; `{"card": "X", "proper": true}` for a properly summoned
+  Fusion Monster), `banished`, `field` (a Field Spell),
+  `monsters`: `"X"` or `{"card": "X", "pos": "atk"|"def"|"set", "zone": 0-4, "this_turn": true}`,
+  `spell_traps`: `"X"` or `{"card": "X", "up": true, "zone": 0-4, "this_turn": true}` (set unless `up`).
+- A side's `deck` left out: its real Deck (yours, or the opponent's) less
+  the cards the board put elsewhere, shuffled. `extra` left out: its real
+  Extra Deck. `hand` left out: empty.
+- `lp` left out: the duel's starting LP (the run's, after sigils and curses).
+
+Sigils and curses are in their zone as usual. What a sigil does as the duel
+starts (a Token, a card to the hand) is laid over by the board, and a duel
+on a laid-out board isn't quick-saved (its record doesn't replay to it):
+quitting it ends it.

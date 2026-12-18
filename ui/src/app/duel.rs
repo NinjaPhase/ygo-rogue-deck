@@ -335,7 +335,7 @@ impl AppView {
     pub(crate) fn autosave_battle(&mut self) {
         let Screen::Battle(b) = &self.screen else { return };
         let steps = b.duel.step_count();
-        if b.duel.is_over() || self.saved_steps == Some(steps) {
+        if b.duel.is_over() || self.saved_steps == Some(steps) || self.no_quicksave {
             return;
         }
         let saved = b.saved();
@@ -369,7 +369,7 @@ impl AppView {
 
     fn new_battle(&mut self) -> Result<Battle, String> {
         let save = self.save.as_ref().ok_or("no save is open")?;
-        if let Some(problem) = save.deck_problem() {
+        if let Some(problem) = save.deck_problem().filter(|_| !self.seeded) {
             return Err(problem);
         }
         let player_deck = save.deck.clone();
@@ -448,7 +448,18 @@ impl AppView {
         if let Some(r) = &mut self.renderer {
             r.preload(decks.iter().chain(&cfg.extra).flatten().copied());
         }
-        let (duel, events) = Duel::new(db, decks, cfg).map_err(|e| e.to_string())?;
+        let board = self.seed_board.take();
+        self.no_quicksave = board.is_some();
+        let (duel, events) = match board {
+            Some(build) => (build(db, decks, cfg)?, Vec::new()),
+            None => Duel::new(db, decks, cfg).map_err(|e| e.to_string())?,
+        };
+        #[cfg(feature = "seed")]
+        if self.no_quicksave
+            && let Some(r) = &mut self.renderer
+        {
+            r.preload(crate::runner::all_cards(&duel));
+        }
         self.reward = None;
         let mut battle = Battle::new(duel, events, ai, opponent_name);
         battle.sigils = self.sigil_badges(&battle.duel);
@@ -456,7 +467,8 @@ impl AppView {
         self.set_character(&mut battle);
         self.start_log(&mut battle, None, &ai_path);
         // Quick-save from the start: quitting mid-duel resumes it later.
-        if let Some(save) = &mut self.save {
+        let quick = !self.no_quicksave;
+        if let Some(save) = self.save.as_mut().filter(|_| quick) {
             save.battle = Some(battle.saved());
             if let Some(e) = self.write_save() {
                 return Err(e);

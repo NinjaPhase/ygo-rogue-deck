@@ -36,6 +36,10 @@ updater = ["duel_core/update"]
 scenario = ["duel_core/scenario"]
 # Full-window screenshots in headed scenario runs (GPUI's offscreen readback).
 capture = ["scenario", "gpui-kit/driver"]
+# `duel_ui seed <file.json>`: the game opened straight into a Rogue duel a
+# seed file sets up (run, sigils, curses, board), to play by hand. A dev
+# tool; see docs/SEEDS.md.
+seed = ["scenario", "dep:serde_json"]
 # `duel_ui control`: the game driven by JSON on stdin, answering in JSON,
 # with screenshots (see ui/src/control.rs). A dev tool.
 control = ["gpui-kit/driver", "dep:serde_json"]
