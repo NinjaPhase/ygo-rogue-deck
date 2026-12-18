@@ -130,15 +130,15 @@ impl AppView {
     }
 
     pub(crate) fn show_trunk(&mut self, cx: &mut Context<Self>) {
-        let (sort, filter) = self.trunk_prefs.clone();
-        self.screen = Screen::Trunk(TrunkState::new(sort, filter));
+        let (sort, deck_sort, filter) = self.trunk_prefs.clone();
+        self.screen = Screen::Trunk(TrunkState::new(sort, deck_sort, filter));
         cx.notify();
     }
 
-    /// Back from the trunk to the hub, keeping its sort and filters.
+    /// Back from the trunk to the hub, keeping its sorts and filters.
     pub(crate) fn leave_trunk(&mut self, cx: &mut Context<Self>) {
         if let Screen::Trunk(t) = &self.screen {
-            self.trunk_prefs = (t.sort, t.filter.clone());
+            self.trunk_prefs = (t.sort, t.deck_sort, t.filter.clone());
         }
         self.go_hub(cx);
         // Back on the menu entry that opened it.

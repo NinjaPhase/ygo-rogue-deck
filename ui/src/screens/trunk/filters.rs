@@ -1,5 +1,5 @@
-//! The trunk's filter buttons and their popups, and the sort box and its
-//! list (the mockup's `.td-filters`, `.popover` and `.sortbox`).
+//! The trunk's filter buttons and their popups, and the sort boxes and
+//! their lists (the mockup's `.td-filters`, `.popover` and `.sortbox`).
 
 use std::collections::BTreeSet;
 
@@ -16,7 +16,7 @@ use crate::widgets::card_icons;
 use crate::widgets::cy;
 use crate::widgets::nav::{self, PadNav, Target};
 use super::state::{toggle_pick, with_trunk};
-use super::{FilterKind, GAP, Popup, SortBy, TrunkState, TrunkView, glyph};
+use super::{FilterKind, GAP, Popup, SortBy, SortSide, TrunkState, TrunkView, glyph};
 
 /// A filter button's height, least width and icon.
 const TOGGLE_H: f32 = 32.0;
@@ -32,8 +32,9 @@ const OPT_ICON: f32 = 32.0;
 const WORD_W: f32 = 120.0;
 const WORD_H: f32 = 34.0;
 const NONE_H: f32 = 40.0;
-/// The sort box's width; its list shows this many rows, then scrolls.
-const SORT_W: f32 = 226.0;
+/// A sort box's width (room for "Trunk Sort" and "Monster Type" side by
+/// side); its list shows this many rows, then scrolls.
+const SORT_W: f32 = 316.0;
 const SORT_ITEM_H: f32 = 34.0;
 const SORT_ROWS: f32 = 4.5;
 
@@ -202,16 +203,27 @@ fn word_list_popup(kind: FilterKind, picks: &BTreeSet<String>, db: &CardDb, cx: 
         .child(none_item(kind, cx))
 }
 
-/// The sort box (clickable, never highlighted) with Y at its end and,
-/// open, the list of sorts under it.
-pub(crate) fn sort_box(view: TrunkView, cx: &mut Context<AppView>) -> Div {
+/// The two sort boxes: Trunk Sort (left) and Deck Sort (right).
+pub(crate) fn sort_boxes(view: TrunkView, cx: &mut Context<AppView>) -> Div {
+    h_flex().flex_none().gap_3().child(sort_box(view, SortSide::Trunk, cx)).child(sort_box(view, SortSide::Deck, cx))
+}
+
+/// A sort box (clickable, never highlighted) and, open, the list of sorts
+/// under it. Y shows at its end while Y sorts its side (the side the
+/// highlight is on); the other keeps the room, so neither moves.
+fn sort_box(view: TrunkView, side: SortSide, cx: &mut Context<AppView>) -> Div {
     let state = view.state;
-    let open = state.popup == Some(Popup::Sort);
-    let button = glyph(view, PadButton::Y, cx);
-    let sort_box = cy::select_box("sort-box", "swap_vert", "Sort", state.sort.label(), button, open)
+    let open = state.popup == Some(Popup::Sort(side));
+    let sort = state.sort_of(side);
+    let button = if state.sort_side() == side { glyph(view, PadButton::Y, cx) } else { div().flex_none().size(px(20.0)).into_any_element() };
+    let (id, label) = match side {
+        SortSide::Trunk => ("sort-box-trunk", "Trunk Sort"),
+        SortSide::Deck => ("sort-box-deck", "Deck Sort"),
+    };
+    let sort_box = cy::select_box(id, "swap_vert", label, sort.label(), button, open)
         .w(px(SORT_W))
-        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-            with_trunk(this, |t| t.toggle_popup(Popup::Sort));
+        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            with_trunk(this, |t| t.toggle_popup(Popup::Sort(side)));
             cx.notify();
         }));
     let list = open.then(|| {
@@ -219,22 +231,25 @@ pub(crate) fn sort_box(view: TrunkView, cx: &mut Context<AppView>) -> Div {
             .into_iter()
             .enumerate()
             .map(|(i, by)| {
-                let current = by == state.sort;
+                let current = by == sort;
                 let id: ElementId = ("sort-opt", i).into();
                 let target = Target::new(id.clone()).layer(2).scroll(&state.sort_scroll).primary_if(current);
                 let face = move |_| {
+                    // The tick's room is kept on every row, so the names line up.
+                    let tick = div().flex_none().w(px(16.0)).flex().items_center().justify_center().children(current.then(|| cy::ico("check", 16.0)));
                     h_flex()
                         .px_3()
                         .gap_2()
                         .items_center()
                         .text_size(px(13.0))
                         .font_family(theme::DISPLAY)
-                        .when(current, |d| d.text_color(theme::cy()).font_weight(FontWeight::EXTRA_BOLD).child(cy::ico("check", 16.0)))
+                        .when(current, |d| d.text_color(theme::cy()).font_weight(FontWeight::EXTRA_BOLD))
+                        .child(tick)
                         .child(by.label())
                 };
                 option(id, target, None, SORT_ITEM_H, false, face, cx, move |this, _, _| {
                     with_trunk(this, |t| {
-                        t.set_sort(by);
+                        t.set_sort(side, by);
                         t.popup = None;
                     });
                 })

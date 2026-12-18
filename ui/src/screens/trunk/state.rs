@@ -3,18 +3,27 @@
 
 use std::collections::BTreeSet;
 
+use duel_core::rogue::RogueData;
 use duel_core::{CardDb, CardId, SaveData};
 use gpui_kit::*;
 use crate::scale::px;
 
 use crate::app::AppView;
-use super::{FilterKind, SortBy, TrunkFilter, sort_key};
+use super::{FilterKind, SortBy, TrunkFilter, sigil_bonus, sort_key_by};
 
 /// A popup open on the trunk screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Popup {
     Filter(FilterKind),
-    Sort,
+    Sort(SortSide),
+}
+
+/// What a sort orders: the trunk (the left sort box) or the deck (the
+/// right one, main and extra deck alike).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortSide {
+    Trunk,
+    Deck,
 }
 
 #[derive(Debug, Default)]
@@ -37,7 +46,10 @@ pub struct TrunkState {
     pub shown_since: Option<std::time::Instant>,
     /// The shown card's text (the right stick scrolls it).
     pub desc_scroll: ScrollHandle,
+    /// The trunk's order.
     pub sort: SortBy,
+    /// The deck's order (main and extra deck).
+    pub deck_sort: SortBy,
     /// The filters in force (a pick takes effect at once).
     pub filter: TrunkFilter,
     /// The controller's highlight is on the filter buttons.
@@ -97,9 +109,22 @@ impl Zoom {
 }
 
 impl TrunkState {
-    /// A trunk screen with a sort and filters kept from the last visit.
-    pub fn new(sort: SortBy, filter: TrunkFilter) -> Self {
-        Self { sort, filter, ..Self::default() }
+    /// A trunk screen with the sorts and filters kept from the last visit.
+    pub fn new(sort: SortBy, deck_sort: SortBy, filter: TrunkFilter) -> Self {
+        Self { sort, deck_sort, filter, ..Self::default() }
+    }
+
+    /// The side Y sorts: the deck while the shown card is a deck copy (the
+    /// highlight or the mouse is on the deck), else the trunk.
+    pub fn sort_side(&self) -> SortSide {
+        if self.selected_in_deck { SortSide::Deck } else { SortSide::Trunk }
+    }
+
+    pub fn sort_of(&self, side: SortSide) -> SortBy {
+        match side {
+            SortSide::Trunk => self.sort,
+            SortSide::Deck => self.deck_sort,
+        }
     }
 
     /// X: to the filter buttons, or back to the cards.
@@ -114,9 +139,14 @@ impl TrunkState {
         self.popup = None;
     }
 
-    pub fn set_sort(&mut self, sort: SortBy) {
-        self.sort = sort;
-        self.trunk_scroll.set_offset(point(px(0.0), px(0.0)));
+    /// Order `side` by `sort`, back to its top.
+    pub fn set_sort(&mut self, side: SortSide, sort: SortBy) {
+        let (by, scroll) = match side {
+            SortSide::Trunk => (&mut self.sort, &self.trunk_scroll),
+            SortSide::Deck => (&mut self.deck_sort, &self.deck_scroll),
+        };
+        *by = sort;
+        scroll.set_offset(point(px(0.0), px(0.0)));
     }
 
     pub(crate) fn toggle_popup(&mut self, p: Popup) {
@@ -219,13 +249,15 @@ pub(crate) fn toggle_pick(this: &mut AppView, kind: FilterKind, key: &str) {
 /// A card in the deck and its art (`None`: standard).
 pub(crate) type DeckCopy = (CardId, Option<String>);
 
-/// Every copy in `ids`, in the usual order (copies of a card together).
-pub(crate) fn deck_copies(save: &SaveData, db: &CardDb, ids: &[CardId]) -> Vec<DeckCopy> {
-    deck_rows(save, db, ids).into_iter().flat_map(|(id, art, n)| std::iter::repeat_n((id, art), n)).collect()
+/// Every copy in `ids`, ordered by `by` (copies of a card together).
+/// `rogue`: the Rogue data, so Attack and Defense count the open run's
+/// sigils.
+pub(crate) fn deck_copies(save: &SaveData, db: &CardDb, rogue: Option<&RogueData>, by: SortBy, ids: &[CardId]) -> Vec<DeckCopy> {
+    deck_rows(save, db, rogue, by, ids).into_iter().flat_map(|(id, art, n)| std::iter::repeat_n((id, art), n)).collect()
 }
 
-/// `ids` by card and art, in the usual order, with the copies counted.
-fn deck_rows(save: &SaveData, db: &CardDb, ids: &[CardId]) -> Vec<(CardId, Option<String>, usize)> {
+/// `ids` by card and art, ordered by `by`, with the copies counted.
+fn deck_rows(save: &SaveData, db: &CardDb, rogue: Option<&RogueData>, by: SortBy, ids: &[CardId]) -> Vec<(CardId, Option<String>, usize)> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
     for &id in ids {
@@ -242,7 +274,7 @@ fn deck_rows(save: &SaveData, db: &CardDb, ids: &[CardId]) -> Vec<(CardId, Optio
             out.push((id, None, copies - placed));
         }
     }
-    out.sort_by_cached_key(|(id, art, _)| (sort_key(db, *id), art.clone()));
+    out.sort_by_cached_key(|(id, art, _)| (sort_key_by(by, db, *id, save.acquired(*id), sigil_bonus(save, db, rogue, *id)), art.clone()));
     out
 }
 

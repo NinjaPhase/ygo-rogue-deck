@@ -9,6 +9,7 @@
 //! ```text
 //! {"cmd":"state"}                         what's on screen (see below)
 //! {"cmd":"press","button":"a"}            a, b, x, y, start, select, lb, rb
+//!                                         ("hold_ms":600: held that long)
 //! {"cmd":"nav","dir":"down","times":2}    up, down, left, right
 //! {"cmd":"focus","target":"Rogue Mode"}   highlight a target by its id
 //!                                         ("press":"a" also presses it)
@@ -335,10 +336,18 @@ async fn serve(window: AnyWindowHandle, view: Entity<AppView>, rx: Receiver<Cmd>
         let result: Result<Value, String> = match name.as_str() {
             "state" => Ok(state(&view, cx)),
             "press" => match s("button").as_deref().and_then(button) {
-                Some(b) => {
-                    let evs = (0..times).flat_map(|_| [PadEvent::Press(b), PadEvent::Release(b)]).collect();
-                    input(window, &view, evs, cx).await
-                }
+                Some(b) => match cmd.get("hold_ms").and_then(Value::as_u64) {
+                    // Held down that long before it is let go (once).
+                    Some(ms) => {
+                        let _ = input(window, &view, vec![PadEvent::Press(b)], cx).await;
+                        sleep(cx, Duration::from_millis(ms)).await;
+                        input(window, &view, vec![PadEvent::Release(b)], cx).await
+                    }
+                    None => {
+                        let evs = (0..times).flat_map(|_| [PadEvent::Press(b), PadEvent::Release(b)]).collect();
+                        input(window, &view, evs, cx).await
+                    }
+                },
                 None => Err("press needs \"button\": a, b, x, y, start, select, lb or rb".into()),
             },
             "nav" => match s("dir").as_deref().and_then(dir) {

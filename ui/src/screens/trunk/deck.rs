@@ -127,11 +127,12 @@ pub(super) fn deck_panel(view: TrunkView, cx: &mut Context<AppView>) -> Div {
         .child(level_curve(&levels, 170.0, 34.0))
         .child(div().w_full().child(kind_ratio(kinds(CardKind::Monster), kinds(CardKind::Spell), kinds(CardKind::Trap))));
 
-    let main = deck_copies(save, db, &save.deck);
+    let rogue = view.rogue.map(|(_, d)| d);
+    let main = deck_copies(save, db, rogue, state.deck_sort, &save.deck);
     let mut cells: Vec<AnyElement> = main.iter().enumerate().map(|(i, c)| copy_tile(view, "deck", i, c, cx)).collect();
     cells.extend((main.len()..DECK_MAX).map(|_| card_slot(SlotKind::Main, DECK_CARD_W).into_any_element()));
 
-    let extra = deck_copies(save, db, &save.extra);
+    let extra = deck_copies(save, db, rogue, state.deck_sort, &save.extra);
     let extra_color = if save.extra.len() <= EXTRA_MAX { muted } else { theme::c(theme::RED) };
     let mut extra_cells: Vec<AnyElement> = extra.iter().enumerate().map(|(i, c)| copy_tile(view, "extra", i, c, cx)).collect();
     extra_cells.extend((extra.len()..EXTRA_MAX).map(|_| card_slot(SlotKind::Extra, DECK_CARD_W).into_any_element()));

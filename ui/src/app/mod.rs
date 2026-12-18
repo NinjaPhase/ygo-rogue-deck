@@ -178,8 +178,8 @@ pub struct AppView {
     pub(crate) pending_focus: Option<ElementId>,
     /// When the current target choice started (its targets pulse).
     pub(crate) pulse_start: Option<Instant>,
-    /// The trunk's sort and filters, kept between visits.
-    pub(crate) trunk_prefs: (SortBy, TrunkFilter),
+    /// The trunk's and the deck's sorts and the filters, kept between visits.
+    pub(crate) trunk_prefs: (SortBy, SortBy, TrunkFilter),
     /// The Rogue profile: each duelist's Challenge levels beaten.
     pub(crate) profile: duel_core::rogue::Profile,
     /// Whether sigils seen are written to the profile (not in scenario runs,

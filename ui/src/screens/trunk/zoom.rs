@@ -37,7 +37,7 @@ pub(crate) fn zoom_cards(state: &TrunkState, save: &SaveData, db: &CardDb, rogue
             .collect(),
         Some((g, ids)) => {
             let mut out: Vec<ZoomCard> = Vec::new();
-            for (i, (id, art)) in deck_copies(save, db, ids).into_iter().enumerate() {
+            for (i, (id, art)) in deck_copies(save, db, rogue, state.deck_sort, ids).into_iter().enumerate() {
                 if !out.iter().any(|c| c.id == id && c.art == art) {
                     out.push(ZoomCard { id, art, key: (g, i).into() });
                 }

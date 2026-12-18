@@ -3,9 +3,11 @@
 use std::cmp::Reverse;
 
 use duel_core::card::{CardKind, Subtype};
-use duel_core::{CardData, CardDb, CardId};
+use duel_core::rogue::RogueData;
+use duel_core::{CardData, CardDb, CardId, SaveData};
 
-/// How the trunk is ordered. Ties fall back to `sort_key`.
+/// How the trunk (or the deck) is ordered. Ties fall back to `sort_key`
+/// (Card Type is its groups, then just that).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortBy {
     #[default]
@@ -49,8 +51,21 @@ impl SortBy {
     }
 }
 
-/// Monsters (highest level, then ATK first), then spells, then traps.
-pub fn sort_key(db: &CardDb, id: CardId) -> (u8, Reverse<u8>, Reverse<i32>, String, CardId) {
+/// The ATK and DEF the open run's sigils add to `id` (cursed sigils'
+/// losses too), for Attack and Defense; (0, 0) with no run.
+pub fn sigil_bonus(save: &SaveData, db: &CardDb, rogue: Option<&RogueData>, id: CardId) -> (i32, i32) {
+    match (save.rogue.as_ref().zip(rogue), db.get(id)) {
+        (Some((run, data)), Some(c)) if c.is_monster() => run.sigil_bonus(data, c),
+        _ => (0, 0),
+    }
+}
+
+/// The order every sort falls back to: monsters (highest level, then
+/// ATK, then DEF first, both with `bonus`, the run's sigils), then spells,
+/// then traps, each by type (`spell_trap_rank`); then by name.
+pub type BaseKey = (u8, Reverse<u8>, Reverse<i32>, Reverse<i32>, u8, String, CardId);
+
+pub fn sort_key(db: &CardDb, id: CardId, bonus: (i32, i32)) -> BaseKey {
     match db.get(id) {
         Some(c) => {
             let kind = match c.kind {
@@ -58,9 +73,27 @@ pub fn sort_key(db: &CardDb, id: CardId) -> (u8, Reverse<u8>, Reverse<i32>, Stri
                 CardKind::Spell => 1,
                 CardKind::Trap => 2,
             };
-            (kind, Reverse(c.level), Reverse(c.atk), c.name.clone(), id)
+            (kind, Reverse(c.level), Reverse(c.atk + bonus.0), Reverse(c.def + bonus.1), spell_trap_rank(c), c.name.clone(), id)
         }
-        None => (3, Reverse(0), Reverse(0), String::new(), id),
+        None => (3, Reverse(0), Reverse(0), Reverse(0), 0, String::new(), id),
+    }
+}
+
+/// Spells: Normal, Quick-Play, Continuous, Equip, Field, then Ritual.
+/// Traps: Normal, Continuous, then Counter. Monsters: 0.
+fn spell_trap_rank(c: &CardData) -> u8 {
+    let has = |sub: Subtype| c.subtypes.contains(&sub);
+    match c.kind {
+        CardKind::Monster => 0,
+        CardKind::Spell if has(Subtype::QuickPlay) => 1,
+        CardKind::Spell if has(Subtype::Continuous) => 2,
+        CardKind::Spell if has(Subtype::Equip) => 3,
+        CardKind::Spell if has(Subtype::Field) => 4,
+        CardKind::Spell if has(Subtype::Ritual) => 5,
+        CardKind::Trap if has(Subtype::Continuous) => 1,
+        CardKind::Trap if has(Subtype::Counter) => 2,
+        // Normal.
+        _ => 0,
     }
 }
 
@@ -77,8 +110,8 @@ pub fn sort_key_by(
     id: CardId,
     acquired: u64,
     bonus: (i32, i32),
-) -> (u8, Reverse<i64>, String, (u8, Reverse<u8>, Reverse<i32>, String, CardId)) {
-    let base = sort_key(db, id);
+) -> (u8, Reverse<i64>, String, BaseKey) {
+    let base = sort_key(db, id, bonus);
     let Some(c) = db.get(id) else { return (2, Reverse(0), String::new(), base) };
     let monster = c.kind == CardKind::Monster;
     let rest = (2, Reverse(0), String::new(), base.clone());

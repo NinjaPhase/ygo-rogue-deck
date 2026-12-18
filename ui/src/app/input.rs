@@ -565,7 +565,7 @@ impl AppView {
                     }
                 } else if let Some((t, _)) = self.trunk_mut() {
                     match t.popup {
-                        Some(Popup::Sort) => t.popup = None,
+                        Some(Popup::Sort(_)) => t.popup = None,
                         Some(Popup::Filter(_)) => {}
                         None => self.hold_y(cx),
                     }
@@ -577,7 +577,8 @@ impl AppView {
                 if self.y_hold.take() == Some(false)
                     && let Some((t, _)) = self.trunk_mut()
                 {
-                    t.set_sort(t.sort.next());
+                    let side = t.sort_side();
+                    t.set_sort(side, t.sort_of(side).next());
                 }
             }
             PadEvent::Release(button @ (PadButton::A | PadButton::B)) => {
@@ -706,8 +707,8 @@ impl AppView {
         cx.notify();
     }
 
-    /// Y went down on the trunk: a tap cycles the sort (on release), a
-    /// hold opens the list of sorts.
+    /// Y went down on the trunk: a tap cycles the sort of the side the
+    /// highlight is on (on release), a hold opens its list of sorts.
     fn hold_y(&mut self, cx: &mut Context<Self>) {
         self.y_hold = Some(false);
         self._y_timer = Some(cx.spawn(async move |this, cx| {
@@ -717,7 +718,7 @@ impl AppView {
                     && let Some((t, _)) = view.trunk_mut()
                 {
                     t.filter_bar = false;
-                    t.popup = Some(Popup::Sort);
+                    t.popup = Some(Popup::Sort(t.sort_side()));
                     view.y_hold = Some(true);
                     cx.notify();
                 }

@@ -2,7 +2,7 @@
 //! cards as small tiles, filtered and sorted, with a scroll rail.
 
 use duel_core::rogue::RogueData;
-use duel_core::{CardDb, CardId, SaveData};
+use duel_core::{CardDb, SaveData};
 use gpui_kit::*;
 use crate::scale::px;
 use gpui_kit::base::{h_flex, v_flex};
@@ -15,7 +15,7 @@ use crate::widgets::card_tile::mini_card;
 use crate::widgets::nav::{self, PadNav, Target};
 use super::filters::filter_row;
 use super::state::{add, open_zoom, select_in};
-use super::{MINI_COLS, MINI_W, TrunkEntry, TrunkState, TrunkView, in_deck, panel_plate, sort_key_by, tile_key, trunk_entries};
+use super::{MINI_COLS, MINI_W, TrunkEntry, TrunkState, TrunkView, in_deck, panel_plate, sigil_bonus, sort_key_by, tile_key, trunk_entries};
 
 /// The trunk's cards as shown (filtered and sorted), and the count line
 /// ("12 cards", "3 of 12 cards").
@@ -30,12 +30,7 @@ pub(super) fn shown_entries(state: &TrunkState, save: &SaveData, db: &CardDb, ro
         .into_iter()
         .filter(|(id, _, _)| state.filter.is_empty() || db.get(*id).is_some_and(|c| state.filter.matches(c)))
         .collect();
-    let run = save.rogue.as_ref().zip(rogue);
-    let bonus = |id: CardId| match (run, db.get(id)) {
-        (Some((run, data)), Some(c)) if c.is_monster() => run.sigil_bonus(data, c),
-        _ => (0, 0),
-    };
-    trunk.sort_by_cached_key(|(id, _, _)| sort_key_by(state.sort, db, *id, save.acquired(*id), bonus(*id)));
+    trunk.sort_by_cached_key(|(id, _, _)| sort_key_by(state.sort, db, *id, save.acquired(*id), sigil_bonus(save, db, rogue, *id)));
     let trunk_total: u32 = trunk.iter().map(|(_, _, n)| n).sum();
     let plural = |n: u32| if n == 1 { "card" } else { "cards" };
     let count_text = if state.filter.is_empty() {

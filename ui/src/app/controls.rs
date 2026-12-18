@@ -159,7 +159,7 @@ impl AppView {
             Screen::Trunk(t) => match t.popup {
                 Some(p) => {
                     v = vec![
-                        (PadButton::A, if p == Popup::Sort { "Sort by" } else { "Pick" }),
+                        (PadButton::A, if matches!(p, Popup::Sort(_)) { "Sort by" } else { "Pick" }),
                         (PadButton::Dpad, "Move"),
                         (PadButton::B, "Close"),
                     ];
@@ -179,7 +179,7 @@ impl AppView {
                     };
                     v.extend([
                         (PadButton::X, "Filter"),
-                        (PadButton::Y, "Sort (hold: list)"),
+                        (PadButton::Y, if in_deck { "Sort deck (hold: list)" } else { "Sort trunk (hold: list)" }),
                         (PadButton::Select, "Details"),
                         (PadButton::B, "Back"),
                     ]);

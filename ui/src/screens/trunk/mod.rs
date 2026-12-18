@@ -8,12 +8,13 @@
 //! scrolls; one click (A) moves a copy between trunk and deck. SELECT (or
 //! a right-click) opens the card's details over the screen (`zoom`).
 //!
-//! The filter buttons (icons, top of the trunk column) and the sort box
-//! (header) change only what the trunk shows. A pick filters at once;
+//! The filter buttons (icons, top of the trunk column) change only what
+//! the trunk shows; the two sort boxes (header) order the trunk (left) and
+//! the deck (right). A pick filters at once;
 //! "None" clears that filter. With a mouse they are ordinary buttons. On a
 //! controller they are out of the highlight's way: X goes to and leaves
-//! the filter buttons, Y cycles the sort and holding Y opens the list of
-//! sorts. RB jumps the highlight to the deck, back to the card it was last
+//! the filter buttons, Y cycles the sort of the side the highlight is on
+//! (trunk or deck) and holding Y opens its list of sorts. RB jumps the highlight to the deck, back to the card it was last
 //! on there. LB slides in the highlighted card's Related cards over the
 //! trunk column (`related`).
 
@@ -45,10 +46,10 @@ mod zoom;
 mod tests;
 
 pub use filter::{FilterKind, TrunkFilter};
-pub use sort::{SortBy, sort_key, sort_key_by};
-pub use state::{Popup, TrunkEntry, TrunkState, trunk_entries};
+pub use sort::{SortBy, sigil_bonus, sort_key_by};
+pub use state::{Popup, SortSide, TrunkEntry, TrunkState, trunk_entries};
 pub(crate) use state::{close_related, close_zoom, flip_related, open_related, open_zoom, open_zoom_on_selected, step_zoom};
-use filters::sort_box;
+use filters::sort_boxes;
 use state::with_trunk;
 
 /// The screen's side margins.
@@ -196,7 +197,7 @@ pub fn render(
         .child(cy::kicker(count_text))
         .children(rogue.and_then(|(run, _)| run.bounty.as_ref()).map(bounty_chip))
         .child(div().flex_1())
-        .child(sort_box(view, cx))
+        .child(sort_boxes(view, cx))
         .child(nav::button(Target::new("trunk-back"), Btn::new("trunk-back").icon("arrow_back").label("Back").small(), false, cx, |this, _, cx| {
             this.leave_trunk(cx)
         }));

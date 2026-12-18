@@ -4,7 +4,7 @@
 use duel_core::card::{CardKind, Subtype};
 use duel_core::{CardData, CardDb, CardId};
 
-use super::{FilterKind, SortBy, TrunkFilter, sort_key_by};
+use super::{FilterKind, SortBy, SortSide, TrunkFilter, TrunkState, sort_key_by};
 
 fn card(id: CardId, kind: CardKind, attr: Option<&str>, race: Option<&str>, atk: i32, def: i32, sub: Subtype) -> CardData {
     CardData {
@@ -223,13 +223,19 @@ fn deck_details_list_each_card_once() {
     let db = db();
     let mut save = SaveData::new(Mode::Story, 0, StartKind::Scratch, &db, None, 1);
     save.deck = vec![1, 1, 2];
-    let state = super::TrunkState::default();
+    let mut state = super::TrunkState::default();
     let cards = super::zoom::zoom_cards(&state, &save, &db, None, "deck");
-    // In the deck's order (card 2 sorts first), each keyed by its first
-    // copy's tile.
-    assert_eq!(cards.iter().map(|c| c.id).collect::<Vec<_>>(), vec![2, 1]);
+    // In the deck's order (Card Type: the Normal Monster first), each keyed
+    // by its first copy's tile.
+    assert_eq!(cards.iter().map(|c| c.id).collect::<Vec<_>>(), vec![1, 2]);
     let key = |i: usize| -> gpui_kit::ElementId { ("deck", i).into() };
+    assert_eq!(cards.iter().map(|c| c.key.clone()).collect::<Vec<_>>(), vec![key(0), key(2)]);
+    // Deck Sort orders them; the trunk's sort doesn't.
+    state.set_sort(SortSide::Deck, SortBy::Attack);
+    state.set_sort(SortSide::Trunk, SortBy::Name);
+    let cards = super::zoom::zoom_cards(&state, &save, &db, None, "deck");
     assert_eq!(cards.iter().map(|c| c.key.clone()).collect::<Vec<_>>(), vec![key(0), key(1)]);
+    assert_eq!(cards[0].id, 2);
 }
 
 #[test]
@@ -263,4 +269,40 @@ fn related_sections_keep_order_split_by_owned_and_skip_empty_ones() {
     let text = "Target 1 \"Dark Magician\"; Dark Magician gains 500.";
     let m = marks(text, &["\"Dark Magician\"".into(), "Dark Magician".into()]);
     assert_eq!(m.iter().map(|r| &text[r.clone()]).collect::<Vec<_>>(), vec!["\"Dark Magician\"", "Dark Magician"]);
+}
+
+#[test]
+fn trunk_and_deck_sort_apart() {
+    let mut t = TrunkState::default();
+    assert_eq!(t.sort_side(), SortSide::Trunk);
+    t.set_sort(SortSide::Deck, SortBy::Attack);
+    assert_eq!((t.sort, t.deck_sort), (SortBy::CardType, SortBy::Attack));
+    // Y sorts the deck while the shown card is a deck copy.
+    t.selected_in_deck = true;
+    assert_eq!(t.sort_side(), SortSide::Deck);
+    assert_eq!(t.sort_of(SortSide::Deck), SortBy::Attack);
+}
+
+#[test]
+fn card_type_breaks_ties_by_level_atk_def_then_spell_trap_type() {
+    let mk = |id, kind, sub, level, atk, def, name: &str| CardData { level, name: name.into(), ..card(id, kind, None, None, atk, def, sub) };
+    let db = CardDb::from_cards([
+        mk(1, CardKind::Monster, Subtype::Normal, 4, 1500, 1000, "A"),
+        mk(2, CardKind::Monster, Subtype::Normal, 4, 1500, 1800, "B"),
+        mk(3, CardKind::Monster, Subtype::Normal, 6, 1000, 1000, "C"),
+        mk(4, CardKind::Spell, Subtype::Field, 0, 0, 0, "A Field"),
+        mk(5, CardKind::Spell, Subtype::QuickPlay, 0, 0, 0, "Z Quick"),
+        mk(6, CardKind::Spell, Subtype::Normal, 0, 0, 0, "Z Normal"),
+        mk(7, CardKind::Trap, Subtype::Counter, 0, 0, 0, "A Counter"),
+        mk(8, CardKind::Trap, Subtype::Continuous, 0, 0, 0, "Z Continuous"),
+    ]);
+    let order = |bonus: &dyn Fn(CardId) -> (i32, i32)| {
+        let mut v: Vec<CardId> = (1..=8).rev().collect();
+        v.sort_by_cached_key(|&id| sort_key_by(SortBy::CardType, &db, id, 0, bonus(id)));
+        v
+    };
+    // Level first, then ATK, then DEF; spells and traps by type, not name.
+    assert_eq!(order(&|_| (0, 0)), vec![3, 2, 1, 6, 5, 4, 8, 7]);
+    // A cursed sigil's DEF loss counts.
+    assert_eq!(order(&|id| if id == 2 { (0, -1000) } else { (0, 0) })[1..3], [1, 2]);
 }
