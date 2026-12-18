@@ -279,6 +279,26 @@ fn widespread_ruin_destroys_the_strongest_attack_position_monster() {
 }
 
 #[test]
+fn widespread_ruin_destroys_only_the_one_picked_on_a_tie() {
+    let mut d = duel(&[]);
+    up(&mut d, 0, 0, CELTIC);
+    up(&mut d, 0, 1, SUMMONED_SKULL);
+    up(&mut d, 0, 2, DARK_MAGICIAN);
+    set_card(&mut d, 1, 0, WIDESPREAD_RUIN);
+    to_battle(&mut d);
+    attack(&mut d, 0, AttackTarget::Direct);
+    activate_at(&mut d, ST1(0), vec![]);
+    while !matches!(d.prompt().kind, PromptKind::Pick { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    // Both 2500s are offered; Widespread Ruin's controller picks one.
+    assert_eq!(d.prompt().player, 1);
+    pick(&mut d, vec![M0(2)]);
+    resolve(&mut d);
+    assert_eq!(monsters(&d, 0), vec![CELTIC, SUMMONED_SKULL]);
+}
+
+#[test]
 fn metalmorph_adds_300_and_half_the_targets_atk_when_attacking() {
     let mut d = duel(&[]);
     up(&mut d, 0, 0, CELTIC);

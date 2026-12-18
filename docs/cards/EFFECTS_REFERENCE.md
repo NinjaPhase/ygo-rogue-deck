@@ -326,7 +326,7 @@ To see a user's whole effect: `grep -h -- "-- <Card Name>$" tools/cards/sql/effe
 | `redirect_attack` | The current attack now targets the chosen monster. |   | Dreamsprite, Call of the Earthbound, Jam Defender, Magical Arm Shield, Shift (+2) |
 | `attack_directly` | The current attack becomes a direct attack (Rogue sigil Cyclone Crown). |   | sigil Cyclone Crown |
 | `reshuffle_monsters` | Morphing Jar #2: every monster on the field is shuffled into its owner's Deck; each player excavates until as many monsters as they shuffled in, Special Summons the Level 4 or lower ones face-down, and sends the rest to the GY. |   | Morphing Jar #2 |
-| `pick` | `by` picks `count` cards matching `filter` (all of them if fewer) while the effect resolves, like ygopro's `Duel.SelectMatchingCard` in an operation: they are the choice `name` for the operations after it. `good`: the cards picked are good for the player picking (the AI picks its best, otherwise its worst). Only in an effect that resolves on the chain. | `name`, `by`, `filter`, `count`, `good`, `prompt`, `up_to`, `among`, `all_if_fit`, `at_least` | sigil Grimoire of Greed, Pixie Knight, Helping Robo for Combat, Arsenal Robber, Hammer Shot (+211) |
+| `pick` | `by` picks `count` cards matching `filter` (all of them if fewer) while the effect resolves, like ygopro's `Duel.SelectMatchingCard` in an operation: they are the choice `name` for the operations after it. `good`: the cards picked are good for the player picking (the AI picks its best, otherwise its worst). Only in an effect that resolves on the chain. | `name`, `by`, `filter`, `count`, `good`, `prompt`, `up_to`, `among`, `all_if_fit`, `at_least` | sigil Grimoire of Greed, Pixie Knight, Helping Robo for Combat, Arsenal Robber, Hammer Shot (+212) |
 | `set_face_down` | Change face-up monsters to face-down Defense Position (Darkness Approaches). | `what` | Moai Interceptor Cannons, Wandering Mummy, Des Lacooda, 8-Claws Scorpion, Stealth Bird (+21) |
 | `move_equip` | Move the first target (an Equip Card) to the second (a monster it could equip); if that can't be done, nothing happens (Tailor of the Fickle). |   | Tailor of the Fickle |
 | `swap_control` | Switch control of this monster and the target (Invader of the Throne). | `what` | Invader of the Throne |
@@ -707,7 +707,7 @@ To see a user's whole effect: `grep -h -- "-- <Card Name>$" tools/cards/sql/effe
 | Name | What it does | Fields | Used by |
 |---|---|---|---|
 | `targets` | Every chosen card. |   | Man-Eater Bug, Dark-Eyes Illusionist, Newdoria, Hane-Hane, Compulsory Evacuation Device (+326) |
-| `chosen` | The cards picked for the choice `name`. | `name` | sigil Grimoire of Greed, Horn of Heaven, Cost Down, Forced Ceasefire, Pixie Knight (+356) |
+| `chosen` | The cards picked for the choice `name`. | `name` | sigil Grimoire of Greed, Horn of Heaven, Cost Down, Forced Ceasefire, Pixie Knight (+357) |
 | `all` | Every card matching the filter. | `filter` | Dark Hole, Torrential Tribute, Heavy Storm, Really Eternal Rest, Disarmament (+183) |
 | `lowest_atk` | The face-up monster matching the filter with the lowest ATK (ties: the first zone). | `filter` | Fissure |
 | `trigger_card` | The card that caused the trigger. |   | Kelbek, Sakuretsu Armor, Wall of Illusion, Yomi Ship, Mask of Weakness (+72) |
@@ -720,7 +720,7 @@ To see a user's whole effect: `grep -h -- "-- <Card Name>$" tools/cards/sql/effe
 | `random` | `count` random cards matching the filter. | `filter`, `count` | A Hero Emerges, Lightforce Sword, sigil Waning Star, Legacy Hunter, Thestalos the Firestorm Monarch (+6) |
 | `last` | The cards the last operation drew that are still in the hand and match the filter (Hiro's Shadow Scout). | `filter` | Hiro's Shadow Scout |
 | `highest_def` | The face-up monster matching the filter with the highest DEF (ties: the first zone; Smashing Ground). | `filter` | Smashing Ground |
-| `highest_atk` | The face-up monsters matching the filter with the highest ATK (all of them on a tie: Bottomless Shifting Sand). | `filter` | Widespread Ruin, sigil Moth Brood, Bottomless Shifting Sand |
+| `highest_atk` | The face-up monsters matching the filter with the highest ATK (all of them on a tie: Bottomless Shifting Sand). | `filter` | sigil Moth Brood, Bottomless Shifting Sand |
 | `first` | The first card matching the filter: the top of a Deck, the bottom of a GY (Question), the first zone. | `filter` | Dark Designator, Question, Reversal Quiz |
 
 ## Declarations (`declare[].declare`)
@@ -770,7 +770,7 @@ To see a user's whole effect: `grep -h -- "-- <Card Name>$" tools/cards/sql/effe
 | `race_not` | `Option<String>` |   | Steel Scorpion, Electric Lizard, Germ Infection, Paralyzing Potion |
 | `attribute` | `Option<String>` |   | Double Coston, Flame Ruler, Whirlwind Prodigy, Kaiser Sea Horse, The Trojan Horse (+98) |
 | `ids` | `Vec<CardId>` | Exactly one of these cards. | Skullbird, Empress Judge, Gaia the Dragon Champion, Labyrinth Tank, Pragtical (+313) |
-| `face_up` | `Option<bool>` |   | Ninja Grandmaster Sasuke, Magician's Valkyria, Dragon Capture Jar, Final Attack Orders, Hieracosphinx (+516) |
+| `face_up` | `Option<bool>` |   | Ninja Grandmaster Sasuke, Magician's Valkyria, Dragon Capture Jar, Final Attack Orders, Hieracosphinx (+517) |
 | `position` | `Option<BattlePosition>` |   | Chorus of Sanctuary, Disc Fighter, Ninja Grandmaster Sasuke, sigil Warrior's Vow, Spirit of the Breeze (+47) |
 | `atk_min` | `Option<i32>` |   | Obnoxious Celtic Guard, Gora Turtle, Bottomless Trap Hole, Trap Hole, Messenger of Peace (+5) |
 | `atk_max` | `Option<i32>` |   | Different Dimension Dragon, Eatgaboon, Chain Destruction, Chain Disappearance, Drillago (+26) |
@@ -837,7 +837,7 @@ To see a user's whole effect: `grep -h -- "-- <Card Name>$" tools/cards/sql/effe
 | `except_chosen` | `Option<String>` | In `all`: not the cards picked for this choice (Last Turn). | Union Attack, Last Turn |
 | `lv` | `bool` | An "LV" monster: its name ends in "LV" and a number (Level Up!). | sigil Level Up Chain, The Graveyard in the Fourth Dimension, Level Up! |
 | `listed_by_chosen` | `bool` | In `pick`: a monster the "LV" monster chosen for the effect lists (its `levels_up_to`: Level Up!). | Level Up! |
-| `highest_atk` | `bool` | In `pick`: the face-up monster(s) with the highest ATK among those matching (Hammer Shot: a tie is the picker's choice). | Hammer Shot |
+| `highest_atk` | `bool` | In `pick`: the face-up monster(s) with the highest ATK among those matching (Hammer Shot: a tie is the picker's choice). | Hammer Shot, Widespread Ruin |
 | `atk_max_cost_atk` | `bool` | ATK at most the ATK the cards paid as a cost had (Armed Dragon LV7). | Armed Dragon LV7 |
 | `attacked_this_turn` | `bool` | A monster that declared an attack this turn (Inferno Fire Blast). | Inferno Fire Blast |
 | `same_name_as_target` | `bool` | In `pick`: a card with the same name as the effect's (first) target (Machine Duplication). | Machine Duplication, sigil Dragon Lord's Decree |
