@@ -421,7 +421,7 @@ impl Duel {
                 let mut fc = FieldCard::new(card, Position::FaceUpAttack, self.turn);
                 fc.target = Some((board, board_id));
                 self.players[me].spell_traps[zone] = Some(fc);
-                ev.push(Event::Activate { player: me, card, targets: Vec::new() });
+                ev.push(Event::Activate { player: me, card, targets: Vec::new(), link: 0 });
                 if from.loc == Location::Deck {
                     self.shuffle_deck(me);
                     ev.push(Event::DeckShuffled { player: me });

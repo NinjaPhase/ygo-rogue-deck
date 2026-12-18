@@ -310,6 +310,34 @@ impl AppView {
         cx.notify();
     }
 
+    /// A press while the duel information screen is open.
+    fn log_view_input(&mut self, ev: PadEvent, cx: &mut Context<Self>) {
+        let Some(b) = self.battle_mut() else { return };
+        let moved = match ev {
+            PadEvent::Nav(gamepad::Dir::Up) => b.step_log(-1),
+            PadEvent::Nav(gamepad::Dir::Down) => b.step_log(1),
+            PadEvent::Nav(gamepad::Dir::Left) => b.step_log_turn(-1),
+            PadEvent::Nav(gamepad::Dir::Right) => b.step_log_turn(1),
+            PadEvent::Press(PadButton::Lb) => {
+                b.cycle_log_tab(-1);
+                true
+            }
+            PadEvent::Press(PadButton::Rb) => {
+                b.cycle_log_tab(1);
+                true
+            }
+            PadEvent::Press(PadButton::B | PadButton::Y) => {
+                b.toggle_log_view();
+                true
+            }
+            _ => false,
+        };
+        if moved {
+            self.audio.play(Sfx::Button);
+        }
+        cx.notify();
+    }
+
     pub(crate) fn pad_input(&mut self, ev: PadEvent, window: &mut Window, cx: &mut Context<Self>) {
         // On the trunk, Select (Escape) opens the highlighted card's details
         // and closes them; while they are open, left / right step through
@@ -395,6 +423,12 @@ impl AppView {
                 }
                 _ => return,
             }
+        }
+        // The duel information screen (Y): LB / RB its tabs, up / down the
+        // log's steps, left / right its turns; B or Y closes it.
+        if self.battle_mut().is_some_and(|b| b.log_view.is_some()) && !matches!(ev, PadEvent::Release(_)) {
+            self.log_view_input(ev, cx);
+            return;
         }
         match ev {
             PadEvent::Nav(dir) if self.adjust_focused(dir, cx) => {}
@@ -496,7 +530,8 @@ impl AppView {
                 } else if screens::rogue::spoils::on_screen(self) {
                     screens::rogue::spoils::spin_all(self);
                 } else if let Some(b) = self.battle_mut() {
-                    b.show_log = !b.show_log;
+                    b.toggle_log_view();
+                    self.audio.play(Sfx::Button);
                 } else if self.cursed_rerolls().is_some() {
                     if self.rogue_mut().is_some_and(|(r, _)| r.opening.is_none() && r.fusion.is_none()) {
                         screens::rogue::actions::reroll_cursed(self);

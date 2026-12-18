@@ -61,7 +61,7 @@ impl Duel {
                     Some(i) if i < self.chain.len() => {
                         self.chain[i].negated = true;
                         let l = self.chain[i].clone();
-                        ev.push(Event::Negated { player: l.player, card: l.card });
+                        ev.push(Event::Negated { player: l.player, card: l.card, by: Some(ctx.card) });
                         if is_field(l.source.loc) && self.card_at(l.source) == Some(l.card) {
                             self.destroy(l.source, ev);
                         }
@@ -81,7 +81,7 @@ impl Duel {
                             {
                                 m.proper = false;
                             }
-                            ev.push(Event::Negated { player: t.player, card });
+                            ev.push(Event::Negated { player: t.player, card, by: Some(ctx.card) });
                             self.destroy(t, ev);
                             done = 1;
                         }
@@ -218,7 +218,7 @@ impl Duel {
                         continue;
                     };
                     let targets = if eff.choose.is_empty() { Vec::new() } else { ctx.forced.clone().unwrap_or_default() };
-                    ev.push(Event::Activate { player: r.player, card, targets: targets.clone() });
+                    ev.push(Event::Activate { player: r.player, card, targets: targets.clone(), link: 0 });
                     let chosen = eff.split(&targets).into_iter().map(|(n, v)| (n.to_string(), v.to_vec())).collect();
                     let mut c2 = Ctx { zone_ref: Some(r), chosen, ..Ctx::new(r.player, card, Some(r)) };
                     c2.paying = true;
@@ -379,7 +379,7 @@ impl Duel {
                     self.players[me].spell_traps[z] = Some(fc);
                     CardRef::spell_trap(me, z)
                 };
-                ev.push(Event::Activate { player: me, card, targets: Vec::new() });
+                ev.push(Event::Activate { player: me, card, targets: Vec::new(), link: 0 });
                 done = 1;
                 // Its activation's effect, its choices made as it
                 // resolves; then it goes to the GY unless it stays.

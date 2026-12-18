@@ -37,6 +37,8 @@ impl AppView {
         let handle = match &self.screen {
             Screen::Trunk(t) => t.zoom.as_ref().map_or(&t.desc_scroll, |z| &z.text_scroll),
             Screen::Battle(_) if self.reward.is_some() => &self.reward_scroll,
+            Screen::Battle(b) if b.log_view.is_some_and(|v| v.tab == crate::battle::LogTab::Info) => &self.info_scroll,
+            Screen::Battle(b) if b.log_view.is_some() => &self.log_detail_scroll,
             Screen::Battle(b) if b.sigil_panel && !self.detail_sigils(b).is_empty() => &self.sigil_scroll,
             Screen::Battle(_) => &self.detail_scroll,
             Screen::Rogue(r) if r.in_shop => &r.shop_text,

@@ -47,8 +47,8 @@ impl Duel {
 
     /// Whether a link targeting a monster with `NegateTargeting` is
     /// negated: `Some(destroy the card, the negating card if it negates only
-    /// once)`.
-    pub(super) fn targeting_negated(&self, link: &Link) -> Option<(bool, Option<CardRef>)> {
+    /// once, the negating card)`.
+    pub(super) fn targeting_negated(&self, link: &Link) -> Option<(bool, Option<CardRef>, CardRef)> {
         let kind = self.card(link.card)?.kind;
         let single = link.targets.len() == 1;
         // Silent Swordsman LV3: only the opponent's; Rare Metalmorph: once.
@@ -65,7 +65,7 @@ impl Duel {
                     Static::NegateTargeting { kind: k, only, destroy, protects: None, opponent, once }
                         if src == t && k == kind && (single || !only) && applies(owner, src, opponent, once) =>
                     {
-                        Some((destroy, once.then_some(src)))
+                        Some((destroy, once.then_some(src), src))
                     }
                     _ => None,
                 })
@@ -78,7 +78,7 @@ impl Duel {
                                 && applies(owner, src, opponent, once)
                                 && self.matches(&f, owner, t, Some(src)) =>
                         {
-                            Some((destroy, once.then_some(src)))
+                            Some((destroy, once.then_some(src), src))
                         }
                         _ => None,
                     })
@@ -320,7 +320,7 @@ impl Duel {
             }
         }
         self.window = None;
-        ev.push(Event::Activate { player: me, card: id, targets: targets.to_vec() });
+        ev.push(Event::Activate { player: me, card: id, targets: targets.to_vec(), link: self.chain.len() + 1 });
         if card_activation && self.card(id).is_some_and(|c| c.kind == CardKind::Spell) {
             self.spell_activated(me, zone_ref);
         }
@@ -398,10 +398,11 @@ impl Duel {
         });
         // Great Dezard, Fushioh Richie: a Spell/Trap that targets them is
         // negated and destroyed.
-        if card_activation && self.chain.last().is_some_and(|l| l.targets.iter().any(|&(t, _)| self.negates_targeting(t))) {
+        let dezard = self.chain.last().and_then(|l| l.targets.iter().find(|&&(t, _)| self.negates_targeting(t)).map(|&(_, by)| by));
+        if card_activation && let Some(by) = dezard {
             let i = self.chain.len() - 1;
             self.chain[i].negated = true;
-            ev.push(Event::Negated { player: me, card: id });
+            ev.push(Event::Negated { player: me, card: id, by: Some(by) });
             if self.card_at(zone_ref) == Some(id) {
                 self.destroy(zone_ref, ev);
             }
@@ -512,6 +513,7 @@ impl Duel {
             && self.chain.last().is_none_or(|l| l.call.is_none() && l.declared.is_empty())
         {
             ev.push(Event::ChainResolving { links: self.chain.len() });
+            self.announced_link = None;
         }
         // Resuming after a pick: the rest of that link's operations.
         if let Some((ops, mut ctx)) = self.suspended.take() {
@@ -528,6 +530,12 @@ impl Duel {
                 break;
             }
             let link_idx = self.chain.len();
+            // Announce the link once (it may come back here after a coin
+            // call or a chosen die).
+            if self.announced_link != Some((link_idx + 1, link.card)) {
+                self.announced_link = Some((link_idx + 1, link.card));
+                ev.push(Event::ChainLink { player: link.player, card: link.card, link: link_idx + 1, negated: link.negated });
+            }
             if link.negated {
                 continue;
             }
@@ -546,15 +554,19 @@ impl Duel {
             // activated.
             if link.source.loc != Location::Sigil
                 && self.card(link.card).is_some_and(|c| c.is_monster())
-                && self.raw_statics().iter().any(|(o, _, s)| *o == link.player && *s == Static::SilenceOwnMonsters)
+                && let Some(by) = self
+                    .raw_statics()
+                    .iter()
+                    .find(|(o, _, s)| *o == link.player && *s == Static::SilenceOwnMonsters)
+                    .map(|(_, src, _)| self.card_at(*src))
             {
-                ev.push(Event::Negated { player: link.player, card: link.card });
+                ev.push(Event::Negated { player: link.player, card: link.card, by });
                 self.after_resolving(&link, &eff, false, ev);
                 continue;
             }
             // Rogue sigils Traps No More, Spells No More: wherever it is.
-            if self.sigr_activation_negated(&link) {
-                ev.push(Event::Negated { player: link.player, card: link.card });
+            if let Some(by) = self.sigr_activation_negated(&link) {
+                ev.push(Event::Negated { player: link.player, card: link.card, by });
                 self.after_resolving(&link, &eff, false, ev);
                 continue;
             }
@@ -575,12 +587,12 @@ impl Duel {
             // Magician: an effect targeting them is negated (and the card
             // destroyed).
             if link.declared.is_empty()
-                && let Some((destroy, once)) = self.targeting_negated(&link)
+                && let Some((destroy, once, src)) = self.targeting_negated(&link)
             {
                 if let Some(m) = once.and_then(|r| self.field_card_mut(r)) {
                     m.used_once = true;
                 }
-                ev.push(Event::Negated { player: link.player, card: link.card });
+                ev.push(Event::Negated { player: link.player, card: link.card, by: self.card_at(src) });
                 if destroy && is_field(link.source.loc) && self.card_at(link.source) == Some(link.card) {
                     self.destroy(link.source, ev);
                 }
@@ -590,9 +602,9 @@ impl Duel {
             // Rogue sigil Boss Monster: once per Duel, the opponent's effect
             // targeting a monster it protects (and the card).
             if link.declared.is_empty()
-                && let Some((destroy, protected, atk)) = self.sigb_targeting_negated(&link, &eff)
+                && let Some((destroy, protected, atk, by)) = self.sigb_targeting_negated(&link, &eff)
             {
-                ev.push(Event::Negated { player: link.player, card: link.card });
+                ev.push(Event::Negated { player: link.player, card: link.card, by });
                 if destroy && is_field(link.source.loc) && self.card_at(link.source) == Some(link.card) {
                     self.destroy(link.source, ev);
                 }

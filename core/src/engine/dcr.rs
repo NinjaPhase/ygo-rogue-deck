@@ -128,6 +128,7 @@ impl Duel {
         }
         let kind = self.card(link.card).map(|c| c.kind);
         let mut negate = false;
+        let mut by = None;
         for (owner, src, s) in self.statics() {
             match s {
                 Static::TargetDieNegate { rolls, filter } if dice && owner != link.player => {
@@ -153,6 +154,7 @@ impl Duel {
                         ev.push(Event::DiceRolled { player: owner, result: n });
                         if rolls.contains(&n) {
                             negate = true;
+                            by = self.card_at(src);
                             break;
                         }
                     } else if covered && {
@@ -164,6 +166,7 @@ impl Duel {
                         hit
                     } {
                         negate = true;
+                        by = self.card_at(src);
                         break;
                     }
                 }
@@ -182,6 +185,7 @@ impl Duel {
                     };
                     if link.targets.iter().any(|&(t, id)| t == m && self.card_at(t) == Some(id)) {
                         negate = true;
+                        by = self.card_at(src);
                         break;
                     }
                 }
@@ -189,7 +193,7 @@ impl Duel {
             }
         }
         if negate {
-            ev.push(Event::Negated { player: link.player, card: link.card });
+            ev.push(Event::Negated { player: link.player, card: link.card, by });
             if is_field(link.source.loc) && self.card_at(link.source) == Some(link.card) {
                 self.destroy(link.source, ev);
             }

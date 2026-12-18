@@ -22,7 +22,15 @@ pub enum Event {
         #[serde(default)]
         card: CardId,
     },
-    Activate { player: PlayerId, card: CardId, targets: Vec<CardRef> },
+    /// `link`: the chain link it starts (1 for the first), 0 if it starts
+    /// none (it resolves at once).
+    Activate {
+        player: PlayerId,
+        card: CardId,
+        targets: Vec<CardRef>,
+        #[serde(default)]
+        link: usize,
+    },
     Equip { player: PlayerId, card: CardId, to: CardRef },
     Tribute { player: PlayerId, card: CardId },
     Attack { player: PlayerId, attacker: usize, target: AttackTarget },
@@ -45,6 +53,9 @@ pub enum Event {
     Revealed { player: PlayerId, card: CardId },
     /// The chain starts resolving (`links` cards, last first).
     ChainResolving { links: usize },
+    /// Chain link `link` (1 for the first) starts to resolve: `player`'s
+    /// `card`. `negated`: it was negated, and does nothing.
+    ChainLink { player: PlayerId, card: CardId, link: usize, negated: bool },
     /// A monster on the field went back to its owner's hand.
     ReturnedToHand { player: PlayerId, card: CardId },
     /// A card was banished from a Graveyard.
@@ -63,7 +74,13 @@ pub enum Event {
     /// `player` took control of a monster, now in their zone `zone`.
     ControlChanged { player: PlayerId, card: CardId, zone: usize },
     /// An activation or summon was negated and the card destroyed.
-    Negated { player: PlayerId, card: CardId },
+    /// `by`: the card that negated it, when known.
+    Negated {
+        player: PlayerId,
+        card: CardId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        by: Option<CardId>,
+    },
     /// A card went from a GY or Deck to its owner's hand.
     AddedToHand { player: PlayerId, card: CardId },
     /// A card was put on top of (or under) its owner's Deck.

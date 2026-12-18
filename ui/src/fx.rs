@@ -589,7 +589,7 @@ impl Fx {
                     None,
                 ),
                 Event::PositionChanged { .. } | Event::FieldActivated { .. } => continue,
-                Event::ChainResolving { .. } => continue,
+                Event::ChainResolving { .. } | Event::ChainLink { .. } => continue,
                 Event::Revealed { card, .. } => Cue::new(
                     CueKind::Showcase {
                         card: *card,
@@ -722,7 +722,7 @@ mod tests {
     fn a_sigil_or_curse_activating_lights_no_zone() {
         let before = players(8000);
         let card = duel_core::SIGIL_ID_BASE + 3;
-        let events = [Event::Activate { player: 1, card, targets: vec![] }];
+        let events = [Event::Activate { player: 1, card, targets: vec![], link: 1 }];
         let mut fx = Fx::new([8000, 8000]);
         fx.push_events(&events, &before, &before);
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
@@ -825,6 +825,7 @@ mod tests {
                 player: 0,
                 card: 42,
                 targets: vec![],
+                link: 1,
             },
             Event::LpChanged {
                 player: 1,

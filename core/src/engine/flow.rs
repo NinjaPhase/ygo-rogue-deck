@@ -412,7 +412,7 @@ impl Duel {
         self.take_summon_window();
         self.mark_used(c.player, c.card, c.trigger);
         self.ioc_note_activation(c.player);
-        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets.to_vec() });
+        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets.to_vec(), link: self.chain.len() + 1 });
         // Monster Jammer: a monster's effect costs LP to activate.
         let monster = self.card(c.card).is_some_and(|m| m.is_monster());
         let lp = if monster { self.activation_lp_cost(c.player, c.card, c.source) } else { 0 };

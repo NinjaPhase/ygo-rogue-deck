@@ -202,8 +202,12 @@ impl Duel {
     /// Boss Monster: whether `link` (resolving `eff`) is the opponent's and
     /// targets a monster a `negate_targeting_once` static protects, whose
     /// once is then used: `Some((destroy the card, the targets it protects,
-    /// the ATK they gain))`.
-    pub(super) fn sigb_targeting_negated(&mut self, link: &Link, eff: &EffectDecl) -> Option<(bool, Vec<CardRef>, i32)> {
+    /// the ATK they gain, the sigil))`.
+    pub(super) fn sigb_targeting_negated(
+        &mut self,
+        link: &Link,
+        eff: &EffectDecl,
+    ) -> Option<(bool, Vec<CardRef>, i32, Option<CardId>)> {
         let targets: Vec<(CardRef, CardId)> = eff
             .split(&link.targets)
             .into_iter()
@@ -227,7 +231,7 @@ impl Duel {
             _ => None,
         })?;
         self.sigb.negated_once.push((src, turn));
-        Some((destroy, protected, atk))
+        Some((destroy, protected, atk, self.card_at(src)))
     }
 
     // ------------------------------------------------------------ destruction

@@ -99,6 +99,13 @@ impl AppView {
                 "turn": b.stats.turn,
                 "over": b.duel.result.is_some(),
                 "reward_shown": self.reward.is_some(),
+                "log_view": b.log_view.map(|v| json!({ "tab": format!("{:?}", v.tab), "at": b.log_at() })),
+                // The log's last steps: title, then each line.
+                "log": b.log.steps().iter().rev().take(8).rev().filter_map(|&at| b.log.step(at)).map(|s| {
+                    let mut lines = vec![b.log_text(&s.title)];
+                    lines.extend(s.lines.iter().map(|l| format!("  {}", b.log_text(&l.segs))));
+                    lines
+                }).collect::<Vec<_>>(),
             }),
         };
         let targets: Vec<serde_json::Value> = nav

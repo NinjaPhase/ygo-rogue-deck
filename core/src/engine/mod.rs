@@ -309,6 +309,10 @@ pub struct Duel {
     /// effect waits for their answer (`Action::Retry`); the card is the
     /// effect's.
     gambling: Option<(PlayerId, CardId)>,
+    /// The chain link last announced as resolving (`Event::ChainLink`):
+    /// (link number, card), so a link resumed after a coin call or a
+    /// chosen die isn't announced twice.
+    announced_link: Option<(usize, CardId)>,
     /// The turn each player last tossed or rolled again (Let's Go
     /// Gambling: once per turn).
     retried: [Option<u32>; 2],
@@ -465,6 +469,7 @@ impl Duel {
             battle_watches: Vec::new(),
             tributed_for: Vec::new(),
             gambling: None,
+            announced_link: None,
             retried: [None; 2],
         };
         for p in 0..2 {

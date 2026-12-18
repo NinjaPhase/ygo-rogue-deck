@@ -1,5 +1,5 @@
-//! The panels beside the scene: the card detail (left), the duel log and
-//! the opponent's portrait (right).
+//! The panels beside the scene: the card detail (left) and the
+//! opponent's portrait (right).
 
 use std::path::Path;
 
@@ -228,7 +228,7 @@ fn sigil_badge(sigils: &[(SigilDef, String)], dir: &Path, open: bool, glyphs: &P
 
 /// One of the drawer's rows: the sigil's icon in a square, its name, and
 /// its effect (a cursed one's boon and curse), a lime edge (red if cursed).
-fn drawer_row(dir: &Path, s: &SigilDef, text: &str) -> Div {
+pub(super) fn drawer_row(dir: &Path, s: &SigilDef, text: &str) -> Div {
     let edge = if s.cursed { theme::c(theme::BLOOD) } else { theme::c(theme::LIME) };
     let effect = match s.parts() {
         Some((boon, curse)) => crate::screens::rogue::cursed_parts(boon, curse, 12.0).into_any_element(),
@@ -332,30 +332,6 @@ fn detail_frame(h: f32, content: Div) -> Stateful<Div> {
         .occlude()
         .child(cy::plate(16.0, cy::Paint::panel()))
         .child(div().relative().size_full().child(content))
-}
-
-/// The duel log, newest first.
-pub(super) fn log_panel(b: &Battle, bottom: f32, h: f32) -> Option<Stateful<Div>> {
-    b.show_log.then(|| {
-        v_flex()
-            .id("log-panel")
-            .absolute()
-            .right_3()
-            .bottom(px(bottom + 40.0))
-            .w(px(320.0))
-            .h(px(h * 0.55))
-            .p_3()
-            .gap_1()
-            .bg(theme::ca(theme::BG, 0.92))
-            .border_1()
-            .border_color(theme::cya(0.4))
-            .text_xs()
-            .text_color(theme::fg())
-            .overflow_y_scroll()
-            .occlude()
-            .child(cy::kicker("Duel log"))
-            .children(b.log.iter().rev().map(|l| div().child(l.clone())))
-    })
 }
 
 /// A duelist's picture in a chamfered box `hud::AVATAR` square at

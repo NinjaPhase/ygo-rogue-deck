@@ -20,7 +20,7 @@ mod prompt;
 mod selection;
 
 pub use commands::{Menu, MenuItem, PhaseChoice, PhaseRow, Then};
-pub use log::describe;
+pub use log::{DuelLog, LogLine, LogStep, Seg, Tone, describe};
 pub use pick_grid::{PickGrid, place_tag};
 pub use prompt::{ChainMode, Face, Head, Look, WindowPrompt, fill_figures, split_head};
 pub use selection::{PromptHead, SelKind, Selection};
@@ -51,10 +51,39 @@ pub struct SigilBadge {
     pub curse: bool,
 }
 
+/// The duel information screen's tabs (LB / RB).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogTab {
+    /// LP, piles, the human's sigils and the opponent's curses.
+    Info,
+    /// The duel log, turn by turn.
+    Log,
+}
+
+impl LogTab {
+    pub const ALL: [LogTab; 2] = [LogTab::Info, LogTab::Log];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            LogTab::Info => "Duel Information",
+            LogTab::Log => "Duel Log",
+        }
+    }
+}
+
+/// The duel information screen (Y), open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogView {
+    pub tab: LogTab,
+    /// The step picked in the log (turn, step); `None`: the latest.
+    pub at: Option<(usize, usize)>,
+}
+
 pub struct Battle {
     pub duel: Duel,
     ai: RuleAgent,
-    pub log: Vec<String>,
+    /// The duel log, turn by turn and step by step.
+    pub log: DuelLog,
     pub hover: Option<CardRef>,
     /// The card shown in the detail panel.
     pub detail: Option<CardId>,
@@ -62,7 +91,8 @@ pub struct Battle {
     pub detail_at: Option<CardRef>,
     pub menu: Option<Menu>,
     pub selection: Option<Selection>,
-    pub show_log: bool,
+    /// The duel information screen (Y) is open.
+    pub log_view: Option<LogView>,
     /// Bumped whenever the drawn scene changes.
     pub version: u64,
     /// Cards played from a hand since the scene last looked, for the
@@ -129,13 +159,13 @@ impl Battle {
         let mut b = Self {
             duel,
             ai,
-            log: Vec::new(),
+            log: DuelLog::default(),
             hover: None,
             detail: None,
             detail_at: None,
             menu: None,
             selection: None,
-            show_log: false,
+            log_view: None,
             version: 0,
             plays: Vec::new(),
             fx: Fx::new(lp),
@@ -162,18 +192,37 @@ impl Battle {
         };
         let players = b.duel.players.clone();
         b.fx.push_events(&events, &players, &players);
-        b.record(&events);
+        b.record_step(None, vec![Seg::Text("Duel start".into())], &events, &players);
         b
     }
 
     /// Rebuild a duel left mid-way: its log and reward stats as they were,
     /// with nothing replayed on screen.
     pub fn resume(db: duel_core::CardDb, saved: &SavedBattle, ai: RuleAgent) -> Result<Self, String> {
-        let (duel, events) = Duel::replay(db, &saved.record).map_err(|e| e.to_string())?;
-        let start_lp = saved.record.cfg.starting_lp.map_or(duel_core::state::STARTING_LP, |lp| lp[AI_SEAT]);
+        // Played again step by step, for the log.
+        let record = &saved.record;
+        let (duel, events) = Duel::new(db, record.decks.clone(), record.cfg.clone()).map_err(|e| e.to_string())?;
+        let start_lp = record.cfg.starting_lp.map_or(duel_core::state::STARTING_LP, |lp| lp[AI_SEAT]);
         let mut b = Self::new(duel, Vec::new(), ai, saved.opponent_name.clone());
         b.stats = DuelStats::new(start_lp);
-        b.record(&events);
+        let players = b.duel.players.clone();
+        b.record_step(None, vec![Seg::Text("Duel start".into())], &events, &players);
+        for step in &record.steps {
+            let before = b.duel.players.clone();
+            match step {
+                duel_core::engine::Step::Act(a) => {
+                    let actor = b.duel.prompt().player;
+                    let title = b.action_title(a);
+                    let events = b.duel.apply(a.clone()).map_err(|e| e.to_string())?;
+                    b.record_step(Some(actor), title, &events, &before);
+                }
+                &duel_core::engine::Step::FullChain { player, on } => b.duel.set_full_chain(player, on),
+                &duel_core::engine::Step::Surrender(player) => {
+                    let events = b.duel.surrender(player);
+                    b.record_step(Some(player), vec![Seg::Text("Surrender".into())], &events, &before);
+                }
+            }
+        }
         Ok(b)
     }
 
@@ -262,8 +311,10 @@ impl Battle {
     }
 
     pub fn apply(&mut self, a: Action) {
+        let actor = self.duel.prompt().player;
         if let Err(e) = self.apply_events(a) {
-            self.log.push(format!("engine error: {e}"));
+            let lp = [0, 1].map(|p| self.duel.players[p].lp);
+            self.log.error(Some(actor), e, self.duel.phase, lp);
         }
     }
 
@@ -281,6 +332,8 @@ impl Battle {
         let marks_before = self.field_marks();
         let (actor, why) = self.next_actor.take().unwrap_or((Actor::Human, None));
         let pending = self.recorder.as_ref().map(|r| r.before(&self.duel, &a, actor, why));
+        let mover = self.duel.prompt().player;
+        let title = self.action_title(&a);
         let result = match self.duel.apply(a) {
             Ok(events) => {
                 if let (Some(r), Some(p)) = (&mut self.recorder, pending) {
@@ -303,7 +356,7 @@ impl Battle {
                         to,
                     });
                 }
-                self.record(&events);
+                self.record_step(Some(mover), title, &events, &players_before);
                 Ok(events)
             }
             Err(e) => Err(e.to_string()),
@@ -519,7 +572,7 @@ impl Battle {
             r.finish(&self.duel);
         }
         self.fx.push_events(&events, &players_before, &self.duel.players);
-        self.record(&events);
+        self.record_step(Some(HUMAN), vec![Seg::Text("Surrender".into())], &events, &players_before);
         self.menu = None;
         self.selection = None;
         self.phase_overlay = false;

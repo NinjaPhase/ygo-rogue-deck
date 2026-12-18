@@ -240,7 +240,11 @@ fn solemn_relic_negates_the_opponents_first_activation_once() {
     // Player 1 holds it: player 0's first Ookazi is negated, not the second.
     let mut d = duel([&[], &["solemn_relic"]], &[OOKAZI, OOKAZI]);
     let ev = cast(&mut d, OOKAZI);
-    assert!(ev.iter().any(|e| matches!(e, Event::Negated { card, .. } if *card == OOKAZI)));
+    let relic = d.players[1].sigils[0];
+    assert!(
+        ev.iter().any(|e| matches!(e, Event::Negated { card, by: Some(by), .. } if *card == OOKAZI && *by == relic)),
+        "negated by the sigil: {ev:?}"
+    );
     assert_eq!(d.players[1].lp, 8000);
     assert_eq!(d.players[0].graveyard, vec![OOKAZI]);
     assert!(d.players[0].spell_traps.iter().all(|s| s.is_none()));
