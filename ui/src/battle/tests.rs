@@ -316,12 +316,29 @@ fn playing_from_hand_records_where_the_card_landed() {
 }
 
 #[test]
+fn a_late_duel_loop_is_a_stall_but_a_pause_is_not() {
+    use std::time::Duration;
+    let mut b = battle(6);
+    b.clock(Duration::ZERO, false);
+    std::thread::sleep(Duration::from_millis(30));
+    b.clock(Duration::ZERO, false);
+    assert!(b.stall >= Duration::from_millis(30));
+    let mut b = battle(6);
+    b.clock(Duration::ZERO, false);
+    b.clock(Duration::ZERO, true);
+    std::thread::sleep(Duration::from_millis(30));
+    b.clock(Duration::ZERO, false);
+    assert!(b.stall < Duration::from_millis(30), "the pause isn't counted: {:?}", b.stall);
+}
+
+#[test]
 fn the_duel_log_has_who_chose_each_step_and_why() {
     use duel_core::log;
     let mut b = battle(6);
     let seats = [log::Seat::human("You"), log::Seat::ai("Opponent", "basic.json", "{}")];
     let header = log::Header::new(&b.duel, log::new_id(), "player".into(), "story", seats);
     b.start_log(Recorder::in_memory(header));
+    b.clock(std::time::Duration::from_millis(250), false);
     b.tick(); // Draw -> Standby: the game moves on by itself
     b.tick();
     assert_eq!(b.duel.phase, Phase::Main1);
@@ -342,6 +359,11 @@ fn the_duel_log_has_who_chose_each_step_and_why() {
     assert!(steps.iter().any(|s| s.actor == Actor::Human));
     let ai: Vec<_> = steps.iter().filter(|s| s.actor == Actor::Ai).collect();
     assert!(!ai.is_empty() && ai.iter().all(|s| s.decision.is_some()), "AI steps carry their reasons");
+    // Every step has when it happened and where the time went; only the
+    // AI's say how long it thought.
+    assert!(steps.iter().all(|s| s.at.as_deref().is_some_and(|t| t.ends_with('Z')) && s.timing.is_some()));
+    assert!(ai.iter().all(|s| s.timing.unwrap().think_ms.is_some()));
+    assert!(steps.iter().filter(|s| s.actor != Actor::Ai).all(|s| s.timing.unwrap().think_ms.is_none()));
     let Some(log::Line::Result(r)) = lines.last() else { panic!("no result line") };
     assert_eq!((r.winner, r.reason.as_str()), (Some(AI_SEAT), "Surrender"));
     assert_eq!(b.saved().duel_id.as_deref(), Some(b.recorder.as_ref().unwrap().duel_id()));

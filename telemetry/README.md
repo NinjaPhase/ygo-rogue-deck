@@ -38,6 +38,7 @@ Make each with `openssl rand -hex 32`.
 | `GET /v1/duels/{id}` | read | One log as JSONL. |
 | `GET /v1/players/{player_id}` | read | That player's totals and recent duels. |
 | `GET /v1/stats?<same filters>` | read | Totals across the matching logs (up to 500): results, AI rule use, fallbacks, opponents. |
+| `GET /v1/slowdowns?opponent=&mode=&since=&duels=500&limit=50&think_ms=&apply_ms=&log_ms=&stall_ms=&wall_ms=` | read | Where the game held things up, across the matching duels: hotspots (alike slow steps grouped, worst first) and the slowest steps. It names no player or duel, has no decks or hands, and gives times to the hour. Thresholds default to 1000 / 250 / 250 / 1000 / 5000 ms. See `duel_core::log::Slowdowns`. |
 | `GET /`, `GET /duel/{id}` | none | The viewer page. It holds no data. |
 | `GET /healthz` | none | Returns `ok`. |
 

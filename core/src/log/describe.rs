@@ -1,5 +1,7 @@
 //! Readable actions and events (card names instead of ids).
 
+use std::collections::HashMap;
+
 use serde_json::{Map, Value};
 
 use crate::engine::{Link, PromptKind, WindowCause};
@@ -36,6 +38,19 @@ pub fn describe_ref(duel: &Duel, r: CardRef) -> String {
 /// An action as the prompted player would do it, e.g.
 /// `activate Dark Hole (p0 hand 1)`.
 pub fn describe_action(duel: &Duel, a: &Action) -> String {
+    describe_with(duel, a, &mut None)
+}
+
+/// [`describe_action`] for each of `actions`. The declaration labels are
+/// listed once for all of them: a card name to declare (Great Phantom
+/// Thief) has thousands, and listing them per action took seconds.
+pub fn describe_actions<'a>(duel: &Duel, actions: impl IntoIterator<Item = &'a Action>) -> Vec<String> {
+    let mut labels = None;
+    actions.into_iter().map(|a| describe_with(duel, a, &mut labels)).collect()
+}
+
+/// `labels`: the declaration labels by value, filled on first need.
+fn describe_with(duel: &Duel, a: &Action, labels: &mut Option<HashMap<u32, String>>) -> String {
     let p = duel.prompt().player;
     let hand = |i: usize| {
         duel.players[p].hand.get(i).map(|&id| name(duel, id)).unwrap_or_else(|| format!("hand {i}"))
@@ -84,8 +99,8 @@ pub fn describe_action(duel: &Duel, a: &Action) -> String {
         Action::Retry { again } => if *again { "toss again" } else { "keep the toss" }.into(),
         Action::ChooseToss { face } => format!("choose {face}"),
         Action::Declare { value } => {
-            let label = duel.declare_options().into_iter().find(|(v, _)| v == value).map(|(_, l)| l);
-            format!("declare {}", label.unwrap_or_else(|| value.to_string()))
+            let labels = labels.get_or_insert_with(|| duel.declare_options().into_iter().collect());
+            format!("declare {}", labels.get(value).cloned().unwrap_or_else(|| value.to_string()))
         }
         Action::Pick { card } => format!("pick {}", describe_ref(duel, *card)),
     }

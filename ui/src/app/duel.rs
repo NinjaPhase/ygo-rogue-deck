@@ -302,6 +302,7 @@ impl AppView {
                 let running = this
                     .update(cx, |view, cx| {
                         let running = view.battle_mut().map(|b| {
+                            b.clock(crate::settings::scaled(TICK), b.pause.is_some());
                             // Paused: the duel waits (but keeps the loop).
                             if b.pause.is_some() {
                                 return (true, false);

@@ -217,3 +217,31 @@ async fn sending_and_tokens_are_rate_limited() {
     assert_eq!(call(&app, post(Some(&t), text.clone().into_bytes(), false)).await.0, StatusCode::CREATED);
     assert_eq!(call(&app, post(Some(&t), text.into_bytes(), false)).await.0, StatusCode::TOO_MANY_REQUESTS);
 }
+
+#[tokio::test]
+async fn slowdowns_are_reported_without_whose_duels() {
+    let app = server();
+    let (id, text) = sample(7, P1, "Rex Raptor");
+    let (s, body) = call(&app, post(Some(READ), text.into_bytes(), false)).await;
+    assert_eq!(s, StatusCode::CREATED, "{body}");
+    let app_token = app_token_for(&app, P1).await;
+    let (s, _) = call(&app, get("/v1/slowdowns", Some(&app_token))).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    // Every step counts as slow at 0 ms.
+    let (s, body) = call(&app, get("/v1/slowdowns?think_ms=0&apply_ms=0&log_ms=0&limit=5", Some(READ))).await;
+    assert_eq!(s, StatusCode::OK, "{body}");
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["duels"], 1);
+    assert!(v["timed_steps"].as_u64().unwrap() > 0, "{body}");
+    assert_eq!(v["timed_steps"], v["steps"]);
+    assert_eq!(v["slowest"].as_array().unwrap().len(), 5);
+    assert!(!v["hotspots"].as_array().unwrap().is_empty());
+    let step = &v["slowest"][0];
+    assert_eq!(step["opponent"], "Rex Raptor");
+    assert!(step["hour"].as_str().unwrap().ends_with('Z'), "{step}");
+    assert!(!body.contains(P1) && !body.contains(&id), "the report names no player or duel");
+    // At the default thresholds a quick self-play duel has none.
+    let (_, body) = call(&app, get("/v1/slowdowns", Some(READ))).await;
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert!(v["slowest"].as_array().unwrap().iter().all(|s| s["kind"] != "wall"), "{body}");
+}
