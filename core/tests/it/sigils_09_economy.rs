@@ -566,7 +566,7 @@ fn broken_limiter_lifts_the_three_copy_limit() {
     assert_eq!(s.in_deck(card), 5);
     let filler: Vec<CardId> = all(&db).filter(|c| c.is_monster() && !c.is_extra_deck() && c.id != card).take(20).map(|c| c.id).collect();
     s.deck.extend(filler);
-    assert_eq!(s.deck_problem(), None);
+    assert_eq!(s.deck_problem(&db), None);
     // Story Mode keeps its limit.
     let story = SaveData::new(Mode::Story, 0, StartKind::Scratch, &db, None, 5);
     assert_eq!(story.copy_limit(), Some(MAX_COPIES));

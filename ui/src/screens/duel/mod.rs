@@ -59,7 +59,7 @@ impl AppView {
         let result = self.result_layer(b, window, cx);
         let phases = phases::phase_overlay(b, w, h, &self.paths.glyphs, cx);
         let surrender = menus::surrender_modal(b, cx);
-        let pick_modal = prompt::pick_modal(&ask, cx);
+        let pick_modal = prompt::pick_modal(&ask, cx).or_else(|| prompt::optional_modal(&ask, cx));
         // A modal dims the whole screen but the card info panel, drawn over
         // the dim (it shows the card pointed at in the modal).
         let choice_open = b.selection.is_none()

@@ -261,6 +261,8 @@ pub struct Target {
     row: Option<&'static str>,
     /// The mouse moving onto it runs `focus` too.
     hover_focus: bool,
+    /// The mouse only: the controller never highlights it.
+    mouse_only: bool,
 }
 
 impl Target {
@@ -274,7 +276,15 @@ impl Target {
             group: None,
             row: None,
             hover_focus: false,
+            mouse_only: false,
         }
+    }
+
+    /// Reachable by the mouse only: the controller's highlight never lands
+    /// on it (a Cancel that B already does).
+    pub fn mouse_only(mut self) -> Self {
+        self.mouse_only = true;
+        self
     }
 
     /// Run `on_focus` when the mouse moves onto it as well, for a screen
@@ -339,6 +349,9 @@ impl Target {
         let nav = cx.global::<PadNav>();
         let bounds = Rc::new(Cell::new(None));
         let focused = nav.is_focused(&self.key);
+        if self.mouse_only {
+            return (false, bounds);
+        }
         nav.push(Entry {
             key: self.key,
             layer: self.layer,
@@ -607,7 +620,7 @@ pub fn menu_item(
     item(target, MENU_W, MENU_H, content, disabled, cx, on)
 }
 
-/// A big menu entry: an icon in a socket, a label and a line under it.
+/// A big menu entry: an icon, a label and a line under it.
 pub fn menu_entry(
     target: Target,
     icon: &'static str,
@@ -636,9 +649,6 @@ pub fn menu_entry(
                 .flex()
                 .items_center()
                 .justify_center()
-                .border_1()
-                .border_color(theme::mix(theme::cya(0.35), dark.opacity(0.4), lt))
-                .bg(theme::mix(theme::cya(0.1), dark.opacity(0.12), lt))
                 .text_color(theme::mix(theme::cy(), dark, lt))
                 .child(cy::ico(icon, 22.0)),
         )

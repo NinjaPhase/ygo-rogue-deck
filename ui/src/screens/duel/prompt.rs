@@ -80,11 +80,38 @@ pub(super) fn pick_modal(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
     ))
 }
 
+/// An optional choice's question ("Would you like to Set a Spell/Trap
+/// card?") before its cards are picked: a modal that holds the controller
+/// until it is answered, No and Yes (the controller starts on it).
+pub(super) fn optional_modal(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
+    let b = ask.b;
+    let question = b.optional_ask()?;
+    let sel = b.selection.as_ref()?;
+    let id = sel.source.and_then(|s| b.duel.card_at(s));
+    let name = id.map(|id| b.card_name(id)).unwrap_or_default();
+    let strip = Strip::new(ask, id, "Effect", split_head(&name, &question));
+    let no = ask::button(ask, "optional-no", "No", false, Some(PadButton::B), Some(180.0), |t| t.layer(2), cx, |this, _, _| {
+        if let Some(b) = this.battle_mut() {
+            b.answer_optional(false);
+        }
+    });
+    let yes = ask::button(ask, "optional-yes", "Yes", true, Some(PadButton::A), Some(190.0), |t| t.layer(2).primary(), cx, |this, _, _| {
+        if let Some(b) = this.battle_mut() {
+            b.answer_optional(true);
+        }
+    });
+    Some(ask::modal(560.0, v_flex().gap(px(14.0)).child(ask::modal_head(ask::strip(strip, 62.0, 18.0))).children(ask::footer(vec![no, yes], false))))
+}
+
 /// The selection in progress (unless `list_open`: the card list asks it)
 /// as a banner, or a response window.
 pub(super) fn prompt_layer(ask: &Ask, list_open: bool, scroll: &ScrollHandle, cx: &mut Context<AppView>) -> Option<Div> {
     let b = ask.b;
     if b.selection.is_some() {
+        // An optional choice's question: its modal asks instead.
+        if b.optional_ask().is_some() {
+            return None;
+        }
         return (!list_open).then(|| selection_banner(ask, cx)).flatten();
     }
     let wp = b.window_prompt()?;
@@ -116,7 +143,8 @@ fn selection_banner(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
         }));
     }
     if !sel.forced {
-        buttons.push(ask::button(ask, "cancel-sel", "Cancel", false, Some(PadButton::B), Some(180.0), |t| t, cx, |this, _, _| {
+        // B cancels: the controller's highlight stays on the cards.
+        buttons.push(ask::button(ask, "cancel-sel", "Cancel", false, Some(PadButton::B), Some(180.0), |t| t.mouse_only(), cx, |this, _, _| {
             if let Some(b) = this.battle_mut() {
                 b.cancel();
             }

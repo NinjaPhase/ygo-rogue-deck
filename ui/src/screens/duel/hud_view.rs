@@ -28,9 +28,10 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
     });
     let effect = b.fx.current(now).and_then(|(kind, t)| match kind {
         CueKind::Banner(text) => Some(HudEffect::Banner { text: text.clone(), t }),
-        CueKind::Showcase { card, style, .. } => Some(HudEffect::Showcase {
+        CueKind::Showcase { card, style, token_from, .. } => Some(HudEffect::Showcase {
             card: *card,
             style: *style,
+            token_from: *token_from,
             t,
             face: show_face(b, *card),
         }),
@@ -56,8 +57,15 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         enabled: Vec::new(),
         hover: None,
         pad_focus: None,
-        labels: b.monster_stats(),
-        badges: badges(b, now),
+        // Not over a summoned monster still being shown (it lands after).
+        labels: {
+            let pending = b.fx.summon_pending();
+            b.monster_stats().into_iter().filter(|l| !pending.contains(&l.r)).collect()
+        },
+        badges: {
+            let pending = b.fx.summon_pending();
+            badges(b, now).into_iter().filter(|c| !pending.contains(&c.r)).collect()
+        },
         effect,
     }
 }
@@ -68,6 +76,7 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
         ghosts: b.fx.ghosts(),
         grave_pending: [0, 1].map(|p| b.fx.grave_pending(p)),
         draw_pending: [0, 1].map(|p| b.fx.draw_pending(p)),
+        summon_pending: b.fx.summon_pending(),
         time: b.fx.elapsed(now),
         ..Default::default()
     };

@@ -480,7 +480,7 @@ fn copycat_duels_with_the_opponents_deck() {
     }
     theirs.push(COPYCAT);
     assert_eq!(main, theirs);
-    assert_eq!(s.deck_problem(), None, "its own Deck doesn't matter");
+    assert_eq!(s.deck_problem(&db), None, "its own Deck doesn't matter");
 }
 
 #[test]

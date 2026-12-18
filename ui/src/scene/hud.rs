@@ -253,7 +253,8 @@ pub enum HudEffect {
     Banner { text: String, t: f32 },
     /// A card shown big; `face`: a sigil or curse, drawn as its own face
     /// (it has no card picture).
-    Showcase { card: CardId, style: ShowStyle, t: f32, face: Option<ShowFace> },
+    /// `token_from`: a Token's summoner (`FieldCard::token_from`), for its artwork.
+    Showcase { card: CardId, style: ShowStyle, token_from: Option<(CardId, u8)>, t: f32, face: Option<ShowFace> },
     Lp { player: PlayerId, delta: i32, t: f32 },
     /// Coins flipping onto `results` (see [`crate::fx::CueKind::Coin`]).
     Coin { results: Vec<bool>, t: f32 },
@@ -1110,7 +1111,7 @@ mod tests {
     }
 
     fn showcase(style: ShowStyle, t: f32, font: &mut Font) -> Vec<(TexId, f32, f32)> {
-        let hud = hud_with(HudEffect::Showcase { card: 1, style, t, face: None });
+        let hud = hud_with(HudEffect::Showcase { card: 1, token_from: None, style, t, face: None });
         let (card, disc) = (TexId::fake(50), TexId::fake(51));
         build(&hud, 1280.0, 800.0, 1.0, font, Some(card), &fx_tex())
             .into_iter()
@@ -1144,7 +1145,7 @@ mod tests {
         let Ok(mut font) = Font::load() else { return };
         let (icon, disc) = (TexId::fake(50), TexId::fake(51));
         let shown = |f: ShowFace, art: Option<TexId>, font: &mut Font| {
-            let hud = hud_with(HudEffect::Showcase { card: 1, style: ShowStyle::Activate, t: 0.6, face: Some(f) });
+            let hud = hud_with(HudEffect::Showcase { card: 1, token_from: None, style: ShowStyle::Activate, t: 0.6, face: Some(f) });
             build(&hud, 1280.0, 800.0, 1.0, font, art, &fx_tex())
         };
         let uses = |items: &[DrawItem], t: TexId| items.iter().filter(|i| matches!(i, DrawItem::Screen { tex: Some(x), .. } if *x == t)).count();
@@ -1161,7 +1162,7 @@ mod tests {
         assert!(curse.len() > 40);
 
         // Nothing to show: no card picture and no face.
-        let hud = hud_with(HudEffect::Showcase { card: 1, style: ShowStyle::Activate, t: 0.6, face: None });
+        let hud = hud_with(HudEffect::Showcase { card: 1, token_from: None, style: ShowStyle::Activate, t: 0.6, face: None });
         assert_eq!(uses(&build(&hud, 1280.0, 800.0, 1.0, &mut font, None, &fx_tex()), disc), 0);
     }
 

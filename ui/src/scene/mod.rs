@@ -105,6 +105,9 @@ pub struct FxView {
     /// Per player, drawn cards still on their way out of the Deck, as
     /// `(card, nth)`: left out of the hand until they start flying.
     pub draw_pending: [Vec<(CardId, usize)>; 2],
+    /// Monster zones whose Special Summon is still being shown: left empty
+    /// until it has played (it lands after).
+    pub summon_pending: Vec<CardRef>,
     /// Seconds into the current effect (animates the arrow and glow).
     pub time: f32,
     /// Cards whose counters or timers are changing, 0..1 through it: each
@@ -451,9 +454,12 @@ impl Builder<'_> {
             }
             for z in 0..MONSTER_ZONES {
                 let Some(m) = &pl.monsters[z] else { continue };
+                let r = CardRef::monster(p, z);
+                if view.fx.summon_pending.contains(&r) {
+                    continue;
+                }
                 let defense = !m.position.is_attack();
                 let face_down = !m.position.is_face_up();
-                let r = CardRef::monster(p, z);
                 let place = layout::field_placement(p, layout::monster_zone(p, z), defense, face_down, 0.0);
                 let face = t.card_on_field(m.card, m.token_from);
                 let quad = self.card(AnimKey::Field(r, m.card), place, face, cover);
@@ -779,7 +785,7 @@ impl Renderer {
             let showcase = match &hud.effect {
                 // A sigil's or curse's face: its icon, if it has one.
                 Some(HudEffect::Showcase { face: Some(f), .. }) => f.icon.as_deref().and_then(|p| self.textures.file(p, &mut self.gpu)),
-                Some(HudEffect::Showcase { card, .. }) => Some(self.textures.full(*card, &mut self.gpu)),
+                Some(HudEffect::Showcase { card, token_from, .. }) => Some(self.textures.full_on_field(*card, *token_from, &mut self.gpu)),
                 _ => None,
             };
             let s = view.scale.max(0.1);
@@ -1425,6 +1431,7 @@ mod tests {
             turn: duel.turn,
             over: false,
             shadow: face.as_ref().is_some_and(|f| f.curse),
+            clock: 0.0,
             phase: duel_core::Phase::Main1,
             enabled: vec![hud::HudButton::Phase(duel_core::Phase::Battle), hud::HudButton::Phase(duel_core::Phase::End)],
             hover: Some(hud::HudButton::Phase(duel_core::Phase::Battle)),
@@ -1436,6 +1443,7 @@ mod tests {
             badges: vec![],
             effect: Some(HudEffect::Showcase {
                 card: duel.players[HUMAN].hand[0],
+                token_from: None,
                 style: crate::fx::ShowStyle::Activate,
                 t: 0.6,
                 face,

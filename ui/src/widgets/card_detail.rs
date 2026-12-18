@@ -98,11 +98,6 @@ fn icon(rel: &str, size: f32) -> Option<Img> {
     card_icons::icon(rel, size)
 }
 
-/// Stars, Attribute and Type (a monster), or "SPELL · QUICK-PLAY", each
-/// with its icon.
-pub fn meta_line(c: &CardData) -> Div {
-    meta_line_sized(c, 13.0, 16.0, 14.0, false)
-}
 
 /// A monster's kind word: Fusion, Ritual, Toon, Spirit, Union, Flip,
 /// Effect or Normal.

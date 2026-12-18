@@ -28,11 +28,15 @@ const SIGIL_W: f32 = 300.0;
 const SIGIL_H: f32 = 300.0;
 const PICK_ICON: f32 = 56.0;
 /// Card Picker: the set list, the cards' width, the shown card's panel.
-const SETS_W: f32 = 300.0;
-const PICK_CARD_W: f32 = 92.0;
-const PICK_COLS: usize = 8;
-const PICK_GAP: f32 = 10.0;
-const SHOWN_W: f32 = 250.0;
+const SETS_W: f32 = 210.0;
+const PICK_CARD_W: f32 = 76.0;
+const PICK_COLS: usize = 6;
+const PICK_GAP: f32 = 8.0;
+/// Lucky Loot's picked card.
+const SHOWN_W: f32 = 180.0;
+/// Card Picker's card info pane (left) and its picture.
+const INFO_W: f32 = 260.0;
+const INFO_ART_W: f32 = 104.0;
 /// The most cards a search shows.
 const SEARCH_MAX: usize = 120;
 /// A word option (archetype, Type): this big; this many to a row.
@@ -107,6 +111,65 @@ pub(crate) fn type_key(this: &mut AppView, key: &str) -> bool {
 fn clear_pick(state: &mut RogueState) {
     state.pick_search.clear();
     state.pick_card = None;
+    state.pick_confirm = None;
+}
+
+/// Whether Card Picker's choice is on screen.
+pub(crate) fn picking_card(this: &AppView) -> bool {
+    this.save.as_ref().and_then(|s| s.rogue.as_ref()).and_then(|r| r.pending_choice()).is_some_and(|p| p.kind == ChoiceKind::Card)
+}
+
+/// Card Picker's info pane shows `id` (pointed at or highlighted).
+fn show_pick(this: &mut AppView, id: CardId) {
+    if let Some((state, _)) = this.rogue_mut()
+        && state.pick_card != Some(id)
+    {
+        state.pick_card = Some(id);
+        state.pick_since = Some(std::time::Instant::now());
+        state.pick_name.set_offset(point(px(0.0), px(0.0)));
+        state.pick_text.set_offset(point(px(0.0), px(0.0)));
+    }
+}
+
+/// Card Picker: "Are you sure?" over the screen for the card clicked:
+/// Yes adds it to the card pool, No (or B, or a click outside) goes back.
+pub(crate) fn confirm_modal(state: &RogueState, db: &CardDb, dirs: &Paths, cx: &mut Context<AppView>) -> Option<Stateful<Div>> {
+    let id = state.pick_confirm?;
+    let c = db.get(id)?;
+    let no = nav::button(Target::new("pick-no").layer(1), Btn::new("pick-no").label("No"), false, cx, |this, _, _| {
+        if let Some((s, _)) = this.rogue_mut() {
+            s.pick_confirm = None;
+        }
+    });
+    let yes = nav::button(Target::new("pick-yes").layer(1).primary(), Btn::new("pick-yes").primary().icon("add").label("Yes"), false, cx, move |this, _, _| {
+        pick_card(this, id)
+    });
+    let body = v_flex()
+        .size_full()
+        .p(px(24.0))
+        .gap(px(16.0))
+        .child(cy::title("Are you sure?", 24.0))
+        .child(
+            h_flex()
+                .gap(px(16.0))
+                .items_center()
+                .child(card_detail::framed(card_path(&dirs.img, id), 96.0))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap_1()
+                        .child(cy::bold(17.0).child(c.name.clone()))
+                        .child(div().text_sm().text_color(theme::muted()).child("is added to your card pool.")),
+                ),
+        )
+        .child(div().flex_1())
+        .child(h_flex().gap_3().justify_end().child(no).child(yes));
+    Some(crate::widgets::modal::modal_shell("pick-confirm", 480.0, 300.0, 18.0, body, cx, |this, _, _| {
+        if let Some((s, _)) = this.rogue_mut() {
+            s.pick_confirm = None;
+        }
+    }))
 }
 
 /// Take sigil `id` from Relic Picker's offer.
@@ -458,16 +521,16 @@ fn card_picker(state: &RogueState, db: &CardDb, dirs: &Paths, cx: &mut Context<A
             let row = h_flex()
                 .id(("pick-set", i))
                 .w_full()
-                .h(px(34.0))
+                .h(px(32.0))
                 .px_3()
                 .gap_2()
                 .items_center()
                 .cursor_pointer()
                 .border_l_2()
-                .border_color(if on { theme::cy() } else { theme::cya(0.25) })
-                .bg(theme::cya(if on { 0.16 } else { 0.04 }))
+                .border_color(if on { theme::cy() } else { transparent_black() })
+                .when(on, |d| d.bg(theme::cya(0.16)))
                 .hover(|d| d.border_color(theme::cy()))
-                .child(div().flex_none().w(px(56.0)).font_family(theme::MONO).text_xs().text_color(theme::muted()).child(s.code.clone()))
+                .child(div().flex_none().w(px(50.0)).font_family(theme::MONO).text_xs().text_color(theme::muted()).child(s.code.clone()))
                 .child(div().flex_1().min_w_0().text_sm().truncate().text_color(if on { theme::cy() } else { theme::fg() }).child(s.name.clone()));
             let code = s.code.clone();
             let on: Action = Box::new(move |this: &mut AppView, _: &mut Window, _: &mut Context<AppView>| {
@@ -485,14 +548,29 @@ fn card_picker(state: &RogueState, db: &CardDb, dirs: &Paths, cx: &mut Context<A
         .h_full()
         .gap_2()
         .child(h_flex().gap_2().items_center().child(cy::ico("inventory_2", 16.0).text_color(theme::cy())).child(cy::label("Sets")))
+        // In a dimmed box, one after another, its scroll rail beside them.
         .child(
-            div()
-                .id("pick-sets")
+            h_flex()
                 .flex_1()
                 .min_h_0()
-                .overflow_y_scroll()
-                .track_scroll(&state.sets_scroll)
-                .child(v_flex().gap_1().pr_2().children(set_rows)),
+                .w_full()
+                .items_stretch()
+                .gap(px(4.0))
+                .p(px(4.0))
+                .bg(theme::ca(0x000000, 0.55))
+                .border_1()
+                .border_color(theme::cya(0.14))
+                .child(
+                    div()
+                        .id("pick-sets")
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .overflow_y_scroll()
+                        .track_scroll(&state.sets_scroll)
+                        .child(v_flex().children(set_rows)),
+                )
+                .child(card_detail::scroll_rail(&state.sets_scroll)),
         );
 
     let img_dir = &dirs.img;
@@ -501,29 +579,31 @@ fn card_picker(state: &RogueState, db: &CardDb, dirs: &Paths, cx: &mut Context<A
         .iter()
         .enumerate()
         .map(|(i, &(id, art))| {
-            let picked = state.pick_card == Some(id);
-            let tile = card_tile(("pick-card", i), card_art_path(img_dir, id, art), PICK_CARD_W, None, picked, false);
+            let shown = state.pick_card == Some(id);
+            let tile = card_tile(("pick-card", i), card_art_path(img_dir, id, art), PICK_CARD_W, None, shown, false);
+            // A click (A): "Are you sure?".
             let on: Action = Box::new(move |this: &mut AppView, _: &mut Window, _: &mut Context<AppView>| {
+                show_pick(this, id);
                 if let Some((state, _)) = this.rogue_mut() {
-                    state.pick_card = Some(id);
+                    state.pick_confirm = Some(id);
                 }
             });
-            nav::tile(Target::new(("pick-card", i)).group("pick-cards").scroll(&state.cards_scroll).primary_if(i == 0 && searching), tile, cx, Some(on))
+            let target = Target::new(("pick-card", i))
+                .group("pick-cards")
+                .scroll(&state.cards_scroll)
+                .primary_if(i == 0 && searching)
+                .focus_on_hover()
+                .on_focus(move |this, _, _| show_pick(this, id));
+            nav::tile(target, tile, cx, Some(on))
         })
         .collect();
     let grid_w = PICK_COLS as f32 * (PICK_CARD_W + PICK_GAP);
-    let what = if searching {
-        if n >= SEARCH_MAX { format!("First {SEARCH_MAX} cards found") } else { format!("{n} card{} found", if n == 1 { "" } else { "s" }) }
-    } else {
-        set.map_or_else(String::new, |s| format!("{} · {n} cards", s.name))
-    };
     let middle = v_flex()
         .flex_none()
         .w(px(grid_w + 30.0))
         .h_full()
         .gap_2()
         .child(search_line(state, "Type a card's name to search every card"))
-        .child(cy::kicker(what))
         .child(
             div()
                 .id("pick-cards")
@@ -535,43 +615,21 @@ fn card_picker(state: &RogueState, db: &CardDb, dirs: &Paths, cx: &mut Context<A
                 .when(n == 0, |d| d.child(div().text_sm().text_color(theme::muted()).child("No card matches."))),
         );
 
-    let shown = state.pick_card.and_then(|id| db.get(id));
-    let side = cy::panel(v_flex())
-        .flex_none()
-        .w(px(SHOWN_W + 32.0))
-        .gap_3()
-        .items_center()
-        .child(match state.pick_card {
-            Some(id) => card_detail::card_image(card_path(img_dir, id), SHOWN_W).into_any_element(),
-            None => div()
-                .w(px(SHOWN_W))
-                .h(px(SHOWN_W * card_detail::CARD_RATIO))
-                .flex()
-                .items_center()
-                .justify_center()
-                .border_1()
-                .border_color(theme::cya(0.2))
-                .text_sm()
-                .text_color(theme::muted())
-                .child("Pick a card")
-                .into_any_element(),
-        })
-        .child(cy::bold(15.0).w_full().text_center().child(shown.map_or_else(|| "\u{2014}".to_string(), |c| c.name.clone())))
-        .child({
-            let id = state.pick_card;
-            nav::button(
-                Target::new("pick-card-take").priority(2),
-                Btn::new("pick-card-take").primary().icon("add").label("Add to card pool"),
-                id.is_none(),
-                cx,
-                move |this, _, _| {
-                    if let Some(id) = id {
-                        pick_card(this, id)
-                    }
-                },
-            )
-        });
-    h_flex().flex_1().min_h_0().w_full().gap(px(18.0)).items_start().child(set_list).child(middle).child(side)
+    // The left: the card pointed at, as the Trunk's card panel.
+    let info = cy::panel(v_flex()).flex_none().w(px(INFO_W)).h_full().gap(px(10.0)).child(match state.pick_card.and_then(|id| Some((id, db.get(id)?))) {
+        Some((id, c)) => {
+            let name = c.name.clone();
+            v_flex()
+                .size_full()
+                .gap(px(10.0))
+                .child(div().w_full().min_w_0().flex_none().child(crate::widgets::marquee::marquee("pick-info-name", &state.pick_name, state.pick_since, move || cy::title(&name, 18.0))))
+                .child(h_flex().flex_none().gap(px(12.0)).items_start().child(card_detail::framed(card_path(img_dir, id), INFO_ART_W)).child(crate::widgets::card_info::stats_beside(c, None)))
+                .child(card_detail::text_box("pick-info-text", c.text.clone(), theme::fg(), 13.0, &state.pick_text))
+                .into_any_element()
+        }
+        None => div().size_full().flex().items_center().justify_center().text_sm().text_color(theme::muted()).child("Point at a card").into_any_element(),
+    });
+    h_flex().flex_1().min_h_0().w_full().gap(px(18.0)).items_start().child(info).child(set_list).child(middle)
 }
 
 /// Lucky Loot: the beaten opponent's Deck, one card of each, and the card

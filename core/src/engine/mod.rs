@@ -751,6 +751,7 @@ impl Duel {
                 max: Some(MONSTER_ZONES + HAND_LIMIT * 2 + self.players[source.player].graveyard.len()),
                 ordered: false,
                 prompt: "Choose monsters to tribute (their Levels must add up to its Level)".into(),
+                ask: String::new(),
                 count_level_of: None,
                 level_plus: None,
                 level_sum_of: None,

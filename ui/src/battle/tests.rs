@@ -430,7 +430,7 @@ fn a_response_window_asks_yes_or_no_and_yes_is_the_default() {
 }
 
 #[test]
-fn yes_then_a_card_activates_it_and_picks_its_targets() {
+fn yes_then_a_card_activates_it_on_its_one_target() {
     let mut b = battle(1);
     bare(&mut b, &[]);
     set(&mut b, HUMAN, 0, MST);
@@ -451,12 +451,9 @@ fn yes_then_a_card_activates_it_and_picks_its_targets() {
     b.run(w.options[0].1.clone());
     let mst = CardRef::spell_trap(HUMAN, 0);
     assert_eq!(b.selectable(), vec![mst]);
-    // The card, then its target.
+    // The card: its one target is taken at once (nothing to choose).
     b.click(Some(mst));
-    assert_eq!(b.selection.as_ref().map(|s| s.kind.clone()), Some(SelKind::Target));
-    let target = CardRef::spell_trap(AI_SEAT, 0);
-    assert!(b.selectable().contains(&target));
-    b.click(Some(target));
+    assert!(b.selection.is_none(), "one target: no target selection");
     drive(&mut b, |b| b.duel.chain().is_empty() && b.duel.phase == Phase::Standby && b.duel.prompt().player == HUMAN);
     assert!(b.duel.players[AI_SEAT].graveyard.contains(&TRAP_HOLE));
     assert!(b.duel.players[HUMAN].graveyard.contains(&MST));
@@ -482,8 +479,11 @@ fn an_optional_trigger_asks_the_same_question() {
     let chief = b.selectable();
     assert_eq!(chief.len(), 1);
     assert_eq!(b.duel.card_at(chief[0]), Some(CHIEF));
+    // One card in the GY to revive: activated on it at once.
     b.click(Some(chief[0]));
-    assert_eq!(b.selection.as_ref().map(|s| s.kind.clone()), Some(SelKind::Target));
+    assert!(b.selection.is_none(), "one target: no target selection");
+    drive(&mut b, |b| b.duel.chain().is_empty());
+    assert!(b.duel.players[HUMAN].monsters.iter().flatten().any(|m| m.card == SPY), "the Spy is revived");
 }
 
 #[test]

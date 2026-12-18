@@ -22,7 +22,8 @@ use super::{AppView, Screen};
 /// How often controller input is read into the UI.
 const PAD_POLL: Duration = Duration::from_millis(16);
 
-/// Holding Y this long on the trunk opens the list of sorts (a tap cycles).
+/// Holding Y this long on the trunk (or the shop's pack window) opens the
+/// list of sorts (a tap cycles).
 const HOLD: Duration = Duration::from_millis(400);
 
 impl AppView {
@@ -489,6 +490,17 @@ impl AppView {
                 } else if screens::rogue::choice::on_screen(self) {
                     // Nothing under a sigil's choice.
                 } else if let Some((r, _)) = self.rogue_mut()
+                    && r.in_shop
+                {
+                    // The shop: X checks the pack shown.
+                    if r.pack_view.is_none()
+                        && r.opening.is_none()
+                        && let Some(screens::rogue::ShopItem::Pack(i)) = r.hovered.clone()
+                    {
+                        screens::rogue::actions::open_pack_view(self, i);
+                        self.audio.play(Sfx::Button);
+                    }
+                } else if let Some((r, _)) = self.rogue_mut()
                     && r.guiding
                 {
                     match r.path_info {
@@ -545,7 +557,15 @@ impl AppView {
                 } else if let Some((r, _)) = self.rogue_mut()
                     && r.in_shop
                 {
-                    if r.opening.is_none() && r.fusion.is_none() {
+                    // The pack window: a tap of Y steps its sort, a hold
+                    // opens its list of sorts (no reroll under it).
+                    if r.pack_view.is_some() {
+                        if r.pack_sort_open {
+                            r.pack_sort_open = false;
+                        } else {
+                            self.hold_y(cx);
+                        }
+                    } else if r.opening.is_none() && r.fusion.is_none() {
                         screens::rogue::reroll(self);
                     }
                 } else if let Some((r, _)) = self.rogue_mut()
@@ -580,11 +600,17 @@ impl AppView {
             PadEvent::Release(PadButton::Y) => {
                 self._y_timer = None;
                 // Let go before the hold opened the list: a tap.
-                if self.y_hold.take() == Some(false)
-                    && let Some((t, _)) = self.trunk_mut()
-                {
-                    let side = t.sort_side();
-                    t.set_sort(side, t.sort_of(side).next());
+                if self.y_hold.take() == Some(false) {
+                    if let Some((t, _)) = self.trunk_mut() {
+                        let side = t.sort_side();
+                        t.set_sort(side, t.sort_of(side).next());
+                    } else if let Some((r, _)) = self.rogue_mut()
+                        && r.pack_view.is_some()
+                    {
+                        let next = r.pack_sort.next();
+                        screens::rogue::actions::set_pack_sort(self, next);
+                        self.audio.play(Sfx::Button);
+                    }
                 }
             }
             PadEvent::Release(button @ (PadButton::A | PadButton::B)) => {
@@ -712,21 +738,30 @@ impl AppView {
         cx.notify();
     }
 
-    /// Y went down on the trunk: a tap cycles the sort of the side the
-    /// highlight is on (on release), a hold opens its list of sorts.
+    /// Y went down on the trunk (or the shop's pack window): a tap cycles
+    /// the sort (on release; the trunk's of the side the highlight is on),
+    /// a hold opens the list of sorts.
     fn hold_y(&mut self, cx: &mut Context<Self>) {
         self.y_hold = Some(false);
         self._y_timer = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(HOLD).await;
             let _ = this.update(cx, |view, cx| {
-                if view.y_hold == Some(false)
-                    && let Some((t, _)) = view.trunk_mut()
-                {
+                if view.y_hold != Some(false) {
+                    return;
+                }
+                if let Some((t, _)) = view.trunk_mut() {
                     t.filter_bar = false;
                     t.popup = Some(Popup::Sort(t.sort_side()));
-                    view.y_hold = Some(true);
-                    cx.notify();
+                } else if let Some((r, _)) = view.rogue_mut()
+                    && r.pack_view.is_some()
+                {
+                    // The shop's pack window: its list of sorts.
+                    r.pack_sort_open = true;
+                } else {
+                    return;
                 }
+                view.y_hold = Some(true);
+                cx.notify();
             });
         }));
     }
@@ -793,6 +828,10 @@ impl AppView {
             Screen::Trunk(_) => self.leave_trunk(cx),
             Screen::Shop(_) => self.leave_shop(cx),
             Screen::Rogue(r) if r.checking => r.stop_check(),
+            // Card Picker's "Are you sure?": No.
+            Screen::Rogue(r) if r.pick_confirm.is_some() => r.pick_confirm = None,
+            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() && r.pack_sort_open => r.pack_sort_open = false,
+            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => crate::screens::rogue::actions::close_pack_view(self),
             Screen::Rogue(r) if r.in_shop && r.opening.is_none() => crate::screens::rogue::actions::leave_shop(self),
             // The sigil modal closes first, back on its card.
             Screen::Rogue(r) if r.guiding && r.deck_view.is_some() => {

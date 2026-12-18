@@ -7,6 +7,14 @@ Grouped by the set each card came in with; effects live in
 
 When one is fixed, delete its line.
 
+## Deck building
+
+- **Names always treated as another card's** (Harpie Lady 1/2/3 and Cyber
+  Harpie Lady as "Harpie Lady"; A Legendary Ocean and Forgotten Temple of
+  the Deep as "Umi"): the copy limit counts them under that name, so a deck
+  holds at most 3 cards named Harpie Lady across all of them. The official
+  rule, and EDOPro, count each by its printed name. `CardDb::name_key`.
+
 ## Flaming Eternity (FET)
 - Maji-Gire Panda and Firebird gain 500 per destroyed monster (EDOPro: once per batch of monsters destroyed at the same time).
 - A Feather of the Phoenix can't target the card discarded for its cost.

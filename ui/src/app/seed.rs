@@ -1,5 +1,5 @@
-//! `duel_ui seed <file.json>`: open the game straight into a Rogue duel set
-//! up by a seed file, to play through by hand (see `crate::seed` and
+//! `duel_ui seed <file.json>`: open the game straight into a Rogue duel (or
+//! the run's prep screen, `"screen": "prep"`) set up by a seed file, to play through by hand (see `crate::seed` and
 //! `docs/SEEDS.md`).
 //!
 //! The run (round, sigils, curses, opponent, deck) is a real one, and the
@@ -30,7 +30,16 @@ impl AppView {
             return cx.notify();
         }
         self.seeded = true;
-        self.start_battle(cx);
+        match seed.get("screen").and_then(Value::as_str) {
+            // The run's prep screen (build the deck, the shop, the next duel).
+            Some("prep") => self.show_hub(None, cx),
+            // The run's shop (from the prep screen, as its Shop button).
+            Some("shop") => {
+                self.show_hub(None, cx);
+                crate::screens::rogue::actions::enter_shop(self);
+            }
+            _ => self.start_battle(cx),
+        }
     }
 
     /// Make the save and run `seed` describes, and the board to lay out.
@@ -56,6 +65,14 @@ impl AppView {
             }
             _ => 0,
         };
+        let screen = seed.get("screen").and_then(Value::as_str).unwrap_or("duel");
+        // The shop opens once a duel is won.
+        if screen == "shop" && run.round == 0 {
+            if seed.get("round").is_some() {
+                return Err("screen \"shop\": round must be 1 or more (the shop opens after a win)".into());
+            }
+            run.round = 1;
+        }
         if let Some(level) = seed.get("challenge") {
             let level = level.as_u64().ok_or("challenge: a number")? as u8;
             run.set_challenge(&data, level, rng);
@@ -106,6 +123,62 @@ impl AppView {
         if let Some(list) = seed.get("extra") {
             save.extra = cards(&db, list, "extra")?;
         }
+        // Cards added to the trunk (on top of what the run started with).
+        if let Some(list) = seed.get("trunk") {
+            for id in cards(&db, list, "trunk")? {
+                *save.trunk.entry(id).or_insert(0) += 1;
+            }
+        }
+        if !["duel", "prep", "shop"].contains(&screen) {
+            return Err(format!("screen: \"duel\", \"prep\" or \"shop\", not {screen:?}"));
+        }
+        if screen != "duel" && seed.get("board").is_some() {
+            return Err("board: only for screen \"duel\"".into());
+        }
+        if let Some(c) = seed.get("coins") {
+            save.coins = c.as_u64().ok_or("coins: a number")? as u32;
+        }
+        // The shop's stock, rolled as after a win (no guidance).
+        if screen == "shop" && save.rogue.as_ref().is_some_and(|r| r.shop.is_none()) {
+            let offer = {
+                let aff = save.affinity(&db, &data).ok_or("no Rogue run")?;
+                let run = save.rogue.as_ref().ok_or("no Rogue run")?;
+                duel_core::rogue::ShopOffer::roll_guided(&db, &data, None, &aff.at_shop(run.round, &run.sigil_skips), true, rng)
+            };
+            if let Some(run) = save.rogue.as_mut() {
+                run.shop = Some(offer);
+            }
+        }
+        // Sigils the shop must stock: each one not rolled takes a rolled
+        // sigil's place (from the last), or is added past them.
+        if let Some(list) = seed.get("shop_sigils") {
+            if screen != "shop" {
+                return Err("shop_sigils: only for screen \"shop\"".into());
+            }
+            let list = list.as_array().ok_or("shop_sigils: a list of sigil ids")?;
+            let mut want = Vec::new();
+            for s in list {
+                let id = s.as_str().ok_or("shop_sigils: sigil ids")?;
+                if data.sigil(id).is_none() {
+                    return Err(format!("shop_sigils: no sigil {id:?}"));
+                }
+                want.push(id.to_string());
+            }
+            if let Some(offer) = save.rogue.as_mut().and_then(|r| r.shop.as_mut()) {
+                let missing: Vec<String> = want.iter().filter(|w| !offer.sigils.iter().any(|(s, _)| s == *w)).cloned().collect();
+                let mut slot = offer.sigils.len();
+                for id in missing {
+                    // Replace a rolled sigil that wasn't asked for, else add.
+                    match (0..slot).rev().find(|&k| !want.contains(&offer.sigils[k].0)) {
+                        Some(k) => {
+                            offer.sigils[k] = (id, false);
+                            slot = k;
+                        }
+                        None => offer.sigils.push((id, false)),
+                    }
+                }
+            }
+        }
         self.save = Some(save);
         self.seed_board = seed.get("board").map(|b| board(&db, b, rng)).transpose()?;
         Ok(())
@@ -115,7 +188,7 @@ impl AppView {
 /// The seed file's keys.
 const KEYS: &[&str] = &[
     "name", "desc", "seed", "round", "shadow", "challenge", "character", "lp", "sigils", "curses", "opponent",
-    "opponent_deck", "deck", "extra", "run", "board",
+    "opponent_deck", "deck", "extra", "trunk", "coins", "screen", "run", "board", "shop_sigils",
 ];
 
 const SIDE_KEYS: &[&str] = &["lp", "hand", "deck", "extra", "grave", "banished", "monsters", "spell_traps", "field"];
@@ -174,9 +247,10 @@ fn board(db: &CardDb, b: &Value, rng: u64) -> Result<super::BoardBuilder, String
     // Each side's Deck and Extra Deck, when the board leaves them out: the
     // duel's own (less the cards the board puts elsewhere), shuffled.
     let mut given = [(false, false); 2];
+    let mut equips: [Vec<Equip>; 2] = Default::default();
     for (key, seat) in [("you", HUMAN), ("them", AI_SEAT)] {
         if let Some(s) = b.get(key) {
-            setup.players[seat] = side(db, s, &format!("board.{key}"))?;
+            (setup.players[seat], equips[seat]) = side(db, s, &format!("board.{key}"))?;
             given[seat] = (s.get("deck").is_some(), s.get("extra").is_some());
         }
     }
@@ -207,11 +281,32 @@ fn board(db: &CardDb, b: &Value, rng: u64) -> Result<super::BoardBuilder, String
                 side.deck = Some(deck);
             }
         }
-        build_with(db, &setup, cfg)
+        let mut duel = build_with(db, &setup, cfg)?;
+        // Equip cards onto their monsters (which came out by a Special
+        // Summon, as by Call of the Haunted).
+        for seat in [HUMAN, AI_SEAT] {
+            for &(st, m) in &equips[seat] {
+                let pl = &mut duel.players[seat];
+                let Some(mz) = pl.monsters.iter().position(|f| f.as_ref().is_some_and(|f| f.card == m)) else { continue };
+                let Some(sz) = pl.spell_traps.iter().position(|f| f.as_ref().is_some_and(|f| f.card == st && f.equipped_to.is_none())) else { continue };
+                if let Some(f) = pl.spell_traps[sz].as_mut() {
+                    f.equipped_to = Some(duel_core::CardRef::monster(seat, mz));
+                }
+                if let Some(f) = pl.monsters[mz].as_mut() {
+                    f.special = true;
+                }
+            }
+        }
+        Ok(duel)
     }))
 }
 
-fn side(db: &CardDb, s: &Value, at: &str) -> Result<Side, String> {
+/// A Spell/Trap equipped to a monster on its side: (the Spell/Trap, the
+/// monster), by card.
+type Equip = (CardId, CardId);
+
+fn side(db: &CardDb, s: &Value, at: &str) -> Result<(Side, Vec<Equip>), String> {
+    let mut equips = Vec::new();
     let obj = s.as_object().ok_or(format!("{at}: an object"))?;
     if let Some(k) = obj.keys().find(|k| !SIDE_KEYS.contains(&k.as_str())) {
         return Err(format!("{at}: unknown key {k:?} ({})", SIDE_KEYS.join(", ")));
@@ -259,14 +354,24 @@ fn side(db: &CardDb, s: &Value, at: &str) -> Result<Side, String> {
     for t in s.get("spell_traps").and_then(Value::as_array).into_iter().flatten() {
         let what = format!("{at}.spell_traps");
         let c = t.get("card").unwrap_or(t);
+        let id = card(db, c, &what)?;
+        // Equipped to a monster of this side (Call of the Haunted and the
+        // monster it brought back): face-up.
+        let equip = t.get("equip").map(|m| card(db, m, &format!("{what}.equip"))).transpose()?;
+        if let Some(m) = equip {
+            if !side.monsters.iter().any(|x| x.card == m) {
+                return Err(format!("{what}.equip: no such monster in {at}.monsters"));
+            }
+            equips.push((id, m));
+        }
         side.spell_traps.push(PlacedSpell {
             zone: zone(t, &what)?,
-            card: card(db, c, &what)?,
-            face_up: t.get("up").and_then(Value::as_bool).unwrap_or(false),
+            card: id,
+            face_up: equip.is_some() || t.get("up").and_then(Value::as_bool).unwrap_or(false),
             this_turn: t.get("this_turn").and_then(Value::as_bool).unwrap_or(false),
         });
     }
-    Ok(side)
+    Ok((side, equips))
 }
 
 fn zone(v: &Value, what: &str) -> Result<Option<usize>, String> {

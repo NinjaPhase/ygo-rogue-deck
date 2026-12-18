@@ -1,0 +1,6 @@
+{
+  "name": "Harpie prep",
+  "desc": "The Rogue prep screen with every Harpie Lady in the trunk.",
+  "screen": "prep",
+  "trunk": ["Harpie Lady", "Harpie Lady 1", "Harpie Lady 2", "Harpie Lady 3", "Cyber Harpie Lady"]
+}

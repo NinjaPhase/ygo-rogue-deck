@@ -598,6 +598,21 @@ impl CardDb {
         self.cards.get(&id)
     }
 
+    /// The name `id` goes by when building a deck: the card its name is
+    /// always treated as (Harpie Lady 1/2/3 and Cyber Harpie Lady: "Harpie
+    /// Lady"), else its own. Copies are limited per name, so these share
+    /// Harpie Lady's limit.
+    pub fn name_key(&self, id: CardId) -> CardId {
+        self.get(id)
+            .and_then(|c| {
+                c.effects.iter().flat_map(|e| e.statics.iter()).find_map(|s| match s {
+                    crate::effects::Static::TreatedAs { id } => Some(*id),
+                    _ => None,
+                })
+            })
+            .unwrap_or(id)
+    }
+
     /// The card named `name` (case and surrounding spaces ignored). Errors
     /// when no card or more than one card has that name.
     pub fn find_by_name(&self, name: &str) -> Result<CardId, String> {

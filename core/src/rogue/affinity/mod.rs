@@ -262,8 +262,9 @@ pub struct Affinity<'a> {
     deck: BTreeMap<CardId, u32>,
     /// Every owned card (Deck and trunk).
     pool: HashSet<CardId>,
-    /// Owned cards held at the run's copy limit (Deck and trunk together):
-    /// the shop sells no more singles of them.
+    /// Names (`CardDb::name_key`) owned at the run's copy limit (Deck and
+    /// trunk together; Harpie Lady 1/2/3 count as Harpie Lady): the shop
+    /// sells no more singles of them.
     maxed: HashSet<CardId>,
     /// The most copies of any one owned card (Broken Limiter's weight).
     most_copies: u32,
@@ -348,7 +349,13 @@ impl<'a> Affinity<'a> {
         }
         let most_copies = owned.values().copied().max().unwrap_or(0);
         let maxed = match run.copy_limit() {
-            Some(limit) => owned.into_iter().filter(|&(_, n)| n as usize >= limit).map(|(id, _)| id).collect(),
+            Some(limit) => {
+                let mut named: BTreeMap<CardId, u32> = BTreeMap::new();
+                for (id, n) in owned {
+                    *named.entry(db.name_key(id)).or_insert(0) += n;
+                }
+                named.into_iter().filter(|&(_, n)| n as usize >= limit).map(|(key, _)| key).collect()
+            }
             None => HashSet::new(),
         };
         let loadout = run.loadout_of(data);
@@ -424,9 +431,9 @@ impl<'a> Affinity<'a> {
         self.pool.contains(&id)
     }
 
-    /// Whether the card pool holds `id` at the copy limit.
+    /// Whether the card pool holds `id`'s name at the copy limit.
     pub(crate) fn maxed(&self, id: CardId) -> bool {
-        self.maxed.contains(&id)
+        self.maxed.contains(&self.db.map_or(id, |db| db.name_key(id)))
     }
 
     /// Every owned card (Deck and trunk).

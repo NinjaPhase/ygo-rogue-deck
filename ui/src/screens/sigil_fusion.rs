@@ -3,7 +3,8 @@
 //! materials stand on a wheel around the centre (for two, one at the top
 //! and one at the bottom), rush into each other in a flash, and the fused
 //! sigil pops out, shakes and settles. Its effect then fades in under it,
-//! with a Close button that enables a second after it appears.
+//! in a text box (it scrolls), with a Continue button that enables a
+//! second after it appears.
 
 use std::f32::consts::{PI, TAU};
 use std::path::Path;
@@ -21,11 +22,14 @@ use crate::screens::rogue::sigil_icon;
 use crate::util::progress;
 
 /// The animation's square stage.
-const STAGE: f32 = 520.0;
+const STAGE: f32 = 430.0;
 /// Distance of the materials from the centre.
-const RADIUS: f32 = 170.0;
-const MATERIAL: f32 = 140.0;
-const RESULT: f32 = 190.0;
+const RADIUS: f32 = 145.0;
+const MATERIAL: f32 = 120.0;
+const RESULT: f32 = 170.0;
+/// The effect's text box under it (scrolls: the right stick or the wheel).
+const TEXT_W: f32 = 640.0;
+const TEXT_H: f32 = 118.0;
 
 // Timeline, in seconds from the start.
 /// The dimmer and the materials fade in.
@@ -40,10 +44,10 @@ const POP: f32 = 0.3;
 const SHAKE: f32 = 0.9;
 const SHAKE_PX: f32 = 16.0;
 const SHAKE_HZ: f32 = 13.0;
-/// The effect text and the Close button appear.
+/// The effect text and the Continue button appear.
 const TEXT_AT: f32 = CLASH_END + SHAKE + 0.1;
 const TEXT_FADE: f32 = 0.4;
-/// The Close button enables a second after it appears.
+/// The Continue button enables a second after it appears.
 const CLOSE_AT: f32 = TEXT_AT + 1.0;
 
 #[derive(Debug, Clone)]
@@ -73,7 +77,7 @@ fn close(this: &mut AppView) {
     }
 }
 
-pub fn render(f: &FusionAnim, data: &RogueData, dir: &Path, window: &mut Window, cx: &mut Context<AppView>) -> Stateful<Div> {
+pub fn render(f: &FusionAnim, data: &RogueData, dir: &Path, text_scroll: &ScrollHandle, window: &mut Window, cx: &mut Context<AppView>) -> Stateful<Div> {
     let t = f.t();
     let can_close = t >= CLOSE_AT;
     if !can_close {
@@ -153,10 +157,17 @@ pub fn render(f: &FusionAnim, data: &RogueData, dir: &Path, window: &mut Window,
             .gap_2()
             .opacity(a)
             .child(crate::widgets::cy::title(name, 30.0).text_color(rgb(crate::theme::GOLD)))
-            .child(div().text_lg().text_center().child(effect))
-            .child(div().mt_3().child(nav::button(
+            // The effect in a text box (it scrolls).
+            .child(
+                v_flex()
+                    .w(px(TEXT_W))
+                    .h(px(TEXT_H))
+                    .flex_none()
+                    .child(crate::widgets::card_detail::text_box("fusion-text", effect, crate::theme::fg(), 15.0, text_scroll)),
+            )
+            .child(div().mt_1().child(nav::button(
                 Target::new("fusion-close").layer(1).primary(),
-                Btn::new("fusion-close").primary().label("Close"),
+                Btn::new("fusion-close").primary().label("Continue"),
                 !can_close,
                 cx,
                 |this, _, _| close(this),
@@ -180,7 +191,7 @@ pub fn render(f: &FusionAnim, data: &RogueData, dir: &Path, window: &mut Window,
                 .gap_2()
                 .child(div().text_sm().text_color(hsla(0.0, 0.0, 1.0, 0.6 * dim)).child("Sigil Fusion"))
                 .child(stage)
-                .child(div().h(px(140.0)).children(text)),
+                .child(div().h(px(36.0 + 8.0 + TEXT_H + 4.0 + 8.0 + 44.0)).children(text)),
         )
         .children(flash)
 }

@@ -409,7 +409,16 @@ impl Duel {
             Condition::Not { not } => !not.iter().all(|c| self.condition_holds(c, me, this, trigger_card, declared)),
             Condition::NoActivationsThisTurn => self.ioc.activated_turn[me] != Some(self.turn),
             Condition::NotUsedThisTurn => this_card.is_none_or(|m| m.used_turn != Some(self.turn)),
-            Condition::NoSummonsThisTurn => self.ioc.summoned_turn[me] != Some(self.turn),
+            // Nor locked out of summoning: by a card resolved already, or by
+            // one of `me`'s on the chain that will (Scapegoat, Stray Lambs:
+            // upstream their lock is a cost, so a second copy can't chain).
+            Condition::NoSummonsThisTurn => {
+                self.ioc.summoned_turn[me] != Some(self.turn)
+                    && !self.ioc_no_summon(me)
+                    && !self.chain.iter().any(|l| {
+                        l.player == me && self.link_effect(l).is_some_and(|e| e.operation.iter().chain(&e.cost).any(|op| matches!(op, Operation::NoSummonThisTurn)))
+                    })
+            }
             _ => false,
         }
     }

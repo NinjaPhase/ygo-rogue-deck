@@ -298,6 +298,13 @@ impl Battle {
         if self.scripted {
             return true;
         }
+        // The human's own effect must pick a card and only one can be: it is
+        // picked for them, no window (Elegant Egotist with one Harpie).
+        if let Some(card) = self.only_pick() {
+            self.next_actor = Some((Actor::Auto, None));
+            self.apply(Action::Pick { card });
+            return !self.duel.is_over();
+        }
         // Cards of their own hand to pick (a discard): in the hand.
         if self.sync_hand_pick() {
             return true;
@@ -345,6 +352,20 @@ impl Battle {
             self.apply(a);
         }
         !self.duel.is_over()
+    }
+
+    /// The one card the human's own resolving effect can pick, when it must
+    /// pick (not "up to"): nothing to choose, so it isn't asked.
+    fn only_pick(&self) -> Option<CardRef> {
+        if self.scripted || self.selection.is_some() {
+            return None;
+        }
+        let prompt = self.duel.prompt();
+        let PromptKind::Pick { card } = prompt.kind else { return None };
+        let mine = self.duel.chain().last().is_some_and(|l| l.player == HUMAN && l.card == card);
+        let must = self.duel.pick_progress().is_some_and(|p| p.min >= 1) && !self.duel.legal_actions().contains(&Action::Pass);
+        let options = self.duel.pick_options();
+        (prompt.player == HUMAN && mine && must && options.len() == 1).then(|| options[0])
     }
 
     pub fn apply(&mut self, a: Action) {
@@ -567,6 +588,11 @@ impl Battle {
     }
 
     pub fn cancel(&mut self) {
+        // An optional choice's question: B answers No.
+        if self.optional_ask().is_some() {
+            self.answer_optional(false);
+            return;
+        }
         // "No": back to picking, the cards still picked.
         if self.confirm_pick {
             self.confirm_pick = false;
@@ -742,10 +768,11 @@ impl Battle {
 }
 
 /// What activating the card at `source` does: activate at once, or pick
-/// targets among `acts` first.
+/// targets among `acts` first. Only one way to activate it (one card it
+/// can choose, Elegant Egotist with one Harpie): at once, nothing to ask.
 fn activation(source: CardRef, acts: Vec<Action>) -> Option<Then> {
     let first = acts.first()?.clone();
-    let targeted = acts.iter().any(|a| matches!(a, Action::Activate { targets, .. } if !targets.is_empty()));
+    let targeted = acts.len() > 1 && acts.iter().any(|a| matches!(a, Action::Activate { targets, .. } if !targets.is_empty()));
     Some(if targeted { Then::Select(Selection::targets(source, acts)) } else { Then::Apply(first) })
 }
 

@@ -348,9 +348,8 @@ fn card_el(r: &Relation, rel: &Related, list: bool, view: TrunkView, cx: &mut Co
             .when(left > 0, |d| d.child(count_badge(format!("×{left}"), theme::cy(), theme::c(theme::ON_LIT))))
             .when(deck > 0, |d| d.child(count_badge(deck.to_string(), theme::c(theme::LIME), theme::c(0x0b1a00))))
     } else {
-        let dim = have && left > 0 && save.can_add(db, id).is_err();
         // Not owned: a faded ghost, its edge magenta when lit.
-        mini_card(key.clone(), path, MINI_W, left, deck, dim, t)
+        mini_card(key.clone(), path, MINI_W, left, deck, false, t)
             .when(!have && t > 0.0, |d| d.child(div().absolute().inset_0().border_2().border_color(theme::mg().opacity(t))))
             .when(flash > 0.0, |d| d.child(div().absolute().inset_0().bg(theme::c(theme::LIME).opacity(0.45 * flash))))
     };

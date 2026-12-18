@@ -37,6 +37,8 @@ pub struct Textures {
     missing: std::collections::HashSet<CardId>,
     /// Full-size card art, for showing a card big (HUD effects).
     full: HashMap<CardId, TexId>,
+    /// Full-size faces of Tokens' other artworks (see [`Textures::full_on_field`]).
+    full_arts: HashMap<(CardId, String), TexId>,
     /// Pictures loaded by path (a sigil's icon on its face), `None` if missing.
     files: HashMap<PathBuf, Option<TexId>>,
     img_dir: PathBuf,
@@ -245,6 +247,7 @@ impl Textures {
             token_arts: HashMap::new(),
             missing: Default::default(),
             full: HashMap::new(),
+            full_arts: HashMap::new(),
             files: HashMap::new(),
             img_dir: img_dir.to_path_buf(),
         })
@@ -253,6 +256,16 @@ impl Textures {
     /// A card's picture for the screens (its face).
     pub fn card_path(&self, id: CardId) -> ImageSource {
         crate::paths::card_path(&self.img_dir, id)
+    }
+
+    /// Card `id`'s picture as it is on the field: a Token with several
+    /// artworks, the one for what summoned it (see [`Textures::card_on_field`]).
+    pub fn card_path_on_field(&self, id: CardId, token_from: Option<(CardId, u8)>) -> ImageSource {
+        let art = self.token_arts.get(&id).and_then(|(names, _)| crate::faces::token_art(token_from, names));
+        match art {
+            Some(a) => crate::paths::card_art_path(&self.img_dir, id, Some(a)),
+            None => self.card_path(id),
+        }
     }
 
     /// Draw and cache the faces of these cards, several at once (a card
@@ -310,6 +323,24 @@ impl Textures {
         t
     }
 
+    /// The full-size face of card `id` as it is on the field: a Token with
+    /// several artworks, the one for what summoned it (see
+    /// [`Textures::card_on_field`]).
+    pub fn full_on_field(&mut self, id: CardId, token_from: Option<(CardId, u8)>, gpu: &mut Gpu) -> TexId {
+        let art = self.token_arts.get(&id).and_then(|(names, _)| crate::faces::token_art(token_from, names).map(str::to_string));
+        let Some(art) = art else { return self.full(id, gpu) };
+        let key = (id, art);
+        if let Some(&t) = self.full_arts.get(&key) {
+            return t;
+        }
+        let t = match crate::faces::render(&self.img_dir, id, Some(&key.1), crate::faces::SCREEN_W) {
+            Some(img) => gpu.upload(&img, Filter::Smooth),
+            None => self.unknown,
+        };
+        self.full_arts.insert(key, t);
+        t
+    }
+
     /// The full-size face of a card if it has been drawn ([`Textures::full`]),
     /// else its field-sized face.
     pub fn full_or_card(&self, id: CardId) -> TexId {
@@ -360,6 +391,7 @@ impl Textures {
             token_arts: HashMap::new(),
             missing: Default::default(),
             full: HashMap::new(),
+            full_arts: HashMap::new(),
             files: HashMap::new(),
             img_dir: PathBuf::new(),
         }

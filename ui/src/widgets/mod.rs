@@ -14,6 +14,7 @@ pub mod deck_stats;
 pub mod card_container;
 pub mod card_size;
 pub mod tabs;
+pub mod toast;
 pub mod marquee;
 pub mod modal;
 pub mod nav;

@@ -652,8 +652,9 @@ fn overlay(o: &Opening, db: &CardDb, moments: &[Moment], area: (f32, f32), (mx, 
     layer
 }
 
-/// A rarity's corner badge, `s` times its size.
-fn badge(text: &'static str, r: Rarity, s: f32) -> Div {
+/// A rarity's corner badge, `s` times its size (also the shop's pack
+/// window's).
+pub(crate) fn badge(text: &'static str, r: Rarity, s: f32) -> Div {
     let bg: Background = match r {
         Rarity::Ultra => linear_gradient(135.0, linear_color_stop(rgb(0xfff2a8), 0.0), linear_color_stop(rgb(0xd89a00), 1.0)),
         Rarity::Secret => linear_gradient(135.0, linear_color_stop(rgb(0xff8ad8), 0.0), linear_color_stop(rgb(0x19f0ff), 1.0)),

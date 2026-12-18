@@ -77,7 +77,7 @@ fn menu_origin(card: [f32; 4], in_hand: bool, size: (f32, f32), win: (f32, f32))
 
 /// The command menu: big rows next to the card it was opened for (`w` x
 /// `h`: the window), the last row Cancel. A runs the highlighted row, B
-/// cancels: their glyphs show on those rows.
+/// cancels: B's glyph shows on Cancel.
 pub(super) fn command_menu(b: &Battle, w: f32, h: f32, glyphs: &Path, cx: &mut Context<AppView>) -> Option<Div> {
     b.menu.as_ref().map(|m| {
         let rows = m.items.len() + 1;
@@ -91,10 +91,7 @@ pub(super) fn command_menu(b: &Battle, w: f32, h: f32, glyphs: &Path, cx: &mut C
                 ((w - hud::EDGE - 24.0 - MENU_W).max(0.0), (hand_top - 10.0 - tall).max(hud::EDGE))
             }
         };
-        let (mut glyph_a, glyph_b) = {
-            let pad = cx.global::<PadNav>();
-            (Some(nav::glyph(glyphs, pad, PadButton::A)), nav::glyph(glyphs, pad, PadButton::B))
-        };
+        let glyph_b = nav::glyph(glyphs, cx.global::<PadNav>(), PadButton::B);
         v_flex()
             .absolute()
             .left(px(left))
@@ -107,12 +104,8 @@ pub(super) fn command_menu(b: &Battle, w: f32, h: f32, glyphs: &Path, cx: &mut C
                 if let Some(icon) = command_icon(&item.label) {
                     btn = btn.icon(icon);
                 }
-                // The glyph (A, on the first row), or room for one, so every
-                // label sits at the left.
-                btn = btn.child(match glyph_a.take() {
-                    Some(g) => row_glyph(g),
-                    None => div().flex_1(),
-                });
+                // Room for a glyph, so every label sits at the left.
+                btn = btn.child(div().flex_1());
                 nav::button(
                     Target::new(("cmd", i)).layer(1).primary_if(i == 0),
                     btn,

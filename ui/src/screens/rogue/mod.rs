@@ -38,6 +38,37 @@ pub(crate) mod spoils;
 pub(crate) use actions::reroll;
 pub use sigils::{boosting_sigils, cursed_parts, sigil_icon, skull_mark};
 
+/// How the shop's pack window orders its cards: by rarity (the rarest
+/// first), or by one of the Trunk's sorts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PackSort {
+    Rarity,
+    Trunk(crate::screens::trunk::SortBy),
+}
+
+impl PackSort {
+    /// Rarity, then the Trunk's sorts (but Newest: a pack's cards weren't
+    /// received).
+    pub fn all() -> Vec<PackSort> {
+        use crate::screens::trunk::SortBy;
+        std::iter::once(PackSort::Rarity).chain(SortBy::ALL.into_iter().filter(|&s| s != SortBy::Newest).map(PackSort::Trunk)).collect()
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            PackSort::Rarity => "Rarity",
+            PackSort::Trunk(s) => s.label(),
+        }
+    }
+
+    /// The next sort, round in a circle (Y on a controller).
+    pub fn next(self) -> Self {
+        let all = Self::all();
+        let i = all.iter().position(|&s| s == self).unwrap_or(0);
+        all[(i + 1) % all.len()]
+    }
+}
+
 /// Something in the shop, for the info panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShopItem {
@@ -59,6 +90,26 @@ pub struct RogueState {
     pub message: Option<String>,
     /// The shop item shown in the info panel.
     pub hovered: Option<ShopItem>,
+    /// The info panel's name, sliding when too long to fit (a marquee),
+    /// and since when the item it names has shown (`name_for`).
+    pub name_scroll: ScrollHandle,
+    pub name_since: Option<std::time::Instant>,
+    pub name_for: Option<ShopItem>,
+    /// The shop's pack `i` opened to see its cards (Check), the card shown
+    /// in its info panel (and since when, for its name's marquee), and
+    /// the list's and the text's scrolls.
+    pub pack_view: Option<usize>,
+    pub pack_card: Option<(duel_core::CardId, duel_core::Rarity)>,
+    pub pack_since: Option<std::time::Instant>,
+    pub pack_scroll: ScrollHandle,
+    pub pack_text: ScrollHandle,
+    pub pack_name: ScrollHandle,
+    /// The pack window's order (Rarity first; Y steps on) and whether its
+    /// list of sorts is open.
+    pub pack_sort: PackSort,
+    pub pack_sort_open: bool,
+    /// The sigil fusion's effect text's scroll.
+    pub fusion_text: ScrollHandle,
     pub shop_scroll: ScrollHandle,
     /// The shop info panel's text (the right stick scrolls it).
     pub shop_text: ScrollHandle,
@@ -93,6 +144,12 @@ pub struct RogueState {
     /// (searching every card; Name Changer's archetypes too).
     pub pick_set: Option<String>,
     pub pick_card: Option<duel_core::CardId>,
+    /// Card Picker: the card clicked, asking "Are you sure?" before it is
+    /// added; the info pane's name marquee (since when) and text scroll.
+    pub pick_confirm: Option<duel_core::CardId>,
+    pub pick_since: Option<std::time::Instant>,
+    pub pick_name: ScrollHandle,
+    pub pick_text: ScrollHandle,
     pub pick_search: String,
     pub sets_scroll: ScrollHandle,
     pub cards_scroll: ScrollHandle,
@@ -126,6 +183,18 @@ impl RogueState {
             focus: cx.focus_handle(),
             message: None,
             hovered: None,
+            name_scroll: ScrollHandle::new(),
+            name_since: None,
+            name_for: None,
+            pack_view: None,
+            pack_card: None,
+            pack_since: None,
+            pack_scroll: ScrollHandle::new(),
+            pack_text: ScrollHandle::new(),
+            pack_name: ScrollHandle::new(),
+            pack_sort: PackSort::Rarity,
+            pack_sort_open: false,
+            fusion_text: ScrollHandle::new(),
             shop_scroll: ScrollHandle::new(),
             shop_text: ScrollHandle::new(),
             fusion: None,
@@ -142,6 +211,10 @@ impl RogueState {
             path_info: None,
             pick_set: None,
             pick_card: None,
+            pick_confirm: None,
+            pick_since: None,
+            pick_name: ScrollHandle::new(),
+            pick_text: ScrollHandle::new(),
             pick_search: String::new(),
             sets_scroll: ScrollHandle::new(),
             cards_scroll: ScrollHandle::new(),
@@ -185,6 +258,7 @@ impl RogueState {
         if self.fusion.as_ref().is_some_and(FusionAnim::can_close) {
             // The next fusion the same gain completed, if any.
             self.fusion = self.fusion.take().and_then(|f| f.fusion.then).map(|f| FusionAnim::new(*f));
+            self.fusion_text.set_offset(point(px(0.0), px(0.0)));
         }
     }
 }
@@ -225,7 +299,11 @@ pub fn render(
         .opening
         .as_ref()
         .map(|o| pack_open::render(o, &state.focus, db, &dirs.img, &dirs.cover(), window, cx));
-    let fusion = state.fusion.as_ref().map(|f| sigil_fusion::render(f, data, &dirs.sigils, window, cx));
+    let fusion = state.fusion.as_ref().map(|f| sigil_fusion::render(f, data, &dirs.sigils, &state.fusion_text, window, cx));
+    // Card Picker's "Are you sure?".
+    let pick_confirm = pending.and_then(|_| choice::confirm_modal(state, db, dirs, cx));
+    // The shop's Check on a pack: its cards.
+    let pack_view = save.shop_offer().filter(|_| state.in_shop).and_then(|o| shop::pack_modal(state, o, db, data, dirs, cx));
     div()
         .relative()
         .size_full()
@@ -236,6 +314,8 @@ pub fn render(
                 .child(body)
                 .children(state.message.clone().filter(|_| !state.guiding).map(|m| div().px(px(theme::MENU_LEFT)).py_2().text_sm().text_color(rgb(theme::RED)).child(m))),
         )
+        .children(pack_view)
+        .children(pick_confirm)
         .children(modal)
         .children(fusion)
 }

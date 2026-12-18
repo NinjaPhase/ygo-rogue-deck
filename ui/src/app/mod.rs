@@ -100,6 +100,9 @@ pub(crate) type FrameKey = (u64, Option<CardRef>, Option<CardRef>, Vec<CardRef>,
 
 pub struct AppView {
     pub(crate) screen: Screen,
+    /// Toasts asked for where the app isn't to hand (see [`AppView::toast`]),
+    /// shown on the next frame.
+    pub(crate) toasts: Vec<(crate::widgets::toast::ToastKind, String)>,
     pub(crate) store: SaveStore,
     /// The open save (Hub, Trunk, Shop and Battle screens).
     pub(crate) save: Option<SaveData>,
@@ -268,6 +271,7 @@ impl AppView {
             detail_for: None,
             detail_name_scroll: ScrollHandle::new(),
             detail_since: None,
+            toasts: Vec::new(),
             renderer: None,
             frame: None,
             animating: false,
@@ -388,6 +392,13 @@ impl AppView {
     }
 }
 
+impl AppView {
+    /// Show a toast (on the next frame).
+    pub(crate) fn toast(&mut self, kind: crate::widgets::toast::ToastKind, text: impl Into<String>) {
+        self.toasts.push((kind, text.into()));
+    }
+}
+
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::scale::update(window);
@@ -413,6 +424,15 @@ impl Render for AppView {
             self.detail_since = Some(Instant::now());
             self.detail_scroll.set_offset(point(px(0.0), px(0.0)));
             self.sigil_scroll.set_offset(point(px(0.0), px(0.0)));
+        }
+        // The shop's info panel names another item: its name's marquee
+        // starts over.
+        if let Screen::Rogue(r) = &mut self.screen
+            && r.hovered != r.name_for
+        {
+            r.name_for = r.hovered.clone();
+            r.name_since = Some(Instant::now());
+            r.name_scroll.set_offset(point(px(0.0), px(0.0)));
         }
         if matches!(&self.screen, Screen::Versus(v) if v.done()) {
             self.finish_versus(cx);
@@ -599,6 +619,10 @@ impl Render for AppView {
         if !modal_open && !root_focus.is_focused(window) {
             root_focus.focus(window, cx);
         }
+        for (kind, text) in std::mem::take(&mut self.toasts) {
+            crate::widgets::toast::push(cx, kind, text);
+        }
+        let toasts = crate::widgets::toast::layer(window, cx);
         div()
             .size_full()
             .relative()
@@ -623,6 +647,7 @@ impl Render for AppView {
             )
             .children(marquee.then(|| backdrop::shadow_marquee(nav::RIBBON_H)))
             .children(wipe_t.map(wipe))
+            .children(toasts)
             .child(mouse_watch)
             .child(div().absolute().left_0().right_0().bottom_0().occlude().child(ribbon))
             .children(self.settings.crt.then(backdrop::crt_overlay))

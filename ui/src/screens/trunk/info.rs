@@ -120,7 +120,7 @@ pub(super) fn info_panel(view: TrunkView, cx: &mut Context<AppView>) -> Div {
     });
     let info = state.selected.and_then(|id| Some((id, db.get(id)?))).map(|(id, c)| {
         let (stats, _) = sigil_view(c, rogue, sigil_dir);
-        let refused = state.message.clone().or_else(|| save.can_add(db, id).err().filter(|_| save.in_trunk(id) > 0).map(|e| e.to_string()));
+        let refused = state.message.clone();
         let refused_now = refused.is_some();
         let (text, color) = match refused {
             Some(m) => (m, theme::c(theme::RED)),

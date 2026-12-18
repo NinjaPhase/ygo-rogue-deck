@@ -25,6 +25,7 @@ Everything is optional. Cards are names (case ignored) or ids.
 
 | key | |
 |---|---|
+| `screen` | `"duel"` (left out: the same) starts the duel; `"prep"` opens the run's prep screen instead (deck building, the shop, the next duel); `"shop"` opens the run's shop, its stock rolled as after a win (round 2 unless `round` is given; not round 1, when the shop isn't open). `board` is for `"duel"` only |
 | `seed` | the duel's seed (shuffles, coins, dice); left out: the time |
 | `round` | rounds won before this duel (0: round 1). The round decides the opponent's tier and whether it is a Shadow Duel (`assets/data/rogue/rounds.json`: rounds 3, 6 and 9, i.e. `round` 2, 5 and 8) |
 | `shadow` | `true`: the first Shadow Duel round (instead of `round`) |
@@ -32,9 +33,12 @@ Everything is optional. Cards are names (case ignored) or ids.
 | `character` | the duelist you play as (`assets/data/rogue/characters/`), e.g. `"yami_yugi"` |
 | `lp` | your LP (the run's, carried into the duel) |
 | `sigils` | sigil ids (`assets/data/rogue/sigils/`) |
+| `shop_sigils` | sigil ids the shop stocks (screen `"shop"` only), in place of rolled ones |
 | `curses` | curse ids (`assets/data/rogue/curses.json`). Only a Shadow Duel has curses; one left without is given random ones |
 | `opponent`, `opponent_deck` | an opponent id (`assets/data/rogue/opponents/`) and which of their decks (0 first); left out: rolled for the round |
 | `deck`, `extra` | your Main and Extra Deck; no `deck`: 40 random cards. The deck rules aren't checked |
+| `coins` | the coins you hold |
+| `trunk` | cards added to the trunk, a copy per entry |
 | `run` | any other field of the saved run (`RogueRun`), by name, e.g. `{"chosen": {"dna_rewrite": {"race": "Dragon"}}}` for a sigil's choice |
 | `board` | the board to start from, below; left out: a normal turn 1 deal |
 | `name`, `desc` | notes, unused |
@@ -57,6 +61,7 @@ Everything is optional. Cards are names (case ignored) or ids.
   Fusion Monster), `banished`, `field` (a Field Spell),
   `monsters`: `"X"` or `{"card": "X", "pos": "atk"|"def"|"set", "zone": 0-4, "this_turn": true}`,
   `spell_traps`: `"X"` or `{"card": "X", "up": true, "zone": 0-4, "this_turn": true}` (set unless `up`).
+  `"equip": "M"` equips it to the monster M on the same side (face-up; M counts as Special Summoned), e.g. Call of the Haunted and the monster it brought back.
 - A side's `deck` left out: its real Deck (yours, or the opponent's) less
   the cards the board put elsewhere, shuffled. `extra` left out: its real
   Extra Deck. `hand` left out: empty.

@@ -214,6 +214,7 @@ pub(super) fn fusion_choices(from: &[Zone]) -> Vec<Choice> {
         max: None,
         ordered: false,
         prompt: prompt.into(),
+        ask: String::new(),
         count_level_of: None,
         level_plus: None,
         level_sum_of: None,

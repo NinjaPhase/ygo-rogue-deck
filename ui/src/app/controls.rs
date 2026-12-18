@@ -18,7 +18,7 @@ impl AppView {
         if let Screen::Rogue(r) = &self.screen
             && let Some(f) = &r.fusion
         {
-            return if f.can_close() { vec![(PadButton::A, "Close"), (PadButton::B, "Close")] } else { vec![] };
+            return if f.can_close() { vec![(PadButton::A, "Continue"), (PadButton::B, "Continue")] } else { vec![] };
         }
         if matches!(self.screen, Screen::Unlock(_)) {
             return vec![(PadButton::A, "Continue")];
@@ -90,7 +90,13 @@ impl AppView {
                 v.push((PadButton::B, "Back"));
             }
             // As the mockup's shop: buy, reroll, back.
-            Screen::Rogue(r) if r.in_shop => v = vec![(PadButton::A, "Buy"), (PadButton::Y, "Reroll"), (PadButton::B, "Back")],
+            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => v = vec![(PadButton::Y, "Sort (hold: list)"), (PadButton::B, "Close")],
+            Screen::Rogue(r) if r.in_shop => {
+                v = vec![(PadButton::A, "Buy"), (PadButton::Y, "Reroll"), (PadButton::B, "Back")];
+                if matches!(r.hovered, Some(crate::screens::rogue::ShopItem::Pack(_))) {
+                    v.insert(1, (PadButton::X, "Check"));
+                }
+            }
             Screen::Rogue(r) if r.guiding && (r.path_info.is_some() || r.deck_view.is_some()) => v = vec![(PadButton::B, "Close")],
             // As the mockup's Shadow Duel: duel, reroll, sigil info, back.
             Screen::Rogue(r) if r.guiding && self.shadow_guiding() => {
@@ -208,7 +214,7 @@ impl AppView {
                     v.push((PadButton::B, "Back"));
                 } else if b.confirm_surrender {
                     v.push((PadButton::B, "Cancel"));
-                } else if b.confirm_pick {
+                } else if b.confirm_pick || b.optional_ask().is_some() {
                     v.push((PadButton::B, "No"));
                 } else if b.phase_overlay {
                     v[1] = (PadButton::A, "Go to phase");

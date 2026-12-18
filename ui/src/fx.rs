@@ -56,6 +56,13 @@ pub enum CueKind {
         card: CardId,
         style: ShowStyle,
         glow: Option<CardRef>,
+        /// A Special Summon's zone: the monster is left out of it until
+        /// this has played (shown, then it lands), so several summoned at
+        /// once (Scapegoat's Sheep) arrive one by one.
+        at: Option<CardRef>,
+        /// A Token: what summoned it (`FieldCard::token_from`), for its
+        /// artwork (each Sheep its own colour).
+        token_from: Option<(CardId, u8)>,
     },
     /// The attack arrow; `to` is `None` for a direct attack.
     Attack { from: CardRef, to: Option<CardRef> },
@@ -258,6 +265,20 @@ impl Fx {
             .iter()
             .filter_map(|c| match c.kind {
                 CueKind::ToGrave(g) if g.at.player == p => Some(g.card),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Monster zones whose Special Summon is still being shown (or waits
+    /// to be): their monsters are left out until it has played.
+    pub fn summon_pending(&self) -> Vec<CardRef> {
+        self.active
+            .iter()
+            .map(|(c, _)| c)
+            .chain(self.queue.iter())
+            .filter_map(|c| match c.kind {
+                CueKind::Showcase { at, .. } => at,
                 _ => None,
             })
             .collect()
@@ -470,6 +491,8 @@ impl Fx {
                         card: *card,
                         style: ShowStyle::Summon,
                         glow: None,
+                        at: None,
+                        token_from: None,
                     },
                     SHOWCASE,
                     Some(Sfx::Summon),
@@ -479,6 +502,8 @@ impl Fx {
                         card: *card,
                         style: ShowStyle::Summon,
                         glow: None,
+                        at: None,
+                        token_from: None,
                     },
                     SHOWCASE,
                     Some(Sfx::Flip),
@@ -488,7 +513,13 @@ impl Fx {
                     let p = *player;
                     // A sigil or curse has no zone on the field to light.
                     let sigil = *card >= duel_core::SIGIL_ID_BASE;
-                    let zone = spell_zone_of(&after[p], p, *card)
+                    // Played from the hand (another copy may be set already:
+                    // that zone isn't this one).
+                    let held = |pl: &Player| pl.hand.iter().filter(|&&c| c == *card).count();
+                    let from_hand = held(&before[p]) > held(&after[p]);
+                    let zone = new_spell_zone(&before[p], &after[p], p, *card)
+                        .or_else(|| from_hand.then(|| before[p].free_spell_trap_zone().map(|z| CardRef::spell_trap(p, z))).flatten())
+                        .or_else(|| spell_zone_of(&after[p], p, *card))
                         .or_else(|| spell_zone_of(&before[p], p, *card))
                         // A flip effect: the monster's zone.
                         .or_else(|| field_zone_of(&before[p], p, *card, &[]).map(|(r, _)| r))
@@ -500,6 +531,8 @@ impl Fx {
                             card: *card,
                             style: ShowStyle::Activate,
                             glow: zone,
+                            at: None,
+                            token_from: None,
                         },
                         ACTIVATE,
                         Some(Sfx::Activate),
@@ -595,22 +628,30 @@ impl Fx {
                         card: *card,
                         style: ShowStyle::Activate,
                         glow: None,
+                        at: None,
+                        token_from: None,
                     },
                     SHOWCASE,
                     Some(Sfx::Flip),
                 ),
                 Event::HandRevealed { .. } => continue,
-                Event::SpecialSummon { card, .. }
-                | Event::FusionSummon { card, .. }
-                | Event::RitualSummon { card, .. } => Cue::new(
+                Event::SpecialSummon { player, card, zone }
+                | Event::FusionSummon { player, card, zone }
+                | Event::RitualSummon { player, card, zone } => {
+                    // Only if it's still there (not gone in the same batch).
+                    let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| m.card == *card);
+                    Cue::new(
                     CueKind::Showcase {
                         card: *card,
                         style: ShowStyle::Summon,
                         glow: None,
+                        at: landed.map(|_| CardRef::monster(*player, *zone)),
+                        token_from: landed.and_then(|m| m.token_from),
                     },
                     SHOWCASE,
                     Some(Sfx::Summon),
-                ),
+                )
+                }
                 Event::ReturnedToHand { .. } | Event::ReturnedToExtra { .. } => Cue::sound(Sfx::Set),
                 Event::Banished { .. } => Cue::sound(Sfx::Destroyed),
                 // Like EDOPro's MSG_TOSS_COIN popup: every result at once.
@@ -642,6 +683,8 @@ impl Fx {
                         card: *card,
                         style: ShowStyle::Activate,
                         glow: None,
+                        at: None,
+                        token_from: None,
                     },
                     SHOWCASE,
                     Some(Sfx::Destroyed),
@@ -696,6 +739,17 @@ fn spell_zone_of(pl: &Player, p: PlayerId, card: CardId) -> Option<CardRef> {
     Some(CardRef::spell_trap(p, z))
 }
 
+/// The Spell/Trap zone where `card` turned face-up between `before` and
+/// `after` (put there, or a set copy flipped): the one just activated.
+fn new_spell_zone(before: &Player, after: &Player, p: PlayerId, card: CardId) -> Option<CardRef> {
+    let up = |f: &Option<FieldCard>| f.as_ref().is_some_and(|f| f.card == card && f.position.is_face_up());
+    if up(&after.field_zone) && !up(&before.field_zone) {
+        return Some(CardRef::field_zone(p));
+    }
+    let z = (0..after.spell_traps.len()).find(|&z| up(&after.spell_traps[z]) && !before.spell_traps.get(z).is_some_and(up))?;
+    Some(CardRef::spell_trap(p, z))
+}
+
 /// The field zone holding `card` (monsters first), skipping zones in `used`.
 fn field_zone_of<'a>(pl: &'a Player, p: PlayerId, card: CardId, used: &[CardRef]) -> Option<(CardRef, &'a FieldCard)> {
     let monsters = pl.monsters.iter().enumerate().map(|(z, m)| (CardRef::monster(p, z), m));
@@ -726,7 +780,7 @@ mod tests {
         let mut fx = Fx::new([8000, 8000]);
         fx.push_events(&events, &before, &before);
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
-        assert_eq!(kinds, vec![CueKind::Showcase { card, style: ShowStyle::Activate, glow: None }]);
+        assert_eq!(kinds, vec![CueKind::Showcase { card, style: ShowStyle::Activate, glow: None, at: None, token_from: None }]);
     }
 
     #[test]
@@ -843,6 +897,8 @@ mod tests {
             card: 42,
             style: ShowStyle::Activate,
             glow: Some(zone),
+            at: None,
+            token_from: None,
         });
         assert!(matches!(kinds[1], CueKind::Lp { .. }));
         let held = Ghost {

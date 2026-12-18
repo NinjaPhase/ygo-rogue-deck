@@ -76,6 +76,26 @@ fn scapegoat_needs_four_free_zones_and_no_summon_yet() {
 }
 
 #[test]
+fn a_second_scapegoat_cant_chain_to_the_first() {
+    // Upstream its "no Summons this turn" is a cost: once one is activated,
+    // another can't be, even chained to it with the zones still free.
+    let mut d = duel(&[SCAPEGOAT, SCAPEGOAT]);
+    activate(&mut d, SCAPEGOAT, vec![]);
+    // (With nothing it could chain, player 0 isn't even asked.)
+    for _ in 0..20 {
+        if idle(&d) {
+            break;
+        }
+        if d.prompt().player == 0 {
+            assert!(!has_activation(&d, hand_ref(&d, 0, SCAPEGOAT)), "chained a second Scapegoat");
+        }
+        d.apply(Action::Pass).unwrap();
+    }
+    assert_eq!(monsters(&d, 0), vec![SHEEP_TOKEN; 4]);
+    assert_eq!(hand(&d, 0).iter().filter(|&&c| c == SCAPEGOAT).count(), 1, "the second stays in the hand");
+}
+
+#[test]
 fn penguin_soldier_returns_up_to_two_monsters_when_flipped() {
     let mut d = duel(&[]);
     set_monster(&mut d, 0, 0, PENGUIN_SOLDIER);

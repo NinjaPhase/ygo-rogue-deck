@@ -43,18 +43,17 @@ pub(super) fn shown_entries(state: &TrunkState, save: &SaveData, db: &CardDb, ro
 
 /// The panel: the filter buttons over the grid of `trunk` tiles.
 pub(super) fn trunk_panel(view: TrunkView, trunk: &[TrunkEntry], cx: &mut Context<AppView>) -> Div {
-    let TrunkView { state, save, db, img_dir, .. } = view;
+    let TrunkView { state, save, img_dir, .. } = view;
     let muted = theme::muted();
     let tiles: Vec<_> = trunk
         .iter()
         .map(|(id, art, n)| {
             let (id, n, art) = (*id, *n, art.clone());
             let ghost = n == 0;
-            let can = save.can_add(db, id).is_ok();
             let key: ElementId = ("trunk", tile_key(id, art.as_deref())).into();
             let t = cx.global::<PadNav>().hot_t(&key);
             let path = card_art_path(img_dir, id, art.as_deref());
-            let tile = mini_card(key.clone(), path, MINI_W, n, in_deck(save, id), !can, t);
+            let tile = mini_card(key.clone(), path, MINI_W, n, in_deck(save, id), false, t);
             let key_for_zoom = key.clone();
             let (a1, a2, a3, a4) = (art.clone(), art.clone(), art.clone(), art);
             let target = Target::new(key).group("trunk").scroll(&state.trunk_scroll).on_focus(move |this, _, _| {

@@ -1,0 +1,24 @@
+{
+  "name": "Optional picks",
+  "desc": "Your Main Phase 1. Dust Tornado set (its optional Set), Mysterious Guard set with a face-up Warrior (flip it: optional return), Yado Karu in Attack Position (change it to Defense: optional cards under the Deck). Kaiba's Blue-Eyes White Dragon held by Call of the Haunted.",
+  "opponent": "seto_kaiba",
+  "board": {
+    "turn": 3,
+    "phase": "main1",
+    "you": {
+      "hand": ["Monster Reborn", "Trap Hole", "Mystical Space Typhoon", "Pot of Greed"],
+      "monsters": [
+        {"card": "Celtic Guardian", "pos": "atk"},
+        {"card": "Mysterious Guard", "pos": "set"},
+        {"card": "Yado Karu", "pos": "atk"}
+      ],
+      "spell_traps": ["Dust Tornado"],
+      "grave": ["Summoned Skull", "Feral Imp"]
+    },
+    "them": {
+      "monsters": [{"card": 89631139, "pos": "atk"}, {"card": "Battle Ox", "pos": "atk"}],
+      "spell_traps": [{"card": "Call of the Haunted", "equip": 89631139}],
+      "grave": ["Saggi the Dark Clown", "Vorse Raider"]
+    }
+  }
+}

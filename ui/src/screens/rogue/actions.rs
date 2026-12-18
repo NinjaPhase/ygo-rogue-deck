@@ -267,6 +267,48 @@ pub(crate) fn buy_sigil(this: &mut AppView, i: usize) {
     }
 }
 
+/// Check the shop's pack `i`: a window of the cards it can hold.
+pub(crate) fn open_pack_view(this: &mut AppView, i: usize) {
+    if let Some((state, save)) = this.rogue_mut()
+        && save.shop_offer().is_some_and(|o| i < o.packs.len())
+    {
+        state.pack_view = Some(i);
+        state.pack_card = None;
+        state.pack_sort_open = false;
+        state.pack_scroll.set_offset(point(px(0.0), px(0.0)));
+    }
+}
+
+/// Close the pack window, back on the pack.
+pub(crate) fn close_pack_view(this: &mut AppView) {
+    let Some((state, _)) = this.rogue_mut() else { return };
+    let Some(i) = state.pack_view.take() else { return };
+    state.pack_card = None;
+    this.pending_focus = Some(ElementId::from(("shop-pack", i)));
+}
+
+/// The pack window's order: `by`, its list closed, the cards back at the
+/// top.
+pub(crate) fn set_pack_sort(this: &mut AppView, by: super::PackSort) {
+    if let Some((state, _)) = this.rogue_mut() {
+        state.pack_sort = by;
+        state.pack_sort_open = false;
+        state.pack_scroll.set_offset(point(px(0.0), px(0.0)));
+    }
+}
+
+/// The pack window's info panel shows `card`.
+pub(crate) fn show_pack_card(this: &mut AppView, card: (duel_core::CardId, duel_core::Rarity)) {
+    if let Some((state, _)) = this.rogue_mut()
+        && state.pack_card.map(|c| c.0) != Some(card.0)
+    {
+        state.pack_card = Some(card);
+        state.pack_since = Some(std::time::Instant::now());
+        state.pack_text.set_offset(point(px(0.0), px(0.0)));
+        state.pack_name.set_offset(point(px(0.0), px(0.0)));
+    }
+}
+
 /// Buy the shop's Starter or Structure Deck.
 pub(crate) fn buy_deck(this: &mut AppView) {
     let Some(db) = this.db.clone() else { return };

@@ -78,7 +78,7 @@ pub enum DeckError {
     NotInTrunk,
     #[error("a deck can hold at most {DECK_MAX} cards")]
     DeckFull,
-    #[error("a deck can hold no more copies of that card")]
+    #[error("a deck can hold no more cards with that name")]
     TooManyCopies,
     #[error("that card is not in your deck")]
     NotInDeck,
@@ -376,6 +376,13 @@ impl SaveData {
         self.deck.iter().chain(&self.extra).filter(|&&c| c == id).count()
     }
 
+    /// Cards in the deck (Main and Extra) that go by `id`'s name (see
+    /// [`CardDb::name_key`]): what the copy limit counts.
+    pub fn named_in_deck(&self, db: &CardDb, id: CardId) -> usize {
+        let key = db.name_key(id);
+        self.deck.iter().chain(&self.extra).filter(|&&c| db.name_key(c) == key).count()
+    }
+
     /// Copies of `id` in the trunk.
     pub fn in_trunk(&self, id: CardId) -> u32 {
         self.trunk.get(&id).copied().unwrap_or(0)
@@ -392,14 +399,14 @@ impl SaveData {
         } else if db.get(id).is_some_and(|c| c.is_extra_deck()) {
             if self.extra.len() >= EXTRA_MAX {
                 Err(DeckError::ExtraDeckFull)
-            } else if self.copy_limit().is_some_and(|n| self.in_deck(id) >= n) {
+            } else if self.copy_limit().is_some_and(|n| self.named_in_deck(db, id) >= n) {
                 Err(DeckError::TooManyCopies)
             } else {
                 Ok(())
             }
         } else if self.deck.len() >= DECK_MAX {
             Err(DeckError::DeckFull)
-        } else if self.copy_limit().is_some_and(|n| self.in_deck(id) >= n) {
+        } else if self.copy_limit().is_some_and(|n| self.named_in_deck(db, id) >= n) {
             Err(DeckError::TooManyCopies)
         } else {
             Ok(())
@@ -491,7 +498,7 @@ impl SaveData {
     }
 
     /// Why the deck can't be used in a duel, if it can't.
-    pub fn deck_problem(&self) -> Option<String> {
+    pub fn deck_problem(&self, db: &CardDb) -> Option<String> {
         if self.rogue.as_ref().is_some_and(|r| r.pending_choice().is_some()) {
             return Some("A sigil is waiting for your choice.".into());
         }
@@ -510,24 +517,26 @@ impl SaveData {
         if self.extra.len() > EXTRA_MAX {
             return Some(format!("Your Extra Deck can hold at most {EXTRA_MAX} cards ({} now).", self.extra.len()));
         }
+        // Copies counted by name: Harpie Lady 1/2/3 count as Harpie Lady.
         let mut counts: BTreeMap<CardId, usize> = BTreeMap::new();
         for &id in self.deck.iter().chain(&self.extra) {
-            *counts.entry(id).or_insert(0) += 1;
+            *counts.entry(db.name_key(id)).or_insert(0) += 1;
         }
         if let Some(n) = self.copy_limit()
-            && counts.values().any(|&c| c > n)
+            && let Some((&key, _)) = counts.iter().find(|&(_, &c)| c > n)
         {
+            let name = db.get(key).map_or_else(|| "a card".to_string(), |c| format!("\"{}\"", c.name));
             return Some(if n == 1 {
-                "Singleton Pact: your deck can hold only 1 copy of each card.".to_string()
+                format!("Singleton Pact: your deck can hold only 1 card named {name}.")
             } else {
-                format!("Your deck has more than {n} copies of a card.")
+                format!("Your deck has more than {n} cards named {name}.")
             });
         }
         None
     }
 
     /// What's wrong with the deck, as a short button label.
-    pub fn deck_problem_short(&self) -> Option<String> {
+    pub fn deck_problem_short(&self, db: &CardDb) -> Option<String> {
         if self.rogue.as_ref().is_some_and(|r| r.pending_choice().is_some()) {
             return Some("Sigil choice waiting".into());
         }
@@ -545,11 +554,11 @@ impl SaveData {
         if self.extra.len() > EXTRA_MAX {
             return Some(format!("Extra Deck too big ({EXTRA_MAX} max)"));
         }
-        self.deck_problem().map(|_| format!("Too many copies ({} max)", self.copy_limit().unwrap_or(MAX_COPIES)))
+        self.deck_problem(db).map(|_| format!("Too many copies ({} max)", self.copy_limit().unwrap_or(MAX_COPIES)))
     }
 
-    pub fn deck_ok(&self) -> bool {
-        self.deck_problem().is_none()
+    pub fn deck_ok(&self, db: &CardDb) -> bool {
+        self.deck_problem(db).is_none()
     }
 
     /// Buy `qty` packs of each listed set, all or nothing: every card goes
@@ -1272,7 +1281,7 @@ impl SaveData {
         let fusion = run.choose_cursed(data, id).map_err(|()| ShopError::SoldOut)?;
         // Singleton Pact: the deck keeps 1 copy of each card.
         if id == rogue::SINGLETON_PACT {
-            self.trim_to_copy_limit();
+            self.trim_to_copy_limit(db);
         }
         self.restock_after_cursed(db, data);
         Ok(fusion)
@@ -1311,13 +1320,14 @@ impl SaveData {
         Ok(())
     }
 
-    /// Send copies past the copy limit from the deck back to the trunk.
-    pub fn trim_to_copy_limit(&mut self) {
+    /// Send cards past the copy limit (counted by name, see
+    /// [`CardDb::name_key`]) from the deck back to the trunk.
+    pub fn trim_to_copy_limit(&mut self, db: &CardDb) {
         let Some(limit) = self.copy_limit() else { return };
         let mut seen: BTreeMap<CardId, usize> = BTreeMap::new();
         let mut extra: Vec<CardId> = Vec::new();
         for &id in self.deck.iter().chain(&self.extra) {
-            let n = seen.entry(id).or_insert(0);
+            let n = seen.entry(db.name_key(id)).or_insert(0);
             *n += 1;
             if *n > limit {
                 extra.push(id);

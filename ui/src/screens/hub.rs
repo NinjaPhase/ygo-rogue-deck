@@ -12,7 +12,7 @@ use crate::widgets::text::{menu_screen, screen_title, stat_fixed};
 impl AppView {
     pub(crate) fn render_hub(&self, notice: Option<&String>, cx: &mut Context<Self>) -> Div {
         let Some(save) = &self.save else { return div() };
-        let problem = save.deck_problem();
+        let problem = self.db.as_deref().and_then(|db| save.deck_problem(db));
         let duel_sub = problem.clone().unwrap_or_else(|| "Random opponent · win coins".into());
         menu_screen()
             .child(screen_title("menu_book", save.mode.name(), format!("Slot {}", save.slot + 1)))

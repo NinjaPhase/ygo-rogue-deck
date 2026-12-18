@@ -238,7 +238,7 @@ fn deck_card(save: &SaveData, db: &CardDb, dirs: &Paths, shadow: bool) -> Div {
 pub(crate) fn ready_screen(state: &RogueState, save: &SaveData, db: &CardDb, data: &RogueData, dirs: &Paths, cx: &mut Context<AppView>) -> Div {
     let Some(run) = &save.rogue else { return div() };
     let round = data.round(run.round);
-    let problem = save.deck_problem_short();
+    let problem = save.deck_problem_short(db);
     let shop = save.shop_offer();
     let shop_sub = match shop {
         Some(o) => format!("{} cards · {} packs · {} sigils", o.cards.len(), o.packs.len(), o.sigils.len()),

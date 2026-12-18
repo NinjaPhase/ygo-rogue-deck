@@ -91,7 +91,7 @@ fn relic_picker_offers_3_unowned_sigils_with_a_reroll_and_is_used_up() {
     assert!(run.add_sigil(&data, "relic_picker").is_none());
     assert!(!run.sigils.iter().any(|s| s == "relic_picker"), "used up, never kept");
     assert_eq!(choose_kind(run), Some(ChoiceKind::Sigil));
-    assert!(save.deck_problem().is_some(), "no duel while a choice waits");
+    assert!(save.deck_problem(&db).is_some(), "no duel while a choice waits");
     save.prepare_run(&db, &data);
     let p = save.rogue.as_ref().unwrap().pending_choice().unwrap().clone();
     assert_eq!(p.options.len(), 3);

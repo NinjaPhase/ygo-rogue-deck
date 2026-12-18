@@ -68,9 +68,9 @@ fn rogue_saves_start_a_run_and_need_20_cards() {
 
     let mut s = s;
     s.deck = vec![SILVER_FANG; 3].into_iter().chain(std::iter::repeat_n(CELTIC, 3)).collect();
-    assert!(!s.deck_ok());
+    assert!(!s.deck_ok(&db));
     s.deck = db.ids_in_set("lob").into_iter().filter(|&id| !db.get(id).unwrap().is_extra_deck()).take(20).collect();
-    assert!(s.deck_ok(), "{:?}", s.deck_problem());
+    assert!(s.deck_ok(&db), "{:?}", s.deck_problem(&db));
 }
 
 #[test]
@@ -721,9 +721,9 @@ fn shop_is_closed_in_round_one_and_old_shop_saves_migrate() {
 fn short_deck_problem() {
     let db = db();
     let mut s = rogue_save(&db);
-    assert_eq!(s.deck_problem_short().as_deref(), Some("Not enough cards (20 req.)"));
+    assert_eq!(s.deck_problem_short(&db).as_deref(), Some("Not enough cards (20 req.)"));
     s.deck = db.ids_in_set("lob").into_iter().filter(|&id| !db.get(id).unwrap().is_extra_deck()).take(20).collect();
-    assert_eq!(s.deck_problem_short(), None);
+    assert_eq!(s.deck_problem_short(&db), None);
 }
 
 #[test]
@@ -1147,13 +1147,13 @@ fn deck_minimum_grows_after_each_boss() {
     run.round = 0;
     run.bosses_beaten = 0;
     assert_eq!(s.deck_min(), ROGUE_DECK_MIN);
-    assert_eq!(s.deck_problem_short(), None);
+    assert_eq!(s.deck_problem_short(&db), None);
     for _ in 0..3 {
         s.rogue.as_mut().unwrap().finish_duel(true, 0, &db, &data, &Affinity::none(&data), 1);
     }
     assert_eq!(s.deck_min(), 30);
-    assert_eq!(s.deck_problem_short().as_deref(), Some("Not enough cards (30 req.)"));
-    assert!(!s.deck_ok());
+    assert_eq!(s.deck_problem_short(&db).as_deref(), Some("Not enough cards (30 req.)"));
+    assert!(!s.deck_ok(&db));
 }
 
 #[test]

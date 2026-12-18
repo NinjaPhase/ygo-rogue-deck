@@ -1376,6 +1376,10 @@ pub struct Choice {
     /// Shown while picking, e.g. "Choose 2 of your monsters".
     #[serde(default)]
     pub prompt: String,
+    /// An optional choice (`min` 0): the Yes / No question asked before
+    /// picking, e.g. "Would you like to Set a Spell/Trap card?".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ask: String,
     /// Take exactly as many cards as the Level of the card picked for the
     /// earlier choice of this name (Skull Lair).
     #[serde(default)]

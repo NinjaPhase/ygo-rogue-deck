@@ -40,11 +40,14 @@ pub struct Selection {
     pub source: Option<CardRef>,
     /// A mandatory choice (a flip effect): it can't be cancelled.
     pub forced: bool,
+    /// Optional choices (by index) answered Yes to: their cards are being
+    /// picked (see [`Battle::optional_ask`]).
+    pub asked: Vec<usize>,
 }
 
 impl Selection {
     pub(crate) fn new(title: String, kind: SelKind, candidates: Vec<Action>) -> Self {
-        Self { title, kind, candidates, picked: vec![], attacker: None, source: None, forced: false }
+        Self { title, kind, candidates, picked: vec![], attacker: None, source: None, forced: false, asked: vec![] }
     }
 
     pub(crate) fn targets(source: CardRef, candidates: Vec<Action>) -> Self {
@@ -89,9 +92,43 @@ pub(crate) fn segments(choices: &[Choice], targets: &[CardRef]) -> Vec<Vec<CardR
 }
 
 impl Battle {
+    /// The question before an optional choice (`min` 0, with an `ask`:
+    /// Dust Tornado's Set) comes up, while it waits for Yes or No: what it
+    /// asks. Yes picks its cards; No skips it.
+    pub fn optional_ask(&self) -> Option<String> {
+        let sel = self.selection.as_ref().filter(|s| s.kind == SelKind::Target)?;
+        let p = self.progress(sel);
+        if p.options.is_empty() || p.complete.is_none() || sel.asked.contains(&p.choice) {
+            return None;
+        }
+        let choice = self.duel.choices(sel.source?).into_iter().nth(p.choice).filter(|c| c.min == 0 && !c.ask.is_empty())?;
+        Some(choice.ask)
+    }
+
+    /// The optional choice's question answered: Yes, pick its cards; No,
+    /// go without.
+    pub fn answer_optional(&mut self, yes: bool) {
+        if self.optional_ask().is_none() {
+            return;
+        }
+        if yes {
+            let Some(sel) = &self.selection else { return };
+            let k = self.progress(sel).choice;
+            if let Some(sel) = &mut self.selection {
+                sel.asked.push(k);
+            }
+            self.version += 1;
+        } else {
+            self.finish();
+        }
+    }
+
     /// Cards/zones to outline as clickable.
     pub fn selectable(&self) -> Vec<CardRef> {
         if let Some(sel) = &self.selection {
+            if self.optional_ask().is_some() {
+                return Vec::new();
+            }
             return self.selection_options(sel);
         }
         if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {

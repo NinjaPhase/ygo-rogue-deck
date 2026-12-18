@@ -43,6 +43,10 @@ impl AppView {
             Screen::Battle(b) if b.sigil_panel && !self.detail_sigils(b).is_empty() => &self.sigil_scroll,
             Screen::Battle(_) => &self.detail_scroll,
             Screen::Rogue(r) if self.save.as_ref().and_then(|s| s.rogue.as_ref()).is_some_and(|run| run.is_over()) => &r.end_sigils,
+            Screen::Rogue(r) if r.fusion.is_some() => &r.fusion_text,
+            // Card Picker: its info pane's text.
+            Screen::Rogue(r) if r.pick_card.is_some() && crate::screens::rogue::choice::picking_card(self) => &r.pick_text,
+            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => &r.pack_text,
             Screen::Rogue(r) if r.in_shop => &r.shop_text,
             _ => return,
         };
@@ -368,8 +372,9 @@ impl AppView {
     }
 
     fn new_battle(&mut self) -> Result<Battle, String> {
+        let db = self.card_db()?;
         let save = self.save.as_ref().ok_or("no save is open")?;
-        if let Some(problem) = save.deck_problem().filter(|_| !self.seeded) {
+        if let Some(problem) = save.deck_problem(&db).filter(|_| !self.seeded) {
             return Err(problem);
         }
         let player_deck = save.deck.clone();

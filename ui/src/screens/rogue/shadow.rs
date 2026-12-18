@@ -206,9 +206,6 @@ pub(crate) fn shadow_screen(state: &RogueState, save: &SaveData, run: &RogueRun,
                     .flex()
                     .items_center()
                     .justify_center()
-                    .border_1()
-                    .border_color(theme::cya(0.35))
-                    .bg(theme::cya(0.1))
                     .text_color(theme::cy())
                     .child(cy::ico("refresh", 20.0)),
             )
