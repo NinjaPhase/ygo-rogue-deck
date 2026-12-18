@@ -296,7 +296,7 @@ impl Duel {
         }
         for z in 0..MONSTER_ZONES {
             if let Some(m) = self.field_card_mut(CardRef::monster(p, z)).filter(|m| m.position.is_face_up()) {
-                m.boosts.push(crate::state::TempBoost { atk: half, def: half, until: None, battle: false, battle_phase: false });
+                m.boosts.push(crate::state::TempBoost { atk: half, def: half, until: None, battle: false, battle_phase: false, face_up: false });
             }
         }
     }
@@ -397,6 +397,7 @@ impl Duel {
             && m.position != Position::FaceDownDefense
         {
             m.position = Position::FaceDownDefense;
+            m.boosts.retain(|b| !b.face_up);
             ev.push(Event::PositionChanged { player: me, zone: mon.idx, position: Position::FaceDownDefense });
         }
         let deck: Vec<CardRef> = pick("deck").into_iter().filter(|r| r.loc == Location::Deck).collect();

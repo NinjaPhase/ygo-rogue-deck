@@ -109,7 +109,7 @@ impl Duel {
                 let turn = self.turn;
                 for z in 0..MONSTER_ZONES {
                     if let Some(m) = self.field_card_mut(CardRef::monster(player, z)).filter(|m| m.position.is_face_up()) {
-                        m.boosts.push(crate::state::TempBoost { atk: -v, def: 0, until: Some(turn), battle: false, battle_phase: false });
+                        m.boosts.push(crate::state::TempBoost { atk: -v, def: 0, until: Some(turn), battle: false, battle_phase: false, face_up: false });
                     }
                 }
             }

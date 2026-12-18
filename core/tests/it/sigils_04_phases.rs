@@ -308,7 +308,7 @@ fn jar_of_echoes_sets_a_face_up_monster_in_your_standby_phase() {
 }
 
 /// Upstream: the monster keeps its lower Level on the field until the end
-/// of the turn. Here: only in the hand (for its Tribute Summon).
+/// of the turn. Here: the same (`moved_level_down`).
 #[test]
 fn waning_star_lowers_a_random_monster_in_hand_for_the_turn() {
     let mut d = duel(&["waning_star"], &[ORION], &[PETIT_MOTH; 10]);
@@ -592,8 +592,9 @@ fn dragon_lords_decree_discards_two_dragons_for_a_big_one() {
 }
 
 /// Upstream: unaffected by other card effects (relics and curses still
-/// apply). Here: other cards' effects don't reach it as they resolve; other
-/// cards' lasting ATK/DEF changes still do.
+/// apply). Here: the same; other cards' effects don't reach it as they
+/// resolve, nor do their continuous ATK/DEF changes (Field Spells, equips,
+/// boosts from face-up cards).
 #[test]
 fn blue_eyes_radiance_calls_an_unaffected_shining_dragon() {
     let mut d = duel(&["blue_eyes_radiance"], &[BEWD, DARK_HOLE, BEWD], &[SILVER_FANG, SHINING]);

@@ -271,14 +271,15 @@ fn every_template_works_in_a_duel() {
 fn a_second_normal_summon_of_the_kind() {
     let e = forced(&warriors(), "extra_summon", 0);
     let mut d = duel(&e, &[CELTIC, AXE_RAIDER, CELTIC], &[CELTIC; 5]);
+    // One of the kind takes the extra Normal Summon first (upstream's
+    // EFFECT_EXTRA_SUMMON_COUNT: either order); the turn's own is free.
     summon(&mut d, CELTIC);
-    // The Normal Summon is used; one more of the kind.
     let idx = d.players[0].hand.iter().position(|&c| c == AXE_RAIDER).unwrap();
-    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::SetMonster { .. })), "no extra Set");
     assert!(summon_action(&d, AXE_RAIDER).is_some(), "hand {idx}");
     summon(&mut d, AXE_RAIDER);
-    // Once per turn.
+    // Both used: no third, and no Set.
     assert!(summon_action(&d, CELTIC).is_none());
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::SetMonster { .. })), "no extra Set");
     assert_eq!(d.players[0].monsters.iter().flatten().count(), 2);
 }
 
@@ -289,8 +290,11 @@ fn the_extra_normal_summon_is_only_for_its_monsters() {
     let mut d = duel(&e, &[HARPIE, CELTIC, HARPIE], &[CELTIC; 5]);
     summon(&mut d, CELTIC);
     assert!(summon_action(&d, HARPIE).is_some());
-    let mut d = duel(&e, &[HARPIE, CELTIC], &[CELTIC; 5]);
+    // A Harpie first takes the extra one: the turn's own is still free.
+    let mut d = duel(&e, &[HARPIE, CELTIC, CELTIC], &[CELTIC; 5]);
     summon(&mut d, HARPIE);
+    assert!(summon_action(&d, CELTIC).is_some());
+    summon(&mut d, CELTIC);
     assert!(summon_action(&d, CELTIC).is_none());
 }
 

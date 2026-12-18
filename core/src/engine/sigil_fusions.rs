@@ -150,12 +150,59 @@ impl Duel {
     }
 
     /// The Types of the monster at `r`: every one (Perfect Adaptation), else
-    /// its own.
+    /// its own, and those Cold Blood adds.
     pub fn races_of(&self, r: CardRef) -> Vec<String> {
         if self.sigf_all_traits(r) {
             return crate::effects::ALL_RACES.iter().map(|s| s.to_string()).collect();
         }
-        self.race_of(r).into_iter().collect()
+        let mut out: Vec<String> = self.race_of(r).into_iter().collect();
+        for t in self.sigf_field_types(r) {
+            if !out.iter().any(|x| x.eq_ignore_ascii_case(&t)) {
+                out.push(t);
+            }
+        }
+        out
+    }
+
+    /// Cold Blood: the Types the face-up Field Spells on either side raise
+    /// the ATK/DEF of, which the face-up monster at `r` also has, for every
+    /// effect (upstream's EFFECT_ADD_RACE).
+    pub(super) fn sigf_field_types(&self, r: CardRef) -> Vec<String> {
+        if self.sigf.traits_guard.get()
+            || r.loc != Location::Monster
+            || !self.field_card(r).is_some_and(|m| m.position.is_face_up())
+            || !self.sigf_any_sigil(|s| matches!(s, Static::FieldSpellTypes { .. }))
+        {
+            return Vec::new();
+        }
+        // Its own filter (a Reptile) reads the Type without these.
+        self.sigf.traits_guard.set(true);
+        let hit = self.statics().into_iter().any(|(p, src, s)| match s {
+            Static::FieldSpellTypes { filter } => self.matches(&filter, p, r, Some(src)),
+            _ => false,
+        });
+        self.sigf.traits_guard.set(false);
+        if !hit {
+            return Vec::new();
+        }
+        let mut out: Vec<String> = Vec::new();
+        for p in 0..2 {
+            let Some(fz) = self.field_card(CardRef::field_zone(p)).filter(|f| f.position.is_face_up()) else { continue };
+            for e in self.card(fz.card).map(|c| c.effects.as_slice()).unwrap_or_default() {
+                for op in &e.operation {
+                    if let Operation::FieldBoost { races, atk, def, .. } = op
+                        && (*atk > 0 || *def > 0)
+                    {
+                        for t in races {
+                            if !out.iter().any(|x| x.eq_ignore_ascii_case(t)) {
+                                out.push(t.clone());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// The face-up monster at `r` is about to be destroyed: a

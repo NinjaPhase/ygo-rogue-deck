@@ -67,6 +67,27 @@ impl Duel {
         self.players[p].hand_level_down.iter().filter(|&&(c, turn, _)| c == id && turn == self.turn).map(|&(_, _, by)| by as i32).sum()
     }
 
+    /// `p`'s `id` left the hand: a Waning Star Level-down on it goes with it
+    /// (upstream resets it on leaving the field, not on reaching it).
+    pub(super) fn level_down_left_hand(&mut self, p: PlayerId, id: CardId) {
+        let turn = self.turn;
+        let pl = &mut self.players[p];
+        if let Some(i) = pl.hand_level_down.iter().position(|&(c, t, _)| c == id && t == turn) {
+            let e = pl.hand_level_down.remove(i);
+            pl.moved_level_down.retain(|&(_, t, _)| t == turn);
+            pl.moved_level_down.push(e);
+        }
+    }
+
+    /// How many Levels lower the face-up monster at `r`, placed this turn
+    /// from the hand, still counts (Waning Star, until the end of the turn).
+    pub(super) fn field_level_down(&self, r: CardRef, id: CardId) -> i32 {
+        if !self.field_card(r).is_some_and(|m| m.placed_turn == self.turn && m.position.is_face_up()) {
+            return 0;
+        }
+        self.players[r.player].moved_level_down.iter().filter(|&&(c, t, _)| c == id && t == self.turn).map(|&(_, _, by)| by as i32).sum()
+    }
+
     // ------------------------------------------------------------- unaffected
 
     /// Whether the effect of `card` doesn't reach the monster at `r`: it is

@@ -309,7 +309,7 @@ impl Duel {
                 let (battle, battle_phase) = (*lasts == Duration::Battle, *lasts == Duration::BattlePhase);
                 for r in picked {
                     if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
-                        m.boosts.push(TempBoost { atk: n, def: 0, until, battle, battle_phase });
+                        m.boosts.push(TempBoost { atk: n, def: 0, until, battle, battle_phase, face_up: false });
                     }
                 }
             }

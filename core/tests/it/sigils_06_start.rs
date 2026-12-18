@@ -319,9 +319,9 @@ fn ten_thousand_hands_adds_a_ritual_card() {
 
 /// Upstream: `parasite_infestation`: at the start of turn 1's Draw Phase,
 /// after both opening hands, a new "Parasite Paracide" goes face-up into
-/// the opponent's Deck with its when-drawn trigger. Here: right after the
-/// opening hands; the opponent owns it (upstream: the relic's holder does,
-/// which only changes whose GY it goes to).
+/// the opponent's Deck with its when-drawn trigger; the relic's holder owns
+/// it. Here: right after the opening hands (the same moment in play); the
+/// holder owns it (`foreign`), so it goes to their GY.
 #[test]
 fn parasite_infestation_plants_paracide_in_the_opponents_deck() {
     let (mut d, _) = start(&["parasite_infestation"], deck(&[]), 7);

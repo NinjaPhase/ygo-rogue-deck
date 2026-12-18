@@ -99,6 +99,8 @@ impl Duel {
                 let foe = opponent(p);
                 self.players[foe].deck.push(*id);
                 self.players[foe].planted.push(*id);
+                // Upstream: the sigil's holder owns it.
+                self.players[foe].foreign.push(*id);
                 // Face-up in the Deck: both players see it go in.
                 ev.push(Event::Revealed { player: p, card: *id });
                 self.shuffle_deck(foe);

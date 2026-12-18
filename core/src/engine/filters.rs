@@ -85,6 +85,17 @@ impl Duel {
                 return false;
             }
             race = Some(f.race.clone());
+        } else if race.is_some() {
+            // Cold Blood: also each Type a face-up Field Spell raises.
+            let extra = self.sigf_field_types(r);
+            if f.race_not.as_ref().is_some_and(|n| extra.iter().any(|x| x.eq_ignore_ascii_case(n))) {
+                return false;
+            }
+            if let Some(want) = &f.race
+                && extra.iter().any(|x| x.eq_ignore_ascii_case(want))
+            {
+                race = Some(Some(want.clone()));
+            }
         }
         // Its Attributes where it is: changed on the field, or by the
         // Transplant sigils in the hand, Deck and GY too.

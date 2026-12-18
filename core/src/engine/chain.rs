@@ -116,9 +116,14 @@ impl Duel {
             }
         }
         self.tributing = false;
+        // Court Audience: a Knight takes the extra Normal Summon first, so
+        // the turn's own is still free (upstream: either order).
+        let counts = counts && (position == Position::FaceDownDefense || !self.sigc_extra_first(tp, hand_idx));
         if counts {
             self.sigc_note_normal_summon(tp);
         }
+        let card = self.players[tp].hand[hand_idx];
+        self.level_down_left_hand(tp, card);
         let p = &mut self.players[tp];
         let card = p.hand.remove(hand_idx);
         let zone = p.free_monster_zone().expect("checked by legal_actions");
@@ -611,7 +616,7 @@ impl Duel {
                 // Overwhelming Power: then the targeted monsters gain ATK.
                 for r in protected.into_iter().filter(|_| atk != 0) {
                     if let Some(m) = self.field_card_mut(r) {
-                        m.boosts.push(TempBoost { atk, def: 0, until: None, battle: false, battle_phase: false });
+                        m.boosts.push(TempBoost { atk, def: 0, until: None, battle: false, battle_phase: false, face_up: false });
                     }
                 }
                 self.after_resolving(&link, &eff, false, ev);

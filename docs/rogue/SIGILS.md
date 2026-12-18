@@ -62,8 +62,18 @@ Each is also an `// Upstream: ... Here: ...` comment on its test. Among them:
   Clone Token (a DARK Fiend), where upstream has a custom DARK Machine Token.
   The copy makes it a Machine with the copied Level and Attribute, so only
   the printed Type differs.
-- Chimera Sphinx's Summon from the Deck follows the normal Summoning
-  conditions; upstream ignores them.
+- Effects upstream gives a monster as a summon procedure (Herald of Heaven,
+  Dragon Lord's Decree, Silent Rite and others) are the sigil's own effect
+  here, most resolving at once with no chain.
+
+Brought in line with upstream (December 2026): Almighty (halving gets
+through), Spring Growth (ends face-down), Cold Blood (the Types count for
+every effect), Waning Star (the Level stays low on the field), Jin Trio (one
+negation per trio monster), My Pride and Soul (any destruction), Blue-Eyes
+Radiance and Level Up Chain (continuous effects don't reach them), Chimera
+Sphinx (ignores Summoning conditions), Parasite Infestation (the holder owns
+Paracide), Court Audience (either order), Sun's Judgment (each payment
+halved on its own) and Demonic Pact (only waived costs).
 
 ## Not ported
 

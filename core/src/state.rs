@@ -386,6 +386,10 @@ pub struct TempBoost {
     /// Only until the end of the Battle Phase.
     #[serde(default)]
     pub battle_phase: bool,
+    /// Only while the monster stays face-up: ends when it is turned
+    /// face-down (upstream's RESETS_STANDARD; Rogue sigil Spring Growth).
+    #[serde(default)]
+    pub face_up: bool,
 }
 
 /// How a card got to its GY (one entry per card that went there; dropped
@@ -553,6 +557,11 @@ pub struct Player {
     /// `drawn` effect (Parasite Paracide).
     #[serde(default)]
     pub planted: Vec<CardId>,
+    /// Cards in this player's Deck or hand that the opponent owns (a
+    /// planted Parasite Paracide): taken from there, they are the
+    /// opponent's, so they go to the opponent's GY.
+    #[serde(default)]
+    pub foreign: Vec<CardId>,
     /// Cards in this player's hand that the opponent owns (Graverobber).
     #[serde(default)]
     pub borrowed: Vec<CardId>,
@@ -612,6 +621,10 @@ pub struct Player {
     /// (Waning Star).
     #[serde(default)]
     pub hand_level_down: Vec<(CardId, u32, u8)>,
+    /// Those that left the hand this turn: they keep the lower Level on the
+    /// field until the end of the turn (card, turn, by; Waning Star).
+    #[serde(default)]
+    pub moved_level_down: Vec<(CardId, u32, u8)>,
     /// Cards in their hand that are another Level this turn: (card, turn,
     /// Level) (Level Conversion Lab).
     #[serde(default)]

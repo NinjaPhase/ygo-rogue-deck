@@ -687,6 +687,10 @@ impl Duel {
             || p.duel_locked_names.contains(&id)
             || (eff.once_per_turn_by_name && p.used_names.contains(&id))
             || eff.times_per_turn.is_some_and(|n| p.used_names.iter().filter(|&&u| u == id).count() as u32 >= n)
+            || eff
+                .times_per_turn_per
+                .as_ref()
+                .is_some_and(|f| p.used_names.iter().filter(|&&u| u == id).count() >= self.candidates(f, player, None).len())
             || (eff.once_per_duel && p.used_duel.contains(&id))
     }
 
@@ -702,7 +706,8 @@ impl Duel {
     /// trigger, the one used: Tiki Peace's).
     pub(super) fn mark_effect_used(&mut self, player: PlayerId, id: CardId, i: usize) {
         let Some(e) = self.card(id).and_then(|c| c.effects.get(i)) else { return };
-        let (by_name, by_duel) = (e.once_per_turn_by_name || e.times_per_turn.is_some(), e.once_per_duel);
+        let by_name = e.once_per_turn_by_name || e.times_per_turn.is_some() || e.times_per_turn_per.is_some();
+        let by_duel = e.once_per_duel;
         if by_name {
             self.players[player].used_names.push(id);
         }

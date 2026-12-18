@@ -742,7 +742,7 @@ fn mucus_yolk_attacks_directly_and_grows_after_dealing_damage() {
     let mut d = duel(&[]);
     up(&mut d, 0, 0, yolk);
     up(&mut d, 1, 0, BEWD);
-    d.players[0].monsters[0].as_mut().unwrap().boosts.push(TempBoost { atk: 500, def: 0, until: None, battle: false, battle_phase: false });
+    d.players[0].monsters[0].as_mut().unwrap().boosts.push(TempBoost { atk: 500, def: 0, until: None, battle: false, battle_phase: false, face_up: false });
     to_battle(&mut d);
     assert!(can_attack(&d, 0, AttackTarget::Direct));
     attack(&mut d, 0, AttackTarget::Direct);

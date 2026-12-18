@@ -105,6 +105,18 @@ impl Duel {
                     _ => &mut pl.extra,
                 };
                 let card = pile.remove(r.idx);
+                if r.loc == Location::Hand {
+                    self.level_down_left_hand(p, card);
+                }
+                let pl = &mut self.players[p];
+                // The opponent's card (a planted Parasite Paracide).
+                let mut owner = p;
+                if matches!(r.loc, Location::Hand | Location::Deck)
+                    && let Some(i) = pl.foreign.iter().position(|&c| c == card)
+                {
+                    pl.foreign.remove(i);
+                    owner = opponent(p);
+                }
                 let mut proper = false;
                 if r.loc == Location::Grave {
                     if let Some(i) = pl.grave_proper.iter().position(|&c| c == card) {
@@ -115,7 +127,7 @@ impl Duel {
                         pl.grave_marks.remove(i);
                     }
                 }
-                Some((card, proper, p))
+                Some((card, proper, owner))
             }
         }
     }

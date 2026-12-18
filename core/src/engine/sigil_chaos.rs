@@ -44,6 +44,26 @@ impl Duel {
         }));
     }
 
+    /// `p` is about to Normal Summon their hand's `hand_idx` before their
+    /// Normal Summon of the turn: if an `extra_normal_summon_of` of theirs
+    /// covers it and is unused, it takes that extra one instead (true).
+    pub(super) fn sigc_extra_first(&mut self, p: PlayerId, hand_idx: usize) -> bool {
+        if self.players[p].normal_summoned_this_turn || self.sigc.extra_summoned[p] == Some(self.turn) {
+            return false;
+        }
+        let r = CardRef::hand(p, hand_idx);
+        let covered = self.statics().into_iter().any(|(owner, src, s)| match s {
+            Static::ExtraNormalSummonOf { filter } if owner == p => {
+                self.matches(&CardFilter { zone: Vec::new(), ..*filter }, p, r, Some(src))
+            }
+            _ => false,
+        });
+        if covered {
+            self.sigc.extra_summoned[p] = Some(self.turn);
+        }
+        covered
+    }
+
     /// `p` Normal Summons (one that counts): after their first this turn,
     /// it is the extra one.
     pub(super) fn sigc_note_normal_summon(&mut self, p: PlayerId) {

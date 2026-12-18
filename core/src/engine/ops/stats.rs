@@ -14,7 +14,7 @@ impl Duel {
             }
             // Continuous: applied in `stat` while the card is face-up.
             Operation::FieldBoost { .. } => {}
-            Operation::BoostUntilEnd { atk, def, per, per_chosen, per_declared, lasts, double, half, per_done, times, .. } => {
+            Operation::BoostUntilEnd { atk, def, per, per_chosen, per_declared, lasts, double, half, per_done, times, while_face_up, .. } => {
                 let mut n = 1;
                 if let Some(a) = times {
                     n = self.amount(a, ctx);
@@ -47,6 +47,7 @@ impl Duel {
                             until,
                             battle,
                             battle_phase,
+                            face_up: *while_face_up,
                         });
                     }
                 }

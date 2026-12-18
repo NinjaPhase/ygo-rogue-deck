@@ -71,6 +71,28 @@ impl Duel {
         let Some(c) = self.card(m.card) else { return 0 };
         let equips: Vec<(CardId, CardRef)> = self.equips_of(r);
         let spells_reach = !self.unaffected_by_spells(r, None) && !self.arc_spell_trap_immune(r, None, None);
+        // Blue-Eyes Radiance and Level Up Chain: other cards' (the
+        // opponent's monsters') continuous effects don't reach it either, as
+        // upstream's EFFECT_IMMUNE_EFFECT.
+        let radiant = m.position.is_face_up() && m.unaffected_until.is_some_and(|t| t >= self.turn);
+        let mut monster_immune: Option<bool> = None;
+        if m.position.is_face_up() {
+            for (owner, src, s) in &statics {
+                if let Static::UnaffectedByMonsterEffects { filter, opponent } = s
+                    && *owner == r.player
+                    && self.matches(&CardFilter { include_self: true, ..*filter.clone() }, *owner, r, Some(*src))
+                {
+                    monster_immune = Some(monster_immune.unwrap_or(true) && *opponent);
+                }
+            }
+        }
+        let immune_to = |card: CardId, user: PlayerId| {
+            card < SIGIL_ID_BASE
+                && ((radiant && card != m.card)
+                    || monster_immune.is_some_and(|opp_only| {
+                        (!opp_only || user != r.player) && self.card(card).is_some_and(|c| c.is_monster())
+                    }))
+        };
         // Equip changes that apply to this monster (not from negated cards):
         // the operation, its Standby count, its declarations and how many times
         // it applies (`per`).
@@ -88,7 +110,7 @@ impl Duel {
                 bonus[1] += fc.equip_bonus[1];
                 equipped_stats.get_or_insert((ec.atk, ec.def));
             }
-            if self.negated_at(er) || (ec.kind == CardKind::Spell && !spells_reach) {
+            if self.negated_at(er) || (ec.kind == CardKind::Spell && !spells_reach) || immune_to(eq, er.player) {
                 continue;
             }
             for op in ec.effects.iter().flat_map(|e| e.operation.iter()) {
@@ -134,7 +156,8 @@ impl Duel {
         }
         let face_up = m.position.is_face_up();
         // Adhesion Trap Hole halves it; Amazoness Spellcaster sets it.
-        if m.base_halved && !rules.no_loss {
+        // Almighty doesn't stop halving (upstream: only fixed values).
+        if m.base_halved {
             base_atk /= 2;
         }
         // Fusilier Dragon summoned without Tributing.
@@ -226,7 +249,7 @@ impl Duel {
                 for p in 0..2 {
                     let fr = CardRef::field_zone(p);
                     let Some(fz) = self.field_card(fr) else { continue };
-                    if self.negated_at(fr) {
+                    if self.negated_at(fr) || immune_to(fz.card, p) {
                         continue;
                     }
                     for e in self.card(fz.card).map(|c| c.effects.as_slice()).unwrap_or_default() {
@@ -234,9 +257,7 @@ impl Duel {
                             if let Operation::FieldBoost { races, filter, atk: a, def: d } = op {
                                 let by_race = my_races.iter().any(|x| races.contains(x));
                                 let by_filter = filter.as_ref().is_some_and(|f| self.matches(f, p, r, None));
-                                // Cold Blood: also each Type it raises.
-                                let by_type = rules.field_types && !races.is_empty() && (*a > 0 || *d > 0);
-                                if by_race || by_filter || by_type {
+                                if by_race || by_filter {
                                     gains.push((if atk { *a } else { *d }, Some(p)));
                                 }
                             }
@@ -277,6 +298,9 @@ impl Duel {
                 if needs.is_some_and(|f| self.candidates(&f, owner, Some(src)).is_empty()) {
                     continue;
                 }
+                if src != r && self.card_at(src).is_some_and(|id| immune_to(id, owner)) {
+                    continue;
+                }
                 let applies = if this { src == r } else { self.matches(&filter, owner, r, Some(src)) };
                 if !applies {
                     continue;
@@ -306,8 +330,9 @@ impl Duel {
             sigil_gains.into_iter().map(|x| (x, None)).chain(gains.into_iter().map(|(x, f)| (x * sign, f))).collect();
         v += rules.total(&parts);
         v = self.ast_stat(r, atk, v);
-        if atk && !rules.no_loss {
-            // Mirror Wall: halved while that card stays face-up.
+        if atk {
+            // Mirror Wall: halved while that card stays face-up (Almighty
+            // doesn't stop it: upstream, only fixed values).
             if let Some((src, card)) = m.halved_by
                 && self.field_card(src).is_some_and(|f| f.card == card && f.position.is_face_up())
             {
@@ -335,7 +360,6 @@ impl Duel {
                 Static::SwapBaseStats => out.swap = true,
                 // Reversed Might, amplified: only one side's.
                 Static::SwapBaseStatsOf { controller } if players_for(*controller, *owner).contains(&r.player) => out.swap = true,
-                Static::FieldSpellTypes { filter } if hits(filter) => out.field_types = true,
                 _ => {}
             }
         }
@@ -749,9 +773,11 @@ impl Duel {
                 level += by;
             }
         }
-        // Waning Star.
+        // Waning Star: in the hand, and on the field the turn it got there.
         if r.loc == Location::Hand {
             level -= self.hand_level_down(r.player, id);
+        } else if r.loc == Location::Monster {
+            level -= self.field_level_down(r, id);
         }
         level.clamp(1, 12) as u8
     }
@@ -791,14 +817,13 @@ struct StatRules {
     /// Gains from each player's Field Spells count this many more times
     /// (Field Amplifier).
     field_double: [i32; 2],
-    /// Nothing lowers its ATK/DEF (Almighty).
+    /// No fixed loss lowers its ATK/DEF, nor a "becomes 0" (Almighty);
+    /// halving still does.
     no_loss: bool,
     /// What lowers it is halved (Stand Tall).
     halve_loss: bool,
     /// Original ATK and DEF switched (Sword and Shield).
     swap: bool,
-    /// Also each Type a Field Spell raises (Cold Blood).
-    field_types: bool,
 }
 
 impl StatRules {

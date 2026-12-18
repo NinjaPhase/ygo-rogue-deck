@@ -336,6 +336,9 @@ impl Duel {
                 .candidates(standby_cost, ctx.me, ctx.this)
                 .into_iter()
                 .filter(|&r| self.field_card(r).is_some_and(|m| m.position.is_face_up()))
+                // Only those whose own Standby effect runs, so Pandemonium
+                // waives a cost (upstream refunds the waived payments).
+                .filter(|&r| !self.effects_negated(r))
                 .filter_map(|r| self.card_at(r).and_then(|id| self.card(id)))
                 .filter_map(|c| c.effects.iter().filter(|e| e.trigger == Trigger::Standby).find_map(|e| first_fixed_cost(&e.operation)))
                 .sum(),

@@ -376,7 +376,7 @@ fn grimoire_of_greed_draws_six_and_discards_five() {
 
 /// Upstream: Level One's and LEVEL UP's start, LV monsters +500 ATK and
 /// immune to the opponent's monster effects. Here: the same; the immunity
-/// stops what the effects do to them (not lasting changes).
+/// stops what the effects do to them and their continuous ATK/DEF changes.
 #[test]
 fn level_up_chain_starts_with_an_lv_monster_and_level_up() {
     let d = fresh([&["level_up_chain"], &[]], deck(&[INSECT_LV1]));

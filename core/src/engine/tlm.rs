@@ -715,7 +715,7 @@ impl Duel {
                 let mut done = 0;
                 for r in picked.into_iter().filter(|r| r.loc == Location::Monster) {
                     if let Some(m) = self.field_card_mut(r).filter(|m| m.position.is_face_up()) {
-                        m.boosts.push(crate::state::TempBoost { atk: n, def: 0, until, battle, battle_phase });
+                        m.boosts.push(crate::state::TempBoost { atk: n, def: 0, until, battle, battle_phase, face_up: false });
                         done += 1;
                     }
                 }

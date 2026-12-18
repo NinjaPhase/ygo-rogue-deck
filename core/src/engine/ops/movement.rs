@@ -337,6 +337,10 @@ impl Duel {
                     if *plant {
                         self.players[p].planted.push(*card);
                     }
+                    // Its owner stays its owner in another's Deck.
+                    if *owner != p {
+                        self.players[p].foreign.push(*card);
+                    }
                     ev.push(Event::ReturnedToDeck { player: p, card: *card, bottom: *bottom });
                     if face_up.contains(from) {
                         into_deck.push((p, *card));

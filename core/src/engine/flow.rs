@@ -14,7 +14,10 @@ impl Duel {
         self.rds_monsters_landed();
         let mut merged: Vec<Happening> = Vec::new();
         for h in std::mem::take(&mut self.happened) {
-            match merged.iter_mut().find(|m| m.kind == h.kind && m.player == h.player && m.card.is_none() && h.card.is_none()) {
+            // Each LP payment is its own (upstream's EVENT_PAY_LPCOST: Sun's
+            // Judgment halves each).
+            let merges = h.kind != EventKind::LpPaid;
+            match merged.iter_mut().find(|m| merges && m.kind == h.kind && m.player == h.player && m.card.is_none() && h.card.is_none()) {
                 Some(m) => m.count += h.count,
                 None => merged.push(h),
             }

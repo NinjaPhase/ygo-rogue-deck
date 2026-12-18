@@ -329,6 +329,7 @@ fn five_headed_dragon_survives_battle_with_a_dark_monster() {
         until: None,
         battle: false,
         battle_phase: false,
+        face_up: false,
     });
     to_battle(&mut d);
     attack(&mut d, 0, AttackTarget::Monster(0));

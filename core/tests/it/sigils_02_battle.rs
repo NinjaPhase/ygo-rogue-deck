@@ -395,9 +395,8 @@ fn token_martyrs_burns_for_your_destroyed_tokens() {
     assert_eq!(d.players[0].lp, 8000);
 }
 
-/// Upstream: `sun_judgment`, damage equal to half the LP you pay. Here:
-/// payments merged into one happening (two in one chain link) are halved
-/// together.
+/// Upstream: `sun_judgment`, damage equal to half the LP you pay, each
+/// payment on its own. Here: the same (`lp_paid` happenings aren't merged).
 #[test]
 fn suns_judgment_burns_half_the_lp_paid() {
     let mut d = duel([&["suns_judgment"], &[]], &[PREMATURE_BURIAL, DIAN_KETO], &[]);
@@ -412,8 +411,9 @@ fn suns_judgment_burns_half_the_lp_paid() {
 
 /// Upstream: `demonic_pact`, half the LP paid for "Archfiend" cards back,
 /// and with Pandemonium out, half the Archfiends' Standby costs gained.
-/// Here: the second half adds up each face-up Archfiend's first fixed
-/// Standby Phase LP cost.
+/// Here: the same; the second half adds up the first fixed Standby Phase LP
+/// cost of each face-up Archfiend whose effects aren't negated (the costs
+/// Pandemonium waives).
 #[test]
 fn demonic_pact_refunds_archfiend_costs() {
     // Infernalqueen pays 500 in the Standby Phase: 250 back.
@@ -480,8 +480,8 @@ fn sacrifice_the_weak_shields_the_highest_atk() {
 // ------------------------------------------------------------------ summons and the hand
 
 /// Upstream: `tailwind`, once per turn, Normal Summoning a WIND monster
-/// returns an opponent's Spell/Trap to the hand. Here: Flip Summons too
-/// (upstream's on-summon hook).
+/// returns an opponent's Spell/Trap to the hand; its hook covers Flip
+/// Summons too. Here: the same.
 #[test]
 fn tailwind_bounces_a_spell_trap_when_a_wind_monster_is_summoned() {
     let mut d = duel([&["tailwind"], &[]], &[KURAMA], &[]);

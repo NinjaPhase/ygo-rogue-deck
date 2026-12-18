@@ -210,8 +210,8 @@ fn my_pride_and_soul_shuts_the_opponents_traps_in_your_battle_phase() {
 
 /// Upstream: once per turn, a "Blue-Eyes" monster you control destroyed:
 /// any LIGHT Dragon from the hand, Deck or Extra Deck, ignoring its
-/// Summoning conditions. Here: when it is destroyed and sent to the GY
-/// (the `monster_destroyed` event), not when it is banished.
+/// Summoning conditions. Here: the same (`monster_destroyed_face_up`,
+/// wherever it goes).
 #[test]
 fn my_pride_and_soul_calls_a_light_dragon_once_per_turn() {
     let mut d = duel([&["my_pride_and_soul"], &[]], &[DARK_HOLE, DARK_HOLE], &[REBD, SHINING, BEWD]);

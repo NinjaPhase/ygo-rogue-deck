@@ -472,7 +472,7 @@ impl Duel {
                     }
                     let def = self.def(r);
                     if let Some(m) = self.field_card_mut(r) {
-                        m.boosts.push(TempBoost { atk: def, def: 0, until: Some(turn), battle: false, battle_phase: false });
+                        m.boosts.push(TempBoost { atk: def, def: 0, until: Some(turn), battle: false, battle_phase: false, face_up: false });
                         n += 1;
                     }
                 }

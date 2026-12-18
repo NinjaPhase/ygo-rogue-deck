@@ -19,11 +19,12 @@ impl Duel {
                     m.flipped = false;
                     // What it copied ends (Perfect Adaptation).
                     m.copied = None;
+                    m.boosts.retain(|b| !b.face_up);
                     ev.push(Event::PositionChanged { player: t.player, zone: t.idx, position: Position::FaceDownDefense });
                     done += 1;
                 }
             }
-            Operation::SpecialSummon { position, to, proper: proper_summon, face_down, fusion, .. } => {
+            Operation::SpecialSummon { position, to, proper: proper_summon, face_down, fusion, ignore_conditions, .. } => {
                 let down: Vec<CardRef> =
                     ctx.chosen.iter().filter(|(n, _)| face_down.contains(n)).flat_map(|(_, v)| v.iter().copied()).collect();
                 // Shield Breaker, amplified: the summoner's Defense Position
@@ -34,8 +35,10 @@ impl Duel {
                     .into_iter()
                     .filter(|_| !barred || *position == SummonPosition::Attack)
                     .filter(|&r| !is_field(r.loc) && self.card_at(r).is_some_and(|id| self.may_summon(me, id, true)))
-                    .filter(|&r| self.card_at(r).is_some_and(|id| self.can_special_summon_from(id, r.loc)))
-                    .filter(|&r| self.card_at(r).is_some_and(|id| self.may_be_summoned_by(id, ctx.card, ctx.procedure)))
+                    .filter(|&r| *ignore_conditions || self.card_at(r).is_some_and(|id| self.can_special_summon_from(id, r.loc)))
+                    .filter(|&r| {
+                        *ignore_conditions || self.card_at(r).is_some_and(|id| self.may_be_summoned_by(id, ctx.card, ctx.procedure))
+                    })
                     .collect();
                 let from_deck = cards.iter().any(|r| r.loc == Location::Deck && r.player == me);
                 let pos = match position {

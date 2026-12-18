@@ -306,8 +306,9 @@ fn jin_trio_zeroes_the_attacked_monster() {
 /// Upstream: 2 or more: a Quick Effect of each trio monster, once per turn
 /// each, in the opponent's turn: negate a monster effect or Spell they
 /// activate, then return that card to the hand. Here: a Quick Effect of the
-/// sigil, once per turn in all (not once for each trio monster); the card
-/// goes back to the hand first, then the effect is negated.
+/// sigil, used once per turn for each trio monster you control
+/// (`times_per_turn_per`); the card ends negated and in the hand, as
+/// upstream.
 #[test]
 fn jin_trio_bounces_the_opponents_spell_with_two_of_the_trio() {
     let mut d = duel(&["jin_trio"], &[], &[]);
@@ -335,9 +336,15 @@ fn jin_trio_bounces_the_opponents_spell_with_two_of_the_trio() {
     assert_eq!(d.players[1].hand.iter().filter(|&&c| c == DARK_HOLE).count(), 2, "and back in the hand");
     assert_eq!(d.players[1].hand.len(), hand + 2);
     assert!(!d.players[1].graveyard.contains(&DARK_HOLE));
-    // Once per turn.
+    // Once per turn for each of the 2.
     cast(&mut d, 1, DARK_HOLE, vec![]);
-    assert!(sigil_actions(&d).is_empty());
+    let acts = sigil_actions(&d);
+    assert_eq!(acts.len(), 1, "the second of the trio's use");
+    d.apply(acts[0].clone()).unwrap();
+    settle(&mut d, false, &[]);
+    assert_eq!(on_field(&d, 0), vec![SANGA, KAZEJIN]);
+    cast(&mut d, 1, DARK_HOLE, vec![]);
+    assert!(sigil_actions(&d).is_empty(), "both used");
     settle(&mut d, false, &[]);
     assert!(on_field(&d, 0).is_empty());
 }
@@ -561,9 +568,9 @@ fn can_summon(d: &Duel, id: CardId, with: &[usize]) -> bool {
 
 /// Upstream: EFFECT_EXTRA_SUMMON_COUNT for the three Knights, and a
 /// no-Tribute summon procedure on Jack's Knight once per turn (flag
-/// 0x7f34c1), before or after the turn's own Normal Summon. Here: the extra
-/// Normal Summon (`extra_normal_summon_of`) comes after the turn's own, as
-/// Pure Chaos's does; the result is the same.
+/// 0x7f34c1), before or after the turn's own Normal Summon. Here: the same;
+/// a Knight Normal Summoned first takes the extra one, so the turn's own is
+/// still free (`extra_normal_summon_of`).
 #[test]
 fn court_audience_gives_a_knight_an_extra_normal_summon() {
     let mut d = duel(&["court_audience"], &[CELTIC, QUEENS_KNIGHT, SILVER_FANG], &[SILVER_FANG; 5]);
@@ -577,6 +584,12 @@ fn court_audience_gives_a_knight_an_extra_normal_summon() {
     summon(&mut d, QUEENS_KNIGHT, &[]);
     settle(&mut d, false, &[]);
     assert_eq!(on_field(&d, 0).len(), 2);
+
+    // A Knight first: the turn's own Normal Summon is still free.
+    let mut d = duel(&["court_audience"], &[QUEENS_KNIGHT, SILVER_FANG], &[SILVER_FANG; 5]);
+    summon(&mut d, QUEENS_KNIGHT, &[]);
+    settle(&mut d, false, &[]);
+    assert!(can_summon(&d, SILVER_FANG, &[]), "the Knight took the extra one");
 
     // Without the sigil, no extra summon.
     let mut d = duel(&[], &[CELTIC, QUEENS_KNIGHT], &[SILVER_FANG; 5]);

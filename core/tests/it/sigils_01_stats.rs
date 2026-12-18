@@ -101,7 +101,7 @@ fn field_spell(d: &mut Duel, p: PlayerId, id: CardId) {
 
 fn boost(d: &mut Duel, p: PlayerId, zone: usize, atk: i32, def: i32) {
     let m = d.players[p].monsters[zone].as_mut().unwrap();
-    m.boosts.push(TempBoost { atk, def, until: None, battle: false, battle_phase: false });
+    m.boosts.push(TempBoost { atk, def, until: None, battle: false, battle_phase: false, face_up: false });
 }
 
 fn stats(d: &Duel, p: PlayerId, zone: usize) -> (i32, i32) {
@@ -264,8 +264,8 @@ fn all_for_one_terrorking_counts_other_archfiends() {
 }
 
 // Upstream: a +200 ATK that stays while the Plant stays face-up
-// (RESETS_STANDARD, so it also ends if it is turned face-down). Here: it
-// stays while it is on the field.
+// (RESETS_STANDARD, so it also ends if it is turned face-down). Here: the
+// same (`while_face_up`).
 #[test]
 fn spring_growth_grows_plants_each_standby() {
     let mut d = duel(&["spring_growth"]);
@@ -282,8 +282,8 @@ fn spring_growth_grows_plants_each_standby() {
 }
 
 // Upstream: EFFECT_ADD_RACE with the Types each of 7 Field Spells raises;
-// the added Types count for every effect. Here: they count only for the
-// Field Spells' own boosts.
+// the added Types count for every effect. Here: the same (filters, sigil
+// boosts and the Field Spells' own boosts all read them).
 #[test]
 fn cold_blood_reptiles_share_the_field_spells_types() {
     assert_eq!(
@@ -346,7 +346,7 @@ fn field_amplifier_doubles_your_field_spells_gains() {
 }
 
 // Upstream: immune to number-valued ATK/DEF losses and to the opponent's
-// number-valued "becomes" effects. Here: every loss, halving and "becomes 0".
+// number-valued "becomes" effects; halving still applies. Here: the same.
 #[test]
 fn almighty_stops_reductions() {
     let mut d = duel(&["almighty"]);
@@ -360,9 +360,10 @@ fn almighty_stops_reductions() {
     assert_eq!(d.atk(CardRef::monster(0, 0)), 1850);
     boost(&mut d, 0, 0, 300, 0);
     assert_eq!(d.atk(CardRef::monster(0, 0)), 2150, "gains still count");
-    d.players[0].monsters[1].as_mut().unwrap().base_halved = true;
     d.players[0].monsters[1].as_mut().unwrap().zero_atk_bp = true;
-    assert_eq!(d.atk(CardRef::monster(0, 1)), 1200);
+    assert_eq!(d.atk(CardRef::monster(0, 1)), 1200, "a fixed \"becomes 0\" is stopped");
+    d.players[0].monsters[1].as_mut().unwrap().base_halved = true;
+    assert_eq!(d.atk(CardRef::monster(0, 1)), 600, "halving isn't");
 }
 
 // Upstream: gives back half (rounded down) of the losses, once however many

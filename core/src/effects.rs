@@ -76,6 +76,10 @@ pub struct EffectDecl {
     /// Monolith: twice).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub times_per_turn: Option<u32>,
+    /// As `times_per_turn`, as many times as there are cards matching this
+    /// (Rogue sigil Jin Trio: once for each of the trio you control).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub times_per_turn_per: Option<CardFilter>,
     /// Ignition effects: the phases they can be used in (default: Main 1
     /// and Main 2).
     #[serde(default)]
@@ -1769,6 +1773,10 @@ pub enum Operation {
         /// Gate).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         fusion: bool,
+        /// Ignoring its Summoning conditions: who may Special Summon it and
+        /// from where (Rogue sigil Chimera Sphinx).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        ignore_conditions: bool,
     },
     /// Equip this card to the first target; it gains ATK/DEF while equipped.
     /// `base_atk`/`base_def` replace the monster's original values;
@@ -1967,6 +1975,10 @@ pub enum Operation {
         /// LP gained).
         #[serde(default)]
         times: Option<Amount>,
+        /// It ends if the monster is turned face-down (Rogue sigil Spring
+        /// Growth: "while it stays face-up").
+        #[serde(default)]
+        while_face_up: bool,
     },
     /// Switch the original ATK and DEF of monsters until the end of the turn.
     SwapAtkDef { what: Selector },
@@ -3978,9 +3990,8 @@ pub enum Static {
     /// Special Summon, and their Special Summons that can only be in Defense
     /// Position don't happen (Shadow Duel curse Shield Breaker, amplified).
     DefenseSummonBan { ids: Vec<CardId> },
-    /// Monsters matching `filter` are also treated as each Type a face-up
-    /// Field Spell raises the ATK/DEF of, for that boost (Rogue sigil Cold
-    /// Blood).
+    /// Monsters matching `filter` are also each Type a face-up Field Spell
+    /// raises the ATK/DEF of, for every effect (Rogue sigil Cold Blood).
     FieldSpellTypes { filter: Box<CardFilter> },
     /// Battle damage the opponent of its controller takes is `percent` per
     /// cent (rounded down); with `with`, only from battles involving a
