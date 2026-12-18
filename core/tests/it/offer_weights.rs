@@ -248,6 +248,85 @@ fn coin_sigils_weigh_triple_in_the_first_shops() {
 }
 
 #[test]
+fn shop_sigils_weigh_double_whatever_the_run() {
+    let db = db();
+    let data = data();
+    let mut s = yugi_save(&db, &data, &MAGICIANS);
+    s.coins = 1000;
+    let keys: Vec<String> = ["treasure_map", "relic_picker", "golden_receipt"].map(String::from).to_vec();
+    let w = |s: &SaveData, round: u32, skipped: bool| {
+        let skips: BTreeMap<String, u32> = if skipped { [("treasure_map".to_string(), 2)].into() } else { BTreeMap::new() };
+        s.affinity(&db, &data).unwrap().at_shop(round, &skips).offer_weights(&keys, &Default::default(), 1.0, true)
+    };
+    let x = w(&s, ECONOMY_SHOPS + 1, false);
+    assert_eq!(x["treasure_map"], OfferWeight { base: SHOP_RELIC_WEIGHT, boost: 1.0, giver: false });
+    assert_eq!(x["relic_picker"].total(), SHOP_RELIC_WEIGHT);
+    assert_eq!(x["golden_receipt"].total(), SHOP_RELIC_WEIGHT);
+    // A coin sigil among them is still triple in the first shops.
+    assert_eq!(w(&s, 1, false)["golden_receipt"].total(), SHOP_RELIC_WEIGHT * ECONOMY_BOOST);
+    // Skipping one doesn't lower it.
+    assert_eq!(w(&s, ECONOMY_SHOPS + 1, true)["treasure_map"].total(), SHOP_RELIC_WEIGHT);
+    assert!(data.weights.shop.len() >= 12);
+}
+
+#[test]
+fn family_sigils_weigh_their_deck_cards() {
+    let db = db();
+    let data = data();
+    let base = |names: &[(&str, usize)]| {
+        let s = yugi_save(&db, &data, names);
+        let aff = s.affinity(&db, &data).unwrap();
+        (aff.details("harpie_feather").1, aff.offer_weights(&["harpie_feather".into()], &Default::default(), 1.0, false)["harpie_feather"])
+    };
+    let (n, w) = base(&[("Celtic Guardian", 20)]);
+    assert_eq!(n, 0);
+    assert_eq!(w.base, FAMILY_BASE);
+    assert_eq!(w.boost, 1.0, "not dead: the base already counts its cards");
+    let (n, w) = base(&[("Harpie Lady", 3), ("Celtic Guardian", 17)]);
+    assert_eq!(n, 3);
+    assert_eq!(w.base, FAMILY_BASE + 3.0 * FAMILY_PER_CARD);
+    let (_, w) = base(&[("Harpie Lady", 3), ("Harpie Lady 1", 3), ("Harpie Lady 2", 3), ("Harpie Lady 3", 3), ("Celtic Guardian", 8)]);
+    assert_eq!(w.base, FAMILY_CAP);
+}
+
+#[test]
+fn broken_limiter_follows_the_most_copies_of_a_card() {
+    let db = db();
+    let data = data();
+    let mut s = yugi_save(&db, &data, &[("Dark Magician", 3), ("Mystical Elf", 3)]);
+    let base = |s: &SaveData| s.affinity(&db, &data).unwrap().offer_weights(&["broken_limiter".into()], &Default::default(), 1.0, false)["broken_limiter"].base;
+    assert_eq!(base(&s), 1.0, "3 copies");
+    s.trunk.insert(id(&db, "Mystical Elf"), 1);
+    assert_eq!(base(&s), 2.0, "4 copies, Deck and trunk together");
+    s.trunk.insert(id(&db, "Mystical Elf"), 2);
+    assert_eq!(base(&s), 3.0);
+    s.trunk.insert(id(&db, "Mystical Elf"), 20);
+    assert_eq!(base(&s), BOOST_CAP);
+}
+
+#[test]
+fn a_fusion_deck_finds_polymerization_more_often() {
+    let db = db();
+    let data = data();
+    let fusion = |names: &[(&str, usize)]| yugi_save(&db, &data, names).affinity(&db, &data).unwrap().fusion_deck();
+    // 2 Fusion Monsters and 3 cards naming Polymerization: 5.
+    assert!(fusion(&[("Flame Swordsman", 1), ("Gaia the Dragon Champion", 1), ("Fusion Sage", 3), ("Celtic Guardian", 15)]));
+    // Polymerization itself doesn't count.
+    assert!(!fusion(&[("Flame Swordsman", 1), ("Gaia the Dragon Champion", 1), ("Fusion Sage", 2), ("Polymerization", 3), ("Celtic Guardian", 13)]));
+    // One Fusion Monster isn't enough.
+    assert!(!fusion(&[("Flame Swordsman", 1), ("Fusion Sage", 3), ("Celtic Guardian", 16)]));
+    // Over many shops, Polymerization shows up more for the fusion Deck.
+    let shops_with_poly = |names: &[(&str, usize)]| {
+        let s = yugi_save(&db, &data, names);
+        let aff = s.affinity(&db, &data).unwrap();
+        (0..300u64).filter(|&seed| ShopOffer::roll_guided(&db, &data, None, &aff, false, seed).cards.iter().any(|c| c.0 == POLYMERIZATION)).count()
+    };
+    let with = shops_with_poly(&[("Flame Swordsman", 1), ("Gaia the Dragon Champion", 1), ("Fusion Sage", 3), ("Celtic Guardian", 15)]);
+    let without = shops_with_poly(&[("Flame Swordsman", 1), ("Fusion Sage", 3), ("Celtic Guardian", 16)]);
+    assert!(with > without, "{with} vs {without}");
+}
+
+#[test]
 fn a_started_fusion_wants_its_other_pieces() {
     let db = db();
     let data = data();

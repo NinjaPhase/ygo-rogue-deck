@@ -45,6 +45,22 @@ pub const EARLY_SLACK: u32 = 50;
 /// ("WEIGHTED_SHOP_SLOTS", "RANDOM_SLOT_BOOSTED").
 pub const WEIGHTED_SHOP_SLOTS: usize = 2;
 pub const RANDOM_SLOT_BOOSTED: f64 = 0.8;
+/// A shop sigil's weight in every offer (`WeightsDef::shop`;
+/// "SHOP_RELIC_WEIGHT"): nothing else about the run changes it.
+pub const SHOP_RELIC_WEIGHT: f64 = 2.0;
+/// A family sigil's weight: [`FAMILY_BASE`] plus [`FAMILY_PER_CARD`] per
+/// matching Deck card, up to [`FAMILY_CAP`] ("family_weight").
+pub const FAMILY_BASE: f64 = 0.25;
+pub const FAMILY_PER_CARD: f64 = 1.0;
+pub const FAMILY_CAP: f64 = 10.0;
+/// Broken Limiter: likelier the more copies of one card the run owns, from
+/// [`COPIES_FROM`] copies (copies − 2, up to [`BOOST_CAP`]; "copies_factor").
+pub const BROKEN_LIMITER: &str = "broken_limiter";
+pub const COPIES_FROM: u32 = 4;
+
+fn family_weight(matches: u32) -> f64 {
+    (FAMILY_BASE + FAMILY_PER_CARD * f64::from(matches)).min(FAMILY_CAP)
+}
 
 /// One sigil's weight: `base` (rarity, named cards, LP, economy,
 /// hold-backs) times `boost` (the Deck, the guidance, the loadout);
@@ -120,6 +136,15 @@ impl Affinity<'_> {
         need.names.iter().filter(|n| owned.contains(n.as_str())).count() >= need.count
     }
 
+    /// Broken Limiter's factor from the most copies of one owned card
+    /// ("copies_factor").
+    fn copies_factor(&self, key: &str) -> f64 {
+        if key != BROKEN_LIMITER || self.most_copies < COPIES_FROM {
+            return 1.0;
+        }
+        f64::from(self.most_copies - 2).min(BOOST_CAP)
+    }
+
     /// LP recovery's factor at the run's LP ("low_lp_factor").
     fn low_lp_factor(&self, key: &str) -> f64 {
         let w = &self.data.weights;
@@ -184,7 +209,14 @@ impl Affinity<'_> {
         let wanted = self.wanted_pieces();
         let early = shop && self.round < EARLY_SHOPS;
         let mut out = HashMap::new();
+        let w = &self.data.weights;
         for key in options {
+            if w.shop.contains(key) {
+                let base = SHOP_RELIC_WEIGHT * self.economy_factor(key, shop);
+                out.insert(key.clone(), OfferWeight { base, boost: 1.0, giver: false });
+                continue;
+            }
+            let family = w.family.contains(key);
             let (rule, matches) = self.details(key);
             let cat = tiers.get(key).map_or(1.0, |t| 1.0 + (favor - 1.0) * t.share());
             let mut giver = false;
@@ -193,7 +225,8 @@ impl Affinity<'_> {
                 (LOADOUT_MIN * cat).min(BOOST_CAP)
             } else {
                 let mut value = cat;
-                if rule && matches == 0 {
+                // Family sigils weigh their Deck cards in the base.
+                if rule && matches == 0 && !family {
                     value *= DEAD;
                 }
                 if rule || mapped.contains(key) {
@@ -201,10 +234,14 @@ impl Affinity<'_> {
                 }
                 value.min(BOOST_CAP)
             };
-            let mut base = self.data.weights.rarity.get(key).copied().unwrap_or(1.0);
+            let mut base = w.rarity.get(key).copied().unwrap_or(1.0);
+            if family {
+                base *= family_weight(matches);
+            }
             if !self.owns_named_cards(key) {
                 base *= NOT_OWNED;
             }
+            base *= self.copies_factor(key);
             base *= self.low_lp_factor(key);
             if shop && self.skips.get(key).is_some_and(|n| *n > 0) {
                 base *= SKIPPED;
@@ -217,7 +254,7 @@ impl Affinity<'_> {
                 base *= LAST_PIECE_BOOST;
             }
             base *= self.economy_factor(key, shop);
-            if wanted.contains(key) && !rule && !(giver && boost > 1.0) {
+            if wanted.contains(key) && !family && !rule && !(giver && boost > 1.0) {
                 base *= FUSION_PIECE_BOOST;
             }
             out.insert(key.clone(), OfferWeight { base, boost: if giver { boost } else { 1.0 }, giver });

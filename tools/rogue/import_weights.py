@@ -101,6 +101,8 @@ class Eval:
             return self.env[n.id]
         if isinstance(n, ast.Tuple):
             return tuple(self.ev(x, local) for x in n.elts)
+        if isinstance(n, ast.Subscript):
+            return self.ev(n.value, local)[self.ev(n.slice, local)]
         if isinstance(n, ast.List):
             return [self.ev(x, local) for x in n.elts]
         if isinstance(n, ast.Set):
@@ -180,7 +182,8 @@ def main():
     dampen = {"+".join(sorted(tag(t) for t in k.split("+"))): v for k, v in aff["THEME_DAMPEN"].items()}
 
     arch = Eval(text("archetype_relics.py")).run({
-        "RARITY", "SPECIFIC_CARDS", "HEAL_BETWEEN", "HEAL_IN_DUEL", "LAST_STAND", "ECONOMY_RELICS"})
+        "RARITY", "SPECIFIC_CARDS", "HEAL_BETWEEN", "HEAL_IN_DUEL", "LAST_STAND", "ECONOMY_RELICS",
+        "DEFINITIONS", "NEW_IDS", "FAMILY", "SHOP_RELICS"})
     rarity = {sid[k]: v for k, v in arch["RARITY"].items() if k in sid}
     needs = {sid[k]: {"names": list(v[0]), "count": v[1]} for k, v in arch["SPECIFIC_CARDS"].items() if k in sid}
 
@@ -214,6 +217,8 @@ def main():
         "economy": sorted(mine(arch["ECONOMY_RELICS"])),
         "dampen": dampen,
         "card_sets": card_sets,
+        "shop": sorted(mine(arch["SHOP_RELICS"])),
+        "family": sorted(mine(arch["FAMILY"])),
     }
     OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print(f"{OUT.relative_to(ROOT)}: {len(rules)} sigils with rules, {len(themes)} archetype lists, "

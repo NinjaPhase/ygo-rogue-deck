@@ -17,7 +17,7 @@ A run is weighed through `Affinity`, built by `SaveData::affinity(db, data)` fro
 
 | File | What | Written by |
 |---|---|---|
-| `assets/data/rogue/weights.json` | Per sigil: its Deck `rules`, archetype card list (`themes`), `rarity`, cards it `needs`. LP-recovery and `economy` lists, theme `dampen`ing, each card's archetypes (`card_sets`). | `tools/rogue/import_weights.py` |
+| `assets/data/rogue/weights.json` | Per sigil: its Deck `rules`, archetype card list (`themes`), `rarity`, cards it `needs`. LP-recovery and `economy` lists, theme `dampen`ing, each card's archetypes (`card_sets`), the `shop` and `family` sigils. | `tools/rogue/import_weights.py` |
 | `assets/data/rogue/characters/*.json` `loadouts[].favored` | The loadout's hidden favourite sigils. | the same |
 | `assets/data/rogue/packs.json` | How a run opens and prices packs: `opening` (`premium_starters`, upstream's, or `slots`, Story Mode's), `price` (35), `size`, `starters`, `starter_support`. Story Mode ignores it. | by hand |
 | `assets/data/rogue/categories.json` | Upstream's 82 shop categories: each one's label, offer `weight`, cards, shelf `focus` weights, `deck_share`, `guarantee` and sigils in tiers (`strong`, `medium`, `light`); `retired` ids for old saves. | `tools/rogue/import_categories.py` |
@@ -71,6 +71,18 @@ Base:
   bought it (`RogueRun::sigil_skips`). A reroll counts as a restock.
 - **Early price:** ×0.5 in the first 3 shops if the sigil costs more than the coins
   held + 50. Each sigil has upstream's price (`price` in `sigils/*.json`).
+- **Last missing piece:** ×10 for a cursed sigil that is the only piece a
+  fusion still lacks. Cursed sigils come only from boss offers.
+- **Family sigils** (`family`: Toon World, Harpie's Feather, Scorpion Emblem
+  and the other archetype sigils): 0.25 + 1 per matching Deck card, up to 10.
+  They are never dead and skip the fusion-piece lift.
+- **Broken Limiter:** ×(copies − 2) once the run owns 4 or more copies of one
+  card (Deck and trunk together), up to ×10.
+
+**Shop sigils** (`shop`: Treasure Map, Golden Receipt, Collector's Stamp,
+Dice Jar, the two Pickers and the others that work on the shop) weigh a flat
+×2 in every offer, with no boost. Only the coin sigils' ×3 in the first 3
+shops applies on top; rarity, skips, prices and the Deck don't change them.
 
 **Archetype sigils** (Dark Magician, Harpie, Gravekeeper's, Amazoness, Ojama) are
 offered only once the card pool holds a card of their archetype.
@@ -108,6 +120,17 @@ weighted by the Deck's features:
   most ×2).
 - A card that names a Deck card, or is named by one, gets a further ×2.
 - The multiplier is capped at ×10.
+
+Every single, the category shelf included, also weighs:
+- **Printed rarity** (`shop.json`'s `card_weights`): Ultra Rares ×0.65,
+  Exodia's pieces ×1.5.
+- **Polymerization:** ×3 when the Deck holds at least 2 Fusion Monsters and
+  5 fusion cards in all (Fusion Monsters, and cards whose name or text says
+  Fusion or Polymerization, not Polymerization itself).
+
+The last single is always Spell and Trap removal (`shop.json`'s `removal`).
+No single is a card the run already owns at its copy limit, unless that would
+leave none (Broken Limiter lifts the limit).
 
 ## The category shelf
 
@@ -163,11 +186,4 @@ Story Mode opens every pack by rarity slots.
 
 ## Not ported
 
-- **Shop relics** (×2) and **Broken Limiter's copies**: no sigil works on the shop or on copies.
-- **Last missing piece** (×10): upstream gives it only to boss-only shadow
-  relics. The shop restocks ours every visit, and our two-piece fusions would
-  always qualify.
-- **Family relics' card-count weight**: none of our sigils are family relics.
 - **Tag mode, card marks, mods and Name Changer**: none of these exist here.
-- **Category shelf extras**: upstream's printed-rarity weight on shelf cards,
-  the backrow-removal single, the copy-limit filter and Polymerization's ×3.

@@ -168,7 +168,12 @@ impl ShopOffer {
             .map(|c| c.cards.iter().copied().filter(|id| eligible.binary_search(id).is_ok()).collect())
             .unwrap_or_default();
         let mult = stock_multipliers(db, data, aff, &eligible);
-        let base = |id: CardId| data.shop.card_weight(id);
+        // A fusion-heavy Deck: Polymerization x3 in every single slot.
+        let poly = aff.fusion_deck();
+        let base = |id: CardId| {
+            let w = data.shop.card_weight(id);
+            if poly && id == crate::rogue::affinity::POLYMERIZATION { w * crate::rogue::affinity::POLY_BOOST } else { w }
+        };
         let weight = |id: CardId| base(id) * mult.get(&id).copied().unwrap_or(1.0);
         let general = guided.is_none() || guided_pool.is_empty();
         let mut top = match guided {

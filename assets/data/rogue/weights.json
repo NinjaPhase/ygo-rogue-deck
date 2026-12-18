@@ -2715,5 +2715,36 @@
    39131963,
    68057622
   ]
- }
+ },
+ "shop": [
+  "booster_box",
+  "carbon_copy",
+  "card_picker",
+  "collectors_stamp",
+  "dice_jar",
+  "duelists_catalogue",
+  "golden_receipt",
+  "merchant_sigil",
+  "morphing_jar_2",
+  "prospectors_lens",
+  "relic_picker",
+  "treasure_map"
+ ],
+ "family": [
+  "amazoness_standard",
+  "archfiend_contract",
+  "destiny_hourglass",
+  "evolution_tablet",
+  "fusion_chamber",
+  "guardian_arsenal",
+  "harpie_feather",
+  "legendary_shackles",
+  "necrovalley_tablet",
+  "ninja_scroll",
+  "ocean_relic",
+  "ritual_dagger",
+  "scorpion_emblem",
+  "toon_world",
+  "union_dock"
+ ]
 }

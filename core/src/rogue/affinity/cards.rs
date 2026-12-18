@@ -16,6 +16,13 @@ pub const CARD_BOOST_CAP: f64 = 10.0;
 /// Cards with no feature (plain Spells and Traps) take the boosted cards'
 /// average, each counted at most this ("NEUTRAL_CARD_CAP").
 pub const NEUTRAL_CARD_CAP: f64 = 2.0;
+/// Polymerization, which a fusion-heavy Deck ([`Affinity::fusion_deck`])
+/// finds [`POLY_BOOST`] times as often among the shop's singles
+/// ("POLY_BOOST", "POLY_MIN_FUSIONS", "POLY_MIN_CARDS").
+pub const POLYMERIZATION: CardId = 24094653;
+pub const POLY_BOOST: f64 = 3.0;
+pub const POLY_MIN_FUSIONS: u32 = 2;
+pub const POLY_MIN_CARDS: u32 = 5;
 /// A single whose text names a Deck card, or that a Deck card names
 /// ("RELATED_BOOST").
 pub const RELATED_BOOST: f64 = 2.0;
@@ -44,6 +51,31 @@ impl Affinity<'_> {
         let Some(db) = self.db else { return HashSet::new() };
         self.deck.keys().flat_map(|id| db.related(*id)).filter(|r| r.link == Link::Name).map(|r| r.id).collect()
     }
+    /// The Deck holds [`POLY_MIN_FUSIONS`] Fusion Monsters and
+    /// [`POLY_MIN_CARDS`] fusion cards in all: Fusion Monsters, and other
+    /// cards whose name or text says Fusion or Polymerization (not
+    /// Polymerization itself; "fusion_deck").
+    pub fn fusion_deck(&self) -> bool {
+        let Some(db) = self.db else { return false };
+        let (mut fusions, mut cards) = (0, 0);
+        for (&id, &n) in &self.deck {
+            let Some(c) = db.get(id) else { continue };
+            if c.kind == crate::card::CardKind::Monster && c.subtypes.contains(&crate::card::Subtype::Fusion) {
+                fusions += n;
+                cards += n;
+            } else if id != POLYMERIZATION {
+                let says = |t: &str| {
+                    let t = t.to_lowercase();
+                    t.contains("fusion") || t.contains("polymerization")
+                };
+                if says(&c.name) || says(&c.text) {
+                    cards += n;
+                }
+            }
+        }
+        fusions >= POLY_MIN_FUSIONS && cards >= POLY_MIN_CARDS
+    }
+
 
     /// Each of `cards`' offer multiplier as a shop single.
     pub fn card_multipliers(&self, cards: &[CardId]) -> HashMap<CardId, f64> {

@@ -26,10 +26,14 @@ use crate::card::{CardDb, CardId, SetKind};
 use super::data::RogueData;
 use super::run::RogueRun;
 
-pub use cards::{CARD_BOOST_CAP, CATEGORY_WEIGHTED_SLOTS, DEAD_CARD, NEUTRAL_CARD_CAP, RELATED_BOOST};
+pub use cards::{
+    CARD_BOOST_CAP, CATEGORY_WEIGHTED_SLOTS, DEAD_CARD, NEUTRAL_CARD_CAP, POLY_BOOST, POLY_MIN_CARDS, POLY_MIN_FUSIONS, POLYMERIZATION,
+    RELATED_BOOST,
+};
 pub use offer::{
     BOOST_CAP, DEAD, EARLY_SLACK, ECONOMY_BOOST, ECONOMY_SHOPS, FUSION_PIECE_BOOST, LAST_PIECE_BOOST, LOADOUT_MIN, LOW_LP_SLOPE,
-    NOT_OWNED, OfferWeight, PRICEY, RANDOM_SLOT_BOOSTED, SKIP_VISITS, SKIPPED, WEIGHTED_SHOP_SLOTS,
+    BROKEN_LIMITER, COPIES_FROM, FAMILY_BASE, FAMILY_CAP, FAMILY_PER_CARD, NOT_OWNED, OfferWeight, PRICEY, RANDOM_SLOT_BOOSTED,
+    SHOP_RELIC_WEIGHT, SKIP_VISITS, SKIPPED, WEIGHTED_SHOP_SLOTS,
 };
 pub use themes::{THEME_CATEGORY, THEME_CATEGORY_MEDIUM, THEME_START, THEME_TOP, ThemeChance, theme_chance};
 pub use tags::card_tags;
@@ -109,6 +113,13 @@ pub struct WeightsDef {
     /// Archetype (set code, low 12 bits) → its cards.
     #[serde(default)]
     pub card_sets: BTreeMap<String, Vec<CardId>>,
+    /// Sigils that work on the shop itself and the two pickers: a flat
+    /// weight in every offer, whatever the run ("SHOP_RELICS").
+    #[serde(default)]
+    pub shop: Vec<String>,
+    /// Archetype sigils weighed by their matching Deck cards ("FAMILY").
+    #[serde(default)]
+    pub family: Vec<String>,
 }
 
 /// What weighting needs that the data alone gives, worked out at load.
@@ -250,6 +261,8 @@ pub struct Affinity<'a> {
     /// Owned cards held at the run's copy limit (Deck and trunk together):
     /// the shop sells no more singles of them.
     maxed: HashSet<CardId>,
+    /// The most copies of any one owned card (Broken Limiter's weight).
+    most_copies: u32,
     /// Owned sigil ids.
     pub(crate) owned: Vec<String>,
     favored: Vec<String>,
@@ -280,6 +293,7 @@ impl<'a> Affinity<'a> {
             deck: BTreeMap::new(),
             pool: HashSet::new(),
             maxed: HashSet::new(),
+            most_copies: 0,
             owned: Vec::new(),
             favored: Vec::new(),
             deck_min: super::ROGUE_DECK_MIN,
@@ -322,6 +336,7 @@ impl<'a> Affinity<'a> {
             pool.insert(id);
             *owned.entry(id).or_insert(0) += n;
         }
+        let most_copies = owned.values().copied().max().unwrap_or(0);
         let maxed = match run.copy_limit() {
             Some(limit) => owned.into_iter().filter(|&(_, n)| n as usize >= limit).map(|(id, _)| id).collect(),
             None => HashSet::new(),
@@ -337,6 +352,7 @@ impl<'a> Affinity<'a> {
             deck: copies,
             pool,
             maxed,
+            most_copies,
             owned: run.sigils.clone(),
             favored: loadout.map(|(_, l)| l.favored.clone()).unwrap_or_default(),
             deck_min: run.deck_min(),
