@@ -335,3 +335,53 @@ fn a_harmful_effect_is_never_aimed_at_our_own_monster() {
         }
     }
 }
+
+const DUST_TORNADO: CardId = 60082869;
+const MST: CardId = 5318639;
+const REMEDY: CardId = 11868825; // Goblin's Secret Remedy: gain 600 LP
+
+/// Player 1 activates Goblin's Secret Remedy into player 0's set Dust
+/// Tornado or Mystical Space Typhoon: destroying it doesn't stop the LP
+/// gain, so the AI keeps its card (it was spending it here).
+#[test]
+fn spell_removal_is_not_wasted_on_a_card_that_leaves_anyway() {
+    for removal in [DUST_TORNADO, MST] {
+        for file in ["basic.json", "2004.json"] {
+            let mut d = duel(&[]);
+            set_trap(&mut d, 0, 0, removal);
+            to_opponent(&mut d, Phase::Main1);
+            d.players[1].hand.push(REMEDY);
+            let idx = d.players[1].hand.len() - 1;
+            d.apply(Action::Activate { source: CardRef::hand(1, idx), targets: vec![] }).unwrap();
+            assert_eq!(d.prompt().player, 0, "{:?}", d.prompt());
+            let remedy = (0..d.players[1].spell_traps.len())
+                .map(|z| CardRef::spell_trap(1, z))
+                .find(|&r| d.card_at(r) == Some(REMEDY))
+                .expect("on the field while it resolves");
+            assert!(d.leaves_after_resolving(remedy));
+            let legal = d.legal_actions();
+            assert!(legal.iter().any(|a| matches!(a, Action::Activate { targets, .. } if targets.contains(&remedy))));
+            let a = agent(file).choose(&d, &legal);
+            if let Action::Activate { targets, .. } = &a {
+                assert!(!targets.contains(&remedy), "{file}: {a:?}");
+            }
+        }
+    }
+}
+
+/// An Equip Spell stays once it resolves: still worth destroying.
+#[test]
+fn an_equip_being_activated_does_not_leave_after_resolving() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, DUST_TORNADO);
+    place(&mut d, 1, 0, CELTIC, Position::FaceUpAttack);
+    to_opponent(&mut d, Phase::Main1);
+    d.players[1].hand.push(AXE_OF_DESPAIR);
+    let idx = d.players[1].hand.len() - 1;
+    d.apply(Action::Activate { source: CardRef::hand(1, idx), targets: vec![CardRef::monster(1, 0)] }).unwrap();
+    let axe = (0..d.players[1].spell_traps.len())
+        .map(|z| CardRef::spell_trap(1, z))
+        .find(|&r| d.card_at(r) == Some(AXE_OF_DESPAIR))
+        .expect("on the field while it resolves");
+    assert!(!d.leaves_after_resolving(axe));
+}

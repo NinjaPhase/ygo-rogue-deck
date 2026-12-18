@@ -314,7 +314,7 @@ fn mystical_space_typhoon(cx: &Ctx, acts: &[&Action]) -> Choice {
     if cx.duel.chain().iter().any(|l| l.card == id::MYSTICAL_SPACE_TYPHOON) {
         return None;
     }
-    let spells = cx.spells(cx.op);
+    let spells: Vec<CardRef> = cx.spells(cx.op).into_iter().filter(|&r| !cx.duel.leaves_after_resolving(r)).collect();
     let pick = if our_turn(cx) {
         spells.iter().copied().find(|&r| !cx.face_up(r))
     } else {
@@ -450,6 +450,8 @@ fn target_choice(cx: &Ctx, acts: &[&Action]) -> Choice {
         for &r in t {
             let id = cx.duel.card_at(r)?;
             s += match (r.player == cx.op, r.loc) {
+                // A card leaving once its activation resolves: no gain.
+                (true, Location::SpellTrap) if cx.duel.leaves_after_resolving(r) => 0,
                 (true, Location::Monster | Location::SpellTrap | Location::FieldZone) => cx.threat(r),
                 (true, Location::Grave | Location::Banished) => cx.grave_threat(id),
                 (true, _) => cx.hand_threat(id),

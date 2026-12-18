@@ -423,9 +423,13 @@ impl RuleAgent {
             return a;
         }
         // The rule list never aims an effect the wrong way (card handlers
-        // above may, on purpose: Book of Moon on our Magician of Faith).
-        let open: Vec<Action> =
-            legal.iter().filter(|a| !exec.is_some_and(|e| e.claims(duel, a)) && !misaimed(duel, me, a)).cloned().collect();
+        // above may, on purpose: Book of Moon on our Magician of Faith),
+        // nor at a card that is leaving anyway.
+        let open: Vec<Action> = legal
+            .iter()
+            .filter(|a| !exec.is_some_and(|e| e.claims(duel, a)) && !misaimed(duel, me, a) && !wasted(duel, me, a))
+            .cloned()
+            .collect();
         if let Some(a) = self.rule_list(duel, me, &open, trace.as_deref_mut()) {
             return a;
         }
@@ -1006,6 +1010,15 @@ fn misaimed(duel: &Duel, me: PlayerId, a: &Action) -> bool {
                 })
             })
         })
+}
+
+/// An activation that targets one of the opponent's Spell/Traps that goes
+/// to the GY anyway once its own activation resolves (Dust Tornado or
+/// Mystical Space Typhoon on Goblin's Secret Remedy): destroying it doesn't
+/// negate it, so the card is spent for nothing. Equips, Continuous cards
+/// and set cards are still fair game.
+fn wasted(duel: &Duel, me: PlayerId, a: &Action) -> bool {
+    targets(a).iter().any(|&r| r.player != me && duel.leaves_after_resolving(r))
 }
 
 /// A response that only stops battle damage or battle destruction
