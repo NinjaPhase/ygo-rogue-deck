@@ -46,7 +46,7 @@ pub(super) fn card_list_layer(ask: &Ask, title: String, cards: Vec<ListCard>, sc
         let target = Target::new(("pick-card", i)).layer(2).primary_if(i == first).scroll(scroll).on_focus(move |this, _, _| {
             if let Some(b) = this.battle_mut() {
                 b.detail = Some(id);
-                b.detail_at = None;
+                b.detail_at = Some(r);
             }
         });
         let on: nav::Action = Box::new(move |this, _, _| {
@@ -55,7 +55,7 @@ pub(super) fn card_list_layer(ask: &Ask, title: String, cards: Vec<ListCard>, sc
                     b.click(Some(r));
                 }
                 b.detail = Some(id);
-                b.detail_at = None;
+                b.detail_at = Some(r);
             }
         });
         nav::tile(target, body, cx, Some(on))

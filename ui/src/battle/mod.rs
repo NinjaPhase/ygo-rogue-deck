@@ -115,6 +115,10 @@ pub struct Battle {
     /// The sigil drawer (Select) is open beside the card info panel; it
     /// shows while the detail card has sigils boosting it.
     pub sigil_panel: bool,
+    /// The detail card's ATK/DEF if the human played it now (see
+    /// [`Battle::refresh_preview`]): the scene's version and the card it was
+    /// read for, and the reading.
+    preview: Option<(u64, CardId, Option<(i32, i32)>)>,
     /// "Surrender?" is waiting for an answer.
     pub confirm_surrender: bool,
     /// "Discard these cards?" is waiting for an answer (a hand pick that has
@@ -183,6 +187,7 @@ impl Battle {
             player_portrait: None,
             phase_overlay: false,
             sigil_panel: false,
+            preview: None,
             confirm_surrender: false,
             confirm_pick: false,
             attacked_from: None,
@@ -663,6 +668,47 @@ impl Battle {
     pub fn detail_in_hand(&self) -> bool {
         self.detail_at.is_some_and(|r| {
             r.loc == Location::Hand && r.player == HUMAN && self.duel.card_at(r) == self.detail
+        })
+    }
+
+    /// Whether the detail card is one the human could play or is picking
+    /// for their hand or field: one in their hand, or one in a pile listed
+    /// while a choice is being made (a Search's Deck, a GY to revive from).
+    pub fn detail_previewed(&self) -> bool {
+        self.detail_in_hand()
+            || self.detail_at.is_some_and(|r| {
+                matches!(r.loc, Location::Deck | Location::Grave | Location::Banished | Location::Extra | Location::Hand)
+                    && (self.selection.is_some() || self.pick_grid().is_some())
+            })
+    }
+
+    /// Read the detail card's ATK/DEF as if the human played it now (with
+    /// sigils, curses, Field Spells and other cards' effects), once per
+    /// card and change of the scene.
+    pub fn refresh_preview(&mut self) {
+        let Some(id) = self.detail.filter(|_| self.detail_previewed()) else {
+            self.preview = None;
+            return;
+        };
+        if self.preview.is_some_and(|(v, c, _)| v == self.version && c == id) {
+            return;
+        }
+        self.preview = Some((self.version, id, self.duel.preview_stats(HUMAN, id)));
+    }
+
+    /// The detail card's ATK/DEF if the human played it now (as last read
+    /// by [`Battle::refresh_preview`]).
+    pub fn detail_preview(&self) -> Option<(i32, i32)> {
+        let (_, id, stats) = self.preview?;
+        (self.detail == Some(id) && self.detail_previewed()).then_some(stats).flatten()
+    }
+
+    /// Whether the detail card is one of the human's face-up monsters.
+    pub fn detail_on_own_field(&self) -> bool {
+        self.detail_at.is_some_and(|r| {
+            r.loc == Location::Monster
+                && r.player == HUMAN
+                && self.duel.field_card(r).is_some_and(|m| Some(m.card) == self.detail && m.position.is_face_up())
         })
     }
 

@@ -374,6 +374,10 @@ impl Render for AppView {
         // Sounds of effects that started, and the music for the moment.
         let now = Instant::now();
         self.record_duel();
+        // The info panel's ATK/DEF for a card the human could play.
+        if let Some(b) = self.battle_mut() {
+            b.refresh_preview();
+        }
         if let Screen::Battle(b) = &self.screen
             && b.detail != self.detail_for
         {

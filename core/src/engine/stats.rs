@@ -13,6 +13,44 @@ impl Duel {
         self.stat(r, false)
     }
 
+    /// The ATK and DEF the monster `id` would have if `p` played it face-up
+    /// now, from wherever it is (the hand, a Search's Deck or GY): with
+    /// sigils, curses, Field Spells and other cards' effects. The card is
+    /// put in a free Monster Zone of `p`'s (the last one, for the moment, if
+    /// none is free) for the reading, then everything is put back. `None`
+    /// for a card that isn't a monster.
+    pub fn preview_stats(&mut self, p: PlayerId, id: CardId) -> Option<(i32, i32)> {
+        if !self.card(id)?.is_monster() {
+            return None;
+        }
+        // Out of its pile, so what counts the pile counts without it.
+        let from = (0..5).find_map(|k| self.pile_mut(p, k).iter().position(|&c| c == id).map(|i| (k, i)));
+        if let Some((k, i)) = from {
+            self.pile_mut(p, k).remove(i);
+        }
+        let zone = self.players[p].monsters.iter().position(Option::is_none).unwrap_or(MONSTER_ZONES - 1);
+        let r = CardRef::monster(p, zone);
+        let before = self.players[p].monsters[zone].replace(FieldCard::new(id, Position::FaceUpAttack, self.turn));
+        let stats = (self.atk(r), self.def(r));
+        self.players[p].monsters[zone] = before;
+        if let Some((k, i)) = from {
+            self.pile_mut(p, k).insert(i, id);
+        }
+        Some(stats)
+    }
+
+    /// `preview_stats`' piles: hand, Deck, GY, banished, Extra Deck.
+    fn pile_mut(&mut self, p: PlayerId, k: u8) -> &mut Vec<CardId> {
+        let pl = &mut self.players[p];
+        match k {
+            0 => &mut pl.hand,
+            1 => &mut pl.deck,
+            2 => &mut pl.graveyard,
+            3 => &mut pl.banished,
+            _ => &mut pl.extra,
+        }
+    }
+
     /// ATK (or DEF) of the monster at `r`; off the field, as printed (the
     /// monster a Sphinx destroyed, in the GY).
     pub(super) fn stat_or_printed(&self, r: CardRef, atk: bool) -> i32 {
