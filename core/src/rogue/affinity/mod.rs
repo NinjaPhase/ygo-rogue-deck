@@ -245,6 +245,10 @@ pub type Tiers = BTreeMap<String, Tier>;
 /// The picked guidance's sigils weigh up to this much more in the shop
 /// after the duel ("CATEGORY_RELIC_BOOST").
 pub const CATEGORY_RELIC_BOOST: f64 = 5.0;
+/// See [`Affinity::deck_chance`].
+pub const DECK_BASE_CHANCE: f64 = 0.02;
+pub const DECK_CHANCE_PER_COIN: f64 = 0.0001;
+pub const DECK_MAX_CHANCE: f64 = 0.2;
 
 /// The weighting's view of a run: its Deck, card pool, sigils, duelist and
 /// LP. [`Affinity::none`] weighs nothing (every offer as likely).
@@ -263,6 +267,10 @@ pub struct Affinity<'a> {
     maxed: HashSet<CardId>,
     /// The most copies of any one owned card (Broken Limiter's weight).
     most_copies: u32,
+    /// Coins held on leaving the last shop, and whether the run buys cards
+    /// at all (not Copycat): the shop's deck offer.
+    coins_left_shop: u32,
+    buys_cards: bool,
     /// Owned sigil ids.
     pub(crate) owned: Vec<String>,
     favored: Vec<String>,
@@ -294,6 +302,8 @@ impl<'a> Affinity<'a> {
             pool: HashSet::new(),
             maxed: HashSet::new(),
             most_copies: 0,
+            coins_left_shop: 0,
+            buys_cards: true,
             owned: Vec::new(),
             favored: Vec::new(),
             deck_min: super::ROGUE_DECK_MIN,
@@ -353,6 +363,8 @@ impl<'a> Affinity<'a> {
             pool,
             maxed,
             most_copies,
+            coins_left_shop: run.coins_left_shop,
+            buys_cards: !run.copies_deck(),
             owned: run.sigils.clone(),
             favored: loadout.map(|(_, l)| l.favored.clone()).unwrap_or_default(),
             deck_min: run.deck_min(),
@@ -425,6 +437,18 @@ impl<'a> Affinity<'a> {
     /// The coins held.
     pub(crate) fn coins(&self) -> u32 {
         self.coins
+    }
+
+    /// The chance a new shop offers a Starter or Structure Deck, before
+    /// sigils raise it: [`DECK_BASE_CHANCE`] plus [`DECK_CHANCE_PER_COIN`]
+    /// per coin held on leaving the last shop, up to [`DECK_MAX_CHANCE`]
+    /// ("base_chance", "chance_per_gold", "max_chance"). None without a run
+    /// or for a run that can't buy cards.
+    pub fn deck_chance(&self) -> f64 {
+        if self.neutral || !self.buys_cards {
+            return 0.0;
+        }
+        (DECK_BASE_CHANCE + DECK_CHANCE_PER_COIN * f64::from(self.coins_left_shop)).min(DECK_MAX_CHANCE)
     }
 
     /// The sigils that can be offered now: obtainable, and an archetype

@@ -145,7 +145,12 @@ impl SaveData {
     /// duel from the run.
     pub fn begin_rogue_duel(&mut self, db: &CardDb, data: &RogueData, seed: u64) {
         self.prepare_run(db, data);
+        let coins = self.coins;
         if let Some(run) = self.rogue.as_mut() {
+            // Leaving a shop: its coins count towards the next deck offer.
+            if run.shop.is_some() {
+                run.coins_left_shop = coins;
+            }
             run.begin_duel(data, seed);
         }
     }

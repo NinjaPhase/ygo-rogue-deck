@@ -103,7 +103,7 @@ fn the_data_holds_all_28_curses_in_upstream_order() {
     let not_done: Vec<&str> = data.curses.iter().filter(|c| !c.implemented).map(|c| c.id.as_str()).collect();
     assert!(not_done.is_empty(), "{not_done:?}");
     assert!(data.curse("relic_seal").unwrap().rare && data.curse("time_limit").unwrap().rare);
-    assert_eq!(data.junk.len(), 156);
+    assert_eq!(data.junk.len(), 373, "every Stinkers card");
 }
 
 #[test]

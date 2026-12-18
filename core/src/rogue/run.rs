@@ -328,6 +328,11 @@ pub struct RogueRun {
     /// No limit on copies of a card in the Deck (Broken Limiter).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_copy_limit: bool,
+    /// The coins held on leaving the last shop (as the next duel starts):
+    /// each one raises the chance of a deck for sale (`Affinity::deck_chance`;
+    /// "gold_leaving_shop").
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub coins_left_shop: u32,
     /// Cards the sigils added to the card pool after the last won duel
     /// (Absolute Random), for the reward screen.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -409,6 +414,7 @@ impl RogueRun {
             free_uses: BTreeMap::new(),
             deck_cut: 0,
             no_copy_limit: false,
+            coins_left_shop: 0,
             last_cards: Vec::new(),
             spoils: None,
             singles_bought: 0,

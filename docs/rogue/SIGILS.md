@@ -88,5 +88,8 @@ halved on its own) and Demonic Pact (only waived costs).
   singles drop the guided card type, and the duelist's booster isn't
   restocked. The guided pack stays until it is bought. The guided sigil stays
   only with Resupply (upstream: "Rerolls don't keep it").
-- **Starter and Structure Decks** are sold in the shop only with Structured
-  Approach (a flat 20%).
+- **Starter and Structure Decks** are sold in a new shop 2% of the time, plus
+  1 point per 100 coins held on leaving the last shop, up to 20%
+  (`RogueRun::coins_left_shop`). Structured Approach makes it at least 20%.
+  A deck the coins can't pay for isn't offered, and Copycat is never offered
+  one.

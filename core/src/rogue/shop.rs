@@ -315,11 +315,13 @@ impl ShopOffer {
                 _ => {}
             }
         }
-        if deck_chance > 0 {
+        // Structured Approach raises the coins' chance to its own.
+        let chance = aff.deck_chance().max(f64::from(deck_chance) / 100.0);
+        if chance > 0.0 {
             let decks: Vec<&CardSet> = db.sets().iter().filter(|s| s.kind == SetKind::Deck && s.region == Region::Tcg && !s.cards.is_empty()).collect();
             // Rolled even when the deck can't be paid for, so the odds
             // after it stay; one the player can't afford isn't offered.
-            if !decks.is_empty() && rng.gen_range(0..100) < deck_chance {
+            if !decks.is_empty() && rng.r#gen::<f64>() < chance {
                 let deck = decks[rng.gen_range(0..decks.len())];
                 if aff.is_neutral() || aff.coins() >= discount(DECK_PRICE, discount_of(data, &aff.owned)) {
                     self.deck = Some((deck.code.clone(), false));

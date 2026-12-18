@@ -308,17 +308,18 @@ fn prospectors_lens_stocks_an_ultra_rare() {
 /// Upstream: the shop offers a preconstructed deck with a chance of 2%
 /// plus 0.01% per coin kept when leaving the last shop (at most 20%);
 /// Structured Approach makes it at least 20%. A deck the player can't pay
-/// for is rolled but not offered. Here the shop has no deck offer of its
-/// own, so a deck shows up only with Structured Approach (20%), drawn from
-/// the TCG Starter and Structure Decks in cards.db, for upstream's 200
-/// coins.
+/// for is rolled but not offered. Here: the same, drawn from the TCG
+/// Starter and Structure Decks in cards.db, for upstream's 200 coins.
+/// (The coins' chance is tested in offer_weights.rs.)
 #[test]
 fn structured_approach_offers_a_deck_one_shop_in_five() {
     let (db, data) = (db(), data());
     let runs = 400;
     let decks = (0..runs).filter(|&seed| offer(&shop_with(&db, &data, &["structured_approach"], &[], 1000, seed)).deck.is_some()).count();
     assert!((50..=110).contains(&decks), "{decks} of {runs}");
-    assert!((0..100).all(|seed| offer(&shop_with(&db, &data, &[], &[], 1000, seed)).deck.is_none()), "never without it");
+    // Without it, no coins kept: 2%.
+    let plain = (0..runs).filter(|&seed| offer(&shop_with(&db, &data, &[], &[], 1000, seed)).deck.is_some()).count();
+    assert!(plain <= 20, "{plain} of {runs}");
     assert!(
         (0..100).all(|seed| offer(&shop_with(&db, &data, &["structured_approach"], &[], DECK_PRICE - 1, seed)).deck.is_none()),
         "not when it can't be paid for"

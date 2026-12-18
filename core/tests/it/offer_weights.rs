@@ -327,6 +327,39 @@ fn a_fusion_deck_finds_polymerization_more_often() {
 }
 
 #[test]
+fn coins_kept_raise_the_chance_of_a_deck_for_sale() {
+    let db = db();
+    let data = data();
+    let mut s = yugi_save(&db, &data, &MAGICIANS);
+    let chance = |s: &SaveData| s.affinity(&db, &data).unwrap().deck_chance();
+    assert_eq!(chance(&s), DECK_BASE_CHANCE);
+    s.rogue.as_mut().unwrap().coins_left_shop = 1000;
+    assert!((chance(&s) - 0.12).abs() < 1e-9, "1 point per 100 coins");
+    s.rogue.as_mut().unwrap().coins_left_shop = 5000;
+    assert_eq!(chance(&s), DECK_MAX_CHANCE);
+    assert_eq!(Affinity::none(&data).deck_chance(), 0.0);
+
+    // The coins held as the next duel starts are the ones that count.
+    s.coins = 700;
+    s.rogue.as_mut().unwrap().coins_left_shop = 0;
+    s.rogue.as_mut().unwrap().shop = Some(ShopOffer::default());
+    s.begin_rogue_duel(&db, &data, 1);
+    assert_eq!(s.rogue.as_ref().unwrap().coins_left_shop, 700);
+
+    // At 20%, some shops in 200 sell a deck; with no coins to pay, none.
+    s.coins = 1000;
+    s.rogue.as_mut().unwrap().coins_left_shop = 5000;
+    let decks = |s: &SaveData| {
+        let aff = s.affinity(&db, &data).unwrap();
+        (0..200u64).filter(|&seed| ShopOffer::roll_guided(&db, &data, None, &aff, false, seed).deck.is_some()).count()
+    };
+    let n = decks(&s);
+    assert!((20..=60).contains(&n), "{n} of 200");
+    s.coins = 0;
+    assert_eq!(decks(&s), 0);
+}
+
+#[test]
 fn a_started_fusion_wants_its_other_pieces() {
     let db = db();
     let data = data();
