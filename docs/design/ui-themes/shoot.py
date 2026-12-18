@@ -20,14 +20,22 @@ SHOTS = HERE / 'shots'
 
 THEMES = ['cyberse']
 NAMES = {'cyberse': 'Cyberse Link'}
-SCREENS = ['title', 'slots', 'slots-delete', 'path', 'round', 'round-normal', 'trunk', 'shop', 'vs', 'vs-normal', 'battle', 'battle-shadow', 'turn', 'victory', 'sigil', 'runend', 'runend-lost', 'components', 'battle-prompt', 'shop-pack', 'shop-sigil', 'round-many', 'round-info', 'shadow-duelist', 'components-2', 'components-3', 'trunk-attr', 'trunk-type', 'trunk-level', 'trunk-sort', 'character', 'character-loadout', 'character-locked', 'trunk-detail', 'trunk-detail-many', 'character-soon', 'trunk-related', 'trunk-related-unowned', 'trunk-related-added', 'trunk-related-list', 'trunk-related-list-unowned', 'trunk-related-field', 'trunk-related-trap', 'trunk-related-end', 'battle-sigils', 'path-sigil', 'shadow-duelist-sigil', 'sigil-cursed', 'round-cursed', 'round-cursed-info', 'round-cursed-long', 'sigil-cursed-long', 'battle-phases', 'vs-card', 'slots-many', 'vs-long',
-           'bp-chain', 'bp-target', 'bp-deck', 'bp-gy', 'bp-gy-pick', 'bp-hand', 'bp-hand-confirm', 'bp-summon', 'bp-option', 'bp-type', 'bp-attr', 'bp-name', 'bp-number', 'bp-lp', 'bp-coin',
-           'sigil-overflow', 'sigil-closed', 'sigil-a-drawer', 'sigil-a-scrolled', 'sigil-b-ledger', 'sigil-c-flip',
-           'battle-sigil-ask', 'battle-sigil-pick', 'battle-sigil-pick-multi', 'battle-sigil-pick-hand', 'battle-sigil-pick-many', 'battle-sigil-pick-many-scrolled', 'battle-sigil-pick-many-tab', 'round-fuse', 'shop-sigil-fuse',
-           'ca-show-boss', 'ca-show-you', 'ca-show-sigil', 'ca-chain', 'ca-faces',
-           'bp-hand-limit', 'bp-hand-limit-confirm',
-           'ct-field', 'ct-tick-down', 'ct-drakmord', 'ct-tick-up', 'ct-info-counters', 'ct-info-counters-one', 'ct-info-timer', 'ct-tokens', 'ct-token-gone', 'ct-sheet',
-           'unlock', 'unlock-feat', 'unlock-two']
+
+
+def screen_order():
+    """Every screen, in the order the pages number their stills
+    (`window.SCREEN_ORDER`: screens.js's, then what prompts.js, curses.js and
+    counters.js add), so a still's NN matches index.html's."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=['--allow-file-access-from-files'])
+        page = browser.new_page()
+        page.goto((HERE / 'mock.html').as_uri())
+        order = page.evaluate('window.SCREEN_ORDER')
+        browser.close()
+    return order
+
+
 # Settled state for stills: long after every entrance animation.
 STILL_MS = 6000
 # Storyboards: (name, screen, frame times in ms).
@@ -105,12 +113,13 @@ def main():
     ap.add_argument('-j', type=int, default=6)
     a = ap.parse_args()
     themes = a.theme or THEMES
-    screens = a.screen or SCREENS
+    order = screen_order()
+    screens = a.screen or order
 
     jobs = []
     for t in themes:
         for s in screens:
-            jobs.append((t, s, SHOTS / t / f'{SCREENS.index(s) + 1:02d}-{s}.png', STILL_MS))
+            jobs.append((t, s, SHOTS / t / f'{order.index(s) + 1:02d}-{s}.png', STILL_MS))
         if not a.no_story and not a.screen:
             for name, s, times in STORIES:
                 for k, ms in enumerate(times):

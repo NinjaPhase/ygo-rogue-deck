@@ -26,7 +26,7 @@ impl Duel {
             .statics()
             .into_iter()
             .filter_map(|(owner, src, s)| match s {
-                Static::ExtraNormalSummonOf { filter } if owner == p => Some((src, CardFilter { zone: Vec::new(), ..filter })),
+                Static::ExtraNormalSummonOf { filter } if owner == p => Some((src, CardFilter { zone: Vec::new(), ..*filter })),
                 _ => None,
             })
             .collect();
@@ -56,7 +56,7 @@ impl Duel {
     pub(super) fn sigc_extra_attack(&self, r: CardRef) -> bool {
         self.statics().into_iter().any(|(owner, src, s)| match s {
             Static::ExtraAttackFor { filter } => {
-                owner == r.player && self.matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                owner == r.player && self.matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
             }
             _ => false,
         })

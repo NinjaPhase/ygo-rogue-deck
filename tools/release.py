@@ -62,6 +62,11 @@ if [ -n "$missing" ]; then
     echo "Install them with your package manager, then run this again." >&2
     exit 1
 fi
+# On a Steam Deck, Gamescope reports a tiny screen, so gpui guesses a ~2x
+# scale and draws a window twice the screen's size: the Deck is 1:1.
+if grep -qs Valve /sys/devices/virtual/dmi/id/sys_vendor; then
+    export GPUI_X11_SCALE_FACTOR="${GPUI_X11_SCALE_FACTOR:-1}"
+fi
 exec ./ygo-rogue "$@"
 """
 

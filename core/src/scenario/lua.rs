@@ -9,6 +9,7 @@ use serde_json::Value as Json;
 use crate::log::describe::{describe_ref, name};
 use super::setup::{PlacedMonster, PlacedSpell, Setup, Side, build};
 use super::{Failure, Host, Meta, Report, RunOptions, Status, StepKind, StepLog, describe_action, describe_event, event_table};
+use crate::log::describe::describe_actions;
 use crate::{Action, Agent, AttackTarget, CardDb, CardId, CardRef, Duel, DuelResult, Event, Location, Phase, PlayerId, Position, PromptKind, RuleAgent};
 
 /// Helpers written in Lua (lists with `:has`, `expect_eq`, ...).
@@ -571,7 +572,7 @@ pub fn run_file(db: &CardDb, path: &Path, host: &mut dyn Host, opts: &RunOptions
         let mut f = Failure { line: line.or(run.line), message, legal: Vec::new(), shot: None };
         if run.begun {
             let duel = run.host.duel();
-            f.legal = duel.legal_actions().iter().map(|a| describe_action(duel, a)).collect();
+            f.legal = describe_actions(duel, &duel.legal_actions());
             run.shots += 1;
             f.shot = run.host.screenshot(run.shots, "FAIL", super::ShotAt::Settled).ok().flatten();
         }
@@ -811,7 +812,7 @@ fn execute(run: &RefCell<Run<'_>>, chunk: &str, src: &str) -> Result<(), (Option
         api!("current_phase", |_lua, r, (): ()| Ok(format!("{:?}", r.duel()?.phase)));
         api!("legal", |_lua, r, (): ()| {
             let d = r.duel()?;
-            Ok(d.legal_actions().iter().map(|a| describe_action(d, a)).collect::<Vec<_>>())
+            Ok(describe_actions(d, &d.legal_actions()))
         });
         api!("prompt", |lua, r, (): ()| {
             let d = r.duel()?;

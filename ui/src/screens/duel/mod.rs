@@ -9,6 +9,7 @@ use crate::widgets::nav;
 
 mod ask;
 mod card_list;
+mod log_screen;
 mod choices;
 pub mod hud_view;
 mod menus;
@@ -24,6 +25,7 @@ pub(crate) const DETAIL_W: f32 = 270.0;
 
 impl AppView {
     pub(crate) fn render_battle(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        self.sync_log_scroll();
         let pad = self.pad_focus(cx);
         let scene = self.scene_image(pad, window);
         let (w, h) = self.view_size;
@@ -53,7 +55,7 @@ impl AppView {
         let menu = menus::command_menu(b, w, h, &self.paths.glyphs, cx);
         let menu_button = menus::menu_button(bottom, cx);
         let pause = b.pause.map(|pane| screens::settings::pause_modal(pane, &self.settings, cx));
-        let log = panels::log_panel(b, bottom, h);
+        let log = self.log_screen(b, cx);
         let result = self.result_layer(b, window, cx);
         let phases = phases::phase_overlay(b, w, h, &self.paths.glyphs, cx);
         let surrender = menus::surrender_modal(b, cx);
@@ -71,13 +73,13 @@ impl AppView {
             .children(chain_badge)
             .children(menu)
             .children(b.result_text().is_none().then_some(menu_button))
-            .children(log)
             .children(list)
             .children(pick_grid)
             .children(result)
             .children(phases)
             .children(pick_modal)
             .children(surrender)
+            .children(log)
             .children(pause)
     }
 }

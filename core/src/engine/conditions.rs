@@ -61,7 +61,7 @@ impl Duel {
                     Static::NoTarget { filter, by, spell_trap }
                         if players_for(by, owner).contains(&me) && (!spell_trap || spell_trap_source) =>
                     {
-                        Some((owner, src, filter))
+                        Some((owner, src, *filter))
                     }
                     _ => None,
                 })

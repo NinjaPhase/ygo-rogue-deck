@@ -4,7 +4,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const SND = '../../../assets/sound/';
-  const cardSrc = id => (id === 'back' ? `${window.TEX}/cover.png` : `${window.IMG}/cards/${id}.png`);
+  const cardSrc = id => (id === 'back' ? `${window.TEX}/cover.png` : `${window.CARDS}/${id}.png`);
 
   // Legend of Blue Eyes White Dragon, by rarity (cards/cards.db set_cards).
   const POOL = {

@@ -57,7 +57,7 @@ impl Duel {
                 let applies = match with {
                     None => true,
                     Some(f) => [Some(a), d].into_iter().flatten().any(|m| {
-                        m.player == *owner && self.matches(&CardFilter { include_self: true, ..f.clone() }, *owner, m, Some(*src))
+                        m.player == *owner && self.matches(&CardFilter { include_self: true, ..CardFilter::clone(&f) }, *owner, m, Some(*src))
                     }),
                 };
                 if applies {
@@ -202,8 +202,12 @@ impl Duel {
     /// Boss Monster: whether `link` (resolving `eff`) is the opponent's and
     /// targets a monster a `negate_targeting_once` static protects, whose
     /// once is then used: `Some((destroy the card, the targets it protects,
-    /// the ATK they gain))`.
-    pub(super) fn sigb_targeting_negated(&mut self, link: &Link, eff: &EffectDecl) -> Option<(bool, Vec<CardRef>, i32)> {
+    /// the ATK they gain, the sigil))`.
+    pub(super) fn sigb_targeting_negated(
+        &mut self,
+        link: &Link,
+        eff: &EffectDecl,
+    ) -> Option<(bool, Vec<CardRef>, i32, Option<CardId>)> {
         let targets: Vec<(CardRef, CardId)> = eff
             .split(&link.targets)
             .into_iter()
@@ -219,7 +223,7 @@ impl Duel {
             Static::NegateTargetingOnce { protects, destroy, per_turn, atk }
                 if owner != link.player && !self.sigb.negated_once.iter().any(|&(r, t)| r == src && (!per_turn || t == turn)) =>
             {
-                let f = CardFilter { include_self: true, ..protects.clone() };
+                let f = CardFilter { include_self: true, ..CardFilter::clone(&protects) };
                 let protected: Vec<CardRef> =
                     targets.iter().map(|&(t, _)| t).filter(|&t| self.matches(&f, owner, t, Some(src))).collect();
                 (!protected.is_empty()).then_some((src, destroy, protected, atk))
@@ -227,7 +231,7 @@ impl Duel {
             _ => None,
         })?;
         self.sigb.negated_once.push((src, turn));
-        Some((destroy, protected, atk))
+        Some((destroy, protected, atk, self.card_at(src)))
     }
 
     // ------------------------------------------------------------ destruction

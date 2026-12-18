@@ -408,6 +408,9 @@ impl Duel {
         }
         // Thunder Nyan Nyan, Heart of the Clear Water: destroyed while a
         // card matches; Gradius' Option: when its Gradius is gone.
+        if !self.any_own_static(|s| matches!(s, Static::DestroyedIf { .. } | Static::CopyTargetStats)) {
+            return changed;
+        }
         for p in 0..2 {
             let zones: Vec<CardRef> = (0..MONSTER_ZONES)
                 .map(|z| CardRef::monster(p, z))

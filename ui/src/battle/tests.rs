@@ -316,12 +316,29 @@ fn playing_from_hand_records_where_the_card_landed() {
 }
 
 #[test]
+fn a_late_duel_loop_is_a_stall_but_a_pause_is_not() {
+    use std::time::Duration;
+    let mut b = battle(6);
+    b.clock(Duration::ZERO, false);
+    std::thread::sleep(Duration::from_millis(30));
+    b.clock(Duration::ZERO, false);
+    assert!(b.stall >= Duration::from_millis(30));
+    let mut b = battle(6);
+    b.clock(Duration::ZERO, false);
+    b.clock(Duration::ZERO, true);
+    std::thread::sleep(Duration::from_millis(30));
+    b.clock(Duration::ZERO, false);
+    assert!(b.stall < Duration::from_millis(30), "the pause isn't counted: {:?}", b.stall);
+}
+
+#[test]
 fn the_duel_log_has_who_chose_each_step_and_why() {
     use duel_core::log;
     let mut b = battle(6);
     let seats = [log::Seat::human("You"), log::Seat::ai("Opponent", "basic.json", "{}")];
     let header = log::Header::new(&b.duel, log::new_id(), "player".into(), "story", seats);
     b.start_log(Recorder::in_memory(header));
+    b.clock(std::time::Duration::from_millis(250), false);
     b.tick(); // Draw -> Standby: the game moves on by itself
     b.tick();
     assert_eq!(b.duel.phase, Phase::Main1);
@@ -342,6 +359,11 @@ fn the_duel_log_has_who_chose_each_step_and_why() {
     assert!(steps.iter().any(|s| s.actor == Actor::Human));
     let ai: Vec<_> = steps.iter().filter(|s| s.actor == Actor::Ai).collect();
     assert!(!ai.is_empty() && ai.iter().all(|s| s.decision.is_some()), "AI steps carry their reasons");
+    // Every step has when it happened and where the time went; only the
+    // AI's say how long it thought.
+    assert!(steps.iter().all(|s| s.at.as_deref().is_some_and(|t| t.ends_with('Z')) && s.timing.is_some()));
+    assert!(ai.iter().all(|s| s.timing.unwrap().think_ms.is_some()));
+    assert!(steps.iter().filter(|s| s.actor != Actor::Ai).all(|s| s.timing.unwrap().think_ms.is_none()));
     let Some(log::Line::Result(r)) = lines.last() else { panic!("no result line") };
     assert_eq!((r.winner, r.reason.as_str()), (Some(AI_SEAT), "Surrender"));
     assert_eq!(b.saved().duel_id.as_deref(), Some(b.recorder.as_ref().unwrap().duel_id()));
@@ -842,4 +864,99 @@ fn an_opponents_curse_shows_as_its_own_face_with_their_name() {
     assert!(!f.curse && !f.theirs && f.icon.is_some());
     assert_eq!(f.owner, "Yours");
     assert!(show_face(&b, SILVER_FANG).is_none(), "a card shows its picture");
+}
+
+#[test]
+fn the_log_shows_a_chain_link_by_link_and_what_negated_what() {
+    const CELTIC: CardId = 91152256;
+    const SEVEN_TOOLS: CardId = 3819470;
+    let mut b = battle(1);
+    bare(&mut b, &[]);
+    set(&mut b, HUMAN, 0, TRAP_HOLE);
+    set(&mut b, AI_SEAT, 0, SEVEN_TOOLS);
+    drive(&mut b, |b| b.duel.turn_player == AI_SEAT && b.duel.phase == Phase::Main1 && b.duel.prompt().player == AI_SEAT);
+    b.duel.players[AI_SEAT].hand = vec![CELTIC];
+    b.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] });
+    let activation = |b: &Battle, r: CardRef| {
+        b.duel
+            .legal_actions()
+            .into_iter()
+            .find(|a| matches!(a, Action::Activate { source, .. } if *source == r))
+            .unwrap_or_else(|| panic!("no activation of {r:?}"))
+    };
+    // Trap Hole on the summon, Seven Tools on Trap Hole.
+    b.apply(activation(&b, CardRef::spell_trap(HUMAN, 0)));
+    assert_eq!(b.duel.prompt().player, AI_SEAT);
+    b.apply(activation(&b, CardRef::spell_trap(AI_SEAT, 0)));
+    drive(&mut b, |b| b.duel.chain().is_empty() && b.duel.prompt().kind == PromptKind::Idle);
+
+    let turn = b.log.turns.last().unwrap();
+    assert_eq!((turn.turn, turn.player), (2, Some(AI_SEAT)));
+    let lines: Vec<(String, bool)> = turn
+        .steps
+        .iter()
+        .flat_map(|s| s.lines.iter().map(|l| (b.log_text(&l.segs), l.nested)))
+        .collect();
+    let has = |text: &str, nested: bool| {
+        assert!(lines.iter().any(|(l, n)| l == text && *n == nested), "{text:?} (nested {nested}) not in {lines:#?}")
+    };
+    has("Opponent Normal Summoned Celtic Guardian", false);
+    has("Chain Link 1: You activated Trap Hole", false);
+    has("Chain Link 2: Opponent activated Seven Tools of the Bandit", false);
+    has("Opponent lost 1000 LP (LP 7000)", false);
+    has("The chain of 2 links resolves, last first", false);
+    has("Chain Link 2: Opponent's Seven Tools of the Bandit resolves", false);
+    has("Your Trap Hole was negated by Seven Tools of the Bandit", true);
+    has("Chain Link 1: Your Trap Hole (negated, no effect)", false);
+    // Each step is titled by what was done.
+    let titles: Vec<String> = turn.steps.iter().map(|s| b.log_text(&s.title)).collect();
+    assert!(titles.contains(&"Activate Trap Hole".to_string()), "{titles:?}");
+    assert!(titles.contains(&"Activate Seven Tools of the Bandit".to_string()), "{titles:?}");
+}
+
+#[test]
+fn the_duel_info_screen_steps_through_the_log_and_its_turns() {
+    let mut b = battle(1);
+    drive(&mut b, |b| b.duel.turn == 3 && b.duel.phase == Phase::Main1);
+    assert!(b.log.turns.iter().any(|t| t.turn == 2));
+    b.toggle_log_view();
+    let last = b.log.last().unwrap();
+    assert_eq!(b.log_at(), Some(last), "opens on the latest step");
+    assert!(!b.step_log(1), "nothing after the latest");
+    assert!(b.step_log(-1));
+    assert_ne!(b.log_at(), Some(last));
+    // Left: this turn's first step, then the turn before's.
+    assert!(b.step_log_turn(-1));
+    assert_eq!(b.log_at().map(|a| a.1), Some(0));
+    let this_turn = b.log_at().unwrap().0;
+    assert!(b.step_log_turn(-1));
+    assert!(b.log_at().unwrap().0 < this_turn);
+    assert!(b.step_log_turn(1));
+    assert_eq!(b.log_at(), Some((this_turn, 0)));
+    b.cycle_log_tab(1);
+    assert_eq!(b.log_view.map(|v| v.tab), Some(LogTab::Info));
+    b.cycle_log_tab(1);
+    assert_eq!(b.log_view.map(|v| v.tab), Some(LogTab::Log));
+    b.toggle_log_view();
+    assert!(b.log_view.is_none());
+}
+
+#[test]
+fn the_log_names_the_sigil_that_negated_a_card() {
+    const OOKAZI: CardId = 19523799;
+    let mut b = sigil_battle("solemn_relic", &[], &[SILVER_FANG; 5], &[]);
+    let relic = b.duel.card(b.duel.players[HUMAN].sigils[0]).unwrap().name.clone();
+    drive(&mut b, |b| b.duel.turn_player == AI_SEAT && b.duel.phase == Phase::Main1 && b.duel.prompt().player == AI_SEAT);
+    b.duel.players[AI_SEAT].hand = vec![OOKAZI];
+    let a = b
+        .duel
+        .legal_actions()
+        .into_iter()
+        .find(|a| matches!(a, Action::Activate { source, .. } if source.loc == Location::Hand))
+        .expect("Ookazi can be activated");
+    b.apply(a);
+    let lines: Vec<String> =
+        b.log.turns.last().unwrap().steps.iter().flat_map(|s| s.lines.iter().map(|l| b.log_text(&l.segs))).collect();
+    let want = format!("Opponent's Ookazi was negated by {relic}");
+    assert!(lines.contains(&want), "{want:?} not in {lines:#?}");
 }

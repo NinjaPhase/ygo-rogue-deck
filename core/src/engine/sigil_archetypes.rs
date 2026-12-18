@@ -81,7 +81,7 @@ impl Duel {
     pub(super) fn arc_level(&self, r: CardRef) -> Option<u8> {
         self.statics().into_iter().find_map(|(owner, src, s)| match s {
             Static::LevelBecomes { filter, level, needs } => (self
-                .matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                .matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
                 && needs.is_none_or(|n| !self.candidates(&n, owner, Some(src)).is_empty()))
             .then_some(level),
             _ => None,
@@ -106,7 +106,7 @@ impl Duel {
             Static::UnaffectedBySpellTraps { filter, needs, except, opponent } => {
                 (!opponent || user.is_some_and(|u| u != owner))
                     && card.is_none_or(|c| !except.contains(&c))
-                    && self.matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                    && self.matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
                     && needs.is_none_or(|n| !self.candidates(&n, owner, Some(src)).is_empty())
             }
             _ => false,
@@ -119,7 +119,7 @@ impl Duel {
     pub(super) fn arc_damage_step(&mut self, a: CardRef, d: CardRef) {
         let zero = self.statics().into_iter().any(|(owner, src, s)| match s {
             Static::ZeroTargetAtk { filter } => {
-                owner == a.player && self.matches(&CardFilter { include_self: true, ..filter }, owner, a, Some(src))
+                owner == a.player && self.matches(&CardFilter { include_self: true, ..*filter }, owner, a, Some(src))
             }
             _ => false,
         });

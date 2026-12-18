@@ -111,6 +111,7 @@ impl Duel {
     /// face-up monster (The Wicked Dreadroot).
     pub(super) fn tlm_halved(&self, r: CardRef) -> bool {
         r.loc == Location::Monster
+            && self.any_own_static(|s| *s == Static::HalveOthers)
             && (0..2).flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z))).any(|o| {
                 o != r
                     && self.field_card(o).is_some_and(|m| m.position.is_face_up())
@@ -860,7 +861,7 @@ pub(super) fn tlm_tributes_required(card: &CardData) -> Option<usize> {
 /// Dragon).
 pub(super) fn tlm_tribute_filter(card: &CardData) -> Option<&CardFilter> {
     card.effects.iter().flat_map(|e| e.statics.iter()).find_map(|s| match s {
-        Static::TributesRequired { filter, .. } => filter.as_ref(),
+        Static::TributesRequired { filter, .. } => filter.as_deref(),
         _ => None,
     })
 }

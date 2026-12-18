@@ -135,6 +135,12 @@ pub struct AppView {
     pub(crate) pick_shown: Option<String>,
     /// The duel's sigil drawer's list.
     pub(crate) sigil_scroll: ScrollHandle,
+    /// The duel information screen's step list, the step shown in full,
+    /// its information tab, and the step the list was last scrolled to.
+    pub(crate) log_scroll: ScrollHandle,
+    pub(crate) log_detail_scroll: ScrollHandle,
+    pub(crate) info_scroll: ScrollHandle,
+    pub(crate) log_shown: Option<(usize, usize)>,
     /// The card `detail_scroll` was last scrolled for (a new card's text
     /// starts at the top).
     detail_for: Option<duel_core::CardId>,
@@ -233,6 +239,10 @@ impl AppView {
             pick_scroll: ScrollHandle::new(),
             pick_shown: None,
             sigil_scroll: ScrollHandle::new(),
+            log_scroll: ScrollHandle::new(),
+            log_detail_scroll: ScrollHandle::new(),
+            info_scroll: ScrollHandle::new(),
+            log_shown: None,
             detail_for: None,
             renderer: None,
             frame: None,

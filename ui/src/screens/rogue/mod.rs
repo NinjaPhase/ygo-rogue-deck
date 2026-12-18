@@ -36,7 +36,7 @@ mod sigils;
 pub(crate) mod spoils;
 
 pub(crate) use actions::reroll;
-pub use sigils::{boosting_sigils, cursed_parts, sigil_icon};
+pub use sigils::{boosting_sigils, cursed_parts, sigil_icon, skull_mark};
 
 /// Something in the shop, for the info panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,6 +107,8 @@ pub struct RogueState {
     /// The card highlighted on Set It Up's screen, and its scroll.
     pub set_it_up_focus: Option<duel_core::CardId>,
     pub set_it_up_scroll: ScrollHandle,
+    /// The run-over screen's sigils, when more than fit.
+    pub end_sigils: ScrollHandle,
     /// Choosing the opponent with Deck Spyglass: the path whose deck is
     /// shown in the modal (Y).
     pub deck_view: Option<usize>,
@@ -149,6 +151,7 @@ impl RogueState {
             cursed_scroll: ScrollHandle::new(),
             set_it_up_focus: None,
             set_it_up_scroll: ScrollHandle::new(),
+            end_sigils: ScrollHandle::new(),
             deck_view: None,
             fusion_focus: None,
             spoils: None,
@@ -216,7 +219,7 @@ pub fn render(
         Stage::Ready if state.guiding && run.is_shadow(data) => shadow_screen(state, save, run, db, data, dirs, cx),
         Stage::Ready if state.guiding && run.paths(data).len() > 1 => path_screen(state, run, db, data, dirs, cx),
         Stage::Ready | Stage::Shop(_) => with_status(run, save, data, ready_screen(state, save, db, data, dirs, cx)),
-        Stage::Won | Stage::Lost => end_screen(save, db, data, dirs, cx),
+        Stage::Won | Stage::Lost => end_screen(state, save, db, data, dirs, cx),
     };
     let modal = state
         .opening

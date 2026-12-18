@@ -6,7 +6,8 @@ way through nine rounds of opponents. Win and you earn coins, cards and
 sigils that bend the rules in your favour; lose once and the run is over.
 
 It plays with a controller or mouse and keyboard. The UI is laid out for
-the Deck's 1280 × 800 screen and scales to bigger ones (1080p, 1440p and up).
+the Deck's 1280 × 800 screen and scales to bigger ones (1080p, 1440p and up). See
+[CONTROLS.md](CONTROLS.md) for the mouse and keyboard.
 
 - **Rogue Mode:** 35 playable duelists, each with their own loadouts and
   boosters; nine rounds with a shop between duels; Shadow Duels; Challenge

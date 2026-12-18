@@ -10,7 +10,7 @@
   const Q = new URLSearchParams(location.search);
   const SND = '../../../assets/sound/';
   const BACK = `${window.TEX}/cover.png`;
-  const src = id => (id === 'back' ? BACK : `${window.IMG}/cards/${id}.png`);
+  const src = id => (id === 'back' ? BACK : `${window.CARDS}/${id}.png`);
 
   // ---------------------------------------------------------------- data
   // Seto Kaiba's Deck (assets/data/rogue/opponents/001_seto_kaiba.json).

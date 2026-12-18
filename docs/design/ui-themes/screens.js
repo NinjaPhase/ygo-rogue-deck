@@ -7,7 +7,7 @@
   const fmt = n => n.toLocaleString('en-US');
 
   const ico = (n, cls = '') => `<span class="ico ${cls}">${n}</span>`;
-  const cardSrc = id => (id === 'back' ? `${window.TEX}/cover.png` : `${IMG()}/cards/${id}.png`);
+  const cardSrc = id => (id === 'back' ? `${window.TEX}/cover.png` : `${window.CARDS}/${id}.png`);
   const card = (id, cls = '', style = '') => `<div class="card ${cls}" style="${style}"><img src="${cardSrc(id)}" alt=""></div>`;
   // The card's artwork window, cropped from the full card scan (square box).
   const art = (id, cls = '') => `<div class="art ${cls}" style="background-image:url(${cardSrc(id)})"></div>`;
@@ -81,7 +81,7 @@
     </header>
     <nav class="menu title-menu">
       ${btn({ ...D.modes[0], label: D.modes[0].name, cls: 'focus primary', i: 1, key: 'a' })}
-      ${btn({ ...D.modes[1], label: D.modes[1].name, i: 2, badge: 'Run in progress' })}
+      ${btn({ ...D.modes[1], label: D.modes[1].name, i: 2, badge: 'Run in progress', key: null })}
       ${btn({ label: 'Settings', icon: 'settings', cls: 'small', i: 3 })}
       ${btn({ label: 'Quit', icon: 'logout', cls: 'small', i: 4 })}
     </nav>

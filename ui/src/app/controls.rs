@@ -192,6 +192,14 @@ impl AppView {
                 }
                 v.push((PadButton::B, if b.pause == Some(PausePane::Settings) { "Back" } else { "Resume" }));
             }
+            Screen::Battle(b) if b.log_view.is_some() => {
+                let log = b.log_view.is_some_and(|l| l.tab == crate::battle::LogTab::Log);
+                v = vec![(PadButton::Lb, "Prev tab"), (PadButton::Rb, "Next tab")];
+                if log {
+                    v.push((PadButton::Dpad, "Step / turn"));
+                }
+                v.push((PadButton::B, "Close"));
+            }
             Screen::Battle(b) => {
                 if b.result_text().is_some() && !b.fx.busy() {
                     v.push((PadButton::B, "Back"));
@@ -241,7 +249,7 @@ impl AppView {
                             v.push((PadButton::B, "Hold: no chain"));
                         }
                     }
-                    v.push((PadButton::Y, if b.show_log { "Hide log" } else { "Log" }));
+                    v.push((PadButton::Y, "Duel info"));
                     // The sigil drawer, while the card shown has sigils.
                     if b.sigil_panel && !self.detail_sigils(b).is_empty() {
                         v.push((PadButton::Select, "Close sigils"));

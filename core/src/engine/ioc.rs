@@ -229,6 +229,9 @@ impl Duel {
         // Monsters noted as they left the field have reached their place.
         self.ioc.leaving.clear();
         let mut changed = false;
+        if !self.any_own_static(|s| *s == Static::DestroyedInDefense) {
+            return changed;
+        }
         for p in 0..2 {
             for z in 0..MONSTER_ZONES {
                 let r = CardRef::monster(p, z);
@@ -293,7 +296,7 @@ impl Duel {
     pub(super) fn ioc_piercing(&self, r: CardRef) -> bool {
         self.statics().into_iter().any(|(owner, src, s)| match s {
             Static::PiercingFor { filter } => {
-                self.matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                self.matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
             }
             _ => false,
         })
@@ -320,7 +323,7 @@ impl Duel {
                     .and_then(|v| ATTRIBUTES.get(v as usize))
                     .map(|a| a.to_string());
                 if let Some(a) = attribute.or(declared)
-                    && self.matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                    && self.matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
                 {
                     out = Some(a);
                 }

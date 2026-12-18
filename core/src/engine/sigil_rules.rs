@@ -22,13 +22,16 @@ impl Duel {
     // ------------------------------------------------------------ negation
 
     /// Traps No More, Spells No More: whether the activated effect of
-    /// `link` is negated as it resolves. Sigils' own effects never are.
-    pub(super) fn sigr_activation_negated(&self, link: &Link) -> bool {
-        link.card < SIGIL_ID_BASE
-            && self.statics().into_iter().any(|(_, _, s)| match s {
-                Static::NegateActivated { filter } => self.card_matches(&filter, link.card),
-                _ => false,
-            })
+    /// `link` is negated as it resolves: `Some(the sigil, if it is known)`.
+    /// Sigils' own effects never are.
+    pub(super) fn sigr_activation_negated(&self, link: &Link) -> Option<Option<CardId>> {
+        if link.card >= SIGIL_ID_BASE {
+            return None;
+        }
+        self.statics().into_iter().find_map(|(_, src, s)| match s {
+            Static::NegateActivated { filter } if self.card_matches(&filter, link.card) => Some(self.card_at(src)),
+            _ => None,
+        })
     }
 
     /// Solemn Relic: the last link was just added to the chain; if it is
@@ -67,10 +70,11 @@ impl Duel {
                 }
             }
         }
+        let by = ready.first().and_then(|&(src, _)| self.card_at(src));
         self.sigr.negated_first.extend(ready.into_iter().map(|(src, _)| src));
         let i = self.chain.len() - 1;
         self.chain[i].negated = true;
-        ev.push(Event::Negated { player: link.player, card: link.card });
+        ev.push(Event::Negated { player: link.player, card: link.card, by });
         if link.card_activation && is_field(link.source.loc) && self.card_at(link.source) == Some(link.card) {
             if let Some((card, proper, owner)) = self.take(link.source, ev) {
                 self.put_in_grave(owner, card, proper, link.source, ev);
@@ -161,7 +165,7 @@ impl Duel {
         let spent = self.sigr.fresh_change_turn[p] == Some(self.turn);
         self.statics().into_iter().any(|(owner, src, s)| match s {
             Static::FreshPositionChange { filter, unlimited } => {
-                owner == p && (unlimited || !spent) && self.matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                owner == p && (unlimited || !spent) && self.matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
             }
             _ => false,
         })

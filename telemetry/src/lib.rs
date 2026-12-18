@@ -175,6 +175,7 @@ pub fn app(state: Shared) -> Router {
         .route("/v1/duels/{id}", get(one))
         .route("/v1/players/{id}", get(player))
         .route("/v1/stats", get(stats))
+        .route("/v1/slowdowns", get(slowdowns))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .with_state(state)
 }
@@ -368,6 +369,58 @@ async fn stats(State(st): State<Shared>, headers: HeaderMap, Query(f): Query<db:
             })
             .collect();
         Ok(Summary::of(logs.iter().map(|(l, href)| (l.as_slice(), Some(href.clone())))))
+    })
+    .await;
+    match res {
+        Ok(Ok(s)) => Json(s).into_response(),
+        Ok(Err(e)) => error(StatusCode::INTERNAL_SERVER_ERROR, e),
+        Err(e) => error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+/// What `/v1/slowdowns` looks at. No player: the report is about the
+/// game, never about whose duels.
+#[derive(Debug, Default, serde::Deserialize)]
+struct SlowQuery {
+    opponent: Option<String>,
+    mode: Option<String>,
+    since: Option<String>,
+    /// Duels to look through, newest first (default 500, at most 2000).
+    duels: Option<u32>,
+    /// Slow steps to list (default 50, at most 500).
+    limit: Option<usize>,
+    /// Thresholds in milliseconds (see `log::Thresholds`).
+    think_ms: Option<u64>,
+    apply_ms: Option<u64>,
+    log_ms: Option<u64>,
+    stall_ms: Option<u64>,
+    wall_ms: Option<u64>,
+}
+
+/// Slow steps across the duels, with no player or duel ids: see
+/// `duel_core::log::Slowdowns`.
+async fn slowdowns(State(st): State<Shared>, headers: HeaderMap, Query(q): Query<SlowQuery>) -> Response {
+    if let Err(r) = allow(&st, &headers, &[reader]) {
+        return r;
+    }
+    let f = db::Filter { opponent: q.opponent, mode: q.mode, since: q.since, limit: q.duels, ..Default::default() };
+    let d = log::Thresholds::default();
+    let t = log::Thresholds {
+        think: q.think_ms.unwrap_or(d.think),
+        apply: q.apply_ms.unwrap_or(d.apply),
+        log: q.log_ms.unwrap_or(d.log),
+        stall: q.stall_ms.unwrap_or(d.stall),
+        wall: q.wall_ms.unwrap_or(d.wall),
+    };
+    let limit = q.limit.unwrap_or(50).min(500);
+    let st2 = st.clone();
+    let res = tokio::task::spawn_blocking(move || -> Result<log::Slowdowns, String> {
+        let bodies = db::bodies(&st2.db.lock().expect("db"), &f).map_err(|e| e.to_string())?;
+        let logs: Vec<Vec<log::Line>> = bodies
+            .into_iter()
+            .filter_map(|(_, gz)| Some(log::parse(&String::from_utf8(db::gunzip(&gz, MAX_LOG).ok()?).ok()?)))
+            .collect();
+        Ok(log::Slowdowns::of(logs.iter().map(Vec::as_slice), t, limit))
     })
     .await;
     match res {
