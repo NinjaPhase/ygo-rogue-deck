@@ -1,0 +1,153 @@
+/* Duelist unlocked (unlock.js). Cyberse, with lime as the "good news" colour.
+   Timeline (s): frame in 0–.5 · lock shakes .5–.9 · burst .95 (flash, rings,
+   shards) · scan reveal 1.05–1.75 · name stamps 1.55 · right column from 1.4. */
+
+.scr-unlock { --ok: var(--lime, #b6ff3b); }
+.scr-unlock .ico { font-family: 'Material Symbols Rounded'; font-weight: normal; font-style: normal; letter-spacing: 0; text-transform: none; line-height: 1; }
+
+/* ---- background: a lime-cyan bloom behind the portrait */
+.theme-cyberse .scr-unlock .bgfx { background:
+  radial-gradient(520px 520px at 300px 380px, rgba(182, 255, 59, .16), transparent 70%),
+  radial-gradient(900px 640px at 300px 380px, rgba(25, 240, 255, .18), transparent 70%),
+  radial-gradient(700px 500px at 100% 100%, rgba(255, 43, 214, .08), transparent 60%), var(--ink); }
+.ul-rays { position: absolute; inset: 0; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg at 300px 360px, rgba(182, 255, 59, .09) 0 3deg, transparent 3deg 10deg, rgba(25, 240, 255, .07) 10deg 13deg, transparent 13deg 20deg);
+  mask-image: radial-gradient(circle at 300px 360px, #000 10%, transparent 62%);
+  animation: ulFade .8s 1s both, cySpin 50s linear infinite; }
+@keyframes ulFade { from { opacity: 0; } }
+
+/* Sparks rising behind the portrait, from the burst on. */
+.ul-sparks { position: absolute; left: 40px; top: 0; width: 520px; height: 800px; pointer-events: none; animation: ulFade .4s 1s both; }
+.ul-sparks i { position: absolute; left: var(--x); bottom: -10px; width: var(--s); height: var(--s); border-radius: 50%;
+  background: var(--ok); box-shadow: 0 0 8px var(--ok), 0 0 16px rgba(182, 255, 59, .6);
+  animation: ulRise var(--d) linear calc(1s + var(--w)) infinite both; }
+.ul-sparks i:nth-child(3n) { background: #fff; box-shadow: 0 0 8px var(--cy); }
+.ul-sparks i:nth-child(4n) { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+@keyframes ulRise { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(24px, -760px); opacity: 0; } }
+
+/* Full-screen flash at the burst. */
+.ul-flash { position: absolute; inset: 0; z-index: 60; pointer-events: none; background: radial-gradient(circle at 300px 360px, #fff, rgba(182, 255, 59, .6) 30%, transparent 70%);
+  opacity: 0; animation: ulFlash .7s .95s ease-out both; }
+@keyframes ulFlash { 0% { opacity: 0; } 12% { opacity: .95; } 100% { opacity: 0; } }
+
+/* ---- the portrait stage (left) */
+.ul-stage { position: absolute; left: 110px; top: 66px; width: 380px; z-index: 5; }
+.ul-rings { position: absolute; left: 190px; top: 294px; width: 0; height: 0; pointer-events: none; }
+.ul-rings i { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border: 3px solid var(--ok); border-radius: 50%;
+  box-shadow: 0 0 20px var(--ok), inset 0 0 20px rgba(182, 255, 59, .5); opacity: 0; animation: ulRing 1s cubic-bezier(.1, .7, .3, 1) .95s both; }
+.ul-rings i:nth-child(2) { border-color: var(--cy); box-shadow: 0 0 20px var(--cy); animation-delay: 1.08s; }
+.ul-rings i:nth-child(3) { border-width: 1px; animation-delay: 1.22s; }
+@keyframes ulRing { 0% { transform: scale(.3); opacity: 0; } 4% { opacity: 1; } 100% { transform: scale(6); opacity: 0; } }
+
+.ul-frame { position: relative; width: 380px; height: 500px; isolation: isolate;
+  clip-path: polygon(28px 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%, 0 28px);
+  background: linear-gradient(160deg, #fff, var(--ok) 25%, var(--cy) 60%, var(--mg));
+  animation: cyIn .55s cubic-bezier(.2, .8, .2, 1) both, ulShake .4s .5s linear both, ulBreathe 3s 2.2s ease-in-out infinite; }
+/* Before the burst, the frame is grey, as a locked tile. */
+.ul-frame::before { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(160deg, #6a7c84, #24323a 60%, #3a4a52); animation: ulOut .2s .95s both; }
+.ul-frame::after { content: ''; position: absolute; inset: 2px; z-index: 0;
+  clip-path: polygon(27px 0, 100% 0, 100% calc(100% - 27px), calc(100% - 27px) 100%, 0 100%, 0 27px);
+  background: radial-gradient(circle at 50% 35%, rgba(182, 255, 59, .28), transparent 60%),
+              repeating-linear-gradient(0deg, rgba(25, 240, 255, .05) 0 1px, transparent 1px 4px), linear-gradient(180deg, #04202a, #020a10); }
+@keyframes ulOut { to { opacity: 0; } }
+@keyframes ulShake { 0%, 100% { translate: 0 0; } 15% { translate: -4px 1px; } 30% { translate: 5px -1px; } 45% { translate: -5px 0; } 60% { translate: 4px 1px; } 75% { translate: -3px -1px; } 90% { translate: 2px 0; } }
+@keyframes ulBreathe { 50% { filter: drop-shadow(0 0 0 transparent) brightness(1.15); } }
+
+.ul-pic { position: absolute; inset: 2px; z-index: 1; overflow: hidden; clip-path: polygon(27px 0, 100% 0, 100% calc(100% - 27px), calc(100% - 27px) 100%, 0 100%, 0 27px); }
+.ul-pic .portrait { position: absolute; left: 50%; bottom: 0; translate: -50% 0; height: 104%; width: auto; max-width: none; }
+/* The locked silhouette, then the portrait in colour, revealed top to bottom
+   under a scan line. */
+.ul-pic .ul-dark { filter: brightness(0) drop-shadow(0 0 1px rgba(25, 240, 255, .9)) drop-shadow(0 0 10px rgba(25, 240, 255, .35)); }
+.ul-reveal { position: absolute; inset: 0; clip-path: inset(0 0 100% 0); animation: ulWipe .7s 1.05s cubic-bezier(.5, 0, .3, 1) both; }
+.ul-reveal .portrait { filter: drop-shadow(0 0 18px rgba(182, 255, 59, .45)); animation: ulLit 1.2s 1.05s ease-out both; }
+@keyframes ulWipe { to { clip-path: inset(0 0 0 0); } }
+@keyframes ulLit { 0% { filter: brightness(2.6) saturate(0) drop-shadow(0 0 18px rgba(182, 255, 59, .45)); } 100% { filter: drop-shadow(0 0 18px rgba(182, 255, 59, .45)); } }
+.ul-scan { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #fff; box-shadow: 0 0 12px var(--ok), 0 0 30px var(--ok), 0 -40px 50px rgba(182, 255, 59, .25);
+  opacity: 0; animation: ulScan .7s 1.05s cubic-bezier(.5, 0, .3, 1) both; }
+@keyframes ulScan { 0% { top: 0; opacity: 1; } 90% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+
+/* The lock: shackle and body; they burst apart and shards fly. */
+.ul-lock { position: absolute; left: 50%; top: 46%; z-index: 3; width: 0; height: 0; }
+.ul-shackle { position: absolute; left: -26px; top: -82px; width: 52px; height: 56px; border: 9px solid #cfe9ef; border-bottom: 0; border-radius: 30px 30px 0 0;
+  box-shadow: 0 0 14px rgba(25, 240, 255, .6); animation: ulShackle .55s .95s cubic-bezier(.3, .6, .4, 1) both; }
+.ul-body { position: absolute; left: -46px; top: -34px; width: 92px; height: 76px; display: grid; place-items: center; background: linear-gradient(180deg, #e6fbff, #8fb4bd); color: #02121a;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); box-shadow: 0 0 24px rgba(25, 240, 255, .7);
+  animation: ulBody .55s .95s cubic-bezier(.4, 0, .8, .4) both; }
+.ul-body .ico { font-size: 44px; color: #02121a; }
+@keyframes ulShackle { 0% { transform: none; opacity: 1; } 30% { transform: translateY(-26px) rotate(-18deg); opacity: 1; } 100% { transform: translate(-60px, -120px) rotate(-70deg); opacity: 0; } }
+@keyframes ulBody { 0% { transform: none; opacity: 1; filter: brightness(1); } 15% { transform: scale(1.15); filter: brightness(3); } 100% { transform: translate(30px, 180px) rotate(28deg) scale(.7); opacity: 0; } }
+.ul-shards { position: absolute; left: 0; top: 0; }
+.ul-shards i { position: absolute; left: -2px; top: -18px; width: 4px; height: 36px; background: linear-gradient(180deg, #fff, var(--ok)); box-shadow: 0 0 10px var(--ok);
+  transform: rotate(var(--a)) translateY(0); opacity: 0; animation: ulShard .6s .95s ease-out both; }
+@keyframes ulShard { 0% { transform: rotate(var(--a)) translateY(-10px) scaleY(.2); opacity: 0; } 5% { opacity: 1; } 100% { transform: rotate(var(--a)) translateY(-220px) scaleY(1); opacity: 0; } }
+
+.ul-no { position: absolute; right: 16px; top: 14px; z-index: 4; font: 700 12px var(--font-head); letter-spacing: .2em; color: var(--dim);
+  padding: 4px 8px; background: rgba(2, 12, 18, .8); border: 1px solid var(--line); }
+
+/* Name plate under the frame: stamps in after the reveal. */
+.ul-plate { position: relative; margin-top: 18px; text-align: center; animation: cyStamp .55s 1.55s cubic-bezier(.2, 1.6, .3, 1) both; }
+.ul-plate b { display: block; width: max-content; margin: 0 auto; padding: 0 6px; font: 900 34px/1.1 var(--font-head); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+  background: linear-gradient(180deg, #fff 15%, #eaffc4 45%, var(--ok) 58%, #5d8f12); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(3px 0 0 rgba(255, 43, 214, .6)) drop-shadow(0 0 18px rgba(182, 255, 59, .45)); }
+.ul-plate span { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 5px 14px; font: 700 12px var(--font-head); letter-spacing: .22em; text-transform: uppercase;
+  color: #0b1a00; background: var(--ok); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.ul-plate span .ico { font-size: 16px; }
+
+/* ---- right column */
+.ul-right { position: absolute; left: 590px; top: 50px; width: 600px; display: flex; flex-direction: column; gap: 14px; z-index: 5; }
+/* Its entrances wait for the reveal. */
+.theme-cyberse .scr-unlock .ul-right .enter, .theme-cyberse .scr-unlock .ul-actions.enter { animation-delay: calc(1.4s + var(--i, 0) * 90ms); }
+
+.ul-queue { display: flex; align-items: center; gap: 6px; font: 700 11px var(--font-head); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.ul-queue i { width: 26px; height: 6px; background: rgba(25, 240, 255, .18); transform: skewX(-20deg); }
+.ul-queue i.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.ul-queue span { margin-left: 8px; }
+
+.ul-head { display: flex; flex-direction: column; gap: 6px; }
+.theme-cyberse .scr-unlock .ul-head .kicker { color: var(--ok); }
+.ul-head h1 { margin: 0; font-size: 50px; font-weight: 900; line-height: 1.02; letter-spacing: .05em;
+  background: linear-gradient(180deg, #fff 10%, #c9fbff 45%, var(--cy) 56%, #08788e); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(3px 0 0 rgba(255, 43, 214, .65)) drop-shadow(0 0 22px rgba(25, 240, 255, .35)); }
+
+.ul-how { display: flex; align-items: center; gap: 16px; padding: 12px 18px; --cut: 12px; }
+.theme-cyberse .scr-unlock .ul-how::before { background: linear-gradient(135deg, var(--ok), rgba(182, 255, 59, .25) 45%, rgba(25, 240, 255, .25) 75%, var(--cy)); }
+.ul-tick { width: 46px; height: 46px; flex: none; display: grid; place-items: center; background: var(--ok); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  animation: cyStamp .5s 1.75s cubic-bezier(.2, 1.6, .3, 1) both; }
+.ul-tick .ico { font-size: 28px; color: #0b1a00; font-weight: 700; }
+.ul-how-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ul-l, .ul-sub { font: 700 10px var(--font-head); letter-spacing: .24em; text-transform: uppercase; color: var(--dim); }
+.ul-how-txt b { font: 700 17px var(--font-head); letter-spacing: .03em; color: #fff; }
+
+.ul-kit { padding: 14px 18px 16px; --cut: 14px; }
+.ul-kit h3 { margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+.ul-kit h3 .ico { font-size: 18px; }
+.ul-lo { margin-left: auto; font: 400 13px var(--font-body); letter-spacing: .04em; text-transform: none; color: var(--fg); }
+.ul-kit-body { display: flex; gap: 22px; align-items: flex-start; }
+.ul-packs { width: 168px; padding-top: 6px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ul-fan { position: relative; width: 168px; height: 150px; }
+.ul-pack { position: absolute; left: calc(10px + var(--k) * 24px); top: 6px; width: 72px; height: 132px; object-fit: cover;
+  transform: rotate(calc((var(--k) - 1.5) * 7deg)); transform-origin: 50% 120%; box-shadow: 0 6px 16px rgba(0, 0, 0, .6), 0 0 0 1px rgba(25, 240, 255, .35); }
+.ul-staples { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ul-staples .st-row { gap: 12px; }
+.ul-staples .st-row .card { width: 92px; }
+.ul-relic { margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(25, 240, 255, .3); }
+.ul-relic .rl-row .sig-wrap { width: 84px; filter: drop-shadow(0 0 10px rgba(182, 255, 59, .35)); }
+.ul-relic .rl-txt .tdi-text { height: 60px; }
+
+/* Title row: the heading, the roster count to its right. */
+.ul-top { display: flex; align-items: flex-end; gap: 28px; }
+.ul-top .ul-head { flex: none; }
+.ul-roster { flex: 1; min-width: 0; padding: 0 2px 6px; }
+.ul-roster-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.ul-roster-top span { display: inline-flex; align-items: center; gap: 8px; font: 700 11px var(--font-head); letter-spacing: .22em; text-transform: uppercase; color: var(--dim); }
+.ul-roster-top span .ico { font-size: 18px; color: var(--cy); }
+.ul-roster-top b { white-space: nowrap; font: 900 26px var(--font-head); color: var(--ok); text-shadow: 0 0 14px rgba(182, 255, 59, .5); }
+.ul-roster-top em { font-style: normal; font-size: 16px; color: var(--dim); text-shadow: none; }
+.ul-bar { position: relative; height: 10px; background: rgba(25, 240, 255, .1); mask-image: repeating-linear-gradient(90deg, #000 0 14px, transparent 14px 16px); }
+.ul-bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.ul-bar .was { width: var(--was); background: var(--cy2); }
+.ul-bar .gain { left: var(--was); width: calc(var(--now) - var(--was)); background: var(--ok); box-shadow: 0 0 10px var(--ok); transform-origin: left; animation: ulGrow .5s 2.2s ease-out both; }
+@keyframes ulGrow { from { transform: scaleX(0); } }
+
+.ul-actions { position: absolute; right: 90px; bottom: 66px; z-index: 6; }
+.ul-actions .btn { --btn-w: 300px; }

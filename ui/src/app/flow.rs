@@ -6,6 +6,7 @@ use gpui_kit::*;
 
 use crate::screens::rogue::RogueState;
 use crate::screens::trunk::TrunkState;
+use crate::screens::unlock::{AfterUnlock, UnlockState};
 use super::{AppView, Screen, now_seed};
 
 impl AppView {
@@ -155,8 +156,47 @@ impl AppView {
     pub(crate) fn finish_run(&mut self, cx: &mut Context<Self>) {
         let Some(save) = self.save.take() else { return };
         let error = self.store.delete(save.mode, save.slot).err().map(|e| e.to_string());
-        self.screen = Screen::Slots { mode: save.mode, confirm_delete: None, error };
+        // The duelists the run opened, before the saves.
+        self.screen = if self.pending_unlocks.is_empty() {
+            Screen::Slots { mode: save.mode, confirm_delete: None, error }
+        } else {
+            let ids = std::mem::take(&mut self.pending_unlocks);
+            Screen::Unlock(Box::new(UnlockState::new(ids, AfterUnlock::Slots { mode: save.mode, error })))
+        };
         cx.notify();
+    }
+
+    /// Continue from a duel's result: the duelists it opened first (a run
+    /// still going; a finished run shows them after Finish run), then the
+    /// hub.
+    pub(crate) fn after_reward(&mut self, cx: &mut Context<Self>) {
+        let run_on = self.save.as_ref().and_then(|s| s.rogue.as_ref()).is_some_and(|r| !r.is_over());
+        if !run_on || self.pending_unlocks.is_empty() {
+            return self.go_hub(cx);
+        }
+        self._ticker = None;
+        self.reward = None;
+        let _ = self.write_save();
+        let ids = std::mem::take(&mut self.pending_unlocks);
+        self.screen = Screen::Unlock(Box::new(UnlockState::new(ids, AfterUnlock::Hub)));
+        cx.notify();
+    }
+
+    /// Continue on an unlock screen: the reveal skipped to its end, else
+    /// the next unlock, else where the unlocks lead.
+    pub(crate) fn unlock_continue(&mut self, cx: &mut Context<Self>) {
+        let Screen::Unlock(u) = &mut self.screen else { return };
+        if u.skip() || u.next() {
+            return cx.notify();
+        }
+        let then = std::mem::replace(&mut u.then, AfterUnlock::Hub);
+        match then {
+            AfterUnlock::Hub => self.go_hub(cx),
+            AfterUnlock::Slots { mode, error } => {
+                self.screen = Screen::Slots { mode, confirm_delete: None, error };
+                cx.notify();
+            }
+        }
     }
 
     pub(crate) fn save_and_quit(&mut self, cx: &mut Context<Self>) {

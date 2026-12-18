@@ -26,7 +26,8 @@ SCREENS = ['title', 'slots', 'slots-delete', 'path', 'round', 'round-normal', 't
            'battle-sigil-ask', 'battle-sigil-pick', 'battle-sigil-pick-multi', 'battle-sigil-pick-hand', 'battle-sigil-pick-many', 'battle-sigil-pick-many-scrolled', 'battle-sigil-pick-many-tab', 'round-fuse', 'shop-sigil-fuse',
            'ca-show-boss', 'ca-show-you', 'ca-show-sigil', 'ca-chain', 'ca-faces',
            'bp-hand-limit', 'bp-hand-limit-confirm',
-           'ct-field', 'ct-tick-down', 'ct-drakmord', 'ct-tick-up', 'ct-info-counters', 'ct-info-counters-one', 'ct-info-timer', 'ct-tokens', 'ct-token-gone', 'ct-sheet']
+           'ct-field', 'ct-tick-down', 'ct-drakmord', 'ct-tick-up', 'ct-info-counters', 'ct-info-counters-one', 'ct-info-timer', 'ct-tokens', 'ct-token-gone', 'ct-sheet',
+           'unlock', 'unlock-feat', 'unlock-two']
 # Settled state for stills: long after every entrance animation.
 STILL_MS = 6000
 # Storyboards: (name, screen, frame times in ms).
@@ -35,6 +36,7 @@ STORIES = [
     ('score', 'victory', [0, 300, 700, 1100, 1600, 2600]),
     ('turn', 'turn', [0, 150, 350, 600, 1000, 1600]),
     ('vs', 'vs', [0, 250, 550, 900, 1300, 2000]),
+    ('unlock', 'unlock', [0, 600, 1000, 1250, 1600, 2600]),
 ]
 W, H = 1280, 800
 

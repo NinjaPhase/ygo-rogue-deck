@@ -11,4 +11,5 @@ pub mod sigil_fusion;
 pub mod slots;
 pub mod title;
 pub mod trunk;
+pub mod unlock;
 pub mod vs_intro;

@@ -786,7 +786,7 @@ impl AppView {
                     b.cancel();
                 }
             }
-            Screen::Title { .. } | Screen::Hub { .. } | Screen::Rogue(_) | Screen::Versus(_) => {}
+            Screen::Title { .. } | Screen::Hub { .. } | Screen::Rogue(_) | Screen::Versus(_) | Screen::Unlock(_) => {}
         }
     }
 }

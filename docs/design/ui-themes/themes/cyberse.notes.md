@@ -67,3 +67,12 @@ Lab: `roulette.html` (with `roulette.css`, `roulette.js`; shots via `roulette_sh
   - **2.5D**: the lab's C2. Plain GPUI images, narrowed by cos(angle) and shrunk by depth, with no renderer and no foils (a sweeping sheen instead). It's for machines where 3D is too heavy.
   - **SLOT**: the lab's style B. A vertical reel with pay lines and chasing bulbs, overshooting 0.32, the reels stopping 0.35 s apart under Spin All.
 - In every mode, an Ultra flashes the screen, shakes the window and shows the ULTRA RARE banner.
+
+## Duelist unlocked
+Mockups: `unlock`, `unlock-feat`, `unlock-two` (unlock.js / unlock.css).
+
+- **When:** after the run-end scorecard (a chain unlock, `unlock_by.won_as`) or after a duel's Victory scorecard (a feat, `unlock_by.feat`). One screen per duelist; two at once show `Unlock 1 / 2` and Continue goes to the next.
+- **Colour:** lime is the good-news colour here (bloom, rays, sparks, the tick, the name), over the usual cyan.
+- **Reveal (~2 s):** the frame glitches in holding a black silhouette and a lock; the lock shakes, then bursts (shackle up, body down, shards, white-lime flash, shockwave rings); a scan line sweeps down leaving the portrait in colour; the name stamps in; the right column types in. Idle: rays turn, sparks rise.
+- **Right column:** the title with the roster count to its right (the new one a lime segment); what unlocked them (ticked, the reason only); their Loadout I kit: packs and staple cards, then the starting relic in the relic box Choose a duelist uses.
+- **GPUI:** the silhouette is the portrait drawn black (a tint); the reveal a clip that grows; rings, shards and sparks are quads with `with_animation`. The gradient name text needs a baked image or a flat lime.

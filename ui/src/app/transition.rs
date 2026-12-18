@@ -50,6 +50,7 @@ impl AppView {
                 format!("{base}{stage:?}{}{}{spoils}", r.in_shop, r.guiding)
             }
             Screen::Slots { mode, .. } => format!("{base}{mode:?}"),
+            Screen::Unlock(u) => format!("{base}{}", u.at),
             _ => base,
         }
     }

@@ -103,13 +103,12 @@ impl AppView {
             // The profile: the run's feats credited, and a won run's
             // Challenge level beaten. The duelists that opens (Joey Wheeler,
             // for a run won as Yami Yugi; Tea Gardner, for a duel won with
-            // 10,000 LP).
+            // 10,000 LP) are queued for their unlock screens.
             let mut challenge_note = None;
-            let mut unlock_note = None;
             if let Some(run) = save.rogue.as_mut() {
                 let all = self.rogue_data.as_ref().ok().cloned();
                 let open = |p: &rogue::Profile| -> Vec<String> {
-                    all.as_ref().map(|d| d.characters.iter().filter(|c| c.open(p)).map(|c| c.name.clone()).collect()).unwrap_or_default()
+                    all.as_ref().map(|d| d.characters.iter().filter(|c| c.open(p)).map(|c| c.id.clone()).collect()).unwrap_or_default()
                 };
                 let before = open(&self.profile);
                 self.profile.observe(&mut run.feats);
@@ -123,11 +122,12 @@ impl AppView {
                     });
                 }
                 let _ = self.store.save_profile(&self.profile);
-                let duelists: Vec<String> = open(&self.profile).into_iter().filter(|n| !before.contains(n)).collect();
-                unlock_note = duelists.into_iter().map(|n| format!("{n} unlocked")).reduce(|a, b| format!("{a} · {b}"));
+                // Each has a screen of its own (screens::unlock), after this one.
+                let duelists = open(&self.profile).into_iter().filter(|n| !before.contains(n));
+                self.pending_unlocks.extend(duelists);
             }
             self.reward_notice =
-                [boss_note, cards_note, challenge_note, unlock_note].into_iter().flatten().reduce(|a, b| format!("{a} · {b}"));
+                [boss_note, cards_note, challenge_note].into_iter().flatten().reduce(|a, b| format!("{a} · {b}"));
             self.reward_lp = save.rogue.as_ref().filter(|_| run_on).map(|run| {
                 let mut note = lp_note(run, names.as_deref());
                 if let Some(data) = self.rogue_data.as_ref().ok() {

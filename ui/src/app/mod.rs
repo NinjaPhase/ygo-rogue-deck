@@ -83,6 +83,8 @@ pub(crate) enum Screen {
     /// The VS screen before a Rogue duel (holding the duel).
     Versus(Box<VsIntro>),
     Battle(Box<Battle>),
+    /// Duelists just unlocked, one screen each.
+    Unlock(Box<screens::unlock::UnlockState>),
 }
 
 /// Cache key for the rendered scene.
@@ -110,6 +112,10 @@ pub struct AppView {
     /// A note under the scorecard (set with `reward`): the deck minimum
     /// went up after a boss.
     pub(crate) reward_notice: Option<String>,
+    /// Duelists the profile has opened (ids) whose unlock screen is still
+    /// to come: after the Victory scorecard while the run goes on, else
+    /// after Finish run.
+    pub(crate) pending_unlocks: Vec<String>,
     /// A Rogue run's LP after the duel (carried, healed).
     pub(crate) reward_lp: Option<String>,
     /// The victory screen's heading lines (round · kind, who fell when),
@@ -216,6 +222,7 @@ impl AppView {
             saved_settings: Settings::default(),
             reward: None,
             reward_notice: None,
+            pending_unlocks: Vec::new(),
             reward_lp: None,
             reward_meta: None,
             reward_at: None,
@@ -381,7 +388,7 @@ impl Render for AppView {
                 }
                 Bgm::Deck
             }
-            Screen::Rogue(_) | Screen::Shop(_) => Bgm::Deck,
+            Screen::Rogue(_) | Screen::Shop(_) | Screen::Unlock(_) => Bgm::Deck,
             Screen::Battle(b) => {
                 b.fx.update(now);
                 for s in b.fx.take_sounds() {
@@ -471,6 +478,10 @@ impl Render for AppView {
                 _ => div(),
             },
             Screen::Versus(v) => div().size_full().child(vs_intro::render(v, window, cx)),
+            Screen::Unlock(u) => match (&self.db, &self.rogue_data) {
+                (Some(db), Ok(data)) => screens::unlock::render(u, &self.profile, db, data, &self.paths, cx),
+                _ => div(),
+            },
             Screen::Battle(_) => self.render_battle(window, cx),
         };
         // A pop as each menu entry enters. Entries starting close together

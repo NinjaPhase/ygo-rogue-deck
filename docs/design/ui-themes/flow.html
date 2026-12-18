@@ -6,6 +6,8 @@
 <link rel="stylesheet" href="base.css">
 <script src="data.js"></script>
 <script src="screens.js"></script>
+<script src="unlock.js"></script>
+<link rel="stylesheet" href="unlock.css">
 <script>
   // flow.html?theme=<t>[&loop=1] — plays a scripted run through the game:
   // focus moves, presses, and the theme's screen-to-screen transitions.
@@ -185,6 +187,9 @@
     await press();
     await go('runend', '… the rest of the run: run end');
     await sleep(3200);
+    await press();
+    await go('unlock', 'Duelist unlocked');
+    await sleep(3600);
     window.FLOW_DONE = true;
     busy = false;
     if (Q.get('loop')) { await sleep(800); location.reload(); }

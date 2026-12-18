@@ -313,7 +313,7 @@ pub(crate) fn victory_screen(
                     Btn::new("reward-continue").primary().icon("arrow_forward").label("Continue"),
                     false,
                     cx,
-                    |this, _, cx| this.go_hub(cx),
+                    |this, _, cx| this.after_reward(cx),
                 )),
         )
 }
@@ -355,7 +355,7 @@ impl AppView {
                     Btn::new("back").primary().label("Back"),
                     false,
                     cx,
-                    |this, _, cx| this.go_hub(cx),
+                    |this, _, cx| this.after_reward(cx),
                 )),
         }
     })

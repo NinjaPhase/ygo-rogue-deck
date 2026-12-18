@@ -94,6 +94,7 @@ impl AppView {
             Screen::Shop(_) => json!({ "name": "shop" }),
             Screen::Rogue(r) => json!({ "name": "rogue", "in_shop": r.in_shop, "guiding": r.guiding }),
             Screen::Versus(_) => json!({ "name": "versus" }),
+            Screen::Unlock(u) => json!({ "name": "unlock", "duelist": u.ids.get(u.at), "at": u.at, "of": u.ids.len() }),
             Screen::Battle(b) => json!({
                 "name": "battle",
                 "turn": b.stats.turn,
