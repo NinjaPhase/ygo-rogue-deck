@@ -23,6 +23,9 @@ impl AppView {
         if matches!(self.screen, Screen::Unlock(_)) {
             return vec![(PadButton::A, "Continue")];
         }
+        if let Screen::Update(job) = &self.screen {
+            return if job.status().skippable() { vec![(PadButton::A, "Select"), (PadButton::B, "Skip")] } else { vec![] };
+        }
         if matches!(self.screen, Screen::Versus(_)) {
             return vec![(PadButton::A, "Skip")];
         }
@@ -259,7 +262,7 @@ impl AppView {
                     v.push((PadButton::Start, "Menu"));
                 }
             }
-            Screen::Title { .. } | Screen::Hub { .. } | Screen::Rogue(_) | Screen::Versus(_) | Screen::Unlock(_) => {}
+            Screen::Update(_) | Screen::Title { .. } | Screen::Hub { .. } | Screen::Rogue(_) | Screen::Versus(_) | Screen::Unlock(_) => {}
         }
         // A sigil's info with fusions: RB steps through their recipes.
         if let Some(id) = crate::screens::rogue::actions::info_sigil(self)

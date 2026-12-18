@@ -9,6 +9,8 @@ pub mod effects;
 pub mod engine;
 pub mod event;
 pub mod log;
+#[cfg(any(feature = "upload", feature = "update"))]
+pub mod net;
 pub mod phase;
 pub mod rogue;
 #[cfg(feature = "scenario")]
@@ -16,6 +18,8 @@ pub mod scenario;
 pub mod save;
 pub mod settings_file;
 pub mod state;
+#[cfg(feature = "update")]
+pub mod update;
 
 pub use action::{Action, AttackTarget};
 pub use ai::{Agent, Decision, ExecutorKind, PassAgent, RuleAgent};

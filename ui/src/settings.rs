@@ -36,6 +36,9 @@ pub struct Settings {
     pub vs_card: bool,
     /// How the post-duel card roulette draws its reels.
     pub roulette: RouletteMode,
+    /// Updates on boot take pre-releases too (`crate::updater`). On while
+    /// every release is a pre-release.
+    pub update_prereleases: bool,
 }
 
 /// The card roulette's look: a 3D carousel (drawn by the scene renderer),
@@ -87,7 +90,7 @@ pub enum RelatedView {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { fullscreen: false, music: 4, sound: 4, speed: SPEED_DEFAULT, crt: true, related_view: RelatedView::Grid, pad_glyphs: false, vs_card: false, roulette: RouletteMode::ThreeD }
+        Self { fullscreen: false, music: 4, sound: 4, speed: SPEED_DEFAULT, crt: true, related_view: RelatedView::Grid, pad_glyphs: false, vs_card: false, roulette: RouletteMode::ThreeD, update_prereleases: true }
     }
 }
 
@@ -178,6 +181,7 @@ impl Settings {
                 "glyphs" => s.pad_glyphs = value == "pad",
                 "vs" => s.vs_card = value == "card",
                 "roulette" => s.roulette = [RouletteMode::ThreeD, RouletteMode::Flat, RouletteMode::Slot].into_iter().find(|m| m.key() == value).unwrap_or_default(),
+                "prereleases" => s.update_prereleases = value != "off",
                 "related" => s.related_view = if value == "list" { RelatedView::List } else { RelatedView::Grid },
                 _ => {}
             }
@@ -186,7 +190,7 @@ impl Settings {
     }
 
     /// Its keys and values, as the file has them.
-    fn pairs(&self) -> [(&'static str, String); 9] {
+    fn pairs(&self) -> [(&'static str, String); 10] {
         let display = if self.fullscreen { "fullscreen" } else { "windowed" };
         let crt = if self.crt { "on" } else { "off" };
         let related = if self.related_view == RelatedView::List { "list" } else { "grid" };
@@ -202,6 +206,7 @@ impl Settings {
             ("glyphs", glyphs.into()),
             ("vs", vs.into()),
             ("roulette", self.roulette.key().into()),
+            ("prereleases", if self.update_prereleases { "on" } else { "off" }.into()),
         ]
     }
 
@@ -250,7 +255,7 @@ mod tests {
 
     #[test]
     fn parse_and_write_round_trip() {
-        let s = Settings { fullscreen: true, music: 0, sound: 5, speed: 1, crt: false, related_view: RelatedView::List, pad_glyphs: true, vs_card: true, roulette: RouletteMode::Slot };
+        let s = Settings { fullscreen: true, music: 0, sound: 5, speed: 1, crt: false, related_view: RelatedView::List, pad_glyphs: true, vs_card: true, roulette: RouletteMode::Slot, update_prereleases: false };
         assert_eq!(Settings::parse(&s.text()), s);
         // Older files only had the display line.
         assert_eq!(Settings::parse("display=windowed\n"), Settings::default());

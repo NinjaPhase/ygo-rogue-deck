@@ -5,6 +5,8 @@
 //! - `DUEL_TELEMETRY_KEY`: its bootstrap key, else `telemetry/keys/telemetry.key`
 //!   (see `telemetry/keys/README.md`).
 //! - `DUEL_SAVE_KEY`: the key save files are signed with (`datfile`).
+//! - `DUEL_UPDATE_REPO`: the GitHub repo (`owner/name`) the game updates from
+//!   (`update`; none: the game's own).
 //!
 //! Each comes from the environment, else from `.env` at the repository root
 //! (`KEY=value` lines; never committed, see `.env.example`).
@@ -12,7 +14,7 @@
 use std::process::Command;
 
 /// The settings built in from the environment or `.env`.
-const BUILT_IN: [&str; 3] = ["DUEL_TELEMETRY_URL", "DUEL_TELEMETRY_KEY", "DUEL_SAVE_KEY"];
+const BUILT_IN: [&str; 4] = ["DUEL_TELEMETRY_URL", "DUEL_TELEMETRY_KEY", "DUEL_SAVE_KEY", "DUEL_UPDATE_REPO"];
 
 fn main() {
     println!("cargo:rerun-if-env-changed=DUEL_GIT_COMMIT");

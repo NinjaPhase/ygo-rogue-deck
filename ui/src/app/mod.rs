@@ -61,6 +61,8 @@ pub fn now_seed() -> u64 {
 }
 
 pub(crate) enum Screen {
+    /// Checking for, downloading and installing an update, on boot.
+    Update(crate::updater::Job),
     /// Pick Story or Rogue Mode.
     Title { error: Option<String> },
     /// Display options.
@@ -152,6 +154,8 @@ pub struct AppView {
     pub(crate) view_size: (f32, f32),
     /// Keeps the auto-advance loop alive; dropping it cancels the loop.
     pub(crate) _ticker: Option<Task<()>>,
+    /// Following the update on boot.
+    pub(crate) _update: Option<Task<()>>,
     pub(crate) audio: Audio,
     /// Which screen was drawn last (to start the page wipe on a change)
     /// and when the wipe started.
@@ -249,6 +253,7 @@ impl AppView {
             animating: false,
             view_size: (1.0, 1.0),
             _ticker: None,
+            _update: None,
             audio,
             last_screen: String::new(),
             wipe_at: None,
@@ -389,7 +394,8 @@ impl Render for AppView {
             self.finish_versus(cx);
         }
         let bgm = match &mut self.screen {
-            Screen::Title { .. }
+            Screen::Update(_)
+            | Screen::Title { .. }
             | Screen::Settings(_)
             | Screen::Slots { .. }
             | Screen::NewSave { .. }
@@ -452,6 +458,7 @@ impl Render for AppView {
             self.wipe_at = None;
         }
         let body = match &self.screen {
+            Screen::Update(job) => screens::update::render(job, age, cx),
             Screen::Title { error } => {
                 let e = error.clone();
                 self.render_title(e.as_ref(), cx)

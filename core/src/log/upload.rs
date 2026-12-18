@@ -22,14 +22,8 @@ pub fn gzip(text: &[u8]) -> Vec<u8> {
     enc.finish().unwrap_or_default()
 }
 
-/// rustls with ring (see Cargo.toml). ring's provider is deprecated only for
-/// lacking post-quantum key exchange, which duel logs don't need.
-#[allow(deprecated)]
 fn agent() -> ureq::Agent {
-    let tls = ureq::tls::TlsConfig::builder()
-        .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
-        .build();
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).tls_config(tls).build().into()
+    crate::net::agent(Some(Duration::from_secs(20)), None)
 }
 
 /// Why a send failed.

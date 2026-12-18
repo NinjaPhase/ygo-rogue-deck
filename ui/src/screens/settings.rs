@@ -66,14 +66,18 @@ pub enum Section {
     Sound,
     /// Duel logs: sent to the telemetry server or not.
     Data,
+    /// Updates on boot: pre-releases or not, and the version.
+    Updates,
 }
 
 impl Section {
     /// Duel Logs only in builds that can send them.
-    pub const ALL: &[Section] = if cfg!(feature = "telemetry") {
-        &[Section::Display, Section::Sound, Section::Data]
-    } else {
-        &[Section::Display, Section::Sound]
+    /// Updates only in builds that update.
+    pub const ALL: &[Section] = match (cfg!(feature = "telemetry"), cfg!(feature = "updater")) {
+        (true, true) => &[Section::Display, Section::Sound, Section::Data, Section::Updates],
+        (true, false) => &[Section::Display, Section::Sound, Section::Data],
+        (false, true) => &[Section::Display, Section::Sound, Section::Updates],
+        (false, false) => &[Section::Display, Section::Sound],
     };
 
     pub fn name(self) -> &'static str {
@@ -81,6 +85,7 @@ impl Section {
             Section::Display => "Display",
             Section::Sound => "Sound",
             Section::Data => "Duel Logs",
+            Section::Updates => "Updates",
         }
     }
 
@@ -90,6 +95,7 @@ impl Section {
             Section::Display => "section-display",
             Section::Sound => "section-sound",
             Section::Data => "section-data",
+            Section::Updates => "section-updates",
         }
     }
 
@@ -99,6 +105,7 @@ impl Section {
             Section::Display => "display-window",
             Section::Sound => Slider::Music.key(),
             Section::Data => "logs-send",
+            Section::Updates => "updates-pre",
         }
     }
 
@@ -107,7 +114,7 @@ impl Section {
             // Animation Speed is a button like the rest of the section's.
             Section::Display => &[],
             Section::Sound => &[Slider::Music, Slider::Sound],
-            Section::Data => &[],
+            Section::Data | Section::Updates => &[],
         }
     }
 }
@@ -115,7 +122,7 @@ impl Section {
 /// Whether `key` is a setting on the Settings screen's right side (B from
 /// there goes back to the sections).
 pub fn in_panel(key: &str) -> bool {
-    Slider::from_key(key).is_some() || key.starts_with("display-") || key.starts_with("logs-")
+    Slider::from_key(key).is_some() || key.starts_with("display-") || key.starts_with("logs-") || key.starts_with("updates-")
 }
 
 /// `value` of `max` as pips, with the number.
@@ -480,12 +487,29 @@ pub fn settings_screen(section: Section, s: &Settings, fullscreen: bool, send_lo
             .child(option(true, "Send duel logs", "Finished duels go to the developer, to improve the AI.", cx))
             .child(option(false, "Keep them here", "Duels are still logged on this computer only.", cx));
     }
+    if section == Section::Updates {
+        panel = panel.child(toggle(
+            "updates-pre",
+            s.update_prereleases,
+            "Pre-release Updates",
+            "On boot, update to test releases too, not only full ones.",
+            cx,
+            |this, _, cx| {
+                this.settings.update_prereleases = !this.settings.update_prereleases;
+                this.save_settings();
+                cx.notify();
+            },
+        ));
+    }
     panel = panel.children(section.sliders().iter().map(|&sl| slider_row(sl, s, 0, PANEL_W, cx).w_full()));
     let note = match section {
         Section::Display => None,
         Section::Sound => Some("Left / Right to change. 0 is off."),
         Section::Data => Some("A log has every move of the duel, both decks and this install's random id; nothing else."),
+        Section::Updates => None,
     };
+    let version = (section == Section::Updates).then(|| format!("This is {}. The game checks for a newer one each time it starts.", crate::updater::version()));
+    panel = panel.children(version.map(|v| div().text_sm().text_color(theme::muted()).child(v)));
     panel = panel.children(note.map(|n| div().text_sm().text_color(theme::muted()).child(n)));
 
     crate::widgets::text::menu_screen()

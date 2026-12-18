@@ -12,4 +12,5 @@ pub mod slots;
 pub mod title;
 pub mod trunk;
 pub mod unlock;
+pub mod update;
 pub mod vs_intro;

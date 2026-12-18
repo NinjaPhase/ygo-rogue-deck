@@ -748,6 +748,9 @@ impl AppView {
 
     /// B: close, cancel or go back, by screen.
     fn pad_back(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.screen, Screen::Update(_)) {
+            return self.skip_update(cx);
+        }
         if matches!(self.screen, Screen::Versus(_)) {
             return self.skip_versus(cx);
         }
@@ -822,7 +825,7 @@ impl AppView {
                     b.cancel();
                 }
             }
-            Screen::Title { .. } | Screen::Hub { .. } | Screen::Rogue(_) | Screen::Versus(_) | Screen::Unlock(_) => {}
+            Screen::Update(_) | Screen::Title { .. } | Screen::Hub { .. } | Screen::Rogue(_) | Screen::Versus(_) | Screen::Unlock(_) => {}
         }
     }
 }

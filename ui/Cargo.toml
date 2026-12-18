@@ -26,6 +26,11 @@ story = []
 # at `DUEL_TELEMETRY_URL` when built (see `.env.example`), and show the
 # Duel Logs settings. Off by default: duels are only logged locally.
 telemetry = ["duel_core/upload"]
+# Updating the game on boot from its GitHub releases (`duel_core::update`,
+# `crate::updater`), and the Updates settings. Release builds only
+# (`tools/release.py` turns it on); debug builds never update unless
+# `DUEL_UPDATE=1`.
+updater = ["duel_core/update"]
 # The scenario runner (`duel_ui scenario ...`): Lua scenario scripts on the
 # duel screen. Not in the normal build.
 scenario = ["duel_core/scenario"]

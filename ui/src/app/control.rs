@@ -83,6 +83,7 @@ impl AppView {
         use serde_json::json;
         let nav = cx.global::<PadNav>();
         let screen = match &self.screen {
+            Screen::Update(job) => json!({ "name": "update", "status": format!("{:?}", job.status()) }),
             Screen::Title { .. } => json!({ "name": "title" }),
             Screen::Settings(s) => json!({ "name": "settings", "section": format!("{s:?}") }),
             Screen::Slots { mode, confirm_delete, .. } => {

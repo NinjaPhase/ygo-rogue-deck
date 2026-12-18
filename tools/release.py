@@ -1,7 +1,8 @@
 """Build the game's release: one file to hand out, `dist/ygo-rogue.zip`,
-with the game for Windows and for Linux.
+with the game for Windows and for Linux, and the two files the game updates
+itself from (see `duel_core::update`).
 
-    python tools/release.py [--out dist] [--features telemetry]
+    python tools/release.py [--out dist] [--features telemetry] [--previous vX.Y.Z]
 
 Run it on Windows: it builds the Windows game, then runs itself in WSL to
 build the Linux one (WSL's Ubuntu needs Rust and the game's build
@@ -22,12 +23,30 @@ script stops if any of it is missing.
 
 Set `DUEL_SAVE_KEY` (environment or `.env`) for a real release: save files
 are signed with it (see the README).
+
+The version is the workspace's (Cargo.toml), released as tag `vX.Y.Z`; the
+script stops if that release exists already. Besides the zip it writes:
+
+- `manifest.json`: every file in the game's folder, with its sha256 and
+  size, and the files the release before had that this one doesn't;
+- `vX.Y.Z.patch`: a zip of the files added or changed since the release
+  before (both games included), laid out as the game's folder is.
+
+The release before is the highest version below this one on GitHub (or
+`--previous`); its manifest comes from there with `gh`. Without one (the
+first release with an updater) there is no patch: players update from the
+full zip. The game is always built with the `updater` feature. Publish all
+three files with the `gh release create` line it prints.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
+import re
+import tempfile
 import platform
 import subprocess
 import sys
@@ -39,6 +58,9 @@ NAME = "YGO Rogue - Deck Edition"
 WINDOWS_GAME = "YGO Rogue.exe"
 LINUX_GAME = "ygo-rogue"
 ZIP = "ygo-rogue.zip"
+MANIFEST = "manifest.json"
+# Always on in a release: the game updates itself.
+FEATURES = ["updater"]
 
 # In the repo, and always shipped.
 DATA = ["assets/data/cards/cards.db", "assets/data/cards/packs", "assets/data/ai", "assets/data/rogue",
@@ -47,7 +69,7 @@ DATA = ["assets/data/cards/cards.db", "assets/data/cards/packs", "assets/data/ai
 ART = ["assets/img/cards_cropped", "assets/img/card_face", "assets/img/duelists", "assets/img/packs", "assets/img/sigils", "assets/img/ui",
        "assets/sound", "assets/textures"]
 # Build settings passed on to WSL when they're set in Windows' environment.
-SETTINGS = ["DUEL_SAVE_KEY", "DUEL_TELEMETRY_URL", "DUEL_TELEMETRY_KEY"]
+SETTINGS = ["DUEL_SAVE_KEY", "DUEL_TELEMETRY_URL", "DUEL_TELEMETRY_KEY", "DUEL_UPDATE_REPO"]
 # Compressed already: stored as they are.
 STORED = {".png", ".jpg", ".jpeg", ".webp", ".mp3", ".ogg"}
 
@@ -146,47 +168,116 @@ def leaks(exe: Path) -> list[str]:
     return sorted(set(found))
 
 
-def add(z: zipfile.ZipFile, src: Path, name: str, mode: int = 0o644) -> None:
+def add(z: zipfile.ZipFile, src: Path, name: str, mode: int = 0o644) -> tuple[str, int]:
     """`src` into the zip as `name`, with Unix permissions `mode` (kept by
-    `unzip` on Linux)."""
+    `unzip` on Linux); returns its sha256 and size."""
     info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
     info.create_system = 3  # Unix: its permissions are read
     info.external_attr = (0o100000 | mode) << 16
     info.compress_type = zipfile.ZIP_STORED if src.suffix.lower() in STORED else zipfile.ZIP_DEFLATED
+    h = hashlib.sha256()
+    size = 0
     with open(src, "rb") as f, z.open(info, "w") as w:
         while chunk := f.read(1 << 20):
             w.write(chunk)
+            h.update(chunk)
+            size += len(chunk)
+    return h.hexdigest(), size
 
 
-def pack(windows: Path, linux: Path, out: Path) -> Path:
-    """The zip: both games, run.sh, NOTICE.txt and the assets, under `NAME/`."""
+# A file of the game: its path in the game's folder, where it comes from,
+# its Unix permissions.
+Part = tuple[str, Path, int]
+
+
+def parts(windows: Path, linux: Path, run_sh: Path) -> list[Part]:
+    """Every file of the game."""
+    out: list[Part] = [
+        (WINDOWS_GAME, windows, 0o755),
+        (LINUX_GAME, linux, 0o755),
+        ("run.sh", run_sh, 0o755),
+        ("NOTICE.txt", ROOT / "NOTICE", 0o644),
+    ]
+    for rel in DATA + ART:
+        src = ROOT / rel
+        files = [src] if src.is_file() else sorted(p for p in src.rglob("*") if p.is_file())
+        out += [(f.relative_to(ROOT).as_posix(), f, 0o644) for f in files]
+    return out
+
+
+def pack(files: list[Part], out: Path) -> tuple[Path, dict[str, dict]]:
+    """The zip: every file under `NAME/`. Returns it and each file's sha256
+    and size."""
     zip_path = out / ZIP
     tmp = out / f"{ZIP}.tmp"
-    run_sh = out / "run.sh.tmp"
-    run_sh.write_text(RUN_SH, newline="\n")
     print(f"==> {zip_path}")
+    entries = {}
     try:
         with zipfile.ZipFile(tmp, "w", compresslevel=6) as z:
-            add(z, windows, f"{NAME}/{WINDOWS_GAME}", 0o755)
-            add(z, linux, f"{NAME}/{LINUX_GAME}", 0o755)
-            add(z, run_sh, f"{NAME}/run.sh", 0o755)
-            add(z, ROOT / "NOTICE", f"{NAME}/NOTICE.txt")
-            for rel in DATA + ART:
-                src = ROOT / rel
-                files = [src] if src.is_file() else sorted(p for p in src.rglob("*") if p.is_file())
-                for f in files:
-                    add(z, f, f"{NAME}/{f.relative_to(ROOT).as_posix()}")
+            for name, src, mode in files:
+                sha, size = add(z, src, f"{NAME}/{name}", mode)
+                entries[name] = {"sha256": sha, "size": size}
         tmp.replace(zip_path)
     finally:
-        run_sh.unlink(missing_ok=True)
         tmp.unlink(missing_ok=True)
-    return zip_path
+    return zip_path, entries
+
+
+def write_patch(files: list[Part], changed: list[str], path: Path) -> None:
+    """The patch: the `changed` files, by their paths in the game's folder."""
+    print(f"==> {path} ({len(changed)} files)")
+    tmp = path.with_suffix(".tmp")
+    try:
+        with zipfile.ZipFile(tmp, "w", compresslevel=6) as z:
+            for name, src, mode in files:
+                if name in changed:
+                    add(z, src, name, mode)
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def workspace_version() -> str:
+    text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+    m = re.search(r'^\[workspace\.package\][^\[]*?^version\s*=\s*"([^"]+)"', text, re.M | re.S)
+    if not m:
+        raise SystemExit("No version in Cargo.toml's [workspace.package].")
+    return m.group(1)
+
+
+def semver_key(tag: str):
+    """A version tag's sort key (a pre-release before its release), or None."""
+    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?", tag)
+    if not m:
+        return None
+    pre = m.group(4)
+    ids = tuple((0, int(p), "") if p.isdigit() else (1, 0, p) for p in pre.split(".")) if pre else ()
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), 0 if pre else 1, ids)
+
+
+def release_tags() -> list[str]:
+    """The tags of the repo's releases on GitHub (drafts too)."""
+    res = subprocess.run(["gh", "release", "list", "--limit", "200", "--json", "tagName"], cwd=ROOT, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise SystemExit(f"gh release list failed (is gh signed in?):\n{res.stderr}")
+    return [r["tagName"] for r in json.loads(res.stdout)]
+
+
+def previous_manifest(tag: str) -> dict | None:
+    """Release `tag`'s manifest, or None if it has none."""
+    with tempfile.TemporaryDirectory() as d:
+        res = subprocess.run(["gh", "release", "download", tag, "-p", MANIFEST, "-D", d], cwd=ROOT, capture_output=True, text=True)
+        path = Path(d) / MANIFEST
+        if res.returncode != 0 or not path.exists():
+            return None
+        return json.loads(path.read_text(encoding="utf-8"))
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=ROOT / "dist")
-    ap.add_argument("--features")
+    ap.add_argument("--features", help="more features, besides updater")
+    ap.add_argument("--previous", help="the release to patch from (default: the highest version below this one)")
     ap.add_argument("--linux-only", action="store_true", help=argparse.SUPPRESS)  # the WSL half
     args = ap.parse_args()
     out = args.out.resolve()
@@ -204,15 +295,48 @@ def main() -> int:
     if missing:
         print("The release needs these, which aren't here:", *missing, sep="\n  ", file=sys.stderr)
         return 1
-    windows = build(args.features)
+    version = workspace_version()
+    tag = f"v{version}"
+    tags = release_tags()
+    if tag in tags:
+        print(f"{tag} is released already: raise the version in Cargo.toml.", file=sys.stderr)
+        return 1
+    if args.previous:
+        previous = args.previous
+    else:
+        older = sorted((t for t in tags if semver_key(t) and semver_key(t) < semver_key(tag)), key=semver_key)
+        previous = older[-1] if older else None
+    before = previous_manifest(previous) if previous else None
+    if previous and before is None:
+        print(f"    {previous} has no {MANIFEST}: no patch this time (players update from the full zip).")
+
+    features = ",".join(filter(None, [*FEATURES, args.features]))
+    windows = build(features)
     staged = out / ".linux"
-    linux = build_in_wsl(staged, args.features)
+    linux = build_in_wsl(staged, features)
+    run_sh = out / "run.sh.tmp"
+    run_sh.write_text(RUN_SH, newline="\n")
     try:
-        zip_path = pack(windows, linux, out)
+        files = parts(windows, linux, run_sh)
+        zip_path, entries = pack(files, out)
+        manifest = {"version": version, "files": entries, "removed": []}
+        assets = [zip_path, out / MANIFEST]
+        if before is not None:
+            old = before.get("files", {})
+            changed = [n for n, e in entries.items() if old.get(n, {}).get("sha256") != e["sha256"]]
+            manifest["removed"] = sorted(n for n in old if n not in entries)
+            patch = out / f"{tag}.patch"
+            write_patch(files, changed, patch)
+            assets.append(patch)
+        (out / MANIFEST).write_text(json.dumps(manifest, indent=1, sort_keys=True), encoding="utf-8")
     finally:
         linux.unlink(missing_ok=True)
         staged.rmdir()
-    print(f"    {zip_path.stat().st_size / 1e6:.0f} MB")
+        run_sh.unlink(missing_ok=True)
+    for a in assets:
+        print(f"    {a.name}: {a.stat().st_size / 1e6:.1f} MB")
+    print("Publish it with (add --prerelease for a test release):")
+    print(f'    gh release create {tag} --title "{tag}" ' + " ".join(f'"{a.relative_to(ROOT) if a.is_relative_to(ROOT) else a}"' for a in assets))
     return 0
 
 

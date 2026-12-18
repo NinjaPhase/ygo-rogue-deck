@@ -25,11 +25,17 @@ mlua = { version = "0.10", features = ["lua54", "vendored"], optional = true }
 ureq = { version = "3", default-features = false, features = ["json", "rustls-no-provider", "rustls-webpki-roots"], optional = true }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"], optional = true }
 flate2 = { version = "1", optional = true }
+# The updater (`update`): release versions, and its patches (zips with
+# deflate only, read by flate2's pure-Rust backend).
+semver = { version = "1", optional = true }
+zip = { version = "8", default-features = false, features = ["deflate-flate2"], optional = true }
 
 [features]
 scenario = ["dep:mlua"]
 upload = ["dep:ureq", "dep:rustls", "dep:flate2"]
+# Updating the game from its GitHub releases (`update`).
+update = ["dep:ureq", "dep:rustls", "dep:semver", "dep:zip"]
 
 [dev-dependencies]
 # `cargo test` turns the scenario module on.
-duel_core = { path = ".", features = ["scenario", "upload"] }
+duel_core = { path = ".", features = ["scenario", "upload", "update"] }

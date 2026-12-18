@@ -76,11 +76,23 @@ path from your machine in either (your user name included), and packs both
 with their assets into `dist/ygo-rogue.zip`. Players unzip it and start
 `YGO Rogue.exe` on Windows, `run.sh` on Linux.
 
+Releases update themselves. The version is the workspace's in `Cargo.toml`
+(semver, tagged `vX.Y.Z`): raise it before each release. Next to the zip
+the script writes `manifest.json` (every file's sha256) and `vX.Y.Z.patch`
+(the files changed since the last release on GitHub, both games included),
+and prints the `gh release create` line that publishes all three. On boot,
+the game finds the newest release above its own version, downloads the
+patches (or the zip, when that's smaller), installs them and starts again.
+Pre-releases count unless the player turns them off in Settings → Updates.
+`DUEL_NO_UPDATE=1` turns updating off; `DUEL_UPDATE_REPO=owner/repo` when
+building points the game at another repo's releases, to try an update.
+
 Optional features of the game (`-p duel_ui --features ...`):
 
 | Feature | |
 |---|---|
 | `story` | Story Mode on the title menu (unfinished). |
+| `updater` | Update on boot from the GitHub releases (see above). Always on in `tools/release.py`; a debug build updates only with `DUEL_UPDATE=1`. |
 | `telemetry` | Send finished duel logs to a telemetry server (see `telemetry/README.md`). Off by default. |
 
 Build-time settings go in a `.env` file at the repository root (see

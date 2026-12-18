@@ -18,6 +18,7 @@ mod screens;
 mod settings;
 mod sound;
 mod theme;
+mod updater;
 mod util;
 mod widgets;
 #[cfg(windows)]
@@ -45,6 +46,8 @@ fn main() {
             std::process::exit(control::main(&args[1..]));
         }
     }
+    // Finish an update a past run staged, before anything else.
+    updater::boot();
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
         .run(|cx| {
@@ -63,7 +66,11 @@ fn main() {
                 titlebar: Some(TitlebarOptions { title: Some(TITLE.into()), ..Default::default() }),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| app::AppView::new()))
+            gpui_kit::open_window(options, cx, |_, cx| cx.new(|cx| {
+                let mut view = app::AppView::new();
+                view.begin_update(cx);
+                view
+            }))
                 .detach_and_log_err(cx);
         });
 }
