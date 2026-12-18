@@ -93,8 +93,8 @@ python tools/rogue/import_opponents.py --partial-sets
 ```
 
 The import rewrites every opponent file (one card per line), downloads any
-missing NPC portraits, and regenerates
-[OPPONENT_CARDS_MISSING.md](OPPONENT_CARDS_MISSING.md). That file lists every
+missing NPC portraits, and regenerates `OPPONENT_CARDS_MISSING.md` (only
+while cards are missing; none are now). That file lists every
 pending card by first print, with the decks that want it. It also has a table of
 those sets with their release dates, and how many new cards importing each whole
 set would add. The sets' card lists come from YGOPRODeck and are cached in

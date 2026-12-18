@@ -23,7 +23,7 @@ copy from. To look a word up, use the generated reference.
 | A card's effects | The `effects` column of `assets/data/cards/cards.db`: a JSON list, one object per effect. |
 | Their source | `tools/cards/sql/effects/<set>.sql`, one file per set: the set the card was first imported with (`cards.set_code`), e.g. `lob.sql`, `tdgs.sql`. |
 | Sigils | The `effects` list of each sigil in `assets/data/rogue/sigils/*.json`, in the same DSL. |
-| Tests | `core/tests/it/<set>_effects.rs` (`lob_effects.rs`); the partial sets' cards are tested in `partial_2005_effects.rs`, `partial_2007_effects.rs` and `partial_2009_effects.rs`, by first-print date; the cards upstream's shop packs brought in (`docs/rogue/SHOP_PACK_CARDS_MISSING.md`) in `shop_pack_effects.rs`, while each era's `every_…_card_has_effects` still counts them. |
+| Tests | `core/tests/it/<set>_effects.rs` (`lob_effects.rs`); the partial sets' cards are tested in `partial_2005_effects.rs`, `partial_2007_effects.rs` and `partial_2009_effects.rs`, by first-print date; the cards upstream's shop packs brought in in `shop_pack_effects.rs`, while each era's `every_…_card_has_effects` still counts them. |
 
 One statement per card, with the card's name in a trailing comment (the
 grep above and the reference rely on it). If the card's behaviour differs

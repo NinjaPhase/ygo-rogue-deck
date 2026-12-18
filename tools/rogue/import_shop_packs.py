@@ -266,6 +266,11 @@ def build(args) -> None:
 
 
 def doc(missing: dict[int, dict]) -> None:
+    # Nothing missing: no list (and none left from before).
+    if not missing:
+        DOC.unlink(missing_ok=True)
+        print(f"{DOC.relative_to(ROOT)}: no cards missing, removed")
+        return
     lines = [
         "# Shop pack cards missing",
         "",

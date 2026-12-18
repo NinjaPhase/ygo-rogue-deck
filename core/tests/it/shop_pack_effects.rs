@@ -1,5 +1,5 @@
 //! Effects of the cards ygo-rogue-duelist's shop packs brought in
-//! (docs/rogue/SHOP_PACK_CARDS_MISSING.md), against the real card database. They
+//! (once listed in docs/rogue/SHOP_PACK_CARDS_MISSING.md), against the real card database. They
 //! are imported with the products they were first printed in (promos.json,
 //! partial_sets.json); their tests are here, together.
 
