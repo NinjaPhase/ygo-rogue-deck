@@ -51,6 +51,8 @@ const ACT_HALF: f32 = 0.7;
 const OUTLINE_WIDTH: f32 = 2.5;
 /// A Monster Zone that can't be used: a dark red wash.
 const LOCKED_FILL: [u8; 4] = [120, 20, 20, 110];
+/// How strongly a Field Spell's art shows under the zones (`field_underlay`).
+const FIELD_UNDERLAY_ALPHA: f32 = 0.55;
 
 /// The controller's highlight: the theme's blue, bolder than the others.
 const PAD_FOCUS: [u8; 4] = [59, 130, 246, 255];
@@ -268,6 +270,50 @@ impl Builder<'_> {
         self.items.push(DrawItem::Quad { corners, tex, alpha: 1.0 });
     }
 
+    /// A face-up Field Spell's artwork stretched under the Monster and
+    /// Spell & Trap Zones, dimmed so the zones and cards stay readable. With
+    /// one on each side, each covers its owner's half.
+    fn field_underlay(&mut self, view: &View) {
+        let arts: Vec<(PlayerId, CardId)> = (0..2).filter_map(|p| view.duel.players[p].field_zone.as_ref().map(|f| (p, f.card))).collect();
+        // Both players' zones: x from the leftmost to the rightmost zone,
+        // y from the opponent's back row to the human's.
+        let (x1, x2) = (layout::monster_zone(0, 0).min_x(), layout::monster_zone(0, MONSTER_ZONES - 1).max_x());
+        let (y1, y2) = (layout::spell_zone(1, 0).min_y(), layout::spell_zone(0, 0).max_y());
+        let mid = (y1 + y2) / 2.0;
+        for &(p, card) in &arts {
+            let (ya, yb) = match (arts.len(), p) {
+                (1, _) => (y1, y2),
+                (_, 0) => (mid, y2),
+                _ => (y1, mid),
+            };
+            // The art box on a face (card_face::ART), cropped to fill the
+            // area without stretching.
+            let (ax, ay, aw) = card_face::ART;
+            let (fw, fh) = (card_face::WIDTH as f32, card_face::HEIGHT as f32);
+            let (mut u1, mut v1) = (ax as f32 / fw, ay as f32 / fh);
+            let (mut u2, mut v2) = (u1 + aw as f32 / fw, v1 + aw as f32 / fh);
+            let (area, art) = ((x2 - x1) / (yb - ya), 1.0);
+            if area > art {
+                let cut = (v2 - v1) * (1.0 - art / area) / 2.0;
+                (v1, v2) = (v1 + cut, v2 - cut);
+            } else {
+                let cut = (u2 - u1) * (1.0 - area / art) / 2.0;
+                (u1, u2) = (u1 + cut, u2 - cut);
+            }
+            let z = 0.001;
+            self.items.push(DrawItem::Quad {
+                corners: [
+                    (v3(x1, ya, z), (u1, v1)),
+                    (v3(x2, ya, z), (u2, v1)),
+                    (v3(x1, yb, z), (u1, v2)),
+                    (v3(x2, yb, z), (u2, v2)),
+                ],
+                tex: self.t.full_or_card(card),
+                alpha: FIELD_UNDERLAY_ALPHA,
+            });
+        }
+    }
+
     /// A card at `place` with no animation.
     fn still_card(&mut self, place: Placement, face: TexId, back: TexId) {
         self.quad(layout::card_quad(&place), if place.face_down { back } else { face });
@@ -329,6 +375,7 @@ impl Builder<'_> {
         let field = layout::FIELD.corners(0.0);
         let uv = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)];
         self.quad([0, 1, 2, 3].map(|i| (field[i], uv[i])), t.field);
+        self.field_underlay(view);
 
         // Activation glow under the activated card (EDOPro `tAct`).
         if let Some(r) = view.fx.glow
@@ -720,6 +767,12 @@ impl Renderer {
             p.monsters.iter().chain(p.spell_traps.iter()).chain(std::iter::once(&p.field_zone)).flatten().map(|f| f.card)
         });
         self.textures.preload(on_field.collect::<Vec<_>>(), &mut self.gpu);
+        // A Field Spell's art is stretched under the zones: draw it big.
+        for pl in &view.duel.players {
+            if let Some(f) = &pl.field_zone {
+                self.textures.full(f.card, &mut self.gpu);
+            }
+        }
         let mut items = build(&self.textures, &mut self.animator, &cam, view, now);
         if let Some(hud) = &view.hud {
             let showcase = match &hud.effect {

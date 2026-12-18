@@ -310,6 +310,12 @@ impl Textures {
         t
     }
 
+    /// The full-size face of a card if it has been drawn ([`Textures::full`]),
+    /// else its field-sized face.
+    pub fn full_or_card(&self, id: CardId) -> TexId {
+        self.full.get(&id).copied().unwrap_or_else(|| self.card(id))
+    }
+
     /// The picture at `path`, loaded on first use (`None`: not there).
     pub fn file(&mut self, path: &Path, gpu: &mut Gpu) -> Option<TexId> {
         if let Some(&t) = self.files.get(path) {
