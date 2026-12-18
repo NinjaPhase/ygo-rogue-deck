@@ -47,7 +47,15 @@
         61587183,
         68191243
       ],
-      "relic": "dark_scorpion_squad"
+      "relic": "dark_scorpion_squad",
+      "favored": [
+        "scorpion_emblem",
+        "warrior_blade",
+        "dark_orb",
+        "weighted_dice",
+        "lets_go_gambling",
+        "vanguard_call"
+      ]
     }
   ]
 }

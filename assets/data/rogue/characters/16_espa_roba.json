@@ -44,7 +44,14 @@
         19733961,
         61181383
       ],
-      "relic": "overcharge"
+      "relic": "overcharge",
+      "favored": [
+        "lightning_fire",
+        "light_orb",
+        "arcane_resonance",
+        "normal_power",
+        "tiny_courage"
+      ]
     }
   ]
 }

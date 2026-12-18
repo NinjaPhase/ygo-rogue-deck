@@ -13,6 +13,20 @@
     "share": "broad"
    }
   ],
+  "anime_rule_1": [
+   {
+    "tags": [
+     "wall"
+    ],
+    "share": "common"
+   },
+   {
+    "tags": [
+     "high_def"
+    ],
+    "share": "narrow"
+   }
+  ],
   "anime_rule_3": [
    {
     "tags": [
@@ -27,6 +41,14 @@
      "continuous"
     ],
     "share": "common"
+   }
+  ],
+  "armory_aid": [
+   {
+    "tags": [
+     "equip"
+    ],
+    "share": "narrow"
    }
   ],
   "armory_crest": [
@@ -54,6 +76,30 @@
     "share": "broad"
    }
   ],
+  "bedrock": [
+   {
+    "tags": [
+     "attr:earth"
+    ],
+    "share": "broad"
+   }
+  ],
+  "blessing_of_mars": [
+   {
+    "tags": [
+     "race:fairy"
+    ],
+    "share": "common"
+   }
+  ],
+  "boss_monster": [
+   {
+    "tags": [
+     "level:7+"
+    ],
+    "share": "narrow"
+   }
+  ],
   "brittle_armor": [
    {
     "tags": [
@@ -64,6 +110,14 @@
    {
     "tags": [
      "high_def"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "burn_proficiency": [
+   {
+    "tags": [
+     "burn"
     ],
     "share": "narrow"
    }
@@ -81,6 +135,14 @@
    {
     "tags": [
      "race:insect"
+    ],
+    "share": "broad"
+   }
+  ],
+  "cold_blood": [
+   {
+    "tags": [
+     "race:reptile"
     ],
     "share": "broad"
    }
@@ -109,6 +171,30 @@
     "share": "common"
    }
   ],
+  "corpse_ritual": [
+   {
+    "tags": [
+     "ritual"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "counterweight": [
+   {
+    "tags": [
+     "spell_counter"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "court_audience": [
+   {
+    "tags": [
+     "race:warrior"
+    ],
+    "share": "common"
+   }
+  ],
   "crowded_crypt": [
    {
     "tags": [
@@ -117,7 +203,37 @@
     "share": "common"
    }
   ],
+  "damage_echo": [
+   {
+    "tags": [
+     "burn"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "dark_lotus": [
+   {
+    "tags": [
+     "level:7+"
+    ],
+    "share": "common"
+   },
+   {
+    "tags": [
+     "fusion"
+    ],
+    "share": "narrow"
+   }
+  ],
   "dark_orb": [
+   {
+    "tags": [
+     "attr:dark"
+    ],
+    "share": "broad"
+   }
+  ],
+  "dark_transplant": [
    {
     "tags": [
      "attr:dark"
@@ -147,12 +263,44 @@
     "share": "narrow"
    }
   ],
+  "dimensional_rift": [
+   {
+    "tags": [
+     "banish"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "disturbed_sleep": [
+   {
+    "tags": [
+     "flip"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "divine_might": [
+   {
+    "tags": [
+     "race:divine-beast"
+    ],
+    "share": "narrow"
+   }
+  ],
   "dragon_crest": [
    {
     "tags": [
      "race:dragon"
     ],
     "share": "broad"
+   }
+  ],
+  "dragon_lords_decree": [
+   {
+    "tags": [
+     "level:7+dragon"
+    ],
+    "share": "narrow"
    }
   ],
   "dragons_claws": [
@@ -164,6 +312,14 @@
    }
   ],
   "earth_orb": [
+   {
+    "tags": [
+     "attr:earth"
+    ],
+    "share": "broad"
+   }
+  ],
+  "earth_transplant": [
    {
     "tags": [
      "attr:earth"
@@ -202,10 +358,36 @@
     "share": "narrow"
    }
   ],
+  "feral_instinct": [
+   {
+    "tags": [
+     "race:beast",
+     "race:beast-warrior",
+     "race:winged"
+    ],
+    "share": "broad"
+   }
+  ],
+  "field_amplifier": [
+   {
+    "tags": [
+     "field"
+    ],
+    "share": "narrow"
+   }
+  ],
   "fiend_horn": [
    {
     "tags": [
      "race:fiend"
+    ],
+    "share": "broad"
+   }
+  ],
+  "fire_transplant": [
+   {
+    "tags": [
+     "attr:fire"
     ],
     "share": "broad"
    }
@@ -218,10 +400,50 @@
     "share": "broad"
    }
   ],
+  "fusion_dividend": [
+   {
+    "tags": [
+     "fusion"
+    ],
+    "share": "narrow"
+   }
+  ],
   "fusion_fever": [
    {
     "tags": [
      "fusion"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "fusion_time": [
+   {
+    "tags": [
+     "fusion"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "gadget_call": [
+   {
+    "tags": [
+     "gadget"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "gadget_stronghold": [
+   {
+    "tags": [
+     "gadget"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "gaia_plate": [
+   {
+    "tags": [
+     "high_def"
     ],
     "share": "narrow"
    }
@@ -232,6 +454,22 @@
      "attr:wind"
     ],
     "share": "broad"
+   }
+  ],
+  "gate_calling": [
+   {
+    "tags": [
+     "gate_trio"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "ghost_destruction": [
+   {
+    "tags": [
+     "banish"
+    ],
+    "share": "narrow"
    }
   ],
   "giants_oath": [
@@ -248,6 +486,14 @@
      "graveyard"
     ],
     "share": "common"
+   }
+  ],
+  "good_spirits": [
+   {
+    "tags": [
+     "spirit"
+    ],
+    "share": "narrow"
    }
   ],
   "graceful_skull_dice": [
@@ -274,12 +520,42 @@
     "share": "common"
    }
   ],
+  "guardians_call": [
+   {
+    "tags": [
+     "guardian"
+    ],
+    "share": "narrow"
+   },
+   {
+    "tags": [
+     "equip"
+    ],
+    "share": "narrow"
+   }
+  ],
   "healing_echo": [
    {
     "tags": [
      "heal"
     ],
     "share": "narrow"
+   }
+  ],
+  "herald_of_heaven": [
+   {
+    "tags": [
+     "race:fairy"
+    ],
+    "share": "common"
+   }
+  ],
+  "illusionary_tribute": [
+   {
+    "tags": [
+     "level:high"
+    ],
+    "share": "common"
    }
   ],
   "infernal_recruiter": [
@@ -298,12 +574,28 @@
     "share": "broad"
    }
   ],
+  "inherited_blade": [
+   {
+    "tags": [
+     "equip"
+    ],
+    "share": "narrow"
+   }
+  ],
   "iron_silence": [
    {
     "tags": [
      "normal"
     ],
     "share": "common"
+   }
+  ],
+  "jar_of_echoes": [
+   {
+    "tags": [
+     "flip"
+    ],
+    "share": "narrow"
    }
   ],
   "jesters_coin": [
@@ -314,7 +606,40 @@
     "share": "narrow"
    }
   ],
+  "jin_trio": [
+   {
+    "tags": [
+     "gate_trio"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "labyrinth_bastion": [
+   {
+    "tags": [
+     "high_def"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "lets_go_gambling": [
+   {
+    "tags": [
+     "coin",
+     "dice"
+    ],
+    "share": "narrow"
+   }
+  ],
   "light_orb": [
+   {
+    "tags": [
+     "attr:light"
+    ],
+    "share": "broad"
+   }
+  ],
+  "light_transplant": [
    {
     "tags": [
      "attr:light"
@@ -339,6 +664,14 @@
     "share": "common"
    }
   ],
+  "machine_duplication": [
+   {
+    "tags": [
+     "race:machine"
+    ],
+    "share": "common"
+   }
+  ],
   "magician_staff": [
    {
     "tags": [
@@ -353,6 +686,22 @@
      "high_def"
     ],
     "share": "narrow"
+   }
+  ],
+  "mimicry": [
+   {
+    "tags": [
+     "race:reptile"
+    ],
+    "share": "broad"
+   }
+  ],
+  "moth_brood": [
+   {
+    "tags": [
+     "race:insect"
+    ],
+    "share": "broad"
    }
   ],
   "no_pain_no_gain": [
@@ -377,6 +726,14 @@
     "share": "narrow"
    }
   ],
+  "normal_barrier": [
+   {
+    "tags": [
+     "normal"
+    ],
+    "share": "common"
+   }
+  ],
   "normal_power": [
    {
     "tags": [
@@ -393,10 +750,26 @@
     "share": "narrow"
    }
   ],
+  "omni_banishment": [
+   {
+    "tags": [
+     "banish"
+    ],
+    "share": "narrow"
+   }
+  ],
   "overcharge": [
    {
     "tags": [
      "race:thunder"
+    ],
+    "share": "common"
+   }
+  ],
+  "parasite_infestation": [
+   {
+    "tags": [
+     "race:insect"
     ],
     "share": "common"
    }
@@ -431,6 +804,30 @@
     "share": "narrow"
    }
   ],
+  "pollinator": [
+   {
+    "tags": [
+     "race:plant"
+    ],
+    "share": "broad"
+   }
+  ],
+  "restless_dead": [
+   {
+    "tags": [
+     "race:zombie"
+    ],
+    "share": "common"
+   }
+  ],
+  "restless_stone": [
+   {
+    "tags": [
+     "race:rock"
+    ],
+    "share": "common"
+   }
+  ],
   "ring_of_defense": [
    {
     "tags": [
@@ -445,7 +842,47 @@
     "share": "narrow"
    }
   ],
+  "riptide": [
+   {
+    "tags": [
+     "attr:water"
+    ],
+    "share": "broad"
+   }
+  ],
+  "ritual_archive": [
+   {
+    "tags": [
+     "ritual"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "ritual_dagger": [
+   {
+    "tags": [
+     "ritual"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "ritual_incense": [
+   {
+    "tags": [
+     "ritual"
+    ],
+    "share": "narrow"
+   }
+  ],
   "ritual_scar": [
+   {
+    "tags": [
+     "ritual"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "ritual_vestment": [
    {
     "tags": [
      "ritual"
@@ -486,6 +923,22 @@
     "share": "narrow"
    }
   ],
+  "seal_of_the_sun": [
+   {
+    "tags": [
+     "race:divine-beast"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "sealed_fate": [
+   {
+    "tags": [
+     "destiny"
+    ],
+    "share": "narrow"
+   }
+  ],
   "shell_spikes": [
    {
     "tags": [
@@ -510,6 +963,14 @@
     "share": "narrow"
    }
   ],
+  "silent_rite": [
+   {
+    "tags": [
+     "ritual"
+    ],
+    "share": "narrow"
+   }
+  ],
   "silver_halo": [
    {
     "tags": [
@@ -526,12 +987,154 @@
     "share": "common"
    }
   ],
+  "soul_fusion": [
+   {
+    "tags": [
+     "fusion"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "spell_provider": [
+   {
+    "tags": [
+     "spell_counter"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "spiritual_retribution": [
+   {
+    "tags": [
+     "spirit"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "spring_growth": [
+   {
+    "tags": [
+     "race:plant"
+    ],
+    "share": "broad"
+   }
+  ],
   "stampede": [
    {
     "tags": [
      "race:dinosaur"
     ],
     "share": "broad"
+   }
+  ],
+  "stars_aligned": [
+   {
+    "tags": [
+     "level:4"
+    ],
+    "share": "common"
+   }
+  ],
+  "substitution_jutsu": [
+   {
+    "tags": [
+     "flip"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "suns_judgment": [
+   {
+    "tags": [
+     "lp_cost"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "sword_and_shield": [
+   {
+    "tags": [
+     "wall"
+    ],
+    "share": "common"
+   },
+   {
+    "tags": [
+     "high_def"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "tailwind": [
+   {
+    "tags": [
+     "attr:wind"
+    ],
+    "share": "broad"
+   }
+  ],
+  "tainted_goddess_blessing": [
+   {
+    "tags": [
+     "fusion"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "ten_thousand_hands": [
+   {
+    "tags": [
+     "ritual"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "tenacity_of_the_weak": [
+   {
+    "tags": [
+     "normal:small"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "terraforming": [
+   {
+    "tags": [
+     "field"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "territory": [
+   {
+    "tags": [
+     "race:beast"
+    ],
+    "share": "broad"
+   }
+  ],
+  "the_divine_knowledge_from_agents": [
+   {
+    "tags": [
+     "race:fairy"
+    ],
+    "share": "common"
+   }
+  ],
+  "the_third_gate": [
+   {
+    "tags": [
+     "banish"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "the_underdog_clause": [
+   {
+    "tags": [
+     "level:low"
+    ],
+    "share": "common"
    }
   ],
   "this_life_is_mine": [
@@ -566,10 +1169,74 @@
     "share": "narrow"
    }
   ],
+  "token_defender": [
+   {
+    "tags": [
+     "token"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "token_martyrs": [
+   {
+    "tags": [
+     "token"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "token_regiment": [
+   {
+    "tags": [
+     "token"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "token_resonance": [
+   {
+    "tags": [
+     "token"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "toon_premiere": [
+   {
+    "tags": [
+     "toon"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "trap_weaver": [
+   {
+    "tags": [
+     "trap_monster"
+    ],
+    "share": "narrow"
+   }
+  ],
   "trapbound_idol": [
    {
     "tags": [
      "trap_monster"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "tribute_dividend": [
+   {
+    "tags": [
+     "level:high"
+    ],
+    "share": "common"
+   }
+  ],
+  "tribute_free": [
+   {
+    "tags": [
+     "level:7+"
     ],
     "share": "narrow"
    }
@@ -580,6 +1247,30 @@
      "level:high"
     ],
     "share": "common"
+   }
+  ],
+  "ultimate_armory": [
+   {
+    "tags": [
+     "equip"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "union_hangar": [
+   {
+    "tags": [
+     "union"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "unionize": [
+   {
+    "tags": [
+     "union"
+    ],
+    "share": "narrow"
    }
   ],
   "vampiric_contact": [
@@ -606,6 +1297,14 @@
     "share": "broad"
    }
   ],
+  "waning_star": [
+   {
+    "tags": [
+     "level:high"
+    ],
+    "share": "common"
+   }
+  ],
   "warrior_blade": [
    {
     "tags": [
@@ -613,6 +1312,30 @@
      "race:beast-warrior"
     ],
     "share": "broad"
+   }
+  ],
+  "water_transplant": [
+   {
+    "tags": [
+     "attr:water"
+    ],
+    "share": "broad"
+   }
+  ],
+  "weighted_coins": [
+   {
+    "tags": [
+     "coin"
+    ],
+    "share": "narrow"
+   }
+  ],
+  "weighted_dice": [
+   {
+    "tags": [
+     "dice"
+    ],
+    "share": "narrow"
    }
   ],
   "wildwood_charm": [
@@ -632,6 +1355,14 @@
     "share": "broad"
    }
   ],
+  "wind_transplant": [
+   {
+    "tags": [
+     "attr:wind"
+    ],
+    "share": "broad"
+   }
+  ],
   "zombie_crystal": [
    {
     "tags": [
@@ -642,14 +1373,63 @@
   ]
  },
  "themes": {
+  "all_for_one_terrorking": [
+   35975813
+  ],
   "amazoness_hunters": [
    10979723,
    29654737,
    47480070,
+   53162898,
    55821894,
+   71209500,
    73574678,
+   89567993,
    91869203,
    94004268
+  ],
+  "amazoness_standard": [
+   712559,
+   10979723,
+   29654737,
+   47480070,
+   53162898,
+   55821894,
+   67987611,
+   71209500,
+   73574678,
+   80193355,
+   81325903,
+   89567993,
+   91869203,
+   94004268
+  ],
+  "archfiend_contract": [
+   6850209,
+   8581705,
+   9603356,
+   11761845,
+   11901678,
+   15150371,
+   16475472,
+   22796548,
+   28601770,
+   35798491,
+   35975813,
+   37620434,
+   40619825,
+   48675364,
+   49881766,
+   50287060,
+   56246017,
+   59907935,
+   61370518,
+   66235877,
+   70781052,
+   72192100,
+   73219648,
+   75889523,
+   91842653
   ],
   "black_chaos_rite": [
    2314238,
@@ -657,6 +1437,8 @@
    9156135,
    13604200,
    13722870,
+   21296502,
+   28553439,
    38033121,
    40619825,
    40737112,
@@ -665,16 +1447,234 @@
    46986414,
    50725996,
    63391643,
+   67227834,
    68334074,
    69542930,
    72630549,
    73752131,
+   80304126,
    83746708,
    87210505,
    87880531,
+   90960358,
    91595718,
    92377303,
-   98502113
+   98502113,
+   99789342
+  ],
+  "blessing_of_mars": [
+   38730226,
+   64734921,
+   91123920,
+   91345518
+  ],
+  "blue_eyes_radiance": [
+   17655904,
+   23995346,
+   34627841,
+   53183600,
+   53347303,
+   62873545,
+   73398797,
+   89631139
+  ],
+  "bond_of_egypt": [
+   15013468,
+   18654201,
+   40659562,
+   51402177,
+   53569894,
+   55737443,
+   82260502,
+   87997872
+  ],
+  "court_audience": [
+   25652259,
+   64788463,
+   90876561
+  ],
+  "dark_scorpion_squad": [
+   6967870,
+   40933924,
+   48768179,
+   61587183,
+   74153887,
+   76922029
+  ],
+  "demonic_pact": [
+   6850209,
+   8581705,
+   9603356,
+   11761845,
+   11901678,
+   15150371,
+   16475472,
+   22796548,
+   28601770,
+   35798491,
+   35975813,
+   37620434,
+   40619825,
+   48675364,
+   49881766,
+   50287060,
+   56246017,
+   59907935,
+   61370518,
+   66235877,
+   70781052,
+   72192100,
+   73219648,
+   75889523,
+   91842653
+  ],
+  "destiny_hourglass": [
+   30170981,
+   31893528,
+   67287533,
+   94212438,
+   94772232,
+   95308449
+  ],
+  "dragon_blood_fusion": [
+   11901678,
+   17655904,
+   23995346,
+   34627841,
+   36262024,
+   52684508,
+   53183600,
+   53347303,
+   62873545,
+   64335804,
+   67300516,
+   73398797,
+   74677422,
+   89631139,
+   90660762,
+   96561011
+  ],
+  "evolution_tablet": [
+   980973,
+   1102515,
+   1995985,
+   9264485,
+   11224103,
+   19877898,
+   25290459,
+   34088136,
+   34830502,
+   37267041,
+   46384672,
+   47507260,
+   48229808,
+   49441499,
+   60482781,
+   72443568,
+   73665146,
+   73879377,
+   74388798,
+   74591968,
+   74713516,
+   75830094,
+   88089103
+  ],
+  "field_of_attraction": [
+   11549357,
+   39256679,
+   75347539,
+   99785935
+  ],
+  "fusion_chamber": [
+   1412158,
+   1641882,
+   2111707,
+   2504891,
+   3366982,
+   4796100,
+   5600127,
+   6150044,
+   6840573,
+   8327462,
+   9293977,
+   9653271,
+   11901678,
+   13722870,
+   13756293,
+   13803864,
+   15237615,
+   15717011,
+   16507828,
+   17881964,
+   19066538,
+   21175632,
+   23995346,
+   24094653,
+   25119460,
+   25655502,
+   26902560,
+   27134689,
+   28593363,
+   29929832,
+   30451366,
+   31339260,
+   32355828,
+   32485271,
+   32751480,
+   33550694,
+   33691040,
+   35752363,
+   37421579,
+   40173854,
+   41462083,
+   41544074,
+   45231177,
+   46696593,
+   49868263,
+   50259460,
+   51828629,
+   52101615,
+   53493204,
+   53539634,
+   54541900,
+   54622031,
+   54752875,
+   56413937,
+   56907389,
+   58528964,
+   59036972,
+   62873545,
+   63519819,
+   66235877,
+   66889139,
+   70681994,
+   72869010,
+   74703140,
+   75923050,
+   79109599,
+   80071763,
+   80516007,
+   80727036,
+   85684223,
+   86099788,
+   86164529,
+   86805855,
+   87751584,
+   88696724,
+   89112729,
+   90140980,
+   90660762,
+   91998119,
+   94566432,
+   94905343,
+   95144193,
+   95286165,
+   95952802,
+   98502113,
+   99267150,
+   99426834,
+   99551425,
+   99724761
   ],
   "gravekeepers_union": [
    24317029,
@@ -687,6 +1687,44 @@
    99690140,
    99877698
   ],
+  "guardian_arsenal": [
+   9633505,
+   10755153,
+   21900719,
+   32022366,
+   46037213,
+   47150851,
+   68427465,
+   69243953,
+   73544866,
+   74367458,
+   85489096,
+   95515060,
+   95638658
+  ],
+  "harpie_feather": [
+   12181376,
+   12206212,
+   18144506,
+   27927359,
+   34100324,
+   45547649,
+   52040216,
+   54415063,
+   63224564,
+   75782277,
+   76812113,
+   80316585,
+   90219263,
+   91932350
+  ],
+  "harpies_call": [
+   27927359,
+   54415063,
+   76812113,
+   80316585,
+   91932350
+  ],
   "harpies_of_a_feather": [
    12206212,
    27927359,
@@ -697,12 +1735,93 @@
    80316585,
    91932350
   ],
+  "legendary_shackles": [
+   7902349,
+   8124921,
+   33396948,
+   44519536,
+   70903634
+  ],
+  "level_bonus": [
+   980973,
+   1102515,
+   1995985,
+   11224103,
+   19877898,
+   34088136,
+   34830502,
+   37267041,
+   46384672,
+   47507260,
+   48229808,
+   49441499,
+   60482781,
+   72443568,
+   73665146,
+   73879377,
+   74388798,
+   74591968,
+   74713516,
+   75830094
+  ],
+  "level_one": [
+   980973,
+   1102515,
+   1995985,
+   9264485,
+   11224103,
+   19877898,
+   25290459,
+   34088136,
+   34830502,
+   37267041,
+   46384672,
+   47507260,
+   48229808,
+   49441499,
+   60482781,
+   72443568,
+   73665146,
+   73879377,
+   74388798,
+   74591968,
+   74713516,
+   75830094,
+   88089103
+  ],
+  "level_up": [
+   980973,
+   1102515,
+   1995985,
+   9264485,
+   11224103,
+   19877898,
+   25290459,
+   34088136,
+   34830502,
+   37267041,
+   46384672,
+   47507260,
+   48229808,
+   49441499,
+   60482781,
+   72443568,
+   73665146,
+   73879377,
+   74388798,
+   74591968,
+   74713516,
+   75830094,
+   88089103
+  ],
   "magicians_bond": [
    2314238,
    8034697,
    9156135,
    13604200,
    13722870,
+   21296502,
+   28553439,
    38033121,
    40619825,
    40737112,
@@ -711,16 +1830,20 @@
    46986414,
    50725996,
    63391643,
+   67227834,
    68334074,
    69542930,
    72630549,
    73752131,
+   80304126,
    83746708,
    87210505,
    87880531,
+   90960358,
    91595718,
    92377303,
-   98502113
+   98502113,
+   99789342
   ],
   "master_and_apprentice": [
    2314238,
@@ -728,6 +1851,8 @@
    9156135,
    13604200,
    13722870,
+   21296502,
+   28553439,
    38033121,
    40619825,
    40737112,
@@ -736,29 +1861,241 @@
    46986414,
    50725996,
    63391643,
+   67227834,
    68334074,
    69542930,
    72630549,
    73752131,
+   80304126,
    83746708,
    87210505,
    87880531,
+   90960358,
    91595718,
    92377303,
-   98502113
+   98502113,
+   99789342
+  ],
+  "metal_coating": [
+   24311372,
+   50705071,
+   64335804,
+   68540058,
+   74677422
+  ],
+  "necrovalley_tablet": [
+   16762927,
+   23927567,
+   24140059,
+   24317029,
+   25262697,
+   26084285,
+   30450531,
+   37101832,
+   47355498,
+   50412166,
+   50712728,
+   62473983,
+   63695531,
+   72405967,
+   99690140,
+   99877698
+  ],
+  "ninja_scroll": [
+   4041838,
+   9076207,
+   9373534,
+   14618326,
+   41006930,
+   70861343,
+   82005435,
+   89628781
+  ],
+  "ocean_relic": [
+   295517,
+   3643300,
+   10485110,
+   17214465,
+   18605135,
+   22702055,
+   24128274,
+   24435369,
+   37721209,
+   43889633,
+   64342551,
+   90337190,
+   95614612
   ],
   "ojama_gang": [
    12482652,
    42941100,
    79335209,
    90140980
+  ],
+  "pyramid_of_lightning": [
+   15013468,
+   18654201,
+   40659562,
+   51402177,
+   53569894,
+   55737443,
+   82260502,
+   87997872
+  ],
+  "ritual_dagger": [
+   3627449,
+   4849037,
+   5405694,
+   9786492,
+   26932788,
+   30208479,
+   30243636,
+   31066283,
+   31890399,
+   33031674,
+   33951077,
+   39399168,
+   41182875,
+   41426869,
+   43417563,
+   43694075,
+   49064413,
+   54539105,
+   55761792,
+   59820352,
+   60258960,
+   60365591,
+   62337487,
+   64631466,
+   65393205,
+   69035382,
+   69123138,
+   73398797,
+   76792184,
+   76806714,
+   77454922,
+   78577570,
+   80811661,
+   81756897,
+   81933259,
+   86327225,
+   90844184,
+   91782219,
+   94377247,
+   96420087,
+   97642679,
+   99721536
+  ],
+  "scorpion_emblem": [
+   6967870,
+   20858318,
+   40933924,
+   48768179,
+   61587183,
+   68191243,
+   74153887,
+   76922029
+  ],
+  "shadow_of_anubis": [
+   15013468,
+   18654201,
+   40659562,
+   51402177,
+   53569894,
+   55737443,
+   82260502,
+   87997872
+  ],
+  "substitution_jutsu": [
+   4041838,
+   9076207,
+   14618326,
+   41006930,
+   82005435
+  ],
+  "the_divine_knowledge_from_agents": [
+   38730226,
+   56433456,
+   64734921,
+   91123920,
+   91345518
+  ],
+  "toon_world": [
+   5832914,
+   15259703,
+   15270885,
+   16392422,
+   21296502,
+   42386471,
+   43509019,
+   53183600,
+   59383041,
+   65458948,
+   79447365,
+   79875176,
+   89997728,
+   90960358,
+   91842653
+  ],
+  "twin_eyes": [
+   11901678,
+   17655904,
+   23995346,
+   34627841,
+   36262024,
+   52684508,
+   53183600,
+   53347303,
+   62873545,
+   64335804,
+   67300516,
+   73398797,
+   74677422,
+   89631139,
+   90660762,
+   96561011
+  ],
+  "union_dock": [
+   2111707,
+   7369217,
+   8964854,
+   11743119,
+   12965761,
+   19086954,
+   23265594,
+   25119460,
+   26931058,
+   46181000,
+   47415292,
+   47693640,
+   59364406,
+   62651957,
+   64500000,
+   65622692,
+   69456283,
+   84814897,
+   85359414,
+   91998119,
+   99724761
   ]
  },
  "rarity": {
+  "almighty": 0.1,
   "berserkers_pact": 0.5,
-  "reversed_remedy": 0.5
+  "dark_lotus": 0.1,
+  "dimensional_rift": 0.1,
+  "reversed_remedy": 0.5,
+  "spells_no_more": 0.25,
+  "the_creator": 0.1,
+  "traps_no_more": 0.25
  },
  "needs": {
+  "all_for_one_terrorking": {
+   "names": [
+    "Terrorking Archfiend"
+   ],
+   "count": 1
+  },
   "black_chaos_rite": {
    "names": [
     "Dark Magician",
@@ -766,9 +2103,74 @@
    ],
    "count": 2
   },
+  "blue_eyes_radiance": {
+   "names": [
+    "Blue-Eyes White Dragon",
+    "Blue-Eyes Shining Dragon"
+   ],
+   "count": 2
+  },
+  "bond_of_egypt": {
+   "names": [
+    "Andro Sphinx",
+    "Sphinx Teleia",
+    "Guardian Sphinx",
+    "Criosphinx",
+    "Hieracosphinx"
+   ],
+   "count": 1
+  },
+  "gate_calling": {
+   "names": [
+    "Sanga of the Thunder",
+    "Kazejin",
+    "Suijin"
+   ],
+   "count": 2
+  },
+  "herald_of_heaven": {
+   "names": [
+    "The Sanctuary in the Sky"
+   ],
+   "count": 1
+  },
+  "jin_trio": {
+   "names": [
+    "Sanga of the Thunder",
+    "Kazejin",
+    "Suijin"
+   ],
+   "count": 1
+  },
+  "pyramid_of_lightning": {
+   "names": [
+    "Andro Sphinx",
+    "Sphinx Teleia"
+   ],
+   "count": 1
+  },
   "sanctuary_hymn": {
    "names": [
     "The Sanctuary in the Sky"
+   ],
+   "count": 1
+  },
+  "sealed_fate": {
+   "names": [
+    "Destiny Board"
+   ],
+   "count": 1
+  },
+  "shadow_of_anubis": {
+   "names": [
+    "Andro Sphinx",
+    "Sphinx Teleia"
+   ],
+   "count": 1
+  },
+  "toon_premiere": {
+   "names": [
+    "Toon World"
    ],
    "count": 1
   }
@@ -786,12 +2188,24 @@
   "quiet_library"
  ],
  "last_stand": [
-  "phoenix_feather"
+  "phoenix_feather",
+  "sacred_phoenix"
  ],
  "economy": [
+  "bounty_list",
+  "fusion_dividend",
   "glass_shard",
+  "golden_card_sleeve",
+  "golden_receipt",
+  "golden_scale",
+  "merchant_sigil",
+  "merchant_urn",
   "no_pain_no_gain",
-  "phoenix_iou"
+  "overkill_bounty",
+  "phoenix_iou",
+  "razor_ledger",
+  "the_underdog_clause",
+  "tribute_dividend"
  ],
  "dampen": {
   "level:4": 0.3,
@@ -827,6 +2241,9 @@
    79335209,
    90140980
   ],
+  "17": [
+   45688586
+  ],
   "21": [
    14148099
   ],
@@ -843,6 +2260,7 @@
    74153887
   ],
   "27": [
+   4796100,
    5818798
   ],
   "28": [
@@ -853,6 +2271,9 @@
   ],
   "32": [
    15401633
+  ],
+  "33": [
+   65743242
   ],
   "43": [
    4041838,
@@ -877,7 +2298,9 @@
    54351224
   ],
   "59": [
-   11901678
+   11901678,
+   90660762,
+   96561011
   ],
   "62": [
    6285791,
@@ -945,6 +2368,7 @@
    15717011,
    23557835,
    24094653,
+   26902560,
    27967615,
    33550694,
    37684215,
@@ -960,7 +2384,10 @@
    62325062
   ],
   "81": [
-   86281779
+   13839120,
+   41172955,
+   86281779,
+   86445415
   ],
   "82": [
    3627449,
@@ -1011,11 +2438,16 @@
   "98": [
    15259703,
    15270885,
+   16392422,
    38369349,
    42386471,
+   43509019,
    53183600,
    59383041,
    65458948,
+   79875176,
+   89997728,
+   90960358,
    91842653
   ],
   "100": [
@@ -1036,6 +2468,7 @@
   "102": [
    11549357,
    39256679,
+   42035044,
    49868263,
    75347539,
    99785935
@@ -1082,13 +2515,18 @@
   "120": [
    22567609
   ],
+  "131": [
+   41442341
+  ],
   "137": [
+   13955608,
    43487744,
    53129443
   ],
   "142": [
    22056710,
    26495087,
+   34294855,
    53839837,
    56387350
   ],
@@ -1098,17 +2536,20 @@
   "147": [
    34124316,
    39978267,
+   63224564,
    66362965,
    80316585
   ],
   "162": [
    38033121,
-   50725996
+   50725996,
+   90960358
   ],
   "164": [
    40640057
   ],
   "165": [
+   5556668,
    10035717,
    18914778,
    59560625
@@ -1125,6 +2566,7 @@
    35215622,
    42541548,
    45311864,
+   63665875,
    70368879,
    78658564,
    88279736
@@ -1134,7 +2576,8 @@
    77585513
   ],
   "189": [
-   6368038
+   6368038,
+   16589042
   ],
   "190": [
    11250655
@@ -1149,6 +2592,7 @@
    12436646,
    49563947,
    85639257,
+   86164529,
    95132338
   ],
   "207": [
@@ -1156,11 +2600,14 @@
    4542651,
    5405694,
    9596126,
+   30208479,
+   41544074,
    47829960,
    55761792,
    61044390,
    72630549,
    72989439,
+   76792184,
    79106360,
    82301904,
    97439308
@@ -1239,6 +2686,9 @@
   "408": [
    80811661
   ],
+  "420": [
+   32268901
+  ],
   "422": [
    32012841,
    47986555,
@@ -1249,6 +2699,12 @@
   ],
   "434": [
    12503902
+  ],
+  "450": [
+   28649820
+  ],
+  "451": [
+   89194033
   ],
   "474": [
    37721209

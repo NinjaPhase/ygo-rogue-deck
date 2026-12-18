@@ -50,7 +50,18 @@
         75417459,
         57046845
       ],
-      "relic": "arcane_resonance"
+      "relic": "arcane_resonance",
+      "favored": [
+        "armory_crest",
+        "armory_aid",
+        "warrior_blade",
+        "ember_orb",
+        "lets_go_gambling",
+        "vanguard_call",
+        "inherited_blade",
+        "beast_fang",
+        "ultimate_armory"
+      ]
     }
   ],
   "source_pack": "DRAFT-JOEY-WHEELER"

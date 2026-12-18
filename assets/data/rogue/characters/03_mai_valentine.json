@@ -48,7 +48,15 @@
         47480070,
         712559
       ],
-      "relic": "amazoness_standard"
+      "relic": "amazoness_standard",
+      "favored": [
+        "amazoness_hunters",
+        "warrior_blade",
+        "earth_orb",
+        "field_amplifier",
+        "terraforming",
+        "vanguard_call"
+      ]
     }
   ],
   "source_pack": "DRAFT-MAI-VALENTINE"

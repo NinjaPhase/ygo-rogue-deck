@@ -49,7 +49,16 @@
         94377247,
         95492061
       ],
-      "relic": "ritual_vestment"
+      "relic": "ritual_vestment",
+      "favored": [
+        "ritual_dagger",
+        "ritual_incense",
+        "corpse_ritual",
+        "ten_thousand_hands",
+        "fiend_horn",
+        "silent_rite",
+        "ritual_archive"
+      ]
     }
   ]
 }

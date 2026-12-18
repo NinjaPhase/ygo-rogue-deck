@@ -46,7 +46,14 @@
         69140098,
         78986941
       ],
-      "relic": "veterans_might"
+      "relic": "veterans_might",
+      "favored": [
+        "normal_power",
+        "commoners_epitaph",
+        "tiny_courage",
+        "normal_barrier",
+        "tenacity_of_the_weak"
+      ]
     }
   ]
 }

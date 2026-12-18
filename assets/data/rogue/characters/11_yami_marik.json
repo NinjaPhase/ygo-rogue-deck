@@ -49,7 +49,16 @@
         41089128,
         26205777
       ],
-      "relic": "lightning_fire"
+      "relic": "lightning_fire",
+      "favored": [
+        "ember_orb",
+        "burn_proficiency",
+        "damage_echo",
+        "eternal_flame",
+        "fiend_horn",
+        "funeral_pyre",
+        "fire_transplant"
+      ]
     }
   ]
 }

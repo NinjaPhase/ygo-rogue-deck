@@ -44,7 +44,15 @@
         77044671,
         2204140
       ],
-      "relic": "restless_dead"
+      "relic": "restless_dead",
+      "favored": [
+        "zombie_crystal",
+        "dark_orb",
+        "normal_power",
+        "commoners_epitaph",
+        "exile_standard",
+        "grave_lantern"
+      ]
     }
   ]
 }

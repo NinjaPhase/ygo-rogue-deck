@@ -49,7 +49,18 @@
         94585852,
         49881766
       ],
-      "relic": "archfiend_contract"
+      "relic": "archfiend_contract",
+      "favored": [
+        "demonic_pact",
+        "all_for_one_terrorking",
+        "fiend_horn",
+        "dark_orb",
+        "weighted_dice",
+        "infernal_tithe",
+        "infernal_recruiter",
+        "ring_of_defense",
+        "no_pain_no_gain"
+      ]
     }
   ]
 }

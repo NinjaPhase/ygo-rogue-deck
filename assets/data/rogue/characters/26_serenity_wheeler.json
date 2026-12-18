@@ -51,7 +51,16 @@
         66073051,
         18378582
       ],
-      "relic": "herald_of_heaven"
+      "relic": "herald_of_heaven",
+      "favored": [
+        "silver_halo",
+        "light_orb",
+        "sanctuary_hymn",
+        "healing_echo",
+        "healing_spring",
+        "the_divine_knowledge_from_agents",
+        "blessing_of_mars"
+      ]
     }
   ]
 }

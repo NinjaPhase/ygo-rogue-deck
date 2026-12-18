@@ -43,7 +43,14 @@
         82556058,
         12607053
       ],
-      "relic": "machine_duplication"
+      "relic": "machine_duplication",
+      "favored": [
+        "ancient_gear",
+        "gadget_call",
+        "token_regiment",
+        "armory_crest",
+        "dark_orb"
+      ]
     }
   ]
 }

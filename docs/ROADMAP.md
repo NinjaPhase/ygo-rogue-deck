@@ -27,13 +27,6 @@ with `/run` (or `tools/dev/control.py`), and add what's wrong here.
 
 ## Rogue Mode
 
-- **Re-import the offer weights:**
-  `python tools/rogue/import_weights.py --src <ygo-rogue-duelist clone at f8db079>`.
-  Review the diff against upstream's `relic_affinity.py`, `archetype_relics.py`
-  and `shop_rewards.py`, and set the rarity of the "appears less often" sigils
-  (Dimensional Rift, The Creator). Until then the newer sigils have no Deck
-  rules; archetype stock sigils are gated by their own stock pool
-  (`Affinity::offerable`). See [OFFER_WEIGHTS.md](rogue/OFFER_WEIGHTS.md).
 - **Cursed sigils:** what isn't here yet is listed in
   [CURSED_SIGILS.md](rogue/CURSED_SIGILS.md#not-here-yet) (Relic Mirror's
   copies for the boss, Copycat's and Dueling Engine's offer rules, Trapbound
@@ -60,9 +53,6 @@ see `docs/rogue/CHARACTERS.md` to add one.
 ### Content needed first
 - [ ] **Maximillion Pegasus** booster (`MAXIMILLION-PEGASUS`): 96 cards in, 1 pending (not drawn until imported; then `python tools/rogue/import_character_pack.py --refresh`).
   - [ ] Dragons of Legend 2 (DRL2), 2015-07-16: Comic Hand
-
-### The character screen
-- [ ] Loadout II's `favored` sigils (`import_weights.py` reads only the first loadout).
 <!-- characters:end -->
 
 ## Rule bugs found by scenarios

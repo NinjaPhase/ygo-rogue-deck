@@ -55,7 +55,25 @@
         31812496,
         37083210
       ],
-      "relic": "patient_guardian"
+      "relic": "patient_guardian",
+      "favored": [
+        "granite_heart",
+        "earth_orb",
+        "jar_of_echoes",
+        "millennium_shield",
+        "life_shield",
+        "bedrock",
+        "territory",
+        "beast_fang",
+        "anime_rule_1",
+        "disturbed_sleep",
+        "earth_transplant",
+        "sword_and_shield",
+        "pyramid_of_lightning",
+        "bond_of_egypt",
+        "shadow_of_anubis",
+        "quiet_library"
+      ]
     }
   ]
 }

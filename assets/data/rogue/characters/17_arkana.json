@@ -44,7 +44,15 @@
         9156135,
         34029630
       ],
-      "relic": "counterweight"
+      "relic": "counterweight",
+      "favored": [
+        "spell_provider",
+        "magician_staff",
+        "dark_orb",
+        "arcane_resonance",
+        "bottomless_draw",
+        "ring_of_defense"
+      ]
     }
   ]
 }

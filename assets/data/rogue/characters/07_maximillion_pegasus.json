@@ -45,7 +45,14 @@
         65458948,
         89997728
       ],
-      "relic": "toon_world"
+      "relic": "toon_world",
+      "favored": [
+        "arcane_resonance",
+        "magician_staff",
+        "dark_orb",
+        "ten_thousand_hands",
+        "ritual_dagger"
+      ]
     }
   ]
 }

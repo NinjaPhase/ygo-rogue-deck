@@ -47,7 +47,17 @@
         31893528,
         95308449
       ],
-      "relic": "destiny_hourglass"
+      "relic": "destiny_hourglass",
+      "favored": [
+        "fiend_horn",
+        "dark_orb",
+        "zombie_crystal",
+        "restless_dead",
+        "millennium_shield",
+        "infernal_recruiter",
+        "grave_lantern",
+        "final_hour"
+      ]
     }
   ]
 }

@@ -50,7 +50,16 @@
         46384672,
         39191307
       ],
-      "relic": "level_bonus"
+      "relic": "level_bonus",
+      "favored": [
+        "dragon_crest",
+        "dragons_claws",
+        "tiny_courage",
+        "tribute_power",
+        "gale_orb",
+        "tailwind",
+        "dragon_lords_decree"
+      ]
     }
   ]
 }
