@@ -688,6 +688,27 @@ impl Duel {
         self.card(id).and_then(|c| c.effects.iter().position(|e| e.trigger == trigger)).unwrap_or(0)
     }
 
+    /// Whether the face-up Spell/Trap at `r` is only there while its
+    /// activation is on the chain: once that resolves it goes to the GY
+    /// (Goblin's Secret Remedy; not an Equip or Continuous card, Swords of
+    /// Revealing Light or anything else that stays). Destroying it in
+    /// response wastes the destroyer: its effect still resolves.
+    pub fn leaves_after_resolving(&self, r: CardRef) -> bool {
+        if r.loc != Location::SpellTrap {
+            return false;
+        }
+        let Some(card) = self.card_at(r).and_then(|id| self.card(id)) else { return false };
+        if card.subtypes.iter().any(|s| matches!(s, Subtype::Continuous | Subtype::Equip | Subtype::Field)) {
+            return false;
+        }
+        self.chain.iter().any(|l| {
+            l.card_activation
+                && l.source == r
+                && l.card == card.id
+                && self.link_effect(l).is_some_and(|e| !e.is_lasting() && !crate::effects::keeps_card(&e.operation))
+        })
+    }
+
     /// The effect a chain link uses.
     fn link_effect(&self, l: &Link) -> Option<&EffectDecl> {
         self.card(l.card)?.effects.get(l.effect).filter(|e| e.trigger == l.trigger)

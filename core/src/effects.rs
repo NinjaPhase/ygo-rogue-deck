@@ -3015,6 +3015,21 @@ pub fn calls_coin(ops: &[Operation]) -> bool {
     })
 }
 
+/// Whether the operations (or any branch of them) keep the Spell/Trap
+/// that resolves them on the field: it equips, ties or binds itself to a
+/// card, or guards the chain (Fake Trap).
+pub fn keeps_card(ops: &[Operation]) -> bool {
+    ops.iter().any(|op| match op {
+        Operation::Equip { .. } | Operation::TieMonster { .. } | Operation::Bind | Operation::ProtectTraps => true,
+        Operation::Coin { then, otherwise, .. }
+        | Operation::IfDone { then, otherwise }
+        | Operation::If { then, otherwise, .. }
+        | Operation::Chance { then, otherwise, .. }
+        | Operation::Call { then, otherwise, .. } => keeps_card(then) || keeps_card(otherwise),
+        _ => false,
+    })
+}
+
 fn one_i32() -> i32 {
     1
 }
