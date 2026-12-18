@@ -148,8 +148,11 @@ impl Duel {
                         continue;
                     }
                     // Field Spells go to the field zone, so they need no
-                    // free S/T zone (and are only ever activated, never Set).
+                    // free S/T zone; Set there too.
                     if card.subtypes.contains(&Subtype::Field) {
+                        if self.hand_cost_payable(tp) && !card.effects.iter().any(|e| e.trigger == Trigger::SpecialOnly) {
+                            out.push(Action::SetSpellTrap { hand_idx });
+                        }
                         self.push_activations(CardRef::hand(tp, hand_idx), id, &[Trigger::Activate], &mut out);
                         continue;
                     }
@@ -190,6 +193,10 @@ impl Duel {
                         }
                         _ => {}
                     }
+                }
+                // A Set Field Spell.
+                if let Some(f) = me.field_zone.as_ref().filter(|f| !f.position.is_face_up()) {
+                    self.push_activations(CardRef::field_zone(tp), f.card, &[Trigger::Activate], &mut out);
                 }
                 self.push_ignitions(tp, &mut out);
                 self.push_on_field(tp, &[Trigger::Quick], &mut out);

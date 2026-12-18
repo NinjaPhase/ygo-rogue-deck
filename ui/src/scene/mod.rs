@@ -274,7 +274,7 @@ impl Builder<'_> {
     /// Spell & Trap Zones, dimmed so the zones and cards stay readable. With
     /// one on each side, each covers its owner's half.
     fn field_underlay(&mut self, view: &View) {
-        let arts: Vec<(PlayerId, CardId)> = (0..2).filter_map(|p| view.duel.players[p].field_zone.as_ref().map(|f| (p, f.card))).collect();
+        let arts: Vec<(PlayerId, CardId)> = (0..2).filter_map(|p| view.duel.players[p].field_zone.as_ref().filter(|f| f.position.is_face_up()).map(|f| (p, f.card))).collect();
         // Both players' zones: x from the leftmost to the rightmost zone,
         // y from the opponent's back row to the human's.
         let (x1, x2) = (layout::monster_zone(0, 0).min_x(), layout::monster_zone(0, MONSTER_ZONES - 1).max_x());
@@ -438,7 +438,8 @@ impl Builder<'_> {
                 self.card(AnimKey::Field(grave_ref(p), top), place, t.card(top), cover);
             }
             if let Some(f) = &pl.field_zone {
-                let place = layout::field_placement(p, layout::field_spell_zone(p), false, false, 0.0);
+                // A Set Field Spell is face-down.
+                let place = layout::field_placement(p, layout::field_spell_zone(p), false, !f.position.is_face_up(), 0.0);
                 self.card(AnimKey::Field(CardRef::field_zone(p), f.card), place, t.card(f.card), cover);
             }
             for z in 0..SPELL_TRAP_ZONES {

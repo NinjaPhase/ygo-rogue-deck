@@ -256,9 +256,12 @@ impl Duel {
         // monster's effect leaves the monster where it is.
         // A card activation (from the hand or a Set card), not the effect of
         // a card already face-up on the field.
+        let set_field = source.loc == Location::FieldZone
+            && self.players[me].field_zone.as_ref().is_some_and(|s| !s.position.is_face_up());
         let card_activation = !is_monster
             && !eff.on_field
             && (source.loc == Location::Hand
+                || set_field
                 || (source.loc == Location::SpellTrap
                     && self.players[me].spell_traps[source.idx].as_ref().is_some_and(|s| !s.position.is_face_up())));
         // A face-up card's once-per-turn effect (a Continuous Spell, or a
@@ -280,6 +283,13 @@ impl Duel {
                     m.used_once = true;
                 }
             }
+            source
+        } else if set_field {
+            // A Set Field Spell, turned face-up.
+            if let Some(f) = self.players[me].field_zone.as_mut() {
+                f.position = Position::FaceUpAttack;
+            }
+            ev.push(Event::FieldActivated { player: me, card: id });
             source
         } else if matches!(source.loc, Location::FieldZone | Location::Sigil) {
             // A face-up Field Spell's own effect, or a sigil's.

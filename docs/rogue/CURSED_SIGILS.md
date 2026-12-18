@@ -76,11 +76,6 @@ The fused sigils made from cursed pieces are all in (see
 - Relic Mirror's copies for the boss (Magic Mirror is in; challenge level 5
   gives the opponent a stat boost only, no sigil cards).
 - Copycat and Dueling Engine's offer rules (waits on those duelists).
-- **Trapbound Idol:** the card pool has no Trap Monsters, so its boon never
-  happens in play (its test puts a Trap card in a Monster Zone).
-- **Spell Sanctuary and Field Spells:** the engine never Sets a Field Spell,
-  so with Spell Sanctuary a Field Spell can't be activated at all (as with
-  Anti-Spell Fragrance).
 
 ## The cursed sigils
 

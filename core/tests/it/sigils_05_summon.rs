@@ -176,9 +176,9 @@ fn the_summon_sigils_load_with_upstream_prices() {
 #[test]
 fn tribute_free_needs_one_fewer_tribute_from_level_7() {
     // Upstream: EFFECT_DECREASE_TRIBUTE(_SET) 1 on Level 7+ monsters in the
-    // hand (and the Gods' 3-Tribute procedure made 2). Here: the Tribute
-    // count is lowered where it is worked out (hand Levels already lowered
-    // by Waning Star count); the game has no 3-Tribute monsters.
+    // hand (and the Gods' 3-Tribute procedure made 2). Here: the same, the
+    // Tribute count lowered where it is worked out (hand Levels already
+    // lowered by Waning Star count).
     let mut d = duel(&["tribute_free"], &[GAIA, SKULL], &[], &[]);
     up(&mut d, 0, CELTIC);
     let gaia = hand(&d, GAIA);
@@ -197,6 +197,17 @@ fn tribute_free_needs_one_fewer_tribute_from_level_7() {
     assert!(summons(&d, 0).is_empty());
     up(&mut d, 1, CELTIC);
     assert_eq!(summons(&d, 0), vec![vec![0, 1]]);
+
+    // A God's 3 Tributes become 2.
+    const OBELISK: CardId = 10000000;
+    for (sigils, two) in [(&["tribute_free"][..], true), (&[][..], false)] {
+        let mut d = duel(sigils, &[OBELISK], &[], &[]);
+        up(&mut d, 0, CELTIC);
+        up(&mut d, 1, CELTIC);
+        assert_eq!(!summons(&d, 0).is_empty(), two, "{sigils:?}");
+        up(&mut d, 2, CELTIC);
+        assert!(summons(&d, 0).iter().all(|t| t.len() == if two { 2 } else { 3 }));
+    }
 }
 
 #[test]

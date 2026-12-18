@@ -95,7 +95,7 @@ impl SaveData {
     pub fn take_offered_sigil(&mut self, db: &CardDb, data: &RogueData, id: &str) -> Result<Option<Fusion>, ()> {
         let run = self.rogue.as_mut().ok_or(())?;
         let fusion = run.take_offered_sigil(data, id)?;
-        self.sigil_gained(data, id, fusion.as_ref());
+        self.sigil_acquired(data, id, fusion.as_ref());
         self.prepare_run(db, data);
         Ok(fusion)
     }

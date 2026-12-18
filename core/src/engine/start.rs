@@ -110,7 +110,7 @@ impl Duel {
                 let Some(zone) = self.players[p].free_spell_trap_zone() else { return };
                 let Some(card) = self.take_from_deck(p, filter, 1).pop() else { return };
                 self.players[p].spell_traps[zone] = Some(FieldCard::new(card, Position::FaceDownDefense, self.turn));
-                ev.push(Event::SetSpellTrap { player: p, zone, card });
+                ev.push(Event::SetSpellTrap { player: p, zone, card, field: false });
                 self.shuffle_deck(p);
             }
             StartOp::ToHandPair { pairs } => {

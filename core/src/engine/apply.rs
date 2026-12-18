@@ -94,11 +94,24 @@ impl Duel {
             Action::SetSpellTrap { hand_idx } => {
                 self.pay_hand_cost(tp, &mut ev);
                 let turn = self.turn;
-                let p = &mut self.players[tp];
-                let card = p.hand.remove(hand_idx);
-                let zone = p.free_spell_trap_zone().expect("legal");
-                p.spell_traps[zone] = Some(FieldCard::new(card, Position::FaceDownDefense, turn));
-                ev.push(Event::SetSpellTrap { player: tp, zone, card });
+                let card = self.players[tp].hand[hand_idx];
+                // A Field Spell is Set in the field zone, sending the one
+                // there to the GY.
+                if self.card(card).is_some_and(|c| c.subtypes.contains(&Subtype::Field)) {
+                    self.players[tp].hand.remove(hand_idx);
+                    if let Some(old) = self.players[tp].field_zone.take() {
+                        self.put_in_grave(tp, old.card, false, CardRef::field_zone(tp), &mut ev);
+                        ev.push(Event::SentToGrave { player: tp, card: old.card });
+                    }
+                    self.players[tp].field_zone = Some(FieldCard::new(card, Position::FaceDownDefense, turn));
+                    ev.push(Event::SetSpellTrap { player: tp, zone: 0, card, field: true });
+                } else {
+                    let p = &mut self.players[tp];
+                    p.hand.remove(hand_idx);
+                    let zone = p.free_spell_trap_zone().expect("legal");
+                    p.spell_traps[zone] = Some(FieldCard::new(card, Position::FaceDownDefense, turn));
+                    ev.push(Event::SetSpellTrap { player: tp, zone, card, field: false });
+                }
             }
             Action::Activate { source: _, targets } if self.forcing.is_some() => {
                 self.forcing = None;

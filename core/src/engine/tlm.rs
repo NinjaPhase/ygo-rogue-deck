@@ -78,7 +78,7 @@ impl Duel {
         });
         let Some(zone) = self.players[player].free_spell_trap_zone().filter(|_| soul) else { return false };
         self.players[player].spell_traps[zone] = Some(FieldCard::new(card, Position::FaceDownDefense, self.turn));
-        ev.push(Event::SetSpellTrap { player, zone, card });
+        ev.push(Event::SetSpellTrap { player, zone, card, field: false });
         true
     }
 

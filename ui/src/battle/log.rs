@@ -194,7 +194,7 @@ impl Fields<'_> {
             match r.loc {
                 Location::Monster => p.monsters.get(r.idx)?.as_ref().map(|f| (f.card, f.position.is_face_up())),
                 Location::SpellTrap => p.spell_traps.get(r.idx)?.as_ref().map(|f| (f.card, f.position.is_face_up())),
-                Location::FieldZone => p.field_zone.as_ref().map(|f| (f.card, true)),
+                Location::FieldZone => p.field_zone.as_ref().map(|f| (f.card, f.position.is_face_up())),
                 Location::Hand => p.hand.get(r.idx).map(|&c| (c, false)),
                 Location::Grave => p.graveyard.get(r.idx).map(|&c| (c, true)),
                 Location::Banished => p.banished.get(r.idx).map(|&c| (c, true)),

@@ -309,7 +309,7 @@ impl Duel {
                     match self.players[me].free_spell_trap_zone() {
                         Some(zone) => {
                             self.players[me].spell_traps[zone] = Some(FieldCard::new(card, Position::FaceDownDefense, self.turn));
-                            ev.push(Event::SetSpellTrap { player: me, zone, card });
+                            ev.push(Event::SetSpellTrap { player: me, zone, card, field: false });
                             done += 1;
                         }
                         None => self.players[me].hand.push(card),

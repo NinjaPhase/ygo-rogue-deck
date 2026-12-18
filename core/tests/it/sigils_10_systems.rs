@@ -371,7 +371,7 @@ fn golden_card_sleeve_pays_for_each_use_of_the_marked_card() {
     st.tally(
         &[
             Event::Activate { player: 0, card: POT_OF_GREED, targets: vec![], link: 1 },
-            Event::SetSpellTrap { player: 0, zone: 0, card: POT_OF_GREED },
+            Event::SetSpellTrap { player: 0, zone: 0, card: POT_OF_GREED, field: false },
             Event::Activate { player: 0, card: POT_OF_GREED, targets: vec![], link: 1 },
             Event::Activate { player: 1, card: POT_OF_GREED, targets: vec![], link: 1 },
             Event::Summon { player: 0, card: SILVER_FANG, zone: 0, set: false },

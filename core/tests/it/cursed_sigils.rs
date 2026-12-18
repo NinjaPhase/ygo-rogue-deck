@@ -1554,6 +1554,44 @@ fn spell_sanctuary_sets_spells_to_use_any_turn() {
 }
 
 #[test]
+fn spell_sanctuary_activates_a_set_field_spell_a_turn_later() {
+    let data = data();
+    let mut d = run_duel(&holding(&data, &["spell_sanctuary"]), &data);
+    up(&mut d, 0, 0, DMG);
+    d.players[0].hand = vec![YAMI];
+    let from_field = |d: &Duel| d.legal_actions().into_iter().find(|a| matches!(a, Action::Activate { source, .. } if source.loc == Location::FieldZone));
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if source.loc == Location::Hand)), "Set first");
+    d.apply(Action::SetSpellTrap { hand_idx: 0 }).unwrap();
+    settle(&mut d);
+    assert!(d.players[0].field_zone.as_ref().is_some_and(|f| !f.position.is_face_up()));
+    assert_eq!(stats(&d, 0).0, 2000, "face-down: no boost");
+    assert!(from_field(&d).is_none(), "not the turn it was Set");
+    to_phase(&mut d, 0, Phase::Main1);
+    d.players[0].monsters[0] = Some(duel_core::state::FieldCard::new(DMG, Position::FaceUpAttack, 0));
+    d.apply(from_field(&d).expect("a turn later")).unwrap();
+    settle(&mut d);
+    assert!(d.players[0].field_zone.as_ref().is_some_and(|f| f.position.is_face_up()));
+    assert_eq!(stats(&d, 0).0, 2200, "Yami: a DARK Spellcaster +200");
+}
+
+#[test]
+fn a_field_spell_can_be_set_and_activated() {
+    let data = data();
+    let mut d = run_duel(&holding(&data, &[]), &data);
+    up(&mut d, 0, 0, DMG);
+    d.players[0].field_zone = Some(duel_core::state::FieldCard::new(YAMI, Position::FaceUpAttack, 0));
+    d.players[0].hand = vec![YAMI];
+    d.apply(Action::SetSpellTrap { hand_idx: 0 }).unwrap();
+    settle(&mut d);
+    assert_eq!(d.players[0].graveyard, vec![YAMI], "the old one is replaced");
+    assert_eq!(stats(&d, 0).0, 2000);
+    let a = d.legal_actions().into_iter().find(|a| matches!(a, Action::Activate { source, .. } if source.loc == Location::FieldZone));
+    d.apply(a.expect("the turn it was Set, like any Spell")).unwrap();
+    settle(&mut d);
+    assert_eq!(stats(&d, 0).0, 2200);
+}
+
+#[test]
 fn spell_sanctuary_equips_from_a_set_card_a_turn_later() {
     const AXE: CardId = 40619825;
     let data = data();

@@ -73,7 +73,11 @@ negation per trio monster), My Pride and Soul (any destruction), Blue-Eyes
 Radiance and Level Up Chain (continuous effects don't reach them), Chimera
 Sphinx (ignores Summoning conditions), Parasite Infestation (the holder owns
 Paracide), Court Audience (either order), Sun's Judgment (each payment
-halved on its own) and Demonic Pact (only waived costs).
+halved on its own) and Demonic Pact (only waived costs). Also Scorpion
+Emblem, Ninja Scroll, Guardian Arsenal and Destiny Hourglass (their card
+comes however they're acquired, by rarity, not as a starting sigil), Tribute
+Free (a God's 3 Tributes become 2) and Spell Sanctuary (Field Spells can be
+Set, as they always can now).
 
 ## Not ported
 

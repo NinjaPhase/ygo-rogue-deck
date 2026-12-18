@@ -21,6 +21,9 @@ pub enum Event {
         zone: usize,
         #[serde(default)]
         card: CardId,
+        /// A Field Spell, Set in the field zone (`zone` is then 0).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        field: bool,
     },
     /// `link`: the chain link it starts (1 for the first), 0 if it starts
     /// none (it resolves at once).

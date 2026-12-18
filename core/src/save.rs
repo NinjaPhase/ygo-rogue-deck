@@ -696,6 +696,19 @@ impl SaveData {
         }
     }
 
+    /// [`SaveData::sigil_gained`] for a sigil acquired during the run
+    /// (bought, or picked from an offer; not a starting sigil): also its
+    /// pool's card ([`rogue::RunEffect::ShopStock`]'s `on_buy`: Ninja
+    /// Scroll and the like). Returns that.
+    pub(crate) fn sigil_acquired(&mut self, data: &RogueData, id: &str, fusion: Option<&Fusion>) -> Vec<CardId> {
+        let pool_cards = self.sigil_pool_cards(data, id);
+        for &card in &pool_cards {
+            self.receive(card, None);
+        }
+        self.sigil_gained(data, id, fusion);
+        pool_cards
+    }
+
     /// Open the run's free starting packs: the duelist's loadout packs, or
     /// [`rogue::START_PACKS`] random ones for a run without a duelist.
     pub fn open_starting_packs(&mut self, db: &CardDb, data: &RogueData, seed: u64) -> Result<Vec<OpenedPack>, ShopError> {
@@ -955,32 +968,34 @@ impl SaveData {
                 }
             }
         }
-        let cards = self.sigil_buy_cards(data, &sigil, i);
         let mut fusion = None;
         if let Some(run) = self.rogue.as_mut() {
             fusion = run.add_sigil(data, &sigil);
             run.feats.sigils_bought += 1;
             if let Some(offer) = &mut run.shop {
                 offer.bought_sigil(i);
-                offer.sigil_cards.extend(cards.iter().copied());
             }
             // Jar of Greed fused (or gained) here: its free sigil at once.
             run.greed_free_sigil(data);
         }
-        self.sigil_gained(data, &sigil, fusion.as_ref());
-        for id in cards {
-            self.receive(id, None);
+        let cards = self.sigil_acquired(data, &sigil, fusion.as_ref());
+        if let Some(offer) = self.rogue.as_mut().and_then(|r| r.shop.as_mut()) {
+            offer.sigil_cards.extend(cards.iter().copied());
         }
         Ok((sigil, fusion))
     }
 
-    /// The cards sigil `sigil`, bought as the shop's sigil `i`, adds to the
-    /// card pool ([`rogue::RunEffect::ShopStock`]'s `on_buy`): drawn from
-    /// its pool, the pieces the card pool lacks first.
-    fn sigil_buy_cards(&self, data: &RogueData, sigil: &str, i: usize) -> Vec<CardId> {
-        use rand::{Rng, SeedableRng};
+    /// The cards gaining sigil `sigil` adds to the card pool
+    /// ([`rogue::RunEffect::ShopStock`]'s `on_buy`): drawn from its pool,
+    /// the pieces the card pool lacks first, rarer cards less often (the
+    /// shop singles' weights). None for Copycat, who doesn't build from the
+    /// card pool.
+    fn sigil_pool_cards(&self, data: &RogueData, sigil: &str) -> Vec<CardId> {
+        use rand::SeedableRng;
         let Some(def) = data.sigil(sigil) else { return Vec::new() };
-        let seed = self.shop_offer().map_or(0, |o| o.seed) ^ 0x6f6e_5f62_7579 ^ ((i as u64) << 48);
+        let Some(run) = self.rogue.as_ref().filter(|r| !r.copies_deck()) else { return Vec::new() };
+        let name = sigil.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+        let seed = run.shop.as_ref().map_or(run.curse_seed, |o| o.seed) ^ name ^ ((run.sigils.len() as u64) << 40) ^ (self.trunk.len() as u64);
         let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
         let mut out = Vec::new();
         for effect in &def.run {
@@ -990,7 +1005,7 @@ impl SaveData {
                 if pool.is_empty() {
                     break;
                 }
-                out.push(pool[rng.gen_range(0..pool.len())]);
+                out.push(rogue::weighted(&pool, |id| data.shop.card_weight(*id), &mut rng));
             }
         }
         out

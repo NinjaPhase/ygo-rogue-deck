@@ -587,7 +587,7 @@ fn weighted_index<T>(items: &[T], weight: impl Fn(&T) -> f64, rng: &mut impl Rng
 }
 
 /// One of `items`, each as likely as its weight.
-fn weighted<T: Copy>(items: &[T], weight: impl Fn(&T) -> f64, rng: &mut impl Rng) -> T {
+pub fn weighted<T: Copy>(items: &[T], weight: impl Fn(&T) -> f64, rng: &mut impl Rng) -> T {
     items[weighted_index(items, weight, rng)]
 }
 

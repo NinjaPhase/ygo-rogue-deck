@@ -183,9 +183,9 @@ fn harpie_feather_stocks_harpie_cards() {
 
 /// Upstream: the STARTER_CARD relics (Scorpion Emblem, Ninja Scroll,
 /// Guardian Arsenal, Destiny Hourglass) add 1 card of their pool to the
-/// card pool when acquired (`acquire_relic`), not as a starting relic.
-/// Here: when bought in the shop. Upstream draws it by card rarity weight;
-/// here every pool card is as likely.
+/// card pool when acquired (`acquire_relic`), not as a starting relic,
+/// drawn by card rarity weight. Here: the same (bought, or taken from
+/// Relic Picker's offer).
 fn buying_adds_one_pool_card(id: &str) {
     let (db, data) = (db(), data());
     let pool = pool_of(&data, id);
@@ -198,6 +198,21 @@ fn buying_adds_one_pool_card(id: &str) {
     assert!(pool.contains(&got[0]));
     assert_eq!(s.trunk.values().sum::<u32>(), before + 1);
     assert!(s.in_trunk(got[0]) >= 1);
+}
+
+#[test]
+fn a_pool_sigil_from_relic_picker_brings_a_card_too() {
+    let (db, data) = (db(), data());
+    let pool = pool_of(&data, "ninja_scroll");
+    let mut s = shop_with(&db, &data, &[], &[], 0, 1);
+    let run = s.rogue.as_mut().unwrap();
+    run.add_sigil(&data, "relic_picker");
+    s.prepare_run(&db, &data);
+    s.rogue.as_mut().unwrap().pending[0].options[0] = "ninja_scroll".into();
+    let before: u32 = s.trunk.values().sum();
+    s.take_offered_sigil(&db, &data, "ninja_scroll").unwrap();
+    assert_eq!(s.trunk.values().sum::<u32>(), before + 1);
+    assert!(s.trunk.keys().any(|id| pool.contains(id)));
 }
 
 #[test]

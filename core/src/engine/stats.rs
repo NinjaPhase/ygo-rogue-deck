@@ -248,7 +248,7 @@ impl Duel {
                 let my_races = self.races_of(r);
                 for p in 0..2 {
                     let fr = CardRef::field_zone(p);
-                    let Some(fz) = self.field_card(fr) else { continue };
+                    let Some(fz) = self.field_card(fr).filter(|f| f.position.is_face_up()) else { continue };
                     if self.negated_at(fr) || immune_to(fz.card, p) {
                         continue;
                     }

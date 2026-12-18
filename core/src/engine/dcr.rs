@@ -563,9 +563,10 @@ impl Duel {
 
     /// How many Tributes `p` needs to Normal Summon `card` (Cost Down).
     pub(super) fn tributes_needed(&self, p: PlayerId, card: &CardData) -> usize {
-        // The Wicked Gods.
+        // The Egyptian and Wicked Gods (3); Tribute Free takes 1 off them
+        // too.
         if let Some(n) = super::tlm::tlm_tributes_required(card) {
-            return n;
+            return n.saturating_sub(self.ss_fewer_tributes(p, card.level));
         }
         // Anime Rule #3.
         if self.holds(p, |s| *s == Static::NoTributesNeeded) {

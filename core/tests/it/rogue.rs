@@ -505,7 +505,7 @@ fn stats_tally_and_scorecard() {
             Event::Tribute { player: 0, card: CELTIC },
             Event::Summon { player: 0, card: BEWD, zone: 0, set: false },
             Event::Summon { player: 0, card: CELTIC, zone: 2, set: true },
-            Event::SetSpellTrap { player: 0, zone: 0, card: 0 },
+            Event::SetSpellTrap { player: 0, zone: 0, card: 0, field: false },
             Event::Activate { player: 0, card: pot, targets: vec![], link: 1 },
             Event::Activate { player: 1, card: pot, targets: vec![], link: 1 },
             Event::Banished { player: 1, card: CELTIC, by: 0 },

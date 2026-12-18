@@ -114,15 +114,12 @@ fn text(id: &str) -> String {
 }
 
 // Upstream: `atk` relic, EFFECT_UPDATE_ATTACK for face-up Divine-Beasts.
-// Here: the same; the card pool has no Divine-Beast yet, so it is checked
-// off the field.
+// Here: the same (the Egyptian Gods).
 #[test]
 fn divine_might_gives_divine_beasts_1000_atk() {
     let s = data().sigil("divine_might").unwrap().clone();
     assert_eq!(s.text(), "Divine-Beast monsters you control gain 1000 ATK.");
-    let mut god = card(CELTIC);
-    god.race = Some("divine-beast".into());
-    assert_eq!(s.bonus_for(&god), (1000, 0));
+    assert_eq!(s.bonus_for(&card(10000000)), (1000, 0), "Obelisk the Tormentor");
     assert_eq!(s.bonus_for(&card(CELTIC)), (0, 0));
 }
 
@@ -158,8 +155,9 @@ fn ritual_vestment_gives_ritual_monsters_300_atk_def() {
     assert_eq!(s.bonus_for(&card(CELTIC)), (0, 0));
 }
 
-// Upstream: TYPE_TRAPMONSTER. Here: a Trap Card in a Monster Zone. The
-// card pool has no Trap Monster yet, so one is put there by hand.
+// Upstream: TYPE_TRAPMONSTER. Here: a Trap Card in a Monster Zone (Embodiment
+// of Apophis and the other Trap Monsters put themselves there; one is put
+// there by hand).
 #[test]
 fn trap_weaver_gives_trap_monsters_400_atk_def() {
     assert_eq!(text("trap_weaver"), "Trap Monsters you control gain 400 ATK/DEF.");

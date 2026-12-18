@@ -29,8 +29,7 @@ with `/run` (or `tools/dev/control.py`), and add what's wrong here.
 
 - **Cursed sigils:** what isn't here yet is listed in
   [CURSED_SIGILS.md](rogue/CURSED_SIGILS.md#not-here-yet) (Relic Mirror's
-  copies for the boss, Copycat's and Dueling Engine's offer rules, Trapbound
-  Idol, Spell Sanctuary with Field Spells).
+  copies for the boss, Copycat's and Dueling Engine's offer rules).
 - **Balance:** card, pack and sigil prices, reward amounts, and the opponents'
   decks per round.
 - **Endless loops:** after duel 9, more loops with Tier 4 decks and 3 more
