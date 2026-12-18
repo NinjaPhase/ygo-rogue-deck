@@ -204,7 +204,7 @@
             <div class="dc-count"><b>${r.deck}</b><span>cards</span></div>
             <div class="ratio"><i class="m" style="flex:${r.mine.mon}"></i><i class="s" style="flex:${r.mine.spl}"></i><i class="t" style="flex:${r.mine.trp}"></i></div>
             <div class="ratio-l"><span class="m">${r.mine.mon} Monsters</span><span class="s">${r.mine.spl} Spells</span><span class="t">${r.mine.trp} Traps</span></div>
-            ${r.shadow ? `<div class="shadow-rule">${ico('skull')}<span>Boss duel · win it and your deck minimum rises to 30</span></div>` : ''}
+            ${r.shadow ? `<div class="shadow-rule">${ico('skull')}<span>Boss duel</span></div>` : ''}
           </div>
         </div>
         <nav class="menu round-menu">

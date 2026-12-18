@@ -195,7 +195,7 @@ const ACE_W: f32 = 84.0;
 
 /// "Your deck" (known before the duel; the opponent is picked after Duel):
 /// its ace, the count and its make-up.
-fn deck_card(run: &RogueRun, save: &SaveData, db: &CardDb, dirs: &Paths, shadow: bool) -> Div {
+fn deck_card(save: &SaveData, db: &CardDb, dirs: &Paths, shadow: bool) -> Div {
     let cards = || save.deck.iter().filter_map(|&id| db.get(id).map(|c| (id, c)));
     let kinds = |k: CardKind| cards().filter(|(_, c)| c.kind == k).count();
     let ace = cards().filter(|(_, c)| c.kind == CardKind::Monster).max_by_key(|(_, c)| c.atk).map(|(id, _)| id);
@@ -229,10 +229,7 @@ fn deck_card(run: &RogueRun, save: &SaveData, db: &CardDb, dirs: &Paths, shadow:
                             .gap_2()
                             .items_start()
                             .child(cy::ico("skull", 16.0).text_color(theme::cy()))
-                            .child(div().text_xs().text_color(theme::muted()).child(format!(
-                                "Boss duel · win it and your deck minimum rises to {}",
-                                rogue::rogue_deck_min(run.bosses_beaten + 1)
-                            ))),
+                            .child(div().text_xs().text_color(theme::muted()).child("Boss duel")),
                     )
                 }),
         )
@@ -251,7 +248,7 @@ pub(crate) fn ready_screen(state: &RogueState, save: &SaveData, db: &CardDb, dat
         let lp = run.enemy_lp(data);
         if round.shadow { format!("Shadow Duel · {lp} LP") } else { format!("Round {} · {lp} LP", run.round + 1) }
     });
-    let card = deck_card(run, save, db, dirs, round.shadow);
+    let card = deck_card(save, db, dirs, round.shadow);
     let left = v_flex()
         .w(px(LEFT_W))
         .flex_none()
