@@ -285,6 +285,29 @@ fn a_weaker_monster_is_set_against_a_face_up_attacker() {
     assert!(matches!(a, Action::NormalSummon { .. }), "{a:?}");
 }
 
+const BLAST_SPHERE: CardId = 26302522; // 1400/1400: works only when attacked face-down
+
+#[test]
+fn blast_sphere_is_set_and_never_flip_summoned() {
+    // Nothing on their side to fear: a plain 1400 would be summoned, but
+    // Blast Sphere face-up is just a 1400. Set it.
+    for file in ["basic.json", "2004.json"] {
+        let d = duel(&[BLAST_SPHERE]);
+        let a = agent(file).choose(&d, &d.legal_actions());
+        assert!(matches!(a, Action::SetMonster { .. }), "{file}: {a:?}");
+    }
+    // Set from an earlier turn, against a weaker monster: leave it face-down.
+    for file in ["basic.json", "2004.json"] {
+        let mut d = duel(&[]);
+        place(&mut d, 0, 0, BLAST_SPHERE, Position::FaceDownDefense);
+        place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack);
+        let legal = d.legal_actions();
+        assert!(legal.contains(&Action::FlipSummon { zone: 0 }), "{legal:?}");
+        let a = agent(file).choose(&d, &legal);
+        assert_ne!(a, Action::FlipSummon { zone: 0 }, "{file}");
+    }
+}
+
 const SHRINK: CardId = 55713623;
 
 /// Player 1's Blue-Eyes attacks player 0's Celtic Guardian into a set

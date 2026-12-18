@@ -4,6 +4,7 @@
 
 use crate::action::{Action, AttackTarget};
 use crate::card::{CardKind, Subtype};
+use crate::effects::Trigger;
 use crate::engine::PromptKind;
 use crate::phase::Phase;
 use crate::state::{CardRef, Position};
@@ -29,6 +30,13 @@ pub fn monster_summon_ok(cx: &Ctx, id: CardId) -> bool {
     weaker >= needed
 }
 
+/// A monster whose effect works only when it is attacked face-down (Blast
+/// Sphere, Kiseitai, Marshmallon): always Set, never flipped face-up by us.
+/// Not WindBot's.
+pub fn ambush(cx: &Ctx, id: CardId) -> bool {
+    cx.duel.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AttackedFaceDown))
+}
+
 /// `OnSelectMonsterSummonOrSet`: Set a Level 4 or lower monster when we
 /// have no face-up monster and every opponent monster beats it. A 0 ATK
 /// monster is Set too (WindBot puts it in face-up Defense, which a Normal
@@ -37,9 +45,12 @@ pub fn monster_summon_ok(cx: &Ctx, id: CardId) -> bool {
 /// Not WindBot's: it is also Set when one of their face-up Attack Position
 /// monsters would run it over, and we can't destroy that monster in battle
 /// ourselves, unless an equip in our hand or a Field Spell on the field
-/// lifts it past them.
+/// lifts it past them. An [`ambush`] monster is always Set.
 pub fn prefers_set(cx: &Ctx, id: CardId) -> bool {
     let Some(c) = cx.duel.card(id) else { return false };
+    if ambush(cx, id) {
+        return true;
+    }
     if c.level > 4 {
         return false;
     }
@@ -164,12 +175,18 @@ fn summon_or_set(cx: &Ctx, legal: &[Action]) -> Choice {
         cands.into_iter().find(|&(i, id)| monster_summon_ok(cx, id) || lp_summon(cx, legal, i, false).is_some())?;
     let set = prefers_set(cx, id);
     let name = cx.duel.card(id).map_or(String::new(), |c| c.name.clone());
-    let why = if set { format!("{name} can't beat their monsters") } else { format!("{name}, the strongest we can summon") };
+    let why = if ambush(cx, id) {
+        format!("{name} works face-down")
+    } else if set {
+        format!("{name} can't beat their monsters")
+    } else {
+        format!("{name}, the strongest we can summon")
+    };
     summon_or_set_card(cx, legal, i, set, why)
 }
 
 /// `DefaultMonsterRepos`, for each monster that can change position (a
-/// face-down one by Flip Summon).
+/// face-down one by Flip Summon, unless it's an [`ambush`] monster).
 pub fn reposition(cx: &Ctx, legal: &[Action]) -> Choice {
     for a in legal {
         let zone = match a {
@@ -178,6 +195,9 @@ pub fn reposition(cx: &Ctx, legal: &[Action]) -> Choice {
         };
         let r = CardRef::monster(cx.me, zone);
         let Some(pos) = cx.position(r) else { continue };
+        if pos == Position::FaceDownDefense && cx.duel.card_at(r).is_some_and(|id| ambush(cx, id)) {
+            continue;
+        }
         let (atk, def) = (cx.duel.atk(r), cx.duel.def(r));
         if atk == 0 {
             match pos {
