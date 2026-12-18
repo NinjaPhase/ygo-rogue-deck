@@ -341,7 +341,7 @@ impl AppView {
     pub(crate) fn pad_input(&mut self, ev: PadEvent, window: &mut Window, cx: &mut Context<Self>) {
         // On the trunk, Select (Escape) opens the highlighted card's details
         // and closes them; while they are open, left / right step through
-        // the cards and A or B closes them.
+        // the cards, X marks a Golden Card Sleeve card and A or B closes them.
         if self.trunk_mut().is_some() {
             let open = self.trunk_mut().is_some_and(|(t, _)| t.zoom.is_some());
             let related = self.trunk_mut().is_some_and(|(t, _)| t.related.is_some());
@@ -353,6 +353,12 @@ impl AppView {
                 _ if !open => return self.pad_input_main(ev, window, cx),
                 PadEvent::Nav(gamepad::Dir::Left) => trunk::step_zoom(self, -1),
                 PadEvent::Nav(gamepad::Dir::Right) => trunk::step_zoom(self, 1),
+                // Golden Card Sleeve: mark the card shown.
+                PadEvent::Press(PadButton::X) => {
+                    if trunk::mark_zoomed_golden(self) {
+                        self.audio.play(Sfx::Button);
+                    }
+                }
                 PadEvent::Press(PadButton::A | PadButton::B) => {
                     self.audio.play(Sfx::Button);
                     trunk::close_zoom(self);

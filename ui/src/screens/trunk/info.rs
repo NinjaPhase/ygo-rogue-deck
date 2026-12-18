@@ -8,16 +8,16 @@ use crate::scale::px;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::base::{h_flex, v_flex};
 
-use duel_core::CardId;
+use duel_core::rogue::{RogueData, RogueRun};
+use duel_core::{CardId, SaveData};
 
 use crate::app::AppView;
 use crate::paths::card_art_path;
 use crate::theme;
 use crate::widgets::card_detail;
 use crate::widgets::card_info::stats_beside;
-use crate::widgets::cy::{self, Btn};
+use crate::widgets::cy;
 use crate::widgets::marquee::marquee;
-use crate::widgets::nav::{self, Target};
 use super::state::with_trunk;
 use super::{CARD_PANEL_W, TrunkView, in_deck, panel_plate, sigil_view};
 
@@ -31,8 +31,28 @@ fn count(label: &str, n: String, color: Hsla) -> Div {
         .child(cy::num(n, 22.0).text_color(color))
 }
 
+/// Whether card `id` can be marked for Golden Card Sleeve now: a sleeve
+/// held with no card marked, and the card in the Deck.
+pub(super) fn can_mark_golden(save: &SaveData, rogue: Option<(&RogueRun, &RogueData)>, id: CardId) -> bool {
+    rogue.is_some_and(|(run, data)| run.unmarked_sleeve(data).is_some()) && in_deck(save, id) > 0
+}
+
+/// X on the open card detail: mark its card for Golden Card Sleeve, if
+/// it can be.
+pub(crate) fn mark_zoomed_golden(this: &mut AppView) -> bool {
+    let Ok(data) = this.rogue_data() else { return false };
+    let Some((t, save)) = this.trunk_mut() else { return false };
+    let Some(id) = t.zoom.as_ref().and_then(|z| z.card()).map(|c| c.id) else { return false };
+    let run = save.rogue.as_ref().map(|r| (r, &*data));
+    if !can_mark_golden(save, run, id) {
+        return false;
+    }
+    mark_golden(this, id);
+    true
+}
+
 /// Mark card `id` for Golden Card Sleeve (for good), and save.
-fn mark_golden(this: &mut AppView, id: CardId) {
+pub(super) fn mark_golden(this: &mut AppView, id: CardId) {
     let Ok(data) = this.rogue_data() else { return };
     let Some(save) = this.save.as_mut() else { return };
     let msg = match save.mark_golden_card(&data, id) {
@@ -142,22 +162,9 @@ pub(super) fn info_panel(view: TrunkView, cx: &mut Context<AppView>) -> Div {
             .child(count("In deck", in_deck(save, id).to_string(), theme::c(theme::LIME)))
             .child(count("In trunk", save.in_trunk(id).to_string(), theme::fg()))
             .child(count("Owned", save.owned(id).to_string(), theme::fg()));
-        // Golden Card Sleeve: the card it marked, or (while none is) a
-        // button to mark a card of the Deck.
+        // Golden Card Sleeve: the card it marked (marked from the card
+        // detail, Select).
         let golden = rogue.and_then(|(run, data)| run.marked_card(data)).filter(|(_, c)| *c == id).map(|(s, _)| golden_line(&s.name));
-        let mark = rogue
-            .filter(|(run, data)| run.unmarked_sleeve(data).is_some() && in_deck(save, id) > 0)
-            .map(|_| {
-                nav::button(
-                    Target::new("trunk-golden"),
-                    Btn::new("trunk-golden").icon("star").label("Mark as golden card").small().w_full(),
-                    false,
-                    cx,
-                    move |this, _, _| mark_golden(this, id),
-                )
-                .w_full()
-                .flex_none()
-            });
         v_flex()
             .relative()
             .size_full()
@@ -182,7 +189,6 @@ pub(super) fn info_panel(view: TrunkView, cx: &mut Context<AppView>) -> Div {
             )
             .children(golden)
             .child(text_el)
-            .children(mark)
             .map(|d| if unowned { d.child(not_owned) } else { d.child(counts) })
     });
     div()

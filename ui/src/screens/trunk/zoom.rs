@@ -8,13 +8,18 @@ use duel_core::card::{CardData, Rarity};
 use duel_core::rogue::RogueData;
 use duel_core::{CardDb, SaveData};
 use gpui_kit::*;
+use crate::scale::px;
 
 use crate::app::AppView;
+use crate::gamepad::PadButton;
 use crate::paths::card_art_path;
+use crate::widgets::cy::Btn;
+use crate::widgets::nav::{self, PadNav, Target};
 use crate::widgets::card_zoom::{CardZoom, Copies, ZOOM_CUT, ZOOM_H, ZOOM_W, card_zoom, set_text};
 use crate::widgets::modal::modal_shell;
 use crate::widgets::sigil_list::{SigilBonus, bonus_text};
 use super::state::{TrunkState, ZoomCard, close_zoom, deck_copies, step_zoom};
+use super::info::{can_mark_golden, golden_line, mark_golden};
 use super::{TrunkView, grid, in_deck, sigil_view, tile_key};
 
 /// The cards the detail steps through, opened in `group`: "trunk" (its
@@ -116,6 +121,21 @@ pub(super) fn zoom_modal(view: TrunkView, cx: &mut Context<AppView>) -> Option<S
         sigil_scroll: &z.sigil_scroll,
         glyph_dir,
     };
-    let body = card_zoom(&zoom, cx, |this, _, _| close_zoom(this), |this, d, _, _| step_zoom(this, d));
+    // Golden Card Sleeve: the card it marked says so; while none is, a
+    // Deck card's detail marks it (X).
+    let id = shown.id;
+    let marked = rogue.and_then(|(run, data)| run.marked_card(data)).filter(|(_, c)| *c == id).map(|(s, _)| golden_line(&s.name).w_auto().into_any_element());
+    let mark = can_mark_golden(save, rogue, id).then(|| {
+        let x = div().flex_none().size(px(20.0)).flex().items_center().justify_center().ml_1().child(nav::glyph(glyph_dir, cx.global::<PadNav>(), PadButton::X));
+        nav::button(
+            Target::new("zoom-golden").layer(1),
+            Btn::new("zoom-golden").icon("star").label("Mark as golden card").small().child(x),
+            false,
+            cx,
+            move |this, _, _| mark_golden(this, id),
+        )
+        .into_any_element()
+    });
+    let body = card_zoom(&zoom, marked.or(mark), cx, |this, _, _| close_zoom(this), |this, d, _, _| step_zoom(this, d));
     Some(modal_shell("trunk-zoom", ZOOM_W, ZOOM_H, ZOOM_CUT, body, cx, |this, _, _| close_zoom(this)))
 }

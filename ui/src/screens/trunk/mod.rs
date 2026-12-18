@@ -48,6 +48,7 @@ mod tests;
 pub use filter::{FilterKind, TrunkFilter};
 pub use sort::{SortBy, sigil_bonus, sort_key_by};
 pub use state::{Popup, SortSide, TrunkEntry, TrunkState, trunk_entries};
+pub(crate) use info::mark_zoomed_golden;
 pub(crate) use state::{close_related, close_zoom, flip_related, open_related, open_zoom, open_zoom_on_selected, step_zoom};
 use filters::sort_boxes;
 use state::with_trunk;
