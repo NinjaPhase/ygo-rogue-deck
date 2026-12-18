@@ -35,8 +35,13 @@ const BANDS: usize = 8;
 
 /// Seconds since the first backdrop was drawn.
 pub fn clock() -> f32 {
+    clock_at(Instant::now())
+}
+
+/// [`clock`] as of `now` (a scenario's clock).
+pub fn clock_at(now: Instant) -> f32 {
     static START: OnceLock<Instant> = OnceLock::new();
-    START.get_or_init(Instant::now).elapsed().as_secs_f32()
+    now.saturating_duration_since(*START.get_or_init(Instant::now)).as_secs_f32()
 }
 
 /// The full-screen backdrop: `bg` (the baked still layers) under the moving
@@ -236,7 +241,7 @@ const MARQUEE: &str = "BOSS PROTOCOL // SHADOW DUEL // ";
 const MARQUEE_CELL: f32 = 9.0;
 const MARQUEE_H: f32 = 18.0;
 /// The mockup scrolls 600px every 8s.
-const MARQUEE_SPEED: f32 = 75.0;
+pub const MARQUEE_SPEED: f32 = 75.0;
 
 /// The Shadow Duel hazard marquee (`.scr.is-shadow::after`): red and amber
 /// diagonal stripes with BOSS PROTOCOL // SHADOW DUEL scrolling left over

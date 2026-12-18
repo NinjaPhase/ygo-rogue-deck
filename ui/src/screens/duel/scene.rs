@@ -102,7 +102,9 @@ impl AppView {
             }
         };
         self.animating = animating || fx_busy || pulse.is_some();
-        if self.animating {
+        // The Shadow Duel marquee scrolls on (while the window is in front),
+        // without counting as the scene moving.
+        if self.animating || (crate::theme::shadow() && window.is_window_active()) {
             window.request_animation_frame();
         }
         let buf = image::RgbaImage::from_raw(canvas.w as u32, canvas.h as u32, canvas.px)?;

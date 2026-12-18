@@ -299,6 +299,8 @@ pub struct Hud {
     pub over: bool,
     /// A Shadow Duel: the red palette and the marquee.
     pub shadow: bool,
+    /// Seconds on the backdrop's clock: where the marquee has scrolled to.
+    pub clock: f32,
     pub phase: Phase,
     /// Buttons that can be clicked now.
     pub enabled: Vec<HudButton>,
@@ -921,13 +923,14 @@ pub fn build(
         }
     }
 
-    // A Shadow Duel: a marquee across the top.
+    // A Shadow Duel: a marquee across the top, scrolling left at the
+    // menus' marquee's speed.
     if hud.shadow {
         p.rect([0.0, 0.0, w, MARQUEE_H], rgb(0x3a0410, 0.92));
         p.rect([0.0, MARQUEE_H - 1.0, w, MARQUEE_H], rgb(pal.lead, 0.9));
         let unit = "SHADOW DUEL  //  BOSS PROTOCOL  //  ";
-        let uw = p.width_in(Face::Mono, unit, 11.0);
-        let mut x = DETAIL_W + 8.0;
+        let uw = p.width_in(Face::Mono, unit, 11.0).max(1.0);
+        let mut x = -((hud.clock * crate::widgets::backdrop::MARQUEE_SPEED) % uw);
         while x < w {
             p.text_in(Face::Mono, unit, 11.0, x, MARQUEE_H / 2.0, Align::Left, rgb(pal.accent, 0.9));
             x += uw;
@@ -1095,6 +1098,7 @@ mod tests {
             turn: 1,
             over: false,
             shadow: false,
+            clock: 0.0,
             phase: Phase::Main1,
             enabled: vec![],
             hover: None,

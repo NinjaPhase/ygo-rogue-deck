@@ -49,6 +49,9 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         turn: d.turn,
         over: d.is_over(),
         shadow: theme::shadow(),
+        // Only a Shadow Duel's marquee moves with it (it's in the frame's
+        // cache key: another duel's frame stays cached).
+        clock: if theme::shadow() { crate::widgets::backdrop::clock_at(now) } else { 0.0 },
         phase: d.phase,
         enabled: Vec::new(),
         hover: None,
