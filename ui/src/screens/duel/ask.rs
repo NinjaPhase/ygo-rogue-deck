@@ -262,13 +262,18 @@ pub(super) fn banner(ask: &Ask, strip: Div, buttons: Vec<Div>) -> Div {
 
 /// A modal over the field, `w` wide, the field dimmed (but not the card
 /// panel on the left, which describes what is highlighted).
+///
+/// The dim covers the whole screen; the modal is centred right of the card
+/// info panel, which the duel screen draws over the dim (it shows the card
+/// pointed at in the modal).
 pub(super) fn modal(w: f32, content: Div) -> Div {
     div()
         .absolute()
         .top_0()
         .bottom(px(nav::RIBBON_H))
-        .left(px(DETAIL_W + 10.0))
+        .left_0()
         .right_0()
+        .pl(px(DETAIL_W + 10.0))
         .flex()
         .items_center()
         .justify_center()
@@ -328,16 +333,17 @@ pub(super) enum TileState {
 /// Card tile width in the duel's card lists.
 pub(super) const TILE_W: f32 = 86.0;
 
-/// A card tile: the picture, dimmed when it can't be picked, a check when
-/// picked, and `badge` (ATK, "Newest") on it.
-pub(super) fn tile_body(id: impl Into<ElementId>, path: Option<ImageSource>, state: TileState, badge: Option<Div>) -> Stateful<Div> {
+/// A card tile `w` wide (`TILE_W`, or a `card_size`): the picture, dimmed
+/// when it can't be picked, a check when picked, and `badge` (ATK,
+/// "Newest") on it.
+pub(super) fn tile_body(id: impl Into<ElementId>, w: f32, path: Option<ImageSource>, state: TileState, badge: Option<Div>) -> Stateful<Div> {
     let picked = state == TileState::Picked;
     div()
         .id(id)
         .relative()
         .flex_none()
-        .w(px(TILE_W))
-        .h(px(TILE_W * CARD_RATIO))
+        .w(px(w))
+        .h(px(w * CARD_RATIO))
         .when(state != TileState::Off, |d| d.cursor_pointer())
         .child(
             div()
@@ -346,7 +352,7 @@ pub(super) fn tile_body(id: impl Into<ElementId>, path: Option<ImageSource>, sta
                 .border_color(if picked { theme::mg() } else { theme::cya(0.25) })
                 .when(picked, |d| d.border_2().shadow(cy::halo(theme::mg().opacity(0.7), 20.0)))
                 .when(state == TileState::Off, |d| d.opacity(0.3))
-                .children(path.map(|p| card_detail::card_image(p, TILE_W - 2.0))),
+                .children(path.map(|p| card_detail::card_image(p, w - 2.0))),
         )
         .when(picked, |d| {
             d.child(
@@ -364,11 +370,6 @@ pub(super) fn tile_body(id: impl Into<ElementId>, path: Option<ImageSource>, sta
             )
         })
         .children(badge)
-}
-
-/// A small tag on a tile, centred over its top edge ("Newest").
-pub(super) fn top_tag(text: &str) -> Div {
-    h_flex().absolute().top(px(-9.0)).left_0().right_0().justify_center().child(cy::tag(text, theme::c(theme::LIME), theme::c(theme::ON_LIT)))
 }
 
 /// A sigil's or curse's art, `size` square: the sigil's icon in a cyan

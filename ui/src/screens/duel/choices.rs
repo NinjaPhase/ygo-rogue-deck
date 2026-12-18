@@ -104,7 +104,7 @@ fn cards(ask: &Ask, wp: &WindowPrompt, scroll: &ScrollHandle, cx: &mut Context<A
                     theme::cy(),
                 ))
             });
-            let body = ask::tile_body(("ask-card", i), ask.card_path(id), TileState::Can, badge);
+            let body = ask::tile_body(("ask-card", i), ask::TILE_W, ask.card_path(id), TileState::Can, badge);
             let target = Target::new(("ask-card", i)).layer(1).primary_if(i == wp.focus).scroll(scroll).on_focus(describe(id));
             Some(nav::tile(target, body, cx, Some(runs(then.clone()))))
         })

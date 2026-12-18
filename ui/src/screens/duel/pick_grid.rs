@@ -16,6 +16,7 @@ use crate::app::AppView;
 use crate::battle::{PickGrid, Then, place_tag, split_head};
 use crate::gamepad::PadButton;
 use crate::theme;
+use crate::widgets::tabs;
 use crate::widgets::card_detail;
 use crate::widgets::cy;
 use crate::widgets::nav::{self, PadNav, Target};
@@ -31,6 +32,18 @@ const PEEK: f32 = 60.0;
 const GAP: f32 = 18.0;
 
 /// A place's tag colours (background, text).
+/// A place's icon on its tab (`None`: All).
+fn place_icon(l: Option<Location>) -> &'static str {
+    match l {
+        None => "category",
+        Some(Location::Hand) => "back_hand",
+        Some(Location::Deck) => "style",
+        Some(Location::Extra) => "layers",
+        Some(Location::Banished) => "close",
+        Some(_) => "delete",
+    }
+}
+
 fn tag_colors(l: Location) -> (Hsla, Hsla) {
     let dark = theme::ca(0x001418, 1.0);
     match l {
@@ -52,7 +65,7 @@ fn cell_key(i: usize) -> ElementId {
 pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, cx: &mut Context<AppView>) -> Div {
     let (h, glyphs, renderer) = (ask.h, ask.glyphs(), ask.renderer);
     // As the mockup at 800 px high, larger or smaller with the window.
-    let card_w = (128.0 * h / 800.0).clamp(96.0, 168.0);
+    let card_w = crate::widgets::card_size::flex(h, 128.0 / 800.0, 96.0, 168.0);
     let card_h = card_w * card_detail::CARD_RATIO;
     let shown = grid.shown();
     let n = shown.len();
@@ -148,43 +161,22 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
     // The tabs: All, then each place, with how many cells each holds.
     let tabs = grid.tabs().then(|| {
         let title = grid.title.clone();
-        h_flex()
-            .gap_2()
-            .items_center()
-            .justify_center()
-            .child(lb)
-            .children(grid.tab_list().into_iter().map(|(t, k)| {
-                let on = t == grid.tab;
-                let (bg, fg) = match t {
-                    Some(l) if on => tag_colors(l),
-                    None if on => (theme::cy(), theme::ca(0x001418, 1.0)),
-                    _ => (theme::cya(0.06), theme::muted()),
-                };
+        let row: Vec<_> = grid
+            .tab_list()
+            .into_iter()
+            .map(|(t, k)| {
                 let title = title.clone();
-                h_flex()
-                    .id(SharedString::from(format!("pick-tab-{}", t.map_or("all", place_tag))))
-                    .gap_2()
-                    .items_end()
-                    .px(px(14.0))
-                    .py(px(6.0))
-                    .bg(bg)
-                    .border_1()
-                    .border_color(if on { bg } else { theme::cya(0.25) })
-                    .cursor_pointer()
-                    .font_family(theme::DISPLAY)
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(fg)
-                    .child(div().text_size(px(12.0)).child(t.map_or("All", place_tag).to_uppercase()))
-                    .child(div().text_size(px(14.0)).child(k.to_string()))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        if let Some(b) = this.battle_mut() {
-                            b.set_pick_tab(&title, t);
-                        }
-                        this.pick_scroll.set_offset(point(px(0.0), px(0.0)));
-                        cx.notify();
-                    }))
-            }))
-            .child(rb)
+                let id = SharedString::from(format!("pick-tab-{}", t.map_or("all", place_tag)));
+                tabs::tab(id, Some(place_icon(t)), t.map_or("All", place_tag), Some(k), t == grid.tab).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    if let Some(b) = this.battle_mut() {
+                        b.set_pick_tab(&title, t);
+                    }
+                    this.pick_scroll.set_offset(point(px(0.0), px(0.0)));
+                    cx.notify();
+                }))
+            })
+            .collect();
+        tabs::tab_row(lb, row, rb)
     });
 
     // The grid: two rows, the third peeking in under a fade, then it

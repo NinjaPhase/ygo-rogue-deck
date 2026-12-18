@@ -42,7 +42,7 @@ const SIGIL_GAP: f32 = 10.0;
 /// The info panel at the right.
 const INFO_W: f32 = 340.0;
 /// The info panel's picture: a card's width, and the pack / sigil hero.
-const INFO_CARD_W: f32 = 150.0;
+const INFO_CARD_W: f32 = crate::widgets::card_size::XL;
 const HERO_H: f32 = 220.0;
 /// The rare-slot rarities' colours, as the odds bar draws them.
 const SECRET: u32 = 0xfff38a;

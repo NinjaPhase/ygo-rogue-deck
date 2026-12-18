@@ -46,7 +46,7 @@ const FLIP: Duration = Duration::from_millis(160);
 const ADDED: Duration = Duration::from_millis(700);
 /// A list row's height, and its picture.
 const ROW_H: f32 = 34.0;
-const THUMB: f32 = 26.0;
+const THUMB: f32 = crate::widgets::card_size::XS;
 
 /// The open slideout.
 #[derive(Debug)]

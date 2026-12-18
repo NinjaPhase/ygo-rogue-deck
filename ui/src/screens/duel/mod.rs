@@ -60,6 +60,12 @@ impl AppView {
         let phases = phases::phase_overlay(b, w, h, &self.paths.glyphs, cx);
         let surrender = menus::surrender_modal(b, cx);
         let pick_modal = prompt::pick_modal(&ask, cx);
+        // A modal dims the whole screen but the card info panel, drawn over
+        // the dim (it shows the card pointed at in the modal).
+        let choice_open = b.selection.is_none()
+            && b.window_prompt().is_some_and(|wp| !matches!(wp.look, crate::battle::Look::Buttons | crate::battle::Look::Banner));
+        let modal_open = list.is_some() || pick_grid.is_some() || pick_modal.is_some() || choice_open;
+        let (detail, detail_over) = if modal_open { (None, detail) } else { (detail, None) };
         div()
             .size_full()
             .relative()
@@ -78,6 +84,7 @@ impl AppView {
             .children(result)
             .children(phases)
             .children(pick_modal)
+            .children(detail_over)
             .children(surrender)
             .children(log)
             .children(pause)

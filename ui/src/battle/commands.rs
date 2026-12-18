@@ -13,6 +13,8 @@ pub enum Then {
     Select(Selection),
     /// Ask whether to give up the duel.
     Surrender,
+    /// List the cards of a pile (your Extra Deck).
+    Check(CardRef),
 }
 
 #[derive(Debug, Clone)]
@@ -220,11 +222,44 @@ impl Battle {
         }
     }
 
+    /// Your Extra Deck's menu: Activate (when one of its cards can be,
+    /// now: pick which, then what it asks for, such as XY-Dragon Cannon's
+    /// materials), then Check (list its cards).
+    pub(crate) fn extra_menu(&self) -> Vec<MenuItem> {
+        let pile = CardRef::new(HUMAN, Location::Extra, 0);
+        let mut items = Vec::new();
+        if self.human_to_act() && self.duel.prompt().kind == PromptKind::Idle {
+            let acts: Vec<Action> = self
+                .duel
+                .legal_actions()
+                .into_iter()
+                .filter(|a| matches!(a, Action::Activate { source, .. } if source.player == HUMAN && source.loc == Location::Extra))
+                .collect();
+            if !acts.is_empty() {
+                items.push(MenuItem {
+                    label: "Activate".into(),
+                    then: Then::Select(Selection::new("Choose a card to activate".into(), SelKind::Activation, acts)),
+                });
+            }
+        }
+        items.push(MenuItem { label: "Check".into(), then: Then::Check(pile) });
+        items
+    }
+
     /// Close the card menu when its card is gone or has no commands now
-    /// (the Surrender menu on the deck stays).
+    /// (the Surrender menu on the deck stays; the Extra Deck's follows what
+    /// can be activated).
     pub fn drop_stale_menu(&mut self) {
         let Some(m) = &self.menu else { return };
         let deck = CardRef::new(HUMAN, Location::Deck, 0);
+        if m.at.player == HUMAN && m.at.loc == Location::Extra {
+            let items = self.extra_menu();
+            if items.len() != m.items.len() {
+                self.menu = Some(Menu { at: m.at, items });
+                self.version += 1;
+            }
+            return;
+        }
         if m.at != deck && self.commands_for(m.at).is_empty() {
             self.menu = None;
             self.version += 1;

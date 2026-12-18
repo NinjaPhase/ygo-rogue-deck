@@ -608,11 +608,10 @@ impl AppView {
                 self.audio.play(Sfx::Button);
                 cx.notify();
             }
-            PadEvent::Press(pb @ (PadButton::Lb | PadButton::Rb)) if self.battle_mut().is_some_and(|b| b.viewer.is_some()) => {
-                // A pile open (a Graveyard, the banished cards, the Extra
-                // Deck): LB / RB the previous / next pile.
-                let d = if pb == PadButton::Lb { -1 } else { 1 };
-                if self.battle_mut().is_some_and(|b| b.step_viewer(d)) {
+            PadEvent::Press(PadButton::Lb | PadButton::Rb) if self.battle_mut().is_some_and(|b| !b.list_sides().is_empty()) => {
+                // Picking from both players' piles (Monster Reborn): LB / RB
+                // the other side's cards.
+                if self.battle_mut().is_some_and(|b| b.step_list_side()) {
                     self.list_scroll.set_offset(point(px(0.0), px(0.0)));
                     cx.global_mut::<PadNav>().focused = None;
                     self.audio.play(Sfx::Button);

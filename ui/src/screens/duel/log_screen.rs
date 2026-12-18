@@ -16,6 +16,7 @@ use crate::app::{AppView, Screen};
 use crate::battle::{AI_SEAT, Battle, DuelLog, LogLine, LogStep, LogTab, Seg, Tone};
 use crate::scene::HUMAN;
 use crate::theme;
+use crate::widgets::tabs;
 use crate::widgets::{card_detail, cy, modal, nav};
 use crate::gamepad::PadButton;
 use crate::widgets::nav::PadNav;
@@ -154,40 +155,19 @@ impl AppView {
         let pad = cx.global::<PadNav>();
         let (lb, rb) = (nav::glyph(&self.paths.glyphs, pad, PadButton::Lb), nav::glyph(&self.paths.glyphs, pad, PadButton::Rb));
         let tab = |t: LogTab, cx: &mut Context<AppView>| {
-            let on = t == open;
             let icon = match t {
                 LogTab::Info => "info",
                 LogTab::Log => "menu_book",
             };
-            let (fg, bg, edge) = if on {
-                (theme::c(theme::ON_LIT), theme::cy(), white())
-            } else {
-                (theme::muted(), theme::ca(0x041c28, 0.6), theme::cya(0.18))
-            };
-            h_flex()
-                .id(("log-tab", t as usize))
-                .flex_1()
-                .h(px(40.0))
-                .gap(px(8.0))
-                .items_center()
-                .justify_center()
-                .bg(bg)
-                .border_1()
-                .border_color(edge)
-                .text_color(fg)
-                .cursor_pointer()
-                .when(on, |d| d.shadow(cy::halo(theme::cya(0.5), 14.0)))
-                .child(cy::ico(icon, 18.0))
-                .child(cy::bold(13.0).child(cy::spaced(&t.label().to_uppercase(), 13.0, 0.12)))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(v) = this.battle_mut().and_then(|b| b.log_view.as_mut()) {
-                        v.tab = t;
-                    }
-                    cx.notify();
-                }))
+            tabs::tab(("log-tab", t as usize), Some(icon), t.label(), None, t == open).on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(v) = this.battle_mut().and_then(|b| b.log_view.as_mut()) {
+                    v.tab = t;
+                }
+                cx.notify();
+            }))
         };
-        let tabs: Vec<_> = LogTab::ALL.into_iter().map(|t| tab(t, cx)).collect();
-        h_flex().flex_none().gap(px(8.0)).items_center().child(lb).children(tabs).child(rb)
+        let row: Vec<_> = LogTab::ALL.into_iter().map(|t| tab(t, cx)).collect();
+        tabs::tab_row(lb, row, rb)
     }
 
     // ------------------------------------------------------------ information

@@ -226,6 +226,9 @@ impl AppView {
                         }
                         v.push((PadButton::B, "Undo pick"));
                     } else if b.menu.is_some() || b.selection.is_some() {
+                        if !b.list_sides().is_empty() {
+                            v.push((PadButton::Lb, "Other side"));
+                        }
                         v.push((PadButton::B, "Cancel"));
                     } else if let Some(g) = b.pick_grid() {
                         // The pick grid: no cancel (the effect is resolving).
@@ -235,9 +238,6 @@ impl AppView {
                             v.push((PadButton::Rb, "Next place"));
                         }
                     } else if b.viewer.is_some() {
-                        if b.viewer_piles().len() > 1 {
-                            v.push((PadButton::Lb, "Change pile"));
-                        }
                         v.push((PadButton::B, "Close"));
                     } else {
                         // Not while no phase can be chosen in the human's

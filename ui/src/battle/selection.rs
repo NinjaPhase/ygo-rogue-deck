@@ -567,41 +567,44 @@ impl Battle {
         }
     }
 
-    /// The piles the viewer can show, in tab order: both Graveyards, both
-    /// players' banished cards and your Extra Deck, those with cards (and
-    /// the one open).
-    pub fn viewer_piles(&self) -> Vec<CardRef> {
-        let op = opponent(HUMAN);
-        [(HUMAN, Location::Grave), (op, Location::Grave), (HUMAN, Location::Banished), (op, Location::Banished), (HUMAN, Location::Extra)]
-            .into_iter()
-            .map(|(p, loc)| CardRef::new(p, loc, 0))
-            .filter(|&r| !self.pile(r).is_empty() || self.viewer == Some(r))
-            .collect()
+    /// Picking in the card list from both players' piles (Monster
+    /// Reborn): the sides with a card to pick, yours first (none when the
+    /// cards are all one player's).
+    pub fn list_sides(&self) -> Vec<PlayerId> {
+        let Some(sel) = &self.selection else { return Vec::new() };
+        let opts: Vec<CardRef> = self.selection_options(sel).into_iter().filter(|r| off_field(*r)).collect();
+        let sides: Vec<PlayerId> = [HUMAN, opponent(HUMAN)].into_iter().filter(|&p| opts.iter().any(|r| r.player == p)).collect();
+        if sides.len() > 1 { sides } else { Vec::new() }
     }
 
-    /// A pile's tab label: "Your GY", "Yugi's GY", "Banished", "Extra Deck".
-    pub fn pile_label(&self, r: CardRef) -> String {
-        let whose = if r.player == HUMAN { "Your".to_string() } else { format!("{}'s", self.opponent_name) };
-        match r.loc {
-            Location::Extra => "Extra Deck".into(),
-            Location::Banished => format!("{whose} banished"),
-            _ => format!("{whose} GY"),
-        }
+    /// The side the card list shows while picking from both (see
+    /// [`Battle::list_sides`]).
+    pub fn shown_side(&self) -> Option<PlayerId> {
+        let sides = self.list_sides();
+        self.list_side.filter(|p| sides.contains(p)).or_else(|| sides.first().copied())
     }
 
-    /// LB / RB in the viewer: the previous / next pile, round the ends.
-    pub fn step_viewer(&mut self, d: i32) -> bool {
-        let Some(v) = self.viewer else { return false };
-        let piles = self.viewer_piles();
-        let Some(i) = piles.iter().position(|&p| p == v) else { return false };
-        let n = piles.len() as i32;
-        let next = piles[((i as i32 + d).rem_euclid(n)) as usize];
-        if next == v {
-            return false;
-        }
-        self.viewer = Some(next);
+    /// LB / RB: the other side's cards.
+    pub fn step_list_side(&mut self) -> bool {
+        let sides = self.list_sides();
+        let Some(now) = self.shown_side() else { return false };
+        let Some(next) = sides.into_iter().find(|&p| p != now) else { return false };
+        self.list_side = Some(next);
         self.version += 1;
         true
+    }
+
+    /// A player's pile as a title: "Your Graveyard", "Kaiba's banished
+    /// cards", "Your Extra Deck".
+    pub fn pile_title(&self, player: PlayerId, loc: Location) -> String {
+        let whose = if player == HUMAN { "Your".to_string() } else { format!("{}'s", self.opponent_name) };
+        let what = match loc {
+            Location::Extra => "Extra Deck",
+            Location::Banished => "banished cards",
+            Location::Deck => "Deck",
+            _ => "Graveyard",
+        };
+        format!("{whose} {what}")
     }
 
     /// A card list to show over the field: the off-field cards a selection
@@ -624,15 +627,9 @@ impl Battle {
             return Some((self.selection_title(), cards));
         }
         let v = self.viewer?;
-        let whose = if v.player == HUMAN { "Your" } else { "Opponent's" };
-        let what = match v.loc {
-            Location::Extra => "Extra Deck",
-            Location::Banished => "banished cards",
-            _ => "Graveyard",
-        };
         let pile = self.pile(v);
         // Newest first.
         let cards = (0..pile.len()).rev().map(|i| (CardRef::new(v.player, v.loc, i), pile[i], false, false)).collect();
-        Some((format!("{whose} {what}"), cards))
+        Some((self.pile_title(v.player, v.loc), cards))
     }
 }

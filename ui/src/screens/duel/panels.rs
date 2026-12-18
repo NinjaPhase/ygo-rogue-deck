@@ -285,7 +285,7 @@ pub(super) fn drawer_row(dir: &Path, s: &SigilDef, text: &str) -> Div {
 }
 
 /// The info panel's picture width.
-const ART_W: f32 = 92.0;
+const ART_W: f32 = crate::widgets::card_size::LG;
 /// The info panel's height at most; less in a short window, to leave the
 /// name plate room below it.
 const DETAIL_H: f32 = 462.0;

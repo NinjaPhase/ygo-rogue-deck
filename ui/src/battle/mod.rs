@@ -131,6 +131,9 @@ pub struct Battle {
     pub chain_mode: Option<ChainMode>,
     /// A pile shown as a card list (a Graveyard, your Extra Deck).
     pub viewer: Option<CardRef>,
+    /// Picking from both players' piles in the card list (Monster Reborn):
+    /// whose cards show (`None`: the first side with a card to pick).
+    pub list_side: Option<PlayerId>,
     /// A choice just started: the controller should go to this card.
     pub focus_request: Option<CardRef>,
     /// The pause menu is open (the duel waits).
@@ -193,6 +196,7 @@ impl Battle {
             attacked_from: None,
             chain_mode: None,
             viewer: None,
+            list_side: None,
             focus_request: None,
             pause: None,
             scripted: false,
@@ -522,9 +526,19 @@ impl Battle {
             return;
         }
         self.menu = None;
-        // A Graveyard, or your Extra Deck: show its cards.
+        // Your Extra Deck: Activate (if one of its cards can be) and Check.
         if let Some(r) = r
-            && (r.loc == Location::Grave || (r.loc == Location::Extra && r.player == HUMAN))
+            && r.loc == Location::Extra
+            && r.player == HUMAN
+            && !self.pile(r).is_empty()
+        {
+            self.menu = Some(Menu { at: CardRef::new(HUMAN, Location::Extra, 0), items: self.extra_menu() });
+            self.version += 1;
+            return;
+        }
+        // A Graveyard: show its cards.
+        if let Some(r) = r
+            && r.loc == Location::Grave
             && !self.pile(r).is_empty()
         {
             self.viewer = Some(CardRef::new(r.player, r.loc, 0));
@@ -595,11 +609,17 @@ impl Battle {
             Then::Apply(a) => self.apply(a),
             Then::Select(sel) => {
                 self.selection = Some(sel);
+                self.list_side = None;
                 self.focus_request = self.first_option();
                 self.version += 1;
             }
             Then::Surrender => {
                 self.confirm_surrender = true;
+                self.version += 1;
+            }
+            Then::Check(pile) => {
+                self.menu = None;
+                self.viewer = Some(pile);
                 self.version += 1;
             }
         }
