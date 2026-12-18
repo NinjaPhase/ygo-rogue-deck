@@ -186,4 +186,6 @@ Story Mode opens every pack by rarity slots.
 
 ## Not ported
 
-- **Tag mode, card marks, mods and Name Changer**: none of these exist here.
+- **Card marks, mods and Name Changer**: none of these exist here.
+- **Tag Duels**: planned (see the [roadmap](../ROADMAP.md)); their offer rules
+  (each Deck adding half its weight) come with them.

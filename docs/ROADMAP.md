@@ -33,6 +33,13 @@ with `/run` (or `tools/dev/control.py`), and add what's wrong here.
   Idol, Spell Sanctuary with Field Spells).
 - **Balance:** card, pack and sigil prices, reward amounts, and the opponents'
   decks per round.
+- **Endless loops:** after duel 9, more loops with Tier 4 decks and 3 more
+  curses per boss each loop ([CURSES.md](rogue/CURSES.md#future-work)).
+- **Tag Duels:** upstream's two-duelist runs, with their shared shop and
+  offer rules.
+- **World Champion and Copycat's unlock:** Copycat opens upstream by beating
+  the World Champion. Until there is one, a run won at Challenge Lv. 5 opens
+  it ([CHARACTERS.md](rogue/CHARACTERS.md)).
 
 ## Cards
 

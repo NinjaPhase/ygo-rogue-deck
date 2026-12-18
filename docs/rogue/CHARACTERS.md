@@ -146,8 +146,9 @@ that feat reaches `target` (upstream's `character_progression.py`, ported in
 | `relicless_shop` | Rafael | a run won without buying a sigil |
 | `normal_win` | Ryou Bakura | a won duel with only monsters in the Main Deck |
 
-Copycat's upstream unlock is "Beat the World Champion"; there is no World
-Champion here, so a run won at Challenge Lv. 5 opens it.
+Copycat's upstream unlock is "Beat the World Champion". The World Champion
+isn't built yet (see the [roadmap](../ROADMAP.md)), so for now a run won at
+Challenge Lv. 5 opens it.
 
 ## Adding a duelist
 

@@ -76,5 +76,6 @@ The sigils keep this game's values (Dragon Crest is +400 here, Demonic Sword
 
 ## Not ported
 
-- LVL −1 (no sigils or curses), easy mode, endless loops, mod levels.
+- LVL −1 (no sigils or curses), easy mode, mod levels.
+- Endless loops: planned, see the [roadmap](../ROADMAP.md).
 - Level 6's card sleeve and other cosmetic unlocks.
