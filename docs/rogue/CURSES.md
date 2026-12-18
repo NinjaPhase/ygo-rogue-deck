@@ -178,9 +178,6 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
 - **Endless loops.** Each loop adds 3 curses to every boss
   (`CURSES_PER_LOOP`): loop 1 gives 4/5/6, loop 2 gives 7/8/9. A boss reroll
   avoids the last curses only in the first loop.
-- **Curse-removing relics.** Protection Charm removes 1 random curse for the
-  duel; Royal Guard removes 2. Neither works while Relic Seal is among the
-  curses. We have no such sigils yet.
 - **Next-boss preview.** Upstream rolls the next boss and its curses when a
   stretch starts and shows them on the run's progress strip. Here they are
   rolled with the Shadow Duel's round.
