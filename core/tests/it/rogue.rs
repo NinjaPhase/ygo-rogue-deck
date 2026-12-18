@@ -308,7 +308,7 @@ fn sigil_data_and_texts() {
     let lp: Vec<i32> = (0..9).map(|r| data.round(r).lp).collect();
     assert_eq!(lp, [3000, 4000, 4500, 6000, 6000, 6500, 7500, 7500, 8000]);
     let shadow: Vec<u32> = (0..9).filter(|&r| data.round(r).shadow).map(|r| r + 1).collect();
-    assert_eq!(shadow, [3, 5, 9]);
+    assert_eq!(shadow, [3, 6, 9]);
     let text = |id: &str| data.sigil(id).unwrap().text();
     assert_eq!(text("warrior_blade"), "Warrior and Beast-Warrior monsters you control gain 300 ATK.");
     assert_eq!(text("light_orb"), "LIGHT monsters you control gain 200 ATK/DEF.");
@@ -1135,13 +1135,13 @@ fn deck_minimum_grows_after_each_boss() {
     s.deck = db.ids_in_set("lob").into_iter().filter(|&id| !db.get(id).unwrap().is_extra_deck()).take(25).collect();
     let run = s.rogue.as_mut().unwrap();
     run.stage = Stage::Ready;
-    // Shadow Duels are rounds 3, 5 and 9.
+    // Shadow Duels are rounds 3, 6 and 9.
     let mut mins = Vec::new();
     for _ in 0..8 {
         run.finish_duel(true, 0, &db, &data, &Affinity::none(&data), 1);
         mins.push(run.deck_min());
     }
-    assert_eq!(mins, [20, 20, 30, 30, 40, 40, 40, 40]);
+    assert_eq!(mins, [20, 20, 30, 30, 30, 40, 40, 40]);
 
     let run = s.rogue.as_mut().unwrap();
     run.round = 0;

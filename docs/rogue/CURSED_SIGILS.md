@@ -24,7 +24,7 @@ game follows upstream's **base level**. Their "relics" are our sigils.
 ## The offer (as upstream)
 
 - **When:** after a won Shadow Duel, if the run goes on. Our Shadow Duels are
-  rounds 3, 5 and 9, so the offers come after rounds 3 and 5.
+  rounds 3, 6 and 9, so the offers come after rounds 3 and 6.
   The boss's normal rewards stay. The shop waits until a sigil is taken, and
   is then rolled with it, so a sigil that changes the shop counts at once.
   The Duel and the shop can't be used before the pick.

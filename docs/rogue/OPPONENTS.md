@@ -25,8 +25,7 @@ the decks the opponents play:
   100 ATK/DEF to every opponent monster. We have no loops, so these decks are
   stored and never played.
 
-Upstream's bosses are duels 3, 6 and 9. Ours are the `shadow` rounds:
-duels 3, 5 and 9.
+The bosses are the `shadow` rounds: duels 3, 6 and 9, as upstream.
 
 Before each duel the run offers the opponents to choose from
 (`rogue::roll_offers`):

@@ -184,7 +184,7 @@ fn bosses_get_one_two_then_three_curses() {
     let db = db();
     let data = data();
     let shadow: Vec<u32> = (0..data.rounds()).filter(|&r| data.round(r).shadow).collect();
-    assert_eq!(shadow, [2, 4, 8]);
+    assert_eq!(shadow, [2, 5, 8]);
     let mut run = run_at(&data, 0, &[]);
     for round in 0..data.rounds() - 1 {
         assert_eq!(run.round, round);
@@ -203,7 +203,7 @@ fn bosses_get_one_two_then_three_curses() {
 fn a_boss_reroll_draws_new_curses_none_of_the_last() {
     let db = db();
     let data = data();
-    for round in [2, 4] {
+    for round in [2, 5] {
         let mut run = run_at(&data, round, &[]);
         for seed in 0..40 {
             let old = run.curses.clone();
@@ -218,7 +218,7 @@ fn a_boss_reroll_draws_new_curses_none_of_the_last() {
 fn old_saves_get_curses_and_other_duels_have_none() {
     let data = data();
     // A save from before curses, on a Shadow Duel: rolled on load.
-    let mut run = run_at(&data, 4, &[]);
+    let mut run = run_at(&data, 5, &[]);
     run.curses.clear();
     let mut json: serde_json::Value = serde_json::to_value(&run).unwrap();
     json.as_object_mut().unwrap().remove("curses");
