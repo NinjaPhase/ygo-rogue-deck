@@ -276,7 +276,16 @@ impl Duel {
                 Some(Selector::All { filter }) if filter.def_max_cost_atk || filter.atk_max_cost_atk || filter.def_max_target_atk => true,
                 Some(what @ (Selector::All { .. } | Selector::LowestAtk { .. } | Selector::TriggerCard | Selector::Random { .. })) => {
                     let ctx = Ctx { trigger_card, ..Ctx::new(me, 0, Some(source)) };
-                    !self.select(what, &ctx).is_empty()
+                    let picked = self.select(what, &ctx);
+                    // "The 1 monster with the lowest ATK" (Fissure) must be
+                    // one it can reach: under Normal Barrier there is no 1.
+                    // "All" (Dark Hole) may be none, so it still activates.
+                    if matches!(what, Selector::LowestAtk { .. }) {
+                        let card = this_id.unwrap_or_default();
+                        picked.into_iter().any(|r| self.effect_reaches(r, card, me))
+                    } else {
+                        !picked.is_empty()
+                    }
                 }
                 _ => true,
             },

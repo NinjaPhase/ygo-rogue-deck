@@ -23,6 +23,7 @@ const HANE_HANE: CardId = 7089711; // EARTH beast flip L2 450/500
 const INFERNALQUEEN: CardId = 8581705; // pays 500 in its Standby Phase
 const SHEEP_TOKEN: CardId = 73915052;
 const DARK_HOLE: CardId = 53129443;
+const FISSURE: CardId = 66788016;
 const OOKAZI: CardId = 19523799; // 800 damage to the opponent
 const DIAN_KETO: CardId = 84257639; // gain 1000
 const PREMATURE_BURIAL: CardId = 70828912; // pay 800
@@ -598,6 +599,25 @@ fn normal_barrier_shields_normal_monsters_from_the_opponents_spells() {
     play(&mut d, DARK_HOLE, vec![]);
     assert_eq!(on_field(&d, 1), vec![CELTIC], "not Effect Monsters");
     assert!(on_field(&d, 0).is_empty(), "nor the opponent's");
+}
+
+/// Fissure can't be activated when its lowest-ATK monster is a Normal
+/// Monster under Normal Barrier: it would destroy nothing.
+#[test]
+fn normal_barrier_stops_fissure_on_its_normal_monster() {
+    let fissure_at = |d: &Duel| {
+        let idx = d.players[0].hand.iter().position(|&c| c == FISSURE).unwrap();
+        d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == CardRef::hand(0, idx)))
+    };
+    let mut d = duel([&[], &["normal_barrier"]], &[FISSURE], &[]);
+    up(&mut d, 1, 2, CELTIC);
+    assert!(!fissure_at(&d), "Celtic Guardian is the lowest and Fissure can't reach it");
+
+    // An Effect Monster lower still: Fissure destroys that one.
+    up(&mut d, 1, 0, HANE_HANE);
+    assert!(fissure_at(&d));
+    play(&mut d, FISSURE, vec![]);
+    assert_eq!(on_field(&d, 1), vec![CELTIC]);
 }
 
 /// Upstream: `ultimate_armory`, a monster with 3+ Equip Spells can't be

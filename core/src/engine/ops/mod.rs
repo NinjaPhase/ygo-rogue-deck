@@ -22,6 +22,21 @@ pub(super) enum OpFlow {
 }
 
 impl Duel {
+    /// Whether an effect of card `card`, used by `me`, can act on the card
+    /// at `r`. Resolving drops the cards it can't reach, and activating
+    /// needs one it can.
+    pub(in crate::engine) fn effect_reaches(&self, r: CardRef, card: CardId, me: PlayerId) -> bool {
+        // The Legendary Fisherman with Umi, Normal Barrier: Spell effects
+        // don't reach it.
+        !(self.card(card).is_some_and(|c| c.kind == CardKind::Spell) && self.unaffected_by_spells(r, Some(me)))
+            // Blue-Eyes Radiance: other cards' effects don't reach it.
+            && !self.phs_unaffected(r, card)
+            // Level Up Chain: monster effects don't reach them.
+            && !self.sigf_monster_effect_immune(r, card, me)
+            // Blessing of Mars: Spell and Trap Cards don't reach them.
+            && !self.arc_spell_trap_immune(r, Some(card), Some(me))
+    }
+
     /// Carry out operations for `ctx.me`.
     /// A `pick` waiting on a player stops them: the rest is kept in
     /// `suspended` (each level adds what follows it).
@@ -58,23 +73,9 @@ impl Duel {
                 picked.shuffle(&mut self.rng);
                 picked.truncate(*count);
             }
-            // The Legendary Fisherman with Umi: Spell effects don't reach it.
-            if !ctx.paying && self.card(ctx.card).is_some_and(|c| c.kind == CardKind::Spell) {
-                picked.retain(|&r| !self.unaffected_by_spells(r, Some(me)));
-            }
-            // Blue-Eyes Radiance: other cards' effects don't reach it.
-            if !ctx.paying {
-                picked.retain(|&r| !self.phs_unaffected(r, ctx.card));
-            }
-            // Level Up Chain: monster effects don't reach them.
             if !ctx.paying {
                 let card = ctx.card;
-                picked.retain(|&r| !self.sigf_monster_effect_immune(r, card, me));
-            }
-            // Blessing of Mars: Spell and Trap Cards don't reach them.
-            if !ctx.paying {
-                let card = ctx.card;
-                picked.retain(|&r| !self.arc_spell_trap_immune(r, Some(card), Some(me)));
+                picked.retain(|&r| self.effect_reaches(r, card, me));
             }
             // Necrovalley: cards in a GY stay there.
             if picked.iter().any(|r| r.loc == Location::Grave) {
