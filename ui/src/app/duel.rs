@@ -32,7 +32,8 @@ const STICK_SCROLL: f32 = 6.0;
 impl AppView {
     /// The right stick's lean `v` (up is positive): scrolls the win
     /// modal's scorecard, the duel's sigil drawer (while open) or card info
-    /// text, or the trunk's card text (the open card detail's, if any).
+    /// text, the trunk's card text (the open card detail's, if any), the
+    /// shop's text or the run-over screen's sigils.
     pub(crate) fn scroll_reward(&mut self, v: f32) {
         let handle = match &self.screen {
             Screen::Trunk(t) => t.zoom.as_ref().map_or(&t.desc_scroll, |z| &z.text_scroll),
@@ -41,6 +42,7 @@ impl AppView {
             Screen::Battle(b) if b.log_view.is_some() => &self.log_detail_scroll,
             Screen::Battle(b) if b.sigil_panel && !self.detail_sigils(b).is_empty() => &self.sigil_scroll,
             Screen::Battle(_) => &self.detail_scroll,
+            Screen::Rogue(r) if self.save.as_ref().and_then(|s| s.rogue.as_ref()).is_some_and(|run| run.is_over()) => &r.end_sigils,
             Screen::Rogue(r) if r.in_shop => &r.shop_text,
             _ => return,
         };
@@ -304,6 +306,7 @@ impl AppView {
                 let running = this
                     .update(cx, |view, cx| {
                         let running = view.battle_mut().map(|b| {
+                            b.clock(crate::settings::scaled(TICK), b.pause.is_some());
                             // Paused: the duel waits (but keeps the loop).
                             if b.pause.is_some() {
                                 return (true, false);

@@ -35,7 +35,7 @@ impl Duel {
             Static::NegateBattleKills { killer, victim: vf, needs } => {
                 let killer_ok = match killer {
                     None => src == by,
-                    Some(f) => self.matches(&CardFilter { include_self: true, ..f }, owner, by, Some(src)),
+                    Some(f) => self.matches(&CardFilter { include_self: true, ..*f }, owner, by, Some(src)),
                 };
                 killer_ok
                     && vf.is_none_or(|f| self.matches(&f, owner, victim, Some(src)))

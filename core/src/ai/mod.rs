@@ -38,7 +38,7 @@ use crate::action::{Action, AttackTarget};
 use crate::effects::{Controller, DeclareKind, Operation, RACES, Selector, Trigger};
 use crate::engine::WindowCause;
 use crate::engine::{Duel, PromptKind, opponent};
-use crate::log::describe::describe_action;
+use crate::log::describe::{describe_action, describe_actions};
 use crate::state::{CardRef, Location, PlayerId, Position};
 use crate::{CardId, DuelError, Phase};
 
@@ -335,12 +335,12 @@ fn respond_ok(duel: &Duel, me: PlayerId) -> bool {
 
 impl Agent for RuleAgent {
     fn choose(&mut self, duel: &Duel, legal: &[Action]) -> Action {
-        self.decide(duel, legal, None)
+        duel.steady(|| self.decide(duel, legal, None))
     }
 
     fn choose_traced(&mut self, duel: &Duel, legal: &[Action]) -> (Action, Option<Decision>) {
         let mut d = Decision::default();
-        let a = self.decide(duel, legal, Some(&mut d));
+        let a = duel.steady(|| self.decide(duel, legal, Some(&mut d)));
         (a, Some(d))
     }
 }
@@ -354,7 +354,7 @@ impl RuleAgent {
             if let Some(t) = trace {
                 t.path = "declare".into();
                 t.note = Some(format!("{:?}", duel.declaring_kind()));
-                t.options = legal.iter().map(|o| Scored { action: describe_action(duel, o), score: 0 }).collect();
+                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
             }
             return a;
         }
@@ -365,7 +365,7 @@ impl RuleAgent {
             let a = legal.iter().find(|a| **a == Action::ChooseToss { face }).cloned().unwrap_or_else(|| legal[0].clone());
             if let Some(t) = trace {
                 t.path = "choose_toss".into();
-                t.options = legal.iter().map(|o| Scored { action: describe_action(duel, o), score: 0 }).collect();
+                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
             }
             return a;
         }
@@ -377,7 +377,7 @@ impl RuleAgent {
             if let Some(t) = trace {
                 t.path = "retry".into();
                 t.note = Some(if lost { "the toss loses: toss again" } else { "keep the toss" }.into());
-                t.options = legal.iter().map(|o| Scored { action: describe_action(duel, o), score: 0 }).collect();
+                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
             }
             return a;
         }
@@ -386,7 +386,7 @@ impl RuleAgent {
             if let Some(t) = trace {
                 t.path = "attack_target".into();
                 t.note = Some("Patrician of Darkness: the monster that holds up best".into());
-                t.options = legal.iter().map(|o| Scored { action: describe_action(duel, o), score: 0 }).collect();
+                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
             }
             return a;
         }

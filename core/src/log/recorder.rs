@@ -3,10 +3,10 @@
 use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use super::describe::{describe_action, describe_event, describe_prompt};
-use super::{Actor, Decision, Header, Line, ResultLine, Snapshot, StepLine};
+use super::describe::{describe_action, describe_actions, describe_event, describe_prompt};
+use super::{Actor, Decision, Header, Line, ResultLine, Snapshot, StepLine, StepTiming};
 use crate::state::DuelResult;
 use crate::{Action, Duel, Event};
 
@@ -31,6 +31,30 @@ pub struct Recorder {
 /// A step that has been decided but not yet applied.
 pub struct Pending {
     line: StepLine,
+    /// When [`Recorder::before`] started, and when it was done (the engine
+    /// applies the action from then until [`Recorder::after`]).
+    logging: Instant,
+    logged: Instant,
+    think: Option<Duration>,
+    stall: Option<Duration>,
+}
+
+impl Pending {
+    /// The AI took `d` to choose this action.
+    pub fn thought(mut self, d: Duration) -> Self {
+        self.think = Some(d);
+        self
+    }
+
+    /// The game's loop was held up for at most `d` since the previous step.
+    pub fn stalled(mut self, d: Duration) -> Self {
+        self.stall = Some(d);
+        self
+    }
+}
+
+fn ms(d: Duration) -> u64 {
+    d.as_millis() as u64
 }
 
 impl Recorder {
@@ -100,6 +124,7 @@ impl Recorder {
 
     /// `actor` is about to do `action` in `duel` (decided with `decision`).
     pub fn before(&self, duel: &Duel, action: &Action, actor: Actor, decision: Option<Decision>) -> Pending {
+        let logging = Instant::now();
         let legal = duel.legal_actions();
         let prompt = duel.prompt();
         Pending {
@@ -111,7 +136,7 @@ impl Recorder {
                 actor,
                 prompt: describe_prompt(duel),
                 chosen: legal.iter().position(|a| a == action),
-                legal: legal.iter().map(|a| describe_action(duel, a)).collect(),
+                legal: describe_actions(duel, &legal),
                 action: describe_action(duel, action),
                 raw: action.clone(),
                 decision,
@@ -119,16 +144,29 @@ impl Recorder {
                 after: Snapshot::default(),
                 events: Vec::new(),
                 ms: self.last.elapsed().as_millis() as u64,
+                at: Some(super::utc_now_ms()),
+                timing: None,
             },
+            logging,
+            logged: Instant::now(),
+            think: None,
+            stall: None,
         }
     }
 
     /// The pending step was applied: `duel` is the result, `events` what
     /// happened.
     pub fn after(&mut self, p: Pending, duel: &Duel, events: &[Event]) {
+        let applied = Instant::now();
         let mut line = p.line;
         line.after = Snapshot::of(duel);
         line.events = events.iter().map(|e| describe_event(duel, e)).collect();
+        line.timing = Some(StepTiming {
+            think_ms: p.think.map(ms),
+            apply_ms: ms(applied - p.logged),
+            log_ms: ms(p.logged - p.logging) + ms(applied.elapsed()),
+            stall_ms: p.stall.map(ms),
+        });
         self.n += 1;
         self.last = Instant::now();
         let new_turn = duel.turn != self.last_turn;

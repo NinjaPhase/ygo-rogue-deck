@@ -11,6 +11,8 @@ __pycache__/
 /docs/design/**/shots/
 # Personal scripts (Steam Deck and telemetry server deploys, worktree helpers)
 /.claude/tools/
+# Brainstorms and proposals, not yet planned work
+/.claude/ideas/
 # Release builds (tools/release.py)
 /dist
 # The art isn't ours to share: it's a separate download (see the README)
@@ -24,3 +26,4 @@ __pycache__/
 /assets/sound/
 /assets/textures/
 /docs/design/ui-themes/sounds/
+/docs/design/ui-themes/cards/

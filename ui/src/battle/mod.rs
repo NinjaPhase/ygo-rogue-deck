@@ -140,6 +140,13 @@ pub struct Battle {
     /// Who chose the action about to be applied, and why (the AI's
     /// trace); unset: the human.
     next_actor: Option<(Actor, Option<Decision>)>,
+    /// How long the AI took to choose the action about to be applied.
+    next_think: Option<std::time::Duration>,
+    /// When the duel loop last came round (`None` while paused), and the
+    /// latest it has been since the last step (logged as the step's
+    /// `stall_ms`).
+    last_tick: Option<std::time::Instant>,
+    stall: std::time::Duration,
     /// The human's sigils with duel effects (a Rogue run's), in sigil-zone
     /// order.
     pub sigils: Vec<SigilBadge>,
@@ -186,6 +193,9 @@ impl Battle {
             scripted: false,
             recorder: None,
             next_actor: None,
+            next_think: None,
+            last_tick: None,
+            stall: std::time::Duration::ZERO,
             sigils: Vec::new(),
             marks_before: Vec::new(),
             pick_tab: None,
@@ -249,6 +259,21 @@ impl Battle {
         !self.duel.is_over() && self.duel.prompt().player == HUMAN && !self.fx.busy()
     }
 
+    /// The duel loop came round; it should every `every`. Notes how late
+    /// it was: the screen was frozen for that long. A pause doesn't count,
+    /// nor a gap so long the game must have been asleep (a Deck suspended).
+    pub fn clock(&mut self, every: std::time::Duration, paused: bool) {
+        const ASLEEP: std::time::Duration = std::time::Duration::from_secs(60);
+        let now = std::time::Instant::now();
+        if let Some(last) = self.last_tick.filter(|_| !paused) {
+            let late = now.duration_since(last).saturating_sub(every);
+            if late < ASLEEP {
+                self.stall = self.stall.max(late);
+            }
+        }
+        self.last_tick = (!paused).then_some(now);
+    }
+
     /// One automatic step: the AI's action, or moving the human through
     /// the Draw, Standby and End Phases when there is nothing else to do
     /// there. Main 1, Battle and Main 2 always wait for the human, even with
@@ -283,12 +308,15 @@ impl Battle {
             return true;
         }
         let action = if prompt.player == AI_SEAT {
-            if self.recorder.is_some() {
+            let thinking = std::time::Instant::now();
+            let chosen = if self.recorder.is_some() {
                 let (a, why) = self.ai.choose_traced(&self.duel, &legal);
                 Some((a, Actor::Ai, why))
             } else {
                 Some((self.ai.choose(&self.duel, &legal), Actor::Ai, None))
-            }
+            };
+            self.next_think = Some(thinking.elapsed());
+            chosen
         } else if matches!(prompt.kind, PromptKind::Window { .. })
             && self.chain_mode == Some(ChainMode::Skip)
             && self.selection.is_none()
@@ -331,7 +359,15 @@ impl Battle {
         let players_before = self.duel.players.clone();
         let marks_before = self.field_marks();
         let (actor, why) = self.next_actor.take().unwrap_or((Actor::Human, None));
-        let pending = self.recorder.as_ref().map(|r| r.before(&self.duel, &a, actor, why));
+        let think = self.next_think.take();
+        let stall = std::mem::take(&mut self.stall);
+        let pending = self.recorder.as_ref().map(|r| {
+            let p = r.before(&self.duel, &a, actor, why).stalled(stall);
+            match think {
+                Some(t) => p.thought(t),
+                None => p,
+            }
+        });
         let mover = self.duel.prompt().player;
         let title = self.action_title(&a);
         let result = match self.duel.apply(a) {

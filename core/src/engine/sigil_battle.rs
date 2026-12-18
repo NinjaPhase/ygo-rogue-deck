@@ -57,7 +57,7 @@ impl Duel {
                 let applies = match with {
                     None => true,
                     Some(f) => [Some(a), d].into_iter().flatten().any(|m| {
-                        m.player == *owner && self.matches(&CardFilter { include_self: true, ..f.clone() }, *owner, m, Some(*src))
+                        m.player == *owner && self.matches(&CardFilter { include_self: true, ..CardFilter::clone(&f) }, *owner, m, Some(*src))
                     }),
                 };
                 if applies {
@@ -223,7 +223,7 @@ impl Duel {
             Static::NegateTargetingOnce { protects, destroy, per_turn, atk }
                 if owner != link.player && !self.sigb.negated_once.iter().any(|&(r, t)| r == src && (!per_turn || t == turn)) =>
             {
-                let f = CardFilter { include_self: true, ..protects.clone() };
+                let f = CardFilter { include_self: true, ..CardFilter::clone(&protects) };
                 let protected: Vec<CardRef> =
                     targets.iter().map(|&(t, _)| t).filter(|&t| self.matches(&f, owner, t, Some(src))).collect();
                 (!protected.is_empty()).then_some((src, destroy, protected, atk))

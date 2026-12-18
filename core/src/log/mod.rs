@@ -15,6 +15,7 @@
 
 pub mod describe;
 mod recorder;
+mod slowdowns;
 mod snapshot;
 mod summary;
 mod telemetry;
@@ -26,6 +27,7 @@ use serde::{Deserialize, Serialize};
 pub use crate::ai::Decision;
 pub use recorder::{Pending, Recorder};
 pub use snapshot::{ChainSnap, FieldSnap, PlayerSnap, Snapshot};
+pub use slowdowns::{Hotspot, SlowStep, Slowdowns, Thresholds};
 pub use summary::{DuelRow, OpponentStat, RuleStat, Summary};
 pub use telemetry::{BUILT_IN_URL, Telemetry, is_uuid, new_uuid};
 
@@ -226,6 +228,33 @@ pub struct StepLine {
     pub events: Vec<String>,
     /// Milliseconds since the previous step (thinking and animation time).
     pub ms: u64,
+    /// When it was taken: UTC, RFC 3339 to the millisecond. Missing in logs
+    /// from before it was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
+    /// Where the time went, for finding slowdowns (see [`Slowdowns`]).
+    /// Missing in logs from before it was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timing: Option<StepTiming>,
+}
+
+/// How long the parts of a step took, in milliseconds. Unlike
+/// [`StepLine::ms`], none of it is the player thinking or animations
+/// playing: a big number is the game holding things up.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StepTiming {
+    /// The AI choosing the action (with its trace); none for a person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub think_ms: Option<u64>,
+    /// The engine applying it.
+    pub apply_ms: u64,
+    /// Writing it to the log.
+    pub log_ms: u64,
+    /// The longest the game's duel loop was held up since the previous step
+    /// (its tick came this late): the screen was frozen that long, whatever
+    /// froze it. None where nothing measures it (self-play).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stall_ms: Option<u64>,
 }
 
 /// How the duel ended.
@@ -291,12 +320,14 @@ pub fn play(duel: &mut Duel, agents: &mut [&mut dyn Agent; 2], mut rec: Option<&
             break;
         }
         let seat = duel.prompt().player;
+        let thinking = std::time::Instant::now();
         let (action, decision) = if rec.is_some() {
             agents[seat].choose_traced(duel, &legal)
         } else {
             (agents[seat].choose(duel, &legal), None)
         };
-        let pending = rec.as_deref().map(|r| r.before(duel, &action, Actor::Ai, decision));
+        let think = thinking.elapsed();
+        let pending = rec.as_deref().map(|r| r.before(duel, &action, Actor::Ai, decision).thought(think));
         let Ok(events) = duel.apply(action) else { break };
         if let (Some(r), Some(p)) = (rec.as_deref_mut(), pending) {
             r.after(p, duel, &events);
@@ -328,6 +359,13 @@ pub fn short_hash(bytes: &[u8]) -> String {
         h = h.wrapping_mul(0x0100_0000_01b3);
     }
     format!("{h:016x}")
+}
+
+/// Now, UTC, to the millisecond: `2026-12-15T10:42:07.318Z`.
+pub fn utc_now_ms() -> String {
+    let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let s = utc_from_unix(d.as_secs());
+    format!("{}.{:03}Z", s.trim_end_matches('Z'), d.subsec_millis())
 }
 
 /// Now, UTC, as `2026-12-15T10:42:07Z`.

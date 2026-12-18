@@ -706,7 +706,7 @@ impl Duel {
         }
         for (owner, src, s) in self.statics() {
             if let Static::LevelChange { filter, by } = s
-                && self.matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                && self.matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
             {
                 level += by;
             }

@@ -398,7 +398,7 @@ impl Duel {
             .statics()
             .into_iter()
             .filter_map(|(owner, src, s)| match s {
-                Static::EndPhaseDestroy { filter } => Some((owner, src, filter)),
+                Static::EndPhaseDestroy { filter } => Some((owner, src, *filter)),
                 _ => None,
             })
             .collect();

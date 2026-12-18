@@ -165,7 +165,7 @@ impl Duel {
         let spent = self.sigr.fresh_change_turn[p] == Some(self.turn);
         self.statics().into_iter().any(|(owner, src, s)| match s {
             Static::FreshPositionChange { filter, unlimited } => {
-                owner == p && (unlimited || !spent) && self.matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                owner == p && (unlimited || !spent) && self.matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
             }
             _ => false,
         })

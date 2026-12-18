@@ -100,6 +100,11 @@ impl Duel {
 
     /// Perfect Adaptation, Genetic Override: whether the monster at `r`
     /// has every Type and every Attribute.
+    /// Every-Type statics are being checked (`sigf_all_traits`).
+    pub(super) fn sigf_traits_guarded(&self) -> bool {
+        self.sigf.traits_guard.get()
+    }
+
     pub(super) fn sigf_all_traits(&self, r: CardRef) -> bool {
         if self.sigf.traits_guard.get() || !self.sigf_any_sigil(|s| matches!(s, Static::AllTypesAndAttributes { .. })) {
             return false;
@@ -111,7 +116,7 @@ impl Duel {
         self.sigf.traits_guard.set(true);
         let all = self.statics().into_iter().any(|(p, src, s)| match s {
             Static::AllTypesAndAttributes { filter } => {
-                p == owner && self.matches(&CardFilter { include_self: true, ..filter }, p, r, Some(src))
+                p == owner && self.matches(&CardFilter { include_self: true, ..*filter }, p, r, Some(src))
             }
             _ => false,
         });
@@ -481,7 +486,7 @@ impl Duel {
             .into_iter()
             .filter_map(|(owner, src, s)| match s {
                 Static::SurviveDestructionOnce { filter, battle: b, effect } if owner == p && (if battle { b } else { effect }) => {
-                    Some((src, CardFilter { include_self: true, ..filter }))
+                    Some((src, CardFilter { include_self: true, ..*filter }))
                 }
                 _ => None,
             })
@@ -530,7 +535,7 @@ impl Duel {
     pub(super) fn sigf_summon_turn_attack(&self, r: CardRef) -> bool {
         self.statics().into_iter().any(|(owner, src, s)| match s {
             Static::SummonTurnAttack { filter } => {
-                owner == r.player && self.matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                owner == r.player && self.matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
             }
             _ => false,
         })
@@ -550,7 +555,7 @@ impl Duel {
             Static::UnaffectedByMonsterEffects { filter, opponent } => {
                 owner == r.player
                     && (!opponent || user != owner)
-                    && self.matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                    && self.matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
             }
             _ => false,
         })

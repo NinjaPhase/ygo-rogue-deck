@@ -82,7 +82,7 @@ impl Duel {
         }
         self.statics().into_iter().any(|(owner, src, s)| match s {
             Static::NoTributeOnceFor { filter } => {
-                owner == p && self.matches(&CardFilter { zone: Vec::new(), ..filter }, p, r, Some(src))
+                owner == p && self.matches(&CardFilter { zone: Vec::new(), ..*filter }, p, r, Some(src))
             }
             _ => false,
         })
@@ -117,7 +117,7 @@ impl Duel {
                 .copied()
                 .filter(|&r| r.player == owner && r.loc != Location::Hand && !is_field(r.loc))
                 .filter(|&r| self.card_at(r).is_some_and(|id| id != source))
-                .filter(|&r| self.matches(&CardFilter { zone: Vec::new(), ..filter.clone() }, owner, r, Some(sigil)))
+                .filter(|&r| self.matches(&CardFilter { zone: Vec::new(), ..CardFilter::clone(&filter) }, owner, r, Some(sigil)))
                 .collect();
             let [r] = ours[..] else { continue };
             let id = self.card_at(r)?;

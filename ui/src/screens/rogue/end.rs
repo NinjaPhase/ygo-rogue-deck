@@ -15,10 +15,11 @@ use crate::widgets::cy::{self, Btn};
 use crate::widgets::nav::{self, Target};
 use super::ready::portrait;
 use super::sigils::sigil_icon;
+use super::RogueState;
 
 /// The run is over: its grade, its numbers, its best card and sigils,
 /// and (lost) how it ended.
-pub(crate) fn end_screen(save: &SaveData, db: &CardDb, data: &RogueData, dirs: &Paths, cx: &mut Context<AppView>) -> Div {
+pub(crate) fn end_screen(state: &RogueState, save: &SaveData, db: &CardDb, data: &RogueData, dirs: &Paths, cx: &mut Context<AppView>) -> Div {
     let rounds = data.rounds();
     let Some(run) = &save.rogue else { return div() };
     let won = run.stage == Stage::Won;
@@ -49,7 +50,7 @@ pub(crate) fn end_screen(save: &SaveData, db: &CardDb, data: &RogueData, dirs: &
         )
         .children((!won).then(|| round_pips(run, data, rounds)))
         .child(div().mt_2().child(stat_tiles(save, run, rounds)))
-        .child(h_flex().mt_2().gap_4().children(mvp_panel(run, db, dirs)).child(sigils_panel(run, data, dirs)));
+        .child(h_flex().mt_2().gap_4().children(mvp_panel(run, db, dirs)).child(sigils_panel(run, data, dirs, &state.end_sigils)));
     let right = v_flex()
         .flex_1()
         .min_w_0()
@@ -200,8 +201,9 @@ fn mvp_panel(run: &RogueRun, db: &CardDb, dirs: &Paths) -> Option<Div> {
     })
 }
 
-/// The sigils the run ended with.
-fn sigils_panel(run: &RogueRun, data: &RogueData, dirs: &Paths) -> Div {
+/// The sigils the run ended with; past two rows they scroll (the right
+/// stick or the wheel).
+fn sigils_panel(run: &RogueRun, data: &RogueData, dirs: &Paths, scroll: &ScrollHandle) -> Div {
     let owned: Vec<&SigilDef> = run.held(data).collect();
     cy::panel(v_flex())
         .w(px(326.0))
@@ -220,9 +222,16 @@ fn sigils_panel(run: &RogueRun, data: &RogueData, dirs: &Paths) -> Div {
                 .child(div().px_2().bg(theme::cya(0.15)).font_family(theme::DISPLAY).text_xs().child(owned.len().to_string())),
         )
         .child(if owned.is_empty() {
-            div().text_sm().text_color(theme::muted()).child("No sigils this run.")
+            div().text_sm().text_color(theme::muted()).child("No sigils this run.").into_any_element()
         } else {
-            h_flex().gap_2().flex_wrap().children(owned.iter().map(|s| sigil_icon(&dirs.sigils, s, 40.0)))
+            div()
+                .id("end-sigils")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .track_scroll(scroll)
+                .child(h_flex().gap_2().flex_wrap().children(owned.iter().map(|s| sigil_icon(&dirs.sigils, s, 40.0))))
+                .into_any_element()
         })
 }
 

@@ -46,9 +46,8 @@ impl Duel {
     // ------------------------------------------------------------- statics
 
     /// Statics as printed, with `While` statics opened up while their
-    /// conditions hold.
-    pub(super) fn ast_expand(&self, p: PlayerId, r: CardRef, statics: &[Static]) -> Vec<(PlayerId, CardRef, Static)> {
-        let mut out = Vec::new();
+    /// conditions hold, added to `out`.
+    pub(super) fn ast_expand_into(&self, p: PlayerId, r: CardRef, statics: &[Static], out: &mut Vec<(PlayerId, CardRef, Static)>) {
         for s in statics {
             match s {
                 Static::While { cond, statics } => {
@@ -62,13 +61,12 @@ impl Duel {
                     let holds = cond.iter().all(|c| self.condition_holds(c, p, Some(r), None, &[]));
                     self.checking_while.set(false);
                     if holds {
-                        out.extend(self.ast_expand(p, r, statics));
+                        self.ast_expand_into(p, r, statics, out);
                     }
                 }
                 s => out.push((p, r, s.clone())),
             }
         }
-        out
     }
 
     /// ATK/DEF changes of AST cards: LP-difference gains, Equip bonuses and
@@ -452,7 +450,7 @@ impl Duel {
             .filter_map(|z| {
                 let r = CardRef::monster(p, z);
                 self.own_statics(r).into_iter().find_map(|s| match s {
-                    Static::DoubleTribute { filter } => Some((z, filter)),
+                    Static::DoubleTribute { filter } => Some((z, *filter)),
                     _ => None,
                 })
             })

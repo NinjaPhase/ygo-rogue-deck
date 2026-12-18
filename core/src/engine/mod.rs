@@ -141,6 +141,8 @@ pub struct Duel {
     finding_stand_ins: std::cell::Cell<bool>,
     /// A `While` static's condition is being checked (`ast_expand`).
     checking_while: std::cell::Cell<bool>,
+    /// Statics kept while the duel can't change (`Duel::steady`).
+    statics_cache: statics::StaticsCache,
     /// The chain stopped resolving at its last link until this player
     /// calls that link's coin toss.
     calling: Option<PlayerId>,
@@ -401,6 +403,7 @@ impl Duel {
             spared: Vec::new(),
             finding_stand_ins: std::cell::Cell::new(false),
             checking_while: std::cell::Cell::new(false),
+            statics_cache: Default::default(),
             calling: None,
             declaring: None,
             negations: Vec::new(),

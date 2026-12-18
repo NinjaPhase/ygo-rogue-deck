@@ -345,7 +345,7 @@ impl Duel {
                 Static::BattleBoost { half_foe_atk: true, equipped: true, .. } if !attacking => None,
                 Static::BattleBoost { vs, atk, equipped: true, half_foe_atk, .. } if self.field_card(src).and_then(|f| f.equipped_to) == Some(r) => {
                     let half = if half_foe_atk { self.atk(foe) / 2 } else { 0 };
-                    self.matches(&CardFilter { include_self: true, ..vs }, owner, foe, Some(src)).then_some(atk + half)
+                    self.matches(&CardFilter { include_self: true, ..*vs }, owner, foe, Some(src)).then_some(atk + half)
                 }
                 _ => None,
             })
@@ -359,7 +359,7 @@ impl Duel {
             Static::Piercing { equipped: true } => self.field_card(src).and_then(|f| f.equipped_to) == Some(r),
             Static::PiercingFor { filter } => {
                 let owner = src.player;
-                self.matches(&CardFilter { include_self: true, ..filter }, owner, r, Some(src))
+                self.matches(&CardFilter { include_self: true, ..*filter }, owner, r, Some(src))
             }
             _ => false,
         }) || self.ioc_piercing(r)

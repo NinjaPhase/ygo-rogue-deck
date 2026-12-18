@@ -3033,10 +3033,10 @@ pub enum Static {
         #[serde(default)]
         controller: Controller,
         #[serde(default)]
-        filter: Option<CardFilter>,
+        filter: Option<Box<CardFilter>>,
     },
     /// Monsters matching the filter can't change their battle positions.
-    NoPositionChange { filter: CardFilter },
+    NoPositionChange { filter: Box<CardFilter> },
     /// This monster (with `equipped`: the monster this card equips)
     /// inflicts piercing battle damage.
     Piercing {
@@ -3047,19 +3047,19 @@ pub enum Static {
     /// with `needs`, only while it matches a card (Tyrant Dragon).
     ExtraAttack {
         #[serde(default)]
-        needs: Option<CardFilter>,
+        needs: Option<Box<CardFilter>>,
     },
     /// This monster can't be targeted for attacks while a card matches
     /// `needs` (its controller can still be attacked directly).
     CannotBeAttacked {
         #[serde(default)]
-        needs: Option<CardFilter>,
+        needs: Option<Box<CardFilter>>,
     },
     /// This monster is unaffected by Spell effects while a card matches
     /// `needs`.
     UnaffectedBySpells {
         #[serde(default)]
-        needs: Option<CardFilter>,
+        needs: Option<Box<CardFilter>>,
     },
     /// Equip Cards equipped to this monster are destroyed.
     DestroyEquips,
@@ -3067,7 +3067,7 @@ pub enum Static {
     /// (`declared_race`: the declared one).
     SetRace {
         #[serde(default)]
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         #[serde(default)]
         race: Option<String>,
         #[serde(default)]
@@ -3076,7 +3076,7 @@ pub enum Static {
     /// Spell/Trap Cards matching the filter have their effects negated on
     /// the field (and, with `no_activate`, can't be activated).
     Negate {
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         #[serde(default)]
         no_activate: bool,
     },
@@ -3101,7 +3101,7 @@ pub enum Static {
     },
     /// Monsters matching the filter Normal or Flip Summoned this turn are
     /// destroyed in the End Phase.
-    EndPhaseDestroy { filter: CardFilter },
+    EndPhaseDestroy { filter: Box<CardFilter> },
     /// The opponent's monsters that attack have their ATK halved while
     /// this card stays face-up.
     HalveAttackers,
@@ -3117,7 +3117,7 @@ pub enum Static {
     BindsMonster,
     /// Face-up monsters matching the filter go to `to` position and can't
     /// change it.
-    LockPosition { filter: CardFilter, to: BattlePosition },
+    LockPosition { filter: Box<CardFilter>, to: BattlePosition },
     /// Face-up monsters matching `filter` (or only this card, with
     /// `this`) gain ATK/DEF: once, or for each card matching `per`; only
     /// while a card matches `needs`; plus `grows` more for each Standby
@@ -3125,7 +3125,7 @@ pub enum Static {
     /// card has been flipped face-up.
     Boost {
         #[serde(default)]
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         #[serde(default)]
         this: bool,
         #[serde(default)]
@@ -3133,9 +3133,9 @@ pub enum Static {
         #[serde(default)]
         def: i32,
         #[serde(default)]
-        per: Option<CardFilter>,
+        per: Option<Box<CardFilter>>,
         #[serde(default)]
-        needs: Option<CardFilter>,
+        needs: Option<Box<CardFilter>>,
         #[serde(default)]
         grows: i32,
         #[serde(default)]
@@ -3153,7 +3153,7 @@ pub enum Static {
     /// This monster can attack directly.
     DirectAttack,
     /// Monsters matching the filter can attack directly (Reckless Spear).
-    DirectAttackFor { filter: CardFilter },
+    DirectAttackFor { filter: Box<CardFilter> },
     /// Its controller takes `pct`% of all damage, battle and effect,
     /// rounded down (Hollow Chalice: 150).
     DamageTakenPct { pct: u32 },
@@ -3183,14 +3183,14 @@ pub enum Static {
     /// effect deals the opponent half its ATK (Anime Rule #2).
     EffectKillBurn,
     /// Monsters matching the filter can't attack directly (Anime Rule #2).
-    NoDirectAttackFor { filter: CardFilter },
+    NoDirectAttackFor { filter: Box<CardFilter> },
     /// Each time its controller gains LP, their face-up monsters gain ATK
     /// and DEF equal to half; each time they lose LP (damage or a cost),
     /// they lose half (Heartstrings).
     Heartstrings,
     /// The monsters matching the filter have these statics as their own
     /// (Rogue sigils: Barbarian's Rage's MustAttack).
-    Grant { filter: CardFilter, statics: Vec<Static> },
+    Grant { filter: Box<CardFilter>, statics: Vec<Static> },
     /// This monster can make 1 more attack each Battle Phase than it
     /// otherwise could (Berserker's Pact, granted).
     BonusAttack,
@@ -3261,21 +3261,21 @@ pub enum Static {
         /// when it attacks a monster matching this, seen from this card's
         /// controller (Canyon).
         #[serde(default)]
-        defender: Option<CardFilter>,
+        defender: Option<Box<CardFilter>>,
     },
     /// A player takes no battle damage from battles involving a monster
     /// they control that matches the filter (The Sanctuary in the Sky; no
     /// filter: this monster, Dark Flare Knight).
     NoBattleDamageWith {
         #[serde(default)]
-        filter: Option<CardFilter>,
+        filter: Option<Box<CardFilter>>,
     },
     /// Monsters that battled this one while it was in face-up Attack
     /// Position can't attack or change position while it stays so.
     PinsBattled,
     /// When this monster attacks one matching `vs`, that monster is
     /// destroyed before damage calculation (Disc Fighter).
-    DestroyBeforeDamage { vs: CardFilter },
+    DestroyBeforeDamage { vs: Box<CardFilter> },
     /// These players can't draw except in the Draw Phase (Protector of the
     /// Sanctuary).
     NoDrawOutsideDrawPhase { controller: Controller },
@@ -3298,7 +3298,7 @@ pub enum Static {
     LockFlipped,
     /// This monster counts as 2 Tributes for the Tribute Summon of a
     /// monster matching the filter (Double Coston).
-    DoubleTribute { filter: CardFilter },
+    DoubleTribute { filter: Box<CardFilter> },
     /// This monster's controller pays LP to attack with it.
     AttackCost {
         #[serde(default)]
@@ -3316,7 +3316,7 @@ pub enum Static {
     /// When this monster attacks one matching `vs`, it gains ATK for the
     /// damage calculation.
     BattleBoost {
-        vs: CardFilter,
+        vs: Box<CardFilter>,
         atk: i32,
         /// Also while it is attacked (damage calculation only).
         #[serde(default)]
@@ -3342,7 +3342,7 @@ pub enum Static {
     /// `only`).
     EquippedNoAttack {
         #[serde(default)]
-        only: Option<CardFilter>,
+        only: Option<Box<CardFilter>>,
     },
     /// The opponent's monsters can only attack the monster this card is
     /// equipped to.
@@ -3364,7 +3364,7 @@ pub enum Static {
     /// Its controller takes no battle damage from the opponent's attacks.
     NoBattleDamage,
     /// This card is destroyed while no card matches the filter.
-    NeedsCard { filter: CardFilter },
+    NeedsCard { filter: Box<CardFilter> },
     /// This monster can't attack directly.
     NoDirectAttack,
     /// When the opponent resolves a card effect that targets a monster
@@ -3374,7 +3374,7 @@ pub enum Static {
     TargetDieNegate {
         rolls: Vec<u8>,
         #[serde(default)]
-        filter: Option<CardFilter>,
+        filter: Option<Box<CardFilter>>,
     },
     /// Effects of Spell/Trap Cards (`spells_only`: Spells) that target this
     /// face-up monster (`equipped`: the monster this card is equipped to)
@@ -3416,11 +3416,11 @@ pub enum Static {
     /// that don't target it).
     Indestructible {
         #[serde(default)]
-        filter: Option<CardFilter>,
+        filter: Option<Box<CardFilter>>,
         #[serde(default)]
         battle: bool,
         #[serde(default)]
-        vs: Option<CardFilter>,
+        vs: Option<Box<CardFilter>>,
         #[serde(default)]
         same_atk: bool,
         #[serde(default)]
@@ -3445,7 +3445,7 @@ pub enum Static {
     /// on the field (Element Valkyrie with a WATER monster). Checked only
     /// when control would switch: a `While` would be read on every look at
     /// the statics.
-    NoControlChangeWhile { needs: CardFilter },
+    NoControlChangeWhile { needs: Box<CardFilter> },
     /// The effects of all face-up monsters on the field are negated (Skill
     /// Drain).
     NegateMonsterEffects,
@@ -3456,7 +3456,7 @@ pub enum Static {
     /// effects (Non-Spellcasting Area); with `opponent`, only by the
     /// opponent's (Dust Barrier).
     SpellImmune {
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         #[serde(default)]
         opponent: bool,
     },
@@ -3480,7 +3480,7 @@ pub enum Static {
     NegateFlipEffects,
     /// A monster matching the filter that is Flip Summoned is destroyed at
     /// once, before its effects could activate (Goblin Fan).
-    DestroyFlipSummoned { filter: CardFilter },
+    DestroyFlipSummoned { filter: Box<CardFilter> },
     /// Equip Cards' effects are negated.
     NegateEquips,
     /// Only 1 monster can attack each Battle Phase.
@@ -3527,7 +3527,7 @@ pub enum Static {
     /// the opponent). With `spell_trap`, only Spell/Trap effects can't
     /// (Rogue sigil Invincible).
     NoTarget {
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         #[serde(default)]
         by: Controller,
         #[serde(default)]
@@ -3543,25 +3543,25 @@ pub enum Static {
     /// Amphibious Bugroth MK-3, Rocket Jumper).
     DirectAttackWhile {
         #[serde(default)]
-        needs: Option<CardFilter>,
+        needs: Option<Box<CardFilter>>,
         #[serde(default)]
         unless: Vec<CardFilter>,
     },
     /// The opponent can't attack monsters matching the filter (Prickle
     /// Fairy: face-up Insects, itself included with `include_self`; Vilepawn
     /// Archfiend: the other Archfiends).
-    Unattackable { filter: CardFilter },
+    Unattackable { filter: Box<CardFilter> },
     /// Monsters matching the filter inflict piercing battle damage (Enraged
     /// Battle Ox).
-    PiercingFor { filter: CardFilter },
+    PiercingFor { filter: Box<CardFilter> },
     /// Neither player can conduct their Battle Phase while no card matches
     /// `needs` (D.D. Borderline: a Spell in your GY).
-    NoBattlePhaseUnless { needs: CardFilter },
+    NoBattlePhaseUnless { needs: Box<CardFilter> },
     /// Face-up monsters matching the filter become this Attribute
     /// (`declared_attribute`: the declared one; DNA Transplant).
     SetAttribute {
         #[serde(default)]
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         #[serde(default)]
         attribute: Option<String>,
         #[serde(default)]
@@ -3576,7 +3576,7 @@ pub enum Static {
     FieldLimit { max: usize },
     /// `controller`'s cards matching the filter can't be activated (Invader
     /// of Darkness: the opponent's Quick-Play Spells).
-    CantActivate { controller: Controller, filter: CardFilter },
+    CantActivate { controller: Controller, filter: Box<CardFilter> },
     /// This card can hold Spell Counters (at most `max`); with
     /// `from_spells`, it gets one each time a Spell Card's activation
     /// resolves; with `destroy_at_zero`, it is destroyed when its last one
@@ -3638,7 +3638,7 @@ pub enum Static {
     CountsStandbys,
     /// This monster's original ATK/DEF become these while no card matches
     /// the filter (Arsenal Bug without another Insect).
-    StatsWithout { atk: i32, def: i32, filter: CardFilter },
+    StatsWithout { atk: i32, def: i32, filter: Box<CardFilter> },
     /// While no Field Spell is face-up, the field counts as this Field Spell
     /// for cards that look for it, without its own effects (Maiden of the
     /// Aqua: "Umi").
@@ -3707,7 +3707,7 @@ pub enum Static {
         /// The monsters it shields, seen from its controller, instead of
         /// itself (Frontier Wiseman: the Warriors they control).
         #[serde(default)]
-        protects: Option<CardFilter>,
+        protects: Option<Box<CardFilter>>,
         /// Only the opponent's effects (Silent Swordsman LV3).
         #[serde(default)]
         opponent: bool,
@@ -3721,11 +3721,11 @@ pub enum Static {
     /// Obedient Fiend).
     NegateBattleKills {
         #[serde(default)]
-        killer: Option<CardFilter>,
+        killer: Option<Box<CardFilter>>,
         #[serde(default)]
-        victim: Option<CardFilter>,
+        victim: Option<Box<CardFilter>>,
         #[serde(default)]
-        needs: Option<CardFilter>,
+        needs: Option<Box<CardFilter>>,
     },
     /// Monsters this card destroys by battle are banished (Lesser Fiend,
     /// D.D. Crazy Beast).
@@ -3741,7 +3741,7 @@ pub enum Static {
     /// With `unless`: while nothing matches (Archfiend General without
     /// Pandemonium).
     DestroyedIf {
-        needs: CardFilter,
+        needs: Box<CardFilter>,
         #[serde(default)]
         unless: bool,
     },
@@ -3764,14 +3764,14 @@ pub enum Static {
     TreatedAs { id: CardId },
     /// The Levels of monsters matching the filter in the hand and on the
     /// field change by `by` (A Legendary Ocean).
-    LevelChange { filter: CardFilter, by: i32 },
+    LevelChange { filter: Box<CardFilter>, by: i32 },
     /// The opponent can't attack monsters matching the filter (other than
     /// this card: Marauding Captain, Amazoness Tiger). They still stop
     /// direct attacks.
-    ProtectFromAttack { filter: CardFilter },
+    ProtectFromAttack { filter: Box<CardFilter> },
     /// Read from the card in the hand: it can't be Normal Summoned while
     /// `needs` matches a card (Cave Dragon).
-    NoNormalSummonIf { needs: CardFilter },
+    NoNormalSummonIf { needs: Box<CardFilter> },
     /// Spirit monsters don't return to the hand (Spiritual Energy Settle
     /// Machine).
     SpiritsStay,
@@ -3833,11 +3833,11 @@ pub enum Static {
     TributesRequired {
         count: usize,
         #[serde(default)]
-        filter: Option<CardFilter>,
+        filter: Option<Box<CardFilter>>,
     },
     /// Its original ATK and DEF are each `each` for every card matching
     /// `per` (The Wicked Eraser).
-    StatsPer { per: CardFilter, each: i32 },
+    StatsPer { per: Box<CardFilter>, each: i32 },
     /// Its original ATK and DEF are each `by` more than the highest ATK
     /// among the other face-up monsters, except those with this static
     /// (The Wicked Avatar).
@@ -3890,18 +3890,18 @@ pub enum Static {
     SurviveAt { lp: i32 },
     /// Monsters matching `filter` gain again whatever raises their ATK/DEF,
     /// once per copy (Rogue sigil Token Resonance).
-    DoubleGains { filter: CardFilter },
+    DoubleGains { filter: Box<CardFilter> },
     /// What face-up Field Spells its controller controls add to a monster's
     /// ATK/DEF (either side's monster) is added again, once per copy;
     /// losses aren't (Rogue sigil Field Amplifier).
     DoubleFieldGains,
     /// The ATK/DEF of monsters matching `filter` can't be lowered (Rogue
     /// sigil Almighty).
-    NoStatLoss { filter: CardFilter },
+    NoStatLoss { filter: Box<CardFilter> },
     /// What lowers the ATK/DEF of monsters matching `filter` is halved
     /// (rounded in their favour), however many copies there are (Rogue
     /// sigil Stand Tall).
-    HalveStatLoss { filter: CardFilter },
+    HalveStatLoss { filter: Box<CardFilter> },
     /// The original ATK and DEF of every monster on the field are switched,
     /// however many copies there are (Rogue sigil Sword and Shield).
     SwapBaseStats,
@@ -3966,7 +3966,7 @@ pub enum Static {
     /// Monsters matching `filter` are also treated as each Type a face-up
     /// Field Spell raises the ATK/DEF of, for that boost (Rogue sigil Cold
     /// Blood).
-    FieldSpellTypes { filter: CardFilter },
+    FieldSpellTypes { filter: Box<CardFilter> },
     /// Battle damage the opponent of its controller takes is `percent` per
     /// cent (rounded down); with `with`, only from battles involving a
     /// monster its controller controls that matches (Rogue sigils Battle
@@ -3974,7 +3974,7 @@ pub enum Static {
     ScaleOpponentBattleDamage {
         percent: i32,
         #[serde(default)]
-        with: Option<CardFilter>,
+        with: Option<Box<CardFilter>>,
     },
     /// Effect damage its controller's cards and effects inflict on the
     /// opponent is `percent` per cent (rounded down; Rogue sigil Burn
@@ -4001,7 +4001,7 @@ pub enum Static {
     },
     /// Monsters matching the filter (seen from its controller) can't change
     /// control (Rogue sigil Loyalty: the monsters they control and own).
-    NoControlChangeFor { filter: CardFilter },
+    NoControlChangeFor { filter: Box<CardFilter> },
     /// Once per Duel (once per turn with `per_turn`), when the opponent's
     /// card or effect (of any kind) that targets a monster matching
     /// `protects` (seen from its controller) resolves, it is negated, with
@@ -4009,7 +4009,7 @@ pub enum Static {
     /// protects gain `atk` ATK (Rogue sigils Boss Monster, Overwhelming
     /// Power).
     NegateTargetingOnce {
-        protects: CardFilter,
+        protects: Box<CardFilter>,
         #[serde(default)]
         destroy: bool,
         #[serde(default)]
@@ -4020,32 +4020,32 @@ pub enum Static {
     /// When its controller pays LP for a card matching the filter (an
     /// effect's cost or an attack's), they gain `percent` per cent of it
     /// back, rounded down (Rogue sigil Demonic Pact).
-    RefundLpCost { filter: CardFilter, percent: i32 },
+    RefundLpCost { filter: Box<CardFilter>, percent: i32 },
     /// Once per turn, after its controller tosses a coin or rolls a die
     /// for an effect, they may toss or roll again; the new result counts
     /// (Rogue sigil Let's Go Gambling).
     RetryToss,
     /// Monsters its controller controls matching `filter` can make a second
     /// attack during each Battle Phase (Rogue sigil Pure Chaos).
-    ExtraAttackFor { filter: CardFilter },
+    ExtraAttackFor { filter: Box<CardFilter> },
     /// Once per turn, after its controller's Normal Summon or Set, they can
     /// Normal Summon 1 monster matching `filter` (not Set it; EDOPro's
     /// EFFECT_EXTRA_SUMMON_COUNT: Rogue sigil Pure Chaos).
-    ExtraNormalSummonOf { filter: CardFilter },
+    ExtraNormalSummonOf { filter: Box<CardFilter> },
     /// Once per turn, its controller can Normal Summon (not Set) 1 monster
     /// matching `filter` without Tributing (Rogue sigil Court Audience).
-    NoTributeOnceFor { filter: CardFilter },
+    NoTributeOnceFor { filter: Box<CardFilter> },
     /// Once per turn, when the effect of a monster matching `source` would
     /// add 1 monster matching `filter` (not itself) to its controller's
     /// hand, it is Special Summoned in face-up Attack Position instead, if
     /// it can be (Rogue sigil Gadget Call).
-    SummonInsteadOfAdd { source: CardFilter, filter: CardFilter },
+    SummonInsteadOfAdd { source: Box<CardFilter>, filter: Box<CardFilter> },
     /// Once per turn, the first time 1 or more of its controller's monsters
     /// matching the filter would be destroyed (by battle with `battle`, by
     /// card effects with `effect`), they are not destroyed (Rogue sigils
     /// Gaia Plate, Harpie Lady Sisters' Nest).
     SurviveDestructionOnce {
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         #[serde(default)]
         battle: bool,
         #[serde(default)]
@@ -4054,31 +4054,31 @@ pub enum Static {
     /// Its controller's monsters matching the filter can attack the turn
     /// they are Special Summoned, whatever their own rules say (Rogue sigil
     /// Toon Kingdom).
-    SummonTurnAttack { filter: CardFilter },
+    SummonTurnAttack { filter: Box<CardFilter> },
     /// Face-up monsters matching the filter are unaffected by monster
     /// effects; with `opponent`, only by the opponent's (Rogue sigil Level
     /// Up Chain).
     UnaffectedByMonsterEffects {
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         #[serde(default)]
         opponent: bool,
     },
     /// Monsters matching the filter (in the hand or on the field) are this
     /// Level, while `needs` matches a card (Rogue sigil Shadow of Anubis).
     LevelBecomes {
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         level: u8,
         #[serde(default)]
-        needs: Option<CardFilter>,
+        needs: Option<Box<CardFilter>>,
     },
     /// Face-up monsters matching the filter are unaffected by Spell and
     /// Trap Cards other than `except`, while `needs` matches a card (Rogue
     /// sigil Blessing of Mars). Lasting changes from cards whose name isn't
     /// known (an Equip Spell's ATK) don't reach them either.
     UnaffectedBySpellTraps {
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         #[serde(default)]
-        needs: Option<CardFilter>,
+        needs: Option<Box<CardFilter>>,
         #[serde(default)]
         except: Vec<CardId>,
         /// Only the opponent's Spells and Traps (Agents of Heaven).
@@ -4088,7 +4088,7 @@ pub enum Static {
     /// When a monster matching the filter attacks an opponent's monster,
     /// that monster's ATK becomes 0 at the start of the Damage Step, until
     /// the end of the turn (Rogue sigil Jin Trio).
-    ZeroTargetAtk { filter: CardFilter },
+    ZeroTargetAtk { filter: Box<CardFilter> },
     /// Its controller's monsters of Level `level_min` or higher need `by`
     /// fewer Tributes for a Tribute Summon or Set (Rogue sigil Tribute
     /// Free).
@@ -4107,7 +4107,7 @@ pub enum Static {
     /// resolve, wherever the card is (with `negate` for the ones on the
     /// field: Rogue sigils Traps No More, Spells No More). Sigils' own
     /// effects aren't.
-    NegateActivated { filter: CardFilter },
+    NegateActivated { filter: Box<CardFilter> },
     /// Once per Duel, the opponent's first activation of a card or effect
     /// that can be negated is negated (a Spell/Trap Card's goes to the GY;
     /// Rogue sigil Solemn Relic).
@@ -4132,7 +4132,7 @@ pub enum Static {
     /// the turn it was Summoned or Set (Rogue sigil Restless Stone); with
     /// `unlimited`, every one of them can (Living Monolith).
     FreshPositionChange {
-        filter: CardFilter,
+        filter: Box<CardFilter>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         unlimited: bool,
     },
@@ -4153,7 +4153,7 @@ pub enum Static {
     /// Its controller's monsters matching the filter, wherever they are,
     /// have every Type and every Attribute, Divine-Beast and DIVINE
     /// included (Rogue sigils Perfect Adaptation, Genetic Override).
-    AllTypesAndAttributes { filter: CardFilter },
+    AllTypesAndAttributes { filter: Box<CardFilter> },
     /// `of`'s monsters, wherever they are (Extra Deck and banished
     /// included), become the Type and Attribute its sigil declared as the
     /// Duel started (Rogue sigils Unstable DNA: both players'; Genetic

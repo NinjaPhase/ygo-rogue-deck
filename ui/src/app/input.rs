@@ -95,7 +95,7 @@ impl AppView {
                 }
             }
             // The right stick scrolls card text (or the win modal's
-            // scorecard).
+            // scorecard, the run-over screen's sigils).
             PadEvent::Scroll(v) => {
                 nav.connected = true;
                 self.scroll_reward(v);

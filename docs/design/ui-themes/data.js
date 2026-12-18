@@ -1,6 +1,8 @@
 // Real content for the mockups: names, numbers and art the game actually uses
 // (assets/data/cards/cards.db, assets/data/rogue/*.json, assets/img/*). Paths are relative to this folder.
 window.IMG = window.IMG || '../../../assets/img';
+// Card faces: drawn by make_cards.py (the game draws them as it goes).
+window.CARDS = window.CARDS || 'cards';
 window.TEX = window.TEX || '../../../assets/textures/linkevo/Textures';
 
 window.DATA = {
