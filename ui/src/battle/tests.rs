@@ -629,3 +629,22 @@ fn a_script_select_on_the_field_is_picked_there() {
     assert!(b.duel.players[AI_SEAT].monsters[3].is_none());
     assert!(b.duel.players[AI_SEAT].monsters[1].is_some());
 }
+
+/// A FLIP effect with nothing to choose (Skelengel's draw) activates at
+/// once: no empty target selection.
+#[test]
+fn a_flip_effect_with_no_targets_just_activates() {
+    const SKELENGEL: CardId = 60694662;
+    let mut b = scripted_battle(9);
+    to_main1(&mut b);
+    bare(&mut b, &[]);
+    b.duel.players[HUMAN].monsters[0] = Some(duel_core::state::FieldCard::new(SKELENGEL, Position::FaceDownDefense, 0));
+    let hand = b.duel.players[HUMAN].hand.len();
+    b.apply(Action::FlipSummon { zone: 0 });
+    for _ in 0..10 {
+        b.tick();
+        assert!(b.selection.is_none(), "no target selection");
+    }
+    drive(&mut b, |b| b.duel.chain().is_empty() && b.duel.prompt().kind == PromptKind::Idle);
+    assert_eq!(b.duel.players[HUMAN].hand.len(), hand + 1, "drew 1");
+}

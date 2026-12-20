@@ -336,6 +336,13 @@ impl Battle {
             && !legal.contains(&Action::Pass)
         {
             self.menu = None;
+            // Nothing to choose (Skelengel's draw): it simply activates.
+            if let [a @ Action::Activate { targets, .. }] = legal.as_slice()
+                && targets.is_empty()
+            {
+                self.apply(a.clone());
+                return true;
+            }
             self.selection = Some(Selection { forced: true, ..Selection::targets(source, legal) });
             self.focus_request = self.first_option();
             self.version += 1;
