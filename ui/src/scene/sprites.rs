@@ -353,6 +353,32 @@ fn clip(x: f32, y: f32, w: f32, h: f32, depth: f32) -> [f32; 4] {
 }
 
 impl Renderer {
+    /// Start drawing faces [`Renderer::render_sprites`] will show soon, off
+    /// the main thread: `full` ones full size (`big` sprites), `small` ones
+    /// field-sized. Until a face is drawn its card shows the next best: the
+    /// smaller face, or its back. Whether faces asked for before have
+    /// arrived since the last call (a still frame would change).
+    pub fn prefetch_faces(&mut self, full: impl IntoIterator<Item = CardId>, small: impl IntoIterator<Item = CardId>) -> bool {
+        // The small ones first: they stand in until the big ones come.
+        for id in small {
+            self.textures.want_card(id);
+        }
+        for id in full {
+            self.textures.want_full(id);
+        }
+        self.textures.take_drawn(&mut self.gpu)
+    }
+
+    /// Draw faces now, on the main thread (stills made in tests).
+    #[cfg(test)]
+    pub fn preload_faces(&mut self, ids: impl IntoIterator<Item = CardId>) {
+        let ids: Vec<CardId> = ids.into_iter().collect();
+        for &id in &ids {
+            self.textures.full(id, &mut self.gpu);
+        }
+        self.textures.preload(ids, &mut self.gpu);
+    }
+
     /// Draw `sprites` onto a clear `w` x `h` pixel frame, `scale` pixels to
     /// a logical pixel.
     pub fn render_sprites(&mut self, w: usize, h: usize, scale: f32, sprites: &[Sprite]) -> Result<Canvas, String> {
@@ -379,10 +405,9 @@ impl Renderer {
                     let t = if !face_up {
                         self.textures.cover
                     } else if *big {
-                        self.textures.full(*face, &mut self.gpu)
+                        self.textures.full_soon(*face, &mut self.gpu)
                     } else {
-                        self.textures.preload([*face], &mut self.gpu);
-                        self.textures.card(*face)
+                        self.textures.card_soon(*face, &mut self.gpu)
                     };
                     let (s, c) = pose.turn.sin_cos();
                     let shown = (1.0 - hide_below).clamp(0.0, 1.0);

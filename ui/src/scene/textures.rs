@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, Sender};
 
 use duel_core::CardId;
 use gpui_kit::ImageSource;
@@ -39,13 +40,47 @@ pub struct Textures {
     full: HashMap<CardId, TexId>,
     /// Full-size faces of Tokens' other artworks (see [`Textures::full_on_field`]).
     full_arts: HashMap<(CardId, String), TexId>,
-    /// Full-size faces being drawn off the main thread (see
-    /// [`Textures::want_full`]): asked for, and where they arrive.
-    full_asked: std::collections::HashSet<CardId>,
-    full_done: (std::sync::mpsc::Sender<(CardId, Option<(RgbaImage, Vec<RgbaImage>)>)>, std::sync::mpsc::Receiver<(CardId, Option<(RgbaImage, Vec<RgbaImage>)>)>),
+    /// Faces being drawn off the main thread (see [`Textures::want_full`],
+    /// [`Textures::want_card`]): those asked for (card, full size), the
+    /// workers' queue (started on first use) and where the faces arrive.
+    asked: std::collections::HashSet<(CardId, bool)>,
+    jobs: Option<Sender<(CardId, bool)>>,
+    drawn: (Sender<Drawn>, Receiver<Drawn>),
     /// Pictures loaded by path (a sigil's icon on its face), `None` if missing.
     files: HashMap<PathBuf, Option<TexId>>,
     img_dir: PathBuf,
+}
+
+/// A face drawn off the main thread: the card, whether full size, and the
+/// face with its smaller levels (full size only), `None` if it has none.
+type Drawn = (CardId, bool, Option<(RgbaImage, Vec<RgbaImage>)>);
+
+/// Workers drawing the faces sent to the returned queue, each to `out`: a
+/// few, leaving a core for the frame.
+fn start_workers(dir: PathBuf, out: Sender<Drawn>) -> Sender<(CardId, bool)> {
+    let (tx, rx) = std::sync::mpsc::channel::<(CardId, bool)>();
+    let rx = std::sync::Arc::new(std::sync::Mutex::new(rx));
+    let n = std::thread::available_parallelism().map_or(4, |n| n.get()).saturating_sub(1).clamp(1, 6);
+    for _ in 0..n {
+        let (rx, out, dir) = (rx.clone(), out.clone(), dir.clone());
+        std::thread::spawn(move || {
+            loop {
+                let job = rx.lock().unwrap_or_else(|e| e.into_inner()).recv();
+                let Ok((id, full)) = job else { return };
+                let width = if full { crate::faces::SCREEN_W } else { CARD_TEX_WIDTH };
+                // The full size's smaller levels too: the main thread only
+                // copies them to the GPU.
+                let face = crate::faces::render(&dir, id, None, width).map(|img| {
+                    let mips = if full { super::gpu::mip_chain(&img) } else { Vec::new() };
+                    (img, mips)
+                });
+                if out.send((id, full, face)).is_err() {
+                    return;
+                }
+            }
+        });
+    }
+    tx
 }
 
 /// Load `<dir>/<stem>.png` or `.jpg`, downscaled to at most `max_w` wide.
@@ -252,8 +287,9 @@ impl Textures {
             missing: Default::default(),
             full: HashMap::new(),
             full_arts: HashMap::new(),
-            full_asked: Default::default(),
-            full_done: std::sync::mpsc::channel(),
+            asked: Default::default(),
+            jobs: None,
+            drawn: std::sync::mpsc::channel(),
             files: HashMap::new(),
             img_dir: img_dir.to_path_buf(),
         })
@@ -317,6 +353,7 @@ impl Textures {
     }
 
     /// The full-size face of a card, drawn on first use.
+    #[cfg(test)]
     pub fn full(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
         if let Some(&t) = self.full.get(&id) {
             return t;
@@ -329,46 +366,92 @@ impl Textures {
         t
     }
 
-    /// Start drawing card `id`'s full-size face off the main thread (a
-    /// face takes ~100 ms: drawn as it is shown, it froze the frame). It
-    /// arrives with [`Textures::take_full`].
-    pub fn want_full(&mut self, id: CardId) {
-        if self.full.contains_key(&id) || !self.full_asked.insert(id) {
+    /// Queue a face to be drawn off the main thread (once): a face takes
+    /// ~100 ms, and drawn as it was shown it froze the frame.
+    fn ask(&mut self, id: CardId, full: bool) {
+        if !self.asked.insert((id, full)) {
             return;
         }
-        let (dir, tx) = (self.img_dir.clone(), self.full_done.0.clone());
-        std::thread::spawn(move || {
-            // The face and its smaller levels: the main thread only copies
-            // them to the GPU.
-            let face = crate::faces::render(&dir, id, None, crate::faces::SCREEN_W).map(|img| {
-                let mips = super::gpu::mip_chain(&img);
-                (img, mips)
-            });
-            let _ = tx.send((id, face));
-        });
+        if self.jobs.is_none() {
+            self.jobs = Some(start_workers(self.img_dir.clone(), self.drawn.0.clone()));
+        }
+        if let Some(jobs) = &self.jobs {
+            let _ = jobs.send((id, full));
+        }
     }
 
-    /// Upload the full-size faces drawn since the last call.
-    pub fn take_full(&mut self, gpu: &mut Gpu) {
-        while let Ok((id, face)) = self.full_done.1.try_recv() {
-            let _s = duel_core::prof::span("scene.upload_face");
-            let t = match face {
-                Some((img, mips)) => gpu.upload_mipped(&img, &mips),
-                None => self.unknown,
-            };
-            self.full.entry(id).or_insert(t);
+    /// Start drawing card `id`'s full-size face off the main thread. It
+    /// arrives with [`Textures::take_drawn`].
+    pub fn want_full(&mut self, id: CardId) {
+        if !self.full.contains_key(&id) {
+            self.ask(id, true);
         }
+    }
+
+    /// Start drawing card `id`'s field-sized face off the main thread (a
+    /// Token's, with its other artworks, is drawn when it is first shown).
+    pub fn want_card(&mut self, id: CardId) {
+        if !self.cards.contains_key(&id) && !self.missing.contains(&id) && !crate::faces::is_token(id) {
+            self.ask(id, false);
+        }
+    }
+
+    /// Upload the faces drawn off the main thread since the last call;
+    /// whether there were any.
+    pub fn take_drawn(&mut self, gpu: &mut Gpu) -> bool {
+        let unknown = self.unknown;
+        let mut any = false;
+        while let Ok((id, full, face)) = self.drawn.1.try_recv() {
+            any = true;
+            let _s = duel_core::prof::span("scene.upload_face");
+            match (full, face) {
+                (true, Some((img, mips))) => {
+                    self.full.entry(id).or_insert_with(|| gpu.upload_mipped(&img, &mips));
+                }
+                (true, None) => {
+                    self.full.entry(id).or_insert(unknown);
+                }
+                (false, Some((img, _))) => {
+                    self.cards.entry(id).or_insert_with(|| gpu.upload(&img, Filter::Crisp));
+                }
+                (false, None) => {
+                    self.missing.insert(id);
+                }
+            }
+        }
+        any
     }
 
     /// Card `id`'s full-size face if it is ready, else (while it is drawn
-    /// off the main thread) its field-sized one: no frame waits for it.
+    /// off the main thread) its field-sized one, or the back if that isn't
+    /// drawn either: no frame waits for it.
     pub fn full_soon(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
-        self.take_full(gpu);
+        self.take_drawn(gpu);
         if let Some(&t) = self.full.get(&id) {
             return t;
         }
         self.want_full(id);
-        self.card(id)
+        self.shown_card(id)
+    }
+
+    /// Card `id`'s field-sized face if it is drawn, else the back while it
+    /// is drawn off the main thread.
+    pub fn card_soon(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
+        self.take_drawn(gpu);
+        if crate::faces::is_token(id) {
+            self.preload([id], gpu);
+        }
+        self.want_card(id);
+        self.shown_card(id)
+    }
+
+    /// The field-sized face if drawn; the back while it may still come.
+    fn shown_card(&self, id: CardId) -> TexId {
+        match self.cards.get(&id) {
+            Some(&t) => t,
+            None if self.missing.contains(&id) => self.unknown,
+            None => self.cover,
+        }
     }
 
     /// The full-size face of card `id` as it is on the field: a Token with
@@ -440,8 +523,9 @@ impl Textures {
             missing: Default::default(),
             full: HashMap::new(),
             full_arts: HashMap::new(),
-            full_asked: Default::default(),
-            full_done: std::sync::mpsc::channel(),
+            asked: Default::default(),
+            jobs: None,
+            drawn: std::sync::mpsc::channel(),
             files: HashMap::new(),
             img_dir: PathBuf::new(),
         }

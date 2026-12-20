@@ -219,6 +219,9 @@ pub struct Roulette {
     pub reels: Vec<Reel>,
     /// The cards it was made for.
     made_for: Vec<CardId>,
+    /// What the reels run through (the beaten Deck): their faces are drawn
+    /// as the roulette opens, not as each card first spins past.
+    source: Vec<CardId>,
     /// Seconds, at the animation speed.
     clock: f32,
     last: Option<Instant>,
@@ -238,6 +241,7 @@ impl Roulette {
         Self {
             reels: spoils.cards.iter().map(|&c| Reel::new(c, db)).collect(),
             made_for: spoils.cards.clone(),
+            source: spoils.source.clone(),
             clock: 0.0,
             last: None,
             ultra: None,
@@ -509,7 +513,9 @@ fn sprites(ro: &Roulette, area: (f32, f32)) -> Vec<Sprite> {
             out.push(Sprite::Card {
                 pose,
                 face: face.unwrap_or(r.card),
-                big: lay.cw > 150.0,
+                // Full size only for the prize, where it stops: the rest go
+                // by too fast to tell.
+                big: lay.cw > 150.0 && k == r.win,
                 tint: [b, b, b, rc.alpha],
                 blend: Blend::Normal,
                 hide_below: 0.0,
@@ -528,7 +534,12 @@ fn sprites(ro: &Roulette, area: (f32, f32)) -> Vec<Sprite> {
 
 /// Draw the 3D layer (3D mode), when something on it has moved.
 pub(crate) fn draw_layer(ro: &mut Roulette, renderer: &mut crate::scene::Renderer, area: (f32, f32), window: &mut Window) {
-    if ro.frame.is_some() && !ro.moving() && ro.frame_area == area {
+    // Every face it may show, drawn off the main thread from the start.
+    let big = Lay::of(ro.reels.len(), RouletteMode::ThreeD).cw > 150.0;
+    let prizes: Vec<CardId> = ro.reels.iter().map(|r| r.card).collect();
+    let small = prizes.iter().chain(&ro.source).chain(ro.reels.iter().flat_map(|r| r.seq.iter().flatten())).copied();
+    let arrived = renderer.prefetch_faces(prizes.iter().copied().filter(|_| big), small);
+    if ro.frame.is_some() && !ro.moving() && ro.frame_area == area && !arrived {
         return;
     }
     // The area is in design pixels.
@@ -537,6 +548,7 @@ pub(crate) fn draw_layer(ro: &mut Roulette, renderer: &mut crate::scene::Rendere
     if pw == 0 || ph == 0 {
         return;
     }
+    let _s = duel_core::prof::span("spoils.render_3d");
     match renderer.render_sprites(pw, ph, scale, &sprites(ro, area)) {
         Ok(canvas) => {
             let Some(buf) = image::RgbaImage::from_raw(canvas.w as u32, canvas.h as u32, canvas.px) else { return };
@@ -570,6 +582,7 @@ pub(crate) fn on_screen(this: &AppView) -> bool {
 /// Each frame: keep the roulette in step with the run's spoils, move its
 /// reels, play what they cue and draw the 3D layer.
 pub(crate) fn tick(this: &mut AppView, window: &mut Window) {
+    let _s = duel_core::prof::span("spoils.tick");
     let on = on_screen(this);
     let mode = this.settings.roulette;
     let Some(db) = this.db.clone() else { return };
@@ -731,6 +744,12 @@ pub(crate) fn spoils_screen(state: &RogueState, save: &SaveData, db: &CardDb, di
     let area = crate::screens::pack_open::area(window);
     let (ox, oy) = origin(area);
     let (sx, sy) = ro.shake();
+    if mode != RouletteMode::ThreeD {
+        // The faces the reels run through, loading before they spin.
+        for &id in ro.reels.iter().map(|r| &r.card).chain(&ro.source) {
+            crate::faces::prefetch(&dirs.img, id, window, cx);
+        }
+    }
     let v = View { ro, save, db, img: dirs.img.clone(), cover: dirs.cover(), mode, lay: Lay::of(ro.reels.len(), mode) };
     let n = ro.reels.len();
 

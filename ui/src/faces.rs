@@ -78,9 +78,14 @@ pub fn available(id: CardId) -> bool {
 }
 
 /// A Token's other artworks in `art_dir` (`<id>_<art>.jpg`: the Sheep
+/// Whether card `id` is a Token (whose faces include its other artworks).
+pub fn is_token(id: CardId) -> bool {
+    faces().and_then(|f| f.card(id)).is_some_and(CardData::is_token)
+}
+
 /// Tokens' colours, ...), by name; none for other cards.
 pub fn token_arts(art_dir: &Path, id: CardId) -> Vec<String> {
-    if !faces().and_then(|f| f.card(id)).is_some_and(CardData::is_token) {
+    if !is_token(id) {
         return Vec::new();
     }
     let prefix = format!("{id}_");
@@ -176,6 +181,15 @@ impl Asset for FaceAsset {
             Ok(Arc::new(RenderImage::new(vec![image::Frame::new(face)])))
         });
         async move { task.await }
+    }
+}
+
+/// Start loading card `id`'s face as [`source`] shows it, before it is
+/// shown (each is drawn on the background executor, ~100 ms).
+pub fn prefetch(art_dir: &Path, id: CardId, window: &mut Window, cx: &mut App) {
+    if available(id) {
+        let key = FaceKey { dir: art_dir.to_path_buf(), id, art: None };
+        let _ = window.use_asset::<FaceAsset>(&key, cx);
     }
 }
 

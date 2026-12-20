@@ -930,6 +930,7 @@ mod tests {
             v
         };
         let save = |name: &str, o: &Opening, r: &mut Renderer, now: Instant| {
+            r.preload_faces(o.packs.iter().flatten().map(|c| c.id));
             let c = r.render_sprites(w as usize, h as usize, 1.0, &o.sprites((w, h), now)).unwrap();
             // Over the backdrop's colour, as gpui would show it.
             let img = image::RgbaImage::from_fn(c.w as u32, c.h as u32, |x, y| {
