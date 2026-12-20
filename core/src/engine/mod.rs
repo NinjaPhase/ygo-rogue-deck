@@ -106,6 +106,18 @@ pub struct Duel {
     /// Cards destroyed instead of Traps by the link they answered (Fake
     /// Trap), till the chain is resolved.
     decoys: Vec<Decoy>,
+    /// The effects used this turn that can be once a turn (`limit:
+    /// once_per_turn`): their player, card name and effect.
+    used_this_turn: Vec<(PlayerId, String, u16)>,
+    /// Card names a player can't activate (cards or effects) for the rest
+    /// of the turn (Sangan's search).
+    name_locks: Vec<(PlayerId, String)>,
+    /// Triggers of monsters Tributed for the summon under way (Sangan):
+    /// they start once it succeeds (or is negated), in its window.
+    summon_triggers: Vec<Todo>,
+    /// Monsters taken off the field, not yet put anywhere: one put in the
+    /// GY next is "sent from the field to the GY" (Sangan).
+    leaving_field: Vec<CardId>,
 }
 
 impl Duel {
@@ -151,6 +163,10 @@ impl Duel {
             effect_player: None,
             building: false,
             decoys: Vec::new(),
+            used_this_turn: Vec::new(),
+            name_locks: Vec::new(),
+            summon_triggers: Vec::new(),
+            leaving_field: Vec::new(),
         };
         for p in 0..2 {
             duel.players[p].extra = duel.cfg.extra[p].clone();
@@ -224,9 +240,9 @@ impl Duel {
     /// it) answers.
     pub fn answering_summon(&self) -> Option<CardRef> {
         match self.window.map(|w| w.cause)? {
-            WindowCause::Summon(r) => Some(r),
+            WindowCause::Summon(r) | WindowCause::WouldSummon(r) => Some(r),
             WindowCause::Chain => match self.chain_cause {
-                Some(WindowCause::Summon(r)) => Some(r),
+                Some(WindowCause::Summon(r) | WindowCause::WouldSummon(r)) => Some(r),
                 _ => None,
             },
             _ => None,
@@ -366,6 +382,12 @@ impl Duel {
     /// an activation.
     pub fn is_summon_procedure(&self, source: CardRef) -> bool {
         self.card_at(source).and_then(|id| self.usable_effect(source, id)).is_some_and(|(_, e)| e.trigger == Trigger::Procedure)
+    }
+
+    /// What "a card with that name" compares: the card's name (a card
+    /// with several ids, alternate art, is one).
+    pub(super) fn name_key(&self, id: CardId) -> String {
+        self.card(id).map_or_else(|| id.to_string(), |c| c.name.clone())
     }
 
     /// The player who owns the card at `r` (its controller, unless it was

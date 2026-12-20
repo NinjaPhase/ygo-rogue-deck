@@ -14,7 +14,14 @@ impl Duel {
         let Some((effect, eff)) = self.usable_effect(source, id) else { return };
         let trigger = eff.trigger;
         let once = eff.once_while_face_up;
+        let once_per_turn = eff.once_per_turn;
+        // The card it answers: the summoned monster, the card activated.
+        let answered = self.fits(eff, me, self.window.map(|w| w.cause)).flatten();
         let cost_picks = self.script_cost_picks(eff, id).min(targets.len());
+        if once_per_turn {
+            let key = self.name_key(id);
+            self.used_this_turn.push((me, key, effect as u16));
+        }
         // A summon procedure (Larvae Moth): no chain.
         if trigger == Trigger::Procedure {
             self.summon_procedure(source, id, effect, targets, ev);
@@ -73,12 +80,9 @@ impl Duel {
         }
         // A cost's picks (the card to discard) aren't targets.
         ev.push(Event::Activate { player: me, card: id, targets: targets[cost_picks..].iter().map(|(r, _)| *r).collect(), link: self.chain.len() + 1 });
-        // Answering an activation (Anti Raigeki): that card.
-        let trigger_card = if trigger == Trigger::OpponentActivates {
-            self.chain.last().map(|l| l.source)
-        } else {
-            self.answering_card(cause)
-        };
+        // Answering an activation (Anti Raigeki) or a summon: that card;
+        // else what the window is about (the attacker).
+        let trigger_card = answered.or_else(|| self.answering_card(cause));
         self.chain.push(Link {
             player: me,
             source: at,
@@ -116,6 +120,9 @@ impl Duel {
         self.script_pay(self.chain.len() - 1, ev);
         let link = self.chain.pop().expect("pushed");
         let mut ctx = Ctx::new(me, id, Some(source));
+        // Its summon can be negated (Solemn Judgment), as a summon from a
+        // card's effect can't.
+        ctx.procedure = true;
         // Waiting for the position, it goes back on the chain till
         // `resolve_chain` carries on.
         self.script_resolve(&link, &eff, &mut ctx, ev);
@@ -125,7 +132,7 @@ impl Duel {
     /// summoned, or the attacker.
     fn answering_card(&self, cause: Option<WindowCause>) -> Option<CardRef> {
         match cause.or(self.chain_cause)? {
-            WindowCause::Summon(r) => Some(r),
+            WindowCause::Summon(r) | WindowCause::WouldSummon(r) => Some(r),
             WindowCause::Attack { attacker, .. } | WindowCause::DamageCalc { attacker, .. } => Some(attacker),
             _ => None,
         }
@@ -191,7 +198,12 @@ impl Duel {
                 self.todo.retain(|t| !matches!(t, Todo::Window { cause: c, .. } if *c == cause));
             }
         }
-        let cost_picks = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned().map_or(0, |e| self.script_cost_picks(&e, c.card)).min(targets.len());
+        let eff = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned();
+        if eff.as_ref().is_some_and(|e| e.once_per_turn) {
+            let key = self.name_key(c.card);
+            self.used_this_turn.push((c.player, key, c.effect as u16));
+        }
+        let cost_picks = eff.map_or(0, |e| self.script_cost_picks(&e, c.card)).min(targets.len());
         ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
         self.chain.push(Link {
             player: c.player,
@@ -286,6 +298,7 @@ impl Duel {
     /// `hand_idx`, Tributing the monsters in `tributes` (zones).
     pub(super) fn normal_summon(&mut self, hand_idx: usize, tributes: &[usize], set: bool, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
+        let before = self.spawned.len();
         for &z in tributes {
             let owner = self.owner_of(CardRef::monster(tp, z));
             if let Some((card, proper)) = self.take(CardRef::monster(tp, z), ev) {
@@ -293,26 +306,57 @@ impl Duel {
                 ev.push(Event::Tribute { player: tp, card });
             }
         }
+        // A Tributed monster's trigger (Sangan) starts once the summon
+        // has succeeded, in its window, or once it was negated.
+        let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
+        self.summon_triggers.extend(tributed);
         let card = self.players[tp].hand.remove(hand_idx);
         let position = if set { Position::FaceDownDefense } else { Position::FaceUpAttack };
         let Some(zone) = self.place_monster(tp, card, position) else { return };
         self.players[tp].normal_summoned_this_turn = true;
         ev.push(Event::Summon { player: tp, card, zone, set });
-        if !set {
-            self.spawned.push(Todo::SummonDone { r: CardRef::monster(tp, zone), card, kind: SummonKind::Normal });
+        if set {
+            self.release_summon_triggers();
+        } else {
+            self.spawned.push(Todo::WouldSummon { r: CardRef::monster(tp, zone), card, kind: SummonKind::Normal });
         }
+    }
+
+    /// A monster is being summoned: each player, the turn player first,
+    /// may negate it (Solemn Judgment) in a window that takes nothing
+    /// else, then it succeeds.
+    pub(super) fn would_summon(&mut self, r: CardRef, card: CardId, kind: SummonKind) {
+        if self.card_at(r) != Some(card) {
+            self.release_summon_triggers();
+            return;
+        }
+        let tp = self.turn_player;
+        for p in [tp, opponent(tp)] {
+            self.spawned.push(Todo::Window { responder: p, cause: WindowCause::WouldSummon(r) });
+        }
+        self.spawned.push(Todo::SummonDone { r, card, kind });
+    }
+
+    /// The summon under way is over (it succeeded or was negated): the
+    /// triggers of the monsters Tributed for it start.
+    pub(super) fn release_summon_triggers(&mut self) {
+        let t: Vec<Todo> = self.summon_triggers.drain(..).collect();
+        self.spawned.extend(t);
     }
 
     /// A summon succeeded: both players may respond to it, and a Flip
     /// Summoned monster's FLIP effect starts.
     pub(super) fn summon_done(&mut self, r: CardRef, card: CardId, kind: SummonKind) {
         if self.card_at(r) != Some(card) {
+            self.release_summon_triggers();
             return;
         }
-        // Its triggers start before anyone answers the summon.
+        // Its triggers start before anyone answers the summon, with those
+        // of the monsters Tributed for it.
         if kind == SummonKind::Flip {
             self.spawn_trigger(r, card, Trigger::Flip, None);
         }
+        self.release_summon_triggers();
         let tp = self.turn_player;
         for p in [tp, opponent(tp)] {
             self.spawned.push(Todo::Window { responder: p, cause: WindowCause::Summon(r) });

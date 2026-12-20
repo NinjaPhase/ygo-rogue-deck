@@ -7,11 +7,11 @@ up to date) and plays without its effect. The old JSON effects stay in
 `cards.db` as data, unread. Card stats (ATK, Type, text) always come from
 `cards.db`.
 
-So far the effect cards of OCG Vol.1 to Vol.5 and Starter Box:
+So far the effect cards of OCG Vol.1 to Vol.6 and Starter Box:
 Theatrical Release are scripted (`core/scripts/vol1/vol1.ygo`,
 `core/scripts/starter_box/starter_box.ygo` and so on). Try them with
 `seeds/<set>_effects.json` (every effect card in hand or Set) or
-`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol5` or
+`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol6` or
 `starter_box`.
 
 How to script a new set, step by step (and how to add what the language
@@ -32,7 +32,19 @@ lacks): `docs/cards/IMPLEMENTING_CARDS.md`.
 ```
 cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards
 cargo run -p duel_core --example ygoc -- --disasm legendary_sword
+cargo run -p duel_core --example ygoc -- --check VOL6
 ```
+
+`--check` takes a set code, a file of names (one a line) or names and ids
+joined with commas, and prints each card: needs a script (`!!`), scripted
+already and where (`ok ... (don't script it again)`), needs none (`--`),
+no such card (`??`), listed twice. Use it before scripting a set: its
+reprints are already done.
+
+**A card has one script.** The same card in two `card` blocks, in one
+file or two, is a compile error naming the first place (`` `polymerization`
+is already scripted at starter_box/starter_box.ygo:8 ``): a reprint stays
+where it was first scripted.
 
 Card names in scripts (`legendary_sword`) are looked up in `cards.db` and
 compiled to card codes; an unknown or ambiguous name is an error with its
@@ -165,8 +177,39 @@ card fissure {
   controller's End Phases an Equip Card of that name has been on the
   monster (-1: none).
 
+- `when(sent_to_graveyard(this, from = field))` (Sangan, Witch of the
+  Black Forest): this card went from the field to the GY, face-up or Set,
+  by any means (destroyed, Tributed, sent); a trigger that starts once
+  the chain or summon in progress is done. `limit: once_per_turn;`: one
+  use a turn of that effect, of all its copies (the card's name).
+  `cannot_activate(players, cards)`: those players can't activate cards,
+  or effects of cards, with those names for the rest of the turn.
+- In `continuous:`, `boost(attribute == LIGHT | attribute == ..., atk,
+  def)`: every face-up monster of those Attributes on the field
+  (Hoshiningen's `boost(attribute == DARK, -400, 0)` lowers).
+  `boost(this, atk, def, per = <int expression>)`: this card gains that
+  much for each counted (Shadow Ghoul: `per = count(monster,
+  $user.graveyard)`; Muka Muka: `count(card, $user.hand)`), recounted
+  whenever its stats are read.
+- `pay_lp(player, n)` or `pay_lp(player, half)` in `cost:` (Seven Tools of
+  the Bandit, Solemn Judgment): it can't be activated with less than `n`
+  LP.
+- Counter Traps (Spell Speed 3): when a chain's last link is a Counter
+  Trap, only a Counter Trap can answer it.
+  `when(would_be_summoned($user | $opp))`: a window as a monster is
+  Normal, Tribute, Flip or Special Summoned by its own procedure (Great
+  Moth), before it succeeds: only effects with this event are offered in
+  it, and it opens only if one can be used. `negate_summon($event.card[,
+  out])`: the summon fails (no "summoned" window, no FLIP effect, a
+  Normal Summon is still used); the card stays where it is for the script
+  to `destroy($out.1)`. A summon by a card's effect (Monster Reborn,
+  Polymerization) is part of that effect: it can't be negated.
+  `when(card_activated($user | $opp))`: answering a Spell or Trap Card's
+  activation, the chain's last link (`count(spell, $event.card) > 0` for
+  a Spell only); `negate_activation($event.card[, out])` negates it.
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D89) and `COMPILE.md` there (the bytecode).
+(D1–D97) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -190,9 +233,13 @@ damage_calculation)`, `take_control(cards, until = end_phase[, out])`,
 `negate_effect(cards[, out])`, `destroy_instead(this)`,
 `turns_equipped(card_name)`, `when(battle_damage(this, $opp))`,
 `when(activated($opp))`, `during(phase(who, standby_phase |
-damage_calculation))`; in
+damage_calculation))`, `when(sent_to_graveyard(this, from = field))`,
+`when(would_be_summoned(who))`, `when(card_activated(who))`,
+`negate_summon(cards[, out])`, `negate_activation(cards[, out])`,
+`cannot_activate(players, cards)`, `pay_lp(player, n | half)`; in
 `continuous:`
-`cannot_attack(who)`, `boost(races, atk, def)`, `lock_position(race,
+`cannot_attack(who)`, `boost(races, atk, def)`, `boost(attributes, atk,
+def)`, `boost(this, atk, def, per = n)`, `lock_position(race,
 position)`, `direct_attack(this)`.
 
 Each action is the engine's own code (`vm_action` in
@@ -202,13 +249,16 @@ Each action is the engine's own code (`vm_action` in
 
 - `$out.N` filled by a `cost:` isn't carried to `resolve:`.
 - An Equip Spell isn't destroyed when its monster stops being of its Type.
-- Negation is of a chain link's effect only (`negate_effect`); no
-  protection, coin tosses or declarations yet: the cards that need them
-  are unimplemented.
+- Negation is of a chain link's effect (`negate_effect`), a Spell/Trap
+  Card's activation (`negate_activation`) or a summon (`negate_summon`);
+  not of a monster effect's activation. No protection, coin tosses or
+  declarations yet: the cards that need them are unimplemented.
 - Sigils and curses have no duel effects until written in YGOScript.
 - `target(...)` has no prompt text of its own.
-- Only the `summoned`, `flipped`, `attacked`, `battle_damage` and
-  `activated` events exist.
+- Only the `summoned`, `flipped`, `attacked`, `battle_damage`,
+  `activated`, `card_activated`, `would_be_summoned` and
+  `sent_to_graveyard` events exist; `sent_to_graveyard` takes `this` and
+  `from = field` only.
 - An `If ...:` condition (Elegant Egotist's) is checked on activation
   only, as PSCT means (and ygopro does); this is intended, not a gap.
 - `$event.destroys` sees `destroy`s only, not a card's own move to the GY
@@ -217,7 +267,9 @@ Each action is the engine's own code (`vm_action` in
 - `during(...)` knows the Standby Phase and damage calculation only.
 - `continuous:` knows `cannot_attack`, `boost`, `lock_position` and
   `direct_attack`; their
-  filters are Types only (`race == A | race == B`), and `lock_position`
-  takes one.
+  filters are Types or Attributes only (`race == A | race == B`,
+  `attribute == A | ...`, not both), and `lock_position` takes one.
+- `limit:` knows `once_while_face_up` and `once_per_turn` (by name); no
+  hard once per turn shared between different effects.
 - `fusion_summon()` takes no arguments: other Fusion Spells (materials
   from the GY or Deck, banished materials) aren't there yet.

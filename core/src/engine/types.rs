@@ -44,6 +44,9 @@ pub struct DuelRecord {
 pub enum WindowCause {
     /// A monster was summoned.
     Summon(CardRef),
+    /// A monster is being summoned, not yet successfully: only what
+    /// negates a summon can be activated (Solemn Judgment).
+    WouldSummon(CardRef),
     /// `attacker` declared an attack.
     Attack { attacker: CardRef, target: AttackTarget },
     /// Damage calculation of `attacker`'s attack is about to happen.
@@ -188,6 +191,9 @@ pub(super) enum Todo {
     /// they are, which card) go to the GY, after the effects that
     /// damage calculation set off (FLIP, `attacked`) have resolved.
     DamageEnd { destroyed: [Option<(CardRef, CardId)>; 2] },
+    /// A monster is being summoned: each player may negate it (Solemn
+    /// Judgment), then it succeeds (`SummonDone`).
+    WouldSummon { r: CardRef, card: CardId, kind: SummonKind },
     /// A summon succeeded: its window and effects follow.
     SummonDone { r: CardRef, card: CardId, kind: SummonKind },
 }

@@ -74,6 +74,9 @@ pub struct EffectScript {
     /// `continuous:`: kind (`continuous::*`), whose (`who` mask), races
     /// (bits), and its two numbers.
     pub continuous: Vec<(u16, u16, i32, i32, i32)>,
+    /// `boost(this, <atk>, <def>, per = <n>)`: ATK, DEF, and where the
+    /// code counting `n` is.
+    pub gains: Vec<(i32, i32, u16)>,
     /// `from:`: the zone it is activated from (`op::ZONES`), if not the
     /// field.
     pub from: Option<u16>,
@@ -158,6 +161,13 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
                 };
                 e.continuous.push((a(0), a(1), n(2), n(3), n(4)))
             }
+            (Op::Gains, Some(e)) => {
+                let n = |k: usize| match i.args[k] {
+                    Arg::Int(n) => n as i32,
+                    _ => 0,
+                };
+                e.gains.push((n(0), n(1), a(2)))
+            }
             (Op::Activation, Some(e)) => e.activation = Some(a(0)),
             (Op::Resolution, Some(e)) => {
                 e.resolution = a(0);
@@ -225,6 +235,15 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::ATTACKED => Trigger::Attacked,
             Some([ev, w, _]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::BattleDamage,
             Some([ev, w, _]) if ev == event::ACTIVATED && w == who::OPP => Trigger::OpponentActivates,
+            Some([ev, w, _]) if ev == event::WOULD_BE_SUMMONED => {
+                d.whose = controller(w);
+                Trigger::WouldSummon
+            }
+            Some([ev, w, _]) if ev == event::CARD_ACTIVATED => {
+                d.whose = controller(w);
+                Trigger::CardActivated
+            }
+            Some([ev, _, _]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
             Some([ev, w, _]) => return Err(format!("{}: the engine has no trigger for event {ev} by {w} yet", card.name)),
             None if e.procedure => Trigger::Procedure,
             // `during(phase(<whose>, standby_phase))` without `speed: quick`:
@@ -232,7 +251,11 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::STANDBY_PHASE) => Trigger::Standby,
             // A monster's lasting effect, with nothing to activate (Mystic
             // Lamp's direct attacks).
-            None if card.kind == CardKind::Monster && !e.continuous.is_empty() && e.activation.is_none() && script_is_empty(script, e.resolution) => {
+            None if card.kind == CardKind::Monster
+                && (!e.continuous.is_empty() || !e.gains.is_empty())
+                && e.activation.is_none()
+                && script_is_empty(script, e.resolution) =>
+            {
                 Trigger::Continuous
             }
             // No condition: the card's activation, or an ignition effect (D21).
@@ -247,12 +270,19 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         if let Some([n, w]) = e.lasts {
             d.lasts = Some(Lasts { end_phases: n as u32, of: controller(w) });
         }
-        for &(kind, w, races, x, y) in &e.continuous {
+        for &(kind, w, r, x, y) in &e.continuous {
+            let races = r;
             let races: Vec<String> =
                 crate::effects::RACES.iter().enumerate().filter(|(i, _)| races >> i & 1 == 1).map(|(_, r)| r.to_string()).collect();
             d.continuous.push(match kind {
                 continuous::CANNOT_ATTACK => Continuous::CannotAttack { who: controller(w) },
                 continuous::BOOST => Continuous::Boost { races, atk: x, def: y },
+                continuous::BOOST_ATTRIBUTE => Continuous::BoostAttribute {
+                    // The same bits, read as Attributes.
+                    attributes: crate::effects::ATTRIBUTES.iter().enumerate().filter(|(k, _)| r >> k & 1 == 1).map(|(_, a)| a.to_string()).collect(),
+                    atk: x,
+                    def: y,
+                },
                 continuous::LOCK_POSITION => Continuous::LockPosition {
                     race: races.into_iter().next().unwrap_or_default(),
                     defense: x as u16 != position::ATTACK,
@@ -265,7 +295,11 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         if let Some([s, w]) = e.during {
             d.during = Some(During { damage_calculation: s == step::DAMAGE_CALCULATION, whose: controller(w) });
         }
+        for &(atk, def, per) in &e.gains {
+            d.continuous.push(Continuous::Gains { atk, def, per });
+        }
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
+        d.once_per_turn = e.limit == limit::ONCE_PER_TURN;
         d.optional = e.optional;
         d.ask = e.prompt.clone();
         d.player_target = e.player_target;

@@ -198,7 +198,7 @@ fn solemn_judgment(cx: &Ctx, acts: &[&Action]) -> Choice {
     }
     let big = cx.t.n("solemn_monster_threat", 3800);
     let summoning = match cx.duel.prompt().kind {
-        PromptKind::Window { cause: WindowCause::Summon(r) } => Some(r),
+        PromptKind::Window { cause: WindowCause::Summon(r) | WindowCause::WouldSummon(r) } => Some(r),
         _ => cx.duel.answering_summon(),
     };
     if let Some(r) = summoning

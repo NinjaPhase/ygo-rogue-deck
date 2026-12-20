@@ -132,7 +132,18 @@ impl Duel {
     /// now (whatever its targets), with its index: a Spell's activation, a
     /// Set Trap's, a monster's ignition or quick effect.
     pub(super) fn usable_effect(&self, source: CardRef, id: CardId) -> Option<(usize, &EffectDecl)> {
+        self.usable_effect_in(source, id, self.window.map(|w| w.cause))
+    }
+
+    /// [`Duel::usable_effect`] in a window opened for `cause` (`None`: the
+    /// player acts freely): the first of the card's effects that fits it
+    /// (Solemn Judgment's answers a summon, or else an activation).
+    pub(super) fn usable_effect_in(&self, source: CardRef, id: CardId, cause: Option<WindowCause>) -> Option<(usize, &EffectDecl)> {
         let card = self.card(id)?;
+        // Only a Counter Trap answers a Counter Trap (Spell Speed 3).
+        if cause.is_some() && self.chain.last().is_some_and(|l| self.is_counter_trap(l.card)) && !self.is_counter_trap(id) {
+            return None;
+        }
         let p = source.player;
         let open = self.window.is_none() && self.chain.is_empty() && self.picking.is_none();
         let own_main = open && p == self.turn_player && matches!(self.phase, Phase::Main1 | Phase::Main2);
@@ -147,8 +158,59 @@ impl Duel {
             if e.trigger == Trigger::Quick && e.during.is_some_and(|d| !self.during_holds(d, p)) {
                 return false;
             }
-            self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p)
+            self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p) && self.fits(e, p, cause).is_some()
         })
+    }
+
+    /// Whether card `id` is a Counter Trap (Spell Speed 3).
+    pub(super) fn is_counter_trap(&self, id: CardId) -> bool {
+        self.card(id).is_some_and(|c| c.kind == CardKind::Trap && c.subtypes.contains(&Subtype::Counter))
+    }
+
+    /// Whether `eff` (of `p`'s card) can be used in a window opened for
+    /// `cause` (`None`: acting freely): `Some` with the card it answers
+    /// there (the summoned monster, the card activated), if any.
+    pub(super) fn fits(&self, eff: &EffectDecl, p: PlayerId, cause: Option<WindowCause>) -> Option<Option<CardRef>> {
+        // Damage calculation takes only the effects for it (Sanga's), and
+        // those only then.
+        let in_calc = matches!(cause, Some(WindowCause::DamageCalc { .. }))
+            || cause == Some(WindowCause::Chain) && matches!(self.chain_cause, Some(WindowCause::DamageCalc { .. }));
+        if in_calc != eff.during.is_some_and(|d| d.damage_calculation) {
+            return None;
+        }
+        let answers = matches!(eff.trigger, Trigger::OpponentSummon | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated);
+        let Some(cause) = cause else { return (!answers).then_some(None) };
+        // A summon after it succeeded (Trap Hole): the opponent's, of the
+        // kinds it answers.
+        let summoned = |r: CardRef| {
+            let special = self.field_card(r).is_some_and(|m| m.special);
+            (r.player != p && !eff.special_summon.is_some_and(|s| s != special)).then_some(Some(r))
+        };
+        match (cause, eff.trigger) {
+            // A summon under way takes only what negates it, by whose it is.
+            (WindowCause::WouldSummon(r), Trigger::WouldSummon) => {
+                (self.card_at(r).is_some() && players_for(eff.whose, p).contains(&r.player)).then_some(Some(r))
+            }
+            (WindowCause::WouldSummon(_), _) => None,
+            // A window takes Spell Speed 2, and what answers its cause.
+            (_, Trigger::Quick) => Some(None),
+            (WindowCause::Summon(r), Trigger::OpponentSummon) => summoned(r),
+            (WindowCause::Chain, Trigger::OpponentSummon) => match self.chain_cause {
+                Some(WindowCause::Summon(r)) => summoned(r),
+                _ => None,
+            },
+            // The opponent's link just activated (Anti Raigeki).
+            (WindowCause::Chain, Trigger::OpponentActivates) => match self.chain.last() {
+                Some(l) if l.player != p => Some(Some(l.source)),
+                _ => None,
+            },
+            // A Spell or Trap Card just activated, by whose (Magic Jammer).
+            (WindowCause::Chain, Trigger::CardActivated) => match self.chain.last() {
+                Some(l) if l.card_activation && players_for(eff.whose, p).contains(&l.player) => Some(Some(l.source)),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// Whether it is now the step `d` names, for `p`'s effect.
@@ -168,7 +230,9 @@ impl Duel {
             (CardKind::Spell, Location::SpellTrap | Location::FieldZone, Trigger::Activate) => own_main && face_down,
             (CardKind::Spell, Location::SpellTrap, Trigger::Quick) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.
-            (CardKind::Trap, Location::SpellTrap, Trigger::Quick | Trigger::OpponentSummon | Trigger::OpponentActivates) => face_down && set_before,
+            (CardKind::Trap, Location::SpellTrap, Trigger::Quick | Trigger::OpponentSummon | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated) => {
+                face_down && set_before
+            }
             (CardKind::Monster, Location::Monster, Trigger::Ignition) => own_main && !face_down && !e.from_hand,
             // `from: hand;` (Cocoon of Evolution).
             (CardKind::Monster, Location::Hand, Trigger::Ignition) => own_main && e.from_hand,
@@ -190,53 +254,14 @@ impl Duel {
         let mut out = Vec::new();
         for source in sources {
             let Some(id) = self.card_at(source) else { continue };
-            let Some((_, eff)) = self.usable_effect(source, id) else { continue };
-            // Damage calculation takes only the effects for it (Sanga's),
-            // and those only then.
-            let in_calc = matches!(cause, Some(WindowCause::DamageCalc { .. }))
-                || cause == Some(WindowCause::Chain) && matches!(self.chain_cause, Some(WindowCause::DamageCalc { .. }));
-            if in_calc != eff.during.is_some_and(|d| d.damage_calculation) {
-                continue;
-            }
-            // A window takes only Spell Speed 2 (and, after a summon, the
-            // traps that answer it; after an activation, those that answer
-            // it).
-            let mut event_card = None;
-            let summoned = match cause {
-                None => None,
-                Some(c) => match (c, eff.trigger) {
-                    (_, Trigger::Quick) => None,
-                    (WindowCause::Summon(r), Trigger::OpponentSummon) => Some(r),
-                    (WindowCause::Chain, Trigger::OpponentSummon) => match self.chain_cause {
-                        Some(WindowCause::Summon(r)) => Some(r),
-                        _ => continue,
-                    },
-                    // The opponent's link just activated (Anti Raigeki).
-                    (WindowCause::Chain, Trigger::OpponentActivates) => match self.chain.last() {
-                        Some(l) if l.player != p => {
-                            event_card = Some(l.source);
-                            None
-                        }
-                        _ => continue,
-                    },
-                    _ => continue,
-                },
-            };
-            if cause.is_none() && matches!(eff.trigger, Trigger::OpponentSummon | Trigger::OpponentActivates) {
-                continue;
-            }
-            if let Some(r) = summoned {
-                let special = self.field_card(r).is_some_and(|m| m.special);
-                if r.player == p || eff.special_summon.is_some_and(|s| s != special) {
-                    continue;
-                }
-            }
+            let Some((_, eff)) = self.usable_effect_in(source, id, cause) else { continue };
+            let Some(answered) = self.fits(eff, p, cause) else { continue };
             // A Spell from the hand needs a zone to go to.
             let field = self.card(id).is_some_and(|c| c.subtypes.contains(&Subtype::Field));
             if source.loc == Location::Hand && !field && eff.trigger != Trigger::Procedure && pl.free_spell_trap_zone().is_none() {
                 continue;
             }
-            for targets in self.target_options(eff, p, source, summoned.or(event_card)) {
+            for targets in self.target_options(eff, p, source, answered) {
                 out.push(Action::Activate { source, targets });
             }
         }
@@ -258,6 +283,16 @@ impl Duel {
     pub(super) fn target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
         if !self.script_conditions_hold(eff, me, Some(source), trigger_card) {
             return Vec::new();
+        }
+        // Used this turn already (`limit: once_per_turn`), or its name
+        // can't be activated this turn (Sangan's search).
+        if let Some(id) = self.card_at(source) {
+            if eff.once_per_turn && self.used_this_turn.contains(&(me, self.name_key(id), eff.script.effect)) {
+                return Vec::new();
+            }
+            if self.name_locks.contains(&(me, self.name_key(id))) {
+                return Vec::new();
+            }
         }
         if eff.is_fusion() {
             return self.fusion_options(me);

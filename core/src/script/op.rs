@@ -106,6 +106,10 @@ ops! {
     /// A `summon { ... }` block: the card's own summon procedure, from the
     /// hand, with no chain (Larvae Moth). Its cost is the procedure's.
     Procedure = 0x17, "procedure", [];
+    /// `continuous: [ boost(this, <atk>, <def>, per = <n>) ]`: this
+    /// monster gains ATK and DEF, each times the number the code at `Addr`
+    /// gives as it is now (Shadow Ghoul: 100 for each monster in your GY).
+    Gains = 0x18, "gains", [Int32, Int32, Addr];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.
@@ -235,7 +239,24 @@ ops! {
     /// This card: when the link it answered would destroy Trap Cards its
     /// controller controls, this card is destroyed instead (Fake Trap).
     DestroyInstead = 0x6A, "destroy_instead", [];
+    /// Cards → those whose card activation on the chain was negated
+    /// (Magic Jammer: a Spell Card's).
+    NegateActivation = 0x6B, "negate_activation", [];
+    /// Monsters → those whose summon (now under way) was negated: they are
+    /// not summoned (Solemn Judgment, Horn of Heaven).
+    NegateSummon = 0x6C, "negate_summon", [];
+    /// Players, cards: those players can't activate cards, or the effects
+    /// of cards, with those cards' names for the rest of the turn
+    /// (Sangan's search).
+    CannotActivate = 0x6D, "cannot_activate", [];
+    /// A player, a number: they pay that much LP as a cost; can't be
+    /// activated without it (Seven Tools of the Bandit). Flag
+    /// `PAY_LP_HALF`: half their LP, the number ignored (Solemn Judgment).
+    PayLp = 0x6E, "pay_lp", [Smart];
 }
+
+/// `pay_lp(<player>, half)`: half their LP (rounded down).
+pub const PAY_LP_HALF: u16 = 1;
 
 /// `equip`'s flags: `original = true`, the numbers become the monster's
 /// original ATK/DEF instead of adding to them (Cocoon of Evolution).
@@ -264,6 +285,10 @@ pub mod continuous {
     /// `direct_attack(this)`: this monster can attack directly (Mystic
     /// Lamp).
     pub const DIRECT_ATTACK: u16 = 4;
+    /// `boost(attribute == A | attribute == B, <atk>, <def>)`: face-up
+    /// monsters of those Attributes on the field (the bits are
+    /// `effects::ATTRIBUTES`'s; Hoshiningen's LIGHT and DARK).
+    pub const BOOST_ATTRIBUTE: u16 = 5;
 }
 
 /// The steps `during(phase(<whose>, <step>))` names.
@@ -277,6 +302,9 @@ pub mod step {
 pub mod limit {
     /// Once while the card is face-up on the field (Sanga of the Thunder).
     pub const ONCE_WHILE_FACE_UP: u16 = 1;
+    /// Once per turn for its player, by the card's name ("You can only use
+    /// this effect of \"Sangan\" once per turn").
+    pub const ONCE_PER_TURN: u16 = 2;
 }
 
 /// `target`'s flags: `select = true`, the player picks even when there is
@@ -300,6 +328,17 @@ pub mod event {
     /// `activated(<whose>)`: that player activated a card or effect (a
     /// response to it: Anti Raigeki). `$event.card` is its card.
     pub const ACTIVATED: u16 = 5;
+    /// `would_be_summoned(<whose>)`: a monster is being Normal, Flip or
+    /// Special Summoned (by a summon procedure), not yet successfully: its
+    /// summon can be negated (Solemn Judgment). `$event.card` is it.
+    pub const WOULD_BE_SUMMONED: u16 = 6;
+    /// `card_activated(<whose>)`: a Spell or Trap Card was just activated
+    /// (not a monster's effect): a response to it (Magic Jammer).
+    /// `$event.card` is it.
+    pub const CARD_ACTIVATED: u16 = 7;
+    /// `sent_to_graveyard(this, from = field)`: this card went from the
+    /// field to the GY, by any means (Sangan).
+    pub const SENT_TO_GRAVEYARD: u16 = 8;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -378,4 +417,5 @@ pub mod category {
     pub const TO_HAND: u16 = 8192;
     /// Takes control of the opponent's monsters (Change of Heart).
     pub const CONTROL: u16 = 16384;
+    // The last: a category is a smart short (bit 15 doesn't fit).
 }

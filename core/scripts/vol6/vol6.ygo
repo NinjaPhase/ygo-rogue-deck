@@ -1,0 +1,186 @@
+// OCG Vol.6 (1999): the 21 cards with effects. The other 30 are Normal
+// Monsters: no script. Polymerization (VOL6-048) is a reprint, scripted in
+// Starter Box: a card has one script whatever sets reprint it (`ygoc
+// --check VOL6` lists the set and where each card is). Its Fusion Monsters
+// name their materials (at the end). Labels are PSCT where the card was
+// reprinted with it; the others keep the database's text.
+
+// Sent from the field to the GY: a search, once per turn.
+
+card sangan {
+    effect {
+        label: "If this card is sent from the field to the GY: Add 1 monster with 1500 or less ATK from your Deck to your hand, but you cannot activate cards, or the effects of cards, with that name for the rest of this turn. You can only use this effect of \"Sangan\" once per turn.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        limit: once_per_turn;
+        resolve: [
+            select(monster & atk <= 1500, 1, $user.deck, 1),
+            add_to_hand($out.1),
+            cannot_activate($user, $out.1)
+        ];
+    }
+}
+
+card witch_of_the_black_forest {
+    effect {
+        label: "If this card is sent from the field to the GY: Add 1 monster with 1500 or less DEF from your Deck to your hand, but you cannot activate cards, or the effects of cards, with that name for the rest of this turn. You can only use this effect of \"Witch of the Black Forest\" once per turn.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        limit: once_per_turn;
+        resolve: [
+            select(monster & def <= 1500, 1, $user.deck, 1),
+            add_to_hand($out.1),
+            cannot_activate($user, $out.1)
+        ];
+    }
+}
+
+// Attribute auras: every face-up monster of one Attribute on the field
+// gains 500 ATK, another's loses 400, while this card is face-up.
+
+card hoshiningen {
+    effect {
+        label: "All LIGHT monsters on the field gain 500 ATK, also all DARK monsters on the field lose 400 ATK.";
+        continuous: [ boost(attribute == LIGHT, 500, 0), boost(attribute == DARK, -400, 0) ];
+    }
+}
+
+card witchs_apprentice {
+    effect {
+        label: "As long as this card remains face-up on the field, increase the ATK of all DARK monsters by 500 points and decrease the ATK of all LIGHT monsters by 400 points.";
+        continuous: [ boost(attribute == DARK, 500, 0), boost(attribute == LIGHT, -400, 0) ];
+    }
+}
+
+card star_boy {
+    effect {
+        label: "As long as this card remains face-up on the field, increase the ATK of all WATER monsters by 500 points and decrease the ATK of all FIRE monsters by 400 points.";
+        continuous: [ boost(attribute == WATER, 500, 0), boost(attribute == FIRE, -400, 0) ];
+    }
+}
+
+card little_chimera {
+    effect {
+        label: "All FIRE monsters on the field gain 500 ATK. All WATER monsters on the field lose 400 ATK.";
+        continuous: [ boost(attribute == FIRE, 500, 0), boost(attribute == WATER, -400, 0) ];
+    }
+}
+
+card milus_radiant {
+    effect {
+        label: "As long as this card remains face-up on the field, increase the ATK of all EARTH monsters by 500 points and decrease the ATK of all WIND monsters by 400 points.";
+        continuous: [ boost(attribute == EARTH, 500, 0), boost(attribute == WIND, -400, 0) ];
+    }
+}
+
+card bladefly {
+    effect {
+        label: "As long as this card remains face-up on the field, increase the ATK of all WIND monsters by 500 points and decrease the ATK of all EARTH monsters by 400 points.";
+        continuous: [ boost(attribute == WIND, 500, 0), boost(attribute == EARTH, -400, 0) ];
+    }
+}
+
+// Monsters that count: their own ATK (and DEF) by what is in a pile.
+
+card shadow_ghoul {
+    effect {
+        label: "This card gains 100 ATK for each monster in your Graveyard.";
+        continuous: [ boost(this, 100, 0, per = count(monster, $user.graveyard)) ];
+    }
+}
+
+card muka_muka {
+    effect {
+        label: "This card gains 300 ATK and DEF for each card in your hand.";
+        continuous: [ boost(this, 300, 300, per = count(card, $user.hand)) ];
+    }
+}
+
+// Ignition and FLIP effects.
+
+card cannon_soldier {
+    effect {
+        label: "You can Tribute 1 monster; inflict 500 damage to your opponent.";
+        cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card dragon_piper {
+    lists: { dragon_capture_jar: mention };
+
+    effect {
+        label: "FLIP: Destroy all face-up \"Dragon Capture Jar\"(s) on the field. If you destroy any, change all face-up Dragon-Type monsters on the field to Attack Position.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            destroy(all(face_up & name == dragon_capture_jar, $user.spell_trap_zone | $opp.spell_trap_zone), 1),
+            count(card, $out.1) > 0,
+            change_position(all(face_up & race == DRAGON, $user.monster_zone | $opp.monster_zone), position = attack)
+        ];
+    }
+}
+
+// Its own summon procedure, as Larvae Moth's.
+
+card great_moth {
+    lists: { petit_moth: mention, cocoon_of_evolution: mention };
+    summon_condition: special_only;
+
+    summon {
+        label: "This monster cannot be Normal Summoned or Set. This card can only be Special Summoned by Tributing \"Petit Moth\" during your 4th turn after \"Petit Moth\" has been equipped with \"Cocoon of Evolution\".";
+        cost: [
+            tribute(select(face_up & name == petit_moth & turns_equipped(cocoon_of_evolution) >= 4, 1, $user.monster_zone))
+        ];
+    }
+}
+
+// Counter Traps (Spell Speed 3: only a Counter Trap answers one). A summon
+// is negated in its own window, before it succeeds; an activation as a
+// response to it.
+
+card solemn_judgment {
+    effect {
+        label: "When a monster(s) would be Summoned, OR a Spell/Trap Card is activated: Pay half your LP; negate the Summon or activation, and if you do, destroy that card.";
+        condition: [ when(would_be_summoned($user | $opp)) ];
+        cost: [ pay_lp($user, half) ];
+        resolve: [ negate_summon($event.card, 1), destroy($out.1) ];
+    }
+    effect {
+        label: "When a monster(s) would be Summoned, OR a Spell/Trap Card is activated: Pay half your LP; negate the Summon or activation, and if you do, destroy that card.";
+        condition: [ when(card_activated($user | $opp)) ];
+        cost: [ pay_lp($user, half) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card horn_of_heaven {
+    effect {
+        label: "When a monster(s) would be Summoned: Tribute 1 monster; negate the Summon, and if you do, destroy that monster(s).";
+        condition: [ when(would_be_summoned($user | $opp)) ];
+        cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
+        resolve: [ negate_summon($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card magic_jammer {
+    effect {
+        label: "When a Spell Card is activated: Discard 1 card; negate the activation, and if you do, destroy it.";
+        condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card seven_tools_of_the_bandit {
+    effect {
+        label: "When a Trap Card is activated: Pay 1000 LP; negate the activation, and if you do, destroy it.";
+        condition: [ when(card_activated($user | $opp)), count(trap, $event.card) > 0 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+// Fusion Monsters: their materials.
+
+card thousand_dragon { materials: [time_wizard, baby_dragon]; }
+card giltia_the_d_knight { materials: [guardian_of_the_labyrinth, protector_of_the_throne]; }
+card punished_eagle { materials: [blue_winged_crown, niwatori]; }
+card musician_king { materials: [witch_of_the_black_forest, lady_of_faith]; }

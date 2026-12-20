@@ -11,6 +11,7 @@ impl Duel {
             Location::Monster => {
                 let equips = self.equips_of(r);
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
+                self.leaving_field.push(m.card);
                 for (_, eq) in equips {
                     self.send_spell_trap_to_grave(eq, ev);
                 }
@@ -60,6 +61,7 @@ impl Duel {
 
     /// Put `card` in its owner's GY (a Token is gone instead).
     pub(super) fn put_in_grave(&mut self, owner: PlayerId, card: CardId, proper: bool) {
+        let from_field = self.leaving_field.iter().position(|&c| c == card).map(|i| self.leaving_field.remove(i)).is_some();
         if self.card(card).is_some_and(|c| c.is_token()) {
             return;
         }
@@ -67,11 +69,25 @@ impl Duel {
         if proper {
             self.players[owner].grave_proper.push(card);
         }
+        // Sent from the field to the GY (Sangan): its effect starts there.
+        if from_field {
+            let at = CardRef::new(owner, Location::Grave, self.players[owner].graveyard.len() - 1);
+            self.spawn_trigger(at, card, Trigger::SentToGrave, None);
+        }
+    }
+
+    /// A card taken off the field went somewhere other than the GY (the
+    /// hand, banished).
+    pub(super) fn not_to_grave(&mut self, card: CardId) {
+        if let Some(i) = self.leaving_field.iter().position(|&c| c == card) {
+            self.leaving_field.remove(i);
+        }
     }
 
     /// Put `card` in its owner's hand (an Extra Deck monster goes back to
     /// the Extra Deck, a Token is gone).
     pub(super) fn put_in_hand(&mut self, owner: PlayerId, card: CardId, ev: &mut Vec<Event>) {
+        self.not_to_grave(card);
         match self.card(card) {
             Some(c) if c.is_token() => {}
             Some(c) if c.is_extra_deck() => {

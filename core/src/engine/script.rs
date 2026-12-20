@@ -111,6 +111,7 @@ fn select_prompt(code: &[u8], at: usize, count: usize, up_to: bool) -> String {
             Op::SendToGraveyard => "to send to the GY",
             Op::Banish => "to banish",
             Op::Destroy => "to destroy",
+            Op::AddToHand => "to add to your hand",
             _ => "",
         };
         break;
@@ -190,6 +191,21 @@ impl Duel {
             9 => matches!(self.attack, Some((a, AttackTarget::Monster(z))) if r == CardRef::monster(opponent(a.player), z)),
             10 => self.attack.is_some_and(|(a, _)| a == r),
             _ => false,
+        }
+    }
+
+    /// The number the code at `addr` of the script of the card at `this`
+    /// counts, for `me` (`boost(this, ..., per = <n>)`); 0 if it can't.
+    pub(super) fn script_count(&self, me: PlayerId, this: CardRef, addr: u16) -> i32 {
+        let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return 0 };
+        let env = Env { me, this: Some(this), event: None, it: None };
+        let mut st = VmState { pc: addr as usize, ..Default::default() };
+        loop {
+            match self.vm_step(&s.bytes, &mut st, &env) {
+                Ok(Step::Next) => {}
+                Ok(Step::Ret(Some(Value::Int(n)))) => return n as i32,
+                _ => return 0,
+            }
         }
     }
 
@@ -389,6 +405,10 @@ impl Duel {
             | Op::SetAtk
             | Op::TakeControl
             | Op::NegateEffect
+            | Op::NegateActivation
+            | Op::NegateSummon
+            | Op::CannotActivate
+            | Op::PayLp
             | Op::DestroyInstead => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
@@ -480,6 +500,16 @@ impl Duel {
                                 st.stack.push(Value::Cards(chosen));
                             }
                         }
+                        // An LP cost: it can't be activated without the LP.
+                        Op::PayLp => {
+                            let (Some(Value::Int(n)), Some(Value::Players(who))) = (take(&mut st), take(&mut st)) else {
+                                return Plan::Fail;
+                            };
+                            let half = i.args[0].int() as u16 & crate::script::op::PAY_LP_HALF != 0;
+                            if !half && who.iter().any(|&p| self.players[p].lp < n) {
+                                return Plan::Fail;
+                            }
+                        }
                         // Costs aren't paid while planning.
                         _ => {
                             let acted = self.plan_skip(&i, &mut st, env);
@@ -510,7 +540,9 @@ impl Duel {
             | Op::Discard
             | Op::Tribute
             | Op::TakeControl
-            | Op::NegateEffect => {
+            | Op::NegateEffect
+            | Op::NegateActivation
+            | Op::NegateSummon => {
                 let acted = match take(st) {
                     Some(Value::Cards(c)) => c,
                     _ => Vec::new(),
@@ -796,7 +828,8 @@ impl Duel {
 
     /// Special Summon the card at `r` to `p`'s field in `position`: the
     /// zone, if it was.
-    fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, ev: &mut Vec<Event>) -> Option<usize> {
+    #[allow(clippy::too_many_arguments)]
+    fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<usize> {
         self.players[p].free_monster_zone()?;
         let (card, proper) = self.take(r, ev)?;
         // Summoned by the card its summon condition names (Harpie Lady
@@ -812,7 +845,10 @@ impl Duel {
         } else {
             ev.push(Event::SpecialSummon { player: p, card, zone });
         }
-        self.spawned.push(Todo::SummonDone { r: CardRef::monster(p, zone), card, kind: SummonKind::Special });
+        // By its summon procedure (Larvae Moth), it can still be negated
+        // (Solemn Judgment); by a card's effect, it is summoned.
+        let r = CardRef::monster(p, zone);
+        self.spawned.push(if procedure { Todo::WouldSummon { r, card, kind: SummonKind::Special } } else { Todo::SummonDone { r, card, kind: SummonKind::Special } });
         Some(zone)
     }
 
@@ -947,7 +983,7 @@ impl Duel {
                 let mut done = Vec::new();
                 for (r, defense) in each {
                     let position = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
-                    if let Some(zone) = self.vm_special_summon(me, r, position, false, ctx.card, ev) {
+                    if let Some(zone) = self.vm_special_summon(me, r, position, false, ctx.card, ctx.procedure, ev) {
                         done.push(CardRef::monster(me, zone));
                     }
                 }
@@ -989,7 +1025,7 @@ impl Duel {
                 }
                 // The Extra Deck's indices hold (nothing else moved there).
                 if self.card_at(fusion) == fusion_card {
-                    self.vm_special_summon(me, fusion, Position::FaceUpAttack, true, ctx.card, ev);
+                    self.vm_special_summon(me, fusion, Position::FaceUpAttack, true, ctx.card, false, ev);
                 }
             }
             Op::Draw => {
@@ -1016,6 +1052,7 @@ impl Duel {
                     if self.card(card).is_some_and(|c| c.is_token()) {
                         continue;
                     }
+                    self.not_to_grave(card);
                     self.players[owner].banished.push(card);
                     ev.push(Event::Banished { player: r.player, card, by: me });
                     done.push(r);
@@ -1246,6 +1283,72 @@ impl Duel {
                     }
                 }
                 st.stack.push(Value::Cards(done));
+            }
+            // A Spell/Trap Card's activation on the chain: negated (Magic
+            // Jammer; "and if you do, destroy it" is the script's).
+            Op::NegateActivation => {
+                let mut done = Vec::new();
+                for r in cards(pop()) {
+                    let Some(id) = self.card_at(r) else { continue };
+                    if let Some(l) = self.chain.iter_mut().rev().find(|l| l.source == r && l.card == id && l.card_activation && !l.negated) {
+                        l.negated = true;
+                        ev.push(Event::Negated { player: l.player, card: id, by: Some(ctx.card) });
+                        done.push(r);
+                    }
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // A summon under way: negated, it never succeeds (no window, no
+            // FLIP effect); the monster stays till the script destroys it.
+            Op::NegateSummon => {
+                let mut done = Vec::new();
+                for r in cards(pop()) {
+                    let Some(id) = self.card_at(r) else { continue };
+                    let pending = |t: &Todo| matches!(t, Todo::SummonDone { r: x, card, .. } | Todo::WouldSummon { r: x, card, .. } if *x == r && *card == id);
+                    if !self.todo.iter().chain(&self.spawned).any(pending) {
+                        continue;
+                    }
+                    self.todo.retain(|t| !pending(t) && !matches!(t, Todo::Window { cause: WindowCause::WouldSummon(x), .. } if *x == r));
+                    self.spawned.retain(|t| !pending(t) && !matches!(t, Todo::Window { cause: WindowCause::WouldSummon(x), .. } if *x == r));
+                    ev.push(Event::Negated { player: r.player, card: id, by: Some(ctx.card) });
+                    self.release_summon_triggers();
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // Those players can't activate cards (or their effects) with
+            // these names for the rest of the turn (Sangan).
+            Op::CannotActivate => {
+                let named = cards(pop());
+                let who = match pop() {
+                    Some(Value::Players(p)) => p,
+                    _ => Vec::new(),
+                };
+                for r in named {
+                    let Some(id) = self.card_at(r) else { continue };
+                    let key = self.name_key(id);
+                    for &p in &who {
+                        if !self.name_locks.contains(&(p, key.clone())) {
+                            self.name_locks.push((p, key.clone()));
+                        }
+                    }
+                }
+            }
+            // An LP cost (Seven Tools of the Bandit); `half` (Solemn
+            // Judgment).
+            Op::PayLp => {
+                let n = int(pop());
+                let half = i.args[0].int() as u16 & crate::script::op::PAY_LP_HALF != 0;
+                let who = match pop() {
+                    Some(Value::Players(p)) => p,
+                    _ => Vec::new(),
+                };
+                for p in who {
+                    let n = if half { self.players[p].lp / 2 } else { n };
+                    if n > 0 {
+                        self.change_lp(p, -n, false, ev);
+                    }
+                }
             }
             // This card answers the link of `$event.card`: destroyed instead
             // of its controller's Traps when that link would destroy them

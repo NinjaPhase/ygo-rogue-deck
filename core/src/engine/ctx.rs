@@ -23,6 +23,9 @@ pub(super) struct Ctx {
     pub(super) players_chosen: Vec<PlayerId>,
     /// The player stopped an "up to" pick early (`Pass`).
     pub(super) pick_done: bool,
+    /// A summon procedure (Larvae Moth) is resolving: its summon can be
+    /// negated, as an effect's can't.
+    pub(super) procedure: bool,
 }
 
 impl Ctx {
@@ -38,6 +41,7 @@ impl Ctx {
             positions: Vec::new(),
             players_chosen: Vec::new(),
             pick_done: false,
+            procedure: false,
         }
     }
 }

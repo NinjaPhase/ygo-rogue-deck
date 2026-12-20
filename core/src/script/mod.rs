@@ -112,7 +112,10 @@ pub fn compile_sources(sources: &[(String, String)], idents: &Idents) -> Result<
                             file: name.clone(),
                             line: d.pos.line,
                             col: d.pos.col,
-                            msg: format!("`{}` is already scripted at {f}:{l}", d.ident),
+                            msg: format!(
+                                "`{}` is already scripted at {f}:{l}: a card has one script, whatever sets reprint it (leave it out here; `ygoc --check` lists a set's cards and where each is scripted)",
+                                d.ident
+                            ),
                         });
                     }
                     cards.push((c, fi as u16));
@@ -126,6 +129,21 @@ pub fn compile_sources(sources: &[(String, String)], idents: &Idents) -> Result<
     }
     let names: Vec<String> = sources.iter().map(|(n, _)| n.clone()).collect();
     Ok(file::write(file::game_version(), &names, &cards))
+}
+
+/// Where each card in `sources` is scripted: its code → (file, line). Only
+/// parses (a card whose name isn't known is left out); for `ygoc --check`.
+pub fn scripted_at(sources: &[(String, String)], idents: &Idents) -> HashMap<CardId, (String, u32)> {
+    let mut out = HashMap::new();
+    for (name, src) in sources {
+        let Ok(defs) = parser::parse(name, src) else { continue };
+        for d in defs {
+            if let Ok(code) = idents.code(&d.ident) {
+                out.entry(code).or_insert((name.clone(), d.pos.line));
+            }
+        }
+    }
+    out
 }
 
 /// Every `.ygo` file under `dir`, as (its path from `dir` with `/`, its
@@ -172,5 +190,23 @@ mod tests {
         assert_eq!(ids.code("toon_world"), Ok(3));
         assert!(ids.code("dark_magician").unwrap_err().contains("[1, 2]"));
         assert!(ids.code("toon_wrold").is_err());
+    }
+
+    /// A reprint (Polymerization in Starter Box and Vol.6) is scripted once:
+    /// a second script for it, in any file, is an error naming the first.
+    #[test]
+    fn a_card_scripted_twice_is_an_error() {
+        let mut ids = Idents::default();
+        ids.add(24094653, "Polymerization");
+        let poly = "card polymerization { effect { label: \"x\"; resolve: [ fusion_summon() ]; } }\n";
+        let sources = vec![("starter_box/starter_box.ygo".to_string(), poly.to_string()), ("vol6/vol6.ygo".to_string(), format!("\n\n{poly}"))];
+        let errors = compile_sources(&sources, &ids).unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!((errors[0].file.as_str(), errors[0].line), ("vol6/vol6.ygo", 3));
+        assert!(errors[0].msg.contains("already scripted at starter_box/starter_box.ygo:1"), "{}", errors[0].msg);
+        // Twice in one file too.
+        let errors = compile_sources(&[("a.ygo".to_string(), format!("{poly}{poly}"))], &ids).unwrap_err();
+        assert!(errors[0].msg.contains("already scripted at a.ygo:1"), "{}", errors[0].msg);
+        assert_eq!(scripted_at(&sources, &ids).get(&24094653), Some(&("starter_box/starter_box.ygo".to_string(), 1)));
     }
 }

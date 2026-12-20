@@ -8,6 +8,9 @@ impl Duel {
     pub(super) fn start_turn(&mut self, player: PlayerId, ev: &mut Vec<Event>) {
         self.turn += 1;
         self.turn_player = player;
+        // "For the rest of this turn", "once per turn": a new turn.
+        self.used_this_turn.clear();
+        self.name_locks.clear();
         for p in &mut self.players {
             p.normal_summoned_this_turn = false;
             for m in p.monsters.iter_mut().flatten() {

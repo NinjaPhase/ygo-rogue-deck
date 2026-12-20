@@ -1,0 +1,184 @@
+{
+  "name": "Vol.6 effect cards",
+  "desc": "Turn 3, your Main Phase 1. Hoshiningen (yours) makes LIGHT monsters on both fields +500 and DARK -400; their Star Boy, Witch's Apprentice and Milus Radiant do the same for WATER/FIRE, DARK/LIGHT and EARTH/WIND: look at the ATK of every monster. Shadow Ghoul gains 100 ATK for each monster in your GY; Muka Muka (in hand) 300 ATK and DEF for each card in your hand. Great Moth in your hand is Special Summoned (its menu: Special Summon) by Tributing your Petit Moth, whose Cocoon of Evolution has been on it 4 turns. Flip Summon Dragon Piper: it destroys their face-up Dragon Capture Jar and their Koumori Dragon goes to Attack Position. Summon Cannon Soldier and Tribute a monster: 500 damage. Tribute Sangan for it (or attack Blue-Eyes with it): Sangan searches a monster with 1500 or less ATK, and you can't use cards with that name the rest of the turn; Witch of the Black Forest searches by DEF. Polymerization: Witch of the Black Forest + Lady of Faith make Musician King; Guardian of the Labyrinth + Protector of the Throne, Giltia the D. Knight. Your Set Counter Traps answer them on their turn: Solemn Judgment (half your LP) negates a summon or a Spell/Trap, Horn of Heaven (Tribute a monster) a summon, Magic Jammer (discard) a Spell, Seven Tools of the Bandit (1000 LP) a Trap. End your turn: they summon Bladefly, activate Raigeki and their Set Trap Hole; only a Counter Trap answers a Counter Trap.",
+  "seed": 2042,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Great Moth",
+        "Cannon Soldier",
+        "Muka Muka",
+        "Witch of the Black Forest",
+        "Lady of Faith",
+        "Polymerization",
+        "Guardian of the Labyrinth",
+        "Protector of the Throne"
+      ],
+      "monsters": [
+        {
+          "card": "Petit Moth",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Sangan",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Hoshiningen",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Shadow Ghoul",
+          "pos": "atk",
+          "zone": 3
+        },
+        {
+          "card": "Dragon Piper",
+          "pos": "set",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Cocoon of Evolution",
+          "equip": "Petit Moth",
+          "turns": 4,
+          "zone": 0
+        },
+        {
+          "card": "Solemn Judgment",
+          "zone": 1
+        },
+        {
+          "card": "Horn of Heaven",
+          "zone": 2
+        },
+        {
+          "card": "Magic Jammer",
+          "zone": 3
+        },
+        {
+          "card": "Seven Tools of the Bandit",
+          "zone": 4
+        }
+      ],
+      "grave": [
+        "Baby Dragon",
+        "Giga-Tech Wolf",
+        "Sea King Dragon",
+        "Giant Scorpion of the Tundra"
+      ],
+      "deck": [
+        "Summoned Skull",
+        "Blue-Eyes White Dragon",
+        "Cannon Soldier",
+        "Muka Muka",
+        "Mystical Elf",
+        "Petit Dragon",
+        "Ryu-Kishin",
+        "Hitotsu-Me Giant",
+        "Giant Soldier of Stone",
+        "Koumori Dragon",
+        "Niwatori",
+        "Blue-Winged Crown",
+        "Battle Steer",
+        "Torike",
+        "Gokibore",
+        "Prisman",
+        "Burglar",
+        "Air Eater",
+        "Bolt Escargot",
+        "Kanikabuto"
+      ],
+      "extra": [
+        "Giltia the D. Knight",
+        "Punished Eagle",
+        "Musician King"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Bladefly",
+        "Raigeki",
+        "Little Chimera"
+      ],
+      "monsters": [
+        {
+          "card": "Blue-Eyes White Dragon",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Star Boy",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Witch's Apprentice",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Milus Radiant",
+          "pos": "atk",
+          "zone": 3
+        },
+        {
+          "card": "Koumori Dragon",
+          "pos": "def",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Dragon Capture Jar",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "Trap Hole",
+          "zone": 1
+        }
+      ],
+      "grave": [
+        "Blackland Fire Dragon",
+        "Kanikabuto"
+      ],
+      "deck": [
+        "Battle Steer",
+        "Torike",
+        "Gokibore",
+        "Prisman",
+        "Burglar",
+        "Air Eater",
+        "Bolt Escargot",
+        "Kanikabuto",
+        "Ice Water",
+        "Laughing Flower",
+        "Griffore",
+        "Horn Imp",
+        "Shovel Crusher",
+        "Dice Armadillo",
+        "Cyber Commander",
+        "Lord of Zemia",
+        "Flame Cerebrus",
+        "Violent Rain",
+        "Tenderness",
+        "Nekogal #2"
+      ],
+      "extra": [
+        "Giltia the D. Knight",
+        "Punished Eagle",
+        "Musician King"
+      ]
+    }
+  }
+}

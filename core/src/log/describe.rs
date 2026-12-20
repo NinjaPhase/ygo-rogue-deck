@@ -157,6 +157,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
         PromptKind::Window { cause } => {
             let why = match cause {
                 WindowCause::Summon(r) => format!("summoned {}", describe_ref(duel, r)),
+                WindowCause::WouldSummon(r) => format!("summoning {}", describe_ref(duel, r)),
                 WindowCause::Attack { attacker, target } => format!("attack {}", attack(attacker, target)),
                 WindowCause::DamageCalc { attacker, target } => format!("damage calculation {}", attack(attacker, target)),
                 WindowCause::Phase(p) => format!("{} Phase", p.label()),

@@ -49,7 +49,7 @@ impl Duel {
                 m.summoned_turn = Some(turn);
                 let card = m.card;
                 ev.push(Event::FlipSummon { player: tp, card, zone });
-                self.spawned.push(Todo::SummonDone { r: CardRef::monster(tp, zone), card, kind: SummonKind::Flip });
+                self.spawned.push(Todo::WouldSummon { r: CardRef::monster(tp, zone), card, kind: SummonKind::Flip });
             }
             Action::ChangePosition { zone } => {
                 let m = self.players[tp].monsters[zone].as_mut().expect("legal");
@@ -139,6 +139,7 @@ impl Duel {
         self.flush_spawned();
         self.advance(ev);
         self.check_state(ev);
+        self.leaving_field.clear();
     }
 
     /// The rules that hold whatever happens: monsters locked in a position
@@ -184,6 +185,13 @@ impl Duel {
             }
             let Some(t) = self.todo.pop_front() else { return };
             match t {
+                // A summon under way stops only a player who can negate it,
+                // whatever they asked for.
+                Todo::Window { responder, cause: cause @ WindowCause::WouldSummon(_) } => {
+                    if !self.responses(responder, cause).is_empty() {
+                        self.window = Some(Window { responder, cause, other_passed: false });
+                    }
+                }
                 Todo::Window { responder, cause } => {
                     if self.wants_window(responder, cause) {
                         self.window = Some(Window { responder, cause, other_passed: false });
@@ -206,6 +214,7 @@ impl Duel {
                 Todo::DamageCalc { attacker, card, target, defender, flipped } => {
                     self.calculate_damage(attacker, card, target, defender, flipped, ev)
                 }
+                Todo::WouldSummon { r, card, kind } => self.would_summon(r, card, kind),
                 Todo::SummonDone { r, card, kind } => self.summon_done(r, card, kind),
                 Todo::DamageEnd { destroyed } => {
                     for (r, card) in destroyed.into_iter().flatten() {

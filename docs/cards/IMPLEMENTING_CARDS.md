@@ -4,7 +4,7 @@ How to make a card's effect work in the game. Every effect is
 **YGOScript**: `.ygo` source, compiled to bytecode and run by the
 engine's VM. The language reference is `docs/cards/YGOSCRIPT.md`. This
 guide is the workflow, written so an AI agent can follow it end to end.
-The worked examples are OCG Vol.1–Vol.4 and Starter Box
+The worked examples are OCG Vol.1–Vol.6 and Starter Box
 (`core/scripts/**`).
 
 ---
@@ -52,6 +52,35 @@ in the data import. Report it; don't make the card up.
 ---
 
 ## 1. List the set's cards
+
+Start with `ygoc --check`: it lists a set's cards and says, for each,
+whether it needs a script, has one already (and where), or needs none:
+
+```sh
+cargo run -p duel_core --example ygoc -- --check VOL6
+```
+
+```
+VOL6-008  Sangan                             !! needs a script
+VOL6-048  Polymerization                     ok scripted at starter_box/starter_box.ygo:8 (don't script it again)
+VOL6-001  Baby Dragon                        -- nothing to script
+...
+ygoc: 52 card(s): 21 need a script, 1 scripted already, 30 need nothing
+```
+
+It takes a set code, a file of card names (one per line, `#` comments),
+or names and ids joined with commas: `--check "Sangan, Polymerization,
+24094653"`. A name no card has is marked `??`, and a card listed twice
+`(listed twice)`. Run it again after compiling (section 4): it should say
+`0 need a script`.
+
+**Reprints.** A set often reprints cards scripted for an earlier one
+(Vol.6's Polymerization is Starter Box's). A card has one script whatever
+sets reprint it: leave a reprint out of the new file. Scripting a card
+twice is a compile error that names both places, so a reprint you miss is
+caught at section 4, not in a duel.
+
+For the full rows (text, stats), query the database:
 
 ```sh
 python -c "
@@ -158,6 +187,50 @@ card swords_of_revealing_light {
     }
 }
 
+// Sent from the field to the GY, once per turn, with a name lock (Vol.6)
+card sangan {
+    effect {
+        label: "If this card is sent from the field to the GY: ...";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        limit: once_per_turn;
+        resolve: [
+            select(monster & atk <= 1500, 1, $user.deck, 1),
+            add_to_hand($out.1),
+            cannot_activate($user, $out.1)
+        ];
+    }
+}
+
+// An aura by Attribute, and ATK that counts (Vol.6)
+card hoshiningen {
+    effect {
+        label: "All LIGHT monsters on the field gain 500 ATK, also all DARK monsters on the field lose 400 ATK.";
+        continuous: [ boost(attribute == LIGHT, 500, 0), boost(attribute == DARK, -400, 0) ];
+    }
+}
+card shadow_ghoul {
+    effect {
+        label: "This card gains 100 ATK for each monster in your Graveyard.";
+        continuous: [ boost(this, 100, 0, per = count(monster, $user.graveyard)) ];
+    }
+}
+
+// A Counter Trap: a summon, or an activation (Vol.6)
+card solemn_judgment {
+    effect {
+        label: "...";
+        condition: [ when(would_be_summoned($user | $opp)) ];
+        cost: [ pay_lp($user, half) ];
+        resolve: [ negate_summon($event.card, 1), destroy($out.1) ];
+    }
+    effect {
+        label: "...";
+        condition: [ when(card_activated($user | $opp)) ];
+        cost: [ pay_lp($user, half) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
 // A summon condition, and a Fusion Monster
 card harpie_lady_sisters { summon_condition: special_only(by = elegant_egotist); }
 card flame_swordsman { materials: [flame_manipulator, masaki_the_legendary_swordsman]; }
@@ -179,6 +252,7 @@ card flame_swordsman { materials: [flame_manipulator, masaki_the_legendary_sword
   target stops all of it (a condition step, `count(...) == 3`).
 - [ ] `lists:` names the cards the effect mentions and what it does with
   them.
+- [ ] It isn't a reprint: `ygoc --check` doesn't say "scripted at".
 
 ## 4. Compile
 
@@ -196,7 +270,15 @@ python -c "import sqlite3; c=sqlite3.connect('assets/data/cards/cards.db');
 print(list(c.execute(\"select c.name from set_cards s join cards c on c.id=s.card_id where s.set_code='VOL4' and c.unimplemented=1\")))"
 ```
 
-It should print `[]`. Compile errors give the file, line and column.
+It should print `[]` (or run `ygoc --check <SET>` again: `0 need a
+script`). Compile errors give the file, line and column. A card scripted
+in two places is one of them:
+
+```
+vol6/vol6.ygo:3:6: `polymerization` is already scripted at starter_box/starter_box.ygo:8: ...
+```
+
+Delete the new copy; if the old one is wrong, fix it where it is.
 
 ## 5. Test
 
@@ -226,7 +308,10 @@ Seeds open the game straight into a duel. The format is in
   Extra Deck.
 
 Generate them with a short Python script and check every name against
-`cards.db`. To launch one (close any game window first, since a running
+`cards.db`, and that none is `unimplemented`: a seed can't hold a card
+with no script. A Fusion whose material has none (Vol.6's Thousand
+Dragon: Time Wizard) stays out of the seeds' Extra Decks; say so in the
+`desc`. To launch one (close any game window first, since a running
 game locks `duel_ui.exe`):
 
 ```sh

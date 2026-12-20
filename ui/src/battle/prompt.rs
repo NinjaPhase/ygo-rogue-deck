@@ -341,6 +341,8 @@ impl Battle {
         };
         let title = match cause {
             WindowCause::Summon(r) => format!("{} summoned {}.", who(r.player), shown(r)),
+            // Before it succeeds: only a Counter Trap that negates a summon.
+            WindowCause::WouldSummon(r) => format!("{} is summoning {}: negate it?", who(r.player), shown(r)),
             WindowCause::Attack { attacker, target } => match target {
                 AttackTarget::Direct => format!("{} attacks directly.", shown(attacker)),
                 AttackTarget::Monster(z) => {

@@ -32,6 +32,12 @@ pub struct EffectDecl {
     pub during: Option<During>,
     /// `limit: once_while_face_up;` (Sanga of the Thunder).
     pub once_while_face_up: bool,
+    /// `limit: once_per_turn;`: once a turn for its player, by the card's
+    /// name (Sangan).
+    pub once_per_turn: bool,
+    /// `Trigger::WouldSummon`, `Trigger::CardActivated`: whose summon or
+    /// activation it answers, from its controller's side.
+    pub whose: Controller,
 }
 
 /// `during(phase(<whose>, <step>))`: when an effect can be used.
@@ -101,6 +107,16 @@ pub enum Trigger {
     Procedure,
     /// A monster's lasting effect: nothing to activate (Mystic Lamp).
     Continuous,
+    /// A monster is being summoned (Normal, Flip, or Special by a summon
+    /// procedure), not yet successfully: its summon can be negated
+    /// (Solemn Judgment, Horn of Heaven). The trigger's card is it.
+    WouldSummon,
+    /// A Spell or Trap Card was activated (not a monster's effect): a
+    /// response to it (Magic Jammer). The trigger's card is it.
+    CardActivated,
+    /// This card was sent from the field to the GY (Sangan): it activates
+    /// there.
+    SentToGrave,
 }
 
 /// A player, from the effect's user's side.
@@ -133,6 +149,14 @@ pub enum Continuous {
     LockPosition { race: String, defense: bool },
     /// `direct_attack(this)`: this monster can attack directly.
     DirectAttack,
+    /// `boost(attribute == A | attribute == B, atk, def)`: every face-up
+    /// monster of these Attributes (on either field) gains (or loses) ATK
+    /// and DEF (Hoshiningen).
+    BoostAttribute { attributes: Vec<String>, atk: i32, def: i32 },
+    /// `boost(this, atk, def, per = <n>)`: this monster gains `atk` and
+    /// `def` for each of the number its script's code at `per` counts
+    /// (Shadow Ghoul, Muka Muka).
+    Gains { atk: i32, def: i32, per: u16 },
 }
 
 /// One pick an effect asks for, as the UI shows it.

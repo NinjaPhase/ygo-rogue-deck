@@ -324,7 +324,7 @@ fn resolve(set: RuleSet, dir: &Path, seen: &mut Vec<PathBuf>) -> Result<RuleSet,
 fn respond_ok(duel: &Duel, me: PlayerId) -> bool {
     match duel.prompt().kind {
         PromptKind::Window { cause: WindowCause::Chain } => duel.chain().last().is_some_and(|l| l.player != me),
-        PromptKind::Window { cause: WindowCause::Summon(r) } => r.player != me,
+        PromptKind::Window { cause: WindowCause::Summon(r) | WindowCause::WouldSummon(r) } => r.player != me,
         PromptKind::Window { .. } => true,
         _ => false,
     }

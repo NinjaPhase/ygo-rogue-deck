@@ -44,6 +44,8 @@ enum Block<'a> {
     Condition(&'a Expr),
     /// `count(cards) > 0`.
     Requires(Expr),
+    /// A number (`boost(this, ..., per = <n>)`).
+    Value(&'a Expr),
 }
 
 struct Cx<'a> {
@@ -116,11 +118,13 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             cx.op(Op::Procedure);
         }
         if let Some((l, pos)) = &eff.limit {
-            if l != "once_while_face_up" {
-                return Err(err(pos, format!("`limit:` is `once_while_face_up` for now, not `{l}`")));
-            }
+            let n = match l.as_str() {
+                "once_while_face_up" => op::limit::ONCE_WHILE_FACE_UP,
+                "once_per_turn" => op::limit::ONCE_PER_TURN,
+                _ => return Err(err(pos, format!("`limit:` is `once_while_face_up` or `once_per_turn`, not `{l}`"))),
+            };
             cx.op(Op::Limit);
-            put_smart(&mut cx.out, op::limit::ONCE_WHILE_FACE_UP);
+            put_smart(&mut cx.out, n);
         }
         if let Some((z, pos)) = &eff.from {
             if z != "hand" {
@@ -159,6 +163,31 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             put_smart(&mut cx.out, who);
         }
         for c in &eff.continuous {
+            // `boost(this, 100, 0, per = count(...))`: this monster's own,
+            // by a number counted as it is.
+            if let ExprKind::Call(f, args) = &c.kind
+                && f == "boost"
+                && matches!(args.first().map(|a| &a.kind), Some(ExprKind::Ident(t)) if t == "this")
+            {
+                let usage = "`boost(this, <atk>, <def>, per = <number>)`: this card gains that much for each (Shadow Ghoul: boost(this, 100, 0, per = count(monster, $user.graveyard)))";
+                let per = args.iter().find_map(|a| match &a.kind {
+                    ExprKind::Named(n, v) if n == "per" => Some(v.as_ref()),
+                    _ => None,
+                });
+                let pos = positional(args);
+                let (Some(per), [_, atk, def]) = (per, pos.as_slice()) else { return cx.err(&c.pos, usage) };
+                let num = |x: &Expr| match &x.kind {
+                    ExprKind::Int(n) => Ok(*n as i32),
+                    _ => cx.err(&x.pos, "a number of ATK or DEF, like 100"),
+                };
+                let (atk, def) = (num(atk)?, num(def)?);
+                cx.op(Op::Gains);
+                for n in [atk, def] {
+                    cx.out.extend_from_slice(&n.to_le_bytes());
+                }
+                blocks.push((cx.addr_slot(), Block::Value(per)));
+                continue;
+            }
             let (kind, who, races, a, b) = cx.continuous(c)?;
             cx.op(Op::Continuous);
             put_smart(&mut cx.out, kind);
@@ -230,6 +259,12 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             Block::Condition(e) => {
                 let start = cx.out.len();
                 cx.want(e, false, &[Ty::Bool])?;
+                cx.op(Op::Ret);
+                cx.spans.push((start as u32, cx.out.len() as u32, e.pos.line));
+            }
+            Block::Value(e) => {
+                let start = cx.out.len();
+                cx.want(e, false, &[Ty::Int])?;
                 cx.op(Op::Ret);
                 cx.spans.push((start as u32, cx.out.len() as u32, e.pos.line));
             }
@@ -483,12 +518,16 @@ impl Cx<'_> {
                 Ok((op::continuous::CANNOT_ATTACK, who, 0, 0, 0))
             }
             ("cannot_attack", _) => self.err(&e.pos, "`cannot_attack` takes whose monsters: cannot_attack($opp)"),
-            ("boost", [races, atk, def]) => {
-                let races = self.races(races)?;
+            ("boost", [which, atk, def]) => {
                 let num = |x: &Expr| match &x.kind {
                     ExprKind::Int(n) => Ok(*n as i32),
                     _ => self.err(&x.pos, "a number of ATK or DEF, like 200 or -200"),
                 };
+                // Attributes (Hoshiningen), or Types (the Field Spells).
+                if let Some(attrs) = self.attributes(which)? {
+                    return Ok((op::continuous::BOOST_ATTRIBUTE, both, attrs, num(atk)?, num(def)?));
+                }
+                let races = self.races(which)?;
                 Ok((op::continuous::BOOST, both, races, num(atk)?, num(def)?))
             }
             ("boost", _) => self.err(&e.pos, "`boost` takes races, ATK and DEF: boost(race == INSECT | race == BEAST, 200, 200)"),
@@ -508,6 +547,26 @@ impl Cx<'_> {
             ("direct_attack", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "this" => Ok((op::continuous::DIRECT_ATTACK, 0, 0, 0, 0)),
             ("direct_attack", _) => self.err(&e.pos, "`direct_attack` takes `this`: direct_attack(this)"),
             _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`)")),
+        }
+    }
+
+    /// `attribute == A | attribute == B` → their bits (`effects::ATTRIBUTES`
+    /// order); `None` if `e` isn't about Attributes.
+    fn attributes(&self, e: &Expr) -> Result<Option<i32>, Error> {
+        match &e.kind {
+            ExprKind::Binary(BinOp::Or, a, b) => match (self.attributes(a)?, self.attributes(b)?) {
+                (Some(x), Some(y)) => Ok(Some(x | y)),
+                (None, None) => Ok(None),
+                _ => self.err(&e.pos, "Attributes or Types, not both: attribute == LIGHT | attribute == DARK"),
+            },
+            ExprKind::Binary(BinOp::Eq, a, b) if matches!(&a.kind, ExprKind::Ident(n) if n == "attribute") => match &b.kind {
+                ExprKind::Ident(r) => match crate::effects::ATTRIBUTES.iter().position(|x| x.eq_ignore_ascii_case(r)) {
+                    Some(i) => Ok(Some(1 << i)),
+                    None => self.err(&b.pos, "an Attribute, like `LIGHT` or `DARK`"),
+                },
+                _ => self.err(&b.pos, "an Attribute, like `LIGHT` or `DARK`"),
+            },
+            _ => Ok(None),
         }
     }
 
@@ -583,7 +642,35 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 0);
                 Ok(())
             }
-            _ => self.err(&ev.pos, format!("unknown event `{name}` (known: summoned, flipped, attacked, battle_damage, activated)")),
+            // Any player's: a summon under way (Solemn Judgment), a Spell or
+            // Trap Card's activation (Magic Jammer).
+            "would_be_summoned" | "card_activated" => {
+                let [who] = ev_args.as_slice() else {
+                    return self.err(&ev.pos, format!("`{name}` takes whose: {name}($user | $opp)"));
+                };
+                let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, if name == "card_activated" { op::event::CARD_ACTIVATED } else { op::event::WOULD_BE_SUMMONED });
+                put_smart(&mut self.out, who);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
+            "sent_to_graveyard" => {
+                let usage = "`sent_to_graveyard` takes `this` and where from: sent_to_graveyard(this, from = field)";
+                let [this, Expr { kind: ExprKind::Named(n, from), .. }] = ev_args.as_slice() else { return self.err(&ev.pos, usage) };
+                if !matches!(&this.kind, ExprKind::Ident(t) if t == "this") || n != "from" || !matches!(&from.kind, ExprKind::Ident(f) if f == "field") {
+                    return self.err(&ev.pos, usage);
+                }
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::SENT_TO_GRAVEYARD);
+                put_smart(&mut self.out, 0);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
+            _ => self.err(
+                &ev.pos,
+                format!("unknown event `{name}` (known: summoned, would_be_summoned, flipped, attacked, battle_damage, activated, card_activated, sent_to_graveyard)"),
+            ),
         }
     }
 
@@ -927,7 +1014,7 @@ impl Cx<'_> {
                 self.op(if name == "gain_lp" { Op::GainLp } else { Op::Damage });
                 Ok(Ty::Unit)
             }
-            "discard" | "tribute" | "take_control" | "negate_effect" => {
+            "discard" | "tribute" | "take_control" | "negate_effect" | "negate_activation" | "negate_summon" => {
                 self.arity(e, name, args, &[1, 2], "the cards and, optionally, an out slot: discard(select(card, 1, $user.hand))")?;
                 if name == "take_control" && until.is_none() {
                     return self.err(&e.pos, "`take_control` needs `until = end_phase`");
@@ -937,6 +1024,8 @@ impl Cx<'_> {
                     "discard" => Op::Discard,
                     "tribute" => Op::Tribute,
                     "take_control" => Op::TakeControl,
+                    "negate_activation" => Op::NegateActivation,
+                    "negate_summon" => Op::NegateSummon,
                     _ => Op::NegateEffect,
                 });
                 if let Some(s) = args.get(1) {
@@ -944,6 +1033,26 @@ impl Cx<'_> {
                     self.store_out(n);
                 }
                 Ok(Ty::Cards)
+            }
+            "cannot_activate" => {
+                self.arity(e, name, args, &[2], "players and cards, whose names they can't activate this turn: cannot_activate($user, $out.1)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.want(&args[1], pred, &[Ty::Cards])?;
+                self.op(Op::CannotActivate);
+                Ok(Ty::Unit)
+            }
+            "pay_lp" => {
+                self.arity(e, name, args, &[2], "a player and an amount, or `half`: pay_lp($user, 1000), pay_lp($user, half)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                let half = matches!(&args[1].kind, ExprKind::Ident(h) if h == "half");
+                if half {
+                    self.int(0);
+                } else {
+                    self.want(&args[1], pred, &[Ty::Int])?;
+                }
+                self.op(Op::PayLp);
+                put_smart(&mut self.out, if half { op::PAY_LP_HALF } else { 0 });
+                Ok(Ty::Unit)
             }
             "destroy_instead" => {
                 self.arity(e, name, args, &[1], "`this`: destroy_instead(this)")?;
@@ -996,7 +1105,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, gain_lp, damage, cannot_attack_next_turn, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, turns_equipped, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, when, during)"
                 ),
             ),
         }

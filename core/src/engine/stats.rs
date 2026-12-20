@@ -52,13 +52,19 @@ impl Duel {
             .map(|f| f.script_equip[k])
             .sum();
         let races = self.races_of(r);
+        let attributes = self.attributes_of(r);
         let field: i32 = self
             .continuous()
             .into_iter()
-            .filter_map(|(_, _, c)| match c {
+            .filter_map(|(p, at, c)| match c {
                 Continuous::Boost { races: rs, atk, def } if rs.iter().any(|x| races.iter().any(|y| y.eq_ignore_ascii_case(x))) => {
                     Some(if k == 0 { atk } else { def })
                 }
+                Continuous::BoostAttribute { attributes: xs, atk, def } if xs.iter().any(|x| attributes.iter().any(|y| y.eq_ignore_ascii_case(x))) => {
+                    Some(if k == 0 { atk } else { def })
+                }
+                // Its own, counted now (Shadow Ghoul's monsters in the GY).
+                Continuous::Gains { atk, def, per } if at == r => Some(if k == 0 { atk } else { def } * self.script_count(p, at, per)),
                 _ => None,
             })
             .sum();
