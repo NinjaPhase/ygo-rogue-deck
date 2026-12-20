@@ -93,10 +93,20 @@ pub struct Duel {
     /// A `call_coin()` waits for this player's call (for this card).
     calling_coin: Option<(PlayerId, CardId)>,
     /// Field cards that left the field during this step, and the ATK each
-    /// had there face-up (0 if Set, or not a monster): `sum(atk, ...)` of
-    /// destroyed monsters (Time Wizard's damage), and `count(card, $out.1)`
-    /// of the cards a `destroy` took ("if you do").
-    pub(super) left_atk: Vec<(CardRef, i32)>,
+    /// had there (see `Left`): `sum(atk, ...)` of destroyed monsters (Time
+    /// Wizard's damage), and `count(card, $out.1)` of the cards a
+    /// `destroy` took ("if you do").
+    pub(super) left_atk: Vec<Left>,
+    /// Marked monsters (`mark`) that left the field, still marked till
+    /// they are placed on it again: The Immortal of Thunder's trigger in
+    /// the GY (it may wait past this step).
+    pub(super) marked_left: Vec<CardId>,
+    /// The players who take no battle damage from the battle being fought
+    /// (Kuriboh).
+    pub(super) no_battle_damage: [bool; 2],
+    /// The Battle Phase of that turn was ended by an effect (The Unhappy
+    /// Maiden): no more attacks, on to Main Phase 2.
+    pub(super) battle_ended: Option<u32>,
     /// What the first link of the chain answered: chained cards can still
     /// answer it.
     chain_cause: Option<WindowCause>,
@@ -166,6 +176,9 @@ impl Duel {
             choosing_player: None,
             calling_coin: None,
             left_atk: Vec::new(),
+            no_battle_damage: [false; 2],
+            marked_left: Vec::new(),
+            battle_ended: None,
             chain_cause: None,
             attack_field: Vec::new(),
             replaying: None,

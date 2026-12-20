@@ -1,5 +1,5 @@
 //! OCG Premium Pack and Premium Pack 2 as YGOScript:
-//! `core/scripts/premium_pack/premium_pack.ygo`. Beyond Vol.6:
+//! `core/scripts/series1/premium_pack/premium_pack.ygo`. Beyond Vol.6:
 //! `call_coin()` and `if(<condition>, [ ... ], [ ... ])`, `*` and `/`,
 //! `sum(atk, $out.1)` of destroyed monsters, `limit: once_per_turn` (each
 //! copy), `set_atk(..., until = end_of_turn)`, `win(...)` in the hand

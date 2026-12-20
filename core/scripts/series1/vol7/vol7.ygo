@@ -1,0 +1,231 @@
+// OCG Vol.7 (January 2000), the last of Series 1: its 24 cards with
+// effects (VOL7-018, D.D. Warrior, was missing from the data and re-
+// imported). The other 28 are Normal Monsters: no script. Labels are the
+// cards' current text.
+
+// ATK that counts the other Battleguard.
+
+card swamp_battleguard {
+    effect {
+        label: "This card gains 500 ATK for each \"Lava Battleguard\" you control.";
+        continuous: [ boost(this, 500, 0, per = count(face_up & name == lava_battleguard, $user.monster_zone)) ];
+    }
+}
+
+card lava_battleguard {
+    effect {
+        label: "This card gains 500 ATK for each \"Swamp Battleguard\" you control.";
+        continuous: [ boost(this, 500, 0, per = count(face_up & name == swamp_battleguard, $user.monster_zone)) ];
+    }
+}
+
+// From the hand: a Quick Effect in damage calculation, and a search.
+
+card kuriboh {
+    effect {
+        label: "During your opponent's turn, at damage calculation: You can discard this card; you take no battle damage from that battle (this is a Quick Effect).";
+        from: hand;
+        speed: quick;
+        condition: [ during(phase($opp, damage_calculation)), takes_battle_damage($user) ];
+        cost: [ discard(this) ];
+        resolve: [ no_battle_damage($user) ];
+    }
+}
+
+card thunder_dragon {
+    effect {
+        label: "You can discard this card; add up to 2 \"Thunder Dragon\" from your Deck to your hand.";
+        from: hand;
+        condition: [ count(name == thunder_dragon, $user.deck) > 0 ];
+        cost: [ discard(this) ];
+        resolve: [ add_to_hand(select(name == thunder_dragon, 2, $user.deck, up_to = true, select = true)) ];
+    }
+}
+
+// Once per turn: a Tribute for damage, three coins.
+
+card catapult_turtle {
+    effect {
+        label: "Once per turn: You can Tribute 1 monster; inflict damage to your opponent equal to half the Tributed monster's ATK on the field.";
+        limit: once_per_turn;
+        cost: [ tribute(select(monster, 1, $user.monster_zone, select = true), 1) ];
+        resolve: [ damage($opp, sum(atk, $out.1) / 2) ];
+    }
+}
+
+card barrel_dragon {
+    effect {
+        label: "Once per turn: You can target 1 monster your opponent controls; toss a coin 3 times and destroy it if at least 2 of the results are heads.";
+        limit: once_per_turn;
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1, select = true),
+            count(card, $target.1) > 0,
+            toss_coins(3) >= 2,
+            destroy($target.1)
+        ];
+    }
+}
+
+// FLIP effects.
+
+card princess_of_tsurugi {
+    effect {
+        label: "FLIP: Inflict 500 damage to your opponent for each Spell and Trap Card on your opponent's side of the field.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ damage($opp, count(spell | trap, $opp.spell_trap_zone | $opp.field_zone) * 500) ];
+    }
+}
+
+// Its LP loss only once its FLIP effect has resolved (as ygopro).
+card the_immortal_of_thunder {
+    effect {
+        label: "FLIP: Increase your Life Points by 3000 points.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ gain_lp($user, 3000), mark(this) ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard, you lose 5000 Life Points.";
+        condition: [ when(sent_to_graveyard(this, from = field)), marked(this) ];
+        resolve: [ lose_lp($user, 5000) ];
+    }
+}
+
+// Battles.
+
+card d_d_warrior {
+    effect {
+        label: "After damage calculation, when this card battles a monster: Banish that monster, also banish this card.";
+        condition: [ when(battled(this)) ];
+        resolve: [ banish($event.card), banish(this) ];
+    }
+}
+
+card dark_elf {
+    effect {
+        label: "This card requires a cost of 1000 of your own Life Points to attack.";
+        continuous: [ attack_cost(this, 1000) ];
+    }
+}
+
+card the_unhappy_maiden {
+    effect {
+        label: "When this card is sent to the Graveyard as a result of battle, the Battle Phase for that turn ends immediately.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ end_battle_phase() ];
+    }
+}
+
+// Its controller's Standby Phases and End Phases.
+
+card mushroom_man_2 {
+    effect {
+        label: "A player controlling this monster loses 300 Life Points during each of his/her Standby Phases when this card is face-up on the field.";
+        condition: [ during(phase($user, standby_phase)) ];
+        resolve: [ damage($user, 300) ];
+    }
+    effect {
+        label: "Control of this card is shifted to your opponent by paying 500 Life Points at your own End Phase.";
+        condition: [ during(phase($user, end_phase)), count(card, $opp.monster_zone) < 5 ];
+        optional: true;
+        prompt: "Pay 500 LP to give control of Mushroom Man #2 to your opponent?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ give_control(this) ];
+    }
+}
+
+// Spells.
+
+card tremendous_fire {
+    effect {
+        label: "Inflict 1000 points of damage to your opponent's Life Points and 500 points of damage to your Life Points.";
+        resolve: [ damage($opp, 1000), damage($user, 500) ];
+    }
+}
+
+card shield_sword {
+    effect {
+        label: "Switch the original ATK and DEF of all face-up monsters currently on the field, until the end of this turn.";
+        condition: [ count(face_up & monster, $user.monster_zone | $opp.monster_zone) > 0 ];
+        resolve: [ swap_atk_def(all(face_up & monster, $user.monster_zone | $opp.monster_zone), until = end_of_turn) ];
+    }
+}
+
+card block_attack {
+    effect {
+        label: "Target 1 face-up Attack Position monster your opponent controls; change that target to face-up Defense Position.";
+        resolve: [
+            target(face_up & attack_position, 1, $opp.monster_zone, 1, select = true),
+            change_position($target.1, position = defense)
+        ];
+    }
+}
+
+// Equip Spells.
+
+card sword_of_deep_seated {
+    effect {
+        label: "The equipped monster gains 500 ATK/DEF.";
+        resolve: [
+            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 500, 500)
+        ];
+    }
+    effect {
+        label: "If this card is sent to your GY: Place it on top of your Deck.";
+        condition: [ when(sent_to_graveyard(this)) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+card germ_infection {
+    effect {
+        label: "The ATK of a non Machine-Type monster equipped with this card is decreased by 300 points at each of its Standby Phases.";
+        resolve: [
+            target(face_up & !(race == MACHINE), 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 0, 0)
+        ];
+        continuous: [ boost(equipped, -300, 0, per = standby_phases_equipped()) ];
+    }
+}
+
+card paralyzing_potion {
+    effect {
+        label: "A non Machine-Type monster equipped with this card cannot attack.";
+        resolve: [
+            target(face_up & !(race == MACHINE), 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 0, 0)
+        ];
+        continuous: [ cannot_attack(equipped) ];
+    }
+}
+
+// Traps.
+
+card mirror_force {
+    effect {
+        label: "When an opponent's monster declares an attack: Destroy all your opponent's Attack Position monsters.";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [ destroy(all(attack_position, $opp.monster_zone)) ];
+    }
+}
+
+// A Continuous Trap: activated with nothing to do, then its effect while
+// face-up.
+card robbin_goblin {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Each time a monster you control inflicts Battle Damage to your opponent, your opponent discards 1 random card.";
+        condition: [ when(battle_damage($user.monster_zone, $opp)) ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+// Fusion Monsters.
+
+card rabid_horseman { materials: [battle_ox, mystic_horseman]; }
+card labyrinth_tank { materials: [giga_tech_wolf, cannon_soldier]; }
+card cyber_saurus { materials: [blast_juggler, two_headed_king_rex]; }
+card twin_headed_thunder_dragon { materials: [thunder_dragon, thunder_dragon]; }

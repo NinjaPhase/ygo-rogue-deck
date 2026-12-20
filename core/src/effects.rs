@@ -119,7 +119,26 @@ pub enum Trigger {
     CardActivated,
     /// This card was sent from the field to the GY (Sangan): it activates
     /// there.
+    LeftFieldToGrave,
+    /// This card was sent to the GY from anywhere (Sword of Deep-Seated):
+    /// it activates there.
     SentToGrave,
+    /// The opponent's monster declared an attack: a response to it (Mirror
+    /// Force). The trigger's card is the attacker.
+    OpponentAttack,
+    /// After damage calculation, this card battled a monster (D.D.
+    /// Warrior). The trigger's card is that monster.
+    AfterDamageCalc,
+    /// This card was destroyed by battle and sent to the GY (The Unhappy
+    /// Maiden).
+    DestroyedByBattle,
+    /// A monster its controller controls inflicted battle damage to the
+    /// opponent (Robbin' Goblin, a face-up card). The trigger's card is
+    /// that monster.
+    AnyBattleDamage,
+    /// As the End Phase of `EffectDecl::during`'s player starts (Mushroom
+    /// Man #2).
+    EndPhase,
 }
 
 /// A player, from the effect's user's side.
@@ -160,6 +179,16 @@ pub enum Continuous {
     /// `def` for each of the number its script's code at `per` counts
     /// (Shadow Ghoul, Muka Muka).
     Gains { atk: i32, def: i32, per: u16 },
+    /// `boost(equipped, atk, def, per = <n>)` (an equip card): the monster
+    /// it equips gains `atk` and `def` for each of the number its script's
+    /// code at `per` counts, `this` being the equip card (Germ Infection).
+    EquippedGains { atk: i32, def: i32, per: u16 },
+    /// `cannot_attack(equipped)` (an equip card): the monster it equips
+    /// can't attack (Paralyzing Potion).
+    EquippedCannotAttack,
+    /// `attack_cost(this, lp)`: this monster's controller pays `lp` LP to
+    /// declare its attack, and it can't attack without them (Dark Elf).
+    AttackCost { lp: i32 },
 }
 
 /// One pick an effect asks for, as the UI shows it.

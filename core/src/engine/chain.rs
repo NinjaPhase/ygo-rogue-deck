@@ -100,9 +100,21 @@ impl Duel {
             negated: false,
             card_activation: spell_trap,
             effect,
+            left: Vec::new(),
         });
+        let before = self.left_atk.len();
         self.script_pay(self.chain.len() - 1, ev);
+        self.keep_cost_left(before);
         self.offer(opponent(me), WindowCause::Chain, false, ev);
+    }
+
+    /// The field cards the last link's cost just took away (from
+    /// `left_atk[before..]`): kept with the link for its resolution.
+    fn keep_cost_left(&mut self, before: usize) {
+        let left: Vec<Left> = self.left_atk.get(before..).unwrap_or_default().to_vec();
+        if let Some(l) = self.chain.last_mut() {
+            l.left = left;
+        }
     }
 
     /// Special Summon the card at `source` (in the hand) by its summon
@@ -122,6 +134,7 @@ impl Duel {
             negated: false,
             card_activation: false,
             effect,
+            left: Vec::new(),
         });
         self.script_pay(self.chain.len() - 1, ev);
         let link = self.chain.pop().expect("pushed");
@@ -228,9 +241,12 @@ impl Duel {
             negated: false,
             card_activation: false,
             effect: c.effect,
+            left: Vec::new(),
         });
         // Its cost (Blast Juggler Tributes itself).
+        let before = self.left_atk.len();
         self.script_pay(self.chain.len() - 1, ev);
+        self.keep_cost_left(before);
         if matches!(self.todo.front(), Some(Todo::Effect(_))) {
             self.building = true;
             return;

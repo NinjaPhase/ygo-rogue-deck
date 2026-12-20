@@ -30,8 +30,14 @@ impl Duel {
         match phase {
             // The first player skips their first draw.
             Phase::Draw if self.turn > 1 => self.draw(tp, ev),
-            Phase::Standby => self.standby_triggers(tp),
-            Phase::End => self.count_end_phase(tp, ev),
+            Phase::Standby => {
+                self.count_standby_phase(tp);
+                self.phase_triggers(tp, Trigger::Standby);
+            }
+            Phase::End => {
+                self.count_end_phase(tp, ev);
+                self.phase_triggers(tp, Trigger::EndPhase);
+            }
             _ => {}
         }
         if matches!(phase, Phase::Draw | Phase::Standby | Phase::Battle | Phase::End) {
@@ -39,9 +45,11 @@ impl Duel {
         }
     }
 
-    /// The Standby Phase of `tp` starts: face-up monsters' effects for it
-    /// (`during(phase($user, standby_phase))`: Blast Juggler) trigger.
-    fn standby_triggers(&mut self, tp: PlayerId) {
+    /// The Standby Phase (`Trigger::Standby`) or End Phase
+    /// (`Trigger::EndPhase`) of `tp` starts: face-up monsters' effects for
+    /// it trigger (`during(phase($user, standby_phase))`: Blast Juggler;
+    /// `end_phase`: Mushroom Man #2).
+    fn phase_triggers(&mut self, tp: PlayerId, trigger: Trigger) {
         for p in [tp, opponent(tp)] {
             for z in 0..MONSTER_ZONES {
                 let r = CardRef::monster(p, z);
@@ -49,11 +57,27 @@ impl Duel {
                 let card = m.card;
                 let fires = self
                     .card(card)
-                    .and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::Standby))
+                    .and_then(|c| c.effects.iter().find(|e| e.trigger == trigger))
                     .and_then(|e| e.during)
                     .is_some_and(|d| players_for(d.whose, p).contains(&tp));
                 if fires {
-                    self.spawn_trigger(r, card, Trigger::Standby, None);
+                    self.spawn_trigger(r, card, trigger, None);
+                }
+            }
+        }
+    }
+
+    /// Equip cards count the Standby Phases of their monster's controller
+    /// (Germ Infection's `standby_phases_equipped()`).
+    fn count_standby_phase(&mut self, tp: PlayerId) {
+        for p in 0..2 {
+            for z in 0..SPELL_TRAP_ZONES {
+                let r = CardRef::spell_trap(p, z);
+                let Some(to) = self.field_card(r).filter(|f| f.position.is_face_up()).and_then(|f| f.equipped_to) else { continue };
+                if to.player == tp
+                    && let Some(f) = self.field_card_mut(r)
+                {
+                    f.standbys += 1;
                 }
             }
         }

@@ -1,4 +1,4 @@
-//! OCG Vol.2 as YGOScript: `core/scripts/vol2/vol2.ygo`. Beyond Vol.1:
+//! OCG Vol.2 as YGOScript: `core/scripts/series1/vol2/vol2.ygo`. Beyond Vol.1:
 //! `special_summon` (Monster Reborn), `reveal` and destroying only a Spell
 //! (De-Spell), and `lasts:` / `continuous:` (Swords of Revealing Light).
 

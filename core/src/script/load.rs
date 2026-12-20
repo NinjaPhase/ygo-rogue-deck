@@ -77,6 +77,9 @@ pub struct EffectScript {
     /// `boost(this, <atk>, <def>, per = <n>)`: ATK, DEF, and where the
     /// code counting `n` is.
     pub gains: Vec<(i32, i32, u16)>,
+    /// `boost(equipped, <atk>, <def>, per = <n>)` (an equip card): the
+    /// same, for the monster it equips.
+    pub equip_gains: Vec<(i32, i32, u16)>,
     /// `from:`: the zone it is activated from (`op::ZONES`), if not the
     /// field.
     pub from: Option<u16>,
@@ -173,6 +176,13 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
                 };
                 e.gains.push((n(0), n(1), a(2)))
             }
+            (Op::EquipGains, Some(e)) => {
+                let n = |k: usize| match i.args[k] {
+                    Arg::Int(n) => n as i32,
+                    _ => 0,
+                };
+                e.equip_gains.push((n(0), n(1), a(2)))
+            }
             (Op::WinIf, Some(e)) => e.win = Some(a(0)),
             (Op::Ritual, Some(e)) => e.ritual = Some(i.args[0].int() as u32),
             (Op::Activation, Some(e)) => e.activation = Some(a(0)),
@@ -240,7 +250,12 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             }
             Some([ev, _, _]) if ev == event::FLIPPED => Trigger::Flip,
             Some([ev, _, _]) if ev == event::ATTACKED => Trigger::Attacked,
+            Some([ev, _, _]) if ev == event::BATTLED => Trigger::AfterDamageCalc,
+            Some([ev, _, _]) if ev == event::DESTROYED_BY_BATTLE => Trigger::DestroyedByBattle,
+            // Any monster its controller controls (Robbin' Goblin).
+            Some([ev, w, 1]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::AnyBattleDamage,
             Some([ev, w, _]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::BattleDamage,
+            Some([ev, w, _]) if ev == event::ATTACK_DECLARED && w == who::OPP => Trigger::OpponentAttack,
             Some([ev, w, _]) if ev == event::ACTIVATED && w == who::OPP => Trigger::OpponentActivates,
             Some([ev, w, _]) if ev == event::WOULD_BE_SUMMONED => {
                 d.whose = controller(w);
@@ -250,12 +265,17 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 d.whose = controller(w);
                 Trigger::CardActivated
             }
-            Some([ev, _, _]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
+            // From anywhere (Sword of Deep-Seated), or from the field only
+            // (Sangan).
+            Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
+            Some([ev, _, _]) if ev == event::SENT_TO_GRAVEYARD => Trigger::LeftFieldToGrave,
             Some([ev, w, _]) => return Err(format!("{}: the engine has no trigger for event {ev} by {w} yet", card.name)),
             None if e.procedure => Trigger::Procedure,
             // `during(phase(<whose>, standby_phase))` without `speed: quick`:
             // a trigger as that Standby Phase starts (Blast Juggler).
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::STANDBY_PHASE) => Trigger::Standby,
+            // ... or as that End Phase starts (Mushroom Man #2).
+            None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::END_PHASE) => Trigger::EndPhase,
             // A monster's lasting effect, with nothing to activate (Mystic
             // Lamp's direct attacks).
             None if card.kind == CardKind::Monster
@@ -295,6 +315,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                     defense: x as u16 != position::ATTACK,
                 },
                 continuous::DIRECT_ATTACK => Continuous::DirectAttack,
+                continuous::CANNOT_ATTACK_EQUIPPED => Continuous::EquippedCannotAttack,
+                continuous::ATTACK_COST => Continuous::AttackCost { lp: x },
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
@@ -304,6 +326,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         }
         for &(atk, def, per) in &e.gains {
             d.continuous.push(Continuous::Gains { atk, def, per });
+        }
+        for &(atk, def, per) in &e.equip_gains {
+            d.continuous.push(Continuous::EquippedGains { atk, def, per });
         }
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
         d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;

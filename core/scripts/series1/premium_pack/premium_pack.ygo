@@ -16,7 +16,7 @@ card time_wizard {
                 [
                     destroy(all(monster, $user.monster_zone), 1),
                     count(card, $out.1) > 0,
-                    damage($user, sum(atk, $out.1) / 2)
+                    damage($user, sum(atk, $out.1, face_up = true) / 2)
                 ])
         ];
     }

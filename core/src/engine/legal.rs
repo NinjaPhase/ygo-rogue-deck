@@ -194,7 +194,10 @@ impl Duel {
         if in_calc != eff.during.is_some_and(|d| d.damage_calculation) {
             return None;
         }
-        let answers = matches!(eff.trigger, Trigger::OpponentSummon | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated);
+        let answers = matches!(
+            eff.trigger,
+            Trigger::OpponentSummon | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated | Trigger::OpponentAttack
+        );
         let Some(cause) = cause else { return (!answers).then_some(None) };
         // A summon after it succeeded (Trap Hole): the opponent's, of the
         // kinds it answers.
@@ -213,6 +216,12 @@ impl Duel {
             (WindowCause::Summon(r), Trigger::OpponentSummon) => summoned(r),
             (WindowCause::Chain, Trigger::OpponentSummon) => match self.chain_cause {
                 Some(WindowCause::Summon(r)) => summoned(r),
+                _ => None,
+            },
+            // The opponent's monster declared an attack (Mirror Force).
+            (WindowCause::Attack { attacker, .. }, Trigger::OpponentAttack) => (attacker.player != p).then_some(Some(attacker)),
+            (WindowCause::Chain, Trigger::OpponentAttack) => match self.chain_cause {
+                Some(WindowCause::Attack { attacker, .. }) if attacker.player != p => Some(Some(attacker)),
                 _ => None,
             },
             // The opponent's link just activated (Anti Raigeki).
@@ -246,7 +255,11 @@ impl Duel {
             (CardKind::Spell, Location::SpellTrap | Location::FieldZone, Trigger::Activate) => own_main && face_down,
             (CardKind::Spell, Location::SpellTrap, Trigger::Quick) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.
-            (CardKind::Trap, Location::SpellTrap, Trigger::Quick | Trigger::OpponentSummon | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated) => {
+            (
+                CardKind::Trap,
+                Location::SpellTrap,
+                Trigger::Quick | Trigger::OpponentSummon | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated | Trigger::OpponentAttack,
+            ) => {
                 face_down && set_before
             }
             (CardKind::Monster, Location::Monster, Trigger::Ignition) => own_main && !face_down && !e.from_hand,
@@ -254,7 +267,9 @@ impl Duel {
             (CardKind::Monster, Location::Hand, Trigger::Ignition) => own_main && e.from_hand,
             // Its summon procedure (Larvae Moth), as a Normal Summon would be.
             (CardKind::Monster, Location::Hand, Trigger::Procedure) => own_main && p == self.turn_player,
-            (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down,
+            (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down && !e.from_hand,
+            // A Quick Effect from the hand (Kuriboh).
+            (CardKind::Monster, Location::Hand, Trigger::Quick) => e.from_hand,
             _ => false,
         }
     }
@@ -272,9 +287,11 @@ impl Duel {
             let Some(id) = self.card_at(source) else { continue };
             let Some((_, eff)) = self.usable_effect_in(source, id, cause) else { continue };
             let Some(answered) = self.fits(eff, p, cause) else { continue };
-            // A Spell from the hand needs a zone to go to.
+            // A Spell from the hand needs a zone to go to (as a monster
+            // card that equips: Cocoon of Evolution).
             let field = self.card(id).is_some_and(|c| c.subtypes.contains(&Subtype::Field));
-            if source.loc == Location::Hand && !field && eff.trigger != Trigger::Procedure && pl.free_spell_trap_zone().is_none() {
+            let needs_zone = self.card(id).is_some_and(|c| c.kind != CardKind::Monster) || eff.is_equip() || eff.script.category & crate::script::op::category::EQUIP != 0;
+            if source.loc == Location::Hand && !field && needs_zone && eff.trigger != Trigger::Procedure && pl.free_spell_trap_zone().is_none() {
                 continue;
             }
             for targets in self.target_options(eff, p, source, answered) {

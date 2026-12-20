@@ -1,5 +1,5 @@
 //! Starter Box: Theatrical Release as YGOScript:
-//! `core/scripts/starter_box/starter_box.ygo`. Beyond Vol.3: Polymerization
+//! `core/scripts/series1/starter_box/starter_box.ygo`. Beyond Vol.3: Polymerization
 //! (`fusion_summon()`), Field Spells (`continuous: [ boost(...) ]`) and
 //! Dragon Capture Jar (`lock_position`).
 

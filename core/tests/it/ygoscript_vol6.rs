@@ -1,4 +1,4 @@
-//! OCG Vol.6 as YGOScript: `core/scripts/vol6/vol6.ygo`. Beyond Vol.5:
+//! OCG Vol.6 as YGOScript: `core/scripts/series1/vol6/vol6.ygo`. Beyond Vol.5:
 //! `when(sent_to_graveyard(this, from = field))` with `limit:
 //! once_per_turn` and `cannot_activate`, `boost(attribute == ...)` and
 //! `boost(this, ..., per = ...)`, `pay_lp`, and the Counter Traps:
@@ -142,7 +142,7 @@ fn vol6s_cards_load() {
     // Solemn Judgment: a summon, or an activation.
     let solemn: Vec<_> = db.get(SOLEMN_JUDGMENT).unwrap().effects.iter().map(|e| e.trigger).collect();
     assert_eq!(solemn, [effects::Trigger::WouldSummon, effects::Trigger::CardActivated]);
-    assert_eq!(db.get(SANGAN).unwrap().effects[0].trigger, effects::Trigger::SentToGrave);
+    assert_eq!(db.get(SANGAN).unwrap().effects[0].trigger, effects::Trigger::LeftFieldToGrave);
     assert!(db.get(SANGAN).unwrap().effects[0].once_per_turn_by_name);
     for id in [HOSHININGEN, SHADOW_GHOUL, MUKA_MUKA] {
         assert_eq!(db.get(id).unwrap().effects[0].trigger, effects::Trigger::Continuous, "{id}");

@@ -1,4 +1,4 @@
-//! OCG Vol.5 as YGOScript: `core/scripts/vol5/vol5.ygo`. Beyond Vol.4:
+//! OCG Vol.5 as YGOScript: `core/scripts/series1/vol5/vol5.ygo`. Beyond Vol.4:
 //! `direct_attack(this)`, `when(battle_damage(this, $opp))`, `discard`,
 //! `random`, `tribute`, `reorder_deck_top`, `during(phase(...))` with
 //! `limit: once_while_face_up` and `set_atk(..., until =

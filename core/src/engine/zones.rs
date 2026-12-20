@@ -10,10 +10,15 @@ impl Duel {
         match r.loc {
             Location::Monster => {
                 let equips = self.equips_of(r);
-                // The ATK it had there, face-up (Time Wizard's damage).
-                let atk = if self.field_card(r).is_some_and(|m| m.position.is_face_up()) { self.atk(r) } else { 0 };
+                // The ATK it had there (Time Wizard's damage, Catapult
+                // Turtle's): face-up, or its ATK if Set.
+                let face_up = self.field_card(r).is_some_and(|m| m.position.is_face_up());
+                let atk = if face_up { self.atk(r) } else { self.base_atk(r) };
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
-                self.left_atk.push((r, atk));
+                self.left_atk.push(Left { at: r, card: m.card, atk, face_up, marked: m.marked });
+                if m.marked {
+                    self.marked_left.push(m.card);
+                }
                 self.leaving_field.push(m.card);
                 for (_, eq) in equips {
                     self.send_spell_trap_to_grave(eq, ev);
@@ -22,7 +27,7 @@ impl Duel {
             }
             Location::SpellTrap | Location::FieldZone => {
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
-                self.left_atk.push((r, 0));
+                self.left_atk.push(Left { at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
                 Some((s.card, false))
             }
             _ => {
@@ -75,11 +80,13 @@ impl Duel {
         if proper {
             self.players[owner].grave_proper.push(card);
         }
-        // Sent from the field to the GY (Sangan): its effect starts there.
+        // Sent to the GY (Sword of Deep-Seated), or from the field
+        // (Sangan): its effect starts there.
+        let at = CardRef::new(owner, Location::Grave, self.players[owner].graveyard.len() - 1);
         if from_field {
-            let at = CardRef::new(owner, Location::Grave, self.players[owner].graveyard.len() - 1);
-            self.spawn_trigger(at, card, Trigger::SentToGrave, None);
+            self.spawn_trigger(at, card, Trigger::LeftFieldToGrave, None);
         }
+        self.spawn_trigger(at, card, Trigger::SentToGrave, None);
     }
 
     /// A card taken off the field went somewhere other than the GY (the
@@ -111,6 +118,11 @@ impl Duel {
         let Some((card, proper)) = self.take(r, ev) else { return false };
         self.put_in_grave(owner, card, proper);
         ev.push(Event::Destroyed { player: r.player, card, battle });
+        // Destroyed by battle, in the GY (The Unhappy Maiden).
+        if battle && self.players[owner].graveyard.last() == Some(&card) {
+            let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
+            self.spawn_trigger(at, card, Trigger::DestroyedByBattle, None);
+        }
         true
     }
 
@@ -183,6 +195,8 @@ impl Duel {
         let zone = self.players[p].free_monster_zone()?;
         let mut m = FieldCard::new(card, position, self.turn);
         m.summoned_turn = Some(self.turn);
+        // A new card on the field: no mark from before.
+        self.marked_left.retain(|&c| c != card);
         self.players[p].monsters[zone] = Some(m);
         Some(zone)
     }

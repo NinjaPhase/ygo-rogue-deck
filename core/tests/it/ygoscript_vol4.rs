@@ -1,4 +1,4 @@
-//! OCG Vol.4 as YGOScript: `core/scripts/vol4/vol4.ygo`. Beyond Vol.3:
+//! OCG Vol.4 as YGOScript: `core/scripts/series1/vol4/vol4.ygo`. Beyond Vol.3:
 //! `add_to_hand`, `when(attacked(this))`, `destroy_at`,
 //! `cannot_attack_next_turn`, `from: hand;` with `equip(..., original =
 //! true)`, `summon_condition: special_only(by = ...)`, the `name` property

@@ -114,6 +114,22 @@ pub struct Link {
     pub card_activation: bool,
     /// Which of the card's effects it is.
     pub effect: usize,
+    /// The field cards its cost took away, which card each was and the
+    /// ATK it had there face-up (Catapult Turtle's Tributed monster, for
+    /// `sum(atk, $out.1)` as it resolves).
+    pub left: Vec<Left>,
+}
+
+/// A card taken off the field during this step: where it was, which card,
+/// its ATK there (face-up, or its ATK if Set; 0 if not a monster),
+/// whether it was face-up, and whether it was marked (`mark`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Left {
+    pub at: CardRef,
+    pub card: CardId,
+    pub atk: i32,
+    pub face_up: bool,
+    pub marked: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

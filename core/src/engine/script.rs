@@ -188,7 +188,7 @@ impl Duel {
             7 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.position.is_attack()),
             // A card, or one this step took off the field (`count(card,
             // $out.1)` after a `destroy`: Dragon Piper's "if you destroy any").
-            8 => data.is_some() || is_field(r.loc) && self.field_card(r).is_none() && self.left_atk.iter().any(|(at, _)| *at == r),
+            8 => data.is_some() || is_field(r.loc) && self.field_card(r).is_none() && self.left_atk.iter().any(|l| l.at == r),
             // The current attack's target, and its attacker.
             9 => matches!(self.attack, Some((a, AttackTarget::Monster(z))) if r == CardRef::monster(opponent(a.player), z)),
             10 => self.attack.is_some_and(|(a, _)| a == r),
@@ -367,15 +367,17 @@ impl Duel {
                 st.stack.push(Value::Cards(kept));
             }
             Op::EventDestroys => st.stack.push(Value::Cards(self.would_destroy(env.event))),
-            // A monster gone from its zone (destroyed by this effect)
-            // counts the ATK it had there face-up.
+            // A monster gone from its zone (destroyed by this effect,
+            // Tributed for its cost) counts the ATK it had there face-up.
             Op::Sum => {
-                let prop = arg(0) as u16;
+                let face_up_only = arg(0) as u16 & crate::script::op::SUM_FACE_UP != 0;
+                let prop = arg(0) as u16 & !crate::script::op::SUM_FACE_UP;
                 let mut total = 0;
                 for r in cards(pop(st)?)? {
-                    let gone = r.loc == Location::Monster && self.field_card(r).is_none();
-                    total += match self.left_atk.iter().rev().find(|(at, _)| *at == r) {
-                        Some(&(_, atk)) if gone && prop == 0 => atk,
+                    let left = self.left_atk.iter().rev().find(|l| l.at == r && self.card_at(r) != Some(l.card));
+                    let gone = left.is_some() || r.loc == Location::Monster && self.field_card(r).is_none();
+                    total += match left {
+                        Some(l) if prop == 0 && (l.face_up || !face_up_only) => l.atk,
                         _ if gone => 0,
                         _ => match self.vm_prop(r, prop) {
                             Value::Int(n) => n,
@@ -397,6 +399,24 @@ impl Duel {
                 }
             }
             Op::Jump => st.pc = arg(0) as usize,
+            // Marked on the field, or marked as it left it this step (The
+            // Immortal of Thunder in the GY).
+            Op::Marked => {
+                let marked = cards(pop(st)?)?.into_iter().any(|r| {
+                    self.field_card(r).is_some_and(|f| f.marked) || self.card_at(r).is_some_and(|id| self.marked_left.contains(&id))
+                });
+                st.stack.push(Value::Int(marked as i32));
+            }
+            Op::TakesBattleDamage => {
+                let Value::Players(ps) = pop(st)? else { return Err("takes_battle_damage: not players".into()) };
+                let takes = ps.iter().any(|&p| self.would_take_battle_damage(p));
+                st.stack.push(Value::Int(takes as i32));
+            }
+            // An equip card's (`this`) Standby Phases on its monster.
+            Op::StandbyPhasesEquipped => {
+                let n = env.this.and_then(|r| self.field_card(r)).map_or(0, |f| f.standbys as i32);
+                st.stack.push(Value::Int(n));
+            }
             Op::TurnsEquipped => {
                 let c = cards(pop(st)?)?;
                 let code = arg(0) as CardId;
@@ -444,6 +464,14 @@ impl Duel {
             | Op::CallCoin
             | Op::RitualSummon
             | Op::SetAtkTurn
+            | Op::LoseLp
+            | Op::TossCoins
+            | Op::NoBattleDamage
+            | Op::EndBattlePhase
+            | Op::GiveControl
+            | Op::SwapAtkDef
+            | Op::ToDeckTop
+            | Op::Mark
             | Op::DestroyInstead => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
@@ -549,6 +577,12 @@ impl Duel {
                         _ => {
                             let acted = self.plan_skip(&i, &mut st, env);
                             if matches!(i.op, Op::Tribute | Op::Discard | Op::SendToGraveyard | Op::Banish | Op::Destroy) {
+                                // Resolving: the cost was paid, so its
+                                // `$out` holds what it took (Catapult
+                                // Turtle's Tributed monster).
+                                if bind && let Some(Value::Cards(c)) = st.stack.last_mut() {
+                                    c.clone_from(&acted);
+                                }
                                 gone.extend(acted);
                             }
                         }
@@ -607,6 +641,25 @@ impl Duel {
             // Planning: any player will do.
             Op::ChoosePlayer => {
                 st.stack.push(Value::Players(vec![env.me]));
+                Vec::new()
+            }
+            // Planning: all Heads.
+            Op::TossCoins => {
+                let n = take(st).and_then(|v| match v {
+                    Value::Int(n) => Some(n),
+                    _ => None,
+                });
+                st.stack.push(Value::Int(n.unwrap_or(0)));
+                Vec::new()
+            }
+            Op::EndBattlePhase => Vec::new(),
+            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark => {
+                take(st);
+                Vec::new()
+            }
+            Op::GiveControl | Op::ToDeckTop => {
+                take(st);
+                st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
             // Planning: the call is right.
@@ -749,7 +802,7 @@ impl Duel {
                         min: if up_to { 1 } else { last as usize },
                         max: up_to.then_some(last as usize),
                         prompt: select_prompt(&s.bytes, ins.at, last as usize, up_to),
-                        select: false,
+                        select: ins.args[0].int() as u16 & crate::script::op::TARGET_SELECT != 0,
                     });
                 }
                 Op::Target => {
@@ -840,6 +893,8 @@ impl Duel {
         }
         st.stack.clear();
         st.pc = s.effects[i].resolution as usize;
+        // What its cost took off the field, as it was (Catapult Turtle).
+        self.left_atk.extend(link.left.iter().copied());
         self.script_run(link, eff, st, ctx, ev)
     }
 
@@ -1000,10 +1055,12 @@ impl Duel {
                 // `up_to`: from 1 to the count (The Cheerful Coffin); the
                 // player stops with `Pass`.
                 let up_to = i.args[0].int() as u16 & TARGET_UP_TO != 0;
+                // `select = true`: shown even with one choice.
+                let always = i.args[0].int() as u16 & crate::script::op::TARGET_SELECT != 0;
                 let count = int(pop()).max(0) as usize;
                 let cands = cards(pop());
                 let most = count.min(cands.len());
-                let ask = if up_to { cands.len() > 1 } else { cands.len() > count };
+                let ask = !cands.is_empty() && (always || if up_to { cands.len() > 1 } else { cands.len() > count });
                 let picked = if !ask {
                     cands
                 } else if ctx.picked.len() >= most || ctx.pick_done && !ctx.picked.is_empty() {
@@ -1475,6 +1532,85 @@ impl Duel {
                         m.calc_atk = Some(n);
                     }
                 }
+            }
+            Op::LoseLp => {
+                let amount = int(pop());
+                let Some(Value::Players(ps)) = pop() else { return true };
+                for p in ps {
+                    self.change_lp(p, -amount, false, ev);
+                }
+            }
+            // Coins tossed, not called: how many came up Heads (Barrel
+            // Dragon).
+            Op::TossCoins => {
+                let n = int(pop()).clamp(0, 16) as usize;
+                let results: Vec<bool> = (0..n).map(|_| rand::Rng::gen_bool(&mut self.rng, 0.5)).collect();
+                ev.push(Event::CoinToss { player: me, results: results.clone() });
+                st.stack.push(Value::Int(results.iter().filter(|&&h| h).count() as i32));
+            }
+            // For the battle being fought (Kuriboh).
+            Op::NoBattleDamage => {
+                let Some(Value::Players(ps)) = pop() else { return true };
+                if self.attack.is_some() {
+                    for p in ps {
+                        self.no_battle_damage[p] = true;
+                    }
+                }
+            }
+            // The Battle Phase is over (The Unhappy Maiden): `advance`
+            // moves on to Main Phase 2 once the chain is done.
+            Op::EndBattlePhase => {
+                if self.phase == Phase::Battle {
+                    self.battle_ended = Some(self.turn);
+                }
+            }
+            // To the opponent of its controller, for good (Mushroom Man #2).
+            Op::GiveControl => {
+                let mut done = Vec::new();
+                for r in cards(pop()) {
+                    if r.loc == Location::Monster
+                        && self.field_card(r).is_some()
+                        && let Some(to) = self.move_control(r, opponent(r.player), None, ev)
+                    {
+                        done.push(to);
+                    }
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            Op::Mark => {
+                for r in cards(pop()) {
+                    if let Some(f) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
+                        f.marked = true;
+                    }
+                }
+            }
+            // Original ATK and DEF switched this turn (Shield & Sword).
+            Op::SwapAtkDef => {
+                let turn = self.turn;
+                for r in cards(pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.swapped_turn = Some(turn);
+                    }
+                }
+            }
+            // On top of the owner's Deck (Sword of Deep-Seated).
+            Op::ToDeckTop => {
+                let mut done = Vec::new();
+                for (r, card, _, owner) in self.take_all(&cards(pop()), ev) {
+                    self.not_to_grave(card);
+                    if self.card(card).is_some_and(|c| c.is_token()) {
+                        continue;
+                    }
+                    if self.card(card).is_some_and(|c| c.is_extra_deck()) {
+                        self.players[owner].extra.push(card);
+                        ev.push(Event::ReturnedToExtra { player: owner, card });
+                    } else {
+                        self.players[owner].deck.push(card);
+                        ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
+                    }
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
             }
             // Its ATK till the end of this turn (Goddess of Whim).
             Op::SetAtkTurn => {

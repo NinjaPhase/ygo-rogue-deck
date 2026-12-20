@@ -1,4 +1,4 @@
-//! OCG Vol.3 as YGOScript: `core/scripts/vol3/vol3.ygo`. Beyond Vol.2:
+//! OCG Vol.3 as YGOScript: `core/scripts/series1/vol3/vol3.ygo`. Beyond Vol.2:
 //! FLIP effects (`when(flipped(this))`), `draw`, `return_to_hand`,
 //! `banish`, `change_position`, `defense_position`, and `up_to` targets.
 

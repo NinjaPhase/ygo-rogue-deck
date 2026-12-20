@@ -27,11 +27,15 @@ impl Duel {
     /// ATK (`k` 0) or DEF (1): the printed value, plus its equips' and the
     /// field's boosts while it is face-up on the field.
     fn stat(&self, r: CardRef, k: usize) -> i32 {
-        let base = if k == 0 { self.base_atk(r) } else { self.base_def(r) };
         let on_field = r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up());
         if !on_field {
-            return base;
+            return if k == 0 { self.base_atk(r) } else { self.base_def(r) };
         }
+        // Original ATK and DEF switched this turn (Shield & Sword): each is
+        // read as the other.
+        let swapped = self.field_card(r).is_some_and(|m| m.swapped_turn == Some(self.turn));
+        let k_orig = if swapped { 1 - k } else { k };
+        let base = if k_orig == 0 { self.base_atk(r) } else { self.base_def(r) };
         // Set for this damage calculation, whatever else applies.
         if let Some(n) = self.field_card(r).and_then(|m| m.calc_atk).filter(|_| k == 0) {
             return n.max(0);
@@ -47,7 +51,7 @@ impl Duel {
             .filter_map(|(_, eq)| self.field_card(eq))
             .filter(|f| f.position.is_face_up())
             .find_map(|f| f.script_original)
-            .map_or(base, |o| o[k]);
+            .map_or(base, |o| o[k_orig]);
         let equips: i32 = self
             .equips_of(r)
             .into_iter()
@@ -69,6 +73,10 @@ impl Duel {
                 }
                 // Its own, counted now (Shadow Ghoul's monsters in the GY).
                 Continuous::Gains { atk, def, per } if at == r => Some(if k == 0 { atk } else { def } * self.script_count(p, at, per)),
+                // Its equip card's, counted by the equip (Germ Infection).
+                Continuous::EquippedGains { atk, def, per } if self.field_card(at).is_some_and(|f| f.equipped_to == Some(r)) => {
+                    Some(if k == 0 { atk } else { def } * self.script_count(p, at, per))
+                }
                 _ => None,
             })
             .sum();
@@ -148,6 +156,26 @@ impl Duel {
     /// Mystic Lamp).
     pub fn attacks_directly(&self, r: CardRef) -> bool {
         self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
+    }
+
+    /// The monster at `r` can't attack: an equip card says so (Paralyzing
+    /// Potion's `cannot_attack(equipped)`).
+    pub(super) fn attack_barred_by_equip(&self, r: CardRef) -> bool {
+        self.continuous()
+            .into_iter()
+            .any(|(_, at, c)| c == Continuous::EquippedCannotAttack && self.field_card(at).is_some_and(|f| f.equipped_to == Some(r)))
+    }
+
+    /// The LP the monster at `r` costs to declare an attack (Dark Elf's
+    /// `attack_cost(this, 1000)`).
+    pub fn attack_cost(&self, r: CardRef) -> i32 {
+        self.continuous()
+            .into_iter()
+            .filter_map(|(_, at, c)| match c {
+                Continuous::AttackCost { lp } if at == r => Some(lp),
+                _ => None,
+            })
+            .sum()
     }
 
     /// `p`'s monsters can't attack (`cannot_attack`).

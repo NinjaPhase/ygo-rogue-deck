@@ -201,7 +201,17 @@ impl Duel {
                     continue;
                 }
             }
-            let Some(t) = self.todo.pop_front() else { return };
+            let Some(t) = self.todo.pop_front() else {
+                // The Battle Phase ended by an effect (The Unhappy Maiden):
+                // on to Main Phase 2 once the chain is done.
+                if self.phase == Phase::Battle && self.battle_ended == Some(self.turn) && self.chain.is_empty() && self.attack.is_none() {
+                    ev.push(Event::BattlePhaseEnded { player: self.turn_player });
+                    self.enter_phase(Phase::Main2, ev);
+                    self.flush_spawned();
+                    continue;
+                }
+                return;
+            };
             match t {
                 // A summon under way stops only a player who can negate it,
                 // whatever they asked for.

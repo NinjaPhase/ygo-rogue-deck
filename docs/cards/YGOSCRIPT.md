@@ -7,12 +7,12 @@ up to date) and plays without its effect. The old JSON effects stay in
 `cards.db` as data, unread. Card stats (ATK, Type, text) always come from
 `cards.db`.
 
-So far the effect cards of OCG Vol.1 to Vol.6, Starter Box: Theatrical
-Release and Premium Pack 1 and 2 are scripted (`core/scripts/vol1/vol1.ygo`,
-`core/scripts/starter_box/starter_box.ygo`,
-`core/scripts/premium_pack/premium_pack.ygo` and so on). Try them with
+So far all of Series 1 is scripted: the effect cards of OCG Vol.1 to
+Vol.7, Starter Box: Theatrical Release and Premium Pack 1 and 2 (`core/scripts/series1/vol1/vol1.ygo`,
+`core/scripts/series1/starter_box/starter_box.ygo`,
+`core/scripts/series1/premium_pack/premium_pack.ygo` and so on). Try them with
 `seeds/<set>_effects.json` (every effect card in hand or Set) or
-`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol6`,
+`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol7`,
 `starter_box` or `premium_pack` (and `seeds/premium_pack_exodia.json`).
 
 How to script a new set, step by step (and how to add what the language
@@ -44,7 +44,7 @@ reprints are already done.
 
 **A card has one script.** The same card in two `card` blocks, in one
 file or two, is a compile error naming the first place (`` `polymerization`
-is already scripted at starter_box/starter_box.ygo:8 ``): a reprint stays
+is already scripted at series1/starter_box/starter_box.ygo:8 ``): a reprint stays
 where it was first scripted.
 
 Card names in scripts (`legendary_sword`) are looked up in `cards.db` and
@@ -221,8 +221,9 @@ card fissure {
   a stat; for monsters a `destroy` just took off the field, the ATK they
   had there face-up (0 if Set): Time Wizard's `destroy(all(monster,
   $user.monster_zone), 1), count(card, $out.1) > 0, damage($user,
-  sum(atk, $out.1) / 2)`. Such cards still count as `card` for the rest of
-  that step.
+  sum(atk, $out.1, face_up = true) / 2)`. Such cards still count as
+  `card` for the rest of that step. Without `face_up = true` a Set one
+  counts its ATK (Catapult Turtle's Tribute).
 - `set_atk(cards, n, until = end_of_turn)`: its ATK is `n` till this turn
   ends (Goddess of Whim's `this.atk * 2`).
 - `continuous: [ win(condition) ];` with `from: hand;` (Exodia the
@@ -241,8 +242,45 @@ card fissure {
   say what the picks so far allow). The Ritual Monster has
   `summon_condition: special_only(by = black_luster_ritual);`.
 
+Vol.7 (the last of Series 1):
+
+- A cost's `$out` reaches `resolve:`: `cost: [ tribute(select(monster, 1,
+  $user.monster_zone, select = true), 1) ]; resolve: [ damage($opp,
+  sum(atk, $out.1) / 2) ]` (Catapult Turtle). `select(..., select = true)`
+  shows the pick even with one choice, as `target` does.
+- `from: hand; speed: quick;` on a monster: a Quick Effect from the hand
+  (Kuriboh: `during(phase($opp, damage_calculation))`,
+  `takes_battle_damage($user)`, `cost: [ discard(this) ]`,
+  `no_battle_damage($user)` for that battle).
+- Events: `battled(this)` (after damage calculation, before the battle's
+  destruction; `$event.card` the other monster: D.D. Warrior),
+  `destroyed_by_battle(this)` (The Unhappy Maiden, with
+  `end_battle_phase()`), `attack_declared($opp)` (Mirror Force; `$event.card`
+  the attacker), `battle_damage($user.monster_zone, $opp)` (a face-up
+  card, for any of your monsters: Robbin' Goblin), and
+  `sent_to_graveyard(this)` from anywhere (Sword of Deep-Seated, with
+  `to_deck_top(this)`) where `from = field` is from the field only.
+- `during(phase($user, end_phase))`: an End Phase trigger (Mushroom Man
+  #2's optional `pay_lp`, then `give_control(this)`: to its controller's
+  opponent for good).
+- `lose_lp(player, n)`: LP lost, not damage (The Immortal of Thunder).
+  `mark(this)` in its FLIP effect and `marked(this)` in the other: only
+  once the FLIP effect resolved; the mark lasts till it is placed on the
+  field again.
+- `toss_coins(n)`: uncalled coins, the number of Heads (Barrel Dragon's
+  `toss_coins(3) >= 2`).
+- `swap_atk_def(cards, until = end_of_turn)`: original ATK and DEF
+  switched (Shield & Sword).
+- In `continuous:`, `attack_cost(this, n)` (Dark Elf pays `n` LP to
+  attack), and for an Equip Spell `cannot_attack(equipped)` (Paralyzing
+  Potion) and `boost(equipped, atk, def, per = n)` with
+  `standby_phases_equipped()` (Germ Infection: -300 at each of the
+  equipped monster's controller's Standby Phases).
+- A Continuous Trap is two effects: its activation (`resolve: [];`) and
+  what it does while face-up (Robbin' Goblin).
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D104) and `COMPILE.md` there (the bytecode).
+(D1–D120) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -271,39 +309,50 @@ damage_calculation))`, `when(sent_to_graveyard(this, from = field))`,
 `negate_summon(cards[, out])`, `negate_activation(cards[, out])`,
 `cannot_activate(players, cards)`, `pay_lp(player, n | half)`,
 `call_coin()`, `if(condition, [...], [...])`, `sum(prop, cards)`,
-`set_atk(cards, n, until = end_of_turn)`, `ritual_summon(monster)`; in
-`continuous:`
-`cannot_attack(who)`, `boost(races, atk, def)`, `boost(attributes, atk,
-def)`, `boost(this, atk, def, per = n)`, `lock_position(race,
-position)`, `direct_attack(this)`, `win(condition)`.
+`set_atk(cards, n, until = end_of_turn)`, `ritual_summon(monster)`,
+`select(..., select = true)`, `sum(prop, cards, face_up = true)`,
+`when(battled(this))`, `when(destroyed_by_battle(this))`,
+`when(attack_declared(who))`, `when(battle_damage($user.monster_zone,
+$opp))`, `when(sent_to_graveyard(this))`, `during(phase(who,
+end_phase))`, `takes_battle_damage(player)`, `no_battle_damage(player)`,
+`end_battle_phase()`, `lose_lp(player, n)`, `toss_coins(n)`,
+`give_control(cards)`, `swap_atk_def(cards, until = end_of_turn)`,
+`to_deck_top(cards)`, `mark(cards)`, `marked(cards)`,
+`standby_phases_equipped()`; in `continuous:`
+`cannot_attack(who)`, `cannot_attack(equipped)`, `boost(races, atk,
+def)`, `boost(attributes, atk, def)`, `boost(this, atk, def, per = n)`,
+`boost(equipped, atk, def, per = n)`, `attack_cost(this, n)`,
+`lock_position(race, position)`, `direct_attack(this)`, `win(condition)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).
 
 ## Not yet
 
-- `$out.N` filled by a `cost:` isn't carried to `resolve:`.
 - An Equip Spell isn't destroyed when its monster stops being of its Type.
 - Negation is of a chain link's effect (`negate_effect`), a Spell/Trap
   Card's activation (`negate_activation`) or a summon (`negate_summon`);
   not of a monster effect's activation. No protection, dice or
-  declarations yet: the cards that need them are unimplemented. A coin
-  toss is one coin, called (`call_coin()`); no uncalled tosses, or several
-  coins.
+  declarations yet: the cards that need them are unimplemented. Coins:
+  one called (`call_coin()`) or several uncalled (`toss_coins(n)`); not
+  several called.
 - Sigils and curses have no duel effects until written in YGOScript.
 - `target(...)` has no prompt text of its own.
-- Only the `summoned`, `flipped`, `attacked`, `battle_damage`,
-  `activated`, `card_activated`, `would_be_summoned` and
-  `sent_to_graveyard` events exist; `sent_to_graveyard` takes `this` and
-  `from = field` only.
+- Only the `summoned`, `flipped`, `attacked`, `battled`,
+  `destroyed_by_battle`, `attack_declared`, `battle_damage`, `activated`,
+  `card_activated`, `would_be_summoned` and `sent_to_graveyard` events
+  exist; `sent_to_graveyard` takes `this` (with `from = field` or not),
+  `battle_damage` `this` or `$user.monster_zone`, `attack_declared`
+  `$opp`.
 - An `If ...:` condition (Elegant Egotist's) is checked on activation
   only, as PSCT means (and ygopro does); this is intended, not a gap.
 - `$event.destroys` sees `destroy`s only, not a card's own move to the GY
   by other means; a `select` in that link counts every card it could
   pick.
-- `during(...)` knows the Standby Phase and damage calculation only.
-- `continuous:` knows `cannot_attack`, `boost`, `lock_position` and
-  `direct_attack`; their
+- `during(...)` knows the Standby Phase, the End Phase and damage
+  calculation only.
+- `continuous:` knows `cannot_attack`, `boost`, `attack_cost`,
+  `lock_position`, `direct_attack` and `win`; their
   filters are Types or Attributes only (`race == A | race == B`,
   `attribute == A | ...`, not both), and `lock_position` takes one.
 - `limit:` knows `once_while_face_up`, `once_per_turn` (each copy) and

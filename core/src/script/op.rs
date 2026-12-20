@@ -117,6 +117,11 @@ ops! {
     /// can't be activated without it in the hand and the Levels to Tribute
     /// (Black Luster Ritual).
     Ritual = 0x1A, "ritual", [Code];
+    /// `continuous: [ boost(equipped, <atk>, <def>, per = <n>) ]` (an equip
+    /// card): the monster it equips gains ATK and DEF, each times the
+    /// number the code at `Addr` gives as it is now, `this` being the
+    /// equip card (Germ Infection: -300 for each of its Standby Phases).
+    EquipGains = 0x1B, "equip_gains", [Int32, Int32, Addr];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.
@@ -185,6 +190,15 @@ ops! {
     JumpUnless = 0x45, "jump_unless", [Addr];
     /// Go on at `Addr` (past `if`'s else branch).
     Jump = 0x46, "jump", [Addr];
+    /// → how many Standby Phases of its monster's controller this equip
+    /// card has been on it (`standby_phases_equipped()`: Germ Infection).
+    StandbyPhasesEquipped = 0x47, "standby_phases_equipped", [];
+    /// Cards → whether one is marked (`marked(this)`), on the field or
+    /// just sent from it (The Immortal of Thunder).
+    Marked = 0x48, "marked", [];
+    /// Players → whether one would take battle damage from the battle
+    /// being fought, as things stand (Kuriboh).
+    TakesBattleDamage = 0x49, "takes_battle_damage", [];
 
     // Actions.
     /// Count, candidates → the targets in slot N (activation only). Flags:
@@ -282,7 +296,37 @@ ops! {
     /// Monsters, an ATK: it is their ATK until the end of this turn
     /// (`set_atk(..., until = end_of_turn)`: Goddess of Whim).
     SetAtkTurn = 0x71, "set_atk_turn", [];
+    /// Players, amount: they lose that much LP (not damage: The Immortal
+    /// of Thunder, Mushroom Man #2).
+    LoseLp = 0x72, "lose_lp", [];
+    /// Count → how many came up Heads: the effect's player tosses that
+    /// many coins (Barrel Dragon).
+    TossCoins = 0x73, "toss_coins", [];
+    /// Players: they take no battle damage from the battle now being
+    /// fought (Kuriboh).
+    NoBattleDamage = 0x74, "no_battle_damage", [];
+    /// The Battle Phase ends: no more attacks, on to Main Phase 2 (The
+    /// Unhappy Maiden).
+    EndBattlePhase = 0x75, "end_battle_phase", [];
+    /// Monsters → the ones whose control went to their controller's
+    /// opponent, for good (Mushroom Man #2).
+    GiveControl = 0x76, "give_control", [];
+    /// Monsters: their original ATK and DEF are switched until the end of
+    /// this turn (`until = end_of_turn`: Shield & Sword).
+    SwapAtkDef = 0x77, "swap_atk_def", [];
+    /// Cards → the ones put on top of their owners' Decks (Sword of
+    /// Deep-Seated).
+    ToDeckTop = 0x78, "to_deck_top", [];
+    /// Cards on the field: they are marked while they stay there (The
+    /// Immortal of Thunder's FLIP effect, for its other effect's
+    /// `marked(this)`).
+    Mark = 0x79, "mark", [];
 }
+
+/// `sum`'s flag: `face_up = true`, a card that left the field counts only
+/// the ATK it had there face-up (0 if Set: Time Wizard). Without it, a
+/// Set one counts its ATK (Catapult Turtle).
+pub const SUM_FACE_UP: u16 = 0x100;
 
 /// `pay_lp(<player>, half)`: half their LP (rounded down).
 pub const PAY_LP_HALF: u16 = 1;
@@ -318,13 +362,22 @@ pub mod continuous {
     /// monsters of those Attributes on the field (the bits are
     /// `effects::ATTRIBUTES`'s; Hoshiningen's LIGHT and DARK).
     pub const BOOST_ATTRIBUTE: u16 = 5;
+    /// `cannot_attack(equipped)` (an equip card): the monster it equips
+    /// can't attack (Paralyzing Potion).
+    pub const CANNOT_ATTACK_EQUIPPED: u16 = 6;
+    /// `attack_cost(this, <lp>)`: this monster's controller pays that much
+    /// LP to declare its attack, and can't without it (Dark Elf).
+    pub const ATTACK_COST: u16 = 7;
 }
 
 /// The steps `during(phase(<whose>, <step>))` names.
 pub mod step {
     pub const STANDBY_PHASE: u16 = 1;
     pub const DAMAGE_CALCULATION: u16 = 2;
-    pub const NAMES: [(&str, u16); 2] = [("standby_phase", STANDBY_PHASE), ("damage_calculation", DAMAGE_CALCULATION)];
+    /// A trigger as that player's End Phase starts (Mushroom Man #2).
+    pub const END_PHASE: u16 = 3;
+    pub const NAMES: [(&str, u16); 3] =
+        [("standby_phase", STANDBY_PHASE), ("damage_calculation", DAMAGE_CALCULATION), ("end_phase", END_PHASE)];
 }
 
 /// `limit:`'s values.
@@ -369,8 +422,19 @@ pub mod event {
     /// `$event.card` is it.
     pub const CARD_ACTIVATED: u16 = 7;
     /// `sent_to_graveyard(this, from = field)`: this card went from the
-    /// field to the GY, by any means (Sangan).
+    /// field to the GY, by any means (Sangan). Kinds 1: from anywhere
+    /// (`sent_to_graveyard(this)`: Sword of Deep-Seated).
     pub const SENT_TO_GRAVEYARD: u16 = 8;
+    /// `attack_declared(<whose>)`: that player's monster declared an
+    /// attack (Mirror Force). `$event.card` is the attacker.
+    pub const ATTACK_DECLARED: u16 = 9;
+    /// `battled(this)`: after damage calculation, this card battled a
+    /// monster, attacking or attacked (D.D. Warrior). `$event.card` is
+    /// that monster.
+    pub const BATTLED: u16 = 10;
+    /// `destroyed_by_battle(this)`: this card was destroyed by battle and
+    /// went to the GY (The Unhappy Maiden).
+    pub const DESTROYED_BY_BATTLE: u16 = 11;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.

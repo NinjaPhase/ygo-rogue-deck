@@ -23,6 +23,10 @@ impl Duel {
             && r.player == self.turn_player
             && self.field_card(r).is_some_and(|m| m.position.is_attack() && !m.attacked_this_turn && m.no_attack_turn != Some(self.turn))
             && self.can_attack(r.player)
+            && self.battle_ended != Some(self.turn)
+            && !self.attack_barred_by_equip(r)
+            // The LP its attack costs (Dark Elf).
+            && self.players[r.player].lp >= self.attack_cost(r)
     }
 
     /// What the turn player's monster in zone `z` can attack.
@@ -47,9 +51,14 @@ impl Duel {
     pub(super) fn attack_on(&mut self, attacker: usize, target: AttackTarget, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
         let r = CardRef::monster(tp, attacker);
+        let cost = self.attack_cost(r);
         let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
         m.attacked_this_turn = true;
         let card = m.card;
+        // Its cost, paid as it declares the attack (Dark Elf).
+        if cost > 0 {
+            self.change_lp(tp, -cost, false, ev);
+        }
         ev.push(Event::Attack { player: tp, attacker, target });
         let defender = match target {
             AttackTarget::Monster(z) => self.players[opponent(tp)].monsters[z].as_ref().map(|m| m.card),
@@ -143,13 +152,30 @@ impl Duel {
                 }
             }
             // The monster that inflicted it: its `battle_damage` effect
-            // (Masked Sorcerer).
+            // (Masked Sorcerer), and its controller's face-up cards' for
+            // any of their monsters (Robbin' Goblin).
             for (to, d) in outcome.damage.into_iter().enumerate() {
                 if let Some((by, _)) = d
                     && by.player != to
                     && let Some(c) = self.card_at(by)
                 {
                     self.spawn_trigger(by, c, Trigger::BattleDamage, None);
+                    for z in 0..SPELL_TRAP_ZONES {
+                        let at = CardRef::spell_trap(by.player, z);
+                        if let Some(f) = self.field_card(at).filter(|f| f.position.is_face_up()) {
+                            let card = f.card;
+                            self.spawn_trigger(at, card, Trigger::AnyBattleDamage, Some(by));
+                        }
+                    }
+                }
+            }
+            // The monsters that battled: their `battled(this)` effects
+            // (D.D. Warrior), each with the other as the event's card.
+            if let (AttackTarget::Monster(z), Some(d)) = (target, defender) {
+                let d_ref = CardRef::monster(op, z);
+                if self.card_at(a_ref) == Some(card) && self.card_at(d_ref) == Some(d) {
+                    self.spawn_trigger(a_ref, card, Trigger::AfterDamageCalc, Some(d_ref));
+                    self.spawn_trigger(d_ref, d, Trigger::AfterDamageCalc, Some(a_ref));
                 }
             }
         }
@@ -191,6 +217,7 @@ impl Duel {
     pub(super) fn end_battle_step(&mut self) {
         self.attack = None;
         self.in_damage_calc = false;
+        self.no_battle_damage = [false; 2];
         // ATK set for damage calculation only (Sanga of the Thunder).
         for p in &mut self.players {
             for m in p.monsters.iter_mut().flatten() {
@@ -210,7 +237,7 @@ impl Duel {
         let mut out = BattleOutcome::default();
         let zone = match target {
             AttackTarget::Direct => {
-                if atk > 0 {
+                if atk > 0 && !self.no_battle_damage[op] {
                     out.damage[op] = Some((a_ref, atk));
                 }
                 return Some(out);
@@ -242,6 +269,12 @@ impl Duel {
                 Ordering::Greater => out.destroy_defender = true,
                 Ordering::Less => out.damage[tp] = Some((d_ref, d_def - atk)),
                 Ordering::Equal => {}
+            }
+        }
+        // No battle damage for them from this battle (Kuriboh).
+        for p in 0..2 {
+            if self.no_battle_damage[p] {
+                out.damage[p] = None;
             }
         }
         Some(out)

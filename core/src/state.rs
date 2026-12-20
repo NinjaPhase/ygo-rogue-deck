@@ -133,6 +133,17 @@ pub struct FieldCard {
     /// Its ATK till the end of that turn (Goddess of Whim's): ATK, turn.
     #[serde(default)]
     pub turn_atk: Option<(i32, u32)>,
+    /// Its original ATK and DEF are switched in that turn (Shield & Sword).
+    #[serde(default)]
+    pub swapped_turn: Option<u32>,
+    /// An equip card: the Standby Phases of its monster's controller it
+    /// has been on it (Germ Infection).
+    #[serde(default)]
+    pub standbys: u32,
+    /// Marked by its effect while it stays on the field (`mark(this)`:
+    /// The Immortal of Thunder's FLIP effect resolved).
+    #[serde(default)]
+    pub marked: bool,
 }
 
 /// A monster to be destroyed in the `left`-th End Phase of `whose` turns
@@ -169,6 +180,9 @@ impl FieldCard {
             equip_turns: 0,
             used_turn: Vec::new(),
             turn_atk: None,
+            swapped_turn: None,
+            standbys: 0,
+            marked: false,
         }
     }
 }

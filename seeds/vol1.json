@@ -1,6 +1,6 @@
 {
   "name": "Vol.1 (YGOScript)",
-  "desc": "Every Vol.1 card with an effect, run by the YGOScript VM (core/scripts/vol1/vol1.ygo → assets/data/cards/cards.dat). Your Main Phase 1. Equip each of the five Equip Spells to the monster of its Type (Legendary Sword: Kagemusha, Beast Fangs: Silver Fang, Violet Crystal: Fire Reaper, Book of Secret Arts: Nemuriko, Power of Kaishin: The Furious Sea King): +300 ATK/DEF. Fissure: their two 700-ATK monsters tie for the lowest, so it asks which (the face-down Petit Dragon doesn't count). Red Medicine: +500 LP. Sparks: 200 damage. Dark Hole: every monster. Summon Hitotsu-Me Giant (1200) into their set Trap Hole; on their turn they summon Silver Fang into yours.",
+  "desc": "Every Vol.1 card with an effect, run by the YGOScript VM (core/scripts/series1/vol1/vol1.ygo → assets/data/cards/cards.dat). Your Main Phase 1. Equip each of the five Equip Spells to the monster of its Type (Legendary Sword: Kagemusha, Beast Fangs: Silver Fang, Violet Crystal: Fire Reaper, Book of Secret Arts: Nemuriko, Power of Kaishin: The Furious Sea King): +300 ATK/DEF. Fissure: their two 700-ATK monsters tie for the lowest, so it asks which (the face-down Petit Dragon doesn't count). Red Medicine: +500 LP. Sparks: 200 damage. Dark Hole: every monster. Summon Hitotsu-Me Giant (1200) into their set Trap Hole; on their turn they summon Silver Fang into yours.",
   "board": {
     "turn": 2,
     "phase": "main1",

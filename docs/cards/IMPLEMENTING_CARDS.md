@@ -73,7 +73,7 @@ cargo run -p duel_core --example ygoc -- --check VOL6
 
 ```
 VOL6-008  Sangan                             !! needs a script
-VOL6-048  Polymerization                     ok scripted at starter_box/starter_box.ygo:8 (don't script it again)
+VOL6-048  Polymerization                     ok scripted at series1/starter_box/starter_box.ygo:8 (don't script it again)
 VOL6-001  Baby Dragon                        -- nothing to script
 ...
 ygoc: 52 card(s): 21 need a script, 1 scripted already, 30 need nothing
@@ -138,8 +138,10 @@ above). Note where the punctuation falls:
 
 ## 3. Write the script
 
-One file per set: `core/scripts/<set>/<set>.ygo`, for example
-`core/scripts/vol4/vol4.ygo`. Start with a header comment saying how many
+One file per set, in a folder per series:
+`core/scripts/<series>/<set>/<set>.ygo`, for example
+`core/scripts/series1/vol4/vol4.ygo` (Series 1: Vol.1 to Vol.7, Starter
+Box and the Premium Packs). Start with a header comment saying how many
 cards have effects, then group the cards by kind. Card names are
 snake_case versions of the database name (`harpie_lady_sisters`,
 `man_eater_bug`). The compiler looks each name up in `cards.db`, and an
@@ -254,7 +256,7 @@ card time_wizard {
                 [
                     destroy(all(monster, $user.monster_zone), 1),
                     count(card, $out.1) > 0,
-                    damage($user, sum(atk, $out.1) / 2)
+                    damage($user, sum(atk, $out.1, face_up = true) / 2)
                 ])
         ];
     }
@@ -274,6 +276,59 @@ card black_luster_ritual {
     effect { label: "..."; resolve: [ ritual_summon(black_luster_soldier) ]; }
 }
 card black_luster_soldier { summon_condition: special_only(by = black_luster_ritual); }
+
+// A cost's pick kept for the resolution (Vol.7)
+card catapult_turtle {
+    effect {
+        label: "...";
+        limit: once_per_turn;
+        cost: [ tribute(select(monster, 1, $user.monster_zone, select = true), 1) ];
+        resolve: [ damage($opp, sum(atk, $out.1) / 2) ];
+    }
+}
+
+// A monster's Quick Effect from the hand (Vol.7)
+card kuriboh {
+    effect {
+        label: "...";
+        from: hand;
+        speed: quick;
+        condition: [ during(phase($opp, damage_calculation)), takes_battle_damage($user) ];
+        cost: [ discard(this) ];
+        resolve: [ no_battle_damage($user) ];
+    }
+}
+
+// A Trap answering an attack (Vol.7)
+card mirror_force {
+    effect {
+        label: "...";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [ destroy(all(attack_position, $opp.monster_zone)) ];
+    }
+}
+
+// A Continuous Trap: its activation, then its effect while face-up (Vol.7)
+card robbin_goblin {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "...";
+        condition: [ when(battle_damage($user.monster_zone, $opp)) ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+// An Equip Spell's lasting effects on its monster (Vol.7)
+card germ_infection {
+    effect {
+        label: "...";
+        resolve: [
+            target(face_up & !(race == MACHINE), 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 0, 0)
+        ];
+        continuous: [ boost(equipped, -300, 0, per = standby_phases_equipped()) ];
+    }
+}
 
 // A summon condition, and a Fusion Monster
 card harpie_lady_sisters { summon_condition: special_only(by = elegant_egotist); }
@@ -319,7 +374,7 @@ script`). Compile errors give the file, line and column. A card scripted
 in two places is one of them:
 
 ```
-vol6/vol6.ygo:3:6: `polymerization` is already scripted at starter_box/starter_box.ygo:8: ...
+series1/vol6/vol6.ygo:3:6: `polymerization` is already scripted at series1/starter_box/starter_box.ygo:8: ...
 ```
 
 Delete the new copy; if the old one is wrong, fix it where it is.
@@ -505,8 +560,12 @@ opponent's 2nd turn after this" means.
    caused it as the trigger card. Scripts read it as `$event.card`, and
    it's cleared if that card has moved.
 4. If it's a response window rather than a trigger (like Trap Hole's
-   `OpponentSummon`), wire it into `legal.rs` `activations`/`usable_effect`
-   instead.
+   `OpponentSummon`, Mirror Force's `OpponentAttack`), wire it into
+   `legal.rs`: the `answers` list and a `fits` arm for its
+   `WindowCause` (and the `Chain` case), plus `usable_now`.
+5. A trigger of a face-up card for something another card did (Robbin'
+   Goblin) is spawned at that card's zone, with the other card as the
+   trigger card.
 
 ## A5. UI considerations (`ui/`)
 

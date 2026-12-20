@@ -1,4 +1,4 @@
-//! OCG Vol.1 as YGOScript: `core/scripts/vol1/vol1.ygo`, compiled to
+//! OCG Vol.1 as YGOScript: `core/scripts/series1/vol1/vol1.ygo`, compiled to
 //! `cards.dat`, run by the engine's VM. Each card does what its JSON
 //! effect did.
 
