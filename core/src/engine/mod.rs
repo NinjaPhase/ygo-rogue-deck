@@ -92,6 +92,9 @@ pub struct Duel {
     choosing_player: Option<(PlayerId, CardId)>,
     /// A `call_coin()` waits for this player's call (for this card).
     calling_coin: Option<(PlayerId, CardId)>,
+    /// An `ask(...)` waits for this player's yes or no (for this card,
+    /// the question).
+    asking: Option<(PlayerId, CardId, String)>,
     /// Field cards that left the field during this step, and the ATK each
     /// had there (see `Left`): `sum(atk, ...)` of destroyed monsters (Time
     /// Wizard's damage), and `count(card, $out.1)` of the cards a
@@ -175,6 +178,7 @@ impl Duel {
             choosing_position: None,
             choosing_player: None,
             calling_coin: None,
+            asking: None,
             left_atk: Vec::new(),
             no_battle_damage: [false; 2],
             marked_left: Vec::new(),
@@ -283,6 +287,11 @@ impl Duel {
     }
 
     /// Who must decide what now.
+    /// The question an `ask(...)` waits on (`PromptKind::Ask`).
+    pub fn ask_text(&self) -> Option<&str> {
+        self.asking.as_ref().map(|(_, _, q)| q.as_str())
+    }
+
     pub fn prompt(&self) -> Prompt {
         if let Some(p) = &self.picking {
             return Prompt { player: p.player, kind: PromptKind::Pick { card: p.card } };
@@ -292,6 +301,9 @@ impl Duel {
         }
         if let Some((player, card)) = self.calling_coin {
             return Prompt { player, kind: PromptKind::CallCoin { card } };
+        }
+        if let Some((player, card, _)) = &self.asking {
+            return Prompt { player: *player, kind: PromptKind::Ask { card: *card } };
         }
         if let Some((player, card, monster)) = self.choosing_position {
             return Prompt { player, kind: PromptKind::ChoosePosition { card, monster } };

@@ -51,8 +51,14 @@ impl Duel {
     /// `end_phase`: Mushroom Man #2).
     fn phase_triggers(&mut self, tp: PlayerId, trigger: Trigger) {
         for p in [tp, opponent(tp)] {
-            for z in 0..MONSTER_ZONES {
-                let r = CardRef::monster(p, z);
+            // Monsters, then face-up Spells and Traps (Minor Goblin
+            // Official, Messenger of Peace).
+            let refs: Vec<CardRef> = (0..MONSTER_ZONES)
+                .map(|z| CardRef::monster(p, z))
+                .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
+                .chain(std::iter::once(CardRef::field_zone(p)))
+                .collect();
+            for r in refs {
                 let Some(m) = self.field_card(r).filter(|m| m.position.is_face_up()) else { continue };
                 let card = m.card;
                 let fires = self

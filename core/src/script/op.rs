@@ -122,6 +122,14 @@ ops! {
     /// number the code at `Addr` gives as it is now, `this` being the
     /// equip card (Germ Infection: -300 for each of its Standby Phases).
     EquipGains = 0x1B, "equip_gains", [Int32, Int32, Addr];
+    /// `continuous: [ cannot_attack(<filter>[, <who>]) ]`: those players'
+    /// monsters the predicate at `Addr` holds for can't declare an attack
+    /// (Gravity Bind: `level >= 4`); `who` 0: both.
+    AttackBan = 0x1C, "attack_ban", [Smart, Addr];
+    /// `continuous: [ boost(<filter>, <atk>, <def>) ]` with any filter
+    /// (not only Types or Attributes): face-up monsters on the field it
+    /// holds for gain that much (Chorus of Sanctuary: `defense_position`).
+    BoostIf = 0x1D, "boost_if", [Int32, Int32, Addr];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.
@@ -186,6 +194,8 @@ ops! {
     /// a division by 0).
     Mul = 0x43, "mul", [];
     Div = 0x44, "div", [];
+    Add = 0x4B, "add", [];
+    Sub = 0x4C, "sub", [];
     /// A truth: unless it holds, go on at `Addr` (`if`'s else branch).
     JumpUnless = 0x45, "jump_unless", [Addr];
     /// Go on at `Addr` (past `if`'s else branch).
@@ -199,6 +209,8 @@ ops! {
     /// Players → whether one would take battle damage from the battle
     /// being fought, as things stand (Kuriboh).
     TakesBattleDamage = 0x49, "takes_battle_damage", [];
+    /// Players → the first one's LP (`lp($user)`).
+    Lp = 0x4A, "lp", [];
 
     // Actions.
     /// Count, candidates → the targets in slot N (activation only). Flags:
@@ -321,6 +333,16 @@ ops! {
     /// Immortal of Thunder's FLIP effect, for its other effect's
     /// `marked(this)`).
     Mark = 0x79, "mark", [];
+    /// → whether the effect's player answers yes to the question
+    /// (`ask("Pay 100 LP to keep Messenger of Peace?")`).
+    Ask = 0x7A, "ask", [Str];
+    /// Cards, ATK, DEF: face-up monsters gain that much till the end of
+    /// the turn (`boost(cards, atk, def, until = end_of_turn)`: Rush
+    /// Recklessly).
+    BoostTurn = 0x7B, "boost_turn", [];
+    /// Cards → cards: into their owners' Decks, which are shuffled (The
+    /// Forceful Sentry).
+    ToDeck = 0x7C, "to_deck", [];
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -341,7 +363,11 @@ pub mod position {
     pub const CHOOSE: u16 = 0;
     pub const ATTACK: u16 = 1;
     pub const DEFENSE: u16 = 2;
-    pub const NAMES: [&str; 3] = ["choose", "attack", "defense"];
+    /// Face-down Defense Position (`special_summon`, `change_position`).
+    pub const SET: u16 = 3;
+    /// `change_position` only: Attack to Defense and back (face-up).
+    pub const OTHER: u16 = 4;
+    pub const NAMES: [&str; 5] = ["choose", "attack", "defense", "set", "other"];
 }
 
 /// The lasting effects `continuous:` names.
@@ -365,6 +391,15 @@ pub mod continuous {
     /// `cannot_attack(equipped)` (an equip card): the monster it equips
     /// can't attack (Paralyzing Potion).
     pub const CANNOT_ATTACK_EQUIPPED: u16 = 6;
+    /// `piercing(this)`: attacking a Defense Position monster with more
+    /// ATK than its DEF, the difference is battle damage (Mad Sword Beast).
+    pub const PIERCING: u16 = 8;
+    /// `piercing(equipped)` (an equip card): its monster's attacks pierce
+    /// (Fairy Meteor Crush).
+    pub const PIERCING_EQUIPPED: u16 = 9;
+    /// `attack_cost(<who>, <lp>)`: those players pay that much to declare
+    /// an attack with any monster (Toll).
+    pub const ATTACK_COST_ALL: u16 = 10;
     /// `attack_cost(this, <lp>)`: this monster's controller pays that much
     /// LP to declare its attack, and can't without it (Dark Elf).
     pub const ATTACK_COST: u16 = 7;
@@ -457,7 +492,8 @@ pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_
 /// Card properties (`atk`, `$out.1.atk`).
 /// `name`: the card's code, compared with a card name (`name ==
 /// harpie_lady`).
-pub const PROPS: [&str; 6] = ["atk", "def", "level", "race", "attribute", "name"];
+/// `equips`: how many Equip Cards are equipped to it (Maha Vailo).
+pub const PROPS: [&str; 7] = ["atk", "def", "level", "race", "attribute", "name", "equips"];
 
 /// Card tests (`face_up`).
 /// `summonable`: it could be Special Summoned now, by this card (not a
@@ -468,7 +504,7 @@ pub const PROPS: [&str; 6] = ["atk", "def", "level", "race", "attribute", "name"
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 11] = [
+pub const TESTS: [&str; 14] = [
     "face_up",
     "face_down",
     "monster",
@@ -480,6 +516,12 @@ pub const TESTS: [&str; 11] = [
     "card",
     "being_attacked",
     "attacking",
+    // A Ritual Monster or Ritual Spell (Senju, Sonic Bird).
+    "ritual",
+    // An Effect Monster (Backup Soldier's `!effect`).
+    "effect",
+    // The card whose effect this is (Giant Trunade's `!this_card`).
+    "this_card",
 ];
 
 /// What a `lists:` entry lists a card for.

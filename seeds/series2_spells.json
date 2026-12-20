@@ -1,0 +1,143 @@
+{
+  "name": "Series 2 effect cards: Equips and Spells",
+  "desc": "Turn 3, your Main Phase 1, their LP 3000. Equip Spells to Maha Vailo (+500 ATK for each): Black Pendant (+500; 500 damage to them when it leaves the field), Horn of the Unicorn (+700/+700; back on top of your Deck when it goes to the GY), Malevolent Nuzzler and Axe of Despair (pay 500 LP / Tribute a monster to put them back). Fairy Meteor Crush gives piercing damage, as Mad Sword Beast has (attack their Defense Position Silver Fang). Upstart Goblin, Confiscation (pay 1000 LP, look at their hand and discard 1), Darkness Approaches (discard 2: Set a face-up monster), Giant Trunade (every other Spell/Trap back to the hand), Rush Recklessly (+700 this turn), Mystical Space Typhoon, Gaia Power (EARTH +500/-400). Normal Summon Senju of the Thousand Hands: add a Ritual Monster from your Deck. Flip Summon 4-Starred Ladybug of Doom (destroy their Level 4s) and Bite Shoes (change a monster's position). Your Set Snake Fang (-500 DEF) and Minor Goblin Official (they are at 3000: 500 to them each of their Standby Phases). Their Set Eatgaboon and House of Adhesive Tape wait for a weak Normal Summon; their Insect Barrier stops your Insects attacking. Attack their Giant Germ (500 to you, then more Germs if they say yes) or Giant Rat-style recruiters; your Giant Rat brings out an EARTH monster when destroyed by battle.",
+  "seed": 2201,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Black Pendant",
+        "Horn of the Unicorn",
+        "Malevolent Nuzzler",
+        "Axe of Despair",
+        "Fairy Meteor Crush",
+        "Upstart Goblin",
+        "Confiscation",
+        "Darkness Approaches",
+        "Giant Trunade",
+        "Rush Recklessly",
+        "Mystical Space Typhoon",
+        "Gaia Power",
+        "Senju of the Thousand Hands"
+      ],
+      "monsters": [
+        {
+          "card": "Maha Vailo",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Mad Sword Beast",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "4-Starred Ladybug of Doom",
+          "pos": "set",
+          "zone": 2
+        },
+        {
+          "card": "Bite Shoes",
+          "pos": "set",
+          "zone": 3
+        },
+        {
+          "card": "Giant Rat",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Snake Fang",
+          "zone": 0
+        },
+        {
+          "card": "Minor Goblin Official",
+          "zone": 1
+        }
+      ],
+      "deck": [
+        "Performance of Sword",
+        "Hungry Burger",
+        "Crab Turtle",
+        "Silver Fang",
+        "Giant Rat",
+        "Sonic Bird",
+        "Commencement Dance",
+        "Hamburger Recipe",
+        "Turtle Oath",
+        "Battle Ox",
+        "Silver Fang",
+        "Mystic Horseman"
+      ]
+    },
+    "them": {
+      "lp": 3000,
+      "hand": [
+        "Messenger of Peace",
+        "Nimble Momonga",
+        "Toll"
+      ],
+      "monsters": [
+        {
+          "card": "Summoned Skull",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "def",
+          "zone": 1
+        },
+        {
+          "card": "Giant Germ",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Bubonic Vermin",
+          "pos": "set",
+          "zone": 3
+        },
+        {
+          "card": "Flash Assailant",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Insect Barrier",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "Eatgaboon",
+          "zone": 1
+        },
+        {
+          "card": "House of Adhesive Tape",
+          "zone": 2
+        }
+      ],
+      "deck": [
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Giant Germ",
+        "Giant Germ",
+        "Bubonic Vermin",
+        "Nimble Momonga",
+        "Nimble Momonga",
+        "Battle Ox",
+        "Mystic Horseman",
+        "Silver Fang",
+        "Silver Fang"
+      ]
+    }
+  }
+}

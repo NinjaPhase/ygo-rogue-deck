@@ -33,6 +33,9 @@ impl Duel {
         if self.calling_coin.is_some() {
             return vec![Action::CallCoin { heads: true }, Action::CallCoin { heads: false }];
         }
+        if self.asking.is_some() {
+            return vec![Action::Answer { yes: true }, Action::Answer { yes: false }];
+        }
         if self.choosing_position.is_some() {
             return vec![Action::ChoosePosition { defense: false }, Action::ChoosePosition { defense: true }];
         }

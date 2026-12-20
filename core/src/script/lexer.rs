@@ -26,6 +26,8 @@ pub enum Tok {
     /// `*` and `/`: numbers multiplied, divided (Time Wizard's half).
     Star,
     Slash,
+    Plus,
+    Minus,
     /// `=`: a named argument's value (`select = true`).
     Assign,
     EqEq,
@@ -105,7 +107,11 @@ pub fn lex(file: &str, src: &str) -> Result<Vec<Token>, Error> {
             }
             let n = w.len() + 1;
             (Tok::Var(w), n)
-        } else if c == '-' && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit()) {
+        } else if c == '-'
+            && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit())
+            // After a value it is a minus: `count(...) - 1`.
+            && !out.last().is_some_and(|t: &Token| matches!(t.tok, Tok::Int(_) | Tok::Ident(_) | Tok::Var(_) | Tok::RParen | Tok::RBracket))
+        {
             // A negative number: `-200` (Umi's Machines and Pyros).
             let w = word(i + 1);
             if !w.bytes().all(|b| b.is_ascii_digit()) {
@@ -168,6 +174,8 @@ pub fn lex(file: &str, src: &str) -> Result<Vec<Token>, Error> {
                         '|' => Tok::Pipe,
                         '!' => Tok::Bang,
                         '*' => Tok::Star,
+                        '+' => Tok::Plus,
+                        '-' => Tok::Minus,
                         '/' => Tok::Slash,
                         '<' => Tok::Lt,
                         '>' => Tok::Gt,

@@ -8,8 +8,9 @@ from YGOPRODeck.
 Only Normal Monsters are added to `cards` for now (they need no effects).
 `set_cards` lists every card of the set that cards.db has, TCG cards it
 already holds included; a set missing some of its cards is stored with
-complete = 0. These sets had no printed numbers, so prints are numbered
-<CODE>-<nnn> in list order. A new card's set_code is the first (oldest) OCG
+complete = 0. Series 1 sets had no printed numbers, so their prints are
+numbered <CODE>-<nnn> in list order; from Series 2 (Magic Ruler: MR-01) the
+printed number is kept. A new card's set_code is the first (oldest) OCG
 set it is in, lowercase (like the existing `vol1`).
 
 Usage (from the repo root):
@@ -48,8 +49,12 @@ def rarity(text: str) -> str | None:
     return OCG_RARITY.get(first) or promo_rarity(text)
 
 
-def card_list(name: str) -> list[tuple[str, str]]:
-    """(card name, rarity text) for every card on the set's OCG-JP list, in order."""
+NUMBER = re.compile(r"^[A-Z0-9]+-[A-Z]*\d+$")
+
+
+def card_list(name: str) -> list[tuple[str, str, str | None]]:
+    """(card name, rarity text, printed number or None) for every card on the
+    set's OCG-JP list, in order."""
     title = f"Set Card Lists:{name} (OCG-JP)"
     text = yugipedia.wikitext(title)
     if text is None:
@@ -64,7 +69,8 @@ def card_list(name: str) -> list[tuple[str, str]]:
         if not line or line.startswith(("|", "{", "}")):
             continue
         parts = [p.strip() for p in line.split(";")]
-        out.append((parts[0], parts[1] if len(parts) > 1 and parts[1] else default))
+        number = parts.pop(0) if len(parts) > 1 and NUMBER.match(parts[0]) else None
+        out.append((parts[0], parts[1] if len(parts) > 1 and parts[1] else default, number))
     return out
 
 
@@ -107,7 +113,7 @@ def main() -> int:
     if args.code:
         sets = [s for s in sets if s["code"] in args.code]
     lists = {s["code"]: card_list(s["name"]) for s in sets}
-    names = sorted({n for cards in lists.values() for n, _ in cards})
+    names = sorted({n for cards in lists.values() for n, _, _ in cards})
     cards = lookup(names)
     unknown = [n for n in names if n.lower() not in cards]
     if unknown:
@@ -127,7 +133,7 @@ def main() -> int:
                 return own.get(name) or (c["id"] if c["id"] in have else by_name.get(name))
 
             rows, left_out = [], Counter()
-            for name, _ in lists[s["code"]]:
+            for name, _, _ in lists[s["code"]]:
                 c = cards[name.lower()]
                 if ours(c) is not None or any(r[0] == c["id"] for r in rows):
                     continue
@@ -146,7 +152,7 @@ def main() -> int:
             own.update({r[1].lower(): r[0] for r in rows})
 
             members, seen = [], set()
-            for n, (name, written) in enumerate(lists[s["code"]], 1):
+            for n, (name, written, number) in enumerate(lists[s["code"]], 1):
                 c = cards[name.lower()]
                 cid = ours(c)
                 if cid is None or cid in seen:
@@ -155,7 +161,7 @@ def main() -> int:
                 if r is None:
                     raise SystemExit(f"{s['code']}: {name}: unknown rarity {written!r}")
                 seen.add(cid)
-                members.append((s["code"], f"{s['code']}-{n:03}", cid, r))
+                members.append((s["code"], number or f"{s['code']}-{n:03}", cid, r))
             complete = len(members) == len(lists[s["code"]])
             db.execute(
                 """INSERT INTO sets (code, name, pack_image, price, pack_size, kind, released, region, complete)

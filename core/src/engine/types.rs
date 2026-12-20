@@ -84,6 +84,9 @@ pub enum PromptKind {
     /// A script's `call_coin()` (Time Wizard): the player calls Heads or
     /// Tails (`Action::CallCoin`) before the coin is tossed.
     CallCoin { card: CardId },
+    /// A script's `ask(...)`: the player answers yes or no
+    /// (`Action::Answer`); `Duel::ask_text` is the question.
+    Ask { card: CardId },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

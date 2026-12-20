@@ -13,6 +13,8 @@ pub struct EffectDecl {
     /// `Trigger::OpponentSummon`: only these summons (`None`: any;
     /// `Some(true)`: Special Summons; `Some(false)`: Normal and Flip).
     pub special_summon: Option<bool>,
+    /// `Trigger::Summoned`: the kinds of summon (`op::summon` bits).
+    pub summon_kinds: u16,
     /// The card destroys itself after this many End Phases.
     pub lasts: Option<Lasts>,
     /// What it keeps doing while its card is face-up on the field.
@@ -139,6 +141,9 @@ pub enum Trigger {
     /// As the End Phase of `EffectDecl::during`'s player starts (Mushroom
     /// Man #2).
     EndPhase,
+    /// This card was summoned successfully, by one of the kinds in
+    /// `EffectDecl::summon_kinds` (Senju of the Thousand Hands).
+    Summoned,
 }
 
 /// A player, from the effect's user's side.
@@ -189,6 +194,20 @@ pub enum Continuous {
     /// `attack_cost(this, lp)`: this monster's controller pays `lp` LP to
     /// declare its attack, and it can't attack without them (Dark Elf).
     AttackCost { lp: i32 },
+    /// `cannot_attack(<filter>[, <who>])`: those players' monsters the
+    /// predicate (code at `pred` in the card's script) holds for can't
+    /// declare an attack (Gravity Bind, Insect Barrier).
+    CannotAttackIf { who: Controller, pred: u16 },
+    /// `boost(<filter>, atk, def)` with any filter: face-up monsters on the
+    /// field it holds for (Chorus of Sanctuary).
+    BoostIf { atk: i32, def: i32, pred: u16 },
+    /// `attack_cost(<who>, lp)`: those players pay `lp` to declare an
+    /// attack with any monster (Toll).
+    AttackCostAll { who: Controller, lp: i32 },
+    /// `piercing(this)` (Mad Sword Beast).
+    Piercing,
+    /// `piercing(equipped)` (Fairy Meteor Crush).
+    EquippedPiercing,
 }
 
 /// One pick an effect asks for, as the UI shows it.

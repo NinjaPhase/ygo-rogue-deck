@@ -80,6 +80,12 @@ pub struct EffectScript {
     /// `boost(equipped, <atk>, <def>, per = <n>)` (an equip card): the
     /// same, for the monster it equips.
     pub equip_gains: Vec<(i32, i32, u16)>,
+    /// `cannot_attack(<filter>[, <who>])`: whose (a `who` mask, 0 both)
+    /// and the predicate's address.
+    pub attack_bans: Vec<(u16, u16)>,
+    /// `boost(<filter>, atk, def)` with any filter: ATK, DEF, and the
+    /// predicate's address.
+    pub boost_ifs: Vec<(i32, i32, u16)>,
     /// `from:`: the zone it is activated from (`op::ZONES`), if not the
     /// field.
     pub from: Option<u16>,
@@ -184,6 +190,14 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
                 e.equip_gains.push((n(0), n(1), a(2)))
             }
             (Op::WinIf, Some(e)) => e.win = Some(a(0)),
+            (Op::AttackBan, Some(e)) => e.attack_bans.push((a(0), a(1))),
+            (Op::BoostIf, Some(e)) => {
+                let n = |k: usize| match i.args[k] {
+                    Arg::Int(n) => n as i32,
+                    _ => 0,
+                };
+                e.boost_ifs.push((n(0), n(1), a(2)))
+            }
             (Op::Ritual, Some(e)) => e.ritual = Some(i.args[0].int() as u32),
             (Op::Activation, Some(e)) => e.activation = Some(a(0)),
             (Op::Resolution, Some(e)) => {
@@ -237,6 +251,11 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
     for (i, e) in script.effects.iter().enumerate() {
         let mut d = EffectDecl::default();
         d.trigger = match e.trigger {
+            // Its own summon (Senju of the Thousand Hands), of those kinds.
+            Some([ev, 0, kinds]) if ev == event::SUMMONED => {
+                d.summon_kinds = kinds;
+                Trigger::Summoned
+            }
             Some([ev, w, kinds]) if ev == event::SUMMONED && w == who::OPP => {
                 // Only some kinds of summon (Trap Hole: Normal and Flip).
                 d.special_summon = if kinds & summon::SPECIAL == 0 {
@@ -279,7 +298,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // A monster's lasting effect, with nothing to activate (Mystic
             // Lamp's direct attacks).
             None if card.kind == CardKind::Monster
-                && (!e.continuous.is_empty() || !e.gains.is_empty() || e.win.is_some())
+                && (!e.continuous.is_empty() || !e.gains.is_empty() || e.win.is_some() || !e.attack_bans.is_empty() || !e.boost_ifs.is_empty())
                 && e.activation.is_none()
                 && script_is_empty(script, e.resolution) =>
             {
@@ -317,6 +336,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::DIRECT_ATTACK => Continuous::DirectAttack,
                 continuous::CANNOT_ATTACK_EQUIPPED => Continuous::EquippedCannotAttack,
                 continuous::ATTACK_COST => Continuous::AttackCost { lp: x },
+                continuous::PIERCING => Continuous::Piercing,
+                continuous::ATTACK_COST_ALL => Continuous::AttackCostAll { who: controller(w), lp: x },
+                continuous::PIERCING_EQUIPPED => Continuous::EquippedPiercing,
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
@@ -329,6 +351,12 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         }
         for &(atk, def, per) in &e.equip_gains {
             d.continuous.push(Continuous::EquippedGains { atk, def, per });
+        }
+        for &(w, pred) in &e.attack_bans {
+            d.continuous.push(Continuous::CannotAttackIf { who: if w == 0 { Controller::Any } else { controller(w) }, pred });
+        }
+        for &(atk, def, pred) in &e.boost_ifs {
+            d.continuous.push(Continuous::BoostIf { atk, def, pred });
         }
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
         d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;

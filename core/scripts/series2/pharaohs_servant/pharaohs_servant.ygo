@@ -1,0 +1,278 @@
+// OCG Pharaoh's Servant (2000-07-13), Series 2: the first of its cards
+// with effects. The others are listed in docs/cards/SERIES2_PORT.md.
+
+card horn_of_the_unicorn {
+    effect {
+        label: "The equipped monster gains 700 ATK and DEF.";
+        resolve: [
+            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 700, 700)
+        ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard: Return it to the top of the Deck.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+card eternal_rest {
+    effect {
+        label: "Destroy all monsters equipped with Equip Cards.";
+        condition: [ count(equips > 0, $user.monster_zone | $opp.monster_zone) > 0 ];
+        resolve: [ destroy(all(equips > 0, $user.monster_zone | $opp.monster_zone)) ];
+    }
+}
+
+// Ritual Spells and their Ritual Monsters.
+
+card commencement_dance {
+    lists: { performance_of_sword: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Performance of Sword\". You must also Tribute monsters whose total Level Stars equal 6 or more from the field or your hand.";
+        resolve: [ ritual_summon(performance_of_sword) ];
+    }
+}
+card performance_of_sword { summon_condition: special_only(by = commencement_dance); }
+
+card hamburger_recipe {
+    lists: { hungry_burger: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Hungry Burger\". You must also Tribute monsters whose total Level Stars equal 6 or more from the field or your hand.";
+        resolve: [ ritual_summon(hungry_burger) ];
+    }
+}
+card hungry_burger { summon_condition: special_only(by = hamburger_recipe); }
+
+card turtle_oath {
+    lists: { crab_turtle: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Crab Turtle\". You must also offer monsters whose total Level Stars equal 8 or more as a Tribute from the field or your hand.";
+        resolve: [ ritual_summon(crab_turtle) ];
+    }
+}
+card crab_turtle { summon_condition: special_only(by = turtle_oath); }
+
+// Their searchers.
+
+card senju_of_the_thousand_hands {
+    effect {
+        label: "When this card is Normal or Flip Summoned: You can add 1 Ritual Monster from your Deck to your hand.";
+        condition: [ when(summoned(this, NORMAL | FLIP)), count(monster & ritual, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Add 1 Ritual Monster from your Deck to your hand?";
+        resolve: [ add_to_hand(select(monster & ritual, 1, $user.deck, select = true)) ];
+    }
+}
+
+card sonic_bird {
+    effect {
+        label: "When this card is Normal or Flip Summoned: You can add 1 Ritual Spell from your Deck to your hand.";
+        condition: [ when(summoned(this, NORMAL | FLIP)), count(spell & ritual, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Add 1 Ritual Spell from your Deck to your hand?";
+        resolve: [ add_to_hand(select(spell & ritual, 1, $user.deck, select = true)) ];
+    }
+}
+
+// Traps for weak summons.
+
+card eatgaboon {
+    effect {
+        label: "If the ATK of a monster summoned by your opponent (excluding Special Summon) is 500 points or less, the monster is destroyed.";
+        condition: [ when(summoned($opp, NORMAL | FLIP)), $event.card.atk <= 500 ];
+        resolve: [
+            target($event.card, 1),
+            destroy(all(face_up & atk <= 500, $target.1))
+        ];
+    }
+}
+
+card house_of_adhesive_tape {
+    effect {
+        label: "If the DEF of a monster summoned by your opponent (excluding Special Summon) is 500 points or less, the monster is destroyed.";
+        condition: [ when(summoned($opp, NORMAL | FLIP)), $event.card.def <= 500 ];
+        resolve: [
+            target($event.card, 1),
+            destroy(all(face_up & def <= 500, $target.1))
+        ];
+    }
+}
+
+// Monsters destroyed by battle that bring out the next one.
+
+card giant_rat {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 EARTH monster with 1500 or less ATK from your Deck, in Attack Position.";
+        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == EARTH & atk <= 1500, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Special Summon a EARTH monster with 1500 or less ATK from your Deck?";
+        resolve: [ special_summon(select(monster & attribute == EARTH & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
+    }
+}
+
+card ufo_turtle {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 FIRE monster with 1500 or less ATK from your Deck, in face-up Attack Position.";
+        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == FIRE & atk <= 1500, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Special Summon a FIRE monster with 1500 or less ATK from your Deck?";
+        resolve: [ special_summon(select(monster & attribute == FIRE & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
+    }
+}
+
+card shining_angel {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 LIGHT monster with 1500 or less ATK from your Deck, in face-up Attack Position.";
+        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == LIGHT & atk <= 1500, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Special Summon a LIGHT monster with 1500 or less ATK from your Deck?";
+        resolve: [ special_summon(select(monster & attribute == LIGHT & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
+    }
+}
+
+card mother_grizzly {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 WATER monster with 1500 or less ATK from your Deck, in face-up Attack Position.";
+        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == WATER & atk <= 1500, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Special Summon a WATER monster with 1500 or less ATK from your Deck?";
+        resolve: [ special_summon(select(monster & attribute == WATER & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
+    }
+}
+
+card flying_kamakiri_1 {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 WIND monster with 1500 or less ATK from your Deck, in face-up Attack Position.";
+        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == WIND & atk <= 1500, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Special Summon a WIND monster with 1500 or less ATK from your Deck?";
+        resolve: [ special_summon(select(monster & attribute == WIND & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
+    }
+}
+
+card mystic_tomato {
+    effect {
+        label: "When this card is destroyed by battle and sent to the GY: You can Special Summon 1 DARK monster with 1500 or less ATK from your Deck, in face-up Attack Position.";
+        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == DARK & atk <= 1500, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Special Summon a DARK monster with 1500 or less ATK from your Deck?";
+        resolve: [ special_summon(select(monster & attribute == DARK & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
+    }
+}
+
+card giant_germ {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard: Inflict 500 damage to your opponent, then you can Special Summon any number of \"Giant Germs\" from your Deck in face-up Attack Position.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [
+            damage($opp, 500),
+            if(count(name == giant_germ, $user.deck) > 0 & count(card, $user.monster_zone) < 5, [
+                if(ask("Special Summon \"Giant Germ\" from your Deck?"), [
+                    special_summon(select(name == giant_germ, 2, $user.deck, up_to = true, select = true), position = attack)
+                ])
+            ])
+        ];
+    }
+}
+
+card nimble_momonga {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard: Gain 1000 Life Points, then you can Special Summon any number of \"Nimble Momongas\" from your Deck in face-down Defense Position.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [
+            gain_lp($user, 1000),
+            if(count(name == nimble_momonga, $user.deck) > 0 & count(card, $user.monster_zone) < 5, [
+                if(ask("Special Summon \"Nimble Momonga\" from your Deck?"), [
+                    special_summon(select(name == nimble_momonga, 2, $user.deck, up_to = true, select = true), position = set)
+                ])
+            ])
+        ];
+    }
+}
+
+// Their ATK as things stand.
+
+card flash_assailant {
+    effect {
+        label: "Decrease the ATK and DEF of this card by 400 points for each card in your hand.";
+        continuous: [ boost(this, -400, -400, per = count(card, $user.hand)) ];
+    }
+}
+
+card boar_soldier {
+    effect {
+        label: "If this card is Normal Summoned, destroy this card.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        resolve: [ destroy(this) ];
+    }
+    effect {
+        label: "If your opponent controls 1 or more monsters, decrease the ATK of this card by 1000 points.";
+        continuous: [ boost(this, -1000, 0, per = count(monster, $opp.monster_zone) > 0) ];
+    }
+}
+
+// Field Spells.
+
+card gaia_power {
+    effect {
+        label: "All EARTH monsters gain 500 ATK and lose 400 DEF.";
+        continuous: [ boost(attribute == EARTH, 500, -400) ];
+    }
+}
+
+card umiiruka {
+    effect {
+        label: "Increase the ATK of all WATER monsters by 500 points and decrease their DEF by 400 points.";
+        continuous: [ boost(attribute == WATER, 500, -400) ];
+    }
+}
+
+card molten_destruction {
+    effect {
+        label: "All FIRE monsters gain 500 ATK and lose 400 DEF.";
+        continuous: [ boost(attribute == FIRE, 500, -400) ];
+    }
+}
+
+card rising_air_current {
+    effect {
+        label: "All WIND monsters gain 500 ATK and lose 400 DEF.";
+        continuous: [ boost(attribute == WIND, 500, -400) ];
+    }
+}
+
+card luminous_spark {
+    effect {
+        label: "All LIGHT monsters gain 500 ATK and lose 400 DEF.";
+        continuous: [ boost(attribute == LIGHT, 500, -400) ];
+    }
+}
+
+card mystic_plasma_zone {
+    effect {
+        label: "Increase the ATK of all DARK monsters by 500 points and decreases their DEF by 400 points.";
+        continuous: [ boost(attribute == DARK, 500, -400) ];
+    }
+}
+
+// A Continuous Spell kept at a price.
+
+card messenger_of_peace {
+    effect {
+        label: "Monsters with 1500 or more ATK cannot declare an attack.";
+        continuous: [ cannot_attack(atk >= 1500) ];
+    }
+    effect {
+        label: "Once per turn, during your Standby Phase, pay 100 LP or destroy this card.";
+        condition: [ during(phase($user, standby_phase)) ];
+        resolve: [
+            if(lp($user) >= 100, [
+                if(ask("Pay 100 LP to keep \"Messenger of Peace\"?"), [ pay_lp($user, 100) ], [ destroy(this) ])
+            ], [ destroy(this) ])
+        ];
+    }
+}

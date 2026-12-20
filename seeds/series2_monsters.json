@@ -1,0 +1,150 @@
+{
+  "name": "Series 2 effect cards: monsters and Traps",
+  "desc": "Turn 3, your Main Phase 1. Buster Blader gains 500 ATK for each Dragon they control or have in their GY. They have 2 more monsters than you: Special Summon The Fiend Megacyber from your hand. Normal Summon Boar Soldier: it is destroyed (their Set House of Adhesive Tape may take it first). Commencement Dance Ritual Summons Performance of Sword (Tribute Giant Germ and Mystic Tomato, Levels 2 + 4). Eternal Rest destroys every equipped monster (equip one first: Horn of Light). Chorus of Sanctuary: Defense Position monsters +500 DEF. The Forceful Sentry shuffles a card from their hand into their Deck. The Reliable Guardian: +700 DEF this turn. Rain of Mercy: 1000 LP each. Your Set Backup Soldier (5 monsters in your GY: add up to 3 non-Effect monsters with 1500 or less ATK), Gift of the Mystical Elf (300 LP per monster), Enchanted Javelin (when they attack: gain its ATK) and Gravity Bind (Level 4 or higher can't attack). Their Toll costs both of you 500 LP per attack; their Messenger of Peace stops 1500+ ATK attacks and asks them for 100 LP each Standby Phase. Your Mystic Tomato, Giant Germ and Set Nimble Momonga call more from your Deck when destroyed by battle.",
+  "seed": 2202,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "The Fiend Megacyber",
+        "Boar Soldier",
+        "Commencement Dance",
+        "Performance of Sword",
+        "Eternal Rest",
+        "Horn of Light",
+        "Chorus of Sanctuary",
+        "The Forceful Sentry",
+        "The Reliable Guardian",
+        "Rain of Mercy"
+      ],
+      "monsters": [
+        {
+          "card": "Buster Blader",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Mystic Tomato",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Giant Germ",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Backup Soldier",
+          "zone": 0
+        },
+        {
+          "card": "Gift of The Mystical Elf",
+          "zone": 1
+        },
+        {
+          "card": "Enchanted Javelin",
+          "zone": 2
+        },
+        {
+          "card": "Gravity Bind",
+          "zone": 3
+        }
+      ],
+      "grave": [
+        "Silver Fang",
+        "Battle Ox",
+        "Mystic Horseman",
+        "Summoned Skull",
+        "Bite Shoes"
+      ],
+      "deck": [
+        "Giant Germ",
+        "Giant Germ",
+        "Mystic Tomato",
+        "Nimble Momonga",
+        "Nimble Momonga",
+        "Silver Fang",
+        "Battle Ox",
+        "Silver Fang",
+        "Sonic Bird",
+        "Mystic Horseman",
+        "Silver Fang",
+        "Silver Fang"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Upstart Goblin",
+        "Rush Recklessly",
+        "Mystical Space Typhoon"
+      ],
+      "monsters": [
+        {
+          "card": "Blue-Eyes White Dragon",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Summoned Skull",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Hungry Burger",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Mother Grizzly",
+          "pos": "atk",
+          "zone": 3
+        },
+        {
+          "card": "UFO Turtle",
+          "pos": "def",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Toll",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "Messenger of Peace",
+          "up": true,
+          "zone": 1
+        },
+        {
+          "card": "House of Adhesive Tape",
+          "zone": 2
+        }
+      ],
+      "grave": [
+        "Blue-Eyes White Dragon",
+        "Blue-Eyes White Dragon"
+      ],
+      "deck": [
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Giant Germ",
+        "Giant Germ",
+        "Bubonic Vermin",
+        "Nimble Momonga",
+        "Nimble Momonga",
+        "Battle Ox",
+        "Mystic Horseman",
+        "Silver Fang",
+        "Silver Fang"
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+// OCG Curse of Anubis (2000-09-28), Series 2: the first of its cards
+// with effects. The others are listed in docs/cards/SERIES2_PORT.md.
+
+card gift_of_the_mystical_elf {
+    effect {
+        label: "Increase your Life Points by 300 points for each monster on the field.";
+        resolve: [ gain_lp($user, count(monster, $user.monster_zone | $opp.monster_zone) * 300) ];
+    }
+}
+
+card backup_soldier {
+    effect {
+        label: "While there are 5 or more monsters in your Graveyard: Target up to 3 non-Effect Monsters with 1500 or less ATK in your Graveyard; add them to your hand.";
+        condition: [ count(monster, $user.graveyard) >= 5 ];
+        resolve: [
+            target(monster & !effect & atk <= 1500, 3, $user.graveyard, 1, up_to = true, select = true),
+            add_to_hand($target.1)
+        ];
+    }
+}
+
+card enchanted_javelin {
+    effect {
+        label: "Select 1 attacking monster. Gain Life Points equal to its ATK.";
+        condition: [ count(attacking, $opp.monster_zone) > 0 ];
+        resolve: [
+            target(attacking, 1, $opp.monster_zone, 1, select = true),
+            count(face_up, $target.1) > 0,
+            gain_lp($user, $target.1.atk)
+        ];
+    }
+}
+
+card buster_blader {
+    effect {
+        label: "Gains 500 ATK for each Dragon monster your opponent controls or is in their GY.";
+        continuous: [ boost(this, 500, 0, per = count(face_up & race == DRAGON, $opp.monster_zone) + count(race == DRAGON, $opp.graveyard)) ];
+    }
+}

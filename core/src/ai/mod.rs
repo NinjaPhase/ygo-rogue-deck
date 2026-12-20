@@ -355,6 +355,15 @@ impl RuleAgent {
             }
             return Action::CallCoin { heads: true };
         }
+        // A script's `ask(...)`: yes (keeping its card, using a "you
+        // can").
+        if let PromptKind::Ask { .. } = duel.prompt().kind {
+            if let Some(t) = trace {
+                t.path = "ask".into();
+                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
+            }
+            return Action::Answer { yes: true };
+        }
         // A script's `choose_player()` (Mooyan Curry's LP): itself.
         if let PromptKind::ChoosePlayer { .. } = duel.prompt().kind {
             let a = Action::ChoosePlayer { opponent: false };

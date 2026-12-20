@@ -222,7 +222,7 @@ impl Parser<'_> {
     }
 
     fn cmp(&mut self) -> Result<Expr, Error> {
-        let l = self.mul()?;
+        let l = self.add()?;
         let op = match self.peek() {
             Tok::EqEq => BinOp::Eq,
             Tok::Ne => BinOp::Ne,
@@ -234,8 +234,25 @@ impl Parser<'_> {
         };
         let pos = self.pos();
         self.i += 1;
-        let r = self.mul()?;
+        let r = self.add()?;
         Ok(Expr { kind: ExprKind::Binary(op, Box::new(l), Box::new(r)), pos })
+    }
+
+    /// `+` and `-`, between comparisons and `*` `/` (Buster Blader's
+    /// `count(...) + count(...)`).
+    fn add(&mut self) -> Result<Expr, Error> {
+        let mut l = self.mul()?;
+        loop {
+            let op = match self.peek() {
+                Tok::Plus => BinOp::Add,
+                Tok::Minus => BinOp::Sub,
+                _ => return Ok(l),
+            };
+            let pos = self.pos();
+            self.i += 1;
+            let r = self.mul()?;
+            l = Expr { kind: ExprKind::Binary(op, Box::new(l), Box::new(r)), pos };
+        }
     }
 
     /// `*` and `/` bind tighter than comparisons.
@@ -358,6 +375,8 @@ fn show(t: &Tok) -> String {
             Tok::Gt => ">",
             Tok::Assign => "=",
             Tok::Star => "*",
+            Tok::Plus => "+",
+            Tok::Minus => "-",
             Tok::Slash => "/",
             _ => ">=",
         }),

@@ -384,6 +384,15 @@ impl Duel {
         if kind == SummonKind::Flip {
             self.spawn_trigger(r, card, Trigger::Flip, None);
         }
+        // "When this card is Normal or Flip Summoned" (Senju).
+        let bit = match kind {
+            SummonKind::Normal => crate::script::op::summon::NORMAL,
+            SummonKind::Flip => crate::script::op::summon::FLIP,
+            SummonKind::Special => crate::script::op::summon::SPECIAL,
+        };
+        if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Summoned && e.summon_kinds & bit != 0)) {
+            self.spawn_trigger(r, card, Trigger::Summoned, None);
+        }
         self.release_summon_triggers();
         let tp = self.turn_player;
         for p in [tp, opponent(tp)] {

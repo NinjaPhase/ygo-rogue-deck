@@ -144,6 +144,10 @@ pub struct FieldCard {
     /// The Immortal of Thunder's FLIP effect resolved).
     #[serde(default)]
     pub marked: bool,
+    /// ATK and DEF it gains till the end of that turn (`boost(cards, atk,
+    /// def, until = end_of_turn)`: Rush Recklessly).
+    #[serde(default)]
+    pub turn_boost: Option<(i32, i32, u32)>,
 }
 
 /// A monster to be destroyed in the `left`-th End Phase of `whose` turns
@@ -183,6 +187,7 @@ impl FieldCard {
             swapped_turn: None,
             standbys: 0,
             marked: false,
+            turn_boost: None,
         }
     }
 }

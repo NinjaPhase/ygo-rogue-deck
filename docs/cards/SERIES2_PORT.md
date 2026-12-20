@@ -1,0 +1,76 @@
+# Series 2 port
+
+The four OCG Series 2 sets are scripted together, in waves. Each wave
+takes the cards the language can say with a few general additions. A card
+not listed under "Scripted" plays without its effect (`unimplemented` in
+`cards.db`) until its wave comes.
+
+| Set | Code | Released | Script |
+|---|---|---|---|
+| Magic Ruler | MR | 2000-04-20 | `core/scripts/series2/magic_ruler/magic_ruler.ygo` |
+| Pharaoh's Servant | PS | 2000-07-13 | `core/scripts/series2/pharaohs_servant/pharaohs_servant.ygo` |
+| Curse of Anubis | CA | 2000-09-28 | `core/scripts/series2/curse_of_anubis/curse_of_anubis.ygo` |
+| Thousand Eyes Bible | TB | 2000-12-14 | `core/scripts/series2/thousand_eyes_bible/thousand_eyes_bible.ygo` |
+
+`cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards --check MR`
+(or `PS`, `CA`, `TB`) prints where each set stands. The sets keep their
+printed numbers (`MR-01`), which `tools/cards/import_ocg.py` reads from
+Yugipedia's lists.
+
+Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
+(Equips and Spells), `seeds/series2_monsters.json` (monsters and Traps)
+and `seeds/series2_duel.json` (a duel on the cards that are in).
+
+## Scripted (wave 1)
+
+- **Magic Ruler (17 of 35):** Axe of Despair, Black Pendant, Horn of Light,
+  Malevolent Nuzzler, Maha Vailo, Upstart Goblin, Toll, Final Destiny,
+  Chorus of Sanctuary, Confiscation, Darkness Approaches, Rush Recklessly,
+  The Reliable Guardian, The Forceful Sentry, Mystical Space Typhoon,
+  Giant Trunade, Snake Fang.
+- **Pharaoh's Servant (29 of 45):** Horn of the Unicorn, Eternal Rest,
+  Commencement Dance and Performance of Sword, Hamburger Recipe and Hungry
+  Burger, Turtle Oath and Crab Turtle, House of Adhesive Tape, Eatgaboon,
+  Giant Rat, UFO Turtle, Shining Angel, Mother Grizzly, Flying Kamakiri
+  #1, Mystic Tomato, Senju of the Thousand Hands, Sonic Bird, Flash
+  Assailant, Giant Germ, Nimble Momonga, Boar Soldier, Gaia Power,
+  Umiiruka, Molten Destruction, Rising Air Current, Luminous Spark, Mystic
+  Plasma Zone, Messenger of Peace.
+- **Curse of Anubis (4 of 42):** Gift of The Mystical Elf, Enchanted
+  Javelin, Backup Soldier, Buster Blader.
+- **Thousand Eyes Bible (10 of 38):** Minor Goblin Official, Bubonic
+  Vermin, Fairy Meteor Crush, Rain of Mercy, Gravity Bind, Bite Shoes,
+  4-Starred Ladybug of Doom, Mad Sword Beast, The Fiend Megacyber, Insect
+  Barrier.
+
+## Still to do, by what they need
+
+- **Toons:** Toon World, Manga Ryu-Ran, Toon Mermaid, Toon Summoned Skull,
+  Blue-Eyes Toon Dragon.
+- **Lasting rules on the duel:** Jinzo (Traps can't be activated),
+  Imperial Order, Spellbinding Circle, Time Seal, Solemn Wishes, Kotodama,
+  Gravekeeper's Servant, Infinite Dismissal, World Suppression, The
+  Regulation of Tribe, Insect Imitation, Wall Shadow and Magical Labyrinth.
+- **Control and attacks:** Snatch Steal, Relinquished, Thousand-Eyes
+  Restrict, Hayabusa Knight (two attacks), Limiter Removal, Megamorph,
+  Ceasefire, Spear Cretin, Shift, Major Riot, Light of Intervention,
+  Gearfried the Iron Knight, Goblin Attack Force, Karate Man, Dark Zebra,
+  Vampire Baby, Penguin Knight, Electric Snake, Minar, Griggle, Ameba,
+  Invader of the Throne, Michizure, Bombardment Beetle, Drill Bug,
+  Deepsea Warrior, Sword Hunter, The Legendary Fisherman, Shadow of Eyes,
+  Type Zero Magic Crusher, Hiro's Shadow Scout, Tailor of the Fickle.
+- **The opponent chooses, or a card is declared:** Delinquent Duo, Painful
+  Choice, The Shallow Grave, Forced Requisition, Prohibition, DNA Surgery,
+  Earthshaker, Mystic Probe, Respect Play, Ceremonial Bell, The Eye of
+  Truth, Inspection, Nobleman of Crossout, Nobleman of Extermination,
+  Weather Report, Skull Invitation, Gamble, Dimensionhole, Morphing Jar #2,
+  Jigen Bakudan, Cyber Jar.
+- **Negation and replacement:** Magic Drain, Fairy's Hand Mirror, Metal
+  Detector, Chain Destruction, Chain Energy, Mirror Wall, Armored Glass,
+  Banisher of the Light, Kiseitai, Parasite Paracide, Magical Hats,
+  Lightforce Sword, Gust, Driving Snow, Cold Wave, Burning Land, Ground
+  Collapse, Invitation to a Dark Sleep, Curse of Fiend, 7 Completed,
+  Solomon's Lawbook.
+- **Damage, draws and Graveyard revival:** Numinous Healer, Attack and
+  Receive, Appropriate, Call of the Haunted, Premature Burial, Monster
+  Recovery, Dust Tornado, Graverobber.

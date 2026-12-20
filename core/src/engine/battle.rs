@@ -25,6 +25,7 @@ impl Duel {
             && self.can_attack(r.player)
             && self.battle_ended != Some(self.turn)
             && !self.attack_barred_by_equip(r)
+            && !self.attack_banned(r)
             // The LP its attack costs (Dark Elf).
             && self.players[r.player].lp >= self.attack_cost(r)
     }
@@ -266,7 +267,13 @@ impl Duel {
         } else {
             let d_def = self.def(d_ref);
             match atk.cmp(&d_def) {
-                Ordering::Greater => out.destroy_defender = true,
+                Ordering::Greater => {
+                    out.destroy_defender = true;
+                    // Piercing (Mad Sword Beast, Fairy Meteor Crush).
+                    if self.pierces(a_ref) {
+                        out.damage[op] = Some((a_ref, atk - d_def));
+                    }
+                }
                 Ordering::Less => out.damage[tp] = Some((d_ref, d_def - atk)),
                 Ordering::Equal => {}
             }

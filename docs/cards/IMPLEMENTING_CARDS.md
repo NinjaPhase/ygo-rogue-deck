@@ -141,7 +141,10 @@ above). Note where the punctuation falls:
 One file per set, in a folder per series:
 `core/scripts/<series>/<set>/<set>.ygo`, for example
 `core/scripts/series1/vol4/vol4.ygo` (Series 1: Vol.1 to Vol.7, Starter
-Box and the Premium Packs). Start with a header comment saying how many
+Box and the Premium Packs) or `core/scripts/series2/magic_ruler/magic_ruler.ygo`
+(Series 2: Magic Ruler, Pharaoh's Servant, Curse of Anubis and Thousand
+Eyes Bible, scripted together in waves; `docs/cards/SERIES2_PORT.md`
+tracks which cards are in and what the rest need). Start with a header comment saying how many
 cards have effects, then group the cards by kind. Card names are
 snake_case versions of the database name (`harpie_lady_sisters`,
 `man_eater_bug`). The compiler looks each name up in `cards.db`, and an
@@ -330,6 +333,69 @@ card germ_infection {
     }
 }
 
+// Leaving the field for the GY: an optional cost to come back (Series 2)
+card malevolent_nuzzler {
+    effect { label: "..."; resolve: [ target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true), equip($target.1, 700, 0) ]; }
+    effect {
+        label: "...";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        optional: true;
+        prompt: "Pay 500 LP to place Malevolent Nuzzler on top of your Deck?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+// A recruiter: destroyed by battle, one from the Deck (Series 2)
+card giant_rat {
+    effect {
+        label: "...";
+        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == EARTH & atk <= 1500, $user.deck) > 0 ];
+        optional: true;
+        prompt: "...";
+        resolve: [ special_summon(select(monster & attribute == EARTH & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
+    }
+}
+
+// "You can" in the middle of a resolution: ask (Series 2)
+card giant_germ {
+    effect {
+        label: "...";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [
+            damage($opp, 500),
+            if(count(name == giant_germ, $user.deck) > 0 & count(card, $user.monster_zone) < 5, [
+                if(ask("Special Summon \"Giant Germ\" from your Deck?"), [
+                    special_summon(select(name == giant_germ, 2, $user.deck, up_to = true, select = true), position = attack)
+                ])
+            ])
+        ];
+    }
+}
+
+// Pay or lose it, each Standby Phase (Series 2)
+card messenger_of_peace {
+    effect { label: "..."; continuous: [ cannot_attack(atk >= 1500) ]; }
+    effect {
+        label: "...";
+        condition: [ during(phase($user, standby_phase)) ];
+        resolve: [
+            if(lp($user) >= 100, [
+                if(ask("Pay 100 LP to keep \"Messenger of Peace\"?"), [ pay_lp($user, 100) ], [ destroy(this) ])
+            ], [ destroy(this) ])
+        ];
+    }
+}
+
+// Its own Special Summon, while a condition holds (Series 2)
+card the_fiend_megacyber {
+    summon {
+        label: "...";
+        condition: [ count(monster, $opp.monster_zone) >= count(monster, $user.monster_zone) + 2 ];
+        cost: [];
+    }
+}
+
 // A summon condition, and a Fusion Monster
 card harpie_lady_sisters { summon_condition: special_only(by = elegant_egotist); }
 card flame_swordsman { materials: [flame_manipulator, masaki_the_legendary_swordsman]; }
@@ -396,7 +462,9 @@ Write one test per card or mechanic that checks:
 ## 6. Make seeds
 
 Seeds open the game straight into a duel. The format is in
-`docs/SEEDS.md`. Make two per set, in `seeds/`:
+`docs/SEEDS.md`. Make two per set, in `seeds/` (Series 2, done in waves
+across four sets, has `series2_spells.json`, `series2_monsters.json` and
+`series2_duel.json` instead):
 
 - **`<set>_effects.json`**: Turn 3, your Main Phase 1. Every effect card
   is in your hand or on the field, with what each one needs: targets,

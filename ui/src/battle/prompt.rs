@@ -222,6 +222,15 @@ impl Battle {
                     .by(card, "Coin toss"),
             );
         }
+        // A script's `ask(...)`: yes or no.
+        if let PromptKind::Ask { card } = self.duel.prompt().kind {
+            let options = [("Yes", true), ("No", false)]
+                .into_iter()
+                .map(|(label, yes)| (label.to_string(), Then::Apply(Action::Answer { yes })))
+                .collect();
+            let q = self.duel.ask_text().unwrap_or("Yes or no?").to_string();
+            return Some(WindowPrompt::new(q, Vec::new(), options).by(card, "Effect"));
+        }
         // A monster Special Summoned by a script (Monster Reborn): in which
         // position.
         if let PromptKind::ChoosePosition { card, monster } = self.duel.prompt().kind {

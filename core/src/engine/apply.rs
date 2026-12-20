@@ -129,6 +129,14 @@ impl Duel {
                 }
                 self.resolve_chain(ev);
             }
+            Action::Answer { yes } => {
+                if self.asking.take().is_some()
+                    && let Some((_, ctx)) = self.vm_suspended.as_mut()
+                {
+                    ctx.answers.push(yes);
+                }
+                self.resolve_chain(ev);
+            }
             Action::CallCoin { heads } => {
                 if let Some((p, _)) = self.calling_coin.take() {
                     ev.push(Event::CoinCalled { player: p, heads });
@@ -190,6 +198,7 @@ impl Duel {
                 || self.choosing_position.is_some()
                 || self.choosing_player.is_some()
                 || self.calling_coin.is_some()
+                || self.asking.is_some()
             {
                 return;
             }

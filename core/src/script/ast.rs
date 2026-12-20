@@ -56,6 +56,9 @@ pub enum BinOp {
     /// `*`, `/`: numbers (integer division, rounding down).
     Mul,
     Div,
+    /// `+`, `-`: numbers.
+    Add,
+    Sub,
 }
 
 #[derive(Debug, Clone, PartialEq)]

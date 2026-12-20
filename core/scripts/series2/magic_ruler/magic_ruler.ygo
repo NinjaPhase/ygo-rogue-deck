@@ -1,0 +1,202 @@
+// OCG Magic Ruler (2000-04-20), Series 2: the first of its cards with
+// effects. The others are listed in docs/cards/SERIES2_PORT.md.
+
+// Equip Spells that come back from the GY.
+
+card axe_of_despair {
+    effect {
+        label: "(This card is always treated as an \"Archfiend\" card.)\nThe equipped monster gains 1000 ATK.";
+        resolve: [
+            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 1000, 0)
+        ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard: You can Tribute 1 monster; place this card on the top of your Deck.";
+        condition: [ when(sent_to_graveyard(this, from = field)), count(monster, $user.monster_zone) > 0 ];
+        optional: true;
+        prompt: "Tribute 1 monster to place Axe of Despair on top of your Deck?";
+        cost: [ tribute(select(monster, 1, $user.monster_zone, select = true)) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+card black_pendant {
+    effect {
+        label: "The equipped monster gains 500 ATK.";
+        resolve: [
+            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 500, 0)
+        ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard: Inflict 500 damage to your opponent.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card horn_of_light {
+    effect {
+        label: "Increase the DEF of a monster equipped with this card by 800 points.";
+        resolve: [
+            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 0, 800)
+        ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard, if you pay 500 Life Points, this card returns to the top of your Deck.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        optional: true;
+        prompt: "Pay 500 LP to return Horn of Light to the top of your Deck?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+card malevolent_nuzzler {
+    effect {
+        label: "The equipped monster gains 700 ATK.";
+        resolve: [
+            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 700, 0)
+        ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard: You can pay 500 LP; place this card on the top of your Deck.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        optional: true;
+        prompt: "Pay 500 LP to place Malevolent Nuzzler on top of your Deck?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+card maha_vailo {
+    effect {
+        label: "This card gains 500 ATK for each Equip Card equipped to this card.";
+        continuous: [ boost(this, 500, 0, per = this.equips) ];
+    }
+}
+
+// Normal Spells.
+
+card upstart_goblin {
+    effect {
+        label: "Draw 1 card, then your opponent gains 1000 LP.";
+        resolve: [ draw($user, 1), gain_lp($opp, 1000) ];
+    }
+}
+
+card final_destiny {
+    effect {
+        label: "Discard 5 cards from your hand. Destroy all cards on the field.";
+        cost: [ discard(select(card, 5, $user.hand, select = true)) ];
+        resolve: [ destroy(all(card, $user.monster_zone | $opp.monster_zone | $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone)) ];
+    }
+}
+
+card confiscation {
+    effect {
+        label: "Pay 1000 Life Points. Look at your opponent's hand, select 1 card in it and discard that card.";
+        condition: [ count(card, $opp.hand) > 0 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [
+            reveal(all(card, $opp.hand)),
+            discard(select(card, 1, $opp.hand, select = true))
+        ];
+    }
+}
+
+card the_forceful_sentry {
+    effect {
+        label: "Look at your opponent's hand. Select 1 card among them and return it to his/her Deck. The Deck is then shuffled.";
+        condition: [ count(card, $opp.hand) > 0 ];
+        resolve: [
+            reveal(all(card, $opp.hand)),
+            to_deck(select(card, 1, $opp.hand, select = true))
+        ];
+    }
+}
+
+card darkness_approaches {
+    effect {
+        label: "Discard 2 cards from your hand. Select 1 face-up monster and change it to face-down Defense Position.";
+        cost: [ discard(select(card, 2, $user.hand, select = true)) ];
+        resolve: [
+            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            change_position($target.1, position = set)
+        ];
+    }
+}
+
+card giant_trunade {
+    effect {
+        label: "Return all Spell and Trap Cards on the field to the hand.";
+        condition: [ count((spell | trap) & !this_card, $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone) > 0 ];
+        resolve: [ return_to_hand(all((spell | trap) & !this_card, $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone)) ];
+    }
+}
+
+// Quick-Play Spells.
+
+card rush_recklessly {
+    effect {
+        label: "Target 1 face-up monster on the field; it gains 700 ATK until the end of this turn.";
+        speed: quick;
+        resolve: [
+            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            boost($target.1, 700, 0, until = end_of_turn)
+        ];
+    }
+}
+
+card the_reliable_guardian {
+    effect {
+        label: "Increase 1 face-up monster's DEF by 700 points until the end of this turn.";
+        speed: quick;
+        resolve: [
+            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            boost($target.1, 0, 700, until = end_of_turn)
+        ];
+    }
+}
+
+card mystical_space_typhoon {
+    effect {
+        label: "Target 1 Spell/Trap on the field; destroy that target.";
+        speed: quick;
+        resolve: [
+            target(spell | trap, 1, $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone, 1, select = true),
+            destroy($target.1)
+        ];
+    }
+}
+
+// Field and Continuous Spells.
+
+card chorus_of_sanctuary {
+    effect {
+        label: "Increase the DEF of all Defense Position monsters by 500 points.";
+        continuous: [ boost(defense_position, 0, 500) ];
+    }
+}
+
+card toll {
+    effect {
+        label: "Each player must pay 500 Life Points to declare an attack.";
+        continuous: [ attack_cost($user | $opp, 500) ];
+    }
+}
+
+// Traps.
+
+card snake_fang {
+    effect {
+        label: "Decrease 1 selected monster's DEF by 500 points during the turn this card is activated.";
+        resolve: [
+            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            boost($target.1, 0, -500, until = end_of_turn)
+        ];
+    }
+}

@@ -59,6 +59,13 @@ impl Duel {
             .filter(|f| f.position.is_face_up())
             .map(|f| f.script_equip[k])
             .sum();
+        // Gained till the end of this turn (Rush Recklessly).
+        let turn: i32 = self
+            .field_card(r)
+            .and_then(|m| m.turn_boost)
+            .filter(|&(_, _, t)| t == self.turn)
+            .map_or(0, |(a, d, _)| if k == 0 { a } else { d });
+        let equips = equips + turn;
         let races = self.races_of(r);
         let attributes = self.attributes_of(r);
         let field: i32 = self
@@ -73,6 +80,8 @@ impl Duel {
                 }
                 // Its own, counted now (Shadow Ghoul's monsters in the GY).
                 Continuous::Gains { atk, def, per } if at == r => Some(if k == 0 { atk } else { def } * self.script_count(p, at, per)),
+                // Any filter (Chorus of Sanctuary).
+                Continuous::BoostIf { atk, def, pred } if self.script_pred_on(at, pred, r) => Some(if k == 0 { atk } else { def }),
                 // Its equip card's, counted by the equip (Germ Infection).
                 Continuous::EquippedGains { atk, def, per } if self.field_card(at).is_some_and(|f| f.equipped_to == Some(r)) => {
                     Some(if k == 0 { atk } else { def } * self.script_count(p, at, per))
@@ -166,6 +175,25 @@ impl Duel {
             .any(|(_, at, c)| c == Continuous::EquippedCannotAttack && self.field_card(at).is_some_and(|f| f.equipped_to == Some(r)))
     }
 
+    /// The monster at `r` can't attack: a `cannot_attack(<filter>)` holds
+    /// for it (Gravity Bind, Insect Barrier, Messenger of Peace).
+    pub(super) fn attack_banned(&self, r: CardRef) -> bool {
+        self.continuous().into_iter().any(|(p, at, c)| match c {
+            Continuous::CannotAttackIf { who, pred } => players_for(who, p).contains(&r.player) && self.script_pred_on(at, pred, r),
+            _ => false,
+        })
+    }
+
+    /// The monster at `r`'s attacks pierce: its own `piercing(this)` (Mad
+    /// Sword Beast) or its equip card's (Fairy Meteor Crush).
+    pub(super) fn pierces(&self, r: CardRef) -> bool {
+        self.continuous().into_iter().any(|(_, at, c)| match c {
+            Continuous::Piercing => at == r,
+            Continuous::EquippedPiercing => self.field_card(at).is_some_and(|f| f.equipped_to == Some(r)),
+            _ => false,
+        })
+    }
+
     /// The LP the monster at `r` costs to declare an attack (Dark Elf's
     /// `attack_cost(this, 1000)`).
     pub fn attack_cost(&self, r: CardRef) -> i32 {
@@ -173,6 +201,7 @@ impl Duel {
             .into_iter()
             .filter_map(|(_, at, c)| match c {
                 Continuous::AttackCost { lp } if at == r => Some(lp),
+                Continuous::AttackCostAll { who, lp } if players_for(who, at.player).contains(&r.player) => Some(lp),
                 _ => None,
             })
             .sum()

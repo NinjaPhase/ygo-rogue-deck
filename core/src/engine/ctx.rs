@@ -23,6 +23,8 @@ pub(super) struct Ctx {
     pub(super) players_chosen: Vec<PlayerId>,
     /// Calls made for a `call_coin()` (Heads: true), in order.
     pub(super) coin_calls: Vec<bool>,
+    /// Answers to `ask(...)` (yes: true), in order.
+    pub(super) answers: Vec<bool>,
     /// The player stopped an "up to" pick early (`Pass`).
     pub(super) pick_done: bool,
     /// A summon procedure (Larvae Moth) is resolving: its summon can be
@@ -43,6 +45,7 @@ impl Ctx {
             positions: Vec::new(),
             players_chosen: Vec::new(),
             coin_calls: Vec::new(),
+            answers: Vec::new(),
             pick_done: false,
             procedure: false,
         }

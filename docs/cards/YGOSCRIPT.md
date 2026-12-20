@@ -15,6 +15,12 @@ Vol.7, Starter Box: Theatrical Release and Premium Pack 1 and 2 (`core/scripts/s
 `seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol7`,
 `starter_box` or `premium_pack` (and `seeds/premium_pack_exodia.json`).
 
+Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
+Bible) is being scripted in waves, in `core/scripts/series2/`: 60 of its
+160 effect cards so far. `docs/cards/SERIES2_PORT.md` lists which, and
+what the rest need. Seeds: `seeds/series2_spells.json`,
+`seeds/series2_monsters.json`, `seeds/series2_duel.json`.
+
 How to script a new set, step by step (and how to add what the language
 lacks): `docs/cards/IMPLEMENTING_CARDS.md`.
 
@@ -79,8 +85,12 @@ card fissure {
   resolution. `target(...)` inside `resolve:` is chosen on activation.
 - Filters: `face_up`, `face_down`, `monster`, `spell`, `trap`,
   `summonable` (could be Special Summoned now), `attack_position`,
-  `defense_position`, `atk`, `def`, `level`, `race`, `attribute`; `&` and,
-  `|` or, `!` not. A Spell or Trap never targets itself; a monster can
+  `defense_position`, `ritual` (a Ritual Monster or Spell), `effect` (an
+  Effect Monster: Backup Soldier's `!effect`), `this_card` (the card whose
+  effect it is: Giant Trunade's `!this_card`), `atk`, `def`, `level`,
+  `race`, `attribute`, `equips` (how many cards equip it: Eternal Rest's
+  `equips > 0`); `&` and, `|` or, `!` not. Numbers take `+`, `-`, `*` and
+  `/` (Buster Blader's `count(...) + count(...)`). A Spell or Trap never targets itself; a monster can
   (Man-Eater Bug).
 - "If it is a Spell": filter the target, `destroy(all(spell, $target.1))`.
   The same re-checks a target as it resolves: Trap Hole's
@@ -138,6 +148,23 @@ card fissure {
   Coffin).
 - `continuous: [ direct_attack(this) ];` on a monster: it can attack
   directly though they have monsters (Mystic Lamp).
+- `ask("question")`: the effect's player answers yes or no as it
+  resolves, for a "you can" in the middle of a resolution (Giant Germ's
+  "you can Special Summon any number") or a choice between two costs
+  (Messenger of Peace: pay 100 LP or destroy it). Put it inside `if`
+  after checking that the yes can finish. `lp(player)` is a player's LP.
+- `when(summoned(this, NORMAL | FLIP))`: this card was summoned so
+  (Senju of the Thousand Hands, Boar Soldier).
+- `continuous:` filters can be anything a card filter says:
+  `cannot_attack(atk >= 1500)` (both players' monsters; Messenger of
+  Peace), `cannot_attack(race == INSECT, $opp)` (Insect Barrier),
+  `boost(defense_position, 0, 500)` (Chorus of Sanctuary). The filter of
+  a `boost` can't read ATK or DEF. `piercing(this)` / `piercing(equipped)`
+  give piercing battle damage; `attack_cost($user | $opp, 500)` charges
+  every attack (Toll). `boost(this, ..., per = <condition>)` counts 1
+  while the condition holds (Boar Soldier).
+- `summon { condition: [...]; cost: []; }`: a summon procedure that needs
+  something to hold now (The Fiend Megacyber).
 - `when(battle_damage(this, $opp))`: this card inflicted battle damage to
   the opponent (Masked Sorcerer, White Magical Hat).
 - `cost: [ discard(select(card, 1, $user.hand)) ]`: a `select` in
@@ -318,11 +345,17 @@ end_phase))`, `takes_battle_damage(player)`, `no_battle_damage(player)`,
 `end_battle_phase()`, `lose_lp(player, n)`, `toss_coins(n)`,
 `give_control(cards)`, `swap_atk_def(cards, until = end_of_turn)`,
 `to_deck_top(cards)`, `mark(cards)`, `marked(cards)`,
-`standby_phases_equipped()`; in `continuous:`
-`cannot_attack(who)`, `cannot_attack(equipped)`, `boost(races, atk,
-def)`, `boost(attributes, atk, def)`, `boost(this, atk, def, per = n)`,
-`boost(equipped, atk, def, per = n)`, `attack_cost(this, n)`,
-`lock_position(race, position)`, `direct_attack(this)`, `win(condition)`.
+`standby_phases_equipped()`, `ask("question")`, `lp(player)`,
+`boost(cards, atk, def, until = end_of_turn)`, `to_deck(cards)` (their
+Decks shuffled), `when(summoned(this, kinds))`, `special_summon(...,
+position = set)`, `change_position(cards, position = set | other)`; in
+`continuous:` `cannot_attack(who)`, `cannot_attack(equipped)`,
+`cannot_attack(filter[, who])`, `boost(races, atk, def)`,
+`boost(attributes, atk, def)`, `boost(filter, atk, def)`, `boost(this,
+atk, def, per = n)`, `boost(equipped, atk, def, per = n)`,
+`attack_cost(this, n)`, `attack_cost(who, n)`, `piercing(this |
+equipped)`, `lock_position(race, position)`, `direct_attack(this)`,
+`win(condition)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).
@@ -352,9 +385,10 @@ Each action is the engine's own code (`vm_action` in
 - `during(...)` knows the Standby Phase, the End Phase and damage
   calculation only.
 - `continuous:` knows `cannot_attack`, `boost`, `attack_cost`,
-  `lock_position`, `direct_attack` and `win`; their
-  filters are Types or Attributes only (`race == A | race == B`,
-  `attribute == A | ...`, not both), and `lock_position` takes one.
+  `piercing`, `lock_position`, `direct_attack` and `win`; a `boost`
+  filter can't read ATK or DEF, and `lock_position` takes one Type.
+- `ask(...)` asks the effect's player; no effect yet asks the opponent
+  (Imperial Order, Delinquent Duo).
 - `limit:` knows `once_while_face_up`, `once_per_turn` (each copy) and
   `once_per_turn_by_name`; no hard once per turn shared between different
   effects.
