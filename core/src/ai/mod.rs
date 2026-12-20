@@ -35,7 +35,6 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, AttackTarget};
-use crate::effects::{Controller, DeclareKind, Operation, RACES, Selector, Trigger};
 use crate::engine::WindowCause;
 use crate::engine::{Duel, PromptKind, opponent};
 use crate::log::describe::{describe_action, describe_actions};
@@ -224,9 +223,7 @@ impl ExecutorKind {
     fn claims(self, duel: &Duel, a: &Action) -> bool {
         match a {
             Action::NormalSummon { .. }
-            | Action::SummonDefense { .. }
             | Action::SetMonster { .. }
-            | Action::LpSummon { .. }
             | Action::FlipSummon { .. }
             | Action::ChangePosition { .. }
             | Action::SetSpellTrap { .. }
@@ -327,7 +324,7 @@ fn resolve(set: RuleSet, dir: &Path, seen: &mut Vec<PathBuf>) -> Result<RuleSet,
 fn respond_ok(duel: &Duel, me: PlayerId) -> bool {
     match duel.prompt().kind {
         PromptKind::Window { cause: WindowCause::Chain } => duel.chain().last().is_some_and(|l| l.player != me),
-        PromptKind::Window { cause: WindowCause::Summoning(r) | WindowCause::Summon(r) } => r.player != me,
+        PromptKind::Window { cause: WindowCause::Summon(r) } => r.player != me,
         PromptKind::Window { .. } => true,
         _ => false,
     }
@@ -349,15 +346,6 @@ impl RuleAgent {
     /// The AI's choice; with `trace`, also why (the same choice either way).
     pub fn decide(&self, duel: &Duel, legal: &[Action], mut trace: Option<&mut Decision>) -> Action {
         let me = duel.prompt().player;
-        if let PromptKind::Declare { .. } = duel.prompt().kind {
-            let a = declaration(duel, me, legal);
-            if let Some(t) = trace {
-                t.path = "declare".into();
-                t.note = Some(format!("{:?}", duel.declaring_kind()));
-                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
-            }
-            return a;
-        }
         // A script's `choose_player()` (Mooyan Curry's LP): itself.
         if let PromptKind::ChoosePlayer { .. } = duel.prompt().kind {
             let a = Action::ChoosePlayer { opponent: false };
@@ -374,38 +362,6 @@ impl RuleAgent {
             let a = Action::ChoosePosition { defense };
             if let Some(t) = trace {
                 t.path = "choose_position".into();
-                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
-            }
-            return a;
-        }
-        // Divine Gambler: the face that wins (worked out as the toss was
-        // asked for).
-        if let PromptKind::ChooseToss { .. } = duel.prompt().kind {
-            let face = duel.toss_default();
-            let a = legal.iter().find(|a| **a == Action::ChooseToss { face }).cloned().unwrap_or_else(|| legal[0].clone());
-            if let Some(t) = trace {
-                t.path = "choose_toss".into();
-                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
-            }
-            return a;
-        }
-        // Let's Go Gambling: toss again a toss that loses; keep one that
-        // wins, or whose worth can't be told.
-        if let PromptKind::Retry { .. } = duel.prompt().kind {
-            let lost = duel.retry_toss().is_some_and(|(_, _, good)| good == Some(false));
-            let a = Action::Retry { again: lost };
-            if let Some(t) = trace {
-                t.path = "retry".into();
-                t.note = Some(if lost { "the toss loses: toss again" } else { "keep the toss" }.into());
-                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
-            }
-            return a;
-        }
-        if let PromptKind::AttackTarget { attacker } = duel.prompt().kind {
-            let a = attack_target(duel, me, attacker, legal);
-            if let Some(t) = trace {
-                t.path = "attack_target".into();
-                t.note = Some("Patrician of Darkness: the monster that holds up best".into());
                 t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
             }
             return a;
@@ -455,14 +411,6 @@ impl RuleAgent {
         }
         if let Some(a) = by_executor(exec.and_then(|e| e.main(&cx, legal)), trace.as_deref_mut()) {
             return a;
-        }
-        // Weather Report: a second Battle Phase if something can attack.
-        if legal.contains(&Action::BattleAgain) && duel.could_attack() {
-            if let Some(t) = trace {
-                t.path = "battle_again".into();
-                t.note = Some("no rule matched; a monster can still attack".into());
-            }
-            return Action::BattleAgain;
         }
         let a = fallback(legal);
         if let Some(t) = trace {
@@ -642,99 +590,15 @@ fn cond_why(duel: &Duel, me: PlayerId, c: Cond, a: &Action) -> String {
     }
 }
 
-/// What to declare: the Type or Attribute that hits the opponent's monsters
-/// more than our own (Earthshaker, The Regulation of Tribe), the opponent's
-/// zones (Ground Collapse), the card the opponent shows most (Prohibition),
-/// and otherwise the first option (written to be the one that keeps a card).
-fn declaration(duel: &Duel, me: PlayerId, legal: &[Action]) -> Action {
-    let values: Vec<u32> = legal.iter().filter_map(|a| if let Action::Declare { value } = a { Some(*value) } else { None }).collect();
-    let Some(&first) = values.first() else { return fallback(legal) };
-    let face_up = |p: PlayerId| {
-        duel.players[p]
-            .monsters
-            .iter()
-            .flatten()
-            .filter(|m| m.position.is_face_up())
-            .filter_map(|m| duel.card(m.card))
-            .collect::<Vec<_>>()
-    };
-    let (mine, theirs) = (face_up(me), face_up(opponent(me)));
-    let net = |f: &dyn Fn(&crate::card::CardData) -> bool| {
-        theirs.iter().filter(|c| f(c)).count() as i32 - mine.iter().filter(|c| f(c)).count() as i32
-    };
-    let best = match duel.declaring_kind() {
-        Some(DeclareKind::Race) => values.iter().copied().max_by_key(|&v| {
-            let race = RACES.get(v as usize).copied().unwrap_or_default();
-            net(&|c| c.race.as_deref().is_some_and(|r| r.eq_ignore_ascii_case(race)))
-        }),
-        Some(DeclareKind::Attribute | DeclareKind::AnyAttribute) => values.iter().copied().max_by_key(|&v| {
-            let attr = crate::effects::ALL_ATTRIBUTES.get(v as usize).copied().unwrap_or_default();
-            net(&|c| c.attribute.as_deref().is_some_and(|a| a.eq_ignore_ascii_case(attr)))
-        }),
-        Some(DeclareKind::EmptyZone) => {
-            values.iter().copied().find(|&v| v as usize / crate::state::MONSTER_ZONES != me)
-        }
-        Some(DeclareKind::CardName) => {
-            let o = &duel.players[opponent(me)];
-            let seen: Vec<CardId> = o
-                .graveyard
-                .iter()
-                .copied()
-                .chain(o.monsters.iter().flatten().filter(|m| m.position.is_face_up()).map(|m| m.card))
-                .collect();
-            values.iter().copied().filter(|v| seen.contains(v)).max_by_key(|v| seen.iter().filter(|&s| s == v).count())
-        }
-        // As many as allowed (Ancient Telescope).
-        Some(DeclareKind::Number { .. }) => values.iter().copied().max(),
-        // Yu-Jo Friendship: the handshake only while behind on LP.
-        Some(DeclareKind::Option { options }) => {
-            let behind = duel.players[me].lp < duel.players[opponent(me)].lp;
-            values.iter().copied().find(|&v| options.get(v as usize).is_some_and(|o| !o.ai_when_behind || behind))
-        }
-        // LP to pay (Wall of Revealing Light): just enough to stop their
-        // strongest monster, keeping some LP.
-        Some(DeclareKind::LpMultiple { .. }) => {
-            let lp = duel.players[me].lp.max(0) as i64;
-            let top = theirs.iter().map(|c| c.atk as i64).max().unwrap_or(0);
-            let affordable = values.iter().copied().filter(|&v| (v as i64) < lp);
-            affordable.clone().filter(|&v| v as i64 >= top).min().or_else(|| affordable.max())
-        }
-        _ => None,
-    };
-    Action::Declare { value: best.unwrap_or(first) }
-}
-
 /// What to pick: the strongest card when the pick is good for us (a
 /// summon), the weakest otherwise (a discard).
-/// Patrician of Darkness: which of our monsters the opponent's monster in
-/// `attacker` attacks: the one that holds up best (beats it, or loses by
-/// the least), a defender before an attacker at the same margin (no LP
-/// lost), and the least valuable at that.
-fn attack_target(duel: &Duel, me: PlayerId, attacker: usize, legal: &[Action]) -> Action {
-    let atk = duel.atk(CardRef::monster(opponent(me), attacker));
-    let margin = |z: usize| {
-        let r = CardRef::monster(me, z);
-        let attack = duel.field_card(r).is_some_and(|m| m.position.is_attack());
-        let stat = if attack { duel.atk(r) } else { duel.def(r) };
-        (stat - atk, !attack, -i64::from(value_of(duel, &Action::Pick { card: r })))
-    };
-    legal
-        .iter()
-        .filter_map(|a| match a {
-            Action::Attack { target: AttackTarget::Monster(z), .. } => Some((margin(*z), a)),
-            _ => None,
-        })
-        .max_by_key(|(m, _)| *m)
-        .map_or_else(|| fallback(legal), |(_, a)| a.clone())
-}
-
 fn pick(duel: &Duel, legal: &[Action]) -> Action {
     let good = duel.pick_prompt().is_some_and(|(_, good)| good);
     // Cards in the opponent's hidden hand are picked blind (The
     // Inexperienced Spy): the first.
     let me = duel.prompt().player;
     let blind = |a: &Action| {
-        matches!(a, Action::Pick { card } if card.loc == Location::Hand && card.player != me && !duel.hand_revealed(card.player))
+        matches!(a, Action::Pick { card } if card.loc == Location::Hand && card.player != me && !duel.players[card.player].hand_shown)
     };
     if let Some(a) = legal.iter().find(|a| blind(a)) {
         return a.clone();
@@ -775,9 +639,7 @@ fn subject(duel: &Duel, me: PlayerId, a: &Action) -> Option<CardId> {
     let p = &duel.players[me];
     match a {
         Action::NormalSummon { hand_idx, .. }
-        | Action::SummonDefense { hand_idx, .. }
         | Action::SetMonster { hand_idx, .. }
-        | Action::LpSummon { hand_idx, .. }
         | Action::SetSpellTrap { hand_idx } => p.hand.get(*hand_idx).copied(),
         Action::FlipSummon { zone } | Action::ChangePosition { zone } => {
             duel.card_at(CardRef::monster(me, *zone))
@@ -793,7 +655,7 @@ fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
     let kind_ok = match (rule.action, a) {
         (RuleAction::FlipEffect, Action::Activate { .. }) => matches!(kind, PromptKind::ChooseTargets { .. }),
         // Don't chain to our own cards, or answer our own summons.
-        (RuleAction::Respond, Action::Activate { .. }) => respond_ok(duel, me) && boost_response_helps(duel, me, a) && battle_shield_helps(duel, me, a),
+        (RuleAction::Respond, Action::Activate { .. }) => respond_ok(duel, me),
         (RuleAction::Activate, Action::Activate { .. }) => kind == PromptKind::Idle,
         (RuleAction::NormalSummon, Action::NormalSummon { .. })
         | (RuleAction::SetMonster, Action::SetMonster { .. })
@@ -822,185 +684,35 @@ fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
         let Some(id) = card.map(|c| c.id) else {
             return false;
         };
-        let Some(eff) = duel.card(id).and_then(|c| {
-            c.effects
-                .iter()
-                .find(|e| !e.trigger.is_marker() && !e.trigger.is_mandatory() && e.trigger != Trigger::FollowUp)
-        }) else {
+        let Some(data) = duel.card(id) else { return false };
+        // A card's effect says what it does in its script's categories.
+        let Some(eff) = data.effects.iter().find(|e| e.trigger != crate::effects::Trigger::Flip || kind == EffectKind::Position) else {
             return false;
         };
-        let op_player = opponent(me);
-        let all_opp = |f: &crate::effects::CardFilter| f.controller == Controller::Opponent;
-        let tributes = eff.cost.iter().any(|o| matches!(o, Operation::Tribute { .. }));
-        // The targets an operation's selector picked.
-        let picked = |sel: &Selector| -> Vec<CardRef> {
-            let t = targets(a);
-            match sel {
-                Selector::Targets => t.to_vec(),
-                Selector::Chosen { name } => {
-                    eff.split(t).into_iter().filter(|(n, _)| n == name).flat_map(|(_, v)| v.to_vec()).collect()
-                }
-                _ => Vec::new(),
-            }
+        use crate::script::op::category as cat;
+        let bit = match kind {
+            EffectKind::Equip => cat::EQUIP,
+            EffectKind::Damage => cat::DAMAGE,
+            EffectKind::Recover => cat::RECOVER,
+            EffectKind::DestroyAll => cat::DESTROY_ALL,
+            EffectKind::DestroyOpponent => cat::DESTROY_OPP,
+            EffectKind::Revive => cat::REVIVE,
+            EffectKind::Lasting => cat::LASTING,
+            EffectKind::Draw => cat::DRAW,
+            EffectKind::Banish => cat::BANISH,
+            EffectKind::Position => cat::POSITION,
+            EffectKind::Fusion => cat::FUSION,
+            _ => 0,
         };
-        let weakens = |op: &Operation| match op {
-            Operation::Equip { atk, per_standby_atk, base_atk, .. } => {
-                base_atk.is_none() && (*atk < 0 || (*atk == 0 && *per_standby_atk < 0) || !eff.statics.is_empty())
-            }
-            _ => false,
-        };
-        // A scripted effect says what it does in its header's categories.
-        // Kinds the categories don't name (a Field Spell, Polymerization)
-        // read the shell's own operations, as JSON effects do.
-        let scripted = eff.script.and_then(|sr| {
-            use crate::script::op::category as cat;
-            let bit = match kind {
-                EffectKind::Equip => cat::EQUIP,
-                EffectKind::Damage => cat::DAMAGE,
-                EffectKind::Recover => cat::RECOVER,
-                EffectKind::DestroyAll => cat::DESTROY_ALL,
-                EffectKind::DestroyOpponent => cat::DESTROY_OPP,
-                EffectKind::Revive => cat::REVIVE,
-                EffectKind::Lasting => cat::LASTING,
-                EffectKind::Draw => cat::DRAW,
-                EffectKind::Banish => cat::BANISH,
-                EffectKind::Position => cat::POSITION,
-                _ => 0,
-            };
-            (bit != 0).then_some(sr.category & bit != 0)
-        });
         let ok = match kind {
-            _ if scripted.is_some() => scripted == Some(true),
-            EffectKind::Lasting => eff.is_lasting() && !eff.is_equip(),
-            _ => eff.operation.iter().any(|op| match (kind, op) {
-                (EffectKind::Equip, Operation::Equip { .. }) => !weakens(op),
-                (EffectKind::Weaken, Operation::Equip { .. }) => weakens(op),
-                (EffectKind::Damage, Operation::Damage { to, .. }) => *to == Controller::Opponent && !tributes,
-                (EffectKind::TributeBurn, Operation::Damage { to, .. }) => *to == Controller::Opponent && tributes,
-                (EffectKind::Recover, Operation::Recover { .. })
-                | (EffectKind::Draw, Operation::Draw { .. })
-                | (EffectKind::Field, Operation::FieldBoost { .. })
-                | (EffectKind::Revive, Operation::SpecialSummon { .. })
-                | (EffectKind::Banish, Operation::Banish { .. })
-                | (EffectKind::Fusion, Operation::FusionSummon { .. })
-                | (EffectKind::Coin, Operation::Coin { .. })
-                | (EffectKind::Search, Operation::AddToHand { .. })
-                | (EffectKind::Control, Operation::TakeControl { .. })
-                | (EffectKind::Position, Operation::ChangePosition { .. }) => true,
-                (EffectKind::DestroyAll, Operation::Destroy { what: Selector::All { filter }, .. }) => {
-                    filter.controller == Controller::Any
-                }
-                (
-                    EffectKind::DestroyOpponent,
-                    Operation::Destroy { what: Selector::All { filter } | Selector::LowestAtk { filter }, .. },
-                ) => all_opp(filter),
-                // Chosen targets: only ever the opponent's cards.
-                (EffectKind::DestroyOpponent, Operation::Destroy { what: sel @ (Selector::Targets | Selector::Chosen { .. }), .. }) => {
-                    let p = picked(sel);
-                    !p.is_empty() && p.iter().all(|t| t.player == op_player)
-                }
-                _ => false,
-            }),
-        };
-        if !ok {
+            // A Field Spell's lasting boost.
+            EffectKind::Field => data.subtypes.contains(&crate::card::Subtype::Field),
+            _ => bit != 0 && eff.script.category & bit != 0,
+        };        if !ok {
             return false;
         }
     }
     true
-}
-
-/// A response that raises a targeted monster's ATK/DEF until the end of
-/// the turn (Castle Walls) is only worth it on our own monster in the
-/// battle being fought, when the boost changes how that battle ends: it
-/// saves our monster, or lets ours win. Any other response passes.
-fn boost_response_helps(duel: &Duel, me: PlayerId, a: &Action) -> bool {
-    let Some(eff) = subject(duel, me, a).and_then(|id| duel.card(id)).and_then(|c| {
-        c.effects.iter().find(|e| !e.trigger.is_marker() && !e.trigger.is_mandatory() && e.trigger != Trigger::FollowUp)
-    }) else {
-        return true;
-    };
-    let Some((up_atk, up_def)) = eff.operation.iter().find_map(|op| match op {
-        Operation::BoostUntilEnd { what: Selector::Targets | Selector::Chosen { .. }, atk, def, per: None, per_chosen: None, double: false, .. }
-            if *atk >= 0 && *def >= 0 && (*atk > 0 || *def > 0) =>
-        {
-            Some((*atk, *def))
-        }
-        _ => None,
-    }) else {
-        return true;
-    };
-    let (attacker, target) = match duel.prompt().kind {
-        PromptKind::Window { cause: WindowCause::Attack { attacker, target } | WindowCause::DamageCalc { attacker, target } } => {
-            (attacker, target)
-        }
-        _ => return false,
-    };
-    let AttackTarget::Monster(z) = target else { return false };
-    let defender = CardRef::monster(opponent(attacker.player), z);
-    let ours = if attacker.player == me { attacker } else { defender };
-    let t = targets(a);
-    if t.len() != 1 || t[0] != ours {
-        return false;
-    }
-    let pos = |r: CardRef| duel.field_card(r).map(|m| m.position);
-    // How the battle ends for our monster: 2 wins, 1 survives, 0 is destroyed.
-    let outcome = |boost_atk: i32, boost_def: i32| -> Option<u8> {
-        if ours == attacker {
-            let atk = duel.atk(attacker) + boost_atk;
-            match pos(defender)? {
-                Position::FaceUpAttack => Some(if atk > duel.atk(defender) { 2 } else { 0 }),
-                Position::FaceUpDefense => Some(if atk > duel.def(defender) { 2 } else { 1 }),
-                // A face-down defender: its DEF isn't known.
-                Position::FaceDownDefense => None,
-            }
-        } else {
-            let their = duel.atk(attacker);
-            match pos(defender)? {
-                Position::FaceUpAttack => {
-                    let atk = duel.atk(defender) + boost_atk;
-                    Some(if atk > their { 2 } else { 0 })
-                }
-                Position::FaceUpDefense | Position::FaceDownDefense => {
-                    Some(if duel.def(defender) + boost_def >= their { 1 } else { 0 })
-                }
-            }
-        }
-    };
-    matches!((outcome(0, 0), outcome(up_atk, up_def)), (Some(before), Some(after)) if after > before)
-}
-
-/// What an operation does to the cards it acts on: hurts them or helps
-/// them (`None`: neither, or it depends).
-fn helps_targets(op: &Operation) -> Option<(&Selector, bool)> {
-    use Operation as O;
-    Some(match op {
-        O::Destroy { what, .. }
-        | O::SendToGrave { what }
-        | O::Banish { what }
-        | O::ReturnToHand { what }
-        | O::ToDeck { what, .. }
-        | O::HalveBaseAtk { what, .. }
-        | O::Halve { what }
-        | O::SetFaceDown { what }
-        | O::NegateEffects { what }
-        | O::NoAttackThisTurn { what }
-        | O::NoAttackNextTurn { what }
-        | O::NoAttackTurns { what, .. }
-        | O::NoAttackForGood { what }
-        | O::LockPosition { what }
-        | O::DestroyAfterBattle { what }
-        | O::ZeroAtkThisBattle { what, .. }
-        | O::DamageController { what, .. } => (what, false),
-        O::BoostUntilEnd { what, atk, def, half, .. } if *half || *atk < 0 || *def < 0 => (what, false),
-        O::BoostUntilEnd { what, atk, def, .. } if *atk > 0 || *def > 0 => (what, true),
-        O::DoubleBaseAtk { what }
-        | O::GainDefAsAtk { what }
-        | O::PiercingUntilEnd { what }
-        | O::ShieldUntilEnd { what }
-        | O::EffectProofUntilStandby { what }
-        | O::UnaffectedFor { what, .. } => (what, true),
-        _ => return None,
-    })
 }
 
 /// An activation that aims an effect the wrong way: hurting a card of our
@@ -1014,47 +726,8 @@ fn misaimed(duel: &Duel, me: PlayerId, a: &Action) -> bool {
         return false;
     }
     let Some(card) = duel.card_at(*source).and_then(|id| duel.card(id)) else { return false };
-    let on_field = |r: &CardRef| matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone);
-    // A scripted Equip Card helps the monster it is equipped to.
-    if let Some(sr) = card.effects.iter().find_map(|e| e.script) {
-        return sr.category & crate::script::op::category::EQUIP != 0 && targets.iter().any(|r| r.player != me);
-    }
-    let effects: Vec<_> = card.effects.iter().filter(|e| !e.trigger.is_marker() && !e.choose.is_empty()).collect();
-    !effects.is_empty()
-        && effects.iter().all(|eff| {
-            let split = eff.split(targets);
-            // The cards a selector picks, from choices left to the player.
-            let picked = |sel: &Selector| -> Vec<CardRef> {
-                eff.choose
-                    .iter()
-                    .zip(&split)
-                    .filter(|(c, _)| c.filter.controller == Controller::Any)
-                    .filter(|(c, _)| match sel {
-                        Selector::Targets => true,
-                        Selector::Chosen { name } => c.name == *name,
-                        _ => false,
-                    })
-                    .flat_map(|(_, (_, v))| v.iter().copied())
-                    .filter(on_field)
-                    .collect()
-            };
-            fn walk(ops: &[Operation], f: &mut dyn FnMut(&Operation) -> bool) -> bool {
-                ops.iter().any(|op| {
-                    f(op)
-                        || match op {
-                            Operation::IfDone { then, otherwise }
-                            | Operation::If { then, otherwise, .. }
-                            | Operation::Chance { then, otherwise, .. } => walk(then, f) || walk(otherwise, f),
-                            _ => false,
-                        }
-                })
-            }
-            walk(&eff.operation, &mut |op| {
-                helps_targets(op).is_some_and(|(sel, helps)| {
-                    picked(sel).iter().any(|r| (r.player == me) != helps)
-                })
-            })
-        })
+    // An Equip Card helps the monster it is equipped to.
+    card.effects.iter().any(|e| e.is_equip()) && targets.iter().any(|r| r.player != me)
 }
 
 /// An activation that targets one of the opponent's Spell/Traps that goes
@@ -1064,25 +737,6 @@ fn misaimed(duel: &Duel, me: PlayerId, a: &Action) -> bool {
 /// and set cards are still fair game.
 fn wasted(duel: &Duel, me: PlayerId, a: &Action) -> bool {
     targets(a).iter().any(|&r| r.player != me && duel.leaves_after_resolving(r))
-}
-
-/// A response that only stops battle damage or battle destruction
-/// (Waboku, Hallowed Life Barrier) is kept for an attack that would
-/// actually cost us LP; any other moment it passes.
-fn battle_shield_helps(duel: &Duel, me: PlayerId, a: &Action) -> bool {
-    let Some(eff) = subject(duel, me, a).and_then(|id| duel.card(id)).and_then(|c| {
-        c.effects.iter().find(|e| !e.trigger.is_marker() && !e.trigger.is_mandatory() && e.trigger != Trigger::FollowUp)
-    }) else {
-        return true;
-    };
-    let shield_only = !eff.operation.is_empty()
-        && eff.operation.iter().all(|op| {
-            matches!(
-                op,
-                Operation::NoBattleDamage { .. } | Operation::NoBattleDestruction { .. } | Operation::NoDamageThisTurn { .. }
-            )
-        });
-    !shield_only || duel.would_take_battle_damage(me)
 }
 
 /// The opponent's strongest face-up battle stat (ATK if in attack, else DEF).

@@ -5,7 +5,7 @@ use duel_core::*;
 use duel_core::engine::{WindowCause, opponent};
 
 use crate::scene::HUMAN;
-use super::{Battle, SelKind, Selection, Then, action_subject, activation};
+use super::{Battle, SelKind, Selection, Then};
 
 /// How the human answers response windows while a button is held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +25,9 @@ pub struct ChainLink {
 }
 
 /// How a window's options are drawn.
+// The coin, declaration and banner looks wait for YGOScript to have coin
+// tosses and declarations again (their cards had JSON effects).
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Look {
     /// Buttons under the question (Yes / No, zones, ...), in the window at
@@ -49,6 +52,7 @@ pub enum Look {
 }
 
 /// What an option shows besides its label.
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Face {
     /// Only its label: in a modal, a button under the choices (Done).
@@ -188,52 +192,15 @@ pub fn fill_figures(text: &str, atk: Option<i32>, def: Option<i32>) -> String {
 const ACTIVATE_Q: &str = "Activate the effect of a card?";
 
 impl Battle {
-    /// "Activate the effect of a card?" (`title` ends with it), unless the
-    /// one card that can is one of the human's sigils: then the sigil asks
-    /// (its icon and name in the strip) its effect's own question ("Special
-    /// Summon a "Dark Magician" monster?", the effect's `ask`), Yes / No in
-    /// a row, and Yes uses it at once (no card to pick at the side).
+    /// "Activate the effect of a card?" (`title` ends with it).
     fn activate_or(&self, title: String, chain: Vec<ChainLink>, acts: Vec<Action>, no: Action) -> WindowPrompt {
-        let source = acts.first().and_then(action_subject);
-        let sigil = source
-            .filter(|r| r.loc == Location::Sigil && r.player == HUMAN && acts.iter().all(|a| action_subject(a) == Some(*r)))
-            .and_then(|r| Some((r, self.duel.card_at(r)?)))
-            .filter(|&(_, id)| self.sigil_badge(id).is_some_and(|s| !s.curse));
-        let Some((r, id)) = sigil else { return WindowPrompt::activate_or(title, chain, acts, no) };
-        let ask = acts.iter().find_map(|a| match a {
-            Action::Activate { source, targets } => self.duel.activation_effect(*source, targets)?.ask.clone(),
-            _ => None,
-        });
-        let question = ask.unwrap_or_else(|| format!("Use {}?", self.card_name(id)));
-        let title = match title.strip_suffix(ACTIVATE_Q) {
-            Some(event) => format!("{event}{question}"),
-            None => question,
-        };
-        let Some(yes) = activation(r, acts, self.always_select(r)) else {
-            return WindowPrompt::new(title, chain, vec![("OK".into(), Then::Apply(no))]).by(id, "Sigil");
-        };
-        WindowPrompt::new(title, chain, vec![("Yes".into(), yes), ("No".into(), Then::Apply(no))]).by(id, "Sigil")
+        WindowPrompt::activate_or(title, chain, acts, no)
     }
 
     /// The response window offered to the human, if one is open.
     pub fn window_prompt(&self) -> Option<WindowPrompt> {
         if !self.human_to_act() || self.selection.is_some() {
             return None;
-        }
-        // A coin to call (EDOPro asks with a Heads / Tails option box).
-        if let PromptKind::CallCoin { card } = self.duel.prompt().kind {
-            return Some(
-                WindowPrompt::new(
-                    format!("{}: call the coin toss.", self.card_name(card)),
-                    Vec::new(),
-                    [true, false]
-                        .into_iter()
-                        .map(|heads| (crate::fx::coin_face(heads).to_string(), Then::Apply(Action::CallCoin { heads })))
-                        .collect(),
-                )
-                .shown(Look::Coin, vec![Face::Text, Face::Text])
-                .by(card, "Coin toss"),
-            );
         }
         // A script's `choose_player()` (Mooyan Curry): which player.
         if let PromptKind::ChoosePlayer { card } = self.duel.prompt().kind {
@@ -254,70 +221,6 @@ impl Battle {
                 WindowPrompt::new(format!("Special Summon {} in which position?", self.card_name(monster)), Vec::new(), options)
                     .by(card, "Special Summon"),
             );
-        }
-        // Divine Gambler: choose the coin's face or the die's number.
-        if let PromptKind::ChooseToss { card, die } = self.duel.prompt().kind {
-            let (what, options): (&str, Vec<(String, Then)>) = if die {
-                ("choose the die roll", (1..=6).map(|n| (n.to_string(), Then::Apply(Action::ChooseToss { face: n }))).collect())
-            } else {
-                let faces = [true, false].into_iter().map(|heads| {
-                    (crate::fx::coin_face(heads).to_string(), Then::Apply(Action::ChooseToss { face: u8::from(heads) }))
-                });
-                ("choose the coin toss", faces.collect())
-            };
-            let prompt = WindowPrompt::new(format!("{}: {what}.", self.card_name(card)), Vec::new(), options);
-            let prompt = if die { prompt } else { prompt.shown(Look::Coin, vec![Face::Text, Face::Text]) };
-            return Some(prompt.by(card, "Divine Gambler"));
-        }
-        // Let's Go Gambling: toss or roll again, or keep the result.
-        if let PromptKind::Retry { card } = self.duel.prompt().kind {
-            let what = match self.duel.retry_toss() {
-                Some((coins, _, _)) if !coins.is_empty() => format!("tossed {}", crate::fx::coin_faces(coins, ", ")),
-                Some((_, dice, _)) if !dice.is_empty() => {
-                    let rolls: Vec<String> = dice.iter().map(|d| d.to_string()).collect();
-                    format!("rolled {}", rolls.join(", "))
-                }
-                _ => "tossed".to_string(),
-            };
-            return Some(WindowPrompt::new(
-                format!("{}: you {what}.", self.card_name(card)),
-                Vec::new(),
-                vec![
-                    ("Toss again (Let's Go Gambling)".to_string(), Then::Apply(Action::Retry { again: true })),
-                    ("Keep".to_string(), Then::Apply(Action::Retry { again: false })),
-                ],
-            ));
-        }
-        // An extra Normal Summon or Set (Ultimate Offering, as its link
-        // resolves), which may be declined: the only Idle prompt that can be
-        // passed.
-        if self.duel.prompt().kind == PromptKind::Idle && self.duel.legal_actions().contains(&Action::Pass) {
-            let mut hand: Vec<CardRef> = Vec::new();
-            for a in self.duel.legal_actions() {
-                if matches!(a, Action::NormalSummon { .. } | Action::SummonDefense { .. } | Action::SetMonster { .. })
-                    && let Some(r) = action_subject(&a)
-                    && !hand.contains(&r)
-                {
-                    hand.push(r);
-                }
-            }
-            let mut options = Vec::new();
-            for r in hand {
-                let name = self.duel.card_at(r).map(|id| self.card_name(id)).unwrap_or_default();
-                for item in self.commands_for(r) {
-                    if matches!(item.label.as_str(), "Summon" | "Set") {
-                        options.push((format!("{} {name}", item.label), item.then));
-                    }
-                }
-            }
-            options.push(("Don't summon".into(), Then::Apply(Action::Pass)));
-            // Drawn as a banner: the summons are made in the hand, as in the
-            // Main Phase; only "Don't summon" is a button.
-            let faces = options.iter().map(|_| Face::Card(None)).take(options.len() - 1).chain([Face::Text]).collect();
-            let mut w = WindowPrompt::new("Normal Summon or Set 1 monster".into(), Vec::new(), options).shown(Look::Banner, faces);
-            w.what = "Extra summon";
-            w.focus = w.options.len() - 1;
-            return Some(w);
         }
         // An effect of the human's they may use or not ("you can"): Yes
         // outlines its card to pick.
@@ -347,53 +250,6 @@ impl Battle {
                 let title = format!("{} Phase. {ACTIVATE_Q}", self.duel.phase.label());
                 return Some(self.activate_or(title, Vec::new(), acts, on));
             }
-        }
-        // A declaration (Duel.AnnounceRace, AnnounceAttribute, AnnounceCard,
-        // SelectOption).
-        if let PromptKind::Declare { card, .. } = self.duel.prompt().kind {
-            use duel_core::effects::DeclareKind;
-            let d = &self.duel;
-            let what = match d.declaring_kind() {
-                Some(DeclareKind::Race) => "declare a Type",
-                Some(DeclareKind::Attribute | DeclareKind::AnyAttribute) => "declare an Attribute",
-                Some(DeclareKind::CardName) => "declare a card name",
-                Some(DeclareKind::EmptyZone) => "choose an unused Monster Zone",
-                Some(DeclareKind::Number { .. }) => "declare a number",
-                Some(DeclareKind::LpMultiple { .. }) => "declare an amount of LP",
-                _ => "choose one",
-            };
-            let kind = d.declaring_kind();
-            let mut opts = d.declare_options();
-            // Card names: those seen in this duel first.
-            let mut seen_n = 0;
-            if matches!(kind, Some(DeclareKind::CardName)) {
-                let seen = self.seen_cards();
-                opts.sort_by_key(|(v, _)| !seen.contains(v));
-                seen_n = opts.iter().take_while(|(v, _)| seen.contains(v)).count();
-            }
-            let (look, faces): (Look, Vec<Face>) = match kind {
-                Some(DeclareKind::Race) => {
-                    (Look::Icons, opts.iter().map(|(_, l)| Face::Icon(crate::widgets::card_icons::type_icon(l))).collect())
-                }
-                Some(DeclareKind::Attribute | DeclareKind::AnyAttribute) => {
-                    (Look::Icons, opts.iter().map(|(_, l)| Face::Icon(format!("attributes/att_{}.png", l.to_lowercase()))).collect())
-                }
-                Some(DeclareKind::CardName) => (Look::CardRows, opts.iter().map(|(v, _)| Face::Card(Some(*v))).collect()),
-                Some(DeclareKind::Number { .. } | DeclareKind::LpMultiple { .. }) => {
-                    (Look::Numbers, opts.iter().map(|(v, _)| Face::Number(*v)).collect())
-                }
-                Some(DeclareKind::Option { .. }) => (Look::Rows, vec![Face::Text; opts.len()]),
-                _ => (Look::Buttons, vec![Face::Text; opts.len()]),
-            };
-            let mut w = WindowPrompt::new(
-                format!("{}: {what}.", self.card_name(card)),
-                Vec::new(),
-                opts.into_iter().map(|(value, label)| (label, Then::Apply(Action::Declare { value }))).collect(),
-            )
-            .shown(look, faces)
-            .by(card, if look == Look::Rows { "Effect" } else { "Declare" });
-            w.seen = seen_n;
-            return Some(w);
         }
         // A card to pick while an effect resolves (Duel.SelectMatchingCard).
         if let PromptKind::Pick { card } = self.duel.prompt().kind {
@@ -443,36 +299,6 @@ impl Battle {
                 wp.by(card, "Choose")
             });
         }
-        // Patrician of Darkness: the player chooses which of their monsters
-        // the opponent's monster attacks.
-        if let PromptKind::AttackTarget { attacker } = self.duel.prompt().kind {
-            let d = &self.duel;
-            let me = d.prompt().player;
-            let a = CardRef::monster(opponent(me), attacker);
-            let name = d.card_at(a).map(|id| self.card_name(id)).unwrap_or_default();
-            let mut faces = Vec::new();
-            let options: Vec<(String, Then)> = d
-                .legal_actions()
-                .into_iter()
-                .filter_map(|act| match act {
-                    Action::Attack { target: AttackTarget::Monster(z), .. } => {
-                        let id = d.card_at(CardRef::monster(me, z));
-                        faces.push(Face::Card(id));
-                        let shown = id.map(|id| self.card_name(id)).unwrap_or_default();
-                        Some((format!("{shown} (zone {})", z + 1), Then::Apply(act)))
-                    }
-                    _ => None,
-                })
-                .collect();
-            let mut w = WindowPrompt::new(format!("Patrician of Darkness: choose the monster {name} attacks."), Vec::new(), options)
-                .shown(Look::Cards, faces);
-            if let Some(id) = d.card_at(a) {
-                w.source = Some(id);
-                w.what = "Attacking";
-                w.title = format!("Choose the monster {name} attacks");
-            }
-            return Some(w);
-        }
         // A replay: the opponent's monsters changed during the attack.
         if let PromptKind::Replay { attacker } = self.duel.prompt().kind {
             let d = &self.duel;
@@ -514,7 +340,6 @@ impl Battle {
             }
         };
         let title = match cause {
-            WindowCause::Summoning(r) => format!("{} is summoning {}.", who(r.player), shown(r)),
             WindowCause::Summon(r) => format!("{} summoned {}.", who(r.player), shown(r)),
             WindowCause::Attack { attacker, target } => match target {
                 AttackTarget::Direct => format!("{} attacks directly.", shown(attacker)),
@@ -535,52 +360,6 @@ impl Battle {
                 Some(l) => format!("{} activated {}.", who(l.player), self.card_name(l.card)),
                 None => "Respond?".into(),
             },
-            WindowCause::Event(h) => {
-                use duel_core::effects::EventKind;
-                let w = who(h.player);
-                let (has, is) = if h.player == HUMAN { ("have", "Your") } else { ("has", "Their") };
-                match h.kind {
-                    EventKind::Damage | EventKind::EffectDamage => format!("{w} took damage."),
-                    EventKind::BattleDamage => format!("{w} took battle damage."),
-                    EventKind::Draw | EventKind::DrawOutside | EventKind::NormalDraw => format!("{w} drew."),
-                    EventKind::Discard => format!("{w} discarded."),
-                    EventKind::SentToGrave => format!("{is} card went to the Graveyard."),
-                    EventKind::MonsterToGrave
-                    | EventKind::MonsterSentToGrave
-                    | EventKind::MonsterCardToGrave
-                    | EventKind::FieldToGrave => {
-                        format!("{is} monster went to the Graveyard.")
-                    }
-                    EventKind::DiscardedByOpponent => format!("{w} discarded."),
-                    EventKind::MonsterDestroyed => format!("{is} monster was destroyed."),
-                    EventKind::DestroyedByBattle => format!("{is} monster was destroyed by battle."),
-                    EventKind::SpellDestroyed => format!("{is} Spell was destroyed."),
-                    EventKind::TrapDestroyed => format!("{is} Trap was destroyed."),
-                    EventKind::Equipped => "A monster was equipped.".into(),
-                    EventKind::MonsterSet => format!("{w} {has} Set a monster."),
-                    EventKind::ReturnedToHand | EventKind::MonsterToHand => {
-                        format!("{is} monster returned to the hand.")
-                    }
-                    EventKind::SpellActivated => format!("{w} activated a Spell."),
-                    EventKind::EquipLeft => format!("{is} Equip Card left the field."),
-                    EventKind::MonsterLeftField => format!("{is} monster left the field."),
-                    EventKind::EquipLostMonster => format!("{is} Equip Spell lost its monster."),
-                    EventKind::DestroyedByEffect | EventKind::MonsterDestroyedFaceUp => {
-                        format!("{is} monster was destroyed.")
-                    }
-                    EventKind::FusionMonsterLeft => format!("{is} Fusion Monster left the field."),
-                    EventKind::Banished => format!("{is} card was banished."),
-                    EventKind::DrewCard => format!("{w} drew."),
-                    EventKind::ToDefense => format!("{is} monster was changed to Defense Position."),
-                    EventKind::DirectBattleDamage => format!("{is} monster attacked directly."),
-                    EventKind::LpGained => format!("{w} gained LP."),
-                    EventKind::LpPaid => format!("{w} paid LP."),
-                    EventKind::TokenDestroyed => format!("{is} Token was destroyed."),
-                    EventKind::MonsterToGraveByOpponent => format!("{is} monster went to the Graveyard."),
-                    EventKind::MonsterFlipped => format!("{is} monster was flipped face-up."),
-                    EventKind::RitualSummoned => format!("{w} Ritual Summoned."),
-                }
-            }
         };
         let chain: Vec<ChainLink> = d.chain().iter().map(|l| ChainLink { card: l.card, player: l.player }).collect();
         let legal = d.legal_actions();

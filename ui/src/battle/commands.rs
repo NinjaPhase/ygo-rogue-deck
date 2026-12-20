@@ -69,34 +69,23 @@ impl Battle {
                 .unwrap_or_default()
         };
 
-        // Summon / Set monster (possibly with tributes); Summon in face-up
-        // Defense Position with the Anime Rule #1 sigil.
-        for (label, kind) in [("Summon", 0), ("Set", 1), ("Summon in DEF", 2)] {
+        // Summon / Set monster (possibly with tributes).
+        for (label, kind) in [("Summon", 0), ("Set", 1)] {
             let group: Vec<Action> = mine
                 .iter()
                 .filter(|a| match a {
                     Action::NormalSummon { .. } => kind == 0,
                     Action::SetMonster { .. } => kind == 1,
-                    Action::SummonDefense { .. } => kind == 2,
                     _ => false,
                 })
                 .cloned()
                 .collect();
             let Some(first) = group.first() else { continue };
             let n = match first {
-                Action::NormalSummon { tributes, .. }
-                | Action::SetMonster { tributes, .. }
-                | Action::SummonDefense { tributes, .. } => tributes.len(),
+                Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. } => tributes.len(),
                 _ => 0,
             };
-            // Illusionary Tribute: Spells/Traps may be among them.
-            let spell_traps = group.iter().any(|a| match a {
-                Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. } => {
-                    tributes.iter().any(|&z| z >= duel_core::action::SPELL_TRAP_TRIBUTE)
-                }
-                _ => false,
-            });
-            let what = if spell_traps { "card(s)" } else { "monster(s)" };
+            let what = "monster(s)";
             let then = if n == 0 {
                 Then::Apply(first.clone())
             } else {
@@ -112,16 +101,6 @@ impl Battle {
             });
         }
 
-        // Mausoleum of the Emperor: without Tributing, paying LP.
-        for a in &mine {
-            if let Action::LpSummon { hand_idx, set } = a {
-                let lp = self.duel.lp_summon_cost(HUMAN, *hand_idx).unwrap_or(0);
-                items.push(MenuItem {
-                    label: format!("{} (pay {lp} LP)", if *set { "Set" } else { "Summon" }),
-                    then: Then::Apply(a.clone()),
-                });
-            }
-        }
 
         for a in &mine {
             match a {
@@ -202,8 +181,6 @@ impl Battle {
             (Phase::Battle, Phase::Main2) => Action::NextPhase,
             (Phase::Main1, Phase::End) if d.turn == 1 => Action::NextPhase,
             (Phase::Main2, Phase::End) => Action::NextPhase,
-            // Weather Report: a second Battle Phase.
-            (Phase::Main2, Phase::Battle) => Action::BattleAgain,
             (Phase::Main1 | Phase::Battle, Phase::End) => Action::ToEndPhase,
             _ => return None,
         };

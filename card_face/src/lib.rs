@@ -464,6 +464,7 @@ mod tests {
             def: 0,
             text: String::new(),
             effects: Vec::new(),
+            unimplemented: false,
             set_code: String::new(),
         }
     }

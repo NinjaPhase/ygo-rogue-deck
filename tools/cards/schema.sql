@@ -11,7 +11,10 @@ CREATE TABLE IF NOT EXISTS cards (
     atk       INTEGER NOT NULL DEFAULT 0,
     def       INTEGER NOT NULL DEFAULT 0,
     text      TEXT    NOT NULL DEFAULT '',
-    effects   TEXT    NOT NULL DEFAULT '[]',
+    effects   TEXT    NOT NULL DEFAULT '[]',   -- the old JSON effects: data only, not run
+    -- 1: it has effects (or Fusion Materials) the game doesn't run yet (no
+    -- YGOScript). Kept up to date by `ygoc` (core/examples/ygoc.rs).
+    unimplemented INTEGER NOT NULL DEFAULT 0,
     set_code  TEXT    NOT NULL               -- e.g. 'vol1'; also the assets/img subfolder
 );
 CREATE INDEX IF NOT EXISTS cards_by_set ON cards (set_code, kind);

@@ -87,6 +87,11 @@ fn flip(d: &mut Duel) -> Vec<Vec<CardRef>> {
 
 fn use_flip(d: &mut Duel, targets: Vec<CardRef>) {
     d.apply(Action::Activate { source: CardRef::monster(0, 0), targets }).unwrap();
+    // The opponent may answer (a Set Trap Hole answers the Flip Summon):
+    // they don't.
+    while matches!(d.prompt().kind, duel_core::engine::PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
 }
 
 #[test]
@@ -99,7 +104,7 @@ fn vol3s_cards_load_as_shells() {
     for id in all {
         let c = db.get(id).unwrap();
         assert_eq!(c.effects.len(), 1, "{}", c.name);
-        assert!(c.effects[0].script.is_some() && c.effects[0].operation.is_empty(), "{}", c.name);
+        assert!(db.script(id).is_some(), "{}", c.name);
     }
     // `when(flipped(this))` is the engine's FLIP trigger.
     for id in [MAN_EATER_BUG, HANE_HANE, SKELENGEL, ARMED_NINJA, REAPER_OF_THE_CARDS] {

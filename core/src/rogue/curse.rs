@@ -12,13 +12,12 @@ use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 
 use crate::card::{CardDb, CardId, CardKind, Subtype};
-use crate::effects::EffectDecl;
-use crate::engine::{DuelConfig, SigilCard, StartOp};
-use crate::state::{HAND_LIMIT, OPENING_HAND, PlayerId, STARTING_LP};
+use crate::engine::DuelConfig;
+use crate::state::{PlayerId, STARTING_LP};
 
 use super::data::{OpponentDeck, RogueData};
 use super::run::RogueRun;
-use super::sigil::{SigilDef, StatBoost};
+use super::sigil::SigilDef;
 
 /// The most curses a boss has (upstream: `min(3, boss_number)`).
 pub const MAX_CURSES: usize = 3;
@@ -86,13 +85,13 @@ pub struct CurseDef {
     pub atk: i32,
     #[serde(default)]
     pub def: i32,
-    /// Card effects, held by `seat` in their sigil zone for the duel (one
-    /// card per copy).
-    #[serde(default)]
-    pub effects: Vec<EffectDecl>,
-    /// What its card does as the duel starts (see [`StartOp`]).
+    /// Its card effects, as the old JSON: kept as data, not run (duels run
+    /// only YGOScript; curses have none yet).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub start: Vec<StartOp>,
+    pub effects: Vec<serde_json::Value>,
+    /// What its card did as the duel started, as old JSON: kept, not run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub start: Vec<serde_json::Value>,
     /// What changes from Challenge level 2 (see [`CurseDef::at`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub amplified: Option<CurseAmp>,
@@ -110,9 +109,9 @@ pub struct CurseAmp {
     #[serde(default)]
     pub def: Option<i32>,
     #[serde(default)]
-    pub effects: Option<Vec<EffectDecl>>,
+    pub effects: Option<Vec<serde_json::Value>>,
     #[serde(default)]
-    pub start: Option<Vec<StartOp>>,
+    pub start: Option<Vec<serde_json::Value>>,
 }
 
 impl CurseDef {
@@ -272,14 +271,14 @@ pub const MIRRORED_AMPLIFIED: usize = 4;
 /// or a choice the duel reads (DNA Rewrite's Type, Weighted Coins).
 pub fn acts_in_duel(run: &RogueRun, s: &SigilDef) -> bool {
     !s.boosts().is_empty()
-        || s.duel_card().is_some()
+        || s.has_effects()
         || s.hand_limit.is_some()
         || s.hand_limit_less > 0
         || s.start_lp.is_some()
         || s.start_lp_less != 0
         || s.enemy_lp != 0
         || s.opening_less > 0
-        || run.duel_rules_of(&[s]) != Default::default()
+        || (run.chosen.contains_key(&s.id) && super::choice::chooses(s).next().is_some())
 }
 
 /// The sigils Relic Mirror copies for the boss, of those in force (`kept`):
@@ -317,11 +316,7 @@ pub fn mirror_onto(run: &RogueRun, copied: &[&SigilDef], you: PlayerId, cfg: &mu
     if copied.is_empty() {
         return;
     }
-    for s in copied {
-        cfg.boosts[boss].extend(s.boosts());
-        cfg.sigils[boss].extend(s.duel_card());
-    }
-    (cfg.treat_as[boss], cfg.luck[boss]) = run.duel_rules_of(copied);
+    let _ = run;
     let mut lp = cfg.starting_lp.unwrap_or([STARTING_LP; 2]);
     let seal: i32 = copied.iter().map(|s| s.enemy_lp).sum();
     lp[you] = (lp[you] - seal).max(1);
@@ -331,16 +326,6 @@ pub fn mirror_onto(run: &RogueRun, copied: &[&SigilDef], you: PlayerId, cfg: &mu
     let merchant: i32 = copied.iter().map(|s| s.start_lp_less).sum();
     lp[boss] = (lp[boss] - merchant).max(1);
     cfg.starting_lp = Some(lp);
-    let less: usize = copied.iter().map(|s| s.opening_less).sum();
-    if less > 0 {
-        let hand = cfg.opening_hand[boss].unwrap_or(OPENING_HAND);
-        cfg.opening_hand[boss] = Some(hand.saturating_sub(less));
-    }
-    let base = copied.iter().filter_map(|s| s.hand_limit).min();
-    let less: usize = copied.iter().map(|s| s.hand_limit_less).sum();
-    if base.is_some() || less > 0 {
-        cfg.hand_limit[boss] = Some(base.unwrap_or(HAND_LIMIT).saturating_sub(less));
-    }
 }
 
 /// The held sigils (by index) Relic Seal seals in the next duel, if it is
@@ -380,12 +365,6 @@ pub fn apply_curses(
     } else {
         Vec::new()
     };
-    if copies("relic_seal") > 0 {
-        let kept: Vec<&SigilDef> = run.unsealed(data, &sealed_now);
-        cfg.boosts[you] = kept.iter().flat_map(|s| s.boosts()).collect();
-        cfg.sigils[you] = kept.iter().filter_map(|s| s.duel_card()).collect();
-        (cfg.treat_as[you], cfg.luck[you]) = run.duel_rules_of(&kept);
-    }
 
     // Relic Mirror: the boss gets copies of some of the player's sigils
     // in force (sealed ones have nothing to copy).
@@ -396,27 +375,9 @@ pub fn apply_curses(
         mirror_onto(run, &copied, you, cfg);
     }
 
-    for (def, n) in &tally {
-        let seat = match def.seat {
-            CurseSeat::You => you,
-            CurseSeat::Boss => boss,
-        };
-        let n = if def.unique { 1 } else { *n };
-        for _ in 0..n {
-            if def.atk != 0 || def.def != 0 {
-                cfg.boosts[seat].push(StatBoost { atk: def.atk, def: def.def, ..Default::default() });
-            }
-            if !def.effects.is_empty() || !def.start.is_empty() {
-                cfg.sigils[seat].push(SigilCard {
-                    name: def.name.clone(),
-                    text: def.text.clone(),
-                    effects: def.effects.clone(),
-                    start: def.start.clone(),
-                    tokens: Vec::new(),
-                });
-            }
-        }
-    }
+    // The curses' boosts and card effects were the duel engine's; the
+    // duel runs only card scripts now.
+    let _ = boss;
 
     // Withering Soul: never below the floor from it (LP already under the
     // floor stay as they are).
@@ -426,16 +387,6 @@ pub fn apply_curses(
         let mut lp = cfg.starting_lp.unwrap_or([STARTING_LP; 2]);
         lp[you] = (lp[you] - per * drain).max(lp[you].min(floor));
         cfg.starting_lp = Some(lp);
-    }
-    let thin = copies("short_handed");
-    if thin > 0 {
-        let less = if amplified { SHORT_HANDED_AMPLIFIED } else { SHORT_HANDED };
-        cfg.opening_hand[you] = Some(OPENING_HAND.saturating_sub(less * thin));
-    }
-    let limiter = copies("hand_limiter");
-    if limiter > 0 {
-        let less = if amplified { HAND_LIMITER_AMPLIFIED } else { HAND_LIMITER };
-        cfg.hand_limit[you] = Some(HAND_LIMIT.saturating_sub(less * limiter));
     }
     let junk = copies("junk");
     if junk > 0 {

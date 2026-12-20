@@ -56,7 +56,14 @@ fn sample(seed: u64, player: &str, opponent: &str) -> (String, String) {
     let text = std::fs::read_to_string(format!("{ROOT}/assets/data/ai/basic.json")).unwrap();
     let mut a = RuleAgent::from_json_str(&text).unwrap();
     let mut b = a.clone();
-    let decks = [db.random_deck(40, 3, seed), db.random_deck(40, 3, seed + 1)];
+    // Cards that work: scripted ones, and Normal Monsters.
+    let pool: Vec<_> = db
+        .ids()
+        .into_iter()
+        .filter(|&id| db.get(id).is_some_and(|c| !c.is_extra_deck() && !c.unimplemented))
+        .collect();
+    let deck = |seed: u64| -> Vec<_> { (0..40).map(|i| pool[(seed as usize * 7 + i * 13) % pool.len()]).collect() };
+    let decks = [deck(seed), deck(seed + 1)];
     let cfg = DuelConfig { seed, max_turns: Some(60), ..Default::default() };
     let (mut duel, _) = Duel::new(db, decks, cfg).unwrap();
     let id = log::new_id();

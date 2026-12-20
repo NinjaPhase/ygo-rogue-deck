@@ -169,7 +169,7 @@ impl AppView {
         let data = self.rogue_data().ok();
         [HUMAN, 1 - HUMAN]
             .into_iter()
-            .flat_map(|p| duel.players[p].sigils.iter().map(move |&card| (p, card)))
+            .flat_map(|p| std::iter::empty::<CardId>().map(move |card| (p, card)))
             .filter_map(|(owner, card)| {
                 let c = duel.card(card)?;
                 let def = data.as_deref().and_then(|d| d.sigils.iter().find(|s| s.name == c.name));
@@ -392,8 +392,6 @@ impl AppView {
         decks[HUMAN] = player_deck;
         let mut extra: [Vec<CardId>; 2] = Default::default();
         extra[HUMAN] = player_extra;
-        let mut boosts: [Vec<rogue::StatBoost>; 2] = Default::default();
-        let mut sigils: [Vec<duel_core::SigilCard>; 2] = Default::default();
         let mut starting_lp = None;
         let mut opponent_name = "Opponent".to_string();
         // The run's sigil systems before the duel (Magic Mirror's copy...).
@@ -401,7 +399,6 @@ impl AppView {
             save.begin_rogue_duel(&db, &data, seed);
         }
         let run = self.save.as_ref().and_then(|s| s.rogue.clone());
-        let mut rules: (duel_core::TreatAs, duel_core::Luck) = Default::default();
         match &run {
             Some(run) => {
                 if run.stage != Stage::Ready {
@@ -416,9 +413,6 @@ impl AppView {
                     decks[HUMAN] = main;
                     extra[HUMAN] = more;
                 }
-                boosts[HUMAN] = run.boosts(&data);
-                sigils[HUMAN] = run.duel_sigils(&data);
-                rules = run.duel_rules(&data);
                 // The run's LP carry from duel to duel.
                 let [mine, theirs] = run.duel_lp(&data);
                 let mut lp = [0; 2];
@@ -436,13 +430,9 @@ impl AppView {
             seed,
             first_player: (seed % 2) as usize,
             max_turns: None,
-            boosts,
             starting_lp,
             extra,
-            sigils,
-            ..Default::default()
         };
-        (cfg.treat_as[HUMAN], cfg.luck[HUMAN]) = rules;
         // A Shadow Duel's curses.
         if let Some(run) = &run {
             let data = self.rogue_data()?;

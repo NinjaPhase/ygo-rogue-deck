@@ -48,11 +48,8 @@ pub fn ai_file() -> PathBuf {
 /// The card database (`DUEL_CARDS`, or `assets/data/cards/cards.db`).
 pub fn load_db() -> Result<CardDb, String> {
     let cards = path_from("DUEL_CARDS", "assets/data/cards/cards.db");
+    // With its compiled YGOScript effects (`cards.dat`, beside it).
     let mut db = CardDb::load(&cards).map_err(|e| format!("cards ({}): {e}", cards.display()))?;
-    // Compiled YGOScript effects (`cards.dat`), next to the database.
-    if let Some(dir) = cards.parent() {
-        db.load_scripts_from(dir).map_err(|e| format!("scripts ({}): {e}", dir.display()))?;
-    }
     // The duelists' own boosters, next to the database.
     let packs = cards.parent().map(|d| d.join("packs")).unwrap_or_default();
     db.load_custom_packs(&packs).map_err(|e| e.to_string())?;

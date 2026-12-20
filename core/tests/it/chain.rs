@@ -87,27 +87,13 @@ fn play_until(d: &mut Duel, stop: impl Fn(&Duel) -> bool) {
 }
 
 #[test]
-fn every_effect_in_the_database_parses() {
+fn every_scripted_card_loads() {
     let db = db();
-    let with_effects = db.ids().into_iter().filter(|&id| !db.get(id).unwrap().effects.is_empty()).count();
-    assert!(with_effects >= 50, "{with_effects}");
+    let scripted = db.ids().into_iter().filter(|&id| db.script(id).is_some()).count();
+    assert!(scripted >= 50, "{scripted}");
     let two = &db.get(TWO_PRONGED).unwrap().effects[0];
     assert_eq!(two.trigger, Trigger::Quick);
-    assert_eq!(two.choose.len(), 2);
-    assert_eq!(db.get(GAIA_CHAMPION).unwrap().effects[0].materials.len(), 2);
-}
-
-/// Every effect survives a serde roundtrip unchanged: untagged enums
-/// (`Amount`) can't read one variant as another.
-#[test]
-fn every_effect_in_the_database_roundtrips() {
-    let db = db();
-    for id in db.ids() {
-        let effects = &db.get(id).unwrap().effects;
-        let json = serde_json::to_string(effects).unwrap();
-        let back: Vec<duel_core::effects::EffectDecl> = serde_json::from_str(&json).unwrap_or_else(|e| panic!("{id}: {e}"));
-        assert_eq!(&back, effects, "card {id}");
-    }
+    assert_eq!(db.script(GAIA_CHAMPION).unwrap().materials, vec![GAIA_KNIGHT, CURSE_OF_DRAGON]);
 }
 
 #[test]
@@ -214,7 +200,8 @@ fn trap_hole_answers_a_big_enough_summon() {
     set_card(&mut d, 1, 0, TRAP_HOLE);
     d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
     assert!(matches!(d.prompt().kind, PromptKind::Window { cause: WindowCause::Summon(_) }));
-    d.apply(Action::Activate { source: CardRef::spell_trap(1, 0), targets: vec![] }).unwrap();
+    let summoned = CardRef::monster(0, d.players[0].monsters.iter().position(|m| m.is_some()).unwrap());
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 0), targets: vec![summoned] }).unwrap();
     // Player 0 has nothing to chain: it resolves.
     assert_eq!(d.players[0].monster_count(), 0);
     assert_eq!(d.prompt(), Prompt { player: 0, kind: PromptKind::Idle });
@@ -337,6 +324,8 @@ fn monster_reborn_brings_back_only_properly_summoned_fusions() {
     let gy = d.players[0].graveyard.iter().position(|&c| c == GAIA_CHAMPION).unwrap();
     let reborn = d.players[0].hand.iter().position(|&c| c == REBORN).unwrap();
     d.apply(Action::Activate { source: CardRef::hand(0, reborn), targets: vec![CardRef::grave(0, gy)] }).unwrap();
+    // Monster Reborn leaves the position to the player.
+    d.apply(Action::ChoosePosition { defense: false }).unwrap();
     assert!(d.players[0].monsters.iter().flatten().any(|m| m.card == GAIA_CHAMPION && m.proper));
     assert!(d.players[0].grave_proper.is_empty());
 }
@@ -363,9 +352,18 @@ fn ai_duels_with_every_card_finish() {
     let db = db();
     let ai = RuleAgent::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/ai/basic.json")).unwrap();
     let extra = db.extra_deck_from(db.ids());
-    let (mut fusions, mut chains, mut reveals) = (0, 0, 0);
+    // The scripted cards (the only ones with effects) and Normal Monsters.
+    let mut pool: Vec<CardId> = db
+        .ids()
+        .into_iter()
+        .filter(|&id| db.get(id).is_some_and(|c| !c.is_extra_deck() && (db.script(id).is_some() || (c.is_monster() && !c.needs_script() && c.level <= 4))))
+        .collect();
+    pool.sort_by_key(|&id| (db.script(id).is_none(), id));
+    pool.truncate(120);
+    let deck = |seed: u64| -> Vec<CardId> { (0..40).map(|i| pool[(seed as usize * 7 + i * 13) % pool.len()]).collect() };
+    let (mut fusions, mut chains, mut reveals, mut activations) = (0, 0, 0, 0);
     for seed in 0..60 {
-        let decks = [db.random_deck(40, 3, seed), db.random_deck(40, 3, seed + 1000)];
+        let decks = [deck(seed), deck(seed + 1000)];
         let cfg = DuelConfig { seed, max_turns: Some(40), extra: [extra.clone(), extra.clone()], ..Default::default() };
         let (mut d, _) = Duel::new(db.clone(), decks, cfg).unwrap();
         let mut agents = [ai.clone(), ai.clone()];
@@ -380,6 +378,7 @@ fn ai_duels_with_every_card_finish() {
                     Event::FusionSummon { .. } => fusions += 1,
                     Event::ChainResolving { links } if links > 1 => chains += 1,
                     Event::Revealed { .. } => reveals += 1,
+                    Event::Activate { .. } => activations += 1,
                     _ => {}
                 }
             }
@@ -387,8 +386,10 @@ fn ai_duels_with_every_card_finish() {
             assert!(steps < 20_000, "seed {seed}: no end");
         }
     }
-    eprintln!("fusions {fusions}, chains {chains}, reveals {reveals}");
-    assert!(chains > 0, "the AIs chain to each other");
+    eprintln!("fusions {fusions}, chains {chains}, reveals {reveals}, activations {activations}");
+    // These sets have little to chain with (Two-Pronged Attack, Dragon
+    // Capture Jar): the AIs use their effects.
+    assert!(activations > 100, "the AIs use their cards: {activations}");
 }
 
 #[test]

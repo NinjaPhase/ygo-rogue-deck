@@ -461,9 +461,7 @@ impl Battle {
         let player = self.duel.prompt().player;
         let hand_idx = match a {
             Action::NormalSummon { hand_idx, .. }
-            | Action::SummonDefense { hand_idx, .. }
             | Action::SetMonster { hand_idx, .. }
-            | Action::LpSummon { hand_idx, .. }
             | Action::SetSpellTrap { hand_idx } => *hand_idx,
             Action::Activate { source, .. } if source.loc == Location::Hand && source.player == player => source.idx,
             _ => return None,
@@ -526,7 +524,6 @@ impl Battle {
             Location::Grave => d.players[r.player].graveyard.last().copied(),
             Location::Banished => d.players[r.player].banished.last().copied(),
             Location::Deck | Location::Extra => None,
-            Location::Sigil => d.card_at(r),
         }
     }
 
@@ -546,12 +543,6 @@ impl Battle {
     /// The badge of the sigil or curse whose card is `id` (either player's).
     pub fn sigil_badge(&self, id: CardId) -> Option<&SigilBadge> {
         self.sigils.iter().find(|s| s.card == id)
-    }
-
-    /// The human's sigils and curses, in their sigil zone's order.
-    #[cfg(test)]
-    pub fn human_sigils(&self) -> impl Iterator<Item = &SigilBadge> {
-        self.sigils.iter().filter(|s| s.owner == HUMAN)
     }
 
     /// Whose a sigil or curse is, as its face says: "Yours", or the
@@ -851,9 +842,7 @@ impl Battle {
 fn action_subject(a: &Action) -> Option<CardRef> {
     Some(match a {
         Action::NormalSummon { hand_idx, .. }
-        | Action::SummonDefense { hand_idx, .. }
         | Action::SetMonster { hand_idx, .. }
-        | Action::LpSummon { hand_idx, .. }
         | Action::SetSpellTrap { hand_idx } => CardRef::hand(HUMAN, *hand_idx),
         Action::FlipSummon { zone } | Action::ChangePosition { zone } => CardRef::monster(HUMAN, *zone),
         Action::Attack { attacker, .. } => CardRef::monster(HUMAN, *attacker),

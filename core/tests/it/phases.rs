@@ -1,5 +1,4 @@
 use duel_core::card::{CardKind, Subtype};
-use duel_core::effects::EffectDecl;
 use duel_core::*;
 
 const DB_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards/cards.db");
@@ -18,23 +17,7 @@ fn mon(id: CardId, level: u8, atk: i32, def: i32, race: &str) -> CardData {
         def,
         text: String::new(),
         effects: vec![],
-        set_code: String::new(),
-    }
-}
-
-fn spell(id: CardId, kind: CardKind, effects: &str) -> CardData {
-    CardData {
-        id,
-        name: format!("Test Card {id}"),
-        kind,
-        subtypes: vec![],
-        attribute: None,
-        race: None,
-        level: 0,
-        atk: 0,
-        def: 0,
-        text: String::new(),
-        effects: serde_json::from_str::<Vec<EffectDecl>>(effects).unwrap(),
+        unimplemented: false,
         set_code: String::new(),
     }
 }
@@ -45,12 +28,6 @@ fn fixture_db() -> CardDb {
         mon(1, 4, 1500, 1000, "warrior"),
         mon(2, 3, 900, 1500, "beast"),
         mon(3, 6, 2200, 1800, "dragon"),
-        spell(10, CardKind::Spell, r#"[{"trigger":{"on":"activate"},"choose":[{"filter":{"face_up":true,"race":"warrior"}}],"operation":[{"op":"equip","atk":300,"def":300}]}]"#),
-        spell(11, CardKind::Spell, r#"[{"trigger":{"on":"activate"},"operation":[{"op":"destroy","what":{"select":"all","filter":{}}}]}]"#),
-        spell(12, CardKind::Spell, r#"[{"trigger":{"on":"activate"},"operation":[{"op":"destroy","what":{"select":"lowest_atk","filter":{"controller":"opponent"}}}]}]"#),
-        spell(13, CardKind::Spell, r#"[{"trigger":{"on":"activate"},"operation":[{"op":"damage","to":"opponent","amount":200}]}]"#),
-        spell(14, CardKind::Spell, r#"[{"trigger":{"on":"activate"},"operation":[{"op":"recover","to":"you","amount":500}]}]"#),
-        spell(20, CardKind::Trap, r#"[{"trigger":{"on":"opponent_summon"},"condition":[{"if":"trigger_card","filter":{"atk_min":1000}}],"operation":[{"op":"destroy","what":{"select":"trigger_card"}}]}]"#),
     ])
 }
 
@@ -270,106 +247,6 @@ fn flip_summon_and_position_rules() {
         duel.players[0].monsters[2].as_ref().unwrap().position,
         Position::FaceUpDefense
     );
-}
-
-#[test]
-fn trap_hole_destroys_1000_atk_summon_only() {
-    // P0 sets the trap turn 1; P1 summons on later turns.
-    let mut duel = scripted_duel([&[20, 2, 2, 2, 2], &[1, 2, 2, 2, 2]]);
-    to_phase(&mut duel, Phase::Main1);
-    let h = hand_idx(&duel, 0, 20);
-    duel.apply(Action::SetSpellTrap { hand_idx: h }).unwrap();
-    pass_turn(&mut duel);
-    to_phase(&mut duel, Phase::Main1);
-
-    // A 900 ATK monster does not open a response window.
-    let h2 = hand_idx(&duel, 1, 2);
-    duel.apply(Action::NormalSummon {
-        hand_idx: h2,
-        tributes: vec![],
-    })
-    .unwrap();
-    assert_eq!(duel.prompt().kind, PromptKind::Idle);
-    pass_turn(&mut duel);
-    pass_turn(&mut duel);
-    to_phase(&mut duel, Phase::Main1);
-
-    summon(&mut duel, 1);
-    let prompt = duel.prompt();
-    assert_eq!(prompt.player, 0);
-    assert!(matches!(prompt.kind, PromptKind::Window { .. }));
-    let act = duel
-        .legal_actions()
-        .into_iter()
-        .find(|a| matches!(a, Action::Activate { .. }))
-        .expect("trap is activatable");
-    duel.apply(act).unwrap();
-    assert_eq!(duel.players[1].monster_count(), 1, "only the 900 ATK monster is left");
-    assert!(duel.players[0].graveyard.contains(&20));
-    assert_eq!(duel.prompt().player, 1, "back to the turn player");
-}
-
-#[test]
-fn trap_cannot_respond_the_turn_it_is_set() {
-    // P0 sets the trap; P1 is not given the trap; P0's own summon never
-    // triggers it, and it is not usable the same turn.
-    let mut duel = scripted_duel([&[20, 1, 2, 2, 2], &[2; 5]]);
-    to_phase(&mut duel, Phase::Main1);
-    let h = hand_idx(&duel, 0, 20);
-    duel.apply(Action::SetSpellTrap { hand_idx: h }).unwrap();
-    summon(&mut duel, 1);
-    assert_eq!(duel.prompt().kind, PromptKind::Idle);
-}
-
-#[test]
-fn equip_gains_300_only_on_matching_race_and_leaves_with_monster() {
-    let mut duel = scripted_duel([&[1, 2, 10, 11, 2], &[2; 5]]);
-    to_phase(&mut duel, Phase::Main1);
-    summon(&mut duel, 1);
-    let h = hand_idx(&duel, 0, 10);
-    let legal = duel.legal_actions();
-    let equips: Vec<_> = legal
-        .iter()
-        .filter(|a| matches!(a, Action::Activate { source, .. } if *source == CardRef::hand(0, h)))
-        .collect();
-    assert_eq!(equips.len(), 1, "only the warrior is a valid target");
-    duel.apply(equips[0].clone()).unwrap();
-    let r = CardRef::monster(0, 2);
-    assert_eq!((duel.atk(r), duel.def(r)), (1800, 1300));
-    assert_eq!(duel.equips_of(r).len(), 1);
-
-    // Destroy-all: the monster goes, and the equip with it.
-    let h = hand_idx(&duel, 0, 11);
-    duel.apply(Action::Activate {
-        source: CardRef::hand(0, h),
-        targets: vec![],
-    })
-    .unwrap();
-    assert_eq!(duel.players[0].monster_count(), 0);
-    assert!(duel.players[0].spell_traps.iter().all(Option::is_none));
-    for id in [1, 10, 11] {
-        assert!(duel.players[0].graveyard.contains(&id));
-    }
-}
-
-#[test]
-fn destroy_lowest_burn_and_recover() {
-    let mut duel = scripted_duel([&[2, 2, 2, 2, 2], &[12, 13, 14, 2, 2]]);
-    to_phase(&mut duel, Phase::Main1);
-    summon(&mut duel, 2);
-    pass_turn(&mut duel);
-    to_phase(&mut duel, Phase::Main1);
-    for id in [12, 13, 14] {
-        let h = hand_idx(&duel, 1, id);
-        duel.apply(Action::Activate {
-            source: CardRef::hand(1, h),
-            targets: vec![],
-        })
-        .unwrap();
-    }
-    assert_eq!(duel.players[0].monster_count(), 0, "lowest-ATK monster destroyed");
-    assert_eq!(duel.players[0].lp, 7800);
-    assert_eq!(duel.players[1].lp, 8500);
 }
 
 #[test]

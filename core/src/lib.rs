@@ -25,7 +25,7 @@ pub mod update;
 pub use action::{Action, AttackTarget};
 pub use ai::{Agent, Decision, ExecutorKind, PassAgent, RuleAgent};
 pub use card::{CardData, CardDb, CardId, CardSet, DeckFile, DeckList, Link, PackOdds, Rarity, Region, Relation};
-pub use engine::{Duel, DuelConfig, Marks, Timer, Luck, PickProgress, Prompt, PromptKind, SigilCard, TreatAs, SIGIL_ID_BASE};
+pub use engine::{Duel, DuelConfig, Marks, Timer, PickProgress, Prompt, PromptKind, SIGIL_ID_BASE};
 pub use event::Event;
 pub use phase::Phase;
 pub use save::{Mode, SaveData, SaveStore, SlotInfo, StartKind};
@@ -39,6 +39,8 @@ pub enum DuelError {
     Json(#[from] serde_json::Error),
     #[error("card database error: {0}")]
     Sqlite(#[from] rusqlite::Error),
+    #[error("card scripts: {0}")]
+    Scripts(String),
     #[error("unknown card id {0}")]
     UnknownCard(CardId),
     #[error("illegal action {0:?}")]

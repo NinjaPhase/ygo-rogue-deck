@@ -4,7 +4,6 @@
 
 use crate::action::{Action, AttackTarget};
 use crate::card::{CardKind, Subtype};
-use crate::effects::Trigger;
 use crate::engine::PromptKind;
 use crate::phase::Phase;
 use crate::state::{CardRef, Position};
@@ -34,7 +33,8 @@ pub fn monster_summon_ok(cx: &Ctx, id: CardId) -> bool {
 /// Sphere, Kiseitai, Marshmallon): always Set, never flipped face-up by us.
 /// Not WindBot's.
 pub fn ambush(cx: &Ctx, id: CardId) -> bool {
-    cx.duel.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AttackedFaceDown))
+    let _ = (cx, id);
+    false
 }
 
 /// `OnSelectMonsterSummonOrSet`: Set a Level 4 or lower monster when we
@@ -70,35 +70,26 @@ pub fn prefers_set(cx: &Ctx, id: CardId) -> bool {
 /// The most ATK `c` could gain once summoned: the best helpful equip in
 /// our hand, plus Field Spells on the field (not yet in its printed ATK).
 fn boost_available(cx: &Ctx, c: &crate::card::CardData) -> i32 {
-    use crate::effects::Operation;
-    let field_boost = |op: &Operation| match op {
-        Operation::FieldBoost { races, filter: None, atk, .. }
-            if races.iter().any(|r| c.race.as_deref().is_some_and(|cr| cr.eq_ignore_ascii_case(r))) =>
-        {
-            *atk
-        }
-        _ => 0,
-    };
+    use crate::effects::Continuous;
+    let race_ok = |races: &[String]| races.iter().any(|r| c.race.as_deref().is_some_and(|cr| cr.eq_ignore_ascii_case(r)));
     let equip = cx.duel.players[cx.me]
         .hand
         .iter()
-        .flat_map(|&id| {
-            cx.duel.card(id).into_iter().flat_map(|d| d.effects.iter().flat_map(|e| e.operation.iter())).map(|op| {
-                match op {
-                    Operation::Equip { atk, base_atk: None, only: None, .. } if *atk > 0 => *atk,
-                    _ => field_boost(op),
-                }
-            })
-        })
+        .filter_map(|&id| cx.duel.card(id))
+        .filter(|d| d.effects.iter().any(|e| e.is_equip()))
+        .map(|_| 300)
         .max()
-        .unwrap_or(0)
-        .max(0);
+        .unwrap_or(0);
     let active: i32 = [cx.me, cx.op]
         .into_iter()
         .filter_map(|p| cx.duel.players[p].field_zone.as_ref())
         .filter(|f| f.position.is_face_up())
         .filter_map(|f| cx.duel.card(f.card))
-        .flat_map(|d| d.effects.iter().flat_map(|e| e.operation.iter()).map(field_boost).collect::<Vec<_>>())
+        .flat_map(|d| d.effects.iter().flat_map(|e| e.continuous.iter()))
+        .map(|k| match k {
+            Continuous::Boost { races, atk, .. } if race_ok(races) => *atk,
+            _ => 0,
+        })
         .sum();
     equip + active
 }
@@ -122,17 +113,9 @@ pub fn summon_action(legal: &[Action], hand_idx: usize, set: bool, cost: &dyn Fn
         .cloned()
 }
 
-/// Mausoleum of the Emperor: the Normal Summon (or Set) of the card at
-/// `hand_idx` paying LP instead of Tributing, while we have more than 3000
-/// LP (not WindBot's).
-pub fn lp_summon(cx: &Ctx, legal: &[Action], hand_idx: usize, set: bool) -> Option<Action> {
-    let a = Action::LpSummon { hand_idx, set };
-    (cx.duel.players[cx.me].lp > 3000 && legal.contains(&a)).then_some(a)
-}
-
 /// Whether the action Sets the monster.
 pub fn sets(a: &Action) -> bool {
-    matches!(a, Action::SetMonster { .. } | Action::LpSummon { set: true, .. })
+    matches!(a, Action::SetMonster { .. })
 }
 
 /// Hand indexes with a legal Normal Summon or Set.
@@ -140,9 +123,7 @@ pub fn summonable(legal: &[Action]) -> Vec<usize> {
     let mut out: Vec<usize> = legal
         .iter()
         .filter_map(|a| match a {
-            Action::NormalSummon { hand_idx, .. }
-            | Action::SetMonster { hand_idx, .. }
-            | Action::LpSummon { hand_idx, .. } => Some(*hand_idx),
+            Action::NormalSummon { hand_idx, .. } | Action::SetMonster { hand_idx, .. } => Some(*hand_idx),
             _ => None,
         })
         .collect();
@@ -154,13 +135,11 @@ pub fn summonable(legal: &[Action]) -> Vec<usize> {
 /// Summon (or Set, per `prefers_set`) the card at `hand_idx`.
 pub fn summon_or_set_card(cx: &Ctx, legal: &[Action], hand_idx: usize, set: bool, why: String) -> Choice {
     let cost = |z: usize| cx.monster_value(crate::action::tribute_ref(cx.me, z));
-    let a = lp_summon(cx, legal, hand_idx, set).or_else(|| lp_summon(cx, legal, hand_idx, !set)).or_else(|| {
-        if set {
-            summon_action(legal, hand_idx, true, &cost).or_else(|| summon_action(legal, hand_idx, false, &cost))
-        } else {
-            summon_action(legal, hand_idx, false, &cost).or_else(|| summon_action(legal, hand_idx, true, &cost))
-        }
-    })?;
+    let a = if set {
+        summon_action(legal, hand_idx, true, &cost).or_else(|| summon_action(legal, hand_idx, false, &cost))
+    } else {
+        summon_action(legal, hand_idx, false, &cost).or_else(|| summon_action(legal, hand_idx, true, &cost))
+    }?;
     let verb = if sets(&a) { "set" } else { "summon" };
     Some((a, format!("{verb}: {why}")))
 }
@@ -172,7 +151,7 @@ fn summon_or_set(cx: &Ctx, legal: &[Action]) -> Choice {
         summonable(legal).into_iter().filter_map(|i| hand.get(i).map(|&id| (i, id))).collect();
     cands.sort_by_key(|&(i, id)| (-cx.duel.card(id).map_or(0, |c| c.atk), i));
     let (i, id) =
-        cands.into_iter().find(|&(i, id)| monster_summon_ok(cx, id) || lp_summon(cx, legal, i, false).is_some())?;
+        cands.into_iter().find(|&(_, id)| monster_summon_ok(cx, id))?;
     let set = prefers_set(cx, id);
     let name = cx.duel.card(id).map_or(String::new(), |c| c.name.clone());
     let why = if ambush(cx, id) {

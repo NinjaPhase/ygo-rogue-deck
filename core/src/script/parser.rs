@@ -83,9 +83,9 @@ impl Parser<'_> {
         }
         let ident = self.ident("a card name")?;
         self.expect(Tok::LBrace, "`{`")?;
-        let mut card = CardDef { ident, pos, lists: Vec::new(), effects: Vec::new() };
+        let mut card = CardDef { ident, pos, lists: Vec::new(), materials: Vec::new(), effects: Vec::new() };
         while !self.eat(&Tok::RBrace) {
-            let field = self.ident("`lists:` or `effect`")?;
+            let field = self.ident("`lists:`, `materials:` or `effect`")?;
             match field.as_str() {
                 "lists" => {
                     self.expect(Tok::Colon, "`:`")?;
@@ -98,6 +98,19 @@ impl Parser<'_> {
                         card.lists.push((name, kind, at));
                         if !self.eat(&Tok::Comma) {
                             self.expect(Tok::RBrace, "`,` or `}`")?;
+                            break;
+                        }
+                    }
+                    self.expect(Tok::Semi, "`;`")?;
+                }
+                "materials" => {
+                    self.expect(Tok::Colon, "`:`")?;
+                    self.expect(Tok::LBracket, "`[`")?;
+                    while !self.eat(&Tok::RBracket) {
+                        let at = self.pos();
+                        card.materials.push((self.ident("a card name")?, at));
+                        if !self.eat(&Tok::Comma) {
+                            self.expect(Tok::RBracket, "`,` or `]`")?;
                             break;
                         }
                     }

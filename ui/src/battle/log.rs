@@ -200,8 +200,6 @@ impl Fields<'_> {
                 Location::Banished => p.banished.get(r.idx).map(|&c| (c, true)),
                 Location::Deck => p.deck.get(r.idx).map(|&c| (c, false)),
                 Location::Extra => p.extra.get(r.idx).map(|&c| (c, false)),
-                Location::Sigil => p.sigils.get(r.idx).map(|&c| (c, true)),
-                _ => None,
             }
         };
         look(&self.after.players[r.player]).or_else(|| look(&self.before[r.player]))
@@ -222,21 +220,6 @@ impl Fields<'_> {
 }
 
 impl Battle {
-    /// Cards the human has seen this duel: on the field face-up, in either
-    /// Graveyard or banished, in their own hand and Deck list.
-    pub(crate) fn seen_cards(&self) -> Vec<CardId> {
-        let d = &self.duel;
-        let mut seen = Vec::new();
-        for (p, pl) in d.players.iter().enumerate() {
-            seen.extend(pl.graveyard.iter().chain(&pl.banished).copied());
-            seen.extend(pl.monsters.iter().chain(&pl.spell_traps).flatten().filter(|f| f.position.is_face_up()).map(|f| f.card));
-            if p == HUMAN || d.hand_revealed(p) {
-                seen.extend(pl.hand.iter().copied());
-            }
-        }
-        seen
-    }
-
     pub(crate) fn card_name(&self, id: CardId) -> String {
         self.duel
             .card(id)
@@ -291,15 +274,9 @@ impl Battle {
         let mut v = match a {
             Action::NextPhase => vec![t(NEXT_PHASE)],
             Action::ToEndPhase => vec![t("Go to the End Phase")],
-            Action::BattleAgain => vec![t("Battle again")],
             Action::EndTurn => vec![t("End the turn")],
             Action::NormalSummon { hand_idx, tributes } => {
                 let mut v = vec![t("Normal Summon "), hand(*hand_idx)];
-                v.extend(tributing(tributes));
-                v
-            }
-            Action::SummonDefense { hand_idx, tributes } => {
-                let mut v = vec![t("Summon "), hand(*hand_idx), t(" in Defense Position")];
                 v.extend(tributing(tributes));
                 v
             }
@@ -307,13 +284,6 @@ impl Battle {
                 let mut v = if p == HUMAN { vec![t("Set "), hand(*hand_idx)] } else { vec![t("Set a monster")] };
                 v.extend(tributing(tributes));
                 v
-            }
-            Action::LpSummon { hand_idx, set } => {
-                if *set && p != HUMAN {
-                    vec![t("Set a monster, paying LP")]
-                } else {
-                    vec![t(if *set { "Set " } else { "Summon " }), hand(*hand_idx), t(", paying LP")]
-                }
             }
             Action::FlipSummon { zone } => vec![t("Flip Summon "), Seg::Card(f.at(CardRef::monster(p, *zone)).map_or(0, |c| c.0))],
             Action::ChangePosition { zone } => vec![t("Change the position of "), monster(*zone)],
@@ -340,15 +310,8 @@ impl Battle {
                 v
             }
             Action::Pass => vec![t("Pass")],
-            Action::CallCoin { heads } => vec![t(format!("Call {}", crate::fx::coin_face(*heads)))],
-            Action::Retry { again } => vec![t(if *again { "Toss again" } else { "Keep the result" })],
-            Action::ChooseToss { face } => vec![t(format!("Choose {face}"))],
             Action::ChoosePlayer { opponent } => vec![t(if *opponent { "Their opponent" } else { "Themself" })],
             Action::ChoosePosition { defense } => vec![t(format!("{} Position", if *defense { "Defense" } else { "Attack" }))],
-            Action::Declare { value } => {
-                let label = d.declare_options().into_iter().find(|(v, _)| v == value).map(|(_, l)| l);
-                vec![t(format!("Declare {}", label.unwrap_or_else(|| value.to_string())))]
-            }
             Action::Pick { card } => {
                 let hidden = card.player != HUMAN && matches!(card.loc, Location::Hand | Location::Deck);
                 let c = if hidden { t("a card") } else { f.shown(*card) };

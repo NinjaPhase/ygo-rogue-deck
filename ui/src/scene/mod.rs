@@ -221,8 +221,8 @@ pub fn zone_rect(r: CardRef) -> Option<Rect> {
         Location::FieldZone => layout::field_spell_zone(r.player),
         Location::Banished => layout::banished_zone(r.player),
         Location::Extra => layout::extra_zone(r.player),
-        // Hands and sigils aren't on the field.
-        Location::Hand | Location::Sigil => return None,
+        // Hands aren't on the field.
+        Location::Hand => return None,
     })
 }
 
@@ -439,12 +439,11 @@ impl Builder<'_> {
                 rgba: HOVER_FILL,
             });
         }
-        // Zones that can't be used: Monster Zones (Ground Collapse,
-        // Dimensionhole, Narrow Gate) and Spell & Trap Zones (Narrow Gate).
+        // Zones that can't be used: none (no card in the game locks one yet).
         for p in 0..2 {
-            let monsters = duel.players[p].locked_zones.iter().map(|&z| CardRef::monster(p, z));
-            let spell_traps = duel.players[p].locked_st_zones.iter().map(|&z| CardRef::new(p, duel_core::Location::SpellTrap, z));
-            for r in monsters.chain(spell_traps) {
+            let locked: [CardRef; 0] = [];
+            let _ = p;
+            for r in locked {
                 if let Some(rect) = zone_rect(r) {
                     self.items.push(DrawItem::Fill { corners: rect.corners(0.004), rgba: LOCKED_FILL });
                 }
@@ -499,7 +498,7 @@ impl Builder<'_> {
                     None => (!m.position.is_attack(), !m.position.is_face_up()),
                 };
                 let place = layout::field_placement(p, layout::monster_zone(p, z), defense, face_down, 0.0);
-                let face = t.card_on_field(m.card, m.token_from);
+                let face = t.card_on_field(m.card, None);
                 let quad = self.card(AnimKey::Field(r, m.card), place, face, cover);
                 self.pop(view, r, quad, face);
                 if !duel.equips_of(r).is_empty() && !view.fx.equip_pending.contains(&r) {
@@ -1081,10 +1080,8 @@ mod tests {
         let (w, h) = (1280.0, 800.0);
         let shown = |d: &Duel| Renderer::nav_points(w, h, d, None, &[]).iter().filter(|(r, _)| r.loc == Location::Hand && r.player == opp).count();
         assert_eq!(shown(&duel), 0, "hidden");
-        // The Eye of Truth, face-up on the human's side.
-        let z = duel.players[HUMAN].spell_traps.iter().position(Option::is_none).unwrap_or(0);
-        duel.players[HUMAN].spell_traps[z] =
-            Some(duel_core::state::FieldCard::new(34694160, duel_core::state::Position::FaceUpAttack, 1));
+        // Shown (as the seed tools' Show Hand does).
+        duel.players[opp].hand_shown = true;
         assert!(duel.hand_revealed(opp));
         assert_eq!(shown(&duel), 2);
         let [x0, y0, x1, y1] = Renderer::nav_points(w, h, &duel, None, &[])

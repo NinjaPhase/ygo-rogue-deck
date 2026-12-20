@@ -86,12 +86,14 @@ fn starter_boxs_cards_load_as_shells() {
     ] {
         let c = db.get(id).unwrap();
         assert_eq!(c.effects.len(), 1, "{}", c.name);
-        assert!(c.effects[0].script.is_some(), "{}", c.name);
+        assert!(db.script(id).is_some(), "{}", c.name);
     }
     // The shells carry what the engine reads while the card is face-up.
-    let ops = |id| db.get(id).unwrap().effects[0].operation.len();
-    assert_eq!((ops(FOREST), ops(UMI), ops(POLYMERIZATION), ops(RAIGEKI)), (1, 2, 1, 0));
-    assert_eq!(db.get(DRAGON_CAPTURE_JAR).unwrap().effects[0].statics.len(), 1);
+    let lasting = |id| db.get(id).unwrap().effects[0].continuous.len();
+    assert_eq!((lasting(FOREST), lasting(UMI), lasting(RAIGEKI), lasting(DRAGON_CAPTURE_JAR)), (1, 2, 0, 1));
+    assert!(db.get(POLYMERIZATION).unwrap().effects[0].is_fusion());
+    // The Fusion Monsters name their materials.
+    assert_eq!(db.script(FLAME_SWORDSMAN).map(|s| s.materials.len()), Some(2));
 }
 
 #[test]

@@ -1,9 +1,11 @@
 # YGOScript
 
 Card effects written as `.ygo` source, compiled to bytecode and run by the
-engine's VM. The JSON effects in `cards.db` stay for every card without a
-script; a card with one uses the script instead. Card stats (ATK, Type,
-text) always come from `cards.db`.
+engine's VM: the only effects a duel runs. A card that needs a script and
+has none is marked `unimplemented` in `cards.db` (`ygoc` keeps the column
+up to date) and plays without its effect. The old JSON effects stay in
+`cards.db` as data, unread. Card stats (ATK, Type, text) always come from
+`cards.db`.
 
 So far the effect cards of OCG Vol.1, Vol.2, Vol.3 and Starter Box:
 Theatrical Release are scripted (`core/scripts/vol1/vol1.ygo`,
@@ -18,7 +20,7 @@ Theatrical Release are scripted (`core/scripts/vol1/vol1.ygo`,
 |---|---|
 | `core/scripts/**/*.ygo` | the sources |
 | `core/src/script/` | the compiler: `lexer`, `parser`, `compile`, the instruction set (`op`), smart shorts (`smart`), the file format (`file`), header loading (`load`), `disasm` |
-| `core/src/engine/script.rs` | the VM |
+| `core/src/engine/script.rs` | the VM and its actions |
 | `core/examples/ygoc.rs` | the compiler command |
 | `assets/data/cards/cards.dat`, `cards.idx` | the compiled output, committed like `cards.db` |
 
@@ -31,7 +33,9 @@ cargo run -p duel_core --example ygoc -- --disasm legendary_sword
 
 Card names in scripts (`legendary_sword`) are looked up in `cards.db` and
 compiled to card codes; an unknown or ambiguous name is an error with its
-file, line and column. A test (`ygoscript_vol1::the_compiled_files_are_up_to_date`)
+file, line and column. `ygoc` then sets `cards.db`'s `unimplemented`
+column: 1 for each card that needs a script (anything but a Normal Monster
+or a Token) and has none. A test (`ygoscript_vol1::the_compiled_files_are_up_to_date`)
 fails if the committed `cards.dat` isn't what the sources compile to.
 
 The files carry the game's version (`major.minor.patch`), and the game
@@ -73,6 +77,12 @@ card fissure {
   only `continuous:` needs no `resolve:`.
 - `fusion_summon()` (Polymerization): its targets, a Fusion Monster in the
   Extra Deck and then its materials, come from the engine's Fusion rules.
+- A Fusion Monster names its Fusion Materials, one card each, as a card
+  field: `card flame_swordsman { materials: [flame_manipulator,
+  masaki_the_legendary_swordsman]; }`. Without it, it can't be Fusion
+  Summoned.
+- `choose_player()`: the player picks a player as it resolves (Mooyan
+  Curry: `gain_lp(choose_player(), 200)`).
 - Zones are a player's: `$user.hand | $user.deck`, `$opp.monster_zone`,
   `$user.graveyard | $opp.graveyard`. Players are a bit mask: there is no
   `$both`, `$user | $opp` is both (`($user | $opp).graveyard`,
@@ -86,7 +96,7 @@ card fissure {
   only an effect's last `target`).
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D62) and `COMPILE.md` there (the bytecode).
+(D1–D67) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -98,19 +108,22 @@ attack | defense])` (left out: the player chooses), `flip(cards)`,
 `reveal(cards)`, `return_to_hand(cards)`, `banish(cards)`,
 `change_position(cards, position = attack | defense)`, `draw(player, n)`,
 `equip(card, atk, def)`,
-`gain_lp(player, n)`, `damage(player, n)`, `when(summoned(who, kinds))`,
-`when(flipped(this))`, `fusion_summon()`; in `continuous:`
+`gain_lp(player, n)`, `damage(player, n)`, `choose_player()`,
+`when(summoned(who, kinds))`, `when(flipped(this))`, `fusion_summon()`; in
+`continuous:`
 `cannot_attack(who)`, `boost(races, atk, def)`, `lock_position(race,
 position)`.
 
-The VM's actions hand over to the engine's own operations, so negation,
-protection and the rest apply as to any effect.
+Each action is the engine's own code (`vm_action` in
+`core/src/engine/script.rs`).
 
 ## Not yet
 
 - `$out.N` filled by a `cost:` isn't carried to `resolve:`.
-- A scripted Equip Spell isn't destroyed when its monster stops being of
-  its Type (the JSON `choose` filter's equip limit).
+- An Equip Spell isn't destroyed when its monster stops being of its Type.
+- No negation, protection, coin tosses or declarations yet: the cards that
+  need them are unimplemented.
+- Sigils and curses have no duel effects until written in YGOScript.
 - `target(...)` has no prompt text of its own.
 - Only the `summoned` and `flipped` events exist.
 - `special_summon(filter, count, zones)` (D14's form, picking from zones)

@@ -82,6 +82,8 @@ pub struct CardScript {
     pub code: u32,
     pub bytes: Vec<u8>,
     pub lists: Vec<(u32, u16)>,
+    /// A Fusion Monster's materials (`materials:`), one card each.
+    pub materials: Vec<u32>,
     pub effects: Vec<EffectScript>,
 }
 
@@ -105,6 +107,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
         match (i.op, eff.as_mut()) {
             (Op::CardEnd, None) => break,
             (Op::List, None) => card.lists.push((i.args[0].int() as u32, a(1))),
+            (Op::Material, None) => card.materials.push(i.args[0].int() as u32),
             (Op::EffectBegin, None) => {
                 eff = Some(EffectScript::default());
                 resolution_seen = false;
@@ -172,25 +175,32 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
     Ok(card)
 }
 
-/// What the engine keeps of each scripted effect: its trigger and
-/// conditions in the engine's terms, its label, prompt and options, and
-/// where its code is (`EffectDecl::script`). The code itself stays in the
-/// `CardScript`.
+/// What the engine keeps of each scripted effect: its trigger, its label,
+/// prompt and options, its lasting effects, and where its code is
+/// (`EffectDecl::script`). The code itself stays in the `CardScript`.
 pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<crate::effects::EffectDecl>, String> {
-    use super::op::{event, summon, who};
+    use super::op::{continuous, event, position, summon, who};
     use crate::card::CardKind;
-    use crate::effects::{CardFilter, Condition, EffectDecl, ScriptRef, Trigger};
+    use crate::effects::{Continuous, Controller, EffectDecl, Lasts, ScriptRef, Trigger};
+    // A `who` mask as a controller, from the card's controller's side.
+    let controller = |w: u16| match w {
+        who::USER => Controller::You,
+        who::OPP => Controller::Opponent,
+        _ => Controller::Any,
+    };
     let mut out = Vec::new();
     for (i, e) in script.effects.iter().enumerate() {
-        let mut d: EffectDecl = serde_json::from_str(r#"{"trigger":{"on":"activate"}}"#).map_err(|e| e.to_string())?;
+        let mut d = EffectDecl::default();
         d.trigger = match e.trigger {
             Some([ev, w, kinds]) if ev == event::SUMMONED && w == who::OPP => {
                 // Only some kinds of summon (Trap Hole: Normal and Flip).
-                if kinds & summon::SPECIAL == 0 {
-                    d.condition.push(Condition::TriggerCard { filter: CardFilter { special_summoned: Some(false), ..Default::default() } });
+                d.special_summon = if kinds & summon::SPECIAL == 0 {
+                    Some(false)
                 } else if kinds == summon::SPECIAL {
-                    d.condition.push(Condition::TriggerCard { filter: CardFilter { special_summoned: Some(true), ..Default::default() } });
-                }
+                    Some(true)
+                } else {
+                    None
+                };
                 Trigger::OpponentSummon
             }
             Some([ev, _, _]) if ev == event::FLIPPED => Trigger::Flip,
@@ -204,43 +214,26 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 _ => Trigger::Ignition,
             },
         };
-        // A `who` mask as the engine's controller, from the user's side.
-        let controller = |w: u16| match w {
-            who::USER => "you",
-            who::OPP => "opponent",
-            _ => "any",
-        };
         if let Some([n, w]) = e.lasts {
-            d.lasts = Some(serde_json::from_value(serde_json::json!({ "end_phases": n, "of": controller(w) })).map_err(|e| e.to_string())?);
+            d.lasts = Some(Lasts { end_phases: n as u32, of: controller(w) });
         }
         for &(kind, w, races, x, y) in &e.continuous {
-            let races: Vec<&str> = crate::effects::RACES.iter().enumerate().filter(|(i, _)| races >> i & 1 == 1).map(|(_, r)| *r).collect();
-            let s = match kind {
-                super::op::continuous::CANNOT_ATTACK => serde_json::json!({ "static": "no_attack", "controller": controller(w) }),
-                // A Field Spell's boost is read from its effect while it is
-                // face-up (`Operation::FieldBoost`).
-                super::op::continuous::BOOST => {
-                    let op = serde_json::json!({ "op": "field_boost", "races": races, "atk": x, "def": y });
-                    d.operation.push(serde_json::from_value(op).map_err(|e| e.to_string())?);
-                    continue;
-                }
-                super::op::continuous::LOCK_POSITION => serde_json::json!({
-                    "static": "lock_position",
-                    "filter": { "race": races.first().copied().unwrap_or_default(), "face_up": true },
-                    "to": if x as u16 == super::op::position::ATTACK { "attack" } else { "defense" },
-                }),
+            let races: Vec<String> =
+                crate::effects::RACES.iter().enumerate().filter(|(i, _)| races >> i & 1 == 1).map(|(_, r)| r.to_string()).collect();
+            d.continuous.push(match kind {
+                continuous::CANNOT_ATTACK => Continuous::CannotAttack { who: controller(w) },
+                continuous::BOOST => Continuous::Boost { races, atk: x, def: y },
+                continuous::LOCK_POSITION => Continuous::LockPosition {
+                    race: races.into_iter().next().unwrap_or_default(),
+                    defense: x as u16 != position::ATTACK,
+                },
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
-            };
-            d.statics.push(serde_json::from_value(s).map_err(|e| e.to_string())?);
-        }
-        // Polymerization: the engine's Fusion choices are its targets.
-        if e.category & super::op::category::FUSION != 0 {
-            d.operation.push(serde_json::from_value(serde_json::json!({ "op": "fusion_summon" })).map_err(|e| e.to_string())?);
+            });
         }
         d.optional = e.optional;
         d.ask = e.prompt.clone();
         d.player_target = e.player_target;
-        d.script = Some(ScriptRef { effect: i as u16, category: e.category });
+        d.script = ScriptRef { effect: i as u16, category: e.category };
         out.push(d);
     }
     Ok(out)

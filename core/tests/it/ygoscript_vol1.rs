@@ -89,7 +89,7 @@ fn scripted_cards_load_as_shells() {
         let c = db.get(id).unwrap();
         assert_eq!(c.effects.len(), 1, "{}", c.name);
         let e = &c.effects[0];
-        assert!(e.script.is_some() && e.operation.is_empty() && e.choose.is_empty(), "{}", c.name);
+        assert_eq!(e.script.effect, 0, "{}", c.name);
         assert!(db.script(id).is_some());
     }
     assert!(db.get(KAGEMUSHA).unwrap().effects.is_empty());
@@ -237,7 +237,7 @@ fn trap_hole_is_for_normal_and_flip_summons() {
     let db = db();
     let e = &db.get(TRAP_HOLE).unwrap().effects[0];
     assert_eq!(e.trigger, duel_core::effects::Trigger::OpponentSummon);
-    assert!(e.condition.iter().any(|c| matches!(c, duel_core::effects::Condition::TriggerCard { filter } if filter.special_summoned == Some(false))));
+    assert_eq!(e.special_summon, Some(false));
 }
 
 /// `target(..., select = true)` on the equips: the pick is shown even with

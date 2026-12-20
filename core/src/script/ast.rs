@@ -12,6 +12,8 @@ pub struct CardDef {
     pub pos: Pos,
     /// `lists: { armed_dragon_lv5: special_summon };`
     pub lists: Vec<(String, String, Pos)>,
+    /// `materials: [flame_manipulator, masaki_the_legendary_swordsman];`
+    pub materials: Vec<(String, Pos)>,
     pub effects: Vec<EffectDef>,
 }
 

@@ -17,6 +17,7 @@ fn card(id: CardId) -> CardData {
         def: 1000,
         text: String::new(),
         effects: vec![],
+        unimplemented: false,
         set_code: "vol1".into(),
     }
 }
@@ -438,48 +439,4 @@ fn soul_of_the_duelist_opens_nine_cards_for_300() {
     for _ in 0..100 {
         assert_eq!(open_pack(set, &mut rng).unwrap().cards.len(), 9);
     }
-}
-
-/// Harpie Lady, and the cards always treated as it.
-const HARPIE_LADY: CardId = 76812113;
-const HARPIE_LADY_1: CardId = 91932350;
-const HARPIE_LADY_2: CardId = 27927359;
-const HARPIE_LADY_3: CardId = 54415063;
-const CYBER_HARPIE_LADY: CardId = 80316585;
-
-#[test]
-fn cards_treated_as_harpie_lady_share_its_copy_limit() {
-    let db = CardDb::load(DB_PATH).unwrap();
-    for id in [HARPIE_LADY_1, HARPIE_LADY_2, HARPIE_LADY_3, CYBER_HARPIE_LADY] {
-        assert_eq!(db.name_key(id), HARPIE_LADY, "{id} goes by Harpie Lady's name");
-    }
-    assert_eq!(db.name_key(HARPIE_LADY), HARPIE_LADY);
-
-    let mut s = SaveData::new(Mode::Story, 0, StartKind::Scratch, &db, None, 1);
-    for id in [HARPIE_LADY, HARPIE_LADY_1, HARPIE_LADY_2, HARPIE_LADY_3, CYBER_HARPIE_LADY] {
-        s.trunk.insert(id, 3);
-    }
-    s.add_to_deck(&db, HARPIE_LADY_1).unwrap();
-    s.add_to_deck(&db, HARPIE_LADY_2).unwrap();
-    s.add_to_deck(&db, HARPIE_LADY_3).unwrap();
-    assert_eq!(s.named_in_deck(&db, HARPIE_LADY), 3);
-    assert_eq!(s.add_to_deck(&db, HARPIE_LADY), Err(DeckError::TooManyCopies), "a 4th Harpie Lady");
-    assert_eq!(s.add_to_deck(&db, CYBER_HARPIE_LADY), Err(DeckError::TooManyCopies));
-    assert_eq!(s.add_to_deck(&db, HARPIE_LADY_1), Err(DeckError::TooManyCopies));
-}
-
-#[test]
-fn a_deck_over_the_limit_by_name_is_refused_and_trimmed() {
-    let db = CardDb::load(DB_PATH).unwrap();
-    let mut s = SaveData::new(Mode::Story, 0, StartKind::Scratch, &db, None, 1);
-    let filler: Vec<CardId> = db.ids_in_set("lob").into_iter().filter(|&id| db.name_key(id) != HARPIE_LADY && !db.get(id).unwrap().is_extra_deck()).take(36).collect();
-    s.deck = filler;
-    s.deck.extend([HARPIE_LADY, HARPIE_LADY_1, HARPIE_LADY_2, HARPIE_LADY_3]);
-    let problem = s.deck_problem(&db).expect("4 cards named Harpie Lady");
-    assert!(problem.contains("\"Harpie Lady\""), "{problem}");
-
-    s.trim_to_copy_limit(&db);
-    assert_eq!(s.named_in_deck(&db, HARPIE_LADY), 3);
-    assert_eq!(s.in_trunk(HARPIE_LADY_3), 1, "the last one back to the trunk");
-    assert!(s.deck_problem(&db).is_none() || !s.deck_problem(&db).unwrap().contains("Harpie"));
 }

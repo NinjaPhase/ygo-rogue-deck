@@ -234,9 +234,15 @@ pub struct CardData {
     pub def: i32,
     #[serde(default)]
     pub text: String,
-    /// Declarative effect scripts (parsed, not yet executed).
-    #[serde(default)]
+    /// Its effects, from its YGOScript (`CardDb::load_scripts`): none
+    /// without one.
+    #[serde(skip)]
     pub effects: Vec<EffectDecl>,
+    /// It has effects (or Fusion Materials) the game doesn't run yet: no
+    /// YGOScript for it (the database's `unimplemented` column, kept up to
+    /// date by `ygoc`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unimplemented: bool,
     /// The set the card was released in (e.g. `vol1`); packs draw from it.
     #[serde(default)]
     pub set_code: String,
@@ -252,6 +258,13 @@ impl CardData {
         self.subtypes.contains(&Subtype::Fusion)
     }
 
+    /// Whether the game needs a YGOScript for this card to play it as
+    /// printed: anything but a Normal Monster or a Token (a Fusion Monster
+    /// needs its materials).
+    pub fn needs_script(&self) -> bool {
+        !(self.is_token() || (self.is_monster() && self.subtypes.contains(&Subtype::Normal) && !self.is_extra_deck() && !self.subtypes.contains(&Subtype::Ritual)))
+    }
+
     /// A Token: it exists only on the field.
     pub fn is_token(&self) -> bool {
         self.subtypes.contains(&Subtype::Token)
@@ -260,10 +273,7 @@ impl CardData {
     /// Fusion, Ritual and Special-Summon-only monsters: revived only if
     /// properly summoned first (ygopro's STATUS_PROC_COMPLETE).
     pub fn needs_proper(&self) -> bool {
-        self.is_extra_deck()
-            || (self.is_monster()
-                && (self.subtypes.contains(&Subtype::Ritual)
-                    || self.effects.iter().any(|e| e.trigger == crate::effects::Trigger::SpecialOnly)))
+        self.is_extra_deck() || (self.is_monster() && self.subtypes.contains(&Subtype::Ritual))
     }
 
     /// Whether it can be Normal Summoned or Set (not a Special-Summon-only
@@ -273,7 +283,6 @@ impl CardData {
             && !self.is_extra_deck()
             && !self.is_token()
             && !self.subtypes.contains(&Subtype::Ritual)
-            && !self.effects.iter().any(|e| e.trigger == crate::effects::Trigger::SpecialOnly)
     }
 
     /// Whether a filter's name part `part` (an archetype: "Toon") picks this
@@ -497,16 +506,30 @@ impl CardDb {
         self.sets.iter().find(|s| s.code == code)
     }
 
-    /// Load every card from a SQLite card database (`assets/data/cards/cards.db`; schema
-    /// in `tools/cards/schema.sql`). `subtypes` and `effects` are JSON arrays.
+    /// Load every card from a SQLite card database (`assets/data/cards/cards.db`;
+    /// schema in `tools/cards/schema.sql`) with their effects: the compiled
+    /// YGOScript (`cards.dat`, `cards.idx`) beside it, if there is one.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, DuelError> {
+        let path = path.as_ref();
+        let mut db = Self::load_cards(path)?;
+        if let Some(dir) = path.parent() {
+            db.load_scripts_from(dir).map_err(DuelError::Scripts)?;
+        }
+        Ok(db)
+    }
+
+    /// The cards of a card database without their effects (the compiler
+    /// reads names from it). `subtypes` is a JSON array. The `effects`
+    /// column (the old JSON effects) is kept as data but not read: card
+    /// effects are YGOScript.
+    pub fn load_cards(path: impl AsRef<Path>) -> Result<Self, DuelError> {
         use rusqlite::{Connection, OpenFlags};
 
         let path = path.as_ref();
         // Opening a missing file read-only fails cleanly instead of creating it.
         let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let mut stmt = conn.prepare(
-            "SELECT id, name, kind, subtypes, attribute, race, level, atk, def, text, effects, set_code
+            "SELECT id, name, kind, subtypes, attribute, race, level, atk, def, text, unimplemented, set_code
              FROM cards",
         )?;
         let rows = stmt.query_map([], |r| {
@@ -521,13 +544,13 @@ impl CardDb {
                 r.get::<_, i32>(7)?,
                 r.get::<_, i32>(8)?,
                 r.get::<_, String>(9)?,
-                r.get::<_, String>(10)?,
+                r.get::<_, bool>(10)?,
                 r.get::<_, String>(11)?,
             ))
         })?;
         let mut cards = Vec::new();
         for row in rows {
-            let (id, name, kind, subtypes, attribute, race, level, atk, def, text, effects, set_code) = row?;
+            let (id, name, kind, subtypes, attribute, race, level, atk, def, text, unimplemented, set_code) = row?;
             cards.push(CardData {
                 id,
                 name,
@@ -539,7 +562,8 @@ impl CardDb {
                 atk,
                 def,
                 text,
-                effects: serde_json::from_str(&effects)?,
+                effects: Vec::new(),
+                unimplemented,
                 set_code,
             });
         }
@@ -606,14 +630,8 @@ impl CardDb {
     /// Lady"), else its own. Copies are limited per name, so these share
     /// Harpie Lady's limit.
     pub fn name_key(&self, id: CardId) -> CardId {
-        self.get(id)
-            .and_then(|c| {
-                c.effects.iter().flat_map(|e| e.statics.iter()).find_map(|s| match s {
-                    crate::effects::Static::TreatedAs { id } => Some(*id),
-                    _ => None,
-                })
-            })
-            .unwrap_or(id)
+        let _ = self;
+        id
     }
 
     /// The card named `name` (case and surrounding spaces ignored). Errors
@@ -635,8 +653,8 @@ impl CardDb {
     }
 
     /// Load compiled YGOScript (`cards.dat`, `cards.idx`): each scripted
-    /// card's effects become the script's, replacing its JSON ones. The
-    /// cards' stats stay this database's.
+    /// card's effects are the script's. The cards' stats stay this
+    /// database's.
     pub fn load_scripts(&mut self, dat: Vec<u8>, idx: Vec<u8>) -> Result<(), String> {
         use crate::script::{file::DatFile, load};
         let file = DatFile::read(dat, idx, crate::script::file::game_version())?;
@@ -647,6 +665,7 @@ impl CardDb {
                 return Err(format!("cards.dat has a script for card {code}, which isn't in the database"));
             };
             card.effects = load::shells(card, &script)?;
+            card.unimplemented = false;
             self.scripts.insert(code, std::sync::Arc::new(script));
         }
         Ok(())

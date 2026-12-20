@@ -198,7 +198,7 @@ fn solemn_judgment(cx: &Ctx, acts: &[&Action]) -> Choice {
     }
     let big = cx.t.n("solemn_monster_threat", 3800);
     let summoning = match cx.duel.prompt().kind {
-        PromptKind::Window { cause: WindowCause::Summoning(r) } => Some(r),
+        PromptKind::Window { cause: WindowCause::Summon(r) } => Some(r),
         _ => cx.duel.answering_summon(),
     };
     if let Some(r) = summoning
@@ -478,7 +478,7 @@ pub fn pick(cx: &Ctx, legal: &[Action]) -> Choice {
     }
     let good = cx.duel.pick_prompt().is_some_and(|(_, good)| good);
     let cards: Vec<CardRef> = legal.iter().filter_map(|a| if let Action::Pick { card } = a { Some(*card) } else { None }).collect();
-    if cards.iter().any(|r| r.loc == Location::Hand && r.player != cx.me && !cx.duel.hand_revealed(r.player)) {
+    if cards.iter().any(|r| r.loc == Location::Hand && r.player != cx.me && !cx.duel.players[r.player].hand_shown) {
         return None;
     }
     let value = |r: CardRef| -> i32 {
@@ -586,8 +586,7 @@ pub fn summon_or_set(cx: &Ctx, legal: &[Action]) -> Choice {
                     && !cx.t.never_summon.contains(&o)
                     && score(o) > mine
             });
-            // Mausoleum of the Emperor: or paying LP.
-            !beaten && (windbot::monster_summon_ok(cx, id) || windbot::lp_summon(cx, legal, i, false).is_some())
+            !beaten && windbot::monster_summon_ok(cx, id)
         };
         if ok && best.is_none_or(|(s, ..)| score(id) > s) {
             best = Some((score(id), i, id));
@@ -597,13 +596,11 @@ pub fn summon_or_set(cx: &Ctx, legal: &[Action]) -> Choice {
     let c = card(id)?;
     let set = set_it(id);
     let sac = |z: usize| cx.sacrifice(crate::action::tribute_ref(cx.me, z));
-    let a = windbot::lp_summon(cx, legal, i, set).or_else(|| windbot::lp_summon(cx, legal, i, !set)).or_else(|| {
-        if set {
-            windbot::summon_action(legal, i, true, &sac).or_else(|| windbot::summon_action(legal, i, false, &sac))
-        } else {
-            windbot::summon_action(legal, i, false, &sac).or_else(|| windbot::summon_action(legal, i, true, &sac))
-        }
-    })?;
+    let a = if set {
+        windbot::summon_action(legal, i, true, &sac).or_else(|| windbot::summon_action(legal, i, false, &sac))
+    } else {
+        windbot::summon_action(legal, i, false, &sac).or_else(|| windbot::summon_action(legal, i, true, &sac))
+    }?;
     let verb = if windbot::sets(&a) { "set" } else { "summon" };
     Some((a, format!("{verb} {} (summon score {score})", c.name)))
 }

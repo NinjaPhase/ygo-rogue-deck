@@ -3,7 +3,6 @@
 
 use std::sync::OnceLock;
 
-use duel_core::engine::PromptKind;
 use duel_core::rogue::*;
 use duel_core::state::STARTING_LP;
 use duel_core::*;
@@ -206,47 +205,6 @@ fn the_level_is_set_with_the_duelist() {
 
 // --- Level 2: amplified curses -------------------------------------------
 
-/// A Shadow Duel's config with `curses` at `level` (player 0 the cursed).
-fn cursed(curses: &[&str], sigils: &[&str], level: u8) -> (DuelConfig, [Vec<CardId>; 2]) {
-    let data = data();
-    let mut run = run_at(&data, 2, level, sigils);
-    run.curses = ids(curses);
-    run.curse_seed = 42;
-    let mut cfg = DuelConfig {
-        seed: 1,
-        first_player: 0,
-        boosts: [run.boosts(&data), Vec::new()],
-        sigils: [run.duel_sigils(&data), Vec::new()],
-        starting_lp: Some([STARTING_LP, 4500]),
-        ..Default::default()
-    };
-    let mut decks = [vec![SILVER_FANG; 40], vec![CELTIC; 40]];
-    apply_curses(&run, &data, &db(), 0, &mut cfg, &mut decks);
-    (cfg, decks)
-}
-
-#[test]
-fn level_2_amplifies_the_curses() {
-    let (cfg, _) = cursed(&["frailty", "brittle"], &[], 0);
-    assert_eq!(cfg.boosts[0].iter().map(|b| (b.atk, b.def)).collect::<Vec<_>>(), [(-200, 0), (-100, -200)]);
-    let (cfg, _) = cursed(&["frailty", "brittle"], &[], 2);
-    assert_eq!(cfg.boosts[0].iter().map(|b| (b.atk, b.def)).collect::<Vec<_>>(), [(-400, 0), (-200, -400)]);
-    let (cfg, _) = cursed(&["enemy_power"], &[], 2);
-    assert_eq!(cfg.boosts[1][0].atk, 400);
-    let (cfg, decks) = cursed(&["drain", "short_handed", "hand_limiter", "junk"], &[], 2);
-    assert_eq!(cfg.starting_lp.unwrap()[0], STARTING_LP - 2000);
-    assert_eq!(cfg.opening_hand[0], Some(duel_core::state::OPENING_HAND - 3));
-    assert_eq!(cfg.hand_limit[0], Some(duel_core::state::HAND_LIMIT - 3));
-    assert_eq!(decks[0].len(), 50);
-    // Withering Soul's floor drops to 1000.
-    let data = data();
-    let mut run = run_at(&data, 2, 2, &[]);
-    run.curses = ids(&["drain", "drain"]);
-    let mut cfg = DuelConfig { starting_lp: Some([3000, 4500]), ..Default::default() };
-    apply_curses(&run, &data, &db(), 0, &mut cfg, &mut [Vec::new(), Vec::new()]);
-    assert_eq!(cfg.starting_lp.unwrap()[0], 1000);
-}
-
 #[test]
 fn level_2_curse_texts_and_uniqueness() {
     let data = data();
@@ -255,55 +213,6 @@ fn level_2_curse_texts_and_uniqueness() {
     assert!(tax.at(2).text.contains("500"));
     assert!(!data.curse("no_recovery").unwrap().at(0).unique);
     assert!(data.curse("no_recovery").unwrap().at(2).unique);
-}
-
-#[test]
-fn amplified_relic_seal_seals_every_sigil() {
-    let (cfg, _) = cursed(&["relic_seal"], &["dragon_crest", "warrior_blade", "beast_fang"], 0);
-    assert!(!cfg.boosts[0].is_empty(), "half stay");
-    let (cfg, _) = cursed(&["relic_seal"], &["dragon_crest", "warrior_blade", "beast_fang"], 2);
-    assert!(cfg.boosts[0].is_empty() && cfg.sigils[0].is_empty());
-}
-
-/// Play on, passing every window, until `turn`'s Main Phase 1.
-fn play_to_main1(d: &mut Duel, turn: u32) {
-    for _ in 0..5000 {
-        if d.result.is_some() || (d.turn == turn && d.phase == Phase::Main1 && d.prompt().kind == PromptKind::Idle) {
-            return;
-        }
-        let legal = d.legal_actions();
-        let a = if d.prompt().kind == PromptKind::Idle && legal.contains(&Action::NextPhase) {
-            Action::NextPhase
-        } else if let Some(p) = legal.iter().find(|a| matches!(a, Action::Pick { .. })) {
-            p.clone()
-        } else if legal.contains(&Action::Pass) {
-            Action::Pass
-        } else {
-            legal[0].clone()
-        };
-        d.apply(a).unwrap();
-    }
-    panic!("never reached turn {turn}");
-}
-
-#[test]
-fn amplified_miller_mills_half_the_deck() {
-    let (cfg, decks) = cursed(&["miller"], &[], 2);
-    let (mut d, _) = Duel::new(db(), decks, cfg).unwrap();
-    play_to_main1(&mut d, 1);
-    let (grave, deck) = (d.players[0].graveyard.len(), d.players[0].deck.len());
-    assert_eq!(grave, (grave + deck) / 2, "half of {} milled", grave + deck);
-    assert!(grave > 10);
-}
-
-#[test]
-fn amplified_no_specials_stops_only_you() {
-    let (cfg, _) = cursed(&["no_specials"], &[], 2);
-    let json = serde_json::to_string(&cfg.sigils[0].last().unwrap().effects).unwrap();
-    assert!(json.contains("\"controller\":\"you\""), "{json}");
-    let (cfg, _) = cursed(&["no_specials"], &[], 0);
-    let json = serde_json::to_string(&cfg.sigils[0].last().unwrap().effects).unwrap();
-    assert!(json.contains("\"controller\":\"any\""), "{json}");
 }
 
 // --- Level 5 -------------------------------------------------------------
@@ -329,21 +238,6 @@ fn level_5_opponents_get_their_types_sigil() {
     assert_eq!(opponent_sigil(&db, &data, &empty).unwrap().id, "demonic_sword");
     let b = opponent_boost(s);
     assert_eq!((b.races.clone(), b.atk, b.def), (vec!["dragon".to_string()], s.atk, 0), "ATK only");
-}
-
-#[test]
-fn level_5_boosts_the_opponents_side() {
-    let data = data();
-    let db = db();
-    let mut cfg = DuelConfig::default();
-    apply_challenge(&run_at(&data, 0, 4, &[]), &data, &db, 0, &mut cfg);
-    assert!(cfg.boosts[1].is_empty());
-    let run = run_at(&data, 0, 5, &[]);
-    apply_challenge(&run, &data, &db, 0, &mut cfg);
-    let expected = opponent_sigil(&db, &data, run.foe(&data).1).unwrap();
-    assert_eq!(cfg.boosts[1].len(), 1);
-    assert_eq!(cfg.boosts[1][0].atk, expected.atk);
-    assert!(cfg.boosts[0].is_empty());
 }
 
 // --- Level 6 -------------------------------------------------------------

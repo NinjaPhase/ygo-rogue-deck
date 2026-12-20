@@ -1,6 +1,6 @@
 // OCG Vol.2 (1999): the 10 cards with effects. The other 30 are Normal
-// Monsters and Fusion Monsters: no script, their stats (and Fusion
-// Materials) are in cards.db.
+// Monsters: no script, their stats are in cards.db. Its Fusion Monsters
+// name their Fusion Materials (at the end).
 
 // Equip Spells: +300 ATK/DEF to one Type.
 
@@ -99,4 +99,14 @@ card de_spell {
             destroy(all(spell, $target.1))
         ];
     }
+}
+
+// Fusion Monsters: their Fusion Materials (Polymerization uses them).
+
+card karbonala_warrior {
+    materials: [m_warrior_1, m_warrior_2];
+}
+
+card dragoness_the_wicked_knight {
+    materials: [armaill, one_eyed_shield_dragon];
 }

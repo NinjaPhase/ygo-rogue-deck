@@ -1,6 +1,5 @@
 //! Readable actions and events (card names instead of ids).
 
-use std::collections::HashMap;
 
 use serde_json::{Map, Value};
 
@@ -22,7 +21,6 @@ fn loc_word(loc: Location) -> &'static str {
         Location::FieldZone => "field zone",
         Location::Banished => "banished",
         Location::Extra => "extra",
-        Location::Sigil => "sigil",
     }
 }
 
@@ -35,22 +33,14 @@ pub fn describe_ref(duel: &Duel, r: CardRef) -> String {
     }
 }
 
+/// [`describe_action`] for each of `actions`.
+pub fn describe_actions<'a>(duel: &Duel, actions: impl IntoIterator<Item = &'a Action>) -> Vec<String> {
+    actions.into_iter().map(|a| describe_action(duel, a)).collect()
+}
+
 /// An action as the prompted player would do it, e.g.
 /// `activate Dark Hole (p0 hand 1)`.
 pub fn describe_action(duel: &Duel, a: &Action) -> String {
-    describe_with(duel, a, &mut None)
-}
-
-/// [`describe_action`] for each of `actions`. The declaration labels are
-/// listed once for all of them: a card name to declare (Great Phantom
-/// Thief) has thousands, and listing them per action took seconds.
-pub fn describe_actions<'a>(duel: &Duel, actions: impl IntoIterator<Item = &'a Action>) -> Vec<String> {
-    let mut labels = None;
-    actions.into_iter().map(|a| describe_with(duel, a, &mut labels)).collect()
-}
-
-/// `labels`: the declaration labels by value, filled on first need.
-fn describe_with(duel: &Duel, a: &Action, labels: &mut Option<HashMap<u32, String>>) -> String {
     let p = duel.prompt().player;
     let hand = |i: usize| {
         duel.players[p].hand.get(i).map(|&id| name(duel, id)).unwrap_or_else(|| format!("hand {i}"))
@@ -67,14 +57,9 @@ fn describe_with(duel: &Duel, a: &Action, labels: &mut Option<HashMap<u32, Strin
     match a {
         Action::NextPhase => "next phase".into(),
         Action::ToEndPhase => "to End Phase".into(),
-        Action::BattleAgain => "battle again".into(),
         Action::EndTurn => "end turn".into(),
         Action::NormalSummon { hand_idx, tributes: t } => format!("summon {}{}", hand(*hand_idx), tributes(t)),
         Action::SetMonster { hand_idx, tributes: t } => format!("set {}{}", hand(*hand_idx), tributes(t)),
-        Action::SummonDefense { hand_idx, tributes: t } => format!("summon in defense {}{}", hand(*hand_idx), tributes(t)),
-        Action::LpSummon { hand_idx, set } => {
-            format!("{} {} paying LP", if *set { "set" } else { "summon" }, hand(*hand_idx))
-        }
         Action::FlipSummon { zone: z } => format!("flip summon {}", zone(*z)),
         Action::ChangePosition { zone: z } => format!("change position {}", zone(*z)),
         Action::SetSpellTrap { hand_idx } => format!("set spell/trap {}", hand(*hand_idx)),
@@ -95,15 +80,8 @@ fn describe_with(duel: &Duel, a: &Action, labels: &mut Option<HashMap<u32, Strin
             format!("attack {} -> {to}", zone(*attacker))
         }
         Action::Pass => "pass".into(),
-        Action::CallCoin { heads } => format!("call {}", if *heads { "heads" } else { "tails" }),
-        Action::Retry { again } => if *again { "toss again" } else { "keep the toss" }.into(),
-        Action::ChooseToss { face } => format!("choose {face}"),
         Action::ChoosePlayer { opponent } => (if *opponent { "choose the opponent" } else { "choose themself" }).to_string(),
         Action::ChoosePosition { defense } => format!("summon in {} Position", if *defense { "Defense" } else { "Attack" }),
-        Action::Declare { value } => {
-            let labels = labels.get_or_insert_with(|| duel.declare_options().into_iter().collect());
-            format!("declare {}", labels.get(value).cloned().unwrap_or_else(|| value.to_string()))
-        }
         Action::Pick { card } => format!("pick {}", describe_ref(duel, *card)),
     }
 }
@@ -178,32 +156,21 @@ pub fn describe_prompt(duel: &Duel) -> String {
         PromptKind::Idle => "Idle".into(),
         PromptKind::Window { cause } => {
             let why = match cause {
-                WindowCause::Summoning(r) => format!("summoning {}", describe_ref(duel, r)),
                 WindowCause::Summon(r) => format!("summoned {}", describe_ref(duel, r)),
                 WindowCause::Attack { attacker, target } => format!("attack {}", attack(attacker, target)),
                 WindowCause::DamageCalc { attacker, target } => format!("damage calculation {}", attack(attacker, target)),
                 WindowCause::Phase(p) => format!("{} Phase", p.label()),
                 WindowCause::Chain => "chain".into(),
-                WindowCause::Event(h) => format!("{:?} p{} x{}", h.kind, h.player, h.count),
             };
             format!("Window ({why})")
         }
         PromptKind::ChooseTargets { source } => format!("ChooseTargets {}", describe_ref(duel, source)),
-        PromptKind::CallCoin { card } => format!("CallCoin {}", name(duel, card)),
-        PromptKind::Declare { card, index } => format!("Declare {} #{index}", name(duel, card)),
         PromptKind::Pick { .. } if duel.hand_limit_discard().is_some() => "Discard for the hand size limit".to_string(),
         PromptKind::Pick { card } => format!("Pick for {}", name(duel, card)),
-        PromptKind::Retry { card } => format!("Retry the toss for {}", name(duel, card)),
         PromptKind::ChoosePlayer { card } => format!("Choose a player for {}", name(duel, card)),
         PromptKind::ChoosePosition { card, monster } => format!("Choose the position of {} for {}", name(duel, monster), name(duel, card)),
-        PromptKind::ChooseToss { card, die } => {
-            format!("Choose the {} for {}", if die { "roll" } else { "toss" }, name(duel, card))
-        }
         PromptKind::Replay { attacker } => {
             format!("Replay {}", describe_ref(duel, CardRef::monster(duel.turn_player, attacker)))
-        }
-        PromptKind::AttackTarget { attacker } => {
-            format!("AttackTarget for {}", describe_ref(duel, CardRef::monster(duel.turn_player, attacker)))
         }
     }
 }

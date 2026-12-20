@@ -454,44 +454,6 @@ fn resolve(duel: &Duel, kind: &str, args: &[Value]) -> Result<Action, String> {
         }
         "pass" => found(&|a| *a == Action::Pass),
         "next_phase" => found(&|a| *a == Action::NextPhase),
-        "battle_again" => found(&|a| *a == Action::BattleAgain),
-        "call" => {
-            let heads = match arg(0) {
-                Value::Boolean(b) => b,
-                v => str_arg(&v, "call")?.eq_ignore_ascii_case("heads"),
-            };
-            found(&|a| *a == Action::CallCoin { heads })
-        }
-        "choose_toss" => {
-            let face = match arg(0) {
-                Value::Boolean(b) => b as u8,
-                Value::Integer(n) => n as u8,
-                Value::String(_) => str_arg(&arg(0), "choose_toss")?.eq_ignore_ascii_case("heads") as u8,
-                _ => 1,
-            };
-            found(&|a| *a == Action::ChooseToss { face })
-        }
-        "retry" => {
-            let again = match arg(0) {
-                Value::Boolean(b) => b,
-                _ => true,
-            };
-            found(&|a| *a == Action::Retry { again })
-        }
-        "declare" => {
-            let value = match arg(0) {
-                Value::String(_) => {
-                    let label = str_arg(&arg(0), "declare")?;
-                    duel.declare_options()
-                        .into_iter()
-                        .find(|(_, l)| l.eq_ignore_ascii_case(&label))
-                        .map(|(v, _)| v)
-                        .ok_or_else(|| format!("nothing to declare is called {label:?}"))?
-                }
-                v => int(&v, "declare")? as u32,
-            };
-            found(&|a| *a == Action::Declare { value })
-        }
         "pick" => {
             let card = ref_arg(&arg(0))?;
             found(&|a| *a == Action::Pick { card })
@@ -640,8 +602,8 @@ fn execute(run: &RefCell<Run<'_>>, chunk: &str, src: &str) -> Result<(), (Option
 
         // Single actions: summon("X"), activate("X", {targets}), attack(0, 1), ...
         for kind in [
-            "summon", "set", "set_spell", "activate", "attack", "flip", "change_position", "pass", "next_phase", "battle_again", "call",
-            "declare", "pick", "choose", "act", "retry",
+            "summon", "set", "set_spell", "activate", "attack", "flip", "change_position", "pass", "next_phase", "pick", "choose",
+            "act",
         ] {
             g.set(
                 kind,

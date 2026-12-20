@@ -10,8 +10,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::card::{CardData, CardDb, CardId, CardKind, Subtype};
-use crate::effects::{EffectDecl, Trigger};
-use crate::engine::StartOp;
 
 use super::sigil::{BoostPer, SigilDef, race_label};
 
@@ -302,7 +300,6 @@ fn low_summon(c: &CardData) -> bool {
     summonable(c)
         && (1..=4).contains(&c.level)
         && !c.text.contains("Cannot be Special Summoned")
-        && !c.effects.iter().any(|e| e.trigger == Trigger::NoSpecial)
 }
 
 fn revivable(c: &CardData) -> bool {
@@ -334,30 +331,11 @@ fn archetype_parts(db: &CardDb) -> Vec<String> {
     {
         return parts.clone();
     }
-    fn walk(v: &Value, out: &mut Vec<String>) {
-        match v {
-            Value::Object(m) => {
-                for (k, x) in m {
-                    if let ("name_contains" | "name_has", Value::String(s)) = (k.as_str(), x) {
-                        out.push(s.trim().to_string());
-                    }
-                    walk(x, out);
-                }
-            }
-            Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
-            _ => {}
-        }
-    }
     let mut out = Vec::new();
     for &id in &ids {
         let Some(c) = db.get(id) else { continue };
         // Every other piece of the text between quotes is a quoted name.
         out.extend(c.text.split('"').skip(1).step_by(2).map(|s| s.trim().to_string()));
-        if !c.effects.is_empty()
-            && let Ok(v) = serde_json::to_value(&c.effects)
-        {
-            walk(&v, &mut out);
-        }
     }
     out.retain(|s| s.chars().filter(|c| c.is_alphanumeric()).count() >= 3);
     out.sort();
@@ -750,11 +728,15 @@ fn build_cards(key: &str, rng: &mut impl Rng, sigil: &mut SigilDef) {
     sigil.effect_text = Some(text);
 }
 
-/// Effects written as sigil data (the same JSON as the sigil files).
-fn decls(v: Value) -> Vec<EffectDecl> {
-    serde_json::from_value(v).expect("Pure Chaos's effects are valid")
+/// Effects written as sigil data (the same JSON as the sigil files: kept,
+/// not run).
+fn decls(v: Value) -> Vec<Value> {
+    match v {
+        Value::Array(a) => a,
+        v => vec![v],
+    }
 }
 
-fn start(v: Value) -> StartOp {
-    serde_json::from_value(v).expect("Pure Chaos's start op is valid")
+fn start(v: Value) -> Value {
+    v
 }

@@ -1,12 +1,10 @@
 //! The YGOScript VM: runs a scripted effect's bytecode (`crate::script`).
 //!
-//! A stack machine. Its actions hand over to the engine's own operations
-//! (destroy, equip, damage, recover), so negation, protection and the rest
-//! apply as they do to any effect. Activation targets are found by running
-//! the activation code as a *plan*: each `target` is a choice point, and the
-//! choices become `Action::Activate { targets }` as for any effect. A
-//! `select` the player must make while the effect resolves stops the VM
-//! (`Duel::vm_suspended`) until the pick is made, as `Operation::Pick` does.
+//! A stack machine; every card effect runs here. Activation targets are
+//! found by running the activation code as a *plan*: each `target` is a
+//! choice point, and the choices become `Action::Activate { targets }`. A
+//! `select`, a position or a player the player must choose while the effect
+//! resolves stops the VM (`Duel::vm_suspended`) until they answer.
 
 use std::sync::Arc;
 
@@ -84,14 +82,10 @@ fn slot_set(slots: &mut Vec<(u16, Vec<CardRef>)>, n: u16, v: Vec<CardRef>) {
     slots.push((n, v));
 }
 
-fn vm_op(v: serde_json::Value) -> Operation {
-    serde_json::from_value(v).expect("a valid operation")
-}
-
 impl Duel {
     /// The script of the card at `source`, and the effect `eff` runs.
     fn script_of(&self, eff: &EffectDecl, id: CardId) -> Option<(Arc<CardScript>, usize)> {
-        let sr = eff.script?;
+        let sr = eff.script;
         let s = self.db.script_arc(id)?;
         (usize::from(sr.effect) < s.effects.len()).then_some((s, sr.effect as usize))
     }
@@ -128,7 +122,7 @@ impl Duel {
         }
     }
 
-    fn vm_is(&self, r: CardRef, test: u16, env: &Env) -> bool {
+    fn vm_is(&self, r: CardRef, test: u16, _env: &Env) -> bool {
         let data = self.card_at(r).and_then(|id| self.card(id));
         let face_up = match self.field_card(r) {
             Some(f) => f.position.is_face_up(),
@@ -140,7 +134,10 @@ impl Duel {
             2 => data.is_some_and(|c| c.is_monster()),
             3 => data.is_some_and(|c| c.kind == CardKind::Spell),
             4 => data.is_some_and(|c| c.kind == CardKind::Trap),
-            5 => self.matches(&CardFilter { summonable: true, ..Default::default() }, env.me, r, env.this),
+            5 => data.is_some_and(|c| {
+                // A Fusion Monster only if it was properly summoned first.
+                c.is_monster() && !c.is_token() && (!c.needs_proper() || self.players[r.player].grave_proper.contains(&c.id) && r.loc == Location::Grave)
+            }),
             6 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_attack()),
             7 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.position.is_attack()),
             _ => false,
@@ -326,32 +323,11 @@ impl Duel {
         s.effects[i].conditions.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false))
     }
 
-    /// Who the targets of a scripted effect can be (the shields that keep
-    /// cards from being targeted, as for any effect).
-    fn script_targetable(&self, me: PlayerId, source: CardRef, cands: Vec<CardRef>) -> Vec<CardRef> {
-        let spell_trap_source = source.loc != Location::Sigil
-            && self.card_at(source).and_then(|id| self.card(id)).is_some_and(|c| c.kind != CardKind::Monster);
-        let shields: Vec<(PlayerId, CardRef, CardFilter)> = self
-            .statics()
-            .into_iter()
-            .filter_map(|(owner, src, s)| match s {
-                Static::NoTarget { filter, by, spell_trap } if players_for(by, owner).contains(&me) && (!spell_trap || spell_trap_source) => {
-                    Some((owner, src, *filter))
-                }
-                _ => None,
-            })
-            .collect();
-        let monster_source = self.card_at(source).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster());
-        let ignore = self.card_at(source).is_some_and(|id| self.ignores_grave_lock(id));
-        cands
-            .into_iter()
-            // A Spell or Trap doesn't target itself (De-Spell); a monster
-            // can (Man-Eater Bug).
-            .filter(|&c| !spell_trap_source || c != source)
-            .filter(|&c| !shields.iter().any(|(owner, src, f)| self.matches(f, *owner, c, Some(*src))))
-            .filter(|&c| !monster_source || !self.shielded(c))
-            .filter(|&c| !self.grave_locked(c, ignore))
-            .collect()
+    /// Who the targets of a scripted effect can be: a Spell or Trap doesn't
+    /// target itself (De-Spell); a monster can (Man-Eater Bug).
+    fn script_targetable(&self, source: CardRef, cands: Vec<CardRef>) -> Vec<CardRef> {
+        let spell_trap_source = self.card_at(source).and_then(|id| self.card(id)).is_some_and(|c| c.kind != CardKind::Monster);
+        cands.into_iter().filter(|&c| !spell_trap_source || c != source).collect()
     }
 
     /// Run the activation code with `picks` as its targets, actions left
@@ -392,7 +368,7 @@ impl Duel {
                                 used = end;
                                 continue;
                             }
-                            let cands = self.script_targetable(env.me, source, cands);
+                            let cands = self.script_targetable(source, cands);
                             if picks.len() <= used && count > 0 || picks.len() < used + count {
                                 return if cands.len() < min { Plan::Fail } else { Plan::Choice(cands, min, count) };
                             }
@@ -494,8 +470,13 @@ impl Duel {
                     let flags = ins.args[1].int() as u16;
                     let select = flags & crate::script::op::TARGET_SELECT != 0;
                     let (min, max) = if flags & crate::script::op::TARGET_UP_TO != 0 { (1, Some(last)) } else { (last, None) };
-                    let c = serde_json::json!({ "name": format!("target{}", ins.args[0].int()), "filter": {}, "min": min, "max": max, "select": select });
-                    out.push(serde_json::from_value(c).expect("a valid choice"));
+                    out.push(Choice {
+                        name: format!("target{}", ins.args[0].int()),
+                        min: min as usize,
+                        max: max.map(|m| m as usize),
+                        prompt: String::new(),
+                        select,
+                    });
                 }
                 _ => {}
             }
@@ -503,46 +484,34 @@ impl Duel {
         out
     }
 
+
     /// Resolve a scripted link: fill its target slots from the cards
     /// chosen (those still there), then run its resolution. `false`: it
-    /// stopped for a pick.
-    pub(super) fn script_resolve(
-        &mut self,
-        link: &Link,
-        eff: &EffectDecl,
-        targets: &[(CardRef, CardId)],
-        ctx: &mut Ctx,
-        ev: &mut Vec<Event>,
-    ) -> bool {
-        let Some((s, i)) = self.script_of(eff, link.card) else {
-            return self.run_link(link, eff, &[], ctx, ev);
-        };
+    /// stopped for the player's answer.
+    pub(super) fn script_resolve(&mut self, link: &Link, eff: &EffectDecl, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
+        let Some((s, i)) = self.script_of(eff, link.card) else { return true };
         let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None };
-        let picks: Vec<CardRef> = targets.iter().map(|(r, _)| *r).collect();
+        let picks: Vec<CardRef> = link.targets.iter().map(|(r, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
             _ => VmState::default(),
         };
         // Slot 0: every pick as made (Polymerization's Fusion Monster and
         // materials, which come from the engine, not a `target`).
-        slot_set(&mut st.targets, 0, picks.clone());
+        slot_set(&mut st.targets, 0, picks);
         for (_, cards) in &mut st.targets {
-            cards.retain(|r| targets.iter().any(|(t, id)| t == r && self.card_at(*r) == Some(*id)));
+            cards.retain(|r| link.targets.iter().any(|(t, id)| t == r && self.card_at(*r) == Some(*id)));
         }
         st.stack.clear();
         st.pc = s.effects[i].resolution as usize;
         self.script_run(link, eff, st, ctx, ev)
     }
 
-    /// Carry on with a scripted link stopped for a pick.
-    pub(super) fn script_resume(&mut self, link: &Link, eff: &EffectDecl, st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
-        self.script_run(link, eff, st, ctx, ev)
-    }
-
-    fn script_run(&mut self, link: &Link, eff: &EffectDecl, mut st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
-        let Some((s, _)) = self.script_of(eff, link.card) else {
-            return self.run_link(link, eff, &[], ctx, ev);
-        };
+    /// Run a link's code from where `st` is. `false`: it stopped for the
+    /// player's answer (the link goes back on the chain, its VM in
+    /// `vm_suspended`).
+    pub(super) fn script_run(&mut self, link: &Link, eff: &EffectDecl, mut st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
+        let Some((s, _)) = self.script_of(eff, link.card) else { return true };
         let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None };
         let before = self.effect_player.replace(link.player);
         loop {
@@ -570,17 +539,42 @@ impl Duel {
             }
         }
         self.effect_player = before;
-        self.run_link(link, eff, &[], ctx, ev)
+        true
     }
 
-    /// Run `op` on `cards` (as the effect's chosen cards).
-    fn vm_delegate(&mut self, op: Operation, cards: Vec<CardRef>, ctx: &mut Ctx, ev: &mut Vec<Event>) {
-        let saved = std::mem::replace(&mut ctx.chosen, vec![("vm".into(), cards)]);
-        self.run_ops(&[op], ctx, ev);
-        ctx.chosen = saved;
+    /// Special Summon the card at `r` to `p`'s field in `position`: the
+    /// zone, if it was.
+    fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, ev: &mut Vec<Event>) -> Option<usize> {
+        self.players[p].free_monster_zone()?;
+        let (card, proper) = self.take(r, ev)?;
+        let zone = self.place_monster(p, card, position).expect("a free zone");
+        if let Some(m) = self.players[p].monsters[zone].as_mut() {
+            m.special = true;
+            m.proper = proper || fusion;
+        }
+        if fusion {
+            ev.push(Event::FusionSummon { player: p, card, zone });
+        } else {
+            ev.push(Event::SpecialSummon { player: p, card, zone });
+        }
+        self.spawned.push(Todo::SummonDone { r: CardRef::monster(p, zone), card, kind: SummonKind::Special });
+        Some(zone)
     }
 
-    /// Carry out an action. `false`: it waits for the player to pick.
+    /// Turn the face-down monster at `r` face-up in `position`; its FLIP
+    /// effect starts.
+    fn vm_flip(&mut self, r: CardRef, position: Position, ev: &mut Vec<Event>) {
+        let Some(m) = self.field_card_mut(r).filter(|m| !m.position.is_face_up()) else { return };
+        m.position = position;
+        let card = m.card;
+        ev.push(Event::Flip { player: r.player, zone: r.idx, card });
+        if position.is_attack() {
+            ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position });
+        }
+        self.spawn_trigger(r, card, Trigger::Flip, None);
+    }
+
+    /// Carry out an action. `false`: it waits for the player's answer.
     fn vm_action(&mut self, code: &[u8], i: Instr, st: &mut VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let mut pos = i.at;
         let _ = decode(code, &mut pos);
@@ -594,30 +588,27 @@ impl Duel {
             Some(Value::Int(n)) => n,
             _ => 0,
         };
-        let chosen = serde_json::json!({ "select": "chosen", "name": "vm" });
+        let me = ctx.me;
         match i.op {
             Op::Select => {
                 let count = int(pop()).max(0) as usize;
                 let cands = cards(pop());
-                let have: Vec<CardRef> = ctx.chosen.iter().filter(|(n, _)| n == "vm").flat_map(|(_, v)| v.iter().copied()).collect();
                 let picked = if cands.len() <= count {
                     cands
-                } else if have.len() >= count {
-                    have
+                } else if ctx.picked.len() >= count {
+                    std::mem::take(&mut ctx.picked)
                 } else {
                     // The player's choice (Fissure: a tie for the lowest ATK).
-                    let options: Vec<CardRef> = cands.iter().copied().filter(|c| !have.contains(c)).collect();
-                    let left = count - have.len();
+                    let options: Vec<CardRef> = cands.iter().copied().filter(|c| !ctx.picked.contains(c)).collect();
+                    let left = count - ctx.picked.len();
                     self.picking = Some(Picking {
-                        player: ctx.me,
+                        player: me,
                         card: ctx.card,
-                        name: "vm".into(),
                         prompt: "Choose a card".into(),
-                        good: options.iter().all(|r| r.player == ctx.me),
+                        good: options.iter().all(|r| r.player == me),
                         min: left,
                         max: left,
                         options,
-                        up_to: false,
                         hand_limit: false,
                         picked: Vec::new(),
                     });
@@ -626,17 +617,20 @@ impl Duel {
                     st.pc = i.at;
                     return false;
                 };
-                ctx.chosen.retain(|(n, _)| n != "vm");
                 st.stack.push(Value::Cards(picked));
             }
-            Op::Destroy | Op::SendToGraveyard => {
-                let what = cards(pop());
-                let ids: Vec<Option<CardId>> = what.iter().map(|&r| self.card_at(r)).collect();
-                let op = if i.op == Op::Destroy { "destroy" } else { "send_to_grave" };
-                self.vm_delegate(vm_op(serde_json::json!({ "op": op, "what": chosen })), what.clone(), ctx, ev);
-                // The cards it moved.
-                let gone: Vec<CardRef> = what.into_iter().zip(ids).filter(|(r, id)| id.is_some() && self.card_at(*r) != *id).map(|(r, _)| r).collect();
-                st.stack.push(Value::Cards(gone));
+            Op::Destroy => {
+                let done = cards(pop()).into_iter().filter(|&r| is_field(r.loc) && self.destroy(r, false, ev)).collect();
+                st.stack.push(Value::Cards(done));
+            }
+            Op::SendToGraveyard => {
+                let mut done = Vec::new();
+                for (r, card, proper) in self.take_all(&cards(pop()), ev) {
+                    self.put_in_grave(r.player, card, proper);
+                    ev.push(if r.loc == Location::Hand { Event::Discard { player: r.player, card } } else { Event::SentToGrave { player: r.player, card } });
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
             }
             Op::SpecialSummon => {
                 let what = cards(pop());
@@ -645,9 +639,9 @@ impl Duel {
                 if position == crate::script::op::position::CHOOSE
                     && let Some(&next) = what.get(ctx.positions.len())
                     && let Some(monster) = self.card_at(next)
-                    && self.players[ctx.me].free_monster_zone().is_some()
+                    && self.players[me].free_monster_zone().is_some()
                 {
-                    self.choosing_position = Some((ctx.me, ctx.card, monster));
+                    self.choosing_position = Some((me, ctx.card, monster));
                     st.stack.push(Value::Cards(what));
                     st.pc = i.at;
                     return false;
@@ -669,92 +663,136 @@ impl Duel {
                 each.sort_by_key(|(r, _)| std::cmp::Reverse(r.idx));
                 let mut done = Vec::new();
                 for (r, defense) in each {
-                    let Some(id) = self.card_at(r) else { continue };
-                    let op = serde_json::json!({ "op": "special_summon", "what": chosen, "position": if defense { "defense" } else { "attack" } });
-                    self.vm_delegate(vm_op(op), vec![r], ctx, ev);
-                    if self.card_at(r) != Some(id) {
-                        done.push(r);
+                    let position = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                    if let Some(zone) = self.vm_special_summon(me, r, position, false, ev) {
+                        done.push(CardRef::monster(me, zone));
                     }
                 }
                 st.stack.push(Value::Cards(done));
             }
             Op::Flip => {
                 let what = cards(pop());
-                self.vm_delegate(vm_op(serde_json::json!({ "op": "flip", "what": chosen })), what.clone(), ctx, ev);
+                for &r in &what {
+                    self.vm_flip(r, Position::FaceUpDefense, ev);
+                }
                 let done: Vec<CardRef> = what.into_iter().filter(|&r| self.field_card(r).is_some_and(|f| f.position.is_face_up())).collect();
                 st.stack.push(Value::Cards(done));
             }
-            // The effect's targets as picked: the Fusion Monster, then its
-            // materials (slot 0, see `script_resolve`).
             // Ask the user for a player (they answer with
             // `Action::ChoosePlayer`, which resumes here).
             Op::ChoosePlayer => {
                 if ctx.players_chosen.is_empty() {
-                    self.choosing_player = Some((ctx.me, ctx.card));
+                    self.choosing_player = Some((me, ctx.card));
                     st.pc = i.at;
                     return false;
                 }
                 let p = ctx.players_chosen.remove(0);
                 st.stack.push(Value::Players(vec![p]));
             }
+            // The effect's targets as picked: the Fusion Monster, then its
+            // materials (slot 0, see `script_resolve`). Nothing if any is
+            // gone.
             Op::FusionSummon => {
-                let picks = st.targets.iter().find(|(n, _)| *n == 0).map(|(_, c)| c.clone()).unwrap_or_default();
-                self.vm_delegate(vm_op(serde_json::json!({ "op": "fusion_summon" })), picks, ctx, ev);
+                let picks = slot_get(&st.targets, 0);
+                let Some((&fusion, materials)) = picks.split_first() else { return true };
+                let want = self.db.script(self.card_at(fusion).unwrap_or_default()).map(|s| s.materials.len()).unwrap_or(0);
+                if fusion.loc != Location::Extra || materials.len() != want || want == 0 {
+                    return true;
+                }
+                let fusion_card = self.card_at(fusion);
+                for (r, card, _) in self.take_all(materials, ev) {
+                    self.put_in_grave(r.player, card, false);
+                    ev.push(Event::SentToGrave { player: r.player, card });
+                }
+                // The Extra Deck's indices hold (nothing else moved there).
+                if self.card_at(fusion) == fusion_card {
+                    self.vm_special_summon(me, fusion, Position::FaceUpAttack, true, ev);
+                }
             }
             Op::Draw => {
                 let count = int(pop()).max(0);
                 let Some(Value::Players(ps)) = pop() else { return true };
                 for p in ps {
-                    let to = if p == ctx.me { "you" } else { "opponent" };
-                    self.vm_delegate(vm_op(serde_json::json!({ "op": "draw", "count": count, "to": to })), Vec::new(), ctx, ev);
+                    for _ in 0..count {
+                        self.draw(p, ev);
+                    }
                 }
             }
-            Op::ReturnToHand | Op::Banish | Op::ChangePosition => {
-                let what = cards(pop());
-                let before: Vec<Option<(CardId, Option<Position>)>> =
-                    what.iter().map(|&r| self.card_at(r).map(|id| (id, self.field_card(r).map(|f| f.position)))).collect();
-                let op = match i.op {
-                    Op::ReturnToHand => serde_json::json!({ "op": "return_to_hand", "what": chosen }),
-                    Op::Banish => serde_json::json!({ "op": "banish", "what": chosen }),
-                    _ => {
-                        let to = if i.args[0].int() as u16 == crate::script::op::position::DEFENSE { "defense" } else { "attack" };
-                        serde_json::json!({ "op": "change_position", "what": chosen, "to": to })
+            Op::ReturnToHand => {
+                let mut done = Vec::new();
+                for (r, card, _) in self.take_all(&cards(pop()).into_iter().filter(|r| is_field(r.loc)).collect::<Vec<_>>(), ev) {
+                    self.put_in_hand(r.player, card, ev);
+                    ev.push(Event::ReturnedToHand { player: r.player, card });
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            Op::Banish => {
+                let mut done = Vec::new();
+                for (r, card, _) in self.take_all(&cards(pop()), ev) {
+                    if self.card(card).is_some_and(|c| c.is_token()) {
+                        continue;
                     }
-                };
-                self.vm_delegate(vm_op(op), what.clone(), ctx, ev);
-                // The cards it moved, or whose position it changed.
-                let done: Vec<CardRef> = what
-                    .into_iter()
-                    .zip(before)
-                    .filter(|(r, b)| b.is_some() && self.card_at(*r).map(|id| (id, self.field_card(*r).map(|f| f.position))) != *b)
-                    .map(|(r, _)| r)
-                    .collect();
+                    self.players[r.player].banished.push(card);
+                    ev.push(Event::Banished { player: r.player, card, by: me });
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            Op::ChangePosition => {
+                let defense = i.args[0].int() as u16 == crate::script::op::position::DEFENSE;
+                let mut done = Vec::new();
+                for r in cards(pop()) {
+                    let Some(m) = self.field_card(r).filter(|_| r.loc == Location::Monster) else { continue };
+                    if m.position == Position::FaceDownDefense {
+                        // Face-down to Attack: flipped face-up (its FLIP
+                        // effect starts); to Defense: nothing changes.
+                        if !defense {
+                            self.vm_flip(r, Position::FaceUpAttack, ev);
+                            done.push(r);
+                        }
+                        continue;
+                    }
+                    let to = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                    if m.position != to
+                        && let Some(m) = self.field_card_mut(r)
+                    {
+                        m.position = to;
+                        ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position: to });
+                        done.push(r);
+                    }
+                }
                 st.stack.push(Value::Cards(done));
             }
             Op::Reveal => {
-                let what = cards(pop());
-                self.vm_delegate(vm_op(serde_json::json!({ "op": "reveal", "what": chosen })), what, ctx, ev);
+                for r in cards(pop()) {
+                    if let Some(card) = self.card_at(r) {
+                        ev.push(Event::Revealed { player: r.player, card });
+                    }
+                }
             }
+            // Equip this card to the monster; it gives it ATK and DEF.
             Op::Equip => {
                 let def = int(pop());
                 let atk = int(pop());
                 let to = cards(pop());
-                if to.is_empty() {
+                let (Some(&target), Some(this)) = (to.first(), ctx.this) else { return true };
+                if target.loc != Location::Monster || self.field_card(target).is_none_or(|m| !m.position.is_face_up()) {
                     return true;
                 }
-                ctx.equip_ref = None;
-                self.vm_delegate(vm_op(serde_json::json!({ "op": "equip", "atk": 0, "def": 0, "to": chosen })), to, ctx, ev);
-                if let Some(f) = ctx.equip_ref.and_then(|r| self.field_card_mut(r)) {
-                    f.script_equip = [atk, def];
-                }
+                let Some(f) = self.field_card_mut(this) else { return true };
+                f.equipped_to = Some(target);
+                f.script_equip = [atk, def];
+                let card = f.card;
+                ctx.stays = true;
+                ev.push(Event::Equip { player: me, card, to: target });
             }
             Op::GainLp | Op::Damage => {
                 let amount = int(pop());
                 let Some(Value::Players(ps)) = pop() else { return true };
+                let delta = if i.op == Op::GainLp { amount } else { -amount };
                 for p in ps {
-                    let to = if p == ctx.me { "you" } else { "opponent" };
-                    let op = if i.op == Op::GainLp { "recover" } else { "damage" };
-                    self.vm_delegate(vm_op(serde_json::json!({ "op": op, "to": to, "amount": amount })), Vec::new(), ctx, ev);
+                    self.change_lp(p, delta, false, ev);
                 }
             }
             // Targets are chosen at activation (D20).

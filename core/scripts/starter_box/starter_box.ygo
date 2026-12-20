@@ -1,5 +1,6 @@
 // Starter Box: Theatrical Release (1999): the 13 cards with effects. The
-// other 37 are Normal Monsters and Fusion Monsters: no script.
+// other 37 are Normal Monsters (no script) and Fusion Monsters (their
+// materials, at the end).
 
 // Polymerization: its targets are the engine's Fusion choices (a Fusion
 // Monster in the Extra Deck, then its materials from the hand or field).
@@ -114,4 +115,26 @@ card two_pronged_attack {
             destroy($target.2)
         ];
     }
+}
+
+// Fusion Monsters: their Fusion Materials (Polymerization uses them).
+
+card flame_swordsman {
+    materials: [flame_manipulator, masaki_the_legendary_swordsman];
+}
+
+card charubin_the_fire_knight {
+    materials: [monster_egg, hinotama_soul];
+}
+
+card darkfire_dragon {
+    materials: [firegrass, petit_dragon];
+}
+
+card fusionist {
+    materials: [petit_angel, mystical_sheep_2];
+}
+
+card flame_ghost {
+    materials: [skull_servant, dissolverock];
 }

@@ -19,6 +19,7 @@ fn card(id: CardId, kind: CardKind, attr: Option<&str>, race: Option<&str>, atk:
         def,
         text: String::new(),
         effects: vec![],
+        unimplemented: false,
         set_code: "t".into(),
     }
 }

@@ -1223,25 +1223,8 @@ impl RogueRun {
         if let Some(first) = self.goes_first(data) {
             cfg.first_player = if first { you } else { 1 - you };
         }
-        let less: usize = self.owned(data).map(|s| s.opening_less).sum();
-        if less > 0 {
-            let hand = cfg.opening_hand[you].unwrap_or(crate::state::OPENING_HAND);
-            cfg.opening_hand[you] = Some(hand.saturating_sub(less));
-        }
-        // The hand size limit: the sigils' (Starving Library's 3, or 6,
-        // less Empty-Hand Pact's 2 and Crowded Crypt's 4), then Hand
-        // Limiter's cut from that (upstream's relic_hand_limit).
-        let base = self.owned(data).filter_map(|s| s.hand_limit).min();
-        let less: usize = self.owned(data).map(|s| s.hand_limit_less).sum();
-        if base.is_some() || less > 0 {
-            let full = crate::state::HAND_LIMIT;
-            let curse = full - cfg.hand_limit[you].unwrap_or(full).min(full);
-            cfg.hand_limit[you] = Some(base.unwrap_or(full).saturating_sub(less).saturating_sub(curse));
-        }
-        // Set It Up: its card in the opening hand.
-        if let Some(card) = self.set_it_up.filter(|_| self.has(SET_IT_UP)) {
-            cfg.in_hand[you].push(card);
-        }
+        // The opening hand, the hand size limit and Set It Up's card were
+        // the duel engine's; the duel runs only card scripts now.
         // Sudden Death, last (after the curses' drain): both players' LP
         // are exactly its, unless Relic Seal seals it (upstream's duel_run).
         let sealed = super::curse::sealed_now(self, data);
@@ -1437,18 +1420,6 @@ impl RogueRun {
         out
     }
 
-    /// The owned sigils' duel effects, for the duel's sigil zone.
-    pub fn duel_sigils(&self, data: &RogueData) -> Vec<crate::engine::SigilCard> {
-        let mut cards: Vec<crate::engine::SigilCard> = self.owned(data).filter_map(SigilDef::duel_card).collect();
-        // Ominous Clock counts on from the turns of earlier duels.
-        for op in cards.iter_mut().flat_map(|c| c.effects.iter_mut()).flat_map(|e| e.operation.iter_mut()) {
-            if let crate::effects::Operation::Damage { amount: crate::effects::Amount::Countdown { base, .. }, .. } = op {
-                *base = self.clock_turns;
-            }
-        }
-        cards
-    }
-
     /// The owned sigils that boost `card` off the field (in the Trunk or
     /// the hand: no Equip Cards).
     pub fn sigils_for<'a>(&'a self, data: &'a RogueData, card: &CardData) -> Vec<&'a SigilDef> {
@@ -1473,8 +1444,12 @@ impl RogueRun {
     /// Deck (none without one).
     pub fn transplants(&self, data: &RogueData) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
-        for s in self.owned(data).flat_map(|s| &s.effects).flat_map(|e| &e.statics) {
-            if let crate::effects::Static::TransplantAttribute { attribute } = s {
+        // Read from the sigils' JSON data (`"static": "transplant_attribute"`).
+        let statics = self.owned(data).flat_map(|s| &s.effects).filter_map(|e| e.get("statics")?.as_array()).flatten();
+        for s in statics {
+            if s.get("static").and_then(|v| v.as_str()) == Some("transplant_attribute")
+                && let Some(attribute) = s.get("attribute").and_then(|v| v.as_str())
+            {
                 let a = attribute.to_lowercase();
                 if !out.contains(&a) {
                     out.push(a);

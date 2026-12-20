@@ -57,7 +57,7 @@ impl AppView {
         let info = b.card_info(id)?;
         let card = b.duel.card(id)?;
         // A Token on the field: its own artwork (each Sheep its colour).
-        let token_from = b.detail_at.and_then(|r| b.duel.field_card(r)).filter(|f| f.card == id).and_then(|f| f.token_from);
+        let token_from = None;
         let path = self.renderer.as_ref()?.textures.card_path_on_field(id, token_from);
         // A monster in the human's hand (or one they are picking from a
         // pile): its stats if they played it now. On the field: what it

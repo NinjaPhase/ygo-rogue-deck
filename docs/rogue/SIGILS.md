@@ -18,8 +18,10 @@ Sigil text follows Problem-Solving Card Text, and says "LP", never "Life Points"
   price, art and fusion pieces (`python tools/sigils/import_relics.py`).
   The art is in `assets/img/sigils/` (`python tools/sigils/fetch_art.py`).
 - **Out-of-duel effects:** `RunEffect` (`core/src/rogue/sigil_run.rs`).
-- **Duel effects:** the card effect DSL ([EFFECTS.md](../cards/EFFECTS.md)),
-  plus per-theme engine modules (`core/src/engine/sigil_*.rs`, `start.rs`).
+- **Duel effects:** none for now. Their old JSON effects (`effects`,
+  `start`) stay in the sigil files as data, but duels only run YGOScript
+  ([YGOSCRIPT.md](../cards/YGOSCRIPT.md)); they come back once written in
+  it.
 
 ## Fusions
 

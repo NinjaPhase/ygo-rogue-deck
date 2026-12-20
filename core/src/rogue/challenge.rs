@@ -189,9 +189,7 @@ pub fn opponent_boost(sigil: &super::SigilDef) -> super::StatBoost {
 /// The run's Challenge level on a duel about to start (after the curses):
 /// level 5's sigil for the opponent (seat `1 - you`).
 pub fn apply_challenge(run: &super::RogueRun, data: &super::RogueData, db: &crate::card::CardDb, you: crate::state::PlayerId, cfg: &mut crate::engine::DuelConfig) {
-    if run.challenge >= OPPONENT_SIGIL_LEVEL
-        && let Some(s) = opponent_sigil(db, data, run.foe(data).1)
-    {
-        cfg.boosts[1 - you].push(opponent_boost(s));
-    }
+    // Its stat boost was the duel engine's; the duel runs only card
+    // scripts now.
+    let _ = (run, data, db, you, cfg);
 }

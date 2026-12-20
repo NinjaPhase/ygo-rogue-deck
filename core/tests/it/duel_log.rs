@@ -190,32 +190,3 @@ fn executor_decisions_say_why() {
     assert!(notes.iter().any(|n| n.starts_with("summon") || n.starts_with("set")), "{notes:?}");
     assert!(notes.iter().any(|n| n.contains("ATK") || n.contains("direct")), "{notes:?}");
 }
-
-/// Great Phantom Thief's card name to declare: thousands of options. The
-/// AI's trace and the log describe them all from one list of labels
-/// (listing the labels per option took seconds a declaration on the Deck).
-#[test]
-fn a_card_name_declaration_is_described_from_one_list() {
-    use crate::effect_helpers::{declaring, duel as duel_holding, to_battle, up};
-    use duel_core::log::describe::{describe_action, describe_actions};
-    use duel_core::{Action, AttackTarget};
-    const GREAT_PHANTOM_THIEF: duel_core::CardId = 10809984;
-    let mut d = duel_holding(&[]);
-    up(&mut d, 0, 0, GREAT_PHANTOM_THIEF);
-    to_battle(&mut d);
-    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
-    while !declaring(&d) {
-        d.apply(Action::Pass).unwrap();
-    }
-    let legal = d.legal_actions();
-    assert!(legal.len() > 1000, "every card name: {}", legal.len());
-    let all = describe_actions(&d, &legal);
-    let one_by_one: Vec<String> = legal.iter().take(20).map(|a| describe_action(&d, a)).collect();
-    assert_eq!(all[..20], one_by_one[..]);
-    assert!(all.iter().any(|s| s == "declare Dark Magician"), "{:?}", &all[..5]);
-    let (mut ai, _) = rules();
-    let start = std::time::Instant::now();
-    let (_, why) = ai.choose_traced(&d, &legal);
-    assert_eq!(why.unwrap().options.len(), legal.len());
-    assert!(start.elapsed() < std::time::Duration::from_secs(1), "{:?}", start.elapsed());
-}

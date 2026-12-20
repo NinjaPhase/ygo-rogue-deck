@@ -5,6 +5,8 @@ scenario {
   p1 = { monsters = { { "Celtic Guardian" } } },
 }
 activate("Monster Reborn", { gy(0, 0) })
+pass_until(0, "ChoosePosition")
+act('{"ChoosePosition":{"defense":false}}')
 pass_until(0, "Idle")
 expect_card(mon(0, 2), "Summoned Skull", "revived into zone 2")
 expect_cannot("change_position", 2)

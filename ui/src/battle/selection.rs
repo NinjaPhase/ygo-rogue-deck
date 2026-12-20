@@ -109,8 +109,8 @@ impl Battle {
         if p.options.is_empty() || p.complete.is_none() || sel.asked.contains(&p.choice) {
             return None;
         }
-        let choice = self.duel.choices(sel.source?).into_iter().nth(p.choice).filter(|c| c.min == 0 && !c.ask.is_empty())?;
-        Some(choice.ask)
+        let choice = self.duel.choices(sel.source?).into_iter().nth(p.choice).filter(|c| c.min == 0 && !c.prompt.is_empty())?;
+        Some(choice.prompt)
     }
 
     /// The optional choice's question answered: Yes, pick its cards; No,
@@ -165,9 +165,7 @@ impl Battle {
             let refs: Vec<CardRef> = match (&sel.kind, a) {
                 (
                     SelKind::Tributes(_),
-                    Action::NormalSummon { tributes, .. }
-                    | Action::SummonDefense { tributes, .. }
-                    | Action::SetMonster { tributes, .. },
+                    Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. },
                 ) => {
                     let refs: Vec<CardRef> = tributes.iter().map(|&z| tribute_ref(z)).collect();
                     if sel.picked.iter().all(|p| refs.contains(p)) {
@@ -324,9 +322,7 @@ impl Battle {
                 }
                 let picked = sel.picked.clone();
                 let found = sel.candidates.into_iter().find(|a| match a {
-                    Action::NormalSummon { tributes, .. }
-                    | Action::SummonDefense { tributes, .. }
-                    | Action::SetMonster { tributes, .. } => {
+                    Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. } => {
                         tributes.len() == picked.len() && tributes.iter().all(|&z| picked.contains(&tribute_ref(z)))
                     }
                     _ => false,
@@ -538,11 +534,7 @@ impl Battle {
             .unwrap_or_default();
         let p = self.progress(sel);
         let choice = self.duel.choices(source).into_iter().nth(p.choice);
-        let mut prompt = choice
-            .as_ref()
-            .map(|c| c.prompt.clone())
-            .filter(|t| !t.is_empty())
-            .unwrap_or_else(|| "Choose a target".into());
+        let mut prompt = target_prompt(choice.as_ref(), &p.options);
         // Cards chosen in the hand (a discard): how many of how many.
         let in_hand = |r: &CardRef| r.player == HUMAN && r.loc == Location::Hand;
         if let Some(c) = &choice
@@ -843,5 +835,29 @@ impl Battle {
         // Newest first.
         let cards = (0..pile.len()).rev().map(|i| (CardRef::new(v.player, v.loc, i), pile[i], false, false)).collect();
         Some((self.pile_title(v.player, v.loc), cards))
+    }
+}
+
+/// What a target pick asks: its own text, else worded from its candidates
+/// ("Choose 2 of your monsters", "Choose 1 of your opponent's monsters"),
+/// else "Choose a target".
+fn target_prompt(choice: Option<&Choice>, options: &[CardRef]) -> String {
+    let Some(c) = choice else { return "Choose a target".into() };
+    if !c.prompt.is_empty() {
+        return c.prompt.clone();
+    }
+    let monsters = !options.is_empty() && options.iter().all(|r| r.loc == Location::Monster);
+    let whose = options.first().map(|r| r.player).filter(|&p| options.iter().all(|r| r.player == p));
+    match (monsters, whose) {
+        (true, Some(p)) => {
+            let count = match c.max {
+                Some(max) if max > c.min => format!("up to {max}"),
+                _ => c.min.max(1).to_string(),
+            };
+            let whose = if p == HUMAN { "your" } else { "your opponent's" };
+            let what = if c.min.max(1) == 1 && c.max.is_none_or(|m| m <= 1) { "monster" } else { "monsters" };
+            format!("Choose {count} of {whose} {what}")
+        }
+        _ => "Choose a target".into(),
     }
 }

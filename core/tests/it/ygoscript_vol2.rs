@@ -94,13 +94,13 @@ fn vol2s_cards_load_as_shells() {
         let c = db.get(id).unwrap();
         assert_eq!(c.effects.len(), 1, "{}", c.name);
         let e = &c.effects[0];
-        assert!(e.script.is_some() && e.operation.is_empty() && e.choose.is_empty(), "{}", c.name);
+        assert_eq!(e.script.effect, 0, "{}", c.name);
     }
     // `lasts:` and `continuous:` become the engine's own.
     let swords = &db.get(SWORDS).unwrap().effects[0];
     let lasts = swords.lasts.as_ref().expect("lasts");
     assert_eq!((lasts.end_phases, lasts.of), (3, duel_core::effects::Controller::Opponent));
-    assert!(matches!(swords.statics.as_slice(), [duel_core::effects::Static::NoAttack { controller: duel_core::effects::Controller::Opponent, .. }]));
+    assert!(matches!(swords.continuous.as_slice(), [duel_core::effects::Continuous::CannotAttack { who: duel_core::effects::Controller::Opponent }]));
 }
 
 #[test]

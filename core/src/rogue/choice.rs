@@ -9,8 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::card::{CardDb, CardId, Subtype};
-use crate::engine::{Luck, TreatAs};
+use crate::card::{CardDb, CardId};
 
 use super::sigil::SigilDef;
 use super::{RogueData, RogueRun, RunEffect};
@@ -110,7 +109,7 @@ fn is_zero(n: &u32) -> bool {
 }
 
 /// Every [`RunEffect::Choose`] of `s`: (kind, consumed, options, rerolls, weight).
-fn chooses(s: &SigilDef) -> impl Iterator<Item = (ChoiceKind, bool, u32, u32, u32)> + '_ {
+pub(super) fn chooses(s: &SigilDef) -> impl Iterator<Item = (ChoiceKind, bool, u32, u32, u32)> + '_ {
     s.run.iter().filter_map(|e| match e {
         RunEffect::Choose { pick, consumed, options, rerolls, weight } => Some((*pick, *consumed, *options, *rerolls, *weight)),
         _ => None,
@@ -151,19 +150,11 @@ pub fn archetypes(db: &CardDb, data: &RogueData) -> Vec<String> {
     // choosing "Toon" adds the subtype (upstream's set code 0x62 and
     // TYPE_TOON).
     let mut out: Vec<String> = vec!["Toon".into()];
-    for id in db.ids() {
-        let Some(c) = db.get(id) else { continue };
-        if c.effects.is_empty() {
-            continue;
-        }
-        if let Ok(v) = serde_json::to_value(&c.effects) {
-            walk(&v, &mut out);
-        }
-    }
+    let _ = db;
     for s in &data.sigils {
         out.extend(s.boosts().iter().flat_map(|b| b.names.iter().cloned().chain(b.count.iter().flat_map(|c| c.names.clone()))));
-        if let Ok(v) = serde_json::to_value(&s.effects) {
-            walk(&v, &mut out);
+        for v in &s.effects {
+            walk(v, &mut out);
         }
     }
     // Only names a monster in the game carries (a name part, not a word
@@ -275,41 +266,5 @@ impl RogueRun {
             .filter(|id| !exclude.contains(id))
             .filter(|id| data.sigil(id).is_some_and(|s| !asks_choice(s) && !s.is_fusion()))
             .collect()
-    }
-
-    /// What the given sigils' choices change in a duel: the Type and
-    /// archetypes the player's monsters are treated as, and their weighted
-    /// coins and dice.
-    pub fn duel_rules_of(&self, sigils: &[&SigilDef]) -> (TreatAs, Luck) {
-        let mut treat = TreatAs::default();
-        let mut luck = Luck::default();
-        for s in sigils {
-            for (kind, _, _, _, weight) in chooses(s) {
-                let weight = weight.max(1);
-                match (kind, self.chosen.get(&s.id)) {
-                    (ChoiceKind::Race, Some(Chosen::Race(r))) => treat.race = Some(r.clone()),
-                    (ChoiceKind::Archetype, Some(Chosen::Archetype(a))) => {
-                        if !treat.archetypes.contains(a) {
-                            treat.archetypes.push(a.clone());
-                        }
-                        // "Choosing Toon also makes them Toon monsters."
-                        if a.eq_ignore_ascii_case("toon") && !treat.subtypes.contains(&Subtype::Toon) {
-                            treat.subtypes.push(Subtype::Toon);
-                        }
-                    }
-                    (ChoiceKind::Coin, Some(Chosen::Coin(h))) => luck.coin = Some((*h, weight)),
-                    (ChoiceKind::Die, Some(Chosen::Die(n))) => luck.die = Some((*n, weight)),
-                    _ => {}
-                }
-            }
-        }
-        (treat, luck)
-    }
-
-    /// [`RogueRun::duel_rules_of`] for the sigils in force (see
-    /// [`RogueRun::owned`]).
-    pub fn duel_rules(&self, data: &RogueData) -> (TreatAs, Luck) {
-        let active: Vec<&SigilDef> = self.owned(data).collect();
-        self.duel_rules_of(&active)
     }
 }

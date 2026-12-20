@@ -1,8 +1,17 @@
 # Roadmap
 
 What is still to build or check. When something is done, delete it here; git
-has the history. How the cards differ from EDOPro is kept separately, in
-[cards/DIFFERENCES.md](cards/DIFFERENCES.md).
+has the history.
+
+## Card effects in YGOScript
+
+Only YGOScript runs in a duel ([cards/YGOSCRIPT.md](cards/YGOSCRIPT.md)).
+Every other card with an effect is `unimplemented` in `cards.db` (`ygoc`
+keeps the column up to date) and plays without its effect until it has a
+script. Their old JSON effects stay in the `effects` column as data.
+Sigils, sigil fusions and curses lost their duel effects too (stat boosts,
+start-of-duel cards, opening hand and hand size changes); their JSON stays
+in the sigil and curse files until they are written in YGOScript.
 
 ## Play-test by hand
 
@@ -45,7 +54,7 @@ with `/run` (or `tools/dev/control.py`), and add what's wrong here.
 - **Structure Deck: Dragon's Roar (SD1)**, the last set up to Flaming Eternity
   not yet in: `python tools/cards/import_set.py "<set name>" --code SD1 --source yugipedia --image <file>`,
   then `python tools/cards/fetch_images.py --source yugipedia --set SD1`, then
-  an effects SQL file and a test file (see [EFFECTS.md](cards/EFFECTS.md)).
+  its effects in YGOScript (see [YGOSCRIPT.md](cards/YGOSCRIPT.md)).
 
 ## Starting characters
 <!-- characters:begin -->

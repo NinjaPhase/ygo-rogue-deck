@@ -371,7 +371,7 @@ impl RogueData {
         // carries those its `token` operations summon.
         let tokens = custom_tokens(dir)?;
         for s in &mut sigils {
-            let used = token_ids(&serde_json::to_value(&s.effects).unwrap_or_default());
+            let used = token_ids(&serde_json::Value::Array(s.effects.clone()));
             s.tokens = tokens.iter().filter(|t| used.contains(&t.id)).cloned().collect();
         }
         let mut data = Self::new(sigils, rounds, opponents)?

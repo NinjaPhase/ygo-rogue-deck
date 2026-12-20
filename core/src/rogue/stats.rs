@@ -470,11 +470,8 @@ impl DuelStats {
         self.monsters = (count(me), count(opponent(me)));
         self.most_monsters = self.most_monsters.max(self.monsters.0);
         self.my_lp = Some(duel.players[me].lp);
-        self.self_lp_lost = duel.players[me].self_lp_lost;
-        self.phoenix_used |= duel.players[me].survived;
         self.went_second = duel.first_player() != me;
         self.grave_monsters = duel.players[me].graveyard.iter().filter(|&&id| duel.card(id).is_some_and(|c| c.is_monster())).count() as u32;
-        self.rituals = duel.players[me].rituals;
     }
 
     pub fn cards_set(&self) -> u32 {

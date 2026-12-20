@@ -87,6 +87,8 @@ ops! {
     /// numbers for the kind (`boost`: ATK, DEF; `lock_position`: the
     /// position).
     Continuous = 0x11, "continuous", [Smart, Smart, Int32, Int32, Int32];
+    /// A Fusion Monster's Fusion Material: one card (`materials:`).
+    Material = 0x12, "material", [Code];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.

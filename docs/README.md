@@ -5,13 +5,9 @@
 
 ## Cards and the engine
 
-- [cards/EFFECTS.md](cards/EFFECTS.md): how to write a card's (or a sigil's)
-  effects, where they live, how to test them.
-- [cards/EFFECTS_REFERENCE.md](cards/EFFECTS_REFERENCE.md): every word of the
-  effect DSL and the cards using it. Generated:
-  `python tools/cards/effects_reference.py --write`.
-- [cards/DIFFERENCES.md](cards/DIFFERENCES.md): cards that work, but not
-  quite as EDOPro has them.
+- [cards/YGOSCRIPT.md](cards/YGOSCRIPT.md): card effects. They are written
+  in YGOScript, compiled to bytecode and run by the engine's VM; a card
+  without a script is marked Unimplemented in `cards.db`.
 
 ## Rogue Mode
 

@@ -95,16 +95,6 @@ fn cards_added_in_the_end_phase_count() {
 }
 
 #[test]
-fn a_raised_limit_is_respected() {
-    let mut d = duel(&EIGHT);
-    d.players[0].hand_limit = Some(8);
-    to_end(&mut d);
-    d.apply(Action::EndTurn).unwrap();
-    assert!(!picking(&d));
-    assert_eq!(d.players[0].hand.len(), 8);
-}
-
-#[test]
 fn the_ai_discards_its_own_cards() {
     let mut d = duel(&[]);
     let mut ai = RuleAgent::load(format!("{ROOT}/assets/data/ai/basic.json")).unwrap();

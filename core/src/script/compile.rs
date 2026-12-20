@@ -73,6 +73,11 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
         put_u32(&mut cx.out, listed);
         put_smart(&mut cx.out, k as u16);
     }
+    for (name, pos) in &card.materials {
+        let m = idents.code(name).map_err(|m| err(pos, m))?;
+        cx.op(Op::Material);
+        put_u32(&mut cx.out, m);
+    }
     // The header: each effect's fields, with its blocks' addresses to fill.
     let mut blocks: Vec<(usize, Block)> = Vec::new();
     for eff in &card.effects {

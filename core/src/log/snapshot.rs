@@ -131,7 +131,7 @@ fn field(duel: &Duel, r: CardRef, m: &FieldCard, monster_zone: bool) -> FieldSna
         atk: is_monster.then(|| duel.atk(r)),
         def: is_monster.then(|| duel.def(r)),
         attacked: m.attacked_this_turn,
-        owner: m.owner,
+        owner: None,
         equipped_to: m.equipped_to.map(|t| format!("p{} monster {}", t.player, t.idx)),
     }
 }

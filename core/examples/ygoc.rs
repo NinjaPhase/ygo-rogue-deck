@@ -7,7 +7,9 @@
 //!
 //! Compiles every `.ygo` file under the source folder into `cards.dat` and
 //! `cards.idx` in the output folder; card names (`legendary_sword`) are
-//! looked up in `cards.db` there (`--db` for another). `--disasm <card>`
+//! looked up in `cards.db` there (`--db` for another). It then marks in
+//! that database which cards are `unimplemented`: ones that need a script
+//! (any but a Normal Monster or a Token) and have none. `--disasm <card>`
 //! prints a compiled card's bytecode instead.
 
 use std::path::PathBuf;
@@ -35,7 +37,7 @@ fn main() -> ExitCode {
         }
     }
     let db_path = db_path.unwrap_or_else(|| out.join("cards.db"));
-    let db = match CardDb::load(&db_path) {
+    let mut db = match CardDb::load_cards(&db_path) {
         Ok(db) => db,
         Err(e) => {
             eprintln!("ygoc: {}: {e}", db_path.display());
@@ -88,7 +90,40 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     }
+    // Which cards the game can't play as printed yet.
+    if let Err(e) = db.load_scripts(dat.clone(), idx.clone()) {
+        eprintln!("ygoc: {e}");
+        return ExitCode::FAILURE;
+    }
+    let missing: Vec<u32> =
+        db.ids().into_iter().filter(|&id| db.get(id).is_some_and(|c| c.needs_script()) && db.script(id).is_none()).collect();
+    if let Err(e) = mark_unimplemented(&db_path, &missing) {
+        eprintln!("ygoc: {}: {e}", db_path.display());
+        return ExitCode::FAILURE;
+    }
     let count = (idx.len() - 16) / 12;
     println!("ygoc: {count} card(s) from {} file(s) → {} ({} bytes)", sources.len(), out.join("cards.dat").display(), dat.len());
+    println!("ygoc: {} card(s) unimplemented (no script)", missing.len());
     ExitCode::SUCCESS
+}
+
+/// Set the database's `unimplemented` column: 1 for the cards in `ids`, 0
+/// for the rest (only the rows that change are written).
+fn mark_unimplemented(db_path: &std::path::Path, ids: &[u32]) -> rusqlite::Result<()> {
+    let mut conn = rusqlite::Connection::open(db_path)?;
+    let tx = conn.transaction()?;
+    tx.execute("CREATE TEMP TABLE missing (id INTEGER PRIMARY KEY)", [])?;
+    {
+        let mut put = tx.prepare("INSERT INTO missing (id) VALUES (?1)")?;
+        for id in ids {
+            put.execute([id])?;
+        }
+    }
+    tx.execute(
+        "UPDATE cards SET unimplemented = (id IN (SELECT id FROM missing))
+         WHERE unimplemented != (id IN (SELECT id FROM missing))",
+        [],
+    )?;
+    tx.execute("DROP TABLE missing", [])?;
+    tx.commit()
 }

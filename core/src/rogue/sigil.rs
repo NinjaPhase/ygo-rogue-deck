@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::card::{CardData, CardKind, Subtype};
-use crate::effects::EffectDecl;
-use crate::engine::{SigilCard, StartOp};
 
 /// A sigil: a lasting boost for the rest of the run to the player's
 /// face-up monsters (those of some races, attributes, names, Levels...; see
@@ -86,14 +84,13 @@ pub struct SigilDef {
     /// the others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fusion_required: Vec<String>,
-    /// What it does in a duel beyond stats, as card effects (used from its
-    /// owner's sigil zone).
-    #[serde(default)]
-    pub effects: Vec<EffectDecl>,
-    /// What it does as each duel starts (cards to the starting hand or the
-    /// field...), outside any chain.
-    #[serde(default)]
-    pub start: Vec<StartOp>,
+    /// What it did in a duel beyond stats, as the old JSON effects: kept as
+    /// data, not run (duels run only YGOScript; sigils have none yet).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<serde_json::Value>,
+    /// What it did as each duel started, as old JSON: kept, not run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub start: Vec<serde_json::Value>,
     /// The custom Tokens its effects summon (from `tokens.json`, filled in
     /// by [`super::RogueData::load`]).
     #[serde(skip)]
@@ -272,20 +269,6 @@ impl SigilDef {
     /// Whether it does something in a duel besides stats.
     pub fn has_effects(&self) -> bool {
         !self.effects.is_empty() || !self.start.is_empty()
-    }
-
-    /// Its duel effects, to hand to the duel (`None`: it has none).
-    pub fn duel_card(&self) -> Option<SigilCard> {
-        self.has_effects().then(|| SigilCard {
-            name: self.name.clone(),
-            text: match self.parts() {
-                Some(_) => self.text(),
-                None => self.effect_text.clone().unwrap_or_default(),
-            },
-            effects: self.effects.clone(),
-            start: self.start.clone(),
-            tokens: self.tokens.clone(),
-        })
     }
 
     /// Whether `card` (with no Equip Card) is one of the monsters its main

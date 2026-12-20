@@ -1,5 +1,5 @@
 // OCG Vol.3 (1999): the 13 cards with effects. The other 37 are Normal
-// Monsters and Fusion Monsters: no script.
+// Monsters: no script. Its Fusion Monsters name their materials (at the end).
 
 // FLIP monsters.
 
@@ -137,4 +137,18 @@ card gravedigger_ghoul {
             banish($target.1)
         ];
     }
+}
+
+// Fusion Monsters: their Fusion Materials (Polymerization uses them).
+
+card gaia_the_dragon_champion {
+    materials: [gaia_the_fierce_knight, curse_of_dragon];
+}
+
+card metal_dragon {
+    materials: [steel_ogre_grotto_1, lesser_dragon];
+}
+
+card flower_wolf {
+    materials: [silver_fang, darkworld_thorns];
 }
