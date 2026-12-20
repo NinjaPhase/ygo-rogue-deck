@@ -16,6 +16,10 @@ carries on (rewards, the shop, the next round). It is a sandbox: saves in
 in), duel logs in `target/seed/logs`, nothing sent anywhere. Options:
 `--saves DIR`, `--logs DIR`.
 
+The pause menu (Menu, or Escape / Select) has **Restart**: the duel starts
+again from the seed, the same board and shuffle (a seed with no `seed` keeps
+the one it was dealt).
+
 A seed that doesn't load opens the title screen with the reason (and prints
 it).
 

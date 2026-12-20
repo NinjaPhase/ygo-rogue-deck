@@ -371,7 +371,7 @@ impl AppView {
         Ok(battle)
     }
 
-    fn new_battle(&mut self) -> Result<Battle, String> {
+    pub(super) fn new_battle(&mut self) -> Result<Battle, String> {
         let db = self.card_db()?;
         let save = self.save.as_ref().ok_or("no save is open")?;
         if let Some(problem) = save.deck_problem(&db).filter(|_| !self.seeded) {

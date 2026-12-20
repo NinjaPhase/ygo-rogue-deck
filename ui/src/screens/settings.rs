@@ -190,7 +190,8 @@ pub fn slider_row(slider: Slider, s: &Settings, layer: u8, w: f32, cx: &mut Cont
 }
 
 /// The duel's pause menu (or its settings pane) over a dimmed duel.
-pub fn pause_modal(pane: PausePane, s: &Settings, cx: &mut Context<AppView>) -> Div {
+/// `restart`: a seeded duel, which Restart takes back to its seed.
+pub fn pause_modal(pane: PausePane, s: &Settings, restart: bool, cx: &mut Context<AppView>) -> Div {
     let item = |key: &'static str, label: &'static str, primary: bool, cx: &mut Context<AppView>, on: fn(&mut AppView, &mut Window, &mut Context<AppView>)| {
         nav::menu_item(Target::new(key).layer(PAUSE_LAYER).primary_if(primary), label, false, cx, on)
     };
@@ -201,6 +202,7 @@ pub fn pause_modal(pane: PausePane, s: &Settings, cx: &mut Context<AppView>) -> 
             .child(heading("Paused"))
             .child(div().h(px(8.0)))
             .child(item("pause-resume", "Resume", true, cx, |this, _, cx| this.set_pause(None, cx)))
+            .when(restart, |d| d.child(item("pause-restart", "Restart", false, cx, |this, _, cx| this.restart_seed(cx))))
             .child(item("pause-settings", "Settings", false, cx, |this, _, cx| {
                 this.set_pause(Some(PausePane::Settings), cx)
             }))

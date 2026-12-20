@@ -185,6 +185,10 @@ pub struct AppView {
     /// on a laid-out board is never quick-saved (its record doesn't
     /// replay to it).
     pub(crate) seeded: bool,
+    /// `duel_ui seed`: the seed file (its `seed` filled in when it was left
+    /// out), for the pause menu's Restart.
+    #[cfg(feature = "seed")]
+    pub(crate) seed_file: Option<serde_json::Value>,
     pub(crate) no_quicksave: bool,
     /// Entrances on this screen already given their pop-in sound, and when
     /// the last one played.
@@ -285,6 +289,8 @@ impl AppView {
             scenario_shadow: false,
             seed_board: None,
             seeded: false,
+            #[cfg(feature = "seed")]
+            seed_file: None,
             no_quicksave: false,
             popped: 0,
             pop_at: None,
@@ -308,6 +314,18 @@ impl AppView {
         view.apply_settings(settings);
         view
     }
+
+    /// A seeded duel, which the pause menu's Restart takes back to its seed.
+    pub(crate) fn can_restart(&self) -> bool {
+        #[cfg(feature = "seed")]
+        return self.seed_file.is_some();
+        #[cfg(not(feature = "seed"))]
+        false
+    }
+
+    /// Without the `seed` feature there is no seed to go back to.
+    #[cfg(not(feature = "seed"))]
+    pub(crate) fn restart_seed(&mut self, _cx: &mut Context<Self>) {}
 
     pub(crate) fn battle_mut(&mut self) -> Option<&mut Battle> {
         match &mut self.screen {

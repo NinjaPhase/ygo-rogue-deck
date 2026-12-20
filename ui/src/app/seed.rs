@@ -24,6 +24,21 @@ impl AppView {
     /// Start the duel `seed` describes; on failure, the title screen shows
     /// why.
     pub(crate) fn start_seed(&mut self, seed: &Value, cx: &mut Context<Self>) {
+        self.open_seed(seed, false, cx);
+    }
+
+    /// Back to the start of the seed (the pause menu's Restart): the same
+    /// run, board and shuffle, the duel thrown away (never quick-saved),
+    /// with no VS screen.
+    pub(crate) fn restart_seed(&mut self, cx: &mut Context<Self>) {
+        let Some(seed) = self.seed_file.clone() else { return };
+        self._ticker = None;
+        self.reward = None;
+        self.save = None;
+        self.open_seed(&seed, true, cx);
+    }
+
+    fn open_seed(&mut self, seed: &Value, restart: bool, cx: &mut Context<Self>) {
         if let Err(e) = self.seed_run(seed) {
             eprintln!("duel_ui seed: {e}");
             self.screen = Screen::Title { error: Some(format!("Seed: {e}")) };
@@ -38,6 +53,10 @@ impl AppView {
                 self.show_hub(None, cx);
                 crate::screens::rogue::actions::enter_shop(self);
             }
+            _ if restart => match self.new_battle() {
+                Ok(battle) => self.begin_battle(battle, cx),
+                Err(e) => self.show_hub(Some(e), cx),
+            },
             _ => self.start_battle(cx),
         }
     }
@@ -51,6 +70,10 @@ impl AppView {
         let db = self.card_db()?;
         let data = self.rogue_data()?;
         let rng = seed.get("seed").map(|v| v.as_u64().ok_or("seed: a number")).transpose()?.unwrap_or_else(now_seed);
+        // Restart deals the same again, even a seed timed from the clock.
+        let mut kept = seed.clone();
+        kept["seed"] = rng.into();
+        self.seed_file = Some(kept);
 
         let mut save = SaveData::new(Mode::Rogue, 0, StartKind::Scratch, &db, Some(&data), rng);
         let run = save.rogue.as_mut().ok_or("no Rogue data")?;
