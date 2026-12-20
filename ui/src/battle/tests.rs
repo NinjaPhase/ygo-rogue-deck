@@ -26,10 +26,12 @@ fn bare(b: &mut Battle, hand: &[CardId]) {
         pl.hand.clear();
     }
     b.duel.players[HUMAN].hand = hand.to_vec();
+    b.forget_legal();
 }
 
 fn put(b: &mut Battle, p: PlayerId, zone: usize, id: CardId) {
     b.duel.players[p].monsters[zone] = Some(duel_core::state::FieldCard::new(id, Position::FaceUpAttack, 0));
+    b.forget_legal();
 }
 
 #[test]
@@ -41,6 +43,7 @@ fn two_pronged_attack_picks_two_of_yours_then_one_of_theirs() {
     bare(&mut b, &[]);
     b.duel.players[HUMAN].spell_traps[0] =
         Some(duel_core::state::FieldCard::new(TWO_PRONGED, Position::FaceDownDefense, 0));
+    b.forget_legal();
     for z in 0..3 {
         put(&mut b, HUMAN, z, CELTIC);
     }
@@ -77,6 +80,7 @@ fn gravedigger_picks_from_a_card_list_and_can_stop_at_one() {
     to_main1(&mut b);
     bare(&mut b, &[GHOUL]);
     b.duel.players[AI_SEAT].graveyard = vec![CELTIC, BEWD];
+    b.forget_legal();
     b.click(Some(CardRef::hand(HUMAN, 0)));
     b.choose_menu(0);
     let (_, cards) = b.card_list().expect("graveyard picks come in a list");
@@ -358,6 +362,7 @@ const TRAP_HOLE: CardId = 4206964;
 
 fn set(b: &mut Battle, p: PlayerId, zone: usize, id: CardId) {
     b.duel.players[p].spell_traps[zone] = Some(duel_core::state::FieldCard::new(id, Position::FaceDownDefense, 0));
+    b.forget_legal();
 }
 
 /// Run prompts (the AI's, and Pass or the next phase for the human)
@@ -386,6 +391,7 @@ fn a_response_window_asks_yes_or_no_and_yes_is_the_default() {
     set(&mut b, HUMAN, 0, TRAP_HOLE);
     drive(&mut b, |b| b.duel.turn_player == AI_SEAT && b.duel.phase == Phase::Main1 && b.duel.prompt().player == AI_SEAT);
     b.duel.players[AI_SEAT].hand = vec![CELTIC];
+    b.forget_legal();
     b.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] });
     let w = b.window_prompt().expect("Trap Hole can answer the summon");
     assert!(w.title.ends_with("Activate the effect of a card?"), "{}", w.title);
@@ -458,6 +464,7 @@ fn the_card_menu_remembers_its_card_and_goes_when_the_card_does() {
     b.drop_stale_menu();
     assert!(b.menu.is_some(), "still has commands");
     b.duel.players[HUMAN].hand.clear();
+    b.forget_legal();
     b.drop_stale_menu();
     assert!(b.menu.is_none(), "the card left the hand");
     // The deck's Surrender menu has no commands to lose.
@@ -642,6 +649,7 @@ fn a_flip_effect_with_no_targets_just_activates() {
     to_main1(&mut b);
     bare(&mut b, &[]);
     b.duel.players[HUMAN].monsters[0] = Some(duel_core::state::FieldCard::new(SKELENGEL, Position::FaceDownDefense, 0));
+    b.forget_legal();
     let hand = b.duel.players[HUMAN].hand.len();
     b.apply(Action::FlipSummon { zone: 0 });
     for _ in 0..10 {

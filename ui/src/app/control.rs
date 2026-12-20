@@ -73,6 +73,7 @@ impl AppView {
         let Screen::Battle(b) = &mut self.screen else { return Err("no duel on screen".into()) };
         let winner = if won { HUMAN } else { AI_SEAT };
         b.duel.result = Some(duel_core::DuelResult::Win { winner, reason: duel_core::WinReason::LifePoints });
+        b.forget_legal();
         cx.notify();
         Ok(())
     }

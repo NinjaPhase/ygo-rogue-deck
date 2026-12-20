@@ -143,7 +143,7 @@ impl Battle {
             return Vec::new();
         }
         let mut out = Vec::new();
-        for a in self.duel.legal_actions() {
+        for a in self.legal() {
             if let Some(r) = action_subject(&a)
                 && !out.contains(&r)
             {
@@ -245,8 +245,7 @@ impl Battle {
             return vec![];
         }
         let mut ready: Vec<usize> = self
-            .duel
-            .legal_actions()
+            .legal()
             .into_iter()
             .filter_map(|a| match a {
                 Action::Attack { attacker, .. } => Some(attacker),
@@ -744,7 +743,7 @@ impl Battle {
         }
         // Short of the most the effect takes: it is still asking, and this
         // is enough ("up to").
-        if picked.len() < max && self.duel.pick_progress().is_some() && self.duel.legal_actions().contains(&Action::Pass) {
+        if picked.len() < max && self.duel.pick_progress().is_some() && self.legal().contains(&Action::Pass) {
             self.apply(Action::Pass);
         }
     }

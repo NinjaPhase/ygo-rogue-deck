@@ -55,7 +55,7 @@ pub struct Menu {
 impl Battle {
     /// The commands the human can give for the card/zone `r`.
     pub(crate) fn commands_for(&self, r: CardRef) -> Vec<MenuItem> {
-        let legal = self.duel.legal_actions();
+        let legal = self.legal();
         let mine: Vec<Action> = legal
             .into_iter()
             .filter(|a| action_subject(a) == Some(r))
@@ -174,7 +174,7 @@ impl Battle {
         if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {
             return None;
         }
-        let legal = self.duel.legal_actions();
+        let legal = self.legal();
         let d = &self.duel;
         let a = match (d.phase, target) {
             (Phase::Draw, Phase::Standby) => Action::NextPhase,
@@ -194,7 +194,7 @@ impl Battle {
         if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {
             return None;
         }
-        self.duel.legal_actions().contains(&Action::EndTurn).then_some(Action::EndTurn)
+        self.legal().contains(&Action::EndTurn).then_some(Action::EndTurn)
     }
 
     /// The action `choice` stands for, if legal now.
@@ -213,8 +213,7 @@ impl Battle {
         let mut items = Vec::new();
         if self.human_to_act() && self.duel.prompt().kind == PromptKind::Idle {
             let acts: Vec<Action> = self
-                .duel
-                .legal_actions()
+                .legal()
                 .into_iter()
                 .filter(|a| matches!(a, Action::Activate { source, .. } if source.player == HUMAN && source.loc == Location::Extra))
                 .collect();

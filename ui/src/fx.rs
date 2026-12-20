@@ -294,6 +294,18 @@ impl Fx {
         std::mem::take(&mut self.flights)
     }
 
+    /// Cards the queued effects will show big (showcases, fusions).
+    pub fn upcoming(&self) -> Vec<CardId> {
+        self.queue
+            .iter()
+            .flat_map(|c| match &c.kind {
+                CueKind::Showcase { card, .. } => vec![*card],
+                CueKind::Fusion { materials, card, .. } => materials.iter().copied().chain([*card]).collect(),
+                _ => Vec::new(),
+            })
+            .collect()
+    }
+
     /// `p`'s discarded cards still waiting in the hand (their discard
     /// hasn't played yet), as `(card, hand index before, nth)`: the hand
     /// is drawn with them in their places till they fly.

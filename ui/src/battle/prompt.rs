@@ -225,7 +225,7 @@ impl Battle {
         // An effect of the human's they may use or not ("you can"): Yes
         // outlines its card to pick.
         if let PromptKind::ChooseTargets { source } = self.duel.prompt().kind {
-            let legal = self.duel.legal_actions();
+            let legal = self.legal();
             if !legal.contains(&Action::Pass) {
                 return None;
             }
@@ -243,7 +243,7 @@ impl Battle {
         if self.duel.prompt().kind == PromptKind::Idle
             && matches!(self.duel.phase, Phase::Draw | Phase::Standby | Phase::End)
         {
-            let legal = self.duel.legal_actions();
+            let legal = self.legal();
             let acts: Vec<Action> = legal.iter().filter(|a| matches!(a, Action::Activate { .. })).cloned().collect();
             let on = if self.duel.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
             if !acts.is_empty() && legal.contains(&on) {
@@ -286,7 +286,7 @@ impl Battle {
                 .chain(
                     // "Any number of": the player may stop (Giant Germ,
                     // Cyber Jar's face-down monsters).
-                    d.legal_actions().contains(&Action::Pass).then(|| ("Done".to_string(), Then::Apply(Action::Pass))),
+                    self.legal().contains(&Action::Pass).then(|| ("Done".to_string(), Then::Apply(Action::Pass))),
                 )
                 .collect();
             faces.resize(options.len(), Face::Text);
@@ -305,8 +305,8 @@ impl Battle {
             let me = d.prompt().player;
             let a = CardRef::monster(me, attacker);
             let name = d.card_at(a).map(|id| self.card_name(id)).unwrap_or_default();
-            let mut options: Vec<(String, Then)> = d
-                .legal_actions()
+            let mut options: Vec<(String, Then)> = self
+                .legal()
                 .into_iter()
                 .filter_map(|act| match act {
                     Action::Attack { target: AttackTarget::Direct, .. } => Some(("Attack directly".to_string(), Then::Apply(act))),
@@ -362,7 +362,7 @@ impl Battle {
             },
         };
         let chain: Vec<ChainLink> = d.chain().iter().map(|l| ChainLink { card: l.card, player: l.player }).collect();
-        let legal = d.legal_actions();
+        let legal = self.legal();
         let acts: Vec<Action> = legal.into_iter().filter(|a| matches!(a, Action::Activate { .. })).collect();
         if acts.is_empty() {
             // Stopping at every window (A held): nothing to do here.

@@ -39,6 +39,10 @@ pub struct Textures {
     full: HashMap<CardId, TexId>,
     /// Full-size faces of Tokens' other artworks (see [`Textures::full_on_field`]).
     full_arts: HashMap<(CardId, String), TexId>,
+    /// Full-size faces being drawn off the main thread (see
+    /// [`Textures::want_full`]): asked for, and where they arrive.
+    full_asked: std::collections::HashSet<CardId>,
+    full_done: (std::sync::mpsc::Sender<(CardId, Option<RgbaImage>)>, std::sync::mpsc::Receiver<(CardId, Option<RgbaImage>)>),
     /// Pictures loaded by path (a sigil's icon on its face), `None` if missing.
     files: HashMap<PathBuf, Option<TexId>>,
     img_dir: PathBuf,
@@ -248,6 +252,8 @@ impl Textures {
             missing: Default::default(),
             full: HashMap::new(),
             full_arts: HashMap::new(),
+            full_asked: Default::default(),
+            full_done: std::sync::mpsc::channel(),
             files: HashMap::new(),
             img_dir: img_dir.to_path_buf(),
         })
@@ -323,12 +329,47 @@ impl Textures {
         t
     }
 
+    /// Start drawing card `id`'s full-size face off the main thread (a
+    /// face takes ~100 ms: drawn as it is shown, it froze the frame). It
+    /// arrives with [`Textures::take_full`].
+    pub fn want_full(&mut self, id: CardId) {
+        if self.full.contains_key(&id) || !self.full_asked.insert(id) {
+            return;
+        }
+        let (dir, tx) = (self.img_dir.clone(), self.full_done.0.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send((id, crate::faces::render(&dir, id, None, crate::faces::SCREEN_W)));
+        });
+    }
+
+    /// Upload the full-size faces drawn since the last call.
+    pub fn take_full(&mut self, gpu: &mut Gpu) {
+        while let Ok((id, img)) = self.full_done.1.try_recv() {
+            let t = match img {
+                Some(img) => gpu.upload(&img, Filter::Smooth),
+                None => self.unknown,
+            };
+            self.full.entry(id).or_insert(t);
+        }
+    }
+
+    /// Card `id`'s full-size face if it is ready, else (while it is drawn
+    /// off the main thread) its field-sized one: no frame waits for it.
+    pub fn full_soon(&mut self, id: CardId, gpu: &mut Gpu) -> TexId {
+        self.take_full(gpu);
+        if let Some(&t) = self.full.get(&id) {
+            return t;
+        }
+        self.want_full(id);
+        self.card(id)
+    }
+
     /// The full-size face of card `id` as it is on the field: a Token with
     /// several artworks, the one for what summoned it (see
     /// [`Textures::card_on_field`]).
     pub fn full_on_field(&mut self, id: CardId, token_from: Option<(CardId, u8)>, gpu: &mut Gpu) -> TexId {
         let art = self.token_arts.get(&id).and_then(|(names, _)| crate::faces::token_art(token_from, names).map(str::to_string));
-        let Some(art) = art else { return self.full(id, gpu) };
+        let Some(art) = art else { return self.full_soon(id, gpu) };
         let key = (id, art);
         if let Some(&t) = self.full_arts.get(&key) {
             return t;
@@ -392,6 +433,8 @@ impl Textures {
             missing: Default::default(),
             full: HashMap::new(),
             full_arts: HashMap::new(),
+            full_asked: Default::default(),
+            full_done: std::sync::mpsc::channel(),
             files: HashMap::new(),
             img_dir: PathBuf::new(),
         }

@@ -79,6 +79,7 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
         banish_pending: [0, 1].map(|p| b.fx.banish_pending(p)),
         draw_pending: [0, 1].map(|p| b.fx.draw_pending(p)),
         hand_held: [0, 1].map(|p| b.fx.hand_held(p)),
+        upcoming: b.fx.upcoming(),
         summon_pending: b.fx.summon_pending(),
         held: b.fx.held_positions(),
         field_pending: b.fx.field_pending(),

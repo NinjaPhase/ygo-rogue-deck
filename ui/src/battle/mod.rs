@@ -92,6 +92,10 @@ pub struct SeedSearch {
 
 pub struct Battle {
     pub duel: Duel,
+    /// The legal actions as last listed, and the duel's step count then
+    /// (see [`Battle::legal`]): listing them runs every effect's target
+    /// search, so they are listed once until the duel changes.
+    legal_cache: std::cell::RefCell<Option<(usize, Vec<Action>)>>,
     ai: RuleAgent,
     /// The duel log, turn by turn and step by step.
     pub log: DuelLog,
@@ -193,6 +197,7 @@ impl Battle {
             duel,
             ai,
             log: DuelLog::default(),
+            legal_cache: std::cell::RefCell::new(None),
             hover: None,
             detail: None,
             detail_at: None,
@@ -255,6 +260,7 @@ impl Battle {
                     let actor = b.duel.prompt().player;
                     let title = b.action_title(a);
                     let events = b.duel.apply(a.clone()).map_err(|e| e.to_string())?;
+                    b.forget_legal();
                     b.record_step(Some(actor), title, &events, &before);
                 }
                 &duel_core::engine::Step::FullChain { player, on } => b.duel.set_full_chain(player, on),
@@ -332,7 +338,7 @@ impl Battle {
             return true;
         }
         let prompt = self.duel.prompt();
-        let legal = self.duel.legal_actions();
+        let legal = self.legal();
         // A flip effect of the human's: pick its targets now.
         if prompt.player == HUMAN
             && let PromptKind::ChooseTargets { source } = prompt.kind
@@ -392,9 +398,30 @@ impl Battle {
         let prompt = self.duel.prompt();
         let PromptKind::Pick { card } = prompt.kind else { return None };
         let mine = self.duel.chain().last().is_some_and(|l| l.player == HUMAN && l.card == card);
-        let must = self.duel.pick_progress().is_some_and(|p| p.min >= 1) && !self.duel.legal_actions().contains(&Action::Pass);
+        let must = self.duel.pick_progress().is_some_and(|p| p.min >= 1) && !self.legal().contains(&Action::Pass);
         let options = self.duel.pick_options();
         (prompt.player == HUMAN && mine && must && options.len() == 1).then(|| options[0])
+    }
+
+    /// The duel's legal actions, listed once until the duel changes: every
+    /// change the engine makes is a step (an action, a chain setting, a
+    /// surrender); a change made around it calls [`Battle::forget_legal`].
+    pub fn legal(&self) -> Vec<Action> {
+        let steps = self.duel.step_count();
+        if let Some((at, l)) = self.legal_cache.borrow().as_ref()
+            && *at == steps
+        {
+            return l.clone();
+        }
+        let l = self.duel.legal_actions();
+        *self.legal_cache.borrow_mut() = Some((steps, l.clone()));
+        l
+    }
+
+    /// The duel was changed outside the engine's steps (a seeded card
+    /// added, a result set): list its legal actions afresh next time.
+    pub fn forget_legal(&self) {
+        self.legal_cache.borrow_mut().take();
     }
 
     pub fn apply(&mut self, a: Action) {
@@ -409,6 +436,7 @@ impl Battle {
     /// error).
     pub fn apply_events(&mut self, a: Action) -> Result<Vec<Event>, String> {
         let _s = duel_core::prof::span("battle.apply");
+        self.forget_legal();
         if let Action::Attack { attacker, .. } = a
             && self.duel.prompt().player == HUMAN
         {
@@ -430,7 +458,9 @@ impl Battle {
         });
         let mover = self.duel.prompt().player;
         let title = self.action_title(&a);
-        let result = match self.duel.apply(a) {
+        let result = self.duel.apply(a);
+        self.forget_legal();
+        let result = match result {
             Ok(events) => {
                 if let (Some(r), Some(p)) = (&mut self.recorder, pending) {
                     r.after(p, &self.duel, &events);
@@ -710,6 +740,7 @@ impl Battle {
             self.duel.players[p].hand.push(card);
             self.fx.push_events(&[Event::Draw { player: p, card }], &before, &self.duel.players);
         }
+        self.forget_legal();
         self.version += 1;
     }
 

@@ -167,7 +167,7 @@ impl Battle {
             cells,
             tab: None,
             title,
-            can_pass: self.duel.legal_actions().contains(&Action::Pass),
+            can_pass: self.legal().contains(&Action::Pass),
             places,
             ordered,
             order: if ordered { self.pick_order.iter().copied().filter(|r| options.contains(r)).collect() } else { Vec::new() },

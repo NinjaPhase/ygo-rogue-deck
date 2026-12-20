@@ -113,6 +113,9 @@ pub struct FxView {
     /// Per player, discarded cards still drawn in the hand till their
     /// discard plays, as `(card, hand index before, nth)`.
     pub hand_held: [Vec<(CardId, usize, usize)>; 2],
+    /// Cards about to be shown big (queued showcases, fusions): their
+    /// full-size faces are drawn ahead.
+    pub upcoming: Vec<CardId>,
     /// Monster zones whose Special Summon is still being shown: left empty
     /// until it has played (it lands after).
     pub summon_pending: Vec<CardRef>,
@@ -870,18 +873,28 @@ impl Renderer {
         let on_field = view.duel.players.iter().flat_map(|p| {
             p.monsters.iter().chain(p.spell_traps.iter()).chain(std::iter::once(&p.field_zone)).flatten().map(|f| f.card)
         });
-        self.textures.preload(on_field.collect::<Vec<_>>(), &mut self.gpu);
-        // A Field Spell's art is stretched under the zones: draw it big.
+        {
+            let _s = duel_core::prof::span("scene.preload");
+            self.textures.preload(on_field.collect::<Vec<_>>(), &mut self.gpu);
+        }
+        // A Field Spell's art is stretched under the zones: drawn big (off
+        // the main thread; its small face until then).
         for pl in &view.duel.players {
             if let Some(f) = &pl.field_zone {
-                self.textures.full(f.card, &mut self.gpu);
+                self.textures.full_soon(f.card, &mut self.gpu);
             }
+        }
+        // Big faces of cards about to be shown, drawn ahead off the main
+        // thread.
+        for &id in &view.fx.upcoming {
+            self.textures.want_full(id);
         }
         let mut items = {
             let _s = duel_core::prof::span("scene.build");
             build(&self.textures, &mut self.animator, &cam, view, now)
         };
         if let Some(hud) = &view.hud {
+            let _s = duel_core::prof::span("scene.hud_draw");
             let showcase = match &hud.effect {
                 // A sigil's or curse's face: its icon, if it has one.
                 Some(HudEffect::Showcase { face: Some(f), .. }) => f.icon.as_deref().and_then(|p| self.textures.file(p, &mut self.gpu)),
@@ -897,16 +910,19 @@ impl Renderer {
                     Some(HudEffect::Fusion { materials, card, .. }) => {
                         let mut mats = [None; 3];
                         for (slot, &m) in mats.iter_mut().zip(materials) {
-                            *slot = Some(self.textures.full(m, &mut self.gpu));
+                            *slot = Some(self.textures.full_soon(m, &mut self.gpu));
                         }
-                        Some((mats, self.textures.full(*card, &mut self.gpu)))
+                        Some((mats, self.textures.full_soon(*card, &mut self.gpu)))
                     }
                     _ => None,
                 },
             };
             items.extend(hud::build(hud, w as f32 / s, h as f32 / s, s, &mut self.font, showcase, &tex));
         }
-        self.font.sync(&mut self.gpu, &mut items);
+        {
+            let _s = duel_core::prof::span("scene.font_sync");
+            self.font.sync(&mut self.gpu, &mut items);
+        }
         let canvas = {
             let _s = duel_core::prof::span("scene.gpu_draw");
             self.gpu.draw(&cam, &items)?
