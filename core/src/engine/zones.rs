@@ -44,12 +44,18 @@ impl Duel {
     }
 
     /// Take several cards at once: a pile's last first, so the others keep
-    /// their places. (where it was, the card, properly summoned).
-    pub(super) fn take_all(&mut self, refs: &[CardRef], ev: &mut Vec<Event>) -> Vec<(CardRef, CardId, bool)> {
+    /// their places. (where it was, the card, properly summoned, its
+    /// owner).
+    pub(super) fn take_all(&mut self, refs: &[CardRef], ev: &mut Vec<Event>) -> Vec<(CardRef, CardId, bool, PlayerId)> {
         let mut refs = refs.to_vec();
         refs.sort_by_key(|r| std::cmp::Reverse(r.idx));
         refs.dedup();
-        refs.into_iter().filter_map(|r| self.take(r, ev).map(|(card, proper)| (r, card, proper))).collect()
+        refs.into_iter()
+            .filter_map(|r| {
+                let owner = self.owner_of(r);
+                self.take(r, ev).map(|(card, proper)| (r, card, proper, owner))
+            })
+            .collect()
     }
 
     /// Put `card` in its owner's GY (a Token is gone instead).
@@ -76,10 +82,12 @@ impl Duel {
         }
     }
 
-    /// Destroy the card at `r` (by battle or by an effect): to the GY.
+    /// Destroy the card at `r` (by battle or by an effect): to its
+    /// owner's GY.
     pub(super) fn destroy(&mut self, r: CardRef, battle: bool, ev: &mut Vec<Event>) -> bool {
+        let owner = self.owner_of(r);
         let Some((card, proper)) = self.take(r, ev) else { return false };
-        self.put_in_grave(r.player, card, proper);
+        self.put_in_grave(owner, card, proper);
         ev.push(Event::Destroyed { player: r.player, card, battle });
         true
     }
@@ -118,6 +126,33 @@ impl Duel {
     /// Shuffle `player`'s Deck.
     pub fn shuffle_deck(&mut self, player: PlayerId) {
         self.players[player].deck.shuffle(&mut self.rng);
+    }
+
+    /// Take control of the monster at `r` for `p` (Change of Heart), into
+    /// their free Monster Zone: its new place. `until`: the turn in whose
+    /// End Phase it goes back (`None`: it is going back now).
+    pub(super) fn move_control(&mut self, r: CardRef, p: PlayerId, until: Option<u32>, ev: &mut Vec<Event>) -> Option<CardRef> {
+        if r.loc != Location::Monster || r.player == p {
+            return None;
+        }
+        let zone = self.players[p].free_monster_zone()?;
+        let mut m = self.players[r.player].monsters[r.idx].take()?;
+        let owner = m.owner.unwrap_or(r.player);
+        m.owner = (owner != p).then_some(owner);
+        m.control_until = until.filter(|_| owner != p);
+        let card = m.card;
+        self.players[p].monsters[zone] = Some(m);
+        let to = CardRef::monster(p, zone);
+        // Its equips stay on it.
+        for q in 0..2 {
+            for st in self.players[q].spell_traps.iter_mut().flatten() {
+                if st.equipped_to == Some(r) {
+                    st.equipped_to = Some(to);
+                }
+            }
+        }
+        ev.push(Event::ControlChanged { player: p, card, zone });
+        Some(to)
     }
 
     /// Place `card` in `p`'s free Monster Zone, face-up in `position`: a

@@ -150,6 +150,18 @@ pub(super) struct Picking {
     pub(super) picked: Vec<CardRef>,
 }
 
+/// A card destroyed instead of its controller's Trap Cards when the chain
+/// link it answered would destroy them (Fake Trap's `destroy_instead`). It
+/// stays on the field till the chain is resolved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Decoy {
+    pub(super) player: PlayerId,
+    pub(super) at: CardRef,
+    pub(super) card: CardId,
+    /// The chain index of the link it answered.
+    pub(super) link: usize,
+}
+
 /// How many cards a pick still takes (see `Duel::pick_progress`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PickProgress {

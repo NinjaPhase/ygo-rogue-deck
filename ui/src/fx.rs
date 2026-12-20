@@ -889,7 +889,22 @@ impl Fx {
                     SHOWCASE,
                     Some(Sfx::Destroyed),
                 ),
-                Event::ControlChanged { .. } => Cue::sound(Sfx::Summon),
+                // Taken (Change of Heart) or given back: shown landing in
+                // its new zone, if it is still there.
+                Event::ControlChanged { player, card, zone } => {
+                    let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| m.card == *card);
+                    Cue::new(
+                        CueKind::Showcase {
+                            card: *card,
+                            style: ShowStyle::Reveal,
+                            glow: landed.map(|_| CardRef::monster(*player, *zone)),
+                            at: landed.map(|_| CardRef::monster(*player, *zone)),
+                            token_from: None,
+                        },
+                        SHOWCASE,
+                        Some(Sfx::Summon),
+                    )
+                }
                 // From a GY into the hand (Magician of Faith): it flies
                 // from the pile to its slot there, like a draw.
                 Event::AddedToHand { player, card } if before[*player].graveyard.contains(card) => {

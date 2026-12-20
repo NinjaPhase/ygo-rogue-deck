@@ -7,11 +7,11 @@ up to date) and plays without its effect. The old JSON effects stay in
 `cards.db` as data, unread. Card stats (ATK, Type, text) always come from
 `cards.db`.
 
-So far the effect cards of OCG Vol.1 to Vol.4 and Starter Box:
+So far the effect cards of OCG Vol.1 to Vol.5 and Starter Box:
 Theatrical Release are scripted (`core/scripts/vol1/vol1.ygo`,
 `core/scripts/starter_box/starter_box.ygo` and so on). Try them with
 `seeds/<set>_effects.json` (every effect card in hand or Set) or
-`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol4` or
+`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol5` or
 `starter_box`.
 
 How to script a new set, step by step (and how to add what the language
@@ -120,10 +120,51 @@ card fissure {
   makes the player pick even when there is only one choice (the Equip
   Spells); without it (`select = false`, the default) a lone target is
   picked for them. `up_to = true`: from 1 to the count (Gravedigger Ghoul;
-  only an effect's last `target`).
+  only an effect's last `target`). `select(..., up_to = true)` too, as it
+  resolves: the player picks 1 or more and stops with Done (The Cheerful
+  Coffin).
+- `continuous: [ direct_attack(this) ];` on a monster: it can attack
+  directly though they have monsters (Mystic Lamp).
+- `when(battle_damage(this, $opp))`: this card inflicted battle damage to
+  the opponent (Masked Sorcerer, White Magical Hat).
+- `cost: [ discard(select(card, 1, $user.hand)) ]`: a `select` in
+  `cost:` is picked as it activates, with the targets (not shown as
+  one), and paid then; `tribute(this)` (Blast Juggler) likewise. A cost
+  can't pick the Spell being activated, and a card it takes can't then be
+  targeted.
+- `discard(cards)`, `tribute(cards)`, `random(filter, count, zones)`
+  (White Magical Hat: `discard(random(card, 1, $opp.hand))`); `card` is
+  any card.
+- `during(phase($user, standby_phase))` in `condition:`: a trigger as that
+  phase starts (Blast Juggler; `optional: true` asks). With `speed:
+  quick;`, `during(phase($opp, damage_calculation))`: usable only in
+  damage calculation, and only that is (Sanga of the Thunder); with
+  `this.being_attacked` and `attacking` (the attacker) and `limit:
+  once_while_face_up;`. `set_atk(cards, n, until = damage_calculation)`.
+- `take_control(cards, until = end_phase)` (Change of Heart): to your
+  Monster Zone, back to its owner's in the End Phase. A card leaving the
+  field goes to its owner's GY, hand or banishment.
+- `when(activated($opp))`: answering the opponent's chain link just
+  activated, `$event.card` its card. `negate_effect(cards[, out])` (Anti
+  Raigeki: `negate_effect($event.card, 1), count(card, $out.1) > 0,
+  ...`). `$event.destroys`: the cards that link would destroy now;
+  `$event.destroys & $user.spell_trap_zone` the ones in a zone.
+  `destroy_instead(this)` (Fake Trap): when that link destroys Traps of
+  yours, this card is destroyed in their place (the Set ones are shown);
+  it stays on the field till the chain is resolved.
+- `reorder_deck_top($user, 5)` (Big Eye): the player orders the top 5
+  (fewer if the Deck has fewer).
+- `summon { label: ...; cost: [...]; }` (a card field): a summon
+  procedure: from the hand in your Main Phase, its cost paid and the card
+  Special Summoned properly, no chain (Larvae Moth Tributes
+  `select(face_up & name == petit_moth & turns_equipped(cocoon_of_evolution)
+  >= 2, 1, $user.monster_zone)`). `summon_condition: special_only;` with
+  no `by`: only its own procedure. `turns_equipped(name)`: how many of its
+  controller's End Phases an Equip Card of that name has been on the
+  monster (-1: none).
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D76) and `COMPILE.md` there (the bytecode).
+(D1–D89) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -140,10 +181,17 @@ attack | defense])` (left out: the player chooses) or
 `equip(card, atk, def[, original = true])`,
 `gain_lp(player, n)`, `damage(player, n)`, `choose_player()`,
 `when(summoned(who, kinds))`, `when(flipped(this))`,
-`when(attacked(this))`, `fusion_summon()`; in
+`when(attacked(this))`, `fusion_summon()`, `discard(cards[, out])`,
+`tribute(cards[, out])`, `random(filter, count, zones)`,
+`reorder_deck_top(player, n)`, `set_atk(cards, n, until =
+damage_calculation)`, `take_control(cards, until = end_phase[, out])`,
+`negate_effect(cards[, out])`, `destroy_instead(this)`,
+`turns_equipped(card_name)`, `when(battle_damage(this, $opp))`,
+`when(activated($opp))`, `during(phase(who, standby_phase |
+damage_calculation))`; in
 `continuous:`
 `cannot_attack(who)`, `boost(races, atk, def)`, `lock_position(race,
-position)`.
+position)`, `direct_attack(this)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).
@@ -152,16 +200,21 @@ Each action is the engine's own code (`vm_action` in
 
 - `$out.N` filled by a `cost:` isn't carried to `resolve:`.
 - An Equip Spell isn't destroyed when its monster stops being of its Type.
-- No negation, protection, coin tosses or declarations yet: the cards that
-  need them are unimplemented.
+- Negation is of a chain link's effect only (`negate_effect`); no
+  protection, coin tosses or declarations yet: the cards that need them
+  are unimplemented.
 - Sigils and curses have no duel effects until written in YGOScript.
 - `target(...)` has no prompt text of its own.
-- Only the `summoned`, `flipped` and `attacked` events exist.
+- Only the `summoned`, `flipped`, `attacked`, `battle_damage` and
+  `activated` events exist.
 - An `If ...:` condition (Elegant Egotist's) is checked on activation
   only, as PSCT means (and ygopro does); this is intended, not a gap.
-- Petit Moth's evolution (Cocoon of Evolution's turn count) waits for
-  Larvae Moth's set.
-- `continuous:` knows `cannot_attack`, `boost` and `lock_position`; their
+- `$event.destroys` sees `destroy`s only, not a card's own move to the GY
+  by other means; a `select` in that link counts every card it could
+  pick.
+- `during(...)` knows the Standby Phase and damage calculation only.
+- `continuous:` knows `cannot_attack`, `boost`, `lock_position` and
+  `direct_attack`; their
   filters are Types only (`race == A | race == B`), and `lock_position`
   takes one.
 - `fusion_summon()` takes no arguments: other Fusion Spells (materials

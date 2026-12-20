@@ -65,7 +65,8 @@ Everything is optional. Cards are names (case ignored) or ids.
   Fusion Monster), `banished`, `field` (a Field Spell),
   `monsters`: `"X"` or `{"card": "X", "pos": "atk"|"def"|"set", "zone": 0-4, "this_turn": true}`,
   `spell_traps`: `"X"` or `{"card": "X", "up": true, "zone": 0-4, "this_turn": true}` (set unless `up`).
-  `"equip": "M"` equips it to the monster M on the same side (face-up; M counts as Special Summoned), e.g. Call of the Haunted and the monster it brought back.
+  `"equip": "M"` equips it to the monster M on the same side (face-up; M counts as Special Summoned), e.g. Call of the Haunted and the monster it brought back;
+  `"turns": N` with it: it has been equipped for N of its controller's turns (Cocoon of Evolution on Petit Moth, for Larvae Moth).
 - A side's `deck` left out: its real Deck (yours, or the opponent's) less
   the cards the board put elsewhere, shuffled. `extra` left out: its real
   Extra Deck. `hand` left out: empty.

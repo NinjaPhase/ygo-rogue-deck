@@ -11,7 +11,8 @@ use std::sync::Arc;
 use super::*;
 use crate::effects::{ALL_ATTRIBUTES, RACES};
 use crate::script::load::{CardScript, EffectScript, Instr, decode};
-use crate::script::op::{Op, who};
+use crate::script::op::{Op, TARGET_UP_TO, who};
+use rand::seq::SliceRandom;
 
 /// A value on the VM's stack.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,6 +83,48 @@ fn slot_set(slots: &mut Vec<(u16, Vec<CardRef>)>, n: u16, v: Vec<CardRef>) {
     slots.push((n, v));
 }
 
+/// The zone kind (`op::ZONES`) a card is in.
+fn zone_kind(loc: Location) -> u16 {
+    match loc {
+        Location::Hand => 0,
+        Location::Deck => 1,
+        Location::Grave => 2,
+        Location::Banished => 3,
+        Location::Monster => 4,
+        Location::SpellTrap => 5,
+        Location::FieldZone => 6,
+        Location::Extra => 7,
+    }
+}
+
+/// What a `select` at `at` picks cards for, as the pick's question: the
+/// action its cards go to ("Choose a card to discard").
+fn select_prompt(code: &[u8], at: usize, count: usize, up_to: bool) -> String {
+    let mut pos = at;
+    let _ = decode(code, &mut pos);
+    let mut what = "";
+    while let Ok(i) = decode(code, &mut pos) {
+        what = match i.op {
+            Op::StoreOut | Op::LoadOut => continue,
+            Op::Discard => "to discard",
+            Op::Tribute => "to Tribute",
+            Op::SendToGraveyard => "to send to the GY",
+            Op::Banish => "to banish",
+            Op::Destroy => "to destroy",
+            _ => "",
+        };
+        break;
+    }
+    if what.is_empty() {
+        return "Choose a card".into();
+    }
+    match (count, up_to) {
+        (1, _) => format!("Choose a card {what}"),
+        (n, true) => format!("Choose up to {n} cards {what}"),
+        (n, false) => format!("Choose {n} cards {what}"),
+    }
+}
+
 impl Duel {
     /// The script of the card at `source`, and the effect `eff` runs.
     fn script_of(&self, eff: &EffectDecl, id: CardId) -> Option<(Arc<CardScript>, usize)> {
@@ -142,6 +185,10 @@ impl Duel {
             }),
             6 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_attack()),
             7 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.position.is_attack()),
+            8 => data.is_some(),
+            // The current attack's target, and its attacker.
+            9 => matches!(self.attack, Some((a, AttackTarget::Monster(z))) if r == CardRef::monster(opponent(a.player), z)),
+            10 => self.attack.is_some_and(|(a, _)| a == r),
             _ => false,
         }
     }
@@ -291,6 +338,31 @@ impl Duel {
                     return Ok(Step::Ret(None));
                 }
             }
+            Op::Intersect => {
+                let b = pop(st)?;
+                let a = cards(pop(st)?)?;
+                let kept = match b {
+                    Value::Zones(zs) => a.into_iter().filter(|r| zs.contains(&(r.player, zone_kind(r.loc)))).collect(),
+                    Value::Cards(c) => a.into_iter().filter(|r| c.contains(r)).collect(),
+                    v => return Err(format!("`intersect` with {v:?}")),
+                };
+                st.stack.push(Value::Cards(kept));
+            }
+            Op::EventDestroys => st.stack.push(Value::Cards(self.would_destroy(env.event))),
+            Op::TurnsEquipped => {
+                let c = cards(pop(st)?)?;
+                let code = arg(0) as CardId;
+                let n = c.first().map_or(-1, |&r| {
+                    self.equips_of(r)
+                        .into_iter()
+                        .filter(|(id, _)| *id == code)
+                        .filter_map(|(_, at)| self.field_card(at))
+                        .map(|f| f.equip_turns as i32)
+                        .max()
+                        .unwrap_or(-1)
+                });
+                st.stack.push(Value::Int(n));
+            }
             Op::Target
             | Op::Select
             | Op::Destroy
@@ -309,7 +381,15 @@ impl Duel {
             | Op::ChoosePlayer
             | Op::AddToHand
             | Op::DestroyAt
-            | Op::CannotAttackNextTurn => {
+            | Op::CannotAttackNextTurn
+            | Op::Discard
+            | Op::Tribute
+            | Op::Random
+            | Op::ReorderDeckTop
+            | Op::SetAtk
+            | Op::TakeControl
+            | Op::NegateEffect
+            | Op::DestroyInstead => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
             }
@@ -348,6 +428,9 @@ impl Duel {
         let Some(start) = e.activation else { return Plan::Done(st) };
         st.pc = start as usize;
         let mut used = 0;
+        // Cards a cost takes away (Blast Juggler Tributing itself): they
+        // can't be targeted after.
+        let mut gone: Vec<CardRef> = Vec::new();
         loop {
             let step = match self.vm_step(&s.bytes, &mut st, env) {
                 Ok(s) => s,
@@ -362,69 +445,165 @@ impl Duel {
                     st.pc = pos;
                     let take = |st: &mut VmState| st.stack.pop();
                     match i.op {
-                        Op::Target => {
+                        // A target, or a cost's pick (Tribute to the
+                        // Doomed's discard): chosen as it activates.
+                        Op::Target | Op::Select => {
                             let (Some(Value::Int(count)), Some(Value::Cards(cands))) = (take(&mut st), take(&mut st)) else {
                                 return Plan::Fail;
                             };
                             let count = count.max(0) as usize;
-                            let slot = i.args[0].int() as u16;
-                            // `up_to`: the last target, so the picks left are all its.
-                            let up_to = i.args[1].int() as u16 & crate::script::op::TARGET_UP_TO != 0;
+                            let flags = i.args[if i.op == Op::Target { 1 } else { 0 }].int() as u16;
+                            // `up_to`: the last pick, so the picks left are all its.
+                            let up_to = flags & TARGET_UP_TO != 0;
                             let min = if up_to { 1.min(count) } else { count };
                             let count = if up_to && picks.len() > used { (picks.len() - used).min(count) } else { count };
-                            if bind {
+                            let chosen = if bind {
                                 let end = (used + count).min(picks.len());
-                                slot_set(&mut st.targets, slot, picks[used..end].to_vec());
+                                let c = picks[used..end].to_vec();
                                 used = end;
-                                continue;
+                                c
+                            } else {
+                                let cands: Vec<CardRef> = self.script_targetable(source, cands).into_iter().filter(|c| !gone.contains(c)).collect();
+                                if picks.len() <= used && count > 0 || picks.len() < used + count {
+                                    return if cands.len() < min { Plan::Fail } else { Plan::Choice(cands, min, count) };
+                                }
+                                let mine = &picks[used..used + count];
+                                if !mine.iter().all(|p| cands.contains(p)) {
+                                    return Plan::Fail;
+                                }
+                                used += count;
+                                mine.to_vec()
+                            };
+                            if i.op == Op::Target {
+                                slot_set(&mut st.targets, i.args[0].int() as u16, chosen);
+                            } else {
+                                st.stack.push(Value::Cards(chosen));
                             }
-                            let cands = self.script_targetable(source, cands);
-                            if picks.len() <= used && count > 0 || picks.len() < used + count {
-                                return if cands.len() < min { Plan::Fail } else { Plan::Choice(cands, min, count) };
-                            }
-                            let mine = &picks[used..used + count];
-                            if !mine.iter().all(|p| cands.contains(p)) {
-                                return Plan::Fail;
-                            }
-                            slot_set(&mut st.targets, slot, mine.to_vec());
-                            used += count;
                         }
                         // Costs aren't paid while planning.
-                        Op::Select
-                        | Op::Destroy
-                        | Op::SendToGraveyard
-                        | Op::SpecialSummon
-                        | Op::Flip
-                        | Op::ReturnToHand
-                        | Op::AddToHand
-                        | Op::Banish
-                        | Op::ChangePosition => {
-                            if i.op == Op::Select {
-                                take(&mut st);
-                            }
-                            take(&mut st);
-                            st.stack.push(Value::Cards(Vec::new()));
-                        }
                         _ => {
-                            let n = match i.op {
-                                Op::Equip => 3,
-                                Op::Reveal | Op::DestroyAt | Op::CannotAttackNextTurn => 1,
-                                Op::FusionSummon => 0,
-                                // Planning: any player will do.
-                                Op::ChoosePlayer => {
-                                    st.stack.push(Value::Players(vec![env.me]));
-                                    0
-                                }
-                                _ => 2,
-                            };
-                            for _ in 0..n {
-                                take(&mut st);
+                            let acted = self.plan_skip(&i, &mut st, env);
+                            if matches!(i.op, Op::Tribute | Op::Discard | Op::SendToGraveyard | Op::Banish | Op::Destroy) {
+                                gone.extend(acted);
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    /// An action while planning: its operands taken off the stack and
+    /// nothing done (a result of cards is pushed empty). The cards it
+    /// would act on.
+    fn plan_skip(&self, i: &Instr, st: &mut VmState, env: &Env) -> Vec<CardRef> {
+        let take = |st: &mut VmState| st.stack.pop();
+        match i.op {
+            Op::Destroy
+            | Op::SendToGraveyard
+            | Op::SpecialSummon
+            | Op::Flip
+            | Op::ReturnToHand
+            | Op::AddToHand
+            | Op::Banish
+            | Op::ChangePosition
+            | Op::Discard
+            | Op::Tribute
+            | Op::TakeControl
+            | Op::NegateEffect => {
+                let acted = match take(st) {
+                    Some(Value::Cards(c)) => c,
+                    _ => Vec::new(),
+                };
+                st.stack.push(Value::Cards(Vec::new()));
+                acted
+            }
+            Op::Select | Op::Random | Op::Target => {
+                take(st);
+                take(st);
+                if i.op != Op::Target {
+                    st.stack.push(Value::Cards(Vec::new()));
+                }
+                Vec::new()
+            }
+            Op::Equip => {
+                for _ in 0..3 {
+                    take(st);
+                }
+                Vec::new()
+            }
+            Op::Reveal | Op::DestroyAt | Op::CannotAttackNextTurn | Op::DestroyInstead => {
+                take(st);
+                Vec::new()
+            }
+            Op::FusionSummon => Vec::new(),
+            // Planning: any player will do.
+            Op::ChoosePlayer => {
+                st.stack.push(Value::Players(vec![env.me]));
+                Vec::new()
+            }
+            // Players or cards, and a number: `draw`, `damage`, `gain_lp`,
+            // `reorder_deck_top`, `set_atk`.
+            _ => {
+                take(st);
+                take(st);
+                Vec::new()
+            }
+        }
+    }
+
+    /// The cards the chain link of the card at `at` would destroy if it
+    /// resolved now (Fake Trap's `$event.destroys`): its resolution run
+    /// without doing anything, every card a `destroy` gets counted (and
+    /// every card a `select` could pick).
+    fn would_destroy(&self, at: Option<CardRef>) -> Vec<CardRef> {
+        let Some(at) = at else { return Vec::new() };
+        let Some(link) = self.chain.iter().rev().find(|l| l.source == at && self.card_at(at) == Some(l.card)) else { return Vec::new() };
+        let Some(eff) = self.link_effect(link) else { return Vec::new() };
+        let Some((s, i)) = self.script_of(eff, link.card) else { return Vec::new() };
+        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None };
+        let picks: Vec<CardRef> = link.targets.iter().map(|(r, _)| *r).collect();
+        let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
+            Plan::Done(st) => st,
+            _ => VmState::default(),
+        };
+        for (_, cards) in &mut st.targets {
+            cards.retain(|r| link.targets.iter().any(|(t, id)| t == r && self.card_at(*r) == Some(*id)));
+        }
+        st.stack.clear();
+        st.pc = s.effects[i].resolution as usize;
+        let mut out = Vec::new();
+        // A bound on the steps (the code has no loops; this is a guard).
+        for _ in 0..10_000 {
+            let i = match self.vm_step(&s.bytes, &mut st, &env) {
+                Ok(Step::Next) => continue,
+                Ok(Step::Action(i)) => i,
+                _ => break,
+            };
+            let mut pos = i.at;
+            let _ = decode(&s.bytes, &mut pos);
+            st.pc = pos;
+            match i.op {
+                Op::Destroy => {
+                    let c = match st.stack.pop() {
+                        Some(Value::Cards(c)) => c,
+                        _ => Vec::new(),
+                    };
+                    out.extend(c.iter().copied().filter(|r| is_field(r.loc)));
+                    st.stack.push(Value::Cards(c));
+                }
+                // Any of them could be picked.
+                Op::Select | Op::Random => {
+                    st.stack.pop();
+                    let c = st.stack.pop().unwrap_or(Value::Cards(Vec::new()));
+                    st.stack.push(c);
+                }
+                _ => {
+                    self.plan_skip(&i, &mut st, &env);
+                }
+            }
+        }
+        out
     }
 
     /// Every target list a scripted effect can be activated with (as
@@ -477,6 +656,17 @@ impl Duel {
             match ins.op {
                 Op::Ret => break,
                 Op::PushInt => last = ins.args[0].int(),
+                // A cost's pick, made as it activates (the cards to discard).
+                Op::Select => {
+                    let up_to = ins.args[0].int() as u16 & TARGET_UP_TO != 0;
+                    out.push(Choice {
+                        name: format!("cost{}", out.len() + 1),
+                        min: if up_to { 1 } else { last as usize },
+                        max: up_to.then_some(last as usize),
+                        prompt: select_prompt(&s.bytes, ins.at, last as usize, up_to),
+                        select: false,
+                    });
+                }
                 Op::Target => {
                     let flags = ins.args[1].int() as u16;
                     let select = flags & crate::script::op::TARGET_SELECT != 0;
@@ -495,6 +685,56 @@ impl Duel {
         out
     }
 
+
+    /// How many of an activation's picks are its cost's (they come before
+    /// its targets): not shown as targets.
+    pub(super) fn script_cost_picks(&self, eff: &EffectDecl, id: CardId) -> usize {
+        self.script_choices(eff, id).iter().filter(|c| c.name.starts_with("cost")).map(|c| c.min).sum()
+    }
+
+    /// Pay the cost of the chain link at `li` as it is activated (D17):
+    /// its `cost:` runs, a pick in it taken from the link's chosen cards
+    /// (they come first), up to its first target.
+    pub(super) fn script_pay(&mut self, li: usize, ev: &mut Vec<Event>) {
+        let Some(link) = self.chain.get(li).cloned() else { return };
+        let Some(eff) = self.link_effect(&link).cloned() else { return };
+        let Some((s, i)) = self.script_of(&eff, link.card) else { return };
+        let Some(start) = s.effects[i].activation else { return };
+        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None };
+        let picks: Vec<CardRef> = link.targets.iter().map(|(r, _)| *r).collect();
+        let mut st = VmState { pc: start as usize, ..Default::default() };
+        let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
+        let mut used = 0;
+        let before = self.effect_player.replace(link.player);
+        loop {
+            let Ok(step) = self.vm_step(&s.bytes, &mut st, &env) else { break };
+            match step {
+                Step::Next => {}
+                // The targets come after the cost: it is paid.
+                Step::Ret(_) => break,
+                Step::Action(i) if i.op == Op::Target => break,
+                Step::Action(i) if i.op == Op::Select => {
+                    let mut pos = i.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
+                    let count = match st.stack.pop() {
+                        Some(Value::Int(n)) => n.max(0) as usize,
+                        _ => 0,
+                    };
+                    st.stack.pop();
+                    let end = (used + count).min(picks.len());
+                    st.stack.push(Value::Cards(picks[used..end].to_vec()));
+                    used = end;
+                }
+                Step::Action(i) => {
+                    if !self.vm_action(&s.bytes, i, &mut st, &mut ctx, ev) {
+                        break;
+                    }
+                }
+            }
+        }
+        self.effect_player = before;
+    }
 
     /// Resolve a scripted link: fill its target slots from the cards
     /// chosen (those still there), then run its resolution. `false`: it
@@ -605,22 +845,28 @@ impl Duel {
         let me = ctx.me;
         match i.op {
             Op::Select => {
+                // `up_to`: from 1 to the count (The Cheerful Coffin); the
+                // player stops with `Pass`.
+                let up_to = i.args[0].int() as u16 & TARGET_UP_TO != 0;
                 let count = int(pop()).max(0) as usize;
                 let cands = cards(pop());
-                let picked = if cands.len() <= count {
+                let most = count.min(cands.len());
+                let ask = if up_to { cands.len() > 1 } else { cands.len() > count };
+                let picked = if !ask {
                     cands
-                } else if ctx.picked.len() >= count {
+                } else if ctx.picked.len() >= most || ctx.pick_done && !ctx.picked.is_empty() {
+                    ctx.pick_done = false;
                     std::mem::take(&mut ctx.picked)
                 } else {
                     // The player's choice (Fissure: a tie for the lowest ATK).
                     let options: Vec<CardRef> = cands.iter().copied().filter(|c| !ctx.picked.contains(c)).collect();
-                    let left = count - ctx.picked.len();
+                    let left = most - ctx.picked.len();
                     self.picking = Some(Picking {
                         player: me,
                         card: ctx.card,
-                        prompt: "Choose a card".into(),
+                        prompt: select_prompt(code, i.at, count, up_to),
                         good: options.iter().all(|r| r.player == me),
-                        min: left,
+                        min: if up_to { usize::from(ctx.picked.is_empty()) } else { left },
                         max: left,
                         options,
                         hand_limit: false,
@@ -634,13 +880,34 @@ impl Duel {
                 st.stack.push(Value::Cards(picked));
             }
             Op::Destroy => {
-                let done = cards(pop()).into_iter().filter(|&r| is_field(r.loc) && self.destroy(r, false, ev)).collect();
+                let mut what = cards(pop());
+                // Fake Trap: destroyed instead of its controller's Traps.
+                if let Some(k) = self.decoys.iter().position(|d| Some(d.link) == ctx.link && self.card_at(d.at) == Some(d.card)) {
+                    let d = self.decoys[k];
+                    let trap = |r: CardRef| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Trap);
+                    let saved: Vec<CardRef> =
+                        what.iter().copied().filter(|&r| r != d.at && r.player == d.player && r.loc == Location::SpellTrap && trap(r)).collect();
+                    if !saved.is_empty() {
+                        what.retain(|r| !saved.contains(r));
+                        // The Set ones are shown, to confirm.
+                        for &r in &saved {
+                            if self.field_card(r).is_some_and(|f| !f.position.is_face_up())
+                                && let Some(card) = self.card_at(r)
+                            {
+                                ev.push(Event::Revealed { player: r.player, card });
+                            }
+                        }
+                        self.decoys.remove(k);
+                        self.destroy(d.at, false, ev);
+                    }
+                }
+                let done = what.into_iter().filter(|&r| is_field(r.loc) && self.destroy(r, false, ev)).collect();
                 st.stack.push(Value::Cards(done));
             }
             Op::SendToGraveyard => {
                 let mut done = Vec::new();
-                for (r, card, proper) in self.take_all(&cards(pop()), ev) {
-                    self.put_in_grave(r.player, card, proper);
+                for (r, card, proper, owner) in self.take_all(&cards(pop()), ev) {
+                    self.put_in_grave(owner, card, proper);
                     ev.push(if r.loc == Location::Hand { Event::Discard { player: r.player, card } } else { Event::SentToGrave { player: r.player, card } });
                     done.push(r);
                 }
@@ -714,8 +981,8 @@ impl Duel {
                     return true;
                 }
                 let fusion_card = self.card_at(fusion);
-                for (r, card, _) in self.take_all(materials, ev) {
-                    self.put_in_grave(r.player, card, false);
+                for (r, card, _, owner) in self.take_all(materials, ev) {
+                    self.put_in_grave(owner, card, false);
                     ev.push(Event::SentToGrave { player: r.player, card });
                 }
                 // The Extra Deck's indices hold (nothing else moved there).
@@ -734,8 +1001,8 @@ impl Duel {
             }
             Op::ReturnToHand => {
                 let mut done = Vec::new();
-                for (r, card, _) in self.take_all(&cards(pop()).into_iter().filter(|r| is_field(r.loc)).collect::<Vec<_>>(), ev) {
-                    self.put_in_hand(r.player, card, ev);
+                for (r, card, _, owner) in self.take_all(&cards(pop()).into_iter().filter(|r| is_field(r.loc)).collect::<Vec<_>>(), ev) {
+                    self.put_in_hand(owner, card, ev);
                     ev.push(Event::ReturnedToHand { player: r.player, card });
                     done.push(r);
                 }
@@ -743,11 +1010,11 @@ impl Duel {
             }
             Op::Banish => {
                 let mut done = Vec::new();
-                for (r, card, _) in self.take_all(&cards(pop()), ev) {
+                for (r, card, _, owner) in self.take_all(&cards(pop()), ev) {
                     if self.card(card).is_some_and(|c| c.is_token()) {
                         continue;
                     }
-                    self.players[r.player].banished.push(card);
+                    self.players[owner].banished.push(card);
                     ev.push(Event::Banished { player: r.player, card, by: me });
                     done.push(r);
                 }
@@ -841,7 +1108,7 @@ impl Duel {
             Op::AddToHand => {
                 let mut done = Vec::new();
                 let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Grave | Location::Deck)).collect();
-                for (r, card, _) in self.take_all(&from, ev) {
+                for (r, card, _, _) in self.take_all(&from, ev) {
                     self.put_in_hand(r.player, card, ev);
                     ev.push(Event::AddedToHand { player: r.player, card });
                     done.push(r);
@@ -872,9 +1139,136 @@ impl Duel {
                     }
                 }
             }
+            // Discarded from the hand to the GY.
+            Op::Discard => {
+                let mut done = Vec::new();
+                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Hand).collect();
+                for (r, card, _, owner) in self.take_all(&from, ev) {
+                    self.put_in_grave(owner, card, false);
+                    ev.push(Event::Discard { player: r.player, card });
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // Monsters Tributed (a cost).
+            Op::Tribute => {
+                let mut done = Vec::new();
+                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Monster).collect();
+                for (r, card, proper, owner) in self.take_all(&from, ev) {
+                    self.put_in_grave(owner, card, proper);
+                    ev.push(Event::Tribute { player: r.player, card });
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // At random (the duel's own random numbers, so a replay agrees).
+            Op::Random => {
+                let count = int(pop()).max(0) as usize;
+                let mut cands = cards(pop());
+                cands.shuffle(&mut self.rng);
+                cands.truncate(count);
+                st.stack.push(Value::Cards(cands));
+            }
+            // The player orders the top cards of their Deck (Big Eye): they
+            // pick them from the top down, the last left at the bottom of
+            // them.
+            Op::ReorderDeckTop => {
+                let n = int(pop()).max(0) as usize;
+                let Some(Value::Players(ps)) = pop() else { return true };
+                let Some(&p) = ps.first() else { return true };
+                let len = self.players[p].deck.len();
+                let k = n.min(len);
+                if k < 2 {
+                    return true;
+                }
+                // The last card of a Deck is its top.
+                let top: Vec<CardRef> = (0..k).map(|j| CardRef::new(p, Location::Deck, len - 1 - j)).collect();
+                if ctx.picked.len() < k - 1 {
+                    // One at a time, so each pick asks for its place.
+                    let options: Vec<CardRef> = top.iter().copied().filter(|r| !ctx.picked.contains(r)).collect();
+                    let nth = ctx.picked.len() + 1;
+                    self.picking = Some(Picking {
+                        player: p,
+                        card: ctx.card,
+                        prompt: format!("Order the top {k} cards of your Deck: choose the card to place {}", ordinal_from_top(nth)),
+                        good: true,
+                        min: 1,
+                        max: 1,
+                        options,
+                        hand_limit: false,
+                        picked: Vec::new(),
+                    });
+                    st.stack.push(Value::Players(ps));
+                    st.stack.push(Value::Int(n as i32));
+                    st.pc = i.at;
+                    return false;
+                }
+                let mut order = std::mem::take(&mut ctx.picked);
+                let rest: Vec<CardRef> = top.iter().copied().filter(|r| !order.contains(r)).collect();
+                order.extend(rest);
+                let ids: Vec<CardId> = order.iter().filter_map(|&r| self.card_at(r)).collect();
+                let deck = &mut self.players[p].deck;
+                deck.truncate(len - k);
+                deck.extend(ids.into_iter().rev());
+            }
+            // Its ATK during this damage calculation (Sanga of the Thunder).
+            Op::SetAtk => {
+                let n = int(pop());
+                for r in cards(pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.calc_atk = Some(n);
+                    }
+                }
+            }
+            // Until the End Phase (Change of Heart).
+            Op::TakeControl => {
+                let turn = self.turn;
+                let mut done = Vec::new();
+                for r in cards(pop()) {
+                    if let Some(to) = self.move_control(r, me, Some(turn), ev) {
+                        done.push(to);
+                    }
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // The effect of their chain links (Anti Raigeki on Raigeki).
+            Op::NegateEffect => {
+                let mut done = Vec::new();
+                for r in cards(pop()) {
+                    let Some(id) = self.card_at(r) else { continue };
+                    if let Some(l) = self.chain.iter_mut().rev().find(|l| l.source == r && l.card == id && !l.negated) {
+                        l.negated = true;
+                        ev.push(Event::Negated { player: l.player, card: id, by: Some(ctx.card) });
+                        done.push(r);
+                    }
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // This card answers the link of `$event.card`: destroyed instead
+            // of its controller's Traps when that link would destroy them
+            // (Fake Trap). It stays on the field till the chain is resolved.
+            Op::DestroyInstead => {
+                let Some(&at) = cards(pop()).first() else { return true };
+                let answered = ctx.trigger_card.and_then(|t| self.chain.iter().rposition(|l| l.source == t));
+                if let Some(link) = answered
+                    && self.card_at(at) == Some(ctx.card)
+                {
+                    self.decoys.push(Decoy { player: me, at, card: ctx.card, link });
+                }
+            }
             // Targets are chosen at activation (D20).
             _ => {}
         }
         true
+    }
+}
+
+/// "on top", "2nd from the top", ...
+fn ordinal_from_top(n: usize) -> String {
+    match n {
+        1 => "on top".into(),
+        2 => "2nd from the top".into(),
+        3 => "3rd from the top".into(),
+        n => format!("{n}th from the top"),
     }
 }

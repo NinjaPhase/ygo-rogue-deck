@@ -702,6 +702,7 @@ fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
             EffectKind::Banish => cat::BANISH,
             EffectKind::Position => cat::POSITION,
             EffectKind::Fusion => cat::FUSION,
+            EffectKind::Control => cat::CONTROL,
             _ => 0,
         };
         let ok = match kind {

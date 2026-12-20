@@ -96,6 +96,16 @@ ops! {
     /// `from: hand;`: the effect is activated from that zone (`ZONES`)
     /// rather than the field (Cocoon of Evolution).
     From = 0x14, "from", [Smart];
+    /// `during(phase(<whose>, <step>))`: the step it is used in
+    /// (`step::*`), in whose turn (`who` mask). Without `speed: quick`, a
+    /// trigger as that phase starts (Blast Juggler's Standby Phase); with
+    /// it, a Quick Effect only then (Sanga's damage calculation).
+    During = 0x15, "during", [Smart, Smart];
+    /// `limit: once_while_face_up;` (`limit::*`): how often it can be used.
+    Limit = 0x16, "limit", [Smart];
+    /// A `summon { ... }` block: the card's own summon procedure, from the
+    /// hand, with no chain (Larvae Moth). Its cost is the procedure's.
+    Procedure = 0x17, "procedure", [];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.
@@ -143,13 +153,25 @@ ops! {
     /// A condition in `resolve:` → the resolution ends here unless it
     /// holds (Two-Pronged Attack: all 3 targets still there).
     StopUnless = 0x3E, "stop_unless", [];
+    /// Cards, zones or cards → the first cards that are in the second
+    /// (`$event.destroys & $user.spell_trap_zone`).
+    Intersect = 0x3F, "intersect", [];
+    /// `$event.destroys`: the cards the chain link answered would destroy
+    /// as things stand (Fake Trap).
+    EventDestroys = 0x40, "event_destroys", [];
+    /// The tested monster → the most of its controller's turns an equipped
+    /// card of that name has been on it (`turns_equipped(cocoon_of_evolution)`;
+    /// -1: none).
+    TurnsEquipped = 0x41, "turns_equipped", [Code];
 
     // Actions.
     /// Count, candidates → the targets in slot N (activation only). Flags:
     /// `TARGET_SELECT` (the player always picks, even from one).
     Target = 0x50, "target", [Smart, Smart];
     /// Count, candidates → the cards chosen (the player picks if needed).
-    Select = 0x51, "select", [];
+    /// Flags: `TARGET_UP_TO` (from 1 to the count). In `cost:`, the pick is
+    /// made with the targets, on activation.
+    Select = 0x51, "select", [Smart];
     /// Cards → the cards destroyed.
     Destroy = 0x52, "destroy", [];
     /// Card, ATK, DEF: equip this card to it (from the hand, a monster
@@ -192,6 +214,27 @@ ops! {
     /// Monsters: they can't attack during their controller's next turn
     /// (Electric Lizard).
     CannotAttackNextTurn = 0x62, "cannot_attack_next_turn", [];
+    /// Cards in a hand → the cards discarded to the GY.
+    Discard = 0x63, "discard", [];
+    /// Monsters on the field → the monsters Tributed (a cost: Blast
+    /// Juggler, Larvae Moth's procedure).
+    Tribute = 0x64, "tribute", [];
+    /// Count, candidates → that many of them at random (White Magical Hat).
+    Random = 0x65, "random", [];
+    /// Players, count: they look at that many cards from the top of their
+    /// Deck and put them back in any order (Big Eye).
+    ReorderDeckTop = 0x66, "reorder_deck_top", [];
+    /// Monsters, ATK: their ATK becomes that until the end of damage
+    /// calculation (`until = damage_calculation`: Sanga of the Thunder).
+    SetAtk = 0x67, "set_atk", [];
+    /// Monsters → the ones the user took control of, until the End Phase
+    /// (`until = end_phase`: Change of Heart).
+    TakeControl = 0x68, "take_control", [];
+    /// Cards → those whose effect on the chain was negated (Anti Raigeki).
+    NegateEffect = 0x69, "negate_effect", [];
+    /// This card: when the link it answered would destroy Trap Cards its
+    /// controller controls, this card is destroyed instead (Fake Trap).
+    DestroyInstead = 0x6A, "destroy_instead", [];
 }
 
 /// `equip`'s flags: `original = true`, the numbers become the monster's
@@ -218,6 +261,22 @@ pub mod continuous {
     /// are changed to that position and can't change it (Dragon Capture
     /// Jar).
     pub const LOCK_POSITION: u16 = 3;
+    /// `direct_attack(this)`: this monster can attack directly (Mystic
+    /// Lamp).
+    pub const DIRECT_ATTACK: u16 = 4;
+}
+
+/// The steps `during(phase(<whose>, <step>))` names.
+pub mod step {
+    pub const STANDBY_PHASE: u16 = 1;
+    pub const DAMAGE_CALCULATION: u16 = 2;
+    pub const NAMES: [(&str, u16); 2] = [("standby_phase", STANDBY_PHASE), ("damage_calculation", DAMAGE_CALCULATION)];
+}
+
+/// `limit:`'s values.
+pub mod limit {
+    /// Once while the card is face-up on the field (Sanga of the Thunder).
+    pub const ONCE_WHILE_FACE_UP: u16 = 1;
 }
 
 /// `target`'s flags: `select = true`, the player picks even when there is
@@ -235,6 +294,12 @@ pub mod event {
     /// `attacked(this)`: a monster attacked this card (after damage
     /// calculation; `$event.card` is the attacker).
     pub const ATTACKED: u16 = 3;
+    /// `battle_damage(this, <whose>)`: this card inflicted battle damage
+    /// to that player (after damage calculation: Masked Sorcerer).
+    pub const BATTLE_DAMAGE: u16 = 4;
+    /// `activated(<whose>)`: that player activated a card or effect (a
+    /// response to it: Anti Raigeki). `$event.card` is its card.
+    pub const ACTIVATED: u16 = 5;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -265,7 +330,22 @@ pub const PROPS: [&str; 6] = ["atk", "def", "level", "race", "attribute", "name"
 /// Special Summoned").
 /// `attack_position`, `defense_position`: a monster's battle position
 /// (face-down monsters are in Defense Position).
-pub const TESTS: [&str; 8] = ["face_up", "face_down", "monster", "spell", "trap", "summonable", "attack_position", "defense_position"];
+/// `card`: any card (Soul Release: "Target up to 5 cards").
+/// `being_attacked`: a monster the current attack targets; `attacking`:
+/// the attacking monster (Sanga of the Thunder).
+pub const TESTS: [&str; 11] = [
+    "face_up",
+    "face_down",
+    "monster",
+    "spell",
+    "trap",
+    "summonable",
+    "attack_position",
+    "defense_position",
+    "card",
+    "being_attacked",
+    "attacking",
+];
 
 /// What a `lists:` entry lists a card for.
 pub const LIST_KINDS: [&str; 3] = ["mention", "special_summon", "material"];
@@ -296,4 +376,6 @@ pub mod category {
     pub const FUSION: u16 = 4096;
     /// Adds cards from the GY or Deck to the hand (Magician of Faith).
     pub const TO_HAND: u16 = 8192;
+    /// Takes control of the opponent's monsters (Change of Heart).
+    pub const CONTROL: u16 = 16384;
 }

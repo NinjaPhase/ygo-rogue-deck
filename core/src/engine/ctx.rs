@@ -21,6 +21,8 @@ pub(super) struct Ctx {
     pub(super) positions: Vec<bool>,
     /// Players chosen for a `choose_player()`, in order.
     pub(super) players_chosen: Vec<PlayerId>,
+    /// The player stopped an "up to" pick early (`Pass`).
+    pub(super) pick_done: bool,
 }
 
 impl Ctx {
@@ -35,6 +37,7 @@ impl Ctx {
             picked: Vec::new(),
             positions: Vec::new(),
             players_chosen: Vec::new(),
+            pick_done: false,
         }
     }
 }

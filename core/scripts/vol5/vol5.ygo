@@ -1,0 +1,229 @@
+// OCG Vol.5 (1999): the 17 cards with effects. The other 28 are Normal
+// Monsters: no script. Its Fusion Monsters name their materials (at the end).
+// Most of these cards were never reprinted with Problem-Solving Card Text:
+// their labels are the database's text.
+
+// Monsters that can attack directly: a lasting effect of their own.
+
+card mystic_lamp {
+    effect {
+        label: "This monster can attack your opponent's Life Points directly.";
+        continuous: [ direct_attack(this) ];
+    }
+}
+
+card leghul {
+    effect {
+        label: "This monster may attack your opponent's Life Points directly.";
+        continuous: [ direct_attack(this) ];
+    }
+}
+
+card ooguchi {
+    effect {
+        label: "This monster may attack your opponent's Life Points directly.";
+        continuous: [ direct_attack(this) ];
+    }
+}
+
+card jinzo_7 {
+    effect {
+        label: "This monster can attack your opponent's Life Points directly.";
+        continuous: [ direct_attack(this) ];
+    }
+}
+
+card rainbow_flower {
+    effect {
+        label: "This monster may attack your opponent's Life Points directly.";
+        continuous: [ direct_attack(this) ];
+    }
+}
+
+card queens_double {
+    effect {
+        label: "This monster may attack your opponent's Life Points directly.";
+        continuous: [ direct_attack(this) ];
+    }
+}
+
+// Monsters that inflict battle damage: after damage calculation.
+
+card masked_sorcerer {
+    effect {
+        label: "When this card inflicts Battle Damage to your opponent's Life Points, draw 1 card from your Deck.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+card white_magical_hat {
+    effect {
+        label: "When this card inflicts Battle Damage to your opponent's Life Points, your opponent discards 1 card randomly from his/her hand.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+// A FLIP monster that orders the top of the Deck.
+
+card big_eye {
+    effect {
+        label: "FLIP: Look at up to 5 cards from the top of your Deck, then place them on the top of the Deck in any order.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ reorder_deck_top($user, 5) ];
+    }
+}
+
+// The three Legendary Guardians: a Quick Effect in damage calculation.
+
+card sanga_of_the_thunder {
+    effect {
+        label: "During damage calculation in your opponent's turn, if this card is being attacked: You can target the attacking monster; make that target's ATK 0 during damage calculation only (this is a Quick Effect). This effect can only be used once while this card is face-up on the field.";
+        speed: quick;
+        limit: once_while_face_up;
+        condition: [ during(phase($opp, damage_calculation)), this.being_attacked ];
+        resolve: [
+            target(attacking, 1, $opp.monster_zone, 1),
+            set_atk($target.1, 0, until = damage_calculation)
+        ];
+    }
+}
+
+card kazejin {
+    effect {
+        label: "During damage calculation in your opponent's turn, if this card is being attacked: You can target the attacking monster; make that target's ATK 0 during damage calculation only (this is a Quick Effect). This effect can only be used once while this card is face-up on the field.";
+        speed: quick;
+        limit: once_while_face_up;
+        condition: [ during(phase($opp, damage_calculation)), this.being_attacked ];
+        resolve: [
+            target(attacking, 1, $opp.monster_zone, 1),
+            set_atk($target.1, 0, until = damage_calculation)
+        ];
+    }
+}
+
+card suijin {
+    effect {
+        label: "During damage calculation in your opponent's turn, if this card is being attacked: You can target the attacking monster; make that target's ATK 0 during damage calculation only (this is a Quick Effect). This effect can only be used once while this card is face-up on the field.";
+        speed: quick;
+        limit: once_while_face_up;
+        condition: [ during(phase($opp, damage_calculation)), this.being_attacked ];
+        resolve: [
+            target(attacking, 1, $opp.monster_zone, 1),
+            set_atk($target.1, 0, until = damage_calculation)
+        ];
+    }
+}
+
+// A Standby Phase trigger with a cost.
+
+card blast_juggler {
+    effect {
+        label: "You can only activate this effect during your Standby Phase. Tribute this face-up card to select and destroy 2 face-up monsters with an ATK 1000 or less.";
+        condition: [ during(phase($user, standby_phase)) ];
+        optional: true;
+        prompt: "Tribute Blast Juggler to destroy 2 face-up monsters with 1000 or less ATK?";
+        cost: [ tribute(this) ];
+        resolve: [
+            target(face_up & atk <= 1000, 2, $user.monster_zone | $opp.monster_zone, 1),
+            destroy(all(face_up & atk <= 1000, $target.1))
+        ];
+    }
+}
+
+// Larvae Moth: summoned by its own procedure, Tributing a Petit Moth that
+// has worn Cocoon of Evolution for 2 of its controller's turns.
+
+card larvae_moth {
+    lists: { petit_moth: mention, cocoon_of_evolution: mention };
+    summon_condition: special_only;
+
+    summon {
+        label: "This card can only be Special Summoned by Tributing \"Petit Moth\" during your 2nd turn after \"Petit Moth\" has been equipped with \"Cocoon of Evolution\".";
+        cost: [
+            tribute(select(face_up & name == petit_moth & turns_equipped(cocoon_of_evolution) >= 2, 1, $user.monster_zone))
+        ];
+    }
+}
+
+// Normal Spells.
+
+card tribute_to_the_doomed {
+    effect {
+        label: "Discard 1 card, then target 1 monster on the field; destroy it.";
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [
+            target(monster, 1, $user.monster_zone | $opp.monster_zone, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+card soul_release {
+    effect {
+        label: "Target up to 5 cards in any GY(s); banish them.";
+        resolve: [
+            target(card, 5, $user.graveyard | $opp.graveyard, 1, up_to = true),
+            banish($target.1)
+        ];
+    }
+}
+
+card the_cheerful_coffin {
+    effect {
+        label: "Discard up to 3 Monster Cards from your hand to the Graveyard.";
+        resolve: [ discard(select(monster, 3, $user.hand, up_to = true)) ];
+    }
+}
+
+card change_of_heart {
+    effect {
+        label: "Target 1 monster your opponent controls; take control of it until the End Phase.";
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1, select = true),
+            take_control($target.1, until = end_phase)
+        ];
+    }
+}
+
+// Traps that answer the opponent's activation.
+
+card fake_trap {
+    effect {
+        label: "Activate only when your opponent activates a Spell, Trap, or Effect Monster's effect that would destroy a Trap Card(s) you control. Destroy this card instead. (If the cards that would have been destroyed are face-down, you can look at them to confirm.)";
+        condition: [
+            when(activated($opp)),
+            count(trap & name != fake_trap, $event.destroys & $user.spell_trap_zone) > 0
+        ];
+        resolve: [ destroy_instead(this) ];
+    }
+}
+
+card anti_raigeki {
+    lists: { raigeki: mention };
+
+    effect {
+        label: "When your opponent activates \"Raigeki\": Negate its effect, and if you do, destroy all monsters your opponent controls.";
+        condition: [ when(activated($opp)), $event.card.name == raigeki ];
+        resolve: [
+            negate_effect($event.card, 1),
+            count(card, $out.1) > 0,
+            destroy(all(monster, $opp.monster_zone))
+        ];
+    }
+}
+
+// Fusion Monsters: their Fusion Materials (Polymerization uses them).
+
+card black_skull_dragon {
+    materials: [summoned_skull, red_eyes_black_dragon];
+}
+
+card roaring_ocean_snake {
+    materials: [mystic_lamp, hyosube];
+}
+
+card empress_judge {
+    materials: [queens_double, hibikime];
+}

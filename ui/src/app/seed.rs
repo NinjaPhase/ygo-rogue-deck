@@ -315,12 +315,13 @@ fn board(db: &CardDb, b: &Value, rng: u64) -> Result<super::BoardBuilder, String
         // Equip cards onto their monsters (which came out by a Special
         // Summon, as by Call of the Haunted).
         for seat in [HUMAN, AI_SEAT] {
-            for &(st, m) in &equips[seat] {
+            for &(st, m, turns) in &equips[seat] {
                 let pl = &mut duel.players[seat];
                 let Some(mz) = pl.monsters.iter().position(|f| f.as_ref().is_some_and(|f| f.card == m)) else { continue };
                 let Some(sz) = pl.spell_traps.iter().position(|f| f.as_ref().is_some_and(|f| f.card == st && f.equipped_to.is_none())) else { continue };
                 if let Some(f) = pl.spell_traps[sz].as_mut() {
                     f.equipped_to = Some(duel_core::CardRef::monster(seat, mz));
+                    f.equip_turns = turns;
                 }
                 if let Some(f) = pl.monsters[mz].as_mut() {
                     f.special = true;
@@ -332,8 +333,9 @@ fn board(db: &CardDb, b: &Value, rng: u64) -> Result<super::BoardBuilder, String
 }
 
 /// A Spell/Trap equipped to a monster on its side: (the Spell/Trap, the
-/// monster), by card.
-type Equip = (CardId, CardId);
+/// monster, by card; the turns it has been equipped, as Cocoon of
+/// Evolution counts them).
+type Equip = (CardId, CardId, u32);
 
 fn side(db: &CardDb, s: &Value, at: &str) -> Result<(Side, Vec<Equip>), String> {
     let mut equips = Vec::new();
@@ -392,7 +394,8 @@ fn side(db: &CardDb, s: &Value, at: &str) -> Result<(Side, Vec<Equip>), String> 
             if !side.monsters.iter().any(|x| x.card == m) {
                 return Err(format!("{what}.equip: no such monster in {at}.monsters"));
             }
-            equips.push((id, m));
+            let turns = t.get("turns").and_then(Value::as_u64).unwrap_or(0) as u32;
+            equips.push((id, m, turns));
         }
         side.spell_traps.push(PlacedSpell {
             zone: zone(t, &what)?,

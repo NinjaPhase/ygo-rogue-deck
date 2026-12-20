@@ -26,11 +26,11 @@ impl Duel {
     }
 
     /// What the turn player's monster in zone `z` can attack.
-    pub(super) fn attack_targets(&self, _attacker: usize) -> Vec<AttackTarget> {
+    pub(super) fn attack_targets(&self, attacker: usize) -> Vec<AttackTarget> {
         let op = opponent(self.turn_player);
         let targets: Vec<usize> = (0..MONSTER_ZONES).filter(|&oz| self.players[op].monsters[oz].is_some()).collect();
         let mut out = Vec::new();
-        if targets.is_empty() {
+        if targets.is_empty() || self.attacks_directly(CardRef::monster(self.turn_player, attacker)) {
             out.push(AttackTarget::Direct);
         }
         out.extend(targets.into_iter().map(AttackTarget::Monster));
@@ -142,6 +142,16 @@ impl Duel {
                     self.change_lp(to, -n, true, ev);
                 }
             }
+            // The monster that inflicted it: its `battle_damage` effect
+            // (Masked Sorcerer).
+            for (to, d) in outcome.damage.into_iter().enumerate() {
+                if let Some((by, _)) = d
+                    && by.player != to
+                    && let Some(c) = self.card_at(by)
+                {
+                    self.spawn_trigger(by, c, Trigger::BattleDamage, None);
+                }
+            }
         }
         // A monster flipped by the attack uses its FLIP effect after damage
         // calculation, even destroyed by the battle (it is still on the
@@ -181,6 +191,12 @@ impl Duel {
     pub(super) fn end_battle_step(&mut self) {
         self.attack = None;
         self.in_damage_calc = false;
+        // ATK set for damage calculation only (Sanga of the Thunder).
+        for p in &mut self.players {
+            for m in p.monsters.iter_mut().flatten() {
+                m.calc_atk = None;
+            }
+        }
     }
 
     /// What damage calculation would do for the current attack.

@@ -27,6 +27,7 @@ impl Duel {
         match phase {
             // The first player skips their first draw.
             Phase::Draw if self.turn > 1 => self.draw(tp, ev),
+            Phase::Standby => self.standby_triggers(tp),
             Phase::End => self.count_end_phase(tp, ev),
             _ => {}
         }
@@ -35,9 +36,49 @@ impl Duel {
         }
     }
 
+    /// The Standby Phase of `tp` starts: face-up monsters' effects for it
+    /// (`during(phase($user, standby_phase))`: Blast Juggler) trigger.
+    fn standby_triggers(&mut self, tp: PlayerId) {
+        for p in [tp, opponent(tp)] {
+            for z in 0..MONSTER_ZONES {
+                let r = CardRef::monster(p, z);
+                let Some(m) = self.field_card(r).filter(|m| m.position.is_face_up()) else { continue };
+                let card = m.card;
+                let fires = self
+                    .card(card)
+                    .and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::Standby))
+                    .and_then(|e| e.during)
+                    .is_some_and(|d| players_for(d.whose, p).contains(&tp));
+                if fires {
+                    self.spawn_trigger(r, card, Trigger::Standby, None);
+                }
+            }
+        }
+    }
+
     /// A lasting card (`lasts:`) counts the End Phases of the player it
-    /// counts, and is destroyed once they are over.
+    /// counts, and is destroyed once they are over. Equip cards count
+    /// their controller's End Phases (Cocoon of Evolution), and monsters
+    /// taken until the End Phase go back (Change of Heart).
     fn count_end_phase(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        for st in self.players[tp].spell_traps.iter_mut().flatten() {
+            if st.equipped_to.is_some() && st.position.is_face_up() {
+                st.equip_turns += 1;
+            }
+        }
+        let turn = self.turn;
+        for p in 0..2 {
+            for z in 0..MONSTER_ZONES {
+                let r = CardRef::monster(p, z);
+                let Some(owner) = self.field_card(r).filter(|m| m.control_until.is_some_and(|t| t <= turn)).map(|_| self.owner_of(r)) else {
+                    continue;
+                };
+                // No zone to go back to: to its owner's GY.
+                if self.move_control(r, owner, None, ev).is_none() && self.card_at(r).is_some() {
+                    self.destroy(r, false, ev);
+                }
+            }
+        }
         // Monsters doomed by `destroy_at` (Steel Scorpion).
         for p in 0..2 {
             for z in 0..MONSTER_ZONES {

@@ -110,6 +110,23 @@ pub struct FieldCard {
     /// It can't attack during this turn (Electric Lizard).
     #[serde(default)]
     pub no_attack_turn: Option<u32>,
+    /// Its owner, when another player controls it (Change of Heart).
+    #[serde(default)]
+    pub owner: Option<PlayerId>,
+    /// Control goes back to its owner in this turn's End Phase.
+    #[serde(default)]
+    pub control_until: Option<u32>,
+    /// Its ATK during this damage calculation (Sanga of the Thunder).
+    #[serde(default)]
+    pub calc_atk: Option<i32>,
+    /// Its effects used already while it is face-up (`limit:
+    /// once_while_face_up`).
+    #[serde(default)]
+    pub used_once: Vec<u16>,
+    /// An equip card: its controller's End Phases while equipped (Cocoon
+    /// of Evolution's turns, for Larvae Moth).
+    #[serde(default)]
+    pub equip_turns: u32,
 }
 
 /// A monster to be destroyed in the `left`-th End Phase of `whose` turns
@@ -139,6 +156,11 @@ impl FieldCard {
             script_original: None,
             doom: None,
             no_attack_turn: None,
+            owner: None,
+            control_until: None,
+            calc_atk: None,
+            used_once: Vec::new(),
+            equip_turns: 0,
         }
     }
 }

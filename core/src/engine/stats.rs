@@ -32,6 +32,10 @@ impl Duel {
         if !on_field {
             return base;
         }
+        // Set for this damage calculation, whatever else applies.
+        if let Some(n) = self.field_card(r).and_then(|m| m.calc_atk).filter(|_| k == 0) {
+            return n.max(0);
+        }
         // An equip that sets its original ATK/DEF (Cocoon of Evolution).
         let base = self
             .equips_of(r)
@@ -127,6 +131,12 @@ impl Duel {
             }
         }
         out
+    }
+
+    /// The monster at `r` can attack directly (`direct_attack(this)`:
+    /// Mystic Lamp).
+    pub fn attacks_directly(&self, r: CardRef) -> bool {
+        self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
     }
 
     /// `p`'s monsters can't attack (`cannot_attack`).

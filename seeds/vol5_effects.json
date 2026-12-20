@@ -1,0 +1,162 @@
+{
+  "name": "Vol.5 effect cards",
+  "desc": "Turn 3, your Main Phase 1. Larvae Moth in your hand is Special Summoned (its menu: Special Summon) by Tributing your Petit Moth, whose Cocoon of Evolution has been on it 2 turns. Mystic Lamp attacks directly though they have monsters (Leghul, in hand, too). Normal Summon Masked Sorcerer or White Magical Hat and attack Blast Juggler: the battle damage draws you a card, or makes them discard one at random. Polymerization + Mystic Lamp + Hyosube make Roaring Ocean Snake. Tribute to the Doomed discards a card as its cost, then destroys a monster; Soul Release banishes up to 5 cards from the GYs; The Cheerful Coffin discards up to 3 monsters; Change of Heart takes their Blue-Eyes till the End Phase (it needs a free Monster Zone). Attack their Set Reaper of the Cards: its FLIP effect targets one of your Set Traps, and Fake Trap is destroyed in its place (unless it targets Fake Trap itself). Flip Summon Big Eye: order the top 5 cards of your Deck. Then end your turn: in their Standby Phase Blast Juggler may Tribute itself to destroy 2 face-up monsters with 1000 or less ATK; when they activate Raigeki, Anti Raigeki negates it and destroys their monsters; when Blue-Eyes attacks Sanga, Sanga makes its ATK 0 in damage calculation (Kazejin and Suijin, in your GY, do the same). Jinzo #7 attacks you directly.",
+  "seed": 2032,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Larvae Moth",
+        "Masked Sorcerer",
+        "White Magical Hat",
+        "Leghul",
+        "Hyosube",
+        "Polymerization",
+        "Tribute to the Doomed",
+        "Soul Release",
+        "The Cheerful Coffin",
+        "Change of Heart"
+      ],
+      "monsters": [
+        {
+          "card": "Petit Moth",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Mystic Lamp",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Sanga of the Thunder",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Big Eye",
+          "pos": "set",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Cocoon of Evolution",
+          "equip": "Petit Moth",
+          "turns": 2,
+          "zone": 0
+        },
+        {
+          "card": "Fake Trap",
+          "zone": 1
+        },
+        {
+          "card": "Anti Raigeki",
+          "zone": 2
+        },
+        {
+          "card": "Trap Hole",
+          "zone": 3
+        }
+      ],
+      "grave": [
+        "Kazejin",
+        "Suijin",
+        "Ooguchi",
+        "Queen's Double"
+      ],
+      "deck": [
+        "Feral Imp",
+        "Killer Needle",
+        "Armored Zombie",
+        "Toad Master",
+        "Dark Shade",
+        "Hyo",
+        "Wing Egg Elf",
+        "Bio Plant",
+        "Dungeon Worm",
+        "Rude Kaiser",
+        "Yaiba Robo",
+        "Crow Goblin",
+        "Pale Beast",
+        "Snakeyashi",
+        "Acid Crawler",
+        "Disk Magician",
+        "Leogun",
+        "Magical Ghost",
+        "Armored Rat",
+        "Dark Rabbit"
+      ],
+      "extra": [
+        "Black Skull Dragon",
+        "Roaring Ocean Snake",
+        "Empress Judge"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Raigeki",
+        "Rainbow Flower"
+      ],
+      "monsters": [
+        {
+          "card": "Reaper of the Cards",
+          "pos": "set",
+          "zone": 0
+        },
+        {
+          "card": "Blast Juggler",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Blue-Eyes White Dragon",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Jinzo #7",
+          "pos": "atk",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [],
+      "grave": [
+        "Rude Kaiser",
+        "Dark Rabbit",
+        "Hibikime"
+      ],
+      "deck": [
+        "Master & Expert",
+        "Unknown Warrior of Fiend",
+        "Bio Plant",
+        "Rude Kaiser",
+        "Dark Rabbit",
+        "Leogun",
+        "Yaiba Robo",
+        "Magical Ghost",
+        "Crow Goblin",
+        "Pale Beast",
+        "Snakeyashi",
+        "The Thing That Hides in the Mud",
+        "Armored Rat",
+        "Acid Crawler",
+        "Disk Magician",
+        "Hibikime",
+        "Feral Imp",
+        "Killer Needle",
+        "Toad Master",
+        "Hyo"
+      ],
+      "extra": [
+        "Black Skull Dragon",
+        "Roaring Ocean Snake",
+        "Empress Judge"
+      ]
+    }
+  }
+}

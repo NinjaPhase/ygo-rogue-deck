@@ -85,7 +85,7 @@ impl Parser<'_> {
         self.expect(Tok::LBrace, "`{`")?;
         let mut card = CardDef { ident, pos, lists: Vec::new(), materials: Vec::new(), summon_condition: None, effects: Vec::new() };
         while !self.eat(&Tok::RBrace) {
-            let field = self.ident("`lists:`, `materials:`, `summon_condition:` or `effect`")?;
+            let field = self.ident("`lists:`, `materials:`, `summon_condition:`, `effect` or `summon`")?;
             match field.as_str() {
                 "lists" => {
                     self.expect(Tok::Colon, "`:`")?;
@@ -122,6 +122,12 @@ impl Parser<'_> {
                     self.expect(Tok::Semi, "`;`")?;
                 }
                 "effect" => card.effects.push(self.effect()?),
+                // The card's own summon procedure (Larvae Moth).
+                "summon" => {
+                    let mut e = self.effect()?;
+                    e.procedure = true;
+                    card.effects.push(e);
+                }
                 _ => {
                     self.i -= 1;
                     return self.err(format!("unknown card field `{field}`"));
@@ -163,6 +169,10 @@ impl Parser<'_> {
                 "from" => {
                     let p = self.pos();
                     e.from = Some((self.ident("a zone, like `hand`")?, p));
+                }
+                "limit" => {
+                    let p = self.pos();
+                    e.limit = Some((self.ident("a limit, like `once_while_face_up`")?, p));
                 }
                 _ => {
                     return Err(Error { file: self.file.into(), line: at.line, col: at.col, msg: format!("unknown effect field `{field}`") });

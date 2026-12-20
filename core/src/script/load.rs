@@ -77,6 +77,13 @@ pub struct EffectScript {
     /// `from:`: the zone it is activated from (`op::ZONES`), if not the
     /// field.
     pub from: Option<u16>,
+    /// `during(phase(<whose>, <step>))`: step (`op::step::*`), whose
+    /// (`who` mask).
+    pub during: Option<[u16; 2]>,
+    /// `limit:` (`op::limit::*`; 0: none).
+    pub limit: u16,
+    /// A `summon { ... }` block: the card's summon procedure.
+    pub procedure: bool,
 }
 
 /// A card's script: its bytecode and what its header says.
@@ -136,6 +143,9 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             }),
             (Op::Speed, Some(e)) => e.speed = a(0),
             (Op::From, Some(e)) => e.from = Some(a(0)),
+            (Op::During, Some(e)) => e.during = Some([a(0), a(1)]),
+            (Op::Limit, Some(e)) => e.limit = a(0),
+            (Op::Procedure, Some(e)) => e.procedure = true,
             (Op::Trigger, Some(e)) => e.trigger = Some([a(0), a(1), a(2)]),
             (Op::Condition, Some(e)) => e.conditions.push(a(0)),
             (Op::Requires, Some(e)) => e.requires.push(a(0)),
@@ -187,9 +197,9 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
 /// prompt and options, its lasting effects, and where its code is
 /// (`EffectDecl::script`). The code itself stays in the `CardScript`.
 pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<crate::effects::EffectDecl>, String> {
-    use super::op::{continuous, event, position, summon, who};
+    use super::op::{continuous, event, limit, position, step, summon, who};
     use crate::card::CardKind;
-    use crate::effects::{Continuous, Controller, EffectDecl, Lasts, ScriptRef, Trigger};
+    use crate::effects::{Continuous, Controller, During, EffectDecl, Lasts, ScriptRef, Trigger};
     // A `who` mask as a controller, from the card's controller's side.
     let controller = |w: u16| match w {
         who::USER => Controller::You,
@@ -213,7 +223,18 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             }
             Some([ev, _, _]) if ev == event::FLIPPED => Trigger::Flip,
             Some([ev, _, _]) if ev == event::ATTACKED => Trigger::Attacked,
+            Some([ev, w, _]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::BattleDamage,
+            Some([ev, w, _]) if ev == event::ACTIVATED && w == who::OPP => Trigger::OpponentActivates,
             Some([ev, w, _]) => return Err(format!("{}: the engine has no trigger for event {ev} by {w} yet", card.name)),
+            None if e.procedure => Trigger::Procedure,
+            // `during(phase(<whose>, standby_phase))` without `speed: quick`:
+            // a trigger as that Standby Phase starts (Blast Juggler).
+            None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::STANDBY_PHASE) => Trigger::Standby,
+            // A monster's lasting effect, with nothing to activate (Mystic
+            // Lamp's direct attacks).
+            None if card.kind == CardKind::Monster && !e.continuous.is_empty() && e.activation.is_none() && script_is_empty(script, e.resolution) => {
+                Trigger::Continuous
+            }
             // No condition: the card's activation, or an ignition effect (D21).
             None => match card.kind {
                 CardKind::Spell if e.speed >= 2 => Trigger::Quick,
@@ -236,10 +257,15 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                     race: races.into_iter().next().unwrap_or_default(),
                     defense: x as u16 != position::ATTACK,
                 },
+                continuous::DIRECT_ATTACK => Continuous::DirectAttack,
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
         d.from_hand = e.from == Some(0);
+        if let Some([s, w]) = e.during {
+            d.during = Some(During { damage_calculation: s == step::DAMAGE_CALCULATION, whose: controller(w) });
+        }
+        d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
         d.optional = e.optional;
         d.ask = e.prompt.clone();
         d.player_target = e.player_target;
@@ -247,4 +273,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         out.push(d);
     }
     Ok(out)
+}
+
+/// Whether the code at `at` does nothing (it returns at once).
+fn script_is_empty(script: &CardScript, at: u16) -> bool {
+    let mut pos = at as usize;
+    matches!(decode(&script.bytes, &mut pos), Ok(Instr { op: Op::Ret, .. }))
 }

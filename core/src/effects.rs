@@ -28,6 +28,19 @@ pub struct EffectDecl {
     /// A monster's effect activated from the hand (`from: hand;`), not
     /// the field (Cocoon of Evolution).
     pub from_hand: bool,
+    /// `during(phase(...))`: only in that step of whose turn.
+    pub during: Option<During>,
+    /// `limit: once_while_face_up;` (Sanga of the Thunder).
+    pub once_while_face_up: bool,
+}
+
+/// `during(phase(<whose>, <step>))`: when an effect can be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct During {
+    /// Damage calculation (else the Standby Phase).
+    pub damage_calculation: bool,
+    /// In whose turn, from the effect's controller's side.
+    pub whose: Controller,
 }
 
 impl EffectDecl {
@@ -74,6 +87,20 @@ pub enum Trigger {
     /// A monster attacked this card: after damage calculation (Electric
     /// Lizard). The attacker is the trigger's card.
     Attacked,
+    /// This card inflicted battle damage to the opponent: after damage
+    /// calculation (Masked Sorcerer).
+    BattleDamage,
+    /// The opponent activated a card or effect: a response to it (Anti
+    /// Raigeki). The trigger's card is the one activated.
+    OpponentActivates,
+    /// As the Standby Phase of `EffectDecl::during`'s player starts (Blast
+    /// Juggler).
+    Standby,
+    /// The card's summon procedure from the hand, with no chain (Larvae
+    /// Moth).
+    Procedure,
+    /// A monster's lasting effect: nothing to activate (Mystic Lamp).
+    Continuous,
 }
 
 /// A player, from the effect's user's side.
@@ -104,6 +131,8 @@ pub enum Continuous {
     /// `lock_position(race == X, attack | defense)`: face-up monsters of
     /// that Type are in that position and can't change it.
     LockPosition { race: String, defense: bool },
+    /// `direct_attack(this)`: this monster can attack directly.
+    DirectAttack,
 }
 
 /// One pick an effect asks for, as the UI shows it.

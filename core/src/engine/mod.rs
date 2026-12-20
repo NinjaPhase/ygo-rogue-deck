@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Action, AttackTarget};
 use crate::card::{CardData, CardDb, CardId, CardKind, Subtype};
-use crate::effects::{Choice, Continuous, Controller, EffectDecl, Trigger};
+use crate::effects::{Choice, Continuous, Controller, During, EffectDecl, Trigger};
 use crate::event::Event;
 use crate::state::*;
 use crate::{DuelError, Phase};
@@ -103,6 +103,9 @@ pub struct Duel {
     /// Triggered effects are going on one chain together: no one answers
     /// it until the last is on.
     building: bool,
+    /// Cards destroyed instead of Traps by the link they answered (Fake
+    /// Trap), till the chain is resolved.
+    decoys: Vec<Decoy>,
 }
 
 impl Duel {
@@ -147,6 +150,7 @@ impl Duel {
             replaying: None,
             effect_player: None,
             building: false,
+            decoys: Vec::new(),
         };
         for p in 0..2 {
             duel.players[p].extra = duel.cfg.extra[p].clone();
@@ -355,6 +359,19 @@ impl Duel {
             return vec![choice("fusion", "Choose a Fusion Monster to summon"), materials];
         }
         self.script_choices(eff, id)
+    }
+
+    /// Whether the card at `source` can be Special Summoned now by its own
+    /// summon procedure (Larvae Moth): its `Activate` action does that, not
+    /// an activation.
+    pub fn is_summon_procedure(&self, source: CardRef) -> bool {
+        self.card_at(source).and_then(|id| self.usable_effect(source, id)).is_some_and(|(_, e)| e.trigger == Trigger::Procedure)
+    }
+
+    /// The player who owns the card at `r` (its controller, unless it was
+    /// taken: Change of Heart).
+    pub fn owner_of(&self, r: CardRef) -> PlayerId {
+        self.field_card(r).and_then(|f| f.owner).unwrap_or(r.player)
     }
 
     /// The pick waiting is a script's `select` (not the hand size limit).

@@ -13,6 +13,13 @@ impl Duel {
         let Some(id) = self.card_at(source) else { return };
         let Some((effect, eff)) = self.usable_effect(source, id) else { return };
         let trigger = eff.trigger;
+        let once = eff.once_while_face_up;
+        let cost_picks = self.script_cost_picks(eff, id).min(targets.len());
+        // A summon procedure (Larvae Moth): no chain.
+        if trigger == Trigger::Procedure {
+            self.summon_procedure(source, id, effect, targets, ev);
+            return;
+        }
         let cause = self.window.take().map(|w| w.cause);
         if self.chain.is_empty() {
             self.chain_cause = cause;
@@ -60,8 +67,18 @@ impl Duel {
             }
             _ => source,
         };
-        ev.push(Event::Activate { player: me, card: id, targets: targets.iter().map(|(r, _)| *r).collect(), link: self.chain.len() + 1 });
-        let trigger_card = self.answering_card(cause);
+        // `limit: once_while_face_up` (Sanga of the Thunder).
+        if once && let Some(f) = self.field_card_mut(at) {
+            f.used_once.push(effect as u16);
+        }
+        // A cost's picks (the card to discard) aren't targets.
+        ev.push(Event::Activate { player: me, card: id, targets: targets[cost_picks..].iter().map(|(r, _)| *r).collect(), link: self.chain.len() + 1 });
+        // Answering an activation (Anti Raigeki): that card.
+        let trigger_card = if trigger == Trigger::OpponentActivates {
+            self.chain.last().map(|l| l.source)
+        } else {
+            self.answering_card(cause)
+        };
         self.chain.push(Link {
             player: me,
             source: at,
@@ -74,7 +91,34 @@ impl Duel {
             card_activation: spell_trap,
             effect,
         });
+        self.script_pay(self.chain.len() - 1, ev);
         self.offer(opponent(me), WindowCause::Chain, false, ev);
+    }
+
+    /// Special Summon the card at `source` (in the hand) by its summon
+    /// procedure: its cost (Tributing the monsters picked), then the
+    /// summon. No chain, and nothing to answer but the summon.
+    fn summon_procedure(&mut self, source: CardRef, id: CardId, effect: usize, targets: &[CardRef], ev: &mut Vec<Event>) {
+        let me = source.player;
+        let Some(eff) = self.card(id).and_then(|c| c.effects.get(effect)).cloned() else { return };
+        self.chain.push(Link {
+            player: me,
+            source,
+            card: id,
+            trigger: Trigger::Procedure,
+            targets: targets.iter().map(|&t| (t, self.card_at(t).unwrap_or_default())).collect(),
+            trigger_card: None,
+            trigger_id: None,
+            negated: false,
+            card_activation: false,
+            effect,
+        });
+        self.script_pay(self.chain.len() - 1, ev);
+        let link = self.chain.pop().expect("pushed");
+        let mut ctx = Ctx::new(me, id, Some(source));
+        // Waiting for the position, it goes back on the chain till
+        // `resolve_chain` carries on.
+        self.script_resolve(&link, &eff, &mut ctx, ev);
     }
 
     /// The monster a window (or the chain started in it) is about: the one
@@ -147,7 +191,8 @@ impl Duel {
                 self.todo.retain(|t| !matches!(t, Todo::Window { cause: c, .. } if *c == cause));
             }
         }
-        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets.to_vec(), link: self.chain.len() + 1 });
+        let cost_picks = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned().map_or(0, |e| self.script_cost_picks(&e, c.card)).min(targets.len());
+        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
         self.chain.push(Link {
             player: c.player,
             source: c.source,
@@ -160,6 +205,8 @@ impl Duel {
             card_activation: false,
             effect: c.effect,
         });
+        // Its cost (Blast Juggler Tributes itself).
+        self.script_pay(self.chain.len() - 1, ev);
         if matches!(self.todo.front(), Some(Todo::Effect(_))) {
             self.building = true;
             return;
@@ -202,6 +249,12 @@ impl Duel {
             self.after_resolving(&link, &eff, ev);
         }
         self.chain_cause = None;
+        // A Fake Trap with nothing to be destroyed for goes now.
+        for d in std::mem::take(&mut self.decoys) {
+            if self.card_at(d.at) == Some(d.card) {
+                self.send_spell_trap_to_grave(d.at, ev);
+            }
+        }
     }
 
     /// A resolved Spell/Trap leaves the field unless it lasts: a Normal
@@ -209,6 +262,10 @@ impl Duel {
     /// Continuous or Field Spell stays.
     fn after_resolving(&mut self, link: &Link, eff: &EffectDecl, ev: &mut Vec<Event>) {
         if !link.card_activation || link.source.loc != Location::SpellTrap || self.card_at(link.source) != Some(link.card) {
+            return;
+        }
+        // Fake Trap waits for the link it answered.
+        if self.decoys.iter().any(|d| d.at == link.source && d.card == link.card) {
             return;
         }
         let card = self.card(link.card);
@@ -230,8 +287,9 @@ impl Duel {
     pub(super) fn normal_summon(&mut self, hand_idx: usize, tributes: &[usize], set: bool, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
         for &z in tributes {
+            let owner = self.owner_of(CardRef::monster(tp, z));
             if let Some((card, proper)) = self.take(CardRef::monster(tp, z), ev) {
-                self.put_in_grave(tp, card, proper);
+                self.put_in_grave(owner, card, proper);
                 ev.push(Event::Tribute { player: tp, card });
             }
         }

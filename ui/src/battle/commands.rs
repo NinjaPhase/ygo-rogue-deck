@@ -132,9 +132,11 @@ impl Battle {
             .filter(|a| matches!(a, Action::Activate { .. }))
             .cloned()
             .collect();
+        // A summon procedure (Larvae Moth) is a summon, not an activation.
+        let procedure = self.duel.is_summon_procedure(r);
         if let Some(then) = activation(r, acts, self.always_select(r)) {
             items.insert(0, MenuItem {
-                label: "Activate".into(),
+                label: if procedure { "Special Summon" } else { "Activate" }.into(),
                 then,
             });
         }

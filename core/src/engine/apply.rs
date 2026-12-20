@@ -78,6 +78,14 @@ impl Duel {
             }
             Action::Activate { source, targets } => self.activate(source, &targets, ev),
             Action::Pass if self.choosing.is_some() => self.choosing = None,
+            // An "up to" pick stops here (The Cheerful Coffin).
+            Action::Pass if self.picking.is_some() => {
+                self.picking = None;
+                if let Some((_, ctx)) = self.vm_suspended.as_mut() {
+                    ctx.pick_done = true;
+                }
+                self.resolve_chain(ev);
+            }
             Action::Pass if self.replaying.is_some() => {
                 self.replaying = None;
                 self.end_battle_step();
