@@ -961,6 +961,19 @@ fn the_log_names_the_sigil_that_negated_a_card() {
     assert!(lines.contains(&want), "{want:?} not in {lines:#?}");
 }
 
+/// Like [`battle`], with the YGOScript cards (`cards.dat`) loaded.
+fn scripted_battle(seed: u64) -> Battle {
+    let mut db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
+    db.load_scripts_from(format!("{ROOT}/assets/data/cards")).unwrap();
+    let decks = [db.random_deck(40, 3, seed), db.random_deck(40, 3, seed + 1)];
+    let cfg = DuelConfig { seed, first_player: HUMAN, ..Default::default() };
+    let (duel, events) = Duel::new(db, decks, cfg).unwrap();
+    let ai = RuleAgent::load(format!("{ROOT}/assets/data/ai/2004.json")).unwrap();
+    let mut b = Battle::new(duel, events, ai, "Opponent".into());
+    b.fx = Fx::instant([8000, 8000]);
+    b
+}
+
 /// YGOScript `target(..., select = true)`: an Equip Spell with one monster
 /// to equip still asks for it; without the flag (the JSON effect) it is
 /// equipped at once.
@@ -969,17 +982,7 @@ fn a_select_target_asks_even_for_its_only_monster() {
     const LEGENDARY_SWORD: CardId = 61854111;
     const CELTIC: CardId = 91152256;
     for scripted in [true, false] {
-        let mut b = battle(5);
-        if scripted {
-            let mut db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
-            db.load_scripts_from(format!("{ROOT}/assets/data/cards")).unwrap();
-            let decks = [db.random_deck(40, 3, 5), db.random_deck(40, 3, 6)];
-            let cfg = DuelConfig { seed: 5, first_player: HUMAN, ..Default::default() };
-            let (duel, events) = Duel::new(db, decks, cfg).unwrap();
-            let ai = RuleAgent::load(format!("{ROOT}/assets/data/ai/2004.json")).unwrap();
-            b = Battle::new(duel, events, ai, "Opponent".into());
-            b.fx = Fx::instant([8000, 8000]);
-        }
+        let mut b = if scripted { scripted_battle(5) } else { battle(5) };
         to_main1(&mut b);
         bare(&mut b, &[LEGENDARY_SWORD]);
         put(&mut b, HUMAN, 0, CELTIC);
@@ -994,4 +997,31 @@ fn a_select_target_asks_even_for_its_only_monster() {
         assert!(b.selection.is_none());
         assert_eq!(b.duel.atk(celtic), 1400 + 300, "scripted: {scripted}");
     }
+}
+
+/// A YGOScript `select` of monsters (Fissure's tie) is picked on the field,
+/// not in a list, and goes as soon as one is clicked.
+#[test]
+fn a_script_select_on_the_field_is_picked_there() {
+    const FISSURE: CardId = 66788016;
+    const CELTIC: CardId = 91152256;
+    let mut b = scripted_battle(7);
+    to_main1(&mut b);
+    bare(&mut b, &[FISSURE]);
+    put(&mut b, AI_SEAT, 1, CELTIC);
+    put(&mut b, AI_SEAT, 3, CELTIC);
+    b.click(Some(CardRef::hand(HUMAN, 0)));
+    let i = b.menu.as_ref().unwrap().items.iter().position(|m| m.label == "Activate").expect("Activate");
+    b.choose_menu(i);
+    drive(&mut b, |b| matches!(b.duel.prompt().kind, PromptKind::Pick { .. }) && b.duel.prompt().player == HUMAN);
+    b.tick();
+    let sel = b.selection.as_ref().expect("a field pick");
+    assert_eq!(sel.kind, SelKind::FieldPick { min: 1, max: 1 });
+    assert!(b.window_prompt().is_none(), "no list");
+    let tied = vec![CardRef::monster(AI_SEAT, 1), CardRef::monster(AI_SEAT, 3)];
+    assert_eq!(b.selectable(), tied);
+    b.click(Some(tied[1]));
+    assert!(b.selection.is_none());
+    assert!(b.duel.players[AI_SEAT].monsters[3].is_none());
+    assert!(b.duel.players[AI_SEAT].monsters[1].is_some());
 }

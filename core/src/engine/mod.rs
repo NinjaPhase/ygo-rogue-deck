@@ -777,6 +777,11 @@ impl Duel {
     /// The declarations that can be made now, while an effect asks for one:
     /// (the value for `Action::Declare`, its label).
     /// What is being declared now, if anything.
+    /// The pick asked for is a YGOScript `select`'s (Fissure's tie).
+    pub fn script_pick(&self) -> bool {
+        self.picking.is_some() && self.vm_suspended.is_some()
+    }
+
     /// The cards the player picking can pick (see `PromptKind::Pick`).
     pub fn pick_options(&self) -> Vec<CardRef> {
         self.picking.as_ref().map(|p| p.options.clone()).unwrap_or_default()

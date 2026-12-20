@@ -25,6 +25,10 @@ pub enum SelKind {
     /// discard: Graceful Charity): between `min` and `max` of them, picked
     /// in the hand and confirmed with Done.
     HandPick { min: usize, max: usize },
+    /// Cards on the field a YGOScript `select` takes as it resolves
+    /// (Fissure's tie): between `min` and `max`, clicked on the field; it
+    /// goes once it has `max` (no question first).
+    FieldPick { min: usize, max: usize },
 }
 
 #[derive(Debug, Clone)]
@@ -148,7 +152,7 @@ impl Battle {
     pub(crate) fn selection_options(&self, sel: &Selection) -> Vec<CardRef> {
         // Every card the effect offers, those picked already included (to
         // pick them back).
-        if let SelKind::HandPick { .. } = sel.kind {
+        if let SelKind::HandPick { .. } | SelKind::FieldPick { .. } = sel.kind {
             return self.duel.pick_options();
         }
         let op = opponent(HUMAN);
@@ -275,6 +279,18 @@ impl Battle {
                 self.confirm_pick = sel.picked.len() == max;
                 self.selection = Some(sel);
             }
+            SelKind::FieldPick { max, .. } => {
+                if let Some(i) = sel.picked.iter().position(|p| *p == r) {
+                    sel.picked.remove(i);
+                } else if sel.picked.len() < max {
+                    sel.picked.push(r);
+                }
+                let done = sel.picked.len() == max;
+                self.selection = Some(sel);
+                if done {
+                    self.finish();
+                }
+            }
             SelKind::Tributes(n) => {
                 sel.picked.push(r);
                 if sel.picked.len() < n {
@@ -392,6 +408,17 @@ impl Battle {
                     rule: None,
                 })
             }
+            SelKind::FieldPick { max, .. } => {
+                let source = hand_source();
+                let name = source.map(|id| self.card_name(id)).unwrap_or_default();
+                Some(PromptHead {
+                    source,
+                    what: "Effect",
+                    head: super::split_head(&name, &sel.title),
+                    count: Some((sel.picked.len(), *max)),
+                    rule: None,
+                })
+            }
             SelKind::Target => {
                 let source = sel.source?;
                 let forced = self.duel.choosing_card().filter(|_| sel.forced);
@@ -486,7 +513,7 @@ impl Battle {
     pub fn can_finish(&self) -> bool {
         let Some(sel) = &self.selection else { return false };
         match sel.kind {
-            SelKind::HandPick { min, .. } => sel.picked.len() >= min,
+            SelKind::HandPick { min, .. } | SelKind::FieldPick { min, .. } => sel.picked.len() >= min,
             SelKind::Target => {
                 let p = self.progress(sel);
                 p.complete.is_some() && !p.options.is_empty()
@@ -528,7 +555,7 @@ impl Battle {
     pub fn finish(&mut self) {
         self.confirm_pick = false;
         let Some(sel) = &self.selection else { return };
-        if let SelKind::HandPick { min, max } = sel.kind {
+        if let SelKind::HandPick { min, max } | SelKind::FieldPick { min, max } = sel.kind {
             if sel.picked.len() >= min {
                 let picked = sel.picked.clone();
                 self.take_hand_picks(&picked, max);
@@ -552,11 +579,41 @@ impl Battle {
         (!options.is_empty() && options.iter().all(|r| r.player == HUMAN && r.loc == Location::Hand)).then_some(options)
     }
 
-    /// Open the hand pick the engine is asking for (once effects have
-    /// played). Returns whether it did.
+    /// The field cards a YGOScript `select` asks the human to pick from,
+    /// when they are all on the field: picked there, not in a list.
+    pub(crate) fn field_pick_options(&self) -> Option<Vec<CardRef>> {
+        let prompt = self.duel.prompt();
+        if self.scripted || prompt.player != HUMAN || !matches!(prompt.kind, PromptKind::Pick { .. }) || !self.duel.script_pick() {
+            return None;
+        }
+        let options = self.duel.pick_options();
+        let on_field = |r: &CardRef| matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone);
+        (!options.is_empty() && options.iter().all(on_field)).then_some(options)
+    }
+
+    /// Open the hand pick (or YGOScript field pick) the engine is asking
+    /// for (once effects have played). Returns whether it did.
     pub(crate) fn sync_hand_pick(&mut self) -> bool {
         if self.selection.is_some() || self.fx.busy() || self.duel.is_over() {
             return false;
+        }
+        if let Some(options) = self.field_pick_options() {
+            let Some(progress) = self.duel.pick_progress() else { return false };
+            let PromptKind::Pick { card } = self.duel.prompt().kind else { return false };
+            let title = self
+                .duel
+                .pick_prompt()
+                .map(|(p, _)| p.to_string())
+                .filter(|p| !p.is_empty())
+                .unwrap_or_else(|| format!("{}: choose a card", self.card_name(card)));
+            self.selection = Some(Selection {
+                forced: true,
+                ..Selection::new(title, SelKind::FieldPick { min: progress.min, max: progress.max }, Vec::new())
+            });
+            self.menu = None;
+            self.focus_request = options.first().copied();
+            self.version += 1;
+            return true;
         }
         let Some(options) = self.hand_pick_options() else { return false };
         let Some(progress) = self.duel.pick_progress() else { return false };

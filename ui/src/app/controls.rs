@@ -225,7 +225,7 @@ impl AppView {
                     if forced {
                         // A on a card already picked in the hand takes it back.
                         if let Some(sel) = b.selection.as_ref()
-                            && matches!(sel.kind, SelKind::HandPick { .. })
+                            && matches!(sel.kind, SelKind::HandPick { .. } | SelKind::FieldPick { .. })
                             && b.hover.is_some_and(|r| sel.picked.contains(&r))
                         {
                             v[1] = (PadButton::A, "Deselect");

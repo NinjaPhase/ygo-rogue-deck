@@ -380,7 +380,7 @@ impl Battle {
             // From the human's hand alone: picked in the hand (a selection);
             // from piles they can see: the pick grid (copies stacked, places
             // tagged, tabs).
-            if self.hand_pick_options().is_some() || self.pick_grid().is_some() {
+            if self.hand_pick_options().is_some() || self.field_pick_options().is_some() || self.pick_grid().is_some() {
                 return None;
             }
             let d = &self.duel;
