@@ -358,6 +358,17 @@ impl RuleAgent {
             }
             return a;
         }
+        // A monster a script Special Summons: Defense when it defends
+        // better than it attacks.
+        if let PromptKind::ChoosePosition { monster, .. } = duel.prompt().kind {
+            let defense = duel.card(monster).is_some_and(|c| c.def > c.atk);
+            let a = Action::ChoosePosition { defense };
+            if let Some(t) = trace {
+                t.path = "choose_position".into();
+                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
+            }
+            return a;
+        }
         // Divine Gambler: the face that wins (worked out as the toss was
         // asked for).
         if let PromptKind::ChooseToss { .. } = duel.prompt().kind {
@@ -838,6 +849,8 @@ fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
                 EffectKind::Recover => cat::RECOVER,
                 EffectKind::DestroyAll => cat::DESTROY_ALL,
                 EffectKind::DestroyOpponent => cat::DESTROY_OPP,
+                EffectKind::Revive => cat::REVIVE,
+                EffectKind::Lasting => cat::LASTING,
                 _ => 0,
             };
             sr.category & bit != 0

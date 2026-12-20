@@ -343,6 +343,7 @@ impl Battle {
             Action::CallCoin { heads } => vec![t(format!("Call {}", crate::fx::coin_face(*heads)))],
             Action::Retry { again } => vec![t(if *again { "Toss again" } else { "Keep the result" })],
             Action::ChooseToss { face } => vec![t(format!("Choose {face}"))],
+            Action::ChoosePosition { defense } => vec![t(format!("{} Position", if *defense { "Defense" } else { "Attack" }))],
             Action::Declare { value } => {
                 let label = d.declare_options().into_iter().find(|(v, _)| v == value).map(|(_, l)| l);
                 vec![t(format!("Declare {}", label.unwrap_or_else(|| value.to_string())))]

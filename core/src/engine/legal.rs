@@ -12,6 +12,9 @@ impl Duel {
         if self.is_over() {
             return Vec::new();
         }
+        if self.choosing_position.is_some() {
+            return vec![Action::ChoosePosition { defense: false }, Action::ChoosePosition { defense: true }];
+        }
         if self.calling.is_some() {
             return vec![Action::CallCoin { heads: true }, Action::CallCoin { heads: false }];
         }

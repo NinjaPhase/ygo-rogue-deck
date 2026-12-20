@@ -69,6 +69,10 @@ pub struct EffectScript {
     pub resolution: u16,
     /// Its resolution changes a player's LP (a player is its target).
     pub player_target: bool,
+    /// `lasts:`: End Phases, whose (`who` mask).
+    pub lasts: Option<[u16; 2]>,
+    /// `continuous:`: kind (`continuous::*`), whose (`who` mask).
+    pub continuous: Vec<[u16; 2]>,
 }
 
 /// A card's script: its bytecode and what its header says.
@@ -124,6 +128,8 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             (Op::Condition, Some(e)) => e.conditions.push(a(0)),
             (Op::Requires, Some(e)) => e.requires.push(a(0)),
             (Op::Category, Some(e)) => e.category |= a(0),
+            (Op::Lasts, Some(e)) => e.lasts = Some([a(0), a(1)]),
+            (Op::Continuous, Some(e)) => e.continuous.push([a(0), a(1)]),
             (Op::Activation, Some(e)) => e.activation = Some(a(0)),
             (Op::Resolution, Some(e)) => {
                 e.resolution = a(0);
@@ -190,6 +196,22 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 _ => Trigger::Ignition,
             },
         };
+        // A `who` mask as the engine's controller, from the user's side.
+        let controller = |w: u16| match w {
+            who::USER => "you",
+            who::OPP => "opponent",
+            _ => "any",
+        };
+        if let Some([n, w]) = e.lasts {
+            d.lasts = Some(serde_json::from_value(serde_json::json!({ "end_phases": n, "of": controller(w) })).map_err(|e| e.to_string())?);
+        }
+        for &[kind, w] in &e.continuous {
+            let s = match kind {
+                super::op::continuous::CANNOT_ATTACK => serde_json::json!({ "static": "no_attack", "controller": controller(w) }),
+                k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
+            };
+            d.statics.push(serde_json::from_value(s).map_err(|e| e.to_string())?);
+        }
         d.optional = e.optional;
         d.ask = e.prompt.clone();
         d.player_target = e.player_target;

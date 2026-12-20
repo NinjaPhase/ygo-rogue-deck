@@ -235,6 +235,18 @@ impl Battle {
                 .by(card, "Coin toss"),
             );
         }
+        // A monster Special Summoned by a script (Monster Reborn): in which
+        // position.
+        if let PromptKind::ChoosePosition { card, monster } = self.duel.prompt().kind {
+            let options = [("Attack Position", false), ("Defense Position", true)]
+                .into_iter()
+                .map(|(label, defense)| (label.to_string(), Then::Apply(Action::ChoosePosition { defense })))
+                .collect();
+            return Some(
+                WindowPrompt::new(format!("Special Summon {} in which position?", self.card_name(monster)), Vec::new(), options)
+                    .by(card, "Special Summon"),
+            );
+        }
         // Divine Gambler: choose the coin's face or the die's number.
         if let PromptKind::ChooseToss { card, die } = self.duel.prompt().kind {
             let (what, options): (&str, Vec<(String, Then)>) = if die {

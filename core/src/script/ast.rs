@@ -25,6 +25,10 @@ pub struct EffectDef {
     pub speed: Option<(String, Pos)>,
     pub cost: Vec<Expr>,
     pub resolve: Vec<Expr>,
+    /// `lasts: end_phases(3, $opp);`
+    pub lasts: Option<Expr>,
+    /// `continuous: [ cannot_attack($opp) ];`
+    pub continuous: Vec<Expr>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

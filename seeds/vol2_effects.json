@@ -1,0 +1,147 @@
+{
+  "name": "Vol.2 effect cards in hand",
+  "desc": "Turn 3, your Main Phase 1, both Vol.2 Decks. Your hand: all 10 Vol.2 Spells, each with something to do. Equips (+300 ATK/DEF, face-up monster of its Type, either side; the pick always shows): Dark Energy on Claw Reacher (Fiend), Laser Cannon Armor on Kumootoko (Insect), Vile Germs on Man Eater (Plant), Machine Conversion Factory on their Holograh (Machine), Raise Body Heat on their Uraby (Dinosaur). Swords of Revealing Light flips their Set M-Warrior #1 and stops their attacks for 3 of their turns. Monster Reborn: your Curse of Dragon or Mystical Elf, or their Tyhone (not Karbonala Warrior, never properly summoned). De-Spell: their Set Goblin's Secret Remedy. Goblin's Secret Remedy +600 LP, Final Flame 600 damage.",
+  "seed": 2027,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 7400,
+      "hand": [
+        "Dark Energy",
+        "Laser Cannon Armor",
+        "Vile Germs",
+        "Machine Conversion Factory",
+        "Raise Body Heat",
+        "Goblin's Secret Remedy",
+        "Final Flame",
+        "Swords of Revealing Light",
+        "Monster Reborn",
+        "De-Spell"
+      ],
+      "monsters": [
+        {
+          "card": "Claw Reacher",
+          "pos": "atk"
+        },
+        {
+          "card": "Kumootoko",
+          "pos": "atk"
+        },
+        {
+          "card": "Man Eater",
+          "pos": "atk"
+        }
+      ],
+      "spell_traps": [],
+      "grave": [
+        "Curse of Dragon",
+        "Mystical Elf"
+      ],
+      "extra": [
+        "Zombie Warrior",
+        "Karbonala Warrior",
+        "Kamionwizard",
+        "Dragoness the Wicked Knight",
+        "Mavelus"
+      ],
+      "deck": [
+        "Tyhone",
+        "Supporter in the Shadows",
+        "Spirit of the Harp",
+        "One-Eyed Shield Dragon",
+        "Terra the Terrible",
+        "Holograh",
+        "The Bewitching Phantom Thief",
+        "Uraby",
+        "Claw Reacher",
+        "Blue-Eyed Silver Zombie",
+        "Larvas",
+        "Dorover",
+        "Armaill",
+        "Hard Armor",
+        "M-Warrior #1",
+        "Meda Bat",
+        "Wood Remains",
+        "Enchanting Mermaid",
+        "Solitude",
+        "Uraby",
+        "Stone Armadiller",
+        "Curse of Dragon",
+        "Mystical Elf",
+        "M-Warrior #2",
+        "Meda Bat"
+      ]
+    },
+    "them": {
+      "lp": 6400,
+      "hand": [
+        "Final Flame",
+        "Monster Reborn"
+      ],
+      "monsters": [
+        {
+          "card": "Holograh",
+          "pos": "atk"
+        },
+        {
+          "card": "Uraby",
+          "pos": "atk"
+        },
+        {
+          "card": "M-Warrior #1",
+          "pos": "set"
+        }
+      ],
+      "spell_traps": [
+        "Goblin's Secret Remedy"
+      ],
+      "grave": [
+        "Tyhone",
+        "Karbonala Warrior"
+      ],
+      "deck": [
+        "Claw Reacher",
+        "Swords of Revealing Light",
+        "Machine Conversion Factory",
+        "Raise Body Heat",
+        "De-Spell",
+        "Dorover",
+        "Vile Germs",
+        "Enchanting Mermaid",
+        "Spirit of the Harp",
+        "Kumootoko",
+        "Mystical Elf",
+        "Hard Armor",
+        "Stone Armadiller",
+        "Man Eater",
+        "The Bewitching Phantom Thief",
+        "Larvas",
+        "Terra the Terrible",
+        "Curse of Dragon",
+        "Armaill",
+        "Dorover",
+        "Hard Armor",
+        "Wood Remains",
+        "Meda Bat",
+        "Dark Energy",
+        "M-Warrior #1",
+        "Supporter in the Shadows",
+        "Uraby",
+        "M-Warrior #2",
+        "Blue-Eyed Silver Zombie",
+        "Terra the Terrible",
+        "One-Eyed Shield Dragon",
+        "Laser Cannon Armor",
+        "Solitude"
+      ],
+      "extra": [
+        "Zombie Warrior",
+        "Kamionwizard",
+        "Dragoness the Wicked Knight",
+        "Mavelus"
+      ]
+    }
+  }
+}

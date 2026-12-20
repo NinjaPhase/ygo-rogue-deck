@@ -115,6 +115,18 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             cx.op(Op::Requires);
             blocks.push((cx.addr_slot(), Block::Requires(r)));
         }
+        if let Some(l) = &eff.lasts {
+            let (n, who) = cx.lasts(l)?;
+            cx.op(Op::Lasts);
+            put_smart(&mut cx.out, n);
+            put_smart(&mut cx.out, who);
+        }
+        for c in &eff.continuous {
+            let (kind, who) = cx.continuous(c)?;
+            cx.op(Op::Continuous);
+            put_smart(&mut cx.out, kind);
+            put_smart(&mut cx.out, who);
+        }
         let cat = categories(eff);
         if cat != 0 {
             cx.op(Op::Category);
@@ -294,6 +306,10 @@ fn categories(eff: &EffectDef) -> u16 {
             }
             "destroy" => {
                 let Some(what) = args.first() else { continue };
+                if mentions(what, "spell") {
+                    cat |= category::DESTROY_SPELL;
+                    continue;
+                }
                 match owners(what, &slots) {
                     (true, true) => cat |= category::DESTROY_ALL,
                     (false, true) => cat |= category::DESTROY_OPP,
@@ -301,12 +317,28 @@ fn categories(eff: &EffectDef) -> u16 {
                 }
             }
             "equip" => cat |= category::EQUIP,
+            "special_summon" => cat |= category::REVIVE,
             "damage" if args.first().is_some_and(|p| owners(p, &slots) == (false, true)) => cat |= category::DAMAGE,
             "gain_lp" => cat |= category::RECOVER,
             _ => {}
         }
     }
+    if eff.lasts.is_some() || !eff.continuous.is_empty() {
+        cat |= category::LASTING;
+    }
     cat
+}
+
+/// Whether `e` names `word` anywhere (`all(spell, $target.1)`).
+fn mentions(e: &Expr, word: &str) -> bool {
+    match &e.kind {
+        ExprKind::Ident(w) => w == word,
+        ExprKind::Field(b, f) => f == word || mentions(b, word),
+        ExprKind::Call(_, args) => args.iter().any(|a| mentions(a, word)),
+        ExprKind::Binary(_, a, b) => mentions(a, word) || mentions(b, word),
+        ExprKind::Not(b) | ExprKind::Named(_, b) => mentions(b, word),
+        _ => false,
+    }
 }
 
 /// `WARRIOR`, `DARK`, `NORMAL`: an upper-case name's value.
@@ -360,6 +392,32 @@ impl Cx<'_> {
             self.op(Op::PushInt32);
             self.out.extend_from_slice(&(n as i32).to_le_bytes());
         }
+    }
+
+    /// `lasts: end_phases(3, $opp)` → (End Phases, whose).
+    fn lasts(&self, e: &Expr) -> Result<(u16, u16), Error> {
+        let ExprKind::Call(f, args) = &e.kind else { return self.err(&e.pos, "expected `end_phases(<count>, <whose>)`") };
+        if f != "end_phases" {
+            return self.err(&e.pos, format!("`lasts:` takes `end_phases(<count>, <whose>)`, not `{f}`"));
+        }
+        let [n, who] = args.as_slice() else { return self.err(&e.pos, "`end_phases` takes a count and whose: end_phases(3, $opp)") };
+        let ExprKind::Int(n) = n.kind else { return self.err(&n.pos, "the number of End Phases") };
+        let Some(who) = who_mask(who).filter(|&w| w != (op::who::USER | op::who::OPP)) else {
+            return self.err(&who.pos, "whose End Phases: `$user` or `$opp`");
+        };
+        Ok((n as u16, who))
+    }
+
+    /// `cannot_attack($opp)` → (kind, whose monsters).
+    fn continuous(&self, e: &Expr) -> Result<(u16, u16), Error> {
+        let ExprKind::Call(f, args) = &e.kind else { return self.err(&e.pos, "expected a lasting effect, like `cannot_attack($opp)`") };
+        let kind = match f.as_str() {
+            "cannot_attack" => op::continuous::CANNOT_ATTACK,
+            _ => return self.err(&e.pos, format!("unknown lasting effect `{f}` (there is `cannot_attack`)")),
+        };
+        let [who] = args.as_slice() else { return self.err(&e.pos, format!("`{f}` takes whose monsters: {f}($opp)")) };
+        let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
+        Ok((kind, who))
     }
 
     /// `when(summoned($opp, NORMAL | FLIP))` → the trigger header.
@@ -483,11 +541,18 @@ impl Cx<'_> {
     }
 
     fn call(&mut self, e: &Expr, name: &str, args: &[Expr], pred: bool) -> Result<Ty, Error> {
-        // Named arguments: only `target`'s `select = true/false` so far.
+        // Named arguments: `target`'s `select = true/false`,
+        // `special_summon`'s `position = attack/defense`.
         let mut select = false;
+        let mut position = op::position::CHOOSE;
         for a in args {
             let ExprKind::Named(n, v) = &a.kind else { continue };
             match (name, n.as_str(), &v.kind) {
+                ("special_summon", "position", ExprKind::Ident(p)) if p == "attack" || p == "defense" => {
+                    position = if p == "attack" { op::position::ATTACK } else { op::position::DEFENSE };
+                }
+                ("special_summon", "position", _) => return self.err(&v.pos, "`position` is `attack` or `defense` (left out: the player chooses)"),
+                ("special_summon", _, _) => return self.err(&a.pos, format!("`special_summon` has no option `{n}` (it has `position`)")),
                 ("target", "select", ExprKind::Ident(b)) if b == "true" || b == "false" => select = b == "true",
                 ("target", "select", _) => return self.err(&v.pos, "`select` is `true` or `false`"),
                 ("target", _, _) => return self.err(&a.pos, format!("`target` has no option `{n}` (it has `select`)")),
@@ -556,6 +621,19 @@ impl Cx<'_> {
                     self.store_out(n);
                 }
                 Ok(Ty::Cards)
+            }
+            "special_summon" | "flip" | "reveal" => {
+                self.arity(e, name, args, &[1], "the cards: special_summon($target.1)")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(match name {
+                    "special_summon" => Op::SpecialSummon,
+                    "flip" => Op::Flip,
+                    _ => Op::Reveal,
+                });
+                if name == "special_summon" {
+                    put_smart(&mut self.out, position);
+                }
+                Ok(if name == "reveal" { Ty::Unit } else { Ty::Cards })
             }
             "equip" => {
                 self.arity(e, name, args, &[3], "a monster, ATK and DEF: equip($target.1, 300, 300)")?;
@@ -775,6 +853,16 @@ mod tests {
         assert!(both.bytes.windows(2).any(|w| w[0] == Op::Player as u8 && w[1] == 3), "folded to one mask");
         let e = compile("card legendary_sword { effect { resolve: [ destroy(all(monster, $both.monster_zone)) ]; } }").unwrap_err();
         assert!(e.msg.contains("no `$both`"), "{e}");
+    }
+
+    #[test]
+    fn special_summon_position() {
+        let pos = |src: &str| compile(src).map(|c| c.bytes.windows(2).find(|w| w[0] == Op::SpecialSummon as u8).map(|w| w[1]));
+        let card = |arg: &str| format!("card legendary_sword {{ effect {{ resolve: [ target(monster, 1, $user.graveyard, 1), special_summon($target.1{arg}) ]; }} }}");
+        assert_eq!(pos(&card("")).unwrap(), Some(op::position::CHOOSE as u8));
+        assert_eq!(pos(&card(", position = attack")).unwrap(), Some(op::position::ATTACK as u8));
+        assert_eq!(pos(&card(", position = defense")).unwrap(), Some(op::position::DEFENSE as u8));
+        assert!(pos(&card(", position = set")).unwrap_err().msg.contains("`attack` or `defense`"));
     }
 
     #[test]

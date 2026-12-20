@@ -75,6 +75,10 @@ pub enum Action {
     /// die roll (1 to 6) about to be made for the resolving effect (Rogue
     /// sigil Divine Gambler).
     ChooseToss { face: u8 },
+    /// The position the monster a resolving effect Special Summons comes
+    /// out in, when the effect leaves it to the player (YGOScript
+    /// `special_summon` without `position =`: Monster Reborn).
+    ChoosePosition { defense: bool },
     /// Normal Summon the card at `hand_idx` in face-up Defense Position
     /// (only with a `summon_in_defense` static: Rogue sigil Anime Rule #1),
     /// tributing as `NormalSummon` does.

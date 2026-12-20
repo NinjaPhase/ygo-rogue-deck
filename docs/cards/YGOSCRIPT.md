@@ -5,8 +5,10 @@ engine's VM. The JSON effects in `cards.db` stay for every card without a
 script; a card with one uses the script instead. Card stats (ATK, Type,
 text) always come from `cards.db`.
 
-So far only OCG Vol.1's ten effect cards are scripted
-(`core/scripts/vol1/vol1.ygo`).
+So far OCG Vol.1's and Vol.2's ten effect cards each are scripted
+(`core/scripts/vol1/vol1.ygo`, `core/scripts/vol2/vol2.ygo`). Try them with
+`seeds/vol1_effects.json` / `seeds/vol2_effects.json` (every effect card in
+hand) or `seeds/vol1_duel.json` / `seeds/vol2_duel.json` (a duel).
 
 ## Where things are
 
@@ -53,8 +55,15 @@ card fissure {
   activation.
 - `cost: [...]` is paid on activation, `resolve: [...]` happens on
   resolution. `target(...)` inside `resolve:` is chosen on activation.
-- Filters: `face_up`, `face_down`, `monster`, `spell`, `trap`, `atk`,
-  `def`, `level`, `race`, `attribute`; `&` and, `|` or, `!` not.
+- Filters: `face_up`, `face_down`, `monster`, `spell`, `trap`,
+  `summonable` (could be Special Summoned now), `atk`, `def`, `level`,
+  `race`, `attribute`; `&` and, `|` or, `!` not. A card never targets
+  itself.
+- "If it is a Spell": filter the target, `destroy(all(spell, $target.1))`.
+- `lasts: end_phases(3, $opp);`: the Spell stays on the field and is
+  destroyed in that player's 3rd End Phase. `continuous: [
+  cannot_attack($opp) ];`: lasting effects while it is face-up (Swords of
+  Revealing Light).
 - Zones are a player's: `$user.hand | $user.deck`, `$opp.monster_zone`,
   `$user.graveyard | $opp.graveyard`. Players are a bit mask: there is no
   `$both`, `$user | $opp` is both (`($user | $opp).graveyard`,
@@ -67,14 +76,16 @@ card fissure {
   picked for them.
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D49) and `COMPILE.md` there (the bytecode).
+(D1–D55) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
 `all(filter, zones)`, `count(filter, zones)`, `min`/`max(prop, filter,
 zones)`, `select(filter, count, zones[, out])`, `target(filter, count,
 zones, slot[, select = true])` or `target(card, slot[, select = true])`, `destroy(cards[, out])`,
-`send_to_graveyard(cards[, out])`, `equip(card, atk, def)`,
+`send_to_graveyard(cards[, out])`, `special_summon(cards[, position =
+attack | defense])` (left out: the player chooses), `flip(cards)`,
+`reveal(cards)`, `equip(card, atk, def)`,
 `gain_lp(player, n)`, `damage(player, n)`, `when(summoned(who, kinds))`.
 
 The VM's actions hand over to the engine's own operations, so negation,
@@ -87,3 +98,6 @@ protection and the rest apply as to any effect.
   its Type (the JSON `choose` filter's equip limit).
 - `target(...)` has no prompt text of its own.
 - Only the `summoned` event exists.
+- `special_summon(filter, count, zones)` (D14's form, picking from zones)
+  isn't there yet: only `special_summon(cards)`.
+- `continuous:` knows only `cannot_attack`.

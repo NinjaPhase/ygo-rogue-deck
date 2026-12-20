@@ -140,6 +140,8 @@ impl Parser<'_> {
                 "condition" => e.condition = self.list()?,
                 "cost" => e.cost = self.list()?,
                 "resolve" => e.resolve = self.list()?,
+                "lasts" => e.lasts = Some(self.expr()?),
+                "continuous" => e.continuous = self.list()?,
                 _ => {
                     return Err(Error { file: self.file.into(), line: at.line, col: at.col, msg: format!("unknown effect field `{field}`") });
                 }

@@ -77,6 +77,13 @@ ops! {
     Category = 0x0D, "category", [Smart];
     Activation = 0x0E, "activation", [Addr];
     Resolution = 0x0F, "resolution", [Addr];
+    /// `lasts: end_phases(N, <who>)`: the card stays on the field and is
+    /// destroyed in the N-th End Phase of those players (Swords of
+    /// Revealing Light).
+    Lasts = 0x10, "lasts", [Smart, Smart];
+    /// `continuous: [...]`: a lasting effect while the card is face-up
+    /// (`continuous::*`), and whose monsters it applies to.
+    Continuous = 0x11, "continuous", [Smart, Smart];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.
@@ -138,6 +145,28 @@ ops! {
     Damage = 0x55, "damage", [];
     /// Cards → the cards sent.
     SendToGraveyard = 0x56, "send_to_graveyard", [];
+    /// Cards → the cards Special Summoned (to the user's field), in a
+    /// position (`position::*`: the player's choice, Attack or Defense).
+    SpecialSummon = 0x57, "special_summon", [Smart];
+    /// Cards → the face-down ones turned face-up (FLIP effects activate).
+    Flip = 0x58, "flip", [];
+    /// Cards: shown to both players (a Set card a De-Spell targets).
+    Reveal = 0x59, "reveal", [];
+}
+
+/// `special_summon`'s `position =`.
+pub mod position {
+    /// Left out: the player chooses, face-up Attack or Defense.
+    pub const CHOOSE: u16 = 0;
+    pub const ATTACK: u16 = 1;
+    pub const DEFENSE: u16 = 2;
+    pub const NAMES: [&str; 3] = ["choose", "attack", "defense"];
+}
+
+/// The lasting effects `continuous:` names.
+pub mod continuous {
+    /// `cannot_attack(<who>)`: their monsters can't declare an attack.
+    pub const CANNOT_ATTACK: u16 = 1;
 }
 
 /// `target`'s flags: `select = true`, the player picks even when there is
@@ -170,7 +199,10 @@ pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_
 pub const PROPS: [&str; 5] = ["atk", "def", "level", "race", "attribute"];
 
 /// Card tests (`face_up`).
-pub const TESTS: [&str; 5] = ["face_up", "face_down", "monster", "spell", "trap"];
+/// `summonable`: it could be Special Summoned now, by this card (not a
+/// Fusion Monster that wasn't properly summoned, nothing that "cannot be
+/// Special Summoned").
+pub const TESTS: [&str; 6] = ["face_up", "face_down", "monster", "spell", "trap", "summonable"];
 
 /// What a `lists:` entry lists a card for.
 pub const LIST_KINDS: [&str; 3] = ["mention", "special_summon", "material"];
@@ -185,4 +217,10 @@ pub mod category {
     /// Damages the opponent.
     pub const DAMAGE: u16 = 8;
     pub const RECOVER: u16 = 16;
+    /// Special Summons (Monster Reborn).
+    pub const REVIVE: u16 = 32;
+    /// Stays on the field with a lasting effect (Swords of Revealing Light).
+    pub const LASTING: u16 = 64;
+    /// Destroys a Spell or Trap (De-Spell).
+    pub const DESTROY_SPELL: u16 = 128;
 }

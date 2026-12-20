@@ -270,6 +270,10 @@ pub enum PromptKind {
     /// `card`'s effect: a die's number (`die`) or a coin's face
     /// (`Action::ChooseToss`): Rogue sigil Divine Gambler.
     ChooseToss { card: CardId, die: bool },
+    /// The resolving `card`'s effect Special Summons `monster` and the
+    /// player chooses its position (`Action::ChoosePosition`): face-up
+    /// Attack or Defense.
+    ChoosePosition { card: CardId, monster: CardId },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

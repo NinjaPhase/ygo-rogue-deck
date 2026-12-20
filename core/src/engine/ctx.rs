@@ -55,6 +55,9 @@ pub(super) struct Ctx {
     /// resolving now makes, not used yet: (who, a die (else a coin), the
     /// face: 1 heads / 0 tails, or the number).
     pub(super) faces: Vec<(PlayerId, bool, u8)>,
+    /// The positions chosen for the monsters a YGOScript `special_summon`
+    /// is summoning, in order (Defense: true).
+    pub(super) positions: Vec<bool>,
 }
 
 impl Ctx {
@@ -87,6 +90,7 @@ impl Ctx {
             paying: false,
             gamble: None,
             faces: Vec::new(),
+            positions: Vec::new(),
         }
     }
 }

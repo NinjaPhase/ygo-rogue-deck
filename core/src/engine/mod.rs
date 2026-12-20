@@ -175,6 +175,9 @@ pub struct Duel {
     suspended: Option<(Vec<Operation>, Ctx)>,
     /// A scripted link's VM, stopped for a pick (see `script`).
     vm_suspended: Option<(script::VmState, Ctx)>,
+    /// A YGOScript `special_summon` waits for the player to choose a
+    /// monster's position: (who, the resolving card, the monster).
+    choosing_position: Option<(PlayerId, CardId, CardId)>,
     /// What the first link of the chain answered: chained cards can still
     /// answer it (ygopro keeps the event open while the chain builds).
     chain_cause: Option<WindowCause>,
@@ -421,6 +424,7 @@ impl Duel {
             picking: None,
             suspended: None,
             vm_suspended: None,
+            choosing_position: None,
             chain_cause: None,
             building: false,
             attack_field: Vec::new(),
@@ -602,6 +606,9 @@ impl Duel {
         }
         if let Some(p) = &self.picking {
             return Prompt { player: p.player, kind: PromptKind::Pick { card: p.card } };
+        }
+        if let Some((player, card, monster)) = self.choosing_position {
+            return Prompt { player, kind: PromptKind::ChoosePosition { card, monster } };
         }
         if let Some((player, card)) = self.gambling {
             if let Some(die) = self.choosing_toss() {

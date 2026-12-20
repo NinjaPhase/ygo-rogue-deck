@@ -127,7 +127,7 @@ impl Duel {
         }
     }
 
-    fn vm_is(&self, r: CardRef, test: u16) -> bool {
+    fn vm_is(&self, r: CardRef, test: u16, env: &Env) -> bool {
         let data = self.card_at(r).and_then(|id| self.card(id));
         let face_up = match self.field_card(r) {
             Some(f) => f.position.is_face_up(),
@@ -139,6 +139,7 @@ impl Duel {
             2 => data.is_some_and(|c| c.is_monster()),
             3 => data.is_some_and(|c| c.kind == CardKind::Spell),
             4 => data.is_some_and(|c| c.kind == CardKind::Trap),
+            5 => self.matches(&CardFilter { summonable: true, ..Default::default() }, env.me, r, env.this),
             _ => false,
         }
     }
@@ -251,7 +252,7 @@ impl Duel {
             }
             Op::Is => {
                 let c = cards(pop(st)?)?;
-                st.stack.push(Value::Int(c.first().is_some_and(|&r| self.vm_is(r, arg(0) as u16)) as i32));
+                st.stack.push(Value::Int(c.first().is_some_and(|&r| self.vm_is(r, arg(0) as u16, env)) as i32));
             }
             Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge => {
                 let b = pop(st)?;
@@ -283,7 +284,16 @@ impl Duel {
                 let a = pop(st)?.truthy();
                 st.stack.push(Value::Int(!a as i32));
             }
-            Op::Target | Op::Select | Op::Destroy | Op::Equip | Op::GainLp | Op::Damage | Op::SendToGraveyard => {
+            Op::Target
+            | Op::Select
+            | Op::Destroy
+            | Op::Equip
+            | Op::GainLp
+            | Op::Damage
+            | Op::SendToGraveyard
+            | Op::SpecialSummon
+            | Op::Flip
+            | Op::Reveal => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
             }
@@ -326,6 +336,8 @@ impl Duel {
         let ignore = self.card_at(source).is_some_and(|id| self.ignores_grave_lock(id));
         cands
             .into_iter()
+            // A card doesn't target itself (De-Spell).
+            .filter(|&c| c != source)
             .filter(|&c| !shields.iter().any(|(owner, src, f)| self.matches(f, *owner, c, Some(*src))))
             .filter(|&c| !monster_source || !self.shielded(c))
             .filter(|&c| !self.grave_locked(c, ignore))
@@ -378,7 +390,7 @@ impl Duel {
                             used += count;
                         }
                         // Costs aren't paid while planning.
-                        Op::Select | Op::Destroy | Op::SendToGraveyard => {
+                        Op::Select | Op::Destroy | Op::SendToGraveyard | Op::SpecialSummon | Op::Flip => {
                             if i.op == Op::Select {
                                 take(&mut st);
                             }
@@ -386,7 +398,11 @@ impl Duel {
                             st.stack.push(Value::Cards(Vec::new()));
                         }
                         _ => {
-                            let n = if i.op == Op::Equip { 3 } else { 2 };
+                            let n = match i.op {
+                                Op::Equip => 3,
+                                Op::Reveal => 1,
+                                _ => 2,
+                            };
                             for _ in 0..n {
                                 take(&mut st);
                             }
@@ -406,6 +422,10 @@ impl Duel {
         let env = Env { me, this: Some(source), event: trigger_card, it: None };
         // What it must find to do anything (D18).
         if !e.requires.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
+            return Vec::new();
+        }
+        // A Special Summon needs a Monster Zone to summon to.
+        if e.category & crate::script::op::category::REVIVE != 0 && self.players[me].free_monster_zone().is_none() {
             return Vec::new();
         }
         let mut out = Vec::new();
@@ -583,6 +603,56 @@ impl Duel {
                 // The cards it moved.
                 let gone: Vec<CardRef> = what.into_iter().zip(ids).filter(|(r, id)| id.is_some() && self.card_at(*r) != *id).map(|(r, _)| r).collect();
                 st.stack.push(Value::Cards(gone));
+            }
+            Op::SpecialSummon => {
+                let what = cards(pop());
+                let position = i.args[0].int() as u16;
+                // The player's choice, one monster at a time (it waits for each).
+                if position == crate::script::op::position::CHOOSE
+                    && let Some(&next) = what.get(ctx.positions.len())
+                    && let Some(monster) = self.card_at(next)
+                    && self.players[ctx.me].free_monster_zone().is_some()
+                {
+                    self.choosing_position = Some((ctx.me, ctx.card, monster));
+                    st.stack.push(Value::Cards(what));
+                    st.pc = i.at;
+                    return false;
+                }
+                let positions = std::mem::take(&mut ctx.positions);
+                let mut each: Vec<(CardRef, bool)> = what
+                    .into_iter()
+                    .enumerate()
+                    .map(|(k, r)| {
+                        let defense = match position {
+                            crate::script::op::position::ATTACK => false,
+                            crate::script::op::position::DEFENSE => true,
+                            _ => positions.get(k).copied().unwrap_or(false),
+                        };
+                        (r, defense)
+                    })
+                    .collect();
+                // The last of a pile first: the others keep their places.
+                each.sort_by_key(|(r, _)| std::cmp::Reverse(r.idx));
+                let mut done = Vec::new();
+                for (r, defense) in each {
+                    let Some(id) = self.card_at(r) else { continue };
+                    let op = serde_json::json!({ "op": "special_summon", "what": chosen, "position": if defense { "defense" } else { "attack" } });
+                    self.vm_delegate(vm_op(op), vec![r], ctx, ev);
+                    if self.card_at(r) != Some(id) {
+                        done.push(r);
+                    }
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            Op::Flip => {
+                let what = cards(pop());
+                self.vm_delegate(vm_op(serde_json::json!({ "op": "flip", "what": chosen })), what.clone(), ctx, ev);
+                let done: Vec<CardRef> = what.into_iter().filter(|&r| self.field_card(r).is_some_and(|f| f.position.is_face_up())).collect();
+                st.stack.push(Value::Cards(done));
+            }
+            Op::Reveal => {
+                let what = cards(pop());
+                self.vm_delegate(vm_op(serde_json::json!({ "op": "reveal", "what": chosen })), what, ctx, ev);
             }
             Op::Equip => {
                 let def = int(pop());
