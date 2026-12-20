@@ -111,6 +111,8 @@ card two_pronged_attack {
         resolve: [
             target(monster, 2, $user.monster_zone, 1),
             target(monster, 1, $opp.monster_zone, 2),
+            // All 3 still there, or none is destroyed.
+            count(monster, $target.1 | $target.2) == 3,
             destroy($target.1),
             destroy($target.2)
         ];

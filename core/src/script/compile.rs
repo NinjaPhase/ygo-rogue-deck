@@ -176,6 +176,9 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 cx.targets.clear();
                 cx.outs.clear();
                 for s in &eff.cost {
+                    if matches!(&s.kind, ExprKind::Binary(..) | ExprKind::Not(..)) {
+                        return cx.err(&s.pos, "a condition goes in `condition:` or `resolve:`, not `cost:`");
+                    }
                     cx.statement(s)?;
                 }
                 for s in eff.resolve.iter().filter(|s| is_target(s)) {
@@ -575,8 +578,16 @@ impl Cx<'_> {
     /// A statement of `cost:` or `resolve:`: its value is dropped.
     fn statement(&mut self, s: &Expr) -> Result<(), Error> {
         let start = self.out.len();
+        // A condition (`count(...) == 3`): the resolution stops here
+        // unless it holds.
+        if matches!(&s.kind, ExprKind::Binary(..) | ExprKind::Not(..)) {
+            self.want(s, false, &[Ty::Bool])?;
+            self.op(Op::StopUnless);
+            self.spans.push((start as u32, self.out.len() as u32, s.pos.line));
+            return Ok(());
+        }
         if !matches!(&s.kind, ExprKind::Call(..)) {
-            return self.err(&s.pos, "expected an action, like `destroy(...)`");
+            return self.err(&s.pos, "expected an action, like `destroy(...)`, or a condition, like `count(...) == 3`");
         }
         let ty = self.expr(s, false)?;
         if ty != Ty::Unit {

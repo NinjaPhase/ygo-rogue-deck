@@ -70,6 +70,11 @@ card fissure {
   `|` or, `!` not. A Spell or Trap never targets itself; a monster can
   (Man-Eater Bug).
 - "If it is a Spell": filter the target, `destroy(all(spell, $target.1))`.
+  The same re-checks a target as it resolves: Trap Hole's
+  `destroy(all(face_up & atk >= 1000, $target.1))`.
+- A condition in `resolve:` (`count(monster, $target.1 | $target.2) ==
+  3`) ends the resolution there unless it holds: Two-Pronged Attack
+  destroys nothing unless all 3 targets are still there. Not in `cost:`.
 - `lasts: end_phases(3, $opp);`: the Spell stays on the field and is
   destroyed in that player's 3rd End Phase. `continuous: [
   cannot_attack($opp) ];`: lasting effects while it is face-up (Swords of
@@ -93,7 +98,9 @@ card fissure {
 - `from: hand;`: a monster's effect activated from the hand (Cocoon of
   Evolution). `equip(this card's monster, atk, def, original = true)`
   makes the numbers the monster's original ATK/DEF; `this.atk` is the
-  card's own. A monster card equips from the hand to a Spell & Trap Zone.
+  card's own. A monster card equips from the hand to a Spell & Trap Zone;
+  if its monster is gone, face-down or no longer yours, or there's no
+  zone, it goes to the GY instead.
 - `summon_condition: special_only(by = elegant_egotist);` (a card field):
   it can't be Normal Summoned or Set, and that card's effect summons it
   properly (Monster Reborn needs that first).
@@ -116,7 +123,7 @@ card fissure {
   only an effect's last `target`).
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D74) and `COMPILE.md` there (the bytecode).
+(D1–D76) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -150,8 +157,8 @@ Each action is the engine's own code (`vm_action` in
 - Sigils and curses have no duel effects until written in YGOScript.
 - `target(...)` has no prompt text of its own.
 - Only the `summoned`, `flipped` and `attacked` events exist.
-- An `If ...:` condition (Elegant Egotist's) is checked on activation, not
-  again on resolution.
+- An `If ...:` condition (Elegant Egotist's) is checked on activation
+  only, as PSCT means (and ygopro does); this is intended, not a gap.
 - Petit Moth's evolution (Cocoon of Evolution's turn count) waits for
   Larvae Moth's set.
 - `continuous:` knows `cannot_attack`, `boost` and `lock_position`; their

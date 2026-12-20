@@ -140,6 +140,9 @@ ops! {
     And = 0x3B, "and", [];
     Or = 0x3C, "or", [];
     Not = 0x3D, "not", [];
+    /// A condition in `resolve:` → the resolution ends here unless it
+    /// holds (Two-Pronged Attack: all 3 targets still there).
+    StopUnless = 0x3E, "stop_unless", [];
 
     // Actions.
     /// Count, candidates → the targets in slot N (activation only). Flags:

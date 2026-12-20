@@ -34,6 +34,7 @@ const POT_OF_GREED: CardId = 55144522;
 const TRAP_HOLE: CardId = 4206964;
 const MONSTER_REBORN: CardId = 83764718;
 const POLYMERIZATION: CardId = 24094653;
+const TWO_PRONGED_ATTACK: CardId = 83887306;
 
 fn db() -> CardDb {
     let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
@@ -313,4 +314,73 @@ fn polymerization_always_shows_its_picks() {
     }
     assert_eq!(options(&d, POLYMERIZATION).len(), 1, "one way to fuse");
     assert!(d.choices(hand_ref(&d, POLYMERIZATION)).iter().all(|c| c.select));
+}
+
+/// Give `p` a Set Two-Pronged Attack and 2 more monsters of theirs, so the
+/// chain stops for their answer (a window to change the field in).
+fn give_an_answer(d: &mut Duel, p: PlayerId) {
+    d.players[p].spell_traps[4] = Some(FieldCard::new(TWO_PRONGED_ATTACK, Position::FaceDownDefense, 0));
+    place(d, p, 3, KAGEMUSHA, Position::FaceUpAttack);
+    place(d, p, 4, KAGEMUSHA, Position::FaceUpAttack);
+}
+
+/// Two-Pronged Attack (as ygopro's script): all 3 targets still there, or
+/// none is destroyed.
+#[test]
+fn two_pronged_attack_destroys_nothing_if_a_target_is_gone() {
+    let mut d = duel(&[]);
+    d.players[0].spell_traps[0] = Some(FieldCard::new(TWO_PRONGED_ATTACK, Position::FaceDownDefense, 0));
+    place(&mut d, 0, 0, KAGEMUSHA, Position::FaceUpAttack);
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 1, 0, BUGROTH, Position::FaceUpAttack);
+    give_an_answer(&mut d, 1);
+    let pick = vec![CardRef::monster(0, 0), CardRef::monster(0, 1), CardRef::monster(1, 0)];
+    d.apply(Action::Activate { source: CardRef::spell_trap(0, 0), targets: pick }).unwrap();
+    assert!(matches!(d.prompt().kind, PromptKind::Window { .. }), "{:?}", d.prompt());
+    // One of the 3 leaves before it resolves.
+    d.players[0].monsters[1] = None;
+    d.players[0].graveyard.push(SILVER_FANG);
+    pass_windows(&mut d);
+    assert!(d.players[0].monsters[0].is_some(), "not destroyed");
+    assert!(d.players[1].monsters[0].is_some(), "not destroyed");
+    assert!(d.players[0].graveyard.contains(&TWO_PRONGED_ATTACK));
+}
+
+/// Trap Hole checks again as it resolves: a monster no longer face-up isn't
+/// destroyed.
+#[test]
+fn trap_hole_checks_its_monster_again_as_it_resolves() {
+    let mut d = duel(&[SILVER_FANG]);
+    d.players[1].spell_traps[0] = Some(FieldCard::new(TRAP_HOLE, Position::FaceDownDefense, 0));
+    give_an_answer(&mut d, 0);
+    place(&mut d, 1, 0, BUGROTH, Position::FaceUpAttack);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    let zone = (0..3).find(|&z| d.players[0].monsters[z].as_ref().is_some_and(|m| m.card == SILVER_FANG)).unwrap();
+    let fang = CardRef::monster(0, zone);
+    while d.prompt().player == 0 && matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 0), targets: vec![fang] }).unwrap();
+    assert!(matches!(d.prompt().kind, PromptKind::Window { .. }), "{:?}", d.prompt());
+    d.players[0].monsters[zone].as_mut().unwrap().position = Position::FaceDownDefense;
+    pass_windows(&mut d);
+    assert!(d.players[0].monsters[zone].is_some(), "face-down: not destroyed");
+    assert!(d.players[1].graveyard.contains(&TRAP_HOLE));
+}
+
+/// Cocoon of Evolution with its Petit Moth gone as it resolves: to the GY
+/// (as ygopro's script), not back to the hand.
+#[test]
+fn cocoon_of_evolution_goes_to_the_gy_if_its_moth_is_gone() {
+    let mut d = duel(&[COCOON_OF_EVOLUTION]);
+    place(&mut d, 0, 0, PETIT_MOTH, Position::FaceUpAttack);
+    give_an_answer(&mut d, 1);
+    activate(&mut d, COCOON_OF_EVOLUTION, vec![CardRef::monster(0, 0)]);
+    assert!(matches!(d.prompt().kind, PromptKind::Window { .. }), "{:?}", d.prompt());
+    d.players[0].monsters[0] = None;
+    d.players[0].graveyard.push(PETIT_MOTH);
+    pass_windows(&mut d);
+    assert!(!d.players[0].hand.contains(&COCOON_OF_EVOLUTION));
+    assert!(d.players[0].graveyard.contains(&COCOON_OF_EVOLUTION));
+    assert!(d.players[0].spell_traps.iter().flatten().all(|f| f.card != COCOON_OF_EVOLUTION));
 }

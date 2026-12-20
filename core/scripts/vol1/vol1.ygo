@@ -97,7 +97,8 @@ card trap_hole {
         ];
         resolve: [
             target($event.card, 1),
-            destroy($target.1)
+            // Still face-up with 1000 or more ATK as it resolves.
+            destroy(all(face_up & atk >= 1000, $target.1))
         ];
     }
 }

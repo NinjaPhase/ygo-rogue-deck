@@ -39,7 +39,12 @@ don't try other URLs on the same site. Use these instead:
 | A set's card list, numbers, rarities | `assets/data/cards/cards.db`: `set_cards` joined with `cards` (below) |
 | Stats, Type, Attribute, old card text | `cards.db` `cards` table |
 | Current English text (PSCT) | `https://db.ygoprodeck.com/api/v7/cardinfo.php?name=A|B|C`, its `desc` field (one request takes several names, joined with `|`) |
+| How an effect behaves (re-checks on resolution, what happens if a target is gone, activation with no target) | ygopro's Lua script: `https://raw.githubusercontent.com/Fluorohydride/ygopro-scripts/master/c<id>.lua` (`<id>` is the card's `cards.db` id). `target` is activation, `operation` is resolution, `IsRelateToEffect` means "still there" |
 | Rulings you're unsure of | Ask the user, or say in your summary that you guessed |
+
+ygopro is a reference for behaviour, not text, and not always the ruling:
+its FLIP monsters activate with no target (Magician of Faith with no Spell
+in the GY); ours don't, as the official ruling says.
 
 A card number missing from `set_cards` (Vol.4 has no `VOL4-030`) is a gap
 in the data import. Report it; don't make the card up.
@@ -169,6 +174,9 @@ card flame_swordsman { materials: [flame_manipulator, masaki_the_legendary_sword
 - [ ] Use `up_to = true` only on the effect's last `target`.
 - [ ] Card names are compared with `name == harpie_lady`.
 - [ ] A Spell or Trap never targets itself. A monster can.
+- [ ] Compared with its ygopro script: what it re-checks as it resolves
+  (`destroy(all(face_up & atk >= 1000, $target.1))`) and whether a gone
+  target stops all of it (a condition step, `count(...) == 3`).
 - [ ] `lists:` names the cards the effect mentions and what it does with
   them.
 

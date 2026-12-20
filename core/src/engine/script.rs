@@ -286,6 +286,11 @@ impl Duel {
                 let a = pop(st)?.truthy();
                 st.stack.push(Value::Int(!a as i32));
             }
+            Op::StopUnless => {
+                if !pop(st)?.truthy() {
+                    return Ok(Step::Ret(None));
+                }
+            }
             Op::Target
             | Op::Select
             | Op::Destroy
@@ -786,25 +791,32 @@ impl Duel {
                 let def = int(pop());
                 let atk = int(pop());
                 let to = cards(pop());
-                let (Some(&target), Some(mut this)) = (to.first(), ctx.this) else { return true };
-                if target.loc != Location::Monster || self.field_card(target).is_none_or(|m| !m.position.is_face_up()) {
-                    return true;
-                }
+                let Some(mut this) = ctx.this else { return true };
+                let target = to.first().copied().filter(|&t| t.loc == Location::Monster && self.field_card(t).is_some_and(|m| m.position.is_face_up()));
                 // From the hand (a monster card, Cocoon of Evolution): to a
-                // Spell & Trap Zone first.
+                // Spell & Trap Zone first. If its monster is gone, face-down
+                // or no longer the player's, or there's no zone, the card
+                // goes to the GY instead.
                 if this.loc == Location::Hand {
                     let hand = &self.players[this.player].hand;
                     let Some(idx) = (hand.get(this.idx) == Some(&ctx.card)).then_some(this.idx).or_else(|| hand.iter().position(|&c| c == ctx.card))
                     else {
                         return true;
                     };
-                    let Some(zone) = self.players[this.player].free_spell_trap_zone() else { return true };
+                    let zone = self.players[this.player].free_spell_trap_zone();
+                    let (Some(zone), Some(_)) = (zone, target.filter(|t| t.player == this.player)) else {
+                        let card = self.players[this.player].hand.remove(idx);
+                        self.put_in_grave(this.player, card, true);
+                        ev.push(Event::SentToGrave { player: this.player, card });
+                        return true;
+                    };
                     let card = self.players[this.player].hand.remove(idx);
                     self.players[this.player].spell_traps[zone] = Some(FieldCard::new(card, Position::FaceUpAttack, self.turn));
                     ev.push(Event::Placed { player: this.player, card });
                     this = CardRef::spell_trap(this.player, zone);
                     ctx.this = Some(this);
                 }
+                let Some(target) = target else { return true };
                 let original = i.args[0].int() as u16 & crate::script::op::EQUIP_ORIGINAL != 0;
                 let Some(f) = self.field_card_mut(this) else { return true };
                 f.equipped_to = Some(target);
