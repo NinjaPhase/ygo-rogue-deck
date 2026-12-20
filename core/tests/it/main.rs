@@ -78,3 +78,4 @@ mod tp1_effects;
 mod tp_effects;
 mod ygoscript_vol1;
 mod ygoscript_vol2;
+mod ygoscript_vol3;

@@ -111,6 +111,12 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 }
             }
         }
+        let targets: Vec<&Expr> = eff.resolve.iter().filter(|s| is_target(s)).collect();
+        if let Some(early) = targets.iter().rev().skip(1).find(|s| {
+            matches!(&s.kind, ExprKind::Call(_, a) if a.iter().any(|x| matches!(&x.kind, ExprKind::Named(n, v) if n == "up_to" && v.kind == ExprKind::Ident("true".into()))))
+        }) {
+            return Err(err(&early.pos, "only an effect's last `target` can be `up_to = true`".into()));
+        }
         for r in requirements(&eff.resolve) {
             cx.op(Op::Requires);
             blocks.push((cx.addr_slot(), Block::Requires(r)));
@@ -306,7 +312,7 @@ fn categories(eff: &EffectDef) -> u16 {
             }
             "destroy" => {
                 let Some(what) = args.first() else { continue };
-                if mentions(what, "spell") {
+                if mentions(what, "spell") || mentions(what, "trap") {
                     cat |= category::DESTROY_SPELL;
                     continue;
                 }
@@ -318,6 +324,10 @@ fn categories(eff: &EffectDef) -> u16 {
             }
             "equip" => cat |= category::EQUIP,
             "special_summon" => cat |= category::REVIVE,
+            "draw" => cat |= category::DRAW,
+            "banish" => cat |= category::BANISH,
+            "change_position" => cat |= category::POSITION,
+            "return_to_hand" => cat |= category::BOUNCE,
             "damage" if args.first().is_some_and(|p| owners(p, &slots) == (false, true)) => cat |= category::DAMAGE,
             "gain_lp" => cat |= category::RECOVER,
             _ => {}
@@ -439,7 +449,17 @@ impl Cx<'_> {
                 put_smart(&mut self.out, kinds as u16);
                 Ok(())
             }
-            _ => self.err(&ev.pos, format!("unknown event `{name}` (known: summoned)")),
+            "flipped" => {
+                if !matches!(ev_args.as_slice(), [Expr { kind: ExprKind::Ident(t), .. }] if t == "this") {
+                    return self.err(&ev.pos, "`flipped` takes `this`: when(flipped(this)) (a FLIP effect)");
+                }
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::FLIPPED);
+                put_smart(&mut self.out, 0);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
+            _ => self.err(&ev.pos, format!("unknown event `{name}` (known: summoned, flipped)")),
         }
     }
 
@@ -541,21 +561,28 @@ impl Cx<'_> {
     }
 
     fn call(&mut self, e: &Expr, name: &str, args: &[Expr], pred: bool) -> Result<Ty, Error> {
-        // Named arguments: `target`'s `select = true/false`,
-        // `special_summon`'s `position = attack/defense`.
+        // Named arguments: `target`'s `select = true/false` and `up_to =
+        // true/false`, `special_summon`'s and `change_position`'s
+        // `position = attack/defense`.
         let mut select = false;
+        let mut up_to = false;
         let mut position = op::position::CHOOSE;
+        let flag = |v: &Expr| match &v.kind {
+            ExprKind::Ident(b) if b == "true" || b == "false" => Some(b == "true"),
+            _ => None,
+        };
         for a in args {
             let ExprKind::Named(n, v) = &a.kind else { continue };
             match (name, n.as_str(), &v.kind) {
-                ("special_summon", "position", ExprKind::Ident(p)) if p == "attack" || p == "defense" => {
+                ("special_summon" | "change_position", "position", ExprKind::Ident(p)) if p == "attack" || p == "defense" => {
                     position = if p == "attack" { op::position::ATTACK } else { op::position::DEFENSE };
                 }
                 ("special_summon", "position", _) => return self.err(&v.pos, "`position` is `attack` or `defense` (left out: the player chooses)"),
-                ("special_summon", _, _) => return self.err(&a.pos, format!("`special_summon` has no option `{n}` (it has `position`)")),
-                ("target", "select", ExprKind::Ident(b)) if b == "true" || b == "false" => select = b == "true",
-                ("target", "select", _) => return self.err(&v.pos, "`select` is `true` or `false`"),
-                ("target", _, _) => return self.err(&a.pos, format!("`target` has no option `{n}` (it has `select`)")),
+                ("change_position", "position", _) => return self.err(&v.pos, "`position` is `attack` or `defense`"),
+                ("special_summon" | "change_position", _, _) => return self.err(&a.pos, format!("`{name}` has no option `{n}` (it has `position`)")),
+                ("target", "select", _) => select = flag(v).map_or_else(|| self.err(&v.pos, "`select` is `true` or `false`"), Ok)?,
+                ("target", "up_to", _) => up_to = flag(v).map_or_else(|| self.err(&v.pos, "`up_to` is `true` or `false`"), Ok)?,
+                ("target", _, _) => return self.err(&a.pos, format!("`target` has no option `{n}` (it has `select` and `up_to`)")),
                 _ => return self.err(&a.pos, format!("`{name}` takes no named arguments")),
             }
         }
@@ -608,7 +635,8 @@ impl Cx<'_> {
                 let n = self.slot(args.last().expect("checked"))?;
                 self.op(Op::Target);
                 put_smart(&mut self.out, n);
-                put_smart(&mut self.out, if select { op::TARGET_SELECT } else { 0 });
+                let flags = if select { op::TARGET_SELECT } else { 0 } | if up_to { op::TARGET_UP_TO } else { 0 };
+                put_smart(&mut self.out, flags);
                 self.targets.push(n);
                 Ok(Ty::Unit)
             }
@@ -621,6 +649,29 @@ impl Cx<'_> {
                     self.store_out(n);
                 }
                 Ok(Ty::Cards)
+            }
+            "return_to_hand" | "banish" => {
+                self.arity(e, name, args, &[1], "the cards: banish($target.1)")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(if name == "banish" { Op::Banish } else { Op::ReturnToHand });
+                Ok(Ty::Cards)
+            }
+            "change_position" => {
+                self.arity(e, name, args, &[1], "the cards and the position: change_position($target.1, position = attack)")?;
+                if position == op::position::CHOOSE {
+                    return self.err(&e.pos, "`change_position` needs `position = attack` or `position = defense`");
+                }
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(Op::ChangePosition);
+                put_smart(&mut self.out, position);
+                Ok(Ty::Cards)
+            }
+            "draw" => {
+                self.arity(e, name, args, &[2], "a player and a count: draw($user, 2)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.want(&args[1], pred, &[Ty::Int])?;
+                self.op(Op::Draw);
+                Ok(Ty::Unit)
             }
             "special_summon" | "flip" | "reveal" => {
                 self.arity(e, name, args, &[1], "the cards: special_summon($target.1)")?;

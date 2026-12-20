@@ -1,0 +1,165 @@
+{
+  "name": "Vol.3 effect cards",
+  "desc": "Turn 3, your Main Phase 1. Your 5 Vol.3 FLIP monsters are Set on your field: Flip Summon them. Man-Eater Bug destroys any monster, Hane-Hane returns one to the hand, Skelengel draws 1, Armed Ninja destroys their Set Final Flame (a Spell), Reaper of the Cards their Set Trap Hole (a Trap; each leaves the other kind where it was). Your hand: the 5 Vol.3 Equips (a face-up monster of each Type is on their field: Spirit of the Harp Fairy, Curse of Dragon Dragon, Thunder Kid Thunder, Solitude Beast-Warrior, Tyhone Winged Beast; the pick always shows), Stop Defense (their Tyhone is in Defense Position), Pot of Greed, and Gravedigger Ghoul (3 monsters and a Spell in their GY: banish up to 2).",
+  "seed": 2028,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Silver Bow and Arrow",
+        "Dragon Treasure",
+        "Electro-Whip",
+        "Mystical Moon",
+        "Follow Wind",
+        "Stop Defense",
+        "Pot of Greed",
+        "Gravedigger Ghoul"
+      ],
+      "monsters": [
+        {
+          "card": "Man-Eater Bug",
+          "pos": "set"
+        },
+        {
+          "card": "Hane-Hane",
+          "pos": "set"
+        },
+        {
+          "card": "Skelengel",
+          "pos": "set"
+        },
+        {
+          "card": "Armed Ninja",
+          "pos": "set"
+        },
+        {
+          "card": "Reaper of the Cards",
+          "pos": "set"
+        }
+      ],
+      "spell_traps": [],
+      "grave": [],
+      "deck": [
+        "Left Leg of the Forbidden One",
+        "Beaver Warrior",
+        "Rogue Doll",
+        "Giant Soldier of Stone",
+        "Red-Eyes Black Dragon",
+        "Sleeping Lion",
+        "Ansatsu",
+        "Witty Phantom",
+        "Akihiron",
+        "Frenzied Panda",
+        "Mabarrel",
+        "Skull Stalker",
+        "Fireyarou",
+        "Giant Mech-Soldier",
+        "Spike Seadra",
+        "Tripwire Beast",
+        "Skull Red Bird",
+        "Ganigumo",
+        "Eldeen",
+        "Kamakiriman",
+        "Misairuzame",
+        "The Wandering Doomed",
+        "Steel Ogre Grotto #1",
+        "Lesser Dragon",
+        "Wretched Ghost of the Attic",
+        "Darkworld Thorns",
+        "Anthrosaurus",
+        "Drooling Lizard",
+        "Binding Chain",
+        "Armored Starfish",
+        "Succubus Knight"
+      ],
+      "extra": [
+        "Gaia the Dragon Champion",
+        "Barox",
+        "Rare Fish",
+        "Metal Dragon",
+        "Flower Wolf"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Kamakiriman",
+        "Beaver Warrior"
+      ],
+      "monsters": [
+        {
+          "card": "Spirit of the Harp",
+          "pos": "atk"
+        },
+        {
+          "card": "Curse of Dragon",
+          "pos": "atk"
+        },
+        {
+          "card": "Thunder Kid",
+          "pos": "atk"
+        },
+        {
+          "card": "Solitude",
+          "pos": "atk"
+        },
+        {
+          "card": "Tyhone",
+          "pos": "def"
+        }
+      ],
+      "spell_traps": [
+        "Final Flame",
+        "Trap Hole"
+      ],
+      "grave": [
+        "Ganigumo",
+        "Sand Stone",
+        "Skull Stalker",
+        "Pot of Greed"
+      ],
+      "deck": [
+        "Left Leg of the Forbidden One",
+        "Rogue Doll",
+        "Giant Soldier of Stone",
+        "Red-Eyes Black Dragon",
+        "Reaper of the Cards",
+        "Sleeping Lion",
+        "Ansatsu",
+        "Witty Phantom",
+        "Akihiron",
+        "Frenzied Panda",
+        "Mabarrel",
+        "Skull Stalker",
+        "Fireyarou",
+        "Giant Mech-Soldier",
+        "Spike Seadra",
+        "Tripwire Beast",
+        "Skull Red Bird",
+        "Armed Ninja",
+        "Man-Eater Bug",
+        "Sand Stone",
+        "Eldeen",
+        "Skelengel",
+        "Hane-Hane",
+        "Misairuzame",
+        "The Wandering Doomed",
+        "Steel Ogre Grotto #1",
+        "Lesser Dragon",
+        "Wretched Ghost of the Attic",
+        "Darkworld Thorns",
+        "Anthrosaurus"
+      ],
+      "extra": [
+        "Gaia the Dragon Champion",
+        "Barox",
+        "Rare Fish",
+        "Metal Dragon",
+        "Flower Wolf"
+      ]
+    }
+  }
+}

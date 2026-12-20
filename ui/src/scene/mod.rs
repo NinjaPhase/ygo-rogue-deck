@@ -102,12 +102,23 @@ pub struct FxView {
     pub ghosts: Vec<crate::fx::Ghost>,
     /// Per player, graveyard cards that haven't arrived yet.
     pub grave_pending: [Vec<CardId>; 2],
+    /// Banished cards still on their way (see `grave_pending`).
+    pub banish_pending: [Vec<CardId>; 2],
     /// Per player, drawn cards still on their way out of the Deck, as
     /// `(card, nth)`: left out of the hand until they start flying.
     pub draw_pending: [Vec<(CardId, usize)>; 2],
     /// Monster zones whose Special Summon is still being shown: left empty
     /// until it has played (it lands after).
     pub summon_pending: Vec<CardRef>,
+    /// Monsters drawn as they were until their turn plays: (zone, defense,
+    /// face down).
+    pub held: Vec<(CardRef, bool, bool)>,
+    /// Monsters whose equip mark is still flying (or waits to): drawn
+    /// without it until it lands.
+    pub equip_pending: Vec<CardRef>,
+    /// The equip mark in flight: from the Equip Card's zone to its
+    /// monster, 0..1 through it.
+    pub equip_fly: Option<(CardRef, CardRef, f32)>,
     /// Seconds into the current effect (animates the arrow and glow).
     pub time: f32,
     /// Cards whose counters or timers are changing, 0..1 through it: each
@@ -212,6 +223,17 @@ pub fn zone_rect(r: CardRef) -> Option<Rect> {
 /// The animation slot of a player's graveyard top card.
 fn grave_ref(p: PlayerId) -> CardRef {
     CardRef::new(p, Location::Grave, 0)
+}
+
+/// Where a monster's equip mark sits: its zone's corner.
+fn equip_corner(r: CardRef) -> Vec3 {
+    let rect = layout::monster_zone(r.player, r.idx);
+    v3(rect.max_x() - 0.18, rect.min_y() + 0.18, 0.03)
+}
+
+/// The animation slot of a player's banished pile's top card.
+fn banished_ref(p: PlayerId) -> CardRef {
+    CardRef::new(p, Location::Banished, 0)
 }
 
 /// The hands the human can see: their own, and the opponent's while it is
@@ -440,6 +462,11 @@ impl Builder<'_> {
                 let place = layout::field_placement(p, layout::grave_zone(p), false, false, 0.0);
                 self.card(AnimKey::Field(grave_ref(p), top), place, t.card(top), cover);
             }
+            // Banished: the top card face-up, in the slot above the GY.
+            if let Some(top) = grave_top(&pl.banished, &view.fx.banish_pending[p]) {
+                let place = layout::field_placement(p, layout::banished_zone(p), false, false, 0.0);
+                self.card(AnimKey::Field(banished_ref(p), top), place, t.card(top), cover);
+            }
             if let Some(f) = &pl.field_zone {
                 // A Set Field Spell is face-down.
                 let place = layout::field_placement(p, layout::field_spell_zone(p), false, !f.position.is_face_up(), 0.0);
@@ -458,24 +485,40 @@ impl Builder<'_> {
                 if view.fx.summon_pending.contains(&r) {
                     continue;
                 }
-                let defense = !m.position.is_attack();
-                let face_down = !m.position.is_face_up();
+                let (defense, face_down) = match view.fx.held.iter().find(|(h, ..)| *h == r) {
+                    Some(&(_, d, f)) => (d, f),
+                    None => (!m.position.is_attack(), !m.position.is_face_up()),
+                };
                 let place = layout::field_placement(p, layout::monster_zone(p, z), defense, face_down, 0.0);
                 let face = t.card_on_field(m.card, m.token_from);
                 let quad = self.card(AnimKey::Field(r, m.card), place, face, cover);
                 self.pop(view, r, quad, face);
-                if !duel.equips_of(r).is_empty() {
-                    let rect = layout::monster_zone(p, z);
-                    let corner = v3(rect.max_x() - 0.18, rect.min_y() + 0.18, 0.03);
-                    self.quad(layout::symbol_quad(corner, 0.15), t.equip);
+                if !duel.equips_of(r).is_empty() && !view.fx.equip_pending.contains(&r) {
+                    self.quad(layout::symbol_quad(equip_corner(r), 0.15), t.equip);
                 }
             }
+        }
+
+        // The equip mark flying from the Equip Card to its monster, a
+        // little bigger mid-way.
+        if let Some((from, to, k)) = view.fx.equip_fly
+            && let Some(rect) = zone_rect(from)
+        {
+            let (fx0, fy0) = rect.center();
+            let end = equip_corner(to);
+            let e = k * k * (3.0 - 2.0 * k);
+            let lift = 0.25 * (std::f32::consts::PI * e).sin();
+            let at = v3(fx0 + (end.x - fx0) * e, fy0 + (end.y - fy0) * e, 0.03 + lift);
+            let size = 0.15 + 0.12 * (std::f32::consts::PI * e).sin();
+            self.quad(layout::symbol_quad(at, size), t.equip);
         }
 
         // Cards that left the field, still shown in their zones until they
         // fly to the graveyard (animated: a spell played from the hand lands
         // here first).
-        for g in &view.fx.ghosts {
+        // Those leaving a GY are stacked on it, the next to go on top.
+        let (in_grave, on_field): (Vec<&crate::fx::Ghost>, Vec<&crate::fx::Ghost>) = view.fx.ghosts.iter().partition(|g| g.at.loc == Location::Grave);
+        for g in on_field.into_iter().chain(in_grave.into_iter().rev()) {
             let Some(rect) = zone_rect(g.at) else { continue };
             let p = g.at.player;
             let place = layout::field_placement(p, rect, g.defense, g.face_down, 0.0);
@@ -657,12 +700,17 @@ fn deck_top(p: PlayerId) -> Placement {
     place
 }
 
-/// Start a drawn card's flight from the Deck to its hand slot, with the
-/// rest of that hand sliding over in step.
+/// Start a drawn card's flight from the Deck (or a card returned to the
+/// hand: from its field zone) to its hand slot, with the rest of that hand
+/// sliding over in step.
 fn start_draw(anim: &mut Animator, d: &crate::fx::Drawn, now: Instant) {
     let key = AnimKey::Hand(d.player, d.card, d.nth);
     anim.shift_hand(d.player, key, anim::HAND_SHIFT);
-    anim.start_from(key, deck_top(d.player), anim::DRAW, now);
+    let from = d.from.and_then(|g| {
+        anim.current(AnimKey::Field(g.at, g.card), now)
+            .or_else(|| zone_rect(g.at).map(|rect| layout::field_placement(g.at.player, rect, g.defense, g.face_down, 0.0)))
+    });
+    anim.start_from(key, from.unwrap_or_else(|| deck_top(d.player)), anim::DRAW, now);
 }
 
 /// Start a card's flight from where it was last drawn (a field zone or a
@@ -676,8 +724,9 @@ fn start_to_grave(anim: &mut Animator, g: &crate::fx::Ghost, now: Instant) {
         anim.current(AnimKey::Field(g.at, g.card), now)
             .or_else(|| zone_rect(g.at).map(|rect| layout::field_placement(p, rect, g.defense, g.face_down, 0.0)))
     };
+    let pile = if g.to == Location::Banished { banished_ref(p) } else { grave_ref(p) };
     if let Some(start) = start {
-        anim.start_from(AnimKey::Field(grave_ref(p), g.card), start, PLAY, now);
+        anim.start_from(AnimKey::Field(pile, g.card), start, PLAY, now);
     }
 }
 
@@ -838,6 +887,10 @@ impl Renderer {
                 let top = duel.players[p].graveyard.len().saturating_sub(1);
                 return Some(CardRef::new(p, Location::Grave, top));
             }
+            if layout::banished_zone(p).contains(fx, fy) && !duel.players[p].banished.is_empty() {
+                let top = duel.players[p].banished.len() - 1;
+                return Some(CardRef::new(p, Location::Banished, top));
+            }
             if layout::deck_zone(p).contains(fx, fy) {
                 return Some(CardRef::new(p, Location::Deck, 0));
             }
@@ -879,6 +932,9 @@ impl Renderer {
             zones.push(CardRef::field_zone(p));
             // The top card, as `pick` gives it.
             zones.push(CardRef::new(p, Location::Grave, pl.graveyard.len().saturating_sub(1)));
+            if !pl.banished.is_empty() {
+                zones.push(CardRef::new(p, Location::Banished, pl.banished.len() - 1));
+            }
             zones.push(CardRef::new(p, Location::Deck, 0));
             if p == HUMAN {
                 zones.push(CardRef::extra(p, 0));
@@ -1112,6 +1168,7 @@ mod tests {
                 nth: 0,
                 token: false,
                 token_from: None,
+                to: Location::Grave,
             }],
             time: 0.2,
             ..Default::default()
@@ -1151,7 +1208,7 @@ mod tests {
 
         // Its flight starts on the Deck, face down, and ends in its slot.
         let later = now + std::time::Duration::from_millis(1);
-        let d = crate::fx::Drawn { player: HUMAN, card: drawn, nth: 0 };
+        let d = crate::fx::Drawn { player: HUMAN, card: drawn, nth: 0, from: None };
         start_draw(&mut anim, &d, later);
         v.fx = FxView::default();
         build(&t, &mut anim, &cam, &v, later);
@@ -1187,6 +1244,7 @@ mod tests {
             nth: 0,
             token: false,
             token_from: None,
+            to: Location::Grave,
         };
         v.fx.ghosts = vec![ghost];
         let mut anim = Animator::default();
@@ -1219,6 +1277,7 @@ mod tests {
             nth: 0,
             token: false,
             token_from: None,
+            to: Location::Grave,
         };
         start_to_grave(&mut anim, &discard, later);
         assert_eq!(anim.current(AnimKey::Field(grave_ref(HUMAN), hand_card), later), Some(hand_at));

@@ -157,7 +157,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
         while let Ok(i) = decode(bytes, &mut pos) {
             match i.op {
                 Op::Ret => break,
-                Op::GainLp | Op::Damage => e.player_target = true,
+                Op::GainLp | Op::Damage | Op::Draw => e.player_target = true,
                 _ => {}
             }
         }
@@ -186,6 +186,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 }
                 Trigger::OpponentSummon
             }
+            Some([ev, _, _]) if ev == event::FLIPPED => Trigger::Flip,
             Some([ev, w, _]) => return Err(format!("{}: the engine has no trigger for event {ev} by {w} yet", card.name)),
             // No condition: the card's activation, or an ignition effect (D21).
             None => match card.kind {

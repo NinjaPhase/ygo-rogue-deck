@@ -1,0 +1,140 @@
+// OCG Vol.3 (1999): the 13 cards with effects. The other 37 are Normal
+// Monsters and Fusion Monsters: no script.
+
+// FLIP monsters.
+
+card man_eater_bug {
+    effect {
+        label: "FLIP: Target 1 monster on the field; destroy that target.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(monster, 1, $user.monster_zone | $opp.monster_zone, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+card hane_hane {
+    effect {
+        label: "FLIP: Target 1 monster on the field; return that target to the hand.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(monster, 1, $user.monster_zone | $opp.monster_zone, 1),
+            return_to_hand($target.1)
+        ];
+    }
+}
+
+card skelengel {
+    effect {
+        label: "FLIP: Draw 1 card.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+card armed_ninja {
+    effect {
+        label: "FLIP: Target 1 Spell on the field; destroy that target. (If the target is Set, reveal it, and destroy it if it is a Spell. Otherwise, return it to its original position.)";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target((spell & face_up) | face_down,
+                   1, $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone, 1),
+            reveal($target.1),
+            destroy(all(spell, $target.1))
+        ];
+    }
+}
+
+card reaper_of_the_cards {
+    effect {
+        label: "FLIP: Target 1 Trap on the field; destroy that target. (If the target is Set, reveal it, and destroy it if it is a Trap. Otherwise, return it to its original position.)";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target((trap & face_up) | face_down, 1, $user.spell_trap_zone | $opp.spell_trap_zone, 1),
+            reveal($target.1),
+            destroy(all(trap, $target.1))
+        ];
+    }
+}
+
+// Equip Spells: +300 ATK/DEF to one Type.
+
+card silver_bow_and_arrow {
+    effect {
+        label: "Equip only to a Fairy monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == FAIRY, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+card dragon_treasure {
+    effect {
+        label: "Equip only to a Dragon monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == DRAGON, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+card electro_whip {
+    effect {
+        label: "Equip only to a Thunder monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == THUNDER, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+card mystical_moon {
+    effect {
+        label: "Equip only to a Beast-Warrior monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == BEAST_WARRIOR, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+card follow_wind {
+    effect {
+        label: "Equip only to a Winged Beast monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == WINGED, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+// Normal Spells.
+
+card stop_defense {
+    effect {
+        label: "Target 1 Defense Position monster your opponent controls; change that target to face-up Attack Position.";
+        resolve: [
+            target(defense_position, 1, $opp.monster_zone, 1, select = true),
+            change_position($target.1, position = attack)
+        ];
+    }
+}
+
+card pot_of_greed {
+    effect {
+        label: "Draw 2 cards.";
+        resolve: [ draw($user, 2) ];
+    }
+}
+
+card gravedigger_ghoul {
+    effect {
+        label: "Target up to 2 monsters in your opponent's GY; banish them.";
+        resolve: [
+            target(monster, 2, $opp.graveyard, 1, up_to = true),
+            banish($target.1)
+        ];
+    }
+}

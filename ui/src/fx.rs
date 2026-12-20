@@ -37,6 +37,10 @@ const DICE: Duration = Duration::from_millis(1500);
 /// The gap between drawn cards leaving the Deck: shorter than their flight
 /// ([`crate::scene::anim::DRAW`]), so an opening hand deals out quickly.
 const DRAW: Duration = Duration::from_millis(120);
+/// A monster turning over or to another position.
+const TURN: Duration = Duration::from_millis(350);
+/// The equip mark's flight to its monster.
+const EQUIP_FLY: Duration = Duration::from_millis(500);
 
 /// How a card is shown big beside the field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +49,13 @@ pub enum ShowStyle {
     Activate,
     /// Faded in, held, faded out fast.
     Summon,
+    /// A Flip Summon: as `Summon`, but left out for a monster with a FLIP
+    /// effect, whose activation is shown instead (see
+    /// [`Fx::drop_flip_shows`]).
+    FlipSummon,
+    /// A card shown, not activated (a Set card revealed): as `Summon`, no
+    /// activation boom.
+    Reveal,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,6 +92,13 @@ pub enum CueKind {
     /// Counters or turn timers changing on field cards, all at once: each
     /// card pops and its number rolls (see `docs/design/ui-themes/counters.js`).
     Ticks(Vec<Tick>),
+    /// A monster turning: changing battle position or flipping face-up.
+    /// Until this starts it is drawn as it was (`defense`, `face_down`),
+    /// so it turns after the activation that turned it.
+    Turn { at: CardRef, defense: bool, face_down: bool },
+    /// The equip mark flying from an Equip Card's zone to its monster,
+    /// whose own mark waits until this has played.
+    EquipFly { from: CardRef, to: CardRef },
     /// Only a sound.
     Sound,
 }
@@ -145,15 +163,20 @@ pub struct Ghost {
     pub token: bool,
     /// A Token: what summoned it (`FieldCard::token_from`), for its artwork.
     pub token_from: Option<(CardId, u8)>,
+    /// Where it flies: its owner's graveyard, or their banished pile.
+    pub to: Location,
 }
 
 /// A drawn card on its way from the Deck to the hand.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Drawn {
     pub player: PlayerId,
     pub card: CardId,
     /// How many copies of it come earlier in the hand (its animation slot).
     pub nth: usize,
+    /// Returned to the hand from the field: where it leaves from (else the
+    /// Deck).
+    pub from: Option<Ghost>,
 }
 
 /// How long the coin cue lasts for `n` coins.
@@ -264,10 +287,55 @@ impl Fx {
         self.queue
             .iter()
             .filter_map(|c| match c.kind {
-                CueKind::ToGrave(g) if g.at.player == p => Some(g.card),
+                CueKind::ToGrave(g) if g.to == Location::Grave && g.at.player == p => Some(g.card),
                 _ => None,
             })
             .collect()
+    }
+
+    /// `p`'s banished cards still waiting in their zones (not shown on the
+    /// banished pile yet).
+    pub fn banish_pending(&self, p: PlayerId) -> Vec<CardId> {
+        self.queue
+            .iter()
+            .filter_map(|c| match c.kind {
+                CueKind::ToGrave(g) if g.to == Location::Banished && g.at.player == p => Some(g.card),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Monsters still drawn as they were, their turn not started yet:
+    /// (zone, defense, face down). The first waiting cue for a zone wins.
+    pub fn held_positions(&self) -> Vec<(CardRef, bool, bool)> {
+        let mut out: Vec<(CardRef, bool, bool)> = Vec::new();
+        for c in &self.queue {
+            if let CueKind::Turn { at, defense, face_down } = c.kind
+                && !out.iter().any(|(r, ..)| *r == at)
+            {
+                out.push((at, defense, face_down));
+            }
+        }
+        out
+    }
+
+    /// Monsters whose equip mark is still on its way (or waits to be).
+    pub fn equip_pending(&self) -> Vec<CardRef> {
+        self.active
+            .iter()
+            .map(|(c, _)| c)
+            .chain(self.queue.iter())
+            .filter_map(|c| match c.kind {
+                CueKind::EquipFly { to, .. } => Some(to),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Leave out the Flip Summon showcase of monsters with a FLIP effect:
+    /// their effect's activation shows them.
+    pub fn drop_flip_shows(&mut self, has_flip_effect: impl Fn(CardId) -> bool) {
+        self.queue.retain(|c| !matches!(c.kind, CueKind::Showcase { card, style: ShowStyle::FlipSummon, .. } if has_flip_effect(card)));
     }
 
     /// Monster zones whose Special Summon is still being shown (or waits
@@ -323,6 +391,7 @@ impl Fx {
             .iter()
             .filter_map(|c| match c.kind {
                 CueKind::ToGrave(g) => Some(g),
+                CueKind::Draw(Drawn { from: Some(g), .. }) => Some(g),
                 _ => None,
             })
             .collect()
@@ -435,7 +504,7 @@ impl Fx {
         // Hand slots of discarded cards already accounted for.
         let mut discarded: Vec<usize> = Vec::new();
         // A card leaving field zone `at` (as it was before) for the GY.
-        let leave = |at: CardRef, card: CardId, sfx: Option<Sfx>| {
+        let leave_to = |at: CardRef, card: CardId, sfx: Option<Sfx>, to: Location| {
             let fc = match at.loc {
                 Location::Monster => before[at.player].monsters[at.idx].as_ref(),
                 Location::FieldZone => before[at.player].field_zone.as_ref(),
@@ -452,10 +521,17 @@ impl Fx {
                     nth: 0,
                     token: false,
                     token_from: fc.and_then(|f| f.token_from),
+                    to,
                 }),
                 TO_GRAVE,
                 sfx,
             )
+        };
+        let leave = |at: CardRef, card: CardId, sfx: Option<Sfx>| leave_to(at, card, sfx, Location::Grave);
+        // Where `card` was on the field before, on either side (a card
+        // goes to its owner's hand or pile, whoever controlled it).
+        let on_field = |card: CardId, ghosted: &[CardRef]| {
+            (0..2).find_map(|q| field_zone_of(&before[q], q, card, ghosted)).map(|(r, _)| r)
         };
         for (i, e) in events.iter().enumerate() {
             let cue = match e {
@@ -483,7 +559,7 @@ impl Fx {
                         .filter(|e| matches!(e, Event::Draw { player, card: c } if *player == p && c == card))
                         .count();
                     let nth = in_hand.saturating_sub(1 + later);
-                    Cue::new(CueKind::Draw(Drawn { player: p, card: *card, nth }), DRAW, Some(Sfx::Draw))
+                    Cue::new(CueKind::Draw(Drawn { player: p, card: *card, nth, from: None }), DRAW, Some(Sfx::Draw))
                 }
                 Event::Summon { set: true, .. } | Event::SetSpellTrap { .. } => Cue::sound(Sfx::Set),
                 Event::Summon { card, .. } => Cue::new(
@@ -497,18 +573,21 @@ impl Fx {
                     SHOWCASE,
                     Some(Sfx::Summon),
                 ),
-                Event::FlipSummon { card, .. } => Cue::new(
+                Event::FlipSummon { player, zone, card } => {
+                    self.queue.push_back(turn(before, *player, *zone, Some(Sfx::Flip)));
+                    Cue::new(
                     CueKind::Showcase {
                         card: *card,
-                        style: ShowStyle::Summon,
+                        style: ShowStyle::FlipSummon,
                         glow: None,
                         at: None,
                         token_from: None,
                     },
                     SHOWCASE,
-                    Some(Sfx::Flip),
-                ),
-                Event::Flip { .. } => Cue::sound(Sfx::Flip),
+                    None,
+                )
+                }
+                Event::Flip { player, zone, .. } => turn(before, *player, *zone, Some(Sfx::Flip)),
                 Event::Activate { player, card, .. } => {
                     let p = *player;
                     // A sigil or curse has no zone on the field to light.
@@ -526,6 +605,11 @@ impl Fx {
                         .or_else(|| before[p].free_spell_trap_zone().map(|z| CardRef::spell_trap(p, z)))
                         .filter(|_| !sigil);
                     activated = zone.map(|z| (*card, z));
+                    // Played from the hand: it lands in its zone first (the
+                    // flight starts as the action applies), then is shown.
+                    if from_hand && zone.is_some() {
+                        self.queue.push_back(Cue::new(CueKind::Sound, crate::scene::anim::PLAY.dur, None));
+                    }
                     Cue::new(
                         CueKind::Showcase {
                             card: *card,
@@ -568,11 +652,24 @@ impl Fx {
                             nth: hand[..i].iter().filter(|&&c| c == *card).count(),
                             token: false,
                             token_from: None,
+                            to: Location::Grave,
                         });
                     }
                     continue;
                 }
-                Event::Equip { .. } => Cue::sound(Sfx::Equip),
+                // The mark flies from the Equip Card to its monster.
+                Event::Equip { player, card, to } => {
+                    let from = match activated {
+                        Some((c, z)) if c == *card => Some(z),
+                        _ => spell_zone_of(&after[*player], *player, *card),
+                    };
+                    match from {
+                        Some(from) if to.loc == Location::Monster => {
+                            Cue::new(CueKind::EquipFly { from, to: *to }, EQUIP_FLY, Some(Sfx::Equip))
+                        }
+                        _ => Cue::sound(Sfx::Equip),
+                    }
+                }
                 Event::Attack { player, attacker, target } => {
                     let to = match target {
                         AttackTarget::Monster(z) => Some(CardRef::monster(1 - player, *z)),
@@ -621,12 +718,13 @@ impl Fx {
                     BANNER * 2,
                     None,
                 ),
-                Event::PositionChanged { .. } | Event::FieldActivated { .. } => continue,
+                Event::PositionChanged { player, zone, .. } => turn(before, *player, *zone, None),
+                Event::FieldActivated { .. } => continue,
                 Event::ChainResolving { .. } | Event::ChainLink { .. } => continue,
                 Event::Revealed { card, .. } => Cue::new(
                     CueKind::Showcase {
                         card: *card,
-                        style: ShowStyle::Activate,
+                        style: ShowStyle::Reveal,
                         glow: None,
                         at: None,
                         token_from: None,
@@ -652,8 +750,51 @@ impl Fx {
                     Some(Sfx::Summon),
                 )
                 }
-                Event::ReturnedToHand { .. } | Event::ReturnedToExtra { .. } => Cue::sound(Sfx::Set),
-                Event::Banished { .. } => Cue::sound(Sfx::Destroyed),
+                // Off the field into the hand: it flies from its zone to its
+                // slot there, like a draw from the Deck.
+                Event::ReturnedToHand { player, card } => {
+                    let p = *player;
+                    let Some(at) = on_field(*card, &ghosted) else {
+                        self.queue.push_back(Cue::sound(Sfx::Set));
+                        continue;
+                    };
+                    ghosted.push(at);
+                    let Cue { kind: CueKind::ToGrave(ghost), .. } = leave(at, *card, None) else { unreachable!() };
+                    let in_hand = after[p].hand.iter().filter(|&&c| c == *card).count();
+                    let later = events[i + 1..]
+                        .iter()
+                        .filter(|e| matches!(e, Event::Draw { player, card: c } | Event::ReturnedToHand { player, card: c } if *player == p && c == card))
+                        .count();
+                    let nth = in_hand.saturating_sub(1 + later);
+                    Cue::new(CueKind::Draw(Drawn { player: p, card: *card, nth, from: Some(ghost) }), TO_GRAVE, Some(Sfx::Set))
+                }
+                Event::ReturnedToExtra { .. } => Cue::sound(Sfx::Set),
+                // Off the field to the banished pile, flying like a card
+                // to the GY (from a GY: only the sound).
+                Event::Banished { player, card, .. } => match on_field(*card, &ghosted) {
+                    Some(at) => {
+                        ghosted.push(at);
+                        leave_to(at, *card, Some(Sfx::Destroyed), Location::Banished)
+                    }
+                    // From a GY (Gravedigger Ghoul): each card flies from
+                    // the pile to the banished one in turn, shown on the GY
+                    // until then.
+                    None if before[*player].graveyard.contains(card) => Cue::new(
+                        CueKind::ToGrave(Ghost {
+                            card: *card,
+                            at: CardRef::new(*player, Location::Grave, 0),
+                            defense: false,
+                            face_down: false,
+                            nth: 0,
+                            token: false,
+                            token_from: None,
+                            to: Location::Banished,
+                        }),
+                        TO_GRAVE,
+                        Some(Sfx::Destroyed),
+                    ),
+                    None => Cue::sound(Sfx::Destroyed),
+                },
                 // Like EDOPro's MSG_TOSS_COIN popup: every result at once.
                 Event::CoinToss { results, .. } => Cue::new(
                     CueKind::Coin { results: results.clone() },
@@ -703,6 +844,17 @@ impl Fx {
             self.queue.push_back(cue);
         }
     }
+}
+
+/// A monster at `player`'s `zone` turning (position change or flip),
+/// held as it was in `before` until the cue starts.
+fn turn(before: &[Player; 2], player: PlayerId, zone: usize, sfx: Option<Sfx>) -> Cue {
+    let pos = before[player].monsters.get(zone).and_then(|m| m.as_ref()).map_or(Position::FaceUpAttack, |m| m.position);
+    Cue::new(
+        CueKind::Turn { at: CardRef::monster(player, zone), defense: !pos.is_attack(), face_down: !pos.is_face_up() },
+        TURN,
+        sfx,
+    )
 }
 
 /// The spell/trap zone (or field zone) holding `card`, if any.
@@ -834,6 +986,7 @@ mod tests {
                 nth: 0,
                 token: false,
                 token_from: None,
+                to: Location::Grave,
             }),
             CueKind::Lp {
                 player: 1,
@@ -909,6 +1062,7 @@ mod tests {
             nth: 0,
             token: false,
             token_from: None,
+            to: Location::Grave,
         };
         assert_eq!(kinds[2], CueKind::ToGrave(held));
 
@@ -971,6 +1125,7 @@ mod tests {
             nth: 0,
             token: false,
             token_from: None,
+            to: Location::Grave,
         }));
         // Discards don't wait for the banner.
         let moves = fx.take_moves();
@@ -997,7 +1152,7 @@ mod tests {
         assert_eq!(fx.queue[0].kind, CueKind::Banner("Opponent's Turn".into()));
         assert_eq!(fx.queue[1].kind, CueKind::Banner("Draw Phase".into()));
         assert_eq!(fx.queue[2].sfx, Some(Sfx::Draw));
-        assert_eq!(fx.queue[2].kind, CueKind::Draw(Drawn { player: 1, card: 5, nth: 0 }));
+        assert_eq!(fx.queue[2].kind, CueKind::Draw(Drawn { player: 1, card: 5, nth: 0, from: None }));
 
         let mut fx = Fx::instant([8000, 8000]);
         fx.push_events(&events, &p, &p);
@@ -1038,7 +1193,7 @@ mod tests {
 
         let t0 = Instant::now();
         fx.update(t0);
-        assert_eq!(fx.take_draws(), vec![Drawn { player: 0, card: 7, nth: 1 }]);
+        assert_eq!(fx.take_draws(), vec![Drawn { player: 0, card: 7, nth: 1, from: None }]);
         assert!(fx.take_draws().is_empty(), "each draw once");
         assert_eq!(fx.draw_pending(0), vec![(9, 0), (7, 2)]);
 

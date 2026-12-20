@@ -25,7 +25,7 @@ pub fn disasm(dat: &DatFile, code: u32, idents: &Idents) -> Result<String, Strin
                     (Op::Is, 0) => op::TESTS.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
                     (Op::Lasts, 1) | (Op::Continuous, 1) => ["", "$user", "$opp", "$user | $opp"].get(*n as usize).filter(|z| !z.is_empty()).map_or(n.to_string(), |z| z.to_string()),
                     (Op::Continuous, 0) if *n as u16 == op::continuous::CANNOT_ATTACK => "cannot_attack".into(),
-                    (Op::SpecialSummon, 0) => op::position::NAMES.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
+                    (Op::ChangePosition, 0) | (Op::SpecialSummon, 0) => op::position::NAMES.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
                     (Op::Player, 0) => ["", "$user", "$opp", "$user | $opp"].get(*n as usize).filter(|z| !z.is_empty()).map_or(n.to_string(), |z| z.to_string()),
                     (Op::List, 1) => op::LIST_KINDS.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
                     _ => n.to_string(),

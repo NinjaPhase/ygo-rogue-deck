@@ -851,6 +851,9 @@ fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
                 EffectKind::DestroyOpponent => cat::DESTROY_OPP,
                 EffectKind::Revive => cat::REVIVE,
                 EffectKind::Lasting => cat::LASTING,
+                EffectKind::Draw => cat::DRAW,
+                EffectKind::Banish => cat::BANISH,
+                EffectKind::Position => cat::POSITION,
                 _ => 0,
             };
             sr.category & bit != 0

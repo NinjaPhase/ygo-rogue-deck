@@ -152,6 +152,14 @@ ops! {
     Flip = 0x58, "flip", [];
     /// Cards: shown to both players (a Set card a De-Spell targets).
     Reveal = 0x59, "reveal", [];
+    /// Players, count: they draw.
+    Draw = 0x5A, "draw", [];
+    /// Cards on the field → the cards returned to their owners' hands.
+    ReturnToHand = 0x5B, "return_to_hand", [];
+    /// Cards → the cards banished (face-up).
+    Banish = 0x5C, "banish", [];
+    /// Cards → the cards changed to `position::ATTACK` or `DEFENSE`.
+    ChangePosition = 0x5D, "change_position", [Smart];
 }
 
 /// `special_summon`'s `position =`.
@@ -172,10 +180,15 @@ pub mod continuous {
 /// `target`'s flags: `select = true`, the player picks even when there is
 /// only one choice (an Equip Spell's monster).
 pub const TARGET_SELECT: u16 = 1;
+/// `up_to = true`: from 1 to the count (Gravedigger Ghoul: up to 2). Only
+/// an effect's last `target` can be.
+pub const TARGET_UP_TO: u16 = 2;
 
 /// The events `when(...)` names.
 pub mod event {
     pub const SUMMONED: u16 = 1;
+    /// `flipped(this)`: this card was flipped face-up (a FLIP effect).
+    pub const FLIPPED: u16 = 2;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -202,7 +215,9 @@ pub const PROPS: [&str; 5] = ["atk", "def", "level", "race", "attribute"];
 /// `summonable`: it could be Special Summoned now, by this card (not a
 /// Fusion Monster that wasn't properly summoned, nothing that "cannot be
 /// Special Summoned").
-pub const TESTS: [&str; 6] = ["face_up", "face_down", "monster", "spell", "trap", "summonable"];
+/// `attack_position`, `defense_position`: a monster's battle position
+/// (face-down monsters are in Defense Position).
+pub const TESTS: [&str; 8] = ["face_up", "face_down", "monster", "spell", "trap", "summonable", "attack_position", "defense_position"];
 
 /// What a `lists:` entry lists a card for.
 pub const LIST_KINDS: [&str; 3] = ["mention", "special_summon", "material"];
@@ -223,4 +238,10 @@ pub mod category {
     pub const LASTING: u16 = 64;
     /// Destroys a Spell or Trap (De-Spell).
     pub const DESTROY_SPELL: u16 = 128;
+    pub const DRAW: u16 = 256;
+    pub const BANISH: u16 = 512;
+    /// Changes battle positions (Stop Defense).
+    pub const POSITION: u16 = 1024;
+    /// Returns cards to the hand (Hane-Hane).
+    pub const BOUNCE: u16 = 2048;
 }

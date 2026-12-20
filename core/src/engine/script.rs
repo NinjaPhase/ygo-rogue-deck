@@ -68,8 +68,9 @@ enum Step {
 /// How a plan run ended.
 enum Plan {
     Done(VmState),
-    /// A `target` with nothing picked for it yet: its candidates and count.
-    Choice(Vec<CardRef>, usize),
+    /// A `target` with nothing picked for it yet: its candidates, and how
+    /// many (at least, at most: `up_to` takes from 1).
+    Choice(Vec<CardRef>, usize, usize),
     /// It can't be used (too few candidates, bad picks).
     Fail,
 }
@@ -140,6 +141,8 @@ impl Duel {
             3 => data.is_some_and(|c| c.kind == CardKind::Spell),
             4 => data.is_some_and(|c| c.kind == CardKind::Trap),
             5 => self.matches(&CardFilter { summonable: true, ..Default::default() }, env.me, r, env.this),
+            6 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_attack()),
+            7 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.position.is_attack()),
             _ => false,
         }
     }
@@ -293,7 +296,11 @@ impl Duel {
             | Op::SendToGraveyard
             | Op::SpecialSummon
             | Op::Flip
-            | Op::Reveal => {
+            | Op::Reveal
+            | Op::Draw
+            | Op::ReturnToHand
+            | Op::Banish
+            | Op::ChangePosition => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
             }
@@ -336,8 +343,9 @@ impl Duel {
         let ignore = self.card_at(source).is_some_and(|id| self.ignores_grave_lock(id));
         cands
             .into_iter()
-            // A card doesn't target itself (De-Spell).
-            .filter(|&c| c != source)
+            // A Spell or Trap doesn't target itself (De-Spell); a monster
+            // can (Man-Eater Bug).
+            .filter(|&c| !spell_trap_source || c != source)
             .filter(|&c| !shields.iter().any(|(owner, src, f)| self.matches(f, *owner, c, Some(*src))))
             .filter(|&c| !monster_source || !self.shielded(c))
             .filter(|&c| !self.grave_locked(c, ignore))
@@ -372,6 +380,10 @@ impl Duel {
                             };
                             let count = count.max(0) as usize;
                             let slot = i.args[0].int() as u16;
+                            // `up_to`: the last target, so the picks left are all its.
+                            let up_to = i.args[1].int() as u16 & crate::script::op::TARGET_UP_TO != 0;
+                            let min = if up_to { 1.min(count) } else { count };
+                            let count = if up_to && picks.len() > used { (picks.len() - used).min(count) } else { count };
                             if bind {
                                 let end = (used + count).min(picks.len());
                                 slot_set(&mut st.targets, slot, picks[used..end].to_vec());
@@ -379,8 +391,8 @@ impl Duel {
                                 continue;
                             }
                             let cands = self.script_targetable(env.me, source, cands);
-                            if picks.len() < used + count {
-                                return if cands.len() < count { Plan::Fail } else { Plan::Choice(cands, count) };
+                            if picks.len() <= used && count > 0 || picks.len() < used + count {
+                                return if cands.len() < min { Plan::Fail } else { Plan::Choice(cands, min, count) };
                             }
                             let mine = &picks[used..used + count];
                             if !mine.iter().all(|p| cands.contains(p)) {
@@ -390,7 +402,14 @@ impl Duel {
                             used += count;
                         }
                         // Costs aren't paid while planning.
-                        Op::Select | Op::Destroy | Op::SendToGraveyard | Op::SpecialSummon | Op::Flip => {
+                        Op::Select
+                        | Op::Destroy
+                        | Op::SendToGraveyard
+                        | Op::SpecialSummon
+                        | Op::Flip
+                        | Op::ReturnToHand
+                        | Op::Banish
+                        | Op::ChangePosition => {
                             if i.op == Op::Select {
                                 take(&mut st);
                             }
@@ -434,11 +453,13 @@ impl Duel {
             match self.script_plan(&s, e, &env, source, &prefix, false) {
                 Plan::Done(_) => out.push(prefix),
                 Plan::Fail => {}
-                Plan::Choice(cands, count) => {
-                    for comb in combinations(&cands, count).into_iter().rev() {
-                        let mut next = prefix.clone();
-                        next.extend(comb);
-                        todo.push(next);
+                Plan::Choice(cands, min, max) => {
+                    for k in (min..=max.min(cands.len())).rev() {
+                        for comb in combinations(&cands, k).into_iter().rev() {
+                            let mut next = prefix.clone();
+                            next.extend(comb);
+                            todo.push(next);
+                        }
                     }
                 }
             }
@@ -462,8 +483,10 @@ impl Duel {
                 Op::Ret => break,
                 Op::PushInt => last = ins.args[0].int(),
                 Op::Target => {
-                    let select = ins.args[1].int() as u16 & crate::script::op::TARGET_SELECT != 0;
-                    let c = serde_json::json!({ "name": format!("target{}", ins.args[0].int()), "filter": {}, "min": last, "select": select });
+                    let flags = ins.args[1].int() as u16;
+                    let select = flags & crate::script::op::TARGET_SELECT != 0;
+                    let (min, max) = if flags & crate::script::op::TARGET_UP_TO != 0 { (1, Some(last)) } else { (last, None) };
+                    let c = serde_json::json!({ "name": format!("target{}", ins.args[0].int()), "filter": {}, "min": min, "max": max, "select": select });
                     out.push(serde_json::from_value(c).expect("a valid choice"));
                 }
                 _ => {}
@@ -648,6 +671,36 @@ impl Duel {
                 let what = cards(pop());
                 self.vm_delegate(vm_op(serde_json::json!({ "op": "flip", "what": chosen })), what.clone(), ctx, ev);
                 let done: Vec<CardRef> = what.into_iter().filter(|&r| self.field_card(r).is_some_and(|f| f.position.is_face_up())).collect();
+                st.stack.push(Value::Cards(done));
+            }
+            Op::Draw => {
+                let count = int(pop()).max(0);
+                let Some(Value::Players(ps)) = pop() else { return true };
+                for p in ps {
+                    let to = if p == ctx.me { "you" } else { "opponent" };
+                    self.vm_delegate(vm_op(serde_json::json!({ "op": "draw", "count": count, "to": to })), Vec::new(), ctx, ev);
+                }
+            }
+            Op::ReturnToHand | Op::Banish | Op::ChangePosition => {
+                let what = cards(pop());
+                let before: Vec<Option<(CardId, Option<Position>)>> =
+                    what.iter().map(|&r| self.card_at(r).map(|id| (id, self.field_card(r).map(|f| f.position)))).collect();
+                let op = match i.op {
+                    Op::ReturnToHand => serde_json::json!({ "op": "return_to_hand", "what": chosen }),
+                    Op::Banish => serde_json::json!({ "op": "banish", "what": chosen }),
+                    _ => {
+                        let to = if i.args[0].int() as u16 == crate::script::op::position::DEFENSE { "defense" } else { "attack" };
+                        serde_json::json!({ "op": "change_position", "what": chosen, "to": to })
+                    }
+                };
+                self.vm_delegate(vm_op(op), what.clone(), ctx, ev);
+                // The cards it moved, or whose position it changed.
+                let done: Vec<CardRef> = what
+                    .into_iter()
+                    .zip(before)
+                    .filter(|(r, b)| b.is_some() && self.card_at(*r).map(|id| (id, self.field_card(*r).map(|f| f.position))) != *b)
+                    .map(|(r, _)| r)
+                    .collect();
                 st.stack.push(Value::Cards(done));
             }
             Op::Reveal => {

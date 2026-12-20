@@ -172,7 +172,12 @@ impl Battle {
                         vec![]
                     }
                 }
-                (SelKind::Target, _) => return self.progress(sel).options,
+                // Its picks too, to take them back.
+                (SelKind::Target, _) => {
+                    let mut out = sel.picked.clone();
+                    out.extend(self.progress(sel).options.into_iter().filter(|o| !sel.picked.contains(o)));
+                    return out;
+                }
                 (
                     SelKind::AttackTarget,
                     Action::Attack {
@@ -285,7 +290,8 @@ impl Battle {
                 } else if sel.picked.len() < max {
                     sel.picked.push(r);
                 }
-                let done = sel.picked.len() == max;
+                // "Up to" some number waits for Done.
+                let done = sel.picked.len() == max && matches!(sel.kind, SelKind::FieldPick { min, .. } if min == max);
                 self.selection = Some(sel);
                 if done {
                     self.finish();
@@ -311,11 +317,19 @@ impl Battle {
                 }
             }
             SelKind::Target => {
+                // Picking a target again takes it back (and those after it).
+                if let Some(i) = sel.picked.iter().position(|p| *p == r) {
+                    sel.picked.truncate(i);
+                    self.selection = Some(sel);
+                    self.version += 1;
+                    return;
+                }
                 sel.picked.push(r);
                 let p = self.progress(&sel);
                 match p.complete {
-                    // Nothing more to pick: go.
-                    Some(a) if p.options.is_empty() => self.apply(a),
+                    // Nothing more to pick, and a set number of them: go.
+                    // "Up to" some number waits for Done.
+                    Some(a) if p.options.is_empty() && !self.target_count_varies(&sel) => self.apply(a),
                     _ => self.selection = Some(sel),
                 }
             }
@@ -516,10 +530,20 @@ impl Battle {
             SelKind::HandPick { min, .. } | SelKind::FieldPick { min, .. } => sel.picked.len() >= min,
             SelKind::Target => {
                 let p = self.progress(sel);
-                p.complete.is_some() && !p.options.is_empty()
+                p.complete.is_some() && (!p.options.is_empty() || self.target_count_varies(sel))
             }
             _ => false,
         }
+    }
+
+    /// Whether the effect takes "up to" some number of targets (Gravedigger
+    /// Ghoul): its target lists aren't all the same length.
+    fn target_count_varies(&self, sel: &Selection) -> bool {
+        let mut lens = sel.candidates.iter().filter_map(|a| match a {
+            Action::Activate { targets, .. } => Some(targets.len()),
+            _ => None,
+        });
+        lens.next().is_some_and(|n| lens.any(|m| m != n))
     }
 
     /// The Done button in the prompt bar. A hand pick with a set number of
@@ -712,7 +736,20 @@ impl Battle {
             if opts.is_empty() {
                 return None;
             }
-            let mut refs: Vec<CardRef> = picked.iter().chain(&opts).copied().collect();
+            // Every card the effect could target stays listed (dimmed while
+            // it can't be added: Gravedigger Ghoul with its 2 picked).
+            let every: Vec<CardRef> = sel
+                .candidates
+                .iter()
+                .filter_map(|a| match a {
+                    Action::Activate { targets, .. } if sel.kind == SelKind::Target => Some(targets),
+                    _ => None,
+                })
+                .flatten()
+                .copied()
+                .filter(|r| off_field(*r))
+                .collect();
+            let mut refs: Vec<CardRef> = picked.iter().chain(&opts).chain(&every).copied().collect();
             refs.sort_by_key(|r| (r.player != HUMAN, r.loc as u8, r.idx));
             refs.dedup();
             let cards = refs

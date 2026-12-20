@@ -75,8 +75,11 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
     let mut v = FxView {
         ghosts: b.fx.ghosts(),
         grave_pending: [0, 1].map(|p| b.fx.grave_pending(p)),
+        banish_pending: [0, 1].map(|p| b.fx.banish_pending(p)),
         draw_pending: [0, 1].map(|p| b.fx.draw_pending(p)),
         summon_pending: b.fx.summon_pending(),
+        held: b.fx.held_positions(),
+        equip_pending: b.fx.equip_pending(),
         time: b.fx.elapsed(now),
         ..Default::default()
     };
@@ -85,6 +88,7 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),
         Some((CueKind::ToGrave(g), t)) if g.token => v.vanish = Some((*g, t)),
+        Some((CueKind::EquipFly { from, to }, t)) => v.equip_fly = Some((*from, *to, t)),
         _ => {}
     }
     v

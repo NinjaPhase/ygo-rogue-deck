@@ -5,10 +5,10 @@ engine's VM. The JSON effects in `cards.db` stay for every card without a
 script; a card with one uses the script instead. Card stats (ATK, Type,
 text) always come from `cards.db`.
 
-So far OCG Vol.1's and Vol.2's ten effect cards each are scripted
-(`core/scripts/vol1/vol1.ygo`, `core/scripts/vol2/vol2.ygo`). Try them with
-`seeds/vol1_effects.json` / `seeds/vol2_effects.json` (every effect card in
-hand) or `seeds/vol1_duel.json` / `seeds/vol2_duel.json` (a duel).
+So far the effect cards of OCG Vol.1, Vol.2 and Vol.3 are scripted
+(`core/scripts/vol1/vol1.ygo` and so on). Try them with
+`seeds/volN_effects.json` (every effect card in hand or Set) or
+`seeds/volN_duel.json` (a duel).
 
 ## Where things are
 
@@ -51,14 +51,15 @@ card fissure {
 
 - Fields end with `;`, steps in a list with `,`. Whitespace means nothing.
 - `condition: [...]`: all must hold. `when(summoned($opp, NORMAL | FLIP))`
-  is the trigger; no condition is an ignition effect, or a Spell/Trap's
-  activation.
+  or `when(flipped(this))` (a FLIP effect) is the trigger; no condition is
+  an ignition effect, or a Spell/Trap's activation.
 - `cost: [...]` is paid on activation, `resolve: [...]` happens on
   resolution. `target(...)` inside `resolve:` is chosen on activation.
 - Filters: `face_up`, `face_down`, `monster`, `spell`, `trap`,
-  `summonable` (could be Special Summoned now), `atk`, `def`, `level`,
-  `race`, `attribute`; `&` and, `|` or, `!` not. A card never targets
-  itself.
+  `summonable` (could be Special Summoned now), `attack_position`,
+  `defense_position`, `atk`, `def`, `level`, `race`, `attribute`; `&` and,
+  `|` or, `!` not. A Spell or Trap never targets itself; a monster can
+  (Man-Eater Bug).
 - "If it is a Spell": filter the target, `destroy(all(spell, $target.1))`.
 - `lasts: end_phases(3, $opp);`: the Spell stays on the field and is
   destroyed in that player's 3rd End Phase. `continuous: [
@@ -73,10 +74,11 @@ card fissure {
 - Named arguments come after the others: `target(..., 1, select = true)`
   makes the player pick even when there is only one choice (the Equip
   Spells); without it (`select = false`, the default) a lone target is
-  picked for them.
+  picked for them. `up_to = true`: from 1 to the count (Gravedigger Ghoul;
+  only an effect's last `target`).
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D55) and `COMPILE.md` there (the bytecode).
+(D1–D59) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -85,8 +87,11 @@ zones)`, `select(filter, count, zones[, out])`, `target(filter, count,
 zones, slot[, select = true])` or `target(card, slot[, select = true])`, `destroy(cards[, out])`,
 `send_to_graveyard(cards[, out])`, `special_summon(cards[, position =
 attack | defense])` (left out: the player chooses), `flip(cards)`,
-`reveal(cards)`, `equip(card, atk, def)`,
-`gain_lp(player, n)`, `damage(player, n)`, `when(summoned(who, kinds))`.
+`reveal(cards)`, `return_to_hand(cards)`, `banish(cards)`,
+`change_position(cards, position = attack | defense)`, `draw(player, n)`,
+`equip(card, atk, def)`,
+`gain_lp(player, n)`, `damage(player, n)`, `when(summoned(who, kinds))`,
+`when(flipped(this))`.
 
 The VM's actions hand over to the engine's own operations, so negation,
 protection and the rest apply as to any effect.
@@ -97,7 +102,7 @@ protection and the rest apply as to any effect.
 - A scripted Equip Spell isn't destroyed when its monster stops being of
   its Type (the JSON `choose` filter's equip limit).
 - `target(...)` has no prompt text of its own.
-- Only the `summoned` event exists.
+- Only the `summoned` and `flipped` events exist.
 - `special_summon(filter, count, zones)` (D14's form, picking from zones)
   isn't there yet: only `special_summon(cards)`.
 - `continuous:` knows only `cannot_attack`.
