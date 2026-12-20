@@ -471,13 +471,23 @@ impl Builder<'_> {
                 let place = layout::field_placement(p, layout::extra_zone(p), false, true, z);
                 self.still_card(place, cover, cover);
             }
-            // Graveyard: top card face-up (animated, so plays can land here).
-            if let Some(top) = grave_top(&pl.graveyard, &view.fx.grave_pending[p]) {
+            // Graveyard: top card face-up (animated, so plays can land
+            // here), over the card under it (still there while the top one
+            // flies in).
+            let (top, under) = pile_top(&pl.graveyard, &view.fx.grave_pending[p]);
+            if let Some(under) = under {
+                self.still_card(layout::field_placement(p, layout::grave_zone(p), false, false, 0.0), t.card(under), cover);
+            }
+            if let Some(top) = top {
                 let place = layout::field_placement(p, layout::grave_zone(p), false, false, 0.0);
                 self.card(AnimKey::Field(grave_ref(p), top), place, t.card(top), cover);
             }
-            // Banished: the top card face-up, in the slot above the GY.
-            if let Some(top) = grave_top(&pl.banished, &view.fx.banish_pending[p]) {
+            // Banished: the same, in the slot above the GY.
+            let (top, under) = pile_top(&pl.banished, &view.fx.banish_pending[p]);
+            if let Some(under) = under {
+                self.still_card(layout::field_placement(p, layout::banished_zone(p), false, false, 0.0), t.card(under), cover);
+            }
+            if let Some(top) = top {
                 let place = layout::field_placement(p, layout::banished_zone(p), false, false, 0.0);
                 self.card(AnimKey::Field(banished_ref(p), top), place, t.card(top), cover);
             }
@@ -771,17 +781,20 @@ fn start_to_grave(anim: &mut Animator, g: &crate::fx::Ghost, now: Instant) {
     }
 }
 
-/// The graveyard card to draw on top: the last one that has arrived
-/// (cards in `pending` are still on their way, each skipped once).
-fn grave_top(grave: &[CardId], pending: &[CardId]) -> Option<CardId> {
+/// A pile's top card to draw: the last one that has arrived (cards in
+/// `pending` are still on their way, each skipped once); and the arrived
+/// card under it, drawn beneath so the pile doesn't empty while the top
+/// one is still flying in.
+fn pile_top(pile: &[CardId], pending: &[CardId]) -> (Option<CardId>, Option<CardId>) {
     let mut pending = pending.to_vec();
-    grave.iter().rev().copied().find(|c| match pending.iter().position(|p| p == c) {
+    let mut arrived = pile.iter().rev().copied().filter(|c| match pending.iter().position(|p| p == c) {
         Some(i) => {
             pending.swap_remove(i);
             false
         }
         None => true,
-    })
+    });
+    (arrived.next(), arrived.next())
 }
 
 fn build(t: &Textures, anim: &mut Animator, cam: &Camera, view: &View, now: Instant) -> Vec<DrawItem> {
@@ -1362,8 +1375,9 @@ mod tests {
         start_to_grave(&mut anim, &discard, later);
         assert_eq!(anim.current(AnimKey::Field(grave_ref(HUMAN), hand_card), later), Some(hand_at));
 
-        assert_eq!(grave_top(&[1, 2, 1], &[1]), Some(2), "only one copy is on its way");
-        assert_eq!(grave_top(&[1], &[1]), None);
+        assert_eq!(pile_top(&[1, 2, 1], &[1]), (Some(2), Some(1)), "only one copy is on its way");
+        assert_eq!(pile_top(&[1], &[1]), (None, None));
+        assert_eq!(pile_top(&[3, 4], &[]), (Some(4), Some(3)), "the card under the top is drawn beneath it");
     }
 
     /// Whether the art (supplied separately) is there to render with.
