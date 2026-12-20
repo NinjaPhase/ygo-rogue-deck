@@ -21,6 +21,19 @@ pub fn modal_shell(
     cx: &mut Context<AppView>,
     on_close: impl Fn(&mut AppView, &mut Window, &mut Context<AppView>) + 'static,
 ) -> Stateful<Div> {
+    modal_panels(id, vec![(w, h, body.into_any_element())], cut, cx, on_close)
+}
+
+/// Several panels side by side over one dim (each `w` × `h` with its
+/// `body`, `PANEL_GAP` apart), as [`modal_shell`]'s one: a seeded duel's
+/// set list beside its card search.
+pub fn modal_panels(
+    id: impl Into<ElementId>,
+    panels: Vec<(f32, f32, AnyElement)>,
+    cut: f32,
+    cx: &mut Context<AppView>,
+    on_close: impl Fn(&mut AppView, &mut Window, &mut Context<AppView>) + 'static,
+) -> Stateful<Div> {
     let on_close = std::rc::Rc::new(on_close);
     let on_right = on_close.clone();
     let left = cx.listener(move |this, _: &MouseDownEvent, window, cx| {
@@ -31,18 +44,20 @@ pub fn modal_shell(
         on_right(this, window, cx);
         cx.notify();
     });
-    let panel = div()
-        .relative()
-        .flex_none()
-        .w(px(w))
-        .h(px(h))
-        .occlude()
-        // Clicks on the panel stay on it.
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-        .shadow(cy::halo(hsla(0.0, 0.0, 0.0, 0.7), 50.0))
-        .child(cy::plate(cut, cy::Paint::panel()))
-        .child(body);
+    let panels = panels.into_iter().map(|(w, h, body)| {
+        div()
+            .relative()
+            .flex_none()
+            .w(px(w))
+            .h(px(h))
+            .occlude()
+            // Clicks on the panel stay on it.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+            .shadow(cy::halo(hsla(0.0, 0.0, 0.0, 0.7), 50.0))
+            .child(cy::plate(cut, cy::Paint::panel()))
+            .child(body)
+    });
     div()
         .id(id.into())
         .absolute()
@@ -54,5 +69,9 @@ pub fn modal_shell(
         .occlude()
         .on_mouse_down(MouseButton::Left, left)
         .on_mouse_down(MouseButton::Right, right)
-        .child(panel)
+        .gap(px(PANEL_GAP))
+        .children(panels)
 }
+
+/// The space between [`modal_panels`]' panels.
+pub const PANEL_GAP: f32 = 16.0;

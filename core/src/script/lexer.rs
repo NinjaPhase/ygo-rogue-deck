@@ -102,6 +102,14 @@ pub fn lex(file: &str, src: &str) -> Result<Vec<Token>, Error> {
             }
             let n = w.len() + 1;
             (Tok::Var(w), n)
+        } else if c == '-' && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit()) {
+            // A negative number: `-200` (Umi's Machines and Pyros).
+            let w = word(i + 1);
+            if !w.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(err(tl, tc, format!("bad number `-{w}`")));
+            }
+            let v = w.parse::<i64>().map_err(|_| err(tl, tc, format!("bad number `-{w}`")))?;
+            (Tok::Int(-v), w.len() + 1)
         } else if c.is_ascii_digit() {
             // `30_000_year_white_turtle` is a name; `30000` a number.
             let w = word(i);

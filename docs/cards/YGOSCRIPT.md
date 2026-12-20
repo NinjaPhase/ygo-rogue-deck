@@ -5,10 +5,12 @@ engine's VM. The JSON effects in `cards.db` stay for every card without a
 script; a card with one uses the script instead. Card stats (ATK, Type,
 text) always come from `cards.db`.
 
-So far the effect cards of OCG Vol.1, Vol.2 and Vol.3 are scripted
-(`core/scripts/vol1/vol1.ygo` and so on). Try them with
-`seeds/volN_effects.json` (every effect card in hand or Set) or
-`seeds/volN_duel.json` (a duel).
+So far the effect cards of OCG Vol.1, Vol.2, Vol.3 and Starter Box:
+Theatrical Release are scripted (`core/scripts/vol1/vol1.ygo`,
+`core/scripts/starter_box/starter_box.ygo` and so on). Try them with
+`seeds/<set>_effects.json` (every effect card in hand or Set) or
+`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol3` or
+`starter_box`.
 
 ## Where things are
 
@@ -64,7 +66,13 @@ card fissure {
 - `lasts: end_phases(3, $opp);`: the Spell stays on the field and is
   destroyed in that player's 3rd End Phase. `continuous: [
   cannot_attack($opp) ];`: lasting effects while it is face-up (Swords of
-  Revealing Light).
+  Revealing Light). Also `boost(race == INSECT | race == BEAST, 200, 200)`
+  (a Field Spell: face-up monsters of those Types on the field; negative
+  numbers weaken, Umi's `-200`) and `lock_position(race == DRAGON,
+  defense)` (Dragon Capture Jar). A Field Spell or Continuous Trap with
+  only `continuous:` needs no `resolve:`.
+- `fusion_summon()` (Polymerization): its targets, a Fusion Monster in the
+  Extra Deck and then its materials, come from the engine's Fusion rules.
 - Zones are a player's: `$user.hand | $user.deck`, `$opp.monster_zone`,
   `$user.graveyard | $opp.graveyard`. Players are a bit mask: there is no
   `$both`, `$user | $opp` is both (`($user | $opp).graveyard`,
@@ -78,7 +86,7 @@ card fissure {
   only an effect's last `target`).
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D59) and `COMPILE.md` there (the bytecode).
+(D1–D62) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -91,7 +99,9 @@ attack | defense])` (left out: the player chooses), `flip(cards)`,
 `change_position(cards, position = attack | defense)`, `draw(player, n)`,
 `equip(card, atk, def)`,
 `gain_lp(player, n)`, `damage(player, n)`, `when(summoned(who, kinds))`,
-`when(flipped(this))`.
+`when(flipped(this))`, `fusion_summon()`; in `continuous:`
+`cannot_attack(who)`, `boost(races, atk, def)`, `lock_position(race,
+position)`.
 
 The VM's actions hand over to the engine's own operations, so negation,
 protection and the rest apply as to any effect.
@@ -105,4 +115,8 @@ protection and the rest apply as to any effect.
 - Only the `summoned` and `flipped` events exist.
 - `special_summon(filter, count, zones)` (D14's form, picking from zones)
   isn't there yet: only `special_summon(cards)`.
-- `continuous:` knows only `cannot_attack`.
+- `continuous:` knows `cannot_attack`, `boost` and `lock_position`; their
+  filters are Types only (`race == A | race == B`), and `lock_position`
+  takes one.
+- `fusion_summon()` takes no arguments: other Fusion Spells (materials
+  from the GY or Deck, banished materials) aren't there yet.

@@ -18,6 +18,7 @@ mod phases;
 mod pick_grid;
 mod prompt;
 pub(crate) mod scene;
+pub(crate) mod seed_search;
 mod victory;
 
 /// Width of the card detail panel down the left.
@@ -59,12 +60,16 @@ impl AppView {
         let result = self.result_layer(b, window, cx);
         let phases = phases::phase_overlay(b, w, h, &self.paths.glyphs, cx);
         let surrender = menus::surrender_modal(b, cx);
+        let seed_search = match (&b.seed_search, &self.db) {
+            (Some(s), Some(db)) => Some(seed_search::seed_search_modal(s, db, &self.paths, cx)),
+            _ => None,
+        };
         let pick_modal = prompt::pick_modal(&ask, cx).or_else(|| prompt::optional_modal(&ask, cx));
         // A modal dims the whole screen but the card info panel, drawn over
         // the dim (it shows the card pointed at in the modal).
         let choice_open = b.selection.is_none()
             && b.window_prompt().is_some_and(|wp| !matches!(wp.look, crate::battle::Look::Buttons | crate::battle::Look::Banner));
-        let modal_open = list.is_some() || pick_grid.is_some() || pick_modal.is_some() || choice_open;
+        let modal_open = list.is_some() || pick_grid.is_some() || pick_modal.is_some() || choice_open || seed_search.is_some();
         let (detail, detail_over) = if modal_open { (None, detail) } else { (detail, None) };
         div()
             .size_full()
@@ -86,6 +91,7 @@ impl AppView {
             .children(pick_modal)
             .children(detail_over)
             .children(surrender)
+            .children(seed_search)
             .children(log)
             .children(pause)
     }

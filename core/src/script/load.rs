@@ -71,8 +71,9 @@ pub struct EffectScript {
     pub player_target: bool,
     /// `lasts:`: End Phases, whose (`who` mask).
     pub lasts: Option<[u16; 2]>,
-    /// `continuous:`: kind (`continuous::*`), whose (`who` mask).
-    pub continuous: Vec<[u16; 2]>,
+    /// `continuous:`: kind (`continuous::*`), whose (`who` mask), races
+    /// (bits), and its two numbers.
+    pub continuous: Vec<(u16, u16, i32, i32, i32)>,
 }
 
 /// A card's script: its bytecode and what its header says.
@@ -129,7 +130,13 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             (Op::Requires, Some(e)) => e.requires.push(a(0)),
             (Op::Category, Some(e)) => e.category |= a(0),
             (Op::Lasts, Some(e)) => e.lasts = Some([a(0), a(1)]),
-            (Op::Continuous, Some(e)) => e.continuous.push([a(0), a(1)]),
+            (Op::Continuous, Some(e)) => {
+                let n = |k: usize| match i.args[k] {
+                    Arg::Int(n) => n as i32,
+                    _ => 0,
+                };
+                e.continuous.push((a(0), a(1), n(2), n(3), n(4)))
+            }
             (Op::Activation, Some(e)) => e.activation = Some(a(0)),
             (Op::Resolution, Some(e)) => {
                 e.resolution = a(0);
@@ -206,12 +213,29 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         if let Some([n, w]) = e.lasts {
             d.lasts = Some(serde_json::from_value(serde_json::json!({ "end_phases": n, "of": controller(w) })).map_err(|e| e.to_string())?);
         }
-        for &[kind, w] in &e.continuous {
+        for &(kind, w, races, x, y) in &e.continuous {
+            let races: Vec<&str> = crate::effects::RACES.iter().enumerate().filter(|(i, _)| races >> i & 1 == 1).map(|(_, r)| *r).collect();
             let s = match kind {
                 super::op::continuous::CANNOT_ATTACK => serde_json::json!({ "static": "no_attack", "controller": controller(w) }),
+                // A Field Spell's boost is read from its effect while it is
+                // face-up (`Operation::FieldBoost`).
+                super::op::continuous::BOOST => {
+                    let op = serde_json::json!({ "op": "field_boost", "races": races, "atk": x, "def": y });
+                    d.operation.push(serde_json::from_value(op).map_err(|e| e.to_string())?);
+                    continue;
+                }
+                super::op::continuous::LOCK_POSITION => serde_json::json!({
+                    "static": "lock_position",
+                    "filter": { "race": races.first().copied().unwrap_or_default(), "face_up": true },
+                    "to": if x as u16 == super::op::position::ATTACK { "attack" } else { "defense" },
+                }),
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             };
             d.statics.push(serde_json::from_value(s).map_err(|e| e.to_string())?);
+        }
+        // Polymerization: the engine's Fusion choices are its targets.
+        if e.category & super::op::category::FUSION != 0 {
+            d.operation.push(serde_json::from_value(serde_json::json!({ "op": "fusion_summon" })).map_err(|e| e.to_string())?);
         }
         d.optional = e.optional;
         d.ask = e.prompt.clone();

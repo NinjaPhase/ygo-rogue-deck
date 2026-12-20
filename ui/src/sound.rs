@@ -75,10 +75,13 @@ pub enum Sfx {
     /// `SFX::COUNTER_ADD` / `COUNTER_REMOVE`).
     AddCounter,
     RemoveCounter,
+    /// A Fusion Summon: the materials swirling together, then the burst
+    /// (made by `tools/sounds/fusion.py`).
+    Fusion,
 }
 
 impl Sfx {
-    pub const ALL: [Sfx; 41] = [
+    pub const ALL: [Sfx; 42] = [
         Sfx::Activate,
         Sfx::Set,
         Sfx::Summon,
@@ -120,6 +123,7 @@ impl Sfx {
         Sfx::ThunderLoud,
         Sfx::AddCounter,
         Sfx::RemoveCounter,
+        Sfx::Fusion,
     ];
 
     pub fn file(self) -> &'static str {
@@ -165,6 +169,7 @@ impl Sfx {
             Sfx::ThunderLoud => "pack_thunder_loud.mp3",
             Sfx::AddCounter => "addcounter.wav",
             Sfx::RemoveCounter => "removecounter.wav",
+            Sfx::Fusion => "fusion.wav",
         }
     }
 }

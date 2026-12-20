@@ -128,10 +128,13 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             put_smart(&mut cx.out, who);
         }
         for c in &eff.continuous {
-            let (kind, who) = cx.continuous(c)?;
+            let (kind, who, races, a, b) = cx.continuous(c)?;
             cx.op(Op::Continuous);
             put_smart(&mut cx.out, kind);
             put_smart(&mut cx.out, who);
+            for n in [races, a, b] {
+                cx.out.extend_from_slice(&n.to_le_bytes());
+            }
         }
         let cat = categories(eff);
         if cat != 0 {
@@ -328,6 +331,7 @@ fn categories(eff: &EffectDef) -> u16 {
             "banish" => cat |= category::BANISH,
             "change_position" => cat |= category::POSITION,
             "return_to_hand" => cat |= category::BOUNCE,
+            "fusion_summon" => cat |= category::FUSION,
             "damage" if args.first().is_some_and(|p| owners(p, &slots) == (false, true)) => cat |= category::DAMAGE,
             "gain_lp" => cat |= category::RECOVER,
             _ => {}
@@ -354,7 +358,8 @@ fn mentions(e: &Expr, word: &str) -> bool {
 /// `WARRIOR`, `DARK`, `NORMAL`: an upper-case name's value.
 fn constant(name: &str) -> Option<i32> {
     let lower = name.to_ascii_lowercase().replace('_', "-");
-    if let Some(i) = RACES.iter().position(|r| *r == lower) {
+    // `SEA_SERPENT` is "sea serpent"; `BEAST_WARRIOR` "beast-warrior".
+    if let Some(i) = RACES.iter().position(|r| *r == lower || *r == lower.replace('-', " ")) {
         return Some(i as i32);
     }
     if let Some(i) = ATTRIBUTES.iter().position(|a| *a == lower) {
@@ -418,16 +423,56 @@ impl Cx<'_> {
         Ok((n as u16, who))
     }
 
-    /// `cannot_attack($opp)` → (kind, whose monsters).
-    fn continuous(&self, e: &Expr) -> Result<(u16, u16), Error> {
+    /// A lasting effect → (kind, whose monsters, races, two numbers):
+    /// `cannot_attack($opp)`, `boost(race == A | race == B, 200, 200)`,
+    /// `lock_position(race == DRAGON, defense)`.
+    fn continuous(&self, e: &Expr) -> Result<(u16, u16, i32, i32, i32), Error> {
         let ExprKind::Call(f, args) = &e.kind else { return self.err(&e.pos, "expected a lasting effect, like `cannot_attack($opp)`") };
-        let kind = match f.as_str() {
-            "cannot_attack" => op::continuous::CANNOT_ATTACK,
-            _ => return self.err(&e.pos, format!("unknown lasting effect `{f}` (there is `cannot_attack`)")),
-        };
-        let [who] = args.as_slice() else { return self.err(&e.pos, format!("`{f}` takes whose monsters: {f}($opp)")) };
-        let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
-        Ok((kind, who))
+        let both = op::who::USER | op::who::OPP;
+        match (f.as_str(), args.as_slice()) {
+            ("cannot_attack", [who]) => {
+                let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
+                Ok((op::continuous::CANNOT_ATTACK, who, 0, 0, 0))
+            }
+            ("cannot_attack", _) => self.err(&e.pos, "`cannot_attack` takes whose monsters: cannot_attack($opp)"),
+            ("boost", [races, atk, def]) => {
+                let races = self.races(races)?;
+                let num = |x: &Expr| match &x.kind {
+                    ExprKind::Int(n) => Ok(*n as i32),
+                    _ => self.err(&x.pos, "a number of ATK or DEF, like 200 or -200"),
+                };
+                Ok((op::continuous::BOOST, both, races, num(atk)?, num(def)?))
+            }
+            ("boost", _) => self.err(&e.pos, "`boost` takes races, ATK and DEF: boost(race == INSECT | race == BEAST, 200, 200)"),
+            ("lock_position", [races, pos]) => {
+                let races = self.races(races)?;
+                if races.count_ones() != 1 {
+                    return self.err(&e.pos, "`lock_position` takes one race for now: lock_position(race == DRAGON, defense)");
+                }
+                let p = match &pos.kind {
+                    ExprKind::Ident(p) if p == "attack" => op::position::ATTACK,
+                    ExprKind::Ident(p) if p == "defense" => op::position::DEFENSE,
+                    _ => return self.err(&pos.pos, "the position: `attack` or `defense`"),
+                };
+                Ok((op::continuous::LOCK_POSITION, both, races, p as i32, 0))
+            }
+            ("lock_position", _) => self.err(&e.pos, "`lock_position` takes a race and a position: lock_position(race == DRAGON, defense)"),
+            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`)")),
+        }
+    }
+
+    /// `race == A | race == B` → their bits (`effects::RACES` order).
+    fn races(&self, e: &Expr) -> Result<i32, Error> {
+        match &e.kind {
+            ExprKind::Binary(BinOp::Or, a, b) => Ok(self.races(a)? | self.races(b)?),
+            ExprKind::Binary(BinOp::Eq, a, b) if matches!(&a.kind, ExprKind::Ident(n) if n == "race") => match &b.kind {
+                ExprKind::Ident(r) if constant(r).is_some() && r.chars().all(|c| c.is_ascii_uppercase() || c == '_') && !matches!(r.as_str(), "NORMAL" | "SPECIAL" | "FLIP" | "TRIBUTE") && !crate::effects::ATTRIBUTES.iter().any(|a| a.eq_ignore_ascii_case(r)) => {
+                    Ok(1 << constant(r).expect("a race"))
+                }
+                _ => self.err(&b.pos, "a race, like `INSECT` or `BEAST_WARRIOR`"),
+            },
+            _ => self.err(&e.pos, "races joined with `|`: race == INSECT | race == BEAST"),
+        }
     }
 
     /// `when(summoned($opp, NORMAL | FLIP))` → the trigger header.
@@ -649,6 +694,16 @@ impl Cx<'_> {
                     self.store_out(n);
                 }
                 Ok(Ty::Cards)
+            }
+            "choose_player" => {
+                self.arity(e, name, args, &[0], "nothing: choose_player() asks the user for a player")?;
+                self.op(Op::ChoosePlayer);
+                Ok(Ty::Players)
+            }
+            "fusion_summon" => {
+                self.arity(e, name, args, &[0], "nothing: its Fusion Monster and materials are the effect's targets")?;
+                self.op(Op::FusionSummon);
+                Ok(Ty::Unit)
             }
             "return_to_hand" | "banish" => {
                 self.arity(e, name, args, &[1], "the cards: banish($target.1)")?;

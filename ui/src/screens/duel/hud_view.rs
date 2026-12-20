@@ -41,6 +41,7 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
             t,
         }),
         CueKind::Coin { results } => Some(HudEffect::Coin { results: results.clone(), t }),
+        CueKind::Fusion { materials, card, .. } => Some(HudEffect::Fusion { materials: materials.clone(), card: *card, t }),
         CueKind::Dice { result } => Some(HudEffect::Dice { result: *result, t }),
         _ => None,
     });
@@ -79,6 +80,7 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
         draw_pending: [0, 1].map(|p| b.fx.draw_pending(p)),
         summon_pending: b.fx.summon_pending(),
         held: b.fx.held_positions(),
+        field_pending: b.fx.field_pending(),
         equip_pending: b.fx.equip_pending(),
         time: b.fx.elapsed(now),
         ..Default::default()

@@ -47,11 +47,15 @@ pub struct Selection {
     /// Optional choices (by index) answered Yes to: their cards are being
     /// picked (see [`Battle::optional_ask`]).
     pub asked: Vec<usize>,
+    /// A choice picked from a card list, held for Done (or Cancel) before
+    /// the next choice comes up: Polymerization's Fusion Monster, then its
+    /// materials on the field and in the hand.
+    pub review: Option<usize>,
 }
 
 impl Selection {
     pub(crate) fn new(title: String, kind: SelKind, candidates: Vec<Action>) -> Self {
-        Self { title, kind, candidates, picked: vec![], attacker: None, source: None, forced: false, asked: vec![] }
+        Self { title, kind, candidates, picked: vec![], attacker: None, source: None, forced: false, asked: vec![], review: None }
     }
 
     pub(crate) fn targets(source: CardRef, candidates: Vec<Action>) -> Self {
@@ -172,10 +176,18 @@ impl Battle {
                         vec![]
                     }
                 }
-                // Its picks too, to take them back.
+                // Its picks too, to take them back; a choice held for Done:
+                // its cards, to pick another instead.
+                // Earlier choices' picks (Polymerization's Fusion Monster,
+                // while its materials are picked) are left out.
                 (SelKind::Target, _) => {
-                    let mut out = sel.picked.clone();
-                    out.extend(self.progress(sel).options.into_iter().filter(|o| !sel.picked.contains(o)));
+                    let k = self.current_choice(sel);
+                    let mut out: Vec<CardRef> = sel.picked.iter().skip(self.picks_before(sel, k)).copied().collect();
+                    let more = match sel.review {
+                        Some(k) => self.choice_cards(sel, k),
+                        None => self.progress(sel).options,
+                    };
+                    out.extend(more.into_iter().filter(|o| !sel.picked.contains(o)));
                     return out;
                 }
                 (
@@ -200,6 +212,13 @@ impl Battle {
     /// Whether the selection in progress takes cards of the human's hand
     /// (or already has): the hand shows its inactive / hovered / selected
     /// states.
+    /// Whether the hand's pickable cards pulse, as targets on the field do
+    /// (an effect's targets, Polymerization's materials), rather than
+    /// light up only when pointed at (a discard).
+    pub fn hand_flashing(&self) -> bool {
+        self.selection.as_ref().is_some_and(|s| s.kind == SelKind::Target)
+    }
+
     pub fn hand_picking(&self) -> bool {
         let in_hand = |r: &CardRef| r.player == HUMAN && r.loc == Location::Hand;
         self.selection.as_ref().is_some_and(|sel| sel.picked.iter().any(in_hand) || self.selection_options(sel).iter().any(in_hand))
@@ -320,12 +339,31 @@ impl Battle {
                 // Picking a target again takes it back (and those after it).
                 if let Some(i) = sel.picked.iter().position(|p| *p == r) {
                     sel.picked.truncate(i);
+                    sel.review = None;
                     self.selection = Some(sel);
                     self.version += 1;
                     return;
                 }
+                // Held for Done: another card of that choice instead.
+                if let Some(k) = sel.review {
+                    let before = self.picks_before(&sel, k);
+                    sel.picked.truncate(before);
+                    sel.picked.push(r);
+                    self.selection = Some(sel);
+                    self.version += 1;
+                    return;
+                }
+                let k0 = self.progress(&sel).choice;
                 sel.picked.push(r);
                 let p = self.progress(&sel);
+                // A choice picked from a list, with more to come: held for
+                // Done, so the list doesn't turn into the next question.
+                let finished = p.complete.is_some() && p.options.is_empty();
+                if off_field(r) && k0 != usize::MAX && p.choice != k0 && !finished {
+                    sel.review = Some(k0);
+                    self.selection = Some(sel);
+                    return;
+                }
                 match p.complete {
                     // Nothing more to pick, and a set number of them: go.
                     // "Up to" some number waits for Done.
@@ -441,8 +479,9 @@ impl Battle {
                 let choices = self.duel.choices(source);
                 // Picks made for this choice: the earlier ones each took
                 // their minimum (see `segments`).
-                let before: usize = choices.iter().take(p.choice).map(|c| c.min).sum();
-                let choice = choices.into_iter().nth(p.choice);
+                let k = sel.review.unwrap_or(p.choice);
+                let before: usize = choices.iter().take(k).map(|c| c.min).sum();
+                let choice = choices.into_iter().nth(k);
                 let prompt = choice.as_ref().map(|c| c.prompt.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| "Choose a target".into());
                 // The card's figures as they are now, while it is a monster
                 // on the field.
@@ -528,12 +567,47 @@ impl Battle {
         let Some(sel) = &self.selection else { return false };
         match sel.kind {
             SelKind::HandPick { min, .. } | SelKind::FieldPick { min, .. } => sel.picked.len() >= min,
+            SelKind::Target if sel.review.is_some() => true,
             SelKind::Target => {
                 let p = self.progress(sel);
                 p.complete.is_some() && (!p.options.is_empty() || self.target_count_varies(sel))
             }
             _ => false,
         }
+    }
+
+    /// Every card choice `k` could take (whatever was picked for it).
+    pub(crate) fn choice_cards(&self, sel: &Selection, k: usize) -> Vec<CardRef> {
+        let choices = sel.source.map(|s| self.duel.choices(s)).unwrap_or_default();
+        let mut out = Vec::new();
+        for a in &sel.candidates {
+            let Action::Activate { targets, .. } = a else { continue };
+            for &t in segments(&choices, targets).get(k).map(Vec::as_slice).unwrap_or_default() {
+                if !out.contains(&t) {
+                    out.push(t);
+                }
+            }
+        }
+        out
+    }
+
+    /// How many picks the choices before `k` take (each its minimum).
+    fn picks_before(&self, sel: &Selection, k: usize) -> usize {
+        let choices = sel.source.map(|s| self.duel.choices(s)).unwrap_or_default();
+        choices.iter().take(k).map(|c| c.min).sum()
+    }
+
+    /// The choice the selection is on: one held for Done, else the first
+    /// not fully picked, else (all picked) the last.
+    fn current_choice(&self, sel: &Selection) -> usize {
+        if let Some(k) = sel.review {
+            return k;
+        }
+        let p = self.progress(sel);
+        if p.choice != usize::MAX {
+            return p.choice;
+        }
+        sel.source.map_or(0, |s| self.duel.choices(s).len().saturating_sub(1))
     }
 
     /// Whether the effect takes "up to" some number of targets (Gravedigger
@@ -584,6 +658,14 @@ impl Battle {
                 let picked = sel.picked.clone();
                 self.take_hand_picks(&picked, max);
             }
+            return;
+        }
+        // A choice held for Done: on to the next one.
+        if sel.kind == SelKind::Target && sel.review.is_some() {
+            if let Some(sel) = &mut self.selection {
+                sel.review = None;
+            }
+            self.version += 1;
             return;
         }
         if let Some(a) = self.progress(sel).complete {
@@ -733,23 +815,21 @@ impl Battle {
         if let Some(sel) = &self.selection {
             let opts: Vec<CardRef> = self.selection_options(sel).into_iter().filter(|r| off_field(*r)).collect();
             let picked: Vec<CardRef> = sel.picked.iter().copied().filter(|r| off_field(*r)).collect();
-            if opts.is_empty() {
+            let mut refs: Vec<CardRef> = if sel.kind == SelKind::Target {
+                // Only the cards of the choice it is on (Polymerization's
+                // Fusion Monster, not its materials), every one of them,
+                // dimmed while it can't be added (Gravedigger Ghoul with its
+                // 2 picked).
+                self.choice_cards(sel, self.current_choice(sel)).into_iter().filter(|r| off_field(*r)).collect()
+            } else {
+                if opts.is_empty() {
+                    return None;
+                }
+                picked.iter().chain(&opts).copied().collect()
+            };
+            if refs.is_empty() {
                 return None;
             }
-            // Every card the effect could target stays listed (dimmed while
-            // it can't be added: Gravedigger Ghoul with its 2 picked).
-            let every: Vec<CardRef> = sel
-                .candidates
-                .iter()
-                .filter_map(|a| match a {
-                    Action::Activate { targets, .. } if sel.kind == SelKind::Target => Some(targets),
-                    _ => None,
-                })
-                .flatten()
-                .copied()
-                .filter(|r| off_field(*r))
-                .collect();
-            let mut refs: Vec<CardRef> = picked.iter().chain(&opts).chain(&every).copied().collect();
             refs.sort_by_key(|r| (r.player != HUMAN, r.loc as u8, r.idx));
             refs.dedup();
             let cards = refs

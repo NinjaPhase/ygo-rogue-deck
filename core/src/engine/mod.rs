@@ -178,6 +178,9 @@ pub struct Duel {
     /// A YGOScript `special_summon` waits for the player to choose a
     /// monster's position: (who, the resolving card, the monster).
     choosing_position: Option<(PlayerId, CardId, CardId)>,
+    /// A script's `choose_player()` waits for this player to choose (for
+    /// this card): `Action::ChoosePlayer`.
+    choosing_player: Option<(PlayerId, CardId)>,
     /// What the first link of the chain answered: chained cards can still
     /// answer it (ygopro keeps the event open while the chain builds).
     chain_cause: Option<WindowCause>,
@@ -425,6 +428,7 @@ impl Duel {
             suspended: None,
             vm_suspended: None,
             choosing_position: None,
+            choosing_player: None,
             chain_cause: None,
             building: false,
             attack_field: Vec::new(),
@@ -607,6 +611,9 @@ impl Duel {
         if let Some(p) = &self.picking {
             return Prompt { player: p.player, kind: PromptKind::Pick { card: p.card } };
         }
+        if let Some((player, card)) = self.choosing_player {
+            return Prompt { player, kind: PromptKind::ChoosePlayer { card } };
+        }
         if let Some((player, card, monster)) = self.choosing_position {
             return Prompt { player, kind: PromptKind::ChoosePosition { card, monster } };
         }
@@ -747,7 +754,8 @@ impl Duel {
         if let Some(copied) = self.rds_copied(eff, self.chain.len().checked_sub(1)) {
             return copied.choose;
         }
-        if eff.script.is_some() {
+        let fusion = eff.operation.iter().any(|o| matches!(o, Operation::FusionSummon { .. }));
+        if eff.script.is_some() && !fusion {
             return self.script_choices(eff, id);
         }
         if let Some(Operation::FusionSummon { from, .. }) =

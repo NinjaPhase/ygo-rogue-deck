@@ -146,8 +146,9 @@ impl AppView {
             return;
         }
         let duel = matches!(self.screen, Screen::Battle(_));
-        // A sigil's choice that searches by name takes typed letters.
-        if crate::screens::rogue::choice::type_key(self, k.key.as_str()) {
+        // A sigil's choice that searches by name takes typed letters, as
+        // does a seeded duel's card search.
+        if crate::screens::duel::seed_search::type_key(self, k.key.as_str()) || crate::screens::rogue::choice::type_key(self, k.key.as_str()) {
             return cx.notify();
         }
         let pad = match k.key.as_str() {

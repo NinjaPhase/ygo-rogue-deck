@@ -235,6 +235,14 @@ impl Battle {
                 .by(card, "Coin toss"),
             );
         }
+        // A script's `choose_player()` (Mooyan Curry): which player.
+        if let PromptKind::ChoosePlayer { card } = self.duel.prompt().kind {
+            let options = [("You", false), ("Your opponent", true)]
+                .into_iter()
+                .map(|(label, opponent)| (label.to_string(), Then::Apply(Action::ChoosePlayer { opponent })))
+                .collect();
+            return Some(WindowPrompt::new("Choose 1 player".to_string(), Vec::new(), options).by(card, "Effect"));
+        }
         // A monster Special Summoned by a script (Monster Reborn): in which
         // position.
         if let PromptKind::ChoosePosition { card, monster } = self.duel.prompt().kind {

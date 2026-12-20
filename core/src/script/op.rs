@@ -82,8 +82,11 @@ ops! {
     /// Revealing Light).
     Lasts = 0x10, "lasts", [Smart, Smart];
     /// `continuous: [...]`: a lasting effect while the card is face-up
-    /// (`continuous::*`), and whose monsters it applies to.
-    Continuous = 0x11, "continuous", [Smart, Smart];
+    /// (`continuous::*`), whose monsters it applies to, the races it
+    /// applies to (bit `i` for `effects::RACES[i]`; 0: any), and two
+    /// numbers for the kind (`boost`: ATK, DEF; `lock_position`: the
+    /// position).
+    Continuous = 0x11, "continuous", [Smart, Smart, Int32, Int32, Int32];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.
@@ -160,6 +163,13 @@ ops! {
     Banish = 0x5C, "banish", [];
     /// Cards → the cards changed to `position::ATTACK` or `DEFENSE`.
     ChangePosition = 0x5D, "change_position", [Smart];
+    /// Fusion Summon with the effect's targets: a Fusion Monster in the
+    /// Extra Deck, then its materials (Polymerization). The engine offers
+    /// them (category `FUSION`).
+    FusionSummon = 0x5E, "fusion_summon", [];
+    /// → a player the user chooses, as it resolves (Mooyan Curry: "Choose
+    /// 1 player").
+    ChoosePlayer = 0x5F, "choose_player", [];
 }
 
 /// `special_summon`'s `position =`.
@@ -175,6 +185,13 @@ pub mod position {
 pub mod continuous {
     /// `cannot_attack(<who>)`: their monsters can't declare an attack.
     pub const CANNOT_ATTACK: u16 = 1;
+    /// `boost(race == A | race == B, <atk>, <def>)`: face-up monsters of
+    /// those races on the field gain (or lose) ATK/DEF (Field Spells).
+    pub const BOOST: u16 = 2;
+    /// `lock_position(race == A, defense)`: face-up monsters of that race
+    /// are changed to that position and can't change it (Dragon Capture
+    /// Jar).
+    pub const LOCK_POSITION: u16 = 3;
 }
 
 /// `target`'s flags: `select = true`, the player picks even when there is
@@ -244,4 +261,6 @@ pub mod category {
     pub const POSITION: u16 = 1024;
     /// Returns cards to the hand (Hane-Hane).
     pub const BOUNCE: u16 = 2048;
+    /// Fusion Summons: its targets are the engine's Fusion choices.
+    pub const FUSION: u16 = 4096;
 }

@@ -86,6 +86,7 @@ impl AppView {
             selectable: &selectable,
             selected: &selected,
             hand_pick: b.hand_picking(),
+            hand_flash: b.hand_flashing(),
             attackers: &attackers,
             pad_focus: pad.card,
             target_pulse: pulse,

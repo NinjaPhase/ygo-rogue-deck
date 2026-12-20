@@ -185,6 +185,14 @@ impl Duel {
                 }
                 self.resolve_chain(&mut ev);
             }
+            Action::ChoosePlayer { opponent } => {
+                if let Some((p, _)) = self.choosing_player.take()
+                    && let Some((_, ctx)) = self.vm_suspended.as_mut()
+                {
+                    ctx.players_chosen.push(if opponent { 1 - p } else { p });
+                }
+                self.resolve_chain(&mut ev);
+            }
             Action::ChoosePosition { defense } => {
                 self.choosing_position = None;
                 if let Some((_, ctx)) = self.vm_suspended.as_mut() {

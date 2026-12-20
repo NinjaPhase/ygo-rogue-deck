@@ -300,7 +300,9 @@ impl Duel {
             | Op::Draw
             | Op::ReturnToHand
             | Op::Banish
-            | Op::ChangePosition => {
+            | Op::ChangePosition
+            | Op::FusionSummon
+            | Op::ChoosePlayer => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
             }
@@ -420,6 +422,12 @@ impl Duel {
                             let n = match i.op {
                                 Op::Equip => 3,
                                 Op::Reveal => 1,
+                                Op::FusionSummon => 0,
+                                // Planning: any player will do.
+                                Op::ChoosePlayer => {
+                                    st.stack.push(Value::Players(vec![env.me]));
+                                    0
+                                }
                                 _ => 2,
                             };
                             for _ in 0..n {
@@ -515,6 +523,9 @@ impl Duel {
             Plan::Done(st) => st,
             _ => VmState::default(),
         };
+        // Slot 0: every pick as made (Polymerization's Fusion Monster and
+        // materials, which come from the engine, not a `target`).
+        slot_set(&mut st.targets, 0, picks.clone());
         for (_, cards) in &mut st.targets {
             cards.retain(|r| targets.iter().any(|(t, id)| t == r && self.card_at(*r) == Some(*id)));
         }
@@ -672,6 +683,23 @@ impl Duel {
                 self.vm_delegate(vm_op(serde_json::json!({ "op": "flip", "what": chosen })), what.clone(), ctx, ev);
                 let done: Vec<CardRef> = what.into_iter().filter(|&r| self.field_card(r).is_some_and(|f| f.position.is_face_up())).collect();
                 st.stack.push(Value::Cards(done));
+            }
+            // The effect's targets as picked: the Fusion Monster, then its
+            // materials (slot 0, see `script_resolve`).
+            // Ask the user for a player (they answer with
+            // `Action::ChoosePlayer`, which resumes here).
+            Op::ChoosePlayer => {
+                if ctx.players_chosen.is_empty() {
+                    self.choosing_player = Some((ctx.me, ctx.card));
+                    st.pc = i.at;
+                    return false;
+                }
+                let p = ctx.players_chosen.remove(0);
+                st.stack.push(Value::Players(vec![p]));
+            }
+            Op::FusionSummon => {
+                let picks = st.targets.iter().find(|(n, _)| *n == 0).map(|(_, c)| c.clone()).unwrap_or_default();
+                self.vm_delegate(vm_op(serde_json::json!({ "op": "fusion_summon" })), picks, ctx, ev);
             }
             Op::Draw => {
                 let count = int(pop()).max(0);

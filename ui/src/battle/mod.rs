@@ -79,6 +79,17 @@ pub struct LogView {
     pub at: Option<(usize, usize)>,
 }
 
+/// Seeds only: a card search for a player's hand (`Then::SeedAdd`).
+#[derive(Debug, Clone, Default)]
+pub struct SeedSearch {
+    pub player: PlayerId,
+    /// What has been typed.
+    pub query: String,
+    /// The set picked in the list beside it (its code): its cards show
+    /// while nothing is typed.
+    pub set: Option<String>,
+}
+
 pub struct Battle {
     pub duel: Duel,
     ai: RuleAgent,
@@ -121,6 +132,11 @@ pub struct Battle {
     preview: Option<(u64, CardId, Option<(i32, i32)>)>,
     /// "Surrender?" is waiting for an answer.
     pub confirm_surrender: bool,
+    /// A seeded duel: the Decks' menus have the testing tools (Add a Card,
+    /// Show Hand).
+    pub seeded: bool,
+    /// Seeds only: the card search open to add a card to a player's hand.
+    pub seed_search: Option<SeedSearch>,
     /// "Discard these cards?" is waiting for an answer (a hand pick that has
     /// all its cards).
     pub confirm_pick: bool,
@@ -192,6 +208,8 @@ impl Battle {
             sigil_panel: false,
             preview: None,
             confirm_surrender: false,
+            seeded: false,
+            seed_search: None,
             confirm_pick: false,
             attacked_from: None,
             chain_mode: None,
@@ -460,10 +478,12 @@ impl Battle {
     /// size.
     fn zone_cards(&self, p: PlayerId) -> (Vec<Option<CardId>>, usize) {
         let pl = &self.duel.players[p];
+        // The Field Zone last.
         let zones = pl
             .monsters
             .iter()
             .chain(pl.spell_traps.iter())
+            .chain(std::iter::once(&pl.field_zone))
             .map(|z| z.as_ref().map(|f| f.card))
             .collect();
         (zones, pl.graveyard.len())
@@ -478,8 +498,10 @@ impl Battle {
         if let Some(i) = (0..now.len()).find(|&i| now[i] == Some(card) && before.0[i] != Some(card)) {
             return Some(if i < MONSTER_ZONES {
                 CardRef::monster(p, i)
-            } else {
+            } else if i < MONSTER_ZONES + duel_core::state::SPELL_TRAP_ZONES {
                 CardRef::spell_trap(p, i - MONSTER_ZONES)
+            } else {
+                CardRef::field_zone(p)
             });
         }
         let pl = &self.duel.players[p];
@@ -569,15 +591,23 @@ impl Battle {
             self.version += 1;
             return;
         }
-        // Your deck: give up (any time until the duel ends).
-        if r == Some(CardRef::new(HUMAN, Location::Deck, 0)) && !self.duel.is_over() {
-            self.menu = Some(Menu {
-                at: CardRef::new(HUMAN, Location::Deck, 0),
-                items: vec![MenuItem {
-                    label: "Surrender".into(),
-                    then: Then::Surrender,
-                }],
-            });
+        // Your deck: give up (any time until the duel ends). In a seeded
+        // duel, either Deck: add a card to that hand, and theirs: show it.
+        let deck = r.filter(|r| r.loc == Location::Deck && !self.duel.is_over());
+        if let Some(d) = deck.filter(|d| d.player == HUMAN || self.seeded) {
+            let p = d.player;
+            let mut items = Vec::new();
+            if p == HUMAN {
+                items.push(MenuItem { label: "Surrender".into(), then: Then::Surrender });
+            }
+            if self.seeded {
+                items.push(MenuItem { label: "Add a Card\u{2026}".into(), then: Then::SeedAdd(p) });
+                if p != HUMAN {
+                    let label = if self.duel.players[p].hand_shown { "Hide Hand" } else { "Show Hand" };
+                    items.push(MenuItem { label: label.into(), then: Then::ToggleHand(p) });
+                }
+            }
+            self.menu = Some(Menu { at: CardRef::new(p, Location::Deck, 0), items });
         } else if let Some(r) = r
             && self.human_to_act()
             && self.duel.prompt().kind == PromptKind::Idle
@@ -651,7 +681,33 @@ impl Battle {
                 self.viewer = Some(pile);
                 self.version += 1;
             }
+            Then::SeedAdd(player) => {
+                self.menu = None;
+                self.seed_search = Some(SeedSearch { player, ..Default::default() });
+                self.version += 1;
+            }
+            Then::ToggleHand(p) => {
+                self.menu = None;
+                self.duel.players[p].hand_shown = !self.duel.players[p].hand_shown;
+                self.version += 1;
+            }
         }
+    }
+
+    /// Seeds only: put `card` in the searching player's hand, drawn from
+    /// their Deck as a draw is (an Extra Deck monster goes to the Extra
+    /// Deck). The search closes.
+    pub fn seed_add(&mut self, card: CardId) {
+        let Some(s) = self.seed_search.take() else { return };
+        let before = self.duel.players.clone();
+        let p = s.player;
+        if self.duel.card(card).is_some_and(|c| c.is_extra_deck()) {
+            self.duel.players[p].extra.push(card);
+        } else {
+            self.duel.players[p].hand.push(card);
+            self.fx.push_events(&[Event::Draw { player: p, card }], &before, &self.duel.players);
+        }
+        self.version += 1;
     }
 
     /// Give up the duel: the opponent wins.

@@ -79,6 +79,9 @@ pub enum Action {
     /// out in, when the effect leaves it to the player (YGOScript
     /// `special_summon` without `position =`: Monster Reborn).
     ChoosePosition { defense: bool },
+    /// Answer a script's `choose_player()`: the chooser's opponent, or
+    /// themself.
+    ChoosePlayer { opponent: bool },
     /// Normal Summon the card at `hand_idx` in face-up Defense Position
     /// (only with a `summon_in_defense` static: Rogue sigil Anime Rule #1),
     /// tributing as `NormalSummon` does.

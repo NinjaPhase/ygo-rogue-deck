@@ -41,6 +41,8 @@ const DRAW: Duration = Duration::from_millis(120);
 const TURN: Duration = Duration::from_millis(350);
 /// The equip mark's flight to its monster.
 const EQUIP_FLY: Duration = Duration::from_millis(500);
+/// The materials' spiral, the burst and the Fusion Monster's reveal.
+pub const FUSION: Duration = Duration::from_millis(2600);
 
 /// How a card is shown big beside the field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +101,10 @@ pub enum CueKind {
     /// The equip mark flying from an Equip Card's zone to its monster,
     /// whose own mark waits until this has played.
     EquipFly { from: CardRef, to: CardRef },
+    /// A Fusion Summon: the materials spiral into the middle and fuse,
+    /// the Fusion Monster is revealed, then fades. `at`: its zone, left
+    /// empty until this has played (as a Special Summon's showcase).
+    Fusion { materials: Vec<CardId>, card: CardId, at: Option<CardRef> },
     /// Only a sound.
     Sound,
 }
@@ -319,6 +325,20 @@ impl Fx {
         out
     }
 
+    /// Players whose Field Spell's activation hasn't played yet: the field
+    /// keeps its old look until it has.
+    pub fn field_pending(&self) -> Vec<PlayerId> {
+        self.active
+            .iter()
+            .map(|(c, _)| c)
+            .chain(self.queue.iter())
+            .filter_map(|c| match c.kind {
+                CueKind::Showcase { glow: Some(r), .. } if r.loc == Location::FieldZone => Some(r.player),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Monsters whose equip mark is still on its way (or waits to be).
     pub fn equip_pending(&self) -> Vec<CardRef> {
         self.active
@@ -346,7 +366,7 @@ impl Fx {
             .map(|(c, _)| c)
             .chain(self.queue.iter())
             .filter_map(|c| match c.kind {
-                CueKind::Showcase { at, .. } => at,
+                CueKind::Showcase { at, .. } | CueKind::Fusion { at, .. } => at,
                 _ => None,
             })
             .collect()
@@ -733,8 +753,29 @@ impl Fx {
                     Some(Sfx::Flip),
                 ),
                 Event::HandRevealed { .. } => continue,
+                // The materials are the cards that went to the GY (or were
+                // banished) since the chain link began, but the Spell.
+                Event::FusionSummon { player, card, zone } => {
+                    let from = events[..i]
+                        .iter()
+                        .rposition(|e| matches!(e, Event::ChainLink { .. } | Event::ChainResolving { .. } | Event::Activate { .. }))
+                        .map_or(0, |k| k + 1);
+                    let spell = activated.map(|(c, _)| c);
+                    let materials: Vec<CardId> = events[from..i]
+                        .iter()
+                        .filter_map(|e| match e {
+                            Event::SentToGrave { card, .. } | Event::Banished { card, .. } if Some(*card) != spell => Some(*card),
+                            _ => None,
+                        })
+                        .collect();
+                    let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| m.card == *card);
+                    Cue::new(
+                        CueKind::Fusion { materials, card: *card, at: landed.map(|_| CardRef::monster(*player, *zone)) },
+                        FUSION,
+                        Some(Sfx::Fusion),
+                    )
+                }
                 Event::SpecialSummon { player, card, zone }
-                | Event::FusionSummon { player, card, zone }
                 | Event::RitualSummon { player, card, zone } => {
                     // Only if it's still there (not gone in the same batch).
                     let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| m.card == *card);

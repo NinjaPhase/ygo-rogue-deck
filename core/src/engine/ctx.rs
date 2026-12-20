@@ -58,6 +58,8 @@ pub(super) struct Ctx {
     /// The positions chosen for the monsters a YGOScript `special_summon`
     /// is summoning, in order (Defense: true).
     pub(super) positions: Vec<bool>,
+    /// Players chosen for a script's `choose_player()`, in order.
+    pub(super) players_chosen: Vec<PlayerId>,
 }
 
 impl Ctx {
@@ -91,6 +93,7 @@ impl Ctx {
             gamble: None,
             faces: Vec::new(),
             positions: Vec::new(),
+            players_chosen: Vec::new(),
         }
     }
 }

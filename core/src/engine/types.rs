@@ -274,6 +274,9 @@ pub enum PromptKind {
     /// player chooses its position (`Action::ChoosePosition`): face-up
     /// Attack or Defense.
     ChoosePosition { card: CardId, monster: CardId },
+    /// A script's `choose_player()` (Mooyan Curry): the player chooses
+    /// themself or their opponent (`Action::ChoosePlayer`).
+    ChoosePlayer { card: CardId },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

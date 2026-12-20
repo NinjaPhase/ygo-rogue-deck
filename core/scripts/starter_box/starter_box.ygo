@@ -1,0 +1,117 @@
+// Starter Box: Theatrical Release (1999): the 13 cards with effects. The
+// other 37 are Normal Monsters and Fusion Monsters: no script.
+
+// Polymerization: its targets are the engine's Fusion choices (a Fusion
+// Monster in the Extra Deck, then its materials from the hand or field).
+
+card polymerization {
+    effect {
+        label: "Fusion Summon 1 Fusion Monster from your Extra Deck, using monsters from your hand or field as Fusion Material.";
+        resolve: [ fusion_summon() ];
+    }
+}
+
+// Field Spells: while face-up, monsters of these Types on the field gain
+// (or lose) ATK/DEF.
+
+card forest {
+    effect {
+        label: "All Insect, Beast, Plant, and Beast-Warrior monsters on the field gain 200 ATK/DEF.";
+        continuous: [ boost(race == INSECT | race == BEAST | race == PLANT | race == BEAST_WARRIOR, 200, 200) ];
+    }
+}
+
+card wasteland {
+    effect {
+        label: "All Dinosaur, Zombie, and Rock monsters on the field gain 200 ATK/DEF.";
+        continuous: [ boost(race == DINOSAUR | race == ZOMBIE | race == ROCK, 200, 200) ];
+    }
+}
+
+card mountain {
+    effect {
+        label: "All Dragon, Winged Beast, and Thunder monsters on the field gain 200 ATK/DEF.";
+        continuous: [ boost(race == DRAGON | race == WINGED | race == THUNDER, 200, 200) ];
+    }
+}
+
+card sogen {
+    effect {
+        label: "All Warrior and Beast-Warrior monsters on the field gain 200 ATK/DEF.";
+        continuous: [ boost(race == WARRIOR | race == BEAST_WARRIOR, 200, 200) ];
+    }
+}
+
+card umi {
+    effect {
+        label: "All Fish, Sea Serpent, Thunder, and Aqua monsters on the field gain 200 ATK/DEF, also all Machine and Pyro monsters on the field lose 200 ATK/DEF.";
+        continuous: [
+            boost(race == FISH | race == SEA_SERPENT | race == THUNDER | race == AQUA, 200, 200),
+            boost(race == MACHINE | race == PYRO, -200, -200)
+        ];
+    }
+}
+
+card yami {
+    effect {
+        label: "All Fiend and Spellcaster monsters on the field gain 200 ATK/DEF, also all Fairy monsters on the field lose 200 ATK/DEF.";
+        continuous: [
+            boost(race == FIEND | race == SPELLCASTER, 200, 200),
+            boost(race == FAIRY, -200, -200)
+        ];
+    }
+}
+
+// Normal Spells.
+
+card raigeki {
+    effect {
+        label: "Destroy all monsters your opponent controls.";
+        resolve: [ destroy(all(monster, $opp.monster_zone)) ];
+    }
+}
+
+card mooyan_curry {
+    effect {
+        label: "Choose 1 player; that player gains 200 LP.";
+        resolve: [ gain_lp(choose_player(), 200) ];
+    }
+}
+
+card hinotama {
+    effect {
+        label: "Inflict 500 damage to your opponent.";
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card remove_trap {
+    effect {
+        label: "Target 1 face-up Trap on the field; destroy that target.";
+        resolve: [
+            target(trap & face_up, 1, $user.spell_trap_zone | $opp.spell_trap_zone, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+// Traps.
+
+card dragon_capture_jar {
+    effect {
+        label: "Change all face-up Dragon monsters on the field to Defense Position, also they cannot change their battle positions.";
+        continuous: [ lock_position(race == DRAGON, defense) ];
+    }
+}
+
+card two_pronged_attack {
+    effect {
+        label: "Target 2 monsters you control and 1 monster your opponent controls; destroy them.";
+        resolve: [
+            target(monster, 2, $user.monster_zone, 1),
+            target(monster, 1, $opp.monster_zone, 2),
+            destroy($target.1),
+            destroy($target.2)
+        ];
+    }
+}

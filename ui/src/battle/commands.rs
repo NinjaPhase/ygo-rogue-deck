@@ -15,6 +15,10 @@ pub enum Then {
     Surrender,
     /// List the cards of a pile (your Extra Deck).
     Check(CardRef),
+    /// Seeds only: search every card for one to add to this player's hand.
+    SeedAdd(PlayerId),
+    /// Seeds only: show (or hide again) this player's hand.
+    ToggleHand(PlayerId),
 }
 
 #[derive(Debug, Clone)]

@@ -98,6 +98,7 @@ fn describe_with(duel: &Duel, a: &Action, labels: &mut Option<HashMap<u32, Strin
         Action::CallCoin { heads } => format!("call {}", if *heads { "heads" } else { "tails" }),
         Action::Retry { again } => if *again { "toss again" } else { "keep the toss" }.into(),
         Action::ChooseToss { face } => format!("choose {face}"),
+        Action::ChoosePlayer { opponent } => (if *opponent { "choose the opponent" } else { "choose themself" }).to_string(),
         Action::ChoosePosition { defense } => format!("summon in {} Position", if *defense { "Defense" } else { "Attack" }),
         Action::Declare { value } => {
             let labels = labels.get_or_insert_with(|| duel.declare_options().into_iter().collect());
@@ -193,6 +194,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
         PromptKind::Pick { .. } if duel.hand_limit_discard().is_some() => "Discard for the hand size limit".to_string(),
         PromptKind::Pick { card } => format!("Pick for {}", name(duel, card)),
         PromptKind::Retry { card } => format!("Retry the toss for {}", name(duel, card)),
+        PromptKind::ChoosePlayer { card } => format!("Choose a player for {}", name(duel, card)),
         PromptKind::ChoosePosition { card, monster } => format!("Choose the position of {} for {}", name(duel, monster), name(duel, card)),
         PromptKind::ChooseToss { card, die } => {
             format!("Choose the {} for {}", if die { "roll" } else { "toss" }, name(duel, card))

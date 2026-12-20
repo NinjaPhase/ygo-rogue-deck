@@ -24,7 +24,16 @@ pub fn disasm(dat: &DatFile, code: u32, idents: &Idents) -> Result<String, Strin
                     (Op::Prop | Op::Min | Op::Max, 0) => op::PROPS.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
                     (Op::Is, 0) => op::TESTS.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
                     (Op::Lasts, 1) | (Op::Continuous, 1) => ["", "$user", "$opp", "$user | $opp"].get(*n as usize).filter(|z| !z.is_empty()).map_or(n.to_string(), |z| z.to_string()),
-                    (Op::Continuous, 0) if *n as u16 == op::continuous::CANNOT_ATTACK => "cannot_attack".into(),
+                    (Op::Continuous, 0) => match *n as u16 {
+                        op::continuous::CANNOT_ATTACK => "cannot_attack".into(),
+                        op::continuous::BOOST => "boost".into(),
+                        op::continuous::LOCK_POSITION => "lock_position".into(),
+                        _ => n.to_string(),
+                    },
+                    (Op::Continuous, 2) => {
+                        let races: Vec<String> = crate::effects::RACES.iter().enumerate().filter(|(b, _)| n >> b & 1 == 1).map(|(_, r)| r.to_string()).collect();
+                        if races.is_empty() { "-".into() } else { races.join("|") }
+                    }
                     (Op::ChangePosition, 0) | (Op::SpecialSummon, 0) => op::position::NAMES.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
                     (Op::Player, 0) => ["", "$user", "$opp", "$user | $opp"].get(*n as usize).filter(|z| !z.is_empty()).map_or(n.to_string(), |z| z.to_string()),
                     (Op::List, 1) => op::LIST_KINDS.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),

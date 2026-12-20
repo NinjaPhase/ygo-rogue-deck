@@ -79,3 +79,4 @@ mod tp_effects;
 mod ygoscript_vol1;
 mod ygoscript_vol2;
 mod ygoscript_vol3;
+mod ygoscript_starter_box;

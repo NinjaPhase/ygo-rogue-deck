@@ -73,6 +73,9 @@ pub struct View<'a> {
     /// inactive (dimmed when it can't be chosen), hovered (raised, outlined)
     /// or selected (kept raised, outlined), with no dashed outlines.
     pub hand_pick: bool,
+    /// While picking from the hand: its pickable cards pulse (an effect's
+    /// targets) rather than light up only when pointed at.
+    pub hand_flash: bool,
     /// The human's monsters that can attack now (or are choosing an attack
     /// target): each shows the attack marker.
     pub attackers: &'a [CardRef],
@@ -113,6 +116,9 @@ pub struct FxView {
     /// Monsters drawn as they were until their turn plays: (zone, defense,
     /// face down).
     pub held: Vec<(CardRef, bool, bool)>,
+    /// Players whose Field Spell is still being activated: their side of
+    /// the field keeps its old look until it has.
+    pub field_pending: Vec<PlayerId>,
     /// Monsters whose equip mark is still flying (or waits to): drawn
     /// without it until it lands.
     pub equip_pending: Vec<CardRef>,
@@ -299,7 +305,10 @@ impl Builder<'_> {
     /// Spell & Trap Zones, dimmed so the zones and cards stay readable. With
     /// one on each side, each covers its owner's half.
     fn field_underlay(&mut self, view: &View) {
-        let arts: Vec<(PlayerId, CardId)> = (0..2).filter_map(|p| view.duel.players[p].field_zone.as_ref().filter(|f| f.position.is_face_up()).map(|f| (p, f.card))).collect();
+        let arts: Vec<(PlayerId, CardId)> = (0..2)
+            .filter(|p| !view.fx.field_pending.contains(p))
+            .filter_map(|p| view.duel.players[p].field_zone.as_ref().filter(|f| f.position.is_face_up()).map(|f| (p, f.card)))
+            .collect();
         // Both players' zones: x from the leftmost to the rightmost zone,
         // y from the opponent's back row to the human's.
         let (x1, x2) = (layout::monster_zone(0, 0).min_x(), layout::monster_zone(0, MONSTER_ZONES - 1).max_x());
@@ -660,6 +669,8 @@ impl Builder<'_> {
                         self.items.push(DrawItem::Fill { corners: quad, rgba: DIM_FILL });
                     } else if can && view.hover == Some(r) {
                         self.outline(quad, SELECTABLE, false);
+                    } else if can && view.hand_flash && !view.selected.contains(&r) {
+                        self.outline(quad, SELECTABLE, true);
                     }
                 } else if can {
                     self.outline(quad, SELECTABLE, true);
@@ -842,6 +853,16 @@ impl Renderer {
                 disc: self.textures.disc,
                 coin: self.textures.coin,
                 die: self.textures.die,
+                fusion: match &hud.effect {
+                    Some(HudEffect::Fusion { materials, card, .. }) => {
+                        let mut mats = [None; 3];
+                        for (slot, &m) in mats.iter_mut().zip(materials) {
+                            *slot = Some(self.textures.full(m, &mut self.gpu));
+                        }
+                        Some((mats, self.textures.full(*card, &mut self.gpu)))
+                    }
+                    _ => None,
+                },
             };
             items.extend(hud::build(hud, w as f32 / s, h as f32 / s, s, &mut self.font, showcase, &tex));
         }
@@ -1014,6 +1035,7 @@ mod tests {
             selectable: &[],
             selected: &[],
             hand_pick: false,
+            hand_flash: false,
             attackers: &[],
             pad_focus: None,
             target_pulse: None,

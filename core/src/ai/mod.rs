@@ -358,6 +358,15 @@ impl RuleAgent {
             }
             return a;
         }
+        // A script's `choose_player()` (Mooyan Curry's LP): itself.
+        if let PromptKind::ChoosePlayer { .. } = duel.prompt().kind {
+            let a = Action::ChoosePlayer { opponent: false };
+            if let Some(t) = trace {
+                t.path = "choose_player".into();
+                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
+            }
+            return a;
+        }
         // A monster a script Special Summons: Defense when it defends
         // better than it attacks.
         if let PromptKind::ChoosePosition { monster, .. } = duel.prompt().kind {
@@ -841,7 +850,9 @@ fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
             _ => false,
         };
         // A scripted effect says what it does in its header's categories.
-        let scripted = eff.script.map(|sr| {
+        // Kinds the categories don't name (a Field Spell, Polymerization)
+        // read the shell's own operations, as JSON effects do.
+        let scripted = eff.script.and_then(|sr| {
             use crate::script::op::category as cat;
             let bit = match kind {
                 EffectKind::Equip => cat::EQUIP,
@@ -856,7 +867,7 @@ fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
                 EffectKind::Position => cat::POSITION,
                 _ => 0,
             };
-            sr.category & bit != 0
+            (bit != 0).then_some(sr.category & bit != 0)
         });
         let ok = match kind {
             _ if scripted.is_some() => scripted == Some(true),

@@ -467,6 +467,7 @@ impl AppView {
         }
         self.reward = None;
         let mut battle = Battle::new(duel, events, ai, opponent_name);
+        battle.seeded = self.seeded;
         battle.sigils = self.sigil_badges(&battle.duel);
         battle.opponent_portrait = self.run_portrait();
         self.set_character(&mut battle);

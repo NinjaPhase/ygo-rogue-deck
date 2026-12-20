@@ -1,0 +1,152 @@
+{
+  "name": "Starter Box effect cards",
+  "desc": "Turn 3, your Main Phase 1. Polymerization: Flame Swordsman from Flame Manipulator (hand) + Masaki (field), or Charubin the Fire Knight from Monster Egg (hand) + Hinotama Soul (field). Forest, Umi and Mountain: Field Spells (Basic Insect, Root Water and their Blue-Eyes gain 200; Umi weakens your Hinotama Soul). Raigeki destroys their monsters; Mooyan Curry gains 200 LP; Hinotama burns 500; Remove Trap destroys their face-up Dragon Capture Jar (which holds their Blue-Eyes in Defense Position). Your Set Two-Pronged Attack: 2 of yours and 1 of theirs.",
+  "seed": 2029,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Polymerization",
+        "Flame Manipulator",
+        "Monster Egg",
+        "Raigeki",
+        "Mooyan Curry",
+        "Hinotama",
+        "Remove Trap",
+        "Forest",
+        "Umi",
+        "Mountain"
+      ],
+      "monsters": [
+        {
+          "card": "Masaki the Legendary Swordsman",
+          "pos": "atk"
+        },
+        {
+          "card": "Hinotama Soul",
+          "pos": "atk"
+        },
+        {
+          "card": "Basic Insect",
+          "pos": "atk"
+        },
+        {
+          "card": "Root Water",
+          "pos": "atk"
+        }
+      ],
+      "spell_traps": [
+        "Two-Pronged Attack"
+      ],
+      "grave": [],
+      "deck": [
+        "Blue-Eyes White Dragon",
+        "Shadow Specter",
+        "Skull Servant",
+        "Mountain Warrior",
+        "Trial of Nightmare",
+        "The 13th Grave",
+        "Mystery Hand",
+        "Necrolancer the Time-lord",
+        "Dark King of the Abyss",
+        "Dark Prisoner",
+        "Monsturtle",
+        "Masked Clown",
+        "Fiend Reflection #2",
+        "Key Mace",
+        "Turtle Tiger",
+        "Aqua Madoor",
+        "Two-Mouth Darkruler",
+        "Madjinn Gunn",
+        "Dissolverock",
+        "Lunar Queen Elzaim",
+        "Ancient Tree of Enlightenment",
+        "Green Phantom King",
+        "Ray & Temperature",
+        "Mystical Sheep #2",
+        "Serpent Marauder",
+        "Change Slime",
+        "Wasteland",
+        "Sogen",
+        "Yami"
+      ],
+      "extra": [
+        "Flame Swordsman",
+        "Charubin the Fire Knight",
+        "Darkfire Dragon",
+        "Fusionist",
+        "Flame Ghost"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Sogen",
+        "Wasteland"
+      ],
+      "monsters": [
+        {
+          "card": "Blue-Eyes White Dragon",
+          "pos": "def"
+        },
+        {
+          "card": "Skull Servant",
+          "pos": "atk"
+        },
+        {
+          "card": "Mystery Hand",
+          "pos": "atk"
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Dragon Capture Jar",
+          "up": true
+        }
+      ],
+      "grave": [],
+      "deck": [
+        "Shadow Specter",
+        "Mountain Warrior",
+        "Basic Insect",
+        "Trial of Nightmare",
+        "The 13th Grave",
+        "Flame Manipulator",
+        "Necrolancer the Time-lord",
+        "Monster Egg",
+        "Dark King of the Abyss",
+        "Dark Prisoner",
+        "Monsturtle",
+        "Masked Clown",
+        "Fiend Reflection #2",
+        "Key Mace",
+        "Turtle Tiger",
+        "Hinotama Soul",
+        "Aqua Madoor",
+        "Two-Mouth Darkruler",
+        "Madjinn Gunn",
+        "Dissolverock",
+        "Root Water",
+        "Lunar Queen Elzaim",
+        "Ancient Tree of Enlightenment",
+        "Green Phantom King",
+        "Ray & Temperature",
+        "Mystical Sheep #2",
+        "Serpent Marauder",
+        "Change Slime",
+        "Masaki the Legendary Swordsman",
+        "Forest"
+      ],
+      "extra": [
+        "Flame Swordsman",
+        "Charubin the Fire Knight",
+        "Darkfire Dragon",
+        "Fusionist",
+        "Flame Ghost"
+      ]
+    }
+  }
+}

@@ -19,7 +19,9 @@ impl Duel {
         if !self.conditions_hold(eff, me, Some(source), trigger_card) || !self.has_effect(eff, me, source, trigger_card) {
             return Vec::new();
         }
-        if eff.script.is_some() {
+        // A scripted Polymerization's targets are the Fusion choices below.
+        let fusion = eff.operation.iter().any(|o| matches!(o, Operation::FusionSummon { .. }));
+        if eff.script.is_some() && !fusion {
             return self.script_target_options(eff, me, source, trigger_card);
         }
         if let Some(Operation::FusionSummon { tribute: true, fusion, .. }) =
