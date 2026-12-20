@@ -917,6 +917,7 @@ impl Renderer {
                     _ => None,
                 },
             };
+            let _b = duel_core::prof::span("scene.hud_build");
             items.extend(hud::build(hud, w as f32 / s, h as f32 / s, s, &mut self.font, showcase, &tex));
         }
         {

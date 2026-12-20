@@ -106,26 +106,33 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
             });
             // An ordered pick: its number, 1 the first clicked.
             let nth = order.iter().position(|&o| o == r).map(|k| k + 1);
+            // A lit plate leaning as the UI's tags and counts do, with a
+            // dark rim so it reads over any art, and a lit frame round the
+            // card.
             let number = nth.map(|k| {
                 div()
                     .absolute()
                     .top(px(-10.0))
-                    .left(px(-10.0))
-                    .size(px(38.0))
+                    .left(px(-14.0))
+                    .h(px(30.0))
+                    .min_w(px(48.0))
+                    .px(px(14.0))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_full()
-                    .bg(theme::cy())
-                    .border_2()
-                    .border_color(theme::ca(theme::BG, 1.0))
-                    .shadow(cy::halo(theme::cy().opacity(0.7), 10.0))
-                    .font_family(theme::DISPLAY)
-                    .font_weight(FontWeight::BLACK)
-                    .text_size(px(20.0))
-                    .text_color(theme::ca(0x001418, 1.0))
-                    .child(format!("{k}"))
+                    .child(cy::slant(9.0, cy::Paint { edge: theme::ca(theme::BG, 1.0).into(), body: theme::cy().into() }))
+                    .child(
+                        div()
+                            .relative()
+                            .font_family(theme::DISPLAY)
+                            .font_weight(FontWeight::BLACK)
+                            .text_size(px(19.0))
+                            .line_height(px(30.0))
+                            .text_color(theme::c(theme::ON_LIT))
+                            .child(format!("{k}")),
+                    )
             });
+            let frame = nth.map(|_| div().absolute().inset_0().border_2().border_color(theme::cy()).shadow(cy::halo(theme::cy().opacity(0.45), 12.0)));
             let el = div()
                 .id(("pick-cell", i))
                 .relative()
@@ -133,6 +140,7 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
                 .cursor_pointer()
                 .children(path.map(|p| card_detail::card_image(p, card_w)))
                 .when(ordered && nth.is_none() && order.len() == needed, |d| d.opacity(0.55))
+                .children(frame)
                 .children(count_badge)
                 .children(place)
                 .children(number);

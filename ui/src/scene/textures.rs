@@ -42,7 +42,7 @@ pub struct Textures {
     /// Full-size faces being drawn off the main thread (see
     /// [`Textures::want_full`]): asked for, and where they arrive.
     full_asked: std::collections::HashSet<CardId>,
-    full_done: (std::sync::mpsc::Sender<(CardId, Option<RgbaImage>)>, std::sync::mpsc::Receiver<(CardId, Option<RgbaImage>)>),
+    full_done: (std::sync::mpsc::Sender<(CardId, Option<(RgbaImage, Vec<RgbaImage>)>)>, std::sync::mpsc::Receiver<(CardId, Option<(RgbaImage, Vec<RgbaImage>)>)>),
     /// Pictures loaded by path (a sigil's icon on its face), `None` if missing.
     files: HashMap<PathBuf, Option<TexId>>,
     img_dir: PathBuf,
@@ -338,15 +338,22 @@ impl Textures {
         }
         let (dir, tx) = (self.img_dir.clone(), self.full_done.0.clone());
         std::thread::spawn(move || {
-            let _ = tx.send((id, crate::faces::render(&dir, id, None, crate::faces::SCREEN_W)));
+            // The face and its smaller levels: the main thread only copies
+            // them to the GPU.
+            let face = crate::faces::render(&dir, id, None, crate::faces::SCREEN_W).map(|img| {
+                let mips = super::gpu::mip_chain(&img);
+                (img, mips)
+            });
+            let _ = tx.send((id, face));
         });
     }
 
     /// Upload the full-size faces drawn since the last call.
     pub fn take_full(&mut self, gpu: &mut Gpu) {
-        while let Ok((id, img)) = self.full_done.1.try_recv() {
-            let t = match img {
-                Some(img) => gpu.upload(&img, Filter::Smooth),
+        while let Ok((id, face)) = self.full_done.1.try_recv() {
+            let _s = duel_core::prof::span("scene.upload_face");
+            let t = match face {
+                Some((img, mips)) => gpu.upload_mipped(&img, &mips),
                 None => self.unknown,
             };
             self.full.entry(id).or_insert(t);

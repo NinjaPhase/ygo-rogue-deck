@@ -440,6 +440,15 @@ impl Gpu {
         TexId(self.textures.len() as u32 - 1)
     }
 
+    /// Upload a smooth texture whose smaller levels were made already
+    /// (by [`mip_chain`], off the main thread: making them is the slow
+    /// part of an upload).
+    pub fn upload_mipped(&mut self, img: &RgbaImage, mips: &[RgbaImage]) -> TexId {
+        let t = self.make_levels(img, mips, Filter::Smooth);
+        self.textures.push(t);
+        TexId(self.textures.len() as u32 - 1)
+    }
+
     /// Replace texture `id`'s image (e.g. a glyph atlas that grew).
     pub fn replace(&mut self, id: TexId, img: &RgbaImage, filter: Filter) {
         let t = self.make_texture(img, filter);
@@ -447,11 +456,17 @@ impl Gpu {
     }
 
     fn make_texture(&self, img: &RgbaImage, filter: Filter) -> GpuTexture {
-        let (w, h) = img.dimensions();
-        let levels = match filter {
-            Filter::Smooth => 32 - w.max(h).max(1).leading_zeros(),
-            Filter::Crisp | Filter::Wrap => 1,
+        let mips = match filter {
+            Filter::Smooth => mip_chain(img),
+            Filter::Crisp | Filter::Wrap => Vec::new(),
         };
+        self.make_levels(img, &mips, filter)
+    }
+
+    /// A texture of `img` and its smaller levels `mips` (none: one level).
+    fn make_levels(&self, img: &RgbaImage, mips: &[RgbaImage], filter: Filter) -> GpuTexture {
+        let (w, h) = img.dimensions();
+        let levels = 1 + mips.len() as u32;
         let size = wgpu::Extent3d {
             width: w,
             height: h,
@@ -469,8 +484,8 @@ impl Gpu {
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
-        let mut level_img = std::borrow::Cow::Borrowed(img);
-        for level in 0..levels {
+        for (level, level_img) in std::iter::once(img).chain(mips).enumerate() {
+            let level = level as u32;
             let (lw, lh) = level_img.dimensions();
             self.queue.write_texture(
                 wgpu::TexelCopyTextureInfo {
@@ -491,10 +506,6 @@ impl Gpu {
                     depth_or_array_layers: 1,
                 },
             );
-            if level + 1 < levels {
-                let next = image::imageops::resize(&*level_img, (lw / 2).max(1), (lh / 2).max(1), FilterType::Triangle);
-                level_img = std::borrow::Cow::Owned(next);
-            }
         }
         let view = texture.create_view(&Default::default());
         let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -734,4 +745,20 @@ mod tests {
             Batch { tex: white, blend: Blend::Normal, verts: 15..18 },
         ]);
     }
+}
+
+/// The smaller levels of a smooth texture of `img`, each half the one
+/// before, down to 1 pixel (the full set a [`Filter::Smooth`] texture
+/// samples). Slow for a big picture: make them off the main thread and
+/// upload with [`Gpu::upload_mipped`].
+pub fn mip_chain(img: &RgbaImage) -> Vec<RgbaImage> {
+    let (w, h) = img.dimensions();
+    let levels = 32 - w.max(h).max(1).leading_zeros();
+    let mut out: Vec<RgbaImage> = Vec::new();
+    for _ in 1..levels {
+        let prev = out.last().unwrap_or(img);
+        let (lw, lh) = prev.dimensions();
+        out.push(image::imageops::resize(prev, (lw / 2).max(1), (lh / 2).max(1), FilterType::Triangle));
+    }
+    out
 }
