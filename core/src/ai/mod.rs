@@ -602,6 +602,14 @@ fn cond_why(duel: &Duel, me: PlayerId, c: Cond, a: &Action) -> String {
 /// What to pick: the strongest card when the pick is good for us (a
 /// summon), the weakest otherwise (a discard).
 fn pick(duel: &Duel, legal: &[Action]) -> Action {
+    // A Ritual Summon's Tributes: the least valuable that still finish,
+    // then Done.
+    if duel.pick_ritual().is_some() {
+        if legal.contains(&Action::Pass) {
+            return Action::Pass;
+        }
+        return legal.iter().min_by_key(|a| value_of(duel, a)).cloned().unwrap_or_else(|| fallback(legal));
+    }
     let good = duel.pick_prompt().is_some_and(|(_, good)| good);
     // Cards in the opponent's hidden hand are picked blind (The
     // Inexperienced Spy): the first.

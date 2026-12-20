@@ -45,7 +45,8 @@ pub(super) fn pick_modal(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
     let n = cards.len();
     // "Discard these cards?" -> "Discard these 2 cards?".
     let question = if n > 1 { title.replace("these cards", &format!("these {n} cards")) } else { title.replace("these cards", "this card") };
-    let good = title.starts_with("Choose");
+    // The answer: the title's verb (Choose, Discard, Tribute).
+    let verb = title.split(' ').next().unwrap_or("Choose").to_string();
     let strip = Strip::of(ask, head.as_ref(), split_head("", &question));
     let preview = cards.into_iter().map(|id| {
         let path = ask.card_path(Some(id));
@@ -66,7 +67,7 @@ pub(super) fn pick_modal(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
             b.cancel();
         }
     });
-    let yes = ask::button(ask, "pick-yes", if good { "Choose" } else { "Discard" }, true, Some(PadButton::A), Some(190.0), |t| t.layer(2).primary(), cx, |this, _, _| {
+    let yes = ask::button(ask, "pick-yes", &verb, true, Some(PadButton::A), Some(190.0), |t| t.layer(2).primary(), cx, |this, _, _| {
         if let Some(b) = this.battle_mut() {
             b.finish();
         }
@@ -135,7 +136,15 @@ fn selection_banner(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
     let mut buttons = Vec::new();
     if b.done_in_bar() {
         let good = b.duel.pick_prompt().is_some_and(|(_, good)| good);
-        let label = if hand_pick && !good { "Discard" } else if hand_pick { "Choose" } else { "Done" };
+        let label = if b.duel.pick_ritual().is_some() {
+            "Tribute"
+        } else if hand_pick && !good {
+            "Discard"
+        } else if hand_pick {
+            "Choose"
+        } else {
+            "Done"
+        };
         buttons.push(ask::button(ask, "done-sel", label, true, None, Some(150.0), |t| t, cx, |this, _, _| {
             if let Some(b) = this.battle_mut() {
                 b.done();

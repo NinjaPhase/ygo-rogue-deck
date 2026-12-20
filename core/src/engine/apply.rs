@@ -101,6 +101,12 @@ impl Duel {
                 if let Some((_, ctx)) = self.vm_suspended.as_mut() {
                     ctx.picked.push(card);
                 }
+                // A Ritual Summon's Tributes: more till Done (`Pass`).
+                if p.ritual.is_some() {
+                    p.picked.push(card);
+                    self.picking = Some(p);
+                    return;
+                }
                 // More to pick: ask again.
                 p.options.retain(|&r| r != card);
                 p.min = p.min.saturating_sub(1);

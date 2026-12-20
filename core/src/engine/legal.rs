@@ -10,6 +10,15 @@ impl Duel {
         if self.is_over() {
             return Vec::new();
         }
+        if let Some(p) = &self.picking
+            && p.ritual.is_some()
+        {
+            let mut out: Vec<Action> = self.pick_allowed(&p.picked).into_iter().map(|card| Action::Pick { card }).collect();
+            if self.pick_complete(&p.picked) {
+                out.push(Action::Pass);
+            }
+            return out;
+        }
         if let Some(p) = &self.picking {
             let mut out: Vec<Action> = p.options.iter().map(|&card| Action::Pick { card }).collect();
             // "Up to": enough is picked, the player may stop.

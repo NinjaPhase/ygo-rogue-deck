@@ -157,6 +157,11 @@ pub(super) struct Picking {
     /// The order of the picks matters (Big Eye: the first goes on top):
     /// the UI numbers them and waits for Done.
     pub(super) ordered: bool,
+    /// A Ritual Summon's Tributes (Black Luster Ritual): the Level their
+    /// Levels must make. The player picks any of `options` that still
+    /// leave a way to finish (none more than needed) and stops with
+    /// `Pass` once the Levels are made; `picked` holds the picks.
+    pub(super) ritual: Option<i32>,
 }
 
 /// A card destroyed instead of its controller's Trap Cards when the chain

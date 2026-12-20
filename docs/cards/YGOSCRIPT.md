@@ -229,12 +229,16 @@ card fissure {
   Forbidden One): checked whenever anything happens; when it holds for a
   card in a player's hand, that player wins the Duel.
 - `ritual_summon(monster)` (a Ritual Spell: Black Luster Ritual): it can
-  be activated while that monster is in the hand and the player has
-  monsters in the hand or on the field whose Levels make its Level. As it
-  resolves, the player picks them one at a time (only ones that still
-  leave a way to finish: Levels that make the Level or more, none more
-  than needed), they are Tributed, and the monster is Ritual Summoned
-  properly in Attack Position. The Ritual Monster has
+  be activated while that monster is in the hand, the player has
+  monsters in the hand or on the field whose Levels make its Level, and
+  a Monster Zone is free. As it resolves, the player picks the Tributes
+  together, taking picks back as they like (only cards that still leave
+  a way to finish are offered: Levels that make the Level or more, none
+  more than needed); once the Levels are made they confirm ("Tribute
+  these cards?"). They are Tributed, and the monster is Ritual Summoned
+  properly in Attack Position. In the engine it is one pick (`Pick`
+  each, then `Pass` for Done; `Duel::pick_allowed` and `pick_complete`
+  say what the picks so far allow). The Ritual Monster has
   `summon_condition: special_only(by = black_luster_ritual);`.
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`

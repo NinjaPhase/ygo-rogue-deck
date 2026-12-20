@@ -889,15 +889,19 @@ impl Duel {
             .collect()
     }
 
-    /// Whether `picked` (among `cands`) can grow into a Ritual Summon's
-    /// Tributes for Level `level`: their Levels make `level` or more, and
-    /// none is more than needed (without any one, they would be short).
-    pub(super) fn ritual_completes(&self, cands: &[CardRef], picked: &[CardRef], level: i32) -> bool {
+    /// Whether `set` is a Ritual Summon's Tributes for Level `level`: their
+    /// Levels make `level` or more, and none is more than needed (without
+    /// any one, they would be short).
+    pub(super) fn ritual_fine(&self, set: &[CardRef], level: i32) -> bool {
         let lv = |r: &CardRef| self.level_of(*r) as i32;
-        let fine = |set: &[CardRef]| {
-            let total: i32 = set.iter().map(lv).sum();
-            total >= level && set.iter().all(|r| total - lv(r) < level)
-        };
+        let total: i32 = set.iter().map(lv).sum();
+        !set.is_empty() && total >= level && set.iter().all(|r| total - lv(r) < level)
+    }
+
+    /// Whether `picked` (among `cands`) can grow into a Ritual Summon's
+    /// Tributes for Level `level` (see [`Duel::ritual_fine`]).
+    pub(super) fn ritual_completes(&self, cands: &[CardRef], picked: &[CardRef], level: i32) -> bool {
+        let fine = |set: &[CardRef]| self.ritual_fine(set, level);
         let rest: Vec<CardRef> = cands.iter().copied().filter(|r| !picked.contains(r)).collect();
         // Few enough monsters to try every way.
         let n = rest.len().min(16);
@@ -1020,6 +1024,7 @@ impl Duel {
                         hand_limit: false,
                         picked: Vec::new(),
                         ordered: false,
+                        ritual: None,
                     });
                     st.stack.push(Value::Cards(cands));
                     st.stack.push(Value::Int(count as i32));
@@ -1149,41 +1154,29 @@ impl Duel {
                     return true;
                 };
                 let cands = self.ritual_tributes(me, monster);
-                let picked: Vec<CardRef> = ctx.picked.iter().copied().filter(|r| cands.contains(r)).collect();
-                let total: i32 = picked.iter().map(|&r| self.level_of(r) as i32).sum();
-                if total < level {
-                    // The ones that still leave a way to finish.
-                    let options: Vec<CardRef> = cands
-                        .iter()
-                        .copied()
-                        .filter(|r| !picked.contains(r))
-                        .filter(|&r| {
-                            let mut with = picked.clone();
-                            with.push(r);
-                            self.ritual_completes(&cands, &with, level)
-                        })
-                        .collect();
-                    if !options.is_empty() {
-                        let name = self.card(code).map(|c| c.name.clone()).unwrap_or_default();
-                        self.picking = Some(Picking {
-                            player: me,
-                            card: ctx.card,
-                            prompt: format!("Choose a monster to Tribute for \"{name}\" (Levels {total} of {level})"),
-                            good: true,
-                            min: 1,
-                            max: 1,
-                            options,
-                            hand_limit: false,
-                            picked: Vec::new(),
-                            ordered: false,
-                        });
-                        st.stack.push(Value::Int(code as i32));
-                        st.pc = i.at;
-                        return false;
-                    }
+                // The player picks the Tributes, all of them, then Done.
+                if !ctx.pick_done {
+                    let name = self.card(code).map(|c| c.name.clone()).unwrap_or_default();
+                    self.picking = Some(Picking {
+                        player: me,
+                        card: ctx.card,
+                        prompt: format!("Choose monsters to Tribute for \"{name}\" (Levels {level} or more)"),
+                        good: false,
+                        min: 1,
+                        max: cands.len(),
+                        options: cands,
+                        hand_limit: false,
+                        picked: Vec::new(),
+                        ordered: false,
+                        ritual: Some(level),
+                    });
+                    st.stack.push(Value::Int(code as i32));
+                    st.pc = i.at;
+                    return false;
                 }
-                ctx.picked.clear();
-                if total < level {
+                ctx.pick_done = false;
+                let picked: Vec<CardRef> = std::mem::take(&mut ctx.picked).into_iter().filter(|r| cands.contains(r)).collect();
+                if !self.ritual_fine(&picked, level) {
                     st.stack.push(Value::Cards(Vec::new()));
                     return true;
                 }
@@ -1446,6 +1439,7 @@ impl Duel {
                         hand_limit: false,
                         picked: Vec::new(),
                         ordered: true,
+                        ritual: None,
                     });
                     st.stack.push(Value::Players(ps));
                     st.stack.push(Value::Int(n as i32));

@@ -192,6 +192,19 @@ fn a_ritual_spell_needs_its_monster_and_the_levels() {
     assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { .. } | Action::SetMonster { .. })));
 }
 
+fn picks(d: &Duel) -> Vec<CardRef> {
+    let mut out: Vec<CardRef> = d
+        .legal_actions()
+        .into_iter()
+        .filter_map(|a| match a {
+            Action::Pick { card } => Some(card),
+            _ => None,
+        })
+        .collect();
+    out.sort_by_key(|r| (r.loc == Location::Hand, r.idx));
+    out
+}
+
 #[test]
 fn black_luster_ritual_tributes_from_hand_and_field() {
     let mut d = duel(&[BLACK_LUSTER_RITUAL, BLACK_LUSTER_SOLDIER, FERAL_IMP]);
@@ -199,15 +212,23 @@ fn black_luster_ritual_tributes_from_hand_and_field() {
     place(&mut d, 0, 1, SILVER_FANG);
     d.apply(Action::Activate { source: hand_ref(&d, 0, BLACK_LUSTER_RITUAL), targets: vec![] }).unwrap();
     pass_windows(&mut d);
+    assert_eq!(d.pick_ritual(), Some(8));
     // Celtic Guardian + Feral Imp make 8 (4 + 4). Silver Fang (3) is in
     // no way to make 8: with both of them, it would be more than needed.
     let imp = hand_ref(&d, 0, FERAL_IMP);
-    let mut first = d.pick_options();
-    first.sort_by_key(|r| (r.loc == Location::Hand, r.idx));
-    assert_eq!(first, vec![CardRef::monster(0, 0), imp]);
+    assert_eq!(picks(&d), vec![CardRef::monster(0, 0), imp]);
+    assert!(!d.legal_actions().contains(&Action::Pass), "not done yet");
+    // The UI's picks, before they are sent: taking one back is just not
+    // sending it.
+    assert_eq!(d.pick_allowed(&[CardRef::monster(0, 0)]), vec![imp]);
+    assert!(d.pick_complete(&[CardRef::monster(0, 0), imp]));
+    assert!(!d.pick_complete(&[CardRef::monster(0, 0)]));
     d.apply(Action::Pick { card: CardRef::monster(0, 0) }).unwrap();
-    assert_eq!(d.pick_options(), vec![imp]);
     d.apply(Action::Pick { card: imp }).unwrap();
+    // The Levels are made: it waits for Done.
+    assert!(picks(&d).is_empty());
+    assert_eq!(d.legal_actions(), vec![Action::Pass]);
+    d.apply(Action::Pass).unwrap();
     pass_windows(&mut d);
     let at = (0..5).find(|&z| monster(&d, 0, z) == Some(BLACK_LUSTER_SOLDIER)).expect("summoned");
     assert!(d.players[0].monsters[at].as_ref().unwrap().proper, "properly");
@@ -219,21 +240,33 @@ fn black_luster_ritual_tributes_from_hand_and_field() {
 #[test]
 fn a_ritual_takes_no_more_tributes_than_needed() {
     // Blue-Eyes (Level 8) alone makes 8: Celtic Guardian with it would be
-    // more than needed, and alone it is short. Blue-Eyes is the only pick.
+    // more than needed, and alone it is short. Blue-Eyes is the only pick,
+    // and still waits for Done.
     let mut d = duel(&[BLACK_LUSTER_RITUAL, BLACK_LUSTER_SOLDIER]);
     place(&mut d, 0, 0, CELTIC_GUARDIAN);
     place(&mut d, 0, 1, BLUE_EYES);
     d.apply(Action::Activate { source: hand_ref(&d, 0, BLACK_LUSTER_RITUAL), targets: vec![] }).unwrap();
     pass_windows(&mut d);
-    // One choice: it may be taken for the player.
-    if matches!(d.prompt().kind, PromptKind::Pick { .. }) {
-        assert_eq!(d.pick_options(), vec![CardRef::monster(0, 1)]);
-        d.apply(Action::Pick { card: CardRef::monster(0, 1) }).unwrap();
-    }
+    assert_eq!(picks(&d), vec![CardRef::monster(0, 1)]);
+    assert!(!d.pick_complete(&[CardRef::monster(0, 0), CardRef::monster(0, 1)]));
+    d.apply(Action::Pick { card: CardRef::monster(0, 1) }).unwrap();
+    assert!(matches!(d.prompt().kind, PromptKind::Pick { .. }));
+    d.apply(Action::Pass).unwrap();
     pass_windows(&mut d);
     assert_eq!(monster(&d, 0, 0), Some(CELTIC_GUARDIAN));
     assert!(d.players[0].graveyard.contains(&BLUE_EYES));
     assert!((0..5).any(|z| monster(&d, 0, z) == Some(BLACK_LUSTER_SOLDIER)));
+}
+
+#[test]
+fn a_ritual_spell_cant_be_used_with_the_monster_zones_full() {
+    let mut d = duel(&[BLACK_LUSTER_RITUAL, BLACK_LUSTER_SOLDIER]);
+    for z in 0..5 {
+        place(&mut d, 0, z, CELTIC_GUARDIAN);
+    }
+    assert!(options_at(&d, hand_ref(&d, 0, BLACK_LUSTER_RITUAL)).is_empty());
+    d.players[0].monsters[4] = None;
+    assert_eq!(options_at(&d, hand_ref(&d, 0, BLACK_LUSTER_RITUAL)), vec![Vec::<CardRef>::new()]);
 }
 
 #[test]

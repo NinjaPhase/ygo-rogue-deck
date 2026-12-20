@@ -418,6 +418,42 @@ impl Duel {
         self.picking.as_ref().map(|p| p.options.clone()).unwrap_or_default()
     }
 
+    /// A Ritual Summon's Tributes being picked: the Level their Levels must
+    /// make.
+    pub fn pick_ritual(&self) -> Option<i32> {
+        self.picking.as_ref().and_then(|p| p.ritual)
+    }
+
+    /// The cards that may be picked after `picked` (the UI's picks, before
+    /// they are sent): for a Ritual Summon, only those that still leave a
+    /// way to finish; otherwise every option not picked.
+    pub fn pick_allowed(&self, picked: &[CardRef]) -> Vec<CardRef> {
+        let Some(p) = &self.picking else { return Vec::new() };
+        let rest = p.options.iter().copied().filter(|r| !picked.contains(r));
+        match p.ritual {
+            Some(level) => rest
+                .filter(|&r| {
+                    let mut with = picked.to_vec();
+                    with.push(r);
+                    self.ritual_completes(&p.options, &with, level)
+                })
+                .collect(),
+            None => rest.collect(),
+        }
+    }
+
+    /// Whether `picked` would do (Done may be pressed): a Ritual Summon's
+    /// Levels made with none more than needed, else the pick's minimum.
+    pub fn pick_complete(&self, picked: &[CardRef]) -> bool {
+        match &self.picking {
+            Some(p) => match p.ritual {
+                Some(level) => self.ritual_fine(picked, level),
+                None => picked.len() >= p.min,
+            },
+            None => false,
+        }
+    }
+
     /// What the pick asks, and whether the cards picked are the picker's
     /// own (good for them).
     pub fn pick_prompt(&self) -> Option<(&str, bool)> {

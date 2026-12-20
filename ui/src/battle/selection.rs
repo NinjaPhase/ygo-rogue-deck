@@ -157,6 +157,13 @@ impl Battle {
         // Every card the effect offers, those picked already included (to
         // pick them back).
         if let SelKind::HandPick { .. } | SelKind::FieldPick { .. } = sel.kind {
+            // A Ritual Summon's Tributes: those that still leave a way to
+            // finish, and the ones picked (to take back).
+            if self.duel.pick_ritual().is_some() {
+                let mut out = sel.picked.clone();
+                out.extend(self.duel.pick_allowed(&sel.picked));
+                return out;
+            }
             return self.duel.pick_options();
         }
         let op = opponent(HUMAN);
@@ -296,8 +303,9 @@ impl Battle {
                 } else if sel.picked.len() < max {
                     sel.picked.push(r);
                 }
-                // All the cards: sure about them?
-                self.confirm_pick = sel.picked.len() == max;
+                // All the cards (a Ritual Summon's Levels made): sure
+                // about them?
+                self.confirm_pick = if self.duel.pick_ritual().is_some() { self.duel.pick_complete(&sel.picked) } else { sel.picked.len() == max };
                 self.selection = Some(sel);
             }
             SelKind::FieldPick { max, .. } => {
@@ -305,6 +313,13 @@ impl Battle {
                     sel.picked.remove(i);
                 } else if sel.picked.len() < max {
                     sel.picked.push(r);
+                }
+                // A Ritual Summon's Tributes, once their Levels are made:
+                // sure about them?
+                if self.duel.pick_ritual().is_some() {
+                    self.confirm_pick = self.duel.pick_complete(&sel.picked);
+                    self.selection = Some(sel);
+                    return;
                 }
                 // "Up to" some number waits for Done.
                 let done = sel.picked.len() == max && matches!(sel.kind, SelKind::FieldPick { min, .. } if min == max);
@@ -447,11 +462,12 @@ impl Battle {
                 let source = hand_source();
                 let name = source.map(|id| self.card_name(id)).unwrap_or_default();
                 let good = self.duel.pick_prompt().is_some_and(|(_, good)| good);
+                let ritual = self.duel.pick_ritual().is_some();
                 Some(PromptHead {
                     source,
-                    what: if good { "From your hand" } else { "Discard" },
+                    what: if ritual { "Ritual Summon" } else if good { "From your hand" } else { "Discard" },
                     head: super::split_head(&name, &sel.title),
-                    count: Some((sel.picked.len(), *max)),
+                    count: Some(self.pick_count(sel, *max)),
                     rule: None,
                 })
             }
@@ -460,9 +476,9 @@ impl Battle {
                 let name = source.map(|id| self.card_name(id)).unwrap_or_default();
                 Some(PromptHead {
                     source,
-                    what: "Effect",
+                    what: if self.duel.pick_ritual().is_some() { "Ritual Summon" } else { "Effect" },
                     head: super::split_head(&name, &sel.title),
-                    count: Some((sel.picked.len(), *max)),
+                    count: Some(self.pick_count(sel, *max)),
                     rule: None,
                 })
             }
@@ -517,7 +533,8 @@ impl Battle {
     pub fn selection_title(&self) -> String {
         let Some(sel) = &self.selection else { return String::new() };
         if let SelKind::HandPick { max, .. } = sel.kind {
-            return format!("{} ({}/{max})", sel.title, sel.picked.len());
+            let (n, of) = self.pick_count(sel, max);
+            return format!("{} ({n}/{of})", sel.title);
         }
         if sel.kind != SelKind::Target {
             return sel.title.clone();
@@ -557,7 +574,7 @@ impl Battle {
     pub fn can_finish(&self) -> bool {
         let Some(sel) = &self.selection else { return false };
         match sel.kind {
-            SelKind::HandPick { min, .. } | SelKind::FieldPick { min, .. } => sel.picked.len() >= min,
+            SelKind::HandPick { .. } | SelKind::FieldPick { .. } => self.duel.pick_complete(&sel.picked),
             SelKind::Target if sel.review.is_some() => true,
             SelKind::Target => {
                 let p = self.progress(sel);
@@ -619,9 +636,25 @@ impl Battle {
         self.can_finish() && !fixed
     }
 
-    /// Done was pressed: a hand pick asks first.
+    /// A pick's count for its head: the cards picked of the most, or for a
+    /// Ritual Summon's Tributes, their Levels of the Level to make.
+    fn pick_count(&self, sel: &Selection, max: usize) -> (usize, usize) {
+        match self.duel.pick_ritual() {
+            Some(level) => (sel.picked.iter().map(|&r| self.duel.level_of(r) as usize).sum(), level.max(0) as usize),
+            None => (sel.picked.len(), max),
+        }
+    }
+
+    /// The pick asks "... these cards?" before it is sent: a hand pick, or
+    /// a Ritual Summon's Tributes.
+    fn confirms(&self, sel: &Selection) -> bool {
+        matches!(sel.kind, SelKind::HandPick { .. }) || matches!(sel.kind, SelKind::FieldPick { .. }) && self.duel.pick_ritual().is_some()
+    }
+
+    /// Done was pressed: a hand pick (or a Ritual Summon's Tributes) asks
+    /// first.
     pub fn done(&mut self) {
-        if self.selection.as_ref().is_some_and(|s| matches!(s.kind, SelKind::HandPick { .. })) {
+        if self.selection.as_ref().is_some_and(|s| self.confirms(s)) {
             if self.can_finish() {
                 self.confirm_pick = true;
                 self.version += 1;
@@ -634,9 +667,15 @@ impl Battle {
     /// The question over a hand pick's cards, once asked: its title and the
     /// cards picked (to preview).
     pub fn pick_confirm(&self) -> Option<(String, Vec<CardId>)> {
-        let sel = self.selection.as_ref().filter(|s| self.confirm_pick && matches!(s.kind, SelKind::HandPick { .. }))?;
+        let sel = self.selection.as_ref().filter(|s| self.confirm_pick && self.confirms(s))?;
         let good = self.duel.pick_prompt().is_some_and(|(_, good)| good);
-        let title = if good { "Choose these cards?" } else { "Discard these cards?" };
+        let title = if self.duel.pick_ritual().is_some() {
+            "Tribute these cards?"
+        } else if good {
+            "Choose these cards?"
+        } else {
+            "Discard these cards?"
+        };
         Some((title.into(), sel.picked.iter().filter_map(|&r| self.duel.card_at(r)).collect()))
     }
 
@@ -743,9 +782,10 @@ impl Battle {
             }
             self.apply(Action::Pick { card: r });
         }
-        // Short of the most the effect takes: it is still asking, and this
-        // is enough ("up to").
-        if picked.len() < max && self.duel.pick_progress().is_some() && self.legal().contains(&Action::Pass) {
+        // Short of the most the effect takes, or a Ritual Summon's Levels
+        // made: it is still asking, and this is enough ("up to").
+        let _ = max;
+        if self.duel.pick_progress().is_some() && self.legal().contains(&Action::Pass) {
             self.apply(Action::Pass);
         }
     }

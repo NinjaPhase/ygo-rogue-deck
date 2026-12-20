@@ -151,6 +151,7 @@ impl Duel {
             hand_limit: true,
             picked: Vec::new(),
             ordered: false,
+            ritual: None,
         });
         true
     }
