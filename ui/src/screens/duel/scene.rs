@@ -41,8 +41,9 @@ impl AppView {
             return None;
         }
         let Screen::Battle(b) = &mut self.screen else { return None };
-        // Choosing an equip's (or other effect's) target: they pulse.
-        let targeting = b.selection.as_ref().is_some_and(|s| matches!(s.kind, SelKind::Target | SelKind::FieldPick { .. }));
+        // Choosing an equip's (or other effect's) target, or the card to
+        // activate ("Activate the effect of a card?" Yes): they pulse.
+        let targeting = b.selection.as_ref().is_some_and(|s| matches!(s.kind, SelKind::Target | SelKind::FieldPick { .. } | SelKind::Activation));
         let pulse = if targeting {
             Some(self.pulse_start.get_or_insert_with(Instant::now).elapsed().as_secs_f32())
         } else {

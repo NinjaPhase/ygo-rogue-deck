@@ -214,7 +214,7 @@ impl Battle {
     /// (an effect's targets, Polymerization's materials), rather than
     /// light up only when pointed at (a discard).
     pub fn hand_flashing(&self) -> bool {
-        self.selection.as_ref().is_some_and(|s| s.kind == SelKind::Target)
+        self.selection.as_ref().is_some_and(|s| matches!(s.kind, SelKind::Target | SelKind::Activation))
     }
 
     pub fn hand_picking(&self) -> bool {
