@@ -1,0 +1,417 @@
+# Implementing cards: a step-by-step guide
+
+How to make a card's effect work in the game. Every effect is
+**YGOScript**: `.ygo` source, compiled to bytecode and run by the
+engine's VM. The language reference is `docs/cards/YGOSCRIPT.md`. This
+guide is the workflow, written so an AI agent can follow it end to end.
+The worked examples are OCG Vol.1–Vol.4 and Starter Box
+(`core/scripts/**`).
+
+---
+
+## 0. Ground rules
+
+- **Real cards only.** Never invent cards, misprints or randomised cards.
+  Custom sigil Tokens are the only exception.
+- **Labels are PSCT** (Problem-Solving Card Text), as printed, with "LP"
+  and never "Life Points". Cards never reprinted with PSCT keep their
+  database text (Vol.4's Electric Lizard, Steel Scorpion).
+- **Card stats come from `cards.db`.** A script holds only the effect.
+  ATK, Type, Level and text are never copied into it.
+- **Follow the decisions log.** The language's design calls (D1, D2, …)
+  are in `.claude/ideas/ygoscript/DECISIONS.md` (gitignored, in the main
+  checkout). Read it before inventing syntax. Every new call you make gets
+  appended there as the next `D<n>`, marked "Claude's call, for review".
+- **Work in a worktree** (see `CLAUDE.md`). If the worktree has a
+  `.keeptree` file, commit there and do not merge into `main`.
+- **Run the test suite once, at the end.** Don't run it mid-task.
+  `cargo test --workspace --no-fail-fast`.
+- **Never run `cargo fmt`.** The repo isn't rustfmt-formatted.
+
+### Yugipedia constraints
+
+Yugipedia (`yugipedia.com`) is the reference for set lists, rulings and
+PSCT, but **it refuses automated fetches (HTTP 403)**. Don't retry it, and
+don't try other URLs on the same site. Use these instead:
+
+| Need | Source |
+|---|---|
+| A set's card list, numbers, rarities | `assets/data/cards/cards.db`: `set_cards` joined with `cards` (below) |
+| Stats, Type, Attribute, old card text | `cards.db` `cards` table |
+| Current English text (PSCT) | `https://db.ygoprodeck.com/api/v7/cardinfo.php?name=A|B|C`, its `desc` field (one request takes several names, joined with `|`) |
+| Rulings you're unsure of | Ask the user, or say in your summary that you guessed |
+
+A card number missing from `set_cards` (Vol.4 has no `VOL4-030`) is a gap
+in the data import. Report it; don't make the card up.
+
+---
+
+## 1. List the set's cards
+
+```sh
+python -c "
+import sqlite3; c = sqlite3.connect('assets/data/cards/cards.db')
+for r in c.execute('''select s.number, c.id, c.name, c.kind, c.subtypes, c.race,
+        c.level, c.atk, c.def, c.unimplemented, c.text
+    from set_cards s join cards c on c.id = s.card_id
+    where s.set_code = 'VOL4' order by s.number'''):
+    print(r)"
+```
+
+- `unimplemented = 1` marks a card that needs a script and has none:
+  anything but a Normal Monster or a Token. A Fusion Monster needs one for
+  its materials.
+- Normal Monsters need nothing.
+- The `effects` column holds old JSON. It isn't read any more, but it can
+  hint at what an effect does.
+
+Sort the cards that need scripts into three groups:
+
+1. **Expressible now.** Every function and field they need is in
+   `YGOSCRIPT.md` ("Functions so far").
+2. **Need something new.** A function, event, field or engine rule. See
+   the addendum (section A).
+3. **Fusion Monsters.** They only need `materials:`.
+
+## 2. Get each card's text
+
+Fetch the PSCT text for every effect card (see the Yugipedia constraints
+above). Note where the punctuation falls:
+
+- **`:`** ends the activation condition. What comes before it goes in
+  `condition:`.
+- **`;`** ends the cost. Before it goes in `cost:`, after it in
+  `resolve:`.
+- **"Target"** means a `target(...)`. Targets are picked as the effect
+  activates and checked again when it resolves.
+- **"You can"** means `optional: true;`, which needs a `prompt:`. This
+  only applies to trigger effects. Ignition effects are chosen from a
+  menu.
+- **"FLIP:"** means `when(flipped(this))`.
+- **No `:` in old text** (it reads like a continuous effect): decide
+  whether it starts a chain, and log the decision.
+
+## 3. Write the script
+
+One file per set: `core/scripts/<set>/<set>.ygo`, for example
+`core/scripts/vol4/vol4.ygo`. Start with a header comment saying how many
+cards have effects, then group the cards by kind. Card names are
+snake_case versions of the database name (`harpie_lady_sisters`,
+`man_eater_bug`). The compiler looks each name up in `cards.db`, and an
+unknown or ambiguous name is a compile error.
+
+### Patterns to copy
+
+```
+// A Normal Spell (no condition: the card's activation)
+card pot_of_greed {
+    effect {
+        label: "Draw 2 cards.";
+        resolve: [ draw($user, 2) ];
+    }
+}
+
+// An Equip Spell: the pick always shows (select = true)
+card dark_energy {
+    effect {
+        label: "Equip only to a Fiend monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == FIEND, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+// A FLIP effect
+card magician_of_faith {
+    effect {
+        label: "FLIP: Target 1 Spell in your GY; add that target to your hand.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(spell, 1, $user.graveyard, 1, select = true),
+            add_to_hand($target.1)
+        ];
+    }
+}
+
+// A Trap that answers a summon, with a condition on the summoned card
+card trap_hole {
+    effect {
+        label: "When your opponent Normal or Flip Summons 1 monster with 1000 or more ATK: Target that monster; destroy that target.";
+        condition: [ when(summoned($opp, NORMAL | FLIP)), $event.card.atk >= 1000 ];
+        resolve: [ target($event.card, 1), destroy($target.1) ];
+    }
+}
+
+// A card that stays on the field with a lasting effect
+card swords_of_revealing_light {
+    effect {
+        label: "...";
+        lasts: end_phases(3, $opp);
+        resolve: [ flip(all(face_down, $opp.monster_zone)) ];
+        continuous: [ cannot_attack($opp) ];
+    }
+}
+
+// A summon condition, and a Fusion Monster
+card harpie_lady_sisters { summon_condition: special_only(by = elegant_egotist); }
+card flame_swordsman { materials: [flame_manipulator, masaki_the_legendary_swordsman]; }
+```
+
+### Checklist for each card
+
+- [ ] The label is the exact text, with `\"` around quoted card names.
+- [ ] Zones belong to a player: `$user.graveyard`, and both sides as
+  `$user.monster_zone | $opp.monster_zone`. There is no `$both`.
+- [ ] Filters use `&` for and, `|` for or, `!` for not.
+- [ ] Use `select = true` when the player should see the pick even with
+  only one choice (Equips, De-Spell, picks from a GY).
+- [ ] Use `up_to = true` only on the effect's last `target`.
+- [ ] Card names are compared with `name == harpie_lady`.
+- [ ] A Spell or Trap never targets itself. A monster can.
+- [ ] `lists:` names the cards the effect mentions and what it does with
+  them.
+
+## 4. Compile
+
+```sh
+cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards
+cargo run -p duel_core --example ygoc -- --disasm <card_name>   # inspect
+```
+
+This rewrites `assets/data/cards/cards.dat` and `cards.idx`, and updates
+`cards.db`'s `unimplemented` column. Commit all three; a test fails if
+`cards.dat` doesn't match the sources. Check the set is now clean:
+
+```sh
+python -c "import sqlite3; c=sqlite3.connect('assets/data/cards/cards.db');
+print(list(c.execute(\"select c.name from set_cards s join cards c on c.id=s.card_id where s.set_code='VOL4' and c.unimplemented=1\")))"
+```
+
+It should print `[]`. Compile errors give the file, line and column.
+
+## 5. Test
+
+Add `core/tests/it/ygoscript_<set>.rs` and a `mod` line for it in
+`core/tests/it/main.rs`. Copy the helpers from `ygoscript_vol4.rs`:
+`duel(hand)`, `place(...)`, `options(...)`, `activate(...)`,
+`pass_windows`, `next_turn`, and `attacked(...)` for battle effects.
+Write one test per card or mechanic that checks:
+
+- the card loads (`db.get(id).effects.len()`, its trigger);
+- it can't be activated when it shouldn't be (`options(...)` is empty);
+- the exact target lists offered;
+- the state after it resolves (zones, ATK, LP, hand);
+- for battle or turn effects, the turn they take effect on.
+
+## 6. Make seeds
+
+Seeds open the game straight into a duel. The format is in
+`docs/SEEDS.md`. Make two per set, in `seeds/`:
+
+- **`<set>_effects.json`**: Turn 3, your Main Phase 1. Every effect card
+  is in your hand or on the field, with what each one needs: targets,
+  GY contents, and opponent monsters to attack it. The `desc` says what
+  to try. Leave free zones for Special Summons.
+- **`<set>_duel.json`**: Turn 1, 40 of the set's Main Deck cards per
+  side, shuffled with a fixed seed, and its Fusion Monsters in each
+  Extra Deck.
+
+Generate them with a short Python script and check every name against
+`cards.db`. To launch one (close any game window first, since a running
+game locks `duel_ui.exe`):
+
+```sh
+cargo run -p duel_ui --features seed -- seed seeds/<set>_effects.json
+```
+
+## 7. Document and finish
+
+1. Update `docs/cards/YGOSCRIPT.md`: the list of scripted sets, any new
+   function under "Functions so far", and anything not done yet under
+   "Not yet".
+2. Append your calls to `DECISIONS.md` as a new "Milestone" section.
+3. Run the test suite once. Fix what fails. If a test breaks only because
+   newly implemented cards changed what it samples, fix the test and say
+   so in your summary.
+4. Commit with a message like `YGOScript: OCG Vol.N (new things...); its
+   seeds and tests`. Don't add Claude attribution trailers.
+
+---
+
+# Addendum A: adding new effects or functionality
+
+When a card needs something YGOScript doesn't have yet. Pick the
+smallest addition that reads like the card's text (D8: name it after what
+the card does). One instruction per action (D31).
+
+## A1. Where each part lives
+
+| Layer | File | What to add |
+|---|---|---|
+| Instruction set | `core/src/script/op.rs` | An opcode in `ops!` (operands: `Smart`, `Code`, `Int32`, `Str`, `Addr`), constants (`event::*`, `category::*`, `PROPS`, `TESTS`, flags) |
+| AST | `core/src/script/ast.rs` | A field on `CardDef` or `EffectDef` (only for new *fields*) |
+| Parser | `core/src/script/parser.rs` | The new field's parsing in `card()` or `effect()` |
+| Compiler | `core/src/script/compile.rs` | The function in `Cx::call` (arity, types, emit op), named args at the top of `call`, `categories()` for the AI, `requirements()` (what must exist for it to be activatable, D18), events in `trigger()`, header ops in `compile_card` |
+| Loader | `core/src/script/load.rs` | Header ops into `EffectScript` or `CardScript` (`read_card`), and into the engine's `EffectDecl` (`shells`) |
+| Engine shell | `core/src/effects.rs` | `EffectDecl` fields, `Trigger` variants, `Continuous` kinds |
+| VM | `core/src/engine/script.rs` | List the op among the actions in `vm_step`; handle it in `script_plan` (how many stack values it pops while planning, with no side effects); carry it out in `vm_action` |
+| Rules | `core/src/engine/*.rs` | `legal.rs` (what can be done), `chain.rs` (activating, resolving), `battle.rs`, `turn.rs` (phases, End Phase counts), `stats.rs` (ATK/DEF), `marks.rs` (badges), `apply.rs` (todo queue) |
+| Field state | `core/src/state.rs` | `FieldCard` fields. They're serialised in saves, so add `#[serde(default)]` |
+
+### The VM contract
+
+- **Values on the stack:** `Int`, `Set` (multi-valued properties like
+  race), `Cards(Vec<CardRef>)`, `Zones`, `Players`.
+- **An action pops its operands in reverse order** and pushes its result.
+  It pushes `Cards` if the compiler's type says so. A `Ty::Unit` action
+  pushes nothing.
+- **`vm_action` returns `false` to wait for the player** (a pick, a
+  position, a player choice). Set the matching `Duel` field
+  (`picking`, `choosing_position`, `choosing_player`), push the
+  operands back, and set `st.pc = i.at` so it runs again once answered.
+  The answer arrives in `Ctx`.
+- **Always re-check cards at resolution.** A `CardRef` is a place, not a
+  card. Compare `card_at(r)` with the id you expect (see
+  `ctx.trigger_card` in `chain.rs`).
+- **Emit an `Event`** for everything visible. Reuse an existing variant
+  when one fits (`AddedToHand`, `Placed`, `Equip`, `Destroyed`...).
+
+### Bytecode compatibility
+
+Changing an opcode's operands changes every card's bytes. That's fine:
+`ygoc` recompiles everything. Recompile and commit `cards.dat`,
+`cards.idx` and `cards.db` together.
+
+## A2. How the duel flows
+
+`Duel::apply(action)` → `apply_action` → `settle` → `advance`, which
+pops `todo` until a player must decide. Things that happen while
+resolving go to `spawned` and are pushed to the *front* of `todo`
+(`flush_spawned`), so they come before what was already waiting.
+
+```
+Idle (turn player acts)
+  │ Activate ─► activate(): a Spell from the hand goes to its zone
+  │             (a monster's `from: hand` effect stays in the hand);
+  │             a Link goes on the chain; the opponent gets a Chain window
+  ▼
+Window(responder) ── Pass ──► other player's window ── Pass ──► resolve_chain()
+                                                                    │ last link first
+                                                                    ▼
+                                              script_resolve → script_run (VM)
+                                              after_resolving: Normal Spell → GY,
+                                              Equip / lasting card stays
+Triggers: spawn_trigger() → Todo::Effect → `choosing` (prompt ChooseTargets)
+          → start_pending() → a chain link (several triggers build one chain)
+```
+
+**Windows** open after summons (`SummonDone`), attack declarations,
+damage calculation, phase changes, and each link. A window is only shown
+to a player who has something to activate, unless they turned on full
+chain.
+
+**Battle**, in `battle.rs`:
+
+1. `attack_on`: the Attack window, then `DamageStart`.
+2. `start_damage_step`: a replay if the opponent's monsters changed;
+   otherwise a face-down target is flipped face-up (`Event::Flip`), and
+   the DamageCalc windows open.
+3. `calculate_damage`: battle damage. Monsters destroyed by battle **stay
+   on the field**. FLIP effects (of a target flipped by the attack) and
+   `attacked` effects are spawned.
+4. `Todo::DamageEnd`: the destroyed monsters go to the GY, **after**
+   those effects have resolved. That gives the order flip → activate →
+   resolve → GY. Never destroy by battle inside damage calculation:
+   triggers would then start from the GY, and the UI would show the card
+   vanish before its effect.
+
+**Turns**, in `turn.rs`: `start_turn` resets per-turn flags. Entering the
+End Phase runs `count_end_phase`, which handles `lasts:` cards and
+`destroy_at` dooms. Count from the turn *after* the effect, as "your
+opponent's 2nd turn after this" means.
+
+## A3. Activation-order considerations
+
+- **Targets are chosen on activation**: the activation block runs as a
+  *plan* (`script_plan`) to list every legal target set
+  (`script_target_options`). **Selects happen on resolution**:
+  `select(...)`, or `special_summon(filter, count, zones)`. The engine
+  asks only when there's a real choice (D16).
+- **Costs are paid on activation**. They aren't paid while planning, so
+  `script_plan` must pop a cost's operands without doing anything.
+- **Requirements (D18):** an effect isn't offered when its resolution
+  can't do anything. Destroy/send/select sources go into `requirements()`.
+  A Special Summon needs a free Monster Zone; a card from the hand needs a
+  free Spell & Trap Zone.
+- **Conditions** (anything in `condition:` besides `when(...)`) are
+  checked on activation (`script_conditions_hold`). They aren't
+  re-checked on resolution yet.
+- **Several triggers at once** form one chain (`building`), and the
+  opponent answers only after the last link is on.
+- **Mandatory triggers with nothing to choose** activate by themselves
+  (the UI applies the only action). Optional ones need `optional: true`
+  and a `prompt:`.
+- **Hand indices shift** when a card leaves the hand. `activate()`
+  adjusts targets for a Spell leaving the hand. Code that finds a card in
+  the hand later should look it up by id.
+
+## A4. A new trigger (event)
+
+1. Add `op::event::NEW`. In `compile.rs` `trigger()`, accept
+   `when(new(...))` and emit `Op::Trigger`.
+2. Add `Trigger::New` in `effects.rs`, and map the event to it in
+   `load.rs` `shells`.
+3. Call `self.spawn_trigger(where_the_card_is, card, Trigger::New,
+   Some(event_card))` where the event happens in the engine. That place
+   decides timing (e.g. after damage calculation). Pass the card that
+   caused it as the trigger card. Scripts read it as `$event.card`, and
+   it's cleared if that card has moved.
+4. If it's a response window rather than a trigger (like Trap Hole's
+   `OpponentSummon`), wire it into `legal.rs` `activations`/`usable_effect`
+   instead.
+
+## A5. UI considerations (`ui/`)
+
+- **Events become animations** in `ui/src/fx.rs` `push_events`. Each
+  `Event` maps to a `Cue`: a flight (`ToGrave`, `Draw` with
+  `from: Some(ghost)` for any card flying into the hand), a `Showcase`
+  (activate, summon, reveal), a turn, LP, or just a sound. A new event, or
+  an old one from a new place, needs a cue there. Otherwise cards pop in
+  or out with no motion. Cues read `before`/`after` player states. A card
+  that leaves and moves in the same batch has no field state to animate,
+  which is why engine order matters (A2).
+- **The duel log**: add a line for each new `Event` in
+  `ui/src/battle/log.rs`.
+- **Badges**: a turn countdown goes in `Marks` (`engine/marks.rs`:
+  `timer` for lasting cards, `doom` for doomed monsters). The HUD draws
+  and ticks them.
+- **Picks**: `Choice.select = true` (from `target(..., select = true)`
+  or `Duel::choices`) makes the UI show the pick even with one option.
+  Polymerization's picks always show. `PromptKind::Pick` shows a `select`
+  at resolution. `ChoosePosition` and `ChoosePlayer` have their own
+  modals.
+- **The UI waits for animations** (`fx.busy()`) before opening the
+  human's next prompt, so animations play before the modal.
+- **The seed card adder** (`ui/src/screens/duel/seed_search.rs`) hides
+  unimplemented cards, and sets with any unimplemented card. A newly
+  scripted set appears there once its last card is done.
+
+## A6. The AI
+
+`core/src/ai/`: the rules in `assets/data/ai/basic.json` pick among
+effects by `category` (`op::category::*`, set in `compile.rs`
+`categories()`). Give a new action a category if the AI should treat it
+like an existing kind of effect, or add one and map it in
+`ai/mod.rs` (`EffectKind` → `cat::`). Effects with no category are still
+legal; the AI just doesn't seek them out.
+
+## A7. Before you finish
+
+- [ ] `ygoc` compiles cleanly and the set has no unimplemented cards
+- [ ] Tests cover the new mechanic's edges (can't activate, timing, wrong
+  side)
+- [ ] `YGOSCRIPT.md` and `DECISIONS.md` updated
+- [ ] UI cue and log line for any new event
+- [ ] Seeds in `seeds/` with a `desc` that says what to try
+- [ ] Full suite run once, green; committed in the worktree

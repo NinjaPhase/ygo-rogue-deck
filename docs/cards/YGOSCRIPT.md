@@ -14,6 +14,9 @@ Theatrical Release are scripted (`core/scripts/vol1/vol1.ygo`,
 `seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol4` or
 `starter_box`.
 
+How to script a new set, step by step (and how to add what the language
+lacks): `docs/cards/IMPLEMENTING_CARDS.md`.
+
 ## Where things are
 
 | | |
