@@ -115,6 +115,7 @@ impl Duel {
     /// The lasting effects of every face-up card on the field: (its
     /// controller, where it is, the effect).
     pub(super) fn continuous(&self) -> Vec<(PlayerId, CardRef, Continuous)> {
+        let _s = crate::prof::span("duel.continuous");
         let mut out = Vec::new();
         for p in 0..2 {
             let pl = &self.players[p];

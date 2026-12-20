@@ -609,6 +609,7 @@ impl Duel {
     /// Every target list a scripted effect can be activated with (as
     /// `target_options`); empty when it can't be.
     pub(super) fn script_target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
+        let _s = crate::prof::span("duel.target_options");
         let Some(id) = self.card_at(source) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, id) else { return Vec::new() };
         let e = &s.effects[i];
@@ -871,6 +872,7 @@ impl Duel {
                         options,
                         hand_limit: false,
                         picked: Vec::new(),
+                        ordered: false,
                     });
                     st.stack.push(Value::Cards(cands));
                     st.stack.push(Value::Int(count as i32));
@@ -1183,20 +1185,21 @@ impl Duel {
                 }
                 // The last card of a Deck is its top.
                 let top: Vec<CardRef> = (0..k).map(|j| CardRef::new(p, Location::Deck, len - 1 - j)).collect();
-                if ctx.picked.len() < k - 1 {
-                    // One at a time, so each pick asks for its place.
+                if ctx.picked.len() < k {
+                    // All of them, in order: the first picked goes on top.
                     let options: Vec<CardRef> = top.iter().copied().filter(|r| !ctx.picked.contains(r)).collect();
-                    let nth = ctx.picked.len() + 1;
+                    let left = k - ctx.picked.len();
                     self.picking = Some(Picking {
                         player: p,
                         card: ctx.card,
-                        prompt: format!("Order the top {k} cards of your Deck: choose the card to place {}", ordinal_from_top(nth)),
+                        prompt: format!("Order the top {k} cards of your Deck (1 goes on top)"),
                         good: true,
-                        min: 1,
-                        max: 1,
+                        min: left,
+                        max: left,
                         options,
                         hand_limit: false,
                         picked: Vec::new(),
+                        ordered: true,
                     });
                     st.stack.push(Value::Players(ps));
                     st.stack.push(Value::Int(n as i32));
@@ -1263,12 +1266,3 @@ impl Duel {
     }
 }
 
-/// "on top", "2nd from the top", ...
-fn ordinal_from_top(n: usize) -> String {
-    match n {
-        1 => "on top".into(),
-        2 => "2nd from the top".into(),
-        3 => "3rd from the top".into(),
-        n => format!("{n}th from the top"),
-    }
-}

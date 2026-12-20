@@ -147,6 +147,7 @@ impl Duel {
             max: excess,
             hand_limit: true,
             picked: Vec::new(),
+            ordered: false,
         });
         true
     }

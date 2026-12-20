@@ -48,6 +48,8 @@ fn main() {
             std::process::exit(control::main(&args[1..]));
         }
     }
+    // `YGO_PROFILE=1`: the profiler overlay on from the start (F3).
+    widgets::profiler::from_env();
     // `duel_ui seed <file>`: straight into a seeded duel (see `seed`).
     #[cfg(feature = "seed")]
     {

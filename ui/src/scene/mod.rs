@@ -110,6 +110,9 @@ pub struct FxView {
     /// Per player, drawn cards still on their way out of the Deck, as
     /// `(card, nth)`: left out of the hand until they start flying.
     pub draw_pending: [Vec<(CardId, usize)>; 2],
+    /// Per player, discarded cards still drawn in the hand till their
+    /// discard plays, as `(card, hand index before, nth)`.
+    pub hand_held: [Vec<(CardId, usize, usize)>; 2],
     /// Monster zones whose Special Summon is still being shown: left empty
     /// until it has played (it lands after).
     pub summon_pending: Vec<CardRef>,
@@ -628,7 +631,7 @@ impl Builder<'_> {
         for p in [1 - HUMAN, HUMAN] {
             let hand = &duel.players[p].hand;
             let mut copies: Vec<(CardId, usize)> = Vec::new();
-            let keyed: Vec<(usize, CardId, usize)> = hand
+            let mut keyed: Vec<(usize, CardId, usize)> = hand
                 .iter()
                 .enumerate()
                 .map(|(i, &id)| {
@@ -647,8 +650,22 @@ impl Builder<'_> {
                 // Drawn cards wait in the Deck until their flight starts.
                 .filter(|&(_, id, nth)| !view.fx.draw_pending[p].contains(&(id, nth)))
                 .collect();
+            // Discards not yet played stay in their places (index
+            // `usize::MAX`: not a card of the hand now).
+            let mut held = view.fx.hand_held[p].clone();
+            held.sort_by_key(|&(_, i, _)| i);
+            for &(id, i, nth) in &held {
+                keyed.insert(i.min(keyed.len()), (usize::MAX, id, nth));
+            }
             let shown = keyed.len();
             for (slot, &(i, id, nth)) in keyed.iter().enumerate() {
+                if i == usize::MAX {
+                    let hidden = p != HUMAN && !duel.hand_revealed(p);
+                    let target = layout::hand_placement(p, slot, shown, hidden, false);
+                    let back = if p == HUMAN { t.cover } else { t.cover_opponent };
+                    self.card(AnimKey::Hand(p, id, nth), target, t.card(id), back);
+                    continue;
+                }
                 let r = CardRef::hand(p, i);
                 let picking = view.hand_pick && p == HUMAN;
                 let lifted = if picking { view.selected } else { &[] };
@@ -698,6 +715,17 @@ fn start_play(anim: &mut Animator, play: &Play, now: Instant) {
         _ => play.to,
     };
     anim.start_from(AnimKey::Field(to, play.card), from, PLAY, now);
+}
+
+/// Start a monster's flight from the zone it was in (where it was last
+/// drawn) to the zone `to` (Change of Heart).
+fn start_fly(anim: &mut Animator, from: &crate::fx::Ghost, to: CardRef, now: Instant) {
+    let start = anim
+        .current(AnimKey::Field(from.at, from.card), now)
+        .or_else(|| zone_rect(from.at).map(|rect| layout::field_placement(from.at.player, rect, from.defense, from.face_down, 0.0)));
+    if let Some(start) = start {
+        anim.start_from(AnimKey::Field(to, from.card), start, PLAY, now);
+    }
 }
 
 /// Where a drawn card leaves from: the top of its owner's Deck pile, face
@@ -797,6 +825,16 @@ impl Renderer {
         start_play(&mut self.animator, play, now);
     }
 
+    /// Fly a monster from one zone to another (Change of Heart).
+    pub fn fly(&mut self, from: &crate::fx::Ghost, to: CardRef) {
+        self.fly_at(from, to, Instant::now());
+    }
+
+    /// [`Renderer::fly`] starting at `now` (a scenario's clock).
+    pub fn fly_at(&mut self, from: &crate::fx::Ghost, to: CardRef, now: Instant) {
+        start_fly(&mut self.animator, from, to, now);
+    }
+
     /// Fly a card that was just drawn from its owner's Deck into the hand.
     pub fn draw_card(&mut self, d: &crate::fx::Drawn) {
         self.draw_card_at(d, Instant::now());
@@ -839,7 +877,10 @@ impl Renderer {
                 self.textures.full(f.card, &mut self.gpu);
             }
         }
-        let mut items = build(&self.textures, &mut self.animator, &cam, view, now);
+        let mut items = {
+            let _s = duel_core::prof::span("scene.build");
+            build(&self.textures, &mut self.animator, &cam, view, now)
+        };
         if let Some(hud) = &view.hud {
             let showcase = match &hud.effect {
                 // A sigil's or curse's face: its icon, if it has one.
@@ -866,7 +907,10 @@ impl Renderer {
             items.extend(hud::build(hud, w as f32 / s, h as f32 / s, s, &mut self.font, showcase, &tex));
         }
         self.font.sync(&mut self.gpu, &mut items);
-        let canvas = self.gpu.draw(&cam, &items)?;
+        let canvas = {
+            let _s = duel_core::prof::span("scene.gpu_draw");
+            self.gpu.draw(&cam, &items)?
+        };
         Ok((canvas, self.animator.busy(now)))
     }
 

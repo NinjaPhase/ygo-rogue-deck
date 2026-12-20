@@ -6,6 +6,7 @@ use super::*;
 impl Duel {
     /// Apply one of [`Duel::legal_actions`]: the events it caused.
     pub fn apply(&mut self, action: Action) -> Result<Vec<Event>, DuelError> {
+        let _s = crate::prof::span("duel.apply");
         if self.is_over() {
             return Err(DuelError::DuelOver);
         }

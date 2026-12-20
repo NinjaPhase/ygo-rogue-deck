@@ -390,6 +390,12 @@ impl Duel {
         self.picking.as_ref().map(|p| (p.prompt.as_str(), p.good))
     }
 
+    /// The pick's order matters (Big Eye's Deck order: the first picked
+    /// goes on top).
+    pub fn pick_ordered(&self) -> bool {
+        self.picking.as_ref().is_some_and(|p| p.ordered)
+    }
+
     /// How many cards the pick still takes.
     pub fn pick_progress(&self) -> Option<PickProgress> {
         self.picking.as_ref().map(|p| PickProgress { min: p.min, max: p.max })

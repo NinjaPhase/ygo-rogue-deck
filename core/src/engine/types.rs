@@ -148,6 +148,9 @@ pub(super) struct Picking {
     /// together once the last is (so the hand's indices hold till then).
     pub(super) hand_limit: bool,
     pub(super) picked: Vec<CardRef>,
+    /// The order of the picks matters (Big Eye: the first goes on top):
+    /// the UI numbers them and waits for Done.
+    pub(super) ordered: bool,
 }
 
 /// A card destroyed instead of its controller's Trap Cards when the chain

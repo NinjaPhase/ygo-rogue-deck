@@ -533,6 +533,9 @@ fn a_long_pick_from_two_places_has_tabs() {
         places: vec![Location::Deck, Location::Extra],
         tab: None,
         can_pass: false,
+        ordered: false,
+        order: Vec::new(),
+        needed: 1,
     };
     assert!(g.tabs());
     assert_eq!(g.tab_list(), vec![(None, 15), (Some(Location::Deck), 12), (Some(Location::Extra), 3)]);

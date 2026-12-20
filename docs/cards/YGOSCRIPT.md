@@ -153,7 +153,9 @@ card fissure {
   yours, this card is destroyed in their place (the Set ones are shown);
   it stays on the field till the chain is resolved.
 - `reorder_deck_top($user, 5)` (Big Eye): the player orders the top 5
-  (fewer if the Deck has fewer).
+  (fewer if the Deck has fewer) in one pick: clicking numbers the cards 1
+  (the top), 2, 3..., clicking one again takes it back (those after it
+  move down), and Done sends the order.
 - `summon { label: ...; cost: [...]; }` (a card field): a summon
   procedure: from the hand in your Main Phase, its cost paid and the card
   Special Summoned properly, no chain (Larvae Moth Tributes

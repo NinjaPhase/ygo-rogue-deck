@@ -165,6 +165,9 @@ impl HeadlessHost {
         for d in b.fx.take_draws() {
             self.renderer.draw_card_at(&d, now);
         }
+        for (from, to) in b.fx.take_flights() {
+            self.renderer.fly_at(&from, to, now);
+        }
         b.fx.take_sounds();
     }
 

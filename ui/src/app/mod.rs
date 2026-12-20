@@ -419,6 +419,9 @@ impl AppView {
 
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The profiler (F3): the frame before is over; this one is timed.
+        duel_core::prof::end_frame();
+        let _frame = duel_core::prof::span(duel_core::prof::FRAME_SPAN);
         crate::scale::update(window);
         cx.global_mut::<PadNav>().force_glyphs = self.settings.pad_glyphs;
         cx.global_mut::<PadNav>().duel_keys = matches!(self.screen, Screen::Battle(_));
@@ -430,9 +433,13 @@ impl Render for AppView {
         }
         // Sounds of effects that started, and the music for the moment.
         let now = Instant::now();
-        self.record_duel();
+        {
+            let _s = duel_core::prof::span("record_duel");
+            self.record_duel();
+        }
         // The info panel's ATK/DEF for a card the human could play.
         if let Some(b) = self.battle_mut() {
+            let _s = duel_core::prof::span("battle.preview");
             b.refresh_preview();
         }
         if let Screen::Battle(b) = &self.screen
@@ -565,7 +572,10 @@ impl Render for AppView {
                 (Some(db), Ok(data)) => screens::unlock::render(u, &self.profile, db, data, &self.paths, cx),
                 _ => div(),
             },
-            Screen::Battle(_) => self.render_battle(window, cx),
+            Screen::Battle(_) => {
+                let _s = duel_core::prof::span("battle.ui");
+                self.render_battle(window, cx)
+            }
         };
         // A pop as each menu entry enters. Entries starting close together
         // share one, and entries that appear once the screen has settled
@@ -669,5 +679,6 @@ impl Render for AppView {
             .child(mouse_watch)
             .child(div().absolute().left_0().right_0().bottom_0().occlude().child(ribbon))
             .children(self.settings.crt.then(backdrop::crt_overlay))
+            .children(crate::widgets::profiler::overlay())
     }
 }

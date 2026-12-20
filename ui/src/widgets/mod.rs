@@ -17,6 +17,7 @@ pub mod tabs;
 pub mod toast;
 pub mod marquee;
 pub mod modal;
+pub mod profiler;
 pub mod nav;
 pub mod sigil_list;
 pub mod text;

@@ -76,6 +76,7 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
     let nav_state = cx.global::<PadNav>();
     let focused = (0..n).find(|&i| nav_state.is_focused(&cell_key(i)));
     let (lb, rb) = (nav::glyph(glyphs, nav_state, PadButton::Lb), nav::glyph(glyphs, nav_state, PadButton::Rb));
+    let (ordered, order, needed) = (grid.ordered, grid.order.clone(), grid.needed);
 
     let cells = shown
         .iter()
@@ -103,14 +104,38 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
                 let (bg, fg) = tag_colors(r.loc);
                 cy::tag(place_tag(r.loc), bg, fg).absolute().right(px(-6.0)).bottom(px(8.0)).shadow(cy::halo(bg.opacity(0.6), 8.0))
             });
+            // An ordered pick: its number, 1 the first clicked.
+            let nth = order.iter().position(|&o| o == r).map(|k| k + 1);
+            let number = nth.map(|k| {
+                div()
+                    .absolute()
+                    .top(px(-10.0))
+                    .left(px(-10.0))
+                    .size(px(38.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .bg(theme::cy())
+                    .border_2()
+                    .border_color(theme::ca(theme::BG, 1.0))
+                    .shadow(cy::halo(theme::cy().opacity(0.7), 10.0))
+                    .font_family(theme::DISPLAY)
+                    .font_weight(FontWeight::BLACK)
+                    .text_size(px(20.0))
+                    .text_color(theme::ca(0x001418, 1.0))
+                    .child(format!("{k}"))
+            });
             let el = div()
                 .id(("pick-cell", i))
                 .relative()
                 .flex_none()
                 .cursor_pointer()
                 .children(path.map(|p| card_detail::card_image(p, card_w)))
+                .when(ordered && nth.is_none() && order.len() == needed, |d| d.opacity(0.55))
                 .children(count_badge)
-                .children(place);
+                .children(place)
+                .children(number);
             let target = Target::new(("pick-cell", i)).layer(2).primary_if(i == 0).scroll(scroll).on_focus(move |this, _, _| {
                 if let Some(b) = this.battle_mut() {
                     b.detail = Some(id);
@@ -119,7 +144,11 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
             });
             let on: nav::Action = Box::new(move |this, _, _| {
                 if let Some(b) = this.battle_mut() {
-                    b.run(Then::Apply(Action::Pick { card: r }));
+                    if ordered {
+                        b.toggle_pick_order(r);
+                    } else {
+                        b.run(Then::Apply(Action::Pick { card: r }));
+                    }
                 }
             });
             nav::tile(target, el, cx, Some(on))
@@ -143,9 +172,13 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
         .text_size(px(12.0))
         .text_color(theme::muted())
         .child(
-            match grid.tab {
-                Some(l) => PickGrid::place_from(shown.first().map_or(crate::scene::HUMAN, |c| c.card.player), &[l]),
-                None => grid.from.clone(),
+            if ordered {
+                format!("{} · click in order, again to take back · {} / {needed}", grid.from, order.len())
+            } else {
+                match grid.tab {
+                    Some(l) => PickGrid::place_from(shown.first().map_or(crate::scene::HUMAN, |c| c.card.player), &[l]),
+                    None => grid.from.clone(),
+                }
             }
             .to_uppercase(),
         );
@@ -219,13 +252,26 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
         .when(over && offset < max - 1.0, |d| d.child(fade(false)))
         .children(over.then(|| card_detail::scrollbar(scroll)).flatten());
 
-    let done = grid.can_pass.then(|| {
-        ask::button(ask, "pick-done", "Done", false, None, Some(150.0), |t| t.layer(2), cx, |this, _, _| {
-            if let Some(b) = this.battle_mut() {
-                b.run(Then::Apply(Action::Pass));
-            }
+    let done = if ordered {
+        // Every card numbered first; then Done sends them.
+        let ready = order.len() == needed;
+        Some(
+            ask::button(ask, "pick-done", "Done", ready, None, Some(150.0), |t| t.layer(2), cx, |this, _, _| {
+                if let Some(b) = this.battle_mut() {
+                    b.finish_pick_order();
+                }
+            })
+            .when(!ready, |d| d.opacity(0.4)),
+        )
+    } else {
+        grid.can_pass.then(|| {
+            ask::button(ask, "pick-done", "Done", false, None, Some(150.0), |t| t.layer(2), cx, |this, _, _| {
+                if let Some(b) = this.battle_mut() {
+                    b.run(Then::Apply(Action::Pass));
+                }
+            })
         })
-    });
+    };
 
     ask::modal(
         (grid_w + 12.0 + 48.0).max(560.0),

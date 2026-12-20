@@ -29,6 +29,7 @@ pub(crate) fn card_key(r: CardRef) -> ElementId {
 impl AppView {
     /// Re-render the 3D scene if anything it shows changed.
     pub(crate) fn scene_image(&mut self, pad: PadFocus, window: &mut Window) -> Option<Arc<RenderImage>> {
+        let _s = duel_core::prof::span("scene");
         let vs = window.viewport_size();
         let (lw, lh) = (f32::from(vs.width), f32::from(vs.height));
         // The scene's 2D parts (the HUD, picking, the overlays) are laid
@@ -63,12 +64,24 @@ impl AppView {
             for d in b.fx.take_draws() {
                 r.draw_card(&d);
             }
+            for (from, to) in b.fx.take_flights() {
+                r.fly(&from, to);
+            }
         }
         let b = &**b;
         let fx_busy = b.fx.busy();
-        let selectable = b.selectable();
-        let hud = build_hud(b, now);
-        let key: FrameKey = (b.version, b.hover, pad.card, selectable.clone(), pw, ph, format!("{hud:?}"));
+        let selectable = {
+            let _s = duel_core::prof::span("scene.selectable");
+            b.selectable()
+        };
+        let hud = {
+            let _s = duel_core::prof::span("scene.hud");
+            build_hud(b, now)
+        };
+        let key: FrameKey = {
+            let _s = duel_core::prof::span("scene.frame_key");
+            (b.version, b.hover, pad.card, selectable.clone(), pw, ph, format!("{hud:?}"))
+        };
         if !self.animating
             && !fx_busy
             && pulse.is_none()
@@ -80,6 +93,7 @@ impl AppView {
         let renderer = self.renderer.as_mut()?;
         let selected = b.selection.as_ref().map(|s| s.picked.clone()).unwrap_or_default();
         let attackers = b.attack_markers();
+        let draw = duel_core::prof::span("scene.render");
         let rendered = renderer.render(pw, ph, &View {
             duel: &b.duel,
             hover: b.hover,
@@ -94,6 +108,7 @@ impl AppView {
             hud: Some(hud),
             scale,
         });
+        drop(draw);
         let (canvas, animating) = match rendered {
             Ok(r) => r,
             Err(e) => {
@@ -108,6 +123,7 @@ impl AppView {
         if self.animating || (crate::theme::shadow() && window.is_window_active()) {
             window.request_animation_frame();
         }
+        let _s = duel_core::prof::span("scene.to_image");
         let buf = image::RgbaImage::from_raw(canvas.w as u32, canvas.h as u32, canvas.px)?;
         let img = Arc::new(RenderImage::new(vec![image::Frame::new(buf)]));
         if let Some((_, old)) = self.frame.replace((key, img.clone())) {

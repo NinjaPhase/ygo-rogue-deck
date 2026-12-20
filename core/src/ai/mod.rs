@@ -345,6 +345,7 @@ impl Agent for RuleAgent {
 impl RuleAgent {
     /// The AI's choice; with `trace`, also why (the same choice either way).
     pub fn decide(&self, duel: &Duel, legal: &[Action], mut trace: Option<&mut Decision>) -> Action {
+        let _s = crate::prof::span("ai.decide");
         let me = duel.prompt().player;
         // A script's `choose_player()` (Mooyan Curry's LP): itself.
         if let PromptKind::ChoosePlayer { .. } = duel.prompt().kind {

@@ -23,6 +23,9 @@ const ATTACK: Duration = Duration::from_millis(700);
 const LP: Duration = Duration::from_millis(800);
 /// A card flying from where it was to the graveyard.
 const TO_GRAVE: Duration = Duration::from_millis(350);
+/// A discard leaving the hand; shorter than its flight, so several
+/// discards go one just after another.
+const DISCARD: Duration = Duration::from_millis(250);
 /// One coin's flip and landing; each extra coin starts [`COIN_STAGGER`]
 /// after the one before.
 pub const COIN: Duration = Duration::from_millis(1600);
@@ -105,6 +108,11 @@ pub enum CueKind {
     /// the Fusion Monster is revealed, then fades. `at`: its zone, left
     /// empty until this has played (as a Special Summon's showcase).
     Fusion { materials: Vec<CardId>, card: CardId, at: Option<CardRef> },
+    /// A monster flying from one Monster Zone to another (Change of Heart:
+    /// to the other side of the field, and back). It is drawn where it was
+    /// (`from`) until this starts, then flies to `to`, which stays empty
+    /// till then.
+    Fly { from: Ghost, to: CardRef },
     /// Only a sound.
     Sound,
 }
@@ -199,6 +207,9 @@ pub struct Fx {
     moves: Vec<Ghost>,
     /// Cards that started flying from the Deck (see [`Fx::take_draws`]).
     draws: Vec<Drawn>,
+    /// Monsters that started flying to another zone (see
+    /// [`Fx::take_flights`]).
+    flights: Vec<(Ghost, CardRef)>,
     /// Skip all timing (tests): events change LP at once and queue nothing.
     instant: bool,
     /// Where the last batch's "Your Turn" banner went in the queue: the
@@ -215,6 +226,7 @@ impl Fx {
             sounds: Vec::new(),
             moves: Vec::new(),
             draws: Vec::new(),
+            flights: Vec::new(),
             instant: false,
             turn_cue: None,
         }
@@ -252,6 +264,7 @@ impl Fx {
             match cue.kind {
                 CueKind::ToGrave(g) if !g.token => self.moves.push(g),
                 CueKind::Draw(d) => self.draws.push(d),
+                CueKind::Fly { from, to } => self.flights.push((from, to)),
                 _ => {}
             }
             self.active = Some((cue, now));
@@ -273,6 +286,25 @@ impl Fx {
     /// call.
     pub fn take_draws(&mut self) -> Vec<Drawn> {
         std::mem::take(&mut self.draws)
+    }
+
+    /// Monsters whose flight to another zone started since the last call:
+    /// (where it was, where it goes).
+    pub fn take_flights(&mut self) -> Vec<(Ghost, CardRef)> {
+        std::mem::take(&mut self.flights)
+    }
+
+    /// `p`'s discarded cards still waiting in the hand (their discard
+    /// hasn't played yet), as `(card, hand index before, nth)`: the hand
+    /// is drawn with them in their places till they fly.
+    pub fn hand_held(&self, p: PlayerId) -> Vec<(CardId, usize, usize)> {
+        self.queue
+            .iter()
+            .filter_map(|c| match c.kind {
+                CueKind::ToGrave(g) if g.at.loc == Location::Hand && g.at.player == p => Some((g.card, g.at.idx, g.nth)),
+                _ => None,
+            })
+            .collect()
     }
 
     /// `p`'s drawn cards still waiting in the Deck (not shown in the hand
@@ -369,6 +401,11 @@ impl Fx {
                 CueKind::Showcase { at, .. } | CueKind::Fusion { at, .. } => at,
                 _ => None,
             })
+            // A monster yet to fly in (once flying, it is drawn on its way).
+            .chain(self.queue.iter().filter_map(|c| match c.kind {
+                CueKind::Fly { to, .. } => Some(to),
+                _ => None,
+            }))
             .collect()
     }
 
@@ -412,6 +449,7 @@ impl Fx {
             .filter_map(|c| match c.kind {
                 CueKind::ToGrave(g) => Some(g),
                 CueKind::Draw(Drawn { from: Some(g), .. }) => Some(g),
+                CueKind::Fly { from, .. } => Some(from),
                 _ => None,
             })
             .collect()
@@ -676,24 +714,38 @@ impl Fx {
                     ghosted.push(at);
                     leave(at, *card, None)
                 }
-                // Discards leave the hand at once (alongside the other
-                // effects), since the hand closes up around them.
+                // Discards wait their turn (a cost's discard after the
+                // activation it pays for), the card held in the hand till
+                // it flies (see `Fx::hand_held`).
                 Event::Discard { player, card } => {
                     let hand = &before[*player].hand;
-                    if let Some(i) = (0..hand.len()).find(|&i| hand[i] == *card && !discarded.contains(&i)) {
-                        discarded.push(i);
-                        self.moves.push(Ghost {
+                    let Some(i) = (0..hand.len()).find(|&i| hand[i] == *card && !discarded.contains(&i)) else { continue };
+                    discarded.push(i);
+                    // Its place in the hand as drawn till it flies: less the
+                    // cards before it that left the hand otherwise (the
+                    // Spell it was discarded for).
+                    let gone = (0..i)
+                        .filter(|&j| !discarded.contains(&j))
+                        .filter(|&j| {
+                            let id = hand[j];
+                            let nth = hand[..=j].iter().filter(|&&c| c == id).count();
+                            nth > after[*player].hand.iter().filter(|&&c| c == id).count()
+                        })
+                        .count();
+                    Cue::new(
+                        CueKind::ToGrave(Ghost {
                             card: *card,
-                            at: CardRef::hand(*player, i),
+                            at: CardRef::hand(*player, i - gone),
                             defense: false,
                             face_down: false,
                             nth: hand[..i].iter().filter(|&&c| c == *card).count(),
                             token: false,
                             token_from: None,
                             to: Location::Grave,
-                        });
-                    }
-                    continue;
+                        }),
+                        DISCARD,
+                        None,
+                    )
                 }
                 // The mark flies from the Equip Card to its monster.
                 Event::Equip { player, card, to } => {
@@ -889,10 +941,27 @@ impl Fx {
                     SHOWCASE,
                     Some(Sfx::Destroyed),
                 ),
-                // Taken (Change of Heart) or given back: shown landing in
-                // its new zone, if it is still there.
+                // Taken (Change of Heart) or given back: it flies across
+                // the field from its old zone to its new one.
                 Event::ControlChanged { player, card, zone } => {
+                    let to = CardRef::monster(*player, *zone);
                     let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| m.card == *card);
+                    let was = field_zone_of(&before[1 - *player], 1 - *player, *card, &ghosted).filter(|(r, _)| r.loc == Location::Monster);
+                    if let (Some(_), Some((from, m))) = (landed, was) {
+                        ghosted.push(from);
+                        let ghost = Ghost {
+                            card: *card,
+                            at: from,
+                            defense: !m.position.is_attack(),
+                            face_down: !m.position.is_face_up(),
+                            nth: 0,
+                            token: false,
+                            token_from: None,
+                            to: Location::Monster,
+                        };
+                        self.queue.push_back(Cue::new(CueKind::Fly { from: ghost, to }, crate::scene::anim::PLAY.dur, Some(Sfx::Summon)));
+                        continue;
+                    }
                     Cue::new(
                         CueKind::Showcase {
                             card: *card,
@@ -1197,7 +1266,7 @@ mod tests {
     }
 
     #[test]
-    fn tributes_fly_from_their_zone_and_discards_leave_the_hand_at_once() {
+    fn tributes_fly_from_their_zone_and_discards_wait_their_turn() {
         let mut before = players(8000);
         before[0].monsters[1] = Some(FieldCard::new(5, Position::FaceDownDefense, 1));
         before[0].hand = vec![7, 8, 7];
@@ -1223,13 +1292,10 @@ mod tests {
             token_from: None,
             to: Location::Grave,
         }));
-        // Discards don't wait for the banner.
-        let moves = fx.take_moves();
-        assert_eq!(moves.iter().map(|g| (g.at, g.nth)).collect::<Vec<_>>(), vec![
-            (CardRef::hand(0, 0), 0),
-            (CardRef::hand(0, 2), 1)
-        ]);
-        assert_eq!(fx.grave_pending(0), vec![5]);
+        // Discards wait behind the banner, held in the hand meanwhile.
+        assert!(fx.take_moves().is_empty());
+        assert_eq!(fx.hand_held(0), vec![(7, 0, 0), (7, 1, 1)], "card 8 left the hand too: the second 7 sits after the first");
+        assert_eq!(fx.grave_pending(0), vec![5, 7, 7]);
     }
 
     #[test]

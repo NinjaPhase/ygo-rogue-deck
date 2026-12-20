@@ -38,8 +38,7 @@ const RIGHT: f32 = 18.0;
 /// What a toast is about: its icon and colour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToastKind {
-    /// A plain notice (none yet: the Trunk only warns).
-    #[allow(dead_code)]
+    /// A plain notice (the profiler's report saved).
     Info,
     /// Something refused ("no more cards with that name").
     Warn,

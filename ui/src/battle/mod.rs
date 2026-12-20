@@ -176,6 +176,9 @@ pub struct Battle {
     /// The tab the pick grid shows (LB / RB), for the pick with this title:
     /// one place's cards instead of all of them.
     pub pick_tab: Option<(String, Location)>,
+    /// An ordered pick's cards so far (Big Eye), first first: numbered in
+    /// the grid, sent once Done is pressed.
+    pub pick_order: Vec<CardRef>,
     /// The field's marks before the last action: while its effects play, a
     /// badge that wasn't there yet stays hidden (a timer appears with its
     /// card, not before the card has landed).
@@ -226,6 +229,7 @@ impl Battle {
             sigils: Vec::new(),
             marks_before: Vec::new(),
             pick_tab: None,
+            pick_order: Vec::new(),
         };
         let players = b.duel.players.clone();
         b.fx.push_events(&events, &players, &players);
@@ -404,6 +408,7 @@ impl Battle {
     /// Like [`Battle::apply`], returning what happened (or the engine's
     /// error).
     pub fn apply_events(&mut self, a: Action) -> Result<Vec<Event>, String> {
+        let _s = duel_core::prof::span("battle.apply");
         if let Action::Attack { attacker, .. } = a
             && self.duel.prompt().player == HUMAN
         {

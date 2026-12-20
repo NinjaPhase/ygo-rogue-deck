@@ -142,6 +142,21 @@ impl AppView {
     pub(crate) fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
         let m = &k.modifiers;
+        // The profiler: F3 shows it (and starts timing), F4 saves its report.
+        match k.key.as_str() {
+            "f3" if !ev.is_held => {
+                crate::widgets::profiler::toggle();
+                return cx.notify();
+            }
+            "f4" if !ev.is_held => {
+                match crate::widgets::profiler::save() {
+                    Ok(p) => self.toast(crate::widgets::toast::ToastKind::Info, format!("Profile saved: {}", p.display())),
+                    Err(e) => self.toast(crate::widgets::toast::ToastKind::Warn, e),
+                }
+                return cx.notify();
+            }
+            _ => {}
+        }
         if m.control || m.alt || m.platform || m.function {
             return;
         }

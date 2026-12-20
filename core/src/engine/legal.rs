@@ -6,6 +6,7 @@ use super::*;
 impl Duel {
     /// Every action the prompted player may take now.
     pub fn legal_actions(&self) -> Vec<Action> {
+        let _s = crate::prof::span("duel.legal_actions");
         if self.is_over() {
             return Vec::new();
         }
