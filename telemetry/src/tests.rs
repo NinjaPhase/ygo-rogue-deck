@@ -62,7 +62,17 @@ fn sample(seed: u64, player: &str, opponent: &str) -> (String, String) {
         .into_iter()
         .filter(|&id| db.get(id).is_some_and(|c| !c.is_extra_deck() && !c.unimplemented))
         .collect();
-    let deck = |seed: u64| -> Vec<_> { (0..40).map(|i| pool[(seed as usize * 7 + i * 13) % pool.len()]).collect() };
+    // Every other card a scripted one, so the AI's rules (which pick among
+    // effects) see some whatever sets are scripted.
+    let scripted: Vec<_> = pool.iter().copied().filter(|&id| db.script(id).is_some()).collect();
+    let deck = |seed: u64| -> Vec<_> {
+        (0..40)
+            .map(|i| {
+                let from = if i % 2 == 0 { &scripted } else { &pool };
+                from[(seed as usize * 7 + i * 13) % from.len()]
+            })
+            .collect()
+    };
     let decks = [deck(seed), deck(seed + 1)];
     let cfg = DuelConfig { seed, max_turns: Some(60), ..Default::default() };
     let (mut duel, _) = Duel::new(db, decks, cfg).unwrap();

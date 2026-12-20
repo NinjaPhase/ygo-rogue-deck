@@ -100,6 +100,26 @@ pub struct FieldCard {
     pub script_equip: [i32; 2],
     /// It was Special Summoned (not Normal or Flip Summoned, nor Set).
     pub special: bool,
+    /// What a scripted equip makes its monster's original ATK, DEF
+    /// (`equip(..., original = true)`: Cocoon of Evolution).
+    #[serde(default)]
+    pub script_original: Option<[i32; 2]>,
+    /// It is destroyed in an End Phase to come (Steel Scorpion).
+    #[serde(default)]
+    pub doom: Option<Doom>,
+    /// It can't attack during this turn (Electric Lizard).
+    #[serde(default)]
+    pub no_attack_turn: Option<u32>,
+}
+
+/// A monster to be destroyed in the `left`-th End Phase of `whose` turns
+/// after turn `since` (`destroy_at`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Doom {
+    pub left: u32,
+    pub of: u32,
+    pub whose: PlayerId,
+    pub since: u32,
 }
 
 impl FieldCard {
@@ -116,6 +136,9 @@ impl FieldCard {
             summoned_turn: None,
             script_equip: [0, 0],
             special: false,
+            script_original: None,
+            doom: None,
+            no_attack_turn: None,
         }
     }
 }

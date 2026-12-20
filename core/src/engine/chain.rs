@@ -18,18 +18,18 @@ impl Duel {
             self.chain_cause = cause;
         }
         let turn = self.turn;
+        let field = self.card(id).is_some_and(|c| c.subtypes.contains(&Subtype::Field));
+        let spell_trap = self.card(id).is_some_and(|c| c.kind != CardKind::Monster);
         // The targets as they are before the card leaves the hand: a card
         // later in the same hand moves up one place.
         let targets: Vec<(CardRef, CardId)> = targets
             .iter()
             .map(|&t| {
                 let id = self.card_at(t).unwrap_or_default();
-                let moved = source.loc == Location::Hand && t.loc == Location::Hand && t.player == me && t.idx > source.idx;
+                let moved = spell_trap && source.loc == Location::Hand && t.loc == Location::Hand && t.player == me && t.idx > source.idx;
                 (if moved { CardRef::new(t.player, t.loc, t.idx - 1) } else { t }, id)
             })
             .collect();
-        let field = self.card(id).is_some_and(|c| c.subtypes.contains(&Subtype::Field));
-        let spell_trap = self.card(id).is_some_and(|c| c.kind != CardKind::Monster);
         let at = match source.loc {
             Location::Hand if field => {
                 self.players[me].hand.remove(source.idx);
@@ -40,6 +40,9 @@ impl Duel {
                 ev.push(Event::FieldActivated { player: me, card: id });
                 CardRef::field_zone(me)
             }
+            // A monster's effect from the hand: it stays there till it
+            // resolves (Cocoon of Evolution).
+            Location::Hand if !spell_trap => source,
             Location::Hand => {
                 let Some(zone) = self.players[me].free_spell_trap_zone() else { return };
                 self.players[me].hand.remove(source.idx);
@@ -190,7 +193,8 @@ impl Duel {
                 continue;
             }
             let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
-            ctx.trigger_card = link.trigger_card;
+            // The card that set it off, if it is still that card.
+            ctx.trigger_card = link.trigger_card.filter(|&r| link.trigger_id.is_none() || self.card_at(r) == link.trigger_id);
             ctx.link = Some(self.chain.len());
             if !self.script_resolve(&link, &eff, &mut ctx, ev) {
                 return;

@@ -83,9 +83,9 @@ impl Parser<'_> {
         }
         let ident = self.ident("a card name")?;
         self.expect(Tok::LBrace, "`{`")?;
-        let mut card = CardDef { ident, pos, lists: Vec::new(), materials: Vec::new(), effects: Vec::new() };
+        let mut card = CardDef { ident, pos, lists: Vec::new(), materials: Vec::new(), summon_condition: None, effects: Vec::new() };
         while !self.eat(&Tok::RBrace) {
-            let field = self.ident("`lists:`, `materials:` or `effect`")?;
+            let field = self.ident("`lists:`, `materials:`, `summon_condition:` or `effect`")?;
             match field.as_str() {
                 "lists" => {
                     self.expect(Tok::Colon, "`:`")?;
@@ -114,6 +114,11 @@ impl Parser<'_> {
                             break;
                         }
                     }
+                    self.expect(Tok::Semi, "`;`")?;
+                }
+                "summon_condition" => {
+                    self.expect(Tok::Colon, "`:`")?;
+                    card.summon_condition = Some(self.expr()?);
                     self.expect(Tok::Semi, "`;`")?;
                 }
                 "effect" => card.effects.push(self.effect()?),
@@ -155,6 +160,10 @@ impl Parser<'_> {
                 "resolve" => e.resolve = self.list()?,
                 "lasts" => e.lasts = Some(self.expr()?),
                 "continuous" => e.continuous = self.list()?,
+                "from" => {
+                    let p = self.pos();
+                    e.from = Some((self.ident("a zone, like `hand`")?, p));
+                }
                 _ => {
                     return Err(Error { file: self.file.into(), line: at.line, col: at.col, msg: format!("unknown effect field `{field}`") });
                 }

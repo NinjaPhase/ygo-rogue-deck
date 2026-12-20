@@ -14,6 +14,8 @@ pub struct CardDef {
     pub lists: Vec<(String, String, Pos)>,
     /// `materials: [flame_manipulator, masaki_the_legendary_swordsman];`
     pub materials: Vec<(String, Pos)>,
+    /// `summon_condition: special_only(by = elegant_egotist);`
+    pub summon_condition: Option<Expr>,
     pub effects: Vec<EffectDef>,
 }
 
@@ -31,6 +33,8 @@ pub struct EffectDef {
     pub lasts: Option<Expr>,
     /// `continuous: [ cannot_attack($opp) ];`
     pub continuous: Vec<Expr>,
+    /// `from: hand;`: where it is activated, if not the field.
+    pub from: Option<(String, Pos)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

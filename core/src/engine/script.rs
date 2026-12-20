@@ -118,6 +118,7 @@ impl Duel {
             2 => Value::Int(self.level_of(r) as i32),
             3 => index(&RACES, self.races_of(r)),
             4 => index(&ALL_ATTRIBUTES, self.attributes_of(r)),
+            5 => Value::Int(self.card_at(r).unwrap_or(0) as i32),
             _ => Value::Int(0),
         }
     }
@@ -136,7 +137,8 @@ impl Duel {
             4 => data.is_some_and(|c| c.kind == CardKind::Trap),
             5 => data.is_some_and(|c| {
                 // A Fusion Monster only if it was properly summoned first.
-                c.is_monster() && !c.is_token() && (!c.needs_proper() || self.players[r.player].grave_proper.contains(&c.id) && r.loc == Location::Grave)
+                let needs_proper = c.needs_proper() || self.special_only(c.id);
+                c.is_monster() && !c.is_token() && (!needs_proper || self.players[r.player].grave_proper.contains(&c.id) && r.loc == Location::Grave)
             }),
             6 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_attack()),
             7 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.position.is_attack()),
@@ -299,7 +301,10 @@ impl Duel {
             | Op::Banish
             | Op::ChangePosition
             | Op::FusionSummon
-            | Op::ChoosePlayer => {
+            | Op::ChoosePlayer
+            | Op::AddToHand
+            | Op::DestroyAt
+            | Op::CannotAttackNextTurn => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
             }
@@ -386,6 +391,7 @@ impl Duel {
                         | Op::SpecialSummon
                         | Op::Flip
                         | Op::ReturnToHand
+                        | Op::AddToHand
                         | Op::Banish
                         | Op::ChangePosition => {
                             if i.op == Op::Select {
@@ -397,7 +403,7 @@ impl Duel {
                         _ => {
                             let n = match i.op {
                                 Op::Equip => 3,
-                                Op::Reveal => 1,
+                                Op::Reveal | Op::DestroyAt | Op::CannotAttackNextTurn => 1,
                                 Op::FusionSummon => 0,
                                 // Planning: any player will do.
                                 Op::ChoosePlayer => {
@@ -544,9 +550,12 @@ impl Duel {
 
     /// Special Summon the card at `r` to `p`'s field in `position`: the
     /// zone, if it was.
-    fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, ev: &mut Vec<Event>) -> Option<usize> {
+    fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, ev: &mut Vec<Event>) -> Option<usize> {
         self.players[p].free_monster_zone()?;
         let (card, proper) = self.take(r, ev)?;
+        // Summoned by the card its summon condition names (Harpie Lady
+        // Sisters by Elegant Egotist): properly.
+        let proper = proper || self.db.script(card).is_some_and(|s| s.special_only.contains(&by));
         let zone = self.place_monster(p, card, position).expect("a free zone");
         if let Some(m) = self.players[p].monsters[zone].as_mut() {
             m.special = true;
@@ -664,7 +673,7 @@ impl Duel {
                 let mut done = Vec::new();
                 for (r, defense) in each {
                     let position = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
-                    if let Some(zone) = self.vm_special_summon(me, r, position, false, ev) {
+                    if let Some(zone) = self.vm_special_summon(me, r, position, false, ctx.card, ev) {
                         done.push(CardRef::monster(me, zone));
                     }
                 }
@@ -706,7 +715,7 @@ impl Duel {
                 }
                 // The Extra Deck's indices hold (nothing else moved there).
                 if self.card_at(fusion) == fusion_card {
-                    self.vm_special_summon(me, fusion, Position::FaceUpAttack, true, ev);
+                    self.vm_special_summon(me, fusion, Position::FaceUpAttack, true, ctx.card, ev);
                 }
             }
             Op::Draw => {
@@ -771,18 +780,39 @@ impl Duel {
                     }
                 }
             }
-            // Equip this card to the monster; it gives it ATK and DEF.
+            // Equip this card to the monster; it gives it ATK and DEF (or,
+            // `original`, they become its original ATK and DEF).
             Op::Equip => {
                 let def = int(pop());
                 let atk = int(pop());
                 let to = cards(pop());
-                let (Some(&target), Some(this)) = (to.first(), ctx.this) else { return true };
+                let (Some(&target), Some(mut this)) = (to.first(), ctx.this) else { return true };
                 if target.loc != Location::Monster || self.field_card(target).is_none_or(|m| !m.position.is_face_up()) {
                     return true;
                 }
+                // From the hand (a monster card, Cocoon of Evolution): to a
+                // Spell & Trap Zone first.
+                if this.loc == Location::Hand {
+                    let hand = &self.players[this.player].hand;
+                    let Some(idx) = (hand.get(this.idx) == Some(&ctx.card)).then_some(this.idx).or_else(|| hand.iter().position(|&c| c == ctx.card))
+                    else {
+                        return true;
+                    };
+                    let Some(zone) = self.players[this.player].free_spell_trap_zone() else { return true };
+                    let card = self.players[this.player].hand.remove(idx);
+                    self.players[this.player].spell_traps[zone] = Some(FieldCard::new(card, Position::FaceUpAttack, self.turn));
+                    ev.push(Event::Placed { player: this.player, card });
+                    this = CardRef::spell_trap(this.player, zone);
+                    ctx.this = Some(this);
+                }
+                let original = i.args[0].int() as u16 & crate::script::op::EQUIP_ORIGINAL != 0;
                 let Some(f) = self.field_card_mut(this) else { return true };
                 f.equipped_to = Some(target);
-                f.script_equip = [atk, def];
+                if original {
+                    f.script_original = Some([atk, def]);
+                } else {
+                    f.script_equip = [atk, def];
+                }
                 let card = f.card;
                 ctx.stays = true;
                 ev.push(Event::Equip { player: me, card, to: target });
@@ -793,6 +823,41 @@ impl Duel {
                 let delta = if i.op == Op::GainLp { amount } else { -amount };
                 for p in ps {
                     self.change_lp(p, delta, false, ev);
+                }
+            }
+            // From a GY or the Deck to the owner's hand.
+            Op::AddToHand => {
+                let mut done = Vec::new();
+                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Grave | Location::Deck)).collect();
+                for (r, card, _) in self.take_all(&from, ev) {
+                    self.put_in_hand(r.player, card, ev);
+                    ev.push(Event::AddedToHand { player: r.player, card });
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // Destroyed in the N-th End Phase of those players after this
+            // turn (Steel Scorpion).
+            Op::DestroyAt => {
+                let n = i.args[0].int() as u32;
+                let mask = i.args[1].int() as u16;
+                let whose = if mask == who::USER { me } else { opponent(me) };
+                let turn = self.turn;
+                for r in cards(pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
+                        m.doom = Some(crate::state::Doom { left: n, of: n, whose, since: turn });
+                    }
+                }
+            }
+            // It can't attack during its controller's next turn (Electric
+            // Lizard).
+            Op::CannotAttackNextTurn => {
+                let tp = self.turn_player;
+                let turn = self.turn;
+                for r in cards(pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
+                        m.no_attack_turn = Some(if r.player == tp { turn + 2 } else { turn + 1 });
+                    }
                 }
             }
             // Targets are chosen at activation (D20).

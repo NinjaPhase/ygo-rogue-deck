@@ -74,6 +74,9 @@ pub struct EffectScript {
     /// `continuous:`: kind (`continuous::*`), whose (`who` mask), races
     /// (bits), and its two numbers.
     pub continuous: Vec<(u16, u16, i32, i32, i32)>,
+    /// `from:`: the zone it is activated from (`op::ZONES`), if not the
+    /// field.
+    pub from: Option<u16>,
 }
 
 /// A card's script: its bytecode and what its header says.
@@ -84,6 +87,9 @@ pub struct CardScript {
     pub lists: Vec<(u32, u16)>,
     /// A Fusion Monster's materials (`materials:`), one card each.
     pub materials: Vec<u32>,
+    /// `summon_condition: special_only(by = ...)`: the cards whose effects
+    /// properly summon it; it can't be Normal Summoned or Set.
+    pub special_only: Vec<u32>,
     pub effects: Vec<EffectScript>,
 }
 
@@ -108,6 +114,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             (Op::CardEnd, None) => break,
             (Op::List, None) => card.lists.push((i.args[0].int() as u32, a(1))),
             (Op::Material, None) => card.materials.push(i.args[0].int() as u32),
+            (Op::SpecialOnly, None) => card.special_only.push(i.args[0].int() as u32),
             (Op::EffectBegin, None) => {
                 eff = Some(EffectScript::default());
                 resolution_seen = false;
@@ -128,6 +135,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
                 _ => unreachable!(),
             }),
             (Op::Speed, Some(e)) => e.speed = a(0),
+            (Op::From, Some(e)) => e.from = Some(a(0)),
             (Op::Trigger, Some(e)) => e.trigger = Some([a(0), a(1), a(2)]),
             (Op::Condition, Some(e)) => e.conditions.push(a(0)),
             (Op::Requires, Some(e)) => e.requires.push(a(0)),
@@ -204,6 +212,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 Trigger::OpponentSummon
             }
             Some([ev, _, _]) if ev == event::FLIPPED => Trigger::Flip,
+            Some([ev, _, _]) if ev == event::ATTACKED => Trigger::Attacked,
             Some([ev, w, _]) => return Err(format!("{}: the engine has no trigger for event {ev} by {w} yet", card.name)),
             // No condition: the card's activation, or an ignition effect (D21).
             None => match card.kind {
@@ -230,6 +239,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
+        d.from_hand = e.from == Some(0);
         d.optional = e.optional;
         d.ask = e.prompt.clone();
         d.player_target = e.player_target;

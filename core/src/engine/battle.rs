@@ -21,7 +21,7 @@ impl Duel {
         self.turn > 1
             && self.phase == Phase::Battle
             && r.player == self.turn_player
-            && self.field_card(r).is_some_and(|m| m.position.is_attack() && !m.attacked_this_turn)
+            && self.field_card(r).is_some_and(|m| m.position.is_attack() && !m.attacked_this_turn && m.no_attack_turn != Some(self.turn))
             && self.can_attack(r.player)
     }
 
@@ -121,7 +121,8 @@ impl Duel {
     ) {
         let tp = self.turn_player;
         let op = opponent(tp);
-        if self.attack_stands(attacker, card, target, defender)
+        let fought = self.attack_stands(attacker, card, target, defender);
+        if fought
             && let Some(outcome) = self.battle_outcome()
         {
             let a_ref = CardRef::monster(tp, attacker);
@@ -150,6 +151,22 @@ impl Duel {
             };
             if let Some(at) = at {
                 self.spawn_trigger(at, card, Trigger::Flip, None);
+            }
+        }
+        // The monster attacked: its `when(attacked(this))` effect, from the
+        // field or the GY, if the attacker is still there to be its card.
+        let a_ref = CardRef::monster(tp, attacker);
+        if let (true, Some(d), AttackTarget::Monster(z)) = (fought, defender, target)
+            && self.card_at(a_ref) == Some(card)
+        {
+            let r = CardRef::monster(op, z);
+            let at = if self.card_at(r) == Some(d) {
+                Some(r)
+            } else {
+                self.players[op].graveyard.iter().rposition(|&c| c == d).map(|i| CardRef::grave(op, i))
+            };
+            if let Some(at) = at {
+                self.spawn_trigger(at, d, Trigger::Attacked, Some(a_ref));
             }
         }
         self.end_battle_step();

@@ -78,6 +78,11 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
         cx.op(Op::Material);
         put_u32(&mut cx.out, m);
     }
+    if let Some(c) = &card.summon_condition {
+        let by = cx.special_only(c)?;
+        cx.op(Op::SpecialOnly);
+        put_u32(&mut cx.out, by);
+    }
     // The header: each effect's fields, with its blocks' addresses to fill.
     let mut blocks: Vec<(usize, Block)> = Vec::new();
     for eff in &card.effects {
@@ -103,6 +108,13 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             };
             cx.op(Op::Speed);
             put_smart(&mut cx.out, n);
+        }
+        if let Some((z, pos)) = &eff.from {
+            if z != "hand" {
+                return Err(err(pos, format!("`from:` is `hand` for now, not `{z}`")));
+            }
+            cx.op(Op::From);
+            put_smart(&mut cx.out, 0);
         }
         if eff.optional && eff.prompt.is_none() {
             return Err(Error { file: file.into(), line: eff.line, col: 1, msg: "an optional effect needs a `prompt:` (D16)".into() });
@@ -239,6 +251,8 @@ fn requirements(resolve: &[Expr]) -> Vec<Expr> {
         let ExprKind::Call(f, args) = &s.kind else { continue };
         let cards = match f.as_str() {
             "select" => Some(s),
+            // `special_summon(filter, count, zones)`: picks like a select.
+            "special_summon" if positional(args).len() == 3 => Some(s),
             "destroy" | "send_to_graveyard" => args.first(),
             _ => None,
         };
@@ -248,7 +262,8 @@ fn requirements(resolve: &[Expr]) -> Vec<Expr> {
         }
         // From a select: that there is something to select.
         let cards = match &cards.kind {
-            ExprKind::Call(g, a) if g == "select" && a.len() >= 3 => {
+            ExprKind::Call(g, a) if (g == "select" || g == "special_summon") && positional(a).len() >= 3 => {
+                let a = positional(a);
                 Expr { kind: ExprKind::Call("all".into(), vec![a[0].clone(), a[2].clone()]), pos: cards.pos.clone() }
             }
             _ => cards.clone(),
@@ -336,6 +351,7 @@ fn categories(eff: &EffectDef) -> u16 {
             "banish" => cat |= category::BANISH,
             "change_position" => cat |= category::POSITION,
             "return_to_hand" => cat |= category::BOUNCE,
+            "add_to_hand" => cat |= category::TO_HAND,
             "fusion_summon" => cat |= category::FUSION,
             "damage" if args.first().is_some_and(|p| owners(p, &slots) == (false, true)) => cat |= category::DAMAGE,
             "gain_lp" => cat |= category::RECOVER,
@@ -499,17 +515,30 @@ impl Cx<'_> {
                 put_smart(&mut self.out, kinds as u16);
                 Ok(())
             }
-            "flipped" => {
+            "flipped" | "attacked" => {
                 if !matches!(ev_args.as_slice(), [Expr { kind: ExprKind::Ident(t), .. }] if t == "this") {
-                    return self.err(&ev.pos, "`flipped` takes `this`: when(flipped(this)) (a FLIP effect)");
+                    return self.err(&ev.pos, format!("`{name}` takes `this`: when({name}(this))"));
                 }
                 self.op(Op::Trigger);
-                put_smart(&mut self.out, op::event::FLIPPED);
+                put_smart(&mut self.out, if name == "flipped" { op::event::FLIPPED } else { op::event::ATTACKED });
                 put_smart(&mut self.out, 0);
                 put_smart(&mut self.out, 0);
                 Ok(())
             }
-            _ => self.err(&ev.pos, format!("unknown event `{name}` (known: summoned, flipped)")),
+            _ => self.err(&ev.pos, format!("unknown event `{name}` (known: summoned, flipped, attacked)")),
+        }
+    }
+
+    /// `summon_condition: special_only(by = <card>)` → the card's code.
+    fn special_only(&self, e: &Expr) -> Result<u32, Error> {
+        let usage = "`summon_condition:` takes `special_only(by = <card>)`";
+        let ExprKind::Call(f, args) = &e.kind else { return self.err(&e.pos, usage) };
+        match (f.as_str(), args.as_slice()) {
+            ("special_only", [Expr { kind: ExprKind::Named(n, v), .. }]) if n == "by" => match &v.kind {
+                ExprKind::Ident(name) => self.idents.code(name).map_or_else(|m| self.err(&v.pos, m), Ok),
+                _ => self.err(&v.pos, "`by` is a card name: special_only(by = elegant_egotist)"),
+            },
+            _ => self.err(&e.pos, usage),
         }
     }
 
@@ -617,6 +646,7 @@ impl Cx<'_> {
         let mut select = false;
         let mut up_to = false;
         let mut position = op::position::CHOOSE;
+        let mut original = false;
         let flag = |v: &Expr| match &v.kind {
             ExprKind::Ident(b) if b == "true" || b == "false" => Some(b == "true"),
             _ => None,
@@ -633,6 +663,8 @@ impl Cx<'_> {
                 ("target", "select", _) => select = flag(v).map_or_else(|| self.err(&v.pos, "`select` is `true` or `false`"), Ok)?,
                 ("target", "up_to", _) => up_to = flag(v).map_or_else(|| self.err(&v.pos, "`up_to` is `true` or `false`"), Ok)?,
                 ("target", _, _) => return self.err(&a.pos, format!("`target` has no option `{n}` (it has `select` and `up_to`)")),
+                ("equip", "original", _) => original = flag(v).map_or_else(|| self.err(&v.pos, "`original` is `true` or `false`"), Ok)?,
+                ("equip", _, _) => return self.err(&a.pos, format!("`equip` has no option `{n}` (it has `original`)")),
                 _ => return self.err(&a.pos, format!("`{name}` takes no named arguments")),
             }
         }
@@ -710,6 +742,26 @@ impl Cx<'_> {
                 self.op(Op::FusionSummon);
                 Ok(Ty::Unit)
             }
+            "add_to_hand" | "cannot_attack_next_turn" => {
+                self.arity(e, name, args, &[1], "the cards: add_to_hand($target.1)")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                if name == "add_to_hand" {
+                    self.op(Op::AddToHand);
+                    Ok(Ty::Cards)
+                } else {
+                    self.op(Op::CannotAttackNextTurn);
+                    Ok(Ty::Unit)
+                }
+            }
+            "destroy_at" => {
+                self.arity(e, name, args, &[2], "the cards and when: destroy_at($event.card, end_phases(2, $opp))")?;
+                let (n, who) = self.lasts(&args[1])?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(Op::DestroyAt);
+                put_smart(&mut self.out, n);
+                put_smart(&mut self.out, who);
+                Ok(Ty::Unit)
+            }
             "return_to_hand" | "banish" => {
                 self.arity(e, name, args, &[1], "the cards: banish($target.1)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
@@ -733,8 +785,19 @@ impl Cx<'_> {
                 self.op(Op::Draw);
                 Ok(Ty::Unit)
             }
+            // `special_summon(filter, count, zones)` (D14): pick from the
+            // zones as it resolves, then summon them.
+            "special_summon" if args.len() == 3 => {
+                self.cards_in(&args[2])?;
+                self.filter(&args[0])?;
+                self.want(&args[1], pred, &[Ty::Int])?;
+                self.op(Op::Select);
+                self.op(Op::SpecialSummon);
+                put_smart(&mut self.out, position);
+                Ok(Ty::Cards)
+            }
             "special_summon" | "flip" | "reveal" => {
-                self.arity(e, name, args, &[1], "the cards: special_summon($target.1)")?;
+                self.arity(e, name, args, &[1], "the cards, or a filter, a count and zones: special_summon($target.1)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 self.op(match name {
                     "special_summon" => Op::SpecialSummon,
@@ -752,6 +815,7 @@ impl Cx<'_> {
                 self.want(&args[1], pred, &[Ty::Int])?;
                 self.want(&args[2], pred, &[Ty::Int])?;
                 self.op(Op::Equip);
+                put_smart(&mut self.out, if original { op::EQUIP_ORIGINAL } else { 0 });
                 Ok(Ty::Unit)
             }
             "gain_lp" | "damage" => {
@@ -765,7 +829,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, target, destroy, send_to_graveyard, equip, gain_lp, damage, when)"
+                    "unknown function `{name}` (known: all, count, min, max, select, target, destroy, destroy_at, send_to_graveyard, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, gain_lp, damage, cannot_attack_next_turn, choose_player, fusion_summon, when)"
                 ),
             ),
         }
@@ -806,7 +870,7 @@ impl Cx<'_> {
                     self.op(Op::It);
                     self.op(Op::Prop);
                     put_smart(&mut self.out, k as u16);
-                    return Ok(Ty::Int);
+                    return Ok(if name == "name" { Ty::Code } else { Ty::Int });
                 }
                 if name.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
                     let Some(v) = constant(name) else { return self.err(&e.pos, format!("unknown constant `{name}`")) };
@@ -868,7 +932,7 @@ impl Cx<'_> {
                         if let Some(k) = op::PROPS.iter().position(|p| p == f) {
                             self.op(Op::Prop);
                             put_smart(&mut self.out, k as u16);
-                            Ok(Ty::Int)
+                            Ok(if f == "name" { Ty::Code } else { Ty::Int })
                         } else if let Some(k) = op::TESTS.iter().position(|p| p == f) {
                             self.op(Op::Is);
                             put_smart(&mut self.out, k as u16);
@@ -911,7 +975,9 @@ impl Cx<'_> {
                         Ok(ta)
                     }
                     _ => {
-                        if ta != Ty::Int || tb != Ty::Int {
+                        // A card's `name` against a card name: `==` and `!=` only.
+                        let names = ta == Ty::Code && tb == Ty::Code && matches!(op, BinOp::Eq | BinOp::Ne);
+                        if !names && (ta != Ty::Int || tb != Ty::Int) {
                             return self.err(&e.pos, format!("can only compare numbers, not {ta:?} and {tb:?}").to_lowercase());
                         }
                         self.op(match op {

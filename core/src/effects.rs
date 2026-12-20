@@ -25,6 +25,9 @@ pub struct EffectDecl {
     pub player_target: bool,
     /// Where its code is in the card's script.
     pub script: ScriptRef,
+    /// A monster's effect activated from the hand (`from: hand;`), not
+    /// the field (Cocoon of Evolution).
+    pub from_hand: bool,
 }
 
 impl EffectDecl {
@@ -68,6 +71,9 @@ pub enum Trigger {
     OpponentSummon,
     /// The monster is flipped face-up (FLIP).
     Flip,
+    /// A monster attacked this card: after damage calculation (Electric
+    /// Lizard). The attacker is the trigger's card.
+    Attacked,
 }
 
 /// A player, from the effect's user's side.

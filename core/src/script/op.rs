@@ -89,6 +89,13 @@ ops! {
     Continuous = 0x11, "continuous", [Smart, Smart, Int32, Int32, Int32];
     /// A Fusion Monster's Fusion Material: one card (`materials:`).
     Material = 0x12, "material", [Code];
+    /// `summon_condition: special_only(by = <card>)`: it can't be Normal
+    /// Summoned or Set, and is properly summoned only by that card's
+    /// effect (Harpie Lady Sisters, by Elegant Egotist).
+    SpecialOnly = 0x13, "special_only", [Code];
+    /// `from: hand;`: the effect is activated from that zone (`ZONES`)
+    /// rather than the field (Cocoon of Evolution).
+    From = 0x14, "from", [Smart];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.
@@ -142,8 +149,9 @@ ops! {
     Select = 0x51, "select", [];
     /// Cards → the cards destroyed.
     Destroy = 0x52, "destroy", [];
-    /// Card, ATK, DEF: equip this card to it.
-    Equip = 0x53, "equip", [];
+    /// Card, ATK, DEF: equip this card to it (from the hand, a monster
+    /// card goes to a Spell & Trap Zone first). Flags: `EQUIP_ORIGINAL`.
+    Equip = 0x53, "equip", [Smart];
     /// Players, amount.
     GainLp = 0x54, "gain_lp", [];
     /// Players, amount.
@@ -172,7 +180,20 @@ ops! {
     /// → a player the user chooses, as it resolves (Mooyan Curry: "Choose
     /// 1 player").
     ChoosePlayer = 0x5F, "choose_player", [];
+    /// Cards in a GY or Deck → the cards added to their owners' hands
+    /// (Magician of Faith).
+    AddToHand = 0x60, "add_to_hand", [];
+    /// Cards on the field: each is destroyed in the N-th End Phase of
+    /// those players (`who` mask) after this turn (Steel Scorpion).
+    DestroyAt = 0x61, "destroy_at", [Smart, Smart];
+    /// Monsters: they can't attack during their controller's next turn
+    /// (Electric Lizard).
+    CannotAttackNextTurn = 0x62, "cannot_attack_next_turn", [];
 }
+
+/// `equip`'s flags: `original = true`, the numbers become the monster's
+/// original ATK/DEF instead of adding to them (Cocoon of Evolution).
+pub const EQUIP_ORIGINAL: u16 = 1;
 
 /// `special_summon`'s `position =`.
 pub mod position {
@@ -208,6 +229,9 @@ pub mod event {
     pub const SUMMONED: u16 = 1;
     /// `flipped(this)`: this card was flipped face-up (a FLIP effect).
     pub const FLIPPED: u16 = 2;
+    /// `attacked(this)`: a monster attacked this card (after damage
+    /// calculation; `$event.card` is the attacker).
+    pub const ATTACKED: u16 = 3;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -228,7 +252,9 @@ pub mod who {
 pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_zone", "spell_trap_zone", "field_zone", "extra_deck"];
 
 /// Card properties (`atk`, `$out.1.atk`).
-pub const PROPS: [&str; 5] = ["atk", "def", "level", "race", "attribute"];
+/// `name`: the card's code, compared with a card name (`name ==
+/// harpie_lady`).
+pub const PROPS: [&str; 6] = ["atk", "def", "level", "race", "attribute", "name"];
 
 /// Card tests (`face_up`).
 /// `summonable`: it could be Special Summoned now, by this card (not a
@@ -265,4 +291,6 @@ pub mod category {
     pub const BOUNCE: u16 = 2048;
     /// Fusion Summons: its targets are the engine's Fusion choices.
     pub const FUSION: u16 = 4096;
+    /// Adds cards from the GY or Deck to the hand (Magician of Faith).
+    pub const TO_HAND: u16 = 8192;
 }

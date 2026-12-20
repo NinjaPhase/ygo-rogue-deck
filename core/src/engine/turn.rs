@@ -38,6 +38,19 @@ impl Duel {
     /// A lasting card (`lasts:`) counts the End Phases of the player it
     /// counts, and is destroyed once they are over.
     fn count_end_phase(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        // Monsters doomed by `destroy_at` (Steel Scorpion).
+        for p in 0..2 {
+            for z in 0..MONSTER_ZONES {
+                let r = CardRef::monster(p, z);
+                let turn = self.turn;
+                let Some(m) = self.field_card_mut(r) else { continue };
+                let Some(d) = m.doom.as_mut().filter(|d| d.whose == tp && turn > d.since) else { continue };
+                d.left = d.left.saturating_sub(1);
+                if d.left == 0 {
+                    self.destroy(r, false, ev);
+                }
+            }
+        }
         for p in 0..2 {
             for z in 0..SPELL_TRAP_ZONES {
                 let r = CardRef::spell_trap(p, z);

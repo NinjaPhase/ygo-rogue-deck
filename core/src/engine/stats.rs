@@ -32,6 +32,14 @@ impl Duel {
         if !on_field {
             return base;
         }
+        // An equip that sets its original ATK/DEF (Cocoon of Evolution).
+        let base = self
+            .equips_of(r)
+            .into_iter()
+            .filter_map(|(_, eq)| self.field_card(eq))
+            .filter(|f| f.position.is_face_up())
+            .find_map(|f| f.script_original)
+            .map_or(base, |o| o[k]);
         let equips: i32 = self
             .equips_of(r)
             .into_iter()

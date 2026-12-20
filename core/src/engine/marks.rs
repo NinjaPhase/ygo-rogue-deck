@@ -30,7 +30,8 @@ impl Duel {
         if self.field_card(r).filter(|f| f.position.is_face_up()).is_none() {
             return Marks::default();
         }
-        Marks { timer: self.lasting_left(r), ..Marks::default() }
+        let doom = self.field_card(r).and_then(|f| f.doom).map(|d| Timer { left: d.left, of: d.of });
+        Marks { timer: self.lasting_left(r), doom, ..Marks::default() }
     }
 
     /// Turns left of the lasting Spell/Trap at `r` (`effects::Lasts`).

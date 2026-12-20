@@ -7,11 +7,11 @@ up to date) and plays without its effect. The old JSON effects stay in
 `cards.db` as data, unread. Card stats (ATK, Type, text) always come from
 `cards.db`.
 
-So far the effect cards of OCG Vol.1, Vol.2, Vol.3 and Starter Box:
+So far the effect cards of OCG Vol.1 to Vol.4 and Starter Box:
 Theatrical Release are scripted (`core/scripts/vol1/vol1.ygo`,
 `core/scripts/starter_box/starter_box.ygo` and so on). Try them with
 `seeds/<set>_effects.json` (every effect card in hand or Set) or
-`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol3` or
+`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol4` or
 `starter_box`.
 
 ## Where things are
@@ -81,6 +81,23 @@ card fissure {
   field: `card flame_swordsman { materials: [flame_manipulator,
   masaki_the_legendary_swordsman]; }`. Without it, it can't be Fusion
   Summoned.
+- `when(attacked(this))`: a monster attacked this card; it triggers after
+  damage calculation, from the field or the GY, while the attacker is
+  still there (`$event.card`). Electric Lizard:
+  `cannot_attack_next_turn($event.card)`; Steel Scorpion:
+  `destroy_at($event.card, end_phases(2, $opp))` (a countdown on the
+  monster, counting End Phases after this turn).
+- `from: hand;`: a monster's effect activated from the hand (Cocoon of
+  Evolution). `equip(this card's monster, atk, def, original = true)`
+  makes the numbers the monster's original ATK/DEF; `this.atk` is the
+  card's own. A monster card equips from the hand to a Spell & Trap Zone.
+- `summon_condition: special_only(by = elegant_egotist);` (a card field):
+  it can't be Normal Summoned or Set, and that card's effect summons it
+  properly (Monster Reborn needs that first).
+- `name == harpie_lady`: a card's name against a card.
+  `special_summon(filter, count, zones)` picks as it resolves (the player
+  chooses when there's a choice): Elegant Egotist.
+- `add_to_hand(cards)`: from a GY or the Deck (Magician of Faith).
 - `choose_player()`: the player picks a player as it resolves (Mooyan
   Curry: `gain_lp(choose_player(), 200)`).
 - Zones are a player's: `$user.hand | $user.deck`, `$opp.monster_zone`,
@@ -96,7 +113,7 @@ card fissure {
   only an effect's last `target`).
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D67) and `COMPILE.md` there (the bytecode).
+(D1–D74) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -104,12 +121,16 @@ What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
 zones)`, `select(filter, count, zones[, out])`, `target(filter, count,
 zones, slot[, select = true])` or `target(card, slot[, select = true])`, `destroy(cards[, out])`,
 `send_to_graveyard(cards[, out])`, `special_summon(cards[, position =
-attack | defense])` (left out: the player chooses), `flip(cards)`,
+attack | defense])` (left out: the player chooses) or
+`special_summon(filter, count, zones[, position = ...])`,
+`add_to_hand(cards)`, `destroy_at(cards, end_phases(n, who))`,
+`cannot_attack_next_turn(cards)`, `flip(cards)`,
 `reveal(cards)`, `return_to_hand(cards)`, `banish(cards)`,
 `change_position(cards, position = attack | defense)`, `draw(player, n)`,
-`equip(card, atk, def)`,
+`equip(card, atk, def[, original = true])`,
 `gain_lp(player, n)`, `damage(player, n)`, `choose_player()`,
-`when(summoned(who, kinds))`, `when(flipped(this))`, `fusion_summon()`; in
+`when(summoned(who, kinds))`, `when(flipped(this))`,
+`when(attacked(this))`, `fusion_summon()`; in
 `continuous:`
 `cannot_attack(who)`, `boost(races, atk, def)`, `lock_position(race,
 position)`.
@@ -125,9 +146,11 @@ Each action is the engine's own code (`vm_action` in
   need them are unimplemented.
 - Sigils and curses have no duel effects until written in YGOScript.
 - `target(...)` has no prompt text of its own.
-- Only the `summoned` and `flipped` events exist.
-- `special_summon(filter, count, zones)` (D14's form, picking from zones)
-  isn't there yet: only `special_summon(cards)`.
+- Only the `summoned`, `flipped` and `attacked` events exist.
+- An `If ...:` condition (Elegant Egotist's) is checked on activation, not
+  again on resolution.
+- Petit Moth's evolution (Cocoon of Evolution's turn count) waits for
+  Larvae Moth's set.
 - `continuous:` knows `cannot_attack`, `boost` and `lock_position`; their
   filters are Types only (`race == A | race == B`), and `lock_position`
   takes one.

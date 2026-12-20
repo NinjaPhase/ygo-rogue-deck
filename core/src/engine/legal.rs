@@ -94,7 +94,7 @@ impl Duel {
     fn summon_actions(&self, p: PlayerId, out: &mut Vec<Action>) {
         for (hand_idx, &id) in self.players[p].hand.iter().enumerate() {
             let Some(card) = self.card(id) else { continue };
-            if !card.can_normal_summon() {
+            if !card.can_normal_summon() || self.special_only(id) {
                 continue;
             }
             for tributes in self.tribute_options(p, card.tributes_required()) {
@@ -102,6 +102,12 @@ impl Duel {
                 out.push(Action::SetMonster { hand_idx, tributes });
             }
         }
+    }
+
+    /// Whether `id` can only be Special Summoned (`summon_condition:
+    /// special_only(by = ...)`: Harpie Lady Sisters).
+    pub(super) fn special_only(&self, id: CardId) -> bool {
+        self.db.script(id).is_some_and(|s| !s.special_only.is_empty())
     }
 
     /// Every way for `p` to Tribute `n` of their monsters (zones), leaving
@@ -135,7 +141,9 @@ impl Duel {
             (CardKind::Spell, Location::SpellTrap, Trigger::Quick) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.
             (CardKind::Trap, Location::SpellTrap, Trigger::Quick | Trigger::OpponentSummon) => face_down && set_before,
-            (CardKind::Monster, Location::Monster, Trigger::Ignition) => own_main && !face_down,
+            (CardKind::Monster, Location::Monster, Trigger::Ignition) => own_main && !face_down && !e.from_hand,
+            // `from: hand;` (Cocoon of Evolution).
+            (CardKind::Monster, Location::Hand, Trigger::Ignition) => own_main && e.from_hand,
             (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down,
             _ => false,
         })

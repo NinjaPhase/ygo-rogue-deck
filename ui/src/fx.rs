@@ -872,6 +872,28 @@ impl Fx {
                     Some(Sfx::Destroyed),
                 ),
                 Event::ControlChanged { .. } => Cue::sound(Sfx::Summon),
+                // From a GY into the hand (Magician of Faith): it flies
+                // from the pile to its slot there, like a draw.
+                Event::AddedToHand { player, card } if before[*player].graveyard.contains(card) => {
+                    let p = *player;
+                    let ghost = Ghost {
+                        card: *card,
+                        at: CardRef::new(p, Location::Grave, 0),
+                        defense: false,
+                        face_down: false,
+                        nth: 0,
+                        token: false,
+                        token_from: None,
+                        to: Location::Grave,
+                    };
+                    let in_hand = after[p].hand.iter().filter(|&&c| c == *card).count();
+                    let later = events[i + 1..]
+                        .iter()
+                        .filter(|e| matches!(e, Event::Draw { player, card: c } | Event::ReturnedToHand { player, card: c } | Event::AddedToHand { player, card: c } if *player == p && c == card))
+                        .count();
+                    let nth = in_hand.saturating_sub(1 + later);
+                    Cue::new(CueKind::Draw(Drawn { player: p, card: *card, nth, from: Some(ghost) }), TO_GRAVE, Some(Sfx::Draw))
+                }
                 Event::AddedToHand { .. } => Cue::sound(Sfx::Draw),
                 Event::Placed { .. } => Cue::sound(Sfx::Set),
                 Event::ReturnedToDeck { .. } => Cue::sound(Sfx::Set),

@@ -1,0 +1,149 @@
+{
+  "name": "Vol.4 effect cards",
+  "desc": "Turn 3, your Main Phase 1. Their Harpie Lady is face-up, so Elegant Egotist can Special Summon Harpie Lady Sisters (one in your hand, one in your Deck: you pick; the Sisters in your hand can't be Normal Summoned or Set). Cocoon of Evolution equips from your hand to your Petit Moth (0/2000 while equipped). Flip Summon your Set Magician of Faith: it adds Pot of Greed back from your GY (Mask of Darkness, in hand, does the same for Trap Hole once flipped). Set Electric Lizard and leave Steel Scorpion in Attack Position, then end your turn: their Silver Fang or Kagemusha attacking either is stopped next turn (Lizard) or doomed to their 2nd End Phase after (Scorpion, a countdown badge); their Dark Assailant (Zombie) and Ground Attacker Bugroth (Machine) shrug them off. Polymerization + Bottom Dweller + Tongyo make Deepsea Shark.",
+  "seed": 2029,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Cocoon of Evolution",
+        "Elegant Egotist",
+        "Harpie Lady Sisters",
+        "Mask of Darkness",
+        "Electric Lizard",
+        "Polymerization",
+        "Bottom Dweller",
+        "Tongyo"
+      ],
+      "monsters": [
+        {
+          "card": "Petit Moth",
+          "pos": "atk"
+        },
+        {
+          "card": "Magician of Faith",
+          "pos": "set"
+        },
+        {
+          "card": "Steel Scorpion",
+          "pos": "atk"
+        }
+      ],
+      "spell_traps": [],
+      "grave": [
+        "Pot of Greed",
+        "Trap Hole",
+        "Kattapillar"
+      ],
+      "deck": [
+        "Harpie Lady Sisters",
+        "Harpie Lady",
+        "Winged Dragon, Guardian of the Fortress #1",
+        "Right Leg of the Forbidden One",
+        "Summoned Skull",
+        "Rock Ogre Grotto #1",
+        "Armored Lizard",
+        "Kojikocy",
+        "Crawling Dragon",
+        "Doma The Angel of Silence",
+        "Dokuroizo the Grim Reaper",
+        "Dark Assailant",
+        "Water Omotics",
+        "Nekogal #1",
+        "Ground Attacker Bugroth",
+        "Tao the Chanter",
+        "Ogre of the Black Shadow",
+        "Ocubeam",
+        "Water Girl",
+        "Ancient Elf",
+        "Destroyer Golem",
+        "Barrel Lily",
+        "Morinphen",
+        "Kattapillar",
+        "D. Human",
+        "Mega Thunderball",
+        "Trakodon",
+        "Fiend Reflection #1",
+        "Great Bill",
+        "Hunter Spider",
+        "Ancient Lizard Warrior",
+        "Trent",
+        "Flame Viper"
+      ],
+      "extra": [
+        "Deepsea Shark",
+        "Kaminari Attack"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Trent",
+        "Water Girl"
+      ],
+      "monsters": [
+        {
+          "card": "Harpie Lady",
+          "pos": "atk"
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "atk"
+        },
+        {
+          "card": "Kagemusha of the Blue Flame",
+          "pos": "atk"
+        },
+        {
+          "card": "Dark Assailant",
+          "pos": "atk"
+        },
+        {
+          "card": "Ground Attacker Bugroth",
+          "pos": "atk"
+        }
+      ],
+      "spell_traps": [],
+      "grave": [],
+      "deck": [
+        "Winged Dragon, Guardian of the Fortress #1",
+        "Right Leg of the Forbidden One",
+        "Summoned Skull",
+        "Rock Ogre Grotto #1",
+        "Armored Lizard",
+        "Harpie Lady",
+        "Kojikocy",
+        "Cocoon of Evolution",
+        "Crawling Dragon",
+        "Mask of Darkness",
+        "Doma The Angel of Silence",
+        "Dokuroizo the Grim Reaper",
+        "Dark Assailant",
+        "Water Omotics",
+        "Nekogal #1",
+        "Ground Attacker Bugroth",
+        "Petit Moth",
+        "Tao the Chanter",
+        "Ogre of the Black Shadow",
+        "Steel Scorpion",
+        "Ocubeam",
+        "Magician of Faith",
+        "Water Girl",
+        "Ancient Elf",
+        "Bottom Dweller",
+        "Destroyer Golem",
+        "Barrel Lily",
+        "Morinphen",
+        "Kattapillar",
+        "D. Human"
+      ],
+      "extra": [
+        "Deepsea Shark",
+        "Kaminari Attack"
+      ]
+    }
+  }
+}
