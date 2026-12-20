@@ -122,8 +122,9 @@ ops! {
     Not = 0x3D, "not", [];
 
     // Actions.
-    /// Count, candidates → the targets in slot N (activation only).
-    Target = 0x50, "target", [Smart];
+    /// Count, candidates → the targets in slot N (activation only). Flags:
+    /// `TARGET_SELECT` (the player always picks, even from one).
+    Target = 0x50, "target", [Smart, Smart];
     /// Count, candidates → the cards chosen (the player picks if needed).
     Select = 0x51, "select", [];
     /// Cards → the cards destroyed.
@@ -137,6 +138,10 @@ ops! {
     /// Cards → the cards sent.
     SendToGraveyard = 0x56, "send_to_graveyard", [];
 }
+
+/// `target`'s flags: `select = true`, the player picks even when there is
+/// only one choice (an Equip Spell's monster).
+pub const TARGET_SELECT: u16 = 1;
 
 /// The events `when(...)` names.
 pub mod event {

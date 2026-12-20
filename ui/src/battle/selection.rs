@@ -309,7 +309,8 @@ impl Battle {
                     .into_iter()
                     .filter(|a| matches!(a, Action::Activate { source, .. } if *source == r))
                     .collect();
-                if let Some(then) = activation(r, group) {
+                let select = self.always_select(r);
+                if let Some(then) = activation(r, group, select) {
                     self.run(then);
                 }
             }

@@ -438,7 +438,8 @@ impl Duel {
                 Op::Ret => break,
                 Op::PushInt => last = ins.args[0].int(),
                 Op::Target => {
-                    let c = serde_json::json!({ "name": format!("target{}", ins.args[0].int()), "filter": {}, "min": last });
+                    let select = ins.args[1].int() as u16 & crate::script::op::TARGET_SELECT != 0;
+                    let c = serde_json::json!({ "name": format!("target{}", ins.args[0].int()), "filter": {}, "min": last, "select": select });
                     out.push(serde_json::from_value(c).expect("a valid choice"));
                 }
                 _ => {}

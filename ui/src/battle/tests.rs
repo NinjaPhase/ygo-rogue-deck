@@ -960,3 +960,38 @@ fn the_log_names_the_sigil_that_negated_a_card() {
     let want = format!("Opponent's Ookazi was negated by {relic}");
     assert!(lines.contains(&want), "{want:?} not in {lines:#?}");
 }
+
+/// YGOScript `target(..., select = true)`: an Equip Spell with one monster
+/// to equip still asks for it; without the flag (the JSON effect) it is
+/// equipped at once.
+#[test]
+fn a_select_target_asks_even_for_its_only_monster() {
+    const LEGENDARY_SWORD: CardId = 61854111;
+    const CELTIC: CardId = 91152256;
+    for scripted in [true, false] {
+        let mut b = battle(5);
+        if scripted {
+            let mut db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
+            db.load_scripts_from(format!("{ROOT}/assets/data/cards")).unwrap();
+            let decks = [db.random_deck(40, 3, 5), db.random_deck(40, 3, 6)];
+            let cfg = DuelConfig { seed: 5, first_player: HUMAN, ..Default::default() };
+            let (duel, events) = Duel::new(db, decks, cfg).unwrap();
+            let ai = RuleAgent::load(format!("{ROOT}/assets/data/ai/2004.json")).unwrap();
+            b = Battle::new(duel, events, ai, "Opponent".into());
+            b.fx = Fx::instant([8000, 8000]);
+        }
+        to_main1(&mut b);
+        bare(&mut b, &[LEGENDARY_SWORD]);
+        put(&mut b, HUMAN, 0, CELTIC);
+        let celtic = CardRef::monster(HUMAN, 0);
+        b.click(Some(CardRef::hand(HUMAN, 0)));
+        let i = b.menu.as_ref().unwrap().items.iter().position(|m| m.label == "Activate").expect("Activate");
+        b.choose_menu(i);
+        if scripted {
+            assert_eq!(b.selectable(), vec![celtic], "the only Warrior, still to pick");
+            b.click(Some(celtic));
+        }
+        assert!(b.selection.is_none());
+        assert_eq!(b.duel.atk(celtic), 1400 + 300, "scripted: {scripted}");
+    }
+}

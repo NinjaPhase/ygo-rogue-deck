@@ -59,6 +59,10 @@ card fissure {
   `$both.graveyard`.
 - Slots: `target(..., N)` fills `$target.N`; an action's last argument
   `N` fills `$out.N`.
+- Named arguments come after the others: `target(..., 1, select = true)`
+  makes the player pick even when there is only one choice (the Equip
+  Spells); without it (`select = false`, the default) a lone target is
+  picked for them.
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
 (D1–D49) and `COMPILE.md` there (the bytecode).
@@ -67,7 +71,7 @@ What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
 
 `all(filter, zones)`, `count(filter, zones)`, `min`/`max(prop, filter,
 zones)`, `select(filter, count, zones[, out])`, `target(filter, count,
-zones, slot)` or `target(card, slot)`, `destroy(cards[, out])`,
+zones, slot[, select = true])` or `target(card, slot[, select = true])`, `destroy(cards[, out])`,
 `send_to_graveyard(cards[, out])`, `equip(card, atk, def)`,
 `gain_lp(player, n)`, `damage(player, n)`, `when(summoned(who, kinds))`.
 

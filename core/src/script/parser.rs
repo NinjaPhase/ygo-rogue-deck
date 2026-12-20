@@ -241,7 +241,15 @@ impl Parser<'_> {
                 if self.eat(&Tok::LParen) {
                     let mut args = Vec::new();
                     while !self.eat(&Tok::RParen) {
-                        args.push(self.expr()?);
+                        // `name = value`: a named argument.
+                        if let (Tok::Ident(n), Some(Tok::Assign)) = (self.peek().clone(), self.toks.get(self.i + 1).map(|t| &t.tok)) {
+                            let at = self.pos();
+                            self.i += 2;
+                            let v = self.expr()?;
+                            args.push(Expr { kind: ExprKind::Named(n, Box::new(v)), pos: at });
+                        } else {
+                            args.push(self.expr()?);
+                        }
                         if !self.eat(&Tok::Comma) {
                             self.expect(Tok::RParen, "`,` or `)`")?;
                             break;
@@ -292,6 +300,7 @@ fn show(t: &Tok) -> String {
             Tok::Lt => "<",
             Tok::Le => "<=",
             Tok::Gt => ">",
+            Tok::Assign => "=",
             _ => ">=",
         }),
     }
@@ -321,6 +330,13 @@ mod tests {
         let ExprKind::Call(name, args) = &e.resolve[1].kind else { panic!() };
         assert_eq!(name, "destroy");
         assert!(matches!(&args[0].kind, ExprKind::Field(_, f) if f == "1"));
+    }
+
+    #[test]
+    fn named_arguments() {
+        let cards = parse("t.ygo", "card x { effect { resolve: [ target(face_up, 1, $both.monster_zone, 1, select = true) ]; } }").unwrap();
+        let ExprKind::Call(_, args) = &cards[0].effects[0].resolve[0].kind else { panic!() };
+        assert!(matches!(&args[4].kind, ExprKind::Named(n, v) if n == "select" && v.kind == ExprKind::Ident("true".into())));
     }
 
     #[test]

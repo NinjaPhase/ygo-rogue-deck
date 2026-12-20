@@ -149,7 +149,7 @@ impl Battle {
             .filter(|a| matches!(a, Action::Activate { .. }))
             .cloned()
             .collect();
-        if let Some(then) = activation(r, acts) {
+        if let Some(then) = activation(r, acts, self.always_select(r)) {
             items.insert(0, MenuItem {
                 label: "Activate".into(),
                 then,

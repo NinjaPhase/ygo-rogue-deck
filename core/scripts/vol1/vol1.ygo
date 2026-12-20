@@ -7,7 +7,7 @@ card legendary_sword {
     effect {
         label: "Equip only to a Warrior monster. It gains 300 ATK/DEF.";
         resolve: [
-            target(face_up & race == WARRIOR, 1, $both.monster_zone, 1),
+            target(face_up & race == WARRIOR, 1, $both.monster_zone, 1, select = true),
             equip($target.1, 300, 300)
         ];
     }
@@ -17,7 +17,7 @@ card beast_fangs {
     effect {
         label: "Equip only to a Beast monster. It gains 300 ATK/DEF.";
         resolve: [
-            target(face_up & race == BEAST, 1, $both.monster_zone, 1),
+            target(face_up & race == BEAST, 1, $both.monster_zone, 1, select = true),
             equip($target.1, 300, 300)
         ];
     }
@@ -27,7 +27,7 @@ card violet_crystal {
     effect {
         label: "Equip only to a Zombie monster. It gains 300 ATK/DEF.";
         resolve: [
-            target(face_up & race == ZOMBIE, 1, $both.monster_zone, 1),
+            target(face_up & race == ZOMBIE, 1, $both.monster_zone, 1, select = true),
             equip($target.1, 300, 300)
         ];
     }
@@ -37,7 +37,7 @@ card book_of_secret_arts {
     effect {
         label: "Equip only to a Spellcaster monster. It gains 300 ATK/DEF.";
         resolve: [
-            target(face_up & race == SPELLCASTER, 1, $both.monster_zone, 1),
+            target(face_up & race == SPELLCASTER, 1, $both.monster_zone, 1, select = true),
             equip($target.1, 300, 300)
         ];
     }
@@ -47,7 +47,7 @@ card power_of_kaishin {
     effect {
         label: "Equip only to an Aqua monster. It gains 300 ATK/DEF.";
         resolve: [
-            target(face_up & race == AQUA, 1, $both.monster_zone, 1),
+            target(face_up & race == AQUA, 1, $both.monster_zone, 1, select = true),
             equip($target.1, 300, 300)
         ];
     }

@@ -23,6 +23,8 @@ pub enum Tok {
     Amp,
     Pipe,
     Bang,
+    /// `=`: a named argument's value (`select = true`).
+    Assign,
     EqEq,
     Ne,
     Lt,
@@ -156,6 +158,7 @@ pub fn lex(file: &str, src: &str) -> Result<Vec<Token>, Error> {
                         '!' => Tok::Bang,
                         '<' => Tok::Lt,
                         '>' => Tok::Gt,
+                        '=' => Tok::Assign,
                         _ => return Err(err(tl, tc, format!("unexpected character `{c}`"))),
                     },
                     1,

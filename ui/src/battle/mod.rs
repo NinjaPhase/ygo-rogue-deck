@@ -770,10 +770,22 @@ impl Battle {
 /// What activating the card at `source` does: activate at once, or pick
 /// targets among `acts` first. Only one way to activate it (one card it
 /// can choose, Elegant Egotist with one Harpie): at once, nothing to ask.
-fn activation(source: CardRef, acts: Vec<Action>) -> Option<Then> {
+/// Activating `source` with one of `acts`: a target selection when there is
+/// a choice, else the action at once. `select`: the effect asks the player
+/// to pick even its only target (an Equip Spell's monster, YGOScript
+/// `target(..., select = true)`).
+fn activation(source: CardRef, acts: Vec<Action>, select: bool) -> Option<Then> {
     let first = acts.first()?.clone();
-    let targeted = acts.len() > 1 && acts.iter().any(|a| matches!(a, Action::Activate { targets, .. } if !targets.is_empty()));
+    let targeted = (acts.len() > 1 || select) && acts.iter().any(|a| matches!(a, Action::Activate { targets, .. } if !targets.is_empty()));
     Some(if targeted { Then::Select(Selection::targets(source, acts)) } else { Then::Apply(first) })
+}
+
+impl Battle {
+    /// Whether activating `source` must show its target pick even with
+    /// one choice (see [`activation`]).
+    fn always_select(&self, source: CardRef) -> bool {
+        self.duel.choices(source).iter().any(|c| c.select)
+    }
 }
 
 /// The human's card an action is about (what you click to get it).

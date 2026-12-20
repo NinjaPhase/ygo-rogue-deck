@@ -239,3 +239,16 @@ fn trap_hole_is_for_normal_and_flip_summons() {
     assert_eq!(e.trigger, duel_core::effects::Trigger::OpponentSummon);
     assert!(e.condition.iter().any(|c| matches!(c, duel_core::effects::Condition::TriggerCard { filter } if filter.special_summoned == Some(false))));
 }
+
+/// `target(..., select = true)` on the equips: the pick is shown even with
+/// one monster to equip (`Choice::select`); Trap Hole's isn't.
+#[test]
+fn equips_always_ask_for_their_monster() {
+    let mut d = duel(&[LEGENDARY_SWORD]);
+    place(&mut d, 0, 0, KAGEMUSHA, Position::FaceUpAttack);
+    let choices = d.choices(hand_ref(&d, LEGENDARY_SWORD));
+    assert_eq!(choices.len(), 1);
+    assert!(choices[0].select && choices[0].min == 1);
+    d.players[1].spell_traps[0] = Some(FieldCard::new(TRAP_HOLE, Position::FaceDownDefense, 0));
+    assert!(d.choices(CardRef::spell_trap(1, 0)).iter().all(|c| !c.select));
+}

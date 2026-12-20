@@ -223,6 +223,7 @@ pub(super) fn fusion_choices(from: &[Zone]) -> Vec<Choice> {
         count_tributes: false,
         max_count: None,
         max_free_zones: false,
+        select: false,
     };
     vec![
         choice("fusion", vec![Zone::Extra], "Choose a Fusion Monster to summon"),

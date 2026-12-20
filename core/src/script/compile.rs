@@ -153,7 +153,9 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 for s in eff.resolve.iter() {
                     if is_target(s) {
                         let ExprKind::Call(_, args) = &s.kind else { unreachable!() };
-                        let slot = cx.slot(args.last().expect("checked"))?;
+                        let args = positional(args);
+                        let Some(last) = args.last() else { return cx.err(&s.pos, "`target` needs a slot") };
+                        let slot = cx.slot(last)?;
                         cx.targets.push(slot);
                     } else {
                         cx.statement(s)?;
@@ -180,6 +182,11 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
         cx.flush_preds()?;
     }
     Ok(CardCode { code, bytes: cx.out, spans: cx.spans })
+}
+
+/// A call's positional arguments (named ones, `select = true`, left out).
+fn positional(args: &[Expr]) -> Vec<Expr> {
+    args.iter().filter(|a| !matches!(a.kind, ExprKind::Named(..))).cloned().collect()
 }
 
 fn is_target(s: &Expr) -> bool {
@@ -260,6 +267,7 @@ fn categories(eff: &EffectDef) -> u16 {
     let mut cat = 0;
     for s in eff.cost.iter().chain(&eff.resolve) {
         let ExprKind::Call(f, args) = &s.kind else { continue };
+        let args = &positional(args);
         let slot_of = |e: Option<&Expr>| match e.map(|e| &e.kind) {
             Some(ExprKind::Int(n)) => Some(n.to_string()),
             _ => None,
@@ -469,6 +477,18 @@ impl Cx<'_> {
     }
 
     fn call(&mut self, e: &Expr, name: &str, args: &[Expr], pred: bool) -> Result<Ty, Error> {
+        // Named arguments: only `target`'s `select = true/false` so far.
+        let mut select = false;
+        for a in args {
+            let ExprKind::Named(n, v) = &a.kind else { continue };
+            match (name, n.as_str(), &v.kind) {
+                ("target", "select", ExprKind::Ident(b)) if b == "true" || b == "false" => select = b == "true",
+                ("target", "select", _) => return self.err(&v.pos, "`select` is `true` or `false`"),
+                ("target", _, _) => return self.err(&a.pos, format!("`target` has no option `{n}` (it has `select`)")),
+                _ => return self.err(&a.pos, format!("`{name}` takes no named arguments")),
+            }
+        }
+        let args = &positional(args);
         match name {
             "all" => {
                 self.arity(e, name, args, &[2], "a filter and zones: all(monster, $both.monster_zone)")?;
@@ -517,6 +537,7 @@ impl Cx<'_> {
                 let n = self.slot(args.last().expect("checked"))?;
                 self.op(Op::Target);
                 put_smart(&mut self.out, n);
+                put_smart(&mut self.out, if select { op::TARGET_SELECT } else { 0 });
                 self.targets.push(n);
                 Ok(Ty::Unit)
             }
@@ -665,6 +686,7 @@ impl Cx<'_> {
                 }
             }
             ExprKind::Call(name, args) => self.call(e, name, args, pred),
+            ExprKind::Named(n, _) => self.err(&e.pos, format!("`{n} = ...` goes only in a call's arguments")),
             ExprKind::Not(x) => {
                 self.want(x, pred, &[Ty::Bool])?;
                 self.op(Op::Not);
@@ -733,6 +755,19 @@ mod tests {
         .unwrap();
         assert_eq!(c.code, 61854111);
         assert!(c.bytes.windows(1).any(|w| w[0] == Op::Target as u8));
+    }
+
+    #[test]
+    fn target_select_is_a_flag() {
+        let with = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $both.monster_zone, 1, select = true), equip($target.1, 1, 1) ]; } }").unwrap();
+        let without = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $both.monster_zone, 1), equip($target.1, 1, 1) ]; } }").unwrap();
+        let flag = |c: &CardCode| c.bytes.windows(3).find(|w| w[0] == Op::Target as u8 && w[1] == 1).map(|w| w[2]);
+        assert_eq!(flag(&with), Some(op::TARGET_SELECT as u8));
+        assert_eq!(flag(&without), Some(0));
+        let e = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $both.monster_zone, 1, pick = true) ]; } }").unwrap_err();
+        assert!(e.msg.contains("no option `pick`"), "{e}");
+        let e = compile("card legendary_sword { effect { resolve: [ damage($opp, 1, select = true) ]; } }").unwrap_err();
+        assert!(e.msg.contains("no named arguments"), "{e}");
     }
 
     #[test]

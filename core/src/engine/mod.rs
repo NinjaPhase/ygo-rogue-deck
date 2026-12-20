@@ -767,6 +767,7 @@ impl Duel {
                 count_tributes: false,
                 max_count: None,
                 max_free_zones: false,
+                select: false,
             });
             return out;
         }

@@ -52,6 +52,8 @@ pub enum ExprKind {
     Call(String, Vec<Expr>),
     Binary(BinOp, Box<Expr>, Box<Expr>),
     Not(Box<Expr>),
+    /// A named argument of a call: `select = true`.
+    Named(String, Box<Expr>),
 }
 
 #[derive(Debug, Clone, PartialEq)]

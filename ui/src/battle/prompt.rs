@@ -209,7 +209,7 @@ impl Battle {
             Some(event) => format!("{event}{question}"),
             None => question,
         };
-        let Some(yes) = activation(r, acts) else {
+        let Some(yes) = activation(r, acts, self.always_select(r)) else {
             return WindowPrompt::new(title, chain, vec![("OK".into(), Then::Apply(no))]).by(id, "Sigil");
         };
         WindowPrompt::new(title, chain, vec![("Yes".into(), yes), ("No".into(), Then::Apply(no))]).by(id, "Sigil")

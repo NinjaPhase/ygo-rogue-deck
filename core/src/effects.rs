@@ -1425,6 +1425,11 @@ pub struct Choice {
     /// Agents of Heaven).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub max_free_zones: bool,
+    /// The player picks even when there is only one choice (YGOScript
+    /// `target(..., select = true)`: an Equip Spell's monster), instead of
+    /// it being picked for them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub select: bool,
 }
 
 fn one() -> usize {
