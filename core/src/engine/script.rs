@@ -1,0 +1,609 @@
+//! The YGOScript VM: runs a scripted effect's bytecode (`crate::script`).
+//!
+//! A stack machine. Its actions hand over to the engine's own operations
+//! (destroy, equip, damage, recover), so negation, protection and the rest
+//! apply as they do to any effect. Activation targets are found by running
+//! the activation code as a *plan*: each `target` is a choice point, and the
+//! choices become `Action::Activate { targets }` as for any effect. A
+//! `select` the player must make while the effect resolves stops the VM
+//! (`Duel::vm_suspended`) until the pick is made, as `Operation::Pick` does.
+
+use std::sync::Arc;
+
+use super::*;
+use crate::effects::{ALL_ATTRIBUTES, RACES};
+use crate::script::load::{CardScript, EffectScript, Instr, decode};
+use crate::script::op::{Op, who};
+
+/// A value on the VM's stack.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Value {
+    Int(i32),
+    /// Every value a card has of a property it can have several of (a
+    /// monster treated as more than one Type): `==` matches any.
+    Set(Vec<i32>),
+    Cards(Vec<CardRef>),
+    Zones(Vec<(PlayerId, u16)>),
+    Players(Vec<PlayerId>),
+}
+
+impl Value {
+    fn truthy(&self) -> bool {
+        match self {
+            Value::Int(n) => *n != 0,
+            Value::Set(s) => !s.is_empty(),
+            Value::Cards(c) => !c.is_empty(),
+            Value::Zones(z) => !z.is_empty(),
+            Value::Players(p) => !p.is_empty(),
+        }
+    }
+}
+
+/// Where a scripted effect's code is stopped, and its slots (D24, D25).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct VmState {
+    pub(super) pc: usize,
+    stack: Vec<Value>,
+    targets: Vec<(u16, Vec<CardRef>)>,
+    outs: Vec<(u16, Vec<CardRef>)>,
+}
+
+/// What the code is run for.
+#[derive(Debug, Clone, Copy)]
+struct Env {
+    me: PlayerId,
+    this: Option<CardRef>,
+    event: Option<CardRef>,
+    /// The card a predicate tests.
+    it: Option<CardRef>,
+}
+
+enum Step {
+    Next,
+    Ret(Option<Value>),
+    /// An action, its operands not yet taken off the stack.
+    Action(Instr),
+}
+
+/// How a plan run ended.
+enum Plan {
+    Done(VmState),
+    /// A `target` with nothing picked for it yet: its candidates and count.
+    Choice(Vec<CardRef>, usize),
+    /// It can't be used (too few candidates, bad picks).
+    Fail,
+}
+
+fn slot_get(slots: &[(u16, Vec<CardRef>)], n: u16) -> Vec<CardRef> {
+    slots.iter().find(|(k, _)| *k == n).map(|(_, v)| v.clone()).unwrap_or_default()
+}
+
+fn slot_set(slots: &mut Vec<(u16, Vec<CardRef>)>, n: u16, v: Vec<CardRef>) {
+    slots.retain(|(k, _)| *k != n);
+    slots.push((n, v));
+}
+
+fn vm_op(v: serde_json::Value) -> Operation {
+    serde_json::from_value(v).expect("a valid operation")
+}
+
+impl Duel {
+    /// The script of the card at `source`, and the effect `eff` runs.
+    fn script_of(&self, eff: &EffectDecl, id: CardId) -> Option<(Arc<CardScript>, usize)> {
+        let sr = eff.script?;
+        let s = self.db.script_arc(id)?;
+        (usize::from(sr.effect) < s.effects.len()).then_some((s, sr.effect as usize))
+    }
+
+    fn zone_cards(&self, p: PlayerId, zone: u16) -> Vec<CardRef> {
+        let pl = &self.players[p];
+        let pile = |loc, n: usize| (0..n).map(move |i| CardRef::new(p, loc, i));
+        match zone {
+            0 => pile(Location::Hand, pl.hand.len()).collect(),
+            1 => pile(Location::Deck, pl.deck.len()).collect(),
+            2 => pile(Location::Grave, pl.graveyard.len()).collect(),
+            3 => pile(Location::Banished, pl.banished.len()).collect(),
+            4 => (0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)).collect(),
+            5 => (0..SPELL_TRAP_ZONES).filter(|&z| pl.spell_traps[z].is_some()).map(|z| CardRef::spell_trap(p, z)).collect(),
+            6 => pl.field_zone.iter().map(|_| CardRef::field_zone(p)).collect(),
+            7 => pile(Location::Extra, pl.extra.len()).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn vm_prop(&self, r: CardRef, prop: u16) -> Value {
+        let data = self.card_at(r).and_then(|id| self.card(id));
+        let on_field = r.loc == Location::Monster && self.field_card(r).is_some();
+        let index = |list: &[&str], names: Vec<String>| {
+            Value::Set(names.iter().filter_map(|n| list.iter().position(|x| x.eq_ignore_ascii_case(n))).map(|i| i as i32).collect())
+        };
+        match prop {
+            0 => Value::Int(if on_field { self.atk(r) } else { data.map_or(0, |c| c.atk) }),
+            1 => Value::Int(if on_field { self.def(r) } else { data.map_or(0, |c| c.def) }),
+            2 => Value::Int(self.level_of(r) as i32),
+            3 => index(&RACES, self.races_of(r)),
+            4 => index(&ALL_ATTRIBUTES, self.attributes_of(r)),
+            _ => Value::Int(0),
+        }
+    }
+
+    fn vm_is(&self, r: CardRef, test: u16) -> bool {
+        let data = self.card_at(r).and_then(|id| self.card(id));
+        let face_up = match self.field_card(r) {
+            Some(f) => f.position.is_face_up(),
+            None => matches!(r.loc, Location::Grave | Location::Banished),
+        };
+        match test {
+            0 => face_up,
+            1 => self.field_card(r).is_some() && !face_up,
+            2 => data.is_some_and(|c| c.is_monster()),
+            3 => data.is_some_and(|c| c.kind == CardKind::Spell),
+            4 => data.is_some_and(|c| c.kind == CardKind::Trap),
+            _ => false,
+        }
+    }
+
+    /// Run the predicate at `addr` on `it`.
+    fn vm_pred(&self, code: &[u8], addr: usize, env: &Env) -> Result<bool, String> {
+        let mut st = VmState { pc: addr, ..Default::default() };
+        loop {
+            match self.vm_step(code, &mut st, env)? {
+                Step::Next => {}
+                Step::Ret(v) => return Ok(v.is_some_and(|v| v.truthy())),
+                Step::Action(i) => return Err(format!("`{}` in a predicate", i.op.name())),
+            }
+        }
+    }
+
+    /// One instruction that changes nothing but the VM.
+    fn vm_step(&self, code: &[u8], st: &mut VmState, env: &Env) -> Result<Step, String> {
+        let mut pos = st.pc;
+        let i = decode(code, &mut pos)?;
+        st.pc = pos;
+        let arg = |k: usize| i.args[k].int();
+        let pop = |st: &mut VmState| st.stack.pop().ok_or_else(|| format!("`{}` with an empty stack", i.op.name()));
+        let cards = |v: Value| match v {
+            Value::Cards(c) => Ok(c),
+            v => Err(format!("expected cards, found {v:?}")),
+        };
+        let int = |v: Value| match v {
+            Value::Int(n) => Ok(n),
+            v => Err(format!("expected a number, found {v:?}")),
+        };
+        match i.op {
+            Op::Ret => return Ok(Step::Ret(st.stack.pop())),
+            Op::PushInt | Op::PushInt32 => st.stack.push(Value::Int(arg(0) as i32)),
+            Op::PushNeg => st.stack.push(Value::Int(-(arg(0) as i32))),
+            Op::Player => st.stack.push(Value::Players(match arg(0) as u16 {
+                who::USER => vec![env.me],
+                who::OPP => vec![opponent(env.me)],
+                _ => vec![env.me, opponent(env.me)],
+            })),
+            Op::Zone => {
+                let Value::Players(ps) = pop(st)? else { return Err("`zone` of something not a player".into()) };
+                st.stack.push(Value::Zones(ps.into_iter().map(|p| (p, arg(0) as u16)).collect()));
+            }
+            Op::Union => {
+                let b = pop(st)?;
+                let a = pop(st)?;
+                st.stack.push(match (a, b) {
+                    (Value::Zones(mut a), Value::Zones(b)) => {
+                        a.extend(b.into_iter().filter(|z| !a.contains(z)).collect::<Vec<_>>());
+                        Value::Zones(a)
+                    }
+                    (Value::Cards(mut a), Value::Cards(b)) => {
+                        a.extend(b.into_iter().filter(|c| !a.contains(c)).collect::<Vec<_>>());
+                        Value::Cards(a)
+                    }
+                    (a, b) => return Err(format!("can't join {a:?} and {b:?}")),
+                });
+            }
+            Op::This => st.stack.push(Value::Cards(env.this.into_iter().collect())),
+            Op::EventCard => st.stack.push(Value::Cards(env.event.into_iter().collect())),
+            Op::It => st.stack.push(Value::Cards(env.it.into_iter().collect())),
+            Op::LoadTarget => st.stack.push(Value::Cards(slot_get(&st.targets, arg(0) as u16))),
+            Op::LoadOut => st.stack.push(Value::Cards(slot_get(&st.outs, arg(0) as u16))),
+            Op::StoreOut => {
+                let v = cards(pop(st)?)?;
+                slot_set(&mut st.outs, arg(0) as u16, v);
+            }
+            Op::Pop => {
+                pop(st)?;
+            }
+            Op::Filter => {
+                let from = match pop(st)? {
+                    Value::Zones(zs) => zs.into_iter().flat_map(|(p, z)| self.zone_cards(p, z)).collect(),
+                    Value::Cards(c) => c,
+                    v => return Err(format!("`filter` of {v:?}")),
+                };
+                let mut out = Vec::new();
+                for r in from {
+                    if self.vm_pred(code, arg(0) as usize, &Env { it: Some(r), ..*env })? {
+                        out.push(r);
+                    }
+                }
+                st.stack.push(Value::Cards(out));
+            }
+            Op::CardCode => st.stack.push(Value::Int(arg(0) as i32)),
+            Op::Count => {
+                let n = cards(pop(st)?)?.len();
+                st.stack.push(Value::Int(n as i32));
+            }
+            Op::Min | Op::Max => {
+                let vals: Vec<i32> = cards(pop(st)?)?
+                    .into_iter()
+                    .filter_map(|r| match self.vm_prop(r, arg(0) as u16) {
+                        Value::Int(n) => Some(n),
+                        _ => None,
+                    })
+                    .collect();
+                // None to compare: nothing equals it.
+                let v = if i.op == Op::Min { vals.into_iter().min().unwrap_or(i32::MAX) } else { vals.into_iter().max().unwrap_or(i32::MIN) };
+                st.stack.push(Value::Int(v));
+            }
+            Op::Prop => {
+                let c = cards(pop(st)?)?;
+                st.stack.push(c.first().map_or(Value::Int(0), |&r| self.vm_prop(r, arg(0) as u16)));
+            }
+            Op::Is => {
+                let c = cards(pop(st)?)?;
+                st.stack.push(Value::Int(c.first().is_some_and(|&r| self.vm_is(r, arg(0) as u16)) as i32));
+            }
+            Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge => {
+                let b = pop(st)?;
+                let a = pop(st)?;
+                let r = match (&a, &b) {
+                    (Value::Set(s), Value::Int(n)) | (Value::Int(n), Value::Set(s)) if matches!(i.op, Op::Eq | Op::Ne) => {
+                        s.contains(n) == (i.op == Op::Eq)
+                    }
+                    _ => {
+                        let (a, b) = (int(a)?, int(b)?);
+                        match i.op {
+                            Op::Eq => a == b,
+                            Op::Ne => a != b,
+                            Op::Lt => a < b,
+                            Op::Le => a <= b,
+                            Op::Gt => a > b,
+                            _ => a >= b,
+                        }
+                    }
+                };
+                st.stack.push(Value::Int(r as i32));
+            }
+            Op::And | Op::Or => {
+                let b = int(pop(st)?)?;
+                let a = int(pop(st)?)?;
+                st.stack.push(Value::Int(if i.op == Op::And { a & b } else { a | b }));
+            }
+            Op::Not => {
+                let a = pop(st)?.truthy();
+                st.stack.push(Value::Int(!a as i32));
+            }
+            Op::Target | Op::Select | Op::Destroy | Op::Equip | Op::GainLp | Op::Damage | Op::SendToGraveyard => {
+                st.pc = i.at;
+                return Ok(Step::Action(i));
+            }
+            op => return Err(format!("header instruction `{}` in code", op.name())),
+        }
+        Ok(Step::Next)
+    }
+
+    /// The scripted effect's conditions beyond its trigger (Trap Hole:
+    /// 1000 or more ATK).
+    pub(super) fn script_conditions_hold(
+        &self,
+        eff: &EffectDecl,
+        me: PlayerId,
+        this: Option<CardRef>,
+        trigger_card: Option<CardRef>,
+    ) -> bool {
+        let Some(id) = this.and_then(|r| self.card_at(r)) else { return true };
+        let Some((s, i)) = self.script_of(eff, id) else { return true };
+        let env = Env { me, this, event: trigger_card, it: None };
+        s.effects[i].conditions.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false))
+    }
+
+    /// Who the targets of a scripted effect can be (the shields that keep
+    /// cards from being targeted, as for any effect).
+    fn script_targetable(&self, me: PlayerId, source: CardRef, cands: Vec<CardRef>) -> Vec<CardRef> {
+        let spell_trap_source = source.loc != Location::Sigil
+            && self.card_at(source).and_then(|id| self.card(id)).is_some_and(|c| c.kind != CardKind::Monster);
+        let shields: Vec<(PlayerId, CardRef, CardFilter)> = self
+            .statics()
+            .into_iter()
+            .filter_map(|(owner, src, s)| match s {
+                Static::NoTarget { filter, by, spell_trap } if players_for(by, owner).contains(&me) && (!spell_trap || spell_trap_source) => {
+                    Some((owner, src, *filter))
+                }
+                _ => None,
+            })
+            .collect();
+        let monster_source = self.card_at(source).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster());
+        let ignore = self.card_at(source).is_some_and(|id| self.ignores_grave_lock(id));
+        cands
+            .into_iter()
+            .filter(|&c| !shields.iter().any(|(owner, src, f)| self.matches(f, *owner, c, Some(*src))))
+            .filter(|&c| !monster_source || !self.shielded(c))
+            .filter(|&c| !self.grave_locked(c, ignore))
+            .collect()
+    }
+
+    /// Run the activation code with `picks` as its targets, actions left
+    /// undone. `bind`: the picks were made already (resolving): take them
+    /// as they are.
+    fn script_plan(&self, s: &CardScript, e: &EffectScript, env: &Env, source: CardRef, picks: &[CardRef], bind: bool) -> Plan {
+        let mut st = VmState::default();
+        let Some(start) = e.activation else { return Plan::Done(st) };
+        st.pc = start as usize;
+        let mut used = 0;
+        loop {
+            let step = match self.vm_step(&s.bytes, &mut st, env) {
+                Ok(s) => s,
+                Err(_) => return Plan::Fail,
+            };
+            match step {
+                Step::Next => {}
+                Step::Ret(_) => return Plan::Done(st),
+                Step::Action(i) => {
+                    let mut pos = i.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
+                    let take = |st: &mut VmState| st.stack.pop();
+                    match i.op {
+                        Op::Target => {
+                            let (Some(Value::Int(count)), Some(Value::Cards(cands))) = (take(&mut st), take(&mut st)) else {
+                                return Plan::Fail;
+                            };
+                            let count = count.max(0) as usize;
+                            let slot = i.args[0].int() as u16;
+                            if bind {
+                                let end = (used + count).min(picks.len());
+                                slot_set(&mut st.targets, slot, picks[used..end].to_vec());
+                                used = end;
+                                continue;
+                            }
+                            let cands = self.script_targetable(env.me, source, cands);
+                            if picks.len() < used + count {
+                                return if cands.len() < count { Plan::Fail } else { Plan::Choice(cands, count) };
+                            }
+                            let mine = &picks[used..used + count];
+                            if !mine.iter().all(|p| cands.contains(p)) {
+                                return Plan::Fail;
+                            }
+                            slot_set(&mut st.targets, slot, mine.to_vec());
+                            used += count;
+                        }
+                        // Costs aren't paid while planning.
+                        Op::Select | Op::Destroy | Op::SendToGraveyard => {
+                            if i.op == Op::Select {
+                                take(&mut st);
+                            }
+                            take(&mut st);
+                            st.stack.push(Value::Cards(Vec::new()));
+                        }
+                        _ => {
+                            let n = if i.op == Op::Equip { 3 } else { 2 };
+                            for _ in 0..n {
+                                take(&mut st);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Every target list a scripted effect can be activated with (as
+    /// `target_options`); empty when it can't be.
+    pub(super) fn script_target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
+        let Some(id) = self.card_at(source) else { return Vec::new() };
+        let Some((s, i)) = self.script_of(eff, id) else { return Vec::new() };
+        let e = &s.effects[i];
+        let env = Env { me, this: Some(source), event: trigger_card, it: None };
+        // What it must find to do anything (D18).
+        if !e.requires.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut todo: Vec<Vec<CardRef>> = vec![Vec::new()];
+        while let Some(prefix) = todo.pop() {
+            match self.script_plan(&s, e, &env, source, &prefix, false) {
+                Plan::Done(_) => out.push(prefix),
+                Plan::Fail => {}
+                Plan::Choice(cands, count) => {
+                    for comb in combinations(&cands, count).into_iter().rev() {
+                        let mut next = prefix.clone();
+                        next.extend(comb);
+                        todo.push(next);
+                    }
+                }
+            }
+            if out.len() >= MAX_OPTIONS {
+                break;
+            }
+        }
+        out
+    }
+
+    /// The picks a scripted effect asks for when activated, for the prompt
+    /// (`Duel::choices`): one for each `target`, with its count.
+    pub(super) fn script_choices(&self, eff: &EffectDecl, id: CardId) -> Vec<Choice> {
+        let Some((s, i)) = self.script_of(eff, id) else { return Vec::new() };
+        let Some(start) = s.effects[i].activation else { return Vec::new() };
+        let mut out = Vec::new();
+        let mut pos = start as usize;
+        let mut last = 1;
+        while let Ok(ins) = decode(&s.bytes, &mut pos) {
+            match ins.op {
+                Op::Ret => break,
+                Op::PushInt => last = ins.args[0].int(),
+                Op::Target => {
+                    let c = serde_json::json!({ "name": format!("target{}", ins.args[0].int()), "filter": {}, "min": last });
+                    out.push(serde_json::from_value(c).expect("a valid choice"));
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    /// Resolve a scripted link: fill its target slots from the cards
+    /// chosen (those still there), then run its resolution. `false`: it
+    /// stopped for a pick.
+    pub(super) fn script_resolve(
+        &mut self,
+        link: &Link,
+        eff: &EffectDecl,
+        targets: &[(CardRef, CardId)],
+        ctx: &mut Ctx,
+        ev: &mut Vec<Event>,
+    ) -> bool {
+        let Some((s, i)) = self.script_of(eff, link.card) else {
+            return self.run_link(link, eff, &[], ctx, ev);
+        };
+        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None };
+        let picks: Vec<CardRef> = targets.iter().map(|(r, _)| *r).collect();
+        let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
+            Plan::Done(st) => st,
+            _ => VmState::default(),
+        };
+        for (_, cards) in &mut st.targets {
+            cards.retain(|r| targets.iter().any(|(t, id)| t == r && self.card_at(*r) == Some(*id)));
+        }
+        st.stack.clear();
+        st.pc = s.effects[i].resolution as usize;
+        self.script_run(link, eff, st, ctx, ev)
+    }
+
+    /// Carry on with a scripted link stopped for a pick.
+    pub(super) fn script_resume(&mut self, link: &Link, eff: &EffectDecl, st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
+        self.script_run(link, eff, st, ctx, ev)
+    }
+
+    fn script_run(&mut self, link: &Link, eff: &EffectDecl, mut st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
+        let Some((s, _)) = self.script_of(eff, link.card) else {
+            return self.run_link(link, eff, &[], ctx, ev);
+        };
+        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None };
+        let before = self.effect_player.replace(link.player);
+        loop {
+            if self.is_over() {
+                break;
+            }
+            let step = match self.vm_step(&s.bytes, &mut st, &env) {
+                Ok(step) => step,
+                Err(e) => {
+                    debug_assert!(false, "YGOScript card {} at {}: {e}", link.card, st.pc);
+                    break;
+                }
+            };
+            match step {
+                Step::Next => {}
+                Step::Ret(_) => break,
+                Step::Action(i) => {
+                    if !self.vm_action(&s.bytes, i, &mut st, ctx, ev) {
+                        self.effect_player = before;
+                        self.vm_suspended = Some((st, ctx.clone()));
+                        self.chain.push(link.clone());
+                        return false;
+                    }
+                }
+            }
+        }
+        self.effect_player = before;
+        self.run_link(link, eff, &[], ctx, ev)
+    }
+
+    /// Run `op` on `cards` (as the effect's chosen cards).
+    fn vm_delegate(&mut self, op: Operation, cards: Vec<CardRef>, ctx: &mut Ctx, ev: &mut Vec<Event>) {
+        let saved = std::mem::replace(&mut ctx.chosen, vec![("vm".into(), cards)]);
+        self.run_ops(&[op], ctx, ev);
+        ctx.chosen = saved;
+    }
+
+    /// Carry out an action. `false`: it waits for the player to pick.
+    fn vm_action(&mut self, code: &[u8], i: Instr, st: &mut VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
+        let mut pos = i.at;
+        let _ = decode(code, &mut pos);
+        st.pc = pos;
+        let mut pop = || st.stack.pop();
+        let cards = |v: Option<Value>| match v {
+            Some(Value::Cards(c)) => c,
+            _ => Vec::new(),
+        };
+        let int = |v: Option<Value>| match v {
+            Some(Value::Int(n)) => n,
+            _ => 0,
+        };
+        let chosen = serde_json::json!({ "select": "chosen", "name": "vm" });
+        match i.op {
+            Op::Select => {
+                let count = int(pop()).max(0) as usize;
+                let cands = cards(pop());
+                let have: Vec<CardRef> = ctx.chosen.iter().filter(|(n, _)| n == "vm").flat_map(|(_, v)| v.iter().copied()).collect();
+                let picked = if cands.len() <= count {
+                    cands
+                } else if have.len() >= count {
+                    have
+                } else {
+                    // The player's choice (Fissure: a tie for the lowest ATK).
+                    let options: Vec<CardRef> = cands.iter().copied().filter(|c| !have.contains(c)).collect();
+                    let left = count - have.len();
+                    self.picking = Some(Picking {
+                        player: ctx.me,
+                        card: ctx.card,
+                        name: "vm".into(),
+                        prompt: "Choose a card".into(),
+                        good: options.iter().all(|r| r.player == ctx.me),
+                        min: left,
+                        max: left,
+                        options,
+                        up_to: false,
+                        hand_limit: false,
+                        picked: Vec::new(),
+                    });
+                    st.stack.push(Value::Cards(cands));
+                    st.stack.push(Value::Int(count as i32));
+                    st.pc = i.at;
+                    return false;
+                };
+                ctx.chosen.retain(|(n, _)| n != "vm");
+                st.stack.push(Value::Cards(picked));
+            }
+            Op::Destroy | Op::SendToGraveyard => {
+                let what = cards(pop());
+                let ids: Vec<Option<CardId>> = what.iter().map(|&r| self.card_at(r)).collect();
+                let op = if i.op == Op::Destroy { "destroy" } else { "send_to_grave" };
+                self.vm_delegate(vm_op(serde_json::json!({ "op": op, "what": chosen })), what.clone(), ctx, ev);
+                // The cards it moved.
+                let gone: Vec<CardRef> = what.into_iter().zip(ids).filter(|(r, id)| id.is_some() && self.card_at(*r) != *id).map(|(r, _)| r).collect();
+                st.stack.push(Value::Cards(gone));
+            }
+            Op::Equip => {
+                let def = int(pop());
+                let atk = int(pop());
+                let to = cards(pop());
+                if to.is_empty() {
+                    return true;
+                }
+                ctx.equip_ref = None;
+                self.vm_delegate(vm_op(serde_json::json!({ "op": "equip", "atk": 0, "def": 0, "to": chosen })), to, ctx, ev);
+                if let Some(f) = ctx.equip_ref.and_then(|r| self.field_card_mut(r)) {
+                    f.script_equip = [atk, def];
+                }
+            }
+            Op::GainLp | Op::Damage => {
+                let amount = int(pop());
+                let Some(Value::Players(ps)) = pop() else { return true };
+                for p in ps {
+                    let to = if p == ctx.me { "you" } else { "opponent" };
+                    let op = if i.op == Op::GainLp { "recover" } else { "damage" };
+                    self.vm_delegate(vm_op(serde_json::json!({ "op": op, "to": to, "amount": amount })), Vec::new(), ctx, ev);
+                }
+            }
+            // Targets are chosen at activation (D20).
+            _ => {}
+        }
+        true
+    }
+}

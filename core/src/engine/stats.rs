@@ -113,6 +113,9 @@ impl Duel {
             if self.negated_at(er) || (ec.kind == CardKind::Spell && !spells_reach) || immune_to(eq, er.player) {
                 continue;
             }
+            // A scripted Equip Card's gain (YGOScript `equip`).
+            bonus[0] += fc.script_equip[0];
+            bonus[1] += fc.script_equip[1];
             for op in ec.effects.iter().flat_map(|e| e.operation.iter()) {
                 match op {
                     Operation::Equip { only: Some(f), .. } if !self.matches(f, er.player, r, None) => {}

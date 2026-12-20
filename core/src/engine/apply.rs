@@ -138,7 +138,7 @@ impl Duel {
             Action::Pass if self.picking.is_some() => {
                 // Stopping an "any number of" pick.
                 let p = self.picking.take().expect("legal");
-                if let Some((_, ctx)) = self.suspended.as_mut() {
+                if let Some(ctx) = self.suspended.as_mut().map(|s| &mut s.1).or(self.vm_suspended.as_mut().map(|s| &mut s.1)) {
                     ctx.stopped.push(p.name);
                 }
                 self.resolve_chain(&mut ev);
@@ -155,7 +155,7 @@ impl Duel {
             }
             Action::Pick { card } => {
                 let p = self.picking.take().expect("legal");
-                if let Some((_, ctx)) = self.suspended.as_mut() {
+                if let Some(ctx) = self.suspended.as_mut().map(|s| &mut s.1).or(self.vm_suspended.as_mut().map(|s| &mut s.1)) {
                     match ctx.chosen.iter_mut().find(|(n, _)| *n == p.name) {
                         Some((_, v)) => v.push(card),
                         None => ctx.chosen.push((p.name.clone(), vec![card])),
@@ -287,7 +287,7 @@ impl Duel {
             self.enforce_statics(ev);
             self.refresh_locks();
             // The effect that looked at a hand is done with it.
-            if self.chain.is_empty() && self.picking.is_none() && self.gambling.is_none() && self.suspended.is_none() && self.window.is_none() {
+            if self.chain.is_empty() && self.picking.is_none() && self.gambling.is_none() && self.suspended.is_none() && self.vm_suspended.is_none() && self.window.is_none() {
                 for p in &mut self.players {
                     p.hand_shown = false;
                 }

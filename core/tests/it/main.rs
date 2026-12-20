@@ -76,3 +76,4 @@ mod sod_effects;
 mod starter_effects;
 mod tp1_effects;
 mod tp_effects;
+mod ygoscript_vol1;

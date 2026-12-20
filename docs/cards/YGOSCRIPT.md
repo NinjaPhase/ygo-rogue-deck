@@ -1,0 +1,83 @@
+# YGOScript
+
+Card effects written as `.ygo` source, compiled to bytecode and run by the
+engine's VM. The JSON effects in `cards.db` stay for every card without a
+script; a card with one uses the script instead. Card stats (ATK, Type,
+text) always come from `cards.db`.
+
+So far only OCG Vol.1's ten effect cards are scripted
+(`core/scripts/vol1/vol1.ygo`).
+
+## Where things are
+
+| | |
+|---|---|
+| `core/scripts/**/*.ygo` | the sources |
+| `core/src/script/` | the compiler: `lexer`, `parser`, `compile`, the instruction set (`op`), smart shorts (`smart`), the file format (`file`), header loading (`load`), `disasm` |
+| `core/src/engine/script.rs` | the VM |
+| `core/examples/ygoc.rs` | the compiler command |
+| `assets/data/cards/cards.dat`, `cards.idx` | the compiled output, committed like `cards.db` |
+
+## Compiling
+
+```
+cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards
+cargo run -p duel_core --example ygoc -- --disasm legendary_sword
+```
+
+Card names in scripts (`legendary_sword`) are looked up in `cards.db` and
+compiled to card codes; an unknown or ambiguous name is an error with its
+file, line and column. A test (`ygoscript_vol1::the_compiled_files_are_up_to_date`)
+fails if the committed `cards.dat` isn't what the sources compile to.
+
+The files carry the game's version (`major.minor.patch`), and the game
+refuses a `cards.dat` compiled for another: recompile after a version bump.
+
+## A card
+
+```
+card fissure {
+    effect {
+        label: "Destroy the 1 face-up monster your opponent controls that has the lowest ATK (your choice, if tied).";
+        resolve: [
+            select(face_up & atk == min(atk, face_up, $opp.monster_zone), 1, $opp.monster_zone, 1),
+            destroy($out.1)
+        ];
+    }
+}
+```
+
+- Fields end with `;`, steps in a list with `,`. Whitespace means nothing.
+- `condition: [...]`: all must hold. `when(summoned($opp, NORMAL | FLIP))`
+  is the trigger; no condition is an ignition effect, or a Spell/Trap's
+  activation.
+- `cost: [...]` is paid on activation, `resolve: [...]` happens on
+  resolution. `target(...)` inside `resolve:` is chosen on activation.
+- Filters: `face_up`, `face_down`, `monster`, `spell`, `trap`, `atk`,
+  `def`, `level`, `race`, `attribute`; `&` and, `|` or, `!` not.
+- Zones are a player's: `$user.hand | $user.deck`, `$opp.monster_zone`,
+  `$both.graveyard`.
+- Slots: `target(..., N)` fills `$target.N`; an action's last argument
+  `N` fills `$out.N`.
+
+What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
+(D1–D49) and `COMPILE.md` there (the bytecode).
+
+## Functions so far
+
+`all(filter, zones)`, `count(filter, zones)`, `min`/`max(prop, filter,
+zones)`, `select(filter, count, zones[, out])`, `target(filter, count,
+zones, slot)` or `target(card, slot)`, `destroy(cards[, out])`,
+`send_to_graveyard(cards[, out])`, `equip(card, atk, def)`,
+`gain_lp(player, n)`, `damage(player, n)`, `when(summoned(who, kinds))`.
+
+The VM's actions hand over to the engine's own operations, so negation,
+protection and the rest apply as to any effect.
+
+## Not yet
+
+- `$out.N` filled by a `cost:` isn't carried to `resolve:`.
+- A scripted Equip Spell isn't destroyed when its monster stops being of
+  its Type (the JSON `choose` filter's equip limit).
+- `target(...)` has no prompt text of its own.
+- Only the `summoned` event exists.

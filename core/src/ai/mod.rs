@@ -829,7 +829,21 @@ fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
             }
             _ => false,
         };
+        // A scripted effect says what it does in its header's categories.
+        let scripted = eff.script.map(|sr| {
+            use crate::script::op::category as cat;
+            let bit = match kind {
+                EffectKind::Equip => cat::EQUIP,
+                EffectKind::Damage => cat::DAMAGE,
+                EffectKind::Recover => cat::RECOVER,
+                EffectKind::DestroyAll => cat::DESTROY_ALL,
+                EffectKind::DestroyOpponent => cat::DESTROY_OPP,
+                _ => 0,
+            };
+            sr.category & bit != 0
+        });
         let ok = match kind {
+            _ if scripted.is_some() => scripted == Some(true),
             EffectKind::Lasting => eff.is_lasting() && !eff.is_equip(),
             _ => eff.operation.iter().any(|op| match (kind, op) {
                 (EffectKind::Equip, Operation::Equip { .. }) => !weakens(op),
@@ -974,6 +988,10 @@ fn misaimed(duel: &Duel, me: PlayerId, a: &Action) -> bool {
     }
     let Some(card) = duel.card_at(*source).and_then(|id| duel.card(id)) else { return false };
     let on_field = |r: &CardRef| matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone);
+    // A scripted Equip Card helps the monster it is equipped to.
+    if let Some(sr) = card.effects.iter().find_map(|e| e.script) {
+        return sr.category & crate::script::op::category::EQUIP != 0 && targets.iter().any(|r| r.player != me);
+    }
     let effects: Vec<_> = card.effects.iter().filter(|e| !e.trigger.is_marker() && !e.choose.is_empty()).collect();
     !effects.is_empty()
         && effects.iter().all(|eff| {

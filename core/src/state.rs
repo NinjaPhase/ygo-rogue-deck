@@ -169,6 +169,10 @@ pub struct FieldCard {
     /// Monsters it destroyed by battle this Battle Phase: (owner, card).
     #[serde(default)]
     pub battle_kills: Vec<(PlayerId, CardId)>,
+    /// The ATK and DEF a scripted Equip Card gives the monster it is
+    /// equipped to (YGOScript `equip`).
+    #[serde(default)]
+    pub script_equip: [i32; 2],
     /// Its ATK is halved while this card stays face-up there (Mirror Wall).
     #[serde(default)]
     pub halved_by: Option<(CardRef, CardId)>,
@@ -439,6 +443,7 @@ impl FieldCard {
             declared: Vec::new(),
             attacks: 0,
             battle_kills: Vec::new(),
+            script_equip: [0, 0],
             halved_by: None,
             bound_by: None,
             position_locked_until: None,

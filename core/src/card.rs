@@ -669,6 +669,11 @@ impl CardDb {
         self.scripts.get(&id).map(|s| &**s)
     }
 
+    /// [`Self::script`], shared.
+    pub fn script_arc(&self, id: CardId) -> Option<std::sync::Arc<crate::script::load::CardScript>> {
+        self.scripts.get(&id).cloned()
+    }
+
     pub fn is_empty(&self) -> bool {
         self.cards.is_empty()
     }

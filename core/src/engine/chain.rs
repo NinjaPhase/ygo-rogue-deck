@@ -523,12 +523,21 @@ impl Duel {
     pub(super) fn resolve_chain(&mut self, ev: &mut Vec<Event>) {
         // Resuming after a coin call: the chain was announced already.
         if self.suspended.is_none()
+            && self.vm_suspended.is_none()
             && self.sigf.archfiend_die.is_none()
             && !self.tlm_calling()
             && self.chain.last().is_none_or(|l| l.call.is_none() && l.declared.is_empty())
         {
             ev.push(Event::ChainResolving { links: self.chain.len() });
             self.announced_link = None;
+        }
+        // Resuming a scripted link after a pick.
+        if let Some((st, mut ctx)) = self.vm_suspended.take() {
+            let link = self.chain.pop().expect("a suspended link");
+            let eff = self.link_effect(&link).cloned().expect("it was resolving");
+            if !self.script_resume(&link, &eff, st, &mut ctx, ev) {
+                return;
+            }
         }
         // Resuming after a pick: the rest of that link's operations.
         if let Some((ops, mut ctx)) = self.suspended.take() {
@@ -760,6 +769,13 @@ impl Duel {
             // (Unstable DNA's Type and Attribute).
             if !link.declared.is_empty() && !eff.statics.is_empty() && link.source.loc == Location::Sigil {
                 self.sigf_keep_declared(link.source, link.declared.clone());
+            }
+            // YGOScript: the VM resolves it.
+            if eff.script.is_some() {
+                if !self.script_resolve(&link, &eff, &targets, &mut ctx, ev) {
+                    return;
+                }
+                continue;
             }
             let ops = bind(&eff.operation, &link.declared);
             if !self.run_link(&link, &eff, &ops, &mut ctx, ev) {

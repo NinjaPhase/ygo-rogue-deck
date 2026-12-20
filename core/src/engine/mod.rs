@@ -92,6 +92,7 @@ mod sigil_archetypes;
 mod sigil_summon;
 // Rogue sigils' rules for the whole duel.
 mod sigil_rules;
+mod script;
 
 #[derive(Debug, Clone)]
 pub struct Duel {
@@ -172,6 +173,8 @@ pub struct Duel {
     picking: Option<Picking>,
     /// The rest of the resolving link's operations, while it waits.
     suspended: Option<(Vec<Operation>, Ctx)>,
+    /// A scripted link's VM, stopped for a pick (see `script`).
+    vm_suspended: Option<(script::VmState, Ctx)>,
     /// What the first link of the chain answered: chained cards can still
     /// answer it (ygopro keeps the event open while the chain builds).
     chain_cause: Option<WindowCause>,
@@ -417,6 +420,7 @@ impl Duel {
             banish_destroyed: false,
             picking: None,
             suspended: None,
+            vm_suspended: None,
             chain_cause: None,
             building: false,
             attack_field: Vec::new(),
@@ -735,6 +739,9 @@ impl Duel {
         };
         if let Some(copied) = self.rds_copied(eff, self.chain.len().checked_sub(1)) {
             return copied.choose;
+        }
+        if eff.script.is_some() {
+            return self.script_choices(eff, id);
         }
         if let Some(Operation::FusionSummon { from, .. }) =
             eff.operation.iter().find(|o| matches!(o, Operation::FusionSummon { .. }))

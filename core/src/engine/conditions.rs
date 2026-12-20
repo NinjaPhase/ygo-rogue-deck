@@ -19,6 +19,9 @@ impl Duel {
         if !self.conditions_hold(eff, me, Some(source), trigger_card) || !self.has_effect(eff, me, source, trigger_card) {
             return Vec::new();
         }
+        if eff.script.is_some() {
+            return self.script_target_options(eff, me, source, trigger_card);
+        }
         if let Some(Operation::FusionSummon { tribute: true, fusion, .. }) =
             eff.operation.iter().find(|o| matches!(o, Operation::FusionSummon { .. }))
         {
@@ -294,6 +297,7 @@ impl Duel {
 
     pub(super) fn conditions_hold(&self, eff: &EffectDecl, me: PlayerId, this: Option<CardRef>, trigger_card: Option<CardRef>) -> bool {
         eff.condition.iter().all(|c| self.condition_holds(c, me, this, trigger_card, &[]))
+            && (eff.script.is_none() || self.script_conditions_hold(eff, me, this, trigger_card))
     }
 
     pub(super) fn condition_holds(
