@@ -84,11 +84,12 @@ ops! {
     PushInt = 0x21, "push_int", [Smart];
     PushNeg = 0x22, "push_neg", [Smart];
     PushInt32 = 0x23, "push_int32", [Int32];
-    /// `$user` (0), `$opp` (1), `$both` (2).
+    /// Players, a `who` mask: `$user` (1), `$opp` (2), both (3, as
+    /// `$user | $opp` folds to).
     Player = 0x24, "player", [Smart];
     /// Players → their zones of one kind (`ZoneKind`).
     Zone = 0x25, "zone", [Smart];
-    /// Two zone or card lists → both.
+    /// Two player, zone or card lists → both.
     Union = 0x26, "union", [];
     This = 0x27, "this", [];
     /// `$event.card`: the card that caused the trigger.
@@ -156,11 +157,10 @@ pub mod summon {
     pub const TRIBUTE: u16 = 8;
 }
 
-/// Whose event: `$user`, `$opp`, `$both`.
+/// Players as a bit mask: `$user`, `$opp`, and `$user | $opp` for both.
 pub mod who {
-    pub const USER: u16 = 0;
-    pub const OPP: u16 = 1;
-    pub const BOTH: u16 = 2;
+    pub const USER: u16 = 1;
+    pub const OPP: u16 = 2;
 }
 
 /// Zones, as player properties (`$user.monster_zone`).

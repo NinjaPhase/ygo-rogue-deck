@@ -56,7 +56,9 @@ card fissure {
 - Filters: `face_up`, `face_down`, `monster`, `spell`, `trap`, `atk`,
   `def`, `level`, `race`, `attribute`; `&` and, `|` or, `!` not.
 - Zones are a player's: `$user.hand | $user.deck`, `$opp.monster_zone`,
-  `$both.graveyard`.
+  `$user.graveyard | $opp.graveyard`. Players are a bit mask: there is no
+  `$both`, `$user | $opp` is both (`($user | $opp).graveyard`,
+  `summoned($user | $opp, NORMAL)`).
 - Slots: `target(..., N)` fills `$target.N`; an action's last argument
   `N` fills `$out.N`.
 - Named arguments come after the others: `target(..., 1, select = true)`

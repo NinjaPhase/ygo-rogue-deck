@@ -232,13 +232,22 @@ fn requirements(resolve: &[Expr]) -> Vec<Expr> {
     out
 }
 
+/// `$user`, `$opp` or an `|` of them, as a `who` mask.
+fn who_mask(e: &Expr) -> Option<u16> {
+    match &e.kind {
+        ExprKind::Var(v) if v == "user" => Some(op::who::USER),
+        ExprKind::Var(v) if v == "opp" => Some(op::who::OPP),
+        ExprKind::Binary(BinOp::Or, a, b) => Some(who_mask(a)? | who_mask(b)?),
+        _ => None,
+    }
+}
+
 /// Whose cards an expression reaches: (the user's, the opponent's).
 fn owners(e: &Expr, slots: &HashMap<String, Expr>) -> (bool, bool) {
     match &e.kind {
         ExprKind::Var(v) => match v.as_str() {
             "user" => (true, false),
             "opp" => (false, true),
-            "both" => (true, true),
             _ => (false, false),
         },
         ExprKind::Field(b, f) => match &b.kind {
@@ -362,11 +371,8 @@ impl Cx<'_> {
                 let [who, kinds] = ev_args.as_slice() else {
                     return self.err(&ev.pos, "`summoned` takes whose summon and which kinds: summoned($opp, NORMAL | FLIP)");
                 };
-                let who = match &who.kind {
-                    ExprKind::Var(v) if v == "user" => op::who::USER,
-                    ExprKind::Var(v) if v == "opp" => op::who::OPP,
-                    ExprKind::Var(v) if v == "both" => op::who::BOTH,
-                    _ => return self.err(&who.pos, "expected `$user`, `$opp` or `$both`"),
+                let Some(who) = who_mask(who) else {
+                    return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`");
                 };
                 let kinds = self.const_int(kinds)?;
                 self.op(Op::Trigger);
@@ -491,7 +497,7 @@ impl Cx<'_> {
         let args = &positional(args);
         match name {
             "all" => {
-                self.arity(e, name, args, &[2], "a filter and zones: all(monster, $both.monster_zone)")?;
+                self.arity(e, name, args, &[2], "a filter and zones: all(monster, $user.monster_zone | $opp.monster_zone)")?;
                 self.cards_in(&args[1])?;
                 self.filter(&args[0])?;
                 Ok(Ty::Cards)
@@ -630,7 +636,7 @@ impl Cx<'_> {
                 let n = match v.as_str() {
                     "user" => op::who::USER,
                     "opp" => op::who::OPP,
-                    "both" => op::who::BOTH,
+                    "both" => return self.err(&e.pos, "there is no `$both`: `$user | $opp` (or `$user.monster_zone | $opp.monster_zone`)"),
                     "target" | "out" => return self.err(&e.pos, format!("`${v}` needs a slot: `${v}.1`")),
                     "event" => return self.err(&e.pos, "`$event` needs a field: `$event.card`"),
                     _ => return self.err(&e.pos, format!("unknown variable `${v}`")),
@@ -692,6 +698,12 @@ impl Cx<'_> {
                 self.op(Op::Not);
                 Ok(Ty::Bool)
             }
+            // `$user | $opp`: one player mask, folded at compile time.
+            ExprKind::Binary(BinOp::Or, ..) if let Some(mask) = who_mask(e) => {
+                self.op(Op::Player);
+                put_smart(&mut self.out, mask);
+                Ok(Ty::Players)
+            }
             ExprKind::Binary(op, a, b) => {
                 let ta = self.expr(a, pred)?;
                 let tb = self.expr(b, pred)?;
@@ -750,7 +762,7 @@ mod tests {
     #[test]
     fn compiles_an_equip() {
         let c = compile(
-            "card legendary_sword { effect { label: \"x\"; resolve: [ target(face_up & race == WARRIOR, 1, $both.monster_zone, 1), equip($target.1, 300, 300) ]; } }",
+            "card legendary_sword { effect { label: \"x\"; resolve: [ target(face_up & race == WARRIOR, 1, $user.monster_zone | $opp.monster_zone, 1), equip($target.1, 300, 300) ]; } }",
         )
         .unwrap();
         assert_eq!(c.code, 61854111);
@@ -758,13 +770,21 @@ mod tests {
     }
 
     #[test]
+    fn players_are_a_mask() {
+        let both = compile("card legendary_sword { effect { resolve: [ destroy(all(monster, ($user | $opp).monster_zone)) ]; } }").unwrap();
+        assert!(both.bytes.windows(2).any(|w| w[0] == Op::Player as u8 && w[1] == 3), "folded to one mask");
+        let e = compile("card legendary_sword { effect { resolve: [ destroy(all(monster, $both.monster_zone)) ]; } }").unwrap_err();
+        assert!(e.msg.contains("no `$both`"), "{e}");
+    }
+
+    #[test]
     fn target_select_is_a_flag() {
-        let with = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $both.monster_zone, 1, select = true), equip($target.1, 1, 1) ]; } }").unwrap();
-        let without = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $both.monster_zone, 1), equip($target.1, 1, 1) ]; } }").unwrap();
+        let with = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true), equip($target.1, 1, 1) ]; } }").unwrap();
+        let without = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1), equip($target.1, 1, 1) ]; } }").unwrap();
         let flag = |c: &CardCode| c.bytes.windows(3).find(|w| w[0] == Op::Target as u8 && w[1] == 1).map(|w| w[2]);
         assert_eq!(flag(&with), Some(op::TARGET_SELECT as u8));
         assert_eq!(flag(&without), Some(0));
-        let e = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $both.monster_zone, 1, pick = true) ]; } }").unwrap_err();
+        let e = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, pick = true) ]; } }").unwrap_err();
         assert!(e.msg.contains("no option `pick`"), "{e}");
         let e = compile("card legendary_sword { effect { resolve: [ damage($opp, 1, select = true) ]; } }").unwrap_err();
         assert!(e.msg.contains("no named arguments"), "{e}");

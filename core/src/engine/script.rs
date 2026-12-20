@@ -174,11 +174,11 @@ impl Duel {
             Op::Ret => return Ok(Step::Ret(st.stack.pop())),
             Op::PushInt | Op::PushInt32 => st.stack.push(Value::Int(arg(0) as i32)),
             Op::PushNeg => st.stack.push(Value::Int(-(arg(0) as i32))),
-            Op::Player => st.stack.push(Value::Players(match arg(0) as u16 {
-                who::USER => vec![env.me],
-                who::OPP => vec![opponent(env.me)],
-                _ => vec![env.me, opponent(env.me)],
-            })),
+            Op::Player => {
+                let mask = arg(0) as u16;
+                let ps = [(who::USER, env.me), (who::OPP, opponent(env.me))];
+                st.stack.push(Value::Players(ps.into_iter().filter(|(bit, _)| mask & bit != 0).map(|(_, p)| p).collect()));
+            }
             Op::Zone => {
                 let Value::Players(ps) = pop(st)? else { return Err("`zone` of something not a player".into()) };
                 st.stack.push(Value::Zones(ps.into_iter().map(|p| (p, arg(0) as u16)).collect()));
@@ -187,6 +187,10 @@ impl Duel {
                 let b = pop(st)?;
                 let a = pop(st)?;
                 st.stack.push(match (a, b) {
+                    (Value::Players(mut a), Value::Players(b)) => {
+                        a.extend(b.into_iter().filter(|p| !a.contains(p)).collect::<Vec<_>>());
+                        Value::Players(a)
+                    }
                     (Value::Zones(mut a), Value::Zones(b)) => {
                         a.extend(b.into_iter().filter(|z| !a.contains(z)).collect::<Vec<_>>());
                         Value::Zones(a)

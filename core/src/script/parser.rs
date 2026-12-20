@@ -334,7 +334,7 @@ mod tests {
 
     #[test]
     fn named_arguments() {
-        let cards = parse("t.ygo", "card x { effect { resolve: [ target(face_up, 1, $both.monster_zone, 1, select = true) ]; } }").unwrap();
+        let cards = parse("t.ygo", "card x { effect { resolve: [ target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true) ]; } }").unwrap();
         let ExprKind::Call(_, args) = &cards[0].effects[0].resolve[0].kind else { panic!() };
         assert!(matches!(&args[4].kind, ExprKind::Named(n, v) if n == "select" && v.kind == ExprKind::Ident("true".into())));
     }

@@ -23,7 +23,7 @@ pub fn disasm(dat: &DatFile, code: u32, idents: &Idents) -> Result<String, Strin
                     (Op::Zone, 0) => op::ZONES.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
                     (Op::Prop | Op::Min | Op::Max, 0) => op::PROPS.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
                     (Op::Is, 0) => op::TESTS.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
-                    (Op::Player, 0) => ["$user", "$opp", "$both"].get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
+                    (Op::Player, 0) => ["", "$user", "$opp", "$user | $opp"].get(*n as usize).filter(|z| !z.is_empty()).map_or(n.to_string(), |z| z.to_string()),
                     (Op::List, 1) => op::LIST_KINDS.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
                     _ => n.to_string(),
                 },

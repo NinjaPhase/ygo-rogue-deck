@@ -45,7 +45,7 @@ pub enum ExprKind {
     Str(String),
     /// A plain name: `this`, `face_up`, `WARRIOR`, `toon_world`.
     Ident(String),
-    /// `$user`, `$opp`, `$both`, `$target`, `$out`, `$event`.
+    /// `$user`, `$opp`, `$target`, `$out`, `$event`.
     Var(String),
     /// `a.b`, `$out.1` (the field as written).
     Field(Box<Expr>, String),
