@@ -1,0 +1,61 @@
+//! The parsed form of a `.ygo` file.
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pos {
+    pub line: u32,
+    pub col: u32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CardDef {
+    pub ident: String,
+    pub pos: Pos,
+    /// `lists: { armed_dragon_lv5: special_summon };`
+    pub lists: Vec<(String, String, Pos)>,
+    pub effects: Vec<EffectDef>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct EffectDef {
+    pub line: u32,
+    pub label: Option<String>,
+    pub condition: Vec<Expr>,
+    pub optional: bool,
+    pub prompt: Option<String>,
+    pub speed: Option<(String, Pos)>,
+    pub cost: Vec<Expr>,
+    pub resolve: Vec<Expr>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinOp {
+    And,
+    Or,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ExprKind {
+    Int(i64),
+    Str(String),
+    /// A plain name: `this`, `face_up`, `WARRIOR`, `toon_world`.
+    Ident(String),
+    /// `$user`, `$opp`, `$both`, `$target`, `$out`, `$event`.
+    Var(String),
+    /// `a.b`, `$out.1` (the field as written).
+    Field(Box<Expr>, String),
+    Call(String, Vec<Expr>),
+    Binary(BinOp, Box<Expr>, Box<Expr>),
+    Not(Box<Expr>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub pos: Pos,
+}

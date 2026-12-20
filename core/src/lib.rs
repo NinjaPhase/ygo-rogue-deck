@@ -15,6 +15,7 @@ pub mod phase;
 pub mod rogue;
 #[cfg(feature = "scenario")]
 pub mod scenario;
+pub mod script;
 pub mod save;
 pub mod settings_file;
 pub mod state;

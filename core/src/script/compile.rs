@@ -1,0 +1,758 @@
+//! AST → bytecode, one card entry at a time (`COMPILE.md`).
+//!
+//! An entry is the card's header (what the card is, its effects, their
+//! fields and where their code starts), then the code blocks. `target(...)`
+//! is lifted out of `resolve:` into the activation code (D20); what a
+//! resolution needs to do anything becomes `requires` (D18) and what it
+//! does a `category`, for the AI.
+
+use std::collections::HashMap;
+
+use super::ast::*;
+use super::op::{self, Op, category};
+use super::smart::*;
+use super::{Error, Idents};
+use crate::effects::{ATTRIBUTES, RACES};
+
+/// One card's compiled entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CardCode {
+    pub code: u32,
+    pub bytes: Vec<u8>,
+    /// Source lines of instruction ranges: (start, end, line), offsets in
+    /// `bytes`.
+    pub spans: Vec<(u32, u32, u32)>,
+}
+
+/// The value an expression leaves on the stack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ty {
+    Int,
+    Bool,
+    Cards,
+    Zones,
+    Players,
+    Code,
+    /// Nothing (an action without a result).
+    Unit,
+}
+
+/// What a code block holds, to compile once the header is written.
+enum Block<'a> {
+    Activation(&'a EffectDef),
+    Resolution(&'a EffectDef),
+    Condition(&'a Expr),
+    /// `count(cards) > 0`.
+    Requires(Expr),
+}
+
+struct Cx<'a> {
+    file: &'a str,
+    idents: &'a Idents,
+    out: Vec<u8>,
+    spans: Vec<(u32, u32, u32)>,
+    /// Predicates still to place: where their address goes, and the filter.
+    preds: Vec<(usize, Expr)>,
+    targets: Vec<u16>,
+    outs: Vec<u16>,
+}
+
+pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardCode, Error> {
+    let err = |pos: &Pos, msg: String| Error { file: file.into(), line: pos.line, col: pos.col, msg };
+    let code = idents.code(&card.ident).map_err(|m| err(&card.pos, m))?;
+    let mut cx = Cx { file, idents, out: Vec::new(), spans: Vec::new(), preds: Vec::new(), targets: Vec::new(), outs: Vec::new() };
+    cx.op(Op::Card);
+    put_u32(&mut cx.out, code);
+    for (name, kind, pos) in &card.lists {
+        let listed = idents.code(name).map_err(|m| err(pos, m))?;
+        let k = op::LIST_KINDS
+            .iter()
+            .position(|k| k == kind)
+            .ok_or_else(|| err(pos, format!("`{kind}` is not one of {}", op::LIST_KINDS.join(", "))))?;
+        cx.op(Op::List);
+        put_u32(&mut cx.out, listed);
+        put_smart(&mut cx.out, k as u16);
+    }
+    // The header: each effect's fields, with its blocks' addresses to fill.
+    let mut blocks: Vec<(usize, Block)> = Vec::new();
+    for eff in &card.effects {
+        let start = cx.out.len();
+        cx.op(Op::EffectBegin);
+        if let Some(l) = &eff.label {
+            cx.op(Op::Label);
+            put_str(&mut cx.out, l);
+        }
+        if eff.optional {
+            cx.op(Op::Optional);
+        }
+        if let Some(p) = &eff.prompt {
+            cx.op(Op::Prompt);
+            put_str(&mut cx.out, p);
+        }
+        if let Some((s, pos)) = &eff.speed {
+            let n = match s.as_str() {
+                "normal" => 1,
+                "quick" => 2,
+                "counter" => 3,
+                _ => return Err(err(pos, format!("speed is `quick` or `counter`, not `{s}`"))),
+            };
+            cx.op(Op::Speed);
+            put_smart(&mut cx.out, n);
+        }
+        if eff.optional && eff.prompt.is_none() {
+            return Err(Error { file: file.into(), line: eff.line, col: 1, msg: "an optional effect needs a `prompt:` (D16)".into() });
+        }
+        for c in &eff.condition {
+            match &c.kind {
+                ExprKind::Call(f, args) if f == "when" => cx.trigger(c, args)?,
+                _ => {
+                    cx.op(Op::Condition);
+                    blocks.push((cx.addr_slot(), Block::Condition(c)));
+                }
+            }
+        }
+        for r in requirements(&eff.resolve) {
+            cx.op(Op::Requires);
+            blocks.push((cx.addr_slot(), Block::Requires(r)));
+        }
+        let cat = categories(eff);
+        if cat != 0 {
+            cx.op(Op::Category);
+            put_smart(&mut cx.out, cat);
+        }
+        if !eff.cost.is_empty() || eff.resolve.iter().any(is_target) {
+            cx.op(Op::Activation);
+            blocks.push((cx.addr_slot(), Block::Activation(eff)));
+        }
+        cx.op(Op::Resolution);
+        blocks.push((cx.addr_slot(), Block::Resolution(eff)));
+        cx.op(Op::EffectEnd);
+        cx.spans.push((start as u32, cx.out.len() as u32, eff.line));
+    }
+    cx.op(Op::CardEnd);
+    // The blocks, in the order the header names them.
+    for (slot, block) in blocks {
+        cx.patch(slot);
+        match block {
+            Block::Activation(eff) => {
+                cx.targets.clear();
+                cx.outs.clear();
+                for s in &eff.cost {
+                    cx.statement(s)?;
+                }
+                for s in eff.resolve.iter().filter(|s| is_target(s)) {
+                    cx.statement(s)?;
+                }
+                cx.op(Op::Ret);
+            }
+            Block::Resolution(eff) => {
+                // Slots the cost and targets fill are there to read.
+                cx.targets.clear();
+                cx.outs.clear();
+                cx.cost_slots(eff)?;
+                for s in eff.resolve.iter() {
+                    if is_target(s) {
+                        let ExprKind::Call(_, args) = &s.kind else { unreachable!() };
+                        let slot = cx.slot(args.last().expect("checked"))?;
+                        cx.targets.push(slot);
+                    } else {
+                        cx.statement(s)?;
+                    }
+                }
+                cx.op(Op::Ret);
+            }
+            Block::Condition(e) => {
+                let start = cx.out.len();
+                cx.want(e, false, &[Ty::Bool])?;
+                cx.op(Op::Ret);
+                cx.spans.push((start as u32, cx.out.len() as u32, e.pos.line));
+            }
+            Block::Requires(e) => {
+                let start = cx.out.len();
+                cx.want(&e, false, &[Ty::Cards])?;
+                cx.op(Op::Count);
+                cx.int(0);
+                cx.op(Op::Gt);
+                cx.op(Op::Ret);
+                cx.spans.push((start as u32, cx.out.len() as u32, e.pos.line));
+            }
+        }
+        cx.flush_preds()?;
+    }
+    Ok(CardCode { code, bytes: cx.out, spans: cx.spans })
+}
+
+fn is_target(s: &Expr) -> bool {
+    matches!(&s.kind, ExprKind::Call(f, _) if f == "target")
+}
+
+/// Whether `e` reads a slot (`$target.N`, `$out.N`): known only once the
+/// effect is used.
+fn reads_slot(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Var(v) => v == "target" || v == "out",
+        ExprKind::Field(b, _) | ExprKind::Not(b) => reads_slot(b),
+        ExprKind::Call(_, args) => args.iter().any(reads_slot),
+        ExprKind::Binary(_, a, b) => reads_slot(a) || reads_slot(b),
+        _ => false,
+    }
+}
+
+/// The cards a resolution must find some of to do anything (D18): what it
+/// destroys or sends, or selects from, when that is known beforehand.
+fn requirements(resolve: &[Expr]) -> Vec<Expr> {
+    let mut out = Vec::new();
+    for s in resolve {
+        let ExprKind::Call(f, args) = &s.kind else { continue };
+        let cards = match f.as_str() {
+            "select" => Some(s),
+            "destroy" | "send_to_graveyard" => args.first(),
+            _ => None,
+        };
+        let Some(cards) = cards else { continue };
+        if reads_slot(cards) {
+            continue;
+        }
+        // From a select: that there is something to select.
+        let cards = match &cards.kind {
+            ExprKind::Call(g, a) if g == "select" && a.len() >= 3 => {
+                Expr { kind: ExprKind::Call("all".into(), vec![a[0].clone(), a[2].clone()]), pos: cards.pos.clone() }
+            }
+            _ => cards.clone(),
+        };
+        out.push(cards);
+    }
+    out
+}
+
+/// Whose cards an expression reaches: (the user's, the opponent's).
+fn owners(e: &Expr, slots: &HashMap<String, Expr>) -> (bool, bool) {
+    match &e.kind {
+        ExprKind::Var(v) => match v.as_str() {
+            "user" => (true, false),
+            "opp" => (false, true),
+            "both" => (true, true),
+            _ => (false, false),
+        },
+        ExprKind::Field(b, f) => match &b.kind {
+            ExprKind::Var(v) if v == "target" || v == "out" => {
+                slots.get(&format!("{v}.{f}")).map_or((false, false), |src| owners(src, slots))
+            }
+            _ => owners(b, slots),
+        },
+        ExprKind::Call(_, args) => args.iter().fold((false, false), |(a, b), x| {
+            let (c, d) = owners(x, slots);
+            (a || c, b || d)
+        }),
+        ExprKind::Binary(_, a, b) => {
+            let (x, y) = owners(a, slots);
+            let (z, w) = owners(b, slots);
+            (x || z, y || w)
+        }
+        ExprKind::Not(b) => owners(b, slots),
+        _ => (false, false),
+    }
+}
+
+/// What the effect does, for the AI.
+fn categories(eff: &EffectDef) -> u16 {
+    let mut slots: HashMap<String, Expr> = HashMap::new();
+    let mut cat = 0;
+    for s in eff.cost.iter().chain(&eff.resolve) {
+        let ExprKind::Call(f, args) = &s.kind else { continue };
+        let slot_of = |e: Option<&Expr>| match e.map(|e| &e.kind) {
+            Some(ExprKind::Int(n)) => Some(n.to_string()),
+            _ => None,
+        };
+        match f.as_str() {
+            "target" => {
+                if let Some(n) = slot_of(args.last()) {
+                    slots.insert(format!("target.{n}"), s.clone());
+                }
+            }
+            "select" if args.len() == 4 => {
+                if let Some(n) = slot_of(args.last()) {
+                    slots.insert(format!("out.{n}"), s.clone());
+                }
+            }
+            "destroy" => {
+                let Some(what) = args.first() else { continue };
+                match owners(what, &slots) {
+                    (true, true) => cat |= category::DESTROY_ALL,
+                    (false, true) => cat |= category::DESTROY_OPP,
+                    _ => {}
+                }
+            }
+            "equip" => cat |= category::EQUIP,
+            "damage" if args.first().is_some_and(|p| owners(p, &slots) == (false, true)) => cat |= category::DAMAGE,
+            "gain_lp" => cat |= category::RECOVER,
+            _ => {}
+        }
+    }
+    cat
+}
+
+/// `WARRIOR`, `DARK`, `NORMAL`: an upper-case name's value.
+fn constant(name: &str) -> Option<i32> {
+    let lower = name.to_ascii_lowercase().replace('_', "-");
+    if let Some(i) = RACES.iter().position(|r| *r == lower) {
+        return Some(i as i32);
+    }
+    if let Some(i) = ATTRIBUTES.iter().position(|a| *a == lower) {
+        return Some(i as i32);
+    }
+    Some(match name {
+        "NORMAL" => op::summon::NORMAL,
+        "SPECIAL" => op::summon::SPECIAL,
+        "FLIP" => op::summon::FLIP,
+        "TRIBUTE" => op::summon::TRIBUTE,
+        _ => return None,
+    } as i32)
+}
+
+impl Cx<'_> {
+    fn err<T>(&self, pos: &Pos, msg: impl Into<String>) -> Result<T, Error> {
+        Err(Error { file: self.file.into(), line: pos.line, col: pos.col, msg: msg.into() })
+    }
+
+    fn op(&mut self, op: Op) {
+        put_smart(&mut self.out, op as u16);
+    }
+
+    /// Room for a block's address, filled by `patch`.
+    fn addr_slot(&mut self) -> usize {
+        let at = self.out.len();
+        put_u16(&mut self.out, 0);
+        at
+    }
+
+    /// Point the address at `slot` to here.
+    fn patch(&mut self, slot: usize) {
+        let here = u16::try_from(self.out.len()).expect("card entry over 64 KiB");
+        self.out[slot..slot + 2].copy_from_slice(&here.to_le_bytes());
+    }
+
+    fn int(&mut self, n: i64) {
+        if (0..=SMART_MAX as i64).contains(&n) {
+            self.op(Op::PushInt);
+            put_smart(&mut self.out, n as u16);
+        } else if (-(SMART_MAX as i64)..0).contains(&n) {
+            self.op(Op::PushNeg);
+            put_smart(&mut self.out, (-n) as u16);
+        } else {
+            self.op(Op::PushInt32);
+            self.out.extend_from_slice(&(n as i32).to_le_bytes());
+        }
+    }
+
+    /// `when(summoned($opp, NORMAL | FLIP))` → the trigger header.
+    fn trigger(&mut self, at: &Expr, args: &[Expr]) -> Result<(), Error> {
+        let [ev] = args else { return self.err(&at.pos, "`when` takes one event") };
+        let ExprKind::Call(name, ev_args) = &ev.kind else { return self.err(&ev.pos, "expected an event, like `summoned(...)`") };
+        match name.as_str() {
+            "summoned" => {
+                let [who, kinds] = ev_args.as_slice() else {
+                    return self.err(&ev.pos, "`summoned` takes whose summon and which kinds: summoned($opp, NORMAL | FLIP)");
+                };
+                let who = match &who.kind {
+                    ExprKind::Var(v) if v == "user" => op::who::USER,
+                    ExprKind::Var(v) if v == "opp" => op::who::OPP,
+                    ExprKind::Var(v) if v == "both" => op::who::BOTH,
+                    _ => return self.err(&who.pos, "expected `$user`, `$opp` or `$both`"),
+                };
+                let kinds = self.const_int(kinds)?;
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::SUMMONED);
+                put_smart(&mut self.out, who);
+                put_smart(&mut self.out, kinds as u16);
+                Ok(())
+            }
+            _ => self.err(&ev.pos, format!("unknown event `{name}` (known: summoned)")),
+        }
+    }
+
+    fn const_int(&self, e: &Expr) -> Result<i32, Error> {
+        match &e.kind {
+            ExprKind::Int(n) => Ok(*n as i32),
+            ExprKind::Ident(n) => constant(n).map_or_else(|| self.err(&e.pos, format!("`{n}` is not a constant")), Ok),
+            ExprKind::Binary(BinOp::Or, a, b) => Ok(self.const_int(a)? | self.const_int(b)?),
+            _ => self.err(&e.pos, "expected a constant"),
+        }
+    }
+
+    fn slot(&self, e: &Expr) -> Result<u16, Error> {
+        match &e.kind {
+            ExprKind::Int(n) if (1..=SMART_MAX as i64).contains(n) => Ok(*n as u16),
+            _ => self.err(&e.pos, "expected a slot number (1, 2, ...)"),
+        }
+    }
+
+    /// The slots a cost fills, for its resolution to read (D25).
+    fn cost_slots(&mut self, eff: &EffectDef) -> Result<(), Error> {
+        for s in &eff.cost {
+            if let ExprKind::Call(f, args) = &s.kind
+                && matches!(f.as_str(), "select" | "destroy" | "send_to_graveyard")
+                && args.len() == if f == "select" { 4 } else { 2 }
+            {
+                let n = self.slot(args.last().expect("checked"))?;
+                self.outs.push(n);
+            }
+        }
+        Ok(())
+    }
+
+    /// A statement of `cost:` or `resolve:`: its value is dropped.
+    fn statement(&mut self, s: &Expr) -> Result<(), Error> {
+        let start = self.out.len();
+        if !matches!(&s.kind, ExprKind::Call(..)) {
+            return self.err(&s.pos, "expected an action, like `destroy(...)`");
+        }
+        let ty = self.expr(s, false)?;
+        if ty != Ty::Unit {
+            self.op(Op::Pop);
+        }
+        self.spans.push((start as u32, self.out.len() as u32, s.pos.line));
+        Ok(())
+    }
+
+    fn want(&mut self, e: &Expr, pred: bool, tys: &[Ty]) -> Result<Ty, Error> {
+        let ty = self.expr(e, pred)?;
+        if tys.contains(&ty) {
+            Ok(ty)
+        } else {
+            let names: Vec<String> = tys.iter().map(|t| format!("{t:?}").to_lowercase()).collect();
+            self.err(&e.pos, format!("expected {}, found {}", names.join(" or "), format!("{ty:?}").to_lowercase()))
+        }
+    }
+
+    /// Zones or cards to choose among.
+    fn cards_in(&mut self, e: &Expr) -> Result<(), Error> {
+        self.want(e, false, &[Ty::Zones, Ty::Cards]).map(|_| ())
+    }
+
+    /// `filter` applied to the cards on top of the stack.
+    fn filter(&mut self, f: &Expr) -> Result<(), Error> {
+        self.op(Op::Filter);
+        let slot = self.addr_slot();
+        self.preds.push((slot, f.clone()));
+        Ok(())
+    }
+
+    fn flush_preds(&mut self) -> Result<(), Error> {
+        while !self.preds.is_empty() {
+            let (slot, f) = self.preds.remove(0);
+            self.patch(slot);
+            self.want(&f, true, &[Ty::Bool])?;
+            self.op(Op::Ret);
+        }
+        Ok(())
+    }
+
+    fn arity(&self, e: &Expr, name: &str, args: &[Expr], ok: &[usize], usage: &str) -> Result<(), Error> {
+        if ok.contains(&args.len()) { Ok(()) } else { self.err(&e.pos, format!("`{name}` takes {usage}")) }
+    }
+
+    /// Store the value on top in out slot `n`, keeping it on the stack.
+    fn store_out(&mut self, n: u16) {
+        self.op(Op::StoreOut);
+        put_smart(&mut self.out, n);
+        self.op(Op::LoadOut);
+        put_smart(&mut self.out, n);
+        self.outs.push(n);
+    }
+
+    fn prop_index(&self, e: &Expr) -> Result<u16, Error> {
+        match &e.kind {
+            ExprKind::Ident(p) if op::PROPS.contains(&p.as_str()) => Ok(op::PROPS.iter().position(|x| x == p).expect("in") as u16),
+            _ => self.err(&e.pos, format!("expected a card property ({})", op::PROPS.join(", "))),
+        }
+    }
+
+    fn call(&mut self, e: &Expr, name: &str, args: &[Expr], pred: bool) -> Result<Ty, Error> {
+        match name {
+            "all" => {
+                self.arity(e, name, args, &[2], "a filter and zones: all(monster, $both.monster_zone)")?;
+                self.cards_in(&args[1])?;
+                self.filter(&args[0])?;
+                Ok(Ty::Cards)
+            }
+            "count" => {
+                self.arity(e, name, args, &[2], "a filter and zones: count(monster, $user.graveyard)")?;
+                self.cards_in(&args[1])?;
+                self.filter(&args[0])?;
+                self.op(Op::Count);
+                Ok(Ty::Int)
+            }
+            "min" | "max" => {
+                self.arity(e, name, args, &[3], "a property, a filter and zones: min(atk, face_up, $opp.monster_zone)")?;
+                let prop = self.prop_index(&args[0])?;
+                self.cards_in(&args[2])?;
+                self.filter(&args[1])?;
+                self.op(if name == "min" { Op::Min } else { Op::Max });
+                put_smart(&mut self.out, prop);
+                Ok(Ty::Int)
+            }
+            "select" => {
+                self.arity(e, name, args, &[3, 4], "a filter, a count, zones and an out slot: select(monster, 1, $user.hand, 1)")?;
+                self.cards_in(&args[2])?;
+                self.filter(&args[0])?;
+                self.want(&args[1], pred, &[Ty::Int])?;
+                self.op(Op::Select);
+                if let Some(s) = args.get(3) {
+                    let n = self.slot(s)?;
+                    self.store_out(n);
+                }
+                Ok(Ty::Cards)
+            }
+            "target" => {
+                self.arity(e, name, args, &[2, 4], "a filter, a count, zones and a slot, or a card and a slot")?;
+                if args.len() == 4 {
+                    self.cards_in(&args[2])?;
+                    self.filter(&args[0])?;
+                    self.want(&args[1], pred, &[Ty::Int])?;
+                } else {
+                    self.want(&args[0], pred, &[Ty::Cards])?;
+                    self.int(1);
+                }
+                let n = self.slot(args.last().expect("checked"))?;
+                self.op(Op::Target);
+                put_smart(&mut self.out, n);
+                self.targets.push(n);
+                Ok(Ty::Unit)
+            }
+            "destroy" | "send_to_graveyard" => {
+                self.arity(e, name, args, &[1, 2], "cards and, optionally, an out slot")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(if name == "destroy" { Op::Destroy } else { Op::SendToGraveyard });
+                if let Some(s) = args.get(1) {
+                    let n = self.slot(s)?;
+                    self.store_out(n);
+                }
+                Ok(Ty::Cards)
+            }
+            "equip" => {
+                self.arity(e, name, args, &[3], "a monster, ATK and DEF: equip($target.1, 300, 300)")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.want(&args[1], pred, &[Ty::Int])?;
+                self.want(&args[2], pred, &[Ty::Int])?;
+                self.op(Op::Equip);
+                Ok(Ty::Unit)
+            }
+            "gain_lp" | "damage" => {
+                self.arity(e, name, args, &[2], "a player and an amount: damage($opp, 200)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.want(&args[1], pred, &[Ty::Int])?;
+                self.op(if name == "gain_lp" { Op::GainLp } else { Op::Damage });
+                Ok(Ty::Unit)
+            }
+            "when" => self.err(&e.pos, "`when(...)` goes in `condition:`, on its own"),
+            _ => self.err(
+                &e.pos,
+                format!(
+                    "unknown function `{name}` (known: all, count, min, max, select, target, destroy, send_to_graveyard, equip, gain_lp, damage, when)"
+                ),
+            ),
+        }
+    }
+
+    /// Compile `e`; `pred`: inside a filter, where `face_up` and `atk` are
+    /// the tested card's.
+    fn expr(&mut self, e: &Expr, pred: bool) -> Result<Ty, Error> {
+        match &e.kind {
+            ExprKind::Int(n) => {
+                self.int(*n);
+                Ok(Ty::Int)
+            }
+            ExprKind::Str(_) => self.err(&e.pos, "strings go only in `label:` and `prompt:`"),
+            ExprKind::Ident(name) => {
+                let name = name.as_str();
+                if name == "this" {
+                    self.op(Op::This);
+                    return Ok(Ty::Cards);
+                }
+                if name == "true" || name == "false" {
+                    self.int((name == "true") as i64);
+                    return Ok(Ty::Bool);
+                }
+                if let Some(k) = op::TESTS.iter().position(|t| *t == name) {
+                    if !pred {
+                        return self.err(&e.pos, format!("`{name}` tests a card: use it in a filter, or as `$target.1.{name}`"));
+                    }
+                    self.op(Op::It);
+                    self.op(Op::Is);
+                    put_smart(&mut self.out, k as u16);
+                    return Ok(Ty::Bool);
+                }
+                if let Some(k) = op::PROPS.iter().position(|t| *t == name) {
+                    if !pred {
+                        return self.err(&e.pos, format!("`{name}` is a card's: use it in a filter, or as `$target.1.{name}`"));
+                    }
+                    self.op(Op::It);
+                    self.op(Op::Prop);
+                    put_smart(&mut self.out, k as u16);
+                    return Ok(Ty::Int);
+                }
+                if name.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+                    let Some(v) = constant(name) else { return self.err(&e.pos, format!("unknown constant `{name}`")) };
+                    self.int(v as i64);
+                    return Ok(Ty::Int);
+                }
+                let code = match self.idents.code(name) {
+                    Ok(c) => c,
+                    Err(m) => return self.err(&e.pos, m),
+                };
+                self.op(Op::CardCode);
+                put_u32(&mut self.out, code);
+                Ok(Ty::Code)
+            }
+            ExprKind::Var(v) => {
+                let n = match v.as_str() {
+                    "user" => op::who::USER,
+                    "opp" => op::who::OPP,
+                    "both" => op::who::BOTH,
+                    "target" | "out" => return self.err(&e.pos, format!("`${v}` needs a slot: `${v}.1`")),
+                    "event" => return self.err(&e.pos, "`$event` needs a field: `$event.card`"),
+                    _ => return self.err(&e.pos, format!("unknown variable `${v}`")),
+                };
+                self.op(Op::Player);
+                put_smart(&mut self.out, n);
+                Ok(Ty::Players)
+            }
+            ExprKind::Field(base, f) => {
+                if let ExprKind::Var(v) = &base.kind {
+                    match v.as_str() {
+                        "target" | "out" => {
+                            let n = self.slot(&Expr { kind: ExprKind::Int(f.parse().unwrap_or(0)), pos: e.pos.clone() })?;
+                            let written = if v == "target" { &self.targets } else { &self.outs };
+                            if !written.contains(&n) {
+                                return self.err(&e.pos, format!("`${v}.{n}` is read before anything is put in it"));
+                            }
+                            self.op(if v == "target" { Op::LoadTarget } else { Op::LoadOut });
+                            put_smart(&mut self.out, n);
+                            return Ok(Ty::Cards);
+                        }
+                        "event" if f == "card" => {
+                            self.op(Op::EventCard);
+                            return Ok(Ty::Cards);
+                        }
+                        "event" => return self.err(&e.pos, format!("`$event` has no `{f}` (it has `card`)")),
+                        _ => {}
+                    }
+                }
+                match self.expr(base, pred)? {
+                    Ty::Players => {
+                        let Some(k) = op::ZONES.iter().position(|z| z == f) else {
+                            return self.err(&e.pos, format!("a player has no `{f}` (zones: {})", op::ZONES.join(", ")));
+                        };
+                        self.op(Op::Zone);
+                        put_smart(&mut self.out, k as u16);
+                        Ok(Ty::Zones)
+                    }
+                    Ty::Cards => {
+                        if let Some(k) = op::PROPS.iter().position(|p| p == f) {
+                            self.op(Op::Prop);
+                            put_smart(&mut self.out, k as u16);
+                            Ok(Ty::Int)
+                        } else if let Some(k) = op::TESTS.iter().position(|p| p == f) {
+                            self.op(Op::Is);
+                            put_smart(&mut self.out, k as u16);
+                            Ok(Ty::Bool)
+                        } else {
+                            self.err(&e.pos, format!("a card has no `{f}`"))
+                        }
+                    }
+                    t => self.err(&e.pos, format!("{} has no fields", format!("{t:?}").to_lowercase())),
+                }
+            }
+            ExprKind::Call(name, args) => self.call(e, name, args, pred),
+            ExprKind::Not(x) => {
+                self.want(x, pred, &[Ty::Bool])?;
+                self.op(Op::Not);
+                Ok(Ty::Bool)
+            }
+            ExprKind::Binary(op, a, b) => {
+                let ta = self.expr(a, pred)?;
+                let tb = self.expr(b, pred)?;
+                match op {
+                    BinOp::And | BinOp::Or => {
+                        let union = matches!((ta, tb), (Ty::Zones, Ty::Zones) | (Ty::Cards, Ty::Cards));
+                        if *op == BinOp::Or && union {
+                            self.op(Op::Union);
+                            return Ok(ta);
+                        }
+                        let ok = matches!((ta, tb), (Ty::Bool, Ty::Bool) | (Ty::Int, Ty::Int));
+                        if !ok {
+                            return self.err(&e.pos, format!("can't combine {ta:?} and {tb:?}").to_lowercase());
+                        }
+                        self.op(if *op == BinOp::And { Op::And } else { Op::Or });
+                        Ok(ta)
+                    }
+                    _ => {
+                        if ta != Ty::Int || tb != Ty::Int {
+                            return self.err(&e.pos, format!("can only compare numbers, not {ta:?} and {tb:?}").to_lowercase());
+                        }
+                        self.op(match op {
+                            BinOp::Eq => Op::Eq,
+                            BinOp::Ne => Op::Ne,
+                            BinOp::Lt => Op::Lt,
+                            BinOp::Le => Op::Le,
+                            BinOp::Gt => Op::Gt,
+                            _ => Op::Ge,
+                        });
+                        Ok(Ty::Bool)
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::script::parser::parse;
+
+    fn idents() -> Idents {
+        let mut ids = Idents::default();
+        ids.add(61854111, "Legendary Sword");
+        ids.add(4206964, "Trap Hole");
+        ids.add(66788016, "Fissure");
+        ids
+    }
+
+    fn compile(src: &str) -> Result<CardCode, Error> {
+        let cards = parse("t.ygo", src)?;
+        compile_card("t.ygo", &cards[0], &idents())
+    }
+
+    #[test]
+    fn compiles_an_equip() {
+        let c = compile(
+            "card legendary_sword { effect { label: \"x\"; resolve: [ target(face_up & race == WARRIOR, 1, $both.monster_zone, 1), equip($target.1, 300, 300) ]; } }",
+        )
+        .unwrap();
+        assert_eq!(c.code, 61854111);
+        assert!(c.bytes.windows(1).any(|w| w[0] == Op::Target as u8));
+    }
+
+    #[test]
+    fn unknown_idents_and_unread_slots_are_errors() {
+        let e = compile("card legendary_swrod { effect { resolve: [ damage($opp, 1) ]; } }").unwrap_err();
+        assert!(e.msg.contains("legendary_swrod"), "{e}");
+        let e = compile("card fissure {\n effect {\n resolve: [ destroy($out.1) ];\n }\n}").unwrap_err();
+        assert_eq!(e.line, 3);
+        assert!(e.msg.contains("read before"), "{e}");
+        let e = compile("card fissure { effect { resolve: [ destroy(face_up) ]; } }").unwrap_err();
+        assert!(e.msg.contains("filter"), "{e}");
+        let e = compile("card fissure { effect { resolve: [ explode($opp) ]; } }").unwrap_err();
+        assert!(e.msg.contains("unknown function"), "{e}");
+    }
+
+    #[test]
+    fn categories_and_requirements() {
+        let src = "card fissure { effect { resolve: [ select(face_up & atk == min(atk, face_up, $opp.monster_zone), 1, $opp.monster_zone, 1), destroy($out.1) ]; } }";
+        let cards = parse("t.ygo", src).unwrap();
+        assert_eq!(categories(&cards[0].effects[0]), category::DESTROY_OPP);
+        assert_eq!(requirements(&cards[0].effects[0].resolve).len(), 1);
+    }
+}

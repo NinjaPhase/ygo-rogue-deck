@@ -1,0 +1,103 @@
+// OCG Vol.1 (1999): the 10 cards with effects. The other 30 are Normal
+// Monsters: no script, their stats are in cards.db.
+
+// Equip Spells: +300 ATK/DEF to one Type.
+
+card legendary_sword {
+    effect {
+        label: "Equip only to a Warrior monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == WARRIOR, 1, $both.monster_zone, 1),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+card beast_fangs {
+    effect {
+        label: "Equip only to a Beast monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == BEAST, 1, $both.monster_zone, 1),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+card violet_crystal {
+    effect {
+        label: "Equip only to a Zombie monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == ZOMBIE, 1, $both.monster_zone, 1),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+card book_of_secret_arts {
+    effect {
+        label: "Equip only to a Spellcaster monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == SPELLCASTER, 1, $both.monster_zone, 1),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+card power_of_kaishin {
+    effect {
+        label: "Equip only to an Aqua monster. It gains 300 ATK/DEF.";
+        resolve: [
+            target(face_up & race == AQUA, 1, $both.monster_zone, 1),
+            equip($target.1, 300, 300)
+        ];
+    }
+}
+
+// Normal Spells.
+
+card dark_hole {
+    effect {
+        label: "Destroy all monsters on the field.";
+        resolve: [ destroy(all(monster, $both.monster_zone)) ];
+    }
+}
+
+card fissure {
+    effect {
+        label: "Destroy the 1 face-up monster your opponent controls that has the lowest ATK (your choice, if tied).";
+        resolve: [
+            select(face_up & atk == min(atk, face_up, $opp.monster_zone), 1, $opp.monster_zone, 1),
+            destroy($out.1)
+        ];
+    }
+}
+
+card red_medicine {
+    effect {
+        label: "Gain 500 LP.";
+        resolve: [ gain_lp($user, 500) ];
+    }
+}
+
+card sparks {
+    effect {
+        label: "Inflict 200 damage to your opponent.";
+        resolve: [ damage($opp, 200) ];
+    }
+}
+
+// Normal Trap.
+
+card trap_hole {
+    effect {
+        label: "When your opponent Normal or Flip Summons 1 monster with 1000 or more ATK: Target that monster; destroy that target.";
+        condition: [
+            when(summoned($opp, NORMAL | FLIP)),
+            $event.card.atk >= 1000
+        ];
+        resolve: [
+            target($event.card, 1),
+            destroy($target.1)
+        ];
+    }
+}

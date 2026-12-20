@@ -1,0 +1,176 @@
+//! YGOScript: card effects written as `.ygo` source, compiled to bytecode
+//! (`cards.dat` + `cards.idx`) and run by the engine's VM. The design and
+//! every decision behind it: `.claude/ideas/ygoscript/DECISIONS.md`; how to
+//! compile: `docs/cards/YGOSCRIPT.md`.
+
+pub mod ast;
+pub mod compile;
+pub mod disasm;
+pub mod file;
+pub mod lexer;
+pub mod load;
+pub mod op;
+pub mod parser;
+pub mod smart;
+
+use std::collections::HashMap;
+use std::fmt;
+use std::path::Path;
+
+use crate::card::{CardDb, CardId};
+
+/// A compile error, at a place in a `.ygo` file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Error {
+    pub file: String,
+    pub line: u32,
+    pub col: u32,
+    pub msg: String,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}:{}: {}", self.file, self.line, self.col, self.msg)
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// A card's name as scripts write it (D23): lower case, every run of
+/// other characters one `_`, apostrophes dropped ("Harpie's Brother":
+/// `harpies_brother`).
+pub fn card_ident(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars().filter(|c| !matches!(c, '\'' | '"')) {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('_') {
+            out.push('_');
+        }
+    }
+    out.trim_matches('_').to_string()
+}
+
+/// Every card's `card_ident`, for compiling (D28: idents become codes).
+#[derive(Debug, Default)]
+pub struct Idents {
+    by_ident: HashMap<String, Vec<CardId>>,
+    by_code: HashMap<CardId, String>,
+}
+
+impl Idents {
+    pub fn from_db(db: &CardDb) -> Self {
+        let mut me = Self::default();
+        for id in db.ids() {
+            let Some(c) = db.get(id) else { continue };
+            me.add(id, &c.name);
+        }
+        me
+    }
+
+    pub fn add(&mut self, id: CardId, name: &str) {
+        let ident = card_ident(name);
+        let ids = self.by_ident.entry(ident.clone()).or_default();
+        ids.push(id);
+        ids.sort_unstable();
+        self.by_code.insert(id, ident);
+    }
+
+    /// The card `ident` names; an error says why not.
+    pub fn code(&self, ident: &str) -> Result<CardId, String> {
+        match self.by_ident.get(ident).map(Vec::as_slice) {
+            Some([id]) => Ok(*id),
+            Some(ids) if !ids.is_empty() => Err(format!("`{ident}` names {} cards: {ids:?}", ids.len())),
+            _ => Err(format!("no card is called `{ident}`")),
+        }
+    }
+
+    pub fn ident(&self, code: CardId) -> Option<&str> {
+        self.by_code.get(&code).map(String::as_str)
+    }
+}
+
+/// Compile `.ygo` sources, each (its name, its text), into `cards.dat` and
+/// `cards.idx`. Every error is reported, not just the first.
+pub fn compile_sources(sources: &[(String, String)], idents: &Idents) -> Result<(Vec<u8>, Vec<u8>), Vec<Error>> {
+    let mut errors = Vec::new();
+    let mut cards = Vec::new();
+    let mut seen: HashMap<u32, (String, u32)> = HashMap::new();
+    for (fi, (name, src)) in sources.iter().enumerate() {
+        let defs = match parser::parse(name, src) {
+            Ok(d) => d,
+            Err(e) => {
+                errors.push(e);
+                continue;
+            }
+        };
+        for d in defs {
+            match compile::compile_card(name, &d, idents) {
+                Ok(c) => {
+                    if let Some((f, l)) = seen.insert(c.code, (name.clone(), d.pos.line)) {
+                        errors.push(Error {
+                            file: name.clone(),
+                            line: d.pos.line,
+                            col: d.pos.col,
+                            msg: format!("`{}` is already scripted at {f}:{l}", d.ident),
+                        });
+                    }
+                    cards.push((c, fi as u16));
+                }
+                Err(e) => errors.push(e),
+            }
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    let names: Vec<String> = sources.iter().map(|(n, _)| n.clone()).collect();
+    Ok(file::write(file::game_version(), &names, &cards))
+}
+
+/// Every `.ygo` file under `dir`, as (its path from `dir` with `/`, its
+/// text), sorted by path.
+pub fn read_sources(dir: &Path) -> std::io::Result<Vec<(String, String)>> {
+    fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, String)>) -> std::io::Result<()> {
+        for entry in std::fs::read_dir(dir)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                walk(root, &path, out)?;
+            } else if path.extension().is_some_and(|e| e == "ygo") {
+                let rel = path.strip_prefix(root).unwrap_or(&path);
+                let name = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+                // Line ends as written on any system.
+                out.push((name, std::fs::read_to_string(&path)?.replace("\r\n", "\n")));
+            }
+        }
+        Ok(())
+    }
+    let mut out = Vec::new();
+    walk(dir, dir, &mut out)?;
+    out.sort();
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn idents_fold_names() {
+        assert_eq!(card_ident("Armed Dragon LV3"), "armed_dragon_lv3");
+        assert_eq!(card_ident("Harpie's Brother"), "harpies_brother");
+        assert_eq!(card_ident("30,000-Year White Turtle"), "30_000_year_white_turtle");
+        assert_eq!(card_ident("Toon World"), "toon_world");
+    }
+
+    #[test]
+    fn unknown_and_ambiguous_idents() {
+        let mut ids = Idents::default();
+        ids.add(1, "Dark Magician");
+        ids.add(2, "Dark Magician");
+        ids.add(3, "Toon World");
+        assert_eq!(ids.code("toon_world"), Ok(3));
+        assert!(ids.code("dark_magician").unwrap_err().contains("[1, 2]"));
+        assert!(ids.code("toon_wrold").is_err());
+    }
+}

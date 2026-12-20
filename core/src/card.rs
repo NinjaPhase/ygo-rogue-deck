@@ -368,6 +368,8 @@ pub struct CardDb {
     sets: Vec<CardSet>,
     /// Each card's related cards, in list order (link, rank, name).
     relations: HashMap<CardId, Vec<Relation>>,
+    /// Cards' YGOScript code (`load_scripts`).
+    scripts: HashMap<CardId, std::sync::Arc<crate::script::load::CardScript>>,
 }
 
 impl CardDb {
@@ -376,6 +378,7 @@ impl CardDb {
             cards: cards.into_iter().map(|c| (c.id, c)).collect(),
             sets: Vec::new(),
             relations: HashMap::new(),
+            scripts: HashMap::new(),
         }
     }
 
@@ -629,6 +632,41 @@ impl CardDb {
 
     pub fn len(&self) -> usize {
         self.cards.len()
+    }
+
+    /// Load compiled YGOScript (`cards.dat`, `cards.idx`): each scripted
+    /// card's effects become the script's, replacing its JSON ones. The
+    /// cards' stats stay this database's.
+    pub fn load_scripts(&mut self, dat: Vec<u8>, idx: Vec<u8>) -> Result<(), String> {
+        use crate::script::{file::DatFile, load};
+        let file = DatFile::read(dat, idx, crate::script::file::game_version())?;
+        for code in file.codes() {
+            let bytes = file.entry(code).expect("listed");
+            let script = load::read_card(bytes).map_err(|e| format!("card {code}: {e}"))?;
+            let Some(card) = self.cards.get_mut(&code) else {
+                return Err(format!("cards.dat has a script for card {code}, which isn't in the database"));
+            };
+            card.effects = load::shells(card, &script)?;
+            self.scripts.insert(code, std::sync::Arc::new(script));
+        }
+        Ok(())
+    }
+
+    /// [`Self::load_scripts`] from `cards.dat` and `cards.idx` in `dir`;
+    /// nothing when there are none.
+    pub fn load_scripts_from(&mut self, dir: impl AsRef<Path>) -> Result<(), String> {
+        let dir = dir.as_ref();
+        let (dat, idx) = (dir.join("cards.dat"), dir.join("cards.idx"));
+        if !dat.exists() {
+            return Ok(());
+        }
+        let read = |p: &Path| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
+        self.load_scripts(read(&dat)?, read(&idx)?)
+    }
+
+    /// A card's YGOScript code, if it has some.
+    pub fn script(&self, id: CardId) -> Option<&crate::script::load::CardScript> {
+        self.scripts.get(&id).map(|s| &**s)
     }
 
     pub fn is_empty(&self) -> bool {

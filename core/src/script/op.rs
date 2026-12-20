@@ -1,0 +1,183 @@
+//! The instruction set: one table of every opcode, its name and operands
+//! (D31: one instruction per action). Opcodes are smart shorts; Yu-Gi-Oh's
+//! start at 0, `0x4000..=0x7FFF` is kept for Rogue (D40) and refused by
+//! this build's loader.
+
+/// The first opcode of the Rogue range.
+pub const ROGUE_BASE: u16 = 0x4000;
+
+/// What follows an opcode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Operand {
+    /// A smart short.
+    Smart,
+    /// A card code (`u32`, little end first).
+    Code,
+    /// A signed 32-bit number (`i32`).
+    Int32,
+    /// A string (smart length, UTF-8).
+    Str,
+    /// A code address in the card's entry (`u16`).
+    Addr,
+}
+
+macro_rules! ops {
+    ($($(#[$m:meta])* $name:ident = $code:literal, $text:literal, [$($operand:ident),*];)*) => {
+        /// An instruction's opcode.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        #[repr(u16)]
+        pub enum Op {
+            $($(#[$m])* $name = $code,)*
+        }
+
+        impl Op {
+            pub fn from_u16(v: u16) -> Option<Self> {
+                match v {
+                    $($code => Some(Op::$name),)*
+                    _ => None,
+                }
+            }
+
+            /// The name the disassembler shows.
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Op::$name => $text,)*
+                }
+            }
+
+            pub fn operands(self) -> &'static [Operand] {
+                match self {
+                    $(Op::$name => &[$(Operand::$operand),*],)*
+                }
+            }
+        }
+    };
+}
+
+ops! {
+    // Header: what the card and its effects are (run once, at load).
+    Card = 0x01, "card", [Code];
+    CardEnd = 0x02, "card_end", [];
+    /// A card the card lists, and what for (`ListKind`).
+    List = 0x03, "list", [Code, Smart];
+    EffectBegin = 0x04, "effect_begin", [];
+    EffectEnd = 0x05, "effect_end", [];
+    Label = 0x06, "label", [Str];
+    Optional = 0x07, "optional", [];
+    Prompt = 0x08, "prompt", [Str];
+    /// Spell Speed (`speed:`): 1 normal, 2 quick, 3 counter.
+    Speed = 0x09, "speed", [Smart];
+    /// `when(...)`: the event (`Event`), whose (`Who`), which kinds (bits).
+    Trigger = 0x0A, "trigger", [Smart, Smart, Smart];
+    /// A condition the effect needs, beyond its trigger (a predicate).
+    Condition = 0x0B, "condition", [Addr];
+    /// Something its resolution needs to do anything (engine-derived, D18).
+    Requires = 0x0C, "requires", [Addr];
+    /// What the effect does, for the AI (`category` bits).
+    Category = 0x0D, "category", [Smart];
+    Activation = 0x0E, "activation", [Addr];
+    Resolution = 0x0F, "resolution", [Addr];
+
+    // Code.
+    /// End of a block; a predicate returns the top of the stack.
+    Ret = 0x20, "ret", [];
+    PushInt = 0x21, "push_int", [Smart];
+    PushNeg = 0x22, "push_neg", [Smart];
+    PushInt32 = 0x23, "push_int32", [Int32];
+    /// `$user` (0), `$opp` (1), `$both` (2).
+    Player = 0x24, "player", [Smart];
+    /// Players → their zones of one kind (`ZoneKind`).
+    Zone = 0x25, "zone", [Smart];
+    /// Two zone or card lists → both.
+    Union = 0x26, "union", [];
+    This = 0x27, "this", [];
+    /// `$event.card`: the card that caused the trigger.
+    EventCard = 0x28, "event_card", [];
+    /// The card a predicate is testing.
+    It = 0x29, "it", [];
+    LoadTarget = 0x2A, "load_target", [Smart];
+    LoadOut = 0x2B, "load_out", [Smart];
+    StoreOut = 0x2C, "store_out", [Smart];
+    Pop = 0x2D, "pop", [];
+    /// Zones or cards → the cards the predicate at `addr` holds for.
+    Filter = 0x2E, "filter", [Addr];
+    /// A card's code (`card_ident`).
+    CardCode = 0x2F, "card_code", [Code];
+    Count = 0x30, "count", [];
+    /// Cards → the least of a property (`Prop`) among them.
+    Min = 0x31, "min", [Smart];
+    Max = 0x32, "max", [Smart];
+    /// A card → its property (`Prop`).
+    Prop = 0x33, "prop", [Smart];
+    /// A card → whether it is something (`Test`).
+    Is = 0x34, "is", [Smart];
+    Eq = 0x35, "eq", [];
+    Ne = 0x36, "ne", [];
+    Lt = 0x37, "lt", [];
+    Le = 0x38, "le", [];
+    Gt = 0x39, "gt", [];
+    Ge = 0x3A, "ge", [];
+    And = 0x3B, "and", [];
+    Or = 0x3C, "or", [];
+    Not = 0x3D, "not", [];
+
+    // Actions.
+    /// Count, candidates → the targets in slot N (activation only).
+    Target = 0x50, "target", [Smart];
+    /// Count, candidates → the cards chosen (the player picks if needed).
+    Select = 0x51, "select", [];
+    /// Cards → the cards destroyed.
+    Destroy = 0x52, "destroy", [];
+    /// Card, ATK, DEF: equip this card to it.
+    Equip = 0x53, "equip", [];
+    /// Players, amount.
+    GainLp = 0x54, "gain_lp", [];
+    /// Players, amount.
+    Damage = 0x55, "damage", [];
+    /// Cards → the cards sent.
+    SendToGraveyard = 0x56, "send_to_graveyard", [];
+}
+
+/// The events `when(...)` names.
+pub mod event {
+    pub const SUMMONED: u16 = 1;
+}
+
+/// Which summons (`NORMAL | FLIP`), as bits.
+pub mod summon {
+    pub const NORMAL: u16 = 1;
+    pub const SPECIAL: u16 = 2;
+    pub const FLIP: u16 = 4;
+    pub const TRIBUTE: u16 = 8;
+}
+
+/// Whose event: `$user`, `$opp`, `$both`.
+pub mod who {
+    pub const USER: u16 = 0;
+    pub const OPP: u16 = 1;
+    pub const BOTH: u16 = 2;
+}
+
+/// Zones, as player properties (`$user.monster_zone`).
+pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_zone", "spell_trap_zone", "field_zone", "extra_deck"];
+
+/// Card properties (`atk`, `$out.1.atk`).
+pub const PROPS: [&str; 5] = ["atk", "def", "level", "race", "attribute"];
+
+/// Card tests (`face_up`).
+pub const TESTS: [&str; 5] = ["face_up", "face_down", "monster", "spell", "trap"];
+
+/// What a `lists:` entry lists a card for.
+pub const LIST_KINDS: [&str; 3] = ["mention", "special_summon", "material"];
+
+/// What an effect does, for the AI.
+pub mod category {
+    /// Destroys cards of both players without choosing (Dark Hole).
+    pub const DESTROY_ALL: u16 = 1;
+    /// Destroys only the opponent's cards.
+    pub const DESTROY_OPP: u16 = 2;
+    pub const EQUIP: u16 = 4;
+    /// Damages the opponent.
+    pub const DAMAGE: u16 = 8;
+    pub const RECOVER: u16 = 16;
+}

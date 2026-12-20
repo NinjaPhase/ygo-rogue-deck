@@ -141,6 +141,19 @@ pub struct EffectDecl {
     /// Behemoth).
     #[serde(default)]
     pub once_per_duel: bool,
+    /// A YGOScript effect: the VM runs its code (`crate::script`), and
+    /// `choose`, `cost` and `operation` stay empty.
+    #[serde(skip)]
+    pub script: Option<ScriptRef>,
+}
+
+/// Where a scripted effect's code is: the card's script, its effect.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScriptRef {
+    /// Which of the card script's effects.
+    pub effect: u16,
+    /// What it does, for the AI (`script::op::category`).
+    pub category: u16,
 }
 
 /// One declaration (ygopro's `Duel.AnnounceRace`, `AnnounceAttribute`,
