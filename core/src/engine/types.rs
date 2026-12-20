@@ -169,6 +169,10 @@ pub(super) enum Todo {
     /// Damage calculation (`flipped`: the target was flipped face-up at
     /// the start of the damage step).
     DamageCalc { attacker: usize, card: CardId, target: AttackTarget, defender: Option<CardId>, flipped: Option<CardId> },
+    /// The end of the Damage Step: the monsters destroyed by battle (where
+    /// they are, which card) go to the GY, after the effects that
+    /// damage calculation set off (FLIP, `attacked`) have resolved.
+    DamageEnd { destroyed: [Option<(CardRef, CardId)>; 2] },
     /// A summon succeeded: its window and effects follow.
     SummonDone { r: CardRef, card: CardId, kind: SummonKind },
 }

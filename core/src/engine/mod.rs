@@ -348,7 +348,8 @@ impl Duel {
         };
         let Some(eff) = eff else { return Vec::new() };
         if eff.is_fusion() {
-            let choice = |name: &str, prompt: &str| Choice { name: name.into(), min: 1, max: None, prompt: prompt.into(), select: false };
+            // Always picked by the player, even with only one way to fuse.
+            let choice = |name: &str, prompt: &str| Choice { name: name.into(), min: 1, max: None, prompt: prompt.into(), select: true };
             let mut materials = choice("materials", "Choose its Fusion Materials");
             materials.max = Some(MONSTER_ZONES + self.players[source.player].hand.len());
             return vec![choice("fusion", "Choose a Fusion Monster to summon"), materials];

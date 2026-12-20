@@ -198,6 +198,13 @@ impl Duel {
                     self.calculate_damage(attacker, card, target, defender, flipped, ev)
                 }
                 Todo::SummonDone { r, card, kind } => self.summon_done(r, card, kind),
+                Todo::DamageEnd { destroyed } => {
+                    for (r, card) in destroyed.into_iter().flatten() {
+                        if self.card_at(r) == Some(card) {
+                            self.destroy(r, true, ev);
+                        }
+                    }
+                }
             }
             self.check_state(ev);
             self.flush_spawned();

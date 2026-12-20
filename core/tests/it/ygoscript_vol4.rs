@@ -33,6 +33,7 @@ const SILVER_FANG: CardId = 90357090;
 const POT_OF_GREED: CardId = 55144522;
 const TRAP_HOLE: CardId = 4206964;
 const MONSTER_REBORN: CardId = 83764718;
+const POLYMERIZATION: CardId = 24094653;
 
 fn db() -> CardDb {
     let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
@@ -181,11 +182,12 @@ fn electric_lizard_stops_a_non_zombie_attacker_next_turn() {
 
 #[test]
 fn steel_scorpion_dooms_a_non_machine_attacker_even_from_the_gy() {
-    // 250 ATK in Attack Position: destroyed by the attack, its effect
-    // still activates from the GY.
+    // 250 ATK in Attack Position: destroyed by the attack, it stays on
+    // the field till the end of the Damage Step, its effect first.
     let mut d = attacked(STEEL_SCORPION, KAGEMUSHA, Position::FaceUpAttack);
-    assert!(d.players[0].graveyard.contains(&STEEL_SCORPION));
+    assert_eq!(d.players[0].monsters[0].as_ref().map(|m| m.card), Some(STEEL_SCORPION));
     assert!(use_trigger(&mut d), "the effect starts");
+    assert!(d.players[0].monsters[0].is_none() && d.players[0].graveyard.contains(&STEEL_SCORPION), "then to the GY");
     let doom = d.players[1].monsters[0].as_ref().unwrap().doom.unwrap();
     assert_eq!((doom.left, doom.of), (2, 2));
     assert_eq!(d.marks(CardRef::monster(1, 0)).doom, Some(Timer { left: 2, of: 2 }));
@@ -269,4 +271,46 @@ fn harpie_lady_sisters_never_properly_summoned_cant_be_revived() {
     assert!(options(&d, MONSTER_REBORN).is_empty());
     d.players[0].grave_proper = vec![HARPIE_LADY_SISTERS];
     assert_eq!(options(&d, MONSTER_REBORN).len(), 1);
+}
+
+#[test]
+fn a_set_flip_monster_destroyed_by_an_attack_resolves_its_effect_before_the_gy() {
+    // Kagemusha (800) attacks the Set Mask of Darkness (DEF 400): flipped,
+    // destroyed by battle, still on the field while its FLIP effect is
+    // chosen and resolves; then it goes to the GY.
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, MASK_OF_DARKNESS, Position::FaceDownDefense);
+    place(&mut d, 1, 0, KAGEMUSHA, Position::FaceUpAttack);
+    d.players[0].graveyard = vec![TRAP_HOLE];
+    next_turn(&mut d, Phase::Battle);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(d.prompt().kind, PromptKind::ChooseTargets { source: CardRef::monster(0, 0) });
+    let mask = d.players[0].monsters[0].as_ref().expect("still on the field");
+    assert_eq!((mask.card, mask.position), (MASK_OF_DARKNESS, Position::FaceUpDefense));
+    let events = d.apply(Action::Activate { source: CardRef::monster(0, 0), targets: vec![CardRef::new(0, Location::Grave, 0)] }).unwrap();
+    let mut events = events;
+    while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        events.extend(d.apply(Action::Pass).unwrap());
+    }
+    assert!(d.players[0].hand.contains(&TRAP_HOLE));
+    assert!(d.players[0].monsters[0].is_none() && d.players[0].graveyard == vec![MASK_OF_DARKNESS]);
+    let added = events.iter().position(|e| matches!(e, Event::AddedToHand { card: TRAP_HOLE, .. })).unwrap();
+    let gone = events.iter().position(|e| matches!(e, Event::Destroyed { card: MASK_OF_DARKNESS, battle: true, .. })).unwrap();
+    assert!(added < gone, "the card comes back before the Mask goes: {events:?}");
+}
+
+#[test]
+fn polymerization_always_shows_its_picks() {
+    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig {
+        extra: [vec![DEEPSEA_SHARK], vec![]],
+        ..Default::default()
+    })
+    .unwrap();
+    d.players[0].hand = vec![POLYMERIZATION, BOTTOM_DWELLER, TONGYO];
+    while d.phase != Phase::Main1 {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    assert_eq!(options(&d, POLYMERIZATION).len(), 1, "one way to fuse");
+    assert!(d.choices(hand_ref(&d, POLYMERIZATION)).iter().all(|c| c.select));
 }

@@ -108,8 +108,10 @@ impl Duel {
         self.spawned.push(Todo::DamageCalc { attacker, card, target, defender, flipped });
     }
 
-    /// Damage calculation: monsters destroyed, then battle damage. A
-    /// monster flipped face-up by the attack runs its FLIP effect after.
+    /// Damage calculation: battle damage, and the monsters it destroys.
+    /// These stay on the field till the end of the Damage Step: a monster
+    /// flipped face-up by the attack runs its FLIP effect first, and one
+    /// attacked its `attacked` effect, then they go to the GY.
     pub(super) fn calculate_damage(
         &mut self,
         attacker: usize,
@@ -122,17 +124,18 @@ impl Duel {
         let tp = self.turn_player;
         let op = opponent(tp);
         let fought = self.attack_stands(attacker, card, target, defender);
+        let mut destroyed = [None, None];
         if fought
             && let Some(outcome) = self.battle_outcome()
         {
             let a_ref = CardRef::monster(tp, attacker);
             if outcome.destroy_attacker {
-                self.destroy(a_ref, true, ev);
+                destroyed[0] = Some((a_ref, card));
             }
             if outcome.destroy_defender
-                && let AttackTarget::Monster(z) = target
+                && let (AttackTarget::Monster(z), Some(d)) = (target, defender)
             {
-                self.destroy(CardRef::monster(op, z), true, ev);
+                destroyed[1] = Some((CardRef::monster(op, z), d));
             }
             for (to, d) in outcome.damage.into_iter().enumerate() {
                 if let Some((_, n)) = d {
@@ -141,7 +144,8 @@ impl Duel {
             }
         }
         // A monster flipped by the attack uses its FLIP effect after damage
-        // calculation, even destroyed by the battle (from the GY then).
+        // calculation, even destroyed by the battle (it is still on the
+        // field; from the GY if something else sent it there).
         if let (Some(card), AttackTarget::Monster(z)) = (flipped, target) {
             let r = CardRef::monster(op, z);
             let at = if self.card_at(r) == Some(card) {
@@ -169,6 +173,7 @@ impl Duel {
                 self.spawn_trigger(at, d, Trigger::Attacked, Some(a_ref));
             }
         }
+        self.spawned.push(Todo::DamageEnd { destroyed });
         self.end_battle_step();
     }
 
