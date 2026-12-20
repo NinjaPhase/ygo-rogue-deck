@@ -53,11 +53,18 @@ impl AppView {
                 self.show_hub(None, cx);
                 crate::screens::rogue::actions::enter_shop(self);
             }
-            _ if restart => match self.new_battle() {
-                Ok(battle) => self.begin_battle(battle, cx),
-                Err(e) => self.show_hub(Some(e), cx),
-            },
+            _ if restart => self.restart_battle(cx),
             _ => self.start_battle(cx),
+        }
+    }
+
+    /// The duel at once, with no VS screen. Its own function: a `Battle`
+    /// is big, and the seed's start runs deep on the main thread's stack.
+    #[inline(never)]
+    fn restart_battle(&mut self, cx: &mut Context<Self>) {
+        match self.new_battle() {
+            Ok(battle) => self.begin_battle(battle, cx),
+            Err(e) => self.show_hub(Some(e), cx),
         }
     }
 
