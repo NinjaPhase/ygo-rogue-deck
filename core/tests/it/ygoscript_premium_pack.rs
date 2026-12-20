@@ -229,9 +229,15 @@ fn black_luster_ritual_tributes_from_hand_and_field() {
     assert!(picks(&d).is_empty());
     assert_eq!(d.legal_actions(), vec![Action::Pass]);
     d.apply(Action::Pass).unwrap();
+    // Then its position: nothing is Tributed till it's chosen.
+    assert!(matches!(d.prompt().kind, PromptKind::ChoosePosition { monster: BLACK_LUSTER_SOLDIER, .. }), "{:?}", d.prompt());
+    assert_eq!(monster(&d, 0, 0), Some(CELTIC_GUARDIAN));
+    d.apply(Action::ChoosePosition { defense: true }).unwrap();
     pass_windows(&mut d);
     let at = (0..5).find(|&z| monster(&d, 0, z) == Some(BLACK_LUSTER_SOLDIER)).expect("summoned");
-    assert!(d.players[0].monsters[at].as_ref().unwrap().proper, "properly");
+    let m = d.players[0].monsters[at].as_ref().unwrap();
+    assert!(m.proper, "properly");
+    assert_eq!(m.position, Position::FaceUpDefense);
     assert_eq!(monster(&d, 0, 1), Some(SILVER_FANG));
     assert!(d.players[0].graveyard.contains(&CELTIC_GUARDIAN) && d.players[0].graveyard.contains(&FERAL_IMP));
     assert!(d.players[0].hand.is_empty());
@@ -252,10 +258,12 @@ fn a_ritual_takes_no_more_tributes_than_needed() {
     d.apply(Action::Pick { card: CardRef::monster(0, 1) }).unwrap();
     assert!(matches!(d.prompt().kind, PromptKind::Pick { .. }));
     d.apply(Action::Pass).unwrap();
+    d.apply(Action::ChoosePosition { defense: false }).unwrap();
     pass_windows(&mut d);
     assert_eq!(monster(&d, 0, 0), Some(CELTIC_GUARDIAN));
     assert!(d.players[0].graveyard.contains(&BLUE_EYES));
-    assert!((0..5).any(|z| monster(&d, 0, z) == Some(BLACK_LUSTER_SOLDIER)));
+    let at = (0..5).find(|&z| monster(&d, 0, z) == Some(BLACK_LUSTER_SOLDIER)).expect("summoned");
+    assert_eq!(d.players[0].monsters[at].as_ref().unwrap().position, Position::FaceUpAttack);
 }
 
 #[test]

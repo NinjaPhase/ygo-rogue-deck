@@ -235,8 +235,8 @@ card fissure {
   together, taking picks back as they like (only cards that still leave
   a way to finish are offered: Levels that make the Level or more, none
   more than needed); once the Levels are made they confirm ("Tribute
-  these cards?"). They are Tributed, and the monster is Ritual Summoned
-  properly in Attack Position. In the engine it is one pick (`Pick`
+  these cards?"), then choose its position (face-up Attack or Defense).
+  They are Tributed, and the monster is Ritual Summoned properly. In the engine it is one pick (`Pick`
   each, then `Pass` for Done; `Duel::pick_allowed` and `pick_complete`
   say what the picks so far allow). The Ritual Monster has
   `summon_condition: special_only(by = black_luster_ritual);`.

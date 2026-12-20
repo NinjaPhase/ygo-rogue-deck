@@ -1156,6 +1156,7 @@ impl Duel {
                 let cands = self.ritual_tributes(me, monster);
                 // The player picks the Tributes, all of them, then Done.
                 if !ctx.pick_done {
+                    ctx.positions.clear();
                     let name = self.card(code).map(|c| c.name.clone()).unwrap_or_default();
                     self.picking = Some(Picking {
                         player: me,
@@ -1174,12 +1175,24 @@ impl Duel {
                     st.pc = i.at;
                     return false;
                 }
-                ctx.pick_done = false;
-                let picked: Vec<CardRef> = std::mem::take(&mut ctx.picked).into_iter().filter(|r| cands.contains(r)).collect();
+                let picked: Vec<CardRef> = ctx.picked.iter().copied().filter(|r| cands.contains(r)).collect();
                 if !self.ritual_fine(&picked, level) {
+                    ctx.pick_done = false;
+                    ctx.picked.clear();
                     st.stack.push(Value::Cards(Vec::new()));
                     return true;
                 }
+                // Then its position, face-up Attack or Defense
+                // (`Action::ChoosePosition` resumes here, the picks kept).
+                if ctx.positions.is_empty() {
+                    self.choosing_position = Some((me, ctx.card, code));
+                    st.stack.push(Value::Int(code as i32));
+                    st.pc = i.at;
+                    return false;
+                }
+                let position = if ctx.positions.remove(0) { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                ctx.pick_done = false;
+                ctx.picked.clear();
                 // The Tributes go first (the hand's from the last, so the
                 // others keep their places), then the monster comes out.
                 let mut gone = picked;
@@ -1196,7 +1209,7 @@ impl Duel {
                     st.stack.push(Value::Cards(Vec::new()));
                     return true;
                 };
-                let done = match self.vm_special_summon(me, at, Position::FaceUpAttack, false, ctx.card, false, ev) {
+                let done = match self.vm_special_summon(me, at, position, false, ctx.card, false, ev) {
                     Some(zone) => {
                         // Shown as a Ritual Summon, not a plain Special Summon.
                         if let Some(id) = monster_id
