@@ -26,19 +26,25 @@ const GAP: f32 = 8.0;
 /// The set list's width.
 const SETS_W: f32 = 260.0;
 
-/// The cards of set `code`, in set order, each once (but Tokens).
+/// Whether the adder offers `id`: a card that plays as printed (not a
+/// Token, nor a card whose effect isn't scripted yet).
+fn offered(db: &CardDb, id: CardId) -> bool {
+    db.get(id).is_some_and(|c| !c.is_token() && !c.unimplemented)
+}
+
+/// The cards of set `code`, in set order, each once (only those offered).
 fn set_cards(db: &CardDb, code: &str) -> Vec<CardId> {
     let mut out: Vec<CardId> = Vec::new();
     for &(id, _) in db.sets().iter().find(|s| s.code == code).map(|s| s.cards.as_slice()).unwrap_or_default() {
-        if !out.contains(&id) && db.get(id).is_some_and(|c| !c.is_token()) {
+        if !out.contains(&id) && offered(db, id) {
             out.push(id);
         }
     }
     out
 }
 
-/// The cards whose names hold `query` (every card, but Tokens and sigils),
-/// by name; none until something is typed.
+/// The cards whose names hold `query` (every card offered, but sigils), by
+/// name; none until something is typed.
 fn found(db: &CardDb, query: &str) -> Vec<CardId> {
     let q = query.trim().to_lowercase();
     if q.is_empty() {
@@ -48,7 +54,8 @@ fn found(db: &CardDb, query: &str) -> Vec<CardId> {
         .ids()
         .into_iter()
         .filter(|&id| id < duel_core::SIGIL_ID_BASE)
-        .filter_map(|id| db.get(id).filter(|c| !c.is_token() && c.name.to_lowercase().contains(&q)).map(|c| (c.name.as_str(), id)))
+        .filter(|&id| offered(db, id))
+        .filter_map(|id| db.get(id).filter(|c| c.name.to_lowercase().contains(&q)).map(|c| (c.name.as_str(), id)))
         .collect();
     out.sort_unstable();
     out.dedup_by_key(|(n, _)| *n);
@@ -114,12 +121,16 @@ pub(super) fn seed_search_modal(s: &SeedSearch, db: &CardDb, paths: &Paths, cx: 
                 .when(typed && n == 0, |d| d.child(div().text_sm().text_color(theme::muted()).child("No card matches."))),
         );
 
-    // The sets, newest last, as the Card Picker lists them; a click shows
-    // its cards (and clears the search).
+    // The sets, newest last, as the Card Picker lists them, only those
+    // whose every card is scripted (Tokens aside); a click shows its cards
+    // (and clears the search).
     let rows: Vec<_> = db
         .sets()
         .iter()
-        .filter(|set| set.cards.iter().any(|(id, _)| db.get(*id).is_some_and(|c| !c.is_token())))
+        .filter(|set| {
+            let cards = || set.cards.iter().filter_map(|(id, _)| db.get(*id)).filter(|c| !c.is_token());
+            cards().next().is_some() && cards().all(|c| !c.unimplemented)
+        })
         .enumerate()
         .map(|(i, set)| {
             let on = !typed && s.set.as_deref() == Some(set.code.as_str());
