@@ -1,0 +1,78 @@
+{
+  "name": "Exodia",
+  "desc": "Turn 3, your Main Phase 1. You hold Exodia the Forbidden One and three of its pieces; Left Arm of the Forbidden One is on top of your Deck. Activate Pot of Greed: you draw it, and win the Duel.",
+  "seed": 2053,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Exodia the Forbidden One",
+        "Right Leg of the Forbidden One",
+        "Left Leg of the Forbidden One",
+        "Right Arm of the Forbidden One",
+        "Pot of Greed"
+      ],
+      "deck": [
+        "Left Arm of the Forbidden One",
+        "Silver Fang",
+        "Celtic Guardian",
+        "Mystical Elf",
+        "Feral Imp",
+        "Battle Steer",
+        "Torike",
+        "Gokibore",
+        "Griffore",
+        "Horn Imp",
+        "Shovel Crusher",
+        "Lord of Zemia",
+        "Giga-Tech Wolf",
+        "Sea King Dragon",
+        "Kanikabuto",
+        "Ryu-Kishin",
+        "Petit Dragon",
+        "Hitotsu-Me Giant",
+        "Dancing Elf",
+        "Turu-Purun",
+        "Dharma Cannon"
+      ],
+      "extra": []
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [],
+      "monsters": [
+        {
+          "card": "Summoned Skull",
+          "pos": "atk",
+          "zone": 0
+        }
+      ],
+      "deck": [
+        "Slime Toad",
+        "Mikazukinoyaiba",
+        "Meteor Dragon",
+        "Battle Steer",
+        "Torike",
+        "Gokibore",
+        "Griffore",
+        "Horn Imp",
+        "Shovel Crusher",
+        "Lord of Zemia",
+        "Giga-Tech Wolf",
+        "Sea King Dragon",
+        "Kanikabuto",
+        "Ryu-Kishin",
+        "Petit Dragon",
+        "Hitotsu-Me Giant",
+        "Celtic Guardian",
+        "Feral Imp",
+        "Mystical Elf",
+        "Silver Fang"
+      ],
+      "extra": []
+    }
+  }
+}

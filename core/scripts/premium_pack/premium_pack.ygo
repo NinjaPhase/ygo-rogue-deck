@@ -1,0 +1,102 @@
+// OCG Premium Pack (PP1, August 1999) and Premium Pack 2 (PP2, December
+// 1999): their 11 cards with effects. Premium Pack's other 7 are Normal
+// Monsters: no script. Premium Pack 2 is four Ritual Monsters and their
+// Ritual Spells. Labels are the cards' current text (PSCT where they were
+// reprinted with it).
+
+// Coin tosses, once per turn (each copy).
+
+card time_wizard {
+    effect {
+        label: "Once per turn: You can toss a coin and call it. If you call it right, destroy all monsters your opponent controls. If you call it wrong, destroy as many monsters you control as possible, and if you do, take damage equal to half the total ATK those destroyed monsters had while face-up on the field.";
+        limit: once_per_turn;
+        resolve: [
+            if(call_coin(),
+                [ destroy(all(monster, $opp.monster_zone)) ],
+                [
+                    destroy(all(monster, $user.monster_zone), 1),
+                    count(card, $out.1) > 0,
+                    damage($user, sum(atk, $out.1) / 2)
+                ])
+        ];
+    }
+}
+
+card goddess_of_whim {
+    effect {
+        label: "Once per turn: You can toss a coin and call Heads or Tails. If you call it right, double this card's ATK during this turn. If you call it wrong, halve its ATK during this turn.";
+        limit: once_per_turn;
+        resolve: [
+            if(call_coin(),
+                [ set_atk(this, this.atk * 2, until = end_of_turn) ],
+                [ set_atk(this, this.atk / 2, until = end_of_turn) ])
+        ];
+    }
+}
+
+// The five pieces in the hand: its player wins.
+
+card exodia_the_forbidden_one {
+    lists: {
+        right_leg_of_the_forbidden_one: mention,
+        left_leg_of_the_forbidden_one: mention,
+        right_arm_of_the_forbidden_one: mention,
+        left_arm_of_the_forbidden_one: mention
+    };
+
+    effect {
+        label: "If you have \"Right Leg of the Forbidden One\", \"Left Leg of the Forbidden One\", \"Right Arm of the Forbidden One\" and \"Left Arm of the Forbidden One\" in addition to this card in your hand, you win the Duel.";
+        continuous: [
+            win(count(name == right_leg_of_the_forbidden_one, $user.hand) > 0
+                & count(name == left_leg_of_the_forbidden_one, $user.hand) > 0
+                & count(name == right_arm_of_the_forbidden_one, $user.hand) > 0
+                & count(name == left_arm_of_the_forbidden_one, $user.hand) > 0)
+        ];
+    }
+}
+
+// Ritual Spells: each summons its Ritual Monster from the hand, Tributing
+// monsters from the hand or field whose Levels make its Level or more.
+
+card black_luster_ritual {
+    lists: { black_luster_soldier: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Black Luster Soldier\". You must also Tribute monsters from your hand or field whose total Levels equal 8 or more.";
+        resolve: [ ritual_summon(black_luster_soldier) ];
+    }
+}
+
+card zera_ritual {
+    lists: { zera_the_mant: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Zera the Mant\". You must also Tribute monsters from the field or your hand whose total Levels equal 8 or more.";
+        resolve: [ ritual_summon(zera_the_mant) ];
+    }
+}
+
+card war_lion_ritual {
+    lists: { super_war_lion: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Super War-Lion\". You must also Tribute monsters from your hand or field whose total Levels equal 7 or more.";
+        resolve: [ ritual_summon(super_war_lion) ];
+    }
+}
+
+card beastly_mirror_ritual {
+    lists: { fiends_mirror: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Fiend's Mirror\". You must also Tribute monsters from the field or your hand whose total Levels equal 6 or more.";
+        resolve: [ ritual_summon(fiends_mirror) ];
+    }
+}
+
+// Ritual Monsters: summoned properly only by their Ritual Spell.
+
+card black_luster_soldier { summon_condition: special_only(by = black_luster_ritual); }
+card zera_the_mant { summon_condition: special_only(by = zera_ritual); }
+card super_war_lion { summon_condition: special_only(by = war_lion_ritual); }
+card fiends_mirror { summon_condition: special_only(by = beastly_mirror_ritual); }

@@ -210,6 +210,18 @@ impl Battle {
                 .collect();
             return Some(WindowPrompt::new("Choose 1 player".to_string(), Vec::new(), options).by(card, "Effect"));
         }
+        // A script's `call_coin()` (Time Wizard): Heads or Tails.
+        if let PromptKind::CallCoin { card } = self.duel.prompt().kind {
+            let options = [("Heads", true), ("Tails", false)]
+                .into_iter()
+                .map(|(label, heads)| (label.to_string(), Then::Apply(Action::CallCoin { heads })))
+                .collect();
+            return Some(
+                WindowPrompt::new("Call it: Heads or Tails?".to_string(), Vec::new(), options)
+                    .shown(Look::Coin, vec![Face::Text, Face::Text])
+                    .by(card, "Coin toss"),
+            );
+        }
         // A monster Special Summoned by a script (Monster Reborn): in which
         // position.
         if let PromptKind::ChoosePosition { card, monster } = self.duel.prompt().kind {

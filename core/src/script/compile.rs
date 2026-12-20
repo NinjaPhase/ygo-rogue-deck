@@ -121,7 +121,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             let n = match l.as_str() {
                 "once_while_face_up" => op::limit::ONCE_WHILE_FACE_UP,
                 "once_per_turn" => op::limit::ONCE_PER_TURN,
-                _ => return Err(err(pos, format!("`limit:` is `once_while_face_up` or `once_per_turn`, not `{l}`"))),
+                "once_per_turn_by_name" => op::limit::ONCE_PER_TURN_BY_NAME,
+                _ => return Err(err(pos, format!("`limit:` is `once_while_face_up`, `once_per_turn` or `once_per_turn_by_name`, not `{l}`"))),
             };
             cx.op(Op::Limit);
             put_smart(&mut cx.out, n);
@@ -156,6 +157,17 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             cx.op(Op::Requires);
             blocks.push((cx.addr_slot(), Block::Requires(r)));
         }
+        // A Ritual Spell: what it Ritual Summons, to check it can.
+        for s in &eff.resolve {
+            if let ExprKind::Call(f, args) = &s.kind
+                && f == "ritual_summon"
+                && let [Expr { kind: ExprKind::Ident(m), pos }] = args.as_slice()
+            {
+                let code = idents.code(m).map_err(|e| err(pos, e))?;
+                cx.op(Op::Ritual);
+                put_u32(&mut cx.out, code);
+            }
+        }
         if let Some(l) = &eff.lasts {
             let (n, who) = cx.lasts(l)?;
             cx.op(Op::Lasts);
@@ -163,6 +175,17 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             put_smart(&mut cx.out, who);
         }
         for c in &eff.continuous {
+            // `win(<condition>)` (Exodia): its player wins when it holds.
+            if let ExprKind::Call(f, args) = &c.kind
+                && f == "win"
+            {
+                let [cond] = args.as_slice() else {
+                    return cx.err(&c.pos, "`win` takes a condition: win(count(name == exodia_the_forbidden_one, $user.hand) > 0)");
+                };
+                cx.op(Op::WinIf);
+                blocks.push((cx.addr_slot(), Block::Condition(cond)));
+                continue;
+            }
             // `boost(this, 100, 0, per = count(...))`: this monster's own,
             // by a number counted as it is.
             if let ExprKind::Call(f, args) = &c.kind
@@ -376,7 +399,25 @@ fn owners(e: &Expr, slots: &HashMap<String, Expr>) -> (bool, bool) {
 fn categories(eff: &EffectDef) -> u16 {
     let mut slots: HashMap<String, Expr> = HashMap::new();
     let mut cat = 0;
-    for s in eff.cost.iter().chain(&eff.resolve) {
+    // `if`'s branches count as steps too.
+    fn flat(steps: &[Expr], out: &mut Vec<Expr>) {
+        for s in steps {
+            match &s.kind {
+                ExprKind::Call(f, args) if f == "if" => {
+                    for a in args {
+                        if let ExprKind::List(l) = &a.kind {
+                            flat(l, out);
+                        }
+                    }
+                }
+                _ => out.push(s.clone()),
+            }
+        }
+    }
+    let mut steps = Vec::new();
+    flat(&eff.cost, &mut steps);
+    flat(&eff.resolve, &mut steps);
+    for s in &steps {
         let ExprKind::Call(f, args) = &s.kind else { continue };
         let args = &positional(args);
         let slot_of = |e: Option<&Expr>| match e.map(|e| &e.kind) {
@@ -407,7 +448,7 @@ fn categories(eff: &EffectDef) -> u16 {
                 }
             }
             "equip" => cat |= category::EQUIP,
-            "special_summon" => cat |= category::REVIVE,
+            "special_summon" | "ritual_summon" => cat |= category::REVIVE,
             "draw" => cat |= category::DRAW,
             "banish" => cat |= category::BANISH,
             "change_position" => cat |= category::POSITION,
@@ -746,6 +787,44 @@ impl Cx<'_> {
 
     /// A statement of `cost:` or `resolve:`: its value is dropped.
     fn statement(&mut self, s: &Expr) -> Result<(), Error> {
+        // `if(<condition>, [ ... ], [ ... ])`: one branch or the other
+        // (Time Wizard's call); the second can be left out.
+        if let ExprKind::Call(f, args) = &s.kind
+            && f == "if"
+        {
+            let usage = "`if` takes a condition and one or two lists of steps: if(call_coin(), [ ... ], [ ... ])";
+            let (cond, yes, no) = match args.as_slice() {
+                [c, Expr { kind: ExprKind::List(y), .. }] => (c, y, None),
+                [c, Expr { kind: ExprKind::List(y), .. }, Expr { kind: ExprKind::List(n), .. }] => (c, y, Some(n)),
+                _ => return self.err(&s.pos, usage),
+            };
+            let start = self.out.len();
+            self.want(cond, false, &[Ty::Bool])?;
+            self.op(Op::JumpUnless);
+            let to_else = self.addr_slot();
+            self.spans.push((start as u32, self.out.len() as u32, s.pos.line));
+            for x in yes {
+                if is_target(x) {
+                    return self.err(&x.pos, "a `target` can't be inside `if`: targets are picked as it activates");
+                }
+                self.statement(x)?;
+            }
+            if let Some(no) = no {
+                self.op(Op::Jump);
+                let to_end = self.addr_slot();
+                self.patch(to_else);
+                for x in no {
+                    if is_target(x) {
+                        return self.err(&x.pos, "a `target` can't be inside `if`: targets are picked as it activates");
+                    }
+                    self.statement(x)?;
+                }
+                self.patch(to_end);
+            } else {
+                self.patch(to_else);
+            }
+            return Ok(());
+        }
         let start = self.out.len();
         // A condition (`count(...) == 3`): the resolution stops here
         // unless it holds.
@@ -844,9 +923,9 @@ impl Cx<'_> {
                 ("target", "select", _) => select = flag(v).map_or_else(|| self.err(&v.pos, "`select` is `true` or `false`"), Ok)?,
                 ("target" | "select", "up_to", _) => up_to = flag(v).map_or_else(|| self.err(&v.pos, "`up_to` is `true` or `false`"), Ok)?,
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to`)")),
-                ("set_atk", "until", ExprKind::Ident(u)) if u == "damage_calculation" => until = Some(u.clone()),
+                ("set_atk", "until", ExprKind::Ident(u)) if u == "damage_calculation" || u == "end_of_turn" => until = Some(u.clone()),
                 ("take_control", "until", ExprKind::Ident(u)) if u == "end_phase" => until = Some(u.clone()),
-                ("set_atk", "until", _) => return self.err(&v.pos, "`until` is `damage_calculation` for now"),
+                ("set_atk", "until", _) => return self.err(&v.pos, "`until` is `damage_calculation` or `end_of_turn`"),
                 ("take_control", "until", _) => return self.err(&v.pos, "`until` is `end_phase` for now"),
                 ("set_atk" | "take_control", _, _) => return self.err(&a.pos, format!("`{name}` has no option `{n}` (it has `until`)")),
                 ("target", _, _) => return self.err(&a.pos, format!("`target` has no option `{n}` (it has `select` and `up_to`)")),
@@ -1085,9 +1164,38 @@ impl Cx<'_> {
                 }
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 self.want(&args[1], pred, &[Ty::Int])?;
-                self.op(Op::SetAtk);
+                self.op(if until.as_deref() == Some("end_of_turn") { Op::SetAtkTurn } else { Op::SetAtk });
                 Ok(Ty::Unit)
             }
+            "call_coin" => {
+                self.arity(e, name, args, &[0], "nothing: call_coin() has the player call a coin toss, true if they called it right")?;
+                self.op(Op::CallCoin);
+                Ok(Ty::Bool)
+            }
+            "sum" => {
+                self.arity(e, name, args, &[2, 3], "a property and cards, or a property, a filter and zones: sum(atk, $out.1)")?;
+                let prop = self.prop_index(&args[0])?;
+                if args.len() == 3 {
+                    self.cards_in(&args[2])?;
+                    self.filter(&args[1])?;
+                } else {
+                    self.want(&args[1], pred, &[Ty::Cards])?;
+                }
+                self.op(Op::Sum);
+                put_smart(&mut self.out, prop);
+                Ok(Ty::Int)
+            }
+            "ritual_summon" => {
+                self.arity(e, name, args, &[1], "the Ritual Monster: ritual_summon(black_luster_soldier)")?;
+                let ExprKind::Ident(m) = &args[0].kind else { return self.err(&args[0].pos, "the Ritual Monster's name") };
+                let code = self.idents.code(m).map_or_else(|x| self.err(&args[0].pos, x), Ok)?;
+                self.op(Op::CardCode);
+                put_u32(&mut self.out, code);
+                self.op(Op::RitualSummon);
+                Ok(Ty::Cards)
+            }
+            "if" => self.err(&e.pos, "`if(...)` is a step of `resolve:`, on its own"),
+            "win" => self.err(&e.pos, "`win(...)` goes in `continuous:`"),
             "turns_equipped" => {
                 self.arity(e, name, args, &[1], "an equip card's name: turns_equipped(cocoon_of_evolution)")?;
                 if !pred {
@@ -1105,7 +1213,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, if, win, when, during)"
                 ),
             ),
         }
@@ -1226,6 +1334,7 @@ impl Cx<'_> {
             }
             ExprKind::Call(name, args) => self.call(e, name, args, pred),
             ExprKind::Named(n, _) => self.err(&e.pos, format!("`{n} = ...` goes only in a call's arguments")),
+            ExprKind::List(_) => self.err(&e.pos, "a list of steps goes only in `if(...)`"),
             ExprKind::Not(x) => {
                 self.want(x, pred, &[Ty::Bool])?;
                 self.op(Op::Not);
@@ -1258,6 +1367,13 @@ impl Cx<'_> {
                         }
                         self.op(if *op == BinOp::And { Op::And } else { Op::Or });
                         Ok(ta)
+                    }
+                    BinOp::Mul | BinOp::Div => {
+                        if ta != Ty::Int || tb != Ty::Int {
+                            return self.err(&e.pos, format!("can only multiply or divide numbers, not {ta:?} and {tb:?}").to_lowercase());
+                        }
+                        self.op(if *op == BinOp::Mul { Op::Mul } else { Op::Div });
+                        Ok(Ty::Int)
                     }
                     _ => {
                         // A card's `name` against a card name: `==` and `!=` only.

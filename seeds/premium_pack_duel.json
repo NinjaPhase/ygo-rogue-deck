@@ -1,0 +1,108 @@
+{
+  "name": "Premium Pack vs Premium Pack",
+  "desc": "A turn-1 duel, both players on 40 cards, one each, shuffled: Premium Pack's and Premium Pack 2's 18 cards (Time Wizard, Goddess of Whim, Exodia and the Ritual Spells with their Ritual Monsters), Exodia's four other pieces, Polymerization and Baby Dragon (Time Wizard + Baby Dragon: Thousand Dragon, in each Extra Deck), and Normal Monsters to Tribute. You go first, Main Phase 1, 5 cards each.",
+  "seed": 2051,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Beastly Mirror Ritual",
+        "Right Arm of the Forbidden One",
+        "Giant Soldier of Stone",
+        "Dancing Elf",
+        "Mikazukinoyaiba"
+      ],
+      "deck": [
+        "Polymerization",
+        "Torike",
+        "Kanikabuto",
+        "Shovel Crusher",
+        "Giga-Tech Wolf",
+        "Meteor Dragon",
+        "Time Wizard",
+        "Griffore",
+        "Zera Ritual",
+        "Slime Toad",
+        "Lord of Zemia",
+        "Black Luster Soldier",
+        "Left Leg of the Forbidden One",
+        "Gokibore",
+        "Celtic Guardian",
+        "Mystical Elf",
+        "Right Leg of the Forbidden One",
+        "Exodia the Forbidden One",
+        "War-Lion Ritual",
+        "Black Luster Ritual",
+        "Goddess of Whim",
+        "Super War-Lion",
+        "Battle Steer",
+        "Feral Imp",
+        "Baby Dragon",
+        "Turu-Purun",
+        "Sea King Dragon",
+        "Zera the Mant",
+        "Cosmo Queen",
+        "Dharma Cannon",
+        "Left Arm of the Forbidden One",
+        "Hitotsu-Me Giant",
+        "Horn Imp",
+        "Summoned Skull",
+        "Fiend's Mirror"
+      ],
+      "extra": [
+        "Thousand Dragon"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Giant Soldier of Stone",
+        "Gokibore",
+        "Celtic Guardian",
+        "War-Lion Ritual",
+        "Turu-Purun"
+      ],
+      "deck": [
+        "Left Leg of the Forbidden One",
+        "Polymerization",
+        "Kanikabuto",
+        "Dharma Cannon",
+        "Hitotsu-Me Giant",
+        "Dancing Elf",
+        "Shovel Crusher",
+        "Goddess of Whim",
+        "Feral Imp",
+        "Super War-Lion",
+        "Torike",
+        "Time Wizard",
+        "Black Luster Soldier",
+        "Baby Dragon",
+        "Mikazukinoyaiba",
+        "Mystical Elf",
+        "Griffore",
+        "Beastly Mirror Ritual",
+        "Lord of Zemia",
+        "Exodia the Forbidden One",
+        "Slime Toad",
+        "Black Luster Ritual",
+        "Zera Ritual",
+        "Right Leg of the Forbidden One",
+        "Left Arm of the Forbidden One",
+        "Meteor Dragon",
+        "Zera the Mant",
+        "Giga-Tech Wolf",
+        "Fiend's Mirror",
+        "Sea King Dragon",
+        "Right Arm of the Forbidden One",
+        "Horn Imp",
+        "Cosmo Queen",
+        "Summoned Skull",
+        "Battle Steer"
+      ],
+      "extra": [
+        "Thousand Dragon"
+      ]
+    }
+  }
+}

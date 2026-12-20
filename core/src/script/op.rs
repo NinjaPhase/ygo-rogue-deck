@@ -110,6 +110,13 @@ ops! {
     /// monster gains ATK and DEF, each times the number the code at `Addr`
     /// gives as it is now (Shadow Ghoul: 100 for each monster in your GY).
     Gains = 0x18, "gains", [Int32, Int32, Addr];
+    /// `continuous: [ win(<condition>) ]` (from the hand): its player wins
+    /// the Duel when the condition at `Addr` holds (Exodia).
+    WinIf = 0x19, "win_if", [Addr];
+    /// `ritual_summon(<card>)`: the effect Ritual Summons that monster; it
+    /// can't be activated without it in the hand and the Levels to Tribute
+    /// (Black Luster Ritual).
+    Ritual = 0x1A, "ritual", [Code];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.
@@ -167,6 +174,17 @@ ops! {
     /// card of that name has been on it (`turns_equipped(cocoon_of_evolution)`;
     /// -1: none).
     TurnsEquipped = 0x41, "turns_equipped", [Code];
+    /// A property, cards → the total of it (`sum(atk, $out.1)`; a monster
+    /// destroyed by this effect counts the ATK it had face-up on the field).
+    Sum = 0x42, "sum", [Smart];
+    /// Two numbers → their product, their quotient (rounded down; 0 for
+    /// a division by 0).
+    Mul = 0x43, "mul", [];
+    Div = 0x44, "div", [];
+    /// A truth: unless it holds, go on at `Addr` (`if`'s else branch).
+    JumpUnless = 0x45, "jump_unless", [Addr];
+    /// Go on at `Addr` (past `if`'s else branch).
+    Jump = 0x46, "jump", [Addr];
 
     // Actions.
     /// Count, candidates → the targets in slot N (activation only). Flags:
@@ -253,6 +271,17 @@ ops! {
     /// activated without it (Seven Tools of the Bandit). Flag
     /// `PAY_LP_HALF`: half their LP, the number ignored (Solemn Judgment).
     PayLp = 0x6E, "pay_lp", [Smart];
+    /// → 1 if the player called the coin toss right, else 0: the effect's
+    /// player calls Heads or Tails, then the coin is tossed (Time Wizard).
+    CallCoin = 0x6F, "call_coin", [];
+    /// A Ritual Monster's code: its Ritual Summon. The player picks it in
+    /// the hand, then monsters from their hand or field to Tribute whose
+    /// Levels make its Level or more (none more than needed); they go to
+    /// the GY and it is Special Summoned properly. → it, on the field.
+    RitualSummon = 0x70, "ritual_summon", [];
+    /// Monsters, an ATK: it is their ATK until the end of this turn
+    /// (`set_atk(..., until = end_of_turn)`: Goddess of Whim).
+    SetAtkTurn = 0x71, "set_atk_turn", [];
 }
 
 /// `pay_lp(<player>, half)`: half their LP (rounded down).
@@ -303,8 +332,11 @@ pub mod limit {
     /// Once while the card is face-up on the field (Sanga of the Thunder).
     pub const ONCE_WHILE_FACE_UP: u16 = 1;
     /// Once per turn for its player, by the card's name ("You can only use
-    /// this effect of \"Sangan\" once per turn").
-    pub const ONCE_PER_TURN: u16 = 2;
+    /// this effect of \"Sangan\" once per turn"): `once_per_turn_by_name`.
+    pub const ONCE_PER_TURN_BY_NAME: u16 = 2;
+    /// Once per turn, each copy on the field ("Once per turn:": Time
+    /// Wizard): `once_per_turn`.
+    pub const ONCE_PER_TURN: u16 = 3;
 }
 
 /// `target`'s flags: `select = true`, the player picks even when there is

@@ -123,6 +123,15 @@ impl Duel {
                 }
                 self.resolve_chain(ev);
             }
+            Action::CallCoin { heads } => {
+                if let Some((p, _)) = self.calling_coin.take() {
+                    ev.push(Event::CoinCalled { player: p, heads });
+                    if let Some((_, ctx)) = self.vm_suspended.as_mut() {
+                        ctx.coin_calls.push(heads);
+                    }
+                }
+                self.resolve_chain(ev);
+            }
             Action::ChoosePosition { defense } => {
                 self.choosing_position = None;
                 if let Some((_, ctx)) = self.vm_suspended.as_mut() {
@@ -140,6 +149,8 @@ impl Duel {
         self.advance(ev);
         self.check_state(ev);
         self.leaving_field.clear();
+        self.left_atk.clear();
+        self.check_win(ev);
     }
 
     /// The rules that hold whatever happens: monsters locked in a position
@@ -172,6 +183,7 @@ impl Duel {
                 || self.replaying.is_some()
                 || self.choosing_position.is_some()
                 || self.choosing_player.is_some()
+                || self.calling_coin.is_some()
             {
                 return;
             }

@@ -14,7 +14,8 @@ impl Duel {
         let Some((effect, eff)) = self.usable_effect(source, id) else { return };
         let trigger = eff.trigger;
         let once = eff.once_while_face_up;
-        let once_per_turn = eff.once_per_turn;
+        let once_per_turn = eff.once_per_turn_by_name;
+        let per_copy = eff.once_per_turn;
         // The card it answers: the summoned monster, the card activated.
         let answered = self.fits(eff, me, self.window.map(|w| w.cause)).flatten();
         let cost_picks = self.script_cost_picks(eff, id).min(targets.len());
@@ -77,6 +78,11 @@ impl Duel {
         // `limit: once_while_face_up` (Sanga of the Thunder).
         if once && let Some(f) = self.field_card_mut(at) {
             f.used_once.push(effect as u16);
+        }
+        // `limit: once_per_turn` (Time Wizard): this copy, this turn.
+        let turn = self.turn;
+        if per_copy && let Some(f) = self.field_card_mut(at) {
+            f.used_turn.push((effect as u16, turn));
         }
         // A cost's picks (the card to discard) aren't targets.
         ev.push(Event::Activate { player: me, card: id, targets: targets[cost_picks..].iter().map(|(r, _)| *r).collect(), link: self.chain.len() + 1 });
@@ -199,9 +205,15 @@ impl Duel {
             }
         }
         let eff = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned();
-        if eff.as_ref().is_some_and(|e| e.once_per_turn) {
+        if eff.as_ref().is_some_and(|e| e.once_per_turn_by_name) {
             let key = self.name_key(c.card);
             self.used_this_turn.push((c.player, key, c.effect as u16));
+        }
+        let turn = self.turn;
+        if eff.as_ref().is_some_and(|e| e.once_per_turn)
+            && let Some(f) = self.field_card_mut(c.source)
+        {
+            f.used_turn.push((c.effect as u16, turn));
         }
         let cost_picks = eff.map_or(0, |e| self.script_cost_picks(&e, c.card)).min(targets.len());
         ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });

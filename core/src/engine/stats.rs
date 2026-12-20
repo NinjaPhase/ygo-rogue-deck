@@ -36,6 +36,10 @@ impl Duel {
         if let Some(n) = self.field_card(r).and_then(|m| m.calc_atk).filter(|_| k == 0) {
             return n.max(0);
         }
+        // Set till the end of this turn (Goddess of Whim).
+        if let Some((n, _)) = self.field_card(r).and_then(|m| m.turn_atk).filter(|&(_, t)| k == 0 && t == self.turn) {
+            return n.max(0);
+        }
         // An equip that sets its original ATK/DEF (Cocoon of Evolution).
         let base = self
             .equips_of(r)

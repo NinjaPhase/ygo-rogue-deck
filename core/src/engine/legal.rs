@@ -21,6 +21,9 @@ impl Duel {
         if self.choosing_player.is_some() {
             return vec![Action::ChoosePlayer { opponent: false }, Action::ChoosePlayer { opponent: true }];
         }
+        if self.calling_coin.is_some() {
+            return vec![Action::CallCoin { heads: true }, Action::CallCoin { heads: false }];
+        }
         if self.choosing_position.is_some() {
             return vec![Action::ChoosePosition { defense: false }, Action::ChoosePosition { defense: true }];
         }
@@ -154,6 +157,10 @@ impl Duel {
             if e.once_while_face_up && self.field_card(source).is_some_and(|f| f.used_once.contains(&(*i as u16))) {
                 return false;
             }
+            // Used this turn by this copy (`limit: once_per_turn`).
+            if e.once_per_turn && self.field_card(source).is_some_and(|f| f.used_turn.contains(&(*i as u16, self.turn))) {
+                return false;
+            }
             // A Quick Effect only in its step (Sanga's damage calculation).
             if e.trigger == Trigger::Quick && e.during.is_some_and(|d| !self.during_holds(d, p)) {
                 return false;
@@ -284,10 +291,10 @@ impl Duel {
         if !self.script_conditions_hold(eff, me, Some(source), trigger_card) {
             return Vec::new();
         }
-        // Used this turn already (`limit: once_per_turn`), or its name
+        // Used this turn already (`limit: once_per_turn_by_name`), or its name
         // can't be activated this turn (Sangan's search).
         if let Some(id) = self.card_at(source) {
-            if eff.once_per_turn && self.used_this_turn.contains(&(me, self.name_key(id), eff.script.effect)) {
+            if eff.once_per_turn_by_name && self.used_this_turn.contains(&(me, self.name_key(id), eff.script.effect)) {
                 return Vec::new();
             }
             if self.name_locks.contains(&(me, self.name_key(id))) {

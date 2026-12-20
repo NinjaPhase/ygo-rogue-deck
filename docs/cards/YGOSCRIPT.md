@@ -7,12 +7,13 @@ up to date) and plays without its effect. The old JSON effects stay in
 `cards.db` as data, unread. Card stats (ATK, Type, text) always come from
 `cards.db`.
 
-So far the effect cards of OCG Vol.1 to Vol.6 and Starter Box:
-Theatrical Release are scripted (`core/scripts/vol1/vol1.ygo`,
-`core/scripts/starter_box/starter_box.ygo` and so on). Try them with
+So far the effect cards of OCG Vol.1 to Vol.6, Starter Box: Theatrical
+Release and Premium Pack 1 and 2 are scripted (`core/scripts/vol1/vol1.ygo`,
+`core/scripts/starter_box/starter_box.ygo`,
+`core/scripts/premium_pack/premium_pack.ygo` and so on). Try them with
 `seeds/<set>_effects.json` (every effect card in hand or Set) or
-`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol6` or
-`starter_box`.
+`seeds/<set>_duel.json` (a duel), `<set>` being `vol1` to `vol6`,
+`starter_box` or `premium_pack` (and `seeds/premium_pack_exodia.json`).
 
 How to script a new set, step by step (and how to add what the language
 lacks): `docs/cards/IMPLEMENTING_CARDS.md`.
@@ -180,8 +181,10 @@ card fissure {
 - `when(sent_to_graveyard(this, from = field))` (Sangan, Witch of the
   Black Forest): this card went from the field to the GY, face-up or Set,
   by any means (destroyed, Tributed, sent); a trigger that starts once
-  the chain or summon in progress is done. `limit: once_per_turn;`: one
-  use a turn of that effect, of all its copies (the card's name).
+  the chain or summon in progress is done. `limit:
+  once_per_turn_by_name;`: one use a turn of that effect, of all its
+  copies (the card's name). `limit: once_per_turn;` ("Once per turn:"):
+  one use a turn for each copy (Time Wizard).
   `cannot_activate(players, cards)`: those players can't activate cards,
   or effects of cards, with those names for the rest of the turn.
 - In `continuous:`, `boost(attribute == LIGHT | attribute == ..., atk,
@@ -208,8 +211,34 @@ card fissure {
   activation, the chain's last link (`count(spell, $event.card) > 0` for
   a Spell only); `negate_activation($event.card[, out])` negates it.
 
+- `call_coin()` (Time Wizard, Goddess of Whim): the player calls Heads or
+  Tails, the coin is tossed; true if they called it right. `if(condition,
+  [ steps ], [ steps ])` runs the one list or the other (the second may be
+  left out); a condition step inside one ends the resolution as anywhere
+  else. No `target` inside an `if`.
+- Arithmetic: `+`, `-`, `*`, `/` (rounded down; by 0 makes 0):
+  `this.atk * 2`. `sum(atk, cards)` or `sum(atk, filter, zones)` adds up
+  a stat; for monsters a `destroy` just took off the field, the ATK they
+  had there face-up (0 if Set): Time Wizard's `destroy(all(monster,
+  $user.monster_zone), 1), count(card, $out.1) > 0, damage($user,
+  sum(atk, $out.1) / 2)`. Such cards still count as `card` for the rest of
+  that step.
+- `set_atk(cards, n, until = end_of_turn)`: its ATK is `n` till this turn
+  ends (Goddess of Whim's `this.atk * 2`).
+- `continuous: [ win(condition) ];` with `from: hand;` (Exodia the
+  Forbidden One): checked whenever anything happens; when it holds for a
+  card in a player's hand, that player wins the Duel.
+- `ritual_summon(monster)` (a Ritual Spell: Black Luster Ritual): it can
+  be activated while that monster is in the hand and the player has
+  monsters in the hand or on the field whose Levels make its Level. As it
+  resolves, the player picks them one at a time (only ones that still
+  leave a way to finish: Levels that make the Level or more, none more
+  than needed), they are Tributed, and the monster is Ritual Summoned
+  properly in Attack Position. The Ritual Monster has
+  `summon_condition: special_only(by = black_luster_ritual);`.
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D97) and `COMPILE.md` there (the bytecode).
+(D1–D104) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -236,11 +265,13 @@ damage_calculation)`, `take_control(cards, until = end_phase[, out])`,
 damage_calculation))`, `when(sent_to_graveyard(this, from = field))`,
 `when(would_be_summoned(who))`, `when(card_activated(who))`,
 `negate_summon(cards[, out])`, `negate_activation(cards[, out])`,
-`cannot_activate(players, cards)`, `pay_lp(player, n | half)`; in
+`cannot_activate(players, cards)`, `pay_lp(player, n | half)`,
+`call_coin()`, `if(condition, [...], [...])`, `sum(prop, cards)`,
+`set_atk(cards, n, until = end_of_turn)`, `ritual_summon(monster)`; in
 `continuous:`
 `cannot_attack(who)`, `boost(races, atk, def)`, `boost(attributes, atk,
 def)`, `boost(this, atk, def, per = n)`, `lock_position(race,
-position)`, `direct_attack(this)`.
+position)`, `direct_attack(this)`, `win(condition)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).
@@ -251,8 +282,10 @@ Each action is the engine's own code (`vm_action` in
 - An Equip Spell isn't destroyed when its monster stops being of its Type.
 - Negation is of a chain link's effect (`negate_effect`), a Spell/Trap
   Card's activation (`negate_activation`) or a summon (`negate_summon`);
-  not of a monster effect's activation. No protection, coin tosses or
-  declarations yet: the cards that need them are unimplemented.
+  not of a monster effect's activation. No protection, dice or
+  declarations yet: the cards that need them are unimplemented. A coin
+  toss is one coin, called (`call_coin()`); no uncalled tosses, or several
+  coins.
 - Sigils and curses have no duel effects until written in YGOScript.
 - `target(...)` has no prompt text of its own.
 - Only the `summoned`, `flipped`, `attacked`, `battle_damage`,
@@ -269,7 +302,13 @@ Each action is the engine's own code (`vm_action` in
   `direct_attack`; their
   filters are Types or Attributes only (`race == A | race == B`,
   `attribute == A | ...`, not both), and `lock_position` takes one.
-- `limit:` knows `once_while_face_up` and `once_per_turn` (by name); no
-  hard once per turn shared between different effects.
+- `limit:` knows `once_while_face_up`, `once_per_turn` (each copy) and
+  `once_per_turn_by_name`; no hard once per turn shared between different
+  effects.
+- `ritual_summon(...)` is the plain Ritual Spell: Levels equal or more,
+  Tributes from the hand or field, the monster from the hand, in Attack
+  Position. No Ritual Spells that Tribute from elsewhere, need the exact
+  Level, or summon from the GY; no Ritual Monsters' own effects.
+- `win(...)` is checked for cards in the hand only.
 - `fusion_summon()` takes no arguments: other Fusion Spells (materials
   from the GY or Deck, banished materials) aren't there yet.

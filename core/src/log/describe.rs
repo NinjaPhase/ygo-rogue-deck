@@ -81,6 +81,7 @@ pub fn describe_action(duel: &Duel, a: &Action) -> String {
         }
         Action::Pass => "pass".into(),
         Action::ChoosePlayer { opponent } => (if *opponent { "choose the opponent" } else { "choose themself" }).to_string(),
+        Action::CallCoin { heads } => format!("call {}", if *heads { "Heads" } else { "Tails" }),
         Action::ChoosePosition { defense } => format!("summon in {} Position", if *defense { "Defense" } else { "Attack" }),
         Action::Pick { card } => format!("pick {}", describe_ref(duel, *card)),
     }
@@ -169,6 +170,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
         PromptKind::Pick { .. } if duel.hand_limit_discard().is_some() => "Discard for the hand size limit".to_string(),
         PromptKind::Pick { card } => format!("Pick for {}", name(duel, card)),
         PromptKind::ChoosePlayer { card } => format!("Choose a player for {}", name(duel, card)),
+        PromptKind::CallCoin { card } => format!("Call the coin toss for {}", name(duel, card)),
         PromptKind::ChoosePosition { card, monster } => format!("Choose the position of {} for {}", name(duel, monster), name(duel, card)),
         PromptKind::Replay { attacker } => {
             format!("Replay {}", describe_ref(duel, CardRef::monster(duel.turn_player, attacker)))

@@ -81,6 +81,9 @@ pub enum PromptKind {
     /// A script's `choose_player()` (Mooyan Curry): the player chooses
     /// themself or their opponent (`Action::ChoosePlayer`).
     ChoosePlayer { card: CardId },
+    /// A script's `call_coin()` (Time Wizard): the player calls Heads or
+    /// Tails (`Action::CallCoin`) before the coin is tossed.
+    CallCoin { card: CardId },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

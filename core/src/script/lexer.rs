@@ -23,6 +23,9 @@ pub enum Tok {
     Amp,
     Pipe,
     Bang,
+    /// `*` and `/`: numbers multiplied, divided (Time Wizard's half).
+    Star,
+    Slash,
     /// `=`: a named argument's value (`select = true`).
     Assign,
     EqEq,
@@ -164,6 +167,8 @@ pub fn lex(file: &str, src: &str) -> Result<Vec<Token>, Error> {
                         '&' => Tok::Amp,
                         '|' => Tok::Pipe,
                         '!' => Tok::Bang,
+                        '*' => Tok::Star,
+                        '/' => Tok::Slash,
                         '<' => Tok::Lt,
                         '>' => Tok::Gt,
                         '=' => Tok::Assign,

@@ -10,15 +10,21 @@ impl Duel {
         match r.loc {
             Location::Monster => {
                 let equips = self.equips_of(r);
+                // The ATK it had there, face-up (Time Wizard's damage).
+                let atk = if self.field_card(r).is_some_and(|m| m.position.is_face_up()) { self.atk(r) } else { 0 };
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
+                self.left_atk.push((r, atk));
                 self.leaving_field.push(m.card);
                 for (_, eq) in equips {
                     self.send_spell_trap_to_grave(eq, ev);
                 }
                 Some((m.card, m.proper))
             }
-            Location::SpellTrap => self.players[p].spell_traps.get_mut(r.idx)?.take().map(|s| (s.card, false)),
-            Location::FieldZone => self.players[p].field_zone.take().map(|s| (s.card, false)),
+            Location::SpellTrap | Location::FieldZone => {
+                let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
+                self.left_atk.push((r, 0));
+                Some((s.card, false))
+            }
             _ => {
                 let pl = &mut self.players[p];
                 let pile = match r.loc {

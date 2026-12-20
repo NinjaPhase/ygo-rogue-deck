@@ -9,10 +9,12 @@
   {"code": "B3", "name": "Booster 3", "released": "1999-07-05"},
   {"code": "VOL4", "name": "Vol.4", "released": "1999-07-22"},
   {"code": "B4", "name": "Booster 4", "released": "1999-08-26"},
+  {"code": "PP1", "name": "Premium Pack", "released": "1999-08-26"},
   {"code": "VOL5", "name": "Vol.5", "released": "1999-09-23"},
   {"code": "B5", "name": "Booster 5", "released": "1999-10-17"},
   {"code": "VOL6", "name": "Vol.6", "released": "1999-11-18"},
   {"code": "B6", "name": "Booster 6", "released": "1999-12-01"},
+  {"code": "PP2", "name": "Premium Pack 2", "released": "1999-12-18"},
   {"code": "VOL7", "name": "Vol.7", "released": "2000-01-27"},
   {"code": "B7", "name": "Booster 7", "released": "2000-03-01"}
 ]

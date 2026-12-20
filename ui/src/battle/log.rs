@@ -311,6 +311,7 @@ impl Battle {
             }
             Action::Pass => vec![t("Pass")],
             Action::ChoosePlayer { opponent } => vec![t(if *opponent { "Their opponent" } else { "Themself" })],
+            Action::CallCoin { heads } => vec![t(format!("Call {}", if *heads { "Heads" } else { "Tails" }))],
             Action::ChoosePosition { defense } => vec![t(format!("{} Position", if *defense { "Defense" } else { "Attack" }))],
             Action::Pick { card } => {
                 let hidden = card.player != HUMAN && matches!(card.loc, Location::Hand | Location::Deck);

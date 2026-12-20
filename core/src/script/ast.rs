@@ -53,6 +53,9 @@ pub enum BinOp {
     Le,
     Gt,
     Ge,
+    /// `*`, `/`: numbers (integer division, rounding down).
+    Mul,
+    Div,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -68,6 +71,8 @@ pub enum ExprKind {
     Call(String, Vec<Expr>),
     Binary(BinOp, Box<Expr>, Box<Expr>),
     Not(Box<Expr>),
+    /// `[ a, b ]`: steps, as `if`'s branches take them.
+    List(Vec<Expr>),
     /// A named argument of a call: `select = true`.
     Named(String, Box<Expr>),
 }

@@ -32,8 +32,11 @@ pub struct EffectDecl {
     pub during: Option<During>,
     /// `limit: once_while_face_up;` (Sanga of the Thunder).
     pub once_while_face_up: bool,
-    /// `limit: once_per_turn;`: once a turn for its player, by the card's
-    /// name (Sangan).
+    /// `limit: once_per_turn_by_name;`: once a turn for its player, by the
+    /// card's name (Sangan).
+    pub once_per_turn_by_name: bool,
+    /// `limit: once_per_turn;`: once a turn, each copy on the field ("Once
+    /// per turn:": Time Wizard).
     pub once_per_turn: bool,
     /// `Trigger::WouldSummon`, `Trigger::CardActivated`: whose summon or
     /// activation it answers, from its controller's side.

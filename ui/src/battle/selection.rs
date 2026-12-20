@@ -214,7 +214,7 @@ impl Battle {
     /// (an effect's targets, Polymerization's materials), rather than
     /// light up only when pointed at (a discard).
     pub fn hand_flashing(&self) -> bool {
-        self.selection.as_ref().is_some_and(|s| matches!(s.kind, SelKind::Target | SelKind::Activation))
+        self.selection.as_ref().is_some_and(|s| matches!(s.kind, SelKind::Target | SelKind::Activation | SelKind::FieldPick { .. }))
     }
 
     pub fn hand_picking(&self) -> bool {
@@ -685,7 +685,9 @@ impl Battle {
         }
         let options = self.duel.pick_options();
         let on_field = |r: &CardRef| matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone);
-        (!options.is_empty() && options.iter().all(on_field)).then_some(options)
+        // With some of the human's hand too (a Ritual Summon's Tributes).
+        let mine_in_hand = |r: &CardRef| r.player == HUMAN && r.loc == Location::Hand;
+        (options.iter().any(on_field) && options.iter().all(|r| on_field(r) || mine_in_hand(r))).then_some(options)
     }
 
     /// Open the hand pick (or YGOScript field pick) the engine is asking

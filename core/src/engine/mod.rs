@@ -90,6 +90,13 @@ pub struct Duel {
     choosing_position: Option<(PlayerId, CardId, CardId)>,
     /// A `choose_player()` waits for this player to choose (for this card).
     choosing_player: Option<(PlayerId, CardId)>,
+    /// A `call_coin()` waits for this player's call (for this card).
+    calling_coin: Option<(PlayerId, CardId)>,
+    /// Field cards that left the field during this step, and the ATK each
+    /// had there face-up (0 if Set, or not a monster): `sum(atk, ...)` of
+    /// destroyed monsters (Time Wizard's damage), and `count(card, $out.1)`
+    /// of the cards a `destroy` took ("if you do").
+    pub(super) left_atk: Vec<(CardRef, i32)>,
     /// What the first link of the chain answered: chained cards can still
     /// answer it.
     chain_cause: Option<WindowCause>,
@@ -157,6 +164,8 @@ impl Duel {
             vm_suspended: None,
             choosing_position: None,
             choosing_player: None,
+            calling_coin: None,
+            left_atk: Vec::new(),
             chain_cause: None,
             attack_field: Vec::new(),
             replaying: None,
@@ -267,6 +276,9 @@ impl Duel {
         }
         if let Some((player, card)) = self.choosing_player {
             return Prompt { player, kind: PromptKind::ChoosePlayer { card } };
+        }
+        if let Some((player, card)) = self.calling_coin {
+            return Prompt { player, kind: PromptKind::CallCoin { card } };
         }
         if let Some((player, card, monster)) = self.choosing_position {
             return Prompt { player, kind: PromptKind::ChoosePosition { card, monster } };

@@ -197,7 +197,8 @@ impl Parser<'_> {
         Ok(out)
     }
 
-    /// `|` binds loosest, then `&`, then comparisons, then `!`.
+    /// `|` binds loosest, then `&`, then comparisons, then `*` and `/`,
+    /// then `!`.
     fn expr(&mut self) -> Result<Expr, Error> {
         let mut l = self.and()?;
         while self.peek() == &Tok::Pipe {
@@ -221,7 +222,7 @@ impl Parser<'_> {
     }
 
     fn cmp(&mut self) -> Result<Expr, Error> {
-        let l = self.unary()?;
+        let l = self.mul()?;
         let op = match self.peek() {
             Tok::EqEq => BinOp::Eq,
             Tok::Ne => BinOp::Ne,
@@ -233,8 +234,24 @@ impl Parser<'_> {
         };
         let pos = self.pos();
         self.i += 1;
-        let r = self.unary()?;
+        let r = self.mul()?;
         Ok(Expr { kind: ExprKind::Binary(op, Box::new(l), Box::new(r)), pos })
+    }
+
+    /// `*` and `/` bind tighter than comparisons.
+    fn mul(&mut self) -> Result<Expr, Error> {
+        let mut l = self.unary()?;
+        loop {
+            let op = match self.peek() {
+                Tok::Star => BinOp::Mul,
+                Tok::Slash => BinOp::Div,
+                _ => return Ok(l),
+            };
+            let pos = self.pos();
+            self.i += 1;
+            let r = self.unary()?;
+            l = Expr { kind: ExprKind::Binary(op, Box::new(l), Box::new(r)), pos };
+        }
     }
 
     fn unary(&mut self) -> Result<Expr, Error> {
@@ -299,6 +316,11 @@ impl Parser<'_> {
                 self.expect(Tok::RParen, "`)`")?;
                 return Ok(e);
             }
+            // Steps (`if`'s branches).
+            Tok::LBracket => {
+                self.i -= 1;
+                ExprKind::List(self.list()?)
+            }
             t => {
                 self.i -= 1;
                 return self.err(format!("expected a value, found {}", show(&t)));
@@ -335,6 +357,8 @@ fn show(t: &Tok) -> String {
             Tok::Le => "<=",
             Tok::Gt => ">",
             Tok::Assign => "=",
+            Tok::Star => "*",
+            Tok::Slash => "/",
             _ => ">=",
         }),
     }

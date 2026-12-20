@@ -52,4 +52,6 @@ pub enum Action {
     /// Answer a script's `choose_player()`: the chooser's opponent, or
     /// themself.
     ChoosePlayer { opponent: bool },
+    /// Answer a script's `call_coin()`: call Heads, or Tails.
+    CallCoin { heads: bool },
 }

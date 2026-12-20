@@ -127,6 +127,12 @@ pub struct FieldCard {
     /// of Evolution's turns, for Larvae Moth).
     #[serde(default)]
     pub equip_turns: u32,
+    /// Its effects used this turn (`limit: once_per_turn`): effect, turn.
+    #[serde(default)]
+    pub used_turn: Vec<(u16, u32)>,
+    /// Its ATK till the end of that turn (Goddess of Whim's): ATK, turn.
+    #[serde(default)]
+    pub turn_atk: Option<(i32, u32)>,
 }
 
 /// A monster to be destroyed in the `left`-th End Phase of `whose` turns
@@ -161,6 +167,8 @@ impl FieldCard {
             calc_atk: None,
             used_once: Vec::new(),
             equip_turns: 0,
+            used_turn: Vec::new(),
+            turn_atk: None,
         }
     }
 }

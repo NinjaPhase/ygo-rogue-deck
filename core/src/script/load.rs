@@ -87,6 +87,11 @@ pub struct EffectScript {
     pub limit: u16,
     /// A `summon { ... }` block: the card's summon procedure.
     pub procedure: bool,
+    /// `continuous: [ win(<condition>) ]`: where the condition's code is
+    /// (Exodia, checked in the hand).
+    pub win: Option<u16>,
+    /// `ritual_summon(<card>)`: the Ritual Monster it summons.
+    pub ritual: Option<u32>,
 }
 
 /// A card's script: its bytecode and what its header says.
@@ -168,6 +173,8 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
                 };
                 e.gains.push((n(0), n(1), a(2)))
             }
+            (Op::WinIf, Some(e)) => e.win = Some(a(0)),
+            (Op::Ritual, Some(e)) => e.ritual = Some(i.args[0].int() as u32),
             (Op::Activation, Some(e)) => e.activation = Some(a(0)),
             (Op::Resolution, Some(e)) => {
                 e.resolution = a(0);
@@ -252,7 +259,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // A monster's lasting effect, with nothing to activate (Mystic
             // Lamp's direct attacks).
             None if card.kind == CardKind::Monster
-                && (!e.continuous.is_empty() || !e.gains.is_empty())
+                && (!e.continuous.is_empty() || !e.gains.is_empty() || e.win.is_some())
                 && e.activation.is_none()
                 && script_is_empty(script, e.resolution) =>
             {
@@ -299,6 +306,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             d.continuous.push(Continuous::Gains { atk, def, per });
         }
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
+        d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;
         d.once_per_turn = e.limit == limit::ONCE_PER_TURN;
         d.optional = e.optional;
         d.ask = e.prompt.clone();

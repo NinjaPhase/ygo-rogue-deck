@@ -143,7 +143,7 @@ fn vol6s_cards_load() {
     let solemn: Vec<_> = db.get(SOLEMN_JUDGMENT).unwrap().effects.iter().map(|e| e.trigger).collect();
     assert_eq!(solemn, [effects::Trigger::WouldSummon, effects::Trigger::CardActivated]);
     assert_eq!(db.get(SANGAN).unwrap().effects[0].trigger, effects::Trigger::SentToGrave);
-    assert!(db.get(SANGAN).unwrap().effects[0].once_per_turn);
+    assert!(db.get(SANGAN).unwrap().effects[0].once_per_turn_by_name);
     for id in [HOSHININGEN, SHADOW_GHOUL, MUKA_MUKA] {
         assert_eq!(db.get(id).unwrap().effects[0].trigger, effects::Trigger::Continuous, "{id}");
     }

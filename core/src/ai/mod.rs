@@ -347,6 +347,14 @@ impl RuleAgent {
     pub fn decide(&self, duel: &Duel, legal: &[Action], mut trace: Option<&mut Decision>) -> Action {
         let _s = crate::prof::span("ai.decide");
         let me = duel.prompt().player;
+        // A script's `call_coin()`: Heads (either is as good).
+        if let PromptKind::CallCoin { .. } = duel.prompt().kind {
+            if let Some(t) = trace {
+                t.path = "call_coin".into();
+                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
+            }
+            return Action::CallCoin { heads: true };
+        }
         // A script's `choose_player()` (Mooyan Curry's LP): itself.
         if let PromptKind::ChoosePlayer { .. } = duel.prompt().kind {
             let a = Action::ChoosePlayer { opponent: false };

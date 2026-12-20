@@ -31,8 +31,10 @@ The worked examples are OCG Vol.1–Vol.6 and Starter Box
 ### Yugipedia constraints
 
 Yugipedia (`yugipedia.com`) is the reference for set lists, rulings and
-PSCT, but **it refuses automated fetches (HTTP 403)**. Don't retry it, and
-don't try other URLs on the same site. Use these instead:
+PSCT, but **its pages refuse automated fetches (HTTP 403)**. Don't retry
+them. Its MediaWiki API does answer, slowly and politely, through
+`tools/cards/yugipedia.py` (one request every 1.5 s, its own User-Agent);
+use that, never the pages. Otherwise use these:
 
 | Need | Source |
 |---|---|
@@ -48,6 +50,15 @@ in the GY); ours don't, as the official ruling says.
 
 A card number missing from `set_cards` (Vol.4 has no `VOL4-030`) is a gap
 in the data import. Report it; don't make the card up.
+
+**A set `cards.db` doesn't have** (`ygoc --check <CODE>` finds no cards):
+add it to `tools/cards/ocg_sets.json` (`code`, its Yugipedia name, the
+Japanese release date, in date order) and run
+`python tools/cards/import_ocg.py --code <CODE>`. It reads the set's
+"Set Card Lists:<name> (OCG-JP)" page through the API and adds the `sets`
+row and its `set_cards` (numbered `<CODE>-001` on), linking cards
+already in `cards.db`. Premium Pack and Premium Pack 2 (`PP1`, `PP2`) were
+added this way; mind codes already taken (the TCG's `PP01`).
 
 ---
 
@@ -192,7 +203,7 @@ card sangan {
     effect {
         label: "If this card is sent from the field to the GY: ...";
         condition: [ when(sent_to_graveyard(this, from = field)) ];
-        limit: once_per_turn;
+        limit: once_per_turn_by_name;
         resolve: [
             select(monster & atk <= 1500, 1, $user.deck, 1),
             add_to_hand($out.1),
@@ -230,6 +241,39 @@ card solemn_judgment {
         resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
     }
 }
+
+// "Once per turn:" (each copy), a called coin toss and a branch; damage
+// from the destroyed monsters' ATK (Premium Pack)
+card time_wizard {
+    effect {
+        label: "...";
+        limit: once_per_turn;
+        resolve: [
+            if(call_coin(),
+                [ destroy(all(monster, $opp.monster_zone)) ],
+                [
+                    destroy(all(monster, $user.monster_zone), 1),
+                    count(card, $out.1) > 0,
+                    damage($user, sum(atk, $out.1) / 2)
+                ])
+        ];
+    }
+}
+
+// Win from the hand (Premium Pack)
+card exodia_the_forbidden_one {
+    effect {
+        label: "...";
+        continuous: [ win(count(name == right_leg_of_the_forbidden_one, $user.hand) > 0 & ...) ];
+    }
+}
+
+// A Ritual Spell and its Ritual Monster (Premium Pack 2)
+card black_luster_ritual {
+    lists: { black_luster_soldier: special_summon };
+    effect { label: "..."; resolve: [ ritual_summon(black_luster_soldier) ]; }
+}
+card black_luster_soldier { summon_condition: special_only(by = black_luster_ritual); }
 
 // A summon condition, and a Fusion Monster
 card harpie_lady_sisters { summon_condition: special_only(by = elegant_egotist); }
