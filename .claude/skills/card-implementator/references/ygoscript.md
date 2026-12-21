@@ -21,7 +21,7 @@ Read `references/card-interpretations.md` before scripting: this file says what 
 language can say, that one says what a card's text means.
 
 **Scripted so far:** all of Series 1 (OCG Vol.1 to Vol.7, Starter Box,
-Premium Pack 1 and 2), Booster 1, 2, 3 (but Ultimate Offering), 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
+Premium Pack 1 and 2), Booster 1, 2, 3 (but Ultimate Offering), 4 (but White Hole), 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
 promos), and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
 Bible).
@@ -700,7 +700,7 @@ leave the card unimplemented and say why. Never approximate (rule
 - An effect that Normal Summons or Sets a monster (Ultimate Offering, "immediately after this effect resolves, Normal Summon/Set 1 monster", used in your Main Phase or the opponent's Battle Phase, and not using up the turn's Normal Summon): the engine has the Normal Summon only as the turn player's own action, with Tributes and a Summon window of its own.
 - Negating a monster effect's activation (only a chain link's effect, a
   Spell/Trap Card's activation, or a summon).
-- Protection from destruction or targeting; dice; several called coins.
+- Protection from destruction or targeting (White Hole: "cannot be destroyed by that Dark Hole's effect"); dice; several called coins.
 - An Equip Spell being destroyed when its monster stops matching it.
 - `target(...)` prompt text of its own (the UI says "Choose a target").
 - `during(...)` knows the Standby Phase, End Phase, end of the Battle

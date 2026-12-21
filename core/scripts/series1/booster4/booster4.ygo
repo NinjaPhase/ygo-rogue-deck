@@ -1,0 +1,52 @@
+// OCG Booster 4 (B4): its 4 scripted cards with effects.
+// Zone Eater, Swordsman from a Distant Land, Karakuri Spider, Aqua Dragon,
+// Man-Eating Black Shark, Warrior Elimination, Acid Rain, Eradicating
+// Aerosol, Breath of Light and Eternal Drought are on the set's list but
+// missing from `set_cards` (gaps in the data import, which links them to
+// other sets) and are not scripted. White Hole (B4-039) is left
+// unimplemented: it needs protection from destruction (monsters that
+// "cannot be destroyed by that Dark Hole's effect"), which the engine
+// doesn't have. The other cards are Normal Monsters. Labels are the cards'
+// current text.
+
+// Monsters.
+
+card the_wicked_worm_beast {
+    effect {
+        label: "This face-up card on the field is returned to the owner's hand during the End Phase of your turn.";
+        condition: [ during($user.end_phase) ];
+        resolve: [ return_to_hand(all(face_up, this)) ];
+    }
+}
+
+card cockroach_knight {
+    effect {
+        label: "When this card is sent to the Graveyard, it is returned to the top of the Deck.";
+        condition: [ when(sent_to_graveyard(this)) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+// Spells.
+
+card graceful_charity {
+    effect {
+        label: "Draw 3 cards, then discard 2 cards.";
+        resolve: [
+            draw($user, 3),
+            discard(select(card, 2, $user.hand))
+        ];
+    }
+}
+
+// Traps.
+
+card call_of_the_grave {
+    lists: { monster_reborn: mention };
+
+    effect {
+        label: "When your opponent activates \"Monster Reborn\": Negate the effect of that \"Monster Reborn\".";
+        condition: [ when(activated($opp)), $event.card.name == monster_reborn ];
+        resolve: [ negate_effect($event.card, 1) ];
+    }
+}

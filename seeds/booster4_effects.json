@@ -1,0 +1,51 @@
+{
+  "name": "Booster 4 effect cards",
+  "desc": "Turn 3, your Main Phase 1. Hand: Graceful Charity (draw 3, then discard 2: discard Cockroach Knight to see it go back on top of your Deck, since it is sent to the Graveyard from anywhere). Field: The Wicked Worm Beast (end your turn: it returns to your hand in your End Phase; their copy returns in their End Phase, not yours), a Set The Wicked Worm Beast (face-down, so it stays), Cockroach Knight (try Dark Hole from the hand: it is destroyed and returns to the top of the Deck). Set Trap: Call of the Grave (end your turn; the opponent holds Monster Reborn with Summoned Skull in their Graveyard: if they activate it, answer with Call of the Grave to negate it). White Hole isn't scripted (it needs protection from destruction) and isn't in the seed.",
+  "seed": 2026,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Graceful Charity",
+        "Cockroach Knight",
+        "Dark Hole"
+      ],
+      "monsters": [
+        {
+          "card": "The Wicked Worm Beast",
+          "pos": "atk"
+        },
+        {
+          "card": "The Wicked Worm Beast",
+          "pos": "set"
+        },
+        {
+          "card": "Cockroach Knight",
+          "pos": "atk"
+        }
+      ],
+      "spell_traps": [
+        "Call of the Grave"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Monster Reborn",
+        "Silver Fang"
+      ],
+      "monsters": [
+        {
+          "card": "The Wicked Worm Beast",
+          "pos": "atk"
+        }
+      ],
+      "grave": [
+        "Summoned Skull"
+      ]
+    }
+  }
+}
