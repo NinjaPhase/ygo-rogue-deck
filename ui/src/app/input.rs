@@ -439,6 +439,9 @@ impl AppView {
                     if pane == PausePane::Settings {
                         self.revert_settings();
                         self.set_pause(Some(PausePane::Menu), cx);
+                    } else if pane != PausePane::Menu {
+                        // The seed list: back to the menu.
+                        self.set_pause(Some(PausePane::Menu), cx);
                     } else {
                         self.set_pause(None, cx);
                     }

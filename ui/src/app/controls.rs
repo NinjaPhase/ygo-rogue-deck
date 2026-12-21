@@ -199,7 +199,7 @@ impl AppView {
                 if on_slider {
                     v.push((PadButton::Dpad, "Change"));
                 }
-                v.push((PadButton::B, if b.pause == Some(PausePane::Settings) { "Back" } else { "Resume" }));
+                v.push((PadButton::B, if b.pause != Some(PausePane::Menu) { "Back" } else { "Resume" }));
             }
             Screen::Battle(b) if b.log_view.is_some() => {
                 let log = b.log_view.is_some_and(|l| l.tab == crate::battle::LogTab::Log);

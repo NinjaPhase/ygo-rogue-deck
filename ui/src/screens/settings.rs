@@ -56,6 +56,9 @@ fn panel_target(key: &'static str) -> Target {
 pub enum PausePane {
     Menu,
     Settings,
+    /// Seeds only: the seed files to switch to.
+    #[cfg(feature = "seed")]
+    Seeds,
 }
 
 /// A part of the Settings screen.
@@ -190,8 +193,11 @@ pub fn slider_row(slider: Slider, s: &Settings, layer: u8, w: f32, cx: &mut Cont
 }
 
 /// The duel's pause menu (or its settings pane) over a dimmed duel.
-/// `restart`: a seeded duel, which Restart takes back to its seed.
-pub fn pause_modal(pane: PausePane, s: &Settings, restart: bool, cx: &mut Context<AppView>) -> Div {
+/// `restart`: a seeded duel, which Restart takes back to its seed (and
+/// Seeds switches to another). `seeds`: the Seeds pane's body.
+pub fn pause_modal(pane: PausePane, s: &Settings, restart: bool, seeds: Option<Div>, cx: &mut Context<AppView>) -> Div {
+    #[cfg(not(feature = "seed"))]
+    let _ = seeds;
     let item = |key: &'static str, label: &'static str, primary: bool, cx: &mut Context<AppView>, on: fn(&mut AppView, &mut Window, &mut Context<AppView>)| {
         nav::menu_item(Target::new(key).layer(PAUSE_LAYER).primary_if(primary), label, false, cx, on)
     };
@@ -203,12 +209,15 @@ pub fn pause_modal(pane: PausePane, s: &Settings, restart: bool, cx: &mut Contex
             .child(div().h(px(8.0)))
             .child(item("pause-resume", "Resume", true, cx, |this, _, cx| this.set_pause(None, cx)))
             .when(restart, |d| d.child(item("pause-restart", "Restart", false, cx, |this, _, cx| this.restart_seed(cx))))
+            .when(restart, |d| d.children(seeds_item(cx)))
             .child(item("pause-settings", "Settings", false, cx, |this, _, cx| {
                 this.set_pause(Some(PausePane::Settings), cx)
             }))
             .child(item("pause-title", "Title Screen", false, cx, |this, _, cx| this.quit_to_title(cx)))
             .child(item("pause-desktop", "Desktop", false, cx, |this, _, cx| this.quit_to_desktop(cx)))
             .child(div().mt_2().text_sm().text_color(theme::muted()).child("The duel is saved: it carries on next time.")),
+        #[cfg(feature = "seed")]
+        PausePane::Seeds => seeds.unwrap_or_else(v_flex),
         PausePane::Settings => v_flex()
             .gap_2()
             .items_center()
@@ -251,6 +260,17 @@ pub fn pause_modal(pane: PausePane, s: &Settings, restart: bool, cx: &mut Contex
                         .child(body),
                 ),
         )
+}
+
+/// The pause menu's Seeds entry (seeds only): the list of seed files.
+fn seeds_item(cx: &mut Context<AppView>) -> Option<Stateful<Div>> {
+    #[cfg(feature = "seed")]
+    return Some(nav::menu_item(Target::new("pause-seeds").layer(PAUSE_LAYER), "Seeds", false, cx, |this, _, cx| this.open_seed_list(cx)));
+    #[cfg(not(feature = "seed"))]
+    {
+        let _ = cx;
+        None
+    }
 }
 
 /// A choice of two or more: a dot, a title and a line about it.

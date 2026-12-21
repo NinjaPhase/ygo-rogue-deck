@@ -55,7 +55,11 @@ impl AppView {
         let chain_badge = prompt::chain_badge(b);
         let menu = menus::command_menu(b, w, h, &self.paths.glyphs, cx);
         let menu_button = menus::menu_button(bottom, cx);
-        let pause = b.pause.map(|pane| screens::settings::pause_modal(pane, &self.settings, self.can_restart(), cx));
+        #[cfg(feature = "seed")]
+        let seeds = (b.pause == Some(screens::settings::PausePane::Seeds)).then(|| self.seed_list_pane(cx));
+        #[cfg(not(feature = "seed"))]
+        let seeds = None;
+        let pause = b.pause.map(|pane| screens::settings::pause_modal(pane, &self.settings, self.can_restart(), seeds, cx));
         let log = self.log_screen(b, cx);
         let result = self.result_layer(b, window, cx);
         let phases = phases::phase_overlay(b, w, h, &self.paths.glyphs, cx);

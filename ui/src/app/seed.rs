@@ -13,12 +13,39 @@ use duel_core::{CardDb, CardId, Mode, Phase, Position, SaveData, StartKind};
 use gpui_kit::*;
 use serde_json::Value;
 
+use std::path::{Path, PathBuf};
+
+use gpui_kit::base::v_flex;
+use gpui_kit::prelude::FluentBuilder as _;
+
 use crate::battle::AI_SEAT;
+use crate::scale::px;
+use crate::screens::settings::PausePane;
+use crate::theme;
+use crate::widgets::nav::{self, Target};
+use crate::widgets::text::heading;
 use crate::scene::HUMAN;
 use super::{AppView, Screen, now_seed};
 
 /// A seed without a `deck`: this many random cards.
 const RANDOM_DECK: usize = 40;
+
+/// The pause menu's seed list: its rows and height (it scrolls), on the
+/// pause menu's layer.
+const SEED_ROW_W: f32 = 360.0;
+const SEED_ROW_H: f32 = 40.0;
+const SEED_LIST_H: f32 = 420.0;
+const SEED_LAYER: u8 = 3;
+
+thread_local! {
+    /// The pause menu's seed list, which scrolls: a highlighted row
+    /// scrolls into view.
+    static SEED_SCROLL: ScrollHandle = ScrollHandle::new();
+}
+
+fn seed_scroll() -> ScrollHandle {
+    SEED_SCROLL.with(ScrollHandle::clone)
+}
 
 impl AppView {
     /// Start the duel `seed` describes; on failure, the title screen shows
@@ -36,6 +63,103 @@ impl AppView {
         self.reward = None;
         self.save = None;
         self.open_seed(&seed, true, cx);
+    }
+
+    /// The pause menu's Seeds: list the seed files beside this one (each by
+    /// its `name`, else its file name), by file name.
+    pub(crate) fn open_seed_list(&mut self, cx: &mut Context<Self>) {
+        let dir = self.seed_path.as_ref().and_then(|p| p.parent()).map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("seeds"));
+        let dir = if dir.as_os_str().is_empty() { PathBuf::from(".") } else { dir };
+        let mut list: Vec<(PathBuf, String)> = std::fs::read_dir(&dir)
+            .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect::<Vec<_>>())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|p| {
+                let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                let name = std::fs::read_to_string(&p)
+                    .ok()
+                    .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                    .and_then(|v| v.get("name").and_then(Value::as_str).map(str::to_string))
+                    .unwrap_or(stem);
+                (p, name)
+            })
+            .collect();
+        list.sort_by(|a, b| a.0.file_name().cmp(&b.0.file_name()));
+        self.seed_list = list;
+        self.seed_error = None;
+        self.set_pause(Some(PausePane::Seeds), cx);
+    }
+
+    /// Switch to the seed at `path`: its duel from the start, as Restart
+    /// would (Restart then goes back to it). One that can't be read stays
+    /// listed, with why.
+    pub(crate) fn switch_seed(&mut self, path: &Path, cx: &mut Context<Self>) {
+        let seed = std::fs::read_to_string(path)
+            .map_err(|e| e.to_string())
+            .and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()));
+        let seed = match seed {
+            Ok(s) => s,
+            Err(e) => {
+                self.seed_error = Some(format!("{}: {e}", path.display()));
+                return cx.notify();
+            }
+        };
+        self.seed_path = Some(path.to_path_buf());
+        self.seed_file = Some(seed.clone());
+        self._ticker = None;
+        self.reward = None;
+        self.save = None;
+        self.open_seed(&seed, true, cx);
+    }
+
+    /// The pause menu's Seeds pane: the seed files, the one playing lit; a
+    /// click switches to one.
+    pub(crate) fn seed_list_pane(&self, cx: &mut Context<Self>) -> Div {
+        let current = self.seed_path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_owned());
+        let rows: Vec<_> = self
+            .seed_list
+            .iter()
+            .enumerate()
+            .map(|(i, (path, name))| {
+                let on = current.as_deref() == path.file_name();
+                let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                let content = v_flex()
+                    .size_full()
+                    .px_3()
+                    .justify_center()
+                    .border_l_2()
+                    .border_color(if on { theme::cy() } else { transparent_black() })
+                    .when(on, |d| d.bg(theme::cya(0.16)))
+                    .child(div().text_sm().truncate().text_color(if on { theme::cy() } else { theme::fg() }).child(name.clone()))
+                    .child(div().font_family(theme::MONO).text_xs().text_color(theme::muted()).child(stem));
+                let path = path.clone();
+                let target = Target::new(("pause-seed", i)).layer(SEED_LAYER).primary_if(on).scroll(&seed_scroll());
+                nav::item(target, SEED_ROW_W, SEED_ROW_H, content, false, cx, move |this, _, cx| this.switch_seed(&path, cx))
+            })
+            .collect();
+        let list = div()
+            .relative()
+            .w(px(SEED_ROW_W + 16.0))
+            .h(px(SEED_LIST_H))
+            .child(
+                div()
+                    .id("pause-seeds")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&seed_scroll())
+                    .child(v_flex().gap_1().children(rows)),
+            )
+            .children(crate::widgets::card_detail::scrollbar(&seed_scroll()).map(|b| b.right(px(-4.0))));
+        v_flex()
+            .gap_2()
+            .items_center()
+            .child(heading("Seeds"))
+            .child(list)
+            .children(self.seed_error.clone().map(|e| div().text_xs().text_color(theme::muted()).child(e)))
+            .child(nav::menu_item(Target::new("pause-seeds-back").layer(SEED_LAYER), "Back", false, cx, |this, _, cx| {
+                this.set_pause(Some(PausePane::Menu), cx)
+            }))
+            .child(div().text_sm().text_color(theme::muted()).child("Its duel starts over from the seed."))
     }
 
     fn open_seed(&mut self, seed: &Value, restart: bool, cx: &mut Context<Self>) {

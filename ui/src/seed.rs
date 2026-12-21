@@ -21,7 +21,7 @@ pub const USAGE: &str = "usage: duel_ui seed <file.json> [--saves DIR] [--logs D
 
 /// The `seed` command; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
-    let seed = match setup(args) {
+    let (seed, path) = match setup(args) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("duel_ui seed: {e}\n{USAGE}");
@@ -54,7 +54,10 @@ pub fn main(args: &[String]) -> i32 {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         cx.spawn(async move |cx| match opening.await {
             Ok((_, view)) => {
-                let _ = view.update(cx, |v, cx| v.start_seed(&seed, cx));
+                let _ = view.update(cx, |v, cx| {
+                    v.seed_path = Some(path);
+                    v.start_seed(&seed, cx)
+                });
             }
             Err(e) => {
                 eprintln!("duel_ui seed: can't open the window: {e:#}");
@@ -66,8 +69,9 @@ pub fn main(args: &[String]) -> i32 {
     0
 }
 
-/// Read the seed file and point the game at the sandbox.
-fn setup(args: &[String]) -> Result<serde_json::Value, String> {
+/// Read the seed file (and keep its path) and point the game at the
+/// sandbox.
+fn setup(args: &[String]) -> Result<(serde_json::Value, PathBuf), String> {
     let mut file = None;
     let mut saves = PathBuf::from("target/seed/saves");
     let mut logs = PathBuf::from("target/seed/logs");
@@ -100,5 +104,5 @@ fn setup(args: &[String]) -> Result<serde_json::Value, String> {
         std::env::set_var("DUEL_SAVES", &saves);
         std::env::set_var("DUEL_LOGS", &logs);
     }
-    Ok(seed)
+    Ok((seed, file))
 }

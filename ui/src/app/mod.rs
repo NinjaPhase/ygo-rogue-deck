@@ -189,6 +189,16 @@ pub struct AppView {
     /// out), for the pause menu's Restart.
     #[cfg(feature = "seed")]
     pub(crate) seed_file: Option<serde_json::Value>,
+    /// `duel_ui seed`: the seed file's path; the pause menu's Seeds lists
+    /// the seeds beside it.
+    #[cfg(feature = "seed")]
+    pub(crate) seed_path: Option<std::path::PathBuf>,
+    /// The pause menu's Seeds: each seed file there and its name, read when
+    /// the list opens, and why the last one picked couldn't be opened.
+    #[cfg(feature = "seed")]
+    pub(crate) seed_list: Vec<(std::path::PathBuf, String)>,
+    #[cfg(feature = "seed")]
+    pub(crate) seed_error: Option<String>,
     pub(crate) no_quicksave: bool,
     /// Entrances on this screen already given their pop-in sound, and when
     /// the last one played.
@@ -291,6 +301,12 @@ impl AppView {
             seeded: false,
             #[cfg(feature = "seed")]
             seed_file: None,
+            #[cfg(feature = "seed")]
+            seed_path: None,
+            #[cfg(feature = "seed")]
+            seed_list: Vec::new(),
+            #[cfg(feature = "seed")]
+            seed_error: None,
             no_quicksave: false,
             popped: 0,
             pop_at: None,

@@ -18,7 +18,10 @@ in), duel logs in `target/seed/logs`, nothing sent anywhere. Options:
 
 The pause menu (Menu, or Escape / Select) has **Restart**: the duel starts
 again from the seed, the same board and shuffle (a seed with no `seed` keeps
-the one it was dealt).
+the one it was dealt). Under it, **Seeds** lists every seed file in the
+same folder (by `name`, with the file name under it; the one playing is
+lit). Click one, or choose it with a controller, to switch to its duel from the start;
+Restart then goes back to that one. Both are only in a `seed` build.
 
 A seed that doesn't load opens the title screen with the reason (and prints
 it).
