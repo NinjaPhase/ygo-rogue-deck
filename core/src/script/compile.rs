@@ -79,7 +79,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
         put_smart(&mut cx.out, k as u16);
     }
     for (name, pos) in &card.materials {
-        let m = idents.code(name).map_err(|m| err(pos, m))?;
+        // Either art of a card with two (Dark Magician) is the material.
+        let m = idents.name_code(name).map_err(|m| err(pos, m))?;
         cx.op(Op::Material);
         put_u32(&mut cx.out, m);
     }
@@ -143,7 +144,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             let n = match z.as_str() {
                 "hand" => 0,
                 "field" => op::FROM_FIELD,
-                _ => return Err(err(pos, format!("`from:` is `hand` or `field`, not `{z}`"))),
+                "face_down" => op::FROM_FACE_DOWN,
+                _ => return Err(err(pos, format!("`from:` is `hand`, `field` or `face_down`, not `{z}`"))),
             };
             cx.op(Op::From);
             put_smart(&mut cx.out, n);

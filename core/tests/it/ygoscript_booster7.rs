@@ -309,6 +309,30 @@ fn yado_karu_puts_cards_from_your_hand_on_the_bottom_in_your_order() {
 }
 
 #[test]
+fn yado_karu_takes_any_number_of_cards() {
+    // "Any number": a hand of 12 goes to the bottom whole.
+    let mut d = duel(&[SILVER_FANG; 12]);
+    place(&mut d, 0, 0, YADO_KARU, Position::FaceUpAttack);
+    let deck = d.players[0].deck.len();
+    d.apply(Action::ChangePosition { zone: 0 }).unwrap();
+    let PromptKind::ChooseTargets { source } = d.prompt().kind else { panic!("{:?}", d.prompt()) };
+    d.apply(Action::Activate { source, targets: vec![] }).unwrap();
+    while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    for i in 0..12 {
+        assert!(matches!(d.prompt().kind, PromptKind::Pick { .. }), "pick {i}: {:?}", d.prompt());
+        d.apply(Action::Pick { card: CardRef::hand(0, i) }).unwrap();
+    }
+    if matches!(d.prompt().kind, PromptKind::Pick { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    run(&mut d);
+    assert!(d.players[0].hand.is_empty());
+    assert_eq!(d.players[0].deck.len(), deck + 12);
+}
+
+#[test]
 fn heavy_storm_destroys_every_spell_and_trap() {
     let mut d = duel(&[HEAVY_STORM]);
     set_st(&mut d, 0, 0, POT_OF_GREED);

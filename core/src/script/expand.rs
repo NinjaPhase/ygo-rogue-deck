@@ -14,6 +14,9 @@
 //! - `during($user.standby_phase)`: `during(phase($user, standby_phase))`.
 //! - `either(a, b, prompt = "...")`: "do A or B": A if it can be done and
 //!   the player says so, else B.
+//! - `on_field(<filter>[, <players>])`: `count(face_up & <filter>,
+//!   ($user | $opp).field) > 0`.
+//! - `boost(..., while = <condition>)`: `boost(..., per = <condition>)`.
 
 use std::collections::HashMap;
 
@@ -246,6 +249,38 @@ impl Expander<'_> {
                 return self.err(&pos, format!("proc `{name}` is steps: it goes in a list of steps, not inside another call"));
             }
             ExprKind::Call(name, _) if name == "either" => return self.err(&pos, "`either` is a step: it goes in a list of steps".into()),
+            // `on_field(<filter>[, <players>])`: a face-up card it holds for
+            // is on the field (either side's, or those players').
+            ExprKind::Call(name, args) if name == "on_field" => {
+                let at = |kind| Expr { kind, pos: pos.clone() };
+                let (filter, players) = match args.as_slice() {
+                    [f] => {
+                        let var = |v: &str| Box::new(at(ExprKind::Var(v.into())));
+                        (f, at(ExprKind::Binary(BinOp::Or, var("user"), var("opp"))))
+                    }
+                    [f, p] if is_players(p) => (f, p.clone()),
+                    _ => return self.err(&pos, "`on_field` takes a filter and, optionally, players: on_field(name == castle_of_dark_illusions)".into()),
+                };
+                let zones = self.expr(&at(ExprKind::Field(Box::new(players), "field".into())), depth)?;
+                let filter = at(ExprKind::Binary(BinOp::And, Box::new(at(ExprKind::Ident("face_up".into()))), Box::new(self.expr(filter, depth)?)));
+                let count = at(ExprKind::Call("count".into(), vec![filter, zones]));
+                return Ok(at(ExprKind::Binary(BinOp::Gt, Box::new(count), Box::new(at(ExprKind::Int(0))))));
+            }
+            // `boost(<filter>, atk, def, while = <condition>)`: the boost
+            // while it holds (as `per =` a 0 or 1).
+            ExprKind::Call(name, args) if name == "boost" && args.iter().any(|a| matches!(&a.kind, ExprKind::Named(n, _) if n == "while")) => {
+                if args.iter().any(|a| matches!(&a.kind, ExprKind::Named(n, _) if n == "per")) {
+                    return self.err(&pos, "`boost` takes `while =` or `per =`, not both".into());
+                }
+                let args = args
+                    .iter()
+                    .map(|a| match &a.kind {
+                        ExprKind::Named(n, v) if n == "while" => Ok(Expr { kind: ExprKind::Named("per".into(), Box::new(self.expr(v, depth)?)), pos: a.pos.clone() }),
+                        _ => self.expr(a, depth),
+                    })
+                    .collect::<Result<_, _>>()?;
+                ExprKind::Call(name.clone(), args)
+            }
             ExprKind::Call(name, args) => {
                 ExprKind::Call(name.clone(), args.iter().map(|a| self.expr(a, depth)).collect::<Result<_, _>>()?)
             }
@@ -341,6 +376,14 @@ mod tests {
             "card x { effect { label: \"x\"; resolve: [ either(pay_lp($user, 100), destroy(this), prompt = \"p\") ]; } }",
             "card x { effect { label: \"x\"; resolve: [ if(lp($user) >= 100, [ if(ask(\"p\"), [ pay_lp($user, 100) ], [ destroy(this) ]) ], [ destroy(this) ]) ]; } }",
         );
+        same(
+            "card x { effect { label: \"x\"; continuous: [ boost(this, 100, 100, while = on_field(name == x)) ]; } }",
+            "card x { effect { label: \"x\"; continuous: [ boost(this, 100, 100, per = count(face_up & name == x, ($user | $opp).field) > 0) ]; } }",
+        );
+        same(
+            "card x { effect { label: \"x\"; condition: [ on_field(monster, $opp) ]; resolve: []; } }",
+            "card x { effect { label: \"x\"; condition: [ count(face_up & monster, $opp.field) > 0 ]; resolve: []; } }",
+        );
     }
 
     #[test]
@@ -350,5 +393,7 @@ mod tests {
         assert!(expand("card x { effect { label: same; } }").unwrap_err().msg.contains("first"));
         assert!(expand("proc p(a) [ a ]; card x { effect { resolve: [ p(1, 2) ]; } }").unwrap_err().msg.contains("1 argument"));
         assert!(expand("card x { effect { resolve: [ either(draw($user, 1), destroy(this), prompt = \"p\") ]; } }").unwrap_err().msg.contains("first choice"));
+        assert!(expand("card x { effect { continuous: [ boost(this, 1, 1, per = 1, while = 1) ]; } }").unwrap_err().msg.contains("not both"));
+        assert!(expand("card x { effect { condition: [ on_field() ]; } }").unwrap_err().msg.contains("on_field"));
     }
 }

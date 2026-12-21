@@ -343,7 +343,7 @@ card skull_invitation {
 card deepsea_warrior {
     effect {
         label: "As long as \"Umi\" is face-up on the field, this card is unaffected by any Spell Cards.";
-        continuous: [ unaffected_by_spells(count(face_up & name == umi, ($user | $opp).field_zone) > 0) ];
+        continuous: [ unaffected_by_spells(on_field(name == umi)) ];
     }
 }
 
@@ -351,8 +351,8 @@ card the_legendary_fisherman {
     effect {
         label: "While \"Umi\" is on the field, this card is unaffected by Spell effects and cannot be targeted for attacks, but does not prevent your opponent from attacking you directly.";
         continuous: [
-            unaffected_by_spells(count(face_up & name == umi, ($user | $opp).field_zone) > 0),
-            cannot_be_attacked(count(face_up & name == umi, ($user | $opp).field_zone) > 0)
+            unaffected_by_spells(on_field(name == umi)),
+            cannot_be_attacked(on_field(name == umi))
         ];
     }
 }

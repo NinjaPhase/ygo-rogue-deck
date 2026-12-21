@@ -108,7 +108,7 @@ card fissure {
 | `summon { label; condition; cost; }` | Its own Special Summon procedure from the hand ("can be Special Summoned by ..."): no chain, summoned properly (rule `summon-procedures`). `cost: [];` if it has none. |
 | `summon_condition: special_only;` | Can't be Normal Summoned or Set; only its own `summon` procedure. |
 | `summon_condition: special_only(by = card);` | Only that card's effect summons it properly (Harpie Lady Sisters `by = elegant_egotist`, a Ritual Monster `by =` its Ritual Spell). |
-| `materials: [a, b];` | A Fusion Monster's Fusion Materials, one card each (repeat a name for 2 copies). |
+| `materials: [a, b];` | A Fusion Monster's Fusion Materials, one card each (repeat a name for 2 copies). Either art of a card with two ids (Dark Magician) is the material. |
 | `substitute: fusion_material;` | It may stand in for any 1 Fusion Material (Goddess with the Third Eye). |
 | `lists: { card: action, ... };` | The cards the text names and what it does with them: `lists: { armed_dragon_lv5: special_summon };`. |
 
@@ -124,9 +124,10 @@ card fissure {
 | `lasts: end_phases(n, who);` | The Spell/Trap stays on the field until `who`'s n-th End Phase, counted from the next turn (Swords of Revealing Light: `end_phases(3, $opp)`). |
 | `optional: true;` | "You can": the player is asked. Needs `prompt:`. Trigger effects only. |
 | `prompt: "...";` | The yes/no question for an optional effect: "Pay 500 LP to place Malevolent Nuzzler on top of your Deck?". |
-| `speed: quick;` | A monster's Quick Effect, or a Quick-Play Spell. `speed: counter;` exists but Counter Traps get it from their type. Traps are Spell Speed 2 already. |
+| `speed: quick;` | A monster's Quick Effect, or a Quick-Play Spell. `speed: counter;` exists but Counter Traps get it from their type. Traps are Spell Speed 2 already. A Spell answering a `when(...)` is a Quick-Play: without `speed: quick;` loading refuses it (Sebek's Blessing). |
 | `from: hand;` | Activated from the hand (Cocoon of Evolution, Kuriboh). |
 | `from: field;` | A face-up Spell/Trap's own effect, used in your Main Phase, not its activation (Type Zero Magic Crusher). With `speed: quick;`, a Quick Effect usable in any window of the face-up card (Ultimate Offering). |
+| `from: face_down;` | A monster's effect it can use while face-down too (Big Shield Gardna). Without it, a monster answering an activation (`when(card_activated(...))`) does so only face-up. Add `count(face_down, this) > 0` when it is face-down *only*. |
 | `limit: once_per_turn;` | "Once per turn:", each copy on its own. |
 | `limit: once_per_turn_by_name;` | "You can only use this effect of X once per turn", all copies. |
 | `limit: once_while_face_up;` | Once, then not again until it leaves the field. |
@@ -349,6 +350,7 @@ only in that Standby Phase (Curse of Fiend).
 | Condition | Holds |
 |---|---|
 | comparisons | `count(face_up & name == harpie_lady, ($user \| $opp).monster_zone) > 0`, `lp($user) >= 1000` |
+| `on_field(filter[, players])` | A face-up card it holds for is on the field (either side's, or those players'): `on_field(name == castle_of_dark_illusions)`, `on_field(name == toon_world, $user)`. Short for `count(face_up & filter, ($user \| $opp).field) > 0` |
 | `takes_battle_damage(player)` | The battle being fought would deal them damage (Kuriboh) |
 | `battle_phase()`, `battle_phase($opp)` | It is the Battle Phase (that player's) |
 | `main_phase()`, `main_phase($user)` | It is a Main Phase (of that player's turn) (Ultimate Offering: `main_phase($user) \| battle_phase($opp)`) |
@@ -523,6 +525,7 @@ face-up monster on the field (both sides unless a player is given). A
 |---|---|
 | `boost(filter, atk, def)` | Field Spells, auras: `boost(race == INSECT \| race == BEAST, 200, 200)`, `boost(attribute == DARK, -400, 0)` |
 | `boost(this, atk, def, per = n)` | For each counted, recounted as stats are read (Shadow Ghoul: `per = count(monster, $user.graveyard)`); a condition counts 1 |
+| `boost(filter, atk, def, while = condition)` | The boost while the condition holds, rechecked as stats are read (Pumpking: `while = on_field(name == castle_of_dark_illusions)`). Not with `per =` |
 | `boost(equipped, atk, def, per = n)` | An Equip Spell's; `standby_phases_equipped()` (Germ Infection); `counters(this)` (Stim-Pack) |
 | `boost(filter, atk, def, per = n)` | Any filter with a count (Castle of Dark Illusions: `boost(race == ZOMBIE, 200, 200, per = counters(this))`) |
 | `keep_counters_while(condition)` | The monster's counters are dropped once it fails (Pumpking) |

@@ -48,15 +48,15 @@ card pumpking_the_king_of_ghosts {
     effect {
         label: "Gains 100 ATK/DEF while \"Castle of Dark Illusions\" is on the field. Also, during your Standby Phase, if \"Castle of Dark Illusions\" is on the field: This card gains 100 ATK/DEF. This effect activates once per turn, for four of your Standby Phases (counting this as the first). \"Castle of Dark Illusions\" must be on the field to activate and to resolve this effect. If \"Castle of Dark Illusions\" is not on the field, this ATK/DEF gain disappears and this effect resets.";
         continuous: [
-            boost(this, 100, 100, per = count(face_up & name == castle_of_dark_illusions, ($user | $opp).monster_zone) > 0),
+            boost(this, 100, 100, while = on_field(name == castle_of_dark_illusions)),
             boost(this, 100, 100, per = counters(this)),
-            keep_counters_while(count(face_up & name == castle_of_dark_illusions, ($user | $opp).monster_zone) > 0)
+            keep_counters_while(on_field(name == castle_of_dark_illusions))
         ];
     }
     effect {
         label: same;
-        condition: [ during($user.standby_phase), counters(this) < 4, count(face_up & name == castle_of_dark_illusions, ($user | $opp).monster_zone) > 0 ];
-        resolve: [ if(count(face_up & name == castle_of_dark_illusions, ($user | $opp).monster_zone) > 0, [ add_counter(this) ]) ];
+        condition: [ during($user.standby_phase), counters(this) < 4, on_field(name == castle_of_dark_illusions) ];
+        resolve: [ if(on_field(name == castle_of_dark_illusions), [ add_counter(this) ]) ];
     }
 }
 
@@ -102,7 +102,7 @@ card insect_soldiers_of_the_sky {
     effect {
         label: "When this card attacks a WIND monster, this card gains 1000 ATK during the Damage Step only.";
         continuous: [
-            boost(this, 1000, 0, per = damage_step() & count(attacking, this) > 0
+            boost(this, 1000, 0, while = damage_step() & count(attacking, this) > 0
                 & count(being_attacked & face_up & attribute == WIND, $opp.monster_zone) > 0)
         ];
     }
@@ -114,7 +114,7 @@ card yado_karu {
         condition: [ when(position_changed(this, to = defense)), count(card, $user.hand) > 0 ];
         optional: true;
         prompt: "Place cards from your hand at the bottom of your Deck?";
-        resolve: [ to_deck_bottom(select(card, 10, $user.hand, up_to = true)) ];
+        resolve: [ to_deck_bottom(select(card, count(card, $user.hand), $user.hand, up_to = true)) ];
     }
 }
 

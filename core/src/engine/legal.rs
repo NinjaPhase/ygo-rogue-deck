@@ -474,7 +474,8 @@ impl Duel {
             (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::Quick) if e.field_effect => !face_down,
             (CardKind::Spell, Location::SpellTrap, Trigger::Quick) => face_down && (set_before || p == self.turn_player),
             // A Quick-Play Spell answering what just happened (Sebek's
-            // Blessing): from the hand in your turn, or Set.
+            // Blessing; `shells` refuses one without `speed: quick;`):
+            // from the hand in your turn, or Set.
             (CardKind::Spell, Location::Hand, Trigger::Happened) => p == self.turn_player,
             (CardKind::Spell, Location::SpellTrap, Trigger::Happened) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.
@@ -500,9 +501,9 @@ impl Duel {
             // Its summon procedure (Larvae Moth), as a Normal Summon would be.
             (CardKind::Monster, Location::Hand, Trigger::Procedure) => own_main && p == self.turn_player,
             (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down && !e.from_hand,
-            // Answering a Spell's activation, face-down too (Big Shield
-            // Gardna: its conditions say which).
-            (CardKind::Monster, Location::Monster, Trigger::CardActivated) => !e.from_hand,
+            // Answering a card's activation: face-up, or face-down too with
+            // `from: face_down;` (Big Shield Gardna).
+            (CardKind::Monster, Location::Monster, Trigger::CardActivated) => !e.from_hand && (!face_down || e.face_down_too),
             // A Quick Effect from the hand (Kuriboh).
             (CardKind::Monster, Location::Hand, Trigger::Quick) => e.from_hand,
             _ => false,
@@ -601,7 +602,8 @@ impl Duel {
                             .filter(|r| !picked.contains(r))
                             .filter_map(|r| {
                                 let id = self.card_at(r)?;
-                                if id == want {
+                                // Either art of a card with two (Dark Magician).
+                                if self.db.alt_art(id) == self.db.alt_art(want) {
                                     Some((r, false))
                                 } else if !substituted && self.db.script(id).is_some_and(|s| s.substitute) {
                                     Some((r, true))

@@ -329,6 +329,11 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 || ev == event::EQUIPPED && w != 0
                 || ev == event::DREW && card.kind == CardKind::Trap && i == 0 =>
             {
+                // A Spell activated in answer is a Quick-Play (Sebek's
+                // Blessing): a Normal Spell can't answer anything.
+                if card.kind == CardKind::Spell && i == 0 && e.speed < 2 {
+                    return Err(format!("{}: a Spell answering a `when(...)` needs `speed: quick;`", card.name));
+                }
                 d.event = ev;
                 d.whose = controller(w);
                 // `from = field`; for a draw, `outside = draw_phase`.
@@ -481,6 +486,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.player_target = e.player_target;
         d.summons = e.summons;
         d.field_effect = e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster;
+        d.face_down_too = e.from == Some(super::op::FROM_FACE_DOWN) && card.kind == CardKind::Monster;
         d.script = ScriptRef { effect: i as u16, category: e.category };
         out.push(d);
     }

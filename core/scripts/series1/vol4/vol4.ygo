@@ -76,7 +76,7 @@ card elegant_egotist {
 
     effect {
         label: "If \"Harpie Lady\" is on the field: Special Summon 1 \"Harpie Lady\" or \"Harpie Lady Sisters\" from your hand or Deck.";
-        condition: [ count(face_up & name == harpie_lady, ($user | $opp).monster_zone) > 0 ];
+        condition: [ on_field(name == harpie_lady) ];
         resolve: [
             special_summon(name == harpie_lady | name == harpie_lady_sisters, 1, $user.hand | $user.deck)
         ];

@@ -5,6 +5,7 @@
 //! (Exchange); Dark Sage is Time Wizard's.
 
 use duel_core::engine::PromptKind;
+use duel_core::script::{self, Idents};
 use duel_core::state::FieldCard;
 use duel_core::*;
 
@@ -36,8 +37,13 @@ fn db() -> CardDb {
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`, the duel seeded with
 /// `seed`; both Decks are Silver Fangs; player 1's hand is empty.
 fn duel(hand: &[CardId], seed: u64) -> Duel {
+    duel_with(db(), hand, seed)
+}
+
+/// [`duel`] with the cards in `db`.
+fn duel_with(db: CardDb, hand: &[CardId], seed: u64) -> Duel {
     let cfg = DuelConfig { seed, ..DuelConfig::default() };
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], cfg).unwrap();
+    let (mut d, _) = Duel::new(db, [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], cfg).unwrap();
     d.players[0].hand = hand.to_vec().into();
     d.players[1].hand.clear();
     while d.phase != Phase::Main1 {
@@ -372,4 +378,51 @@ fn exchange_needs_another_card_in_your_hand() {
     let mut d = duel(&[EXCHANGE], 1);
     d.players[1].hand = vec![BLUE_EYES].into();
     assert!(options_at(&d, hand_ref(&d, 0, EXCHANGE)).is_empty());
+}
+
+/// The game's cards, with `src` compiled and loaded over them: the cards
+/// it scripts are its.
+fn db_with(src: &str) -> Result<CardDb, String> {
+    let mut db = db();
+    let (dat, idx) = script::compile_sources(&[("t.ygo".into(), src.into())], &Idents::from_db(&db)).map_err(|e| format!("{e:?}"))?;
+    db.load_scripts(dat, idx)?;
+    Ok(db)
+}
+
+const DARK_PALADIN: CardId = 98502113;
+const BUSTER_BLADER: CardId = 78193831;
+const POLYMERIZATION: CardId = 24094653;
+
+#[test]
+fn a_monster_answers_an_activation_face_down_only_with_from_face_down() {
+    // Big Shield Gardna's effect without `from: face_down;`: face-up only.
+    let db = db_with(
+        "card big_shield_gardna { effect { label: \"x\"; condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ]; resolve: [ flip(this), negate_activation($event.card) ]; } }",
+    )
+    .unwrap();
+    let mut d = duel_with(db, &[CHANGE_OF_HEART], 1);
+    place(&mut d, 1, 0, BIG_SHIELD_GARDNA, Position::FaceDownDefense);
+    let heart = hand_ref(&d, 0, CHANGE_OF_HEART);
+    d.apply(Action::Activate { source: heart, targets: vec![CardRef::monster(1, 0)] }).unwrap();
+    assert!(options_at(&d, CardRef::monster(1, 0)).is_empty());
+}
+
+#[test]
+fn a_spell_answering_what_happened_must_be_quick_play() {
+    let spell = |speed: &str| format!("card pot_of_greed {{ effect {{ label: \"x\"; {speed} condition: [ when(took_damage($user)) ]; resolve: []; }} }}");
+    let err = db_with(&spell("")).err().expect("refused");
+    assert!(err.contains("speed: quick"), "{err}");
+    assert!(db_with(&spell("speed: quick;")).is_ok());
+}
+
+#[test]
+fn either_dark_magician_art_is_a_fusion_material() {
+    let db = db_with("card dark_paladin { materials: [dark_magician, buster_blader]; }").unwrap();
+    for magician in [DARK_MAGICIAN, DARK_MAGICIAN_LOB] {
+        let mut d = duel_with(db.clone(), &[POLYMERIZATION, magician, BUSTER_BLADER], 1);
+        d.players[0].extra = vec![DARK_PALADIN].into();
+        let options = options_at(&d, hand_ref(&d, 0, POLYMERIZATION));
+        assert_eq!(options.len(), 1, "{magician}");
+        assert_eq!(options[0].len(), 3, "{magician}: the Fusion Monster and its 2 materials");
+    }
 }

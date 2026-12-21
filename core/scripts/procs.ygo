@@ -50,7 +50,7 @@ template legendary_guardian effect {
 // face-up "Toon World" (the card writes its Tribute as `cost:`), then the
 // Toon rules: no attack the turn it is summoned, 500 LP to attack.
 template toon_summon summon {
-    condition: [ count(face_up & name == toon_world, $user.spell_trap_zone) > 0 ];
+    condition: [ on_field(name == toon_world, $user) ];
 }
 
 template toon effect {

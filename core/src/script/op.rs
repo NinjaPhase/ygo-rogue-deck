@@ -907,6 +907,9 @@ pub mod who {
 /// `from: field;`: an effect a face-up Spell/Trap uses there, not its
 /// activation (Type Zero Magic Crusher). Past `ZONES`.
 pub const FROM_FIELD: u16 = 100;
+/// `from: face_down;`: a monster's effect it can use while face-down too
+/// (Big Shield Gardna). Past `ZONES`.
+pub const FROM_FACE_DOWN: u16 = 101;
 
 pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_zone", "spell_trap_zone", "field_zone", "extra_deck"];
 

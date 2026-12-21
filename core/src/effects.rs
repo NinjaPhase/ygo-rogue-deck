@@ -53,6 +53,9 @@ pub struct EffectDecl {
     /// `from: field;` on a Spell/Trap: the effect of the face-up card, not
     /// its activation (Type Zero Magic Crusher, Ultimate Offering).
     pub field_effect: bool,
+    /// `from: face_down;` on a monster: it can use this effect while
+    /// face-down too (Big Shield Gardna). Without it, only face-up.
+    pub face_down_too: bool,
     /// Its resolution has its player Normal Summon or Set a monster
     /// (`normal_summon_or_set`: Ultimate Offering).
     pub summons: bool,

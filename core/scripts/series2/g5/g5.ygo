@@ -21,6 +21,7 @@ card dark_sage {
 card big_shield_gardna {
     effect {
         label: "When a Spell Card is activated that targets this face-down card (and no other cards) (Quick Effect): Change this card to face-up Defense Position, and if you do, negate the activation. If this card is attacked, change it to Attack Position at the end of the Damage Step.";
+        from: face_down;
         condition: [
             when(card_activated($user | $opp)), count(spell, $event.card) > 0, count(face_down, this) > 0,
             count(targets_of($event.card)) == 1, count(this_card, targets_of($event.card)) == 1
