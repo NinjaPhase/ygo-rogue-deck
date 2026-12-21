@@ -776,19 +776,49 @@ fn wasted(duel: &Duel, me: PlayerId, a: &Action) -> bool {
     targets(a).iter().any(|&r| r.player != me && duel.leaves_after_resolving(r))
 }
 
-/// A stat boost that changes nothing: Castle Walls (500 DEF) or
-/// Reinforcements (500 ATK) outside a battle of the monster it would help,
-/// or in one where it neither saves that monster nor wins the battle for
-/// it.
-fn futile_boost(duel: &Duel, me: PlayerId, a: &Action) -> bool {
-    const CASTLE_WALLS: CardId = 44209392;
-    const REINFORCEMENTS: CardId = 17814387;
-    let Action::Activate { source, targets } = a else { return false };
-    let (def_boost, atk_boost) = match duel.card_at(*source) {
-        Some(CASTLE_WALLS) => (500, 0),
-        Some(REINFORCEMENTS) => (0, 500),
-        _ => return false,
+/// The flat ATK and DEF a card gives one monster until the end of the turn,
+/// read from its compiled script: its resolution holds a single `boost`
+/// whose two amounts are constants (Castle Walls, Reinforcements, Rush
+/// Recklessly). A boost that lowers a stat, scales with a card's stats or
+/// isn't a constant can't be read this way and gives `None`.
+fn flat_boost(duel: &Duel, id: CardId) -> Option<(i32, i32)> {
+    use crate::script::load::{Arg, decode};
+    use crate::script::op::Op;
+    let script = duel.db().script(id)?;
+    let constant = |addr: &Arg| {
+        let Arg::Addr(a) = addr else { return None };
+        let mut pos = *a as usize;
+        let value = decode(&script.bytes, &mut pos).ok()?;
+        let n = match value.op {
+            Op::PushInt | Op::PushInt32 => value.args[0].int(),
+            Op::PushNeg => -value.args[0].int(),
+            _ => return None,
+        };
+        (decode(&script.bytes, &mut pos).ok()?.op == Op::Ret).then_some(n as i32)
     };
+    let mut found = None;
+    for eff in &script.effects {
+        let mut pos = eff.resolution as usize;
+        while let Ok(ins) = decode(&script.bytes, &mut pos) {
+            match ins.op {
+                Op::Ret => break,
+                Op::BoostTurn if found.is_none() => found = Some((constant(&ins.args[0])?, constant(&ins.args[1])?)),
+                Op::BoostTurn => return None,
+                _ => {}
+            }
+        }
+    }
+    found.filter(|&(atk, def)| atk >= 0 && def >= 0 && atk + def > 0)
+}
+
+/// A stat boost that changes nothing: a flat boost (see [`flat_boost`]) to
+/// the monster it would help, outside a battle of that monster or in one
+/// where it neither saves it nor wins the battle for it. As WindBot's
+/// executors, which only play a Rush Recklessly or Castle Walls that changes
+/// the outcome of the battle.
+fn futile_boost(duel: &Duel, me: PlayerId, a: &Action) -> bool {
+    let Action::Activate { source, targets } = a else { return false };
+    let Some((atk_boost, def_boost)) = duel.card_at(*source).and_then(|id| flat_boost(duel, id)) else { return false };
     let [t] = targets[..] else { return false };
     let PromptKind::Window { cause: WindowCause::Attack { attacker, target: AttackTarget::Monster(z) } | WindowCause::DamageCalc { attacker, target: AttackTarget::Monster(z) } } =
         duel.prompt().kind
