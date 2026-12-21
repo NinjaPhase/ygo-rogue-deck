@@ -245,11 +245,11 @@ fn change_of_heart_gives_the_monster_back_in_the_end_phase() {
     place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
     activate(&mut d, CHANGE_OF_HEART, vec![CardRef::monster(1, 0)]);
     pass_windows(&mut d);
-    assert_eq!(monster(&d, 0, 0), Some(SUMMONED_SKULL));
-    assert_eq!(monster(&d, 1, 0), None);
+    // Taken into its new controller's free zone (filled from the center).
+    let held = |d: &Duel, p: PlayerId| (0..5).any(|z| monster(d, p, z) == Some(SUMMONED_SKULL));
+    assert!(held(&d, 0) && !held(&d, 1));
     next_turn(&mut d, Phase::Main1);
-    assert_eq!(monster(&d, 1, 0), Some(SUMMONED_SKULL));
-    assert_eq!(monster(&d, 0, 0), None);
+    assert!(held(&d, 1) && !held(&d, 0));
 }
 
 #[test]

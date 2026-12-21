@@ -205,7 +205,7 @@ const FLAME_SWORDSMAN: CardId = 45231177;
 const FLAME_MANIPULATOR: CardId = 34460851;
 const MASAKI: CardId = 44287299;
 
-const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
+const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 3 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
 const BLUE_EYES: CardId = 89631139; // Dragon
 const DARK_HOLE: CardId = 53129443;
@@ -262,8 +262,13 @@ fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
         .collect()
 }
 
+/// Activate the card in hand with `targets`; cards picked for its cost
+/// come first in the activation (Darkness Approaches' two discards), and
+/// the first legal choice of those is taken.
 fn activate(d: &mut Duel, id: CardId, targets: Vec<CardRef>) {
     let source = hand_ref(d, 0, id);
+    let opts = options_at(d, source);
+    let targets = if opts.contains(&targets) { targets } else { opts.into_iter().find(|o| o.ends_with(&targets)).unwrap_or(targets) };
     d.apply(Action::Activate { source, targets }).unwrap();
 }
 
@@ -331,6 +336,12 @@ fn activate_at(d: &mut Duel, source: CardRef) {
 
 fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
     d.players[p].monsters[z].as_ref().map(|m| m.card)
+}
+
+/// The Monster Zone `id` is in on `p`'s field (zones fill from the
+/// center, so a summoned or taken monster isn't in zone 0).
+fn zone_of(d: &Duel, p: PlayerId, id: CardId) -> usize {
+    (0..5).find(|&z| monster(d, p, z) == Some(id)).unwrap_or_else(|| panic!("{id} isn't on player {p}'s field"))
 }
 
 fn on_field(d: &Duel, p: PlayerId, id: CardId) -> usize {
@@ -490,7 +501,12 @@ fn final_destiny_discards_five_to_destroy_every_card() {
     place(&mut d, 0, 0, SUMMONED_SKULL, Position::FaceUpAttack);
     place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
     set_trap(&mut d, 1, 0, MIRROR_FORCE);
-    activate(&mut d, FINAL_DESTINY, vec![]);
+    // The five to discard are picked as it activates.
+    let source = hand_ref(&d, 0, FINAL_DESTINY);
+    let opts = options_at(&d, source);
+    assert_eq!(opts.len(), 1);
+    assert_eq!(opts[0].len(), 5);
+    d.apply(Action::Activate { source, targets: opts[0].clone() }).unwrap();
     run(&mut d);
     assert!(d.players[0].hand.is_empty());
     assert_eq!(monster(&d, 0, 0), None);
@@ -518,7 +534,11 @@ fn confiscation_and_the_forceful_sentry_take_a_card_from_the_hand() {
 fn darkness_approaches_sets_a_face_up_monster() {
     let mut d = duel(&[DARKNESS_APPROACHES, SILVER_FANG, SILVER_FANG]);
     place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
-    activate(&mut d, DARKNESS_APPROACHES, vec![CardRef::monster(1, 0)]);
+    // The two to discard and the monster, picked as it activates.
+    let source = hand_ref(&d, 0, DARKNESS_APPROACHES);
+    let opts = options_at(&d, source);
+    assert_eq!(opts, vec![vec![CardRef::hand(0, 1), CardRef::hand(0, 2), CardRef::monster(1, 0)]]);
+    d.apply(Action::Activate { source, targets: opts[0].clone() }).unwrap();
     pass_windows(&mut d);
     assert_eq!(d.players[0].graveyard.iter().filter(|&&c| c == SILVER_FANG).count(), 2);
     assert_eq!(d.players[1].monsters[0].as_ref().unwrap().position, Position::FaceDownDefense);
@@ -631,14 +651,18 @@ fn messenger_of_peace_stops_1500_atk_and_costs_100_each_standby() {
         let a = if d.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
         d.apply(a).unwrap();
     }
+    // On to its Standby Phase effect's question, left for the test to answer.
     for _ in 0..20 {
-        if matches!(d.prompt().kind, PromptKind::Ask { .. }) {
-            break;
-        }
-        if !use_trigger(&mut d) {
-            if matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        match d.prompt().kind {
+            PromptKind::Ask { .. } => break,
+            PromptKind::ChooseTargets { source } => {
+                let targets = options_at(&d, source).into_iter().next().unwrap_or_default();
+                d.apply(Action::Activate { source, targets }).unwrap();
+            }
+            PromptKind::Window { .. } => {
                 d.apply(Action::Pass).unwrap();
-            } else {
+            }
+            _ => {
                 d.apply(Action::NextPhase).unwrap();
             }
         }
@@ -786,16 +810,16 @@ fn buster_blader_gains_500_per_dragon() {
 fn ladybug_of_doom_destroys_level_4_monsters() {
     let mut d = duel(&[]);
     place(&mut d, 0, 0, LADYBUG_OF_DOOM, Position::FaceDownDefense);
-    place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack); // Level 4
     place(&mut d, 1, 1, SUMMONED_SKULL, Position::FaceUpAttack);
-    place(&mut d, 1, 2, SILVER_FANG, Position::FaceDownDefense);
+    place(&mut d, 1, 2, BATTLE_OX_8, Position::FaceDownDefense);
     next_turn(&mut d, Phase::Main1);
     next_turn(&mut d, Phase::Main1);
     d.apply(Action::FlipSummon { zone: 0 }).unwrap();
     run(&mut d);
     assert_eq!(monster(&d, 1, 0), None);
     assert_eq!(monster(&d, 1, 1), Some(SUMMONED_SKULL));
-    assert_eq!(monster(&d, 1, 2), Some(SILVER_FANG), "face-down");
+    assert_eq!(monster(&d, 1, 2), Some(BATTLE_OX_8), "face-down");
 }
 
 #[test]
@@ -925,7 +949,7 @@ fn minor_goblin_official_needs_3000_or_less_and_burns_each_standby() {
 fn gravity_bind_stops_level_4_and_up() {
     let mut d = duel(&[]);
     set_trap(&mut d, 0, 0, GRAVITY_BIND);
-    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 0, 0, BATTLE_OX_8, Position::FaceUpAttack); // Level 4
     place(&mut d, 0, 1, LADYBUG_OF_DOOM, Position::FaceUpAttack);
     d.apply(Action::Activate { source: CardRef::spell_trap(0, 0), targets: vec![] }).unwrap();
     pass_windows(&mut d);
@@ -1256,12 +1280,13 @@ fn chain_destruction_destroys_every_copy_in_hand_and_deck() {
     set_trap(&mut d, 0, 0, CHAIN_DESTRUCTION);
     d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
     let source = CardRef::spell_trap(0, 0);
-    assert_eq!(options_at(&d, source), vec![vec![CardRef::monster(0, 0)]]);
-    d.apply(Action::Activate { source, targets: vec![CardRef::monster(0, 0)] }).unwrap();
+    let fang = CardRef::monster(0, zone_of(&d, 0, SILVER_FANG));
+    assert_eq!(options_at(&d, source), vec![vec![fang]]);
+    d.apply(Action::Activate { source, targets: vec![fang] }).unwrap();
     pass_windows(&mut d);
     assert!(d.players[0].hand.is_empty());
     assert!(d.players[0].deck.is_empty());
-    assert_eq!(monster(&d, 0, 0), Some(SILVER_FANG), "not the one on the field");
+    assert_eq!(on_field(&d, 0, SILVER_FANG), 1, "not the one on the field");
     assert_eq!(d.players[1].deck.len(), 35, "nor the opponent's");
 }
 
@@ -1333,12 +1358,14 @@ fn snatch_steals_monster_turned_face_down_goes_back_and_snatch_steal_is_destroye
     place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
     activate(&mut d, SNATCH_STEAL, vec![CardRef::monster(1, 0)]);
     pass_windows(&mut d);
-    assert_eq!(monster(&d, 0, 0), Some(SUMMONED_SKULL));
-    activate(&mut d, DARKNESS_APPROACHES, vec![CardRef::monster(0, 0)]);
+    let z = zone_of(&d, 0, SUMMONED_SKULL);
+    activate(&mut d, DARKNESS_APPROACHES, vec![CardRef::monster(0, z)]);
     pass_windows(&mut d);
     assert!(d.players[0].graveyard.contains(&SNATCH_STEAL));
     assert_eq!(on_field(&d, 0, SUMMONED_SKULL), 0);
-    assert_eq!(d.players[1].monsters[0].as_ref().map(|m| (m.card, m.position)), Some((SUMMONED_SKULL, Position::FaceDownDefense)));
+    // Back to its owner, into a free zone (from the center).
+    let z = zone_of(&d, 1, SUMMONED_SKULL);
+    assert_eq!(d.players[1].monsters[z].as_ref().map(|m| m.position), Some(Position::FaceDownDefense));
 }
 
 #[test]
@@ -1347,10 +1374,11 @@ fn premature_burials_monster_turned_face_down_stays_when_it_is_destroyed() {
     d.players[0].graveyard = vec![SUMMONED_SKULL];
     activate(&mut d, PREMATURE_BURIAL, vec![CardRef::grave(0, 0)]);
     pass_windows(&mut d);
-    activate(&mut d, DARKNESS_APPROACHES, vec![CardRef::monster(0, 0)]);
+    let z = zone_of(&d, 0, SUMMONED_SKULL);
+    activate(&mut d, DARKNESS_APPROACHES, vec![CardRef::monster(0, z)]);
     pass_windows(&mut d);
     assert!(d.players[0].graveyard.contains(&PREMATURE_BURIAL));
-    assert_eq!(d.players[0].monsters[0].as_ref().map(|m| (m.card, m.position)), Some((SUMMONED_SKULL, Position::FaceDownDefense)));
+    assert_eq!(d.players[0].monsters[z].as_ref().map(|m| (m.card, m.position)), Some((SUMMONED_SKULL, Position::FaceDownDefense)));
 }
 
 #[test]
@@ -1360,7 +1388,8 @@ fn call_of_the_haunted_stays_when_its_monster_is_turned_face_down_and_no_longer_
     d.players[0].graveyard = vec![SUMMONED_SKULL];
     d.apply(Action::Activate { source: CardRef::spell_trap(0, 0), targets: vec![CardRef::grave(0, 0)] }).unwrap();
     pass_windows(&mut d);
-    activate(&mut d, DARKNESS_APPROACHES, vec![CardRef::monster(0, 0)]);
+    let z = zone_of(&d, 0, SUMMONED_SKULL);
+    activate(&mut d, DARKNESS_APPROACHES, vec![CardRef::monster(0, z)]);
     pass_windows(&mut d);
     let call = d.players[0].spell_traps[0].as_ref().unwrap();
     assert_eq!((call.card, call.equipped_to), (CALL_OF_THE_HAUNTED, None), "stays, linked to nothing");
@@ -1368,7 +1397,7 @@ fn call_of_the_haunted_stays_when_its_monster_is_turned_face_down_and_no_longer_
     activate(&mut d, MYSTICAL_SPACE_TYPHOON, vec![CardRef::spell_trap(0, 0)]);
     run(&mut d);
     assert!(d.players[0].graveyard.contains(&CALL_OF_THE_HAUNTED));
-    assert_eq!(monster(&d, 0, 0), Some(SUMMONED_SKULL), "the face-down monster stays");
+    assert_eq!(monster(&d, 0, z), Some(SUMMONED_SKULL), "the face-down monster stays");
 }
 
 #[test]
@@ -1603,7 +1632,14 @@ fn gearfried_destroys_an_equip_card() {
     let mut d = duel(&[AXE_OF_DESPAIR]);
     place(&mut d, 0, 0, GEARFRIED, Position::FaceUpAttack);
     activate(&mut d, AXE_OF_DESPAIR, vec![CardRef::monster(0, 0)]);
-    run(&mut d);
+    pass_windows(&mut d);
+    // Gearfried's trigger destroys it...
+    let gearfried = CardRef::monster(0, 0);
+    assert_eq!(d.prompt().kind, PromptKind::ChooseTargets { source: gearfried });
+    let targets = options_at(&d, gearfried).into_iter().next().unwrap_or_default();
+    d.apply(Action::Activate { source: gearfried, targets }).unwrap();
+    // ...and the Axe's own "Tribute 1 monster to go back" is turned down.
+    pass_answering(&mut d, false);
     assert!(d.players[0].graveyard.contains(&AXE_OF_DESPAIR));
     assert_eq!(d.players[0].monsters[0].as_ref().map(|m| m.card), Some(GEARFRIED));
 }
@@ -1829,9 +1865,11 @@ fn delinquent_duo_discards_one_at_random_and_one_they_choose() {
 #[test]
 fn painful_choice_adds_the_card_they_pick_and_sends_the_rest() {
     let five = [UPSTART_GOBLIN, MYSTICAL_SPACE_TYPHOON, GIANT_TRUNADE, TOLL, SNAKE_FANG];
+    let mut d = duel(&[PAINFUL_CHOICE]);
+    // The 5 first in the Deck (set after it was shuffled), picked in order.
     let mut deck = five.to_vec();
     deck.extend(vec![SILVER_FANG; 35]);
-    let mut d = duel_with(&[PAINFUL_CHOICE], deck);
+    d.players[0].deck = deck;
     activate(&mut d, PAINFUL_CHOICE, vec![]);
     loop {
         match d.prompt().kind {
@@ -2145,11 +2183,13 @@ fn insect_imitation_tributes_only_what_has_an_insect_one_level_up() {
 
 #[test]
 fn earthshaker_lets_the_opponent_pick_one_of_two_attributes() {
-    let mut d = duel(&[EARTHSHAKER]);
+    let mut d = duel(&[]);
     place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack); // EARTH
     place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack); // EARTH
     place(&mut d, 1, 1, MECHANICALCHASER, Position::FaceUpAttack); // DARK
-    activate(&mut d, EARTHSHAKER, vec![]);
+    // A Trap: Set first.
+    set_trap(&mut d, 0, 0, EARTHSHAKER);
+    d.apply(Action::Activate { source: CardRef::spell_trap(0, 0), targets: vec![] }).unwrap();
     pass_windows(&mut d);
     declare(&mut d, "earth");
     declare(&mut d, "dark");
@@ -2164,9 +2204,11 @@ fn earthshaker_lets_the_opponent_pick_one_of_two_attributes() {
 
 #[test]
 fn lightforce_sword_returns_the_card_at_their_4th_standby() {
-    let mut d = duel(&[LIGHTFORCE_SWORD]);
+    let mut d = duel(&[]);
     d.players[1].hand = vec![BATTLE_OX_8];
-    activate(&mut d, LIGHTFORCE_SWORD, vec![]);
+    // A Trap: Set first.
+    set_trap(&mut d, 0, 0, LIGHTFORCE_SWORD);
+    d.apply(Action::Activate { source: CardRef::spell_trap(0, 0), targets: vec![] }).unwrap();
     pass_windows(&mut d);
     assert_eq!(d.players[1].banished, vec![BATTLE_OX_8]);
     for _ in 0..6 {
@@ -2208,7 +2250,14 @@ fn dimensionhole_banishes_till_your_next_standby_and_keeps_the_zone() {
 
 #[test]
 fn cyber_jar_summons_the_revealed_monsters_and_hands_the_rest() {
-    let mut d = duel_with(&[], deck_with(DARK_HOLE, 2));
+    let mut d = duel(&[]);
+    // The top 5 of each Deck (its end): 3 Silver Fangs and 2 Dark Holes
+    // (the Decks are shuffled as the duel starts).
+    for p in 0..2 {
+        let deck = &mut d.players[p].deck;
+        let n = deck.len();
+        deck[n - 5..].copy_from_slice(&[SILVER_FANG, DARK_HOLE, SILVER_FANG, DARK_HOLE, SILVER_FANG]);
+    }
     place(&mut d, 0, 0, CYBER_JAR, Position::FaceDownDefense);
     place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
     d.apply(Action::FlipSummon { zone: 0 }).unwrap();
@@ -2274,7 +2323,12 @@ fn kotodama_destroys_a_newcomer_with_the_same_name() {
     let mut d = duel(&[SILVER_FANG]);
     place(&mut d, 1, 0, KOTODAMA, Position::FaceUpAttack);
     place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
-    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    // The duel goes on a while with both there, so the Silver Fang is the
+    // one already on the field (placed together, both would go).
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    let hand_idx = d.players[0].hand.iter().position(|&c| c == SILVER_FANG).unwrap();
+    d.apply(Action::NormalSummon { hand_idx, tributes: vec![] }).unwrap();
     run(&mut d);
     assert_eq!(on_field(&d, 0, SILVER_FANG), 1);
     assert_eq!(monster(&d, 0, 0), Some(SILVER_FANG), "the one already there stays");
@@ -2594,8 +2648,10 @@ fn prohibition_stops_the_declared_name_but_not_whats_on_the_field() {
     // Dark Hole wasn't declared.
     let hole = hand_ref(&d, 0, DARK_HOLE);
     assert!(d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == hole)));
-    // The one on the field still attacks.
-    to_phase(&mut d, Phase::Battle);
+    // The one on the field still attacks (next turn: the first has no
+    // Battle Phase).
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Battle);
     assert!(d.legal_actions().iter().any(|a| matches!(a, Action::Attack { attacker: 0, .. })));
 }
 
@@ -2618,6 +2674,9 @@ fn magical_hats_hides_a_monster_among_two_spells_till_the_battle_phase_ends() {
     let hats = d.players[1].monsters.iter().flatten().filter(|m| m.hat).count();
     assert_eq!(hats, 2);
     assert_eq!(d.players[1].monsters.iter().flatten().filter(|m| m.position == Position::FaceDownDefense).count(), 3);
+    // Their monsters changed: the attack may be replayed. It isn't.
+    assert!(matches!(d.prompt().kind, PromptKind::Replay { .. }), "{:?}", d.prompt());
+    d.apply(Action::Pass).unwrap();
     to_phase(&mut d, Phase::Main2);
     assert_eq!(d.players[1].monsters.iter().flatten().filter(|m| m.hat).count(), 0);
     assert_eq!(d.players[1].graveyard.iter().filter(|&&c| c == DARK_HOLE).count(), 2);

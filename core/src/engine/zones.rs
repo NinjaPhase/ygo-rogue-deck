@@ -35,6 +35,8 @@ impl Duel {
             Location::SpellTrap | Location::FieldZone => {
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
                 self.left_atk.push(Left { at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
+                // Sent from the field to the GY (Black Pendant, Gust).
+                self.leaving_field.push(s.card);
                 if let Some(m) = s.equipped_to {
                     self.let_go(m, s.tie, true, ev);
                 }
@@ -211,9 +213,11 @@ impl Duel {
     /// Send the card at `r` to the GY, not destroyed (a resolved Normal
     /// Spell, an equip whose monster left, the top of a Deck).
     pub(super) fn send_to_grave(&mut self, r: CardRef, ev: &mut Vec<Event>) {
+        // Its owner's GY (Graverobber's card goes back to the opponent's).
+        let owner = self.owner_of(r);
         if let Some((card, _)) = self.take(r, ev) {
-            self.put_in_grave(r.player, card, false);
-            ev.push(Event::SentToGrave { player: r.player, card });
+            self.put_in_grave(owner, card, false);
+            ev.push(Event::SentToGrave { player: owner, card });
         }
     }
 

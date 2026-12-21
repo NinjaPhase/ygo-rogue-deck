@@ -252,7 +252,8 @@ fn solemn_judgment_negates_a_summon_before_it_succeeds() {
     let mut d = duel(&[SILVER_FANG]);
     set_trap(&mut d, 1, 0, SOLEMN_JUDGMENT);
     d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
-    let r = CardRef::monster(0, 0);
+    // Zones fill from the center.
+    let r = CardRef::monster(0, d.players[0].monsters.iter().position(|m| m.is_some()).unwrap());
     assert_eq!(d.prompt().kind, PromptKind::Window { cause: WindowCause::WouldSummon(r) });
     assert_eq!(d.prompt().player, 1);
     let solemn = CardRef::spell_trap(1, 0);
@@ -260,7 +261,7 @@ fn solemn_judgment_negates_a_summon_before_it_succeeds() {
     d.apply(Action::Activate { source: solemn, targets: vec![] }).unwrap();
     assert_eq!(d.players[1].lp, 4000, "half of 8000, paid as it activates");
     pass_windows(&mut d);
-    assert_eq!(monster(&d, 0, 0), None);
+    assert_eq!(d.players[0].monster_count(), 0);
     assert!(d.players[0].graveyard.contains(&SILVER_FANG));
     assert!(d.players[1].graveyard.contains(&SOLEMN_JUDGMENT));
     // It was a Normal Summon all the same.
@@ -276,7 +277,7 @@ fn a_summon_window_takes_only_what_negates_a_summon() {
     // No window before it succeeds: nothing of theirs negates a summon.
     assert!(!matches!(d.prompt().kind, PromptKind::Window { cause: WindowCause::WouldSummon(_) }));
     pass_windows(&mut d);
-    assert_eq!(monster(&d, 0, 0), Some(SILVER_FANG));
+    assert!((0..5).any(|z| monster(&d, 0, z) == Some(SILVER_FANG)));
 }
 
 #[test]

@@ -164,7 +164,10 @@ fn fissure_destroys_the_lowest_face_up_atk() {
     place(&mut d, 1, 2, THUNDER_KID, Position::FaceDownDefense);
     place(&mut d, 0, 0, FIRE_REAPER, Position::FaceUpAttack);
     activate(&mut d, FISSURE, vec![]);
-    // Petit Dragon (600); the face-down 700 and our own are left.
+    // Petit Dragon (600): the only one, still the player's pick (D205).
+    assert_eq!(d.legal_actions(), vec![Action::Pick { card: CardRef::monster(1, 1) }]);
+    d.apply(Action::Pick { card: CardRef::monster(1, 1) }).unwrap();
+    // The face-down 700 and our own are left.
     assert!(d.players[1].monsters[1].is_none());
     assert_eq!(d.players[1].monster_count(), 2);
     assert_eq!(d.players[0].monster_count(), 1);

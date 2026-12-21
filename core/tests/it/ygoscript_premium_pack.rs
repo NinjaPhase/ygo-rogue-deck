@@ -171,7 +171,9 @@ fn exodias_five_pieces_in_hand_win() {
     assert!(!d.is_over(), "four pieces aren't enough");
     // The fifth piece comes in; checked after anything happens.
     d.players[0].hand.push(LEFT_ARM);
-    let _ = d.apply(Action::NextPhase);
+    // The first turn has no Battle Phase: Main Phase 1 goes on to the End Phase.
+    let a = if d.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
+    d.apply(a).unwrap();
     assert_eq!(d.result, Some(DuelResult::Win { winner: 0, reason: WinReason::CardEffect }));
 }
 

@@ -1196,7 +1196,8 @@ impl Duel {
                 .ok_or_else(|| format!("{name} has no equip target"))?;
             let (s, i) = self.script_of(eff, id).ok_or_else(|| format!("{name} has no script"))?;
             let env = Env { me: at.player, this: Some(at), event: None, it: None, outer: None };
-            let mut st = match self.script_plan(&s, &s.effects[i], &env, at, &[to], true) {
+            // Checked against its candidates: a wrong target is refused.
+            let mut st = match self.script_plan(&s, &s.effects[i], &env, at, &[to], false) {
                 Plan::Done(st) => st,
                 _ => return Err(format!("{target} isn't a correct target for {name}")),
             };
@@ -1983,7 +1984,11 @@ impl Duel {
             // As Normal Monsters, face-down (Magical Hats).
             Op::SummonAsMonsters => {
                 let mut done = Vec::new();
-                for r in cards(pop()) {
+                // A pile's last first, so the others keep their places
+                // (Magical Hats' two from the Deck).
+                let mut what = cards(pop());
+                what.sort_by_key(|r| std::cmp::Reverse(r.idx));
+                for r in what {
                     if self.card_at(r).and_then(|id| self.card(id)).is_none_or(|c| c.is_monster()) {
                         continue;
                     }
@@ -2355,9 +2360,19 @@ impl Duel {
                 let mut done = Vec::new();
                 let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Grave | Location::Deck)).collect();
                 for (r, card, _, _) in self.take_all(&from, ev) {
+                    let before = self.players[r.player].hand.len();
                     self.put_in_hand(r.player, card, ev);
                     ev.push(Event::AddedToHand { player: r.player, card });
-                    done.push(r);
+                    // Where it is now: a slot that held it follows it
+                    // (Sangan's `cannot_activate($user, $out.1)` after
+                    // `add_to_hand($out.1)` locks the card added).
+                    let now = if self.players[r.player].hand.len() > before { CardRef::hand(r.player, before) } else { r };
+                    for (_, slot) in st.outs.iter_mut().chain(st.targets.iter_mut()) {
+                        for x in slot.iter_mut().filter(|x| **x == r) {
+                            *x = now;
+                        }
+                    }
+                    done.push(now);
                 }
                 st.stack.push(Value::Cards(done));
             }

@@ -223,7 +223,12 @@ fn a_flip_effect_starts_the_chain_its_flip_summon_answers() {
     assert_eq!(d.answering_summon(), Some(CardRef::monster(0, 0)));
     d.apply(Action::Pass).unwrap();
     assert_eq!(d.players[1].monster_count(), 0);
-    // The summon can't be answered once the chain is over.
+    // The summon can't be answered once the chain is over. Full chain
+    // still offers the "sent to the GY" window (Michizure would answer it).
+    while let PromptKind::Window { cause } = d.prompt().kind {
+        assert!(!matches!(cause, WindowCause::Summon(_)), "{cause:?}");
+        d.apply(Action::Pass).unwrap();
+    }
     assert_eq!(d.prompt().kind, PromptKind::Idle);
 }
 

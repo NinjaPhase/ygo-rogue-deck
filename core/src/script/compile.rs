@@ -438,14 +438,14 @@ fn is_target(s: &Expr) -> bool {
     matches!(&s.kind, ExprKind::Call(f, _) if f == "target")
 }
 
-/// Whether `e` reads a slot (`$target.N`, `$out.N`): known only once the
-/// effect is used.
-fn reads_slot(e: &Expr) -> bool {
+/// Whether `e` reads what is known only once the effect is used: a slot
+/// (`$target.N`, `$out.N`) or what was declared (Earthshaker's Attribute).
+fn known_on_use(e: &Expr) -> bool {
     match &e.kind {
         ExprKind::Var(v) => v == "target" || v == "out",
-        ExprKind::Field(b, _) | ExprKind::Not(b) => reads_slot(b),
-        ExprKind::Call(_, args) => args.iter().any(reads_slot),
-        ExprKind::Binary(_, a, b) => reads_slot(a) || reads_slot(b),
+        ExprKind::Field(b, _) | ExprKind::Not(b) => known_on_use(b),
+        ExprKind::Call(f, args) => f == "declared" || args.iter().any(known_on_use),
+        ExprKind::Binary(_, a, b) => known_on_use(a) || known_on_use(b),
         _ => false,
     }
 }
@@ -464,7 +464,7 @@ fn requirements(resolve: &[Expr]) -> Vec<Expr> {
             _ => None,
         };
         let Some(cards) = cards else { continue };
-        if reads_slot(cards) {
+        if known_on_use(cards) {
             continue;
         }
         // From a select: that there is something to select.

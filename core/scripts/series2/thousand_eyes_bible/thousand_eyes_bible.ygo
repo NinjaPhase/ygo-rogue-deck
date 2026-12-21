@@ -147,7 +147,8 @@ card limiter_removal {
 card burning_land {
     effect {
         label: "When this card is activated: If there are any Field Spell Cards on the field, destroy them.";
-        resolve: [ destroy(all(card, ($user | $opp).field_zone)) ];
+        // "If there are any": it can be activated when there are none.
+        resolve: [ if(count(card, ($user | $opp).field_zone) > 0, [ destroy(all(card, ($user | $opp).field_zone)) ]) ];
     }
     effect {
         label: "During each player's Standby Phase: The turn player takes 500 damage.";

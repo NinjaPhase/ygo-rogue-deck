@@ -143,6 +143,29 @@ fn next_turn(d: &mut Duel, to: Phase) {
     to_phase(d, to);
 }
 
+/// As `next_turn`, turning down every optional trigger (a mandatory one
+/// still resolves).
+fn next_turn_declining(d: &mut Duel, to: Phase) {
+    let turn = d.turn;
+    loop {
+        pass_windows(d);
+        if let PromptKind::ChooseTargets { source } = d.prompt().kind {
+            if d.legal_actions().contains(&Action::Pass) {
+                d.apply(Action::Pass).unwrap();
+            } else {
+                let targets = options_at(d, source).into_iter().next().unwrap_or_default();
+                d.apply(Action::Activate { source, targets }).unwrap();
+            }
+            continue;
+        }
+        if d.turn != turn && d.phase == to {
+            break;
+        }
+        let a = if d.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
+        d.apply(a).unwrap();
+    }
+}
+
 fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
     d.players[p].monsters[z].as_ref().map(|m| m.card)
 }
@@ -324,9 +347,10 @@ fn dark_elf_pays_1000_lp_to_attack() {
 fn mushroom_man_2_burns_its_controller_and_can_be_handed_over() {
     let mut d = duel(&[]);
     place(&mut d, 0, 0, MUSHROOM_MAN_2, Position::FaceUpAttack);
-    next_turn(&mut d, Phase::Main1);
+    // Its End Phase handover is optional: kept till asked for below.
+    next_turn_declining(&mut d, Phase::Main1);
     assert_eq!(d.players[0].lp, 8000, "not in the opponent's Standby Phase");
-    next_turn(&mut d, Phase::Main1);
+    next_turn_declining(&mut d, Phase::Main1);
     assert_eq!(d.players[0].lp, 7700);
     // End Phase: pay 500 to give it away (optional).
     while d.phase != Phase::End {
@@ -336,7 +360,8 @@ fn mushroom_man_2_burns_its_controller_and_can_be_handed_over() {
     assert!(use_trigger(&mut d));
     assert_eq!(d.players[0].lp, 7200);
     assert_eq!(monster(&d, 0, 0), None);
-    assert_eq!(monster(&d, 1, 0), Some(MUSHROOM_MAN_2));
+    // Into the opponent's free zone (filled from the center).
+    assert!((0..5).any(|z| monster(&d, 1, z) == Some(MUSHROOM_MAN_2)));
     next_turn(&mut d, Phase::Main1);
     assert_eq!(d.players[1].lp, 7700, "its new controller's Standby Phase");
 }
