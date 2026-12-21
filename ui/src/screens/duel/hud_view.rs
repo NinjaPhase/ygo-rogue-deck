@@ -3,8 +3,8 @@
 use std::time::Instant;
 
 use crate::battle::Battle;
-use crate::fx::{Badge, CueKind};
-use crate::scene::hud::{CardBadges, ChipKind, Hud, HudEffect, PlayerHud, ShowFace, Shown};
+use crate::fx::{Badge, CueKind, DICE_LAND};
+use crate::scene::hud::{CardBadges, ChipKind, Hud, HudEffect, PlayerHud, ShowFace, Shown, StatPlate};
 use crate::scene::{FxView, HUMAN};
 use crate::theme;
 
@@ -42,7 +42,7 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         }),
         CueKind::Coin { results } => Some(HudEffect::Coin { results: results.clone(), t }),
         CueKind::Fusion { materials, card, .. } => Some(HudEffect::Fusion { materials: materials.clone(), card: *card, t }),
-        CueKind::Dice { result } => Some(HudEffect::Dice { result: *result, t }),
+        CueKind::Dice { player, result } => Some(HudEffect::Dice { mine: *player == HUMAN, result: *result, t }),
         _ => None,
     });
     Hud {
@@ -61,14 +61,58 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         // Not over a summoned monster still being shown (it lands after).
         labels: {
             let pending = b.fx.summon_pending();
-            b.monster_stats().into_iter().filter(|l| !pending.contains(&l.r)).collect()
+            stat_plates(b, now).into_iter().filter(|l| !pending.contains(&l.r)).collect()
         },
         badges: {
             let pending = b.fx.summon_pending();
-            badges(b, now).into_iter().filter(|c| !pending.contains(&c.r)).collect()
+            let mut out: Vec<CardBadges> = badges(b, now).into_iter().filter(|c| !pending.contains(&c.r)).collect();
+            for (r, delta, t) in dice_chips(b, now) {
+                match out.iter_mut().find(|c| c.r == r) {
+                    Some(c) => c.chip = Some((delta, ChipKind::Stats, t)),
+                    None => out.push(CardBadges {
+                        r,
+                        defense: d.field_card(r).is_some_and(|f| !f.position.is_attack()),
+                        timer: None,
+                        doom: None,
+                        counter: None,
+                        spell: false,
+                        chip: Some((delta, ChipKind::Stats, t)),
+                    }),
+                }
+            }
+            out
         },
         effect,
     }
+}
+
+/// The monsters' ATK/DEF plates: as they were before a die was rolled
+/// until it lands (Skull Dice's loss shows once the result does).
+fn stat_plates(b: &Battle, now: Instant) -> Vec<StatPlate> {
+    let mut plates = b.monster_stats();
+    if b.fx.dice_rolling(now).is_some_and(|t| t < DICE_LAND) {
+        for p in &mut plates {
+            if let Some(was) = b.stats_held.iter().find(|h| h.r == p.r) {
+                (p.atk, p.def) = (was.atk, was.def);
+            }
+        }
+    }
+    plates
+}
+
+/// Once a die lands, a chip rising over each monster whose ATK/DEF it
+/// changed: where, by how much, 0..1 through the rest of the roll.
+fn dice_chips(b: &Battle, now: Instant) -> Vec<(duel_core::CardRef, i32, f32)> {
+    let Some(t) = b.fx.dice_rolling(now).filter(|&t| t >= DICE_LAND) else { return Vec::new() };
+    let t = (t - DICE_LAND) / (1.0 - DICE_LAND);
+    b.monster_stats()
+        .into_iter()
+        .filter_map(|p| {
+            let was = b.stats_held.iter().find(|h| h.r == p.r)?;
+            let delta = if p.atk != was.atk { p.atk - was.atk } else { p.def - was.def };
+            (delta != 0).then_some((p.r, delta, t))
+        })
+        .collect()
 }
 
 /// The field part of the effect playing now, for the 3D scene.

@@ -190,6 +190,9 @@ pub struct Battle {
     /// badge that wasn't there yet stays hidden (a timer appears with its
     /// card, not before the card has landed).
     pub marks_before: Vec<crate::fx::FieldMarks>,
+    /// The monsters' ATK/DEF before the last action that rolled a die:
+    /// shown until the die lands.
+    pub stats_held: Vec<crate::scene::hud::StatPlate>,
 }
 
 impl Battle {
@@ -236,6 +239,7 @@ impl Battle {
             stall: std::time::Duration::ZERO,
             sigils: Vec::new(),
             marks_before: Vec::new(),
+            stats_held: Vec::new(),
             pick_tab: None,
             pick_order: Vec::new(),
         };
@@ -452,6 +456,7 @@ impl Battle {
         let before = source.map(|(p, ..)| self.zone_cards(p));
         let players_before = self.duel.players.clone();
         let marks_before = self.field_marks();
+        let stats_before = self.monster_stats();
         let (actor, why) = self.next_actor.take().unwrap_or((Actor::Human, None));
         let think = self.next_think.take();
         let stall = std::mem::take(&mut self.stall);
@@ -473,6 +478,9 @@ impl Battle {
                     r.finish(&self.duel);
                 }
                 self.fx.push_events(&events, &players_before, &self.duel.players);
+                if events.iter().any(|e| matches!(e, Event::DiceRolled { .. })) {
+                    self.stats_held = stats_before;
+                }
                 self.fx.push_ticks(&marks_before, &self.field_marks());
                 self.marks_before = marks_before;
                 self.fx.mark_tokens(|c| self.duel.card(c).is_some_and(|d| d.is_token()));

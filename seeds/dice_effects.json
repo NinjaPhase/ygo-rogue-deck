@@ -1,0 +1,94 @@
+{
+  "name": "Dice: Graceful Dice and Skull Dice",
+  "desc": "Turn 3, your Main Phase 1. Graceful Dice (Quick-Play, in hand): roll a die, your face-up monsters gain the result x 100 ATK/DEF until the end of the turn. Skull Dice (Set, and one more in hand to Set): roll a die, their face-up monsters lose the result x 100 ATK/DEF. Watch the die tumble and land, the ATK/DEF holding their old figures until it does, then the +/- chips rise. Their Set Graceful Dice and Skull Dice answer an attack when the average roll (350) would win them the battle: attack their Silver Fang (1200) with Celtic Guardian (1400) and they roll; attack it with Battle Ox (1700) and they keep them.",
+  "seed": 6,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Graceful Dice",
+        "Graceful Dice",
+        "Skull Dice"
+      ],
+      "monsters": [
+        {
+          "card": "Celtic Guardian",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Battle Ox",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Mystical Elf",
+          "pos": "def",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Skull Dice",
+          "zone": 0
+        }
+      ],
+      "deck": [
+        "Silver Fang",
+        "Celtic Guardian",
+        "Battle Ox",
+        "Mystical Elf",
+        "Graceful Dice",
+        "Skull Dice",
+        "Silver Fang",
+        "Celtic Guardian",
+        "Battle Ox",
+        "Mystical Elf"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Silver Fang",
+        "Celtic Guardian"
+      ],
+      "monsters": [
+        {
+          "card": "Silver Fang",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Blue-Eyes White Dragon",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Graceful Dice",
+          "zone": 0
+        },
+        {
+          "card": "Skull Dice",
+          "zone": 1
+        }
+      ],
+      "deck": [
+        "Silver Fang",
+        "Celtic Guardian",
+        "Battle Ox",
+        "Mystical Elf",
+        "Graceful Dice",
+        "Skull Dice",
+        "Silver Fang",
+        "Celtic Guardian",
+        "Battle Ox",
+        "Mystical Elf"
+      ]
+    }
+  }
+}

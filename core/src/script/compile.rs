@@ -426,7 +426,7 @@ pub const FUNCTIONS: &[&str] = &[
     "parasite", "pay_lp", "phase", "piercing", "race_becomes", "random", "redirect_attack",
     "reflect_battle_damage", "reorder_deck_top", "reset_discarded", "retarget", "return_to_hand",
     "returned_to_hand", "reveal", "reveal_hand", "reverse_atk_def", "ritual_summon", "second_battle_phase", "select",
-    "main_phase", "can_normal_summon", "normal_summon_or_set",
+    "main_phase", "can_normal_summon", "normal_summon_or_set", "roll_die", "rolled",
     "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "set_spells_first", "shuffle_zones",
     "skip_next", "special_only", "special_summon", "standby_phases_equipped",
     "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
@@ -2103,6 +2103,16 @@ impl Cx<'_> {
                 self.arity(e, name, args, &[1], "how many coins: toss_coins(3) gives how many came up Heads")?;
                 self.want(&args[0], pred, &[Ty::Int])?;
                 self.op(Op::TossCoins);
+                Ok(Ty::Int)
+            }
+            "roll_die" => {
+                self.arity(e, name, args, &[0], "nothing: roll_die() rolls a six-sided die, and rolled() is the result")?;
+                self.op(Op::RollDie);
+                Ok(Ty::Int)
+            }
+            "rolled" => {
+                self.arity(e, name, args, &[0], "nothing: rolled() is the result of this resolution's roll_die()")?;
+                self.op(Op::Rolled);
                 Ok(Ty::Int)
             }
             "no_battle_damage" => {

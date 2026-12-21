@@ -504,6 +504,11 @@ ops! {
     /// right after the chain resolves, not using up their Normal Summon
     /// for the turn (ygopro's `Duel.SummonOrSet(tp, tc, true, nil)`).
     NormalSummonOrSet = 0xAA, "normal_summon_or_set", [];
+    /// The effect's player rolls a six-sided die; the resolution keeps the
+    /// result for `rolled()` (Skull Dice, Graceful Dice).
+    RollDie = 0xAB, "roll_die", [];
+    /// → the result of this resolution's last `roll_die()`, or 0.
+    Rolled = 0xAC, "rolled", [];
 }
 
 /// `Op::Declare`'s kinds.

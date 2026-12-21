@@ -1,0 +1,31 @@
+// Duel Monsters 5: Expert 1 promos (G5). Labels are the cards' current
+// text, "LP" for "Life Points".
+
+// The dice. Like ygopro's (c74137509, c126218): activated only with a
+// face-up monster to change; if there is none as it resolves, the die
+// isn't rolled. "Currently control": a monster that arrives later this
+// turn doesn't get it.
+card graceful_dice {
+    effect {
+        label: "Roll a six-sided die. All monsters you currently control gain ATK/DEF equal to the result x 100, until the end of this turn.";
+        speed: quick;
+        condition: [ count(face_up, $user.monster_zone) > 0 ];
+        resolve: [
+            count(face_up, $user.monster_zone) > 0,
+            roll_die(),
+            boost(all(face_up, $user.monster_zone), rolled() * 100, rolled() * 100, until = end_of_turn)
+        ];
+    }
+}
+
+card skull_dice {
+    effect {
+        label: "Roll a six-sided die. All monsters your opponent currently controls lose ATK/DEF equal to the result x 100, until the end of this turn.";
+        condition: [ count(face_up, $opp.monster_zone) > 0 ];
+        resolve: [
+            count(face_up, $opp.monster_zone) > 0,
+            roll_die(),
+            boost(all(face_up, $opp.monster_zone), rolled() * -100, rolled() * -100, until = end_of_turn)
+        ];
+    }
+}

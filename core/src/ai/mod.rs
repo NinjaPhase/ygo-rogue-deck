@@ -443,7 +443,7 @@ impl RuleAgent {
         // nor at a card that is leaving anyway.
         let open: Vec<Action> = legal
             .iter()
-            .filter(|a| !exec.is_some_and(|e| e.claims(duel, a)) && !misaimed(duel, me, a) && !wasted(duel, me, a) && !futile_boost(duel, me, a))
+            .filter(|a| !exec.is_some_and(|e| e.claims(duel, a)) && !misaimed(duel, me, a) && !wasted(duel, me, a) && !futile_boost(duel, me, a) && !futile_dice(duel, me, a))
             .cloned()
             .collect();
         if let Some(a) = self.rule_list(duel, me, &open, trace.as_deref_mut()) {
@@ -841,25 +841,87 @@ fn futile_boost(duel: &Duel, me: PlayerId, a: &Action) -> bool {
     if t.player != me || (t != attacker && t != defender) {
         return true;
     }
-    // (the attacker is destroyed, the defender is destroyed) with the boost on `t`.
-    let outcome = |boost: bool| {
-        let (da, dd) = if boost { (atk_boost, def_boost) } else { (0, 0) };
-        let bonus = |r: CardRef, d: i32| if r == t { d } else { 0 };
-        let atk = duel.atk(attacker) + bonus(attacker, da);
+    !battle_improves(duel, me, attacker, defender, |r| if r == t { (atk_boost, def_boost) } else { (0, 0) })
+}
+
+/// Whether changing the battling monsters' ATK/DEF by `change` makes the
+/// battle between `attacker` and `defender` go better for `me`: more of
+/// theirs destroyed, or fewer of ours.
+fn battle_improves(duel: &Duel, me: PlayerId, attacker: CardRef, defender: CardRef, change: impl Fn(CardRef) -> (i32, i32)) -> bool {
+    // (the attacker is destroyed, the defender is destroyed).
+    let outcome = |changed: bool| {
+        let delta = |r: CardRef| if changed { change(r) } else { (0, 0) };
+        let atk = duel.atk(attacker) + delta(attacker).0;
         let defending_in_attack = duel.field_card(defender).is_some_and(|m| m.position == Position::FaceUpAttack);
         if defending_in_attack {
-            let other = duel.atk(defender) + bonus(defender, da);
-            (atk < other || atk == other, atk > other || atk == other)
+            let other = duel.atk(defender) + delta(defender).0;
+            (atk <= other, atk >= other)
         } else {
-            let other = duel.def(defender) + bonus(defender, dd);
+            let other = duel.def(defender) + delta(defender).1;
             (false, atk > other)
         }
     };
     let score = |(attacker_dies, defender_dies): (bool, bool)| {
-        let (mine_dies, theirs_dies) = if t == attacker { (attacker_dies, defender_dies) } else { (defender_dies, attacker_dies) };
+        let (mine_dies, theirs_dies) =
+            if attacker.player == me { (attacker_dies, defender_dies) } else { (defender_dies, attacker_dies) };
         i32::from(theirs_dies) - i32::from(mine_dies)
     };
-    score(outcome(true)) <= score(outcome(false))
+    score(outcome(true)) > score(outcome(false))
+}
+
+/// What one pip of a die changes, read from a card's compiled script: its
+/// resolution rolls (`roll_die()`) and has a single `boost` of `rolled() *
+/// n` to both ATK and DEF (Graceful Dice: 100, Skull Dice: -100).
+fn dice_boost(duel: &Duel, id: CardId) -> Option<i32> {
+    use crate::script::load::{Arg, decode};
+    use crate::script::op::Op;
+    let script = duel.db().script(id)?;
+    let per_pip = |addr: &Arg| {
+        let Arg::Addr(a) = addr else { return None };
+        let mut pos = *a as usize;
+        (decode(&script.bytes, &mut pos).ok()?.op == Op::Rolled).then_some(())?;
+        let value = decode(&script.bytes, &mut pos).ok()?;
+        let n = match value.op {
+            Op::PushInt | Op::PushInt32 => value.args[0].int(),
+            Op::PushNeg => -value.args[0].int(),
+            _ => return None,
+        };
+        (decode(&script.bytes, &mut pos).ok()?.op == Op::Mul).then_some(n as i32)
+    };
+    let (mut rolls, mut found) = (false, None);
+    for eff in &script.effects {
+        let mut pos = eff.resolution as usize;
+        while let Ok(ins) = decode(&script.bytes, &mut pos) {
+            match ins.op {
+                Op::Ret => break,
+                Op::RollDie => rolls = true,
+                Op::BoostTurn if found.is_none() => found = Some((per_pip(&ins.args[0])?, per_pip(&ins.args[1])?)),
+                Op::BoostTurn => return None,
+                _ => {}
+            }
+        }
+    }
+    let (atk, def) = found?;
+    (rolls && atk == def).then_some(atk)
+}
+
+/// A die's boost that isn't worth rolling: outside a battle between two
+/// monsters, or in one where the average roll (3.5) neither saves our
+/// monster nor destroys theirs. A gain is for our monsters (Graceful Dice),
+/// a loss for theirs (Skull Dice).
+fn futile_dice(duel: &Duel, me: PlayerId, a: &Action) -> bool {
+    let Action::Activate { source, .. } = a else { return false };
+    let Some(per_pip) = duel.card_at(*source).and_then(|id| dice_boost(duel, id)) else { return false };
+    let PromptKind::Window { cause: WindowCause::Attack { attacker, target: AttackTarget::Monster(z) } | WindowCause::DamageCalc { attacker, target: AttackTarget::Monster(z) } } =
+        duel.prompt().kind
+    else {
+        return true;
+    };
+    let defender = CardRef::monster(opponent(attacker.player), z);
+    let average = per_pip * 7 / 2;
+    let side = if per_pip > 0 { me } else { opponent(me) };
+    let face_up = |r: CardRef| duel.field_card(r).is_some_and(|m| m.position.is_face_up());
+    !battle_improves(duel, me, attacker, defender, |r| if r.player == side && face_up(r) { (average, average) } else { (0, 0) })
 }
 
 /// The opponent's strongest face-up battle stat (ATK if in attack, else DEF).

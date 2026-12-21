@@ -45,6 +45,8 @@ pub(super) struct VmState {
     stack: Vec<Value>,
     targets: Vec<(u16, Vec<CardRef>)>,
     outs: Vec<(u16, Vec<CardRef>)>,
+    /// The last `roll_die()`'s result (0: none yet).
+    rolled: i32,
 }
 
 /// What the code is run for.
@@ -277,7 +279,7 @@ impl Duel {
     /// [`Self::vm_eval`] seeing the slots of `outer` (a filter's
     /// `name == $target.1.name`: Chain Destruction).
     fn vm_eval_in(&self, code: &[u8], addr: usize, env: &Env, outer: &VmState) -> Result<Option<Value>, String> {
-        let mut st = VmState { pc: addr, stack: Vec::new(), targets: outer.targets.clone(), outs: outer.outs.clone() };
+        let mut st = VmState { pc: addr, stack: Vec::new(), targets: outer.targets.clone(), outs: outer.outs.clone(), rolled: outer.rolled };
         loop {
             match self.vm_step(code, &mut st, env)? {
                 Step::Next => {}
@@ -553,6 +555,7 @@ impl Duel {
                 let d = env.this.and_then(|t| self.field_card(t)).and_then(|f| f.declared);
                 st.stack.push(Value::Int(d.map_or(-1, |d| d as i32)));
             }
+            Op::Rolled => st.stack.push(Value::Int(st.rolled)),
             // Still in a GY, the last copy there (Vampire Baby).
             Op::BattleKills => {
                 let at = cards(pop(st)?)?;
@@ -783,6 +786,7 @@ impl Duel {
             | Op::SetAtkTurn
             | Op::LoseLp
             | Op::TossCoins
+            | Op::RollDie
             | Op::NoBattleDamage
             | Op::EndBattlePhase
             | Op::GiveControl
@@ -1069,6 +1073,12 @@ impl Duel {
             Op::GiveControl | Op::ToDeckTop | Op::ToDeck | Op::SetCard => {
                 take(st);
                 st.stack.push(Value::Cards(Vec::new()));
+                Vec::new()
+            }
+            // Planning: a 1, which nothing is decided by.
+            Op::RollDie => {
+                st.rolled = 1;
+                st.stack.push(Value::Int(1));
                 Vec::new()
             }
             // Planning: the call is right.
@@ -2682,6 +2692,13 @@ impl Duel {
                 let results: Vec<bool> = (0..n).map(|_| rand::Rng::gen_bool(&mut self.rng, 0.5)).collect();
                 ev.push(Event::CoinToss { player: me, results: results.clone() });
                 st.stack.push(Value::Int(results.iter().filter(|&&h| h).count() as i32));
+            }
+            // A six-sided die (Skull Dice): `rolled()` reads it after.
+            Op::RollDie => {
+                let result = rand::Rng::gen_range(&mut self.rng, 1..=6u8);
+                ev.push(Event::DiceRolled { player: me, result });
+                st.rolled = result as i32;
+                st.stack.push(Value::Int(st.rolled));
             }
             // For the battle being fought (Kuriboh).
             Op::NoBattleDamage => {

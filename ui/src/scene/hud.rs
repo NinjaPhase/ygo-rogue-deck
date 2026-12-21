@@ -132,7 +132,7 @@ fn tumble_face(step: u32, result: u8) -> u8 {
 /// narrows it along one axis, the faces swapping when it is thinnest), then
 /// pops on the result.
 fn die_roll(t: f32, result: u8) -> DieRoll {
-    const AIR: f32 = 0.6;
+    const AIR: f32 = crate::fx::DICE_LAND;
     let f = (t / AIR).min(1.0);
     // A fall, then two smaller bounces (parabolic arcs).
     let arc = |a: f32, b: f32, peak: f32| {
@@ -154,7 +154,7 @@ fn die_roll(t: f32, result: u8) -> DieRoll {
     // The face changes halfway through each quarter-turn, when edge-on.
     let face = tumble_face(if s < 0.5 { step } else { step + 1 }, result);
     let thin = if f < 1.0 { 0.55 * (std::f32::consts::PI * s).sin() } else { 0.0 };
-    let pop = 1.0 + 0.15 * bump(t, AIR, 0.12);
+    let pop = 1.0 + 0.15 * bump(t, AIR, 0.08);
     let (mut width, mut height) = (pop, pop);
     if step % 2 == 0 {
         width *= 1.0 - thin;
@@ -167,7 +167,7 @@ fn die_roll(t: f32, result: u8) -> DieRoll {
         lift,
         dx: -(1.0 - f).powi(2) + 0.08 * (f * 25.0).sin() * (1.0 - f),
         face,
-        label: ((t - 0.65) / 0.1).clamp(0.0, 1.0),
+        label: ((t - AIR - 0.03) / 0.06).clamp(0.0, 1.0),
     }
 }
 
@@ -229,6 +229,8 @@ pub enum ChipKind {
     Turn,
     SpellCounter,
     Counter,
+    /// ATK/DEF gained (lime) or lost (red), as a die lands.
+    Stats,
 }
 
 /// A field card's badges (see `docs/design/ui-themes/counters.js`): a
@@ -258,8 +260,8 @@ pub enum HudEffect {
     Lp { player: PlayerId, delta: i32, t: f32 },
     /// Coins flipping onto `results` (see [`crate::fx::CueKind::Coin`]).
     Coin { results: Vec<bool>, t: f32 },
-    /// A die tumbling onto `result`.
-    Dice { result: u8, t: f32 },
+    /// A die tumbling onto `result`; `mine`: the human rolled it.
+    Dice { mine: bool, result: u8, t: f32 },
     /// A Fusion Summon (see [`crate::fx::CueKind::Fusion`]): the
     /// materials' and the Fusion Monster's pictures are in
     /// [`FxTex::fusion`].
@@ -686,7 +688,7 @@ impl Painter<'_> {
         }
     }
 
-    fn die(&mut self, result: u8, t: f32, cx: f32, cy: f32, k: f32, tex: &FxTex) {
+    fn die(&mut self, mine: bool, result: u8, t: f32, cx: f32, cy: f32, k: f32, tex: &FxTex, pal: Pal) {
         let size = DIE_SIZE * k;
         let fade = fade_out(t);
         let ground = cy + size * 0.55;
@@ -697,9 +699,21 @@ impl Painter<'_> {
         self.ground_shadow(tex.disc, x, ground, size, roll.lift, alpha);
         let face = tex.die[(roll.face.clamp(1, 6) - 1) as usize];
         self.centred(x, y, size * roll.width, size * roll.height, face, alpha);
+        // Who rolled what, beside the landed die (clear of the monster
+        // rows), on a dark plate edged in their colour so it reads over the
+        // field; it slides out from the die.
         if roll.label > 0.0 {
-            let c = [GOLD[0], GOLD[1], GOLD[2], roll.label * fade];
-            self.shadow_text(&format!("Rolled {result}"), 26.0 * k, cx, ground + 26.0 * k, Align::Center, c);
+            let a = roll.label * fade;
+            let text = format!("{} rolled {result}", if mine { "You" } else { "Opponent" });
+            let size = 26.0 * k;
+            let ly = ground - DIE_SIZE * k / 2.0;
+            let tw = self.width_in(Face::Display, &text, size);
+            let lx = cx + (DIE_SIZE * 0.5 + 18.0 - 12.0 * (1.0 - roll.label)) * k;
+            let pad = 14.0 * k;
+            let r = [lx, ly - size * 0.7, lx + tw + 2.0 * pad, ly + size * 0.7];
+            let edge = if mine { crate::theme::CYAN } else { pal.accent };
+            self.plate(r, 6.0, rgb(edge, a), rgb(BG, 0.9 * a));
+            self.shadow_text(&text, size, lx + pad + tw / 2.0, ly, Align::Center, [GOLD[0], GOLD[1], GOLD[2], a]);
         }
     }
 
@@ -877,14 +891,17 @@ impl Painter<'_> {
         let size = (26.0 * k * grow).round();
         let c = match kind {
             ChipKind::Turn => crate::theme::GOLD,
+            ChipKind::Stats if delta < 0 => RED,
+            ChipKind::Stats => LIME,
             ChipKind::SpellCounter | ChipKind::Counter if delta < 0 => crate::theme::GOLD,
-            _ => crate::theme::CYAN,
+            ChipKind::SpellCounter | ChipKind::Counter => crate::theme::CYAN,
         };
         let text = if delta < 0 { format!("\u{2212}{}", -delta) } else { format!("+{delta}") };
         let label = match kind {
             ChipKind::Turn => "TURN",
             ChipKind::SpellCounter => "SPELL COUNTER",
             ChipKind::Counter => "COUNTER",
+            ChipKind::Stats => "ATK/DEF",
         };
         let cx = (bx[0] + bx[2]) / 2.0;
         let cy = (bx[1] + bx[3]) / 2.0 - rise;
@@ -1121,7 +1138,7 @@ pub fn build(
             }
         }
         Some(HudEffect::Coin { results, t }) => p.coins(results, *t, cx, cy, k, tex),
-        Some(HudEffect::Dice { result, t }) => p.die(*result, *t, cx, cy, k, tex),
+        Some(HudEffect::Dice { mine, result, t }) => p.die(*mine, *result, *t, cx, cy, k, tex, pal),
         None => {}
     }
     p.items
@@ -1298,7 +1315,18 @@ mod tests {
         // Landed: each shows its own result.
         let landed = drawn(HudEffect::Coin { results: vec![true, false], t: 0.9 }, &mut font);
         assert_eq!(&landed[..2], &[tex.coin[1], tex.coin[0]]);
-        let die = drawn(HudEffect::Dice { result: 5, t: 0.9 }, &mut font);
+        let die = drawn(HudEffect::Dice { mine: true, result: 5, t: 0.9 }, &mut font);
         assert_eq!(die[0], tex.die[4]);
+    }
+
+    #[test]
+    fn die_lands_and_shows_its_label_as_the_stats_change() {
+        const LAND: f32 = crate::fx::DICE_LAND;
+        let before = die_roll(LAND - 0.02, 4);
+        assert!(before.label == 0.0, "no label in the air");
+        let landed = die_roll(LAND, 4);
+        assert_eq!(landed.face, 4);
+        assert_eq!(landed.lift, 0.0);
+        assert_eq!(die_roll(LAND + 0.1, 4).label, 1.0, "the label is up soon after it lands");
     }
 }

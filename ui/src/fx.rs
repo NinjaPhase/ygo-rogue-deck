@@ -35,8 +35,12 @@ pub const COIN_STAGGER: Duration = Duration::from_millis(250);
 const TOKEN_GONE: Duration = Duration::from_millis(600);
 /// Counters and turn timers changing: the cards pop, a chip rises.
 const TICKS: Duration = Duration::from_millis(1000);
-/// A die tumbling and settling.
-const DICE: Duration = Duration::from_millis(1500);
+/// A die tumbling and settling, then its result held while the monsters'
+/// ATK/DEF change.
+const DICE: Duration = Duration::from_millis(2400);
+/// How far through the dice cue the die lands (0..1): the monsters'
+/// ATK/DEF are shown as they were until then.
+pub const DICE_LAND: f32 = 0.4;
 /// The gap between drawn cards leaving the Deck: shorter than their flight
 /// ([`crate::scene::anim::DRAW`]), so an opening hand deals out quickly.
 const DRAW: Duration = Duration::from_millis(120);
@@ -89,8 +93,8 @@ pub enum CueKind {
     ToGrave(Ghost),
     /// Coins flipping and landing on `results`, side by side.
     Coin { results: Vec<bool> },
-    /// A die tumbling and landing on `result` (1 to 6).
-    Dice { result: u8 },
+    /// `player`'s die tumbling and landing on `result` (1 to 6).
+    Dice { player: PlayerId, result: u8 },
     /// A card leaving the Deck for the hand; it is left out of the hand
     /// until this starts.
     Draw(Drawn),
@@ -419,6 +423,16 @@ impl Fx {
                 _ => None,
             }))
             .collect()
+    }
+
+    /// A die still to land or just landed: how far through its cue it is
+    /// (0 while waiting in the queue; it lands at [`DICE_LAND`]). The
+    /// monsters' ATK/DEF are held as they were until it lands.
+    pub fn dice_rolling(&self, now: Instant) -> Option<f32> {
+        match self.current(now) {
+            Some((CueKind::Dice { .. }, t)) => Some(t),
+            _ => self.queue.iter().any(|c| matches!(c.kind, CueKind::Dice { .. })).then_some(0.0),
+        }
     }
 
     /// The cue playing now and how far through it is (0..1).
@@ -1026,8 +1040,8 @@ impl Fx {
                 Event::Placed { .. } => Cue::sound(Sfx::Set),
                 Event::ReturnedToDeck { .. } => Cue::sound(Sfx::Set),
                 Event::DeckShuffled { .. } | Event::BattlePhaseEnded { .. } => continue,
-                Event::DiceRolled { result, .. } => {
-                    Cue::new(CueKind::Dice { result: (*result).clamp(1, 6) }, DICE, Some(Sfx::Dice))
+                Event::DiceRolled { player, result } => {
+                    Cue::new(CueKind::Dice { player: *player, result: (*result).clamp(1, 6) }, DICE, Some(Sfx::Dice))
                 }
                 Event::AttackNegated { .. } => Cue::new(CueKind::Banner("Attack negated".into()), BANNER, Some(Sfx::Destroyed)),
                 Event::AttackChanged { .. } => continue,
@@ -1359,8 +1373,23 @@ mod tests {
         assert_eq!(fx.queue[0].kind, CueKind::Coin { results: vec![true, false, true] });
         assert_eq!(fx.queue[0].sfx, Some(Sfx::Coin));
         assert_eq!(fx.queue[0].dur, COIN + COIN_STAGGER * 2, "later coins start staggered");
-        assert_eq!(fx.queue[1].kind, CueKind::Dice { result: 4 });
+        assert_eq!(fx.queue[1].kind, CueKind::Dice { player: 1, result: 4 });
         assert_eq!(fx.queue[1].sfx, Some(Sfx::Dice));
+    }
+
+    #[test]
+    fn a_die_holds_the_old_stats_until_it_lands() {
+        let p = players(8000);
+        let mut fx = Fx::new([8000, 8000]);
+        assert_eq!(fx.dice_rolling(Instant::now()), None);
+        fx.push_events(&[Event::DiceRolled { player: 0, result: 3 }], &p, &p);
+        assert_eq!(fx.dice_rolling(Instant::now()), Some(0.0), "queued: not landed yet");
+        let start = Instant::now();
+        fx.update(start);
+        let mid = start + crate::settings::scaled(DICE).mul_f32(DICE_LAND / 2.0);
+        assert!(fx.dice_rolling(mid).is_some_and(|t| t < DICE_LAND), "in the air");
+        let after = start + crate::settings::scaled(DICE).mul_f32((DICE_LAND + 1.0) / 2.0);
+        assert!(fx.dice_rolling(after).is_some_and(|t| t > DICE_LAND), "landed");
     }
 
     #[test]
