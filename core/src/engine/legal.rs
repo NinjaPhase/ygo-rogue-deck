@@ -619,7 +619,49 @@ impl Duel {
                 out.push(Action::Activate { source, targets });
             }
         }
+        // Effects granted for the turn (Last Will): in the player's own
+        // turn, while they act freely, not during an attack.
+        if cause.is_none() {
+            for g in self.usable_grants(p) {
+                let Some(source) = self.grant_source(&g) else { continue };
+                let Some(eff) = self.card(g.card).and_then(|c| c.effects.get(g.effect)) else { continue };
+                for targets in self.target_options(eff, p, source, None) {
+                    out.push(Action::Activate { source, targets });
+                }
+            }
+        }
         out
+    }
+
+    /// `p`'s grants usable now (Last Will's summon).
+    fn usable_grants(&self, p: PlayerId) -> Vec<Grant> {
+        let open = self.window.is_none() && self.chain.is_empty() && self.picking.is_none() && self.attack.is_none();
+        if !open || p != self.turn_player {
+            return Vec::new();
+        }
+        self.grants.iter().filter(|g| g.player == p && g.turn == self.turn).copied().collect()
+    }
+
+    /// Where the card of a grant is now: its owner's GY, banished, hand or
+    /// Deck.
+    fn grant_source(&self, g: &Grant) -> Option<CardRef> {
+        let o = &self.players[g.owner];
+        o.graveyard
+            .find_uid(g.uid)
+            .map(|i| CardRef::grave(g.owner, i))
+            .or_else(|| o.banished.find_uid(g.uid).map(|i| CardRef::new(g.owner, Location::Banished, i)))
+            .or_else(|| o.hand.find_uid(g.uid).map(|i| CardRef::hand(g.owner, i)))
+            .or_else(|| o.deck.find_uid(g.uid).map(|i| CardRef::new(g.owner, Location::Deck, i)))
+    }
+
+    /// The usable grant whose card is at `source`, if any.
+    pub(super) fn grant_at(&self, source: CardRef) -> Option<usize> {
+        let uid = self.tracked(source)?.uid;
+        let p = self.turn_player;
+        if self.usable_grants(p).is_empty() {
+            return None;
+        }
+        self.grants.iter().position(|g| g.uid == uid && g.player == p && g.turn == self.turn)
     }
 
     /// What `p` can activate in a window opened for `cause`.

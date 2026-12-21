@@ -577,6 +577,24 @@ Alphabetical.
 - `gains-burn-at-once` - Fire Princess: a lasting effect (`gain_damage(500)`),
   not a trigger: each gain of LP, however much, deals the opponent 500 at
   once, with no chain. (OCG rulings)
+- `last-will` - Its activation only grants the summon (`grant_this_turn()`;
+  no condition, so it may come before or after the monster goes). The
+  summon is `from: granted;`: once, in the same turn, whenever its player
+  acts freely in their turn (not during an attack: the Damage Step, or a
+  chain), from the card wherever it is then, with no chain, and only if a
+  monster on their field went to their GY this turn
+  (`monster_sent_to_graveyard($user)`: destroyed, Tributed or sent; not a
+  Token). The monster is any with 1500 or less ATK in the Deck that can
+  be Special Summoned (`summonable`), in the position its player picks;
+  then the Deck is shuffled. Two copies, two summons; Imperial Order
+  after it resolves doesn't stop it. Its player is never made to use it.
+  (rulings)
+- `lord-of-d` - `cannot_be_targeted(monster & face_up & race == DRAGON)`:
+  no card effect of either player's can choose a face-up Dragon in a
+  Monster Zone as a target (`target(...)`, so Equip Spells too). It
+  doesn't stop what doesn't target (Dark Hole, Bottomless Trap Hole,
+  Tributes, `select`), and a target chosen before Lord of D. was face-up
+  stays chosen. Face-down or negated, it does nothing. (rulings)
 - `mask-of-dispel` - `link($target.1, destroyed_with = leaves)` to the
   face-up Spell targeted as it is activated; the damage goes to that
   Spell's controller at each of the Mask's controller's Standby Phases
@@ -638,12 +656,31 @@ Alphabetical.
   of the user's for a cost. Whenever the user Tributes, the target must be
   among the Tributes. Under Mask of Restrict (rule `mask-of-restrict`) it
   can't be Tributed, and the Battle Phase is still given up. (OCG rulings)
+- `the-flute-of-summoning-dragon` - "Lord of D." face-up on the field,
+  either side's, to activate and again to resolve (`if(on_field(...))`);
+  1 or 2 Dragons from the hand, the player's pick (`up_to = true`), with
+  no Tribute whatever their Level; it needs at least 1 to activate.
+  (rulings)
 - `tornado-wall` - Activated only while "Umi" is face-up (`condition:
   [ on_field(name == umi) ]`). While it is, its controller takes no
   battle damage from the opponent's attacking monsters
   (`no_damage_from_attacks`); their monsters still take theirs, and it
   targets nothing. Without "Umi" it is destroyed as rules are checked
   (`destroy_unless`). (OCG rulings)
+- `waboku` - Two steps for the rest of the turn, in either player's turn
+  (not in the Damage Step): `no_battle_damage($user, until = end_of_turn)`
+  (no battle damage to its player from any battle, so from the
+  opponent's monsters) and `cannot_be_destroyed_by_battle($user, until =
+  end_of_turn)` (each monster its player controls in a battle then,
+  summoned later too). It targets nothing; the opponent's monsters are
+  still destroyed by battle as usual (two equal monsters: only theirs).
+  (OCG rulings)
+- `wall-of-illusion` - `when(attacked(this))`, mandatory, from the field
+  or the GY. The attacker goes back to its owner's hand if it is still on
+  the field and wasn't destroyed by that battle (`all(on_field &
+  !battle_destroyed, $event.card)`): Wall of Illusion in Attack Position
+  destroying it leaves it destroyed; Wall of Illusion destroyed by it
+  still returns it. (rulings)
 - `coins` - `call_coin()` asks Heads or Tails as it resolves and is true if
   right; `toss_coins(n)` is the number of Heads. (for review, was D98,
   D116)

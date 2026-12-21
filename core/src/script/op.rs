@@ -591,6 +591,18 @@ ops! {
     /// `$event.card`, it among them (Chain Destruction: "1 of them"); else
     /// `$event.card` alone.
     EventCards = 0xC5, "event_cards", [];
+    /// The card's `from: granted;` effect is its user's to use once for the
+    /// rest of this turn, with no chain (Last Will).
+    Grant = 0xC6, "grant_this_turn", [];
+    /// Players → whether a monster on their field went to their GY this
+    /// turn (Last Will).
+    LostMonster = 0xC7, "monster_sent_to_graveyard", [];
+    /// Players: they take no battle damage for the rest of the turn
+    /// (Waboku: `no_battle_damage($user, until = end_of_turn)`).
+    NoBattleDamageTurn = 0xC8, "no_battle_damage_turn", [];
+    /// Players: their monsters can't be destroyed by battle for the rest of
+    /// the turn (Waboku).
+    BattleProofTurn = 0xC9, "battle_proof_turn", [];
 }
 
 /// `Op::Declare`'s kinds.
@@ -647,6 +659,9 @@ pub mod rule {
     /// `destroy_unless(<condition>)`: this card is destroyed whenever it
     /// doesn't hold (Tornado Wall without "Umi").
     pub const DESTROY_UNLESS: u16 = 12;
+    /// `cannot_be_targeted(<filter>)`: the cards on the field it holds for
+    /// can't be targeted by card effects (Lord of D.).
+    pub const UNTARGETABLE: u16 = 13;
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -1008,6 +1023,9 @@ pub const FROM_FACE_DOWN: u16 = 101;
 /// `from: graveyard;`: its phase effect works from the GY (Darklord Marie).
 /// Past `ZONES`.
 pub const FROM_GRAVE: u16 = 102;
+/// `from: granted;`: the effect `grant_this_turn()` gives its player for
+/// the rest of the turn (Last Will).
+pub const FROM_GRANTED: u16 = 103;
 
 pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_zone", "spell_trap_zone", "field_zone", "extra_deck"];
 
@@ -1028,7 +1046,7 @@ pub const PROPS: [&str; 10] = ["atk", "def", "level", "race", "attribute", "name
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 25] = [
+pub const TESTS: [&str; 27] = [
     "face_up",
     "face_down",
     "monster",
@@ -1071,6 +1089,11 @@ pub const TESTS: [&str; 25] = [
     "can_move_equip",
     // A Fusion Monster (Cyber-Stein's pick from the Extra Deck).
     "fusion",
+    // On the field, either side (Wall of Illusion's attacker still there).
+    "on_field",
+    // Destroyed by the battle just fought, on its way to the GY at the
+    // end of the Damage Step (Wall of Illusion doesn't return it).
+    "battle_destroyed",
 ];
 
 /// What a `lists:` entry lists a card for.

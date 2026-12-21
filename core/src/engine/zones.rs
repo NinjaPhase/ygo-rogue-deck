@@ -32,6 +32,7 @@ impl Duel {
                     self.marked_left.push(m.uid);
                 }
                 self.leaving_field.push(m.card);
+                self.leaving_monsters.push((m.card, p));
                 for (_, eq) in equips {
                     self.send_to_grave(eq, ev);
                 }
@@ -133,7 +134,13 @@ impl Duel {
             return;
         }
         self.players[owner].graveyard.push(moved);
-        self.grave_log.push(GraveLog { turn: self.turn, owner, card: moved.tracked(), battle: false, by: self.effect_player });
+        // A monster from a Monster Zone (Last Will's "a monster on your side
+        // of the field").
+        let from_monsters_of = from_field
+            .then(|| self.leaving_monsters.iter().position(|&(c, _)| c == card))
+            .flatten()
+            .map(|i| self.leaving_monsters.remove(i).1);
+        self.grave_log.push(GraveLog { turn: self.turn, owner, card: moved.tracked(), battle: false, by: self.effect_player, from_monsters_of });
         // Skull Invitation: its owner takes damage (dealt once the step is
         // done).
         if let Some(n) = self.continuous().into_iter().find_map(|(_, _, c)| match c {

@@ -368,6 +368,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::SENT_TO_GRAVEYARD => Trigger::LeftFieldToGrave,
             Some([ev, w, _]) => return Err(format!("{}: the engine has no trigger for event {ev} by {w} yet", card.name)),
             None if e.procedure => Trigger::Procedure,
+            None if e.from == Some(super::op::FROM_GRANTED) => Trigger::Granted,
             // ... a Quick Effect of it (`speed: quick;`: Ultimate Offering).
             None if e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster && e.speed >= 2 => Trigger::Quick,
             // A face-up Spell/Trap's effect there (`from: field;`).
@@ -497,6 +498,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 super::op::rule::NO_DAMAGE_FROM_BATTLE => Continuous::NoDamageFromBattle { pred },
                 super::op::rule::NO_DAMAGE_FROM_ATTACKS => Continuous::NoDamageFromAttacks { pred },
                 super::op::rule::DESTROY_UNLESS => Continuous::DestroyUnless { pred },
+                super::op::rule::UNTARGETABLE => Continuous::Untargetable { pred },
                 _ => Continuous::NoPositionChange { pred },
             });
         }

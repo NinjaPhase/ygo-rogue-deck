@@ -8,8 +8,8 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2001-04-19** | Spell of Mask (SOM) | 1999-07-08, Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards | 45 | Labyrinth of Nightmare, 2001-07-21 (10/53 playable) |
-| **TCG** | **2002-10-20** | Pharaoh's Servant (PSV) | 2002-03-19, Yu-Gi-Oh! Dark Duel Stories promotional cards (DDS) | 11 | Labyrinth of Nightmare (LON), 2003-03-01 (61/105 playable) |
+| **OCG** | **2001-04-19** | Spell of Mask (SOM) | 1999-07-08, Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards | 38 | Labyrinth of Nightmare, 2001-07-21 (10/53 playable) |
+| **TCG** | **2002-10-20** | Pharaoh's Servant (PSV) | 2002-03-19, Yu-Gi-Oh! Dark Duel Stories promotional cards (DDS) | 4 | Labyrinth of Nightmare (LON), 2003-03-01 (61/105 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -27,7 +27,6 @@ Each card is listed once, under the first set it was printed in.
 |---|---|---|---|
 | 1999-07-08 | Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards | 1/10 | Perfectly Ultimate Great Moth, Insect Armor with Laser Cannon, Cyber Shield, Salamandra, Shine Palace, Harpie's Feather Duster, Kunai with Chain, Crush Card Virus, Acid Trap Hole |
 | 1999-12-09 | Yu-Gi-Oh! True Duel Monsters: Sealed Memories promotional cards | 1/5 | Harpie's Pet Dragon, Metalzoa, Red-Eyes Black Metal Dragon, Metalmorph |
-| 1999-12-16 | EX Starter Box | 78/85 | Lord of D., The Flute of Summoning Dragon, Wall of Illusion, The Stern Mystic, Waboku, Last Will, Dian Keto the Cure Master |
 | 2000-03-23 | Dark Ceremony Edition | 8/16 | Skull Guardian, Chakra, Javelin Beetle, Fortress Whale, Novox's Prayer, Resurrection of Chakra, Javelin Beetle Pact, Fortress Whale's Oath |
 | 2000-04-01 | Limited Edition 2 | 8/9 | Blast Sphere |
 | 2000-04-20 | The Valuable Book 2 promotional cards | 1/2 | Dark-Eyes Illusionist |
@@ -36,8 +35,6 @@ Each card is listed once, under the first set it was printed in.
 | 2000-11-20 | V Jump January 2001 promotional card | 0/1 | Total Defense Shogun |
 | 2001-02-10 | Weekly Shōnen Jump 2001, Issue 11 promotional card | 0/1 | Archfiend of Gilfer |
 | 2001-04-10 | Limited Edition 3 | 3/9 | Mystical Refpanel, Makiu, the Magical Mist, Copycat, Scapegoat, Ancient Lamp, Shadow Spell |
-
-Also short, of cards already listed: EX-R Starter Box 80/87.
 
 Boosters and decks with every card playable, but not in `cards.db` as sets: Legend of Blue Eyes White Dragon, 2000-05-18; Booster R1, 2000-06-23; Phantom God, 2000-08-10; Booster R2, 2000-09-09; Revival of Black Demons Dragon, 2000-10-26; Booster R3, 2000-11-23; Metal Raiders, 2001-02-22.
 
@@ -65,8 +62,6 @@ Boosters and decks with every card playable, but not in `cards.db` as sets: Lege
 | Released | Set | Playable | Cards needing a script (first OCG set) |
 |---|---|---|---|
 | 2002-03-19 | Yu-Gi-Oh! Dark Duel Stories promotional cards (DDS) | 4/6 | Acid Trap Hole (Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards, 1999-07-08); Salamandra (Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards, 1999-07-08) |
-| 2002-03-29 | Starter Deck: Yugi (SDY) | 45/50 | Dian Keto the Cure Master (EX Starter Box, 1999-12-16); The Stern Mystic (EX Starter Box, 1999-12-16); Wall of Illusion (EX Starter Box, 1999-12-16); Last Will (EX Starter Box, 1999-12-16); Waboku (EX Starter Box, 1999-12-16) |
-| 2002-03-29 | Starter Deck: Kaiba (SDK) | 48/50 | Lord of D. (EX Starter Box, 1999-12-16); The Flute of Summoning Dragon (EX Starter Box, 1999-12-16) |
 | 2002-10-01 | Tournament Pack: 2nd Season (TP2) | 28/30 | Skull Guardian (Dark Ceremony Edition, 2000-03-23); Novox's Prayer (Dark Ceremony Edition, 2000-03-23) |
 
 No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BPT), 2002-10-04.
@@ -77,8 +72,7 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 |---|---|---|---|
 | 2002-11-26 | Yu-Gi-Oh! Forbidden Memories Premium Edition promotional cards (FMR) | 0/3 | 3 from OCG sets we've passed |
 | 2003-03-01 | Labyrinth of Nightmare (LON) | 61/105 | 43 from Labyrinth of Nightmare, 1 from Duelist Legacy Volume.3 |
-| 2003-03-30 | Starter Deck: Joey (SDJ) | 47/50 | 3 from OCG sets we've passed |
-| 2003-03-30 | Starter Deck: Pegasus (SDP) | 48/50 | 2 from OCG sets we've passed |
+| 2003-03-30 | Starter Deck: Joey (SDJ) | 49/50 | 1 from OCG sets we've passed |
 | 2003-04-15 | Yu-Gi-Oh! Worldwide Edition: Stairway to the Destined Duel promotional cards (SDD) | 1/3 | 2 from OCG sets we've passed |
 | 2003-06-06 | Legacy of Darkness (LOD) | 10/101 | 45 from Mythological Age, 45 from Struggle of Chaos, 1 from Duelist Legacy Volume.5 |
 | 2003-07-15 | Duelist League Series 2 participation cards (DL2) | 1/2 | 1 from Labyrinth of Nightmare |
@@ -87,6 +81,7 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 | 2003-10-10 | Magician's Force (MFC) | 10/108 | 49 from Advent of Union, 49 from Champion of Black Magic |
 | 2003-10-28 | Duel Master's Guide promotional cards (DMG) | 0/1 | 1 from Champion of Black Magic |
 | 2003-11-04 | Yu-Gi-Oh! The Falsebound Kingdom promotional cards (TFK) | 1/3 | 2 from OCG sets we've passed |
+| 2003-11-04 | Yu-Gi-Oh! The Sacred Cards promotional cards (TSC) | 2/3 | 1 from OCG sets we've passed |
 
 ## Sources
 

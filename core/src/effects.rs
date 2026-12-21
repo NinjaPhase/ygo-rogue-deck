@@ -173,6 +173,10 @@ pub enum Trigger {
     /// whose GY), and not while a chain still had links to resolve: a
     /// face-up card's optional "when" (Card of Safe Return).
     SummonedFromGrave,
+    /// `from: granted;`: an effect its card's resolution granted its
+    /// player for the rest of the turn (`grant_this_turn()`), used once
+    /// from wherever the card is now, with no chain (Last Will).
+    Granted,
     /// A face-up Spell/Trap's "when an opponent's monster declares an
     /// attack" (`from: field;`: Fairy Box, Jam Defender), a trigger; the
     /// trigger card is the attacker.
@@ -357,6 +361,9 @@ pub enum Continuous {
     /// controller takes no battle damage from the opponent's attacking
     /// monsters (Tornado Wall while "Umi" is face-up).
     NoDamageFromAttacks { pred: u16 },
+    /// `cannot_be_targeted(<filter>)`: neither player can target the cards
+    /// on the field it holds for with card effects (Lord of D.'s Dragons).
+    Untargetable { pred: u16 },
     /// `destroy_unless(<condition>)`: face-up, it is destroyed whenever
     /// rules are checked and the condition doesn't hold (Tornado Wall
     /// without "Umi").

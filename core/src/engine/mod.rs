@@ -117,6 +117,15 @@ pub struct Duel {
     /// Cards that went to a GY this turn and why (Lady Panther, Fairy
     /// Guardian).
     pub(super) grave_log: Vec<GraveLog>,
+    /// Effects granted for the rest of a turn, not used yet (Last Will).
+    pub(super) grants: Vec<Grant>,
+    /// Players who take no battle damage this turn, by turn (Waboku).
+    pub(super) no_damage_turn: Vec<(PlayerId, u32)>,
+    /// Players whose monsters can't be destroyed by battle this turn
+    /// (Waboku).
+    pub(super) battle_proof_turn: Vec<(PlayerId, u32)>,
+    /// Monsters leaving a Monster Zone now, and whose zone (Last Will).
+    leaving_monsters: Vec<(CardId, PlayerId)>,
     /// Cards in a GY coming back at a Standby Phase (Revival Jam).
     pub(super) timed_summons: Vec<TimedSummon>,
     /// Cards an effect of the opponent's took from their owner's Deck in
@@ -296,6 +305,10 @@ impl Duel {
             choosing_set: false,
             returns: Vec::new(),
             grave_log: Vec::new(),
+            grants: Vec::new(),
+            no_damage_turn: Vec::new(),
+            battle_proof_turn: Vec::new(),
+            leaving_monsters: Vec::new(),
             timed_summons: Vec::new(),
             opp_milled: Vec::new(),
             kotodama_seen: Vec::new(),

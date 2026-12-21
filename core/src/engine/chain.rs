@@ -9,6 +9,13 @@ impl Duel {
     /// to the Field Zone), a Set card is turned face-up. A new link goes on
     /// the chain and the opponent may respond.
     pub(super) fn activate(&mut self, source: CardRef, targets: &[CardRef], ev: &mut Vec<Event>) {
+        // An effect granted for the turn (Last Will's summon): used now,
+        // once, with no chain.
+        if let Some(k) = self.grant_at(source) {
+            let g = self.grants.remove(k);
+            self.resolve_unchained(g.player, source, g.card, g.effect, Trigger::Granted, targets, false, ev);
+            return;
+        }
         let me = source.player;
         let Some(id) = self.card_at(source) else { return };
         let Some((_, first)) = self.usable_effect(source, id) else { return };
@@ -153,14 +160,22 @@ impl Duel {
     /// procedure: its cost (Tributing the monsters picked), then the
     /// summon. No chain, and nothing to answer but the summon.
     fn summon_procedure(&mut self, source: CardRef, id: CardId, effect: usize, targets: &[CardRef], ev: &mut Vec<Event>) {
-        let me = source.player;
+        self.resolve_unchained(source.player, source, id, effect, Trigger::Procedure, targets, true, ev);
+    }
+
+    /// Use `me`'s effect `effect` of the card `id` at `source` at once,
+    /// with no chain: a summon procedure (`procedure`: its summon can be
+    /// negated, Larvae Moth), or an effect granted for the turn (Last
+    /// Will).
+    #[allow(clippy::too_many_arguments)]
+    fn resolve_unchained(&mut self, me: PlayerId, source: CardRef, id: CardId, effect: usize, trigger: Trigger, targets: &[CardRef], procedure: bool, ev: &mut Vec<Event>) {
         let Some(eff) = self.card(id).and_then(|c| c.effects.get(effect)).cloned() else { return };
         self.chain.push(Link {
             player: me,
             source,
             card: id,
             is: self.tracked(source),
-            trigger: Trigger::Procedure,
+            trigger,
             targets: targets.iter().map(|&t| self.target_of(t)).collect(),
             trigger_card: None,
             trigger_id: None,
@@ -174,7 +189,7 @@ impl Duel {
         let mut ctx = Ctx::new(me, id, Some(source));
         // Its summon can be negated (Solemn Judgment), as a summon from a
         // card's effect can't.
-        ctx.procedure = true;
+        ctx.procedure = procedure;
         // Waiting for the position, it goes back on the chain till
         // `resolve_chain` carries on.
         self.script_resolve(&link, &eff, &mut ctx, ev);

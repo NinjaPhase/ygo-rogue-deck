@@ -303,6 +303,14 @@ impl Duel {
         })
     }
 
+    /// Lord of D.: the card at `r`, on the field, can't be targeted by card
+    /// effects now.
+    pub(super) fn untargetable(&self, r: CardRef) -> bool {
+        is_field(r.loc)
+            && self.field_card(r).is_some()
+            && self.rules(crate::script::op::rule::UNTARGETABLE).into_iter().any(|(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r))
+    }
+
     /// Battles involving the monster at `r` deal its controller no damage
     /// now (Rocket Warrior in its controller's Battle Phase).
     pub(super) fn no_damage_from_battle(&self, r: CardRef) -> bool {
@@ -375,6 +383,7 @@ impl Duel {
                         Continuous::NoPositionChange { pred } if kind == crate::script::op::rule::NO_POSITION_CHANGE => out.push((r, pred)),
                         Continuous::NoDamageFromAttacks { pred } if kind == crate::script::op::rule::NO_DAMAGE_FROM_ATTACKS => out.push((r, pred)),
                         Continuous::DestroyUnless { pred } if kind == crate::script::op::rule::DESTROY_UNLESS => out.push((r, pred)),
+                        Continuous::Untargetable { pred } if kind == crate::script::op::rule::UNTARGETABLE => out.push((r, pred)),
                         _ => {}
                     }
                 }

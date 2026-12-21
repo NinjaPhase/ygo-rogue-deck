@@ -149,7 +149,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 "field" => op::FROM_FIELD,
                 "face_down" => op::FROM_FACE_DOWN,
                 "graveyard" => op::FROM_GRAVE,
-                _ => return Err(err(pos, format!("`from:` is `hand`, `field`, `face_down` or `graveyard`, not `{z}`"))),
+                "granted" => op::FROM_GRANTED,
+                _ => return Err(err(pos, format!("`from:` is `hand`, `field`, `face_down`, `graveyard` or `granted`, not `{z}`"))),
             };
             cx.op(Op::From);
             put_smart(&mut cx.out, n);
@@ -303,7 +304,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             // `cannot_activate(<filter>)` (Jinzo): rules on the cards the
             // filter holds for.
             if let ExprKind::Call(f, args) = &c.kind
-                && (f == "negate" || f == "cannot_activate" || f == "send_to_graveyard" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked" || f == "keep_counters_while" || f == "direct_attack_if" || f == "cannot_be_destroyed_by_battle" || f == "no_damage_from_battle" || f == "no_damage_from_attacks" || f == "destroy_unless")
+                && (f == "negate" || f == "cannot_activate" || f == "send_to_graveyard" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked" || f == "keep_counters_while" || f == "direct_attack_if" || f == "cannot_be_destroyed_by_battle" || f == "no_damage_from_battle" || f == "no_damage_from_attacks" || f == "destroy_unless" || f == "cannot_be_targeted")
             {
                 let [which] = args.as_slice() else { return cx.err(&c.pos, format!("`{f}` takes a filter: {f}(trap)")) };
                 cx.op(Op::Rule);
@@ -321,6 +322,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                         "no_damage_from_battle" => op::rule::NO_DAMAGE_FROM_BATTLE,
                         "no_damage_from_attacks" => op::rule::NO_DAMAGE_FROM_ATTACKS,
                         "destroy_unless" => op::rule::DESTROY_UNLESS,
+                        "cannot_be_targeted" => op::rule::UNTARGETABLE,
                         _ => op::rule::NO_POSITION_CHANGE,
                     },
                 );
@@ -477,7 +479,7 @@ pub const FUNCTIONS: &[&str] = &[
     "parasite", "pay_lp", "phase", "piercing", "race_becomes", "random", "redirect_attack",
     "reflect_battle_damage", "reorder_deck_top", "reset_discarded", "retarget", "return_to_hand",
     "returned_to_hand", "reveal", "reveal_hand", "reverse_atk_def", "ritual_summon", "second_battle_phase", "select",
-    "main_phase", "can_normal_summon", "normal_summon_or_set", "roll_die", "rolled", "no_summons", "has_summoned", "cannot_be_destroyed_by_battle", "no_damage_from_battle",
+    "main_phase", "can_normal_summon", "normal_summon_or_set", "roll_die", "rolled", "no_summons", "has_summoned", "cannot_be_destroyed_by_battle", "no_damage_from_battle", "cannot_be_targeted", "grant_this_turn", "monster_sent_to_graveyard",
     "summon_tokens", "tribute_as_own", "no_battle_phase", "had_battle_phase", "no_damage_from_attacks", "destroy_unless",
     "no_tributes", "no_hand_limit", "gain_damage", "attribute_becomes", "no_summons_except", "summoned_from_graveyard",
     "add_counter", "counters", "damage_step", "shuffle_deck", "to_deck_bottom", "keep_counters_while", "position_changed", "only_attacked", "attack_tribute",
@@ -1574,6 +1576,8 @@ impl Cx<'_> {
                 ("keep_position", _, _) => return self.err(&a.pos, "`keep_position` takes `until = end_of_turn` or `until = end_of_next_turn`"),
                 ("boost", _, _) => return self.err(&a.pos, "`boost` as a step takes `until = end_of_turn`"),
                 ("swap_atk_def", _, _) => return self.err(&a.pos, "`swap_atk_def` takes `until = end_of_turn`"),
+                ("no_battle_damage" | "cannot_be_destroyed_by_battle", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
+                ("no_battle_damage" | "cannot_be_destroyed_by_battle", _, _) => return self.err(&a.pos, format!("`{name}` takes `until = end_of_turn`")),
                 ("set_atk", "until", ExprKind::Ident(u)) if u == "damage_calculation" || u == "end_of_turn" || u == "battle_phase_end" => until = Some(u.clone()),
                 ("take_control", "until", ExprKind::Ident(u)) if u == "end_phase" || u == "battle_phase_end" => until = Some(u.clone()),
                 ("set_atk", "until", _) => return self.err(&v.pos, "`until` is `damage_calculation`, `battle_phase_end` or `end_of_turn`"),
@@ -2330,10 +2334,33 @@ impl Cx<'_> {
                 Ok(Ty::Int)
             }
             "no_battle_damage" => {
-                self.arity(e, name, args, &[1], "a player: no_battle_damage($user)")?;
+                self.arity(e, name, args, &[1], "a player: no_battle_damage($user), or for the turn no_battle_damage($user, until = end_of_turn)")?;
                 self.want(&args[0], pred, &[Ty::Players])?;
-                self.op(Op::NoBattleDamage);
+                self.op(if until.is_some() { Op::NoBattleDamageTurn } else { Op::NoBattleDamage });
                 Ok(Ty::Unit)
+            }
+            // Waboku: as a step, for the turn (a lasting
+            // `cannot_be_destroyed_by_battle(<condition>)` is a rule).
+            "cannot_be_destroyed_by_battle" => {
+                self.arity(e, name, args, &[1], "players, for the turn: cannot_be_destroyed_by_battle($user, until = end_of_turn)")?;
+                if until.is_none() {
+                    return self.err(&e.pos, "as a step, `cannot_be_destroyed_by_battle` needs `until = end_of_turn` (a lasting one goes in `continuous:`)");
+                }
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::BattleProofTurn);
+                Ok(Ty::Unit)
+            }
+            // Last Will.
+            "grant_this_turn" => {
+                self.arity(e, name, args, &[0], "nothing: grant_this_turn() (the card's `from: granted;` effect)")?;
+                self.op(Op::Grant);
+                Ok(Ty::Unit)
+            }
+            "monster_sent_to_graveyard" => {
+                self.arity(e, name, args, &[1], "players: monster_sent_to_graveyard($user) holds when a monster on their field went to their GY this turn")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::LostMonster);
+                Ok(Ty::Bool)
             }
             "end_battle_phase" => {
                 self.arity(e, name, args, &[0], "nothing: end_battle_phase()")?;

@@ -155,6 +155,19 @@ pub struct TimedSummon {
     pub position: Position,
 }
 
+/// An effect a card's resolution gave its player for the rest of the
+/// turn (Last Will's summon): used once, from where the card is now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Grant {
+    pub player: PlayerId,
+    pub turn: u32,
+    pub card: CardId,
+    /// The card's own copy (its owner's GY, or banished).
+    pub owner: PlayerId,
+    pub uid: crate::pile::Uid,
+    pub effect: usize,
+}
+
 /// A card that went to a GY this turn, and why (`destroyed_in_battle`,
 /// `sent_by_opponent`): Lady Panther, Fairy Guardian.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -167,6 +180,9 @@ pub struct GraveLog {
     pub battle: bool,
     /// Whose card's effect sent it there (none: battle or the rules).
     pub by: Option<PlayerId>,
+    /// From whose Monster Zone it came, if it was a monster on the field
+    /// (Last Will).
+    pub from_monsters_of: Option<PlayerId>,
 }
 
 /// What a `declare(...)` declares.

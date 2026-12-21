@@ -1,0 +1,94 @@
+// EX Starter Box (EX, December 1999): the cards of it that have no script
+// yet. Every other card of the set is a reprint scripted where it was first
+// printed. Labels are the cards' current text, "LP" for "Life Points".
+
+// Monsters.
+
+// A lasting rule: no card effect can target a face-up Dragon in a Monster
+// Zone (either side's). Effects that don't target still reach them, and a
+// target chosen before it was face-up stays chosen (rule `lord-of-d`).
+card lord_of_d {
+    effect {
+        label: "Neither player can target Dragon monsters on the field with card effects.";
+        continuous: [ cannot_be_targeted(monster & face_up & race == DRAGON) ];
+    }
+}
+
+// From the field or the GY, after damage calculation; mandatory. The
+// attacker goes back only if it is still on the field and wasn't destroyed
+// by that battle (rule `wall-of-illusion`).
+card wall_of_illusion {
+    effect {
+        label: "If this card is attacked by a monster, after damage calculation: Return that monster to the hand.";
+        condition: [ when(attacked(this)) ];
+        resolve: [ return_to_hand(all(on_field & !battle_destroyed, $event.card)) ];
+    }
+}
+
+// Both players see them; no FLIP effect starts.
+card the_stern_mystic {
+    effect {
+        label: "FLIP: Reveal all face-down cards on the field (Flip Effects are not activated), then return them to their original positions.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ look(all(face_down, ($user | $opp).field)) ];
+    }
+}
+
+// Spells.
+
+card dian_keto_the_cure_master {
+    effect {
+        label: "Increase your Life Points by 1000 points.";
+        resolve: [ gain_lp($user, 1000) ];
+    }
+}
+
+// Activated and resolved only while "Lord of D." is face-up on the field
+// (either side's); 1 or 2 Dragons from the hand, the player's pick, with no
+// Tribute whatever their Level.
+card the_flute_of_summoning_dragon {
+    lists: { lord_of_d: mention };
+    effect {
+        label: "Special Summon up to 2 Dragon monsters from your hand. \"Lord of D.\" must be on the field to activate and to resolve this effect.";
+        condition: [ on_field(name == lord_of_d), count(monster & race == DRAGON & summonable, $user.hand) > 0 ];
+        resolve: [
+            if(on_field(name == lord_of_d), [
+                special_summon(select(monster & race == DRAGON & summonable, 2, $user.hand, up_to = true))
+            ])
+        ];
+    }
+}
+
+// Activated whenever (before or after the monster goes); its summon is
+// its player's to make once, any time they act freely in this turn and a
+// monster from their field has gone to their GY this turn: no chain
+// (rule `last-will`).
+card last_will {
+    effect {
+        label: "If a monster on your side of the field was sent to your Graveyard this turn, you can Special Summon 1 monster with an ATK of 1500 points or less from your Deck once during this turn. Then shuffle your Deck.";
+        resolve: [ grant_this_turn() ];
+    }
+    effect {
+        label: same;
+        from: granted;
+        condition: [ monster_sent_to_graveyard($user) ];
+        resolve: [
+            special_summon(select(monster & atk <= 1500 & summonable, 1, $user.deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+// Traps.
+
+// Not a target; either player's turn; for the rest of the turn, monsters
+// summoned after it included (rule `waboku`).
+card waboku {
+    effect {
+        label: "You take no battle damage from your opponent's monsters this turn. Your monsters cannot be destroyed by battle this turn.";
+        resolve: [
+            no_battle_damage($user, until = end_of_turn),
+            cannot_be_destroyed_by_battle($user, until = end_of_turn)
+        ];
+    }
+}

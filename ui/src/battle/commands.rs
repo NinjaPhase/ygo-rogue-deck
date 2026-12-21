@@ -205,17 +205,18 @@ impl Battle {
         }
     }
 
-    /// Your Extra Deck's menu: Activate (when one of its cards can be,
-    /// now: pick which, then what it asks for, such as XY-Dragon Cannon's
-    /// materials), then Check (list its cards).
-    pub(crate) fn extra_menu(&self) -> Vec<MenuItem> {
-        let pile = CardRef::new(HUMAN, Location::Extra, 0);
+    /// The menu of your Extra Deck, GY or banished cards: Activate (when
+    /// one of its cards can be, now: pick which, then what it asks for, such
+    /// as XY-Dragon Cannon's materials or Last Will's summon), then Check
+    /// (list its cards).
+    pub(crate) fn pile_menu(&self, loc: Location) -> Vec<MenuItem> {
+        let pile = CardRef::new(HUMAN, loc, 0);
         let mut items = Vec::new();
         if self.human_to_act() && self.duel.prompt().kind == PromptKind::Idle {
             let acts: Vec<Action> = self
                 .legal()
                 .into_iter()
-                .filter(|a| matches!(a, Action::Activate { source, .. } if source.player == HUMAN && source.loc == Location::Extra))
+                .filter(|a| matches!(a, Action::Activate { source, .. } if source.player == HUMAN && source.loc == loc))
                 .collect();
             if !acts.is_empty() {
                 items.push(MenuItem {
@@ -234,8 +235,8 @@ impl Battle {
     pub fn drop_stale_menu(&mut self) {
         let Some(m) = &self.menu else { return };
         let deck = CardRef::new(HUMAN, Location::Deck, 0);
-        if m.at.player == HUMAN && m.at.loc == Location::Extra {
-            let items = self.extra_menu();
+        if m.at.player == HUMAN && matches!(m.at.loc, Location::Extra | Location::Grave | Location::Banished) {
+            let items = self.pile_menu(m.at.loc);
             if items.len() != m.items.len() {
                 self.menu = Some(Menu { at: m.at, items });
                 self.version += 1;

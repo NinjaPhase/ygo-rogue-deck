@@ -245,6 +245,15 @@ impl Duel {
             22 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special && f.summoned_turn == Some(self.turn)),
             23 => !self.equip_targets(r).is_empty(),
             24 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Fusion)),
+            25 => self.field_card(r).is_some(),
+            // Destroyed by the battle just fought: it goes to the GY at the
+            // end of the Damage Step (Wall of Illusion's attacker).
+            26 => self.field_card(r).is_some_and(|f| {
+                self.todo.iter().chain(&self.spawned).any(|t| match t {
+                    Todo::DamageEnd { destroyed, .. } => destroyed.iter().flatten().any(|&(at, card)| at == r && card == f.card),
+                    _ => false,
+                })
+            }),
             18 => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Field)),
             // An Equip Spell, or any card equipped to a monster.
             19 => {
@@ -562,6 +571,12 @@ impl Duel {
                 let past = ps.contains(&self.turn_player) && matches!(self.phase, Phase::Battle | Phase::Main2 | Phase::End);
                 st.stack.push(Value::Int(past as i32));
             }
+            // Last Will: a monster on their field went to their GY this turn.
+            Op::LostMonster => {
+                let Value::Players(ps) = pop(st)? else { return Err("monster_sent_to_graveyard: not players".into()) };
+                let lost = self.grave_log.iter().any(|l| l.turn == self.turn && ps.contains(&l.owner) && l.from_monsters_of == Some(l.owner));
+                st.stack.push(Value::Int(lost as i32));
+            }
             Op::HasSummoned => {
                 let Value::Players(ps) = pop(st)? else { return Err("has_summoned: not players".into()) };
                 let did = ps.iter().any(|&p| self.players[p].summoned_this_turn);
@@ -876,6 +891,9 @@ impl Duel {
             | Op::ReverseAtkDef
             | Op::DestroyInstead
             | Op::NoSummons
+            | Op::Grant
+            | Op::NoBattleDamageTurn
+            | Op::BattleProofTurn
             | Op::SummonTokens
             | Op::TributeAsOwn
             | Op::NoBattlePhase
@@ -955,6 +973,9 @@ impl Duel {
                                 c
                             } else {
                                 let cands: Vec<CardRef> = self.script_targetable(source, cands).into_iter().filter(|c| !gone.contains(c)).collect();
+                                // Lord of D.: cards that can't be targeted
+                                // (a cost's pick doesn't target).
+                                let cands: Vec<CardRef> = if i.op == Op::Target { cands.into_iter().filter(|&c| !self.untargetable(c)).collect() } else { cands };
                                 if picks.len() <= used && count > 0 || picks.len() < used + count {
                                     return if cands.len() < min { Plan::Fail } else { Plan::Choice(cands, min, count) };
                                 }
@@ -1129,6 +1150,8 @@ impl Duel {
                 Vec::new()
             }
             Op::NoBattleDamage
+            | Op::NoBattleDamageTurn
+            | Op::BattleProofTurn
             | Op::SwapAtkDef
             | Op::Mark
             | Op::Unmark
@@ -3025,6 +3048,26 @@ impl Duel {
             }
             // For the rest of this turn (Dark Magic Curtain): by the card
             // whose effect this is, they may still Special Summon.
+            // Last Will: its `from: granted;` effect is the user's for the
+            // rest of the turn, once.
+            Op::Grant => {
+                if let Some(effect) = self.card(ctx.card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Granted))
+                    && let Some(t) = ctx.this.and_then(|r| self.tracked(r))
+                {
+                    let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
+                    self.grants.push(Grant { player: me, turn: self.turn, card: ctx.card, owner, uid: t.uid, effect });
+                }
+            }
+            // Waboku: for the rest of the turn.
+            Op::NoBattleDamageTurn | Op::BattleProofTurn => {
+                if let Some(Value::Players(ps)) = pop() {
+                    let turn = self.turn;
+                    let list = if i.op == Op::NoBattleDamageTurn { &mut self.no_damage_turn } else { &mut self.battle_proof_turn };
+                    for p in ps {
+                        list.push((p, turn));
+                    }
+                }
+            }
             Op::NoSummons => {
                 if let Some(Value::Players(ps)) = pop() {
                     for p in ps {

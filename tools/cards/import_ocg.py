@@ -54,23 +54,29 @@ NUMBER = re.compile(r"^[A-Z0-9]+-[A-Z]*\d+$")
 
 def card_list(name: str) -> list[tuple[str, str, str | None]]:
     """(card name, rarity text, printed number or None) for every card on the
-    set's OCG-JP list, in order."""
+    set's OCG-JP list, in order: every {{Set list}} on the page (EX Starter
+    Box lists its promotional cards, then each Deck), each card once."""
     title = f"Set Card Lists:{name} (OCG-JP)"
     text = yugipedia.wikitext(title)
     if text is None:
         raise SystemExit(f"Yugipedia has no page {title!r}")
-    body = text.split("{{Set list", 1)[1].split("}}", 1)[0]
-    head, _, entries = body.partition("\n")
-    default = re.search(r"\|\s*rarities\s*=\s*([^|\n]+)", head)
-    default = default.group(1).strip() if default else "Common"
     out = []
-    for line in entries.splitlines():
-        line = line.split("//", 1)[0].strip()
-        if not line or line.startswith(("|", "{", "}")):
-            continue
-        parts = [p.strip() for p in line.split(";")]
-        number = parts.pop(0) if len(parts) > 1 and NUMBER.match(parts[0]) else None
-        out.append((parts[0], parts[1] if len(parts) > 1 and parts[1] else default, number))
+    seen = set()
+    for block in text.split("{{Set list")[1:]:
+        body = block.split("}}", 1)[0]
+        head, _, entries = body.partition("\n")
+        default = re.search(r"\|\s*rarities\s*=\s*([^|\n]+)", head)
+        default = default.group(1).strip() if default else "Common"
+        for line in entries.splitlines():
+            line = line.split("//", 1)[0].strip()
+            if not line or line.startswith(("|", "{", "}")):
+                continue
+            parts = [p.strip() for p in line.split(";")]
+            number = parts.pop(0) if len(parts) > 1 and NUMBER.match(parts[0]) else None
+            if parts[0] in seen:
+                continue
+            seen.add(parts[0])
+            out.append((parts[0], parts[1] if len(parts) > 1 and parts[1] else default, number))
     return out
 
 

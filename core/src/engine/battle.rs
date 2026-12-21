@@ -418,7 +418,7 @@ impl Duel {
         let mut out = BattleOutcome::default();
         let zone = match target {
             AttackTarget::Direct => {
-                if atk > 0 && !self.no_battle_damage[op] && !self.spared_attacks(op) {
+                if atk > 0 && !self.no_battle_damage[op] && !self.spared_attacks(op) && !self.no_damage_turn.contains(&(op, self.turn)) {
                     out.damage[op] = Some((a_ref, atk));
                 }
                 return Some(out);
@@ -459,18 +459,21 @@ impl Duel {
             }
         }
         // No battle damage for them from this battle (Kuriboh).
+        // Waboku: no battle damage for them this turn.
         for p in 0..2 {
-            if self.no_battle_damage[p] {
+            if self.no_battle_damage[p] || self.no_damage_turn.contains(&(p, self.turn)) {
                 out.damage[p] = None;
             }
         }
         // A monster that can't be destroyed by battle, or that spares its
         // controller the damage (Rocket Warrior in its controller's Battle
         // Phase).
-        if self.battle_proof(a_ref) {
+        // Waboku: none of their monsters this turn.
+        let shielded = |r: CardRef| self.battle_proof_turn.contains(&(r.player, self.turn));
+        if self.battle_proof(a_ref) || shielded(a_ref) {
             out.destroy_attacker = false;
         }
-        if self.battle_proof(d_ref) {
+        if self.battle_proof(d_ref) || shielded(d_ref) {
             out.destroy_defender = false;
         }
         for r in [a_ref, d_ref] {

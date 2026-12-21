@@ -234,6 +234,7 @@ impl Duel {
             self.check_state(ev);
         }
         self.leaving_field.clear();
+        self.leaving_monsters.clear();
         self.left_atk.clear();
         self.check_win(ev);
     }

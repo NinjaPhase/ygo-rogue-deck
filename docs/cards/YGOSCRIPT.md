@@ -123,6 +123,7 @@ card fissure {
 | `from: hand;` | Activated from the hand (Cocoon of Evolution, Kuriboh). |
 | `from: field;` | A face-up Spell/Trap's own effect, used in your Main Phase, not its activation (Type Zero Magic Crusher). With `when(attack_declared($opp))`, a trigger of the face-up card at each of the opponent's attack declarations (Fairy Box, Jam Defender). |
 | `from: graveyard;` | A `during(...)` effect that works from the GY (Darklord Marie). |
+| `from: granted;` | An effect the card's own resolution gives its player with `grant_this_turn()`: they may use it once for the rest of that turn, in their own turn while they act freely (not during an attack), from wherever the card is then (its GY, as a rule), with no chain (Last Will, rule `last-will`). Its `condition:` is checked when it is used. |
 | `from: face_down;` | A monster's effect it can use while face-down too (Big Shield Gardna). Without it, a monster answering an activation (`when(card_activated(...))`) does so only face-up. Add `count(face_down, this) > 0` when it is face-down *only*. |
 | `limit: once_per_turn;` | "Once per turn:", each copy on its own. |
 | `limit: once_per_turn_by_name;` | "You can only use this effect of X once per turn", all copies. |
@@ -197,6 +198,8 @@ A filter is a test on one card, written with tests, properties and
 | `summoned_this_turn` | Normal or Flip Summoned this turn |
 | `special_summoned_this_turn` | Special Summoned this turn |
 | `can_move_equip` | An Equip Card that could go on another monster now (Tailor of the Fickle) |
+| `on_field` | On the field, either side (`face_up` also holds for cards in a GY) |
+| `battle_destroyed` | Destroyed by the battle just fought, still on the field until the end of the Damage Step (Wall of Illusion: `all(on_field & !battle_destroyed, $event.card)`) |
 
 **Properties:** `atk`, `def`, `level`, `race` (Type), `attribute`, `name`,
 `equips` (how many cards equip it), `original_atk`, `original_def`,
@@ -356,6 +359,7 @@ only in that Standby Phase (Curse of Fiend).
 | `marked(card)` | `mark(card)` was done since it was last placed on the field |
 | `this.being_attacked` | This card is the attack's target |
 | `call_coin()`, `toss_coins(n) >= 2` | Coins, as values |
+| `monster_sent_to_graveyard(players)` | A monster on their field went to their GY this turn, by any means (destroyed, Tributed, sent); not a Token (Last Will) |
 | `has_summoned(players)` | They Normal, Flip or Special Summoned this turn; a Set doesn't count, a negated summon does (Dark Magic Curtain) |
 | `had_battle_phase(players)` | They conducted a Battle Phase this turn: not once past Main Phase 1 (Soul Exchange: `!had_battle_phase($user)`) |
 
@@ -471,6 +475,9 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | Action | Notes |
 |---|---|
 | `no_battle_damage(player)` | For this battle (Kuriboh) |
+| `no_battle_damage(players, until = end_of_turn)` | They take no battle damage for the rest of the turn (Waboku) |
+| `cannot_be_destroyed_by_battle(players, until = end_of_turn)` | Their monsters, those summoned later too, can't be destroyed by battle for the rest of the turn (Waboku). As a lasting effect with a condition it is a rule (section 8) |
+| `grant_this_turn()` | The card's `from: granted;` effect becomes its user's for the rest of the turn (Last Will) |
 | `end_battle_phase()` | |
 | `no_battle_phase(players)` | They can't conduct their Battle Phase this turn. In `cost:`, an oath: a negated activation lifts it, a negated effect doesn't (Soul Exchange) |
 | `second_battle_phase()` | Weather Report |
@@ -542,6 +549,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `reveal_hand(who \| turn_player())` | The Eye of Truth |
 | `race_becomes(declared())` | DNA Surgery |
 | `attribute_becomes(declared())` | An Equip Spell: the equipped monster is the Attribute declared as it resolved (Scroll of Bewitchment: `resolve: [ equip_spell(0, 0), declare(attribute) ]`) |
+| `cannot_be_targeted(filter)` | No card effect can target a card on the field it holds for; `select`, costs and effects that don't target still can, and a target already chosen stays (Lord of D.: `monster & face_up & race == DRAGON`, rule `lord-of-d`) |
 | `cannot_be_destroyed_by_battle(condition)`, `no_damage_from_battle(condition)` | While it holds, this monster isn't destroyed by battle, and its controller takes no battle damage from its battles (Rocket Warrior: `battle_phase($user)`) |
 | `no_damage_from_attacks(condition)` | While it holds, this card's controller takes no battle damage from the opponent's attacking monsters; the monsters still do (Tornado Wall) |
 | `destroy_unless(condition)` | Destroyed whenever rules are checked and it doesn't hold (Tornado Wall without "Umi") |
@@ -732,8 +740,9 @@ leave the card unimplemented and say why. Never approximate (rule
 
 - Negating a monster effect's activation (only a chain link's effect, a
   Spell/Trap Card's activation, or a summon).
-- Protection from destruction by card effects, or from targeting (by
-  battle: `cannot_be_destroyed_by_battle`); dice; several called coins.
+- Protection from destruction by card effects (by battle:
+  `cannot_be_destroyed_by_battle`; from targeting: `cannot_be_targeted`);
+  dice; several called coins.
 - An Equip Spell being destroyed when its monster stops matching it.
 - `target(...)` prompt text of its own (the UI says "Choose a target").
 - `during(...)` knows the Standby Phase, End Phase, end of the Battle

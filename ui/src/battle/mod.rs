@@ -625,9 +625,23 @@ impl Battle {
             && r.player == HUMAN
             && !self.pile(r).is_empty()
         {
-            self.menu = Some(Menu { at: CardRef::new(HUMAN, Location::Extra, 0), items: self.extra_menu() });
+            self.menu = Some(Menu { at: CardRef::new(HUMAN, Location::Extra, 0), items: self.pile_menu(Location::Extra) });
             self.version += 1;
             return;
+        }
+        // Your GY or banished cards with one that can be used now (Last
+        // Will's summon): Activate and Check.
+        if let Some(r) = r
+            && matches!(r.loc, Location::Grave | Location::Banished)
+            && r.player == HUMAN
+            && !self.pile(r).is_empty()
+        {
+            let items = self.pile_menu(r.loc);
+            if items.len() > 1 {
+                self.menu = Some(Menu { at: CardRef::new(HUMAN, r.loc, 0), items });
+                self.version += 1;
+                return;
+            }
         }
         // A Graveyard or banished pile: show its cards.
         if let Some(r) = r
