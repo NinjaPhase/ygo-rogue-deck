@@ -92,3 +92,7 @@ card deepsea_shark {
 card kaminari_attack {
     materials: [ocubeam, mega_thunderball];
 }
+
+card pragtical {
+    materials: [trakodon, flame_viper];
+}

@@ -137,3 +137,11 @@ card metal_dragon {
 card flower_wolf {
     materials: [silver_fang, darkworld_thorns];
 }
+
+card barox {
+    materials: [frenzied_panda, ryu_kishin];
+}
+
+card rare_fish {
+    materials: [fusionist, enchanting_mermaid];
+}

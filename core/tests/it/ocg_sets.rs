@@ -44,8 +44,8 @@ fn ocg_only_cards_are_told_apart() {
 }
 
 /// What an OCG set adds is Normal Monsters only (Vol.1's cards came
-/// earlier); any other card it lists is left for later, and the set is
-/// marked incomplete.
+/// earlier); its other cards are linked from where cards.db has them, so
+/// every set is complete (Vol.2-5's Fusion Monsters were the last gaps).
 #[test]
 fn ocg_sets_add_only_normal_monsters() {
     let db = CardDb::load(DB_PATH).unwrap();
@@ -56,5 +56,7 @@ fn ocg_sets_add_only_normal_monsters() {
             assert!(c.is_monster() && c.subtypes.contains(&Subtype::Normal), "{code}: {} isn't a Normal Monster", c.name);
         }
     }
-    assert!(db.set("VOL4").unwrap().incomplete);
+    for code in OCG {
+        assert!(!db.set(code).unwrap().incomplete, "{code} is incomplete");
+    }
 }

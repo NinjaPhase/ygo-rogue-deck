@@ -95,3 +95,15 @@ card karbonala_warrior {
 card dragoness_the_wicked_knight {
     materials: [armaill, one_eyed_shield_dragon];
 }
+
+card zombie_warrior {
+    materials: [skull_servant, battle_warrior];
+}
+
+card kamionwizard {
+    materials: [mystical_elf, curtain_of_the_dark_ones];
+}
+
+card mavelus {
+    materials: [tyhone, wings_of_wicked_flame];
+}

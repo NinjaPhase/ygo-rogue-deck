@@ -206,3 +206,7 @@ card roaring_ocean_snake {
 card empress_judge {
     materials: [queens_double, hibikime];
 }
+
+card rose_spectre_of_dunn {
+    materials: [feral_imp, snakeyashi];
+}

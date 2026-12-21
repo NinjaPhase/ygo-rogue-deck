@@ -213,3 +213,29 @@ fn swords_flips_their_monsters_stops_attacks_and_lasts_three_of_their_end_phases
     }
     assert!(d.players[0].graveyard.contains(&SWORDS));
 }
+
+#[test]
+fn the_vol2_to_vol5_fusion_monsters_are_made_from_their_materials() {
+    // Zombie Warrior, Kamionwizard, Mavelus (Vol.2), Barox, Rare Fish
+    // (Vol.3), Pragtical (Vol.4), Rose Spectre of Dunn (Vol.5).
+    const POLYMERIZATION: CardId = 24094653;
+    let db = db();
+    let id = |n: &str| db.find_by_name(n).unwrap();
+    for (fusion, a, b) in [
+        ("Zombie Warrior", "Skull Servant", "Battle Warrior"),
+        ("Kamionwizard", "Mystical Elf", "Curtain of the Dark Ones"),
+        ("Mavelus", "Tyhone", "Wings of Wicked Flame"),
+        ("Barox", "Frenzied Panda", "Ryu-Kishin"),
+        ("Rare Fish", "Fusionist", "Enchanting Mermaid"),
+        ("Pragtical", "Trakodon", "Flame Viper"),
+        ("Rose Spectre of Dunn", "Feral Imp", "Snakeyashi"),
+    ] {
+        let mut d = duel(&[POLYMERIZATION, id(a)]);
+        d.players[0].extra = vec![id(fusion)].into();
+        assert!(options(&d, POLYMERIZATION).is_empty(), "{fusion}: one material is not enough");
+        d.players[0].hand.push(duel_core::pile::Card::from(id(b)));
+        let options = options(&d, POLYMERIZATION);
+        assert_eq!(options.len(), 1, "{fusion}");
+        assert_eq!(options[0].len(), 3, "{fusion}: the Fusion Monster and its 2 materials");
+    }
+}
