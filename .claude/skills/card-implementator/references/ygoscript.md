@@ -1,0 +1,715 @@
+# YGOScript
+
+The language card effects are written in. `.ygo` sources are compiled to
+bytecode and run by the engine's VM; it is the only way an effect runs.
+A card that needs a script and has none is marked `unimplemented` in
+`cards.db` and plays without its effect.
+
+The skill's files go together:
+
+| File | What it is |
+|---|---|
+| `SKILL.md` | The workflow: list a set, script it, compile, test, seed, commit |
+| `references/ygoscript.md` | The language: every field and function, with examples and recipes |
+| `references/card-interpretations.md` | What card text means, and the rulings, as keyed rules (`pick-by-default`) |
+| `references/sources.md` | Where card lists, text, rulings and ygopro scripts come from |
+| `references/testing.md` | Test helpers, and the traps that have broken tests before |
+| `references/seeds.md` | Seed files to try a set in the game |
+| `references/engine-extension.md` | Adding to the language or the engine when a card needs it |
+
+Read `references/card-interpretations.md` before scripting: this file says what the
+language can say, that one says what a card's text means.
+
+**Scripted so far:** all of Series 1 (OCG Vol.1 to Vol.7, Starter Box,
+Premium Pack 1 and 2), Booster 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
+promos), and all 160 effect cards of
+Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
+Bible).
+The sources in `core/scripts/` are the best examples: search them for a
+card like yours.
+
+---
+
+## Contents
+
+1. Where things are, and compiling
+2. A card: its fields
+3. Values: players, zones, cards, filters, numbers
+4. Finding cards
+5. Conditions: `when(...)`, `during(...)` and the rest
+6. Actions (steps of `cost:` and `resolve:`)
+7. Control flow in a resolution
+8. Lasting effects (`continuous:`)
+9. Shared steps: procs and templates
+10. Recipes: common card shapes
+11. What doesn't exist yet
+
+---
+
+## 1. Where things are, and compiling
+
+| Path | What |
+|---|---|
+| `core/scripts/<series>/<set>/<set>.ygo` | The sources, one file per set |
+| `core/scripts/procs.ygo` | `proc`s and `template`s cards share |
+| `core/src/script/` | The compiler: `lexer`, `parser`, `expand` (procs, templates), `compile`, `op` (instruction set), `load` |
+| `core/src/engine/script.rs` | The VM and every action |
+| `core/examples/ygoc.rs` | The compiler command |
+| `assets/data/cards/cards.dat`, `cards.idx` | The compiled output, committed |
+
+```sh
+# Compile everything (also updates cards.db's `unimplemented` column)
+cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards
+# What a set needs: !! needs a script, ok scripted already (where), -- needs nothing
+cargo run -p duel_core --example ygoc -- --check VOL6
+# One card's bytecode, or all of it
+cargo run -p duel_core --example ygoc -- --disasm legendary_sword
+```
+
+`--check` takes a set code, a file of names (one per line), or names and
+ids joined with commas: `--check "Sangan, Polymerization, 24094653"`.
+
+Compile errors give file, line and column, and usually say what was
+expected. A card scripted twice is an error naming the first place
+(`one-script-per-card`). The test
+`ygoscript_vol1::the_compiled_files_are_up_to_date` fails if the
+committed `cards.dat` isn't what the sources compile to: always commit
+`cards.dat`, `cards.idx` and `cards.db` together.
+
+---
+
+## 2. A card: its fields
+
+```
+card fissure {
+    effect {
+        label: "Destroy the 1 face-up monster your opponent controls that has the lowest ATK (your choice, if tied).";
+        resolve: [
+            select(face_up & atk == min(atk, face_up, $opp.monster_zone), 1, $opp.monster_zone, 1),
+            destroy($out.1)
+        ];
+    }
+}
+```
+
+- Every field ends with `;`. Steps in a list are separated by `,` (a
+  trailing comma is allowed). Whitespace and newlines mean nothing.
+- `//` and `/* */` are comments.
+- The card's name is its database name in snake_case: lower case, every
+  run of other characters one `_`, apostrophes dropped ("Harpie's
+  Brother" is `harpies_brother`). Unknown or ambiguous names are errors.
+
+### Card fields
+
+| Field | Meaning |
+|---|---|
+| `effect { ... }` | One effect. A card may have several, in text order. |
+| `summon { label; condition; cost; }` | Its own Special Summon procedure from the hand ("can be Special Summoned by ..."): no chain, summoned properly (rule `summon-procedures`). `cost: [];` if it has none. |
+| `summon_condition: special_only;` | Can't be Normal Summoned or Set; only its own `summon` procedure. |
+| `summon_condition: special_only(by = card);` | Only that card's effect summons it properly (Harpie Lady Sisters `by = elegant_egotist`, a Ritual Monster `by =` its Ritual Spell). |
+| `materials: [a, b];` | A Fusion Monster's Fusion Materials, one card each (repeat a name for 2 copies). |
+| `substitute: fusion_material;` | It may stand in for any 1 Fusion Material (Goddess with the Third Eye). |
+| `lists: { card: action, ... };` | The cards the text names and what it does with them: `lists: { armed_dragon_lv5: special_summon };`. |
+
+### Effect fields
+
+| Field | Meaning |
+|---|---|
+| `label: "...";` | The card text for this effect, word for word (rule `labels-are-psct`). `label: same;` repeats the previous effect's label, for one text the engine needs as two effects (Solemn Judgment). |
+| `condition: [ ... ];` | All must hold. The text before `:`. A `when(...)` or `during(...)` in it makes this a trigger or a timed effect (section 5). None: an ignition effect, or a Spell/Trap's activation. |
+| `cost: [ ... ];` | Paid as it activates: the text between `:` and `;`. |
+| `resolve: [ ... ];` | Done as it resolves: the text after `;`. `target(...)` steps in it are picked as it activates. A Continuous Trap's activation is `resolve: [];`. |
+| `continuous: [ ... ];` | Lasting effects while the card is face-up (section 8). An effect with only `continuous:` is never activated. |
+| `lasts: end_phases(n, who);` | The Spell/Trap stays on the field until `who`'s n-th End Phase, counted from the next turn (Swords of Revealing Light: `end_phases(3, $opp)`). |
+| `optional: true;` | "You can": the player is asked. Needs `prompt:`. Trigger effects only. |
+| `prompt: "...";` | The yes/no question for an optional effect: "Pay 500 LP to place Malevolent Nuzzler on top of your Deck?". |
+| `speed: quick;` | A monster's Quick Effect, or a Quick-Play Spell. `speed: counter;` exists but Counter Traps get it from their type. Traps are Spell Speed 2 already. |
+| `from: hand;` | Activated from the hand (Cocoon of Evolution, Kuriboh). |
+| `from: field;` | A face-up Spell/Trap's own effect, used in your Main Phase, not its activation (Type Zero Magic Crusher). |
+| `limit: once_per_turn;` | "Once per turn:", each copy on its own. |
+| `limit: once_per_turn_by_name;` | "You can only use this effect of X once per turn", all copies. |
+| `limit: once_while_face_up;` | Once, then not again until it leaves the field. |
+
+---
+
+## 3. Values: players, zones, cards, filters, numbers
+
+### Players
+
+`$user` (the effect's player) and `$opp` (their opponent). Players are a
+bit mask: `$user | $opp` is both. There is no `$both`.
+`choose_player()` asks the player to pick one as it resolves (Mooyan
+Curry). `turn_player()` is whose turn it is. `$target.1.controller` is
+the player controlling (or, off the field, owning) those cards.
+
+### Zones
+
+A zone belongs to players: `$user.hand`, `$opp.graveyard`,
+`($user | $opp).monster_zone`. Join zones with `|`:
+`$user.hand | $user.deck`.
+
+| Zone | |
+|---|---|
+| `hand`, `deck`, `extra_deck`, `graveyard`, `banished` | Piles |
+| `monster_zone` | The Main Monster Zones |
+| `spell_trap_zone` | The 5 Spell & Trap Zones |
+| `field_zone` | The Field Zone |
+| `field` | All three of the above: "on the field" (rule `on-the-field`) |
+
+Write a zone of both players as `($user | $opp).monster_zone`, not
+`$user.monster_zone | $opp.monster_zone` (one lookup instead of two).
+
+### Cards
+
+| Value | |
+|---|---|
+| `this` | This card. `this.atk`, `this.equipped` (the monster it equips or is linked to; `this.linked` is the same) |
+| `$target.N` | The cards `target(..., N)` picked |
+| `$out.N` | The cards an action with last argument `N` took |
+| `$event.card` | The card that set off a `when(...)` (the summoned monster, the attacker, the activated card) |
+| `$event.destroys` | The cards the link being answered would destroy, as things stand (Fake Trap) |
+| `a & zones`, `a - b` | `$event.destroys & $user.spell_trap_zone` keeps those in the zone; `$out.1 - $out.2` is `$out.1` without `$out.2` |
+
+Read a property with `.`: `$out.1.atk`, `$target.1.name`,
+`$event.card.atk >= 1000`.
+
+### Filters
+
+A filter is a test on one card, written with tests, properties and
+`&` (and), `|` (or), `!` (not), with parentheses:
+`face_up & (race == WARRIOR | race == BEAST)`.
+
+**Tests:**
+
+| Test | Holds for |
+|---|---|
+| `card` | Any card |
+| `monster`, `spell`, `trap` | That kind (a face-down Magical Hats Spell/Trap is a `monster`) |
+| `face_up`, `face_down` | Its face |
+| `attack_position`, `defense_position` | Its battle position (face-down is Defense) |
+| `effect` | An Effect Monster (`!effect`: not one) |
+| `ritual`, `fusion`, `flip` | A Ritual Monster or Spell; a Fusion Monster; a FLIP monster |
+| `continuous`, `field`, `equip_card` | A Continuous Spell/Trap; a Field Spell; an Equip Spell or any card equipped to a monster |
+| `summonable` | It could be Special Summoned now, by this card (rule `summonable`) |
+| `this_card` | The card whose effect this is (Giant Trunade's `!this_card`) |
+| `other` | Not this card ("other monsters") |
+| `owned` | Owned by the effect's user |
+| `being_attacked`, `attacking` | The current attack's target; the attacker |
+| `attacked` | Attacked this turn |
+| `summoned_this_turn` | Normal or Flip Summoned this turn |
+| `special_summoned_this_turn` | Special Summoned this turn |
+| `can_move_equip` | An Equip Card that could go on another monster now (Tailor of the Fickle) |
+
+**Properties:** `atk`, `def`, `level`, `race` (Type), `attribute`, `name`,
+`equips` (how many cards equip it), `original_atk`, `original_def`,
+`summoned_by` (the card whose effect Special Summoned it). Compare with
+`==`, `!=`, `<`, `<=`, `>`, `>=`.
+
+- `name == harpie_lady` compares with a card name (`==` and `!=` only).
+  `name == $target.1.name` compares with another card's.
+- `race == FIEND`, `attribute == LIGHT`. Types: `AQUA`, `BEAST`,
+  `BEAST_WARRIOR`, `DINOSAUR`, `DRAGON`, `FAIRY`, `FIEND`, `FISH`,
+  `INSECT`, `MACHINE`, `PLANT`, `PYRO`, `REPTILE`, `ROCK`,
+  `SEA_SERPENT`, `SPELLCASTER`, `THUNDER`, `WARRIOR`, `WINGED`
+  (Winged Beast), `ZOMBIE`. Attributes: `DARK`, `EARTH`, `FIRE`, `LIGHT`,
+  `WATER`, `WIND`. A monster with several Types matches each.
+- `turns_equipped(cocoon_of_evolution) >= 2`: how many of its
+  controller's End Phases an Equip Card of that name has been on the
+  monster (-1 with none).
+- `outer` in a filter inside another filter's count is the outer card:
+  `count(name != outer.name & level == outer.level + 1, $user.deck) > 0`
+  (Insect Imitation).
+- A face-down monster has no Type, Attribute, Level or name: add
+  `face_up &` (rule `face-down-has-no-type`).
+
+### Numbers
+
+Integers, negative too (`-200`). `+`, `-`, `*`, `/` (rounds down; by 0
+makes 0). `lp(player)` is a player's LP. Summon kinds for `summoned`:
+`NORMAL`, `FLIP`, `SPECIAL`, `TRIBUTE`, joined with `|`.
+
+### Named arguments
+
+Options are `name = value` after the positional arguments:
+`target(face_up, 1, $opp.monster_zone, 1, select = true)`. Each function
+below lists the ones it takes; any other is a compile error that says
+which it has.
+
+### Slots
+
+`target(..., N)` fills `$target.N`; an action whose last argument is a
+number `N` fills `$out.N`. The two numberings are separate (`$target.1`
+and `$out.1` can be used together). Slots last the whole effect: what
+`cost:` puts in `$out.1`, `resolve:` can read (Catapult Turtle's
+`sum(atk, $out.1)`). A card an action just took off the field still
+answers through `$out` for the rest of that step: its name, tests, ATK
+as it was there, and `original_atk`/`original_def`. Its other stats read
+0 (rule `cards-that-left-still-answer`).
+
+---
+
+## 4. Finding cards
+
+| Function | Gives | Notes |
+|---|---|---|
+| `all(filter, zones)` | Every card there that matches | As it resolves. `all(spell, $target.1)` filters cards already found |
+| `select(filter, n, zones[, out])` | The player picks `n` as it resolves | `up_to = true`: 1 to `n`, Done to stop. `select = true`: shown even with one choice from a Deck. `by = $opp`: the opponent picks, seeing the cards |
+| `target(filter, n, zones, slot)` | Picked as the effect activates, into `$target.slot` | At resolution the engine checks only that it is still the same card (rule `targets-are-cards`): followed if it moved within the field, gone if it left or was turned face-down. Re-check anything else with `all(filter, $target.1)`. `select = true` (only matters from a Deck); `up_to = true` (only on the effect's last `target`). Never inside `if` |
+| `target(cards, slot)` | Target known cards (Trap Hole: `target($event.card, 1)`) | |
+| `random(filter, n, zones)` | `n` at random (the duel's RNG) | White Magical Hat: `discard(random(card, 1, $opp.hand))` |
+| `top_of_deck(players, n)` | The top `n` of their Decks | |
+| `excavate(player, n)` | Their Deck from the top down to the n-th monster | Morphing Jar #2 |
+| `equips_of(card)` | The cards equipped to it | |
+| `equipped_to(cards)` | The monsters those Equip Cards are on | |
+| `destroyed_by_battle(card)` | What it destroyed by battle this turn, still in a GY | Sword Hunter |
+| `targets_of(cards[, where])` | What those cards' chain links target | |
+| `other_targets(cards[, where])` | What a single-target link could target instead; for an Equip Card, the other monsters it could go on | Fairy's Hand Mirror, Tailor of the Fickle |
+| `attack_target()`, `attack_options()` | The monster being attacked; the monsters the attacker could attack now | Shift |
+
+**Counting:**
+
+| Function | Gives |
+|---|---|
+| `count(filter, zones)` | How many match |
+| `count(cards)` | How many cards (Monster Recovery's `count($out.1)`) |
+| `min(prop, filter, zones)`, `max(...)` | The lowest/highest value (Fissure's `min(atk, face_up, $opp.monster_zone)`) |
+| `sum(prop, cards)`, `sum(prop, filter, zones)` | The total. `face_up = true`: a Set monster counts 0 |
+| `free_zones()`, `free_zones(players)` | Empty usable Main Monster Zones |
+| `lp(player)` | LP |
+
+---
+
+## 5. Conditions
+
+`condition: [ ... ]` holds when every item does. Items are a `when(...)`
+(at most one), a `during(...)`, and comparisons.
+
+### Events: `when(...)`
+
+A `when(...)` makes the effect answer an event. On a monster or a face-up
+card it is a trigger; on a Set Trap, it can be activated in the window
+the event opens. `$event.card` is the card the event happened to.
+
+| Event | When |
+|---|---|
+| `summoned(who, kinds)` | A monster of `who`'s was summoned by those kinds (`summoned($opp, NORMAL \| FLIP)`: Trap Hole; on a face-up monster, a trigger: Mysterious Puppeteer) |
+| `summoned(this, kinds)` | This card was summoned so (Senju) |
+| `would_be_summoned(who)` | A summon is about to succeed (Solemn Judgment, Horn of Heaven); only effects with this event are offered then |
+| `flipped(this)` | "FLIP:" |
+| `attacked(this)` | A monster attacked this card; after damage calculation, from the field or GY; `$event.card` the attacker |
+| `battled(this)` | It battled; after damage calculation, before destruction; `$event.card` the other monster |
+| `destroyed_by_battle(this)` | It was destroyed by battle (in the GY) |
+| `battle_damage(this, $opp)` | It inflicted battle damage |
+| `battle_damage($user.monster_zone, $opp)` | Any of your monsters did (a face-up card: Robbin' Goblin) |
+| `attack_declared($opp)` | The opponent declared an attack; `$event.card` the attacker (Mirror Force) |
+| `activated($opp)` | The opponent's chain link was just activated (Anti Raigeki) |
+| `card_activated(who)` | A Spell/Trap Card was activated (Solemn Judgment) |
+| `sent_to_graveyard(this)` | This card went to the GY from anywhere |
+| `sent_to_graveyard(this, from = field)` | ... from the field (Sangan). `from = deck, by = $opp` (Penguin Knight) |
+| `sent_to_graveyard(who[, from = field])` | A card went to `who`'s GY (Michizure) |
+| `destroyed(who, by = who)` | A card of `who`'s was destroyed by an effect of `by`'s (Gust) |
+| `took_damage(who)` | `who` took damage (Numinous Healer) |
+| `set(who)` | `who` Set a monster, or Special Summoned one face-down (Shadow of Eyes) |
+| `drew(who)` | `who` drew (once for cards drawn together). `outside = draw_phase`: not the Draw Phase's own draw (Appropriate) |
+| `drawn(this)` | This card was drawn (Parasite Paracide) |
+| `discarded(this, by = $opp)` | This card was discarded by the opponent's effect (Electric Snake) |
+| `discarded_from_hand(who)` | `who` discarded (Forced Requisition, Magical Thorn); `discarded()` is how many, `reset_discarded()` marks them answered |
+| `returned_to_hand(who, by = who)` | `who`'s cards returned to the hand by `by`'s effect (Major Riot) |
+| `control_changed(this)` | This card changed control (Ameba) |
+| `equipped(this)` | An Equip Card was put on this card; `$event.card` the Equip Card |
+| `equipped(who)` | A monster of theirs was equipped; `$event.card` the monster |
+
+Put any narrowing in the rest of the condition, not in the event:
+`condition: [ when(summoned($opp, NORMAL | FLIP)), $event.card.atk >= 1000 ];`.
+For happenings (damage, GY, destroyed, Set, draw, discard, return),
+`$event.card` is the first card for which the rest of the condition
+holds: `count(monster, $event.card) > 0`.
+
+### Phases: `during(...)`
+
+| Form | Meaning |
+|---|---|
+| `during($user.standby_phase)` | A trigger as `$user`'s Standby Phase starts (also `end_phase`, `battle_phase_end`). `($user \| $opp).standby_phase`: each player's |
+| `during($opp.damage_calculation)` with `speed: quick;` | Usable only in damage calculation of that player's turn (Sanga) |
+| `during(phase($user, standby_phase))` | The same as `$user.standby_phase` |
+
+A Spell with `during($user.standby_phase)` and no `speed:` is activated
+only in that Standby Phase (Curse of Fiend).
+
+### Other conditions
+
+| Condition | Holds |
+|---|---|
+| comparisons | `count(face_up & name == harpie_lady, ($user \| $opp).monster_zone) > 0`, `lp($user) >= 1000` |
+| `takes_battle_damage(player)` | The battle being fought would deal them damage (Kuriboh) |
+| `battle_phase()`, `battle_phase($opp)` | It is the Battle Phase (that player's) |
+| `turn_of($opp)` | It is that player's turn (Ring of Destruction's "During your opponent's turn") |
+| `start_of_main_phase_1()` | Main Phase 1 with nothing done in it yet (Cold Wave) |
+| `marked(card)` | `mark(card)` was done since it was last placed on the field |
+| `this.being_attacked` | This card is the attack's target |
+| `call_coin()`, `toss_coins(n) >= 2` | Coins, as values |
+
+Conditions are checked as the effect activates (an "If ...:" is not
+checked again on resolution: rule
+`if-condition-is-checked-on-activation`). The compiler also refuses to
+offer an effect whose resolution can't do anything (rule
+`requirements`), so don't write a `count(...) > 0` for what
+`destroy(all(...))` or `select(...)` already needs.
+
+---
+
+## 6. Actions
+
+Steps of `cost:` and `resolve:`. Each takes cards (from section 4) and
+most take an optional last `out` slot that keeps what they took.
+
+### Moving cards
+
+| Action | Notes |
+|---|---|
+| `destroy(cards[, out])` | `banish = true`: destroyed and banished ("destroy, and if you do, banish"). Works in the hand and Deck too |
+| `send_to_graveyard(cards[, out])` | Not destroyed |
+| `discard(cards[, out])` | From the hand |
+| `tribute(cards[, out])` | From the Monster Zone |
+| `banish(cards[, out])` | `back = standby($opp, 4)`: back at that player's 4th Standby Phase from now (Dimensionhole, Lightforce Sword) |
+| `return_to_hand(cards[, out])` | From the field |
+| `add_to_hand(cards)` | From a GY or Deck |
+| `to_deck(cards[, out])` | Into the owners' Decks, shuffled. `to = $opp`: into the opponent's Deck (Parasite Paracide) |
+| `to_deck_top(cards)` | On top of the owner's Deck (a Fusion Monster to the Extra Deck) |
+| `draw(player, n[, out])` | |
+| `reveal(cards[, out])` | Shows them |
+| `reorder_deck_top(player, n)` | The player orders the top `n` (Big Eye) |
+| `set_card(cards)` | Sets Spells/Traps from the hand (Dust Tornado) |
+| `borrow(cards)` | The opponent's GY cards to this player's hand till the end of the turn (Graverobber) |
+
+### Summoning
+
+| Action | Notes |
+|---|---|
+| `special_summon(cards)` | Cards already chosen (`$target.1`) |
+| `special_summon(filter, n, zones)` | Picks as it resolves (Elegant Egotist) |
+| `position = ...` | Left out: the player chooses face-up Attack or Defense. `attack`, `defense`, `set` (face-down Defense), `attack_or_set` |
+| `to = owner` | Each to its owner's field |
+| `fusion_summon()` | Polymerization: the engine's Fusion choices |
+| `ritual_summon(monster)` | A Ritual Spell (Black Luster Ritual) |
+| `summon_as_monsters(cards[, out])` | Spells/Traps as face-down 0/0 monsters (Magical Hats), with `shuffle_zones(cards)` |
+
+A summon anywhere in an effect makes it need a free Monster Zone.
+
+### LP
+
+| Action | Notes |
+|---|---|
+| `damage(player, n)` | Damage |
+| `gain_lp(player, n)` | |
+| `lose_lp(player, n)` | Not damage (The Immortal of Thunder) |
+| `pay_lp(player, n)`, `pay_lp(player, half)` | A cost: it can't be activated with less (half rounds down) |
+
+### Stats and positions
+
+| Action | Notes |
+|---|---|
+| `boost(cards, atk, def, until = end_of_turn)` | Worked out for each card (`boost(all(...), atk, 0, ...)` doubles each) |
+| `set_atk(cards, n, until = damage_calculation \| end_of_turn)` | Its ATK becomes `n` |
+| `swap_atk_def(cards, until = end_of_turn)` | Original ATK and DEF switched |
+| `change_position(cards, position = attack \| defense \| set \| other)` | `flip_effects = false`: no FLIP effect |
+| `flip(cards)` | Face-up; FLIP effects start (`flip_effects = false`: they don't) |
+| `keep_position(cards, until = end_of_turn \| end_of_next_turn)` | Its controller can't change it |
+| `cannot_attack_next_turn(cards)` | |
+| `destroy_at(cards, end_phases(n, who))`, `destroy_at(cards, end_of_turn)` | A countdown |
+
+### Equips, links, control
+
+| Action | Notes |
+|---|---|
+| `equip(monster, atk, def)` | An Equip Spell. `original = true`: the numbers become its original ATK/DEF. `control = true`: the monster is yours while it is on it (Snatch Steal). `destroy_when = leaves \| destroyed` |
+| `link(monster)` | A card tied to a monster without equipping it (Call of the Haunted: `link(special_summon($target.1, position = attack), destroy_when = leaves)`) |
+| `equip_monster(cards, this, atk, def)` | Monsters equipped to this as cards (Sword Hunter); `original = true` (Relinquished) |
+| `move_equip(equip, monster)` | Tailor of the Fickle |
+| `take_control(cards, until = end_phase)` | Change of Heart |
+| `give_control(cards)` | To the opponent, for good |
+| `switch_control(a, b)` | Invader of the Throne |
+
+### Negation and chains
+
+| Action | Notes |
+|---|---|
+| `negate_effect(cards[, out])` | The chain links of those cards resolve to nothing |
+| `negate_activation(cards[, out])` | A Spell/Trap Card's activation |
+| `negate_summon(cards[, out])` | The summon fails; the card stays for `destroy($out.1)` |
+| `negate(cards, until = end_of_turn)` | Face-up cards negated for the turn |
+| `retarget(card, cards)`, `redirect_attack(cards)` | Shift, Fairy's Hand Mirror |
+| `destroy_instead(this)` | Fake Trap |
+| `cannot_activate(players, cards)` | Those names can't be activated this turn (Sangan's lock) |
+
+### The turn and battle
+
+| Action | Notes |
+|---|---|
+| `no_battle_damage(player)` | For this battle (Kuriboh) |
+| `end_battle_phase()` | |
+| `second_battle_phase()` | Weather Report |
+| `skip_next(players, draw_phase \| standby_phase \| battle_phase \| turn)` | |
+| `no_spell_traps(players)` | Cold Wave |
+| `no_position_changes(players)` | Their controllers can't change battle positions or Flip Summon during those players' next turn; card effects still can (Mesmeric Control) |
+| `lock_zones(n)` | The player picks n empty Main Monster Zones (Ground Collapse) |
+
+### Choices and chance
+
+| Function | Notes |
+|---|---|
+| `ask("question")` | Yes/no as it resolves; `by = $opp` |
+| `either(a, b, prompt = "...")` | Do A or B (section 7) |
+| `choose_player()` | A player |
+| `declare(race)`, `declare(attribute)`, `declare(card_name)`, `declare("ATK", "DEF")` | The player declares; the card keeps it as `declared()`. `pick = 2, by = $opp`: declare 2, the opponent picks 1 (Earthshaker) |
+| `call_coin()` | True if the call was right |
+| `toss_coins(n)` | How many Heads |
+| `mark(cards)` | Remembered until placed on the field again; `marked(cards)` |
+
+---
+
+## 7. Control flow in a resolution
+
+- **A condition as a step** ends the resolution unless it holds:
+  `destroy($target.1, 1), count(card, $out.1) > 0, damage(...)` ("and if
+  you do"). Not in `cost:`.
+- **`if(condition, [ steps ], [ steps ])`**: one list or the other; the
+  second may be left out. No `target` inside.
+- **`ask("...")`** inside `if`, after checking the yes can finish:
+
+  ```
+  if(count(name == giant_germ, $user.deck) > 0 & count(card, $user.monster_zone) < 5, [
+      if(ask("Special Summon \"Giant Germ\" from your Deck?"), [ ... ])
+  ])
+  ```
+- **`either(a, b, prompt = "...")`**: "do A or B". A is `pay_lp(...)`,
+  `tribute(select(...))` or `discard(select(...))`; if it can be done the
+  player is asked, yes does A; otherwise (or no) B. `by = $opp` lets the
+  opponent choose (Magic Drain).
+
+---
+
+## 8. Lasting effects: `continuous:`
+
+While the card is face-up (and not negated). A filter here is run on each
+face-up monster on the field (both sides unless a player is given). A
+`boost` filter can't read ATK or DEF.
+
+| Effect | Meaning |
+|---|---|
+| `boost(filter, atk, def)` | Field Spells, auras: `boost(race == INSECT \| race == BEAST, 200, 200)`, `boost(attribute == DARK, -400, 0)` |
+| `boost(this, atk, def, per = n)` | For each counted, recounted as stats are read (Shadow Ghoul: `per = count(monster, $user.graveyard)`); a condition counts 1 |
+| `boost(equipped, atk, def, per = n)` | An Equip Spell's; `standby_phases_equipped()` (Germ Infection) |
+| `cannot_attack(who)`, `cannot_attack(filter[, who])`, `cannot_attack(equipped \| linked)` | |
+| `cannot_be_attacked(condition)`, `unaffected_by_spells(condition)` | Deepsea Warrior, The Legendary Fisherman |
+| `cannot_change_position(filter)` | Thousand-Eyes Restrict |
+| `lock_position(race == DRAGON, defense)`, `lock_position(equipped \| linked)` | Dragon Capture Jar, Spellbinding Circle |
+| `direct_attack(this)` | It can attack directly |
+| `piercing(this \| equipped)` | |
+| `attacks(this, n)` | Attacks a turn (Hayabusa Knight) |
+| `attack_cost(this \| who, n)`, `attack_cost(who, deck = n)` | LP (or top Deck cards) to declare an attack |
+| `negate(filter)` | Negates face-up cards (Jinzo's `trap`, Imperial Order's `spell`); never its own card |
+| `cannot_activate(filter)` | They can't be activated (`name == monster_reborn`) |
+| `send_to_graveyard(filter)` | Sends matching monsters to the GY whenever rules are checked (Call of Darkness) |
+| `cannot_set()`, `banish_instead()` | Light of Intervention, Banisher of the Light |
+| `set_spells_first()` | Spell Cards are activated only Set, from their controller's next turn (Anti-Spell Fragrance) |
+| `reveal_hand(who \| turn_player())` | The Eye of Truth |
+| `race_becomes(declared())` | DNA Surgery |
+| `megamorph(equipped)`, `grave_damage(n)`, `halve_attackers()`, `hand_cost(n)`, `unique_names()`, `parasite()`, `toon(toon_world)`, `battle_substitute(equipped_monster)`, `reflect_battle_damage(this)` | One card each: Megamorph, Skull Invitation, Mirror Wall, Chain Energy, Kotodama, Kiseitai, the Toons, Relinquished |
+| `win(condition)` | With `from: hand;`: that player wins when it holds (Exodia) |
+
+---
+
+## 9. Shared steps: procs and templates
+
+In `core/scripts/procs.ygo`. They expand before compiling, so the card
+compiles as if written out.
+
+- `proc name(a, b) [ steps ];` - steps several cards share. A step
+  `equip_only(race == WARRIOR, 300, 300)` becomes the proc's steps. Its
+  slots are the card's. It can't take a built-in function's name.
+  - `equip_only(filter, atk, def)`: "Equip only to <filter>." Equip Spells.
+  - `equip_spell(atk, def)`: an Equip Spell for any face-up monster.
+- `template name(a) effect { ... }` (or `summon { ... }`) - a whole
+  effect. The card writes `effect floater(EARTH) { label: "..."; prompt:
+  "..."; }`; every field it writes replaces the template's. A template
+  has no `label:`.
+  - `floater(attribute)`: "destroyed by battle ... Special Summon 1
+    <attribute> monster with 1500 or less ATK from your Deck".
+  - `legendary_guardian`: the damage-calculation ATK-to-0 effect.
+  - `toon_summon` (a `summon`) and `toon` (the Toon rules).
+
+---
+
+## 10. Recipes: common card shapes
+
+```
+// A Normal Spell: no condition, the card's activation
+card pot_of_greed {
+    effect {
+        label: "Draw 2 cards.";
+        resolve: [ draw($user, 2) ];
+    }
+}
+
+// An Equip Spell (a proc)
+card legendary_sword {
+    effect {
+        label: "Equip only to a Warrior monster. It gains 300 ATK/DEF.";
+        resolve: [ equip_only(race == WARRIOR, 300, 300) ];
+    }
+}
+
+// A FLIP effect with a target
+card magician_of_faith {
+    effect {
+        label: "FLIP: Target 1 Spell in your GY; add that target to your hand.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ target(spell, 1, $user.graveyard, 1), add_to_hand($target.1) ];
+    }
+}
+
+// A Trap answering a summon, re-checking its target on resolution
+card trap_hole {
+    effect {
+        label: "When your opponent Normal or Flip Summons 1 monster with 1000 or more ATK: Target that monster; destroy that target.";
+        condition: [ when(summoned($opp, NORMAL | FLIP)), $event.card.atk >= 1000 ];
+        resolve: [ target($event.card, 1), destroy(all(face_up & atk >= 1000, $target.1)) ];
+    }
+}
+
+// A cost, then an effect that reads what the cost took
+card catapult_turtle {
+    effect {
+        label: "Once per turn: You can Tribute 1 monster; inflict damage to your opponent equal to half the Tributed monster's ATK on the field.";
+        limit: once_per_turn;
+        cost: [ tribute(select(monster, 1, $user.monster_zone), 1) ];
+        resolve: [ damage($opp, sum(atk, $out.1) / 2) ];
+    }
+}
+
+// An optional trigger: "You can" needs a prompt
+card malevolent_nuzzler {
+    effect { label: "The equipped monster gains 700 ATK."; resolve: [ equip_spell(700, 0) ]; }
+    effect {
+        label: "When this card is sent from the field to the Graveyard: You can pay 500 LP; place this card on the top of your Deck.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        optional: true;
+        prompt: "Pay 500 LP to place Malevolent Nuzzler on top of your Deck?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ to_deck_top(this) ];
+    }
+}
+
+// A card that stays, with a lasting effect
+card swords_of_revealing_light {
+    effect {
+        label: "After this card's activation, it remains on the field, but destroy it during the End Phase of your opponent's 3rd turn. When this card is activated: If your opponent controls a face-down monster, flip all monsters they control face-up. While this card is face-up on the field, your opponent's monsters cannot declare an attack.";
+        lasts: end_phases(3, $opp);
+        resolve: [ flip(all(face_down, $opp.monster_zone)) ];
+        continuous: [ cannot_attack($opp) ];
+    }
+}
+
+// A Continuous Trap: its activation, then what it does face-up
+card robbin_goblin {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "Each time a monster you control inflicts Battle Damage to your opponent, your opponent discards 1 random card.";
+        condition: [ when(battle_damage($user.monster_zone, $opp)) ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+// A Counter Trap: two engine effects for one text
+card solemn_judgment {
+    effect {
+        label: "When a monster(s) would be Summoned, OR a Spell/Trap Card is activated: Pay half your LP; negate the Summon or activation, and if you do, destroy that card.";
+        condition: [ when(would_be_summoned($user | $opp)) ];
+        cost: [ pay_lp($user, half) ];
+        resolve: [ negate_summon($event.card, 1), destroy($out.1) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(card_activated($user | $opp)) ];
+        cost: [ pay_lp($user, half) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+// A Quick Effect from the hand
+card kuriboh {
+    effect {
+        label: "During your opponent's turn, at damage calculation: You can discard this card; you take no battle damage from that battle (this is a Quick Effect).";
+        from: hand;
+        speed: quick;
+        condition: [ during($opp.damage_calculation), takes_battle_damage($user) ];
+        cost: [ discard(this) ];
+        resolve: [ no_battle_damage($user) ];
+    }
+}
+
+// A coin toss and a branch, damage from what was destroyed
+card time_wizard {
+    effect {
+        label: "Once per turn: You can toss a coin and call it. If you call it right, destroy all monsters your opponent controls. If you call it wrong, destroy as many monsters you control as possible, and if you do, take damage equal to half the total ATK those destroyed monsters had while face-up on the field.";
+        limit: once_per_turn;
+        resolve: [
+            if(call_coin(),
+                [ destroy(all(monster, $opp.monster_zone)) ],
+                [
+                    destroy(all(monster, $user.monster_zone), 1),
+                    count(card, $out.1) > 0,
+                    damage($user, sum(atk, $out.1, face_up = true) / 2)
+                ])
+        ];
+    }
+}
+
+// A summon procedure (it can still be Normal Summoned)
+card the_fiend_megacyber {
+    summon {
+        label: "If your opponent controls at least 2 more monsters than you do, you can Special Summon this card (from your hand).";
+        condition: [ count(monster, $opp.monster_zone) >= count(monster, $user.monster_zone) + 2 ];
+        cost: [];
+    }
+}
+
+// A Ritual Spell and its Ritual Monster; a Fusion Monster
+card black_luster_ritual {
+    lists: { black_luster_soldier: special_summon };
+    effect { label: "..."; resolve: [ ritual_summon(black_luster_soldier) ]; }
+}
+card black_luster_soldier { summon_condition: special_only(by = black_luster_ritual); }
+card flame_swordsman { materials: [flame_manipulator, masaki_the_legendary_swordsman]; }
+```
+
+Labels above are shortened where marked `...`; a real script has the
+full text.
+
+---
+
+## 11. What doesn't exist yet
+
+If a card needs one of these, or anything else this file doesn't list,
+follow `references/engine-extension.md`: add it to the language, or
+leave the card unimplemented and say why. Never approximate (rule
+`no-shortcuts`).
+
+- Negating a monster effect's activation (only a chain link's effect, a
+  Spell/Trap Card's activation, or a summon).
+- Protection from destruction or targeting; dice; several called coins.
+- An Equip Spell being destroyed when its monster stops matching it.
+- `target(...)` prompt text of its own (the UI says "Choose a target").
+- `during(...)` knows the Standby Phase, End Phase, end of the Battle
+  Phase and damage calculation only.
+- `limit:` has no hard once-per-turn shared by different effects.
+- `ritual_summon` is the plain Ritual Spell (Levels equal or more,
+  Tributes from the hand or field, the monster from the hand). No exact
+  Levels, other Tribute places, or summons from the GY.
+- `fusion_summon()` takes no arguments: no Fusion Spells using the GY,
+  Deck or banishment.
+- `win(...)` is checked for cards in the hand only.
+- `lock_position` takes one Type.
+- `$event.destroys` sees `destroy`s only.
+- Sigils and curses have no duel effects yet.

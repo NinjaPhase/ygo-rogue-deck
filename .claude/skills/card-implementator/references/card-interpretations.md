@@ -1,0 +1,677 @@
+# Card interpretations
+
+The rules for reading a card's text and turning it into a script, and the
+rulings already made for particular cards. Each rule has a key, so code,
+tests and commits can cite it: `` (rule `pick-by-default`) ``.
+
+The skill's files go together:
+
+| File | What it is |
+|---|---|
+| `SKILL.md` | The workflow: list a set, script it, compile, test, seed, commit |
+| `references/ygoscript.md` | The language: every field and function, with examples and recipes |
+| `references/card-interpretations.md` | What card text means, and the rulings, as keyed rules (`pick-by-default`) |
+| `references/sources.md` | Where card lists, text, rulings and ygopro scripts come from |
+| `references/testing.md` | Test helpers, and the traps that have broken tests before |
+| `references/seeds.md` | Seed files to try a set in the game |
+| `references/engine-extension.md` | Adding to the language or the engine when a card needs it |
+
+## Contents
+
+- 1. Working rules
+- 2. Reading the card text
+- 3. The player decides
+- 4. Activation
+- 5. Resolution
+- 6. Triggers and events
+- 7. Summoning
+- 8. Lasting effects
+- 9. Battle
+- 10. Moving cards and ownership
+- 11. Rulings for particular cards
+- 12. Language design
+- 13. Bytecode and files
+
+## How to use this file
+
+**Who made each rule.** Every rule ends with a tag:
+
+- **(user)**: the user's ruling. It is final. Never change or work around
+  it; if a card seems to need something else, ask.
+- **(for review)**: Claude's call. Follow it like any other rule. The user
+  may still change it.
+- **(game rule)**: the official Yu-Gi-Oh! rules, written here because
+  scripts and tests trip on them.
+
+`was D123` is the rule's number in the old decisions log
+(`.claude/ideas/ygoscript/DECISIONS.md`, now replaced by this file).
+
+**Which wins.** For any question about a card:
+
+1. A rule in this file.
+2. The card's current text (PSCT) and its official rulings.
+3. ygopro's Lua script for how the effect behaves when it resolves
+   (`ygopro-is-the-behaviour-reference`).
+4. Still unsure: ask the user. Never guess, and never ship an
+   approximation (`no-shortcuts`).
+
+**Adding a rule.** When a card needs a reading or ruling that isn't here,
+add a rule to the section it belongs to:
+
+```
+- `short-kebab-key` - What to do, in one or two sentences, with the card
+  that needed it and the script that results. (for review)
+```
+
+Keys are lower-case words joined with `-`, and say what the rule is about
+(`face-down-has-no-type`, not `rule-17`). Name the rule in your commit
+message and summary, so the user can review it. A rule that replaces
+another replaces its text: the file holds only rules in force.
+
+---
+
+## 1. Working rules
+
+- `no-shortcuts` - A card is scripted to its full text and rulings, or it
+  isn't done. Never ship an approximation: a check left out, a target not
+  verified, a material rule skipped. Never call one a "known limitation".
+  If a ruling can't be confirmed, ask the user instead of taking the easy
+  reading. A card you can't finish stays `unimplemented`; say so in your
+  summary. (user)
+- `real-cards-only` - Script only real cards. Never invent cards,
+  misprints or randomised cards. Custom sigil Tokens are the only
+  exception. (user)
+- `stats-from-the-database` - ATK, DEF, Level, Type, Attribute, name and
+  text come from `cards.db`. A script holds only the effect. (user, was D4)
+- `labels-are-psct` - An effect's `label:` is the card's current English
+  text (Problem-Solving Card Text), word for word, with `\"` around quoted
+  names. Write "LP", never "Life Points". A card never reprinted with PSCT
+  keeps its database text (Vol.4's Electric Lizard, Steel Scorpion). (user)
+- `one-script-per-card` - A card has one script, whatever sets reprint it.
+  A reprint stays where it was first scripted; scripting it again is a
+  compile error. Run `ygoc --check <SET>` first: it says which are done.
+  (for review, was D90)
+- `scripts-by-series` - One file per set, one folder per series:
+  `core/scripts/<series>/<set>/<set>.ygo` (`series1/vol4/vol4.ygo`,
+  `series2/magic_ruler/magic_ruler.ygo`). A promo set with no short name
+  uses its set code in lower case (`series1/g4/g4.ygo`). (user, was D105)
+- `printed-numbers-kept` - A set's card numbers come from its Yugipedia
+  list (`MR-01`); never make numbers up. A number missing from `set_cards`
+  is a gap in the import: report it, don't invent the card. (for review,
+  was D122)
+- `ygopro-is-the-behaviour-reference` - ygopro's Lua script
+  (`https://raw.githubusercontent.com/Fluorohydride/ygopro-scripts/master/c<id>.lua`)
+  is the reference for how an effect behaves on resolution: what it
+  re-checks, what happens when a target is gone. Its `target` function is
+  activation, `operation` is resolution, `IsRelateToEffect` means "still
+  there". It is not the reference for text, and not always for rulings:
+  where the official ruling differs, the ruling wins (see
+  `flip-with-no-target-does-not-activate`). (for review, was Milestone 5b)
+- `unimplemented-cards-play-without-effects` - `ygoc` marks every card
+  that needs a script (anything but a Normal Monster or a Token; a Fusion
+  Monster needs its `materials:`) and has none as `unimplemented` in
+  `cards.db`. It plays as if it had no effect, and seeds can't hold it.
+  (for review, was D66)
+- `sigils-are-scripts-too` - Sigils and curses have no duel effects until
+  they are written in YGOScript. Their old JSON stays as data. (for
+  review, was D67)
+
+## 2. Reading the card text
+
+PSCT punctuation says where each part of the text goes.
+
+- `colon-is-the-condition` - The text before `:` is the activation
+  condition: it goes in `condition:`. Only what the card prints there goes
+  in it. (user, was D11, D18)
+- `semicolon-is-the-cost` - The text between `:` and `;` is the cost: it
+  goes in `cost:`, paid as the effect is activated. The text after `;`
+  goes in `resolve:`. A card without `;` has no cost (unless
+  `gale-dogra-pays-as-a-cost`). (user, was D13, D17)
+- `steps-follow-the-text` - `cost:` and `resolve:` are ordered lists that
+  follow the card's text, step by step. (user, was D13)
+- `targets-are-cards` - A target, an equip, a link, and anything else that
+  points at a card, points at that card, not at its zone and not at its
+  card code: each card in a duel has its own identity (two Blue-Eyes are
+  two cards). Moving within the field (a control change, a zone shuffle)
+  keeps it; leaving the field, or being turned face-down, makes it a new
+  card to whatever pointed at it. (user)
+- `target-means-target` - "Target" means a `target(...)` step, written
+  where the text says it inside `resolve:`. The engine picks targets as
+  the effect is activated (after the cost) and checks them again as it
+  resolves. Without "target", a pick is a `select(...)`, made as the
+  effect resolves. (user, was D20)
+- `you-can-is-optional` - "You can" on a trigger effect means `optional:
+  true;` and a `prompt:` (the yes/no question the player sees). An
+  ignition effect needs neither: the player chooses it from a menu.
+  (user, was D9, D12)
+- `you-can-mid-resolution` - "You can" in the middle of a resolution
+  ("..., then you can Special Summon") is `if(ask("..."), [ ... ])`. Ask
+  only when the yes can finish: check first, with an outer `if` (Giant
+  Germ). (for review, was D123)
+- `do-a-or-b` - "Pay 2000 LP or destroy this card" is `either(a, b,
+  prompt = "...")`: the player is asked when A can be done, else B
+  happens. (for review, was D211)
+- `if-condition-is-checked-on-activation` - An "If ...:" condition
+  (Elegant Egotist's "If you control a Harpie Lady") is checked as the
+  effect is activated only, not again on resolution. That is what PSCT
+  means, and ygopro does the same. (for review, was D74)
+- `if-there-are-any-is-an-if` - A step the text makes conditional ("if
+  there are any ...") is `if(count(...) > 0, [ ... ])`, so the card can be
+  activated with none (Burning Land with no other Field Spell). A plain
+  `destroy(all(...))` makes the card need something to destroy (Dark
+  Hole). (for review, was D214)
+- `if-it-is-a-spell-is-a-filter` - "Reveal it; if it is a Spell, destroy
+  it" filters the target: `reveal($target.1), destroy(all(spell,
+  $target.1))`. No `if` is needed: a card that doesn't match is left
+  alone. (for review, was D54)
+- `and-if-you-do` - "Destroy it, and if you do, ..." checks that the first
+  step happened before the rest: `destroy($target.1, 1), count(card,
+  $out.1) > 0, ...` (a condition step, `condition-step-ends-resolution`).
+  (for review, was D85, D100)
+- `no-colon-in-old-text` - Old text with no `:` can read like a
+  continuous effect. Decide whether it starts a chain, check ygopro, and
+  add a rule. Electric Lizard and Steel Scorpion are mandatory triggers.
+  (for review, was D69)
+- `damage-is-not-lp-loss` - "Inflict damage" is `damage(...)`; "lose LP"
+  or "your LP becomes" is `lose_lp(...)`. Only damage counts as damage for
+  other cards (Numinous Healer). Mushroom Man #2's 300 is damage. (user,
+  was D113)
+- `face-down-has-no-type` - A face-down monster has no Type, Attribute,
+  Level or name. "All Fiend monsters" means face-up ones: the filter says
+  `face_up & race == FIEND` (Exile of the Wicked). (for review, was D225)
+- `on-the-field` - "On the field" is the Monster Zones, Spell & Trap Zones
+  and Field Zone: `($user | $opp).field`. A face-down Magical Hats
+  Spell/Trap is a monster there, not a Spell/Trap, so "1 Spell/Trap on the
+  field" can't take it. Another Spell/Trap in a Monster Zone is still one.
+  (user, was D209)
+- `played-means-activated` - "Cannot be played" means it can't be
+  activated; it can still be Set. (user, was D218)
+- `listed-cards` - A card the text names goes in `lists:` with what the
+  effect does to it (`lists: { armed_dragon_lv5: special_summon };`),
+  written by hand. (user, was D15, D19)
+- `database-names` - A card's text may name a card by an old name. Use the
+  database's name: Amphibious Bugroth's "Defender of the Sea" is
+  `sentinel_of_the_seas`. Confirm with the passcode in ygopro's Lua (here
+  85448931). (for review, was D226)
+
+## 3. The player decides
+
+- `player-decides` - Every choice on a card is the player's: which card,
+  which target, which position, whether to use a "you can". The engine
+  never picks for them, and never offers a choice that can't finish. Reuse
+  the pick prompts that exist (toggle, Done, confirm) rather than making
+  new flows. (user)
+- `pick-by-default` - Any pick among cards on the field, in a hand or in a
+  GY is shown to the player, even when there is only one choice: a
+  `select` at resolution, an activation's targets. Only a forced pick from
+  a Deck or Extra Deck (the one card there that can be drawn, added or
+  summoned) goes ahead without asking. (user, was D205)
+- `select-flag-for-deck-picks` - Write `select = true` only on a pick from
+  a Deck or Extra Deck the player should still see with one choice
+  (Thunder Dragon, the floaters, Cyber-Stein). Elsewhere it changes
+  nothing (`pick-by-default`). (for review, was D213; replaces D50, D52b,
+  D59a, D120)
+- `equips-and-links-ask` - Every Equip Card and link asks which monster it
+  goes on. A `target` from a Deck that an `equip(...)` or `link(...)`
+  takes must have `select = true`; the compiler refuses it otherwise.
+  (user, was D153; narrowed by D213)
+- `choose-between-copies` - With a card to summon in the hand and another
+  in the Deck, the player chooses which. Never pick one silently. (user,
+  was D16)
+- `summon-position-is-chosen` - `special_summon(...)` without `position =`
+  lets the player choose face-up Attack or Defense. Write `position =`
+  only when the card says so (Monster Reborn doesn't). (user, was D52a)
+- `confirm-ritual-tributes` - Ritual Tributes are always confirmed
+  ("Tribute these cards?"), never automatic. (user, was D104)
+- `offer-only-what-can-finish` - A choice the player can't finish isn't
+  offered: Insect Imitation offers only Tributes with an Insect 1 Level
+  higher in the Deck (`outer`); a negated card's effect isn't offered.
+  (for review, was D163, D184)
+- `opponent-picks-are-shown` - The opponent's picks (`select(..., by =
+  $opp)`) are made as the effect resolves, always shown, and show them the
+  cards they pick from (Painful Choice's 5 from the Deck). (for review,
+  was D167)
+
+## 4. Activation
+
+- `no-condition-is-ignition` - An effect with no `condition:` and no
+  `speed:` is a monster's ignition effect, or a Spell/Trap card's
+  activation. A Trap's activation is Spell Speed 2. (user, was D21, D43)
+- `spell-speeds` - `speed:` is written only where the card type doesn't
+  give it: `speed: quick;` for a monster's Quick Effect or a Quick-Play
+  Spell. Counter Traps are Spell Speed 3: once a chain's last link is a
+  Counter Trap, only a Counter Trap can answer it. (user, was D26, D95)
+- `requirements` - The compiler works out what a resolution needs to do
+  anything, and the effect isn't offered without it. It covers exactly:
+  the cards of `destroy(...)`, `send_to_graveyard(...)`, `discard(...)`
+  and `tribute(...)`; every `select(...)`; `special_summon(filter, n,
+  zones)`; `change_position(all(...))` when no condition step comes before
+  it (Windstorm of Etaqua); and a free Monster Zone for any summon or
+  control change. Only when the cards are known before the effect is used
+  (no slot, no `declared()`). Don't write `count(...) > 0` for those; write
+  one for anything else the card needs. (user, was D18)
+- `no-requirement-from-the-unknown` - A filter that reads a slot or
+  `declared()` is known only as the effect resolves: the compiler makes no
+  requirement from it (Earthshaker). (for review, was D215)
+- `summons-need-a-free-zone` - An effect that Special Summons or takes
+  control, anywhere in it (inside `equip(...)` or `link(...)` too), can't
+  be activated without a free Monster Zone (Snatch Steal, Premature
+  Burial, Call of the Haunted, Change of Heart). (user, was D52, D152)
+- `a-cost-can-free-the-zone` - A cost that surely empties one of your
+  Monster Zones counts as the free zone: only a fixed card
+  (`tribute(this.equipped)`, Magical Labyrinth), not a pick. (for review,
+  was D154)
+- `spells-never-target-themselves` - A Spell or Trap never targets itself
+  (De-Spell can't pick De-Spell). A monster may (Man-Eater Bug destroys
+  itself). (for review, was D54, D57)
+- `cost-picks-at-activation` - A `select` in `cost:` is picked as the
+  effect is activated, before the targets, and paid as the link goes on
+  the chain. It can't pick the Spell being activated, and a card a cost
+  takes can't then be targeted (Blast Juggler can't target itself).
+  (for review, was D80)
+- `cost-results-reach-resolution` - What a cost took is in `$out.N` for
+  `resolve:` (Catapult Turtle's `sum(atk, $out.1) / 2`), with its ATK as
+  it was. A Tributed Set monster counts its ATK; `face_up = true` counts
+  face-up ATK only. (for review, was D107)
+- `flip-with-no-target-does-not-activate` - A FLIP effect with no valid
+  target doesn't activate (Magician of Faith with no Spell in the GY). This
+  is the official ruling; ygopro activates it to do nothing. (for review,
+  was Milestone 5b)
+- `traps-wait-a-turn` - A Trap is activated from the Spell & Trap Zone,
+  face-down, from the turn after it was Set. (game rule)
+- `phase-only-spells` - A Spell with `during($user.standby_phase)` can only
+  be activated (from the hand, or Set) in that Standby Phase (Curse of
+  Fiend). (for review, was D166)
+- `negated-effects-are-not-offered` - A negated card's effects on the
+  field aren't offered. (for review, was D163)
+- `once-per-turn` - "Once per turn:" is `limit: once_per_turn;`, each copy
+  on its own (reset when it leaves the field). "You can only use this
+  effect of X once per turn" and "You can only activate 1 \"X\" per turn"
+  are `limit: once_per_turn_by_name;`, shared by all copies of that
+  player's, counted as it is activated (Sangan, Ring of Destruction).
+  (for review, was D92, D101)
+- `once-while-face-up` - `limit: once_while_face_up;`: used once, not again
+  until it leaves the field. It holds for triggers too. (for review, was
+  D81, D157)
+- `effects-from-the-hand` - `from: hand;` is an effect activated from the
+  hand (Cocoon of Evolution); the card stays there until it resolves. With
+  `speed: quick;` it is a Quick Effect from the hand, offered in windows
+  like a Set Trap, needing no Spell & Trap Zone (Kuriboh). (for review,
+  was D71, D108)
+- `effects-on-the-field` - `from: field;` is a face-up Spell/Trap's own
+  effect used where it is, in your Main Phase (Type Zero Magic Crusher),
+  not its activation. (for review, was D149)
+- `continuous-trap-activation` - A Continuous Spell/Trap whose face-up
+  part is only lasting effects is one effect with only `continuous:` (it
+  is activated and stays: Royal Decree, Call of Darkness, Anti-Spell
+  Fragrance). One whose face-up part is a trigger or an effect to use is
+  two effects: its activation (`label: "Activate this card."; resolve:
+  [];`), then that effect (Robbin' Goblin). Keep that placeholder: the
+  compiler can't tell it apart from a Trap whose first effect is its
+  activation (Appropriate). (for review, was D112, Milestone 24)
+- `summon-procedures` - A card's own Special Summon ("can be Special
+  Summoned by ...") is a `summon { label; cost; }` field: from the hand in
+  its owner's Main Phase, the cost paid and the card summoned at once,
+  properly, with no chain. It may have a `condition:` that holds now (The
+  Fiend Megacyber), not an event. (for review, was D88, D133)
+
+## 5. Resolution
+
+- `rechecks-on-resolution` - The engine's own check of a target at
+  resolution is only that it is still the same card
+  (`targets-are-cards`): followed if it moved within the field, lost if
+  it left or was turned face-down.
+  Anything else (still face-up, ATK still 1000 or more) the script must
+  re-check by filtering the target again: Trap Hole's
+  `destroy(all(face_up & atk >= 1000, $target.1))`. Compare each card
+  with its ygopro script for what it re-checks. (for review, was D75)
+- `condition-step-ends-resolution` - A comparison as a `resolve:` step
+  (`count(monster, $target.1 | $target.2) == 3`) ends the resolution there
+  unless it holds: Two-Pronged Attack destroys nothing unless all 3 targets
+  are still there. Not allowed in `cost:`. Inside an `if` branch it still
+  ends the whole resolution. (for review, was D75, D99)
+- `if-branches` - `if(condition, [yes], [no])` runs one list or the other;
+  the second may be left out. No `target` inside a branch (targets are
+  picked on activation, before the branch is known). (for review, was D99)
+- `slots` - `target(..., N)` fills `$target.N`; an action whose last
+  argument is `N` fills `$out.N`. The two numberings are separate, and
+  both last for the whole effect, `cost:` to `resolve:`. (user, was D22,
+  D24, D25)
+- `cards-that-left-still-answer` - For the rest of the step, a card an
+  action just took from the field still answers through `$out` for its
+  name, tests, ATK as it was there (0 if it was Set), and printed
+  `original_atk`/`original_def`: Nobleman of Crossout's `count(flip,
+  $out.1) > 0`, Ring of Destruction's `sum(original_atk, $out.1)`. Other
+  stats of a card that left (DEF, Level) read 0: add what a card needs to
+  `Op::Sum`/`vm_prop` in `engine/script.rs`. (for review, was D100, D140)
+- `slots-follow-their-cards` - A step that takes cards out of a hand,
+  Deck, GY or banished pile moves the slots pointing further along it, so
+  `$out.2` still names its card. (for review, was D168)
+- `arithmetic` - `/` rounds down; dividing by 0 makes 0. (for review, was
+  D100)
+- `boost-per-card` - A `boost` step's numbers are worked out for each card
+  (Limiter Removal doubles each Machine by its own ATK). (for review, was
+  D138)
+
+## 6. Triggers and events
+
+- `summon-triggers` - `when(summoned(who, kinds))` answers a summon by
+  those players (`$user`, `$opp`, `$user | $opp`) of those kinds. On a Set
+  Trap it is answered in the summon's window (Trap Hole); on a face-up
+  monster it is a trigger, the summoned monster's own included
+  (Mysterious Puppeteer). `$event.card` is the summoned monster. (for
+  review, was D48, D142, D228)
+- `own-summon-triggers` - `when(summoned(this, kinds))`: this card's own
+  summon (Senju, "If this card is Normal Summoned"). (for review, was D128)
+- `flip-effects` - "FLIP:" is `when(flipped(this))`. (for review, was D56)
+- `attacked-triggers` - `when(attacked(this))` triggers after damage
+  calculation, from the field or the GY, while the attacker (`$event.card`)
+  is still on the field. (for review, was D69)
+- `battle-damage-triggers` - `when(battle_damage(this, $opp))`: this card
+  inflicted battle damage, after damage calculation; mandatory unless
+  `optional: true`. `battle_damage($user.monster_zone, $opp)` is for any of
+  your monsters, on a face-up card (Robbin' Goblin). (for review, was D78,
+  D112)
+- `sent-to-the-gy` - `when(sent_to_graveyard(this))` is from anywhere
+  (hand, Deck, field). `from = field` is from the field only, face-up or
+  Set, by any means (Sangan); it triggers once the chain or summon under
+  way is done. A Spell/Trap leaving the field counts as sent from the
+  field. (for review, was D91, D106, Milestone 25)
+- `battled` - `when(battled(this))`: after damage calculation, before the
+  battle's destruction; `$event.card` is the other monster (D.D. Warrior
+  banishes both). (for review, was D109)
+- `destroyed-by-battle` - `when(destroyed_by_battle(this))` triggers in
+  the GY (The Unhappy Maiden). `destroyed_by_battle(this)` as a value is
+  what this monster destroyed by battle this turn, still in a GY (Sword
+  Hunter). (for review, was D110, D173)
+- `attack-declared` - `when(attack_declared($opp))` answers an attack
+  declaration (Mirror Force); `$event.card` is the attacker. (for review,
+  was D111)
+- `phase-triggers` - `during($user.standby_phase)` (or `end_phase`,
+  `battle_phase_end`) without `speed: quick` is a trigger as that phase
+  starts; Spells and Traps on the field get them too. `($user |
+  $opp).standby_phase` is each player's. "At the end of the Battle Phase"
+  triggers as the Battle Phase is left. (for review, was D81, D134, D172,
+  D210)
+- `answering-an-activation` - `when(activated($opp))` answers the link
+  just activated (Anti Raigeki), `when(card_activated(who))` a Spell/Trap
+  Card's activation (Solemn Judgment), `when(would_be_summoned(who))` a
+  summon before it succeeds. A summon by an effect's resolution (Monster
+  Reborn, Polymerization) is part of that effect and can't be negated.
+  (for review, was D85, D96, D97)
+- `when-x-happens` - A Set Trap's "When X happens" (damage taken, a card
+  sent to the GY, destroyed, a monster Set, a draw, a discard, a return to
+  the hand) is answered in a window of its own once the chain is done,
+  each player in turn. `$event.card` is the first card it happened to for
+  which the `condition:` holds: filter there, not in the event (Michizure's
+  `count(monster, $event.card) > 0`). (for review, was D155)
+- `destroyed-by-an-effect` - A card is destroyed "by an effect" when an
+  effect resolving destroys it; its player is whose effect it was (Gust:
+  `by = $opp`). Battle is no effect. A card destroyed because its monster
+  was (Spellbinding Circle) counts as destroyed by that effect. (for
+  review, was D156)
+- `draws-together-count-once` - "Each time you draw" is once for cards
+  drawn together (Solemn Wishes: Pot of Greed gives 500, not 1000). A draw
+  is "outside the Draw Phase" unless it is the Draw Phase's own draw.
+  (for review, was D158, D169)
+- `set-includes-face-down-summons` - "A monster is Set" includes a
+  face-down Special Summon, not a monster turned face-down on the field
+  (Shadow of Eyes). (for review, was D159)
+- `every-discard-counts` - "Discard" triggers answer every discard from
+  the hand: effects, costs, the End Phase hand limit (Magical Thorn,
+  Forced Requisition). (for review, was D196, D224)
+
+## 7. Summoning
+
+- `special-summon-forms` - `special_summon(cards)` summons cards already
+  chosen (Monster Reborn's target). `special_summon(filter, count, zones)`
+  picks as it resolves (Elegant Egotist). (for review, was D14, D52, D74)
+- `summonable` - The `summonable` test: it could be Special Summoned now,
+  by this card (not a Fusion Monster never properly summoned; a monster
+  only a certain card may summon, when that card asks). (for review, was
+  D53, D154)
+- `special-only-summons` - `summon_condition: special_only(by = card);` can't
+  be Normal Summoned or Set; that card's effect summons it properly, and
+  only then can Monster Reborn bring it back. Without `by`, only its own
+  `summon` procedure. Ritual Monsters with no effect have it, `by` their
+  Ritual Spell. (for review, was D73, D88, D135)
+- `fusion-summons` - `fusion_summon()` (Polymerization) uses the engine's
+  Fusion choices. A Fusion Monster names its materials, one card each:
+  `materials: [a, b];`. Without them it can't be Fusion Summoned. (for
+  review, was D60, D65)
+- `fusion-substitutes` - `substitute: fusion_material;` lets a card stand
+  in for any 1 Fusion Material, from the hand or field; never for both of
+  a 2-material Fusion. The player picks it among the offered sets.
+  (for review, was D221)
+- `extra-deck-without-fusion` - A Fusion Monster Special Summoned from the
+  Extra Deck by anything but a Fusion Summon (Cyber-Stein) isn't properly
+  summoned: it can't be revived from the GY later. (for review, was D222)
+- `ritual-summons` - `ritual_summon(monster)`: activatable while that
+  monster is in the hand, monsters in the hand or on the field (not Tokens)
+  can make its Level, and a Monster Zone is free (not even when a field
+  Tribute would free one: the user's call). Tributes are one pick as it
+  resolves, offering only monsters that still leave a finishing set (the
+  Levels make the Level or more, none more than needed); then the
+  confirm, then the position. (user and for review, was D104)
+- `summoned-by` - `summoned_by` is the card whose effect Special Summoned
+  the monster, kept while it stays on the field (`summoned_by ==
+  monster_reborn`; 0 for anything else). (for review, was D216)
+- `toon-rules` - A Toon is a summon procedure needing a face-up Toon World
+  in its controller's Spell & Trap Zones, plus `toon(toon_world)`. It may
+  attack directly unless the opponent has a face-up Toon; then only Toons.
+  It is destroyed only when a face-up Toon World on the field is
+  destroyed, not when Toon World leaves otherwise. (for review, was D190,
+  D191)
+
+## 8. Lasting effects
+
+- `lasting-cards` - `lasts: end_phases(3, $opp);` keeps a Spell on the
+  field till that player's 3rd End Phase; `continuous: [ ... ]` holds its
+  effects while it is face-up (Swords of Revealing Light). End Phases are
+  counted from the turn after. (for review, was D55, D70)
+- `continuous-filters` - A `continuous:` filter is run on each face-up
+  monster on the field: `boost(race == A | race == B, atk, def)`,
+  `cannot_attack(level >= 4)`. A `boost` filter can't read ATK or DEF (it
+  would read itself). (for review, was D61, D93, D126)
+- `negation` - A negated card is negated everywhere at once: its lasting
+  effects stop, its triggers don't start, its effects on the field can't
+  be activated, and a Spell/Trap that resolves negated does nothing. A
+  Spell in the hand under Imperial Order can still be activated; it
+  resolves negated. A negating card is never negated by its own rule (Royal
+  Decree needs no `!this_card`); two Royal Decrees negate each other. (for
+  review, was D162, D219)
+- `equips-and-links` - An Equip Card and a link both tie a card to a
+  monster (`equipped_to`). `equip`/`link` take `control = true` (Snatch
+  Steal), `destroy_when = leaves` (Call of the Haunted) or `destroy_when =
+  destroyed` (Premature Burial). A monster's destruction destroys the
+  Spells/Traps linked to it. `equipped` and `linked` mean the same in
+  `continuous:`. (for review, was D136, D137)
+- `face-down-is-a-new-card` - A monster turned face-down is a new card to
+  whatever was tied to it. Its Equip Cards let go first, then are
+  destroyed: Snatch Steal's monster goes back to its owner, Premature
+  Burial's stays. A linked card stays on the field linked to nothing (Call
+  of the Haunted leaving later doesn't destroy the monster). (user, was
+  D151)
+- `rule-sends-to-the-gy` - `send_to_graveyard(filter)` in `continuous:`
+  sends the monsters it holds for to the GY whenever the rules are checked,
+  while the card is face-up and not negated. Sent, not destroyed. (for
+  review, was D217)
+- `cold-wave` - Cold Wave stops both players activating or Setting
+  Spell/Trap Cards until the user's next turn; effects of face-up ones
+  still work. (for review, was D165)
+- `revealed-hands` - A hand kept revealed is a lasting effect the UI
+  shows. (for review, was D170)
+- `types-changed-on-the-field-only` - DNA Surgery's Type applies to
+  face-up monsters on the field only. (for review, was D177)
+- `unaffected-by-spells` - "Unaffected by Spells" hides the monster from a
+  Spell's targets, picks and "all", and drops Equip and Field Spells'
+  changes to it. A Trap's or monster's effect still sees it. (for review,
+  was D178)
+
+## 9. Battle
+
+- `damage-calculation-effects` - `during($opp.damage_calculation)` with
+  `speed: quick;` is usable only in damage calculation, and in damage
+  calculation only such effects are (Sanga). `set_atk(cards, n, until =
+  damage_calculation)` lasts for it. (for review, was D81, D82)
+- `kuriboh-is-offered-only-when-it-matters` - `takes_battle_damage(p)`: the
+  battle being fought would deal that player damage, as things stand.
+  (for review, was D108)
+- `attack-costs` - `attack_cost(this, n)` pays `n` LP as it declares an
+  attack; it can't attack without it (Dark Elf). (for review, was D114,
+  D127, D145)
+- `ending-the-battle-phase` - `end_battle_phase()`: no more attacks that
+  turn, on to Main Phase 2 once the chain is done. (for review, was D110)
+
+## 10. Moving cards and ownership
+
+- `cards-go-to-their-owner` - A card leaving the field goes to its owner's
+  GY, hand, Deck or banishment, whoever controls it. (for review, was D84,
+  Milestone 25)
+- `take-control-until-end-phase` - `take_control(cards, until =
+  end_phase)` moves the monster to your free zone (none: nothing happens)
+  with its equips; it goes back in this turn's End Phase (no zone: to its
+  owner's GY). (for review, was D84)
+- `cards-in-the-other-players-deck` - A card in another player's Deck or
+  hand keeps its owner (Parasite Paracide, Graverobber's Spell). (for
+  review, was D195)
+- `monsters-as-equip-cards` - A monster equipped as a card goes to the
+  equipping monster's controller's Spell & Trap Zone (none: its owner's
+  GY), keeps its owner, and is an Equip Card. (for review, was D174)
+- `deck-placement` - `to_deck_top` puts a card on its owner's Deck (an
+  Extra Deck monster goes back there); `to_deck` shuffles it in. (for
+  review, was D119, D132)
+- `monsters-cant-equip-from-the-hand-without-a-place` - A monster equipping
+  from the hand that can't (its monster gone, face-down or no longer
+  yours, or no zone) goes to the GY. (for review, was D76)
+
+## 11. Rulings for particular cards
+
+Alphabetical.
+
+- `amphibious-bugroth` - See `database-names`.
+- `anti-spell-fragrance` - `continuous: [ set_spells_first() ]`. While it is
+  face-up, a Spell Card (either player's) is activated only Set, and only
+  once a turn of its controller's has begun since it was Set ("until their
+  next turn after Setting them"). Then it is free, in either player's
+  turn: a Quick-Play Spell Set in your turn can't answer in your
+  opponent's next turn, but can from your next turn on. This holds for a
+  Spell Set before it came face-up. Never from the hand. ygopro frees a
+  Quick-Play the turn after it was Set, and limits only
+  Spells Set while it is face-up; the text wins. (user)
+- `mesmeric-control` - `no_position_changes($opp)`: a lock on the player
+  for their next turn only (not the rest of this one, if it is theirs),
+  not on the monsters there when it was activated, so monsters that
+  arrive later are covered. It stops their controller changing positions
+  and Flip Summoning (as `relinquished-and-thousand-eyes-restrict`); card
+  effects still change them. (for review)
+- `ring-of-destruction` - Its current text, not the 2000 printing (user).
+  "During your opponent's turn" is `turn_of($opp)`. The target's ATK
+  against their LP is checked on activation only (as ygopro and the OCG
+  ruling): on resolution it needs only to be still there and face-up. The
+  damage is the destroyed monster's printed ATK (`sum(original_atk,
+  $out.1)`), to you, then the same to the opponent; if the first ends the
+  duel, the second isn't dealt. `limit: once_per_turn_by_name` is per
+  player. A target taken over by Enemy Controller before resolution is
+  still destroyed (`targets-are-cards`). (for review)
+- `shield-and-sword` - Swaps original ATK and DEF till the turn ends;
+  changes on top apply to the swapped values. (for review, was D118)
+- `shift-and-fairys-hand-mirror` - They target at activation, from the
+  appropriate targets only, and re-check on resolution: Shift's new
+  monster must be one the attacker could attack now; a retarget must be
+  one the effect could target now. Shift answers Spell/Trap activations
+  and attacks, not monster effects. The attack goes on with no replay.
+  (for review, was D185, D186, D202)
+- `solemn-wishes` - See `draws-together-count-once`.
+- `tailor-of-the-fickle` - The new monster must be one the Equip Card
+  could be equipped to now (its own target). A monster that is an Equip
+  Card can't be moved. Moving an equip moves its tie (Snatch Steal gives
+  its monster back and takes the new one). To confirm with the user.
+  (for review, was D187, D201)
+- `the-immortal-of-thunder` - Loses 5000 LP (`lose_lp`) only once its FLIP
+  effect has resolved (`mark`). (for review, was D113, D117)
+- `windstorm-of-etaqua` - Every face-up monster the opponent controls goes
+  to the other position (`change_position(all(face_up, $opp.monster_zone),
+  position = other)`); Set monsters are left alone. It isn't offered with
+  none (`requirements`, which now covers a `change_position(all(...))`
+  that nothing needs to happen before). (for review)
+- `weather-report` - The second Battle Phase comes right after the first.
+  (for review, was D194)
+- `declarations` - `declare(...)` is its own prompt: Types and Attributes
+  as an icon grid, a card's options as buttons, a card name through the
+  card search. The card keeps what was declared (`declared()`). (for
+  review, was D176, D198)
+- `coins` - `call_coin()` asks Heads or Tails as it resolves and is true if
+  right; `toss_coins(n)` is the number of Heads. (for review, was D98,
+  D116)
+
+## 12. Language design
+
+For anyone adding syntax (see `references/engine-extension.md`).
+
+- `structure-over-prose` - Blocks of `field: value;`, steps separated by
+  `,`. Braces, `;` and `,` delimit everything; whitespace and newlines
+  mean nothing. (user, was D1, D2, D7)
+- `not-lua` - No general-purpose language: YGOScript stays a card
+  language, compiled. (user, was D5, D27)
+- `design-for-a-good-engine` - Design the syntax for a good Yu-Gi-Oh
+  engine, not today's structs: the engine can change. (user, was D4)
+- `card-names` - Cards are snake_case names (`armed_dragon_lv5`): lower
+  case, each run of other characters one `_`, apostrophes dropped. The
+  compiler looks them up in `cards.db`; unknown or ambiguous is an error.
+  (user, was D6, D28)
+- `name-it-for-what-it-does` - Name an effect or function for what the
+  card does, not the concept (`level_up` was wrong for Armed Dragon LV3's
+  Standby trigger). (user, was D8)
+- `labels-are-text` - `label:` is free text, not an identifier. (user, was
+  D10)
+- `zones-belong-to-players` - `$user.graveyard`, `$opp.hand`. Players are a
+  bit mask: `$user | $opp` is both, and there is no `$both`. Write a zone
+  of both as `($user | $opp).monster_zone`. (user, was D3, D51)
+- `and-or-not` - In filters and zones, `&` is and, `|` is or, `!` is not.
+  (user, was D23)
+- `constants-are-upper-case` - `race == WARRIOR`, `attribute == LIGHT`,
+  summon kinds `NORMAL | FLIP | SPECIAL`. A monster with several Types
+  matches each. (for review, was D47)
+- `named-arguments` - Options are `name = value` after the positional
+  arguments: `target(..., 1, select = true)`. (user, was D50)
+- `one-instruction-per-action` - Each action is its own function and
+  opcode (`destroy`, `send_to_graveyard`, `discard`, `tribute`, `banish`),
+  each with its own event and animation; not one general `move`. (user,
+  was D31, D58, D68, D79)
+- `procs-and-templates` - `proc name(params) [ steps ];` for steps cards
+  share, `template name(params) effect { ... }` for whole effects, both in
+  `core/scripts/procs.ygo`. A template has no label. `label: same;` reuses
+  the previous effect's label. They expand before compiling, so the
+  bytecode is the same. (for review, was D206, D207, D208)
+- `count-compiles-to-exists` - `count(f, z) > 0` (and `>= 1`, `!= 0`, `==
+  0`, `< 1`) compiles to `exists`, which stops at the first match. (for
+  review, was D212)
+- `phases-belong-to-players` - `during($user.standby_phase)` is
+  `during(phase($user, standby_phase))`. (for review, was D210)
+
+## 13. Bytecode and files
+
+- `everything-is-bytecode` - The whole card compiles to bytecode, header
+  fields (label, speed, optional) included; strings are inline,
+  length-prefixed UTF-8. (user, was D29, D33)
+- `card-files` - `cards.dat` (entries, each starting with its length, and
+  a source map in the header, shipped in release) and `cards.idx` (a
+  sorted index, binary-searchable, keyed by card code; `.idx` headers say
+  what their keys are). Sigils compile to `sigils.dat`/`sigils.idx`.
+  (user, was D30, D32, D34, D36, D38)
+- `file-version` - The files carry the game's version as 3 bytes; the game
+  loads only its own version. Recompile after a version bump. (user, was
+  D35)
+- `the-compiler-ships` - The compiler is in the game (Pure Chaos compiles
+  generated sigils on the spot); the build uses the same one. (user, was
+  D37)
+- `smart-shorts` - Opcodes and small operands are smart shorts: one byte
+  under 128, else two. Card codes are fixed `u32`. Code addresses are fixed
+  `u16`. (user, was D39, D41, D49)
+- `rogue-opcodes` - Opcodes `0x4000..=0x7FFF` are kept for Rogue Mode;
+  this build refuses them. A `rogue` feature flag comes later. (user, was
+  D40, D42)
+- `the-vm-runs-every-effect` - The old JSON effect engine is gone: every
+  effect is a script run by the VM, and each VM action is the engine's own
+  code. (user, was D64)

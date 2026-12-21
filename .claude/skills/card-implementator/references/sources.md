@@ -1,0 +1,45 @@
+# Sources: card lists, text, rulings
+
+Yugipedia (`yugipedia.com`) is the reference for set lists, rulings and
+PSCT, but **its pages refuse automated fetches (HTTP 403)**. Don't retry
+them. Its MediaWiki API does answer, slowly and politely, through
+`tools/cards/yugipedia.py` (one request every 1.5 s, its own User-Agent);
+use that, never the pages. Otherwise use these:
+
+| Need | Source |
+|---|---|
+| A set's card list, numbers, rarities | `assets/data/cards/cards.db`: `set_cards` joined with `cards` (below) |
+| Stats, Type, Attribute, old card text | `cards.db` `cards` table |
+| Current English text (PSCT) | `https://db.ygoprodeck.com/api/v7/cardinfo.php?name=A|B|C`, its `desc` field (one request takes several names, joined with `|`) |
+| How an effect behaves (re-checks on resolution, what happens if a target is gone, activation with no target) | ygopro's Lua script: `https://raw.githubusercontent.com/Fluorohydride/ygopro-scripts/master/c<id>.lua` (`<id>` is the card's `cards.db` id). `target` is activation, `operation` is resolution, `IsRelateToEffect` means "still there" |
+| Rulings you're unsure of | Ask the user, or say in your summary that you guessed |
+
+ygopro is a reference for behaviour, not text, and not always the ruling:
+its FLIP monsters activate with no target (Magician of Faith with no Spell
+in the GY); ours don't, as the official ruling says.
+
+A card number missing from `set_cards` (Vol.4 has no `VOL4-030`) is a gap
+in the data import. Report it; don't make the card up.
+
+**A set `cards.db` doesn't have** (`ygoc --check <CODE>` finds no cards):
+add it to `tools/cards/ocg_sets.json` (`code`, its Yugipedia name, the
+Japanese release date, in date order) and run
+`python tools/cards/import_ocg.py --code <CODE>`. It reads the set's
+"Set Card Lists:<name> (OCG-JP)" page through the API and adds the `sets`
+row and its `set_cards` (numbered `<CODE>-001` on), linking cards
+already in `cards.db`. Premium Pack and Premium Pack 2 (`PP1`, `PP2`) were
+added this way; mind codes already taken (the TCG's `PP01`).
+
+## Querying `cards.db`
+
+For a set's full rows (text, stats):
+
+```sh
+python -c "
+import sqlite3; c = sqlite3.connect('assets/data/cards/cards.db')
+for r in c.execute('''select s.number, c.id, c.name, c.kind, c.subtypes, c.race,
+        c.level, c.atk, c.def, c.unimplemented, c.text
+    from set_cards s join cards c on c.id = s.card_id
+    where s.set_code = 'VOL4' order by s.number'''):
+    print(r)"
+```
