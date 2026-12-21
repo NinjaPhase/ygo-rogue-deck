@@ -134,6 +134,10 @@ ops! {
     /// while this card is face-up (`rule::*`): `negate(trap)` (Jinzo),
     /// `cannot_activate(trap)`.
     Rule = 0x1E, "rule", [Smart, Addr];
+    /// `substitute: fusion_material;`: the card can stand in for any 1
+    /// Fusion Material of a Fusion Summon, the others being the correct
+    /// ones (Goddess with the Third Eye, Mystical Sheep #1).
+    Substitute = 0x1F, "substitute", [];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.
@@ -499,6 +503,9 @@ pub mod rule {
     /// `cannot_activate(<filter>)`: cards it holds for, and their effects,
     /// can't be activated (Jinzo's Traps).
     pub const NO_ACTIVATION: u16 = 2;
+    /// `send_to_graveyard(<filter>)`: monsters it holds for are sent to the
+    /// GY whenever the rules are checked (Call of Darkness).
+    pub const SEND_TO_GRAVE: u16 = 6;
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -803,7 +810,9 @@ pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_
 /// `name`: the card's code, compared with a card name (`name ==
 /// harpie_lady`).
 /// `equips`: how many Equip Cards are equipped to it (Maha Vailo).
-pub const PROPS: [&str; 9] = ["atk", "def", "level", "race", "attribute", "name", "equips", "original_atk", "original_def"];
+/// `summoned_by`: the card whose effect Special Summoned it, while it is
+/// on the field (`summoned_by == monster_reborn`: Call of Darkness).
+pub const PROPS: [&str; 10] = ["atk", "def", "level", "race", "attribute", "name", "equips", "original_atk", "original_def", "summoned_by"];
 
 /// Card tests (`face_up`).
 /// `summonable`: it could be Special Summoned now, by this card (not a
@@ -814,7 +823,7 @@ pub const PROPS: [&str; 9] = ["atk", "def", "level", "race", "attribute", "name"
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 24] = [
+pub const TESTS: [&str; 25] = [
     "face_up",
     "face_down",
     "monster",
@@ -855,6 +864,8 @@ pub const TESTS: [&str; 24] = [
     // An Equip Card with another correct target on the field (Tailor of
     // the Fickle): `other_targets` of it.
     "can_move_equip",
+    // A Fusion Monster (Cyber-Stein's pick from the Extra Deck).
+    "fusion",
 ];
 
 /// What a `lists:` entry lists a card for.

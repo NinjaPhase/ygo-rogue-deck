@@ -562,19 +562,27 @@ impl Duel {
         if !self.happenings[self.happenings_open..].contains(&h) {
             self.happenings.push(h);
         }
-        for z in 0..SPELL_TRAP_ZONES {
-            let r = CardRef::spell_trap(p, z);
-            let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
-            let card = f.card;
-            if !self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Discards)) {
-                continue;
-            }
-            let first = f.counter == 0;
-            if let Some(f) = self.field_card_mut(r) {
-                f.counter += 1;
-            }
-            if first {
-                self.spawn_trigger(r, card, Trigger::Discards, None);
+        // Every face-up card of either player whose effect answers the
+        // discard of `p`'s (Forced Requisition: its own controller's;
+        // Magical Thorn: the opponent's).
+        for q in [0, 1] {
+            for z in 0..SPELL_TRAP_ZONES {
+                let r = CardRef::spell_trap(q, z);
+                let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
+                let card = f.card;
+                let answers = self
+                    .card(card)
+                    .is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Discards && util::players_for(e.whose, q).contains(&p)));
+                if !answers {
+                    continue;
+                }
+                let first = f.counter == 0;
+                if let Some(f) = self.field_card_mut(r) {
+                    f.counter += 1;
+                }
+                if first {
+                    self.spawn_trigger(r, card, Trigger::Discards, None);
+                }
             }
         }
     }

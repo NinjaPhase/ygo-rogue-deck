@@ -83,6 +83,9 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
         cx.op(Op::Material);
         put_u32(&mut cx.out, m);
     }
+    if card.substitute {
+        cx.op(Op::Substitute);
+    }
     if let Some(c) = &card.summon_condition {
         let by = cx.special_only(c, code)?;
         cx.op(Op::SpecialOnly);
@@ -255,7 +258,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             // `cannot_activate(<filter>)` (Jinzo): rules on the cards the
             // filter holds for.
             if let ExprKind::Call(f, args) = &c.kind
-                && (f == "negate" || f == "cannot_activate" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked")
+                && (f == "negate" || f == "cannot_activate" || f == "send_to_graveyard" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked")
             {
                 let [which] = args.as_slice() else { return cx.err(&c.pos, format!("`{f}` takes a filter: {f}(trap)")) };
                 cx.op(Op::Rule);
@@ -264,6 +267,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                     match f.as_str() {
                         "negate" => op::rule::NEGATE,
                         "cannot_activate" => op::rule::NO_ACTIVATION,
+                        "send_to_graveyard" => op::rule::SEND_TO_GRAVE,
                         "unaffected_by_spells" => op::rule::SPELL_IMMUNE,
                         "cannot_be_attacked" => op::rule::NOT_ATTACKED,
                         _ => op::rule::NO_POSITION_CHANGE,
@@ -2145,7 +2149,7 @@ impl Cx<'_> {
                     self.op(Op::It);
                     self.op(Op::Prop);
                     put_smart(&mut self.out, k as u16);
-                    return Ok(if name == "name" { Ty::Code } else { Ty::Int });
+                    return Ok(if name == "name" || name == "summoned_by" { Ty::Code } else { Ty::Int });
                 }
                 if name.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
                     let Some(v) = constant(name) else { return self.err(&e.pos, format!("unknown constant `{name}`")) };
@@ -2221,7 +2225,7 @@ impl Cx<'_> {
                         if let Some(k) = op::PROPS.iter().position(|p| p == f) {
                             self.op(Op::Prop);
                             put_smart(&mut self.out, k as u16);
-                            Ok(if f == "name" { Ty::Code } else { Ty::Int })
+                            Ok(if f == "name" || f == "summoned_by" { Ty::Code } else { Ty::Int })
                         } else if let Some(k) = op::TESTS.iter().position(|p| p == f) {
                             self.op(Op::Is);
                             put_smart(&mut self.out, k as u16);

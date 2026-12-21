@@ -139,6 +139,10 @@ pub struct FieldCard {
     pub script_equip: [i32; 2],
     /// It was Special Summoned (not Normal or Flip Summoned, nor Set).
     pub special: bool,
+    /// The card whose effect Special Summoned it (`summoned_by ==
+    /// monster_reborn`: Call of Darkness), while it stays on the field.
+    #[serde(default)]
+    pub summoned_by: Option<CardId>,
     /// What a scripted equip makes its monster's original ATK, DEF
     /// (`equip(..., original = true)`: Cocoon of Evolution).
     #[serde(default)]
@@ -244,6 +248,7 @@ impl FieldCard {
             hat: false,
             script_equip: [0, 0],
             special: false,
+            summoned_by: None,
             script_original: None,
             doom: None,
             no_attack_turn: None,

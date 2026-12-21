@@ -288,7 +288,7 @@ impl Duel {
 
     /// The face-up cards with a rule of `kind` (`op::rule::*`): where each
     /// is, the predicate's address.
-    fn rules(&self, kind: u16) -> Vec<(CardRef, u16)> {
+    pub(super) fn rules(&self, kind: u16) -> Vec<(CardRef, u16)> {
         let mut out = Vec::new();
         for p in 0..2 {
             let refs = (0..MONSTER_ZONES)
@@ -301,6 +301,7 @@ impl Duel {
                     match *c {
                         Continuous::Negate { pred } if kind == crate::script::op::rule::NEGATE => out.push((r, pred)),
                         Continuous::NoActivation { pred } if kind == crate::script::op::rule::NO_ACTIVATION => out.push((r, pred)),
+                        Continuous::SendToGrave { pred } if kind == crate::script::op::rule::SEND_TO_GRAVE => out.push((r, pred)),
                         Continuous::NoPositionChange { pred } if kind == crate::script::op::rule::NO_POSITION_CHANGE => out.push((r, pred)),
                         _ => {}
                     }

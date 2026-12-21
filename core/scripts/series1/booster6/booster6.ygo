@@ -1,0 +1,124 @@
+// OCG Booster 6 (B6): its 19 cards with effects (5 of them Fusion
+// Monsters). The other cards are Normal Monsters, or Spells and Traps
+// scripted with the Duel Monsters 4 Yugi Deck promos. Labels are the cards'
+// current text, "LP" for "Life Points".
+
+// Fusion Substitutes: each stands in for any 1 Fusion Material of a Fusion
+// Summon by Polymerization, the others being the correct ones.
+
+card goddess_with_the_third_eye { substitute: fusion_material; }
+card beastking_of_the_swamps { substitute: fusion_material; }
+card versago_the_destroyer { substitute: fusion_material; }
+card mystical_sheep_1 { substitute: fusion_material; }
+
+// Monsters.
+
+card monster_eye {
+    effect {
+        label: "You can pay 1000 LP; add 1 \"Polymerization\" from your GY to your hand.";
+        condition: [ count(name == polymerization, $user.graveyard) > 0 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ add_to_hand(select(name == polymerization, 1, $user.graveyard, select = true)) ];
+    }
+}
+
+// Not a Fusion Summon: the Fusion Monster is not properly summoned.
+card cyber_stein {
+    effect {
+        label: "You can pay 5000 LP; Special Summon 1 Fusion Monster from your Extra Deck in Attack Position.";
+        condition: [ count(fusion, $user.extra_deck) > 0 ];
+        cost: [ pay_lp($user, 5000) ];
+        resolve: [ special_summon(select(fusion, 1, $user.extra_deck, select = true), position = attack) ];
+    }
+}
+
+card gale_dogra {
+    effect {
+        label: "You can pay 3000 LP to send 1 monster from your Extra Deck to the GY.";
+        cost: [ pay_lp($user, 3000) ];
+        resolve: [ send_to_graveyard(select(monster, 1, $user.extra_deck, select = true)) ];
+    }
+}
+
+// FLIP effects.
+
+card greenkappa {
+    effect {
+        label: "FLIP: Target 2 Set Spell/Trap Cards on the field; destroy those targets.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(face_down, 2, ($user | $opp).spell_trap_zone | ($user | $opp).field_zone, 1),
+            destroy(all(face_down, $target.1))
+        ];
+    }
+}
+
+card penguin_soldier {
+    effect {
+        label: "FLIP: You can target up to 2 monsters on the field; return those targets to the hand.";
+        condition: [ when(flipped(this)) ];
+        optional: true;
+        prompt: "Return up to 2 monsters on the field to the hand?";
+        resolve: [
+            target(monster, 2, ($user | $opp).monster_zone, 1, up_to = true),
+            return_to_hand($target.1)
+        ];
+    }
+}
+
+// Spells.
+
+card last_day_of_witch {
+    effect {
+        label: "Destroy all face-up Spellcaster-Type monsters on the field.";
+        resolve: [ destroy(all(face_up & race == SPELLCASTER, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card exile_of_the_wicked {
+    effect {
+        label: "Destroy all Fiend monsters on the field.";
+        // A face-down monster has no Type: only face-up Fiends.
+        resolve: [ destroy(all(face_up & race == FIEND, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card restructer_revolution {
+    effect {
+        label: "Inflict 200 damage to your opponent for each card in your opponent's hand.";
+        condition: [ count(card, $opp.hand) > 0 ];
+        resolve: [ damage($opp, 200 * count(card, $opp.hand)) ];
+    }
+}
+
+card fusion_sage {
+    effect {
+        label: "Add 1 \"Polymerization\" from your Deck to your hand.";
+        condition: [ count(name == polymerization, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select(name == polymerization, 1, $user.deck, select = true)) ];
+    }
+}
+
+// A Continuous Trap: activated, then it answers each discard of the
+// opponent's from their hand.
+
+card magical_thorn {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "When your opponent's card(s) in their hand are discarded to the GY, inflict 500 damage to your opponent for each card that was discarded.";
+        condition: [ when(discarded_from_hand($opp)) ];
+        resolve: [ damage($opp, 500 * discarded()), reset_discarded() ];
+    }
+}
+
+// Fusion Monsters.
+
+card kaiser_dragon { materials: [winged_dragon_guardian_of_the_fortress_1, fairy_dragon]; }
+card crimson_sunbird { materials: [faith_bird, skull_red_bird]; }
+card mystical_sand { materials: [giant_soldier_of_stone, ancient_elf]; }
+card skelgon { materials: [the_snake_hair, blackland_fire_dragon]; }
+// "Defender of the Sea" in its text is the card the database calls "Sentinel of the Seas".
+card amphibious_bugroth { materials: [ground_attacker_bugroth, sentinel_of_the_seas]; }

@@ -533,24 +533,40 @@ impl Duel {
                 continue;
             }
             let Some(materials) = self.db.script(fusion).map(|s| s.materials.clone()).filter(|m| !m.is_empty()) else { continue };
-            let mut sets: Vec<Vec<CardRef>> = vec![Vec::new()];
+            // Each set is the cards picked so far and whether one of them
+            // stands in for a material it isn't (a substitute: Mystical
+            // Sheep #1). Only one may, and the rest must be the right ones.
+            let mut sets: Vec<(Vec<CardRef>, bool)> = vec![(Vec::new(), false)];
             for want in materials {
                 sets = sets
                     .into_iter()
-                    .flat_map(|picked| {
-                        let free: Vec<CardRef> =
-                            pool.iter().copied().filter(|r| !picked.contains(r) && self.card_at(*r) == Some(want)).collect();
+                    .flat_map(|(picked, substituted)| {
+                        let free: Vec<(CardRef, bool)> = pool
+                            .iter()
+                            .copied()
+                            .filter(|r| !picked.contains(r))
+                            .filter_map(|r| {
+                                let id = self.card_at(r)?;
+                                if id == want {
+                                    Some((r, false))
+                                } else if !substituted && self.db.script(id).is_some_and(|s| s.substitute) {
+                                    Some((r, true))
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect();
                         free.into_iter()
-                            .map(|r| {
+                            .map(|(r, sub)| {
                                 let mut next = picked.clone();
                                 next.push(r);
-                                next
+                                (next, substituted || sub)
                             })
                             .collect::<Vec<_>>()
                     })
                     .collect();
             }
-            for mut set in sets {
+            for (mut set, _) in sets {
                 // Each set of cards once, in any order.
                 set.sort_by_key(|r| (r.loc as u8, r.idx));
                 // The Fusion Monster needs a zone: a material on the field

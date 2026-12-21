@@ -144,9 +144,9 @@ impl Parser<'_> {
         }
         let ident = self.ident("a card name")?;
         self.expect(Tok::LBrace, "`{`")?;
-        let mut card = CardDef { ident, pos, lists: Vec::new(), materials: Vec::new(), summon_condition: None, effects: Vec::new() };
+        let mut card = CardDef { ident, pos, lists: Vec::new(), materials: Vec::new(), substitute: false, summon_condition: None, effects: Vec::new() };
         while !self.eat(&Tok::RBrace) {
-            let field = self.ident("`lists:`, `materials:`, `summon_condition:`, `effect` or `summon`")?;
+            let field = self.ident("`lists:`, `materials:`, `substitute:`, `summon_condition:`, `effect` or `summon`")?;
             match field.as_str() {
                 "lists" => {
                     self.expect(Tok::Colon, "`:`")?;
@@ -175,6 +175,15 @@ impl Parser<'_> {
                             break;
                         }
                     }
+                    self.expect(Tok::Semi, "`;`")?;
+                }
+                "substitute" => {
+                    self.expect(Tok::Colon, "`:`")?;
+                    if self.ident("`fusion_material`")? != "fusion_material" {
+                        self.i -= 1;
+                        return self.err("`substitute:` takes `fusion_material`");
+                    }
+                    card.substitute = true;
                     self.expect(Tok::Semi, "`;`")?;
                 }
                 "summon_condition" => {

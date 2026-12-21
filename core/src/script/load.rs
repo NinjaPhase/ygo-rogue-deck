@@ -114,6 +114,9 @@ pub struct CardScript {
     pub lists: Vec<(u32, u16)>,
     /// A Fusion Monster's materials (`materials:`), one card each.
     pub materials: Vec<u32>,
+    /// `substitute: fusion_material;`: it stands in for any 1 Fusion
+    /// Material of a Fusion Summon.
+    pub substitute: bool,
     /// `summon_condition: special_only(by = ...)`: the cards whose effects
     /// properly summon it; it can't be Normal Summoned or Set.
     pub special_only: Vec<u32>,
@@ -141,6 +144,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             (Op::CardEnd, None) => break,
             (Op::List, None) => card.lists.push((i.args[0].int() as u32, a(1))),
             (Op::Material, None) => card.materials.push(i.args[0].int() as u32),
+            (Op::Substitute, None) => card.substitute = true,
             (Op::SpecialOnly, None) => card.special_only.push(i.args[0].int() as u32),
             (Op::EffectBegin, None) => {
                 eff = Some(EffectScript::default());
@@ -432,6 +436,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 super::op::rule::NO_ACTIVATION => Continuous::NoActivation { pred },
                 super::op::rule::SPELL_IMMUNE => Continuous::SpellImmune { pred },
                 super::op::rule::NOT_ATTACKED => Continuous::NotAttacked { pred },
+                super::op::rule::SEND_TO_GRAVE => Continuous::SendToGrave { pred },
                 _ => Continuous::NoPositionChange { pred },
             });
         }

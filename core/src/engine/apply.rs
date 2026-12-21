@@ -383,7 +383,26 @@ impl Duel {
     fn rule_destroys(&mut self, ev: &mut Vec<Event>) -> bool {
         let toons = self.toon_destroys(ev);
         let names = self.kotodama(ev);
-        toons || names
+        let sent = self.rule_sends(ev);
+        toons || names || sent
+    }
+
+    /// A face-up card's `send_to_graveyard(<filter>)` (Call of Darkness):
+    /// the monsters it holds for go to the GY. Whether any did.
+    fn rule_sends(&mut self, ev: &mut Vec<Event>) -> bool {
+        let rules: Vec<(CardRef, u16)> = self.rules(crate::script::op::rule::SEND_TO_GRAVE).into_iter().filter(|&(at, _)| !self.negated_at(at)).collect();
+        if rules.is_empty() {
+            return false;
+        }
+        let doomed: Vec<CardRef> = (0..2)
+            .flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)))
+            .filter(|&r| self.field_card(r).is_some() && rules.iter().any(|&(at, pred)| self.script_pred_on(at, pred, r)))
+            .collect();
+        let any = !doomed.is_empty();
+        for r in doomed {
+            self.send_to_grave(r, ev);
+        }
+        any
     }
 
     /// Toons whose Toon World was destroyed face-up on the field.

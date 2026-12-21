@@ -556,6 +556,31 @@ Series 2, wave 12:
 - `borrow(cards)`: the opponent's GY cards to this player's hand till the
   end of the turn; activating one deals them 2000 (Graverobber).
 
+Booster 5:
+
+- `summoned_by` (a card property, a card code): the card whose effect
+  Special Summoned it (`summoned_by == monster_reborn`). In `continuous:`,
+  `send_to_graveyard(<filter>)` sends the monsters it holds for to the GY
+  whenever the rules are checked, while the card is face-up and not
+  negated (Call of Darkness, with `cannot_activate(name == monster_reborn)`).
+  Royal Decree is `negate(trap)`: a negating card is never negated by its
+  own rule.
+
+Booster 6:
+
+- `substitute: fusion_material;` (a card field): it can stand in for any 1
+  Fusion Material of a Fusion Summon (Goddess with the Third Eye, Beastking
+  of the Swamps, Versago the Destroyer, Mystical Sheep #1). Never both
+  materials of a 2-material Fusion; the player picks it among the
+  offered sets.
+- The `fusion` filter test (a Fusion Monster): Cyber-Stein's
+  `special_summon(select(fusion, 1, $user.extra_deck, select = true),
+  position = attack)`, Gale Dogra's `send_to_graveyard(select(monster, 1,
+  $user.extra_deck, select = true))`.
+- `when(discarded_from_hand($opp))` face-up answers the opponent's
+  discards (Magical Thorn: `damage($opp, 500 * discarded()),
+  reset_discarded()`).
+
 ### Sharing and shorthands
 
 These are spelled out before the card is compiled (`script/expand.rs`):
@@ -684,7 +709,8 @@ Wave 9: `targets_of`, `other_targets`, `retarget`, `attack_target()`,
 `race_becomes(<Type>)`, `discarded_from_hand`, `discarded()`,
 `reset_discarded()`, `borrow(cards)`. Wave 13: `declare(card_name)`,
 `battle_phase($opp)`, `free_zones($user)`, `summon_as_monsters`,
-`shuffle_zones`.
+`shuffle_zones`. Booster 5: `summoned_by`, `send_to_graveyard(filter)` in
+`continuous:`. Booster 6: `substitute: fusion_material;`, the `fusion` test.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

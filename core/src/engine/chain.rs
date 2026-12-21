@@ -451,6 +451,27 @@ impl Duel {
         if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Summoned && e.summon_kinds & bit != 0)) {
             self.spawn_trigger(r, card, Trigger::Summoned, None);
         }
+        // A face-up monster's "each time a monster is summoned" (Mysterious
+        // Puppeteer), the summoned one's own included. A Set Trap answers
+        // the summon in its window instead (Trap Hole).
+        let special = kind == SummonKind::Special;
+        for p in 0..2 {
+            for z in 0..MONSTER_ZONES {
+                let at = CardRef::monster(p, z);
+                let Some(m) = self.field_card(at).filter(|m| m.position.is_face_up()) else { continue };
+                let id = m.card;
+                let fires = self.card(id).is_some_and(|c| {
+                    c.effects.iter().any(|e| {
+                        e.trigger == Trigger::MonsterSummoned
+                            && players_for(e.whose, p).contains(&r.player)
+                            && !e.special_summon.is_some_and(|s| s != special)
+                    })
+                });
+                if fires {
+                    self.spawn_trigger(at, id, Trigger::MonsterSummoned, Some(r));
+                }
+            }
+        }
         self.release_summon_triggers();
         let tp = self.turn_player;
         for p in [tp, opponent(tp)] {

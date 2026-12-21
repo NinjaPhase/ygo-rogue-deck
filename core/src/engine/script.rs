@@ -183,6 +183,8 @@ impl Duel {
             // As printed (Karate Man doubles it).
             7 => Value::Int(data.map_or(0, |c| c.atk)),
             8 => Value::Int(data.map_or(0, |c| c.def)),
+            // The card whose effect Special Summoned it (Call of Darkness).
+            9 => Value::Int(if on_field { self.field_card(r).and_then(|f| f.summoned_by).unwrap_or(0) as i32 } else { 0 }),
             _ => Value::Int(0),
         }
     }
@@ -232,6 +234,7 @@ impl Duel {
             21 => env.this != Some(r),
             22 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special && f.summoned_turn == Some(self.turn)),
             23 => !self.equip_targets(r).is_empty(),
+            24 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Fusion)),
             18 => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Field)),
             // An Equip Spell, or any card equipped to a monster.
             19 => {
@@ -1553,6 +1556,7 @@ impl Duel {
         let zone = self.place_monster(p, card, position).expect("a free zone");
         if let Some(m) = self.players[p].monsters[zone].as_mut() {
             m.special = true;
+            m.summoned_by = Some(by);
             m.proper = proper || fusion;
             // Another player's card (Parasite Paracide drawn by the
             // opponent, a monster revived from their GY): still theirs.

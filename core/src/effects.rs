@@ -258,6 +258,10 @@ pub enum Continuous {
     /// `cannot_activate(<filter>)`: the cards it holds for, and their
     /// effects, can't be activated (Jinzo's Traps).
     NoActivation { pred: u16 },
+    /// `send_to_graveyard(<filter>)`: monsters it holds for are sent to
+    /// the GY (Call of Darkness: those Special Summoned by "Monster
+    /// Reborn").
+    SendToGrave { pred: u16 },
     /// `cannot_set()`: monsters can't be Set or turned face-down (Light
     /// of Intervention).
     NoSets,

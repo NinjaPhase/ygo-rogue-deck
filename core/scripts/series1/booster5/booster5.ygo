@@ -1,0 +1,108 @@
+// OCG Booster 5 (B5): its 14 cards with effects (4 of them Fusion
+// Monsters). The other cards are Normal Monsters, or Anti Raigeki
+// (scripted with Vol.5). Labels are the cards' current text, "LP" for
+// "Life Points".
+
+// Monsters.
+
+card mysterious_puppeteer {
+    effect {
+        label: "Each time you or your opponent Normal Summons or Flip Summons a monster, increase your LP by 500 points.";
+        condition: [ when(summoned($user | $opp, NORMAL | FLIP)) ];
+        resolve: [ gain_lp($user, 500) ];
+    }
+}
+
+card machine_king {
+    effect {
+        label: "This card gains 100 ATK for each Machine-Type monster on the field.";
+        continuous: [ boost(this, 100, 0, per = count(face_up & race == MACHINE, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card dragon_seeker {
+    effect {
+        label: "When this card is Normal Summoned or Flip Summoned, destroy 1 face-up Dragon-Type monster on the field.";
+        condition: [ when(summoned(this, NORMAL | FLIP)) ];
+        resolve: [
+            target(face_up & race == DRAGON, 1, ($user | $opp).monster_zone, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+// FLIP effects.
+
+card trap_master {
+    effect {
+        label: "FLIP: Select 1 Trap Card on the field and destroy it. If the selected card is Set, pick up and see the card. If it is a Trap Card, it is destroyed. If it is a Spell Card, return it to its original position.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target((trap & face_up) | face_down, 1, ($user | $opp).spell_trap_zone, 1),
+            reveal($target.1),
+            destroy(all(trap, $target.1))
+        ];
+    }
+}
+
+card needle_ball {
+    effect {
+        label: "FLIP: You can pay 2000 LP to inflict 1000 damage to your opponent.";
+        condition: [ when(flipped(this)) ];
+        optional: true;
+        prompt: "Pay 2000 LP to inflict 1000 damage to your opponent?";
+        cost: [ pay_lp($user, 2000) ];
+        resolve: [ damage($opp, 1000) ];
+    }
+}
+
+card needle_worm {
+    effect {
+        label: "FLIP: Send the top 5 cards of your opponent's Deck to the Graveyard.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ send_to_graveyard(top_of_deck($opp, 5)) ];
+    }
+}
+
+card morphing_jar {
+    effect {
+        label: "FLIP: Both players discard as many cards as possible from their hands, then each player draws 5 cards.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            discard(all(card, ($user | $opp).hand)),
+            draw($user | $opp, 5)
+        ];
+    }
+}
+
+// Traps.
+
+card just_desserts {
+    effect {
+        label: "Inflict 500 damage to your opponent for each monster they control.";
+        resolve: [ damage($opp, 500 * count(monster, $opp.monster_zone)) ];
+    }
+}
+
+// A Continuous Trap that only has a lasting effect: it is activated, then
+// it holds. Its own effect is not negated by it.
+card royal_decree {
+    effect {
+        label: "Negate all other Trap effects on the field.";
+        continuous: [ negate(trap) ];
+    }
+}
+
+card call_of_darkness {
+    effect {
+        label: "All monsters restored with \"Monster Reborn\" are sent to the Graveyard. \"Monster Reborn\" also cannot be played as long as this card remains on the field.";
+        continuous: [ send_to_graveyard(summoned_by == monster_reborn), cannot_activate(name == monster_reborn) ];
+    }
+}
+
+// Fusion Monsters.
+
+card soul_hunter { materials: [lord_of_the_lamp, invader_from_another_dimension]; }
+card bracchio_raidus { materials: [two_headed_king_rex, crawling_dragon_2]; }
+card great_mammoth_of_goldfine { materials: [the_snake_hair, dragon_zombie]; }
+card marine_beast { materials: [water_magician, behegon]; }
