@@ -1,0 +1,24 @@
+// EX-R Starter Box (EXR, November 2000): the cards of it that have no script
+// yet. Every other card of the set is a reprint scripted where it was first
+// printed. Labels are the cards' current text, "LP" for "Life Points".
+
+// Spells.
+
+// Not a cost: the discard is the effect. It needs a card in either hand
+// (not this one), and the user's Deck must hold at least as many cards as
+// their own hand without this card (the official ruling); the opponent's
+// Deck need not. Each player then draws what they discarded, together.
+card card_destruction {
+    effect {
+        label: "Both players discard as many cards as possible from their hands, then each player draws the same number of cards they discarded.";
+        condition: [
+            count(!this_card, ($user | $opp).hand) > 0,
+            count(!this_card, $user.hand) <= count(card, $user.deck)
+        ];
+        resolve: [
+            discard(all(card, ($user | $opp).hand), 1),
+            draw($user, count(owned, $out.1)),
+            draw($opp, count(!owned, $out.1))
+        ];
+    }
+}

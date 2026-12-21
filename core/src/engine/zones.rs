@@ -215,6 +215,20 @@ impl Duel {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
             self.spawn_trigger(at, card, Trigger::DestroyedByBattle, None);
         }
+        // Destroyed by anything on the field (Chimera the Flying Mythical
+        // Beast): its effect starts in the GY, or where it was banished.
+        if is_field(r.loc) {
+            let at = if self.players[owner].graveyard.last() == Some(&card) {
+                Some(CardRef::grave(owner, self.players[owner].graveyard.len() - 1))
+            } else if self.players[owner].banished.last() == Some(&card) {
+                Some(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1))
+            } else {
+                None
+            };
+            if let Some(at) = at {
+                self.spawn_trigger(at, card, Trigger::Destroyed, None);
+            }
+        }
         true
     }
 

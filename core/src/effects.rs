@@ -162,6 +162,10 @@ pub enum Trigger {
     /// This card was destroyed by battle and sent to the GY (The Unhappy
     /// Maiden).
     DestroyedByBattle,
+    /// This card was destroyed, by battle or by an effect, on the field and
+    /// went to the GY (or was banished instead): it activates there
+    /// (Chimera the Flying Mythical Beast).
+    Destroyed,
     /// A monster its controller controls inflicted battle damage to the
     /// opponent (Robbin' Goblin, a face-up card). The trigger's card is
     /// that monster.
@@ -333,6 +337,11 @@ pub enum Continuous {
     SpellImmune { pred: u16 },
     /// `cannot_be_attacked(<condition>)` (The Legendary Fisherman).
     NotAttacked { pred: u16 },
+    /// `cannot_be_destroyed_by_battle(<condition>)` (Rocket Warrior).
+    BattleProof { pred: u16 },
+    /// `no_damage_from_battle(<condition>)`: its controller takes none from
+    /// battles involving it (Rocket Warrior).
+    NoDamageFromBattle { pred: u16 },
     /// `halve_attackers()` (Mirror Wall).
     HalveAttackers,
     /// `halve_def_against(attribute == LIGHT)`: attacked by a monster of

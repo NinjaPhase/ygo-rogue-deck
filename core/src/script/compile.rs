@@ -290,7 +290,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             // `cannot_activate(<filter>)` (Jinzo): rules on the cards the
             // filter holds for.
             if let ExprKind::Call(f, args) = &c.kind
-                && (f == "negate" || f == "cannot_activate" || f == "send_to_graveyard" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked" || f == "keep_counters_while" || f == "direct_attack_if")
+                && (f == "negate" || f == "cannot_activate" || f == "send_to_graveyard" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked" || f == "keep_counters_while" || f == "direct_attack_if" || f == "cannot_be_destroyed_by_battle" || f == "no_damage_from_battle")
             {
                 let [which] = args.as_slice() else { return cx.err(&c.pos, format!("`{f}` takes a filter: {f}(trap)")) };
                 cx.op(Op::Rule);
@@ -304,6 +304,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                         "cannot_be_attacked" => op::rule::NOT_ATTACKED,
                         "keep_counters_while" => op::rule::KEEP_COUNTERS,
                         "direct_attack_if" => op::rule::DIRECT_ATTACK_IF,
+                        "cannot_be_destroyed_by_battle" => op::rule::BATTLE_PROOF,
+                        "no_damage_from_battle" => op::rule::NO_DAMAGE_FROM_BATTLE,
                         _ => op::rule::NO_POSITION_CHANGE,
                     },
                 );
@@ -460,7 +462,7 @@ pub const FUNCTIONS: &[&str] = &[
     "parasite", "pay_lp", "phase", "piercing", "race_becomes", "random", "redirect_attack",
     "reflect_battle_damage", "reorder_deck_top", "reset_discarded", "retarget", "return_to_hand",
     "returned_to_hand", "reveal", "reveal_hand", "reverse_atk_def", "ritual_summon", "second_battle_phase", "select",
-    "main_phase", "can_normal_summon", "normal_summon_or_set", "roll_die", "rolled",
+    "main_phase", "can_normal_summon", "normal_summon_or_set", "roll_die", "rolled", "no_summons", "has_summoned", "cannot_be_destroyed_by_battle", "no_damage_from_battle",
     "add_counter", "counters", "damage_step", "shuffle_deck", "to_deck_bottom", "keep_counters_while", "position_changed", "only_attacked", "attack_tribute",
     "direct_damage", "last_battle_damage", "destroy_at_battle_end", "negate_attack", "direct_attack_if", "to_other_hand",
     "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "set_spells_first", "shuffle_zones",
@@ -1187,6 +1189,15 @@ impl Cx<'_> {
             // A card of whose destroyed by whose effect (Gust):
             // `destroyed($user, by = $opp)`; this card discarded by whose
             // effect (Electric Snake): `discarded(this, by = $opp)`.
+            // This card destroyed, by battle or by an effect (Chimera the
+            // Flying Mythical Beast): `destroyed(this)`.
+            "destroyed" if matches!(ev_args.as_slice(), [Expr { kind: ExprKind::Ident(t), .. }] if t == "this") => {
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::DESTROYED);
+                put_smart(&mut self.out, 0);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
             "destroyed" | "discarded" => {
                 let usage = if name == "destroyed" { "`destroyed` takes whose card and by whose effect: destroyed($user, by = $opp)" } else { "`discarded` takes `this` and by whose effect: discarded(this, by = $opp)" };
                 let [what, Expr { kind: ExprKind::Named(n, by), .. }] = ev_args.as_slice() else { return self.err(&ev.pos, usage) };
@@ -1933,6 +1944,19 @@ impl Cx<'_> {
                 }
                 self.op(Op::InMainPhase);
                 put_smart(&mut self.out, args.len() as u16);
+                Ok(Ty::Bool)
+            }
+            // Dark Magic Curtain.
+            "no_summons" => {
+                self.arity(e, name, args, &[1], "players: no_summons($user) (they can't Summon but can Normal Set, till the turn ends)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::NoSummons);
+                Ok(Ty::Unit)
+            }
+            "has_summoned" => {
+                self.arity(e, name, args, &[1], "players: has_summoned($user) holds when they Normal, Flip or Special Summoned this turn")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::HasSummoned);
                 Ok(Ty::Bool)
             }
             "can_normal_summon" => {

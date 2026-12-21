@@ -454,6 +454,20 @@ impl Duel {
                 out.damage[p] = None;
             }
         }
+        // A monster that can't be destroyed by battle, or that spares its
+        // controller the damage (Rocket Warrior in its controller's Battle
+        // Phase).
+        if self.battle_proof(a_ref) {
+            out.destroy_attacker = false;
+        }
+        if self.battle_proof(d_ref) {
+            out.destroy_defender = false;
+        }
+        for r in [a_ref, d_ref] {
+            if self.no_damage_from_battle(r) {
+                out.damage[r.player] = None;
+            }
+        }
         Some(out)
     }
 }

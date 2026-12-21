@@ -447,6 +447,11 @@ impl Duel {
         if counts {
             self.players[tp].normal_summoned_this_turn = true;
         }
+        // A Normal Summon (a Set isn't a Summon) counts for Dark Magic
+        // Curtain.
+        if !set || face_up_set {
+            self.players[tp].summoned_this_turn = true;
+        }
         ev.push(Event::Summon { player: tp, card, zone, set });
         if set {
             self.happenings.push(Happening::Set { at: CardRef::monster(tp, zone), card });

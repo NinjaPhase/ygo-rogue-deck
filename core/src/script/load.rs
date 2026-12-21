@@ -295,6 +295,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::BATTLED => Trigger::AfterDamageCalc,
             Some([ev, _, _]) if ev == event::ATTACKED_MONSTER => Trigger::AfterAttacking,
             Some([ev, _, _]) if ev == event::DESTROYED_BY_BATTLE => Trigger::DestroyedByBattle,
+            // This card destroyed by anything (`destroyed(this)`).
+            Some([ev, 0, _]) if ev == event::DESTROYED => Trigger::Destroyed,
             // Any monster its controller controls (Robbin' Goblin).
             Some([ev, w, 1]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::AnyBattleDamage,
             Some([ev, w, _]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::BattleDamage,
@@ -475,6 +477,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 super::op::rule::SEND_TO_GRAVE => Continuous::SendToGrave { pred },
                 super::op::rule::KEEP_COUNTERS => Continuous::KeepCounters { pred },
                 super::op::rule::DIRECT_ATTACK_IF => Continuous::DirectAttackIf { pred },
+                super::op::rule::BATTLE_PROOF => Continuous::BattleProof { pred },
+                super::op::rule::NO_DAMAGE_FROM_BATTLE => Continuous::NoDamageFromBattle { pred },
                 _ => Continuous::NoPositionChange { pred },
             });
         }

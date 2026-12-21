@@ -77,6 +77,7 @@ impl Duel {
                 m.summoned_turn = Some(turn);
                 m.summoned_normally = Some(turn);
                 let card = m.card;
+                self.players[tp].summoned_this_turn = true;
                 ev.push(Event::FlipSummon { player: tp, card, zone });
                 self.spawned.push(Todo::WouldSummon { r: CardRef::monster(tp, zone), card, kind: SummonKind::Flip });
             }

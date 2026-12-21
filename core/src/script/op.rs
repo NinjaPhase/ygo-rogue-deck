@@ -544,6 +544,14 @@ ops! {
     /// Players: the chain link this card answered destroys none of the
     /// monsters they control as it resolves (White Hole on Dark Hole).
     NotDestroyedByAnswered = 0xB8, "cannot_be_destroyed_by_answered", [];
+    /// Players: for the rest of this turn they can't Normal, Flip or
+    /// Special Summon, but can Normal Set; the effect's own card may still
+    /// Special Summon (Dark Magic Curtain: `no_summons($user)`).
+    NoSummons = 0xB9, "no_summons", [];
+    /// Players → whether one of them Normal, Flip or Special Summoned this
+    /// turn, a Set not counting, a negated summon counting
+    /// (`has_summoned($user)`).
+    HasSummoned = 0xBA, "has_summoned", [];
 }
 
 /// `Op::Declare`'s kinds.
@@ -585,6 +593,14 @@ pub mod rule {
     /// `direct_attack_if(<condition>)`: while it holds, this monster can
     /// attack directly (Alligator's Sword Dragon).
     pub const DIRECT_ATTACK_IF: u16 = 8;
+    /// `cannot_be_destroyed_by_battle(<condition>)`: while it holds, this
+    /// monster isn't destroyed by battle (Rocket Warrior during its
+    /// controller's Battle Phase).
+    pub const BATTLE_PROOF: u16 = 9;
+    /// `no_damage_from_battle(<condition>)`: while it holds, this monster's
+    /// controller takes no battle damage from battles involving it (Rocket
+    /// Warrior).
+    pub const NO_DAMAGE_FROM_BATTLE: u16 = 10;
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only

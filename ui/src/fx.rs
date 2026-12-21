@@ -737,7 +737,25 @@ impl Fx {
                     leave(from, *card, None)
                 }
                 Event::Tribute { player, card } => {
-                    let Some((at, _)) = field_zone_of(&before[*player], *player, *card, &ghosted) else { continue };
+                    let Some((at, _)) = field_zone_of(&before[*player], *player, *card, &ghosted) else {
+                        // Tributed from the hand (Valkyrion the Magna
+                        // Warrior): it flies like a discard.
+                        let hand = &before[*player].hand;
+                        if let Some(i) = (0..hand.len()).find(|&i| hand[i] == *card && !discarded.contains(&i)) {
+                            discarded.push(i);
+                            self.moves.push(Ghost {
+                                card: *card,
+                                at: CardRef::hand(*player, i),
+                                defense: false,
+                                face_down: false,
+                                nth: hand[..i].iter().filter(|&&c| c == *card).count(),
+                                token: false,
+                                token_from: None,
+                                to: Location::Grave,
+                            });
+                        }
+                        continue;
+                    };
                     ghosted.push(at);
                     leave(at, *card, None)
                 }

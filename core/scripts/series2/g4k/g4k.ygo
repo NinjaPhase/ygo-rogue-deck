@@ -1,0 +1,69 @@
+// Duel Monsters 4: Kaiba Deck promos (G4K). Labels are the cards' current
+// text, "LP" for "Life Points".
+
+// Spells.
+
+// Two targets, the first halved as it resolves: the player picks which.
+card riryoku {
+    effect {
+        label: "Target 2 face-up monsters on the field; halve the ATK of 1 monster, and if you do, add that lost ATK to the other monster. These effects last until the end of this turn.";
+        resolve: [
+            target(face_up, 2, ($user | $opp).monster_zone, 1),
+            count(face_up, $target.1) == 2,
+            select(atk >= 1, 1, $target.1, 1),
+            boost($target.1 - $out.1, sum(atk, $out.1) / 2, 0, until = end_of_turn),
+            boost($out.1, 0 - atk / 2, 0, until = end_of_turn)
+        ];
+    }
+}
+
+card seal_of_the_ancients {
+    effect {
+        label: "Pay 1000 LP. Pick up and see all face-down cards on your opponent's side of the field, then return them to their original positions. (The effects of the face-down cards are not activated.)";
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ look(all(face_down, $opp.field)) ];
+    }
+}
+
+// Traps.
+
+// Monsters with the same name, either side's, each gain it.
+card aqua_chorus {
+    effect {
+        label: "If there are monsters with the same name on the field, those monsters gain 500 ATK/DEF.";
+        continuous: [ boost(count(face_up & name == outer.name, ($user | $opp).monster_zone) >= 2, 500, 500) ];
+    }
+}
+
+// Monsters.
+
+// Its own summon procedure from the hand: 1 each of the three Magnet
+// Warriors, from the hand and/or the field (Tributes are picked one at a
+// time; with no free zone a Tribute from the field must make room). Its
+// second effect: Tribute it, then the three come back from the GY (3 free
+// Monster Zones once it is gone).
+card valkyrion_the_magna_warrior {
+    lists: { alpha_the_magnet_warrior: special_summon, beta_the_magnet_warrior: special_summon, gamma_the_magnet_warrior: special_summon };
+    summon_condition: special_only;
+
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 1 \"Alpha The Magnet Warrior\", \"Beta The Magnet Warrior\", and \"Gamma The Magnet Warrior\" from your hand and/or field.";
+        cost: [
+            tribute(select(name == alpha_the_magnet_warrior, 1, $user.monster_zone | $user.hand)),
+            tribute(select(name == beta_the_magnet_warrior, 1, $user.monster_zone | $user.hand)),
+            tribute(select(name == gamma_the_magnet_warrior, 1, $user.monster_zone | $user.hand))
+        ];
+    }
+
+    effect {
+        label: "You can Tribute this card, then target 1 \"Alpha The Magnet Warrior\", \"Beta The Magnet Warrior\", and \"Gamma The Magnet Warrior\" in your GY; Special Summon them.";
+        condition: [ free_zones($user) >= 2 ];
+        cost: [ tribute(this) ];
+        resolve: [
+            target(name == alpha_the_magnet_warrior, 1, $user.graveyard, 1),
+            target(name == beta_the_magnet_warrior, 1, $user.graveyard, 2),
+            target(name == gamma_the_magnet_warrior, 1, $user.graveyard, 3),
+            special_summon($target.1 | $target.2 | $target.3)
+        ];
+    }
+}

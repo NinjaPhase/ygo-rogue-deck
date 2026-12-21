@@ -15,6 +15,7 @@ impl Duel {
         self.happenings_open = 0;
         for p in &mut self.players {
             p.normal_summoned_this_turn = false;
+            p.summoned_this_turn = false;
             for m in p.monsters.iter_mut().flatten() {
                 m.attacked_this_turn = false;
                 m.attacks_this_turn = 0;

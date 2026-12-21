@@ -288,6 +288,24 @@ impl Duel {
         })
     }
 
+    /// The monster at `r` isn't destroyed by battle now (Rocket Warrior in
+    /// its controller's Battle Phase).
+    pub(super) fn battle_proof(&self, r: CardRef) -> bool {
+        self.own_rule(r, |c| match c {
+            Continuous::BattleProof { pred } => Some(*pred),
+            _ => None,
+        })
+    }
+
+    /// Battles involving the monster at `r` deal its controller no damage
+    /// now (Rocket Warrior in its controller's Battle Phase).
+    pub(super) fn no_damage_from_battle(&self, r: CardRef) -> bool {
+        self.own_rule(r, |c| match c {
+            Continuous::NoDamageFromBattle { pred } => Some(*pred),
+            _ => None,
+        })
+    }
+
     /// A face-up monster's own rule (`unaffected_by_spells(...)`) whose
     /// condition holds.
     fn own_rule(&self, r: CardRef, rule: impl Fn(&Continuous) -> Option<u16>) -> bool {

@@ -189,7 +189,9 @@ impl Duel {
                         continue;
                     }
                     if m.position == Position::FaceDownDefense {
-                        out.push(Action::FlipSummon { zone });
+                        if !self.summon_locked(tp, 0) {
+                            out.push(Action::FlipSummon { zone });
+                        }
                     } else if !m.attacked_this_turn {
                         out.push(Action::ChangePosition { zone });
                     }
@@ -227,7 +229,10 @@ impl Duel {
                 continue;
             }
             for tributes in self.tribute_options(p, card.tributes_required()) {
-                out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
+                // Dark Magic Curtain: no Summons, but a Normal Set.
+                if !self.summon_locked(p, 0) {
+                    out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
+                }
                 out.push(Action::SetMonster { hand_idx, tributes });
             }
         }
@@ -338,6 +343,12 @@ impl Duel {
             }
             self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p) && self.fits(e, p, source, cause).is_some()
         })
+    }
+
+    /// `p` can't Normal, Flip or Special Summon this turn, but for a
+    /// Special Summon by the card `by` (Dark Magic Curtain's lock).
+    pub(super) fn summon_locked(&self, p: PlayerId, by: CardId) -> bool {
+        self.summon_locks.iter().any(|&(q, turn, card)| q == p && turn == self.turn && card != by)
     }
 
     /// `p` can't activate or Set Spell/Trap Cards now (Cold Wave).
@@ -499,7 +510,7 @@ impl Duel {
             // `from: hand;` (Cocoon of Evolution).
             (CardKind::Monster, Location::Hand, Trigger::Ignition) => own_main && e.from_hand,
             // Its summon procedure (Larvae Moth), as a Normal Summon would be.
-            (CardKind::Monster, Location::Hand, Trigger::Procedure) => own_main && p == self.turn_player,
+            (CardKind::Monster, Location::Hand, Trigger::Procedure) => own_main && p == self.turn_player && !self.summon_locked(p, 0),
             (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down && !e.from_hand,
             // Answering a card's activation: face-up, or face-down too with
             // `from: face_down;` (Big Shield Gardna).

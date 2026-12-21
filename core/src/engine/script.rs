@@ -547,6 +547,11 @@ impl Duel {
                 };
                 st.stack.push(Value::Int((matches!(self.phase, Phase::Main1 | Phase::Main2) && whose) as i32));
             }
+            Op::HasSummoned => {
+                let Value::Players(ps) = pop(st)? else { return Err("has_summoned: not players".into()) };
+                let did = ps.iter().any(|&p| self.players[p].summoned_this_turn);
+                st.stack.push(Value::Int(did as i32));
+            }
             Op::CanNormalSummon => {
                 let Value::Players(ps) = pop(st)? else { return Err("can_normal_summon: not players".into()) };
                 let can = ps.iter().any(|&p| self.can_summon_by_effect(p));
@@ -838,6 +843,7 @@ impl Duel {
             | Op::BoostScaled
             | Op::ReverseAtkDef
             | Op::DestroyInstead
+            | Op::NoSummons
             | Op::NotDestroyedByAnswered => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
@@ -1086,6 +1092,7 @@ impl Duel {
             | Op::SkipNext
             | Op::NegateTurn
             | Op::NoSpellTraps
+            | Op::NoSummons
             | Op::NoPositionChanges => {
                 take(st);
                 Vec::new()
@@ -1382,7 +1389,12 @@ impl Duel {
         // A Special Summon, or taking control, needs a Monster Zone for the
         // monster (Premature Burial, Snatch Steal, Change of Heart), or a
         // cost that empties one (Magical Labyrinth Tributes its monster).
-        use crate::script::op::category::{CONTROL, REVIVE};
+        use crate::script::op::category::{CONTROL, FUSION, REVIVE};
+        // Dark Magic Curtain: no card summons for its player the turn it
+        // is activated, but its own.
+        if (e.category & (REVIVE | FUSION) != 0 || e.ritual.is_some()) && self.summon_locked(me, id) {
+            return Vec::new();
+        }
         if e.category & (REVIVE | CONTROL) != 0
             && !zone_freed
             && self.players[me].free_monster_zone().is_none()
@@ -1409,6 +1421,12 @@ impl Duel {
             if out.len() >= MAX_OPTIONS {
                 break;
             }
+        }
+        // A summon procedure needs a Monster Zone for the monster: with
+        // none free, a Tribute from the field must make it (Valkyrion the
+        // Magna Warrior may Tribute from the hand too).
+        if eff.trigger == Trigger::Procedure && self.players[me].free_monster_zone().is_none() {
+            out.retain(|t| t.iter().any(|r| r.loc == Location::Monster));
         }
         out
     }
@@ -1635,6 +1653,10 @@ impl Duel {
     #[allow(clippy::too_many_arguments)]
     fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<usize> {
         self.players[p].free_monster_zone()?;
+        // Dark Magic Curtain: no other Summons this turn.
+        if self.summon_locked(p, by) {
+            return None;
+        }
         // Prohibition: a card with its name can't be summoned.
         if self.prohibitions() && self.prohibited_at(r) {
             return None;
@@ -1673,6 +1695,7 @@ impl Duel {
         if !position.is_face_up() {
             self.happenings.push(Happening::Set { at: r, card });
         }
+        self.players[p].summoned_this_turn = true;
         self.spawned.push(if procedure { Todo::WouldSummon { r, card, kind: SummonKind::Special } } else { Todo::SummonDone { r, card, kind: SummonKind::Special } });
         Some(zone)
     }
@@ -2580,10 +2603,11 @@ impl Duel {
                 }
                 st.stack.push(Value::Cards(done));
             }
-            // Monsters Tributed (a cost).
+            // Monsters Tributed (a cost), from the field or the hand
+            // (Valkyrion the Magna Warrior).
             Op::Tribute => {
                 let mut done = Vec::new();
-                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Monster).collect();
+                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Monster | Location::Hand)).collect();
                 for (r, moved, proper, owner) in self.take_all(&from, ev) {
                     let card = moved.id;
                     self.put_in_grave(owner, moved, proper);
@@ -2852,6 +2876,15 @@ impl Duel {
                 for r in cards(pop()) {
                     if let Some(f) = self.field_card_mut(r).filter(|f| f.position.is_face_up()) {
                         f.negated_turn = Some(turn);
+                    }
+                }
+            }
+            // For the rest of this turn (Dark Magic Curtain): by the card
+            // whose effect this is, they may still Special Summon.
+            Op::NoSummons => {
+                if let Some(Value::Players(ps)) = pop() {
+                    for p in ps {
+                        self.summon_locks.push((p, self.turn, ctx.card));
                     }
                 }
             }

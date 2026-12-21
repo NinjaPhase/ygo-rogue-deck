@@ -332,6 +332,9 @@ pub struct Player {
     /// GY cards that were properly summoned (revivable Fusion Monsters).
     pub grave_proper: Vec<CardId>,
     pub normal_summoned_this_turn: bool,
+    /// It Normal, Flip or Special Summoned this turn (Dark Magic Curtain).
+    #[serde(default)]
+    pub summoned_this_turn: bool,
     /// Its hand is shown to the opponent (a seeded duel's Show Hand).
     pub hand_shown: bool,
     /// Monster Zones that can't be used (a bit each): a banished monster's

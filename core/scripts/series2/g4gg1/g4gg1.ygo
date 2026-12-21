@@ -1,0 +1,14 @@
+// Duel Monsters 4: Battle of Great Duelist Game Guide 1 promotional card
+// (G4GG1). Labels are the cards' current text.
+
+// Searches 1 card by name: with none in the Deck it can't be activated.
+card berfomet {
+    effect {
+        label: "When this card is Normal or Flip Summoned: You can add 1 \"Gazelle the King of Mythical Beasts\" from your Deck to your hand.";
+        condition: [ when(summoned(this, NORMAL | FLIP)) ];
+        optional: true;
+        prompt: "Add 1 \"Gazelle the King of Mythical Beasts\" from your Deck to your hand?";
+        resolve: [ add_to_hand(select(name == gazelle_the_king_of_mythical_beasts, 1, $user.deck, select = true)) ];
+    }
+    lists: { gazelle_the_king_of_mythical_beasts: mention };
+}

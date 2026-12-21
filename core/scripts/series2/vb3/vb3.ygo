@@ -1,0 +1,31 @@
+// The Valuable Book 3 promotional cards (VB3). Labels are the cards'
+// current text.
+
+// A Normal Spell that stays: both players' monsters can't attack for 2 of
+// the opponent's turns.
+card nightmares_steelcage {
+    effect {
+        label: "This card remains on the field for 2 of your opponent's turns. While this card is face-up on the field, no monsters can attack.";
+        lasts: end_phases(2, $opp);
+        continuous: [ cannot_attack($user | $opp) ];
+    }
+}
+
+// During its controller's Battle Phase only (either player's attacks):
+// never destroyed by battle, and its controller takes no battle damage
+// from battles it is in. Attacking a monster, after damage calculation
+// the attack target, if still face-up on the field, loses 500 ATK.
+card rocket_warrior {
+    effect {
+        label: "During your Battle Phase, this card cannot be destroyed by battle and you take no battle damage from attacks involving this card.";
+        continuous: [
+            cannot_be_destroyed_by_battle(battle_phase($user)),
+            no_damage_from_battle(battle_phase($user))
+        ];
+    }
+    effect {
+        label: "If this card attacks a monster, after damage calculation: That attack target loses 500 ATK until the end of this turn.";
+        condition: [ when(attacked_monster(this)) ];
+        resolve: [ boost(all(face_up, $event.card), -500, 0, until = end_of_turn) ];
+    }
+}

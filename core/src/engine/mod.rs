@@ -197,6 +197,10 @@ pub struct Duel {
     /// Players who can't change their monsters' battle positions during
     /// one turn of theirs (Mesmeric Control): (the player, that turn).
     position_locks: Vec<(PlayerId, u32)>,
+    /// Players who can't Normal, Flip or Special Summon for one turn (Dark
+    /// Magic Curtain): (the player, that turn, the card that may still
+    /// Special Summon).
+    summon_locks: Vec<(PlayerId, u32, CardId)>,
     /// The turn Reverse Trap was activated: effects that add or subtract
     /// ATK or DEF are reversed in it until the End Phase.
     reversed_turn: Option<u32>,
@@ -295,6 +299,7 @@ impl Duel {
             destroying: None,
             no_spell_traps: Vec::new(),
             position_locks: Vec::new(),
+            summon_locks: Vec::new(),
             reversed_turn: None,
             phase_acted: false,
             banished_instead: Vec::new(),
