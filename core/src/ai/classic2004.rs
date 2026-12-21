@@ -188,7 +188,7 @@ fn solemn_judgment(cx: &Ctx, acts: &[&Action]) -> Choice {
     if let Some(l) = cx.duel.chain().last()
         && l.player == cx.op
         && l.card == id::MYSTICAL_SPACE_TYPHOON
-        && l.targets.iter().any(|(r, _)| r.player == cx.me && !cx.face_up(*r))
+        && l.targets.iter().any(|(r, _, _)| r.player == cx.me && !cx.face_up(*r))
     {
         return None;
     }

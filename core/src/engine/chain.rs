@@ -14,7 +14,8 @@ impl Duel {
         let Some((_, first)) = self.usable_effect(source, id) else { return };
         // Graverobber's card: using it costs 2000 damage.
         if first.trigger != Trigger::Procedure
-            && let Some(i) = self.borrowed.iter().position(|&(c, p)| c == id && p == me)
+            && let Some(uid) = self.tracked(source).map(|t| t.uid)
+            && let Some(i) = self.borrowed.iter().position(|&(c, p)| c == uid && p == me)
         {
             self.borrowed.remove(i);
             self.take_damage(me, 2000, false, ev);
@@ -48,12 +49,12 @@ impl Duel {
         let card_activation = spell_trap && trigger != Trigger::Ignition;
         // The targets as they are before the card leaves the hand: a card
         // later in the same hand moves up one place.
-        let targets: Vec<(CardRef, CardId)> = targets
+        let targets: Vec<(CardRef, CardId, Tracked)> = targets
             .iter()
             .map(|&t| {
-                let id = self.card_at(t).unwrap_or_default();
+                let (_, id, is) = self.target_of(t);
                 let moved = spell_trap && source.loc == Location::Hand && t.loc == Location::Hand && t.player == me && t.idx > source.idx;
-                (if moved { CardRef::new(t.player, t.loc, t.idx - 1) } else { t }, id)
+                (if moved { CardRef::new(t.player, t.loc, t.idx - 1) } else { t }, id, is)
             })
             .collect();
         let at = match source.loc {
@@ -63,7 +64,7 @@ impl Duel {
                     self.send_to_grave(CardRef::field_zone(me), ev);
                 }
                 let mut f = FieldCard::placed(moved, Position::FaceUpAttack, turn);
-                f.owner = self.hand_owner(me, id);
+                f.owner = self.hand_owner(me, moved.uid);
                 self.players[me].field_zone = Some(f);
                 ev.push(Event::FieldActivated { player: me, card: id });
                 CardRef::field_zone(me)
@@ -75,7 +76,7 @@ impl Duel {
                 let Some(zone) = self.players[me].free_spell_trap_zone() else { return };
                 let moved = self.players[me].hand.remove(source.idx);
                 let mut f = FieldCard::placed(moved, Position::FaceUpAttack, turn);
-                f.owner = self.hand_owner(me, id);
+                f.owner = self.hand_owner(me, moved.uid);
                 self.players[me].spell_traps[zone] = Some(f);
                 CardRef::spell_trap(me, zone)
             }
@@ -100,7 +101,7 @@ impl Duel {
             f.used_turn.push((effect as u16, turn));
         }
         // A cost's picks (the card to discard) aren't targets.
-        ev.push(Event::Activate { player: me, card: id, targets: targets[cost_picks..].iter().map(|(r, _)| *r).collect(), link: self.chain.len() + 1 });
+        ev.push(Event::Activate { player: me, card: id, targets: targets[cost_picks..].iter().map(|(r, _, _)| *r).collect(), link: self.chain.len() + 1 });
         // Answering an activation (Anti Raigeki) or a summon: that card;
         // else what the window is about (the attacker).
         let trigger_card = answered.or_else(|| self.answering_card(cause));
@@ -108,10 +109,11 @@ impl Duel {
             player: me,
             source: at,
             card: id,
+            is: self.tracked(at),
             trigger,
             targets,
             trigger_card,
-            trigger_id: trigger_card.and_then(|r| self.card_at(r)),
+            trigger_id: trigger_card.and_then(|r| self.tracked(r)),
             negated: false,
             card_activation,
             effect,
@@ -121,6 +123,20 @@ impl Duel {
         self.script_pay(self.chain.len() - 1, ev);
         self.keep_cost_left(before);
         self.offer(opponent(me), WindowCause::Chain, false, ev);
+    }
+
+    /// A target as a link keeps it: where it is, its code, and the card
+    /// itself (rule `targets-are-cards`).
+    pub(super) fn target_of(&self, t: CardRef) -> (CardRef, CardId, Tracked) {
+        (t, self.card_at(t).unwrap_or_default(), self.tracked(t).unwrap_or_default())
+    }
+
+    /// Whether the link's card is still at its `source`: the card itself.
+    pub(super) fn link_in_place(&self, l: &Link) -> bool {
+        match l.is {
+            Some(t) => self.is(l.source, t),
+            None => self.card_at(l.source) == Some(l.card),
+        }
     }
 
     /// The field cards the last link's cost just took away (from
@@ -142,8 +158,9 @@ impl Duel {
             player: me,
             source,
             card: id,
+            is: self.tracked(source),
             trigger: Trigger::Procedure,
-            targets: targets.iter().map(|&t| (t, self.card_at(t).unwrap_or_default())).collect(),
+            targets: targets.iter().map(|&t| self.target_of(t)).collect(),
             trigger_card: None,
             trigger_id: None,
             negated: false,
@@ -225,7 +242,8 @@ impl Duel {
             card,
             trigger,
             trigger_card,
-            trigger_id: trigger_card.and_then(|t| self.card_at(t)),
+            is: self.tracked(r),
+            trigger_id: trigger_card.and_then(|t| self.tracked(t)),
             effect,
         }));
     }
@@ -239,7 +257,11 @@ impl Duel {
 
     /// A triggered effect starts a chain (or goes on the one being built)
     /// with these targets.
-    pub(super) fn start_pending(&mut self, c: Pending, targets: &[CardRef], ev: &mut Vec<Event>) {
+    pub(super) fn start_pending(&mut self, mut c: Pending, targets: &[CardRef], ev: &mut Vec<Event>) {
+        // The card itself, wherever it is now (rule `targets-are-cards`).
+        if let Some(now) = c.is.and_then(|t| self.find(t)) {
+            c.source = now;
+        }
         // A trigger of a summon starts the chain that answers the summon:
         // the summon's own windows are this chain's (as ygopro).
         if self.chain.is_empty() {
@@ -275,8 +297,9 @@ impl Duel {
             player: c.player,
             source: c.source,
             card: c.card,
+            is: c.is,
             trigger: c.trigger,
-            targets: targets.iter().map(|&t| (t, self.card_at(t).unwrap_or_default())).collect(),
+            targets: targets.iter().map(|&t| self.target_of(t)).collect(),
             trigger_card: c.trigger_card,
             trigger_id: c.trigger_id,
             negated: false,
@@ -309,7 +332,11 @@ impl Duel {
         } else {
             ev.push(Event::ChainResolving { links: self.chain.len() });
         }
-        while let Some(link) = self.chain.pop() {
+        while let Some(mut link) = self.chain.pop() {
+            // The card itself, wherever it is now (rule `targets-are-cards`).
+            if let Some(now) = link.is.and_then(|t| self.find(t)) {
+                link.source = now;
+            }
             if self.is_over() {
                 self.chain.clear();
                 break;
@@ -318,14 +345,18 @@ impl Duel {
             let Some(eff) = self.link_effect(&link).cloned() else { continue };
             // Its card's effects are negated as it resolves (a Spell under
             // Imperial Order, a Continuous Spell after Mystic Probe).
-            let negated = is_field(link.source.loc) && self.card_at(link.source) == Some(link.card) && self.negated_at(link.source);
+            let negated = is_field(link.source.loc) && self.link_in_place(&link) && self.negated_at(link.source);
             if link.negated || negated {
                 self.after_resolving(&link, &eff, ev);
                 continue;
             }
             let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
-            // The card that set it off, if it is still that card.
-            ctx.trigger_card = link.trigger_card.filter(|&r| link.trigger_id.is_none() || self.card_at(r) == link.trigger_id);
+            // The card that set it off, if it is still that card, wherever
+            // it is now.
+            ctx.trigger_card = match link.trigger_id {
+                Some(t) => self.find(t),
+                None => link.trigger_card,
+            };
             ctx.link = Some(self.chain.len());
             if !self.script_resolve(&link, &eff, &mut ctx, ev) {
                 return;
@@ -335,7 +366,7 @@ impl Duel {
         self.chain_cause = None;
         // A Fake Trap with nothing to be destroyed for goes now.
         for d in std::mem::take(&mut self.decoys) {
-            if self.card_at(d.at) == Some(d.card) {
+            if self.is(d.at, d.is) {
                 self.send_to_grave(d.at, ev);
             }
         }
@@ -345,11 +376,11 @@ impl Duel {
     /// Spell/Trap goes to the GY, an Equip Spell stays on its monster, a
     /// Continuous or Field Spell stays.
     fn after_resolving(&mut self, link: &Link, eff: &EffectDecl, ev: &mut Vec<Event>) {
-        if !link.card_activation || link.source.loc != Location::SpellTrap || self.card_at(link.source) != Some(link.card) {
+        if !link.card_activation || link.source.loc != Location::SpellTrap || !self.link_in_place(link) {
             return;
         }
         // Fake Trap waits for the link it answered.
-        if self.decoys.iter().any(|d| d.at == link.source && d.card == link.card) {
+        if self.decoys.iter().any(|d| link.is == Some(d.is)) {
             return;
         }
         let card = self.card(link.card);

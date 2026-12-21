@@ -95,7 +95,7 @@ pub struct FieldCard {
     /// Its battle position changed this turn (by its controller).
     pub position_changed_this_turn: bool,
     /// The monster this equip card is equipped to.
-    pub equipped_to: Option<CardRef>,
+    pub equipped_to: Option<Tracked>,
     /// End Phases a lasting card has been on the field (`effects::Lasts`).
     pub counter: u32,
     /// Properly summoned (a Fusion Monster by Fusion Summon): it can be
@@ -124,7 +124,7 @@ pub struct FieldCard {
     /// The Mirror Walls it attacked while face-up (where they are): its
     /// ATK is halved while each stays.
     #[serde(default)]
-    pub halved_by: Vec<CardRef>,
+    pub halved_by: Vec<Tracked>,
     /// The Main Monster Zones it keeps unusable while face-up (Ground
     /// Collapse): (player, zone).
     #[serde(default)]

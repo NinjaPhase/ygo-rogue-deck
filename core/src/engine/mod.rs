@@ -77,7 +77,7 @@ pub struct Duel {
     decks: [Vec<CardId>; 2],
     steps: Vec<Step>,
     /// The attack being made: the attacker and its target.
-    attack: Option<(CardRef, AttackTarget)>,
+    attack: Option<(CardRef, AttackTarget, Tracked)>,
     /// Damage calculation is underway.
     in_damage_calc: bool,
     /// The chain stopped resolving at its last link until this player
@@ -108,7 +108,7 @@ pub struct Duel {
     opp_milled: Vec<CardId>,
     /// The face-up monsters Kotodama saw last (a newcomer with one's name
     /// is destroyed).
-    kotodama_seen: Vec<(CardRef, CardId)>,
+    kotodama_seen: Vec<Tracked>,
     /// Face-up cards destroyed on the field since the last state check
     /// (the Toons go with Toon World).
     destroyed_up: Vec<CardId>,
@@ -117,10 +117,10 @@ pub struct Duel {
     pub(super) second_battle: Option<(PlayerId, u32)>,
     /// Cards in another player's Deck or hand, and their owners (Parasite
     /// Paracide).
-    pub(super) foreign: Vec<(CardId, PlayerId)>,
+    pub(super) foreign: Vec<(Uid, PlayerId)>,
     /// Cards a player took from the opponent's GY to use (Graverobber):
     /// (card, who has it).
-    pub(super) borrowed: Vec<(CardId, PlayerId)>,
+    pub(super) borrowed: Vec<(Uid, PlayerId)>,
     /// The last discards from a hand: whose, how many together, and the
     /// happenings they started at (Forced Requisition's activation).
     pub(super) last_discard: Option<(PlayerId, u32, usize)>,
@@ -135,7 +135,7 @@ pub struct Duel {
     /// Marked monsters (`mark`) that left the field, still marked till
     /// they are placed on it again: The Immortal of Thunder's trigger in
     /// the GY (it may wait past this step).
-    pub(super) marked_left: Vec<CardId>,
+    pub(super) marked_left: Vec<Uid>,
     /// The players who take no battle damage from the battle being fought
     /// (Kuriboh).
     pub(super) no_battle_damage: [bool; 2],
@@ -146,7 +146,7 @@ pub struct Duel {
     /// answer it.
     chain_cause: Option<WindowCause>,
     /// The opponent's monsters when the current attack was declared.
-    attack_field: Vec<CardId>,
+    attack_field: Vec<Tracked>,
     /// The turn player decides whether the attack of the monster in this
     /// zone is replayed.
     replaying: Option<usize>,
@@ -469,6 +469,62 @@ impl Duel {
         }
     }
 
+    /// The card at `r` as itself, not its code (rule
+    /// `targets-are-cards`): what to keep to find it again.
+    pub fn tracked(&self, r: CardRef) -> Option<Tracked> {
+        let p = &self.players[r.player];
+        let card = match r.loc {
+            Location::Hand => p.hand.card(r.idx),
+            Location::Grave => p.graveyard.card(r.idx),
+            Location::Deck => p.deck.card(r.idx),
+            Location::Banished => p.banished.card(r.idx),
+            Location::Extra => p.extra.card(r.idx),
+            Location::Monster | Location::SpellTrap | Location::FieldZone => return self.field_card(r).map(FieldCard::tracked),
+        };
+        card.map(Card::tracked)
+    }
+
+    /// Where the card `t` is now: `None` once it is a new card (it left
+    /// the field, or the pile it was in, or was turned face-down). A move
+    /// within the field (a control change, a zone shuffle) keeps it.
+    pub fn find(&self, t: Tracked) -> Option<CardRef> {
+        for (q, p) in self.players.iter().enumerate() {
+            if let Some(z) = p.monsters.iter().position(|m| m.as_ref().is_some_and(|m| m.tracked() == t)) {
+                return Some(CardRef::monster(q, z));
+            }
+            if let Some(z) = p.spell_traps.iter().position(|m| m.as_ref().is_some_and(|m| m.tracked() == t)) {
+                return Some(CardRef::spell_trap(q, z));
+            }
+            if p.field_zone.as_ref().is_some_and(|m| m.tracked() == t) {
+                return Some(CardRef::field_zone(q));
+            }
+            let piles = [(Location::Hand, &p.hand), (Location::Grave, &p.graveyard), (Location::Banished, &p.banished), (Location::Deck, &p.deck), (Location::Extra, &p.extra)];
+            for (loc, pile) in piles {
+                if let Some(i) = pile.find(t) {
+                    return Some(CardRef::new(q, loc, i));
+                }
+            }
+        }
+        None
+    }
+
+    /// Whether the card at `r` is `t`.
+    pub fn is(&self, r: CardRef, t: Tracked) -> bool {
+        self.tracked(r) == Some(t)
+    }
+
+    /// The monster the card at `at` is equipped to (or linked with), where
+    /// it is now.
+    pub fn equipped_monster(&self, at: CardRef) -> Option<CardRef> {
+        self.field_card(at)?.equipped_to.and_then(|t| self.find(t))
+    }
+
+    /// Whether the card at `at` is equipped to (or linked with) the
+    /// monster at `r`.
+    pub fn is_equipped_to(&self, at: CardRef, r: CardRef) -> bool {
+        self.field_card(at).and_then(|f| f.equipped_to).is_some_and(|t| self.is(r, t))
+    }
+
     /// `id`'s first effect with this trigger.
     pub fn effect(&self, id: CardId, trigger: Trigger) -> Option<&EffectDecl> {
         self.card(id)?.effects.iter().find(|e| e.trigger == trigger)
@@ -543,18 +599,18 @@ impl Duel {
         // In another player's Deck or hand (Parasite Paracide).
         if matches!(r.loc, Location::Deck | Location::Hand)
             && !self.foreign.is_empty()
-            && let Some(id) = self.card_at(r)
-            && let Some(&(_, o)) = self.foreign.iter().find(|(c, o)| *c == id && *o != r.player)
+            && let Some(uid) = self.tracked(r).map(|t| t.uid)
+            && let Some(&(_, o)) = self.foreign.iter().find(|(c, o)| *c == uid && *o != r.player)
         {
             return o;
         }
         r.player
     }
 
-    /// `p` puts the card `id` from their hand on the field: whose it is
+    /// `p` puts the card `uid` from their hand on the field: whose it is
     /// (another player's: Graverobber's, Parasite Paracide's).
-    pub(super) fn hand_owner(&mut self, p: PlayerId, id: CardId) -> Option<PlayerId> {
-        let i = self.foreign.iter().position(|&(c, o)| c == id && o != p)?;
+    pub(super) fn hand_owner(&mut self, p: PlayerId, uid: Uid) -> Option<PlayerId> {
+        let i = self.foreign.iter().position(|&(c, o)| c == uid && o != p)?;
         Some(self.foreign.remove(i).1)
     }
 

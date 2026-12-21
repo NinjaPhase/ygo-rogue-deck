@@ -416,7 +416,7 @@ fn great_moth_is_summoned_by_its_procedure_and_can_be_negated() {
         let mut d = duel(&[GREAT_MOTH]);
         place(&mut d, 0, 0, PETIT_MOTH, Position::FaceUpAttack);
         let mut cocoon = FieldCard::new(COCOON_OF_EVOLUTION, Position::FaceUpAttack, 0);
-        cocoon.equipped_to = Some(CardRef::monster(0, 0));
+        cocoon.equipped_to = d.tracked(CardRef::monster(0, 0));
         cocoon.equip_turns = turns;
         d.players[0].spell_traps[0] = Some(cocoon);
         d

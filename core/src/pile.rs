@@ -42,7 +42,8 @@ pub struct Card {
 
 /// What points at one card: it is that card while its `uid` and `life`
 /// match.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// `Default`: no card (uid 0 is never dealt), found nowhere.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Tracked {
     pub uid: Uid,
     pub life: u32,

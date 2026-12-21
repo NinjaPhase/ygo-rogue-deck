@@ -61,8 +61,15 @@ impl Duel {
 
     /// The opponent's monsters, in zone order (to see whether they changed
     /// after an attack was declared: a replay).
-    pub(super) fn opponent_monsters(&self) -> Vec<CardId> {
-        self.players[opponent(self.turn_player)].monsters.iter().flatten().map(|m| m.card).collect()
+    pub(super) fn opponent_monsters(&self) -> Vec<Tracked> {
+        self.players[opponent(self.turn_player)].monsters.iter().flatten().map(FieldCard::tracked).collect()
+    }
+
+    /// The attack, while its attacker is still the card that declared it
+    /// (rule `targets-are-cards`): where it is, and its target.
+    pub(super) fn attacking(&self) -> Option<(CardRef, AttackTarget)> {
+        let (r, target, t) = self.attack?;
+        self.is(r, t).then_some((r, target))
     }
 
     /// The turn player's monster in `attacker` declares an attack.
@@ -74,7 +81,7 @@ impl Duel {
         let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
         m.attacked_this_turn = true;
         m.attacks_this_turn = m.attacks_this_turn.saturating_add(1);
-        let card = m.card;
+        let card = m.tracked();
         // Its cost, paid as it declares the attack (Dark Elf).
         if cost > 0 {
             self.change_lp(tp, -cost, false, ev);
@@ -85,10 +92,10 @@ impl Duel {
         }
         ev.push(Event::Attack { player: tp, attacker, target });
         let defender = match target {
-            AttackTarget::Monster(z) => self.players[opponent(tp)].monsters[z].as_ref().map(|m| m.card),
+            AttackTarget::Monster(z) => self.players[opponent(tp)].monsters[z].as_ref().map(FieldCard::tracked),
             AttackTarget::Direct => None,
         };
-        self.attack = Some((r, target));
+        self.attack = Some((r, target, card));
         self.mirror_wall_marks();
         self.attack_field = self.opponent_monsters();
         self.spawned.push(Todo::Window { responder: opponent(tp), cause: WindowCause::Attack { attacker: r, target } });
@@ -110,7 +117,7 @@ impl Duel {
         self.leaving_field.retain(|&c| c != card);
         let mut f = FieldCard::placed(moved, Position::FaceUpAttack, self.turn);
         f.owner = (owner != at.player).then_some(owner);
-        f.equipped_to = Some(attacker);
+        f.equipped_to = self.tracked(attacker);
         self.players[at.player].spell_traps[zone] = Some(f);
         ev.push(Event::Equip { player: at.player, card, to: attacker });
         if let Some(a) = self.card_at(attacker) {
@@ -122,8 +129,8 @@ impl Duel {
     /// The attacking monster has attacked while the defender's face-up
     /// Mirror Walls were: its ATK is halved while each stays.
     fn mirror_wall_marks(&mut self) {
-        let Some((r, _)) = self.attack else { return };
-        let walls: Vec<CardRef> = self.mirror_walls(opponent(r.player));
+        let Some((r, _)) = self.attacking() else { return };
+        let walls: Vec<Tracked> = self.mirror_walls(opponent(r.player)).into_iter().filter_map(|w| self.tracked(w)).collect();
         if let Some(m) = self.field_card_mut(r) {
             for w in walls {
                 if !m.halved_by.contains(&w) {
@@ -135,23 +142,23 @@ impl Duel {
 
     /// Whether the attack is still on: its attacker and target where they
     /// were.
-    fn attack_stands(&self, attacker: usize, card: CardId, target: AttackTarget, defender: Option<CardId>) -> bool {
+    fn attack_stands(&self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>) -> bool {
         let tp = self.turn_player;
         let a = CardRef::monster(tp, attacker);
-        self.field_card(a).is_some_and(|m| m.card == card && m.position.is_attack())
+        self.field_card(a).is_some_and(|m| m.tracked() == card && m.position.is_attack())
             && match target {
                 AttackTarget::Direct => true,
-                AttackTarget::Monster(z) => self.players[opponent(tp)].monsters[z].as_ref().map(|m| m.card) == defender,
+                AttackTarget::Monster(z) => self.players[opponent(tp)].monsters[z].as_ref().map(FieldCard::tracked) == defender,
             }
     }
 
     /// The start of the damage step: a replay if the opponent's monsters
     /// changed, else the face-down target is flipped and damage
     /// calculation's window opens.
-    pub(super) fn start_damage_step(&mut self, attacker: usize, card: CardId, target: AttackTarget, defender: Option<CardId>, ev: &mut Vec<Event>) {
+    pub(super) fn start_damage_step(&mut self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
         let op = opponent(tp);
-        let still = self.field_card(CardRef::monster(tp, attacker)).is_some_and(|m| m.card == card && m.position.is_attack());
+        let still = self.field_card(CardRef::monster(tp, attacker)).is_some_and(|m| m.tracked() == card && m.position.is_attack());
         if still && (self.opponent_monsters() != self.attack_field || !self.attack_stands(attacker, card, target, defender)) {
             if self.attack_targets(attacker).is_empty() {
                 self.end_battle_step();
@@ -177,7 +184,7 @@ impl Duel {
             let def = self.players[op].monsters[zone].as_mut().expect("the attack stands");
             if def.position == Position::FaceDownDefense {
                 def.position = Position::FaceUpDefense;
-                flipped = Some(def.card);
+                flipped = Some(def.tracked());
                 ev.push(Event::Flip { player: op, zone, card: def.card });
             }
         }
@@ -196,16 +203,23 @@ impl Duel {
     pub(super) fn calculate_damage(
         &mut self,
         attacker: usize,
-        card: CardId,
+        a_is: Tracked,
         target: AttackTarget,
-        defender: Option<CardId>,
-        flipped: Option<CardId>,
+        d_is: Option<Tracked>,
+        f_is: Option<Tracked>,
         ev: &mut Vec<Event>,
     ) {
         let tp = self.turn_player;
         let op = opponent(tp);
         self.mirror_wall_marks();
-        let fought = self.attack_stands(attacker, card, target, defender);
+        let fought = self.attack_stands(attacker, a_is, target, d_is);
+        // The cards themselves (rule `targets-are-cards`), by code for
+        // what follows.
+        let card = self.card_at(CardRef::monster(tp, attacker)).filter(|_| fought).unwrap_or_default();
+        let defender = match target {
+            AttackTarget::Monster(z) if fought && d_is.is_some() => self.card_at(CardRef::monster(op, z)),
+            _ => None,
+        };
         let mut destroyed = [None, None];
         let mut by = [None, None];
         if fought
@@ -261,7 +275,7 @@ impl Duel {
             // (D.D. Warrior), each with the other as the event's card.
             if let (AttackTarget::Monster(z), Some(d)) = (target, defender) {
                 let d_ref = CardRef::monster(op, z);
-                if self.card_at(a_ref) == Some(card) && self.card_at(d_ref) == Some(d) {
+                if self.is(a_ref, a_is) && d_is.is_some_and(|t| self.is(d_ref, t)) {
                     self.spawn_trigger(a_ref, card, Trigger::AfterDamageCalc, Some(d_ref));
                     self.spawn_trigger(d_ref, d, Trigger::AfterDamageCalc, Some(a_ref));
                 }
@@ -270,30 +284,34 @@ impl Duel {
         // A monster flipped by the attack uses its FLIP effect after damage
         // calculation, even destroyed by the battle (it is still on the
         // field; from the GY if something else sent it there).
-        if let (Some(card), AttackTarget::Monster(z)) = (flipped, target) {
+        if let (Some(f), AttackTarget::Monster(z)) = (f_is, target) {
             let r = CardRef::monster(op, z);
-            let at = if self.card_at(r) == Some(card) {
+            let at = if self.is(r, f) {
                 Some(r)
             } else {
-                self.players[op].graveyard.iter().rposition(|&c| c == card).map(|i| CardRef::grave(op, i))
+                self.players[op].graveyard.find_uid(f.uid).map(|i| CardRef::grave(op, i))
             };
-            if let Some(at) = at {
+            if let Some(at) = at
+                && let Some(card) = self.card_at(at)
+            {
                 self.spawn_trigger(at, card, Trigger::Flip, None);
             }
         }
         // The monster attacked: its `when(attacked(this))` effect, from the
         // field or the GY, if the attacker is still there to be its card.
         let a_ref = CardRef::monster(tp, attacker);
-        if let (true, Some(d), AttackTarget::Monster(z)) = (fought, defender, target)
-            && self.card_at(a_ref) == Some(card)
+        if let (true, Some(d), AttackTarget::Monster(z)) = (fought, d_is, target)
+            && self.is(a_ref, a_is)
         {
             let r = CardRef::monster(op, z);
-            let at = if self.card_at(r) == Some(d) {
+            let at = if self.is(r, d) {
                 Some(r)
             } else {
-                self.players[op].graveyard.iter().rposition(|&c| c == d).map(|i| CardRef::grave(op, i))
+                self.players[op].graveyard.find_uid(d.uid).map(|i| CardRef::grave(op, i))
             };
-            if let Some(at) = at {
+            if let Some(at) = at
+                && let Some(d) = self.card_at(at)
+            {
                 self.spawn_trigger(at, d, Trigger::Attacked, Some(a_ref));
             }
         }
@@ -316,7 +334,7 @@ impl Duel {
 
     /// What damage calculation would do for the current attack.
     pub(super) fn battle_outcome(&self) -> Option<BattleOutcome> {
-        let (a_ref, target) = self.attack?;
+        let (a_ref, target) = self.attacking()?;
         let (tp, op) = (a_ref.player, opponent(a_ref.player));
         if !self.field_card(a_ref)?.position.is_attack() {
             return None;

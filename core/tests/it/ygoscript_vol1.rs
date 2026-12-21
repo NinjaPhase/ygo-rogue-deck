@@ -129,7 +129,7 @@ fn each_equip_gives_300_to_its_own_type_only() {
         let (atk, def) = (d.atk(mine), d.def(mine));
         activate(&mut d, equip, vec![mine]);
         assert_eq!((d.atk(mine), d.def(mine)), (atk + 300, def + 300), "{equip}");
-        assert_eq!(d.players[0].spell_traps.iter().flatten().find(|s| s.card == equip).and_then(|s| s.equipped_to), Some(mine));
+        assert_eq!(d.players[0].spell_traps.iter().flatten().find(|s| s.card == equip).and_then(|s| s.equipped_to), d.tracked(mine));
         assert_eq!(d.atk(CardRef::monster(0, 1)), d.card(other).unwrap().atk);
         // It leaves with the monster, and the gain with it.
         d.players[0].monsters[0] = None;

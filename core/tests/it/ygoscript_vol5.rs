@@ -295,7 +295,7 @@ fn larvae_moth_is_summoned_by_tributing_a_cocooned_petit_moth() {
     let mut d = duel(&[LARVAE_MOTH]);
     place(&mut d, 0, 0, PETIT_MOTH, Position::FaceUpAttack);
     d.players[0].spell_traps[0] = Some(FieldCard::new(COCOON_OF_EVOLUTION, Position::FaceUpAttack, 0));
-    d.players[0].spell_traps[0].as_mut().unwrap().equipped_to = Some(CardRef::monster(0, 0));
+    d.players[0].spell_traps[0].as_mut().unwrap().equipped_to = d.tracked(CardRef::monster(0, 0));
     let source = hand_ref(&d, 0, LARVAE_MOTH);
     // Not yet 2 turns.
     d.players[0].spell_traps[0].as_mut().unwrap().equip_turns = 1;

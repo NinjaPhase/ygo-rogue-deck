@@ -250,7 +250,7 @@ as it was there, and `original_atk`/`original_def`. Its other stats read
 |---|---|---|
 | `all(filter, zones)` | Every card there that matches | As it resolves. `all(spell, $target.1)` filters cards already found |
 | `select(filter, n, zones[, out])` | The player picks `n` as it resolves | `up_to = true`: 1 to `n`, Done to stop. `select = true`: shown even with one choice from a Deck. `by = $opp`: the opponent picks, seeing the cards |
-| `target(filter, n, zones, slot)` | Picked as the effect activates, into `$target.slot` | At resolution the engine checks only that it is the same card in the same place; re-check anything else with `all(filter, $target.1)`. `select = true` (only matters from a Deck); `up_to = true` (only on the effect's last `target`). Never inside `if` |
+| `target(filter, n, zones, slot)` | Picked as the effect activates, into `$target.slot` | At resolution the engine checks only that it is still the same card (rule `targets-are-cards`): followed if it moved within the field, gone if it left or was turned face-down. Re-check anything else with `all(filter, $target.1)`. `select = true` (only matters from a Deck); `up_to = true` (only on the effect's last `target`). Never inside `if` |
 | `target(cards, slot)` | Target known cards (Trap Hole: `target($event.card, 1)`) | |
 | `random(filter, n, zones)` | `n` at random (the duel's RNG) | White Magical Hat: `discard(random(card, 1, $opp.hand))` |
 | `top_of_deck(players, n)` | The top `n` of their Decks | |
@@ -708,7 +708,4 @@ leave the card unimplemented and say why. Never approximate (rule
 - `win(...)` is checked for cards in the hand only.
 - `lock_position` takes one Type.
 - `$event.destroys` sees `destroy`s only.
-- A target is a place: a target that moves before resolution (taken by
-  Enemy Controller into another zone) is lost, though the OCG ruling
-  sometimes keeps it (Ring of Destruction).
 - Sigils and curses have no duel effects yet.

@@ -401,9 +401,21 @@ field, as above.
   (`picking`, `choosing_position`, `choosing_player`), push the
   operands back, and set `st.pc = i.at` so it runs again once answered.
   The answer arrives in `Ctx`.
-- **Always re-check cards at resolution.** A `CardRef` is a place, not a
-  card. Compare `card_at(r)` with the id you expect (see
-  `ctx.trigger_card` in `chain.rs`).
+- **Keep a card, not a place or a code** (rule `targets-are-cards`). A
+  `CardRef` is a place, good only till something moves; a `CardId` is a
+  card code, shared by every copy. To point at a card past this step,
+  keep `duel.tracked(r)` (a `Tracked`); `duel.find(t)` is where it is now
+  (`None` once it is a new card: it left, or was turned face-down) and
+  `duel.is(r, t)` whether the card at `r` is still it. A link's targets,
+  its own card, its trigger card, equips and links
+  (`FieldCard.equipped_to`, read with `equipped_monster`), the attack and
+  timed returns are kept this way already. Never look a card up by its
+  code.
+- **Move the card, not its code.** `take` gives the `Card` (code and
+  identity): push that onto the pile it goes to (`put_in_grave`,
+  `put_in_hand`, `pile.push(card)`), and put it on the field with
+  `FieldCard::placed(card, ...)`. `FieldCard::new(code, ...)` makes a new
+  card: for Tokens and test boards only.
 - **Emit an `Event`** for everything visible. Reuse an existing variant
   when one fits (`AddedToHand`, `Placed`, `Equip`, `Destroyed`...).
 
@@ -495,8 +507,9 @@ opponent's 2nd turn after this" means.
 3. Call `self.spawn_trigger(where_the_card_is, card, Trigger::New,
    Some(event_card))` where the event happens in the engine. That place
    decides timing (e.g. after damage calculation). Pass the card that
-   caused it as the trigger card. Scripts read it as `$event.card`, and
-   it's cleared if that card has moved.
+   caused it as the trigger card. Scripts read it as `$event.card`: it
+   follows that card if it moved within the field, and is cleared once it
+   is a new card (`targets-are-cards`).
 4. If it's a response window rather than a trigger (like Trap Hole's
    `OpponentSummon`, Mirror Force's `OpponentAttack`), wire it into
    `legal.rs`: the `answers` list and a `fits` arm for its

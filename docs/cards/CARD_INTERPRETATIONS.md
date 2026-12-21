@@ -298,7 +298,9 @@ PSCT punctuation says where each part of the text goes.
 ## 5. Resolution
 
 - `rechecks-on-resolution` - The engine's own check of a target at
-  resolution is only that the same card is still in the same place.
+  resolution is only that it is still the same card
+  (`targets-are-cards`): followed if it moved within the field, lost if
+  it left or was turned face-down.
   Anything else (still face-up, ATK still 1000 or more) the script must
   re-check by filtering the target again: Trap Hole's
   `destroy(all(face_up & atk >= 1000, $target.1))`. Compare each card

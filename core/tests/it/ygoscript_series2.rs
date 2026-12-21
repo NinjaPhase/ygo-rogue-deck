@@ -1434,7 +1434,7 @@ fn spellbinding_circle_goes_when_mirror_force_destroys_its_monster() {
     }
     d.apply(Action::Activate { source: CardRef::spell_trap(1, 3), targets: vec![CardRef::monster(0, 3)] }).unwrap();
     pass_windows(&mut d);
-    assert_eq!(d.players[1].spell_traps[3].as_ref().and_then(|f| f.equipped_to), Some(CardRef::monster(0, 3)));
+    assert_eq!(d.players[1].spell_traps[3].as_ref().and_then(|f| f.equipped_to), d.tracked(CardRef::monster(0, 3)));
     to_phase(&mut d, Phase::Battle);
     let attacker = (0..5).find(|&z| monster(&d, 0, z) == Some(SILVER_FANG)).unwrap();
     d.apply(Action::Attack { attacker, target: AttackTarget::Direct }).unwrap();
@@ -1467,7 +1467,7 @@ fn spellbinding_then_mirror_force(card: CardId, targets: Vec<CardRef>) {
     }
     d.apply(Action::Activate { source: CardRef::spell_trap(1, 3), targets: vec![CardRef::monster(0, 3)] }).unwrap();
     pass_windows(&mut d);
-    assert_eq!(d.players[1].spell_traps[3].as_ref().and_then(|f| f.equipped_to), Some(CardRef::monster(0, 3)), "linked in Main Phase 1");
+    assert_eq!(d.players[1].spell_traps[3].as_ref().and_then(|f| f.equipped_to), d.tracked(CardRef::monster(0, 3)), "linked in Main Phase 1");
     to_phase(&mut d, Phase::Battle);
     let target = if d.players[1].monsters.iter().any(Option::is_some) { AttackTarget::Monster(3) } else { AttackTarget::Direct };
     d.apply(Action::Attack { attacker: 2, target }).unwrap();
@@ -2013,7 +2013,7 @@ fn sword_hunter_equips_the_monsters_it_destroyed() {
     d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
     run(&mut d);
     to_phase(&mut d, Phase::Main2);
-    assert!(d.players[0].spell_traps.iter().flatten().any(|f| f.card == SILVER_FANG && f.equipped_to == Some(CardRef::monster(0, 0))));
+    assert!(d.players[0].spell_traps.iter().flatten().any(|f| f.card == SILVER_FANG && f.equipped_to == d.tracked(CardRef::monster(0, 0))));
     assert_eq!(d.atk(CardRef::monster(0, 0)), 2650);
 }
 
@@ -2341,13 +2341,13 @@ fn tailor_of_the_fickle_moves_an_equip_card() {
     place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
     place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
     let mut axe = FieldCard::new(AXE_OF_DESPAIR, Position::FaceUpAttack, 0);
-    axe.equipped_to = Some(CardRef::monster(1, 0));
+    axe.equipped_to = d.tracked(CardRef::monster(1, 0));
     axe.script_equip = [1000, 0];
     d.players[1].spell_traps[0] = Some(axe);
     assert_eq!(d.atk(CardRef::monster(1, 0)), 2700);
     activate(&mut d, TAILOR_OF_THE_FICKLE, vec![CardRef::spell_trap(1, 0)]);
     pass_windows(&mut d);
-    assert_eq!(d.players[1].spell_traps[0].as_ref().unwrap().equipped_to, Some(CardRef::monster(0, 0)));
+    assert_eq!(d.players[1].spell_traps[0].as_ref().unwrap().equipped_to, d.tracked(CardRef::monster(0, 0)));
     assert_eq!(d.atk(CardRef::monster(0, 0)), 2200);
     assert_eq!(d.atk(CardRef::monster(1, 0)), 1700);
 }
@@ -2507,7 +2507,7 @@ fn kiseitai_becomes_an_equip_on_its_attacker_and_drains_lp() {
     pass_windows(&mut d);
     assert_eq!(monster(&d, 1, 0), None);
     let st = d.players[1].spell_traps.iter().flatten().find(|f| f.card == KISEITAI).expect("an equip");
-    assert_eq!(st.equipped_to, Some(CardRef::monster(0, 0)));
+    assert_eq!(st.equipped_to, d.tracked(CardRef::monster(0, 0)));
     assert_eq!(monster(&d, 0, 0), Some(BATTLE_OX_8), "no damage calculation");
     next_turn(&mut d, Phase::Main1);
     next_turn(&mut d, Phase::Main1);
@@ -2703,7 +2703,7 @@ fn a_face_down_magical_hats_spell_is_no_spell_on_the_field() {
 
 fn equip_on(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, to: CardRef) {
     let mut f = FieldCard::new(id, Position::FaceUpAttack, 0);
-    f.equipped_to = Some(to);
+    f.equipped_to = d.tracked(to);
     d.players[p].spell_traps[zone] = Some(f);
 }
 
@@ -2718,7 +2718,7 @@ fn tailor_moves_an_equip_only_to_a_correct_target() {
     place(&mut d, 0, 1, GAIA_THE_FIERCE_KNIGHT, Position::FaceUpAttack);
     activate(&mut d, TAILOR_OF_THE_FICKLE, vec![CardRef::spell_trap(1, 0)]);
     pass_windows(&mut d);
-    assert_eq!(d.players[1].spell_traps[0].as_ref().unwrap().equipped_to, Some(CardRef::monster(0, 1)));
+    assert_eq!(d.players[1].spell_traps[0].as_ref().unwrap().equipped_to, d.tracked(CardRef::monster(0, 1)));
 }
 
 #[test]
@@ -2734,7 +2734,7 @@ fn tailor_moving_snatch_steal_gives_one_back_and_takes_the_other() {
     pass_windows(&mut d);
     assert_eq!(on_field(&d, 0, BATTLE_OX_8), 1, "Battle Ox taken");
     assert_eq!(on_field(&d, 1, SILVER_FANG), 1, "Silver Fang given back");
-    let to = d.players[0].spell_traps[0].as_ref().unwrap().equipped_to.unwrap();
+    let to = d.equipped_monster(CardRef::spell_trap(0, 0)).unwrap();
     assert_eq!(d.card_at(to), Some(BATTLE_OX_8));
 }
 

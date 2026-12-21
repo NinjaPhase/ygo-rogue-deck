@@ -220,8 +220,8 @@ impl Duel {
             // $out.1)` after a `destroy`: Dragon Piper's "if you destroy any").
             8 => data.is_some(),
             // The current attack's target, and its attacker.
-            9 => matches!(self.attack, Some((a, AttackTarget::Monster(z))) if r == CardRef::monster(opponent(a.player), z)),
-            10 => self.attack.is_some_and(|(a, _)| a == r),
+            9 => matches!(self.attacking(), Some((a, AttackTarget::Monster(z))) if r == CardRef::monster(opponent(a.player), z)),
+            10 => self.attacking().is_some_and(|(a, _)| a == r),
             11 => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Ritual)),
             12 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Effect)),
             13 => env.this == Some(r),
@@ -362,7 +362,7 @@ impl Duel {
                 let mut out: Vec<CardRef> = Vec::new();
                 for l in self.chain.iter().filter(|l| of.contains(&l.source)) {
                     if i.op == Op::TargetsOf {
-                        out.extend(l.targets.iter().map(|(r, _)| *r));
+                        out.extend(self.targets_now(l).into_iter().flatten());
                     } else {
                         out.extend(self.retargets(l));
                     }
@@ -421,7 +421,7 @@ impl Duel {
             }
             // Shift: the monsters the attacker could attack now.
             Op::AttackOptions => {
-                let t = match self.attack {
+                let t = match self.attacking() {
                     Some((a, _)) if a.player == self.turn_player => {
                         let op = opponent(a.player);
                         self.attack_targets(a.idx)
@@ -437,7 +437,7 @@ impl Duel {
                 st.stack.push(Value::Cards(t));
             }
             Op::AttackTargetOf => {
-                let t = match self.attack {
+                let t = match self.attacking() {
                     Some((a, AttackTarget::Monster(z))) => vec![CardRef::monster(opponent(a.player), z)],
                     _ => Vec::new(),
                 };
@@ -445,7 +445,7 @@ impl Duel {
             }
             Op::EquippedToOf => {
                 let of = cards(pop(st)?)?;
-                let to: Vec<CardRef> = of.iter().filter_map(|&r| self.field_card(r).and_then(|f| f.equipped_to)).collect();
+                let to: Vec<CardRef> = of.iter().filter_map(|&r| self.equipped_monster(r)).collect();
                 st.stack.push(Value::Cards(to));
             }
             // The top n of each's Deck, top first (Cyber Jar).
@@ -567,7 +567,7 @@ impl Duel {
                 st.stack.push(Value::Cards(a.into_iter().filter(|r| !b.contains(r)).collect()));
             }
             Op::AttachedTo => {
-                let mut to: Vec<CardRef> = cards(pop(st)?)?.into_iter().filter_map(|r| self.field_card(r).and_then(|f| f.equipped_to)).collect();
+                let mut to: Vec<CardRef> = cards(pop(st)?)?.into_iter().filter_map(|r| self.equipped_monster(r)).collect();
                 to.dedup();
                 st.stack.push(Value::Cards(to));
             }
@@ -696,7 +696,7 @@ impl Duel {
             // Immortal of Thunder in the GY).
             Op::Marked => {
                 let marked = cards(pop(st)?)?.into_iter().any(|r| {
-                    self.field_card(r).is_some_and(|f| f.marked) || self.card_at(r).is_some_and(|id| self.marked_left.contains(&id))
+                    self.field_card(r).is_some_and(|f| f.marked) || self.tracked(r).is_some_and(|t| self.marked_left.contains(&t.uid))
                 });
                 st.stack.push(Value::Int(marked as i32));
             }
@@ -1075,18 +1075,16 @@ impl Duel {
     /// every card a `select` could pick).
     fn would_destroy(&self, at: Option<CardRef>) -> Vec<CardRef> {
         let Some(at) = at else { return Vec::new() };
-        let Some(link) = self.chain.iter().rev().find(|l| l.source == at && self.card_at(at) == Some(l.card)) else { return Vec::new() };
+        let Some(link) = self.chain.iter().rev().find(|l| l.source == at && self.link_in_place(l)) else { return Vec::new() };
         let Some(eff) = self.link_effect(link) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, link.card) else { return Vec::new() };
         let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
-        let picks: Vec<CardRef> = link.targets.iter().map(|(r, _)| *r).collect();
+        let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
             _ => VmState::default(),
         };
-        for (_, cards) in &mut st.targets {
-            cards.retain(|r| link.targets.iter().any(|(t, id)| t == r && self.card_at(*r) == Some(*id)));
-        }
+        self.follow_targets(link, &mut st);
         st.stack.clear();
         st.pc = s.effects[i].resolution as usize;
         let mut out = Vec::new();
@@ -1123,6 +1121,22 @@ impl Duel {
         out
     }
 
+    /// Where a link's targets are now, in its order (rule
+    /// `targets-are-cards`): a target that is a new card is nowhere.
+    pub(super) fn targets_now(&self, l: &Link) -> Vec<Option<CardRef>> {
+        l.targets.iter().map(|&(_, _, t)| self.find(t)).collect()
+    }
+
+    /// The target slots of a link's resolution, bound to the places its
+    /// targets were chosen at: each moved to where that card is now, and
+    /// dropped if it is a new card.
+    fn follow_targets(&self, l: &Link, st: &mut VmState) {
+        let now: Vec<(CardRef, Option<CardRef>)> = l.targets.iter().map(|&(r, _, t)| (r, self.find(t))).collect();
+        for (_, cards) in &mut st.targets {
+            *cards = cards.iter().filter_map(|r| now.iter().find(|(was, _)| was == r).and_then(|(_, n)| *n)).collect();
+        }
+    }
+
     /// Whether paying the cost at `start` surely takes one of the user's
     /// monsters off the field (a fixed card, not a pick): Magical
     /// Labyrinth's `tribute(this.equipped)`.
@@ -1145,7 +1159,8 @@ impl Duel {
     /// What the link `l` could target instead of its one target: its
     /// effect's targets now, when its only choice is that one target.
     fn retargets(&self, l: &Link) -> Vec<CardRef> {
-        let [(now, _)] = l.targets.as_slice() else { return Vec::new() };
+        let [(_, _, t)] = l.targets.as_slice() else { return Vec::new() };
+        let now = self.find(*t);
         let Some(id) = self.card_at(l.source) else { return Vec::new() };
         let Some(eff) = self.card(id).and_then(|c| c.effects.get(l.effect)) else { return Vec::new() };
         let choices = self.script_choices(eff, id);
@@ -1155,7 +1170,7 @@ impl Duel {
         self.script_target_options(eff, l.player, l.source, l.trigger_card)
             .into_iter()
             .filter_map(|t| match t.as_slice() {
-                [r] if r != now => Some(*r),
+                [r] if Some(*r) != now => Some(*r),
                 _ => None,
             })
             .collect()
@@ -1168,7 +1183,7 @@ impl Duel {
     /// isn't an Equip Card: none.
     pub(super) fn equip_targets(&self, r: CardRef) -> Vec<CardRef> {
         let Some(f) = self.field_card(r).filter(|f| r.loc == Location::SpellTrap && f.position.is_face_up() && !f.tie.link) else { return Vec::new() };
-        let Some(now) = f.equipped_to else { return Vec::new() };
+        let Some(now) = self.equipped_monster(r) else { return Vec::new() };
         let Some(card) = self.card(f.card).filter(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip)) else { return Vec::new() };
         // Its equip: the effect whose choice is its target.
         let Some(eff) = card.effects.iter().find(|e| {
@@ -1265,8 +1280,9 @@ impl Duel {
         }
         let flags = flags.ok_or_else(|| format!("{name} doesn't equip or link"))?;
         use crate::script::op::{EQUIP_BOUND_DESTROYED, EQUIP_BOUND_LEAVES, EQUIP_CONTROL, EQUIP_LINK};
+        let to_is = self.tracked(to);
         let f = self.field_card_mut(at).ok_or("no card there")?;
-        f.equipped_to = Some(to);
+        f.equipped_to = to_is;
         f.tie = crate::state::Tie {
             link: flags & EQUIP_LINK != 0,
             control: flags & EQUIP_CONTROL != 0,
@@ -1391,7 +1407,7 @@ impl Duel {
         let Some((s, i)) = self.script_of(&eff, link.card) else { return };
         let Some(start) = s.effects[i].activation else { return };
         let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
-        let picks: Vec<CardRef> = link.targets.iter().map(|(r, _)| *r).collect();
+        let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = VmState { pc: start as usize, ..Default::default() };
         let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
         let mut used = 0;
@@ -1432,7 +1448,7 @@ impl Duel {
     pub(super) fn script_resolve(&mut self, link: &Link, eff: &EffectDecl, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, i)) = self.script_of(eff, link.card) else { return true };
         let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
-        let picks: Vec<CardRef> = link.targets.iter().map(|(r, _)| *r).collect();
+        let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
             _ => VmState::default(),
@@ -1440,9 +1456,12 @@ impl Duel {
         // Slot 0: every pick as made (Polymerization's Fusion Monster and
         // materials, which come from the engine, not a `target`).
         slot_set(&mut st.targets, 0, picks);
-        for (_, cards) in &mut st.targets {
-            cards.retain(|r| link.targets.iter().any(|(t, id)| t == r && self.card_at(*r) == Some(*id)));
-        }
+        // Each target where it is now: the card itself, followed if it
+        // moved within the field (Ring of Destruction's target taken by
+        // Enemy Controller), gone if it is a new card (rule
+        // `targets-are-cards`). A cost's output keeps the places its cards
+        // left (Catapult Turtle's `left`).
+        self.follow_targets(link, &mut st);
         st.stack.clear();
         st.pc = s.effects[i].resolution as usize;
         // What its cost took off the field, as it was (Catapult Turtle).
@@ -1560,7 +1579,7 @@ impl Duel {
         let owner = self.owner_of(r);
         let (moved, proper) = self.take(r, ev)?;
         let card = moved.id;
-        if let Some(i) = self.foreign.iter().position(|&(c, _)| c == card) {
+        if let Some(i) = self.foreign.iter().position(|&(c, _)| c == moved.uid) {
             self.foreign.remove(i);
         }
         // Summoned by the card its summon condition names (Harpie Lady
@@ -2045,24 +2064,8 @@ impl Duel {
                     for (&z, f) in order.iter().zip(taken) {
                         self.players[p].monsters[z] = f;
                     }
-                    // What points at a moved card follows it.
-                    let moved = |r: CardRef| -> CardRef {
-                        match zones.iter().position(|&z| r == CardRef::monster(p, z)) {
-                            Some(k) => CardRef::monster(p, order[k]),
-                            None => r,
-                        }
-                    };
-                    for q in 0..2 {
-                        let pl = &mut self.players[q];
-                        for f in pl.monsters.iter_mut().chain(pl.spell_traps.iter_mut()).chain(std::iter::once(&mut pl.field_zone)).flatten() {
-                            if let Some(t) = f.equipped_to {
-                                f.equipped_to = Some(moved(t));
-                            }
-                            for h in f.halved_by.iter_mut() {
-                                *h = moved(*h);
-                            }
-                        }
-                    }
+                    // What points at a moved card follows it: it points
+                    // at the card (rule `targets-are-cards`).
                 }
             }
             // To this player's hand till the end of the turn (Graverobber).
@@ -2072,8 +2075,8 @@ impl Duel {
                 for (r, moved, _, owner) in self.take_all(&from, ev) {
                     let card = moved.id;
                     self.players[me].hand.push(moved);
-                    self.foreign.push((card, owner));
-                    self.borrowed.push((card, me));
+                    self.foreign.push((moved.uid, owner));
+                    self.borrowed.push((moved.uid, me));
                     ev.push(Event::AddedToHand { player: me, card });
                     done.push(r);
                 }
@@ -2098,7 +2101,7 @@ impl Duel {
                     }
                     let to = opponent(owner);
                     self.players[to].deck.push(moved);
-                    self.foreign.push((card, owner));
+                    self.foreign.push((moved.uid, owner));
                     ev.push(Event::ReturnedToDeck { player: to, card, bottom: false });
                     decks.push(to);
                     done.push(r);
@@ -2154,7 +2157,7 @@ impl Duel {
                     && let Some(k) = self.chain.iter().rposition(|l| of.contains(&l.source))
                     && self.retargets(&self.chain[k]).contains(&new)
                 {
-                    self.chain[k].targets = vec![(new, id)];
+                    self.chain[k].targets = vec![(new, id, self.tracked(new).unwrap_or_default())];
                     done.push(new);
                 }
                 st.stack.push(Value::Cards(done));
@@ -2165,14 +2168,16 @@ impl Duel {
                 let mut done = Vec::new();
                 // One the attacker could attack now (not the one it attacks).
                 if let Some(&new) = to.iter().find(|r| r.loc == Location::Monster)
-                    && let Some((a, now)) = self.attack
+                    && let Some((a, now)) = self.attacking()
                     && new.player != a.player
                     && now != AttackTarget::Monster(new.idx)
                     && self.attack_targets(a.idx).contains(&AttackTarget::Monster(new.idx))
-                    && let Some(id) = self.card_at(new)
+                    && let Some(id) = self.tracked(new)
                 {
                     let target = AttackTarget::Monster(new.idx);
-                    self.attack = Some((a, target));
+                    if let Some(at) = self.attack.as_mut() {
+                        at.1 = target;
+                    }
                     for t in self.todo.iter_mut().chain(self.spawned.iter_mut()) {
                         if let Todo::DamageStart { attacker, target: tt, defender, .. } = t
                             && *attacker == a.idx
@@ -2200,8 +2205,9 @@ impl Duel {
                     let tie = self.field_card(r).map(|f| f.tie).unwrap_or_default();
                     let card = self.field_card(r).map(|f| f.card).unwrap_or_default();
                     self.untie(r, ev);
+                    let m_is = self.tracked(m);
                     if let Some(f) = self.field_card_mut(r) {
-                        f.equipped_to = Some(m);
+                        f.equipped_to = m_is;
                         f.tie = tie;
                     }
                     ev.push(Event::Equip { player: r.player, card, to: m });
@@ -2232,9 +2238,10 @@ impl Duel {
                     }
                     self.not_to_grave(card);
                     self.players[owner].banished.push(moved);
+                    let is = self.players[owner].banished.cards().last().map(|c| c.tracked()).unwrap_or_default();
                     ev.push(Event::Banished { player: r.player, card, by: me });
                     let zone = before.iter().find(|(q, _)| *q == r).and_then(|(_, p)| *p).map(|p| (r.player, r.idx, p));
-                    self.returns.push(TimedReturn { card, owner, standby_of, left: n, zone });
+                    self.returns.push(TimedReturn { card, is, owner, standby_of, left: n, zone });
                     done.push(r);
                 }
                 self.sync_locks();
@@ -2346,8 +2353,9 @@ impl Duel {
                     ctx.this = Some(this);
                 }
                 let Some(target) = target else { return true };
+                let target_is = self.tracked(target);
                 let Some(f) = self.field_card_mut(this) else { return true };
-                f.equipped_to = Some(target);
+                f.equipped_to = target_is;
                 if flags & EQUIP_ORIGINAL != 0 {
                     f.script_original = Some([atk, def]);
                 } else {
@@ -2725,7 +2733,7 @@ impl Duel {
                         };
                         let mut f = FieldCard::placed(moved, Position::FaceUpAttack, self.turn);
                         f.owner = (owner != to.player).then_some(owner);
-                        f.equipped_to = Some(to);
+                        f.equipped_to = self.tracked(to);
                         if original {
                             let c = self.card(card);
                             f.script_original = Some([c.map_or(0, |c| c.atk), c.map_or(0, |c| c.def)]);
@@ -2929,8 +2937,9 @@ impl Duel {
                 let answered = ctx.trigger_card.and_then(|t| self.chain.iter().rposition(|l| l.source == t));
                 if let Some(link) = answered
                     && self.card_at(at) == Some(ctx.card)
+                    && let Some(is) = self.tracked(at)
                 {
-                    self.decoys.push(Decoy { player: me, at, card: ctx.card, link });
+                    self.decoys.push(Decoy { player: me, at, card: ctx.card, is, link });
                 }
             }
             // Targets are chosen at activation (rule `target-means-target`).

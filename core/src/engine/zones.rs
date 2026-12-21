@@ -10,6 +10,7 @@ impl Duel {
         match r.loc {
             Location::Monster => {
                 let equips = self.equips_of(r);
+                let links = self.links_of(r);
                 // The ATK it had there (Time Wizard's damage, Catapult
                 // Turtle's): face-up, or its ATK if Set.
                 let face_up = self.field_card(r).is_some_and(|m| m.position.is_face_up());
@@ -17,7 +18,7 @@ impl Duel {
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
                 self.left_atk.push(Left { at: r, card: m.card, atk, face_up, marked: m.marked });
                 if m.marked {
-                    self.marked_left.push(m.card);
+                    self.marked_left.push(m.uid);
                 }
                 self.leaving_field.push(m.card);
                 for (_, eq) in equips {
@@ -25,7 +26,7 @@ impl Duel {
                 }
                 // Cards linked to it stay, linked to nothing (`destroy`
                 // destroys them when it is destroyed).
-                for l in self.links_of(r) {
+                for l in links {
                     if let Some(f) = self.field_card_mut(l) {
                         f.equipped_to = None;
                     }
@@ -37,7 +38,7 @@ impl Duel {
                 self.left_atk.push(Left { at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
                 // Sent from the field to the GY (Black Pendant, Gust).
                 self.leaving_field.push(s.card);
-                if let Some(m) = s.equipped_to {
+                if let Some(m) = s.equipped_to.and_then(|t| self.find(t)) {
                     self.let_go(m, s.tie, true, ev);
                 }
                 Some((s.as_card(), false))
@@ -177,7 +178,7 @@ impl Duel {
         // A monster's linked Spells/Traps (Spellbinding Circle) and an
         // equip's bound monster (Premature Burial) are destroyed with it.
         let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
-        let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|f| f.equipped_to);
+        let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|_| self.equipped_monster(r));
         let face_up = self.field_card(r).is_some_and(|f| f.position.is_face_up());
         let Some((moved, proper)) = self.take(r, ev) else { return false };
         let card = moved.id;
@@ -265,16 +266,9 @@ impl Duel {
         m.control_until = until.filter(|_| owner != p);
         let card = m.card;
         self.players[p].monsters[zone] = Some(m);
+        // Its equips and links stay on it: they point at the card, not
+        // the zone (rule `targets-are-cards`).
         let to = CardRef::monster(p, zone);
-        // Its equips and links stay on it.
-        for q in 0..2 {
-            let pl = &mut self.players[q];
-            for f in pl.spell_traps.iter_mut().chain(pl.monsters.iter_mut()).flatten() {
-                if f.equipped_to == Some(r) {
-                    f.equipped_to = Some(to);
-                }
-            }
-        }
         ev.push(Event::ControlChanged { player: p, card, zone });
         // Ameba, Griggle: to its owner's opponent, face-up; its owner uses
         // the effect, once while it is face-up.
@@ -303,16 +297,6 @@ impl Duel {
             m.control_until = None;
             owners[k] = owner;
         }
-        for q in 0..2 {
-            let pl = &mut self.players[q];
-            for f in pl.spell_traps.iter_mut().chain(pl.monsters.iter_mut()).flatten() {
-                if f.equipped_to == Some(a) {
-                    f.equipped_to = Some(b);
-                } else if f.equipped_to == Some(b) {
-                    f.equipped_to = Some(a);
-                }
-            }
-        }
         let (ca, cb) = (ma.card, mb.card);
         let (up_a, up_b) = (ma.position.is_face_up(), mb.position.is_face_up());
         self.players[b.player].monsters[b.idx] = Some(ma);
@@ -336,7 +320,7 @@ impl Duel {
         let Some(zone) = zone else { return false };
         let moved = self.players[p].hand.remove(hand_idx);
         let mut set = FieldCard::placed(moved, Position::FaceDownDefense, self.turn);
-        set.owner = self.hand_owner(p, card);
+        set.owner = self.hand_owner(p, moved.uid);
         if field {
             if self.players[p].field_zone.is_some() {
                 self.send_to_grave(CardRef::field_zone(p), ev);
@@ -365,9 +349,11 @@ impl Duel {
     /// The card at `at` stays where it is, tied to nothing.
     pub(super) fn untie(&mut self, at: CardRef, ev: &mut Vec<Event>) {
         let Some(f) = self.field_card_mut(at) else { return };
-        let Some(m) = f.equipped_to.take() else { return };
+        let Some(t) = f.equipped_to.take() else { return };
         let tie = std::mem::take(&mut f.tie);
-        self.let_go(m, tie, false, ev);
+        if let Some(m) = self.find(t) {
+            self.let_go(m, tie, false, ev);
+        }
     }
 
     /// The monster at `r` was turned face-down: a new card to whatever
@@ -376,9 +362,7 @@ impl Duel {
     /// Premature Burial doesn't take it); cards linked to it stay, linked
     /// to nothing (Call of the Haunted leaving later doesn't take it).
     pub(super) fn turned_face_down(&mut self, r: CardRef, ev: &mut Vec<Event>) {
-        if let Some(f) = self.field_card_mut(r) {
-            f.renew();
-        }
+        let me = self.tracked(r);
         let equips: Vec<CardRef> = self.equips_of(r).into_iter().map(|(_, at)| at).collect();
         // Its own tie first: Snatch Steal letting go moves it.
         for at in [r].into_iter().chain(self.links_of(r)).chain(equips.iter().copied()) {
@@ -386,6 +370,13 @@ impl Duel {
         }
         for at in equips {
             self.destroy(at, false, ev);
+        }
+        // Now a new card (rule `targets-are-cards`), where it is now
+        // (Snatch Steal letting go moved it).
+        if let Some(now) = me.and_then(|t| self.find(t))
+            && let Some(f) = self.field_card_mut(now)
+        {
+            f.renew();
         }
     }
 
@@ -401,12 +392,11 @@ impl Duel {
     /// Place `card` in `p`'s free Monster Zone, face-up in `position`: a
     /// summon. The zone, or `None` when there is none.
     pub(super) fn place_monster(&mut self, p: PlayerId, moved: Card, position: Position) -> Option<usize> {
-        let card = moved.id;
         let zone = self.players[p].free_monster_zone()?;
         let mut m = FieldCard::placed(moved, position, self.turn);
         m.summoned_turn = Some(self.turn);
         // A new card on the field: no mark from before.
-        self.marked_left.retain(|&c| c != card);
+        self.marked_left.retain(|&c| c != moved.uid);
         self.players[p].monsters[zone] = Some(m);
         Some(zone)
     }
@@ -431,7 +421,7 @@ impl Duel {
                 self.players[q].locked &= !(1 << z);
             }
             // Still banished (another card's effect may have moved it).
-            let Some(i) = self.players[t.owner].banished.iter().rposition(|&c| c == t.card) else { continue };
+            let Some(i) = self.players[t.owner].banished.find(t.is) else { continue };
             match t.zone {
                 Some((q, z, position)) if self.players[q].monsters[z].is_none() => {
                     let moved = self.players[t.owner].banished.remove(i);
@@ -439,7 +429,7 @@ impl Duel {
                     if q != t.owner {
                         m.owner = Some(t.owner);
                     }
-                    self.marked_left.retain(|&c| c != t.card);
+                    self.marked_left.retain(|&c| c != m.uid);
                     self.players[q].monsters[z] = Some(m);
                     ev.push(Event::SpecialSummon { player: q, card: t.card, zone: z });
                 }

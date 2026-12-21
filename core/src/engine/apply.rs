@@ -448,7 +448,7 @@ impl Duel {
                     continue;
                 }
                 let (old, new): (Vec<CardRef>, Vec<CardRef>) =
-                    same.into_iter().partition(|r| self.kotodama_seen.iter().any(|(q, id)| q == r && self.card_at(*r) == Some(*id)));
+                    same.into_iter().partition(|&r| self.tracked(r).is_some_and(|t| self.kotodama_seen.contains(&t)));
                 if old.is_empty() || new.is_empty() {
                     doomed.extend(old);
                 }
@@ -459,7 +459,7 @@ impl Duel {
         for r in doomed {
             self.destroy_as(r, false, false, ev);
         }
-        self.kotodama_seen = up.into_iter().filter(|&(r, id)| self.card_at(r) == Some(id)).collect();
+        self.kotodama_seen = up.into_iter().filter_map(|(r, _)| self.tracked(r)).collect();
         any
     }
 }

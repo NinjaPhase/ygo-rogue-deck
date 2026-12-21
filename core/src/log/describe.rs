@@ -204,7 +204,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
 pub fn describe_link(duel: &Duel, l: &Link) -> String {
     let mut s = format!("p{} {}", l.player, name(duel, l.card));
     if !l.targets.is_empty() {
-        let t: Vec<_> = l.targets.iter().map(|&(_, id)| name(duel, id)).collect();
+        let t: Vec<_> = l.targets.iter().map(|&(_, id, _)| name(duel, id)).collect();
         s += &format!(" -> [{}]", t.join(", "));
     }
     if l.negated {

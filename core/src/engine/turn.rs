@@ -105,7 +105,7 @@ impl Duel {
         for p in 0..2 {
             for z in 0..SPELL_TRAP_ZONES {
                 let r = CardRef::spell_trap(p, z);
-                let Some(to) = self.field_card(r).filter(|f| f.position.is_face_up()).and_then(|f| f.equipped_to) else { continue };
+                let Some(to) = self.field_card(r).filter(|f| f.position.is_face_up()).and_then(|_| self.equipped_monster(r)) else { continue };
                 if to.player == tp
                     && let Some(f) = self.field_card_mut(r)
                 {
@@ -273,17 +273,18 @@ impl Duel {
     /// limit ends the Duel).
     pub(super) fn end_turn(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
         // Graverobber's card not used: back to its owner's GY.
-        for (card, p) in std::mem::take(&mut self.borrowed) {
-            let Some(i) = self.players[p].hand.iter().rposition(|&c| c == card) else {
+        for (uid, p) in std::mem::take(&mut self.borrowed) {
+            let Some(i) = self.players[p].hand.find_uid(uid) else {
                 // On the field (Set): still charged when it is activated.
-                if self.players[p].spell_traps.iter().flatten().any(|f| f.card == card) {
-                    self.borrowed.push((card, p));
+                if self.players[p].spell_traps.iter().flatten().any(|f| f.uid == uid) {
+                    self.borrowed.push((uid, p));
                 }
                 continue;
             };
             let owner = self.owner_of(CardRef::hand(p, i));
             let moved = self.players[p].hand.remove(i);
-            if let Some(k) = self.foreign.iter().position(|&(c, o)| c == card && o == owner) {
+            let card = moved.id;
+            if let Some(k) = self.foreign.iter().position(|&(c, o)| c == uid && o == owner) {
                 self.foreign.remove(k);
             }
             self.put_in_grave(owner, moved, false);

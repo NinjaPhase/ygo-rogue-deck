@@ -124,6 +124,8 @@ pub enum PromptKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TimedReturn {
     pub card: CardId,
+    /// The card banished (found again from it).
+    pub is: Tracked,
     pub owner: PlayerId,
     /// Whose Standby Phases count.
     pub standby_of: PlayerId,
@@ -164,13 +166,17 @@ pub struct Link {
     pub source: CardRef,
     pub card: CardId,
     pub trigger: Trigger,
-    /// The chosen cards and who they were when chosen.
-    pub targets: Vec<(CardRef, CardId)>,
+    /// Which card it is (rule `targets-are-cards`): `source` is found
+    /// again from it as the link resolves.
+    pub is: Option<Tracked>,
+    /// The chosen cards: where each was when chosen, its code, and the
+    /// card itself (found again from it as the link resolves).
+    pub targets: Vec<(CardRef, CardId, Tracked)>,
     /// The monster that opened the window it answered.
     pub trigger_card: Option<CardRef>,
     /// Which card `trigger_card` was then, to find it again if it moved
     /// before the link resolves.
-    pub trigger_id: Option<CardId>,
+    pub trigger_id: Option<Tracked>,
     /// Negated: it resolves without effect.
     pub negated: bool,
     /// The activation of a Spell/Trap Card (not a monster's effect).
@@ -211,8 +217,10 @@ pub(super) struct Pending {
     pub(super) card: CardId,
     pub(super) trigger: Trigger,
     pub(super) trigger_card: Option<CardRef>,
+    /// Which card `source` is (found again from it).
+    pub(super) is: Option<Tracked>,
     /// Which card `trigger_card` was when the trigger happened.
-    pub(super) trigger_id: Option<CardId>,
+    pub(super) trigger_id: Option<Tracked>,
     pub(super) effect: usize,
 }
 
@@ -254,6 +262,7 @@ pub(super) struct Decoy {
     pub(super) player: PlayerId,
     pub(super) at: CardRef,
     pub(super) card: CardId,
+    pub(super) is: Tracked,
     /// The chain index of the link it answered.
     pub(super) link: usize,
 }
@@ -273,10 +282,10 @@ pub(super) enum Todo {
     Window { responder: PlayerId, cause: WindowCause },
     Effect(Pending),
     /// Start of the damage step of a declared attack.
-    DamageStart { attacker: usize, card: CardId, target: AttackTarget, defender: Option<CardId> },
+    DamageStart { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked> },
     /// Damage calculation (`flipped`: the target was flipped face-up at
     /// the start of the damage step).
-    DamageCalc { attacker: usize, card: CardId, target: AttackTarget, defender: Option<CardId>, flipped: Option<CardId> },
+    DamageCalc { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, flipped: Option<Tracked> },
     /// The end of the Damage Step: the monsters destroyed by battle (where
     /// they are, which card) go to the GY, after the effects that
     /// damage calculation set off (FLIP, `attacked`) have resolved.

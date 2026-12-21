@@ -3,6 +3,7 @@
 //! `mod` line here.
 
 mod ai_executor;
+mod card_identity;
 mod chain;
 mod challenge;
 mod characters;

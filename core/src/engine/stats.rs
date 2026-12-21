@@ -107,7 +107,7 @@ impl Duel {
                 // Any filter (Chorus of Sanctuary).
                 Continuous::BoostIf { atk, def, pred } if self.script_pred_on(at, pred, r) => Some(if k == 0 { atk } else { def }),
                 // Its equip card's, counted by the equip (Germ Infection).
-                Continuous::EquippedGains { atk, def, per } if self.field_card(at).is_some_and(|f| f.equipped_to == Some(r)) => {
+                Continuous::EquippedGains { atk, def, per } if self.is_equipped_to(at, r) => {
                     Some(if k == 0 { atk } else { def } * self.script_count(p, at, per))
                 }
                 _ => None,
@@ -119,7 +119,7 @@ impl Duel {
             && let Some(m) = self.field_card(r)
             && !m.halved_by.is_empty()
         {
-            let walls = self.mirror_walls(opponent(r.player));
+            let walls: Vec<Tracked> = self.mirror_walls(opponent(r.player)).into_iter().filter_map(|w| self.tracked(w)).collect();
             let n = m.halved_by.iter().filter(|w| walls.contains(w)).count();
             return (0..n).fold(total, |a, _| (a + 1) / 2);
         }
@@ -160,12 +160,13 @@ impl Duel {
     /// monster's too: Invitation to a Dark Sleep).
     pub fn links_of(&self, r: CardRef) -> Vec<CardRef> {
         let mut out = Vec::new();
+        let Some(t) = self.tracked(r) else { return out };
         for p in 0..2 {
             let pl = &self.players[p];
             let sts = pl.spell_traps.iter().enumerate().map(|(z, c)| (CardRef::spell_trap(p, z), c));
             let mons = pl.monsters.iter().enumerate().map(|(z, c)| (CardRef::monster(p, z), c));
             for (at, c) in sts.chain(mons) {
-                if c.as_ref().is_some_and(|c| c.tie.link && c.equipped_to == Some(r)) {
+                if c.as_ref().is_some_and(|c| c.tie.link && c.equipped_to == Some(t)) {
                     out.push(at);
                 }
             }
@@ -175,10 +176,11 @@ impl Duel {
 
     pub fn equips_of(&self, r: CardRef) -> Vec<(CardId, CardRef)> {
         let mut out = Vec::new();
+        let Some(t) = self.tracked(r) else { return out };
         for p in 0..2 {
             for (z, st) in self.players[p].spell_traps.iter().enumerate() {
                 if let Some(st) = st
-                    && st.equipped_to == Some(r)
+                    && st.equipped_to == Some(t)
                     && !st.tie.link
                 {
                     out.push((st.card, CardRef::spell_trap(p, z)));
@@ -412,7 +414,7 @@ impl Duel {
     pub(super) fn attack_barred_by_equip(&self, r: CardRef) -> bool {
         self.continuous()
             .into_iter()
-            .any(|(_, at, c)| c == Continuous::EquippedCannotAttack && self.field_card(at).is_some_and(|f| f.equipped_to == Some(r)))
+            .any(|(_, at, c)| c == Continuous::EquippedCannotAttack && self.is_equipped_to(at, r))
     }
 
     /// The monster at `r` can't attack: a `cannot_attack(<filter>)` holds
@@ -429,7 +431,7 @@ impl Duel {
     pub(super) fn pierces(&self, r: CardRef) -> bool {
         self.continuous().into_iter().any(|(_, at, c)| match c {
             Continuous::Piercing => at == r,
-            Continuous::EquippedPiercing => self.field_card(at).is_some_and(|f| f.equipped_to == Some(r)),
+            Continuous::EquippedPiercing => self.is_equipped_to(at, r),
             _ => false,
         })
     }
@@ -485,7 +487,7 @@ impl Duel {
         let races = self.races_of(r);
         self.continuous().into_iter().find_map(|(_, at, c)| match c {
             // Where it is (Spellbinding Circle).
-            Continuous::EquippedLockPosition if self.field_card(at).is_some_and(|f| f.equipped_to == Some(r)) => Some(!attack),
+            Continuous::EquippedLockPosition if self.is_equipped_to(at, r) => Some(!attack),
             Continuous::LockPosition { race, defense } if races.iter().any(|x| x.eq_ignore_ascii_case(&race)) => Some(defense),
             _ => None,
         })

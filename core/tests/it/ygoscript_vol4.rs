@@ -223,7 +223,7 @@ fn cocoon_of_evolution_equips_from_the_hand_and_sets_petit_moths_stats() {
     pass_windows(&mut d);
     assert!(!d.players[0].hand.contains(&COCOON_OF_EVOLUTION));
     let st = d.players[0].spell_traps.iter().flatten().find(|f| f.card == COCOON_OF_EVOLUTION).expect("in a Spell & Trap Zone");
-    assert_eq!(st.equipped_to, Some(moth));
+    assert_eq!(st.equipped_to, d.tracked(moth));
     assert_eq!((d.atk(moth), d.def(moth)), (0, 2000));
     assert_eq!(d.atk(CardRef::monster(0, 1)), 800, "only the Moth");
 }
