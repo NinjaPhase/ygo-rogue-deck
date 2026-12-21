@@ -1,0 +1,300 @@
+// Spell of Mask (SOM, 2001-04-19), OCG Series 3's first main booster. Labels
+// are the cards' current text, "LP" for "Life Points".
+
+// Ritual and Fusion Monsters.
+
+card the_masked_beast { summon_condition: special_only(by = curse_of_the_masked_beast); }
+card humanoid_worm_drake { materials: [worm_drake, humanoid_slime]; }
+card st_joan { materials: [the_forgiving_maiden, darklord_marie]; }
+
+card curse_of_the_masked_beast {
+    lists: { the_masked_beast: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"The Masked Beast\". You must also Tribute monsters from your hand or field whose total Levels equal 8 or more.";
+        resolve: [ ritual_summon(the_masked_beast) ];
+    }
+}
+
+// Monsters.
+
+card nuvia_the_wicked {
+    effect {
+        label: "If this monster is Normal Summoned, destroy this card.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        resolve: [ destroy(this) ];
+    }
+    effect {
+        label: "If your opponent controls any monster, decrease the ATK of this card by 200 points for each monster on your opponent's side of the field.";
+        continuous: [ boost(this, -200, 0, per = count(monster, $opp.monster_zone)) ];
+    }
+}
+
+card the_unfriendly_amazon {
+    effect {
+        label: "Tribute 1 of your monsters on the field (excluding this monster) during each of your Standby Phases. If you do not, this card is destroyed.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [
+            either(tribute(select(monster & other, 1, $user.monster_zone)), destroy(this),
+                   prompt = "Tribute 1 monster to keep \"The Unfriendly Amazon\"?")
+        ];
+    }
+}
+
+card amazoness_archer {
+    effect {
+        label: "You can Tribute 2 monsters; inflict 1200 damage to your opponent.";
+        condition: [ count(monster, $user.monster_zone) >= 2 ];
+        cost: [ tribute(select(monster, 2, $user.monster_zone), 1) ];
+        resolve: [ damage($opp, 1200) ];
+    }
+}
+
+card lady_assailant_of_flames {
+    effect {
+        label: "FLIP: Banish the top 3 cards of your Deck; inflict 800 damage to your opponent.";
+        condition: [ when(flipped(this)), count(card, $user.deck) >= 3 ];
+        cost: [ banish(top_of_deck($user, 3)) ];
+        resolve: [ damage($opp, 800) ];
+    }
+}
+
+card fire_sorcerer {
+    effect {
+        label: "FLIP: Banish 2 random cards from your hand; inflict 800 damage to your opponent.";
+        condition: [ when(flipped(this)), count(card, $user.hand) >= 2 ];
+        cost: [ banish(random(card, 2, $user.hand)) ];
+        resolve: [ damage($opp, 800) ];
+    }
+}
+
+card spirit_of_the_breeze {
+    effect {
+        label: "As long as this card remains in face-up Attack Position on your side of the field, increase your LP by 1000 points during each of your Standby Phases.";
+        condition: [ during($user.standby_phase), count(face_up & attack_position, this) > 0 ];
+        resolve: [ count(face_up & attack_position, this) > 0, gain_lp($user, 1000) ];
+    }
+}
+
+card dancing_fairy {
+    effect {
+        label: "As long as this card remains in face-up Defense Position on your side of the field, increase your LP by 1000 points during each of your Standby Phases.";
+        condition: [ during($user.standby_phase), count(face_up & defense_position, this) > 0 ];
+        resolve: [ count(face_up & defense_position, this) > 0, gain_lp($user, 1000) ];
+    }
+}
+
+card cure_mermaid {
+    effect {
+        label: "As long as this card remains face-up on your side of the field, increase your LP by 800 points during each of your Standby Phases.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [ count(face_up, this) > 0, gain_lp($user, 800) ];
+    }
+}
+
+card hysteric_fairy {
+    effect {
+        label: "Tribute 2 monsters on your side of the field to increase your LP by 1000 points.";
+        condition: [ count(monster, $user.monster_zone) >= 2 ];
+        cost: [ tribute(select(monster, 2, $user.monster_zone), 1) ];
+        resolve: [ gain_lp($user, 1000) ];
+    }
+}
+
+// Spells.
+
+card jar_of_greed {
+    effect {
+        label: "Draw 1 card.";
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+card lightning_blade {
+    effect {
+        label: "Equip only to a Warrior monster. It gains 800 ATK. All WATER monsters on the field lose 500 ATK.";
+        resolve: [ equip_only(race == WARRIOR, 800, 0) ];
+        continuous: [ boost(attribute == WATER, -500, 0) ];
+    }
+}
+
+card united_we_stand {
+    effect {
+        label: "The equipped monster gains 800 ATK/DEF for each face-up monster you control.";
+        resolve: [ equip_spell(0, 0) ];
+        continuous: [ boost(equipped, 800, 800, per = count(face_up & monster, $user.monster_zone)) ];
+    }
+}
+
+card mage_power {
+    effect {
+        label: "The equipped monster gains 500 ATK/DEF for each Spell/Trap you control.";
+        resolve: [ equip_spell(0, 0) ];
+        continuous: [ boost(equipped, 500, 500, per = count(card, $user.spell_trap_zone | $user.field_zone)) ];
+    }
+}
+
+card mask_of_brutality {
+    effect {
+        label: "The equipped monster gains 1000 ATK and loses 1000 DEF. Once per turn, during your Standby Phase, pay 1000 LP or destroy this card.";
+        resolve: [ equip_spell(1000, -1000) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase) ];
+        resolve: [ either(pay_lp($user, 1000), destroy(this), prompt = "Pay 1000 LP to keep \"Mask of Brutality\"?") ];
+    }
+}
+
+card mask_of_the_accursed {
+    effect {
+        label: "The equipped monster cannot attack. Once per turn, during your Standby Phase: Inflict 500 damage to the controller of the equipped monster.";
+        resolve: [ equip_spell(0, 0) ];
+        continuous: [ cannot_attack(equipped) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), count(equipped_to(this)) > 0 ];
+        resolve: [ damage(equipped_to(this).controller, 500) ];
+    }
+}
+
+card offerings_to_the_doomed {
+    effect {
+        label: "Target 1 face-up monster on the field; destroy that target, also skip your next Draw Phase.";
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            destroy(all(face_up, $target.1)),
+            skip_next($user, draw_phase)
+        ];
+    }
+}
+
+// Traps.
+
+card mask_of_weakness {
+    effect {
+        label: "Target 1 attacking monster; that target loses 700 ATK until the end of this turn.";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [
+            target(face_up & attacking, 1, $opp.monster_zone, 1),
+            boost(all(face_up, $target.1), -700, 0, until = end_of_turn)
+        ];
+    }
+}
+
+card torrential_tribute {
+    effect {
+        label: "When a monster(s) is Summoned: Destroy all monsters on the field.";
+        condition: [ when(summoned($user | $opp, NORMAL | FLIP | SPECIAL)) ];
+        resolve: [ destroy(all(monster, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card jam_defender {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "When an opponent's monster declares an attack on a monster you control: You can target 1 \"Revival Jam\" you control; switch the attack target to that target.";
+        condition: [
+            when(attack_declared($opp)), count(attack_target()) > 0,
+            count(face_up & name == revival_jam, all(monster, $user.monster_zone) & attack_options() - attack_target()) > 0
+        ];
+        optional: true;
+        prompt: "Switch the attack target to your \"Revival Jam\"?";
+        resolve: [
+            target(face_up & name == revival_jam, 1, all(monster, $user.monster_zone) & attack_options() - attack_target(), 1),
+            redirect_attack($target.1)
+        ];
+    }
+}
+
+card chosen_one {
+    effect {
+        label: "Select 1 Monster Card and 2 non-Monster Cards from your hand. Your opponent randomly selects 1 card among them. If it is a Monster Card, it is Special Summoned and send the remaining 2 cards to the Graveyard. If not, send all the cards to the Graveyard.";
+        condition: [ count(!monster & !this_card, $user.hand) >= 2 ];
+        resolve: [
+            select(monster & summonable, 1, $user.hand, 1),
+            select(!monster, 2, $user.hand, 2),
+            reveal(random(card, 1, $out.1 | $out.2), 3),
+            if(count(monster, $out.3) > 0,
+                [ special_summon($out.3), send_to_graveyard(all(card, $out.1 | $out.2) - $out.3) ],
+                [ send_to_graveyard(all(card, $out.1 | $out.2)) ])
+        ];
+    }
+}
+
+// Tribute this face-up card (a cost), then the monster is the player's pick
+// as it resolves among those destroyed by battle this turn.
+card lady_panther {
+    effect {
+        label: "Tribute this face-up card to return 1 of your monsters destroyed as a result of battle during this turn to the top of your Deck.";
+        cost: [ tribute(this) ];
+        resolve: [ to_deck_top(select(monster, 1, destroyed_in_battle($user))) ];
+    }
+}
+
+card crimson_sentry {
+    effect {
+        label: "Tribute this face-up card to return 1 of your monsters destroyed as a result of battle during this turn to the bottom of your Deck.";
+        cost: [ tribute(this) ];
+        resolve: [ to_deck_bottom(select(monster, 1, destroyed_in_battle($user))) ];
+    }
+}
+
+card the_forgiving_maiden {
+    effect {
+        label: "Tribute this face-up card to return to your hand 1 of your monsters destroyed as a result of battle during this turn.";
+        cost: [ tribute(this) ];
+        resolve: [ add_to_hand(select(monster, 1, destroyed_in_battle($user))) ];
+    }
+}
+
+card fairy_guardian {
+    effect {
+        label: "Tribute this face-up card to return 1 Spell Card sent to your Graveyard by your opponent's card effect during this turn to the bottom of your Deck.";
+        cost: [ tribute(this) ];
+        resolve: [ to_deck_bottom(select(spell, 1, sent_by_opponent($user))) ];
+    }
+}
+
+// Its End Phase effect works from the GY once its Spell has resolved.
+card return_of_the_doomed {
+    effect {
+        label: "Discard 1 Monster Card from your hand to the Graveyard. Return 1 of your monsters destroyed and sent to your Graveyard as a result of battle during this turn to your hand at the end of this turn.";
+        cost: [ discard(select(monster, 1, $user.hand)) ];
+        resolve: [ mark(this) ];
+    }
+    effect {
+        label: same;
+        from: graveyard;
+        condition: [ during($user.end_phase), marked(this) ];
+        resolve: [
+            unmark(this),
+            if(count(monster, destroyed_in_battle($user)) > 0, [ add_to_hand(select(monster, 1, destroyed_in_battle($user))) ])
+        ];
+    }
+}
+
+card darklord_marie {
+    effect {
+        label: "Once per turn, during your Standby Phase: You gain 200 LP. This card must be in the Graveyard to activate and to resolve this effect.";
+        from: graveyard;
+        condition: [ during($user.standby_phase) ];
+        resolve: [ count(this_card, $user.graveyard) > 0, gain_lp($user, 200) ];
+    }
+}
+
+// Its payment is the trigger's cost; the summon itself starts no chain.
+card revival_jam {
+    effect {
+        label: "When this card is destroyed by battle and sent to the GY: You can pay 1000 LP; Special Summon it in face-up Defense Position during your next turn's Standby Phase.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        optional: true;
+        prompt: "Pay 1000 LP to Special Summon \"Revival Jam\" during your next Standby Phase?";
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ special_summon_at_standby(this, position = defense) ];
+    }
+}

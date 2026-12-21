@@ -13,6 +13,7 @@ impl Duel {
         self.name_locks.clear();
         self.happenings.clear();
         self.happenings_open = 0;
+        self.grave_log.clear();
         for p in &mut self.players {
             p.normal_summoned_this_turn = false;
             p.summoned_this_turn = false;
@@ -107,6 +108,18 @@ impl Duel {
                     .is_some_and(|d| players_for(d.whose, p).contains(&tp));
                 if fires {
                     self.spawn_trigger(r, card, trigger, None);
+                }
+            }
+            // The GY's, for the cards that say so (Darklord Marie).
+            for i in 0..self.players[p].graveyard.len() {
+                let Some(card) = self.players[p].graveyard.card(i).map(|c| c.id) else { continue };
+                let fires = self
+                    .card(card)
+                    .and_then(|c| c.effects.iter().find(|e| e.trigger == trigger && e.from_grave))
+                    .and_then(|e| e.during)
+                    .is_some_and(|d| players_for(d.whose, p).contains(&tp));
+                if fires {
+                    self.spawn_trigger(CardRef::grave(p, i), card, trigger, None);
                 }
             }
         }

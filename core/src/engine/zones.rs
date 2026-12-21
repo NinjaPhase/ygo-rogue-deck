@@ -36,6 +36,9 @@ impl Duel {
             Location::SpellTrap | Location::FieldZone => {
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
                 self.left_atk.push(Left { at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
+                if s.marked {
+                    self.marked_left.push(s.uid);
+                }
                 // Sent from the field to the GY (Black Pendant, Gust).
                 self.leaving_field.push(s.card);
                 if let Some(m) = s.equipped_to.and_then(|t| self.find(t)) {
@@ -57,6 +60,10 @@ impl Duel {
                     return None;
                 }
                 let card = pile.remove(r.idx);
+                // A mark kept in the GY ends once the card leaves it.
+                if r.loc == Location::Grave {
+                    self.marked_left.retain(|&u| u != card.uid);
+                }
                 // Penguin Knight: from its owner's Deck by the opponent's
                 // effect.
                 if r.loc == Location::Deck && self.effect_player.is_some_and(|e| e != p) {
@@ -104,6 +111,7 @@ impl Duel {
             return;
         }
         self.players[owner].graveyard.push(moved);
+        self.grave_log.push(GraveLog { turn: self.turn, owner, card: moved.tracked(), battle: false, by: self.effect_player });
         // Skull Invitation: its owner takes damage (dealt once the step is
         // done).
         if let Some(n) = self.continuous().into_iter().find_map(|(_, _, c)| match c {
@@ -201,6 +209,11 @@ impl Duel {
             }
         } else {
             self.put_in_grave(owner, moved, proper);
+            // Destroyed by battle: not by anyone's effect.
+            if battle && let Some(l) = self.grave_log.last_mut().filter(|l| l.card == moved.tracked()) {
+                l.battle = true;
+                l.by = None;
+            }
             ev.push(Event::Destroyed { player: r.player, card, battle });
         }
         self.destroying = destroying;
@@ -422,6 +435,14 @@ impl Duel {
     /// `p`'s Standby Phase: banished cards whose time has come are back
     /// (Dimensionhole to its zone, Lightforce Sword's to the hand).
     pub(super) fn timed_returns(&mut self, p: PlayerId, ev: &mut Vec<Event>) {
+        // From a GY (Revival Jam), if it is still the same card there.
+        let due: Vec<TimedSummon> = self.timed_summons.iter().filter(|t| t.standby_of == p).copied().collect();
+        self.timed_summons.retain(|t| t.standby_of != p);
+        for t in due {
+            if let Some(i) = self.players[t.owner].graveyard.find(t.is) {
+                self.vm_special_summon(p, CardRef::grave(t.owner, i), t.position, false, t.card, false, ev);
+            }
+        }
         let mut due = Vec::new();
         self.returns.retain_mut(|t| {
             if t.standby_of != p {

@@ -591,6 +591,21 @@ impl Duel {
                 }
                 st.stack.push(Value::Cards(out));
             }
+            // This turn's, still in the GY.
+            Op::DestroyedInBattle | Op::SentByOpponent => {
+                let Value::Players(ps) = pop(st)? else { return Err("not players".into()) };
+                let battle = i.op == Op::DestroyedInBattle;
+                let mut out = Vec::new();
+                for l in &self.grave_log {
+                    let hit = if battle { l.battle } else { l.by == Some(1 - l.owner) };
+                    if l.turn == self.turn && hit && ps.contains(&l.owner)
+                        && let Some(k) = self.players[l.owner].graveyard.find(l.card)
+                    {
+                        out.push(CardRef::grave(l.owner, k));
+                    }
+                }
+                st.stack.push(Value::Cards(out));
+            }
             Op::EquipsOf => {
                 let at = cards(pop(st)?)?;
                 let out = at.into_iter().flat_map(|r| self.equips_of(r).into_iter().map(|(_, eq)| eq)).collect();
@@ -832,6 +847,8 @@ impl Duel {
             | Op::ShuffleZones
             | Op::RedirectAttack
             | Op::Mark
+            | Op::Unmark
+            | Op::SummonAtStandby
             | Op::AddCounter
             | Op::ShuffleDeck
             | Op::ToDeckBottom
@@ -1084,6 +1101,8 @@ impl Duel {
             Op::NoBattleDamage
             | Op::SwapAtkDef
             | Op::Mark
+            | Op::Unmark
+            | Op::SummonAtStandby
             | Op::AddCounter
             | Op::ShuffleDeck
             | Op::ToDeckBottom
@@ -1651,7 +1670,7 @@ impl Duel {
     /// Special Summon the card at `r` to `p`'s field in `position`: the
     /// zone, if it was.
     #[allow(clippy::too_many_arguments)]
-    fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<usize> {
+    pub(super) fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<usize> {
         self.players[p].free_monster_zone()?;
         // Dark Magic Curtain: no other Summons this turn.
         if self.summon_locked(p, by) {
@@ -2818,10 +2837,36 @@ impl Duel {
                 }
                 st.stack.push(Value::Cards(done));
             }
+            // A monster or Spell/Trap on the field keeps the mark with it;
+            // a card in a pile (a GY) keeps it till it leaves.
             Op::Mark => {
                 for r in cards(pop()) {
-                    if let Some(f) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
-                        f.marked = true;
+                    if is_field(r.loc) {
+                        if let Some(f) = self.field_card_mut(r) {
+                            f.marked = true;
+                        }
+                    } else if let Some(t) = self.tracked(r) {
+                        self.marked_left.push(t.uid);
+                    }
+                }
+            }
+            // Back from the GY at the user's next Standby Phase (Revival Jam).
+            Op::SummonAtStandby => {
+                let position = if i.args[0].int() == 1 { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                for r in cards(pop()).into_iter().filter(|r| r.loc == Location::Grave) {
+                    if let Some(t) = self.tracked(r) {
+                        let card = self.card_at(r).unwrap_or_default();
+                        self.timed_summons.push(TimedSummon { card, is: t, owner: r.player, standby_of: me, position });
+                    }
+                }
+            }
+            Op::Unmark => {
+                for r in cards(pop()) {
+                    if let Some(t) = self.tracked(r) {
+                        self.marked_left.retain(|&u| u != t.uid);
+                    }
+                    if let Some(f) = self.field_card_mut(r) {
+                        f.marked = false;
                     }
                 }
             }
@@ -2851,7 +2896,7 @@ impl Duel {
             // Karu).
             Op::ToDeckBottom => {
                 let mut placed = [0usize; 2];
-                let hand: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Hand).collect();
+                let hand: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Hand | Location::Grave)).collect();
                 let mut taken = self.take_all(&hand, ev);
                 taken.sort_by_key(|(r, ..)| hand.iter().position(|h| h == r));
                 for (_, moved, _, owner) in taken {

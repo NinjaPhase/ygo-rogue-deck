@@ -491,6 +491,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.summons = e.summons;
         d.field_effect = e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster;
         d.face_down_too = e.from == Some(super::op::FROM_FACE_DOWN) && card.kind == CardKind::Monster;
+        d.from_grave = e.from == Some(super::op::FROM_GRAVE);
         d.script = ScriptRef { effect: i as u16, category: e.category };
         out.push(d);
     }

@@ -552,6 +552,19 @@ ops! {
     /// turn, a Set not counting, a negated summon counting
     /// (`has_summoned($user)`).
     HasSummoned = 0xBA, "has_summoned", [];
+    /// Players → the cards of theirs destroyed by battle this turn that are
+    /// still in their GY (Lady Panther, The Forgiving Maiden).
+    DestroyedInBattle = 0xBB, "destroyed_in_battle", [];
+    /// Players → the cards of theirs the opponent's card effects sent to
+    /// their GY this turn that are still there (Fairy Guardian).
+    SentByOpponent = 0xBC, "sent_by_opponent", [];
+    /// Cards stop being marked (`mark`): Return of the Doomed's End Phase
+    /// effect, once done.
+    Unmark = 0xBD, "unmark", [];
+    /// Cards in the user's GY come back at the user's next Standby Phase,
+    /// face-up in Defense (1) or Attack (0) Position, no chain (Revival
+    /// Jam).
+    SummonAtStandby = 0xBE, "special_summon_at_standby", [Smart];
 }
 
 /// `Op::Declare`'s kinds.
@@ -929,6 +942,9 @@ pub const FROM_FIELD: u16 = 100;
 /// `from: face_down;`: a monster's effect it can use while face-down too
 /// (Big Shield Gardna). Past `ZONES`.
 pub const FROM_FACE_DOWN: u16 = 101;
+/// `from: graveyard;`: its phase effect works from the GY (Darklord Marie).
+/// Past `ZONES`.
+pub const FROM_GRAVE: u16 = 102;
 
 pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_zone", "spell_trap_zone", "field_zone", "extra_deck"];
 

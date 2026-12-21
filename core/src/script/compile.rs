@@ -145,7 +145,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 "hand" => 0,
                 "field" => op::FROM_FIELD,
                 "face_down" => op::FROM_FACE_DOWN,
-                _ => return Err(err(pos, format!("`from:` is `hand`, `field` or `face_down`, not `{z}`"))),
+                "graveyard" => op::FROM_GRAVE,
+                _ => return Err(err(pos, format!("`from:` is `hand`, `field`, `face_down` or `graveyard`, not `{z}`"))),
             };
             cx.op(Op::From);
             put_smart(&mut cx.out, n);
@@ -451,7 +452,7 @@ pub const FUNCTIONS: &[&str] = &[
     "battle_phase", "battle_substitute", "battled", "boost", "borrow", "call_coin",
     "cannot_activate", "cannot_attack", "cannot_attack_next_turn", "cannot_be_attacked", "cannot_be_destroyed_by_answered",
     "cannot_change_position", "cannot_set", "card_activated", "change_position", "choose_player",
-    "control_changed", "count", "damage", "declare", "declared", "destroy", "destroy_at",
+    "control_changed", "count", "damage", "declare", "declared", "destroy", "destroy_at", "destroyed_in_battle", "sent_by_opponent",
     "destroy_instead", "destroyed", "destroyed_by_battle", "direct_attack", "discard", "discarded",
     "discarded_from_hand", "draw", "drawn", "drew", "during", "end_battle_phase", "equip",
     "equip_monster", "equipped", "equipped_to", "equips_of", "excavate", "flip", "flipped",
@@ -466,11 +467,11 @@ pub const FUNCTIONS: &[&str] = &[
     "add_counter", "counters", "damage_step", "shuffle_deck", "to_deck_bottom", "keep_counters_while", "position_changed", "only_attacked", "attack_tribute",
     "direct_damage", "last_battle_damage", "destroy_at_battle_end", "negate_attack", "direct_attack_if", "to_other_hand",
     "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "set_spells_first", "shuffle_zones",
-    "skip_next", "special_only", "special_summon", "standby_phases_equipped",
+    "skip_next", "special_only", "special_summon", "special_summon_at_standby", "standby_phases_equipped",
     "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
     "switch_control", "take_control", "takes_battle_damage", "target", "targets_of", "to_deck",
     "to_deck_top", "took_damage", "toon", "top_of_deck", "toss_coins", "tribute", "turn_of", "turn_player",
-    "turns_equipped", "unaffected_by_spells", "unique_names", "when", "win", "would_be_summoned",
+    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned",
 ];
 
 fn positional(args: &[Expr]) -> Vec<Expr> {
@@ -1488,7 +1489,7 @@ impl Cx<'_> {
         for a in args {
             let ExprKind::Named(n, v) = &a.kind else { continue };
             match (name, n.as_str(), &v.kind) {
-                ("special_summon" | "change_position", "position", ExprKind::Ident(p)) if p == "attack" || p == "defense" || p == "set" => {
+                ("special_summon" | "change_position" | "special_summon_at_standby", "position", ExprKind::Ident(p)) if p == "attack" || p == "defense" || p == "set" => {
                     position = match p.as_str() {
                         "attack" => op::position::ATTACK,
                         "defense" => op::position::DEFENSE,
@@ -1881,6 +1882,12 @@ impl Cx<'_> {
                 }
                 self.op(Op::EquipMonster);
                 put_smart(&mut self.out, if monster_original { op::EQUIP_MONSTER_ORIGINAL } else { 0 });
+                Ok(Ty::Cards)
+            }
+            "destroyed_in_battle" | "sent_by_opponent" => {
+                self.arity(e, name, args, &[1], "players: destroyed_in_battle($user), sent_by_opponent($user)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(if name == "destroyed_in_battle" { Op::DestroyedInBattle } else { Op::SentByOpponent });
                 Ok(Ty::Cards)
             }
             "destroyed_by_battle" | "equips_of" => {
@@ -2296,10 +2303,17 @@ impl Cx<'_> {
                 self.op(Op::ShuffleDeck);
                 Ok(Ty::Unit)
             }
-            "mark" => {
-                self.arity(e, name, args, &[1], "the cards: mark(this)")?;
+            "special_summon_at_standby" => {
+                self.arity(e, name, args, &[1], "the cards: special_summon_at_standby(this, position = defense)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
-                self.op(Op::Mark);
+                self.op(Op::SummonAtStandby);
+                put_smart(&mut self.out, if position == op::position::DEFENSE { 1 } else { 0 });
+                Ok(Ty::Unit)
+            }
+            "mark" | "unmark" => {
+                self.arity(e, name, args, &[1], "the cards: mark(this), unmark(this)")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(if name == "mark" { Op::Mark } else { Op::Unmark });
                 Ok(Ty::Unit)
             }
             "marked" => {
