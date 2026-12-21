@@ -111,9 +111,9 @@ card dragon_piper {
         label: "FLIP: Destroy all face-up \"Dragon Capture Jar\"(s) on the field. If you destroy any, change all face-up Dragon-Type monsters on the field to Attack Position.";
         condition: [ when(flipped(this)) ];
         resolve: [
-            destroy(all(face_up & name == dragon_capture_jar, $user.spell_trap_zone | $opp.spell_trap_zone), 1),
+            destroy(all(face_up & name == dragon_capture_jar, ($user | $opp).field), 1),
             count(card, $out.1) > 0,
-            change_position(all(face_up & race == DRAGON, $user.monster_zone | $opp.monster_zone), position = attack)
+            change_position(all(face_up & race == DRAGON, ($user | $opp).monster_zone), position = attack)
         ];
     }
 }
@@ -144,7 +144,7 @@ card solemn_judgment {
         resolve: [ negate_summon($event.card, 1), destroy($out.1) ];
     }
     effect {
-        label: "When a monster(s) would be Summoned, OR a Spell/Trap Card is activated: Pay half your LP; negate the Summon or activation, and if you do, destroy that card.";
+        label: same;
         condition: [ when(card_activated($user | $opp)) ];
         cost: [ pay_lp($user, half) ];
         resolve: [ negate_activation($event.card, 1), destroy($out.1) ];

@@ -4,10 +4,7 @@
 card horn_of_the_unicorn {
     effect {
         label: "The equipped monster gains 700 ATK and DEF.";
-        resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 700, 700)
-        ];
+        resolve: [ equip_spell(700, 700) ];
     }
     effect {
         label: "When this card is sent from the field to the Graveyard: Return it to the top of the Deck.";
@@ -19,8 +16,8 @@ card horn_of_the_unicorn {
 card eternal_rest {
     effect {
         label: "Destroy all monsters equipped with Equip Cards.";
-        condition: [ count(equips > 0, $user.monster_zone | $opp.monster_zone) > 0 ];
-        resolve: [ destroy(all(equips > 0, $user.monster_zone | $opp.monster_zone)) ];
+        condition: [ count(equips > 0, ($user | $opp).monster_zone) > 0 ];
+        resolve: [ destroy(all(equips > 0, ($user | $opp).monster_zone)) ];
     }
 }
 
@@ -105,62 +102,44 @@ card house_of_adhesive_tape {
 // Monsters destroyed by battle that bring out the next one.
 
 card giant_rat {
-    effect {
+    effect floater(EARTH) {
         label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 EARTH monster with 1500 or less ATK from your Deck, in Attack Position.";
-        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == EARTH & atk <= 1500, $user.deck) > 0 ];
-        optional: true;
         prompt: "Special Summon a EARTH monster with 1500 or less ATK from your Deck?";
-        resolve: [ special_summon(select(monster & attribute == EARTH & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
     }
 }
 
 card ufo_turtle {
-    effect {
+    effect floater(FIRE) {
         label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 FIRE monster with 1500 or less ATK from your Deck, in face-up Attack Position.";
-        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == FIRE & atk <= 1500, $user.deck) > 0 ];
-        optional: true;
         prompt: "Special Summon a FIRE monster with 1500 or less ATK from your Deck?";
-        resolve: [ special_summon(select(monster & attribute == FIRE & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
     }
 }
 
 card shining_angel {
-    effect {
+    effect floater(LIGHT) {
         label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 LIGHT monster with 1500 or less ATK from your Deck, in face-up Attack Position.";
-        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == LIGHT & atk <= 1500, $user.deck) > 0 ];
-        optional: true;
         prompt: "Special Summon a LIGHT monster with 1500 or less ATK from your Deck?";
-        resolve: [ special_summon(select(monster & attribute == LIGHT & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
     }
 }
 
 card mother_grizzly {
-    effect {
+    effect floater(WATER) {
         label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 WATER monster with 1500 or less ATK from your Deck, in face-up Attack Position.";
-        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == WATER & atk <= 1500, $user.deck) > 0 ];
-        optional: true;
         prompt: "Special Summon a WATER monster with 1500 or less ATK from your Deck?";
-        resolve: [ special_summon(select(monster & attribute == WATER & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
     }
 }
 
 card flying_kamakiri_1 {
-    effect {
+    effect floater(WIND) {
         label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon 1 WIND monster with 1500 or less ATK from your Deck, in face-up Attack Position.";
-        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == WIND & atk <= 1500, $user.deck) > 0 ];
-        optional: true;
         prompt: "Special Summon a WIND monster with 1500 or less ATK from your Deck?";
-        resolve: [ special_summon(select(monster & attribute == WIND & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
     }
 }
 
 card mystic_tomato {
-    effect {
+    effect floater(DARK) {
         label: "When this card is destroyed by battle and sent to the GY: You can Special Summon 1 DARK monster with 1500 or less ATK from your Deck, in face-up Attack Position.";
-        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == DARK & atk <= 1500, $user.deck) > 0 ];
-        optional: true;
         prompt: "Special Summon a DARK monster with 1500 or less ATK from your Deck?";
-        resolve: [ special_summon(select(monster & attribute == DARK & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
     }
 }
 
@@ -268,12 +247,8 @@ card messenger_of_peace {
     }
     effect {
         label: "Once per turn, during your Standby Phase, pay 100 LP or destroy this card.";
-        condition: [ during(phase($user, standby_phase)) ];
-        resolve: [
-            if(lp($user) >= 100, [
-                if(ask("Pay 100 LP to keep \"Messenger of Peace\"?"), [ pay_lp($user, 100) ], [ destroy(this) ])
-            ], [ destroy(this) ])
-        ];
+        condition: [ during($user.standby_phase) ];
+        resolve: [ either(pay_lp($user, 100), destroy(this), prompt = "Pay 100 LP to keep \"Messenger of Peace\"?") ];
     }
 }
 
@@ -284,7 +259,7 @@ card magical_labyrinth {
     effect {
         label: "Equip only to \"Labyrinth Wall\".";
         resolve: [
-            target(face_up & name == labyrinth_wall, 1, $user.monster_zone, 1, select = true),
+            target(face_up & name == labyrinth_wall, 1, $user.monster_zone, 1),
             equip($target.1, 0, 0)
         ];
     }
@@ -317,7 +292,7 @@ card karate_man {
 card dark_zebra {
     effect {
         label: "If this is the only Monster Card in your control during your Standby Phase, it is changed to Defense Position. You cannot change the position of this card during the same turn.";
-        condition: [ during(phase($user, standby_phase)), count(monster, $user.monster_zone) == 1, count(attack_position, this) == 1 ];
+        condition: [ during($user.standby_phase), count(monster, $user.monster_zone) == 1, count(attack_position, this) == 1 ];
         resolve: [ change_position(this, position = defense), keep_position(this, until = end_of_turn) ];
     }
 }
@@ -342,10 +317,7 @@ card megamorph {
     effect {
         label: "While your LP is lower than your opponent's, the equipped monster's ATK becomes double its original ATK. While your LP is higher, the equipped monster's ATK becomes half its original ATK.";
         continuous: [ megamorph(equipped) ];
-        resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 0, 0)
-        ];
+        resolve: [ equip_spell(0, 0) ];
     }
 }
 
@@ -360,10 +332,10 @@ card spear_cretin {
         resolve: [ mark(this) ];
     }
     effect {
-        label: "FLIP: When this card is sent to the Graveyard after being flipped, each player selects 1 monster from their Graveyard, and Special Summons it in face-up Attack Position or face-down Defense Position.";
+        label: same;
         condition: [ when(sent_to_graveyard(this, from = field)), marked(this) ];
         resolve: [
-            special_summon(select(monster, 1, $user.graveyard, select = true), position = attack_or_set),
+            special_summon(select(monster, 1, $user.graveyard), position = attack_or_set),
             special_summon(select(monster, 1, $opp.graveyard, by = $opp), position = attack_or_set, to = owner)
         ];
     }
@@ -374,7 +346,7 @@ card cyber_jar {
         label: "FLIP: Destroy all monsters on the field, then both players reveal the top 5 cards from their Decks, then Special Summon all revealed Level 4 or lower monsters in face-up Attack Position or face-down Defense Position, also add any remaining cards to their hand. (If either player has less than 5 cards in their Deck, reveal as many as possible.)";
         condition: [ when(flipped(this)) ];
         resolve: [
-            destroy(all(monster, $user.monster_zone | $opp.monster_zone)),
+            destroy(all(monster, ($user | $opp).monster_zone)),
             reveal(top_of_deck($user | $opp, 5), 1),
             special_summon(all(monster & level <= 4, $out.1), position = attack_or_set, to = owner),
             add_to_hand($out.1)
@@ -392,9 +364,9 @@ card jigen_bakudan {
         resolve: [ mark(this) ];
     }
     effect {
-        label: "FLIP: After this card is flipped, Tribute it during your Standby Phase to destroy all monsters you control and inflict damage equal to half of the total ATK of the destroyed cards (excluding this monster) to your opponent.";
+        label: same;
         prompt: "Tribute \"Jigen Bakudan\" to destroy your monsters?";
-        condition: [ during(phase($user, standby_phase)), marked(this) ];
+        condition: [ during($user.standby_phase), marked(this) ];
         cost: [ tribute(this) ];
         resolve: [ destroy(all(monster, $user.monster_zone), 1), damage($opp, sum(atk, $out.1) / 2) ];
     }
@@ -406,7 +378,6 @@ card kotodama {
         continuous: [ unique_names() ];
     }
 }
-
 
 // Wave 10: the Toons. Each is Special Summoned by its own procedure from
 // the hand while its controller has a face-up "Toon World".
@@ -420,68 +391,44 @@ card toon_world {
 
 card blue_eyes_toon_dragon {
     summon_condition: special_only;
-    summon {
+    summon toon_summon {
         label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 2 monsters, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
-        condition: [ count(face_up & name == toon_world, $user.spell_trap_zone) > 0 ];
         cost: [ tribute(select(monster, 2, $user.monster_zone)) ];
     }
-    effect {
-        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 2 monsters, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
-        continuous: [
-            toon(toon_world),
-            cannot_attack(this_card & special_summoned_this_turn),
-            attack_cost(this, 500)
-        ];
+    effect toon {
+        label: same;
     }
 }
 
 card manga_ryu_ran {
     summon_condition: special_only;
-    summon {
+    summon toon_summon {
         label: "(This card is always treated as a \"Toon\" card.)\nCannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 2 monsters, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
-        condition: [ count(face_up & name == toon_world, $user.spell_trap_zone) > 0 ];
         cost: [ tribute(select(monster, 2, $user.monster_zone)) ];
     }
-    effect {
-        label: "(This card is always treated as a \"Toon\" card.)\nCannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 2 monsters, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
-        continuous: [
-            toon(toon_world),
-            cannot_attack(this_card & special_summoned_this_turn),
-            attack_cost(this, 500)
-        ];
+    effect toon {
+        label: same;
     }
 }
 
 card toon_mermaid {
     summon_condition: special_only;
-    summon {
+    summon toon_summon {
         label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand), while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
-        condition: [ count(face_up & name == toon_world, $user.spell_trap_zone) > 0 ];
-        cost: [];
     }
-    effect {
-        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand), while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
-        continuous: [
-            toon(toon_world),
-            cannot_attack(this_card & special_summoned_this_turn),
-            attack_cost(this, 500)
-        ];
+    effect toon {
+        label: same;
     }
 }
 
 card toon_summoned_skull {
     summon_condition: special_only;
-    summon {
+    summon toon_summon {
         label: "(This card is always treated as an \"Archfiend\" card.)\nCannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 1 monster, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
-        condition: [ count(face_up & name == toon_world, $user.spell_trap_zone) > 0 ];
         cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
     }
-    effect {
-        label: "(This card is always treated as an \"Archfiend\" card.)\nCannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 1 monster, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
-        continuous: [
-            toon(toon_world),
-            cannot_attack(this_card & special_summoned_this_turn),
-            attack_cost(this, 500)
-        ];
+    effect toon {
+        label: same;
     }
 }
+

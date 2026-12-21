@@ -2623,6 +2623,21 @@ fn magical_hats_hides_a_monster_among_two_spells_till_the_battle_phase_ends() {
     assert_eq!(d.players[1].graveyard.iter().filter(|&&c| c == DARK_HOLE).count(), 2);
 }
 
+/// The user's ruling: face-down, a Magical Hats Spell/Trap is a monster,
+/// not a Spell/Trap, so "Target 1 Spell/Trap on the field" (`.field`, which
+/// includes the Monster Zones) can't pick it; a Set Trap still can.
+#[test]
+fn a_face_down_magical_hats_spell_is_no_spell_on_the_field() {
+    let mut d = duel(&[MYSTICAL_SPACE_TYPHOON]);
+    let mut hat = FieldCard::new(DARK_HOLE, Position::FaceDownDefense, 0);
+    hat.hat = true;
+    d.players[1].monsters[0] = Some(hat);
+    place(&mut d, 1, 1, SILVER_FANG, Position::FaceDownDefense);
+    set_trap(&mut d, 1, 0, MAGICAL_HATS);
+    let mst = hand_ref(&d, 0, MYSTICAL_SPACE_TYPHOON);
+    assert_eq!(options_at(&d, mst), vec![vec![CardRef::spell_trap(1, 0)]]);
+}
+
 // Shortcuts fixed: correct targets, Prohibition's materials, Magical
 // Hats' links.
 

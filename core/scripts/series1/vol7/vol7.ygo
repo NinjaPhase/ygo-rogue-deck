@@ -26,7 +26,7 @@ card kuriboh {
         label: "During your opponent's turn, at damage calculation: You can discard this card; you take no battle damage from that battle (this is a Quick Effect).";
         from: hand;
         speed: quick;
-        condition: [ during(phase($opp, damage_calculation)), takes_battle_damage($user) ];
+        condition: [ during($opp.damage_calculation), takes_battle_damage($user) ];
         cost: [ discard(this) ];
         resolve: [ no_battle_damage($user) ];
     }
@@ -48,7 +48,7 @@ card catapult_turtle {
     effect {
         label: "Once per turn: You can Tribute 1 monster; inflict damage to your opponent equal to half the Tributed monster's ATK on the field.";
         limit: once_per_turn;
-        cost: [ tribute(select(monster, 1, $user.monster_zone, select = true), 1) ];
+        cost: [ tribute(select(monster, 1, $user.monster_zone), 1) ];
         resolve: [ damage($opp, sum(atk, $out.1) / 2) ];
     }
 }
@@ -58,7 +58,7 @@ card barrel_dragon {
         label: "Once per turn: You can target 1 monster your opponent controls; toss a coin 3 times and destroy it if at least 2 of the results are heads.";
         limit: once_per_turn;
         resolve: [
-            target(monster, 1, $opp.monster_zone, 1, select = true),
+            target(monster, 1, $opp.monster_zone, 1),
             count(card, $target.1) > 0,
             toss_coins(3) >= 2,
             destroy($target.1)
@@ -72,7 +72,7 @@ card princess_of_tsurugi {
     effect {
         label: "FLIP: Inflict 500 damage to your opponent for each Spell and Trap Card on your opponent's side of the field.";
         condition: [ when(flipped(this)) ];
-        resolve: [ damage($opp, count(spell | trap, $opp.spell_trap_zone | $opp.field_zone) * 500) ];
+        resolve: [ damage($opp, count(spell | trap, $opp.field) * 500) ];
     }
 }
 
@@ -120,12 +120,12 @@ card the_unhappy_maiden {
 card mushroom_man_2 {
     effect {
         label: "A player controlling this monster loses 300 Life Points during each of his/her Standby Phases when this card is face-up on the field.";
-        condition: [ during(phase($user, standby_phase)) ];
+        condition: [ during($user.standby_phase) ];
         resolve: [ damage($user, 300) ];
     }
     effect {
         label: "Control of this card is shifted to your opponent by paying 500 Life Points at your own End Phase.";
-        condition: [ during(phase($user, end_phase)), count(card, $opp.monster_zone) < 5 ];
+        condition: [ during($user.end_phase), count(card, $opp.monster_zone) < 5 ];
         optional: true;
         prompt: "Pay 500 LP to give control of Mushroom Man #2 to your opponent?";
         cost: [ pay_lp($user, 500) ];
@@ -145,8 +145,8 @@ card tremendous_fire {
 card shield_sword {
     effect {
         label: "Switch the original ATK and DEF of all face-up monsters currently on the field, until the end of this turn.";
-        condition: [ count(face_up & monster, $user.monster_zone | $opp.monster_zone) > 0 ];
-        resolve: [ swap_atk_def(all(face_up & monster, $user.monster_zone | $opp.monster_zone), until = end_of_turn) ];
+        condition: [ count(face_up & monster, ($user | $opp).monster_zone) > 0 ];
+        resolve: [ swap_atk_def(all(face_up & monster, ($user | $opp).monster_zone), until = end_of_turn) ];
     }
 }
 
@@ -154,7 +154,7 @@ card block_attack {
     effect {
         label: "Target 1 face-up Attack Position monster your opponent controls; change that target to face-up Defense Position.";
         resolve: [
-            target(face_up & attack_position, 1, $opp.monster_zone, 1, select = true),
+            target(face_up & attack_position, 1, $opp.monster_zone, 1),
             change_position($target.1, position = defense)
         ];
     }
@@ -165,10 +165,7 @@ card block_attack {
 card sword_of_deep_seated {
     effect {
         label: "The equipped monster gains 500 ATK/DEF.";
-        resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 500, 500)
-        ];
+        resolve: [ equip_spell(500, 500) ];
     }
     effect {
         label: "If this card is sent to your GY: Place it on top of your Deck.";
@@ -180,10 +177,7 @@ card sword_of_deep_seated {
 card germ_infection {
     effect {
         label: "The ATK of a non Machine-Type monster equipped with this card is decreased by 300 points at each of its Standby Phases.";
-        resolve: [
-            target(face_up & !(race == MACHINE), 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 0, 0)
-        ];
+        resolve: [ equip_only(!(race == MACHINE), 0, 0) ];
         continuous: [ boost(equipped, -300, 0, per = standby_phases_equipped()) ];
     }
 }
@@ -191,10 +185,7 @@ card germ_infection {
 card paralyzing_potion {
     effect {
         label: "A non Machine-Type monster equipped with this card cannot attack.";
-        resolve: [
-            target(face_up & !(race == MACHINE), 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 0, 0)
-        ];
+        resolve: [ equip_only(!(race == MACHINE), 0, 0) ];
         continuous: [ cannot_attack(equipped) ];
     }
 }

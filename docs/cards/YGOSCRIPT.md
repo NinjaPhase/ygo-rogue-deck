@@ -30,7 +30,8 @@ lacks): `docs/cards/IMPLEMENTING_CARDS.md`.
 | | |
 |---|---|
 | `core/scripts/**/*.ygo` | the sources |
-| `core/src/script/` | the compiler: `lexer`, `parser`, `compile`, the instruction set (`op`), smart shorts (`smart`), the file format (`file`), header loading (`load`), `disasm` |
+| `core/scripts/procs.ygo` | the `proc`s and `template`s cards share |
+| `core/src/script/` | the compiler: `lexer`, `parser`, `expand` (procs, templates, shorthands), `compile`, the instruction set (`op`), smart shorts (`smart`), the file format (`file`), header loading (`load`), `disasm` |
 | `core/src/engine/script.rs` | the VM and its actions |
 | `core/examples/ygoc.rs` | the compiler command |
 | `assets/data/cards/cards.dat`, `cards.idx` | the compiled output, committed like `cards.db` |
@@ -40,6 +41,7 @@ lacks): `docs/cards/IMPLEMENTING_CARDS.md`.
 ```
 cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards
 cargo run -p duel_core --example ygoc -- --disasm legendary_sword
+cargo run -p duel_core --example ygoc -- --disasm all > before.asm
 cargo run -p duel_core --example ygoc -- --check VOL6
 ```
 
@@ -135,16 +137,19 @@ card fissure {
 - `choose_player()`: the player picks a player as it resolves (Mooyan
   Curry: `gain_lp(choose_player(), 200)`).
 - Zones are a player's: `$user.hand | $user.deck`, `$opp.monster_zone`,
-  `$user.graveyard | $opp.graveyard`. Players are a bit mask: there is no
+  `($user | $opp).graveyard`. Players are a bit mask: there is no
   `$both`, `$user | $opp` is both (`($user | $opp).graveyard`,
-  `summoned($user | $opp, NORMAL)`).
+  `summoned($user | $opp, NORMAL)`). Write a zone of both players as
+  `($user | $opp).monster_zone`, not `$user.monster_zone |
+  $opp.monster_zone`: one zone lookup instead of two and a union.
 - Slots: `target(..., N)` fills `$target.N`; an action's last argument
   `N` fills `$out.N`.
 - Named arguments come after the others: `target(..., 1, select = true)`
-  makes the player pick even when there is only one choice (the Equip
-  Spells: a `target` an `equip` or `link` takes must have it, or the
-  script doesn't compile); without it (`select = false`, the default) a lone target is
-  picked for them. `up_to = true`: from 1 to the count (Gravedigger Ghoul;
+  makes the player pick even when there is only one choice. Since D205 the
+  engine does that for any pick on the field, in a hand or a GY, so the
+  flag is written only for a pick from a Deck (Thunder Dragon, the
+  floaters); a Deck `target` an `equip` or `link` takes must have it, or
+  the script doesn't compile. `up_to = true`: from 1 to the count (Gravedigger Ghoul;
   only an effect's last `target`). `select(..., up_to = true)` too, as it
   resolves: the player picks 1 or more and stops with Done (The Cheerful
   Coffin).
@@ -551,8 +556,45 @@ Series 2, wave 12:
 - `borrow(cards)`: the opponent's GY cards to this player's hand till the
   end of the turn; activating one deals them 2000 (Graverobber).
 
+### Sharing and shorthands
+
+These are spelled out before the card is compiled (`script/expand.rs`):
+the card compiles exactly as if it had written them out, so
+`--disasm` shows the same code.
+
+- **`proc name(a, b) [ steps ];`** (any file; they live in
+  `core/scripts/procs.ygo`): steps several cards share. A step
+  `equip_only(race == WARRIOR, 300, 300)` becomes the proc's steps with
+  the arguments put in. A proc can't take a built-in function's name, and
+  its `$target.N`/`$out.N` slots are the card's.
+- **`template name(a) effect { ... }`** (or `summon { ... }`): a whole
+  effect. The card writes `effect floater(EARTH) { label: "..."; prompt:
+  "..."; }`; every field it writes replaces the template's. A template has
+  no `label:` (the text is always the card's).
+- **`label: same;`**: the label of the effect before it, for one text the
+  engine needs two effects for (Solemn Judgment, Shift, the Toons).
+- **`($user | $opp).field`**, `$opp.field`: "on the field", the Monster
+  Zones, Spell & Trap Zones and Field Zone (MST's "Spell/Trap on the
+  field", Final Destiny's "all cards on the field"). A face-down Magical
+  Hats Spell/Trap is a monster there, not a Spell/Trap (the user's
+  ruling); another Spell/Trap in a Monster Zone is still one. Not for
+  "Target 1 Spell on the field ... if Set, reveal it" (De-Spell): its
+  `face_down` would take face-down monsters too, so it names the Spell &
+  Trap and Field Zones.
+- **`during($user.standby_phase)`**, `during(($user |
+  $opp).end_phase)`: phases as a player's, like zones; the same as
+  `during(phase($user, standby_phase))`.
+- **`either(a, b, prompt = "...")`**: "do A or B" (Mirror Wall's "pay
+  2000 LP or destroy this card"): if A can be done the player is asked,
+  `yes` does A, else B. A is `pay_lp(who, n)`, `tribute(select(...))` or
+  `discard(select(...))` (what it needs is known); B a step or a list.
+  `by = $opp`: the opponent chooses (Magic Drain).
+
+`count(filter, zones) > 0` (also `>= 1`, `!= 0`, `== 0`, `< 1`) compiles
+to `exists`, which stops at the first card that matches.
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D204) and `COMPILE.md` there (the bytecode).
+(D1–D213) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 

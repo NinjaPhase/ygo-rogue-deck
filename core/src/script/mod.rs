@@ -6,6 +6,7 @@
 pub mod ast;
 pub mod compile;
 pub mod disasm;
+pub mod expand;
 pub mod file;
 pub mod lexer;
 pub mod load;
@@ -96,15 +97,28 @@ pub fn compile_sources(sources: &[(String, String)], idents: &Idents) -> Result<
     let mut errors = Vec::new();
     let mut cards = Vec::new();
     let mut seen: HashMap<u32, (String, u32)> = HashMap::new();
+    // Every file first: a proc or template can be used in any file.
+    let mut shared = expand::Shared::default();
+    let mut parsed = Vec::new();
     for (fi, (name, src)) in sources.iter().enumerate() {
-        let defs = match parser::parse(name, src) {
-            Ok(d) => d,
-            Err(e) => {
-                errors.push(e);
-                continue;
+        match parser::parse_file(name, src) {
+            Ok(p) => {
+                errors.extend(shared.add(name, &p));
+                parsed.push((fi, p));
             }
-        };
-        for d in defs {
+            Err(e) => errors.push(e),
+        }
+    }
+    for (fi, p) in parsed {
+        let name = &sources[fi].0;
+        for d in p.cards {
+            let d = match shared.expand(name, &d) {
+                Ok(d) => d,
+                Err(e) => {
+                    errors.push(e);
+                    continue;
+                }
+            };
             match compile::compile_card(name, &d, idents) {
                 Ok(c) => {
                     if let Some((f, l)) = seen.insert(c.code, (name.clone(), d.pos.line)) {

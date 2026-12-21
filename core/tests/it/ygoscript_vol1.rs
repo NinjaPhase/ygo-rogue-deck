@@ -248,7 +248,10 @@ fn equips_always_ask_for_their_monster() {
     place(&mut d, 0, 0, KAGEMUSHA, Position::FaceUpAttack);
     let choices = d.choices(hand_ref(&d, LEGENDARY_SWORD));
     assert_eq!(choices.len(), 1);
-    assert!(choices[0].select && choices[0].min == 1);
+    assert_eq!(choices[0].min, 1);
+    // The lone monster is on the field: the player is always shown it
+    // (D205), so the script needs no `select = true` (D213).
+    assert_eq!(options(&d, LEGENDARY_SWORD), vec![vec![CardRef::monster(0, 0)]]);
     d.players[1].spell_traps[0] = Some(FieldCard::new(TRAP_HOLE, Position::FaceDownDefense, 0));
     assert!(d.choices(CardRef::spell_trap(1, 0)).iter().all(|c| !c.select));
 }

@@ -11,10 +11,7 @@ card rain_of_mercy {
 card fairy_meteor_crush {
     effect {
         label: "If the equipped monster attacks a Defense Position monster, inflict piercing battle damage to your opponent.";
-        resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 0, 0)
-        ];
+        resolve: [ equip_spell(0, 0) ];
         continuous: [ piercing(equipped) ];
     }
 }
@@ -36,7 +33,7 @@ card minor_goblin_official {
     }
     effect {
         label: "Inflict 500 points of damage to your opponent's Life Points during each of his/her Standby Phases.";
-        condition: [ during(phase($opp, standby_phase)) ];
+        condition: [ during($opp.standby_phase) ];
         resolve: [ damage($opp, 500) ];
     }
 }
@@ -72,7 +69,7 @@ card bite_shoes {
         label: "FLIP: Change the battle position of 1 face-up monster on the field.";
         condition: [ when(flipped(this)) ];
         resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
             change_position($target.1, position = other)
         ];
     }
@@ -103,7 +100,7 @@ card bombardment_beetle {
         label: "FLIP: Pick up and see 1 face-down Defense Position Monster Card on your opponent's side of the field. If it is an Effect Monster, destroy it (its Flip Effect is not activated), and if the card is not, return it to its original position.";
         condition: [ when(flipped(this)) ];
         resolve: [
-            target(face_down & defense_position, 1, $opp.monster_zone, 1, select = true),
+            target(face_down & defense_position, 1, $opp.monster_zone, 1),
             reveal($target.1),
             destroy(all(effect, $target.1))
         ];
@@ -124,7 +121,7 @@ card invitation_to_a_dark_sleep {
         label: "When this monster is summoned (excluding Special Summon), select 1 of your opponent's monsters.";
         condition: [ when(summoned(this, NORMAL | FLIP)) ];
         resolve: [
-            target(monster, 1, $opp.monster_zone, 1, select = true),
+            target(monster, 1, $opp.monster_zone, 1),
             link($target.1)
         ];
     }
@@ -150,11 +147,11 @@ card limiter_removal {
 card burning_land {
     effect {
         label: "When this card is activated: If there are any Field Spell Cards on the field, destroy them.";
-        resolve: [ destroy(all(card, $user.field_zone | $opp.field_zone)) ];
+        resolve: [ destroy(all(card, ($user | $opp).field_zone)) ];
     }
     effect {
         label: "During each player's Standby Phase: The turn player takes 500 damage.";
-        condition: [ during(phase($user | $opp, standby_phase)) ];
+        condition: [ during(($user | $opp).standby_phase) ];
         resolve: [ damage(turn_player(), 500) ];
     }
 }
@@ -164,7 +161,7 @@ card monster_recovery {
         label: "Target 1 monster you control that is owned by you; if that monster is still on the field, shuffle it and your entire hand into the Deck, also, after that, draw cards equal to the number of cards you shuffled from your hand into the Deck by this effect. (You cannot activate this card if you have a card in your hand that is owned by your opponent.)";
         condition: [ count(monster & owned, $user.monster_zone) > 0 ];
         resolve: [
-            target(monster & owned, 1, $user.monster_zone, 1, select = true),
+            target(monster & owned, 1, $user.monster_zone, 1),
             count(monster, $target.1) > 0,
             to_deck($target.1),
             to_deck(all(card, $user.hand), 1),
@@ -197,7 +194,7 @@ card michizure {
         label: "When a monster is sent from the field to your GY, even during the Damage Step: Target 1 monster on the field; destroy it.";
         condition: [ when(sent_to_graveyard($user, from = field)), count(monster, $event.card) > 0 ];
         resolve: [
-            target(monster, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            target(monster, 1, ($user | $opp).monster_zone, 1),
             destroy($target.1)
         ];
     }
@@ -231,10 +228,10 @@ card infinite_dismissal {
     effect {
         label: "Level 3 or lower monsters are destroyed during the End Phase of the turn that they are Normal Summoned or Flip Summoned.";
         condition: [
-            during(phase($user | $opp, end_phase)),
-            count(face_up & level <= 3 & summoned_this_turn, $user.monster_zone | $opp.monster_zone) > 0
+            during(($user | $opp).end_phase),
+            count(face_up & level <= 3 & summoned_this_turn, ($user | $opp).monster_zone) > 0
         ];
-        resolve: [ destroy(all(face_up & level <= 3 & summoned_this_turn, $user.monster_zone | $opp.monster_zone)) ];
+        resolve: [ destroy(all(face_up & level <= 3 & summoned_this_turn, ($user | $opp).monster_zone)) ];
     }
 }
 
@@ -243,7 +240,7 @@ card shadow_of_eyes {
         label: "When a monster(s) is Set on your opponent's field: Target 1 of those Set monsters; change that Set monster to face-up Attack Position. (Flip Effects are not activated.)";
         condition: [ when(set($opp)) ];
         resolve: [
-            target($event.card, 1, select = true),
+            target($event.card, 1),
             change_position($target.1, position = attack, flip_effects = false)
         ];
     }
@@ -297,7 +294,7 @@ card thousand_eyes_restrict {
         limit: once_per_turn;
         condition: [ count(monster, equips_of(this)) == 0 ];
         resolve: [
-            target(monster, 1, $opp.monster_zone, 1, select = true),
+            target(monster, 1, $opp.monster_zone, 1),
             equip_monster($target.1, this, original = true)
         ];
     }
@@ -310,7 +307,7 @@ card thousand_eyes_restrict {
 card goblin_attack_force {
     effect {
         label: "If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and its battle position cannot be changed until the End Phase of your next turn.";
-        condition: [ during(phase($user, battle_phase_end)), count(attacked, this) > 0 ];
+        condition: [ during($user.battle_phase_end), count(attacked, this) > 0 ];
         resolve: [ change_position(this, position = defense), keep_position(this, until = end_of_next_turn) ];
     }
 }
@@ -318,17 +315,17 @@ card goblin_attack_force {
 card vampire_baby {
     effect {
         label: "At the end of the Battle Phase, if this card destroyed a monster by battle and sent it to the Graveyard this turn: You can Special Summon that monster to your side of the field.";
-        condition: [ during(phase($user | $opp, battle_phase_end)), count(monster, destroyed_by_battle(this)) > 0 ];
+        condition: [ during(($user | $opp).battle_phase_end), count(monster, destroyed_by_battle(this)) > 0 ];
         optional: true;
         prompt: "Special Summon the monster \"Vampire Baby\" destroyed by battle?";
-        resolve: [ special_summon(select(monster, 1, destroyed_by_battle(this), select = true)) ];
+        resolve: [ special_summon(select(monster, 1, destroyed_by_battle(this))) ];
     }
 }
 
 card sword_hunter {
     effect {
         label: "At the end of the Battle Phase, if this card destroyed a monster(s) by battle and sent it to the Graveyard this Battle Phase: Equip all those monsters from the Graveyard to this card as an Equip Spell Card(s) with this effect. ● The equipped monster gains 200 ATK.";
-        condition: [ during(phase($user | $opp, battle_phase_end)), count(monster, destroyed_by_battle(this)) > 0 ];
+        condition: [ during(($user | $opp).battle_phase_end), count(monster, destroyed_by_battle(this)) > 0 ];
         resolve: [ equip_monster(destroyed_by_battle(this), this, 200, 0) ];
     }
 }
@@ -345,7 +342,7 @@ card skull_invitation {
 card deepsea_warrior {
     effect {
         label: "As long as \"Umi\" is face-up on the field, this card is unaffected by any Spell Cards.";
-        continuous: [ unaffected_by_spells(count(face_up & name == umi, $user.field_zone | $opp.field_zone) > 0) ];
+        continuous: [ unaffected_by_spells(count(face_up & name == umi, ($user | $opp).field_zone) > 0) ];
     }
 }
 
@@ -353,8 +350,8 @@ card the_legendary_fisherman {
     effect {
         label: "While \"Umi\" is on the field, this card is unaffected by Spell effects and cannot be targeted for attacks, but does not prevent your opponent from attacking you directly.";
         continuous: [
-            unaffected_by_spells(count(face_up & name == umi, $user.field_zone | $opp.field_zone) > 0),
-            cannot_be_attacked(count(face_up & name == umi, $user.field_zone | $opp.field_zone) > 0)
+            unaffected_by_spells(count(face_up & name == umi, ($user | $opp).field_zone) > 0),
+            cannot_be_attacked(count(face_up & name == umi, ($user | $opp).field_zone) > 0)
         ];
     }
 }
@@ -364,7 +361,7 @@ card the_legendary_fisherman {
 card insect_imitation {
     effect {
         label: "Tribute 1 monster. Special Summon 1 Insect-Type monster from your Deck whose Level is 1 higher than the Tributed monster's.";
-        cost: [ tribute(select(monster & count(monster & race == INSECT & level == outer.level + 1, $user.deck) > 0, 1, $user.monster_zone, select = true), 1) ];
+        cost: [ tribute(select(monster & count(monster & race == INSECT & level == outer.level + 1, $user.deck) > 0, 1, $user.monster_zone), 1) ];
         resolve: [ special_summon(select(monster & race == INSECT & level == $out.1.level + 1, 1, $user.deck, select = true)) ];
     }
 }
@@ -373,7 +370,7 @@ card dimensionhole {
     effect {
         label: "Select 1 monster on your side of the field and remove it from play until your next Standby Phase. While the monster is removed from play, the Monster Card Zone of the selected monster cannot be used.";
         resolve: [
-            target(monster, 1, $user.monster_zone, 1, select = true),
+            target(monster, 1, $user.monster_zone, 1),
             banish($target.1, back = standby($user, 1))
         ];
     }
@@ -383,12 +380,10 @@ card magic_drain {
     effect {
         label: "When your opponent activates a Spell Card: They can discard 1 Spell Card to negate this card's effect, otherwise negate the activation of their Spell Card, and if you do, destroy it.";
         condition: [ when(card_activated($opp)), count(spell, $event.card) > 0 ];
+        // The opponent's choice: discard a Spell, or their Spell is negated.
         resolve: [
-            if(count(spell, $opp.hand) > 0, [
-                if(ask("Discard 1 Spell Card to negate \"Magic Drain\"?", by = $opp), [
-                    discard(select(spell, 1, $opp.hand, by = $opp))
-                ], [ negate_activation($event.card, 1), destroy($out.1) ])
-            ], [ negate_activation($event.card, 2), destroy($out.2) ])
+            either(discard(select(spell, 1, $opp.hand, by = $opp)), [ negate_activation($event.card, 1), destroy($out.1) ],
+                   prompt = "Discard 1 Spell Card to negate \"Magic Drain\"?", by = $opp)
         ];
     }
 }
@@ -400,19 +395,19 @@ card shift {
         label: "When your opponent targets exactly 1 monster you control (and no other cards) for an attack, or with a Spell/Trap effect: Target another monster you control that would be an appropriate target; that attack/Spell/Trap now targets the new target.";
         condition: [ when(attack_declared($opp)), count(attack_target()) > 0, count(monster, all(monster, $user.monster_zone) & attack_options() - attack_target()) > 0 ];
         resolve: [
-            target(monster, 1, all(monster, $user.monster_zone) & attack_options() - attack_target(), 1, select = true),
+            target(monster, 1, all(monster, $user.monster_zone) & attack_options() - attack_target(), 1),
             redirect_attack($target.1)
         ];
     }
     effect {
-        label: "When your opponent targets exactly 1 monster you control (and no other cards) for an attack, or with a Spell/Trap effect: Target another monster you control that would be an appropriate target; that attack/Spell/Trap now targets the new target.";
+        label: same;
         condition: [
             when(card_activated($opp)), count(spell | trap, $event.card) > 0,
             count(targets_of($event.card)) == 1, count(monster, targets_of($event.card, $user.monster_zone)) == 1,
             count(other_targets($event.card, $user.monster_zone)) > 0
         ];
         resolve: [
-            target(monster, 1, other_targets($event.card, $user.monster_zone), 1, select = true),
+            target(monster, 1, other_targets($event.card, $user.monster_zone), 1),
             retarget($event.card, $target.1)
         ];
     }

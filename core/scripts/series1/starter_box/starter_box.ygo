@@ -90,7 +90,7 @@ card remove_trap {
     effect {
         label: "Target 1 face-up Trap on the field; destroy that target.";
         resolve: [
-            target(trap & face_up, 1, $user.spell_trap_zone | $opp.spell_trap_zone, 1),
+            target(trap & face_up, 1, ($user | $opp).field, 1),
             destroy($target.1)
         ];
     }

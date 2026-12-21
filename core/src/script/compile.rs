@@ -92,7 +92,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
     let mut blocks: Vec<(usize, Block)> = Vec::new();
     for eff in &card.effects {
         if let Some((pos, slot)) = unpicked_equip(eff) {
-            return Err(err(&pos, format!("an Equip Card's or a link's monster is the player's pick: its `target` needs `select = true` (`$target.{slot}`)")));
+            return Err(err(&pos, format!("an Equip Card's or a link's monster is the player's pick: its `target` from a Deck needs `select = true` (`$target.{slot}`)")));
         }
         let start = cx.out.len();
         cx.op(Op::EffectBegin);
@@ -379,10 +379,20 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             }
             Block::Requires(e) => {
                 let start = cx.out.len();
-                cx.want(&e, false, &[Ty::Cards])?;
-                cx.op(Op::Count);
-                cx.int(0);
-                cx.op(Op::Gt);
+                // Any of `all(f, z)`: stops at the first.
+                if let ExprKind::Call(f, args) = &e.kind
+                    && f == "all"
+                    && let [filter, zones] = args.as_slice()
+                {
+                    cx.cards_in(zones)?;
+                    cx.op(Op::Exists);
+                    cx.per_card(filter, Ty::Bool);
+                } else {
+                    cx.want(&e, false, &[Ty::Cards])?;
+                    cx.op(Op::Count);
+                    cx.int(0);
+                    cx.op(Op::Gt);
+                }
                 cx.op(Op::Ret);
                 cx.spans.push((start as u32, cx.out.len() as u32, e.pos.line));
             }
@@ -393,6 +403,33 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 }
 
 /// A call's positional arguments (named ones, `select = true`, left out).
+/// Every function name the compiler knows (steps, conditions, triggers and
+/// `continuous:` effects): a proc can't take one of them.
+pub const FUNCTIONS: &[&str] = &[
+    "activated", "add_to_hand", "all", "ask", "attack_cost", "attack_declared", "attack_options",
+    "attack_target", "attacked", "attacks", "banish", "banish_instead", "battle_damage",
+    "battle_phase", "battle_substitute", "battled", "boost", "borrow", "call_coin",
+    "cannot_activate", "cannot_attack", "cannot_attack_next_turn", "cannot_be_attacked",
+    "cannot_change_position", "cannot_set", "card_activated", "change_position", "choose_player",
+    "control_changed", "count", "damage", "declare", "declared", "destroy", "destroy_at",
+    "destroy_instead", "destroyed", "destroyed_by_battle", "direct_attack", "discard", "discarded",
+    "discarded_from_hand", "draw", "drawn", "drew", "during", "end_battle_phase", "equip",
+    "equip_monster", "equipped", "equipped_to", "equips_of", "excavate", "flip", "flipped",
+    "free_zones", "fusion_summon", "gain_lp", "give_control", "grave_damage", "halve_attackers",
+    "hand_cost", "if", "keep_position", "link", "lock_position", "lock_zones", "lose_lp", "lp",
+    "mark", "marked", "max", "megamorph", "min", "move_equip", "negate", "negate_activation",
+    "negate_effect", "negate_summon", "no_battle_damage", "no_spell_traps", "other_targets",
+    "parasite", "pay_lp", "phase", "piercing", "race_becomes", "random", "redirect_attack",
+    "reflect_battle_damage", "reorder_deck_top", "reset_discarded", "retarget", "return_to_hand",
+    "returned_to_hand", "reveal", "reveal_hand", "ritual_summon", "second_battle_phase", "select",
+    "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "shuffle_zones",
+    "skip_next", "special_only", "special_summon", "standby_phases_equipped",
+    "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
+    "switch_control", "take_control", "takes_battle_damage", "target", "targets_of", "to_deck",
+    "to_deck_top", "took_damage", "toon", "top_of_deck", "toss_coins", "tribute", "turn_player",
+    "turns_equipped", "unaffected_by_spells", "unique_names", "when", "win", "would_be_summoned",
+];
+
 fn positional(args: &[Expr]) -> Vec<Expr> {
     args.iter().filter(|a| !matches!(a.kind, ExprKind::Named(..))).cloned().collect()
 }
@@ -487,9 +524,11 @@ fn owners(e: &Expr, slots: &HashMap<String, Expr>) -> (bool, bool) {
     }
 }
 
-/// An `equip` or `link` whose monster is a `target` without `select =
-/// true`: where, and the slot. The player always picks the monster, even
-/// from one (Magical Labyrinth on its only "Labyrinth Wall").
+/// An `equip` or `link` whose monster is a `target` the player might not be
+/// shown: where, and the slot. The player always picks the monster, even
+/// from one (Magical Labyrinth on its only "Labyrinth Wall"). A target on
+/// the field, in a hand or a GY is always shown (D205); one from a Deck
+/// needs `select = true`.
 fn unpicked_equip(eff: &EffectDef) -> Option<(Pos, String)> {
     // The `$target.N` slots `e` reads.
     fn slots_in(e: &Expr, out: &mut Vec<String>) {
@@ -521,8 +560,9 @@ fn unpicked_equip(eff: &EffectDef) -> Option<(Pos, String)> {
         all.iter().any(|c| match &c.kind {
             ExprKind::Call(f, args) if f == "target" => {
                 let pos = positional(args);
+                let from_deck = pos.get(2).is_some_and(|z| mentions(z, "deck") || mentions(z, "extra_deck"));
                 matches!(pos.last().map(|e| &e.kind), Some(ExprKind::Int(n)) if n.to_string() == slot)
-                    && args.iter().any(|a| matches!(&a.kind, ExprKind::Named(n, v) if n == "select" && v.kind == ExprKind::Ident("true".into())))
+                    && (!from_deck || args.iter().any(|a| matches!(&a.kind, ExprKind::Named(n, v) if n == "select" && v.kind == ExprKind::Ident("true".into()))))
             }
             _ => false,
         })
@@ -2057,7 +2097,8 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, top_of_deck, targets_of, other_targets, retarget, attack_target, redirect_attack, equipped_to, move_equip, excavate, second_battle_phase, free_zones, lock_zones, discarded, reset_discarded, borrow, summon_as_monsters, shuffle_zones, attack_options, if, win, when, during)"
+                    "unknown function `{name}` (known: {})",
+                    FUNCTIONS.join(", ")
                 ),
             ),
         }
@@ -2206,6 +2247,26 @@ impl Cx<'_> {
                 put_smart(&mut self.out, mask);
                 Ok(Ty::Players)
             }
+            // `count(f, z) > 0` (or `>= 1`, `!= 0`): whether any holds,
+            // stopping at the first; `== 0` (or `< 1`): whether none does.
+            ExprKind::Binary(op, a, b)
+                if let ExprKind::Call(c, args) = &a.kind
+                    && c == "count"
+                    && args.len() == 2
+                    && let Some(any) = match (op, &b.kind) {
+                        (BinOp::Gt | BinOp::Ne, ExprKind::Int(0)) | (BinOp::Ge, ExprKind::Int(1)) => Some(true),
+                        (BinOp::Eq, ExprKind::Int(0)) | (BinOp::Lt, ExprKind::Int(1)) => Some(false),
+                        _ => None,
+                    } =>
+            {
+                self.cards_in(&args[1])?;
+                self.op(Op::Exists);
+                self.per_card(&args[0], Ty::Bool);
+                if !any {
+                    self.op(Op::Not);
+                }
+                Ok(Ty::Bool)
+            }
             ExprKind::Binary(op, a, b) => {
                 let ta = self.expr(a, pred)?;
                 let tb = self.expr(b, pred)?;
@@ -2297,13 +2358,15 @@ mod tests {
 
     #[test]
     fn an_equips_or_links_monster_is_always_picked() {
-        let card = |step: &str, select: &str| {
-            format!("card legendary_sword {{ effect {{ resolve: [ target(face_up, 1, $user.monster_zone, 1{select}), {step} ]; }} }}")
+        let card = |zone: &str, step: &str, select: &str| {
+            format!("card legendary_sword {{ effect {{ resolve: [ target(face_up, 1, $user.{zone}, 1{select}), {step} ]; }} }}")
         };
         for step in ["equip($target.1, 0, 0)", "link($target.1)", "equip(special_summon($target.1, position = attack), 0, 0)"] {
-            let e = compile(&card(step, "")).unwrap_err();
+            // On the field, the engine always shows the pick (D205).
+            assert!(compile(&card("monster_zone", step, "")).is_ok(), "{step}");
+            let e = compile(&card("deck", step, "")).unwrap_err();
             assert!(e.msg.contains("select = true"), "{step}: {e}");
-            assert!(compile(&card(step, ", select = true")).is_ok(), "{step}");
+            assert!(compile(&card("deck", step, ", select = true")).is_ok(), "{step}");
         }
     }
 
@@ -2322,7 +2385,8 @@ mod tests {
         assert_eq!(pos(&card("")).unwrap(), Some(op::position::CHOOSE as u8));
         assert_eq!(pos(&card(", position = attack")).unwrap(), Some(op::position::ATTACK as u8));
         assert_eq!(pos(&card(", position = defense")).unwrap(), Some(op::position::DEFENSE as u8));
-        assert!(pos(&card(", position = set")).unwrap_err().msg.contains("`attack` or `defense`"));
+        assert_eq!(pos(&card(", position = set")).unwrap(), Some(op::position::SET as u8));
+        assert!(pos(&card(", position = sideways")).unwrap_err().msg.contains("`attack`, `defense`"));
     }
 
     #[test]

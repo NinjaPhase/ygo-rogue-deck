@@ -78,41 +78,20 @@ card big_eye {
 // The three Legendary Guardians: a Quick Effect in damage calculation.
 
 card sanga_of_the_thunder {
-    effect {
+    effect legendary_guardian {
         label: "During damage calculation in your opponent's turn, if this card is being attacked: You can target the attacking monster; make that target's ATK 0 during damage calculation only (this is a Quick Effect). This effect can only be used once while this card is face-up on the field.";
-        speed: quick;
-        limit: once_while_face_up;
-        condition: [ during(phase($opp, damage_calculation)), this.being_attacked ];
-        resolve: [
-            target(attacking, 1, $opp.monster_zone, 1),
-            set_atk($target.1, 0, until = damage_calculation)
-        ];
     }
 }
 
 card kazejin {
-    effect {
+    effect legendary_guardian {
         label: "During damage calculation in your opponent's turn, if this card is being attacked: You can target the attacking monster; make that target's ATK 0 during damage calculation only (this is a Quick Effect). This effect can only be used once while this card is face-up on the field.";
-        speed: quick;
-        limit: once_while_face_up;
-        condition: [ during(phase($opp, damage_calculation)), this.being_attacked ];
-        resolve: [
-            target(attacking, 1, $opp.monster_zone, 1),
-            set_atk($target.1, 0, until = damage_calculation)
-        ];
     }
 }
 
 card suijin {
-    effect {
+    effect legendary_guardian {
         label: "During damage calculation in your opponent's turn, if this card is being attacked: You can target the attacking monster; make that target's ATK 0 during damage calculation only (this is a Quick Effect). This effect can only be used once while this card is face-up on the field.";
-        speed: quick;
-        limit: once_while_face_up;
-        condition: [ during(phase($opp, damage_calculation)), this.being_attacked ];
-        resolve: [
-            target(attacking, 1, $opp.monster_zone, 1),
-            set_atk($target.1, 0, until = damage_calculation)
-        ];
     }
 }
 
@@ -121,12 +100,12 @@ card suijin {
 card blast_juggler {
     effect {
         label: "You can only activate this effect during your Standby Phase. Tribute this face-up card to select and destroy 2 face-up monsters with an ATK 1000 or less.";
-        condition: [ during(phase($user, standby_phase)) ];
+        condition: [ during($user.standby_phase) ];
         optional: true;
         prompt: "Tribute Blast Juggler to destroy 2 face-up monsters with 1000 or less ATK?";
         cost: [ tribute(this) ];
         resolve: [
-            target(face_up & atk <= 1000, 2, $user.monster_zone | $opp.monster_zone, 1),
+            target(face_up & atk <= 1000, 2, ($user | $opp).monster_zone, 1),
             destroy(all(face_up & atk <= 1000, $target.1))
         ];
     }
@@ -154,7 +133,7 @@ card tribute_to_the_doomed {
         label: "Discard 1 card, then target 1 monster on the field; destroy it.";
         cost: [ discard(select(card, 1, $user.hand)) ];
         resolve: [
-            target(monster, 1, $user.monster_zone | $opp.monster_zone, 1),
+            target(monster, 1, ($user | $opp).monster_zone, 1),
             destroy($target.1)
         ];
     }
@@ -164,7 +143,7 @@ card soul_release {
     effect {
         label: "Target up to 5 cards in any GY(s); banish them.";
         resolve: [
-            target(card, 5, $user.graveyard | $opp.graveyard, 1, up_to = true),
+            target(card, 5, ($user | $opp).graveyard, 1, up_to = true),
             banish($target.1)
         ];
     }
@@ -181,7 +160,7 @@ card change_of_heart {
     effect {
         label: "Target 1 monster your opponent controls; take control of it until the End Phase.";
         resolve: [
-            target(monster, 1, $opp.monster_zone, 1, select = true),
+            target(monster, 1, $opp.monster_zone, 1),
             take_control($target.1, until = end_phase)
         ];
     }

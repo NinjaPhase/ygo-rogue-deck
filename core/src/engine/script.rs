@@ -193,12 +193,17 @@ impl Duel {
             Some(f) => f.position.is_face_up(),
             None => matches!(r.loc, Location::Grave | Location::Banished),
         };
+        // A Magical Hats Spell/Trap is a monster while it is face-down, and
+        // not a Spell or Trap (the user's ruling): "Target 1 Spell/Trap on
+        // the field" can't pick it. Another Spell/Trap in a Monster Zone
+        // still can be.
+        let hat = !face_up && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.hat);
         match test {
             0 => face_up,
             1 => self.field_card(r).is_some() && !face_up,
-            2 => data.is_some_and(|c| c.is_monster()),
-            3 => data.is_some_and(|c| c.kind == CardKind::Spell),
-            4 => data.is_some_and(|c| c.kind == CardKind::Trap),
+            2 => hat || data.is_some_and(|c| c.is_monster()),
+            3 => !hat && data.is_some_and(|c| c.kind == CardKind::Spell),
+            4 => !hat && data.is_some_and(|c| c.kind == CardKind::Trap),
             5 => data.is_some_and(|c| {
                 // A Fusion Monster only if it was properly summoned first;
                 // one only a card's effect summons, by that card (Wall
@@ -482,6 +487,26 @@ impl Duel {
                     }
                 }
                 st.stack.push(Value::Cards(out));
+            }
+            // As `Filter`, stopping at the first card it holds for.
+            Op::Exists => {
+                let from = match pop(st)? {
+                    Value::Zones(zs) => zs.into_iter().flat_map(|(p, z)| self.zone_cards(p, z)).collect(),
+                    Value::Cards(c) => c,
+                    v => return Err(format!("`exists` of {v:?}")),
+                };
+                let spell = env.this.and_then(|t| self.card_at(t)).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Spell);
+                let mut any = false;
+                for r in from {
+                    if spell && self.spell_immune(r) {
+                        continue;
+                    }
+                    if self.vm_eval_in(code, arg(0) as usize, &Env { it: Some(r), outer: env.it, ..*env }, st)?.is_some_and(|v| v.truthy()) {
+                        any = true;
+                        break;
+                    }
+                }
+                st.stack.push(Value::Int(any as i32));
             }
             Op::CardCode => st.stack.push(Value::Int(arg(0) as i32)),
             Op::TurnPlayer => st.stack.push(Value::Players(vec![self.turn_player])),

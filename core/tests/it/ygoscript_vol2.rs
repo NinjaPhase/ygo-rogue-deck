@@ -165,8 +165,9 @@ fn monster_reborn_summons_a_monster_from_either_gy() {
 fn de_spell_always_asks_for_its_target() {
     let mut d = duel(&[DE_SPELL]);
     d.players[1].spell_traps[0] = Some(FieldCard::new(FINAL_FLAME, Position::FaceDownDefense, 0));
-    let choices = d.choices(hand_ref(&d, DE_SPELL));
-    assert!(choices.len() == 1 && choices[0].select);
+    assert_eq!(d.choices(hand_ref(&d, DE_SPELL)).len(), 1);
+    // On the field: always shown, even alone (D205).
+    assert_eq!(options(&d, DE_SPELL), vec![vec![CardRef::spell_trap(1, 0)]]);
 }
 
 #[test]

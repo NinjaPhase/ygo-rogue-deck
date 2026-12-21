@@ -13,7 +13,7 @@
 //! looked up in `cards.db` there (`--db` for another). It then marks in
 //! that database which cards are `unimplemented`: ones that need a script
 //! (any but a Normal Monster or a Token) and have none. `--disasm <card>`
-//! prints a compiled card's bytecode instead.
+//! prints a compiled card's bytecode instead (`--disasm all`: every card's).
 //!
 //! `--check <list>` compiles nothing: for each card of a set (its code in
 //! `cards.db`'s `set_cards`, `VOL6`), of a file (one card a line: its
@@ -63,11 +63,16 @@ fn main() -> ExitCode {
             eprintln!("ygoc: no cards.dat / cards.idx in {}", out.display());
             return ExitCode::FAILURE;
         };
-        let result = script::file::DatFile::read(dat, idx, script::file::game_version())
-            .and_then(|f| {
-                let code = card.parse::<u32>().or_else(|_| idents.code(&card))?;
-                script::disasm::disasm(&f, code, &idents)
-            });
+        let result = script::file::DatFile::read(dat, idx, script::file::game_version()).and_then(|f| {
+            // Every card, in code order (to compare two builds).
+            if card == "all" {
+                let mut codes = f.codes();
+                codes.sort_unstable();
+                return codes.into_iter().map(|code| script::disasm::disasm(&f, code, &idents)).collect::<Result<Vec<_>, _>>().map(|v| v.join("\n"));
+            }
+            let code = card.parse::<u32>().or_else(|_| idents.code(&card))?;
+            script::disasm::disasm(&f, code, &idents)
+        });
         return match result {
             Ok(text) => {
                 print!("{text}");

@@ -4,14 +4,24 @@ use super::Error;
 use super::ast::*;
 use super::lexer::{Tok, Token, lex};
 
+/// A file's cards (its procs and templates left out: [`parse_file`]).
 pub fn parse(file: &str, src: &str) -> Result<Vec<CardDef>, Error> {
+    parse_file(file, src).map(|p| p.cards)
+}
+
+/// A file's cards, `proc`s and `template`s.
+pub fn parse_file(file: &str, src: &str) -> Result<Parsed, Error> {
     let toks = lex(file, src)?;
     let mut p = Parser { file, toks, i: 0 };
-    let mut cards = Vec::new();
+    let mut out = Parsed::default();
     while p.peek() != &Tok::Eof {
-        cards.push(p.card()?);
+        match p.peek() {
+            Tok::Ident(w) if w == "proc" => out.procs.push(p.proc_def()?),
+            Tok::Ident(w) if w == "template" => out.templates.push(p.template_def()?),
+            _ => out.cards.push(p.card()?),
+        }
     }
-    Ok(cards)
+    Ok(out)
 }
 
 struct Parser<'a> {
@@ -75,11 +85,62 @@ impl Parser<'_> {
         }
     }
 
+    /// `(a, b)`: a proc's or template's parameter names (none: no
+    /// brackets).
+    fn params(&mut self) -> Result<Vec<String>, Error> {
+        let mut out = Vec::new();
+        if self.eat(&Tok::LParen) {
+            while !self.eat(&Tok::RParen) {
+                out.push(self.ident("a parameter name")?);
+                if !self.eat(&Tok::Comma) {
+                    self.expect(Tok::RParen, "`,` or `)`")?;
+                    break;
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// `proc name(a, b) [ steps ];`
+    fn proc_def(&mut self) -> Result<ProcDef, Error> {
+        let pos = self.pos();
+        self.i += 1;
+        let name = self.ident("the proc's name")?;
+        let params = self.params()?;
+        let body = self.list()?;
+        self.expect(Tok::Semi, "`;`")?;
+        Ok(ProcDef { name, params, body, pos })
+    }
+
+    /// `template name(a) effect { ... }` (or `summon { ... }`).
+    fn template_def(&mut self) -> Result<TemplateDef, Error> {
+        let pos = self.pos();
+        self.i += 1;
+        let name = self.ident("the template's name")?;
+        let params = self.params()?;
+        let kind = self.ident("`effect` or `summon`")?;
+        let mut body = match kind.as_str() {
+            "effect" | "summon" => self.effect()?,
+            _ => {
+                self.i -= 1;
+                return self.err("expected `effect` or `summon`");
+            }
+        };
+        body.procedure = kind == "summon";
+        if body.template.is_some() {
+            return Err(Error { file: self.file.into(), line: pos.line, col: pos.col, msg: "a template can't start from another template".into() });
+        }
+        if body.label.is_some() || body.label_same {
+            return Err(Error { file: self.file.into(), line: pos.line, col: pos.col, msg: "a template has no `label:`: the text is the card's, written where it is used".into() });
+        }
+        Ok(TemplateDef { name, params, body, pos })
+    }
+
     fn card(&mut self) -> Result<CardDef, Error> {
         let pos = self.pos();
-        if self.ident("`card`")? != "card" {
+        if self.ident("`card`, `proc` or `template`")? != "card" {
             self.i -= 1;
-            return self.err("expected `card`");
+            return self.err("expected `card`, `proc` or `template`");
         }
         let ident = self.ident("a card name")?;
         self.expect(Tok::LBrace, "`{`")?;
@@ -139,12 +200,37 @@ impl Parser<'_> {
 
     fn effect(&mut self) -> Result<EffectDef, Error> {
         let mut e = EffectDef { line: self.toks[self.i - 1].line, ..Default::default() };
+        // `effect floater(EARTH) { ... }`: from a template.
+        if let Tok::Ident(_) = self.peek() {
+            let at = self.pos();
+            let name = self.ident("a template name")?;
+            let mut args = Vec::new();
+            if self.eat(&Tok::LParen) {
+                while !self.eat(&Tok::RParen) {
+                    args.push(self.expr()?);
+                    if !self.eat(&Tok::Comma) {
+                        self.expect(Tok::RParen, "`,` or `)`")?;
+                        break;
+                    }
+                }
+            }
+            e.template = Some((name, args, at));
+        }
         self.expect(Tok::LBrace, "`{`")?;
         while !self.eat(&Tok::RBrace) {
             let at = self.pos();
             let field = self.ident("an effect field")?;
             self.expect(Tok::Colon, "`:`")?;
+            if e.written.contains(&field) {
+                return Err(Error { file: self.file.into(), line: at.line, col: at.col, msg: format!("`{field}` is written twice") });
+            }
+            e.written.push(field.clone());
             match field.as_str() {
+                // `label: same;`: the effect before it's.
+                "label" if matches!(self.peek(), Tok::Ident(w) if w == "same") => {
+                    self.i += 1;
+                    e.label_same = true;
+                }
                 "label" => e.label = Some(self.string()?),
                 "prompt" => e.prompt = Some(self.string()?),
                 "optional" => {

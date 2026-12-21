@@ -10,7 +10,7 @@ card magician_of_faith {
         label: "FLIP: Target 1 Spell in your GY; add that target to your hand.";
         condition: [ when(flipped(this)) ];
         resolve: [
-            target(spell, 1, $user.graveyard, 1, select = true),
+            target(spell, 1, $user.graveyard, 1),
             add_to_hand($target.1)
         ];
     }
@@ -21,7 +21,7 @@ card mask_of_darkness {
         label: "FLIP: Target 1 Trap in your GY; add that target to your hand.";
         condition: [ when(flipped(this)) ];
         resolve: [
-            target(trap, 1, $user.graveyard, 1, select = true),
+            target(trap, 1, $user.graveyard, 1),
             add_to_hand($target.1)
         ];
     }
@@ -59,7 +59,7 @@ card cocoon_of_evolution {
         label: "You can target 1 \"Petit Moth\" you control; equip this card from your hand to that target. While equipped by this effect, the original ATK/DEF of that \"Petit Moth\" becomes the ATK/DEF of \"Cocoon of Evolution\".";
         from: hand;
         resolve: [
-            target(face_up & name == petit_moth, 1, $user.monster_zone, 1, select = true),
+            target(face_up & name == petit_moth, 1, $user.monster_zone, 1),
             equip($target.1, this.atk, this.def, original = true)
         ];
     }
@@ -76,7 +76,7 @@ card elegant_egotist {
 
     effect {
         label: "If \"Harpie Lady\" is on the field: Special Summon 1 \"Harpie Lady\" or \"Harpie Lady Sisters\" from your hand or Deck.";
-        condition: [ count(face_up & name == harpie_lady, $user.monster_zone | $opp.monster_zone) > 0 ];
+        condition: [ count(face_up & name == harpie_lady, ($user | $opp).monster_zone) > 0 ];
         resolve: [
             special_summon(name == harpie_lady | name == harpie_lady_sisters, 1, $user.hand | $user.deck)
         ];

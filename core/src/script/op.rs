@@ -224,6 +224,9 @@ ops! {
     /// A card's code (`card_ident`).
     CardCode = 0x2F, "card_code", [Code];
     Count = 0x30, "count", [];
+    /// Zones or cards → whether the predicate at `addr` holds for any of
+    /// them; stops at the first (`count(f, z) > 0`, compiled).
+    Exists = 0xA1, "exists", [Addr];
     /// Cards → the least of a property (`Prop`) among them.
     Min = 0x31, "min", [Smart];
     Max = 0x32, "max", [Smart];

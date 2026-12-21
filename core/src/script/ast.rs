@@ -41,6 +41,45 @@ pub struct EffectDef {
     /// A `summon { ... }` block: the card's summon procedure, not an
     /// effect (Larvae Moth).
     pub procedure: bool,
+    /// `label: same;`: the label of the effect before it in the card (one
+    /// text the engine needs two effects for: Solemn Judgment).
+    pub label_same: bool,
+    /// `effect floater(EARTH) { ... }`: the template it starts from, with
+    /// its arguments; the fields written here replace the template's.
+    pub template: Option<(String, Vec<Expr>, Pos)>,
+    /// The fields written in the block, in order (`label`, `cost`, ...).
+    pub written: Vec<String>,
+}
+
+/// `proc equip_only(filter, atk, def) [ ... ];`: steps shared by several
+/// cards. A call to it, as a step, is replaced by its steps with the
+/// arguments put in for the parameters, before the card is compiled.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProcDef {
+    pub name: String,
+    pub params: Vec<String>,
+    pub body: Vec<Expr>,
+    pub pos: Pos,
+}
+
+/// `template floater(attr) effect { ... }`: a whole effect (or `summon`
+/// block) shared by several cards; a card's `effect floater(EARTH) { label:
+/// ...; }` starts from it. A template has no label: the text is the card's.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TemplateDef {
+    pub name: String,
+    pub params: Vec<String>,
+    pub body: EffectDef,
+    pub pos: Pos,
+}
+
+/// One `.ygo` file: its cards, procs and templates (procs and templates are
+/// shared by every file).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Parsed {
+    pub cards: Vec<CardDef>,
+    pub procs: Vec<ProcDef>,
+    pub templates: Vec<TemplateDef>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

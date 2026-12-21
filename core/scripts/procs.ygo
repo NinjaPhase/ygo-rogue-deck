@@ -1,0 +1,62 @@
+// Steps (`proc`) and effects (`template`) that several cards share. A card
+// uses them by name: `resolve: [ equip_only(race == WARRIOR, 300, 300) ];`,
+// `effect floater(EARTH) { label: "..."; prompt: "..."; }`. They are put in
+// place before the card is compiled, so the card compiles as if it had
+// written them out. A template has no label: the text is always the card's.
+
+// Equip Spells: the monster to equip (the player's pick, either side's),
+// then the equip with its ATK/DEF change.
+
+// "Equip only to <filter>."
+proc equip_only(filter, atk, def) [
+    target(face_up & filter, 1, ($user | $opp).monster_zone, 1),
+    equip($target.1, atk, def)
+];
+
+// Any face-up monster.
+proc equip_spell(atk, def) [
+    target(face_up, 1, ($user | $opp).monster_zone, 1),
+    equip($target.1, atk, def)
+];
+
+// "When this card is destroyed by battle and sent to the Graveyard: You can
+// Special Summon 1 <attr> monster with 1500 or less ATK from your Deck, in
+// Attack Position." (Giant Rat, Mystic Tomato and the others.)
+template floater(attr) effect {
+    condition: [
+        when(destroyed_by_battle(this)),
+        count(monster & attribute == attr & atk <= 1500, $user.deck) > 0
+    ];
+    optional: true;
+    resolve: [
+        special_summon(select(monster & attribute == attr & atk <= 1500, 1, $user.deck, select = true), position = attack)
+    ];
+}
+
+// The Legendary Guardians: "During damage calculation in your opponent's
+// turn, if this card is being attacked: You can target the attacking
+// monster; make that target's ATK 0 during damage calculation only".
+template legendary_guardian effect {
+    speed: quick;
+    limit: once_while_face_up;
+    condition: [ during($opp.damage_calculation), this.being_attacked ];
+    resolve: [
+        target(attacking, 1, $opp.monster_zone, 1),
+        set_atk($target.1, 0, until = damage_calculation)
+    ];
+}
+
+// Toons: Special Summoned from the hand while their controller has a
+// face-up "Toon World" (the card writes its Tribute as `cost:`), then the
+// Toon rules: no attack the turn it is summoned, 500 LP to attack.
+template toon_summon summon {
+    condition: [ count(face_up & name == toon_world, $user.spell_trap_zone) > 0 ];
+}
+
+template toon effect {
+    continuous: [
+        toon(toon_world),
+        cannot_attack(this_card & special_summoned_this_turn),
+        attack_cost(this, 500)
+    ];
+}

@@ -6,17 +6,14 @@
 card axe_of_despair {
     effect {
         label: "(This card is always treated as an \"Archfiend\" card.)\nThe equipped monster gains 1000 ATK.";
-        resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 1000, 0)
-        ];
+        resolve: [ equip_spell(1000, 0) ];
     }
     effect {
         label: "When this card is sent from the field to the Graveyard: You can Tribute 1 monster; place this card on the top of your Deck.";
         condition: [ when(sent_to_graveyard(this, from = field)), count(monster, $user.monster_zone) > 0 ];
         optional: true;
         prompt: "Tribute 1 monster to place Axe of Despair on top of your Deck?";
-        cost: [ tribute(select(monster, 1, $user.monster_zone, select = true)) ];
+        cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
         resolve: [ to_deck_top(this) ];
     }
 }
@@ -24,10 +21,7 @@ card axe_of_despair {
 card black_pendant {
     effect {
         label: "The equipped monster gains 500 ATK.";
-        resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 500, 0)
-        ];
+        resolve: [ equip_spell(500, 0) ];
     }
     effect {
         label: "When this card is sent from the field to the Graveyard: Inflict 500 damage to your opponent.";
@@ -39,10 +33,7 @@ card black_pendant {
 card horn_of_light {
     effect {
         label: "Increase the DEF of a monster equipped with this card by 800 points.";
-        resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 0, 800)
-        ];
+        resolve: [ equip_spell(0, 800) ];
     }
     effect {
         label: "When this card is sent from the field to the Graveyard, if you pay 500 Life Points, this card returns to the top of your Deck.";
@@ -57,10 +48,7 @@ card horn_of_light {
 card malevolent_nuzzler {
     effect {
         label: "The equipped monster gains 700 ATK.";
-        resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 700, 0)
-        ];
+        resolve: [ equip_spell(700, 0) ];
     }
     effect {
         label: "When this card is sent from the field to the Graveyard: You can pay 500 LP; place this card on the top of your Deck.";
@@ -91,8 +79,8 @@ card upstart_goblin {
 card final_destiny {
     effect {
         label: "Discard 5 cards from your hand. Destroy all cards on the field.";
-        cost: [ discard(select(card, 5, $user.hand, select = true)) ];
-        resolve: [ destroy(all(card, $user.monster_zone | $opp.monster_zone | $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone)) ];
+        cost: [ discard(select(card, 5, $user.hand)) ];
+        resolve: [ destroy(all(card, ($user | $opp).field)) ];
     }
 }
 
@@ -103,7 +91,7 @@ card confiscation {
         cost: [ pay_lp($user, 1000) ];
         resolve: [
             reveal(all(card, $opp.hand)),
-            discard(select(card, 1, $opp.hand, select = true))
+            discard(select(card, 1, $opp.hand))
         ];
     }
 }
@@ -114,7 +102,7 @@ card the_forceful_sentry {
         condition: [ count(card, $opp.hand) > 0 ];
         resolve: [
             reveal(all(card, $opp.hand)),
-            to_deck(select(card, 1, $opp.hand, select = true))
+            to_deck(select(card, 1, $opp.hand))
         ];
     }
 }
@@ -122,9 +110,9 @@ card the_forceful_sentry {
 card darkness_approaches {
     effect {
         label: "Discard 2 cards from your hand. Select 1 face-up monster and change it to face-down Defense Position.";
-        cost: [ discard(select(card, 2, $user.hand, select = true)) ];
+        cost: [ discard(select(card, 2, $user.hand)) ];
         resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
             change_position($target.1, position = set)
         ];
     }
@@ -133,8 +121,8 @@ card darkness_approaches {
 card giant_trunade {
     effect {
         label: "Return all Spell and Trap Cards on the field to the hand.";
-        condition: [ count((spell | trap) & !this_card, $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone) > 0 ];
-        resolve: [ return_to_hand(all((spell | trap) & !this_card, $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone)) ];
+        condition: [ count((spell | trap) & !this_card, ($user | $opp).field) > 0 ];
+        resolve: [ return_to_hand(all((spell | trap) & !this_card, ($user | $opp).field)) ];
     }
 }
 
@@ -145,7 +133,7 @@ card rush_recklessly {
         label: "Target 1 face-up monster on the field; it gains 700 ATK until the end of this turn.";
         speed: quick;
         resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
             boost($target.1, 700, 0, until = end_of_turn)
         ];
     }
@@ -156,7 +144,7 @@ card the_reliable_guardian {
         label: "Increase 1 face-up monster's DEF by 700 points until the end of this turn.";
         speed: quick;
         resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
             boost($target.1, 0, 700, until = end_of_turn)
         ];
     }
@@ -167,7 +155,7 @@ card mystical_space_typhoon {
         label: "Target 1 Spell/Trap on the field; destroy that target.";
         speed: quick;
         resolve: [
-            target(spell | trap, 1, $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone, 1, select = true),
+            target(spell | trap, 1, ($user | $opp).field, 1),
             destroy($target.1)
         ];
     }
@@ -195,7 +183,7 @@ card snake_fang {
     effect {
         label: "Decrease 1 selected monster's DEF by 500 points during the turn this card is activated.";
         resolve: [
-            target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
             boost($target.1, 0, -500, until = end_of_turn)
         ];
     }
@@ -208,13 +196,13 @@ card snatch_steal {
     effect {
         label: "Equip only to a monster your opponent controls. Take control of the equipped monster.";
         resolve: [
-            target(face_up, 1, $opp.monster_zone, 1, select = true),
+            target(face_up, 1, $opp.monster_zone, 1),
             equip($target.1, 0, 0, control = true)
         ];
     }
     effect {
         label: "During each of your opponent's Standby Phases: They gain 1000 Life Points.";
-        condition: [ during(phase($opp, standby_phase)) ];
+        condition: [ during($opp.standby_phase) ];
         resolve: [ gain_lp($opp, 1000) ];
     }
 }
@@ -223,7 +211,7 @@ card spellbinding_circle {
     effect {
         label: "Activate this card by targeting 1 monster your opponent controls; it cannot attack or change its battle position. When that monster is destroyed, destroy this card.";
         resolve: [
-            target(monster, 1, $opp.monster_zone, 1, select = true),
+            target(monster, 1, $opp.monster_zone, 1),
             link($target.1)
         ];
         continuous: [ cannot_attack(linked), lock_position(linked) ];
@@ -282,10 +270,10 @@ card griggle {
 card curse_of_fiend {
     effect {
         label: "Change the battle positions of all Attack Position monsters on the field to Defense Position and vice-versa. These positions cannot be changed during the turn this card is activated except by the effect of a Spell, Trap or Effect Monster Card. You can only activate this card during your Standby Phase.";
-        condition: [ during(phase($user, standby_phase)), count(monster, $user.monster_zone | $opp.monster_zone) > 0 ];
+        condition: [ during($user.standby_phase), count(monster, ($user | $opp).monster_zone) > 0 ];
         resolve: [
-            change_position(all(monster, $user.monster_zone | $opp.monster_zone), position = other),
-            keep_position(all(monster, $user.monster_zone | $opp.monster_zone), until = end_of_turn)
+            change_position(all(monster, ($user | $opp).monster_zone), position = other),
+            keep_position(all(monster, ($user | $opp).monster_zone), until = end_of_turn)
         ];
     }
 }
@@ -304,7 +292,7 @@ card invader_of_the_throne {
     effect {
         label: "FLIP: Select 1 monster on your opponent's side of the field and switch control of it with this card. This effect cannot be activated during the Battle Phase.";
         condition: [ when(flipped(this)), !battle_phase(), count(monster, $opp.monster_zone) > 0 ];
-        resolve: [ switch_control(this, select(monster, 1, $opp.monster_zone, select = true)) ];
+        resolve: [ switch_control(this, select(monster, 1, $opp.monster_zone)) ];
     }
 }
 
@@ -315,7 +303,7 @@ card delinquent_duo {
         cost: [ pay_lp($user, 1000) ];
         resolve: [
             discard(random(card, 1, $opp.hand)),
-            if(count(card, $opp.hand) > 0, [ discard(select(card, 1, $opp.hand, by = $opp)) ], [])
+            if(count(card, $opp.hand) > 0, [ discard(select(card, 1, $opp.hand, by = $opp)) ])
         ];
     }
 }
@@ -344,7 +332,7 @@ card relinquished {
         limit: once_per_turn;
         condition: [ count(monster, equips_of(this)) == 0 ];
         resolve: [
-            target(monster, 1, $opp.monster_zone, 1, select = true),
+            target(monster, 1, $opp.monster_zone, 1),
             equip_monster($target.1, this, original = true)
         ];
     }
@@ -385,7 +373,7 @@ card fairys_hand_mirror {
             count(other_targets($event.card)) > 0
         ];
         resolve: [
-            target(card, 1, other_targets($event.card), 1, select = true),
+            target(card, 1, other_targets($event.card), 1),
             retarget($event.card, $target.1)
         ];
     }
@@ -394,10 +382,10 @@ card fairys_hand_mirror {
 card tailor_of_the_fickle {
     effect {
         label: "Switch 1 Equip Card equipped to a monster to another correct target.";
-        condition: [ count(face_up & equip_card & can_move_equip, $user.spell_trap_zone | $opp.spell_trap_zone) > 0 ];
+        condition: [ count(face_up & equip_card & can_move_equip, ($user | $opp).spell_trap_zone) > 0 ];
         resolve: [
-            target(face_up & equip_card & can_move_equip, 1, $user.spell_trap_zone | $opp.spell_trap_zone, 1, select = true),
-            move_equip($target.1, select(monster, 1, other_targets($target.1), select = true))
+            target(face_up & equip_card & can_move_equip, 1, ($user | $opp).spell_trap_zone, 1),
+            move_equip($target.1, select(monster, 1, other_targets($target.1)))
         ];
     }
 }
@@ -416,8 +404,8 @@ card weather_report {
         label: "FLIP: Destroys all of your opponent's face-up \"Swords of Revealing Light\" on the field. If \"Swords of Revealing Light\" is destroyed, you can perform your Battle Phase twice this turn (or your next turn, if activated during your opponent's turn).";
         condition: [ when(flipped(this)) ];
         resolve: [
-            destroy(all(face_up & name == swords_of_revealing_light, $opp.spell_trap_zone), 1),
-            if(count($out.1) > 0, [ second_battle_phase() ], [])
+            destroy(all(face_up & name == swords_of_revealing_light, $opp.field), 1),
+            if(count($out.1) > 0, [ second_battle_phase() ])
         ];
     }
 }
