@@ -278,9 +278,11 @@ Write one test per card or mechanic that checks:
   no summon trigger. Summon it through `Action::NormalSummon` to test
   "when summoned".
 
-Run only your file while working if you need to
+**Don't run tests while working**: the suite takes minutes. Catch
+compile errors with `cargo check -p duel_core --tests`. Run the tests
+once, at the end: your file first if you like
 (`cargo test -p duel_core --test it -- ygoscript_<set>`), then the full
-suite once at the end:
+suite:
 
 ```sh
 cargo test --workspace -q --no-fail-fast
