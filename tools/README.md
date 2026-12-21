@@ -29,7 +29,8 @@ each script's header has its full usage.
 | `migrate.py` | Bring an older database up to `schema.sql`. |
 | `schema.sql` | The database's schema. |
 | `card_info.py` | What Yugipedia says about cards (names or ids): text and stats, TCG and OCG prints (each marked with our set code if `cards.db` has the set; `--dates` orders them by release), rulings by section with their sources, and tips. `--only basic tcg ocg rulings tips`, `--all-regions`, `--json`. |
-| `yugipedia.py` | Yugipedia API helpers, used by `import_set.py`, `fetch_images.py` and `card_info.py`. |
+| `set_info.py` | What Yugipedia says about a whole set (name or our code), read-only: its type, size, release dates and card lists; one list's cards (OCG-JP by default; `--game tcg`, `--list TCG-NA`) with number, rarity and New/Reprint; each card's status with us (not in `cards.db`, needs a script, needs none, scripted in which file, stats that differ) and a summary of what's left; and every card's `card_info.py` information, fetched in batches. `--list-only`, `--only`, `--dates`, `--json`, `--out <file>`. |
+| `yugipedia.py` | Yugipedia API helpers, used by `import_set.py`, `fetch_images.py`, `card_info.py` and `set_info.py`. |
 | `sql/effects/<set>.sql` | Each set's old JSON card effects, applied with `apply_sql.py`: data only, not run. |
 | `ocg_sets.json` | The OCG sets `import_ocg.py` reads: our set code, Yugipedia's set name and the first Japanese release date. |
 | `promos.json` | The promo products `import_promos.py` reads: our set code, YGOPRODeck's set name, release date and the cards we carry. |

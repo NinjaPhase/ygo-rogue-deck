@@ -210,16 +210,75 @@ def iso(date: str) -> str | None:
 
 # --- Our side -----------------------------------------------------------------
 
-def local(name: str) -> tuple[dict | None, dict[str, str]]:
-    """cards.db's card by `name` (or None), and every set it has: name -> code."""
+SCRIPTS = ROOT / "core" / "scripts"
+_scripts: dict[str, str] | None = None
+
+
+def card_ident(name: str) -> str:
+    """A card's name as scripts write it (core/src/script/mod.rs's card_ident)."""
+    out = ""
+    for ch in name:
+        if ch in "'\"":
+            continue
+        if ch.isascii() and ch.isalnum():
+            out += ch.lower()
+        elif not out.endswith("_"):
+            out += "_"
+    return out.strip("_")
+
+
+def script_file(name: str) -> str | None:
+    """The .ygo file under core/scripts/ that scripts the card, if any."""
+    global _scripts
+    if _scripts is None:
+        _scripts = {}
+        for f in sorted(SCRIPTS.rglob("*.ygo")):
+            for m in re.finditer(r"^card\s+(\w+)", f.read_text(encoding="utf-8"), re.M):
+                _scripts.setdefault(m.group(1), f.relative_to(ROOT).as_posix())
+    return _scripts.get(card_ident(name))
+
+
+def our_sets() -> dict[str, str]:
+    """Every set cards.db has: name -> our code."""
+    return {n: c for c, n in sqlite3.connect(DB).execute("SELECT code, name FROM sets")}
+
+
+# cards.db's names for Types Yugipedia spells out.
+RACES = {"winged": "Winged Beast"}
+
+
+def _norm(v) -> str:
+    return re.sub(r"[^a-z0-9?]", "", str(RACES.get(v, v)).lower())
+
+
+def local(name: str, table: dict[str, str] | None = None) -> dict | None:
+    """cards.db's card by `name` (None: not there): id, set_code, our sets
+    it is in, its script file and status, and where its stats differ from
+    Yugipedia's card table (`table`)."""
     con = sqlite3.connect(DB)
-    row = con.execute("SELECT id, set_code, unimplemented FROM cards WHERE name = ? ORDER BY id", (name,)).fetchone()
-    sets = {n: c for c, n in con.execute("SELECT code, name FROM sets")}
-    card = None
-    if row:
-        in_sets = [c for (c,) in con.execute("SELECT DISTINCT set_code FROM set_cards WHERE card_id = ?", (row[0],))]
-        card = {"id": row[0], "set_code": row[1], "scripted": not row[2], "sets": in_sets}
-    return card, sets
+    row = con.execute("SELECT id, set_code, unimplemented, kind, attribute, race, level, atk, def FROM cards"
+                      " WHERE name = ? COLLATE NOCASE ORDER BY id", (name,)).fetchone()
+    if not row:
+        return None
+    cid, set_code, unimplemented, kind, attribute, race, level, atk, def_ = row
+    in_sets = [c for (c,) in con.execute("SELECT DISTINCT set_code FROM set_cards WHERE card_id = ?", (cid,))]
+    file = script_file(name)
+    status = f"scripted in {file}" if file else "needs a script" if unimplemented else "needs no script"
+    card = {"id": cid, "set_code": set_code, "sets": in_sets, "script": file, "status": status, "differs": []}
+    if table:
+        theirs_kind = "monster" if table.get("attribute") else plain(table.get("card_type", "")).lower()
+        types = plain(table.get("types", "")).split("/")
+        pairs = [("kind", kind, theirs_kind)]
+        if kind == "monster":
+            pairs += [("attribute", attribute, plain(table.get("attribute", ""))),
+                      ("race", race, types[0].strip() if types else ""),
+                      ("level", level, plain(table.get("level") or table.get("rank") or "")),
+                      ("atk", atk, plain(table.get("atk", ""))), ("def", def_, plain(table.get("def", "")))]
+        for field, ours, theirs in pairs:
+            # `?` ATK is stored as -1.
+            if theirs and _norm(ours) != _norm(theirs) and not (theirs == "?" and ours in (-1, None)):
+                card["differs"].append(f"{field}: cards.db {ours!r}, Yugipedia {theirs!r}")
+    return card
 
 
 def name_of(arg: str) -> str:
@@ -232,49 +291,98 @@ def name_of(arg: str) -> str:
     return row[0]
 
 
-# --- One card -----------------------------------------------------------------
+# --- Cards --------------------------------------------------------------------
 
-def info(arg: str, only: set[str], all_regions: bool, dates: bool) -> dict:
-    name = name_of(arg)
-    titles = [name, f"Card Rulings:{name}", f"Card Tips:{name}"]
-    pages = yugipedia.pages(titles)
-    page = pages.get(name)
-    if page is None or "{{CardTable2" not in page:
-        # A name shared with something else: "<name> (card)".
-        alt = f"{name} (card)"
-        page = yugipedia.pages([alt]).get(alt)
-        if page is None or "{{CardTable2" not in page:
-            raise SystemExit(f"Yugipedia has no card page for {name!r}")
-    table = fields(page)
-    card, our_sets = local(name)
-    out: dict = {"name": name, "local": card}
-    if "basic" in only:
-        basic = {label: plain(table[k]) for k, label in BASIC_FIELDS if table.get(k)}
-        text = table.get("text") or table.get("lore") or ""
-        basic["Text"] = plain(text)
-        if table.get("pendulum_effect"):
-            basic["Pendulum Effect"] = plain(table["pendulum_effect"])
-        for status, label in (("tcg_status", "TCG status"), ("ocg_status", "OCG status")):
-            if table.get(status):
-                basic[label] = plain(table[status])
-        out["basic"] = basic
+# Titles per API request (MediaWiki's limit): 16 cards' three pages each.
+BATCH = 48
+
+
+def title_of(name: str) -> str:
+    """A card's page title: MediaWiki titles have no `#` ("Jinzo #7" is
+    "Jinzo 7")."""
+    return re.sub(r" +", " ", name.replace("#", "")).strip()
+
+
+def _batched(titles: list[str]) -> dict[str, str]:
+    pages: dict[str, str] = {}
+    for i in range(0, len(titles), BATCH):
+        pages.update(yugipedia.pages(titles[i:i + BATCH]))
+    return pages
+
+
+def _is_card(page: str | None) -> bool:
+    return "{{CardTable2" in (page or "")
+
+
+def fetch(names: list[str]) -> dict[str, tuple[str | None, str | None, str | None]]:
+    """name -> (card page, rulings page, tips page) wikitext, in as few
+    requests as fit. A name whose page isn't a card's is tried as
+    "<name> (card)", then by a search for the same name in another case
+    ("Tribute to The Doomed")."""
+    title = {n: title_of(n) for n in names}
+    pages = _batched([t for n in names for t in (title[n], f"Card Rulings:{title[n]}", f"Card Tips:{title[n]}")])
+    missing = [n for n in names if not _is_card(pages.get(title[n]))]
+    alt = _batched([f"{title[n]} (card)" for n in missing])
+    found = {n: f"{title[n]} (card)" for n in missing if _is_card(alt.get(f"{title[n]} (card)"))}
+    for n in missing:
+        if n in found:
+            continue
+        hits = yugipedia.api(action="query", list="search", srsearch=title[n], srlimit=10)["query"]["search"]
+        for h in hits:
+            if h["title"].lower() in (title[n].lower(), f"{title[n]} (card)".lower()):
+                found[n] = h["title"]
+                break
+    # The cards found under another title: their pages again, with their
+    # rulings and tips.
+    again = _batched([t for n in found for t in (found[n], f"Card Rulings:{found[n]}", f"Card Tips:{found[n]}")])
+    pages.update(again)
+    title.update(found)
+    return {n: (pages.get(title[n]) if _is_card(pages.get(title[n])) else None,
+                pages.get(f"Card Rulings:{title[n]}"), pages.get(f"Card Tips:{title[n]}")) for n in names}
+
+
+def infos(args: list[str], only: set[str], all_regions: bool = False, dates: bool = False) -> list[dict]:
+    """Every card's information (see the module's doc), fetched together.
+    A card Yugipedia has no page for comes back with `"missing": true`."""
+    names = [name_of(a) for a in args]
+    got = fetch(names)
+    sets = our_sets()
     games = {"tcg": TCG_LISTS, "ocg": OCG_LISTS + (OCG_OTHER if all_regions else [])}
     wanted = [g for g in ("tcg", "ocg") if g in only]
-    for g in wanted:
-        out[g] = prints(table, games[g])
-        for p in out[g]:
-            p["ours"] = our_sets.get(p["set"])
-    if dates and wanted:
-        names = sorted({p["set"] for g in wanted for p in out[g]})
-        known = release_dates(names)
+    out = []
+    for name in names:
+        page, rulings, tips = got[name]
+        if page is None:
+            out.append({"name": name, "missing": True, "local": local(name)})
+            continue
+        table = fields(page)
+        c: dict = {"name": name, "local": local(name, table)}
+        if "basic" in only:
+            basic = {label: plain(table[k]) for k, label in BASIC_FIELDS if table.get(k)}
+            basic["Text"] = plain(table.get("text") or table.get("lore") or "")
+            if table.get("pendulum_effect"):
+                basic["Pendulum Effect"] = plain(table["pendulum_effect"])
+            for status, label in (("tcg_status", "TCG status"), ("ocg_status", "OCG status")):
+                if table.get(status):
+                    basic[label] = plain(table[status])
+            c["basic"] = basic
         for g in wanted:
-            for p in out[g]:
-                p["released"] = known.get(p["set"], {}).get(g)
-            out[g].sort(key=lambda p: p["released"] or "9999")
-    for kind, title in (("rulings", titles[1]), ("tips", titles[2])):
-        if kind in only:
-            text = pages.get(title)
-            out[kind] = sections(text) if text else []
+            c[g] = prints(table, games[g])
+            for p in c[g]:
+                p["ours"] = sets.get(p["set"])
+        if "rulings" in only:
+            c["rulings"] = sections(rulings) if rulings else []
+        if "tips" in only:
+            c["tips"] = sections(tips) if tips else []
+        out.append(c)
+    if dates and wanted:
+        known = release_dates(sorted({p["set"] for c in out for g in wanted for p in c.get(g, [])}))
+        for c in out:
+            for g in wanted:
+                for p in c.get(g, []):
+                    p["released"] = known.get(p["set"], {}).get(g)
+                if g in c:
+                    c[g].sort(key=lambda p: p["released"] or "9999")
     return out
 
 
@@ -282,10 +390,14 @@ def show(c: dict) -> None:
     print(f"# {c['name']}")
     loc = c["local"]
     if loc:
-        state = "scripted" if loc["scripted"] else "unimplemented"
-        print(f"cards.db: id {loc['id']}, set_code {loc['set_code']}, {state}; in our sets: {', '.join(loc['sets']) or 'none'}")
+        print(f"cards.db: id {loc['id']}, set_code {loc['set_code']}, {loc['status']}; in our sets: {', '.join(loc['sets']) or 'none'}")
+        for d in loc["differs"]:
+            print(f"  DIFFERS {d}")
     else:
         print("cards.db: not there")
+    if c.get("missing"):
+        print("Yugipedia: no card page\n")
+        return
     if "basic" in c:
         print("\n## Card")
         for k, v in c["basic"].items():
@@ -328,7 +440,7 @@ def main() -> None:
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    cards = [info(a, set(args.only), args.all_regions, args.dates) for a in args.cards]
+    cards = infos(args.cards, set(args.only), args.all_regions, args.dates)
     if args.json:
         print(json.dumps(cards if len(cards) > 1 else cards[0], ensure_ascii=False, indent=2))
     else:
