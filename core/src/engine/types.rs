@@ -142,6 +142,33 @@ pub struct TimedReturn {
     pub zone: Option<(PlayerId, usize, Position)>,
 }
 
+/// A card in the GY coming back to the field at a player's next Standby
+/// Phase (Revival Jam): no chain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimedSummon {
+    pub card: CardId,
+    /// The card in the GY (found again from it).
+    pub is: Tracked,
+    pub owner: PlayerId,
+    /// Whose Standby Phase: whose field it goes to.
+    pub standby_of: PlayerId,
+    pub position: Position,
+}
+
+/// A card that went to a GY this turn, and why (`destroyed_in_battle`,
+/// `sent_by_opponent`): Lady Panther, Fairy Guardian.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GraveLog {
+    pub turn: u32,
+    /// Whose GY.
+    pub owner: PlayerId,
+    pub card: Tracked,
+    /// Destroyed by battle.
+    pub battle: bool,
+    /// Whose card's effect sent it there (none: battle or the rules).
+    pub by: Option<PlayerId>,
+}
+
 /// What a `declare(...)` declares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeclareKind {

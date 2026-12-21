@@ -114,6 +114,11 @@ pub struct Duel {
     choosing_set: bool,
     /// Banished cards coming back (Dimensionhole, Lightforce Sword).
     pub(super) returns: Vec<TimedReturn>,
+    /// Cards that went to a GY this turn and why (Lady Panther, Fairy
+    /// Guardian).
+    pub(super) grave_log: Vec<GraveLog>,
+    /// Cards in a GY coming back at a Standby Phase (Revival Jam).
+    pub(super) timed_summons: Vec<TimedSummon>,
     /// Cards an effect of the opponent's took from their owner's Deck in
     /// this step (Penguin Knight).
     opp_milled: Vec<CardId>,
@@ -267,6 +272,8 @@ impl Duel {
             declaring: None,
             choosing_set: false,
             returns: Vec::new(),
+            grave_log: Vec::new(),
+            timed_summons: Vec::new(),
             opp_milled: Vec::new(),
             kotodama_seen: Vec::new(),
             destroyed_up: Vec::new(),

@@ -53,6 +53,9 @@ pub struct EffectDecl {
     /// `from: field;` on a Spell/Trap: the effect of the face-up card, not
     /// its activation (Type Zero Magic Crusher, Ultimate Offering).
     pub field_effect: bool,
+    /// `from: graveyard;`: its Standby or End Phase effect works while the
+    /// card is in the GY (Darklord Marie).
+    pub from_grave: bool,
     /// `from: face_down;` on a monster: it can use this effect while
     /// face-down too (Big Shield Gardna). Without it, only face-up.
     pub face_down_too: bool,
