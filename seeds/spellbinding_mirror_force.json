@@ -1,0 +1,28 @@
+{
+  "name": "Spellbinding Circle and Mirror Force",
+  "desc": "Turn 3, your Main Phase 1. Their Set Spellbinding Circle and Mirror Force. Normal Summon Silver Fang: that opens a window where they can bind a monster of yours with Spellbinding Circle (your Mechanicalchaser or Hayabusa Knight). Then go to the Battle Phase and attack directly with a monster that can: Mirror Force destroys your Attack Position monsters, and Spellbinding Circle should go with the monster it holds.",
+  "seed": 2210,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Silver Fang"],
+      "monsters": [
+        {"card": "Mechanicalchaser", "pos": "atk", "zone": 1},
+        {"card": "Hayabusa Knight", "pos": "atk", "zone": 2}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [],
+      "spell_traps": [
+        {"card": "Spellbinding Circle", "zone": 1},
+        {"card": "Mirror Force", "zone": 2}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox"]
+    }
+  }
+}
