@@ -276,6 +276,16 @@ pub(super) struct Decoy {
     pub(super) link: usize,
 }
 
+/// A player whose monsters the chain link `link` destroys none of as it
+/// resolves (White Hole's `cannot_be_destroyed_by_answered`). The monsters
+/// in their Monster Zones then, whichever they are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Spared {
+    pub(super) player: PlayerId,
+    /// The chain index of the link answered.
+    pub(super) link: usize,
+}
+
 /// How many cards a pick still takes (see `Duel::pick_progress`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PickProgress {

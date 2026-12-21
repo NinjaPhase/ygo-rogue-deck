@@ -837,7 +837,8 @@ impl Duel {
             | Op::BoostTurn
             | Op::BoostScaled
             | Op::ReverseAtkDef
-            | Op::DestroyInstead => {
+            | Op::DestroyInstead
+            | Op::NotDestroyedByAnswered => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
             }
@@ -999,7 +1000,7 @@ impl Duel {
                 }
                 Vec::new()
             }
-            Op::Reveal | Op::Look | Op::NormalSummonOrSet | Op::DestroyAt | Op::CannotAttackNextTurn | Op::HalveThenDouble | Op::DestroyInstead => {
+            Op::Reveal | Op::Look | Op::NormalSummonOrSet | Op::DestroyAt | Op::CannotAttackNextTurn | Op::HalveThenDouble | Op::DestroyInstead | Op::NotDestroyedByAnswered => {
                 take(st);
                 Vec::new()
             }
@@ -1801,6 +1802,8 @@ impl Duel {
                         self.destroy(d.at, false, ev);
                     }
                 }
+                // White Hole: the monsters of a player it spares stay.
+                what.retain(|r| !(r.loc == Location::Monster && self.spared.iter().any(|s| Some(s.link) == ctx.link && s.player == r.player)));
                 let banish = i.args[0].int() as u16 & crate::script::op::DESTROY_BANISH != 0;
                 // The field's, then the hand's and Deck's (Chain
                 // Destruction), each pile's last first so the others keep
@@ -3125,6 +3128,19 @@ impl Duel {
                     && let Some(is) = self.tracked(at)
                 {
                     self.decoys.push(Decoy { player: me, at, card: ctx.card, is, link });
+                }
+            }
+            // The link of `$event.card` this card answered destroys none of
+            // those players' monsters (White Hole).
+            Op::NotDestroyedByAnswered => {
+                let who = match pop() {
+                    Some(Value::Players(p)) => p,
+                    _ => Vec::new(),
+                };
+                if let Some(link) = ctx.trigger_card.and_then(|t| self.chain.iter().rposition(|l| l.source == t)) {
+                    for player in who {
+                        self.spared.push(Spared { player, link });
+                    }
                 }
             }
             // Targets are chosen at activation (rule `target-means-target`).

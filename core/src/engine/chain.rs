@@ -376,6 +376,7 @@ impl Duel {
             self.after_resolving(&link, &eff, ev);
         }
         self.chain_cause = None;
+        self.spared.clear();
         // A Fake Trap with nothing to be destroyed for goes now.
         for d in std::mem::take(&mut self.decoys) {
             if self.is(d.at, d.is) {

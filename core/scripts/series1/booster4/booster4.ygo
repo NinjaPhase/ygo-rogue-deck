@@ -1,7 +1,5 @@
-// OCG Booster 4 (B4): its 14 scripted cards with effects (2 of them Fusion
-// Monsters). White Hole (B4-039) is left unimplemented: it needs protection from destruction (monsters that
-// "cannot be destroyed by that Dark Hole's effect"), which the engine
-// doesn't have. The other cards are Normal Monsters. Labels are the cards'
+// OCG Booster 4 (B4): its 15 scripted cards with effects (2 of them Fusion
+// Monsters). The other cards are Normal Monsters. Labels are the cards'
 // current text.
 
 // Monsters.
@@ -102,6 +100,20 @@ card call_of_the_grave {
         label: "When your opponent activates \"Monster Reborn\": Negate the effect of that \"Monster Reborn\".";
         condition: [ when(activated($opp)), $event.card.name == monster_reborn ];
         resolve: [ negate_effect($event.card, 1) ];
+    }
+}
+
+// Chained to the opponent's "Dark Hole": as that Dark Hole resolves, it
+// destroys none of the monsters in this card's controller's Monster Zones
+// then (not only those there as White Hole resolved). No target.
+
+card white_hole {
+    lists: { dark_hole: mention };
+
+    effect {
+        label: "When your opponent activates \"Dark Hole\": Monsters you control cannot be destroyed by that \"Dark Hole's\" effect.";
+        condition: [ when(activated($opp)), $event.card.name == dark_hole ];
+        resolve: [ cannot_be_destroyed_by_answered($user) ];
     }
 }
 

@@ -447,7 +447,7 @@ pub const FUNCTIONS: &[&str] = &[
     "activated", "add_to_hand", "all", "ask", "attack_cost", "attack_declared", "attack_options",
     "attack_target", "attacked", "attacked_monster", "attacks", "banish", "banish_instead", "battle_damage",
     "battle_phase", "battle_substitute", "battled", "boost", "borrow", "call_coin",
-    "cannot_activate", "cannot_attack", "cannot_attack_next_turn", "cannot_be_attacked",
+    "cannot_activate", "cannot_attack", "cannot_attack_next_turn", "cannot_be_attacked", "cannot_be_destroyed_by_answered",
     "cannot_change_position", "cannot_set", "card_activated", "change_position", "choose_player",
     "control_changed", "count", "damage", "declare", "declared", "destroy", "destroy_at",
     "destroy_instead", "destroyed", "destroyed_by_battle", "direct_attack", "discard", "discarded",
@@ -2084,6 +2084,12 @@ impl Cx<'_> {
                 }
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 self.op(Op::DestroyInstead);
+                Ok(Ty::Unit)
+            }
+            "cannot_be_destroyed_by_answered" => {
+                self.arity(e, name, args, &[1], "players: cannot_be_destroyed_by_answered($user)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::NotDestroyedByAnswered);
                 Ok(Ty::Unit)
             }
             "random" => {

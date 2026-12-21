@@ -462,6 +462,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `negate(cards, until = end_of_turn)` | Face-up cards negated for the turn |
 | `retarget(card, cards)`, `redirect_attack(cards)` | Shift, Fairy's Hand Mirror |
 | `destroy_instead(this)` | Fake Trap |
+| `cannot_be_destroyed_by_answered(players)` | The link this card answered (`when(activated(...))`) destroys none of the monsters those players control as it resolves: whatever is in their Monster Zones then. Only that link, only this chain (White Hole on Dark Hole) |
 | `cannot_activate(players, cards)` | Those names can't be activated this turn (Sangan's lock) |
 
 ### The turn and battle

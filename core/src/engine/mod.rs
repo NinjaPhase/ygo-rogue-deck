@@ -169,6 +169,9 @@ pub struct Duel {
     /// Cards destroyed instead of Traps by the link they answered (Fake
     /// Trap), till the chain is resolved.
     decoys: Vec<Decoy>,
+    /// Players whose monsters a link on the chain doesn't destroy (White
+    /// Hole), till the chain is resolved.
+    spared: Vec<Spared>,
     /// The effects used this turn that can be once a turn (`limit:
     /// once_per_turn`): their player, card name and effect.
     used_this_turn: Vec<(PlayerId, String, u16)>,
@@ -282,6 +285,7 @@ impl Duel {
             effect_player: None,
             building: false,
             decoys: Vec::new(),
+            spared: Vec::new(),
             used_this_turn: Vec::new(),
             name_locks: Vec::new(),
             summon_triggers: Vec::new(),

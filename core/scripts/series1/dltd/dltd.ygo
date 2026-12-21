@@ -1,0 +1,24 @@
+// Dark Duel Stories: Duelist Legend in Tokyo Dome attendance cards (DLTD,
+// August 1999): Gate Guardian and Magician of Black Chaos, both also in
+// Premium Pack 3. Labels are the cards' current text.
+
+// Its own summon procedure from the hand: 1 each of the three Legendary
+// Guardians (Vol.5), from the Monster Zones only, face-down ones too. Not
+// an effect, so it can't be negated as one; the Tributes are paid first.
+card gate_guardian {
+    lists: { sanga_of_the_thunder: mention, kazejin: mention, suijin: mention };
+    summon_condition: special_only;
+
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 1 \"Sanga of the Thunder\", \"Kazejin\", and \"Suijin\".";
+        cost: [
+            tribute(select(name == sanga_of_the_thunder, 1, $user.monster_zone)),
+            tribute(select(name == kazejin, 1, $user.monster_zone)),
+            tribute(select(name == suijin, 1, $user.monster_zone))
+        ];
+    }
+}
+
+// A Ritual Monster: summoned properly only by its Ritual Spell (Premium
+// Pack 3's Black Magic Ritual).
+card magician_of_black_chaos { summon_condition: special_only(by = black_magic_ritual); }

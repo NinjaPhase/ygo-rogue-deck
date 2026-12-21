@@ -1,6 +1,6 @@
 {
   "name": "Booster 4 effect cards",
-  "desc": "Turn 3, your Main Phase 1. Hand: Graceful Charity (draw 3, then discard 2: discard Cockroach Knight to see it go back on top of your Deck, since it is sent to the Graveyard from anywhere), Dark Hole (destroys Cockroach Knight, which returns to the top of the Deck). Field: The Wicked Worm Beast (end your turn: it returns to your hand in your End Phase; their copy returns in their End Phase, not yours). Set Trap: Call of the Grave (end your turn; the opponent holds Monster Reborn with Summoned Skull in their Graveyard: if they activate it, answer with Call of the Grave to negate it). Battle Phase (your monsters can attack): Zone Eater into their Silver Fang in Defense, Swordsman from a Distant Land into their Set Silver Fang (flipped by the attack): the monster attacked is destroyed in the End Phase of the 5th turn, counting this one (turn 7); Karakuri Spider into their Summoned Skull (DARK): destroyed after damage calculation. Spells in the hand: Warrior Elimination (your Swordsman and their Doron), Acid Rain (your Karakuri Spider), Eradicating Aerosol (your Cockroach Knight), Breath of Light (their Haniwa); Eternal Drought has no face-up Fish on the field and can't be activated until one is there. Polymerization with Fairy Dragon + Amazon of the Seas + Zone Eater makes Aqua Dragon; Sea Kamen + Gruesome Goo + a second Amazon of the Seas makes Man-Eating Black Shark. White Hole isn't scripted (it needs protection from destruction) and isn't in the seed.",
+  "desc": "Turn 3, your Main Phase 1. Hand: Graceful Charity (draw 3, then discard 2: discard Cockroach Knight to see it go back on top of your Deck, since it is sent to the Graveyard from anywhere), Dark Hole (destroys Cockroach Knight, which returns to the top of the Deck). Field: The Wicked Worm Beast (end your turn: it returns to your hand in your End Phase; their copy returns in their End Phase, not yours). Set Trap: Call of the Grave (end your turn; the opponent holds Monster Reborn with Summoned Skull in their Graveyard: if they activate it, answer with Call of the Grave to negate it). Battle Phase (your monsters can attack): Zone Eater into their Silver Fang in Defense, Swordsman from a Distant Land into their Set Silver Fang (flipped by the attack): the monster attacked is destroyed in the End Phase of the 5th turn, counting this one (turn 7); Karakuri Spider into their Summoned Skull (DARK): destroyed after damage calculation. Spells in the hand: Warrior Elimination (your Swordsman and their Doron), Acid Rain (your Karakuri Spider), Eradicating Aerosol (your Cockroach Knight), Breath of Light (their Haniwa); Eternal Drought has no face-up Fish on the field and can't be activated until one is there. Polymerization with Fairy Dragon + Amazon of the Seas + Zone Eater makes Aqua Dragon; Sea Kamen + Gruesome Goo + a second Amazon of the Seas makes Man-Eating Black Shark. Set Trap: White Hole (end your turn; the opponent also holds Dark Hole: if they activate it, answer with White Hole and only their monsters are destroyed by it).",
   "seed": 2026,
   "board": {
     "turn": 3,
@@ -48,7 +48,8 @@
         }
       ],
       "spell_traps": [
-        "Call of the Grave"
+        "Call of the Grave",
+        "White Hole"
       ],
       "extra": [
         "Aqua Dragon",
@@ -58,7 +59,8 @@
     "them": {
       "lp": 8000,
       "hand": [
-        "Monster Reborn"
+        "Monster Reborn",
+        "Dark Hole"
       ],
       "monsters": [
         {

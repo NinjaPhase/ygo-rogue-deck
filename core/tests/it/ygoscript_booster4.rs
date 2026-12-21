@@ -1,10 +1,9 @@
 //! OCG Booster 4 as YGOScript: `core/scripts/series1/booster4/booster4.ygo`
 //! (The Wicked Worm Beast, Cockroach Knight, Graceful Charity, Call of the
 //! Grave, Zone Eater, Swordsman from a Distant Land, Karakuri Spider, the
-//! 5 destroy-by-Type Spells and 2 Fusion Monsters; White Hole is left
-//! unimplemented: it needs protection from destruction). Zone Eater needed
-//! `attacked_monster(this)` and `destroy_at` counting both players' End
-//! Phases.
+//! 5 destroy-by-Type Spells, White Hole and 2 Fusion Monsters). Zone Eater
+//! needed `attacked_monster(this)` and `destroy_at` counting both players'
+//! End Phases; White Hole `cannot_be_destroyed_by_answered(players)`.
 
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
@@ -138,7 +137,7 @@ fn booster4s_cards_load() {
     let db = db();
     for id in [
         THE_WICKED_WORM_BEAST, COCKROACH_KNIGHT, GRACEFUL_CHARITY, CALL_OF_THE_GRAVE, ZONE_EATER, SWORDSMAN_FROM_A_DISTANT_LAND,
-        KARAKURI_SPIDER, WARRIOR_ELIMINATION, ACID_RAIN, ERADICATING_AEROSOL, BREATH_OF_LIGHT, ETERNAL_DROUGHT,
+        KARAKURI_SPIDER, WARRIOR_ELIMINATION, ACID_RAIN, ERADICATING_AEROSOL, BREATH_OF_LIGHT, ETERNAL_DROUGHT, WHITE_HOLE,
     ] {
         assert_eq!(db.get(id).unwrap().effects.len(), 1, "{id}");
     }
@@ -146,7 +145,7 @@ fn booster4s_cards_load() {
     for id in [AQUA_DRAGON, MAN_EATING_BLACK_SHARK] {
         assert!(db.get(id).unwrap().effects.is_empty() && !db.get(id).unwrap().unimplemented, "{id}");
     }
-    assert!(db.get(WHITE_HOLE).unwrap().unimplemented);
+    assert!(!db.get(WHITE_HOLE).unwrap().unimplemented);
 }
 
 #[test]
@@ -246,6 +245,43 @@ fn call_of_the_grave_answers_only_monster_reborn() {
     next_turn(&mut d);
     d.players[1].hand = vec![DARK_HOLE].into();
     d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![] }).unwrap();
+    assert!(options_at(&d, CardRef::spell_trap(0, 0)).is_empty());
+}
+
+#[test]
+fn white_hole_saves_your_monsters_from_their_dark_hole() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, WHITE_HOLE);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 0, 1, DORON, Position::FaceDownDefense);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    next_turn(&mut d);
+    d.players[1].hand = vec![DARK_HOLE, DARK_HOLE].into();
+    let trap = CardRef::spell_trap(0, 0);
+    assert!(options_at(&d, trap).is_empty(), "nothing to answer yet");
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![] }).unwrap();
+    assert_eq!(options_at(&d, trap), vec![Vec::<CardRef>::new()], "no target");
+    d.apply(Action::Activate { source: trap, targets: vec![] }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(monster(&d, 0, 0), Some(SILVER_FANG));
+    assert_eq!(monster(&d, 0, 1), Some(DORON), "face-down too");
+    assert_eq!(monster(&d, 1, 0), None, "theirs are destroyed");
+    assert!(d.players[0].graveyard.contains(&WHITE_HOLE));
+    // Only that Dark Hole: the next one destroys them.
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![] }).unwrap();
+    pass_windows(&mut d);
+    assert!((0..5).all(|z| monster(&d, 0, z).is_none()));
+}
+
+#[test]
+fn white_hole_answers_only_their_dark_hole() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, WHITE_HOLE);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    d.players[1].graveyard.push(SUMMONED_SKULL.into());
+    next_turn(&mut d);
+    d.players[1].hand = vec![MONSTER_REBORN].into();
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![CardRef::grave(1, 0)] }).unwrap();
     assert!(options_at(&d, CardRef::spell_trap(0, 0)).is_empty());
 }
 

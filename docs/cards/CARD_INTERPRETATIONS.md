@@ -390,6 +390,12 @@ PSCT punctuation says where each part of the text goes.
   `by = $opp`). Battle is no effect. A card destroyed because its monster
   was (Spellbinding Circle) counts as destroyed by that effect. (for
   review, was D156)
+- `spared-from-the-answered-link` - "Cannot be destroyed by that
+  card's effect" (White Hole) protects whatever monsters its player
+  controls when the answered link resolves, face-down ones too, not only
+  those there as the protecting card resolved. It doesn't target, lasts
+  for that link only, and the other player's monsters are destroyed as
+  usual: `cannot_be_destroyed_by_answered($user)`. (OCG ruling)
 - `draws-together-count-once` - "Each time you draw" is once for cards
   drawn together (Solemn Wishes: Pot of Greed gives 500, not 1000). A draw
   is "outside the Draw Phase" unless it is the Draw Phase's own draw.

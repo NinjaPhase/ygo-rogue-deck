@@ -541,6 +541,9 @@ ops! {
     /// Cards in a hand go to the other player's hand, still their owners'
     /// (Exchange).
     ToOtherHand = 0xB7, "to_other_hand", [];
+    /// Players: the chain link this card answered destroys none of the
+    /// monsters they control as it resolves (White Hole on Dark Hole).
+    NotDestroyedByAnswered = 0xB8, "cannot_be_destroyed_by_answered", [];
 }
 
 /// `Op::Declare`'s kinds.
