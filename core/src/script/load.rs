@@ -292,6 +292,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // From anywhere (Sword of Deep-Seated), or from the field only
             // (Sangan).
             Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
+            Some([ev, _, 2]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MilledByOpp,
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
             // A Set Trap's activation on a draw (Appropriate).
@@ -393,6 +394,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::RACE_DECLARED => Continuous::RaceDeclared,
                 continuous::LP_SCALED_ATK => Continuous::EquippedLpScaledAtk,
                 continuous::GRAVE_DAMAGE => Continuous::GraveDamage { n: x },
+                continuous::HALVE_ATTACKERS => Continuous::HalveAttackers,
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }

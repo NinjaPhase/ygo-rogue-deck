@@ -453,8 +453,27 @@ Series 2, wave 7:
   lets them attack directly), `megamorph(equipped)`, `grave_damage(300)`
   (Skull Invitation).
 
+Series 2, wave 8:
+
+- `declare(attribute, pick = 2, by = $opp)`: the player declares 2, the
+  opponent picks 1 of them (Earthshaker). `ask(..., by = $opp)`: the
+  opponent answers (Magic Drain).
+- `banish(cards, back = standby(<player>, <n>))`: back at that player's
+  n-th Standby Phase from now; a monster to its zone in its position
+  (the zone can't be used meanwhile: Dimensionhole), another card to its
+  owner's hand (Lightforce Sword).
+- `top_of_deck(players, n)`; `reveal(cards, slot)` keeps them (Cyber
+  Jar); cards taken from a pile leave the out slots that held them.
+- `special_summon(..., position = attack_or_set)`: face-up Attack or
+  face-down Defense, chosen by the player it goes to.
+- `outer` in a filter inside a filter: the outer one's card (Insect
+  Imitation's `level == outer.level + 1`). A Tribute's `level` is read
+  after it has gone.
+- `sent_to_graveyard(this, from = deck, by = $opp)` (Penguin Knight);
+  `halve_attackers()` in `continuous:` (Mirror Wall).
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D179) and `COMPILE.md` there (the bytecode).
+(D1–D184) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -531,6 +550,10 @@ battle_phase_end))`, `destroyed_by_battle(card)`, `equips_of(card)`,
 `declare(race | attribute | "a", "b", ...)`, `declared()`; in
 `continuous:` `race_becomes(declared())`, `unaffected_by_spells(cond)`,
 `cannot_be_attacked(cond)`, `megamorph(equipped)`, `grave_damage(n)`.
+Wave 8: `declare(..., pick = 2, by = $opp)`, `ask(..., by = $opp)`,
+`banish(cards, back = standby(p, n))`, `top_of_deck(players, n)`,
+`reveal(cards, slot)`, `position = attack_or_set`, `outer`,
+`sent_to_graveyard(this, from = deck, by = $opp)`, `halve_attackers()`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

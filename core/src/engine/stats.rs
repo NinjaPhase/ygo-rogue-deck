@@ -113,7 +113,29 @@ impl Duel {
                 _ => None,
             })
             .sum();
-        (base + equips + field).max(0)
+        let total = (base + equips + field).max(0);
+        // Mirror Wall: halved (rounded up) for each still there.
+        if k == 0
+            && let Some(m) = self.field_card(r)
+            && !m.halved_by.is_empty()
+        {
+            let walls = self.mirror_walls(opponent(r.player));
+            let n = m.halved_by.iter().filter(|w| walls.contains(w)).count();
+            return (0..n).fold(total, |a, _| (a + 1) / 2);
+        }
+        total
+    }
+
+    /// `p`'s face-up Mirror Walls (`halve_attackers()`), not negated.
+    pub(super) fn mirror_walls(&self, p: PlayerId) -> Vec<CardRef> {
+        (0..SPELL_TRAP_ZONES)
+            .map(|z| CardRef::spell_trap(p, z))
+            .filter(|&w| {
+                self.field_card(w).is_some_and(|f| {
+                    f.position.is_face_up() && self.card(f.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::HalveAttackers))
+                }) && !self.negated_at(w)
+            })
+            .collect()
     }
 
     /// What `id` would have as `p`'s face-up Attack Position monster (the

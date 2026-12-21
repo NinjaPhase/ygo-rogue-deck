@@ -156,6 +156,18 @@ const SKULL_INVITATION: CardId = 98139712;
 const DEEPSEA_WARRIOR: CardId = 24128274;
 const THE_LEGENDARY_FISHERMAN: CardId = 3643300; // 1850
 const UMI: CardId = 22702055;
+// Wave 8.
+const PENGUIN_KNIGHT: CardId = 36039163;
+const SPEAR_CRETIN: CardId = 58551308;
+const CYBER_JAR: CardId = 34124316;
+const EARTHSHAKER: CardId = 60866277;
+const LIGHTFORCE_SWORD: CardId = 49587034;
+const MIRROR_WALL: CardId = 22359980;
+const INSECT_IMITATION: CardId = 96965364;
+const DIMENSIONHOLE: CardId = 22959079;
+const MAGIC_DRAIN: CardId = 59344077;
+const NEO_BUG: CardId = 16587243; // Insect, Level 4
+const BATTLE_OX_8: CardId = 5053103; // 1700, EARTH Level 4
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -2079,4 +2091,130 @@ fn the_legendary_fisherman_cant_be_attacked_with_umi() {
     d.players[1].field_zone = Some(FieldCard::new(UMI, Position::FaceUpAttack, 0));
     let targets: Vec<Action> = d.legal_actions().into_iter().filter(|a| matches!(a, Action::Attack { .. })).collect();
     assert_eq!(targets, vec![Action::Attack { attacker: 0, target: AttackTarget::Direct }]);
+}
+
+// Wave 8.
+
+#[test]
+fn insect_imitation_tributes_only_what_has_an_insect_one_level_up() {
+    let mut d = duel_with(&[INSECT_IMITATION], deck_with(NEO_BUG, 2));
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack); // Level 3
+    place(&mut d, 0, 1, BATTLE_OX_8, Position::FaceUpAttack); // Level 4: no Level 5 Insect
+    let source = hand_ref(&d, 0, INSECT_IMITATION);
+    assert_eq!(options_at(&d, source), vec![vec![CardRef::monster(0, 0)]]);
+    activate(&mut d, INSECT_IMITATION, vec![CardRef::monster(0, 0)]);
+    pass_windows(&mut d);
+    assert_eq!(on_field(&d, 0, NEO_BUG), 1);
+}
+
+#[test]
+fn earthshaker_lets_the_opponent_pick_one_of_two_attributes() {
+    let mut d = duel(&[EARTHSHAKER]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack); // EARTH
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack); // EARTH
+    place(&mut d, 1, 1, MECHANICALCHASER, Position::FaceUpAttack); // DARK
+    activate(&mut d, EARTHSHAKER, vec![]);
+    pass_windows(&mut d);
+    declare(&mut d, "earth");
+    declare(&mut d, "dark");
+    assert_eq!(d.prompt().player, 1);
+    assert_eq!(d.declare_options().unwrap().1, ["earth".to_string(), "dark".to_string()]);
+    declare(&mut d, "dark");
+    pass_windows(&mut d);
+    assert_eq!(monster(&d, 1, 1), None);
+    assert_eq!(monster(&d, 1, 0), Some(BATTLE_OX_8));
+    assert_eq!(monster(&d, 0, 0), Some(SILVER_FANG));
+}
+
+#[test]
+fn lightforce_sword_returns_the_card_at_their_4th_standby() {
+    let mut d = duel(&[LIGHTFORCE_SWORD]);
+    d.players[1].hand = vec![BATTLE_OX_8];
+    activate(&mut d, LIGHTFORCE_SWORD, vec![]);
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].banished, vec![BATTLE_OX_8]);
+    for _ in 0..6 {
+        next_turn(&mut d, Phase::Main1);
+    }
+    assert_eq!(d.turn, 7);
+    assert_eq!(d.players[1].banished, vec![BATTLE_OX_8], "3 of their Standby Phases");
+    next_turn(&mut d, Phase::Main1);
+    assert!(d.players[1].banished.is_empty());
+    assert!(d.players[1].hand.contains(&BATTLE_OX_8));
+}
+
+#[test]
+fn mirror_wall_halves_an_attacker() {
+    let mut d = battle_with(&[(0, BATTLE_OX_8)], &[], &[]);
+    face_up_st(&mut d, 1, 0, MIRROR_WALL);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].lp, 8000 - 850);
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 850);
+    d.players[1].spell_traps[0] = None;
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 1700, "Mirror Wall gone");
+}
+
+#[test]
+fn dimensionhole_banishes_till_your_next_standby_and_keeps_the_zone() {
+    let mut d = duel(&[DIMENSIONHOLE]);
+    place(&mut d, 0, 2, SILVER_FANG, Position::FaceUpDefense);
+    activate(&mut d, DIMENSIONHOLE, vec![CardRef::monster(0, 2)]);
+    pass_windows(&mut d);
+    assert_eq!(monster(&d, 0, 2), None);
+    assert_eq!(d.players[0].free_monster_zones(), 4);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(monster(&d, 0, 2), Some(SILVER_FANG));
+    assert_eq!(d.players[0].monsters[2].as_ref().unwrap().position, Position::FaceUpDefense);
+    assert_eq!(d.players[0].locked, 0);
+}
+
+#[test]
+fn cyber_jar_summons_the_revealed_monsters_and_hands_the_rest() {
+    let mut d = duel_with(&[], deck_with(DARK_HOLE, 2));
+    place(&mut d, 0, 0, CYBER_JAR, Position::FaceDownDefense);
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    run(&mut d);
+    for p in 0..2 {
+        assert_eq!(on_field(&d, p, SILVER_FANG), 3, "player {p}");
+        assert_eq!(d.players[p].hand.iter().filter(|&&c| c == DARK_HOLE).count(), 2, "player {p}");
+    }
+    assert_eq!(on_field(&d, 1, BATTLE_OX_8), 0);
+    assert_eq!(on_field(&d, 0, CYBER_JAR), 0);
+}
+
+#[test]
+fn spear_cretin_revives_one_monster_each_once_flipped() {
+    let mut d = duel(&[DARK_HOLE]);
+    place(&mut d, 0, 0, SPEAR_CRETIN, Position::FaceDownDefense);
+    d.players[1].graveyard = vec![BATTLE_OX_8];
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    run(&mut d);
+    activate(&mut d, DARK_HOLE, vec![]);
+    run(&mut d);
+    assert_eq!(on_field(&d, 1, BATTLE_OX_8), 1);
+    assert_eq!(on_field(&d, 0, SPEAR_CRETIN), 1, "its own GY's one monster: itself");
+}
+
+#[test]
+fn magic_drain_negates_unless_they_discard_a_spell() {
+    for discard in [false, true] {
+        let mut d = duel(&[DARK_HOLE, MYSTICAL_SPACE_TYPHOON]);
+        place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
+        set_trap(&mut d, 1, 1, MAGIC_DRAIN);
+        activate(&mut d, DARK_HOLE, vec![]);
+        activate_at(&mut d, CardRef::spell_trap(1, 1));
+        pass_answering(&mut d, discard);
+        assert_eq!(monster(&d, 1, 0).is_none(), discard, "Dark Hole resolved: {discard}");
+        assert_eq!(d.players[0].graveyard.contains(&MYSTICAL_SPACE_TYPHOON), discard);
+    }
+}
+
+#[test]
+fn penguin_knight_waits_for_an_opponents_mill() {
+    let d = duel(&[]);
+    let id = d.card(PENGUIN_KNIGHT).unwrap();
+    assert!(id.effects.iter().any(|e| e.trigger == duel_core::effects::Trigger::MilledByOpp));
 }

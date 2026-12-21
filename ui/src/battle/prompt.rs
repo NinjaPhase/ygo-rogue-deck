@@ -258,7 +258,9 @@ impl Battle {
         // A monster Special Summoned by a script (Monster Reborn): in which
         // position.
         if let PromptKind::ChoosePosition { card, monster } = self.duel.prompt().kind {
-            let options = [("Attack Position", false), ("Defense Position", true)]
+            // Spear Cretin, Cyber Jar: face-up Attack or face-down Defense.
+            let defense = if self.duel.choosing_set() { "Face-down Defense Position" } else { "Defense Position" };
+            let options = [("Attack Position", false), (defense, true)]
                 .into_iter()
                 .map(|(label, defense)| (label.to_string(), Then::Apply(Action::ChoosePosition { defense })))
                 .collect();

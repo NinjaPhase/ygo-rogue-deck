@@ -358,3 +358,37 @@ card the_legendary_fisherman {
         ];
     }
 }
+
+// Wave 8.
+
+card insect_imitation {
+    effect {
+        label: "Tribute 1 monster. Special Summon 1 Insect-Type monster from your Deck whose Level is 1 higher than the Tributed monster's.";
+        cost: [ tribute(select(monster & count(monster & race == INSECT & level == outer.level + 1, $user.deck) > 0, 1, $user.monster_zone, select = true), 1) ];
+        resolve: [ special_summon(select(monster & race == INSECT & level == $out.1.level + 1, 1, $user.deck, select = true)) ];
+    }
+}
+
+card dimensionhole {
+    effect {
+        label: "Select 1 monster on your side of the field and remove it from play until your next Standby Phase. While the monster is removed from play, the Monster Card Zone of the selected monster cannot be used.";
+        resolve: [
+            target(monster, 1, $user.monster_zone, 1, select = true),
+            banish($target.1, back = standby($user, 1))
+        ];
+    }
+}
+
+card magic_drain {
+    effect {
+        label: "When your opponent activates a Spell Card: They can discard 1 Spell Card to negate this card's effect, otherwise negate the activation of their Spell Card, and if you do, destroy it.";
+        condition: [ when(card_activated($opp)), count(spell, $event.card) > 0 ];
+        resolve: [
+            if(count(spell, $opp.hand) > 0, [
+                if(ask("Discard 1 Spell Card to negate \"Magic Drain\"?", by = $opp), [
+                    discard(select(spell, 1, $opp.hand, by = $opp))
+                ], [ negate_activation($event.card, 1), destroy($out.1) ])
+            ], [ negate_activation($event.card, 2), destroy($out.2) ])
+        ];
+    }
+}

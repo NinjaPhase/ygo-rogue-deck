@@ -114,6 +114,10 @@ pub struct FieldCard {
     /// Surgery).
     #[serde(default)]
     pub declared: Option<u16>,
+    /// The Mirror Walls it attacked while face-up (where they are): its
+    /// ATK is halved while each stays.
+    #[serde(default)]
+    pub halved_by: Vec<CardRef>,
     /// What a scripted equip gives its monster: ATK, DEF.
     pub script_equip: [i32; 2],
     /// It was Special Summoned (not Normal or Flip Summoned, nor Set).
@@ -216,6 +220,7 @@ impl FieldCard {
             kept_until: None,
             battle_kills: Vec::new(),
             declared: None,
+            halved_by: Vec::new(),
             script_equip: [0, 0],
             special: false,
             script_original: None,
@@ -254,6 +259,10 @@ pub struct Player {
     pub normal_summoned_this_turn: bool,
     /// Its hand is shown to the opponent (a seeded duel's Show Hand).
     pub hand_shown: bool,
+    /// Monster Zones that can't be used (a bit each): a banished monster's
+    /// till it is back (Dimensionhole).
+    #[serde(default)]
+    pub locked: u8,
 }
 
 impl Player {
@@ -266,12 +275,12 @@ impl Player {
     }
 
     pub fn free_monster_zone(&self) -> Option<usize> {
-        ZONE_FILL_ORDER.into_iter().find(|z| self.monsters[*z].is_none())
+        ZONE_FILL_ORDER.into_iter().find(|&z| self.monsters[z].is_none() && self.locked & (1 << z) == 0)
     }
 
-    /// Main Monster Zones that are empty.
+    /// Main Monster Zones that are empty (and can be used).
     pub fn free_monster_zones(&self) -> usize {
-        (0..MONSTER_ZONES).filter(|z| self.monsters[*z].is_none()).count()
+        (0..MONSTER_ZONES).filter(|&z| self.monsters[z].is_none() && self.locked & (1 << z) == 0).count()
     }
 
     pub fn free_spell_trap_zone(&self) -> Option<usize> {

@@ -779,6 +779,8 @@ impl Cx<'_> {
             ("attacks", _) => self.err(&e.pos, "`attacks` takes `this` and a count: attacks(this, 2)"),
             // Light of Intervention, Banisher of the Light.
             ("cannot_set", []) => Ok((op::continuous::NO_SETS, 0, 0, 0, 0)),
+            // Mirror Wall.
+            ("halve_attackers", []) => Ok((op::continuous::HALVE_ATTACKERS, 0, 0, 0, 0)),
             // DNA Surgery.
             ("race_becomes", [Expr { kind: ExprKind::Call(d, a), .. }]) if d == "declared" && a.is_empty() => Ok((op::continuous::RACE_DECLARED, 0, 0, 0, 0)),
             ("race_becomes", _) => self.err(&e.pos, "`race_becomes` takes `declared()`: race_becomes(declared())"),
@@ -1026,6 +1028,17 @@ impl Cx<'_> {
                     {
                         0
                     }
+                    // Penguin Knight: from its owner's Deck, by an effect of
+                    // the opponent's.
+                    [Expr { kind: ExprKind::Ident(t), .. }, Expr { kind: ExprKind::Named(n, from), .. }, Expr { kind: ExprKind::Named(b, by), .. }]
+                        if t == "this"
+                            && n == "from"
+                            && matches!(&from.kind, ExprKind::Ident(f) if f == "deck")
+                            && b == "by"
+                            && matches!(&by.kind, ExprKind::Var(p) if p == "opp") =>
+                    {
+                        2
+                    }
                     _ => return self.err(&ev.pos, usage),
                 };
                 self.op(Op::Trigger);
@@ -1248,6 +1261,8 @@ impl Cx<'_> {
         let mut by_opp = false;
         let mut monster_original = false;
         let mut to_owner = false;
+        let mut pair = false;
+        let mut back: Option<Expr> = None;
         let flag = |v: &Expr| match &v.kind {
             ExprKind::Ident(b) if b == "true" || b == "false" => Some(b == "true"),
             _ => None,
@@ -1263,7 +1278,9 @@ impl Cx<'_> {
                     };
                 }
                 ("change_position", "position", ExprKind::Ident(p)) if p == "other" => position = op::position::OTHER,
-                ("special_summon", "position", _) => return self.err(&v.pos, "`position` is `attack`, `defense` or `set` (face-down Defense; left out: the player chooses)"),
+                // Spear Cretin, Cyber Jar.
+                ("special_summon", "position", ExprKind::Ident(p)) if p == "attack_or_set" => position = op::position::ATTACK_OR_SET,
+                ("special_summon", "position", _) => return self.err(&v.pos, "`position` is `attack`, `defense`, `set` (face-down Defense) or `attack_or_set` (left out: the player chooses Attack or Defense)"),
                 ("change_position", "position", _) => return self.err(&v.pos, "`position` is `attack`, `defense`, `set` or `other`"),
                 // Shadow of Eyes: a face-down monster turned face-up starts no FLIP effect.
                 ("change_position", "flip_effects", _) => flip_effects = flag(v).map_or_else(|| self.err(&v.pos, "`flip_effects` is `true` or `false`"), Ok)?,
@@ -1275,7 +1292,14 @@ impl Cx<'_> {
                 ("sum", "face_up", _) => face_up = flag(v).map_or_else(|| self.err(&v.pos, "`face_up` is `true` or `false`"), Ok)?,
                 ("sum", _, _) => return self.err(&a.pos, format!("`sum` has no option `{n}` (it has `face_up`)")),
                 ("select", "select", _) => select = flag(v).map_or_else(|| self.err(&v.pos, "`select` is `true` or `false`"), Ok)?,
-                ("select", "by", ExprKind::Var(p)) if p == "opp" => by_opp = true,
+                ("select" | "ask" | "declare", "by", ExprKind::Var(p)) if p == "opp" => by_opp = true,
+                ("ask" | "declare", "by", _) => return self.err(&v.pos, "`by` is `$opp` (the opponent answers)"),
+                // Earthshaker.
+                ("declare", "pick", ExprKind::Int(2)) => pair = true,
+                ("declare", _, _) => return self.err(&a.pos, "`declare` takes `pick = 2, by = $opp` (the player declares 2, the opponent picks 1)"),
+                // Dimensionhole, Lightforce Sword.
+                ("banish", "back", ExprKind::Call(f, _)) if f == "standby" => back = Some((**v).clone()),
+                ("banish", _, _) => return self.err(&a.pos, "`banish` takes `back = standby(<player>, <n>)`: back at that player's n-th Standby Phase from now"),
                 ("select", "by", _) => return self.err(&v.pos, "`by` is `$opp` (the opponent picks)"),
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to`, `select` and `by = $opp`)")),
                 ("swap_atk_def" | "boost" | "keep_position" | "negate", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
@@ -1424,6 +1448,25 @@ impl Cx<'_> {
                 put_smart(&mut self.out, who);
                 Ok(Ty::Unit)
             }
+            "banish" if back.is_some() => {
+                self.arity(e, name, args, &[1], "the cards: banish($target.1, back = standby($user, 1))")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                let Some(Expr { kind: ExprKind::Call(_, sargs), pos }) = back else { unreachable!() };
+                let [who, n] = sargs.as_slice() else {
+                    return self.err(&pos, "`standby` takes a player and a count: standby($opp, 4)");
+                };
+                self.want(who, pred, &[Ty::Players])?;
+                self.want(n, pred, &[Ty::Int])?;
+                self.op(Op::BanishUntil);
+                Ok(Ty::Cards)
+            }
+            "top_of_deck" => {
+                self.arity(e, name, args, &[2], "players and a count: top_of_deck($user | $opp, 5)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.want(&args[1], pred, &[Ty::Int])?;
+                self.op(Op::TopOfDeck);
+                Ok(Ty::Cards)
+            }
             "return_to_hand" | "banish" => {
                 self.arity(e, name, args, &[1], "the cards: banish($target.1)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
@@ -1530,8 +1573,11 @@ impl Cx<'_> {
                     }
                     _ => return self.err(&e.pos, "`declare` takes `race`, `attribute`, or 2 or more options: declare(race), declare(\"ATK\", \"DEF\")"),
                 };
+                if pair && (!by_opp || kind == op::declare::OPTION) {
+                    return self.err(&e.pos, "`pick = 2` goes with `by = $opp`, declaring a Type or Attribute");
+                }
                 self.op(Op::Declare);
-                put_smart(&mut self.out, kind);
+                put_smart(&mut self.out, kind | if pair { op::declare::PAIR_BY_OPP } else { 0 });
                 put_str(&mut self.out, &options);
                 Ok(Ty::Int)
             }
@@ -1566,8 +1612,13 @@ impl Cx<'_> {
                 Ok(Ty::Cards)
             }
             "special_summon" | "flip" | "reveal" => {
-                self.arity(e, name, args, &[1], "the cards, or a filter, a count and zones: special_summon($target.1)")?;
+                self.arity(e, name, args, if name == "reveal" { &[1, 2] } else { &[1] }, "the cards, or a filter, a count and zones: special_summon($target.1); reveal(cards[, out slot])")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
+                // Cyber Jar: what was revealed, kept.
+                if let Some(s) = args.get(1) {
+                    let n = self.slot(s)?;
+                    self.store_out(n);
+                }
                 self.op(match name {
                     "special_summon" => Op::SpecialSummon,
                     "flip" => Op::Flip,
@@ -1708,7 +1759,7 @@ impl Cx<'_> {
                 let [Expr { kind: ExprKind::Str(q), .. }] = args.as_slice() else {
                     return self.err(&e.pos, "`ask` takes the question: ask(\"Pay 100 LP to keep Messenger of Peace?\")");
                 };
-                self.op(Op::Ask);
+                self.op(if by_opp { Op::AskOpp } else { Op::Ask });
                 put_str(&mut self.out, q);
                 Ok(Ty::Bool)
             }
@@ -1849,7 +1900,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, if, win, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, top_of_deck, if, win, when, during)"
                 ),
             ),
         }
@@ -1868,6 +1919,12 @@ impl Cx<'_> {
                 let name = name.as_str();
                 if name == "this" {
                     self.op(Op::This);
+                    return Ok(Ty::Cards);
+                }
+                // In a filter inside a filter: the outer one's card
+                // (Insect Imitation's `level == outer.level + 1`).
+                if name == "outer" && pred {
+                    self.op(Op::Outer);
                     return Ok(Ty::Cards);
                 }
                 if name == "true" || name == "false" {

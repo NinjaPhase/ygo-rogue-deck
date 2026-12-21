@@ -114,6 +114,21 @@ pub enum PromptKind {
     Declare { card: CardId },
 }
 
+/// A banished card coming back at a player's Standby Phase (Dimensionhole,
+/// Lightforce Sword).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimedReturn {
+    pub card: CardId,
+    pub owner: PlayerId,
+    /// Whose Standby Phases count.
+    pub standby_of: PlayerId,
+    /// Standby Phases left; back at the one that makes it 0.
+    pub left: u32,
+    /// A monster's zone and position (its zone is kept free); `None`: to
+    /// its owner's hand.
+    pub zone: Option<(PlayerId, usize, Position)>,
+}
+
 /// What a `declare(...)` declares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeclareKind {

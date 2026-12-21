@@ -130,6 +130,9 @@ pub enum Trigger {
     /// This card was sent from the field to the GY (Sangan): it activates
     /// there.
     LeftFieldToGrave,
+    /// This card was sent from its owner's Deck to the GY by an effect of
+    /// the opponent's (Penguin Knight).
+    MilledByOpp,
     /// This card was sent to the GY from anywhere (Sword of Deep-Seated):
     /// it activates there.
     SentToGrave,
@@ -281,6 +284,8 @@ pub enum Continuous {
     SpellImmune { pred: u16 },
     /// `cannot_be_attacked(<condition>)` (The Legendary Fisherman).
     NotAttacked { pred: u16 },
+    /// `halve_attackers()` (Mirror Wall).
+    HalveAttackers,
 }
 
 /// One pick an effect asks for, as the UI shows it.

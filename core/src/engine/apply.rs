@@ -122,11 +122,11 @@ impl Duel {
                 self.resolve_chain(ev);
             }
             Action::Declare { index } => {
-                if let Some((player, card, _, options)) = self.declaring.take() {
+                if let Some((player, card, _, options, values)) = self.declaring.take() {
                     let label = options.get(index as usize).cloned().unwrap_or_default();
                     ev.push(Event::Declared { player, card, label });
                     if let Some((_, ctx)) = self.vm_suspended.as_mut() {
-                        ctx.declared.push(index as u16);
+                        ctx.declared.push(values.get(index as usize).copied().unwrap_or(index as u16));
                     }
                 }
                 self.resolve_chain(ev);
@@ -150,6 +150,7 @@ impl Duel {
             }
             Action::ChoosePosition { defense } => {
                 self.choosing_position = None;
+                self.choosing_set = false;
                 if let Some((_, ctx)) = self.vm_suspended.as_mut() {
                     ctx.positions.push(defense);
                 }

@@ -47,6 +47,7 @@ impl Duel {
             // The first player skips their first draw.
             Phase::Draw if self.turn > 1 => self.draw(tp, ev),
             Phase::Standby => {
+                self.timed_returns(tp, ev);
                 self.count_standby_phase(tp);
                 self.phase_triggers(tp, Trigger::Standby);
             }

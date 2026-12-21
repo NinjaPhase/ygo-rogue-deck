@@ -97,7 +97,15 @@ pub struct Duel {
     asking: Option<(PlayerId, CardId, String)>,
     /// A `declare(...)` waiting on a player: (player, card, what, the
     /// options).
-    declaring: Option<(PlayerId, CardId, DeclareKind, Vec<String>)>,
+    declaring: Option<(PlayerId, CardId, DeclareKind, Vec<String>, Vec<u16>)>,
+    /// `special_summon(..., position = attack_or_set)` waits on the
+    /// player's choice: face-down Defense instead of face-up.
+    choosing_set: bool,
+    /// Banished cards coming back (Dimensionhole, Lightforce Sword).
+    pub(super) returns: Vec<TimedReturn>,
+    /// Cards an effect of the opponent's took from their owner's Deck in
+    /// this step (Penguin Knight).
+    opp_milled: Vec<CardId>,
     /// Field cards that left the field during this step, and the ATK each
     /// had there (see `Left`): `sum(atk, ...)` of destroyed monsters (Time
     /// Wizard's damage), and `count(card, $out.1)` of the cards a
@@ -211,6 +219,9 @@ impl Duel {
             calling_coin: None,
             asking: None,
             declaring: None,
+            choosing_set: false,
+            returns: Vec::new(),
+            opp_milled: Vec::new(),
             left_atk: Vec::new(),
             skips: Vec::new(),
             no_battle_damage: [false; 2],
@@ -349,7 +360,7 @@ impl Duel {
         if let Some((player, card)) = self.calling_coin {
             return Prompt { player, kind: PromptKind::CallCoin { card } };
         }
-        if let Some((player, card, _, _)) = &self.declaring {
+        if let Some((player, card, _, _, _)) = &self.declaring {
             return Prompt { player: *player, kind: PromptKind::Declare { card: *card } };
         }
         if let Some((player, card, _)) = &self.asking {
@@ -549,29 +560,39 @@ impl Duel {
     /// (Painful Choice: the opponent picks from the user's Deck).
     /// A `declare(...)`'s options and what they are, while it waits.
     pub fn declare_options(&self) -> Option<(DeclareKind, &[String])> {
-        self.declaring.as_ref().map(|(_, _, k, o)| (*k, o.as_slice()))
+        self.declaring.as_ref().map(|(_, _, k, o, _)| (*k, o.as_slice()))
+    }
+
+    /// The position choice waiting is face-up Attack or face-down Defense
+    /// (Spear Cretin, Cyber Jar): `defense` sets it.
+    pub fn choosing_set(&self) -> bool {
+        self.choosing_set
     }
 
     /// The AI's declaration: for a Type, the one most of the opponent's
     /// face-up monsters have (The Regulation of Tribe); else the first.
     pub fn ai_declare(&self) -> Action {
-        let Some((p, _, kind, options)) = &self.declaring else { return Action::Declare { index: 0 } };
-        if *kind != DeclareKind::Race {
+        let Some((p, _, kind, options, _)) = &self.declaring else { return Action::Declare { index: 0 } };
+        if *kind == DeclareKind::Option {
             return Action::Declare { index: 0 };
         }
-        let op = opponent(*p);
-        let mut counts = vec![0; options.len()];
-        for z in 0..MONSTER_ZONES {
-            let r = CardRef::monster(op, z);
-            if self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
-                for race in self.races_of(r) {
-                    if let Some(i) = options.iter().position(|o| o.eq_ignore_ascii_case(&race)) {
-                        counts[i] += 1;
+        // Each: the opponent's face-up monsters it hits, less their own.
+        let mut score = vec![0i32; options.len()];
+        for (who, sign) in [(opponent(*p), 1), (*p, -1)] {
+            for z in 0..MONSTER_ZONES {
+                let r = CardRef::monster(who, z);
+                if !self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+                    continue;
+                }
+                let have = if *kind == DeclareKind::Race { self.races_of(r) } else { self.attributes_of(r) };
+                for h in have {
+                    if let Some(i) = options.iter().position(|o| o.eq_ignore_ascii_case(&h)) {
+                        score[i] += sign;
                     }
                 }
             }
         }
-        let best = (0..options.len()).max_by_key(|&i| (counts[i], std::cmp::Reverse(i))).unwrap_or(0);
+        let best = (0..options.len()).max_by_key(|&i| (score[i], std::cmp::Reverse(i))).unwrap_or(0);
         Action::Declare { index: best as u8 }
     }
 

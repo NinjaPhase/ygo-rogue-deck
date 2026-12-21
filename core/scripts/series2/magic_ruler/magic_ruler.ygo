@@ -363,3 +363,13 @@ card black_illusion_ritual {
         resolve: [ ritual_summon(relinquished) ];
     }
 }
+
+// Wave 8.
+
+card penguin_knight {
+    effect {
+        label: "When this card is sent directly from your Deck to the Graveyard by an effect of a card controlled by your opponent, unite your Graveyard cards and your own Deck, shuffle them and form a new Deck.";
+        condition: [ when(sent_to_graveyard(this, from = deck, by = $opp)) ];
+        resolve: [ to_deck(all(card, $user.graveyard)) ];
+    }
+}

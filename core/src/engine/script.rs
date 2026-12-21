@@ -55,6 +55,9 @@ struct Env {
     event: Option<CardRef>,
     /// The card a predicate tests.
     it: Option<CardRef>,
+    /// The card the enclosing predicate tests (`outer`: Insect Imitation's
+    /// Tribute, in the filter of its Deck's monsters).
+    outer: Option<CardRef>,
 }
 
 enum Step {
@@ -170,7 +173,8 @@ impl Duel {
                 None => data.map_or(0, |c| c.atk),
             }),
             1 => Value::Int(if on_field { self.def(r) } else { data.map_or(0, |c| c.def) }),
-            2 => Value::Int(self.level_of(r) as i32),
+            // A Tribute's, gone (Insect Imitation).
+            2 => Value::Int(if self.card_at(r).is_some() { self.level_of(r) as i32 } else { data.map_or(0, |c| c.level as i32) }),
             3 => index(&RACES, self.races_of(r)),
             4 => index(&ALL_ATTRIBUTES, self.attributes_of(r)),
             5 => Value::Int(self.card_seen(r).unwrap_or(0) as i32),
@@ -235,7 +239,7 @@ impl Duel {
     /// counts, for `me` (`boost(this, ..., per = <n>)`); 0 if it can't.
     pub(super) fn script_count(&self, me: PlayerId, this: CardRef, addr: u16) -> i32 {
         let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return 0 };
-        let env = Env { me, this: Some(this), event: None, it: None };
+        let env = Env { me, this: Some(this), event: None, it: None, outer: None };
         match self.vm_eval(&s.bytes, addr as usize, &env) {
             Ok(Some(Value::Int(n))) => n,
             _ => 0,
@@ -246,7 +250,7 @@ impl Duel {
     /// effect's filter), on the card at `it`.
     pub(super) fn script_pred_on(&self, this: CardRef, addr: u16, it: CardRef) -> bool {
         let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return false };
-        let env = Env { me: this.player, this: Some(this), event: None, it: Some(it) };
+        let env = Env { me: this.player, this: Some(this), event: None, it: Some(it), outer: None };
         self.vm_pred(&s.bytes, addr as usize, &env).unwrap_or(false)
     }
 
@@ -332,6 +336,21 @@ impl Duel {
             Op::This => st.stack.push(Value::Cards(env.this.into_iter().collect())),
             Op::EventCard => st.stack.push(Value::Cards(env.event.into_iter().collect())),
             Op::It => st.stack.push(Value::Cards(env.it.into_iter().collect())),
+            Op::Outer => st.stack.push(Value::Cards(env.outer.into_iter().collect())),
+            // The top n of each's Deck, top first (Cyber Jar).
+            Op::TopOfDeck => {
+                let n = match pop(st)? {
+                    Value::Int(n) => n.max(0) as usize,
+                    v => return Err(format!("`top_of_deck` of {v:?}")),
+                };
+                let Value::Players(ps) = pop(st)? else { return Err("top_of_deck: not players".into()) };
+                let mut out = Vec::new();
+                for p in ps {
+                    let len = self.players[p].deck.len();
+                    out.extend((len.saturating_sub(n)..len).rev().map(|k| CardRef::new(p, Location::Deck, k)));
+                }
+                st.stack.push(Value::Cards(out));
+            }
             Op::LoadTarget => st.stack.push(Value::Cards(slot_get(&st.targets, arg(0) as u16))),
             Op::LoadOut => st.stack.push(Value::Cards(slot_get(&st.outs, arg(0) as u16))),
             Op::StoreOut => {
@@ -355,7 +374,7 @@ impl Duel {
                     if spell && self.spell_immune(r) {
                         continue;
                     }
-                    if self.vm_eval_in(code, arg(0) as usize, &Env { it: Some(r), ..*env }, st)?.is_some_and(|v| v.truthy()) {
+                    if self.vm_eval_in(code, arg(0) as usize, &Env { it: Some(r), outer: env.it, ..*env }, st)?.is_some_and(|v| v.truthy()) {
                         out.push(r);
                     }
                 }
@@ -605,6 +624,8 @@ impl Duel {
             | Op::SwitchControl
             | Op::EquipMonster
             | Op::Declare
+            | Op::AskOpp
+            | Op::BanishUntil
             | Op::Mark
             | Op::Ask
             | Op::BoostTurn
@@ -628,7 +649,7 @@ impl Duel {
     ) -> bool {
         let Some(id) = this.and_then(|r| self.card_at(r)) else { return true };
         let Some((s, i)) = self.script_of(eff, id) else { return true };
-        let env = Env { me, this, event: trigger_card, it: None };
+        let env = Env { me, this, event: trigger_card, it: None, outer: None };
         s.effects[i].conditions.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false))
     }
 
@@ -790,8 +811,15 @@ impl Duel {
             }
             Op::EndBattlePhase => Vec::new(),
             // Planning: yes.
-            Op::Ask => {
+            Op::Ask | Op::AskOpp => {
                 st.stack.push(Value::Int(1));
+                Vec::new()
+            }
+            Op::BanishUntil => {
+                take(st);
+                take(st);
+                take(st);
+                st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
             Op::BoostTurn => {
@@ -859,7 +887,7 @@ impl Duel {
         let Some(link) = self.chain.iter().rev().find(|l| l.source == at && self.card_at(at) == Some(l.card)) else { return Vec::new() };
         let Some(eff) = self.link_effect(link) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, link.card) else { return Vec::new() };
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None };
+        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
@@ -928,7 +956,7 @@ impl Duel {
         let Some(id) = self.card_at(source) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, id) else { return Vec::new() };
         let e = &s.effects[i];
-        let env = Env { me, this: Some(source), event: trigger_card, it: None };
+        let env = Env { me, this: Some(source), event: trigger_card, it: None, outer: None };
         // What it must find to do anything (D18).
         if !e.requires.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
             return Vec::new();
@@ -1029,7 +1057,7 @@ impl Duel {
         let Some(eff) = self.link_effect(&link).cloned() else { return };
         let Some((s, i)) = self.script_of(&eff, link.card) else { return };
         let Some(start) = s.effects[i].activation else { return };
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None };
+        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _)| *r).collect();
         let mut st = VmState { pc: start as usize, ..Default::default() };
         let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
@@ -1070,7 +1098,7 @@ impl Duel {
     /// stopped for the player's answer.
     pub(super) fn script_resolve(&mut self, link: &Link, eff: &EffectDecl, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, i)) = self.script_of(eff, link.card) else { return true };
-        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None };
+        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
@@ -1094,7 +1122,7 @@ impl Duel {
     /// `vm_suspended`).
     pub(super) fn script_run(&mut self, link: &Link, eff: &EffectDecl, mut st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, _)) = self.script_of(eff, link.card) else { return true };
-        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None };
+        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
         let before = self.effect_player.replace(link.player);
         loop {
             if self.is_over() {
@@ -1178,7 +1206,7 @@ impl Duel {
                 let r = CardRef::hand(p, k);
                 let Some(id) = self.card_at(r) else { continue };
                 let Some(s) = self.db.script_arc(id) else { continue };
-                let env = Env { me: p, this: Some(r), event: None, it: None };
+                let env = Env { me: p, this: Some(r), event: None, it: None, outer: None };
                 if s.effects.iter().filter_map(|e| e.win).any(|a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
                     self.finish(DuelResult::Win { winner: p, reason: WinReason::CardEffect }, ev);
                     return;
@@ -1241,8 +1269,12 @@ impl Duel {
     fn vm_action(&mut self, code: &[u8], i: Instr, st: &mut VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         self.pile_taken.clear();
         let done = self.vm_act(code, i, st, ctx, ev);
+        self.opp_milled.clear();
         for r in std::mem::take(&mut self.pile_taken) {
             for (_, refs) in st.outs.iter_mut().chain(st.targets.iter_mut()) {
+                // Gone from there (Cyber Jar's revealed cards, once
+                // summoned).
+                refs.retain(|q| *q != r);
                 for q in refs.iter_mut().filter(|q| q.player == r.player && q.loc == r.loc && q.idx > r.idx) {
                     q.idx -= 1;
                 }
@@ -1357,13 +1389,17 @@ impl Duel {
                 // The Shallow Grave: each to its owner's field.
                 let to_owner = raw & crate::script::op::SUMMON_TO_OWNER != 0;
                 let position = raw & !crate::script::op::SUMMON_TO_OWNER;
-                // The player's choice, one monster at a time (it waits for each).
-                if position == crate::script::op::position::CHOOSE
+                let or_set = position == crate::script::op::position::ATTACK_OR_SET;
+                // The player's choice, one monster at a time (it waits for
+                // each): the player it goes to.
+                if (position == crate::script::op::position::CHOOSE || or_set)
                     && let Some(&next) = what.get(ctx.positions.len())
                     && let Some(monster) = self.card_at(next)
-                    && self.players[me].free_monster_zone().is_some()
+                    && let to = if to_owner { self.owner_of(next) } else { me }
+                    && self.players[to].free_monster_zone().is_some()
                 {
-                    self.choosing_position = Some((me, ctx.card, monster));
+                    self.choosing_position = Some((to, ctx.card, monster));
+                    self.choosing_set = or_set;
                     st.stack.push(Value::Cards(what));
                     st.pc = i.at;
                     return false;
@@ -1386,7 +1422,7 @@ impl Duel {
                 let mut done = Vec::new();
                 let set = position == crate::script::op::position::SET;
                 for (r, defense) in each {
-                    let position = if set {
+                    let position = if set || or_set && defense {
                         Position::FaceDownDefense
                     } else if defense {
                         Position::FaceUpDefense
@@ -1584,6 +1620,33 @@ impl Duel {
                     self.not_to_grave(card);
                     self.players[owner].banished.push(card);
                     ev.push(Event::Banished { player: r.player, card, by: me });
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // Back at that player's n-th Standby Phase from now
+            // (Dimensionhole, Lightforce Sword).
+            Op::BanishUntil => {
+                let n = int(pop()).max(1) as u32;
+                let standby_of = match pop() {
+                    Some(Value::Players(ps)) => ps.first().copied().unwrap_or(me),
+                    _ => me,
+                };
+                let what = cards(pop());
+                let mut done = Vec::new();
+                let before: Vec<(CardRef, Option<Position>)> = what.iter().map(|&r| (r, self.field_card(r).filter(|_| r.loc == Location::Monster).map(|f| f.position))).collect();
+                for (r, card, _, owner) in self.take_all(&what, ev) {
+                    if self.card(card).is_some_and(|c| c.is_token()) {
+                        continue;
+                    }
+                    self.not_to_grave(card);
+                    self.players[owner].banished.push(card);
+                    ev.push(Event::Banished { player: r.player, card, by: me });
+                    let zone = before.iter().find(|(q, _)| *q == r).and_then(|(_, p)| *p).map(|p| (r.player, r.idx, p));
+                    if let Some((p, z, _)) = zone {
+                        self.players[p].locked |= 1 << z;
+                    }
+                    self.returns.push(TimedReturn { card, owner, standby_of, left: n, zone });
                     done.push(r);
                 }
                 st.stack.push(Value::Cards(done));
@@ -1868,37 +1931,51 @@ impl Duel {
             // The player declares (`Action::Declare` resumes here).
             Op::Declare => {
                 use crate::script::op::declare;
-                let kind = i.args[0].int() as u16;
-                if ctx.declared.is_empty() {
-                    let (k, options): (DeclareKind, Vec<String>) = match kind {
-                        declare::RACE => (DeclareKind::Race, crate::effects::RACES.iter().map(|s| s.to_string()).collect()),
-                        declare::ATTRIBUTE => (DeclareKind::Attribute, crate::effects::ATTRIBUTES.iter().map(|s| s.to_string()).collect()),
-                        _ => {
-                            let labels = match &i.args[1] {
-                                crate::script::load::Arg::Str(q) => q.split('|').map(str::to_string).collect(),
-                                _ => Vec::new(),
-                            };
-                            (DeclareKind::Option, labels)
-                        }
+                let raw = i.args[0].int() as u16;
+                let pair = raw & declare::PAIR_BY_OPP != 0;
+                let kind = raw & !declare::PAIR_BY_OPP;
+                let (k, all): (DeclareKind, Vec<String>) = match kind {
+                    declare::RACE => (DeclareKind::Race, crate::effects::RACES.iter().map(|s| s.to_string()).collect()),
+                    declare::ATTRIBUTE => (DeclareKind::Attribute, crate::effects::ATTRIBUTES.iter().map(|s| s.to_string()).collect()),
+                    _ => {
+                        let labels = match &i.args[1] {
+                            crate::script::load::Arg::Str(q) => q.split('|').map(str::to_string).collect(),
+                            _ => Vec::new(),
+                        };
+                        (DeclareKind::Option, labels)
+                    }
+                };
+                // Earthshaker: the player declares 2, the opponent picks 1
+                // of them.
+                let need = if pair { 3 } else { 1 };
+                let n = ctx.declared.len();
+                if n < need {
+                    let (who, values): (PlayerId, Vec<u16>) = match n {
+                        0 => (me, (0..all.len() as u16).collect()),
+                        1 if pair => (me, (0..all.len() as u16).filter(|&v| v != ctx.declared[0]).collect()),
+                        _ => (opponent(me), ctx.declared[..2].to_vec()),
                     };
-                    self.declaring = Some((me, ctx.card, k, options));
+                    let options = values.iter().map(|&v| all.get(v as usize).cloned().unwrap_or_default()).collect();
+                    self.declaring = Some((who, ctx.card, k, options, values));
                     st.pc = i.at;
                     return false;
                 }
-                let d = ctx.declared.remove(0);
+                let d = ctx.declared.drain(..need).last().unwrap_or(0);
                 // This card keeps it (DNA Surgery, The Regulation of Tribe).
                 if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
                     f.declared = Some(d);
                 }
                 st.stack.push(Value::Int(d as i32));
             }
-            Op::Ask => {
+            Op::Ask | Op::AskOpp => {
                 if ctx.answers.is_empty() {
                     let q = match &i.args[0] {
                         crate::script::load::Arg::Str(q) => q.clone(),
                         _ => String::new(),
                     };
-                    self.asking = Some((me, ctx.card, q));
+                    // `by = $opp`: the opponent answers (Magic Drain).
+                    let who = if i.op == Op::AskOpp { opponent(me) } else { me };
+                    self.asking = Some((who, ctx.card, q));
                     st.pc = i.at;
                     return false;
                 }
@@ -1908,7 +1985,7 @@ impl Duel {
             // Till the end of the turn (Rush Recklessly).
             Op::BoostTurn => {
                 let turn = self.turn;
-                let env = Env { me, this: ctx.this, event: ctx.trigger_card, it: None };
+                let env = Env { me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
                 for r in cards(pop()) {
                     let atk = self.vm_int_on(code, i.args[0].int() as usize, &env, r, st);
                     let def = self.vm_int_on(code, i.args[1].int() as usize, &env, r, st);

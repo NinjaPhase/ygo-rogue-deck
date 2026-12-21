@@ -22,7 +22,7 @@ Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 `seeds/series2_wave2.json` (wave 2's cards), `seeds/series2_wave3.json`
 (wave 3's), `seeds/series2_wave4.json` (wave 4's), `seeds/series2_wave5.json` (wave
 5's), `seeds/series2_wave6.json` (wave 6's), `seeds/series2_wave7.json` (wave
-7's) and `seeds/series2_duel.json`
+7's), `seeds/series2_wave8.json` (wave 8's) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -127,17 +127,29 @@ face-up, ATK by LP, and damage for each card sent to a GY.
 - **Thousand Eyes Bible (+3, 33 of 38):** Skull Invitation, Deepsea
   Warrior, The Legendary Fisherman.
 
+## Scripted (wave 8)
+
+Timed returns from banishment (with the zone kept free), the opponent
+answering and picking a declaration, Mirror Wall's halving, the top of
+the Deck, and face-up Attack or face-down Defense summons.
+
+- **Magic Ruler (+1, 31 of 35):** Penguin Knight.
+- **Pharaoh's Servant (+2, 38 of 45):** Spear Cretin, Cyber Jar.
+- **Curse of Anubis (+3, 34 of 42):** Earthshaker, Lightforce Sword,
+  Mirror Wall.
+- **Thousand Eyes Bible (+3, 36 of 38):** Insect Imitation,
+  Dimensionhole, Magic Drain.
+
 ## Still to do, by what they need
 
 - **Toons:** Toon World, Manga Ryu-Ran, Toon Mermaid, Toon Summoned Skull,
   Blue-Eyes Toon Dragon.
-- **Lasting rules on the duel:** Kotodama, Insect Imitation.
-- **Control and attacks:** Spear Cretin, Shift, Major Riot, Tailor of the
-  Fickle.
+- **Lasting rules on the duel:** Kotodama, Chain Energy, Ground Collapse
+  (choosing empty zones).
+- **Control and attacks:** Shift, Major Riot, Tailor of the Fickle.
 - **The opponent chooses, or a card is declared:** Forced Requisition,
-  Prohibition (a card name), Earthshaker, Weather Report, Dimensionhole,
-  Morphing Jar #2, Jigen Bakudan, Cyber Jar.
-- **Negation and replacement:** Magic Drain, Fairy's Hand Mirror, Chain
-  Energy, Mirror Wall, Kiseitai, Parasite Paracide, Magical Hats,
-  Lightforce Sword, Ground Collapse.
+  Prohibition (a card name), Weather Report, Morphing Jar #2, Jigen
+  Bakudan.
+- **Negation and replacement:** Fairy's Hand Mirror, Kiseitai, Parasite
+  Paracide, Magical Hats.
 - **Graveyard:** Graverobber.

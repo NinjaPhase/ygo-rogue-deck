@@ -54,6 +54,12 @@ impl Duel {
                     return None;
                 }
                 let card = pile.remove(r.idx);
+                // Penguin Knight: from its owner's Deck by the opponent's
+                // effect.
+                if r.loc == Location::Deck && self.effect_player.is_some_and(|e| e != p) {
+                    self.opp_milled.push(card);
+                }
+                let pl = &mut self.players[p];
                 let mut proper = false;
                 if r.loc == Location::Grave
                     && let Some(i) = pl.grave_proper.iter().position(|&c| c == card)
@@ -112,6 +118,10 @@ impl Duel {
             self.spawn_trigger(at, card, Trigger::LeftFieldToGrave, None);
         }
         self.spawn_trigger(at, card, Trigger::SentToGrave, None);
+        if let Some(i) = self.opp_milled.iter().position(|&c| c == card) {
+            self.opp_milled.remove(i);
+            self.spawn_trigger(at, card, Trigger::MilledByOpp, None);
+        }
         // For the Traps that answer it (Michizure, Gust).
         let destroyed_by = self.destroying.flatten().filter(|_| from_field);
         self.happenings.push(Happening::ToGrave { at, card, from_field, destroyed_by });
@@ -383,5 +393,47 @@ impl Duel {
         self.marked_left.retain(|&c| c != card);
         self.players[p].monsters[zone] = Some(m);
         Some(zone)
+    }
+
+    /// `p`'s Standby Phase: banished cards whose time has come are back
+    /// (Dimensionhole to its zone, Lightforce Sword's to the hand).
+    pub(super) fn timed_returns(&mut self, p: PlayerId, ev: &mut Vec<Event>) {
+        let mut due = Vec::new();
+        self.returns.retain_mut(|t| {
+            if t.standby_of != p {
+                return true;
+            }
+            t.left = t.left.saturating_sub(1);
+            if t.left > 0 {
+                return true;
+            }
+            due.push(*t);
+            false
+        });
+        for t in due {
+            if let Some((q, z, _)) = t.zone {
+                self.players[q].locked &= !(1 << z);
+            }
+            // Still banished (another card's effect may have moved it).
+            let Some(i) = self.players[t.owner].banished.iter().rposition(|&c| c == t.card) else { continue };
+            match t.zone {
+                Some((q, z, position)) if self.players[q].monsters[z].is_none() => {
+                    self.players[t.owner].banished.remove(i);
+                    let mut m = FieldCard::new(t.card, position, self.turn);
+                    if q != t.owner {
+                        m.owner = Some(t.owner);
+                    }
+                    self.marked_left.retain(|&c| c != t.card);
+                    self.players[q].monsters[z] = Some(m);
+                    ev.push(Event::SpecialSummon { player: q, card: t.card, zone: z });
+                }
+                Some(_) => {}
+                None => {
+                    self.players[t.owner].banished.remove(i);
+                    self.put_in_hand(t.owner, t.card, ev);
+                    ev.push(Event::ReturnedToHand { player: t.owner, card: t.card });
+                }
+            }
+        }
     }
 }

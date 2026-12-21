@@ -77,9 +77,24 @@ impl Duel {
             AttackTarget::Direct => None,
         };
         self.attack = Some((r, target));
+        self.mirror_wall_marks();
         self.attack_field = self.opponent_monsters();
         self.spawned.push(Todo::Window { responder: opponent(tp), cause: WindowCause::Attack { attacker: r, target } });
         self.spawned.push(Todo::DamageStart { attacker, card, target, defender });
+    }
+
+    /// The attacking monster has attacked while the defender's face-up
+    /// Mirror Walls were: its ATK is halved while each stays.
+    fn mirror_wall_marks(&mut self) {
+        let Some((r, _)) = self.attack else { return };
+        let walls: Vec<CardRef> = self.mirror_walls(opponent(r.player));
+        if let Some(m) = self.field_card_mut(r) {
+            for w in walls {
+                if !m.halved_by.contains(&w) {
+                    m.halved_by.push(w);
+                }
+            }
+        }
     }
 
     /// Whether the attack is still on: its attacker and target where they
@@ -122,6 +137,7 @@ impl Duel {
                 ev.push(Event::Flip { player: op, zone, card: def.card });
             }
         }
+        self.mirror_wall_marks();
         self.in_damage_calc = true;
         let cause = WindowCause::DamageCalc { attacker: CardRef::monster(tp, attacker), target };
         self.spawned.push(Todo::Window { responder: tp, cause });
@@ -144,6 +160,7 @@ impl Duel {
     ) {
         let tp = self.turn_player;
         let op = opponent(tp);
+        self.mirror_wall_marks();
         let fought = self.attack_stands(attacker, card, target, defender);
         let mut destroyed = [None, None];
         let mut by = [None, None];

@@ -153,6 +153,17 @@ ops! {
     EventCard = 0x28, "event_card", [];
     /// The card a predicate is testing.
     It = 0x29, "it", [];
+    /// The card the enclosing filter tests (`outer.level`).
+    Outer = 0x8B, "outer", [];
+    /// `ask(..., by = $opp)`: the opponent answers.
+    AskOpp = 0x8C, "ask_opp", [Str];
+    /// Players, n → the top n cards of each's Deck (Cyber Jar).
+    TopOfDeck = 0x8D, "top_of_deck", [];
+    /// Cards, the player, n → the cards banished, back at that player's
+    /// n-th Standby Phase from now: a monster to its zone (kept free till
+    /// then: Dimensionhole), another card to its owner's hand (Lightforce
+    /// Sword).
+    BanishUntil = 0x8E, "banish_until", [];
     LoadTarget = 0x2A, "load_target", [Smart];
     LoadOut = 0x2B, "load_out", [Smart];
     StoreOut = 0x2C, "store_out", [Smart];
@@ -408,6 +419,9 @@ pub mod declare {
     pub const RACE: u16 = 1;
     pub const ATTRIBUTE: u16 = 2;
     pub const OPTION: u16 = 3;
+    /// OR'd in: the player declares 2, and the opponent picks 1 of them
+    /// (Earthshaker: `declare(attribute, pick = 2, by = $opp)`).
+    pub const PAIR_BY_OPP: u16 = 0x10;
 }
 
 /// `Op::Rule`'s kinds.
@@ -483,7 +497,10 @@ pub mod position {
     pub const SET: u16 = 3;
     /// `change_position` only: Attack to Defense and back (face-up).
     pub const OTHER: u16 = 4;
-    pub const NAMES: [&str; 5] = ["choose", "attack", "defense", "set", "other"];
+    /// `special_summon` only: its controller chooses face-up Attack or
+    /// face-down Defense (Spear Cretin, Cyber Jar).
+    pub const ATTACK_OR_SET: u16 = 5;
+    pub const NAMES: [&str; 6] = ["choose", "attack", "defense", "set", "other", "attack_or_set"];
 }
 
 /// The lasting effects `continuous:` names.
@@ -547,6 +564,9 @@ pub mod continuous {
     /// `grave_damage(<n>)`: each card sent to a GY deals its owner n
     /// damage (Skull Invitation).
     pub const GRAVE_DAMAGE: u16 = 22;
+    /// `halve_attackers()`: the opponent's monsters that attack while this
+    /// card is face-up have their ATK halved while it stays (Mirror Wall).
+    pub const HALVE_ATTACKERS: u16 = 23;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
