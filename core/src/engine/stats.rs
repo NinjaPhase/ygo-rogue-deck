@@ -120,9 +120,10 @@ impl Duel {
                 _ => None,
             })
             .sum();
-        // Reverse Trap: what adds or subtracts is reversed till the End
-        // Phase; a doubling (Limiter Removal) is not.
-        let sign = if self.reversed_turn == Some(self.turn) && self.phase != Phase::End { -1 } else { 1 };
+        // Reverse Trap: what adds or subtracts is reversed till the end of
+        // the turn, the End Phase included (ygopro's `RESET_PHASE+PHASE_END`);
+        // a doubling (Limiter Removal) is not.
+        let sign = if self.reversed_turn == Some(self.turn) { -1 } else { 1 };
         let scaled: i32 = self
             .field_card(r)
             .and_then(|m| m.turn_scaled)

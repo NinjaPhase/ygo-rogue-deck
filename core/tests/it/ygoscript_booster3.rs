@@ -260,12 +260,36 @@ fn reverse_trap_reverses_what_adds_or_subtracts_but_not_a_doubling() {
     d.apply(Action::Activate { source, targets: vec![] }).unwrap();
     run(&mut d);
     assert_eq!(d.atk(CardRef::monster(0, 2)), 2800);
-    // It lasts until the End Phase.
+    // It lasts through the End Phase (ygopro resets it at the end of it)...
     while d.phase != Phase::End {
         run(&mut d);
         d.apply(Action::NextPhase).unwrap();
     }
-    assert_eq!((d.atk(wodan), d.def(wodan)), (900 + 100 + 300 + 500, 1200 + 300));
+    assert_eq!(d.atk(wodan), 900 - 100 - 300 - 500);
+    // ...and is over once the turn is.
+    next_turn(&mut d);
+    assert_eq!((d.atk(wodan), d.def(wodan)), (900 + 100 + 300, 1200 + 300));
+}
+
+#[test]
+fn reverse_trap_activated_in_the_end_phase_reverses_for_the_rest_of_it() {
+    let mut d = duel(&[LEGENDARY_SWORD]);
+    place(&mut d, 0, 0, WODAN, Position::FaceUpAttack);
+    place(&mut d, 0, 1, YASHINOKI, Position::FaceUpAttack);
+    set_st(&mut d, 0, 0, REVERSE_TRAP);
+    let wodan = CardRef::monster(0, 0);
+    let source = hand_ref(&d, LEGENDARY_SWORD);
+    d.apply(Action::Activate { source, targets: vec![wodan] }).unwrap();
+    run(&mut d);
+    while d.phase != Phase::End {
+        run(&mut d);
+        d.apply(Action::NextPhase).unwrap();
+    }
+    assert_eq!(d.atk(wodan), 900 + 100 + 300);
+    activate_set(&mut d, CardRef::spell_trap(0, 0));
+    assert_eq!(d.atk(wodan), 900 - 100 - 300);
+    next_turn(&mut d);
+    assert_eq!(d.atk(wodan), 900 + 100 + 300);
 }
 
 #[test]

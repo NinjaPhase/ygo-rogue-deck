@@ -413,7 +413,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `boost(cards, atk, def, until = end_of_turn)` | Worked out for each card (`boost(all(...), atk, 0, ...)` doubles each) |
 | `set_atk(cards, n, until = damage_calculation \| end_of_turn)` | Its ATK becomes `n` |
 | `swap_atk_def(cards, until = end_of_turn)` | Original ATK and DEF switched |
-| `reverse_atk_def()` | Until the End Phase, every effect that adds or subtracts ATK or DEF is reversed (Reverse Trap, rule `reverse-trap`); a doubling (a `boost` reading `atk`) is not |
+| `reverse_atk_def()` | Until the end of the turn (End Phase included), every effect that adds or subtracts ATK or DEF is reversed (Reverse Trap, rule `reverse-trap`); a doubling (a `boost` reading `atk`) is not |
 | `change_position(cards, position = attack \| defense \| set \| other)` | `flip_effects = false`: no FLIP effect |
 | `flip(cards)` | Face-up; FLIP effects start (`flip_effects = false`: they don't) |
 | `keep_position(cards, until = end_of_turn \| end_of_next_turn)` | Its controller can't change it |
