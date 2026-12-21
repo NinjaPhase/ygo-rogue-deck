@@ -893,7 +893,8 @@ impl RogueRun {
     /// is returned, the rest chained to it. A piece gained after its partial
     /// fusion (Attribute Mutation) is owned joins it quietly.
     pub(super) fn fuse(&mut self, data: &RogueData) -> Option<Fusion> {
-        let mut order: Vec<&SigilDef> = data.sigils.iter().filter(|f| f.is_fusion()).collect();
+        // A fusion that doesn't work yet isn't made (its pieces are kept).
+        let mut order: Vec<&SigilDef> = data.sigils.iter().filter(|f| f.is_fusion() && f.implemented).collect();
         order.sort_by_key(|f| f.fusion_required.is_empty());
         let mut made: Vec<Fusion> = Vec::new();
         for f in order {

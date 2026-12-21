@@ -15,6 +15,7 @@ mod ocg_sets;
 mod partial_sets;
 mod offer_weights;
 mod phases;
+mod ready;
 mod relations;
 mod replay;
 mod rogue;

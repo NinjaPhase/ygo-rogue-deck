@@ -54,13 +54,14 @@ impl Spoils {
     }
 }
 
-/// `deck`'s cards (Main and Extra Deck) that are in the database, each
+/// `deck`'s cards (Main and Extra Deck) that are in the database and ready (see
+/// [`CardDb::is_ready`]), each
 /// copy once.
 pub fn deck_copies(db: &CardDb, deck: &OpponentDeck) -> Vec<CardId> {
     deck.main
         .iter()
         .chain(&deck.extra)
-        .filter(|e| db.get(e.id).is_some())
+        .filter(|e| db.is_ready(e.id))
         .flat_map(|e| std::iter::repeat_n(e.id, e.count as usize))
         .collect()
 }

@@ -154,7 +154,7 @@ impl ShopOffer {
         // no repeats. One is Spell and Trap removal (the last), the first
         // GUIDED_CARDS the guided category's shelf or else weighed by the
         // Deck, the rest weighed by the Deck.
-        let all = db.ids();
+        let all = db.acquirable_ids();
         let open: Vec<CardId> = all.iter().copied().filter(|&id| !aff.maxed(id)).collect();
         let mut eligible = if open.is_empty() { all } else { open };
         let removal = {
@@ -318,7 +318,7 @@ impl ShopOffer {
         // Structured Approach raises the coins' chance to its own.
         let chance = aff.deck_chance().max(f64::from(deck_chance) / 100.0);
         if chance > 0.0 {
-            let decks: Vec<&CardSet> = db.sets().iter().filter(|s| s.kind == SetKind::Deck && s.region == Region::Tcg && !s.cards.is_empty()).collect();
+            let decks: Vec<&CardSet> = db.ready_sets().filter(|s| s.kind == SetKind::Deck && s.region == Region::Tcg && !s.cards.is_empty()).collect();
             // Rolled even when the deck can't be paid for, so the odds
             // after it stay; one the player can't afford isn't offered.
             if !decks.is_empty() && rng.r#gen::<f64>() < chance {
@@ -598,7 +598,7 @@ fn random_pack_pool<'a>(db: &'a CardDb, data: &RogueData, aff: &Affinity, rng: &
     let mut sets: Vec<&CardSet> = pack_sets(db).into_iter().filter(|s| s.shop_chance.is_none_or(|p| rng.gen_bool(p.clamp(0.0, 1.0)))).collect();
     let catalogue = aff.owned.iter().filter_map(|id| data.sigil(id)).any(|s| s.run.contains(&RunEffect::CharacterPacks));
     if catalogue {
-        sets.extend(db.sets().iter().filter(|s| s.kind == SetKind::Character && !s.cards.is_empty()));
+        sets.extend(db.ready_sets().filter(|s| s.kind == SetKind::Character && !s.cards.is_empty()));
     }
     sets
 }

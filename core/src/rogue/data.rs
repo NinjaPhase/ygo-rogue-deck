@@ -38,9 +38,10 @@ pub struct OpponentDef {
 }
 
 impl OpponentDef {
-    /// Their decks for duels of `tier` (indices into `decks`).
+    /// Their ready decks for duels of `tier` (indices into `decks`; see
+    /// [`OpponentDeck::ready`]).
     pub fn decks_for(&self, tier: u32) -> impl Iterator<Item = usize> + '_ {
-        self.decks.iter().enumerate().filter(move |(_, d)| d.tier == tier).map(|(i, _)| i)
+        self.decks.iter().enumerate().filter(move |(_, d)| d.tier == tier && d.ready).map(|(i, _)| i)
     }
 
     /// Whether their deck for `tier` is a stall deck.
@@ -65,6 +66,15 @@ pub struct OpponentDeck {
     /// never played.
     #[serde(default)]
     pub pending: Vec<DeckEntry>,
+    /// Every card in it plays as printed (cleared by [`RogueData::gate`]):
+    /// a deck that isn't is never met.
+    #[serde(skip, default = "ready_default")]
+    pub ready: bool,
+}
+
+/// Content is ready until [`RogueData::gate`] says otherwise.
+pub(crate) fn ready_default() -> bool {
+    true
 }
 
 impl OpponentDeck {
@@ -613,13 +623,93 @@ impl RogueData {
         self.rounds[(round as usize).min(self.rounds.len() - 1)]
     }
 
-    /// Every opponent's decks for duels of `tier`: (opponent, deck) indices.
+    /// Every opponent's ready decks for duels of `tier`: (opponent, deck)
+    /// indices. With none at `tier`, those of the highest lower tier that
+    /// has some (a round whose decks aren't scripted yet is played at a
+    /// lower tier; none at all: empty).
     pub fn candidates(&self, tier: u32) -> Vec<(usize, usize)> {
-        self.opponents
-            .iter()
-            .enumerate()
-            .flat_map(|(o, opp)| opp.decks_for(tier).map(move |d| (o, d)))
-            .collect()
+        (0..=tier)
+            .rev()
+            .map(|t| {
+                self.opponents
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(o, opp)| opp.decks_for(t).map(move |d| (o, d)))
+                    .collect::<Vec<_>>()
+            })
+            .find(|c| !c.is_empty())
+            .unwrap_or_default()
+    }
+
+    /// Leave out what doesn't work yet, as the game does (`db` gated: see
+    /// [`CardDb::gate`]; ungated, nothing changes). An opponent deck with a
+    /// card that isn't scripted is never met; a sigil or curse whose duel
+    /// half isn't scripted, or that brings such a card, is never offered,
+    /// drawn or fused (`implemented` cleared); the Junk curse leaves such
+    /// cards out; a loadout is ready only when its packs and staples are
+    /// whole and its relic works. A character with no ready loadout is
+    /// Under Construction.
+    pub fn gate(&mut self, db: &crate::card::CardDb) {
+        if !db.is_gated() {
+            return;
+        }
+        for o in &mut self.opponents {
+            for d in &mut o.decks {
+                d.ready = db.all_ready(d.main.iter().chain(&d.extra).map(|e| e.id));
+            }
+        }
+        for s in &mut self.sigils {
+            s.implemented &= !s.duel_half() && db.all_ready(s.cards_brought());
+        }
+        for c in &mut self.curses {
+            c.implemented &= !c.duel_half();
+        }
+        self.junk.retain(|&id| db.is_ready(id));
+        let pack_ready = |code: &str| db.set(code).is_some_and(|s| !s.cards.is_empty() && db.set_ready(s));
+        let sigil_ok = |id: &str| id.is_empty() || self.sigils.iter().any(|s| s.id == id && s.implemented);
+        let boosters = db
+            .ready_sets()
+            .filter(|s| s.kind == crate::card::SetKind::Character && !s.cards.is_empty())
+            .count();
+        let decks_ready = self.opponents.iter().any(|o| o.decks.iter().any(|d| d.ready));
+        let mut ready: Vec<Vec<bool>> = Vec::new();
+        for c in &self.characters {
+            ready.push(
+                c.loadouts
+                    .iter()
+                    .map(|l| {
+                        let packs = if l.one_booster() {
+                            l.booster_relics.iter().any(|(code, relics)| pack_ready(code) && relics.iter().any(|r| sigil_ok(r)))
+                        } else if l.random_packs {
+                            boosters as u32 >= super::START_PACKS
+                        } else if l.copies_deck {
+                            decks_ready
+                        } else {
+                            l.packs.iter().all(|p| pack_ready(p))
+                        };
+                        packs && db.all_ready(l.staples.iter().copied()) && sigil_ok(&l.relic)
+                    })
+                    .collect(),
+            );
+        }
+        for (c, r) in self.characters.iter_mut().zip(ready) {
+            for (l, r) in c.loadouts.iter_mut().zip(r) {
+                l.ready = r;
+            }
+        }
+    }
+
+    /// Whether a run can be started: a duelist with a ready loadout (or no
+    /// duelists at all: a run starts with a choice of sigils), and
+    /// [`RogueData::runs_possible`].
+    pub fn runs_open(&self) -> bool {
+        (self.characters.is_empty() || self.characters.iter().any(|c| c.playable())) && self.runs_possible()
+    }
+
+    /// Whether a run can be played to its end: a ready opponent deck for
+    /// the first round (later rounds fall back to lower tiers).
+    pub fn runs_possible(&self) -> bool {
+        !self.candidates(self.round(0).tier).is_empty()
     }
 
     /// The opponent with `id`.

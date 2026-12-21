@@ -4,6 +4,7 @@
 use duel_core::rogue::RogueData;
 use duel_core::{CardDb, SaveData};
 use gpui_kit::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use crate::scale::px;
 use gpui_kit::base::{h_flex, v_flex};
 
@@ -43,7 +44,7 @@ pub(super) fn shown_entries(state: &TrunkState, save: &SaveData, db: &CardDb, ro
 
 /// The panel: the filter buttons over the grid of `trunk` tiles.
 pub(super) fn trunk_panel(view: TrunkView, trunk: &[TrunkEntry], cx: &mut Context<AppView>) -> Div {
-    let TrunkView { state, save, img_dir, .. } = view;
+    let TrunkView { state, save, img_dir, db, .. } = view;
     let muted = theme::muted();
     let tiles: Vec<_> = trunk
         .iter()
@@ -53,7 +54,21 @@ pub(super) fn trunk_panel(view: TrunkView, trunk: &[TrunkEntry], cx: &mut Contex
             let key: ElementId = ("trunk", tile_key(id, art.as_deref())).into();
             let t = cx.global::<PadNav>().hot_t(&key);
             let path = card_art_path(img_dir, id, art.as_deref());
-            let tile = mini_card(key.clone(), path, MINI_W, n, in_deck(save, id), false, t);
+            // Owned from before it was gated, its effect not scripted yet:
+            // dimmed and marked, and it can't go in the deck.
+            let building = !db.is_ready(id);
+            let tile = mini_card(key.clone(), path, MINI_W, n, in_deck(save, id), building, t).when(building, |d| {
+                d.relative().child(
+                    div()
+                        .absolute()
+                        .top(px(3.0))
+                        .right(px(3.0))
+                        .p(px(2.0))
+                        .bg(hsla(0.0, 0.0, 0.0, 0.7))
+                        .text_color(rgb(0xff9a3c))
+                        .child(crate::widgets::cy::ico("science", 14.0)),
+                )
+            });
             let key_for_zoom = key.clone();
             let (a1, a2, a3, a4) = (art.clone(), art.clone(), art.clone(), art);
             let target = Target::new(key).group("trunk").scroll(&state.trunk_scroll).on_focus(move |this, _, _| {

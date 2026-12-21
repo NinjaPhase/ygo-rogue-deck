@@ -85,6 +85,8 @@ pub enum DeckError {
     NotInDeck,
     #[error("the Extra Deck can hold at most {EXTRA_MAX} cards")]
     ExtraDeckFull,
+    #[error("that card is Under Construction: its effect isn't scripted yet")]
+    UnderConstruction,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -461,6 +463,8 @@ impl SaveData {
     pub fn can_add(&self, db: &CardDb, id: CardId) -> Result<(), DeckError> {
         if self.in_trunk(id) == 0 {
             Err(DeckError::NotInTrunk)
+        } else if !db.is_ready(id) {
+            Err(DeckError::UnderConstruction)
         } else if db.get(id).is_some_and(|c| c.is_extra_deck()) {
             if self.extra.len() >= EXTRA_MAX {
                 Err(DeckError::ExtraDeckFull)
@@ -582,6 +586,9 @@ impl SaveData {
         if self.extra.len() > EXTRA_MAX {
             return Some(format!("Your Extra Deck can hold at most {EXTRA_MAX} cards ({} now).", self.extra.len()));
         }
+        if let Some(c) = self.under_construction_in_deck(db) {
+            return Some(format!("\"{}\" is Under Construction: take it out of your deck.", c.name));
+        }
         // Copies counted by name: Harpie Lady 1/2/3 count as Harpie Lady.
         let mut counts: BTreeMap<CardId, usize> = BTreeMap::new();
         for &id in self.deck.iter().chain(&self.extra) {
@@ -619,7 +626,16 @@ impl SaveData {
         if self.extra.len() > EXTRA_MAX {
             return Some(format!("Extra Deck too big ({EXTRA_MAX} max)"));
         }
+        if self.under_construction_in_deck(db).is_some() {
+            return Some("Under Construction card".into());
+        }
         self.deck_problem(db).map(|_| format!("Too many copies ({} max)", self.copy_limit().unwrap_or(MAX_COPIES)))
+    }
+
+    /// A card in the deck or Extra Deck whose effect isn't scripted yet
+    /// (one owned from before it was gated).
+    pub fn under_construction_in_deck<'a>(&self, db: &'a CardDb) -> Option<&'a crate::card::CardData> {
+        self.deck.iter().chain(&self.extra).find(|&&id| !db.is_ready(id)).and_then(|&id| db.get(id))
     }
 
     pub fn deck_ok(&self, db: &CardDb) -> bool {
@@ -634,7 +650,7 @@ impl SaveData {
         for (code, qty) in order {
             let set = db
                 .set(code)
-                .filter(|s| s.on_sale())
+                .filter(|s| s.on_sale() && db.set_ready(s))
                 .ok_or_else(|| ShopError::EmptySet(code.clone()))?;
             cost = cost.saturating_add(set.price.saturating_mul(*qty));
             sets.extend(std::iter::repeat_n(set, *qty as usize));
@@ -791,7 +807,7 @@ impl SaveData {
             Some(l) if l.copies_deck => Ok(Vec::new()),
             // Fortune's Favorite: 4 of one booster, and a relic that fits it.
             Some(l) if l.one_booster() => {
-                let (code, relic) = fortune_pick(db, &l.booster_relics, seed).ok_or_else(|| ShopError::EmptySet(l.name.clone()))?;
+                let (code, relic) = fortune_pick(db, data, &l.booster_relics, seed).ok_or_else(|| ShopError::EmptySet(l.name.clone()))?;
                 let opened = self.open_named_packs(db, data, &vec![code; rogue::START_PACKS as usize], seed)?;
                 let fusion = self.rogue.as_mut().and_then(|run| run.add_sigil(data, &relic));
                 self.sigil_gained(data, &relic, fusion.as_ref());
@@ -1576,23 +1592,28 @@ impl SaveStore {
 /// `n` different sets for Ryou Bakura's start (upstream's `random_packs`):
 /// any booster on sale, the duelists' boosters too, but not a pack only
 /// some shops sell (Stinkers).
-/// Fortune's Favorite: one of `boosters` that is a set here, and one of
-/// its relics (`None`: none is).
-fn fortune_pick(db: &CardDb, boosters: &std::collections::BTreeMap<String, Vec<String>>, seed: u64) -> Option<(String, String)> {
+/// Fortune's Favorite: one of `boosters` that is a ready set here, and one
+/// of its relics that works (`None`: none is).
+fn fortune_pick(db: &CardDb, data: &RogueData, boosters: &std::collections::BTreeMap<String, Vec<String>>, seed: u64) -> Option<(String, String)> {
     use rand::SeedableRng;
     use rand::seq::SliceRandom;
-    let pool: Vec<(&String, &Vec<String>)> = boosters.iter().filter(|(code, relics)| db.set(code).is_some() && !relics.is_empty()).collect();
+    let works = |r: &String| data.sigil(r).is_some_and(|s| s.implemented);
+    let pool: Vec<(&String, Vec<&String>)> = boosters
+        .iter()
+        .filter(|(code, _)| db.set(code).is_some_and(|s| db.set_ready(s)))
+        .map(|(code, relics)| (code, relics.iter().filter(|r| works(r)).collect::<Vec<_>>()))
+        .filter(|(_, relics)| !relics.is_empty())
+        .collect();
     let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed.rotate_left(29));
     let (code, relics) = pool.choose(&mut rng)?;
-    Some(((*code).clone(), relics.choose(&mut rng)?.clone()))
+    Some(((*code).clone(), (*relics.choose(&mut rng)?).clone()))
 }
 
 fn random_start_packs(db: &CardDb, n: usize, seed: u64) -> Vec<String> {
     use rand::SeedableRng;
     use rand::seq::SliceRandom;
     let pool: Vec<&CardSet> = db
-        .sets()
-        .iter()
+        .ready_sets()
         .filter(|s| (s.on_sale() && s.shop_chance.is_none()) || (s.kind == crate::card::SetKind::Character && !s.cards.is_empty()))
         .collect();
     let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);

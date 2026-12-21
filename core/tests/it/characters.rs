@@ -424,6 +424,7 @@ fn fortune_favorite_opens_one_booster_four_times_with_its_relic() {
         random_packs: false,
         copies_deck: false,
         booster_relics: table.clone(),
+        ready: true,
     });
     let mut profile = Profile::default();
     profile.feats.insert("normal_win".into(), 1);
