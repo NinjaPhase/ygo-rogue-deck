@@ -391,6 +391,7 @@ impl Battle {
                 Some(Happening::ToGrave { card, .. }) => format!("{} was sent to the GY.", self.card_name(*card)),
                 Some(Happening::Set { at, .. }) => format!("{} Set a monster.", who(at.player)),
                 Some(Happening::Equipped { at, .. }) => format!("{} was equipped.", shown(*at)),
+                Some(Happening::Drew { player, .. }) => format!("{} drew.", who(*player)),
                 None => "Respond?".into(),
             },
         };

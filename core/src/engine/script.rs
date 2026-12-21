@@ -357,6 +357,12 @@ impl Duel {
             Op::TurnPlayer => st.stack.push(Value::Players(vec![self.turn_player])),
             // Main Phase 1, nothing done in it yet (Cold Wave).
             Op::PhaseStart => st.stack.push(Value::Int((self.phase == Phase::Main1 && !self.phase_acted) as i32)),
+            Op::InBattlePhase => st.stack.push(Value::Int((self.phase == Phase::Battle) as i32)),
+            Op::Except => {
+                let b = cards(pop(st)?)?;
+                let a = cards(pop(st)?)?;
+                st.stack.push(Value::Cards(a.into_iter().filter(|r| !b.contains(r)).collect()));
+            }
             Op::AttachedTo => {
                 let mut to: Vec<CardRef> = cards(pop(st)?)?.into_iter().filter_map(|r| self.field_card(r).and_then(|f| f.equipped_to)).collect();
                 to.dedup();
@@ -560,6 +566,7 @@ impl Duel {
             | Op::KeepPosition
             | Op::NegateTurn
             | Op::NoSpellTraps
+            | Op::SwitchControl
             | Op::Mark
             | Op::Ask
             | Op::BoostTurn
@@ -755,6 +762,17 @@ impl Duel {
             }
             Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext | Op::KeepPosition | Op::NegateTurn | Op::NoSpellTraps => {
                 take(st);
+                Vec::new()
+            }
+            Op::SwitchControl => {
+                take(st);
+                take(st);
+                Vec::new()
+            }
+            Op::Draw => {
+                take(st);
+                take(st);
+                st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
             Op::GiveControl | Op::ToDeckTop | Op::ToDeck | Op::SetCard => {
@@ -1167,7 +1185,23 @@ impl Duel {
     }
 
     /// Carry out an action. `false`: it waits for the player's answer.
+    /// The step's slots that point into a pile it took cards from move up
+    /// with the cards after them (Painful Choice: the pick, once the rest
+    /// left the Deck).
     fn vm_action(&mut self, code: &[u8], i: Instr, st: &mut VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
+        self.pile_taken.clear();
+        let done = self.vm_act(code, i, st, ctx, ev);
+        for r in std::mem::take(&mut self.pile_taken) {
+            for (_, refs) in st.outs.iter_mut().chain(st.targets.iter_mut()) {
+                for q in refs.iter_mut().filter(|q| q.player == r.player && q.loc == r.loc && q.idx > r.idx) {
+                    q.idx -= 1;
+                }
+            }
+        }
+        done
+    }
+
+    fn vm_act(&mut self, code: &[u8], i: Instr, st: &mut VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let mut pos = i.at;
         let _ = decode(code, &mut pos);
         st.pc = pos;
@@ -1188,6 +1222,11 @@ impl Duel {
                 let up_to = i.args[0].int() as u16 & TARGET_UP_TO != 0;
                 // `select = true`: shown even with one choice.
                 let always = i.args[0].int() as u16 & crate::script::op::TARGET_SELECT != 0;
+                // `by = $opp`: the opponent picks, always, from cards shown
+                // to them.
+                let by_opp = i.args[0].int() as u16 & crate::script::op::SELECT_BY_OPP != 0;
+                let picker = if by_opp { opponent(me) } else { me };
+                let always = always || by_opp;
                 let count = int(pop()).max(0) as usize;
                 let cands = cards(pop());
                 let most = count.min(cands.len());
@@ -1202,10 +1241,11 @@ impl Duel {
                     let options: Vec<CardRef> = cands.iter().copied().filter(|c| !ctx.picked.contains(c)).collect();
                     let left = most - ctx.picked.len();
                     self.picking = Some(Picking {
-                        player: me,
+                        player: picker,
                         card: ctx.card,
                         prompt: select_prompt(code, i.at, count, up_to),
-                        good: options.iter().all(|r| r.player == me),
+                        good: options.iter().all(|r| r.player == picker),
+                        shown: by_opp,
                         min: if up_to { usize::from(ctx.picked.is_empty()) } else { left },
                         max: left,
                         options,
@@ -1263,7 +1303,10 @@ impl Duel {
             }
             Op::SpecialSummon => {
                 let what = cards(pop());
-                let position = i.args[0].int() as u16;
+                let raw = i.args[0].int() as u16;
+                // The Shallow Grave: each to its owner's field.
+                let to_owner = raw & crate::script::op::SUMMON_TO_OWNER != 0;
+                let position = raw & !crate::script::op::SUMMON_TO_OWNER;
                 // The player's choice, one monster at a time (it waits for each).
                 if position == crate::script::op::position::CHOOSE
                     && let Some(&next) = what.get(ctx.positions.len())
@@ -1300,8 +1343,9 @@ impl Duel {
                     } else {
                         Position::FaceUpAttack
                     };
-                    if let Some(zone) = self.vm_special_summon(me, r, position, false, ctx.card, ctx.procedure, ev) {
-                        done.push(CardRef::monster(me, zone));
+                    let to = if to_owner { self.owner_of(r) } else { me };
+                    if let Some(zone) = self.vm_special_summon(to, r, position, false, ctx.card, ctx.procedure, ev) {
+                        done.push(CardRef::monster(to, zone));
                     }
                 }
                 st.stack.push(Value::Cards(done));
@@ -1366,6 +1410,7 @@ impl Duel {
                         card: ctx.card,
                         prompt: format!("Choose monsters to Tribute for \"{name}\" (Levels {level} or more)"),
                         good: false,
+                        shown: false,
                         min: 1,
                         max: cands.len(),
                         options: cands,
@@ -1448,11 +1493,27 @@ impl Duel {
             }
             Op::Draw => {
                 let count = int(pop()).max(0);
-                let Some(Value::Players(ps)) = pop() else { return true };
+                let Some(Value::Players(ps)) = pop() else {
+                    st.stack.push(Value::Cards(Vec::new()));
+                    return true;
+                };
+                // The cards drawn (Hiro's Shadow Scout): the end of each hand.
+                let mut drawn = Vec::new();
                 for p in ps {
+                    let before = self.players[p].hand.len();
                     for _ in 0..count {
                         self.draw(p, ev);
                     }
+                    drawn.extend((before..self.players[p].hand.len()).map(|k| CardRef::hand(p, k)));
+                }
+                st.stack.push(Value::Cards(drawn));
+            }
+            // Invader of the Throne.
+            Op::SwitchControl => {
+                let b = cards(pop());
+                let a = cards(pop());
+                if let (Some(&a), Some(&b)) = (a.first(), b.first()) {
+                    self.switch_control(a, b, ev);
                 }
             }
             Op::ReturnToHand => {
@@ -1715,6 +1776,7 @@ impl Duel {
                         card: ctx.card,
                         prompt: format!("Order the top {k} cards of your Deck (1 goes on top)"),
                         good: true,
+                        shown: false,
                         min: left,
                         max: left,
                         options,
@@ -1863,6 +1925,11 @@ impl Duel {
                 }
             }
             // Skipped the next time it comes (Time Seal).
+            Op::SkipNext if i.args[0].int() as u16 == crate::script::op::phase::TURN => {
+                if let Some(Value::Players(ps)) = pop() {
+                    self.skip_turns.extend(ps);
+                }
+            }
             Op::SkipNext => {
                 use crate::script::op::phase;
                 let to = match i.args[0].int() as u16 {
@@ -1921,6 +1988,11 @@ impl Duel {
                         self.players[owner].extra.push(card);
                         ev.push(Event::ReturnedToExtra { player: owner, card });
                     } else {
+                        // From the Deck (Drill Bug): the Deck is shuffled,
+                        // then it goes on top.
+                        if r.loc == Location::Deck {
+                            self.shuffle_deck(owner);
+                        }
                         self.players[owner].deck.push(card);
                         ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
                     }

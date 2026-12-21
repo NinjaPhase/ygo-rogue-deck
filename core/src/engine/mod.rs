@@ -157,6 +157,12 @@ pub struct Duel {
     /// Cards banished instead of going to the GY (Banisher of the Light),
     /// not yet shown: (owner, card).
     banished_instead: Vec<(PlayerId, CardId)>,
+    /// Players whose next turn is skipped (Gamble).
+    skip_turns: Vec<PlayerId>,
+    /// Cards taken out of a hand, Deck, GY or banished pile by the step
+    /// running now, so the step's slots that point further along the pile
+    /// can move up (Painful Choice's pick after the rest left the Deck).
+    pile_taken: Vec<CardRef>,
 }
 
 impl Duel {
@@ -219,6 +225,8 @@ impl Duel {
             no_spell_traps: Vec::new(),
             phase_acted: false,
             banished_instead: Vec::new(),
+            skip_turns: Vec::new(),
+            pile_taken: Vec::new(),
         };
         for p in 0..2 {
             duel.players[p].extra = duel.cfg.extra[p].clone();
@@ -351,12 +359,20 @@ impl Duel {
         }
     }
 
-    /// The card whose triggered effect is choosing its targets, and
-    /// whether it is a FLIP effect.
-    /// Whether player `p`'s hand is shown to their opponent.
+    /// Whether player `p`'s hand is shown to their opponent: for now, or
+    /// kept revealed by a face-up card (The Eye of Truth, Ceremonial Bell,
+    /// Respect Play in their turn).
     pub fn hand_revealed(&self, p: PlayerId) -> bool {
         self.players[p].hand_shown
+            || self.continuous().into_iter().any(|(c, _, e)| match e {
+                Continuous::RevealHand { whose } => players_for(whose, c).contains(&p),
+                Continuous::RevealTurnHand => p == self.turn_player,
+                _ => false,
+            })
     }
+
+    /// The card whose triggered effect is choosing its targets, and
+    /// whether it is a FLIP effect.
 
     pub fn choosing_card(&self) -> Option<(CardId, bool)> {
         self.choosing.map(|c| (c.card, c.trigger == Trigger::Flip))
@@ -518,6 +534,12 @@ impl Duel {
 
     /// The pick's order matters (Big Eye's Deck order: the first picked
     /// goes on top).
+    /// The pick's cards are shown to the picker though another player's
+    /// (Painful Choice: the opponent picks from the user's Deck).
+    pub fn pick_shown(&self) -> bool {
+        self.picking.as_ref().is_some_and(|p| p.shown)
+    }
+
     pub fn pick_ordered(&self) -> bool {
         self.picking.as_ref().is_some_and(|p| p.ordered)
     }

@@ -158,6 +158,11 @@ impl Duel {
             Some(card) => {
                 self.players[player].hand.push(card);
                 ev.push(Event::Draw { player, card });
+                // Once for cards drawn together (Appropriate).
+                let in_draw_phase = self.phase == Phase::Draw && self.chain.is_empty() && self.window.is_none();
+                if !self.happenings[self.happenings_open..].iter().any(|h| *h == Happening::Drew { player, in_draw_phase }) {
+                    self.happenings.push(Happening::Drew { player, in_draw_phase });
+                }
                 self.drew(player);
             }
             None => self.finish(DuelResult::Win { winner: opponent(player), reason: WinReason::DeckOut }, ev),
@@ -171,7 +176,12 @@ impl Duel {
             let refs: Vec<CardRef> = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))).collect();
             for r in refs {
                 let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
-                let fires = self.card(card).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::Drew)).is_some_and(|e| players_for(e.whose, p).contains(&player));
+                // `outside = draw_phase` (Appropriate): not the Draw Phase's draw.
+                let in_draw_phase = self.phase == Phase::Draw && self.chain.is_empty() && self.window.is_none();
+                let fires = self
+                    .card(card)
+                    .and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::Drew))
+                    .is_some_and(|e| players_for(e.whose, p).contains(&player) && !(e.from_field && in_draw_phase));
                 let waiting = self.spawned.iter().any(|t| matches!(t, Todo::Effect(c) if c.source == r && c.trigger == Trigger::Drew));
                 if fires && !waiting {
                     self.spawn_trigger(r, card, Trigger::Drew, None);
@@ -200,6 +210,7 @@ impl Duel {
             card: 0,
             prompt: format!("Discard {cards} to end your turn"),
             good: false,
+            shown: false,
             options: (0..held).map(|i| CardRef::hand(player, i)).collect(),
             min: excess,
             max: excess,
@@ -248,6 +259,12 @@ impl Duel {
                 Ordering::Equal => DuelResult::Draw,
             };
             self.finish(result, ev);
+        } else if let Some(i) = self.skip_turns.iter().position(|&p| p == opponent(tp)) {
+            // Gamble: their turn is skipped; this player's comes again.
+            self.skip_turns.remove(i);
+            self.turn += 1;
+            ev.push(Event::TurnSkipped { player: opponent(tp) });
+            self.start_turn(tp, ev);
         } else {
             self.start_turn(opponent(tp), ev);
         }

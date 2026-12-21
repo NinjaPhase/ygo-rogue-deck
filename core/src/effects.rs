@@ -253,6 +253,12 @@ pub enum Continuous {
     /// `banish_instead()`: cards sent to the GY are banished instead
     /// (Banisher of the Light).
     BanishInstead,
+    /// `reveal_hand(<who>)`: those players keep their hands revealed (The
+    /// Eye of Truth, Ceremonial Bell).
+    RevealHand { whose: Controller },
+    /// `reveal_hand(turn_player())`: the turn player's hand is revealed
+    /// (Respect Play).
+    RevealTurnHand,
 }
 
 /// One pick an effect asks for, as the UI shows it.

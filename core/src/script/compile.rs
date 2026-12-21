@@ -770,8 +770,12 @@ impl Cx<'_> {
             ("attacks", _) => self.err(&e.pos, "`attacks` takes `this` and a count: attacks(this, 2)"),
             // Light of Intervention, Banisher of the Light.
             ("cannot_set", []) => Ok((op::continuous::NO_SETS, 0, 0, 0, 0)),
+            // The Eye of Truth, Ceremonial Bell; Respect Play's turn player.
+            ("reveal_hand", [Expr { kind: ExprKind::Call(t, a), .. }]) if t == "turn_player" && a.is_empty() => Ok((op::continuous::REVEAL_HAND_TURN, 0, 0, 0, 0)),
+            ("reveal_hand", [who]) if who_mask(who).is_some() => Ok((op::continuous::REVEAL_HAND, who_mask(who).expect("checked"), 0, 0, 0)),
+            ("reveal_hand", _) => self.err(&e.pos, "`reveal_hand` takes whose hands: reveal_hand($opp), reveal_hand($user | $opp), reveal_hand(turn_player())"),
             ("banish_instead", []) => Ok((op::continuous::BANISH_INSTEAD, 0, 0, 0, 0)),
-            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `banish_instead`, `win`)")),
+            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `banish_instead`, `reveal_hand`, `win`)")),
         }
     }
 
@@ -923,6 +927,19 @@ impl Cx<'_> {
             }
             // Whose damage (Numinous Healer), Set monster (Shadow of Eyes) or
             // draw (Solemn Wishes).
+            // Appropriate: `drew($opp, outside = draw_phase)`.
+            "drew" if ev_args.len() == 2 => {
+                let usage = "`drew` takes whose draw, and `outside = draw_phase`: drew($opp, outside = draw_phase)";
+                let [who, Expr { kind: ExprKind::Named(n, v), .. }] = ev_args.as_slice() else { return self.err(&ev.pos, usage) };
+                let (Some(who), true) = (who_mask(who), n == "outside" && matches!(&v.kind, ExprKind::Ident(p) if p == "draw_phase")) else {
+                    return self.err(&ev.pos, usage);
+                };
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::DREW);
+                put_smart(&mut self.out, who);
+                put_smart(&mut self.out, 1);
+                Ok(())
+            }
             "took_damage" | "set" | "drew" => {
                 let [who] = ev_args.as_slice() else { return self.err(&ev.pos, format!("`{name}` takes whose: {name}($user)")) };
                 let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
@@ -1206,6 +1223,8 @@ impl Cx<'_> {
         let mut tie = 0;
         let mut banish = false;
         let mut flip_effects = true;
+        let mut by_opp = false;
+        let mut to_owner = false;
         let flag = |v: &Expr| match &v.kind {
             ExprKind::Ident(b) if b == "true" || b == "false" => Some(b == "true"),
             _ => None,
@@ -1226,13 +1245,16 @@ impl Cx<'_> {
                 // Shadow of Eyes: a face-down monster turned face-up starts no FLIP effect.
                 ("change_position", "flip_effects", _) => flip_effects = flag(v).map_or_else(|| self.err(&v.pos, "`flip_effects` is `true` or `false`"), Ok)?,
                 ("change_position", _, _) => return self.err(&a.pos, format!("`change_position` has no option `{n}` (it has `position` and `flip_effects`)")),
-                ("special_summon", _, _) => return self.err(&a.pos, format!("`special_summon` has no option `{n}` (it has `position`)")),
+                ("special_summon", "to", ExprKind::Ident(o)) if o == "owner" => to_owner = true,
+                ("special_summon", _, _) => return self.err(&a.pos, format!("`special_summon` has no option `{n}` (it has `position` and `to = owner`)")),
                 ("target", "select", _) => select = flag(v).map_or_else(|| self.err(&v.pos, "`select` is `true` or `false`"), Ok)?,
                 ("target" | "select", "up_to", _) => up_to = flag(v).map_or_else(|| self.err(&v.pos, "`up_to` is `true` or `false`"), Ok)?,
                 ("sum", "face_up", _) => face_up = flag(v).map_or_else(|| self.err(&v.pos, "`face_up` is `true` or `false`"), Ok)?,
                 ("sum", _, _) => return self.err(&a.pos, format!("`sum` has no option `{n}` (it has `face_up`)")),
                 ("select", "select", _) => select = flag(v).map_or_else(|| self.err(&v.pos, "`select` is `true` or `false`"), Ok)?,
-                ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to` and `select`)")),
+                ("select", "by", ExprKind::Var(p)) if p == "opp" => by_opp = true,
+                ("select", "by", _) => return self.err(&v.pos, "`by` is `$opp` (the opponent picks)"),
+                ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to`, `select` and `by = $opp`)")),
                 ("swap_atk_def" | "boost" | "keep_position" | "negate", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
                 ("negate", _, _) => return self.err(&a.pos, "`negate` as a step takes `until = end_of_turn`"),
                 ("keep_position", _, _) => return self.err(&a.pos, "`keep_position` takes `until = end_of_turn`"),
@@ -1299,7 +1321,10 @@ impl Cx<'_> {
                 self.filter(&args[0])?;
                 self.want(&args[1], pred, &[Ty::Int])?;
                 self.op(Op::Select);
-                put_smart(&mut self.out, if up_to { op::TARGET_UP_TO } else { 0 } | if select { op::TARGET_SELECT } else { 0 });
+                put_smart(
+                    &mut self.out,
+                    if up_to { op::TARGET_UP_TO } else { 0 } | if select { op::TARGET_SELECT } else { 0 } | if by_opp { op::SELECT_BY_OPP } else { 0 },
+                );
                 if let Some(s) = args.get(3) {
                     let n = self.slot(s)?;
                     self.store_out(n);
@@ -1420,12 +1445,30 @@ impl Cx<'_> {
                 self.op(Op::KeepPosition);
                 Ok(Ty::Unit)
             }
+            // The cards drawn go in the out slot (Hiro's Shadow Scout).
             "draw" => {
-                self.arity(e, name, args, &[2], "a player and a count: draw($user, 2)")?;
+                self.arity(e, name, args, &[2, 3], "a player, a count and an out slot: draw($user, 2), draw($opp, 3, 1)")?;
                 self.want(&args[0], pred, &[Ty::Players])?;
                 self.want(&args[1], pred, &[Ty::Int])?;
                 self.op(Op::Draw);
+                if let Some(s) = args.get(2) {
+                    let n = self.slot(s)?;
+                    self.store_out(n);
+                }
+                Ok(Ty::Cards)
+            }
+            // Invader of the Throne.
+            "switch_control" => {
+                self.arity(e, name, args, &[2], "two monsters, of different players: switch_control(this, select(monster, 1, $opp.monster_zone, select = true))")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.want(&args[1], pred, &[Ty::Cards])?;
+                self.op(Op::SwitchControl);
                 Ok(Ty::Unit)
+            }
+            "battle_phase" => {
+                self.arity(e, name, args, &[0], "nothing: battle_phase() holds in the Battle Phase")?;
+                self.op(Op::InBattlePhase);
+                Ok(Ty::Bool)
             }
             // `special_summon(filter, count, zones)` (D14): pick from the
             // zones as it resolves, then summon them.
@@ -1436,7 +1479,7 @@ impl Cx<'_> {
                 self.op(Op::Select);
                 put_smart(&mut self.out, 0);
                 self.op(Op::SpecialSummon);
-                put_smart(&mut self.out, position);
+                put_smart(&mut self.out, position | if to_owner { op::SUMMON_TO_OWNER } else { 0 });
                 Ok(Ty::Cards)
             }
             "special_summon" | "flip" | "reveal" => {
@@ -1448,7 +1491,7 @@ impl Cx<'_> {
                     _ => Op::Reveal,
                 });
                 if name == "special_summon" {
-                    put_smart(&mut self.out, position);
+                    put_smart(&mut self.out, position | if to_owner { op::SUMMON_TO_OWNER } else { 0 });
                 }
                 if name == "flip" {
                     put_smart(&mut self.out, if flip_effects { 0 } else { op::FLIP_QUIET });
@@ -1462,9 +1505,9 @@ impl Cx<'_> {
             }
             "skip_next" => {
                 self.arity(e, name, args, &[2], "players and a phase: skip_next($opp, draw_phase)")?;
-                let ExprKind::Ident(p) = &args[1].kind else { return self.err(&args[1].pos, "a phase: draw_phase, standby_phase or battle_phase") };
+                let ExprKind::Ident(p) = &args[1].kind else { return self.err(&args[1].pos, "a phase: draw_phase, standby_phase or battle_phase, or turn") };
                 let Some(&(_, phase)) = op::phase::NAMES.iter().find(|(n, _)| n == p) else {
-                    return self.err(&args[1].pos, "a phase: draw_phase, standby_phase or battle_phase");
+                    return self.err(&args[1].pos, "a phase: draw_phase, standby_phase or battle_phase, or turn");
                 };
                 self.want(&args[0], pred, &[Ty::Players])?;
                 self.op(Op::SkipNext);
@@ -1723,7 +1766,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, if, win, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, if, win, when, during)"
                 ),
             ),
         }
@@ -1887,6 +1930,11 @@ impl Cx<'_> {
                         }
                         self.op(if *op == BinOp::And { Op::And } else { Op::Or });
                         Ok(ta)
+                    }
+                    // Cards without others (Painful Choice: `$out.1 - $out.2`).
+                    BinOp::Sub if ta == Ty::Cards && tb == Ty::Cards => {
+                        self.op(Op::Except);
+                        Ok(Ty::Cards)
                     }
                     BinOp::Mul | BinOp::Div | BinOp::Add | BinOp::Sub => {
                         if ta != Ty::Int || tb != Ty::Int {

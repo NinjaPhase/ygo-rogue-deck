@@ -122,8 +122,9 @@ impl Battle {
             return None;
         }
         let options = self.duel.pick_options();
+        let shown = self.duel.pick_shown();
         let seen = |r: &CardRef| match r.loc {
-            Location::Hand | Location::Deck | Location::Extra => r.player == HUMAN,
+            Location::Hand | Location::Deck | Location::Extra => r.player == HUMAN || shown,
             Location::Grave | Location::Banished => true,
             _ => false,
         };

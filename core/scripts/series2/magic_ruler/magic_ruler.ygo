@@ -289,3 +289,48 @@ card curse_of_fiend {
         ];
     }
 }
+
+// Wave 5: the opponent picks, and the cards drawn.
+
+card hiros_shadow_scout {
+    effect {
+        label: "FLIP: Your opponent draws 3 cards. Both players look at the cards. If there are any Spell Cards among them, discard all those Spell Card(s) to the Graveyard.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ draw($opp, 3, 1), reveal($out.1), discard(all(spell, $out.1)) ];
+    }
+}
+
+card invader_of_the_throne {
+    effect {
+        label: "FLIP: Select 1 monster on your opponent's side of the field and switch control of it with this card. This effect cannot be activated during the Battle Phase.";
+        condition: [ when(flipped(this)), !battle_phase(), count(monster, $opp.monster_zone) > 0 ];
+        resolve: [ switch_control(this, select(monster, 1, $opp.monster_zone, select = true)) ];
+    }
+}
+
+card delinquent_duo {
+    effect {
+        label: "Pay 1000 LP; your opponent discards 1 random card, and if they have any other cards in their hand, discard 1 more card of their choice.";
+        condition: [ count(card, $opp.hand) > 0 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [
+            discard(random(card, 1, $opp.hand)),
+            if(count(card, $opp.hand) > 0, [ discard(select(card, 1, $opp.hand, by = $opp)) ], [])
+        ];
+    }
+}
+
+// The opponent picks from the 5, shown to them.
+card painful_choice {
+    effect {
+        label: "Select 5 cards from your Deck and show them to your opponent. Your opponent selects 1 card among them. Add that card to your hand and discard the remaining cards to the Graveyard.";
+        condition: [ count(card, $user.deck) >= 5 ];
+        resolve: [
+            select(card, 5, $user.deck, 1, select = true),
+            reveal($out.1),
+            select(card, 1, $out.1, 2, by = $opp),
+            send_to_graveyard($out.1 - $out.2),
+            add_to_hand($out.2)
+        ];
+    }
+}

@@ -75,6 +75,8 @@ pub enum Happening {
     Set { at: CardRef, card: CardId },
     /// The monster at `at` was equipped with an Equip Card.
     Equipped { at: CardRef, card: CardId },
+    /// `player` drew, in their Draw Phase's draw or not (Appropriate).
+    Drew { player: PlayerId, in_draw_phase: bool },
 }
 
 /// What kind of decision the engine is waiting for.
@@ -183,6 +185,9 @@ pub(super) struct Picking {
     pub(super) card: CardId,
     pub(super) prompt: String,
     pub(super) good: bool,
+    /// The cards are shown to the picker though they are another
+    /// player's hidden cards (Painful Choice: the opponent picks).
+    pub(super) shown: bool,
     pub(super) options: Vec<CardRef>,
     /// How many cards must still be picked.
     pub(super) min: usize,

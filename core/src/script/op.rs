@@ -374,6 +374,15 @@ ops! {
     /// → 1 in Main Phase 1 while nothing was done yet in it (Cold Wave:
     /// `start_of_main_phase_1()`).
     PhaseStart = 0x82, "start_of_main_phase_1", [];
+    /// Cards, cards → the first without the second (`$out.1 - $out.2`:
+    /// Painful Choice's rest).
+    Except = 0x83, "except", [];
+    /// Two monsters of different players: each goes to the other's zone,
+    /// under the other's control (`switch_control(this, $out.1)`: Invader
+    /// of the Throne).
+    SwitchControl = 0x84, "switch_control", [];
+    /// → 1 in the Battle Phase (`battle_phase()`).
+    InBattlePhase = 0x85, "battle_phase", [];
 }
 
 /// `Op::Rule`'s kinds.
@@ -403,6 +412,9 @@ pub const FLIP_QUIET: u16 = 1;
 /// face-down monster turned face-up doesn't start its FLIP effect (Shadow
 /// of Eyes).
 pub const POSITION_QUIET: u16 = 0x100;
+/// OR'd into `special_summon`'s position: to each card's owner's field
+/// (`to = owner`: The Shallow Grave).
+pub const SUMMON_TO_OWNER: u16 = 0x200;
 
 /// `pay_lp(<player>, half)`: half their LP (rounded down).
 pub const PAY_LP_HALF: u16 = 1;
@@ -476,6 +488,11 @@ pub mod continuous {
     /// `banish_instead()`: a card sent to the GY is banished instead
     /// (Banisher of the Light).
     pub const BANISH_INSTEAD: u16 = 15;
+    /// `reveal_hand(<who>)`: their hands are kept revealed (The Eye of
+    /// Truth, Ceremonial Bell).
+    pub const REVEAL_HAND: u16 = 16;
+    /// `reveal_hand(turn_player())`: the turn player's (Respect Play).
+    pub const REVEAL_HAND_TURN: u16 = 17;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -502,7 +519,9 @@ pub mod phase {
     pub const DRAW: u16 = 0;
     pub const STANDBY: u16 = 1;
     pub const BATTLE: u16 = 2;
-    pub const NAMES: [(&str, u16); 3] = [("draw_phase", DRAW), ("standby_phase", STANDBY), ("battle_phase", BATTLE)];
+    /// The whole turn (Gamble).
+    pub const TURN: u16 = 3;
+    pub const NAMES: [(&str, u16); 4] = [("draw_phase", DRAW), ("standby_phase", STANDBY), ("battle_phase", BATTLE), ("turn", TURN)];
 }
 
 /// `limit:`'s values.
@@ -523,6 +542,9 @@ pub const TARGET_SELECT: u16 = 1;
 /// `up_to = true`: from 1 to the count (Gravedigger Ghoul: up to 2). Only
 /// an effect's last `target` can be.
 pub const TARGET_UP_TO: u16 = 2;
+/// `select(..., by = $opp)`: the opponent picks (Delinquent Duo, Painful
+/// Choice); the cards are shown to them.
+pub const SELECT_BY_OPP: u16 = 4;
 
 /// The events `when(...)` names.
 pub mod event {

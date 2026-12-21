@@ -294,10 +294,15 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
-            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET].contains(&ev) || ev == event::EQUIPPED && w != 0 => {
+            // A Set Trap's activation on a draw (Appropriate).
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET].contains(&ev)
+                || ev == event::EQUIPPED && w != 0
+                || ev == event::DREW && card.kind == CardKind::Trap && i == 0 =>
+            {
                 d.event = ev;
                 d.whose = controller(w);
-                d.from_field = ev == event::TO_GRAVEYARD && k == 1;
+                // `from = field`; for a draw, `outside = draw_phase`.
+                d.from_field = (ev == event::TO_GRAVEYARD || ev == event::DREW) && k == 1;
                 d.event_by = if ev == event::DESTROYED { controller(k) } else { Controller::Any };
                 Trigger::Happened
             }
@@ -306,8 +311,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 Trigger::Discarded
             }
             Some([ev, _, _]) if ev == event::CONTROL_CHANGED => Trigger::ControlChanged,
-            Some([ev, w, _]) if ev == event::DREW => {
+            Some([ev, w, k]) if ev == event::DREW => {
                 d.whose = controller(w);
+                d.from_field = k == 1;
                 Trigger::Drew
             }
             Some([ev, _, _]) if ev == event::EQUIPPED => Trigger::Equipped,
@@ -379,6 +385,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::ATTACKS => Continuous::Attacks { n: x },
                 continuous::NO_SETS => Continuous::NoSets,
                 continuous::BANISH_INSTEAD => Continuous::BanishInstead,
+                continuous::REVEAL_HAND => Continuous::RevealHand { whose: controller(w) },
+                continuous::REVEAL_HAND_TURN => Continuous::RevealTurnHand,
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }

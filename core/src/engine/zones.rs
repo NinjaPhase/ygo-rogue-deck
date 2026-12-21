@@ -41,6 +41,7 @@ impl Duel {
                 Some((s.card, false))
             }
             _ => {
+                self.pile_taken.push(r);
                 let pl = &mut self.players[p];
                 let pile = match r.loc {
                     Location::Hand => &mut pl.hand,
@@ -253,6 +254,48 @@ impl Duel {
             self.spawn_trigger_for(owner, to, card, Trigger::ControlChanged, None);
         }
         Some(to)
+    }
+
+    /// Monsters `a` and `b` of different players change places: each goes
+    /// to the other's zone, under that player's control (Invader of the
+    /// Throne). Equips and links stay on them.
+    pub(super) fn switch_control(&mut self, a: CardRef, b: CardRef, ev: &mut Vec<Event>) {
+        if a.loc != Location::Monster || b.loc != Location::Monster || a.player == b.player {
+            return;
+        }
+        let (Some(mut ma), Some(mut mb)) = (self.players[a.player].monsters[a.idx].take(), self.players[b.player].monsters[b.idx].take()) else {
+            // Put back whichever was there.
+            return;
+        };
+        let mut owners = [0; 2];
+        for (k, (m, from, to)) in [(&mut ma, a.player, b.player), (&mut mb, b.player, a.player)].into_iter().enumerate() {
+            let owner = m.owner.unwrap_or(from);
+            m.owner = (owner != to).then_some(owner);
+            m.control_until = None;
+            owners[k] = owner;
+        }
+        for q in 0..2 {
+            let pl = &mut self.players[q];
+            for f in pl.spell_traps.iter_mut().chain(pl.monsters.iter_mut()).flatten() {
+                if f.equipped_to == Some(a) {
+                    f.equipped_to = Some(b);
+                } else if f.equipped_to == Some(b) {
+                    f.equipped_to = Some(a);
+                }
+            }
+        }
+        let (ca, cb) = (ma.card, mb.card);
+        let (up_a, up_b) = (ma.position.is_face_up(), mb.position.is_face_up());
+        self.players[b.player].monsters[b.idx] = Some(ma);
+        self.players[a.player].monsters[a.idx] = Some(mb);
+        ev.push(Event::ControlChanged { player: b.player, card: ca, zone: b.idx });
+        ev.push(Event::ControlChanged { player: a.player, card: cb, zone: a.idx });
+        if owners[0] != b.player && up_a {
+            self.spawn_trigger_for(owners[0], b, ca, Trigger::ControlChanged, None);
+        }
+        if owners[1] != a.player && up_b {
+            self.spawn_trigger_for(owners[1], a, cb, Trigger::ControlChanged, None);
+        }
     }
 
     /// `p` Sets the Spell/Trap in their hand at `hand_idx` (a Field Spell

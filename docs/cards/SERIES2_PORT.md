@@ -20,7 +20,8 @@ Yugipedia's lists.
 Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 (Equips and Spells), `seeds/series2_monsters.json` (monsters and Traps),
 `seeds/series2_wave2.json` (wave 2's cards), `seeds/series2_wave3.json`
-(wave 3's), `seeds/series2_wave4.json` (wave 4's) and `seeds/series2_duel.json`
+(wave 3's), `seeds/series2_wave4.json` (wave 4's), `seeds/series2_wave5.json` (wave
+5's) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -90,6 +91,19 @@ Spells/Traps till your next turn, and a Spell only for your Standby Phase.
   Glass.
 - **Thousand Eyes Bible (+1, 24 of 38):** Cold Wave.
 
+## Scripted (wave 5)
+
+The opponent picks (`select(..., by = $opp)`), hands kept revealed, the
+cards a draw brings, draws outside the Draw Phase, control switched, and
+a skipped turn.
+
+- **Magic Ruler (+4, 29 of 35):** Hiro's Shadow Scout, Invader of the
+  Throne, Delinquent Duo, Painful Choice.
+- **Pharaoh's Servant (+1, 35 of 45):** Ceremonial Bell.
+- **Curse of Anubis (+5, 28 of 42):** The Eye of Truth, Respect Play, The
+  Shallow Grave, Inspection, Appropriate.
+- **Thousand Eyes Bible (+2, 26 of 38):** Gamble, Drill Bug.
+
 ## Still to do, by what they need
 
 - **Toons:** Toon World, Manga Ryu-Ran, Toon Mermaid, Toon Summoned Skull,
@@ -97,17 +111,13 @@ Spells/Traps till your next turn, and a Spell only for your Standby Phase.
 - **Lasting rules on the duel:** Kotodama, The Regulation of Tribe,
   Insect Imitation.
 - **Control and attacks:** Relinquished, Thousand-Eyes Restrict,
-  Megamorph, Spear Cretin, Shift, Major Riot,
-  Goblin Attack Force, Vampire Baby, Invader of the Throne, Drill Bug,
-  Deepsea Warrior, Sword Hunter, The Legendary Fisherman, Hiro's Shadow
-  Scout, Tailor of the Fickle.
-- **The opponent chooses, or a card is declared:** Delinquent Duo, Painful
-  Choice, The Shallow Grave, Forced Requisition, Prohibition, DNA Surgery,
-  Earthshaker, Respect Play, Ceremonial Bell, The Eye of
-  Truth, Inspection, Weather Report, Gamble, Dimensionhole, Morphing Jar #2,
-  Jigen Bakudan, Cyber Jar.
+  Megamorph, Spear Cretin, Shift, Major Riot, Goblin Attack Force, Vampire
+  Baby, Deepsea Warrior, Sword Hunter, The Legendary Fisherman, Tailor of
+  the Fickle.
+- **The opponent chooses, or a card is declared:** Forced Requisition,
+  Prohibition, DNA Surgery, Earthshaker, Weather Report, Dimensionhole,
+  Morphing Jar #2, Jigen Bakudan, Cyber Jar.
 - **Negation and replacement:** Magic Drain, Fairy's Hand Mirror, Chain
   Energy, Mirror Wall, Kiseitai, Parasite Paracide, Magical Hats,
   Lightforce Sword, Ground Collapse, 7 Completed.
-- **Draws and Graveyard revival:** Appropriate, Graverobber, Skull
-  Invitation.
+- **Graveyard:** Graverobber, Skull Invitation.

@@ -233,3 +233,67 @@ card armored_glass {
         resolve: [ negate(all(equip_card, $user.spell_trap_zone | $opp.spell_trap_zone), until = end_of_turn) ];
     }
 }
+
+// Wave 5: revealed hands, the opponent picks, draws outside the Draw Phase.
+
+card the_eye_of_truth {
+    effect {
+        label: "Your opponent must keep their hand revealed.";
+        continuous: [ reveal_hand($opp) ];
+    }
+    effect {
+        label: "Once per turn, during your opponent's Standby Phase, if they have a Spell(s) in their hand: They gain 1000 LP if they have a Spell(s) in their hand at resolution.";
+        condition: [ during(phase($opp, standby_phase)), count(spell, $opp.hand) > 0 ];
+        resolve: [ if(count(spell, $opp.hand) > 0, [ gain_lp($opp, 1000) ], []) ];
+    }
+}
+
+card respect_play {
+    effect {
+        label: "During their respective turns, each player must show their opponent their hand.";
+        continuous: [ reveal_hand(turn_player()) ];
+    }
+}
+
+// Each player's own monster; the opponent picks theirs as it resolves.
+card the_shallow_grave {
+    effect {
+        label: "Each player targets 1 monster in their own GY; each player Special Summons the target from their GY in face-down Defense Position.";
+        condition: [ count(monster, $user.graveyard) > 0 ];
+        resolve: [
+            target(monster, 1, $user.graveyard, 1, select = true),
+            special_summon($target.1, position = set),
+            if(count(monster, $opp.graveyard) > 0, [
+                special_summon(select(monster, 1, $opp.graveyard, by = $opp), position = set, to = owner)
+            ], [])
+        ];
+    }
+}
+
+card inspection {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During your opponent's Standby Phase, you can pay 500 Life Points to randomly select 1 card in your opponent's hand and look at it.";
+        condition: [ during(phase($opp, standby_phase)), count(card, $opp.hand) > 0 ];
+        optional: true;
+        prompt: "Pay 500 LP to look at a random card in your opponent's hand?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ reveal(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card appropriate {
+    effect {
+        label: "Activate only when your opponent draws a card(s) outside of either Draw Phase.";
+        condition: [ when(drew($opp, outside = draw_phase)) ];
+        resolve: [];
+    }
+    effect {
+        label: "After that, each time your opponent draws a card(s) outside of either Draw Phase, immediately draw 2 cards.";
+        condition: [ when(drew($opp, outside = draw_phase)) ];
+        resolve: [ draw($user, 2) ];
+    }
+}

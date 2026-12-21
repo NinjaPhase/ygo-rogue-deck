@@ -330,3 +330,10 @@ card banisher_of_the_light {
         continuous: [ banish_instead() ];
     }
 }
+
+card ceremonial_bell {
+    effect {
+        label: "Both players must keep their hands revealed.";
+        continuous: [ reveal_hand($user | $opp) ];
+    }
+}

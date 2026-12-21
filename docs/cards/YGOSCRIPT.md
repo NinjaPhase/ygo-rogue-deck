@@ -400,8 +400,31 @@ Series 2, wave 4:
   that Standby Phase (Curse of Fiend). `change_position(..., position =
   other)` flips a Set monster to face-up Attack.
 
+Series 2, wave 5:
+
+- `select(filter, n, cards, slot, by = $opp)`: the opponent picks, from
+  cards shown to them (Delinquent Duo's second discard, Painful Choice's
+  card, The Shallow Grave's monster in their own GY).
+- `draw(player, n, slot)`: the cards drawn go in the slot (Hiro's Shadow
+  Scout: `draw($opp, 3, 1), reveal($out.1), discard(all(spell, $out.1))`).
+- `cards - cards`: the first without the second (Painful Choice's
+  `send_to_graveyard($out.1 - $out.2)`). A step that takes cards out of
+  a hand, Deck or GY moves the slots that point further along it, so
+  `$out.2` still names its card after the rest left the Deck.
+- `special_summon(cards, position = set, to = owner)`: each to its
+  owner's field. `switch_control(this, cards)` (Invader of the Throne:
+  each goes to the other's zone), `battle_phase()`, `skip_next($user,
+  turn)` (Gamble). `to_deck_top` from the Deck shuffles it first (Drill
+  Bug).
+- In `continuous:`, `reveal_hand($opp)` (The Eye of Truth),
+  `reveal_hand($user | $opp)` (Ceremonial Bell), `reveal_hand(turn_player())`
+  (Respect Play).
+- `when(drew($opp, outside = draw_phase))`: a Set Trap answers it in a
+  window (Appropriate's activation); face-up, the same event is its
+  trigger, once for cards drawn together.
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D166) and `COMPILE.md` there (the bytecode).
+(D1–D171) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -465,7 +488,11 @@ who))`, `when(set(who))`, `when(discarded(this, by = who))`,
 `when(equipped(who))`, `no_spell_traps(players)`,
 `start_of_main_phase_1()`, the `continuous`, `field` and `equip_card`
 tests; in `continuous:` `negate(filter)`, `cannot_activate(filter)`,
-`cannot_set()`, `banish_instead()`.
+`cannot_set()`, `banish_instead()`. Wave 5: `select(..., by = $opp)`,
+`draw(player, n, slot)`, `cards - cards`, `special_summon(..., to =
+owner)`, `switch_control(a, b)`, `battle_phase()`, `skip_next(players,
+turn)`, `when(drew(who, outside = draw_phase))`; in `continuous:`
+`reveal_hand(who | turn_player())`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

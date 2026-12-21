@@ -126,6 +126,21 @@ const LIGHT_OF_INTERVENTION: CardId = 62867251;
 const BANISHER_OF_THE_LIGHT: CardId = 61528025;
 const CURSE_OF_FIEND: CardId = 12470447;
 const COLD_WAVE: CardId = 60682203;
+// Wave 5.
+const HIROS_SHADOW_SCOUT: CardId = 81863068;
+const INVADER_OF_THE_THRONE: CardId = 3056267;
+const DELINQUENT_DUO: CardId = 44763025;
+const PAINFUL_CHOICE: CardId = 74191942;
+const CEREMONIAL_BELL: CardId = 20228463;
+const THE_EYE_OF_TRUTH: CardId = 34694160;
+const RESPECT_PLAY: CardId = 8951260;
+const THE_SHALLOW_GRAVE: CardId = 43434803;
+const INSPECTION: CardId = 16227556;
+const APPROPRIATE: CardId = 48539234;
+const GAMBLE: CardId = 37313786;
+const DRILL_BUG: CardId = 88733579; // 1100
+const PARASITE_PARACIDE: CardId = 27911549;
+const POT_OF_GREED: CardId = 55144522;
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -1697,4 +1712,172 @@ fn cold_wave_only_at_the_start_of_main_phase_1() {
     d.apply(Action::NormalSummon { hand_idx: 1, tributes: vec![] }).unwrap();
     pass_windows(&mut d);
     assert!(options_at(&d, hand_ref(&d, 0, COLD_WAVE)).is_empty());
+}
+
+// Wave 5.
+
+#[test]
+fn hiros_shadow_scout_discards_the_spells_drawn() {
+    let mut d = duel(&[]);
+    d.players[1].deck.extend([SILVER_FANG, UPSTART_GOBLIN, MYSTICAL_SPACE_TYPHOON]);
+    place(&mut d, 0, 0, HIROS_SHADOW_SCOUT, Position::FaceDownDefense);
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[1].hand, vec![SILVER_FANG]);
+    assert!(d.players[1].graveyard.contains(&UPSTART_GOBLIN) && d.players[1].graveyard.contains(&MYSTICAL_SPACE_TYPHOON));
+}
+
+#[test]
+fn invader_of_the_throne_switches_control_outside_the_battle_phase() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, INVADER_OF_THE_THRONE, Position::FaceDownDefense);
+    place(&mut d, 1, 2, MECHANICALCHASER, Position::FaceUpAttack);
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    run(&mut d);
+    assert_eq!(monster(&d, 0, 0), Some(MECHANICALCHASER));
+    assert_eq!(monster(&d, 1, 2), Some(INVADER_OF_THE_THRONE));
+}
+
+#[test]
+fn delinquent_duo_discards_one_at_random_and_one_they_choose() {
+    let mut d = duel(&[DELINQUENT_DUO]);
+    d.players[1].hand = vec![SILVER_FANG, MECHANICALCHASER, UPSTART_GOBLIN];
+    activate(&mut d, DELINQUENT_DUO, vec![]);
+    let mut picker = None;
+    loop {
+        match d.prompt().kind {
+            PromptKind::Pick { .. } => {
+                picker = Some(d.prompt().player);
+                let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();
+                d.apply(pick).unwrap();
+            }
+            PromptKind::Window { .. } => {
+                d.apply(Action::Pass).unwrap();
+            }
+            _ => break,
+        }
+    }
+    assert_eq!(picker, Some(1), "they choose the second");
+    assert_eq!(d.players[0].lp, 7000);
+    assert_eq!(d.players[1].hand.len(), 1);
+    assert_eq!(d.players[1].graveyard.len(), 2);
+}
+
+#[test]
+fn painful_choice_adds_the_card_they_pick_and_sends_the_rest() {
+    let five = [UPSTART_GOBLIN, MYSTICAL_SPACE_TYPHOON, GIANT_TRUNADE, TOLL, SNAKE_FANG];
+    let mut deck = five.to_vec();
+    deck.extend(vec![SILVER_FANG; 35]);
+    let mut d = duel_with(&[PAINFUL_CHOICE], deck);
+    activate(&mut d, PAINFUL_CHOICE, vec![]);
+    loop {
+        match d.prompt().kind {
+            // They pick the last of the 5 (the others leave the Deck before it).
+            PromptKind::Pick { .. } if d.prompt().player == 1 => {
+                let last = d.pick_options().into_iter().max_by_key(|r| r.idx).unwrap();
+                d.apply(Action::Pick { card: last }).unwrap();
+            }
+            PromptKind::Pick { .. } => {
+                let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();
+                d.apply(pick).unwrap();
+            }
+            PromptKind::Window { .. } => {
+                d.apply(Action::Pass).unwrap();
+            }
+            _ => break,
+        }
+    }
+    assert_eq!(d.players[0].hand, vec![SNAKE_FANG]);
+    for c in &five[..4] {
+        assert!(d.players[0].graveyard.contains(c));
+    }
+    assert_eq!(d.players[0].deck.len(), 35);
+}
+
+#[test]
+fn revealed_hands() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, CEREMONIAL_BELL, Position::FaceUpDefense);
+    assert!(d.hand_revealed(0) && d.hand_revealed(1));
+    let mut d = duel(&[]);
+    face_up_st(&mut d, 1, 0, RESPECT_PLAY);
+    assert!(d.hand_revealed(0) && !d.hand_revealed(1), "the turn player's");
+    let mut d = duel(&[]);
+    face_up_st(&mut d, 0, 0, THE_EYE_OF_TRUTH);
+    assert!(!d.hand_revealed(0) && d.hand_revealed(1));
+}
+
+#[test]
+fn the_eye_of_truth_gives_1000_for_a_spell_in_their_hand() {
+    let mut d = duel(&[]);
+    face_up_st(&mut d, 0, 0, THE_EYE_OF_TRUTH);
+    d.players[1].hand = vec![UPSTART_GOBLIN];
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[1].lp, 9000);
+}
+
+#[test]
+fn the_shallow_grave_sets_a_monster_from_each_gy() {
+    let mut d = duel(&[THE_SHALLOW_GRAVE]);
+    d.players[0].graveyard = vec![SILVER_FANG];
+    d.players[1].graveyard = vec![MECHANICALCHASER];
+    activate(&mut d, THE_SHALLOW_GRAVE, vec![CardRef::grave(0, 0)]);
+    pass_windows(&mut d);
+    let set = |d: &Duel, p: PlayerId, id: CardId| d.players[p].monsters.iter().flatten().any(|m| m.card == id && m.position == Position::FaceDownDefense);
+    assert!(set(&d, 0, SILVER_FANG));
+    assert!(set(&d, 1, MECHANICALCHASER));
+}
+
+#[test]
+fn inspection_pays_500_to_look_in_their_standby_phase() {
+    let mut d = duel(&[]);
+    face_up_st(&mut d, 0, 0, INSPECTION);
+    d.players[1].hand = vec![SILVER_FANG];
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].lp, 7500);
+}
+
+#[test]
+fn appropriate_draws_2_when_they_draw_outside_the_draw_phase() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, APPROPRIATE);
+    next_turn(&mut d, Phase::Main1);
+    assert!(d.prompt().player == 1);
+    assert_eq!(d.players[0].hand.len(), 0, "their Draw Phase's draw isn't answered");
+    d.players[1].hand = vec![POT_OF_GREED, POT_OF_GREED];
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![] }).unwrap();
+    to_happened_window(&mut d, 0);
+    d.apply(Action::Activate { source: CardRef::spell_trap(0, 0), targets: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[0].hand.len(), 0, "activating it draws nothing");
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[0].hand.len(), 2);
+}
+
+#[test]
+fn gamble_draws_to_5_or_skips_your_next_turn() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, GAMBLE);
+    d.players[1].hand = vec![SILVER_FANG; 6];
+    activate_at(&mut d, CardRef::spell_trap(0, 0));
+    pass_windows(&mut d);
+    d.apply(Action::CallCoin { heads: true }).unwrap();
+    pass_windows(&mut d);
+    if d.players[0].hand.len() != 5 {
+        next_turn(&mut d, Phase::Main1);
+        assert_eq!(d.turn_player, 1);
+        next_turn(&mut d, Phase::Main1);
+        assert_eq!(d.turn_player, 1, "your turn was skipped");
+    }
+}
+
+#[test]
+fn drill_bug_puts_parasite_paracide_on_top() {
+    let mut d = battle_with(&[(0, DRILL_BUG)], &[], &[]);
+    d.players[0].deck.insert(0, PARASITE_PARACIDE);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[1].lp, 8000 - 1100);
+    assert_eq!(d.players[0].deck.last(), Some(&PARASITE_PARACIDE));
 }
