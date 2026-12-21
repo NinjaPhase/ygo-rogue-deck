@@ -1149,6 +1149,90 @@ impl Duel {
         out
     }
 
+    /// Set up the face-up card at `at` as equipped to (or linked with) the
+    /// monster at `to`, as its own resolution would leave it: an Equip
+    /// Spell's resolution runs with `to` as its target (its ATK/DEF, Snatch
+    /// Steal's control), quietly (no events, nothing triggers); a card that
+    /// links (Call of the Haunted) gets its link's ties. For a laid-out
+    /// board (a seed). `Err`: `to` isn't a correct target for it.
+    pub fn attach_equip(&mut self, at: CardRef, to: CardRef) -> Result<(), String> {
+        let id = self.card_at(at).ok_or("no card there")?;
+        let name = self.card(id).map(|c| c.name.clone()).unwrap_or_default();
+        let target = self.card_at(to).and_then(|m| self.card(m)).map(|c| c.name.clone()).unwrap_or_default();
+        let equip_spell = self.card(id).is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip));
+        let effects = self.card(id).map(|c| c.effects.clone()).unwrap_or_default();
+        if equip_spell {
+            let eff = effects
+                .iter()
+                .find(|e| {
+                    let ch = self.script_choices(e, id);
+                    ch.len() == 1 && ch[0].name.starts_with("target")
+                })
+                .ok_or_else(|| format!("{name} has no equip target"))?;
+            let (s, i) = self.script_of(eff, id).ok_or_else(|| format!("{name} has no script"))?;
+            let env = Env { me: at.player, this: Some(at), event: None, it: None, outer: None };
+            let mut st = match self.script_plan(&s, &s.effects[i], &env, at, &[to], true) {
+                Plan::Done(st) => st,
+                _ => return Err(format!("{target} isn't a correct target for {name}")),
+            };
+            slot_set(&mut st.targets, 0, vec![to]);
+            st.stack.clear();
+            st.pc = s.effects[i].resolution as usize;
+            let mut ctx = Ctx::new(at.player, id, Some(at));
+            let (spawned, happenings) = (self.spawned.len(), self.happenings.len());
+            let before = self.effect_player.replace(at.player);
+            let mut ev = Vec::new();
+            loop {
+                match self.vm_step(&s.bytes, &mut st, &env) {
+                    Ok(Step::Next) => {}
+                    Ok(Step::Action(ins)) => {
+                        if !self.vm_action(&s.bytes, ins, &mut st, &mut ctx, &mut ev) {
+                            break;
+                        }
+                    }
+                    _ => break,
+                }
+            }
+            self.effect_player = before;
+            self.spawned.truncate(spawned);
+            self.happenings.truncate(happenings);
+            self.picking = None;
+            return match self.field_card(at).and_then(|f| f.equipped_to) {
+                Some(_) => Ok(()),
+                None => Err(format!("{name} didn't equip to {target}")),
+            };
+        }
+        // A link (Call of the Haunted, Spellbinding Circle): the ties its
+        // `link(...)` gives.
+        let mut flags = None;
+        for eff in &effects {
+            let Some((s, i)) = self.script_of(eff, id) else { continue };
+            let mut pos = s.effects[i].resolution as usize;
+            while let Ok(ins) = decode(&s.bytes, &mut pos) {
+                if ins.op == Op::Ret {
+                    break;
+                }
+                if ins.op == Op::Equip {
+                    flags = Some(ins.args[0].int() as u16);
+                }
+            }
+            if flags.is_some() {
+                break;
+            }
+        }
+        let flags = flags.ok_or_else(|| format!("{name} doesn't equip or link"))?;
+        use crate::script::op::{EQUIP_BOUND_DESTROYED, EQUIP_BOUND_LEAVES, EQUIP_CONTROL, EQUIP_LINK};
+        let f = self.field_card_mut(at).ok_or("no card there")?;
+        f.equipped_to = Some(to);
+        f.tie = crate::state::Tie {
+            link: flags & EQUIP_LINK != 0,
+            control: flags & EQUIP_CONTROL != 0,
+            bound_leaves: flags & EQUIP_BOUND_LEAVES != 0,
+            bound_destroyed: flags & EQUIP_BOUND_DESTROYED != 0,
+        };
+        Ok(())
+    }
+
     pub(super) fn script_target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
         self.script_target_options_as(eff, me, source, trigger_card, false)
     }

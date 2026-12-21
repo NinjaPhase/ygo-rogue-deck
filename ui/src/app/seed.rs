@@ -443,12 +443,14 @@ fn board(db: &CardDb, b: &Value, rng: u64) -> Result<super::BoardBuilder, String
                 let pl = &mut duel.players[seat];
                 let Some(mz) = pl.monsters.iter().position(|f| f.as_ref().is_some_and(|f| f.card == m)) else { continue };
                 let Some(sz) = pl.spell_traps.iter().position(|f| f.as_ref().is_some_and(|f| f.card == st && f.equipped_to.is_none())) else { continue };
-                if let Some(f) = pl.spell_traps[sz].as_mut() {
-                    f.equipped_to = Some(duel_core::CardRef::monster(seat, mz));
-                    f.equip_turns = turns;
-                }
                 if let Some(f) = pl.monsters[mz].as_mut() {
                     f.special = true;
+                }
+                // As its own resolution leaves it: its ATK/DEF, its ties.
+                let (at, to) = (duel_core::CardRef::spell_trap(seat, sz), duel_core::CardRef::monster(seat, mz));
+                duel.attach_equip(at, to).map_err(|e| format!("board equip: {e}"))?;
+                if let Some(f) = duel.players[seat].spell_traps[sz].as_mut() {
+                    f.equip_turns = turns;
                 }
             }
         }

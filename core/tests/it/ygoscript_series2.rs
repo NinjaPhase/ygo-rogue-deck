@@ -2707,3 +2707,21 @@ fn magical_hats_unlinks_call_of_the_haunted_from_the_monster_it_sets() {
     }
     assert_eq!(d.players[1].spell_traps[1].as_ref().unwrap().equipped_to, None, "linked to nothing now");
 }
+
+#[test]
+fn an_attached_equip_gives_its_bonus_and_tailor_moves_it() {
+    let mut d = duel(&[TAILOR_OF_THE_FICKLE]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 0, 1, GAIA_THE_FIERCE_KNIGHT, Position::FaceUpAttack);
+    place(&mut d, 1, 0, CELTIC_GUARDIAN, Position::FaceUpAttack);
+    face_up_st(&mut d, 1, 0, LEGENDARY_SWORD);
+    assert!(d.attach_equip(CardRef::spell_trap(1, 0), CardRef::monster(0, 0)).is_err(), "Silver Fang isn't a Warrior");
+    d.attach_equip(CardRef::spell_trap(1, 0), CardRef::monster(1, 0)).unwrap();
+    assert_eq!(d.atk(CardRef::monster(1, 0)), 1400 + 300);
+    assert_eq!(d.def(CardRef::monster(1, 0)), 1200 + 300);
+    activate(&mut d, TAILOR_OF_THE_FICKLE, vec![CardRef::spell_trap(1, 0)]);
+    pass_windows(&mut d);
+    assert_eq!(d.atk(CardRef::monster(1, 0)), 1400);
+    assert_eq!(d.atk(CardRef::monster(0, 1)), 2300 + 300);
+    assert_eq!(d.def(CardRef::monster(0, 1)), 2100 + 300);
+}
