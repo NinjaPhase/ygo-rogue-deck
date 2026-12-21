@@ -37,6 +37,7 @@ impl Duel {
             return self.enter_phase(next, ev);
         }
         self.phase = phase;
+        self.phase_acted = false;
         ev.push(Event::PhaseChanged { player: tp, phase });
         match phase {
             // The first player skips their first draw.

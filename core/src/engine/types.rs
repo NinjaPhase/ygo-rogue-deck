@@ -73,6 +73,8 @@ pub enum Happening {
     ToGrave { at: CardRef, card: CardId, from_field: bool, destroyed_by: Option<PlayerId> },
     /// A monster was Set at `at`.
     Set { at: CardRef, card: CardId },
+    /// The monster at `at` was equipped with an Equip Card.
+    Equipped { at: CardRef, card: CardId },
 }
 
 /// What kind of decision the engine is waiting for.

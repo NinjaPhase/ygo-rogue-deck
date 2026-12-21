@@ -194,6 +194,11 @@ impl Duel {
     /// (`limit: once_while_face_up`).
     pub(super) fn spawn_trigger_for(&mut self, player: PlayerId, r: CardRef, card: CardId, trigger: Trigger, trigger_card: Option<CardRef>) {
         let Some(effect) = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == trigger)) else { return };
+        // A face-up card whose effects are negated (Solemn Wishes under
+        // Jinzo).
+        if is_field(r.loc) && self.negated_at(r) {
+            return;
+        }
         let once = self.card(card).is_some_and(|c| c.effects[effect].once_while_face_up);
         if once && self.field_card(r).is_some_and(|f| f.used_once.contains(&(effect as u16))) {
             return;
@@ -295,7 +300,10 @@ impl Duel {
             }
             ev.push(Event::ChainLink { player: link.player, card: link.card, link: self.chain.len() + 1, negated: link.negated });
             let Some(eff) = self.link_effect(&link).cloned() else { continue };
-            if link.negated {
+            // Its card's effects are negated as it resolves (a Spell under
+            // Imperial Order, a Continuous Spell after Mystic Probe).
+            let negated = is_field(link.source.loc) && self.card_at(link.source) == Some(link.card) && self.negated_at(link.source);
+            if link.negated || negated {
                 self.after_resolving(&link, &eff, ev);
                 continue;
             }
@@ -359,7 +367,17 @@ impl Duel {
         let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(tributed);
         let card = self.players[tp].hand.remove(hand_idx);
-        let position = if set { Position::FaceDownDefense } else { Position::FaceUpAttack };
+        // Light of Intervention: a Set is a Normal Summon in face-up
+        // Defense Position.
+        let face_up_set = set && self.no_sets();
+        let set = set && !face_up_set;
+        let position = if set {
+            Position::FaceDownDefense
+        } else if face_up_set {
+            Position::FaceUpDefense
+        } else {
+            Position::FaceUpAttack
+        };
         let Some(zone) = self.place_monster(tp, card, position) else { return };
         if !set && let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.summoned_normally = Some(self.turn);

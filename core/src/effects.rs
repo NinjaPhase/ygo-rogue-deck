@@ -241,6 +241,18 @@ pub enum Continuous {
     Piercing,
     /// `piercing(equipped)` (Fairy Meteor Crush).
     EquippedPiercing,
+    /// `negate(<filter>)`: the effects of the face-up cards the predicate
+    /// holds for are negated (Jinzo's Traps, Imperial Order's Spells).
+    Negate { pred: u16 },
+    /// `cannot_activate(<filter>)`: the cards it holds for, and their
+    /// effects, can't be activated (Jinzo's Traps).
+    NoActivation { pred: u16 },
+    /// `cannot_set()`: monsters can't be Set or turned face-down (Light
+    /// of Intervention).
+    NoSets,
+    /// `banish_instead()`: cards sent to the GY are banished instead
+    /// (Banisher of the Light).
+    BanishInstead,
 }
 
 /// One pick an effect asks for, as the UI shows it.

@@ -251,6 +251,18 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 cx.per_card(first, Ty::Bool);
                 continue;
             }
+            // `negate(<filter>)` (Jinzo's Traps, Imperial Order's Spells) and
+            // `cannot_activate(<filter>)` (Jinzo): rules on the cards the
+            // filter holds for.
+            if let ExprKind::Call(f, args) = &c.kind
+                && (f == "negate" || f == "cannot_activate")
+            {
+                let [which] = args.as_slice() else { return cx.err(&c.pos, format!("`{f}` takes a filter: {f}(trap)")) };
+                cx.op(Op::Rule);
+                put_smart(&mut cx.out, if f == "negate" { op::rule::NEGATE } else { op::rule::NO_ACTIVATION });
+                cx.per_card(which, Ty::Bool);
+                continue;
+            }
             // `boost(<filter>, atk, def)` with a filter that isn't only
             // Types or Attributes (Chorus of Sanctuary).
             if let ExprKind::Call(f, args) = &c.kind
@@ -756,7 +768,10 @@ impl Cx<'_> {
                 _ => self.err(&n.pos, "how many attacks each Battle Phase, 2 or more"),
             },
             ("attacks", _) => self.err(&e.pos, "`attacks` takes `this` and a count: attacks(this, 2)"),
-            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `win`)")),
+            // Light of Intervention, Banisher of the Light.
+            ("cannot_set", []) => Ok((op::continuous::NO_SETS, 0, 0, 0, 0)),
+            ("banish_instead", []) => Ok((op::continuous::BANISH_INSTEAD, 0, 0, 0, 0)),
+            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `banish_instead`, `win`)")),
         }
     }
 
@@ -940,6 +955,15 @@ impl Cx<'_> {
                 put_smart(&mut self.out, if name == "destroyed" { op::event::DESTROYED } else { op::event::DISCARDED });
                 put_smart(&mut self.out, who);
                 put_smart(&mut self.out, by);
+                Ok(())
+            }
+            // A monster of whose was equipped (Armored Glass).
+            "equipped" if ev_args.first().is_some_and(|w| who_mask(w).is_some()) => {
+                let [who] = ev_args.as_slice() else { return self.err(&ev.pos, "`equipped` takes `this`, or whose monster: equipped($user | $opp)") };
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::EQUIPPED);
+                put_smart(&mut self.out, who_mask(who).expect("checked"));
+                put_smart(&mut self.out, 0);
                 Ok(())
             }
             "control_changed" | "equipped" => {
@@ -1209,7 +1233,8 @@ impl Cx<'_> {
                 ("sum", _, _) => return self.err(&a.pos, format!("`sum` has no option `{n}` (it has `face_up`)")),
                 ("select", "select", _) => select = flag(v).map_or_else(|| self.err(&v.pos, "`select` is `true` or `false`"), Ok)?,
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to` and `select`)")),
-                ("swap_atk_def" | "boost" | "keep_position", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
+                ("swap_atk_def" | "boost" | "keep_position" | "negate", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
+                ("negate", _, _) => return self.err(&a.pos, "`negate` as a step takes `until = end_of_turn`"),
                 ("keep_position", _, _) => return self.err(&a.pos, "`keep_position` takes `until = end_of_turn`"),
                 ("boost", _, _) => return self.err(&a.pos, "`boost` as a step takes `until = end_of_turn`"),
                 ("swap_atk_def", _, _) => return self.err(&a.pos, "`swap_atk_def` takes `until = end_of_turn`"),
@@ -1363,6 +1388,28 @@ impl Cx<'_> {
                 self.op(Op::ChangePosition);
                 put_smart(&mut self.out, position | if flip_effects { 0 } else { op::POSITION_QUIET });
                 Ok(Ty::Cards)
+            }
+            // Mystic Probe: negated for the rest of the turn.
+            "negate" => {
+                self.arity(e, name, args, &[1], "cards and how long: negate(all(spell & continuous, $user.spell_trap_zone), until = end_of_turn)")?;
+                if until.is_none() {
+                    return self.err(&e.pos, "`negate` needs `until = end_of_turn`");
+                }
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(Op::NegateTurn);
+                Ok(Ty::Unit)
+            }
+            // Cold Wave.
+            "no_spell_traps" => {
+                self.arity(e, name, args, &[1], "players: no_spell_traps($user | $opp) (till the user's next turn)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::NoSpellTraps);
+                Ok(Ty::Unit)
+            }
+            "start_of_main_phase_1" => {
+                self.arity(e, name, args, &[0], "nothing: start_of_main_phase_1() holds in Main Phase 1 while nothing was done yet in it")?;
+                self.op(Op::PhaseStart);
+                Ok(Ty::Bool)
             }
             "keep_position" => {
                 self.arity(e, name, args, &[1], "monsters and how long: keep_position(this, until = end_of_turn)")?;
@@ -1676,7 +1723,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, if, win, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, if, win, when, during)"
                 ),
             ),
         }

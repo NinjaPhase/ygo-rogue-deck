@@ -86,6 +86,12 @@ impl Duel {
         if self.card(card).is_some_and(|c| c.is_token()) {
             return;
         }
+        // Banisher of the Light: banished instead.
+        if self.banisher().is_some() {
+            self.players[owner].banished.push(card);
+            self.banished_instead.push((owner, card));
+            return;
+        }
         self.players[owner].graveyard.push(card);
         if proper {
             self.players[owner].grave_proper.push(card);

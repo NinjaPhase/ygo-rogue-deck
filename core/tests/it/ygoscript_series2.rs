@@ -117,6 +117,15 @@ const SOLEMN_WISHES: CardId = 35346968;
 const INFINITE_DISMISSAL: CardId = 54109233;
 const SHADOW_OF_EYES: CardId = 58621589;
 const GEARFRIED: CardId = 423705;
+// Wave 4.
+const JINZO: CardId = 77585513; // 2400, Level 6
+const IMPERIAL_ORDER: CardId = 61740673;
+const MYSTIC_PROBE: CardId = 49251811;
+const ARMORED_GLASS: CardId = 36868108;
+const LIGHT_OF_INTERVENTION: CardId = 62867251;
+const BANISHER_OF_THE_LIGHT: CardId = 61528025;
+const CURSE_OF_FIEND: CardId = 12470447;
+const COLD_WAVE: CardId = 60682203;
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -1566,4 +1575,126 @@ fn shadow_of_eyes_flips_a_set_monster_without_its_flip_effect() {
     assert_eq!(d.players[0].monsters[z].as_ref().map(|m| m.position), Some(Position::FaceUpAttack));
     assert!(!matches!(d.prompt().kind, PromptKind::ChooseTargets { .. }), "no FLIP effect");
     assert_eq!(monster(&d, 1, 1), Some(SILVER_FANG));
+}
+
+// Wave 4.
+
+fn face_up_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
+    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
+}
+
+#[test]
+fn jinzo_stops_traps_and_negates_them() {
+    let mut d = battle_with(&[(0, JINZO)], &[], &[MIRROR_FORCE]);
+    face_up_st(&mut d, 1, 1, GRAVITY_BIND);
+    assert!(attackers(&d).contains(&0), "Gravity Bind is negated");
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
+    assert!(options_at(&d, CardRef::spell_trap(1, 0)).is_empty(), "no Mirror Force");
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].lp, 8000 - 2400);
+}
+
+#[test]
+fn imperial_order_negates_spells_and_costs_700_each_standby() {
+    let mut d = duel(&[UPSTART_GOBLIN]);
+    face_up_st(&mut d, 1, 0, IMPERIAL_ORDER);
+    activate(&mut d, UPSTART_GOBLIN, vec![]);
+    pass_windows(&mut d);
+    assert!(d.players[0].hand.is_empty(), "no draw");
+    assert_eq!(d.players[1].lp, 8000, "no LP gained");
+    assert!(d.players[0].graveyard.contains(&UPSTART_GOBLIN));
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[1].lp, 7300);
+}
+
+#[test]
+fn mystic_probe_negates_a_continuous_spell_this_turn() {
+    let mut d = duel(&[MESSENGER_OF_PEACE]);
+    set_trap(&mut d, 1, 0, MYSTIC_PROBE);
+    activate(&mut d, MESSENGER_OF_PEACE, vec![]);
+    assert_eq!(d.prompt().player, 1);
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 0), targets: vec![] }).unwrap();
+    pass_windows(&mut d);
+    let z = (0..5).find(|&z| d.players[0].spell_traps[z].as_ref().is_some_and(|f| f.card == MESSENGER_OF_PEACE)).expect("it stays");
+    assert!(d.negated_at(CardRef::spell_trap(0, z)));
+    next_turn(&mut d, Phase::Main1);
+    assert!(!d.negated_at(CardRef::spell_trap(0, z)), "this turn only");
+}
+
+#[test]
+fn armored_glass_negates_equips_this_turn() {
+    let mut d = duel(&[AXE_OF_DESPAIR]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    set_trap(&mut d, 1, 0, ARMORED_GLASS);
+    activate(&mut d, AXE_OF_DESPAIR, vec![CardRef::monster(0, 0)]);
+    to_happened_window(&mut d, 1);
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 0), targets: vec![] }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 1200);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 2200);
+}
+
+#[test]
+fn light_of_intervention_turns_a_set_into_a_face_up_defense_summon() {
+    let mut d = duel(&[MAN_EATER_BUG]);
+    face_up_st(&mut d, 1, 0, LIGHT_OF_INTERVENTION);
+    place(&mut d, 1, 1, SILVER_FANG, Position::FaceUpAttack);
+    d.apply(Action::SetMonster { hand_idx: 0, tributes: vec![] }).unwrap();
+    pass_windows(&mut d);
+    let z = (0..5).find(|&z| monster(&d, 0, z) == Some(MAN_EATER_BUG)).unwrap();
+    assert_eq!(d.players[0].monsters[z].as_ref().map(|m| m.position), Some(Position::FaceUpDefense));
+    assert_eq!(monster(&d, 1, 1), Some(SILVER_FANG), "no FLIP effect");
+}
+
+#[test]
+fn banisher_of_the_light_banishes_what_would_go_to_the_gy() {
+    let mut d = duel(&[MYSTICAL_SPACE_TYPHOON]);
+    place(&mut d, 0, 0, BANISHER_OF_THE_LIGHT, Position::FaceUpAttack);
+    set_trap(&mut d, 1, 0, MIRROR_FORCE);
+    activate(&mut d, MYSTICAL_SPACE_TYPHOON, vec![CardRef::spell_trap(1, 0)]);
+    pass_windows(&mut d);
+    assert!(d.players[1].banished.contains(&MIRROR_FORCE));
+    assert!(d.players[0].banished.contains(&MYSTICAL_SPACE_TYPHOON));
+    assert!(d.players[0].graveyard.is_empty() && d.players[1].graveyard.is_empty());
+}
+
+#[test]
+fn curse_of_fiend_switches_positions_in_your_standby_phase_only() {
+    let mut d = duel(&[CURSE_OF_FIEND]);
+    assert!(options_at(&d, hand_ref(&d, 0, CURSE_OF_FIEND)).is_empty(), "not in the Main Phase");
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 1, 0, MECHANICALCHASER, Position::FaceUpDefense);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Standby);
+    assert_eq!(d.players[0].hand.iter().filter(|&&c| c == CURSE_OF_FIEND).count(), 1);
+    activate(&mut d, CURSE_OF_FIEND, vec![]);
+    pass_windows(&mut d);
+    assert_eq!(d.players[0].monsters[0].as_ref().map(|m| m.position), Some(Position::FaceUpDefense));
+    assert_eq!(d.players[1].monsters[0].as_ref().map(|m| m.position), Some(Position::FaceUpAttack));
+    to_phase(&mut d, Phase::Main1);
+    assert!(!d.legal_actions().contains(&Action::ChangePosition { zone: 0 }));
+}
+
+#[test]
+fn cold_wave_stops_spells_and_traps_till_your_next_turn() {
+    let mut d = duel(&[COLD_WAVE, MYSTICAL_SPACE_TYPHOON, SILVER_FANG]);
+    set_trap(&mut d, 1, 0, MIRROR_FORCE);
+    activate(&mut d, COLD_WAVE, vec![]);
+    pass_windows(&mut d);
+    let st = |d: &Duel| d.legal_actions().into_iter().any(|a| matches!(a, Action::SetSpellTrap { .. } | Action::Activate { .. }));
+    assert!(!st(&d), "no Spell/Trap now");
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![MYSTICAL_SPACE_TYPHOON];
+    assert!(!st(&d), "nor in their turn");
+    next_turn(&mut d, Phase::Main1);
+    assert!(st(&d), "your next turn");
+}
+
+#[test]
+fn cold_wave_only_at_the_start_of_main_phase_1() {
+    let mut d = duel(&[COLD_WAVE, SILVER_FANG]);
+    d.apply(Action::NormalSummon { hand_idx: 1, tributes: vec![] }).unwrap();
+    pass_windows(&mut d);
+    assert!(options_at(&d, hand_ref(&d, 0, COLD_WAVE)).is_empty());
 }

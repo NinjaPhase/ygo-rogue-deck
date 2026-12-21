@@ -48,6 +48,7 @@ impl Duel {
         let base = self
             .equips_of(r)
             .into_iter()
+            .filter(|&(_, eq)| !self.negated_at(eq))
             .filter_map(|(_, eq)| self.field_card(eq))
             .filter(|f| f.position.is_face_up())
             .find_map(|f| f.script_original)
@@ -55,6 +56,7 @@ impl Duel {
         let equips: i32 = self
             .equips_of(r)
             .into_iter()
+            .filter(|&(_, eq)| !self.negated_at(eq))
             .filter_map(|(_, eq)| self.field_card(eq))
             .filter(|f| f.position.is_face_up())
             .map(|f| f.script_equip[k])
@@ -157,10 +159,70 @@ impl Duel {
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone()).into_iter().collect()
     }
 
-    /// The lasting effects of every face-up card on the field: (its
-    /// controller, where it is, the effect).
+    /// Whether the effects of the face-up card at `r` are negated: for this
+    /// turn (Mystic Probe), or by a face-up card's `negate(<filter>)`
+    /// (Jinzo's Traps) that isn't negated itself.
+    pub fn negated_at(&self, r: CardRef) -> bool {
+        self.negated_by(r, &self.rules(crate::script::op::rule::NEGATE), 2)
+    }
+
+    /// [`Self::negated_at`] with the face-up cards' `negate` rules found
+    /// already, looking `depth` cards deep at whether the negating card is
+    /// negated (a Trap negating Spells and a Spell negating Traps don't
+    /// loop).
+    fn negated_by(&self, r: CardRef, negators: &[(CardRef, u16)], depth: u8) -> bool {
+        let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { return false };
+        if f.negated_turn == Some(self.turn) {
+            return true;
+        }
+        depth > 0 && negators.iter().any(|&(at, pred)| at != r && self.script_pred_on(at, pred, r) && !self.negated_by(at, negators, depth - 1))
+    }
+
+    /// The face-up cards with a rule of `kind` (`op::rule::*`): where each
+    /// is, the predicate's address.
+    fn rules(&self, kind: u16) -> Vec<(CardRef, u16)> {
+        let mut out = Vec::new();
+        for p in 0..2 {
+            let refs = (0..MONSTER_ZONES)
+                .map(|z| CardRef::monster(p, z))
+                .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
+                .chain(self.players[p].field_zone.iter().map(|_| CardRef::field_zone(p)));
+            for r in refs {
+                let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up()).and_then(|f| self.card(f.card)) else { continue };
+                for c in card.effects.iter().flat_map(|e| &e.continuous) {
+                    match *c {
+                        Continuous::Negate { pred } if kind == crate::script::op::rule::NEGATE => out.push((r, pred)),
+                        Continuous::NoActivation { pred } if kind == crate::script::op::rule::NO_ACTIVATION => out.push((r, pred)),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The card at `r` (and its effects) can't be activated: a face-up
+    /// card's `cannot_activate(<filter>)` holds for it (Jinzo's Traps).
+    pub(super) fn activation_banned(&self, r: CardRef) -> bool {
+        self.rules(crate::script::op::rule::NO_ACTIVATION).into_iter().any(|(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r))
+    }
+
+    /// A face-up card says so (`cannot_set()`: Light of Intervention).
+    pub(super) fn no_sets(&self) -> bool {
+        self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSets)
+    }
+
+    /// A face-up card says so (`banish_instead()`: Banisher of the Light):
+    /// its controller.
+    pub(super) fn banisher(&self) -> Option<PlayerId> {
+        self.continuous().into_iter().find_map(|(p, _, c)| (c == Continuous::BanishInstead).then_some(p))
+    }
+
+    /// The lasting effects of every face-up card on the field whose
+    /// effects aren't negated: (its controller, where it is, the effect).
     pub(super) fn continuous(&self) -> Vec<(PlayerId, CardRef, Continuous)> {
         let _s = crate::prof::span("duel.continuous");
+        let negators = self.rules(crate::script::op::rule::NEGATE);
         let mut out = Vec::new();
         for p in 0..2 {
             let pl = &self.players[p];
@@ -171,6 +233,9 @@ impl Duel {
             for r in refs {
                 let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
                 let Some(card) = self.card(f.card) else { continue };
+                if self.negated_by(r, &negators, 2) {
+                    continue;
+                }
                 for e in &card.effects {
                     out.extend(e.continuous.iter().map(|c| (p, r, c.clone())));
                 }

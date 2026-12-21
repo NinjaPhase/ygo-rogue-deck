@@ -20,7 +20,7 @@ Yugipedia's lists.
 Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 (Equips and Spells), `seeds/series2_monsters.json` (monsters and Traps),
 `seeds/series2_wave2.json` (wave 2's cards), `seeds/series2_wave3.json`
-(wave 3's) and `seeds/series2_duel.json`
+(wave 3's), `seeds/series2_wave4.json` (wave 4's) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -76,27 +76,38 @@ turn.
   Solemn Wishes, Infinite Dismissal, Shadow of Eyes, Gearfried the Iron
   Knight.
 
+## Scripted (wave 4)
+
+Lasting rules on the duel: cards whose effects are negated (`negate(trap)`
+while face-up, or `negate(cards, until = end_of_turn)` for the turn), cards
+that can't be activated, no Sets, banished instead of sent to the GY, no
+Spells/Traps till your next turn, and a Spell only for your Standby Phase.
+
+- **Magic Ruler (+1, 25 of 35):** Curse of Fiend.
+- **Pharaoh's Servant (+1, 34 of 45):** Banisher of the Light.
+- **Curse of Anubis (+7, 23 of 42):** Jinzo, Imperial Order, Light of
+  Intervention, Mystic Probe, Metal Detector, World Suppression, Armored
+  Glass.
+- **Thousand Eyes Bible (+1, 24 of 38):** Cold Wave.
+
 ## Still to do, by what they need
 
 - **Toons:** Toon World, Manga Ryu-Ran, Toon Mermaid, Toon Summoned Skull,
   Blue-Eyes Toon Dragon.
-- **Lasting rules on the duel:** Jinzo (Traps can't be activated),
-  Imperial Order, Kotodama, World Suppression, The Regulation of Tribe,
+- **Lasting rules on the duel:** Kotodama, The Regulation of Tribe,
   Insect Imitation.
 - **Control and attacks:** Relinquished, Thousand-Eyes Restrict,
-  Megamorph, Spear Cretin, Shift, Major Riot, Light of Intervention,
+  Megamorph, Spear Cretin, Shift, Major Riot,
   Goblin Attack Force, Vampire Baby, Invader of the Throne, Drill Bug,
   Deepsea Warrior, Sword Hunter, The Legendary Fisherman, Hiro's Shadow
   Scout, Tailor of the Fickle.
 - **The opponent chooses, or a card is declared:** Delinquent Duo, Painful
   Choice, The Shallow Grave, Forced Requisition, Prohibition, DNA Surgery,
-  Earthshaker, Mystic Probe, Respect Play, Ceremonial Bell, The Eye of
+  Earthshaker, Respect Play, Ceremonial Bell, The Eye of
   Truth, Inspection, Weather Report, Gamble, Dimensionhole, Morphing Jar #2,
   Jigen Bakudan, Cyber Jar.
-- **Negation and replacement:** Magic Drain, Fairy's Hand Mirror, Metal
-  Detector, Chain Energy, Mirror Wall, Armored Glass,
-  Banisher of the Light, Kiseitai, Parasite Paracide, Magical Hats,
-  Lightforce Sword, Cold Wave, Ground Collapse, Curse
-  of Fiend, 7 Completed.
+- **Negation and replacement:** Magic Drain, Fairy's Hand Mirror, Chain
+  Energy, Mirror Wall, Kiseitai, Parasite Paracide, Magical Hats,
+  Lightforce Sword, Ground Collapse, 7 Completed.
 - **Draws and Graveyard revival:** Appropriate, Graverobber, Skull
   Invitation.

@@ -173,6 +173,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
                             Happening::ToGrave { card, destroyed_by: Some(b), .. } => format!("{} destroyed by p{b}", name(duel, card)),
                             Happening::ToGrave { card, .. } => format!("{} to the GY", name(duel, card)),
                             Happening::Set { at, .. } => format!("Set {}", describe_ref(duel, at)),
+                            Happening::Equipped { at, .. } => format!("equipped {}", describe_ref(duel, at)),
                         })
                         .collect();
                     what.join(", ")

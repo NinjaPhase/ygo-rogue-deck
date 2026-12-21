@@ -218,6 +218,13 @@ impl Duel {
             15 => data.is_some() && self.owner_of(r) == env.me,
             // Normal or Flip Summoned this turn (Infinite Dismissal).
             16 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.summoned_normally == Some(self.turn)),
+            17 => data.is_some_and(|c| !c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Continuous)),
+            18 => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Field)),
+            // An Equip Spell, or any card equipped to a monster.
+            19 => {
+                data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip))
+                    || self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.equipped_to.is_some() && !f.tie.link)
+            }
             _ => false,
         }
     }
@@ -348,6 +355,8 @@ impl Duel {
             }
             Op::CardCode => st.stack.push(Value::Int(arg(0) as i32)),
             Op::TurnPlayer => st.stack.push(Value::Players(vec![self.turn_player])),
+            // Main Phase 1, nothing done in it yet (Cold Wave).
+            Op::PhaseStart => st.stack.push(Value::Int((self.phase == Phase::Main1 && !self.phase_acted) as i32)),
             Op::AttachedTo => {
                 let mut to: Vec<CardRef> = cards(pop(st)?)?.into_iter().filter_map(|r| self.field_card(r).and_then(|f| f.equipped_to)).collect();
                 to.dedup();
@@ -549,6 +558,8 @@ impl Duel {
             | Op::SetCard
             | Op::SkipNext
             | Op::KeepPosition
+            | Op::NegateTurn
+            | Op::NoSpellTraps
             | Op::Mark
             | Op::Ask
             | Op::BoostTurn
@@ -742,7 +753,7 @@ impl Duel {
                 take(st);
                 Vec::new()
             }
-            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext | Op::KeepPosition => {
+            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext | Op::KeepPosition | Op::NegateTurn | Op::NoSpellTraps => {
                 take(st);
                 Vec::new()
             }
@@ -1117,6 +1128,8 @@ impl Duel {
         // Summoned by the card its summon condition names (Harpie Lady
         // Sisters by Elegant Egotist): properly.
         let proper = proper || self.db.script(card).is_some_and(|s| s.special_only.contains(&by));
+        // Light of Intervention: face-up instead of Set.
+        let position = if !position.is_face_up() && self.no_sets() { Position::FaceUpDefense } else { position };
         let zone = self.place_monster(p, card, position).expect("a free zone");
         if let Some(m) = self.players[p].monsters[zone].as_mut() {
             m.special = true;
@@ -1475,6 +1488,17 @@ impl Duel {
                     let Some(m) = self.field_card(r).filter(|_| r.loc == Location::Monster) else { continue };
                     // Face-down (Darkness Approaches), or the other face-up
                     // position (Bite Shoes).
+                    // Light of Intervention: nothing turns face-down.
+                    if to_pos == crate::script::op::position::SET && self.no_sets() {
+                        continue;
+                    }
+                    // The other position of a Set monster is face-up Attack:
+                    // it is flipped (Curse of Fiend).
+                    if to_pos == crate::script::op::position::OTHER && m.position == Position::FaceDownDefense {
+                        self.vm_flip(r, Position::FaceUpAttack, flip_effects, ev);
+                        done.push(r);
+                        continue;
+                    }
                     if to_pos == crate::script::op::position::SET || to_pos == crate::script::op::position::OTHER {
                         let to = match m.position {
                             _ if to_pos == crate::script::op::position::SET => Position::FaceDownDefense,
@@ -1577,6 +1601,7 @@ impl Duel {
                 // Equipped (Gearfried the Iron Knight); a link doesn't equip.
                 if !link && let Some(m) = self.card_at(target) {
                     self.spawn_trigger(target, m, Trigger::Equipped, Some(this));
+                    self.happenings.push(Happening::Equipped { at: target, card: m });
                 }
                 // Snatch Steal: its monster is the player's while it is on it.
                 if flags & EQUIP_CONTROL != 0 && target.player != this.player {
@@ -1807,6 +1832,24 @@ impl Duel {
                 for r in cards(pop()) {
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
                         m.swapped_turn = Some(turn);
+                    }
+                }
+            }
+            // Negated for the rest of the turn (Mystic Probe).
+            Op::NegateTurn => {
+                let turn = self.turn;
+                for r in cards(pop()) {
+                    if let Some(f) = self.field_card_mut(r).filter(|f| f.position.is_face_up()) {
+                        f.negated_turn = Some(turn);
+                    }
+                }
+            }
+            // Till the user's next turn (Cold Wave).
+            Op::NoSpellTraps => {
+                let until = if me == self.turn_player { self.turn + 2 } else { self.turn + 1 };
+                if let Some(Value::Players(ps)) = pop() {
+                    for p in ps {
+                        self.no_spell_traps.push((p, until));
                     }
                 }
             }

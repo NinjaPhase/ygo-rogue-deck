@@ -22,6 +22,10 @@ impl Duel {
 
     fn apply_action(&mut self, action: Action, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
+        // Something done in this phase (Cold Wave needs its start).
+        if self.prompt().kind == PromptKind::Idle && !matches!(action, Action::NextPhase | Action::ToEndPhase | Action::EndTurn) {
+            self.phase_acted = true;
+        }
         match action {
             Action::NextPhase => {
                 let next = match self.phase {
@@ -158,6 +162,10 @@ impl Duel {
     /// The rules that hold whatever happens: monsters locked in a position
     /// (Dragon Capture Jar) are in it.
     fn check_state(&mut self, ev: &mut Vec<Event>) {
+        // Banished instead of sent to the GY (Banisher of the Light).
+        for (player, card) in std::mem::take(&mut self.banished_instead) {
+            ev.push(Event::Banished { player, card, by: player });
+        }
         for p in 0..2 {
             for zone in 0..MONSTER_ZONES {
                 let r = CardRef::monster(p, zone);

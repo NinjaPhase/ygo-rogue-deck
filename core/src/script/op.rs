@@ -130,6 +130,10 @@ ops! {
     /// (not only Types or Attributes): face-up monsters on the field it
     /// holds for gain that much (Chorus of Sanctuary: `defense_position`).
     BoostIf = 0x1D, "boost_if", [Int32, Int32, Addr];
+    /// A rule on the cards a filter (the predicate's address) holds for,
+    /// while this card is face-up (`rule::*`): `negate(trap)` (Jinzo),
+    /// `cannot_activate(trap)`.
+    Rule = 0x1E, "rule", [Smart, Addr];
 
     // Code.
     /// End of a block; a predicate returns the top of the stack.
@@ -361,6 +365,25 @@ ops! {
     /// the rest of this turn (`keep_position(this, until = end_of_turn)`:
     /// Dark Zebra).
     KeepPosition = 0x7F, "keep_position", [];
+    /// Cards on the field: their effects are negated for the rest of this
+    /// turn (`negate(cards, until = end_of_turn)`: Mystic Probe).
+    NegateTurn = 0x80, "negate_turn", [];
+    /// Players: they can't activate or Set Spell/Trap Cards until the
+    /// user's next turn (`no_spell_traps($user | $opp)`: Cold Wave).
+    NoSpellTraps = 0x81, "no_spell_traps", [];
+    /// → 1 in Main Phase 1 while nothing was done yet in it (Cold Wave:
+    /// `start_of_main_phase_1()`).
+    PhaseStart = 0x82, "start_of_main_phase_1", [];
+}
+
+/// `Op::Rule`'s kinds.
+pub mod rule {
+    /// `negate(<filter>)`: the effects of face-up cards it holds for are
+    /// negated (Jinzo's Traps, Imperial Order's Spells).
+    pub const NEGATE: u16 = 1;
+    /// `cannot_activate(<filter>)`: cards it holds for, and their effects,
+    /// can't be activated (Jinzo's Traps).
+    pub const NO_ACTIVATION: u16 = 2;
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -446,6 +469,13 @@ pub mod continuous {
     pub const ATTACK_COST_ALL: u16 = 10;
     /// `attack_cost(<whose>, deck = n)`: Gravekeeper's Servant.
     pub const ATTACK_MILL: u16 = 13;
+    /// `cannot_set()`: monsters can't be Set or turned face-down; a Set
+    /// is a Normal Summon in face-up Defense Position (Light of
+    /// Intervention).
+    pub const NO_SETS: u16 = 14;
+    /// `banish_instead()`: a card sent to the GY is banished instead
+    /// (Banisher of the Light).
+    pub const BANISH_INSTEAD: u16 = 15;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -556,7 +586,9 @@ pub mod event {
     /// Solemn Wishes).
     pub const DREW: u16 = 18;
     /// `equipped(this)`: an Equip Card was equipped to this monster
-    /// (Gearfried the Iron Knight); `$event.card` is it.
+    /// (Gearfried the Iron Knight); `$event.card` is it. `equipped(<whose>)`:
+    /// a monster of theirs was (Armored Glass, a Set Trap); `$event.card`
+    /// is the monster.
     pub const EQUIPPED: u16 = 19;
 }
 
@@ -596,7 +628,7 @@ pub const PROPS: [&str; 9] = ["atk", "def", "level", "race", "attribute", "name"
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 17] = [
+pub const TESTS: [&str; 20] = [
     "face_up",
     "face_down",
     "monster",
@@ -620,6 +652,13 @@ pub const TESTS: [&str; 17] = [
     "owned",
     // Normal or Flip Summoned this turn (Infinite Dismissal).
     "summoned_this_turn",
+    // A Continuous Spell or Trap (Mystic Probe, Metal Detector).
+    "continuous",
+    // A Field Spell (World Suppression).
+    "field",
+    // An Equip Card: an Equip Spell, or a card equipped to a monster
+    // (Armored Glass).
+    "equip_card",
 ];
 
 /// What a `lists:` entry lists a card for.

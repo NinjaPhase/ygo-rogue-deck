@@ -173,3 +173,63 @@ card numinous_healer {
         resolve: [ gain_lp($user, 1000 + 500 * count(name == numinous_healer, $user.graveyard)) ];
     }
 }
+
+// Wave 4: lasting rules, and negating a kind of card for the turn.
+
+card jinzo {
+    effect {
+        label: "Trap Cards, and their effects on the field, cannot be activated. Negate all Trap effects on the field.";
+        continuous: [ cannot_activate(trap), negate(trap) ];
+    }
+}
+
+card imperial_order {
+    effect {
+        label: "Negate all Spell effects on the field.";
+        continuous: [ negate(spell) ];
+    }
+    effect {
+        label: "Once per turn, during the Standby Phase, you must pay 700 LP (this is not optional), or this card is destroyed.";
+        condition: [ during(phase($user | $opp, standby_phase)) ];
+        resolve: [ if(lp($user) >= 700, [ pay_lp($user, 700) ], [ destroy(this) ]) ];
+    }
+}
+
+card light_of_intervention {
+    effect {
+        label: "While this card is on the field, Monster Cards cannot be Set or flipped face-down. If a Monster Card would be Set, it must be Normal Summoned in face-up Defense Position.";
+        continuous: [ cannot_set() ];
+    }
+}
+
+card mystic_probe {
+    effect {
+        label: "You can only activate this card when a Continuous Spell Card is activated. Negate all Continuous Spell Cards during the turn this card is activated.";
+        condition: [ when(card_activated($user | $opp)), count(spell & continuous, $event.card) > 0 ];
+        resolve: [ negate(all(spell & continuous, $user.spell_trap_zone | $opp.spell_trap_zone), until = end_of_turn) ];
+    }
+}
+
+card metal_detector {
+    effect {
+        label: "You can only activate this card when a Continuous Trap Card is activated. Negate all Continuous Trap Cards during the turn this card is activated.";
+        condition: [ when(card_activated($user | $opp)), count(trap & continuous, $event.card) > 0 ];
+        resolve: [ negate(all(trap & continuous, $user.spell_trap_zone | $opp.spell_trap_zone), until = end_of_turn) ];
+    }
+}
+
+card world_suppression {
+    effect {
+        label: "You can only activate this card when a Field Spell Card is activated. Negate the Field Spell Card during the turn this card is activated.";
+        condition: [ when(card_activated($user | $opp)), count(field, $event.card) > 0 ];
+        resolve: [ negate(all(field, $user.field_zone | $opp.field_zone), until = end_of_turn) ];
+    }
+}
+
+card armored_glass {
+    effect {
+        label: "You can only activate this card when a monster is equipped with an Equip Card. Negate the effects of all Equip Cards on the field during the turn this card is activated.";
+        condition: [ when(equipped($user | $opp)) ];
+        resolve: [ negate(all(equip_card, $user.spell_trap_zone | $opp.spell_trap_zone), until = end_of_turn) ];
+    }
+}

@@ -321,3 +321,12 @@ card dark_zebra {
         resolve: [ change_position(this, position = defense), keep_position(this, until = end_of_turn) ];
     }
 }
+
+// Wave 4.
+
+card banisher_of_the_light {
+    effect {
+        label: "Any card sent to the Graveyard is banished instead.";
+        continuous: [ banish_instead() ];
+    }
+}

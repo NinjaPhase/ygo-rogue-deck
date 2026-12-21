@@ -376,8 +376,32 @@ Series 2, wave 3:
   `summoned_this_turn` test (Normal or Flip Summoned this turn: Infinite
   Dismissal).
 
+Series 2, wave 4:
+
+- In `continuous:`, rules on the cards a filter holds for:
+  `negate(trap)` (Jinzo; `negate(spell)`: Imperial Order) negates the
+  effects of the face-up cards it holds for (their lasting effects,
+  triggers and effects to activate on the field; a Spell or Trap that
+  resolves negated), and `cannot_activate(trap)` stops them being
+  activated. A negated card's own `negate` stops too; who negates whom is
+  looked at two cards deep, so two that negate each other don't loop.
+- `negate(cards, until = end_of_turn)` (Mystic Probe, Metal Detector,
+  World Suppression, Armored Glass) negates face-up cards for the turn,
+  with the tests `continuous`, `field` and `equip_card` (an Equip Spell,
+  or any card equipped to a monster), and `when(equipped($user | $opp))`
+  (a monster was equipped; `$event.card` is the monster).
+- `cannot_set()` (Light of Intervention: a Set is a Normal Summon in
+  face-up Defense Position, a face-down Special Summon is face-up, nothing
+  turns face-down) and `banish_instead()` (Banisher of the Light).
+- `no_spell_traps($user | $opp)` (Cold Wave: no Spell/Trap Card is
+  activated or Set till the user's next turn; effects of face-up ones
+  still are), `start_of_main_phase_1()`.
+- A Spell with `during(phase($user, standby_phase))` is activated only in
+  that Standby Phase (Curse of Fiend). `change_position(..., position =
+  other)` flips a Set monster to face-up Attack.
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D161) and `COMPILE.md` there (the bytecode).
+(D1–D166) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -437,7 +461,11 @@ linked)`, `attacks(this, n)`, `attack_cost(who, deck = n)`. Wave 3: `when(took_d
 who))`, `when(set(who))`, `when(discarded(this, by = who))`,
 `when(control_changed(this))`, `when(drew(who))`, `when(equipped(this))`,
 `change_position(..., flip_effects = false)`, `keep_position(cards, until
-= end_of_turn)`.
+= end_of_turn)`. Wave 4: `negate(cards, until = end_of_turn)`,
+`when(equipped(who))`, `no_spell_traps(players)`,
+`start_of_main_phase_1()`, the `continuous`, `field` and `equip_card`
+tests; in `continuous:` `negate(filter)`, `cannot_activate(filter)`,
+`cannot_set()`, `banish_instead()`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

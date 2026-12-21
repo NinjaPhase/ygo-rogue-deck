@@ -86,6 +86,9 @@ pub struct EffectScript {
     /// `boost(<filter>, atk, def)` with any filter: ATK, DEF, and the
     /// predicate's address.
     pub boost_ifs: Vec<(i32, i32, u16)>,
+    /// `negate(<filter>)`, `cannot_activate(<filter>)`: the rule
+    /// (`op::rule::*`) and the predicate's address.
+    pub rules: Vec<(u16, u16)>,
     /// `from:`: the zone it is activated from (`op::ZONES`), if not the
     /// field.
     pub from: Option<u16>,
@@ -191,6 +194,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             }
             (Op::WinIf, Some(e)) => e.win = Some(a(0)),
             (Op::AttackBan, Some(e)) => e.attack_bans.push((a(0), a(1))),
+            (Op::Rule, Some(e)) => e.rules.push((a(0), a(1))),
             (Op::BoostIf, Some(e)) => {
                 let n = |k: usize| match i.args[k] {
                     Arg::Int(n) => n as i32,
@@ -290,7 +294,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
-            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET].contains(&ev) => {
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET].contains(&ev) || ev == event::EQUIPPED && w != 0 => {
                 d.event = ev;
                 d.whose = controller(w);
                 d.from_field = ev == event::TO_GRAVEYARD && k == 1;
@@ -312,6 +316,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             None if e.procedure => Trigger::Procedure,
             // A face-up Spell/Trap's effect there (`from: field;`).
             None if e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster => Trigger::Ignition,
+            // A Spell activated only in that Standby Phase (Curse of Fiend).
+            None if card.kind == CardKind::Spell && i == 0 && e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::STANDBY_PHASE) => {
+                Trigger::Activate
+            }
             // `during(phase(<whose>, standby_phase))` without `speed: quick`:
             // a trigger as that Standby Phase starts (Blast Juggler).
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::STANDBY_PHASE) => Trigger::Standby,
@@ -320,7 +328,12 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // A monster's lasting effect, with nothing to activate (Mystic
             // Lamp's direct attacks).
             None if card.kind == CardKind::Monster
-                && (!e.continuous.is_empty() || !e.gains.is_empty() || e.win.is_some() || !e.attack_bans.is_empty() || !e.boost_ifs.is_empty())
+                && (!e.continuous.is_empty()
+                    || !e.gains.is_empty()
+                    || e.win.is_some()
+                    || !e.attack_bans.is_empty()
+                    || !e.boost_ifs.is_empty()
+                    || !e.rules.is_empty())
                 && e.activation.is_none()
                 && script_is_empty(script, e.resolution) =>
             {
@@ -364,6 +377,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::PIERCING_EQUIPPED => Continuous::EquippedPiercing,
                 continuous::LOCK_POSITION_EQUIPPED => Continuous::EquippedLockPosition,
                 continuous::ATTACKS => Continuous::Attacks { n: x },
+                continuous::NO_SETS => Continuous::NoSets,
+                continuous::BANISH_INSTEAD => Continuous::BanishInstead,
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
@@ -382,6 +397,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         }
         for &(atk, def, pred) in &e.boost_ifs {
             d.continuous.push(Continuous::BoostIf { atk, def, pred });
+        }
+        for &(kind, pred) in &e.rules {
+            d.continuous.push(if kind == super::op::rule::NEGATE { Continuous::Negate { pred } } else { Continuous::NoActivation { pred } });
         }
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
         d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;

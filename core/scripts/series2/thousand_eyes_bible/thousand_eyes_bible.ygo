@@ -256,3 +256,13 @@ card gearfried_the_iron_knight {
         resolve: [ destroy($event.card) ];
     }
 }
+
+// Wave 4.
+
+card cold_wave {
+    effect {
+        label: "This card can only be activated at the start of Main Phase 1. Until your next turn, you and your opponent cannot play or Set any Spell or Trap Cards.";
+        condition: [ start_of_main_phase_1() ];
+        resolve: [ no_spell_traps($user | $opp) ];
+    }
+}

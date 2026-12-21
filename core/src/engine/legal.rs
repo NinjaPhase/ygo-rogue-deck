@@ -91,7 +91,7 @@ impl Duel {
                     if card.is_monster() {
                         continue;
                     }
-                    if card.subtypes.contains(&Subtype::Field) || me.free_spell_trap_zone().is_some() {
+                    if (card.subtypes.contains(&Subtype::Field) || me.free_spell_trap_zone().is_some()) && !self.spell_traps_locked(tp) {
                         out.push(Action::SetSpellTrap { hand_idx });
                     }
                 }
@@ -164,6 +164,14 @@ impl Duel {
         let own_main = open && p == self.turn_player && matches!(self.phase, Phase::Main1 | Phase::Main2);
         let face_down = self.field_card(source).is_some_and(|f| !f.position.is_face_up());
         let set_before = self.field_card(source).is_some_and(|f| f.placed_turn < self.turn);
+        // Its effects are negated (Jinzo's Traps), or it can't be
+        // activated (Jinzo).
+        if self.negated_at(source) || self.activation_banned(source) {
+            return None;
+        }
+        // Cold Wave: no Spell/Trap Card is activated (their effects on the
+        // field still are).
+        let spell_trap = card.kind != CardKind::Monster;
         card.effects.iter().enumerate().find(|(i, e)| {
             // Used already while face-up (`limit: once_while_face_up`).
             if e.once_while_face_up && self.field_card(source).is_some_and(|f| f.used_once.contains(&(*i as u16))) {
@@ -177,8 +185,16 @@ impl Duel {
             if e.trigger == Trigger::Quick && e.during.is_some_and(|d| !self.during_holds(d, p)) {
                 return false;
             }
+            if spell_trap && e.trigger != Trigger::Ignition && self.spell_traps_locked(p) {
+                return false;
+            }
             self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p) && self.fits(e, p, source, cause).is_some()
         })
+    }
+
+    /// `p` can't activate or Set Spell/Trap Cards now (Cold Wave).
+    pub(super) fn spell_traps_locked(&self, p: PlayerId) -> bool {
+        self.no_spell_traps.iter().any(|&(q, until)| q == p && self.turn < until)
     }
 
     /// Whether card `id` is a Counter Trap (Spell Speed 3).
@@ -268,7 +284,11 @@ impl Duel {
                 {
                     Some(at)
                 }
-                (Happening::Set { at, card }, event::SET) if whose.contains(&at.player) && self.card_at(at) == Some(card) => Some(at),
+                (Happening::Set { at, card }, event::SET) | (Happening::Equipped { at, card }, event::EQUIPPED)
+                    if whose.contains(&at.player) && self.card_at(at) == Some(card) =>
+                {
+                    Some(at)
+                }
                 _ => return None,
             };
             self.script_conditions_hold(eff, p, Some(source), card).then_some(card)
@@ -287,8 +307,15 @@ impl Duel {
         match (kind, loc, e.trigger) {
             // A Spell from the hand or Set: Normal ones in your Main Phase,
             // Quick-Play ones in your turn (Set: in either, from the next turn).
+            // Only in that Standby Phase (Curse of Fiend).
+            (CardKind::Spell, Location::Hand, Trigger::Activate) if e.during.is_some() => {
+                self.window.is_none() && self.chain.is_empty() && p == self.turn_player && self.phase == Phase::Standby
+            }
             (CardKind::Spell, Location::Hand, Trigger::Activate) => own_main,
             (CardKind::Spell, Location::Hand, Trigger::Quick) => p == self.turn_player,
+            (CardKind::Spell, Location::SpellTrap, Trigger::Activate) if e.during.is_some() => {
+                face_down && self.window.is_none() && self.chain.is_empty() && p == self.turn_player && self.phase == Phase::Standby
+            }
             (CardKind::Spell, Location::SpellTrap | Location::FieldZone, Trigger::Activate) => own_main && face_down,
             (CardKind::Spell, Location::SpellTrap, Trigger::Quick) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.

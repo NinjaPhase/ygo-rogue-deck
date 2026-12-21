@@ -148,6 +148,15 @@ pub struct Duel {
     /// A card is being destroyed: by an effect of whose card (`Some(None)`:
     /// by battle or the rules).
     destroying: Option<Option<PlayerId>>,
+    /// Players who can't activate or Set Spell/Trap Cards before this
+    /// turn (Cold Wave): (the player, the turn it ends).
+    no_spell_traps: Vec<(PlayerId, u32)>,
+    /// The turn player did something in this phase (Cold Wave's "at the
+    /// start of Main Phase 1").
+    phase_acted: bool,
+    /// Cards banished instead of going to the GY (Banisher of the Light),
+    /// not yet shown: (owner, card).
+    banished_instead: Vec<(PlayerId, CardId)>,
 }
 
 impl Duel {
@@ -207,6 +216,9 @@ impl Duel {
             happenings: Vec::new(),
             happenings_open: 0,
             destroying: None,
+            no_spell_traps: Vec::new(),
+            phase_acted: false,
+            banished_instead: Vec::new(),
         };
         for p in 0..2 {
             duel.players[p].extra = duel.cfg.extra[p].clone();

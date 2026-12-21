@@ -99,6 +99,9 @@ pub struct FieldCard {
     /// The turn it was Normal or Flip Summoned (Infinite Dismissal).
     #[serde(default)]
     pub summoned_normally: Option<u32>,
+    /// Its effects are negated for the rest of this turn (Mystic Probe).
+    #[serde(default)]
+    pub negated_turn: Option<u32>,
     /// What a scripted equip gives its monster: ATK, DEF.
     pub script_equip: [i32; 2],
     /// It was Special Summoned (not Normal or Flip Summoned, nor Set).
@@ -197,6 +200,7 @@ impl FieldCard {
             proper: false,
             summoned_turn: None,
             summoned_normally: None,
+            negated_turn: None,
             script_equip: [0, 0],
             special: false,
             script_original: None,
