@@ -1,0 +1,53 @@
+{
+  "name": "Booster 1 effect cards in hand",
+  "desc": "Turn 3, your Main Phase 1. Your hand: all 7 Booster 1 Spells. Blue Medicine (new): you gain 400 LP (6600 to 7000). Raimei (new): inflicts 300 damage to them (4000 to 3700). Equips (+300 ATK/DEF, face-up monster of its Type, either side): Legendary Sword on Battle Warrior (Warrior), Beast Fangs on Gate Deeg (Beast), Book of Secret Arts on Hurricail (Spellcaster), Violet Crystal on their Phantom Ghost (Zombie), Power of Kaishin on their Water Element (Aqua).",
+  "seed": 2026,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 6600,
+      "hand": [
+        "Blue Medicine",
+        "Raimei",
+        "Legendary Sword",
+        "Beast Fangs",
+        "Violet Crystal",
+        "Book of Secret Arts",
+        "Power of Kaishin"
+      ],
+      "monsters": [
+        {
+          "card": "Battle Warrior",
+          "pos": "atk"
+        },
+        {
+          "card": "Gate Deeg",
+          "pos": "atk"
+        },
+        {
+          "card": "Hurricail",
+          "pos": "atk"
+        }
+      ]
+    },
+    "them": {
+      "lp": 4000,
+      "monsters": [
+        {
+          "card": "Phantom Ghost",
+          "pos": "atk"
+        },
+        {
+          "card": "Water Element",
+          "pos": "atk"
+        },
+        {
+          "card": "Ryu-Kishin",
+          "pos": "atk"
+        }
+      ]
+    }
+  }
+}

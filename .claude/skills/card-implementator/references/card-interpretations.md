@@ -176,6 +176,7 @@ PSCT punctuation says where each part of the text goes.
   or "your LP becomes" is `lose_lp(...)`. Only damage counts as damage for
   other cards (Numinous Healer). Mushroom Man #2's 300 is damage. (user,
   was D113)
+- `decrease-lp-is-damage` - Old text "Decrease your opponent's Life Points by N points" (Raimei) is damage, as ygopro's script and the card's current wording ("Inflict 300 damage to your opponent") have it: `damage($opp, 300)`, labelled with the current text. (for review)
 - `face-down-has-no-type` - A face-down monster has no Type, Attribute,
   Level or name. "All Fiend monsters" means face-up ones: the filter says
   `face_up & race == FIEND` (Exile of the Wicked). (for review, was D225)
