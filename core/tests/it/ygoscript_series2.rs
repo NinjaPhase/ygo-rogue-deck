@@ -1201,3 +1201,69 @@ fn type_zero_magic_crusher_burns_500_per_spell_discarded() {
     assert!(d.players[0].spell_traps[0].is_some(), "it stays");
     assert!(options_at(&d, CardRef::spell_trap(0, 0)).is_empty(), "no Spell left");
 }
+
+// Wave 2: a monster tied to a card needs a zone, and turned face-down is a
+// new card to it.
+
+#[test]
+fn snatch_steal_premature_burial_and_call_of_the_haunted_need_a_free_monster_zone() {
+    let mut d = duel(&[SNATCH_STEAL, PREMATURE_BURIAL]);
+    for z in 0..5 {
+        place(&mut d, 0, z, SILVER_FANG, Position::FaceUpAttack);
+    }
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    d.players[0].graveyard = vec![SUMMONED_SKULL];
+    set_trap(&mut d, 0, 0, CALL_OF_THE_HAUNTED);
+    let sources = [hand_ref(&d, 0, SNATCH_STEAL), hand_ref(&d, 0, PREMATURE_BURIAL), CardRef::spell_trap(0, 0)];
+    for s in sources {
+        assert!(options_at(&d, s).is_empty(), "{s:?} with no free zone");
+    }
+    d.players[0].monsters[4] = None;
+    for s in sources {
+        assert!(!options_at(&d, s).is_empty(), "{s:?} with a free zone");
+    }
+}
+
+#[test]
+fn snatch_steals_monster_turned_face_down_goes_back_and_snatch_steal_is_destroyed() {
+    let mut d = duel(&[SNATCH_STEAL, DARKNESS_APPROACHES, SILVER_FANG, SILVER_FANG]);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    activate(&mut d, SNATCH_STEAL, vec![CardRef::monster(1, 0)]);
+    pass_windows(&mut d);
+    assert_eq!(monster(&d, 0, 0), Some(SUMMONED_SKULL));
+    activate(&mut d, DARKNESS_APPROACHES, vec![CardRef::monster(0, 0)]);
+    pass_windows(&mut d);
+    assert!(d.players[0].graveyard.contains(&SNATCH_STEAL));
+    assert_eq!(on_field(&d, 0, SUMMONED_SKULL), 0);
+    assert_eq!(d.players[1].monsters[0].as_ref().map(|m| (m.card, m.position)), Some((SUMMONED_SKULL, Position::FaceDownDefense)));
+}
+
+#[test]
+fn premature_burials_monster_turned_face_down_stays_when_it_is_destroyed() {
+    let mut d = duel(&[PREMATURE_BURIAL, DARKNESS_APPROACHES, SILVER_FANG, SILVER_FANG]);
+    d.players[0].graveyard = vec![SUMMONED_SKULL];
+    activate(&mut d, PREMATURE_BURIAL, vec![CardRef::grave(0, 0)]);
+    pass_windows(&mut d);
+    activate(&mut d, DARKNESS_APPROACHES, vec![CardRef::monster(0, 0)]);
+    pass_windows(&mut d);
+    assert!(d.players[0].graveyard.contains(&PREMATURE_BURIAL));
+    assert_eq!(d.players[0].monsters[0].as_ref().map(|m| (m.card, m.position)), Some((SUMMONED_SKULL, Position::FaceDownDefense)));
+}
+
+#[test]
+fn call_of_the_haunted_stays_when_its_monster_is_turned_face_down_and_no_longer_takes_it() {
+    let mut d = duel(&[DARKNESS_APPROACHES, SILVER_FANG, SILVER_FANG]);
+    set_trap(&mut d, 0, 0, CALL_OF_THE_HAUNTED);
+    d.players[0].graveyard = vec![SUMMONED_SKULL];
+    d.apply(Action::Activate { source: CardRef::spell_trap(0, 0), targets: vec![CardRef::grave(0, 0)] }).unwrap();
+    pass_windows(&mut d);
+    activate(&mut d, DARKNESS_APPROACHES, vec![CardRef::monster(0, 0)]);
+    pass_windows(&mut d);
+    let call = d.players[0].spell_traps[0].as_ref().unwrap();
+    assert_eq!((call.card, call.equipped_to), (CALL_OF_THE_HAUNTED, None), "stays, linked to nothing");
+    d.players[0].hand.push(MYSTICAL_SPACE_TYPHOON);
+    activate(&mut d, MYSTICAL_SPACE_TYPHOON, vec![CardRef::spell_trap(0, 0)]);
+    run(&mut d);
+    assert!(d.players[0].graveyard.contains(&CALL_OF_THE_HAUNTED));
+    assert_eq!(monster(&d, 0, 0), Some(SUMMONED_SKULL), "the face-down monster stays");
+}

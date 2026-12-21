@@ -318,7 +318,14 @@ Series 2, wave 2:
   destroyed` (Call of the Haunted: `link(special_summon($target.1,
   position = attack), destroy_when = leaves)`; Premature Burial). A
   monster's destruction destroys the Spells/Traps linked to it.
-  `this.equipped` (`this.linked`) is the monster.
+  `this.equipped` (`this.linked`) is the monster. A monster turned
+  face-down is a new card to them: its Equip Cards let go of it and are
+  destroyed (Snatch Steal's monster goes back; Premature Burial's stays),
+  and linked cards stay, linked to nothing (Call of the Haunted then
+  leaving doesn't take it). A Special Summon or taking control anywhere
+  in an effect, inside `equip(...)` or `link(...)` too, needs a free
+  Monster Zone to activate (Snatch Steal, Premature Burial, Call of the
+  Haunted, Change of Heart).
 - `from: field;`: an effect a face-up Spell/Trap uses in your Main Phase
   (Type Zero Magic Crusher's discard, Magical Labyrinth's Tribute), not
   its activation.
@@ -343,7 +350,7 @@ Series 2, wave 2:
   out)` (Monster Recovery).
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D150) and `COMPILE.md` there (the bytecode).
+(D1–D152) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 

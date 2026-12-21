@@ -1,6 +1,6 @@
 {
   "name": "Series 2 effect cards: wave 2",
-  "desc": "Turn 3, your Main Phase 1. Snatch Steal takes their Summoned Skull (they gain 1000 each of their Standby Phases; it goes back if Snatch Steal leaves). Premature Burial (800 LP) or your Set Call of the Haunted brings back Blue-Eyes White Dragon from your GY, and the monster goes when the card does. Magical Labyrinth equips your Labyrinth Wall; then Tribute the Wall for Wall Shadow from your Deck. Karate Man doubles its original ATK (gone in the End Phase); Hayabusa Knight attacks twice; Limiter Removal doubles Mechanicalchaser (gone in the End Phase). Flip Summon Bombardment Beetle: look at a face-down monster of theirs and destroy it if it's an Effect Monster. Nobleman of Crossout banishes their Set Man-Eater Bug and every Man-Eater Bug in both Decks; Nobleman of Extermination does that for a Set Trap. Burning Land destroys their Gaia Power, then 500 damage to the turn player each Standby Phase. Gravekeeper's Servant: each attack of theirs sends their top card to the GY. Monster Recovery shuffles a monster and your hand into the Deck and draws as many as the hand had. Invitation to a Dark Sleep (Tribute 1) stops one of theirs attacking. Your Set Dust Tornado destroys a Spell/Trap of theirs, then you may Set one from your hand; your face-up Type Zero Magic Crusher burns 500 for each Spell you discard. Their Set Chain Destruction (a summon of 2000 or less ATK: every copy in its controller's hand and Deck), Time Seal (skip your next Draw Phase), Ceasefire (flips Set monsters with no FLIP effects, 500 per Effect Monster) and Spellbinding Circle (your monster can't attack or change position).",
+  "desc": "Turn 3, your Main Phase 1, one Monster Zone free: Snatch Steal, Premature Burial and Call of the Haunted need it, so once one has filled it the others can't be activated. Darkness Approaches turns a monster face-down: a new card to what was tied to it (Snatch Steal is destroyed and the monster goes back; Premature Burial is destroyed and the monster stays; Call of the Haunted stays, and no longer takes the monster when it leaves). Snatch Steal takes their Summoned Skull (they gain 1000 each of their Standby Phases; it goes back if Snatch Steal leaves). Premature Burial (800 LP) or your Set Call of the Haunted brings back Blue-Eyes White Dragon from your GY, and the monster goes when the card does. Magical Labyrinth equips your Labyrinth Wall; then Tribute the Wall for Wall Shadow from your Deck. Karate Man (in your hand) doubles its original ATK (gone in the End Phase); Hayabusa Knight attacks twice; Limiter Removal doubles Mechanicalchaser (gone in the End Phase). Flip Summon Bombardment Beetle: look at a face-down monster of theirs and destroy it if it's an Effect Monster. Nobleman of Crossout banishes their Set Man-Eater Bug and every Man-Eater Bug in both Decks; Nobleman of Extermination does that for a Set Trap. Burning Land destroys their Gaia Power, then 500 damage to the turn player each Standby Phase. Gravekeeper's Servant: each attack of theirs sends their top card to the GY. Monster Recovery shuffles a monster and your hand into the Deck and draws as many as the hand had. Invitation to a Dark Sleep (Tribute 1) stops one of theirs attacking. Your Set Dust Tornado destroys a Spell/Trap of theirs, then you may Set one from your hand; your face-up Type Zero Magic Crusher burns 500 for each Spell you discard. Their Set Chain Destruction (a summon of 2000 or less ATK: every copy in its controller's hand and Deck), Time Seal (skip your next Draw Phase), Ceasefire (flips Set monsters with no FLIP effects, 500 per Effect Monster) and Spellbinding Circle (your monster can't attack or change position).",
   "seed": 2203,
   "board": {
     "turn": 3,
@@ -18,18 +18,15 @@
         "Burning Land",
         "Gravekeeper's Servant",
         "Monster Recovery",
-        "Invitation to a Dark Sleep"
+        "Invitation to a Dark Sleep",
+        "Karate Man",
+        "Darkness Approaches"
       ],
       "monsters": [
         {
           "card": "Labyrinth Wall",
           "pos": "def",
           "zone": 0
-        },
-        {
-          "card": "Karate Man",
-          "pos": "atk",
-          "zone": 1
         },
         {
           "card": "Hayabusa Knight",

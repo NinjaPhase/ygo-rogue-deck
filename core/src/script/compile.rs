@@ -467,7 +467,9 @@ fn owners(e: &Expr, slots: &HashMap<String, Expr>) -> (bool, bool) {
 fn categories(eff: &EffectDef) -> u16 {
     let mut slots: HashMap<String, Expr> = HashMap::new();
     let mut cat = 0;
-    // `if`'s branches count as steps too.
+    // `if`'s branches count as steps too, and so do the actions inside
+    // others (Premature Burial's `equip(special_summon(...), ...)`), after
+    // them.
     fn flat(steps: &[Expr], out: &mut Vec<Expr>) {
         for s in steps {
             match &s.kind {
@@ -478,6 +480,11 @@ fn categories(eff: &EffectDef) -> u16 {
                         }
                     }
                 }
+                ExprKind::Call(_, args) => {
+                    out.push(s.clone());
+                    let inner: Vec<Expr> = args.iter().filter(|a| matches!(a.kind, ExprKind::Call(..))).cloned().collect();
+                    flat(&inner, out);
+                }
                 _ => out.push(s.clone()),
             }
         }
@@ -486,8 +493,8 @@ fn categories(eff: &EffectDef) -> u16 {
     flat(&eff.cost, &mut steps);
     flat(&eff.resolve, &mut steps);
     for s in &steps {
-        let ExprKind::Call(f, args) = &s.kind else { continue };
-        let args = &positional(args);
+        let ExprKind::Call(f, named) = &s.kind else { continue };
+        let args = &positional(named);
         let slot_of = |e: Option<&Expr>| match e.map(|e| &e.kind) {
             Some(ExprKind::Int(n)) => Some(n.to_string()),
             _ => None,
@@ -515,7 +522,13 @@ fn categories(eff: &EffectDef) -> u16 {
                     _ => {}
                 }
             }
-            "equip" => cat |= category::EQUIP,
+            "equip" => {
+                cat |= category::EQUIP;
+                // Snatch Steal takes the monster it equips.
+                if named.iter().any(|a| matches!(&a.kind, ExprKind::Named(n, v) if n == "control" && v.kind == ExprKind::Ident("true".into()))) {
+                    cat |= category::CONTROL;
+                }
+            }
             "special_summon" | "ritual_summon" => cat |= category::REVIVE,
             "draw" => cat |= category::DRAW,
             "banish" => cat |= category::BANISH,

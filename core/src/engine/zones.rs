@@ -36,14 +36,7 @@ impl Duel {
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
                 self.left_atk.push(Left { at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
                 if let Some(m) = s.equipped_to {
-                    // Call of the Haunted: its monster goes with it.
-                    if s.tie.bound_leaves {
-                        self.destroy(m, false, ev);
-                    }
-                    // Snatch Steal: back to its owner.
-                    if s.tie.control && self.field_card(m).is_some() {
-                        self.return_control(m, ev);
-                    }
+                    self.let_go(m, s.tie, true, ev);
                 }
                 Some((s.card, false))
             }
@@ -252,6 +245,43 @@ impl Duel {
         }
         ev.push(Event::SetSpellTrap { player: p, zone, card, field });
         true
+    }
+
+    /// A card lets go of the monster at `m` it was tied to (`tie`);
+    /// `leaving`: because the card leaves the field. Call of the Haunted's
+    /// monster goes with it then; Snatch Steal's goes back to its owner
+    /// either way.
+    fn let_go(&mut self, m: CardRef, tie: crate::state::Tie, leaving: bool, ev: &mut Vec<Event>) {
+        if leaving && tie.bound_leaves {
+            self.destroy(m, false, ev);
+        }
+        if tie.control && self.field_card(m).is_some() {
+            self.return_control(m, ev);
+        }
+    }
+
+    /// The card at `at` stays where it is, tied to nothing.
+    fn untie(&mut self, at: CardRef, ev: &mut Vec<Event>) {
+        let Some(f) = self.field_card_mut(at) else { return };
+        let Some(m) = f.equipped_to.take() else { return };
+        let tie = std::mem::take(&mut f.tie);
+        self.let_go(m, tie, false, ev);
+    }
+
+    /// The monster at `r` was turned face-down: a new card to whatever
+    /// was tied to it, and it to whatever it was tied to. Its Equip Cards
+    /// let go of it, then are destroyed (Snatch Steal gives it back;
+    /// Premature Burial doesn't take it); cards linked to it stay, linked
+    /// to nothing (Call of the Haunted leaving later doesn't take it).
+    pub(super) fn turned_face_down(&mut self, r: CardRef, ev: &mut Vec<Event>) {
+        let equips: Vec<CardRef> = self.equips_of(r).into_iter().map(|(_, at)| at).collect();
+        // Its own tie first: Snatch Steal letting go moves it.
+        for at in [r].into_iter().chain(self.links_of(r)).chain(equips.iter().copied()) {
+            self.untie(at, ev);
+        }
+        for at in equips {
+            self.destroy(at, false, ev);
+        }
     }
 
     /// The monster at `r` goes back to its owner (Change of Heart's End

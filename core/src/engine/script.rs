@@ -838,8 +838,10 @@ impl Duel {
         {
             return Vec::new();
         }
-        // A Special Summon needs a Monster Zone to summon to.
-        if e.category & crate::script::op::category::REVIVE != 0 && self.players[me].free_monster_zone().is_none() {
+        // A Special Summon, or taking control, needs a Monster Zone for the
+        // monster (Premature Burial, Snatch Steal, Change of Heart).
+        use crate::script::op::category::{CONTROL, REVIVE};
+        if e.category & (REVIVE | CONTROL) != 0 && self.players[me].free_monster_zone().is_none() {
             return Vec::new();
         }
         let mut out = Vec::new();
@@ -1446,12 +1448,16 @@ impl Duel {
                             Position::FaceUpDefense => Position::FaceUpAttack,
                             p => p,
                         };
+                        let face_down = m.position.is_face_up() && !to.is_face_up();
                         if m.position != to
                             && let Some(m) = self.field_card_mut(r)
                         {
                             m.position = to;
                             ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position: to });
                             done.push(r);
+                        }
+                        if face_down {
+                            self.turned_face_down(r, ev);
                         }
                         continue;
                     }

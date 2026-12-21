@@ -612,7 +612,8 @@ pub mod category {
     pub const FUSION: u16 = 4096;
     /// Adds cards from the GY or Deck to the hand (Magician of Faith).
     pub const TO_HAND: u16 = 8192;
-    /// Takes control of the opponent's monsters (Change of Heart).
+    /// Takes control of the opponent's monsters (Change of Heart, Snatch
+    /// Steal): like `REVIVE`, it needs a free Monster Zone.
     pub const CONTROL: u16 = 16384;
     // The last: a category is a smart short (bit 15 doesn't fit).
 }
