@@ -238,3 +238,40 @@ card gravekeepers_servant {
         continuous: [ attack_cost($opp, deck = 1) ];
     }
 }
+
+// Wave 3: what just happened (a discard by the opponent, control taken).
+
+card electric_snake {
+    effect {
+        label: "When this card is discarded from your hand to the Graveyard by an effect of a card controlled by your opponent, draw 2 cards from your Deck.";
+        condition: [ when(discarded(this, by = $opp)) ];
+        resolve: [ draw($user, 2) ];
+    }
+}
+
+card minar {
+    effect {
+        label: "When this card is discarded directly from your hand to the Graveyard by an effect of a card controlled by your opponent, inflict 1000 damage to your opponent's Life Points.";
+        condition: [ when(discarded(this, by = $opp)) ];
+        resolve: [ damage($opp, 1000) ];
+    }
+}
+
+// Its owner uses it, the opponent controlling it.
+card ameba {
+    effect {
+        label: "When the control of this face-up card on the field shifts to your opponent, inflict 2000 points of damage to your opponent's Life Points. This effect can only be used once as long as this card remains face-up on the field.";
+        condition: [ when(control_changed(this)) ];
+        limit: once_while_face_up;
+        resolve: [ damage($opp, 2000) ];
+    }
+}
+
+card griggle {
+    effect {
+        label: "When the control of this face-up card on the field shifts to your opponent, increase your Life Points by 3000 points. This effect can only be used once as long as this card remains face-up on the field.";
+        condition: [ when(control_changed(this)) ];
+        limit: once_while_face_up;
+        resolve: [ gain_lp($user, 3000) ];
+    }
+}

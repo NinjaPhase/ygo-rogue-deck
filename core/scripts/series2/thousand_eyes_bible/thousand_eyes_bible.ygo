@@ -188,3 +188,71 @@ card type_zero_magic_crusher {
         resolve: [ damage($opp, 500) ];
     }
 }
+
+// Wave 3: what just happened, and cards that answer a draw, an equip or
+// a summon this turn.
+
+card michizure {
+    effect {
+        label: "When a monster is sent from the field to your GY, even during the Damage Step: Target 1 monster on the field; destroy it.";
+        condition: [ when(sent_to_graveyard($user, from = field)), count(monster, $event.card) > 0 ];
+        resolve: [
+            target(monster, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            destroy($target.1)
+        ];
+    }
+}
+
+card attack_and_receive {
+    effect {
+        label: "You can only activate this card when you take damage to your Life Points. Inflict 700 points of damage to your opponent's Life Points. Also, inflict 300 points of damage to your opponent's Life Points for each \"Attack and Receive\" card in your Graveyard.";
+        condition: [ when(took_damage($user)) ];
+        resolve: [ damage($opp, 700 + 300 * count(name == attack_and_receive, $user.graveyard)) ];
+    }
+}
+
+card solemn_wishes {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Increase your Life Points by 500 points each time you draw a card (or cards).";
+        condition: [ when(drew($user)) ];
+        resolve: [ gain_lp($user, 500) ];
+    }
+}
+
+card infinite_dismissal {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Level 3 or lower monsters are destroyed during the End Phase of the turn that they are Normal Summoned or Flip Summoned.";
+        condition: [
+            during(phase($user | $opp, end_phase)),
+            count(face_up & level <= 3 & summoned_this_turn, $user.monster_zone | $opp.monster_zone) > 0
+        ];
+        resolve: [ destroy(all(face_up & level <= 3 & summoned_this_turn, $user.monster_zone | $opp.monster_zone)) ];
+    }
+}
+
+card shadow_of_eyes {
+    effect {
+        label: "When a monster(s) is Set on your opponent's field: Target 1 of those Set monsters; change that Set monster to face-up Attack Position. (Flip Effects are not activated.)";
+        condition: [ when(set($opp)) ];
+        resolve: [
+            target($event.card, 1, select = true),
+            change_position($target.1, position = attack, flip_effects = false)
+        ];
+    }
+}
+
+card gearfried_the_iron_knight {
+    effect {
+        label: "If either player equips an Equip Card(s) to this card: Destroy that Equip Card(s).";
+        condition: [ when(equipped(this)) ];
+        resolve: [ destroy($event.card) ];
+    }
+}

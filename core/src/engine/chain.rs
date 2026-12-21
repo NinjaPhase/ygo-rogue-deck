@@ -17,7 +17,7 @@ impl Duel {
         let once_per_turn = eff.once_per_turn_by_name;
         let per_copy = eff.once_per_turn;
         // The card it answers: the summoned monster, the card activated.
-        let answered = self.fits(eff, me, self.window.map(|w| w.cause)).flatten();
+        let answered = self.fits(eff, me, source, self.window.map(|w| w.cause)).flatten();
         let cost_picks = self.script_cost_picks(eff, id).min(targets.len());
         if once_per_turn {
             let key = self.name_key(id);
@@ -186,9 +186,20 @@ impl Duel {
     /// A triggered effect of the card at `r` (a FLIP effect) waits to be
     /// activated.
     pub(super) fn spawn_trigger(&mut self, r: CardRef, card: CardId, trigger: Trigger, trigger_card: Option<CardRef>) {
+        self.spawn_trigger_for(r.player, r, card, trigger, trigger_card);
+    }
+
+    /// [`Self::spawn_trigger`], used by `player` (Ameba's owner, though
+    /// the opponent controls it). Not once used already while face-up
+    /// (`limit: once_while_face_up`).
+    pub(super) fn spawn_trigger_for(&mut self, player: PlayerId, r: CardRef, card: CardId, trigger: Trigger, trigger_card: Option<CardRef>) {
         let Some(effect) = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == trigger)) else { return };
+        let once = self.card(card).is_some_and(|c| c.effects[effect].once_while_face_up);
+        if once && self.field_card(r).is_some_and(|f| f.used_once.contains(&(effect as u16))) {
+            return;
+        }
         self.spawned.push(Todo::Effect(Pending {
-            player: r.player,
+            player,
             source: r,
             card,
             trigger,
@@ -230,6 +241,12 @@ impl Duel {
             && let Some(f) = self.field_card_mut(c.source)
         {
             f.used_turn.push((c.effect as u16, turn));
+        }
+        // `limit: once_while_face_up` (Ameba).
+        if eff.as_ref().is_some_and(|e| e.once_while_face_up)
+            && let Some(f) = self.field_card_mut(c.source)
+        {
+            f.used_once.push(c.effect as u16);
         }
         let cost_picks = eff.map_or(0, |e| self.script_cost_picks(&e, c.card)).min(targets.len());
         ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
@@ -344,9 +361,13 @@ impl Duel {
         let card = self.players[tp].hand.remove(hand_idx);
         let position = if set { Position::FaceDownDefense } else { Position::FaceUpAttack };
         let Some(zone) = self.place_monster(tp, card, position) else { return };
+        if !set && let Some(m) = self.players[tp].monsters[zone].as_mut() {
+            m.summoned_normally = Some(self.turn);
+        }
         self.players[tp].normal_summoned_this_turn = true;
         ev.push(Event::Summon { player: tp, card, zone, set });
         if set {
+            self.happenings.push(Happening::Set { at: CardRef::monster(tp, zone), card });
             self.release_summon_triggers();
         } else {
             self.spawned.push(Todo::WouldSummon { r: CardRef::monster(tp, zone), card, kind: SummonKind::Normal });

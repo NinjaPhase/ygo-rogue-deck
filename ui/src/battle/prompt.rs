@@ -2,7 +2,7 @@
 //! something? which?), and the chain modes that answer it for you.
 
 use duel_core::*;
-use duel_core::engine::{WindowCause, opponent};
+use duel_core::engine::{Happening, WindowCause, opponent};
 
 use crate::scene::HUMAN;
 use super::{Battle, SelKind, Selection, Then};
@@ -381,6 +381,15 @@ impl Battle {
             WindowCause::Phase(p) => format!("{} entered the {} Phase.", who(d.turn_player), p.label()),
             WindowCause::Chain => match d.chain().last() {
                 Some(l) => format!("{} activated {}.", who(l.player), self.card_name(l.card)),
+                None => "Respond?".into(),
+            },
+            // What just happened (the latest): Numinous Healer's damage,
+            // Michizure's monster.
+            WindowCause::Happened { from, to } => match d.happenings(from, to).last() {
+                Some(Happening::Damage { player }) => format!("{} took damage.", who(*player)),
+                Some(Happening::ToGrave { card, destroyed_by: Some(_), .. }) => format!("{} was destroyed.", self.card_name(*card)),
+                Some(Happening::ToGrave { card, .. }) => format!("{} was sent to the GY.", self.card_name(*card)),
+                Some(Happening::Set { at, .. }) => format!("{} Set a monster.", who(at.player)),
                 None => "Respond?".into(),
             },
         };

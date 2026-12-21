@@ -1,0 +1,50 @@
+{
+  "name": "Series 2 effect cards: wave 3",
+  "desc": "Turn 3, your Main Phase 1. Traps that answer what just happened, and cards that answer a discard, a draw, an equip or a summon. Confiscation (1000 LP) discards from their hand: Electric Snake draws them 2, Minar burns you 1000. Snatch Steal takes their Ameba (2000 damage to you) or Griggle (they gain 3000). Axe of Despair on your Gearfried the Iron Knight is destroyed at once. Mystical Space Typhoon on their Set Dark Hole: their Set Gust answers (a Spell of theirs destroyed by your effect) and destroys a Spell/Trap. Set Man-Eater Bug: their Set Shadow of Eyes turns it face-up in Attack Position with no FLIP effect. Normal Summon Ladybug of Doom (Level 3): their face-up Infinite Dismissal destroys it in the End Phase. Your face-up Solemn Wishes gains 500 each time you draw. In their turn, when they attack: your Set Numinous Healer (gain 1000, +500 per Numinous Healer in your GY) or Attack and Receive (700 damage, +300 per copy in your GY) answers the damage, and your Set Michizure answers a monster of yours sent to your GY by destroying a monster. Their Set Driving Snow answers a Trap of theirs destroyed by your effect. Dark Zebra, alone on your field in your Standby Phase, goes to Defense Position.",
+  "seed": 2204,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Confiscation",
+        "Snatch Steal",
+        "Axe of Despair",
+        "Mystical Space Typhoon",
+        "Man-Eater Bug",
+        "Ladybug of Doom",
+        "Dark Zebra"
+      ],
+      "monsters": [
+        {"card": "Gearfried the Iron Knight", "pos": "atk", "zone": 0},
+        {"card": "Silver Fang", "pos": "atk", "zone": 1}
+      ],
+      "spell_traps": [
+        {"card": "Solemn Wishes", "up": true, "zone": 0},
+        {"card": "Numinous Healer", "zone": 1},
+        {"card": "Attack and Receive", "zone": 2},
+        {"card": "Michizure", "zone": 3}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Numinous Healer", "Silver Fang", "Battle Ox", "Attack and Receive", "Mystic Horseman", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Electric Snake", "Minar"],
+      "monsters": [
+        {"card": "Ameba", "pos": "atk", "zone": 0},
+        {"card": "Griggle", "pos": "atk", "zone": 1},
+        {"card": "Summoned Skull", "pos": "atk", "zone": 2}
+      ],
+      "spell_traps": [
+        {"card": "Gust", "zone": 0},
+        {"card": "Dark Hole", "zone": 1},
+        {"card": "Shadow of Eyes", "zone": 2},
+        {"card": "Infinite Dismissal", "up": true, "zone": 3},
+        {"card": "Driving Snow", "zone": 4}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    }
+  }
+}

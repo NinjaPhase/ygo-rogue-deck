@@ -19,7 +19,8 @@ Yugipedia's lists.
 
 Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 (Equips and Spells), `seeds/series2_monsters.json` (monsters and Traps),
-`seeds/series2_wave2.json` (wave 2's cards) and `seeds/series2_duel.json`
+`seeds/series2_wave2.json` (wave 2's cards), `seeds/series2_wave3.json`
+(wave 3's) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -61,29 +62,41 @@ banished, and effects a face-up Spell/Trap uses (`from: field;`).
   Knight, Invitation to a Dark Sleep, Limiter Removal, Burning Land,
   Monster Recovery, Type Zero Magic Crusher.
 
+## Scripted (wave 3)
+
+Traps that answer what just happened (damage taken, a card sent to the
+GY, a card destroyed by the opponent's effect, a monster Set), and cards
+that answer a discard, a draw, an equip, control taken, or a summon this
+turn.
+
+- **Magic Ruler (+4, 24 of 35):** Electric Snake, Minar, Ameba, Griggle.
+- **Pharaoh's Servant (+1, 33 of 45):** Dark Zebra.
+- **Curse of Anubis (+3, 16 of 42):** Gust, Driving Snow, Numinous Healer.
+- **Thousand Eyes Bible (+6, 23 of 38):** Michizure, Attack and Receive,
+  Solemn Wishes, Infinite Dismissal, Shadow of Eyes, Gearfried the Iron
+  Knight.
+
 ## Still to do, by what they need
 
 - **Toons:** Toon World, Manga Ryu-Ran, Toon Mermaid, Toon Summoned Skull,
   Blue-Eyes Toon Dragon.
 - **Lasting rules on the duel:** Jinzo (Traps can't be activated),
-  Imperial Order, Solemn Wishes, Kotodama, Infinite Dismissal, World
-  Suppression, The Regulation of Tribe, Insect Imitation.
+  Imperial Order, Kotodama, World Suppression, The Regulation of Tribe,
+  Insect Imitation.
 - **Control and attacks:** Relinquished, Thousand-Eyes Restrict,
   Megamorph, Spear Cretin, Shift, Major Riot, Light of Intervention,
-  Gearfried the Iron Knight, Goblin Attack Force, Dark Zebra, Vampire
-  Baby, Penguin Knight, Electric Snake, Minar, Griggle, Ameba, Invader of
-  the Throne, Michizure, Drill Bug, Deepsea Warrior, Sword Hunter, The
-  Legendary Fisherman, Shadow of Eyes, Hiro's Shadow Scout, Tailor of the
-  Fickle.
+  Goblin Attack Force, Vampire Baby, Invader of the Throne, Drill Bug,
+  Deepsea Warrior, Sword Hunter, The Legendary Fisherman, Hiro's Shadow
+  Scout, Tailor of the Fickle.
 - **The opponent chooses, or a card is declared:** Delinquent Duo, Painful
   Choice, The Shallow Grave, Forced Requisition, Prohibition, DNA Surgery,
   Earthshaker, Mystic Probe, Respect Play, Ceremonial Bell, The Eye of
-  Truth, Inspection, Weather Report, Skull Invitation, Gamble, Dimensionhole, Morphing Jar #2,
+  Truth, Inspection, Weather Report, Gamble, Dimensionhole, Morphing Jar #2,
   Jigen Bakudan, Cyber Jar.
 - **Negation and replacement:** Magic Drain, Fairy's Hand Mirror, Metal
   Detector, Chain Energy, Mirror Wall, Armored Glass,
   Banisher of the Light, Kiseitai, Parasite Paracide, Magical Hats,
-  Lightforce Sword, Gust, Driving Snow, Cold Wave, Ground Collapse, Curse
+  Lightforce Sword, Cold Wave, Ground Collapse, Curse
   of Fiend, 7 Completed.
-- **Damage, draws and Graveyard revival:** Numinous Healer, Attack and
-  Receive, Appropriate, Graverobber.
+- **Draws and Graveyard revival:** Appropriate, Graverobber, Skull
+  Invitation.

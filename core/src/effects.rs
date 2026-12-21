@@ -44,6 +44,12 @@ pub struct EffectDecl {
     /// `Trigger::CardActivated`: whose summon or activation it answers,
     /// from its controller's side.
     pub whose: Controller,
+    /// `Trigger::Happened`: what happened (`script::op::event`), by whose
+    /// effect (`destroyed(..., by = $opp)`), and from the field only
+    /// (`sent_to_graveyard($user, from = field)`).
+    pub event: u16,
+    pub event_by: Controller,
+    pub from_field: bool,
 }
 
 /// `during(phase(<whose>, <step>))`: when an effect can be used.
@@ -146,6 +152,23 @@ pub enum Trigger {
     /// This card was summoned successfully, by one of the kinds in
     /// `EffectDecl::summon_kinds` (Senju of the Thousand Hands).
     Summoned,
+    /// Something just happened that a Set Trap answers once the duel is
+    /// open again (`EffectDecl::event`: Numinous Healer's damage,
+    /// Michizure's monster sent to the GY). The trigger's card is the
+    /// card it happened to, if any.
+    Happened,
+    /// This card was discarded from the hand to the GY by an effect of a
+    /// card the opponent controls (Electric Snake): it activates there.
+    Discarded,
+    /// Control of this face-up monster went to its owner's opponent
+    /// (Ameba); its owner uses the effect.
+    ControlChanged,
+    /// A player of `EffectDecl::whose` drew, while this card is face-up
+    /// (Solemn Wishes).
+    Drew,
+    /// An Equip Card was equipped to this monster (Gearfried the Iron
+    /// Knight). The trigger's card is the Equip Card.
+    Equipped,
 }
 
 /// A player, from the effect's user's side.

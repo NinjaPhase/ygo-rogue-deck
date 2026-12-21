@@ -141,6 +141,13 @@ pub struct Duel {
     /// Monsters taken off the field, not yet put anywhere: one put in the
     /// GY next is "sent from the field to the GY" (Sangan).
     leaving_field: Vec<CardId>,
+    /// What happened this turn that Set Traps answer (`Trigger::Happened`),
+    /// and how many of them windows were opened for.
+    happenings: Vec<Happening>,
+    happenings_open: usize,
+    /// A card is being destroyed: by an effect of whose card (`Some(None)`:
+    /// by battle or the rules).
+    destroying: Option<Option<PlayerId>>,
 }
 
 impl Duel {
@@ -197,6 +204,9 @@ impl Duel {
             name_locks: Vec::new(),
             summon_triggers: Vec::new(),
             leaving_field: Vec::new(),
+            happenings: Vec::new(),
+            happenings_open: 0,
+            destroying: None,
         };
         for p in 0..2 {
             duel.players[p].extra = duel.cfg.extra[p].clone();
@@ -264,6 +274,11 @@ impl Duel {
     /// The chain being built or resolved, first link first.
     pub fn chain(&self) -> &[Link] {
         &self.chain
+    }
+
+    /// What a `WindowCause::Happened` window answers.
+    pub fn happenings(&self, from: u16, to: u16) -> &[Happening] {
+        self.happenings.get(from as usize..to as usize).unwrap_or_default()
     }
 
     /// The monster whose summon the open window (or the chain started in

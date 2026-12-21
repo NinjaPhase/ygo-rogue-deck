@@ -97,6 +97,19 @@ impl Duel {
             self.spawn_trigger(at, card, Trigger::LeftFieldToGrave, None);
         }
         self.spawn_trigger(at, card, Trigger::SentToGrave, None);
+        // For the Traps that answer it (Michizure, Gust).
+        let destroyed_by = self.destroying.flatten().filter(|_| from_field);
+        self.happenings.push(Happening::ToGrave { at, card, from_field, destroyed_by });
+    }
+
+    /// `p` takes `n` damage (battle or effect): Traps answer it (Numinous
+    /// Healer).
+    pub(super) fn take_damage(&mut self, p: PlayerId, n: i32, battle: bool, ev: &mut Vec<Event>) {
+        if n <= 0 || self.is_over() {
+            return;
+        }
+        self.change_lp(p, -n, battle, ev);
+        self.happenings.push(Happening::Damage { player: p });
     }
 
     /// A card taken off the field went somewhere other than the GY (the
@@ -137,6 +150,9 @@ impl Duel {
         let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
         let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|f| f.equipped_to);
         let Some((card, proper)) = self.take(r, ev) else { return false };
+        // By whose effect (Gust): the effect resolving, unless by battle.
+        let by = if battle { None } else { self.effect_player };
+        let destroying = self.destroying.replace(by);
         if banish {
             ev.push(Event::Destroyed { player: r.player, card, battle });
             self.not_to_grave(card);
@@ -148,6 +164,7 @@ impl Duel {
             self.put_in_grave(owner, card, proper);
             ev.push(Event::Destroyed { player: r.player, card, battle });
         }
+        self.destroying = destroying;
         for l in linked {
             self.destroy(l, false, ev);
         }
@@ -223,6 +240,12 @@ impl Duel {
             }
         }
         ev.push(Event::ControlChanged { player: p, card, zone });
+        // Ameba, Griggle: to its owner's opponent, face-up; its owner uses
+        // the effect, once while it is face-up.
+        let up = self.field_card(to).is_some_and(|m| m.position.is_face_up());
+        if owner != p && up {
+            self.spawn_trigger_for(owner, to, card, Trigger::ControlChanged, None);
+        }
         Some(to)
     }
 

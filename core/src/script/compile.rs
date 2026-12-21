@@ -890,6 +890,68 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 0);
                 Ok(())
             }
+            // A card into a player's GY (Michizure): `sent_to_graveyard($user,
+            // from = field)`.
+            "sent_to_graveyard" if ev_args.first().is_some_and(|w| who_mask(w).is_some()) => {
+                let usage = "`sent_to_graveyard` takes whose GY, and where from if only the field: sent_to_graveyard($user, from = field)";
+                let who = who_mask(&ev_args[0]).expect("checked");
+                let field = match &ev_args[1..] {
+                    [] => 0,
+                    [Expr { kind: ExprKind::Named(n, from), .. }] if n == "from" && matches!(&from.kind, ExprKind::Ident(f) if f == "field") => 1,
+                    _ => return self.err(&ev.pos, usage),
+                };
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::TO_GRAVEYARD);
+                put_smart(&mut self.out, who);
+                put_smart(&mut self.out, field);
+                Ok(())
+            }
+            // Whose damage (Numinous Healer), Set monster (Shadow of Eyes) or
+            // draw (Solemn Wishes).
+            "took_damage" | "set" | "drew" => {
+                let [who] = ev_args.as_slice() else { return self.err(&ev.pos, format!("`{name}` takes whose: {name}($user)")) };
+                let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, match name.as_str() {
+                    "took_damage" => op::event::TOOK_DAMAGE,
+                    "set" => op::event::SET,
+                    _ => op::event::DREW,
+                });
+                put_smart(&mut self.out, who);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
+            // A card of whose destroyed by whose effect (Gust):
+            // `destroyed($user, by = $opp)`; this card discarded by whose
+            // effect (Electric Snake): `discarded(this, by = $opp)`.
+            "destroyed" | "discarded" => {
+                let usage = if name == "destroyed" { "`destroyed` takes whose card and by whose effect: destroyed($user, by = $opp)" } else { "`discarded` takes `this` and by whose effect: discarded(this, by = $opp)" };
+                let [what, Expr { kind: ExprKind::Named(n, by), .. }] = ev_args.as_slice() else { return self.err(&ev.pos, usage) };
+                let Some(by) = who_mask(by).filter(|_| n == "by") else { return self.err(&ev.pos, usage) };
+                let who = match (&what.kind, name.as_str()) {
+                    (ExprKind::Ident(t), "discarded") if t == "this" => 0,
+                    (_, "destroyed") => match who_mask(what) {
+                        Some(w) => w,
+                        None => return self.err(&what.pos, usage),
+                    },
+                    _ => return self.err(&what.pos, usage),
+                };
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, if name == "destroyed" { op::event::DESTROYED } else { op::event::DISCARDED });
+                put_smart(&mut self.out, who);
+                put_smart(&mut self.out, by);
+                Ok(())
+            }
+            "control_changed" | "equipped" => {
+                if !matches!(ev_args.as_slice(), [Expr { kind: ExprKind::Ident(t), .. }] if t == "this") {
+                    return self.err(&ev.pos, format!("`{name}` takes `this`: when({name}(this))"));
+                }
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, if name == "equipped" { op::event::EQUIPPED } else { op::event::CONTROL_CHANGED });
+                put_smart(&mut self.out, 0);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
             "sent_to_graveyard" => {
                 let usage = "`sent_to_graveyard` takes `this`, and where from if only the field: sent_to_graveyard(this, from = field)";
                 // 0: from the field (Sangan); 1: from anywhere (Sword of
@@ -911,7 +973,7 @@ impl Cx<'_> {
             }
             _ => self.err(
                 &ev.pos,
-                format!("unknown event `{name}` (known: summoned, would_be_summoned, flipped, attacked, battled, destroyed_by_battle, battle_damage, attack_declared, activated, card_activated, sent_to_graveyard)"),
+                format!("unknown event `{name}` (known: summoned, would_be_summoned, flipped, attacked, battled, destroyed_by_battle, battle_damage, attack_declared, activated, card_activated, sent_to_graveyard, took_damage, destroyed, set, discarded, control_changed, drew, equipped)"),
             ),
         }
     }
@@ -1137,14 +1199,18 @@ impl Cx<'_> {
                 ("change_position", "position", ExprKind::Ident(p)) if p == "other" => position = op::position::OTHER,
                 ("special_summon", "position", _) => return self.err(&v.pos, "`position` is `attack`, `defense` or `set` (face-down Defense; left out: the player chooses)"),
                 ("change_position", "position", _) => return self.err(&v.pos, "`position` is `attack`, `defense`, `set` or `other`"),
-                ("special_summon" | "change_position", _, _) => return self.err(&a.pos, format!("`{name}` has no option `{n}` (it has `position`)")),
+                // Shadow of Eyes: a face-down monster turned face-up starts no FLIP effect.
+                ("change_position", "flip_effects", _) => flip_effects = flag(v).map_or_else(|| self.err(&v.pos, "`flip_effects` is `true` or `false`"), Ok)?,
+                ("change_position", _, _) => return self.err(&a.pos, format!("`change_position` has no option `{n}` (it has `position` and `flip_effects`)")),
+                ("special_summon", _, _) => return self.err(&a.pos, format!("`special_summon` has no option `{n}` (it has `position`)")),
                 ("target", "select", _) => select = flag(v).map_or_else(|| self.err(&v.pos, "`select` is `true` or `false`"), Ok)?,
                 ("target" | "select", "up_to", _) => up_to = flag(v).map_or_else(|| self.err(&v.pos, "`up_to` is `true` or `false`"), Ok)?,
                 ("sum", "face_up", _) => face_up = flag(v).map_or_else(|| self.err(&v.pos, "`face_up` is `true` or `false`"), Ok)?,
                 ("sum", _, _) => return self.err(&a.pos, format!("`sum` has no option `{n}` (it has `face_up`)")),
                 ("select", "select", _) => select = flag(v).map_or_else(|| self.err(&v.pos, "`select` is `true` or `false`"), Ok)?,
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to` and `select`)")),
-                ("swap_atk_def" | "boost", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
+                ("swap_atk_def" | "boost" | "keep_position", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
+                ("keep_position", _, _) => return self.err(&a.pos, "`keep_position` takes `until = end_of_turn`"),
                 ("boost", _, _) => return self.err(&a.pos, "`boost` as a step takes `until = end_of_turn`"),
                 ("swap_atk_def", _, _) => return self.err(&a.pos, "`swap_atk_def` takes `until = end_of_turn`"),
                 ("set_atk", "until", ExprKind::Ident(u)) if u == "damage_calculation" || u == "end_of_turn" => until = Some(u.clone()),
@@ -1295,8 +1361,17 @@ impl Cx<'_> {
                 }
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 self.op(Op::ChangePosition);
-                put_smart(&mut self.out, position);
+                put_smart(&mut self.out, position | if flip_effects { 0 } else { op::POSITION_QUIET });
                 Ok(Ty::Cards)
+            }
+            "keep_position" => {
+                self.arity(e, name, args, &[1], "monsters and how long: keep_position(this, until = end_of_turn)")?;
+                if until.is_none() {
+                    return self.err(&e.pos, "`keep_position` needs `until = end_of_turn`");
+                }
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(Op::KeepPosition);
+                Ok(Ty::Unit)
             }
             "draw" => {
                 self.arity(e, name, args, &[2], "a player and a count: draw($user, 2)")?;

@@ -177,7 +177,7 @@ impl Duel {
             if e.trigger == Trigger::Quick && e.during.is_some_and(|d| !self.during_holds(d, p)) {
                 return false;
             }
-            self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p) && self.fits(e, p, cause).is_some()
+            self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p) && self.fits(e, p, source, cause).is_some()
         })
     }
 
@@ -189,7 +189,7 @@ impl Duel {
     /// Whether `eff` (of `p`'s card) can be used in a window opened for
     /// `cause` (`None`: acting freely): `Some` with the card it answers
     /// there (the summoned monster, the card activated), if any.
-    pub(super) fn fits(&self, eff: &EffectDecl, p: PlayerId, cause: Option<WindowCause>) -> Option<Option<CardRef>> {
+    pub(super) fn fits(&self, eff: &EffectDecl, p: PlayerId, source: CardRef, cause: Option<WindowCause>) -> Option<Option<CardRef>> {
         // Damage calculation takes only the effects for it (Sanga's), and
         // those only then.
         let in_calc = matches!(cause, Some(WindowCause::DamageCalc { .. }))
@@ -199,7 +199,7 @@ impl Duel {
         }
         let answers = matches!(
             eff.trigger,
-            Trigger::MonsterSummoned | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated | Trigger::OpponentAttack
+            Trigger::MonsterSummoned | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated | Trigger::OpponentAttack | Trigger::Happened
         );
         let Some(cause) = cause else { return (!answers).then_some(None) };
         // A summon after it succeeded (Trap Hole): by those players, of
@@ -232,6 +232,12 @@ impl Duel {
                 Some(l) if l.player != p => Some(Some(l.source)),
                 _ => None,
             },
+            // What just happened (Numinous Healer, Michizure).
+            (WindowCause::Happened { from, to }, Trigger::Happened) => self.answers_happening(eff, p, source, from, to),
+            (WindowCause::Chain, Trigger::Happened) => match self.chain_cause {
+                Some(WindowCause::Happened { from, to }) => self.answers_happening(eff, p, source, from, to),
+                _ => None,
+            },
             // A Spell or Trap Card just activated, by whose (Magic Jammer).
             (WindowCause::Chain, Trigger::CardActivated) => match self.chain.last() {
                 Some(l) if l.card_activation && players_for(eff.whose, p).contains(&l.player) => Some(Some(l.source)),
@@ -239,6 +245,34 @@ impl Duel {
             },
             _ => None,
         }
+    }
+
+    /// Whether `eff` (of `p`'s card) answers one of `happenings[from..to]`:
+    /// `Some` with the card it happened to (none for damage), the first
+    /// for which the conditions of the effect (of the card at `source`)
+    /// hold (Michizure's monster, Gust's Spell).
+    fn answers_happening(&self, eff: &EffectDecl, p: PlayerId, source: CardRef, from: u16, to: u16) -> Option<Option<CardRef>> {
+        use crate::script::op::event;
+        let whose = players_for(eff.whose, p);
+        let by = players_for(eff.event_by, p);
+        self.happenings(from, to).iter().find_map(|h| {
+            let card = match (*h, eff.event) {
+                (Happening::Damage { player }, event::TOOK_DAMAGE) if whose.contains(&player) => None,
+                (Happening::ToGrave { at, card, from_field, .. }, event::TO_GRAVEYARD)
+                    if whose.contains(&at.player) && (from_field || !eff.from_field) && self.card_at(at) == Some(card) =>
+                {
+                    Some(at)
+                }
+                (Happening::ToGrave { at, card, from_field: true, destroyed_by: Some(b) }, event::DESTROYED)
+                    if whose.contains(&at.player) && by.contains(&b) && self.card_at(at) == Some(card) =>
+                {
+                    Some(at)
+                }
+                (Happening::Set { at, card }, event::SET) if whose.contains(&at.player) && self.card_at(at) == Some(card) => Some(at),
+                _ => return None,
+            };
+            self.script_conditions_hold(eff, p, Some(source), card).then_some(card)
+        })
     }
 
     /// Whether it is now the step `d` names, for `p`'s effect.
@@ -261,7 +295,13 @@ impl Duel {
             (
                 CardKind::Trap,
                 Location::SpellTrap,
-                Trigger::Quick | Trigger::MonsterSummoned | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated | Trigger::OpponentAttack,
+                Trigger::Quick
+                | Trigger::MonsterSummoned
+                | Trigger::OpponentActivates
+                | Trigger::WouldSummon
+                | Trigger::CardActivated
+                | Trigger::OpponentAttack
+                | Trigger::Happened,
             ) => {
                 face_down && set_before
             }
@@ -292,7 +332,7 @@ impl Duel {
         for source in sources {
             let Some(id) = self.card_at(source) else { continue };
             let Some((_, eff)) = self.usable_effect_in(source, id, cause) else { continue };
-            let Some(answered) = self.fits(eff, p, cause) else { continue };
+            let Some(answered) = self.fits(eff, p, source, cause) else { continue };
             // A Spell from the hand needs a zone to go to (as a monster
             // card that equips: Cocoon of Evolution).
             let field = self.card(id).is_some_and(|c| c.subtypes.contains(&Subtype::Field));

@@ -216,6 +216,8 @@ impl Duel {
             13 => env.this == Some(r),
             14 => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Flip)),
             15 => data.is_some() && self.owner_of(r) == env.me,
+            // Normal or Flip Summoned this turn (Infinite Dismissal).
+            16 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.summoned_normally == Some(self.turn)),
             _ => false,
         }
     }
@@ -546,6 +548,7 @@ impl Duel {
             | Op::ToDeck
             | Op::SetCard
             | Op::SkipNext
+            | Op::KeepPosition
             | Op::Mark
             | Op::Ask
             | Op::BoostTurn
@@ -739,7 +742,7 @@ impl Duel {
                 take(st);
                 Vec::new()
             }
-            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext => {
+            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext | Op::KeepPosition => {
                 take(st);
                 Vec::new()
             }
@@ -1127,6 +1130,10 @@ impl Duel {
         // By its summon procedure (Larvae Moth), it can still be negated
         // (Solemn Judgment); by a card's effect, it is summoned.
         let r = CardRef::monster(p, zone);
+        // In face-down Defense Position: Set (Shadow of Eyes answers it).
+        if !position.is_face_up() {
+            self.happenings.push(Happening::Set { at: r, card });
+        }
         self.spawned.push(if procedure { Todo::WouldSummon { r, card, kind: SummonKind::Special } } else { Todo::SummonDone { r, card, kind: SummonKind::Special } });
         Some(zone)
     }
@@ -1458,7 +1465,10 @@ impl Duel {
                 st.stack.push(Value::Cards(done));
             }
             Op::ChangePosition => {
-                let to_pos = i.args[0].int() as u16;
+                let flags = i.args[0].int() as u16;
+                // Shadow of Eyes: no FLIP effect.
+                let flip_effects = flags & crate::script::op::POSITION_QUIET == 0;
+                let to_pos = flags & !crate::script::op::POSITION_QUIET;
                 let defense = to_pos == crate::script::op::position::DEFENSE;
                 let mut done = Vec::new();
                 for r in cards(pop()) {
@@ -1489,7 +1499,7 @@ impl Duel {
                         // Face-down to Attack: flipped face-up (its FLIP
                         // effect starts); to Defense: nothing changes.
                         if !defense {
-                            self.vm_flip(r, Position::FaceUpAttack, true, ev);
+                            self.vm_flip(r, Position::FaceUpAttack, flip_effects, ev);
                             done.push(r);
                         }
                         continue;
@@ -1564,6 +1574,10 @@ impl Duel {
                 let card = f.card;
                 ctx.stays = true;
                 ev.push(Event::Equip { player: me, card, to: target });
+                // Equipped (Gearfried the Iron Knight); a link doesn't equip.
+                if !link && let Some(m) = self.card_at(target) {
+                    self.spawn_trigger(target, m, Trigger::Equipped, Some(this));
+                }
                 // Snatch Steal: its monster is the player's while it is on it.
                 if flags & EQUIP_CONTROL != 0 && target.player != this.player {
                     self.move_control(target, this.player, None, ev);
@@ -1572,9 +1586,12 @@ impl Duel {
             Op::GainLp | Op::Damage => {
                 let amount = int(pop());
                 let Some(Value::Players(ps)) = pop() else { return true };
-                let delta = if i.op == Op::GainLp { amount } else { -amount };
                 for p in ps {
-                    self.change_lp(p, delta, false, ev);
+                    if i.op == Op::GainLp {
+                        self.change_lp(p, amount, false, ev);
+                    } else {
+                        self.take_damage(p, amount, false, ev);
+                    }
                 }
             }
             // From a GY or the Deck to the owner's hand.
@@ -1623,6 +1640,11 @@ impl Duel {
                     self.put_in_grave(owner, card, false);
                     ev.push(Event::Discard { player: r.player, card });
                     done.push(r);
+                    // By an effect of the opponent's card (Electric Snake).
+                    let at = CardRef::new(owner, Location::Grave, self.players[owner].graveyard.len().saturating_sub(1));
+                    if me != r.player && self.card_at(at) == Some(card) {
+                        self.spawn_trigger(at, card, Trigger::Discarded, None);
+                    }
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -1785,6 +1807,15 @@ impl Duel {
                 for r in cards(pop()) {
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
                         m.swapped_turn = Some(turn);
+                    }
+                }
+            }
+            // Its controller can't change its position this turn (Dark
+            // Zebra).
+            Op::KeepPosition => {
+                for r in cards(pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
+                        m.position_changed_this_turn = true;
                     }
                 }
             }

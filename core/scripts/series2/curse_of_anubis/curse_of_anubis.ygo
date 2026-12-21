@@ -141,3 +141,35 @@ card ceasefire {
         ];
     }
 }
+
+// Wave 3: Traps that answer what just happened.
+
+card gust {
+    effect {
+        label: "You can activate this card when 1 or more of your Spell Cards are destroyed and sent from the field to the Graveyard by a card effect your opponent controls. Destroy 1 Spell or Trap Card on the field.";
+        condition: [ when(destroyed($user, by = $opp)), count(spell, $event.card) > 0 ];
+        resolve: [
+            target(spell | trap, 1, $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone, 1, select = true),
+            destroy($target.1)
+        ];
+    }
+}
+
+card driving_snow {
+    effect {
+        label: "You can only activate this card when 1 or more of your Trap Cards are destroyed and sent from the field to the Graveyard by a card effect your opponent controls. Destroy 1 Spell or Trap Card on the field.";
+        condition: [ when(destroyed($user, by = $opp)), count(trap, $event.card) > 0 ];
+        resolve: [
+            target(spell | trap, 1, $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone, 1, select = true),
+            destroy($target.1)
+        ];
+    }
+}
+
+card numinous_healer {
+    effect {
+        label: "You can only activate this card when you take damage to your Life Points. Increase your Life Points by 1000 points. Also, increase your Life Points by 500 points for each \"Numinous Healer\" card in your Graveyard.";
+        condition: [ when(took_damage($user)) ];
+        resolve: [ gain_lp($user, 1000 + 500 * count(name == numinous_healer, $user.graveyard)) ];
+    }
+}

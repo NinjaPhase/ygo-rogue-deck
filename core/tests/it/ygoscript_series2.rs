@@ -16,7 +16,7 @@
 //! `original_atk`, `destroy_at(..., end_of_turn)`, the `flip` and `owned`
 //! tests, and either player's summons and Standby Phases.
 
-use duel_core::engine::PromptKind;
+use duel_core::engine::{PromptKind, WindowCause};
 use duel_core::event::Event;
 use duel_core::state::FieldCard;
 use duel_core::*;
@@ -101,6 +101,22 @@ const MONSTER_RECOVERY: CardId = 93108433;
 const TYPE_ZERO_MAGIC_CRUSHER: CardId = 21237481;
 const MAN_EATER_BUG: CardId = 54652250; // FLIP, Effect
 const MECHANICALCHASER: CardId = 7359741; // 1850, Machine
+
+// Wave 3.
+const ELECTRIC_SNAKE: CardId = 11324436;
+const MINAR: CardId = 32539892;
+const AMEBA: CardId = 95174353;
+const GRIGGLE: CardId = 95744531;
+const DARK_ZEBRA: CardId = 59784896; // 1800/400
+const GUST: CardId = 73079365;
+const DRIVING_SNOW: CardId = 473469;
+const NUMINOUS_HEALER: CardId = 2130625;
+const MICHIZURE: CardId = 37580756;
+const ATTACK_AND_RECEIVE: CardId = 63689843;
+const SOLEMN_WISHES: CardId = 35346968;
+const INFINITE_DISMISSAL: CardId = 54109233;
+const SHADOW_OF_EYES: CardId = 58621589;
+const GEARFRIED: CardId = 423705;
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -1356,4 +1372,198 @@ fn spellbinding_chained_to_limiter_removal_goes_with_its_monster() {
 #[test]
 fn spellbinding_chained_to_snatch_steal_goes_with_its_monster() {
     spellbinding_then_mirror_force(SNATCH_STEAL, vec![CardRef::monster(1, 3)]);
+}
+
+// Wave 3.
+
+/// Pass until `p` is offered a window for what just happened.
+fn to_happened_window(d: &mut Duel, p: PlayerId) {
+    while !(matches!(d.prompt().kind, PromptKind::Window { cause: WindowCause::Happened { .. } }) && d.prompt().player == p) {
+        d.apply(Action::Pass).unwrap();
+    }
+}
+
+/// Player 0's turn 3 Battle Phase, with `mine` on their field and their
+/// opponent's `traps` Set.
+fn battle_with(mine: &[(usize, CardId)], theirs: &[(usize, CardId)], traps: &[CardId]) -> Duel {
+    let mut d = duel(&[]);
+    for &(z, id) in mine {
+        place(&mut d, 0, z, id, Position::FaceUpAttack);
+    }
+    for &(z, id) in theirs {
+        place(&mut d, 1, z, id, Position::FaceUpAttack);
+    }
+    for (z, &id) in traps.iter().enumerate() {
+        set_trap(&mut d, 1, z, id);
+    }
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Battle);
+    d
+}
+
+#[test]
+fn numinous_healer_answers_damage_taken() {
+    let mut d = battle_with(&[(0, SILVER_FANG)], &[], &[NUMINOUS_HEALER]);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
+    to_happened_window(&mut d, 1);
+    activate_at(&mut d, CardRef::spell_trap(1, 0));
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].lp, 8000 - 1200 + 1000);
+}
+
+#[test]
+fn attack_and_receive_answers_damage_taken() {
+    let mut d = battle_with(&[(0, SILVER_FANG)], &[], &[ATTACK_AND_RECEIVE]);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
+    to_happened_window(&mut d, 1);
+    activate_at(&mut d, CardRef::spell_trap(1, 0));
+    pass_windows(&mut d);
+    assert_eq!(d.players[0].lp, 8000 - 700);
+}
+
+#[test]
+fn numinous_healer_waits_for_damage() {
+    let d = battle_with(&[(0, SILVER_FANG)], &[], &[NUMINOUS_HEALER]);
+    assert!(options_at(&d, CardRef::spell_trap(1, 0)).is_empty());
+}
+
+#[test]
+fn michizure_destroys_a_monster_when_yours_goes_to_the_gy() {
+    let mut d = battle_with(&[(0, SUMMONED_SKULL)], &[(0, SILVER_FANG)], &[MICHIZURE]);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    to_happened_window(&mut d, 1);
+    let opts = options_at(&d, CardRef::spell_trap(1, 0));
+    assert_eq!(opts, vec![vec![CardRef::monster(0, 0)]], "the monster on the field");
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 0), targets: opts[0].clone() }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(monster(&d, 0, 0), None);
+    assert!(d.players[0].graveyard.contains(&SUMMONED_SKULL));
+}
+
+/// Their Set Spell (or Trap) destroyed by your Mystical Space Typhoon,
+/// with their `trap` Set and your Mirror Force Set.
+fn destroyed_by_mst(theirs: CardId, trap: CardId) -> Duel {
+    let mut d = duel(&[MYSTICAL_SPACE_TYPHOON]);
+    set_trap(&mut d, 1, 0, trap);
+    set_trap(&mut d, 1, 1, theirs);
+    set_trap(&mut d, 0, 2, MIRROR_FORCE);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    d.players[0].hand = vec![MYSTICAL_SPACE_TYPHOON];
+    activate(&mut d, MYSTICAL_SPACE_TYPHOON, vec![CardRef::spell_trap(1, 1)]);
+    d
+}
+
+#[test]
+fn gust_answers_your_spell_destroyed_by_the_opponent() {
+    let mut d = destroyed_by_mst(DARK_HOLE, GUST);
+    to_happened_window(&mut d, 1);
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 0), targets: vec![CardRef::spell_trap(0, 2)] }).unwrap();
+    pass_windows(&mut d);
+    assert!(d.players[0].graveyard.contains(&MIRROR_FORCE));
+}
+
+#[test]
+fn gust_ignores_a_destroyed_trap_and_driving_snow_answers_it() {
+    let mut d = destroyed_by_mst(MIRROR_FORCE, GUST);
+    pass_windows(&mut d);
+    assert!(d.players[1].graveyard.contains(&MIRROR_FORCE));
+    assert!(options_at(&d, CardRef::spell_trap(1, 0)).is_empty(), "Gust: no Spell was destroyed");
+    let mut d = destroyed_by_mst(MIRROR_FORCE, DRIVING_SNOW);
+    to_happened_window(&mut d, 1);
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 0), targets: vec![CardRef::spell_trap(0, 2)] }).unwrap();
+    pass_windows(&mut d);
+    assert!(d.players[0].graveyard.contains(&MIRROR_FORCE));
+}
+
+#[test]
+fn electric_snake_and_minar_answer_a_discard_by_the_opponent() {
+    for (card, lp, hand) in [(ELECTRIC_SNAKE, 7000, 2), (MINAR, 6000, 0)] {
+        let mut d = duel(&[CONFISCATION]);
+        d.players[1].hand = vec![card];
+        activate(&mut d, CONFISCATION, vec![]);
+        run(&mut d);
+        assert!(d.players[1].graveyard.contains(&card));
+        assert_eq!(d.players[0].lp, lp, "{card}");
+        assert_eq!(d.players[1].hand.len(), hand, "{card}");
+    }
+}
+
+#[test]
+fn ameba_and_griggle_answer_their_control_taken() {
+    for (card, lps) in [(AMEBA, [6000, 8000]), (GRIGGLE, [8000, 11000])] {
+        let mut d = duel(&[SNATCH_STEAL]);
+        place(&mut d, 1, 0, card, Position::FaceUpAttack);
+        activate(&mut d, SNATCH_STEAL, vec![CardRef::monster(1, 0)]);
+        run(&mut d);
+        assert_eq!(on_field(&d, 0, card), 1, "taken");
+        assert_eq!([d.players[0].lp, d.players[1].lp], lps, "{card}");
+    }
+}
+
+#[test]
+fn solemn_wishes_gains_for_each_draw() {
+    let mut d = duel(&[]);
+    d.players[0].spell_traps[0] = Some(FieldCard::new(SOLEMN_WISHES, Position::FaceUpAttack, 0));
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].lp, 8000, "their draw");
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].lp, 8500);
+}
+
+#[test]
+fn gearfried_destroys_an_equip_card() {
+    let mut d = duel(&[AXE_OF_DESPAIR]);
+    place(&mut d, 0, 0, GEARFRIED, Position::FaceUpAttack);
+    activate(&mut d, AXE_OF_DESPAIR, vec![CardRef::monster(0, 0)]);
+    run(&mut d);
+    assert!(d.players[0].graveyard.contains(&AXE_OF_DESPAIR));
+    assert_eq!(d.players[0].monsters[0].as_ref().map(|m| m.card), Some(GEARFRIED));
+}
+
+#[test]
+fn dark_zebra_alone_goes_to_defense_and_stays() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, DARK_ZEBRA, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].monsters[0].as_ref().map(|m| m.position), Some(Position::FaceUpDefense));
+    assert!(!d.legal_actions().contains(&Action::ChangePosition { zone: 0 }));
+    // Not alone: it stays in Attack Position.
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, DARK_ZEBRA, Position::FaceUpAttack);
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].monsters[0].as_ref().map(|m| m.position), Some(Position::FaceUpAttack));
+}
+
+#[test]
+fn infinite_dismissal_destroys_low_level_monsters_summoned_this_turn() {
+    let mut d = duel(&[LADYBUG_OF_DOOM]);
+    d.players[1].spell_traps[0] = Some(FieldCard::new(INFINITE_DISMISSAL, Position::FaceUpAttack, 0));
+    place(&mut d, 0, 1, BITE_SHOES, Position::FaceUpAttack);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    next_turn(&mut d, Phase::Main1);
+    assert!(d.players[0].graveyard.contains(&LADYBUG_OF_DOOM));
+    assert_eq!(monster(&d, 0, 1), Some(BITE_SHOES), "not summoned this turn");
+}
+
+#[test]
+fn shadow_of_eyes_flips_a_set_monster_without_its_flip_effect() {
+    let mut d = duel(&[MAN_EATER_BUG]);
+    set_trap(&mut d, 1, 0, SHADOW_OF_EYES);
+    place(&mut d, 1, 1, SILVER_FANG, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    d.players[0].hand = vec![MAN_EATER_BUG];
+    d.apply(Action::SetMonster { hand_idx: 0, tributes: vec![] }).unwrap();
+    to_happened_window(&mut d, 1);
+    let z = (0..5).find(|&z| monster(&d, 0, z) == Some(MAN_EATER_BUG)).unwrap();
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 0), targets: vec![CardRef::monster(0, z)] }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(d.players[0].monsters[z].as_ref().map(|m| m.position), Some(Position::FaceUpAttack));
+    assert!(!matches!(d.prompt().kind, PromptKind::ChooseTargets { .. }), "no FLIP effect");
+    assert_eq!(monster(&d, 1, 1), Some(SILVER_FANG));
 }

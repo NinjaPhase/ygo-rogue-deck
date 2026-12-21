@@ -157,7 +157,7 @@ impl Duel {
             }
             for (to, d) in outcome.damage.into_iter().enumerate() {
                 if let Some((_, n)) = d {
-                    self.change_lp(to, -n, true, ev);
+                    self.take_damage(to, n, true, ev);
                 }
             }
             // The monster that inflicted it: its `battle_damage` effect

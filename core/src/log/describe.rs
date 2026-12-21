@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value};
 
-use crate::engine::{Link, PromptKind, WindowCause};
+use crate::engine::{Happening, Link, PromptKind, WindowCause};
 use crate::{Action, AttackTarget, CardId, CardRef, Duel, Event, Location};
 
 /// A card's name (`#id` if the database doesn't know it).
@@ -164,6 +164,19 @@ pub fn describe_prompt(duel: &Duel) -> String {
                 WindowCause::DamageCalc { attacker, target } => format!("damage calculation {}", attack(attacker, target)),
                 WindowCause::Phase(p) => format!("{} Phase", p.label()),
                 WindowCause::Chain => "chain".into(),
+                WindowCause::Happened { from, to } => {
+                    let what: Vec<String> = duel
+                        .happenings(from, to)
+                        .iter()
+                        .map(|h| match *h {
+                            Happening::Damage { player } => format!("p{player} took damage"),
+                            Happening::ToGrave { card, destroyed_by: Some(b), .. } => format!("{} destroyed by p{b}", name(duel, card)),
+                            Happening::ToGrave { card, .. } => format!("{} to the GY", name(duel, card)),
+                            Happening::Set { at, .. } => format!("Set {}", describe_ref(duel, at)),
+                        })
+                        .collect();
+                    what.join(", ")
+                }
             };
             format!("Window ({why})")
         }

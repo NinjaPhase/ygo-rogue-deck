@@ -11,6 +11,8 @@ impl Duel {
         // "For the rest of this turn", "once per turn": a new turn.
         self.used_this_turn.clear();
         self.name_locks.clear();
+        self.happenings.clear();
+        self.happenings_open = 0;
         for p in &mut self.players {
             p.normal_summoned_this_turn = false;
             for m in p.monsters.iter_mut().flatten() {
@@ -155,8 +157,25 @@ impl Duel {
             Some(card) => {
                 self.players[player].hand.push(card);
                 ev.push(Event::Draw { player, card });
+                self.drew(player);
             }
             None => self.finish(DuelResult::Win { winner: opponent(player), reason: WinReason::DeckOut }, ev),
+        }
+    }
+
+    /// `player` drew: face-up cards whose effect answers it (Solemn
+    /// Wishes), once for cards drawn together.
+    fn drew(&mut self, player: PlayerId) {
+        for p in [self.turn_player, opponent(self.turn_player)] {
+            let refs: Vec<CardRef> = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))).collect();
+            for r in refs {
+                let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
+                let fires = self.card(card).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::Drew)).is_some_and(|e| players_for(e.whose, p).contains(&player));
+                let waiting = self.spawned.iter().any(|t| matches!(t, Todo::Effect(c) if c.source == r && c.trigger == Trigger::Drew));
+                if fires && !waiting {
+                    self.spawn_trigger(r, card, Trigger::Drew, None);
+                }
+            }
         }
     }
 

@@ -288,6 +288,25 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // From anywhere (Sword of Deep-Seated), or from the field only
             // (Sangan).
             Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
+            // What a Set Trap answers once the duel is open again (Numinous
+            // Healer, Michizure, Gust, Shadow of Eyes).
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET].contains(&ev) => {
+                d.event = ev;
+                d.whose = controller(w);
+                d.from_field = ev == event::TO_GRAVEYARD && k == 1;
+                d.event_by = if ev == event::DESTROYED { controller(k) } else { Controller::Any };
+                Trigger::Happened
+            }
+            Some([ev, _, by]) if ev == event::DISCARDED => {
+                d.event_by = controller(by);
+                Trigger::Discarded
+            }
+            Some([ev, _, _]) if ev == event::CONTROL_CHANGED => Trigger::ControlChanged,
+            Some([ev, w, _]) if ev == event::DREW => {
+                d.whose = controller(w);
+                Trigger::Drew
+            }
+            Some([ev, _, _]) if ev == event::EQUIPPED => Trigger::Equipped,
             Some([ev, _, _]) if ev == event::SENT_TO_GRAVEYARD => Trigger::LeftFieldToGrave,
             Some([ev, w, _]) => return Err(format!("{}: the engine has no trigger for event {ev} by {w} yet", card.name)),
             None if e.procedure => Trigger::Procedure,

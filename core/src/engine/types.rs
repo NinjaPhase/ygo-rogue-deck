@@ -55,6 +55,24 @@ pub enum WindowCause {
     Phase(Phase),
     /// A card was activated: respond to the chain.
     Chain,
+    /// Things just happened (`Duel::happenings`, `from..to`) that Set
+    /// Traps answer: damage taken (Numinous Healer), a card sent to the GY
+    /// (Michizure), a monster Set (Shadow of Eyes).
+    Happened { from: u16, to: u16 },
+}
+
+/// Something that happened that a Set Trap can answer once the duel is
+/// open again (`Trigger::Happened`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Happening {
+    /// `player` took damage, battle or effect.
+    Damage { player: PlayerId },
+    /// `card` went to its owner's GY, at `at`: from the field or not,
+    /// destroyed by an effect of whose card (`None`: not destroyed by an
+    /// effect).
+    ToGrave { at: CardRef, card: CardId, from_field: bool, destroyed_by: Option<PlayerId> },
+    /// A monster was Set at `at`.
+    Set { at: CardRef, card: CardId },
 }
 
 /// What kind of decision the engine is waiting for.

@@ -330,6 +330,16 @@ card robbin_goblin {
     }
 }
 
+// A Set Trap answering what just happened; the condition picks the card
+// (Series 2, wave 3)
+card michizure {
+    effect {
+        label: "...";
+        condition: [ when(sent_to_graveyard($user, from = field)), count(monster, $event.card) > 0 ];
+        resolve: [ target(monster, 1, $user.monster_zone | $opp.monster_zone, 1, select = true), destroy($target.1) ];
+    }
+}
+
 // An Equip Spell's lasting effects on its monster (Vol.7)
 card germ_infection {
     effect {
@@ -693,6 +703,13 @@ opponent's 2nd turn after this" means.
 5. A trigger of a face-up card for something another card did (Robbin'
    Goblin) is spawned at that card's zone, with the other card as the
    trigger card.
+6. A Set Trap's "When X happens" that isn't a summon, an attack or an
+   activation (Numinous Healer's damage, Michizure's monster sent to the
+   GY) is a happening: push a `Happening` where it happens, and match it
+   in `legal.rs` `answers_happening` (`Trigger::Happened` with the event
+   in `EffectDecl::event`). The window opens by itself once the chain is
+   done. Filter the cards in the script's `condition:` with
+   `$event.card`, not in the event.
 
 ## A5. UI considerations (`ui/`)
 

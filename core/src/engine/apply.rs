@@ -47,6 +47,7 @@ impl Duel {
                 m.position = Position::FaceUpAttack;
                 m.position_changed_this_turn = true;
                 m.summoned_turn = Some(turn);
+                m.summoned_normally = Some(turn);
                 let card = m.card;
                 ev.push(Event::FlipSummon { player: tp, card, zone });
                 self.spawned.push(Todo::WouldSummon { r: CardRef::monster(tp, zone), card, kind: SummonKind::Flip });
@@ -196,6 +197,17 @@ impl Duel {
                     self.flush_spawned();
                     continue;
                 }
+            }
+            // What just happened, once the duel is open again: each player
+            // may answer it (Numinous Healer, Michizure), the turn player
+            // first.
+            if self.todo.is_empty() && self.chain.is_empty() && self.happenings_open < self.happenings.len() {
+                let cause = WindowCause::Happened { from: self.happenings_open as u16, to: self.happenings.len() as u16 };
+                self.happenings_open = self.happenings.len();
+                let tp = self.turn_player;
+                self.todo.push_back(Todo::Window { responder: tp, cause });
+                self.todo.push_back(Todo::Window { responder: opponent(tp), cause });
+                continue;
             }
             let Some(t) = self.todo.pop_front() else {
                 // The Battle Phase ended by an effect (The Unhappy Maiden):

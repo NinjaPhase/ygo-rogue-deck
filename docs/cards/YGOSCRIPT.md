@@ -352,8 +352,32 @@ Series 2, wave 2:
   `count(cards)` (how many, wherever they went) and `to_deck(cards,
   out)` (Monster Recovery).
 
+Series 2, wave 3:
+
+- Set Traps that answer what just happened: `when(took_damage($user))`
+  (Numinous Healer), `when(sent_to_graveyard($user, from = field))` (a
+  card into that player's GY: Michizure), `when(destroyed($user, by =
+  $opp))` (a card of theirs destroyed on the field by an effect of the
+  opponent's card: Gust), `when(set($opp))` (a monster Set, or Special
+  Summoned face-down: Shadow of Eyes). Once the chain is done and nothing
+  waits, each player (the turn player first) may answer in a window of
+  its own. `$event.card` is the first card it happened to for which the
+  effect's `condition:` holds: Michizure's `count(monster, $event.card) >
+  0`, Gust's `count(spell, $event.card) > 0`.
+- A card's own triggers: `when(discarded(this, by = $opp))` (Electric
+  Snake, from the GY), `when(control_changed(this))` (Ameba: its owner
+  uses it, the opponent controlling it; `limit: once_while_face_up`),
+  `when(drew($user))` (a face-up card: Solemn Wishes, once for cards
+  drawn together), `when(equipped(this))` (Gearfried the Iron Knight;
+  `$event.card` is the Equip Card).
+- `change_position(cards, position = attack, flip_effects = false)`
+  (Shadow of Eyes), `keep_position(cards, until = end_of_turn)` (Dark
+  Zebra: its controller can't change it this turn), the
+  `summoned_this_turn` test (Normal or Flip Summoned this turn: Infinite
+  Dismissal).
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D154) and `COMPILE.md` there (the bytecode).
+(D1–D161) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -408,7 +432,12 @@ end_of_turn)`, `flip(cards, flip_effects = false)`, `set_card(cards)`,
 `skip_next(players, phase)`, `turn_player()`, `count(cards)`,
 `to_deck(cards[, out])`, `cards.controller`, `this.equipped`; in
 `continuous:` `cannot_attack(linked)`, `lock_position(equipped |
-linked)`, `attacks(this, n)`, `attack_cost(who, deck = n)`.
+linked)`, `attacks(this, n)`, `attack_cost(who, deck = n)`. Wave 3: `when(took_damage(who))`,
+`when(sent_to_graveyard(who[, from = field]))`, `when(destroyed(who, by =
+who))`, `when(set(who))`, `when(discarded(this, by = who))`,
+`when(control_changed(this))`, `when(drew(who))`, `when(equipped(this))`,
+`change_position(..., flip_effects = false)`, `keep_position(cards, until
+= end_of_turn)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).
@@ -426,10 +455,11 @@ Each action is the engine's own code (`vm_action` in
 - `target(...)` has no prompt text of its own.
 - Only the `summoned`, `flipped`, `attacked`, `battled`,
   `destroyed_by_battle`, `attack_declared`, `battle_damage`, `activated`,
-  `card_activated`, `would_be_summoned` and `sent_to_graveyard` events
-  exist; `sent_to_graveyard` takes `this` (with `from = field` or not),
-  `battle_damage` `this` or `$user.monster_zone`, `attack_declared`
-  `$opp`.
+  `card_activated`, `would_be_summoned`, `sent_to_graveyard`,
+  `took_damage`, `destroyed`, `set`, `discarded`, `control_changed`,
+  `drew` and `equipped` events exist; `battle_damage` takes `this` or
+  `$user.monster_zone`, `attack_declared` `$opp`, `discarded`,
+  `control_changed` and `equipped` `this`.
 - An `If ...:` condition (Elegant Egotist's) is checked on activation
   only, as PSCT means (and ygopro does); this is intended, not a gap.
 - `$event.destroys` sees `destroy`s only, not a card's own move to the GY

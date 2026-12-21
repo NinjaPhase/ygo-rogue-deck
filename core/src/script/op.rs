@@ -357,6 +357,10 @@ ops! {
     /// Players → nothing: they skip that phase the next time it comes
     /// (`op::phase`: Time Seal).
     SkipNext = 0x7E, "skip_next", [Smart];
+    /// Monsters: their controller can't change their battle position for
+    /// the rest of this turn (`keep_position(this, until = end_of_turn)`:
+    /// Dark Zebra).
+    KeepPosition = 0x7F, "keep_position", [];
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -371,6 +375,11 @@ pub const DESTROY_BANISH: u16 = 1;
 /// `flip(..., flip_effects = false)`: FLIP effects don't start
 /// (Ceasefire).
 pub const FLIP_QUIET: u16 = 1;
+
+/// `change_position(..., flip_effects = false)`: added to the position, a
+/// face-down monster turned face-up doesn't start its FLIP effect (Shadow
+/// of Eyes).
+pub const POSITION_QUIET: u16 = 0x100;
 
 /// `pay_lp(<player>, half)`: half their LP (rounded down).
 pub const PAY_LP_HALF: u16 = 1;
@@ -521,6 +530,34 @@ pub mod event {
     /// `destroyed_by_battle(this)`: this card was destroyed by battle and
     /// went to the GY (The Unhappy Maiden).
     pub const DESTROYED_BY_BATTLE: u16 = 11;
+    /// `took_damage(<whose>)`: that player took damage, battle or effect
+    /// (Numinous Healer). A Set Trap answers it once the duel is open
+    /// again.
+    pub const TOOK_DAMAGE: u16 = 12;
+    /// `sent_to_graveyard(<whose>[, from = field])`: a card went to that
+    /// player's GY (Michizure: `$event.card` is it). Kinds 1: from the
+    /// field only.
+    pub const TO_GRAVEYARD: u16 = 13;
+    /// `destroyed(<whose>, by = <who>)`: a card of that player's was
+    /// destroyed on the field by an effect of that player's card and went
+    /// to the GY (Gust). Kinds: the `by` mask.
+    pub const DESTROYED: u16 = 14;
+    /// `set(<whose>)`: a monster was Set on that player's field (Shadow of
+    /// Eyes).
+    pub const SET: u16 = 15;
+    /// `discarded(this, by = <who>)`: this card was discarded from the
+    /// hand to the GY by an effect of that player's card (Electric
+    /// Snake). Kinds: the `by` mask.
+    pub const DISCARDED: u16 = 16;
+    /// `control_changed(this)`: control of this face-up monster went to its
+    /// owner's opponent (Ameba); its owner uses the effect.
+    pub const CONTROL_CHANGED: u16 = 17;
+    /// `drew(<whose>)`: that player drew (once for cards drawn together:
+    /// Solemn Wishes).
+    pub const DREW: u16 = 18;
+    /// `equipped(this)`: an Equip Card was equipped to this monster
+    /// (Gearfried the Iron Knight); `$event.card` is it.
+    pub const EQUIPPED: u16 = 19;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -559,7 +596,7 @@ pub const PROPS: [&str; 9] = ["atk", "def", "level", "race", "attribute", "name"
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 16] = [
+pub const TESTS: [&str; 17] = [
     "face_up",
     "face_down",
     "monster",
@@ -581,6 +618,8 @@ pub const TESTS: [&str; 16] = [
     "flip",
     // Owned by the effect's user (Monster Recovery).
     "owned",
+    // Normal or Flip Summoned this turn (Infinite Dismissal).
+    "summoned_this_turn",
 ];
 
 /// What a `lists:` entry lists a card for.

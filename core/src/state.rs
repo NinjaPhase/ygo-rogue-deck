@@ -96,6 +96,9 @@ pub struct FieldCard {
     pub proper: bool,
     /// The turn it was summoned (its position can't be changed that turn).
     pub summoned_turn: Option<u32>,
+    /// The turn it was Normal or Flip Summoned (Infinite Dismissal).
+    #[serde(default)]
+    pub summoned_normally: Option<u32>,
     /// What a scripted equip gives its monster: ATK, DEF.
     pub script_equip: [i32; 2],
     /// It was Special Summoned (not Normal or Flip Summoned, nor Set).
@@ -193,6 +196,7 @@ impl FieldCard {
             counter: 0,
             proper: false,
             summoned_turn: None,
+            summoned_normally: None,
             script_equip: [0, 0],
             special: false,
             script_original: None,
