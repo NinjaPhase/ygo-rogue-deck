@@ -39,6 +39,18 @@ impl Duel {
         // The Battle Phase ends (Vampire Baby, Goblin Attack Force).
         if self.phase == Phase::Battle && phase != Phase::Battle {
             self.phase_triggers(tp, Trigger::BattleEnd);
+            // Sword of Dragon's Soul's Dragons.
+            for t in std::mem::take(&mut self.doomed_at_battle_end) {
+                if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
+                    self.destroy(r, false, ev);
+                }
+            }
+            // Magical Arm Shield's monster goes back.
+            for t in std::mem::take(&mut self.control_back_at_battle_end) {
+                if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
+                    self.return_control(r, ev);
+                }
+            }
             // Magical Hats' Spells and Traps go.
             for p in 0..2 {
                 for z in 0..MONSTER_ZONES {
@@ -238,6 +250,7 @@ impl Duel {
             picked: Vec::new(),
             ordered: false,
             ritual: None,
+            attack: None,
         });
         true
     }

@@ -379,21 +379,44 @@ pub struct CardDb {
     relations: HashMap<CardId, Vec<Relation>>,
     /// Cards' YGOScript code (`load_scripts`).
     scripts: HashMap<CardId, std::sync::Arc<crate::script::load::CardScript>>,
+    /// Each alternate art's card: the lowest id with its name (only the
+    /// ids that aren't it).
+    alt_arts: HashMap<CardId, CardId>,
 }
 
 impl CardDb {
     pub fn from_cards(cards: impl IntoIterator<Item = CardData>) -> Self {
-        Self {
+        let mut db = Self {
             cards: cards.into_iter().map(|c| (c.id, c)).collect(),
             sets: Vec::new(),
             relations: HashMap::new(),
             scripts: HashMap::new(),
-        }
+            alt_arts: HashMap::new(),
+        };
+        db.index_alt_arts();
+        db
     }
 
     /// Add (or replace) a card.
     pub fn insert(&mut self, card: CardData) {
         self.cards.insert(card.id, card);
+        self.index_alt_arts();
+    }
+
+    fn index_alt_arts(&mut self) {
+        let mut lowest: HashMap<&str, CardId> = HashMap::new();
+        for c in self.cards.values() {
+            let l = lowest.entry(c.name.as_str()).or_insert(c.id);
+            *l = (*l).min(c.id);
+        }
+        self.alt_arts = self.cards.values().filter_map(|c| Some((c.id, lowest[c.name.as_str()])).filter(|(id, l)| id != l)).collect();
+    }
+
+    /// The card `id` is an alternate art of: the lowest id with its name
+    /// (Dark Magician's two arts are one card to "a card with that name"),
+    /// else `id`.
+    pub fn alt_art(&self, id: CardId) -> CardId {
+        self.alt_arts.get(&id).copied().unwrap_or(id)
     }
 
     /// Add relations (for tests; [`CardDb::load`] reads them from the

@@ -416,7 +416,7 @@ impl Battle {
             // What just happened (the latest): Numinous Healer's damage,
             // Michizure's monster.
             WindowCause::Happened { from, to } => match d.happenings(from, to).last() {
-                Some(Happening::Damage { player }) => format!("{} took damage.", who(*player)),
+                Some(Happening::Damage { player, .. }) => format!("{} took damage.", who(*player)),
                 Some(Happening::ToGrave { card, destroyed_by: Some(_), .. }) => format!("{} was destroyed.", self.card_name(*card)),
                 Some(Happening::ToGrave { card, .. }) => format!("{} was sent to the GY.", self.card_name(*card)),
                 Some(Happening::Set { at, .. }) => format!("{} Set a monster.", who(at.player)),

@@ -179,14 +179,15 @@ impl Duel {
             2 => Value::Int(if self.card_at(r).is_some() { self.level_of(r) as i32 } else { data.map_or(0, |c| c.level as i32) }),
             3 => index(&RACES, self.races_of(r)),
             4 => index(&ALL_ATTRIBUTES, self.attributes_of(r)),
-            5 => Value::Int(self.card_seen(r).unwrap_or(0) as i32),
+            // Its name: alternate arts are one card (`Idents::name_code`).
+            5 => Value::Int(self.card_seen(r).map_or(0, |id| self.db.alt_art(id)) as i32),
             // Equip Cards equipped to it (Maha Vailo).
             6 => Value::Int(if on_field { self.equips_of(r).len() as i32 } else { 0 }),
             // As printed (Karate Man doubles it).
             7 => Value::Int(data.map_or(0, |c| c.atk)),
             8 => Value::Int(data.map_or(0, |c| c.def)),
             // The card whose effect Special Summoned it (Call of Darkness).
-            9 => Value::Int(if on_field { self.field_card(r).and_then(|f| f.summoned_by).unwrap_or(0) as i32 } else { 0 }),
+            9 => Value::Int(if on_field { self.field_card(r).and_then(|f| f.summoned_by).map_or(0, |id| self.db.alt_art(id)) as i32 } else { 0 }),
             _ => Value::Int(0),
         }
     }
@@ -556,6 +557,16 @@ impl Duel {
                 st.stack.push(Value::Int(d.map_or(-1, |d| d as i32)));
             }
             Op::Rolled => st.stack.push(Value::Int(st.rolled)),
+            Op::Counters => {
+                let n: u32 = cards(pop(st)?)?.into_iter().filter_map(|r| self.field_card(r)).map(|f| f.counters).sum();
+                st.stack.push(Value::Int(n as i32));
+            }
+            Op::DamageStep => st.stack.push(Value::Int((self.in_damage_calc && self.attack.is_some()) as i32)),
+            Op::LastBattleDamage => {
+                let Value::Players(ps) = pop(st)? else { return Err("last_battle_damage: not players".into()) };
+                let n = ps.first().map_or(0, |&p| self.last_battle_damage[p]);
+                st.stack.push(Value::Int(n));
+            }
             // Still in a GY, the last copy there (Vampire Baby).
             Op::BattleKills => {
                 let at = cards(pop(st)?)?;
@@ -776,6 +787,7 @@ impl Duel {
             | Op::ReorderDeckTop
             | Op::SetAtk
             | Op::TakeControl
+            | Op::TakeControlBattle
             | Op::NegateEffect
             | Op::NegateActivation
             | Op::NegateSummon
@@ -815,6 +827,12 @@ impl Duel {
             | Op::ShuffleZones
             | Op::RedirectAttack
             | Op::Mark
+            | Op::AddCounter
+            | Op::ShuffleDeck
+            | Op::ToDeckBottom
+            | Op::DestroyAtBattleEnd
+            | Op::NegateAttack
+            | Op::ToOtherHand
             | Op::Ask
             | Op::BoostTurn
             | Op::BoostScaled
@@ -956,6 +974,7 @@ impl Duel {
             | Op::Discard
             | Op::Tribute
             | Op::TakeControl
+            | Op::TakeControlBattle
             | Op::NegateEffect
             | Op::NegateActivation
             | Op::NegateSummon => {
@@ -999,7 +1018,7 @@ impl Duel {
                 st.stack.push(Value::Int(n.unwrap_or(0)));
                 Vec::new()
             }
-            Op::EndBattlePhase => Vec::new(),
+            Op::EndBattlePhase | Op::NegateAttack => Vec::new(),
             // Planning: yes.
             Op::Ask | Op::AskOpp => {
                 st.stack.push(Value::Int(1));
@@ -1055,7 +1074,18 @@ impl Duel {
                 st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
-            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext | Op::NegateTurn | Op::NoSpellTraps | Op::NoPositionChanges => {
+            Op::NoBattleDamage
+            | Op::SwapAtkDef
+            | Op::Mark
+            | Op::AddCounter
+            | Op::ShuffleDeck
+            | Op::ToDeckBottom
+            | Op::DestroyAtBattleEnd
+            | Op::ToOtherHand
+            | Op::SkipNext
+            | Op::NegateTurn
+            | Op::NoSpellTraps
+            | Op::NoPositionChanges => {
                 take(st);
                 Vec::new()
             }
@@ -1659,6 +1689,7 @@ impl Duel {
         if effects {
             self.spawn_trigger(r, card, Trigger::Flip, None);
         }
+        self.position_triggers(r, Position::FaceDownDefense, position);
     }
 
     /// Carry out an action. `false`: it waits for the player's answer.
@@ -1739,6 +1770,7 @@ impl Duel {
                         picked: Vec::new(),
                         ordered: false,
                         ritual: None,
+                        attack: None,
                     });
                     st.stack.push(Value::Cards(cands));
                     st.stack.push(Value::Int(count as i32));
@@ -1920,6 +1952,7 @@ impl Duel {
                         picked: Vec::new(),
                         ordered: false,
                         ritual: Some(level),
+                        attack: None,
                     });
                     st.stack.push(Value::Int(code as i32));
                     st.pc = i.at;
@@ -2113,6 +2146,20 @@ impl Duel {
                     done.push(r);
                 }
                 st.stack.push(Value::Cards(done));
+            }
+            // Swapped between the hands, all taken first (Exchange).
+            Op::ToOtherHand => {
+                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Hand).collect();
+                for (r, moved, _, owner) in self.take_all(&from, ev) {
+                    let card = moved.id;
+                    let to = opponent(r.player);
+                    self.players[to].hand.push(moved);
+                    self.foreign.retain(|&(u, _)| u != moved.uid);
+                    if owner != to {
+                        self.foreign.push((moved.uid, owner));
+                    }
+                    ev.push(Event::AddedToHand { player: to, card });
+                }
             }
             // Answered (Forced Requisition).
             Op::ResetDiscarded => {
@@ -2309,12 +2356,14 @@ impl Duel {
                             p => p,
                         };
                         let face_down = m.position.is_face_up() && !to.is_face_up();
+                        let from = m.position;
                         if m.position != to
                             && let Some(m) = self.field_card_mut(r)
                         {
                             m.position = to;
                             ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position: to });
                             done.push(r);
+                            self.position_triggers(r, from, to);
                         }
                         if face_down {
                             self.turned_face_down(r, ev);
@@ -2331,12 +2380,14 @@ impl Duel {
                         continue;
                     }
                     let to = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                    let from = m.position;
                     if m.position != to
                         && let Some(m) = self.field_card_mut(r)
                     {
                         m.position = to;
                         ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position: to });
                         done.push(r);
+                        self.position_triggers(r, from, to);
                     }
                 }
                 st.stack.push(Value::Cards(done));
@@ -2577,6 +2628,7 @@ impl Duel {
                         picked: Vec::new(),
                         ordered: true,
                         ritual: None,
+                        attack: None,
                     });
                     st.stack.push(Value::Players(ps));
                     st.stack.push(Value::Int(n as i32));
@@ -2716,6 +2768,16 @@ impl Duel {
                     self.battle_ended = Some(self.turn);
                 }
             }
+            // Before the damage step: it never comes.
+            Op::NegateAttack => {
+                if let Some((a, _)) = self.attacking() {
+                    let declared = |t: &Todo| matches!(t, Todo::DamageStart { attacker, .. } if *attacker == a.idx);
+                    self.todo.retain(|t| !declared(t));
+                    self.spawned.retain(|t| !declared(t));
+                    self.end_battle_step();
+                    ev.push(Event::AttackNegated { player: a.player });
+                }
+            }
             // To the opponent of its controller, for good (Mushroom Man #2).
             Op::GiveControl => {
                 let mut done = Vec::new();
@@ -2734,6 +2796,42 @@ impl Duel {
                     if let Some(f) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
                         f.marked = true;
                     }
+                }
+            }
+            Op::AddCounter => {
+                for r in cards(pop()) {
+                    if let Some(f) = self.field_card_mut(r).filter(|f| f.position.is_face_up()) {
+                        f.counters += 1;
+                    }
+                }
+            }
+            Op::DestroyAtBattleEnd => {
+                for r in cards(pop()) {
+                    if let Some(t) = self.tracked(r).filter(|_| r.loc == Location::Monster) {
+                        self.doomed_at_battle_end.push(t);
+                    }
+                }
+            }
+            Op::ShuffleDeck => {
+                if let Some(Value::Players(ps)) = pop() {
+                    for p in ps {
+                        self.shuffle_deck(p);
+                        ev.push(Event::DeckShuffled { player: p });
+                    }
+                }
+            }
+            // From the hand, in the order given: the first lowest (Yado
+            // Karu).
+            Op::ToDeckBottom => {
+                let mut placed = [0usize; 2];
+                let hand: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Hand).collect();
+                let mut taken = self.take_all(&hand, ev);
+                taken.sort_by_key(|(r, ..)| hand.iter().position(|h| h == r));
+                for (_, moved, _, owner) in taken {
+                    let card = moved.id;
+                    self.players[owner].deck.insert(placed[owner], moved);
+                    placed[owner] += 1;
+                    ev.push(Event::ReturnedToDeck { player: owner, card, bottom: true });
                 }
             }
             // Original ATK and DEF switched this turn (Shield & Sword).
@@ -2922,13 +3020,18 @@ impl Duel {
                 }
             }
             // Until the End Phase (Change of Heart).
-            Op::TakeControl => {
+            Op::TakeControl | Op::TakeControlBattle => {
                 let turn = self.turn;
                 let mut done = Vec::new();
                 for r in cards(pop()) {
                     if let Some(to) = self.move_control(r, me, Some(turn), ev) {
                         done.push(to);
                     }
+                }
+                // Back as the Battle Phase ends (else in the End Phase).
+                if i.op == Op::TakeControlBattle {
+                    let back: Vec<Tracked> = done.iter().filter_map(|&r| self.tracked(r)).collect();
+                    self.control_back_at_battle_end.extend(back);
                 }
                 st.stack.push(Value::Cards(done));
             }

@@ -14,6 +14,7 @@
       {"id": 48766543, "count": 1, "name": "Cyber-Tech Alligator"},
       {"id": 59983499, "count": 2, "name": "Dancing Elf"},
       {"id": 35565537, "count": 1, "name": "Dark Witch"},
+      {"id": 84916669, "count": 1, "name": "Doriado"},
       {"id": 75376965, "count": 1, "name": "Enchanting Mermaid"},
       {"id": 37160778, "count": 1, "name": "Fairywitch"},
       {"id": 69140098, "count": 2, "name": "Gemini Elf"},
@@ -28,6 +29,7 @@
       {"id": 83764718, "count": 1, "name": "Monster Reborn"},
       {"id": 15025844, "count": 1, "name": "Mystical Elf"},
       {"id": 82065276, "count": 1, "name": "Oscillo Hero"},
+      {"id": 27324313, "count": 1, "name": "Wattkid"},
       {"id": 38142739, "count": 2, "name": "Petit Angel"},
       {"id": 75356564, "count": 2, "name": "Petit Dragon"},
       {"id": 10071456, "count": 1, "name": "Protector of the Throne"},
@@ -42,9 +44,6 @@
       {"id": 37243151, "count": 1, "name": "Weather Control"}
     ],
     "extra": [],
-    "pending": [
-      {"id": 0, "count": 1, "name": "Dryad"},
-      {"id": 0, "count": 1, "name": "Oscillo Hero #2"}
-    ]
+    "pending": []
   }
 }

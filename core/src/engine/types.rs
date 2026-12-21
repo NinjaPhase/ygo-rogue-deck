@@ -65,8 +65,9 @@ pub enum WindowCause {
 /// open again (`Trigger::Happened`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Happening {
-    /// `player` took damage, battle or effect.
-    Damage { player: PlayerId },
+    /// `player` took damage, battle or effect; `direct`: battle damage
+    /// from a direct attack (Sebek's Blessing).
+    Damage { player: PlayerId, direct: bool },
     /// `card` went to its owner's GY, at `at`: from the field or not,
     /// destroyed by an effect of whose card (`None`: not destroyed by an
     /// effect).
@@ -257,6 +258,9 @@ pub(super) struct Picking {
     /// leave a way to finish (none more than needed) and stops with
     /// `Pass` once the Levels are made; `picked` holds the picks.
     pub(super) ritual: Option<i32>,
+    /// The monster to Tribute for an attack, not an effect's pick (Panther
+    /// Warrior): the attacker's zone and its target, attacking once picked.
+    pub(super) attack: Option<(usize, AttackTarget)>,
 }
 
 /// A card destroyed instead of its controller's Trap Cards when the chain

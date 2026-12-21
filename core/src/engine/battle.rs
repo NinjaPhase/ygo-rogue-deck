@@ -30,6 +30,48 @@ impl Duel {
             && self.players[r.player].lp >= self.attack_cost(r)
             // The cards it sends from the Deck (Gravekeeper's Servant).
             && self.players[r.player].deck.len() as i32 >= self.attack_mill(r)
+            // A monster to Tribute (Panther Warrior).
+            && self.attack_tributes(r).is_none_or(|t| !t.is_empty())
+    }
+
+    /// The turn player declares an attack with the monster in `attacker`:
+    /// one that must Tribute a monster first (Panther Warrior) asks which.
+    pub(super) fn declare_attack(&mut self, attacker: usize, target: AttackTarget, ev: &mut Vec<Event>) {
+        let tp = self.turn_player;
+        let r = CardRef::monster(tp, attacker);
+        let Some(options) = self.attack_tributes(r) else {
+            self.attack_on(attacker, target, ev);
+            return;
+        };
+        let card = self.card_at(r).unwrap_or(0);
+        let name = self.card(card).map(|c| c.name.clone()).unwrap_or_default();
+        self.picking = Some(Picking {
+            player: tp,
+            card,
+            prompt: format!("Tribute 1 monster for \"{name}\" to attack"),
+            good: true,
+            shown: false,
+            options,
+            min: 1,
+            max: 1,
+            hand_limit: false,
+            picked: Vec::new(),
+            ordered: false,
+            ritual: None,
+            attack: Some((attacker, target)),
+        });
+    }
+
+    /// The monster to Tribute for the attack was picked: it goes, then the
+    /// attack is declared.
+    pub(super) fn attack_tribute_pick(&mut self, attacker: usize, target: AttackTarget, card: CardRef, ev: &mut Vec<Event>) {
+        let owner = self.owner_of(card);
+        if let Some((moved, proper)) = self.take(card, ev) {
+            let id = moved.id;
+            self.put_in_grave(owner, moved, proper);
+            ev.push(Event::Tribute { player: card.player, card: id });
+        }
+        self.attack_on(attacker, target, ev);
     }
 
     /// What the turn player's monster in zone `z` can attack.
@@ -39,6 +81,18 @@ impl Duel {
         // attack directly.
         let targets: Vec<usize> =
             (0..MONSTER_ZONES).filter(|&oz| self.players[op].monsters[oz].is_some() && !self.not_attackable(CardRef::monster(op, oz))).collect();
+        // Ring of Magnetism: only the monsters their equips are on.
+        let magnets: Vec<usize> = self
+            .continuous()
+            .into_iter()
+            .filter(|&(_, at, ref c)| *c == Continuous::OnlyAttackedEquipped && at.player == op)
+            .filter_map(|(_, at, _)| self.equipped_monster(at))
+            .filter(|m| m.player == op && targets.contains(&m.idx))
+            .map(|m| m.idx)
+            .collect();
+        if !magnets.is_empty() {
+            return magnets.into_iter().map(AttackTarget::Monster).collect();
+        }
         let mut out = Vec::new();
         // A Toon: only the opponent's Toons if they have any, else it
         // can attack directly too.
@@ -98,6 +152,9 @@ impl Duel {
         self.attack = Some((r, target, card));
         self.mirror_wall_marks();
         self.attack_field = self.opponent_monsters();
+        if let Some(id) = self.card_at(r) {
+            self.spawn_trigger(r, id, Trigger::Declares, None);
+        }
         self.spawned.push(Todo::Window { responder: opponent(tp), cause: WindowCause::Attack { attacker: r, target } });
         self.spawned.push(Todo::DamageStart { attacker, card, target, defender });
     }
@@ -279,6 +336,13 @@ impl Duel {
                     self.spawn_trigger(a_ref, card, Trigger::AfterDamageCalc, Some(d_ref));
                     self.spawn_trigger(a_ref, card, Trigger::AfterAttacking, Some(d_ref));
                     self.spawn_trigger(d_ref, d, Trigger::AfterDamageCalc, Some(a_ref));
+                    // Their equips' `battled(equipped)` effects (Sword of
+                    // Dragon's Soul), with the other monster.
+                    for (r, other) in [(a_ref, d_ref), (d_ref, a_ref)] {
+                        for (id, at) in self.equips_of(r) {
+                            self.spawn_trigger(at, id, Trigger::EquippedBattled, Some(other));
+                        }
+                    }
                 }
             }
         }

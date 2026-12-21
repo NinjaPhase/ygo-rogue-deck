@@ -509,6 +509,38 @@ ops! {
     RollDie = 0xAB, "roll_die", [];
     /// → the result of this resolution's last `roll_die()`, or 0.
     Rolled = 0xAC, "rolled", [];
+    /// Cards on the field each get a counter, kept while they stay
+    /// (Castle of Dark Illusions' Standby Phases).
+    AddCounter = 0xAD, "add_counter", [];
+    /// Cards → how many counters they have.
+    Counters = 0xAE, "counters", [];
+    /// `continuous: [ boost(<filter>, <atk>, <def>, per = <n>) ]`: face-up
+    /// monsters the predicate at the first `Addr` holds for gain ATK and
+    /// DEF, each times the number the code at the second gives, `this`
+    /// being this card (Castle of Dark Illusions' Zombies).
+    BoostIfPer = 0xAF, "boost_if_per", [Int32, Int32, Addr, Addr];
+    /// → whether a battle is in its Damage Step, up to damage calculation
+    /// (Insect Soldiers of the Sky).
+    DamageStep = 0xB0, "damage_step", [];
+    /// Players: their Decks are shuffled (Tainted Wisdom).
+    ShuffleDeck = 0xB1, "shuffle_deck", [];
+    /// Cards from the hand go to the bottom of their owners' Decks, the
+    /// first given lowest (Yado Karu).
+    ToDeckBottom = 0xB2, "to_deck_bottom", [];
+    /// Players → the last battle damage the first took (Sebek's Blessing).
+    LastBattleDamage = 0xB3, "last_battle_damage", [];
+    /// Monsters on the field are destroyed as this Battle Phase ends, if
+    /// they are still there (Sword of Dragon's Soul).
+    DestroyAtBattleEnd = 0xB4, "destroy_at_battle_end", [];
+    /// The attack being declared is negated: no damage step (Negate
+    /// Attack).
+    NegateAttack = 0xB5, "negate_attack", [];
+    /// Monsters → the ones the user took control of, until the end of the
+    /// Battle Phase (`until = battle_phase_end`: Magical Arm Shield).
+    TakeControlBattle = 0xB6, "take_control_battle", [];
+    /// Cards in a hand go to the other player's hand, still their owners'
+    /// (Exchange).
+    ToOtherHand = 0xB7, "to_other_hand", [];
 }
 
 /// `Op::Declare`'s kinds.
@@ -543,6 +575,13 @@ pub mod rule {
     /// `send_to_graveyard(<filter>)`: monsters it holds for are sent to the
     /// GY whenever the rules are checked (Call of Darkness).
     pub const SEND_TO_GRAVE: u16 = 6;
+    /// `keep_counters_while(<condition>)`: this card's counters are
+    /// removed whenever the rules are checked and it doesn't hold
+    /// (Pumpking the King of Ghosts without "Castle of Dark Illusions").
+    pub const KEEP_COUNTERS: u16 = 7;
+    /// `direct_attack_if(<condition>)`: while it holds, this monster can
+    /// attack directly (Alligator's Sword Dragon).
+    pub const DIRECT_ATTACK_IF: u16 = 8;
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -695,6 +734,12 @@ pub mod continuous {
     /// during damage calculation (Dark Artist). The Attribute bits are
     /// `effects::ATTRIBUTES`'s.
     pub const HALVE_DEF_AGAINST: u16 = 30;
+    /// `only_attacked(equipped)` (an equip card): the opponent's monsters
+    /// can attack only the monster it equips (Ring of Magnetism).
+    pub const ONLY_ATTACKED_EQUIPPED: u16 = 31;
+    /// `attack_tribute(this)`: it declares an attack only by Tributing 1
+    /// other monster its controller controls (Panther Warrior).
+    pub const ATTACK_TRIBUTE: u16 = 32;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -785,7 +830,8 @@ pub mod event {
     pub const ATTACK_DECLARED: u16 = 9;
     /// `battled(this)`: after damage calculation, this card battled a
     /// monster, attacking or attacked (D.D. Warrior). `$event.card` is
-    /// that monster.
+    /// that monster. Kinds 1, `battled(equipped)`: the monster this card
+    /// equips did (Sword of Dragon's Soul).
     pub const BATTLED: u16 = 10;
     /// `destroyed_by_battle(this)`: this card was destroyed by battle and
     /// went to the GY (The Unhappy Maiden).
@@ -833,6 +879,14 @@ pub mod event {
     /// attacked a monster (Zone Eater, Karakuri Spider). `$event.card` is
     /// that monster.
     pub const ATTACKED_MONSTER: u16 = 23;
+    /// `position_changed(this, to = attack|defense)`: this monster changed
+    /// from the other battle position to face-up `to` (`position::*`:
+    /// Crass Clown, Dream Clown).
+    pub const POSITION_CHANGED: u16 = 24;
+    /// `direct_damage(<whose>)`: that player took battle damage from a
+    /// direct attack (Sebek's Blessing). A Quick-Play or Set card answers
+    /// it once the duel is open again.
+    pub const DIRECT_DAMAGE: u16 = 25;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.

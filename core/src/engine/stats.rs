@@ -113,6 +113,9 @@ impl Duel {
                 Continuous::Gains { atk, def, per } if at == r => Some(if k == 0 { atk } else { def } * self.script_count(p, at, per)),
                 // Any filter (Chorus of Sanctuary).
                 Continuous::BoostIf { atk, def, pred } if self.script_pred_on(at, pred, r) => Some(if k == 0 { atk } else { def }),
+                Continuous::BoostIfPer { atk, def, pred, per } if self.script_pred_on(at, pred, r) => {
+                    Some(if k == 0 { atk } else { def } * self.script_count(p, at, per))
+                }
                 // Its equip card's, counted by the equip (Germ Infection).
                 Continuous::EquippedGains { atk, def, per } if self.is_equipped_to(at, r) => {
                     Some(if k == 0 { atk } else { def } * self.script_count(p, at, per))
@@ -334,6 +337,7 @@ impl Duel {
                         Continuous::Negate { pred } if kind == crate::script::op::rule::NEGATE => out.push((r, pred)),
                         Continuous::NoActivation { pred } if kind == crate::script::op::rule::NO_ACTIVATION => out.push((r, pred)),
                         Continuous::SendToGrave { pred } if kind == crate::script::op::rule::SEND_TO_GRAVE => out.push((r, pred)),
+                        Continuous::KeepCounters { pred } if kind == crate::script::op::rule::KEEP_COUNTERS => out.push((r, pred)),
                         Continuous::NoPositionChange { pred } if kind == crate::script::op::rule::NO_POSITION_CHANGE => out.push((r, pred)),
                         _ => {}
                     }
@@ -437,6 +441,10 @@ impl Duel {
 
     pub fn attacks_directly(&self, r: CardRef) -> bool {
         self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
+            || self.own_rule(r, |c| match c {
+                Continuous::DirectAttackIf { pred } => Some(*pred),
+                _ => None,
+            })
     }
 
     /// The monster at `r` can't attack: an equip card says so (Paralyzing
@@ -477,6 +485,14 @@ impl Duel {
                 _ => None,
             })
             .sum()
+    }
+
+    /// The monsters the monster at `r` could Tribute to declare an attack,
+    /// if it must Tribute one (Panther Warrior): its controller's others.
+    pub fn attack_tributes(&self, r: CardRef) -> Option<Vec<CardRef>> {
+        self.continuous().into_iter().any(|(_, at, c)| c == Continuous::AttackTribute && at == r).then(|| {
+            (0..MONSTER_ZONES).map(|z| CardRef::monster(r.player, z)).filter(|&m| m != r && self.field_card(m).is_some()).collect()
+        })
     }
 
     /// The cards from the top of their Deck the attack of the monster at

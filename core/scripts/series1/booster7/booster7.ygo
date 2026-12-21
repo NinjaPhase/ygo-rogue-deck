@@ -1,0 +1,182 @@
+// Booster 7 (B7): 17 cards with effects or materials. Labels are the
+// cards' current text, "LP" for "Life Points". Princess of Tsurugi,
+// Thunder Dragon, Tremendous Fire, Germ Infection and Paralyzing Potion
+// are Vol.7's.
+
+// Monsters.
+
+card the_little_swordsman_of_aile {
+    effect {
+        label: "Offer 1 monster on your side of the field as a Tribute to increase this monster's ATK by 700 points until the end of the turn.";
+        cost: [ tribute(select(other, 1, $user.monster_zone), 1) ];
+        resolve: [ boost(all(face_up, this), 700, 0, until = end_of_turn) ];
+    }
+}
+
+card the_bistro_butcher {
+    effect {
+        label: "When this card inflicts Battle Damage to your opponent, your opponent draws 2 cards.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ draw($opp, 2) ];
+    }
+}
+
+// The FLIP gain is 200 for each counter: one as it flips, one more in
+// each of its controller's next 4 Standby Phases.
+card castle_of_dark_illusions {
+    effect {
+        label: "FLIP: All Zombie-Type monsters gain 200 ATK and DEF. During each of your next 4 Standby Phases, each of those Zombie-Type monsters gains 200 more ATK and DEF. These effects last as long as this card is face-up on the field.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ add_counter(this) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), counters(this) >= 1, counters(this) <= 4 ];
+        resolve: [ add_counter(this) ];
+    }
+    effect {
+        label: same;
+        continuous: [ boost(race == ZOMBIE, 200, 200, per = counters(this)) ];
+    }
+}
+
+// Its counters are the Standby Phases it gained 100 in; they go with the
+// Castle.
+card pumpking_the_king_of_ghosts {
+    lists: { castle_of_dark_illusions: mention };
+
+    effect {
+        label: "Gains 100 ATK/DEF while \"Castle of Dark Illusions\" is on the field. Also, during your Standby Phase, if \"Castle of Dark Illusions\" is on the field: This card gains 100 ATK/DEF. This effect activates once per turn, for four of your Standby Phases (counting this as the first). \"Castle of Dark Illusions\" must be on the field to activate and to resolve this effect. If \"Castle of Dark Illusions\" is not on the field, this ATK/DEF gain disappears and this effect resets.";
+        continuous: [
+            boost(this, 100, 100, per = count(face_up & name == castle_of_dark_illusions, ($user | $opp).monster_zone) > 0),
+            boost(this, 100, 100, per = counters(this)),
+            keep_counters_while(count(face_up & name == castle_of_dark_illusions, ($user | $opp).monster_zone) > 0)
+        ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), counters(this) < 4, count(face_up & name == castle_of_dark_illusions, ($user | $opp).monster_zone) > 0 ];
+        resolve: [ if(count(face_up & name == castle_of_dark_illusions, ($user | $opp).monster_zone) > 0, [ add_counter(this) ]) ];
+    }
+}
+
+card crass_clown {
+    effect {
+        label: "When this card is changed from Defense Position to Attack Position, return 1 monster on your opponent's side of the field to its owner's hand.";
+        condition: [ when(position_changed(this, to = attack)), count(monster, $opp.monster_zone) > 0 ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            return_to_hand($target.1)
+        ];
+    }
+}
+
+card dream_clown {
+    effect {
+        label: "When this card is changed from Attack Position to face-up Defense Position, destroy 1 monster on your opponent's side of the field.";
+        condition: [ when(position_changed(this, to = defense)), count(monster, $opp.monster_zone) > 0 ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+card tainted_wisdom {
+    effect {
+        label: "When this card is changed from Attack Position to face-up Defense Position, shuffle your Deck.";
+        condition: [ when(position_changed(this, to = defense)) ];
+        resolve: [ shuffle_deck($user) ];
+    }
+}
+
+card jirai_gumo {
+    effect {
+        label: "When this card declares an attack, toss a coin and call it. If you call it wrong, you lose half your Life Points.";
+        condition: [ when(attack_declared(this)) ];
+        resolve: [ if(!call_coin(), [ lose_lp($user, lp($user) / 2) ]) ];
+    }
+}
+
+card insect_soldiers_of_the_sky {
+    effect {
+        label: "When this card attacks a WIND monster, this card gains 1000 ATK during the Damage Step only.";
+        continuous: [
+            boost(this, 1000, 0, per = damage_step() & count(attacking, this) > 0
+                & count(being_attacked & face_up & attribute == WIND, $opp.monster_zone) > 0)
+        ];
+    }
+}
+
+card yado_karu {
+    effect {
+        label: "When this card is changed from Attack Position to Defense Position, you can place any number of cards from your hand at the bottom of your Deck in any order you desire.";
+        condition: [ when(position_changed(this, to = defense)), count(card, $user.hand) > 0 ];
+        optional: true;
+        prompt: "Place cards from your hand at the bottom of your Deck?";
+        resolve: [ to_deck_bottom(select(card, 10, $user.hand, up_to = true)) ];
+    }
+}
+
+// Spells.
+
+card share_the_pain {
+    effect {
+        label: "Tribute 1 monster; make your opponent Tribute 1 monster (for no effect).";
+        cost: [ tribute(select(monster, 1, $user.monster_zone), 1) ];
+        resolve: [ tribute(select(monster, 1, $opp.monster_zone, by = $opp)) ];
+    }
+}
+
+card heavy_storm {
+    effect {
+        label: "Destroy all Spell and Trap Cards on the field.";
+        resolve: [ destroy(all((spell | trap) & !this_card, ($user | $opp).field)) ];
+    }
+}
+
+card ring_of_magnetism {
+    effect {
+        label: "You can only equip this card to a monster on your side of the field. Decrease the ATK and DEF of a monster equipped with this card by 500 points. In addition, all the monsters on your opponent's side of the field can only attack the monster equipped with this card, if they attack.";
+        resolve: [
+            target(face_up, 1, $user.monster_zone, 1),
+            equip($target.1, -500, -500)
+        ];
+        continuous: [ only_attacked(equipped) ];
+    }
+}
+
+// Its counters are its controller's Standby Phases.
+card stim_pack {
+    effect {
+        label: "The equipped monster gains 700 ATK. During each of your Standby Phases, the equipped monster loses 200 ATK.";
+        resolve: [ equip_spell(700, 0) ];
+        continuous: [ boost(equipped, -200, 0, per = counters(this)) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), count(equipped_to(this)) > 0 ];
+        resolve: [ add_counter(this) ];
+    }
+}
+
+// Traps.
+
+card gryphon_wing {
+    lists: { harpies_feather_duster: mention };
+
+    effect {
+        label: "When your opponent activates \"Harpie's Feather Duster\": Negate its effect, and if you do, destroy all Spell and Trap Cards your opponent controls.";
+        condition: [ when(activated($opp)), $event.card.name == harpies_feather_duster ];
+        resolve: [
+            negate_effect($event.card, 1),
+            count(card, $out.1) > 0,
+            destroy(all(spell | trap, $opp.field))
+        ];
+    }
+}
+
+// Fusion Monsters.
+
+card bickuribox { materials: [crass_clown, dream_clown]; }
+card skull_knight { materials: [tainted_wisdom, ancient_brain]; }

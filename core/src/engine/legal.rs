@@ -421,7 +421,8 @@ impl Duel {
         let by = players_for(eff.event_by, p);
         self.happenings(from, to).iter().find_map(|h| {
             let card = match (*h, eff.event) {
-                (Happening::Damage { player }, event::TOOK_DAMAGE) if whose.contains(&player) => None,
+                (Happening::Damage { player, .. }, event::TOOK_DAMAGE) if whose.contains(&player) => None,
+                (Happening::Damage { player, direct: true }, event::DIRECT_DAMAGE) if whose.contains(&player) => None,
                 (Happening::ToGrave { at, card, from_field, .. }, event::TO_GRAVEYARD)
                     if whose.contains(&at.player) && (from_field || !eff.from_field) && self.card_at(at) == Some(card) =>
                 {
@@ -472,6 +473,10 @@ impl Duel {
             // speed: quick;`: Ultimate Offering), not its activation.
             (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::Quick) if e.field_effect => !face_down,
             (CardKind::Spell, Location::SpellTrap, Trigger::Quick) => face_down && (set_before || p == self.turn_player),
+            // A Quick-Play Spell answering what just happened (Sebek's
+            // Blessing): from the hand in your turn, or Set.
+            (CardKind::Spell, Location::Hand, Trigger::Happened) => p == self.turn_player,
+            (CardKind::Spell, Location::SpellTrap, Trigger::Happened) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.
             (
                 CardKind::Trap,
@@ -495,6 +500,9 @@ impl Duel {
             // Its summon procedure (Larvae Moth), as a Normal Summon would be.
             (CardKind::Monster, Location::Hand, Trigger::Procedure) => own_main && p == self.turn_player,
             (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down && !e.from_hand,
+            // Answering a Spell's activation, face-down too (Big Shield
+            // Gardna: its conditions say which).
+            (CardKind::Monster, Location::Monster, Trigger::CardActivated) => !e.from_hand,
             // A Quick Effect from the hand (Kuriboh).
             (CardKind::Monster, Location::Hand, Trigger::Quick) => e.from_hand,
             _ => false,

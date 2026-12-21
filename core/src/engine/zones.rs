@@ -138,7 +138,11 @@ impl Duel {
             return;
         }
         self.change_lp(p, -n, battle, ev);
-        self.happenings.push(Happening::Damage { player: p });
+        let direct = battle && self.attacking().is_some_and(|(_, t)| t == AttackTarget::Direct);
+        if battle {
+            self.last_battle_damage[p] = n;
+        }
+        self.happenings.push(Happening::Damage { player: p, direct });
     }
 
     /// A card taken off the field went somewhere other than the GY (the

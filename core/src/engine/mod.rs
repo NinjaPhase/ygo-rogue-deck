@@ -80,6 +80,14 @@ pub struct Duel {
     attack: Option<(CardRef, AttackTarget, Tracked)>,
     /// Damage calculation is underway.
     in_damage_calc: bool,
+    /// The last battle damage each player took (Sebek's Blessing).
+    last_battle_damage: [i32; 2],
+    /// Monsters destroyed as the Battle Phase ends (Sword of Dragon's
+    /// Soul).
+    doomed_at_battle_end: Vec<Tracked>,
+    /// Monsters whose control goes back as the Battle Phase ends (Magical
+    /// Arm Shield).
+    control_back_at_battle_end: Vec<Tracked>,
     /// The chain stopped resolving at its last link until this player
     /// picks a card.
     picking: Option<Picking>,
@@ -243,6 +251,9 @@ impl Duel {
             steps: Vec::new(),
             attack: None,
             in_damage_calc: false,
+            last_battle_damage: [0; 2],
+            doomed_at_battle_end: Vec::new(),
+            control_back_at_battle_end: Vec::new(),
             picking: None,
             vm_suspended: None,
             choosing_position: None,

@@ -1,6 +1,8 @@
 //! Duel Monsters 5: Expert 1 promos (G5) as YGOScript:
 //! `core/scripts/series2/g5/g5.ygo`. Beyond Thousand Eyes Bible:
-//! `roll_die()` and `rolled()` (Skull Dice, Graceful Dice).
+//! `roll_die()` and `rolled()` (Skull Dice, Graceful Dice), a monster's
+//! Quick Effect while face-down (Big Shield Gardna) and `to_other_hand`
+//! (Exchange); Dark Sage is Time Wizard's.
 
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
@@ -11,6 +13,16 @@ const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 const GRACEFUL_DICE: CardId = 74137509;
 const SKULL_DICE: CardId = 126218;
 
+const DARK_SAGE: CardId = 92377303;
+const BIG_SHIELD_GARDNA: CardId = 65240384; // 100 ATK, 2600 DEF
+const EXCHANGE: CardId = 5556668;
+
+const TIME_WIZARD: CardId = 71625222;
+const DARK_MAGICIAN: CardId = 46986414;
+const DARK_MAGICIAN_LOB: CardId = 36996508;
+const CHANGE_OF_HEART: CardId = 4031928;
+const POT_OF_GREED: CardId = 55144522;
+const MYSTICAL_ELF: CardId = 15025844;
 const SILVER_FANG: CardId = 90357090; // 1200 ATK, 800 DEF
 const BLUE_EYES: CardId = 89631139; // 3000 ATK, 2500 DEF
 const CELTIC_GUARDIAN: CardId = 91152256; // 1400 ATK, 1200 DEF
@@ -218,4 +230,146 @@ fn no_roll_when_the_monsters_are_gone_on_resolution() {
         events.extend(d.apply(Action::Pass).unwrap());
     }
     assert!(rolls(&events).is_empty(), "{events:?}");
+}
+
+/// Pass every window, use every trigger with its first targets, answer
+/// yes, take the first pick, face-up Attack; stop at anything else.
+fn run(d: &mut Duel) -> Vec<Event> {
+    let mut events = Vec::new();
+    for _ in 0..200 {
+        let a = match d.prompt().kind {
+            PromptKind::Window { .. } => Action::Pass,
+            PromptKind::Ask { .. } => Action::Answer { yes: true },
+            PromptKind::ChoosePosition { .. } => Action::ChoosePosition { defense: false },
+            PromptKind::Pick { .. } => d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap_or(Action::Pass),
+            PromptKind::ChooseTargets { source } => {
+                Action::Activate { source, targets: options_at(d, source).into_iter().next().unwrap_or_default() }
+            }
+            _ => return events,
+        };
+        events.extend(d.apply(a).unwrap());
+    }
+    panic!("the duel never settled");
+}
+
+fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
+    d.players[p].monsters[z].as_ref().map(|m| m.card)
+}
+
+/// Time Wizard and Dark Magician (`magician`: either art) on player 0's
+/// side, Dark Sage and Pot of Greed at the bottom of their Deck, Blue-Eyes
+/// on the other side; Time Wizard used and Heads called. Whether the call
+/// was right.
+fn time_wizard_with(magician: CardId, seed: u64) -> (Duel, bool) {
+    let cfg = DuelConfig { seed, ..DuelConfig::default() };
+    let mut deck = vec![DARK_SAGE, POT_OF_GREED];
+    deck.extend(vec![SILVER_FANG; 38]);
+    let (mut d, _) = Duel::new(db(), [deck, vec![SILVER_FANG; 40]], cfg).unwrap();
+    d.players[1].hand.clear();
+    while d.phase != Phase::Main1 {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    place(&mut d, 0, 0, TIME_WIZARD, Position::FaceUpAttack);
+    place(&mut d, 0, 1, magician, Position::FaceUpAttack);
+    place(&mut d, 1, 0, BLUE_EYES, Position::FaceUpAttack);
+    d.apply(Action::Activate { source: CardRef::monster(0, 0), targets: vec![] }).unwrap();
+    while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    let events = d.apply(Action::CallCoin { heads: true }).unwrap();
+    let heads = events.iter().find_map(|e| match e {
+        Event::CoinToss { results, .. } => results.first().copied(),
+        _ => None,
+    });
+    (d, heads.expect("the coin was tossed"))
+}
+
+#[test]
+fn dark_sage_comes_from_dark_magician_after_a_right_call() {
+    // Either art of Dark Magician: one card by name.
+    for magician in [DARK_MAGICIAN, DARK_MAGICIAN_LOB] {
+        let (mut d, _) = (0..16).map(|seed| time_wizard_with(magician, seed)).find(|(_, right)| *right).expect("a right call");
+        assert!(matches!(d.prompt().kind, PromptKind::Ask { .. }), "{magician}: {:?}", d.prompt());
+        run(&mut d);
+        assert_eq!(monster(&d, 1, 0), None, "their monsters went first");
+        assert!(d.players[0].graveyard.contains(&magician));
+        let at = (0..5).find(|&z| monster(&d, 0, z) == Some(DARK_SAGE)).expect("Dark Sage summoned");
+        assert_eq!(d.atk(CardRef::monster(0, at)), 2800);
+        assert!(d.players[0].hand.contains(&POT_OF_GREED), "and it fetched a Spell");
+    }
+}
+
+#[test]
+fn no_dark_sage_after_a_wrong_call() {
+    let (mut d, _) = (0..16).map(|seed| time_wizard_with(DARK_MAGICIAN, seed)).find(|(_, right)| !*right).expect("a wrong call");
+    run(&mut d);
+    assert!(!(0..5).any(|z| monster(&d, 0, z) == Some(DARK_SAGE)));
+}
+
+#[test]
+fn dark_sage_cant_be_normal_summoned() {
+    let mut d = duel(&[DARK_SAGE], 1);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceUpAttack);
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { .. } | Action::SetMonster { .. })));
+}
+
+#[test]
+fn big_shield_gardna_flips_to_negate_a_spell_targeting_it() {
+    let mut d = duel(&[CHANGE_OF_HEART], 1);
+    place(&mut d, 1, 0, BIG_SHIELD_GARDNA, Position::FaceDownDefense);
+    let heart = hand_ref(&d, 0, CHANGE_OF_HEART);
+    d.apply(Action::Activate { source: heart, targets: vec![CardRef::monster(1, 0)] }).unwrap();
+    assert_eq!(d.prompt().player, 1);
+    let gardna = CardRef::monster(1, 0);
+    assert_eq!(options_at(&d, gardna), vec![Vec::<CardRef>::new()]);
+    d.apply(Action::Activate { source: gardna, targets: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(monster(&d, 1, 0), Some(BIG_SHIELD_GARDNA), "still theirs");
+    assert_eq!(d.players[1].monsters[0].as_ref().unwrap().position, Position::FaceUpDefense);
+    assert!(d.players[0].graveyard.contains(&CHANGE_OF_HEART));
+}
+
+#[test]
+fn big_shield_gardna_goes_to_attack_position_after_being_attacked() {
+    let mut d = duel(&[], 1);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 1, 0, BIG_SHIELD_GARDNA, Position::FaceUpDefense);
+    d.turn = 3;
+    while d.phase != Phase::Battle {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    run(&mut d);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[0].lp, 8000 - 1400);
+    assert_eq!(d.players[1].monsters[0].as_ref().unwrap().position, Position::FaceUpAttack);
+}
+
+#[test]
+fn exchange_swaps_a_card_from_each_hand() {
+    let mut d = duel(&[EXCHANGE, SILVER_FANG], 1);
+    let exchange = hand_ref(&d, 0, EXCHANGE);
+    assert!(options_at(&d, exchange).is_empty(), "their hand is empty");
+    d.players[1].hand = vec![BLUE_EYES, MYSTICAL_ELF].into();
+    let mut events = d.apply(Action::Activate { source: exchange, targets: vec![] }).unwrap();
+    events.extend(run(&mut d));
+    for (player, card) in [(0, SILVER_FANG), (1, BLUE_EYES), (1, MYSTICAL_ELF)] {
+        assert!(events.contains(&Event::Revealed { player, card }), "{events:?}");
+    }
+    assert_eq!(d.players[0].hand.to_vec(), vec![BLUE_EYES]);
+    let mut theirs = d.players[1].hand.to_vec();
+    theirs.sort_unstable();
+    assert_eq!(theirs, {
+        let mut v = vec![MYSTICAL_ELF, SILVER_FANG];
+        v.sort_unstable();
+        v
+    });
+}
+
+#[test]
+fn exchange_needs_another_card_in_your_hand() {
+    let mut d = duel(&[EXCHANGE], 1);
+    d.players[1].hand = vec![BLUE_EYES].into();
+    assert!(options_at(&d, hand_ref(&d, 0, EXCHANGE)).is_empty());
 }

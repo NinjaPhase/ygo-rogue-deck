@@ -57,6 +57,7 @@ pub fn card_ident(name: &str) -> String {
 pub struct Idents {
     by_ident: HashMap<String, Vec<CardId>>,
     by_code: HashMap<CardId, String>,
+    names: HashMap<CardId, String>,
 }
 
 impl Idents {
@@ -75,6 +76,7 @@ impl Idents {
         ids.push(id);
         ids.sort_unstable();
         self.by_code.insert(id, ident);
+        self.names.insert(id, name.to_string());
     }
 
     /// The card `ident` names; an error says why not.
@@ -83,6 +85,16 @@ impl Idents {
             Some([id]) => Ok(*id),
             Some(ids) if !ids.is_empty() => Err(format!("`{ident}` names {} cards: {ids:?}", ids.len())),
             _ => Err(format!("no card is called `{ident}`")),
+        }
+    }
+
+    /// The card a name in an effect or `lists:` stands for: alternate arts
+    /// (ids with one name) are one card there, the lowest id ("Dark
+    /// Magician"), as `name ==` compares names.
+    pub fn name_code(&self, ident: &str) -> Result<CardId, String> {
+        match self.by_ident.get(ident).map(Vec::as_slice) {
+            Some([first, rest @ ..]) if rest.iter().all(|r| self.names.get(r) == self.names.get(first)) => Ok(*first),
+            _ => self.code(ident),
         }
     }
 
@@ -204,6 +216,10 @@ mod tests {
         assert_eq!(ids.code("toon_world"), Ok(3));
         assert!(ids.code("dark_magician").unwrap_err().contains("[1, 2]"));
         assert!(ids.code("toon_wrold").is_err());
+        // In an effect, alternate arts are one card.
+        assert_eq!(ids.name_code("dark_magician"), Ok(1));
+        ids.add(4, "Dark-Magician");
+        assert!(ids.name_code("dark_magician").is_err());
     }
 
     /// A reprint (Polymerization in Starter Box and Vol.6) is scripted once:

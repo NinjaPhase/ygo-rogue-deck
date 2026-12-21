@@ -6,13 +6,25 @@
 
 // Coin tosses, once per turn (each copy).
 
+// Called right, it can go on to summon "Dark Sage" (G5), Tributing "Dark
+// Magician": "immediately after applying the effect".
 card time_wizard {
+    lists: { dark_sage: special_summon, dark_magician: mention };
+
     effect {
         label: "Once per turn: You can toss a coin and call it. If you call it right, destroy all monsters your opponent controls. If you call it wrong, destroy as many monsters you control as possible, and if you do, take damage equal to half the total ATK those destroyed monsters had while face-up on the field.";
         limit: once_per_turn;
         resolve: [
             if(call_coin(),
-                [ destroy(all(monster, $opp.monster_zone)) ],
+                [
+                    destroy(all(monster, $opp.monster_zone)),
+                    if(count(name == dark_magician, $user.monster_zone) > 0 & count(name == dark_sage, $user.hand | $user.deck) > 0, [
+                        if(ask("Tribute \"Dark Magician\" to Special Summon \"Dark Sage\" from your hand or Deck?"), [
+                            tribute(select(name == dark_magician, 1, $user.monster_zone)),
+                            special_summon(select(name == dark_sage, 1, $user.hand | $user.deck, select = true))
+                        ])
+                    ])
+                ],
                 [
                     destroy(all(monster, $user.monster_zone), 1),
                     count(card, $out.1) > 0,

@@ -189,6 +189,18 @@ pub enum Trigger {
     /// An Equip Card was equipped to this monster (Gearfried the Iron
     /// Knight). The trigger's card is the Equip Card.
     Equipped,
+    /// This monster's battle position changed from Defense to face-up
+    /// Attack (Crass Clown).
+    ChangedToAttack,
+    /// This monster's battle position changed from Attack to face-up
+    /// Defense (Dream Clown, Yado Karu).
+    ChangedToDefense,
+    /// This monster declared an attack (Jirai Gumo).
+    Declares,
+    /// After damage calculation, the monster this card equips battled a
+    /// monster (Sword of Dragon's Soul). The trigger's card is that
+    /// monster.
+    EquippedBattled,
 }
 
 /// A player, from the effect's user's side.
@@ -236,9 +248,15 @@ pub enum Continuous {
     /// `cannot_attack(equipped)` (an equip card): the monster it equips
     /// can't attack (Paralyzing Potion).
     EquippedCannotAttack,
+    /// `only_attacked(equipped)` (an equip card): the opponent's monsters
+    /// can attack only the monster it equips (Ring of Magnetism).
+    OnlyAttackedEquipped,
     /// `attack_cost(this, lp)`: this monster's controller pays `lp` LP to
     /// declare its attack, and it can't attack without them (Dark Elf).
     AttackCost { lp: i32 },
+    /// `attack_tribute(this)`: this monster can't declare an attack unless
+    /// its controller Tributes 1 other monster (Panther Warrior).
+    AttackTribute,
     /// `cannot_attack(<filter>[, <who>])`: those players' monsters the
     /// predicate (code at `pred` in the card's script) holds for can't
     /// declare an attack (Gravity Bind, Insect Barrier).
@@ -246,6 +264,16 @@ pub enum Continuous {
     /// `boost(<filter>, atk, def)` with any filter: face-up monsters on the
     /// field it holds for (Chorus of Sanctuary).
     BoostIf { atk: i32, def: i32, pred: u16 },
+    /// `boost(<filter>, atk, def, per = <n>)`: as `BoostIf`, each times
+    /// the number the code at `per` gives as it is now (Castle of Dark
+    /// Illusions: by its counters).
+    BoostIfPer { atk: i32, def: i32, pred: u16, per: u16 },
+    /// `keep_counters_while(<condition>)`: this card's counters go
+    /// whenever the rules are checked and it doesn't hold (Pumpking).
+    KeepCounters { pred: u16 },
+    /// `direct_attack_if(<condition>)`: while it holds, this monster can
+    /// attack directly (Alligator's Sword Dragon).
+    DirectAttackIf { pred: u16 },
     /// `attack_cost(<who>, lp)`: those players pay `lp` to declare an
     /// attack with any monster (Toll).
     AttackCostAll { who: Controller, lp: i32 },

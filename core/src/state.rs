@@ -194,6 +194,10 @@ pub struct FieldCard {
     /// The Immortal of Thunder's FLIP effect resolved).
     #[serde(default)]
     pub marked: bool,
+    /// Counters put on it while it stays on the field face-up
+    /// (`add_counter(this)`: Castle of Dark Illusions' Standby Phases).
+    #[serde(default)]
+    pub counters: u32,
     /// ATK and DEF it gains till the end of that turn (`boost(cards, atk,
     /// def, until = end_of_turn)`: Rush Recklessly).
     #[serde(default)]
@@ -289,6 +293,7 @@ impl FieldCard {
             swapped_turn: None,
             standbys: 0,
             marked: false,
+            counters: 0,
             turn_boost: None,
             turn_scaled: None,
             halved_until: None,
@@ -309,6 +314,7 @@ impl FieldCard {
     /// Turned face-down: a new card to whatever pointed at it.
     pub fn renew(&mut self) {
         self.life += 1;
+        self.counters = 0;
     }
 }
 

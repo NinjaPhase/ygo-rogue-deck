@@ -88,6 +88,9 @@ pub struct EffectScript {
     /// `boost(<filter>, atk, def)` with any filter: ATK, DEF, and the
     /// predicate's address.
     pub boost_ifs: Vec<(i32, i32, u16)>,
+    /// `boost(<filter>, atk, def, per = <n>)`: ATK, DEF, the predicate's
+    /// address and the count's.
+    pub boost_if_pers: Vec<(i32, i32, u16, u16)>,
     /// `negate(<filter>)`, `cannot_activate(<filter>)`: the rule
     /// (`op::rule::*`) and the predicate's address.
     pub rules: Vec<(u16, u16)>,
@@ -208,6 +211,13 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
                 };
                 e.boost_ifs.push((n(0), n(1), a(2)))
             }
+            (Op::BoostIfPer, Some(e)) => {
+                let n = |k: usize| match i.args[k] {
+                    Arg::Int(n) => n as i32,
+                    _ => 0,
+                };
+                e.boost_if_pers.push((n(0), n(1), a(2), a(3)))
+            }
             (Op::Ritual, Some(e)) => e.ritual = Some(i.args[0].int() as u32),
             (Op::Activation, Some(e)) => e.activation = Some(a(0)),
             (Op::Resolution, Some(e)) => {
@@ -281,6 +291,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             }
             Some([ev, _, _]) if ev == event::FLIPPED => Trigger::Flip,
             Some([ev, _, _]) if ev == event::ATTACKED => Trigger::Attacked,
+            Some([ev, _, 1]) if ev == event::BATTLED => Trigger::EquippedBattled,
             Some([ev, _, _]) if ev == event::BATTLED => Trigger::AfterDamageCalc,
             Some([ev, _, _]) if ev == event::ATTACKED_MONSTER => Trigger::AfterAttacking,
             Some([ev, _, _]) if ev == event::DESTROYED_BY_BATTLE => Trigger::DestroyedByBattle,
@@ -288,6 +299,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, w, 1]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::AnyBattleDamage,
             Some([ev, w, _]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::BattleDamage,
             Some([ev, w, _]) if ev == event::ATTACK_DECLARED && w == who::OPP => Trigger::OpponentAttack,
+            Some([ev, 0, _]) if ev == event::ATTACK_DECLARED => Trigger::Declares,
+            Some([ev, _, to]) if ev == event::POSITION_CHANGED && to == super::op::position::ATTACK => Trigger::ChangedToAttack,
+            Some([ev, _, _]) if ev == event::POSITION_CHANGED => Trigger::ChangedToDefense,
             Some([ev, w, _]) if ev == event::ACTIVATED && w == who::OPP => Trigger::OpponentActivates,
             Some([ev, w, _]) if ev == event::WOULD_BE_SUMMONED => {
                 d.whose = controller(w);
@@ -311,7 +325,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
             // A Set Trap's activation on a draw (Appropriate).
-            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD].contains(&ev)
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD].contains(&ev)
                 || ev == event::EQUIPPED && w != 0
                 || ev == event::DREW && card.kind == CardKind::Trap && i == 0 =>
             {
@@ -358,6 +372,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                     || e.win.is_some()
                     || !e.attack_bans.is_empty()
                     || !e.boost_ifs.is_empty()
+                    || !e.boost_if_pers.is_empty()
                     || !e.rules.is_empty())
                 && e.activation.is_none()
                 && script_is_empty(script, e.resolution) =>
@@ -395,6 +410,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 },
                 continuous::DIRECT_ATTACK => Continuous::DirectAttack,
                 continuous::CANNOT_ATTACK_EQUIPPED => Continuous::EquippedCannotAttack,
+                continuous::ONLY_ATTACKED_EQUIPPED => Continuous::OnlyAttackedEquipped,
+                continuous::ATTACK_TRIBUTE => Continuous::AttackTribute,
                 continuous::ATTACK_COST => Continuous::AttackCost { lp: x },
                 continuous::PIERCING => Continuous::Piercing,
                 continuous::ATTACK_COST_ALL => Continuous::AttackCostAll { who: controller(w), lp: x },
@@ -441,6 +458,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         for &(atk, def, pred) in &e.boost_ifs {
             d.continuous.push(Continuous::BoostIf { atk, def, pred });
         }
+        for &(atk, def, pred, per) in &e.boost_if_pers {
+            d.continuous.push(Continuous::BoostIfPer { atk, def, pred, per });
+        }
         for &(kind, pred) in &e.rules {
             d.continuous.push(match kind {
                 super::op::rule::NEGATE => Continuous::Negate { pred },
@@ -448,6 +468,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 super::op::rule::SPELL_IMMUNE => Continuous::SpellImmune { pred },
                 super::op::rule::NOT_ATTACKED => Continuous::NotAttacked { pred },
                 super::op::rule::SEND_TO_GRAVE => Continuous::SendToGrave { pred },
+                super::op::rule::KEEP_COUNTERS => Continuous::KeepCounters { pred },
+                super::op::rule::DIRECT_ATTACK_IF => Continuous::DirectAttackIf { pred },
                 _ => Continuous::NoPositionChange { pred },
             });
         }

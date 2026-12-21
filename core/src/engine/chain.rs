@@ -249,6 +249,17 @@ impl Duel {
         }));
     }
 
+    /// A monster's battle position changed from `from` (Crass Clown's
+    /// Defense to Attack, Dream Clown's Attack to face-up Defense).
+    pub(super) fn position_triggers(&mut self, r: CardRef, from: Position, to: Position) {
+        let Some(card) = self.card_at(r) else { return };
+        if !from.is_attack() && to == Position::FaceUpAttack {
+            self.spawn_trigger(r, card, Trigger::ChangedToAttack, None);
+        } else if from.is_attack() && to == Position::FaceUpDefense {
+            self.spawn_trigger(r, card, Trigger::ChangedToDefense, None);
+        }
+    }
+
     /// What was caused while resolving goes before what was waiting.
     pub(super) fn flush_spawned(&mut self) {
         for t in self.spawned.drain(..).rev() {

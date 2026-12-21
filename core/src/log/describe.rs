@@ -171,7 +171,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
                         .happenings(from, to)
                         .iter()
                         .map(|h| match *h {
-                            Happening::Damage { player } => format!("p{player} took damage"),
+                            Happening::Damage { player, .. } => format!("p{player} took damage"),
                             Happening::ToGrave { card, destroyed_by: Some(b), .. } => format!("{} destroyed by p{b}", name(duel, card)),
                             Happening::ToGrave { card, .. } => format!("{} to the GY", name(duel, card)),
                             Happening::Set { at, .. } => format!("Set {}", describe_ref(duel, at)),

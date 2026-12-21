@@ -55,6 +55,11 @@ ALIASES = {
     "redeyesbdragon": "Red-Eyes Black Dragon",
     "airmarmotofnefariousness": "Archfiend Marmot of Nefariousness",
     "magicarmshield": "Magical Arm Shield",
+    "bellofdestruction": "Ring of Destruction",
+    "kaminarikozou": "Thunder Kid",
+    "wickedmirror": "Archfiend Mirror",
+    "dryad": "Doriado",
+    "oscillohero2": "Wattkid",
 }
 
 

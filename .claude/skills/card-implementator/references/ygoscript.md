@@ -21,8 +21,9 @@ Read `references/card-interpretations.md` before scripting: this file says what 
 language can say, that one says what a card's text means.
 
 **Scripted so far:** all of Series 1 (OCG Vol.1 to Vol.7, Starter Box,
-Premium Pack 1 and 2), Booster 1, 2, 3, 4 (but White Hole), 5 and 6 (the cards the data import once left out of B2, B3 and B4 included), G4 (the Duel Monsters 4 Yugi Deck
-promos), and all 160 effect cards of
+Premium Pack 1 and 2), Booster 1, 2, 3, 4 (but White Hole), 5, 6 and 7 (the cards the data import once left out of B2, B3 and B4 included), the promos
+VB1, G3, G4 (the Duel Monsters 4 Yugi Deck), G4J (its Jonouchi Deck) and
+G5, and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
 Bible).
 The sources in `core/scripts/` are the best examples: search them for a
@@ -206,7 +207,9 @@ A filter is a test on one card, written with tests, properties and
 `==`, `!=`, `<`, `<=`, `>`, `>=`.
 
 - `name == harpie_lady` compares with a card name (`==` and `!=` only).
-  `name == $target.1.name` compares with another card's.
+  `name == $target.1.name` compares with another card's. Alternate arts
+  (Dark Magician's two ids) are one card here and in `summoned_by` and
+  `lists:`; `card dark_magician { }` itself is refused, as it names two.
 - `race == FIEND`, `attribute == LIGHT`. Types: `AQUA`, `BEAST`,
   `BEAST_WARRIOR`, `DINOSAUR`, `DRAGON`, `FAIRY`, `FIEND`, `FISH`,
   `INSECT`, `MACHINE`, `PLANT`, `PYRO`, `REPTILE`, `ROCK`,
@@ -298,11 +301,15 @@ the event opens. `$event.card` is the card the event happened to.
 | `flipped(this)` | "FLIP:" |
 | `attacked(this)` | A monster attacked this card; after damage calculation, from the field or GY; `$event.card` the attacker |
 | `battled(this)` | It battled; after damage calculation, before destruction; `$event.card` the other monster |
+| `battled(equipped)` | The monster this card equips battled; the same timing (Sword of Dragon's Soul) |
 | `attacked_monster(this)` | This card attacked a monster (not directly; not when it was attacked); after damage calculation, before destruction; `$event.card` the monster it attacked (Zone Eater, Karakuri Spider) |
 | `destroyed_by_battle(this)` | It was destroyed by battle (in the GY) |
 | `battle_damage(this, $opp)` | It inflicted battle damage |
 | `battle_damage($user.monster_zone, $opp)` | Any of your monsters did (a face-up card: Robbin' Goblin) |
 | `attack_declared($opp)` | The opponent declared an attack; `$event.card` the attacker (Mirror Force) |
+| `attack_declared(this)` | This card declared an attack; a trigger before the attack's window (Jirai Gumo) |
+| `position_changed(this, to = attack \| defense)` | It changed from Defense to Attack Position, or from Attack to face-up Defense Position, by its controller or an effect; not by a Flip Summon (Crass Clown, Dream Clown, rule `position-change-triggers`) |
+| `direct_damage(who)` | A direct attack dealt `who` battle damage; answered once the battle is over (Sebek's Blessing: `last_battle_damage(who)`) |
 | `activated($opp)` | The opponent's chain link was just activated (Anti Raigeki) |
 | `card_activated(who)` | A Spell/Trap Card was activated (Solemn Judgment) |
 | `sent_to_graveyard(this)` | This card went to the GY from anywhere |
@@ -351,6 +358,9 @@ only in that Standby Phase (Curse of Fiend).
 | `marked(card)` | `mark(card)` was done since it was last placed on the field |
 | `this.being_attacked` | This card is the attack's target |
 | `call_coin()`, `toss_coins(n) >= 2` | Coins, as values |
+| `damage_step()` | An attack is in its Damage Step, up to and through damage calculation (Insect Soldiers of the Sky) |
+| `counters(cards)` | The counters on them (`add_counter`; Castle of Dark Illusions) |
+| `last_battle_damage(player)` | The battle damage they took last (Sebek's Blessing) |
 
 Conditions are checked as the effect activates (an "If ...:" is not
 checked again on resolution: rule
@@ -379,6 +389,9 @@ most take an optional last `out` slot that keeps what they took.
 | `add_to_hand(cards)` | From a GY or Deck |
 | `to_deck(cards[, out])` | Into the owners' Decks, shuffled. `to = $opp`: into the opponent's Deck (Parasite Paracide) |
 | `to_deck_top(cards)` | On top of the owner's Deck (a Fusion Monster to the Extra Deck) |
+| `to_deck_bottom(cards)` | From the hand to the bottom of the owner's Deck, in the order picked, the first lowest (Yado Karu: `to_deck_bottom(select(card, 10, $user.hand, up_to = true))`) |
+| `shuffle_deck(players)` | Tainted Wisdom |
+| `to_other_hand(cards)` | Hand cards to the other player's hand; they stay their owner's (Exchange) |
 | `draw(player, n[, out])` | |
 | `reveal(cards[, out])` | Shows them |
 | `look(cards)` | Only the player using the effect sees them (ygopro's `ConfirmCards(tp, cards)`): hand and Deck cards give the `Looked` event, cards on the field are shown to both. Use it for "look at", "see", "confirm" and "pick up and see"; `reveal` for "reveal", "show" and "both players look" (rule `look-at-cards-is-private`) |
@@ -423,6 +436,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `cannot_attack_next_turn(cards)` | |
 | `destroy_at(cards, end_phases(n, who))`, `destroy_at(cards, end_of_turn)` | A countdown, from the next turn. `end_phases(5, $user \| $opp)` counts both players' End Phases, this turn's too (Zone Eater) |
 | `halve_then_double_original(cards)` | Their original ATK and DEF are halved (rounded up) until the End Phase of their controller's next turn, then doubled while they stay (Hourglass of Courage) |
+| `add_counter(cards)` | A counter on each face-up one; gone when it leaves the field or turns face-down (rule `counters`; Castle of Dark Illusions, Stim-Pack) |
 
 ### Equips, links, control
 
@@ -432,7 +446,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `link(monster)` | A card tied to a monster without equipping it (Call of the Haunted: `link(special_summon($target.1, position = attack), destroy_when = leaves)`) |
 | `equip_monster(cards, this, atk, def)` | Monsters equipped to this as cards (Sword Hunter); `original = true` (Relinquished) |
 | `move_equip(equip, monster)` | Tailor of the Fickle |
-| `take_control(cards, until = end_phase)` | Change of Heart |
+| `take_control(cards, until = end_phase)` | Change of Heart. `until = battle_phase_end`: back as the Battle Phase ends (Magical Arm Shield) |
 | `give_control(cards)` | To the opponent, for good |
 | `switch_control(a, b)` | Invader of the Throne |
 
@@ -454,6 +468,8 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 |---|---|
 | `no_battle_damage(player)` | For this battle (Kuriboh) |
 | `end_battle_phase()` | |
+| `negate_attack()` | The attack being declared doesn't happen (Negate Attack) |
+| `destroy_at_battle_end(cards)` | Destroyed as this Battle Phase ends, if still that card on the field (Sword of Dragon's Soul) |
 | `normal_summon_or_set($user)` | They Normal Summon or Set 1 monster from their hand once the chain has resolved, with the hand's own Summon/Set actions and Tributes, whoever's turn it is; the turn's Normal Summon is not used up (Ultimate Offering, rule `ultimate-offering`) |
 | `second_battle_phase()` | Weather Report |
 | `skip_next(players, draw_phase \| standby_phase \| battle_phase \| turn)` | |
@@ -471,6 +487,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `declare(race)`, `declare(attribute)`, `declare(card_name)`, `declare("ATK", "DEF")` | The player declares; the card keeps it as `declared()`. `pick = 2, by = $opp`: declare 2, the opponent picks 1 (Earthshaker) |
 | `call_coin()` | True if the call was right |
 | `toss_coins(n)` | How many Heads |
+| `roll_die()` | Rolls a six-sided die with the duel's RNG (the same seed rolls the same) and returns 1 to 6; `rolled()` is the last result, for the steps after (Skull Dice: `roll_die(), boost(all(face_up, $opp.monster_zone), rolled() * -100, rolled() * -100, until = end_of_turn)`; rule `dice`) |
 | `mark(cards)` | Remembered until placed on the field again; `marked(cards)` |
 
 ---
@@ -506,7 +523,12 @@ face-up monster on the field (both sides unless a player is given). A
 |---|---|
 | `boost(filter, atk, def)` | Field Spells, auras: `boost(race == INSECT \| race == BEAST, 200, 200)`, `boost(attribute == DARK, -400, 0)` |
 | `boost(this, atk, def, per = n)` | For each counted, recounted as stats are read (Shadow Ghoul: `per = count(monster, $user.graveyard)`); a condition counts 1 |
-| `boost(equipped, atk, def, per = n)` | An Equip Spell's; `standby_phases_equipped()` (Germ Infection) |
+| `boost(equipped, atk, def, per = n)` | An Equip Spell's; `standby_phases_equipped()` (Germ Infection); `counters(this)` (Stim-Pack) |
+| `boost(filter, atk, def, per = n)` | Any filter with a count (Castle of Dark Illusions: `boost(race == ZOMBIE, 200, 200, per = counters(this))`) |
+| `keep_counters_while(condition)` | The monster's counters are dropped once it fails (Pumpking) |
+| `direct_attack_if(condition)` | This monster can attack directly while it holds (Alligator's Sword Dragon) |
+| `only_attacked(equipped)` | The opponent's monsters can attack only the equipped monster, and not directly (Ring of Magnetism) |
+| `attack_tribute(this)` | It declares an attack only by Tributing another monster of its controller's, picked then (Panther Warrior, rule `attack-tribute`) |
 | `cannot_attack(who)`, `cannot_attack(filter[, who])`, `cannot_attack(equipped \| linked)` | |
 | `cannot_be_attacked(condition)`, `unaffected_by_spells(condition)` | Deepsea Warrior, The Legendary Fisherman |
 | `cannot_change_position(filter)` | Thousand-Eyes Restrict |
@@ -706,7 +728,8 @@ leave the card unimplemented and say why. Never approximate (rule
 
 - Negating a monster effect's activation (only a chain link's effect, a
   Spell/Trap Card's activation, or a summon).
-- Protection from destruction or targeting (White Hole: "cannot be destroyed by that Dark Hole's effect"); dice; several called coins.
+- Protection from destruction or targeting (White Hole: "cannot be destroyed by that Dark Hole's effect"); several called coins.
+- Counters are not shown on the card in the game yet.
 - An Equip Spell being destroyed when its monster stops matching it.
 - `target(...)` prompt text of its own (the UI says "Choose a target").
 - `during(...)` knows the Standby Phase, End Phase, end of the Battle

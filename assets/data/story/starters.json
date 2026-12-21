@@ -77,12 +77,11 @@
         "green": 1
       },
       "cards": [
+        {"id": 83555666, "count": 1, "name": "Ring of Destruction"},
         {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
         {"id": 44095762, "count": 1, "name": "Mirror Force"}
       ],
-      "pending": [
-        {"id": 0, "count": 1, "name": "Bell of Destruction"}
-      ]
+      "pending": []
     },
     {
       "name": "Pool 5",
@@ -208,6 +207,7 @@
         {"id": 10859908, "count": 1, "name": "Holograh"},
         {"id": 8783685, "count": 1, "name": "Hourglass of Life"},
         {"id": 15401633, "count": 1, "name": "Kagemusha of the Blue Flame"},
+        {"id": 15510988, "count": 1, "name": "Thunder Kid"},
         {"id": 56283725, "count": 1, "name": "Kumootoko"},
         {"id": 85705804, "count": 1, "name": "Kurama"},
         {"id": 9430387, "count": 1, "name": "LaLa Li-oon"},
@@ -234,14 +234,12 @@
         {"id": 18710707, "count": 1, "name": "The Furious Sea King"},
         {"id": 93788854, "count": 1, "name": "The Wandering Doomed"},
         {"id": 46457856, "count": 1, "name": "Tomozaurus"},
+        {"id": 15150371, "count": 1, "name": "Archfiend Mirror"},
         {"id": 39175982, "count": 1, "name": "Winged Cleaver"},
         {"id": 17733394, "count": 1, "name": "Wood Remains"},
         {"id": 17238333, "count": 1, "name": "Wretched Ghost of the Attic"}
       ],
-      "pending": [
-        {"id": 0, "count": 1, "name": "Kaminarikozou"},
-        {"id": 0, "count": 1, "name": "Wicked Mirror"}
-      ]
+      "pending": []
     },
     {
       "name": "Pool 10",

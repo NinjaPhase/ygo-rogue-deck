@@ -1,0 +1,10 @@
+// Yu-Gi-Oh! Duel Monsters III: Tri-Holy God Advent Game Guide 1
+// promotional card (G3). Labels are the cards' current text.
+
+// The Tribute is the attack's cost, picked as it is declared: never itself.
+card panther_warrior {
+    effect {
+        label: "This card cannot declare an attack unless you Tribute 1 monster.";
+        continuous: [ attack_tribute(this) ];
+    }
+}

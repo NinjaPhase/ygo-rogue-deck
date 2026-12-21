@@ -1,6 +1,55 @@
 // Duel Monsters 5: Expert 1 promos (G5). Labels are the cards' current
 // text, "LP" for "Life Points".
 
+// Monsters.
+
+// Summoned by "Time Wizard"'s effect itself, right after its call (see
+// time_wizard): the Tribute and the summon are that effect's last steps.
+card dark_sage {
+    summon_condition: special_only(by = time_wizard);
+
+    effect {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand or Deck) by Tributing 1 \"Dark Magician\" immediately after applying the effect of \"Time Wizard\" in which you called the coin toss right. When Special Summoned this way: Add 1 Spell Card from your Deck to your hand.";
+        condition: [ when(summoned(this, SPECIAL)), count(summoned_by == time_wizard, this) > 0, count(spell, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select(spell, 1, $user.deck, select = true)) ];
+    }
+}
+
+// Its Quick Effect is used face-down; it turns face-up as it resolves.
+// "At the end of the Damage Step": once damage calculation's effects are
+// done, before the destroyed monsters go.
+card big_shield_gardna {
+    effect {
+        label: "When a Spell Card is activated that targets this face-down card (and no other cards) (Quick Effect): Change this card to face-up Defense Position, and if you do, negate the activation. If this card is attacked, change it to Attack Position at the end of the Damage Step.";
+        condition: [
+            when(card_activated($user | $opp)), count(spell, $event.card) > 0, count(face_down, this) > 0,
+            count(targets_of($event.card)) == 1, count(this_card, targets_of($event.card)) == 1
+        ];
+        resolve: [ flip(this), count(face_up, this) > 0, negate_activation($event.card) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(attacked(this)), count(face_up & defense_position, this) > 0 ];
+        resolve: [ change_position(this, position = attack) ];
+    }
+}
+
+// Spells.
+
+// Each picks from the other's revealed hand; both cards move together.
+card exchange {
+    effect {
+        label: "Both players reveal their hands and add 1 card from each other's hand to their hand.";
+        condition: [ count(card & !this_card, $user.hand) > 0, count(card, $opp.hand) > 0 ];
+        resolve: [
+            reveal(all(card, ($user | $opp).hand)),
+            select(card, 1, $opp.hand, 1),
+            select(card, 1, $user.hand, 2, by = $opp),
+            to_other_hand($out.1 | $out.2)
+        ];
+    }
+}
+
 // The dice. Like ygopro's (c74137509, c126218): activated only with a
 // face-up monster to change; if there is none as it resolves, the die
 // isn't rolled. "Currently control": a monster that arrives later this

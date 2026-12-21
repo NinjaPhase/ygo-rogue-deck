@@ -82,9 +82,12 @@ impl Duel {
             }
             Action::ChangePosition { zone } => {
                 let m = self.players[tp].monsters[zone].as_mut().expect("legal");
+                let from = m.position;
                 m.position = if m.position.is_attack() { Position::FaceUpDefense } else { Position::FaceUpAttack };
                 m.position_changed_this_turn = true;
-                ev.push(Event::PositionChanged { player: tp, zone, position: m.position });
+                let to = m.position;
+                ev.push(Event::PositionChanged { player: tp, zone, position: to });
+                self.position_triggers(CardRef::monster(tp, zone), from, to);
             }
             Action::SetSpellTrap { hand_idx } => {
                 self.set_spell_trap(tp, hand_idx, ev);
@@ -112,6 +115,10 @@ impl Duel {
                 let p = self.picking.take().expect("checked");
                 self.hand_limit_pick(p, card, ev);
             }
+            Action::Pick { card } if self.picking.as_ref().is_some_and(|p| p.attack.is_some()) => {
+                let (attacker, target) = self.picking.take().and_then(|p| p.attack).expect("checked");
+                self.attack_tribute_pick(attacker, target, card, ev);
+            }
             Action::Pick { card } => {
                 let mut p = self.picking.take().expect("legal");
                 if let Some((_, ctx)) = self.vm_suspended.as_mut() {
@@ -135,7 +142,7 @@ impl Duel {
             }
             Action::Attack { attacker, target } => {
                 self.replaying = None;
-                self.attack_on(attacker, target, ev);
+                self.declare_attack(attacker, target, ev);
             }
             Action::ChoosePlayer { opponent } => {
                 if let Some((p, _)) = self.choosing_player.take()
@@ -246,8 +253,10 @@ impl Duel {
                 let Some(m) = self.field_card_mut(r) else { continue };
                 let to = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
                 if m.position != to {
+                    let from = m.position;
                     m.position = to;
                     ev.push(Event::PositionChanged { player: p, zone, position: to });
+                    self.position_triggers(r, from, to);
                 }
             }
         }
@@ -394,12 +403,29 @@ impl Duel {
     }
 
     /// The rules that destroy cards (Toons with Toon World, Kotodama):
-    /// whether any was.
+    /// whether any was. Counters kept only while something holds go first.
     fn rule_destroys(&mut self, ev: &mut Vec<Event>) -> bool {
+        self.rule_drops_counters();
         let toons = self.toon_destroys(ev);
         let names = self.kotodama(ev);
         let sent = self.rule_sends(ev);
         toons || names || sent
+    }
+
+    /// A face-up card's `keep_counters_while(<condition>)` (Pumpking without
+    /// "Castle of Dark Illusions"): its counters go when it doesn't hold.
+    fn rule_drops_counters(&mut self) {
+        let dropped: Vec<CardRef> = self
+            .rules(crate::script::op::rule::KEEP_COUNTERS)
+            .into_iter()
+            .filter(|&(at, pred)| !self.negated_at(at) && !self.script_pred_on(at, pred, at))
+            .map(|(at, _)| at)
+            .collect();
+        for r in dropped {
+            if let Some(f) = self.field_card_mut(r) {
+                f.counters = 0;
+            }
+        }
     }
 
     /// A face-up card's `send_to_graveyard(<filter>)` (Call of Darkness):
