@@ -292,6 +292,8 @@ pub enum Continuous {
     UniqueNames,
     /// `toon(name)`: a Toon, destroyed with a face-up `name` (Toon World).
     Toon { world: u32 },
+    /// `parasite()` (Kiseitai).
+    Parasite,
 }
 
 /// One pick an effect asks for, as the UI shows it.

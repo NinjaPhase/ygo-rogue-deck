@@ -411,3 +411,13 @@ card shift {
         resolve: [ retarget($event.card, select(monster, 1, other_targets($event.card, $user.monster_zone), select = true)) ];
     }
 }
+
+// Wave 11.
+
+card ground_collapse {
+    effect {
+        label: "Select 2 Main Monster Zones on the field. Neither player can use the selected zones. You cannot select a zone that is occupied by a Monster Card.";
+        condition: [ free_zones() >= 2 ];
+        resolve: [ lock_zones(2) ];
+    }
+}

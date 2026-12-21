@@ -183,6 +183,12 @@ const TOON_MERMAID: CardId = 65458948; // 1400
 const TOON_SUMMONED_SKULL: CardId = 91842653;
 const MANGA_RYU_RAN: CardId = 38369349;
 const BLUE_EYES_TOON_DRAGON: CardId = 53183600;
+// Wave 11.
+const KISEITAI: CardId = 4266839;
+const MORPHING_JAR_2: CardId = 79106360;
+const WEATHER_REPORT: CardId = 72053645;
+const GROUND_COLLAPSE: CardId = 90502999;
+const SWORDS_OF_REVEALING_LIGHT_11: CardId = 72302403;
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -2419,4 +2425,72 @@ fn toons_are_destroyed_with_toon_world() {
     assert_eq!(monster(&d, 0, 1), None);
     assert_eq!(monster(&d, 0, 2), Some(SILVER_FANG));
     assert!(d.card(MANGA_RYU_RAN).is_some());
+}
+
+// Wave 11.
+
+#[test]
+fn kiseitai_becomes_an_equip_on_its_attacker_and_drains_lp() {
+    let mut d = battle_with(&[(0, BATTLE_OX_8)], &[], &[]);
+    place(&mut d, 1, 0, KISEITAI, Position::FaceDownDefense);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(monster(&d, 1, 0), None);
+    let st = d.players[1].spell_traps.iter().flatten().find(|f| f.card == KISEITAI).expect("an equip");
+    assert_eq!(st.equipped_to, Some(CardRef::monster(0, 0)));
+    assert_eq!(monster(&d, 0, 0), Some(BATTLE_OX_8), "no damage calculation");
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[1].lp, 8000 + 850);
+}
+
+#[test]
+fn morphing_jar_2_shuffles_and_excavates_as_many_monsters() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, MORPHING_JAR_2, Position::FaceDownDefense);
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    run(&mut d);
+    let down = |p: PlayerId| d.players[p].monsters.iter().flatten().filter(|m| m.position == Position::FaceDownDefense).count();
+    assert_eq!(down(0), 2);
+    assert_eq!(down(1), 1);
+}
+
+#[test]
+fn weather_report_destroys_swords_for_a_second_battle_phase() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, WEATHER_REPORT, Position::FaceDownDefense);
+    place(&mut d, 0, 1, BATTLE_OX_8, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    face_up_st(&mut d, 1, 0, SWORDS_OF_REVEALING_LIGHT_11);
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    run(&mut d);
+    assert!(d.players[1].spell_traps[0].is_none());
+    to_phase(&mut d, Phase::Battle);
+    d.apply(Action::Attack { attacker: 1, target: AttackTarget::Direct }).unwrap();
+    pass_windows(&mut d);
+    d.apply(Action::NextPhase).unwrap();
+    run(&mut d);
+    assert_eq!(d.phase, Phase::Battle);
+    d.apply(Action::Attack { attacker: 1, target: AttackTarget::Direct }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].lp, 8000 - 2 * 1700);
+}
+
+#[test]
+fn ground_collapse_locks_two_empty_zones() {
+    let mut d = duel(&[GROUND_COLLAPSE, SILVER_FANG]);
+    place(&mut d, 0, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    activate(&mut d, GROUND_COLLAPSE, vec![]);
+    pass_windows(&mut d);
+    let (_, options) = d.declare_options().unwrap();
+    assert_eq!(options.len(), 9, "not the occupied zone");
+    declare(&mut d, "Opponent's Monster Zone 1");
+    declare(&mut d, "Your Monster Zone 2");
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].locked, 1);
+    assert_eq!(d.players[0].locked, 1 << 1);
+    assert_eq!(d.players[0].free_monster_zones(), 3);
 }

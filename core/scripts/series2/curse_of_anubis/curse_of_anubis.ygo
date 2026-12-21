@@ -388,3 +388,34 @@ card major_riot {
         ];
     }
 }
+
+// Wave 11.
+
+card kiseitai {
+    effect {
+        label: "When your opponent's monster attacks this card in face-down Defense Position, this card becomes an Equip Spell Card equipped to the attacking monster (No damage calculation is conducted).";
+        continuous: [ parasite() ];
+    }
+    effect {
+        label: "During each of your opponent's Standby Phases, increase your Life Points by half of the ATK of the monster equipped with this card.";
+        condition: [ during(phase($opp, standby_phase)), count(equipped_to(this)) > 0 ];
+        resolve: [ gain_lp($user, sum(atk, equipped_to(this)) / 2) ];
+    }
+}
+
+card morphing_jar_2 {
+    effect {
+        label: "FLIP: Shuffle all monsters on the field into the Deck. Then, each player excavates cards from the top of their Deck, until they excavate the same number of monsters they shuffled into their Main Deck. Special Summon all excavated Level 4 or lower monsters in face-down Defense Position, also send the remaining cards to the Graveyard.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            to_deck(all(monster, $user.monster_zone), 1),
+            to_deck(all(monster, $opp.monster_zone), 2),
+            reveal(excavate($user, count(monster, $out.1)), 3),
+            reveal(excavate($opp, count(monster, $out.2)), 4),
+            special_summon(all(monster & level <= 4, $out.3), position = set),
+            special_summon(all(monster & level <= 4, $out.4), position = set, to = owner),
+            send_to_graveyard($out.3),
+            send_to_graveyard($out.4)
+        ];
+    }
+}

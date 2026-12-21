@@ -23,7 +23,8 @@ Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 (wave 3's), `seeds/series2_wave4.json` (wave 4's), `seeds/series2_wave5.json` (wave
 5's), `seeds/series2_wave6.json` (wave 6's), `seeds/series2_wave7.json` (wave
 7's), `seeds/series2_wave8.json` (wave 8's), `seeds/series2_wave9.json` (wave
-9's), `seeds/series2_wave10.json` (the Toons) and `seeds/series2_duel.json`
+9's), `seeds/series2_wave10.json` (the Toons), `seeds/series2_wave11.json`
+(wave 11's) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -163,11 +164,23 @@ attack that turn, pays 500 LP to attack, attacks directly unless the
 opponent has a face-up Toon (then only Toons), and is destroyed when a
 face-up Toon World on the field is.
 
+## Scripted (wave 11)
+
+- **Magic Ruler (+1, 35 of 35):** Weather Report.
+- **Curse of Anubis (+2, 37 of 42):** Kiseitai, Morphing Jar #2.
+- **Thousand Eyes Bible (+1, 38 of 38):** Ground Collapse.
+
+Kiseitai, attacked face-down, becomes an Equip Card on the attacker with
+no damage calculation. Morphing Jar #2 excavates down to as many
+monsters as each player shuffled away. Weather Report's second Battle
+Phase follows the first (Next Phase). Ground Collapse's 2 zones are
+chosen from a list of the empty ones.
+
 ## Still to do, by what they need
 
-- **Lasting rules on the duel:** Ground Collapse (choosing empty zones).
 - **The opponent chooses, or a card is declared:** Forced Requisition,
-  Prohibition (a card name), Weather Report, Morphing Jar #2.
-- **Negation and replacement:** Kiseitai, Parasite Paracide, Magical
-  Hats.
+  Prohibition (declaring any card name).
+- **Negation and replacement:** Parasite Paracide (shuffled into the
+  opponent's Deck, a trigger when drawn), Magical Hats (Spells/Traps as
+  face-down monsters, shuffled).
 - **Graveyard:** Graverobber.

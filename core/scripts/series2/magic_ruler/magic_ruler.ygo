@@ -405,3 +405,16 @@ card chain_energy {
         continuous: [ hand_cost(500) ];
     }
 }
+
+// Wave 11.
+
+card weather_report {
+    effect {
+        label: "FLIP: Destroys all of your opponent's face-up \"Swords of Revealing Light\" on the field. If \"Swords of Revealing Light\" is destroyed, you can perform your Battle Phase twice this turn (or your next turn, if activated during your opponent's turn).";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            destroy(all(face_up & name == swords_of_revealing_light, $opp.spell_trap_zone), 1),
+            if(count($out.1) > 0, [ second_battle_phase() ], [])
+        ];
+    }
+}

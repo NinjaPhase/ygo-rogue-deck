@@ -112,6 +112,9 @@ pub struct Duel {
     /// Face-up cards destroyed on the field since the last state check
     /// (the Toons go with Toon World).
     destroyed_up: Vec<CardId>,
+    /// A second Battle Phase for this player in this turn (Weather
+    /// Report).
+    pub(super) second_battle: Option<(PlayerId, u32)>,
     /// Field cards that left the field during this step, and the ATK each
     /// had there (see `Left`): `sum(atk, ...)` of destroyed monsters (Time
     /// Wizard's damage), and `count(card, $out.1)` of the cards a
@@ -230,6 +233,7 @@ impl Duel {
             opp_milled: Vec::new(),
             kotodama_seen: Vec::new(),
             destroyed_up: Vec::new(),
+            second_battle: None,
             left_atk: Vec::new(),
             skips: Vec::new(),
             no_battle_damage: [false; 2],
@@ -580,9 +584,14 @@ impl Duel {
     /// The AI's declaration: for a Type, the one most of the opponent's
     /// face-up monsters have (The Regulation of Tribe); else the first.
     pub fn ai_declare(&self) -> Action {
-        let Some((p, _, kind, options, _)) = &self.declaring else { return Action::Declare { index: 0 } };
+        let Some((p, _, kind, options, values)) = &self.declaring else { return Action::Declare { index: 0 } };
         if *kind == DeclareKind::Option {
             return Action::Declare { index: 0 };
+        }
+        // Ground Collapse: the opponent's zones first.
+        if *kind == DeclareKind::Zone {
+            let i = values.iter().position(|&v| v as usize / MONSTER_ZONES != *p).unwrap_or(0);
+            return Action::Declare { index: i as u8 };
         }
         // Each: the opponent's face-up monsters it hits, less their own.
         let mut score = vec![0i32; options.len()];

@@ -497,8 +497,19 @@ Series 2, wave 10 (the Toons):
   `attack_cost(this, 500)`.
 - The `special_summoned_this_turn` test.
 
+Series 2, wave 11:
+
+- In `continuous:`, `parasite()` (Kiseitai: attacked face-down, it
+  becomes an Equip Card on the attacker; `equipped_to(this)` then).
+- `excavate(player, n)`: their Deck from the top down to the n-th monster
+  (Morphing Jar #2, with `reveal(..., slot)`).
+- `second_battle_phase()` (Weather Report).
+- `free_zones()`, `lock_zones(n)`: the player picks n empty Main Monster
+  Zones, either side, unusable while this card is face-up (Ground
+  Collapse).
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D191) and `COMPILE.md` there (the bytecode).
+(D1–D194) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -582,7 +593,9 @@ Wave 8: `declare(..., pick = 2, by = $opp)`, `ask(..., by = $opp)`,
 Wave 9: `targets_of`, `other_targets`, `retarget`, `attack_target()`,
 `redirect_attack`, `equipped_to`, `move_equip`, `hand_cost(n)`,
 `unique_names()`, `returned_to_hand(whose, by = who)`. Wave 10:
-`toon(name)`, `special_summoned_this_turn`.
+`toon(name)`, `special_summoned_this_turn`. Wave 11: `parasite()`,
+`excavate(player, n)`, `second_battle_phase()`, `free_zones()`,
+`lock_zones(n)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

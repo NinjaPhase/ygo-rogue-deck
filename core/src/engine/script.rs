@@ -364,6 +364,30 @@ impl Duel {
                 out.dedup();
                 st.stack.push(Value::Cards(out));
             }
+            // From the top down to the n-th monster (Morphing Jar #2).
+            Op::Excavate => {
+                let n = int(pop(st)?)?.max(0) as usize;
+                let Value::Players(ps) = pop(st)? else { return Err("excavate: not players".into()) };
+                let mut out = Vec::new();
+                for p in ps {
+                    let mut found = 0;
+                    for k in (0..self.players[p].deck.len()).rev() {
+                        if found >= n {
+                            break;
+                        }
+                        let r = CardRef::new(p, Location::Deck, k);
+                        if self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster()) {
+                            found += 1;
+                        }
+                        out.push(r);
+                    }
+                }
+                st.stack.push(Value::Cards(out));
+            }
+            Op::FreeZones => {
+                let n: usize = self.players.iter().map(|p| p.free_monster_zones()).sum();
+                st.stack.push(Value::Int(n as i32));
+            }
             Op::AttackTargetOf => {
                 let t = match self.attack {
                     Some((a, AttackTarget::Monster(z))) => vec![CardRef::monster(opponent(a.player), z)],
@@ -667,6 +691,8 @@ impl Duel {
             | Op::BanishUntil
             | Op::Retarget
             | Op::MoveEquip
+            | Op::SecondBattlePhase
+            | Op::LockZones
             | Op::RedirectAttack
             | Op::Mark
             | Op::Ask
@@ -864,6 +890,7 @@ impl Duel {
                 st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
+            Op::SecondBattlePhase | Op::LockZones => Vec::new(),
             Op::Retarget | Op::MoveEquip => {
                 take(st);
                 take(st);
@@ -1711,6 +1738,39 @@ impl Duel {
                 }
                 st.stack.push(Value::Cards(done));
             }
+            // This turn's Battle Phase twice, or the next turn's if it is
+            // the opponent's (Weather Report).
+            Op::SecondBattlePhase => {
+                let turn = if self.turn_player == me { self.turn } else { self.turn + 1 };
+                self.second_battle = Some((me, turn));
+            }
+            // The player picks the zones, one at a time (Ground Collapse).
+            Op::LockZones => {
+                let n = i.args[0].int() as usize;
+                let free: Vec<u16> = (0..2)
+                    .flat_map(|p| (0..MONSTER_ZONES).map(move |z| (p, z)))
+                    .filter(|&(p, z)| self.players[p].monsters[z].is_none() && self.players[p].locked & (1 << z) == 0)
+                    .map(|(p, z)| (p * MONSTER_ZONES + z) as u16)
+                    .filter(|v| !ctx.declared.contains(v))
+                    .collect();
+                if ctx.declared.len() < n && !free.is_empty() {
+                    let options = free
+                        .iter()
+                        .map(|&v| {
+                            let (p, z) = (v as usize / MONSTER_ZONES, v as usize % MONSTER_ZONES);
+                            format!("{} Monster Zone {}", if p == me { "Your" } else { "Opponent's" }, z + 1)
+                        })
+                        .collect();
+                    self.declaring = Some((me, ctx.card, DeclareKind::Zone, options, free));
+                    st.pc = i.at;
+                    return false;
+                }
+                let picked: Vec<(PlayerId, usize)> = ctx.declared.drain(..).map(|v| (v as usize / MONSTER_ZONES, v as usize % MONSTER_ZONES)).collect();
+                if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
+                    f.locks = picked;
+                }
+                self.sync_locks();
+            }
             // The link of this card targets these instead (Fairy's Hand
             // Mirror, Shift).
             Op::Retarget => {
@@ -1788,12 +1848,10 @@ impl Duel {
                     self.players[owner].banished.push(card);
                     ev.push(Event::Banished { player: r.player, card, by: me });
                     let zone = before.iter().find(|(q, _)| *q == r).and_then(|(_, p)| *p).map(|p| (r.player, r.idx, p));
-                    if let Some((p, z, _)) = zone {
-                        self.players[p].locked |= 1 << z;
-                    }
                     self.returns.push(TimedReturn { card, owner, standby_of, left: n, zone });
                     done.push(r);
                 }
+                self.sync_locks();
                 st.stack.push(Value::Cards(done));
             }
             Op::ChangePosition => {

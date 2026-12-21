@@ -141,6 +141,8 @@ pub enum DeclareKind {
     Attribute,
     /// One of the script's own options ("ATK", "DEF").
     Option,
+    /// A Main Monster Zone (Ground Collapse): "Your Monster Zone 3".
+    Zone,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

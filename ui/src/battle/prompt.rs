@@ -231,6 +231,7 @@ impl Battle {
                 DeclareKind::Race => "Declare 1 Type",
                 DeclareKind::Attribute => "Declare 1 Attribute",
                 DeclareKind::Option => "Choose 1",
+                DeclareKind::Zone => "Choose 1 Main Monster Zone",
             };
             let options = labels
                 .iter()
@@ -239,7 +240,7 @@ impl Battle {
                 .collect();
             let w = WindowPrompt::new(title.to_string(), Vec::new(), options).by(card, "Declare");
             return Some(match kind {
-                DeclareKind::Option => w,
+                DeclareKind::Option | DeclareKind::Zone => w,
                 _ => {
                     let faces = labels.iter().map(|l| Face::Icon(declare_icon(kind, l))).collect();
                     w.shown(Look::Icons, faces)
@@ -475,7 +476,7 @@ fn declare_label(kind: DeclareKind, l: &str) -> String {
                 c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
             })
             .collect(),
-        DeclareKind::Option => l.to_string(),
+        DeclareKind::Option | DeclareKind::Zone => l.to_string(),
     }
 }
 

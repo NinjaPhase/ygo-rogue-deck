@@ -789,6 +789,8 @@ impl Cx<'_> {
                 Ok((op::continuous::TOON, 0, 0, code as i32, 0))
             }
             ("toon", _) => self.err(&e.pos, "`toon` takes the card it needs: toon(toon_world)"),
+            // Kiseitai.
+            ("parasite", []) => Ok((op::continuous::PARASITE, 0, 0, 0, 0)),
             // Chain Energy.
             ("hand_cost", [n]) => match &n.kind {
                 ExprKind::Int(n) if *n > 0 => Ok((op::continuous::HAND_COST, 0, 0, *n as i32, 0)),
@@ -1519,6 +1521,28 @@ impl Cx<'_> {
                 self.op(Op::RedirectAttack);
                 Ok(Ty::Cards)
             }
+            // Morphing Jar #2.
+            "excavate" => {
+                self.arity(e, name, args, &[2], "a player and how many monsters: excavate($user, count(monster, $out.1))")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.want(&args[1], pred, &[Ty::Int])?;
+                self.op(Op::Excavate);
+                Ok(Ty::Cards)
+            }
+            "second_battle_phase" | "free_zones" => {
+                self.arity(e, name, args, &[0], "nothing")?;
+                self.op(if name == "free_zones" { Op::FreeZones } else { Op::SecondBattlePhase });
+                Ok(if name == "free_zones" { Ty::Int } else { Ty::Unit })
+            }
+            // Ground Collapse.
+            "lock_zones" => {
+                let [Expr { kind: ExprKind::Int(n), .. }] = args.as_slice() else {
+                    return self.err(&e.pos, "`lock_zones` takes how many: lock_zones(2)");
+                };
+                self.op(Op::LockZones);
+                put_smart(&mut self.out, *n as u16);
+                Ok(Ty::Unit)
+            }
             "top_of_deck" => {
                 self.arity(e, name, args, &[2], "players and a count: top_of_deck($user | $opp, 5)")?;
                 self.want(&args[0], pred, &[Ty::Players])?;
@@ -1964,7 +1988,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, top_of_deck, targets_of, other_targets, retarget, attack_target, redirect_attack, equipped_to, move_equip, if, win, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, top_of_deck, targets_of, other_targets, retarget, attack_target, redirect_attack, equipped_to, move_equip, excavate, second_battle_phase, free_zones, lock_zones, if, win, when, during)"
                 ),
             ),
         }

@@ -95,6 +95,29 @@ impl Duel {
         self.spawned.push(Todo::DamageStart { attacker, card, target, defender });
     }
 
+    /// A face-down `parasite()` monster at `at` attacked by `attacker`: it
+    /// goes to its controller's Spell & Trap Zone, equipped to the
+    /// attacker. Whether it did.
+    fn kiseitai_takes(&mut self, attacker: CardRef, at: CardRef, ev: &mut Vec<Event>) -> bool {
+        let Some(m) = self.field_card(at).filter(|m| m.position == Position::FaceDownDefense) else { return false };
+        if !self.card(m.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::Parasite)) {
+            return false;
+        }
+        let Some(zone) = self.players[at.player].free_spell_trap_zone() else { return false };
+        let owner = self.owner_of(at);
+        let Some((card, _)) = self.take(at, ev) else { return false };
+        self.leaving_field.retain(|&c| c != card);
+        let mut f = FieldCard::new(card, Position::FaceUpAttack, self.turn);
+        f.owner = (owner != at.player).then_some(owner);
+        f.equipped_to = Some(attacker);
+        self.players[at.player].spell_traps[zone] = Some(f);
+        ev.push(Event::Equip { player: at.player, card, to: attacker });
+        if let Some(a) = self.card_at(attacker) {
+            self.happenings.push(Happening::Equipped { at: attacker, card: a });
+        }
+        true
+    }
+
     /// The attacking monster has attacked while the defender's face-up
     /// Mirror Walls were: its ATK is halved while each stays.
     fn mirror_wall_marks(&mut self) {
@@ -137,6 +160,14 @@ impl Duel {
             return;
         }
         if !self.attack_stands(attacker, card, target, defender) {
+            self.end_battle_step();
+            return;
+        }
+        // Kiseitai: attacked face-down, it becomes an Equip Card on the
+        // attacker; no damage calculation.
+        if let AttackTarget::Monster(zone) = target
+            && self.kiseitai_takes(CardRef::monster(tp, attacker), CardRef::monster(op, zone), ev)
+        {
             self.end_battle_step();
             return;
         }

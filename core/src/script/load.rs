@@ -398,6 +398,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::HAND_COST => Continuous::HandCost { n: x },
                 continuous::UNIQUE_NAMES => Continuous::UniqueNames,
                 continuous::TOON => Continuous::Toon { world: x as u32 },
+                continuous::PARASITE => Continuous::Parasite,
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }

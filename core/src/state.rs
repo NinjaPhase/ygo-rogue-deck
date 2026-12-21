@@ -118,6 +118,10 @@ pub struct FieldCard {
     /// ATK is halved while each stays.
     #[serde(default)]
     pub halved_by: Vec<CardRef>,
+    /// The Main Monster Zones it keeps unusable while face-up (Ground
+    /// Collapse): (player, zone).
+    #[serde(default)]
+    pub locks: Vec<(PlayerId, usize)>,
     /// What a scripted equip gives its monster: ATK, DEF.
     pub script_equip: [i32; 2],
     /// It was Special Summoned (not Normal or Flip Summoned, nor Set).
@@ -221,6 +225,7 @@ impl FieldCard {
             battle_kills: Vec::new(),
             declared: None,
             halved_by: Vec::new(),
+            locks: Vec::new(),
             script_equip: [0, 0],
             special: false,
             script_original: None,

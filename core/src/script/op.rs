@@ -181,6 +181,17 @@ ops! {
     MoveEquip = 0x94, "move_equip", [];
     /// Equip cards → the monsters they are equipped to.
     EquippedToOf = 0x95, "equipped_to", [];
+    /// The player, n → their Deck's cards from the top down to the n-th
+    /// monster (all of it if fewer: Morphing Jar #2).
+    Excavate = 0x96, "excavate", [];
+    /// This turn's Battle Phase (the next turn's, in the opponent's) is
+    /// had twice (Weather Report).
+    SecondBattlePhase = 0x97, "second_battle_phase", [];
+    /// → how many Main Monster Zones are empty and usable, both sides.
+    FreeZones = 0x98, "free_zones", [];
+    /// The player picks n empty Main Monster Zones (either side): unusable
+    /// while this card is face-up (Ground Collapse).
+    LockZones = 0x99, "lock_zones", [Smart];
     LoadTarget = 0x2A, "load_target", [Smart];
     LoadOut = 0x2B, "load_out", [Smart];
     StoreOut = 0x2C, "store_out", [Smart];
@@ -595,6 +606,9 @@ pub mod continuous {
     /// opponent controls a Toon, and then only Toons; it is destroyed when
     /// a face-up card of that name on the field is destroyed.
     pub const TOON: u16 = 26;
+    /// `parasite()`: attacked face-down, it becomes an Equip Card on the
+    /// attacker, no damage calculation (Kiseitai).
+    pub const PARASITE: u16 = 27;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;

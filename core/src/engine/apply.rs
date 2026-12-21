@@ -35,6 +35,15 @@ impl Duel {
             }
         }
         match action {
+            // Weather Report: the Battle Phase again.
+            Action::NextPhase if self.phase == Phase::Battle && self.second_battle == Some((tp, self.turn)) => {
+                self.second_battle = None;
+                for m in self.players[tp].monsters.iter_mut().flatten() {
+                    m.attacked_this_turn = false;
+                    m.attacks_this_turn = 0;
+                }
+                self.enter_phase(Phase::Battle, ev);
+            }
             Action::NextPhase => {
                 let next = match self.phase {
                     Phase::Main1 if self.turn == 1 => Phase::End,
@@ -187,6 +196,7 @@ impl Duel {
     /// The rules that hold whatever happens: monsters locked in a position
     /// (Dragon Capture Jar) are in it.
     fn check_state(&mut self, ev: &mut Vec<Event>) {
+        self.sync_locks();
         // Banished instead of sent to the GY (Banisher of the Light).
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });
@@ -316,6 +326,27 @@ impl Duel {
             }
             self.check_state(ev);
             self.flush_spawned();
+        }
+    }
+
+    /// The Main Monster Zones that can't be used: a banished monster's
+    /// till it is back (Dimensionhole), a face-up Ground Collapse's.
+    pub(super) fn sync_locks(&mut self) {
+        let mut locked = [0u8; 2];
+        for t in &self.returns {
+            if let Some((p, z, _)) = t.zone {
+                locked[p] |= 1 << z;
+            }
+        }
+        for p in 0..2 {
+            for f in self.players[p].spell_traps.iter().flatten().filter(|f| f.position.is_face_up()) {
+                for &(q, z) in &f.locks {
+                    locked[q] |= 1 << z;
+                }
+            }
+        }
+        for p in 0..2 {
+            self.players[p].locked = locked[p];
         }
     }
 

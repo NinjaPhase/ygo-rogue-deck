@@ -1,0 +1,33 @@
+{
+  "name": "Series 2 effect cards: wave 11",
+  "desc": "Turn 3, your Main Phase 1. Their face-up Swords of Revealing Light stops your attacks: Flip Summon Weather Report to destroy it, and this turn's Battle Phase comes twice (Next Phase from the first goes into the second). Attack their face-down Kiseitai: it becomes an Equip Card on your attacker (no damage calculation), and they gain half its ATK in each of your Standby Phases. Flip Summon Morphing Jar #2 (in Main Phase 2, say): every monster is shuffled into the Deck, then each player excavates until as many monsters, Sets the Level 4 or lower ones and sends the rest to the GY. Ground Collapse: choose 2 empty Main Monster Zones (either side) that can't be used while it is face-up.",
+  "seed": 2608,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Ground Collapse", "Silver Fang"],
+      "monsters": [
+        {"card": "Weather Report", "pos": "set", "zone": 0},
+        {"card": "Battle Ox", "pos": "atk", "zone": 1},
+        {"card": "Morphing Jar #2", "pos": "set", "zone": 2},
+        {"card": "Mystic Horseman", "pos": "atk", "zone": 3}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Dark Hole", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Silver Fang"],
+      "monsters": [
+        {"card": "Kiseitai", "pos": "set", "zone": 0},
+        {"card": "Mechanicalchaser", "pos": "atk", "zone": 1}
+      ],
+      "spell_traps": [
+        {"card": "Swords of Revealing Light", "up": true, "zone": 0}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Dark Hole", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    }
+  }
+}
