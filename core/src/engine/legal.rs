@@ -293,6 +293,21 @@ impl Duel {
             if spell_trap && e.trigger != Trigger::Ignition && self.spell_traps_locked(p) {
                 return false;
             }
+            // Anti-Spell Fragrance: a Spell Card is activated only Set, and
+            // only once a turn of its controller's has begun since it was
+            // Set (a Quick-Play Set in your turn waits for your next one,
+            // then can be used in either player's turn).
+            let own_turn_since = |placed: u32| {
+                let last_own = if p == self.turn_player { self.turn } else { self.turn.saturating_sub(1) };
+                placed < last_own
+            };
+            if card.kind == CardKind::Spell
+                && matches!(e.trigger, Trigger::Activate | Trigger::Quick)
+                && !(source.loc != Location::Hand && face_down && self.field_card(source).is_some_and(|f| own_turn_since(f.placed_turn)))
+                && self.spells_set_first()
+            {
+                return false;
+            }
             self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p) && self.fits(e, p, source, cause).is_some()
         })
     }

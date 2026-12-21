@@ -17,7 +17,8 @@ Read CARD_INTERPRETATIONS.md before scripting: this file says what the
 language can say, that one says what a card's text means.
 
 **Scripted so far:** all of Series 1 (OCG Vol.1 to Vol.7, Starter Box,
-Premium Pack 1 and 2), Booster 5 and 6, and all 160 effect cards of
+Premium Pack 1 and 2), Booster 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
+promos), and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
 Bible; `docs/cards/SERIES2_PORT.md`).
 The sources in `core/scripts/` are the best examples: search them for a
@@ -237,8 +238,9 @@ number `N` fills `$out.N`. The two numberings are separate (`$target.1`
 and `$out.1` can be used together). Slots last the whole effect: what
 `cost:` puts in `$out.1`, `resolve:` can read (Catapult Turtle's
 `sum(atk, $out.1)`). A card an action just took off the field still
-answers through `$out` for the rest of that step (its name, tests, ATK
-as it was there).
+answers through `$out` for the rest of that step: its name, tests, ATK
+as it was there, and `original_atk`/`original_def`. Its other stats read
+0 (rule `cards-that-left-still-answer`).
 
 ---
 
@@ -248,7 +250,7 @@ as it was there).
 |---|---|---|
 | `all(filter, zones)` | Every card there that matches | As it resolves. `all(spell, $target.1)` filters cards already found |
 | `select(filter, n, zones[, out])` | The player picks `n` as it resolves | `up_to = true`: 1 to `n`, Done to stop. `select = true`: shown even with one choice from a Deck. `by = $opp`: the opponent picks, seeing the cards |
-| `target(filter, n, zones, slot)` | Picked as the effect activates, into `$target.slot` | Re-checked as it resolves. `select = true` (only matters from a Deck); `up_to = true` (only on the effect's last `target`). Never inside `if` |
+| `target(filter, n, zones, slot)` | Picked as the effect activates, into `$target.slot` | At resolution the engine checks only that it is the same card in the same place; re-check anything else with `all(filter, $target.1)`. `select = true` (only matters from a Deck); `up_to = true` (only on the effect's last `target`). Never inside `if` |
 | `target(cards, slot)` | Target known cards (Trap Hole: `target($event.card, 1)`) | |
 | `random(filter, n, zones)` | `n` at random (the duel's RNG) | White Magical Hat: `discard(random(card, 1, $opp.hand))` |
 | `top_of_deck(players, n)` | The top `n` of their Decks | |
@@ -337,6 +339,7 @@ only in that Standby Phase (Curse of Fiend).
 | comparisons | `count(face_up & name == harpie_lady, ($user \| $opp).monster_zone) > 0`, `lp($user) >= 1000` |
 | `takes_battle_damage(player)` | The battle being fought would deal them damage (Kuriboh) |
 | `battle_phase()`, `battle_phase($opp)` | It is the Battle Phase (that player's) |
+| `turn_of($opp)` | It is that player's turn (Ring of Destruction's "During your opponent's turn") |
 | `start_of_main_phase_1()` | Main Phase 1 with nothing done in it yet (Cold Wave) |
 | `marked(card)` | `mark(card)` was done since it was last placed on the field |
 | `this.being_attacked` | This card is the attack's target |
@@ -444,6 +447,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `second_battle_phase()` | Weather Report |
 | `skip_next(players, draw_phase \| standby_phase \| battle_phase \| turn)` | |
 | `no_spell_traps(players)` | Cold Wave |
+| `no_position_changes(players)` | Their controllers can't change battle positions or Flip Summon during those players' next turn; card effects still can (Mesmeric Control) |
 | `lock_zones(n)` | The player picks n empty Main Monster Zones (Ground Collapse) |
 
 ### Choices and chance
@@ -504,6 +508,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `cannot_activate(filter)` | They can't be activated (`name == monster_reborn`) |
 | `send_to_graveyard(filter)` | Sends matching monsters to the GY whenever rules are checked (Call of Darkness) |
 | `cannot_set()`, `banish_instead()` | Light of Intervention, Banisher of the Light |
+| `set_spells_first()` | Spell Cards are activated only Set, from their controller's next turn (Anti-Spell Fragrance) |
 | `reveal_hand(who \| turn_player())` | The Eye of Truth |
 | `race_becomes(declared())` | DNA Surgery |
 | `megamorph(equipped)`, `grave_damage(n)`, `halve_attackers()`, `hand_cost(n)`, `unique_names()`, `parasite()`, `toon(toon_world)`, `battle_substitute(equipped_monster)`, `reflect_battle_damage(this)` | One card each: Megamorph, Skull Invitation, Mirror Wall, Chain Energy, Kotodama, Kiseitai, the Toons, Relinquished |
@@ -703,4 +708,7 @@ leave the card unimplemented and say why. Never approximate (rule
 - `win(...)` is checked for cards in the hand only.
 - `lock_position` takes one Type.
 - `$event.destroys` sees `destroy`s only.
+- A target is a place: a target that moves before resolution (taken by
+  Enemy Controller into another zone) is lost, though the OCG ruling
+  sometimes keeps it (Ring of Destruction).
 - Sigils and curses have no duel effects yet.

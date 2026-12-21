@@ -411,6 +411,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::TOON => Continuous::Toon { world: x as u32 },
                 continuous::PARASITE => Continuous::Parasite,
                 continuous::RACE_SIDE => Continuous::RaceSide { race: x as u16 },
+                continuous::SPELLS_SET_FIRST => Continuous::SpellsSetFirst,
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }

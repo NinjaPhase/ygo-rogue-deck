@@ -33,5 +33,6 @@ mod ygoscript_vol6;
 mod ygoscript_vol7;
 mod ygoscript_booster5;
 mod ygoscript_booster6;
+mod ygoscript_g4;
 mod ygoscript_series2;
 mod ygoscript_starter_box;

@@ -306,6 +306,8 @@ pub enum Continuous {
     /// `race_becomes(<Type>)`: its controller's monsters are that Type
     /// (an index in `RACES`: Parasite Paracide).
     RaceSide { race: u16 },
+    /// `set_spells_first()` (Anti-Spell Fragrance).
+    SpellsSetFirst,
 }
 
 /// One pick an effect asks for, as the UI shows it.

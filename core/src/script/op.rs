@@ -472,6 +472,13 @@ ops! {
     Declare = 0x89, "declare", [Smart, Str];
     /// → what this card declared, or -1.
     Declared = 0x8A, "declared", [];
+    /// Players: their monsters' controllers can't change battle positions
+    /// during that player's next turn (`no_position_changes($opp)`:
+    /// Mesmeric Control). Card effects still can.
+    NoPositionChanges = 0xA2, "no_position_changes", [];
+    /// Players → whether it is one of their turns (`turn_of($opp)`: Ring
+    /// of Destruction's "During your opponent's turn").
+    TurnOf = 0xA3, "turn_of", [];
 }
 
 /// `Op::Declare`'s kinds.
@@ -649,6 +656,10 @@ pub mod continuous {
     /// `race_becomes(INSECT)`: the monsters its controller controls are
     /// that Type while it is face-up (Parasite Paracide).
     pub const RACE_SIDE: u16 = 28;
+    /// `set_spells_first()`: both players must Set Spell Cards before
+    /// activating them, and can't activate one until their next turn
+    /// after Setting it (Anti-Spell Fragrance).
+    pub const SPELLS_SET_FIRST: u16 = 29;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;

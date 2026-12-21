@@ -422,15 +422,15 @@ pub const FUNCTIONS: &[&str] = &[
     "free_zones", "fusion_summon", "gain_lp", "give_control", "grave_damage", "halve_attackers",
     "hand_cost", "if", "keep_position", "link", "lock_position", "lock_zones", "lose_lp", "lp",
     "mark", "marked", "max", "megamorph", "min", "move_equip", "negate", "negate_activation",
-    "negate_effect", "negate_summon", "no_battle_damage", "no_spell_traps", "other_targets",
+    "negate_effect", "negate_summon", "no_battle_damage", "no_position_changes", "no_spell_traps", "other_targets",
     "parasite", "pay_lp", "phase", "piercing", "race_becomes", "random", "redirect_attack",
     "reflect_battle_damage", "reorder_deck_top", "reset_discarded", "retarget", "return_to_hand",
     "returned_to_hand", "reveal", "reveal_hand", "ritual_summon", "second_battle_phase", "select",
-    "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "shuffle_zones",
+    "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "set_spells_first", "shuffle_zones",
     "skip_next", "special_only", "special_summon", "standby_phases_equipped",
     "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
     "switch_control", "take_control", "takes_battle_damage", "target", "targets_of", "to_deck",
-    "to_deck_top", "took_damage", "toon", "top_of_deck", "toss_coins", "tribute", "turn_player",
+    "to_deck_top", "took_damage", "toon", "top_of_deck", "toss_coins", "tribute", "turn_of", "turn_player",
     "turns_equipped", "unaffected_by_spells", "unique_names", "when", "win", "would_be_summoned",
 ];
 
@@ -458,9 +458,18 @@ fn known_on_use(e: &Expr) -> bool {
 /// destroys or sends, or selects from, when that is known beforehand.
 fn requirements(resolve: &[Expr]) -> Vec<Expr> {
     let mut out = Vec::new();
+    // A comparison step ends the resolution unless it holds: what comes
+    // after it isn't needed to do anything.
+    let mut after_condition = false;
     for s in resolve {
-        let ExprKind::Call(f, args) = &s.kind else { continue };
+        let ExprKind::Call(f, args) = &s.kind else {
+            after_condition |= matches!(s.kind, ExprKind::Binary(..));
+            continue;
+        };
         let cards = match f.as_str() {
+            // Windstorm of Etaqua: the cards it turns over (when nothing
+            // before it must have happened first).
+            "change_position" if !after_condition => args.first().filter(|a| matches!(&a.kind, ExprKind::Call(g, _) if g == "all")),
             "select" => Some(s),
             // `special_summon(filter, count, zones)`: picks like a select.
             "special_summon" if positional(args).len() == 3 => Some(s),
@@ -823,6 +832,8 @@ impl Cx<'_> {
             ("attacks", _) => self.err(&e.pos, "`attacks` takes `this` and a count: attacks(this, 2)"),
             // Light of Intervention, Banisher of the Light.
             ("cannot_set", []) => Ok((op::continuous::NO_SETS, 0, 0, 0, 0)),
+            // Anti-Spell Fragrance.
+            ("set_spells_first", []) => Ok((op::continuous::SPELLS_SET_FIRST, 0, 0, 0, 0)),
             // Mirror Wall.
             ("halve_attackers", []) => Ok((op::continuous::HALVE_ATTACKERS, 0, 0, 0, 0)),
             // Kotodama.
@@ -863,7 +874,7 @@ impl Cx<'_> {
             ("reveal_hand", [who]) if who_mask(who).is_some() => Ok((op::continuous::REVEAL_HAND, who_mask(who).expect("checked"), 0, 0, 0)),
             ("reveal_hand", _) => self.err(&e.pos, "`reveal_hand` takes whose hands: reveal_hand($opp), reveal_hand($user | $opp), reveal_hand(turn_player())"),
             ("banish_instead", []) => Ok((op::continuous::BANISH_INSTEAD, 0, 0, 0, 0)),
-            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `banish_instead`, `reveal_hand`, `cannot_change_position`, `battle_substitute`, `reflect_battle_damage`, `unaffected_by_spells`, `cannot_be_attacked`, `race_becomes`, `megamorph`, `grave_damage`, `win`)")),
+            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `set_spells_first`, `banish_instead`, `reveal_hand`, `cannot_change_position`, `battle_substitute`, `reflect_battle_damage`, `unaffected_by_spells`, `cannot_be_attacked`, `race_becomes`, `megamorph`, `grave_damage`, `win`)")),
         }
     }
 
@@ -1696,6 +1707,13 @@ impl Cx<'_> {
                 self.op(Op::NoSpellTraps);
                 Ok(Ty::Unit)
             }
+            // Mesmeric Control.
+            "no_position_changes" => {
+                self.arity(e, name, args, &[1], "players: no_position_changes($opp) (during their next turn)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::NoPositionChanges);
+                Ok(Ty::Unit)
+            }
             "start_of_main_phase_1" => {
                 self.arity(e, name, args, &[0], "nothing: start_of_main_phase_1() holds in Main Phase 1 while nothing was done yet in it")?;
                 self.op(Op::PhaseStart);
@@ -1832,6 +1850,12 @@ impl Cx<'_> {
                     put_smart(&mut self.out, if flip_effects { 0 } else { op::FLIP_QUIET });
                 }
                 Ok(if name == "reveal" { Ty::Unit } else { Ty::Cards })
+            }
+            "turn_of" => {
+                self.arity(e, name, args, &[1], "players: turn_of($opp) holds during their turn")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::TurnOf);
+                Ok(Ty::Bool)
             }
             "turn_player" => {
                 self.arity(e, name, args, &[0], "nothing: turn_player() is the player whose turn it is")?;

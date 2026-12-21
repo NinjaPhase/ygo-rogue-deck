@@ -73,7 +73,8 @@ another replaces its text: the file holds only rules in force.
   (for review, was D90)
 - `scripts-by-series` - One file per set, one folder per series:
   `core/scripts/<series>/<set>/<set>.ygo` (`series1/vol4/vol4.ygo`,
-  `series2/magic_ruler/magic_ruler.ygo`). (user, was D105)
+  `series2/magic_ruler/magic_ruler.ygo`). A promo set with no short name
+  uses its set code in lower case (`series1/g4/g4.ygo`). (user, was D105)
 - `printed-numbers-kept` - A set's card numbers come from its Yugipedia
   list (`MR-01`); never make numbers up. A number missing from `set_cards`
   is a gap in the import: report it, don't invent the card. (for review,
@@ -215,10 +216,14 @@ PSCT punctuation says where each part of the text goes.
   Spell. Counter Traps are Spell Speed 3: once a chain's last link is a
   Counter Trap, only a Counter Trap can answer it. (user, was D26, D95)
 - `requirements` - The compiler works out what a resolution needs to do
-  anything (cards to destroy, send, discard, Tribute or pick, when known
-  beforehand), and the effect isn't offered without it. Don't write
-  `count(...) > 0` conditions for that. Write one for anything else the
-  card needs. (user, was D18)
+  anything, and the effect isn't offered without it. It covers exactly:
+  the cards of `destroy(...)`, `send_to_graveyard(...)`, `discard(...)`
+  and `tribute(...)`; every `select(...)`; `special_summon(filter, n,
+  zones)`; `change_position(all(...))` when no condition step comes before
+  it (Windstorm of Etaqua); and a free Monster Zone for any summon or
+  control change. Only when the cards are known before the effect is used
+  (no slot, no `declared()`). Don't write `count(...) > 0` for those; write
+  one for anything else the card needs. (user, was D18)
 - `no-requirement-from-the-unknown` - A filter that reads a slot or
   `declared()` is known only as the effect resolves: the compiler makes no
   requirement from it (Earthshaker). (for review, was D215)
@@ -255,8 +260,10 @@ PSCT punctuation says where each part of the text goes.
   field aren't offered. (for review, was D163)
 - `once-per-turn` - "Once per turn:" is `limit: once_per_turn;`, each copy
   on its own (reset when it leaves the field). "You can only use this
-  effect of X once per turn" is `limit: once_per_turn_by_name;`, shared by
-  all copies. (for review, was D92, D101)
+  effect of X once per turn" and "You can only activate 1 \"X\" per turn"
+  are `limit: once_per_turn_by_name;`, shared by all copies of that
+  player's, counted as it is activated (Sangan, Ring of Destruction).
+  (for review, was D92, D101)
 - `once-while-face-up` - `limit: once_while_face_up;`: used once, not again
   until it leaves the field. It holds for triggers too. (for review, was
   D81, D157)
@@ -268,11 +275,14 @@ PSCT punctuation says where each part of the text goes.
 - `effects-on-the-field` - `from: field;` is a face-up Spell/Trap's own
   effect used where it is, in your Main Phase (Type Zero Magic Crusher),
   not its activation. (for review, was D149)
-- `continuous-trap-activation` - A Continuous Trap is two effects: its
-  activation (`label: "Activate this card."; resolve: [];`), then what it
-  does while face-up. Keep the placeholder: the compiler can't tell it
-  apart from a Trap whose first effect is its activation (Appropriate).
-  (for review, was D112, Milestone 24)
+- `continuous-trap-activation` - A Continuous Spell/Trap whose face-up
+  part is only lasting effects is one effect with only `continuous:` (it
+  is activated and stays: Royal Decree, Call of Darkness, Anti-Spell
+  Fragrance). One whose face-up part is a trigger or an effect to use is
+  two effects: its activation (`label: "Activate this card."; resolve:
+  [];`), then that effect (Robbin' Goblin). Keep that placeholder: the
+  compiler can't tell it apart from a Trap whose first effect is its
+  activation (Appropriate). (for review, was D112, Milestone 24)
 - `summon-procedures` - A card's own Special Summon ("can be Special
   Summoned by ...") is a `summon { label; cost; }` field: from the hand in
   its owner's Main Phase, the cost paid and the card summoned at once,
@@ -281,9 +291,12 @@ PSCT punctuation says where each part of the text goes.
 
 ## 5. Resolution
 
-- `rechecks-on-resolution` - Compare each card with its ygopro script for
-  what it re-checks. Re-check a target by filtering it again: Trap Hole's
-  `destroy(all(face_up & atk >= 1000, $target.1))`. (for review, was D75)
+- `rechecks-on-resolution` - The engine's own check of a target at
+  resolution is only that the same card is still in the same place.
+  Anything else (still face-up, ATK still 1000 or more) the script must
+  re-check by filtering the target again: Trap Hole's
+  `destroy(all(face_up & atk >= 1000, $target.1))`. Compare each card
+  with its ygopro script for what it re-checks. (for review, was D75)
 - `condition-step-ends-resolution` - A comparison as a `resolve:` step
   (`count(monster, $target.1 | $target.2) == 3`) ends the resolution there
   unless it holds: Two-Pronged Attack destroys nothing unless all 3 targets
@@ -298,8 +311,11 @@ PSCT punctuation says where each part of the text goes.
   D24, D25)
 - `cards-that-left-still-answer` - For the rest of the step, a card an
   action just took from the field still answers through `$out` for its
-  name, tests and ATK as it was there (0 if it was Set): Nobleman of
-  Crossout's `count(flip, $out.1) > 0`. (for review, was D100, D140)
+  name, tests, ATK as it was there (0 if it was Set), and printed
+  `original_atk`/`original_def`: Nobleman of Crossout's `count(flip,
+  $out.1) > 0`, Ring of Destruction's `sum(original_atk, $out.1)`. Other
+  stats of a card that left (DEF, Level) read 0: add what a card needs to
+  `Op::Sum`/`vm_prop` in `engine/script.rs`. (for review, was D100, D140)
 - `slots-follow-their-cards` - A step that takes cards out of a hand,
   Deck, GY or banished pile moves the slots pointing further along it, so
   `$out.2` still names its card. (for review, was D168)
@@ -506,107 +522,30 @@ PSCT punctuation says where each part of the text goes.
 Alphabetical.
 
 - `amphibious-bugroth` - See `database-names`.
-- `ameba-and-griggle` - Their owner uses their effect though the opponent
-  controls them: "your opponent" is the player who took it. Once while
-  face-up. (for review, was D157)
-- `banisher-of-the-light` - Banishes a card that would go to any GY, but
-  not itself as it leaves. (for review, was D166)
-- `big-eye` - Always the top 5 (fewer if the Deck has fewer), ordered in
-  one pick (`reorder_deck_top`). (for review, was D87)
-- `call-of-darkness` - "Monster Reborn cannot be played" holds for both
-  players (the text names none), as `cannot_activate(name ==
-  monster_reborn)`; Setting it stays allowed. Monsters Special Summoned by
-  Monster Reborn are sent to the GY. (user, was D218)
-- `chain-energy` - Charges as the action is taken (Normal Summon, Set, a
-  Spell/Trap activated from the hand) and when an effect Special Summons
-  from the hand; without the LP they can't be done. Each copy adds 500.
-  (for review, was D188)
-- `cocoon-of-evolution` - `turns_equipped(cocoon_of_evolution) >= 2` for
-  Larvae Moth: Equip Cards count their controller's End Phases while
-  equipped. (for review, was D89)
-- `cyber-jar-and-spear-cretin` - Cyber Jar summons every revealed Level 4
-  or lower monster, each player choosing face-up Attack or face-down
-  Defense for theirs. Spear Cretin's GY effect works only once its FLIP
-  effect resolved (`mark`/`marked`), and each player may pick Spear Cretin
-  itself. (for review, was D183)
-- `dimensionhole-and-lightforce-sword` - The monster comes back to its own
-  zone in the position it left in; the zone can't be used meanwhile. If
-  the card was moved while banished, nothing returns. Lightforce Sword's
-  card comes back to the hand at the opponent's 4th Standby Phase. (for
-  review, was D180)
-- `dragon-seeker-and-trap-master` - Both target (as ygopro). Trap Master
-  targets a face-down card or a face-up Trap in the Spell & Trap Zones
-  (not the Field Zone), reveals it, and destroys it if it is a Trap.
-  Dragon Seeker may pick a Dragon on either side. (for review, was D220)
-- `earthshaker` - The second declaration can't repeat the first; the
-  opponent picks between the two. (for review, was D182)
-- `exodia` - `continuous: [ win(condition) ]` with `from: hand;`, checked
-  after every action for cards in either hand, turn player first. (for
-  review, was D103)
-- `fake-trap` - `destroy_instead(this)`: when the link would destroy its
-  controller's Traps in the Spell & Trap Zone, they are spared (Set ones
-  revealed) and Fake Trap is destroyed instead, once. (for review, was
-  D86)
-- `forced-requisition` - Its activation answers a discard and already makes
-  the opponent discard as many. Face-up, later discards add up and one
-  trigger answers them all. The opponent picks their cards. (for review,
-  was D196)
-- `gale-dogra-pays-as-a-cost` - Its 3000 LP is a cost though the text has
-  no `;` (as ygopro); the send is the effect, picked by the player.
-  (for review, was D223)
-- `gamble-and-invader-of-the-throne` - A skipped turn passes straight to
-  the other player's next turn. Invader of the Throne's switch is for
-  good, each monster into the other's zone, and it can't be activated in
-  the Battle Phase. (for review, was D171)
-- `graverobber` - The 2000 damage is charged when the borrowed Spell is
-  activated, not when it is Set. An unused one in the hand goes back to
-  its owner's GY at the end of the turn. (for review, was D197)
-- `greenkappa-and-penguin-soldier` - Greenkappa targets exactly 2 Set
-  Spell/Traps (Spell & Trap and Field Zones, either side) and destroys
-  those still Set. Penguin Soldier is optional: 1 or 2 monsters, itself
-  included. (for review, was D227)
-- `ground-collapse` - The player picks its zones from a list, one at a
-  time, only empty usable ones. (for review, was D193)
-- `insect-imitation` - See `offer-only-what-can-finish`.
-- `jigen-bakudan` - Its Standby Tribute is mandatory, though it has a
-  `prompt:`. To confirm with the user. (for review, Milestone 24)
-- `kiseitai` - A rule at the start of the Damage Step, not a chained
-  effect: attacked face-down, it becomes an Equip Card on the attacker and
-  the battle ends (no flip, no damage). No free zone: the attack goes on.
-  (for review, was D192)
-- `kotodama` - A newcomer with an old monster's name is destroyed;
-  monsters that arrived together, or were there as Kotodama came face-up,
-  are all destroyed. A monster flipped face-up is a newcomer. (for review,
-  was D189)
-- `light-of-intervention` - A Set is a Normal Summon in face-up Defense (no
-  FLIP effect); a face-down Special Summon is face-up Defense; nothing can
-  be turned face-down. (for review, was D164)
-- `magical-hats` - Its Spells/Traps are monsters with no effects while
-  face-down. The 3 are shuffled among their zones; references move with
-  them. Destroyed when the Battle Phase ends. Needs 2 free Main Monster
-  Zones of the player's own. (for review, was D200, D204; see
-  `on-the-field`)
-- `megamorph-and-skull-invitation` - Megamorph compares LP as the ATK is
-  read; equal LP leaves it. Skull Invitation's damage is dealt once the
-  step is done, 300 per card to each card's owner. (for review, was D179)
-- `mirror-wall` - It marks an attacker as it attacks, at the start of the
-  Damage Step and at damage calculation, so one activated in answer to the
-  attack still halves it. Each halves once, rounding up. (for review, was
-  D181)
-- `morphing-jar-2` - Counts every monster shuffled away, a Fusion Monster
-  to the Extra Deck included. (for review, was D194)
-- `mushroom-man-2` - Its 300 is damage. (user, was D113)
-- `mooyan-curry` - The player chooses who gains the LP:
-  `gain_lp(choose_player(), 200)`. (user, was D63)
-- `prohibition` - The declared name can't be summoned, Set, activated,
-  flipped, attack, change position, trigger, or be Fusion Material or the
-  Fusion Monster; it can be Tributed. Cards with the name on the field
-  when declared stay free while they stay. Ends when Prohibition leaves or
-  is negated. (for review, was D199, D203)
-- `relinquished-and-thousand-eyes-restrict` - "Cannot change their battle
-  positions" stops their controllers only (effects still can), Flip
-  Summons too. The reflected damage is effect damage. (for review, was
-  D175)
+- `anti-spell-fragrance` - `continuous: [ set_spells_first() ]`. While it is
+  face-up, a Spell Card (either player's) is activated only Set, and only
+  once a turn of its controller's has begun since it was Set ("until their
+  next turn after Setting them"). Then it is free, in either player's
+  turn: a Quick-Play Spell Set in your turn can't answer in your
+  opponent's next turn, but can from your next turn on. This holds for a
+  Spell Set before it came face-up. Never from the hand. ygopro frees a
+  Quick-Play the turn after it was Set, and limits only
+  Spells Set while it is face-up; the text wins. (for review)
+- `mesmeric-control` - `no_position_changes($opp)`: a lock on the player
+  for their next turn only (not the rest of this one, if it is theirs),
+  not on the monsters there when it was activated, so monsters that
+  arrive later are covered. It stops their controller changing positions
+  and Flip Summoning (as `relinquished-and-thousand-eyes-restrict`); card
+  effects still change them. (for review)
+- `ring-of-destruction` - "During your opponent's turn" is `turn_of($opp)`.
+  The target's ATK against their LP is checked on activation only (as
+  ygopro and the OCG ruling): on resolution it needs only to be still
+  there and face-up. The damage is the destroyed monster's printed ATK
+  (`sum(original_atk, $out.1)`), to you, then the same to the opponent;
+  if the first ends the duel, the second isn't dealt. `limit:
+  once_per_turn_by_name` is per player. Not handled: a target taken over by
+  Enemy Controller before resolution (still destroyed, per the OCG ruling),
+  since a target is a place. (for review)
 - `shield-and-sword` - Swaps original ATK and DEF till the turn ends;
   changes on top apply to the swapped values. (for review, was D118)
 - `shift-and-fairys-hand-mirror` - They target at activation, from the
@@ -623,6 +562,11 @@ Alphabetical.
   (for review, was D187, D201)
 - `the-immortal-of-thunder` - Loses 5000 LP (`lose_lp`) only once its FLIP
   effect has resolved (`mark`). (for review, was D113, D117)
+- `windstorm-of-etaqua` - Every face-up monster the opponent controls goes
+  to the other position (`change_position(all(face_up, $opp.monster_zone),
+  position = other)`); Set monsters are left alone. It isn't offered with
+  none (`requirements`, which now covers a `change_position(all(...))`
+  that nothing needs to happen before). (for review)
 - `weather-report` - The second Battle Phase comes right after the first.
   (for review, was D194)
 - `declarations` - `declare(...)` is its own prompt: Types and Attributes

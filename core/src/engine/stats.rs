@@ -322,6 +322,7 @@ impl Duel {
     /// `cannot_change_position(<filter>)` (Thousand-Eyes Restrict).
     pub(super) fn position_kept(&self, r: CardRef) -> bool {
         self.field_card(r).is_some_and(|m| m.kept_until.is_some_and(|t| self.turn <= t))
+            || self.position_locks.iter().any(|&(p, turn)| p == r.player && self.turn == turn)
             || self.rules(crate::script::op::rule::NO_POSITION_CHANGE).into_iter().any(|(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r))
     }
 
@@ -344,6 +345,11 @@ impl Duel {
     /// A face-up card says so (`cannot_set()`: Light of Intervention).
     pub(super) fn no_sets(&self) -> bool {
         self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSets)
+    }
+
+    /// A face-up card says so (`set_spells_first()`: Anti-Spell Fragrance).
+    pub(super) fn spells_set_first(&self) -> bool {
+        self.continuous().iter().any(|(_, _, c)| *c == Continuous::SpellsSetFirst)
     }
 
     /// A face-up card says so (`banish_instead()`: Banisher of the Light):

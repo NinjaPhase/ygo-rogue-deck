@@ -1,0 +1,48 @@
+// Duel Monsters 4: Yugi Deck promos (G4): its 4 cards with effects, a
+// Spell and 3 Traps. Gamma the Magnet Warrior is a Normal Monster. Labels
+// are the cards' current text, "LP" for "Life Points".
+
+// Flips every face-up monster to the other position (a Set monster isn't
+// face-up, so is left alone).
+card windstorm_of_etaqua {
+    effect {
+        label: "Change the battle positions of all face-up monsters your opponent controls.";
+        resolve: [ change_position(all(face_up, $opp.monster_zone), position = other) ];
+    }
+}
+
+// A Continuous Trap with only a lasting effect: it is activated, then it
+// holds (a Spell Card is activated only Set, from the turn after).
+card anti_spell_fragrance {
+    effect {
+        label: "Both players must Set Spell Cards before activating them, and cannot activate them until their next turn after Setting them.";
+        continuous: [ set_spells_first() ];
+    }
+}
+
+// The opponent's monsters can't change position by their controller
+// during their next turn; card effects still can.
+card mesmeric_control {
+    effect {
+        label: "During your opponent's next turn after you activate this card, your opponent cannot change the battle positions of monsters, except with a card effect.";
+        resolve: [ no_position_changes($opp) ];
+    }
+}
+
+// Not re-checked against their LP on resolution, only that it is still
+// there and face-up. The damage is the original ATK; if it ends the duel
+// the second damage isn't dealt.
+card ring_of_destruction {
+    effect {
+        label: "During your opponent's turn: Target 1 face-up monster your opponent controls whose ATK is less than or equal to their LP; destroy that face-up monster, and if you do, take damage equal to its original ATK, then inflict damage to your opponent, equal to the damage you took. You can only activate 1 \"Ring of Destruction\" per turn.";
+        condition: [ turn_of($opp) ];
+        limit: once_per_turn_by_name;
+        resolve: [
+            target(face_up & atk <= lp($opp), 1, $opp.monster_zone, 1),
+            destroy(all(face_up, $target.1), 1),
+            count(card, $out.1) > 0,
+            damage($user, sum(original_atk, $out.1)),
+            damage($opp, sum(original_atk, $out.1))
+        ];
+    }
+}

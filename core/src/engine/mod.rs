@@ -180,6 +180,9 @@ pub struct Duel {
     /// Players who can't activate or Set Spell/Trap Cards before this
     /// turn (Cold Wave): (the player, the turn it ends).
     no_spell_traps: Vec<(PlayerId, u32)>,
+    /// Players who can't change their monsters' battle positions during
+    /// one turn of theirs (Mesmeric Control): (the player, that turn).
+    position_locks: Vec<(PlayerId, u32)>,
     /// The turn player did something in this phase (Cold Wave's "at the
     /// start of Main Phase 1").
     phase_acted: bool,
@@ -265,6 +268,7 @@ impl Duel {
             happenings_open: 0,
             destroying: None,
             no_spell_traps: Vec::new(),
+            position_locks: Vec::new(),
             phase_acted: false,
             banished_instead: Vec::new(),
             skip_turns: Vec::new(),

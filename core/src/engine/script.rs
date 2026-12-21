@@ -513,6 +513,13 @@ impl Duel {
             }
             Op::CardCode => st.stack.push(Value::Int(arg(0) as i32)),
             Op::TurnPlayer => st.stack.push(Value::Players(vec![self.turn_player])),
+            Op::TurnOf => {
+                let whose = match pop(st)? {
+                    Value::Players(ps) => ps.contains(&self.turn_player),
+                    _ => false,
+                };
+                st.stack.push(Value::Int(whose as i32));
+            }
             // Main Phase 1, nothing done in it yet (Cold Wave).
             Op::PhaseStart => st.stack.push(Value::Int((self.phase == Phase::Main1 && !self.phase_acted) as i32)),
             Op::InBattlePhase => {
@@ -652,6 +659,12 @@ impl Duel {
                     let gone = left.is_some() || r.loc == Location::Monster && self.field_card(r).is_none();
                     total += match left {
                         Some(l) if prop == 0 && (l.face_up || !face_up_only) => l.atk,
+                        // As printed, whatever it was on the field
+                        // (Ring of Destruction's `original_atk`).
+                        Some(_) if prop == 7 || prop == 8 => match self.vm_prop(r, prop) {
+                            Value::Int(n) => n,
+                            _ => 0,
+                        },
                         _ if gone => 0,
                         _ => match self.vm_prop(r, prop) {
                             Value::Int(n) => n,
@@ -762,6 +775,7 @@ impl Duel {
             | Op::KeepPosition
             | Op::NegateTurn
             | Op::NoSpellTraps
+            | Op::NoPositionChanges
             | Op::SwitchControl
             | Op::EquipMonster
             | Op::Declare
@@ -1015,7 +1029,7 @@ impl Duel {
                 st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
-            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext | Op::NegateTurn | Op::NoSpellTraps => {
+            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext | Op::NegateTurn | Op::NoSpellTraps | Op::NoPositionChanges => {
                 take(st);
                 Vec::new()
             }
@@ -2645,6 +2659,17 @@ impl Duel {
                 if let Some(Value::Players(ps)) = pop() {
                     for p in ps {
                         self.no_spell_traps.push((p, until));
+                    }
+                }
+            }
+            // Those players' monsters can't change position, by their
+            // controllers, during their next turn (Mesmeric Control).
+            Op::NoPositionChanges => {
+                if let Some(Value::Players(ps)) = pop() {
+                    for p in ps {
+                        // Their next turn: not this one if it is theirs.
+                        let next = if p == self.turn_player { self.turn + 2 } else { self.turn + 1 };
+                        self.position_locks.push((p, next));
                     }
                 }
             }

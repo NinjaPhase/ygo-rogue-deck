@@ -45,6 +45,10 @@ to say something, find a card that does it already (`grep -rn
   `.keeptree` file, commit there and do not merge into `main`.
 - **Run the test suite once, at the end** (section 5). Not mid-task.
 - **Never run `cargo fmt`.** The repo isn't rustfmt-formatted.
+- **Keep each file's line endings.** Some sources are CRLF
+  (`compile.rs`, `script.rs`, `legal.rs`), some LF (`op.rs`,
+  `effects.rs`, `stats.rs`). Edit in place; never rewrite a whole file
+  with other line endings.
 - **No `Co-Authored-By` or other Claude attribution in commits.**
 
 ### Yugipedia constraints
@@ -154,6 +158,8 @@ read the text with CARD_INTERPRETATIONS.md section 2. In short:
 | "FLIP:" | `condition: [ when(flipped(this)) ];` |
 | "When/If ... is Summoned" etc. | a `when(...)` event (YGOSCRIPT.md section 5) |
 | "During your Standby Phase" | `during($user.standby_phase)` |
+| "During your opponent's turn" | `condition: [ turn_of($opp) ];` |
+| A Continuous Spell/Trap that only holds a rule | one effect with only `continuous:` (rule `continuous-trap-activation`) |
 | "Once per turn:" | `limit: once_per_turn;` |
 | "... and if you do, ..." | a condition step (rule `and-if-you-do`) |
 | Old text with no `:` | decide whether it starts a chain; add a rule |
@@ -226,7 +232,8 @@ Delete the new copy; if the old one is wrong, fix it where it is.
 
 Add `core/tests/it/ygoscript_<set>.rs` and a `mod` line for it in
 `core/tests/it/main.rs`. Copy the helpers from the top of
-`core/tests/it/ygoscript_booster5.rs`:
+`core/tests/it/ygoscript_booster5.rs`, and `next_turn` and
+`into_their_turn` from `core/tests/it/ygoscript_g4.rs`:
 
 | Helper | What it does |
 |---|---|
@@ -239,6 +246,8 @@ Add `core/tests/it/ygoscript_<set>.rs` and a `mod` line for it in
 | `activate(d, id, targets)` | Activates a card from player 0's hand |
 | `run(d)` | Passes windows, answers Asks yes, takes the first Pick; stops at anything else |
 | `use_trigger(d)` | Activates a trigger waiting for its targets (`PromptKind::ChooseTargets`) |
+| `next_turn(d)` (g4) | Ends the turn and goes to the next player's Main Phase 1 |
+| `into_their_turn(d)` (g4) | From player 0's turn to player 1's Main Phase 1 |
 
 Card ids are constants at the top (`const SILVER_FANG: CardId =
 90357090;`): look them up in `cards.db` and say in a comment what the
@@ -266,8 +275,12 @@ Write one test per card or mechanic that checks:
 - **Every pick on the field, in a hand or a GY prompts**
   (`PromptKind::Pick`), even with one choice (rule `pick-by-default`).
   `run` takes the first; pick yourself when the test is about which.
-- **Turn 1 has no Battle Phase.** Use `next_turn`-style helpers (see
-  `ygoscript_vol7.rs`) or start later.
+- **Turn 1 has no Battle Phase.** Use `next_turn` to get to turn 2 or
+  later.
+- **A window opens only for a player with something to activate.** To
+  test a card in the opponent's turn, `next_turn`, then `NextPhase`
+  from their Main Phase 1: player 0 gets a `PromptKind::Window` if (and
+  only if) something of theirs can be used.
 - **The End Phase needs `Action::EndTurn`** to finish the turn.
 - **Asks and windows** stop the duel until answered: `run` answers them;
   a bare `d.apply(...)` leaves them open.
@@ -280,7 +293,8 @@ Write one test per card or mechanic that checks:
 
 **Don't run tests while working**: the suite takes minutes. Catch
 compile errors with `cargo check -p duel_core --tests`. Run the tests
-once, at the end: your file first if you like
+at the end (and again after fixing what failed): your file first if you
+like
 (`cargo test -p duel_core --test it -- ygoscript_<set>`), then the full
 suite:
 
@@ -367,6 +381,13 @@ the reading behind it in CARD_INTERPRETATIONS.md.
 | VM | `core/src/engine/script.rs` | List the op among the actions in `vm_step`; handle it in `script_plan` (how many stack values it pops while planning, with no side effects); carry it out in `vm_action` |
 | Rules | `core/src/engine/*.rs` | `legal.rs` (what can be done), `chain.rs` (activating, resolving), `battle.rs`, `turn.rs` (phases, End Phase counts), `stats.rs` (ATK/DEF), `marks.rs` (badges), `apply.rs` (todo queue) |
 | Field state | `core/src/state.rs` | `FieldCard` fields. They're serialised in saves, so add `#[serde(default)]` |
+| Duel-wide timed state | `core/src/engine/mod.rs` | A `Duel` field for an effect on a player for some turns, tied to no card on the field (Cold Wave's `no_spell_traps`, Mesmeric Control's `position_locks`): set by the VM action, read where the rule is checked (`legal.rs`, `stats.rs`) |
+
+**Where a lasting effect lives.** While a face-up card stays: a
+`continuous:` effect (`Continuous` in `effects.rs`, or a filter rule).
+On particular cards for a while: a `FieldCard` field (`kept_until`,
+Dark Zebra). On a player for a while, whatever arrives later: a `Duel`
+field, as above.
 
 ### The VM contract
 
