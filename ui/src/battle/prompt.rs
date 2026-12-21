@@ -2,7 +2,7 @@
 //! something? which?), and the chain modes that answer it for you.
 
 use duel_core::*;
-use duel_core::engine::{Happening, WindowCause, opponent};
+use duel_core::engine::{DeclareKind, Happening, WindowCause, opponent};
 
 use crate::scene::HUMAN;
 use super::{Battle, SelKind, Selection, Then};
@@ -222,6 +222,30 @@ impl Battle {
                     .by(card, "Coin toss"),
             );
         }
+        // A script's `declare(...)`: a Type or an Attribute (icons), or one
+        // of its options (DNA Surgery, 7 Completed).
+        if let PromptKind::Declare { card } = self.duel.prompt().kind
+            && let Some((kind, labels)) = self.duel.declare_options()
+        {
+            let title = match kind {
+                DeclareKind::Race => "Declare 1 Type",
+                DeclareKind::Attribute => "Declare 1 Attribute",
+                DeclareKind::Option => "Choose 1",
+            };
+            let options = labels
+                .iter()
+                .enumerate()
+                .map(|(i, l)| (declare_label(kind, l), Then::Apply(Action::Declare { index: i as u8 })))
+                .collect();
+            let w = WindowPrompt::new(title.to_string(), Vec::new(), options).by(card, "Declare");
+            return Some(match kind {
+                DeclareKind::Option => w,
+                _ => {
+                    let faces = labels.iter().map(|l| Face::Icon(declare_icon(kind, l))).collect();
+                    w.shown(Look::Icons, faces)
+                }
+            });
+        }
         // A script's `ask(...)`: yes or no.
         if let PromptKind::Ask { card } = self.duel.prompt().kind {
             let options = [("Yes", true), ("No", false)]
@@ -432,5 +456,33 @@ mod head_tests {
     fn this_cards_atk_is_the_figure() {
         let t = fill_figures("Choose a face-up monster with DEF less than or equal to this card's ATK to destroy", Some(1200), Some(1600));
         assert_eq!(t, "Choose a face-up monster with DEF less than or equal to 1,200 ATK to destroy");
+    }
+}
+
+/// A declared Type's or Attribute's name as shown ("Beast-Warrior",
+/// "Winged Beast", "DARK"); an option as written.
+fn declare_label(kind: DeclareKind, l: &str) -> String {
+    match kind {
+        DeclareKind::Attribute => l.to_uppercase(),
+        DeclareKind::Race if l == "winged" => "Winged Beast".into(),
+        DeclareKind::Race => l
+            .split_inclusive([' ', '-'])
+            .map(|w| {
+                let mut c = w.chars();
+                c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
+            })
+            .collect(),
+        DeclareKind::Option => l.to_string(),
+    }
+}
+
+/// The icon for a declared Type or Attribute, under `assets/img/icons/ygo`.
+fn declare_icon(kind: DeclareKind, l: &str) -> String {
+    match kind {
+        DeclareKind::Attribute => format!("attributes/att_{l}.png"),
+        _ => {
+            let name = if l == "winged" { "winged_beast".to_string() } else { l.replace([' ', '-'], "_") };
+            format!("monster_types/type_{name}.png")
+        }
     }
 }

@@ -364,6 +364,16 @@ impl RuleAgent {
             }
             return Action::Answer { yes: true };
         }
+        // A script's `declare(...)`: the first (a Type: the one most of the
+        // opponent's face-up monsters have, for The Regulation of Tribe).
+        if let PromptKind::Declare { .. } = duel.prompt().kind {
+            let a = duel.ai_declare();
+            if let Some(t) = trace {
+                t.path = "declare".into();
+                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
+            }
+            return a;
+        }
         // A script's `choose_player()` (Mooyan Curry's LP): itself.
         if let PromptKind::ChoosePlayer { .. } = duel.prompt().kind {
             let a = Action::ChoosePlayer { opponent: false };

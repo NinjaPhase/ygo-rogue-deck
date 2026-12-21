@@ -110,6 +110,10 @@ pub struct FieldCard {
     /// card) (Vampire Baby, Sword Hunter).
     #[serde(default)]
     pub battle_kills: Vec<(u32, PlayerId, CardId)>,
+    /// What it declared (an index in `effects::RACES` for a Type: DNA
+    /// Surgery).
+    #[serde(default)]
+    pub declared: Option<u16>,
     /// What a scripted equip gives its monster: ATK, DEF.
     pub script_equip: [i32; 2],
     /// It was Special Summoned (not Normal or Flip Summoned, nor Set).
@@ -211,6 +215,7 @@ impl FieldCard {
             negated_turn: None,
             kept_until: None,
             battle_kills: Vec::new(),
+            declared: None,
             script_equip: [0, 0],
             special: false,
             script_original: None,

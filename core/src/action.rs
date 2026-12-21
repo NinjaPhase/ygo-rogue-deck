@@ -56,4 +56,7 @@ pub enum Action {
     CallCoin { heads: bool },
     /// Answer a script's `ask(...)`: yes or no.
     Answer { yes: bool },
+    /// Answer a script's `declare(...)`: the option at `index`
+    /// (`Duel::declare_options`).
+    Declare { index: u8 },
 }

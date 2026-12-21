@@ -390,6 +390,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::REVEAL_HAND_TURN => Continuous::RevealTurnHand,
                 continuous::BATTLE_SUBSTITUTE => Continuous::BattleSubstitute,
                 continuous::REFLECT_BATTLE_DAMAGE => Continuous::ReflectBattleDamage,
+                continuous::RACE_DECLARED => Continuous::RaceDeclared,
+                continuous::LP_SCALED_ATK => Continuous::EquippedLpScaledAtk,
+                continuous::GRAVE_DAMAGE => Continuous::GraveDamage { n: x },
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
@@ -413,6 +416,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             d.continuous.push(match kind {
                 super::op::rule::NEGATE => Continuous::Negate { pred },
                 super::op::rule::NO_ACTIVATION => Continuous::NoActivation { pred },
+                super::op::rule::SPELL_IMMUNE => Continuous::SpellImmune { pred },
+                super::op::rule::NOT_ATTACKED => Continuous::NotAttacked { pred },
                 _ => Continuous::NoPositionChange { pred },
             });
         }

@@ -53,9 +53,30 @@ impl Duel {
             .filter(|f| f.position.is_face_up())
             .find_map(|f| f.script_original)
             .map_or(base, |o| o[k_orig]);
+        // Megamorph: doubled while its controller has less LP, halved
+        // while more.
+        let immune = self.spell_immune(r);
+        let base = match self.equips_of(r).into_iter().find(|&(id, eq)| {
+            k == 0
+                && !immune
+                && !self.negated_at(eq)
+                && self.card(id).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::EquippedLpScaledAtk))
+        }) {
+            Some((_, eq)) => {
+                let (mine, theirs) = (self.players[eq.player].lp, self.players[opponent(eq.player)].lp);
+                match mine.cmp(&theirs) {
+                    Ordering::Less => base * 2,
+                    Ordering::Greater => base / 2,
+                    Ordering::Equal => base,
+                }
+            }
+            None => base,
+        };
+        let spell_card = |at: CardRef| self.card_at(at).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Spell);
         let equips: i32 = self
             .equips_of(r)
             .into_iter()
+            .filter(|&(_, eq)| !(immune && spell_card(eq)))
             .filter(|&(_, eq)| !self.negated_at(eq))
             .filter_map(|(_, eq)| self.field_card(eq))
             .filter(|f| f.position.is_face_up())
@@ -73,6 +94,7 @@ impl Duel {
         let field: i32 = self
             .continuous()
             .into_iter()
+            .filter(|&(_, at, _)| !(immune && spell_card(at)))
             .filter_map(|(p, at, c)| match c {
                 Continuous::Boost { races: rs, atk, def } if rs.iter().any(|x| races.iter().any(|y| y.eq_ignore_ascii_case(x))) => {
                     Some(if k == 0 { atk } else { def })
@@ -149,9 +171,58 @@ impl Duel {
         self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.level)
     }
 
-    /// The Types of the card at `r` (one, for a monster).
+    /// The Types of the card at `r` (one, for a monster): a face-up monster
+    /// on the field is the Type a face-up DNA Surgery declared.
     pub fn races_of(&self, r: CardRef) -> Vec<String> {
+        if r.loc == Location::Monster
+            && self.field_card(r).is_some_and(|m| m.position.is_face_up())
+            && let Some(d) = self.declared_race()
+        {
+            return vec![crate::effects::RACES[d].to_string()];
+        }
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect()
+    }
+
+    /// The Type a face-up `race_becomes(declared())` card declared (DNA
+    /// Surgery), looked at directly (not through `continuous`, which reads
+    /// Types).
+    fn declared_race(&self) -> Option<usize> {
+        for p in 0..2 {
+            for f in self.players[p].spell_traps.iter().flatten().filter(|f| f.position.is_face_up() && f.negated_turn != Some(self.turn)) {
+                let Some(d) = f.declared else { continue };
+                if self.card(f.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::RaceDeclared))
+                    && (d as usize) < crate::effects::RACES.len()
+                {
+                    return Some(d as usize);
+                }
+            }
+        }
+        None
+    }
+
+    /// The monster at `r` is unaffected by Spell effects now (Deepsea
+    /// Warrior, The Legendary Fisherman: while "Umi" is face-up).
+    pub fn spell_immune(&self, r: CardRef) -> bool {
+        self.own_rule(r, |c| match c {
+            Continuous::SpellImmune { pred } => Some(*pred),
+            _ => None,
+        })
+    }
+
+    /// The monster at `r` can't be attacked now (The Legendary Fisherman).
+    pub fn not_attackable(&self, r: CardRef) -> bool {
+        self.own_rule(r, |c| match c {
+            Continuous::NotAttacked { pred } => Some(*pred),
+            _ => None,
+        })
+    }
+
+    /// A face-up monster's own rule (`unaffected_by_spells(...)`) whose
+    /// condition holds.
+    fn own_rule(&self, r: CardRef, rule: impl Fn(&Continuous) -> Option<u16>) -> bool {
+        let Some(m) = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) else { return false };
+        let Some(card) = self.card(m.card) else { return false };
+        card.effects.iter().flat_map(|e| &e.continuous).filter_map(&rule).any(|pred| !self.negated_at(r) && self.script_pred_on(r, pred, r))
     }
 
     /// The Attributes of the card at `r` (one, for a monster).

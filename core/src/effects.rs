@@ -269,6 +269,18 @@ pub enum Continuous {
     BattleSubstitute,
     /// `reflect_battle_damage(this)` (Relinquished).
     ReflectBattleDamage,
+    /// `race_becomes(declared())`: face-up monsters are the Type this card
+    /// declared (DNA Surgery).
+    RaceDeclared,
+    /// `megamorph(equipped)` (Megamorph).
+    EquippedLpScaledAtk,
+    /// `grave_damage(n)`: each card sent to a GY deals its owner n damage
+    /// (Skull Invitation).
+    GraveDamage { n: i32 },
+    /// `unaffected_by_spells(<condition>)` (Deepsea Warrior).
+    SpellImmune { pred: u16 },
+    /// `cannot_be_attacked(<condition>)` (The Legendary Fisherman).
+    NotAttacked { pred: u16 },
 }
 
 /// One pick an effect asks for, as the UI shows it.

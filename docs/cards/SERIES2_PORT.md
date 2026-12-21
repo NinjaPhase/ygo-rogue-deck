@@ -21,7 +21,8 @@ Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 (Equips and Spells), `seeds/series2_monsters.json` (monsters and Traps),
 `seeds/series2_wave2.json` (wave 2's cards), `seeds/series2_wave3.json`
 (wave 3's), `seeds/series2_wave4.json` (wave 4's), `seeds/series2_wave5.json` (wave
-5's), `seeds/series2_wave6.json` (wave 6's) and `seeds/series2_duel.json`
+5's), `seeds/series2_wave6.json` (wave 6's), `seeds/series2_wave7.json` (wave
+7's) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -114,18 +115,29 @@ and monsters equipped to a monster as cards.
 - **Thousand Eyes Bible (+4, 30 of 38):** Thousand-Eyes Restrict, Goblin
   Attack Force, Vampire Baby, Sword Hunter.
 
+## Scripted (wave 7)
+
+Declarations (a Type, an Attribute, or one of the card's options), a
+declared Type for every face-up monster, Spell immunity while "Umi" is
+face-up, ATK by LP, and damage for each card sent to a GY.
+
+- **Pharaoh's Servant (+1, 36 of 45):** Megamorph.
+- **Curse of Anubis (+3, 31 of 42):** DNA Surgery, The Regulation of
+  Tribe, 7 Completed.
+- **Thousand Eyes Bible (+3, 33 of 38):** Skull Invitation, Deepsea
+  Warrior, The Legendary Fisherman.
+
 ## Still to do, by what they need
 
 - **Toons:** Toon World, Manga Ryu-Ran, Toon Mermaid, Toon Summoned Skull,
   Blue-Eyes Toon Dragon.
-- **Lasting rules on the duel:** Kotodama, The Regulation of Tribe,
-  Insect Imitation.
-- **Control and attacks:** Megamorph, Spear Cretin, Shift, Major Riot,
-  Deepsea Warrior, The Legendary Fisherman, Tailor of the Fickle.
+- **Lasting rules on the duel:** Kotodama, Insect Imitation.
+- **Control and attacks:** Spear Cretin, Shift, Major Riot, Tailor of the
+  Fickle.
 - **The opponent chooses, or a card is declared:** Forced Requisition,
-  Prohibition, DNA Surgery, Earthshaker, Weather Report, Dimensionhole,
+  Prohibition (a card name), Earthshaker, Weather Report, Dimensionhole,
   Morphing Jar #2, Jigen Bakudan, Cyber Jar.
 - **Negation and replacement:** Magic Drain, Fairy's Hand Mirror, Chain
   Energy, Mirror Wall, Kiseitai, Parasite Paracide, Magical Hats,
-  Lightforce Sword, Ground Collapse, 7 Completed.
-- **Graveyard:** Graverobber, Skull Invitation.
+  Lightforce Sword, Ground Collapse.
+- **Graveyard:** Graverobber.

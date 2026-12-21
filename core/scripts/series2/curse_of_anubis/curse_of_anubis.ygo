@@ -297,3 +297,43 @@ card appropriate {
         resolve: [ draw($user, 2) ];
     }
 }
+
+// Wave 7: declarations.
+
+card dna_surgery {
+    effect {
+        label: "Activate this card by declaring 1 Monster Type. All face-up monsters on the field become that Type.";
+        continuous: [ race_becomes(declared()) ];
+        resolve: [ declare(race) ];
+    }
+}
+
+card the_regulation_of_tribe {
+    effect {
+        label: "Declare 1 Type of monster. Monsters of the declared Type cannot attack.";
+        continuous: [ cannot_attack(race == declared()) ];
+        resolve: [ declare(race) ];
+    }
+    effect {
+        label: "Tribute 1 monster from your side of the field during each of your Standby Phases. If you do not, this card is destroyed.";
+        condition: [ during(phase($user, standby_phase)) ];
+        resolve: [
+            if(count(monster, $user.monster_zone) > 0, [
+                if(ask("Tribute 1 monster to keep \"The Regulation of Tribe\"?"), [
+                    tribute(select(monster, 1, $user.monster_zone, select = true))
+                ], [ destroy(this) ])
+            ], [ destroy(this) ])
+        ];
+    }
+}
+
+// ATK or DEF is chosen as it resolves.
+card 7_completed {
+    effect {
+        label: "Activate this card by choosing ATK or DEF; equip only to a Machine monster. It gains 700 ATK or DEF, depending on the choice.";
+        resolve: [
+            target(face_up & race == MACHINE, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            if(declare("ATK", "DEF") == 0, [ equip($target.1, 700, 0) ], [ equip($target.1, 0, 700) ])
+        ];
+    }
+}

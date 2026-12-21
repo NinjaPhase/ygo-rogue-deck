@@ -348,7 +348,13 @@ impl Duel {
                     v => return Err(format!("`filter` of {v:?}")),
                 };
                 let mut out = Vec::new();
+                // A Spell's effect doesn't see monsters unaffected by Spells
+                // (Deepsea Warrior with "Umi").
+                let spell = env.this.and_then(|t| self.card_at(t)).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Spell);
                 for r in from {
+                    if spell && self.spell_immune(r) {
+                        continue;
+                    }
                     if self.vm_eval_in(code, arg(0) as usize, &Env { it: Some(r), ..*env }, st)?.is_some_and(|v| v.truthy()) {
                         out.push(r);
                     }
@@ -360,6 +366,10 @@ impl Duel {
             // Main Phase 1, nothing done in it yet (Cold Wave).
             Op::PhaseStart => st.stack.push(Value::Int((self.phase == Phase::Main1 && !self.phase_acted) as i32)),
             Op::InBattlePhase => st.stack.push(Value::Int((self.phase == Phase::Battle) as i32)),
+            Op::Declared => {
+                let d = env.this.and_then(|t| self.field_card(t)).and_then(|f| f.declared);
+                st.stack.push(Value::Int(d.map_or(-1, |d| d as i32)));
+            }
             // Still in a GY, the last copy there (Vampire Baby).
             Op::BattleKills => {
                 let at = cards(pop(st)?)?;
@@ -594,6 +604,7 @@ impl Duel {
             | Op::NoSpellTraps
             | Op::SwitchControl
             | Op::EquipMonster
+            | Op::Declare
             | Op::Mark
             | Op::Ask
             | Op::BoostTurn
@@ -785,6 +796,11 @@ impl Duel {
             }
             Op::BoostTurn => {
                 take(st);
+                Vec::new()
+            }
+            // Planning: the first.
+            Op::Declare => {
+                st.stack.push(Value::Int(0));
                 Vec::new()
             }
             Op::EquipMonster => {
@@ -1849,6 +1865,33 @@ impl Duel {
                 }
             }
             // The player answers (`Action::Answer` resumes here).
+            // The player declares (`Action::Declare` resumes here).
+            Op::Declare => {
+                use crate::script::op::declare;
+                let kind = i.args[0].int() as u16;
+                if ctx.declared.is_empty() {
+                    let (k, options): (DeclareKind, Vec<String>) = match kind {
+                        declare::RACE => (DeclareKind::Race, crate::effects::RACES.iter().map(|s| s.to_string()).collect()),
+                        declare::ATTRIBUTE => (DeclareKind::Attribute, crate::effects::ATTRIBUTES.iter().map(|s| s.to_string()).collect()),
+                        _ => {
+                            let labels = match &i.args[1] {
+                                crate::script::load::Arg::Str(q) => q.split('|').map(str::to_string).collect(),
+                                _ => Vec::new(),
+                            };
+                            (DeclareKind::Option, labels)
+                        }
+                    };
+                    self.declaring = Some((me, ctx.card, k, options));
+                    st.pc = i.at;
+                    return false;
+                }
+                let d = ctx.declared.remove(0);
+                // This card keeps it (DNA Surgery, The Regulation of Tribe).
+                if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
+                    f.declared = Some(d);
+                }
+                st.stack.push(Value::Int(d as i32));
+            }
             Op::Ask => {
                 if ctx.answers.is_empty() {
                     let q = match &i.args[0] {

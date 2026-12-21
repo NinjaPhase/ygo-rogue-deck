@@ -147,6 +147,15 @@ const THOUSAND_EYES_RESTRICT: CardId = 63519819;
 const GOBLIN_ATTACK_FORCE: CardId = 78658564; // 2300/0
 const VAMPIRE_BABY: CardId = 56387350; // 700
 const SWORD_HUNTER: CardId = 51345461; // 2450
+// Wave 7.
+const DNA_SURGERY: CardId = 74701381;
+const THE_REGULATION_OF_TRIBE: CardId = 296499;
+const SEVEN_COMPLETED: CardId = 86198326;
+const MEGAMORPH: CardId = 22046459;
+const SKULL_INVITATION: CardId = 98139712;
+const DEEPSEA_WARRIOR: CardId = 24128274;
+const THE_LEGENDARY_FISHERMAN: CardId = 3643300; // 1850
+const UMI: CardId = 22702055;
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -1974,4 +1983,100 @@ fn thousand_eyes_restrict_stops_other_monsters() {
     assert!(!d.legal_actions().contains(&Action::ChangePosition { zone: 1 }));
     to_phase(&mut d, Phase::Battle);
     assert_eq!(attackers(&d), vec![0]);
+}
+
+// Wave 7.
+
+/// Declare the option named `label` at the prompt.
+fn declare(d: &mut Duel, label: &str) {
+    let (_, options) = d.declare_options().expect("a declaration");
+    let index = options.iter().position(|o| o == label).expect("an option") as u8;
+    d.apply(Action::Declare { index }).unwrap();
+}
+
+#[test]
+fn dna_surgery_makes_every_face_up_monster_the_declared_type() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, DNA_SURGERY);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 1, 0, MECHANICALCHASER, Position::FaceDownDefense);
+    activate_at(&mut d, CardRef::spell_trap(0, 0));
+    pass_windows(&mut d);
+    assert!(matches!(d.prompt().kind, PromptKind::Declare { .. }));
+    declare(&mut d, "dragon");
+    pass_windows(&mut d);
+    assert_eq!(d.races_of(CardRef::monster(0, 0)), vec!["dragon".to_string()]);
+    assert_ne!(d.races_of(CardRef::monster(1, 0)), vec!["dragon".to_string()], "face-down: as printed");
+}
+
+#[test]
+fn the_regulation_of_tribe_stops_the_declared_type_attacking() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 1, 0, THE_REGULATION_OF_TRIBE);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 0, 1, MECHANICALCHASER, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    activate_at(&mut d, CardRef::spell_trap(1, 0));
+    pass_windows(&mut d);
+    declare(&mut d, "beast");
+    pass_windows(&mut d);
+    next_turn(&mut d, Phase::Battle);
+    assert_eq!(attackers(&d), vec![1]);
+}
+
+#[test]
+fn seven_completed_gives_700_atk_or_def() {
+    let mut d = duel(&[SEVEN_COMPLETED]);
+    place(&mut d, 0, 0, MECHANICALCHASER, Position::FaceUpAttack);
+    activate(&mut d, SEVEN_COMPLETED, vec![CardRef::monster(0, 0)]);
+    pass_windows(&mut d);
+    declare(&mut d, "DEF");
+    pass_windows(&mut d);
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 1850);
+    assert_eq!(d.def(CardRef::monster(0, 0)), d.base_def(CardRef::monster(0, 0)) + 700);
+}
+
+#[test]
+fn megamorph_doubles_or_halves_by_lp() {
+    let mut d = duel(&[MEGAMORPH]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    activate(&mut d, MEGAMORPH, vec![CardRef::monster(0, 0)]);
+    pass_windows(&mut d);
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 1200, "equal LP");
+    d.players[0].lp = 4000;
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 2400);
+    d.players[0].lp = 9000;
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 600);
+}
+
+#[test]
+fn skull_invitation_burns_each_card_sent_to_the_gy() {
+    let mut d = duel(&[MYSTICAL_SPACE_TYPHOON]);
+    face_up_st(&mut d, 0, 1, SKULL_INVITATION);
+    set_trap(&mut d, 1, 0, MIRROR_FORCE);
+    activate(&mut d, MYSTICAL_SPACE_TYPHOON, vec![CardRef::spell_trap(1, 0)]);
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].lp, 7700, "Mirror Force");
+    assert_eq!(d.players[0].lp, 7700, "Mystical Space Typhoon");
+}
+
+#[test]
+fn umi_keeps_deepsea_warrior_from_spells() {
+    let mut d = duel(&[DARK_HOLE]);
+    d.players[1].field_zone = Some(FieldCard::new(UMI, Position::FaceUpAttack, 0));
+    place(&mut d, 1, 0, DEEPSEA_WARRIOR, Position::FaceUpAttack);
+    place(&mut d, 1, 1, SILVER_FANG, Position::FaceUpAttack);
+    assert_eq!(d.atk(CardRef::monster(1, 0)), 1600, "not Umi's boost either");
+    activate(&mut d, DARK_HOLE, vec![]);
+    pass_windows(&mut d);
+    assert_eq!(monster(&d, 1, 0), Some(DEEPSEA_WARRIOR));
+    assert_eq!(monster(&d, 1, 1), None);
+}
+
+#[test]
+fn the_legendary_fisherman_cant_be_attacked_with_umi() {
+    let mut d = battle_with(&[(0, SILVER_FANG)], &[(0, THE_LEGENDARY_FISHERMAN)], &[]);
+    d.players[1].field_zone = Some(FieldCard::new(UMI, Position::FaceUpAttack, 0));
+    let targets: Vec<Action> = d.legal_actions().into_iter().filter(|a| matches!(a, Action::Attack { .. })).collect();
+    assert_eq!(targets, vec![Action::Attack { attacker: 0, target: AttackTarget::Direct }]);
 }

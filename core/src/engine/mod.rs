@@ -95,6 +95,9 @@ pub struct Duel {
     /// An `ask(...)` waits for this player's yes or no (for this card,
     /// the question).
     asking: Option<(PlayerId, CardId, String)>,
+    /// A `declare(...)` waiting on a player: (player, card, what, the
+    /// options).
+    declaring: Option<(PlayerId, CardId, DeclareKind, Vec<String>)>,
     /// Field cards that left the field during this step, and the ATK each
     /// had there (see `Left`): `sum(atk, ...)` of destroyed monsters (Time
     /// Wizard's damage), and `count(card, $out.1)` of the cards a
@@ -163,6 +166,9 @@ pub struct Duel {
     /// running now, so the step's slots that point further along the pile
     /// can move up (Painful Choice's pick after the rest left the Deck).
     pile_taken: Vec<CardRef>,
+    /// Damage for cards sent to a GY, dealt at the next state check
+    /// (Skull Invitation): (the owner, the damage).
+    grave_damage: Vec<(PlayerId, i32)>,
 }
 
 impl Duel {
@@ -204,6 +210,7 @@ impl Duel {
             choosing_player: None,
             calling_coin: None,
             asking: None,
+            declaring: None,
             left_atk: Vec::new(),
             skips: Vec::new(),
             no_battle_damage: [false; 2],
@@ -227,6 +234,7 @@ impl Duel {
             banished_instead: Vec::new(),
             skip_turns: Vec::new(),
             pile_taken: Vec::new(),
+            grave_damage: Vec::new(),
         };
         for p in 0..2 {
             duel.players[p].extra = duel.cfg.extra[p].clone();
@@ -340,6 +348,9 @@ impl Duel {
         }
         if let Some((player, card)) = self.calling_coin {
             return Prompt { player, kind: PromptKind::CallCoin { card } };
+        }
+        if let Some((player, card, _, _)) = &self.declaring {
+            return Prompt { player: *player, kind: PromptKind::Declare { card: *card } };
         }
         if let Some((player, card, _)) = &self.asking {
             return Prompt { player: *player, kind: PromptKind::Ask { card: *card } };
@@ -536,6 +547,34 @@ impl Duel {
     /// goes on top).
     /// The pick's cards are shown to the picker though another player's
     /// (Painful Choice: the opponent picks from the user's Deck).
+    /// A `declare(...)`'s options and what they are, while it waits.
+    pub fn declare_options(&self) -> Option<(DeclareKind, &[String])> {
+        self.declaring.as_ref().map(|(_, _, k, o)| (*k, o.as_slice()))
+    }
+
+    /// The AI's declaration: for a Type, the one most of the opponent's
+    /// face-up monsters have (The Regulation of Tribe); else the first.
+    pub fn ai_declare(&self) -> Action {
+        let Some((p, _, kind, options)) = &self.declaring else { return Action::Declare { index: 0 } };
+        if *kind != DeclareKind::Race {
+            return Action::Declare { index: 0 };
+        }
+        let op = opponent(*p);
+        let mut counts = vec![0; options.len()];
+        for z in 0..MONSTER_ZONES {
+            let r = CardRef::monster(op, z);
+            if self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+                for race in self.races_of(r) {
+                    if let Some(i) = options.iter().position(|o| o.eq_ignore_ascii_case(&race)) {
+                        counts[i] += 1;
+                    }
+                }
+            }
+        }
+        let best = (0..options.len()).max_by_key(|&i| (counts[i], std::cmp::Reverse(i))).unwrap_or(0);
+        Action::Declare { index: best as u8 }
+    }
+
     pub fn pick_shown(&self) -> bool {
         self.picking.as_ref().is_some_and(|p| p.shown)
     }

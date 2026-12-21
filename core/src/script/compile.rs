@@ -255,7 +255,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             // `cannot_activate(<filter>)` (Jinzo): rules on the cards the
             // filter holds for.
             if let ExprKind::Call(f, args) = &c.kind
-                && (f == "negate" || f == "cannot_activate" || f == "cannot_change_position")
+                && (f == "negate" || f == "cannot_activate" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked")
             {
                 let [which] = args.as_slice() else { return cx.err(&c.pos, format!("`{f}` takes a filter: {f}(trap)")) };
                 cx.op(Op::Rule);
@@ -264,6 +264,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                     match f.as_str() {
                         "negate" => op::rule::NEGATE,
                         "cannot_activate" => op::rule::NO_ACTIVATION,
+                        "unaffected_by_spells" => op::rule::SPELL_IMMUNE,
+                        "cannot_be_attacked" => op::rule::NOT_ATTACKED,
                         _ => op::rule::NO_POSITION_CHANGE,
                     },
                 );
@@ -777,6 +779,16 @@ impl Cx<'_> {
             ("attacks", _) => self.err(&e.pos, "`attacks` takes `this` and a count: attacks(this, 2)"),
             // Light of Intervention, Banisher of the Light.
             ("cannot_set", []) => Ok((op::continuous::NO_SETS, 0, 0, 0, 0)),
+            // DNA Surgery.
+            ("race_becomes", [Expr { kind: ExprKind::Call(d, a), .. }]) if d == "declared" && a.is_empty() => Ok((op::continuous::RACE_DECLARED, 0, 0, 0, 0)),
+            ("race_becomes", _) => self.err(&e.pos, "`race_becomes` takes `declared()`: race_becomes(declared())"),
+            // Megamorph.
+            ("megamorph", [Expr { kind: ExprKind::Ident(t), .. }]) if attached(t) => Ok((op::continuous::LP_SCALED_ATK, 0, 0, 0, 0)),
+            // Skull Invitation.
+            ("grave_damage", [n]) => match &n.kind {
+                ExprKind::Int(n) if *n > 0 => Ok((op::continuous::GRAVE_DAMAGE, 0, 0, *n as i32, 0)),
+                _ => self.err(&n.pos, "the damage for each card, like 300"),
+            },
             // Relinquished.
             ("battle_substitute", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "equipped_monster" => Ok((op::continuous::BATTLE_SUBSTITUTE, 0, 0, 0, 0)),
             ("reflect_battle_damage", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "this" => Ok((op::continuous::REFLECT_BATTLE_DAMAGE, 0, 0, 0, 0)),
@@ -785,7 +797,7 @@ impl Cx<'_> {
             ("reveal_hand", [who]) if who_mask(who).is_some() => Ok((op::continuous::REVEAL_HAND, who_mask(who).expect("checked"), 0, 0, 0)),
             ("reveal_hand", _) => self.err(&e.pos, "`reveal_hand` takes whose hands: reveal_hand($opp), reveal_hand($user | $opp), reveal_hand(turn_player())"),
             ("banish_instead", []) => Ok((op::continuous::BANISH_INSTEAD, 0, 0, 0, 0)),
-            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `banish_instead`, `reveal_hand`, `cannot_change_position`, `battle_substitute`, `reflect_battle_damage`, `win`)")),
+            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `banish_instead`, `reveal_hand`, `cannot_change_position`, `battle_substitute`, `reflect_battle_damage`, `unaffected_by_spells`, `cannot_be_attacked`, `race_becomes`, `megamorph`, `grave_damage`, `win`)")),
         }
     }
 
@@ -1501,6 +1513,33 @@ impl Cx<'_> {
                 self.op(if name == "equips_of" { Op::EquipsOf } else { Op::BattleKills });
                 Ok(Ty::Cards)
             }
+            // DNA Surgery's Type, 7 Completed's ATK or DEF.
+            "declare" => {
+                let (kind, options) = match args.as_slice() {
+                    [Expr { kind: ExprKind::Ident(w), .. }] if w == "race" => (op::declare::RACE, String::new()),
+                    [Expr { kind: ExprKind::Ident(w), .. }] if w == "attribute" => (op::declare::ATTRIBUTE, String::new()),
+                    opts if opts.len() >= 2 && opts.iter().all(|o| matches!(o.kind, ExprKind::Str(_))) => {
+                        let labels: Vec<&str> = opts
+                            .iter()
+                            .map(|o| match &o.kind {
+                                ExprKind::Str(s) => s.as_str(),
+                                _ => "",
+                            })
+                            .collect();
+                        (op::declare::OPTION, labels.join("|"))
+                    }
+                    _ => return self.err(&e.pos, "`declare` takes `race`, `attribute`, or 2 or more options: declare(race), declare(\"ATK\", \"DEF\")"),
+                };
+                self.op(Op::Declare);
+                put_smart(&mut self.out, kind);
+                put_str(&mut self.out, &options);
+                Ok(Ty::Int)
+            }
+            "declared" => {
+                self.arity(e, name, args, &[0], "nothing: declared() is what this card declared")?;
+                self.op(Op::Declared);
+                Ok(Ty::Int)
+            }
             // Invader of the Throne.
             "switch_control" => {
                 self.arity(e, name, args, &[2], "two monsters, of different players: switch_control(this, select(monster, 1, $opp.monster_zone, select = true))")?;
@@ -1810,7 +1849,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, if, win, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, if, win, when, during)"
                 ),
             ),
         }

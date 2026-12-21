@@ -35,7 +35,10 @@ impl Duel {
     /// What the turn player's monster in zone `z` can attack.
     pub(super) fn attack_targets(&self, attacker: usize) -> Vec<AttackTarget> {
         let op = opponent(self.turn_player);
-        let targets: Vec<usize> = (0..MONSTER_ZONES).filter(|&oz| self.players[op].monsters[oz].is_some()).collect();
+        // The Legendary Fisherman can't be attacked; alone, it lets them
+        // attack directly.
+        let targets: Vec<usize> =
+            (0..MONSTER_ZONES).filter(|&oz| self.players[op].monsters[oz].is_some() && !self.not_attackable(CardRef::monster(op, oz))).collect();
         let mut out = Vec::new();
         if targets.is_empty() || self.attacks_directly(CardRef::monster(self.turn_player, attacker)) {
             out.push(AttackTarget::Direct);

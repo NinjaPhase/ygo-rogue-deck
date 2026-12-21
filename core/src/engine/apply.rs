@@ -121,6 +121,16 @@ impl Duel {
                 }
                 self.resolve_chain(ev);
             }
+            Action::Declare { index } => {
+                if let Some((player, card, _, options)) = self.declaring.take() {
+                    let label = options.get(index as usize).cloned().unwrap_or_default();
+                    ev.push(Event::Declared { player, card, label });
+                    if let Some((_, ctx)) = self.vm_suspended.as_mut() {
+                        ctx.declared.push(index as u16);
+                    }
+                }
+                self.resolve_chain(ev);
+            }
             Action::Answer { yes } => {
                 if self.asking.take().is_some()
                     && let Some((_, ctx)) = self.vm_suspended.as_mut()
@@ -165,6 +175,9 @@ impl Duel {
         // Banished instead of sent to the GY (Banisher of the Light).
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });
+        }
+        for (player, n) in std::mem::take(&mut self.grave_damage) {
+            self.take_damage(player, n, false, ev);
         }
         for p in 0..2 {
             for zone in 0..MONSTER_ZONES {

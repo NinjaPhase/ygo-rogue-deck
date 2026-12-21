@@ -1,0 +1,35 @@
+{
+  "name": "Series 2 effect cards: wave 7",
+  "desc": "Turn 3, your Main Phase 1, 6000 LP to their 8000. Declarations, and Umi's protection. Your Set DNA Surgery: declare a Type (an icon grid); every face-up monster becomes it. Your Set The Regulation of Tribe: declare a Type that can't attack; each of your Standby Phases, Tribute a monster or lose it. 7 Completed on your Mechanicalchaser (Machine): choose ATK or DEF, +700. Megamorph on Silver Fang: with less LP than them its ATK doubles (2400). Your face-up Skull Invitation: each card sent to a GY deals its owner 300. With their Umi face-up, their Deepsea Warrior and The Legendary Fisherman are unaffected by Spells (Dark Hole leaves them, Umi doesn't boost them), and the Fisherman can't be attacked.",
+  "seed": 2208,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 6000,
+      "hand": ["Megamorph", "7 Completed", "Dark Hole", "Mystical Space Typhoon"],
+      "monsters": [
+        {"card": "Mechanicalchaser", "pos": "atk", "zone": 0},
+        {"card": "Silver Fang", "pos": "atk", "zone": 1}
+      ],
+      "spell_traps": [
+        {"card": "DNA Surgery", "zone": 0},
+        {"card": "The Regulation of Tribe", "zone": 1},
+        {"card": "Skull Invitation", "up": true, "zone": 2}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Silver Fang"],
+      "monsters": [
+        {"card": "Deepsea Warrior", "pos": "atk", "zone": 0},
+        {"card": "The Legendary Fisherman", "pos": "atk", "zone": 1},
+        {"card": "Battle Ox", "pos": "atk", "zone": 2}
+      ],
+      "field": "Umi",
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    }
+  }
+}

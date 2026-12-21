@@ -109,6 +109,20 @@ pub enum PromptKind {
     /// A script's `ask(...)`: the player answers yes or no
     /// (`Action::Answer`); `Duel::ask_text` is the question.
     Ask { card: CardId },
+    /// A script's `declare(...)`: the player declares one of
+    /// `Duel::declare_options` (`Action::Declare`).
+    Declare { card: CardId },
+}
+
+/// What a `declare(...)` declares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeclareKind {
+    /// A monster Type (`effects::RACES`).
+    Race,
+    /// An Attribute (`effects::ATTRIBUTES`).
+    Attribute,
+    /// One of the script's own options ("ATK", "DEF").
+    Option,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

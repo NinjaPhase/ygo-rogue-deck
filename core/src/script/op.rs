@@ -394,10 +394,30 @@ ops! {
     BattleKills = 0x87, "destroyed_by_battle", [];
     /// A monster → the cards equipped to it (Relinquished's "max. 1").
     EquipsOf = 0x88, "equips_of", [];
+    /// The player declares (`declare::*`; the options, `|`-joined, for
+    /// `OPTION`) → the index declared (a Type's in `effects::RACES`, an
+    /// Attribute's in `effects::ATTRIBUTES`). This card on the field keeps
+    /// it (`declared()`: DNA Surgery).
+    Declare = 0x89, "declare", [Smart, Str];
+    /// → what this card declared, or -1.
+    Declared = 0x8A, "declared", [];
+}
+
+/// `Op::Declare`'s kinds.
+pub mod declare {
+    pub const RACE: u16 = 1;
+    pub const ATTRIBUTE: u16 = 2;
+    pub const OPTION: u16 = 3;
 }
 
 /// `Op::Rule`'s kinds.
 pub mod rule {
+    /// `unaffected_by_spells(<condition>)`: while it holds, this monster is
+    /// unaffected by Spell effects (Deepsea Warrior with "Umi").
+    pub const SPELL_IMMUNE: u16 = 4;
+    /// `cannot_be_attacked(<condition>)`: while it holds, this monster
+    /// can't be attacked (The Legendary Fisherman with "Umi").
+    pub const NOT_ATTACKED: u16 = 5;
     /// `cannot_change_position(<filter>)`: their controllers can't change
     /// their battle positions (Thousand-Eyes Restrict).
     pub const NO_POSITION_CHANGE: u16 = 3;
@@ -517,6 +537,16 @@ pub mod continuous {
     /// battle damage its controller takes from its battles is also dealt
     /// to the opponent (Relinquished).
     pub const REFLECT_BATTLE_DAMAGE: u16 = 19;
+    /// `race_becomes(declared())`: face-up monsters on the field are the
+    /// Type this card declared (DNA Surgery).
+    pub const RACE_DECLARED: u16 = 20;
+    /// `megamorph(equipped)`: its monster's original ATK is doubled while
+    /// the card's controller has less LP than the opponent, halved while
+    /// more (Megamorph).
+    pub const LP_SCALED_ATK: u16 = 21;
+    /// `grave_damage(<n>)`: each card sent to a GY deals its owner n
+    /// damage (Skull Invitation).
+    pub const GRAVE_DAMAGE: u16 = 22;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;

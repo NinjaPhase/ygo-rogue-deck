@@ -33,6 +33,9 @@ impl Duel {
         if self.calling_coin.is_some() {
             return vec![Action::CallCoin { heads: true }, Action::CallCoin { heads: false }];
         }
+        if let Some((_, _, _, options)) = &self.declaring {
+            return (0..options.len()).map(|index| Action::Declare { index: index as u8 }).collect();
+        }
         if self.asking.is_some() {
             return vec![Action::Answer { yes: true }, Action::Answer { yes: false }];
         }

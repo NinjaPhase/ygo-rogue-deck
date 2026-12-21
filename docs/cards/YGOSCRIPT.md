@@ -439,8 +439,22 @@ Series 2, wave 6:
   `reflect_battle_damage(this)`, `cannot_change_position(filter)`, and the
   `other` test (Thousand-Eyes Restrict: `cannot_attack(other)`).
 
+Series 2, wave 7:
+
+- `declare(race)`, `declare(attribute)`, `declare("ATK", "DEF")`: the
+  player declares (a grid of Type or Attribute icons, or buttons) → the
+  index declared. A card on the field keeps it: `declared()` (DNA
+  Surgery's `race_becomes(declared())`, The Regulation of Tribe's
+  `cannot_attack(race == declared())`).
+- In `continuous:`, `unaffected_by_spells(<condition>)` and
+  `cannot_be_attacked(<condition>)` (Deepsea Warrior, The Legendary
+  Fisherman: while "Umi" is face-up; a Spell's effect doesn't see them,
+  nor do Equip Spells and Field Spells boost them; the Fisherman alone
+  lets them attack directly), `megamorph(equipped)`, `grave_damage(300)`
+  (Skull Invitation).
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D175) and `COMPILE.md` there (the bytecode).
+(D1–D179) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -513,7 +527,10 @@ battle_phase_end))`, `destroyed_by_battle(card)`, `equips_of(card)`,
 `equip_monster(cards, card, atk, def | original = true)`,
 `keep_position(..., until = end_of_next_turn)`, the `attacked` and
 `other` tests; in `continuous:` `battle_substitute(equipped_monster)`,
-`reflect_battle_damage(this)`, `cannot_change_position(filter)`.
+`reflect_battle_damage(this)`, `cannot_change_position(filter)`. Wave 7:
+`declare(race | attribute | "a", "b", ...)`, `declared()`; in
+`continuous:` `race_becomes(declared())`, `unaffected_by_spells(cond)`,
+`cannot_be_attacked(cond)`, `megamorph(equipped)`, `grave_damage(n)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

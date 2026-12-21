@@ -21,6 +21,8 @@ pub(super) struct Ctx {
     pub(super) positions: Vec<bool>,
     /// Players chosen for a `choose_player()`, in order.
     pub(super) players_chosen: Vec<PlayerId>,
+    /// Options declared for `declare(...)`, in order.
+    pub(super) declared: Vec<u16>,
     /// Calls made for a `call_coin()` (Heads: true), in order.
     pub(super) coin_calls: Vec<bool>,
     /// Answers to `ask(...)` (yes: true), in order.
@@ -44,6 +46,7 @@ impl Ctx {
             picked: Vec::new(),
             positions: Vec::new(),
             players_chosen: Vec::new(),
+            declared: Vec::new(),
             coin_calls: Vec::new(),
             answers: Vec::new(),
             pick_done: false,

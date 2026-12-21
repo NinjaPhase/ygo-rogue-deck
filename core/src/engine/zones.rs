@@ -94,6 +94,14 @@ impl Duel {
             return;
         }
         self.players[owner].graveyard.push(card);
+        // Skull Invitation: its owner takes damage (dealt once the step is
+        // done).
+        if let Some(n) = self.continuous().into_iter().find_map(|(_, _, c)| match c {
+            Continuous::GraveDamage { n } => Some(n),
+            _ => None,
+        }) {
+            self.grave_damage.push((owner, n));
+        }
         if proper {
             self.players[owner].grave_proper.push(card);
         }
