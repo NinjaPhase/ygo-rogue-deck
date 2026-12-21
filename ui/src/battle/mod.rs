@@ -392,8 +392,10 @@ impl Battle {
         !self.duel.is_over()
     }
 
-    /// The one card the human's own resolving effect can pick, when it must
-    /// pick (not "up to"): nothing to choose, so it isn't asked.
+    /// The one card the human's own resolving effect can pick from a Deck,
+    /// when it must pick (not "up to"): nothing to choose, so it isn't
+    /// asked. A card on the board (or in a hand or GY) is always the
+    /// player's to pick, even alone.
     fn only_pick(&self) -> Option<CardRef> {
         if self.scripted || self.selection.is_some() {
             return None;
@@ -403,7 +405,8 @@ impl Battle {
         let mine = self.duel.chain().last().is_some_and(|l| l.player == HUMAN && l.card == card);
         let must = self.duel.pick_progress().is_some_and(|p| p.min >= 1) && !self.legal().contains(&Action::Pass);
         let options = self.duel.pick_options();
-        (prompt.player == HUMAN && mine && must && options.len() == 1).then(|| options[0])
+        let from_deck = options.iter().all(|r| matches!(r.loc, Location::Deck | Location::Extra));
+        (prompt.player == HUMAN && mine && must && from_deck && options.len() == 1).then(|| options[0])
     }
 
     /// The duel's legal actions, listed once until the duel changes: every
@@ -898,12 +901,16 @@ impl Battle {
 /// targets among `acts` first. Only one way to activate it (one card it
 /// can choose, Elegant Egotist with one Harpie): at once, nothing to ask.
 /// Activating `source` with one of `acts`: a target selection when there is
-/// a choice, else the action at once. `select`: the effect asks the player
-/// to pick even its only target (an Equip Spell's monster, YGOScript
-/// `target(..., select = true)`).
+/// a choice, else the action at once. The player always picks what touches
+/// the board (or a hand or GY), even the only choice; only the one card a
+/// Deck can give goes at once. `select`: the effect asks to pick even then
+/// (YGOScript `target(..., select = true)`).
 fn activation(source: CardRef, acts: Vec<Action>, select: bool) -> Option<Then> {
     let first = acts.first()?.clone();
-    let targeted = (acts.len() > 1 || select) && acts.iter().any(|a| matches!(a, Action::Activate { targets, .. } if !targets.is_empty()));
+    let board = acts
+        .iter()
+        .any(|a| matches!(a, Action::Activate { targets, .. } if targets.iter().any(|r| !matches!(r.loc, Location::Deck | Location::Extra))));
+    let targeted = (acts.len() > 1 || select || board) && acts.iter().any(|a| matches!(a, Action::Activate { targets, .. } if !targets.is_empty()));
     Some(if targeted { Then::Select(Selection::targets(source, acts)) } else { Then::Apply(first) })
 }
 

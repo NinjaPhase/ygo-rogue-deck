@@ -277,6 +277,11 @@ Vol.7 (the last of Series 1):
   $user.monster_zone, select = true), 1) ]; resolve: [ damage($opp,
   sum(atk, $out.1) / 2) ]` (Catapult Turtle). `select(..., select = true)`
   shows the pick even with one choice, as `target` does.
+- **By default the player picks** (D205): a `select` or `target` among
+  cards on the field, in a hand or in a GY is always shown, even the only
+  choice. Only a forced pick from a Deck or the Extra Deck (the one card
+  there to draw, add or summon) goes ahead without asking. `select = true`
+  forces the pick from a Deck too (Magical Hats' 2 Spells/Traps).
 - `from: hand; speed: quick;` on a monster: a Quick Effect from the hand
   (Kuriboh: `during(phase($opp, damage_calculation))`,
   `takes_battle_damage($user)`, `cost: [ discard(this) ]`,

@@ -1531,6 +1531,11 @@ impl Duel {
                 let count = int(pop()).max(0) as usize;
                 let cands = cards(pop());
                 let most = count.min(cands.len());
+                // The player always picks what touches the board (or a hand
+                // or GY), even the only choice; only a forced pick from a
+                // Deck (the one card to draw or summon) isn't asked.
+                let from_deck = cands.iter().all(|r| matches!(r.loc, Location::Deck | Location::Extra));
+                let always = always || !from_deck;
                 let ask = !cands.is_empty() && (always || if up_to { cands.len() > 1 } else { cands.len() > count });
                 let picked = if !ask {
                     cands
