@@ -290,6 +290,8 @@ pub enum Continuous {
     HandCost { n: i32 },
     /// `unique_names()` (Kotodama).
     UniqueNames,
+    /// `toon(name)`: a Toon, destroyed with a face-up `name` (Toon World).
+    Toon { world: u32 },
 }
 
 /// One pick an effect asks for, as the UI shows it.

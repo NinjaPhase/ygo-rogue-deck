@@ -487,8 +487,18 @@ Series 2, wave 9:
 - `when(returned_to_hand($user, by = $opp))`: a Set Trap's (Major Riot).
   `return_to_hand(cards, slot)` keeps what went back.
 
+Series 2, wave 10 (the Toons):
+
+- In `continuous:`, `toon(toon_world)`: the Toon attack rule (directly,
+  unless the opponent has a face-up Toon: then only Toons), and
+  destroyed when a face-up card of that name on the field is destroyed.
+  With `summon_condition: special_only;`, a `summon { condition; cost }`
+  procedure, `cannot_attack(this_card & special_summoned_this_turn)` and
+  `attack_cost(this, 500)`.
+- The `special_summoned_this_turn` test.
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D189) and `COMPILE.md` there (the bytecode).
+(D1–D191) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -571,7 +581,8 @@ Wave 8: `declare(..., pick = 2, by = $opp)`, `ask(..., by = $opp)`,
 `sent_to_graveyard(this, from = deck, by = $opp)`, `halve_attackers()`.
 Wave 9: `targets_of`, `other_targets`, `retarget`, `attack_target()`,
 `redirect_attack`, `equipped_to`, `move_equip`, `hand_cost(n)`,
-`unique_names()`, `returned_to_hand(whose, by = who)`.
+`unique_names()`, `returned_to_hand(whose, by = who)`. Wave 10:
+`toon(name)`, `special_summoned_this_turn`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

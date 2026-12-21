@@ -20,9 +20,12 @@ impl Duel {
     pub(super) fn costs_hand_lp(&self, p: PlayerId, a: &Action) -> bool {
         match a {
             Action::NormalSummon { .. } | Action::SetMonster { .. } | Action::SetSpellTrap { .. } => true,
-            Action::Activate { source, .. } => {
-                source.loc == Location::Hand && source.player == p && self.card_at(*source).and_then(|id| self.card(id)).is_some_and(|c| c.kind != CardKind::Monster)
-            }
+            // A Spell/Trap Card activated from the hand, or a monster's own
+            // Special Summon from there (a Toon's).
+            Action::Activate { source, .. } if source.loc == Location::Hand && source.player == p => self.card_at(*source).is_some_and(|id| {
+                self.card(id).is_some_and(|c| c.kind != CardKind::Monster)
+                    || self.usable_effect(*source, id).is_some_and(|(_, e)| e.trigger == Trigger::Procedure)
+            }),
             _ => false,
         }
     }

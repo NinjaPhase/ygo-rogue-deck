@@ -23,7 +23,7 @@ Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 (wave 3's), `seeds/series2_wave4.json` (wave 4's), `seeds/series2_wave5.json` (wave
 5's), `seeds/series2_wave6.json` (wave 6's), `seeds/series2_wave7.json` (wave
 7's), `seeds/series2_wave8.json` (wave 8's), `seeds/series2_wave9.json` (wave
-9's) and `seeds/series2_duel.json`
+9's), `seeds/series2_wave10.json` (the Toons) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -152,10 +152,19 @@ played from the hand, monsters with one name, and a bounce answered.
 - **Curse of Anubis (+1, 35 of 42):** Major Riot.
 - **Thousand Eyes Bible (+1, 37 of 38):** Shift.
 
+## Scripted (wave 10): the Toons
+
+- **Pharaoh's Servant (+5, 45 of 45):** Toon World, Toon Mermaid, Toon
+  Summoned Skull, Manga Ryu-Ran, Blue-Eyes Toon Dragon.
+
+A Toon is Special Summoned by its own procedure from the hand (Tributes
+as printed) while its controller has a face-up Toon World; it can't
+attack that turn, pays 500 LP to attack, attacks directly unless the
+opponent has a face-up Toon (then only Toons), and is destroyed when a
+face-up Toon World on the field is.
+
 ## Still to do, by what they need
 
-- **Toons:** Toon World, Manga Ryu-Ran, Toon Mermaid, Toon Summoned Skull,
-  Blue-Eyes Toon Dragon.
 - **Lasting rules on the duel:** Ground Collapse (choosing empty zones).
 - **The opponent chooses, or a card is declared:** Forced Requisition,
   Prohibition (a card name), Weather Report, Morphing Jar #2.

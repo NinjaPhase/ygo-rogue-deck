@@ -1,0 +1,32 @@
+{
+  "name": "Series 2 effect cards: wave 10 (Toons)",
+  "desc": "Turn 3, your Main Phase 1. Activate Toon World (1000 LP), then Special Summon Toons from your hand by their own procedures: Toon Mermaid (no Tribute), Toon Summoned Skull (1 Tribute), Blue-Eyes Toon Dragon and Manga Ryu-Ran (2). A Toon can't attack the turn it is summoned and pays 500 LP to attack. It attacks directly, unless the opponent has a face-up Toon: then only Toons. Their Toon Mermaid sits on their Toon World: destroy that Toon World with Mystical Space Typhoon and their Toon goes with it.",
+  "seed": 2508,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Toon World", "Toon Mermaid", "Toon Summoned Skull", "Blue-Eyes Toon Dragon", "Manga Ryu-Ran", "Mystical Space Typhoon"],
+      "monsters": [
+        {"card": "Silver Fang", "pos": "atk", "zone": 0},
+        {"card": "Battle Ox", "pos": "atk", "zone": 1},
+        {"card": "Mystic Horseman", "pos": "atk", "zone": 2}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Silver Fang", "Battle Ox"],
+      "monsters": [
+        {"card": "Toon Mermaid", "pos": "atk", "zone": 0},
+        {"card": "Mechanicalchaser", "pos": "atk", "zone": 1}
+      ],
+      "spell_traps": [
+        {"card": "Toon World", "up": true, "zone": 0}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    }
+  }
+}

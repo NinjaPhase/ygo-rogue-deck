@@ -177,6 +177,12 @@ const KOTODAMA: CardId = 19406822;
 const MAJOR_RIOT: CardId = 9074847;
 const SHIFT: CardId = 59560625;
 const HANE_HANE_9: CardId = 7089711;
+// Wave 10.
+const TOON_WORLD: CardId = 15259703;
+const TOON_MERMAID: CardId = 65458948; // 1400
+const TOON_SUMMONED_SKULL: CardId = 91842653;
+const MANGA_RYU_RAN: CardId = 38369349;
+const BLUE_EYES_TOON_DRAGON: CardId = 53183600;
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -2335,4 +2341,82 @@ fn major_riot_answers_a_bounce_with_face_down_summons() {
         let down: Vec<Position> = (0..5).filter_map(|z| d.players[p].monsters[z].as_ref().map(|m| m.position)).collect();
         assert_eq!(down, vec![Position::FaceDownDefense], "player {p}");
     }
+}
+
+// Wave 10: the Toons.
+
+/// The attacks the monster in zone `z` may declare.
+fn attack_targets_of(d: &Duel, z: usize) -> Vec<AttackTarget> {
+    d.legal_actions()
+        .into_iter()
+        .filter_map(|a| match a {
+            Action::Attack { attacker, target } if attacker == z => Some(target),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn toon_world_costs_1000_lp() {
+    let mut d = duel(&[TOON_WORLD]);
+    activate(&mut d, TOON_WORLD, vec![]);
+    pass_windows(&mut d);
+    assert_eq!(d.players[0].lp, 7000);
+    assert!(d.players[0].spell_traps.iter().flatten().any(|f| f.card == TOON_WORLD));
+}
+
+#[test]
+fn a_toon_is_summoned_by_its_procedure_and_cant_attack_that_turn() {
+    let mut d = duel(&[TOON_MERMAID, TOON_SUMMONED_SKULL]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    let mermaid = hand_ref(&d, 0, TOON_MERMAID);
+    assert!(options_at(&d, mermaid).is_empty(), "no Toon World");
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { hand_idx, .. } if *hand_idx == mermaid.idx)));
+    face_up_st(&mut d, 0, 0, TOON_WORLD);
+    let skull = hand_ref(&d, 0, TOON_SUMMONED_SKULL);
+    assert_eq!(options_at(&d, skull), vec![vec![CardRef::monster(0, 0)]]);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    let mermaid = hand_ref(&d, 0, TOON_MERMAID);
+    d.apply(Action::Activate { source: mermaid, targets: vec![] }).unwrap();
+    if matches!(d.prompt().kind, PromptKind::ChoosePosition { .. }) {
+        d.apply(Action::ChoosePosition { defense: false }).unwrap();
+    }
+    pass_windows(&mut d);
+    let z = (0..5).find(|&z| monster(&d, 0, z) == Some(TOON_MERMAID)).expect("summoned");
+    to_phase(&mut d, Phase::Battle);
+    assert!(!attackers(&d).contains(&z));
+}
+
+#[test]
+fn a_toon_attacks_directly_for_500_lp_unless_they_have_a_toon() {
+    let mut d = duel(&[]);
+    face_up_st(&mut d, 0, 0, TOON_WORLD);
+    place(&mut d, 0, 0, TOON_MERMAID, Position::FaceUpAttack);
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Battle);
+    assert_eq!(attack_targets_of(&d, 0), vec![AttackTarget::Direct, AttackTarget::Monster(0)]);
+    place(&mut d, 1, 1, TOON_MERMAID, Position::FaceUpAttack);
+    assert_eq!(attack_targets_of(&d, 0), vec![AttackTarget::Monster(1)]);
+    d.players[1].monsters[1] = None;
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(d.players[0].lp, 7500);
+    assert_eq!(d.players[1].lp, 8000 - 1400);
+}
+
+#[test]
+fn toons_are_destroyed_with_toon_world() {
+    let mut d = duel(&[MYSTICAL_SPACE_TYPHOON]);
+    face_up_st(&mut d, 0, 0, TOON_WORLD);
+    place(&mut d, 0, 0, TOON_MERMAID, Position::FaceUpAttack);
+    place(&mut d, 0, 1, BLUE_EYES_TOON_DRAGON, Position::FaceUpAttack);
+    place(&mut d, 0, 2, SILVER_FANG, Position::FaceUpAttack);
+    activate(&mut d, MYSTICAL_SPACE_TYPHOON, vec![CardRef::spell_trap(0, 0)]);
+    run(&mut d);
+    assert_eq!(monster(&d, 0, 0), None);
+    assert_eq!(monster(&d, 0, 1), None);
+    assert_eq!(monster(&d, 0, 2), Some(SILVER_FANG));
+    assert!(d.card(MANGA_RYU_RAN).is_some());
 }

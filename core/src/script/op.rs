@@ -591,6 +591,10 @@ pub mod continuous {
     /// `unique_names()`: monsters with the same name can't be on the field
     /// together; a newcomer is destroyed (Kotodama).
     pub const UNIQUE_NAMES: u16 = 25;
+    /// `toon(toon_world)`: a Toon. It attacks directly unless the
+    /// opponent controls a Toon, and then only Toons; it is destroyed when
+    /// a face-up card of that name on the field is destroyed.
+    pub const TOON: u16 = 26;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -758,7 +762,7 @@ pub const PROPS: [&str; 9] = ["atk", "def", "level", "race", "attribute", "name"
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 22] = [
+pub const TESTS: [&str; 23] = [
     "face_up",
     "face_down",
     "monster",
@@ -794,6 +798,8 @@ pub const TESTS: [&str; 22] = [
     // Not the card with the effect (Thousand-Eyes Restrict's "other
     // monsters").
     "other",
+    // Special Summoned this turn (a Toon can't attack then).
+    "special_summoned_this_turn",
 ];
 
 /// What a `lists:` entry lists a card for.

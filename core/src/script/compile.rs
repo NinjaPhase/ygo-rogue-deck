@@ -783,6 +783,12 @@ impl Cx<'_> {
             ("halve_attackers", []) => Ok((op::continuous::HALVE_ATTACKERS, 0, 0, 0, 0)),
             // Kotodama.
             ("unique_names", []) => Ok((op::continuous::UNIQUE_NAMES, 0, 0, 0, 0)),
+            // The Toons: `toon(toon_world)`.
+            ("toon", [Expr { kind: ExprKind::Ident(w), pos }]) => {
+                let code = self.idents.code(w).map_or_else(|m| self.err(pos, m), Ok)?;
+                Ok((op::continuous::TOON, 0, 0, code as i32, 0))
+            }
+            ("toon", _) => self.err(&e.pos, "`toon` takes the card it needs: toon(toon_world)"),
             // Chain Energy.
             ("hand_cost", [n]) => match &n.kind {
                 ExprKind::Int(n) if *n > 0 => Ok((op::continuous::HAND_COST, 0, 0, *n as i32, 0)),

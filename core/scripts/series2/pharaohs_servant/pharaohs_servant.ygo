@@ -406,3 +406,82 @@ card kotodama {
         continuous: [ unique_names() ];
     }
 }
+
+
+// Wave 10: the Toons. Each is Special Summoned by its own procedure from
+// the hand while its controller has a face-up "Toon World".
+
+card toon_world {
+    effect {
+        label: "Activate this card by paying 1000 LP.";
+        cost: [ pay_lp($user, 1000) ];
+    }
+}
+
+card blue_eyes_toon_dragon {
+    summon_condition: special_only;
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 2 monsters, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
+        condition: [ count(face_up & name == toon_world, $user.spell_trap_zone) > 0 ];
+        cost: [ tribute(select(monster, 2, $user.monster_zone)) ];
+    }
+    effect {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 2 monsters, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
+        continuous: [
+            toon(toon_world),
+            cannot_attack(this_card & special_summoned_this_turn),
+            attack_cost(this, 500)
+        ];
+    }
+}
+
+card manga_ryu_ran {
+    summon_condition: special_only;
+    summon {
+        label: "(This card is always treated as a \"Toon\" card.)\nCannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 2 monsters, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
+        condition: [ count(face_up & name == toon_world, $user.spell_trap_zone) > 0 ];
+        cost: [ tribute(select(monster, 2, $user.monster_zone)) ];
+    }
+    effect {
+        label: "(This card is always treated as a \"Toon\" card.)\nCannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 2 monsters, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
+        continuous: [
+            toon(toon_world),
+            cannot_attack(this_card & special_summoned_this_turn),
+            attack_cost(this, 500)
+        ];
+    }
+}
+
+card toon_mermaid {
+    summon_condition: special_only;
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand), while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
+        condition: [ count(face_up & name == toon_world, $user.spell_trap_zone) > 0 ];
+        cost: [];
+    }
+    effect {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand), while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
+        continuous: [
+            toon(toon_world),
+            cannot_attack(this_card & special_summoned_this_turn),
+            attack_cost(this, 500)
+        ];
+    }
+}
+
+card toon_summoned_skull {
+    summon_condition: special_only;
+    summon {
+        label: "(This card is always treated as an \"Archfiend\" card.)\nCannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 1 monster, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
+        condition: [ count(face_up & name == toon_world, $user.spell_trap_zone) > 0 ];
+        cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
+    }
+    effect {
+        label: "(This card is always treated as an \"Archfiend\" card.)\nCannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 1 monster, while you control \"Toon World\". Cannot attack the turn it is Special Summoned. You must pay 500 LP to declare an attack with this monster. If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
+        continuous: [
+            toon(toon_world),
+            cannot_attack(this_card & special_summoned_this_turn),
+            attack_cost(this, 500)
+        ];
+    }
+}

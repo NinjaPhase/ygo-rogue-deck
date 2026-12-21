@@ -174,7 +174,11 @@ impl Duel {
         // equip's bound monster (Premature Burial) are destroyed with it.
         let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
         let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|f| f.equipped_to);
+        let face_up = self.field_card(r).is_some_and(|f| f.position.is_face_up());
         let Some((card, proper)) = self.take(r, ev) else { return false };
+        if face_up && is_field(r.loc) {
+            self.destroyed_up.push(card);
+        }
         // By whose effect (Gust): the effect resolving, unless by battle.
         let by = if battle { None } else { self.effect_player };
         let destroying = self.destroying.replace(by);

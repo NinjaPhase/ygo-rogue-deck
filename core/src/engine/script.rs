@@ -225,6 +225,7 @@ impl Duel {
             17 => data.is_some_and(|c| !c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Continuous)),
             20 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.attacked_this_turn),
             21 => env.this != Some(r),
+            22 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special && f.summoned_turn == Some(self.turn)),
             18 => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Field)),
             // An Equip Spell, or any card equipped to a monster.
             19 => {

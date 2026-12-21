@@ -174,7 +174,7 @@ impl Duel {
         self.advance(ev);
         self.check_state(ev);
         // Kotodama destroyed a newcomer: what that starts goes on.
-        while self.kotodama(ev) {
+        while self.rule_destroys(ev) {
             self.flush_spawned();
             self.advance(ev);
             self.check_state(ev);
@@ -317,6 +317,32 @@ impl Duel {
             self.check_state(ev);
             self.flush_spawned();
         }
+    }
+
+    /// The rules that destroy cards (Toons with Toon World, Kotodama):
+    /// whether any was.
+    fn rule_destroys(&mut self, ev: &mut Vec<Event>) -> bool {
+        let toons = self.toon_destroys(ev);
+        let names = self.kotodama(ev);
+        toons || names
+    }
+
+    /// Toons whose Toon World was destroyed face-up on the field.
+    fn toon_destroys(&mut self, ev: &mut Vec<Event>) -> bool {
+        let gone = std::mem::take(&mut self.destroyed_up);
+        if gone.is_empty() {
+            return false;
+        }
+        let doomed: Vec<CardRef> = (0..2)
+            .flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)))
+            .filter(|&r| self.toon_world_of(r).is_some_and(|w| gone.contains(&w)))
+            .collect();
+        let any = !doomed.is_empty();
+        for r in doomed {
+            self.destroy_as(r, false, false, ev);
+        }
+        self.destroyed_up.clear();
+        any
     }
 
     /// Kotodama: monsters with the same name can't be on the field

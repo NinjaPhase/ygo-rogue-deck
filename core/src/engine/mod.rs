@@ -109,6 +109,9 @@ pub struct Duel {
     /// The face-up monsters Kotodama saw last (a newcomer with one's name
     /// is destroyed).
     kotodama_seen: Vec<(CardRef, CardId)>,
+    /// Face-up cards destroyed on the field since the last state check
+    /// (the Toons go with Toon World).
+    destroyed_up: Vec<CardId>,
     /// Field cards that left the field during this step, and the ATK each
     /// had there (see `Left`): `sum(atk, ...)` of destroyed monsters (Time
     /// Wizard's damage), and `count(card, $out.1)` of the cards a
@@ -226,6 +229,7 @@ impl Duel {
             returns: Vec::new(),
             opp_milled: Vec::new(),
             kotodama_seen: Vec::new(),
+            destroyed_up: Vec::new(),
             left_atk: Vec::new(),
             skips: Vec::new(),
             no_battle_damage: [false; 2],

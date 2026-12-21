@@ -40,6 +40,18 @@ impl Duel {
         let targets: Vec<usize> =
             (0..MONSTER_ZONES).filter(|&oz| self.players[op].monsters[oz].is_some() && !self.not_attackable(CardRef::monster(op, oz))).collect();
         let mut out = Vec::new();
+        // A Toon: only the opponent's Toons if they have any, else it
+        // can attack directly too.
+        let a = CardRef::monster(self.turn_player, attacker);
+        if self.toon_world_of(a).is_some() {
+            let toons: Vec<usize> = targets.iter().copied().filter(|&z| self.is_toon(CardRef::monster(op, z))).collect();
+            if !toons.is_empty() {
+                return toons.into_iter().map(AttackTarget::Monster).collect();
+            }
+            out.push(AttackTarget::Direct);
+            out.extend(targets.into_iter().map(AttackTarget::Monster));
+            return out;
+        }
         if targets.is_empty() || self.attacks_directly(CardRef::monster(self.turn_player, attacker)) {
             out.push(AttackTarget::Direct);
         }

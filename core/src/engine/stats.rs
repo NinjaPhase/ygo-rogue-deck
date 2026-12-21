@@ -364,6 +364,23 @@ impl Duel {
 
     /// The monster at `r` can attack directly (`direct_attack(this)`:
     /// Mystic Lamp).
+    /// The face-up Toon at `r`: the card it needs (Toon World).
+    pub(super) fn toon_world_of(&self, r: CardRef) -> Option<CardId> {
+        let m = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up())?;
+        if self.negated_at(r) {
+            return None;
+        }
+        self.card(m.card)?.effects.iter().flat_map(|e| &e.continuous).find_map(|c| match c {
+            Continuous::Toon { world } => Some(*world),
+            _ => None,
+        })
+    }
+
+    /// A face-up Toon monster at `r` (what a Toon must attack).
+    pub(super) fn is_toon(&self, r: CardRef) -> bool {
+        self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Toon))
+    }
+
     pub fn attacks_directly(&self, r: CardRef) -> bool {
         self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
     }
