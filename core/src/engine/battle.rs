@@ -418,7 +418,7 @@ impl Duel {
         let mut out = BattleOutcome::default();
         let zone = match target {
             AttackTarget::Direct => {
-                if atk > 0 && !self.no_battle_damage[op] {
+                if atk > 0 && !self.no_battle_damage[op] && !self.spared_attacks(op) {
                     out.damage[op] = Some((a_ref, atk));
                 }
                 return Some(out);
@@ -480,10 +480,15 @@ impl Duel {
         }
         // Tornado Wall: its controller takes none from the opponent's
         // attacking monsters.
-        let defender = opponent(a_ref.player);
-        if self.rules(crate::script::op::rule::NO_DAMAGE_FROM_ATTACKS).into_iter().any(|(at, pred)| at.player == defender && !self.negated_at(at) && self.script_pred_on(at, pred, at)) {
-            out.damage[defender] = None;
+        if self.spared_attacks(op) {
+            out.damage[op] = None;
         }
         Some(out)
+    }
+
+    /// Tornado Wall: `p` takes no battle damage from the opponent's
+    /// attacking monsters, direct attacks too.
+    fn spared_attacks(&self, p: PlayerId) -> bool {
+        self.rules(crate::script::op::rule::NO_DAMAGE_FROM_ATTACKS).into_iter().any(|(at, pred)| at.player == p && !self.negated_at(at) && self.script_pred_on(at, pred, at))
     }
 }

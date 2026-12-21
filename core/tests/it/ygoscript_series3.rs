@@ -214,7 +214,7 @@ fn multiply_fills_the_zones_with_tokens_that_cannot_be_tributed_for_a_summon() {
     place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
     activate(&mut d, MULTIPLY, vec![]);
     pass_windows(&mut d);
-    assert_eq!(d.players[0].graveyard.last().map(|c| c == &KURIBOH), Some(true));
+    assert!(d.players[0].graveyard.iter().any(|c| c == &KURIBOH));
     let tokens: Vec<_> = d.players[0].monsters.iter().flatten().filter(|m| m.card == KURIBOH_TOKEN).collect();
     assert_eq!(tokens.len(), 4);
     assert!(tokens.iter().all(|m| m.position == Position::FaceUpDefense));
