@@ -65,7 +65,8 @@ use that, never the pages. Otherwise use these:
 | Stats, Type, Attribute, old card text | `cards.db` `cards` table |
 | Current English text (PSCT) | `https://db.ygoprodeck.com/api/v7/cardinfo.php?name=A|B|C`, its `desc` field (one request takes several names, joined with `|`) |
 | How an effect behaves (re-checks on resolution, what happens if a target is gone, activation with no target) | ygopro's Lua script: `https://raw.githubusercontent.com/Fluorohydride/ygopro-scripts/master/c<id>.lua` (`<id>` is the card's `cards.db` id). `target` is activation, `operation` is resolution, `IsRelateToEffect` means "still there" |
-| Rulings you're unsure of | Ask the user, or say in your summary that you guessed |
+| A card's text, stats, TCG and OCG prints (first print, which of our sets has it), rulings and tips | `python tools/cards/card_info.py "<name or id>"` (Yugipedia's card, Card Rulings and Card Tips pages in one request; `--dates` for release dates in order, `--only rulings tips`, `--json`). Read every ruling section: OCG rulings decide; Previously Official ones (UDE, Judge List) are context |
+| Rulings it doesn't settle | Ask the user, or say in your summary that you guessed |
 
 ygopro is a reference for behaviour, not text, and not always the ruling:
 its FLIP monsters activate with no target (Magician of Faith with no Spell

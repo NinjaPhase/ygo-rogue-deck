@@ -28,7 +28,8 @@ each script's header has its full usage.
 | `apply_sql.py` | Apply a SQL script to the database: `python tools/cards/apply_sql.py <script.sql>`. |
 | `migrate.py` | Bring an older database up to `schema.sql`. |
 | `schema.sql` | The database's schema. |
-| `yugipedia.py` | Yugipedia API helpers, used by `import_set.py` and `fetch_images.py`. |
+| `card_info.py` | What Yugipedia says about cards (names or ids): text and stats, TCG and OCG prints (each marked with our set code if `cards.db` has the set; `--dates` orders them by release), rulings by section with their sources, and tips. `--only basic tcg ocg rulings tips`, `--all-regions`, `--json`. |
+| `yugipedia.py` | Yugipedia API helpers, used by `import_set.py`, `fetch_images.py` and `card_info.py`. |
 | `sql/effects/<set>.sql` | Each set's old JSON card effects, applied with `apply_sql.py`: data only, not run. |
 | `ocg_sets.json` | The OCG sets `import_ocg.py` reads: our set code, Yugipedia's set name and the first Japanese release date. |
 | `promos.json` | The promo products `import_promos.py` reads: our set code, YGOPRODeck's set name, release date and the cards we carry. |
