@@ -798,7 +798,12 @@ impl Cx<'_> {
             },
             // DNA Surgery.
             ("race_becomes", [Expr { kind: ExprKind::Call(d, a), .. }]) if d == "declared" && a.is_empty() => Ok((op::continuous::RACE_DECLARED, 0, 0, 0, 0)),
-            ("race_becomes", _) => self.err(&e.pos, "`race_becomes` takes `declared()`: race_becomes(declared())"),
+            // Parasite Paracide: a Type constant.
+            ("race_becomes", [Expr { kind: ExprKind::Ident(r), pos }]) => match crate::effects::RACES.iter().position(|x| x.eq_ignore_ascii_case(&r.replace('_', "-")) || x.eq_ignore_ascii_case(&r.replace('_', " "))) {
+                Some(i) => Ok((op::continuous::RACE_SIDE, 0, 0, i as i32, 0)),
+                None => self.err(pos, "a Type, like INSECT"),
+            },
+            ("race_becomes", _) => self.err(&e.pos, "`race_becomes` takes `declared()` (all face-up monsters) or a Type (its controller's: race_becomes(INSECT))"),
             // Megamorph.
             ("megamorph", [Expr { kind: ExprKind::Ident(t), .. }]) if attached(t) => Ok((op::continuous::LP_SCALED_ATK, 0, 0, 0, 0)),
             // Skull Invitation.
@@ -979,6 +984,28 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 1);
                 Ok(())
             }
+            // Parasite Paracide.
+            "drawn" => {
+                let [Expr { kind: ExprKind::Ident(t), .. }] = ev_args.as_slice() else { return self.err(&ev.pos, "`drawn` takes `this`: drawn(this)") };
+                if t != "this" {
+                    return self.err(&ev.pos, "`drawn` takes `this`: drawn(this)");
+                }
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::DRAWN);
+                put_smart(&mut self.out, 0);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
+            // Forced Requisition.
+            "discarded_from_hand" => {
+                let [who] = ev_args.as_slice() else { return self.err(&ev.pos, "`discarded_from_hand` takes whose: discarded_from_hand($user)") };
+                let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::HAND_DISCARD);
+                put_smart(&mut self.out, who);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
             // Major Riot: `returned_to_hand($user, by = $opp)`.
             "returned_to_hand" => {
                 let usage = "`returned_to_hand` takes whose monster and by whose effect: returned_to_hand($user, by = $opp)";
@@ -1075,7 +1102,7 @@ impl Cx<'_> {
             }
             _ => self.err(
                 &ev.pos,
-                format!("unknown event `{name}` (known: summoned, would_be_summoned, flipped, attacked, battled, destroyed_by_battle, battle_damage, attack_declared, activated, card_activated, sent_to_graveyard, took_damage, destroyed, set, discarded, control_changed, drew, equipped, returned_to_hand)"),
+                format!("unknown event `{name}` (known: summoned, would_be_summoned, flipped, attacked, battled, destroyed_by_battle, battle_damage, attack_declared, activated, card_activated, sent_to_graveyard, took_damage, destroyed, set, discarded, control_changed, drew, equipped, returned_to_hand, drawn, discarded_from_hand)"),
             ),
         }
     }
@@ -1326,6 +1353,9 @@ impl Cx<'_> {
                 // Dimensionhole, Lightforce Sword.
                 ("banish", "back", ExprKind::Call(f, _)) if f == "standby" => back = Some((**v).clone()),
                 ("banish", _, _) => return self.err(&a.pos, "`banish` takes `back = standby(<player>, <n>)`: back at that player's n-th Standby Phase from now"),
+                // Parasite Paracide.
+                ("to_deck", "to", ExprKind::Var(p)) if p == "opp" => to_owner = true,
+                ("to_deck", _, _) => return self.err(&a.pos, "`to_deck` takes `to = $opp` (into the opponent's Deck)"),
                 ("select", "by", _) => return self.err(&v.pos, "`by` is `$opp` (the opponent picks)"),
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to`, `select` and `by = $opp`)")),
                 ("swap_atk_def" | "boost" | "keep_position" | "negate", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
@@ -1528,6 +1558,19 @@ impl Cx<'_> {
                 self.want(&args[1], pred, &[Ty::Int])?;
                 self.op(Op::Excavate);
                 Ok(Ty::Cards)
+            }
+            // Graverobber.
+            "borrow" => {
+                self.arity(e, name, args, &[1], "the opponent's cards: borrow(select(spell, 1, $opp.graveyard, select = true))")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(Op::Borrow);
+                Ok(Ty::Cards)
+            }
+            // Forced Requisition.
+            "discarded" | "reset_discarded" => {
+                self.arity(e, name, args, &[0], "nothing")?;
+                self.op(if name == "discarded" { Op::Discarded } else { Op::ResetDiscarded });
+                Ok(if name == "discarded" { Ty::Int } else { Ty::Unit })
             }
             "second_battle_phase" | "free_zones" => {
                 self.arity(e, name, args, &[0], "nothing")?;
@@ -1854,7 +1897,7 @@ impl Cx<'_> {
             "to_deck" => {
                 self.arity(e, name, args, &[1, 2], "the cards, and an out slot: to_deck($out.1), to_deck(all(card, $user.hand), 2) (their Decks are shuffled)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
-                self.op(Op::ToDeck);
+                self.op(if to_owner { Op::ToOppDeck } else { Op::ToDeck });
                 if let Some(s) = args.get(1) {
                     let n = self.slot(s)?;
                     self.store_out(n);
@@ -1988,7 +2031,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, top_of_deck, targets_of, other_targets, retarget, attack_target, redirect_attack, equipped_to, move_equip, excavate, second_battle_phase, free_zones, lock_zones, if, win, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, top_of_deck, targets_of, other_targets, retarget, attack_target, redirect_attack, equipped_to, move_equip, excavate, second_battle_phase, free_zones, lock_zones, discarded, reset_discarded, borrow, if, win, when, during)"
                 ),
             ),
         }

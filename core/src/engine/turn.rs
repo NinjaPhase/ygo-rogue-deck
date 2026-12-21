@@ -163,6 +163,11 @@ impl Duel {
             Some(card) => {
                 self.players[player].hand.push(card);
                 ev.push(Event::Draw { player, card });
+                // Its own effect on being drawn (Parasite Paracide).
+                if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Drawn)) {
+                    let at = CardRef::hand(player, self.players[player].hand.len() - 1);
+                    self.spawn_trigger(at, card, Trigger::Drawn, None);
+                }
                 // Once for cards drawn together (Appropriate).
                 let in_draw_phase = self.phase == Phase::Draw && self.chain.is_empty() && self.window.is_none();
                 if !self.happenings[self.happenings_open..].iter().any(|h| *h == Happening::Drew { player, in_draw_phase }) {
@@ -249,6 +254,7 @@ impl Duel {
             let card = self.players[player].hand.remove(r.idx);
             self.put_in_grave(player, card, false);
             ev.push(Event::Discard { player, card });
+            self.note_discard(player);
         }
         self.end_turn(player, ev);
     }
@@ -256,6 +262,23 @@ impl Duel {
     /// The turn player's turn is over: the next one starts (or the turn
     /// limit ends the Duel).
     pub(super) fn end_turn(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        // Graverobber's card not used: back to its owner's GY.
+        for (card, p) in std::mem::take(&mut self.borrowed) {
+            let Some(i) = self.players[p].hand.iter().rposition(|&c| c == card) else {
+                // On the field (Set): still charged when it is activated.
+                if self.players[p].spell_traps.iter().flatten().any(|f| f.card == card) {
+                    self.borrowed.push((card, p));
+                }
+                continue;
+            };
+            let owner = self.owner_of(CardRef::hand(p, i));
+            self.players[p].hand.remove(i);
+            if let Some(k) = self.foreign.iter().position(|&(c, o)| c == card && o == owner) {
+                self.foreign.remove(k);
+            }
+            self.put_in_grave(owner, card, false);
+            ev.push(Event::SentToGrave { player: p, card });
+        }
         let next_turn = self.turn + 1;
         if self.cfg.max_turns.is_some_and(|m| next_turn > m) {
             let result = match self.players[0].lp.cmp(&self.players[1].lp) {

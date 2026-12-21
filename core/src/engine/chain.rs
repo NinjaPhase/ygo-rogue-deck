@@ -11,6 +11,14 @@ impl Duel {
     pub(super) fn activate(&mut self, source: CardRef, targets: &[CardRef], ev: &mut Vec<Event>) {
         let me = source.player;
         let Some(id) = self.card_at(source) else { return };
+        let Some((_, first)) = self.usable_effect(source, id) else { return };
+        // Graverobber's card: using it costs 2000 damage.
+        if first.trigger != Trigger::Procedure
+            && let Some(i) = self.borrowed.iter().position(|&(c, p)| c == id && p == me)
+        {
+            self.borrowed.remove(i);
+            self.take_damage(me, 2000, false, ev);
+        }
         let Some((effect, eff)) = self.usable_effect(source, id) else { return };
         let trigger = eff.trigger;
         let once = eff.once_while_face_up;
@@ -54,7 +62,9 @@ impl Duel {
                 if self.players[me].field_zone.is_some() {
                     self.send_to_grave(CardRef::field_zone(me), ev);
                 }
-                self.players[me].field_zone = Some(FieldCard::new(id, Position::FaceUpAttack, turn));
+                let mut f = FieldCard::new(id, Position::FaceUpAttack, turn);
+                f.owner = self.hand_owner(me, id);
+                self.players[me].field_zone = Some(f);
                 ev.push(Event::FieldActivated { player: me, card: id });
                 CardRef::field_zone(me)
             }
@@ -64,7 +74,9 @@ impl Duel {
             Location::Hand => {
                 let Some(zone) = self.players[me].free_spell_trap_zone() else { return };
                 self.players[me].hand.remove(source.idx);
-                self.players[me].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, turn));
+                let mut f = FieldCard::new(id, Position::FaceUpAttack, turn);
+                f.owner = self.hand_owner(me, id);
+                self.players[me].spell_traps[zone] = Some(f);
                 CardRef::spell_trap(me, zone)
             }
             Location::SpellTrap | Location::FieldZone if card_activation => {

@@ -196,11 +196,14 @@ impl Duel {
     /// The Types of the card at `r` (one, for a monster): a face-up monster
     /// on the field is the Type a face-up DNA Surgery declared.
     pub fn races_of(&self, r: CardRef) -> Vec<String> {
-        if r.loc == Location::Monster
-            && self.field_card(r).is_some_and(|m| m.position.is_face_up())
-            && let Some(d) = self.declared_race()
-        {
-            return vec![crate::effects::RACES[d].to_string()];
+        if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            // Parasite Paracide: its controller's monsters.
+            if let Some(t) = self.side_race(r.player) {
+                return vec![crate::effects::RACES[t].to_string()];
+            }
+            if let Some(d) = self.declared_race() {
+                return vec![crate::effects::RACES[d].to_string()];
+            }
         }
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect()
     }
@@ -220,6 +223,17 @@ impl Duel {
             }
         }
         None
+    }
+
+    /// The Type a face-up `race_becomes(<Type>)` monster of `p`'s gives
+    /// their monsters (Parasite Paracide).
+    fn side_race(&self, p: PlayerId) -> Option<usize> {
+        self.players[p].monsters.iter().flatten().filter(|m| m.position.is_face_up() && m.negated_turn != Some(self.turn)).find_map(|m| {
+            self.card(m.card)?.effects.iter().flat_map(|e| &e.continuous).find_map(|c| match c {
+                Continuous::RaceSide { race } if (*race as usize) < crate::effects::RACES.len() => Some(*race as usize),
+                _ => None,
+            })
+        })
     }
 
     /// The monster at `r` is unaffected by Spell effects now (Deepsea

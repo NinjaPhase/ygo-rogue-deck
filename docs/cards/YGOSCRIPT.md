@@ -508,8 +508,24 @@ Series 2, wave 11:
   Zones, either side, unusable while this card is face-up (Ground
   Collapse).
 
+Series 2, wave 12:
+
+- `to_deck(cards, to = $opp)`: into the opponent's Deck, still the
+  owner's (Parasite Paracide). A card of another player's that is
+  summoned, activated or Set keeps its owner.
+- `drawn(this)`: this card was drawn (any draw).
+- `race_becomes(<Type>)` in `continuous:`: its controller's face-up
+  monsters are that Type.
+- `discarded_from_hand(<whose>)`: a Trap's activation answers a discard;
+  a later effect of a face-up card answers each discard. `discarded()`
+  is how many (since it was face-up, or the discard its activation
+  answered); `reset_discarded()` marks them answered (Forced
+  Requisition).
+- `borrow(cards)`: the opponent's GY cards to this player's hand till the
+  end of the turn; activating one deals them 2000 (Graverobber).
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D194) and `COMPILE.md` there (the bytecode).
+(D1–D197) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -595,7 +611,9 @@ Wave 9: `targets_of`, `other_targets`, `retarget`, `attack_target()`,
 `unique_names()`, `returned_to_hand(whose, by = who)`. Wave 10:
 `toon(name)`, `special_summoned_this_turn`. Wave 11: `parasite()`,
 `excavate(player, n)`, `second_battle_phase()`, `free_zones()`,
-`lock_zones(n)`.
+`lock_zones(n)`. Wave 12: `to_deck(..., to = $opp)`, `drawn(this)`,
+`race_becomes(<Type>)`, `discarded_from_hand`, `discarded()`,
+`reset_discarded()`, `borrow(cards)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

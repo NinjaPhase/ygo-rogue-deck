@@ -328,7 +328,8 @@ impl Duel {
         let zone = if field { Some(0) } else { self.players[p].free_spell_trap_zone() };
         let Some(zone) = zone else { return false };
         self.players[p].hand.remove(hand_idx);
-        let set = FieldCard::new(card, Position::FaceDownDefense, self.turn);
+        let mut set = FieldCard::new(card, Position::FaceDownDefense, self.turn);
+        set.owner = self.hand_owner(p, card);
         if field {
             if self.players[p].field_zone.is_some() {
                 self.send_to_grave(CardRef::field_zone(p), ev);

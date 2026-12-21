@@ -419,3 +419,43 @@ card morphing_jar_2 {
         ];
     }
 }
+
+// Wave 12.
+
+card parasite_paracide {
+    effect {
+        label: "FLIP: Put this card face-up in your opponent's Deck and shuffle it.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ to_deck(this, to = $opp) ];
+    }
+    effect {
+        label: "When your opponent draws this card, it is Special Summoned to their side of the field in face-up Defense Position, and inflicts 1000 damage to them.";
+        condition: [ when(drawn(this)) ];
+        resolve: [ special_summon(this, position = defense), damage($user, 1000) ];
+    }
+    effect {
+        label: "Then, while this card is face-up on the field, all monsters your opponent controls become Insect-Type monsters.";
+        continuous: [ race_becomes(INSECT) ];
+    }
+}
+
+card forced_requisition {
+    effect {
+        label: "You can activate this card when you discard from your hand. Your opponent must also discard the same number of cards from his/her hand.";
+        condition: [ when(discarded_from_hand($user)) ];
+        resolve: [ discard(select(card, discarded(), $opp.hand, by = $opp)) ];
+    }
+    effect {
+        label: "After that, each time you discard from your hand, your opponent must also discard the same number of cards from his/her hand.";
+        condition: [ when(discarded_from_hand($user)) ];
+        resolve: [ discard(select(card, discarded(), $opp.hand, by = $opp)), reset_discarded() ];
+    }
+}
+
+card graverobber {
+    effect {
+        label: "Select 1 Spell Card from your opponent's Graveyard. You can use it as your hand until the end of the turn. If you use it, you take 2000 points of damage.";
+        condition: [ count(spell, $opp.graveyard) > 0 ];
+        resolve: [ borrow(select(spell, 1, $opp.graveyard, select = true)) ];
+    }
+}

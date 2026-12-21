@@ -1,0 +1,33 @@
+{
+  "name": "Series 2 effect cards: wave 12",
+  "desc": "Your Main Phase 1. Activate your Set Graverobber: take Dark Hole from their GY into your hand till the end of the turn; activating it costs you 2000 LP (it goes back to their GY). Your face-up Forced Requisition: discard Silver Fang for Tribute to the Doomed and they discard 1 too. Flip Summon Parasite Paracide: it goes into their Deck, which is shuffled; when they draw it, it is Special Summoned to their side in face-up Defense Position, deals them 1000 damage, and their monsters become Insect-Type.",
+  "seed": 2612,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Tribute to the Doomed", "Silver Fang", "Silver Fang"],
+      "monsters": [
+        {"card": "Parasite Paracide", "pos": "set", "zone": 0},
+        {"card": "Battle Ox", "pos": "atk", "zone": 1}
+      ],
+      "spell_traps": [
+        {"card": "Graverobber", "zone": 0},
+        {"card": "Forced Requisition", "up": true, "zone": 1}
+      ],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Mystic Horseman", "Silver Fang", "Battle Ox", "Silver Fang", "Battle Ox"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Silver Fang", "Battle Ox", "Mystic Horseman"],
+      "monsters": [
+        {"card": "Mechanicalchaser", "pos": "atk", "zone": 0},
+        {"card": "Battle Ox", "pos": "atk", "zone": 1}
+      ],
+      "grave": ["Dark Hole", "Pot of Greed"],
+      "deck": ["Silver Fang", "Battle Ox", "Mystic Horseman"]
+    }
+  }
+}

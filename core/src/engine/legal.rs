@@ -326,6 +326,7 @@ impl Duel {
                 }
                 (Happening::Drew { player, in_draw_phase }, event::DREW) if whose.contains(&player) && !(eff.from_field && in_draw_phase) => None,
                 (Happening::Returned { player, by: b }, event::RETURNED) if whose.contains(&player) && by.contains(&b) => None,
+                (Happening::HandDiscard { player }, event::HAND_DISCARD) if whose.contains(&player) => None,
                 (Happening::Set { at, card }, event::SET) | (Happening::Equipped { at, card }, event::EQUIPPED)
                     if whose.contains(&at.player) && self.card_at(at) == Some(card) =>
                 {

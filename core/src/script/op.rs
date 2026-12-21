@@ -192,6 +192,18 @@ ops! {
     /// The player picks n empty Main Monster Zones (either side): unusable
     /// while this card is face-up (Ground Collapse).
     LockZones = 0x99, "lock_zones", [Smart];
+    /// Cards → put into their owner's opponent's Deck, shuffled (Parasite
+    /// Paracide); still their owner's.
+    ToOppDeck = 0x9A, "to_opp_deck", [];
+    /// → how many cards this card's controller discarded that it hasn't
+    /// answered yet (Forced Requisition).
+    Discarded = 0x9B, "discarded", [];
+    /// This card has answered them.
+    ResetDiscarded = 0x9C, "reset_discarded", [];
+    /// Cards (the opponent's GY) → into the player's hand till the end of
+    /// the turn, still the owner's; using one deals them 2000 damage
+    /// (Graverobber).
+    Borrow = 0x9D, "borrow", [];
     LoadTarget = 0x2A, "load_target", [Smart];
     LoadOut = 0x2B, "load_out", [Smart];
     StoreOut = 0x2C, "store_out", [Smart];
@@ -609,6 +621,9 @@ pub mod continuous {
     /// `parasite()`: attacked face-down, it becomes an Equip Card on the
     /// attacker, no damage calculation (Kiseitai).
     pub const PARASITE: u16 = 27;
+    /// `race_becomes(INSECT)`: the monsters its controller controls are
+    /// that Type while it is face-up (Parasite Paracide).
+    pub const RACE_SIDE: u16 = 28;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -738,6 +753,11 @@ pub mod event {
     /// from the field to the hand by an effect of that player's (Major
     /// Riot). Kinds: the `by` mask.
     pub const RETURNED: u16 = 20;
+    /// `drawn(this)`: this card was drawn (Parasite Paracide).
+    pub const DRAWN: u16 = 21;
+    /// `discarded_from_hand(<whose>)`: they discarded from the hand: a
+    /// Trap's activation (Forced Requisition), or, face-up, each time.
+    pub const HAND_DISCARD: u16 = 22;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.

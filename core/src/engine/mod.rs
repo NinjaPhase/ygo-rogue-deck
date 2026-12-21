@@ -115,6 +115,15 @@ pub struct Duel {
     /// A second Battle Phase for this player in this turn (Weather
     /// Report).
     pub(super) second_battle: Option<(PlayerId, u32)>,
+    /// Cards in another player's Deck or hand, and their owners (Parasite
+    /// Paracide).
+    pub(super) foreign: Vec<(CardId, PlayerId)>,
+    /// Cards a player took from the opponent's GY to use (Graverobber):
+    /// (card, who has it).
+    pub(super) borrowed: Vec<(CardId, PlayerId)>,
+    /// The last discards from a hand: whose, how many together, and the
+    /// happenings they started at (Forced Requisition's activation).
+    pub(super) last_discard: Option<(PlayerId, u32, usize)>,
     /// Field cards that left the field during this step, and the ATK each
     /// had there (see `Left`): `sum(atk, ...)` of destroyed monsters (Time
     /// Wizard's damage), and `count(card, $out.1)` of the cards a
@@ -234,6 +243,9 @@ impl Duel {
             kotodama_seen: Vec::new(),
             destroyed_up: Vec::new(),
             second_battle: None,
+            foreign: Vec::new(),
+            borrowed: Vec::new(),
+            last_discard: None,
             left_atk: Vec::new(),
             skips: Vec::new(),
             no_battle_damage: [false; 2],
@@ -511,7 +523,54 @@ impl Duel {
     /// The player who owns the card at `r` (its controller, unless it was
     /// taken: Change of Heart).
     pub fn owner_of(&self, r: CardRef) -> PlayerId {
-        self.field_card(r).and_then(|f| f.owner).unwrap_or(r.player)
+        if let Some(o) = self.field_card(r).and_then(|f| f.owner) {
+            return o;
+        }
+        // In another player's Deck or hand (Parasite Paracide).
+        if matches!(r.loc, Location::Deck | Location::Hand)
+            && !self.foreign.is_empty()
+            && let Some(id) = self.card_at(r)
+            && let Some(&(_, o)) = self.foreign.iter().find(|(c, o)| *c == id && *o != r.player)
+        {
+            return o;
+        }
+        r.player
+    }
+
+    /// `p` puts the card `id` from their hand on the field: whose it is
+    /// (another player's: Graverobber's, Parasite Paracide's).
+    pub(super) fn hand_owner(&mut self, p: PlayerId, id: CardId) -> Option<PlayerId> {
+        let i = self.foreign.iter().position(|&(c, o)| c == id && o != p)?;
+        Some(self.foreign.remove(i).1)
+    }
+
+    /// `p` discarded from the hand: Forced Requisition answers it (each
+    /// face-up one counts it, its effect once for what it hasn't answered),
+    /// and a Set one may be activated.
+    pub(super) fn note_discard(&mut self, p: PlayerId) {
+        self.last_discard = match self.last_discard {
+            Some((q, n, at)) if q == p && at == self.happenings_open => Some((p, n + 1, at)),
+            _ => Some((p, 1, self.happenings_open)),
+        };
+        let h = Happening::HandDiscard { player: p };
+        if !self.happenings[self.happenings_open..].contains(&h) {
+            self.happenings.push(h);
+        }
+        for z in 0..SPELL_TRAP_ZONES {
+            let r = CardRef::spell_trap(p, z);
+            let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
+            let card = f.card;
+            if !self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Discards)) {
+                continue;
+            }
+            let first = f.counter == 0;
+            if let Some(f) = self.field_card_mut(r) {
+                f.counter += 1;
+            }
+            if first {
+                self.spawn_trigger(r, card, Trigger::Discards, None);
+            }
+        }
     }
 
     /// The pick waiting is a script's `select` (not the hand size limit).

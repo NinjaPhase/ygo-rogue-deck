@@ -133,6 +133,11 @@ pub enum Trigger {
     /// This card was sent from its owner's Deck to the GY by an effect of
     /// the opponent's (Penguin Knight).
     MilledByOpp,
+    /// This card was drawn (Parasite Paracide).
+    Drawn,
+    /// Face-up, its controller discarded from the hand (Forced
+    /// Requisition, after its activation).
+    Discards,
     /// This card was sent to the GY from anywhere (Sword of Deep-Seated):
     /// it activates there.
     SentToGrave,
@@ -294,6 +299,9 @@ pub enum Continuous {
     Toon { world: u32 },
     /// `parasite()` (Kiseitai).
     Parasite,
+    /// `race_becomes(<Type>)`: its controller's monsters are that Type
+    /// (an index in `RACES`: Parasite Paracide).
+    RaceSide { race: u16 },
 }
 
 /// One pick an effect asks for, as the UI shows it.

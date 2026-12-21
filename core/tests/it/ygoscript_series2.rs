@@ -189,6 +189,10 @@ const MORPHING_JAR_2: CardId = 79106360;
 const WEATHER_REPORT: CardId = 72053645;
 const GROUND_COLLAPSE: CardId = 90502999;
 const SWORDS_OF_REVEALING_LIGHT_11: CardId = 72302403;
+// Wave 12.
+const FORCED_REQUISITION: CardId = 74923978;
+const GRAVEROBBER: CardId = 61705417;
+const TRIBUTE_TO_THE_DOOMED_12: CardId = 79759861;
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -2493,4 +2497,71 @@ fn ground_collapse_locks_two_empty_zones() {
     assert_eq!(d.players[1].locked, 1);
     assert_eq!(d.players[0].locked, 1 << 1);
     assert_eq!(d.players[0].free_monster_zones(), 3);
+}
+
+// Wave 12.
+
+#[test]
+fn parasite_paracide_goes_into_their_deck_and_bites_when_drawn() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, PARASITE_PARACIDE, Position::FaceDownDefense);
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    let before = d.players[1].deck.len();
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[1].deck.len(), before + 1);
+    // On top, for their next draw.
+    let i = d.players[1].deck.iter().position(|&c| c == PARASITE_PARACIDE).unwrap();
+    let c = d.players[1].deck.remove(i);
+    d.players[1].deck.push(c);
+    next_turn(&mut d, Phase::Main1);
+    let z = (0..5).find(|&z| monster(&d, 1, z) == Some(PARASITE_PARACIDE)).expect("summoned to their side");
+    let m = d.players[1].monsters[z].as_ref().unwrap();
+    assert_eq!(m.position, Position::FaceUpDefense);
+    assert_eq!(m.owner, Some(0));
+    assert_eq!(d.players[1].lp, 7000);
+    assert_eq!(d.races_of(CardRef::monster(1, 0)), vec!["insect".to_string()]);
+}
+
+#[test]
+fn forced_requisition_makes_them_discard_as_many() {
+    let mut d = duel(&[TRIBUTE_TO_THE_DOOMED_12, SILVER_FANG]);
+    face_up_st(&mut d, 0, 0, FORCED_REQUISITION);
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    d.players[1].hand = vec![SILVER_FANG, BATTLE_OX_8];
+    let fang = hand_ref(&d, 0, SILVER_FANG);
+    activate(&mut d, TRIBUTE_TO_THE_DOOMED_12, vec![fang, CardRef::monster(1, 0)]);
+    run(&mut d);
+    assert_eq!(d.players[1].hand.len(), 1);
+    assert_eq!(monster(&d, 1, 0), None);
+}
+
+#[test]
+fn graverobber_lends_a_spell_for_2000_damage() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, GRAVEROBBER);
+    d.players[1].graveyard = vec![DARK_HOLE];
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    activate_at(&mut d, CardRef::spell_trap(0, 0));
+    pass_windows(&mut d);
+    assert_eq!(d.players[0].hand, vec![DARK_HOLE]);
+    activate(&mut d, DARK_HOLE, vec![]);
+    pass_windows(&mut d);
+    assert_eq!(d.players[0].lp, 6000);
+    assert_eq!(monster(&d, 1, 0), None);
+    assert!(d.players[1].graveyard.contains(&DARK_HOLE), "back to its owner's GY");
+    assert!(!d.players[0].graveyard.contains(&DARK_HOLE));
+}
+
+#[test]
+fn graverobbers_card_goes_back_at_the_end_of_the_turn() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, GRAVEROBBER);
+    d.players[1].graveyard = vec![DARK_HOLE];
+    activate_at(&mut d, CardRef::spell_trap(0, 0));
+    pass_windows(&mut d);
+    next_turn(&mut d, Phase::Main1);
+    assert!(!d.players[0].hand.contains(&DARK_HOLE));
+    assert!(d.players[1].graveyard.contains(&DARK_HOLE));
+    assert_eq!(d.players[0].lp, 8000);
 }

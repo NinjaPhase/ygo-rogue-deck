@@ -24,7 +24,7 @@ Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 5's), `seeds/series2_wave6.json` (wave 6's), `seeds/series2_wave7.json` (wave
 7's), `seeds/series2_wave8.json` (wave 8's), `seeds/series2_wave9.json` (wave
 9's), `seeds/series2_wave10.json` (the Toons), `seeds/series2_wave11.json`
-(wave 11's) and `seeds/series2_duel.json`
+(wave 11's), `seeds/series2_wave12.json` (wave 12's) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -176,11 +176,23 @@ monsters as each player shuffled away. Weather Report's second Battle
 Phase follows the first (Next Phase). Ground Collapse's 2 zones are
 chosen from a list of the empty ones.
 
+## Scripted (wave 12)
+
+- **Curse of Anubis (+3, 40 of 42):** Parasite Paracide, Forced
+  Requisition, Graverobber.
+
+Parasite Paracide goes into the opponent's Deck, still its owner's; drawn,
+it is Special Summoned to the drawer's side, deals them 1000, and their
+monsters are Insect-Type while it is face-up. Forced Requisition answers
+a discard from its controller's hand (the opponent picks as many from
+theirs), then does it again each time they discard. Graverobber's Spell
+is used from its controller's hand that turn: activating it deals them
+2000, and it goes back to its owner's GY then, or at the end of the turn
+if it wasn't used.
+
 ## Still to do, by what they need
 
-- **The opponent chooses, or a card is declared:** Forced Requisition,
-  Prohibition (declaring any card name).
-- **Negation and replacement:** Parasite Paracide (shuffled into the
-  opponent's Deck, a trigger when drawn), Magical Hats (Spells/Traps as
-  face-down monsters, shuffled).
-- **Graveyard:** Graverobber.
+- **A card is declared:** Prohibition (declaring any card name: a name
+  picker).
+- **Face-down shuffles:** Magical Hats (Spells/Traps as face-down
+  monsters, shuffled).

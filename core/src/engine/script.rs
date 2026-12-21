@@ -384,6 +384,13 @@ impl Duel {
                 }
                 st.stack.push(Value::Cards(out));
             }
+            Op::Discarded => {
+                // Since it was face-up; at its activation, the discard it
+                // answered.
+                let n = env.this.and_then(|t| self.field_card(t)).map_or(0, |f| f.counter);
+                let n = if n > 0 { n } else { self.last_discard.filter(|d| d.0 == env.me).map_or(0, |d| d.1) };
+                st.stack.push(Value::Int(n as i32));
+            }
             Op::FreeZones => {
                 let n: usize = self.players.iter().map(|p| p.free_monster_zones()).sum();
                 st.stack.push(Value::Int(n as i32));
@@ -693,6 +700,9 @@ impl Duel {
             | Op::MoveEquip
             | Op::SecondBattlePhase
             | Op::LockZones
+            | Op::ToOppDeck
+            | Op::ResetDiscarded
+            | Op::Borrow
             | Op::RedirectAttack
             | Op::Mark
             | Op::Ask
@@ -890,7 +900,17 @@ impl Duel {
                 st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
-            Op::SecondBattlePhase | Op::LockZones => Vec::new(),
+            Op::SecondBattlePhase | Op::LockZones | Op::ResetDiscarded => Vec::new(),
+            Op::Borrow => {
+                take(st);
+                st.stack.push(Value::Cards(Vec::new()));
+                Vec::new()
+            }
+            Op::ToOppDeck => {
+                take(st);
+                st.stack.push(Value::Cards(Vec::new()));
+                Vec::new()
+            }
             Op::Retarget | Op::MoveEquip => {
                 take(st);
                 take(st);
@@ -1319,7 +1339,11 @@ impl Duel {
     #[allow(clippy::too_many_arguments)]
     fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<usize> {
         self.players[p].free_monster_zone()?;
+        let owner = self.owner_of(r);
         let (card, proper) = self.take(r, ev)?;
+        if let Some(i) = self.foreign.iter().position(|&(c, _)| c == card) {
+            self.foreign.remove(i);
+        }
         // Summoned by the card its summon condition names (Harpie Lady
         // Sisters by Elegant Egotist): properly.
         let proper = proper || self.db.script(card).is_some_and(|s| s.special_only.contains(&by));
@@ -1329,6 +1353,11 @@ impl Duel {
         if let Some(m) = self.players[p].monsters[zone].as_mut() {
             m.special = true;
             m.proper = proper || fusion;
+            // Another player's card (Parasite Paracide drawn by the
+            // opponent, a monster revived from their GY): still theirs.
+            if owner != p {
+                m.owner = Some(owner);
+            }
         }
         if fusion {
             ev.push(Event::FusionSummon { player: p, card, zone });
@@ -1478,6 +1507,9 @@ impl Duel {
                 for (r, card, proper, owner) in self.take_all(&cards(pop()), ev) {
                     self.put_in_grave(owner, card, proper);
                     ev.push(if r.loc == Location::Hand { Event::Discard { player: r.player, card } } else { Event::SentToGrave { player: r.player, card } });
+                    if r.loc == Location::Hand {
+                        self.note_discard(r.player);
+                    }
                     done.push(r);
                 }
                 st.stack.push(Value::Cards(done));
@@ -1735,6 +1767,48 @@ impl Duel {
                     self.players[owner].banished.push(card);
                     ev.push(Event::Banished { player: r.player, card, by: me });
                     done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // To this player's hand till the end of the turn (Graverobber).
+            Op::Borrow => {
+                let mut done = Vec::new();
+                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Grave && r.player != me).collect();
+                for (r, card, _, owner) in self.take_all(&from, ev) {
+                    self.players[me].hand.push(card);
+                    self.foreign.push((card, owner));
+                    self.borrowed.push((card, me));
+                    ev.push(Event::AddedToHand { player: me, card });
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // Answered (Forced Requisition).
+            Op::ResetDiscarded => {
+                if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
+                    f.counter = 0;
+                }
+            }
+            // Into the opponent's Deck, still its owner's (Parasite
+            // Paracide).
+            Op::ToOppDeck => {
+                let mut done = Vec::new();
+                let mut decks = Vec::new();
+                for (r, card, _, owner) in self.take_all(&cards(pop()), ev) {
+                    self.not_to_grave(card);
+                    if self.card(card).is_some_and(|c| c.is_token() || c.is_extra_deck()) {
+                        continue;
+                    }
+                    let to = opponent(owner);
+                    self.players[to].deck.push(card);
+                    self.foreign.push((card, owner));
+                    ev.push(Event::ReturnedToDeck { player: to, card, bottom: false });
+                    decks.push(to);
+                    done.push(r);
+                }
+                decks.dedup();
+                for p in decks {
+                    self.players[p].deck.shuffle(&mut self.rng);
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -2041,6 +2115,7 @@ impl Duel {
                 for (r, card, _, owner) in self.take_all(&from, ev) {
                     self.put_in_grave(owner, card, false);
                     ev.push(Event::Discard { player: r.player, card });
+                    self.note_discard(r.player);
                     done.push(r);
                     // By an effect of the opponent's card (Electric Snake).
                     let at = CardRef::new(owner, Location::Grave, self.players[owner].graveyard.len().saturating_sub(1));

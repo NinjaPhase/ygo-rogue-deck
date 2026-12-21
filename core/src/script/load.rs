@@ -293,10 +293,17 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // (Sangan).
             Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
             Some([ev, _, 2]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MilledByOpp,
+            Some([ev, _, _]) if ev == event::DRAWN => Trigger::Drawn,
+            // A Trap's activation answers it (a happening); afterwards,
+            // face-up, each discard.
+            Some([ev, w, _]) if ev == event::HAND_DISCARD && i > 0 => {
+                d.whose = controller(w);
+                Trigger::Discards
+            }
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
             // A Set Trap's activation on a draw (Appropriate).
-            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED].contains(&ev)
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD].contains(&ev)
                 || ev == event::EQUIPPED && w != 0
                 || ev == event::DREW && card.kind == CardKind::Trap && i == 0 =>
             {
@@ -399,6 +406,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::UNIQUE_NAMES => Continuous::UniqueNames,
                 continuous::TOON => Continuous::Toon { world: x as u32 },
                 continuous::PARASITE => Continuous::Parasite,
+                continuous::RACE_SIDE => Continuous::RaceSide { race: x as u16 },
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
