@@ -342,6 +342,11 @@ pub(super) enum Todo {
     WouldSummon { r: CardRef, card: CardId, kind: SummonKind },
     /// A summon succeeded: its window and effects follow.
     SummonDone { r: CardRef, card: CardId, kind: SummonKind },
+    /// Monsters summoned at the same time by one action (Multiply's
+    /// Tokens, Valkyrion's three): one summon, with one window and one
+    /// trigger of each card watching summons.
+    /// At most one to each Monster Zone of both players.
+    SummonGroup { group: [Option<(CardRef, CardId)>; 10], kind: SummonKind },
     /// The chain is done: `player` Normal Summons or Sets 1 monster for the
     /// effect of `card` (`normal_summon_or_set`).
     EffectSummon { player: PlayerId, card: CardId },

@@ -2536,11 +2536,17 @@ impl Cx<'_> {
                             self.op(Op::EventCard);
                             return Ok(Ty::Cards);
                         }
+                        // The monsters summoned at the same time (Chain
+                        // Destruction's "1 of them").
+                        "event" if f == "cards" => {
+                            self.op(Op::EventCards);
+                            return Ok(Ty::Cards);
+                        }
                         "event" if f == "destroys" => {
                             self.op(Op::EventDestroys);
                             return Ok(Ty::Cards);
                         }
-                        "event" => return self.err(&e.pos, format!("`$event` has no `{f}` (it has `card` and `destroys`)")),
+                        "event" => return self.err(&e.pos, format!("`$event` has no `{f}` (it has `card`, `cards` and `destroys`)")),
                         _ => {}
                     }
                 }

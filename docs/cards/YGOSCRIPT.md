@@ -287,6 +287,13 @@ as it was there, and `original_atk`/`original_def`. Its other stats read
 A `when(...)` makes the effect answer an event. On a monster or a face-up
 card it is a trigger; on a Set Trap, it can be activated in the window
 the event opens. `$event.card` is the card the event happened to.
+Monsters one action summons at the same time (`summon_tokens`,
+`special_summon` of several, Valkyrion's three) are one summon: one
+window, and a card watching summons triggers once. `$event.card` is then
+the first of them for which the rest of the condition holds, and
+`$event.cards` is all of them (Chain Destruction: `target(all(face_up &
+atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
+`$event.card` alone (rule `summoned-together`).
 
 | Event | When |
 |---|---|
@@ -727,8 +734,6 @@ leave the card unimplemented and say why. Never approximate (rule
   Spell/Trap Card's activation, or a summon).
 - Protection from destruction by card effects, or from targeting (by
   battle: `cannot_be_destroyed_by_battle`); dice; several called coins.
-- Monsters summoned together (`summon_tokens`, `special_summon(all(...))`)
-  each open their own summon window, one after another.
 - An Equip Spell being destroyed when its monster stops matching it.
 - `target(...)` prompt text of its own (the UI says "Choose a target").
 - `during(...)` knows the Standby Phase, End Phase, end of the Battle

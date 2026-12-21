@@ -8,7 +8,7 @@
 //! `link(..., destroyed_with = leaves)`, `set_atk(..., until =
 //! battle_phase_end)` and a face-up Trap's `when(attack_declared($opp))`.
 use duel_core::action::AttackTarget;
-use duel_core::engine::PromptKind;
+use duel_core::engine::{PromptKind, WindowCause};
 use duel_core::event::Event;
 use duel_core::state::FieldCard;
 use duel_core::*;
@@ -37,6 +37,12 @@ const SCROLL_OF_BEWITCHMENT: CardId = 10352095;
 const MASK_OF_DISPEL: CardId = 20765952;
 const TORNADO_WALL: CardId = 18605135;
 const FAIRY_BOX: CardId = 21598948;
+const VALKYRION: CardId = 75347539;
+const ALPHA: CardId = 99785935;
+const BETA: CardId = 39256679;
+const GAMMA: CardId = 11549357;
+const TORRENTIAL_TRIBUTE: CardId = 53582587;
+const CHAIN_DESTRUCTION: CardId = 1248895;
 
 fn db() -> CardDb {
     let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
@@ -408,4 +414,63 @@ fn rocket_warrior_is_not_destroyed_in_its_battle_phase_and_spares_its_player() {
     assert_eq!(d.players[0].lp, mine);
     // The Skull lost 500 ATK till the end of the turn.
     assert_eq!(d.atk(CardRef::monster(1, 0)), 2000);
+}
+
+// Monsters summoned at the same time are one summon.
+
+#[test]
+fn card_of_safe_return_draws_once_for_monsters_revived_together() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, VALKYRION, Position::FaceUpAttack);
+    for id in [ALPHA, BETA, GAMMA] {
+        d.players[0].graveyard.push(duel_core::pile::Card::from(id));
+    }
+    place_up(&mut d, 0, 0, CARD_OF_SAFE_RETURN);
+    let source = CardRef::monster(0, 0);
+    let targets = options_at(&d, source).into_iter().next().expect("Valkyrion's effect");
+    d.apply(Action::Activate { source, targets }).unwrap();
+    run(&mut d);
+    for id in [ALPHA, BETA, GAMMA] {
+        assert!(d.players[0].monsters.iter().flatten().any(|m| m.card == id));
+    }
+    assert_eq!(d.players[0].hand.len(), 1, "one draw for one summon");
+}
+
+/// Player 0 activates Multiply with player 1's `trap` Set: the summon
+/// windows player 1 gets, and the choices `trap` has in the first.
+fn multiply_against(trap: CardId) -> (usize, usize) {
+    let mut d = duel(&[MULTIPLY]);
+    place(&mut d, 0, 2, KURIBOH, Position::FaceUpAttack);
+    set_trap(&mut d, 1, 0, trap);
+    activate(&mut d, MULTIPLY, vec![]);
+    let (mut windows, mut choices) = (0, None);
+    loop {
+        match d.prompt().kind {
+            PromptKind::Window { cause: WindowCause::Summon(_) } if d.prompt().player == 1 => {
+                windows += 1;
+                choices.get_or_insert(options_at(&d, CardRef::spell_trap(1, 0)).len());
+                d.apply(Action::Pass).unwrap();
+            }
+            PromptKind::Window { .. } => {
+                d.apply(Action::Pass).unwrap();
+            }
+            _ => break,
+        }
+    }
+    assert_eq!(d.players[0].monsters.iter().flatten().filter(|m| m.card == KURIBOH_TOKEN).count(), 5);
+    (windows, choices.unwrap_or(0))
+}
+
+#[test]
+fn tokens_summoned_together_open_one_window() {
+    let (windows, choices) = multiply_against(TORRENTIAL_TRIBUTE);
+    assert_eq!(windows, 1);
+    assert_eq!(choices, 1, "Torrential Tribute answers it once");
+}
+
+#[test]
+fn chain_destruction_targets_any_one_of_the_monsters_summoned_together() {
+    let (windows, choices) = multiply_against(CHAIN_DESTRUCTION);
+    assert_eq!(windows, 1);
+    assert_eq!(choices, 5, "any of the 5 Tokens");
 }

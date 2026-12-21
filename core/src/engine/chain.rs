@@ -486,18 +486,31 @@ impl Duel {
     }
 
     /// A summon succeeded: both players may respond to it, and a Flip
-    /// Summoned monster's FLIP effect starts.
-    pub(super) fn summon_done(&mut self, r: CardRef, card: CardId, kind: SummonKind) {
+    /// Summoned monster's FLIP effect starts. `group`: the monsters summoned
+    /// at the same time (one, but for Multiply's Tokens or Valkyrion's
+    /// three): one summon, one window, and a card watching summons
+    /// (Card of Safe Return, Mysterious Puppeteer) triggers once for it.
+    pub(super) fn summon_done(&mut self, group: Vec<(CardRef, CardId)>, kind: SummonKind) {
         // Summoned from a GY: whose, and whether its "when" missed.
-        let uid = self.field_card(r).map(|m| m.uid);
-        let from_grave = self.from_grave.iter().position(|&(u, _, _)| Some(u) == uid).map(|k| self.from_grave.remove(k));
-        if self.card_at(r) != Some(card) {
+        let mut from_grave = Vec::new();
+        for &(r, _) in &group {
+            let uid = self.field_card(r).map(|m| m.uid);
+            if let Some(k) = self.from_grave.iter().position(|&(u, _, _)| Some(u) == uid) {
+                let (_, gy, missed) = self.from_grave.remove(k);
+                from_grave.push((r, gy, missed));
+            }
+        }
+        // Those still there (a summon negated or gone stays out of it).
+        let group: Vec<(CardRef, CardId)> = group.into_iter().filter(|&(r, card)| self.card_at(r) == Some(card)).collect();
+        let Some(&(first, _)) = group.first() else {
             self.release_summon_triggers();
             return;
-        }
+        };
         // "When a monster is Special Summoned from your GY" (Card of Safe
-        // Return): face-up cards, Spells and Traps too.
-        if let Some((_, gy, false)) = from_grave {
+        // Return): face-up cards, Spells and Traps too; once for the summon.
+        let revived: Vec<(CardRef, PlayerId)> =
+            from_grave.iter().filter(|&&(r, _, missed)| !missed && group.iter().any(|&(g, _)| g == r)).map(|&(r, gy, _)| (r, gy)).collect();
+        if !revived.is_empty() {
             for p in 0..2 {
                 let refs: Vec<CardRef> = (0..MONSTER_ZONES)
                     .map(|z| CardRef::monster(p, z))
@@ -506,52 +519,83 @@ impl Duel {
                     .collect();
                 for at in refs {
                     let Some(id) = self.field_card(at).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
-                    let fires = self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::SummonedFromGrave && players_for(e.whose, p).contains(&gy)));
-                    if fires {
+                    let Some(e) = self.card(id).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::SummonedFromGrave)) else { continue };
+                    let whose = players_for(e.whose, p);
+                    if let Some(&(r, _)) = revived.iter().find(|&&(_, gy)| whose.contains(&gy)) {
                         self.spawn_trigger(at, id, Trigger::SummonedFromGrave, Some(r));
                     }
                 }
             }
         }
-        // Its triggers start before anyone answers the summon, with those
-        // of the monsters Tributed for it.
-        if kind == SummonKind::Flip {
-            self.spawn_trigger(r, card, Trigger::Flip, None);
-        }
-        // "When this card is Normal or Flip Summoned" (Senju).
+        // Their own triggers start before anyone answers the summon, with
+        // those of the monsters Tributed for it.
         let bit = match kind {
             SummonKind::Normal => crate::script::op::summon::NORMAL,
             SummonKind::Flip => crate::script::op::summon::FLIP,
             SummonKind::Special => crate::script::op::summon::SPECIAL,
         };
-        if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Summoned && e.summon_kinds & bit != 0)) {
-            self.spawn_trigger(r, card, Trigger::Summoned, None);
+        for &(r, card) in &group {
+            if kind == SummonKind::Flip {
+                self.spawn_trigger(r, card, Trigger::Flip, None);
+            }
+            // "When this card is Normal or Flip Summoned" (Senju): each
+            // monster for itself.
+            if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Summoned && e.summon_kinds & bit != 0)) {
+                self.spawn_trigger(r, card, Trigger::Summoned, None);
+            }
         }
         // A face-up monster's "each time a monster is summoned" (Mysterious
-        // Puppeteer), the summoned one's own included. A Set Trap answers
-        // the summon in its window instead (Trap Hole).
+        // Puppeteer), the summoned ones' own included: once for the summon.
+        // A Set Trap answers the summon in its window instead (Trap Hole).
         let special = kind == SummonKind::Special;
         for p in 0..2 {
             for z in 0..MONSTER_ZONES {
                 let at = CardRef::monster(p, z);
                 let Some(m) = self.field_card(at).filter(|m| m.position.is_face_up()) else { continue };
                 let id = m.card;
-                let fires = self.card(id).is_some_and(|c| {
-                    c.effects.iter().any(|e| {
-                        e.trigger == Trigger::MonsterSummoned
-                            && players_for(e.whose, p).contains(&r.player)
-                            && !e.special_summon.is_some_and(|s| s != special)
-                    })
-                });
-                if fires {
+                let Some(e) = self.card(id).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::MonsterSummoned)) else { continue };
+                if e.special_summon.is_some_and(|s| s != special) {
+                    continue;
+                }
+                let whose = players_for(e.whose, p);
+                if let Some(&(r, _)) = group.iter().find(|(r, _)| whose.contains(&r.player)) {
                     self.spawn_trigger(at, id, Trigger::MonsterSummoned, Some(r));
                 }
             }
         }
+        self.summon_group = if group.len() > 1 { group.iter().map(|&(r, _)| r).collect() } else { Vec::new() };
         self.release_summon_triggers();
         let tp = self.turn_player;
         for p in [tp, opponent(tp)] {
-            self.spawned.push(Todo::Window { responder: p, cause: WindowCause::Summon(r) });
+            self.spawned.push(Todo::Window { responder: p, cause: WindowCause::Summon(first) });
         }
+    }
+
+    /// The monsters summoned with the one at `r`, it among them: itself
+    /// alone unless they were summoned at the same time (`$event.cards`).
+    pub(super) fn summoned_with(&self, r: CardRef) -> Vec<CardRef> {
+        if self.summon_group.contains(&r) { self.summon_group.clone() } else { vec![r] }
+    }
+
+    /// The `SummonDone`s spawned since `from` become one summon (monsters
+    /// one action summoned at the same time: Multiply, Valkyrion).
+    pub(super) fn group_summons(&mut self, from: usize) {
+        let from = from.min(self.spawned.len());
+        let done: Vec<usize> = (from..self.spawned.len()).filter(|&k| matches!(self.spawned[k], Todo::SummonDone { .. })).collect();
+        if done.len() < 2 {
+            return;
+        }
+        let mut group = [None; 10];
+        let mut kind = SummonKind::Special;
+        for (slot, &k) in done.iter().enumerate().take(group.len()) {
+            if let Todo::SummonDone { r, card, kind: k2 } = self.spawned[k] {
+                group[slot] = Some((r, card));
+                kind = k2;
+            }
+        }
+        for &k in done.iter().rev() {
+            self.spawned.remove(k);
+        }
+        self.spawned.insert(done[0], Todo::SummonGroup { group, kind });
     }
 }

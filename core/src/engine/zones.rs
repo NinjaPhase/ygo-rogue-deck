@@ -475,11 +475,14 @@ impl Duel {
         // From a GY (Revival Jam), if it is still the same card there.
         let due: Vec<TimedSummon> = self.timed_summons.iter().filter(|t| t.standby_of == p).copied().collect();
         self.timed_summons.retain(|t| t.standby_of != p);
+        // Those due together come back together: one summon.
+        let spawned_from = self.spawned.len();
         for t in due {
             if let Some(i) = self.players[t.owner].graveyard.find(t.is) {
                 self.vm_special_summon(p, CardRef::grave(t.owner, i), t.position, false, t.card, false, ev);
             }
         }
+        self.group_summons(spawned_from);
         let mut due = Vec::new();
         self.returns.retain_mut(|t| {
             if t.standby_of != p {

@@ -186,6 +186,10 @@ pub struct Duel {
     /// Triggers of monsters Tributed for the summon under way (Sangan):
     /// they start once it succeeds (or is negated), in its window.
     summon_triggers: Vec<Todo>,
+    /// The monsters of the last summon, if more than one were summoned at
+    /// the same time (Multiply, Valkyrion): one summon, one window
+    /// (`$event.cards`).
+    summon_group: Vec<CardRef>,
     /// Monsters taken off the field, not yet put anywhere: one put in the
     /// GY next is "sent from the field to the GY" (Sangan).
     leaving_field: Vec<CardId>,
@@ -315,6 +319,7 @@ impl Duel {
             used_this_turn: Vec::new(),
             name_locks: Vec::new(),
             summon_triggers: Vec::new(),
+            summon_group: Vec::new(),
             leaving_field: Vec::new(),
             happenings: Vec::new(),
             happenings_open: 0,

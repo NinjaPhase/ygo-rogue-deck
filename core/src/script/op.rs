@@ -587,6 +587,10 @@ ops! {
     /// it can't be activated while its player can't summon them (Jam
     /// Breeding Machine, Dark Magic Curtain).
     Tokens = 0xC4, "tokens", [Code];
+    /// `$event.cards`: the monsters summoned at the same time as
+    /// `$event.card`, it among them (Chain Destruction: "1 of them"); else
+    /// `$event.card` alone.
+    EventCards = 0xC5, "event_cards", [];
 }
 
 /// `Op::Declare`'s kinds.

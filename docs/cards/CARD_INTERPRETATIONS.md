@@ -412,6 +412,16 @@ PSCT punctuation says where each part of the text goes.
 
 ## 7. Summoning
 
+- `summoned-together` - Monsters one action summons at the same time
+  (Multiply's Tokens, Valkyrion's three, a Special Summon of several, the
+  Standby Phase returns due together) are one summon, as ygopro's
+  `SpecialSummonComplete`: one window for both players, so Torrential
+  Tribute answers it once; a card watching summons triggers once (Card of
+  Safe Return draws 1, Mysterious Puppeteer gains once); each monster's
+  own "when this card is summoned" still triggers for it. A response
+  answers the first of them its condition holds for (`$event.card`), and
+  "target 1 of them" picks among all of them (`$event.cards`). Summons
+  at different chain links stay separate summons. (OCG rulings, ygopro)
 - `special-summon-forms` - `special_summon(cards)` summons cards already
   chosen (Monster Reborn's target). `special_summon(filter, count, zones)`
   picks as it resolves (Elegant Egotist). (for review, was D14, D52, D74)

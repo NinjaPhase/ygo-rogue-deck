@@ -77,7 +77,8 @@ card solomons_lawbook {
     }
 }
 
-// Destroyed with every copy of its name.
+// Destroyed with every copy of its name. Monsters summoned together are one
+// summon: it targets 1 of them with 2000 or less ATK (`$event.cards`).
 
 card chain_destruction {
     effect {
@@ -87,7 +88,7 @@ card chain_destruction {
             $event.card.atk <= 2000
         ];
         resolve: [
-            target($event.card, 1),
+            target(all(face_up & atk <= 2000, $event.cards), 1),
             destroy(all(name == $target.1.name, $target.1.controller.hand | $target.1.controller.deck))
         ];
     }

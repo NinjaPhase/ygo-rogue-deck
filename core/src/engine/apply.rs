@@ -352,7 +352,8 @@ impl Duel {
                         self.choosing_summon = None;
                     }
                 }
-                Todo::SummonDone { r, card, kind } => self.summon_done(r, card, kind),
+                Todo::SummonDone { r, card, kind } => self.summon_done(vec![(r, card)], kind),
+                Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),
                 Todo::DamageEnd { destroyed, by } => {
                     for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {
                         if self.card_at(r) != Some(card) {

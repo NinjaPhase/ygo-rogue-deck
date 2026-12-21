@@ -453,9 +453,9 @@ impl Duel {
             (WindowCause::WouldSummon(_), _) => None,
             // A window takes Spell Speed 2, and what answers its cause.
             (_, Trigger::Quick) => Some(None),
-            (WindowCause::Summon(r), Trigger::MonsterSummoned) => summoned(r),
+            (WindowCause::Summon(r), Trigger::MonsterSummoned) => self.answers_summon(r, summoned, eff, p, source),
             (WindowCause::Chain, Trigger::MonsterSummoned) => match self.chain_cause {
-                Some(WindowCause::Summon(r)) => summoned(r),
+                Some(WindowCause::Summon(r)) => self.answers_summon(r, summoned, eff, p, source),
                 _ => None,
             },
             // The opponent's monster declared an attack (Mirror Force).
@@ -488,6 +488,18 @@ impl Duel {
     /// `Some` with the card it happened to (none for damage), the first
     /// for which the conditions of the effect (of the card at `source`)
     /// hold (Michizure's monster, Gust's Spell).
+    /// A response to the summon of the monster at `r`, by `summoned`: the
+    /// monster it answers. Monsters summoned at the same time are one
+    /// summon: it answers the first of them for which its conditions hold
+    /// (Chain Destruction's 2000 or less ATK), as `answers_happening`.
+    fn answers_summon(&self, r: CardRef, summoned: impl Fn(CardRef) -> Option<Option<CardRef>>, eff: &EffectDecl, p: PlayerId, source: CardRef) -> Option<Option<CardRef>> {
+        let group = self.summoned_with(r);
+        if group.len() < 2 {
+            return summoned(r);
+        }
+        group.into_iter().find_map(|m| summoned(m).flatten().filter(|_| self.script_conditions_hold(eff, p, Some(source), Some(m)))).map(Some)
+    }
+
     fn answers_happening(&self, eff: &EffectDecl, p: PlayerId, source: CardRef, from: u16, to: u16) -> Option<Option<CardRef>> {
         use crate::script::op::event;
         let whose = players_for(eff.whose, p);

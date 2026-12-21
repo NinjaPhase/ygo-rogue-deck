@@ -355,6 +355,7 @@ impl Duel {
             }
             Op::This => st.stack.push(Value::Cards(env.this.into_iter().collect())),
             Op::EventCard => st.stack.push(Value::Cards(env.event.into_iter().collect())),
+            Op::EventCards => st.stack.push(Value::Cards(env.event.map(|r| self.summoned_with(r)).unwrap_or_default())),
             Op::It => st.stack.push(Value::Cards(env.it.into_iter().collect())),
             Op::Outer => st.stack.push(Value::Cards(env.outer.into_iter().collect())),
             // The targets of the links of these cards (Fairy's Hand Mirror).
@@ -1989,6 +1990,8 @@ impl Duel {
                 each.sort_by_key(|(r, _)| std::cmp::Reverse(r.idx));
                 let mut done = Vec::new();
                 let set = position == crate::script::op::position::SET;
+                // Summoned at the same time: one summon.
+                let spawned_from = self.spawned.len();
                 for (r, defense) in each {
                     let position = if set || or_set && defense {
                         Position::FaceDownDefense
@@ -2010,6 +2013,7 @@ impl Duel {
                         done.push(CardRef::monster(to, zone));
                     }
                 }
+                self.group_summons(spawned_from);
                 st.stack.push(Value::Cards(done));
             }
             Op::Flip => {
@@ -2224,6 +2228,7 @@ impl Duel {
                 // (Magical Hats' two from the Deck).
                 let mut what = cards(pop());
                 what.sort_by_key(|r| std::cmp::Reverse(r.idx));
+                let spawned_from = self.spawned.len();
                 for r in what {
                     if self.card_at(r).and_then(|id| self.card(id)).is_none_or(|c| c.is_monster()) {
                         continue;
@@ -2235,6 +2240,7 @@ impl Duel {
                         done.push(CardRef::monster(me, z));
                     }
                 }
+                self.group_summons(spawned_from);
                 st.stack.push(Value::Cards(done));
             }
             // Face-down monsters swap zones at random (Magical Hats).
@@ -3039,6 +3045,8 @@ impl Duel {
                     st.stack.push(Value::Cards(done));
                     return true;
                 }
+                // All at the same time: one summon.
+                let spawned_from = self.spawned.len();
                 for _ in 0..n {
                     let card = crate::pile::Card::fresh(token);
                     let Some(zone) = self.place_monster(me, card, position) else { break };
@@ -3056,6 +3064,7 @@ impl Duel {
                     self.spawned.push(Todo::SummonDone { r, card: token, kind: SummonKind::Special });
                     done.push(r);
                 }
+                self.group_summons(spawned_from);
                 st.stack.push(Value::Cards(done));
             }
             // Soul Exchange: the opponent's monsters the user may Tribute
