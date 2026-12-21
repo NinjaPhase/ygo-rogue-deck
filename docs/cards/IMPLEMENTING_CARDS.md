@@ -344,7 +344,9 @@ cargo run -p duel_ui --features seed -- seed seeds/<set>_effects.json
 3. Recompile (section 4) and run the test suite once. Fix what fails.
 4. Commit with a message like `YGOScript: Booster 5 (new things...);
    its seeds and tests`. No Claude attribution trailers.
-5. Your summary lists: the cards scripted, the cards left unimplemented
+5. Run `python tools/cards/set_progress.py` (no requests) and commit
+   `docs/cards/SET_PROGRESS.md` with the cards: it says where we are by date.
+6. Your summary lists: the cards scripted, the cards left unimplemented
    and why, every new rule key, and every question for the user.
 
 ---

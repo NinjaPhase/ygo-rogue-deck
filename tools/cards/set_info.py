@@ -103,7 +103,15 @@ def card_list(name: str, which: str) -> list[dict]:
     """The list's entries, in order: number (or None), card, rarities,
     print (New, Reprint...) and the section they're under."""
     title = f"Set Card Lists:{name} ({which})"
-    text = yugipedia.pages([title]).get(title) or ""
+    out = entries_of(yugipedia.pages([title]).get(title) or "")
+    if not out:
+        raise SystemExit(f"{title}: no cards found")
+    return out
+
+
+def entries_of(text: str) -> list[dict]:
+    """card_list's entries from the list page's wikitext, every {{Set list}}
+    in it (tools/cards/set_progress.py reads many pages at once)."""
     out = []
     section = ""
     for block in re.split(r"(?=\{\{Set list)", text):
@@ -131,8 +139,6 @@ def card_list(name: str, which: str) -> list[dict]:
                         "print": pr or "New", "section": section})
         heads = re.findall(r"^=+\s*(.*?)\s*=+\s*$", after, re.M)
         section = heads[-1] if heads else section
-    if not out:
-        raise SystemExit(f"{title}: no cards found")
     return out
 
 
