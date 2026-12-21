@@ -38,7 +38,7 @@ STARTER_PAGE = "Initial Deck (EDS)"
 # The duelists of the character select, in its order: (id, page, portrait).
 OPPONENTS = [
     ("tristan_taylor", "Tristan Taylor (EDS)", "TristanTaylor.png"),
-    ("tea_gardner", "Tea Gardner (EDS)", "TeaGardner.png"),
+    ("tea_gardner", "Tea Gardner (EDS)", "TéaGardner.png"),
     ("yugi_muto", "Yugi Muto (EDS)", "YugiMuto.png"),
     ("bakura_ryou", "Bakura Ryou (EDS)", "RyouBakura.png"),
     ("joey_wheeler", "Joey Wheeler (EDS)", "JoeyWheeler.png"),
