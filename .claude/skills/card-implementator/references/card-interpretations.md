@@ -589,6 +589,8 @@ Alphabetical.
   Card can't be moved. Moving an equip moves its tie (Snatch Steal gives
   its monster back and takes the new one). To confirm with the user.
   (for review, was D187, D201)
+- `old-equip-text-is-equip-only` - An old Equip Spell worded "A LIGHT monster equipped with this card increases its ATK by 400 points and decreases its DEF by 200 points." (Elf's Light, Steel Shell, Invigoration, Burning Spear, Gust Fan; Booster 2) is "Equip only to a LIGHT monster. It gains 400 ATK and loses 200 DEF.", as its Japanese text and Sword of Dark Destruction's PSCT have it: `equip_only(attribute == LIGHT, 400, -200)`. (for review)
+- `the-inexperienced-spy` - "Select and see 1 card in your opponent's hand": the player picks 1 (shown even with one choice, `pick-by-default`) and it is revealed: `select(card, 1, $opp.hand, 1), reveal($out.1)`. Needs a card in their hand (`requirements`). ygopro also shuffles their hand afterwards; hand order isn't kept here, so nothing is done. (for review)
 - `the-immortal-of-thunder` - Loses 5000 LP (`lose_lp`) only once its FLIP
   effect has resolved (`mark`). (for review, was D113, D117)
 - `windstorm-of-etaqua` - Every face-up monster the opponent controls goes

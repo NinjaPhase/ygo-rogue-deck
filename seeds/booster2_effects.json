@@ -1,0 +1,59 @@
+{
+  "name": "Booster 2 effect cards in hand",
+  "desc": "Turn 3, your Main Phase 1. Your hand: all 9 Booster 2 Spells. Equips (+400 ATK, -200 DEF, a face-up monster of its Attribute, either side): Sword of Dark Destruction on Mabarrel (DARK), Elf's Light on Rogue Doll (LIGHT), Steel Shell on Akihiron (WATER), Invigoration on their Giant Flea (EARTH), Burning Spear on their Ryu-Ran (FIRE), Gust Fan on their Bat (WIND). Soul of the Pure: you gain 800 LP (6600 to 7400). Ookazi: inflicts 800 damage to them (4000 to 3200). The Inexperienced Spy: you pick 1 of their 2 hand cards (Silver Fang, Kagemusha of the Blue Flame) and it is shown.",
+  "seed": 2026,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 6600,
+      "hand": [
+        "Sword of Dark Destruction",
+        "Elf's Light",
+        "Steel Shell",
+        "Invigoration",
+        "Burning Spear",
+        "Gust Fan",
+        "Soul of the Pure",
+        "Ookazi",
+        "The Inexperienced Spy"
+      ],
+      "monsters": [
+        {
+          "card": "Mabarrel",
+          "pos": "atk"
+        },
+        {
+          "card": "Rogue Doll",
+          "pos": "atk"
+        },
+        {
+          "card": "Akihiron",
+          "pos": "atk"
+        }
+      ]
+    },
+    "them": {
+      "lp": 4000,
+      "hand": [
+        "Silver Fang",
+        "Kagemusha of the Blue Flame"
+      ],
+      "monsters": [
+        {
+          "card": "Giant Flea",
+          "pos": "atk"
+        },
+        {
+          "card": "Ryu-Ran",
+          "pos": "atk"
+        },
+        {
+          "card": "Bat",
+          "pos": "atk"
+        }
+      ]
+    }
+  }
+}
