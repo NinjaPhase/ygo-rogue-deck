@@ -331,6 +331,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::STANDBY_PHASE) => Trigger::Standby,
             // ... or as that End Phase starts (Mushroom Man #2).
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::END_PHASE) => Trigger::EndPhase,
+            None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::BATTLE_PHASE_END) => Trigger::BattleEnd,
             // A monster's lasting effect, with nothing to activate (Mystic
             // Lamp's direct attacks).
             None if card.kind == CardKind::Monster
@@ -387,6 +388,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::BANISH_INSTEAD => Continuous::BanishInstead,
                 continuous::REVEAL_HAND => Continuous::RevealHand { whose: controller(w) },
                 continuous::REVEAL_HAND_TURN => Continuous::RevealTurnHand,
+                continuous::BATTLE_SUBSTITUTE => Continuous::BattleSubstitute,
+                continuous::REFLECT_BATTLE_DAMAGE => Continuous::ReflectBattleDamage,
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
@@ -407,7 +410,11 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             d.continuous.push(Continuous::BoostIf { atk, def, pred });
         }
         for &(kind, pred) in &e.rules {
-            d.continuous.push(if kind == super::op::rule::NEGATE { Continuous::Negate { pred } } else { Continuous::NoActivation { pred } });
+            d.continuous.push(match kind {
+                super::op::rule::NEGATE => Continuous::Negate { pred },
+                super::op::rule::NO_ACTIVATION => Continuous::NoActivation { pred },
+                _ => Continuous::NoPositionChange { pred },
+            });
         }
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
         d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;

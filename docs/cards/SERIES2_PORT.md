@@ -21,7 +21,7 @@ Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 (Equips and Spells), `seeds/series2_monsters.json` (monsters and Traps),
 `seeds/series2_wave2.json` (wave 2's cards), `seeds/series2_wave3.json`
 (wave 3's), `seeds/series2_wave4.json` (wave 4's), `seeds/series2_wave5.json` (wave
-5's) and `seeds/series2_duel.json`
+5's), `seeds/series2_wave6.json` (wave 6's) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -104,16 +104,24 @@ a skipped turn.
   Shallow Grave, Inspection, Appropriate.
 - **Thousand Eyes Bible (+2, 26 of 38):** Gamble, Drill Bug.
 
+## Scripted (wave 6)
+
+The end of the Battle Phase, the monsters a monster destroyed by battle,
+and monsters equipped to a monster as cards.
+
+- **Magic Ruler (+1, 30 of 35):** Relinquished (and Black Illusion
+  Ritual, from outside the four sets, to summon it).
+- **Thousand Eyes Bible (+4, 30 of 38):** Thousand-Eyes Restrict, Goblin
+  Attack Force, Vampire Baby, Sword Hunter.
+
 ## Still to do, by what they need
 
 - **Toons:** Toon World, Manga Ryu-Ran, Toon Mermaid, Toon Summoned Skull,
   Blue-Eyes Toon Dragon.
 - **Lasting rules on the duel:** Kotodama, The Regulation of Tribe,
   Insect Imitation.
-- **Control and attacks:** Relinquished, Thousand-Eyes Restrict,
-  Megamorph, Spear Cretin, Shift, Major Riot, Goblin Attack Force, Vampire
-  Baby, Deepsea Warrior, Sword Hunter, The Legendary Fisherman, Tailor of
-  the Fickle.
+- **Control and attacks:** Megamorph, Spear Cretin, Shift, Major Riot,
+  Deepsea Warrior, The Legendary Fisherman, Tailor of the Fickle.
 - **The opponent chooses, or a card is declared:** Forced Requisition,
   Prohibition, DNA Surgery, Earthshaker, Weather Report, Dimensionhole,
   Morphing Jar #2, Jigen Bakudan, Cyber Jar.

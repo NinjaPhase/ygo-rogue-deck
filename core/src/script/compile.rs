@@ -255,11 +255,18 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             // `cannot_activate(<filter>)` (Jinzo): rules on the cards the
             // filter holds for.
             if let ExprKind::Call(f, args) = &c.kind
-                && (f == "negate" || f == "cannot_activate")
+                && (f == "negate" || f == "cannot_activate" || f == "cannot_change_position")
             {
                 let [which] = args.as_slice() else { return cx.err(&c.pos, format!("`{f}` takes a filter: {f}(trap)")) };
                 cx.op(Op::Rule);
-                put_smart(&mut cx.out, if f == "negate" { op::rule::NEGATE } else { op::rule::NO_ACTIVATION });
+                put_smart(
+                    &mut cx.out,
+                    match f.as_str() {
+                        "negate" => op::rule::NEGATE,
+                        "cannot_activate" => op::rule::NO_ACTIVATION,
+                        _ => op::rule::NO_POSITION_CHANGE,
+                    },
+                );
                 cx.per_card(which, Ty::Bool);
                 continue;
             }
@@ -770,12 +777,15 @@ impl Cx<'_> {
             ("attacks", _) => self.err(&e.pos, "`attacks` takes `this` and a count: attacks(this, 2)"),
             // Light of Intervention, Banisher of the Light.
             ("cannot_set", []) => Ok((op::continuous::NO_SETS, 0, 0, 0, 0)),
+            // Relinquished.
+            ("battle_substitute", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "equipped_monster" => Ok((op::continuous::BATTLE_SUBSTITUTE, 0, 0, 0, 0)),
+            ("reflect_battle_damage", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "this" => Ok((op::continuous::REFLECT_BATTLE_DAMAGE, 0, 0, 0, 0)),
             // The Eye of Truth, Ceremonial Bell; Respect Play's turn player.
             ("reveal_hand", [Expr { kind: ExprKind::Call(t, a), .. }]) if t == "turn_player" && a.is_empty() => Ok((op::continuous::REVEAL_HAND_TURN, 0, 0, 0, 0)),
             ("reveal_hand", [who]) if who_mask(who).is_some() => Ok((op::continuous::REVEAL_HAND, who_mask(who).expect("checked"), 0, 0, 0)),
             ("reveal_hand", _) => self.err(&e.pos, "`reveal_hand` takes whose hands: reveal_hand($opp), reveal_hand($user | $opp), reveal_hand(turn_player())"),
             ("banish_instead", []) => Ok((op::continuous::BANISH_INSTEAD, 0, 0, 0, 0)),
-            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `banish_instead`, `reveal_hand`, `win`)")),
+            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `banish_instead`, `reveal_hand`, `cannot_change_position`, `battle_substitute`, `reflect_battle_damage`, `win`)")),
         }
     }
 
@@ -1224,6 +1234,7 @@ impl Cx<'_> {
         let mut banish = false;
         let mut flip_effects = true;
         let mut by_opp = false;
+        let mut monster_original = false;
         let mut to_owner = false;
         let flag = |v: &Expr| match &v.kind {
             ExprKind::Ident(b) if b == "true" || b == "false" => Some(b == "true"),
@@ -1256,8 +1267,10 @@ impl Cx<'_> {
                 ("select", "by", _) => return self.err(&v.pos, "`by` is `$opp` (the opponent picks)"),
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to`, `select` and `by = $opp`)")),
                 ("swap_atk_def" | "boost" | "keep_position" | "negate", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
+                // Goblin Attack Force: till the End Phase of your next turn.
+                ("keep_position", "until", ExprKind::Ident(u)) if u == "end_of_next_turn" => until = Some(u.clone()),
                 ("negate", _, _) => return self.err(&a.pos, "`negate` as a step takes `until = end_of_turn`"),
-                ("keep_position", _, _) => return self.err(&a.pos, "`keep_position` takes `until = end_of_turn`"),
+                ("keep_position", _, _) => return self.err(&a.pos, "`keep_position` takes `until = end_of_turn` or `until = end_of_next_turn`"),
                 ("boost", _, _) => return self.err(&a.pos, "`boost` as a step takes `until = end_of_turn`"),
                 ("swap_atk_def", _, _) => return self.err(&a.pos, "`swap_atk_def` takes `until = end_of_turn`"),
                 ("set_atk", "until", ExprKind::Ident(u)) if u == "damage_calculation" || u == "end_of_turn" => until = Some(u.clone()),
@@ -1270,6 +1283,7 @@ impl Cx<'_> {
                 ("flip", _, _) => return self.err(&a.pos, format!("`flip` has no option `{n}` (it has `flip_effects`)")),
                 ("destroy", "banish", _) => banish = flag(v).map_or_else(|| self.err(&v.pos, "`banish` is `true` or `false`"), Ok)?,
                 ("destroy", _, _) => return self.err(&a.pos, format!("`destroy` has no option `{n}` (it has `banish`)")),
+                ("equip_monster", "original", _) => monster_original = flag(v).map_or_else(|| self.err(&v.pos, "`original` is `true` or `false`"), Ok)?,
                 ("equip", "original", _) => original = flag(v).map_or_else(|| self.err(&v.pos, "`original` is `true` or `false`"), Ok)?,
                 ("equip", "control", _) => {
                     if flag(v).map_or_else(|| self.err(&v.pos, "`control` is `true` or `false`"), Ok)? {
@@ -1439,9 +1453,10 @@ impl Cx<'_> {
             "keep_position" => {
                 self.arity(e, name, args, &[1], "monsters and how long: keep_position(this, until = end_of_turn)")?;
                 if until.is_none() {
-                    return self.err(&e.pos, "`keep_position` needs `until = end_of_turn`");
+                    return self.err(&e.pos, "`keep_position` needs `until = end_of_turn` or `until = end_of_next_turn`");
                 }
                 self.want(&args[0], pred, &[Ty::Cards])?;
+                self.int(if until.as_deref() == Some("end_of_next_turn") { 1 } else { 0 });
                 self.op(Op::KeepPosition);
                 Ok(Ty::Unit)
             }
@@ -1455,6 +1470,35 @@ impl Cx<'_> {
                     let n = self.slot(s)?;
                     self.store_out(n);
                 }
+                Ok(Ty::Cards)
+            }
+            // Sword Hunter, Relinquished: monsters equipped to a monster.
+            "equip_monster" => {
+                let pos = positional(args);
+                let usage = "monsters, the monster, and ATK and DEF or `original = true`: equip_monster(destroyed_by_battle(this), this, 200, 0), equip_monster($target.1, this, original = true)";
+                match (pos.as_slice(), monster_original) {
+                    ([cards, to], true) => {
+                        self.want(cards, pred, &[Ty::Cards])?;
+                        self.want(to, pred, &[Ty::Cards])?;
+                        self.int(0);
+                        self.int(0);
+                    }
+                    ([cards, to, atk, def], false) => {
+                        self.want(cards, pred, &[Ty::Cards])?;
+                        self.want(to, pred, &[Ty::Cards])?;
+                        self.want(atk, pred, &[Ty::Int])?;
+                        self.want(def, pred, &[Ty::Int])?;
+                    }
+                    _ => return self.err(&e.pos, usage),
+                }
+                self.op(Op::EquipMonster);
+                put_smart(&mut self.out, if monster_original { op::EQUIP_MONSTER_ORIGINAL } else { 0 });
+                Ok(Ty::Cards)
+            }
+            "destroyed_by_battle" | "equips_of" => {
+                self.arity(e, name, args, &[1], "a monster: destroyed_by_battle(this), equips_of(this)")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(if name == "equips_of" { Op::EquipsOf } else { Op::BattleKills });
                 Ok(Ty::Cards)
             }
             // Invader of the Throne.
@@ -1766,7 +1810,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, if, win, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, if, win, when, during)"
                 ),
             ),
         }

@@ -141,6 +141,12 @@ const GAMBLE: CardId = 37313786;
 const DRILL_BUG: CardId = 88733579; // 1100
 const PARASITE_PARACIDE: CardId = 27911549;
 const POT_OF_GREED: CardId = 55144522;
+// Wave 6.
+const RELINQUISHED: CardId = 64631466;
+const THOUSAND_EYES_RESTRICT: CardId = 63519819;
+const GOBLIN_ATTACK_FORCE: CardId = 78658564; // 2300/0
+const VAMPIRE_BABY: CardId = 56387350; // 700
+const SWORD_HUNTER: CardId = 51345461; // 2450
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -1880,4 +1886,92 @@ fn drill_bug_puts_parasite_paracide_on_top() {
     run(&mut d);
     assert_eq!(d.players[1].lp, 8000 - 1100);
     assert_eq!(d.players[0].deck.last(), Some(&PARASITE_PARACIDE));
+}
+
+// Wave 6.
+
+#[test]
+fn goblin_attack_force_goes_to_defense_and_stays_till_your_next_turn_ends() {
+    let mut d = battle_with(&[(0, GOBLIN_ATTACK_FORCE)], &[], &[]);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
+    run(&mut d);
+    to_phase(&mut d, Phase::Main2);
+    assert_eq!(d.players[0].monsters[0].as_ref().map(|m| m.position), Some(Position::FaceUpDefense));
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert!(!d.legal_actions().contains(&Action::ChangePosition { zone: 0 }), "not in your next turn");
+}
+
+#[test]
+fn vampire_baby_summons_the_monster_it_destroyed() {
+    let mut d = battle_with(&[(0, VAMPIRE_BABY)], &[(0, BITE_SHOES)], &[]);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    run(&mut d);
+    assert!(d.players[1].graveyard.contains(&BITE_SHOES));
+    to_phase(&mut d, Phase::Main2);
+    assert!(d.players[0].monsters.iter().flatten().any(|m| m.card == BITE_SHOES));
+}
+
+#[test]
+fn sword_hunter_equips_the_monsters_it_destroyed() {
+    let mut d = battle_with(&[(0, SWORD_HUNTER)], &[(0, SILVER_FANG)], &[]);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    run(&mut d);
+    to_phase(&mut d, Phase::Main2);
+    assert!(d.players[0].spell_traps.iter().flatten().any(|f| f.card == SILVER_FANG && f.equipped_to == Some(CardRef::monster(0, 0))));
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 2650);
+}
+
+/// Relinquished on the field, Summoned Skull equipped to it.
+fn relinquished_with_skull(theirs: CardId) -> Duel {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, RELINQUISHED, Position::FaceUpAttack);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    place(&mut d, 1, 1, theirs, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    let targets = vec![CardRef::monster(1, 0)];
+    d.apply(Action::Activate { source: CardRef::monster(0, 0), targets }).unwrap();
+    pass_windows(&mut d);
+    d
+}
+
+#[test]
+fn relinquished_takes_a_monster_and_its_atk() {
+    let d = relinquished_with_skull(SILVER_FANG);
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 2500);
+    assert!(options_at(&d, CardRef::monster(0, 0)).is_empty(), "max. 1");
+}
+
+#[test]
+fn relinquished_loses_the_equipped_monster_instead() {
+    let mut d = relinquished_with_skull(SUMMONED_SKULL);
+    to_phase(&mut d, Phase::Battle);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(1) }).unwrap();
+    run(&mut d);
+    assert_eq!(monster(&d, 0, 0), Some(RELINQUISHED));
+    assert!(d.players[0].spell_traps.iter().flatten().next().is_none());
+    assert_eq!(d.players[1].graveyard.iter().filter(|&&c| c == SUMMONED_SKULL).count(), 2);
+}
+
+#[test]
+fn relinquished_deals_the_battle_damage_it_takes() {
+    let mut d = relinquished_with_skull(BLUE_EYES);
+    to_phase(&mut d, Phase::Battle);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(1) }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[0].lp, 7500);
+    assert_eq!(d.players[1].lp, 7500);
+}
+
+#[test]
+fn thousand_eyes_restrict_stops_other_monsters() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, THOUSAND_EYES_RESTRICT, Position::FaceUpAttack);
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert!(!d.legal_actions().contains(&Action::ChangePosition { zone: 1 }));
+    to_phase(&mut d, Phase::Battle);
+    assert_eq!(attackers(&d), vec![0]);
 }

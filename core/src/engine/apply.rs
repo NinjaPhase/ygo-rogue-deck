@@ -260,10 +260,28 @@ impl Duel {
                 }
                 Todo::WouldSummon { r, card, kind } => self.would_summon(r, card, kind),
                 Todo::SummonDone { r, card, kind } => self.summon_done(r, card, kind),
-                Todo::DamageEnd { destroyed } => {
-                    for (r, card) in destroyed.into_iter().flatten() {
-                        if self.card_at(r) == Some(card) {
-                            self.destroy(r, true, ev);
+                Todo::DamageEnd { destroyed, by } => {
+                    for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {
+                        if self.card_at(r) != Some(card) {
+                            continue;
+                        }
+                        // Relinquished: the monster equipped to it instead.
+                        if let Some(eq) = self.battle_substitute(r) {
+                            self.destroy(eq, false, ev);
+                            continue;
+                        }
+                        let owner = self.owner_of(r);
+                        self.destroy(r, true, ev);
+                        // In the GY: the monster that destroyed it remembers
+                        // it (Vampire Baby, Sword Hunter).
+                        if self.players[owner].graveyard.last() == Some(&card)
+                            && let Some((at, killer)) = by[k]
+                            && self.card_at(at) == Some(killer)
+                        {
+                            let turn = self.turn;
+                            if let Some(f) = self.field_card_mut(at) {
+                                f.battle_kills.push((turn, owner, card));
+                            }
                         }
                     }
                 }

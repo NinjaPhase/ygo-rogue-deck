@@ -149,6 +149,9 @@ pub enum Trigger {
     /// As the End Phase of `EffectDecl::during`'s player starts (Mushroom
     /// Man #2).
     EndPhase,
+    /// At the end of the Battle Phase (`during(phase($user,
+    /// battle_phase_end))`: Vampire Baby, Sword Hunter).
+    BattleEnd,
     /// This card was summoned successfully, by one of the kinds in
     /// `EffectDecl::summon_kinds` (Senju of the Thousand Hands).
     Summoned,
@@ -259,6 +262,13 @@ pub enum Continuous {
     /// `reveal_hand(turn_player())`: the turn player's hand is revealed
     /// (Respect Play).
     RevealTurnHand,
+    /// `cannot_change_position(<filter>)`: their controllers can't change
+    /// the positions of the monsters it holds for (Thousand-Eyes Restrict).
+    NoPositionChange { pred: u16 },
+    /// `battle_substitute(equipped_monster)` (Relinquished).
+    BattleSubstitute,
+    /// `reflect_battle_damage(this)` (Relinquished).
+    ReflectBattleDamage,
 }
 
 /// One pick an effect asks for, as the UI shows it.

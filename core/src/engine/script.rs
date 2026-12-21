@@ -219,6 +219,8 @@ impl Duel {
             // Normal or Flip Summoned this turn (Infinite Dismissal).
             16 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.summoned_normally == Some(self.turn)),
             17 => data.is_some_and(|c| !c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Continuous)),
+            20 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.attacked_this_turn),
+            21 => env.this != Some(r),
             18 => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Field)),
             // An Equip Spell, or any card equipped to a monster.
             19 => {
@@ -358,6 +360,30 @@ impl Duel {
             // Main Phase 1, nothing done in it yet (Cold Wave).
             Op::PhaseStart => st.stack.push(Value::Int((self.phase == Phase::Main1 && !self.phase_acted) as i32)),
             Op::InBattlePhase => st.stack.push(Value::Int((self.phase == Phase::Battle) as i32)),
+            // Still in a GY, the last copy there (Vampire Baby).
+            Op::BattleKills => {
+                let at = cards(pop(st)?)?;
+                let mut out = Vec::new();
+                for r in at {
+                    let Some(f) = self.field_card(r) else { continue };
+                    for &(turn, owner, card) in &f.battle_kills {
+                        if turn == self.turn
+                            && let Some(i) = self.players[owner].graveyard.iter().rposition(|&c| c == card)
+                        {
+                            let g = CardRef::grave(owner, i);
+                            if !out.contains(&g) {
+                                out.push(g);
+                            }
+                        }
+                    }
+                }
+                st.stack.push(Value::Cards(out));
+            }
+            Op::EquipsOf => {
+                let at = cards(pop(st)?)?;
+                let out = at.into_iter().flat_map(|r| self.equips_of(r).into_iter().map(|(_, eq)| eq)).collect();
+                st.stack.push(Value::Cards(out));
+            }
             Op::Except => {
                 let b = cards(pop(st)?)?;
                 let a = cards(pop(st)?)?;
@@ -567,6 +593,7 @@ impl Duel {
             | Op::NegateTurn
             | Op::NoSpellTraps
             | Op::SwitchControl
+            | Op::EquipMonster
             | Op::Mark
             | Op::Ask
             | Op::BoostTurn
@@ -760,7 +787,14 @@ impl Duel {
                 take(st);
                 Vec::new()
             }
-            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext | Op::KeepPosition | Op::NegateTurn | Op::NoSpellTraps => {
+            Op::EquipMonster => {
+                for _ in 0..4 {
+                    take(st);
+                }
+                st.stack.push(Value::Cards(Vec::new()));
+                Vec::new()
+            }
+            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext | Op::NegateTurn | Op::NoSpellTraps => {
                 take(st);
                 Vec::new()
             }
@@ -1917,12 +1951,56 @@ impl Duel {
             }
             // Its controller can't change its position this turn (Dark
             // Zebra).
+            // 1: till the End Phase of the controller's next turn (Goblin
+            // Attack Force).
             Op::KeepPosition => {
+                let next = int(pop()) == 1;
+                let until = self.turn + 2;
                 for r in cards(pop()) {
                     if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
                         m.position_changed_this_turn = true;
+                        if next {
+                            m.kept_until = Some(until);
+                        }
                     }
                 }
+            }
+            Op::EquipMonster => {
+                let def = int(pop());
+                let atk = int(pop());
+                let to = cards(pop()).into_iter().next();
+                let what = cards(pop());
+                let original = i.args[0].int() as u16 & crate::script::op::EQUIP_MONSTER_ORIGINAL != 0;
+                let mut done = Vec::new();
+                if let Some(to) = to.filter(|&t| t.loc == Location::Monster && self.field_card(t).is_some_and(|m| m.position.is_face_up())) {
+                    let from: Vec<CardRef> = what.into_iter().filter(|&r| r != to && matches!(r.loc, Location::Monster | Location::Grave)).collect();
+                    for (r, card, _, owner) in self.take_all(&from, ev) {
+                        self.not_to_grave(card);
+                        // No zone: to its owner's GY.
+                        let Some(zone) = self.players[to.player].free_spell_trap_zone() else {
+                            self.put_in_grave(owner, card, false);
+                            ev.push(Event::SentToGrave { player: owner, card });
+                            continue;
+                        };
+                        let mut f = FieldCard::new(card, Position::FaceUpAttack, self.turn);
+                        f.owner = (owner != to.player).then_some(owner);
+                        f.equipped_to = Some(to);
+                        if original {
+                            let c = self.card(card);
+                            f.script_original = Some([c.map_or(0, |c| c.atk), c.map_or(0, |c| c.def)]);
+                        } else {
+                            f.script_equip = [atk, def];
+                        }
+                        self.players[to.player].spell_traps[zone] = Some(f);
+                        ev.push(Event::Equip { player: to.player, card, to });
+                        if let Some(m) = self.card_at(to) {
+                            self.spawn_trigger(to, m, Trigger::Equipped, Some(CardRef::spell_trap(to.player, zone)));
+                            self.happenings.push(Happening::Equipped { at: to, card: m });
+                        }
+                        done.push(r);
+                    }
+                }
+                st.stack.push(Value::Cards(done));
             }
             // Skipped the next time it comes (Time Seal).
             Op::SkipNext if i.args[0].int() as u16 == crate::script::op::phase::TURN => {

@@ -334,3 +334,32 @@ card painful_choice {
         ];
     }
 }
+
+// Wave 6: a monster equipped to a monster as a card.
+
+card relinquished {
+    summon_condition: special_only(by = black_illusion_ritual);
+    effect {
+        label: "Once per turn: You can target 1 monster your opponent controls; equip that target to this card (max. 1). This card's ATK/DEF become equal to that equipped monster's.";
+        limit: once_per_turn;
+        condition: [ count(monster, equips_of(this)) == 0 ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1, select = true),
+            equip_monster($target.1, this, original = true)
+        ];
+    }
+    effect {
+        label: "If this card would be destroyed by battle, destroy that equipped monster instead. While equipped with that monster, any battle damage you take from battles involving this card inflicts equal effect damage to your opponent.";
+        continuous: [ battle_substitute(equipped_monster), reflect_battle_damage(this) ];
+    }
+}
+
+// Relinquished's Ritual Spell (not in Magic Ruler, but Relinquished needs it).
+card black_illusion_ritual {
+    lists: { relinquished: special_summon };
+
+    effect {
+        label: "This card is used to Ritual Summon \"Relinquished\". You must also Tribute a monster from your hand or field whose Level is 1 or more.";
+        resolve: [ ritual_summon(relinquished) ];
+    }
+}

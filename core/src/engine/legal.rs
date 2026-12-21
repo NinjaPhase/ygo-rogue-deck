@@ -77,7 +77,7 @@ impl Duel {
                 for (zone, m) in me.monsters.iter().enumerate() {
                     let Some(m) = m else { continue };
                     let r = CardRef::monster(tp, zone);
-                    if m.placed_turn >= self.turn || m.position_changed_this_turn || self.locked(r).is_some() {
+                    if m.placed_turn >= self.turn || m.position_changed_this_turn || self.locked(r).is_some() || self.position_kept(r) {
                         continue;
                     }
                     if m.position == Position::FaceDownDefense {

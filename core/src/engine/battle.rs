@@ -143,21 +143,36 @@ impl Duel {
         let op = opponent(tp);
         let fought = self.attack_stands(attacker, card, target, defender);
         let mut destroyed = [None, None];
+        let mut by = [None, None];
         if fought
             && let Some(outcome) = self.battle_outcome()
         {
             let a_ref = CardRef::monster(tp, attacker);
+            let d_battler = match (target, defender) {
+                (AttackTarget::Monster(z), Some(d)) => Some((CardRef::monster(op, z), d)),
+                _ => None,
+            };
             if outcome.destroy_attacker {
                 destroyed[0] = Some((a_ref, card));
+                by[0] = d_battler;
             }
             if outcome.destroy_defender
-                && let (AttackTarget::Monster(z), Some(d)) = (target, defender)
+                && let Some(d) = d_battler
             {
-                destroyed[1] = Some((CardRef::monster(op, z), d));
+                destroyed[1] = Some(d);
+                by[1] = Some((a_ref, card));
             }
             for (to, d) in outcome.damage.into_iter().enumerate() {
                 if let Some((_, n)) = d {
                     self.take_damage(to, n, true, ev);
+                    // Relinquished: its controller's battle damage from its
+                    // battles is dealt to the opponent too.
+                    let mine = [Some((a_ref, card)), d_battler].into_iter().flatten().find(|(r, _)| r.player == to);
+                    if let Some((r, _)) = mine
+                        && self.monster_equip(r, |c| matches!(c, Continuous::ReflectBattleDamage)).is_some()
+                    {
+                        self.take_damage(opponent(to), n, false, ev);
+                    }
                 }
             }
             // The monster that inflicted it: its `battle_damage` effect
@@ -218,7 +233,7 @@ impl Duel {
                 self.spawn_trigger(at, d, Trigger::Attacked, Some(a_ref));
             }
         }
-        self.spawned.push(Todo::DamageEnd { destroyed });
+        self.spawned.push(Todo::DamageEnd { destroyed, by });
         self.end_battle_step();
     }
 

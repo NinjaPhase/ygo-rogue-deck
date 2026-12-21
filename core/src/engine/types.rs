@@ -242,7 +242,8 @@ pub(super) enum Todo {
     /// The end of the Damage Step: the monsters destroyed by battle (where
     /// they are, which card) go to the GY, after the effects that
     /// damage calculation set off (FLIP, `attacked`) have resolved.
-    DamageEnd { destroyed: [Option<(CardRef, CardId)>; 2] },
+    /// `by[k]`: the monster that destroyed `destroyed[k]` by battle.
+    DamageEnd { destroyed: [Option<(CardRef, CardId)>; 2], by: [Option<(CardRef, CardId)>; 2] },
     /// A monster is being summoned: each player may negate it (Solemn
     /// Judgment), then it succeeds (`SummonDone`).
     WouldSummon { r: CardRef, card: CardId, kind: SummonKind },

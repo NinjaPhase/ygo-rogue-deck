@@ -193,6 +193,7 @@ impl Duel {
                     match *c {
                         Continuous::Negate { pred } if kind == crate::script::op::rule::NEGATE => out.push((r, pred)),
                         Continuous::NoActivation { pred } if kind == crate::script::op::rule::NO_ACTIVATION => out.push((r, pred)),
+                        Continuous::NoPositionChange { pred } if kind == crate::script::op::rule::NO_POSITION_CHANGE => out.push((r, pred)),
                         _ => {}
                     }
                 }
@@ -205,6 +206,30 @@ impl Duel {
     /// card's `cannot_activate(<filter>)` holds for it (Jinzo's Traps).
     pub(super) fn activation_banned(&self, r: CardRef) -> bool {
         self.rules(crate::script::op::rule::NO_ACTIVATION).into_iter().any(|(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r))
+    }
+
+    /// Its controller can't change the position of the monster at `r` now:
+    /// kept (Goblin Attack Force), or a face-up card's
+    /// `cannot_change_position(<filter>)` (Thousand-Eyes Restrict).
+    pub(super) fn position_kept(&self, r: CardRef) -> bool {
+        self.field_card(r).is_some_and(|m| m.kept_until.is_some_and(|t| self.turn <= t))
+            || self.rules(crate::script::op::rule::NO_POSITION_CHANGE).into_iter().any(|(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r))
+    }
+
+    /// The card a monster equipped to the monster at `r` as a card, if it
+    /// has `battle_substitute` (Relinquished: destroyed by battle instead).
+    pub(super) fn battle_substitute(&self, r: CardRef) -> Option<CardRef> {
+        self.monster_equip(r, |c| matches!(c, Continuous::BattleSubstitute))
+    }
+
+    /// The first Monster Card equipped to the monster at `r`, if the
+    /// monster's own lasting effects include one `want` holds for.
+    pub(super) fn monster_equip(&self, r: CardRef, want: impl Fn(&Continuous) -> bool) -> Option<CardRef> {
+        let m = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up())?;
+        if self.negated_at(r) || !self.card(m.card)?.effects.iter().flat_map(|e| &e.continuous).any(&want) {
+            return None;
+        }
+        self.equips_of(r).into_iter().find(|&(id, _)| self.card(id).is_some_and(|c| c.is_monster())).map(|(_, at)| at)
     }
 
     /// A face-up card says so (`cannot_set()`: Light of Intervention).

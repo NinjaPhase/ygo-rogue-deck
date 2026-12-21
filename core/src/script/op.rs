@@ -383,10 +383,24 @@ ops! {
     SwitchControl = 0x84, "switch_control", [];
     /// → 1 in the Battle Phase (`battle_phase()`).
     InBattlePhase = 0x85, "battle_phase", [];
+    /// Cards (monsters on the field or in a GY), a monster, ATK, DEF: each
+    /// card goes to the user's Spell & Trap Zone as an Equip Card on the
+    /// monster, giving it that much (`equip_monster(cards, this, 200, 0)`:
+    /// Sword Hunter), or, with `original`, the card's own ATK/DEF as the
+    /// monster's (Relinquished).
+    EquipMonster = 0x86, "equip_monster", [Smart];
+    /// A monster → the monsters it destroyed by battle this turn that are
+    /// still in a GY (Vampire Baby, Sword Hunter).
+    BattleKills = 0x87, "destroyed_by_battle", [];
+    /// A monster → the cards equipped to it (Relinquished's "max. 1").
+    EquipsOf = 0x88, "equips_of", [];
 }
 
 /// `Op::Rule`'s kinds.
 pub mod rule {
+    /// `cannot_change_position(<filter>)`: their controllers can't change
+    /// their battle positions (Thousand-Eyes Restrict).
+    pub const NO_POSITION_CHANGE: u16 = 3;
     /// `negate(<filter>)`: the effects of face-up cards it holds for are
     /// negated (Jinzo's Traps, Imperial Order's Spells).
     pub const NEGATE: u16 = 1;
@@ -412,6 +426,9 @@ pub const FLIP_QUIET: u16 = 1;
 /// face-down monster turned face-up doesn't start its FLIP effect (Shadow
 /// of Eyes).
 pub const POSITION_QUIET: u16 = 0x100;
+/// `equip_monster(..., original = true)`.
+pub const EQUIP_MONSTER_ORIGINAL: u16 = 1;
+
 /// OR'd into `special_summon`'s position: to each card's owner's field
 /// (`to = owner`: The Shallow Grave).
 pub const SUMMON_TO_OWNER: u16 = 0x200;
@@ -493,6 +510,13 @@ pub mod continuous {
     pub const REVEAL_HAND: u16 = 16;
     /// `reveal_hand(turn_player())`: the turn player's (Respect Play).
     pub const REVEAL_HAND_TURN: u16 = 17;
+    /// `battle_substitute(equipped_monster)`: destroyed by battle, a monster
+    /// equipped to it as a card is destroyed instead (Relinquished).
+    pub const BATTLE_SUBSTITUTE: u16 = 18;
+    /// `reflect_battle_damage(this)`: while a monster is equipped to it,
+    /// battle damage its controller takes from its battles is also dealt
+    /// to the opponent (Relinquished).
+    pub const REFLECT_BATTLE_DAMAGE: u16 = 19;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -510,8 +534,14 @@ pub mod step {
     pub const DAMAGE_CALCULATION: u16 = 2;
     /// A trigger as that player's End Phase starts (Mushroom Man #2).
     pub const END_PHASE: u16 = 3;
-    pub const NAMES: [(&str, u16); 3] =
-        [("standby_phase", STANDBY_PHASE), ("damage_calculation", DAMAGE_CALCULATION), ("end_phase", END_PHASE)];
+    /// A trigger at the end of that player's Battle Phase (Vampire Baby).
+    pub const BATTLE_PHASE_END: u16 = 4;
+    pub const NAMES: [(&str, u16); 4] = [
+        ("standby_phase", STANDBY_PHASE),
+        ("damage_calculation", DAMAGE_CALCULATION),
+        ("end_phase", END_PHASE),
+        ("battle_phase_end", BATTLE_PHASE_END),
+    ];
 }
 
 /// `skip_next`'s phases.
@@ -650,7 +680,7 @@ pub const PROPS: [&str; 9] = ["atk", "def", "level", "race", "attribute", "name"
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 20] = [
+pub const TESTS: [&str; 22] = [
     "face_up",
     "face_down",
     "monster",
@@ -681,6 +711,11 @@ pub const TESTS: [&str; 20] = [
     // An Equip Card: an Equip Spell, or a card equipped to a monster
     // (Armored Glass).
     "equip_card",
+    // Attacked this turn (Goblin Attack Force).
+    "attacked",
+    // Not the card with the effect (Thousand-Eyes Restrict's "other
+    // monsters").
+    "other",
 ];
 
 /// What a `lists:` entry lists a card for.

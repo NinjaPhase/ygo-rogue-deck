@@ -423,8 +423,24 @@ Series 2, wave 5:
   window (Appropriate's activation); face-up, the same event is its
   trigger, once for cards drawn together.
 
+Series 2, wave 6:
+
+- `during(phase($user | $opp, battle_phase_end))`: a trigger at the end
+  of that Battle Phase (Vampire Baby, Sword Hunter); the `attacked` test
+  (Goblin Attack Force), `keep_position(this, until = end_of_next_turn)`.
+- `destroyed_by_battle(this)`: the monsters this card destroyed by battle
+  this turn, still in a GY. `equips_of(this)`: the cards equipped to it.
+- `equip_monster(cards, this, atk, def)` (Sword Hunter: each to the
+  user's Spell & Trap Zone as an Equip Card on this monster) and
+  `equip_monster(cards, this, original = true)` (Relinquished: its
+  ATK/DEF become the equipped monster's).
+- In `continuous:`, `battle_substitute(equipped_monster)` (destroyed by
+  battle, the monster equipped to it as a card is destroyed instead),
+  `reflect_battle_damage(this)`, `cannot_change_position(filter)`, and the
+  `other` test (Thousand-Eyes Restrict: `cannot_attack(other)`).
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D171) and `COMPILE.md` there (the bytecode).
+(D1–D175) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -492,7 +508,12 @@ tests; in `continuous:` `negate(filter)`, `cannot_activate(filter)`,
 `draw(player, n, slot)`, `cards - cards`, `special_summon(..., to =
 owner)`, `switch_control(a, b)`, `battle_phase()`, `skip_next(players,
 turn)`, `when(drew(who, outside = draw_phase))`; in `continuous:`
-`reveal_hand(who | turn_player())`.
+`reveal_hand(who | turn_player())`. Wave 6: `during(phase(who,
+battle_phase_end))`, `destroyed_by_battle(card)`, `equips_of(card)`,
+`equip_monster(cards, card, atk, def | original = true)`,
+`keep_position(..., until = end_of_next_turn)`, the `attacked` and
+`other` tests; in `continuous:` `battle_substitute(equipped_monster)`,
+`reflect_battle_damage(this)`, `cannot_change_position(filter)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

@@ -36,6 +36,10 @@ impl Duel {
             ev.push(Event::PhaseSkipped { player: tp, phase });
             return self.enter_phase(next, ev);
         }
+        // The Battle Phase ends (Vampire Baby, Goblin Attack Force).
+        if self.phase == Phase::Battle && phase != Phase::Battle {
+            self.phase_triggers(tp, Trigger::BattleEnd);
+        }
         self.phase = phase;
         self.phase_acted = false;
         ev.push(Event::PhaseChanged { player: tp, phase });

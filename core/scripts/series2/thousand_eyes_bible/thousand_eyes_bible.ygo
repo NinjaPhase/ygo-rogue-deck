@@ -284,3 +284,51 @@ card drill_bug {
         resolve: [ to_deck_top(select(name == parasite_paracide, 1, $user.deck, select = true)) ];
     }
 }
+
+// Wave 6: the end of the Battle Phase, and monsters equipped as cards.
+
+card thousand_eyes_restrict {
+    effect {
+        label: "Other monsters on the field cannot change their battle positions or attack.";
+        continuous: [ cannot_attack(other), cannot_change_position(other) ];
+    }
+    effect {
+        label: "Once per turn: You can target 1 monster your opponent controls; equip that target to this card (max. 1). This card's ATK/DEF become equal to that equipped monster's.";
+        limit: once_per_turn;
+        condition: [ count(monster, equips_of(this)) == 0 ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1, select = true),
+            equip_monster($target.1, this, original = true)
+        ];
+    }
+    effect {
+        label: "If this card would be destroyed by battle, destroy that equipped monster instead.";
+        continuous: [ battle_substitute(equipped_monster) ];
+    }
+}
+
+card goblin_attack_force {
+    effect {
+        label: "If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and its battle position cannot be changed until the End Phase of your next turn.";
+        condition: [ during(phase($user, battle_phase_end)), count(attacked, this) > 0 ];
+        resolve: [ change_position(this, position = defense), keep_position(this, until = end_of_next_turn) ];
+    }
+}
+
+card vampire_baby {
+    effect {
+        label: "At the end of the Battle Phase, if this card destroyed a monster by battle and sent it to the Graveyard this turn: You can Special Summon that monster to your side of the field.";
+        condition: [ during(phase($user | $opp, battle_phase_end)), count(monster, destroyed_by_battle(this)) > 0 ];
+        optional: true;
+        prompt: "Special Summon the monster \"Vampire Baby\" destroyed by battle?";
+        resolve: [ special_summon(select(monster, 1, destroyed_by_battle(this), select = true)) ];
+    }
+}
+
+card sword_hunter {
+    effect {
+        label: "At the end of the Battle Phase, if this card destroyed a monster(s) by battle and sent it to the Graveyard this Battle Phase: Equip all those monsters from the Graveyard to this card as an Equip Spell Card(s) with this effect. ● The equipped monster gains 200 ATK.";
+        condition: [ during(phase($user | $opp, battle_phase_end)), count(monster, destroyed_by_battle(this)) > 0 ];
+        resolve: [ equip_monster(destroyed_by_battle(this), this, 200, 0) ];
+    }
+}
