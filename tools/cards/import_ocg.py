@@ -163,12 +163,15 @@ def main() -> int:
                 seen.add(cid)
                 members.append((s["code"], number or f"{s['code']}-{n:03}", cid, r))
             complete = len(members) == len(lists[s["code"]])
+            # A video game's promo cards (G4, the Duel Monsters 4 Yugi Deck's)
+            # are a promo, not a pack.
+            kind = s.get("kind", "pack")
             db.execute(
                 """INSERT INTO sets (code, name, pack_image, price, pack_size, kind, released, region, complete)
-                   VALUES (?, ?, '', 0, 0, 'pack', ?, 'ocg', ?)
-                   ON CONFLICT (code) DO UPDATE SET name = excluded.name, kind = 'pack', released = excluded.released,
+                   VALUES (?, ?, '', 0, 0, ?, ?, 'ocg', ?)
+                   ON CONFLICT (code) DO UPDATE SET name = excluded.name, kind = excluded.kind, released = excluded.released,
                        region = 'ocg', complete = excluded.complete, price = 0, pack_size = 0""",
-                (s["code"], s["name"], s["released"], int(complete)),
+                (s["code"], s["name"], kind, s["released"], int(complete)),
             )
             arts = dict(db.execute("SELECT card_id, art FROM set_cards WHERE set_code = ? AND art IS NOT NULL", (s["code"],)))
             db.execute("DELETE FROM set_cards WHERE set_code = ?", (s["code"],))

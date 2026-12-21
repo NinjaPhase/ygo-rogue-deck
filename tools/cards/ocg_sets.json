@@ -20,5 +20,6 @@
   {"code": "MR", "name": "Magic Ruler", "released": "2000-04-20"},
   {"code": "PS", "name": "Pharaoh's Servant", "released": "2000-07-13"},
   {"code": "CA", "name": "Curse of Anubis", "released": "2000-09-28"},
+  {"code": "G4", "name": "Yu-Gi-Oh! Duel Monsters 4: Battle of Great Duelist: Yugi Deck promotional cards", "released": "2000-12-07", "kind": "promo"},
   {"code": "TB", "name": "Thousand Eyes Bible", "released": "2000-12-14"}
 ]
