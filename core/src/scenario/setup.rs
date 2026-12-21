@@ -1,6 +1,6 @@
 //! Building the board a scenario starts from.
 
-use crate::state::{FieldCard, MONSTER_ZONES, SPELL_TRAP_ZONES};
+use crate::state::{Card, FieldCard, MONSTER_ZONES, SPELL_TRAP_ZONES};
 use crate::{Action, CardDb, CardId, Duel, DuelConfig, Phase, PlayerId, Position, PromptKind};
 
 /// The vanilla monster that fills decks nobody asked for (Silver Fang,
@@ -152,15 +152,22 @@ fn lay_out(duel: &mut Duel, setup: &Setup) -> Result<(), String> {
         if let Some(lp) = side.lp {
             pl.lp = lp;
         }
-        pl.hand = side.hand.clone();
-        pl.deck = match &side.deck {
-            Some(d) => d.iter().rev().copied().collect(),
-            None => vec![FILLER; FILLER_DECK],
+        // Each card is its own (rule `targets-are-cards`): dealt to this
+        // player, numbered in the order the seed lays them out.
+        let mut serial = 0;
+        let mut deal = |id: CardId| {
+            serial += 1;
+            Card::dealt(p, serial - 1, id)
         };
-        pl.extra = side.extra.clone();
-        pl.graveyard = side.grave.iter().map(|(id, _)| *id).collect();
+        pl.hand = side.hand.iter().map(|&id| deal(id)).collect();
+        pl.deck = match &side.deck {
+            Some(d) => d.iter().rev().map(|&id| deal(id)).collect(),
+            None => (0..FILLER_DECK).map(|_| deal(FILLER)).collect(),
+        };
+        pl.extra = side.extra.iter().map(|&id| deal(id)).collect();
+        pl.graveyard = side.grave.iter().map(|(id, _)| deal(*id)).collect();
         pl.grave_proper = side.grave.iter().filter(|(_, proper)| *proper).map(|(id, _)| *id).collect();
-        pl.banished = side.banished.clone();
+        pl.banished = side.banished.iter().map(|&id| deal(id)).collect();
         pl.monsters = Default::default();
         pl.spell_traps = Default::default();
         pl.field_zone = None;
@@ -170,7 +177,7 @@ fn lay_out(duel: &mut Duel, setup: &Setup) -> Result<(), String> {
         for m in &side.monsters {
             let z = free_zone(&taken, m.zone, "monster")?;
             taken[z] = true;
-            let mut fc = FieldCard::new(m.card, m.position, if m.this_turn { turn } else { 0 });
+            let mut fc = FieldCard::placed(deal(m.card), m.position, if m.this_turn { turn } else { 0 });
             if m.this_turn {
                 fc.summoned_turn = Some(turn);
             }
@@ -183,10 +190,10 @@ fn lay_out(duel: &mut Duel, setup: &Setup) -> Result<(), String> {
             let z = free_zone(&taken, s.zone, "spell/trap")?;
             taken[z] = true;
             let pos = if s.face_up { Position::FaceUpAttack } else { Position::FaceDownDefense };
-            pl.spell_traps[z] = Some(FieldCard::new(s.card, pos, if s.this_turn { turn } else { 0 }));
+            pl.spell_traps[z] = Some(FieldCard::placed(deal(s.card), pos, if s.this_turn { turn } else { 0 }));
         }
         if let Some(id) = side.field {
-            pl.field_zone = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
+            pl.field_zone = Some(FieldCard::placed(deal(id), Position::FaceUpAttack, 0));
         }
     }
     Ok(())

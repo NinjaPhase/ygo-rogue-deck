@@ -88,7 +88,7 @@ fn cards_added_in_the_end_phase_count() {
     let mut d = duel(&EIGHT[..HAND_LIMIT]);
     to_end(&mut d);
     // Added once the End Phase has begun (as an End Phase effect would).
-    d.players[0].hand.push(KURIBOH);
+    d.players[0].hand.push(duel_core::pile::Card::from(KURIBOH));
     d.apply(Action::EndTurn).unwrap();
     assert!(picking(&d), "7 cards when the turn ends");
     assert_eq!(d.pick_progress().map(|p| p.max), Some(1));
@@ -101,7 +101,7 @@ fn the_ai_discards_its_own_cards() {
     // Turn 1 passes; player 1 holds 8 at the end of turn 2.
     to_end(&mut d);
     d.apply(Action::EndTurn).unwrap();
-    d.players[1].hand = EIGHT.to_vec();
+    d.players[1].hand = EIGHT.to_vec().into();
     let mut picked = 0;
     for _ in 0..200 {
         if d.turn == 3 {

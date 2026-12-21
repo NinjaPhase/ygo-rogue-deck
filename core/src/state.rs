@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::card::CardId;
+pub use crate::pile::{Card, Pile, Tracked, Uid};
 
 pub const STARTING_LP: i32 = 8000;
 pub const MONSTER_ZONES: usize = 5;
@@ -80,6 +81,12 @@ impl CardRef {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FieldCard {
     pub card: CardId,
+    /// Which card it is (rule `targets-are-cards`): kept while it moves
+    /// within the field, with `life` (see `pile::Card`).
+    #[serde(default = "crate::pile::fresh_uid")]
+    pub uid: Uid,
+    #[serde(default)]
+    pub life: u32,
     pub position: Position,
     /// The turn it was placed on the field (a Set Trap can't be activated
     /// that turn).
@@ -225,9 +232,18 @@ pub struct Doom {
 }
 
 impl FieldCard {
+    /// A new card on the field (tests, seeds, Tokens).
     pub fn new(card: CardId, position: Position, turn: u32) -> Self {
+        Self::placed(Card::fresh(card), position, turn)
+    }
+
+    /// `card` arrives on the field: it has moved.
+    pub fn placed(card: Card, position: Position, turn: u32) -> Self {
+        let card = card.moved();
         Self {
-            card,
+            card: card.id,
+            uid: card.uid,
+            life: card.life,
             position,
             placed_turn: turn,
             attacked_this_turn: false,
@@ -267,19 +283,33 @@ impl FieldCard {
             attacks_this_turn: 0,
         }
     }
+
+    /// The card, as it is now.
+    pub fn as_card(&self) -> Card {
+        Card { id: self.card, uid: self.uid, life: self.life }
+    }
+
+    pub fn tracked(&self) -> Tracked {
+        self.as_card().tracked()
+    }
+
+    /// Turned face-down: a new card to whatever pointed at it.
+    pub fn renew(&mut self) {
+        self.life += 1;
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Player {
     pub lp: i32,
-    pub deck: Vec<CardId>,
-    pub hand: Vec<CardId>,
+    pub deck: Pile,
+    pub hand: Pile,
     pub monsters: [Option<FieldCard>; MONSTER_ZONES],
     pub spell_traps: [Option<FieldCard>; SPELL_TRAP_ZONES],
     pub field_zone: Option<FieldCard>,
-    pub graveyard: Vec<CardId>,
-    pub banished: Vec<CardId>,
-    pub extra: Vec<CardId>,
+    pub graveyard: Pile,
+    pub banished: Pile,
+    pub extra: Pile,
     /// GY cards that were properly summoned (revivable Fusion Monsters).
     pub grave_proper: Vec<CardId>,
     pub normal_summoned_this_turn: bool,
@@ -292,7 +322,12 @@ pub struct Player {
 }
 
 impl Player {
+    /// A player with a Deck of new cards (tests, the UI's previews).
     pub fn new(deck: Vec<CardId>) -> Self {
+        Self::with_deck(Pile::from(deck))
+    }
+
+    pub fn with_deck(deck: Pile) -> Self {
         Self {
             lp: STARTING_LP,
             deck,

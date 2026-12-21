@@ -105,9 +105,10 @@ impl Duel {
         }
         let Some(zone) = self.players[at.player].free_spell_trap_zone() else { return false };
         let owner = self.owner_of(at);
-        let Some((card, _)) = self.take(at, ev) else { return false };
+        let Some((moved, _)) = self.take(at, ev) else { return false };
+        let card = moved.id;
         self.leaving_field.retain(|&c| c != card);
-        let mut f = FieldCard::new(card, Position::FaceUpAttack, self.turn);
+        let mut f = FieldCard::placed(moved, Position::FaceUpAttack, self.turn);
         f.owner = (owner != at.player).then_some(owner);
         f.equipped_to = Some(attacker);
         self.players[at.player].spell_traps[zone] = Some(f);

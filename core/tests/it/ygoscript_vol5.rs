@@ -47,7 +47,7 @@ fn db() -> CardDb {
 /// empty.
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     d.players[1].hand.clear();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
@@ -161,7 +161,7 @@ fn white_magical_hat_discards_at_random() {
     place(&mut d, 0, 0, WHITE_MAGICAL_HAT, Position::FaceUpAttack);
     next_turn(&mut d, Phase::Battle);
     next_turn(&mut d, Phase::Battle);
-    d.players[1].hand = vec![SILVER_FANG, KAGEMUSHA];
+    d.players[1].hand = vec![SILVER_FANG, KAGEMUSHA].into();
     d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
     pass_windows(&mut d);
     assert!(use_trigger(&mut d));
@@ -259,7 +259,7 @@ fn anti_raigeki_turns_raigeki_back() {
     place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
     place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
     next_turn(&mut d, Phase::Main1);
-    d.players[1].hand = vec![RAIGEKI];
+    d.players[1].hand = vec![RAIGEKI].into();
     d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![] }).unwrap();
     let trap = CardRef::spell_trap(0, 0);
     assert_eq!(options_at(&d, trap), vec![Vec::<CardRef>::new()]);

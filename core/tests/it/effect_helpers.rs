@@ -22,7 +22,7 @@ pub fn duel_with(hand: &[CardId], deck: &[CardId]) -> Duel {
     let mut mine = deck.to_vec();
     mine.extend(vec![SILVER_FANG; 40 - deck.len()]);
     let (mut d, _) = Duel::new(db(), [mine, vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
     }
@@ -226,15 +226,15 @@ pub fn up_def(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
 }
 
 pub fn grave(d: &Duel, p: PlayerId) -> Vec<CardId> {
-    d.players[p].graveyard.clone()
+    d.players[p].graveyard.to_vec()
 }
 
 pub fn banished(d: &Duel, p: PlayerId) -> Vec<CardId> {
-    d.players[p].banished.clone()
+    d.players[p].banished.to_vec()
 }
 
 pub fn hand(d: &Duel, p: PlayerId) -> Vec<CardId> {
-    d.players[p].hand.clone()
+    d.players[p].hand.to_vec()
 }
 
 /// Every card `id` has effects, for each card of `set_code` (but `normals`).

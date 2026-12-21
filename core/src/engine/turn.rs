@@ -169,8 +169,9 @@ impl Duel {
     /// `player` draws a card; with none left in their Deck, they lose.
     pub(super) fn draw(&mut self, player: PlayerId, ev: &mut Vec<Event>) {
         match self.players[player].deck.pop() {
-            Some(card) => {
-                self.players[player].hand.push(card);
+            Some(moved) => {
+                let card = moved.id;
+                self.players[player].hand.push(moved);
                 ev.push(Event::Draw { player, card });
                 // Its own effect on being drawn (Parasite Paracide).
                 if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Drawn)) {
@@ -260,9 +261,9 @@ impl Duel {
             if r.idx >= self.players[player].hand.len() {
                 continue;
             }
-            let card = self.players[player].hand.remove(r.idx);
-            self.put_in_grave(player, card, false);
-            ev.push(Event::Discard { player, card });
+            let moved = self.players[player].hand.remove(r.idx);
+            self.put_in_grave(player, moved, false);
+            ev.push(Event::Discard { player, card: moved.id });
             self.note_discard(player);
         }
         self.end_turn(player, ev);
@@ -281,11 +282,11 @@ impl Duel {
                 continue;
             };
             let owner = self.owner_of(CardRef::hand(p, i));
-            self.players[p].hand.remove(i);
+            let moved = self.players[p].hand.remove(i);
             if let Some(k) = self.foreign.iter().position(|&(c, o)| c == card && o == owner) {
                 self.foreign.remove(k);
             }
-            self.put_in_grave(owner, card, false);
+            self.put_in_grave(owner, moved, false);
             ev.push(Event::SentToGrave { player: p, card });
         }
         let next_turn = self.turn + 1;

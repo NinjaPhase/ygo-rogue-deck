@@ -25,7 +25,7 @@ fn db() -> CardDb {
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`.
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
     }

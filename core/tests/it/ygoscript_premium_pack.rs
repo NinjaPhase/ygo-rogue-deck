@@ -40,7 +40,7 @@ fn db() -> CardDb {
 /// empty.
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     d.players[1].hand.clear();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
@@ -170,7 +170,7 @@ fn exodias_five_pieces_in_hand_win() {
     d.apply(Action::NextPhase).unwrap();
     assert!(!d.is_over(), "four pieces aren't enough");
     // The fifth piece comes in; checked after anything happens.
-    d.players[0].hand.push(LEFT_ARM);
+    d.players[0].hand.push(duel_core::pile::Card::from(LEFT_ARM));
     // The first turn has no Battle Phase: Main Phase 1 goes on to the End Phase.
     let a = if d.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
     d.apply(a).unwrap();
@@ -184,7 +184,7 @@ fn a_ritual_spell_needs_its_monster_and_the_levels() {
     place(&mut d, 0, 0, CELTIC_GUARDIAN);
     assert!(options_at(&d, hand_ref(&d, 0, BLACK_LUSTER_RITUAL)).is_empty());
     // Two are (one from the hand).
-    d.players[0].hand.push(FERAL_IMP);
+    d.players[0].hand.push(duel_core::pile::Card::from(FERAL_IMP));
     assert_eq!(options_at(&d, hand_ref(&d, 0, BLACK_LUSTER_RITUAL)), vec![Vec::<CardRef>::new()]);
     // Without the Ritual Monster: nothing.
     d.players[0].hand.retain(|&c| c != BLACK_LUSTER_SOLDIER);
@@ -282,7 +282,7 @@ fn a_ritual_spell_cant_be_used_with_the_monster_zones_full() {
 #[test]
 fn thousand_dragon_fuses_now_time_wizard_is_scripted() {
     let mut d = duel(&[POLYMERIZATION, TIME_WIZARD, BABY_DRAGON]);
-    d.players[0].extra = vec![THOUSAND_DRAGON];
+    d.players[0].extra = vec![THOUSAND_DRAGON].into();
     let poly = hand_ref(&d, 0, POLYMERIZATION);
     assert!(!options_at(&d, poly).is_empty());
 }

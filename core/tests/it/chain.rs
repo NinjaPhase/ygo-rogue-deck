@@ -34,7 +34,7 @@ fn db() -> CardDb {
 fn duel_with(hand: &[CardId], extra: &[CardId]) -> Duel {
     let cfg = DuelConfig { extra: [extra.to_vec(), vec![]], ..Default::default() };
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], cfg).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
     }
@@ -316,14 +316,14 @@ fn monster_reborn_brings_back_only_properly_summoned_fusions() {
             .collect()
     };
     // Sent to the GY without being summoned: not a target.
-    d.players[1].graveyard.push(GAIA_CHAMPION);
+    d.players[1].graveyard.push(duel_core::pile::Card::from(GAIA_CHAMPION));
     assert!(!reborn_targets(&d).contains(&GAIA_CHAMPION));
     d.players[1].graveyard.clear();
     // Summoned properly, then destroyed: a target.
     let fusion = vec![CardRef::extra(0, 0), CardRef::hand(0, 1), CardRef::hand(0, 2)];
     d.apply(Action::Activate { source: CardRef::hand(0, 0), targets: fusion }).unwrap();
     d.players[0].monsters.iter_mut().for_each(|m| *m = None);
-    d.players[0].graveyard.push(GAIA_CHAMPION);
+    d.players[0].graveyard.push(duel_core::pile::Card::from(GAIA_CHAMPION));
     d.players[0].grave_proper.push(GAIA_CHAMPION);
     assert!(reborn_targets(&d).contains(&GAIA_CHAMPION));
     let gy = d.players[0].graveyard.iter().position(|&c| c == GAIA_CHAMPION).unwrap();

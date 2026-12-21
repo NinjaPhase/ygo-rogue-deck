@@ -37,7 +37,7 @@ fn db() -> CardDb {
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`.
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
     }
@@ -136,8 +136,8 @@ fn goblins_secret_remedy_and_final_flame() {
 fn monster_reborn_summons_a_monster_from_either_gy() {
     let mut d = duel(&[MONSTER_REBORN]);
     assert!(options(&d, MONSTER_REBORN).is_empty(), "empty GYs");
-    d.players[0].graveyard = vec![KAGEMUSHA];
-    d.players[1].graveyard = vec![KARBONALA_WARRIOR, URABY];
+    d.players[0].graveyard = vec![KAGEMUSHA].into();
+    d.players[1].graveyard = vec![KARBONALA_WARRIOR, URABY].into();
     // Not the Fusion Monster that was never properly summoned.
     let opts = options(&d, MONSTER_REBORN);
     assert_eq!(opts.len(), 2, "{opts:?}");
@@ -153,7 +153,7 @@ fn monster_reborn_summons_a_monster_from_either_gy() {
     assert_eq!(d.players[1].graveyard, vec![KARBONALA_WARRIOR]);
     // No free Monster Zone: it can't be activated.
     let mut d = duel(&[MONSTER_REBORN]);
-    d.players[0].graveyard = vec![KAGEMUSHA];
+    d.players[0].graveyard = vec![KAGEMUSHA].into();
     for z in 0..5 {
         place(&mut d, 0, z, SILVER_FANG, Position::FaceUpAttack);
     }

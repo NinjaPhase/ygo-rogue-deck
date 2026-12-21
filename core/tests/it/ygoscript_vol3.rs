@@ -41,7 +41,7 @@ fn db() -> CardDb {
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`.
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
     }
@@ -208,8 +208,8 @@ fn stop_defense_turns_a_defense_position_monster_to_attack() {
 fn gravedigger_ghoul_banishes_up_to_2_of_their_monsters() {
     let mut d = duel(&[GRAVEDIGGER_GHOUL]);
     assert!(options(&d, GRAVEDIGGER_GHOUL).is_empty(), "nothing in their GY");
-    d.players[1].graveyard = vec![KAGEMUSHA, FINAL_FLAME, TYHONE, SOLITUDE];
-    d.players[0].graveyard = vec![THUNDER_KID];
+    d.players[1].graveyard = vec![KAGEMUSHA, FINAL_FLAME, TYHONE, SOLITUDE].into();
+    d.players[0].graveyard = vec![THUNDER_KID].into();
     let g = |i| CardRef::new(1, Location::Grave, i);
     let opts = options(&d, GRAVEDIGGER_GHOUL);
     // 3 monsters: 3 lists of one, 3 of two; never the Spell, never ours.

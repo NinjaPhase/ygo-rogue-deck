@@ -772,9 +772,9 @@ impl Battle {
         let before = self.duel.players.clone();
         let p = s.player;
         if self.duel.card(card).is_some_and(|c| c.is_extra_deck()) {
-            self.duel.players[p].extra.push(card);
+            self.duel.players[p].extra.push(duel_core::pile::Card::fresh(card));
         } else {
-            self.duel.players[p].hand.push(card);
+            self.duel.players[p].hand.push(duel_core::pile::Card::fresh(card));
             self.fx.push_events(&[Event::Draw { player: p, card }], &before, &self.duel.players);
         }
         self.forget_legal();

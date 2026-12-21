@@ -30,7 +30,7 @@ fn db() -> CardDb {
 /// Silver Fangs; player 1's hand is empty.
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     d.players[1].hand.clear();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
@@ -203,12 +203,12 @@ fn anti_spell_fragrance_holds_back_the_opponents_spells_too() {
     face_up_st(&mut d, 0, 0, ANTI_SPELL_FRAGRANCE);
     next_turn(&mut d);
     assert_eq!(d.turn_player, 1);
-    d.players[1].hand = vec![POT_OF_GREED];
+    d.players[1].hand = vec![POT_OF_GREED].into();
     assert!(options_at(&d, CardRef::hand(1, 0)).is_empty());
     // Without it, the same hand can.
     let mut d = duel(&[]);
     next_turn(&mut d);
-    d.players[1].hand = vec![POT_OF_GREED];
+    d.players[1].hand = vec![POT_OF_GREED].into();
     assert!(!options_at(&d, CardRef::hand(1, 0)).is_empty());
 }
 

@@ -50,7 +50,7 @@ fn db() -> CardDb {
 /// last) for both; player 1's hand is empty.
 fn duel_with(hand: &[CardId], deck: Vec<CardId>) -> Duel {
     let (mut d, _) = Duel::new(db(), [deck.clone(), deck], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     d.players[1].hand.clear();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
@@ -173,8 +173,8 @@ fn shadow_ghoul_and_muka_muka_count_as_things_are() {
     let mut d = duel(&[SILVER_FANG, SILVER_FANG, POT_OF_GREED]);
     place(&mut d, 0, 0, SHADOW_GHOUL, Position::FaceUpAttack);
     place(&mut d, 0, 1, MUKA_MUKA, Position::FaceUpAttack);
-    d.players[0].graveyard = vec![SILVER_FANG, POT_OF_GREED, SUMMONED_SKULL];
-    d.players[1].graveyard = vec![SILVER_FANG; 5];
+    d.players[0].graveyard = vec![SILVER_FANG, POT_OF_GREED, SUMMONED_SKULL].into();
+    d.players[1].graveyard = vec![SILVER_FANG; 5].into();
     // 2 monsters in its own GY; the opponent's don't count.
     assert_eq!(d.atk(CardRef::monster(0, 0)), 1600 + 200);
     // 3 cards in hand: 900 ATK and DEF.
@@ -298,7 +298,7 @@ fn solemn_judgment_negates_a_spells_activation() {
 fn magic_jammer_discards_to_negate_a_spell() {
     let mut d = duel(&[POT_OF_GREED]);
     set_trap(&mut d, 1, 0, MAGIC_JAMMER);
-    d.players[1].hand = vec![SUMMONED_SKULL];
+    d.players[1].hand = vec![SUMMONED_SKULL].into();
     activate(&mut d, POT_OF_GREED, vec![]);
     let jammer = CardRef::spell_trap(1, 0);
     // Its cost's pick: the card to discard.
@@ -320,7 +320,7 @@ fn magic_jammer_needs_a_card_to_discard_and_a_spell() {
     assert!(options_at(&d, CardRef::spell_trap(1, 0)).is_empty(), "nothing in hand to discard");
     pass_windows(&mut d);
     // A Trap's activation: not a Spell.
-    d.players[1].hand = vec![SILVER_FANG];
+    d.players[1].hand = vec![SILVER_FANG].into();
     d.apply(Action::Activate { source: CardRef::spell_trap(0, 0), targets: vec![] }).unwrap();
     assert!(options_at(&d, CardRef::spell_trap(1, 0)).is_empty());
 }
@@ -441,7 +441,7 @@ fn great_moth_is_summoned_by_its_procedure_and_can_be_negated() {
 #[test]
 fn a_summon_by_an_effect_has_no_window_to_negate_it() {
     let mut d = duel(&[MONSTER_REBORN]);
-    d.players[0].graveyard = vec![SUMMONED_SKULL];
+    d.players[0].graveyard = vec![SUMMONED_SKULL].into();
     set_trap(&mut d, 1, 0, SOLEMN_JUDGMENT);
     activate(&mut d, MONSTER_REBORN, vec![CardRef::new(0, Location::Grave, 0)]);
     // Solemn Judgment answers Monster Reborn's activation...

@@ -23,7 +23,7 @@ use std::cmp::Ordering;
 use std::collections::VecDeque;
 
 use rand::SeedableRng;
-use rand::seq::SliceRandom;
+
 use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 
@@ -211,12 +211,16 @@ impl Duel {
         }
         let mut rng = ChaCha8Rng::seed_from_u64(cfg.seed);
         let given = decks.clone();
-        let [mut d0, mut d1] = decks;
+        // Each card is its own (rule `targets-are-cards`): its owner and
+        // its place in the decklist as given, Extra Deck after Main.
+        let dealt = |p: PlayerId, ids: &[CardId], from: usize| -> Vec<Card> { ids.iter().enumerate().map(|(i, &id)| Card::dealt(p, from + i, id)).collect() };
+        let [d0, d1] = &decks;
+        let (mut d0, mut d1) = (Pile::from_cards(dealt(0, d0, 0)), Pile::from_cards(dealt(1, d1, 0)));
         d0.shuffle(&mut rng);
         d1.shuffle(&mut rng);
         let mut duel = Duel {
             db,
-            players: [Player::new(d0), Player::new(d1)],
+            players: [Player::with_deck(d0), Player::with_deck(d1)],
             turn: 0,
             turn_player: cfg.first_player,
             phase: Phase::Draw,
@@ -276,7 +280,7 @@ impl Duel {
             grave_damage: Vec::new(),
         };
         for p in 0..2 {
-            duel.players[p].extra = duel.cfg.extra[p].clone();
+            duel.players[p].extra = Pile::from_cards(dealt(p, &duel.cfg.extra[p], duel.decks[p].len()));
             if let Some(lp) = duel.cfg.starting_lp {
                 duel.players[p].lp = lp[p];
             }

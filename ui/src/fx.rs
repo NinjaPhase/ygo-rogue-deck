@@ -1203,7 +1203,7 @@ mod tests {
         let mut before = players(8000);
         before[0].spell_traps[0] = Some(FieldCard::new(9, Position::FaceDownDefense, 1));
         let mut after = before.clone();
-        after[0].graveyard.push(42);
+        after[0].graveyard.push(duel_core::pile::Card::from(42));
         after[1].lp = 7500;
         let events = [
             Event::Activate {
@@ -1282,7 +1282,7 @@ mod tests {
     fn tributes_fly_from_their_zone_and_discards_wait_their_turn() {
         let mut before = players(8000);
         before[0].monsters[1] = Some(FieldCard::new(5, Position::FaceDownDefense, 1));
-        before[0].hand = vec![7, 8, 7];
+        before[0].hand = vec![7, 8, 7].into();
         let after = players(8000);
         let events = [
             Event::Tribute { player: 0, card: 5 },
@@ -1355,7 +1355,7 @@ mod tests {
         let before = players(8000);
         let mut after = before.clone();
         // One copy of 7 was already in hand; two more and a 9 are drawn.
-        after[0].hand = vec![7, 7, 9, 7];
+        after[0].hand = vec![7, 7, 9, 7].into();
         let events = [
             Event::Draw { player: 0, card: 7 },
             Event::Draw { player: 0, card: 9 },

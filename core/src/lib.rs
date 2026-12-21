@@ -12,6 +12,7 @@ pub mod log;
 #[cfg(any(feature = "upload", feature = "update"))]
 pub mod net;
 pub mod phase;
+pub mod pile;
 pub mod prof;
 pub mod rogue;
 #[cfg(feature = "scenario")]

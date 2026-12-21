@@ -59,7 +59,7 @@ fn db() -> CardDb {
 fn duel_with(hand: &[CardId], extra: &[CardId]) -> Duel {
     let cfg = DuelConfig { extra: [extra.to_vec(), vec![]], ..Default::default() };
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], cfg).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     d.players[1].hand.clear();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
@@ -235,7 +235,7 @@ fn monster_eye_pays_1000_lp_to_add_polymerization_from_the_gy() {
     place(&mut d, 0, 0, MONSTER_EYE, Position::FaceUpAttack);
     let eye = CardRef::monster(0, 0);
     assert!(options_at(&d, eye).is_empty(), "no Polymerization in the GY");
-    d.players[0].graveyard = vec![DARK_HOLE, POLYMERIZATION];
+    d.players[0].graveyard = vec![DARK_HOLE, POLYMERIZATION].into();
     d.apply(Action::Activate { source: eye, targets: vec![] }).unwrap();
     run(&mut d);
     assert_eq!(d.players[0].lp, 7000);
@@ -247,7 +247,7 @@ fn monster_eye_pays_1000_lp_to_add_polymerization_from_the_gy() {
 fn monster_eye_cannot_be_paid_for_with_too_little_lp() {
     let mut d = duel(&[]);
     place(&mut d, 0, 0, MONSTER_EYE, Position::FaceUpAttack);
-    d.players[0].graveyard = vec![POLYMERIZATION];
+    d.players[0].graveyard = vec![POLYMERIZATION].into();
     d.players[0].lp = 900;
     assert!(options_at(&d, CardRef::monster(0, 0)).is_empty());
 }
@@ -449,7 +449,7 @@ fn exile_of_the_wicked_needs_a_fiend() {
 #[test]
 fn restructer_revolution_deals_200_for_each_card_in_their_hand() {
     let mut d = duel(&[RESTRUCTER_REVOLUTION, SILVER_FANG]);
-    d.players[1].hand = vec![SILVER_FANG, DARK_HOLE, POT_OF_GREED];
+    d.players[1].hand = vec![SILVER_FANG, DARK_HOLE, POT_OF_GREED].into();
     activate(&mut d, RESTRUCTER_REVOLUTION, vec![]);
     run(&mut d);
     assert_eq!(d.players[1].lp, 8000 - 600);
@@ -466,7 +466,7 @@ fn restructer_revolution_needs_a_card_in_their_hand() {
 #[test]
 fn fusion_sage_adds_polymerization_from_the_deck() {
     let mut d = duel(&[FUSION_SAGE]);
-    d.players[0].deck = vec![SILVER_FANG, POLYMERIZATION, SILVER_FANG];
+    d.players[0].deck = vec![SILVER_FANG, POLYMERIZATION, SILVER_FANG].into();
     activate(&mut d, FUSION_SAGE, vec![]);
     run(&mut d);
     assert!(d.players[0].hand.contains(&POLYMERIZATION));
@@ -486,7 +486,7 @@ fn fusion_sage_needs_polymerization_in_the_deck() {
 #[test]
 fn magical_thorn_deals_500_for_each_card_the_opponent_discards() {
     let mut d = duel(&[DELINQUENT_DUO]);
-    d.players[1].hand = vec![SILVER_FANG, DARK_HOLE, POT_OF_GREED];
+    d.players[1].hand = vec![SILVER_FANG, DARK_HOLE, POT_OF_GREED].into();
     set_st(&mut d, 0, 0, MAGICAL_THORN);
     let thorn = CardRef::spell_trap(0, 0);
     d.apply(Action::Activate { source: thorn, targets: options_at(&d, thorn).remove(0) }).unwrap();
@@ -506,7 +506,7 @@ fn magical_thorn_deals_500_for_each_card_the_opponent_discards() {
 fn magical_thorn_answers_only_the_opponents_discards() {
     // Their Thorn, and they are the ones discarding: no damage.
     let mut d = duel(&[DELINQUENT_DUO]);
-    d.players[1].hand = vec![SILVER_FANG, DARK_HOLE, POT_OF_GREED];
+    d.players[1].hand = vec![SILVER_FANG, DARK_HOLE, POT_OF_GREED].into();
     face_up_st(&mut d, 1, 0, MAGICAL_THORN);
     activate(&mut d, DELINQUENT_DUO, vec![]);
     run(&mut d);

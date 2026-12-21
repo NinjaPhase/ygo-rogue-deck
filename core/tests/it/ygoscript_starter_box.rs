@@ -48,7 +48,7 @@ fn db() -> CardDb {
 fn duel_with(hand: &[CardId], extra: &[CardId]) -> Duel {
     let cfg = DuelConfig { extra: [extra.to_vec(), vec![]], ..Default::default() };
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], cfg).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
     }
@@ -159,7 +159,7 @@ fn raigeki_mooyan_curry_and_hinotama() {
     assert!(d.players[0].monsters[0].is_some(), "only theirs");
     // Mooyan Curry asks who gains the LP: once them, once you.
     for (opponent, lp) in [(true, [8000, 8200]), (false, [8200, 8200])] {
-        d.players[0].hand.push(MOOYAN_CURRY);
+        d.players[0].hand.push(duel_core::pile::Card::from(MOOYAN_CURRY));
         let src = hand_ref(&d, MOOYAN_CURRY);
         d.apply(Action::Activate { source: src, targets: vec![] }).unwrap();
         assert_eq!(d.prompt().kind, duel_core::engine::PromptKind::ChoosePlayer { card: MOOYAN_CURRY });

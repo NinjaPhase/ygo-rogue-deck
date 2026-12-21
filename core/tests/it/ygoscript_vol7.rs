@@ -54,7 +54,7 @@ fn db() -> CardDb {
 /// last) for both; player 1's hand is empty.
 fn duel_with(hand: &[CardId], deck: Vec<CardId>) -> Duel {
     let (mut d, _) = Duel::new(db(), [deck.clone(), deck], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     d.players[1].hand.clear();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
@@ -369,9 +369,9 @@ fn mushroom_man_2_burns_its_controller_and_can_be_handed_over() {
 #[test]
 fn twin_headed_thunder_dragon_needs_two_thunder_dragons() {
     let mut d = duel(&[POLYMERIZATION, THUNDER_DRAGON]);
-    d.players[0].extra = vec![TWIN_HEADED_THUNDER_DRAGON];
+    d.players[0].extra = vec![TWIN_HEADED_THUNDER_DRAGON].into();
     assert!(options_at(&d, hand_ref(&d, 0, POLYMERIZATION)).is_empty(), "one is not two");
-    d.players[0].hand.push(THUNDER_DRAGON);
+    d.players[0].hand.push(duel_core::pile::Card::from(THUNDER_DRAGON));
     let options = options_at(&d, hand_ref(&d, 0, POLYMERIZATION));
     assert_eq!(options.len(), 1);
     assert_eq!(options[0].len(), 3);
@@ -543,7 +543,7 @@ fn robbin_goblin_discards_at_random_on_battle_damage() {
     place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
     next_turn(&mut d, Phase::Battle);
     next_turn(&mut d, Phase::Battle);
-    d.players[1].hand = vec![SUMMONED_SKULL, POT_OF_GREED];
+    d.players[1].hand = vec![SUMMONED_SKULL, POT_OF_GREED].into();
     d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
     run(&mut d);
     assert_eq!(d.players[1].lp, 8000 - 1200);

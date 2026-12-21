@@ -5,7 +5,7 @@ use super::*;
 impl Duel {
     /// Take the card at `r` off where it is: (the card, properly summoned).
     /// A monster leaving the field takes its equip cards to the GY with it.
-    pub(super) fn take(&mut self, r: CardRef, ev: &mut Vec<Event>) -> Option<(CardId, bool)> {
+    pub(super) fn take(&mut self, r: CardRef, ev: &mut Vec<Event>) -> Option<(Card, bool)> {
         let p = r.player;
         match r.loc {
             Location::Monster => {
@@ -30,7 +30,7 @@ impl Duel {
                         f.equipped_to = None;
                     }
                 }
-                Some((m.card, m.proper))
+                Some((m.as_card(), m.proper))
             }
             Location::SpellTrap | Location::FieldZone => {
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
@@ -40,7 +40,7 @@ impl Duel {
                 if let Some(m) = s.equipped_to {
                     self.let_go(m, s.tie, true, ev);
                 }
-                Some((s.card, false))
+                Some((s.as_card(), false))
             }
             _ => {
                 self.pile_taken.push(r);
@@ -59,12 +59,12 @@ impl Duel {
                 // Penguin Knight: from its owner's Deck by the opponent's
                 // effect.
                 if r.loc == Location::Deck && self.effect_player.is_some_and(|e| e != p) {
-                    self.opp_milled.push(card);
+                    self.opp_milled.push(card.id);
                 }
                 let pl = &mut self.players[p];
                 let mut proper = false;
                 if r.loc == Location::Grave
-                    && let Some(i) = pl.grave_proper.iter().position(|&c| c == card)
+                    && let Some(i) = pl.grave_proper.iter().position(|&c| c == card.id)
                 {
                     pl.grave_proper.remove(i);
                     proper = true;
@@ -77,7 +77,7 @@ impl Duel {
     /// Take several cards at once: a pile's last first, so the others keep
     /// their places. (where it was, the card, properly summoned, its
     /// owner).
-    pub(super) fn take_all(&mut self, refs: &[CardRef], ev: &mut Vec<Event>) -> Vec<(CardRef, CardId, bool, PlayerId)> {
+    pub(super) fn take_all(&mut self, refs: &[CardRef], ev: &mut Vec<Event>) -> Vec<(CardRef, Card, bool, PlayerId)> {
         let mut refs = refs.to_vec();
         refs.sort_by_key(|r| std::cmp::Reverse(r.idx));
         refs.dedup();
@@ -90,18 +90,19 @@ impl Duel {
     }
 
     /// Put `card` in its owner's GY (a Token is gone instead).
-    pub(super) fn put_in_grave(&mut self, owner: PlayerId, card: CardId, proper: bool) {
+    pub(super) fn put_in_grave(&mut self, owner: PlayerId, moved: Card, proper: bool) {
+        let card = moved.id;
         let from_field = self.leaving_field.iter().position(|&c| c == card).map(|i| self.leaving_field.remove(i)).is_some();
         if self.card(card).is_some_and(|c| c.is_token()) {
             return;
         }
         // Banisher of the Light: banished instead.
         if self.banisher().is_some() {
-            self.players[owner].banished.push(card);
+            self.players[owner].banished.push(moved);
             self.banished_instead.push((owner, card));
             return;
         }
-        self.players[owner].graveyard.push(card);
+        self.players[owner].graveyard.push(moved);
         // Skull Invitation: its owner takes damage (dealt once the step is
         // done).
         if let Some(n) = self.continuous().into_iter().find_map(|(_, _, c)| match c {
@@ -149,15 +150,16 @@ impl Duel {
 
     /// Put `card` in its owner's hand (an Extra Deck monster goes back to
     /// the Extra Deck, a Token is gone).
-    pub(super) fn put_in_hand(&mut self, owner: PlayerId, card: CardId, ev: &mut Vec<Event>) {
+    pub(super) fn put_in_hand(&mut self, owner: PlayerId, moved: Card, ev: &mut Vec<Event>) {
+        let card = moved.id;
         self.not_to_grave(card);
         match self.card(card) {
             Some(c) if c.is_token() => {}
             Some(c) if c.is_extra_deck() => {
-                self.players[owner].extra.push(card);
+                self.players[owner].extra.push(moved);
                 ev.push(Event::ReturnedToExtra { player: owner, card });
             }
-            _ => self.players[owner].hand.push(card),
+            _ => self.players[owner].hand.push(moved),
         }
     }
 
@@ -177,7 +179,8 @@ impl Duel {
         let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
         let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|f| f.equipped_to);
         let face_up = self.field_card(r).is_some_and(|f| f.position.is_face_up());
-        let Some((card, proper)) = self.take(r, ev) else { return false };
+        let Some((moved, proper)) = self.take(r, ev) else { return false };
+        let card = moved.id;
         if face_up && is_field(r.loc) {
             self.destroyed_up.push(card);
         }
@@ -188,11 +191,11 @@ impl Duel {
             ev.push(Event::Destroyed { player: r.player, card, battle });
             self.not_to_grave(card);
             if !self.card(card).is_some_and(|c| c.is_token()) {
-                self.players[owner].banished.push(card);
+                self.players[owner].banished.push(moved);
                 ev.push(Event::Banished { player: r.player, card, by: r.player });
             }
         } else {
-            self.put_in_grave(owner, card, proper);
+            self.put_in_grave(owner, moved, proper);
             ev.push(Event::Destroyed { player: r.player, card, battle });
         }
         self.destroying = destroying;
@@ -215,9 +218,9 @@ impl Duel {
     pub(super) fn send_to_grave(&mut self, r: CardRef, ev: &mut Vec<Event>) {
         // Its owner's GY (Graverobber's card goes back to the opponent's).
         let owner = self.owner_of(r);
-        if let Some((card, _)) = self.take(r, ev) {
-            self.put_in_grave(owner, card, false);
-            ev.push(Event::SentToGrave { player: owner, card });
+        if let Some((moved, _)) = self.take(r, ev) {
+            self.put_in_grave(owner, moved, false);
+            ev.push(Event::SentToGrave { player: owner, card: moved.id });
         }
     }
 
@@ -331,8 +334,8 @@ impl Duel {
         let field = self.card(card).is_some_and(|c| c.subtypes.contains(&Subtype::Field));
         let zone = if field { Some(0) } else { self.players[p].free_spell_trap_zone() };
         let Some(zone) = zone else { return false };
-        self.players[p].hand.remove(hand_idx);
-        let mut set = FieldCard::new(card, Position::FaceDownDefense, self.turn);
+        let moved = self.players[p].hand.remove(hand_idx);
+        let mut set = FieldCard::placed(moved, Position::FaceDownDefense, self.turn);
         set.owner = self.hand_owner(p, card);
         if field {
             if self.players[p].field_zone.is_some() {
@@ -373,6 +376,9 @@ impl Duel {
     /// Premature Burial doesn't take it); cards linked to it stay, linked
     /// to nothing (Call of the Haunted leaving later doesn't take it).
     pub(super) fn turned_face_down(&mut self, r: CardRef, ev: &mut Vec<Event>) {
+        if let Some(f) = self.field_card_mut(r) {
+            f.renew();
+        }
         let equips: Vec<CardRef> = self.equips_of(r).into_iter().map(|(_, at)| at).collect();
         // Its own tie first: Snatch Steal letting go moves it.
         for at in [r].into_iter().chain(self.links_of(r)).chain(equips.iter().copied()) {
@@ -394,9 +400,10 @@ impl Duel {
 
     /// Place `card` in `p`'s free Monster Zone, face-up in `position`: a
     /// summon. The zone, or `None` when there is none.
-    pub(super) fn place_monster(&mut self, p: PlayerId, card: CardId, position: Position) -> Option<usize> {
+    pub(super) fn place_monster(&mut self, p: PlayerId, moved: Card, position: Position) -> Option<usize> {
+        let card = moved.id;
         let zone = self.players[p].free_monster_zone()?;
-        let mut m = FieldCard::new(card, position, self.turn);
+        let mut m = FieldCard::placed(moved, position, self.turn);
         m.summoned_turn = Some(self.turn);
         // A new card on the field: no mark from before.
         self.marked_left.retain(|&c| c != card);
@@ -427,8 +434,8 @@ impl Duel {
             let Some(i) = self.players[t.owner].banished.iter().rposition(|&c| c == t.card) else { continue };
             match t.zone {
                 Some((q, z, position)) if self.players[q].monsters[z].is_none() => {
-                    self.players[t.owner].banished.remove(i);
-                    let mut m = FieldCard::new(t.card, position, self.turn);
+                    let moved = self.players[t.owner].banished.remove(i);
+                    let mut m = FieldCard::placed(moved, position, self.turn);
                     if q != t.owner {
                         m.owner = Some(t.owner);
                     }
@@ -438,8 +445,8 @@ impl Duel {
                 }
                 Some(_) => {}
                 None => {
-                    self.players[t.owner].banished.remove(i);
-                    self.put_in_hand(t.owner, t.card, ev);
+                    let moved = self.players[t.owner].banished.remove(i);
+                    self.put_in_hand(t.owner, moved, ev);
                     ev.push(Event::ReturnedToHand { player: t.owner, card: t.card });
                 }
             }

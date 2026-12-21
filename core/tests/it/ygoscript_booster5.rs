@@ -42,7 +42,7 @@ fn db() -> CardDb {
 /// Silver Fangs; player 1's hand is empty.
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     d.players[1].hand.clear();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
@@ -239,7 +239,7 @@ fn needle_ball_cannot_be_paid_for_with_too_little_lp() {
 #[test]
 fn needle_worm_sends_the_top_5_of_their_deck() {
     let mut d = duel(&[]);
-    d.players[1].deck = vec![SILVER_FANG, SILVER_FANG, SILVER_FANG, BLUE_EYES, SUMMONED_SKULL, CANNON_SOLDIER, SILVER_FANG, SILVER_FANG];
+    d.players[1].deck = vec![SILVER_FANG, SILVER_FANG, SILVER_FANG, BLUE_EYES, SUMMONED_SKULL, CANNON_SOLDIER, SILVER_FANG, SILVER_FANG].into();
     place(&mut d, 0, 0, NEEDLE_WORM, Position::FaceDownDefense);
     d.apply(Action::FlipSummon { zone: 0 }).unwrap();
     run(&mut d);
@@ -253,7 +253,7 @@ fn needle_worm_sends_the_top_5_of_their_deck() {
 #[test]
 fn needle_worm_sends_as_many_as_there_are() {
     let mut d = duel(&[]);
-    d.players[1].deck = vec![BLUE_EYES, SILVER_FANG];
+    d.players[1].deck = vec![BLUE_EYES, SILVER_FANG].into();
     place(&mut d, 0, 0, NEEDLE_WORM, Position::FaceDownDefense);
     d.apply(Action::FlipSummon { zone: 0 }).unwrap();
     run(&mut d);
@@ -265,7 +265,7 @@ fn needle_worm_sends_as_many_as_there_are() {
 #[test]
 fn morphing_jar_discards_both_hands_and_draws_5_each() {
     let mut d = duel(&[BLUE_EYES, SUMMONED_SKULL]);
-    d.players[1].hand = vec![CANNON_SOLDIER, DARK_HOLE, POT_OF_GREED];
+    d.players[1].hand = vec![CANNON_SOLDIER, DARK_HOLE, POT_OF_GREED].into();
     place(&mut d, 0, 0, MORPHING_JAR, Position::FaceDownDefense);
     d.apply(Action::FlipSummon { zone: 0 }).unwrap();
     run(&mut d);
@@ -311,7 +311,7 @@ fn royal_decree_negates_a_trap_that_resolves() {
     set_st(&mut d, 1, 1, TRAP_HOLE);
     place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
     // Trap Hole answers a Normal Summon with 1000 or more ATK.
-    d.players[0].hand = vec![SUMMONED_SKULL];
+    d.players[0].hand = vec![SUMMONED_SKULL].into();
     d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0] }).unwrap();
     let hole = CardRef::spell_trap(1, 1);
     if !options_at(&d, hole).is_empty() {
@@ -324,7 +324,7 @@ fn royal_decree_negates_a_trap_that_resolves() {
 #[test]
 fn call_of_darkness_sends_a_monster_reborn_monster_to_the_graveyard() {
     let mut d = duel(&[MONSTER_REBORN]);
-    d.players[0].graveyard = vec![BLUE_EYES];
+    d.players[0].graveyard = vec![BLUE_EYES].into();
     set_st(&mut d, 1, 0, CALL_OF_DARKNESS);
     activate(&mut d, MONSTER_REBORN, vec![CardRef::grave(0, 0)]);
     assert_eq!(d.prompt().player, 1);
@@ -351,13 +351,13 @@ fn call_of_darkness_leaves_other_special_summons_alone() {
 #[test]
 fn monster_reborn_cannot_be_activated_while_call_of_darkness_is_face_up() {
     let mut d = duel(&[MONSTER_REBORN]);
-    d.players[0].graveyard = vec![BLUE_EYES];
+    d.players[0].graveyard = vec![BLUE_EYES].into();
     assert!(!options_at(&d, hand_ref(&d, 0, MONSTER_REBORN)).is_empty(), "it can, without it");
     face_up_st(&mut d, 1, 0, CALL_OF_DARKNESS);
     assert!(options_at(&d, hand_ref(&d, 0, MONSTER_REBORN)).is_empty());
     // Either player's.
     let mut d = duel(&[]);
-    d.players[1].hand = vec![MONSTER_REBORN];
+    d.players[1].hand = vec![MONSTER_REBORN].into();
     face_up_st(&mut d, 0, 0, CALL_OF_DARKNESS);
     assert!(options_at(&d, hand_ref(&d, 1, MONSTER_REBORN)).is_empty());
 }

@@ -25,7 +25,7 @@ fn bare(b: &mut Battle, hand: &[CardId]) {
         pl.spell_traps.iter_mut().for_each(|m| *m = None);
         pl.hand.clear();
     }
-    b.duel.players[HUMAN].hand = hand.to_vec();
+    b.duel.players[HUMAN].hand = hand.to_vec().into();
     b.forget_legal();
 }
 
@@ -79,7 +79,7 @@ fn gravedigger_picks_from_a_card_list_and_can_stop_at_one() {
     let mut b = battle(4);
     to_main1(&mut b);
     bare(&mut b, &[GHOUL]);
-    b.duel.players[AI_SEAT].graveyard = vec![CELTIC, BEWD];
+    b.duel.players[AI_SEAT].graveyard = vec![CELTIC, BEWD].into();
     b.forget_legal();
     b.click(Some(CardRef::hand(HUMAN, 0)));
     b.choose_menu(0);
@@ -390,7 +390,7 @@ fn a_response_window_asks_yes_or_no_and_yes_is_the_default() {
     bare(&mut b, &[]);
     set(&mut b, HUMAN, 0, TRAP_HOLE);
     drive(&mut b, |b| b.duel.turn_player == AI_SEAT && b.duel.phase == Phase::Main1 && b.duel.prompt().player == AI_SEAT);
-    b.duel.players[AI_SEAT].hand = vec![CELTIC];
+    b.duel.players[AI_SEAT].hand = vec![CELTIC].into();
     b.forget_legal();
     b.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] });
     let w = b.window_prompt().expect("Trap Hole can answer the summon");

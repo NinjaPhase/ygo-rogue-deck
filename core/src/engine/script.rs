@@ -1558,7 +1558,8 @@ impl Duel {
             return None;
         }
         let owner = self.owner_of(r);
-        let (card, proper) = self.take(r, ev)?;
+        let (moved, proper) = self.take(r, ev)?;
+        let card = moved.id;
         if let Some(i) = self.foreign.iter().position(|&(c, _)| c == card) {
             self.foreign.remove(i);
         }
@@ -1567,7 +1568,7 @@ impl Duel {
         let proper = proper || self.db.script(card).is_some_and(|s| s.special_only.contains(&by));
         // Light of Intervention: face-up instead of Set.
         let position = if !position.is_face_up() && self.no_sets() { Position::FaceUpDefense } else { position };
-        let zone = self.place_monster(p, card, position).expect("a free zone");
+        let zone = self.place_monster(p, moved, position).expect("a free zone");
         if let Some(m) = self.players[p].monsters[zone].as_mut() {
             m.special = true;
             m.summoned_by = Some(by);
@@ -1728,8 +1729,9 @@ impl Duel {
             }
             Op::SendToGraveyard => {
                 let mut done = Vec::new();
-                for (r, card, proper, owner) in self.take_all(&cards(pop()), ev) {
-                    self.put_in_grave(owner, card, proper);
+                for (r, moved, proper, owner) in self.take_all(&cards(pop()), ev) {
+                    let card = moved.id;
+                    self.put_in_grave(owner, moved, proper);
                     ev.push(if r.loc == Location::Hand { Event::Discard { player: r.player, card } } else { Event::SentToGrave { player: r.player, card } });
                     if r.loc == Location::Hand {
                         self.note_discard(r.player);
@@ -1897,8 +1899,9 @@ impl Duel {
                 let monster_id = self.card_at(monster);
                 for r in gone {
                     let owner = self.owner_of(r);
-                    if let Some((card, proper)) = self.take(r, ev) {
-                        self.put_in_grave(owner, card, proper);
+                    if let Some((moved, proper)) = self.take(r, ev) {
+                        let card = moved.id;
+                        self.put_in_grave(owner, moved, proper);
                         ev.push(Event::Tribute { player: r.player, card });
                     }
                 }
@@ -1936,8 +1939,9 @@ impl Duel {
                 if self.prohibitions() && (self.prohibited_at(fusion) || materials.iter().any(|&r| self.prohibited_at(r))) {
                     return true;
                 }
-                for (r, card, _, owner) in self.take_all(materials, ev) {
-                    self.put_in_grave(owner, card, false);
+                for (r, moved, _, owner) in self.take_all(materials, ev) {
+                    let card = moved.id;
+                    self.put_in_grave(owner, moved, false);
                     ev.push(Event::SentToGrave { player: r.player, card });
                 }
                 // The Extra Deck's indices hold (nothing else moved there).
@@ -1972,8 +1976,9 @@ impl Duel {
             }
             Op::ReturnToHand => {
                 let mut done = Vec::new();
-                for (r, card, _, owner) in self.take_all(&cards(pop()).into_iter().filter(|r| is_field(r.loc)).collect::<Vec<_>>(), ev) {
-                    self.put_in_hand(owner, card, ev);
+                for (r, moved, _, owner) in self.take_all(&cards(pop()).into_iter().filter(|r| is_field(r.loc)).collect::<Vec<_>>(), ev) {
+                    let card = moved.id;
+                    self.put_in_hand(owner, moved, ev);
                     ev.push(Event::ReturnedToHand { player: r.player, card });
                     // Major Riot answers it.
                     if r.loc == Location::Monster && r.player != me {
@@ -1988,12 +1993,13 @@ impl Duel {
             }
             Op::Banish => {
                 let mut done = Vec::new();
-                for (r, card, _, owner) in self.take_all(&cards(pop()), ev) {
+                for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
+                    let card = moved.id;
                     if self.card(card).is_some_and(|c| c.is_token()) {
                         continue;
                     }
                     self.not_to_grave(card);
-                    self.players[owner].banished.push(card);
+                    self.players[owner].banished.push(moved);
                     ev.push(Event::Banished { player: r.player, card, by: me });
                     done.push(r);
                 }
@@ -2063,8 +2069,9 @@ impl Duel {
             Op::Borrow => {
                 let mut done = Vec::new();
                 let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Grave && r.player != me).collect();
-                for (r, card, _, owner) in self.take_all(&from, ev) {
-                    self.players[me].hand.push(card);
+                for (r, moved, _, owner) in self.take_all(&from, ev) {
+                    let card = moved.id;
+                    self.players[me].hand.push(moved);
                     self.foreign.push((card, owner));
                     self.borrowed.push((card, me));
                     ev.push(Event::AddedToHand { player: me, card });
@@ -2083,13 +2090,14 @@ impl Duel {
             Op::ToOppDeck => {
                 let mut done = Vec::new();
                 let mut decks = Vec::new();
-                for (r, card, _, owner) in self.take_all(&cards(pop()), ev) {
+                for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
+                    let card = moved.id;
                     self.not_to_grave(card);
                     if self.card(card).is_some_and(|c| c.is_token() || c.is_extra_deck()) {
                         continue;
                     }
                     let to = opponent(owner);
-                    self.players[to].deck.push(card);
+                    self.players[to].deck.push(moved);
                     self.foreign.push((card, owner));
                     ev.push(Event::ReturnedToDeck { player: to, card, bottom: false });
                     decks.push(to);
@@ -2217,12 +2225,13 @@ impl Duel {
                 let what = cards(pop());
                 let mut done = Vec::new();
                 let before: Vec<(CardRef, Option<Position>)> = what.iter().map(|&r| (r, self.field_card(r).filter(|_| r.loc == Location::Monster).map(|f| f.position))).collect();
-                for (r, card, _, owner) in self.take_all(&what, ev) {
+                for (r, moved, _, owner) in self.take_all(&what, ev) {
+                    let card = moved.id;
                     if self.card(card).is_some_and(|c| c.is_token()) {
                         continue;
                     }
                     self.not_to_grave(card);
-                    self.players[owner].banished.push(card);
+                    self.players[owner].banished.push(moved);
                     ev.push(Event::Banished { player: r.player, card, by: me });
                     let zone = before.iter().find(|(q, _)| *q == r).and_then(|(_, p)| *p).map(|p| (r.player, r.idx, p));
                     self.returns.push(TimedReturn { card, owner, standby_of, left: n, zone });
@@ -2324,13 +2333,14 @@ impl Duel {
                     };
                     let zone = self.players[this.player].free_spell_trap_zone();
                     let (Some(zone), Some(_)) = (zone, target.filter(|t| t.player == this.player)) else {
-                        let card = self.players[this.player].hand.remove(idx);
-                        self.put_in_grave(this.player, card, true);
-                        ev.push(Event::SentToGrave { player: this.player, card });
+                        let moved = self.players[this.player].hand.remove(idx);
+                        self.put_in_grave(this.player, moved, true);
+                        ev.push(Event::SentToGrave { player: this.player, card: moved.id });
                         return true;
                     };
-                    let card = self.players[this.player].hand.remove(idx);
-                    self.players[this.player].spell_traps[zone] = Some(FieldCard::new(card, Position::FaceUpAttack, self.turn));
+                    let moved = self.players[this.player].hand.remove(idx);
+                    let card = moved.id;
+                    self.players[this.player].spell_traps[zone] = Some(FieldCard::placed(moved, Position::FaceUpAttack, self.turn));
                     ev.push(Event::Placed { player: this.player, card });
                     this = CardRef::spell_trap(this.player, zone);
                     ctx.this = Some(this);
@@ -2377,9 +2387,10 @@ impl Duel {
             Op::AddToHand => {
                 let mut done = Vec::new();
                 let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Grave | Location::Deck)).collect();
-                for (r, card, _, _) in self.take_all(&from, ev) {
+                for (r, moved, _, _) in self.take_all(&from, ev) {
+                    let card = moved.id;
                     let before = self.players[r.player].hand.len();
-                    self.put_in_hand(r.player, card, ev);
+                    self.put_in_hand(r.player, moved, ev);
                     ev.push(Event::AddedToHand { player: r.player, card });
                     // Where it is now: a slot that held it follows it
                     // (Sangan's `cannot_activate($user, $out.1)` after
@@ -2425,8 +2436,9 @@ impl Duel {
             Op::Discard => {
                 let mut done = Vec::new();
                 let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Hand).collect();
-                for (r, card, _, owner) in self.take_all(&from, ev) {
-                    self.put_in_grave(owner, card, false);
+                for (r, moved, _, owner) in self.take_all(&from, ev) {
+                    let card = moved.id;
+                    self.put_in_grave(owner, moved, false);
                     ev.push(Event::Discard { player: r.player, card });
                     self.note_discard(r.player);
                     done.push(r);
@@ -2442,8 +2454,9 @@ impl Duel {
             Op::Tribute => {
                 let mut done = Vec::new();
                 let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Monster).collect();
-                for (r, card, proper, owner) in self.take_all(&from, ev) {
-                    self.put_in_grave(owner, card, proper);
+                for (r, moved, proper, owner) in self.take_all(&from, ev) {
+                    let card = moved.id;
+                    self.put_in_grave(owner, moved, proper);
                     ev.push(Event::Tribute { player: r.player, card });
                     done.push(r);
                 }
@@ -2497,10 +2510,13 @@ impl Duel {
                 let mut order = std::mem::take(&mut ctx.picked);
                 let rest: Vec<CardRef> = top.iter().copied().filter(|r| !order.contains(r)).collect();
                 order.extend(rest);
-                let ids: Vec<CardId> = order.iter().filter_map(|&r| self.card_at(r)).collect();
+                // Reordered in place: the cards haven't left the Deck.
                 let deck = &mut self.players[p].deck;
+                let picked: Vec<Card> = order.iter().filter_map(|&r| deck.card(r.idx)).collect();
                 deck.truncate(len - k);
-                deck.extend(ids.into_iter().rev());
+                for c in picked.into_iter().rev() {
+                    deck.put_back(deck.len(), c);
+                }
             }
             // Its ATK during this damage calculation (Sanga of the Thunder).
             Op::SetAtk => {
@@ -2698,15 +2714,16 @@ impl Duel {
                 let mut done = Vec::new();
                 if let Some(to) = to.filter(|&t| t.loc == Location::Monster && self.field_card(t).is_some_and(|m| m.position.is_face_up())) {
                     let from: Vec<CardRef> = what.into_iter().filter(|&r| r != to && matches!(r.loc, Location::Monster | Location::Grave)).collect();
-                    for (r, card, _, owner) in self.take_all(&from, ev) {
+                    for (r, moved, _, owner) in self.take_all(&from, ev) {
+                        let card = moved.id;
                         self.not_to_grave(card);
                         // No zone: to its owner's GY.
                         let Some(zone) = self.players[to.player].free_spell_trap_zone() else {
-                            self.put_in_grave(owner, card, false);
+                            self.put_in_grave(owner, moved, false);
                             ev.push(Event::SentToGrave { player: owner, card });
                             continue;
                         };
-                        let mut f = FieldCard::new(card, Position::FaceUpAttack, self.turn);
+                        let mut f = FieldCard::placed(moved, Position::FaceUpAttack, self.turn);
                         f.owner = (owner != to.player).then_some(owner);
                         f.equipped_to = Some(to);
                         if original {
@@ -2757,16 +2774,17 @@ impl Duel {
             Op::ToDeck => {
                 let mut done = Vec::new();
                 let mut owners = Vec::new();
-                for (r, card, _, owner) in self.take_all(&cards(pop()), ev) {
+                for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
+                    let card = moved.id;
                     self.not_to_grave(card);
                     if self.card(card).is_some_and(|c| c.is_token()) {
                         continue;
                     }
                     if self.card(card).is_some_and(|c| c.is_extra_deck()) {
-                        self.players[owner].extra.push(card);
+                        self.players[owner].extra.push(moved);
                         ev.push(Event::ReturnedToExtra { player: owner, card });
                     } else {
-                        self.players[owner].deck.push(card);
+                        self.players[owner].deck.push(moved);
                         ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
                         owners.push(owner);
                     }
@@ -2781,13 +2799,14 @@ impl Duel {
             // On top of the owner's Deck (Sword of Deep-Seated).
             Op::ToDeckTop => {
                 let mut done = Vec::new();
-                for (r, card, _, owner) in self.take_all(&cards(pop()), ev) {
+                for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
+                    let card = moved.id;
                     self.not_to_grave(card);
                     if self.card(card).is_some_and(|c| c.is_token()) {
                         continue;
                     }
                     if self.card(card).is_some_and(|c| c.is_extra_deck()) {
-                        self.players[owner].extra.push(card);
+                        self.players[owner].extra.push(moved);
                         ev.push(Event::ReturnedToExtra { player: owner, card });
                     } else {
                         // From the Deck (Drill Bug): the Deck is shuffled,
@@ -2795,7 +2814,7 @@ impl Duel {
                         if r.loc == Location::Deck {
                             self.shuffle_deck(owner);
                         }
-                        self.players[owner].deck.push(card);
+                        self.players[owner].deck.push(moved);
                         ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
                     }
                     done.push(r);

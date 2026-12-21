@@ -58,11 +58,11 @@ impl Duel {
             .collect();
         let at = match source.loc {
             Location::Hand if field => {
-                self.players[me].hand.remove(source.idx);
+                let moved = self.players[me].hand.remove(source.idx);
                 if self.players[me].field_zone.is_some() {
                     self.send_to_grave(CardRef::field_zone(me), ev);
                 }
-                let mut f = FieldCard::new(id, Position::FaceUpAttack, turn);
+                let mut f = FieldCard::placed(moved, Position::FaceUpAttack, turn);
                 f.owner = self.hand_owner(me, id);
                 self.players[me].field_zone = Some(f);
                 ev.push(Event::FieldActivated { player: me, card: id });
@@ -73,8 +73,8 @@ impl Duel {
             Location::Hand if !spell_trap => source,
             Location::Hand => {
                 let Some(zone) = self.players[me].free_spell_trap_zone() else { return };
-                self.players[me].hand.remove(source.idx);
-                let mut f = FieldCard::new(id, Position::FaceUpAttack, turn);
+                let moved = self.players[me].hand.remove(source.idx);
+                let mut f = FieldCard::placed(moved, Position::FaceUpAttack, turn);
                 f.owner = self.hand_owner(me, id);
                 self.players[me].spell_traps[zone] = Some(f);
                 CardRef::spell_trap(me, zone)
@@ -373,16 +373,17 @@ impl Duel {
         let before = self.spawned.len();
         for &z in tributes {
             let owner = self.owner_of(CardRef::monster(tp, z));
-            if let Some((card, proper)) = self.take(CardRef::monster(tp, z), ev) {
-                self.put_in_grave(owner, card, proper);
-                ev.push(Event::Tribute { player: tp, card });
+            if let Some((moved, proper)) = self.take(CardRef::monster(tp, z), ev) {
+                self.put_in_grave(owner, moved, proper);
+                ev.push(Event::Tribute { player: tp, card: moved.id });
             }
         }
         // A Tributed monster's trigger (Sangan) starts once the summon
         // has succeeded, in its window, or once it was negated.
         let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(tributed);
-        let card = self.players[tp].hand.remove(hand_idx);
+        let moved = self.players[tp].hand.remove(hand_idx);
+        let card = moved.id;
         // Light of Intervention: a Set is a Normal Summon in face-up
         // Defense Position.
         let face_up_set = set && self.no_sets();
@@ -394,7 +395,7 @@ impl Duel {
         } else {
             Position::FaceUpAttack
         };
-        let Some(zone) = self.place_monster(tp, card, position) else { return };
+        let Some(zone) = self.place_monster(tp, moved, position) else { return };
         if !set && let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.summoned_normally = Some(self.turn);
         }

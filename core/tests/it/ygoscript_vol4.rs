@@ -46,7 +46,7 @@ fn db() -> CardDb {
 /// empty (no hand size limit to discard down to).
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec();
+    d.players[0].hand = hand.to_vec().into();
     d.players[1].hand.clear();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
@@ -142,8 +142,8 @@ fn magician_of_faith_and_mask_of_darkness_add_their_kind_from_the_gy() {
     for (flipper, wants, other) in [(MAGICIAN_OF_FAITH, POT_OF_GREED, TRAP_HOLE), (MASK_OF_DARKNESS, TRAP_HOLE, POT_OF_GREED)] {
         let mut d = duel(&[]);
         place(&mut d, 0, 0, flipper, Position::FaceDownDefense);
-        d.players[0].graveyard = vec![other, wants, KAGEMUSHA];
-        d.players[1].graveyard = vec![wants];
+        d.players[0].graveyard = vec![other, wants, KAGEMUSHA].into();
+        d.players[1].graveyard = vec![wants].into();
         d.apply(Action::FlipSummon { zone: 0 }).unwrap();
         let opts: Vec<Vec<CardRef>> = d
             .legal_actions()
@@ -256,7 +256,7 @@ fn harpie_lady_sisters_come_only_from_elegant_egotist() {
 fn elegant_egotist_asks_which_when_there_is_a_choice() {
     let mut d = duel(&[ELEGANT_EGOTIST, HARPIE_LADY]);
     place(&mut d, 0, 0, HARPIE_LADY, Position::FaceUpAttack);
-    d.players[0].deck.push(HARPIE_LADY_SISTERS);
+    d.players[0].deck.push(duel_core::pile::Card::from(HARPIE_LADY_SISTERS));
     activate(&mut d, ELEGANT_EGOTIST, vec![]);
     pass_windows(&mut d);
     assert!(matches!(d.prompt().kind, PromptKind::Pick { card: ELEGANT_EGOTIST }), "{:?}", d.prompt());
@@ -272,7 +272,7 @@ fn elegant_egotist_asks_which_when_there_is_a_choice() {
 #[test]
 fn harpie_lady_sisters_never_properly_summoned_cant_be_revived() {
     let mut d = duel(&[MONSTER_REBORN]);
-    d.players[0].graveyard = vec![HARPIE_LADY_SISTERS];
+    d.players[0].graveyard = vec![HARPIE_LADY_SISTERS].into();
     assert!(options(&d, MONSTER_REBORN).is_empty());
     d.players[0].grave_proper = vec![HARPIE_LADY_SISTERS];
     assert_eq!(options(&d, MONSTER_REBORN).len(), 1);
@@ -286,7 +286,7 @@ fn a_set_flip_monster_destroyed_by_an_attack_resolves_its_effect_before_the_gy()
     let mut d = duel(&[]);
     place(&mut d, 0, 0, MASK_OF_DARKNESS, Position::FaceDownDefense);
     place(&mut d, 1, 0, KAGEMUSHA, Position::FaceUpAttack);
-    d.players[0].graveyard = vec![TRAP_HOLE];
+    d.players[0].graveyard = vec![TRAP_HOLE].into();
     next_turn(&mut d, Phase::Battle);
     d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
     pass_windows(&mut d);
@@ -312,7 +312,7 @@ fn polymerization_always_shows_its_picks() {
         ..Default::default()
     })
     .unwrap();
-    d.players[0].hand = vec![POLYMERIZATION, BOTTOM_DWELLER, TONGYO];
+    d.players[0].hand = vec![POLYMERIZATION, BOTTOM_DWELLER, TONGYO].into();
     while d.phase != Phase::Main1 {
         d.apply(Action::NextPhase).unwrap();
     }
@@ -343,7 +343,7 @@ fn two_pronged_attack_destroys_nothing_if_a_target_is_gone() {
     assert!(matches!(d.prompt().kind, PromptKind::Window { .. }), "{:?}", d.prompt());
     // One of the 3 leaves before it resolves.
     d.players[0].monsters[1] = None;
-    d.players[0].graveyard.push(SILVER_FANG);
+    d.players[0].graveyard.push(duel_core::pile::Card::from(SILVER_FANG));
     pass_windows(&mut d);
     assert!(d.players[0].monsters[0].is_some(), "not destroyed");
     assert!(d.players[1].monsters[0].is_some(), "not destroyed");
@@ -382,7 +382,7 @@ fn cocoon_of_evolution_goes_to_the_gy_if_its_moth_is_gone() {
     activate(&mut d, COCOON_OF_EVOLUTION, vec![CardRef::monster(0, 0)]);
     assert!(matches!(d.prompt().kind, PromptKind::Window { .. }), "{:?}", d.prompt());
     d.players[0].monsters[0] = None;
-    d.players[0].graveyard.push(PETIT_MOTH);
+    d.players[0].graveyard.push(duel_core::pile::Card::from(PETIT_MOTH));
     pass_windows(&mut d);
     assert!(!d.players[0].hand.contains(&COCOON_OF_EVOLUTION));
     assert!(d.players[0].graveyard.contains(&COCOON_OF_EVOLUTION));

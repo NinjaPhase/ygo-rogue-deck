@@ -109,6 +109,12 @@ PSCT punctuation says where each part of the text goes.
   `gale-dogra-pays-as-a-cost`). (user, was D13, D17)
 - `steps-follow-the-text` - `cost:` and `resolve:` are ordered lists that
   follow the card's text, step by step. (user, was D13)
+- `targets-are-cards` - A target, an equip, a link, and anything else that
+  points at a card, points at that card, not at its zone and not at its
+  card code: each card in a duel has its own identity (two Blue-Eyes are
+  two cards). Moving within the field (a control change, a zone shuffle)
+  keeps it; leaving the field, or being turned face-down, makes it a new
+  card to whatever pointed at it. (user)
 - `target-means-target` - "Target" means a `target(...)` step, written
   where the text says it inside `resolve:`. The engine picks targets as
   the effect is activated (after the cost) and checks them again as it
@@ -530,22 +536,22 @@ Alphabetical.
   opponent's next turn, but can from your next turn on. This holds for a
   Spell Set before it came face-up. Never from the hand. ygopro frees a
   Quick-Play the turn after it was Set, and limits only
-  Spells Set while it is face-up; the text wins. (for review)
+  Spells Set while it is face-up; the text wins. (user)
 - `mesmeric-control` - `no_position_changes($opp)`: a lock on the player
   for their next turn only (not the rest of this one, if it is theirs),
   not on the monsters there when it was activated, so monsters that
   arrive later are covered. It stops their controller changing positions
   and Flip Summoning (as `relinquished-and-thousand-eyes-restrict`); card
   effects still change them. (for review)
-- `ring-of-destruction` - "During your opponent's turn" is `turn_of($opp)`.
-  The target's ATK against their LP is checked on activation only (as
-  ygopro and the OCG ruling): on resolution it needs only to be still
-  there and face-up. The damage is the destroyed monster's printed ATK
-  (`sum(original_atk, $out.1)`), to you, then the same to the opponent;
-  if the first ends the duel, the second isn't dealt. `limit:
-  once_per_turn_by_name` is per player. Not handled: a target taken over by
-  Enemy Controller before resolution (still destroyed, per the OCG ruling),
-  since a target is a place. (for review)
+- `ring-of-destruction` - Its current text, not the 2000 printing (user).
+  "During your opponent's turn" is `turn_of($opp)`. The target's ATK
+  against their LP is checked on activation only (as ygopro and the OCG
+  ruling): on resolution it needs only to be still there and face-up. The
+  damage is the destroyed monster's printed ATK (`sum(original_atk,
+  $out.1)`), to you, then the same to the opponent; if the first ends the
+  duel, the second isn't dealt. `limit: once_per_turn_by_name` is per
+  player. A target taken over by Enemy Controller before resolution is
+  still destroyed (`targets-are-cards`). (for review)
 - `shield-and-sword` - Swaps original ATK and DEF till the turn ends;
   changes on top apply to the swapped values. (for review, was D118)
 - `shift-and-fairys-hand-mirror` - They target at activation, from the

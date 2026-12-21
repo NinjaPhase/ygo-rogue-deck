@@ -1150,7 +1150,7 @@ mod tests {
     fn a_revealed_hand_can_be_pointed_at() {
         let mut duel = sample_duel();
         let opp = 1 - HUMAN;
-        duel.players[opp].hand = vec![34694160, 34694160];
+        duel.players[opp].hand = vec![34694160, 34694160].into();
         let (w, h) = (1280.0, 800.0);
         let shown = |d: &Duel| Renderer::nav_points(w, h, d, None, &[]).iter().filter(|(r, _)| r.loc == Location::Hand && r.player == opp).count();
         assert_eq!(shown(&duel), 0, "hidden");
@@ -1282,7 +1282,7 @@ mod tests {
         duel.players[HUMAN].hand.truncate(4);
         // A drawn card no other hand card shares.
         let drawn: CardId = 999_999;
-        duel.players[HUMAN].hand.push(drawn);
+        duel.players[HUMAN].hand.push(duel_core::pile::Card::from(drawn));
         let n = duel.players[HUMAN].hand.len();
         let t = Textures::fake();
         let cam = Camera::new(1280.0, 800.0);
@@ -1323,7 +1323,7 @@ mod tests {
     #[test]
     fn resolved_spell_waits_in_its_zone_before_the_graveyard_shows_it() {
         let mut duel = sample_duel();
-        duel.players[HUMAN].graveyard.extend([501, 502]);
+        duel.players[HUMAN].graveyard.extend([501, 502].map(duel_core::pile::Card::from));
         let t = Textures::fake();
         let cam = Camera::new(1280.0, 800.0);
         let zone = CardRef::spell_trap(HUMAN, 1);

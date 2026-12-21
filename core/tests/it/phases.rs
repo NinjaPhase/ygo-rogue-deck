@@ -55,10 +55,10 @@ fn scripted_duel(hands: [&[CardId]; 2]) -> Duel {
     // Undo the shuffle: replace decks/hands with the scripted order.
     for p in 0..2 {
         let pl = &mut duel.players[p];
-        pl.deck = decks[p].clone();
+        pl.deck = decks[p].clone().into();
         pl.hand.clear();
         for _ in 0..5 {
-            pl.hand.push(pl.deck.pop().unwrap());
+            pl.hand.push(duel_core::pile::Card::from(pl.deck.pop().unwrap()));
         }
     }
     duel
