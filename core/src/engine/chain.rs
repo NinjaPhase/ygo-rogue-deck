@@ -211,6 +211,10 @@ impl Duel {
         if is_field(r.loc) && self.negated_at(r) {
             return;
         }
+        // Prohibition: its effects can't be used either.
+        if self.prohibitions() && self.prohibited_at(r) {
+            return;
+        }
         let once = self.card(card).is_some_and(|c| c.effects[effect].once_while_face_up);
         if once && self.field_card(r).is_some_and(|f| f.used_once.contains(&(effect as u16))) {
             return;

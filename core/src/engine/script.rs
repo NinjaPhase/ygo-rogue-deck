@@ -392,7 +392,15 @@ impl Duel {
                 st.stack.push(Value::Int(n as i32));
             }
             Op::FreeZones => {
-                let n: usize = self.players.iter().map(|p| p.free_monster_zones()).sum();
+                let ps: Vec<PlayerId> = if i.args[0].int() == 1 {
+                    match pop(st)? {
+                        Value::Players(ps) => ps,
+                        _ => Vec::new(),
+                    }
+                } else {
+                    vec![0, 1]
+                };
+                let n: usize = ps.iter().map(|&p| self.players[p].free_monster_zones()).sum();
                 st.stack.push(Value::Int(n as i32));
             }
             Op::AttackTargetOf => {
@@ -454,7 +462,17 @@ impl Duel {
             Op::TurnPlayer => st.stack.push(Value::Players(vec![self.turn_player])),
             // Main Phase 1, nothing done in it yet (Cold Wave).
             Op::PhaseStart => st.stack.push(Value::Int((self.phase == Phase::Main1 && !self.phase_acted) as i32)),
-            Op::InBattlePhase => st.stack.push(Value::Int((self.phase == Phase::Battle) as i32)),
+            Op::InBattlePhase => {
+                let whose = if i.args[0].int() == 1 {
+                    match pop(st)? {
+                        Value::Players(ps) => ps.contains(&self.turn_player),
+                        _ => false,
+                    }
+                } else {
+                    true
+                };
+                st.stack.push(Value::Int((self.phase == Phase::Battle && whose) as i32));
+            }
             Op::Declared => {
                 let d = env.this.and_then(|t| self.field_card(t)).and_then(|f| f.declared);
                 st.stack.push(Value::Int(d.map_or(-1, |d| d as i32)));
@@ -703,6 +721,8 @@ impl Duel {
             | Op::ToOppDeck
             | Op::ResetDiscarded
             | Op::Borrow
+            | Op::SummonAsMonsters
+            | Op::ShuffleZones
             | Op::RedirectAttack
             | Op::Mark
             | Op::Ask
@@ -901,9 +921,13 @@ impl Duel {
                 Vec::new()
             }
             Op::SecondBattlePhase | Op::LockZones | Op::ResetDiscarded => Vec::new(),
-            Op::Borrow => {
+            Op::Borrow | Op::SummonAsMonsters => {
                 take(st);
                 st.stack.push(Value::Cards(Vec::new()));
+                Vec::new()
+            }
+            Op::ShuffleZones => {
+                take(st);
                 Vec::new()
             }
             Op::ToOppDeck => {
@@ -1339,6 +1363,10 @@ impl Duel {
     #[allow(clippy::too_many_arguments)]
     fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<usize> {
         self.players[p].free_monster_zone()?;
+        // Prohibition: a card with its name can't be summoned.
+        if self.prohibitions() && self.prohibited_at(r) {
+            return None;
+        }
         let owner = self.owner_of(r);
         let (card, proper) = self.take(r, ev)?;
         if let Some(i) = self.foreign.iter().position(|&(c, _)| c == card) {
@@ -1769,6 +1797,42 @@ impl Duel {
                     done.push(r);
                 }
                 st.stack.push(Value::Cards(done));
+            }
+            // As Normal Monsters, face-down (Magical Hats).
+            Op::SummonAsMonsters => {
+                let mut done = Vec::new();
+                for r in cards(pop()) {
+                    if self.card_at(r).and_then(|id| self.card(id)).is_none_or(|c| c.is_monster()) {
+                        continue;
+                    }
+                    if let Some(z) = self.vm_special_summon(me, r, Position::FaceDownDefense, false, ctx.card, false, ev) {
+                        if let Some(m) = self.players[me].monsters[z].as_mut() {
+                            m.hat = true;
+                        }
+                        done.push(CardRef::monster(me, z));
+                    }
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // Face-down monsters swap zones at random (Magical Hats).
+            Op::ShuffleZones => {
+                let from = cards(pop());
+                for p in 0..2 {
+                    let zones: Vec<usize> = from
+                        .iter()
+                        .filter(|r| r.player == p && r.loc == Location::Monster)
+                        .filter(|&&r| self.field_card(r).is_some_and(|f| !f.position.is_face_up()))
+                        .map(|r| r.idx)
+                        .collect();
+                    if zones.len() < 2 {
+                        continue;
+                    }
+                    let mut taken: Vec<FieldCard> = zones.iter().filter_map(|&z| self.players[p].monsters[z].take()).collect();
+                    taken.shuffle(&mut self.rng);
+                    for (&z, f) in zones.iter().zip(taken) {
+                        self.players[p].monsters[z] = Some(f);
+                    }
+                }
             }
             // To this player's hand till the end of the turn (Graverobber).
             Op::Borrow => {
@@ -2215,6 +2279,8 @@ impl Duel {
                 let (k, all): (DeclareKind, Vec<String>) = match kind {
                     declare::RACE => (DeclareKind::Race, crate::effects::RACES.iter().map(|s| s.to_string()).collect()),
                     declare::ATTRIBUTE => (DeclareKind::Attribute, crate::effects::ATTRIBUTES.iter().map(|s| s.to_string()).collect()),
+                    // Any name: `Action::DeclareName` keeps it on this card.
+                    declare::CARD_NAME => (DeclareKind::Name, Vec::new()),
                     _ => {
                         let labels = match &i.args[1] {
                             crate::script::load::Arg::Str(q) => q.split('|').map(str::to_string).collect(),

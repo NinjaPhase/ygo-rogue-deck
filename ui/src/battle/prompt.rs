@@ -224,14 +224,17 @@ impl Battle {
         }
         // A script's `declare(...)`: a Type or an Attribute (icons), or one
         // of its options (DNA Surgery, 7 Completed).
+        // (A card name is declared in the card search instead.)
         if let PromptKind::Declare { card } = self.duel.prompt().kind
             && let Some((kind, labels)) = self.duel.declare_options()
+            && kind != DeclareKind::Name
         {
             let title = match kind {
                 DeclareKind::Race => "Declare 1 Type",
                 DeclareKind::Attribute => "Declare 1 Attribute",
                 DeclareKind::Option => "Choose 1",
                 DeclareKind::Zone => "Choose 1 Main Monster Zone",
+                DeclareKind::Name => "Declare 1 card name",
             };
             let options = labels
                 .iter()
@@ -477,7 +480,7 @@ fn declare_label(kind: DeclareKind, l: &str) -> String {
                 c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
             })
             .collect(),
-        DeclareKind::Option | DeclareKind::Zone => l.to_string(),
+        DeclareKind::Option | DeclareKind::Zone | DeclareKind::Name => l.to_string(),
     }
 }
 

@@ -145,6 +145,8 @@ pub enum DeclareKind {
     Option,
     /// A Main Monster Zone (Ground Collapse): "Your Monster Zone 3".
     Zone,
+    /// Any card name (Prohibition): `Action::DeclareName`.
+    Name,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

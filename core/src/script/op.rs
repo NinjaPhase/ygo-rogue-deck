@@ -188,7 +188,9 @@ ops! {
     /// had twice (Weather Report).
     SecondBattlePhase = 0x97, "second_battle_phase", [];
     /// → how many Main Monster Zones are empty and usable, both sides.
-    FreeZones = 0x98, "free_zones", [];
+    /// [Smart 1: players popped] → empty usable Main Monster Zones, on
+    /// both sides or those players' (Magical Hats: `free_zones($user)`).
+    FreeZones = 0x98, "free_zones", [Smart];
     /// The player picks n empty Main Monster Zones (either side): unusable
     /// while this card is face-up (Ground Collapse).
     LockZones = 0x99, "lock_zones", [Smart];
@@ -204,6 +206,12 @@ ops! {
     /// the turn, still the owner's; using one deals them 2000 damage
     /// (Graverobber).
     Borrow = 0x9D, "borrow", [];
+    /// Spells/Traps → Special Summoned to the player's field as Normal
+    /// Monsters (ATK 0/DEF 0) in face-down Defense Position, kept only
+    /// during this Battle Phase (Magical Hats).
+    SummonAsMonsters = 0x9E, "summon_as_monsters", [];
+    /// Face-down monsters → shuffled among their zones (Magical Hats).
+    ShuffleZones = 0x9F, "shuffle_zones", [];
     LoadTarget = 0x2A, "load_target", [Smart];
     LoadOut = 0x2B, "load_out", [Smart];
     StoreOut = 0x2C, "store_out", [Smart];
@@ -433,7 +441,9 @@ ops! {
     /// of the Throne).
     SwitchControl = 0x84, "switch_control", [];
     /// → 1 in the Battle Phase (`battle_phase()`).
-    InBattlePhase = 0x85, "battle_phase", [];
+    /// [Smart 1: players popped] → in the Battle Phase (those players'
+    /// own: Magical Hats' `battle_phase($opp)`).
+    InBattlePhase = 0x85, "battle_phase", [Smart];
     /// Cards (monsters on the field or in a GY), a monster, ATK, DEF: each
     /// card goes to the user's Spell & Trap Zone as an Equip Card on the
     /// monster, giving it that much (`equip_monster(cards, this, 200, 0)`:
@@ -459,6 +469,8 @@ pub mod declare {
     pub const RACE: u16 = 1;
     pub const ATTRIBUTE: u16 = 2;
     pub const OPTION: u16 = 3;
+    /// Any card name (Prohibition): this card keeps it.
+    pub const CARD_NAME: u16 = 4;
     /// OR'd in: the player declares 2, and the opponent picks 1 of them
     /// (Earthshaker: `declare(attribute, pick = 2, by = $opp)`).
     pub const PAIR_BY_OPP: u16 = 0x10;

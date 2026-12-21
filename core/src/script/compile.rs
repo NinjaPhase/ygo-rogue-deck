@@ -1572,10 +1572,31 @@ impl Cx<'_> {
                 self.op(if name == "discarded" { Op::Discarded } else { Op::ResetDiscarded });
                 Ok(if name == "discarded" { Ty::Int } else { Ty::Unit })
             }
-            "second_battle_phase" | "free_zones" => {
+            "second_battle_phase" => {
                 self.arity(e, name, args, &[0], "nothing")?;
-                self.op(if name == "free_zones" { Op::FreeZones } else { Op::SecondBattlePhase });
-                Ok(if name == "free_zones" { Ty::Int } else { Ty::Unit })
+                self.op(Op::SecondBattlePhase);
+                Ok(Ty::Unit)
+            }
+            "free_zones" => {
+                self.arity(e, name, args, &[0, 1], "nothing (both sides) or players: free_zones($user)")?;
+                if let Some(p) = args.first() {
+                    self.want(p, pred, &[Ty::Players])?;
+                }
+                self.op(Op::FreeZones);
+                put_smart(&mut self.out, args.len() as u16);
+                Ok(Ty::Int)
+            }
+            // Magical Hats.
+            "summon_as_monsters" | "shuffle_zones" => {
+                let max = if name == "shuffle_zones" { 1 } else { 2 };
+                self.arity(e, name, args, &[1, max], "the cards (and an out slot for the monsters: summon_as_monsters($out.2, 3))")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(if name == "shuffle_zones" { Op::ShuffleZones } else { Op::SummonAsMonsters });
+                if let Some(s) = args.get(1) {
+                    let n = self.slot(s)?;
+                    self.store_out(n);
+                }
+                Ok(if name == "shuffle_zones" { Ty::Unit } else { Ty::Cards })
             }
             // Ground Collapse.
             "lock_zones" => {
@@ -1692,6 +1713,7 @@ impl Cx<'_> {
                 let (kind, options) = match args.as_slice() {
                     [Expr { kind: ExprKind::Ident(w), .. }] if w == "race" => (op::declare::RACE, String::new()),
                     [Expr { kind: ExprKind::Ident(w), .. }] if w == "attribute" => (op::declare::ATTRIBUTE, String::new()),
+                    [Expr { kind: ExprKind::Ident(w), .. }] if w == "card_name" => (op::declare::CARD_NAME, String::new()),
                     opts if opts.len() >= 2 && opts.iter().all(|o| matches!(o.kind, ExprKind::Str(_))) => {
                         let labels: Vec<&str> = opts
                             .iter()
@@ -1702,9 +1724,9 @@ impl Cx<'_> {
                             .collect();
                         (op::declare::OPTION, labels.join("|"))
                     }
-                    _ => return self.err(&e.pos, "`declare` takes `race`, `attribute`, or 2 or more options: declare(race), declare(\"ATK\", \"DEF\")"),
+                    _ => return self.err(&e.pos, "`declare` takes `race`, `attribute`, `card_name`, or 2 or more options: declare(race), declare(\"ATK\", \"DEF\")"),
                 };
-                if pair && (!by_opp || kind == op::declare::OPTION) {
+                if pair && (!by_opp || kind == op::declare::OPTION || kind == op::declare::CARD_NAME) {
                     return self.err(&e.pos, "`pick = 2` goes with `by = $opp`, declaring a Type or Attribute");
                 }
                 self.op(Op::Declare);
@@ -1726,8 +1748,12 @@ impl Cx<'_> {
                 Ok(Ty::Unit)
             }
             "battle_phase" => {
-                self.arity(e, name, args, &[0], "nothing: battle_phase() holds in the Battle Phase")?;
+                self.arity(e, name, args, &[0, 1], "nothing: battle_phase() holds in the Battle Phase; battle_phase($opp) in theirs")?;
+                if let Some(p) = args.first() {
+                    self.want(p, pred, &[Ty::Players])?;
+                }
                 self.op(Op::InBattlePhase);
+                put_smart(&mut self.out, args.len() as u16);
                 Ok(Ty::Bool)
             }
             // `special_summon(filter, count, zones)` (D14): pick from the
@@ -2031,7 +2057,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, top_of_deck, targets_of, other_targets, retarget, attack_target, redirect_attack, equipped_to, move_equip, excavate, second_battle_phase, free_zones, lock_zones, discarded, reset_discarded, borrow, if, win, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, top_of_deck, targets_of, other_targets, retarget, attack_target, redirect_attack, equipped_to, move_equip, excavate, second_battle_phase, free_zones, lock_zones, discarded, reset_discarded, borrow, summon_as_monsters, shuffle_zones, if, win, when, during)"
                 ),
             ),
         }

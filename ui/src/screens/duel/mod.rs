@@ -60,8 +60,8 @@ impl AppView {
         let result = self.result_layer(b, window, cx);
         let phases = phases::phase_overlay(b, w, h, &self.paths.glyphs, cx);
         let surrender = menus::surrender_modal(b, cx);
-        let seed_search = match (&b.seed_search, &self.db) {
-            (Some(s), Some(db)) => Some(seed_search::seed_search_modal(s, db, &self.paths, cx)),
+        let seed_search = match (b.card_search(), &self.db) {
+            (Some(s), Some(db)) => Some(seed_search::seed_search_modal(&s, db, &self.paths, cx)),
             _ => None,
         };
         let pick_modal = prompt::pick_modal(&ask, cx).or_else(|| prompt::optional_modal(&ask, cx));

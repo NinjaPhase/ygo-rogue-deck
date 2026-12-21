@@ -148,6 +148,34 @@ impl Duel {
                 }
                 self.resolve_chain(ev);
             }
+            // Prohibition: this card keeps the name; the cards with it on
+            // the field now can still be used.
+            Action::DeclareName { card: named } => {
+                if let Some((player, card, _, _, _)) = self.declaring.take() {
+                    let label = self.card(named).map(|c| c.name.clone()).unwrap_or_default();
+                    ev.push(Event::Declared { player, card, label });
+                    let key = self.name_key(named);
+                    for p in 0..2 {
+                        for r in self.field_refs(p) {
+                            if let Some(id) = self.card_at(r)
+                                && self.name_key(id) == key
+                                && let Some(f) = self.field_card_mut(r)
+                            {
+                                f.unprohibited = true;
+                            }
+                        }
+                    }
+                    if let Some((_, ctx)) = self.vm_suspended.as_mut() {
+                        ctx.declared.push(0);
+                        if let Some(t) = ctx.this {
+                            if let Some(f) = self.field_card_mut(t) {
+                                f.named = Some(named);
+                            }
+                        }
+                    }
+                }
+                self.resolve_chain(ev);
+            }
             Action::Answer { yes } => {
                 if self.asking.take().is_some()
                     && let Some((_, ctx)) = self.vm_suspended.as_mut()

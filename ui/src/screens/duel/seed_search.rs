@@ -1,6 +1,7 @@
-//! Seeds only: search every card by name and add one to a player's hand
-//! (a Deck's "Add a Card…"). Typed letters go into the search; a click
-//! adds the card.
+//! Search every card by name: in a seed, to add one to a player's hand
+//! (a Deck's "Add a Card…"); in any duel, to declare a card name
+//! (Prohibition). Typed letters go into the search; a click adds or
+//! declares the card.
 
 use duel_core::{CardDb, CardId};
 use gpui_kit::*;
@@ -82,13 +83,14 @@ pub(super) fn seed_search_modal(s: &SeedSearch, db: &CardDb, paths: &Paths, cx: 
                     r.preload([id]);
                 }
                 if let Screen::Battle(b) = &mut this.screen {
-                    b.seed_add(id);
+                    b.card_search_pick(id);
                 }
             });
             nav::tile(Target::new(("seed-card", i)).layer(3).primary_if(i == 0).focus_on_hover(), tile, cx, Some(on))
         })
         .collect();
     let whose = if s.player == HUMAN { "your hand" } else { "your opponent's hand" };
+    let title = if s.declare { "Declare 1 card name".to_string() } else { format!("Add a card to {whose}") };
     let line = h_flex()
         .h(px(36.0))
         .px_3()
@@ -103,13 +105,13 @@ pub(super) fn seed_search_modal(s: &SeedSearch, db: &CardDb, paths: &Paths, cx: 
         } else {
             div().text_sm().text_color(theme::muted()).child("Type a card's name, or pick a set")
         })
-        .when(typed, |d| d.child(div().flex_1()).child(div().text_xs().text_color(theme::muted()).child("Backspace \u{b7} Esc closes")));
+        .when(typed, |d| d.child(div().flex_1()).child(div().text_xs().text_color(theme::muted()).child(if s.declare { "Backspace" } else { "Backspace \u{b7} Esc closes" })));
     let grid_w = COLS as f32 * (CARD_W + GAP);
     let body = v_flex()
         .size_full()
         .p(px(20.0))
         .gap(px(12.0))
-        .child(cy::title(format!("Add a card to {whose}"), 20.0))
+        .child(cy::title(title, 20.0))
         .child(line)
         .child(
             div()
@@ -151,7 +153,7 @@ pub(super) fn seed_search_modal(s: &SeedSearch, db: &CardDb, paths: &Paths, cx: 
             let code = set.code.clone();
             let on: Action = Box::new(move |this: &mut AppView, _: &mut Window, _: &mut Context<AppView>| {
                 if let Screen::Battle(b) = &mut this.screen
-                    && let Some(s) = b.seed_search.as_mut()
+                    && let Some(s) = b.card_search_mut()
                 {
                     s.set = Some(code.clone());
                     s.query.clear();
@@ -178,8 +180,11 @@ pub(super) fn seed_search_modal(s: &SeedSearch, db: &CardDb, paths: &Paths, cx: 
                 .child(v_flex().children(rows)),
         );
     let panels = vec![(SETS_W, 560.0, sets.into_any_element()), (grid_w + 48.0, 560.0, body.into_any_element())];
+    // A declaration can't be put off: closing does nothing then.
     crate::widgets::modal::modal_panels("seed-search", panels, 18.0, cx, |this, _, _| {
-        if let Screen::Battle(b) = &mut this.screen {
+        if let Screen::Battle(b) = &mut this.screen
+            && !b.declaring_name()
+        {
             b.seed_search = None;
             b.version += 1;
         }
@@ -190,11 +195,13 @@ pub(super) fn seed_search_modal(s: &SeedSearch, db: &CardDb, paths: &Paths, cx: 
 /// Backspace takes one off, Escape closes it. Returns whether it was used.
 pub(crate) fn type_key(this: &mut AppView, key: &str) -> bool {
     let Screen::Battle(b) = &mut this.screen else { return false };
-    let Some(s) = b.seed_search.as_mut() else { return false };
+    let declaring = b.declaring_name();
+    let Some(s) = b.card_search_mut() else { return false };
     match key {
         "backspace" => {
             s.query.pop();
         }
+        "escape" if declaring => {}
         "escape" => b.seed_search = None,
         "space" => s.query.push(' '),
         k if k.chars().count() == 1 && k.chars().all(|c| !c.is_control()) => s.query.push_str(k),

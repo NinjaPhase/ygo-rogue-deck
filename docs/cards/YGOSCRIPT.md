@@ -508,6 +508,18 @@ Series 2, wave 11:
   Zones, either side, unusable while this card is face-up (Ground
   Collapse).
 
+Series 2, wave 13:
+
+- `declare(card_name)`: any card's name (`Action::DeclareName`), kept on
+  this card; while it is face-up, cards with that name can't be used
+  unless they were on the field then (Prohibition).
+- `battle_phase($opp)`: in that player's Battle Phase.
+- `free_zones($user)`: that player's empty usable Main Monster Zones.
+- `summon_as_monsters(cards, slot)`: Spells/Traps Special Summoned as
+  0/0 Normal Monsters, face-down, no effects, gone at the end of the
+  Battle Phase; `shuffle_zones(cards)`: face-down monsters swap zones at
+  random (Magical Hats).
+
 Series 2, wave 12:
 
 - `to_deck(cards, to = $opp)`: into the opponent's Deck, still the
@@ -525,7 +537,7 @@ Series 2, wave 12:
   end of the turn; activating one deals them 2000 (Graverobber).
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D197) and `COMPILE.md` there (the bytecode).
+(D1–D200) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -613,7 +625,9 @@ Wave 9: `targets_of`, `other_targets`, `retarget`, `attack_target()`,
 `excavate(player, n)`, `second_battle_phase()`, `free_zones()`,
 `lock_zones(n)`. Wave 12: `to_deck(..., to = $opp)`, `drawn(this)`,
 `race_becomes(<Type>)`, `discarded_from_hand`, `discarded()`,
-`reset_discarded()`, `borrow(cards)`.
+`reset_discarded()`, `borrow(cards)`. Wave 13: `declare(card_name)`,
+`battle_phase($opp)`, `free_zones($user)`, `summon_as_monsters`,
+`shuffle_zones`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

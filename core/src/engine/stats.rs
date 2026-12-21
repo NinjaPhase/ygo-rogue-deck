@@ -279,7 +279,8 @@ impl Duel {
     /// loop).
     fn negated_by(&self, r: CardRef, negators: &[(CardRef, u16)], depth: u8) -> bool {
         let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { return false };
-        if f.negated_turn == Some(self.turn) {
+        // A Spell/Trap as a monster (Magical Hats): no effects.
+        if f.negated_turn == Some(self.turn) || f.hat {
             return true;
         }
         depth > 0 && negators.iter().any(|&(at, pred)| at != r && self.script_pred_on(at, pred, r) && !self.negated_by(at, negators, depth - 1))

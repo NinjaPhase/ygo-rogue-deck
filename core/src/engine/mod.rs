@@ -516,6 +516,12 @@ impl Duel {
 
     /// What "a card with that name" compares: the card's name (a card
     /// with several ids, alternate art, is one).
+    /// Every zone on `p`'s field: Main Monster, Spell & Trap and Field
+    /// Zones (empty ones too).
+    pub(super) fn field_refs(&self, p: PlayerId) -> Vec<CardRef> {
+        (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))).chain([CardRef::field_zone(p)]).collect()
+    }
+
     pub(super) fn name_key(&self, id: CardId) -> String {
         self.card(id).map_or_else(|| id.to_string(), |c| c.name.clone())
     }
@@ -644,6 +650,24 @@ impl Duel {
     /// face-up monsters have (The Regulation of Tribe); else the first.
     pub fn ai_declare(&self) -> Action {
         let Some((p, _, kind, options, values)) = &self.declaring else { return Action::Declare { index: 0 } };
+        // Prohibition: the name the opponent has shown most (their GY,
+        // banished and face-up cards), else their most common one.
+        if *kind == DeclareKind::Name {
+            let o = opponent(*p);
+            let mut seen: Vec<CardId> = self.players[o].graveyard.iter().chain(&self.players[o].banished).copied().collect();
+            for r in self.field_refs(o) {
+                if self.field_card(r).is_some_and(|f| f.position.is_face_up()) {
+                    seen.extend(self.card_at(r));
+                }
+            }
+            let names = self.declarable_names();
+            let best = seen
+                .iter()
+                .filter(|&&id| !self.prohibited_name(id))
+                .max_by_key(|&&id| seen.iter().filter(|&&s| self.name_key(s) == self.name_key(id)).count())
+                .and_then(|&id| names.iter().copied().find(|&n| self.name_key(n) == self.name_key(id)));
+            return Action::DeclareName { card: best.or(names.first().copied()).unwrap_or(0) };
+        }
         if *kind == DeclareKind::Option {
             return Action::Declare { index: 0 };
         }

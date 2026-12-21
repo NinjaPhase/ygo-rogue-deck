@@ -459,3 +459,29 @@ card graverobber {
         resolve: [ borrow(select(spell, 1, $opp.graveyard, select = true)) ];
     }
 }
+
+card prohibition {
+    effect {
+        label: "Activate by declaring 1 card name. Cards with that name, and their effects, cannot be used. Cards already on the field are not affected (including face-down cards).";
+        resolve: [ declare(card_name) ];
+    }
+}
+
+card magical_hats {
+    effect {
+        label: "During your opponent's Battle Phase: Choose 2 Spell/Trap Cards from your Deck and 1 monster in your Main Monster Zone. Special Summon them as Normal Monsters (ATK 0/DEF 0) in face-down Defense Position, Set the chosen monster if it is face-up, and shuffle them on the field. The 2 cards chosen from your Deck are destroyed at the end of the Battle Phase, and cannot remain on the field except during this Battle Phase.";
+        condition: [
+            battle_phase($opp),
+            count(spell | trap, $user.deck) >= 2,
+            count(monster, $user.monster_zone) > 0,
+            free_zones($user) >= 2
+        ];
+        resolve: [
+            select(monster, 1, $user.monster_zone, 1, select = true),
+            select(spell | trap, 2, $user.deck, 2, select = true),
+            change_position($out.1, position = set),
+            summon_as_monsters($out.2, 3),
+            shuffle_zones($out.1 | $out.3)
+        ];
+    }
+}

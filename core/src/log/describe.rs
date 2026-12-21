@@ -83,6 +83,7 @@ pub fn describe_action(duel: &Duel, a: &Action) -> String {
         Action::ChoosePlayer { opponent } => (if *opponent { "choose the opponent" } else { "choose themself" }).to_string(),
         Action::CallCoin { heads } => format!("call {}", if *heads { "Heads" } else { "Tails" }),
         Action::Declare { index } => format!("declare option {index}"),
+        Action::DeclareName { card } => format!("declare {}", duel.card(*card).map_or("?", |c| c.name.as_str())),
         Action::Answer { yes } => (if *yes { "answer yes" } else { "answer no" }).to_string(),
         Action::ChoosePosition { defense } => format!("summon in {} Position", if *defense { "Defense" } else { "Attack" }),
         Action::Pick { card } => format!("pick {}", describe_ref(duel, *card)),

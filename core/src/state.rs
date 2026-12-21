@@ -122,6 +122,19 @@ pub struct FieldCard {
     /// Collapse): (player, zone).
     #[serde(default)]
     pub locks: Vec<(PlayerId, usize)>,
+    /// The card name it declared (Prohibition): while it is face-up, cards
+    /// with that name can't be used.
+    #[serde(default)]
+    pub named: Option<CardId>,
+    /// On the field when its name was declared (Prohibition): it can still
+    /// be used.
+    #[serde(default)]
+    pub unprohibited: bool,
+    /// A Spell or Trap Card Special Summoned as a Normal Monster (ATK 0/DEF
+    /// 0) by Magical Hats: its own effects don't apply, and it is destroyed
+    /// at the end of the Battle Phase.
+    #[serde(default)]
+    pub hat: bool,
     /// What a scripted equip gives its monster: ATK, DEF.
     pub script_equip: [i32; 2],
     /// It was Special Summoned (not Normal or Flip Summoned, nor Set).
@@ -226,6 +239,9 @@ impl FieldCard {
             declared: None,
             halved_by: Vec::new(),
             locks: Vec::new(),
+            named: None,
+            unprohibited: false,
+            hat: false,
             script_equip: [0, 0],
             special: false,
             script_original: None,

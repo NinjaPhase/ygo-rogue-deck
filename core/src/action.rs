@@ -59,4 +59,7 @@ pub enum Action {
     /// Answer a script's `declare(...)`: the option at `index`
     /// (`Duel::declare_options`).
     Declare { index: u8 },
+    /// Answer a `declare(card_name)` (Prohibition): any card's name, by
+    /// one card that has it (`Duel::declarable_names`).
+    DeclareName { card: crate::CardId },
 }

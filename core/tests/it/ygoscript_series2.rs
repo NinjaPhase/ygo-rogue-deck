@@ -193,6 +193,9 @@ const SWORDS_OF_REVEALING_LIGHT_11: CardId = 72302403;
 const FORCED_REQUISITION: CardId = 74923978;
 const GRAVEROBBER: CardId = 61705417;
 const TRIBUTE_TO_THE_DOOMED_12: CardId = 79759861;
+// Wave 13.
+const PROHIBITION: CardId = 43711255;
+const MAGICAL_HATS: CardId = 81210420;
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -2564,4 +2567,50 @@ fn graverobbers_card_goes_back_at_the_end_of_the_turn() {
     assert!(!d.players[0].hand.contains(&DARK_HOLE));
     assert!(d.players[1].graveyard.contains(&DARK_HOLE));
     assert_eq!(d.players[0].lp, 8000);
+}
+
+// Wave 13.
+
+#[test]
+fn prohibition_stops_the_declared_name_but_not_whats_on_the_field() {
+    let mut d = duel(&[PROHIBITION, BATTLE_OX_8, DARK_HOLE]);
+    place(&mut d, 0, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    activate(&mut d, PROHIBITION, vec![]);
+    pass_windows(&mut d);
+    assert!(d.declare_options().is_some_and(|(k, _)| k == duel_core::engine::DeclareKind::Name));
+    assert!(d.legal_actions().contains(&Action::DeclareName { card: BATTLE_OX_8 }));
+    d.apply(Action::DeclareName { card: BATTLE_OX_8 }).unwrap();
+    pass_windows(&mut d);
+    let ox = hand_ref(&d, 0, BATTLE_OX_8);
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { hand_idx, .. } | Action::SetMonster { hand_idx, .. } if *hand_idx == ox.idx)));
+    // Dark Hole wasn't declared.
+    let hole = hand_ref(&d, 0, DARK_HOLE);
+    assert!(d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == hole)));
+    // The one on the field still attacks.
+    to_phase(&mut d, Phase::Battle);
+    assert!(d.legal_actions().iter().any(|a| matches!(a, Action::Attack { attacker: 0, .. })));
+}
+
+#[test]
+fn magical_hats_hides_a_monster_among_two_spells_till_the_battle_phase_ends() {
+    let mut d = battle_with(&[(0, BATTLE_OX_8)], &[(0, SILVER_FANG)], &[MAGICAL_HATS]);
+    d.players[1].deck.extend([DARK_HOLE, DARK_HOLE]);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    while d.prompt().player != 1 && matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    activate_at(&mut d, CardRef::spell_trap(1, 0));
+    while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    while matches!(d.prompt().kind, PromptKind::Pick { .. }) {
+        let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();
+        d.apply(pick).unwrap();
+    }
+    let hats = d.players[1].monsters.iter().flatten().filter(|m| m.hat).count();
+    assert_eq!(hats, 2);
+    assert_eq!(d.players[1].monsters.iter().flatten().filter(|m| m.position == Position::FaceDownDefense).count(), 3);
+    to_phase(&mut d, Phase::Main2);
+    assert_eq!(d.players[1].monsters.iter().flatten().filter(|m| m.hat).count(), 0);
+    assert_eq!(d.players[1].graveyard.iter().filter(|&&c| c == DARK_HOLE).count(), 2);
 }

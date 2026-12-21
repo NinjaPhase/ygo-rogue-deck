@@ -88,6 +88,9 @@ pub struct SeedSearch {
     /// The set picked in the list beside it (its code): its cards show
     /// while nothing is typed.
     pub set: Option<String>,
+    /// Not a seed's tool: the player declares a card name (Prohibition),
+    /// and a click declares it.
+    pub declare: bool,
 }
 
 pub struct Battle {
@@ -724,6 +727,37 @@ impl Battle {
                 self.duel.players[p].hand_shown = !self.duel.players[p].hand_shown;
                 self.version += 1;
             }
+        }
+    }
+
+    /// The player is to declare a card name (Prohibition): the card search
+    /// in declare mode (open till they do).
+    pub fn declaring_name(&self) -> bool {
+        self.duel.prompt().player == HUMAN
+            && matches!(self.duel.prompt().kind, PromptKind::Declare { .. })
+            && self.duel.declare_options().is_some_and(|(k, _)| k == duel_core::engine::DeclareKind::Name)
+    }
+
+    /// The card search open now: a seed's, or the card name to declare.
+    pub fn card_search(&self) -> Option<SeedSearch> {
+        self.seed_search.clone().or_else(|| self.declaring_name().then(|| SeedSearch { player: HUMAN, declare: true, ..Default::default() }))
+    }
+
+    /// [`Self::card_search`], to type in or pick a set.
+    pub fn card_search_mut(&mut self) -> Option<&mut SeedSearch> {
+        if self.seed_search.is_none() && self.declaring_name() {
+            self.seed_search = Some(SeedSearch { player: HUMAN, declare: true, ..Default::default() });
+        }
+        self.seed_search.as_mut()
+    }
+
+    /// A card clicked in the card search: declared, or added to a hand.
+    pub fn card_search_pick(&mut self, card: CardId) {
+        if self.card_search().is_some_and(|s| s.declare) {
+            self.seed_search = None;
+            self.apply(Action::DeclareName { card });
+        } else {
+            self.seed_add(card);
         }
     }
 

@@ -39,6 +39,15 @@ impl Duel {
         // The Battle Phase ends (Vampire Baby, Goblin Attack Force).
         if self.phase == Phase::Battle && phase != Phase::Battle {
             self.phase_triggers(tp, Trigger::BattleEnd);
+            // Magical Hats' Spells and Traps go.
+            for p in 0..2 {
+                for z in 0..MONSTER_ZONES {
+                    let r = CardRef::monster(p, z);
+                    if self.field_card(r).is_some_and(|f| f.hat) {
+                        self.destroy(r, false, ev);
+                    }
+                }
+            }
         }
         self.phase = phase;
         self.phase_acted = false;

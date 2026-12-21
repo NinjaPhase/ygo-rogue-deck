@@ -1,9 +1,8 @@
 # Series 2 port
 
 The four OCG Series 2 sets are scripted together, in waves. Each wave
-takes the cards the language can say with a few general additions. A card
-not listed under "Scripted" plays without its effect (`unimplemented` in
-`cards.db`) until its wave comes.
+took the cards the language could say with a few general additions. All
+160 effect cards are scripted now (13 waves).
 
 | Set | Code | Released | Script |
 |---|---|---|---|
@@ -24,7 +23,8 @@ Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 5's), `seeds/series2_wave6.json` (wave 6's), `seeds/series2_wave7.json` (wave
 7's), `seeds/series2_wave8.json` (wave 8's), `seeds/series2_wave9.json` (wave
 9's), `seeds/series2_wave10.json` (the Toons), `seeds/series2_wave11.json`
-(wave 11's), `seeds/series2_wave12.json` (wave 12's) and `seeds/series2_duel.json`
+(wave 11's), `seeds/series2_wave12.json` (wave 12's),
+`seeds/series2_wave13.json` (Magical Hats and Prohibition) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -190,9 +190,27 @@ is used from its controller's hand that turn: activating it deals them
 2000, and it goes back to its owner's GY then, or at the end of the turn
 if it wasn't used.
 
-## Still to do, by what they need
+## Scripted (wave 13): the last two
 
-- **A card is declared:** Prohibition (declaring any card name: a name
-  picker).
-- **Face-down shuffles:** Magical Hats (Spells/Traps as face-down
-  monsters, shuffled).
+- **Curse of Anubis (+2, 42 of 42):** Prohibition, Magical Hats.
+
+Prohibition's name is declared in the card search (the seeds' "Add a
+Card" search, in declare mode: type to filter, click to declare; it
+can't be closed). Cards with that name can't be summoned, Set, activated,
+attack or change position, and their effects don't trigger; the ones on
+the field when it was declared (face-down too) can. Magical Hats is
+activated in the opponent's Battle Phase: 2 Spells/Traps from the Deck
+become face-down 0/0 Normal Monsters with no effects, the chosen monster
+is Set, the 3 are shuffled among their zones, and the 2 are destroyed
+when the Battle Phase ends.
+
+## Approximations left
+
+- Morphing Jar #2 counts Fusion Monsters returned to the Extra Deck.
+- Ground Collapse's zones are picked from buttons, not on the board.
+- Tailor of the Fickle ignores the moved Equip's own limits.
+- Shift doesn't check whether the new target can be attacked.
+- Prohibition doesn't stop the name being used as a Tribute or
+  material.
+- Magical Hats' shuffle moves the cards, so a link to one of them (Call
+  of the Haunted) points at the zone, not the card.

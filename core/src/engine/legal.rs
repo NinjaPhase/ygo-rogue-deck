@@ -13,6 +13,64 @@ impl Duel {
         if cost > 0 && self.players[p].lp < cost {
             out.retain(|a| !self.costs_hand_lp(p, a));
         }
+        // Prohibition: its name's cards can't be used.
+        if self.prohibitions() {
+            out.retain(|a| !self.uses_prohibited(p, a));
+        }
+        out
+    }
+
+    /// Some face-up Prohibition has declared a name.
+    pub(super) fn prohibitions(&self) -> bool {
+        self.players.iter().any(|pl| pl.spell_traps.iter().flatten().any(|f| f.named.is_some() && f.position.is_face_up()))
+    }
+
+    /// No card with `id`'s name can be used (a face-up Prohibition, its
+    /// effects not negated, declared it).
+    pub(super) fn prohibited_name(&self, id: CardId) -> bool {
+        let key = self.name_key(id);
+        (0..2).any(|p| {
+            (0..SPELL_TRAP_ZONES).any(|z| {
+                let r = CardRef::spell_trap(p, z);
+                self.field_card(r).is_some_and(|f| f.position.is_face_up() && f.named.is_some_and(|n| self.name_key(n) == key)) && !self.negated_at(r)
+            })
+        })
+    }
+
+    /// The card at `r` can't be used: its name is prohibited, and it wasn't
+    /// on the field when it was declared.
+    pub(super) fn prohibited_at(&self, r: CardRef) -> bool {
+        if is_field(r.loc) && self.field_card(r).is_some_and(|f| f.unprohibited) {
+            return false;
+        }
+        self.card_at(r).is_some_and(|id| self.prohibited_name(id))
+    }
+
+    /// `a` (by `p`) uses a prohibited card: summons, Sets, activates it, or
+    /// has it attack or change position.
+    fn uses_prohibited(&self, p: PlayerId, a: &Action) -> bool {
+        match a {
+            Action::NormalSummon { hand_idx, .. } | Action::SetMonster { hand_idx, .. } | Action::SetSpellTrap { hand_idx } => self.prohibited_at(CardRef::hand(p, *hand_idx)),
+            Action::FlipSummon { zone } | Action::ChangePosition { zone } => self.prohibited_at(CardRef::monster(p, *zone)),
+            Action::Attack { attacker, .. } => self.prohibited_at(CardRef::monster(p, *attacker)),
+            Action::Activate { source, .. } => self.prohibited_at(*source),
+            _ => false,
+        }
+    }
+
+    /// Every card name that can be declared, by one card that has it
+    /// (Tokens and sigils aside).
+    pub fn declarable_names(&self) -> Vec<CardId> {
+        let mut seen = std::collections::HashSet::new();
+        let mut out: Vec<CardId> = self
+            .db
+            .ids()
+            .into_iter()
+            .filter(|&id| id < crate::SIGIL_ID_BASE)
+            .filter(|&id| self.card(id).is_some_and(|c| !c.is_token()))
+            .collect();
+        out.sort_unstable();
+        out.retain(|&id| seen.insert(self.name_key(id)));
         out
     }
 
@@ -70,7 +128,10 @@ impl Duel {
         if self.calling_coin.is_some() {
             return vec![Action::CallCoin { heads: true }, Action::CallCoin { heads: false }];
         }
-        if let Some((_, _, _, options, _)) = &self.declaring {
+        if let Some((_, _, kind, options, _)) = &self.declaring {
+            if *kind == DeclareKind::Name {
+                return self.declarable_names().into_iter().map(|card| Action::DeclareName { card }).collect();
+            }
             return (0..options.len()).map(|index| Action::Declare { index: index as u8 }).collect();
         }
         if self.asking.is_some() {
@@ -207,6 +268,10 @@ impl Duel {
         // Its effects are negated (Jinzo's Traps), or it can't be
         // activated (Jinzo).
         if self.negated_at(source) || self.activation_banned(source) {
+            return None;
+        }
+        // A Spell/Trap as a monster (Magical Hats), face-down too.
+        if self.field_card(source).is_some_and(|f| f.hat) {
             return None;
         }
         // Cold Wave: no Spell/Trap Card is activated (their effects on the
