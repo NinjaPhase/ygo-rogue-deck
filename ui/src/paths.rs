@@ -40,6 +40,11 @@ pub fn rogue_dir() -> PathBuf {
     path_from("DUEL_ROGUE", "assets/data/rogue")
 }
 
+/// Story Mode's data: `DUEL_STORY`, or `assets/data/story`.
+pub fn story_dir() -> PathBuf {
+    path_from("DUEL_STORY", "assets/data/story")
+}
+
 /// The AI's rules: `DUEL_AI`, or `assets/data/ai/2004.json`.
 pub fn ai_file() -> PathBuf {
     path_from("DUEL_AI", "assets/data/ai/2004.json")

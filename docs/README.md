@@ -9,6 +9,13 @@
   in YGOScript, compiled to bytecode and run by the engine's VM; a card
   without a script is marked Unimplemented in `cards.db`.
 
+## Story Mode
+
+- [story/STORY.md](story/STORY.md): the EDS Initial Decks, the character
+  select, rewards and the roulette.
+- [story/STORY_CARDS_MISSING.md](story/STORY_CARDS_MISSING.md): the Story
+  decks' cards not in the game yet, or without a script.
+
 ## Rogue Mode
 
 - [rogue/CHARACTERS.md](rogue/CHARACTERS.md): the starting duelists, their

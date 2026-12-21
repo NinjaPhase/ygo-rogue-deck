@@ -49,6 +49,14 @@ imported: the OCG sets' Fusions, Effect Monsters, Spells and Traps wait for
 their effects, and the partial TCG sets (`partial_sets.json`) hold only the
 opponents' cards. A partial set is listed but never sold (`CardSet::on_sale`).
 
+## story/: Story Mode's decks
+
+`import_eds.py` imports The Eternal Duelist Soul's Initial Deck pools and
+the character select's duelists from Yugipedia into `assets/data/story/`,
+and lists their missing cards in `docs/story/STORY_CARDS_MISSING.md`.
+`--cache DIR` keeps the pages; `--offline` reads only them. See
+`docs/story/STORY.md`.
+
 ## rogue/: starting characters and opponents
 
 See `docs/rogue/CHARACTERS.md` and `docs/rogue/OPPONENTS.md`.

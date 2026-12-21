@@ -879,6 +879,10 @@ impl AppView {
             }
             Screen::Battle(b) => {
                 if b.result_text().is_some() && !b.fx.busy() {
+                    // Story: on to the roulette or the character select.
+                    if self.save.as_ref().is_some_and(|s| s.rogue.is_none() && s.story.is_some()) {
+                        return self.after_reward(cx);
+                    }
                     self.go_hub(cx);
                 } else if b.phase_overlay {
                     b.phase_overlay = false;
@@ -888,7 +892,17 @@ impl AppView {
                     b.cancel();
                 }
             }
-            Screen::Update(_) | Screen::Title { .. } | Screen::Hub { .. } | Screen::Rogue(_) | Screen::Versus(_) | Screen::Unlock(_) => {}
+            Screen::StorySelect(_) => {
+                self.go_hub(cx);
+                self.pending_focus = Some(ElementId::from("duel"));
+            }
+            Screen::Update(_)
+            | Screen::Title { .. }
+            | Screen::Hub { .. }
+            | Screen::Rogue(_)
+            | Screen::Versus(_)
+            | Screen::Unlock(_)
+            | Screen::StorySpoils(_) => {}
         }
     }
 }

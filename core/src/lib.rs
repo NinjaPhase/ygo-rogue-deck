@@ -19,6 +19,7 @@ pub mod rogue;
 pub mod scenario;
 pub mod script;
 pub mod save;
+pub mod story;
 pub mod settings_file;
 pub mod state;
 #[cfg(feature = "update")]
@@ -51,6 +52,8 @@ pub enum DuelError {
     DuelOver,
     #[error("rogue data: {0}")]
     RogueData(String),
+    #[error("story data: {0}")]
+    StoryData(String),
     #[error("custom pack {0}")]
     CustomPack(String),
     #[error("save file: {0}")]

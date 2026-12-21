@@ -63,7 +63,7 @@ MANIFEST = "manifest.json"
 FEATURES = ["updater"]
 
 # In the repo, and always shipped.
-DATA = ["assets/data/cards/cards.db", "assets/data/cards/packs", "assets/data/ai", "assets/data/rogue",
+DATA = ["assets/data/cards/cards.db", "assets/data/cards/packs", "assets/data/ai", "assets/data/rogue", "assets/data/story",
         "assets/img/gamepad", "assets/img/icons"]
 # Supplied separately (not in the repo).
 ART = ["assets/img/cards_cropped", "assets/img/card_face", "assets/img/duelists", "assets/img/packs", "assets/img/sigils", "assets/img/ui",

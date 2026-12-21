@@ -62,7 +62,12 @@ impl AppView {
                         save.record_rogue_result(false, &rogue::Scorecard::default(), &rogue::DuelStats::default(), &db, &data, now_seed());
                     }
                 }
+                // A Story duel quit before it was quick-saved isn't counted.
+                if let Some(story) = save.story.as_mut().filter(|_| save.battle.is_none()) {
+                    story.opponent = None;
+                }
                 let resume = save.battle.clone();
+                let spoils = save.rogue.is_none() && save.spoils().is_some();
                 self.save = Some(save);
                 // A duel left mid-way carries on.
                 if let Some(saved) = resume {
@@ -77,11 +82,16 @@ impl AppView {
                         }
                     }
                 }
+                // A won Story duel's roulette, left before it was taken.
+                if spoils {
+                    self.screen = Screen::StorySpoils(crate::screens::rogue::spoils::StorySpoilsState::new());
+                    return cx.notify();
+                }
                 return self.go_hub(cx);
             }
             // A run has no start options.
             Ok(None) if mode == Mode::Rogue => return self.create_save(mode, slot, StartKind::Scratch, cx),
-            Ok(None) => self.screen = Screen::NewSave { mode, slot, start: StartKind::Starter },
+            Ok(None) => self.screen = Screen::NewSave { mode, slot, start: StartKind::Starter, starter: 0 },
             Err(e) => self.screen = Screen::Slots { mode, confirm_delete: None, error: Some(e) },
         }
         cx.notify();
@@ -170,6 +180,9 @@ impl AppView {
     /// still going; a finished run shows them after Finish run), then the
     /// hub.
     pub(crate) fn after_reward(&mut self, cx: &mut Context<Self>) {
+        if self.save.as_ref().is_some_and(|s| s.rogue.is_none() && s.story.is_some()) {
+            return self.after_story_reward(cx);
+        }
         let run_on = self.save.as_ref().and_then(|s| s.rogue.as_ref()).is_some_and(|r| !r.is_over());
         if !run_on || self.pending_unlocks.is_empty() {
             return self.go_hub(cx);

@@ -52,6 +52,12 @@ use telemetry::telemetry_file;
 pub(crate) type BoardBuilder = Box<dyn FnOnce(CardDb, [Vec<duel_core::CardId>; 2], duel_core::DuelConfig) -> Result<duel_core::Duel, String>>;
 use transition::{POP_GAP, WIPE, wipe};
 
+/// Story Mode's data (`paths::story_dir`).
+fn load_story_data() -> Result<Arc<duel_core::story::StoryData>, String> {
+    let dir = paths::story_dir();
+    duel_core::story::StoryData::load(&dir).map(Arc::new).map_err(|e| format!("Story data ({}): {e}", dir.display()))
+}
+
 /// Rogue Mode's data (`paths::rogue_dir`).
 fn load_rogue_data() -> Result<Arc<RogueData>, String> {
     let dir = paths::rogue_dir();
@@ -80,8 +86,13 @@ pub(crate) enum Screen {
         confirm_delete: Option<usize>,
         error: Option<String>,
     },
-    /// Choosing how a new save starts.
-    NewSave { mode: Mode, slot: usize, start: StartKind },
+    /// Choosing how a new save starts (Story: `starter`, the Initial
+    /// Deck highlighted).
+    NewSave { mode: Mode, slot: usize, start: StartKind, starter: usize },
+    /// Story Mode's character select: who to duel.
+    StorySelect(screens::story::SelectState),
+    /// Story Mode's card roulette after a won duel.
+    StorySpoils(screens::rogue::spoils::StorySpoilsState),
     /// The open save's menu.
     Hub { notice: Option<String> },
     Trunk(TrunkState),
@@ -110,6 +121,8 @@ pub struct AppView {
     pub(crate) db: Option<Arc<CardDb>>,
     /// Rogue Mode's sigils and opponents (or why they could not be read).
     pub(crate) rogue_data: Result<Arc<RogueData>, String>,
+    /// Story Mode's Initial Decks and duelists (or why they could not be read).
+    pub(crate) story_data: Result<Arc<duel_core::story::StoryData>, String>,
     /// The image folders.
     pub(crate) paths: Paths,
     /// Steps of the duel on screen last written to the save (quick-save).
@@ -261,6 +274,7 @@ impl AppView {
             save: None,
             db: None,
             rogue_data: load_rogue_data(),
+            story_data: load_story_data(),
             paths: Paths::from_env(),
             saved_steps: None,
             settings: Settings::default(),
@@ -484,7 +498,9 @@ impl Render for AppView {
             | Screen::Settings(_)
             | Screen::Slots { .. }
             | Screen::NewSave { .. }
-            | Screen::Hub { .. } => Bgm::Menu,
+            | Screen::Hub { .. }
+            | Screen::StorySelect(_) => Bgm::Menu,
+            Screen::StorySpoils(_) => Bgm::Deck,
             Screen::Trunk(_) => Bgm::Deck,
             // The run's music plays on until the duel's starts.
             Screen::Versus(v) => {
@@ -555,7 +571,22 @@ impl Render for AppView {
                 let (m, c, e) = (*mode, *confirm_delete, error.clone());
                 self.render_slots(m, c, e.as_ref(), cx)
             }
-            &Screen::NewSave { mode, slot, start } => self.render_new_save(mode, slot, start, cx),
+            &Screen::NewSave { mode: Mode::Story, slot, starter, .. } => self.render_story_new_save(slot, starter, cx),
+            &Screen::NewSave { mode, slot, start, .. } => self.render_new_save(mode, slot, start, cx),
+            Screen::StorySelect(s) => self.render_story_select(s, cx),
+            Screen::StorySpoils(s) => match (&self.save, &self.db) {
+                (Some(save), Some(db)) => screens::rogue::spoils::spoils_screen(
+                    s.roulette.as_deref(),
+                    save,
+                    db,
+                    &self.paths,
+                    self.settings.roulette,
+                    window,
+                    cx,
+                )
+                .children(s.message.clone().map(|m| div().absolute().bottom_4().left_4().text_color(theme::c(theme::RED)).child(m))),
+                _ => div(),
+            },
             Screen::Hub { notice } => {
                 let n = notice.clone();
                 self.render_hub(n.as_ref(), cx)

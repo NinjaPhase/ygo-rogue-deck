@@ -1,0 +1,290 @@
+{
+  "source": "https://yugipedia.com/wiki/Initial_Deck_(EDS)",
+  "decks": [
+    {
+      "id": "black",
+      "name": "Black Deck",
+      "size": 40
+    },
+    {
+      "id": "red",
+      "name": "Red Deck",
+      "size": 40
+    },
+    {
+      "id": "green",
+      "name": "Green Deck",
+      "size": 40
+    }
+  ],
+  "pools": [
+    {
+      "name": "Pool 1",
+      "fixed": true,
+      "picks": {
+        "black": 11,
+        "red": 11,
+        "green": 11
+      },
+      "cards": [
+        {"id": 65169794, "count": 1, "name": "Black Pendant"},
+        {"id": 4031928, "count": 1, "name": "Change of Heart"},
+        {"id": 77414722, "count": 1, "name": "Magic Jammer"},
+        {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+        {"id": 5318639, "count": 2, "name": "Mystical Space Typhoon"},
+        {"id": 55144522, "count": 1, "name": "Pot of Greed"},
+        {"id": 3819470, "count": 1, "name": "Seven Tools of the Bandit"},
+        {"id": 72302403, "count": 1, "name": "Swords of Revealing Light"},
+        {"id": 4206964, "count": 2, "name": "Trap Hole"}
+      ],
+      "pending": []
+    },
+    {
+      "name": "Pool 2",
+      "fixed": false,
+      "picks": {
+        "black": 1,
+        "red": 1,
+        "green": 1
+      },
+      "cards": [
+        {"id": 53129443, "count": 1, "name": "Dark Hole"},
+        {"id": 12580477, "count": 1, "name": "Raigeki"}
+      ],
+      "pending": []
+    },
+    {
+      "name": "Pool 3",
+      "fixed": false,
+      "picks": {
+        "black": 1,
+        "red": 1,
+        "green": 1
+      },
+      "cards": [
+        {"id": 22046459, "count": 1, "name": "Megamorph"},
+        {"id": 70828912, "count": 1, "name": "Premature Burial"},
+        {"id": 45986603, "count": 1, "name": "Snatch Steal"}
+      ],
+      "pending": []
+    },
+    {
+      "name": "Pool 4",
+      "fixed": false,
+      "picks": {
+        "black": 1,
+        "red": 1,
+        "green": 1
+      },
+      "cards": [
+        {"id": 97077563, "count": 1, "name": "Call of the Haunted"},
+        {"id": 44095762, "count": 1, "name": "Mirror Force"}
+      ],
+      "pending": [
+        {"id": 0, "count": 1, "name": "Bell of Destruction"}
+      ]
+    },
+    {
+      "name": "Pool 5",
+      "fixed": true,
+      "picks": {
+        "black": 2,
+        "red": 2,
+        "green": 2
+      },
+      "cards": [
+        {"id": 15025844, "count": 1, "name": "Mystical Elf"},
+        {"id": 70781052, "count": 1, "name": "Summoned Skull"}
+      ],
+      "pending": []
+    },
+    {
+      "name": "Pool 6",
+      "fixed": false,
+      "picks": {
+        "black": 3,
+        "red": 6,
+        "green": 3
+      },
+      "cards": [
+        {"id": 23771716, "count": 1, "name": "7 Colored Fish"},
+        {"id": 48305365, "count": 1, "name": "Axe Raider"},
+        {"id": 10476868, "count": 1, "name": "Barrel Rock"},
+        {"id": 87564352, "count": 1, "name": "Blackland Fire Dragon"},
+        {"id": 91152256, "count": 1, "name": "Celtic Guardian"},
+        {"id": 71407486, "count": 1, "name": "Fireyarou"},
+        {"id": 13429800, "count": 1, "name": "Great White"},
+        {"id": 53829412, "count": 1, "name": "Griffore"},
+        {"id": 67724379, "count": 1, "name": "Koumori Dragon"},
+        {"id": 55444629, "count": 1, "name": "Lesser Dragon"},
+        {"id": 68516705, "count": 1, "name": "Mystic Horseman"},
+        {"id": 87796900, "count": 1, "name": "Winged Dragon, Guardian of the Fortress #1"},
+        {"id": 69750536, "count": 1, "name": "Wow Warrior"}
+      ],
+      "pending": []
+    },
+    {
+      "name": "Pool 7",
+      "fixed": false,
+      "picks": {
+        "black": 3,
+        "red": 3,
+        "green": 6
+      },
+      "cards": [
+        {"id": 5053103, "count": 1, "name": "Battle Ox"},
+        {"id": 84990171, "count": 1, "name": "Bean Soldier"},
+        {"id": 38289717, "count": 1, "name": "Crawling Dragon #2"},
+        {"id": 41392891, "count": 1, "name": "Feral Imp"},
+        {"id": 76812113, "count": 1, "name": "Harpie Lady"},
+        {"id": 76184692, "count": 1, "name": "Hitotsu-Me Giant"},
+        {"id": 69669405, "count": 1, "name": "Horn Imp"},
+        {"id": 29802344, "count": 1, "name": "Snakeyashi"},
+        {"id": 14037717, "count": 1, "name": "Spirit of the Books"},
+        {"id": 49791928, "count": 1, "name": "Tiger Axe"},
+        {"id": 94119974, "count": 1, "name": "Two-Headed King Rex"},
+        {"id": 72842870, "count": 1, "name": "Tyhone"},
+        {"id": 1784619, "count": 1, "name": "Uraby"}
+      ],
+      "pending": []
+    },
+    {
+      "name": "Pool 8",
+      "fixed": false,
+      "picks": {
+        "black": 6,
+        "red": 3,
+        "green": 3
+      },
+      "cards": [
+        {"id": 85639257, "count": 1, "name": "Aqua Madoor"},
+        {"id": 15480588, "count": 1, "name": "Armored Lizard"},
+        {"id": 53606874, "count": 1, "name": "Big Insect"},
+        {"id": 77456781, "count": 1, "name": "Fiend Kraken"},
+        {"id": 15367030, "count": 1, "name": "Gokibore"},
+        {"id": 14851496, "count": 1, "name": "Jellyfish"},
+        {"id": 88979991, "count": 1, "name": "Killer Needle"},
+        {"id": 76512652, "count": 1, "name": "Krokodilus"},
+        {"id": 46864967, "count": 1, "name": "Minomushi Warrior"},
+        {"id": 50930991, "count": 1, "name": "Neo the Magic Swordsman"},
+        {"id": 91939608, "count": 1, "name": "Rogue Doll"},
+        {"id": 44073668, "count": 1, "name": "Takriminos"},
+        {"id": 732302, "count": 1, "name": "Temple of Skulls"}
+      ],
+      "pending": []
+    },
+    {
+      "name": "Pool 9",
+      "fixed": false,
+      "picks": {
+        "black": 9,
+        "red": 9,
+        "green": 9
+      },
+      "cards": [
+        {"id": 75889523, "count": 1, "name": "Archfiend Marmot of Nefariousness"},
+        {"id": 89904598, "count": 1, "name": "Anthrosaurus"},
+        {"id": 53153481, "count": 1, "name": "Armaill"},
+        {"id": 8058240, "count": 1, "name": "Binding Chain"},
+        {"id": 35282433, "count": 1, "name": "Blue-Eyed Silver Zombie"},
+        {"id": 47695416, "count": 1, "name": "Candle of Fate"},
+        {"id": 41218256, "count": 1, "name": "Claw Reacher"},
+        {"id": 22026707, "count": 1, "name": "Curtain of the Dark Ones"},
+        {"id": 9159938, "count": 1, "name": "Dark Gray"},
+        {"id": 43500484, "count": 1, "name": "Darkworld Thorns"},
+        {"id": 24194033, "count": 1, "name": "Dorover"},
+        {"id": 16353197, "count": 1, "name": "Drooling Lizard"},
+        {"id": 6367785, "count": 1, "name": "Eldeen"},
+        {"id": 75376965, "count": 1, "name": "Enchanting Mermaid"},
+        {"id": 64511793, "count": 1, "name": "Eyearmor"},
+        {"id": 52800428, "count": 1, "name": "Fiend's Hand"},
+        {"id": 53581214, "count": 1, "name": "Fire Reaper"},
+        {"id": 53293545, "count": 1, "name": "Firegrass"},
+        {"id": 34536276, "count": 1, "name": "Ganigumo"},
+        {"id": 13039848, "count": 1, "name": "Giant Soldier of Stone"},
+        {"id": 84285623, "count": 1, "name": "Haniwa"},
+        {"id": 20060230, "count": 1, "name": "Hard Armor"},
+        {"id": 46718686, "count": 1, "name": "Hitodenchak"},
+        {"id": 10859908, "count": 1, "name": "Holograh"},
+        {"id": 8783685, "count": 1, "name": "Hourglass of Life"},
+        {"id": 15401633, "count": 1, "name": "Kagemusha of the Blue Flame"},
+        {"id": 56283725, "count": 1, "name": "Kumootoko"},
+        {"id": 85705804, "count": 1, "name": "Kurama"},
+        {"id": 9430387, "count": 1, "name": "LaLa Li-oon"},
+        {"id": 94675535, "count": 1, "name": "Larvas"},
+        {"id": 44519536, "count": 1, "name": "Left Leg of the Forbidden One"},
+        {"id": 56342351, "count": 1, "name": "M-Warrior #1"},
+        {"id": 92731455, "count": 1, "name": "M-Warrior #2"},
+        {"id": 40374923, "count": 1, "name": "Mammoth Graveyard"},
+        {"id": 93553943, "count": 1, "name": "Man Eater"},
+        {"id": 76211194, "count": 1, "name": "Meda Bat"},
+        {"id": 53832650, "count": 1, "name": "Meotoko"},
+        {"id": 90963488, "count": 1, "name": "Nemuriko"},
+        {"id": 33064647, "count": 1, "name": "One-Eyed Shield Dragon"},
+        {"id": 38142739, "count": 1, "name": "Petit Angel"},
+        {"id": 75356564, "count": 1, "name": "Petit Dragon"},
+        {"id": 15507080, "count": 1, "name": "Sectarian of Secrets"},
+        {"id": 90357090, "count": 1, "name": "Silver Fang"},
+        {"id": 54844990, "count": 1, "name": "Skull Stalker"},
+        {"id": 84794011, "count": 1, "name": "Solitude"},
+        {"id": 63432835, "count": 1, "name": "Stone Armadiller"},
+        {"id": 41422426, "count": 1, "name": "Supporter in the Shadows"},
+        {"id": 24348204, "count": 1, "name": "The Bewitching Phantom Thief"},
+        {"id": 8944575, "count": 1, "name": "The Drdek"},
+        {"id": 18710707, "count": 1, "name": "The Furious Sea King"},
+        {"id": 93788854, "count": 1, "name": "The Wandering Doomed"},
+        {"id": 46457856, "count": 1, "name": "Tomozaurus"},
+        {"id": 39175982, "count": 1, "name": "Winged Cleaver"},
+        {"id": 17733394, "count": 1, "name": "Wood Remains"},
+        {"id": 17238333, "count": 1, "name": "Wretched Ghost of the Attic"}
+      ],
+      "pending": [
+        {"id": 0, "count": 1, "name": "Kaminarikozou"},
+        {"id": 0, "count": 1, "name": "Wicked Mirror"}
+      ]
+    },
+    {
+      "name": "Pool 10",
+      "fixed": false,
+      "picks": {
+        "black": 2,
+        "red": 2,
+        "green": 2
+      },
+      "cards": [
+        {"id": 18246479, "count": 1, "name": "Battle Steer"},
+        {"id": 67494157, "count": 1, "name": "Crawling Dragon"},
+        {"id": 28279543, "count": 1, "name": "Curse of Dragon"},
+        {"id": 32344688, "count": 1, "name": "Dark Chimera"},
+        {"id": 14977074, "count": 1, "name": "Garoozis"},
+        {"id": 31122090, "count": 1, "name": "Gyakutenno Megami"},
+        {"id": 52584282, "count": 1, "name": "Hercules Beetle"},
+        {"id": 28546905, "count": 1, "name": "Illusionist Faceless Mage"},
+        {"id": 30113682, "count": 1, "name": "Judge Man"},
+        {"id": 76634149, "count": 1, "name": "Kairyu-Shin"},
+        {"id": 69455834, "count": 1, "name": "King of Yamimakai"},
+        {"id": 13069066, "count": 1, "name": "Sword Arm of Dragon"}
+      ],
+      "pending": []
+    },
+    {
+      "name": "Pool 11",
+      "fixed": false,
+      "picks": {
+        "black": 1,
+        "red": 1,
+        "green": 1
+      },
+      "cards": [
+        {"id": 31560081, "count": 1, "name": "Magician of Faith"},
+        {"id": 54652250, "count": 1, "name": "Man-Eater Bug"},
+        {"id": 33508719, "count": 1, "name": "Morphing Jar"},
+        {"id": 81843628, "count": 1, "name": "Needle Worm"},
+        {"id": 93920745, "count": 1, "name": "Penguin Soldier"},
+        {"id": 26202165, "count": 1, "name": "Sangan"},
+        {"id": 78010363, "count": 1, "name": "Witch of the Black Forest"}
+      ],
+      "pending": []
+    }
+  ]
+}

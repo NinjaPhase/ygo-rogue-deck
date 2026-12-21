@@ -12,6 +12,10 @@
 //!   angle and shrunk by its depth (no renderer);
 //! - **Slot**: a slot machine's reel, cards running down.
 //!
+//! Story Mode shows the same roulette after a won duel, on its own screen
+//! (`Screen::StorySpoils`): the spoils are the save's either way
+//! (`SaveData::spoils`).
+//!
 //! Controller: A spins the highlighted reel, X rerolls it, Y spins them
 //! all, Start continues (once every reel has landed).
 
@@ -38,7 +42,33 @@ use crate::theme;
 use crate::widgets::card_detail::CARD_RATIO;
 use crate::widgets::cy::{self, Btn};
 use crate::widgets::nav::{self, PadNav, Target};
-use super::RogueState;
+
+/// The Story roulette's screen: the roulette while up, and a message
+/// (a reroll's error).
+pub(crate) struct StorySpoilsState {
+    pub roulette: Option<Box<Roulette>>,
+    pub message: Option<String>,
+}
+
+impl StorySpoilsState {
+    pub fn new() -> Self {
+        Self { roulette: None, message: None }
+    }
+}
+
+/// The screen's roulette and message, on the Rogue screen or Story's.
+fn slots(screen: &mut Screen) -> Option<(&mut Option<Box<Roulette>>, &mut Option<String>)> {
+    match screen {
+        Screen::Rogue(r) => Some((&mut r.spoils, &mut r.message)),
+        Screen::StorySpoils(s) => Some((&mut s.roulette, &mut s.message)),
+        _ => None,
+    }
+}
+
+/// The roulette on screen, if it is up.
+fn roulette_mut(screen: &mut Screen) -> Option<&mut Roulette> {
+    slots(screen)?.0.as_deref_mut()
+}
 
 /// The window, centred in the screen.
 const WIN_W: f32 = 1080.0;
@@ -572,6 +602,9 @@ pub(crate) fn pending(run: &RogueRun) -> bool {
 
 /// Whether the roulette is on screen (nothing over it).
 pub(crate) fn on_screen(this: &AppView) -> bool {
+    if let Screen::StorySpoils(_) = &this.screen {
+        return this.save.as_ref().is_some_and(|s| s.spoils().is_some());
+    }
     let Screen::Rogue(r) = &this.screen else { return false };
     r.opening.is_none()
         && r.fusion.is_none()
@@ -586,21 +619,21 @@ pub(crate) fn tick(this: &mut AppView, window: &mut Window) {
     let on = on_screen(this);
     let mode = this.settings.roulette;
     let Some(db) = this.db.clone() else { return };
-    let Screen::Rogue(state) = &mut this.screen else { return };
-    let spoils = this.save.as_ref().and_then(|s| s.rogue.as_ref()).and_then(|r| r.spoils.as_ref()).filter(|_| on);
+    let Some((state, _)) = slots(&mut this.screen) else { return };
+    let spoils = this.save.as_ref().and_then(|s| s.spoils()).filter(|_| on);
     let Some(spoils) = spoils else {
-        if let Some(old) = state.spoils.take().and_then(|r| r.frame) {
+        if let Some(old) = state.take().and_then(|r| r.frame) {
             let _ = window.drop_image(old);
         }
         return;
     };
-    if state.spoils.as_ref().is_none_or(|r| r.made_for.len() != spoils.cards.len()) {
-        if let Some(old) = state.spoils.take().and_then(|r| r.frame) {
+    if state.as_ref().is_none_or(|r| r.made_for.len() != spoils.cards.len()) {
+        if let Some(old) = state.take().and_then(|r| r.frame) {
             let _ = window.drop_image(old);
         }
-        state.spoils = Some(Box::new(Roulette::new(spoils, &db)));
+        *state = Some(Box::new(Roulette::new(spoils, &db)));
     }
-    let ro = state.spoils.as_mut().expect("made above");
+    let ro = state.as_mut().expect("made above");
     let cues = ro.advance(Instant::now());
     if mode == RouletteMode::ThreeD {
         let area = crate::screens::pack_open::area(window);
@@ -645,13 +678,13 @@ pub(crate) fn tick(this: &mut AppView, window: &mut Window) {
 // ------------------------------------------------------------------ actions
 
 fn source(this: &AppView) -> Vec<CardId> {
-    this.save.as_ref().and_then(|s| s.rogue.as_ref()?.spoils.as_ref()).map(|s| s.source.clone()).unwrap_or_default()
+    this.save.as_ref().and_then(|s| s.spoils()).map(|s| s.source.clone()).unwrap_or_default()
 }
 
 /// A: spin reel `i`.
 pub(crate) fn spin(this: &mut AppView, i: usize) {
     let (mode, src) = (this.settings.roulette, source(this));
-    if let Screen::Rogue(RogueState { spoils: Some(ro), .. }) = &mut this.screen {
+    if let Some(ro) = roulette_mut(&mut this.screen) {
         ro.spin(i, &src, mode, 0);
     }
 }
@@ -659,7 +692,7 @@ pub(crate) fn spin(this: &mut AppView, i: usize) {
 /// Y: spin every reel not spun yet, one after another.
 pub(crate) fn spin_all(this: &mut AppView) {
     let (mode, src) = (this.settings.roulette, source(this));
-    let Screen::Rogue(RogueState { spoils: Some(ro), .. }) = &mut this.screen else { return };
+    let Some(ro) = roulette_mut(&mut this.screen) else { return };
     let idle: Vec<usize> = (0..ro.reels.len()).filter(|&i| ro.reels[i].state == ReelState::Idle).collect();
     if idle.is_empty() {
         return;
@@ -672,7 +705,7 @@ pub(crate) fn spin_all(this: &mut AppView) {
 
 /// X: reroll landed reel `i`: pay, swap the card in the trunk, spin again.
 pub(crate) fn reroll(this: &mut AppView, i: usize) {
-    let landed = matches!(&this.screen, Screen::Rogue(RogueState { spoils: Some(ro), .. }) if ro.reels.get(i).is_some_and(|r| r.state == ReelState::Done));
+    let landed = roulette_mut(&mut this.screen).is_some_and(|ro| ro.reels.get(i).is_some_and(|r| r.state == ReelState::Done));
     if !landed {
         return;
     }
@@ -683,9 +716,9 @@ pub(crate) fn reroll(this: &mut AppView, i: usize) {
             this.audio.play_with(Sfx::Coin, 1.0, 0.8, 0.0, false);
             let notice = this.write_save();
             let (mode, src) = (this.settings.roulette, source(this));
-            if let Screen::Rogue(state) = &mut this.screen {
-                state.message = notice;
-                if let Some(ro) = &mut state.spoils {
+            if let Some((ro, message)) = slots(&mut this.screen) {
+                *message = notice;
+                if let Some(ro) = ro {
                     ro.reels[i] = Reel::new(card, &db);
                     ro.made_for[i] = card;
                     ro.spin(i, &src, mode, 0);
@@ -693,17 +726,17 @@ pub(crate) fn reroll(this: &mut AppView, i: usize) {
             }
         }
         Err(e) => {
-            if let Screen::Rogue(state) = &mut this.screen {
-                state.message = Some(e.to_string());
+            if let Some((_, message)) = slots(&mut this.screen) {
+                *message = Some(e.to_string());
             }
         }
     }
 }
 
 /// Start: take the spoils (once every reel has landed) and go on to the
-/// round screen.
+/// round screen (Story: back to the character select).
 pub(crate) fn accept(this: &mut AppView) {
-    let done = matches!(&this.screen, Screen::Rogue(RogueState { spoils: Some(ro), .. }) if ro.all_done());
+    let done = roulette_mut(&mut this.screen).is_some_and(|ro| ro.all_done());
     if !done {
         return;
     }
@@ -712,6 +745,10 @@ pub(crate) fn accept(this: &mut AppView) {
     }
     this.audio.play(Sfx::Button);
     let notice = this.write_save();
+    if let Screen::StorySpoils(_) = &this.screen {
+        this.screen = Screen::StorySelect(crate::screens::story::SelectState::new(notice));
+        return;
+    }
     if let Screen::Rogue(state) = &mut this.screen {
         state.message = notice;
     }
@@ -737,10 +774,9 @@ struct View<'a> {
     lay: Lay,
 }
 
-pub(crate) fn spoils_screen(state: &RogueState, save: &SaveData, db: &CardDb, dirs: &Paths, mode: RouletteMode, window: &mut Window, cx: &mut Context<AppView>) -> Div {
-    let Some(run) = &save.rogue else { return div() };
-    let Some(spoils) = &run.spoils else { return div() };
-    let Some(ro) = state.spoils.as_ref().filter(|r| r.reels.len() == spoils.cards.len()) else { return div() };
+pub(crate) fn spoils_screen(roulette: Option<&Roulette>, save: &SaveData, db: &CardDb, dirs: &Paths, mode: RouletteMode, window: &mut Window, cx: &mut Context<AppView>) -> Div {
+    let Some(spoils) = save.spoils() else { return div() };
+    let Some(ro) = roulette.filter(|r| r.reels.len() == spoils.cards.len()) else { return div() };
     let area = crate::screens::pack_open::area(window);
     let (ox, oy) = origin(area);
     let (sx, sy) = ro.shake();
@@ -763,7 +799,7 @@ pub(crate) fn spoils_screen(state: &RogueState, save: &SaveData, db: &CardDb, di
         .h(px(WIN_H))
         .child(cy::plate(cy::CUT + 2.0, cy::Paint::panel()))
         .child(cy::brackets(theme::cy(), 6.0))
-        .child(heading(spoils, run, save));
+        .child(heading(spoils, save.rogue.as_ref(), save));
     for i in 0..n {
         panel = panel.child(reel_window(&v, i));
     }
@@ -786,7 +822,7 @@ pub(crate) fn spoils_screen(state: &RogueState, save: &SaveData, db: &CardDb, di
 }
 
 /// "// Victory · Seto Kaiba", SPOILS, and the LP and wallet chips.
-fn heading(spoils: &Spoils, run: &RogueRun, save: &SaveData) -> Div {
+fn heading(spoils: &Spoils, run: Option<&RogueRun>, save: &SaveData) -> Div {
     let kicker = match (spoils.shadow, spoils.opponent.is_empty()) {
         (true, true) => "Shadow Duel won".to_string(),
         (true, false) => format!("Shadow Duel won \u{b7} {}", spoils.opponent),
@@ -814,7 +850,7 @@ fn heading(spoils: &Spoils, run: &RogueRun, save: &SaveData) -> Div {
         .gap_4()
         .child(v_flex().gap_1().child(cy::kicker(kicker)).child(cy::title("Spoils", 26.0)))
         .child(div().flex_1())
-        .child(chip("LP", "favorite", rgb(theme::LIME).into(), run.lp.to_string()))
+        .children(run.map(|run| chip("LP", "favorite", rgb(theme::LIME).into(), run.lp.to_string())))
         .child(chip("WALLET", "monetization_on", theme::c(theme::GOLD), save.coins.to_string()))
 }
 

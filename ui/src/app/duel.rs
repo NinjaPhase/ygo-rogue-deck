@@ -93,10 +93,17 @@ impl AppView {
                     save.record_rogue_result(won, &score, &stats, &db, &data, now_seed());
                     score
                 }
-                _ => {
-                    let coins = save.record_result(won);
-                    rogue::Scorecard::flat(if won { "Win" } else { "Loss" }, coins)
-                }
+                _ => match (save.story.as_ref().and_then(|s| s.opponent.clone()), self.story_data.as_ref().ok(), self.db.clone()) {
+                    // Story: coins, and a won duel's card roulette (shown after).
+                    (Some(_), Some(story), Some(db)) => {
+                        let coins = save.record_story_result(won, &db, story, now_seed());
+                        rogue::Scorecard::flat(if won { "Win" } else { "Loss" }, coins)
+                    }
+                    _ => {
+                        let coins = save.record_result(won);
+                        rogue::Scorecard::flat(if won { "Win" } else { "Loss" }, coins)
+                    }
+                },
             };
             let min_after = save.deck_min();
             let run_on = save.rogue.as_ref().is_some_and(|r| !r.is_over());
@@ -189,6 +196,9 @@ impl AppView {
     /// The picture of the Rogue run's current opponent, if they have one
     /// and its file is there.
     fn run_portrait(&self) -> Option<PathBuf> {
+        if let Some(foe) = self.story_foe() {
+            return foe.portrait.map(|f| self.paths.duelists.join(f)).filter(|p| p.is_file());
+        }
         let run = self.save.as_ref()?.rogue.as_ref()?;
         let data = self.rogue_data().ok()?;
         let file = run.opponent(&data).portrait.as_ref()?;
@@ -235,7 +245,14 @@ impl AppView {
                 let r = data.round(run.round);
                 (run.round + 1, data.rounds(), run.enemy_lp(data), r.shadow)
             }
-            _ => (1, 1, 8000, false),
+            // A Story duel: its number against this duelist.
+            _ => {
+                let n = self.story_foe().and_then(|f| {
+                    let (w, l) = save?.story.as_ref()?.record(&f.id);
+                    Some(w + l + 1)
+                });
+                (n.unwrap_or(1), if n.is_some() { 0 } else { 1 }, 8000, false)
+            }
         };
         let info = VsInfo {
             opponent: battle.opponent_name.clone(),
@@ -371,7 +388,7 @@ impl AppView {
         Ok(battle)
     }
 
-    pub(super) fn new_battle(&mut self) -> Result<Battle, String> {
+    pub(crate) fn new_battle(&mut self) -> Result<Battle, String> {
         let db = self.card_db()?;
         let save = self.save.as_ref().ok_or("no save is open")?;
         if let Some(problem) = save.deck_problem(&db).filter(|_| !self.seeded) {
@@ -421,10 +438,18 @@ impl AppView {
                 starting_lp = Some(lp);
                 opponent_name = opp.name.clone();
             }
-            None => {
-                decks[AI_SEAT] = db.random_deck(AI_DECK_SIZE, AI_MAX_COPIES, seed.wrapping_add(1));
-                extra[AI_SEAT] = db.extra_deck_from(db.ids());
-            }
+            None => match self.story_foe() {
+                // The Story duelist picked on the character select.
+                Some(foe) => {
+                    decks[AI_SEAT] = rogue::opponent_deck(&db, &foe.deck);
+                    extra[AI_SEAT] = rogue::opponent_extra(&db, &foe.deck);
+                    opponent_name = foe.name.clone();
+                }
+                None => {
+                    decks[AI_SEAT] = db.random_deck(AI_DECK_SIZE, AI_MAX_COPIES, seed.wrapping_add(1));
+                    extra[AI_SEAT] = db.extra_deck_from(db.ids());
+                }
+            },
         }
         let mut cfg = DuelConfig {
             seed,

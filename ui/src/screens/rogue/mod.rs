@@ -29,7 +29,7 @@ mod choose;
 mod end;
 pub(crate) mod fusions;
 pub(crate) mod path;
-mod ready;
+pub(crate) mod ready;
 pub(crate) mod shadow;
 mod shop;
 mod sigils;
@@ -284,7 +284,7 @@ pub fn render(
         // After a won Shadow Duel: a cursed sigil must be taken first.
         Stage::Ready if run.cursed_offer.is_some() => choose_cursed_screen(state, run, data, &dirs.sigils, cx),
         // After a won duel (and its cursed sigil): the card roulette.
-        _ if spoils::pending(run) => spoils::spoils_screen(state, save, db, dirs, roulette, window, cx),
+        _ if spoils::pending(run) => spoils::spoils_screen(state.spoils.as_deref(), save, db, dirs, roulette, window, cx),
         Stage::Ready if run.set_it_up_pending() => set_it_up_screen(state, save, db, &dirs.img, cx),
         Stage::StarterPacks => starter_screen(run, db, data, cx),
         Stage::Ready | Stage::Shop(_) if state.in_shop && save.shop_offer().is_some() => {

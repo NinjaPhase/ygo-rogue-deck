@@ -168,9 +168,15 @@ pub(crate) const FACE_Y: f32 = 0.46;
 /// head is framed: the face fills `FACE_SHARE` of the height, centred;
 /// otherwise the picture is cropped from the top.
 pub(crate) fn portrait(dirs: &Paths, opp: &OpponentDef, w: f32, h: f32) -> Div {
-    let path = opp.portrait.as_ref().map(|f| dirs.duelists.join(f)).filter(|p| p.is_file());
+    portrait_file(dirs, opp.portrait.as_deref(), opp.face, w, h)
+}
+
+/// A portrait from its file in the duelists' folder and its face crop (see
+/// `OpponentDef::face`); a figure when the file isn't there.
+pub(crate) fn portrait_file(dirs: &Paths, file: Option<&str>, face: Option<[u16; 3]>, w: f32, h: f32) -> Div {
+    let path = file.map(|f| dirs.duelists.join(f)).filter(|p| p.is_file());
     let bg = dirs.ui_img.join(if theme::shadow() { "portrait_bg_shadow.png" } else { "portrait_bg.png" });
-    let pic = match (path, opp.face) {
+    let pic = match (path, face) {
         (Some(p), Some(face)) if face[2] > 0 && image_size(&p).is_some() => {
             let [fx, fy, fh] = face.map(|v| v as f32 / 1000.0);
             let (iw, ih) = image_size(&p).unwrap_or((1.0, 1.0));

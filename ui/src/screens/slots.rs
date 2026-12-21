@@ -360,7 +360,7 @@ impl AppView {
                 content,
                 false,
                 cx,
-                move |this, _, _| this.screen = Screen::NewSave { mode, slot, start: kind },
+                move |this, _, _| this.screen = Screen::NewSave { mode, slot, start: kind, starter: 0 },
             )
         };
         let starter = option(

@@ -54,7 +54,10 @@ impl AppView {
                 }
                 v.push((PadButton::B, "Back"));
             }
-            Screen::NewSave { .. } | Screen::Shop(_) => v.push((PadButton::B, "Back")),
+            Screen::NewSave { .. } | Screen::Shop(_) | Screen::StorySelect(_) => v.push((PadButton::B, "Back")),
+            Screen::StorySpoils(_) => {
+                v = vec![(PadButton::Dpad, "Move"), (PadButton::A, "Spin"), (PadButton::X, "Reroll"), (PadButton::Y, "Spin all"), (PadButton::Start, "Continue")];
+            }
             Screen::Settings(_) => {
                 let focused = nav.focused.as_ref().map(|k| k.to_string());
                 if focused.as_deref().and_then(Slider::from_key).is_some() {

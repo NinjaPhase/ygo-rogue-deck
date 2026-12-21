@@ -9,6 +9,7 @@ pub mod settings;
 pub mod shop;
 pub mod sigil_fusion;
 pub mod slots;
+pub mod story;
 pub mod title;
 pub mod trunk;
 pub mod unlock;

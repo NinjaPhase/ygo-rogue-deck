@@ -13,7 +13,10 @@ impl AppView {
     pub(crate) fn render_hub(&self, notice: Option<&String>, cx: &mut Context<Self>) -> Div {
         let Some(save) = &self.save else { return div() };
         let problem = self.db.as_deref().and_then(|db| save.deck_problem(db));
-        let duel_sub = problem.clone().unwrap_or_else(|| "Random opponent · win coins".into());
+        let story = self.story_data.is_ok();
+        let duel_sub = problem.clone().unwrap_or_else(|| {
+            if story { "Choose an opponent · win coins and a card".into() } else { "Random opponent · win coins".into() }
+        });
         menu_screen()
             .child(screen_title("menu_book", save.mode.name(), format!("Slot {}", save.slot + 1)))
             .child(
@@ -27,8 +30,8 @@ impl AppView {
                 v_flex()
                     .mt_4()
                     .gap_2()
-                    .child(nav::menu_entry(Target::new("duel").primary(), "swords", "Duel", duel_sub, problem.is_some(), cx, |this, _, cx| {
-                        this.start_battle(cx)
+                    .child(nav::menu_entry(Target::new("duel").primary(), "swords", "Duel", duel_sub, problem.is_some(), cx, move |this, _, cx| {
+                        if story { this.show_story_select(None, cx) } else { this.start_battle(cx) }
                     }))
                     .child(nav::menu_entry(
                         Target::new("trunk").priority(if problem.is_some() { 2 } else { 0 }),

@@ -1,0 +1,50 @@
+{
+  "id": "tea_gardner",
+  "name": "Tea Gardner",
+  "portrait": "TeaGardner.png",
+  "stage": 1,
+  "about": "Tea Gardner is a character in Yu-Gi-Oh! The Eternal Duelist Soul. This is a video game depiction of Anzu Mazaki, from the Yu-Gi-Oh! manga.",
+  "source": "https://yugipedia.com/wiki/Tea_Gardner_(EDS)",
+  "deck": {
+    "tier": 1,
+    "main": [
+      {"id": 16899564, "count": 1, "name": "Beautiful Headhuntress"},
+      {"id": 32452818, "count": 1, "name": "Beaver Warrior"},
+      {"id": 4031928, "count": 1, "name": "Change of Heart"},
+      {"id": 48766543, "count": 1, "name": "Cyber-Tech Alligator"},
+      {"id": 59983499, "count": 2, "name": "Dancing Elf"},
+      {"id": 35565537, "count": 1, "name": "Dark Witch"},
+      {"id": 75376965, "count": 1, "name": "Enchanting Mermaid"},
+      {"id": 37160778, "count": 1, "name": "Fairywitch"},
+      {"id": 69140098, "count": 2, "name": "Gemini Elf"},
+      {"id": 79571449, "count": 1, "name": "Graceful Charity"},
+      {"id": 22910685, "count": 1, "name": "Green Phantom King"},
+      {"id": 99030164, "count": 1, "name": "Happy Lover"},
+      {"id": 81686058, "count": 1, "name": "Ill Witch"},
+      {"id": 20541432, "count": 1, "name": "Key Mace #2"},
+      {"id": 17358176, "count": 1, "name": "Lady of Faith"},
+      {"id": 62210247, "count": 1, "name": "Lunar Queen Elzaim"},
+      {"id": 79629370, "count": 1, "name": "Maiden of the Moonlight"},
+      {"id": 83764718, "count": 1, "name": "Monster Reborn"},
+      {"id": 15025844, "count": 1, "name": "Mystical Elf"},
+      {"id": 82065276, "count": 1, "name": "Oscillo Hero"},
+      {"id": 38142739, "count": 2, "name": "Petit Angel"},
+      {"id": 75356564, "count": 2, "name": "Petit Dragon"},
+      {"id": 10071456, "count": 1, "name": "Protector of the Throne"},
+      {"id": 4179849, "count": 1, "name": "Queen of Autumn Leaves"},
+      {"id": 5901497, "count": 1, "name": "Queen's Double"},
+      {"id": 12580477, "count": 1, "name": "Raigeki"},
+      {"id": 41422426, "count": 3, "name": "Supporter in the Shadows"},
+      {"id": 57935140, "count": 1, "name": "Tenderness"},
+      {"id": 3732747, "count": 1, "name": "Water Element"},
+      {"id": 2483611, "count": 1, "name": "Water Omotics"},
+      {"id": 66836598, "count": 1, "name": "Waterdragon Fairy"},
+      {"id": 37243151, "count": 1, "name": "Weather Control"}
+    ],
+    "extra": [],
+    "pending": [
+      {"id": 0, "count": 1, "name": "Dryad"},
+      {"id": 0, "count": 1, "name": "Oscillo Hero #2"}
+    ]
+  }
+}

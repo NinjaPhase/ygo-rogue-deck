@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::card::{CardDb, CardId, CardSet, PackOdds, Rarity};
 use crate::engine::DuelRecord;
 use crate::rogue::{self, Fusion, RogueData, RogueRun};
+use crate::story::{StoryData, StoryProgress};
 use crate::{DuelError, datfile};
 
 #[path = "save_systems.rs"]
@@ -222,6 +223,10 @@ pub struct SaveData {
     /// The run in progress (Rogue Mode only).
     #[serde(default)]
     pub rogue: Option<RogueRun>,
+    /// Story Mode's progress: the Initial Deck picked, the record against
+    /// each duelist, a won duel's roulette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub story: Option<StoryProgress>,
     /// The duel in progress (a quick-save), resumed when the save is opened.
     #[serde(default)]
     pub battle: Option<SavedBattle>,
@@ -276,12 +281,72 @@ impl SaveData {
             wins: 0,
             losses: 0,
             rogue,
+            story: (mode == Mode::Story).then(StoryProgress::default),
             battle: None,
         };
         for id in save.deck.clone() {
             save.stamp(id);
         }
         save
+    }
+
+    /// A new Story save starting with the Initial Deck of colour `starter`
+    /// (`black`, `red` or `green`), rolled from `data`'s pools, and the
+    /// starter's coins.
+    pub fn new_story(slot: usize, starter: &str, db: &CardDb, data: &StoryData, seed: u64) -> Self {
+        let mut save = Self::new(Mode::Story, slot, StartKind::Scratch, db, None, seed);
+        save.start = StartKind::Starter;
+        save.coins = StartKind::Starter.coins();
+        save.deck = data.starters.roll(starter, db, seed);
+        for id in save.deck.clone() {
+            save.stamp(id);
+        }
+        save.story = Some(StoryProgress { starter: Some(starter.to_string()), ..Default::default() });
+        save
+    }
+
+    /// The Story progress, made if the save is from before it was kept.
+    pub fn story_mut(&mut self) -> &mut StoryProgress {
+        self.story.get_or_insert_with(StoryProgress::default)
+    }
+
+    /// Record a finished Story duel against `story.opponent`: coins (as
+    /// [`SaveData::record_result`]), the record against them and, for a
+    /// win, the card roulette's spoils, drawn from their Deck and put in the
+    /// trunk now (the roulette only shows them). Returns the coins.
+    pub fn record_story_result(&mut self, won: bool, db: &CardDb, data: &StoryData, seed: u64) -> u32 {
+        let coins = self.record_result(won);
+        let story = self.story_mut();
+        let Some(id) = story.opponent.take() else { return coins };
+        *(if won { &mut story.wins } else { &mut story.losses }).entry(id.clone()).or_insert(0) += 1;
+        let Some(opp) = data.opponent(&id).filter(|_| won) else { return coins };
+        let source = rogue::deck_copies(db, &opp.deck);
+        if source.is_empty() {
+            return coins;
+        }
+        use rand::{Rng, SeedableRng};
+        let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed ^ 0x5354_4f52_5953_504c);
+        let cards: Vec<CardId> =
+            (0..crate::story::STORY_SPOILS_CARDS).map(|_| source[rng.gen_range(0..source.len())]).collect();
+        for &c in &cards {
+            self.receive(c, None);
+        }
+        self.story_mut().spoils =
+            Some(rogue::Spoils { cards, source, seed, rerolls: 0, opponent: opp.name.clone(), shadow: false });
+        coins
+    }
+
+    /// The won duel's roulette waiting to be accepted (a Rogue run's or
+    /// a Story save's).
+    pub fn spoils(&self) -> Option<&rogue::Spoils> {
+        self.rogue.as_ref().and_then(|r| r.spoils.as_ref()).or_else(|| self.story.as_ref()?.spoils.as_ref())
+    }
+
+    fn spoils_mut(&mut self) -> Option<&mut rogue::Spoils> {
+        match &mut self.rogue {
+            Some(run) => run.spoils.as_mut(),
+            None => self.story.as_mut()?.spoils.as_mut(),
+        }
     }
 
     /// Mark `id` as just received.
@@ -1222,7 +1287,7 @@ impl SaveData {
     /// Returns the new card. `Err(SoldOut)`: no spoils on offer, no such
     /// slot, or the card is no longer in the trunk.
     pub fn reroll_spoils(&mut self, slot: usize) -> Result<CardId, ShopError> {
-        let spoils = self.rogue.as_ref().and_then(|r| r.spoils.as_ref()).ok_or(ShopError::SoldOut)?;
+        let spoils = self.spoils().ok_or(ShopError::SoldOut)?;
         let old = *spoils.cards.get(slot).ok_or(ShopError::SoldOut)?;
         let new = spoils.next_draw().ok_or(ShopError::SoldOut)?;
         if self.trunk.get(&old).copied().unwrap_or(0) == 0 {
@@ -1231,7 +1296,7 @@ impl SaveData {
         self.pay(rogue::SPOILS_REROLL_PRICE)?;
         take_one(&mut self.trunk, old);
         self.receive(new, None);
-        let spoils = self.rogue.as_mut().and_then(|r| r.spoils.as_mut()).expect("checked");
+        let spoils = self.spoils_mut().expect("checked");
         spoils.cards[slot] = new;
         spoils.rerolls += 1;
         Ok(new)
@@ -1262,6 +1327,9 @@ impl SaveData {
     pub fn accept_spoils(&mut self) {
         if let Some(run) = self.rogue.as_mut() {
             run.spoils = None;
+        }
+        if let Some(story) = self.story.as_mut() {
+            story.spoils = None;
         }
     }
 

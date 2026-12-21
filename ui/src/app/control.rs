@@ -92,6 +92,8 @@ impl AppView {
             }
             Screen::NewSave { mode, slot, .. } => json!({ "name": "new_save", "mode": mode.name(), "slot": slot }),
             Screen::Hub { .. } => json!({ "name": "hub" }),
+            Screen::StorySelect(_) => json!({ "name": "story_select" }),
+            Screen::StorySpoils(_) => json!({ "name": "story_spoils" }),
             Screen::Trunk(_) => json!({ "name": "trunk" }),
             Screen::Shop(_) => json!({ "name": "shop" }),
             Screen::Rogue(r) => json!({ "name": "rogue", "in_shop": r.in_shop, "guiding": r.guiding }),
