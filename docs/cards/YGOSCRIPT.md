@@ -142,7 +142,8 @@ card fissure {
   `N` fills `$out.N`.
 - Named arguments come after the others: `target(..., 1, select = true)`
   makes the player pick even when there is only one choice (the Equip
-  Spells); without it (`select = false`, the default) a lone target is
+  Spells: a `target` an `equip` or `link` takes must have it, or the
+  script doesn't compile); without it (`select = false`, the default) a lone target is
   picked for them. `up_to = true`: from 1 to the count (Gravedigger Ghoul;
   only an effect's last `target`). `select(..., up_to = true)` too, as it
   resolves: the player picks 1 or more and stops with Done (The Cheerful
@@ -325,7 +326,9 @@ Series 2, wave 2:
   leaving doesn't take it). A Special Summon or taking control anywhere
   in an effect, inside `equip(...)` or `link(...)` too, needs a free
   Monster Zone to activate (Snatch Steal, Premature Burial, Call of the
-  Haunted, Change of Heart).
+  Haunted, Change of Heart), unless its cost surely empties one (Magical
+  Labyrinth's `tribute(this.equipped)`). `summonable` counts a monster
+  only this card's effect may summon (Wall Shadow by Magical Labyrinth).
 - `from: field;`: an effect a face-up Spell/Trap uses in your Main Phase
   (Type Zero Magic Crusher's discard, Magical Labyrinth's Tribute), not
   its activation.
@@ -350,7 +353,7 @@ Series 2, wave 2:
   out)` (Monster Recovery).
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D152) and `COMPILE.md` there (the bytecode).
+(D1–D154) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 

@@ -284,7 +284,7 @@ card magical_labyrinth {
     effect {
         label: "Equip only to \"Labyrinth Wall\".";
         resolve: [
-            target(face_up & name == labyrinth_wall, 1, $user.monster_zone, 1),
+            target(face_up & name == labyrinth_wall, 1, $user.monster_zone, 1, select = true),
             equip($target.1, 0, 0)
         ];
     }

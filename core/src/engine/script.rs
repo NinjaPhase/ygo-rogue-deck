@@ -196,9 +196,12 @@ impl Duel {
             3 => data.is_some_and(|c| c.kind == CardKind::Spell),
             4 => data.is_some_and(|c| c.kind == CardKind::Trap),
             5 => data.is_some_and(|c| {
-                // A Fusion Monster only if it was properly summoned first.
+                // A Fusion Monster only if it was properly summoned first;
+                // one only a card's effect summons, by that card (Wall
+                // Shadow by Magical Labyrinth) or once it was.
+                let by_this = env.this.and_then(|t| self.card_at(t)).is_some_and(|t| self.db.script(c.id).is_some_and(|s| s.special_only.contains(&t)));
                 let needs_proper = c.needs_proper() || self.special_only(c.id);
-                c.is_monster() && !c.is_token() && (!needs_proper || self.players[r.player].grave_proper.contains(&c.id) && r.loc == Location::Grave)
+                c.is_monster() && !c.is_token() && (!needs_proper || by_this || self.players[r.player].grave_proper.contains(&c.id) && r.loc == Location::Grave)
             }),
             6 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_attack()),
             7 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.position.is_attack()),
@@ -819,6 +822,23 @@ impl Duel {
         out
     }
 
+    /// Whether paying the cost at `start` surely takes one of the user's
+    /// monsters off the field (a fixed card, not a pick): Magical
+    /// Labyrinth's `tribute(this.equipped)`.
+    fn cost_frees_zone(&self, code: &[u8], start: usize, env: &Env) -> bool {
+        let mut st = VmState { pc: start, ..Default::default() };
+        for _ in 0..256 {
+            match self.vm_step(code, &mut st, env) {
+                Ok(Step::Next) => {}
+                Ok(Step::Action(i)) if matches!(i.op, Op::Tribute | Op::SendToGraveyard | Op::Banish | Op::Destroy) => {
+                    return matches!(st.stack.last(), Some(Value::Cards(c)) if c.iter().any(|r| r.loc == Location::Monster && r.player == env.me && self.field_card(*r).is_some()));
+                }
+                _ => return false,
+            }
+        }
+        false
+    }
+
     /// Every target list a scripted effect can be activated with (as
     /// `target_options`); empty when it can't be.
     pub(super) fn script_target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
@@ -839,9 +859,13 @@ impl Duel {
             return Vec::new();
         }
         // A Special Summon, or taking control, needs a Monster Zone for the
-        // monster (Premature Burial, Snatch Steal, Change of Heart).
+        // monster (Premature Burial, Snatch Steal, Change of Heart), or a
+        // cost that empties one (Magical Labyrinth Tributes its monster).
         use crate::script::op::category::{CONTROL, REVIVE};
-        if e.category & (REVIVE | CONTROL) != 0 && self.players[me].free_monster_zone().is_none() {
+        if e.category & (REVIVE | CONTROL) != 0
+            && self.players[me].free_monster_zone().is_none()
+            && !e.activation.is_some_and(|a| self.cost_frees_zone(&s.bytes, a as usize, &env))
+        {
             return Vec::new();
         }
         let mut out = Vec::new();

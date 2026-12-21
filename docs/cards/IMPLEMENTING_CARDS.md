@@ -16,6 +16,15 @@ The worked examples are OCG Vol.1–Vol.6 and Starter Box
 - **Labels are PSCT** (Problem-Solving Card Text), as printed, with "LP"
   and never "Life Points". Cards never reprinted with PSCT keep their
   database text (Vol.4's Electric Lizard, Steel Scorpion).
+- **Every Equip Card and link asks who it goes on.** An `equip(...)` or
+  `link(...)` whose monster is a `target` needs `select = true`, so the
+  player picks it even when there is only one (Magical Labyrinth on the
+  only "Labyrinth Wall"). `ygoc` refuses the script without it.
+- **Block what can't finish.** A Special Summon or taking control, even
+  inside another step (`equip(special_summon(...))`), can't be activated
+  without a free Monster Zone, unless its cost surely empties one
+  (Magical Labyrinth Tributes its monster). Write a `condition:` for
+  anything else the effect needs to find (`count(...) > 0`).
 - **Card stats come from `cards.db`.** A script holds only the effect.
   ATK, Type, Level and text are never copied into it.
 - **Follow the decisions log.** The language's design calls (D1, D2, …)
@@ -457,7 +466,8 @@ card flame_swordsman { materials: [flame_manipulator, masaki_the_legendary_sword
   `$user.monster_zone | $opp.monster_zone`. There is no `$both`.
 - [ ] Filters use `&` for and, `|` for or, `!` for not.
 - [ ] Use `select = true` when the player should see the pick even with
-  only one choice (Equips, De-Spell, picks from a GY).
+  only one choice (De-Spell, picks from a GY). Every Equip Card and link
+  must: `ygoc` refuses one without it.
 - [ ] Use `up_to = true` only on the effect's last `target`.
 - [ ] Card names are compared with `name == harpie_lady`.
 - [ ] A Spell or Trap never targets itself. A monster can.

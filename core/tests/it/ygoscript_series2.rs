@@ -1267,3 +1267,20 @@ fn call_of_the_haunted_stays_when_its_monster_is_turned_face_down_and_no_longer_
     assert!(d.players[0].graveyard.contains(&CALL_OF_THE_HAUNTED));
     assert_eq!(monster(&d, 0, 0), Some(SUMMONED_SKULL), "the face-down monster stays");
 }
+
+#[test]
+fn magical_labyrinth_can_tribute_its_wall_with_every_zone_full() {
+    let mut d = duel_with(&[MAGICAL_LABYRINTH], deck_with(WALL_SHADOW, 3));
+    place(&mut d, 0, 0, LABYRINTH_WALL, Position::FaceUpDefense);
+    for z in 1..5 {
+        place(&mut d, 0, z, SILVER_FANG, Position::FaceUpAttack);
+    }
+    let source = hand_ref(&d, 0, MAGICAL_LABYRINTH);
+    assert_eq!(options_at(&d, source), vec![vec![CardRef::monster(0, 0)]], "the Wall, picked");
+    activate(&mut d, MAGICAL_LABYRINTH, vec![CardRef::monster(0, 0)]);
+    pass_windows(&mut d);
+    let st = (0..5).find(|&z| d.players[0].spell_traps[z].is_some()).unwrap();
+    activate_at(&mut d, CardRef::spell_trap(0, st));
+    pass_windows(&mut d);
+    assert_eq!(monster(&d, 0, 0), Some(WALL_SHADOW));
+}

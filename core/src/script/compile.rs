@@ -91,6 +91,9 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
     // The header: each effect's fields, with its blocks' addresses to fill.
     let mut blocks: Vec<(usize, Block)> = Vec::new();
     for eff in &card.effects {
+        if let Some((pos, slot)) = unpicked_equip(eff) {
+            return Err(err(&pos, format!("an Equip Card's or a link's monster is the player's pick: its `target` needs `select = true` (`$target.{slot}`)")));
+        }
         let start = cx.out.len();
         cx.op(Op::EffectBegin);
         if let Some(l) = &eff.label {
@@ -461,6 +464,62 @@ fn owners(e: &Expr, slots: &HashMap<String, Expr>) -> (bool, bool) {
         ExprKind::Not(b) => owners(b, slots),
         _ => (false, false),
     }
+}
+
+/// An `equip` or `link` whose monster is a `target` without `select =
+/// true`: where, and the slot. The player always picks the monster, even
+/// from one (Magical Labyrinth on its only "Labyrinth Wall").
+fn unpicked_equip(eff: &EffectDef) -> Option<(Pos, String)> {
+    // The `$target.N` slots `e` reads.
+    fn slots_in(e: &Expr, out: &mut Vec<String>) {
+        match &e.kind {
+            ExprKind::Field(b, n) if matches!(&b.kind, ExprKind::Var(v) if v == "target") => out.push(n.clone()),
+            ExprKind::Field(b, _) | ExprKind::Not(b) | ExprKind::Named(_, b) => slots_in(b, out),
+            ExprKind::Binary(_, a, b) => {
+                slots_in(a, out);
+                slots_in(b, out);
+            }
+            ExprKind::Call(_, args) | ExprKind::List(args) => args.iter().for_each(|a| slots_in(a, out)),
+            _ => {}
+        }
+    }
+    // Every call in the steps, nested ones and `if`'s branches too.
+    fn calls<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
+        match &e.kind {
+            ExprKind::Call(_, args) => {
+                out.push(e);
+                args.iter().for_each(|a| calls(a, out));
+            }
+            ExprKind::List(l) => l.iter().for_each(|a| calls(a, out)),
+            _ => {}
+        }
+    }
+    let mut all = Vec::new();
+    eff.cost.iter().chain(&eff.resolve).for_each(|s| calls(s, &mut all));
+    let picked = |slot: &str| {
+        all.iter().any(|c| match &c.kind {
+            ExprKind::Call(f, args) if f == "target" => {
+                let pos = positional(args);
+                matches!(pos.last().map(|e| &e.kind), Some(ExprKind::Int(n)) if n.to_string() == slot)
+                    && args.iter().any(|a| matches!(&a.kind, ExprKind::Named(n, v) if n == "select" && v.kind == ExprKind::Ident("true".into())))
+            }
+            _ => false,
+        })
+    };
+    for c in &all {
+        let ExprKind::Call(f, args) = &c.kind else { continue };
+        if f != "equip" && f != "link" {
+            continue;
+        }
+        let mut slots = Vec::new();
+        if let Some(first) = args.first() {
+            slots_in(first, &mut slots);
+        }
+        if let Some(slot) = slots.into_iter().find(|s| !picked(s)) {
+            return Some((c.pos.clone(), slot));
+        }
+    }
+    None
 }
 
 /// What the effect does, for the AI.
@@ -1762,11 +1821,23 @@ mod tests {
     #[test]
     fn compiles_an_equip() {
         let c = compile(
-            "card legendary_sword { effect { label: \"x\"; resolve: [ target(face_up & race == WARRIOR, 1, $user.monster_zone | $opp.monster_zone, 1), equip($target.1, 300, 300) ]; } }",
+            "card legendary_sword { effect { label: \"x\"; resolve: [ target(face_up & race == WARRIOR, 1, $user.monster_zone | $opp.monster_zone, 1, select = true), equip($target.1, 300, 300) ]; } }",
         )
         .unwrap();
         assert_eq!(c.code, 61854111);
         assert!(c.bytes.windows(1).any(|w| w[0] == Op::Target as u8));
+    }
+
+    #[test]
+    fn an_equips_or_links_monster_is_always_picked() {
+        let card = |step: &str, select: &str| {
+            format!("card legendary_sword {{ effect {{ resolve: [ target(face_up, 1, $user.monster_zone, 1{select}), {step} ]; }} }}")
+        };
+        for step in ["equip($target.1, 0, 0)", "link($target.1)", "equip(special_summon($target.1, position = attack), 0, 0)"] {
+            let e = compile(&card(step, "")).unwrap_err();
+            assert!(e.msg.contains("select = true"), "{step}: {e}");
+            assert!(compile(&card(step, ", select = true")).is_ok(), "{step}");
+        }
     }
 
     #[test]
@@ -1789,8 +1860,8 @@ mod tests {
 
     #[test]
     fn target_select_is_a_flag() {
-        let with = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true), equip($target.1, 1, 1) ]; } }").unwrap();
-        let without = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1), equip($target.1, 1, 1) ]; } }").unwrap();
+        let with = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true), destroy($target.1) ]; } }").unwrap();
+        let without = compile("card legendary_sword { effect { resolve: [ target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1), destroy($target.1) ]; } }").unwrap();
         let flag = |c: &CardCode| c.bytes.windows(3).find(|w| w[0] == Op::Target as u8 && w[1] == 1).map(|w| w[2]);
         assert_eq!(flag(&with), Some(op::TARGET_SELECT as u8));
         assert_eq!(flag(&without), Some(0));
