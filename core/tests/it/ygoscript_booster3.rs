@@ -187,6 +187,7 @@ fn patrol_robo_looks_at_the_face_down_card_the_player_picks_in_their_standby_pha
     assert_eq!(options.len(), 2, "{options:?}");
     assert!(options.contains(&CardRef::monster(1, 0)) && options.contains(&CardRef::spell_trap(1, 0)));
     ev.extend(d.apply(Action::Pick { card: CardRef::monster(1, 0) }).unwrap());
+    // `look` at a card on the field: ygopro confirms those to both players.
     assert!(ev.contains(&Event::Revealed { player: 1, card: KAGEMUSHA }), "{ev:?}");
     assert!(!ev.contains(&Event::Revealed { player: 1, card: REVERSE_TRAP }));
 }
@@ -200,8 +201,10 @@ fn ancient_telescope_shows_the_top_5_cards_of_their_deck_and_leaves_them() {
     let mut ev = d.apply(Action::Activate { source, targets: vec![] }).unwrap();
     ev.extend(run_ev(&mut d));
     // The top 5 are shown, and nothing moves.
-    let shown: Vec<CardId> = ev.iter().filter_map(|e| if let Event::Revealed { player: 1, card } = e { Some(*card) } else { None }).collect();
-    assert_eq!(shown.len(), 5, "{ev:?}");
+    let shown: Vec<CardId> =
+        ev.iter().filter_map(|e| if let Event::Looked { viewer: 0, player: 1, loc: Location::Deck, card } = e { Some(*card) } else { None }).collect();
+    assert_eq!(shown, before.iter().take(5).copied().collect::<Vec<_>>(), "the top 5, only the user sees them: {ev:?}");
+    assert!(!ev.iter().any(|e| matches!(e, Event::Revealed { .. })), "{ev:?}");
     assert_eq!(d.players[1].deck, before, "in the same order");
     assert!(d.players[0].graveyard.contains(&ANCIENT_TELESCOPE));
 }

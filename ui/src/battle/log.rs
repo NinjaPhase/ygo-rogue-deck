@@ -510,6 +510,15 @@ impl Battle {
                 plain(v)
             }
             Event::Revealed { player, card: c } => plain(vec![who(player), t(" revealed "), card(c)]),
+            // Only the viewer is told which card; the other player, where.
+            Event::Looked { viewer, player, loc, card: c } => {
+                let place = if matches!(*loc, Location::Deck) { "Deck" } else { "hand" };
+                if *viewer == HUMAN {
+                    plain(vec![who(viewer), t(" looked at "), card(c), t(format!(" in {} {place}", if *player == HUMAN { "your" } else { "their" }))])
+                } else {
+                    plain(vec![who(viewer), t(format!(" looked at a card in {} {place}", if *player == HUMAN { "your" } else { "their" }))])
+                }
+            }
             Event::DuelEnd { .. } => Some((vec![t(self.result_text().unwrap_or_default())], Tone::Phase)),
             Event::CoinToss { player, results } => {
                 plain(vec![who(player), t(format!(" tossed: {}", crate::fx::coin_faces(results, ", ")))])

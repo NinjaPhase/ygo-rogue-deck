@@ -281,7 +281,7 @@ card inspection {
         optional: true;
         prompt: "Pay 500 LP to look at a random card in your opponent's hand?";
         cost: [ pay_lp($user, 500) ];
-        resolve: [ reveal(random(card, 1, $opp.hand)) ];
+        resolve: [ look(random(card, 1, $opp.hand)) ];
     }
 }
 

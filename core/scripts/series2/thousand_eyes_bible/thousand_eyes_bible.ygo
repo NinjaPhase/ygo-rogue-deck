@@ -101,7 +101,7 @@ card bombardment_beetle {
         condition: [ when(flipped(this)) ];
         resolve: [
             target(face_down & defense_position, 1, $opp.monster_zone, 1),
-            reveal($target.1),
+            look($target.1),
             destroy(all(effect, $target.1))
         ];
     }

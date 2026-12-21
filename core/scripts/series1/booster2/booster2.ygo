@@ -68,7 +68,7 @@ card ookazi {
 card the_inexperienced_spy {
     effect {
         label: "Select and see 1 card in your opponent's hand.";
-        resolve: [ select(card, 1, $opp.hand, 1), reveal($out.1) ];
+        resolve: [ select(card, 1, $opp.hand, 1), look($out.1) ];
     }
 }
 

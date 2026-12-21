@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::AttackTarget;
 use crate::card::CardId;
-use crate::state::{CardRef, DuelResult, PlayerId, Position};
+use crate::state::{CardRef, DuelResult, Location, PlayerId, Position};
 use crate::Phase;
 
 /// Something that happened in the duel, for logs and UI animation.
@@ -56,6 +56,10 @@ pub enum Event {
     ReturnedToExtra { player: PlayerId, card: CardId },
     /// A set card was shown to both players and stays set.
     Revealed { player: PlayerId, card: CardId },
+    /// `viewer` looked at `player`'s `card` in their hand or Deck (`loc`):
+    /// only `viewer` is shown which. Hidden information: never show `card`
+    /// to the other player.
+    Looked { viewer: PlayerId, player: PlayerId, loc: Location, card: CardId },
     /// The chain starts resolving (`links` cards, last first).
     ChainResolving { links: usize },
     /// Chain link `link` (1 for the first) starts to resolve: `player`'s

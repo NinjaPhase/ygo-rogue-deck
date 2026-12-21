@@ -21,7 +21,7 @@ card patrol_robo {
         prompt: "Look at 1 face-down card your opponent controls?";
         resolve: [
             select(face_down, 1, $opp.field, 1),
-            reveal($out.1)
+            look($out.1)
         ];
     }
 }
@@ -46,7 +46,7 @@ card hourglass_of_courage {
 card ancient_telescope {
     effect {
         label: "See the top 5 cards of your opponent's Deck. Return the cards to the Deck in the same order.";
-        resolve: [ reveal(top_of_deck($opp, 5)) ];
+        resolve: [ look(top_of_deck($opp, 5)) ];
     }
 }
 

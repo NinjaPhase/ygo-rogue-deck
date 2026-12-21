@@ -39,7 +39,7 @@ card trap_master {
         condition: [ when(flipped(this)) ];
         resolve: [
             target((trap & face_up) | face_down, 1, ($user | $opp).spell_trap_zone, 1),
-            reveal($target.1),
+            look($target.1),
             destroy(all(trap, $target.1))
         ];
     }

@@ -420,7 +420,7 @@ pub const FUNCTIONS: &[&str] = &[
     "discarded_from_hand", "draw", "drawn", "drew", "during", "end_battle_phase", "equip",
     "equip_monster", "equipped", "equipped_to", "equips_of", "excavate", "flip", "flipped",
     "free_zones", "fusion_summon", "gain_lp", "give_control", "grave_damage", "halve_attackers",
-    "halve_def_against", "halve_then_double_original", "hand_cost", "if", "keep_position", "link", "lock_position", "lock_zones", "lose_lp", "lp",
+    "halve_def_against", "halve_then_double_original", "hand_cost", "if", "keep_position", "link", "lock_position", "lock_zones", "look", "lose_lp", "lp",
     "mark", "marked", "max", "megamorph", "min", "move_equip", "negate", "negate_activation",
     "negate_effect", "negate_summon", "no_battle_damage", "no_position_changes", "no_spell_traps", "other_targets",
     "parasite", "pay_lp", "phase", "piercing", "race_becomes", "random", "redirect_attack",
@@ -1852,8 +1852,8 @@ impl Cx<'_> {
                 put_smart(&mut self.out, position | if to_owner { op::SUMMON_TO_OWNER } else { 0 });
                 Ok(Ty::Cards)
             }
-            "special_summon" | "flip" | "reveal" => {
-                self.arity(e, name, args, if name == "reveal" { &[1, 2] } else { &[1] }, "the cards, or a filter, a count and zones: special_summon($target.1); reveal(cards[, out slot])")?;
+            "special_summon" | "flip" | "reveal" | "look" => {
+                self.arity(e, name, args, if name == "reveal" { &[1, 2] } else { &[1] }, "the cards, or a filter, a count and zones: special_summon($target.1); reveal(cards[, out slot]); look(cards)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 // Cyber Jar: what was revealed, kept.
                 if let Some(s) = args.get(1) {
@@ -1863,6 +1863,7 @@ impl Cx<'_> {
                 self.op(match name {
                     "special_summon" => Op::SpecialSummon,
                     "flip" => Op::Flip,
+                    "look" => Op::Look,
                     _ => Op::Reveal,
                 });
                 if name == "special_summon" {
@@ -1871,7 +1872,7 @@ impl Cx<'_> {
                 if name == "flip" {
                     put_smart(&mut self.out, if flip_effects { 0 } else { op::FLIP_QUIET });
                 }
-                Ok(if name == "reveal" { Ty::Unit } else { Ty::Cards })
+                Ok(if name == "reveal" || name == "look" { Ty::Unit } else { Ty::Cards })
             }
             "turn_of" => {
                 self.arity(e, name, args, &[1], "players: turn_of($opp) holds during their turn")?;

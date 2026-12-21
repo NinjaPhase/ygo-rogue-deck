@@ -379,6 +379,7 @@ most take an optional last `out` slot that keeps what they took.
 | `to_deck_top(cards)` | On top of the owner's Deck (a Fusion Monster to the Extra Deck) |
 | `draw(player, n[, out])` | |
 | `reveal(cards[, out])` | Shows them |
+| `look(cards)` | Only the player using the effect sees them (ygopro's `ConfirmCards(tp, cards)`): hand and Deck cards give the `Looked` event, cards on the field are shown to both. Use it for "look at", "see", "confirm" and "pick up and see"; `reveal` for "reveal", "show" and "both players look" (rule `look-at-cards-is-private`) |
 | `reorder_deck_top(player, n)` | The player orders the top `n` (Big Eye) |
 | `set_card(cards)` | Sets Spells/Traps from the hand (Dust Tornado) |
 | `borrow(cards)` | The opponent's GY cards to this player's hand till the end of the turn (Graverobber) |

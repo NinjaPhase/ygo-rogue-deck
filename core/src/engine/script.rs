@@ -739,6 +739,7 @@ impl Duel {
             | Op::SpecialSummon
             | Op::Flip
             | Op::Reveal
+            | Op::Look
             | Op::Draw
             | Op::ReturnToHand
             | Op::Banish
@@ -958,7 +959,7 @@ impl Duel {
                 }
                 Vec::new()
             }
-            Op::Reveal | Op::DestroyAt | Op::CannotAttackNextTurn | Op::HalveThenDouble | Op::DestroyInstead => {
+            Op::Reveal | Op::Look | Op::DestroyAt | Op::CannotAttackNextTurn | Op::HalveThenDouble | Op::DestroyInstead => {
                 take(st);
                 Vec::new()
             }
@@ -2317,6 +2318,20 @@ impl Duel {
                 for r in cards(pop()) {
                     if let Some(card) = self.card_at(r) {
                         ev.push(Event::Revealed { player: r.player, card });
+                    }
+                }
+            }
+            // ygopro's `Duel.ConfirmCards(tp, cards)`: the user sees them,
+            // the other player only that they looked. Cards on the field
+            // are shown to both (the server sends those confirms to both).
+            Op::Look => {
+                for r in cards(pop()) {
+                    if let Some(card) = self.card_at(r) {
+                        if matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone) {
+                            ev.push(Event::Revealed { player: r.player, card });
+                        } else {
+                            ev.push(Event::Looked { viewer: me, player: r.player, loc: r.loc, card });
+                        }
                     }
                 }
             }

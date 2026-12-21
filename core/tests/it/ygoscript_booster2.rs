@@ -145,8 +145,12 @@ fn the_inexperienced_spy_shows_the_card_the_player_picks() {
     options.sort_by_key(|r| r.idx);
     assert_eq!(options, vec![CardRef::hand(1, 0), CardRef::hand(1, 1)]);
     ev.extend(d.apply(Action::Pick { card: CardRef::hand(1, 1) }).unwrap());
-    assert!(ev.contains(&Event::Revealed { player: 1, card: KAGEMUSHA }), "{ev:?}");
-    assert!(!ev.contains(&Event::Revealed { player: 1, card: SILVER_FANG }));
+    // Only the user is shown it (ygopro's ConfirmCards): a private look.
+    let looked = Event::Looked { viewer: 0, player: 1, loc: Location::Hand, card: KAGEMUSHA };
+    assert!(ev.contains(&looked), "{ev:?}");
+    assert!(!ev.iter().any(|e| matches!(e, Event::Revealed { .. })), "{ev:?}");
+    assert!(!ev.iter().any(|e| matches!(e, Event::Looked { card: SILVER_FANG, .. })));
+    assert_eq!(d.players[1].hand.to_vec(), vec![SILVER_FANG, KAGEMUSHA], "nothing moved");
     assert_eq!(d.players[1].hand.len(), 2);
     assert!(d.players[0].graveyard.contains(&THE_INEXPERIENCED_SPY));
 }

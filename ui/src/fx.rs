@@ -836,6 +836,19 @@ impl Fx {
                     Some(Sfx::Flip),
                 ),
                 Event::HandRevealed { .. } => continue,
+                // Only the one who looked sees which card.
+                Event::Looked { viewer, card, .. } if *viewer == HUMAN => Cue::new(
+                    CueKind::Showcase {
+                        card: *card,
+                        style: ShowStyle::Reveal,
+                        glow: None,
+                        at: None,
+                        token_from: None,
+                    },
+                    SHOWCASE,
+                    Some(Sfx::Flip),
+                ),
+                Event::Looked { .. } => continue,
                 // The materials are the cards that went to the GY (or were
                 // banished) since the chain link began, but the Spell.
                 Event::FusionSummon { player, card, zone } => {

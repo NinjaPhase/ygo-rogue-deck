@@ -490,6 +490,9 @@ ops! {
     /// of their controller's next turn, and doubled after that (Hourglass
     /// of Courage).
     HalveThenDouble = 0xA6, "halve_then_double_original", [];
+    /// Cards: only the user sees them (ygopro's `Duel.ConfirmCards(tp,
+    /// cards)`). Cards on the field are shown to both, as ygopro does.
+    Look = 0xA7, "look", [];
 }
 
 /// `Op::Declare`'s kinds.

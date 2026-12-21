@@ -90,7 +90,7 @@ card confiscation {
         condition: [ count(card, $opp.hand) > 0 ];
         cost: [ pay_lp($user, 1000) ];
         resolve: [
-            reveal(all(card, $opp.hand)),
+            look(all(card, $opp.hand)),
             discard(select(card, 1, $opp.hand))
         ];
     }
@@ -101,7 +101,7 @@ card the_forceful_sentry {
         label: "Look at your opponent's hand. Select 1 card among them and return it to his/her Deck. The Deck is then shuffled.";
         condition: [ count(card, $opp.hand) > 0 ];
         resolve: [
-            reveal(all(card, $opp.hand)),
+            look(all(card, $opp.hand)),
             to_deck(select(card, 1, $opp.hand))
         ];
     }
