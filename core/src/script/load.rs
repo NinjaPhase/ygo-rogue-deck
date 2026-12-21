@@ -31,7 +31,7 @@ pub struct Instr {
 }
 
 /// The instruction at `*pos`, moving past it. Rogue opcodes are refused
-/// (D40: this build is plain Yu-Gi-Oh).
+/// (rule `rogue-opcodes`: this build is plain Yu-Gi-Oh).
 pub fn decode(code: &[u8], pos: &mut usize) -> Result<Instr, String> {
     let at = *pos;
     let raw = get_smart(code, pos)?;
@@ -358,7 +358,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             {
                 Trigger::Continuous
             }
-            // No condition: the card's activation, or an ignition effect (D21).
+            // No condition: the card's activation, or an ignition effect (rule `no-condition-is-ignition`).
             None => match card.kind {
                 CardKind::Spell if e.speed >= 2 => Trigger::Quick,
                 CardKind::Spell => Trigger::Activate,

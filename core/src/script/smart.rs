@@ -1,4 +1,4 @@
-//! Smart shorts (D39, D41): 0..=127 in one byte; 128..=32767 in two, big
+//! Smart shorts (rule `smart-shorts`): 0..=127 in one byte; 128..=32767 in two, big
 //! end first, with the top bit of the first byte set.
 
 /// The largest value a smart short holds.

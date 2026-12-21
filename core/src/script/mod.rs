@@ -1,7 +1,7 @@
 //! YGOScript: card effects written as `.ygo` source, compiled to bytecode
-//! (`cards.dat` + `cards.idx`) and run by the engine's VM. The design and
-//! every decision behind it: `.claude/ideas/ygoscript/DECISIONS.md`; how to
-//! compile: `docs/cards/YGOSCRIPT.md`.
+//! (`cards.dat` + `cards.idx`) and run by the engine's VM. The language:
+//! `docs/cards/YGOSCRIPT.md`; the rules behind it, cited by key as
+//! (rule `slots`): `docs/cards/CARD_INTERPRETATIONS.md`.
 
 pub mod ast;
 pub mod compile;
@@ -37,7 +37,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// A card's name as scripts write it (D23): lower case, every run of
+/// A card's name as scripts write it (rule `card-names`): lower case, every run of
 /// other characters one `_`, apostrophes dropped ("Harpie's Brother":
 /// `harpies_brother`).
 pub fn card_ident(name: &str) -> String {
@@ -52,7 +52,7 @@ pub fn card_ident(name: &str) -> String {
     out.trim_matches('_').to_string()
 }
 
-/// Every card's `card_ident`, for compiling (D28: idents become codes).
+/// Every card's `card_ident`, for compiling (rule `card-names`: idents become codes).
 #[derive(Debug, Default)]
 pub struct Idents {
     by_ident: HashMap<String, Vec<CardId>>,

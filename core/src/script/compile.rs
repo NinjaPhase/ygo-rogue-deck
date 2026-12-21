@@ -2,8 +2,8 @@
 //!
 //! An entry is the card's header (what the card is, its effects, their
 //! fields and where their code starts), then the code blocks. `target(...)`
-//! is lifted out of `resolve:` into the activation code (D20); what a
-//! resolution needs to do anything becomes `requires` (D18) and what it
+//! is lifted out of `resolve:` into the activation code (rule `target-means-target`); what a
+//! resolution needs to do anything becomes `requires` (rule `requirements`) and what it
 //! does a `category`, for the AI.
 
 use std::collections::HashMap;
@@ -149,7 +149,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             put_smart(&mut cx.out, n);
         }
         if eff.optional && eff.prompt.is_none() {
-            return Err(Error { file: file.into(), line: eff.line, col: 1, msg: "an optional effect needs a `prompt:` (D16)".into() });
+            return Err(Error { file: file.into(), line: eff.line, col: 1, msg: "an optional effect needs a `prompt:` (rule `you-can-is-optional`)".into() });
         }
         for c in &eff.condition {
             match &c.kind {
@@ -454,7 +454,7 @@ fn known_on_use(e: &Expr) -> bool {
     }
 }
 
-/// The cards a resolution must find some of to do anything (D18): what it
+/// The cards a resolution must find some of to do anything (rule `requirements`): what it
 /// destroys or sends, or selects from, when that is known beforehand.
 fn requirements(resolve: &[Expr]) -> Vec<Expr> {
     let mut out = Vec::new();
@@ -531,7 +531,7 @@ fn owners(e: &Expr, slots: &HashMap<String, Expr>) -> (bool, bool) {
 /// An `equip` or `link` whose monster is a `target` the player might not be
 /// shown: where, and the slot. The player always picks the monster, even
 /// from one (Magical Labyrinth on its only "Labyrinth Wall"). A target on
-/// the field, in a hand or a GY is always shown (D205); one from a Deck
+/// the field, in a hand or a GY is always shown (rule `pick-by-default`); one from a Deck
 /// needs `select = true`.
 fn unpicked_equip(eff: &EffectDef) -> Option<(Pos, String)> {
     // The `$target.N` slots `e` reads.
@@ -1207,7 +1207,7 @@ impl Cx<'_> {
         }
     }
 
-    /// The slots a cost fills, for its resolution to read (D25).
+    /// The slots a cost fills, for its resolution to read (rule `slots`).
     fn cost_slots(&mut self, eff: &EffectDef) -> Result<(), Error> {
         for s in &eff.cost {
             if let ExprKind::Call(f, args) = &s.kind
@@ -1800,7 +1800,7 @@ impl Cx<'_> {
                 put_smart(&mut self.out, args.len() as u16);
                 Ok(Ty::Bool)
             }
-            // `special_summon(filter, count, zones)` (D14): pick from the
+            // `special_summon(filter, count, zones)` (rule `special-summon-forms`): pick from the
             // zones as it resolves, then summon them.
             "special_summon" if args.len() == 3 => {
                 self.cards_in(&args[2])?;
@@ -2366,7 +2366,7 @@ mod tests {
             format!("card legendary_sword {{ effect {{ resolve: [ target(face_up, 1, $user.{zone}, 1{select}), {step} ]; }} }}")
         };
         for step in ["equip($target.1, 0, 0)", "link($target.1)", "equip(special_summon($target.1, position = attack), 0, 0)"] {
-            // On the field, the engine always shows the pick (D205).
+            // On the field, the engine always shows the pick (rule `pick-by-default`).
             assert!(compile(&card("monster_zone", step, "")).is_ok(), "{step}");
             let e = compile(&card("deck", step, "")).unwrap_err();
             assert!(e.msg.contains("select = true"), "{step}: {e}");

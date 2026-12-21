@@ -1,41 +1,51 @@
 # Implementing cards: a step-by-step guide
 
-How to make a card's effect work in the game. Every effect is
+How to make a card's effect work in the game, end to end. Every effect is
 **YGOScript**: `.ygo` source, compiled to bytecode and run by the
-engine's VM. The language reference is `docs/cards/YGOSCRIPT.md`. This
-guide is the workflow, written so an AI agent can follow it end to end.
-The worked examples are OCG Vol.1–Vol.6 and Starter Box
-(`core/scripts/**`).
+engine's VM.
+
+The three card docs are a complete brief. Read them in this order:
+
+1. **This file**: the workflow, sections 0 to 7. Addendum A when a card
+   needs something the language doesn't have.
+2. **`docs/cards/CARD_INTERPRETATIONS.md`**: what card text means and the
+   rulings already made, as keyed rules (`pick-by-default`). Sections 1
+   to 3 before you start.
+3. **`docs/cards/YGOSCRIPT.md`**: the language, every field and function,
+   and recipes for common card shapes.
+
+The scripts in `core/scripts/**` and the tests in
+`core/tests/it/ygoscript_*.rs` are the worked examples: when unsure how
+to say something, find a card that does it already (`grep -rn
+"when(flipped" core/scripts`).
 
 ---
 
 ## 0. Ground rules
 
-- **Real cards only.** Never invent cards, misprints or randomised cards.
-  Custom sigil Tokens are the only exception.
-- **Labels are PSCT** (Problem-Solving Card Text), as printed, with "LP"
-  and never "Life Points". Cards never reprinted with PSCT keep their
-  database text (Vol.4's Electric Lizard, Steel Scorpion).
-- **Every Equip Card and link asks who it goes on.** An `equip(...)` or
-  `link(...)` whose monster is a `target` needs `select = true`, so the
-  player picks it even when there is only one (Magical Labyrinth on the
-  only "Labyrinth Wall"). `ygoc` refuses the script without it.
-- **Block what can't finish.** A Special Summon or taking control, even
-  inside another step (`equip(special_summon(...))`), can't be activated
-  without a free Monster Zone, unless its cost surely empties one
-  (Magical Labyrinth Tributes its monster). Write a `condition:` for
-  anything else the effect needs to find (`count(...) > 0`).
-- **Card stats come from `cards.db`.** A script holds only the effect.
-  ATK, Type, Level and text are never copied into it.
-- **Follow the decisions log.** The language's design calls (D1, D2, …)
-  are in `.claude/ideas/ygoscript/DECISIONS.md` (gitignored, in the main
-  checkout). Read it before inventing syntax. Every new call you make gets
-  appended there as the next `D<n>`, marked "Claude's call, for review".
+- **Follow CARD_INTERPRETATIONS.md.** A rule tagged **(user)** is final.
+  If a card seems to need something else, stop and ask.
+- **No shortcuts** (rule `no-shortcuts`). A card is scripted to its full
+  text and rulings, or it stays unimplemented. Never ship an
+  approximation, and never call one a "known limitation".
+- **Ask, don't guess.** When a ruling isn't in CARD_INTERPRETATIONS.md
+  and the card's rulings and its ygopro script don't settle it, ask the
+  user. If you can't ask (you are a subagent), leave the card
+  unimplemented and list the question in your summary.
+- **Every call you make becomes a rule.** A reading or ruling that isn't
+  in CARD_INTERPRETATIONS.md goes there as a new keyed rule tagged
+  "(for review)", and your summary names it (see that file's "Adding a
+  rule").
+- **The player decides** (rule `player-decides`). No auto-picks; never
+  offer a choice that can't finish.
+- **Real cards only; stats from `cards.db`; labels are PSCT with "LP"**
+  (rules `real-cards-only`, `stats-from-the-database`,
+  `labels-are-psct`).
 - **Work in a worktree** (see `CLAUDE.md`). If the worktree has a
   `.keeptree` file, commit there and do not merge into `main`.
-- **Run the test suite once, at the end.** Don't run it mid-task.
-  `cargo test --workspace --no-fail-fast`.
+- **Run the test suite once, at the end** (section 5). Not mid-task.
 - **Never run `cargo fmt`.** The repo isn't rustfmt-formatted.
+- **No `Co-Authored-By` or other Claude attribution in commits.**
 
 ### Yugipedia constraints
 
@@ -130,360 +140,58 @@ Sort the cards that need scripts into three groups:
 ## 2. Get each card's text
 
 Fetch the PSCT text for every effect card (see the Yugipedia constraints
-above). Note where the punctuation falls:
+above), and its ygopro Lua script for how it behaves on resolution. Then
+read the text with CARD_INTERPRETATIONS.md section 2. In short:
 
-- **`:`** ends the activation condition. What comes before it goes in
-  `condition:`.
-- **`;`** ends the cost. Before it goes in `cost:`, after it in
-  `resolve:`.
-- **"Target"** means a `target(...)`. Targets are picked as the effect
-  activates and checked again when it resolves.
-- **"You can"** means `optional: true;`, which needs a `prompt:`. This
-  only applies to trigger effects. Ignition effects are chosen from a
-  menu.
-- **"FLIP:"** means `when(flipped(this))`.
-- **No `:` in old text** (it reads like a continuous effect): decide
-  whether it starts a chain, and log the decision.
+| In the text | In the script |
+|---|---|
+| Before `:` | `condition: [ ... ];` (rule `colon-is-the-condition`) |
+| Between `:` and `;` | `cost: [ ... ];` (rule `semicolon-is-the-cost`) |
+| After `;` | `resolve: [ ... ];` |
+| "Target" | `target(...)` in `resolve:` (rule `target-means-target`) |
+| "You can" on a trigger | `optional: true;` and `prompt: "...";` |
+| "You can" mid-resolution | `if(ask("..."), [ ... ])` |
+| "FLIP:" | `condition: [ when(flipped(this)) ];` |
+| "When/If ... is Summoned" etc. | a `when(...)` event (YGOSCRIPT.md section 5) |
+| "During your Standby Phase" | `during($user.standby_phase)` |
+| "Once per turn:" | `limit: once_per_turn;` |
+| "... and if you do, ..." | a condition step (rule `and-if-you-do`) |
+| Old text with no `:` | decide whether it starts a chain; add a rule |
 
 ## 3. Write the script
 
 One file per set, in a folder per series:
-`core/scripts/<series>/<set>/<set>.ygo`, for example
-`core/scripts/series1/vol4/vol4.ygo` (Series 1: Vol.1 to Vol.7, Starter
-Box and the Premium Packs) or `core/scripts/series2/magic_ruler/magic_ruler.ygo`
-(Series 2: Magic Ruler, Pharaoh's Servant, Curse of Anubis and Thousand
-Eyes Bible, scripted together in waves; `docs/cards/SERIES2_PORT.md`
-tracks which cards are in and what the rest need). Start with a header comment saying how many
-cards have effects, then group the cards by kind. Card names are
-snake_case versions of the database name (`harpie_lady_sisters`,
-`man_eater_bug`). The compiler looks each name up in `cards.db`, and an
-unknown or ambiguous name is a compile error.
+`core/scripts/<series>/<set>/<set>.ygo` (rule `scripts-by-series`), for
+example `core/scripts/series1/booster5/booster5.ygo`. Start with a header
+comment saying how many cards have effects, then group the cards by kind
+(monsters, Spells, Traps, Fusion Monsters). Card names are the database
+name in snake_case (`harpie_lady_sisters`, `man_eater_bug`); the compiler
+looks each up in `cards.db`.
 
-### Patterns to copy
-
-```
-// A Normal Spell (no condition: the card's activation)
-card pot_of_greed {
-    effect {
-        label: "Draw 2 cards.";
-        resolve: [ draw($user, 2) ];
-    }
-}
-
-// An Equip Spell: the pick always shows (select = true)
-card dark_energy {
-    effect {
-        label: "Equip only to a Fiend monster. It gains 300 ATK/DEF.";
-        resolve: [
-            target(face_up & race == FIEND, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 300, 300)
-        ];
-    }
-}
-
-// A FLIP effect
-card magician_of_faith {
-    effect {
-        label: "FLIP: Target 1 Spell in your GY; add that target to your hand.";
-        condition: [ when(flipped(this)) ];
-        resolve: [
-            target(spell, 1, $user.graveyard, 1, select = true),
-            add_to_hand($target.1)
-        ];
-    }
-}
-
-// A Trap that answers a summon, with a condition on the summoned card
-card trap_hole {
-    effect {
-        label: "When your opponent Normal or Flip Summons 1 monster with 1000 or more ATK: Target that monster; destroy that target.";
-        condition: [ when(summoned($opp, NORMAL | FLIP)), $event.card.atk >= 1000 ];
-        resolve: [ target($event.card, 1), destroy($target.1) ];
-    }
-}
-
-// A card that stays on the field with a lasting effect
-card swords_of_revealing_light {
-    effect {
-        label: "...";
-        lasts: end_phases(3, $opp);
-        resolve: [ flip(all(face_down, $opp.monster_zone)) ];
-        continuous: [ cannot_attack($opp) ];
-    }
-}
-
-// Sent from the field to the GY, once per turn, with a name lock (Vol.6)
-card sangan {
-    effect {
-        label: "If this card is sent from the field to the GY: ...";
-        condition: [ when(sent_to_graveyard(this, from = field)) ];
-        limit: once_per_turn_by_name;
-        resolve: [
-            select(monster & atk <= 1500, 1, $user.deck, 1),
-            add_to_hand($out.1),
-            cannot_activate($user, $out.1)
-        ];
-    }
-}
-
-// An aura by Attribute, and ATK that counts (Vol.6)
-card hoshiningen {
-    effect {
-        label: "All LIGHT monsters on the field gain 500 ATK, also all DARK monsters on the field lose 400 ATK.";
-        continuous: [ boost(attribute == LIGHT, 500, 0), boost(attribute == DARK, -400, 0) ];
-    }
-}
-card shadow_ghoul {
-    effect {
-        label: "This card gains 100 ATK for each monster in your Graveyard.";
-        continuous: [ boost(this, 100, 0, per = count(monster, $user.graveyard)) ];
-    }
-}
-
-// A Counter Trap: a summon, or an activation (Vol.6)
-card solemn_judgment {
-    effect {
-        label: "...";
-        condition: [ when(would_be_summoned($user | $opp)) ];
-        cost: [ pay_lp($user, half) ];
-        resolve: [ negate_summon($event.card, 1), destroy($out.1) ];
-    }
-    effect {
-        label: "...";
-        condition: [ when(card_activated($user | $opp)) ];
-        cost: [ pay_lp($user, half) ];
-        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
-    }
-}
-
-// "Once per turn:" (each copy), a called coin toss and a branch; damage
-// from the destroyed monsters' ATK (Premium Pack)
-card time_wizard {
-    effect {
-        label: "...";
-        limit: once_per_turn;
-        resolve: [
-            if(call_coin(),
-                [ destroy(all(monster, $opp.monster_zone)) ],
-                [
-                    destroy(all(monster, $user.monster_zone), 1),
-                    count(card, $out.1) > 0,
-                    damage($user, sum(atk, $out.1, face_up = true) / 2)
-                ])
-        ];
-    }
-}
-
-// Win from the hand (Premium Pack)
-card exodia_the_forbidden_one {
-    effect {
-        label: "...";
-        continuous: [ win(count(name == right_leg_of_the_forbidden_one, $user.hand) > 0 & ...) ];
-    }
-}
-
-// A Ritual Spell and its Ritual Monster (Premium Pack 2)
-card black_luster_ritual {
-    lists: { black_luster_soldier: special_summon };
-    effect { label: "..."; resolve: [ ritual_summon(black_luster_soldier) ]; }
-}
-card black_luster_soldier { summon_condition: special_only(by = black_luster_ritual); }
-
-// A cost's pick kept for the resolution (Vol.7)
-card catapult_turtle {
-    effect {
-        label: "...";
-        limit: once_per_turn;
-        cost: [ tribute(select(monster, 1, $user.monster_zone, select = true), 1) ];
-        resolve: [ damage($opp, sum(atk, $out.1) / 2) ];
-    }
-}
-
-// A monster's Quick Effect from the hand (Vol.7)
-card kuriboh {
-    effect {
-        label: "...";
-        from: hand;
-        speed: quick;
-        condition: [ during(phase($opp, damage_calculation)), takes_battle_damage($user) ];
-        cost: [ discard(this) ];
-        resolve: [ no_battle_damage($user) ];
-    }
-}
-
-// A Trap answering an attack (Vol.7)
-card mirror_force {
-    effect {
-        label: "...";
-        condition: [ when(attack_declared($opp)) ];
-        resolve: [ destroy(all(attack_position, $opp.monster_zone)) ];
-    }
-}
-
-// A Continuous Trap: its activation, then its effect while face-up (Vol.7)
-card robbin_goblin {
-    effect { label: "Activate this card."; resolve: []; }
-    effect {
-        label: "...";
-        condition: [ when(battle_damage($user.monster_zone, $opp)) ];
-        resolve: [ discard(random(card, 1, $opp.hand)) ];
-    }
-}
-
-// A Set Trap answering what just happened; the condition picks the card
-// (Series 2, wave 3)
-card michizure {
-    effect {
-        label: "...";
-        condition: [ when(sent_to_graveyard($user, from = field)), count(monster, $event.card) > 0 ];
-        resolve: [ target(monster, 1, $user.monster_zone | $opp.monster_zone, 1, select = true), destroy($target.1) ];
-    }
-}
-
-// An Equip Spell's lasting effects on its monster (Vol.7)
-card germ_infection {
-    effect {
-        label: "...";
-        resolve: [
-            target(face_up & !(race == MACHINE), 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            equip($target.1, 0, 0)
-        ];
-        continuous: [ boost(equipped, -300, 0, per = standby_phases_equipped()) ];
-    }
-}
-
-// Leaving the field for the GY: an optional cost to come back (Series 2)
-card malevolent_nuzzler {
-    effect { label: "..."; resolve: [ target(face_up, 1, $user.monster_zone | $opp.monster_zone, 1, select = true), equip($target.1, 700, 0) ]; }
-    effect {
-        label: "...";
-        condition: [ when(sent_to_graveyard(this, from = field)) ];
-        optional: true;
-        prompt: "Pay 500 LP to place Malevolent Nuzzler on top of your Deck?";
-        cost: [ pay_lp($user, 500) ];
-        resolve: [ to_deck_top(this) ];
-    }
-}
-
-// A recruiter: destroyed by battle, one from the Deck (Series 2)
-card giant_rat {
-    effect {
-        label: "...";
-        condition: [ when(destroyed_by_battle(this)), count(monster & attribute == EARTH & atk <= 1500, $user.deck) > 0 ];
-        optional: true;
-        prompt: "...";
-        resolve: [ special_summon(select(monster & attribute == EARTH & atk <= 1500, 1, $user.deck, select = true), position = attack) ];
-    }
-}
-
-// "You can" in the middle of a resolution: ask (Series 2)
-card giant_germ {
-    effect {
-        label: "...";
-        condition: [ when(destroyed_by_battle(this)) ];
-        resolve: [
-            damage($opp, 500),
-            if(count(name == giant_germ, $user.deck) > 0 & count(card, $user.monster_zone) < 5, [
-                if(ask("Special Summon \"Giant Germ\" from your Deck?"), [
-                    special_summon(select(name == giant_germ, 2, $user.deck, up_to = true, select = true), position = attack)
-                ])
-            ])
-        ];
-    }
-}
-
-// Pay or lose it, each Standby Phase (Series 2)
-card messenger_of_peace {
-    effect { label: "..."; continuous: [ cannot_attack(atk >= 1500) ]; }
-    effect {
-        label: "...";
-        condition: [ during(phase($user, standby_phase)) ];
-        resolve: [
-            if(lp($user) >= 100, [
-                if(ask("Pay 100 LP to keep \"Messenger of Peace\"?"), [ pay_lp($user, 100) ], [ destroy(this) ])
-            ], [ destroy(this) ])
-        ];
-    }
-}
-
-// Its own Special Summon, while a condition holds (Series 2)
-card the_fiend_megacyber {
-    summon {
-        label: "...";
-        condition: [ count(monster, $opp.monster_zone) >= count(monster, $user.monster_zone) + 2 ];
-        cost: [];
-    }
-}
-
-// A Continuous Trap tied to a monster: it goes when the card goes, and
-// the card goes when it is destroyed (Series 2)
-card call_of_the_haunted {
-    effect {
-        label: "...";
-        resolve: [
-            target(monster & summonable, 1, $user.graveyard, 1, select = true),
-            link(special_summon($target.1, position = attack), destroy_when = leaves)
-        ];
-    }
-}
-
-// An Equip Spell that takes the monster while it is on it (Series 2)
-card snatch_steal {
-    effect {
-        label: "...";
-        resolve: [
-            target(face_up, 1, $opp.monster_zone, 1, select = true),
-            equip($target.1, 0, 0, control = true)
-        ];
-    }
-}
-
-// A face-up Spell/Trap's own effect, beside its activation (Series 2)
-card type_zero_magic_crusher {
-    effect { label: "Activate this card."; resolve: []; }
-    effect {
-        label: "...";
-        from: field;
-        condition: [ count(spell, $user.hand) > 0 ];
-        cost: [ discard(select(spell, 1, $user.hand)) ];
-        resolve: [ damage($opp, 500) ];
-    }
-}
-
-// "Destroy, and if you do, banish it", then every copy of its name: read
-// the destroyed card through $out (Series 2)
-card nobleman_of_crossout {
-    effect {
-        label: "...";
-        resolve: [
-            target(face_down & monster, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
-            destroy($target.1, 1, banish = true),
-            count(flip, $out.1) > 0,
-            banish(all(name == $out.1.name, $user.deck | $opp.deck))
-        ];
-    }
-}
-
-// A summon condition, and a Fusion Monster
-card harpie_lady_sisters { summon_condition: special_only(by = elegant_egotist); }
-card flame_swordsman { materials: [flame_manipulator, masaki_the_legendary_swordsman]; }
-```
+Copy the closest recipe in YGOSCRIPT.md section 10, or the closest card
+in `core/scripts/**`. Use a `proc` or `template` from
+`core/scripts/procs.ygo` where one fits (Equip Spells: `equip_only`,
+`equip_spell`; floaters: `floater`).
 
 ### Checklist for each card
 
-- [ ] The label is the exact text, with `\"` around quoted card names.
-- [ ] Zones belong to a player: `$user.graveyard`, and both sides as
-  `$user.monster_zone | $opp.monster_zone`. There is no `$both`.
-- [ ] Filters use `&` for and, `|` for or, `!` for not.
-- [ ] Use `select = true` when the player should see the pick even with
-  only one choice (De-Spell, picks from a GY). Every Equip Card and link
-  must: `ygoc` refuses one without it.
-- [ ] Use `up_to = true` only on the effect's last `target`.
+- [ ] The label is the card's current text, word for word, with `\"`
+  around quoted card names and "LP".
+- [ ] Zones belong to a player: `$user.graveyard`; both sides as
+  `($user | $opp).monster_zone`. There is no `$both`.
+- [ ] Filters use `&` for and, `|` for or, `!` for not; a face-down
+  monster has no Type, Attribute or Level (`face_up &`).
+- [ ] `select = true` only on a pick from a Deck or Extra Deck (rule
+  `select-flag-for-deck-picks`). Picks elsewhere are always shown.
+- [ ] `up_to = true` only on the effect's last `target`.
 - [ ] Card names are compared with `name == harpie_lady`.
-- [ ] A Spell or Trap never targets itself. A monster can.
+- [ ] A Spell or Trap never targets itself; a monster can.
 - [ ] Compared with its ygopro script: what it re-checks as it resolves
   (`destroy(all(face_up & atk >= 1000, $target.1))`) and whether a gone
   target stops all of it (a condition step, `count(...) == 3`).
+- [ ] No `count(...) > 0` condition for what the resolution already needs
+  (rule `requirements`); one for anything else it needs.
+- [ ] `optional: true;` has a `prompt:`.
 - [ ] `lists:` names the cards the effect mentions and what it does with
   them.
 - [ ] It isn't a reprint: `ygoc --check` doesn't say "scripted at".
@@ -517,16 +225,69 @@ Delete the new copy; if the old one is wrong, fix it where it is.
 ## 5. Test
 
 Add `core/tests/it/ygoscript_<set>.rs` and a `mod` line for it in
-`core/tests/it/main.rs`. Copy the helpers from `ygoscript_vol4.rs`:
-`duel(hand)`, `place(...)`, `options(...)`, `activate(...)`,
-`pass_windows`, `next_turn`, and `attacked(...)` for battle effects.
+`core/tests/it/main.rs`. Copy the helpers from the top of
+`core/tests/it/ygoscript_booster5.rs`:
+
+| Helper | What it does |
+|---|---|
+| `db()` | Loads `cards.db` and the compiled scripts |
+| `duel(hand)` | Player 0 in Main Phase 1 of turn 1 holding `hand`; both Decks are 40 Silver Fang; player 1's hand empty |
+| `place(d, p, zone, id, pos)` | Puts a monster straight into a Monster Zone (no summon, no triggers) |
+| `set_st(d, p, zone, id)`, `face_up_st(...)` | Puts a card in a Spell & Trap Zone, Set or face-up |
+| `monster(d, p, zone)` | The card in a Monster Zone |
+| `options_at(d, source)` | Every target list the card at `source` can be activated with now; empty: it can't be |
+| `activate(d, id, targets)` | Activates a card from player 0's hand |
+| `run(d)` | Passes windows, answers Asks yes, takes the first Pick; stops at anything else |
+| `use_trigger(d)` | Activates a trigger waiting for its targets (`PromptKind::ChooseTargets`) |
+
+Card ids are constants at the top (`const SILVER_FANG: CardId =
+90357090;`): look them up in `cards.db` and say in a comment what the
+test needs from them (`// Dragon`, `// 1200 ATK`).
+
 Write one test per card or mechanic that checks:
 
 - the card loads (`db.get(id).effects.len()`, its trigger);
-- it can't be activated when it shouldn't be (`options(...)` is empty);
+- it can't be activated when it shouldn't be (`options_at(...)` is
+  empty), and can when it should;
 - the exact target lists offered;
-- the state after it resolves (zones, ATK, LP, hand);
+- the state after it resolves (zones, ATK, LP, hand, GY);
 - for battle or turn effects, the turn they take effect on.
+
+**Traps when writing tests.** Each of these has broken tests before:
+
+- **Zones fill from the centre**: zone 2 first, then 1, 3, 0, 4. A
+  monster summoned onto an empty field is in zone 2, not 0.
+- **Decks are shuffled** at the start of the duel. Don't expect a card at
+  a Deck position; use a Deck of one card, or search for it.
+- **A Trap must be Set first**, and can be activated only from the turn
+  after it was Set. To test a Trap now, `set_st` it on the field: it is
+  made with `FieldCard::new(id, pos, 0)`, placed on turn 0, so on turn 1
+  it counts as Set before this turn.
+- **Every pick on the field, in a hand or a GY prompts**
+  (`PromptKind::Pick`), even with one choice (rule `pick-by-default`).
+  `run` takes the first; pick yourself when the test is about which.
+- **Turn 1 has no Battle Phase.** Use `next_turn`-style helpers (see
+  `ygoscript_vol7.rs`) or start later.
+- **The End Phase needs `Action::EndTurn`** to finish the turn.
+- **Asks and windows** stop the duel until answered: `run` answers them;
+  a bare `d.apply(...)` leaves them open.
+- **Tributes take a zone index**: `NormalSummon { hand_idx, tributes:
+  vec![zone] }`. Don't Tribute the monster the test needs (Dragon
+  Seeker's test once Tributed the only Dragon).
+- **`place` doesn't summon**: a monster put there with `place` sets off
+  no summon trigger. Summon it through `Action::NormalSummon` to test
+  "when summoned".
+
+Run only your file while working if you need to
+(`cargo test -p duel_core --test it -- ygoscript_<set>`), then the full
+suite once at the end:
+
+```sh
+cargo test --workspace -q --no-fail-fast
+```
+
+A test that breaks only because newly scripted cards changed what it
+samples is fixed in the test, and your summary says so.
 
 ## 6. Make seeds
 
@@ -556,23 +317,40 @@ cargo run -p duel_ui --features seed -- seed seeds/<set>_effects.json
 
 ## 7. Document and finish
 
-1. Update `docs/cards/YGOSCRIPT.md`: the list of scripted sets, any new
-   function under "Functions so far", and anything not done yet under
-   "Not yet".
-2. Append your calls to `DECISIONS.md` as a new "Milestone" section.
-3. Run the test suite once. Fix what fails. If a test breaks only because
-   newly implemented cards changed what it samples, fix the test and say
-   so in your summary.
-4. Commit with a message like `YGOScript: OCG Vol.N (new things...); its
-   seeds and tests`. Don't add Claude attribution trailers.
+1. **CARD_INTERPRETATIONS.md**: every reading or ruling you had to decide
+   is a new rule there, tagged "(for review)".
+2. **YGOSCRIPT.md**: any new field, function, event, test or
+   `continuous:` effect goes in its section (with an example card), the
+   set goes in "Scripted so far", and anything still missing in "What
+   doesn't exist yet".
+3. Recompile (section 4) and run the test suite once. Fix what fails.
+4. Commit with a message like `YGOScript: Booster 5 (new things...);
+   its seeds and tests`. No Claude attribution trailers.
+5. Your summary lists: the cards scripted, the cards left unimplemented
+   and why, every new rule key, and every question for the user.
 
 ---
 
 # Addendum A: adding new effects or functionality
 
-When a card needs something YGOScript doesn't have yet. Pick the
-smallest addition that reads like the card's text (D8: name it after what
-the card does). One instruction per action (D31).
+When a card needs something YGOScript doesn't have yet.
+
+**First, make sure it is missing.** Search YGOSCRIPT.md and
+`core/scripts/**` for a card that does the same thing; most "missing"
+things are a filter or an `if` away. Then, in this order:
+
+1. **It's a new reading of the text, not a new mechanic**: write it with
+   what exists and add a rule to CARD_INTERPRETATIONS.md.
+2. **It's a small addition** (a test, a property, a named argument, an
+   event like the existing ones): add it, following A1 to A6.
+3. **It's a whole new mechanic** (a new kind of summon, protection, a new
+   phase): stop and ask the user, or, as a subagent, leave the card
+   unimplemented and describe what it needs in your summary.
+
+Pick the smallest addition that reads like the card's text (rule
+`name-it-for-what-it-does`). One function and opcode per action (rule
+`one-instruction-per-action`). Every addition goes in YGOSCRIPT.md, and
+the reading behind it in CARD_INTERPRETATIONS.md.
 
 ## A1. Where each part lives
 
@@ -581,7 +359,7 @@ the card does). One instruction per action (D31).
 | Instruction set | `core/src/script/op.rs` | An opcode in `ops!` (operands: `Smart`, `Code`, `Int32`, `Str`, `Addr`), constants (`event::*`, `category::*`, `PROPS`, `TESTS`, flags) |
 | AST | `core/src/script/ast.rs` | A field on `CardDef` or `EffectDef` (only for new *fields*) |
 | Parser | `core/src/script/parser.rs` | The new field's parsing in `card()` or `effect()` |
-| Compiler | `core/src/script/compile.rs` | The function in `Cx::call` (arity, types, emit op), named args at the top of `call`, `categories()` for the AI, `requirements()` (what must exist for it to be activatable, D18), events in `trigger()`, header ops in `compile_card` |
+| Compiler | `core/src/script/compile.rs` | The function in `Cx::call` (arity, types, emit op) and its name in `FUNCTIONS`, named args at the top of `call`, `categories()` for the AI, `requirements()` (what must exist for it to be activatable, rule `requirements`), events in `trigger()`, `continuous:` effects in `continuous()`, header ops in `compile_card` |
 | Loader | `core/src/script/load.rs` | Header ops into `EffectScript` or `CardScript` (`read_card`), and into the engine's `EffectDecl` (`shells`) |
 | Engine shell | `core/src/effects.rs` | `EffectDecl` fields, `Trigger` variants, `Continuous` kinds |
 | VM | `core/src/engine/script.rs` | List the op among the actions in `vm_step`; handle it in `script_plan` (how many stack values it pops while planning, with no side effects); carry it out in `vm_action` |
@@ -665,11 +443,11 @@ opponent's 2nd turn after this" means.
 - **Targets are chosen on activation**: the activation block runs as a
   *plan* (`script_plan`) to list every legal target set
   (`script_target_options`). **Selects happen on resolution**:
-  `select(...)`, or `special_summon(filter, count, zones)`. The engine
-  asks only when there's a real choice (D16).
+  `select(...)`, or `special_summon(filter, count, zones)`. Every pick on
+  the field, in a hand or a GY is shown (rule `pick-by-default`).
 - **Costs are paid on activation**. They aren't paid while planning, so
   `script_plan` must pop a cost's operands without doing anything.
-- **Requirements (D18):** an effect isn't offered when its resolution
+- **Requirements (rule `requirements`):** an effect isn't offered when its resolution
   can't do anything. Destroy/send/select sources go into `requirements()`.
   A Special Summon needs a free Monster Zone; a card from the hand needs a
   free Spell & Trap Zone.
@@ -726,9 +504,9 @@ opponent's 2nd turn after this" means.
 - **Badges**: a turn countdown goes in `Marks` (`engine/marks.rs`:
   `timer` for lasting cards, `doom` for doomed monsters). The HUD draws
   and ticks them.
-- **Picks**: `Choice.select = true` (from `target(..., select = true)`
-  or `Duel::choices`) makes the UI show the pick even with one option.
-  Polymerization's picks always show. `PromptKind::Pick` shows a `select`
+- **Picks**: every pick on the field, in a hand or a GY is shown, even
+  with one option (rule `pick-by-default`); `Choice.select = true` (from
+  `select = true`) shows a Deck pick too. `PromptKind::Pick` shows a `select`
   at resolution. `ChoosePosition` and `ChoosePlayer` have their own
   modals.
 - **The UI waits for animations** (`fx.busy()`) before opening the
@@ -751,7 +529,7 @@ legal; the AI just doesn't seek them out.
 - [ ] `ygoc` compiles cleanly and the set has no unimplemented cards
 - [ ] Tests cover the new mechanic's edges (can't activate, timing, wrong
   side)
-- [ ] `YGOSCRIPT.md` and `DECISIONS.md` updated
+- [ ] `YGOSCRIPT.md` and `CARD_INTERPRETATIONS.md` updated
 - [ ] UI cue and log line for any new event
 - [ ] Seeds in `seeds/` with a `desc` that says what to try
 - [ ] Full suite run once, green; committed in the worktree

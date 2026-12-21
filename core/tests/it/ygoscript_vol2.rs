@@ -166,7 +166,7 @@ fn de_spell_always_asks_for_its_target() {
     let mut d = duel(&[DE_SPELL]);
     d.players[1].spell_traps[0] = Some(FieldCard::new(FINAL_FLAME, Position::FaceDownDefense, 0));
     assert_eq!(d.choices(hand_ref(&d, DE_SPELL)).len(), 1);
-    // On the field: always shown, even alone (D205).
+    // On the field: always shown, even alone (rule `pick-by-default`).
     assert_eq!(options(&d, DE_SPELL), vec![vec![CardRef::spell_trap(1, 0)]]);
 }
 

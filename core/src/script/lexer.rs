@@ -1,5 +1,5 @@
 //! Tokens of a `.ygo` file. Whitespace and newlines only separate tokens
-//! (D4); `//` and `/* */` are comments.
+//! (rule `structure-over-prose`); `//` and `/* */` are comments.
 
 use super::Error;
 

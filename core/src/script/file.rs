@@ -17,7 +17,7 @@ const IDX_HEADER: usize = 16;
 const IDX_ENTRY: usize = 12;
 const SPAN_SIZE: usize = 8 + 8 + 2 + 4;
 
-/// The game's version as the files carry it (D35).
+/// The game's version as the files carry it (rule `file-version`).
 pub fn game_version() -> [u8; 3] {
     let mut v = env!("CARGO_PKG_VERSION").split('.').map(|p| p.parse::<u8>().unwrap_or(0));
     [v.next().unwrap_or(0), v.next().unwrap_or(0), v.next().unwrap_or(0)]
@@ -91,7 +91,7 @@ pub struct DatFile {
 }
 
 impl DatFile {
-    /// Read the files, refusing another game version's (D35).
+    /// Read the files, refusing another game version's (rule `file-version`).
     pub fn read(dat: Vec<u8>, idx: Vec<u8>, version: [u8; 3]) -> Result<Self, String> {
         if dat.get(..4) != Some(DAT_MAGIC) || idx.get(..4) != Some(IDX_MAGIC) {
             return Err("not a cards.dat / cards.idx pair".into());

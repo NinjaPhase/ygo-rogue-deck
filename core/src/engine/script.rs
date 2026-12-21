@@ -38,7 +38,7 @@ impl Value {
     }
 }
 
-/// Where a scripted effect's code is stopped, and its slots (D24, D25).
+/// Where a scripted effect's code is stopped, and its slots (rule `slots`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct VmState {
     pub(super) pc: usize,
@@ -1275,7 +1275,7 @@ impl Duel {
         let Some((s, i)) = self.script_of(eff, id) else { return Vec::new() };
         let e = &s.effects[i];
         let env = Env { me, this: Some(source), event: trigger_card, it: None, outer: None };
-        // What it must find to do anything (D18).
+        // What it must find to do anything (rule `requirements`).
         if !e.requires.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
             return Vec::new();
         }
@@ -1368,7 +1368,7 @@ impl Duel {
         self.script_choices(eff, id).iter().filter(|c| c.name.starts_with("cost")).map(|c| c.min).sum()
     }
 
-    /// Pay the cost of the chain link at `li` as it is activated (D17):
+    /// Pay the cost of the chain link at `li` as it is activated (rule `semicolon-is-the-cost`):
     /// its `cost:` runs, a pick in it taken from the link's chosen cards
     /// (they come first), up to its first target.
     pub(super) fn script_pay(&mut self, li: usize, ev: &mut Vec<Event>) {
@@ -2889,7 +2889,7 @@ impl Duel {
                     self.decoys.push(Decoy { player: me, at, card: ctx.card, link });
                 }
             }
-            // Targets are chosen at activation (D20).
+            // Targets are chosen at activation (rule `target-means-target`).
             _ => {}
         }
         true

@@ -1,6 +1,6 @@
 //! The instruction set: one table of every opcode, its name and operands
-//! (D31: one instruction per action). Opcodes are smart shorts; Yu-Gi-Oh's
-//! start at 0, `0x4000..=0x7FFF` is kept for Rogue (D40) and refused by
+//! (rule `one-instruction-per-action`: one instruction per action). Opcodes are smart shorts; Yu-Gi-Oh's
+//! start at 0, `0x4000..=0x7FFF` is kept for Rogue (rule `rogue-opcodes`) and refused by
 //! this build's loader.
 
 /// The first opcode of the Rogue range.
@@ -71,7 +71,7 @@ ops! {
     Trigger = 0x0A, "trigger", [Smart, Smart, Smart];
     /// A condition the effect needs, beyond its trigger (a predicate).
     Condition = 0x0B, "condition", [Addr];
-    /// Something its resolution needs to do anything (engine-derived, D18).
+    /// Something its resolution needs to do anything (engine-derived, rule `requirements`).
     Requires = 0x0C, "requires", [Addr];
     /// What the effect does, for the AI (`category` bits).
     Category = 0x0D, "category", [Smart];

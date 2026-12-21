@@ -240,7 +240,7 @@ fn harpie_lady_sisters_come_only_from_elegant_egotist() {
     assert_eq!(options(&d, ELEGANT_EGOTIST), vec![Vec::<CardRef>::new()], "theirs counts too");
     activate(&mut d, ELEGANT_EGOTIST, vec![]);
     pass_windows(&mut d);
-    // The only one, from the hand: still the player's pick (D205), then
+    // The only one, from the hand: still the player's pick (rule `pick-by-default`), then
     // its position.
     assert!(matches!(d.prompt().kind, PromptKind::Pick { card: ELEGANT_EGOTIST }), "{:?}", d.prompt());
     let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();

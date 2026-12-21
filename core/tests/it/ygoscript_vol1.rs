@@ -164,7 +164,7 @@ fn fissure_destroys_the_lowest_face_up_atk() {
     place(&mut d, 1, 2, THUNDER_KID, Position::FaceDownDefense);
     place(&mut d, 0, 0, FIRE_REAPER, Position::FaceUpAttack);
     activate(&mut d, FISSURE, vec![]);
-    // Petit Dragon (600): the only one, still the player's pick (D205).
+    // Petit Dragon (600): the only one, still the player's pick (rule `pick-by-default`).
     assert_eq!(d.legal_actions(), vec![Action::Pick { card: CardRef::monster(1, 1) }]);
     d.apply(Action::Pick { card: CardRef::monster(1, 1) }).unwrap();
     // The face-down 700 and our own are left.
@@ -253,7 +253,7 @@ fn equips_always_ask_for_their_monster() {
     assert_eq!(choices.len(), 1);
     assert_eq!(choices[0].min, 1);
     // The lone monster is on the field: the player is always shown it
-    // (D205), so the script needs no `select = true` (D213).
+    // (rule `pick-by-default`), so the script needs no `select = true` (rule `select-flag-for-deck-picks`).
     assert_eq!(options(&d, LEGENDARY_SWORD), vec![vec![CardRef::monster(0, 0)]]);
     d.players[1].spell_traps[0] = Some(FieldCard::new(TRAP_HOLE, Position::FaceDownDefense, 0));
     assert!(d.choices(CardRef::spell_trap(1, 0)).iter().all(|c| !c.select));
