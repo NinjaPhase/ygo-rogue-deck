@@ -108,7 +108,9 @@ pub(super) fn trunk_panel(view: TrunkView, trunk: &[TrunkEntry], cx: &mut Contex
                 .overflow_y_scroll()
                 .track_scroll(&state.trunk_scroll)
                 .child(v_flex().px(px(8.0)).pt(px(12.0)).pb(px(24.0)).gap(px(12.0)).children(rows))
-                .children(trunk.iter().all(|(_, _, n)| *n == 0).then(|| div().px_2().text_sm().text_color(muted).child(empty_text))),
+                // Only with no tiles at all: ghosts (every copy in the deck)
+                // still fill the grid.
+                .children(trunk.is_empty().then(|| div().px_2().text_sm().text_color(muted).child(empty_text))),
         )
         // The grid fades out at its foot.
         .child(

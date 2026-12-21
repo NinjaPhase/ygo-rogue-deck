@@ -54,7 +54,14 @@ impl AppView {
                 }
                 v.push((PadButton::B, "Back"));
             }
-            Screen::NewSave { .. } | Screen::Shop(_) | Screen::StorySelect(_) => v.push((PadButton::B, "Back")),
+            Screen::Shop(s) if s.pack_view.is_some() => v = vec![(PadButton::Y, "Sort (hold: list)"), (PadButton::B, "Close")],
+            Screen::Shop(s) => {
+                if s.hovered.is_some() {
+                    v.push((PadButton::X, "Check"));
+                }
+                v.push((PadButton::B, "Back"));
+            }
+            Screen::NewSave { .. } | Screen::StorySelect(_) => v.push((PadButton::B, "Back")),
             Screen::StorySpoils(_) => {
                 v = vec![(PadButton::Dpad, "Move"), (PadButton::A, "Spin"), (PadButton::X, "Reroll"), (PadButton::Y, "Spin all"), (PadButton::Start, "Continue")];
             }

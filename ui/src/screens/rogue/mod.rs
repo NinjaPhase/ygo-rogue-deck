@@ -38,37 +38,6 @@ pub(crate) mod spoils;
 pub(crate) use actions::reroll;
 pub use sigils::{boosting_sigils, cursed_parts, sigil_icon, skull_mark};
 
-/// How the shop's pack window orders its cards: by rarity (the rarest
-/// first), or by one of the Trunk's sorts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PackSort {
-    Rarity,
-    Trunk(crate::screens::trunk::SortBy),
-}
-
-impl PackSort {
-    /// Rarity, then the Trunk's sorts (but Newest: a pack's cards weren't
-    /// received).
-    pub fn all() -> Vec<PackSort> {
-        use crate::screens::trunk::SortBy;
-        std::iter::once(PackSort::Rarity).chain(SortBy::ALL.into_iter().filter(|&s| s != SortBy::Newest).map(PackSort::Trunk)).collect()
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            PackSort::Rarity => "Rarity",
-            PackSort::Trunk(s) => s.label(),
-        }
-    }
-
-    /// The next sort, round in a circle (Y on a controller).
-    pub fn next(self) -> Self {
-        let all = Self::all();
-        let i = all.iter().position(|&s| s == self).unwrap_or(0);
-        all[(i + 1) % all.len()]
-    }
-}
-
 /// Something in the shop, for the info panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShopItem {
@@ -95,19 +64,10 @@ pub struct RogueState {
     pub name_scroll: ScrollHandle,
     pub name_since: Option<std::time::Instant>,
     pub name_for: Option<ShopItem>,
-    /// The shop's pack `i` opened to see its cards (Check), the card shown
-    /// in its info panel (and since when, for its name's marquee), and
-    /// the list's and the text's scrolls.
+    /// The shop's pack `i` opened to see its cards (Check), and the
+    /// window's state.
     pub pack_view: Option<usize>,
-    pub pack_card: Option<(duel_core::CardId, duel_core::Rarity)>,
-    pub pack_since: Option<std::time::Instant>,
-    pub pack_scroll: ScrollHandle,
-    pub pack_text: ScrollHandle,
-    pub pack_name: ScrollHandle,
-    /// The pack window's order (Rarity first; Y steps on) and whether its
-    /// list of sorts is open.
-    pub pack_sort: PackSort,
-    pub pack_sort_open: bool,
+    pub pack: crate::screens::pack_view::PackView,
     /// The sigil fusion's effect text's scroll.
     pub fusion_text: ScrollHandle,
     pub shop_scroll: ScrollHandle,
@@ -187,13 +147,7 @@ impl RogueState {
             name_since: None,
             name_for: None,
             pack_view: None,
-            pack_card: None,
-            pack_since: None,
-            pack_scroll: ScrollHandle::new(),
-            pack_text: ScrollHandle::new(),
-            pack_name: ScrollHandle::new(),
-            pack_sort: PackSort::Rarity,
-            pack_sort_open: false,
+            pack: Default::default(),
             fusion_text: ScrollHandle::new(),
             shop_scroll: ScrollHandle::new(),
             shop_text: ScrollHandle::new(),

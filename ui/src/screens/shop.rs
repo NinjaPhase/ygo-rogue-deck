@@ -1,5 +1,6 @@
 //! The card shop: booster packs in a grid on the left, the basket on the
-//! right. Buying opens the pack-opening modal (`pack_open`).
+//! right. Buying opens the pack-opening modal (`pack_open`); Check (X on a
+//! controller) opens a window on a pack's cards (`pack_view`).
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -28,6 +29,12 @@ pub struct ShopState {
     pub message: Option<String>,
     pub grid_scroll: ScrollHandle,
     pub basket_scroll: ScrollHandle,
+    /// The pack highlighted (X checks it).
+    pub hovered: Option<usize>,
+    /// The pack `i` (of `CardDb::pack_sets`) opened to see its cards, and
+    /// the window's state.
+    pub pack_view: Option<usize>,
+    pub pack: crate::screens::pack_view::PackView,
 }
 
 impl ShopState {
@@ -39,6 +46,9 @@ impl ShopState {
             message: None,
             grid_scroll: ScrollHandle::new(),
             basket_scroll: ScrollHandle::new(),
+            hovered: None,
+            pack_view: None,
+            pack: Default::default(),
         }
     }
 
@@ -53,6 +63,26 @@ impl ShopState {
     fn can_add(&self, db: &CardDb, coins: u32, code: &str) -> bool {
         db.set(code).is_some_and(|s| self.total(db) + s.price <= coins)
     }
+}
+
+/// Check pack `i`: a window of the cards it can hold.
+pub(crate) fn open_pack_view(this: &mut AppView, i: usize) {
+    let packs = this.db.as_ref().map_or(0, |db| db.pack_sets().len());
+    if let Some((state, _)) = this.shop_mut()
+        && i < packs
+        && state.opening.is_none()
+    {
+        state.pack_view = Some(i);
+        state.pack.reset();
+    }
+}
+
+/// Close the pack window, back on the pack.
+pub(crate) fn close_pack_view(this: &mut AppView) {
+    let Some((state, _)) = this.shop_mut() else { return };
+    let Some(i) = state.pack_view.take() else { return };
+    state.pack.card = None;
+    this.pending_focus = Some(ElementId::from(("pack-tile", i)));
 }
 
 fn add_to_basket(this: &mut AppView, code: &str) {
@@ -151,6 +181,7 @@ pub fn render(
     db: &CardDb,
     img_dir: &Path,
     pack_dir: &Path,
+    glyphs: &Path,
     cover: &Path,
     window: &mut Window,
     cx: &mut Context<AppView>,
@@ -192,7 +223,20 @@ pub fn render(
                 .child(div().text_sm().text_color(rgb(crate::theme::GOLD)).child(format!("{} coins", set.price)));
             let on: Option<nav::Action> =
                 addable.then(|| Box::new(move |this: &mut AppView, _: &mut Window, _: &mut Context<AppView>| add_to_basket(this, &code)) as _);
-            nav::tile(Target::new(("pack-tile", i)).primary_if(i == 0).scroll(&state.grid_scroll), tile, cx, on)
+            let target = Target::new(("pack-tile", i)).primary_if(i == 0).scroll(&state.grid_scroll).on_focus(move |this, _, _| {
+                if let Some((s, _)) = this.shop_mut() {
+                    s.hovered = Some(i);
+                }
+            });
+            // Check: its cards (whether it can be afforded or not).
+            let check = nav::button(
+                Target::new(("pack-check", i)).scroll(&state.grid_scroll),
+                Btn::new(("pack-check", i)).small().w_full().icon("visibility").label("Check"),
+                false,
+                cx,
+                move |this, _, _| open_pack_view(this, i),
+            );
+            v_flex().flex_none().w(px(PACK_W + 16.0)).gap_1().child(nav::tile(target, tile, cx, on)).child(check)
         })
         .collect::<Vec<_>>();
     let grid = v_flex()
@@ -201,7 +245,7 @@ pub fn render(
         .h_full()
         .gap_2()
         .child(crate::widgets::cy::label("Booster packs"))
-        .child(div().text_sm().text_color(muted).child("Click a pack to add it to your basket."))
+        .child(div().text_sm().text_color(muted).child("Click a pack to add it to your basket; Check shows its cards."))
         .child(
             div()
                 .id("pack-grid")
@@ -317,6 +361,10 @@ pub fn render(
         .opening
         .as_ref()
         .map(|o| pack_open::render(o, &state.focus, db, img_dir, cover, window, cx));
+    let pack_view = state
+        .pack_view
+        .and_then(|i| catalog.get(i).copied())
+        .map(|set| crate::screens::pack_view::modal(&state.pack, set, db, img_dir, glyphs, cx));
 
     div()
         .relative()
@@ -337,12 +385,13 @@ pub fn render(
                         .child(nav::button(
                             Target::new("shop-back"),
                             Btn::new("shop-back").icon("arrow_back").label("Back"),
-                            state.opening.is_some(),
+                            state.opening.is_some() || state.pack_view.is_some(),
                             cx,
                             |this, _, cx| this.leave_shop(cx),
                         )),
                 )
                 .child(h_flex().flex_1().min_h_0().items_start().gap_4().child(grid).child(basket)),
         )
+        .children(pack_view)
         .children(modal)
 }

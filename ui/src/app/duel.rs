@@ -46,7 +46,8 @@ impl AppView {
             Screen::Rogue(r) if r.fusion.is_some() => &r.fusion_text,
             // Card Picker: its info pane's text.
             Screen::Rogue(r) if r.pick_card.is_some() && crate::screens::rogue::choice::picking_card(self) => &r.pick_text,
-            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => &r.pack_text,
+            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => &r.pack.text,
+            Screen::Shop(s) if s.pack_view.is_some() => &s.pack.text,
             Screen::Rogue(r) if r.in_shop => &r.shop_text,
             _ => return,
         };

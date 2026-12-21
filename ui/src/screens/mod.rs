@@ -4,6 +4,7 @@ pub mod duel;
 pub mod hub;
 pub mod pack_fx;
 pub mod pack_open;
+pub mod pack_view;
 pub mod rogue;
 pub mod settings;
 pub mod shop;

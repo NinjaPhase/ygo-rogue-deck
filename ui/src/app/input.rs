@@ -508,6 +508,15 @@ impl AppView {
                     }
                 } else if screens::rogue::choice::on_screen(self) {
                     // Nothing under a sigil's choice.
+                } else if let Some((s, _)) = self.shop_mut() {
+                    // The card shop: X checks the pack highlighted.
+                    if s.pack_view.is_none()
+                        && s.opening.is_none()
+                        && let Some(i) = s.hovered
+                    {
+                        screens::shop::open_pack_view(self, i);
+                        self.audio.play(Sfx::Button);
+                    }
                 } else if let Some((r, _)) = self.rogue_mut()
                     && r.in_shop
                 {
@@ -573,18 +582,19 @@ impl AppView {
                     if self.rogue_mut().is_some_and(|(r, _)| r.opening.is_none() && r.fusion.is_none()) {
                         screens::rogue::actions::reroll_cursed(self);
                     }
+                } else if let Some(v) = screens::pack_view::open_mut(self) {
+                    // The pack window (either shop's): a tap of Y steps its
+                    // sort, a hold opens its list of sorts (no reroll under
+                    // it).
+                    if v.sort_open {
+                        v.sort_open = false;
+                    } else {
+                        self.hold_y(cx);
+                    }
                 } else if let Some((r, _)) = self.rogue_mut()
                     && r.in_shop
                 {
-                    // The pack window: a tap of Y steps its sort, a hold
-                    // opens its list of sorts (no reroll under it).
-                    if r.pack_view.is_some() {
-                        if r.pack_sort_open {
-                            r.pack_sort_open = false;
-                        } else {
-                            self.hold_y(cx);
-                        }
-                    } else if r.opening.is_none() && r.fusion.is_none() {
+                    if r.opening.is_none() && r.fusion.is_none() {
                         screens::rogue::reroll(self);
                     }
                 } else if let Some((r, _)) = self.rogue_mut()
@@ -623,11 +633,9 @@ impl AppView {
                     if let Some((t, _)) = self.trunk_mut() {
                         let side = t.sort_side();
                         t.set_sort(side, t.sort_of(side).next());
-                    } else if let Some((r, _)) = self.rogue_mut()
-                        && r.pack_view.is_some()
-                    {
-                        let next = r.pack_sort.next();
-                        screens::rogue::actions::set_pack_sort(self, next);
+                    } else if let Some(v) = screens::pack_view::open_mut(self) {
+                        let next = v.sort.next();
+                        screens::pack_view::set_sort(self, next);
                         self.audio.play(Sfx::Button);
                     }
                 }
@@ -771,11 +779,9 @@ impl AppView {
                 if let Some((t, _)) = view.trunk_mut() {
                     t.filter_bar = false;
                     t.popup = Some(Popup::Sort(t.sort_side()));
-                } else if let Some((r, _)) = view.rogue_mut()
-                    && r.pack_view.is_some()
-                {
-                    // The shop's pack window: its list of sorts.
-                    r.pack_sort_open = true;
+                } else if let Some(v) = screens::pack_view::open_mut(view) {
+                    // A shop's pack window: its list of sorts.
+                    v.sort_open = true;
                 } else {
                     return;
                 }
@@ -845,11 +851,14 @@ impl AppView {
             Screen::Trunk(t) if t.popup.is_some() => t.popup = None,
             Screen::Trunk(t) if t.filter_bar => t.leave_filter_bar(),
             Screen::Trunk(_) => self.leave_trunk(cx),
-            Screen::Shop(_) => self.leave_shop(cx),
+            Screen::Shop(s) if s.pack_view.is_some() && s.pack.sort_open => s.pack.sort_open = false,
+            Screen::Shop(s) if s.pack_view.is_some() => screens::pack_view::close(self),
+            Screen::Shop(s) if s.opening.is_none() => self.leave_shop(cx),
+            Screen::Shop(_) => {}
             Screen::Rogue(r) if r.checking => r.stop_check(),
             // Card Picker's "Are you sure?": No.
             Screen::Rogue(r) if r.pick_confirm.is_some() => r.pick_confirm = None,
-            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() && r.pack_sort_open => r.pack_sort_open = false,
+            Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() && r.pack.sort_open => r.pack.sort_open = false,
             Screen::Rogue(r) if r.in_shop && r.pack_view.is_some() => crate::screens::rogue::actions::close_pack_view(self),
             Screen::Rogue(r) if r.in_shop && r.opening.is_none() => crate::screens::rogue::actions::leave_shop(self),
             // The sigil modal closes first, back on its card.

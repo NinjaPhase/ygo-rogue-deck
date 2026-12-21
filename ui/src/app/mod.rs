@@ -603,7 +603,7 @@ impl Render for AppView {
             Screen::Shop(t) => match (&self.save, &self.db) {
                 (Some(save), Some(db)) => {
                     let cover = self.paths.cover();
-                    shop::render(t, save, db, &self.paths.img, &self.paths.packs, &cover, window, cx)
+                    shop::render(t, save, db, &self.paths.img, &self.paths.packs, &self.paths.glyphs, &cover, window, cx)
                 }
                 _ => div(),
             },
