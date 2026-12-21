@@ -6,6 +6,40 @@ use super::*;
 impl Duel {
     /// Every action the prompted player may take now.
     pub fn legal_actions(&self) -> Vec<Action> {
+        let mut out = self.legal_actions_all();
+        // Chain Energy: what is played from the hand costs LP.
+        let p = self.prompt().player;
+        let cost = self.hand_cost();
+        if cost > 0 && self.players[p].lp < cost {
+            out.retain(|a| !self.costs_hand_lp(p, a));
+        }
+        out
+    }
+
+    /// `a` (by `p`) plays a card from the hand (Chain Energy's cost).
+    pub(super) fn costs_hand_lp(&self, p: PlayerId, a: &Action) -> bool {
+        match a {
+            Action::NormalSummon { .. } | Action::SetMonster { .. } | Action::SetSpellTrap { .. } => true,
+            Action::Activate { source, .. } => {
+                source.loc == Location::Hand && source.player == p && self.card_at(*source).and_then(|id| self.card(id)).is_some_and(|c| c.kind != CardKind::Monster)
+            }
+            _ => false,
+        }
+    }
+
+    /// Chain Energy's LP for each card played from the hand (each copy
+    /// face-up adds its own).
+    pub(super) fn hand_cost(&self) -> i32 {
+        self.continuous()
+            .into_iter()
+            .map(|(_, _, c)| match c {
+                Continuous::HandCost { n } => n,
+                _ => 0,
+            })
+            .sum()
+    }
+
+    fn legal_actions_all(&self) -> Vec<Action> {
         let _s = crate::prof::span("duel.legal_actions");
         if self.is_over() {
             return Vec::new();
@@ -288,6 +322,7 @@ impl Duel {
                     Some(at)
                 }
                 (Happening::Drew { player, in_draw_phase }, event::DREW) if whose.contains(&player) && !(eff.from_field && in_draw_phase) => None,
+                (Happening::Returned { player, by: b }, event::RETURNED) if whose.contains(&player) && by.contains(&b) => None,
                 (Happening::Set { at, card }, event::SET) | (Happening::Equipped { at, card }, event::EQUIPPED)
                     if whose.contains(&at.player) && self.card_at(at) == Some(card) =>
                 {

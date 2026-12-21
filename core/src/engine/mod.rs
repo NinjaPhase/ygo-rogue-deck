@@ -106,6 +106,9 @@ pub struct Duel {
     /// Cards an effect of the opponent's took from their owner's Deck in
     /// this step (Penguin Knight).
     opp_milled: Vec<CardId>,
+    /// The face-up monsters Kotodama saw last (a newcomer with one's name
+    /// is destroyed).
+    kotodama_seen: Vec<(CardRef, CardId)>,
     /// Field cards that left the field during this step, and the ATK each
     /// had there (see `Left`): `sum(atk, ...)` of destroyed monsters (Time
     /// Wizard's damage), and `count(card, $out.1)` of the cards a
@@ -222,6 +225,7 @@ impl Duel {
             choosing_set: false,
             returns: Vec::new(),
             opp_milled: Vec::new(),
+            kotodama_seen: Vec::new(),
             left_atk: Vec::new(),
             skips: Vec::new(),
             no_battle_damage: [false; 2],

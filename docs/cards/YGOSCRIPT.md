@@ -472,8 +472,23 @@ Series 2, wave 8:
 - `sent_to_graveyard(this, from = deck, by = $opp)` (Penguin Knight);
   `halve_attackers()` in `continuous:` (Mirror Wall).
 
+Series 2, wave 9:
+
+- `targets_of(cards[, where])`: what those cards' chain links target;
+  `other_targets(cards[, where])`: what a single-target link could
+  target instead; `retarget(card, cards)` (Fairy's Hand Mirror, Shift).
+- `attack_target()`, `redirect_attack(cards)`: the attack goes on to
+  that monster, with no replay (Shift).
+- `equipped_to(cards)`, `move_equip(equips, monster)` (Tailor of the
+  Fickle).
+- In `continuous:`, `hand_cost(500)` (Chain Energy: Normal Summons, Sets,
+  Spell/Trap activations and Special Summons from the hand; can't be
+  done without the LP) and `unique_names()` (Kotodama).
+- `when(returned_to_hand($user, by = $opp))`: a Set Trap's (Major Riot).
+  `return_to_hand(cards, slot)` keeps what went back.
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D184) and `COMPILE.md` there (the bytecode).
+(D1–D189) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -554,6 +569,9 @@ Wave 8: `declare(..., pick = 2, by = $opp)`, `ask(..., by = $opp)`,
 `banish(cards, back = standby(p, n))`, `top_of_deck(players, n)`,
 `reveal(cards, slot)`, `position = attack_or_set`, `outer`,
 `sent_to_graveyard(this, from = deck, by = $opp)`, `halve_attackers()`.
+Wave 9: `targets_of`, `other_targets`, `retarget`, `attack_target()`,
+`redirect_attack`, `equipped_to`, `move_equip`, `hand_cost(n)`,
+`unique_names()`, `returned_to_hand(whose, by = who)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).

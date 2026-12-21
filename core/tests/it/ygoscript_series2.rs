@@ -168,6 +168,15 @@ const DIMENSIONHOLE: CardId = 22959079;
 const MAGIC_DRAIN: CardId = 59344077;
 const NEO_BUG: CardId = 16587243; // Insect, Level 4
 const BATTLE_OX_8: CardId = 5053103; // 1700, EARTH Level 4
+// Wave 9.
+const FAIRYS_HAND_MIRROR: CardId = 17653779;
+const TAILOR_OF_THE_FICKLE: CardId = 43641473;
+const CHAIN_ENERGY: CardId = 79323590;
+const JIGEN_BAKUDAN: CardId = 90020065;
+const KOTODAMA: CardId = 19406822;
+const MAJOR_RIOT: CardId = 9074847;
+const SHIFT: CardId = 59560625;
+const HANE_HANE_9: CardId = 7089711;
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -2217,4 +2226,113 @@ fn penguin_knight_waits_for_an_opponents_mill() {
     let d = duel(&[]);
     let id = d.card(PENGUIN_KNIGHT).unwrap();
     assert!(id.effects.iter().any(|e| e.trigger == duel_core::effects::Trigger::MilledByOpp));
+}
+
+// Wave 9.
+
+#[test]
+fn chain_energy_charges_500_for_each_card_from_the_hand() {
+    let mut d = duel(&[SILVER_FANG]);
+    face_up_st(&mut d, 1, 0, CHAIN_ENERGY);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    assert_eq!(d.players[0].lp, 7500);
+    let mut d = duel(&[SILVER_FANG]);
+    face_up_st(&mut d, 1, 0, CHAIN_ENERGY);
+    d.players[0].lp = 400;
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { .. })));
+}
+
+#[test]
+fn kotodama_destroys_a_newcomer_with_the_same_name() {
+    let mut d = duel(&[SILVER_FANG]);
+    place(&mut d, 1, 0, KOTODAMA, Position::FaceUpAttack);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(on_field(&d, 0, SILVER_FANG), 1);
+    assert_eq!(monster(&d, 0, 0), Some(SILVER_FANG), "the one already there stays");
+}
+
+#[test]
+fn tailor_of_the_fickle_moves_an_equip_card() {
+    let mut d = duel(&[TAILOR_OF_THE_FICKLE]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    let mut axe = FieldCard::new(AXE_OF_DESPAIR, Position::FaceUpAttack, 0);
+    axe.equipped_to = Some(CardRef::monster(1, 0));
+    axe.script_equip = [1000, 0];
+    d.players[1].spell_traps[0] = Some(axe);
+    assert_eq!(d.atk(CardRef::monster(1, 0)), 2700);
+    activate(&mut d, TAILOR_OF_THE_FICKLE, vec![CardRef::spell_trap(1, 0)]);
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].spell_traps[0].as_ref().unwrap().equipped_to, Some(CardRef::monster(0, 0)));
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 2200);
+    assert_eq!(d.atk(CardRef::monster(1, 0)), 1700);
+}
+
+#[test]
+fn fairys_hand_mirror_moves_a_spells_target() {
+    let mut d = duel(&[AXE_OF_DESPAIR]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    set_trap(&mut d, 1, 1, FAIRYS_HAND_MIRROR);
+    activate(&mut d, AXE_OF_DESPAIR, vec![CardRef::monster(0, 0)]);
+    activate_at(&mut d, CardRef::spell_trap(1, 1));
+    pass_windows(&mut d);
+    assert_eq!(d.atk(CardRef::monster(1, 0)), 2700);
+    assert_eq!(d.atk(CardRef::monster(0, 0)), 1200);
+}
+
+#[test]
+fn shift_moves_an_attack_to_another_monster() {
+    let mut d = battle_with(&[(0, SILVER_FANG)], &[(0, BATTLE_OX_8), (1, MECHANICALCHASER)], &[SHIFT]);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    activate_at(&mut d, CardRef::spell_trap(1, 0));
+    pass_windows(&mut d);
+    assert_eq!(monster(&d, 0, 0), None, "Silver Fang ran into Mechanicalchaser");
+    assert_eq!(d.players[0].lp, 8000 - 650);
+    assert_eq!(monster(&d, 1, 0), Some(BATTLE_OX_8));
+}
+
+#[test]
+fn jigen_bakudan_tributes_itself_to_burn_half_your_monsters_atk() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, JIGEN_BAKUDAN, Position::FaceDownDefense);
+    place(&mut d, 0, 1, BATTLE_OX_8, Position::FaceUpAttack);
+    place(&mut d, 0, 2, SILVER_FANG, Position::FaceUpAttack);
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    run(&mut d);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[1].lp, 8000 - (1700 + 1200) / 2);
+    assert_eq!((0..3).filter(|&z| monster(&d, 0, z).is_some()).count(), 0);
+}
+
+#[test]
+fn major_riot_answers_a_bounce_with_face_down_summons() {
+    let mut d = duel(&[MYSTICAL_SPACE_TYPHOON]);
+    d.players[0].hand = vec![BATTLE_OX_8];
+    d.players[1].hand = vec![SILVER_FANG];
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 0, 1, BATTLE_OX_8, Position::FaceUpAttack);
+    place(&mut d, 1, 0, HANE_HANE_9, Position::FaceDownDefense);
+    set_trap(&mut d, 0, 0, MAJOR_RIOT);
+    next_turn(&mut d, Phase::Main1);
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    while !matches!(d.prompt().kind, PromptKind::ChooseTargets { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    d.apply(Action::Activate { source: CardRef::monster(1, 0), targets: vec![CardRef::monster(0, 0)] }).unwrap();
+    for _ in 0..10 {
+        if !options_at(&d, CardRef::spell_trap(0, 0)).is_empty() {
+            break;
+        }
+        d.apply(Action::Pass).unwrap();
+    }
+    activate_at(&mut d, CardRef::spell_trap(0, 0));
+    pass_windows(&mut d);
+    for p in 0..2 {
+        let down: Vec<Position> = (0..5).filter_map(|z| d.players[p].monsters[z].as_ref().map(|m| m.position)).collect();
+        assert_eq!(down, vec![Position::FaceDownDefense], "player {p}");
+    }
 }

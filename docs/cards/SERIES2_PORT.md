@@ -22,7 +22,8 @@ Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 `seeds/series2_wave2.json` (wave 2's cards), `seeds/series2_wave3.json`
 (wave 3's), `seeds/series2_wave4.json` (wave 4's), `seeds/series2_wave5.json` (wave
 5's), `seeds/series2_wave6.json` (wave 6's), `seeds/series2_wave7.json` (wave
-7's), `seeds/series2_wave8.json` (wave 8's) and `seeds/series2_duel.json`
+7's), `seeds/series2_wave8.json` (wave 8's), `seeds/series2_wave9.json` (wave
+9's) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -140,16 +141,24 @@ the Deck, and face-up Attack or face-down Defense summons.
 - **Thousand Eyes Bible (+3, 36 of 38):** Insect Imitation,
   Dimensionhole, Magic Drain.
 
+## Scripted (wave 9)
+
+New targets for a link or an attack, Equip Cards moved, LP for cards
+played from the hand, monsters with one name, and a bounce answered.
+
+- **Magic Ruler (+3, 34 of 35):** Fairy's Hand Mirror, Tailor of the
+  Fickle, Chain Energy.
+- **Pharaoh's Servant (+2, 40 of 45):** Jigen Bakudan, Kotodama.
+- **Curse of Anubis (+1, 35 of 42):** Major Riot.
+- **Thousand Eyes Bible (+1, 37 of 38):** Shift.
+
 ## Still to do, by what they need
 
 - **Toons:** Toon World, Manga Ryu-Ran, Toon Mermaid, Toon Summoned Skull,
   Blue-Eyes Toon Dragon.
-- **Lasting rules on the duel:** Kotodama, Chain Energy, Ground Collapse
-  (choosing empty zones).
-- **Control and attacks:** Shift, Major Riot, Tailor of the Fickle.
+- **Lasting rules on the duel:** Ground Collapse (choosing empty zones).
 - **The opponent chooses, or a card is declared:** Forced Requisition,
-  Prohibition (a card name), Weather Report, Morphing Jar #2, Jigen
-  Bakudan.
-- **Negation and replacement:** Fairy's Hand Mirror, Kiseitai, Parasite
-  Paracide, Magical Hats.
+  Prohibition (a card name), Weather Report, Morphing Jar #2.
+- **Negation and replacement:** Kiseitai, Parasite Paracide, Magical
+  Hats.
 - **Graveyard:** Graverobber.

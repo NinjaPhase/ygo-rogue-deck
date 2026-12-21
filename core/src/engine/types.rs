@@ -77,6 +77,9 @@ pub enum Happening {
     Equipped { at: CardRef, card: CardId },
     /// `player` drew, in their Draw Phase's draw or not (Appropriate).
     Drew { player: PlayerId, in_draw_phase: bool },
+    /// A monster of `player`'s went from the field to the hand by an
+    /// effect of `by`'s (Major Riot).
+    Returned { player: PlayerId, by: PlayerId },
 }
 
 /// What kind of decision the engine is waiting for.

@@ -373,3 +373,18 @@ card mirror_wall {
         ];
     }
 }
+
+// Wave 9.
+
+card major_riot {
+    effect {
+        label: "You can activate this card when 1 or more of your monsters are returned from the field to your hand by your opponent's effect. Return all Monster Cards on the field to your respective hands. Both you and your opponent then Special Summon from your hand the same number of Monster Cards on the field in face-down Defense Position.";
+        condition: [ when(returned_to_hand($user, by = $opp)) ];
+        resolve: [
+            return_to_hand(all(monster, $user.monster_zone), 1),
+            return_to_hand(all(monster, $opp.monster_zone), 2),
+            special_summon(select(monster, count($out.1), $user.hand, select = true), position = set),
+            special_summon(select(monster, count($out.2), $opp.hand, by = $opp), position = set, to = owner)
+        ];
+    }
+}

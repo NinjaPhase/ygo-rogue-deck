@@ -286,6 +286,10 @@ pub enum Continuous {
     NotAttacked { pred: u16 },
     /// `halve_attackers()` (Mirror Wall).
     HalveAttackers,
+    /// `hand_cost(n)` (Chain Energy).
+    HandCost { n: i32 },
+    /// `unique_names()` (Kotodama).
+    UniqueNames,
 }
 
 /// One pick an effect asks for, as the UI shows it.

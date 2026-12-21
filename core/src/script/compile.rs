@@ -781,6 +781,13 @@ impl Cx<'_> {
             ("cannot_set", []) => Ok((op::continuous::NO_SETS, 0, 0, 0, 0)),
             // Mirror Wall.
             ("halve_attackers", []) => Ok((op::continuous::HALVE_ATTACKERS, 0, 0, 0, 0)),
+            // Kotodama.
+            ("unique_names", []) => Ok((op::continuous::UNIQUE_NAMES, 0, 0, 0, 0)),
+            // Chain Energy.
+            ("hand_cost", [n]) => match &n.kind {
+                ExprKind::Int(n) if *n > 0 => Ok((op::continuous::HAND_COST, 0, 0, *n as i32, 0)),
+                _ => self.err(&n.pos, "the LP for each card, like 500"),
+            },
             // DNA Surgery.
             ("race_becomes", [Expr { kind: ExprKind::Call(d, a), .. }]) if d == "declared" && a.is_empty() => Ok((op::continuous::RACE_DECLARED, 0, 0, 0, 0)),
             ("race_becomes", _) => self.err(&e.pos, "`race_becomes` takes `declared()`: race_becomes(declared())"),
@@ -964,6 +971,17 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 1);
                 Ok(())
             }
+            // Major Riot: `returned_to_hand($user, by = $opp)`.
+            "returned_to_hand" => {
+                let usage = "`returned_to_hand` takes whose monster and by whose effect: returned_to_hand($user, by = $opp)";
+                let [who, Expr { kind: ExprKind::Named(n, by), .. }] = ev_args.as_slice() else { return self.err(&ev.pos, usage) };
+                let (Some(who), Some(by)) = (who_mask(who), who_mask(by).filter(|_| n == "by")) else { return self.err(&ev.pos, usage) };
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::RETURNED);
+                put_smart(&mut self.out, who);
+                put_smart(&mut self.out, by);
+                Ok(())
+            }
             "took_damage" | "set" | "drew" => {
                 let [who] = ev_args.as_slice() else { return self.err(&ev.pos, format!("`{name}` takes whose: {name}($user)")) };
                 let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
@@ -1049,7 +1067,7 @@ impl Cx<'_> {
             }
             _ => self.err(
                 &ev.pos,
-                format!("unknown event `{name}` (known: summoned, would_be_summoned, flipped, attacked, battled, destroyed_by_battle, battle_damage, attack_declared, activated, card_activated, sent_to_graveyard, took_damage, destroyed, set, discarded, control_changed, drew, equipped)"),
+                format!("unknown event `{name}` (known: summoned, would_be_summoned, flipped, attacked, battled, destroyed_by_battle, battle_damage, attack_declared, activated, card_activated, sent_to_graveyard, took_damage, destroyed, set, discarded, control_changed, drew, equipped, returned_to_hand)"),
             ),
         }
     }
@@ -1460,6 +1478,41 @@ impl Cx<'_> {
                 self.op(Op::BanishUntil);
                 Ok(Ty::Cards)
             }
+            // Fairy's Hand Mirror, Shift.
+            "targets_of" | "other_targets" => {
+                self.arity(e, name, args, &[1, 2], "chain links' cards, and optionally where: other_targets($event.card, $user.monster_zone)")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                if let Some(z) = args.get(1) {
+                    self.cards_in(z)?;
+                }
+                self.op(if name == "targets_of" { Op::TargetsOf } else { Op::OtherTargets });
+                put_smart(&mut self.out, (args.len() == 2) as u16);
+                Ok(Ty::Cards)
+            }
+            "attack_target" => {
+                self.arity(e, name, args, &[0], "nothing: attack_target() is the monster attacked now")?;
+                self.op(Op::AttackTargetOf);
+                Ok(Ty::Cards)
+            }
+            "equipped_to" => {
+                self.arity(e, name, args, &[1], "equip cards: equipped_to($target.1)")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(Op::EquippedToOf);
+                Ok(Ty::Cards)
+            }
+            "retarget" | "move_equip" => {
+                self.arity(e, name, args, &[2], "a link's card and its new target: retarget($event.card, select(...)); move_equip($target.1, select(...))")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.want(&args[1], pred, &[Ty::Cards])?;
+                self.op(if name == "retarget" { Op::Retarget } else { Op::MoveEquip });
+                Ok(Ty::Cards)
+            }
+            "redirect_attack" => {
+                self.arity(e, name, args, &[1], "the monster now attacked: redirect_attack(select(...))")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(Op::RedirectAttack);
+                Ok(Ty::Cards)
+            }
             "top_of_deck" => {
                 self.arity(e, name, args, &[2], "players and a count: top_of_deck($user | $opp, 5)")?;
                 self.want(&args[0], pred, &[Ty::Players])?;
@@ -1468,9 +1521,14 @@ impl Cx<'_> {
                 Ok(Ty::Cards)
             }
             "return_to_hand" | "banish" => {
-                self.arity(e, name, args, &[1], "the cards: banish($target.1)")?;
+                self.arity(e, name, args, &[1, 2], "the cards and, optionally, an out slot: banish($target.1), return_to_hand(all(monster, $user.monster_zone), 1)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 self.op(if name == "banish" { Op::Banish } else { Op::ReturnToHand });
+                // Major Riot: how many went back.
+                if let Some(s) = args.get(1) {
+                    let n = self.slot(s)?;
+                    self.store_out(n);
+                }
                 Ok(Ty::Cards)
             }
             "change_position" => {
@@ -1900,7 +1958,7 @@ impl Cx<'_> {
             _ => self.err(
                 &e.pos,
                 format!(
-                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, top_of_deck, if, win, when, during)"
+                    "unknown function `{name}` (known: all, count, min, max, select, random, target, destroy, destroy_at, destroy_instead, send_to_graveyard, discard, tribute, special_summon, flip, reveal, return_to_hand, add_to_hand, banish, change_position, draw, equip, link, set_card, skip_next, turn_player, gain_lp, damage, pay_lp, cannot_attack_next_turn, cannot_activate, choose_player, fusion_summon, reorder_deck_top, set_atk, take_control, negate_effect, negate_activation, negate_summon, turns_equipped, call_coin, sum, ritual_summon, lose_lp, toss_coins, no_battle_damage, end_battle_phase, give_control, to_deck_top, swap_atk_def, standby_phases_equipped, mark, marked, takes_battle_damage, ask, lp, boost, to_deck, keep_position, negate, no_spell_traps, start_of_main_phase_1, switch_control, battle_phase, equip_monster, destroyed_by_battle, equips_of, declare, declared, top_of_deck, targets_of, other_targets, retarget, attack_target, redirect_attack, equipped_to, move_equip, if, win, when, during)"
                 ),
             ),
         }

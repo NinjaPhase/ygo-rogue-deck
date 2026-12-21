@@ -381,3 +381,28 @@ card cyber_jar {
         ];
     }
 }
+
+// Wave 9.
+
+// Its Standby Phase effect only once its FLIP effect has resolved.
+card jigen_bakudan {
+    effect {
+        label: "FLIP: After this card is flipped, Tribute it during your Standby Phase to destroy all monsters you control and inflict damage equal to half of the total ATK of the destroyed cards (excluding this monster) to your opponent.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ mark(this) ];
+    }
+    effect {
+        label: "FLIP: After this card is flipped, Tribute it during your Standby Phase to destroy all monsters you control and inflict damage equal to half of the total ATK of the destroyed cards (excluding this monster) to your opponent.";
+        prompt: "Tribute \"Jigen Bakudan\" to destroy your monsters?";
+        condition: [ during(phase($user, standby_phase)), marked(this) ];
+        cost: [ tribute(this) ];
+        resolve: [ destroy(all(monster, $user.monster_zone), 1), damage($opp, sum(atk, $out.1) / 2) ];
+    }
+}
+
+card kotodama {
+    effect {
+        label: "If there are face-up monsters with the same name on the field, destroy those monsters. (If a monster is Summoned or flipped face-up that has the same name as a monster that is already face-up on the field, the new face-up monster is destroyed. If they are Summoned or flipped face-up at the same time, they are all destroyed.)";
+        continuous: [ unique_names() ];
+    }
+}

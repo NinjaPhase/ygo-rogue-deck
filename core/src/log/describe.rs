@@ -176,6 +176,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
                             Happening::Set { at, .. } => format!("Set {}", describe_ref(duel, at)),
                             Happening::Equipped { at, .. } => format!("equipped {}", describe_ref(duel, at)),
                             Happening::Drew { player, .. } => format!("p{player} drew"),
+                            Happening::Returned { player, .. } => format!("p{player}'s monster went back to the hand"),
                         })
                         .collect();
                     what.join(", ")

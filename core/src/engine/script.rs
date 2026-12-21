@@ -337,6 +337,44 @@ impl Duel {
             Op::EventCard => st.stack.push(Value::Cards(env.event.into_iter().collect())),
             Op::It => st.stack.push(Value::Cards(env.it.into_iter().collect())),
             Op::Outer => st.stack.push(Value::Cards(env.outer.into_iter().collect())),
+            // The targets of the links of these cards (Fairy's Hand Mirror).
+            Op::TargetsOf | Op::OtherTargets => {
+                let within: Option<Vec<CardRef>> = if arg(0) == 1 {
+                    Some(match pop(st)? {
+                        Value::Zones(zs) => zs.into_iter().flat_map(|(p, z)| self.zone_cards(p, z)).collect(),
+                        Value::Cards(c) => c,
+                        v => return Err(format!("`{}` in {v:?}", i.op.name())),
+                    })
+                } else {
+                    None
+                };
+                let of = cards(pop(st)?)?;
+                let mut out: Vec<CardRef> = Vec::new();
+                for l in self.chain.iter().filter(|l| of.contains(&l.source)) {
+                    if i.op == Op::TargetsOf {
+                        out.extend(l.targets.iter().map(|(r, _)| *r));
+                    } else {
+                        out.extend(self.retargets(l));
+                    }
+                }
+                if let Some(w) = within {
+                    out.retain(|r| w.contains(r));
+                }
+                out.dedup();
+                st.stack.push(Value::Cards(out));
+            }
+            Op::AttackTargetOf => {
+                let t = match self.attack {
+                    Some((a, AttackTarget::Monster(z))) => vec![CardRef::monster(opponent(a.player), z)],
+                    _ => Vec::new(),
+                };
+                st.stack.push(Value::Cards(t));
+            }
+            Op::EquippedToOf => {
+                let of = cards(pop(st)?)?;
+                let to: Vec<CardRef> = of.iter().filter_map(|&r| self.field_card(r).and_then(|f| f.equipped_to)).collect();
+                st.stack.push(Value::Cards(to));
+            }
             // The top n of each's Deck, top first (Cyber Jar).
             Op::TopOfDeck => {
                 let n = match pop(st)? {
@@ -626,6 +664,9 @@ impl Duel {
             | Op::Declare
             | Op::AskOpp
             | Op::BanishUntil
+            | Op::Retarget
+            | Op::MoveEquip
+            | Op::RedirectAttack
             | Op::Mark
             | Op::Ask
             | Op::BoostTurn
@@ -822,6 +863,17 @@ impl Duel {
                 st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
+            Op::Retarget | Op::MoveEquip => {
+                take(st);
+                take(st);
+                st.stack.push(Value::Cards(Vec::new()));
+                Vec::new()
+            }
+            Op::RedirectAttack => {
+                take(st);
+                st.stack.push(Value::Cards(Vec::new()));
+                Vec::new()
+            }
             Op::BoostTurn => {
                 take(st);
                 Vec::new()
@@ -951,6 +1003,25 @@ impl Duel {
 
     /// Every target list a scripted effect can be activated with (as
     /// `target_options`); empty when it can't be.
+    /// What the link `l` could target instead of its one target: its
+    /// effect's targets now, when its only choice is that one target.
+    fn retargets(&self, l: &Link) -> Vec<CardRef> {
+        let [(now, _)] = l.targets.as_slice() else { return Vec::new() };
+        let Some(id) = self.card_at(l.source) else { return Vec::new() };
+        let Some(eff) = self.card(id).and_then(|c| c.effects.get(l.effect)) else { return Vec::new() };
+        let choices = self.script_choices(eff, id);
+        if choices.len() != 1 || !choices[0].name.starts_with("target") {
+            return Vec::new();
+        }
+        self.script_target_options(eff, l.player, l.source, l.trigger_card)
+            .into_iter()
+            .filter_map(|t| match t.as_slice() {
+                [r] if r != now => Some(*r),
+                _ => None,
+            })
+            .collect()
+    }
+
     pub(super) fn script_target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
         let _s = crate::prof::span("duel.target_options");
         let Some(id) = self.card_at(source) else { return Vec::new() };
@@ -1430,6 +1501,14 @@ impl Duel {
                         Position::FaceUpAttack
                     };
                     let to = if to_owner { self.owner_of(r) } else { me };
+                    // Chain Energy: from the hand, for LP.
+                    let cost = self.hand_cost();
+                    if r.loc == Location::Hand && cost > 0 {
+                        if self.players[to].lp < cost {
+                            continue;
+                        }
+                        self.change_lp(to, -cost, false, ev);
+                    }
                     if let Some(zone) = self.vm_special_summon(to, r, position, false, ctx.card, ctx.procedure, ev) {
                         done.push(CardRef::monster(to, zone));
                     }
@@ -1607,6 +1686,13 @@ impl Duel {
                 for (r, card, _, owner) in self.take_all(&cards(pop()).into_iter().filter(|r| is_field(r.loc)).collect::<Vec<_>>(), ev) {
                     self.put_in_hand(owner, card, ev);
                     ev.push(Event::ReturnedToHand { player: r.player, card });
+                    // Major Riot answers it.
+                    if r.loc == Location::Monster && r.player != me {
+                        let h = Happening::Returned { player: r.player, by: me };
+                        if !self.happenings.contains(&h) {
+                            self.happenings.push(h);
+                        }
+                    }
                     done.push(r);
                 }
                 st.stack.push(Value::Cards(done));
@@ -1621,6 +1707,64 @@ impl Duel {
                     self.players[owner].banished.push(card);
                     ev.push(Event::Banished { player: r.player, card, by: me });
                     done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // The link of this card targets these instead (Fairy's Hand
+            // Mirror, Shift).
+            Op::Retarget => {
+                let to = cards(pop());
+                let of = cards(pop());
+                let mut done = Vec::new();
+                if let Some(&new) = to.first()
+                    && let Some(id) = self.card_at(new)
+                    && let Some(l) = self.chain.iter_mut().rev().find(|l| of.contains(&l.source))
+                {
+                    l.targets = vec![(new, id)];
+                    done.push(new);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // The attack goes on to this monster (Shift): no replay.
+            Op::RedirectAttack => {
+                let to = cards(pop());
+                let mut done = Vec::new();
+                if let Some(&new) = to.iter().find(|r| r.loc == Location::Monster)
+                    && let Some((a, _)) = self.attack
+                    && new.player != a.player
+                    && let Some(id) = self.card_at(new)
+                {
+                    let target = AttackTarget::Monster(new.idx);
+                    self.attack = Some((a, target));
+                    for t in self.todo.iter_mut().chain(self.spawned.iter_mut()) {
+                        if let Todo::DamageStart { attacker, target: tt, defender, .. } = t
+                            && *attacker == a.idx
+                        {
+                            *tt = target;
+                            *defender = Some(id);
+                        }
+                    }
+                    self.attack_field = self.opponent_monsters();
+                    done.push(new);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // These Equip Cards go to that monster (Tailor of the Fickle).
+            Op::MoveEquip => {
+                let to = cards(pop());
+                let what = cards(pop());
+                let mut done = Vec::new();
+                if let Some(&m) = to.iter().find(|r| r.loc == Location::Monster && self.field_card(**r).is_some_and(|f| f.position.is_face_up())) {
+                    for r in what {
+                        let Some(f) = self.field_card_mut(r).filter(|f| f.equipped_to.is_some() && f.equipped_to != Some(m)) else { continue };
+                        f.equipped_to = Some(m);
+                        let card = f.card;
+                        ev.push(Event::Equip { player: r.player, card, to: m });
+                        if let Some(id) = self.card_at(m) {
+                            self.happenings.push(Happening::Equipped { at: m, card: id });
+                        }
+                        done.push(r);
+                    }
                 }
                 st.stack.push(Value::Cards(done));
             }

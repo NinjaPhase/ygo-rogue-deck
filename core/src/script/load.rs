@@ -296,7 +296,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
             // A Set Trap's activation on a draw (Appropriate).
-            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET].contains(&ev)
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED].contains(&ev)
                 || ev == event::EQUIPPED && w != 0
                 || ev == event::DREW && card.kind == CardKind::Trap && i == 0 =>
             {
@@ -304,7 +304,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 d.whose = controller(w);
                 // `from = field`; for a draw, `outside = draw_phase`.
                 d.from_field = (ev == event::TO_GRAVEYARD || ev == event::DREW) && k == 1;
-                d.event_by = if ev == event::DESTROYED { controller(k) } else { Controller::Any };
+                d.event_by = if ev == event::DESTROYED || ev == event::RETURNED { controller(k) } else { Controller::Any };
                 Trigger::Happened
             }
             Some([ev, _, by]) if ev == event::DISCARDED => {
@@ -395,6 +395,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::LP_SCALED_ATK => Continuous::EquippedLpScaledAtk,
                 continuous::GRAVE_DAMAGE => Continuous::GraveDamage { n: x },
                 continuous::HALVE_ATTACKERS => Continuous::HalveAttackers,
+                continuous::HAND_COST => Continuous::HandCost { n: x },
+                continuous::UNIQUE_NAMES => Continuous::UniqueNames,
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }

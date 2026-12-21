@@ -164,6 +164,23 @@ ops! {
     /// then: Dimensionhole), another card to its owner's hand (Lightforce
     /// Sword).
     BanishUntil = 0x8E, "banish_until", [];
+    /// Cards (chain links' cards)[, cards or zones if the flag is 1] → the
+    /// cards those links target (there).
+    TargetsOf = 0x8F, "targets_of", [Smart];
+    /// The same → the cards the link could target instead, for a link
+    /// with a single target (Fairy's Hand Mirror, Shift).
+    OtherTargets = 0x90, "other_targets", [Smart];
+    /// → the monster attacked now (Shift).
+    AttackTargetOf = 0x91, "attack_target", [];
+    /// Cards (a link's card), cards → its target is now those cards.
+    Retarget = 0x92, "retarget", [];
+    /// Cards → the attack goes on to that monster (Shift).
+    RedirectAttack = 0x93, "redirect_attack", [];
+    /// Equip cards, a monster → they are equipped to it (Tailor of the
+    /// Fickle).
+    MoveEquip = 0x94, "move_equip", [];
+    /// Equip cards → the monsters they are equipped to.
+    EquippedToOf = 0x95, "equipped_to", [];
     LoadTarget = 0x2A, "load_target", [Smart];
     LoadOut = 0x2B, "load_out", [Smart];
     StoreOut = 0x2C, "store_out", [Smart];
@@ -567,6 +584,13 @@ pub mod continuous {
     /// `halve_attackers()`: the opponent's monsters that attack while this
     /// card is face-up have their ATK halved while it stays (Mirror Wall).
     pub const HALVE_ATTACKERS: u16 = 23;
+    /// `hand_cost(n)`: each player pays n LP for each card they Normal
+    /// Summon, Special Summon, Set or activate from the hand (Chain
+    /// Energy).
+    pub const HAND_COST: u16 = 24;
+    /// `unique_names()`: monsters with the same name can't be on the field
+    /// together; a newcomer is destroyed (Kotodama).
+    pub const UNIQUE_NAMES: u16 = 25;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -692,6 +716,10 @@ pub mod event {
     /// a monster of theirs was (Armored Glass, a Set Trap); `$event.card`
     /// is the monster.
     pub const EQUIPPED: u16 = 19;
+    /// `returned_to_hand(<whose>, by = <who>)`: a monster of theirs went
+    /// from the field to the hand by an effect of that player's (Major
+    /// Riot). Kinds: the `by` mask.
+    pub const RETURNED: u16 = 20;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.

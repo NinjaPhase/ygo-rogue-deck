@@ -26,6 +26,14 @@ impl Duel {
         if self.prompt().kind == PromptKind::Idle && !matches!(action, Action::NextPhase | Action::ToEndPhase | Action::EndTurn) {
             self.phase_acted = true;
         }
+        // Chain Energy: LP for a card played from the hand.
+        let cost = self.hand_cost();
+        if cost > 0 {
+            let p = self.prompt().player;
+            if self.costs_hand_lp(p, &action) {
+                self.change_lp(p, -cost, false, ev);
+            }
+        }
         match action {
             Action::NextPhase => {
                 let next = match self.phase {
@@ -165,6 +173,12 @@ impl Duel {
         self.flush_spawned();
         self.advance(ev);
         self.check_state(ev);
+        // Kotodama destroyed a newcomer: what that starts goes on.
+        while self.kotodama(ev) {
+            self.flush_spawned();
+            self.advance(ev);
+            self.check_state(ev);
+        }
         self.leaving_field.clear();
         self.left_atk.clear();
         self.check_win(ev);
@@ -303,5 +317,45 @@ impl Duel {
             self.check_state(ev);
             self.flush_spawned();
         }
+    }
+
+    /// Kotodama: monsters with the same name can't be on the field
+    /// together. Newcomers with an old one's name are destroyed; else all
+    /// of them are (arrived together, or there as Kotodama came). Whether
+    /// it destroyed any.
+    pub(super) fn kotodama(&mut self, ev: &mut Vec<Event>) -> bool {
+        let up: Vec<(CardRef, CardId)> = (0..2)
+            .flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)))
+            .filter_map(|r| self.field_card(r).filter(|m| m.position.is_face_up()).map(|m| (r, m.card)))
+            .collect();
+        let on = self.continuous().into_iter().any(|(_, _, c)| c == Continuous::UniqueNames);
+        let mut doomed = Vec::new();
+        if on {
+            let mut names: Vec<String> = Vec::new();
+            for &(_, id) in &up {
+                let k = self.name_key(id);
+                if !names.contains(&k) {
+                    names.push(k);
+                }
+            }
+            for name in names {
+                let same: Vec<CardRef> = up.iter().filter(|(_, id)| self.name_key(*id) == name).map(|(r, _)| *r).collect();
+                if same.len() < 2 {
+                    continue;
+                }
+                let (old, new): (Vec<CardRef>, Vec<CardRef>) =
+                    same.into_iter().partition(|r| self.kotodama_seen.iter().any(|(q, id)| q == r && self.card_at(*r) == Some(*id)));
+                if old.is_empty() || new.is_empty() {
+                    doomed.extend(old);
+                }
+                doomed.extend(new);
+            }
+        }
+        let any = !doomed.is_empty();
+        for r in doomed {
+            self.destroy_as(r, false, false, ev);
+        }
+        self.kotodama_seen = up.into_iter().filter(|&(r, id)| self.card_at(r) == Some(id)).collect();
+        any
     }
 }
