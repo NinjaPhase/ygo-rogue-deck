@@ -147,6 +147,9 @@ pub enum Trigger {
     /// After damage calculation, this card battled a monster (D.D.
     /// Warrior). The trigger's card is that monster.
     AfterDamageCalc,
+    /// After damage calculation, this card attacked a monster (Zone Eater).
+    /// The trigger's card is that monster.
+    AfterAttacking,
     /// This card was destroyed by battle and sent to the GY (The Unhappy
     /// Maiden).
     DestroyedByBattle,
@@ -295,6 +298,10 @@ pub enum Continuous {
     NotAttacked { pred: u16 },
     /// `halve_attackers()` (Mirror Wall).
     HalveAttackers,
+    /// `halve_def_against(attribute == LIGHT)`: attacked by a monster of
+    /// one of these Attributes, its DEF is halved in damage calculation
+    /// (Dark Artist).
+    HalveDefAgainst { attributes: Vec<String> },
     /// `hand_cost(n)` (Chain Energy).
     HandCost { n: i32 },
     /// `unique_names()` (Kotodama).

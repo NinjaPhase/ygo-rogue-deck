@@ -104,8 +104,13 @@ new file. Scripting a card twice is a compile error naming both places.
   needs one for its materials.
 - The `effects` column holds old JSON. It isn't read any more, but it can
   hint at what an effect does.
-- A card number missing from `set_cards` is a gap in the data import.
-  Report it; don't make the card up.
+- A card number missing from `set_cards` is a gap in the data import
+  (`ygoc --check` lists the set short). Never skip the card for it: if it
+  is in `cards.db` under another set, re-run
+  `python tools/cards/import_ocg.py --code <SET>` (it links every card of
+  the set's Yugipedia list that `cards.db` has, whatever set it was added
+  under) and script it with the rest. Only a card truly absent from
+  `cards.db` is reported; don't make that one up.
 
 Sort the cards that need scripts into three groups:
 

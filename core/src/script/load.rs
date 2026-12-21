@@ -279,6 +279,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::FLIPPED => Trigger::Flip,
             Some([ev, _, _]) if ev == event::ATTACKED => Trigger::Attacked,
             Some([ev, _, _]) if ev == event::BATTLED => Trigger::AfterDamageCalc,
+            Some([ev, _, _]) if ev == event::ATTACKED_MONSTER => Trigger::AfterAttacking,
             Some([ev, _, _]) if ev == event::DESTROYED_BY_BATTLE => Trigger::DestroyedByBattle,
             // Any monster its controller controls (Robbin' Goblin).
             Some([ev, w, 1]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::AnyBattleDamage,
@@ -412,6 +413,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::PARASITE => Continuous::Parasite,
                 continuous::RACE_SIDE => Continuous::RaceSide { race: x as u16 },
                 continuous::SPELLS_SET_FIRST => Continuous::SpellsSetFirst,
+                continuous::HALVE_DEF_AGAINST => Continuous::HalveDefAgainst {
+                    // The same bits, read as Attributes.
+                    attributes: crate::effects::ATTRIBUTES.iter().enumerate().filter(|(k, _)| r >> k & 1 == 1).map(|(_, a)| a.to_string()).collect(),
+                },
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }

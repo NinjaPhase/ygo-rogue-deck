@@ -1,6 +1,6 @@
 {
   "name": "Booster 3 effect cards",
-  "desc": "Turn 3, your Main Phase 1. Hand: Ancient Telescope (shows the top 5 cards of their Deck), Polymerization with Kuwagata α + Hercules Beetle (Kwagar Hercules) and Sonic Maid + Beautiful Headhuntress (Warrior of Tradition) in the Extra Deck. Field: Wodan (900 ATK, +100 for each face-up Plant: your Yashinoki and their Living Vase = 1100), Patrol Robo (end the turn twice: in your next Standby Phase you may pick 1 of their face-down cards, a Set Kagemusha of the Blue Flame or a Set Trap Hole, and see it), Cyber Soldier of Darkworld (Machine). Set Traps: Reverse Trap (reverses every + and - to ATK and DEF until the End Phase: try Reinforcements after it, with Wodan's Plant bonus on the field), Reinforcements (+500 ATK to a face-up monster till the end of the turn), Castle Walls (+500 DEF likewise). Ultimate Offering isn't scripted yet and isn't in the seed.",
+  "desc": "Turn 3, your Main Phase 1. Hand: Ancient Telescope (shows the top 5 cards of their Deck), Polymerization with Kuwagata α + Hercules Beetle (Kwagar Hercules) and Sonic Maid + Beautiful Headhuntress (Warrior of Tradition) in the Extra Deck. Field: Wodan (900 ATK, +100 for each face-up Plant: your Yashinoki and their Living Vase = 1100), Patrol Robo (end the turn twice: in your next Standby Phase you may pick 1 of their face-down cards, a Set Kagemusha of the Blue Flame or a Set Trap Hole, and see it), Cyber Soldier of Darkworld (Machine). Set Traps: Reverse Trap (reverses every + and - to ATK and DEF until the End Phase: try Reinforcements after it, with Wodan's Plant bonus on the field), Reinforcements (+500 ATK to a face-up monster till the end of the turn), Castle Walls (+500 DEF likewise). Dark Artist (Defense Position, 1400 DEF) with their LIGHT Binding Chain (1000 ATK) to attack it on their turn: its DEF is halved to 700 in damage calculation, so it is destroyed (against a non-LIGHT attacker it keeps 1400). Hourglass of Courage in the hand: Normal Summon it (550/600 until the End Phase of your next turn, then 2200/2400), or Set it and Flip Summon it. Polymerization also makes Vermillion Sparrow (Rhaimundos of the Red Sword + Fireyarou) and Skullbird (Takuhee + Temple of Skulls). Ultimate Offering isn't scripted yet and isn't in the seed.",
   "seed": 2026,
   "board": {
     "turn": 3,
@@ -14,7 +14,12 @@
         "Kuwagata α",
         "Hercules Beetle",
         "Sonic Maid",
-        "Beautiful Headhuntress"
+        "Beautiful Headhuntress",
+        "Hourglass of Courage",
+        "Rhaimundos of the Red Sword",
+        "Fireyarou",
+        "Takuhee",
+        "Temple of Skulls"
       ],
       "monsters": [
         {
@@ -32,6 +37,10 @@
         {
           "card": "Cyber Soldier of Darkworld",
           "pos": "atk"
+        },
+        {
+          "card": "Dark Artist",
+          "pos": "def"
         }
       ],
       "spell_traps": [
@@ -41,7 +50,9 @@
       ],
       "extra": [
         "Kwagar Hercules",
-        "Warrior of Tradition"
+        "Warrior of Tradition",
+        "Vermillion Sparrow",
+        "Skullbird"
       ]
     },
     "them": {
@@ -60,6 +71,10 @@
         },
         {
           "card": "Silver Fang",
+          "pos": "atk"
+        },
+        {
+          "card": "Binding Chain",
           "pos": "atk"
         }
       ],

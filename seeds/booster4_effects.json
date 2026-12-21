@@ -1,6 +1,6 @@
 {
   "name": "Booster 4 effect cards",
-  "desc": "Turn 3, your Main Phase 1. Hand: Graceful Charity (draw 3, then discard 2: discard Cockroach Knight to see it go back on top of your Deck, since it is sent to the Graveyard from anywhere). Field: The Wicked Worm Beast (end your turn: it returns to your hand in your End Phase; their copy returns in their End Phase, not yours), a Set The Wicked Worm Beast (face-down, so it stays), Cockroach Knight (try Dark Hole from the hand: it is destroyed and returns to the top of the Deck). Set Trap: Call of the Grave (end your turn; the opponent holds Monster Reborn with Summoned Skull in their Graveyard: if they activate it, answer with Call of the Grave to negate it). White Hole isn't scripted (it needs protection from destruction) and isn't in the seed.",
+  "desc": "Turn 3, your Main Phase 1. Hand: Graceful Charity (draw 3, then discard 2: discard Cockroach Knight to see it go back on top of your Deck, since it is sent to the Graveyard from anywhere), Dark Hole (destroys Cockroach Knight, which returns to the top of the Deck). Field: The Wicked Worm Beast (end your turn: it returns to your hand in your End Phase; their copy returns in their End Phase, not yours). Set Trap: Call of the Grave (end your turn; the opponent holds Monster Reborn with Summoned Skull in their Graveyard: if they activate it, answer with Call of the Grave to negate it). Battle Phase (your monsters can attack): Zone Eater into their Silver Fang in Defense, Swordsman from a Distant Land into their Set Silver Fang (flipped by the attack): the monster attacked is destroyed in the End Phase of the 5th turn, counting this one (turn 7); Karakuri Spider into their Summoned Skull (DARK): destroyed after damage calculation. Spells in the hand: Warrior Elimination (your Swordsman and their Doron), Acid Rain (your Karakuri Spider), Eradicating Aerosol (your Cockroach Knight), Breath of Light (their Haniwa); Eternal Drought has no face-up Fish on the field and can't be activated until one is there. Polymerization with Fairy Dragon + Amazon of the Seas + Zone Eater makes Aqua Dragon; Sea Kamen + Gruesome Goo + a second Amazon of the Seas makes Man-Eating Black Shark. White Hole isn't scripted (it needs protection from destruction) and isn't in the seed.",
   "seed": 2026,
   "board": {
     "turn": 3,
@@ -11,7 +11,19 @@
       "hand": [
         "Graceful Charity",
         "Cockroach Knight",
-        "Dark Hole"
+        "Dark Hole",
+        "Warrior Elimination",
+        "Acid Rain",
+        "Eradicating Aerosol",
+        "Breath of Light",
+        "Eternal Drought",
+        "Polymerization",
+        "Fairy Dragon",
+        "Amazon of the Seas",
+        "Amazon of the Seas",
+        "Zone Eater",
+        "Sea Kamen",
+        "Gruesome Goo"
       ],
       "monsters": [
         {
@@ -19,27 +31,54 @@
           "pos": "atk"
         },
         {
-          "card": "The Wicked Worm Beast",
-          "pos": "set"
+          "card": "Cockroach Knight",
+          "pos": "atk"
         },
         {
-          "card": "Cockroach Knight",
+          "card": "Zone Eater",
+          "pos": "atk"
+        },
+        {
+          "card": "Swordsman from a Distant Land",
+          "pos": "atk"
+        },
+        {
+          "card": "Karakuri Spider",
           "pos": "atk"
         }
       ],
       "spell_traps": [
         "Call of the Grave"
+      ],
+      "extra": [
+        "Aqua Dragon",
+        "Man-Eating Black Shark"
       ]
     },
     "them": {
       "lp": 8000,
       "hand": [
-        "Monster Reborn",
-        "Silver Fang"
+        "Monster Reborn"
       ],
       "monsters": [
         {
-          "card": "The Wicked Worm Beast",
+          "card": "Silver Fang",
+          "pos": "def"
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "set"
+        },
+        {
+          "card": "Summoned Skull",
+          "pos": "def"
+        },
+        {
+          "card": "Doron",
+          "pos": "atk"
+        },
+        {
+          "card": "Haniwa",
           "pos": "atk"
         }
       ],

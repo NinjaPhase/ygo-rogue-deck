@@ -56,5 +56,5 @@ fn ocg_sets_add_only_normal_monsters() {
             assert!(c.is_monster() && c.subtypes.contains(&Subtype::Normal), "{code}: {} isn't a Normal Monster", c.name);
         }
     }
-    assert!(db.set("B4").unwrap().incomplete);
+    assert!(db.set("VOL4").unwrap().incomplete);
 }

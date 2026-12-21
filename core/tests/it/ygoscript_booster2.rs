@@ -17,6 +17,7 @@ const GUST_FAN: CardId = 55321970;
 const SOUL_OF_THE_PURE: CardId = 47852924;
 const OOKAZI: CardId = 19523799;
 const THE_INEXPERIENCED_SPY: CardId = 81820689;
+const DARK_PIERCING_LIGHT: CardId = 45895206;
 
 const MABARREL: CardId = 98795934; // DARK 1700/1400
 const ROGUE_DOLL: CardId = 91939608; // LIGHT 1600/1000
@@ -148,4 +149,27 @@ fn the_inexperienced_spy_shows_the_card_the_player_picks() {
     assert!(!ev.contains(&Event::Revealed { player: 1, card: SILVER_FANG }));
     assert_eq!(d.players[1].hand.len(), 2);
     assert!(d.players[0].graveyard.contains(&THE_INEXPERIENCED_SPY));
+}
+
+#[test]
+fn dark_piercing_light_flips_all_their_face_down_monsters_and_only_theirs() {
+    assert_eq!(db().get(DARK_PIERCING_LIGHT).unwrap().effects.len(), 1);
+    // Nothing face-down on their side: it can't be activated, whatever I control.
+    let mut d = duel(&[DARK_PIERCING_LIGHT]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceDownDefense);
+    place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack);
+    assert!(options(&d, DARK_PIERCING_LIGHT).is_empty());
+
+    let mut d = duel(&[DARK_PIERCING_LIGHT]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceDownDefense);
+    place(&mut d, 1, 0, SILVER_FANG, Position::FaceDownDefense);
+    place(&mut d, 1, 1, KAGEMUSHA, Position::FaceDownDefense);
+    place(&mut d, 1, 2, MABARREL, Position::FaceUpAttack);
+    assert_eq!(options(&d, DARK_PIERCING_LIGHT).len(), 1);
+    activate(&mut d, DARK_PIERCING_LIGHT, vec![]);
+    assert_eq!(d.players[1].monsters[0].as_ref().unwrap().position, Position::FaceUpDefense);
+    assert_eq!(d.players[1].monsters[1].as_ref().unwrap().position, Position::FaceUpDefense);
+    assert_eq!(d.players[1].monsters[2].as_ref().unwrap().position, Position::FaceUpAttack);
+    assert_eq!(d.players[0].monsters[0].as_ref().unwrap().position, Position::FaceDownDefense, "mine stays");
+    assert!(d.players[0].graveyard.contains(&DARK_PIERCING_LIGHT));
 }

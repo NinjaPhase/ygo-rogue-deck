@@ -19,6 +19,17 @@ const CASTLE_WALLS: CardId = 44209392;
 const KWAGAR_HERCULES: CardId = 95144193;
 const WARRIOR_OF_TRADITION: CardId = 56413937;
 const ULTIMATE_OFFERING: CardId = 80604091;
+const DARK_ARTIST: CardId = 72520073; // DARK Fiend 600/1400
+const HOURGLASS_OF_COURAGE: CardId = 43530283; // 1100/1200
+const VERMILLION_SPARROW: CardId = 35752363;
+const SKULLBIRD: CardId = 8327462;
+const RHAIMUNDOS: CardId = 62403074;
+const FIREYAROU: CardId = 71407486;
+const TAKUHEE: CardId = 3170832;
+const TEMPLE_OF_SKULLS: CardId = 732302;
+const POLYMERIZATION: CardId = 24094653;
+const BINDING_CHAIN: CardId = 8058240; // LIGHT 1000/1100
+const DORON: CardId = 756652; // EARTH 900/500
 
 const YASHINOKI: CardId = 41061625; // Plant
 const LIVING_VASE: CardId = 34320307; // Plant
@@ -102,8 +113,12 @@ fn booster3s_cards_load() {
         assert_eq!(db.get(id).unwrap().effects.len(), 1, "{id}");
     }
     // The Fusion Monsters only name their materials; Ultimate Offering has no script.
-    for id in [KWAGAR_HERCULES, WARRIOR_OF_TRADITION] {
+    for id in [KWAGAR_HERCULES, WARRIOR_OF_TRADITION, VERMILLION_SPARROW, SKULLBIRD] {
         assert!(db.get(id).unwrap().effects.is_empty(), "{id}");
+        assert!(!db.get(id).unwrap().unimplemented, "{id}");
+    }
+    for id in [DARK_ARTIST, HOURGLASS_OF_COURAGE] {
+        assert_eq!(db.get(id).unwrap().effects.len(), 1, "{id}");
     }
     assert!(db.get(ULTIMATE_OFFERING).unwrap().unimplemented);
 }
@@ -261,4 +276,121 @@ fn reverse_trap_changes_nothing_with_no_boosts_about() {
     activate_set(&mut d, CardRef::spell_trap(0, 0));
     assert_eq!(d.atk(CardRef::monster(0, 0)), 1200);
     assert!(d.players[0].graveyard.contains(&REVERSE_TRAP));
+}
+
+/// The mandatory trigger waiting, if any: activate it and let it resolve.
+fn use_trigger(d: &mut Duel) {
+    if let PromptKind::ChooseTargets { source } = d.prompt().kind {
+        let targets = options_at(d, source).into_iter().next().unwrap_or_default();
+        d.apply(Action::Activate { source, targets }).unwrap();
+        run(d);
+    }
+}
+
+/// Ends the turn and goes to the next player's Main Phase 1.
+fn next_turn(d: &mut Duel) {
+    let turn = d.turn;
+    while d.turn == turn {
+        run(d);
+        let a = if d.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
+        d.apply(a).unwrap();
+    }
+    while d.phase != Phase::Main1 {
+        run(d);
+        d.apply(Action::NextPhase).unwrap();
+    }
+    run(d);
+}
+
+#[test]
+fn the_new_fusion_monsters_are_made_from_their_materials() {
+    for (fusion, materials) in [(VERMILLION_SPARROW, [RHAIMUNDOS, FIREYAROU]), (SKULLBIRD, [TAKUHEE, TEMPLE_OF_SKULLS])] {
+        let mut d = duel(&[POLYMERIZATION, materials[0]]);
+        d.players[0].extra = vec![fusion].into();
+        assert!(options_at(&d, hand_ref(&d, POLYMERIZATION)).is_empty(), "one material is not enough");
+        d.players[0].hand.push(duel_core::pile::Card::from(materials[1]));
+        let options = options_at(&d, hand_ref(&d, POLYMERIZATION));
+        assert_eq!(options.len(), 1);
+        assert_eq!(options[0].len(), 3, "the Fusion Monster and its 2 materials");
+    }
+}
+
+#[test]
+fn dark_artist_has_half_its_def_only_in_damage_calculation_against_a_light_attacker() {
+    // A LIGHT 1000 ATK monster attacks the Dark Artist in Defense: 1000 is
+    // under its 1400 DEF, but over the 700 it has in damage calculation.
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, DARK_ARTIST, Position::FaceUpDefense);
+    place(&mut d, 1, 0, BINDING_CHAIN, Position::FaceUpAttack);
+    next_turn(&mut d);
+    let artist = CardRef::monster(0, 0);
+    assert_eq!(d.def(artist), 1400);
+    d.apply(Action::NextPhase).unwrap(); // Battle Phase
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    run(&mut d);
+    assert!(d.players[0].monsters[0].is_none(), "1000 beats 700");
+    assert!(d.players[0].graveyard.contains(&DARK_ARTIST));
+    assert_eq!(d.players[0].lp, 8000, "a Defense Position monster costs no LP");
+}
+
+#[test]
+fn dark_artist_keeps_its_def_against_an_attacker_that_is_not_light() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, DARK_ARTIST, Position::FaceUpDefense);
+    place(&mut d, 1, 0, DORON, Position::FaceUpAttack); // EARTH 900/500
+    next_turn(&mut d);
+    d.apply(Action::NextPhase).unwrap();
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    run(&mut d);
+    assert_eq!(monster(&d, 0, 0), Some(DARK_ARTIST));
+    // 900 ATK against 1400 DEF: the attacker's controller takes 500.
+    assert_eq!(d.players[1].lp, 8000 - 500);
+}
+
+fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
+    d.players[p].monsters[z].as_ref().map(|m| m.card)
+}
+
+#[test]
+fn hourglass_of_courage_is_halved_until_the_end_of_your_next_turn_then_doubled() {
+    let mut d = duel(&[HOURGLASS_OF_COURAGE]);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    use_trigger(&mut d);
+    let h = CardRef::monster(0, 2);
+    assert_eq!(monster(&d, 0, 2), Some(HOURGLASS_OF_COURAGE));
+    assert_eq!((d.atk(h), d.def(h)), (550, 600), "turn 1");
+    next_turn(&mut d); // their turn 2
+    assert_eq!((d.atk(h), d.def(h)), (550, 600), "their turn");
+    next_turn(&mut d); // my turn 3
+    assert_eq!((d.atk(h), d.def(h)), (550, 600), "my next turn");
+    while d.phase != Phase::End {
+        d.apply(Action::NextPhase).unwrap();
+        run(&mut d);
+    }
+    assert_eq!((d.atk(h), d.def(h)), (2200, 2400), "from the End Phase of my next turn");
+    next_turn(&mut d);
+    next_turn(&mut d);
+    assert_eq!((d.atk(h), d.def(h)), (2200, 2400), "and after");
+}
+
+#[test]
+fn hourglass_of_courage_is_halved_when_flip_summoned_too() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, HOURGLASS_OF_COURAGE, Position::FaceDownDefense);
+    next_turn(&mut d);
+    next_turn(&mut d);
+    d.apply(Action::FlipSummon { zone: 0 }).unwrap();
+    run(&mut d);
+    use_trigger(&mut d);
+    let h = CardRef::monster(0, 0);
+    assert_eq!((d.atk(h), d.def(h)), (550, 600));
+}
+
+#[test]
+fn hourglass_of_courage_is_not_halved_when_set_or_special_summoned() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, HOURGLASS_OF_COURAGE, Position::FaceUpAttack);
+    let h = CardRef::monster(0, 0);
+    assert_eq!((d.atk(h), d.def(h)), (1100, 1200));
 }

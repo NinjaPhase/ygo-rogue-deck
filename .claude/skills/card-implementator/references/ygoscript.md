@@ -21,7 +21,7 @@ Read `references/card-interpretations.md` before scripting: this file says what 
 language can say, that one says what a card's text means.
 
 **Scripted so far:** all of Series 1 (OCG Vol.1 to Vol.7, Starter Box,
-Premium Pack 1 and 2), Booster 1, 2, 3 (but Ultimate Offering), 4 (but White Hole), 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
+Premium Pack 1 and 2), Booster 1, 2, 3 (but Ultimate Offering), 4 (but White Hole), 5 and 6 (the cards the data import once left out of B2, B3 and B4 included), G4 (the Duel Monsters 4 Yugi Deck
 promos), and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
 Bible).
@@ -298,6 +298,7 @@ the event opens. `$event.card` is the card the event happened to.
 | `flipped(this)` | "FLIP:" |
 | `attacked(this)` | A monster attacked this card; after damage calculation, from the field or GY; `$event.card` the attacker |
 | `battled(this)` | It battled; after damage calculation, before destruction; `$event.card` the other monster |
+| `attacked_monster(this)` | This card attacked a monster (not directly; not when it was attacked); after damage calculation, before destruction; `$event.card` the monster it attacked (Zone Eater, Karakuri Spider) |
 | `destroyed_by_battle(this)` | It was destroyed by battle (in the GY) |
 | `battle_damage(this, $opp)` | It inflicted battle damage |
 | `battle_damage($user.monster_zone, $opp)` | Any of your monsters did (a face-up card: Robbin' Goblin) |
@@ -417,7 +418,8 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `flip(cards)` | Face-up; FLIP effects start (`flip_effects = false`: they don't) |
 | `keep_position(cards, until = end_of_turn \| end_of_next_turn)` | Its controller can't change it |
 | `cannot_attack_next_turn(cards)` | |
-| `destroy_at(cards, end_phases(n, who))`, `destroy_at(cards, end_of_turn)` | A countdown |
+| `destroy_at(cards, end_phases(n, who))`, `destroy_at(cards, end_of_turn)` | A countdown, from the next turn. `end_phases(5, $user \| $opp)` counts both players' End Phases, this turn's too (Zone Eater) |
+| `halve_then_double_original(cards)` | Their original ATK and DEF are halved (rounded up) until the End Phase of their controller's next turn, then doubled while they stay (Hourglass of Courage) |
 
 ### Equips, links, control
 
@@ -516,6 +518,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `set_spells_first()` | Spell Cards are activated only Set, from their controller's next turn (Anti-Spell Fragrance) |
 | `reveal_hand(who \| turn_player())` | The Eye of Truth |
 | `race_becomes(declared())` | DNA Surgery |
+| `halve_def_against(attribute == LIGHT)` | While this monster is attacked by one of those Attributes, its DEF is halved (rounded up) in damage calculation (Dark Artist) |
 | `megamorph(equipped)`, `grave_damage(n)`, `halve_attackers()`, `hand_cost(n)`, `unique_names()`, `parasite()`, `toon(toon_world)`, `battle_substitute(equipped_monster)`, `reflect_battle_damage(this)` | One card each: Megamorph, Skull Invitation, Mirror Wall, Chain Energy, Kotodama, Kiseitai, the Toons, Relinquished |
 | `win(condition)` | With `from: hand;`: that player wins when it holds (Exodia) |
 

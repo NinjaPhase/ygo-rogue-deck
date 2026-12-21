@@ -1,10 +1,5 @@
-// OCG Booster 4 (B4): its 4 scripted cards with effects.
-// Zone Eater, Swordsman from a Distant Land, Karakuri Spider, Aqua Dragon,
-// Man-Eating Black Shark, Warrior Elimination, Acid Rain, Eradicating
-// Aerosol, Breath of Light and Eternal Drought are on the set's list but
-// missing from `set_cards` (gaps in the data import, which links them to
-// other sets) and are not scripted. White Hole (B4-039) is left
-// unimplemented: it needs protection from destruction (monsters that
+// OCG Booster 4 (B4): its 14 scripted cards with effects (2 of them Fusion
+// Monsters). White Hole (B4-039) is left unimplemented: it needs protection from destruction (monsters that
 // "cannot be destroyed by that Dark Hole's effect"), which the engine
 // doesn't have. The other cards are Normal Monsters. Labels are the cards'
 // current text.
@@ -27,7 +22,66 @@ card cockroach_knight {
     }
 }
 
+card zone_eater {
+    effect {
+        label: "A monster attacked by this card will be destroyed during the End Phase of the 5th turn after the attack.";
+        condition: [ when(attacked_monster(this)) ];
+        resolve: [ destroy_at(all(face_up, $event.card), end_phases(5, $user | $opp)) ];
+    }
+}
+
+card swordsman_from_a_distant_land {
+    effect {
+        label: "If this card attacked an opponent's monster, after damage calculation: Destroy that monster during the 5th End Phase after the attack.";
+        condition: [ when(attacked_monster(this)) ];
+        resolve: [ destroy_at(all(face_up, $event.card), end_phases(5, $user | $opp)) ];
+    }
+}
+
+card karakuri_spider {
+    effect {
+        label: "If this card attacks a DARK monster, destroy the attack target after damage calculation.";
+        condition: [ when(attacked_monster(this)), $event.card.attribute == DARK ];
+        resolve: [ destroy($event.card) ];
+    }
+}
+
 // Spells.
+
+card warrior_elimination {
+    effect {
+        label: "Destroy all Warrior monsters on the field.";
+        resolve: [ destroy(all(face_up & race == WARRIOR, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card acid_rain {
+    effect {
+        label: "Destroy all face-up Machine-Type monsters on the field.";
+        resolve: [ destroy(all(face_up & race == MACHINE, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card eradicating_aerosol {
+    effect {
+        label: "Destroy all Insect monsters on the field.";
+        resolve: [ destroy(all(face_up & race == INSECT, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card breath_of_light {
+    effect {
+        label: "Destroy all face-up Rock-Type monsters on the field.";
+        resolve: [ destroy(all(face_up & race == ROCK, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card eternal_drought {
+    effect {
+        label: "Destroy all face-up Fish-Type monsters on the field.";
+        resolve: [ destroy(all(face_up & race == FISH, ($user | $opp).monster_zone)) ];
+    }
+}
 
 card graceful_charity {
     effect {
@@ -50,3 +104,8 @@ card call_of_the_grave {
         resolve: [ negate_effect($event.card, 1) ];
     }
 }
+
+// Fusion Monsters: their materials.
+
+card aqua_dragon { materials: [fairy_dragon, amazon_of_the_seas, zone_eater]; }
+card man_eating_black_shark { materials: [sea_kamen, gruesome_goo, amazon_of_the_seas]; }

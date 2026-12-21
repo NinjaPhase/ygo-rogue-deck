@@ -1,6 +1,5 @@
-// OCG Booster 2 (B2): its 9 cards with effects, all Spells (6 Equip
-// Spells, 3 Normal Spells). B2-037 is missing from `set_cards` (a gap in the
-// data import) and is not scripted. The other cards are Normal Monsters.
+// OCG Booster 2 (B2): its 10 cards with effects, all Spells (6 Equip
+// Spells, 4 Normal Spells). The other cards are Normal Monsters.
 // Labels are the cards' current text, "LP" for "Life Points": the Equip
 // Spells' printed "A LIGHT monster equipped with this card increases its
 // ATK by 400 points and decreases its DEF by 200 points." is, as PSCT,
@@ -70,5 +69,15 @@ card the_inexperienced_spy {
     effect {
         label: "Select and see 1 card in your opponent's hand.";
         resolve: [ select(card, 1, $opp.hand, 1), reveal($out.1) ];
+    }
+}
+
+card dark_piercing_light {
+    effect {
+        label: "Flip all face-down monsters on your opponent's side of the field face-up.";
+        // It needs a face-down monster to flip (ygopro), unlike Swords of
+        // Revealing Light's "if": rule `dark-piercing-light`.
+        condition: [ count(face_down, $opp.monster_zone) > 0 ];
+        resolve: [ flip(all(face_down, $opp.monster_zone)) ];
     }
 }

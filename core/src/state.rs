@@ -202,6 +202,10 @@ pub struct FieldCard {
     /// Removal's doubling): Reverse Trap doesn't reverse it.
     #[serde(default)]
     pub turn_scaled: Option<(i32, i32, u32)>,
+    /// Its original ATK and DEF are halved until the End Phase of that turn,
+    /// and doubled after it (Hourglass of Courage).
+    #[serde(default)]
+    pub halved_until: Option<u32>,
     /// A card attached to a monster (`equipped_to`): what it is to it.
     #[serde(default)]
     pub tie: Tie,
@@ -233,6 +237,9 @@ pub struct Doom {
     pub of: u32,
     pub whose: PlayerId,
     pub since: u32,
+    /// Every player's End Phase counts, not only `whose` (Zone Eater).
+    #[serde(default)]
+    pub any: bool,
 }
 
 impl FieldCard {
@@ -284,6 +291,7 @@ impl FieldCard {
             marked: false,
             turn_boost: None,
             turn_scaled: None,
+            halved_until: None,
             tie: Tie::default(),
             attacks_this_turn: 0,
         }

@@ -748,6 +748,7 @@ impl Duel {
             | Op::AddToHand
             | Op::DestroyAt
             | Op::CannotAttackNextTurn
+            | Op::HalveThenDouble
             | Op::Discard
             | Op::Tribute
             | Op::Random
@@ -957,7 +958,7 @@ impl Duel {
                 }
                 Vec::new()
             }
-            Op::Reveal | Op::DestroyAt | Op::CannotAttackNextTurn | Op::DestroyInstead => {
+            Op::Reveal | Op::DestroyAt | Op::CannotAttackNextTurn | Op::HalveThenDouble | Op::DestroyInstead => {
                 take(st);
                 Vec::new()
             }
@@ -2422,13 +2423,26 @@ impl Duel {
                 let n = i.args[0].int() as u32;
                 let mask = i.args[1].int() as u16;
                 // 0: this turn's End Phase (Karate Man, Limiter Removal).
+                // Both players' (Zone Eater): this turn's End Phase is the 1st.
+                let any = n > 0 && mask == who::USER | who::OPP;
                 let (left, whose, since) = match n {
                     0 => (1, self.turn_player, self.turn - 1),
+                    _ if any => (n, self.turn_player, self.turn - 1),
                     _ => (n, if mask == who::USER { me } else { opponent(me) }, self.turn),
                 };
                 for r in cards(pop()) {
                     if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
-                        m.doom = Some(crate::state::Doom { left, of: left, whose, since });
+                        m.doom = Some(crate::state::Doom { left, of: left, whose, since, any });
+                    }
+                }
+            }
+            // Halved until the End Phase of its controller's next turn,
+            // doubled after (Hourglass of Courage).
+            Op::HalveThenDouble => {
+                let (tp, turn) = (self.turn_player, self.turn);
+                for r in cards(pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.halved_until = Some(if r.player == tp { turn + 2 } else { turn + 1 });
                     }
                 }
             }

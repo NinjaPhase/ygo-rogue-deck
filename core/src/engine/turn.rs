@@ -140,7 +140,7 @@ impl Duel {
                 let r = CardRef::monster(p, z);
                 let turn = self.turn;
                 let Some(m) = self.field_card_mut(r) else { continue };
-                let Some(d) = m.doom.as_mut().filter(|d| d.whose == tp && turn > d.since) else { continue };
+                let Some(d) = m.doom.as_mut().filter(|d| (d.any || d.whose == tp) && turn > d.since) else { continue };
                 d.left = d.left.saturating_sub(1);
                 if d.left == 0 {
                     self.destroy(r, false, ev);

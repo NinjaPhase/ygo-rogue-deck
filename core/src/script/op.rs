@@ -486,6 +486,10 @@ ops! {
     /// from the card's own ATK or DEF (a doubling: Limiter Removal), so
     /// Reverse Trap leaves them alone.
     BoostScaled = 0xA5, "boost_scaled", [Addr, Addr];
+    /// Monsters: their original ATK and DEF are halved until the End Phase
+    /// of their controller's next turn, and doubled after that (Hourglass
+    /// of Courage).
+    HalveThenDouble = 0xA6, "halve_then_double_original", [];
 }
 
 /// `Op::Declare`'s kinds.
@@ -667,6 +671,11 @@ pub mod continuous {
     /// activating them, and can't activate one until their next turn
     /// after Setting it (Anti-Spell Fragrance).
     pub const SPELLS_SET_FIRST: u16 = 29;
+    /// `halve_def_against(attribute == LIGHT)`: while this monster is being
+    /// attacked by a monster of those Attributes, its DEF is halved
+    /// during damage calculation (Dark Artist). The Attribute bits are
+    /// `effects::ATTRIBUTES`'s.
+    pub const HALVE_DEF_AGAINST: u16 = 30;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -801,6 +810,10 @@ pub mod event {
     /// `discarded_from_hand(<whose>)`: they discarded from the hand: a
     /// Trap's activation (Forced Requisition), or, face-up, each time.
     pub const HAND_DISCARD: u16 = 22;
+    /// `attacked_monster(this)`: after damage calculation, this card
+    /// attacked a monster (Zone Eater, Karakuri Spider). `$event.card` is
+    /// that monster.
+    pub const ATTACKED_MONSTER: u16 = 23;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.

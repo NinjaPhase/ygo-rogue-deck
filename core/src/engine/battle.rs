@@ -277,6 +277,7 @@ impl Duel {
                 let d_ref = CardRef::monster(op, z);
                 if self.is(a_ref, a_is) && d_is.is_some_and(|t| self.is(d_ref, t)) {
                     self.spawn_trigger(a_ref, card, Trigger::AfterDamageCalc, Some(d_ref));
+                    self.spawn_trigger(a_ref, card, Trigger::AfterAttacking, Some(d_ref));
                     self.spawn_trigger(d_ref, d, Trigger::AfterDamageCalc, Some(a_ref));
                 }
             }

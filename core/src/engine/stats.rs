@@ -53,6 +53,13 @@ impl Duel {
             .filter(|f| f.position.is_face_up())
             .find_map(|f| f.script_original)
             .map_or(base, |o| o[k_orig]);
+        // Hourglass of Courage: halved (rounded up) until the End Phase of
+        // its controller's next turn, doubled after.
+        let base = match self.field_card(r).and_then(|m| m.halved_until) {
+            Some(t) if self.turn < t || self.turn == t && self.phase != Phase::End => (base + 1) / 2,
+            Some(_) => base * 2,
+            None => base,
+        };
         // Megamorph: doubled while its controller has less LP, halved
         // while more.
         let immune = self.spell_immune(r);
@@ -122,6 +129,20 @@ impl Duel {
             .filter(|&(_, _, t)| t == self.turn)
             .map_or(0, |(a, d, _)| if k == 0 { a } else { d });
         let total = (base + sign * (equips + field) + scaled).max(0);
+        // Dark Artist: attacked by a monster of those Attributes, its DEF
+        // is halved (rounded up) in damage calculation.
+        if k == 1
+            && self.in_damage_calc
+            && let Some((a, AttackTarget::Monster(z))) = self.attacking()
+            && r == CardRef::monster(opponent(a.player), z)
+            && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| {
+                let attrs = self.attributes_of(a);
+                c.effects.iter().flat_map(|e| &e.continuous).any(|c| matches!(c, Continuous::HalveDefAgainst { attributes: xs } if xs.iter().any(|x| attrs.iter().any(|y| y.eq_ignore_ascii_case(x)))))
+            })
+            && !self.negated_at(r)
+        {
+            return (total + 1) / 2;
+        }
         // Mirror Wall: halved (rounded up) for each still there.
         if k == 0
             && let Some(m) = self.field_card(r)

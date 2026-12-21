@@ -19,7 +19,11 @@ its FLIP monsters activate with no target (Magician of Faith with no Spell
 in the GY); ours don't, as the official ruling says.
 
 A card number missing from `set_cards` (Vol.4 has no `VOL4-030`) is a gap
-in the data import. Report it; don't make the card up.
+in the data import. If the card is in `cards.db` (under a later set, as
+Booster 2's Dark-Piercing Light and Booster 4's Zone Eater were), re-run
+`python tools/cards/import_ocg.py --code <SET>`: it links the cards of the
+set's Yugipedia list that are in `cards.db` now, and is safe to repeat.
+Only a card absent from `cards.db` is reported; don't make it up.
 
 **A set `cards.db` doesn't have** (`ygoc --check <CODE>` finds no cards):
 add it to `tools/cards/ocg_sets.json` (`code`, its Yugipedia name, the

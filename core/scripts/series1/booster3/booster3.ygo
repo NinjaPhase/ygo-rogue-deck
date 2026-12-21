@@ -1,7 +1,5 @@
-// OCG Booster 3 (B3): its 8 cards with effects (2 of them Fusion Monsters).
-// B3-016, B3-023, B3-025 and B3-034 are missing from `set_cards` (gaps in
-// the data import) and are not scripted. Ultimate Offering (B3-040) is left
-// unimplemented: it needs an effect that makes a Normal Summon/Set. The
+// OCG Booster 3 (B3): its 12 cards with effects (4 of them Fusion Monsters).
+// Ultimate Offering (B3-040) is left unimplemented: it needs an effect that makes a Normal Summon/Set. The
 // other cards are Normal Monsters. Labels are the cards' text in
 // `cards.db`, "LP" for "Life Points" (Wodan, Patrol Robo and Ancient
 // Telescope were never reprinted with PSCT).
@@ -25,6 +23,21 @@ card patrol_robo {
             select(face_down, 1, $opp.field, 1),
             reveal($out.1)
         ];
+    }
+}
+
+card dark_artist {
+    effect {
+        label: "If this card is being attacked by a LIGHT monster, its DEF is halved during damage calculation only.";
+        continuous: [ halve_def_against(attribute == LIGHT) ];
+    }
+}
+
+card hourglass_of_courage {
+    effect {
+        label: "If this card is Normal or Flip Summoned, its original ATK and DEF are halved until the End Phase of your next turn. After that, the original ATK and DEF are doubled.";
+        condition: [ when(summoned(this, NORMAL | FLIP)) ];
+        resolve: [ halve_then_double_original(all(face_up, this)) ];
     }
 }
 
@@ -70,3 +83,5 @@ card castle_walls {
 
 card kwagar_hercules { materials: [kuwagata, hercules_beetle]; }
 card warrior_of_tradition { materials: [sonic_maid, beautiful_headhuntress]; }
+card vermillion_sparrow { materials: [rhaimundos_of_the_red_sword, fireyarou]; }
+card skullbird { materials: [takuhee, temple_of_skulls]; }

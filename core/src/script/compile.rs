@@ -411,7 +411,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
     "activated", "add_to_hand", "all", "ask", "attack_cost", "attack_declared", "attack_options",
-    "attack_target", "attacked", "attacks", "banish", "banish_instead", "battle_damage",
+    "attack_target", "attacked", "attacked_monster", "attacks", "banish", "banish_instead", "battle_damage",
     "battle_phase", "battle_substitute", "battled", "boost", "borrow", "call_coin",
     "cannot_activate", "cannot_attack", "cannot_attack_next_turn", "cannot_be_attacked",
     "cannot_change_position", "cannot_set", "card_activated", "change_position", "choose_player",
@@ -420,7 +420,7 @@ pub const FUNCTIONS: &[&str] = &[
     "discarded_from_hand", "draw", "drawn", "drew", "during", "end_battle_phase", "equip",
     "equip_monster", "equipped", "equipped_to", "equips_of", "excavate", "flip", "flipped",
     "free_zones", "fusion_summon", "gain_lp", "give_control", "grave_damage", "halve_attackers",
-    "hand_cost", "if", "keep_position", "link", "lock_position", "lock_zones", "lose_lp", "lp",
+    "halve_def_against", "halve_then_double_original", "hand_cost", "if", "keep_position", "link", "lock_position", "lock_zones", "lose_lp", "lp",
     "mark", "marked", "max", "megamorph", "min", "move_equip", "negate", "negate_activation",
     "negate_effect", "negate_summon", "no_battle_damage", "no_position_changes", "no_spell_traps", "other_targets",
     "parasite", "pay_lp", "phase", "piercing", "race_becomes", "random", "redirect_attack",
@@ -749,13 +749,19 @@ impl Cx<'_> {
 
     /// `lasts: end_phases(3, $opp)` → (End Phases, whose).
     fn lasts(&self, e: &Expr) -> Result<(u16, u16), Error> {
+        self.lasts_of(e, false)
+    }
+
+    /// [`Self::lasts`]; with `both`, `end_phases(5, $user | $opp)` counts
+    /// every player's End Phase (Zone Eater).
+    fn lasts_of(&self, e: &Expr, both: bool) -> Result<(u16, u16), Error> {
         let ExprKind::Call(f, args) = &e.kind else { return self.err(&e.pos, "expected `end_phases(<count>, <whose>)`") };
         if f != "end_phases" {
             return self.err(&e.pos, format!("`lasts:` takes `end_phases(<count>, <whose>)`, not `{f}`"));
         }
         let [n, who] = args.as_slice() else { return self.err(&e.pos, "`end_phases` takes a count and whose: end_phases(3, $opp)") };
         let ExprKind::Int(n) = n.kind else { return self.err(&n.pos, "the number of End Phases") };
-        let Some(who) = who_mask(who).filter(|&w| w != (op::who::USER | op::who::OPP)) else {
+        let Some(who) = who_mask(who).filter(|&w| both || w != (op::who::USER | op::who::OPP)) else {
             return self.err(&who.pos, "whose End Phases: `$user` or `$opp`");
         };
         Ok((n as u16, who))
@@ -836,6 +842,12 @@ impl Cx<'_> {
             ("set_spells_first", []) => Ok((op::continuous::SPELLS_SET_FIRST, 0, 0, 0, 0)),
             // Mirror Wall.
             ("halve_attackers", []) => Ok((op::continuous::HALVE_ATTACKERS, 0, 0, 0, 0)),
+            // Dark Artist: the Attributes of the attackers that halve its DEF.
+            ("halve_def_against", [attrs]) => match self.attributes(attrs)? {
+                Some(bits) => Ok((op::continuous::HALVE_DEF_AGAINST, 0, bits, 0, 0)),
+                None => self.err(&attrs.pos, "the Attributes: halve_def_against(attribute == LIGHT)"),
+            },
+            ("halve_def_against", _) => self.err(&e.pos, "`halve_def_against` takes the attackers' Attributes: halve_def_against(attribute == LIGHT)"),
             // Kotodama.
             ("unique_names", []) => Ok((op::continuous::UNIQUE_NAMES, 0, 0, 0, 0)),
             // The Toons: `toon(toon_world)`.
@@ -874,7 +886,7 @@ impl Cx<'_> {
             ("reveal_hand", [who]) if who_mask(who).is_some() => Ok((op::continuous::REVEAL_HAND, who_mask(who).expect("checked"), 0, 0, 0)),
             ("reveal_hand", _) => self.err(&e.pos, "`reveal_hand` takes whose hands: reveal_hand($opp), reveal_hand($user | $opp), reveal_hand(turn_player())"),
             ("banish_instead", []) => Ok((op::continuous::BANISH_INSTEAD, 0, 0, 0, 0)),
-            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `set_spells_first`, `banish_instead`, `reveal_hand`, `cannot_change_position`, `battle_substitute`, `reflect_battle_damage`, `unaffected_by_spells`, `cannot_be_attacked`, `race_becomes`, `megamorph`, `grave_damage`, `win`)")),
+            _ => self.err(&e.pos, format!("unknown lasting effect `{f}` (there are `cannot_attack`, `boost`, `lock_position`, `direct_attack`, `attack_cost`, `piercing`, `attacks`, `negate`, `cannot_activate`, `cannot_set`, `set_spells_first`, `banish_instead`, `reveal_hand`, `cannot_change_position`, `battle_substitute`, `reflect_battle_damage`, `unaffected_by_spells`, `cannot_be_attacked`, `race_becomes`, `megamorph`, `grave_damage`, `halve_def_against`, `win`)")),
         }
     }
 
@@ -936,7 +948,7 @@ impl Cx<'_> {
                 put_smart(&mut self.out, kinds as u16);
                 Ok(())
             }
-            "flipped" | "attacked" | "battled" | "destroyed_by_battle" => {
+            "flipped" | "attacked" | "attacked_monster" | "battled" | "destroyed_by_battle" => {
                 if !matches!(ev_args.as_slice(), [Expr { kind: ExprKind::Ident(t), .. }] if t == "this") {
                     return self.err(&ev.pos, format!("`{name}` takes `this`: when({name}(this))"));
                 }
@@ -944,6 +956,7 @@ impl Cx<'_> {
                 put_smart(&mut self.out, match name.as_str() {
                     "flipped" => op::event::FLIPPED,
                     "attacked" => op::event::ATTACKED,
+                    "attacked_monster" => op::event::ATTACKED_MONSTER,
                     "battled" => op::event::BATTLED,
                     _ => op::event::DESTROYED_BY_BATTLE,
                 });
@@ -1157,7 +1170,7 @@ impl Cx<'_> {
             }
             _ => self.err(
                 &ev.pos,
-                format!("unknown event `{name}` (known: summoned, would_be_summoned, flipped, attacked, battled, destroyed_by_battle, battle_damage, attack_declared, activated, card_activated, sent_to_graveyard, took_damage, destroyed, set, discarded, control_changed, drew, equipped, returned_to_hand, drawn, discarded_from_hand)"),
+                format!("unknown event `{name}` (known: summoned, would_be_summoned, flipped, attacked, attacked_monster, battled, destroyed_by_battle, battle_damage, attack_declared, activated, card_activated, sent_to_graveyard, took_damage, destroyed, set, discarded, control_changed, drew, equipped, returned_to_hand, drawn, discarded_from_hand)"),
             ),
         }
     }
@@ -1535,12 +1548,15 @@ impl Cx<'_> {
                 self.op(Op::FusionSummon);
                 Ok(Ty::Unit)
             }
-            "add_to_hand" | "cannot_attack_next_turn" => {
+            "add_to_hand" | "cannot_attack_next_turn" | "halve_then_double_original" => {
                 self.arity(e, name, args, &[1], "the cards: add_to_hand($target.1)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 if name == "add_to_hand" {
                     self.op(Op::AddToHand);
                     Ok(Ty::Cards)
+                } else if name == "halve_then_double_original" {
+                    self.op(Op::HalveThenDouble);
+                    Ok(Ty::Unit)
                 } else {
                     self.op(Op::CannotAttackNextTurn);
                     Ok(Ty::Unit)
@@ -1551,7 +1567,7 @@ impl Cx<'_> {
                 // This turn's End Phase (Karate Man): 0.
                 let (n, who) = match &args[1].kind {
                     ExprKind::Ident(w) if w == "end_of_turn" => (0, 0),
-                    _ => self.lasts(&args[1])?,
+                    _ => self.lasts_of(&args[1], true)?,
                 };
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 self.op(Op::DestroyAt);
