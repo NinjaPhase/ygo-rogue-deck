@@ -1284,3 +1284,76 @@ fn magical_labyrinth_can_tribute_its_wall_with_every_zone_full() {
     pass_windows(&mut d);
     assert_eq!(monster(&d, 0, 0), Some(WALL_SHADOW));
 }
+
+#[test]
+fn spellbinding_circle_goes_when_mirror_force_destroys_its_monster() {
+    // Their Spellbinding Circle on your Mechanicalchaser in your Main
+    // Phase 1, then your attack answered by their Mirror Force.
+    let mut d = duel(&[SILVER_FANG]);
+    place(&mut d, 0, 3, MECHANICALCHASER, Position::FaceUpAttack);
+    set_trap(&mut d, 1, 3, SPELLBINDING_CIRCLE);
+    set_trap(&mut d, 1, 4, MIRROR_FORCE);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    d.apply(Action::NormalSummon { hand_idx: d.players[0].hand.iter().position(|&c| c == SILVER_FANG).unwrap(), tributes: vec![] }).unwrap();
+    // Their window after the summon: Spellbinding Circle.
+    while !matches!(d.prompt().kind, PromptKind::Window { .. }) || d.prompt().player != 1 {
+        d.apply(Action::Pass).unwrap();
+    }
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 3), targets: vec![CardRef::monster(0, 3)] }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].spell_traps[3].as_ref().and_then(|f| f.equipped_to), Some(CardRef::monster(0, 3)));
+    to_phase(&mut d, Phase::Battle);
+    let attacker = (0..5).find(|&z| monster(&d, 0, z) == Some(SILVER_FANG)).unwrap();
+    d.apply(Action::Attack { attacker, target: AttackTarget::Direct }).unwrap();
+    while !matches!(d.prompt().kind, PromptKind::Window { .. }) || d.prompt().player != 1 {
+        d.apply(Action::Pass).unwrap();
+    }
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 4), targets: vec![] }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(monster(&d, 0, 3), None);
+    assert!(d.players[1].spell_traps[3].is_none(), "Spellbinding Circle went with it");
+    assert!(d.players[1].graveyard.contains(&SPELLBINDING_CIRCLE));
+}
+
+/// Their Spellbinding Circle chained to your `card` (from the hand, with
+/// `targets`) onto your Mechanicalchaser; then Mirror Force answers an
+/// attack. Spellbinding Circle must go with it.
+fn spellbinding_then_mirror_force(card: CardId, targets: Vec<CardRef>) {
+    let mut d = duel(&[card]);
+    place(&mut d, 0, 3, MECHANICALCHASER, Position::FaceUpAttack);
+    place(&mut d, 0, 2, HAYABUSA_KNIGHT, Position::FaceUpAttack);
+    place(&mut d, 1, 3, MECHANICALCHASER, Position::FaceUpAttack);
+    set_trap(&mut d, 1, 3, SPELLBINDING_CIRCLE);
+    set_trap(&mut d, 1, 4, MIRROR_FORCE);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    d.players[0].hand = vec![card];
+    activate(&mut d, card, targets);
+    while !matches!(d.prompt().kind, PromptKind::Window { .. }) || d.prompt().player != 1 {
+        d.apply(Action::Pass).unwrap();
+    }
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 3), targets: vec![CardRef::monster(0, 3)] }).unwrap();
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].spell_traps[3].as_ref().and_then(|f| f.equipped_to), Some(CardRef::monster(0, 3)), "linked in Main Phase 1");
+    to_phase(&mut d, Phase::Battle);
+    let target = if d.players[1].monsters.iter().any(Option::is_some) { AttackTarget::Monster(3) } else { AttackTarget::Direct };
+    d.apply(Action::Attack { attacker: 2, target }).unwrap();
+    while !matches!(d.prompt().kind, PromptKind::Window { .. }) || d.prompt().player != 1 {
+        d.apply(Action::Pass).unwrap();
+    }
+    d.apply(Action::Activate { source: CardRef::spell_trap(1, 4), targets: vec![] }).unwrap();
+    pass_windows(&mut d);
+    assert!(!d.players[0].monsters.iter().flatten().any(|m| m.card == MECHANICALCHASER), "destroyed");
+    assert!(d.players[1].spell_traps[3].is_none(), "Spellbinding Circle went with it");
+}
+
+#[test]
+fn spellbinding_chained_to_limiter_removal_goes_with_its_monster() {
+    spellbinding_then_mirror_force(LIMITER_REMOVAL, vec![]);
+}
+
+#[test]
+fn spellbinding_chained_to_snatch_steal_goes_with_its_monster() {
+    spellbinding_then_mirror_force(SNATCH_STEAL, vec![CardRef::monster(1, 3)]);
+}
