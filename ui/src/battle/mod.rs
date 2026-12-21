@@ -649,7 +649,9 @@ impl Battle {
             self.menu = Some(Menu { at: CardRef::new(p, Location::Deck, 0), items });
         } else if let Some(r) = r
             && self.human_to_act()
-            && self.duel.prompt().kind == PromptKind::Idle
+            // An effect's Normal Summon or Set (Ultimate Offering): the
+            // same Summon / Set menu of a hand monster, tributes and all.
+            && matches!(self.duel.prompt().kind, PromptKind::Idle | PromptKind::SummonOrSet { .. })
         {
             let items = self.commands_for(r);
             if !items.is_empty() {

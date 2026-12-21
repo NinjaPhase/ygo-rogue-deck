@@ -69,6 +69,8 @@ pub struct EffectScript {
     pub resolution: u16,
     /// Its resolution changes a player's LP (a player is its target).
     pub player_target: bool,
+    /// Its resolution has its player Normal Summon or Set a monster.
+    pub summons: bool,
     /// `lasts:`: End Phases, whose (`who` mask).
     pub lasts: Option<[u16; 2]>,
     /// `continuous:`: kind (`continuous::*`), whose (`who` mask), races
@@ -235,6 +237,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             match i.op {
                 Op::Ret => break,
                 Op::GainLp | Op::Damage | Op::Draw => e.player_target = true,
+                Op::NormalSummonOrSet => e.summons = true,
                 _ => {}
             }
         }
@@ -333,6 +336,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::SENT_TO_GRAVEYARD => Trigger::LeftFieldToGrave,
             Some([ev, w, _]) => return Err(format!("{}: the engine has no trigger for event {ev} by {w} yet", card.name)),
             None if e.procedure => Trigger::Procedure,
+            // ... a Quick Effect of it (`speed: quick;`: Ultimate Offering).
+            None if e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster && e.speed >= 2 => Trigger::Quick,
             // A face-up Spell/Trap's effect there (`from: field;`).
             None if e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster => Trigger::Ignition,
             // A Spell activated only in that Standby Phase (Curse of Fiend).
@@ -452,6 +457,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.optional = e.optional;
         d.ask = e.prompt.clone();
         d.player_target = e.player_target;
+        d.summons = e.summons;
+        d.field_effect = e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster;
         d.script = ScriptRef { effect: i as u16, category: e.category };
         out.push(d);
     }

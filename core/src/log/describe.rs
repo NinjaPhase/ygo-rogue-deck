@@ -192,6 +192,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
         PromptKind::ChoosePlayer { card } => format!("Choose a player for {}", name(duel, card)),
         PromptKind::Declare { card } => format!("Declare for {}", name(duel, card)),
         PromptKind::CallCoin { card } => format!("Call the coin toss for {}", name(duel, card)),
+        PromptKind::SummonOrSet { card } => format!("Normal Summon or Set a monster for {}", name(duel, card)),
         PromptKind::Ask { card } => format!("{} ({})", duel.ask_text().unwrap_or("Yes or no?"), name(duel, card)),
         PromptKind::ChoosePosition { card, monster } => format!("Choose the position of {} for {}", name(duel, monster), name(duel, card)),
         PromptKind::Replay { attacker } => {

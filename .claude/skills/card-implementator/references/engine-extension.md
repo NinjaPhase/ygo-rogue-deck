@@ -205,7 +205,10 @@ opponent's 2nd turn after this" means.
   with one option (rule `pick-by-default`); `Choice.select = true` (from
   `select = true`) shows a Deck pick too. `PromptKind::Pick` shows a `select`
   at resolution. `ChoosePosition` and `ChoosePlayer` have their own
-  modals.
+  modals. `SummonOrSet` (`normal_summon_or_set`, Ultimate Offering) has no modal: it
+  reuses the hand's Summon / Set menu and Tribute pick of an ordinary Normal Summon (the
+  UI's `selectable` and card menus allow it), and the AI answers it in `ai/mod.rs`
+  (`windbot::effect_summon`).
 - **The UI waits for animations** (`fx.busy()`) before opening the
   human's next prompt, so animations play before the modal.
 - **The seed card adder** (`ui/src/screens/duel/seed_search.rs`) hides

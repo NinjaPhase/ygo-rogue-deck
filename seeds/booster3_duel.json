@@ -1,6 +1,6 @@
 {
   "name": "Booster 3 vs Booster 3",
-  "desc": "A full duel: each side's 40-card Booster 3 Deck (the 35 Normal Monsters and effect cards of the set once, plus 5 extra copies of effect cards; Ultimate Offering is unscripted and left out). Turn 1, your Main Phase 1, 5 cards each, a fixed shuffle. Each Extra Deck holds the set's 4 Fusion Monsters (Kwagar Hercules, Warrior of Tradition, Vermillion Sparrow, Skullbird).",
+  "desc": "A full duel: each side's 40-card Booster 3 Deck (the 36 Normal Monsters and effect cards of the set once, plus 4 extra copies of effect cards). Turn 1, your Main Phase 1, 5 cards each, a fixed shuffle. Each Extra Deck holds the set's 4 Fusion Monsters (Kwagar Hercules, Warrior of Tradition, Vermillion Sparrow, Skullbird).",
   "seed": 2026,
   "board": {
     "turn": 1,
@@ -9,7 +9,7 @@
     "you": {
       "hand": [
         "Leo Wizard",
-        "Kuwagata \u03b1",
+        "Kuwagata α",
         "Hourglass of Courage",
         "Dark Artist",
         "Mon Larvas"
@@ -46,7 +46,7 @@
         "Takuhee",
         "Mystic Clown",
         "Temple of Skulls",
-        "Patrol Robo",
+        "Ultimate Offering",
         "Reverse Trap",
         "Kappa Avenger",
         "Rhaimundos of the Red Sword"
@@ -89,11 +89,11 @@
         "Reverse Trap",
         "LaMoon",
         "Hourglass of Courage",
-        "Kuwagata \u03b1",
+        "Kuwagata α",
         "Takuhee",
         "Lisark",
         "Hercules Beetle",
-        "Patrol Robo",
+        "Ultimate Offering",
         "Castle Walls",
         "Spirit of the Books",
         "Mystic Clown",

@@ -404,6 +404,18 @@ impl RuleAgent {
             }
             Some(a)
         };
+        // An effect's Normal Summon or Set (Ultimate Offering): as in the
+        // Main Phase, else the cheapest summon there is.
+        if let PromptKind::SummonOrSet { .. } = duel.prompt().kind {
+            let found = windbot::effect_summon(&cx, legal);
+            let a = found.as_ref().map_or_else(|| fallback(legal), |(a, _)| a.clone());
+            if let Some(t) = trace {
+                t.path = "effect_summon".into();
+                t.note = found.map(|(_, why)| why);
+                t.options = describe_actions(duel, legal).into_iter().map(|action| Scored { action, score: 0 }).collect();
+            }
+            return a;
+        }
         if let PromptKind::Pick { .. } = duel.prompt().kind {
             if let Some(a) = by_executor(exec.and_then(|e| e.pick(&cx, legal)), trace.as_deref_mut()) {
                 return a;

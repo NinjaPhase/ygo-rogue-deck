@@ -426,6 +426,7 @@ pub const FUNCTIONS: &[&str] = &[
     "parasite", "pay_lp", "phase", "piercing", "race_becomes", "random", "redirect_attack",
     "reflect_battle_damage", "reorder_deck_top", "reset_discarded", "retarget", "return_to_hand",
     "returned_to_hand", "reveal", "reveal_hand", "reverse_atk_def", "ritual_summon", "second_battle_phase", "select",
+    "main_phase", "can_normal_summon", "normal_summon_or_set",
     "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "set_spells_first", "shuffle_zones",
     "skip_next", "special_only", "special_summon", "standby_phases_equipped",
     "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
@@ -1839,6 +1840,27 @@ impl Cx<'_> {
                 self.op(Op::InBattlePhase);
                 put_smart(&mut self.out, args.len() as u16);
                 Ok(Ty::Bool)
+            }
+            "main_phase" => {
+                self.arity(e, name, args, &[0, 1], "nothing: main_phase() holds in a Main Phase; main_phase($user) in yours")?;
+                if let Some(p) = args.first() {
+                    self.want(p, pred, &[Ty::Players])?;
+                }
+                self.op(Op::InMainPhase);
+                put_smart(&mut self.out, args.len() as u16);
+                Ok(Ty::Bool)
+            }
+            "can_normal_summon" => {
+                self.arity(e, name, args, &[1], "players: can_normal_summon($user) holds when they have a monster in hand to Normal Summon or Set")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::CanNormalSummon);
+                Ok(Ty::Bool)
+            }
+            "normal_summon_or_set" => {
+                self.arity(e, name, args, &[1], "players: normal_summon_or_set($user) lets them Normal Summon or Set 1 monster after the chain")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::NormalSummonOrSet);
+                Ok(Ty::Unit)
             }
             // `special_summon(filter, count, zones)` (rule `special-summon-forms`): pick from the
             // zones as it resolves, then summon them.

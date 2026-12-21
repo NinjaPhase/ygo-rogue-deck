@@ -60,8 +60,15 @@ impl Duel {
                     self.end_turn(tp, ev);
                 }
             }
-            Action::NormalSummon { hand_idx, tributes } => self.normal_summon(hand_idx, &tributes, false, ev),
-            Action::SetMonster { hand_idx, tributes } => self.normal_summon(hand_idx, &tributes, true, ev),
+            // A summon an effect allows (Ultimate Offering): by the player it
+            // asked, whoever's turn it is, not using up the turn's Normal Summon.
+            Action::NormalSummon { hand_idx, ref tributes } | Action::SetMonster { hand_idx, ref tributes } => {
+                let set = matches!(action, Action::SetMonster { .. });
+                match self.choosing_summon.take() {
+                    Some((p, _)) => self.normal_summon(p, hand_idx, tributes, set, false, ev),
+                    None => self.normal_summon(tp, hand_idx, tributes, set, true, ev),
+                }
+            }
             Action::FlipSummon { zone } => {
                 let turn = self.turn;
                 let m = self.players[tp].monsters[zone].as_mut().expect("legal");
@@ -259,6 +266,7 @@ impl Duel {
                 || self.replaying.is_some()
                 || self.choosing_position.is_some()
                 || self.choosing_player.is_some()
+                || self.choosing_summon.is_some()
                 || self.calling_coin.is_some()
                 || self.asking.is_some()
             {
@@ -325,6 +333,13 @@ impl Duel {
                     self.calculate_damage(attacker, card, target, defender, flipped, ev)
                 }
                 Todo::WouldSummon { r, card, kind } => self.would_summon(r, card, kind),
+                // Nothing to Normal Summon or Set any more: nothing happens.
+                Todo::EffectSummon { player, card } => {
+                    self.choosing_summon = Some((player, card));
+                    if self.legal_actions().is_empty() {
+                        self.choosing_summon = None;
+                    }
+                }
                 Todo::SummonDone { r, card, kind } => self.summon_done(r, card, kind),
                 Todo::DamageEnd { destroyed, by } => {
                     for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {

@@ -533,6 +533,22 @@ impl Duel {
                 };
                 st.stack.push(Value::Int((self.phase == Phase::Battle && whose) as i32));
             }
+            Op::InMainPhase => {
+                let whose = if i.args[0].int() == 1 {
+                    match pop(st)? {
+                        Value::Players(ps) => ps.contains(&self.turn_player),
+                        _ => false,
+                    }
+                } else {
+                    true
+                };
+                st.stack.push(Value::Int((matches!(self.phase, Phase::Main1 | Phase::Main2) && whose) as i32));
+            }
+            Op::CanNormalSummon => {
+                let Value::Players(ps) = pop(st)? else { return Err("can_normal_summon: not players".into()) };
+                let can = ps.iter().any(|&p| self.can_summon_by_effect(p));
+                st.stack.push(Value::Int(can as i32));
+            }
             Op::Declared => {
                 let d = env.this.and_then(|t| self.field_card(t)).and_then(|f| f.declared);
                 st.stack.push(Value::Int(d.map_or(-1, |d| d as i32)));
@@ -740,6 +756,7 @@ impl Duel {
             | Op::Flip
             | Op::Reveal
             | Op::Look
+            | Op::NormalSummonOrSet
             | Op::Draw
             | Op::ReturnToHand
             | Op::Banish
@@ -959,7 +976,7 @@ impl Duel {
                 }
                 Vec::new()
             }
-            Op::Reveal | Op::Look | Op::DestroyAt | Op::CannotAttackNextTurn | Op::HalveThenDouble | Op::DestroyInstead => {
+            Op::Reveal | Op::Look | Op::NormalSummonOrSet | Op::DestroyAt | Op::CannotAttackNextTurn | Op::HalveThenDouble | Op::DestroyInstead => {
                 take(st);
                 Vec::new()
             }
@@ -2324,6 +2341,15 @@ impl Duel {
             // ygopro's `Duel.ConfirmCards(tp, cards)`: the user sees them,
             // the other player only that they looked. Cards on the field
             // are shown to both (the server sends those confirms to both).
+            // Right after the chain resolves, each player picks a monster in
+            // hand to Normal Summon or Set (`Todo::EffectSummon`).
+            Op::NormalSummonOrSet => {
+                if let Some(Value::Players(ps)) = pop() {
+                    for p in ps {
+                        self.spawned.push(Todo::EffectSummon { player: p, card: ctx.card });
+                    }
+                }
+            }
             Op::Look => {
                 for r in cards(pop()) {
                     if let Some(card) = self.card_at(r) {

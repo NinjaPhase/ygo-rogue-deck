@@ -139,7 +139,7 @@ impl Battle {
             }
             return self.selection_options(sel);
         }
-        if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {
+        if !self.human_to_act() || !matches!(self.duel.prompt().kind, PromptKind::Idle | PromptKind::SummonOrSet { .. }) {
             return Vec::new();
         }
         let mut out = Vec::new();

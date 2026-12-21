@@ -1,10 +1,9 @@
 //! OCG Booster 3 as YGOScript: `core/scripts/series1/booster3/booster3.ygo`
 //! (Wodan, Patrol Robo, Ancient Telescope, Reverse Trap, Reinforcements,
-//! Castle Walls and 2 Fusion Monsters; Ultimate Offering is left
-//! unimplemented). Reverse Trap needed `reverse_atk_def()` and a
+//! Castle Walls, Ultimate Offering and 2 Fusion Monsters). Reverse Trap needed `reverse_atk_def()` and a
 //! `boost` that is a doubling (`BoostScaled`).
 
-use duel_core::engine::PromptKind;
+use duel_core::engine::{PromptKind, WindowCause};
 use duel_core::state::FieldCard;
 use duel_core::*;
 
@@ -112,7 +111,7 @@ fn booster3s_cards_load() {
     for id in [WODAN, PATROL_ROBO, ANCIENT_TELESCOPE, REVERSE_TRAP, REINFORCEMENTS, CASTLE_WALLS] {
         assert_eq!(db.get(id).unwrap().effects.len(), 1, "{id}");
     }
-    // The Fusion Monsters only name their materials; Ultimate Offering has no script.
+    // The Fusion Monsters only name their materials.
     for id in [KWAGAR_HERCULES, WARRIOR_OF_TRADITION, VERMILLION_SPARROW, SKULLBIRD] {
         assert!(db.get(id).unwrap().effects.is_empty(), "{id}");
         assert!(!db.get(id).unwrap().unimplemented, "{id}");
@@ -120,7 +119,9 @@ fn booster3s_cards_load() {
     for id in [DARK_ARTIST, HOURGLASS_OF_COURAGE] {
         assert_eq!(db.get(id).unwrap().effects.len(), 1, "{id}");
     }
-    assert!(db.get(ULTIMATE_OFFERING).unwrap().unimplemented);
+    // Ultimate Offering: its activation, and its Quick Effect once face-up.
+    assert_eq!(db.get(ULTIMATE_OFFERING).unwrap().effects.len(), 2);
+    assert!(!db.get(ULTIMATE_OFFERING).unwrap().unimplemented);
 }
 
 #[test]
@@ -420,4 +421,187 @@ fn hourglass_of_courage_is_not_halved_when_set_or_special_summoned() {
     place(&mut d, 0, 0, HOURGLASS_OF_COURAGE, Position::FaceUpAttack);
     let h = CardRef::monster(0, 0);
     assert_eq!((d.atk(h), d.def(h)), (1100, 1200));
+}
+
+const SUMMONED_SKULL: CardId = 70781052; // Level 6: 1 Tribute
+const TRAP_HOLE: CardId = 4206964;
+
+fn offering(d: &mut Duel) -> CardRef {
+    d.players[0].spell_traps[0] = Some(FieldCard::new(ULTIMATE_OFFERING, Position::FaceUpAttack, 0));
+    CardRef::spell_trap(0, 0)
+}
+
+/// Activates the face-up Ultimate Offering and passes the chain: the
+/// player has the Normal Summon / Set to make.
+fn use_offering(d: &mut Duel, at: CardRef) {
+    let targets = options_at(d, at).into_iter().next().expect("it can be used");
+    d.apply(Action::Activate { source: at, targets }).unwrap();
+    run(d);
+}
+
+#[test]
+fn ultimate_offering_in_your_main_phase_summons_after_the_normal_summon_is_used_up() {
+    let mut d = duel(&[SILVER_FANG, SILVER_FANG]);
+    let at = offering(&mut d);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    assert!(d.players[0].normal_summoned_this_turn);
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { .. })), "the turn's Normal Summon is used");
+    use_offering(&mut d, at);
+    // The 500 LP are paid; the summon is the player's to make.
+    assert_eq!(d.players[0].lp, 7500);
+    let p = d.prompt();
+    assert_eq!((p.player, matches!(p.kind, PromptKind::SummonOrSet { .. })), (0, true));
+    let legal = d.legal_actions();
+    assert!(legal.contains(&Action::NormalSummon { hand_idx: 0, tributes: vec![] }));
+    assert!(legal.contains(&Action::SetMonster { hand_idx: 0, tributes: vec![] }));
+    assert!(!legal.contains(&Action::Pass), "the effect makes them summon");
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(monster(&d, 0, 2), Some(SILVER_FANG));
+    assert_eq!(monster(&d, 0, 1), Some(SILVER_FANG));
+    assert!(d.players[0].hand.is_empty());
+    assert_eq!(d.prompt().kind, PromptKind::Idle);
+    // The Normal Summon of the turn is still the one used before.
+    assert!(d.players[0].normal_summoned_this_turn);
+}
+
+#[test]
+fn ultimate_offering_does_not_use_up_the_turns_normal_summon() {
+    let mut d = duel(&[SILVER_FANG, SILVER_FANG]);
+    let at = offering(&mut d);
+    use_offering(&mut d, at);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    assert!(!d.players[0].normal_summoned_this_turn);
+    assert!(d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { .. })), "the turn's own Normal Summon is still there");
+}
+
+#[test]
+fn ultimate_offering_can_set_the_monster() {
+    let mut d = duel(&[SILVER_FANG]);
+    let at = offering(&mut d);
+    use_offering(&mut d, at);
+    d.apply(Action::SetMonster { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    let m = d.field_card(CardRef::monster(0, 2)).expect("Set");
+    assert_eq!((m.card, m.position), (SILVER_FANG, Position::FaceDownDefense));
+    assert!(!d.players[0].normal_summoned_this_turn);
+}
+
+#[test]
+fn ultimate_offering_summons_with_tributes() {
+    let mut d = duel(&[SUMMONED_SKULL]);
+    let at = offering(&mut d);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    use_offering(&mut d, at);
+    // A Level 6 monster: 1 Tribute, every way to give it.
+    let legal = d.legal_actions();
+    assert!(legal.contains(&Action::NormalSummon { hand_idx: 0, tributes: vec![0] }));
+    assert!(legal.contains(&Action::SetMonster { hand_idx: 0, tributes: vec![0] }));
+    assert!(!legal.contains(&Action::NormalSummon { hand_idx: 0, tributes: vec![] }));
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0] }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[0].graveyard.last(), Some(&SILVER_FANG));
+    assert_eq!(monster(&d, 0, 2).or(monster(&d, 0, 0)), Some(SUMMONED_SKULL));
+    assert!(!d.players[0].normal_summoned_this_turn);
+}
+
+#[test]
+fn ultimate_offering_is_not_usable_without_a_monster_to_summon_or_set() {
+    // No monster in hand.
+    let mut d = duel(&[POLYMERIZATION]);
+    let at = offering(&mut d);
+    assert!(options_at(&d, at).is_empty());
+    // A monster that needs a Tribute there is none for.
+    let mut d = duel(&[SUMMONED_SKULL]);
+    let at = offering(&mut d);
+    assert!(options_at(&d, at).is_empty());
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    assert!(!options_at(&d, at).is_empty());
+    // Every Monster Zone full and nothing to Tribute for a Level 3.
+    let mut d = duel(&[SILVER_FANG]);
+    let at = offering(&mut d);
+    for z in 0..5 {
+        place(&mut d, 0, z, SILVER_FANG, Position::FaceUpAttack);
+    }
+    assert!(options_at(&d, at).is_empty());
+}
+
+#[test]
+fn ultimate_offering_needs_500_lp_and_a_main_phase_or_their_battle_phase() {
+    let mut d = duel(&[SILVER_FANG]);
+    let at = offering(&mut d);
+    assert!(!options_at(&d, at).is_empty());
+    // Not in your own Battle Phase.
+    next_turn(&mut d);
+    next_turn(&mut d);
+    let at = offering(&mut d);
+    assert!(!options_at(&d, at).is_empty(), "their Main Phase is over, it is our Main Phase 1");
+    d.apply(Action::NextPhase).unwrap();
+    assert_eq!(d.phase, Phase::Battle);
+    run(&mut d);
+    assert!(options_at(&d, at).is_empty(), "not in your own Battle Phase");
+}
+
+#[test]
+fn ultimate_offering_in_their_battle_phase_summons_in_their_turn() {
+    let mut d = duel(&[SILVER_FANG]);
+    let at = offering(&mut d);
+    d.players[1].hand.clear();
+    next_turn(&mut d); // their turn 2, Main Phase 1
+    assert_eq!(d.turn_player, 1);
+    assert!(d.legal_actions().iter().all(|a| !matches!(a, Action::Activate { .. })));
+    d.apply(Action::NextPhase).unwrap(); // their Battle Phase
+    assert_eq!(d.phase, Phase::Battle);
+    let p = d.prompt();
+    assert_eq!(p.player, 0, "a window opens for the card");
+    assert!(matches!(p.kind, PromptKind::Window { .. }));
+    use_offering(&mut d, at);
+    assert_eq!(d.players[0].lp, 7500);
+    let p = d.prompt();
+    assert_eq!((p.player, matches!(p.kind, PromptKind::SummonOrSet { .. })), (0, true));
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(monster(&d, 0, 2), Some(SILVER_FANG));
+    // Their turn goes on.
+    assert_eq!((d.turn_player, d.phase), (1, Phase::Battle));
+    assert_eq!(d.prompt(), Prompt { player: 1, kind: PromptKind::Idle });
+}
+
+#[test]
+fn ultimate_offerings_summon_can_be_answered_by_trap_hole() {
+    let mut d = duel(&[SILVER_FANG]);
+    let at = offering(&mut d);
+    set_st(&mut d, 1, 0, TRAP_HOLE);
+    use_offering(&mut d, at);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    // Their Trap Hole answers the Summon in its window.
+    let p = d.prompt();
+    assert_eq!(p.player, 1);
+    assert!(matches!(p.kind, PromptKind::Window { cause: WindowCause::Summon(_) }));
+    let trap = CardRef::spell_trap(1, 0);
+    let targets = options_at(&d, trap).into_iter().next().expect("Trap Hole answers it");
+    d.apply(Action::Activate { source: trap, targets }).unwrap();
+    run(&mut d);
+    assert_eq!(monster(&d, 0, 2), None);
+    assert_eq!(d.players[0].graveyard.last(), Some(&SILVER_FANG));
+}
+
+#[test]
+fn two_ultimate_offerings_on_one_chain_need_two_monsters_to_summon() {
+    let mut d = duel(&[SILVER_FANG]);
+    d.set_full_chain(0, true);
+    let at = offering(&mut d);
+    d.players[0].spell_traps[1] = Some(FieldCard::new(ULTIMATE_OFFERING, Position::FaceUpAttack, 0));
+    let second = CardRef::spell_trap(0, 1);
+    // One monster in hand: the first activation counts it.
+    let targets = options_at(&d, at).into_iter().next().unwrap();
+    d.apply(Action::Activate { source: at, targets }).unwrap();
+    // Their window passes by itself (they have nothing); ours, which we
+    // stop at, to chain on: no monster is left to summon for another copy.
+    let p = d.prompt();
+    assert_eq!((p.player, matches!(p.kind, PromptKind::Window { .. })), (0, true));
+    assert!(options_at(&d, second).is_empty());
+    assert!(options_at(&d, at).is_empty());
 }

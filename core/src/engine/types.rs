@@ -117,6 +117,11 @@ pub enum PromptKind {
     /// A script's `declare(...)`: the player declares one of
     /// `Duel::declare_options` (`Action::Declare`).
     Declare { card: CardId },
+    /// A script's `normal_summon_or_set`: the player Normal Summons or
+    /// Sets 1 monster from their hand for `card`'s effect, with the same
+    /// actions as in their own Main Phase (`Action::NormalSummon`,
+    /// `Action::SetMonster`), the turn's Normal Summon not used up.
+    SummonOrSet { card: CardId },
 }
 
 /// A banished card coming back at a player's Standby Phase (Dimensionhole,
@@ -296,6 +301,9 @@ pub(super) enum Todo {
     WouldSummon { r: CardRef, card: CardId, kind: SummonKind },
     /// A summon succeeded: its window and effects follow.
     SummonDone { r: CardRef, card: CardId, kind: SummonKind },
+    /// The chain is done: `player` Normal Summons or Sets 1 monster for the
+    /// effect of `card` (`normal_summon_or_set`).
+    EffectSummon { player: PlayerId, card: CardId },
 }
 
 /// How a monster is being summoned.

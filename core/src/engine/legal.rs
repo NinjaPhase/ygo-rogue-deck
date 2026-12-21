@@ -125,6 +125,13 @@ impl Duel {
         if self.choosing_player.is_some() {
             return vec![Action::ChoosePlayer { opponent: false }, Action::ChoosePlayer { opponent: true }];
         }
+        // An effect's Normal Summon or Set: the monsters in hand, each way
+        // to Tribute for them.
+        if let Some((p, _)) = self.choosing_summon {
+            let mut out = Vec::new();
+            self.summon_actions(p, &mut out);
+            return out;
+        }
         if self.calling_coin.is_some() {
             return vec![Action::CallCoin { heads: true }, Action::CallCoin { heads: false }];
         }
@@ -213,7 +220,7 @@ impl Duel {
 
     /// `p`'s Normal Summons and Sets of the monsters in their hand, with
     /// each way to Tribute for them.
-    fn summon_actions(&self, p: PlayerId, out: &mut Vec<Action>) {
+    pub(super) fn summon_actions(&self, p: PlayerId, out: &mut Vec<Action>) {
         for (hand_idx, &id) in self.players[p].hand.iter().enumerate() {
             let Some(card) = self.card(id) else { continue };
             if !card.can_normal_summon() || self.special_only(id) {
@@ -224,6 +231,27 @@ impl Duel {
                 out.push(Action::SetMonster { hand_idx, tributes });
             }
         }
+    }
+
+    /// Whether `p` has a monster in hand to Normal Summon or Set for an
+    /// effect (the turn's Normal Summon not counted), more than the effects
+    /// of theirs already on the chain will use (Ultimate Offering's cost
+    /// check, as ygopro's flag effect counts them).
+    pub(super) fn can_summon_by_effect(&self, p: PlayerId) -> bool {
+        let mut acts = Vec::new();
+        self.summon_actions(p, &mut acts);
+        acts.retain(|a| !self.uses_prohibited(p, a));
+        let mut cards: Vec<usize> = acts
+            .iter()
+            .filter_map(|a| match a {
+                Action::NormalSummon { hand_idx, .. } | Action::SetMonster { hand_idx, .. } => Some(*hand_idx),
+                _ => None,
+            })
+            .collect();
+        cards.sort_unstable();
+        cards.dedup();
+        let pending = self.chain.iter().filter(|l| l.player == p && self.link_effect(l).is_some_and(|e| e.summons)).count();
+        cards.len() > pending
     }
 
     /// Whether `id` can only be Special Summoned (`summon_condition:
@@ -290,7 +318,7 @@ impl Duel {
             if e.trigger == Trigger::Quick && e.during.is_some_and(|d| !self.during_holds(d, p)) {
                 return false;
             }
-            if spell_trap && e.trigger != Trigger::Ignition && self.spell_traps_locked(p) {
+            if spell_trap && e.trigger != Trigger::Ignition && !e.field_effect && self.spell_traps_locked(p) {
                 return false;
             }
             // Anti-Spell Fragrance: a Spell Card is activated only Set, and
@@ -440,6 +468,9 @@ impl Duel {
                 face_down && self.window.is_none() && self.chain.is_empty() && p == self.turn_player && self.phase == Phase::Standby
             }
             (CardKind::Spell, Location::SpellTrap | Location::FieldZone, Trigger::Activate) => own_main && face_down,
+            // A face-up Spell/Trap's own Quick Effect (`from: field;
+            // speed: quick;`: Ultimate Offering), not its activation.
+            (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::Quick) if e.field_effect => !face_down,
             (CardKind::Spell, Location::SpellTrap, Trigger::Quick) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.
             (

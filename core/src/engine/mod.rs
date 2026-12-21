@@ -90,6 +90,9 @@ pub struct Duel {
     choosing_position: Option<(PlayerId, CardId, CardId)>,
     /// A `choose_player()` waits for this player to choose (for this card).
     choosing_player: Option<(PlayerId, CardId)>,
+    /// A `normal_summon_or_set` waits for this player to Normal Summon or
+    /// Set a monster (for this card's effect).
+    choosing_summon: Option<(PlayerId, CardId)>,
     /// A `call_coin()` waits for this player's call (for this card).
     calling_coin: Option<(PlayerId, CardId)>,
     /// An `ask(...)` waits for this player's yes or no (for this card,
@@ -244,6 +247,7 @@ impl Duel {
             vm_suspended: None,
             choosing_position: None,
             choosing_player: None,
+            choosing_summon: None,
             calling_coin: None,
             asking: None,
             declaring: None,
@@ -395,6 +399,9 @@ impl Duel {
         }
         if let Some((player, card)) = self.calling_coin {
             return Prompt { player, kind: PromptKind::CallCoin { card } };
+        }
+        if let Some((player, card)) = self.choosing_summon {
+            return Prompt { player, kind: PromptKind::SummonOrSet { card } };
         }
         if let Some((player, card, _, _, _)) = &self.declaring {
             return Prompt { player: *player, kind: PromptKind::Declare { card: *card } };

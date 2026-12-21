@@ -493,6 +493,17 @@ ops! {
     /// Cards: only the user sees them (ygopro's `Duel.ConfirmCards(tp,
     /// cards)`). Cards on the field are shown to both, as ygopro does.
     Look = 0xA7, "look", [];
+    /// Whether it is the Main Phase (of the players given, if any):
+    /// `main_phase($user)` (Ultimate Offering).
+    InMainPhase = 0xA8, "main_phase", [Smart];
+    /// Players → whether one of them has a monster in hand to Normal Summon
+    /// or Set (the turn's Normal Summon not counted), beyond those their
+    /// effects on the chain are already to summon: `can_normal_summon($user)`.
+    CanNormalSummon = 0xA9, "can_normal_summon", [];
+    /// Players: each Normal Summons or Sets 1 monster from their hand
+    /// right after the chain resolves, not using up their Normal Summon
+    /// for the turn (ygopro's `Duel.SummonOrSet(tp, tc, true, nil)`).
+    NormalSummonOrSet = 0xAA, "normal_summon_or_set", [];
 }
 
 /// `Op::Declare`'s kinds.

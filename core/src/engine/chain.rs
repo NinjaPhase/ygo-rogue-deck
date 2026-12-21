@@ -22,6 +22,7 @@ impl Duel {
         }
         let Some((effect, eff)) = self.usable_effect(source, id) else { return };
         let trigger = eff.trigger;
+        let field_effect = eff.field_effect;
         let once = eff.once_while_face_up;
         let once_per_turn = eff.once_per_turn_by_name;
         let per_copy = eff.once_per_turn;
@@ -46,7 +47,7 @@ impl Duel {
         let spell_trap = self.card(id).is_some_and(|c| c.kind != CardKind::Monster);
         // An effect of a face-up Spell/Trap, not its activation (Type
         // Zero Magic Crusher's discard).
-        let card_activation = spell_trap && trigger != Trigger::Ignition;
+        let card_activation = spell_trap && trigger != Trigger::Ignition && !field_effect;
         // The targets as they are before the card leaves the hand: a card
         // later in the same hand moves up one place.
         let targets: Vec<(CardRef, CardId, Tracked)> = targets
@@ -399,8 +400,7 @@ impl Duel {
 
     /// `player` Normal Summons (or Sets) the monster in their hand at
     /// `hand_idx`, Tributing the monsters in `tributes` (zones).
-    pub(super) fn normal_summon(&mut self, hand_idx: usize, tributes: &[usize], set: bool, ev: &mut Vec<Event>) {
-        let tp = self.turn_player;
+    pub(super) fn normal_summon(&mut self, tp: PlayerId, hand_idx: usize, tributes: &[usize], set: bool, counts: bool, ev: &mut Vec<Event>) {
         let before = self.spawned.len();
         for &z in tributes {
             let owner = self.owner_of(CardRef::monster(tp, z));
@@ -430,7 +430,11 @@ impl Duel {
         if !set && let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.summoned_normally = Some(self.turn);
         }
-        self.players[tp].normal_summoned_this_turn = true;
+        // A summon an effect allows doesn't use it up (ygopro's
+        // `Duel.Summon(tp, tc, true, nil)`).
+        if counts {
+            self.players[tp].normal_summoned_this_turn = true;
+        }
         ev.push(Event::Summon { player: tp, card, zone, set });
         if set {
             self.happenings.push(Happening::Set { at: CardRef::monster(tp, zone), card });

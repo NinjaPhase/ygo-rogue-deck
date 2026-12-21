@@ -21,7 +21,7 @@ Read `references/card-interpretations.md` before scripting: this file says what 
 language can say, that one says what a card's text means.
 
 **Scripted so far:** all of Series 1 (OCG Vol.1 to Vol.7, Starter Box,
-Premium Pack 1 and 2), Booster 1, 2, 3 (but Ultimate Offering), 4 (but White Hole), 5 and 6 (the cards the data import once left out of B2, B3 and B4 included), G4 (the Duel Monsters 4 Yugi Deck
+Premium Pack 1 and 2), Booster 1, 2, 3, 4 (but White Hole), 5 and 6 (the cards the data import once left out of B2, B3 and B4 included), G4 (the Duel Monsters 4 Yugi Deck
 promos), and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
 Bible).
@@ -125,7 +125,7 @@ card fissure {
 | `prompt: "...";` | The yes/no question for an optional effect: "Pay 500 LP to place Malevolent Nuzzler on top of your Deck?". |
 | `speed: quick;` | A monster's Quick Effect, or a Quick-Play Spell. `speed: counter;` exists but Counter Traps get it from their type. Traps are Spell Speed 2 already. |
 | `from: hand;` | Activated from the hand (Cocoon of Evolution, Kuriboh). |
-| `from: field;` | A face-up Spell/Trap's own effect, used in your Main Phase, not its activation (Type Zero Magic Crusher). |
+| `from: field;` | A face-up Spell/Trap's own effect, used in your Main Phase, not its activation (Type Zero Magic Crusher). With `speed: quick;`, a Quick Effect usable in any window of the face-up card (Ultimate Offering). |
 | `limit: once_per_turn;` | "Once per turn:", each copy on its own. |
 | `limit: once_per_turn_by_name;` | "You can only use this effect of X once per turn", all copies. |
 | `limit: once_while_face_up;` | Once, then not again until it leaves the field. |
@@ -344,6 +344,8 @@ only in that Standby Phase (Curse of Fiend).
 | comparisons | `count(face_up & name == harpie_lady, ($user \| $opp).monster_zone) > 0`, `lp($user) >= 1000` |
 | `takes_battle_damage(player)` | The battle being fought would deal them damage (Kuriboh) |
 | `battle_phase()`, `battle_phase($opp)` | It is the Battle Phase (that player's) |
+| `main_phase()`, `main_phase($user)` | It is a Main Phase (of that player's turn) (Ultimate Offering: `main_phase($user) \| battle_phase($opp)`) |
+| `can_normal_summon($user)` | They have a monster in hand to Normal Summon or Set now (the turn's Normal Summon not counted, Tributes and a free zone as for the action), more than their `normal_summon_or_set` links already on the chain will use (Ultimate Offering) |
 | `turn_of($opp)` | It is that player's turn (Ring of Destruction's "During your opponent's turn") |
 | `start_of_main_phase_1()` | Main Phase 1 with nothing done in it yet (Cold Wave) |
 | `marked(card)` | `mark(card)` was done since it was last placed on the field |
@@ -452,6 +454,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 |---|---|
 | `no_battle_damage(player)` | For this battle (Kuriboh) |
 | `end_battle_phase()` | |
+| `normal_summon_or_set($user)` | They Normal Summon or Set 1 monster from their hand once the chain has resolved, with the hand's own Summon/Set actions and Tributes, whoever's turn it is; the turn's Normal Summon is not used up (Ultimate Offering, rule `ultimate-offering`) |
 | `second_battle_phase()` | Weather Report |
 | `skip_next(players, draw_phase \| standby_phase \| battle_phase \| turn)` | |
 | `no_spell_traps(players)` | Cold Wave |
@@ -701,7 +704,6 @@ follow `references/engine-extension.md`: add it to the language, or
 leave the card unimplemented and say why. Never approximate (rule
 `no-shortcuts`).
 
-- An effect that Normal Summons or Sets a monster (Ultimate Offering, "immediately after this effect resolves, Normal Summon/Set 1 monster", used in your Main Phase or the opponent's Battle Phase, and not using up the turn's Normal Summon): the engine has the Normal Summon only as the turn player's own action, with Tributes and a Summon window of its own.
 - Negating a monster effect's activation (only a chain link's effect, a
   Spell/Trap Card's activation, or a summon).
 - Protection from destruction or targeting (White Hole: "cannot be destroyed by that Dark Hole's effect"); dice; several called coins.

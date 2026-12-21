@@ -144,6 +144,27 @@ pub fn summon_or_set_card(cx: &Ctx, legal: &[Action], hand_idx: usize, set: bool
     Some((a, format!("{verb}: {why}")))
 }
 
+/// A Normal Summon or Set an effect allows (Ultimate Offering): what the
+/// deck would summon in its Main Phase, else the cheapest way to summon
+/// any monster (the effect makes the player summon, so one must).
+pub fn effect_summon(cx: &Ctx, legal: &[Action]) -> Choice {
+    summon_or_set(cx, legal).or_else(|| {
+        let cost = |a: &Action| match a {
+            Action::NormalSummon { hand_idx, tributes } | Action::SetMonster { hand_idx, tributes } => {
+                let hand = &cx.duel.players[cx.me].hand;
+                let power = hand.get(*hand_idx).and_then(|&id| cx.duel.card(id)).map_or(0, |c| c.atk);
+                (tributes.iter().map(|&z| cx.monster_value(crate::action::tribute_ref(cx.me, z))).sum::<i32>(), -power)
+            }
+            _ => (0, 0),
+        };
+        legal
+            .iter()
+            .filter(|a| matches!(a, Action::NormalSummon { .. } | Action::SetMonster { .. }))
+            .min_by_key(|a| cost(a))
+            .map(|a| (a.clone(), "summon: the effect makes us summon one".into()))
+    })
+}
+
 /// Generic decks: the strongest monster `DefaultMonsterSummon` allows.
 fn summon_or_set(cx: &Ctx, legal: &[Action]) -> Choice {
     let hand = &cx.duel.players[cx.me].hand;

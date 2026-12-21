@@ -1,6 +1,5 @@
-// OCG Booster 3 (B3): its 12 cards with effects (4 of them Fusion Monsters).
-// Ultimate Offering (B3-040) is left unimplemented: it needs an effect that makes a Normal Summon/Set. The
-// other cards are Normal Monsters. Labels are the cards' text in
+// OCG Booster 3 (B3): its 13 cards with effects (4 of them Fusion Monsters).
+// The other cards are Normal Monsters. Labels are the cards' text in
 // `cards.db`, "LP" for "Life Points" (Wodan, Patrol Robo and Ancient
 // Telescope were never reprinted with PSCT).
 
@@ -76,6 +75,23 @@ card castle_walls {
             target(face_up, 1, ($user | $opp).monster_zone, 1),
             boost(all(face_up, $target.1), 0, 500, until = end_of_turn)
         ];
+    }
+}
+
+// A Continuous Trap with a Quick Effect of its own once face-up. Like ygopro's
+// (c80604091): 500 LP as the cost, usable in your Main Phase or your
+// opponent's Battle Phase, only with a monster in hand to Normal Summon or
+// Set; the summon is made once the chain is done and doesn't use up the
+// turn's Normal Summon (rule `ultimate-offering`).
+card ultimate_offering {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "During your Main Phase or your opponent's Battle Phase: You can pay 500 LP; immediately after this effect resolves, Normal Summon/Set 1 monster.";
+        from: field;
+        speed: quick;
+        condition: [ main_phase($user) | battle_phase($opp), can_normal_summon($user) ];
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ normal_summon_or_set($user) ];
     }
 }
 
