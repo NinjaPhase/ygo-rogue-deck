@@ -121,7 +121,8 @@ card fissure {
 | `prompt: "...";` | The yes/no question for an optional effect: "Pay 500 LP to place Malevolent Nuzzler on top of your Deck?". |
 | `speed: quick;` | A monster's Quick Effect, or a Quick-Play Spell. `speed: counter;` exists but Counter Traps get it from their type. Traps are Spell Speed 2 already. A Spell answering a `when(...)` is a Quick-Play: without `speed: quick;` loading refuses it (Sebek's Blessing). |
 | `from: hand;` | Activated from the hand (Cocoon of Evolution, Kuriboh). |
-| `from: field;` | A face-up Spell/Trap's own effect, used in your Main Phase, not its activation (Type Zero Magic Crusher). |
+| `from: field;` | A face-up Spell/Trap's own effect, used in your Main Phase, not its activation (Type Zero Magic Crusher). With `when(attack_declared($opp))`, a trigger of the face-up card at each of the opponent's attack declarations (Fairy Box, Jam Defender). |
+| `from: graveyard;` | A `during(...)` effect that works from the GY (Darklord Marie). |
 | `from: face_down;` | A monster's effect it can use while face-down too (Big Shield Gardna). Without it, a monster answering an activation (`when(card_activated(...))`) does so only face-up. Add `count(face_down, this) > 0` when it is face-down *only*. |
 | `limit: once_per_turn;` | "Once per turn:", each copy on its own. |
 | `limit: once_per_turn_by_name;` | "You can only use this effect of X once per turn", all copies. |
@@ -305,6 +306,8 @@ the event opens. `$event.card` is the card the event happened to.
 | `sent_to_graveyard(this, from = field)` | ... from the field (Sangan). `from = deck, by = $opp` (Penguin Knight) |
 | `sent_to_graveyard(who[, from = field])` | A card went to `who`'s GY (Michizure) |
 | `destroyed(who, by = who)` | A card of `who`'s was destroyed by an effect of `by`'s (Gust) |
+| `destroyed(this)` | This card was destroyed, by battle or by an effect (Chimera the Flying Mythical Beast) |
+| `summoned_from_graveyard(who)` | A monster was Special Summoned from `who`'s GY, whoever's card did it; it misses a summon made while the chain still has links to resolve (Card of Safe Return, rule `safe-return-timing`) |
 | `took_damage(who)` | `who` took damage (Numinous Healer) |
 | `set(who)` | `who` Set a monster, or Special Summoned one face-down (Shadow of Eyes) |
 | `drew(who)` | `who` drew (once for cards drawn together). `outside = draw_phase`: not the Draw Phase's own draw (Appropriate) |
@@ -346,6 +349,8 @@ only in that Standby Phase (Curse of Fiend).
 | `marked(card)` | `mark(card)` was done since it was last placed on the field |
 | `this.being_attacked` | This card is the attack's target |
 | `call_coin()`, `toss_coins(n) >= 2` | Coins, as values |
+| `has_summoned(players)` | They Normal, Flip or Special Summoned this turn; a Set doesn't count, a negated summon does (Dark Magic Curtain) |
+| `had_battle_phase(players)` | They conducted a Battle Phase this turn: not once past Main Phase 1 (Soul Exchange: `!had_battle_phase($user)`) |
 
 Conditions are checked as the effect activates (an "If ...:" is not
 checked again on resolution: rule
@@ -391,6 +396,10 @@ most take an optional last `out` slot that keeps what they took.
 | `fusion_summon()` | Polymerization: the engine's Fusion choices |
 | `ritual_summon(monster)` | A Ritual Spell (Black Luster Ritual) |
 | `summon_as_monsters(cards[, out])` | Spells/Traps as face-down 0/0 monsters (Magical Hats), with `shuffle_zones(cards)` |
+| `summon_tokens(token, n, position = attack \| defense)` | `n` Tokens of that card (its `lists:` names it `special_summon`), no more than the free zones: `free_zones($user)` is as many as possible. `tribute_summon = false`: they can't be Tributed for a Tribute Summon (Multiply). The effect can't be activated while its player can't summon them |
+| `special_summon_at_standby(cards, position = attack \| defense)` | They come back from the GY at the user's next Standby Phase, no chain (Revival Jam via Chosen One) |
+| `no_summons(players)` | For the rest of the turn they can't Normal, Flip or Special Summon, but can Normal Set; the effect's own card still can (Dark Magic Curtain) |
+| `tribute_as_own(cards)` | This turn the user may Tribute those monsters of the opponent's as their own (Tribute Summon or Set, costs, effects; a Ritual only face-up) and must Tribute one of them whenever they Tribute (Soul Exchange, rule `soul-exchange`). In `tribute(...)`, `$user.monster_zone` offers them |
 
 A summon anywhere in an effect makes it need a free Monster Zone.
 
@@ -408,7 +417,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | Action | Notes |
 |---|---|
 | `boost(cards, atk, def, until = end_of_turn)` | Worked out for each card (`boost(all(...), atk, 0, ...)` doubles each) |
-| `set_atk(cards, n, until = damage_calculation \| end_of_turn)` | Its ATK becomes `n` |
+| `set_atk(cards, n, until = damage_calculation \| end_of_turn \| battle_phase_end)` | Its ATK becomes `n` |
 | `swap_atk_def(cards, until = end_of_turn)` | Original ATK and DEF switched |
 | `change_position(cards, position = attack \| defense \| set \| other)` | `flip_effects = false`: no FLIP effect |
 | `flip(cards)` | Face-up; FLIP effects start (`flip_effects = false`: they don't) |
@@ -422,6 +431,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 |---|---|
 | `equip(monster, atk, def)` | An Equip Spell. `original = true`: the numbers become its original ATK/DEF. `control = true`: the monster is yours while it is on it (Snatch Steal). `destroy_when = leaves \| destroyed` |
 | `link(monster)` | A card tied to a monster without equipping it (Call of the Haunted: `link(special_summon($target.1, position = attack), destroy_when = leaves)`) |
+| `link(card, destroyed_with = leaves)` | Tied to any face-up card (a Spell: Mask of Dispel); this card is destroyed when that one leaves the field, and leaving itself frees nothing. `this.linked` is the card |
 | `equip_monster(cards, this, atk, def)` | Monsters equipped to this as cards (Sword Hunter); `original = true` (Relinquished) |
 | `move_equip(equip, monster)` | Tailor of the Fickle |
 | `take_control(cards, until = end_phase)` | Change of Heart |
@@ -441,12 +451,21 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `cannot_be_destroyed_by_answered(players)` | The link this card answered (`when(activated(...))`) destroys none of the monsters those players control as it resolves: whatever is in their Monster Zones then. Only that link, only this chain (White Hole on Dark Hole) |
 | `cannot_activate(players, cards)` | Those names can't be activated this turn (Sangan's lock) |
 
+### Cards gone this turn
+
+| Value | Cards |
+|---|---|
+| `destroyed_in_battle(players)` | Theirs destroyed by battle this turn, still in their GY (Lady Panther, The Forgiving Maiden) |
+| `sent_by_opponent(players)` | Theirs the opponent's card effects sent to their GY this turn, still there (Fairy Guardian) |
+| `mark(cards)`, `unmark(cards)` | `marked(card)` holds from `mark` until `unmark` or until it is placed again; any card, not only monsters (Return of the Doomed) |
+
 ### The turn and battle
 
 | Action | Notes |
 |---|---|
 | `no_battle_damage(player)` | For this battle (Kuriboh) |
 | `end_battle_phase()` | |
+| `no_battle_phase(players)` | They can't conduct their Battle Phase this turn. In `cost:`, an oath: a negated activation lifts it, a negated effect doesn't (Soul Exchange) |
 | `second_battle_phase()` | Weather Report |
 | `skip_next(players, draw_phase \| standby_phase \| battle_phase \| turn)` | |
 | `no_spell_traps(players)` | Cold Wave |
@@ -515,6 +534,14 @@ face-up monster on the field (both sides unless a player is given). A
 | `set_spells_first()` | Spell Cards are activated only Set, from their controller's next turn (Anti-Spell Fragrance) |
 | `reveal_hand(who \| turn_player())` | The Eye of Truth |
 | `race_becomes(declared())` | DNA Surgery |
+| `attribute_becomes(declared())` | An Equip Spell: the equipped monster is the Attribute declared as it resolved (Scroll of Bewitchment: `resolve: [ equip_spell(0, 0), declare(attribute) ]`) |
+| `cannot_be_destroyed_by_battle(condition)`, `no_damage_from_battle(condition)` | While it holds, this monster isn't destroyed by battle, and its controller takes no battle damage from its battles (Rocket Warrior: `battle_phase($user)`) |
+| `no_damage_from_attacks(condition)` | While it holds, this card's controller takes no battle damage from the opponent's attacking monsters; the monsters still do (Tornado Wall) |
+| `destroy_unless(condition)` | Destroyed whenever rules are checked and it doesn't hold (Tornado Wall without "Umi") |
+| `no_tributes()` | Neither player can Tribute: Tribute Summons and Sets, costs, Ritual Summons (Mask of Restrict, rule `mask-of-restrict`) |
+| `no_summons_except(token)` | Its controller summons only that card; Sets are not Summons (Jam Breeding Machine) |
+| `no_hand_limit()` | No hand size limit for either player (Infinite Cards) |
+| `gain_damage(n)` | Each time its controller gains LP, the opponent takes `n`, at once and with no chain (Fire Princess, rule `gains-burn-at-once`) |
 | `megamorph(equipped)`, `grave_damage(n)`, `halve_attackers()`, `hand_cost(n)`, `unique_names()`, `parasite()`, `toon(toon_world)`, `battle_substitute(equipped_monster)`, `reflect_battle_damage(this)` | One card each: Megamorph, Skull Invitation, Mirror Wall, Chain Energy, Kotodama, Kiseitai, the Toons, Relinquished |
 | `win(condition)` | With `from: hand;`: that player wins when it holds (Exodia) |
 
@@ -698,7 +725,10 @@ leave the card unimplemented and say why. Never approximate (rule
 
 - Negating a monster effect's activation (only a chain link's effect, a
   Spell/Trap Card's activation, or a summon).
-- Protection from destruction or targeting; dice; several called coins.
+- Protection from destruction by card effects, or from targeting (by
+  battle: `cannot_be_destroyed_by_battle`); dice; several called coins.
+- Monsters summoned together (`summon_tokens`, `special_summon(all(...))`)
+  each open their own summon window, one after another.
 - An Equip Spell being destroyed when its monster stops matching it.
 - `target(...)` prompt text of its own (the UI says "Choose a target").
 - `during(...)` knows the Standby Phase, End Phase, end of the Battle

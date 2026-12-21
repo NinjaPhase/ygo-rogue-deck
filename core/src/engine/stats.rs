@@ -40,6 +40,12 @@ impl Duel {
         if let Some(n) = self.field_card(r).and_then(|m| m.calc_atk).filter(|_| k == 0) {
             return n.max(0);
         }
+        // Set till the end of the Battle Phase (Fairy Box).
+        if let Some(t) = self.field_card(r).filter(|_| k == 0).map(|m| m.tracked())
+            && let Some(&(_, n)) = self.battle_atk.iter().find(|&&(u, _)| u == t)
+        {
+            return n.max(0);
+        }
         // Set till the end of this turn (Goddess of Whim).
         if let Some((n, _)) = self.field_card(r).and_then(|m| m.turn_atk).filter(|&(_, t)| k == 0 && t == self.turn) {
             return n.max(0);
@@ -316,6 +322,16 @@ impl Duel {
 
     /// The Attributes of the card at `r` (one, for a monster).
     pub fn attributes_of(&self, r: CardRef) -> Vec<String> {
+        // Scroll of Bewitchment: the Attribute its equip declared.
+        if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            for (_, eq) in self.equips_of(r) {
+                let Some(f) = self.field_card(eq).filter(|f| f.position.is_face_up()) else { continue };
+                let Some(d) = f.declared.filter(|&d| (d as usize) < crate::effects::ATTRIBUTES.len()) else { continue };
+                if !self.negated_at(eq) && self.card(f.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::AttributeDeclared)) {
+                    return vec![crate::effects::ATTRIBUTES[d as usize].to_string()];
+                }
+            }
+        }
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone()).into_iter().collect()
     }
 
@@ -357,6 +373,8 @@ impl Duel {
                         Continuous::SendToGrave { pred } if kind == crate::script::op::rule::SEND_TO_GRAVE => out.push((r, pred)),
                         Continuous::KeepCounters { pred } if kind == crate::script::op::rule::KEEP_COUNTERS => out.push((r, pred)),
                         Continuous::NoPositionChange { pred } if kind == crate::script::op::rule::NO_POSITION_CHANGE => out.push((r, pred)),
+                        Continuous::NoDamageFromAttacks { pred } if kind == crate::script::op::rule::NO_DAMAGE_FROM_ATTACKS => out.push((r, pred)),
+                        Continuous::DestroyUnless { pred } if kind == crate::script::op::rule::DESTROY_UNLESS => out.push((r, pred)),
                         _ => {}
                     }
                 }
@@ -506,9 +524,18 @@ impl Duel {
     }
 
     /// The monsters the monster at `r` could Tribute to declare an attack,
-    /// if it must Tribute one (Panther Warrior): its controller's others.
+    /// if it must Tribute one (Panther Warrior): its controller's others,
+    /// or, while there are any, the opponent's they must Tribute as their
+    /// own (Soul Exchange). None under Mask of Restrict.
     pub fn attack_tributes(&self, r: CardRef) -> Option<Vec<CardRef>> {
         self.continuous().into_iter().any(|(_, at, c)| c == Continuous::AttackTribute && at == r).then(|| {
+            if self.no_tributes() {
+                return Vec::new();
+            }
+            let extras = self.tributable_extras(r.player);
+            if !extras.is_empty() {
+                return extras;
+            }
             (0..MONSTER_ZONES).map(|z| CardRef::monster(r.player, z)).filter(|&m| m != r && self.field_card(m).is_some()).collect()
         })
     }

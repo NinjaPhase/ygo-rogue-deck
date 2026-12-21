@@ -189,7 +189,8 @@ impl Duel {
                         continue;
                     }
                     if m.position == Position::FaceDownDefense {
-                        if !self.summon_locked(tp, 0) {
+                        // Dark Magic Curtain, Jam Breeding Machine.
+                        if !self.summon_locked(tp, 0) && !self.summon_banned(tp, m.card) {
                             out.push(Action::FlipSummon { zone });
                         }
                     } else if !m.attacked_this_turn {
@@ -229,8 +230,9 @@ impl Duel {
                 continue;
             }
             for tributes in self.tribute_options(p, card.tributes_required()) {
-                // Dark Magic Curtain: no Summons, but a Normal Set.
-                if !self.summon_locked(p, 0) {
+                // Dark Magic Curtain, Jam Breeding Machine: no Summons,
+                // but a Normal Set.
+                if !self.summon_locked(p, 0) && !self.summon_banned(p, id) {
                     out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
                 }
                 out.push(Action::SetMonster { hand_idx, tributes });
@@ -265,16 +267,76 @@ impl Duel {
         self.db.script(id).is_some_and(|s| !s.special_only.is_empty())
     }
 
-    /// Every way for `p` to Tribute `n` of their monsters (zones), leaving
-    /// a zone to summon to.
+    /// Every way for `p` to Tribute `n` monsters for a Tribute Summon
+    /// (zones, as `action::tribute_ref` reads them), leaving a zone to
+    /// summon to. The opponent's monsters `p` may Tribute as their own
+    /// (Soul Exchange) count, and as many of them as `n` takes must be
+    /// Tributed; a monster that can't be Tributed for a Tribute Summon
+    /// (Multiply's Kuriboh Tokens) doesn't. None under Mask of Restrict.
     pub(super) fn tribute_options(&self, p: PlayerId, n: usize) -> Vec<Vec<usize>> {
         let me = &self.players[p];
-        let occupied: Vec<usize> = (0..MONSTER_ZONES).filter(|&z| me.monsters[z].is_some()).collect();
-        match n {
-            0 if me.free_monster_zone().is_some() => vec![vec![]],
-            0 => vec![],
-            _ => combinations(&occupied, n),
+        let free = me.free_monster_zone().is_some();
+        if n == 0 {
+            return if free { vec![vec![]] } else { vec![] };
         }
+        if self.no_tributes() {
+            return vec![];
+        }
+        let mut can: Vec<usize> = (0..MONSTER_ZONES)
+            .filter(|&z| me.monsters[z].as_ref().is_some_and(|m| !self.untributable.contains(&m.uid)))
+            .collect();
+        let extras: Vec<usize> = self.tributable_extras(p).into_iter().map(|r| r.idx + MONSTER_ZONES).collect();
+        let must = n.min(extras.len());
+        can.extend(&extras);
+        combinations(&can, n)
+            .into_iter()
+            .filter(|c| c.iter().filter(|&&z| z >= MONSTER_ZONES).count() >= must && (free || c.iter().any(|&z| z < MONSTER_ZONES)))
+            .collect()
+    }
+
+    /// The opponent's monsters `p` may Tribute as their own this turn
+    /// (Soul Exchange), face-up or not, while they are still on the field
+    /// the opponent's. None under Mask of Restrict.
+    pub(super) fn tributable_extras(&self, p: PlayerId) -> Vec<CardRef> {
+        if self.no_tributes() {
+            return Vec::new();
+        }
+        let mut out: Vec<CardRef> = self
+            .tribute_as_own
+            .iter()
+            .filter(|&&(q, _, turn)| q == p && turn == self.turn)
+            .filter_map(|&(_, is, _)| self.find(is))
+            .filter(|r| r.loc == Location::Monster && r.player != p)
+            .collect();
+        out.sort_by_key(|r| r.idx);
+        out.dedup();
+        out
+    }
+
+    /// A face-up card says so (`no_tributes()`: Mask of Restrict): no one
+    /// can Tribute.
+    pub(super) fn no_tributes(&self) -> bool {
+        self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoTributes)
+    }
+
+    /// `p` can't Summon `card` now: a face-up card of theirs allows only
+    /// another card (Jam Breeding Machine's `no_summons_except`).
+    pub(super) fn summon_banned(&self, p: PlayerId, card: CardId) -> bool {
+        self.continuous().iter().any(|(q, _, c)| *q == p && matches!(c, Continuous::SummonsOnly { card: only } if *only != card))
+    }
+
+    /// The one card a face-up card of `p`'s lets them summon (Jam Breeding
+    /// Machine's Slime Token).
+    pub(super) fn summons_only(&self, p: PlayerId) -> Option<CardId> {
+        self.continuous().into_iter().find_map(|(q, _, c)| match c {
+            Continuous::SummonsOnly { card } if q == p => Some(card),
+            _ => None,
+        })
+    }
+
+    /// `p` can't conduct a Battle Phase this turn (Soul Exchange's oath).
+    pub(super) fn battle_phase_banned(&self, p: PlayerId) -> bool {
+        self.no_battle_phase.iter().any(|&(q, turn, _)| q == p && turn == self.turn)
     }
 
     /// The effect of the card `id` at `source` its controller could use

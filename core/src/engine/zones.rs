@@ -5,6 +5,16 @@ use super::*;
 impl Duel {
     /// Take the card at `r` off where it is: (the card, properly summoned).
     /// A monster leaving the field takes its equip cards to the GY with it.
+    /// The cards linked to the card at `r` that are destroyed when it
+    /// leaves the field (Mask of Dispel).
+    fn ended_with(&self, r: CardRef) -> Vec<CardRef> {
+        let Some(t) = self.tracked(r) else { return Vec::new() };
+        (0..2)
+            .flat_map(|p| (0..SPELL_TRAP_ZONES).map(move |z| CardRef::spell_trap(p, z)))
+            .filter(|&at| self.field_card(at).is_some_and(|f| f.tie.ends_with && f.equipped_to == Some(t)))
+            .collect()
+    }
+
     pub(super) fn take(&mut self, r: CardRef, ev: &mut Vec<Event>) -> Option<(Card, bool)> {
         let p = r.player;
         match r.loc {
@@ -15,6 +25,7 @@ impl Duel {
                 // Turtle's): face-up, or its ATK if Set.
                 let face_up = self.field_card(r).is_some_and(|m| m.position.is_face_up());
                 let atk = if face_up { self.atk(r) } else { self.base_atk(r) };
+                let ended = self.ended_with(r);
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
                 self.left_atk.push(Left { at: r, card: m.card, atk, face_up, marked: m.marked });
                 if m.marked {
@@ -31,9 +42,13 @@ impl Duel {
                         f.equipped_to = None;
                     }
                 }
+                for l in ended {
+                    self.destroy(l, false, ev);
+                }
                 Some((m.as_card(), m.proper))
             }
             Location::SpellTrap | Location::FieldZone => {
+                let ended = self.ended_with(r);
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
                 self.left_atk.push(Left { at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
                 if s.marked {
@@ -42,7 +57,14 @@ impl Duel {
                 // Sent from the field to the GY (Black Pendant, Gust).
                 self.leaving_field.push(s.card);
                 if let Some(m) = s.equipped_to.and_then(|t| self.find(t)) {
-                    self.let_go(m, s.tie, true, ev);
+                    if s.tie.ends_with {
+                        // Mask of Dispel leaving lets its Spell be.
+                    } else {
+                        self.let_go(m, s.tie, true, ev);
+                    }
+                }
+                for l in ended {
+                    self.destroy(l, false, ev);
                 }
                 Some((s.as_card(), false))
             }
@@ -266,6 +288,21 @@ impl Duel {
         ev.push(Event::LpChanged { player: p, delta, lp, battle });
         if lp == 0 {
             self.finish(DuelResult::Win { winner: opponent(p), reason: WinReason::LifePoints }, ev);
+        }
+        // Fire Princess: each gain (at once, no chain) deals the opponent
+        // damage, for each of them face-up.
+        if delta > 0 {
+            let burns: Vec<i32> = self
+                .continuous()
+                .into_iter()
+                .filter_map(|(q, _, c)| match c {
+                    Continuous::GainDamage { n } if q == p => Some(n),
+                    _ => None,
+                })
+                .collect();
+            for n in burns {
+                self.change_lp(opponent(p), -n, false, ev);
+            }
         }
     }
 

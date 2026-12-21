@@ -198,6 +198,7 @@ card jam_defender {
     }
     effect {
         label: "When an opponent's monster declares an attack on a monster you control: You can target 1 \"Revival Jam\" you control; switch the attack target to that target.";
+        from: field;
         condition: [
             when(attack_declared($opp)), count(attack_target()) > 0,
             count(face_up & name == revival_jam, all(monster, $user.monster_zone) & attack_options() - attack_target()) > 0
@@ -296,5 +297,136 @@ card revival_jam {
         prompt: "Pay 1000 LP to Special Summon \"Revival Jam\" during your next Standby Phase?";
         cost: [ pay_lp($user, 1000) ];
         resolve: [ special_summon_at_standby(this, position = defense) ];
+    }
+}
+
+// Monsters, continued.
+
+// A lasting effect, not a chain: each time its controller gains LP, the
+// opponent takes 500 at once, once for each gain however much it is
+// (rule `gains-burn-at-once`).
+card fire_princess {
+    effect {
+        label: "Each time you gain Life Points, inflict 500 damage to your opponent.";
+        continuous: [ gain_damage(500) ];
+    }
+}
+
+// Spells, continued.
+
+// Its Attribute is declared as it resolves, then it equips; the monster is
+// that Attribute while this card equips it.
+card scroll_of_bewitchment {
+    effect {
+        label: "Select 1 Attribute. Change the Attribute of the equipped monster to the one you select.";
+        resolve: [ equip_spell(0, 0), declare(attribute) ];
+        continuous: [ attribute_becomes(declared()) ];
+    }
+}
+
+// The Tokens come at each of its controller's Standby Phases (no choice),
+// and while it is face-up its controller summons nothing else; a Set is
+// no Summon.
+card jam_breeding_machine {
+    lists: { slime_token: special_summon };
+    effect {
+        label: "You cannot Summon any monsters, except \"Slime Tokens\" (but you can Set).";
+        continuous: [ no_summons_except(slime_token) ];
+    }
+    effect {
+        label: "During each of your Standby Phases: Special Summon 1 \"Slime Token\" (Aqua-Type/WATER/LEVEL 1/ATK 500/DEF 500) in Attack Position.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [ summon_tokens(slime_token, 1, position = attack) ];
+    }
+}
+
+// A trigger of the face-up Spell, optional, by whoever's card summoned the
+// monster from the controller's GY; it misses a summon made while a chain
+// still has links to resolve (rule `safe-return-timing`).
+card card_of_safe_return {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "When a monster is Special Summoned from your Graveyard, you can draw 1 card.";
+        condition: [ when(summoned_from_graveyard($user)) ];
+        optional: true;
+        prompt: "Draw 1 card?";
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+card infinite_cards {
+    effect {
+        label: "There is no limit to the number of cards in players' hands.";
+        continuous: [ no_hand_limit() ];
+    }
+}
+
+// Traps, continued.
+
+// Its Spell is targeted as it is activated; it ends with that Spell.
+card mask_of_dispel {
+    effect {
+        label: "Select 1 face-up Spell Card on the field. When the selected card is removed from the field, destroy this card.";
+        resolve: [
+            target(face_up & spell, 1, ($user | $opp).field, 1),
+            link($target.1, destroyed_with = leaves)
+        ];
+    }
+    effect {
+        label: "The controller of the Spell Card takes 500 points of damage during each of your Standby Phases.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [ damage(this.linked.controller, 500) ];
+    }
+}
+
+// No Tribute at all while it is face-up: Tribute Summons and Sets, costs,
+// Ritual Summons; chained to a Ritual Spell, nothing is Tributed.
+card mask_of_restrict {
+    effect {
+        label: "Neither player can Tribute cards.";
+        continuous: [ no_tributes() ];
+    }
+}
+
+// Activated only while "Umi" is face-up; its controller takes no battle
+// damage from the opponent's attacks while it is, and it is destroyed
+// once it isn't.
+card tornado_wall {
+    lists: { umi: mention };
+    effect {
+        label: "Activate only while \"Umi\" is on the field. While \"Umi\" is face-up on the field, you take no Battle Damage from attacking monsters. Destroy this card when \"Umi\" leaves the field.";
+        condition: [ on_field(name == umi) ];
+        continuous: [ no_damage_from_attacks(on_field(name == umi)), destroy_unless(on_field(name == umi)) ];
+    }
+}
+
+// Activated as an opponent's monster declares an attack, the coin comes
+// with the activation, in the same chain link (the OCG ruling); activated
+// at any other time, it only goes face-up. Face-up, each attack of the
+// opponent's tosses the coin (a trigger, no target). The 500 LP is kept up
+// with no chain.
+card fairy_box {
+    effect {
+        label: "When your opponent's monster declares an attack: Toss a coin and call it. If you call it right, the attacking monster's ATK becomes 0 until the end of the Battle Phase.";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [ if(call_coin(), [ set_atk(all(face_up & attacking, $opp.monster_zone), 0, until = battle_phase_end) ]) ];
+    }
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: same;
+        from: field;
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [ if(call_coin(), [ set_atk(all(face_up & attacking, $opp.monster_zone), 0, until = battle_phase_end) ]) ];
+    }
+    effect {
+        label: "During each of your Standby Phases, pay 500 Life Points or destroy this card.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [ either(pay_lp($user, 500), destroy(this), prompt = "Pay 500 LP to keep \"Fairy Box\"?") ];
     }
 }

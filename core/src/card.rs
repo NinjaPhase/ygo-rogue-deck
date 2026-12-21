@@ -601,6 +601,14 @@ impl CardDb {
         Ok(db)
     }
 
+    /// Every card id, Tokens too, sorted (names for scripts: Multiply's
+    /// "Kuriboh Token").
+    pub fn all_ids(&self) -> Vec<CardId> {
+        let mut ids: Vec<_> = self.cards.keys().copied().collect();
+        ids.sort_unstable();
+        ids
+    }
+
     /// All card ids but Tokens, sorted (stable order for seeded deck
     /// building).
     pub fn ids(&self) -> Vec<CardId> {

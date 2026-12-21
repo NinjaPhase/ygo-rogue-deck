@@ -46,7 +46,9 @@ impl Duel {
             }
             Action::NextPhase => {
                 let next = match self.phase {
-                    Phase::Main1 if self.turn == 1 => Phase::End,
+                    // No Battle Phase on the first turn, or under Soul
+                    // Exchange's oath.
+                    Phase::Main1 if self.turn == 1 || self.battle_phase_banned(tp) => Phase::End,
                     p => p.next().expect("NextPhase is illegal in the End Phase"),
                 };
                 if self.phase == Phase::Battle {
@@ -410,7 +412,24 @@ impl Duel {
         let toons = self.toon_destroys(ev);
         let names = self.kotodama(ev);
         let sent = self.rule_sends(ev);
-        toons || names || sent
+        let unheld = self.rule_unheld(ev);
+        toons || names || sent || unheld
+    }
+
+    /// A face-up card's `destroy_unless(<condition>)` that doesn't hold
+    /// (Tornado Wall without "Umi"): it is destroyed. Whether any was.
+    fn rule_unheld(&mut self, ev: &mut Vec<Event>) -> bool {
+        let doomed: Vec<CardRef> = self
+            .rules(crate::script::op::rule::DESTROY_UNLESS)
+            .into_iter()
+            .filter(|&(at, pred)| !self.negated_at(at) && !self.script_pred_on(at, pred, at))
+            .map(|(at, _)| at)
+            .collect();
+        let any = !doomed.is_empty();
+        for r in doomed {
+            self.destroy(r, false, ev);
+        }
+        any
     }
 
     /// A face-up card's `keep_counters_while(<condition>)` (Pumpking without

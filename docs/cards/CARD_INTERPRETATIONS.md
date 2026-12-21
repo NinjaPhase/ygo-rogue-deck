@@ -288,7 +288,10 @@ PSCT punctuation says where each part of the text goes.
   two effects: its activation (`label: "Activate this card."; resolve:
   [];`), then that effect (Robbin' Goblin). Keep that placeholder: the
   compiler can't tell it apart from a Trap whose first effect is its
-  activation (Appropriate). (for review, was D112, Milestone 24)
+  activation (Appropriate). One exception: a Trap whose activation at an
+  attack declaration also applies its effect (Fairy Box, rule
+  `fairy-box`) leads with that answer, then the placeholder, then its
+  `from: field;` effect. (for review, was D112, Milestone 24)
 - `summon-procedures` - A card's own Special Summon ("can be Special
   Summoned by ...") is a `summon { label; cost; }` field: from the hand in
   its owner's Main Phase, the cost paid and the card summoned at once,
@@ -545,6 +548,35 @@ Alphabetical.
   Spell Set before it came face-up. Never from the hand. ygopro frees a
   Quick-Play the turn after it was Set, and limits only
   Spells Set while it is face-up; the text wins. (user)
+- `safe-return-timing` - Card of Safe Return: `when(summoned_from_graveyard($user))`,
+  an optional trigger of the face-up Spell, for a monster Special
+  Summoned from its controller's GY by anyone's card. "When": a summon
+  made while the chain still has links to resolve misses it (the summon
+  wasn't the last thing to happen); a negated summon draws nothing. Not in
+  the Damage Step. (OCG rulings)
+- `fairy-box` - Its coin comes with the activation when it is activated
+  at an opponent's attack declaration: one chain link (the OCG ruling), so
+  the first effect is the Set card's answer to `attack_declared($opp)`.
+  Activated any other time, it only goes face-up (`resolve: [];`). Face-up,
+  `from: field;` makes each later attack declaration of the opponent's a
+  trigger of the card (no target). The coin is the Fairy Box player's
+  call; right, the attacker's ATK becomes 0 until the end of the Battle
+  Phase (`until = battle_phase_end`). The 500 LP at each of its
+  controller's Standby Phases is `either(pay_lp, destroy(this))`. (OCG
+  rulings)
+- `gains-burn-at-once` - Fire Princess: a lasting effect (`gain_damage(500)`),
+  not a trigger: each gain of LP, however much, deals the opponent 500 at
+  once, with no chain. (OCG rulings)
+- `mask-of-dispel` - `link($target.1, destroyed_with = leaves)` to the
+  face-up Spell targeted as it is activated; the damage goes to that
+  Spell's controller at each of the Mask's controller's Standby Phases
+  (`this.linked.controller`). The Mask is destroyed when the Spell leaves
+  the field; the Mask leaving lets go of nothing.
+- `mask-of-restrict` - `no_tributes()`: while it is face-up, nobody
+  Tributes for anything: Tribute Summons and Sets, costs (Multiply), card
+  effects, Ritual Summons, Panther Warrior's attack. Chained to a Ritual
+  Spell, the Ritual Spell Tributes nothing; a cost Tributed before it was
+  face-up stays paid. (OCG rulings)
 - `mesmeric-control` - `no_position_changes($opp)`: a lock on the player
   for their next turn only (not the rest of this one, if it is theirs),
   not on the monsters there when it was activated, so monsters that
@@ -587,6 +619,21 @@ Alphabetical.
   as an icon grid, a card's options as buttons, a card name through the
   card search. The card keeps what was declared (`declared()`). (for
   review, was D176, D198)
+- `soul-exchange` - "You cannot conduct your Battle Phase" is an oath in
+  its `cost:` (`no_battle_phase($user)`): a negated activation lifts it, a
+  negated effect (Imperial Order) doesn't. `!had_battle_phase($user)`: not
+  once past Main Phase 1. `tribute_as_own($target.1)`: that monster may be
+  Tributed this turn as the user's own for a Tribute Summon or Set, a cost
+  or an effect, and for a Ritual Summon only face-up; it needs no free zone
+  of the user's for a cost. Whenever the user Tributes, the target must be
+  among the Tributes. Under Mask of Restrict (rule `mask-of-restrict`) it
+  can't be Tributed, and the Battle Phase is still given up. (OCG rulings)
+- `tornado-wall` - Activated only while "Umi" is face-up (`condition:
+  [ on_field(name == umi) ]`). While it is, its controller takes no
+  battle damage from the opponent's attacking monsters
+  (`no_damage_from_attacks`); their monsters still take theirs, and it
+  targets nothing. Without "Umi" it is destroyed as rules are checked
+  (`destroy_unless`). (OCG rulings)
 - `coins` - `call_coin()` asks Heads or Tails as it resolves and is true if
   right; `toss_coins(n)` is the number of Heads. (for review, was D98,
   D116)

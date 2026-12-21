@@ -169,6 +169,14 @@ pub enum Trigger {
     /// went to the GY (or was banished instead): it activates there
     /// (Chimera the Flying Mythical Beast).
     Destroyed,
+    /// A monster was Special Summoned from its controller's GY (`whose`:
+    /// whose GY), and not while a chain still had links to resolve: a
+    /// face-up card's optional "when" (Card of Safe Return).
+    SummonedFromGrave,
+    /// A face-up Spell/Trap's "when an opponent's monster declares an
+    /// attack" (`from: field;`: Fairy Box, Jam Defender), a trigger; the
+    /// trigger card is the attacker.
+    OpponentAttackFaceUp,
     /// A monster its controller controls inflicted battle damage to the
     /// opponent (Robbin' Goblin, a face-up card). The trigger's card is
     /// that monster.
@@ -345,6 +353,29 @@ pub enum Continuous {
     /// `no_damage_from_battle(<condition>)`: its controller takes none from
     /// battles involving it (Rocket Warrior).
     NoDamageFromBattle { pred: u16 },
+    /// `no_damage_from_attacks(<condition>)`: while it holds, its
+    /// controller takes no battle damage from the opponent's attacking
+    /// monsters (Tornado Wall while "Umi" is face-up).
+    NoDamageFromAttacks { pred: u16 },
+    /// `destroy_unless(<condition>)`: face-up, it is destroyed whenever
+    /// rules are checked and the condition doesn't hold (Tornado Wall
+    /// without "Umi").
+    DestroyUnless { pred: u16 },
+    /// `no_tributes()`: neither player can Tribute (Mask of Restrict).
+    NoTributes,
+    /// `no_hand_limit()`: no player has a hand size limit (Infinite
+    /// Cards).
+    NoHandLimit,
+    /// `gain_damage(n)`: each time its controller gains LP, the opponent
+    /// takes n damage at once, no chain (Fire Princess).
+    GainDamage { n: i32 },
+    /// `attribute_becomes(declared())` on an equip: its monster is the
+    /// Attribute this card declared (Scroll of Bewitchment).
+    AttributeDeclared,
+    /// `no_summons_except(<card>)`: its controller can't Normal, Flip or
+    /// Special Summon a monster other than that card, but can Set (Jam
+    /// Breeding Machine's "Slime Token").
+    SummonsOnly { card: u32 },
     /// `halve_attackers()` (Mirror Wall).
     HalveAttackers,
     /// `halve_def_against(attribute == LIGHT)`: attacked by a monster of

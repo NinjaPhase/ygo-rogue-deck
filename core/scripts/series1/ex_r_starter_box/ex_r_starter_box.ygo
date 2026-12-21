@@ -22,3 +22,20 @@ card card_destruction {
         ];
     }
 }
+
+// Not once past Main Phase 1: the Battle Phase is given up as it is
+// activated, an oath (a negated activation lifts it, a negated effect
+// doesn't). The target may be Tributed for anything this turn as the
+// user's own, and must be whenever they Tribute; face-down, not for a
+// Ritual Summon (rule `soul-exchange`).
+card soul_exchange {
+    effect {
+        label: "Target 1 monster your opponent controls; this turn, if you Tribute a monster, you must Tribute that target, as if you controlled it. You cannot conduct your Battle Phase the turn you activate this card.";
+        condition: [ !had_battle_phase($user) ];
+        cost: [ no_battle_phase($user) ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            tribute_as_own($target.1)
+        ];
+    }
+}

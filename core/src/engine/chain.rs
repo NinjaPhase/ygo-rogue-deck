@@ -415,10 +415,12 @@ impl Duel {
     pub(super) fn normal_summon(&mut self, tp: PlayerId, hand_idx: usize, tributes: &[usize], set: bool, counts: bool, ev: &mut Vec<Event>) {
         let before = self.spawned.len();
         for &z in tributes {
-            let owner = self.owner_of(CardRef::monster(tp, z));
-            if let Some((moved, proper)) = self.take(CardRef::monster(tp, z), ev) {
+            // Its own monster, or the opponent's (Soul Exchange).
+            let r = crate::action::tribute_ref(tp, z);
+            let owner = self.owner_of(r);
+            if let Some((moved, proper)) = self.take(r, ev) {
                 self.put_in_grave(owner, moved, proper);
-                ev.push(Event::Tribute { player: tp, card: moved.id });
+                ev.push(Event::Tribute { player: r.player, card: moved.id });
             }
         }
         // A Tributed monster's trigger (Sangan) starts once the summon
@@ -486,9 +488,30 @@ impl Duel {
     /// A summon succeeded: both players may respond to it, and a Flip
     /// Summoned monster's FLIP effect starts.
     pub(super) fn summon_done(&mut self, r: CardRef, card: CardId, kind: SummonKind) {
+        // Summoned from a GY: whose, and whether its "when" missed.
+        let uid = self.field_card(r).map(|m| m.uid);
+        let from_grave = self.from_grave.iter().position(|&(u, _, _)| Some(u) == uid).map(|k| self.from_grave.remove(k));
         if self.card_at(r) != Some(card) {
             self.release_summon_triggers();
             return;
+        }
+        // "When a monster is Special Summoned from your GY" (Card of Safe
+        // Return): face-up cards, Spells and Traps too.
+        if let Some((_, gy, false)) = from_grave {
+            for p in 0..2 {
+                let refs: Vec<CardRef> = (0..MONSTER_ZONES)
+                    .map(|z| CardRef::monster(p, z))
+                    .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
+                    .chain(self.players[p].field_zone.iter().map(|_| CardRef::field_zone(p)))
+                    .collect();
+                for at in refs {
+                    let Some(id) = self.field_card(at).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
+                    let fires = self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::SummonedFromGrave && players_for(e.whose, p).contains(&gy)));
+                    if fires {
+                        self.spawn_trigger(at, id, Trigger::SummonedFromGrave, Some(r));
+                    }
+                }
+            }
         }
         // Its triggers start before anyone answers the summon, with those
         // of the monsters Tributed for it.

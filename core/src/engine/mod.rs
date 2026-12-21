@@ -206,6 +206,21 @@ pub struct Duel {
     /// Magic Curtain): (the player, that turn, the card that may still
     /// Special Summon).
     summon_locks: Vec<(PlayerId, u32, CardId)>,
+    /// The opponent's monsters a player may, and must, Tribute as their
+    /// own (Soul Exchange): (the player, the monster, that turn).
+    tribute_as_own: Vec<(PlayerId, Tracked, u32)>,
+    /// Players who can't conduct their Battle Phase (Soul Exchange): (the
+    /// player, that turn).
+    no_battle_phase: Vec<(PlayerId, u32, CardId)>,
+    /// Monsters that can't be Tributed for a Tribute Summon (Multiply's
+    /// Kuriboh Tokens).
+    untributable: Vec<crate::pile::Uid>,
+    /// Monsters just Special Summoned from a GY, till their summon is
+    /// done: (the monster, whose GY, whether a chain still had links to
+    /// resolve, so an optional "when" missed its timing).
+    from_grave: Vec<(crate::pile::Uid, PlayerId, bool)>,
+    /// ATK set till the Battle Phase ends (Fairy Box).
+    battle_atk: Vec<(Tracked, i32)>,
     /// The turn Reverse Trap was activated: effects that add or subtract
     /// ATK or DEF are reversed in it until the End Phase.
     reversed_turn: Option<u32>,
@@ -307,6 +322,11 @@ impl Duel {
             no_spell_traps: Vec::new(),
             position_locks: Vec::new(),
             summon_locks: Vec::new(),
+            tribute_as_own: Vec::new(),
+            no_battle_phase: Vec::new(),
+            untributable: Vec::new(),
+            from_grave: Vec::new(),
+            battle_atk: Vec::new(),
             reversed_turn: None,
             phase_acted: false,
             banished_instead: Vec::new(),
@@ -716,7 +736,7 @@ impl Duel {
                 .filter(|&r| {
                     let mut with = picked.to_vec();
                     with.push(r);
-                    self.ritual_completes(&p.options, &with, level)
+                    self.ritual_completes(p.player, &p.options, &with, level)
                 })
                 .collect(),
             None => rest.collect(),
@@ -728,7 +748,7 @@ impl Duel {
     pub fn pick_complete(&self, picked: &[CardRef]) -> bool {
         match &self.picking {
             Some(p) => match p.ritual {
-                Some(level) => self.ritual_fine(picked, level),
+                Some(level) => self.ritual_fine(p.player, picked, level),
                 None => picked.len() >= p.min,
             },
             None => false,

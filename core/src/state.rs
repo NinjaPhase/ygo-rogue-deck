@@ -231,6 +231,10 @@ pub struct Tie {
     pub bound_leaves: bool,
     /// ... or when this card is destroyed (Premature Burial).
     pub bound_destroyed: bool,
+    /// This card is destroyed when the card it is linked to leaves the
+    /// field, which may be any face-up card (Mask of Dispel's Spell).
+    #[serde(default)]
+    pub ends_with: bool,
 }
 
 /// A monster to be destroyed in the `left`-th End Phase of `whose` turns

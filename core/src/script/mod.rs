@@ -63,7 +63,8 @@ pub struct Idents {
 impl Idents {
     pub fn from_db(db: &CardDb) -> Self {
         let mut me = Self::default();
-        for id in db.ids() {
+        // Tokens too: a script summons them by name (Multiply).
+        for id in db.all_ids() {
             let Some(c) = db.get(id) else { continue };
             me.add(id, &c.name);
         }

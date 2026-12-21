@@ -109,6 +109,8 @@ pub struct EffectScript {
     pub win: Option<u16>,
     /// `ritual_summon(<card>)`: the Ritual Monster it summons.
     pub ritual: Option<u32>,
+    /// `summon_tokens(<card>, ...)`: the Token it summons.
+    pub tokens: Option<u32>,
 }
 
 /// A card's script: its bytecode and what its header says.
@@ -219,6 +221,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
                 e.boost_if_pers.push((n(0), n(1), a(2), a(3)))
             }
             (Op::Ritual, Some(e)) => e.ritual = Some(i.args[0].int() as u32),
+            (Op::Tokens, Some(e)) => e.tokens = Some(i.args[0].int() as u32),
             (Op::Activation, Some(e)) => e.activation = Some(a(0)),
             (Op::Resolution, Some(e)) => {
                 e.resolution = a(0);
@@ -297,9 +300,17 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::DESTROYED_BY_BATTLE => Trigger::DestroyedByBattle,
             // This card destroyed by anything (`destroyed(this)`).
             Some([ev, 0, _]) if ev == event::DESTROYED => Trigger::Destroyed,
+            Some([ev, w, _]) if ev == event::SUMMONED_FROM_GRAVE => {
+                d.whose = controller(w);
+                Trigger::SummonedFromGrave
+            }
             // Any monster its controller controls (Robbin' Goblin).
             Some([ev, w, 1]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::AnyBattleDamage,
             Some([ev, w, _]) if ev == event::BATTLE_DAMAGE && w == who::OPP => Trigger::BattleDamage,
+            // A face-up Spell/Trap's (`from: field;`): a trigger.
+            Some([ev, w, _]) if ev == event::ATTACK_DECLARED && w == who::OPP && e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster => {
+                Trigger::OpponentAttackFaceUp
+            }
             Some([ev, w, _]) if ev == event::ATTACK_DECLARED && w == who::OPP => Trigger::OpponentAttack,
             Some([ev, 0, _]) if ev == event::ATTACK_DECLARED => Trigger::Declares,
             Some([ev, _, to]) if ev == event::POSITION_CHANGED && to == super::op::position::ATTACK => Trigger::ChangedToAttack,
@@ -442,6 +453,11 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::PARASITE => Continuous::Parasite,
                 continuous::RACE_SIDE => Continuous::RaceSide { race: x as u16 },
                 continuous::SPELLS_SET_FIRST => Continuous::SpellsSetFirst,
+                continuous::NO_TRIBUTES => Continuous::NoTributes,
+                continuous::NO_HAND_LIMIT => Continuous::NoHandLimit,
+                continuous::GAIN_DAMAGE => Continuous::GainDamage { n: x },
+                continuous::ATTRIBUTE_DECLARED => Continuous::AttributeDeclared,
+                continuous::SUMMONS_ONLY => Continuous::SummonsOnly { card: x as u32 },
                 continuous::HALVE_DEF_AGAINST => Continuous::HalveDefAgainst {
                     // The same bits, read as Attributes.
                     attributes: crate::effects::ATTRIBUTES.iter().enumerate().filter(|(k, _)| r >> k & 1 == 1).map(|(_, a)| a.to_string()).collect(),
@@ -479,6 +495,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 super::op::rule::DIRECT_ATTACK_IF => Continuous::DirectAttackIf { pred },
                 super::op::rule::BATTLE_PROOF => Continuous::BattleProof { pred },
                 super::op::rule::NO_DAMAGE_FROM_BATTLE => Continuous::NoDamageFromBattle { pred },
+                super::op::rule::NO_DAMAGE_FROM_ATTACKS => Continuous::NoDamageFromAttacks { pred },
+                super::op::rule::DESTROY_UNLESS => Continuous::DestroyUnless { pred },
                 _ => Continuous::NoPositionChange { pred },
             });
         }

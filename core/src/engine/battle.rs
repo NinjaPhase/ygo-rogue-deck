@@ -155,6 +155,16 @@ impl Duel {
         if let Some(id) = self.card_at(r) {
             self.spawn_trigger(r, id, Trigger::Declares, None);
         }
+        // The defender's face-up Spells and Traps that answer it (Fairy
+        // Box, Jam Defender).
+        let them = opponent(tp);
+        let ups: Vec<CardRef> = (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(them, z)).chain(self.players[them].field_zone.iter().map(|_| CardRef::field_zone(them))).collect();
+        for at in ups {
+            if let Some(f) = self.field_card(at).filter(|f| f.position.is_face_up()) {
+                let card = f.card;
+                self.spawn_trigger(at, card, Trigger::OpponentAttackFaceUp, Some(r));
+            }
+        }
         self.spawned.push(Todo::Window { responder: opponent(tp), cause: WindowCause::Attack { attacker: r, target } });
         self.spawned.push(Todo::DamageStart { attacker, card, target, defender });
     }
@@ -467,6 +477,12 @@ impl Duel {
             if self.no_damage_from_battle(r) {
                 out.damage[r.player] = None;
             }
+        }
+        // Tornado Wall: its controller takes none from the opponent's
+        // attacking monsters.
+        let defender = opponent(a_ref.player);
+        if self.rules(crate::script::op::rule::NO_DAMAGE_FROM_ATTACKS).into_iter().any(|(at, pred)| at.player == defender && !self.negated_at(at) && self.script_pred_on(at, pred, at)) {
+            out.damage[defender] = None;
         }
         Some(out)
     }

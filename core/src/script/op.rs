@@ -565,6 +565,28 @@ ops! {
     /// face-up in Defense (1) or Attack (0) Position, no chain (Revival
     /// Jam).
     SummonAtStandby = 0xBE, "special_summon_at_standby", [Smart];
+    /// The Token card (arg 0), the count (popped): that many Tokens of it
+    /// are Special Summoned to the user's field, no more than its free
+    /// zones, in the position (arg 1: `position::*`; with
+    /// `TOKENS_NO_TRIBUTE_SUMMON`, they can't be Tributed for a Tribute
+    /// Summon: Multiply). â†’ the Tokens summoned.
+    SummonTokens = 0xBF, "summon_tokens", [Code, Smart];
+    /// Cards: the monsters of the opponent's the user may Tribute this
+    /// turn as if they controlled them, and must Tribute when they Tribute
+    /// (Soul Exchange: `tribute_as_own($target.1)`).
+    TributeAsOwn = 0xC0, "tribute_as_own", [];
+    /// Players: they can't conduct their Battle Phase this turn (Soul
+    /// Exchange's oath, in its cost).
+    NoBattlePhase = 0xC1, "no_battle_phase", [];
+    /// Players â†’ whether they conducted a Battle Phase this turn.
+    HadBattlePhase = 0xC2, "had_battle_phase", [];
+    /// Cards, ATK: their ATK becomes it till the end of the Battle Phase
+    /// (Fairy Box).
+    SetAtkBattle = 0xC3, "set_atk_battle", [];
+    /// Header: the effect summons Tokens of this card (`summon_tokens`):
+    /// it can't be activated while its player can't summon them (Jam
+    /// Breeding Machine, Dark Magic Curtain).
+    Tokens = 0xC4, "tokens", [Code];
 }
 
 /// `Op::Declare`'s kinds.
@@ -614,6 +636,13 @@ pub mod rule {
     /// controller takes no battle damage from battles involving it (Rocket
     /// Warrior).
     pub const NO_DAMAGE_FROM_BATTLE: u16 = 10;
+    /// `no_damage_from_attacks(<condition>)`: while it holds, this card's
+    /// controller takes no battle damage from the opponent's attacking
+    /// monsters (Tornado Wall).
+    pub const NO_DAMAGE_FROM_ATTACKS: u16 = 11;
+    /// `destroy_unless(<condition>)`: this card is destroyed whenever it
+    /// doesn't hold (Tornado Wall without "Umi").
+    pub const DESTROY_UNLESS: u16 = 12;
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -659,6 +688,10 @@ pub const EQUIP_BOUND_LEAVES: u16 = 8;
 /// `destroy_when = destroyed`: ... when this card is destroyed (Premature
 /// Burial).
 pub const EQUIP_BOUND_DESTROYED: u16 = 16;
+/// `link(card, destroyed_with = leaves)`: this card is destroyed when the
+/// card it is linked to leaves the field (Mask of Dispel). A link with
+/// it may be to any face-up card on the field.
+pub const LINK_ENDS_WITH: u16 = 32;
 
 /// `special_summon`'s `position =`.
 pub mod position {
@@ -772,6 +805,19 @@ pub mod continuous {
     /// `attack_tribute(this)`: it declares an attack only by Tributing 1
     /// other monster its controller controls (Panther Warrior).
     pub const ATTACK_TRIBUTE: u16 = 32;
+    /// `no_tributes()`: neither player can Tribute (Mask of Restrict).
+    pub const NO_TRIBUTES: u16 = 33;
+    /// `no_hand_limit()`: no hand size limit (Infinite Cards).
+    pub const NO_HAND_LIMIT: u16 = 34;
+    /// `gain_damage(n)`: its controller gaining LP deals the opponent n
+    /// (Fire Princess).
+    pub const GAIN_DAMAGE: u16 = 35;
+    /// `attribute_becomes(declared())`: the equipped monster is the
+    /// declared Attribute (Scroll of Bewitchment).
+    pub const ATTRIBUTE_DECLARED: u16 = 36;
+    /// `no_summons_except(<card>)`: its controller summons that card only
+    /// (Jam Breeding Machine).
+    pub const SUMMONS_ONLY: u16 = 37;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -830,6 +876,16 @@ pub const TARGET_UP_TO: u16 = 2;
 /// `select(..., by = $opp)`: the opponent picks (Delinquent Duo, Painful
 /// Choice); the cards are shown to them.
 pub const SELECT_BY_OPP: u16 = 4;
+/// A `select` in `tribute(...)`: the opponent's monsters the player may
+/// Tribute as their own this turn (Soul Exchange) are among its choices,
+/// and as many of them as it picks are picked.
+pub const SELECT_TRIBUTE: u16 = 8;
+/// `summon_tokens(..., tribute_summon = false)` (Multiply).
+pub const TOKENS_NO_TRIBUTE_SUMMON: u16 = 0x100;
+/// The zone index `$user.monster_zone` has in `tribute(...)`: the player's
+/// monsters, and the opponent's they may Tribute as their own (Soul
+/// Exchange). Past `ZONES`.
+pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// The events `when(...)` names.
 pub mod event {
@@ -919,6 +975,9 @@ pub mod event {
     /// direct attack (Sebek's Blessing). A Quick-Play or Set card answers
     /// it once the duel is open again.
     pub const DIRECT_DAMAGE: u16 = 25;
+    /// `summoned_from_graveyard(<whose>)`: a monster was Special Summoned
+    /// from that player's GY (Card of Safe Return).
+    pub const SUMMONED_FROM_GRAVE: u16 = 26;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.

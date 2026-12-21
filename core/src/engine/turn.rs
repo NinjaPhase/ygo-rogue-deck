@@ -41,6 +41,8 @@ impl Duel {
         // The Battle Phase ends (Vampire Baby, Goblin Attack Force).
         if self.phase == Phase::Battle && phase != Phase::Battle {
             self.phase_triggers(tp, Trigger::BattleEnd);
+            // Fairy Box's ATK lasts till here.
+            self.battle_atk.clear();
             // Sword of Dragon's Soul's Dragons.
             for t in std::mem::take(&mut self.doomed_at_battle_end) {
                 if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
@@ -238,6 +240,10 @@ impl Duel {
 
     /// `player`'s hand size limit.
     pub fn hand_limit_of(&self, _player: PlayerId) -> Option<usize> {
+        // Infinite Cards: no limit for anyone.
+        if self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoHandLimit) {
+            return None;
+        }
         Some(HAND_LIMIT)
     }
 

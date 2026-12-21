@@ -151,6 +151,13 @@ impl Duel {
             5 => (0..SPELL_TRAP_ZONES).filter(|&z| pl.spell_traps[z].is_some()).map(|z| CardRef::spell_trap(p, z)).collect(),
             6 => pl.field_zone.iter().map(|_| CardRef::field_zone(p)).collect(),
             7 => pile(Location::Extra, pl.extra.len()).collect(),
+            // In `tribute(...)`: their monsters, and the opponent's they
+            // may Tribute as their own (Soul Exchange).
+            crate::script::op::TRIBUTABLE_ZONE => {
+                let mut out = self.zone_cards(p, 4);
+                out.extend(self.tributable_extras(p));
+                out
+            }
             _ => Vec::new(),
         }
     }
@@ -547,6 +554,13 @@ impl Duel {
                 };
                 st.stack.push(Value::Int((matches!(self.phase, Phase::Main1 | Phase::Main2) && whose) as i32));
             }
+            // Past Main Phase 1 of their turn (Soul Exchange can't be
+            // activated in Main Phase 2).
+            Op::HadBattlePhase => {
+                let Value::Players(ps) = pop(st)? else { return Err("had_battle_phase: not players".into()) };
+                let past = ps.contains(&self.turn_player) && matches!(self.phase, Phase::Battle | Phase::Main2 | Phase::End);
+                st.stack.push(Value::Int(past as i32));
+            }
             Op::HasSummoned => {
                 let Value::Players(ps) = pop(st)? else { return Err("has_summoned: not players".into()) };
                 let did = ps.iter().any(|&p| self.players[p].summoned_this_turn);
@@ -861,6 +875,10 @@ impl Duel {
             | Op::ReverseAtkDef
             | Op::DestroyInstead
             | Op::NoSummons
+            | Op::SummonTokens
+            | Op::TributeAsOwn
+            | Op::NoBattlePhase
+            | Op::SetAtkBattle
             | Op::NotDestroyedByAnswered => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
@@ -943,6 +961,15 @@ impl Duel {
                                 if !mine.iter().all(|p| cands.contains(p)) {
                                     return Plan::Fail;
                                 }
+                                // Soul Exchange: as many of the monsters it
+                                // lets the player Tribute as the pick takes.
+                                if flags & crate::script::op::SELECT_TRIBUTE != 0 {
+                                    let extras = self.tributable_extras(env.me);
+                                    let must = cands.iter().filter(|c| extras.contains(c)).count().min(count);
+                                    if mine.iter().filter(|c| extras.contains(c)).count() < must {
+                                        return Plan::Fail;
+                                    }
+                                }
                                 used += count;
                                 mine.to_vec()
                             };
@@ -962,6 +989,8 @@ impl Duel {
                                 return Plan::Fail;
                             }
                         }
+                        // Mask of Restrict: no Tributes, so no Tribute cost.
+                        Op::Tribute if self.no_tributes() => return Plan::Fail,
                         // Costs aren't paid while planning.
                         _ => {
                             let acted = self.plan_skip(&i, &mut st, env);
@@ -1112,8 +1141,15 @@ impl Duel {
             | Op::NegateTurn
             | Op::NoSpellTraps
             | Op::NoSummons
+            | Op::TributeAsOwn
+            | Op::NoBattlePhase
             | Op::NoPositionChanges => {
                 take(st);
+                Vec::new()
+            }
+            Op::SummonTokens => {
+                take(st);
+                st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
             Op::SwitchControl => {
@@ -1377,6 +1413,7 @@ impl Duel {
             control: flags & EQUIP_CONTROL != 0,
             bound_leaves: flags & EQUIP_BOUND_LEAVES != 0,
             bound_destroyed: flags & EQUIP_BOUND_DESTROYED != 0,
+            ends_with: flags & crate::script::op::LINK_ENDS_WITH != 0,
         };
         Ok(())
     }
@@ -1412,6 +1449,16 @@ impl Duel {
         // Dark Magic Curtain: no card summons for its player the turn it
         // is activated, but its own.
         if (e.category & (REVIVE | FUSION) != 0 || e.ritual.is_some()) && self.summon_locked(me, id) {
+            return Vec::new();
+        }
+        // Jam Breeding Machine: its player summons its Tokens only.
+        if (e.category & (REVIVE | FUSION) != 0 || e.ritual.is_some()) && self.summons_only(me).is_some() {
+            return Vec::new();
+        }
+        // Tokens (Multiply): not while they can't be summoned.
+        if let Some(t) = e.tokens
+            && (self.summon_locked(me, id) || self.summon_banned(me, t))
+        {
             return Vec::new();
         }
         if e.category & (REVIVE | CONTROL) != 0
@@ -1610,24 +1657,39 @@ impl Duel {
     pub(super) fn ritual_tributes(&self, p: PlayerId, monster: CardRef) -> Vec<CardRef> {
         let hand = (0..self.players[p].hand.len()).map(|k| CardRef::hand(p, k)).filter(|&r| r != monster);
         let field = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).filter(|&r| self.field_card(r).is_some());
+        // Soul Exchange's face-up monsters (a face-down one's Level isn't
+        // known); none under Mask of Restrict.
+        let extras = self.ritual_extras(p);
+        if self.no_tributes() {
+            return Vec::new();
+        }
         hand.chain(field)
+            .chain(extras)
             .filter(|&r| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster() && !c.is_token()) && self.level_of(r) > 0)
             .collect()
+    }
+
+    /// The opponent's face-up monsters `p` may Tribute for a Ritual Summon
+    /// as their own (Soul Exchange).
+    fn ritual_extras(&self, p: PlayerId) -> Vec<CardRef> {
+        self.tributable_extras(p).into_iter().filter(|&r| self.field_card(r).is_some_and(|m| m.position.is_face_up())).collect()
     }
 
     /// Whether `set` is a Ritual Summon's Tributes for Level `level`: their
     /// Levels make `level` or more, and none is more than needed (without
     /// any one, they would be short).
-    pub(super) fn ritual_fine(&self, set: &[CardRef], level: i32) -> bool {
+    /// `p` must Tribute one of Soul Exchange's monsters when they can.
+    pub(super) fn ritual_fine(&self, p: PlayerId, set: &[CardRef], level: i32) -> bool {
         let lv = |r: &CardRef| self.level_of(*r) as i32;
         let total: i32 = set.iter().map(lv).sum();
-        !set.is_empty() && total >= level && set.iter().all(|r| total - lv(r) < level)
+        let extras = self.ritual_extras(p);
+        !set.is_empty() && total >= level && set.iter().all(|r| total - lv(r) < level) && (extras.is_empty() || set.iter().any(|r| extras.contains(r)))
     }
 
     /// Whether `picked` (among `cands`) can grow into a Ritual Summon's
     /// Tributes for Level `level` (see [`Duel::ritual_fine`]).
-    pub(super) fn ritual_completes(&self, cands: &[CardRef], picked: &[CardRef], level: i32) -> bool {
-        let fine = |set: &[CardRef]| self.ritual_fine(set, level);
+    pub(super) fn ritual_completes(&self, p: PlayerId, cands: &[CardRef], picked: &[CardRef], level: i32) -> bool {
+        let fine = |set: &[CardRef]| self.ritual_fine(p, set, level);
         let rest: Vec<CardRef> = cands.iter().copied().filter(|r| !picked.contains(r)).collect();
         // Few enough monsters to try every way.
         let n = rest.len().min(16);
@@ -1644,7 +1706,7 @@ impl Duel {
         let Some(level) = self.card(code).map(|c| c.level as i32) else { return false };
         (0..self.players[p].hand.len()).map(|k| CardRef::hand(p, k)).filter(|&r| self.card_at(r) == Some(code)).any(|r| {
             let cands = self.ritual_tributes(p, r);
-            self.ritual_completes(&cands, &[], level)
+            self.ritual_completes(p, &cands, &[], level)
         })
     }
 
@@ -1672,8 +1734,9 @@ impl Duel {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<usize> {
         self.players[p].free_monster_zone()?;
-        // Dark Magic Curtain: no other Summons this turn.
-        if self.summon_locked(p, by) {
+        // Dark Magic Curtain: no other Summons this turn. Jam Breeding
+        // Machine: only its Tokens.
+        if self.summon_locked(p, by) || self.card_at(r).is_some_and(|c| self.summon_banned(p, c)) {
             return None;
         }
         // Prohibition: a card with its name can't be summoned.
@@ -1692,6 +1755,11 @@ impl Duel {
         // Light of Intervention: face-up instead of Set.
         let position = if !position.is_face_up() && self.no_sets() { Position::FaceUpDefense } else { position };
         let zone = self.place_monster(p, moved, position).expect("a free zone");
+        // From a GY (Card of Safe Return): whose, and whether a chain still
+        // has links to resolve after this one (its "when" misses then).
+        if r.loc == Location::Grave {
+            self.from_grave.push((moved.uid, r.player, !self.chain.is_empty()));
+        }
         if let Some(m) = self.players[p].monsters[zone].as_mut() {
             m.special = true;
             m.summoned_by = Some(by);
@@ -1783,7 +1851,22 @@ impl Duel {
                 let picker = if by_opp { opponent(me) } else { me };
                 let always = always || by_opp;
                 let count = int(pop()).max(0) as usize;
-                let cands = cards(pop());
+                let mut cands = cards(pop());
+                // Soul Exchange: Tributing, the picker must take the
+                // opponent's monsters it lets them, as many as it can.
+                if i.args[0].int() as u16 & crate::script::op::SELECT_TRIBUTE != 0 {
+                    let extras: Vec<CardRef> = self.tributable_extras(picker).into_iter().filter(|r| cands.contains(r)).collect();
+                    if extras.len() >= count.min(cands.len()) && !extras.is_empty() {
+                        cands = extras;
+                    } else if !ctx.pick_done {
+                        for r in extras {
+                            if !ctx.picked.contains(&r) {
+                                ctx.picked.push(r);
+                            }
+                        }
+                    }
+                }
+                let cands = cands;
                 let most = count.min(cands.len());
                 // The player always picks what touches the board (or a hand
                 // or GY), even the only choice; only a forced pick from a
@@ -1974,7 +2057,7 @@ impl Duel {
                 };
                 let Some(monster) = (0..self.players[me].hand.len())
                     .map(|k| CardRef::hand(me, k))
-                    .find(|&r| self.card_at(r) == Some(code) && !self.ritual_tributes(me, r).is_empty() && self.ritual_completes(&self.ritual_tributes(me, r), &[], level))
+                    .find(|&r| self.card_at(r) == Some(code) && !self.ritual_tributes(me, r).is_empty() && self.ritual_completes(me, &self.ritual_tributes(me, r), &[], level))
                 else {
                     st.stack.push(Value::Cards(Vec::new()));
                     return true;
@@ -2004,7 +2087,7 @@ impl Duel {
                     return false;
                 }
                 let picked: Vec<CardRef> = ctx.picked.iter().copied().filter(|r| cands.contains(r)).collect();
-                if !self.ritual_fine(&picked, level) {
+                if !self.ritual_fine(me, &picked, level) {
                     ctx.pick_done = false;
                     ctx.picked.clear();
                     st.stack.push(Value::Cards(Vec::new()));
@@ -2477,8 +2560,14 @@ impl Duel {
                 let flags = i.args[0].int() as u16;
                 use crate::script::op::{EQUIP_BOUND_DESTROYED, EQUIP_BOUND_LEAVES, EQUIP_CONTROL, EQUIP_LINK, EQUIP_ORIGINAL};
                 let link = flags & EQUIP_LINK != 0;
-                // An Equip Card needs a face-up monster; a link takes any.
-                let target = to.first().copied().filter(|&t| t.loc == Location::Monster && self.field_card(t).is_some_and(|m| link || m.position.is_face_up()));
+                // An Equip Card needs a face-up monster; a link takes any,
+                // or any face-up card when it ends with it (Mask of
+                // Dispel's Spell).
+                let ends_with = flags & crate::script::op::LINK_ENDS_WITH != 0;
+                let target = to.first().copied().filter(|&t| {
+                    t.loc == Location::Monster && self.field_card(t).is_some_and(|m| link || m.position.is_face_up())
+                        || ends_with && is_field(t.loc) && self.field_card(t).is_some_and(|f| f.position.is_face_up())
+                });
                 // From the hand (a monster card, Cocoon of Evolution): to a
                 // Spell & Trap Zone first. If its monster is gone, face-down
                 // or no longer the player's, or there's no zone, the card
@@ -2517,12 +2606,13 @@ impl Duel {
                     control: flags & EQUIP_CONTROL != 0,
                     bound_leaves: flags & EQUIP_BOUND_LEAVES != 0,
                     bound_destroyed: flags & EQUIP_BOUND_DESTROYED != 0,
+                    ends_with,
                 };
                 let card = f.card;
                 ctx.stays = true;
                 ev.push(Event::Equip { player: me, card, to: target });
                 // Equipped (Gearfried the Iron Knight); a link doesn't equip.
-                if !link && let Some(m) = self.card_at(target) {
+                if !link && target.loc == Location::Monster && let Some(m) = self.card_at(target) {
                     self.spawn_trigger(target, m, Trigger::Equipped, Some(this));
                     self.happenings.push(Happening::Equipped { at: target, card: m });
                 }
@@ -2627,6 +2717,9 @@ impl Duel {
             Op::Tribute => {
                 let mut done = Vec::new();
                 let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Monster | Location::Hand)).collect();
+                // Mask of Restrict, there as it resolves: nothing is
+                // Tributed.
+                let from = if self.no_tributes() { Vec::new() } else { from };
                 for (r, moved, proper, owner) in self.take_all(&from, ev) {
                     let card = moved.id;
                     self.put_in_grave(owner, moved, proper);
@@ -2933,6 +3026,66 @@ impl Duel {
                     }
                 }
             }
+            // Tokens of the card, as many as asked and the zones allow
+            // (Multiply, Jam Breeding Machine): none while the user can't
+            // summon them.
+            Op::SummonTokens => {
+                let token = i.args[0].int() as CardId;
+                let flags = i.args[1].int() as u16;
+                let position = if flags & 0xFF == crate::script::op::position::DEFENSE { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                let n = int(pop()).max(0) as usize;
+                let mut done = Vec::new();
+                if self.summon_locked(me, ctx.card) || self.summon_banned(me, token) {
+                    st.stack.push(Value::Cards(done));
+                    return true;
+                }
+                for _ in 0..n {
+                    let card = crate::pile::Card::fresh(token);
+                    let Some(zone) = self.place_monster(me, card, position) else { break };
+                    if let Some(m) = self.players[me].monsters[zone].as_mut() {
+                        m.special = true;
+                        m.summoned_by = Some(ctx.card);
+                        m.proper = true;
+                        if flags & crate::script::op::TOKENS_NO_TRIBUTE_SUMMON != 0 {
+                            self.untributable.push(m.uid);
+                        }
+                    }
+                    self.players[me].summoned_this_turn = true;
+                    ev.push(Event::SpecialSummon { player: me, card: token, zone });
+                    let r = CardRef::monster(me, zone);
+                    self.spawned.push(Todo::SummonDone { r, card: token, kind: SummonKind::Special });
+                    done.push(r);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            // Soul Exchange: the opponent's monsters the user may Tribute
+            // this turn as their own.
+            Op::TributeAsOwn => {
+                let turn = self.turn;
+                for r in cards(pop()).into_iter().filter(|r| r.loc == Location::Monster && r.player != me) {
+                    if let Some(t) = self.tracked(r) {
+                        self.tribute_as_own.push((me, t, turn));
+                    }
+                }
+            }
+            // Soul Exchange's oath: no Battle Phase this turn.
+            Op::NoBattlePhase => {
+                if let Some(Value::Players(ps)) = pop() {
+                    for p in ps {
+                        self.no_battle_phase.push((p, self.turn, ctx.card));
+                    }
+                }
+            }
+            // Till the end of the Battle Phase (Fairy Box).
+            Op::SetAtkBattle => {
+                let n = int(pop());
+                for r in cards(pop()) {
+                    if let Some(t) = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()).map(|m| m.tracked()) {
+                        self.battle_atk.retain(|&(u, _)| u != t);
+                        self.battle_atk.push((t, n));
+                    }
+                }
+            }
             // Till the user's next turn (Cold Wave).
             Op::NoSpellTraps => {
                 let until = if me == self.turn_player { self.turn + 2 } else { self.turn + 1 };
@@ -3137,8 +3290,19 @@ impl Duel {
                     let Some(id) = self.card_at(r) else { continue };
                     if let Some(l) = self.chain.iter_mut().rev().find(|l| l.source == r && l.card == id && l.card_activation && !l.negated) {
                         l.negated = true;
-                        ev.push(Event::Negated { player: l.player, card: id, by: Some(ctx.card) });
+                        let p = l.player;
+                        ev.push(Event::Negated { player: p, card: id, by: Some(ctx.card) });
                         done.push(r);
+                        // Its oath, paid as it was activated, goes with it
+                        // (Soul Exchange's Battle Phase, Dark Magic
+                        // Curtain's Summons): the latest of that card's.
+                        let turn = self.turn;
+                        if let Some(k) = self.no_battle_phase.iter().rposition(|&e| e == (p, turn, id)) {
+                            self.no_battle_phase.remove(k);
+                        }
+                        if let Some(k) = self.summon_locks.iter().rposition(|&e| e == (p, turn, id)) {
+                            self.summon_locks.remove(k);
+                        }
                     }
                 }
                 st.stack.push(Value::Cards(done));

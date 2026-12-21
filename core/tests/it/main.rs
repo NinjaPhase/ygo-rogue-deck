@@ -44,4 +44,5 @@ mod ygoscript_g4;
 mod ygoscript_g5;
 mod ygoscript_promos;
 mod ygoscript_series2;
+mod ygoscript_series3;
 mod ygoscript_starter_box;

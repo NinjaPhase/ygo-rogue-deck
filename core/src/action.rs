@@ -3,9 +3,12 @@ use serde::{Deserialize, Serialize};
 use crate::state::{CardRef, PlayerId};
 
 /// The card a Normal Summon or Set by `p` tributes as `z` (see
-/// `Action::NormalSummon`): their monster in zone `z`.
+/// `Action::NormalSummon`): their monster in zone `z`, or from
+/// `MONSTER_ZONES` on, the opponent's in zone `z - MONSTER_ZONES` (one
+/// they may Tribute as their own: Soul Exchange).
 pub fn tribute_ref(p: PlayerId, z: usize) -> CardRef {
-    CardRef::monster(p, z)
+    use crate::state::MONSTER_ZONES;
+    if z >= MONSTER_ZONES { CardRef::monster(1 - p, z - MONSTER_ZONES) } else { CardRef::monster(p, z) }
 }
 
 /// What an attacking monster targets.

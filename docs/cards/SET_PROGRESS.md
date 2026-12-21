@@ -8,8 +8,8 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2000-12-14** | Thousand Eyes Bible (TB) | 1999-07-08, Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards | 46 | Spell of Mask, 2001-04-19 (12/52 playable) |
-| **TCG** | **2002-10-20** | Pharaoh's Servant (PSV) | 2002-03-19, Yu-Gi-Oh! Dark Duel Stories promotional cards (DDS) | 13 | Labyrinth of Nightmare (LON), 2003-03-01 (21/105 playable) |
+| **OCG** | **2001-04-19** | Spell of Mask (SOM) | 1999-07-08, Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards | 45 | Labyrinth of Nightmare, 2001-07-21 (10/53 playable) |
+| **TCG** | **2002-10-20** | Pharaoh's Servant (PSV) | 2002-03-19, Yu-Gi-Oh! Dark Duel Stories promotional cards (DDS) | 11 | Labyrinth of Nightmare (LON), 2003-03-01 (61/105 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -19,7 +19,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ## OCG
 
-### Missing up to 2000-12-14
+### Missing up to 2001-04-19
 
 Each card is listed once, under the first set it was printed in.
 
@@ -33,30 +33,30 @@ Each card is listed once, under the first set it was printed in.
 | 2000-04-20 | The Valuable Book 2 promotional cards | 1/2 | Dark-Eyes Illusionist |
 | 2000-07-13 | Yu-Gi-Oh! Duel Monsters III: Tri-Holy God Advent promotional cards | 3/9 | Sinister Serpent, Widespread Ruin, Goblin Fan, Garma Sword Oath, Garma Sword, Insect Queen |
 | 2000-08-10 | Yu-Gi-Oh! Duel Monsters III: Tri-Holy God Advent Game Guide 2 promotional card | 0/1 | Time Machine |
-| 2000-08-27 | Yu-Gi-Oh! Duel Monsters III: Tri-Holy God Advent Official Tournament Street Duel Legend of Power prize card | 0/1 | Dark Magician Girl |
 | 2000-11-20 | V Jump January 2001 promotional card | 0/1 | Total Defense Shogun |
-| 2000-11-23 | EX-R Starter Box | 78/87 | Soul Exchange, Card Destruction |
-| 2000-12-07 | Yu-Gi-Oh! Duel Monsters 4: Battle of Great Duelist promotional cards | 11/15 | Aqua Chorus, Riryoku, Seal of the Ancients, Valkyrion the Magna Warrior |
-| 2000-12-07 | Yu-Gi-Oh! Duel Monsters 4: Battle of Great Duelist Game Guide 1 promotional card | 0/1 | Berfomet |
+| 2001-02-10 | Weekly Shōnen Jump 2001, Issue 11 promotional card | 0/1 | Archfiend of Gilfer |
+| 2001-04-10 | Limited Edition 3 | 3/9 | Mystical Refpanel, Makiu, the Magical Mist, Copycat, Scapegoat, Ancient Lamp, Shadow Spell |
 
-Boosters and decks with every card playable, but not in `cards.db` as sets: Legend of Blue Eyes White Dragon, 2000-05-18; Booster R1, 2000-06-23; Phantom God, 2000-08-10; Booster R2, 2000-09-09; Revival of Black Demons Dragon, 2000-10-26; Booster R3, 2000-11-23.
+Also short, of cards already listed: EX-R Starter Box 80/87.
 
-### Next after 2000-12-14
+Boosters and decks with every card playable, but not in `cards.db` as sets: Legend of Blue Eyes White Dragon, 2000-05-18; Booster R1, 2000-06-23; Phantom God, 2000-08-10; Booster R2, 2000-09-09; Revival of Black Demons Dragon, 2000-10-26; Booster R3, 2000-11-23; Metal Raiders, 2001-02-22.
+
+### Next after 2001-04-19
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2000-12-21 | The Thousand Rule Bible promotional card | 0/1 | 1 |
-| 2000-12-21 | The Valuable Book 3 promotional cards | 0/2 | 2 |
-| 2000-12-21 | Yu-Gi-Oh! Duel Monsters 4: Battle of Great Duelist Game Guide 2 promotional card | 0/1 | 1 |
-| 2001-01-18 | Premium Pack 4 | 1/6 | 4 |
-| 2001-02-10 | Weekly Shōnen Jump 2001, Issue 11 promotional card | 0/1 | 1 |
-| 2001-04-10 | Limited Edition 3 | 3/9 | 6 |
-| 2001-04-19 | Spell of Mask | 12/52 | 40 |
 | 2001-05-21 | V Jump July 2001 promotional card | 0/1 | 1 |
-| 2001-06-28 | Structure Deck: Yugi | 37/48 | 2 |
+| 2001-06-28 | Structure Deck: Yugi | 45/48 | 2 |
 | 2001-07-05 | Yu-Gi-Oh! Duel Monsters 5: Expert 1 First Volume promotional card | 0/1 | 1 |
 | 2001-07-21 | Labyrinth of Nightmare | 10/53 | 43 |
 | 2001-07-31 | Weekly Shōnen Jump 2001, Issue 35 promotional card | 0/1 | 1 |
+| 2001-08-07 | Weekly Shōnen Jump 2001, Issue 36–37 promotional card | 0/1 | 1 |
+| 2001-08-08 | Yu-Gi-Oh! Duel Monsters 5: Expert 1 Second Volume promotional card | 0/1 | 1 |
+| 2001-08-30 | Booster Chronicle | 80/81 | 0 |
+| 2001-09-06 | Yu-Gi-Oh! True Duel Monsters 2: Succeeded Memories promotional cards | 0/5 | 5 |
+| 2001-09-06 | Yu-Gi-Oh! True Duel Monsters II: Succeeded Memories Game Guide promotional card | 0/1 | 1 |
+| 2001-09-20 | Struggle of Chaos | 6/51 | 45 |
+| 2001-10-25 | Structure Deck: Joey | 44/49 | 2 |
 
 ## TCG
 
@@ -65,7 +65,7 @@ Boosters and decks with every card playable, but not in `cards.db` as sets: Lege
 | Released | Set | Playable | Cards needing a script (first OCG set) |
 |---|---|---|---|
 | 2002-03-19 | Yu-Gi-Oh! Dark Duel Stories promotional cards (DDS) | 4/6 | Acid Trap Hole (Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards, 1999-07-08); Salamandra (Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards, 1999-07-08) |
-| 2002-03-29 | Starter Deck: Yugi (SDY) | 43/50 | Dian Keto the Cure Master (EX Starter Box, 1999-12-16); The Stern Mystic (EX Starter Box, 1999-12-16); Wall of Illusion (EX Starter Box, 1999-12-16); Last Will (EX Starter Box, 1999-12-16); Waboku (EX Starter Box, 1999-12-16); Soul Exchange (EX-R Starter Box, 2000-11-23); Card Destruction (EX-R Starter Box, 2000-11-23) |
+| 2002-03-29 | Starter Deck: Yugi (SDY) | 45/50 | Dian Keto the Cure Master (EX Starter Box, 1999-12-16); The Stern Mystic (EX Starter Box, 1999-12-16); Wall of Illusion (EX Starter Box, 1999-12-16); Last Will (EX Starter Box, 1999-12-16); Waboku (EX Starter Box, 1999-12-16) |
 | 2002-03-29 | Starter Deck: Kaiba (SDK) | 48/50 | Lord of D. (EX Starter Box, 1999-12-16); The Flute of Summoning Dragon (EX Starter Box, 1999-12-16) |
 | 2002-10-01 | Tournament Pack: 2nd Season (TP2) | 28/30 | Skull Guardian (Dark Ceremony Edition, 2000-03-23); Novox's Prayer (Dark Ceremony Edition, 2000-03-23) |
 
@@ -76,15 +76,15 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
 | 2002-11-26 | Yu-Gi-Oh! Forbidden Memories Premium Edition promotional cards (FMR) | 0/3 | 3 from OCG sets we've passed |
-| 2003-03-01 | Labyrinth of Nightmare (LON) | 21/105 | 43 from Labyrinth of Nightmare, 39 from Spell of Mask, 1 from Duelist Legacy Volume.3, 1 from other later OCG sets |
-| 2003-03-30 | Starter Deck: Joey (SDJ) | 47/50 | 2 from OCG sets we've passed, 1 from Limited Edition 3 |
+| 2003-03-01 | Labyrinth of Nightmare (LON) | 61/105 | 43 from Labyrinth of Nightmare, 1 from Duelist Legacy Volume.3 |
+| 2003-03-30 | Starter Deck: Joey (SDJ) | 47/50 | 3 from OCG sets we've passed |
 | 2003-03-30 | Starter Deck: Pegasus (SDP) | 48/50 | 2 from OCG sets we've passed |
-| 2003-04-15 | Yu-Gi-Oh! Worldwide Edition: Stairway to the Destined Duel promotional cards (SDD) | 0/3 | 3 from OCG sets we've passed |
+| 2003-04-15 | Yu-Gi-Oh! Worldwide Edition: Stairway to the Destined Duel promotional cards (SDD) | 1/3 | 2 from OCG sets we've passed |
 | 2003-06-06 | Legacy of Darkness (LOD) | 10/101 | 45 from Mythological Age, 45 from Struggle of Chaos, 1 from Duelist Legacy Volume.5 |
-| 2003-07-15 | Duelist League Series 2 participation cards (DL2) | 0/2 | 1 from Spell of Mask, 1 from Labyrinth of Nightmare |
+| 2003-07-15 | Duelist League Series 2 participation cards (DL2) | 1/2 | 1 from Labyrinth of Nightmare |
 | 2003-07-18 | Pharaonic Guardian (PGD) | 7/108 | 52 from The New Ruler, 49 from Pharaonic Guardian |
 | 2003-09-01 | Collectible Tins 2003 (BPT) | 5/6 | 1 from Advent of Union |
-| 2003-10-10 | Magician's Force (MFC) | 9/108 | 1 from OCG sets we've passed, 49 from Advent of Union, 49 from Champion of Black Magic |
+| 2003-10-10 | Magician's Force (MFC) | 10/108 | 49 from Advent of Union, 49 from Champion of Black Magic |
 | 2003-10-28 | Duel Master's Guide promotional cards (DMG) | 0/1 | 1 from Champion of Black Magic |
 | 2003-11-04 | Yu-Gi-Oh! The Falsebound Kingdom promotional cards (TFK) | 1/3 | 2 from OCG sets we've passed |
 
