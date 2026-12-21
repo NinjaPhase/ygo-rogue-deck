@@ -1,0 +1,72 @@
+// OCG Booster 3 (B3): its 8 cards with effects (2 of them Fusion Monsters).
+// B3-016, B3-023, B3-025 and B3-034 are missing from `set_cards` (gaps in
+// the data import) and are not scripted. Ultimate Offering (B3-040) is left
+// unimplemented: it needs an effect that makes a Normal Summon/Set. The
+// other cards are Normal Monsters. Labels are the cards' text in
+// `cards.db`, "LP" for "Life Points" (Wodan, Patrol Robo and Ancient
+// Telescope were never reprinted with PSCT).
+
+// Monsters.
+
+card wodan_the_resident_of_the_forest {
+    effect {
+        label: "Increase this card's ATK by 100 points for every Plant-Type monster that is face-up on the field.";
+        continuous: [ boost(this, 100, 0, per = count(face_up & race == PLANT, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card patrol_robo {
+    effect {
+        label: "During your Standby Phase, you can look at 1 face-down card that's been Set by your opponent as long as this card remains face-up on the field.";
+        condition: [ during($user.standby_phase) ];
+        optional: true;
+        prompt: "Look at 1 face-down card your opponent controls?";
+        resolve: [
+            select(face_down, 1, $opp.field, 1),
+            reveal($out.1)
+        ];
+    }
+}
+
+// Spells.
+
+card ancient_telescope {
+    effect {
+        label: "See the top 5 cards of your opponent's Deck. Return the cards to the Deck in the same order.";
+        resolve: [ reveal(top_of_deck($opp, 5)) ];
+    }
+}
+
+// Traps.
+
+card reverse_trap {
+    effect {
+        label: "Until the End Phase, all effects that add or subtract ATK or DEF are reversed. (Additions now subtract, and subtractions now add, instead. Multiplications and divisions, including halving/doubling, are not affected.)";
+        resolve: [ reverse_atk_def() ];
+    }
+}
+
+card reinforcements {
+    effect {
+        label: "Target 1 face-up monster on the field; it gains 500 ATK until the end of this turn.";
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            boost(all(face_up, $target.1), 500, 0, until = end_of_turn)
+        ];
+    }
+}
+
+card castle_walls {
+    effect {
+        label: "Increase the DEF of 1 face-up monster on the field by 500 points until the end of this turn.";
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            boost(all(face_up, $target.1), 0, 500, until = end_of_turn)
+        ];
+    }
+}
+
+// Fusion Monsters: their materials.
+
+card kwagar_hercules { materials: [kuwagata, hercules_beetle]; }
+card warrior_of_tradition { materials: [sonic_maid, beautiful_headhuntress]; }

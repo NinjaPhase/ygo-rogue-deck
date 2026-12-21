@@ -479,6 +479,13 @@ ops! {
     /// Players → whether it is one of their turns (`turn_of($opp)`: Ring
     /// of Destruction's "During your opponent's turn").
     TurnOf = 0xA3, "turn_of", [];
+    /// Every effect that adds or subtracts ATK or DEF is reversed until the
+    /// End Phase (`reverse_atk_def()`: Reverse Trap).
+    ReverseAtkDef = 0xA4, "reverse_atk_def", [];
+    /// Cards, ATK, DEF: like `boost_turn`, but the numbers are worked out
+    /// from the card's own ATK or DEF (a doubling: Limiter Removal), so
+    /// Reverse Trap leaves them alone.
+    BoostScaled = 0xA5, "boost_scaled", [Addr, Addr];
 }
 
 /// `Op::Declare`'s kinds.

@@ -183,6 +183,9 @@ pub struct Duel {
     /// Players who can't change their monsters' battle positions during
     /// one turn of theirs (Mesmeric Control): (the player, that turn).
     position_locks: Vec<(PlayerId, u32)>,
+    /// The turn Reverse Trap was activated: effects that add or subtract
+    /// ATK or DEF are reversed in it until the End Phase.
+    reversed_turn: Option<u32>,
     /// The turn player did something in this phase (Cold Wave's "at the
     /// start of Main Phase 1").
     phase_acted: bool,
@@ -273,6 +276,7 @@ impl Duel {
             destroying: None,
             no_spell_traps: Vec::new(),
             position_locks: Vec::new(),
+            reversed_turn: None,
             phase_acted: false,
             banished_instead: Vec::new(),
             skip_turns: Vec::new(),

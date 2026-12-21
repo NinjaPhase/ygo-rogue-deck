@@ -198,6 +198,10 @@ pub struct FieldCard {
     /// def, until = end_of_turn)`: Rush Recklessly).
     #[serde(default)]
     pub turn_boost: Option<(i32, i32, u32)>,
+    /// Like `turn_boost`, but worked out from its own ATK or DEF (Limiter
+    /// Removal's doubling): Reverse Trap doesn't reverse it.
+    #[serde(default)]
+    pub turn_scaled: Option<(i32, i32, u32)>,
     /// A card attached to a monster (`equipped_to`): what it is to it.
     #[serde(default)]
     pub tie: Tie,
@@ -279,6 +283,7 @@ impl FieldCard {
             standbys: 0,
             marked: false,
             turn_boost: None,
+            turn_scaled: None,
             tie: Tie::default(),
             attacks_this_turn: 0,
         }

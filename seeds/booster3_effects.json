@@ -1,0 +1,71 @@
+{
+  "name": "Booster 3 effect cards",
+  "desc": "Turn 3, your Main Phase 1. Hand: Ancient Telescope (shows the top 5 cards of their Deck), Polymerization with Kuwagata α + Hercules Beetle (Kwagar Hercules) and Sonic Maid + Beautiful Headhuntress (Warrior of Tradition) in the Extra Deck. Field: Wodan (900 ATK, +100 for each face-up Plant: your Yashinoki and their Living Vase = 1100), Patrol Robo (end the turn twice: in your next Standby Phase you may pick 1 of their face-down cards, a Set Kagemusha of the Blue Flame or a Set Trap Hole, and see it), Cyber Soldier of Darkworld (Machine). Set Traps: Reverse Trap (reverses every + and - to ATK and DEF until the End Phase: try Reinforcements after it, with Wodan's Plant bonus on the field), Reinforcements (+500 ATK to a face-up monster till the end of the turn), Castle Walls (+500 DEF likewise). Ultimate Offering isn't scripted yet and isn't in the seed.",
+  "seed": 2026,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Ancient Telescope",
+        "Polymerization",
+        "Kuwagata α",
+        "Hercules Beetle",
+        "Sonic Maid",
+        "Beautiful Headhuntress"
+      ],
+      "monsters": [
+        {
+          "card": "Wodan the Resident of the Forest",
+          "pos": "atk"
+        },
+        {
+          "card": "Yashinoki",
+          "pos": "atk"
+        },
+        {
+          "card": "Patrol Robo",
+          "pos": "atk"
+        },
+        {
+          "card": "Cyber Soldier of Darkworld",
+          "pos": "atk"
+        }
+      ],
+      "spell_traps": [
+        "Reverse Trap",
+        "Reinforcements",
+        "Castle Walls"
+      ],
+      "extra": [
+        "Kwagar Hercules",
+        "Warrior of Tradition"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Silver Fang"
+      ],
+      "monsters": [
+        {
+          "card": "Living Vase",
+          "pos": "atk"
+        },
+        {
+          "card": "Kagemusha of the Blue Flame",
+          "pos": "set"
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "atk"
+        }
+      ],
+      "spell_traps": [
+        "Trap Hole"
+      ]
+    }
+  }
+}

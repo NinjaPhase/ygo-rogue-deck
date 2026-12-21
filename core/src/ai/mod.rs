@@ -431,7 +431,7 @@ impl RuleAgent {
         // nor at a card that is leaving anyway.
         let open: Vec<Action> = legal
             .iter()
-            .filter(|a| !exec.is_some_and(|e| e.claims(duel, a)) && !misaimed(duel, me, a) && !wasted(duel, me, a))
+            .filter(|a| !exec.is_some_and(|e| e.claims(duel, a)) && !misaimed(duel, me, a) && !wasted(duel, me, a) && !futile_boost(duel, me, a))
             .cloned()
             .collect();
         if let Some(a) = self.rule_list(duel, me, &open, trace.as_deref_mut()) {
@@ -774,6 +774,50 @@ fn misaimed(duel: &Duel, me: PlayerId, a: &Action) -> bool {
 /// and set cards are still fair game.
 fn wasted(duel: &Duel, me: PlayerId, a: &Action) -> bool {
     targets(a).iter().any(|&r| r.player != me && duel.leaves_after_resolving(r))
+}
+
+/// A stat boost that changes nothing: Castle Walls (500 DEF) or
+/// Reinforcements (500 ATK) outside a battle of the monster it would help,
+/// or in one where it neither saves that monster nor wins the battle for
+/// it.
+fn futile_boost(duel: &Duel, me: PlayerId, a: &Action) -> bool {
+    const CASTLE_WALLS: CardId = 44209392;
+    const REINFORCEMENTS: CardId = 17814387;
+    let Action::Activate { source, targets } = a else { return false };
+    let (def_boost, atk_boost) = match duel.card_at(*source) {
+        Some(CASTLE_WALLS) => (500, 0),
+        Some(REINFORCEMENTS) => (0, 500),
+        _ => return false,
+    };
+    let [t] = targets[..] else { return false };
+    let PromptKind::Window { cause: WindowCause::Attack { attacker, target: AttackTarget::Monster(z) } | WindowCause::DamageCalc { attacker, target: AttackTarget::Monster(z) } } =
+        duel.prompt().kind
+    else {
+        return true;
+    };
+    let defender = CardRef::monster(opponent(attacker.player), z);
+    if t.player != me || (t != attacker && t != defender) {
+        return true;
+    }
+    // (the attacker is destroyed, the defender is destroyed) with the boost on `t`.
+    let outcome = |boost: bool| {
+        let (da, dd) = if boost { (atk_boost, def_boost) } else { (0, 0) };
+        let bonus = |r: CardRef, d: i32| if r == t { d } else { 0 };
+        let atk = duel.atk(attacker) + bonus(attacker, da);
+        let defending_in_attack = duel.field_card(defender).is_some_and(|m| m.position == Position::FaceUpAttack);
+        if defending_in_attack {
+            let other = duel.atk(defender) + bonus(defender, da);
+            (atk < other || atk == other, atk > other || atk == other)
+        } else {
+            let other = duel.def(defender) + bonus(defender, dd);
+            (false, atk > other)
+        }
+    };
+    let score = |(attacker_dies, defender_dies): (bool, bool)| {
+        let (mine_dies, theirs_dies) = if t == attacker { (attacker_dies, defender_dies) } else { (defender_dies, attacker_dies) };
+        i32::from(theirs_dies) - i32::from(mine_dies)
+    };
+    score(outcome(true)) <= score(outcome(false))
 }
 
 /// The opponent's strongest face-up battle stat (ATK if in attack, else DEF).

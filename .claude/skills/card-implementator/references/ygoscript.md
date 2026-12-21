@@ -21,7 +21,7 @@ Read `references/card-interpretations.md` before scripting: this file says what 
 language can say, that one says what a card's text means.
 
 **Scripted so far:** all of Series 1 (OCG Vol.1 to Vol.7, Starter Box,
-Premium Pack 1 and 2), Booster 1, 2, 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
+Premium Pack 1 and 2), Booster 1, 2, 3 (but Ultimate Offering), 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
 promos), and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
 Bible).
@@ -412,6 +412,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `boost(cards, atk, def, until = end_of_turn)` | Worked out for each card (`boost(all(...), atk, 0, ...)` doubles each) |
 | `set_atk(cards, n, until = damage_calculation \| end_of_turn)` | Its ATK becomes `n` |
 | `swap_atk_def(cards, until = end_of_turn)` | Original ATK and DEF switched |
+| `reverse_atk_def()` | Until the End Phase, every effect that adds or subtracts ATK or DEF is reversed (Reverse Trap, rule `reverse-trap`); a doubling (a `boost` reading `atk`) is not |
 | `change_position(cards, position = attack \| defense \| set \| other)` | `flip_effects = false`: no FLIP effect |
 | `flip(cards)` | Face-up; FLIP effects start (`flip_effects = false`: they don't) |
 | `keep_position(cards, until = end_of_turn \| end_of_next_turn)` | Its controller can't change it |
@@ -696,6 +697,7 @@ follow `references/engine-extension.md`: add it to the language, or
 leave the card unimplemented and say why. Never approximate (rule
 `no-shortcuts`).
 
+- An effect that Normal Summons or Sets a monster (Ultimate Offering, "immediately after this effect resolves, Normal Summon/Set 1 monster", used in your Main Phase or the opponent's Battle Phase, and not using up the turn's Normal Summon): the engine has the Normal Summon only as the turn player's own action, with Tributes and a Summon window of its own.
 - Negating a monster effect's activation (only a chain link's effect, a
   Spell/Trap Card's activation, or a summon).
 - Protection from destruction or targeting; dice; several called coins.

@@ -1,0 +1,110 @@
+{
+  "name": "Booster 3 vs Booster 3",
+  "desc": "A full duel: each side's 40-card Booster 3 Deck (the 33 Normal Monsters and effect cards of the set once, plus extra copies of 7 effect cards; Ultimate Offering is unscripted and left out, and 4 numbers (B3-016, 023, 025, 034) are missing from the import). Turn 1, your Main Phase 1, 5 cards each, a fixed shuffle. Each Extra Deck holds the set's 2 Fusion Monsters (Kwagar Hercules, Warrior of Tradition).",
+  "seed": 2026,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Leo Wizard",
+        "Tiger Axe",
+        "Beautiful Headhuntress",
+        "Great White",
+        "Patrol Robo"
+      ],
+      "deck": [
+        "Castle Walls",
+        "LaMoon",
+        "The Judgement Hand",
+        "Tatsunootoshigo",
+        "Ancient Telescope",
+        "Castle Walls",
+        "Minomushi Warrior",
+        "Wodan the Resident of the Forest",
+        "Kuwagata α",
+        "Living Vase",
+        "Yormungarde",
+        "Doriado",
+        "Reinforcements",
+        "Golgoil",
+        "Reverse Trap",
+        "Yashinoki",
+        "Mystic Clown",
+        "Mon Larvas",
+        "Kappa Avenger",
+        "Yashinoki",
+        "Wodan the Resident of the Forest",
+        "Hercules Beetle",
+        "Cyber Soldier of Darkworld",
+        "That Which Feeds on Life",
+        "Temple of Skulls",
+        "Takuhee",
+        "Patrol Robo",
+        "Reverse Trap",
+        "Muse-A",
+        "Reinforcements",
+        "Rhaimundos of the Red Sword",
+        "Sonic Maid",
+        "Spirit of the Books",
+        "Ancient Telescope",
+        "Lisark"
+      ],
+      "extra": [
+        "Kwagar Hercules",
+        "Warrior of Tradition"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Mon Larvas",
+        "Spirit of the Books",
+        "Yashinoki",
+        "Living Vase",
+        "Castle Walls"
+      ],
+      "deck": [
+        "Cyber Soldier of Darkworld",
+        "Ancient Telescope",
+        "The Judgement Hand",
+        "Reverse Trap",
+        "Reinforcements",
+        "Reverse Trap",
+        "Takuhee",
+        "Temple of Skulls",
+        "Muse-A",
+        "Rhaimundos of the Red Sword",
+        "Yormungarde",
+        "Hercules Beetle",
+        "Great White",
+        "Lisark",
+        "Patrol Robo",
+        "Mystic Clown",
+        "Tatsunootoshigo",
+        "Beautiful Headhuntress",
+        "Reinforcements",
+        "Ancient Telescope",
+        "Wodan the Resident of the Forest",
+        "Minomushi Warrior",
+        "Castle Walls",
+        "Patrol Robo",
+        "Kuwagata α",
+        "Golgoil",
+        "Tiger Axe",
+        "Yashinoki",
+        "Sonic Maid",
+        "Kappa Avenger",
+        "Doriado",
+        "Leo Wizard",
+        "Wodan the Resident of the Forest",
+        "LaMoon",
+        "That Which Feeds on Life"
+      ],
+      "extra": [
+        "Kwagar Hercules",
+        "Warrior of Tradition"
+      ]
+    }
+  }
+}

@@ -425,7 +425,7 @@ pub const FUNCTIONS: &[&str] = &[
     "negate_effect", "negate_summon", "no_battle_damage", "no_position_changes", "no_spell_traps", "other_targets",
     "parasite", "pay_lp", "phase", "piercing", "race_becomes", "random", "redirect_attack",
     "reflect_battle_damage", "reorder_deck_top", "reset_discarded", "retarget", "return_to_hand",
-    "returned_to_hand", "reveal", "reveal_hand", "ritual_summon", "second_battle_phase", "select",
+    "returned_to_hand", "reveal", "reveal_hand", "reverse_atk_def", "ritual_summon", "second_battle_phase", "select",
     "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "set_spells_first", "shuffle_zones",
     "skip_next", "special_only", "special_summon", "standby_phases_equipped",
     "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
@@ -1714,6 +1714,12 @@ impl Cx<'_> {
                 self.op(Op::NoPositionChanges);
                 Ok(Ty::Unit)
             }
+            // Reverse Trap.
+            "reverse_atk_def" => {
+                self.arity(e, name, args, &[0], "nothing: reverse_atk_def() (until the End Phase)")?;
+                self.op(Op::ReverseAtkDef);
+                Ok(Ty::Unit)
+            }
             "start_of_main_phase_1" => {
                 self.arity(e, name, args, &[0], "nothing: start_of_main_phase_1() holds in Main Phase 1 while nothing was done yet in it")?;
                 self.op(Op::PhaseStart);
@@ -2012,7 +2018,10 @@ impl Cx<'_> {
                 // Each card's numbers are worked out for it (Limiter
                 // Removal's `atk` doubles each one's ATK).
                 self.want(&args[0], pred, &[Ty::Cards])?;
-                self.op(Op::BoostTurn);
+                // A number read from the card's own ATK or DEF is a
+                // multiplication (Reverse Trap leaves it alone).
+                let scaled = [&args[1], &args[2]].iter().any(|a| mentions(a, "atk") || mentions(a, "def"));
+                self.op(if scaled { Op::BoostScaled } else { Op::BoostTurn });
                 self.per_card(&args[1], Ty::Int);
                 self.per_card(&args[2], Ty::Int);
                 Ok(Ty::Unit)

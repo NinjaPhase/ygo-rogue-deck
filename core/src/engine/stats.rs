@@ -113,7 +113,15 @@ impl Duel {
                 _ => None,
             })
             .sum();
-        let total = (base + equips + field).max(0);
+        // Reverse Trap: what adds or subtracts is reversed till the End
+        // Phase; a doubling (Limiter Removal) is not.
+        let sign = if self.reversed_turn == Some(self.turn) && self.phase != Phase::End { -1 } else { 1 };
+        let scaled: i32 = self
+            .field_card(r)
+            .and_then(|m| m.turn_scaled)
+            .filter(|&(_, _, t)| t == self.turn)
+            .map_or(0, |(a, d, _)| if k == 0 { a } else { d });
+        let total = (base + sign * (equips + field) + scaled).max(0);
         // Mirror Wall: halved (rounded up) for each still there.
         if k == 0
             && let Some(m) = self.field_card(r)

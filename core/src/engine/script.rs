@@ -794,6 +794,8 @@ impl Duel {
             | Op::Mark
             | Op::Ask
             | Op::BoostTurn
+            | Op::BoostScaled
+            | Op::ReverseAtkDef
             | Op::DestroyInstead => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
@@ -1013,10 +1015,11 @@ impl Duel {
                 st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
-            Op::BoostTurn => {
+            Op::BoostTurn | Op::BoostScaled => {
                 take(st);
                 Vec::new()
             }
+            Op::ReverseAtkDef => Vec::new(),
             // Planning: the first.
             Op::Declare => {
                 st.stack.push(Value::Int(0));
@@ -2600,18 +2603,20 @@ impl Duel {
                 st.stack.push(Value::Int(yes as i32));
             }
             // Till the end of the turn (Rush Recklessly).
-            Op::BoostTurn => {
+            Op::BoostTurn | Op::BoostScaled => {
+                let scaled = i.op == Op::BoostScaled;
                 let turn = self.turn;
                 let env = Env { me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
                 for r in cards(pop()) {
                     let atk = self.vm_int_on(code, i.args[0].int() as usize, &env, r, st);
                     let def = self.vm_int_on(code, i.args[1].int() as usize, &env, r, st);
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
-                        let (a, d) = match m.turn_boost {
+                        let slot = if scaled { &mut m.turn_scaled } else { &mut m.turn_boost };
+                        let (a, d) = match *slot {
                             Some((a, d, t)) if t == turn => (a, d),
                             _ => (0, 0),
                         };
-                        m.turn_boost = Some((a + atk, d + def, turn));
+                        *slot = Some((a + atk, d + def, turn));
                     }
                 }
             }
@@ -2685,6 +2690,11 @@ impl Duel {
                         self.no_spell_traps.push((p, until));
                     }
                 }
+            }
+            // Every effect that adds or subtracts ATK or DEF is reversed
+            // till the End Phase (Reverse Trap).
+            Op::ReverseAtkDef => {
+                self.reversed_turn = Some(self.turn);
             }
             // Those players' monsters can't change position, by their
             // controllers, during their next turn (Mesmeric Control).
