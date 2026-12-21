@@ -271,6 +271,40 @@ impl SigilDef {
         !self.effects.is_empty() || !self.start.is_empty()
     }
 
+    /// Whether it needs the duel engine for part of what it does: stat
+    /// boosts, card effects, what it does as a duel starts, the opening
+    /// hand and hand size, Phoenix Feather's save, weighted coins and dice,
+    /// Pure Chaos. Duels run only YGOScript, and sigils have none yet, so
+    /// such a sigil doesn't work (see [`super::RogueData::gate`]). LP,
+    /// coins, prices, turn order and the shop are the run's, and work.
+    pub fn duel_half(&self) -> bool {
+        self.has_effects()
+            || self.has_boost()
+            || !self.extra.is_empty()
+            || self.opening_less > 0
+            || self.hand_limit.is_some()
+            || self.hand_limit_less > 0
+            || self.consumed_on_save
+            || self.run.iter().any(|r| match r {
+                super::RunEffect::PureChaos => true,
+                super::RunEffect::Choose { weight, .. } => *weight > 0,
+                _ => false,
+            })
+    }
+
+    /// The cards it puts in the card pool or the shop (its `gain_cards` and
+    /// `shop_stock`).
+    pub fn cards_brought(&self) -> Vec<crate::card::CardId> {
+        self.run
+            .iter()
+            .flat_map(|r| match r {
+                super::RunEffect::GainCards { cards, .. } => cards.clone(),
+                super::RunEffect::ShopStock { cards, missing_first, .. } => cards.iter().chain(missing_first).copied().collect(),
+                _ => Vec::new(),
+            })
+            .collect()
+    }
+
     /// Whether `card` (with no Equip Card) is one of the monsters its main
     /// boost applies to.
     pub fn matches(&self, card: &CardData) -> bool {

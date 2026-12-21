@@ -224,6 +224,7 @@ fn deck_of(id: CardId) -> OpponentDeck {
         main: vec![DeckEntry { id, count: 20, name: String::new() }, DeckEntry { id: CELTIC, count: 3, name: String::new() }],
         extra: Vec::new(),
         pending: Vec::new(),
+        ready: true,
     }
 }
 

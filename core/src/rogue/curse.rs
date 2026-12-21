@@ -97,6 +97,19 @@ pub struct CurseDef {
     pub amplified: Option<CurseAmp>,
 }
 
+impl CurseDef {
+    /// Whether it needs the duel engine (stat changes, card effects, what
+    /// its card did as the duel started): duels run only YGOScript, and
+    /// curses have none yet. Its LP and Junk changes are the run's.
+    pub fn duel_half(&self) -> bool {
+        self.atk != 0
+            || self.def != 0
+            || !self.effects.is_empty()
+            || !self.start.is_empty()
+            || self.amplified.as_ref().is_some_and(|a| a.atk.is_some_and(|n| n != 0) || a.def.is_some_and(|n| n != 0))
+    }
+}
+
 /// An amplified curse: each field given replaces the curse's own.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CurseAmp {

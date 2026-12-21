@@ -56,12 +56,17 @@ pub(crate) fn character_screen(state: &RogueState, profile: &Profile, db: &CardD
     let Some(who) = all.get(pick) else { return div() };
     let open = all.iter().filter(|c| c.open(profile)).count();
     let soon = all.iter().filter(|c| !c.playable()).count();
+    let building = all.iter().filter(|c| c.under_construction()).count();
     let header = h_flex()
         .w_full()
         .items_end()
         .gap_4()
         .child(cy::title("Choose a duelist", 38.0))
-        .child(div().pb_1().child(cy::kicker(format!("New run · {open} of {} unlocked · {soon} coming soon", all.len()))))
+        .child(div().pb_1().child(cy::kicker(format!(
+            "New run · {open} of {} unlocked · {building} under construction · {} coming soon",
+            all.len(),
+            soon - building
+        ))))
         .child(div().flex_1())
         // As B from the duelists: back to the saves (the run waits here).
         .child(nav::button(Target::new("duelist-back"), Btn::new("duelist-back").icon("arrow_back").label("Back").small(), false, cx, |this, _, cx| {
@@ -94,6 +99,9 @@ pub(crate) fn character_screen(state: &RogueState, profile: &Profile, db: &CardD
             .text_color(rgb(theme::RED))
             .child(cy::ico("lock", 14.0))
             .child(cy::spaced("LOCKED", 11.0, 0.14))
+    } else if who.under_construction() {
+        // In the data, but their cards or relic don't work yet.
+        under_construction(14.0, 11.0)
     } else {
         h_flex().gap_1().items_center().text_color(theme::muted()).child(cy::ico("hourglass_top", 14.0)).child(cy::spaced("COMING SOON", 11.0, 0.14))
     };
@@ -166,7 +174,8 @@ fn duelist_tile(i: usize, c: &CharacterDef, open: bool, picked: bool, state: &Ro
         .cursor_pointer()
         .child(pic)
         .when(!open, |d| {
-            d.child(div().absolute().inset_0().flex().items_center().justify_center().text_color(theme::cya(0.7)).child(cy::ico("lock", 18.0)))
+            let (icon, color) = if c.under_construction() { ("science", rgb(AMBER).into()) } else { ("lock", theme::cya(0.7)) };
+            d.child(div().absolute().inset_0().flex().items_center().justify_center().text_color(color).child(cy::ico(icon, 18.0)))
         });
     let target = Target::new(tile_key(i)).group("duelists").scroll(&state.duelist_scroll).primary_if(picked).on_focus(move |this, _, _| focus_duelist(this, i));
     // Picking an unlocked duelist (A): on to Start run; B comes back.
@@ -216,20 +225,39 @@ fn kit_panel(who: &CharacterDef, state: &RogueState, profile: &Profile, pick: Ch
             .child(sub)
     };
     let lock = || h_flex().gap_1().text_xs().text_color(rgb(theme::RED)).child(cy::ico("lock", 12.0)).child(format!("Beat Challenge Lv. {}", duel_core::rogue::LOADOUT_II_LEVEL));
-    let name = |i: usize| div().text_xs().text_color(theme::cy()).child(who.loadout(i).map_or("—".to_string(), |l| l.name.clone()));
+    let name = |i: usize| -> AnyElement {
+        match who.loadout(i) {
+            // Its cards or relic don't work yet.
+            Some(l) if !l.ready => h_flex()
+                .gap_1()
+                .text_xs()
+                .text_color(rgb(AMBER))
+                .child(cy::ico("science", 12.0))
+                .child(format!("{}: Under Construction", l.name))
+                .into_any_element(),
+            l => div().text_xs().text_color(theme::cy()).child(l.map_or("—".to_string(), |l| l.name.clone())).into_any_element(),
+        }
+    };
     // Loadout II: its name once open; locked, the lock (its name is shown
     // when it is picked to look at).
     let second = if who.loadout_open(1, profile) || (shown == 1 && who.loadouts.len() > 1) {
-        if who.loadout_open(1, profile) { name(1).into_any_element() } else { h_flex().gap_1().child(cy::ico("lock", 12.0).text_color(rgb(theme::RED))).child(name(1)).into_any_element() }
+        if who.loadout_open(1, profile) || who.loadout(1).is_some_and(|l| !l.ready) {
+            name(1)
+        } else {
+            h_flex().gap_1().child(cy::ico("lock", 12.0).text_color(rgb(theme::RED))).child(name(1)).into_any_element()
+        }
+    } else if who.loadout(1).is_some_and(|l| !l.ready) {
+        name(1)
     } else {
         lock().into_any_element()
     };
     let tabs = h_flex()
         .gap_2()
-        .child(tab(0, "Loadout I", name(0).into_any_element(), shown == 0))
+        .child(tab(0, "Loadout I", name(0), shown == 0))
         .child(tab(1, "Loadout II", second, shown == 1));
 
-    let body: Div = match loadout.filter(|_| who.playable()) {
+    // An Under Construction duelist's kit is shown too, to look at.
+    let body: Div = match loadout.filter(|_| who.playable() || who.under_construction()) {
         Some(l) => {
             let sets: Vec<_> = l.packs.iter().map(|code| (code.clone(), db.set(code))).collect();
             // The mockup's .pack-fan: each pack turned a little more,
@@ -501,4 +529,10 @@ pub(crate) struct ChallengePick {
     pub level: u8,
     pub unlocked: u8,
     pub beaten: Option<u8>,
+}
+
+/// The Under Construction mark: in the data, but its cards or sigils
+/// aren't scripted yet (see `RogueData::gate`).
+fn under_construction(icon: f32, text: f32) -> Div {
+    h_flex().gap_1().items_center().text_color(rgb(AMBER)).child(cy::ico("science", icon)).child(cy::spaced("UNDER CONSTRUCTION", text, 0.14))
 }

@@ -63,7 +63,7 @@ impl Starters {
             let mut copies: Vec<CardId> = pool
                 .cards
                 .iter()
-                .filter(|e| db.get(e.id).is_some())
+                .filter(|e| db.is_ready(e.id))
                 .flat_map(|e| std::iter::repeat_n(e.id, e.count as usize))
                 .collect();
             copies.shuffle(&mut rng);

@@ -13,6 +13,21 @@ Sigils, sigil fusions and curses lost their duel effects too (stat boosts,
 start-of-duel cards, opening hand and hand size changes); their JSON stays
 in the sigil and curse files until they are written in YGOScript.
 
+Until then the game hands out only what works (`CardDb::gate`,
+`RogueData::gate`; `DUEL_UNGATED=1` shows everything, to play-test): no pack
+with an unscripted card, no opponent deck with one (a round with no ready deck
+plays a lower tier's), no sigil or curse with a duel half, and a duelist's
+loadout only when its packs, staples and relic all work ("Under
+Construction" otherwise). Rogue Mode stays Under Construction until one
+loadout is ready. **The order to script sets in, duelist by duelist, is
+[rogue/PARITY_PATH.md](rogue/PARITY_PATH.md)** (`python tools/rogue/parity_path.py`).
+
+- **Sigils in YGOScript:** a `sigil` block in the compiler, `DuelConfig`
+  carrying each player's sigils, the VM running their lasting effects,
+  triggers and start-of-duel steps; then `SigilDef::duel_half` counts a
+  scripted sigil as working. Needed before the first loadout with a duel
+  relic (PARITY_PATH marks each relic and favored sigil *duel* or *run*).
+
 ## Play-test by hand
 
 Each is covered by tests but has not been played in a real run yet. Play it

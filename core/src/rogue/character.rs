@@ -76,6 +76,10 @@ pub struct Loadout {
     /// archetype relics that fit the booster). `packs` is empty.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub booster_relics: std::collections::BTreeMap<String, Vec<String>>,
+    /// Its packs, staples and relic all work (cleared by
+    /// [`super::RogueData::gate`]): one that doesn't is Under Construction.
+    #[serde(skip, default = "super::data::ready_default")]
+    pub ready: bool,
 }
 
 impl Loadout {
@@ -119,9 +123,16 @@ pub struct CharacterDef {
 }
 
 impl CharacterDef {
-    /// In the game: their loadout is complete (they may still be locked).
+    /// In the game: a loadout of theirs is complete and ready (they may
+    /// still be locked).
     pub fn playable(&self) -> bool {
-        self.status == CharacterStatus::Playable && !self.loadouts.is_empty()
+        self.status == CharacterStatus::Playable && self.loadouts.iter().any(|l| l.ready)
+    }
+
+    /// In the data, but no loadout of theirs works yet: their cards or
+    /// relic aren't scripted (shown as Under Construction).
+    pub fn under_construction(&self) -> bool {
+        self.status == CharacterStatus::Playable && !self.loadouts.is_empty() && !self.playable()
     }
 
     /// Whether `profile` has met their unlock rule (true with none).
@@ -142,7 +153,9 @@ impl CharacterDef {
     /// Whether `profile` may start a run with loadout `i`: the first
     /// always, the others once a run is won as them at
     /// [`LOADOUT_II_LEVEL`] or above (upstream's alternate loadout).
+    /// Never one that isn't ready.
     pub fn loadout_open(&self, i: usize, profile: &super::Profile) -> bool {
-        i == 0 || (i < self.loadouts.len() && profile.highest(&self.id).is_some_and(|l| l >= LOADOUT_II_LEVEL))
+        self.loadouts.get(i).is_some_and(|l| l.ready)
+            && (i == 0 || profile.highest(&self.id).is_some_and(|l| l >= LOADOUT_II_LEVEL))
     }
 }

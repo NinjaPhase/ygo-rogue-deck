@@ -146,8 +146,11 @@ pub(crate) const MODES: &[Mode] = if cfg!(feature = "story") { &[Mode::Story, Mo
 
 impl AppView {
     pub(crate) fn render_title(&self, error: Option<&String>, cx: &mut Context<Self>) -> Div {
-        let sub = |mode: Mode| match mode {
+        // Known once the card database is loaded (opening Rogue Mode loads it).
+        let building = self.db.is_some() && self.rogue_data().ok().is_some_and(|d| !d.runs_open());
+        let sub = move |mode: Mode| match mode {
             Mode::Story => "Collect · Duel · Earn coins",
+            Mode::Rogue if building => "Under Construction",
             Mode::Rogue => "Lose once, start over",
         };
         let icon = |mode: Mode| match mode {
@@ -221,6 +224,13 @@ impl AppView {
                     .gap_3()
                     .children(MODES.iter().copied().enumerate().map(|(i, mode)| {
                         nav::menu_entry(Target::new(mode.name()).primary_if(i == 0), icon(mode), mode.name(), sub(mode), false, cx, move |this, _, cx| {
+                            if mode == Mode::Rogue
+                                && let Some(why) = this.rogue_closed()
+                            {
+                                this.screen = Screen::Title { error: Some(why) };
+                                cx.notify();
+                                return;
+                            }
                             this.show_slots(mode, cx)
                         })
                     }))

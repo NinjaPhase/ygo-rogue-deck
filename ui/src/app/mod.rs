@@ -403,9 +403,30 @@ impl AppView {
         if db.is_empty() {
             return Err("the card database is empty".into());
         }
+        // Rogue Mode offers only what works with these cards.
+        if let Ok(data) = &self.rogue_data {
+            let mut gated = (**data).clone();
+            gated.gate(&db);
+            self.rogue_data = Ok(Arc::new(gated));
+        }
         let db = Arc::new(db);
         self.db = Some(db.clone());
         Ok(db)
+    }
+
+    /// Why Rogue Mode can't be opened (`None`: it can): it is Under
+    /// Construction while no duelist's cards and relic all work, or no
+    /// opponent's deck for the first duel does (see `RogueData::gate`).
+    /// Loads the card database.
+    pub(crate) fn rogue_closed(&mut self) -> Option<String> {
+        if let Err(e) = self.card_db() {
+            return Some(e);
+        }
+        // Unreadable data is reported where it is used, as before.
+        let data = self.rogue_data().ok()?;
+        (!data.runs_open()).then(|| {
+            "Rogue Mode is Under Construction: no duelist's cards and relic all work in the new duel engine yet.".to_string()
+        })
     }
 
     /// Rogue Mode's data, or why it could not be read.

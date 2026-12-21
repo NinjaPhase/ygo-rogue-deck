@@ -482,14 +482,14 @@ fn sigil_offer(run: &RogueRun, p: &PendingChoice, data: &RogueData, dirs: &Paths
 /// Card Picker: the sets (left), the cards of the one picked or those the
 /// search finds (middle), the card picked and its button (right).
 fn card_picker(state: &RogueState, db: &CardDb, dirs: &Paths, cx: &mut Context<AppView>) -> Div {
-    let sets: Vec<&duel_core::card::CardSet> = db.sets().iter().filter(|s| s.cards.iter().any(|(id, _)| db.get(*id).is_some_and(|c| !c.is_token()))).collect();
+    let sets: Vec<&duel_core::card::CardSet> = db.sets().iter().filter(|s| s.cards.iter().any(|(id, _)| db.is_ready(*id) && db.get(*id).is_some_and(|c| !c.is_token()))).collect();
     let set = state.pick_set.as_deref().and_then(|c| sets.iter().find(|s| s.code == c)).or(sets.first()).copied();
     let searching = !state.pick_search.is_empty();
     // The cards shown: (id, art).
     let cards: Vec<(CardId, Option<&str>)> = if searching {
         let q = state.pick_search.to_lowercase();
         let mut found: Vec<(&str, CardId)> = db
-            .ids()
+            .acquirable_ids()
             .into_iter()
             .filter_map(|id| db.get(id).filter(|c| !c.is_token() && c.name.to_lowercase().contains(&q)).map(|c| (c.name.as_str(), id)))
             .collect();
@@ -501,7 +501,7 @@ fn card_picker(state: &RogueState, db: &CardDb, dirs: &Paths, cx: &mut Context<A
         set.map(|s| {
             s.cards
                 .iter()
-                .filter(|(id, _)| db.get(*id).is_some_and(|c| !c.is_token()))
+                .filter(|(id, _)| db.is_ready(*id) && db.get(*id).is_some_and(|c| !c.is_token()))
                 .filter(|(id, _)| {
                     let new = !seen.contains(id);
                     seen.push(*id);

@@ -382,6 +382,8 @@ pub struct CardDb {
     /// Each alternate art's card: the lowest id with its name (only the
     /// ids that aren't it).
     alt_arts: HashMap<CardId, CardId>,
+    /// Only ready content can be acquired (see [`CardDb::gate`]).
+    gated: bool,
 }
 
 impl CardDb {
@@ -392,6 +394,7 @@ impl CardDb {
             relations: HashMap::new(),
             scripts: HashMap::new(),
             alt_arts: HashMap::new(),
+            gated: false,
         };
         db.index_alt_arts();
         db
@@ -507,9 +510,50 @@ impl CardDb {
     }
 
     /// The booster sets with cards to sell, oldest first (decks, promos,
-    /// OCG sets and partial sets are never sold as packs).
+    /// OCG sets and partial sets are never sold as packs). Gated: only
+    /// ready ones.
     pub fn pack_sets(&self) -> Vec<&CardSet> {
-        self.sets.iter().filter(|s| s.on_sale()).collect()
+        self.sets.iter().filter(|s| s.on_sale() && self.set_ready(s)).collect()
+    }
+
+    /// Hand out only ready content from now on (the game does; tools and
+    /// most tests see everything): [`CardDb::pack_sets`], [`CardDb::ready_sets`]
+    /// and [`CardDb::acquirable_ids`] leave out what isn't ready.
+    pub fn gate(&mut self) {
+        self.gated = true;
+    }
+
+    /// Whether [`CardDb::gate`] was called.
+    pub fn is_gated(&self) -> bool {
+        self.gated
+    }
+
+    /// `id` plays as printed: it is in the database and needs no script it
+    /// lacks (`unimplemented`). Ungated, any card in the database is.
+    pub fn is_ready(&self, id: CardId) -> bool {
+        self.cards.get(&id).is_some_and(|c| !self.gated || !c.unimplemented)
+    }
+
+    /// Every card of `ids` is ready.
+    pub fn all_ready(&self, ids: impl IntoIterator<Item = CardId>) -> bool {
+        ids.into_iter().all(|id| self.is_ready(id))
+    }
+
+    /// Every card of `set` is ready: no half packs.
+    pub fn set_ready(&self, set: &CardSet) -> bool {
+        self.all_ready(set.cards.iter().map(|c| c.0))
+    }
+
+    /// Every set (packs, decks, boosters) that is ready, oldest first.
+    pub fn ready_sets(&self) -> impl Iterator<Item = &CardSet> {
+        self.sets.iter().filter(|s| self.set_ready(s))
+    }
+
+    /// The cards that can be acquired: [`CardDb::ids`], ready ones only.
+    pub fn acquirable_ids(&self) -> Vec<CardId> {
+        let mut ids = self.ids();
+        ids.retain(|&id| self.is_ready(id));
+        ids
     }
 
     /// `id` was only ever printed in the OCG: it is in some set, and every
@@ -624,7 +668,7 @@ impl CardDb {
         use rand::seq::SliceRandom;
         let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
         let mut pool: Vec<CardId> = self
-            .ids()
+            .acquirable_ids()
             .into_iter()
             .filter(|id| !self.cards[id].is_extra_deck())
             .flat_map(|id| std::iter::repeat_n(id, max_copies))
