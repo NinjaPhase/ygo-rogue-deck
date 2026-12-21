@@ -508,6 +508,16 @@ Series 2, wave 11:
   Zones, either side, unusable while this card is face-up (Ground
   Collapse).
 
+Correct targets (no shortcuts):
+
+- `attack_options()`: the monsters the attacking monster could attack now
+  (Shift's appropriate targets).
+- `other_targets(<equip card>)`: the other monsters that Equip Card could
+  be equipped to now (its own target); the `can_move_equip` filter test
+  holds for one that has any (Tailor of the Fickle). `move_equip`,
+  `retarget` and `redirect_attack` check their new target again when
+  they resolve.
+
 Series 2, wave 13:
 
 - `declare(card_name)`: any card's name (`Action::DeclareName`), kept on
@@ -537,7 +547,7 @@ Series 2, wave 12:
   end of the turn; activating one deals them 2000 (Graverobber).
 
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D200) and `COMPILE.md` there (the bytecode).
+(D1–D204) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 

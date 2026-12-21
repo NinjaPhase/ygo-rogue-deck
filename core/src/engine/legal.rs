@@ -519,12 +519,19 @@ impl Duel {
     /// or field.
     pub(super) fn fusion_options(&self, p: PlayerId) -> Vec<Vec<CardRef>> {
         let pl = &self.players[p];
+        // Prohibition: a declared name is no Fusion Material, and its Fusion
+        // Monster can't be summoned.
+        let banned = self.prohibitions();
         let pool: Vec<CardRef> = (0..pl.hand.len())
             .map(|i| CardRef::hand(p, i))
             .chain((0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)))
+            .filter(|&r| !(banned && self.prohibited_at(r)))
             .collect();
         let mut out = Vec::new();
         for (i, &fusion) in pl.extra.iter().enumerate() {
+            if banned && self.prohibited_name(fusion) {
+                continue;
+            }
             let Some(materials) = self.db.script(fusion).map(|s| s.materials.clone()).filter(|m| !m.is_empty()) else { continue };
             let mut sets: Vec<Vec<CardRef>> = vec![Vec::new()];
             for want in materials {

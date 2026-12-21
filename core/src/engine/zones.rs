@@ -356,7 +356,7 @@ impl Duel {
     }
 
     /// The card at `at` stays where it is, tied to nothing.
-    fn untie(&mut self, at: CardRef, ev: &mut Vec<Event>) {
+    pub(super) fn untie(&mut self, at: CardRef, ev: &mut Vec<Event>) {
         let Some(f) = self.field_card_mut(at) else { return };
         let Some(m) = f.equipped_to.take() else { return };
         let tie = std::mem::take(&mut f.tie);

@@ -24,7 +24,8 @@ Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
 7's), `seeds/series2_wave8.json` (wave 8's), `seeds/series2_wave9.json` (wave
 9's), `seeds/series2_wave10.json` (the Toons), `seeds/series2_wave11.json`
 (wave 11's), `seeds/series2_wave12.json` (wave 12's),
-`seeds/series2_wave13.json` (Magical Hats and Prohibition) and `seeds/series2_duel.json`
+`seeds/series2_wave13.json` (Magical Hats and Prohibition),
+`seeds/series2_fixes.json` (correct targets, Prohibition's materials) and `seeds/series2_duel.json`
 (a duel on the cards that are in).
 
 ## Scripted (wave 1)
@@ -204,13 +205,28 @@ become face-down 0/0 Normal Monsters with no effects, the chosen monster
 is Set, the 3 are shuffled among their zones, and the 2 are destroyed
 when the Battle Phase ends.
 
-## Approximations left
+## Correct targets and materials
 
-- Morphing Jar #2 counts Fusion Monsters returned to the Extra Deck.
+No card here takes a shortcut on its rulings: one that would is fixed,
+not listed.
+
+- **Tailor of the Fickle** moves an Equip Card only to another correct
+  target: an Equip Spell's own target, for its controller (Legendary
+  Sword only to a Warrior; Snatch Steal only to a monster the opponent
+  controls, giving back the one it held and taking the new one). A
+  monster that is an Equip Card (Relinquished's, Kiseitai) has no other
+  correct target. It can't be activated with nothing to move.
+- **Shift and Fairy's Hand Mirror** target the new monster at activation,
+  only one that would be an appropriate target (Shift: one the attacker
+  could attack now; for a Spell/Trap, one its effect could target now),
+  and check it again when they resolve. Shift's second effect answers
+  Spells and Traps only.
+- **Prohibition** also stops the name being Fusion Material and its
+  Fusion Monster being summoned (Polymerization can't be activated for
+  it, and does nothing if Prohibition comes first in the chain).
+- **Magical Hats** Sets a face-up monster, which unlinks Call of the
+  Haunted and the like; the shuffle carries whatever still points at a
+  card with it.
+- Morphing Jar #2 counts Fusion Monsters returned to the Extra Deck (as
+  the rules do).
 - Ground Collapse's zones are picked from buttons, not on the board.
-- Tailor of the Fickle ignores the moved Equip's own limits.
-- Shift doesn't check whether the new target can be attacked.
-- Prohibition doesn't stop the name being used as a Tribute or
-  material.
-- Magical Hats' shuffle moves the cards, so a link to one of them (Call
-  of the Haunted) points at the zone, not the card.

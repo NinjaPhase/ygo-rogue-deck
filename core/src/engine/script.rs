@@ -226,6 +226,7 @@ impl Duel {
             20 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.attacked_this_turn),
             21 => env.this != Some(r),
             22 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special && f.summoned_turn == Some(self.turn)),
+            23 => !self.equip_targets(r).is_empty(),
             18 => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Field)),
             // An Equip Spell, or any card equipped to a monster.
             19 => {
@@ -358,6 +359,13 @@ impl Duel {
                         out.extend(self.retargets(l));
                     }
                 }
+                // An Equip Card's: the other monsters it could equip to
+                // (Tailor of the Fickle).
+                if i.op == Op::OtherTargets {
+                    for &r in of.iter().filter(|r| !self.chain.iter().any(|l| l.source == **r)) {
+                        out.extend(self.equip_targets(r));
+                    }
+                }
                 if let Some(w) = within {
                     out.retain(|r| w.contains(r));
                 }
@@ -402,6 +410,23 @@ impl Duel {
                 };
                 let n: usize = ps.iter().map(|&p| self.players[p].free_monster_zones()).sum();
                 st.stack.push(Value::Int(n as i32));
+            }
+            // Shift: the monsters the attacker could attack now.
+            Op::AttackOptions => {
+                let t = match self.attack {
+                    Some((a, _)) if a.player == self.turn_player => {
+                        let op = opponent(a.player);
+                        self.attack_targets(a.idx)
+                            .into_iter()
+                            .filter_map(|t| match t {
+                                AttackTarget::Monster(z) => Some(CardRef::monster(op, z)),
+                                AttackTarget::Direct => None,
+                            })
+                            .collect()
+                    }
+                    _ => Vec::new(),
+                };
+                st.stack.push(Value::Cards(t));
             }
             Op::AttackTargetOf => {
                 let t = match self.attack {
@@ -1094,7 +1119,44 @@ impl Duel {
             .collect()
     }
 
+    /// The other monsters the Equip Card at `r` could be equipped to now
+    /// (Tailor of the Fickle's "correct target"): an Equip Spell's own
+    /// target, for its controller. A monster that is an Equip Card goes
+    /// only on the monster whose effect equipped it, and a linked card
+    /// isn't an Equip Card: none.
+    pub(super) fn equip_targets(&self, r: CardRef) -> Vec<CardRef> {
+        let Some(f) = self.field_card(r).filter(|f| r.loc == Location::SpellTrap && f.position.is_face_up() && !f.tie.link) else { return Vec::new() };
+        let Some(now) = f.equipped_to else { return Vec::new() };
+        let Some(card) = self.card(f.card).filter(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip)) else { return Vec::new() };
+        // Its equip: the effect whose choice is its target.
+        let Some(eff) = card.effects.iter().find(|e| {
+            let choices = self.script_choices(e, f.card);
+            choices.len() == 1 && choices[0].name.starts_with("target")
+        }) else {
+            return Vec::new();
+        };
+        // Snatch Steal lets its monster go as it moves: that frees a zone.
+        let moving_control = f.tie.control;
+        let mut out: Vec<CardRef> = self
+            .script_target_options_as(eff, r.player, r, None, moving_control)
+            .into_iter()
+            .filter_map(|t| match t.as_slice() {
+                [m] if *m != now && m.loc == Location::Monster && self.field_card(*m).is_some_and(|x| x.position.is_face_up()) => Some(*m),
+                _ => None,
+            })
+            .collect();
+        out.dedup();
+        out
+    }
+
     pub(super) fn script_target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
+        self.script_target_options_as(eff, me, source, trigger_card, false)
+    }
+
+    /// [`Self::script_target_options`]; `zone_freed`: a Monster Zone will
+    /// be free when it goes on (Snatch Steal moved by Tailor of the
+    /// Fickle gives its monster back first).
+    fn script_target_options_as(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>, zone_freed: bool) -> Vec<Vec<CardRef>> {
         let _s = crate::prof::span("duel.target_options");
         let Some(id) = self.card_at(source) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, id) else { return Vec::new() };
@@ -1116,6 +1178,7 @@ impl Duel {
         // cost that empties one (Magical Labyrinth Tributes its monster).
         use crate::script::op::category::{CONTROL, REVIVE};
         if e.category & (REVIVE | CONTROL) != 0
+            && !zone_freed
             && self.players[me].free_monster_zone().is_none()
             && !e.activation.is_some_and(|a| self.cost_frees_zone(&s.bytes, a as usize, &env))
         {
@@ -1735,6 +1798,11 @@ impl Duel {
                     return true;
                 }
                 let fusion_card = self.card_at(fusion);
+                // Prohibition: neither the Fusion Monster nor its materials
+                // can be used.
+                if self.prohibitions() && (self.prohibited_at(fusion) || materials.iter().any(|&r| self.prohibited_at(r))) {
+                    return true;
+                }
                 for (r, card, _, owner) in self.take_all(materials, ev) {
                     self.put_in_grave(owner, card, false);
                     ev.push(Event::SentToGrave { player: r.player, card });
@@ -1827,10 +1895,30 @@ impl Duel {
                     if zones.len() < 2 {
                         continue;
                     }
-                    let mut taken: Vec<FieldCard> = zones.iter().filter_map(|&z| self.players[p].monsters[z].take()).collect();
-                    taken.shuffle(&mut self.rng);
-                    for (&z, f) in zones.iter().zip(taken) {
-                        self.players[p].monsters[z] = Some(f);
+                    let mut order: Vec<usize> = zones.clone();
+                    order.shuffle(&mut self.rng);
+                    // zones[k]'s card goes to order[k].
+                    let taken: Vec<Option<FieldCard>> = zones.iter().map(|&z| self.players[p].monsters[z].take()).collect();
+                    for (&z, f) in order.iter().zip(taken) {
+                        self.players[p].monsters[z] = f;
+                    }
+                    // What points at a moved card follows it.
+                    let moved = |r: CardRef| -> CardRef {
+                        match zones.iter().position(|&z| r == CardRef::monster(p, z)) {
+                            Some(k) => CardRef::monster(p, order[k]),
+                            None => r,
+                        }
+                    };
+                    for q in 0..2 {
+                        let pl = &mut self.players[q];
+                        for f in pl.monsters.iter_mut().chain(pl.spell_traps.iter_mut()).chain(std::iter::once(&mut pl.field_zone)).flatten() {
+                            if let Some(t) = f.equipped_to {
+                                f.equipped_to = Some(moved(t));
+                            }
+                            for h in f.halved_by.iter_mut() {
+                                *h = moved(*h);
+                            }
+                        }
                     }
                 }
             }
@@ -1915,11 +2003,13 @@ impl Duel {
                 let to = cards(pop());
                 let of = cards(pop());
                 let mut done = Vec::new();
+                // Still an appropriate target for it, at resolution.
                 if let Some(&new) = to.first()
                     && let Some(id) = self.card_at(new)
-                    && let Some(l) = self.chain.iter_mut().rev().find(|l| of.contains(&l.source))
+                    && let Some(k) = self.chain.iter().rposition(|l| of.contains(&l.source))
+                    && self.retargets(&self.chain[k]).contains(&new)
                 {
-                    l.targets = vec![(new, id)];
+                    self.chain[k].targets = vec![(new, id)];
                     done.push(new);
                 }
                 st.stack.push(Value::Cards(done));
@@ -1928,9 +2018,12 @@ impl Duel {
             Op::RedirectAttack => {
                 let to = cards(pop());
                 let mut done = Vec::new();
+                // One the attacker could attack now (not the one it attacks).
                 if let Some(&new) = to.iter().find(|r| r.loc == Location::Monster)
-                    && let Some((a, _)) = self.attack
+                    && let Some((a, now)) = self.attack
                     && new.player != a.player
+                    && now != AttackTarget::Monster(new.idx)
+                    && self.attack_targets(a.idx).contains(&AttackTarget::Monster(new.idx))
                     && let Some(id) = self.card_at(new)
                 {
                     let target = AttackTarget::Monster(new.idx);
@@ -1953,17 +2046,26 @@ impl Duel {
                 let to = cards(pop());
                 let what = cards(pop());
                 let mut done = Vec::new();
-                if let Some(&m) = to.iter().find(|r| r.loc == Location::Monster && self.field_card(**r).is_some_and(|f| f.position.is_face_up())) {
-                    for r in what {
-                        let Some(f) = self.field_card_mut(r).filter(|f| f.equipped_to.is_some() && f.equipped_to != Some(m)) else { continue };
+                if let (Some(&m), Some(&r)) = (to.first(), what.first())
+                    && self.equip_targets(r).contains(&m)
+                    && let Some(id) = self.card_at(m)
+                {
+                    // It lets go of its monster (Snatch Steal gives it back),
+                    // then takes the new one, tied the same way.
+                    let tie = self.field_card(r).map(|f| f.tie).unwrap_or_default();
+                    let card = self.field_card(r).map(|f| f.card).unwrap_or_default();
+                    self.untie(r, ev);
+                    if let Some(f) = self.field_card_mut(r) {
                         f.equipped_to = Some(m);
-                        let card = f.card;
-                        ev.push(Event::Equip { player: r.player, card, to: m });
-                        if let Some(id) = self.card_at(m) {
-                            self.happenings.push(Happening::Equipped { at: m, card: id });
-                        }
-                        done.push(r);
+                        f.tie = tie;
                     }
+                    ev.push(Event::Equip { player: r.player, card, to: m });
+                    self.spawn_trigger(m, id, Trigger::Equipped, Some(r));
+                    self.happenings.push(Happening::Equipped { at: m, card: id });
+                    if tie.control && m.player != r.player {
+                        self.move_control(m, r.player, None, ev);
+                    }
+                    done.push(r);
                 }
                 st.stack.push(Value::Cards(done));
             }

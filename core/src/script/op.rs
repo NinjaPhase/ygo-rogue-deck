@@ -172,6 +172,9 @@ ops! {
     OtherTargets = 0x90, "other_targets", [Smart];
     /// → the monster attacked now (Shift).
     AttackTargetOf = 0x91, "attack_target", [];
+    /// → the monsters the attacking monster could attack now (Shift's
+    /// appropriate targets).
+    AttackOptions = 0xA0, "attack_options", [];
     /// Cards (a link's card), cards → its target is now those cards.
     Retarget = 0x92, "retarget", [];
     /// Cards → the attack goes on to that monster (Shift).
@@ -808,7 +811,7 @@ pub const PROPS: [&str; 9] = ["atk", "def", "level", "race", "attribute", "name"
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 23] = [
+pub const TESTS: [&str; 24] = [
     "face_up",
     "face_down",
     "monster",
@@ -846,6 +849,9 @@ pub const TESTS: [&str; 23] = [
     "other",
     // Special Summoned this turn (a Toon can't attack then).
     "special_summoned_this_turn",
+    // An Equip Card with another correct target on the field (Tailor of
+    // the Fickle): `other_targets` of it.
+    "can_move_equip",
 ];
 
 /// What a `lists:` entry lists a card for.

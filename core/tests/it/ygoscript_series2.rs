@@ -196,6 +196,14 @@ const TRIBUTE_TO_THE_DOOMED_12: CardId = 79759861;
 // Wave 13.
 const PROHIBITION: CardId = 43711255;
 const MAGICAL_HATS: CardId = 81210420;
+// Shortcuts fixed.
+const LEGENDARY_SWORD: CardId = 61854111;
+const CELTIC_GUARDIAN: CardId = 91152256; // Warrior
+const GAIA_THE_FIERCE_KNIGHT: CardId = 6368038; // Warrior
+const POLYMERIZATION: CardId = 24094653;
+const FLAME_SWORDSMAN: CardId = 45231177;
+const FLAME_MANIPULATOR: CardId = 34460851;
+const MASAKI: CardId = 44287299;
 
 const SILVER_FANG: CardId = 90357090; // 1200/800, EARTH Level 4 Normal
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200, DARK Level 6
@@ -2613,4 +2621,89 @@ fn magical_hats_hides_a_monster_among_two_spells_till_the_battle_phase_ends() {
     to_phase(&mut d, Phase::Main2);
     assert_eq!(d.players[1].monsters.iter().flatten().filter(|m| m.hat).count(), 0);
     assert_eq!(d.players[1].graveyard.iter().filter(|&&c| c == DARK_HOLE).count(), 2);
+}
+
+// Shortcuts fixed: correct targets, Prohibition's materials, Magical
+// Hats' links.
+
+fn equip_on(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, to: CardRef) {
+    let mut f = FieldCard::new(id, Position::FaceUpAttack, 0);
+    f.equipped_to = Some(to);
+    d.players[p].spell_traps[zone] = Some(f);
+}
+
+#[test]
+fn tailor_moves_an_equip_only_to_a_correct_target() {
+    let mut d = duel(&[TAILOR_OF_THE_FICKLE]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 1, 0, CELTIC_GUARDIAN, Position::FaceUpAttack);
+    equip_on(&mut d, 1, 0, LEGENDARY_SWORD, CardRef::monster(1, 0));
+    let tailor = hand_ref(&d, 0, TAILOR_OF_THE_FICKLE);
+    assert!(options_at(&d, tailor).is_empty(), "no other Warrior: nowhere to move the Sword");
+    place(&mut d, 0, 1, GAIA_THE_FIERCE_KNIGHT, Position::FaceUpAttack);
+    activate(&mut d, TAILOR_OF_THE_FICKLE, vec![CardRef::spell_trap(1, 0)]);
+    pass_windows(&mut d);
+    assert_eq!(d.players[1].spell_traps[0].as_ref().unwrap().equipped_to, Some(CardRef::monster(0, 1)));
+}
+
+#[test]
+fn tailor_moving_snatch_steal_gives_one_back_and_takes_the_other() {
+    let mut d = duel(&[TAILOR_OF_THE_FICKLE]);
+    let mut stolen = FieldCard::new(SILVER_FANG, Position::FaceUpAttack, 0);
+    stolen.owner = Some(1);
+    d.players[0].monsters[0] = Some(stolen);
+    place(&mut d, 1, 0, BATTLE_OX_8, Position::FaceUpAttack);
+    equip_on(&mut d, 0, 0, SNATCH_STEAL, CardRef::monster(0, 0));
+    d.players[0].spell_traps[0].as_mut().unwrap().tie.control = true;
+    activate(&mut d, TAILOR_OF_THE_FICKLE, vec![CardRef::spell_trap(0, 0)]);
+    pass_windows(&mut d);
+    assert_eq!(on_field(&d, 0, BATTLE_OX_8), 1, "Battle Ox taken");
+    assert_eq!(on_field(&d, 1, SILVER_FANG), 1, "Silver Fang given back");
+    let to = d.players[0].spell_traps[0].as_ref().unwrap().equipped_to.unwrap();
+    assert_eq!(d.card_at(to), Some(BATTLE_OX_8));
+}
+
+#[test]
+fn shift_needs_a_monster_the_attacker_could_attack() {
+    let mut d = battle_with(&[(0, SILVER_FANG)], &[(0, BATTLE_OX_8), (1, THE_LEGENDARY_FISHERMAN)], &[SHIFT]);
+    d.players[1].field_zone = Some(FieldCard::new(UMI, Position::FaceUpAttack, 0));
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    while d.prompt().player != 1 && matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    assert!(options_at(&d, CardRef::spell_trap(1, 0)).is_empty(), "The Legendary Fisherman can't be attacked with Umi");
+}
+
+#[test]
+fn prohibition_stops_a_declared_fusion_material() {
+    let mut d = duel(&[POLYMERIZATION, FLAME_MANIPULATOR, MASAKI]);
+    d.players[0].extra = vec![FLAME_SWORDSMAN];
+    let poly = hand_ref(&d, 0, POLYMERIZATION);
+    assert!(!options_at(&d, poly).is_empty());
+    face_up_st(&mut d, 1, 0, PROHIBITION);
+    d.players[1].spell_traps[0].as_mut().unwrap().named = Some(MASAKI);
+    assert!(options_at(&d, poly).is_empty(), "Masaki can't be a material");
+    d.players[1].spell_traps[0].as_mut().unwrap().named = Some(FLAME_SWORDSMAN);
+    assert!(options_at(&d, poly).is_empty(), "Flame Swordsman can't be summoned");
+}
+
+#[test]
+fn magical_hats_unlinks_call_of_the_haunted_from_the_monster_it_sets() {
+    let mut d = battle_with(&[(0, BATTLE_OX_8)], &[(0, SILVER_FANG)], &[MAGICAL_HATS]);
+    d.players[1].deck.extend([DARK_HOLE, DARK_HOLE]);
+    equip_on(&mut d, 1, 1, CALL_OF_THE_HAUNTED, CardRef::monster(1, 0));
+    d.players[1].spell_traps[1].as_mut().unwrap().tie = duel_core::state::Tie { link: true, bound_leaves: true, ..Default::default() };
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    while d.prompt().player != 1 && matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    activate_at(&mut d, CardRef::spell_trap(1, 0));
+    while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    while matches!(d.prompt().kind, PromptKind::Pick { .. }) {
+        let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();
+        d.apply(pick).unwrap();
+    }
+    assert_eq!(d.players[1].spell_traps[1].as_ref().unwrap().equipped_to, None, "linked to nothing now");
 }

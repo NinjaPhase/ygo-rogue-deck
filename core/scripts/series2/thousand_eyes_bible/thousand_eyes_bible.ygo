@@ -398,17 +398,23 @@ card magic_drain {
 card shift {
     effect {
         label: "When your opponent targets exactly 1 monster you control (and no other cards) for an attack, or with a Spell/Trap effect: Target another monster you control that would be an appropriate target; that attack/Spell/Trap now targets the new target.";
-        condition: [ when(attack_declared($opp)), count(attack_target()) > 0, count(monster, all(monster, $user.monster_zone) - attack_target()) > 0 ];
-        resolve: [ redirect_attack(select(monster, 1, all(monster, $user.monster_zone) - attack_target(), select = true)) ];
+        condition: [ when(attack_declared($opp)), count(attack_target()) > 0, count(monster, all(monster, $user.monster_zone) & attack_options() - attack_target()) > 0 ];
+        resolve: [
+            target(monster, 1, all(monster, $user.monster_zone) & attack_options() - attack_target(), 1, select = true),
+            redirect_attack($target.1)
+        ];
     }
     effect {
         label: "When your opponent targets exactly 1 monster you control (and no other cards) for an attack, or with a Spell/Trap effect: Target another monster you control that would be an appropriate target; that attack/Spell/Trap now targets the new target.";
         condition: [
-            when(card_activated($opp)),
+            when(card_activated($opp)), count(spell | trap, $event.card) > 0,
             count(targets_of($event.card)) == 1, count(monster, targets_of($event.card, $user.monster_zone)) == 1,
             count(other_targets($event.card, $user.monster_zone)) > 0
         ];
-        resolve: [ retarget($event.card, select(monster, 1, other_targets($event.card, $user.monster_zone), select = true)) ];
+        resolve: [
+            target(monster, 1, other_targets($event.card, $user.monster_zone), 1, select = true),
+            retarget($event.card, $target.1)
+        ];
     }
 }
 
