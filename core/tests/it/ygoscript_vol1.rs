@@ -236,7 +236,7 @@ fn trap_hole_answers_a_summon_of_1000_or_more_atk() {
 fn trap_hole_is_for_normal_and_flip_summons() {
     let db = db();
     let e = &db.get(TRAP_HOLE).unwrap().effects[0];
-    assert_eq!(e.trigger, duel_core::effects::Trigger::OpponentSummon);
+    assert_eq!(e.trigger, duel_core::effects::Trigger::MonsterSummoned);
     assert_eq!(e.special_summon, Some(false));
 }
 

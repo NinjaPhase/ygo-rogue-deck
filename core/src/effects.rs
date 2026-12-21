@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EffectDecl {
     pub trigger: Trigger,
-    /// `Trigger::OpponentSummon`: only these summons (`None`: any;
+    /// `Trigger::MonsterSummoned`: only these summons (`None`: any;
     /// `Some(true)`: Special Summons; `Some(false)`: Normal and Flip).
     pub special_summon: Option<bool>,
     /// `Trigger::Summoned`: the kinds of summon (`op::summon` bits).
@@ -40,8 +40,9 @@ pub struct EffectDecl {
     /// `limit: once_per_turn;`: once a turn, each copy on the field ("Once
     /// per turn:": Time Wizard).
     pub once_per_turn: bool,
-    /// `Trigger::WouldSummon`, `Trigger::CardActivated`: whose summon or
-    /// activation it answers, from its controller's side.
+    /// `Trigger::WouldSummon`, `Trigger::MonsterSummoned`,
+    /// `Trigger::CardActivated`: whose summon or activation it answers,
+    /// from its controller's side.
     pub whose: Controller,
 }
 
@@ -91,8 +92,9 @@ pub enum Trigger {
     Quick,
     /// A monster's ignition effect, in a Main Phase.
     Ignition,
-    /// The opponent summons a monster (Trap Hole).
-    OpponentSummon,
+    /// A monster of `whose` was summoned (Trap Hole: the opponent's;
+    /// Chain Destruction: either player's).
+    MonsterSummoned,
     /// The monster is flipped face-up (FLIP).
     Flip,
     /// A monster attacked this card: after damage calculation (Electric
@@ -204,6 +206,14 @@ pub enum Continuous {
     /// `attack_cost(<who>, lp)`: those players pay `lp` to declare an
     /// attack with any monster (Toll).
     AttackCostAll { who: Controller, lp: i32 },
+    /// `attack_cost(<whose>, deck = n)`: their attacks each send the top
+    /// `n` cards of their Deck to the GY (Gravekeeper's Servant).
+    AttackMill { who: Controller, n: i32 },
+    /// `attacks(this, n)`: `n` attacks each Battle Phase (Hayabusa Knight).
+    Attacks { n: i32 },
+    /// `lock_position(equipped)`: the attached monster keeps its battle
+    /// position (Spellbinding Circle).
+    EquippedLockPosition,
     /// `piercing(this)` (Mad Sword Beast).
     Piercing,
     /// `piercing(equipped)` (Fairy Meteor Crush).

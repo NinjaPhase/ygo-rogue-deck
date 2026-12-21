@@ -21,13 +21,30 @@ impl Duel {
                 }
                 self.leaving_field.push(m.card);
                 for (_, eq) in equips {
-                    self.send_spell_trap_to_grave(eq, ev);
+                    self.send_to_grave(eq, ev);
+                }
+                // Cards linked to it stay, linked to nothing (`destroy`
+                // destroys them when it is destroyed).
+                for l in self.links_of(r) {
+                    if let Some(f) = self.field_card_mut(l) {
+                        f.equipped_to = None;
+                    }
                 }
                 Some((m.card, m.proper))
             }
             Location::SpellTrap | Location::FieldZone => {
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
                 self.left_atk.push(Left { at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
+                if let Some(m) = s.equipped_to {
+                    // Call of the Haunted: its monster goes with it.
+                    if s.tie.bound_leaves {
+                        self.destroy(m, false, ev);
+                    }
+                    // Snatch Steal: back to its owner.
+                    if s.tie.control && self.field_card(m).is_some() {
+                        self.return_control(m, ev);
+                    }
+                }
                 Some((s.card, false))
             }
             _ => {
@@ -114,10 +131,36 @@ impl Duel {
     /// Destroy the card at `r` (by battle or by an effect): to its
     /// owner's GY.
     pub(super) fn destroy(&mut self, r: CardRef, battle: bool, ev: &mut Vec<Event>) -> bool {
+        self.destroy_as(r, battle, false, ev)
+    }
+
+    /// [`Self::destroy`]; `banish`: banished instead of going to the GY
+    /// (Nobleman of Crossout). From the hand or Deck too (Chain
+    /// Destruction).
+    pub(super) fn destroy_as(&mut self, r: CardRef, battle: bool, banish: bool, ev: &mut Vec<Event>) -> bool {
         let owner = self.owner_of(r);
+        // A monster's linked Spells/Traps (Spellbinding Circle) and an
+        // equip's bound monster (Premature Burial) are destroyed with it.
+        let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
+        let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|f| f.equipped_to);
         let Some((card, proper)) = self.take(r, ev) else { return false };
-        self.put_in_grave(owner, card, proper);
-        ev.push(Event::Destroyed { player: r.player, card, battle });
+        if banish {
+            ev.push(Event::Destroyed { player: r.player, card, battle });
+            self.not_to_grave(card);
+            if !self.card(card).is_some_and(|c| c.is_token()) {
+                self.players[owner].banished.push(card);
+                ev.push(Event::Banished { player: r.player, card, by: r.player });
+            }
+        } else {
+            self.put_in_grave(owner, card, proper);
+            ev.push(Event::Destroyed { player: r.player, card, battle });
+        }
+        for l in linked {
+            self.destroy(l, false, ev);
+        }
+        if let Some(m) = bound {
+            self.destroy(m, false, ev);
+        }
         // Destroyed by battle, in the GY (The Unhappy Maiden).
         if battle && self.players[owner].graveyard.last() == Some(&card) {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
@@ -126,9 +169,9 @@ impl Duel {
         true
     }
 
-    /// Send the Spell/Trap at `r` to the GY (a resolved Normal Spell, an
-    /// equip whose monster left).
-    pub(super) fn send_spell_trap_to_grave(&mut self, r: CardRef, ev: &mut Vec<Event>) {
+    /// Send the card at `r` to the GY, not destroyed (a resolved Normal
+    /// Spell, an equip whose monster left, the top of a Deck).
+    pub(super) fn send_to_grave(&mut self, r: CardRef, ev: &mut Vec<Event>) {
         if let Some((card, _)) = self.take(r, ev) {
             self.put_in_grave(r.player, card, false);
             ev.push(Event::SentToGrave { player: r.player, card });
@@ -177,16 +220,47 @@ impl Duel {
         let card = m.card;
         self.players[p].monsters[zone] = Some(m);
         let to = CardRef::monster(p, zone);
-        // Its equips stay on it.
+        // Its equips and links stay on it.
         for q in 0..2 {
-            for st in self.players[q].spell_traps.iter_mut().flatten() {
-                if st.equipped_to == Some(r) {
-                    st.equipped_to = Some(to);
+            let pl = &mut self.players[q];
+            for f in pl.spell_traps.iter_mut().chain(pl.monsters.iter_mut()).flatten() {
+                if f.equipped_to == Some(r) {
+                    f.equipped_to = Some(to);
                 }
             }
         }
         ev.push(Event::ControlChanged { player: p, card, zone });
         Some(to)
+    }
+
+    /// `p` Sets the Spell/Trap in their hand at `hand_idx` (a Field Spell
+    /// in the Field Zone, replacing one there): whether it was Set.
+    pub(super) fn set_spell_trap(&mut self, p: PlayerId, hand_idx: usize, ev: &mut Vec<Event>) -> bool {
+        let Some(&card) = self.players[p].hand.get(hand_idx) else { return false };
+        let field = self.card(card).is_some_and(|c| c.subtypes.contains(&Subtype::Field));
+        let zone = if field { Some(0) } else { self.players[p].free_spell_trap_zone() };
+        let Some(zone) = zone else { return false };
+        self.players[p].hand.remove(hand_idx);
+        let set = FieldCard::new(card, Position::FaceDownDefense, self.turn);
+        if field {
+            if self.players[p].field_zone.is_some() {
+                self.send_to_grave(CardRef::field_zone(p), ev);
+            }
+            self.players[p].field_zone = Some(set);
+        } else {
+            self.players[p].spell_traps[zone] = Some(set);
+        }
+        ev.push(Event::SetSpellTrap { player: p, zone, card, field });
+        true
+    }
+
+    /// The monster at `r` goes back to its owner (Change of Heart's End
+    /// Phase, Snatch Steal leaving); with no zone for it, it is destroyed.
+    pub(super) fn return_control(&mut self, r: CardRef, ev: &mut Vec<Event>) {
+        let owner = self.owner_of(r);
+        if owner != r.player && self.move_control(r, owner, None, ev).is_none() && self.card_at(r).is_some() {
+            self.destroy(r, false, ev);
+        }
     }
 
     /// Place `card` in `p`'s free Monster Zone, face-up in `position`: a

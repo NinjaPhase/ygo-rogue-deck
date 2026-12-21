@@ -110,12 +110,30 @@ impl Duel {
     }
 
     /// The equip cards equipped to the monster at `r`: (card, where it is).
+    /// The cards `link`ed to the monster at `r` (Spellbinding Circle; a
+    /// monster's too: Invitation to a Dark Sleep).
+    pub fn links_of(&self, r: CardRef) -> Vec<CardRef> {
+        let mut out = Vec::new();
+        for p in 0..2 {
+            let pl = &self.players[p];
+            let sts = pl.spell_traps.iter().enumerate().map(|(z, c)| (CardRef::spell_trap(p, z), c));
+            let mons = pl.monsters.iter().enumerate().map(|(z, c)| (CardRef::monster(p, z), c));
+            for (at, c) in sts.chain(mons) {
+                if c.as_ref().is_some_and(|c| c.tie.link && c.equipped_to == Some(r)) {
+                    out.push(at);
+                }
+            }
+        }
+        out
+    }
+
     pub fn equips_of(&self, r: CardRef) -> Vec<(CardId, CardRef)> {
         let mut out = Vec::new();
         for p in 0..2 {
             for (z, st) in self.players[p].spell_traps.iter().enumerate() {
                 if let Some(st) = st
                     && st.equipped_to == Some(r)
+                    && !st.tie.link
                 {
                     out.push((st.card, CardRef::spell_trap(p, z)));
                 }
@@ -207,6 +225,31 @@ impl Duel {
             .sum()
     }
 
+    /// The cards from the top of their Deck the attack of the monster at
+    /// `r` sends to the GY (Gravekeeper's Servant).
+    pub fn attack_mill(&self, r: CardRef) -> i32 {
+        self.continuous()
+            .into_iter()
+            .filter_map(|(_, at, c)| match c {
+                Continuous::AttackMill { who, n } if players_for(who, at.player).contains(&r.player) => Some(n),
+                _ => None,
+            })
+            .sum()
+    }
+
+    /// How many attacks the monster at `r` may declare each Battle Phase
+    /// (`attacks(this, 2)`: Hayabusa Knight).
+    pub(super) fn attacks_allowed(&self, r: CardRef) -> i32 {
+        self.continuous()
+            .into_iter()
+            .filter_map(|(_, at, c)| match c {
+                Continuous::Attacks { n } if at == r => Some(n),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(1)
+    }
+
     /// `p`'s monsters can't attack (`cannot_attack`).
     pub(super) fn attacks_barred(&self, p: PlayerId) -> bool {
         self.continuous().into_iter().any(|(owner, _, c)| matches!(c, Continuous::CannotAttack { who } if players_for(who, owner).contains(&p)))
@@ -215,9 +258,12 @@ impl Duel {
     /// The position the monster at `r` is locked in (`lock_position`):
     /// Defense: true.
     pub fn locked(&self, r: CardRef) -> Option<bool> {
-        self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up())?;
+        let m = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up())?;
+        let attack = m.position.is_attack();
         let races = self.races_of(r);
-        self.continuous().into_iter().find_map(|(_, _, c)| match c {
+        self.continuous().into_iter().find_map(|(_, at, c)| match c {
+            // Where it is (Spellbinding Circle).
+            Continuous::EquippedLockPosition if self.field_card(at).is_some_and(|f| f.equipped_to == Some(r)) => Some(!attack),
             Continuous::LockPosition { race, defense } if races.iter().any(|x| x.eq_ignore_ascii_case(&race)) => Some(defense),
             _ => None,
         })

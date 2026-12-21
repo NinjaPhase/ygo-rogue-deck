@@ -619,6 +619,7 @@ impl Fx {
                     PHASE_BANNER,
                     Some(Sfx::Phase),
                 ),
+                Event::PhaseSkipped { phase, .. } => Cue::new(CueKind::Banner(format!("{} Phase skipped", phase.label())), PHASE_BANNER, None),
                 Event::Draw { player, card } => {
                     // Drawn cards go to the end of the hand, so this one is
                     // the copy before any drawn later in the same batch.

@@ -35,6 +35,9 @@ impl Duel {
         let turn = self.turn;
         let field = self.card(id).is_some_and(|c| c.subtypes.contains(&Subtype::Field));
         let spell_trap = self.card(id).is_some_and(|c| c.kind != CardKind::Monster);
+        // An effect of a face-up Spell/Trap, not its activation (Type
+        // Zero Magic Crusher's discard).
+        let card_activation = spell_trap && trigger != Trigger::Ignition;
         // The targets as they are before the card leaves the hand: a card
         // later in the same hand moves up one place.
         let targets: Vec<(CardRef, CardId)> = targets
@@ -49,7 +52,7 @@ impl Duel {
             Location::Hand if field => {
                 self.players[me].hand.remove(source.idx);
                 if self.players[me].field_zone.is_some() {
-                    self.send_spell_trap_to_grave(CardRef::field_zone(me), ev);
+                    self.send_to_grave(CardRef::field_zone(me), ev);
                 }
                 self.players[me].field_zone = Some(FieldCard::new(id, Position::FaceUpAttack, turn));
                 ev.push(Event::FieldActivated { player: me, card: id });
@@ -64,7 +67,7 @@ impl Duel {
                 self.players[me].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, turn));
                 CardRef::spell_trap(me, zone)
             }
-            Location::SpellTrap | Location::FieldZone => {
+            Location::SpellTrap | Location::FieldZone if card_activation => {
                 if let Some(f) = self.field_card_mut(source) {
                     f.position = Position::FaceUpAttack;
                 }
@@ -98,7 +101,7 @@ impl Duel {
             trigger_card,
             trigger_id: trigger_card.and_then(|r| self.card_at(r)),
             negated: false,
-            card_activation: spell_trap,
+            card_activation,
             effect,
             left: Vec::new(),
         });
@@ -292,7 +295,7 @@ impl Duel {
         // A Fake Trap with nothing to be destroyed for goes now.
         for d in std::mem::take(&mut self.decoys) {
             if self.card_at(d.at) == Some(d.card) {
-                self.send_spell_trap_to_grave(d.at, ev);
+                self.send_to_grave(d.at, ev);
             }
         }
     }
@@ -312,14 +315,14 @@ impl Duel {
         let continuous = card.is_some_and(|c| c.subtypes.contains(&Subtype::Continuous));
         if eff.is_equip() {
             if self.field_card(link.source).is_some_and(|f| f.equipped_to.is_none()) {
-                self.send_spell_trap_to_grave(link.source, ev);
+                self.send_to_grave(link.source, ev);
             }
             return;
         }
         if eff.is_lasting() || continuous {
             return;
         }
-        self.send_spell_trap_to_grave(link.source, ev);
+        self.send_to_grave(link.source, ev);
     }
 
     /// `player` Normal Summons (or Sets) the monster in their hand at

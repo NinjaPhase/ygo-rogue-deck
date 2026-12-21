@@ -200,3 +200,41 @@ card snake_fang {
         ];
     }
 }
+
+// Cards tied to one monster: an Equip Spell that takes it, a Continuous
+// Trap linked to it.
+
+card snatch_steal {
+    effect {
+        label: "Equip only to a monster your opponent controls. Take control of the equipped monster.";
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1, select = true),
+            equip($target.1, 0, 0, control = true)
+        ];
+    }
+    effect {
+        label: "During each of your opponent's Standby Phases: They gain 1000 Life Points.";
+        condition: [ during(phase($opp, standby_phase)) ];
+        resolve: [ gain_lp($opp, 1000) ];
+    }
+}
+
+card spellbinding_circle {
+    effect {
+        label: "Activate this card by targeting 1 monster your opponent controls; it cannot attack or change its battle position. When that monster is destroyed, destroy this card.";
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1, select = true),
+            link($target.1)
+        ];
+        continuous: [ cannot_attack(linked), lock_position(linked) ];
+    }
+}
+
+// A Continuous Spell: attacks cost the top of the Deck.
+
+card gravekeepers_servant {
+    effect {
+        label: "Your opponent must send 1 card from the top of their Deck to the Graveyard to declare an attack.";
+        continuous: [ attack_cost($opp, deck = 1) ];
+    }
+}

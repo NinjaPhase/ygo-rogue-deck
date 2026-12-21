@@ -16,10 +16,11 @@ Vol.7, Starter Box: Theatrical Release and Premium Pack 1 and 2 (`core/scripts/s
 `starter_box` or `premium_pack` (and `seeds/premium_pack_exodia.json`).
 
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
-Bible) is being scripted in waves, in `core/scripts/series2/`: 60 of its
+Bible) is being scripted in waves, in `core/scripts/series2/`: 82 of its
 160 effect cards so far. `docs/cards/SERIES2_PORT.md` lists which, and
 what the rest need. Seeds: `seeds/series2_spells.json`,
-`seeds/series2_monsters.json`, `seeds/series2_duel.json`.
+`seeds/series2_monsters.json`, `seeds/series2_wave2.json`,
+`seeds/series2_duel.json`.
 
 How to script a new set, step by step (and how to add what the language
 lacks): `docs/cards/IMPLEMENTING_CARDS.md`.
@@ -306,8 +307,43 @@ Vol.7 (the last of Series 1):
 - A Continuous Trap is two effects: its activation (`resolve: [];`) and
   what it does while face-up (Robbin' Goblin).
 
+Series 2, wave 2:
+
+- `link(cards)`: a Continuous Trap or a monster tied to one monster, any
+  position, without equipping it (Spellbinding Circle, Invitation to a
+  Dark Sleep); `cannot_attack(linked)` and `lock_position(linked)` in
+  `continuous:` hold it (`equipped` and `linked` mean the same tie).
+  `equip` and `link` take `control = true` (Snatch Steal: the monster is
+  yours while the card is on it) and `destroy_when = leaves |
+  destroyed` (Call of the Haunted: `link(special_summon($target.1,
+  position = attack), destroy_when = leaves)`; Premature Burial). A
+  monster's destruction destroys the Spells/Traps linked to it.
+  `this.equipped` (`this.linked`) is the monster.
+- `from: field;`: an effect a face-up Spell/Trap uses in your Main Phase
+  (Type Zero Magic Crusher's discard, Magical Labyrinth's Tribute), not
+  its activation.
+- A `boost` step's numbers are each card's own: `boost(all(...), atk, 0,
+  until = end_of_turn)` doubles each (Limiter Removal); `original_atk`,
+  `original_def` (Karate Man). `destroy_at(cards, end_of_turn)`.
+- Filters see the slots (`name == $target.1.name`), and a card an action
+  just took from the field keeps its name and tests in `$out` for the
+  rest of the step. `destroy(cards, out, banish = true)`; `destroy` takes
+  hand and Deck cards too (Chain Destruction). `$target.1.controller`
+  is a player (`$target.1.controller.hand`). The `flip` (a FLIP monster)
+  and `owned` (owned by the user) tests.
+- `summoned($user | $opp, kinds)`: either player's summon.
+  `during(phase($user | $opp, standby_phase))` with `turn_player()`
+  (Burning Land).
+- In `continuous:`, `attacks(this, 2)` (Hayabusa Knight) and
+  `attack_cost($opp, deck = 1)` (Gravekeeper's Servant).
+- `flip(cards, flip_effects = false)` (Ceasefire), `set_card(cards)`
+  (Dust Tornado Sets from the hand), `skip_next(players, draw_phase |
+  standby_phase | battle_phase)` (Time Seal, Solomon's Lawbook),
+  `count(cards)` (how many, wherever they went) and `to_deck(cards,
+  out)` (Monster Recovery).
+
 What the language means and why: `.claude/ideas/ygoscript/DECISIONS.md`
-(D1–D120) and `COMPILE.md` there (the bytecode).
+(D1–D150) and `COMPILE.md` there (the bytecode).
 
 ## Functions so far
 
@@ -355,7 +391,14 @@ position = set)`, `change_position(cards, position = set | other)`; in
 atk, def, per = n)`, `boost(equipped, atk, def, per = n)`,
 `attack_cost(this, n)`, `attack_cost(who, n)`, `piercing(this |
 equipped)`, `lock_position(race, position)`, `direct_attack(this)`,
-`win(condition)`.
+`win(condition)`. Wave 2: `link(cards[, destroy_when = ...])`,
+`equip(..., control = true, destroy_when = leaves | destroyed)`,
+`destroy(cards[, out], banish = true)`, `destroy_at(cards,
+end_of_turn)`, `flip(cards, flip_effects = false)`, `set_card(cards)`,
+`skip_next(players, phase)`, `turn_player()`, `count(cards)`,
+`to_deck(cards[, out])`, `cards.controller`, `this.equipped`; in
+`continuous:` `cannot_attack(linked)`, `lock_position(equipped |
+linked)`, `attacks(this, n)`, `attack_cost(who, deck = n)`.
 
 Each action is the engine's own code (`vm_action` in
 `core/src/engine/script.rs`).
@@ -383,9 +426,9 @@ Each action is the engine's own code (`vm_action` in
   by other means; a `select` in that link counts every card it could
   pick.
 - `during(...)` knows the Standby Phase, the End Phase and damage
-  calculation only.
+  calculation only. `skip_next` skips the Draw, Standby or Battle Phase.
 - `continuous:` knows `cannot_attack`, `boost`, `attack_cost`,
-  `piercing`, `lock_position`, `direct_attack` and `win`; a `boost`
+  `piercing`, `lock_position`, `direct_attack`, `attacks` and `win`; a `boost`
   filter can't read ATK or DEF, and `lock_position` takes one Type.
 - `ask(...)` asks the effect's player; no effect yet asks the opponent
   (Imperial Order, Delinquent Duo).

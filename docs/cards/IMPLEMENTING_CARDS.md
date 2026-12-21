@@ -396,6 +396,55 @@ card the_fiend_megacyber {
     }
 }
 
+// A Continuous Trap tied to a monster: it goes when the card goes, and
+// the card goes when it is destroyed (Series 2)
+card call_of_the_haunted {
+    effect {
+        label: "...";
+        resolve: [
+            target(monster & summonable, 1, $user.graveyard, 1, select = true),
+            link(special_summon($target.1, position = attack), destroy_when = leaves)
+        ];
+    }
+}
+
+// An Equip Spell that takes the monster while it is on it (Series 2)
+card snatch_steal {
+    effect {
+        label: "...";
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1, select = true),
+            equip($target.1, 0, 0, control = true)
+        ];
+    }
+}
+
+// A face-up Spell/Trap's own effect, beside its activation (Series 2)
+card type_zero_magic_crusher {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "...";
+        from: field;
+        condition: [ count(spell, $user.hand) > 0 ];
+        cost: [ discard(select(spell, 1, $user.hand)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+// "Destroy, and if you do, banish it", then every copy of its name: read
+// the destroyed card through $out (Series 2)
+card nobleman_of_crossout {
+    effect {
+        label: "...";
+        resolve: [
+            target(face_down & monster, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            destroy($target.1, 1, banish = true),
+            count(flip, $out.1) > 0,
+            banish(all(name == $out.1.name, $user.deck | $opp.deck))
+        ];
+    }
+}
+
 // A summon condition, and a Fusion Monster
 card harpie_lady_sisters { summon_condition: special_only(by = elegant_egotist); }
 card flame_swordsman { materials: [flame_manipulator, masaki_the_legendary_swordsman]; }

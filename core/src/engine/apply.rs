@@ -58,20 +58,7 @@ impl Duel {
                 ev.push(Event::PositionChanged { player: tp, zone, position: m.position });
             }
             Action::SetSpellTrap { hand_idx } => {
-                let turn = self.turn;
-                let card = self.players[tp].hand.remove(hand_idx);
-                if self.card(card).is_some_and(|c| c.subtypes.contains(&Subtype::Field)) {
-                    if self.players[tp].field_zone.is_some() {
-                        self.send_spell_trap_to_grave(CardRef::field_zone(tp), ev);
-                    }
-                    self.players[tp].field_zone = Some(FieldCard::new(card, Position::FaceDownDefense, turn));
-                    ev.push(Event::SetSpellTrap { player: tp, zone: 0, card, field: true });
-                } else {
-                    let p = &mut self.players[tp];
-                    let zone = p.free_spell_trap_zone().expect("legal");
-                    p.spell_traps[zone] = Some(FieldCard::new(card, Position::FaceDownDefense, turn));
-                    ev.push(Event::SetSpellTrap { player: tp, zone, card, field: false });
-                }
+                self.set_spell_trap(tp, hand_idx, ev);
             }
             Action::Activate { source: _, targets } if self.choosing.is_some() => {
                 let c = self.choosing.take().expect("checked");

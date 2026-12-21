@@ -97,3 +97,94 @@ card the_fiend_megacyber {
         cost: [];
     }
 }
+
+card bombardment_beetle {
+    effect {
+        label: "FLIP: Pick up and see 1 face-down Defense Position Monster Card on your opponent's side of the field. If it is an Effect Monster, destroy it (its Flip Effect is not activated), and if the card is not, return it to its original position.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(face_down & defense_position, 1, $opp.monster_zone, 1, select = true),
+            reveal($target.1),
+            destroy(all(effect, $target.1))
+        ];
+    }
+}
+
+// Monsters with an effect of their own.
+
+card hayabusa_knight {
+    effect {
+        label: "This card can make a second attack during each Battle Phase.";
+        continuous: [ attacks(this, 2) ];
+    }
+}
+
+card invitation_to_a_dark_sleep {
+    effect {
+        label: "When this monster is summoned (excluding Special Summon), select 1 of your opponent's monsters.";
+        condition: [ when(summoned(this, NORMAL | FLIP)) ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1, select = true),
+            link($target.1)
+        ];
+    }
+    effect {
+        label: "As long as this card remains face-up on the field, the selected monster cannot attack.";
+        continuous: [ cannot_attack(linked) ];
+    }
+}
+
+// Spells for Machines and Field Spells.
+
+card limiter_removal {
+    effect {
+        label: "Double the ATK of all Machine monsters you currently control, until the end of this turn. During the End Phase of this turn, destroy those monsters.";
+        condition: [ count(face_up & race == MACHINE, $user.monster_zone) > 0 ];
+        resolve: [
+            boost(all(face_up & race == MACHINE, $user.monster_zone), atk, 0, until = end_of_turn),
+            destroy_at(all(face_up & race == MACHINE, $user.monster_zone), end_of_turn)
+        ];
+    }
+}
+
+card burning_land {
+    effect {
+        label: "When this card is activated: If there are any Field Spell Cards on the field, destroy them.";
+        resolve: [ destroy(all(card, $user.field_zone | $opp.field_zone)) ];
+    }
+    effect {
+        label: "During each player's Standby Phase: The turn player takes 500 damage.";
+        condition: [ during(phase($user | $opp, standby_phase)) ];
+        resolve: [ damage(turn_player(), 500) ];
+    }
+}
+
+card monster_recovery {
+    effect {
+        label: "Target 1 monster you control that is owned by you; if that monster is still on the field, shuffle it and your entire hand into the Deck, also, after that, draw cards equal to the number of cards you shuffled from your hand into the Deck by this effect. (You cannot activate this card if you have a card in your hand that is owned by your opponent.)";
+        condition: [ count(monster & owned, $user.monster_zone) > 0 ];
+        resolve: [
+            target(monster & owned, 1, $user.monster_zone, 1, select = true),
+            count(monster, $target.1) > 0,
+            to_deck($target.1),
+            to_deck(all(card, $user.hand), 1),
+            draw($user, count($out.1))
+        ];
+    }
+}
+
+// A Continuous Trap fed by Spells.
+
+card type_zero_magic_crusher {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Discard 1 Spell Card from your hand to inflict 500 points of damage to your opponent's Life Points.";
+        from: field;
+        condition: [ count(spell, $user.hand) > 0 ];
+        cost: [ discard(select(spell, 1, $user.hand)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}

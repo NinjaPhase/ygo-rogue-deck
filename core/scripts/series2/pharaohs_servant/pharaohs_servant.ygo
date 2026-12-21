@@ -276,3 +276,38 @@ card messenger_of_peace {
         ];
     }
 }
+
+// The Labyrinth: an Equip Spell for "Labyrinth Wall" that brings out the
+// monster only it can summon.
+
+card magical_labyrinth {
+    effect {
+        label: "Equip only to \"Labyrinth Wall\".";
+        resolve: [
+            target(face_up & name == labyrinth_wall, 1, $user.monster_zone, 1),
+            equip($target.1, 0, 0)
+        ];
+    }
+    effect {
+        label: "You can Tribute the equipped monster; Special Summon \"Wall Shadow\" from your Deck.";
+        from: field;
+        condition: [ count(name == wall_shadow & summonable, $user.deck) > 0 ];
+        cost: [ tribute(this.equipped) ];
+        resolve: [ special_summon(name == wall_shadow, 1, $user.deck) ];
+    }
+}
+
+card wall_shadow { summon_condition: special_only(by = magical_labyrinth); }
+
+// Twice its strength for a turn, then gone.
+
+card karate_man {
+    effect {
+        label: "You can double the original ATK of this card once per turn. If you used this effect, destroy this card during the End Phase.";
+        limit: once_per_turn;
+        resolve: [
+            boost(this, original_atk, 0, until = end_of_turn),
+            destroy_at(this, end_of_turn)
+        ];
+    }
+}

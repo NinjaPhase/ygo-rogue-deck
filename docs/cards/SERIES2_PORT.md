@@ -18,8 +18,9 @@ printed numbers (`MR-01`), which `tools/cards/import_ocg.py` reads from
 Yugipedia's lists.
 
 Tests: `core/tests/it/ygoscript_series2.rs`. Seeds: `seeds/series2_spells.json`
-(Equips and Spells), `seeds/series2_monsters.json` (monsters and Traps)
-and `seeds/series2_duel.json` (a duel on the cards that are in).
+(Equips and Spells), `seeds/series2_monsters.json` (monsters and Traps),
+`seeds/series2_wave2.json` (wave 2's cards) and `seeds/series2_duel.json`
+(a duel on the cards that are in).
 
 ## Scripted (wave 1)
 
@@ -43,34 +44,46 @@ and `seeds/series2_duel.json` (a duel on the cards that are in).
   4-Starred Ladybug of Doom, Mad Sword Beast, The Fiend Megacyber, Insect
   Barrier.
 
+## Scripted (wave 2)
+
+Cards tied to one monster (`link`, `equip(..., control = true,
+destroy_when = ...)`), skipped phases, every copy of a name destroyed or
+banished, and effects a face-up Spell/Trap uses (`from: field;`).
+
+- **Magic Ruler (+3, 20 of 35):** Snatch Steal, Spellbinding Circle,
+  Gravekeeper's Servant.
+- **Pharaoh's Servant (+3, 32 of 45):** Magical Labyrinth and Wall Shadow,
+  Karate Man.
+- **Curse of Anubis (+9, 13 of 42):** Call of the Haunted, Premature
+  Burial, Time Seal, Solomon's Lawbook, Chain Destruction, Nobleman of
+  Crossout, Nobleman of Extermination, Dust Tornado, Ceasefire.
+- **Thousand Eyes Bible (+7, 17 of 38):** Bombardment Beetle, Hayabusa
+  Knight, Invitation to a Dark Sleep, Limiter Removal, Burning Land,
+  Monster Recovery, Type Zero Magic Crusher.
+
 ## Still to do, by what they need
 
 - **Toons:** Toon World, Manga Ryu-Ran, Toon Mermaid, Toon Summoned Skull,
   Blue-Eyes Toon Dragon.
 - **Lasting rules on the duel:** Jinzo (Traps can't be activated),
-  Imperial Order, Spellbinding Circle, Time Seal, Solemn Wishes, Kotodama,
-  Gravekeeper's Servant, Infinite Dismissal, World Suppression, The
-  Regulation of Tribe, Insect Imitation, Wall Shadow and Magical Labyrinth.
-- **Control and attacks:** Snatch Steal, Relinquished, Thousand-Eyes
-  Restrict, Hayabusa Knight (two attacks), Limiter Removal, Megamorph,
-  Ceasefire, Spear Cretin, Shift, Major Riot, Light of Intervention,
-  Gearfried the Iron Knight, Goblin Attack Force, Karate Man, Dark Zebra,
-  Vampire Baby, Penguin Knight, Electric Snake, Minar, Griggle, Ameba,
-  Invader of the Throne, Michizure, Bombardment Beetle, Drill Bug,
-  Deepsea Warrior, Sword Hunter, The Legendary Fisherman, Shadow of Eyes,
-  Type Zero Magic Crusher, Hiro's Shadow Scout, Tailor of the Fickle.
+  Imperial Order, Solemn Wishes, Kotodama, Infinite Dismissal, World
+  Suppression, The Regulation of Tribe, Insect Imitation.
+- **Control and attacks:** Relinquished, Thousand-Eyes Restrict,
+  Megamorph, Spear Cretin, Shift, Major Riot, Light of Intervention,
+  Gearfried the Iron Knight, Goblin Attack Force, Dark Zebra, Vampire
+  Baby, Penguin Knight, Electric Snake, Minar, Griggle, Ameba, Invader of
+  the Throne, Michizure, Drill Bug, Deepsea Warrior, Sword Hunter, The
+  Legendary Fisherman, Shadow of Eyes, Hiro's Shadow Scout, Tailor of the
+  Fickle.
 - **The opponent chooses, or a card is declared:** Delinquent Duo, Painful
   Choice, The Shallow Grave, Forced Requisition, Prohibition, DNA Surgery,
   Earthshaker, Mystic Probe, Respect Play, Ceremonial Bell, The Eye of
-  Truth, Inspection, Nobleman of Crossout, Nobleman of Extermination,
-  Weather Report, Skull Invitation, Gamble, Dimensionhole, Morphing Jar #2,
+  Truth, Inspection, Weather Report, Skull Invitation, Gamble, Dimensionhole, Morphing Jar #2,
   Jigen Bakudan, Cyber Jar.
 - **Negation and replacement:** Magic Drain, Fairy's Hand Mirror, Metal
-  Detector, Chain Destruction, Chain Energy, Mirror Wall, Armored Glass,
+  Detector, Chain Energy, Mirror Wall, Armored Glass,
   Banisher of the Light, Kiseitai, Parasite Paracide, Magical Hats,
-  Lightforce Sword, Gust, Driving Snow, Cold Wave, Burning Land, Ground
-  Collapse, Invitation to a Dark Sleep, Curse of Fiend, 7 Completed,
-  Solomon's Lawbook.
+  Lightforce Sword, Gust, Driving Snow, Cold Wave, Ground Collapse, Curse
+  of Fiend, 7 Completed.
 - **Damage, draws and Graveyard revival:** Numinous Healer, Attack and
-  Receive, Appropriate, Call of the Haunted, Premature Burial, Monster
-  Recovery, Dust Tornado, Graverobber.
+  Receive, Appropriate, Graverobber.

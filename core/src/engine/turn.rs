@@ -15,6 +15,7 @@ impl Duel {
             p.normal_summoned_this_turn = false;
             for m in p.monsters.iter_mut().flatten() {
                 m.attacked_this_turn = false;
+                m.attacks_this_turn = 0;
                 m.position_changed_this_turn = false;
             }
         }
@@ -24,8 +25,16 @@ impl Duel {
 
     /// The turn player enters `phase`.
     pub(super) fn enter_phase(&mut self, phase: Phase, ev: &mut Vec<Event>) {
-        self.phase = phase;
         let tp = self.turn_player;
+        // Skipped (Time Seal, Solomon's Lawbook): on to the next.
+        if let Some(i) = self.skips.iter().position(|&s| s == (tp, phase))
+            && let Some(next) = phase.next()
+        {
+            self.skips.remove(i);
+            ev.push(Event::PhaseSkipped { player: tp, phase });
+            return self.enter_phase(next, ev);
+        }
+        self.phase = phase;
         ev.push(Event::PhaseChanged { player: tp, phase });
         match phase {
             // The first player skips their first draw.
@@ -103,12 +112,8 @@ impl Duel {
         for p in 0..2 {
             for z in 0..MONSTER_ZONES {
                 let r = CardRef::monster(p, z);
-                let Some(owner) = self.field_card(r).filter(|m| m.control_until.is_some_and(|t| t <= turn)).map(|_| self.owner_of(r)) else {
-                    continue;
-                };
-                // No zone to go back to: to its owner's GY.
-                if self.move_control(r, owner, None, ev).is_none() && self.card_at(r).is_some() {
-                    self.destroy(r, false, ev);
+                if self.field_card(r).is_some_and(|m| m.control_until.is_some_and(|t| t <= turn)) {
+                    self.return_control(r, ev);
                 }
             }
         }

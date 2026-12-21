@@ -11,6 +11,8 @@ pub enum Event {
     DuelStart { first_player: PlayerId },
     TurnStart { turn: u32, player: PlayerId },
     PhaseChanged { player: PlayerId, phase: Phase },
+    /// The turn player skips this phase (Time Seal).
+    PhaseSkipped { player: PlayerId, phase: Phase },
     Draw { player: PlayerId, card: CardId },
     Summon { player: PlayerId, card: CardId, zone: usize, set: bool },
     FlipSummon { player: PlayerId, card: CardId, zone: usize },

@@ -148,6 +148,27 @@ pub struct FieldCard {
     /// def, until = end_of_turn)`: Rush Recklessly).
     #[serde(default)]
     pub turn_boost: Option<(i32, i32, u32)>,
+    /// A card attached to a monster (`equipped_to`): what it is to it.
+    #[serde(default)]
+    pub tie: Tie,
+    /// The attacks it declared this turn (Hayabusa Knight has two).
+    #[serde(default)]
+    pub attacks_this_turn: u8,
+}
+
+/// What a card attached to a monster (`equipped_to`) is to it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tie {
+    /// Attached without being an Equip Card (`link`: Spellbinding Circle,
+    /// Call of the Haunted). Destroyed when that monster is destroyed.
+    pub link: bool,
+    /// Its controller controls the monster while attached (Snatch Steal).
+    pub control: bool,
+    /// The monster is destroyed when this card leaves the field (Call of
+    /// the Haunted) ...
+    pub bound_leaves: bool,
+    /// ... or when this card is destroyed (Premature Burial).
+    pub bound_destroyed: bool,
 }
 
 /// A monster to be destroyed in the `left`-th End Phase of `whose` turns
@@ -188,6 +209,8 @@ impl FieldCard {
             standbys: 0,
             marked: false,
             turn_boost: None,
+            tie: Tie::default(),
+            attacks_this_turn: 0,
         }
     }
 }

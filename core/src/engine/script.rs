@@ -150,27 +150,41 @@ impl Duel {
         }
     }
 
+    /// The card at `r`, or the one this step just took from there (a
+    /// destroyed target's name: Nobleman of Crossout).
+    fn card_seen(&self, r: CardRef) -> Option<CardId> {
+        self.card_at(r).or_else(|| is_field(r.loc).then(|| self.left_atk.iter().rev().find(|l| l.at == r).map(|l| l.card)).flatten())
+    }
+
     fn vm_prop(&self, r: CardRef, prop: u16) -> Value {
-        let data = self.card_at(r).and_then(|id| self.card(id));
+        let data = self.card_seen(r).and_then(|id| self.card(id));
         let on_field = r.loc == Location::Monster && self.field_card(r).is_some();
         let index = |list: &[&str], names: Vec<String>| {
             Value::Set(names.iter().filter_map(|n| list.iter().position(|x| x.eq_ignore_ascii_case(n))).map(|i| i as i32).collect())
         };
         match prop {
-            0 => Value::Int(if on_field { self.atk(r) } else { data.map_or(0, |c| c.atk) }),
+            // A monster this step took off the field: the ATK it had there.
+            0 => Value::Int(match self.left_atk.iter().rev().find(|l| l.at == r && self.card_at(r).is_none()) {
+                _ if on_field => self.atk(r),
+                Some(l) => l.atk,
+                None => data.map_or(0, |c| c.atk),
+            }),
             1 => Value::Int(if on_field { self.def(r) } else { data.map_or(0, |c| c.def) }),
             2 => Value::Int(self.level_of(r) as i32),
             3 => index(&RACES, self.races_of(r)),
             4 => index(&ALL_ATTRIBUTES, self.attributes_of(r)),
-            5 => Value::Int(self.card_at(r).unwrap_or(0) as i32),
+            5 => Value::Int(self.card_seen(r).unwrap_or(0) as i32),
             // Equip Cards equipped to it (Maha Vailo).
             6 => Value::Int(if on_field { self.equips_of(r).len() as i32 } else { 0 }),
+            // As printed (Karate Man doubles it).
+            7 => Value::Int(data.map_or(0, |c| c.atk)),
+            8 => Value::Int(data.map_or(0, |c| c.def)),
             _ => Value::Int(0),
         }
     }
 
     fn vm_is(&self, r: CardRef, test: u16, env: &Env) -> bool {
-        let data = self.card_at(r).and_then(|id| self.card(id));
+        let data = self.card_seen(r).and_then(|id| self.card(id));
         let face_up = match self.field_card(r) {
             Some(f) => f.position.is_face_up(),
             None => matches!(r.loc, Location::Grave | Location::Banished),
@@ -190,13 +204,15 @@ impl Duel {
             7 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.position.is_attack()),
             // A card, or one this step took off the field (`count(card,
             // $out.1)` after a `destroy`: Dragon Piper's "if you destroy any").
-            8 => data.is_some() || is_field(r.loc) && self.field_card(r).is_none() && self.left_atk.iter().any(|l| l.at == r),
+            8 => data.is_some(),
             // The current attack's target, and its attacker.
             9 => matches!(self.attack, Some((a, AttackTarget::Monster(z))) if r == CardRef::monster(opponent(a.player), z)),
             10 => self.attack.is_some_and(|(a, _)| a == r),
             11 => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Ritual)),
             12 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Effect)),
             13 => env.this == Some(r),
+            14 => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Flip)),
+            15 => data.is_some() && self.owner_of(r) == env.me,
             _ => false,
         }
     }
@@ -206,13 +222,9 @@ impl Duel {
     pub(super) fn script_count(&self, me: PlayerId, this: CardRef, addr: u16) -> i32 {
         let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return 0 };
         let env = Env { me, this: Some(this), event: None, it: None };
-        let mut st = VmState { pc: addr as usize, ..Default::default() };
-        loop {
-            match self.vm_step(&s.bytes, &mut st, &env) {
-                Ok(Step::Next) => {}
-                Ok(Step::Ret(Some(Value::Int(n)))) => return n as i32,
-                _ => return 0,
-            }
+        match self.vm_eval(&s.bytes, addr as usize, &env) {
+            Ok(Some(Value::Int(n))) => n,
+            _ => 0,
         }
     }
 
@@ -226,13 +238,33 @@ impl Duel {
 
     /// Run the predicate at `addr` on `it`.
     fn vm_pred(&self, code: &[u8], addr: usize, env: &Env) -> Result<bool, String> {
-        let mut st = VmState { pc: addr, ..Default::default() };
+        Ok(self.vm_eval(code, addr, env)?.is_some_and(|v| v.truthy()))
+    }
+
+    /// Run the code at `addr` (no actions) to its `ret`: what it returns.
+    fn vm_eval(&self, code: &[u8], addr: usize, env: &Env) -> Result<Option<Value>, String> {
+        self.vm_eval_in(code, addr, env, &VmState::default())
+    }
+
+    /// [`Self::vm_eval`] seeing the slots of `outer` (a filter's
+    /// `name == $target.1.name`: Chain Destruction).
+    fn vm_eval_in(&self, code: &[u8], addr: usize, env: &Env, outer: &VmState) -> Result<Option<Value>, String> {
+        let mut st = VmState { pc: addr, stack: Vec::new(), targets: outer.targets.clone(), outs: outer.outs.clone() };
         loop {
             match self.vm_step(code, &mut st, env)? {
                 Step::Next => {}
-                Step::Ret(v) => return Ok(v.is_some_and(|v| v.truthy())),
+                Step::Ret(v) => return Ok(v),
                 Step::Action(i) => return Err(format!("`{}` in a predicate", i.op.name())),
             }
+        }
+    }
+
+    /// The number the code at `addr` works out for the card `it` (a
+    /// per-card number: Limiter Removal's `atk`); 0 if it can't.
+    fn vm_int_on(&self, code: &[u8], addr: usize, env: &Env, it: CardRef, outer: &VmState) -> i32 {
+        match self.vm_eval_in(code, addr, &Env { it: Some(it), ..*env }, outer) {
+            Ok(Some(Value::Int(n))) => n,
+            _ => 0,
         }
     }
 
@@ -303,13 +335,26 @@ impl Duel {
                 };
                 let mut out = Vec::new();
                 for r in from {
-                    if self.vm_pred(code, arg(0) as usize, &Env { it: Some(r), ..*env })? {
+                    if self.vm_eval_in(code, arg(0) as usize, &Env { it: Some(r), ..*env }, st)?.is_some_and(|v| v.truthy()) {
                         out.push(r);
                     }
                 }
                 st.stack.push(Value::Cards(out));
             }
             Op::CardCode => st.stack.push(Value::Int(arg(0) as i32)),
+            Op::TurnPlayer => st.stack.push(Value::Players(vec![self.turn_player])),
+            Op::AttachedTo => {
+                let mut to: Vec<CardRef> = cards(pop(st)?)?.into_iter().filter_map(|r| self.field_card(r).and_then(|f| f.equipped_to)).collect();
+                to.dedup();
+                st.stack.push(Value::Cards(to));
+            }
+            // Who controls them (owns them, off the field).
+            Op::Controller => {
+                let mut ps: Vec<PlayerId> = cards(pop(st)?)?.into_iter().map(|r| r.player).collect();
+                ps.sort_unstable();
+                ps.dedup();
+                st.stack.push(Value::Players(ps));
+            }
             Op::Count => {
                 let n = cards(pop(st)?)?.len();
                 st.stack.push(Value::Int(n as i32));
@@ -496,6 +541,8 @@ impl Duel {
             | Op::SwapAtkDef
             | Op::ToDeckTop
             | Op::ToDeck
+            | Op::SetCard
+            | Op::SkipNext
             | Op::Mark
             | Op::Ask
             | Op::BoostTurn
@@ -686,16 +733,14 @@ impl Duel {
                 Vec::new()
             }
             Op::BoostTurn => {
-                for _ in 0..3 {
-                    take(st);
-                }
-                Vec::new()
-            }
-            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark => {
                 take(st);
                 Vec::new()
             }
-            Op::GiveControl | Op::ToDeckTop | Op::ToDeck => {
+            Op::NoBattleDamage | Op::SwapAtkDef | Op::Mark | Op::SkipNext => {
+                take(st);
+                Vec::new()
+            }
+            Op::GiveControl | Op::ToDeckTop | Op::ToDeck | Op::SetCard => {
                 take(st);
                 st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
@@ -1062,7 +1107,7 @@ impl Duel {
 
     /// Turn the face-down monster at `r` face-up in `position`; its FLIP
     /// effect starts.
-    fn vm_flip(&mut self, r: CardRef, position: Position, ev: &mut Vec<Event>) {
+    fn vm_flip(&mut self, r: CardRef, position: Position, effects: bool, ev: &mut Vec<Event>) {
         let Some(m) = self.field_card_mut(r).filter(|m| !m.position.is_face_up()) else { return };
         m.position = position;
         let card = m.card;
@@ -1070,7 +1115,9 @@ impl Duel {
         if position.is_attack() {
             ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position });
         }
-        self.spawn_trigger(r, card, Trigger::Flip, None);
+        if effects {
+            self.spawn_trigger(r, card, Trigger::Flip, None);
+        }
     }
 
     /// Carry out an action. `false`: it waits for the player's answer.
@@ -1150,7 +1197,13 @@ impl Duel {
                         self.destroy(d.at, false, ev);
                     }
                 }
-                let done = what.into_iter().filter(|&r| is_field(r.loc) && self.destroy(r, false, ev)).collect();
+                let banish = i.args[0].int() as u16 & crate::script::op::DESTROY_BANISH != 0;
+                // The field's, then the hand's and Deck's (Chain
+                // Destruction), each pile's last first so the others keep
+                // their places.
+                let (mut piles, field): (Vec<CardRef>, Vec<CardRef>) = what.into_iter().partition(|r| matches!(r.loc, Location::Hand | Location::Deck));
+                piles.sort_by_key(|r| std::cmp::Reverse(r.idx));
+                let done = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| self.destroy_as(r, false, banish, ev)).collect();
                 st.stack.push(Value::Cards(done));
             }
             Op::SendToGraveyard => {
@@ -1209,8 +1262,10 @@ impl Duel {
             }
             Op::Flip => {
                 let what = cards(pop());
+                // Ceasefire's: no FLIP effects.
+                let effects = i.args[0].int() as u16 & crate::script::op::FLIP_QUIET == 0;
                 for &r in &what {
-                    self.vm_flip(r, Position::FaceUpDefense, ev);
+                    self.vm_flip(r, Position::FaceUpDefense, effects, ev);
                 }
                 let done: Vec<CardRef> = what.into_iter().filter(|&r| self.field_card(r).is_some_and(|f| f.position.is_face_up())).collect();
                 st.stack.push(Value::Cards(done));
@@ -1404,7 +1459,7 @@ impl Duel {
                         // Face-down to Attack: flipped face-up (its FLIP
                         // effect starts); to Defense: nothing changes.
                         if !defense {
-                            self.vm_flip(r, Position::FaceUpAttack, ev);
+                            self.vm_flip(r, Position::FaceUpAttack, true, ev);
                             done.push(r);
                         }
                         continue;
@@ -1434,7 +1489,11 @@ impl Duel {
                 let atk = int(pop());
                 let to = cards(pop());
                 let Some(mut this) = ctx.this else { return true };
-                let target = to.first().copied().filter(|&t| t.loc == Location::Monster && self.field_card(t).is_some_and(|m| m.position.is_face_up()));
+                let flags = i.args[0].int() as u16;
+                use crate::script::op::{EQUIP_BOUND_DESTROYED, EQUIP_BOUND_LEAVES, EQUIP_CONTROL, EQUIP_LINK, EQUIP_ORIGINAL};
+                let link = flags & EQUIP_LINK != 0;
+                // An Equip Card needs a face-up monster; a link takes any.
+                let target = to.first().copied().filter(|&t| t.loc == Location::Monster && self.field_card(t).is_some_and(|m| link || m.position.is_face_up()));
                 // From the hand (a monster card, Cocoon of Evolution): to a
                 // Spell & Trap Zone first. If its monster is gone, face-down
                 // or no longer the player's, or there's no zone, the card
@@ -1459,17 +1518,26 @@ impl Duel {
                     ctx.this = Some(this);
                 }
                 let Some(target) = target else { return true };
-                let original = i.args[0].int() as u16 & crate::script::op::EQUIP_ORIGINAL != 0;
                 let Some(f) = self.field_card_mut(this) else { return true };
                 f.equipped_to = Some(target);
-                if original {
+                if flags & EQUIP_ORIGINAL != 0 {
                     f.script_original = Some([atk, def]);
                 } else {
                     f.script_equip = [atk, def];
                 }
+                f.tie = crate::state::Tie {
+                    link,
+                    control: flags & EQUIP_CONTROL != 0,
+                    bound_leaves: flags & EQUIP_BOUND_LEAVES != 0,
+                    bound_destroyed: flags & EQUIP_BOUND_DESTROYED != 0,
+                };
                 let card = f.card;
                 ctx.stays = true;
                 ev.push(Event::Equip { player: me, card, to: target });
+                // Snatch Steal: its monster is the player's while it is on it.
+                if flags & EQUIP_CONTROL != 0 && target.player != this.player {
+                    self.move_control(target, this.player, None, ev);
+                }
             }
             Op::GainLp | Op::Damage => {
                 let amount = int(pop());
@@ -1495,11 +1563,14 @@ impl Duel {
             Op::DestroyAt => {
                 let n = i.args[0].int() as u32;
                 let mask = i.args[1].int() as u16;
-                let whose = if mask == who::USER { me } else { opponent(me) };
-                let turn = self.turn;
+                // 0: this turn's End Phase (Karate Man, Limiter Removal).
+                let (left, whose, since) = match n {
+                    0 => (1, self.turn_player, self.turn - 1),
+                    _ => (n, if mask == who::USER { me } else { opponent(me) }, self.turn),
+                };
                 for r in cards(pop()) {
                     if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
-                        m.doom = Some(crate::state::Doom { left: n, of: n, whose, since: turn });
+                        m.doom = Some(crate::state::Doom { left, of: left, whose, since });
                     }
                 }
             }
@@ -1620,10 +1691,11 @@ impl Duel {
             }
             // Till the end of the turn (Rush Recklessly).
             Op::BoostTurn => {
-                let def = int(pop());
-                let atk = int(pop());
                 let turn = self.turn;
+                let env = Env { me, this: ctx.this, event: ctx.trigger_card, it: None };
                 for r in cards(pop()) {
+                    let atk = self.vm_int_on(code, i.args[0].int() as usize, &env, r, st);
+                    let def = self.vm_int_on(code, i.args[1].int() as usize, &env, r, st);
                     if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
                         let (a, d) = match m.turn_boost {
                             Some((a, d, t)) if t == turn => (a, d),
@@ -1685,6 +1757,28 @@ impl Duel {
                         m.swapped_turn = Some(turn);
                     }
                 }
+            }
+            // Skipped the next time it comes (Time Seal).
+            Op::SkipNext => {
+                use crate::script::op::phase;
+                let to = match i.args[0].int() as u16 {
+                    phase::DRAW => Phase::Draw,
+                    phase::STANDBY => Phase::Standby,
+                    _ => Phase::Battle,
+                };
+                if let Some(Value::Players(ps)) = pop() {
+                    for p in ps {
+                        self.skips.push((p, to));
+                    }
+                }
+            }
+            // Set from the user's hand (Dust Tornado), the last first so the
+            // others keep their places.
+            Op::SetCard => {
+                let mut what: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Hand && r.player == me).collect();
+                what.sort_by_key(|r| std::cmp::Reverse(r.idx));
+                let done = what.into_iter().filter(|r| self.set_spell_trap(me, r.idx, ev)).collect();
+                st.stack.push(Value::Cards(done));
             }
             // Into the owner's Deck, shuffled (The Forceful Sentry).
             Op::ToDeck => {

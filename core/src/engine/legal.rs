@@ -199,14 +199,14 @@ impl Duel {
         }
         let answers = matches!(
             eff.trigger,
-            Trigger::OpponentSummon | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated | Trigger::OpponentAttack
+            Trigger::MonsterSummoned | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated | Trigger::OpponentAttack
         );
         let Some(cause) = cause else { return (!answers).then_some(None) };
-        // A summon after it succeeded (Trap Hole): the opponent's, of the
-        // kinds it answers.
+        // A summon after it succeeded (Trap Hole): by those players, of
+        // the kinds it answers.
         let summoned = |r: CardRef| {
             let special = self.field_card(r).is_some_and(|m| m.special);
-            (r.player != p && !eff.special_summon.is_some_and(|s| s != special)).then_some(Some(r))
+            (players_for(eff.whose, p).contains(&r.player) && !eff.special_summon.is_some_and(|s| s != special)).then_some(Some(r))
         };
         match (cause, eff.trigger) {
             // A summon under way takes only what negates it, by whose it is.
@@ -216,8 +216,8 @@ impl Duel {
             (WindowCause::WouldSummon(_), _) => None,
             // A window takes Spell Speed 2, and what answers its cause.
             (_, Trigger::Quick) => Some(None),
-            (WindowCause::Summon(r), Trigger::OpponentSummon) => summoned(r),
-            (WindowCause::Chain, Trigger::OpponentSummon) => match self.chain_cause {
+            (WindowCause::Summon(r), Trigger::MonsterSummoned) => summoned(r),
+            (WindowCause::Chain, Trigger::MonsterSummoned) => match self.chain_cause {
                 Some(WindowCause::Summon(r)) => summoned(r),
                 _ => None,
             },
@@ -261,11 +261,14 @@ impl Duel {
             (
                 CardKind::Trap,
                 Location::SpellTrap,
-                Trigger::Quick | Trigger::OpponentSummon | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated | Trigger::OpponentAttack,
+                Trigger::Quick | Trigger::MonsterSummoned | Trigger::OpponentActivates | Trigger::WouldSummon | Trigger::CardActivated | Trigger::OpponentAttack,
             ) => {
                 face_down && set_before
             }
             (CardKind::Monster, Location::Monster, Trigger::Ignition) => own_main && !face_down && !e.from_hand,
+            // `from: field;`: a face-up Spell/Trap's effect (Type Zero
+            // Magic Crusher).
+            (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::Ignition) => own_main && !face_down,
             // `from: hand;` (Cocoon of Evolution).
             (CardKind::Monster, Location::Hand, Trigger::Ignition) => own_main && e.from_hand,
             // Its summon procedure (Larvae Moth), as a Normal Summon would be.

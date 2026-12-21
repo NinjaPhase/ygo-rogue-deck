@@ -256,7 +256,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 d.summon_kinds = kinds;
                 Trigger::Summoned
             }
-            Some([ev, w, kinds]) if ev == event::SUMMONED && w == who::OPP => {
+            Some([ev, w, kinds]) if ev == event::SUMMONED => {
+                d.whose = controller(w);
                 // Only some kinds of summon (Trap Hole: Normal and Flip).
                 d.special_summon = if kinds & summon::SPECIAL == 0 {
                     Some(false)
@@ -265,7 +266,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 } else {
                     None
                 };
-                Trigger::OpponentSummon
+                Trigger::MonsterSummoned
             }
             Some([ev, _, _]) if ev == event::FLIPPED => Trigger::Flip,
             Some([ev, _, _]) if ev == event::ATTACKED => Trigger::Attacked,
@@ -290,6 +291,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::SENT_TO_GRAVEYARD => Trigger::LeftFieldToGrave,
             Some([ev, w, _]) => return Err(format!("{}: the engine has no trigger for event {ev} by {w} yet", card.name)),
             None if e.procedure => Trigger::Procedure,
+            // A face-up Spell/Trap's effect there (`from: field;`).
+            None if e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster => Trigger::Ignition,
             // `during(phase(<whose>, standby_phase))` without `speed: quick`:
             // a trigger as that Standby Phase starts (Blast Juggler).
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::STANDBY_PHASE) => Trigger::Standby,
@@ -338,7 +341,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::ATTACK_COST => Continuous::AttackCost { lp: x },
                 continuous::PIERCING => Continuous::Piercing,
                 continuous::ATTACK_COST_ALL => Continuous::AttackCostAll { who: controller(w), lp: x },
+                continuous::ATTACK_MILL => Continuous::AttackMill { who: controller(w), n: x },
                 continuous::PIERCING_EQUIPPED => Continuous::EquippedPiercing,
+                continuous::LOCK_POSITION_EQUIPPED => Continuous::EquippedLockPosition,
+                continuous::ATTACKS => Continuous::Attacks { n: x },
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }

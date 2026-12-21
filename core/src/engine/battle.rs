@@ -21,13 +21,15 @@ impl Duel {
         self.turn > 1
             && self.phase == Phase::Battle
             && r.player == self.turn_player
-            && self.field_card(r).is_some_and(|m| m.position.is_attack() && !m.attacked_this_turn && m.no_attack_turn != Some(self.turn))
+            && self.field_card(r).is_some_and(|m| m.position.is_attack() && i32::from(m.attacks_this_turn) < self.attacks_allowed(r) && m.no_attack_turn != Some(self.turn))
             && self.can_attack(r.player)
             && self.battle_ended != Some(self.turn)
             && !self.attack_barred_by_equip(r)
             && !self.attack_banned(r)
             // The LP its attack costs (Dark Elf).
             && self.players[r.player].lp >= self.attack_cost(r)
+            // The cards it sends from the Deck (Gravekeeper's Servant).
+            && self.players[r.player].deck.len() as i32 >= self.attack_mill(r)
     }
 
     /// What the turn player's monster in zone `z` can attack.
@@ -53,12 +55,18 @@ impl Duel {
         let tp = self.turn_player;
         let r = CardRef::monster(tp, attacker);
         let cost = self.attack_cost(r);
+        let mill = self.attack_mill(r);
         let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
         m.attacked_this_turn = true;
+        m.attacks_this_turn = m.attacks_this_turn.saturating_add(1);
         let card = m.card;
         // Its cost, paid as it declares the attack (Dark Elf).
         if cost > 0 {
             self.change_lp(tp, -cost, false, ev);
+        }
+        for _ in 0..mill {
+            let Some(top) = self.players[tp].deck.len().checked_sub(1) else { break };
+            self.send_to_grave(CardRef::new(tp, Location::Deck, top), ev);
         }
         ev.push(Event::Attack { player: tp, attacker, target });
         let defender = match target {

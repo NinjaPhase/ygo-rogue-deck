@@ -100,6 +100,9 @@ pub struct Duel {
     /// Wizard's damage), and `count(card, $out.1)` of the cards a
     /// `destroy` took ("if you do").
     pub(super) left_atk: Vec<Left>,
+    /// Phases a player skips the next time they come (`skip_next`: Time
+    /// Seal's Draw Phase, Solomon's Lawbook's Standby Phase).
+    pub(super) skips: Vec<(PlayerId, Phase)>,
     /// Marked monsters (`mark`) that left the field, still marked till
     /// they are placed on it again: The Immortal of Thunder's trigger in
     /// the GY (it may wait past this step).
@@ -180,6 +183,7 @@ impl Duel {
             calling_coin: None,
             asking: None,
             left_atk: Vec::new(),
+            skips: Vec::new(),
             no_battle_damage: [false; 2],
             marked_left: Vec::new(),
             battle_ended: None,

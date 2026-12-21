@@ -221,7 +221,7 @@ ops! {
     /// made with the targets, on activation.
     Select = 0x51, "select", [Smart];
     /// Cards → the cards destroyed.
-    Destroy = 0x52, "destroy", [];
+    Destroy = 0x52, "destroy", [Smart];
     /// Card, ATK, DEF: equip this card to it (from the hand, a monster
     /// card goes to a Spell & Trap Zone first). Flags: `EQUIP_ORIGINAL`.
     Equip = 0x53, "equip", [Smart];
@@ -235,7 +235,7 @@ ops! {
     /// position (`position::*`: the player's choice, Attack or Defense).
     SpecialSummon = 0x57, "special_summon", [Smart];
     /// Cards → the face-down ones turned face-up (FLIP effects activate).
-    Flip = 0x58, "flip", [];
+    Flip = 0x58, "flip", [Smart];
     /// Cards: shown to both players (a Set card a De-Spell targets).
     Reveal = 0x59, "reveal", [];
     /// Players, count: they draw.
@@ -339,10 +339,24 @@ ops! {
     /// Cards, ATK, DEF: face-up monsters gain that much till the end of
     /// the turn (`boost(cards, atk, def, until = end_of_turn)`: Rush
     /// Recklessly).
-    BoostTurn = 0x7B, "boost_turn", [];
+    BoostTurn = 0x7B, "boost_turn", [Addr, Addr];
     /// Cards → cards: into their owners' Decks, which are shuffled (The
     /// Forceful Sentry).
     ToDeck = 0x7C, "to_deck", [];
+    /// Cards → the players who control them (or own them, off the field):
+    /// `$target.1.controller.hand` (Chain Destruction).
+    Controller = 0x4D, "controller", [];
+    /// → the turn player (Burning Land's damage).
+    TurnPlayer = 0x4E, "turn_player", [];
+    /// Cards → the monsters they are equipped or linked to:
+    /// `this.equipped` (Magical Labyrinth).
+    AttachedTo = 0x4F, "attached_to", [];
+    /// Cards in the hand → Set: Spells/Traps from the user's hand, face-down
+    /// in their zones (Dust Tornado).
+    SetCard = 0x7D, "set_card", [];
+    /// Players → nothing: they skip that phase the next time it comes
+    /// (`op::phase`: Time Seal).
+    SkipNext = 0x7E, "skip_next", [Smart];
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -350,12 +364,33 @@ ops! {
 /// Set one counts its ATK (Catapult Turtle).
 pub const SUM_FACE_UP: u16 = 0x100;
 
+/// `destroy(..., banish = true)`: banished instead of going to the GY
+/// (Nobleman of Crossout).
+pub const DESTROY_BANISH: u16 = 1;
+
+/// `flip(..., flip_effects = false)`: FLIP effects don't start
+/// (Ceasefire).
+pub const FLIP_QUIET: u16 = 1;
+
 /// `pay_lp(<player>, half)`: half their LP (rounded down).
 pub const PAY_LP_HALF: u16 = 1;
 
 /// `equip`'s flags: `original = true`, the numbers become the monster's
 /// original ATK/DEF instead of adding to them (Cocoon of Evolution).
 pub const EQUIP_ORIGINAL: u16 = 1;
+/// `link(card)`: attached to the monster without being an Equip Card
+/// (Spellbinding Circle, Call of the Haunted); `atk`/`def` are 0, and the
+/// monster may be face-down.
+pub const EQUIP_LINK: u16 = 2;
+/// `equip(..., control = true)`: its player controls the monster while
+/// this card is attached (Snatch Steal).
+pub const EQUIP_CONTROL: u16 = 4;
+/// `destroy_when = leaves`: the monster is destroyed when this card leaves
+/// the field (Call of the Haunted).
+pub const EQUIP_BOUND_LEAVES: u16 = 8;
+/// `destroy_when = destroyed`: ... when this card is destroyed (Premature
+/// Burial).
+pub const EQUIP_BOUND_DESTROYED: u16 = 16;
 
 /// `special_summon`'s `position =`.
 pub mod position {
@@ -400,6 +435,14 @@ pub mod continuous {
     /// `attack_cost(<who>, <lp>)`: those players pay that much to declare
     /// an attack with any monster (Toll).
     pub const ATTACK_COST_ALL: u16 = 10;
+    /// `attack_cost(<whose>, deck = n)`: Gravekeeper's Servant.
+    pub const ATTACK_MILL: u16 = 13;
+    /// `lock_position(equipped)`: the attached monster can't change its
+    /// battle position (Spellbinding Circle).
+    pub const LOCK_POSITION_EQUIPPED: u16 = 11;
+    /// `attacks(this, n)`: it can attack `n` times each Battle Phase
+    /// (Hayabusa Knight).
+    pub const ATTACKS: u16 = 12;
     /// `attack_cost(this, <lp>)`: this monster's controller pays that much
     /// LP to declare its attack, and can't without it (Dark Elf).
     pub const ATTACK_COST: u16 = 7;
@@ -413,6 +456,14 @@ pub mod step {
     pub const END_PHASE: u16 = 3;
     pub const NAMES: [(&str, u16); 3] =
         [("standby_phase", STANDBY_PHASE), ("damage_calculation", DAMAGE_CALCULATION), ("end_phase", END_PHASE)];
+}
+
+/// `skip_next`'s phases.
+pub mod phase {
+    pub const DRAW: u16 = 0;
+    pub const STANDBY: u16 = 1;
+    pub const BATTLE: u16 = 2;
+    pub const NAMES: [(&str, u16); 3] = [("draw_phase", DRAW), ("standby_phase", STANDBY), ("battle_phase", BATTLE)];
 }
 
 /// `limit:`'s values.
@@ -487,13 +538,17 @@ pub mod who {
 }
 
 /// Zones, as player properties (`$user.monster_zone`).
+/// `from: field;`: an effect a face-up Spell/Trap uses there, not its
+/// activation (Type Zero Magic Crusher). Past `ZONES`.
+pub const FROM_FIELD: u16 = 100;
+
 pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_zone", "spell_trap_zone", "field_zone", "extra_deck"];
 
 /// Card properties (`atk`, `$out.1.atk`).
 /// `name`: the card's code, compared with a card name (`name ==
 /// harpie_lady`).
 /// `equips`: how many Equip Cards are equipped to it (Maha Vailo).
-pub const PROPS: [&str; 7] = ["atk", "def", "level", "race", "attribute", "name", "equips"];
+pub const PROPS: [&str; 9] = ["atk", "def", "level", "race", "attribute", "name", "equips", "original_atk", "original_def"];
 
 /// Card tests (`face_up`).
 /// `summonable`: it could be Special Summoned now, by this card (not a
@@ -504,7 +559,7 @@ pub const PROPS: [&str; 7] = ["atk", "def", "level", "race", "attribute", "name"
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 14] = [
+pub const TESTS: [&str; 16] = [
     "face_up",
     "face_down",
     "monster",
@@ -522,6 +577,10 @@ pub const TESTS: [&str; 14] = [
     "effect",
     // The card whose effect this is (Giant Trunade's `!this_card`).
     "this_card",
+    // A FLIP monster (Nobleman of Crossout).
+    "flip",
+    // Owned by the effect's user (Monster Recovery).
+    "owned",
 ];
 
 /// What a `lists:` entry lists a card for.

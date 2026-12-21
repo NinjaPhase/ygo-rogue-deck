@@ -37,3 +37,107 @@ card buster_blader {
         continuous: [ boost(this, 500, 0, per = count(face_up & race == DRAGON, $opp.monster_zone) + count(race == DRAGON, $opp.graveyard)) ];
     }
 }
+
+// Back from the GY, tied to the card that brought it.
+
+card call_of_the_haunted {
+    effect {
+        label: "Activate this card by targeting 1 monster in your GY; Special Summon that target in Attack Position. When this card leaves the field, destroy that monster. When that monster is destroyed, destroy this card.";
+        resolve: [
+            target(monster & summonable, 1, $user.graveyard, 1, select = true),
+            link(special_summon($target.1, position = attack), destroy_when = leaves)
+        ];
+    }
+}
+
+card premature_burial {
+    effect {
+        label: "Activate this card by paying 800 LP, then target 1 monster in your Graveyard; Special Summon that target in Attack Position and equip it with this card. When this card is destroyed, destroy the equipped monster.";
+        cost: [ pay_lp($user, 800) ];
+        resolve: [
+            target(monster & summonable, 1, $user.graveyard, 1, select = true),
+            equip(special_summon($target.1, position = attack), 0, 0, destroy_when = destroyed)
+        ];
+    }
+}
+
+// Phases skipped.
+
+card time_seal {
+    effect {
+        label: "Skip the Draw Phase of your opponent's next turn.";
+        resolve: [ skip_next($opp, draw_phase) ];
+    }
+}
+
+card solomons_lawbook {
+    effect {
+        label: "Skip your next Standby Phase.";
+        resolve: [ skip_next($user, standby_phase) ];
+    }
+}
+
+// Destroyed with every copy of its name.
+
+card chain_destruction {
+    effect {
+        label: "When a monster(s) with 2000 or less ATK is Summoned: Target 1 of them; destroy all cards with that name in its controller's hand and Main Deck.";
+        condition: [
+            when(summoned($user | $opp, NORMAL | FLIP | SPECIAL)),
+            $event.card.atk <= 2000
+        ];
+        resolve: [
+            target($event.card, 1),
+            destroy(all(name == $target.1.name, $target.1.controller.hand | $target.1.controller.deck))
+        ];
+    }
+}
+
+card nobleman_of_crossout {
+    effect {
+        label: "Target 1 face-down monster on the field; destroy that target, and if you do, banish it, then, if it was a Flip monster, each player reveals their Main Deck, then banishes all cards from it with that monster's name.";
+        resolve: [
+            target(face_down & monster, 1, $user.monster_zone | $opp.monster_zone, 1, select = true),
+            destroy($target.1, 1, banish = true),
+            count(flip, $out.1) > 0,
+            banish(all(name == $out.1.name, $user.deck | $opp.deck))
+        ];
+    }
+}
+
+card nobleman_of_extermination {
+    effect {
+        label: "Select, destroy, and remove from play 1 face-down Spell or Trap Card. If it was a Trap Card, both players must remove from play all copies of that card from their Decks.";
+        resolve: [
+            target(face_down & (spell | trap), 1, $user.spell_trap_zone | $opp.spell_trap_zone | $user.field_zone | $opp.field_zone, 1, select = true),
+            destroy($target.1, 1, banish = true),
+            count(trap, $out.1) > 0,
+            banish(all(name == $out.1.name, $user.deck | $opp.deck))
+        ];
+    }
+}
+
+// Traps that clear the field their way.
+
+card dust_tornado {
+    effect {
+        label: "Target 1 Spell/Trap your opponent controls; destroy that target, then you can Set 1 Spell/Trap from your hand.";
+        resolve: [
+            target(spell | trap, 1, $opp.spell_trap_zone | $opp.field_zone, 1, select = true),
+            destroy($target.1),
+            count(spell | trap, $user.hand) > 0,
+            if(ask("Set 1 Spell/Trap from your hand?"), [ set_card(select(spell | trap, 1, $user.hand)) ], [])
+        ];
+    }
+}
+
+card ceasefire {
+    effect {
+        label: "If a face-down Defense Position monster or an Effect Monster is on the field: Change all face-down Defense Position monsters on the field to face-up Defense Position (Flip monsters' effects are not activated at this time), also inflict 500 damage to your opponent for each Effect Monster on the field.";
+        condition: [ count(face_down & defense_position | face_up & effect, $user.monster_zone | $opp.monster_zone) > 0 ];
+        resolve: [
+            flip(all(face_down & defense_position, $user.monster_zone | $opp.monster_zone), flip_effects = false),
+            damage($opp, count(face_up & effect, $user.monster_zone | $opp.monster_zone) * 500)
+        ];
+    }
+}

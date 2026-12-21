@@ -378,6 +378,8 @@ impl Battle {
             Event::DuelStart { first_player } => plain(vec![t("Duel start: "), who(first_player), t(" goes first")]),
             Event::TurnStart { .. } => None,
             Event::PhaseChanged { phase, .. } => Some((vec![t(format!("{} Phase", phase.label()))], Tone::Phase)),
+            // Time Seal, Solomon's Lawbook.
+            Event::PhaseSkipped { player, phase } => plain(vec![who(player), t(format!(" skipped the {} Phase", phase.label()))]),
             // The opening hands.
             Event::Draw { .. } if self.log.turns.last().is_none_or(|t| t.turn == 0) => None,
             Event::Draw { player, card: c } => {
