@@ -804,10 +804,16 @@ Alphabetical.
   battle damage, either way, is that controller's; a monster can't be
   "the opponent's" there, so Tornado Wall doesn't spare it. (OCG rulings,
   ygopro c54912977, for review)
-- `always-treated-as` - A card whose text starts "(This card's name is
-  always treated as "X".)" is X for every card naming X: the database
-  makes it X's alternate art (Cyber Harpie Lady is "Harpie Lady" to
-  Harpie Lady Sisters, Elegant Egotist, Fusion Materials). (for review)
+- `always-treated-as` - "(This card's name is always treated as "X".)"
+  makes the card's name X, for deck building and in the duel, and
+  nothing else: it keeps its own effects, stats and art. Every card that
+  names X works with it (A Legendary Ocean is "Umi" to cards that need
+  Umi; Cyber Harpie Lady is "Harpie Lady" to Harpie Lady Sisters, Elegant
+  Egotist and Fusion Materials), and so does every rule by name (once per
+  turn by name, Prohibition's declared name). It shares X's copy limit: 3
+  in all of A Legendary Ocean and Umi together. "(This card is always
+  treated as an "X" card.)" is an archetype: searches for "X" cards
+  include it, and its name is still its own. (user)
 - `swift-gaia` - Swift Gaia the Fierce Knight's tribute-free summon is a
   Normal Summon only, never a Set, and only while it is the sole card in
   the hand. (card text, for review)

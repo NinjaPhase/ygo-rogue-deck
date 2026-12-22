@@ -215,7 +215,11 @@ fn respond(d: &mut Duel, source: CardRef, pick: impl Fn(&[CardRef]) -> bool) -> 
 
 #[test]
 fn cyber_harpie_lady_is_harpie_lady() {
-    assert_eq!(db().alt_art(CYBER_HARPIE), HARPIE_LADY);
+    let db = db();
+    assert_eq!(db.alt_art(CYBER_HARPIE), HARPIE_LADY);
+    // It shares Harpie Lady's copy limit, and keeps its own card.
+    assert_eq!(db.name_key(CYBER_HARPIE), db.name_key(HARPIE_LADY));
+    assert_eq!(db.get(CYBER_HARPIE).unwrap().name, "Cyber Harpie Lady");
 }
 
 #[test]

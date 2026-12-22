@@ -109,7 +109,7 @@ card fissure {
 | `materials: [a, b];` | A Fusion Monster's Fusion Materials, one card each (repeat a name for 2 copies). Either art of a card with two ids (Dark Magician) is the material. |
 | `substitute: fusion_material;` | It may stand in for any 1 Fusion Material (Goddess with the Third Eye). |
 | `lists: { card: action, ... };` | The cards the text names and what it does with them: `lists: { armed_dragon_lv5: special_summon };`. |
-| (none) | A card whose text starts `(This card's name is always treated as "X".)` is X to every card that names X (Cyber Harpie Lady): the card database makes it X's alternate art. It needs no script for that; `lists: { harpie_lady: mention };` alone marks it scripted. |
+| (none) | A card whose text starts `(This card's name is always treated as "X".)` goes by the name X, in the duel and in deck building (it shares X's copy limit), and keeps its own effects (A Legendary Ocean is "Umi"; Cyber Harpie Lady is "Harpie Lady"); the card database maps the name (rule `always-treated-as`). It needs no script for that; `lists: { harpie_lady: mention };` alone marks it scripted. |
 
 ### Effect fields
 
@@ -792,6 +792,9 @@ follow IMPLEMENTING_CARDS.md, Addendum A: add it to the language, or
 leave the card unimplemented and say why. Never approximate (rule
 `no-shortcuts`).
 
+- Archetypes: a filter for "X" cards, which must include the cards
+  "always treated as an "X" card" (Lesser Fiend, Axe of Despair: rule
+  `always-treated-as`).
 - Negating a monster effect's activation (only a chain link's effect, a
   Spell/Trap Card's activation, or a summon).
 - Protection from destruction by card effects (by battle:

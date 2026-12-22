@@ -379,8 +379,10 @@ pub struct CardDb {
     relations: HashMap<CardId, Vec<Relation>>,
     /// Cards' YGOScript code (`load_scripts`).
     scripts: HashMap<CardId, std::sync::Arc<crate::script::load::CardScript>>,
-    /// Each alternate art's card: the lowest id with its name (only the
-    /// ids that aren't it).
+    /// The card whose name each card goes by, when not its own id: an
+    /// alternate art's lowest id with its name, and a card whose name is
+    /// always treated as another's (A Legendary Ocean: Umi). Only the
+    /// name: each card keeps its own effects.
     alt_arts: HashMap<CardId, CardId>,
     /// Only ready content can be acquired (see [`CardDb::gate`]).
     gated: bool,
@@ -413,8 +415,9 @@ impl CardDb {
             *l = (*l).min(c.id);
         }
         self.alt_arts = self.cards.values().filter_map(|c| Some((c.id, lowest[c.name.as_str()])).filter(|(id, l)| id != l)).collect();
-        // A card whose name is always treated as another's is that card to
-        // "a card with that name" (Cyber Harpie Lady is "Harpie Lady").
+        // A card whose name is always treated as another's goes by that
+        // name in the duel and in deck building (Cyber Harpie Lady is
+        // "Harpie Lady"; A Legendary Ocean is "Umi"), with its own effects.
         let aliases: Vec<(CardId, CardId)> = self
             .cards
             .values()
@@ -427,9 +430,10 @@ impl CardDb {
         self.alt_arts.extend(aliases);
     }
 
-    /// The card `id` is an alternate art of: the lowest id with its name
-    /// (Dark Magician's two arts are one card to "a card with that name"),
-    /// else `id`.
+    /// The card whose name `id` goes by: the lowest id with its name (Dark
+    /// Magician's two arts are one card to "a card with that name"), or the
+    /// card its name is always treated as (A Legendary Ocean: Umi), else
+    /// `id`. Only the name: its effects are its own.
     pub fn alt_art(&self, id: CardId) -> CardId {
         self.alt_arts.get(&id).copied().unwrap_or(id)
     }
@@ -717,8 +721,7 @@ impl CardDb {
     /// Lady"), else its own. Copies are limited per name, so these share
     /// Harpie Lady's limit.
     pub fn name_key(&self, id: CardId) -> CardId {
-        let _ = self;
-        id
+        self.alt_art(id)
     }
 
     /// The card named `name` (case and surrounding spaces ignored). Errors

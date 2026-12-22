@@ -734,7 +734,10 @@ impl Duel {
         (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))).chain([CardRef::field_zone(p)]).collect()
     }
 
+    /// The name `id` goes by (A Legendary Ocean: "Umi"): what "a card with
+    /// that name", once per turn by name and declared names compare.
     pub(super) fn name_key(&self, id: CardId) -> String {
+        let id = self.db.alt_art(id);
         self.card(id).map_or_else(|| id.to_string(), |c| c.name.clone())
     }
 
