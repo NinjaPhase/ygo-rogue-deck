@@ -619,7 +619,7 @@ impl Duel {
                     let killers: [Option<(Tracked, CardId, PlayerId)>; 2] =
                         std::array::from_fn(|k| by[k].filter(|&(at, id)| self.card_at(at) == Some(id)).and_then(|(at, id)| Some((self.tracked(at)?, id, self.owner_of(at)))));
                     let mut wins: [Vec<Todo>; 2] = std::array::from_fn(|k| match (destroyed[k], killers[k], by[k]) {
-                        (Some((r, _)), Some((killer, _, _)), Some((at, _))) => self.sigils_answering(crate::script::op::event::BATTLE_DESTROYING, at.player, 0, Some(r), News::by(Some(killer))),
+                        (Some((r, _)), Some((killer, _, _)), Some((at, _))) => self.sigils_answering(crate::script::op::event::BATTLE_DESTROYING, at.player, 0, Some(r), News { by: Some(killer), amount: self.original_atk_of(r) }),
                         _ => Vec::new(),
                     });
                     let mut defeats = Vec::new();

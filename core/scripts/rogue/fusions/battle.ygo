@@ -11,3 +11,16 @@ sigil wildfire {
         resolve: [ damage($opp, 1000) ];
     }
 }
+
+sigil vampires_feast {
+    effect {
+        label: "Each time a monster you control destroys an opponent's monster by battle, gain LP equal to half the destroyed monster's original ATK.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), $event.amount >= 2 ];
+        resolve: [ gain_lp($user, $event.amount / 2) ];
+    }
+    effect {
+        label: "Each time you gain LP by an effect other than \"Vampire's Feast\" or \"Healing Echo\", gain 200 additional LP.";
+        condition: [ when(lp_gained($user, except = echoes)) ];
+        resolve: [ gain_lp($user, 200) ];
+    }
+}

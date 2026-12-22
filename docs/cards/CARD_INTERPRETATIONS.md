@@ -2226,6 +2226,10 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   don't answer each other's activations, which could go on forever. Those
   that answer an activation go on that chain right above it, before the other
   player may respond. (for review)
+- `healing-echo-and-vampires-feast` - Neither adds its 200 LP to LP gained by
+  any effect of the other, Vampire's Feast's battle healing included, nor by
+  another copy: they would set each other off forever. Both texts say so. As
+  upstream (one label for both). (user)
 - `sigils-are-not-cards` - A sigil is not a card: not a Spell, Trap or
   monster, never on the field, never targeted, destroyed or counted. So no
   card's protection stops a sigil's effect, not even "unaffected by card

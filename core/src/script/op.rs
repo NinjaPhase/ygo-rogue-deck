@@ -2125,8 +2125,8 @@ pub mod event {
     pub const MONSTER_LEFT_FIELD: u16 = 81;
     /// A sigil's `lp_paid(<whose>)`: `$event.amount` is how much.
     pub const LP_PAID: u16 = 82;
-    /// A sigil's `lp_gained(<whose>[, except = this])`: `$event.amount` is
-    /// how much. Kinds 1: not by an effect of a sigil of this name.
+    /// A sigil's `lp_gained(<whose>[, except = echoes])`: `$event.amount` is
+    /// how much. Kinds 1: not by a sigil that has such a condition.
     pub const LP_GAINED: u16 = 83;
     /// `turned_face_up(this)`: this card was turned face-up, by a Flip
     /// Summon, an attack (after damage calculation) or a card effect

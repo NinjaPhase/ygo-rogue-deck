@@ -1348,8 +1348,8 @@ impl Cx<'_> {
             ("lp_paid", 1) => (op::event::LP_PAID, whose, 0),
             ("lp_gained", 1) => (op::event::LP_GAINED, whose, 0),
             ("lp_gained", 2) => match named(1, "except").and_then(word).as_deref() {
-                Some("this") => (op::event::LP_GAINED, whose, 1),
-                _ => return self.err(&ev.pos, "`lp_gained` takes whose, and `except = this` to leave out this sigil's own: lp_gained($user, except = this)"),
+                Some("echoes") => (op::event::LP_GAINED, whose, 1),
+                _ => return self.err(&ev.pos, "`lp_gained` takes whose, and `except = echoes` to leave out LP from a sigil with this same condition: lp_gained($user, except = echoes)"),
             },
             ("monster_destroyed", 1) => (op::event::MONSTER_DESTROYED, whose, 3),
             ("monster_destroyed", 2) => match named(1, "by").and_then(word).as_deref() {

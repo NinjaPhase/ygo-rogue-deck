@@ -23,7 +23,7 @@ Sigil text follows Problem-Solving Card Text, and says "LP", never "Life Points"
   ([YGOSCRIPT.md](../cards/YGOSCRIPT.md), section 9b), compiled to
   `assets/data/cards/sigils.dat`. Their old JSON effects (`effects`,
   `start`) stay in the sigil files as data. The plain ATK/DEF boosts and
-  42 with a triggered effect are scripted; `ygoc --check sigils` lists what is left. One whose duel half has
+  43 with a triggered effect are scripted; `ygoc --check sigils` lists what is left. One whose duel half has
   no script is never offered (`RogueData::gate`).
 - **In the Duel:** `apply_curses` puts the scripted ones in force in
   `DuelConfig::sigils`, less those Relic Seal seals, and each is in its

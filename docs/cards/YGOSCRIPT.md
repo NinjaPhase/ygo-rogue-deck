@@ -1152,7 +1152,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `during($user.standby_phase)`, `end_phase`, `battle_phase_start` | | |
 | `when(normal_draw($user))`: before the normal draw, which still happens | | |
 | `when(summoned($user, NORMAL \| FLIP \| SPECIAL \| TRIBUTE \| RITUAL \| FUSION))`: any of these; once for monsters summoned together | the monster | |
-| `when(destroys_by_battle($user.monster_zone))` | the monster destroyed | the one that destroyed it |
+| `when(destroys_by_battle($user.monster_zone))` | the monster destroyed | the one that destroyed it / the destroyed monster's original ATK |
 | `when(battle_damage($user.monster_zone, $opp))` | the monster that dealt it | the damage |
 | `when(attack_declared($user))` | the attacker | its target (none: a direct attack) |
 | `when(monster_destroyed($user[, by = battle \| effect]))`: Tokens too | the monster | by battle, the one that destroyed it |
@@ -1162,7 +1162,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `when(monster_returned_to_hand($user \| $opp))`: once for each monster | the monster | |
 | `when(drew($opp))`: once for cards drawn together, not the opening hand | one of them | how many |
 | `when(lp_paid($user))` | | the LP paid |
-| `when(lp_gained($user))`; `except = this`: not by a sigil of this name | | the LP gained |
+| `when(lp_gained($user))`; `except = echoes`: not by any effect of a sigil that has this same condition (Healing Echo, Vampire's Feast) | | the LP gained |
 | `when(took_effect_damage($user))` | | the damage |
 | `when(activated($opp))`, `when(card_activated($opp))`: goes on that chain; only cards' activations (rule `sigils-answer-cards`) | the card | |
 

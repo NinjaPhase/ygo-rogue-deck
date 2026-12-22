@@ -10,8 +10,8 @@ sigil suns_judgment {
 
 sigil healing_echo {
     effect {
-        label: "Each time you gain LP by an effect other than Healing Echo, gain 200 additional LP.";
-        condition: [ when(lp_gained($user, except = this)) ];
+        label: "Each time you gain LP by an effect other than \"Healing Echo\" or \"Vampire's Feast\", gain 200 additional LP.";
+        condition: [ when(lp_gained($user, except = echoes)) ];
         resolve: [ gain_lp($user, 200) ];
     }
 }

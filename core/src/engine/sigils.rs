@@ -62,6 +62,13 @@ impl Duel {
         self.lasting.effect_card.and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Sigil)
     }
 
+    /// The effect resolving is one of a sigil that adds to LP gained
+    /// (`lp_gained(..., except = echoes)`), whichever of its effects it is
+    /// (rule `healing-echo-and-vampires-feast`).
+    fn echo_resolving(&self) -> bool {
+        self.lasting.effect_card.and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Event && e.event == event::LP_GAINED && e.event_kinds != 0))
+    }
+
     /// The effect `effect` of the sigil at `source` is used up: this turn
     /// (`once_per_turn`) or this Duel (`once_per_duel`), by this copy.
     pub(super) fn sigil_used(&self, source: CardRef, effect: usize) -> bool {
@@ -92,8 +99,9 @@ impl Duel {
                     let fits = match event {
                         // Any of these kinds.
                         event::SUMMONED | event::MONSTER_DESTROYED => e.event_kinds & kinds != 0,
-                        // "By an effect other than Healing Echo".
-                        event::LP_GAINED => e.event_kinds == 0 || self.lasting.effect_card.map(|c| self.name_key(c)) != Some(self.name_key(id)),
+                        // Not from Healing Echo or Vampire's Feast: they
+                        // would answer each other forever.
+                        event::LP_GAINED => e.event_kinds == 0 || !self.echo_resolving(),
                         event::BATTLE_DAMAGE => true,
                         // All it asks for.
                         _ => e.event_kinds & !kinds == 0,

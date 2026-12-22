@@ -523,6 +523,24 @@ fn healing_echo_adds_to_every_gain_but_its_own() {
     assert_eq!(change(&mut d, |d| { next_turn(d, Phase::Main1); next_turn(d, Phase::Main1) }), (400, 0));
 }
 
+/// Rule `healing-echo-and-vampires-feast`.
+#[test]
+fn healing_echo_and_vampires_feast_do_not_answer_each_other() {
+    for (sigils, gain) in [(vec!["vampires_feast"], 1200), (vec!["healing_echo", "vampires_feast"], 1400)] {
+        let mut d = duel_with(&sigils, &[], &[DIAN_KETO]);
+        assert_eq!(change(&mut d, |d| play(d, DIAN_KETO, &[])), (gain, 0));
+        // Nor do they add to the battle healing: half of Celtic Guardian's.
+        place(&mut d, 0, 0, SUMMONED_SKULL, ATT);
+        place(&mut d, 1, 0, CELTIC, DEF);
+        assert_eq!(change(&mut d, battle), (700, 0), "{sigils:?}");
+    }
+    // The original ATK, and nothing for a monster with 0.
+    let mut d = duel_with(&["vampires_feast"], &[], &[]);
+    place(&mut d, 0, 0, SUMMONED_SKULL, ATT);
+    place(&mut d, 1, 0, SHEEP_TOKEN, DEF);
+    assert_eq!(change(&mut d, battle), (0, 0));
+}
+
 #[test]
 fn infernal_tithe_answers_lp_paid_and_effect_damage() {
     let mut d = duel_with(&["infernal_tithe"], &[], &[PREMATURE_BURIAL]);
