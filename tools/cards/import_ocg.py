@@ -50,19 +50,28 @@ def rarity(text: str) -> str | None:
 
 
 NUMBER = re.compile(r"^[A-Z0-9]+-[A-Z]*\d+$")
+# Rule, FAQ and tip cards have a section of their own in a set's list
+# (Booster R1 to R3): not game cards (as in set_progress.py).
+NOT_CARDS = re.compile(r"\b(rules?|faq|combo|introduction)\b", re.I)
 
 
 def card_list(name: str) -> list[tuple[str, str, str | None]]:
     """(card name, rarity text, printed number or None) for every card on the
     set's OCG-JP list, in order: every {{Set list}} on the page (EX Starter
-    Box lists its promotional cards, then each Deck), each card once."""
+    Box lists its promotional cards, then each Deck), each card once, but
+    none from a rule, FAQ or tip section."""
     title = f"Set Card Lists:{name} (OCG-JP)"
     text = yugipedia.wikitext(title)
     if text is None:
         raise SystemExit(f"Yugipedia has no page {title!r}")
     out = []
     seen = set()
-    for block in text.split("{{Set list")[1:]:
+    blocks = text.split("{{Set list")
+    for before, block in zip(blocks, blocks[1:]):
+        # The block's section: the last heading before it.
+        heads = re.findall(r"^=+\s*(.*?)\s*=+\s*$", before.rsplit("}}", 1)[-1], re.M)
+        if heads and NOT_CARDS.search(heads[-1]):
+            continue
         body = block.split("}}", 1)[0]
         head, _, entries = body.partition("\n")
         default = re.search(r"\|\s*rarities\s*=\s*([^|\n]+)", head)
