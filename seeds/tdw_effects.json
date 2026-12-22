@@ -1,0 +1,169 @@
+{
+  "name": "Threat of the Dark Demon World effect cards",
+  "desc": "Turn 3, your Main Phase 1. Archfiends: Pandemonium is up, so their Standby Phase LP is asked for, not forced; destroy it and the LP must be paid, or the monster goes. Target their Skull Archfiend of Lightning with Soul Taker and a die is rolled (1, 3 or 6 negates it): the Set Dice Re-Roll, activated first, offers one new roll. Raigeki your own turn or theirs: an Archfiend destroyed by an effect lets its player search a lower Level one, and Desrook in the hand brings back Terrorking. Terrorking Archfiend needs a face-up Archfiend to be Normal Summoned; Checkmate lets it attack directly. The Set Battle-Scarred makes the opponent pay the upkeep too. Dark Scorpions: Mustering of the Dark Scorpions with Don Zaloog brings any of different names; all five and the Set Combination attack directly for 400 each. Gorg and Meanae ask which effect, then for the target. Legendary Flame Lord counts Spells and clears the other monsters for 3 counters; Incandescent Ordeal summons it, Contract with the Abyss summons Dark Master - Zorc with exact Levels. Metallizing Parasite - Lunatite equips to a monster. Final Countdown starts the 20 turns. Traps in your hand need Setting first.",
+  "seed": 2305,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "deck": [
+        "Silver Fang",
+        "Vilepawn Archfiend",
+        "Dark Scorpion - Chick the Yellow",
+        "Desrook Archfiend",
+        "Silver Fang",
+        "Skull Archfiend of Lightning",
+        "Don Zaloog",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Mudora",
+        "Dark Scorpion - Cliff the Trap Remover",
+        "Raigeki",
+        "Vilepawn Archfiend"
+      ],
+      "monsters": [
+        {
+          "card": "Vilepawn Archfiend",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Don Zaloog",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Legendary Flame Lord",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "atk",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Dice Re-Roll",
+          "zone": 0
+        },
+        {
+          "card": "Battle-Scarred",
+          "zone": 1
+        },
+        {
+          "card": "Dark Scorpion Combination",
+          "zone": 2
+        },
+        {
+          "card": "Archfiend's Roar",
+          "zone": 3
+        }
+      ],
+      "field": "Pandemonium",
+      "hand": [
+        "Gagagigo",
+        "D.D. Trainer",
+        "Ojama Green",
+        "Archfiend Soldier",
+        "Pandemonium Watchbear",
+        "Sasuke Samurai #2",
+        "Dark Scorpion - Gorg the Strong",
+        "Dark Scorpion - Meanae the Thorn",
+        "Outstanding Dog Marron",
+        "Great Maju Garzett",
+        "Iron Blacksmith Kotetsu",
+        "Goblin of Greed",
+        "Mefist the Infernal General",
+        "Shadowknight Archfiend",
+        "Darkbishop Archfiend",
+        "Infernalqueen Archfiend",
+        "Terrorking Archfiend",
+        "Metallizing Parasite - Lunatite",
+        "Tsukuyomi",
+        "Keldo",
+        "Kelbek",
+        "Zolga",
+        "Agido",
+        "Dark Master - Zorc",
+        "Spell Reproduction",
+        "Dragged Down into the Grave",
+        "Incandescent Ordeal",
+        "Contract with the Abyss",
+        "Contract with the Dark Master",
+        "Falling Down",
+        "Checkmate",
+        "Cestus of Dagla",
+        "Final Countdown",
+        "Archfiend's Oath",
+        "Mustering of the Dark Scorpions",
+        "Altar for Tribute",
+        "Frozen Soul",
+        "Spell Vanishing",
+        "Sakuretsu Armor",
+        "Ray of Hope",
+        "Blast Held by a Tribute",
+        "Judgment of Anubis",
+        "Archfiend of Gilfer",
+        "Blue-Eyes White Dragon",
+        "Pot of Greed",
+        "Rush Recklessly",
+        "Soul Taker",
+        "Raigeki"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Kuriboh",
+        "Soul Taker"
+      ],
+      "deck": [
+        "Silver Fang",
+        "Raigeki",
+        "Silver Fang",
+        "Dark Hole",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Summoned Skull"
+      ],
+      "monsters": [
+        {
+          "card": "Skull Archfiend of Lightning",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Keldo",
+          "pos": "def",
+          "zone": 1
+        },
+        {
+          "card": "Goblin of Greed",
+          "pos": "set",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Sakuretsu Armor",
+          "zone": 0
+        },
+        {
+          "card": "Judgment of Anubis",
+          "zone": 1
+        }
+      ]
+    }
+  }
+}

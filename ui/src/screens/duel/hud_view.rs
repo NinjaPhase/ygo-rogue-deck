@@ -20,11 +20,16 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         avatar: if p == HUMAN { b.player_portrait.is_some() } else { b.opponent_portrait.is_some() },
     });
     let center = b.result_text().unwrap_or_else(|| {
-        format!(
+        let mut s = format!(
             "Turn {} \u{B7} {}",
             d.turn,
             if d.turn_player == HUMAN { "Your turn" } else { "Opponent's turn" }
-        )
+        );
+        // Final Countdown: the furthest on, and whose it is.
+        if let Some((p, n)) = d.countdowns().into_iter().max_by_key(|&(_, n)| n) {
+            s += &format!(" \u{B7} {} countdown {n}/20", if p == HUMAN { "Your" } else { "Their" });
+        }
+        s
     });
     let effect = b.fx.current(now).and_then(|(kind, t)| match kind {
         CueKind::Banner(text) => Some(HudEffect::Banner { text: text.clone(), t }),

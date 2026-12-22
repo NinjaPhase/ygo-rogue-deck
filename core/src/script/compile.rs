@@ -181,7 +181,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 "once_per_chain" => op::limit::ONCE_PER_CHAIN,
                 "once_per_duel_by_name" => op::limit::ONCE_PER_DUEL_BY_NAME,
                 "once_per_battle" => op::limit::ONCE_PER_BATTLE,
-                "once_per_turn_as_union" => op::limit::ONCE_PER_TURN_AS_UNION,
+                // One use a turn between the card's effects that have it.
+                "once_per_turn_as_union" | "once_per_turn_shared" => op::limit::ONCE_PER_TURN_AS_UNION,
                 _ => return Err(err(pos, format!("`limit:` is `once_while_face_up`, `once_per_turn`, `once_per_turn_by_name`, `once_per_chain`, `once_per_duel_by_name`, `once_per_battle` or `once_per_turn_as_union`, not `{l}`"))),
             };
             cx.op(Op::Limit);
@@ -199,6 +200,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 "field" => op::FROM_FIELD,
                 "face_down" => op::FROM_FACE_DOWN,
                 "graveyard" => op::FROM_GRAVE,
+                "banished" => op::FROM_BANISHED,
                 "granted" => op::FROM_GRANTED,
                 "later" => op::FROM_LATER,
                 "registered" => op::FROM_REGISTERED,
@@ -245,7 +247,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             }
             // Tokens it summons (Multiply, Jam Breeding Machine).
             if let ExprKind::Call(f, args) = &s.kind
-                && (f == "summon_tokens" || f == "summon_copy_token")
+                && (f == "summon_tokens" || f == "summon_copy_token" || f == "summon_original_token")
                 && let Some(Expr { kind: ExprKind::Ident(t), pos }) = args.first()
             {
                 let code = idents.code(t).map_err(|e| err(pos, e))?;
@@ -590,13 +592,19 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
     "would_discard", "would_damage", "standby_phases", "doubled", "normal_summoned", "declared_name", "declared_number", "excavate_summonable",
-    "banished_by_this", "battle_phase_over", "targets_one_monster", "bottom_monster", "unions_on", "union_hosts", "swap_lp", "reflect_effect_damage",
+    "banished_by_this", "battle_phase_over", "targets_one_monster", "bottom_monster", "unions_on", "linked_to", "union_hosts", "swap_lp", "reflect_effect_damage",
     "no_effect_damage", "hand_limit", "race_this_turn", "no_normal_summons", "no_summons_next_turn", "go_to_end_phase", "cannot_attack_this_turn",
     "halve_original_atk", "banish_face_down", "union_equip", "summon_copy_token", "roll_and_choose", "declare_name", "declare_number", "equip_captive",
     "attack_directly_this_turn", "host_before", "hit_directly", "equipped_atk", "can_special_summon", "sent_by_effect_of", "stays_on_field", "this_turn", "destroyed_when_targeted", "battle_damage_as_effect", "control_only_one", "graveyard_unaffected",
     "graveyard_locked", "opponent_monster_limit", "one_type_each", "two_normal_summons_each", "survives_equal_atk", "cannot_be_destroyed_by_battle_with",
     "opponent_cannot_target_one", "destroyed_instead_in_battle", "destroyed_instead", "damage_calculation_boost", "level", "material_type",
-    "took_effect_damage", "monsters_sent_to_graveyard",
+    "took_effect_damage", "monsters_sent_to_graveyard", "cards_banished", "spell_resolved", "destroyed_to_graveyard", "spell_counted", "damage_step_end_attacked", "must_tribute",
+    "battle_damage_dealt", "has_activated", "counted_spell_of", "cards_banished_count", "draw_phase", "remove_counters", "cannot_be_tributed",
+    "cannot_attack_while_face_up", "no_activations", "no_monster_effects", "no_spell_trap_activations", "no_spell_trap_sets",
+    "negate_spell_traps_this_turn", "negate_monsters_this_turn", "forbid_names", "final_countdown", "redo_dice_this_turn", "direct_damage_becomes",
+    "destroyed_along_with", "summon_original_token", "cannot_be_destroyed_by_opponents_effects", "unaffected_by_opponents_spells", "must_attack",
+    "no_battle_phases", "five_cards_each", "no_discard_costs", "counts_spells", "negated_on_a_roll_of_3", "negated_on_a_roll_of_2_5",
+    "negated_on_a_roll_of_1_3_6", "counters_go_after_attack", "tributed_atk_doubled", "wins_the_match",
     "activated", "add_to_hand", "all", "archetype", "ask", "attack_cost", "attack_declared", "attack_options",
     "attack_target", "attacked", "attacked_monster", "damage_step_end", "tributed_for_summon", "tribute_from_graveyard", "attacks", "banish", "banish_instead", "battle_damage",
     "battle_phase", "battle_substitute", "battled", "boost", "borrow", "call_coin",
@@ -1283,6 +1291,46 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 0);
                 Ok(())
             }
+            // Spirit of the Pot of Greed: either player's.
+            "spell_resolved" => {
+                if ev_args.len() != 1 || who_mask(&ev_args[0]) != Some(3) {
+                    return self.err(&ev.pos, "`spell_resolved` takes both players: when(spell_resolved($user | $opp))");
+                }
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::SPELL_RESOLVED);
+                put_smart(&mut self.out, 0);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
+            "cards_banished" => {
+                if !ev_args.is_empty() {
+                    return self.err(&ev.pos, "`cards_banished` takes nothing: when(cards_banished())");
+                }
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::CARDS_BANISHED);
+                put_smart(&mut self.out, 0);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
+            // Granadora; Desrook Archfiend, Pandemonium.
+            "destroyed_to_graveyard" => {
+                let usage = "`destroyed_to_graveyard` takes `this`, or whose monster and `by = effect` (not by battle): destroyed_to_graveyard($user, by = effect)";
+                let who = match ev_args.first().map(|w| &w.kind) {
+                    Some(ExprKind::Ident(t)) if t == "this" && ev_args.len() == 1 => 0,
+                    Some(_) => who_mask(&ev_args[0]).map_or_else(|| self.err(&ev.pos, usage), Ok)?,
+                    None => return self.err(&ev.pos, usage),
+                };
+                let by_effect = match ev_args.get(1).map(|b| &b.kind) {
+                    None => 0,
+                    Some(ExprKind::Named(n, v)) if n == "by" && matches!(&v.kind, ExprKind::Ident(x) if x == "effect") => 1,
+                    Some(_) => return self.err(&ev.pos, usage),
+                };
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::DESTROYED_TO_GRAVEYARD);
+                put_smart(&mut self.out, who);
+                put_smart(&mut self.out, by_effect);
+                Ok(())
+            }
             "battled" if matches!(ev_args.as_slice(), [Expr { kind: ExprKind::Ident(t), .. }] if t == "equipped") => {
                 self.op(Op::Trigger);
                 put_smart(&mut self.out, op::event::BATTLED);
@@ -1299,7 +1347,7 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 0);
                 Ok(())
             }
-            "flipped" | "attacked" | "attacked_face_down" | "attacked_monster" | "battled" | "destroyed_by_battle" | "destroys_by_battle" | "damage_step_end" | "tributed_for_summon" | "normal_draw" | "damage_calculation" | "turned_face_up" | "defeats" | "attacks_face_down" | "destroyed_while_set" | "damage_step_end_flipped" | "returned_to_deck" | "left_field" | "destroyed_while_equipped" => {
+            "flipped" | "attacked" | "attacked_face_down" | "attacked_monster" | "battled" | "destroyed_by_battle" | "destroys_by_battle" | "damage_step_end" | "tributed_for_summon" | "normal_draw" | "damage_calculation" | "turned_face_up" | "defeats" | "attacks_face_down" | "destroyed_while_set" | "damage_step_end_flipped" | "returned_to_deck" | "left_field" | "destroyed_while_equipped" | "spell_counted" | "damage_step_end_attacked" => {
                 if !matches!(ev_args.as_slice(), [Expr { kind: ExprKind::Ident(t), .. }] if t == "this") {
                     return self.err(&ev.pos, format!("`{name}` takes `this`: when({name}(this))"));
                 }
@@ -1323,6 +1371,8 @@ impl Cx<'_> {
                     "returned_to_deck" => op::event::RETURNED_TO_DECK,
                     "left_field" => op::event::LEFT_FIELD,
                     "destroyed_while_equipped" => op::event::DESTROYED_WHILE_EQUIPPED,
+                    "spell_counted" => op::event::SPELL_COUNTED,
+                    "damage_step_end_attacked" => op::event::DAMAGE_STEP_END_ATTACKED,
                     _ => op::event::DESTROYED_BY_BATTLE,
                 });
                 put_smart(&mut self.out, 0);
@@ -1658,6 +1708,15 @@ impl Cx<'_> {
             ExprKind::Ident(f) if f == "no_normal_summon_while_controlling" => (op::summon_rule::NO_NORMAL_SUMMON_WITH_MONSTER, 0),
             ExprKind::Ident(f) if f == "materials_only" => (op::summon_rule::MATERIALS_ONLY, 0),
             ExprKind::Ident(f) if f == "no_special_summon" => (op::summon_rule::NO_SPECIAL_SUMMON, 0),
+            ExprKind::Ident(f) if f == "no_summon_without_archfiend" => (op::summon_rule::NEEDS_ARCHFIEND, 0),
+            ExprKind::Ident(f) if f == "no_revival" => (op::summon_rule::NO_REVIVAL, 0),
+            // Victory Dragon.
+            ExprKind::Call(f, args) if f == "must_tribute" => match args.as_slice() {
+                [Expr { kind: ExprKind::Int(n), .. }, Expr { kind: ExprKind::Ident(r), .. }] if (1..=5).contains(n) && constant(r).is_some() => {
+                    (op::summon_rule::MUST_TRIBUTE, constant(r).unwrap_or(0) as u32 | (*n as u32) << 8)
+                }
+                _ => return self.err(&e.pos, "`must_tribute` takes how many and a Type: must_tribute(3, DRAGON)"),
+            },
             ExprKind::Call(f, args) if f == "can_tribute" => {
                 let which = match args.as_slice() {
                     [Expr { kind: ExprKind::Int(3), .. }, Expr { kind: ExprKind::Ident(w), .. }] if w == "monster" => op::summon_rule::EXTRA_FOR_MONSTERS,
@@ -1893,6 +1952,7 @@ impl Cx<'_> {
         let mut declare_max: Option<Expr> = None;
         let mut roll_again: Option<u16> = None;
         let mut back: Option<Expr> = None;
+        let mut distinct = false;
         // `summon_tokens`: they can be Tributed for a Tribute Summon.
         let mut tribute_summon = true;
         let mut to_opponent = false;
@@ -1951,11 +2011,14 @@ impl Cx<'_> {
                 ("declare", _, _) => return self.err(&a.pos, "`declare` takes `pick = 2, by = $opp` (the player declares 2, the opponent picks 1), or `max = n` with `level`"),
                 // Dimensionhole, Lightforce Sword.
                 ("banish", "back", ExprKind::Call(f, _)) if f == "standby" => back = Some((**v).clone()),
-                ("banish", _, _) => return self.err(&a.pos, "`banish` takes `back = standby(<player>, <n>)`: back at that player's n-th Standby Phase from now"),
+                // Strike Ninja: in this turn's End Phase.
+                ("banish", "back", ExprKind::Ident(u)) if u == "end_phase" => back = Some((**v).clone()),
+                ("banish", _, _) => return self.err(&a.pos, "`banish` takes `back = standby(<player>, <n>)` (back at that player's n-th Standby Phase from now) or `back = end_phase` (this turn's)"),
                 // Parasite Paracide.
                 ("to_deck", "to", ExprKind::Var(p)) if p == "opp" => to_owner = true,
                 ("to_deck", _, _) => return self.err(&a.pos, "`to_deck` takes `to = $opp` (into the opponent's Deck)"),
                 ("select", "by", _) => return self.err(&v.pos, "`by` is `$opp` (the opponent picks)"),
+                ("select", "different_names", _) => distinct = flag(v).map_or_else(|| self.err(&v.pos, "`different_names` is `true` or `false`"), Ok)?,
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to`, `select` and `by = $opp`)")),
                 ("swap_atk_def" | "boost" | "keep_position" | "negate", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
                 // Bazoo the Soul-Eater; Zombyra the Dark.
@@ -1997,6 +2060,8 @@ impl Cx<'_> {
                 ("link", "destroyed_with", _) => return self.err(&v.pos, "`destroyed_with` is `leaves` (this card is destroyed when the linked card leaves the field)"),
                 ("equip", _, _) => return self.err(&a.pos, format!("`equip` has no option `{n}` (it has `original`, `control` and `destroy_when`)")),
                 ("link", _, _) => return self.err(&a.pos, format!("`link` has no option `{n}` (it has `destroy_when` and `destroyed_with`)")),
+                // Contract with the Abyss: read where it is compiled.
+                ("ritual_summon", "exact", ExprKind::Ident(t)) if t == "true" => {}
                 // Fusion Gate: read where `fusion_summon` is compiled.
                 ("fusion_summon", "banish", _) => {}
                 // Metal Reflect Slime: read where `as_trap_monster` is
@@ -2048,6 +2113,7 @@ impl Cx<'_> {
                 put_smart(
                     &mut self.out,
                     if optional_if.is_some() { op::SELECT_OPTIONAL } else { 0 }
+                        | if distinct { op::SELECT_DISTINCT } else { 0 }
                         | if up_to { op::TARGET_UP_TO } else { 0 }
                         | if select { op::TARGET_SELECT } else { 0 }
                         | if by_opp { op::SELECT_BY_OPP } else { 0 }
@@ -2141,7 +2207,13 @@ impl Cx<'_> {
             "banish" if back.is_some() => {
                 self.arity(e, name, args, &[1], "the cards: banish($target.1, back = standby($user, 1))")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
-                let Some(Expr { kind: ExprKind::Call(_, sargs), pos }) = back else { unreachable!() };
+                let Some(Expr { kind: ExprKind::Call(_, sargs), pos }) = back else {
+                    // The End Phase: 0 Standby Phases.
+                    self.want(&Expr { kind: ExprKind::Var("user".into()), pos: e.pos.clone() }, pred, &[Ty::Players])?;
+                    self.int(0);
+                    self.op(Op::BanishUntil);
+                    return Ok(Ty::Cards);
+                };
                 let [who, n] = sargs.as_slice() else {
                     return self.err(&pos, "`standby` takes a player and a count: standby($opp, 4)");
                 };
@@ -2998,6 +3070,21 @@ impl Cx<'_> {
                 self.op(Op::Sum);
                 put_smart(&mut self.out, prop | if face_up { op::SUM_FACE_UP } else { 0 });
                 Ok(Ty::Int)
+            }
+            // Any Ritual Monster the filter holds for, the Levels Tributed
+            // exactly its own (Contract with the Abyss): picked in the hand.
+            "ritual_summon" if all_args.len() == 2 => {
+                self.arity(e, name, args, &[1], "a filter: ritual_summon(attribute == DARK, exact = true)")?;
+                let pos = &e.pos;
+                let ident = |s: &str| Expr { kind: ExprKind::Ident(s.into()), pos: pos.clone() };
+                let hand = Expr { kind: ExprKind::Field(Box::new(Expr { kind: ExprKind::Var("user".into()), pos: pos.clone() }), "hand".into()), pos: pos.clone() };
+                self.cards_in(&hand)?;
+                self.filter(&Expr { kind: ExprKind::Binary(BinOp::And, Box::new(ident("ritual_ready")), Box::new(args[0].clone())), pos: pos.clone() })?;
+                self.int(1);
+                self.op(Op::Select);
+                put_smart(&mut self.out, 0);
+                self.op(Op::RitualSummon);
+                Ok(Ty::Cards)
             }
             "ritual_summon" => {
                 self.arity(e, name, args, &[1], "the Ritual Monster: ritual_summon(black_luster_soldier)")?;

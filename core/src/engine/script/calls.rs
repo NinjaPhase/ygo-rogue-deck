@@ -226,6 +226,9 @@ impl Duel {
                     && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up())
                     && !self.union_hosts(r).is_empty()
             }
+            card_test::EFFECTIVE => self.field_card(r).is_some_and(|f| f.position.is_face_up()) && !self.negated_at(r),
+            card_test::BANISHED_THIS_TURN => r.loc == Location::Banished && self.tracked(r).is_some_and(|t| self.lasting.banished_turn.contains(&(t, self.turn))),
+            card_test::RITUAL_READY => self.ritual_ready(env.me, r),
             _ => false,
         }
     }
@@ -308,6 +311,7 @@ impl Duel {
                 Value::Cards(ps.into_iter().filter_map(at).collect())
             }
             "unions_on" => Value::Cards(as_cards(st.stack.pop()).into_iter().flat_map(|r| self.unions_on(r)).collect()),
+            "linked_to" => Value::Cards(as_cards(st.stack.pop()).into_iter().flat_map(|r| self.links_of(r)).collect()),
             "union_hosts" => Value::Cards(as_cards(st.stack.pop()).into_iter().flat_map(|r| self.union_hosts(r)).collect()),
             "host_before" => {
                 let host = this.and_then(|f| f.equipped_to).or(left.and_then(|l| l.host));
@@ -362,6 +366,20 @@ impl Duel {
                 let log = now.and_then(|t| self.grave_log.iter().rev().find(|l| l.card == t));
                 Value::Int(log.is_some_and(|l| l.by.is_some_and(|p| ps.contains(&p)) && l.from_monsters_of.is_none_or(|p| p == l.owner)) as i32)
             }
+            "battle_damage_dealt" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.last_battle_damage[p]).sum()),
+            "has_activated" => Value::Int(as_players(st.stack.pop()).iter().any(|&p| self.lasting.activated.contains(&(p, self.turn))) as i32),
+            "counted_spell_of" => {
+                let ps = as_players(st.stack.pop());
+                // The card may have been destroyed by now: the latest count.
+                let t = env.this.and_then(|t| self.tracked(t));
+                let by = self.lasting.counted_for.iter().rev().find(|(c, _)| t.is_some_and(|t| t.uid == c.uid)).map(|&(_, p)| p);
+                Value::Int(by.is_some_and(|p| ps.contains(&p)) as i32)
+            }
+            "cards_banished_count" => {
+                let t = self.lasting.resolving_event.or(env.event.and_then(|e| self.tracked(e)));
+                Value::Int(t.map_or(0, |t| self.group_of(t).len()) as i32)
+            }
+            "draw_phase" => Value::Int((self.phase == Phase::Draw && as_players(st.stack.pop()).contains(&self.turn_player)) as i32),
             other => return Err(format!("query `{other}`")),
         };
         st.stack.push(v);
@@ -437,6 +455,10 @@ impl Duel {
                     if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
                         m.no_attack_turn = Some(turn);
                     }
+                    // Its own oath (Chaos Sorcerer).
+                    if ctx.this == Some(r) {
+                        self.lasting.attack_oaths.extend(self.tracked(r).map(|t| (t, turn)));
+                    }
                 }
             }
             "halve_original_atk" => {
@@ -458,6 +480,7 @@ impl Duel {
                         self.lasting.set_aside.push((t, by));
                     }
                     ev.push(Event::BanishedFaceDown { player: r.player });
+                    self.note_banished(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1));
                 }
             }
             "equip_from_graveyard" => {
@@ -480,7 +503,73 @@ impl Duel {
                     self.union_equip(what, host, how, me, ev);
                 }
             }
-            "summon_copy_token" => {
+            "remove_counters" => {
+                let n = as_int(st.stack.pop()).max(0) as u32;
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(f) = self.field_card_mut(r) {
+                        f.counters = f.counters.saturating_sub(n);
+                    }
+                }
+            }
+            "cannot_be_tributed" => {
+                let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
+                self.lasting.no_tribute.extend(t);
+            }
+            "cannot_attack_while_face_up" => {
+                let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
+                self.lasting.no_attack.extend(t);
+            }
+            "no_activations" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.no_activations.push((p, turn, ctx.card));
+                }
+            }
+            "no_monster_effects" | "no_spell_trap_activations" | "no_spell_trap_sets" | "negate_spell_traps_this_turn" | "negate_monsters_this_turn" | "redo_dice_this_turn" => {
+                let ps = as_players(st.stack.pop());
+                let list = match name {
+                    "no_monster_effects" => &mut self.lasting.no_monster_effects,
+                    "no_spell_trap_activations" => &mut self.lasting.no_spell_trap_use,
+                    "no_spell_trap_sets" => &mut self.lasting.no_spell_trap_sets,
+                    "negate_spell_traps_this_turn" => &mut self.lasting.negated_spell_traps,
+                    "negate_monsters_this_turn" => &mut self.lasting.negated_monsters,
+                    _ => {
+                        self.lasting.redo_card = ctx.card;
+                        &mut self.lasting.dice_redo
+                    }
+                };
+                for p in ps {
+                    list.push((p, turn));
+                }
+            }
+            "forbid_names" => {
+                let names: Vec<String> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.card_seen(r)).map(|id| self.name_key(id)).collect();
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.forbidden_names.extend(names.iter().map(|n| (p, n.clone())));
+                }
+            }
+            "final_countdown" => {
+                let uid = ctx.this.and_then(|t| self.tracked(t)).map(|t| t.uid).unwrap_or_default();
+                for p in as_players(st.stack.pop()) {
+                    if !self.lasting.countdowns.iter().any(|c| c.player == p) {
+                        self.lasting.countdowns.push(crate::engine::lasting::Countdown { player: p, uid, turns: 1 });
+                    }
+                }
+            }
+            "direct_damage_becomes" => {
+                let n = as_int(st.stack.pop());
+                for r in as_cards(st.stack.pop()) {
+                    self.lasting.direct_damage.extend(self.tracked(r).map(|t| (t, n, turn)));
+                }
+            }
+            "destroyed_along_with" => {
+                let with = as_cards(st.stack.pop()).first().and_then(|&r| self.tracked(r));
+                let what: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
+                if let Some(with) = with {
+                    self.lasting.along_with.extend(what.into_iter().map(|t| (t, with)));
+                }
+            }
+            "summon_copy_token" | "summon_original_token" => {
+                let original = name == "summon_original_token";
                 let of = as_cards(st.stack.pop()).first().copied();
                 let token = as_int(st.stack.pop()) as CardId;
                 let mut done = Vec::new();
@@ -488,7 +577,7 @@ impl Duel {
                     && self.players[me].free_monster_zone().is_some()
                     && !self.special_locked(me, ctx.card)
                     && !self.summon_banned(me, token)
-                    && !self.cannot_place_as(me, token, &self.races_of(of), true, &[])
+                    && !self.cannot_place_as(me, token, &if original { self.printed_race(of) } else { self.races_of(of) }, true, &[])
                 {
                     // Its player chooses the position.
                     if ctx.positions.is_empty() {
@@ -501,14 +590,24 @@ impl Duel {
                     }
                     let position = if ctx.positions.remove(0) { Position::FaceUpDefense } else { Position::FaceUpAttack };
                     let index = |list: &[&str], v: Vec<String>| v.first().and_then(|x| list.iter().position(|y| y.eq_ignore_ascii_case(x))).unwrap_or(0) as u8;
-                    let as_monster = crate::state::TrapMonster {
+                    let printed = self.card_at(of).and_then(|id| self.card(id)).filter(|c| original && c.is_monster()).cloned();
+                    let as_monster = if let Some(c) = printed {
+                        crate::state::TrapMonster {
+                            race: index(&RACES, c.race.into_iter().collect()),
+                            attribute: index(&ALL_ATTRIBUTES, c.attribute.into_iter().collect()),
+                            level: c.level,
+                            atk: self.original_atk_of(of),
+                            def: c.def.max(0),
+                            effect: false,
+                        }
+                    } else { crate::state::TrapMonster {
                         race: index(&RACES, self.races_of(of)),
                         attribute: index(&ALL_ATTRIBUTES, self.attributes_of(of)),
                         level: self.level_of(of),
                         atk: self.atk(of),
                         def: self.def(of),
                         effect: false,
-                    };
+                    } };
                     if let Some(r) = self.summon_token(me, token, position, ctx.card, ev) {
                         if let Some(m) = self.field_card_mut(r) {
                             m.trap_monster = Some(as_monster);
@@ -521,10 +620,11 @@ impl Duel {
             "roll_and_choose" => {
                 let n = as_int(st.stack.pop()).clamp(1, 6) as usize;
                 if ctx.declared.is_empty() {
-                    let rolls: Vec<u8> = (0..n).map(|_| rand::Rng::gen_range(&mut self.rng, 1..=6u8)).collect();
-                    for &result in &rolls {
-                        ev.push(Event::DiceRolled { player: me, result });
-                    }
+                    let Some(rolls) = self.rolls_kept(me, n, ev) else {
+                        st.stack.push(Value::Int(n as i32));
+                        st.pc = at;
+                        return false;
+                    };
                     let mut results: Vec<u16> = rolls.into_iter().map(u16::from).collect();
                     results.dedup();
                     self.declaring = Some((me, ctx.card, DeclareKind::Option, results.iter().map(|r| r.to_string()).collect(), results));
@@ -670,6 +770,11 @@ impl Duel {
             _ => debug_assert!(false, "act `{name}`"),
         }
         true
+    }
+
+    /// The Type printed on the monster at `r`.
+    fn printed_race(&self, r: CardRef) -> Vec<String> {
+        self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect()
     }
 
     /// `p` Special Summons one `token` by the effect of the card `by`: where

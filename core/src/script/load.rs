@@ -387,6 +387,23 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 d.whose = controller(w);
                 Trigger::MonstersToGrave
             }
+            Some([ev, _, _]) if ev == event::CARDS_BANISHED => Trigger::CardsBanished,
+            Some([ev, _, _]) if ev == event::DAMAGE_STEP_END_ATTACKED => Trigger::DamageStepEndAttacked,
+            Some([ev, _, _]) if ev == event::SPELL_RESOLVED => Trigger::SpellResolved,
+            Some([ev, _, _]) if ev == event::SPELL_COUNTED => Trigger::SpellCounted,
+            Some([ev, 0, _]) if ev == event::DESTROYED_TO_GRAVEYARD => Trigger::DestroyedToGrave,
+            Some([ev, w, by_effect]) if ev == event::DESTROYED_TO_GRAVEYARD => {
+                d.whose = controller(w);
+                d.not_by_battle = by_effect == 1;
+                // A Quick Effect from the hand answers it in the window it
+                // opens (Desrook Archfiend); a face-up card triggers.
+                if e.speed >= 2 {
+                    d.event = ev;
+                    Trigger::Happened
+                } else {
+                    Trigger::MonsterDestroyed
+                }
+            }
             Some([ev, w, _]) if ev == event::WOULD_BE_SUMMONED => {
                 d.whose = controller(w);
                 Trigger::WouldSummon
@@ -591,6 +608,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.from_deck = e.from == Some(1);
         d.from_extra = e.from == Some(super::op::FROM_EXTRA);
         d.from_union = e.from == Some(super::op::FROM_UNION);
+        d.from_banished = e.from == Some(super::op::FROM_BANISHED);
         d.damage_step_too = e.damage_step;
         d.to_opponent = e.to_opponent;
         d.ignores_graveyard_lock = e.ignores_graveyard_lock;

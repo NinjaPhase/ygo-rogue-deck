@@ -88,6 +88,9 @@ pub enum Happening {
     /// The only monster a battle destroyed went to its owner's GY, at
     /// `at`, from `controller`'s field (Time Machine).
     BattleDestroyed { at: CardRef, card: CardId, controller: PlayerId },
+    /// A monster of `controller`'s was destroyed on the field, by battle or
+    /// an effect, and went to its owner's GY, at `at` (Desrook Archfiend).
+    MonsterDestroyed { at: CardRef, card: CardId, controller: PlayerId },
 }
 
 /// What kind of decision the engine is waiting for.
@@ -149,6 +152,10 @@ pub struct TimedReturn {
     /// its owner's hand.
     pub zone: Option<(PlayerId, usize, Position)>,
 }
+
+/// [`TimedReturn::left`] of a card back in this turn's End Phase (Strike
+/// Ninja), not after some Standby Phases.
+pub(super) const END_PHASE_RETURN: u32 = u32::MAX;
 
 /// A card in the GY coming back to the field at a player's next Standby
 /// Phase (Revival Jam): no chain.
@@ -318,6 +325,9 @@ pub struct Link {
     /// A Spell Card's activation: the cards face-up as it was activated
     /// that gain a Spell Counter as it resolves (rule `spell-counters`).
     pub spell_watchers: Vec<Tracked>,
+    /// The cards face-up on the field as this Spell Card was activated: only
+    /// they count it (Tower of Babel).
+    pub(super) face_up: Vec<Tracked>,
 }
 
 /// In `used_this_turn`, the number of the Trap Card a `trap_same_turn()`
@@ -345,6 +355,8 @@ pub(super) struct Avenged {
     /// Destroyed in this turn's Standby Phase of the owner: the next one
     /// counts.
     pub(super) in_standby: Option<u32>,
+    /// It was face-up (Gernia).
+    pub(super) face_up: bool,
 }
 
 /// Timidity: Set Spells and Traps aren't destroyed until the next End Phase
@@ -416,6 +428,7 @@ impl Link {
             left: Vec::new(),
             declared: None,
             spell_watchers: Vec::new(),
+            face_up: Vec::new(),
         }
     }
 }
@@ -454,6 +467,8 @@ pub(super) struct Picking {
     /// The monster to Tribute for an attack, not an effect's pick (Panther
     /// Warrior): the attacker's zone and its target, attacking once picked.
     pub(super) attack: Option<(usize, AttackTarget)>,
+    /// No two cards of the same name (Mustering of the Dark Scorpions).
+    pub(super) distinct: bool,
 }
 
 impl Picking {
@@ -475,6 +490,7 @@ impl Picking {
             ritual: None,
             sum_exact: false,
             attack: None,
+            distinct: false,
         }
     }
 

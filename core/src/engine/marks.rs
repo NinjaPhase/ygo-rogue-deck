@@ -27,19 +27,22 @@ impl Duel {
     /// The marks on the face-up card at `r` (none for an empty zone or a
     /// face-down card).
     pub fn marks(&self, r: CardRef) -> Marks {
-        if self.field_card(r).filter(|f| f.position.is_face_up()).is_none() {
-            return Marks::default();
-        }
+        let Some(counters) = self.field_card(r).filter(|f| f.position.is_face_up()).map(|f| f.counters) else { return Marks::default() };
+        // Spell Counters, on a card whose text is about them (Tower of
+        // Babel, Legendary Flame Lord).
+        let holds = self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.text.contains("Spell Counter"));
+        let spell = (counters > 0 && holds).then_some((counters, None));
         let doom = self.field_card(r).and_then(|f| f.doom).map(|d| Timer { left: d.left, of: d.of });
         let f = self.field_card(r);
         let held = f.map_or(0, |f| f.spell_counters);
         // Spell Counters: on a card that can hold them, or still on one
-        // (a negated Spell/Trap keeps them).
+        // (a negated Spell/Trap keeps them); else Tower of Babel's counters.
         let spell = match self.spell_counter_kind(r) {
             Some((max, _)) => Some((held, (max > 0).then_some(max))),
-            None => (held > 0).then_some((held, None)),
+            None if held > 0 => Some((held, None)),
+            None => spell,
         };
-        let other = f.map(|f| f.counters).filter(|&n| n > 0);
+        let other = f.map(|f| f.counters).filter(|&n| n > 0 && !holds);
         Marks { timer: self.lasting_left(r), doom, spell, other }
     }
 

@@ -146,6 +146,8 @@ impl Duel {
                     self.type_picked(p, card, ev);
                 }
             }
+            // Spatial Collapse: the cards over its limit.
+            Action::Pick { card } if self.lasting.choosing_excess => self.excess_picked(card, ev),
             // An "up to" pick stops here (The Cheerful Coffin).
             Action::Pass if self.picking.is_some() => {
                 self.picking = None;
@@ -189,6 +191,12 @@ impl Duel {
                     return;
                 }
                 self.opp_target_link = None;
+                if std::mem::take(&mut self.targets_after_cost) {
+                    self.note_face_up_targets();
+                    let me = self.chain[li].player;
+                    self.offer_answer(me, ev);
+                    return;
+                }
                 self.after_activation(ev);
             }
             Action::Pick { card } => {
@@ -201,6 +209,11 @@ impl Duel {
                     p.picked.push(card);
                     self.picking = Some(p);
                     return;
+                }
+                // Not another of that name.
+                if p.distinct {
+                    let name = self.card_at(card).map(|id| self.name_key(id));
+                    p.options.retain(|&r| r == card || self.card_at(r).map(|id| self.name_key(id)) != name);
                 }
                 // More to pick: ask again.
                 if p.take(card) {
@@ -308,6 +321,13 @@ impl Duel {
                 {
                     ctx.answers.push(yes);
                 }
+                // Dice Re-Roll.
+                if let Some(roll) = self.lasting.rolling.as_mut() {
+                    if let Some((_, ctx)) = self.vm_suspended.as_mut() {
+                        ctx.answers.pop();
+                    }
+                    roll.answer = Some(yes);
+                }
                 self.resolve_chain(ev);
             }
             Action::CallCoin { heads } => {
@@ -353,6 +373,7 @@ impl Duel {
     fn check_state(&mut self, ev: &mut Vec<Event>) {
         self.sync_locks();
         self.check_monster_rules(ev);
+        self.check_field_limit();
         // Banished instead of sent to the GY (Banisher of the Light).
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });
@@ -488,7 +509,7 @@ impl Duel {
                     let Some(eff) = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned() else { continue };
                     // Its player activates it (even with nothing to choose:
                     // the duel screen shows the step), or passes if they may.
-                    if self.target_options(&eff, c.player, c.source, c.trigger_card).is_empty() {
+                    if self.use_locked(c.player, c.source, c.card, &eff) || self.target_options(&eff, c.player, c.source, c.trigger_card).is_empty() {
                         continue;
                     }
                     self.choosing = Some(c);
@@ -666,6 +687,13 @@ impl Duel {
                         && let Some(card) = self.card_at(r)
                     {
                         self.spawn_trigger(r, card, Trigger::DamageStepEnd, None);
+                    }
+                    // The monster it attacked, still there (Des Kangaroo).
+                    if let Some((a, t)) = attacker
+                        && let Some(d) = self.lasting.defended.and_then(|t| self.find(t)).filter(|d| d.loc == Location::Monster)
+                        && let Some(card) = self.card_at(d)
+                    {
+                        self.spawn_trigger(d, card, Trigger::DamageStepEndAttacked, Some(a).filter(|&a| self.is(a, t)));
                     }
                     // The monster it attacked face-down, still there (Giant
                     // Axe Mummy).

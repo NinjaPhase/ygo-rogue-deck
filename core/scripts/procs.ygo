@@ -240,3 +240,35 @@ template destroy_attacked_face_down effect {
     condition: [ when(attacks_face_down(this)) ];
     resolve: [ destroy(all(face_down, $event.card)) ];
 }
+
+// The "Chaos" monsters: Special Summoned from the hand by banishing 1 LIGHT
+// and 1 DARK monster from their player's GY.
+template chaos_summon summon {
+    cost: [
+        select(monster & attribute == LIGHT, 1, $user.graveyard, 1),
+        select(monster & attribute == DARK, 1, $user.graveyard, 2),
+        banish($out.1 | $out.2)
+    ];
+}
+
+// The "Archfiend" monsters: "The controller of this card pays <n> Life Points
+// during each of his/her Standby Phases (this is not optional)": destroyed if
+// they can't. Under "Pandemonium" they needn't, but may. "Battle-Scarred" on
+// the monster makes the opponent pay as much (rule `archfiend-upkeep`).
+proc archfiend_pays(n) [
+    pay_lp($user, n),
+    // It is the opponent of the player of "Battle-Scarred" who pays: this
+    // card's own player again, if they took control of it.
+    if(count(name == battle_scarred & effective, linked_to(this) & $user.field) > 0 & lp($opp) >= n, [ pay_lp($opp, n) ]),
+    if(count(name == battle_scarred & effective, linked_to(this) & $opp.field) > 0 & lp($user) >= n, [ pay_lp($user, n) ])
+];
+
+template archfiend_upkeep(n) effect {
+    condition: [ during($user.standby_phase) ];
+    maintenance: true;
+    resolve: [
+        if(on_field(name == pandemonium & effective),
+            [ if(lp($user) >= n, [ if(ask("Pay LP for your \"Archfiend\" monster anyway?"), [ archfiend_pays(n) ]) ]) ],
+            [ if(lp($user) >= n, [ archfiend_pays(n) ], [ destroy(this) ]) ])
+    ];
+}

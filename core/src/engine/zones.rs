@@ -35,6 +35,10 @@ impl Duel {
         if spell_trap && (self.rule_on(rule::SPELL_TRAP_DESTROY_PROOF, r) || !targets.contains(&me) && self.rule_on(rule::UNTARGETED_SPELL_TRAP_DESTROY_PROOF, r)) {
             return true;
         }
+        // Pandemonium Watchbear.
+        if self.effect_player.is_some_and(|by| self.live_rules(rule::OPPONENT_EFFECT_PROOF).iter().any(|&(at, pred)| at.player != by && self.script_pred_on(at, pred, r))) {
+            return true;
+        }
         if source != Some(me)
             && let Some(f) = self.field_card_mut(r).filter(|f| f.shields > 0)
         {
@@ -115,7 +119,7 @@ impl Duel {
                     self.equip_news(p, s.card, true);
                 }
                 if let Some(m) = s.equipped_to.and_then(|t| self.find(t)) {
-                    if s.tie.ends_with {
+                    if s.tie.ends_with && !s.tie.bound_leaves {
                         // Mask of Dispel leaving lets its Spell be.
                     } else {
                         self.let_go(m, s.tie, true, ev);
@@ -193,6 +197,7 @@ impl Duel {
         if self.banisher().is_some() {
             self.players[owner].banished.push(moved);
             self.banished_instead.push((owner, card));
+            self.note_banished(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1));
             return;
         }
         self.players[owner].graveyard.push(moved);
@@ -300,6 +305,7 @@ impl Duel {
         }
         self.players[owner].banished.push(moved);
         ev.push(Event::Banished { player: from, card, by });
+        self.note_banished(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1));
         true
     }
 
@@ -320,6 +326,7 @@ impl Duel {
         // Thief): its trigger in the GY.
         let equipped = !battle && r.loc == Location::SpellTrap && self.field_card(r).is_some_and(|f| f.equipped_to.is_some() && !f.tie.link);
         let owner = self.owner_of(r);
+        let me = self.tracked(r);
         // Its Union Monster is destroyed instead (Y-Dragon Head).
         if !battle
             && r.loc == Location::Monster
@@ -410,7 +417,20 @@ impl Duel {
             && self.card(card).is_some_and(|c| c.is_monster())
         {
             let in_standby = (self.phase == Phase::Standby && self.turn_player == owner).then_some(self.turn);
-            self.avenged.push(Avenged { is: c.tracked(), owner, in_standby });
+            self.avenged.push(Avenged { is: c.tracked(), owner, in_standby, face_up: face_up && r.loc == Location::Monster });
+        }
+        // Destroyed from anywhere (Granadora), and a monster on the field
+        // (Desrook Archfiend, Pandemonium, Cloning).
+        if let Some(c) = in_grave {
+            let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
+            self.spawn_trigger(at, card, Trigger::DestroyedToGrave, None);
+            if r.loc == Location::Monster {
+                self.note_monster_destroyed(at, r.player, battle);
+                if let Some(was) = me {
+                    self.destroy_tied(was, ev);
+                }
+            }
+            debug_assert_eq!(self.tracked(at).map(|t| t.uid), Some(c.uid));
         }
         // Destroyed by anything on the field (Chimera the Flying Mythical
         // Beast): its effect starts in the GY, or where it was banished.
@@ -518,7 +538,8 @@ impl Duel {
     /// their free Monster Zone: its new place. `until`: the turn in whose
     /// End Phase it goes back (`None`: it is going back now).
     pub(super) fn move_control(&mut self, r: CardRef, p: PlayerId, until: Option<u32>, ev: &mut Vec<Event>) -> Option<CardRef> {
-        if r.loc != Location::Monster || r.player == p {
+        // Spatial Collapse: no room to take it (going back, there is).
+        if r.loc != Location::Monster || r.player == p || until.is_some() && self.field_room(p) == 0 {
             return None;
         }
         // Blindly Loyal Goblin.
@@ -697,7 +718,7 @@ impl Duel {
         self.group_summons(spawned_from);
         let mut due = Vec::new();
         self.returns.retain_mut(|t| {
-            if t.standby_of != p {
+            if t.standby_of != p || t.left == END_PHASE_RETURN {
                 return true;
             }
             t.left = t.left.saturating_sub(1);
@@ -707,6 +728,13 @@ impl Duel {
             due.push(*t);
             false
         });
+        self.give_back(due, ev);
+    }
+
+    /// The End Phase: the cards banished until it come back (Strike Ninja).
+    pub(super) fn end_phase_banish_returns(&mut self, ev: &mut Vec<Event>) {
+        let (due, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.returns).into_iter().partition(|t| t.left == END_PHASE_RETURN);
+        self.returns = rest;
         self.give_back(due, ev);
     }
 

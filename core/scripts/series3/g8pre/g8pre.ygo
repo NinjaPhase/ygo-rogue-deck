@@ -1,0 +1,10 @@
+// Yu-Gi-Oh! Duel Monsters 8's pre-order card (OCG, 2003-03-20).
+
+card dark_magician_knight {
+    summon_condition: special_only(by = knights_title), no_revival;
+    effect {
+        label: "When this card is Special Summoned: Target 1 card on the field; destroy that target.";
+        condition: [ when(summoned(this, SPECIAL)) ];
+        resolve: [ target(card, 1, ($user | $opp).field, 1), destroy($target.1) ];
+    }
+}

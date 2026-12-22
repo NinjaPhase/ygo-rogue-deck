@@ -1,0 +1,26 @@
+// Yu-Gi-Oh! Volume 31's promotional card (OCG, 2002-12-04).
+
+card judgment_of_the_pharaoh {
+    lists: { yu_jo_friendship: mention, unity: mention };
+    effect {
+        label: "Pay half of your LP. Select and activate an appropriate effect which can be applied: ● If \"Yu-Jo Friendship\" is in your Graveyard, until the end of this turn: your opponent cannot Normal Summon, Set, Flip Summon, or Special Summon a monster(s) or activate an Effect Monster's effect. ● If \"Unity\" is in your Graveyard, until the end of this turn: negate the effects of all Spell and Trap Cards on your opponent's side of the field, and your opponent cannot activate or Set Spell or Trap Cards.";
+        cost: [
+            choose_effect(
+                "Your opponent cannot Summon or Set monsters, or activate monster effects, this turn", count(name == yu_jo_friendship, $user.graveyard) > 0,
+                "Negate your opponent's Spells and Traps, and they cannot activate or Set any, this turn", count(name == unity, $user.graveyard) > 0
+            ),
+            pay_lp($user, half)
+        ];
+        resolve: [
+            if(declared() == 0 & count(name == yu_jo_friendship, $user.graveyard) > 0,
+                // UNSURE: the text only says they can't activate monster
+                // effects. Negating their monsters too, and monster effects
+                // already on the chain, is what ygopro and EDOPro do; no
+                // official ruling found (rule `judgment-of-the-pharaoh`).
+                // Without it, remove `negate_monsters_this_turn`.
+                [ no_normal_summons($opp), no_summons($opp), no_monster_effects($opp), negate_monsters_this_turn($opp) ]),
+            if(declared() == 1 & count(name == unity, $user.graveyard) > 0,
+                [ negate_spell_traps_this_turn($opp), no_spell_trap_activations($opp), no_spell_trap_sets($opp) ])
+        ];
+    }
+}

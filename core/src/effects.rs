@@ -101,6 +101,12 @@ pub struct EffectDecl {
     pub from_extra: bool,
     /// `from: union;`: a Union Monster's effect as an Equip Card.
     pub from_union: bool,
+    /// `from: banished;`: a phase effect that works while the card is
+    /// banished (D.D. Scout Plane).
+    pub from_banished: bool,
+    /// `destroyed_to_graveyard(..., by = effect)`: not by battle
+    /// (Pandemonium).
+    pub not_by_battle: bool,
     /// `damage_step: true;`: in damage calculation's window too.
     pub damage_step_too: bool,
     /// `to_opponent: true;`: the procedure summons to the opponent's field
@@ -187,6 +193,23 @@ pub enum Trigger {
     /// Monsters were sent to a GY together (`monsters_sent_to_graveyard`:
     /// Coffin Seller).
     MonstersToGrave,
+    /// The end of the Damage Step in which this monster was attacked, still
+    /// on the field (Des Kangaroo).
+    DamageStepEndAttacked,
+    /// A Spell Card finished resolving, its activation not negated; used by
+    /// the player who activated it (Spirit of the Pot of Greed).
+    SpellResolved,
+    /// Cards were banished, once for those banished together (Soul
+    /// Absorption).
+    CardsBanished,
+    /// This card was destroyed, from anywhere, and sent to the GY
+    /// (Granadora).
+    DestroyedToGrave,
+    /// A monster of `whose` was destroyed on the field and sent to the GY
+    /// (Pandemonium; Desrook Archfiend in the hand).
+    MonsterDestroyed,
+    /// `counts_spells` put a counter on this card (Tower of Babel).
+    SpellCounted,
     /// The end of the Damage Step of this monster's attack, if damage
     /// calculation was performed and it is still on the field
     /// (`damage_step_end(this)`: Spear Dragon).

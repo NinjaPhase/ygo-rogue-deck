@@ -8,8 +8,8 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2002-11-21** | Power of the Guardian (O304) | none | 0 | Duelist Legacy Volume.3, 2002-12-12 (135/136 playable) |
-| **TCG** | **2003-10-10** | Magician's Force (MFC) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | Dark Crisis (DCR), 2003-12-01 (58/106 playable) |
+| **OCG** | **2003-04-24** | Controller of Chaos (O306) | 2002-12-12, Duelist Legacy Volume.3 (ODL3) | 2 | Invader of Darkness, 2003-07-17 (7/57 playable) |
+| **TCG** | **2003-12-01** | Dark Crisis (DCR) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | - |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -19,45 +19,46 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ## OCG
 
-### Missing up to 2002-11-21
+### Missing up to 2003-04-24
 
-Nothing.
+Each card is listed once, under the first set it was printed in.
+
+| Released | Set | Playable | Cards needing a script |
+|---|---|---|---|
+| 2002-12-12 | Duelist Legacy Volume.3 (ODL3) | 135/136 | Marie the Fallen One |
+| 2003-04-24 | Duelist Legacy Volume.5 (ODL5) | 135/136 | After Genocide |
 
 Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
 
-### Next after 2002-11-21
+No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 2003-01-16; Yu-Gi-Oh! Duel Monsters International: Worldwide Edition promotional cards, 2003-04-17.
+
+### Next after 2003-04-24
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2002-12-04 | Yu-Gi-Oh! Volume 31 promotional card | 0/1 | 1 |
-| 2002-12-12 | Duelist Legacy Volume.3 | 135/136 | 1 |
-| 2003-02-20 | Threat of the Dark Demon World | 5/53 | 48 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction promotional cards | 0/3 | 3 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction pre-order promotional card | 0/1 | 1 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 1 promotional card | 0/1 | 1 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 2 promotional card | 0/1 | 1 |
-| 2003-04-08 | Limited Edition 5 | 4/10 | 6 |
-| 2003-04-17 | Yu-Gi-Oh! Duel Monsters International: Worldwide Edition Game Guide promotional card | 0/1 | 1 |
-| 2003-04-24 | Controller of Chaos | 5/57 | 52 |
-| 2003-04-24 | Duelist Legacy Volume.5 | 135/136 | 1 |
 | 2003-05-22 | Structure Deck: Yugi Volume 2 | 55/56 | 1 |
+| 2003-07-17 | Invader of Darkness | 7/57 | 50 |
+| 2003-08-07 | Structure Deck: Joey Volume 2 | 54/55 | 1 |
+| 2003-09-19 | The Valuable Book 6 promotional cards | 0/3 | 3 |
+| 2003-11-20 | The Sanctuary in the Sky | 6/57 | 51 |
+| 2003-12-11 | Structure Deck: Kaiba Volume 2 | 53/57 | 1 |
+| 2003-12-20 | Premium Pack 6 | 0/6 | 6 |
 
 ## TCG
 
-### Missing up to 2003-10-10
+### Missing up to 2003-12-01
 
 | Released | Set | Playable | Cards needing a script (first OCG set) |
 |---|---|---|---|
-| 2003-03-01 | Labyrinth of Nightmare (LON) | 104/105 | Marie the Fallen One (Duelist Legacy Volume.3, 2002-12-12) |
-| 2003-06-06 | Legacy of Darkness (LOD) | 100/101 | After Genocide (Duelist Legacy Volume.5, 2003-04-24) |
+| 2003-03-01 | Labyrinth of Nightmare (LON) | 104/105 | Marie the Fallen One (Duelist Legacy Volume.3 (ODL3), 2002-12-12) |
+| 2003-06-06 | Legacy of Darkness (LOD) | 100/101 | After Genocide (Duelist Legacy Volume.5 (ODL5), 2003-04-24) |
 
 No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BPT), 2002-10-04; Starter Deck: Joey Deluxe Edition, 2003-04.
 
-### Next after 2003-10-10
+### Next after 2003-12-01
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
-| 2003-12-01 | Dark Crisis (DCR) | 58/106 | 48 from Threat of the Dark Demon World |
 
 ## Sources
 

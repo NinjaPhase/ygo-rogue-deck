@@ -88,7 +88,8 @@ pub(super) struct Lasting {
     pub(super) kept_type: [Option<String>; 2],
     /// This player is choosing it.
     pub(super) choosing_type: Option<PlayerId>,
-    /// The Ritual Monster whose Tributes are being picked.
+    /// The Ritual Monster whose Tributes are being picked, and whether their
+    /// Levels must be exactly its own (Contract with the Abyss).
     pub(super) ritual: Option<CardId>,
     /// A Tribute Summoned monster that left the field (as the card it
     /// became, one move on) and its Tributes (`FieldCard::tributed`):
@@ -137,6 +138,108 @@ pub(super) struct Lasting {
     /// Cards leaving their owner's hand by an effect of the opponent's, on
     /// their way to the GY (Despair from the Dark).
     pub(super) opp_from_hand: Vec<CardId>,
+    pub(super) ritual_exact: bool,
+    /// Cards one event happened to at once (banished, destroyed or drawn
+    /// together), by the first of them: `$event.cards`.
+    pub(super) groups: Vec<(u32, EventKind, PlayerId, Vec<Tracked>)>,
+    /// What set off the link resolving now.
+    pub(super) resolving_event: Option<Tracked>,
+    /// Cards banished, and when (D.D. Scout Plane).
+    pub(super) banished_turn: Vec<(Tracked, u32)>,
+    /// Who used an effect this turn, and who may use no other, with the
+    /// card whose oath it is (Chaos Emperor Dragon).
+    pub(super) activated: Vec<(PlayerId, u32)>,
+    pub(super) no_activations: Vec<(PlayerId, u32, CardId)>,
+    /// No monster effects (Judgment of the Pharaoh).
+    pub(super) no_monster_effects: Vec<(PlayerId, u32)>,
+    /// No Spell/Trap Cards or effects of theirs activated (Sasuke Samurai
+    /// #2), or none Set, or those on their field negated (Judgment of the
+    /// Pharaoh).
+    pub(super) no_spell_trap_use: Vec<(PlayerId, u32)>,
+    pub(super) no_spell_trap_sets: Vec<(PlayerId, u32)>,
+    pub(super) negated_spell_traps: Vec<(PlayerId, u32)>,
+    /// Their monsters' effects negated (Judgment of the Pharaoh, as EDOPro
+    /// has it: rule `judgment-of-the-pharaoh`).
+    pub(super) negated_monsters: Vec<(PlayerId, u32)>,
+    /// Names a player can't activate cards of any more (Cursed Seal of the
+    /// Forbidden Spell).
+    pub(super) forbidden_names: Vec<(PlayerId, String)>,
+    /// Monsters that can't be Tributed (Archfiend's Roar), or can't attack
+    /// (Silent Doom), while they stay as they are.
+    pub(super) no_tribute: Vec<Tracked>,
+    pub(super) no_attack: Vec<Tracked>,
+    /// Monsters that gave up attacking to use their effect (Chaos
+    /// Sorcerer): lifted if its activation is negated.
+    pub(super) attack_oaths: Vec<(Tracked, u32)>,
+    /// What a direct attack by them does this turn (Dark Scorpion
+    /// Combination).
+    pub(super) direct_damage: Vec<(Tracked, i32, u32)>,
+    /// Who may have a die rolled again this turn (Dice Re-Roll).
+    pub(super) dice_redo: Vec<(PlayerId, u32)>,
+    /// Final Countdowns: whose, the card, and the turns passed.
+    pub(super) countdowns: Vec<Countdown>,
+    /// Tokens destroyed with another monster (Cloning).
+    pub(super) along_with: Vec<(Tracked, Tracked)>,
+    /// Whose Spell Card each card last got a counter for (Tower of Babel).
+    pub(super) counted_for: Vec<(Tracked, PlayerId)>,
+    /// The monster attacked in the damage calculation just done.
+    pub(super) defended: Option<Tracked>,
+    /// The original ATK of the monsters Tributed for a Tribute Summon, by
+    /// the monster summoned (Great Maju Garzett), till it leaves the field
+    /// or is turned face-down.
+    pub(super) tributed_atk: Vec<(Tracked, Vec<i32>)>,
+    /// Which cards' effects already answered what happened at once.
+    pub(super) answered: Vec<(Tracked, usize, u32)>,
+    /// `picking` is the cards over Spatial Collapse's limit.
+    pub(super) choosing_excess: bool,
+    /// Dice rolled that a player may have rolled again, and the card that
+    /// lets them.
+    pub(super) rolling: Option<Rolling>,
+    pub(super) redo_card: CardId,
+    /// The "Archfiend" dice already rolled for the link resolving.
+    pub(super) archfiend_rolls: usize,
+}
+
+/// Dice rolled, waiting on whether they are rolled again.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Rolling {
+    pub(super) results: Vec<u8>,
+    /// Who is being asked, and what they said.
+    pub(super) asked: Option<PlayerId>,
+    pub(super) answer: Option<bool>,
+    pub(super) declined: Vec<PlayerId>,
+}
+
+/// What happened to the cards of one of [`Lasting::groups`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum EventKind {
+    Banished,
+    Destroyed,
+    Drawn,
+}
+
+/// A Final Countdown under way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Countdown {
+    pub(super) player: PlayerId,
+    /// The card, in the GY as a rule (Pyro Clock of Destiny finds it).
+    pub(super) uid: crate::pile::Uid,
+    pub(super) turns: u32,
+}
+
+impl Lasting {
+    /// A new turn, `turn`: what held for the last one is over.
+    pub(super) fn new_turn(&mut self, turn: u32) {
+        self.groups.clear();
+        self.activated.clear();
+        self.no_activations.clear();
+        self.attack_oaths.clear();
+        for l in [&mut self.no_monster_effects, &mut self.no_spell_trap_use, &mut self.no_spell_trap_sets, &mut self.negated_spell_traps, &mut self.negated_monsters, &mut self.dice_redo] {
+            l.retain(|&(_, t)| t >= turn);
+        }
+        self.banished_turn.clear();
+        self.direct_damage.clear();
+    }
 }
 
 impl Duel {
@@ -204,7 +307,7 @@ impl Duel {
     /// a zone for it, and no more than Kaiser Colosseum lets them have.
     pub(super) fn has_room(&self, p: PlayerId, freed: usize) -> bool {
         let have = self.players[p].monsters.iter().flatten().count().saturating_sub(freed);
-        (freed > 0 || self.players[p].free_monster_zone().is_some()) && self.monster_limit(p).is_none_or(|n| have < n)
+        (freed > 0 || self.players[p].free_monster_zone().is_some()) && self.monster_limit(p).is_none_or(|n| have < n) && self.field_room(p).saturating_add(freed) > 0
     }
 
     /// `p` can't place the monster `id` on their field (face-up or not),
@@ -221,6 +324,10 @@ impl Duel {
         if let Some(limit) = self.monster_limit(p)
             && self.players[p].monsters.iter().flatten().count().saturating_sub(freed.iter().filter(mine).count()) >= limit
         {
+            return true;
+        }
+        // Spatial Collapse.
+        if self.field_room(p).saturating_add(freed.iter().filter(|r| r.player == p && is_field(r.loc)).count()) == 0 {
             return true;
         }
         face_up && self.cannot_be_face_up(p, id, races, freed)
@@ -332,7 +439,7 @@ impl Duel {
     /// The face-up Spells and Traps with a `trigger` effect, whose own
     /// activation isn't still on the chain: where, the card, and whose
     /// events it answers.
-    fn watchers(&self, trigger: Trigger) -> Vec<(CardRef, CardId, Vec<PlayerId>)> {
+    pub(super) fn watchers(&self, trigger: Trigger) -> Vec<(CardRef, CardId, Vec<PlayerId>)> {
         let mut out = Vec::new();
         for p in [self.turn_player, opponent(self.turn_player)] {
             for at in (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)) {
@@ -450,7 +557,7 @@ impl Duel {
     }
 
     /// Whether the duel waits for a player's answer.
-    fn awaiting(&self) -> bool {
+    pub(super) fn awaiting(&self) -> bool {
         self.window.is_some()
             || self.choosing.is_some()
             || self.picking.is_some()
@@ -524,6 +631,7 @@ impl Duel {
                         ritual: None,
                         sum_exact: false,
                         attack: None,
+                        distinct: false,
                     });
                     return;
                 }

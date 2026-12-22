@@ -20,6 +20,7 @@ impl Duel {
         self.registered.clear();
         self.struggles.clear();
         self.struggle_marks.clear();
+        self.lasting.new_turn(self.turn);
         for p in &mut self.players {
             p.normal_summoned_this_turn = false;
             p.summoned_this_turn = false;
@@ -158,6 +159,7 @@ impl Duel {
                 self.phase_triggers(tp, Trigger::Standby);
             }
             Phase::End => {
+                self.end_phase_banish_returns(ev);
                 self.count_end_phase(tp, ev);
                 // Interdimensional Matter Transporter, Magical Scientist.
                 self.end_phase_returns(ev);
@@ -211,7 +213,7 @@ impl Duel {
             for r in refs {
                 let Some(m) = self.field_card(r).filter(|m| m.position.is_face_up()) else { continue };
                 let card = m.card;
-                let fires = |e: &EffectDecl| e.trigger == trigger && !e.from_grave && e.during.is_some_and(|d| players_for(d.whose, p).contains(&tp));
+                let fires = |e: &EffectDecl| e.trigger == trigger && !e.from_grave && !e.from_banished && e.during.is_some_and(|d| players_for(d.whose, p).contains(&tp));
                 let Some(c) = self.card(card) else { continue };
                 let due: Vec<(usize, bool)> = c.effects.iter().enumerate().filter(|(_, e)| fires(e)).map(|(k, e)| (k, e.maintenance)).collect();
                 for (effect, upkeep) in due {
@@ -237,6 +239,15 @@ impl Duel {
                     .is_some_and(|d| players_for(d.whose, p).contains(&tp));
                 if fires {
                     self.spawn_trigger(CardRef::grave(p, i), card, trigger, None);
+                }
+            }
+            // The banished ones that say so (D.D. Scout Plane).
+            for i in 0..self.players[p].banished.len() {
+                let Some(card) = self.players[p].banished.card(i).map(|c| c.id) else { continue };
+                let at = CardRef::new(p, Location::Banished, i);
+                let Some((k, e)) = self.card(card).and_then(|c| c.effects.iter().cloned().enumerate().find(|(_, e)| e.trigger == trigger && e.from_banished)) else { continue };
+                if e.during.is_some_and(|d| players_for(d.whose, p).contains(&tp)) && !self.banished_face_down(at) && self.script_conditions_hold(&e, p, Some(at), None) {
+                    self.spawn_effect(p, at, card, k, None);
                 }
             }
         }
@@ -367,6 +378,10 @@ impl Duel {
                     self.drawn_face_up.push(moved.uid);
                 }
                 ev.push(Event::Draw { player, card });
+                let last = CardRef::hand(player, self.players[player].hand.len() - 1);
+                if let Some(t) = self.tracked(last) {
+                    self.note_group(super::lasting::EventKind::Drawn, player, t);
+                }
                 // Its own effect on being drawn (Parasite Paracide).
                 if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Drawn)) {
                     let at = CardRef::hand(player, self.players[player].hand.len() - 1);
@@ -403,7 +418,8 @@ impl Duel {
                     .is_some_and(|e| players_for(e.whose, p).contains(&player) && !(e.from_field && in_draw_phase));
                 let waiting = self.spawned.iter().any(|t| matches!(t, Todo::Effect(c) if c.source == r && c.trigger == Trigger::Drew));
                 if fires && !waiting {
-                    self.spawn_trigger(r, card, Trigger::Drew, None);
+                    let at = CardRef::hand(player, self.players[player].hand.len() - 1);
+                    self.spawn_trigger(r, card, Trigger::Drew, Some(at));
                 }
             }
         }
@@ -479,6 +495,9 @@ impl Duel {
             }
             self.put_in_grave(owner, moved, false);
             ev.push(Event::SentToGrave { player: p, card });
+        }
+        if self.countdowns_pass(ev) {
+            return;
         }
         let next_turn = self.turn + 1;
         if self.cfg.max_turns.is_some_and(|m| next_turn > m) {

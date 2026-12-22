@@ -1,0 +1,182 @@
+{
+  "name": "Controller of Chaos effect cards",
+  "desc": "Turn 3, your Main Phase 1. LIGHT and DARK monsters in your GY: Chaos Sorcerer, Black Luster Soldier - Envoy of the Beginning and Chaos Emperor Dragon - Envoy of the End come out by banishing one of each, Inferno, Fenrir, Gigantes and Silpheed by their own Attribute, and Soul Absorption gains you 500 LP a card. Black Luster Soldier banishes (no attack) or attacks twice, once a turn between them; Chaos Emperor Dragon's effect must be the only thing you activate this turn. Pot of Greed with Spirit of the Pot of Greed up draws a third. Flip Chopman to equip from the GY. Strike Ninja leaves until the End Phase. Their Tower of Babel counts every Spell: the player of the 4th takes 3000. Heart of the Underdog draws on for Normal Monsters in your Draw Phase. Ojama Green, Yellow and Black with Ojama Delta Hurricane!! clear their field. Berserk Gorilla has to attack; D.D. Borderline, Stumbling and Spatial Collapse change both players' turns. Traps in your hand need Setting first.",
+  "seed": 2306,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "deck": [
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Harpie Lady",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Pot of Greed",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Blue-Eyes White Dragon",
+        "Summoned Skull",
+        "Shining Angel",
+        "Kuriboh",
+        "Fenrir",
+        "Fenrir",
+        "Silver Fang",
+        "Raigeki",
+        "Legendary Sword",
+        "Sword of Dark Destruction",
+        "Lord Poison"
+      ],
+      "banished": [
+        "Mystical Elf",
+        "Hinotama Soul",
+        "Pot of Greed"
+      ],
+      "monsters": [
+        {
+          "card": "Strike Ninja",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Spirit of the Pot of Greed",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Chopman the Desperate Outlaw",
+          "pos": "set",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Heart of the Underdog",
+          "zone": 0,
+          "up": true
+        },
+        {
+          "card": "Soul Absorption",
+          "zone": 1,
+          "up": true
+        },
+        {
+          "card": "Dimension Distortion",
+          "zone": 2
+        },
+        {
+          "card": "Energy Drain",
+          "zone": 3
+        }
+      ],
+      "hand": [
+        "Ojama Yellow",
+        "Ojama Black",
+        "Soul Tiger",
+        "Big Koala",
+        "Des Kangaroo",
+        "Crimson Ninja",
+        "Gale Lizard",
+        "Sasuke Samurai #3",
+        "D.D. Scout Plane",
+        "Berserk Gorilla",
+        "Freed the Brave Wanderer",
+        "Coach Goblin",
+        "Witch Doctor of Chaos",
+        "Chaos Necromancer",
+        "Chaosrider Gustaph",
+        "Inferno",
+        "Gigantes",
+        "Silpheed",
+        "Chaos Sorcerer",
+        "Gren Maju Da Eiza",
+        "Black Luster Soldier - Envoy of the Beginning",
+        "Drillago",
+        "Lekunga",
+        "Bowganian",
+        "Granadora",
+        "Fuhma Shuriken",
+        "Wild Nature's Release",
+        "Ojama Delta Hurricane!!",
+        "Stumbling",
+        "Chaos End",
+        "Yellow Luster Shield",
+        "Chaos Greed",
+        "D.D. Designator",
+        "D.D. Borderline",
+        "Recycle",
+        "Primal Seed",
+        "Thunder Crash",
+        "Reload",
+        "Big Burn",
+        "Blasting the Ruins",
+        "Cursed Seal of the Forbidden Spell",
+        "Tower of Babel",
+        "Spatial Collapse",
+        "Chain Disappearance",
+        "Zero Gravity",
+        "Dark Mirror Force",
+        "Chaos Emperor Dragon - Envoy of the End",
+        "Magician of Black Chaos",
+        "Pot of Greed",
+        "Ojama Green",
+        "Monster Reborn"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Kuriboh",
+        "Raigeki"
+      ],
+      "deck": [
+        "Silver Fang",
+        "Silver Fang",
+        "Dark Hole",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Summoned Skull",
+        "Silver Fang"
+      ],
+      "monsters": [
+        {
+          "card": "Summoned Skull",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Des Kangaroo",
+          "pos": "def",
+          "zone": 1
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "set",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Trap Hole",
+          "zone": 0
+        },
+        {
+          "card": "Tower of Babel",
+          "zone": 1,
+          "up": true
+        }
+      ]
+    }
+  }
+}

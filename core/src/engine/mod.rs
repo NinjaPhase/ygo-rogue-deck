@@ -58,6 +58,7 @@ mod script;
 mod last_turn;
 mod counters;
 mod returns;
+mod restrict;
 
 #[derive(Debug, Clone)]
 pub struct Duel {
@@ -331,6 +332,9 @@ pub struct Duel {
     /// The link whose `target(..., by = $opp)` the opponent is choosing
     /// (Soul Demolition).
     pub(super) opp_target_link: Option<usize>,
+    /// That link's cost is paid already: its own player chooses, for the
+    /// effect they said it is (`choose_effect`).
+    pub(super) targets_after_cost: bool,
     /// The turn a `normal_draw` effect was activated in (the normal draw is
     /// given up), and the turn one resolved in (no other then).
     pub(super) normal_draw_given_up: Option<u32>,
@@ -518,6 +522,7 @@ impl Duel {
             lp_amount_answer: None,
             lp_amount_link: None,
             opp_target_link: None,
+            targets_after_cost: false,
             normal_draw_given_up: None,
             normal_draw_used: None,
             trap_monster_next: None,
@@ -1001,6 +1006,10 @@ impl Duel {
                     if p.sum_exact { self.level_sum_completes(&p.options, &with, level) } else { self.ritual_completes(p.player, &p.options, &with, level) }
                 })
                 .collect(),
+            None if p.distinct => {
+                let name = |r: CardRef| self.card_at(r).map(|id| self.name_key(id));
+                rest.filter(|&r| picked.iter().all(|&q| name(q) != name(r))).collect()
+            }
             None => rest.collect(),
         }
     }
