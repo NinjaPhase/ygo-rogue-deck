@@ -160,6 +160,7 @@ card mask_of_the_accursed {
 card offerings_to_the_doomed {
     effect {
         label: "Target 1 face-up monster on the field; destroy that target, also skip your next Draw Phase.";
+        speed: quick;
         resolve: [
             target(face_up, 1, ($user | $opp).monster_zone, 1),
             destroy(all(face_up, $target.1)),

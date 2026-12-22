@@ -450,6 +450,7 @@ card stamping_destruction {
 card super_rejuvenation {
     effect {
         label: "During the End Phase of the turn this card was activated, draw a number of cards equal to the combined number of Dragon monsters you discarded or Tributed from your hand or field this turn.";
+        speed: quick;
         resolve: [ at_end_phase_this_turn($user) ];
     }
     effect {

@@ -62,6 +62,7 @@ const GRAY_WING: CardId = 29618570; // Dragon L3 1300/700
 const DRAGONS_BEAD: CardId = 92408984;
 const DRAGONS_RAGE: CardId = 54178050;
 const STAMPING_DESTRUCTION: CardId = 81385346;
+const OFFERINGS_TO_THE_DOOMED: CardId = 19230407;
 const SUPER_REJUVENATION: CardId = 27770341;
 const DARK_BALTER: CardId = 80071763;
 const RYU_SENSHI: CardId = 49868263;
@@ -721,6 +722,42 @@ fn super_rejuvenation_draws_for_dragons_discarded_or_tributed_this_turn() {
     let before = d.players[0].hand.len();
     to_phase(&mut d, Phase::End);
     assert_eq!(d.players[0].hand.len(), before + 3, "1 discarded, 2 Tributed");
+}
+
+#[test]
+fn super_rejuvenation_is_a_quick_play() {
+    let mut d = third_turn(&[TYRANT_DRAGON]);
+    place(&mut d, 0, 0, BLACKLAND_FIRE_DRAGON, Position::FaceUpAttack);
+    place(&mut d, 0, 1, GRAY_WING, Position::FaceUpAttack);
+    set_trap(&mut d, 0, 0, SUPER_REJUVENATION);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0, 1] }).unwrap();
+    run(&mut d);
+    // In the End Phase, it draws once the chain has resolved.
+    while d.phase != Phase::End {
+        pass_windows(&mut d);
+        d.apply(Action::NextPhase).unwrap();
+    }
+    let before = d.players[0].hand.len();
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |_| true));
+    run(&mut d);
+    assert_eq!(d.players[0].hand.len(), before + 2, "2 Tributed");
+}
+
+#[test]
+fn offerings_to_the_doomed_is_a_quick_play() {
+    let mut d = third_turn(&[]);
+    set_trap(&mut d, 0, 0, OFFERINGS_TO_THE_DOOMED);
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![BATTLE_OX].into();
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    // It answers the opponent's summon, in their turn.
+    let ox = d.players[1].monsters.iter().position(|m| m.as_ref().is_some_and(|m| m.card == BATTLE_OX)).unwrap();
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |t| t == [CardRef::monster(1, ox)]));
+    run(&mut d);
+    assert!(in_grave(&d, 1, BATTLE_OX));
+    let before = d.players[0].hand.len();
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].hand.len(), before, "their next Draw Phase is skipped");
 }
 
 #[test]
