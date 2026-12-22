@@ -314,6 +314,7 @@ impl Duel {
             }),
             card_test::ITS_CARD_IS_FACE_UP => self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::CONTROL_FACE_UP).is_some() && !self.needs_face_up_card(env.me, id)),
             card_test::GIFT_UNUSED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.used_turn.contains(&(GIFT, self.turn))),
+            card_test::COUNTER_TRAP => data.is_some_and(|c| c.kind == CardKind::Trap && c.subtypes.contains(&Subtype::Counter)),
             card_test::FUSION_SUMMONED => self.fusion_summoned(r),
             _ => false,
         }

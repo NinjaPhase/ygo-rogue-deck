@@ -769,6 +769,7 @@ their own Main Phase, from the Duel screen's Sigils button (RB). With
 | `its_card_is_face_up` | A monster Summoned only while you control the card its text names, and you do (Guardian's Call) |
 | `gift_unused` | A monster that hasn't used its `use_gift` this turn |
 | `fusion_summoned` | A Fusion Summoned monster on the field |
+| `counter_trap` | A Counter Trap Card |
 
 | Lasting rule | While you have the sigil |
 |---|---|

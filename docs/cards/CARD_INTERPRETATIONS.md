@@ -2275,9 +2275,11 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   your GY or banishment. With too few zones you pick which.
 - `jin-trio-each-has-the-negate` - The negate is an effect each of "Sanga of
   the Thunder", "Kazejin" and "Suijin" gains, so it is once per turn for each
-  one you control, and you pick whose is used. As upstream. (for review)
-- `maelstrom-once-per-turn` - Maelstrom returns 1 card once per turn, as its
-  text says. Upstream gives each WATER monster its own use. (for review)
+  one you control, and you pick whose is used. It answers a Trap Card or a
+  monster effect (not a Spell since upstream's change of 2026-12-19), but not
+  a Counter Trap: it is a Quick Effect there. As upstream. (user)
+- `maelstrom-once-per-turn` - Maelstrom returns 1 card once per turn: your
+  WATER monsters share the one use. As upstream. (user)
 - `fused-sigils-replace-their-pieces` - A fusion's pieces are used up, so in
   the Duel only the fusion's own text and limits exist: it shares no "once
   per" use with a piece, and has a piece's effect only if its text says so.

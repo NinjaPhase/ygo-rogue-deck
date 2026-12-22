@@ -42,6 +42,8 @@ const RAIGEKI: CardId = 12580477;
 const POT_OF_GREED: CardId = 55144522;
 const BOOK_OF_MOON: CardId = 14087893;
 const FISSURE: CardId = 66788016;
+const MAN_EATER_BUG: CardId = 54652250;
+const JAR_OF_GREED: CardId = 83968380;
 
 const ATT: Position = Position::FaceUpAttack;
 const SET: Position = Position::FaceDownDefense;
@@ -376,26 +378,74 @@ fn jin_trio_leaves_an_attacked_monster_no_atk() {
     assert!(monsters(&d, 1).is_empty());
 }
 
-#[test]
-fn jin_trio_negates_with_two_of_them_once_for_each() {
-    for (two, negated) in [(false, 0), (true, 2)] {
-        let mut d = duel_with(&["jin_trio"], &[]);
-        place(&mut d, 0, 0, SANGA, ATT);
-        place(&mut d, 0, 1, if two { KAZEJIN } else { SANGA }, ATT);
-        next_turn(&mut d, Phase::Main1);
-        d.players[1].hand = vec![POT_OF_GREED].into();
-        for n in 0..3 {
-            let r = hand_ref(&d, 1, POT_OF_GREED);
-            d.apply(Action::Activate { source: r, targets: Vec::new() }).unwrap();
-            finish(&mut d, &[]);
-            let back = d.players[1].hand.iter().any(|&c| c == POT_OF_GREED);
-            assert_eq!(back, n < negated, "use {n}");
-            if !back {
-                assert_eq!(d.players[1].hand.len(), 2);
-                break;
-            }
-        }
+/// The opponent flips Man-Eater Bug `n` times: how many of its effects
+/// resolved, with those two monsters on my side.
+fn bugs_that_resolved(two: [CardId; 2], n: usize) -> usize {
+    let mut d = duel_with(&["jin_trio"], &[]);
+    place(&mut d, 0, 0, two[0], ATT);
+    place(&mut d, 0, 1, two[1], ATT);
+    next_turn(&mut d, Phase::Main1);
+    for z in 2..5 {
+        place(&mut d, 0, z, SILVER_FANG, ATT);
     }
+    let mut resolved = 0;
+    for z in 0..n {
+        place(&mut d, 1, z, MAN_EATER_BUG, SET);
+        d.apply(Action::FlipSummon { zone: z }).unwrap();
+        let mine = monsters(&d, 0).len();
+        // It targets one of my Silver Fangs.
+        let source = CardRef::monster(1, z);
+        assert!(respond(&mut d, source, |t| t == [CardRef::monster(0, 2 + z)]), "{:?}", d.prompt());
+        finish(&mut d, &[]);
+        let gone = mine - monsters(&d, 0).len();
+        assert_eq!(gone == 0, d.players[1].monsters[z].is_none(), "negated: the bug is destroyed");
+        resolved += gone;
+    }
+    resolved
+}
+
+#[test]
+fn jin_trio_negates_a_monster_effect_once_for_each_of_them() {
+    assert_eq!(bugs_that_resolved([SANGA, SANGA], 1), 1, "one name");
+    assert_eq!(bugs_that_resolved([SANGA, KAZEJIN], 2), 0);
+    assert_eq!(bugs_that_resolved([SANGA, KAZEJIN], 3), 1, "both used");
+}
+
+#[test]
+fn jin_trio_negates_traps_but_not_spells_or_counter_traps() {
+    let two = |d: &mut Duel| {
+        place(d, 0, 0, SANGA, ATT);
+        place(d, 0, 1, KAZEJIN, ATT);
+        next_turn(d, Phase::Main1);
+        d.players[1].hand.clear();
+    };
+    let mut d = duel_with(&["jin_trio"], &[]);
+    two(&mut d);
+    d.players[1].hand = vec![POT_OF_GREED].into();
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: Vec::new() }).unwrap();
+    finish(&mut d, &[]);
+    assert_eq!(d.players[1].hand.len(), 2, "a Spell resolves");
+
+    let mut d = duel_with(&["jin_trio"], &[]);
+    two(&mut d);
+    set_trap(&mut d, 1, 0, JAR_OF_GREED);
+    assert!(respond(&mut d, CardRef::spell_trap(1, 0), |_| true));
+    finish(&mut d, &[]);
+    assert!(d.players[1].hand.is_empty(), "negated");
+    assert!(in_grave(&d, 1, JAR_OF_GREED));
+
+    // Solemn Judgment, against my Trap in their turn.
+    let mut d = duel_with(&["jin_trio"], &[]);
+    two(&mut d);
+    set_trap(&mut d, 0, 0, JAR_OF_GREED);
+    set_trap(&mut d, 1, 0, SOLEMN_JUDGMENT);
+    d.players[1].hand = vec![POT_OF_GREED].into();
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: Vec::new() }).unwrap();
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |_| true));
+    assert!(respond(&mut d, CardRef::spell_trap(1, 0), |_| true));
+    let held = d.players[0].hand.len();
+    finish(&mut d, &[]);
+    assert_eq!(d.players[0].hand.len(), held, "Solemn Judgment negated it");
 }
 
 #[test]

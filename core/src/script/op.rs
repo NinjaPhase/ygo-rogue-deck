@@ -2715,6 +2715,8 @@ tests! {
     GIFT_UNUSED = "gift_unused",
     // A Fusion Summoned monster on the field.
     FUSION_SUMMONED = "fusion_summoned",
+    // A Counter Trap Card (Jin Trio can't answer one).
+    COUNTER_TRAP = "counter_trap",
 }
 
 /// What a `lists:` entry lists a card for.

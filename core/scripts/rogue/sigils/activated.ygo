@@ -134,30 +134,17 @@ sigil jin_trio {
     }
     // Each of them has the effect, once per turn: its player says whose is used.
     effect {
-        label: "● 2 or more: Once per turn, during your opponent's turn, when your opponent activates a monster effect or a Spell Card: You can negate that effect, then return that card to the hand.";
+        label: "● 2 or more: Once per turn, during your opponent's turn, when your opponent activates a Trap Card or monster effect: You can negate the activation, and if you do, destroy that card.";
         optional: true;
-        prompt: "Negate that effect and return the card to the hand?";
+        prompt: "Negate that activation and destroy the card?";
         condition: [
             when(activated($opp)),
             turn_of($opp),
-            count(monster, $event.card) > 0,
+            count((monster | trap) & !counter_trap, $event.card) > 0,
             (count(face_up & name == sanga_of_the_thunder, $user.monster_zone) > 0 & count(face_up & name == kazejin, $user.monster_zone) > 0) | (count(face_up & name == sanga_of_the_thunder, $user.monster_zone) > 0 & count(face_up & name == suijin, $user.monster_zone) > 0) | (count(face_up & name == kazejin, $user.monster_zone) > 0 & count(face_up & name == suijin, $user.monster_zone) > 0)
         ];
         cost: [ use_gift(select(face_up & gift_unused & (name == sanga_of_the_thunder | name == kazejin | name == suijin), 1, $user.monster_zone)) ];
-        resolve: [ negate_effect($event.card), return_to_hand($event.card) ];
-    }
-    effect {
-        label: "● 2 or more: Once per turn, during your opponent's turn, when your opponent activates a monster effect or a Spell Card: You can negate that effect, then return that card to the hand.";
-        optional: true;
-        prompt: "Negate that effect and return the card to the hand?";
-        condition: [
-            when(card_activated($opp)),
-            turn_of($opp),
-            count(spell, $event.card) > 0,
-            (count(face_up & name == sanga_of_the_thunder, $user.monster_zone) > 0 & count(face_up & name == kazejin, $user.monster_zone) > 0) | (count(face_up & name == sanga_of_the_thunder, $user.monster_zone) > 0 & count(face_up & name == suijin, $user.monster_zone) > 0) | (count(face_up & name == kazejin, $user.monster_zone) > 0 & count(face_up & name == suijin, $user.monster_zone) > 0)
-        ];
-        cost: [ use_gift(select(face_up & gift_unused & (name == sanga_of_the_thunder | name == kazejin | name == suijin), 1, $user.monster_zone)) ];
-        resolve: [ negate_effect($event.card), return_to_hand($event.card) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
     }
     effect {
         label: "● 3: Once per turn: You can Special Summon \"Gate Guardian\" from your Deck, ignoring its Summoning conditions.";
