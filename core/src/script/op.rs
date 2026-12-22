@@ -1366,6 +1366,15 @@ pub mod summon_rule {
     /// `set_only`: it can't be Normal Summoned face-up, only Normal Set
     /// (Mystic Swordsman LV4).
     pub const SET_ONLY: u16 = 8;
+    /// `no_set`: it can't be Normal Set (the Egyptian Gods).
+    pub const NO_SET: u16 = 9;
+    /// `unnegatable_summon`: its Normal Summon can't be negated (the
+    /// Egyptian Gods).
+    pub const UNNEGATABLE_SUMMON: u16 = 10;
+    /// `no_answers_on_summon`: when it is Normal Summoned, no cards or
+    /// effects can be activated; `no_answers_on_summon(own)`: but its own,
+    /// and nothing else till that chain ends (The Winged Dragon of Ra).
+    pub const NO_ANSWERS_ON_SUMMON: u16 = 11;
     /// `no_summon_without_archfiend`: it can't be Normal or Flip Summoned
     /// unless its player controls a face-up "Archfiend" monster; it can be
     /// Set (Terrorking Archfiend).

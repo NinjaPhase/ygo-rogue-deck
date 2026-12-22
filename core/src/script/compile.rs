@@ -1903,6 +1903,12 @@ impl Cx<'_> {
             ExprKind::Ident(f) if f == "no_summon_without_archfiend" => (op::summon_rule::NEEDS_ARCHFIEND, 0),
             ExprKind::Ident(f) if f == "no_revival" => (op::summon_rule::NO_REVIVAL, 0),
             ExprKind::Ident(f) if f == "set_only" => (op::summon_rule::SET_ONLY, 0),
+            ExprKind::Ident(f) if f == "no_set" => (op::summon_rule::NO_SET, 0),
+            ExprKind::Ident(f) if f == "unnegatable_summon" => (op::summon_rule::UNNEGATABLE_SUMMON, 0),
+            ExprKind::Ident(f) if f == "no_answers_on_summon" => (op::summon_rule::NO_ANSWERS_ON_SUMMON, 0),
+            ExprKind::Call(f, args) if f == "no_answers_on_summon" && matches!(args.as_slice(), [Expr { kind: ExprKind::Ident(o), .. }] if o == "own") => {
+                (op::summon_rule::NO_ANSWERS_ON_SUMMON, 1)
+            }
             // Victory Dragon.
             ExprKind::Call(f, args) if f == "must_tribute" => match args.as_slice() {
                 [Expr { kind: ExprKind::Int(n), .. }, Expr { kind: ExprKind::Ident(r), .. }] if (1..=5).contains(n) && r == "monster" => {

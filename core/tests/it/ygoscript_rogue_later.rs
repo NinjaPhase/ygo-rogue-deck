@@ -829,3 +829,147 @@ fn tiki_soul_not_for_its_own_players_cards_or_itself() {
     let _ = ev;
     assert!(in_grave(&d, 1, TIKI_SOUL));
 }
+
+const OBELISK: CardId = 10000000;
+const SLIFER: CardId = 10000020;
+const RA: CardId = 10000010;
+const TRAP_HOLE_: CardId = 4206964;
+const REBORN: CardId = 83764718;
+const MOON: CardId = 14087893;
+
+/// Player 0's turn 1 Main Phase 1: `god` in hand, 3 Silver Fang to
+/// Tribute, the opponent with a Set Trap Hole.
+fn god_duel(god: CardId) -> Duel {
+    let mut d = coin_duel(0);
+    d.players[0].hand = vec![god].into();
+    for z in 0..3 {
+        atk_pos(&mut d, 0, z, SILVER_FANG);
+    }
+    d.players[1].spell_traps[0] = Some(FieldCard::new(TRAP_HOLE_, Position::FaceDownDefense, 0));
+    d
+}
+
+fn god_at(d: &Duel, id: CardId) -> Option<usize> {
+    (0..5).find(|&z| monster(d, 0, z) == Some(id))
+}
+
+#[test]
+fn the_egyptian_gods_need_three_tributes_and_are_never_set() {
+    for god in [OBELISK, SLIFER, RA] {
+        let d = god_duel(god);
+        let actions = d.legal_actions();
+        assert!(actions.iter().any(|a| matches!(a, Action::NormalSummon { tributes, .. } if tributes.len() == 3)), "{god}");
+        assert!(!actions.iter().any(|a| matches!(a, Action::NormalSummon { tributes, .. } if tributes.len() != 3)), "{god}");
+        assert!(!actions.iter().any(|a| matches!(a, Action::SetMonster { .. })), "{god}");
+    }
+}
+
+#[test]
+fn nothing_answers_an_egyptian_gods_normal_summon() {
+    let mut d = god_duel(OBELISK);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0, 1, 2] }).unwrap();
+    // No window: Trap Hole is never offered.
+    assert!(matches!(d.prompt().kind, PromptKind::Idle), "{:?}", d.prompt());
+    assert!(god_at(&d, OBELISK).is_some());
+    assert!(d.players[1].spell_traps[0].is_some(), "Trap Hole still Set");
+}
+
+#[test]
+fn obelisk_cant_be_targeted_and_destroys_their_monsters_for_two_tributes() {
+    let mut d = third(&[MOON]);
+    atk_pos(&mut d, 0, 0, OBELISK);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    atk_pos(&mut d, 0, 2, SILVER_FANG);
+    atk_pos(&mut d, 1, 0, BLUE_EYES_WHITE_DRAGON);
+    atk_pos(&mut d, 1, 1, SILVER_FANG);
+    let moon = hand_ref(&d, 0, MOON);
+    assert!(options_at(&d, moon).iter().all(|t| !t.contains(&m(0, 0))), "no target");
+    // Tribute the 2 Silver Fang (Obelisk itself could be one).
+    let options = options_at(&d, m(0, 0));
+    assert!(options.iter().any(|t| t.contains(&m(0, 0))));
+    let targets = options.into_iter().find(|t| !t.contains(&m(0, 0))).expect("2 Silver Fang");
+    d.apply(Action::Activate { source: m(0, 0), targets }).unwrap();
+    settle(&mut d);
+    assert!(monster(&d, 1, 0).is_none() && monster(&d, 1, 1).is_none());
+    assert_eq!(monster(&d, 0, 0), Some(OBELISK));
+    to_phase(&mut d, Phase::Battle);
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::Attack { attacker: 0, .. })), "no attack this turn");
+}
+
+#[test]
+fn a_special_summoned_egyptian_god_goes_to_the_graveyard_in_the_end_phase() {
+    for god in [OBELISK, SLIFER] {
+        let mut d = coin_duel(0);
+        atk_pos(&mut d, 0, 0, god);
+        d.players[0].monsters[0].as_mut().unwrap().special = true;
+        atk_pos(&mut d, 0, 1, god);
+        to_phase(&mut d, Phase::End);
+        settle(&mut d);
+        assert!(in_grave(&d, 0, god), "{god}");
+        assert_eq!(monster(&d, 0, 1), Some(god), "{god}: Normal Summoned stays");
+    }
+}
+
+#[test]
+fn slifer_gains_atk_for_the_hand_and_shrinks_attack_position_summons() {
+    let mut d = coin_duel(0);
+    d.players[0].hand = vec![SILVER_FANG, SILVER_FANG].into();
+    atk_pos(&mut d, 0, 0, SLIFER);
+    assert_eq!((d.atk(m(0, 0)), d.def(m(0, 0))), (2000, 2000));
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![SILVER_FANG].into();
+    summon(&mut d, vec![]);
+    settle(&mut d);
+    assert!(in_grave(&d, 1, SILVER_FANG), "1200 - 2000: 0, destroyed");
+    d.players[1].hand = vec![BLUE_EYES_WHITE_DRAGON].into();
+    atk_pos(&mut d, 1, 1, SILVER_FANG);
+    atk_pos(&mut d, 1, 2, SILVER_FANG);
+    d.players[1].normal_summoned_this_turn = false;
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![1, 2] }).unwrap();
+    settle(&mut d);
+    let z = (0..5).find(|&z| monster(&d, 1, z) == Some(BLUE_EYES_WHITE_DRAGON)).expect("stays");
+    assert_eq!(d.atk(m(1, z)), 1000);
+}
+
+#[test]
+fn ra_pays_down_to_100_lp_for_atk_and_cant_be_special_summoned() {
+    let mut d = god_duel(RA);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0, 1, 2] }).unwrap();
+    // Its optional effect: used.
+    assert!(matches!(d.prompt().kind, PromptKind::ChooseTargets { .. }), "{:?}", d.prompt());
+    // Trap Hole is never offered, not even in answer to Ra's effect.
+    for _ in 0..10 {
+        match d.prompt().kind {
+            PromptKind::ChooseTargets { source } => {
+                let targets = options_at(&d, source).into_iter().next().unwrap_or_default();
+                d.apply(Action::Activate { source, targets }).unwrap();
+            }
+            PromptKind::Window { .. } => {
+                assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::Activate { .. })), "{:?}", d.prompt());
+                d.apply(Action::Pass).unwrap();
+            }
+            _ => break,
+        }
+    }
+    let z = god_at(&d, RA).expect("summoned");
+    assert_eq!(lp(&d)[0], 100);
+    assert_eq!((d.atk(m(0, z)), d.def(m(0, z))), (7900, 7900));
+    assert!(d.players[1].spell_traps[0].is_some());
+    // Monster Reborn can't bring it back.
+    let mut d = coin_duel(0);
+    d.players[0].graveyard = vec![RA, SILVER_FANG].into();
+    d.players[0].hand = vec![REBORN].into();
+    let options = options_at(&d, hand0());
+    assert!(!options.is_empty() && options.iter().all(|t| !t.contains(&CardRef::new(0, Location::Grave, 0))), "{options:?}");
+}
+
+#[test]
+fn ra_pays_1000_lp_to_destroy_a_monster() {
+    let mut d = coin_duel(0);
+    atk_pos(&mut d, 0, 0, RA);
+    atk_pos(&mut d, 1, 0, BLUE_EYES_WHITE_DRAGON);
+    d.apply(Action::Activate { source: m(0, 0), targets: vec![m(1, 0)] }).unwrap();
+    settle(&mut d);
+    assert_eq!(lp(&d)[0], 7000);
+    assert!(in_grave(&d, 1, BLUE_EYES_WHITE_DRAGON));
+}

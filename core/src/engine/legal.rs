@@ -264,6 +264,23 @@ impl Duel {
         if self.normal_summons_banned(p) {
             return;
         }
+        let from = out.len();
+        self.summon_actions_of(p, out);
+        // The Egyptian Gods: never Set.
+        let hand = &self.players[p].hand;
+        let mut k = from;
+        while k < out.len() {
+            if let Action::SetMonster { hand_idx, .. } = out[k]
+                && hand.get(hand_idx).is_some_and(|&id| self.summon_rule(id, crate::script::op::summon_rule::NO_SET).is_some())
+            {
+                out.remove(k);
+            } else {
+                k += 1;
+            }
+        }
+    }
+
+    fn summon_actions_of(&self, p: PlayerId, out: &mut Vec<Action>) {
         for (hand_idx, &id) in self.players[p].hand.iter().enumerate() {
             let Some(card) = self.card(id) else { continue };
             if !card.can_normal_summon() || self.special_only(id) {
@@ -1124,7 +1141,13 @@ impl Duel {
             }
         }
         let mut out = Vec::new();
+        // The chain The Winged Dragon of Ra's Normal Summon started: its
+        // own effects alone (rule `egyptian-gods`).
+        let own_chain = self.lasting.own_chain.filter(|&t| self.chain.first().is_some_and(|l| l.is == Some(t)));
         for source in sources {
+            if own_chain.is_some_and(|t| self.tracked(source) != Some(t)) {
+                continue;
+            }
             let Some(id) = self.card_at(source) else { continue };
             // Which of its effects its player says after (Orca).
             let several = if cause.is_none() { self.ignition_choice(source, id) } else { None };

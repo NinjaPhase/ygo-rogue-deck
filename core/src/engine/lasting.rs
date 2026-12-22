@@ -110,6 +110,9 @@ pub(super) struct Lasting {
     /// place) was activated: (link, the card).
     pub(super) judges: Vec<(usize, Tracked)>,
     pub(super) coin_watch: Vec<(usize, Tracked)>,
+    /// The Winged Dragon of Ra: the chain its Normal Summon trigger starts
+    /// takes no other card's effects.
+    pub(super) own_chain: Option<Tracked>,
     /// Tiki Soul's question about monsters destroyed by battle: asked,
     /// and the answer.
     pub(super) tiki_asked: bool,

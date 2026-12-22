@@ -157,6 +157,7 @@ card fissure {
 | `summon_condition: no_revival;` | Special Summoned only its own way, from wherever: never brought back, even once properly summoned (Chaos Emperor Dragon, Dark Magician Knight) |
 | `summon_condition: must_tribute(3, DRAGON);` | It can only be Tribute Summoned with that many Tributes of that Type (Victory Dragon) |
 | `summon_condition: must_tribute(3, monster);` | The same with any monsters as the Tributes; with `no_special_summon` for The Wicked Gods (rule `wicked-gods`) |
+| `summon_condition: no_set, unnegatable_summon, no_answers_on_summon;` | The Egyptian Gods, with `must_tribute(3, monster)`: never Normal Set; their Normal Summon can't be negated (no window for Solemn Judgment); when it succeeds nothing can be activated, the Tributed monsters' effects and triggers on summons included, and no window opens. `no_answers_on_summon(own)`: its own "When this card is Normal Summoned" effect alone, and the chain it starts takes no other card's effects (The Winged Dragon of Ra). Rule `egyptian-gods` |
 | `summon_condition: set_only;` | It can't be Normal Summoned, only Normal Set (Mystic Swordsman LV4) |
 | `summon_condition: no_summon_without_archfiend;` | It can't be Normal or Flip Summoned (it can be Set) while its player controls no face-up "Archfiend" monster (Terrorking Archfiend) |
 

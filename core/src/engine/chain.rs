@@ -719,6 +719,7 @@ impl Duel {
         self.lasting.judges.clear();
         self.lasting.coin_watch.clear();
         self.lasting.lucky_used.clear();
+        self.lasting.own_chain = None;
         self.lasting.diverted.clear();
         self.lasting.unactivated.clear();
         self.lasting.face_up_targets.clear();
@@ -1103,8 +1104,12 @@ impl Duel {
             return;
         }
         let tp = self.turn_player;
-        for p in [tp, opponent(tp)] {
-            self.spawned.push(Todo::Window { responder: p, cause: WindowCause::WouldSummon(r) });
+        // The Egyptian Gods: their Normal Summon can't be negated.
+        let unnegatable = kind == SummonKind::Normal && self.summon_rule(card, crate::script::op::summon_rule::UNNEGATABLE_SUMMON).is_some();
+        if !unnegatable {
+            for p in [tp, opponent(tp)] {
+                self.spawned.push(Todo::Window { responder: p, cause: WindowCause::WouldSummon(r) });
+            }
         }
         self.spawned.push(Todo::SummonDone { r, card, kind });
     }
@@ -1157,6 +1162,28 @@ impl Duel {
                     }
                 }
             }
+        }
+        // The Egyptian Gods: nothing answers their Normal Summon, the
+        // Tributed monsters' effects included; Ra's own effect alone, and
+        // nothing answers that (rule `egyptian-gods`).
+        let unanswered = (kind == SummonKind::Normal && group.len() == 1)
+            .then(|| self.summon_rule(group[0].1, crate::script::op::summon_rule::NO_ANSWERS_ON_SUMMON))
+            .flatten();
+        if let Some(own) = unanswered {
+            self.summon_triggers.clear();
+            let (r, card) = group[0];
+            self.lasting.own_chain = None;
+            if own == 1 {
+                let tributed = self.field_card(r).is_some_and(|m| m.tributes > 0);
+                let bit = crate::script::op::summon::NORMAL | if tributed { crate::script::op::summon::TRIBUTE } else { 0 };
+                if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Summoned && e.summon_kinds & bit != 0)) {
+                    self.lasting.own_chain = self.tracked(r);
+                    self.spawn_trigger(r, card, Trigger::Summoned, None);
+                }
+            }
+            self.summon_group = Vec::new();
+            self.lasting.summon_trap_lock = None;
+            return;
         }
         // Their own triggers start before anyone answers the summon, with
         // those of the monsters Tributed for it.

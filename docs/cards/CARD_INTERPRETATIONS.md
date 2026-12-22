@@ -2528,6 +2528,27 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   Once per turn per copy, spent only when it applies. Its GY effect answers
   the activation of an effect that tosses 2 or more coins, either player's;
   every coin of that effect is Heads. (ygopro's c49511705, for review)
+- `egyptian-gods` - Obelisk the Tormentor, Slifer the Sky Dragon and The
+  Winged Dragon of Ra are Normal Summoned only by Tributing exactly 3
+  monsters (a summoning condition, not an effect; nothing lowers it, and
+  Mausoleum of the Emperor can't) and never Set. Their Normal Summon can't
+  be negated, and when it succeeds no card or effect can be activated: no
+  Trap Hole, no trigger on summons, and the Tributed monsters' own effects
+  that would start then don't (as ygopro's chain limit). Ra's "When this
+  card is Normal Summoned" effect alone can be, and the chain it starts
+  takes nothing else. "Once per turn, during the End Phase, if this card was
+  Special Summoned" is a mandatory trigger while it is face-up then (not
+  face-down), and it is sent to the GY even if it was turned face-down in
+  answer (OCG ruling). Obelisk: its Tributes are a cost, itself allowed; it
+  can't be activated once it has declared an attack this turn, and it can't
+  declare one after. Slifer: its ATK/DEF go up by 1000 for each card in its
+  controller's hand; its trigger, for the monsters summoned in face-up
+  Attack Position to the opponent's field at once (not Flip Summons), takes
+  2000 ATK from each still face-up as it resolves (while it stays face-up)
+  and destroys those that had more than 0 and now have 0 (OCG rulings).
+  Ra: "?" ATK/DEF are 0; it pays all but 100 LP (with more than 100) and
+  keeps the amount as ATK/DEF while face-up; it can't be Special Summoned
+  at all. (ygopro's c10000000, c10000020, c10000010, for review)
 - `tiki-soul` - While it is a Trap Monster (Special Summoned by its own
   effect: as "Magical Hats"' it has no effects), when an opponent's card
   effect or an opponent's monster in battle would destroy its controller's
