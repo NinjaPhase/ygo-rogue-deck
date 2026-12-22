@@ -134,7 +134,11 @@ impl Duel {
         // to Tribute for them.
         if let Some((p, _)) = self.choosing_summon {
             let mut out = Vec::new();
-            self.summon_actions(p, &mut out);
+            if self.choosing_untributed > 0 {
+                self.untributed_summon_actions(p, self.choosing_untributed as usize, &mut out);
+            } else {
+                self.summon_actions(p, &mut out);
+            }
             return out;
         }
         if self.calling_coin.is_some() {
@@ -188,6 +192,11 @@ impl Duel {
                 }
                 if !me.normal_summoned_this_turn {
                     self.summon_actions(tp, &mut out);
+                } else if self.extra_summon_open(tp) {
+                    // Legion the Fiend Jester: one more, a Tribute Summon.
+                    let mut more = Vec::new();
+                    self.summon_actions(tp, &mut more);
+                    out.extend(more.into_iter().filter(|a| matches!(a, Action::NormalSummon { hand_idx, tributes } if self.extra_summon_fits(tp, *hand_idx, tributes))));
                 }
                 for (zone, m) in me.monsters.iter().enumerate() {
                     let Some(m) = m else { continue };
@@ -703,6 +712,47 @@ impl Duel {
     /// no Summons at all, or Tour of Doom's lock for this turn.
     pub(super) fn normal_locked(&self, p: PlayerId) -> bool {
         self.summon_locked(p, 0) || self.lasting.no_normal_flip.contains(&(p, self.turn))
+    }
+
+    /// Mausoleum of the Emperor's summons for `p`: each monster in their
+    /// hand that needs exactly `n` Tributes, Normal Summoned (not Set)
+    /// without them, while their Normal Summon/Set is unused. A monster
+    /// that must be Tributed for a certain way (the Wicked Gods, Victory
+    /// Dragon) can't (rule `mausoleum-of-the-emperor`).
+    pub(super) fn untributed_summon_actions(&self, p: PlayerId, n: usize, out: &mut Vec<Action>) {
+        if self.players[p].normal_summoned_this_turn || self.normal_summons_banned(p) || self.players[p].free_monster_zone().is_none() {
+            return;
+        }
+        for (hand_idx, &id) in self.players[p].hand.iter().enumerate() {
+            let Some(card) = self.card(id) else { continue };
+            if !card.is_monster() || !card.can_normal_summon() || self.special_only(id) {
+                continue;
+            }
+            if self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE).is_some() || self.tributes_for(CardRef::hand(p, hand_idx)) != n {
+                continue;
+            }
+            let summon_ok = (self.summon_rule(id, crate::script::op::summon_rule::NO_NORMAL_SUMMON_WITH_MONSTER).is_none() || self.players[p].monsters.iter().all(|m| m.is_none()))
+                && self.archfiend_there(p, id)
+                && self.summon_rule(id, crate::script::op::summon_rule::SET_ONLY).is_none();
+            if summon_ok && !self.normal_locked(p) && !self.summon_banned(p, id) && !self.cannot_place(p, id, true, &[]) {
+                out.push(Action::NormalSummon { hand_idx, tributes: Vec::new() });
+            }
+        }
+    }
+
+    /// `p` still has the Tribute Summon a face-up `extra_tribute_summon`
+    /// of theirs gives (Legion the Fiend Jester), once a turn.
+    pub(super) fn extra_summon_open(&self, p: PlayerId) -> bool {
+        !self.lasting.extra_summoned.contains(&(p, self.turn)) && self.live_rules(crate::script::op::rule::EXTRA_TRIBUTE_SUMMON).iter().any(|&(at, _)| at.player == p)
+    }
+
+    /// The Normal Summon of `p`'s `hand_idx` with `tributes` is one their
+    /// `extra_tribute_summon` allows: a Tribute Summon of a monster its
+    /// filter holds for.
+    pub(super) fn extra_summon_fits(&self, p: PlayerId, hand_idx: usize, tributes: &[usize]) -> bool {
+        !tributes.is_empty()
+            && self.extra_summon_open(p)
+            && self.live_rules(crate::script::op::rule::EXTRA_TRIBUTE_SUMMON).iter().any(|&(at, pred)| at.player == p && self.script_pred_on(at, pred, CardRef::hand(p, hand_idx)))
     }
 
     /// `p` can't Special Summon from the Extra Deck (The Seal of

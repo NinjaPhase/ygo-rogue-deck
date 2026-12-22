@@ -235,3 +235,93 @@ fn the_seal_of_orichalcos_survives_one_destruction_a_turn() {
     play(&mut d, hand0(), |t| t.contains(&CardRef::field_zone(0)));
     assert!(d.players[0].field_zone.is_none(), "the second time this turn");
 }
+
+const LEGION_THE_FIEND_JESTER: CardId = 25280974;
+const MAUSOLEUM_OF_THE_EMPEROR: CardId = 80921533;
+const DARK_MAGICIAN_GIRL: CardId = 38033121;
+const DARK_MAGICIAN_DB: CardId = 36996508;
+
+fn summon_of(d: &Duel, id: CardId) -> Vec<Action> {
+    let at = hand_ref(d, 0, id).idx;
+    d.legal_actions().into_iter().filter(|a| matches!(a, Action::NormalSummon { hand_idx, .. } | Action::SetMonster { hand_idx, .. } if *hand_idx == at)).collect()
+}
+
+#[test]
+fn legion_gives_one_more_tribute_summon_of_a_spellcaster() {
+    let mut d = duel(&[SILVER_FANG, DARK_MAGICIAN_GIRL, SUMMONED_SKULL]);
+    atk_pos(&mut d, 0, 0, LEGION_THE_FIEND_JESTER);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    let fang = hand_ref(&d, 0, SILVER_FANG).idx;
+    d.apply(Action::NormalSummon { hand_idx: fang, tributes: vec![] }).unwrap();
+    run(&mut d);
+    assert!(summon_of(&d, SUMMONED_SKULL).is_empty(), "not a Fiend");
+    let girl = summon_of(&d, DARK_MAGICIAN_GIRL);
+    assert!(!girl.is_empty() && girl.iter().all(|a| matches!(a, Action::NormalSummon { tributes, .. } if !tributes.is_empty())), "{girl:?}");
+    let tribute_fang = girl.into_iter().find(|a| matches!(a, Action::NormalSummon { tributes, .. } if tributes == &vec![1])).unwrap();
+    d.apply(tribute_fang).unwrap();
+    run(&mut d);
+    assert!(monsters(&d, 0).contains(&DARK_MAGICIAN_GIRL));
+    assert!(summon_of(&d, SUMMONED_SKULL).is_empty(), "once a turn");
+}
+
+#[test]
+fn legion_used_first_keeps_the_normal_summon() {
+    let mut d = duel(&[DARK_MAGICIAN_GIRL, SUMMONED_SKULL]);
+    atk_pos(&mut d, 0, 0, LEGION_THE_FIEND_JESTER);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    atk_pos(&mut d, 0, 2, SILVER_FANG);
+    let girl = hand_ref(&d, 0, DARK_MAGICIAN_GIRL).idx;
+    d.apply(Action::NormalSummon { hand_idx: girl, tributes: vec![1] }).unwrap();
+    run(&mut d);
+    assert!(!summon_of(&d, SUMMONED_SKULL).is_empty(), "the Normal Summon is still there");
+}
+
+#[test]
+fn legion_sent_from_the_field_adds_a_spellcaster_normal_monster() {
+    let mut d = duel(&[DARK_MAGICIAN_GIRL]);
+    d.players[0].deck = vec![SILVER_FANG, DARK_MAGICIAN_DB, SILVER_FANG].into();
+    atk_pos(&mut d, 0, 0, LEGION_THE_FIEND_JESTER);
+    let girl = hand_ref(&d, 0, DARK_MAGICIAN_GIRL).idx;
+    d.apply(Action::NormalSummon { hand_idx: girl, tributes: vec![0] }).unwrap();
+    run(&mut d);
+    assert!(d.players[0].hand.contains(&DARK_MAGICIAN_DB));
+}
+
+fn mausoleum(d: &mut Duel, p: PlayerId) {
+    d.players[p].field_zone = Some(FieldCard::new(MAUSOLEUM_OF_THE_EMPEROR, Position::FaceUpAttack, 0));
+}
+
+#[test]
+fn mausoleum_summons_a_level_6_for_1000_lp_without_tributes() {
+    let mut d = duel(&[SUMMONED_SKULL]);
+    mausoleum(&mut d, 0);
+    let lp = d.players[0].lp;
+    play(&mut d, CardRef::field_zone(0), any);
+    assert_eq!(d.players[0].lp, lp - 1000);
+    assert!(matches!(d.prompt().kind, PromptKind::SummonOrSet { .. }), "{:?}", d.prompt());
+    assert_eq!(d.legal_actions(), vec![Action::NormalSummon { hand_idx: 0, tributes: vec![] }], "no Set");
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), vec![SUMMONED_SKULL]);
+    d.players[0].hand = vec![SILVER_FANG].into();
+    assert!(summon_of(&d, SILVER_FANG).is_empty(), "it was the Normal Summon");
+}
+
+#[test]
+fn mausoleum_needs_a_monster_that_takes_that_many_tributes() {
+    let mut d = duel(&[SILVER_FANG]);
+    mausoleum(&mut d, 0);
+    assert!(options_at(&d, CardRef::field_zone(0)).is_empty());
+    d.players[0].hand = vec![DARK_MAGICIAN_DB].into();
+    let lp = d.players[0].lp;
+    play(&mut d, CardRef::field_zone(0), any);
+    assert_eq!(d.players[0].lp, lp - 2000, "2 Tributes: 2000");
+}
+
+#[test]
+fn mausoleum_is_the_turn_players() {
+    let mut d = duel(&[]);
+    mausoleum(&mut d, 1);
+    d.players[0].hand = vec![SUMMONED_SKULL].into();
+    assert!(!options_at(&d, CardRef::field_zone(1)).is_empty());
+}

@@ -82,6 +82,9 @@ pub(super) struct Lasting {
     /// (card, turn): the card that wasn't destroyed by a card effect that
     /// turn, once (The Seal of Orichalcos).
     pub(super) spared_once: Vec<(crate::pile::Uid, u32)>,
+    /// (player, turn): they used an `extra_tribute_summon` (Legion the
+    /// Fiend Jester) that turn.
+    pub(super) extra_summoned: Vec<(PlayerId, u32)>,
     /// Of those, the ones flipped face-up at some time while on the field
     /// (Batteryman Micro-Cell).
     pub(super) died_flipped: Vec<Tracked>,

@@ -2475,6 +2475,24 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   every one tied for it, so with all tied none can be attacked (OCG
   rulings). Once per Duel by name, its user's alone: the opponent's copy
   doesn't stop it (OCG ruling). (ygopro's c48179391, for review)
+- `extra-tribute-summon` - Legion the Fiend Jester: while it is face-up, its
+  controller can Tribute Summon 1 Spellcaster in face-up Attack Position (not
+  Set) in addition to their Normal Summon/Set, once a turn however many
+  copies they control. A Tribute Summon of a Spellcaster while both are
+  unused counts as Legion's, so the Normal Summon/Set stays for anything
+  else (never worse for the player than the other way). Legion itself may be
+  one of the Tributes. Its second effect: sent from the field to the GY by
+  any means, its controller may add 1 Spellcaster Normal Monster from their
+  Deck or GY. (ygopro's c25280974, for review)
+- `mausoleum-of-the-emperor` - The turn player's, whoever controls it, in
+  their Main Phase. Each bullet is its own effect: pay 1000 LP for a monster
+  that needs 1 Tribute (Level 5 and 6), 2000 for one that needs 2 (Level 7+),
+  only while they have one in hand and their Normal Summon/Set is unused.
+  Once the effect has resolved they Normal Summon it face-up, not Set (the
+  current text says "Normal Summon"; older rulings and ygopro allow a Set),
+  and that is their Normal Summon for the turn. It is not a Tribute Summon.
+  A monster that needs a set way of Tributing (the Wicked Gods, Victory
+  Dragon) can't (OCG ruling). (for review)
 - `activate-once-negated` - "You can only activate ... once per Duel" on a
   Spell or Trap Card (The Seal of Orichalcos, Exchange of the Spirit): when
   the card's activation is negated, the use isn't spent, and another copy

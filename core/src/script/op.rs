@@ -1003,6 +1003,10 @@ pub mod calls {
         // counts as the Type it declared there). Compiled with the card
         // first, then the Type.
         ("left_as_race", "ci", 'b'),
+        // That player could Normal Summon or Set a monster from their hand
+        // that needs that many Tributes, without them (Mausoleum of the
+        // Emperor).
+        ("can_summon_untributed", "pi", 'b'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1279,6 +1283,11 @@ pub mod calls {
         // (what it gains later isn't) and it is destroyed in its
         // controller's next Standby Phase, no chain (Cybernetic Zone).
         ("banish_until_end_phase_doubled", "c", 'c'),
+        // Immediately after the effect resolves, that player Normal Summons
+        // or Sets a monster from their hand that needs that many Tributes,
+        // without Tributing, as their Normal Summon/Set (Mausoleum of the
+        // Emperor).
+        ("normal_summon_untributed", "pi", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1768,6 +1777,11 @@ pub mod rule {
     /// `treated_as_toon(<filter>)`: the monsters it holds for are treated as
     /// Toon monsters (Comic Hand: `equipped`).
     pub const TREATED_AS_TOON: u16 = 224;
+    /// `extra_tribute_summon(<filter>)`: its controller can Tribute Summon
+    /// 1 monster in their hand the filter holds for, in face-up Attack
+    /// Position, in addition to their Normal Summon/Set, once a turn
+    /// however many give it (Legion the Fiend Jester).
+    pub const EXTRA_TRIBUTE_SUMMON: u16 = 225;
     /// Added to a `this_turn(...)` rule's number: it holds only for the
     /// cards the filter held for as it resolved (`this_turn(<rule>(<filter>),
     /// current)`: Amazoness Scouts), not those that come later.
@@ -1880,6 +1894,7 @@ pub mod rule {
         ("optional_spirit_return", OPTIONAL_SPIRIT_RETURN),
         ("equip_destroyed_instead", EQUIP_DESTROYED_INSTEAD),
         ("treated_as_toon", TREATED_AS_TOON),
+        ("extra_tribute_summon", EXTRA_TRIBUTE_SUMMON),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =

@@ -4086,7 +4086,7 @@ impl Duel {
             Op::NormalSummonOrSet => {
                 if let Some(Value::Players(ps)) = pop() {
                     for p in ps {
-                        self.spawned.push(Todo::EffectSummon { player: p, card: ctx.card });
+                        self.spawned.push(Todo::EffectSummon { player: p, card: ctx.card, untributed: 0 });
                     }
                 }
             }

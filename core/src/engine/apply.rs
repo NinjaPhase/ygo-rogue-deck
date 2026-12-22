@@ -70,8 +70,19 @@ impl Duel {
             // asked, whoever's turn it is, not using up the turn's Normal Summon.
             Action::NormalSummon { hand_idx, ref tributes } | Action::SetMonster { hand_idx, ref tributes } => {
                 let set = matches!(action, Action::SetMonster { .. });
+                let untributed = std::mem::take(&mut self.choosing_untributed);
                 match self.choosing_summon.take() {
+                    // Mausoleum of the Emperor: the turn's Normal Summon/Set.
+                    Some((p, _)) if untributed > 0 => self.normal_summon(p, hand_idx, &[], set, true, ev),
                     Some((p, _)) => self.normal_summon(p, hand_idx, tributes, set, false, ev),
+                    // Legion the Fiend Jester: a Tribute Summon it allows
+                    // is that one, keeping the Normal Summon (rule
+                    // `extra-tribute-summon`).
+                    None if !set && self.extra_summon_fits(tp, hand_idx, tributes) => {
+                        let turn = self.turn;
+                        self.lasting.extra_summoned.push((tp, turn));
+                        self.normal_summon(tp, hand_idx, tributes, set, false, ev)
+                    }
                     None => self.normal_summon(tp, hand_idx, tributes, set, true, ev),
                 }
             }
@@ -568,10 +579,12 @@ impl Duel {
                 }
                 Todo::WouldSummon { r, card, kind } => self.would_summon(r, card, kind),
                 // Nothing to Normal Summon or Set any more: nothing happens.
-                Todo::EffectSummon { player, card } => {
+                Todo::EffectSummon { player, card, untributed } => {
                     self.choosing_summon = Some((player, card));
+                    self.choosing_untributed = untributed;
                     if self.legal_actions().is_empty() {
                         self.choosing_summon = None;
+                        self.choosing_untributed = 0;
                     }
                 }
                 Todo::SummonDone { r, card, kind } => {

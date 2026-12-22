@@ -577,6 +577,7 @@ needs `speed: quick;`, or it would be a trigger of the face-up card
 | `would_discard(players)`, `would_damage(players)` | The link this card answers would surely make one of them discard, or deal one of them effect damage, whatever is chosen or rolled as it resolves (Gravekeeper's Watcher, Barrel Behind the Door; rule `would-damage`) |
 | `targets_one_monster()` | The link this card answers targets exactly 1 card, a monster on the field (Spell Shield Type-8) |
 | `normal_summoned(players)` | They Normal Summoned or Set a monster this turn (Lava Golem) |
+| `can_summon_untributed(players, n)` | `normal_summon_untributed(players, n)` would have a monster to summon (Mausoleum of the Emperor) |
 | `can_special_summon(players)` | They could Special Summon a monster now (Reasoning) |
 | `hit_directly()` | This monster's last battle damage was a direct attack's (Spirit Reaper) |
 | `sent_by_effect_of(players)` | This card is in the GY because a card effect of theirs sent it there, from its owner's possession (Neko Mane King) |
@@ -663,6 +664,7 @@ most take an optional last `out` slot that keeps what they took.
 | `no_normal_summons(players)` | They can't Normal Summon or Set for the rest of the turn (Lava Golem) |
 | `no_normal_or_flip_summons(players)` | They can't Normal Summon or Flip Summon for the rest of the turn; Normal Sets and Special Summons still (Tour of Doom) |
 | `no_normal_or_flip_summons_next_turn(players)` | The same, in each one's next turn (Tour of Doom) |
+| `normal_summon_untributed(players, n)` | Once the effect has resolved, they Normal Summon (not Set) a monster from their hand that needs `n` Tributes, without Tributing, as their Normal Summon for the turn (Mausoleum of the Emperor) |
 | `no_summons_next_turn(players)` | They can't Normal Summon, Set or Special Summon in their next turn (Non Aggression Area) |
 | `summon_tokens(..., to_opponent = true)` | The Tokens go to the opponent's field (Ojama Trio: `summon_tokens(ojama_token, 3, position = defense, tribute_summon = false, to_opponent = true)`) |
 | `summon_tokens(..., tribute_summon = not_this_turn)` | The Tokens can't be Tributed for a Tribute Summon the turn they are Special Summoned, but can after (Dandylion, rule `dandylion-tokens`) |
@@ -1071,6 +1073,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `optional_spirit_return(equipped)` | The Spirit this card equips is asked, as the End Phase effect that returns it resolves, whether to return it (Mirror of Yata, rule `mirror-of-yata`) |
 | `equip_destroyed_instead(equipped)` | Destruction by battle of the equipped monster destroys this Equip Card instead (Mirror of Yata) |
 | `treated_as_toon(equipped)` | The monster is a Toon monster for `toon` tests and Toon rules (Comic Hand) |
+| `extra_tribute_summon(filter)` | Its controller can Tribute Summon 1 monster from the hand the filter holds for, face-up Attack only, in addition to their Normal Summon/Set; once a turn however many give it (Legion the Fiend Jester: `race == SPELLCASTER`; rule `extra-tribute-summon`) |
 | `name_becomes(umi)` | While face-up on the field, this card's name is that card's, for every `name ==` test (Forgotten Temple of the Deep); a name listed with `lists: { umi: mention }` |
 | `shuffle_battle_destroyed(filter)` | A monster destroyed by battle that the filter holds for is shuffled into its owner's Deck instead of going to the GY (Grave Protector: `!this_card`); a banish by battle or Banisher of the Light wins |
 | `negate_graveyard_effects(this_card)` | Effects that target a card in a GY are negated as they resolve, and effects that activate in a GY don't start (The End of Anubis) |

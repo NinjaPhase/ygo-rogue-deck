@@ -597,7 +597,7 @@ pub(super) enum Todo {
     Unchained(Pending),
     /// The chain is done: `player` Normal Summons or Sets 1 monster for the
     /// effect of `card` (`normal_summon_or_set`).
-    EffectSummon { player: PlayerId, card: CardId },
+    EffectSummon { player: PlayerId, card: CardId, untributed: u8 },
     /// The turn player's normal draw, after the effects that may replace it
     /// (Freed the Matchless General): not if one was activated.
     NormalDraw { player: PlayerId },

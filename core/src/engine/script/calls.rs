@@ -404,6 +404,15 @@ impl Duel {
                 Value::Int(left as i32)
             }
             "special_summoned" => Value::Int(as_players(st.stack.pop()).iter().any(|&p| self.lasting.special_summons.contains(&(p, self.turn))) as i32),
+            "can_summon_untributed" => {
+                let n = as_int(st.stack.pop());
+                let ps = as_players(st.stack.pop());
+                Value::Int(ps.iter().any(|&p| {
+                    let mut acts = Vec::new();
+                    self.untributed_summon_actions(p, n.max(0) as usize, &mut acts);
+                    !acts.is_empty()
+                }) as i32)
+            }
             "normal_summoned" => Value::Int(as_players(st.stack.pop()).iter().any(|&p| self.lasting.normal_summons.contains(&(p, self.turn))) as i32),
             "declared_name" => Value::Int(self.lasting.declared_name.map_or(-1, |id| self.db.alt_art(id) as i32)),
             "declared_number" => Value::Int(self.lasting.declared_number),
@@ -781,6 +790,13 @@ impl Duel {
             "cannot_attack_while_face_up" => {
                 let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
                 self.lasting.no_attack.extend(t);
+            }
+            // Mausoleum of the Emperor: once the chain link has resolved.
+            "normal_summon_untributed" => {
+                let n = as_int(st.stack.pop());
+                for p in as_players(st.stack.pop()) {
+                    self.spawned.push(Todo::EffectSummon { player: p, card: ctx.card, untributed: n.clamp(1, 2) as u8 });
+                }
             }
             // Tour of Doom: this turn; or in each player's next turn.
             "no_normal_or_flip_summons" | "no_normal_or_flip_summons_next_turn" => {
