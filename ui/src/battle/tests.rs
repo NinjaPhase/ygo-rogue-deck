@@ -419,6 +419,30 @@ fn a_response_window_asks_yes_or_no_and_yes_is_the_default() {
     assert_eq!(b.duel.players[HUMAN].spell_traps[0].as_ref().map(|f| f.card), Some(TRAP_HOLE));
 }
 
+/// Smart Activation in the human's own Draw Phase: Mystical Space Typhoon
+/// with only their own cards to target asks nothing, one of the
+/// opponent's to target asks, and NO CHAIN asks nothing either.
+#[test]
+fn draw_phase_asks_about_mst_only_for_the_opponents_cards() {
+    const MST: CardId = 5318639;
+    let mut b = battle(1);
+    bare(&mut b, &[MST]);
+    set(&mut b, HUMAN, 0, TRAP_HOLE);
+    assert_eq!(b.duel.phase, Phase::Draw);
+    assert!(b.window_prompt().is_none(), "only its own Trap Hole to target");
+    b.tick();
+    assert_ne!(b.duel.phase, Phase::Draw, "on by itself");
+    let mut b = battle(1);
+    bare(&mut b, &[MST]);
+    set(&mut b, AI_SEAT, 0, TRAP_HOLE);
+    let w = b.window_prompt().expect("the opponent's Set card to target");
+    assert!(w.title.starts_with("Draw Phase."), "{}", w.title);
+    b.set_chain_mode(Some(ChainMode::Skip));
+    assert!(b.window_prompt().is_none(), "NO CHAIN");
+    b.tick();
+    assert_ne!(b.duel.phase, Phase::Draw);
+}
+
 #[test]
 fn the_phase_overlay_lists_every_phase_and_lights_the_next_one() {
     let mut b = battle(1);

@@ -197,6 +197,17 @@ impl Battle {
         WindowPrompt::activate_or(title, chain, acts, no)
     }
 
+    /// The activations worth asking the human about in their own Draw,
+    /// Standby or End Phase (Smart Activation: not Mystical Space Typhoon
+    /// with only their own cards to target, unless FULL CHAIN is held).
+    /// NO CHAIN: none, the phases go on by themselves.
+    pub(crate) fn phase_acts(&self, legal: &[Action]) -> Vec<Action> {
+        if self.chain_mode == Some(ChainMode::Skip) {
+            return Vec::new();
+        }
+        legal.iter().filter(|a| matches!(a, Action::Activate { .. }) && self.duel.smart_worth(HUMAN, a)).cloned().collect()
+    }
+
     /// The response window offered to the human, if one is open.
     pub fn window_prompt(&self) -> Option<WindowPrompt> {
         if !self.human_to_act() || self.selection.is_some() {
@@ -295,7 +306,7 @@ impl Battle {
             && matches!(self.duel.phase, Phase::Draw | Phase::Standby | Phase::End)
         {
             let legal = self.legal();
-            let acts: Vec<Action> = legal.iter().filter(|a| matches!(a, Action::Activate { .. })).cloned().collect();
+            let acts = self.phase_acts(&legal);
             let on = if self.duel.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
             if !acts.is_empty() && legal.contains(&on) {
                 let title = format!("{} Phase. {ACTIVATE_Q}", self.duel.phase.label());

@@ -1047,6 +1047,14 @@ impl Duel {
         !targets.iter().any(|t| t.player != p)
     }
 
+    /// Whether Smart Activation counts `p`'s action `a` as worth stopping
+    /// for when they aren't in a window (their own Draw, Standby or End
+    /// Phase): not Mystical Space Typhoon with only their own cards to
+    /// target. FULL CHAIN counts everything.
+    pub fn smart_worth(&self, p: PlayerId, a: &Action) -> bool {
+        self.stop_always[p] || !self.smart_idle(p, a, None)
+    }
+
     /// Whose card a window opened for `cause` answers: the last link's
     /// activator, or the controller of the monster summoned.
     fn answered_player(&self, cause: Option<WindowCause>) -> Option<PlayerId> {

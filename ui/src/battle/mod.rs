@@ -380,12 +380,13 @@ impl Battle {
             && self.selection.is_none()
         {
             Some((Action::Pass, Actor::Auto, None))
-        } else if prompt.kind == PromptKind::Idle
-            && matches!(self.duel.phase, Phase::Draw | Phase::Standby | Phase::End)
-            && legal.len() == 1
-            && matches!(legal[0], Action::NextPhase | Action::EndTurn)
+        } else if let Some(on) = (prompt.kind == PromptKind::Idle && prompt.player == HUMAN && matches!(self.duel.phase, Phase::Draw | Phase::Standby | Phase::End))
+            .then(|| legal.iter().find(|a| matches!(a, Action::NextPhase | Action::EndTurn)).cloned())
+            .flatten()
+            .filter(|_| legal.iter().all(|a| matches!(a, Action::NextPhase | Action::EndTurn | Action::Activate { .. })) && self.phase_acts(&legal).is_empty())
         {
-            Some((legal[0].clone(), Actor::Auto, None))
+            // Nothing worth stopping for (Smart Activation): on.
+            Some((on, Actor::Auto, None))
         } else {
             None
         };
