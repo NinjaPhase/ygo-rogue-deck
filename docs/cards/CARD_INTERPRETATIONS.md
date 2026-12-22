@@ -2340,7 +2340,7 @@ Alphabetical.
 ### Later cards Rogue Mode uses: Series 3 to 5
 
 Cards from sets after the first GX Booster that Rogue Mode's duelists use,
-and the cards they were made to support (`inv/D1`). They are scripted as
+and the cards they were made to support. They are scripted as
 any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
 
 - `later-cards-rogue-uses` - The Lost Millennium cards, the later promotional
