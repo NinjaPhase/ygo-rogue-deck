@@ -269,6 +269,7 @@ A filter is a test on one card, written with tests, properties and
 | `attacked` | Attacked this turn |
 | `summoned_this_turn` | Normal or Flip Summoned this turn |
 | `summoned_or_flipped_this_turn` | Normal Summoned, or flipped face-up (Flip Summon or not), this turn (the Spirits) |
+| `summoned_without_tributes` | On the field, Normal Summoned (not Set) without the Tributes its Level needs, while it stays there (Mist Archfiend) |
 | `destroyed_this_turn` | In the GY, destroyed on the field and sent there this turn (Twin-Headed Behemoth) |
 | `kept_on_field` | A monster a `no_spirit_return` rule holds for |
 | `spirit` | A Spirit monster |
@@ -631,6 +632,7 @@ most take an optional last `out` slot that keeps what they took.
 | `bottom_monster(player)` | A card: the monster nearest the bottom of their GY (Question). While the opponent declares a name in an effect that uses it, they can't look at that GY |
 | `banish_kept(cards[, out])` | Banished face-up; this card keeps them, with their controller and position, for `return_to_field(kept_by_this())` (Different Dimension Gate; rule `returned-to-the-field`) |
 | `banish_until_end_phase(cards[, out])` | Banished; each returns to its controller's field in the position it had, in this turn's End Phase, not as a Summon (Interdimensional Matter Transporter) |
+| `banish_until_end_phase_doubled(cards[, out])` | The same; as each comes back its ATK then is doubled for as long as it stays face-up (what it gains later isn't), and it is destroyed in its controller's next Standby Phase, no chain (Cybernetic Zone, rule `cybernetic-zone`) |
 | `return_to_field(cards)` | Kept cards back to the field they left, in their position, not as a Summon; with no free zone, to the GY |
 | `to_extra_deck_at_end_phase(cards)` | Those monsters go back to the Extra Deck in this turn's End Phase (Magical Scientist) |
 | `banish(cards, back = end_phase)` | They come back to the field in this turn's End Phase, in the position they were in (Strike Ninja) |
@@ -659,6 +661,8 @@ most take an optional last `out` slot that keeps what they took.
 | `summon_tokens(..., position = choose)` | Its player chooses each Token's position (Cobra Jar) |
 | `summon_copy_token(token, card)` | A Token with that face-up monster's Type, Attribute, Level, ATK and DEF as they are now; its player chooses the position; the result is the Token (Physical Double) |
 | `no_normal_summons(players)` | They can't Normal Summon or Set for the rest of the turn (Lava Golem) |
+| `no_normal_or_flip_summons(players)` | They can't Normal Summon or Flip Summon for the rest of the turn; Normal Sets and Special Summons still (Tour of Doom) |
+| `no_normal_or_flip_summons_next_turn(players)` | The same, in each one's next turn (Tour of Doom) |
 | `no_summons_next_turn(players)` | They can't Normal Summon, Set or Special Summon in their next turn (Non Aggression Area) |
 | `summon_tokens(..., to_opponent = true)` | The Tokens go to the opponent's field (Ojama Trio: `summon_tokens(ojama_token, 3, position = defense, tribute_summon = false, to_opponent = true)`) |
 | `summon_tokens(..., tribute_summon = not_this_turn)` | The Tokens can't be Tributed for a Tribute Summon the turn they are Special Summoned, but can after (Dandylion, rule `dandylion-tokens`) |
@@ -1006,6 +1010,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `one_attacker()` | Each Battle Phase, only 1 monster may attack (The Dark Door) |
 | `no_grave_banish(players)` | They can't banish cards from either GY (Kycoo the Ghost Destroyer: `no_grave_banish($opp)`) |
 | `summon_without_tributes_alone()` | It can be Normal Summoned (not Set) without Tributing while it is the only card in its owner's hand (Swift Gaia the Fierce Knight) |
+| `summon_without_tributes()` | It can be Normal Summoned (not Set) without Tributing; `summoned_without_tributes` tells it was (Mist Archfiend) |
 | `leave_together(filter)` | This card and its controller's face-up cards it holds for are one group: once any leaves the field, the rest are sent to the GY (Destiny Board and the Spirit Messages) |
 | `graveyard_locked(this_card)`, `graveyard_unaffected(this_card)` | Necrovalley: nothing is banished from a GY, and an effect that would move a card in one is negated; its controller's GY is unaffected (Gravekeeper's Chief). Rule `necrovalley` |
 | `destroyed_when_targeted(filter)` | Destroyed once an effect that targeted it has resolved (Spirit Reaper) |

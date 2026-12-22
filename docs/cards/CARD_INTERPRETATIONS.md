@@ -2418,11 +2418,40 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   and their next 2 turns. The Wicked Eraser's effect "destroy all cards on
   the field" is mandatory, and its "you can destroy this card" a Main Phase
   ignition effect. (card text, ygopro, for review)
-- `later-cards-unscripted` - Left without a script, with the reason in the
-  report: Arcana Knight Joker, Van'Dalgyon the Dark Dragon Lord, Mist
-  Archfiend, Cybernetic Zone, Gigaplant, Batteryman Micro-Cell, Tour of
-  Doom, Gold Sarcophagus, Trap of Darkness, Mausoleum of the Emperor and
-  Lucky Chance each need an engine feature not built yet. (for review)
+- `later-cards-unscripted` - Left without a script, each needing an engine
+  feature not built yet: Arcana Knight Joker (a Quick Effect answering an
+  effect that targets it, with a discard of the same card type), Van'Dalgyon
+  the Dark Dragon Lord (summoned from the hand after its controller's
+  Counter Trap negates an activation, effects by the negated card's type),
+  Gigaplant (a Gemini monster), Trap of Darkness (copies a Normal Trap's
+  activation, its conditions and targets), Mausoleum of the Emperor (LP
+  paid instead of Tributes) and Lucky Chance (coin tosses called before a
+  monster effect resolves). (for review)
+- `gold-sarcophagus` - As Lightforce Sword (`banish(..., back =
+  standby($user, 2))`), from the Deck, face-up: back to the hand in its
+  user's 2nd Standby Phase after it resolved, if still banished. (ygopro's
+  c75500286, for review)
+- `batteryman-micro-cell` - "After this card has been flipped face-up":
+  flipped face-up while on the field by any means (Flip Summon, an attack, an
+  effect, Ceasefire too), kept when it is turned face-down again; then
+  destroyed by battle and in the GY, its controller draws (`died_flipped`).
+  (ygopro's c56839613, Previously Official rulings, for review)
+- `mist-archfiend` - Normal Summoned without Tributing (not Set: a summon
+  procedure only), it is destroyed in either player's End Phase, once per
+  turn, while it stays on the field as it was summoned; turned face-down in
+  answer it is still destroyed (Previously Official ruling, where ygopro
+  checks it is face-up), and its controller then takes the 1000 damage.
+  (for review)
+- `tour-of-doom` - A chain link in each of the opponent's Standby Phases;
+  Heads: the opponent can't Normal Summon or Flip Summon for the rest of
+  the turn (OCG 2014: "until the end of the turn"); Tails: its user can't in
+  their next turn. Normal Sets and Special Summons are not stopped. (OCG
+  rulings, ygopro's c62784717, for review)
+- `cybernetic-zone` - "Select": picked as it resolves, not a target; the
+  Machine Fusion Monster comes back at the start of the End Phase, not as a
+  Summon, its ATK then doubled while it stays face-up (what it gains later
+  isn't), and it is destroyed in its controller's next Standby Phase with no
+  chain. (Previously Official rulings, for review)
 
 ### The Structure Decks of late 2004 and their promos
 

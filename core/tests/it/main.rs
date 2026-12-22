@@ -73,5 +73,6 @@ mod ygoscript_starter_box;
 mod ygoscript_rds;
 mod ygoscript_fet;
 mod ygoscript_late_2004;
+mod ygoscript_rogue_later;
 mod ygoscript_rogue_s4;
 mod ygoscript_rogue_s6;
