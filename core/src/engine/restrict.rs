@@ -193,7 +193,9 @@ impl Duel {
     pub(super) fn note_monster_destroyed(&mut self, at: CardRef, controller: PlayerId, battle: bool) {
         let (Some(t), Some(card)) = (self.tracked(at), self.card_at(at)) else { return };
         self.happenings.push(Happening::MonsterDestroyed { at, card, controller });
-        self.note_group(EventKind::Destroyed, controller, t);
+        // Those destroyed together, by whose GY they are in.
+        let owner = at.player;
+        self.note_group(EventKind::Destroyed, owner, t);
         let batch = self.lasting.batch;
         for p in [self.turn_player, opponent(self.turn_player)] {
             for r in (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)).chain([CardRef::field_zone(p)]) {
@@ -207,9 +209,9 @@ impl Duel {
                     .map(|c| c.effects.iter().cloned().enumerate().filter(|(_, e)| e.trigger == Trigger::MonsterDestroyed && !(battle && e.not_by_battle)).collect())
                     .unwrap_or_default();
                 for (k, e) in due {
-                    // For either player's monsters, it is that player's to
+                    // For either player's monsters, it is their owner's to
                     // use (Pandemonium).
-                    let user = if players_for(e.whose, p).len() > 1 { controller } else { p };
+                    let user = if players_for(e.whose, p).len() > 1 { owner } else { p };
                     let key = (is, k * 2 + user, batch);
                     if !players_for(e.whose, p).contains(&controller) || self.lasting.answered.contains(&key) {
                         continue;
@@ -238,15 +240,29 @@ impl Duel {
         }
     }
 
-    /// A Spell Card resolved, `by` its player: each face-up card that counts
-    /// them gets a counter, with no chain (Tower of Babel, Legendary Flame
-    /// Lord). Not the card whose own activation it was.
-    pub(super) fn count_spell(&mut self, by: PlayerId, source: CardRef) {
+    /// The cards face-up on the field as the Spell Card `id` is activated
+    /// (`Link::face_up`); none for anything else.
+    pub(super) fn face_up_for(&self, id: CardId, card_activation: bool) -> Vec<Tracked> {
+        if !card_activation || !self.card(id).is_some_and(|c| c.kind == CardKind::Spell) {
+            return Vec::new();
+        }
+        (0..2)
+            .flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(move |z| CardRef::spell_trap(p, z))).chain([CardRef::field_zone(p)]))
+            .filter_map(|r| self.field_card(r).filter(|f| f.position.is_face_up()).map(|f| f.tracked()))
+            .collect()
+    }
+
+    /// The Spell Card of `link` resolved: each card that counts them and was
+    /// face-up as it was activated, and still is, gets a counter, with no
+    /// chain (Tower of Babel, Legendary Flame Lord). Not a card whose own
+    /// activation is still on the chain.
+    pub(super) fn count_spell(&mut self, link: &Link) {
+        let (by, source) = (link.player, link.source);
         for (at, _) in self.live_rules(rule::COUNTS_SPELLS) {
             if at == source || self.chain.iter().any(|l| l.source == at && l.card_activation) {
                 continue;
             }
-            let Some(f) = self.field_card_mut(at) else { continue };
+            let Some(f) = self.field_card_mut(at).filter(|f| link.face_up.contains(&f.tracked())) else { continue };
             f.counters += 1;
             let (t, id) = (f.tracked(), f.card);
             self.lasting.counted_for.retain(|&(u, _)| u != t);

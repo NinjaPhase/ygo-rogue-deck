@@ -409,8 +409,8 @@ impl Duel {
         if self.lasting.tributed_atk.is_empty() || !self.own_rule(r, rule::TRIBUTED_ATK_DOUBLED) {
             return 0;
         }
-        let uid = self.field_card(r).map(|m| m.uid);
-        self.lasting.tributed_atk.iter().find(|(u, _)| Some(*u) == uid).and_then(|(_, a)| a.first()).map_or(0, |a| a * 2)
+        let is = self.tracked(r);
+        self.lasting.tributed_atk.iter().find(|(t, _)| Some(*t) == is).and_then(|(_, a)| a.first()).map_or(0, |a| a * 2)
     }
 
     /// The monster at `r` can't be attacked now (The Legendary Fisherman).

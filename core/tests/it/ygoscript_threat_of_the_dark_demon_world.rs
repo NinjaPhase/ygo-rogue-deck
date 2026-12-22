@@ -15,11 +15,14 @@ const ARCHFIENDS_ROAR: CardId = 56246017;
 const BATTLE_SCARRED: CardId = 94463200;
 const BLAST_HELD_BY_A_TRIBUTE: CardId = 89041555;
 const BLUE_EYES_WHITE_DRAGON: CardId = 89631139;
+const BOOK_OF_MOON: CardId = 14087893;
 const CELTIC_GUARDIAN: CardId = 91152256;
 const CESTUS_OF_DAGLA: CardId = 28106077;
+const CHANGE_OF_HEART: CardId = 4031928;
 const CHECKMATE: CardId = 69313735;
 const CONTRACT_WITH_THE_ABYSS: CardId = 69035382;
 const DARKBISHOP_ARCHFIEND: CardId = 35798491;
+const DARK_HOLE: CardId = 53129443;
 const DARK_MASTER_ZORC: CardId = 97642679;
 const DARK_SCORPION_CHICK_THE_YELLOW: CardId = 61587183;
 const DARK_SCORPION_CLIFF_THE_TRAP_REMOVER: CardId = 6967870;
@@ -64,6 +67,8 @@ const SHADOWKNIGHT_ARCHFIEND: CardId = 9603356;
 const SHINING_ANGEL: CardId = 95956346;
 const SILVER_FANG: CardId = 90357090;
 const SKULL_ARCHFIEND_OF_LIGHTNING: CardId = 61370518;
+const SNATCH_STEAL: CardId = 45986603;
+const SOUL_EXCHANGE: CardId = 68005187;
 const SOUL_TAKER: CardId = 81510157;
 const SPELL_REPRODUCTION: CardId = 29228529;
 const SPELL_VANISHING: CardId = 29735721;
@@ -876,4 +881,107 @@ fn mefist_kotetsu_and_ray_of_hope() {
     d.apply(Action::Activate { source, targets }).unwrap();
     pass_windows(&mut d);
     assert_eq!(d.players[0].graveyard.len(), 1 + 1, "one monster and the Trap");
+}
+
+#[test]
+fn zolga_pays_whoever_controlled_it() {
+    // Tributed by the opponent with Soul Exchange: its controller's LP.
+    let mut d = third_turn(&[SOUL_EXCHANGE, SUMMONED_SKULL]);
+    place(&mut d, 1, 2, ZOLGA, ATK);
+    activate(&mut d, SOUL_EXCHANGE, vec![CardRef::monster(1, 2)]);
+    pass_windows(&mut d);
+    let skull = hand_ref(&d, 0, SUMMONED_SKULL);
+    d.apply(Action::NormalSummon { hand_idx: skull.idx, tributes: vec![2 + 5] }).unwrap();
+    run(&mut d);
+    assert_eq!([d.players[0].lp, d.players[1].lp], [8000, 10000]);
+    // A Tribute Set isn't a Tribute Summon.
+    let mut d = duel(&[SUMMONED_SKULL]);
+    place(&mut d, 0, 2, ZOLGA, ATK);
+    d.apply(Action::SetMonster { hand_idx: 0, tributes: vec![2] }).unwrap();
+    run(&mut d);
+    assert!(in_grave(&d, 0, ZOLGA));
+    assert_eq!(d.players[0].lp, 8000);
+}
+
+#[test]
+fn great_maju_garzett_forgets_its_tribute() {
+    let summoned = |hand: &[CardId]| {
+        let mut d = duel(&[&[GREAT_MAJU_GARZETT], hand].concat());
+        place(&mut d, 0, 2, SKULL_ARCHFIEND_OF_LIGHTNING, ATK);
+        d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![2] }).unwrap();
+        run(&mut d);
+        let z = zone_of(&d, 0, GREAT_MAJU_GARZETT);
+        assert_eq!(atk(&d, 0, z), 5000);
+        (d, z)
+    };
+    // Destroyed and revived.
+    let (mut d, _) = summoned(&[DARK_HOLE, MONSTER_REBORN]);
+    activate(&mut d, DARK_HOLE, vec![]);
+    run(&mut d);
+    let i = d.players[0].graveyard.iter().position(|&c| c == GREAT_MAJU_GARZETT).unwrap();
+    activate(&mut d, MONSTER_REBORN, vec![CardRef::grave(0, i)]);
+    run(&mut d);
+    let z = zone_of(&d, 0, GREAT_MAJU_GARZETT);
+    assert_eq!(atk(&d, 0, z), 0);
+    // Turned face-down and up again.
+    let (mut d, z) = summoned(&[BOOK_OF_MOON]);
+    cast(&mut d, BOOK_OF_MOON, CardRef::monster(0, z));
+    let m = d.players[0].monsters[z].as_mut().unwrap();
+    assert_eq!(m.position, DOWN);
+    m.position = ATK;
+    assert_eq!(atk(&d, 0, z), 0);
+    // Tribute Set.
+    let mut d = duel(&[GREAT_MAJU_GARZETT]);
+    place(&mut d, 0, 2, SKULL_ARCHFIEND_OF_LIGHTNING, ATK);
+    d.apply(Action::SetMonster { hand_idx: 0, tributes: vec![2] }).unwrap();
+    run(&mut d);
+    let z = zone_of(&d, 0, GREAT_MAJU_GARZETT);
+    d.players[0].monsters[z].as_mut().unwrap().position = ATK;
+    assert_eq!(atk(&d, 0, z), 0);
+}
+
+#[test]
+fn pandemonium_is_for_the_owner_of_the_archfiend() {
+    let mut d = duel(&[CHANGE_OF_HEART, DARK_HOLE]);
+    place(&mut d, 1, 2, TERRORKING_ARCHFIEND, ATK);
+    d.players[0].field_zone = Some(duel_core::state::FieldCard::new(PANDEMONIUM, ATK, 0));
+    for p in 0..2 {
+        d.players[p].deck = vec![SILVER_FANG, VILEPAWN_ARCHFIEND].into();
+    }
+    d.players[1].hand.clear();
+    cast(&mut d, CHANGE_OF_HEART, CardRef::monster(1, 2));
+    assert!(monster(&d, 1, 2).is_none(), "taken");
+    activate(&mut d, DARK_HOLE, vec![]);
+    while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    assert_eq!(d.prompt().player, 1);
+    assert!(use_trigger(&mut d));
+    assert_eq!(d.players[1].hand.to_vec(), [VILEPAWN_ARCHFIEND]);
+}
+
+#[test]
+fn battle_scarred_makes_a_thief_pay_twice() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 2, SHADOWKNIGHT_ARCHFIEND, ATK);
+    set_trap(&mut d, 0, 1, BATTLE_SCARRED);
+    next_turn(&mut d, Phase::Standby);
+    d.apply(Action::NextPhase).unwrap();
+    d.set_full_chain(0, true);
+    d.apply(Action::NextPhase).unwrap();
+    assert!(answer(&mut d, 0, 1, &[CardRef::monster(0, 2)]));
+    d.set_full_chain(0, false);
+    run(&mut d);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!([d.players[0].lp, d.players[1].lp], [7100, 7100]);
+    d.players[1].hand = vec![SNATCH_STEAL].into();
+    let source = hand_ref(&d, 1, SNATCH_STEAL);
+    d.apply(Action::Activate { source, targets: vec![CardRef::monster(0, 2)] }).unwrap();
+    run(&mut d);
+    assert!(monster(&d, 0, 2).is_none(), "taken");
+    next_turn(&mut d, Phase::Main1);
+    let before = d.players[0].lp;
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!([d.players[0].lp, d.players[1].lp], [before, 5300]);
 }

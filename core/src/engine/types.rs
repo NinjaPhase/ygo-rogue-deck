@@ -322,6 +322,9 @@ pub struct Link {
     /// Which effect was chosen as it was activated (`choose_effect`: Don
     /// Zaloog).
     pub declared: Option<u16>,
+    /// The cards face-up on the field as this Spell Card was activated: only
+    /// they count it (Tower of Babel).
+    pub(super) face_up: Vec<Tracked>,
 }
 
 /// In `used_this_turn`, the number of the Trap Card a `trap_same_turn()`
@@ -421,6 +424,7 @@ impl Link {
             effect: c.effect,
             left: Vec::new(),
             declared: None,
+            face_up: Vec::new(),
         }
     }
 }

@@ -80,7 +80,7 @@ card d_d_scout_plane {
         // With no free zone it goes to the GY (rule `d-d-scout-plane`).
         needs_zone: false;
         resolve: [
-            if(can_special_summon($user) & free_zones($user) > 0, [ special_summon(this, position = attack) ], [ send_to_graveyard(this) ])
+            if(free_zones($user) > 0, [ if(can_special_summon($user), [ special_summon(this, position = attack) ]) ], [ send_to_graveyard(this) ])
         ];
     }
 }

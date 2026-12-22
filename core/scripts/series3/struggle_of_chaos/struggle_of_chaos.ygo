@@ -53,8 +53,9 @@ card skull_knight_2 {
     effect {
         label: "If you Tribute Summon a Fiend-Type monster by Tributing this monster, Special Summon 1 \"Skull Knight #2\" from your Deck. Then shuffle your Deck.";
         // The summon succeeded (a negated one leaves nothing on the field);
-        // a Set monster's Type is its own (rule `skull-knight-2`).
-        condition: [ when(tributed_for_summon(this)), $event.card.race == FIEND, count(on_field, $event.card) > 0 ];
+        // a Set monster's Type is its own (rule `skull-knight-2`). "If you
+        // Tribute Summon": not the opponent, with Soul Exchange.
+        condition: [ when(tributed_for_summon(this)), $event.card.race == FIEND, count(card, $event.card & $user.monster_zone) > 0 ];
         resolve: [ special_summon(select(name == skull_knight_2, 1, $user.deck, select = true)) ];
     }
 }

@@ -26,9 +26,12 @@ const COACH_GOBLIN: CardId = 42541548;
 const CRIMSON_NINJA: CardId = 14618326;
 const CURSED_SEAL_OF_THE_FORBIDDEN_SPELL: CardId = 58851034;
 const DARK_MIRROR_FORCE: CardId = 20522190;
+const DARK_SCORPION_CHICK_THE_YELLOW: CardId = 61587183;
+const DARK_SCORPION_GORG_THE_STRONG: CardId = 48768179;
 const DES_KANGAROO: CardId = 78613627;
 const DIAN_KETO_THE_CURE_MASTER: CardId = 84257639;
 const DIMENSION_DISTORTION: CardId = 95194279;
+const DON_ZALOOG: CardId = 76922029;
 const DRILLAGO: CardId = 99050989;
 const D_D_BORDERLINE: CardId = 60912752;
 const D_D_DESIGNATOR: CardId = 33423043;
@@ -44,11 +47,13 @@ const GREN_MAJU_DA_EIZA: CardId = 36584821;
 const HEART_OF_THE_UNDERDOG: CardId = 35762283;
 const HEAVY_STORM: CardId = 19613556;
 const INFERNO: CardId = 74823665;
+const JOWGEN_THE_SPIRITUALIST: CardId = 41855169;
 const KURIBOH: CardId = 40640057;
 const LEGENDARY_SWORD: CardId = 61854111;
 const LEKUNGA: CardId = 62543393;
 const LORD_POISON: CardId = 40320754;
 const MONSTER_REBORN: CardId = 83764718;
+const MUSTERING_OF_THE_DARK_SCORPIONS: CardId = 68191243;
 const OJAMA_BLACK: CardId = 79335209;
 const OJAMA_DELTA_HURRICANE: CardId = 8251996;
 const OJAMA_GREEN: CardId = 12482652;
@@ -777,4 +782,58 @@ fn dimension_and_plant_monsters() {
     attack_monster(&mut d, 2, 2);
     run(&mut d);
     assert_eq!(d.players[1].lp, 6500);
+}
+
+#[test]
+fn tower_of_babel_counts_only_spells_activated_while_it_is_face_up() {
+    let mut d = third_turn(&[POT_OF_GREED, POT_OF_GREED]);
+    set_trap(&mut d, 1, 1, TOWER_OF_BABEL);
+    d.set_full_chain(1, true);
+    activate(&mut d, POT_OF_GREED, vec![]);
+    let source = CardRef::spell_trap(1, 1);
+    d.apply(Action::Activate { source, targets: vec![] }).unwrap();
+    d.set_full_chain(1, false);
+    run(&mut d);
+    let counters = |d: &Duel| d.players[1].spell_traps[1].as_ref().unwrap().counters;
+    assert!(d.players[1].spell_traps[1].as_ref().unwrap().position.is_face_up());
+    assert_eq!(counters(&d), 0, "chained to it");
+    activate(&mut d, POT_OF_GREED, vec![]);
+    run(&mut d);
+    assert_eq!(counters(&d), 1);
+}
+
+#[test]
+fn d_d_scout_plane_stays_banished_if_it_cannot_be_summoned() {
+    let mut d = duel(&[SOUL_RELEASE]);
+    d.players[0].graveyard = vec![D_D_SCOUT_PLANE].into();
+    place(&mut d, 1, 2, JOWGEN_THE_SPIRITUALIST, ATK);
+    activate(&mut d, SOUL_RELEASE, vec![CardRef::grave(0, 0)]);
+    pass_windows(&mut d);
+    to_phase(&mut d, Phase::End);
+    run(&mut d);
+    assert_eq!(d.players[0].banished.len(), 1);
+    assert!(!in_grave(&d, 0, D_D_SCOUT_PLANE));
+}
+
+#[test]
+fn chain_disappearance_answers_a_mixed_group() {
+    // Gorg's 1800 ATK first, Chick's 1000 second.
+    let mut d = third_turn(&[MUSTERING_OF_THE_DARK_SCORPIONS, DARK_SCORPION_GORG_THE_STRONG, DARK_SCORPION_CHICK_THE_YELLOW]);
+    place(&mut d, 0, 2, DON_ZALOOG, ATK);
+    set_trap(&mut d, 1, 1, CHAIN_DISAPPEARANCE);
+    activate(&mut d, MUSTERING_OF_THE_DARK_SCORPIONS, vec![]);
+    while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    for id in [DARK_SCORPION_GORG_THE_STRONG, DARK_SCORPION_CHICK_THE_YELLOW] {
+        let card = hand_ref(&d, 0, id);
+        d.apply(Action::Pick { card }).unwrap();
+    }
+    while matches!(d.prompt().kind, PromptKind::ChoosePosition { .. }) {
+        d.apply(Action::ChoosePosition { defense: false }).unwrap();
+    }
+    assert!(respond(&mut d, CardRef::spell_trap(1, 1), |_| true));
+    run(&mut d);
+    assert_eq!(d.players[0].banished.to_vec(), [DARK_SCORPION_CHICK_THE_YELLOW]);
+    assert_eq!(monsters(&d, 0).len(), 2);
 }

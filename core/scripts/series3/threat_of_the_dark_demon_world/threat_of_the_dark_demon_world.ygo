@@ -239,7 +239,7 @@ card kelbek {
 card zolga {
     effect {
         label: "When a monster is Tribute Summoned by Tributing this card: The owner of this card gains 2000 LP.";
-        condition: [ when(tributed_for_summon(this)), $event.card.tributes > 0 ];
+        condition: [ when(tributed_for_summon(this)), $event.card.tributes > 0, count(face_up, $event.card) > 0 ];
         resolve: [ gain_lp($user, 2000) ];
     }
 }
@@ -431,7 +431,7 @@ card pandemonium {
     }
     effect {
         label: "Each time a player's \"Archfiend\" monster(s) is destroyed and sent to the Graveyard, except by battle, that player can add 1 \"Archfiend\" monster from their Deck to their hand that is a lower Level than the destroyed card.";
-        // The player whose monster it was uses it (rule `pandemonium`).
+        // The monster's owner uses it (rule `pandemonium`).
         condition: [ when(destroyed_to_graveyard($user | $opp, by = effect)), count(archetype("Archfiend"), $event.card) > 0 ];
         optional: true;
         prompt: "Add 1 \"Archfiend\" monster of a lower Level from your Deck to your hand?";

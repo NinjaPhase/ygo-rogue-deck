@@ -424,7 +424,7 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `drawn(this)` | This card was drawn (Parasite Paracide) |
 | `discarded(this, by = $opp)` | This card was discarded by the opponent's effect (Electric Snake) |
 | `damage_step_end(this)` | At the end of the Damage Step in which it attacked or was attacked, if it is still on the field (Spear Dragon) |
-| `tributed_for_summon(this)` | It was Tributed for a Tribute Summon or Set; `$event.card` the monster summoned (Skull Knight #2: `$event.card.race == FIEND`) |
+| `tributed_for_summon(this)` | It was Tributed for a Tribute Summon or Set, by either player; `$user` is who controlled it, `$event.card` the monster summoned (Skull Knight #2: `$event.card.race == FIEND`; Zolga: `count(face_up, $event.card) > 0`, not a Set) |
 | `normal_draw(this)` | In its controller's Draw Phase, before the normal draw, while this card is face-up on the field: using the effect gives up that draw (Freed the Matchless General, rule `freed-draw`) |
 | `damage_calculation(this)` | At the start of damage calculation, when it attacks or is attacked (The Hunter with 7 Weapons, Cipher Soldier); it resolves before either player's damage calculation window (rule `damage-calculation-boosts`) |
 | `discarded_from_hand(who)` | `who` discarded (Forced Requisition, Magical Thorn); `discarded()` is how many, `reset_discarded()` marks them answered |

@@ -144,7 +144,8 @@ impl Duel {
         let trigger_card = answered.or_else(|| self.answering_card(cause));
         let trigger_id = trigger_card.and_then(|r| self.tracked(r));
         let c = Pending { player: me, source: at, card: id, trigger, trigger_card, is: self.tracked(at), trigger_id, effect };
-        self.chain.push(Link { card_activation, ..Link::of(&c, targets) });
+        let face_up = self.face_up_for(id, card_activation);
+        self.chain.push(Link { card_activation, face_up, ..Link::of(&c, targets) });
         self.lasting.activated.push((me, self.turn));
         self.after_activation(ev);
     }
@@ -427,7 +428,8 @@ impl Duel {
         let cost_picks = eff.map_or(0, |e| self.script_cost_picks(e, c.card)).min(targets.len());
         ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
         let targets = targets.iter().map(|&t| self.target_of(t)).collect();
-        self.chain.push(Link { card_activation, ..Link::of(c, targets) });
+        let face_up = self.face_up_for(c.card, card_activation);
+        self.chain.push(Link { card_activation, face_up, ..Link::of(c, targets) });
         self.lasting.activated.push((c.player, self.turn));
         self.note_face_up_targets();
     }
@@ -608,7 +610,7 @@ impl Duel {
     /// Quick-Play one: Des Volstgalph gains its ATK, with no chain.
     fn spell_resolved(&mut self, link: &Link, _ev: &mut Vec<Event>) {
         if link.card_activation && self.card(link.card).is_some_and(|c| c.kind == CardKind::Spell) {
-            self.count_spell(link.player, link.source);
+            self.count_spell(link);
         }
         let other = |s: &Subtype| matches!(s, Subtype::Continuous | Subtype::Equip | Subtype::Field | Subtype::Ritual);
         if !link.card_activation || !self.card(link.card).is_some_and(|c| c.kind == CardKind::Spell && !c.subtypes.iter().any(other)) {
@@ -700,8 +702,8 @@ impl Duel {
     pub(super) fn normal_summon(&mut self, tp: PlayerId, hand_idx: usize, tributes: &[usize], set: bool, counts: bool, ev: &mut Vec<Event>) {
         self.lasting.batch += 1;
         let before = self.spawned.len();
-        // Skull Knight #2: the Tributed monsters of the player's own, in
-        // the GY, for the trigger once the monster is placed.
+        // The Tributed monsters, in the GY, and who controlled each (Zolga
+        // under Soul Exchange), for the trigger once the monster is placed.
         let mut tributed_own = Vec::new();
         let atks: Vec<i32> = tributes.iter().map(|&z| self.original_atk_of(crate::action::tribute_ref(tp, z))).collect();
         for &z in tributes {
@@ -709,8 +711,8 @@ impl Duel {
             let r = crate::action::tribute_ref(tp, z);
             let owner = self.owner_of(r);
             let id = self.card_at(r);
-            if !self.tribute_cards(&[r], ev).is_empty() && r.player == tp && self.players[owner].graveyard.last().copied() == id {
-                tributed_own.push((CardRef::grave(owner, self.players[owner].graveyard.len() - 1), id));
+            if !self.tribute_cards(&[r], ev).is_empty() && self.players[owner].graveyard.last().copied() == id {
+                tributed_own.push((r.player, CardRef::grave(owner, self.players[owner].graveyard.len() - 1), id));
             }
         }
         // A Tributed monster's trigger (Sangan) starts once the summon
@@ -736,9 +738,9 @@ impl Duel {
         // once the summon has succeeded, as the Tributes' other triggers.
         let before = self.spawned.len();
         self.lasting.tribute_summoned = if tributes.is_empty() { None } else { self.tracked(CardRef::monster(tp, zone)) };
-        for (at, id) in tributed_own {
+        for (whose, at, id) in tributed_own {
             if let Some(id) = id {
-                self.spawn_trigger_for(tp, at, id, Trigger::TributedForSummon, Some(CardRef::monster(tp, zone)));
+                self.spawn_trigger_for(whose, at, id, Trigger::TributedForSummon, Some(CardRef::monster(tp, zone)));
             }
         }
         let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
@@ -746,11 +748,12 @@ impl Duel {
         if let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.tributes = tributes.len() as u8;
         }
-        if !atks.is_empty()
-            && let Some(uid) = self.field_card(CardRef::monster(tp, zone)).map(|m| m.uid)
+        // A Tribute Set isn't a Tribute Summon (Great Maju Garzett).
+        if !set
+            && !atks.is_empty()
+            && let Some(is) = self.tracked(CardRef::monster(tp, zone))
         {
-            self.lasting.tributed_atk.retain(|(u, _)| *u != uid);
-            self.lasting.tributed_atk.push((uid, atks));
+            self.lasting.tributed_atk.push((is, atks));
         }
         if !set && let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.summoned_normally = Some(self.turn);

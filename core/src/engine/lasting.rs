@@ -135,8 +135,9 @@ pub(super) struct Lasting {
     /// The monster attacked in the damage calculation just done.
     pub(super) defended: Option<Tracked>,
     /// The original ATK of the monsters Tributed for a Tribute Summon, by
-    /// the monster summoned (Great Maju Garzett), and the one chosen.
-    pub(super) tributed_atk: Vec<(crate::pile::Uid, Vec<i32>)>,
+    /// the monster summoned (Great Maju Garzett), till it leaves the field
+    /// or is turned face-down.
+    pub(super) tributed_atk: Vec<(Tracked, Vec<i32>)>,
     /// Which cards' effects already answered what happened at once.
     pub(super) answered: Vec<(Tracked, usize, u32)>,
     /// `picking` is the cards over Spatial Collapse's limit.
