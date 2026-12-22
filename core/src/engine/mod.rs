@@ -78,6 +78,9 @@ pub struct Duel {
     steps: Vec<Step>,
     /// The attack being made: the attacker and its target.
     attack: Option<(CardRef, AttackTarget, Tracked)>,
+    /// The attack's target is a monster of the attacker's controller's
+    /// own (Ancient Lamp), till the attack ends.
+    pub(super) attack_on_own: bool,
     /// Damage calculation is underway.
     in_damage_calc: bool,
     /// The last battle damage each player took (Sebek's Blessing).
@@ -121,8 +124,18 @@ pub struct Duel {
     pub(super) grants: Vec<Grant>,
     /// Effects scheduled for an End Phase to come (Sinister Serpent).
     pub(super) laters: Vec<Later>,
+    /// Monsters destroyed by battle this turn, now in their owner's GY:
+    /// (owner, card, controller, position), the latest last (Time
+    /// Machine's `special_summon(..., to = before)`).
+    pub(super) battle_graves: Vec<(PlayerId, CardId, PlayerId, Position)>,
     /// Players who take no battle damage this turn, by turn (Waboku).
     pub(super) no_damage_turn: Vec<(PlayerId, u32)>,
+    /// Players who take no damage at all, through that turn (Crush Card
+    /// Virus).
+    pub(super) no_damage_until: Vec<(PlayerId, u32)>,
+    /// Chain links (by place on the chain) applied to the other player
+    /// as they resolve (Mystical Refpanel); cleared with the chain.
+    pub(super) to_other_player: Vec<usize>,
     /// Players whose monsters can't be destroyed by battle this turn
     /// (Waboku).
     pub(super) battle_proof_turn: Vec<(PlayerId, u32)>,
@@ -292,6 +305,7 @@ impl Duel {
             decks: given,
             steps: Vec::new(),
             attack: None,
+            attack_on_own: false,
             in_damage_calc: false,
             last_battle_damage: [0; 2],
             doomed_at_battle_end: Vec::new(),
@@ -309,7 +323,10 @@ impl Duel {
             grave_log: Vec::new(),
             grants: Vec::new(),
             laters: Vec::new(),
+            battle_graves: Vec::new(),
             no_damage_turn: Vec::new(),
+            no_damage_until: Vec::new(),
+            to_other_player: Vec::new(),
             battle_proof_turn: Vec::new(),
             leaving_monsters: Vec::new(),
             timed_summons: Vec::new(),

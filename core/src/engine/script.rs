@@ -230,7 +230,7 @@ impl Duel {
             // $out.1)` after a `destroy`: Dragon Piper's "if you destroy any").
             8 => data.is_some(),
             // The current attack's target, and its attacker.
-            9 => matches!(self.attacking(), Some((a, AttackTarget::Monster(z))) if r == CardRef::monster(opponent(a.player), z)),
+            9 => self.attack_target_ref() == Some(r),
             10 => self.attacking().is_some_and(|(a, _)| a == r),
             11 => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Ritual)),
             12 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Effect)),
@@ -247,6 +247,12 @@ impl Duel {
             24 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Fusion)),
             25 => self.field_card(r).is_some(),
             27 => self.field_card(r).is_some_and(|f| f.battle_win_turn == Some(self.turn)),
+            // On the field on the effect user's side.
+            28 => self.field_card(r).is_some() && r.player == env.me,
+            // Its activation on the chain affects 1 player.
+            29 => self.card_at(r).is_some_and(|id| {
+                self.chain.iter().rev().find(|l| l.source == r && l.card == id && l.card_activation).and_then(|l| self.link_effect(l)).is_some_and(|e| e.one_player)
+            }),
             // Destroyed by the battle just fought: it goes to the GY at the
             // end of the Damage Step (Wall of Illusion's attacker).
             26 => self.field_card(r).is_some_and(|f| {
@@ -429,7 +435,7 @@ impl Duel {
                 st.stack.push(Value::Int(n as i32));
             }
             Op::FreeZones => {
-                let ps: Vec<PlayerId> = if i.args[0].int() == 1 {
+                let ps: Vec<PlayerId> = if i.args[0].int() >= 1 {
                     match pop(st)? {
                         Value::Players(ps) => ps,
                         _ => Vec::new(),
@@ -437,7 +443,12 @@ impl Duel {
                 } else {
                     vec![0, 1]
                 };
-                let n: usize = ps.iter().map(|&p| self.players[p].free_monster_zones()).sum();
+                // 2: Spell & Trap Zones (`free_spell_trap_zones`).
+                let n: usize = if i.args[0].int() == 2 {
+                    ps.iter().map(|&p| self.players[p].spell_traps.iter().filter(|z| z.is_none()).count()).sum()
+                } else {
+                    ps.iter().map(|&p| self.players[p].free_monster_zones()).sum()
+                };
                 st.stack.push(Value::Int(n as i32));
             }
             // Shift: the monsters the attacker could attack now.
@@ -459,7 +470,7 @@ impl Duel {
             }
             Op::AttackTargetOf => {
                 let t = match self.attacking() {
-                    Some((a, AttackTarget::Monster(z))) => vec![CardRef::monster(opponent(a.player), z)],
+                    Some((_, AttackTarget::Monster(_))) => self.attack_target_ref().into_iter().collect(),
                     _ => Vec::new(),
                 };
                 st.stack.push(Value::Cards(t));
@@ -534,6 +545,13 @@ impl Duel {
             }
             Op::CardCode => st.stack.push(Value::Int(arg(0) as i32)),
             Op::TurnPlayer => st.stack.push(Value::Players(vec![self.turn_player])),
+            Op::HandRevealed => {
+                let shown = match pop(st)? {
+                    Value::Players(ps) => ps.iter().any(|&p| self.hand_revealed(p)),
+                    _ => false,
+                };
+                st.stack.push(Value::Int(shown as i32));
+            }
             Op::TurnOf => {
                 let whose = match pop(st)? {
                     Value::Players(ps) => ps.contains(&self.turn_player),
@@ -901,10 +919,15 @@ impl Duel {
             | Op::NoBattlePhase
             | Op::SetAtkBattle
             | Op::SetStats
+            | Op::NoDamageUntil
+            | Op::ApplyToOther
+            | Op::BattleOwn
             | Op::NotDestroyedByAnswered => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
             }
+            // Read by `script_choices` only.
+            Op::TargetAsk => {}
             op => return Err(format!("header instruction `{}` in code", op.name())),
         }
         Ok(Step::Next)
@@ -965,9 +988,11 @@ impl Duel {
                             };
                             let count = count.max(0) as usize;
                             let flags = i.args[if i.op == Op::Target { 1 } else { 0 }].int() as u16;
-                            // `up_to`: the last pick, so the picks left are all its.
-                            let up_to = flags & TARGET_UP_TO != 0;
-                            let min = if up_to { 1.min(count) } else { count };
+                            // `up_to`: the last pick, so the picks left are all its;
+                            // `optional`, from none.
+                            let optional = i.op == Op::Target && flags & crate::script::op::TARGET_OPTIONAL != 0;
+                            let up_to = flags & TARGET_UP_TO != 0 || optional;
+                            let min = if optional { 0 } else if up_to { 1.min(count) } else { count };
                             let count = if up_to && picks.len() > used { (picks.len() - used).min(count) } else { count };
                             let chosen = if bind {
                                 let end = (used + count).min(picks.len());
@@ -1130,7 +1155,7 @@ impl Duel {
                 st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
             }
-            Op::RedirectAttack => {
+            Op::RedirectAttack | Op::BattleOwn => {
                 take(st);
                 st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
@@ -1160,6 +1185,8 @@ impl Duel {
             }
             Op::NoBattleDamage
             | Op::NoBattleDamageTurn
+            | Op::NoDamageUntil
+            | Op::ApplyToOther
             | Op::BattleProofTurn
             | Op::SwapAtkDef
             | Op::Mark
@@ -1508,7 +1535,11 @@ impl Duel {
                 Plan::Done(_) => out.push(prefix),
                 Plan::Fail => {}
                 Plan::Choice(cands, min, max) => {
-                    for k in (min..=max.min(cands.len())).rev() {
+                    // An optional last target left out: done.
+                    if min == 0 {
+                        out.push(prefix.clone());
+                    }
+                    for k in (min.max(1)..=max.min(cands.len())).rev() {
                         for comb in combinations(&cands, k).into_iter().rev() {
                             let mut next = prefix.clone();
                             next.extend(comb);
@@ -1538,6 +1569,8 @@ impl Duel {
         let mut out = Vec::new();
         let mut pos = start as usize;
         let mut last = 1;
+        // An optional target's question (`optional = "..."`).
+        let mut ask = String::new();
         while let Ok(ins) = decode(&s.bytes, &mut pos) {
             match ins.op {
                 Op::Ret => break,
@@ -1553,15 +1586,26 @@ impl Duel {
                         select: ins.args[0].int() as u16 & crate::script::op::TARGET_SELECT != 0,
                     });
                 }
+                Op::TargetAsk => {
+                    if let Some(crate::script::load::Arg::Str(q)) = ins.args.first() {
+                        ask = q.clone();
+                    }
+                }
                 Op::Target => {
                     let flags = ins.args[1].int() as u16;
                     let select = flags & crate::script::op::TARGET_SELECT != 0;
-                    let (min, max) = if flags & crate::script::op::TARGET_UP_TO != 0 { (1, Some(last)) } else { (last, None) };
+                    let (min, max) = if flags & crate::script::op::TARGET_OPTIONAL != 0 {
+                        (0, Some(last))
+                    } else if flags & crate::script::op::TARGET_UP_TO != 0 {
+                        (1, Some(last))
+                    } else {
+                        (last, None)
+                    };
                     out.push(Choice {
                         name: format!("target{}", ins.args[0].int()),
                         min: min as usize,
                         max: max.map(|m| m as usize),
-                        prompt: String::new(),
+                        prompt: std::mem::take(&mut ask),
                         select,
                     });
                 }
@@ -1989,11 +2033,15 @@ impl Duel {
                 let raw = i.args[0].int() as u16;
                 // The Shallow Grave: each to its owner's field.
                 let to_owner = raw & crate::script::op::SUMMON_TO_OWNER != 0;
-                let position = raw & !crate::script::op::SUMMON_TO_OWNER;
+                // Time Machine: where and how it was when battle destroyed it.
+                let as_before = raw & crate::script::op::SUMMON_AS_BEFORE != 0;
+                let position = raw & !(crate::script::op::SUMMON_TO_OWNER | crate::script::op::SUMMON_AS_BEFORE);
+
                 let or_set = position == crate::script::op::position::ATTACK_OR_SET;
                 // The player's choice, one monster at a time (it waits for
                 // each): the player it goes to.
                 if (position == crate::script::op::position::CHOOSE || or_set)
+                    && !as_before
                     && let Some(&next) = what.get(ctx.positions.len())
                     && let Some(monster) = self.card_at(next)
                     && let to = if to_owner { self.owner_of(next) } else { me }
@@ -2032,7 +2080,13 @@ impl Duel {
                     } else {
                         Position::FaceUpAttack
                     };
-                    let to = if to_owner { self.owner_of(r) } else { me };
+                    let mut to = if to_owner { self.owner_of(r) } else { me };
+                    let mut position = position;
+                    if as_before {
+                        let id = self.card_at(r);
+                        let Some((p, pos)) = self.battle_graves.iter().rev().find(|&&(o, c, ..)| o == r.player && Some(c) == id).map(|&(_, _, p, pos)| (p, pos)) else { continue };
+                        (to, position) = (p, pos);
+                    }
                     // Chain Energy: from the hand, for LP.
                     let cost = self.hand_cost();
                     if r.loc == Location::Hand && cost > 0 {
@@ -2043,6 +2097,12 @@ impl Duel {
                     }
                     if let Some(zone) = self.vm_special_summon(to, r, position, false, ctx.card, ctx.procedure, ev) {
                         done.push(CardRef::monster(to, zone));
+                        // A summon procedure from the Deck (Metalzoa):
+                        // the Deck is shuffled after.
+                        if ctx.procedure && r.loc == Location::Deck {
+                            self.shuffle_deck(r.player);
+                            ev.push(Event::DeckShuffled { player: r.player });
+                        }
                     }
                 }
                 self.group_summons(spawned_from);
@@ -3089,6 +3149,51 @@ impl Duel {
                 }
             }
             // Waboku: for the rest of the turn.
+            // Ancient Lamp: the attacker battles its controller's own
+            // monster; the Damage Step goes on with it.
+            Op::BattleOwn => {
+                let to = cards(pop());
+                let mut done = Vec::new();
+                if let Some(&new) = to.iter().find(|r| r.loc == Location::Monster)
+                    && let Some((a, _)) = self.attacking()
+                    && new.player == a.player
+                    && new != a
+                    && let Some(id) = self.tracked(new)
+                {
+                    let target = AttackTarget::Monster(new.idx);
+                    if let Some(at) = self.attack.as_mut() {
+                        at.1 = target;
+                    }
+                    self.attack_on_own = true;
+                    for t in self.todo.iter_mut().chain(self.spawned.iter_mut()) {
+                        if let Todo::DamageFlip { attacker, target: tt, defender, .. } = t
+                            && *attacker == a.idx
+                        {
+                            *tt = target;
+                            *defender = Some(id);
+                        }
+                    }
+                    // No `AttackChanged`: it names a zone of the opponent's.
+                    done.push(new);
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            Op::ApplyToOther => {
+                for r in cards(pop()) {
+                    let Some(id) = self.card_at(r) else { continue };
+                    if let Some(k) = self.chain.iter().rposition(|l| l.source == r && l.card == id && l.card_activation && !l.negated)
+                        && !self.to_other_player.contains(&k)
+                    {
+                        self.to_other_player.push(k);
+                    }
+                }
+            }
+            Op::NoDamageUntil => {
+                if let Some(Value::Players(ps)) = pop() {
+                    let through = self.turn + 1;
+                    self.no_damage_until.extend(ps.into_iter().map(|p| (p, through)));
+                }
+            }
             Op::NoBattleDamageTurn | Op::BattleProofTurn => {
                 if let Some(Value::Players(ps)) = pop() {
                     let turn = self.turn;

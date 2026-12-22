@@ -141,6 +141,24 @@ impl Battle {
             });
         }
 
+        // A summon procedure from the Deck (Metalzoa): on the monster it
+        // Tributes.
+        if r.loc == Location::Monster {
+            let mut named: Vec<duel_core::card::CardId> = Vec::new();
+            for a in self.legal() {
+                let Action::Activate { source, targets } = &a else { continue };
+                if source.player != HUMAN || source.loc != Location::Deck || targets.first() != Some(&r) {
+                    continue;
+                }
+                let Some(id) = self.duel.card_at(*source).filter(|id| !named.contains(id)) else { continue };
+                named.push(id);
+                items.insert(0, MenuItem {
+                    label: format!("Special Summon {}", name(*source)),
+                    then: Then::Apply(a.clone()),
+                });
+            }
+        }
+
         // Attack.
         let attacks: Vec<Action> = mine
             .iter()

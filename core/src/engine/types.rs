@@ -83,6 +83,9 @@ pub enum Happening {
     Returned { player: PlayerId, by: PlayerId },
     /// `player` discarded from the hand (Forced Requisition).
     HandDiscard { player: PlayerId },
+    /// The only monster a battle destroyed went to its owner's GY, at
+    /// `at`, from `controller`'s field (Time Machine).
+    BattleDestroyed { at: CardRef, card: CardId, controller: PlayerId },
 }
 
 /// What kind of decision the engine is waiting for.
@@ -357,6 +360,10 @@ pub(super) enum Todo {
     Effect(Pending),
     /// Start of the damage step of a declared attack.
     DamageStart { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked> },
+    /// The Damage Step goes on after the `attacked_face_down` effect of
+    /// the target the attack flipped (Blast Sphere, Ancient Lamp): damage
+    /// calculation, if the attack still stands.
+    DamageFlip { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, flipped: Option<Tracked> },
     /// Damage calculation (`flipped`: the target was flipped face-up at
     /// the start of the damage step).
     DamageCalc { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, flipped: Option<Tracked> },

@@ -122,6 +122,20 @@ impl Duel {
 
     /// The attack, while its attacker is still the card that declared it
     /// (rule `targets-are-cards`): where it is, and its target.
+    /// Whose monster the attack's target is: the opponent's, or the
+    /// attacker's controller's own after Ancient Lamp.
+    pub(super) fn defender_side(&self, attacker_player: PlayerId) -> PlayerId {
+        if self.attack_on_own { attacker_player } else { opponent(attacker_player) }
+    }
+
+    /// The monster the current attack targets, if it is a monster.
+    pub(super) fn attack_target_ref(&self) -> Option<CardRef> {
+        match self.attacking()? {
+            (a, AttackTarget::Monster(z)) => Some(CardRef::monster(self.defender_side(a.player), z)),
+            _ => None,
+        }
+    }
+
     pub(super) fn attacking(&self) -> Option<(CardRef, AttackTarget)> {
         let (r, target, t) = self.attack?;
         self.is(r, t).then_some((r, target))
@@ -210,13 +224,13 @@ impl Duel {
 
     /// Whether the attack is still on: its attacker and target where they
     /// were.
-    fn attack_stands(&self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>) -> bool {
+    pub(super) fn attack_stands(&self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>) -> bool {
         let tp = self.turn_player;
         let a = CardRef::monster(tp, attacker);
         self.field_card(a).is_some_and(|m| m.tracked() == card) && self.in_attacking_position(a)
             && match target {
                 AttackTarget::Direct => true,
-                AttackTarget::Monster(z) => self.players[opponent(tp)].monsters[z].as_ref().map(FieldCard::tracked) == defender,
+                AttackTarget::Monster(z) => self.players[self.defender_side(tp)].monsters[z].as_ref().map(FieldCard::tracked) == defender,
             }
     }
 
@@ -256,6 +270,25 @@ impl Duel {
                 ev.push(Event::Flip { player: op, zone, card: def.card });
             }
         }
+        // Flipped by the attack: its `attacked_face_down` effect first
+        // (Blast Sphere, Ancient Lamp), before damage calculation; the
+        // Damage Step goes on after its chain.
+        if let (Some(_), AttackTarget::Monster(zone)) = (flipped, target)
+            && let d = CardRef::monster(op, zone)
+            && let Some(id) = self.card_at(d)
+            && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AttackedFaceDown))
+        {
+            self.spawn_trigger(d, id, Trigger::AttackedFaceDown, Some(CardRef::monster(tp, attacker)));
+            self.spawned.push(Todo::DamageFlip { attacker, card, target, defender, flipped });
+            return;
+        }
+        self.open_damage_calc(attacker, card, target, defender, flipped);
+    }
+
+    /// Damage calculation's windows open, then it is done.
+    pub(super) fn open_damage_calc(&mut self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, flipped: Option<Tracked>) {
+        let tp = self.turn_player;
+        let op = self.defender_side(tp);
         self.mirror_wall_marks();
         self.in_damage_calc = true;
         let cause = WindowCause::DamageCalc { attacker: CardRef::monster(tp, attacker), target };
@@ -278,7 +311,7 @@ impl Duel {
         ev: &mut Vec<Event>,
     ) {
         let tp = self.turn_player;
-        let op = opponent(tp);
+        let op = self.defender_side(tp);
         self.mirror_wall_marks();
         let fought = self.attack_stands(attacker, a_is, target, d_is);
         // The cards themselves (rule `targets-are-cards`), by code for
@@ -398,6 +431,7 @@ impl Duel {
     /// The attack is over.
     pub(super) fn end_battle_step(&mut self) {
         self.attack = None;
+        self.attack_on_own = false;
         self.in_damage_calc = false;
         self.no_battle_damage = [false; 2];
         // ATK set for damage calculation only (Sanga of the Thunder).
@@ -411,7 +445,7 @@ impl Duel {
     /// What damage calculation would do for the current attack.
     pub(super) fn battle_outcome(&self) -> Option<BattleOutcome> {
         let (a_ref, target) = self.attacking()?;
-        let (tp, op) = (a_ref.player, opponent(a_ref.player));
+        let (tp, op) = (a_ref.player, self.defender_side(a_ref.player));
         self.field_card(a_ref)?;
         if !self.in_attacking_position(a_ref) {
             return None;
@@ -420,7 +454,7 @@ impl Duel {
         let mut out = BattleOutcome::default();
         let zone = match target {
             AttackTarget::Direct => {
-                if atk > 0 && !self.no_battle_damage[op] && !self.spared_attacks(op) && !self.no_damage_turn.contains(&(op, self.turn)) {
+                if atk > 0 && !self.no_battle_damage[op] && !self.spared_attacks(op) && !self.no_damage_turn.contains(&(op, self.turn)) && !self.damage_spared(op) {
                     out.damage[op] = Some((a_ref, atk));
                 }
                 return Some(out);
@@ -463,7 +497,7 @@ impl Duel {
         // No battle damage for them from this battle (Kuriboh).
         // Waboku: no battle damage for them this turn.
         for p in 0..2 {
-            if self.no_battle_damage[p] || self.no_damage_turn.contains(&(p, self.turn)) {
+            if self.no_battle_damage[p] || self.no_damage_turn.contains(&(p, self.turn)) || self.damage_spared(p) {
                 out.damage[p] = None;
             }
         }
@@ -485,7 +519,7 @@ impl Duel {
         }
         // Tornado Wall: its controller takes none from the opponent's
         // attacking monsters.
-        if self.spared_attacks(op) {
+        if op != tp && self.spared_attacks(op) {
             out.damage[op] = None;
         }
         Some(out)

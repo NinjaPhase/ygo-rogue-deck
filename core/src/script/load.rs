@@ -71,6 +71,10 @@ pub struct EffectScript {
     pub resolution: u16,
     /// Its resolution changes a player's LP (a player is its target).
     pub player_target: bool,
+    /// It affects 1 player (rule `affects-one-player`): its resolution
+    /// gives LP, deals damage, draws or discards, names only `$user` or
+    /// only `$opp`, and it targets no card (Mystical Refpanel).
+    pub one_player: bool,
     /// Its resolution has its player Normal Summon or Set a monster.
     pub summons: bool,
     /// `lasts:`: End Phases, whose (`who` mask).
@@ -249,14 +253,33 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
     }
     for e in &mut card.effects {
         let mut pos = e.resolution as usize;
+        let mut players = 0u16;
+        let mut acts_on_player = false;
         while let Ok(i) = decode(bytes, &mut pos) {
             match i.op {
                 Op::Ret => break,
-                Op::GainLp | Op::Damage | Op::Draw => e.player_target = true,
+                Op::GainLp | Op::Damage | Op::Draw => {
+                    e.player_target = true;
+                    acts_on_player = true;
+                }
+                Op::Discard => acts_on_player = true,
+                Op::Player => players |= i.args[0].int() as u16,
                 Op::NormalSummonOrSet => e.summons = true,
                 _ => {}
             }
         }
+        let mut targets = false;
+        if let Some(a) = e.activation {
+            let mut pos = a as usize;
+            while let Ok(i) = decode(bytes, &mut pos) {
+                match i.op {
+                    Op::Ret => break,
+                    Op::Target => targets = true,
+                    _ => {}
+                }
+            }
+        }
+        e.one_player = acts_on_player && !targets && (players == super::op::who::USER || players == super::op::who::OPP);
     }
     Ok(card)
 }
@@ -297,10 +320,11 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             }
             Some([ev, _, _]) if ev == event::FLIPPED => Trigger::Flip,
             Some([ev, _, _]) if ev == event::ATTACKED => Trigger::Attacked,
+            Some([ev, _, _]) if ev == event::ATTACKED_FACE_DOWN => Trigger::AttackedFaceDown,
             Some([ev, _, 1]) if ev == event::BATTLED => Trigger::EquippedBattled,
             Some([ev, _, _]) if ev == event::BATTLED => Trigger::AfterDamageCalc,
             Some([ev, _, _]) if ev == event::ATTACKED_MONSTER => Trigger::AfterAttacking,
-            Some([ev, _, _]) if ev == event::DESTROYED_BY_BATTLE => Trigger::DestroyedByBattle,
+            Some([ev, 0, _]) if ev == event::DESTROYED_BY_BATTLE => Trigger::DestroyedByBattle,
             // This card destroyed by anything (`destroyed(this)`).
             Some([ev, 0, _]) if ev == event::DESTROYED => Trigger::Destroyed,
             Some([ev, w, _]) if ev == event::SUMMONED_FROM_GRAVE => {
@@ -341,7 +365,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
             // A Set Trap's activation on a draw (Appropriate).
-            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD].contains(&ev)
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD, event::DESTROYED_BY_BATTLE].contains(&ev)
                 || ev == event::EQUIPPED && w != 0
                 || ev == event::DREW && card.kind == CardKind::Trap && i == 0 =>
             {
@@ -433,6 +457,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 },
                 continuous::DIRECT_ATTACK => Continuous::DirectAttack,
                 continuous::ATTACK_IN_DEFENSE => Continuous::AttackInDefense,
+                continuous::ATTACK_HALF_TARGET => Continuous::EquippedAttackHalfTarget,
                 continuous::CANNOT_ATTACK_EQUIPPED => Continuous::EquippedCannotAttack,
                 continuous::ONLY_ATTACKED_EQUIPPED => Continuous::OnlyAttackedEquipped,
                 continuous::ATTACK_TRIBUTE => Continuous::AttackTribute,
@@ -472,6 +497,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             });
         }
         d.from_hand = e.from == Some(0);
+        d.from_deck = e.from == Some(1);
         if let Some([s, w]) = e.during {
             d.during = Some(During { damage_calculation: s == step::DAMAGE_CALCULATION, whose: controller(w) });
         }
@@ -515,6 +541,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.smart_opponent = e.smart_opponent;
         d.ask = e.prompt.clone();
         d.player_target = e.player_target;
+        d.one_player = e.one_player;
         d.summons = e.summons;
         d.field_effect = e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster;
         d.face_down_too = e.from == Some(super::op::FROM_FACE_DOWN) && card.kind == CardKind::Monster;

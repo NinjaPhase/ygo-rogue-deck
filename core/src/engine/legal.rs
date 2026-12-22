@@ -521,6 +521,11 @@ impl Duel {
                 (Happening::Drew { player, in_draw_phase }, event::DREW) if whose.contains(&player) && !(eff.from_field && in_draw_phase) => None,
                 (Happening::Returned { player, by: b }, event::RETURNED) if whose.contains(&player) && by.contains(&b) => None,
                 (Happening::HandDiscard { player }, event::HAND_DISCARD) if whose.contains(&player) => None,
+                (Happening::BattleDestroyed { at, card, controller }, event::DESTROYED_BY_BATTLE)
+                    if whose.contains(&controller) && self.card_at(at) == Some(card) =>
+                {
+                    Some(at)
+                }
                 (Happening::Set { at, card }, event::SET) | (Happening::Equipped { at, card }, event::EQUIPPED)
                     if whose.contains(&at.player) && self.card_at(at) == Some(card) =>
                 {
@@ -584,7 +589,9 @@ impl Duel {
             // `from: hand;` (Cocoon of Evolution).
             (CardKind::Monster, Location::Hand, Trigger::Ignition) => own_main && e.from_hand,
             // Its summon procedure (Larvae Moth), as a Normal Summon would be.
-            (CardKind::Monster, Location::Hand, Trigger::Procedure) => own_main && p == self.turn_player && !self.summon_locked(p, 0),
+            (CardKind::Monster, Location::Hand, Trigger::Procedure) => !e.from_deck && own_main && p == self.turn_player && !self.summon_locked(p, 0),
+            // From the Deck (Metalzoa).
+            (CardKind::Monster, Location::Deck, Trigger::Procedure) => e.from_deck && own_main && p == self.turn_player && !self.summon_locked(p, 0),
             (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down && !e.from_hand,
             // Answering a card's activation: face-up, or face-down too with
             // `from: face_down;` (Big Shield Gardna).
@@ -603,6 +610,17 @@ impl Duel {
         sources.extend((0..SPELL_TRAP_ZONES).filter(|&z| pl.spell_traps[z].is_some()).map(|z| CardRef::spell_trap(p, z)));
         sources.extend(pl.field_zone.iter().map(|_| CardRef::field_zone(p)));
         sources.extend((0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)));
+        // A summon procedure from the Deck (Metalzoa): one copy of each
+        // name is enough, the summons alike.
+        if cause.is_none() {
+            let mut seen = Vec::new();
+            for (i, &id) in pl.deck.iter().enumerate() {
+                if !seen.contains(&id) && self.card(id).is_some_and(|d| d.effects.iter().any(|e| e.from_deck)) {
+                    seen.push(id);
+                    sources.push(CardRef::new(p, Location::Deck, i));
+                }
+            }
+        }
         let mut out = Vec::new();
         for source in sources {
             let Some(id) = self.card_at(source) else { continue };

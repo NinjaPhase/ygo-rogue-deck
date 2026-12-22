@@ -77,3 +77,55 @@ card acid_trap_hole {
         ];
     }
 }
+
+// "Activate 1 or both" (rule `kunai-with-chain`): the first target is the
+// mode. The opponent's monster attacking in Attack Position (only while an
+// attack of theirs is on), or a face-up monster you control (equip only).
+// Picking the attacker, the player is asked whether to also equip, to a
+// face-up monster they control. As it resolves: the attacker, still
+// attacking face-up, goes to Defense Position (no replay); the monster,
+// still face-up and theirs, gets this card. Neither, it goes to the GY.
+card kunai_with_chain {
+    effect {
+        label: "Activate 1 or both of these effects (simultaneously); ● When an opponent's monster declares an attack: Target the attacking monster; change that target to Defense Position. ● Target 1 face-up monster you control; equip this card to that target. It gains 500 ATK.";
+        resolve: [
+            target(attacking & !controlled & attack_position | face_up & controlled, 1, ($user | $opp).monster_zone, 1),
+            target(face_up, count(attacking & !controlled, $target.1), $user.monster_zone, 2, optional = "Also equip \"Kunai with Chain\" to a face-up monster you control?"),
+            change_position(all(face_up & attacking & attack_position & !controlled, $target.1), position = defense),
+            if(count(card, $target.2) > 0,
+                [ equip(all(face_up & controlled, $target.2), 500, 0) ],
+                [ equip(all(face_up & controlled, $target.1), 500, 0) ])
+        ];
+    }
+}
+
+// Rule `crush-card-virus`. Its cost: a DARK monster with 1000 or less ATK
+// the player controls, face-down too. It needs the look to find
+// something: a card in the opponent's hand they can't see (or a monster
+// with 1500 or more ATK there), or a monster of theirs face-down or with
+// 1500 or more ATK. The no-damage holds through the next turn even if
+// nothing is destroyed; the Deck part only if something was, and the
+// opponent chooses whether, and which.
+card crush_card_virus {
+    effect {
+        label: "Tribute 1 DARK monster with 1000 or less ATK; your opponent takes no damage until the end of the next turn after this card resolves, also, you look at your opponent's hand and all monsters they control, and if you do, destroy the monsters among them with 1500 or more ATK, then your opponent can destroy up to 3 monsters with 1500 or more ATK in their Deck.";
+        condition: [
+            count(card, $opp.hand) > 0 & !hand_revealed($opp)
+                | count(monster & atk >= 1500, $opp.hand) > 0
+                | count(face_down | atk >= 1500, $opp.monster_zone) > 0
+        ];
+        cost: [ tribute(select(monster & attribute == DARK & atk <= 1000, 1, $user.monster_zone)) ];
+        resolve: [
+            no_damage($opp, until = end_of_next_turn),
+            look(all(card, $opp.hand | $opp.monster_zone)),
+            destroy(all(monster & atk >= 1500, $opp.hand | $opp.monster_zone), 1),
+            count(card, $out.1) > 0,
+            if(count(monster & atk >= 1500, $opp.deck) > 0, [
+                if(ask("Destroy up to 3 monsters with 1500 or more ATK in your Deck?", by = $opp), [
+                    destroy(select(monster & atk >= 1500, 3, $opp.deck, up_to = true, select = true, by = $opp)),
+                    shuffle_deck($opp)
+                ])
+            ])
+        ];
+    }
+}

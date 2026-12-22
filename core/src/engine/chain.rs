@@ -160,6 +160,9 @@ impl Duel {
     /// procedure: its cost (Tributing the monsters picked), then the
     /// summon. No chain, and nothing to answer but the summon.
     fn summon_procedure(&mut self, source: CardRef, id: CardId, effect: usize, targets: &[CardRef], ev: &mut Vec<Event>) {
+        // From the Deck (Metalzoa), it is shuffled once the card is
+        // summoned (`Op::SpecialSummon`): the summon may first wait for
+        // the player's position.
         self.resolve_unchained(source.player, source, id, effect, Trigger::Procedure, targets, true, ev);
     }
 
@@ -377,7 +380,10 @@ impl Duel {
                 self.after_resolving(&link, &eff, ev);
                 continue;
             }
-            let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
+            // Mystical Refpanel: to the other player, `$user` and `$opp`
+            // swapped.
+            let me = if self.to_other_player.contains(&self.chain.len()) { opponent(link.player) } else { link.player };
+            let mut ctx = Ctx::new(me, link.card, Some(link.source));
             // The card that set it off, if it is still that card, wherever
             // it is now.
             ctx.trigger_card = match link.trigger_id {
@@ -392,6 +398,7 @@ impl Duel {
         }
         self.chain_cause = None;
         self.spared.clear();
+        self.to_other_player.clear();
         // A Fake Trap with nothing to be destroyed for goes now.
         for d in std::mem::take(&mut self.decoys) {
             if self.is(d.at, d.is) {

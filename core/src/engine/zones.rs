@@ -171,7 +171,7 @@ impl Duel {
     /// `p` takes `n` damage (battle or effect): Traps answer it (Numinous
     /// Healer).
     pub(super) fn take_damage(&mut self, p: PlayerId, n: i32, battle: bool, ev: &mut Vec<Event>) {
-        if n <= 0 || self.is_over() {
+        if n <= 0 || self.is_over() || self.damage_spared(p) {
             return;
         }
         self.change_lp(p, -n, battle, ev);
@@ -180,6 +180,11 @@ impl Duel {
             self.last_battle_damage[p] = n;
         }
         self.happenings.push(Happening::Damage { player: p, direct });
+    }
+
+    /// `p` takes no damage at all now (Crush Card Virus).
+    pub(super) fn damage_spared(&self, p: PlayerId) -> bool {
+        self.no_damage_until.iter().any(|&(q, t)| q == p && self.turn <= t)
     }
 
     /// A card taken off the field went somewhere other than the GY (the

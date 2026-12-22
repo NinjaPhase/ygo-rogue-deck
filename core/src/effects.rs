@@ -25,11 +25,16 @@ pub struct EffectDecl {
     pub ask: Option<String>,
     /// Its activation targets a player (Pot of Greed, Hinotama).
     pub player_target: bool,
+    /// It affects 1 player (Mystical Refpanel; rule `affects-one-player`).
+    pub one_player: bool,
     /// Where its code is in the card's script.
     pub script: ScriptRef,
     /// A monster's effect activated from the hand (`from: hand;`), not
     /// the field (Cocoon of Evolution).
     pub from_hand: bool,
+    /// A summon procedure from the Deck (`summon { from: deck; ... }`:
+    /// Metalzoa), used by picking the monster it Tributes.
+    pub from_deck: bool,
     /// `during(phase(...))`: only in that step of whose turn.
     pub during: Option<During>,
     /// `limit: once_while_face_up;` (Sanga of the Thunder).
@@ -123,6 +128,10 @@ pub enum Trigger {
     /// A monster attacked this card: after damage calculation (Electric
     /// Lizard). The attacker is the trigger's card.
     Attacked,
+    /// Attacked while face-down in Defense Position: at the start of the
+    /// Damage Step, before it is flipped (Blast Sphere). The attacker is
+    /// the trigger's card.
+    AttackedFaceDown,
     /// This card inflicted battle damage to the opponent: after damage
     /// calculation (Masked Sorcerer).
     BattleDamage,
@@ -267,6 +276,8 @@ pub enum Continuous {
     /// `attack_in_defense(this)`: it can attack while in face-up Defense
     /// Position, applying its ATK (Total Defense Shogun).
     AttackInDefense,
+    /// `attack_half_target(equipped)` (Metalmorph).
+    EquippedAttackHalfTarget,
     /// `boost(attribute == A | attribute == B, atk, def)`: every face-up
     /// monster of these Attributes (on either field) gains (or loses) ATK
     /// and DEF (Hoshiningen).

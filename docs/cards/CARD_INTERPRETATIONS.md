@@ -306,6 +306,13 @@ PSCT punctuation says where each part of the text goes.
   its owner's Main Phase, the cost paid and the card summoned at once,
   properly, with no chain. It may have a `condition:` that holds now (The
   Fiend Megacyber), not an event. (for review, was D88, D133)
+- `deck-summon-procedures` - "Must first be Special Summoned (from your
+  Deck) by Tributing ..." (Metalzoa, Red-Eyes Black Metal Dragon) is a
+  `summon { from: deck; ... }`: in its player's Main Phase, with no
+  chain, properly. The player uses it from the monster it Tributes (the
+  duel screen offers "Special Summon <card>" on that monster); one Tribute
+  each, and the Deck is shuffled after. Prohibition naming it stops it.
+  (user: "activate on the Zoa or Red-Eyes Black Dragon")
 
 ## 5. Resolution
 
@@ -739,6 +746,64 @@ Alphabetical.
   changes to Defense Position (mandatory, no target); Special Summoned,
   it doesn't. In face-up Defense Position it can attack, with its ATK for
   damage calculation, and it stays in Defense Position. (for review)
+- `time-machine` - It answers a monster destroyed by battle and sent to
+  the GY, when the battle destroyed only that one, either player's (a
+  Set Trap, in the window after the Damage Step); not a target. The
+  monster comes back to the field it was on, in the battle position it
+  had as it was destroyed, face-down too (the user's call; ygopro's
+  `GetPreviousPosition`). (user, for review)
+- `kunai-with-chain` - "Activate 1 or both": its first target is the mode.
+  The opponent's attacking monster, in Attack Position, can be picked only
+  while that attack is on (the Battle Step after its declaration); with no
+  attack, only the equip mode is offered (user). Picking the attacker, the
+  player is asked whether to also equip, to a face-up monster they
+  control. As it resolves, the attacker, still attacking face-up in Attack
+  Position, goes to Defense Position (no replay); the monster, still
+  face-up and theirs, is equipped (+500 ATK). Neither done, it goes to the
+  GY. (user, for review)
+- `metalmorph` - An Equip Trap for a face-up monster on either field, +300
+  ATK/DEF. When its monster attacks a monster, it gains half that
+  monster's ATK, rounded up, in damage calculation only; each copy adds
+  its own, face-down targets too. Reverse Trap turns both into losses (the
+  current OCG ruling). Like every Trap here, it isn't activated during the
+  Damage Step. (for review, ygopro c68540058)
+- `crush-card-virus` - Its cost Tributes a DARK monster with 1000 or less
+  ATK, face-down too. It can be activated only if the look can find
+  something: a card in the opponent's hand they can't already see, or a
+  monster there with 1500 or more ATK (a hand shown by The Eye of Truth),
+  or a monster of theirs face-down or with 1500 or more ATK. Resolving:
+  the opponent takes no damage through the end of the next turn, even if
+  nothing is destroyed; the user looks at the hand and monsters and
+  destroys those with 1500 or more ATK at once; only if any were
+  destroyed, the opponent may destroy up to 3 such monsters from their
+  Deck (asked, then picks), and the Deck is shuffled. (OCG rulings, for
+  review)
+- `blast-sphere` - Flipped face-up by an opponent's attack, before damage
+  calculation, its mandatory effect equips it to the attacker (in its
+  controller's Spell & Trap Zone); no damage calculation follows. If the
+  attacker has left or is face-down, or no zone is free, it is destroyed
+  instead. At the opponent's next Standby Phase (the first Standby Phase
+  of its monster's controller after it was equipped) it destroys its
+  monster, still face-up, and deals the opponent the ATK it had on the
+  field; if the monster isn't destroyed, Blast Sphere is destroyed
+  instead and nothing is dealt. (user's text, ygopro c26302522, for
+  review)
+- `affects-one-player` - A Spell Card "that targets 1 player" (Mystical
+  Refpanel) is one whose effect gives LP, deals damage, draws or
+  discards, names only one of `$user` and `$opp`, and targets no card:
+  Hinotama, Pot of Greed, Dian Keto, Delinquent Duo; not Card
+  Destruction, Raigeki or Harpie's Feather Duster. Refpanel answers its
+  activation only (not a face-up Spell's effect), and the whole effect
+  resolves for the other player, `$user` and `$opp` swapped (Allure of
+  Darkness: they draw, then banish or discard). (OCG rulings, for review)
+- `ancient-lamp` - Its summon is an ignition effect, face-up as it is used
+  and as it resolves. Flipped face-up by an opponent's attack, before
+  damage calculation, it can target another monster of the attacker's
+  controller's: the attacker battles that one instead and damage
+  calculation goes on (Ancient Lamp stays face-up and out of it). The
+  battle damage, either way, is that controller's; a monster can't be
+  "the opponent's" there, so Tornado Wall doesn't spare it. (OCG rulings,
+  ygopro c54912977, for review)
 - `coins` - `call_coin()` asks Heads or Tails as it resolves and is true if
   right; `toss_coins(n)` is the number of Heads. (for review, was D98,
   D116)

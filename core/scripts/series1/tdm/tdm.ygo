@@ -12,3 +12,41 @@ card harpies_pet_dragon {
         continuous: [ boost(this, 300, 300, per = count(face_up & name == harpie_lady, ($user | $opp).monster_zone)) ];
     }
 }
+
+// Summoned from the Deck by its own procedure, used on the "Zoa" it
+// Tributes (rule `deck-summon-procedures`); the Deck is shuffled after.
+card metalzoa {
+    lists: { zoa: mention, metalmorph: mention };
+    summon_condition: special_only;
+
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your Deck) by Tributing \"Zoa\" equipped with \"Metalmorph\".";
+        from: deck;
+        cost: [ tribute(select(face_up & name == zoa & turns_equipped(metalmorph) >= 0, 1, $user.monster_zone)) ];
+    }
+}
+
+card red_eyes_black_metal_dragon {
+    lists: { red_eyes_black_dragon: mention, metalmorph: mention };
+    summon_condition: special_only;
+
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your Deck) by Tributing \"Red-Eyes B. Dragon\" equipped with \"Metalmorph\".";
+        from: deck;
+        cost: [ tribute(select(face_up & name == red_eyes_black_dragon & turns_equipped(metalmorph) >= 0, 1, $user.monster_zone)) ];
+    }
+}
+
+// Traps.
+
+// An Equip Trap for any face-up monster; the extra ATK is its monster's
+// while it attacks a monster, in damage calculation only, half (rounded
+// up) of that monster's ATK then; each copy adds its own (rule
+// `metalmorph`).
+card metalmorph {
+    effect {
+        label: "Target 1 face-up monster on the field; equip this card to that target. It gains 300 ATK/DEF. If it attacks, it gains ATK equal to half the ATK of the attack target, during damage calculation only.";
+        continuous: [ attack_half_target(equipped) ];
+        resolve: [ equip_spell(300, 300) ];
+    }
+}

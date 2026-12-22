@@ -8,7 +8,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2001-04-19** | Spell of Mask (SOM) | 1999-07-08, Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards (G2) | 9 | Labyrinth of Nightmare, 2001-07-21 (10/53 playable) |
+| **OCG** | **2001-04-19** | Spell of Mask (SOM) | none | 0 | Labyrinth of Nightmare, 2001-07-21 (10/53 playable) |
 | **TCG** | **2002-10-20** | Pharaoh's Servant (PSV) | none | 0 | Labyrinth of Nightmare (LON), 2003-03-01 (61/105 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
@@ -21,15 +21,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ### Missing up to 2001-04-19
 
-Each card is listed once, under the first set it was printed in.
-
-| Released | Set | Playable | Cards needing a script |
-|---|---|---|---|
-| 1999-07-08 | Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards (G2) | 8/10 | Kunai with Chain, Crush Card Virus |
-| 1999-12-09 | Yu-Gi-Oh! True Duel Monsters: Sealed Memories promotional cards (TDM) | 2/5 | Metalzoa, Red-Eyes Black Metal Dragon, Metalmorph |
-| 2000-04-01 | Limited Edition 2 (OLE2) | 8/9 | Blast Sphere |
-| 2000-08-10 | Yu-Gi-Oh! Duel Monsters III: Tri-Holy God Advent Game Guide 2 promotional card (G3GG2) | 0/1 | Time Machine |
-| 2001-04-10 | Limited Edition 3 (OLE3) | 7/9 | Mystical Refpanel, Ancient Lamp |
+Nothing.
 
 ### Next after 2001-04-19
 
@@ -45,7 +37,7 @@ Each card is listed once, under the first set it was printed in.
 | 2001-09-06 | Yu-Gi-Oh! True Duel Monsters 2: Succeeded Memories promotional cards | 0/5 | 5 |
 | 2001-09-06 | Yu-Gi-Oh! True Duel Monsters II: Succeeded Memories Game Guide promotional card | 0/1 | 1 |
 | 2001-09-20 | Struggle of Chaos | 6/51 | 45 |
-| 2001-10-25 | Structure Deck: Joey | 46/49 | 2 |
+| 2001-10-25 | Structure Deck: Joey | 47/49 | 2 |
 | 2001-11-29 | Mythological Age | 6/52 | 46 |
 
 ## TCG
@@ -60,7 +52,6 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
-| 2002-11-26 | Yu-Gi-Oh! Forbidden Memories Premium Edition promotional cards (FMR) | 1/3 | 2 from OCG sets we've passed |
 | 2003-03-01 | Labyrinth of Nightmare (LON) | 61/105 | 43 from Labyrinth of Nightmare, 1 from Duelist Legacy Volume.3 |
 | 2003-06-06 | Legacy of Darkness (LOD) | 10/101 | 45 from Mythological Age, 45 from Struggle of Chaos, 1 from Duelist Legacy Volume.5 |
 | 2003-07-15 | Duelist League Series 2 participation cards (DL2) | 1/2 | 1 from Labyrinth of Nightmare |
@@ -68,7 +59,6 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 | 2003-09-01 | Collectible Tins 2003 (BPT) | 5/6 | 1 from Advent of Union |
 | 2003-10-10 | Magician's Force (MFC) | 10/108 | 49 from Advent of Union, 49 from Champion of Black Magic |
 | 2003-10-28 | Duel Master's Guide promotional cards (DMG) | 0/1 | 1 from Champion of Black Magic |
-| 2003-11-04 | Yu-Gi-Oh! The Falsebound Kingdom promotional cards (TFK) | 2/3 | 1 from OCG sets we've passed |
 | 2003-12-01 | Dark Crisis (DCR) | 7/106 | 50 from Power of the Guardian, 48 from Threat of the Dark Demon World, 1 from Structure Deck: Kaiba |
 
 ## Sources

@@ -142,13 +142,28 @@ impl Duel {
             .and_then(|m| m.turn_scaled)
             .filter(|&(_, _, t)| t == self.turn)
             .map_or(0, |(a, d, _)| if k == 0 { a } else { d });
-        let total = (base + sign * (equips + field) + scaled).max(0);
+        // Metalmorph: attacking a monster, half its ATK (rounded up) for
+        // each, in damage calculation only; Reverse Trap turns it to a loss.
+        let half_target: i32 = match self.attacking() {
+            Some((a, AttackTarget::Monster(z))) if k == 0 && self.in_damage_calc && a == r => {
+                let each = self
+                    .equips_of(r)
+                    .into_iter()
+                    .filter(|&(_, eq)| !(immune && spell_card(eq)))
+                    .filter(|&(_, eq)| !self.negated_at(eq) && self.field_card(eq).is_some_and(|f| f.position.is_face_up()))
+                    .filter(|&(id, _)| self.card(id).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::EquippedAttackHalfTarget)))
+                    .count() as i32;
+                if each > 0 { each * ((self.atk(CardRef::monster(self.defender_side(a.player), z)) + 1) / 2) } else { 0 }
+            }
+            _ => 0,
+        };
+        let total = (base + sign * (equips + field + half_target) + scaled).max(0);
         // Dark Artist: attacked by a monster of those Attributes, its DEF
         // is halved (rounded up) in damage calculation.
         if k == 1
             && self.in_damage_calc
             && let Some((a, AttackTarget::Monster(z))) = self.attacking()
-            && r == CardRef::monster(opponent(a.player), z)
+            && r == CardRef::monster(self.defender_side(a.player), z)
             && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| {
                 let attrs = self.attributes_of(a);
                 c.effects.iter().flat_map(|e| &e.continuous).any(|c| matches!(c, Continuous::HalveDefAgainst { attributes: xs } if xs.iter().any(|x| attrs.iter().any(|y| y.eq_ignore_ascii_case(x)))))

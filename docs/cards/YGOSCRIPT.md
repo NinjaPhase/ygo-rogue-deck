@@ -21,8 +21,7 @@ Premium Pack 1 and 2), Booster 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
 promos), and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
 Bible; `docs/cards/SERIES2_PORT.md`), and every OCG set up to the working
-date of 2001-04-19 except the 9 cards `docs/cards/SET_PROGRESS.md` lists
-as still missing.
+date of 2001-04-19.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
 
@@ -103,6 +102,7 @@ card fissure {
 |---|---|
 | `effect { ... }` | One effect. A card may have several, in text order. |
 | `summon { label; condition; cost; }` | Its own Special Summon procedure from the hand ("can be Special Summoned by ..."): no chain, summoned properly (rule `summon-procedures`). `cost: [];` if it has none. |
+| `summon { from: deck; label; cost; }` | The procedure from the Deck ("Must first be Special Summoned (from your Deck) by Tributing ..."): its player uses it from the monster its cost Tributes, as the card's own summon (Metalzoa: `cost: [ tribute(select(face_up & name == zoa & turns_equipped(metalmorph) >= 0, 1, $user.monster_zone)) ];`); the Deck is shuffled after (rule `deck-summon-procedures`). |
 | `summon_condition: special_only;` | Can't be Normal Summoned or Set; only its own `summon` procedure. |
 | `summon_condition: special_only(by = card);` | Only that card's effect summons it properly (Harpie Lady Sisters `by = elegant_egotist`, a Ritual Monster `by =` its Ritual Spell). |
 | `materials: [a, b];` | A Fusion Monster's Fusion Materials, one card each (repeat a name for 2 copies). Either art of a card with two ids (Dark Magician) is the material. |
@@ -198,6 +198,8 @@ A filter is a test on one card, written with tests, properties and
 | `other` | Not this card ("other monsters") |
 | `owned` | Owned by the effect's user |
 | `being_attacked`, `attacking` | The current attack's target; the attacker |
+| `controlled` | On the field on the effect user's side ("a monster you control" among both sides: Kunai with Chain) |
+| `affects_one_player` | A Spell Card activated on the chain whose effect affects 1 player (rule `affects-one-player`: Mystical Refpanel) |
 | `attacked` | Attacked this turn |
 | `summoned_this_turn` | Normal or Flip Summoned this turn |
 | `special_summoned_this_turn` | Special Summoned this turn |
@@ -221,7 +223,8 @@ A filter is a test on one card, written with tests, properties and
   `WATER`, `WIND`. A monster with several Types matches each.
 - `turns_equipped(cocoon_of_evolution) >= 2`: how many of its
   controller's End Phases an Equip Card of that name has been on the
-  monster (-1 with none).
+  monster (-1 with none). `turns_equipped(metalmorph) >= 0`: it is
+  equipped with one (Metalzoa).
 - `outer` in a filter inside another filter's count is the outer card:
   `count(name != outer.name & level == outer.level + 1, $user.deck) > 0`
   (Insect Imitation).
@@ -260,7 +263,7 @@ as it was there, and `original_atk`/`original_def`. Its other stats read
 |---|---|---|
 | `all(filter, zones)` | Every card there that matches | As it resolves. `all(spell, $target.1)` filters cards already found |
 | `select(filter, n, zones[, out])` | The player picks `n` as it resolves | `up_to = true`: 1 to `n`, Done to stop. `select = true`: shown even with one choice from a Deck. `by = $opp`: the opponent picks, seeing the cards |
-| `target(filter, n, zones, slot)` | Picked as the effect activates, into `$target.slot` | At resolution the engine checks only that it is still the same card (rule `targets-are-cards`): followed if it moved within the field, gone if it left or was turned face-down. Re-check anything else with `all(filter, $target.1)`. `select = true` (only matters from a Deck); `up_to = true` (only on the effect's last `target`). Never inside `if` |
+| `target(filter, n, zones, slot)` | Picked as the effect activates, into `$target.slot` | At resolution the engine checks only that it is still the same card (rule `targets-are-cards`): followed if it moved within the field, gone if it left or was turned face-down. Re-check anything else with `all(filter, $target.1)`. `select = true` (only matters from a Deck); `up_to = true` (only on the effect's last `target`); `optional = "question"` (only on the last `target`): none up to `n`, the player asked the question first, so the count can make the target a choice of modes (Kunai with Chain: `target(face_up, count(attacking & !controlled, $target.1), $user.monster_zone, 2, optional = "Also equip ...?")`, rule `kunai-with-chain`). Never inside `if` |
 | `target(cards, slot)` | Target known cards (Trap Hole: `target($event.card, 1)`) | |
 | `random(filter, n, zones)` | `n` at random (the duel's RNG) | White Magical Hat: `discard(random(card, 1, $opp.hand))` |
 | `top_of_deck(players, n)` | The top `n` of their Decks | |
@@ -312,6 +315,8 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `attacked(this)` | A monster attacked this card; after damage calculation, from the field or GY; `$event.card` the attacker |
 | `battled(this)` | It battled; after damage calculation, before destruction; `$event.card` the other monster |
 | `destroyed_by_battle(this)` | It was destroyed by battle (in the GY) |
+| `destroyed_by_battle(who)` | The only monster a battle destroyed, `who`'s, went to its owner's GY; `$event.card` is it there (Time Machine) |
+| `attacked_face_down(this)` | It was attacked face-down in Defense Position and the attack flipped it face-up: at the start of the Damage Step, before damage calculation; `$event.card` the attacker. If it leaves the field, there is no damage calculation (Blast Sphere, Ancient Lamp) |
 | `battle_damage(this, $opp)` | It inflicted battle damage |
 | `battle_damage($user.monster_zone, $opp)` | Any of your monsters did (a face-up card: Robbin' Goblin) |
 | `attack_declared($opp)` | The opponent declared an attack; `$event.card` the attacker (Mirror Force) |
@@ -363,6 +368,8 @@ only in that Standby Phase (Curse of Fiend).
 | `start_of_main_phase_1()` | Main Phase 1 with nothing done in it yet (Cold Wave) |
 | `marked(card)` | `mark(card)` was done since it was last placed on the field |
 | `this.being_attacked` | This card is the attack's target |
+| `hand_revealed(players)` | Their hand is shown to their opponent (The Eye of Truth): Crush Card Virus needs a card it may find |
+| `free_spell_trap_zones(players)` | A number: their free Spell & Trap Zones (Blast Sphere) |
 | `call_coin()`, `toss_coins(n) >= 2` | Coins, as values |
 | `monster_sent_to_graveyard(players)` | A monster on their field went to their GY this turn, by any means (destroyed, Tributed, sent); not a Token (Last Will) |
 | `has_summoned(players)` | They Normal, Flip or Special Summoned this turn; a Set doesn't count, a negated summon does (Dark Magic Curtain) |
@@ -409,6 +416,7 @@ most take an optional last `out` slot that keeps what they took.
 | `special_summon(filter, n, zones)` | Picks as it resolves (Elegant Egotist) |
 | `position = ...` | Left out: the player chooses face-up Attack or Defense. `attack`, `defense`, `set` (face-down Defense), `attack_or_set` |
 | `to = owner` | Each to its owner's field |
+| `to = before` | Each to the field it was destroyed by battle on, in the position it had then, no choice (Time Machine: `special_summon($event.card, to = before)`) |
 | `fusion_summon()` | Polymerization: the engine's Fusion choices |
 | `ritual_summon(monster)` | A Ritual Spell (Black Luster Ritual) |
 | `summon_as_monsters(cards[, out])` | Spells/Traps as face-down 0/0 monsters (Magical Hats), with `shuffle_zones(cards)` |
@@ -446,7 +454,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 
 | Action | Notes |
 |---|---|
-| `equip(monster, atk, def)` | An Equip Spell. `original = true`: the numbers become its original ATK/DEF. `control = true`: the monster is yours while it is on it (Snatch Steal). `destroy_when = leaves \| destroyed` |
+| `equip(monster, atk, def)` | An Equip Spell, or a Trap that equips itself (Metalmorph, Kunai with Chain: it stays on the field; with no monster to go on it goes to the GY). `original = true`: the numbers become its original ATK/DEF. `control = true`: the monster is yours while it is on it (Snatch Steal). `destroy_when = leaves \| destroyed` |
 | `link(monster)` | A card tied to a monster without equipping it (Call of the Haunted: `link(special_summon($target.1, position = attack), destroy_when = leaves)`) |
 | `link(card, destroyed_with = leaves)` | Tied to any face-up card (a Spell: Mask of Dispel); this card is destroyed when that one leaves the field, and leaving itself frees nothing. `this.linked` is the card |
 | `equip_monster(cards, monster, atk, def)` | Cards from the field or GY equipped to a face-up monster as Equip Cards, in the effect's player's Spell & Trap Zones whoever controls the monster (none free: to the GY). Sword Hunter: `equip_monster(destroyed_by_battle(this), this, 200, 0)`; Archfiend of Gilfer equips itself to either side's monster: `equip_monster(this, $target.1, -500, 0)`; `original = true` (Relinquished) |
@@ -464,6 +472,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `negate_summon(cards[, out])` | The summon fails; the card stays for `destroy($out.1)` |
 | `negate(cards, until = end_of_turn)` | Face-up cards negated for the turn |
 | `retarget(card, cards)`, `redirect_attack(cards)` | Shift, Fairy's Hand Mirror |
+| `apply_to_other_player(card)` | That card's activation on the chain resolves for the other player, `$user` and `$opp` swapped (Mystical Refpanel) |
 | `destroy_instead(this)` | Fake Trap |
 | `cannot_be_destroyed_by_answered(players)` | The link this card answered (`when(activated(...))`) destroys none of the monsters those players control as it resolves: whatever is in their Monster Zones then. Only that link, only this chain (White Hole on Dark Hole) |
 | `cannot_activate(players, cards)` | Those names can't be activated this turn (Sangan's lock) |
@@ -482,6 +491,8 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 |---|---|
 | `no_battle_damage(player)` | For this battle (Kuriboh) |
 | `no_battle_damage(players, until = end_of_turn)` | They take no battle damage for the rest of the turn (Waboku) |
+| `no_damage(players, until = end_of_next_turn)` | They take no damage at all, battle or effect, till the end of the next turn (Crush Card Virus) |
+| `battle_own_monster(cards)` | The attack's target becomes that monster of the attacker's controller's own, and the Damage Step goes on to damage calculation with it; its battle damage is that player's (Ancient Lamp, rule `ancient-lamp`) |
 | `cannot_be_destroyed_by_battle(players, until = end_of_turn)` | Their monsters, those summoned later too, can't be destroyed by battle for the rest of the turn (Waboku). As a lasting effect with a condition it is a rule (section 8) |
 | `at_end_phase(players)` | The card's `from: later;` effect resolves at the start of that player's next End Phase, not this turn's (Sinister Serpent: `at_end_phase($opp)`). Scheduled as this step runs, so put it before any step that could stop the resolution |
 | `grant_this_turn()` | The card's `from: granted;` effect becomes its user's for the rest of the turn (Last Will) |
@@ -546,6 +557,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `cannot_change_position(filter)` | Thousand-Eyes Restrict |
 | `lock_position(race == DRAGON, defense)`, `lock_position(equipped \| linked)` | Dragon Capture Jar, Spellbinding Circle |
 | `direct_attack(this)` | It can attack directly |
+| `attack_half_target(equipped)` | When its monster attacks a monster, it gains half that monster's ATK (rounded up) during damage calculation only; each copy adds its own; Reverse Trap turns it to a loss (Metalmorph, rule `metalmorph`) |
 | `attack_in_defense(this)` | It can attack while in face-up Defense Position, with its ATK, and stays in Defense Position (Total Defense Shogun, rule `total-defense-shogun`) |
 | `attack_tribute(this)` | It declares an attack only by Tributing 1 other monster its controller controls (Panther Warrior, Insect Queen) |
 | `destroy_flip_summoned(filter)` | A monster it holds for is destroyed as its Flip Summon succeeds, by this card's controller, before its own effects (FLIP or "when Flip Summoned") start; no chain (Goblin Fan: `face_up & level <= 2`, rule `goblin-fan`) |

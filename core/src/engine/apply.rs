@@ -342,6 +342,15 @@ impl Duel {
                     self.choosing = Some(c);
                 }
                 Todo::DamageStart { attacker, card, target, defender } => self.start_damage_step(attacker, card, target, defender, ev),
+                Todo::DamageFlip { attacker, card, target, defender, flipped } => {
+                    if self.attack_stands(attacker, card, target, defender) {
+                        self.open_damage_calc(attacker, card, target, defender, flipped);
+                    } else {
+                        // Blast Sphere left for the attacker: no damage
+                        // calculation.
+                        self.end_battle_step();
+                    }
+                }
                 Todo::DamageCalc { attacker, card, target, defender, flipped } => {
                     self.calculate_damage(attacker, card, target, defender, flipped, ev)
                 }
@@ -364,6 +373,8 @@ impl Duel {
                 }
                 Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),
                 Todo::DamageEnd { destroyed, by } => {
+                    // Time Machine answers only one monster destroyed.
+                    let alone = destroyed.iter().flatten().count() == 1;
                     for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {
                         if self.card_at(r) != Some(card) {
                             continue;
@@ -383,7 +394,18 @@ impl Duel {
                                 f.battle_win_turn = Some(turn);
                             }
                         }
+                        let was = self.field_card(r).map(|f| f.position);
+                        let controller = r.player;
                         self.destroy(r, true, ev);
+                        if self.players[owner].graveyard.last() == Some(&card)
+                            && let Some(position) = was
+                        {
+                            self.battle_graves.push((owner, card, controller, position));
+                            if alone {
+                                let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
+                                self.happenings.push(Happening::BattleDestroyed { at, card, controller });
+                            }
+                        }
                         // In the GY: the monster that destroyed it remembers
                         // it (Vampire Baby, Sword Hunter).
                         if self.players[owner].graveyard.last() == Some(&card)

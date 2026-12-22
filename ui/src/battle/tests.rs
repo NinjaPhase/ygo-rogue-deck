@@ -659,3 +659,37 @@ fn a_flip_effect_with_no_targets_just_activates() {
     drive(&mut b, |b| b.duel.chain().is_empty() && b.duel.prompt().kind == PromptKind::Idle);
     assert_eq!(b.duel.players[HUMAN].hand.len(), hand + 1, "drew 1");
 }
+
+#[test]
+fn metalzoa_is_special_summoned_from_the_zoa_s_menu() {
+    const ZOA: CardId = 24311372;
+    const METALMORPH: CardId = 68540058;
+    const METALZOA: CardId = 50705071;
+    let mut b = battle(5);
+    to_main1(&mut b);
+    bare(&mut b, &[]);
+    put(&mut b, HUMAN, 0, ZOA);
+    set(&mut b, HUMAN, 0, METALMORPH);
+    let zoa = CardRef::monster(HUMAN, 0);
+    let labels = |b: &mut Battle| -> Vec<String> {
+        b.click(Some(zoa));
+        let l = b.menu.as_ref().map(|m| m.items.iter().map(|i| i.label.clone()).collect()).unwrap_or_default();
+        b.cancel();
+        l
+    };
+    b.duel.players[HUMAN].deck.push(METALZOA.into());
+    b.forget_legal();
+    assert!(!labels(&mut b).iter().any(|l| l.starts_with("Special Summon")), "not before Metalmorph");
+    b.apply(Action::Activate { source: CardRef::spell_trap(HUMAN, 0), targets: vec![zoa] });
+    drive(&mut b, |b| b.duel.prompt().player == HUMAN && b.duel.prompt().kind == PromptKind::Idle);
+    let l = labels(&mut b);
+    let i = l.iter().position(|l| l == "Special Summon Metalzoa").unwrap_or_else(|| panic!("{l:?}"));
+    b.click(Some(zoa));
+    b.choose_menu(i);
+    // The player picks its battle position.
+    assert!(matches!(b.duel.prompt().kind, PromptKind::ChoosePosition { .. }), "{:?}", b.duel.prompt());
+    b.apply(Action::ChoosePosition { defense: false });
+    drive(&mut b, |b| b.duel.prompt().player == HUMAN && b.duel.prompt().kind == PromptKind::Idle);
+    assert!(b.duel.players[HUMAN].monsters.iter().flatten().any(|m| m.card == METALZOA));
+    assert!(!b.duel.players[HUMAN].deck.contains(&METALZOA));
+}

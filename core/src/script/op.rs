@@ -611,6 +611,24 @@ ops! {
     Later = 0xCB, "at_end_phase", [];
     /// Header: `smart: opponent;` (Mystical Space Typhoon).
     SmartOpponent = 0xCC, "smart_opponent", [];
+    /// The question before the `target` after it, `optional = "..."`: the
+    /// player may pick none (Kunai with Chain). No effect on the stack.
+    TargetAsk = 0xCD, "target_ask", [Str];
+    /// Players: whether their hand is shown to their opponent (The Eye of
+    /// Truth): `hand_revealed($opp)` (Crush Card Virus).
+    HandRevealed = 0xCE, "hand_revealed", [];
+    /// Players: they take no damage, battle or effect, until the end of
+    /// the next turn (Crush Card Virus): `no_damage($opp, until =
+    /// end_of_next_turn)`.
+    NoDamageUntil = 0xCF, "no_damage", [];
+    /// Cards: the chain link of each card's activation is applied to the
+    /// other player as it resolves, `$user` and `$opp` swapped (Mystical
+    /// Refpanel).
+    ApplyToOther = 0xD0, "apply_to_other_player", [];
+    /// Cards: the attack's target becomes that monster of the attacker's
+    /// controller's own, and damage calculation goes on with it (Ancient
+    /// Lamp). Pushes the monster if it did.
+    BattleOwn = 0xD1, "battle_own_monster", [];
 }
 
 /// `Op::Declare`'s kinds.
@@ -699,6 +717,9 @@ pub const EQUIP_MONSTER_ORIGINAL: u16 = 1;
 /// OR'd into `special_summon`'s position: to each card's owner's field
 /// (`to = owner`: The Shallow Grave).
 pub const SUMMON_TO_OWNER: u16 = 0x200;
+/// OR'd into `special_summon`'s position: `to = before`, to the field it
+/// was destroyed by battle on, in the position it had (Time Machine).
+pub const SUMMON_AS_BEFORE: u16 = 0x400;
 
 /// `pay_lp(<player>, half)`: half their LP (rounded down).
 pub const PAY_LP_HALF: u16 = 1;
@@ -852,6 +873,10 @@ pub mod continuous {
     /// `attack_in_defense(this)`: it can attack while in face-up Defense
     /// Position, with its ATK (Total Defense Shogun).
     pub const ATTACK_IN_DEFENSE: u16 = 38;
+    /// `attack_half_target(equipped)`: when its monster attacks a monster,
+    /// it gains half that monster's ATK (rounded up) during damage
+    /// calculation only (Metalmorph).
+    pub const ATTACK_HALF_TARGET: u16 = 39;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -914,6 +939,10 @@ pub const SELECT_BY_OPP: u16 = 4;
 /// Tribute as their own this turn (Soul Exchange) are among its choices,
 /// and as many of them as it picks are picked.
 pub const SELECT_TRIBUTE: u16 = 8;
+/// `target(..., optional = "question")`: none up to the count, the player
+/// asked first (Kunai with Chain's "or both"). Only an effect's last
+/// `target` can be.
+pub const TARGET_OPTIONAL: u16 = 16;
 /// `summon_tokens(..., tribute_summon = false)` (Multiply).
 pub const TOKENS_NO_TRIBUTE_SUMMON: u16 = 0x100;
 /// The zone index `$user.monster_zone` has in `tribute(...)`: the player's
@@ -956,7 +985,9 @@ pub mod event {
     /// equips did (Sword of Dragon's Soul).
     pub const BATTLED: u16 = 10;
     /// `destroyed_by_battle(this)`: this card was destroyed by battle and
-    /// went to the GY (The Unhappy Maiden).
+    /// went to the GY (The Unhappy Maiden). `destroyed_by_battle(<whose>)`:
+    /// the only monster a battle destroyed, that player's, went to the GY
+    /// (Time Machine; `$event.card` is it there).
     pub const DESTROYED_BY_BATTLE: u16 = 11;
     /// `took_damage(<whose>)`: that player took damage, battle or effect
     /// (Numinous Healer). A Set Trap answers it once the duel is open
@@ -1012,6 +1043,11 @@ pub mod event {
     /// `summoned_from_graveyard(<whose>)`: a monster was Special Summoned
     /// from that player's GY (Card of Safe Return).
     pub const SUMMONED_FROM_GRAVE: u16 = 26;
+    /// `attacked_face_down(this)`: this face-down Defense Position monster
+    /// was attacked and flipped face-up by it, at the start of the Damage
+    /// Step, before damage calculation (Blast Sphere, Ancient Lamp).
+    /// `$event.card` is the attacker.
+    pub const ATTACKED_FACE_DOWN: u16 = 27;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -1064,7 +1100,7 @@ pub const PROPS: [&str; 10] = ["atk", "def", "level", "race", "attribute", "name
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 28] = [
+pub const TESTS: [&str; 30] = [
     "face_up",
     "face_down",
     "monster",
@@ -1114,6 +1150,12 @@ pub const TESTS: [&str; 28] = [
     "battle_destroyed",
     // It destroyed a monster by battle this turn (Insect Queen).
     "destroyed_by_it",
+    // On the field on the effect user's side (Kunai with Chain: "a
+    // face-up monster you control").
+    "controlled",
+    // A Spell Card activated on the chain whose effect affects 1 player
+    // (Mystical Refpanel, rule `affects-one-player`).
+    "affects_one_player",
 ];
 
 /// What a `lists:` entry lists a card for.

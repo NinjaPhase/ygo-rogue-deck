@@ -1,0 +1,32 @@
+// Limited Edition 2 (OLE2, April 2000): 2 cards with effects, Thousand
+// Dragon scripted already. Labels are the card's current text.
+
+// Rule `blast-sphere`. Attacked face-down, at the start of the Damage Step
+// before it is flipped, its mandatory effect equips it (face-up) to the
+// attacker in its controller's Spell & Trap Zone; damage calculation is
+// skipped as it has left. With the attacker gone or face-down, or no zone
+// free, it is destroyed instead. At the first Standby Phase of the
+// opponent's after that (counted by its monster's controller), it
+// destroys its monster (still face-up), and if that happens deals the ATK it had
+// there; if it survives (Power Tool Dragon), Blast Sphere is destroyed
+// instead (ygopro's c26302522).
+card blast_sphere {
+    effect {
+        label: "If this face-down Defense Position card was attacked by an opponent's monster, before damage calculation: Equip this card to the attacking monster. Then, during your opponent's next Standby Phase: Destroy the monster this card is equipped to, and if you do, inflict damage to your opponent equal to the ATK the destroyed monster had on the field.";
+        condition: [ when(attacked_face_down(this)) ];
+        resolve: [
+            if(count(face_up & attacking, $event.card) > 0 & free_spell_trap_zones($user) > 0,
+                [ equip_monster(this, $event.card, 0, 0) ],
+                [ destroy(this) ])
+        ];
+    }
+    effect {
+        label: same;
+        condition: [ during($opp.standby_phase), count(equip_card, this) > 0, standby_phases_equipped() == 1 ];
+        resolve: [
+            count(face_up, this.equipped) > 0,
+            destroy(this.equipped, 1),
+            if(count(card, $out.1) > 0, [ damage($opp, sum(atk, $out.1)) ], [ destroy(this) ])
+        ];
+    }
+}

@@ -1,4 +1,4 @@
-// Limited Edition 3 (OLE3, April 2001): 6 cards with effects. Labels are
+// Limited Edition 3 (OLE3, April 2001): 8 cards with effects. Labels are
 // the cards' current text.
 
 // Monsters.
@@ -15,6 +15,32 @@ card copycat {
             count(face_up, this) > 0,
             count(face_up, $target.1) > 0,
             set_stats(this, $target.1.original_atk, $target.1.original_def)
+        ];
+    }
+}
+
+// Its summon: an ignition effect, face-up as it is used and as it
+// resolves. Flipped face-up by an opponent's attack, it can make the
+// attacker battle another monster its own controller controls instead
+// (rule `ancient-lamp`); the attack goes on to damage calculation with
+// it, and the damage is the attacker's controller's.
+card ancient_lamp {
+    lists: { la_jinn_the_mystical_genie_of_the_lamp: special_summon };
+    effect {
+        label: "During your Main Phase: You can Special Summon \"La Jinn the Mystical Genie of the Lamp\" from your hand. This card must be face-up on the field to activate and to resolve this effect.";
+        resolve: [
+            count(face_up, this) > 0,
+            special_summon(name == la_jinn_the_mystical_genie_of_the_lamp, 1, $user.hand)
+        ];
+    }
+    effect {
+        label: "Before damage calculation, if this card is being attacked by an opponent's monster, and was face-down at the start of the Damage Step: You can target 1 monster your opponent controls, except the attacking monster; change the attack target to that opponent's monster and perform damage calculation.";
+        condition: [ when(attacked_face_down(this)) ];
+        optional: true;
+        prompt: "Use \"Ancient Lamp\" to change the attack target to another monster your opponent controls?";
+        resolve: [
+            target(!attacking, 1, $opp.monster_zone, 1),
+            battle_own_monster(all(card, $target.1))
         ];
     }
 }
@@ -62,5 +88,16 @@ card shadow_spell {
             link($target.1, destroy_when = leaves)
         ];
         continuous: [ boost(linked, -700, 0), cannot_attack(linked), lock_position(linked) ];
+    }
+}
+
+// Answers the activation of a Spell Card that affects 1 player (rule
+// `affects-one-player`): that link resolves for the other player, `$user`
+// and `$opp` swapped. Not a target.
+card mystical_refpanel {
+    effect {
+        label: "Activate only when a Spell Card that targets 1 player is activated. The effect of that Spell Card is applied to the other player instead.";
+        condition: [ when(card_activated($user | $opp)), count(spell & affects_one_player, $event.card) > 0 ];
+        resolve: [ apply_to_other_player($event.card) ];
     }
 }
