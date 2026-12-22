@@ -2128,6 +2128,72 @@ Alphabetical.
   Spells (a cost isn't an effect: Level Up! sends Horus LV6); its effects
   still can't touch it. (OCG rulings, for review)
 
+### Flaming Eternity and the late 2004 promos
+
+- `mecha-dog-marron` - Its second effect, "destroyed on the field and sent to
+  the GY except by battle", is `destroyed_to_graveyard(this, by = effect)`:
+  only from a Monster Zone (a Marron destroyed in the hand or Deck doesn't
+  count). (card text, for review)
+- `maji-gire-panda` - Maji-Gire Panda (either side's Beasts) and Firebird
+  (its controller's Winged Beasts) answer each destruction batch once, and
+  only for monsters that were face-up as they were destroyed (a face-down
+  one doesn't count); a Beast Token counts; the monster destroyed
+  alongside them doesn't answer its own destruction. The 500 ATK stays for
+  as long as the card is face-up (`boost(this, 500, 0, until = face_up)`).
+  (card text, OCG rulings, for review)
+- `sacred-phoenix-of-nephthys` - "During your next Standby Phase after this
+  card was destroyed by card effect and sent to the GY" is its owner's first
+  Standby Phase since a card effect (either player's) destroyed it, from any
+  place (hand, Deck, field), and it went to the GY; destroyed in its owner's
+  Standby Phase, the next one counts. "If you do: destroy all Spells and
+  Traps on the field" needs the Special Summon to have happened. (OCG
+  rulings, for review)
+- `silent-swordsman-lv5` - "During your next Standby Phase after this card
+  inflicts battle damage to your opponent by a direct attack" is the first
+  Standby Phase of its controller since a direct attack of this monster
+  dealt battle damage, as long as it is still face-up (like Mucus Yolk's
+  `dealt_battle_damage`, but direct only). It is a "you can": optional.
+  (card text, for review)
+- `brain-jacker` - Its FLIP is a mandatory trigger (also when flipped by an
+  attack), it doesn't target: its controller picks the monster as it
+  resolves; it needs a free Spell and Trap Zone to be equipped. The 500 LP
+  for the opponent is its own effect, from the Spell and Trap Zone, in each
+  of the opponent's Standby Phases while it is an Equip Card (chain
+  allowed, OCG rulings). (card text, OCG rulings, for review)
+- `owners-seal` - Control of every monster on the field returns to its owner,
+  face-up or face-down, once (as a step, not a lasting effect); one with no
+  free zone on its owner's side is destroyed. (OCG rulings, for review)
+- `rescue-cat` - The Special Summon of 2 monsters needs 2 free zones and the
+  cost (sending itself) frees one, so it needs only 1 more free zone, and
+  "once per turn" is by name. The summoned monsters are negated and
+  destroyed in the End Phase. (card text, for review)
+- `zoma-the-spirit` - Its damage is for Zoma Special Summoned by its own
+  effect as a Trap Monster, destroyed by battle (in the GY): the ATK of the
+  monster that destroyed it, to its controller's opponent. (card text, for
+  review)
+- `catnipped-kitty` - Its DEF effect targets 1 face-up monster (a
+  face-down one can't be chosen) and works once per turn in any phase of
+  its controller's turn. (OCG rulings, for review)
+- `granmarg-the-rock-monarch` - It targets a Set card on the field, either
+  side's; with none, its trigger isn't put on the chain. (OCG rulings, for
+  review)
+- `armed-samurai-ben-kei` - It can attack once more for each Equip Card on
+  it as attacks are declared (the count of equips now, not when they were
+  equipped). (OCG rulings, for review)
+- `kangaroo-champ` - A monster that battled it still on the field in Attack
+  Position is changed to Defense Position after damage calculation. (OCG
+  rulings, for review)
+- `fet-unscripted` - Blast Magician (its cost removes any number of counters
+  chosen as it is activated, and the target's ATK limit depends on that
+  number: the activation's planning can't ask for it yet), Watapon (a
+  trigger effect from the hand for cards added from the Deck to the hand),
+  Vampire's Curse, Union Attack, Penalty Game!, Pole Position, Cross
+  Counter, Call of the Earthbound, Centrifugal Field, Fulfillment of the
+  Contract, Re-Fusion, Deck Devastation Virus, Spiral Spear Strike, Swords
+  of Concealing Light and the 3 Hex-Sealed Fusions stay without a script:
+  each needs an engine feature of its own (listed in the report), and a
+  card isn't scripted with an approximation. (for review)
+
 ## 12. Language design
 
 For anyone adding syntax (see IMPLEMENTING_CARDS.md, Addendum A).

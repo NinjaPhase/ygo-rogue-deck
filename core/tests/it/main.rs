@@ -69,3 +69,4 @@ mod ygoscript_unresolved;
 mod ygoscript_working_date;
 mod ygoscript_series3;
 mod ygoscript_starter_box;
+mod ygoscript_fet;

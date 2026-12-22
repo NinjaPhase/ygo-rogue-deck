@@ -36,6 +36,13 @@ Promos: Series 4 (2004-05-01): Structure Deck: Kaiba Volume 2, Premium Pack
 6, Expert 3 and its guide, Limited Edition 6, V Jump June 2004, all of
 Pharaoh's Inheritance, Soul of the Duelist (SOD) and Card of Sanctity
 (EP104).
+Flaming Eternity (FET, 2004-11-25) and the late 2004 promos (V Jump October
+2004, The Valuable Book 7, Master Guide, Limited Edition 7), 46 of their 63
+effect cards (not Blast Magician, Watapon, Vampire's Curse, Union Attack,
+Penalty Game!, Pole Position, Cross Counter, Call of the Earthbound,
+Centrifugal Field, Fulfillment of the Contract, Re-Fusion, Deck Devastation
+Virus, Spiral Spear Strike, Swords of Concealing Light and the 3 Hex-Sealed
+Fusions).
 A card named by digits only ("7") is written `card 7 { ... }` and `name == 7`.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
@@ -263,6 +270,8 @@ A filter is a test on one card, written with tests, properties and
 | `counting_turns` | A card whose turns are being counted (Swords of Revealing Light; Lightforce Sword from the GY: Pyro Clock of Destiny) |
 | `holds_condemned` | The monster this card's `destroy_at_standby` will destroy is still on the field (Viser Des) |
 | `dealt_battle_damage` | It inflicted battle damage since its controller's last Standby Phase (Mucus Yolk) |
+| `effect_destroyed_this_standby` | In its owner's GY, destroyed by a card effect (either player's) from anywhere, and this is the owner's first Standby Phase since (Sacred Phoenix of Nephthys) |
+| `dealt_direct_damage` | It inflicted battle damage by a direct attack since its controller's last Standby Phase (Silent Swordsman LV5) |
 | `avenged_this_standby` | In its owner's GY, destroyed by the opponent's effect while its owner had it, and this is the owner's first Standby Phase since (Vampire Lord) |
 | `destroys_one_spell_trap` | A chain link that would destroy exactly 1 Spell or Trap (Curse of Royal) |
 | `cannot_attack_directly` | Something keeps it from attacking directly (Zombyra the Dark: Toon Defense) |
@@ -484,7 +493,7 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `equip_card_left_field(who)` | An Equip Spell Card of `who`'s that was equipped left the field, face-up; once for those leaving at the same time (Morale Boost) |
 | `sent_to_graveyard(this, from = hand_or_deck, by = $opp)` | This card went from its owner's hand or Deck to the GY by an effect of the opponent's (Despair from the Dark) |
 | `cards_banished()` | Cards were banished, either player's: once for those banished together; `cards_banished_count()` is how many, face-down ones too, Tokens not (Soul Absorption) |
-| `destroyed_to_graveyard(players)`, `(..., by = effect)` | Those players' monsters were destroyed and sent to the GY, by battle or effect; `by = effect`: by an effect only. Once for each player's destroyed together, that player using it when both are named; `$event.cards` is all of them (Pandemonium). With `from: hand; speed: quick; damage_step: true;` it is answered in its window (Desrook Archfiend). On a Trap, the Set Trap answers it in the window after, not for a destruction in the Damage Step (Soul Rope) |
+| `destroyed_to_graveyard(players)`, `(..., by = effect)` | Those players' monsters were destroyed and sent to the GY, by battle or effect; `by = effect`: by an effect only. Once for each player's destroyed together, that player using it when both are named; `$event.cards` is all of them (Pandemonium). With `from: hand; speed: quick; damage_step: true;` it is answered in its window (Desrook Archfiend). On a Trap, the Set Trap answers it in the window after, not for a destruction in the Damage Step (Soul Rope). `destroyed_to_graveyard(this, by = effect)`: the card itself, destroyed on the field by an effect (Mecha-Dog Marron). A face-up monster on the field with a non-Quick trigger on it answers a destruction like a Spell or Trap does (Firebird: `destroyed_to_graveyard($user)`, `count(race == WINGED, face_up_destroyed($user)) > 0`; Maji-Gire Panda) |
 | `spell_resolved($user \| $opp)` | A Spell Card finished resolving, its activation not negated. The player who activated it uses the effect: they are its `$user` (Spirit of the Pot of Greed) |
 | `spell_counted(this)` | `counts_spells` just put a counter on this card (Tower of Babel) |
 | `damage_step_end_attacked(this)` | The end of the Damage Step in which this monster was attacked, both still there; `$event.card` is the attacker (Des Kangaroo) |
@@ -693,6 +702,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `equip_from_graveyard(equip, monster)` | The Equip Spell in the GY is equipped to that monster in the user's Spell & Trap Zone, giving what its own effect gives, no cost paid (The Kick Man) |
 | `take_control(cards, until = end_phase)` | Change of Heart |
 | `take_control(cards)` | For good (Possessed Dark Soul) |
+| `return_control_to_owners(cards)` | Control of those monsters goes back to their owners once (Owner's Seal: `return_control_to_owners(all(monster, ($user \| $opp).monster_zone))`) |
 | `take_control(cards, until = your_end_phase)` | Until the End Phase of the user's next turn (Electromagnetic Bagworm) |
 | `give_control(cards)` | To the opponent, for good |
 | `switch_control(a, b)` | Invader of the Throne |
@@ -905,6 +915,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `destroy_in_standby(condition)` | It is destroyed in its controller's Standby Phase, with no chain, if the condition holds then (Bottomless Shifting Sand) |
 | `trap_same_turn()` | Its controller can activate 1 Trap a turn the turn it was Set (Temple of the Kings) |
 | `attacks(this, n)` | Attacks a turn (Hayabusa Knight) |
+| `attacks_per_equip(this)` | One more attack each Battle Phase for each Equip Card on it (Armed Samurai - Ben Kei) |
 | `attack_cost(this \| who, n)`, `attack_cost(who, deck = n)` | LP (or top Deck cards) to declare an attack |
 | `negate(filter)` | Negates face-up cards (Jinzo's `trap`, Imperial Order's `spell`); never its own card |
 | `cannot_activate(filter)` | They can't be activated (`name == monster_reborn`) |

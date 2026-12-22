@@ -391,6 +391,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::DAMAGE_STEP_END_ATTACKED => Trigger::DamageStepEndAttacked,
             Some([ev, _, _]) if ev == event::SPELL_RESOLVED => Trigger::SpellResolved,
             Some([ev, _, _]) if ev == event::SPELL_COUNTED => Trigger::SpellCounted,
+            Some([ev, 0, 1]) if ev == event::DESTROYED_TO_GRAVEYARD => Trigger::DestroyedToGraveByEffect,
             Some([ev, 0, _]) if ev == event::DESTROYED_TO_GRAVEYARD => Trigger::DestroyedToGrave,
             Some([ev, w, by_effect]) if ev == event::DESTROYED_TO_GRAVEYARD => {
                 d.whose = controller(w);
@@ -570,6 +571,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::PIERCING_EQUIPPED => Continuous::EquippedPiercing,
                 continuous::LOCK_POSITION_EQUIPPED => Continuous::EquippedLockPosition,
                 continuous::ATTACKS => Continuous::Attacks { n: x },
+                continuous::ATTACKS_PER_EQUIP => Continuous::AttacksPerEquip,
                 continuous::NO_SETS => Continuous::NoSets,
                 continuous::BANISH_INSTEAD => Continuous::BanishInstead,
                 continuous::REVEAL_HAND => Continuous::RevealHand { whose: controller(w) },

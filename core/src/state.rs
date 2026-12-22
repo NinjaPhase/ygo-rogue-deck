@@ -290,6 +290,9 @@ pub struct FieldCard {
     /// opponent, until its controller's Standby Phase is over (Mucus Yolk).
     #[serde(default)]
     pub dealt_damage: Option<u32>,
+    /// The same, by a direct attack (Silent Swordsman LV5).
+    #[serde(default)]
+    pub dealt_direct_damage: Option<u32>,
     /// The attacks it declared this turn (Hayabusa Knight has two).
     #[serde(default)]
     pub attacks_this_turn: u8,
@@ -439,6 +442,7 @@ impl FieldCard {
             defeated: 0,
             condemned: None,
             dealt_damage: None,
+            dealt_direct_damage: None,
             flipped_turn: None,
             base_stats: None,
             shields: 0,
@@ -519,6 +523,7 @@ impl FieldCard {
         self.defeated = 0;
         self.condemned = None;
         self.dealt_damage = None;
+        self.dealt_direct_damage = None;
         self.base_stats = None;
         self.shields = 0;
         self.pinned.clear();

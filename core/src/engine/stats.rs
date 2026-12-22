@@ -974,6 +974,7 @@ impl Duel {
             .into_iter()
             .filter_map(|(_, at, c)| match c {
                 Continuous::Attacks { n } if at == r => Some(n),
+                Continuous::AttacksPerEquip if at == r => Some(1 + self.equips_of(r).len() as i32),
                 _ => None,
             })
             .chain(self.equips_of(r).into_iter().filter(|&(_, at)| !self.negated_at(at)).filter_map(|(id, _)| {

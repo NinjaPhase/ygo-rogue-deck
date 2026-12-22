@@ -607,8 +607,12 @@ impl Duel {
                     self.lasting.direct_hit = self.tracked(by).filter(|_| self.attack_target_ref().is_none());
                     self.equip_triggers(by, Trigger::EquippedDamage, Some(by));
                     let turn = self.turn;
+                    let direct = self.attack_target_ref().is_none();
                     if let Some(f) = self.field_card_mut(by) {
                         f.dealt_damage = Some(turn);
+                        if direct {
+                            f.dealt_direct_damage = Some(turn);
+                        }
                     }
                     self.spawn_trigger(by, c, Trigger::BattleDamage, None);
                     // The Secret of the Bandit's monster.

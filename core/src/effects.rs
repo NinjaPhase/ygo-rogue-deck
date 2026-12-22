@@ -205,6 +205,9 @@ pub enum Trigger {
     /// This card was destroyed, from anywhere, and sent to the GY
     /// (Granadora).
     DestroyedToGrave,
+    /// This monster was destroyed on the field by a card effect, not by
+    /// battle, and sent to the GY (Mecha-Dog Marron).
+    DestroyedToGraveByEffect,
     /// A monster of `whose` was destroyed on the field and sent to the GY
     /// (Pandemonium; Desrook Archfiend in the hand).
     MonsterDestroyed,
@@ -479,6 +482,9 @@ pub enum Continuous {
     AttackMill { who: Controller, n: i32 },
     /// `attacks(this, n)`: `n` attacks each Battle Phase (Hayabusa Knight).
     Attacks { n: i32 },
+    /// One more attack each Battle Phase for each Equip Card on it
+    /// (Armed Samurai - Ben Kei).
+    AttacksPerEquip,
     /// `lock_position(equipped)`: the attached monster keeps its battle
     /// position (Spellbinding Circle).
     EquippedLockPosition,

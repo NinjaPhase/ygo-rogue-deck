@@ -198,7 +198,8 @@ impl Duel {
         self.note_group(EventKind::Destroyed, owner, t);
         let batch = self.lasting.batch;
         for p in [self.turn_player, opponent(self.turn_player)] {
-            for r in (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)).chain([CardRef::field_zone(p)]) {
+            // A face-up monster answers too (Firebird, Maji-Gire Panda).
+            for r in (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)).chain([CardRef::field_zone(p)]).chain((0..MONSTER_ZONES).map(|z| CardRef::monster(p, z))) {
                 let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
                 let (id, is) = (f.card, f.tracked());
                 if self.chain.iter().any(|l| l.source == r && l.card_activation) {

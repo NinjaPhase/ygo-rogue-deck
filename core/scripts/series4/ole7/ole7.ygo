@@ -1,0 +1,22 @@
+// Limited Edition 7 (OLE7): cards with effects.
+
+card castle_gate {
+    effect {
+        label: "This card cannot be destroyed by battle.";
+        continuous: [ cannot_be_destroyed_by_battle(true) ];
+    }
+    effect {
+        label: "Once per turn, if this card is in face-up Attack Position, you can Tribute 1 Level 5 or lower monster to inflict damage to your opponent equal to that monster's original ATK.";
+        limit: once_per_turn;
+        condition: [ count(face_up & attack_position, this) > 0 ];
+        cost: [ tribute(select(monster & level <= 5 & original_atk > 0, 1, $user.monster_zone), 1) ];
+        resolve: [ damage($opp, $out.1.original_atk) ];
+    }
+}
+
+card owners_seal {
+    effect {
+        label: "Return control of all monsters on the field to their owners.";
+        resolve: [ return_control_to_owners(all(monster, ($user | $opp).monster_zone)) ];
+    }
+}

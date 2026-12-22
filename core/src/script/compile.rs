@@ -609,6 +609,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
+    "return_control_to_owners",
+    "attacks_per_equip",
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
     "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "opponent_draws_only_in_draw_phase", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "opponent_cannot_target", "no_battle_damage_while", "counts_effect_draws", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
@@ -1152,6 +1154,9 @@ impl Cx<'_> {
                 _ => self.err(&n.pos, "how many attacks each Battle Phase, 2 or more"),
             },
             ("attacks", _) => self.err(&e.pos, "`attacks` takes `this` or `equipped` and a count: attacks(this, 2)"),
+            // Armed Samurai - Ben Kei.
+            ("attacks_per_equip", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "this" => Ok((op::continuous::ATTACKS_PER_EQUIP, 0, 0, 0, 0)),
+            ("attacks_per_equip", _) => self.err(&e.pos, "`attacks_per_equip` takes `this`: attacks_per_equip(this)"),
             // Light of Intervention, Banisher of the Light.
             ("cannot_set", []) => Ok((op::continuous::NO_SETS, 0, 0, 0, 0)),
             // Second Coin Toss.
@@ -1373,7 +1378,8 @@ impl Cx<'_> {
             "destroyed_to_graveyard" => {
                 let usage = "`destroyed_to_graveyard` takes `this`, or whose monster and `by = effect` (not by battle): destroyed_to_graveyard($user, by = effect)";
                 let who = match ev_args.first().map(|w| &w.kind) {
-                    Some(ExprKind::Ident(t)) if t == "this" && ev_args.len() == 1 => 0,
+                    // `this`, or `this, by = effect`: on the field, not by battle (Mecha-Dog Marron).
+                    Some(ExprKind::Ident(t)) if t == "this" && ev_args.len() <= 2 => 0,
                     Some(_) => who_mask(&ev_args[0]).map_or_else(|| self.err(&ev.pos, usage), Ok)?,
                     None => return self.err(&ev.pos, usage),
                 };

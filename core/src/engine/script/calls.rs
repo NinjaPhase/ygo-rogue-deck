@@ -302,6 +302,12 @@ impl Duel {
                 self.phase == Phase::Battle && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up() && f.attacks_this_turn < 2)
             }
             // Level Up!: no Summoning condition, no proper summon needed.
+            card_test::EFFECT_DESTROYED_THIS_STANDBY => {
+                r.loc == Location::Grave
+                    && self.phase == Phase::Standby
+                    && self.tracked(r).is_some_and(|t| self.effect_destroyed.iter().any(|a| a.is == t && a.owner == self.turn_player && a.in_standby != Some(self.turn)))
+            }
+            card_test::DEALT_DIRECT_DAMAGE => self.field_card(r).and_then(|f| f.dealt_direct_damage).is_some_and(|t| t < self.turn),
             card_test::FREE_SUMMONABLE => data.is_some_and(|c| c.is_monster() && !c.is_token()) && !self.placing_banned(env, r),
             _ => false,
         }
@@ -823,6 +829,13 @@ impl Duel {
                     return false;
                 }
                 self.lasting.declared_number = i32::from(ctx.declared.remove(0));
+            }
+            "return_control_to_owners" => {
+                for r in as_cards(st.stack.pop()) {
+                    if r.loc == Location::Monster {
+                        self.return_control(r, ev);
+                    }
+                }
             }
             "add_spell_counters" | "remove_spell_counters" => {
                 let n = as_int(st.stack.pop()).max(0) as u32;

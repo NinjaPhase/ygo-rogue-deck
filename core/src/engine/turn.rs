@@ -52,8 +52,10 @@ impl Duel {
             let turn = self.turn;
             self.avenged.retain(|a| a.owner != tp || a.in_standby == Some(turn));
             self.spell_sent.retain(|a| a.owner != tp || a.in_standby == Some(turn));
+            self.effect_destroyed.retain(|a| a.owner != tp || a.in_standby == Some(turn));
             for m in self.players[tp].monsters.iter_mut().flatten() {
                 m.dealt_damage = m.dealt_damage.filter(|&t| t >= turn);
+                m.dealt_direct_damage = m.dealt_direct_damage.filter(|&t| t >= turn);
             }
         }
         // Reckless Greed.

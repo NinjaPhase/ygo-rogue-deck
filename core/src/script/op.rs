@@ -1186,6 +1186,10 @@ pub mod calls {
         // Each player takes n for each card a card's effect drew them while
         // this card was face-up this turn, at the same time (Greed).
         ("greed_damage", "i", 'n'),
+        // Flaming Eternity and the late 2004 promos: appended here.
+        // Control of each of those monsters goes back to its owner, face-up
+        // or face-down, once (Owner's Seal).
+        ("return_control_to_owners", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1808,6 +1812,10 @@ pub mod position {
 
 /// The lasting effects `continuous:` names.
 pub mod continuous {
+    // Flaming Eternity and the late 2004 promos (145 to 159).
+    /// `attacks_per_equip(this)`: it can attack once more each Battle Phase
+    /// for each Equip Card equipped to it (Armed Samurai - Ben Kei).
+    pub const ATTACKS_PER_EQUIP: u16 = 145;
     /// `gains_per_spell(this, n)`: it gains `n` ATK till the end of the turn
     /// each time a Normal or Quick-Play Spell Card resolves (Des
     /// Volstgalph).
@@ -2571,6 +2579,12 @@ tests! {
     // It could be Special Summoned now ignoring its Summoning conditions
     // (Level Up!): `summonable` without them.
     FREE_SUMMONABLE = "free_summonable",
+    // In its owner's GY, destroyed by a card effect from anywhere, and this
+    // is the owner's first Standby Phase since (Sacred Phoenix of Nephthys).
+    EFFECT_DESTROYED_THIS_STANDBY = "effect_destroyed_this_standby",
+    // It inflicted battle damage by a direct attack since its controller's
+    // last Standby Phase (Silent Swordsman LV5).
+    DEALT_DIRECT_DAMAGE = "dealt_direct_damage",
 }
 
 /// What a `lists:` entry lists a card for.

@@ -276,6 +276,10 @@ pub struct Duel {
     /// effect, till their owner's next Standby Phase is over (Malice Doll
     /// of Demise).
     spell_sent: Vec<Avenged>,
+    /// Monsters destroyed by a card effect, from anywhere, and sent to the
+    /// GY, till their owner's next Standby Phase is over (Sacred Phoenix of
+    /// Nephthys).
+    effect_destroyed: Vec<Avenged>,
     /// Continuous Destruction Punch's attackers to destroy at the end of
     /// the Damage Step, with the card whose effect it is.
     punched: Vec<(Tracked, CardId, PlayerId)>,
@@ -507,6 +511,7 @@ impl Duel {
             skip_draws: [0; 2],
             avenged: Vec::new(),
             spell_sent: Vec::new(),
+            effect_destroyed: Vec::new(),
             punched: Vec::new(),
             deck_face_up: Vec::new(),
             drawn_face_up: Vec::new(),

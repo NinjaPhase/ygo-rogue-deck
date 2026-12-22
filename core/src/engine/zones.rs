@@ -539,11 +539,23 @@ impl Duel {
             let in_standby = (self.phase == Phase::Standby && self.turn_player == owner).then_some(self.turn);
             self.avenged.push(Avenged { is: c.tracked(), owner, in_standby, face_up: face_up && r.loc == Location::Monster });
         }
+        // Sacred Phoenix of Nephthys: destroyed by a card effect, from
+        // anywhere (its owner's Standby Phase after this).
+        if let Some(c) = in_grave
+            && !battle
+            && self.card(card).is_some_and(|c| c.is_monster())
+        {
+            let in_standby = (self.phase == Phase::Standby && self.turn_player == owner).then_some(self.turn);
+            self.effect_destroyed.push(Avenged { is: c.tracked(), owner, in_standby, face_up });
+        }
         // Destroyed from anywhere (Granadora), and a monster on the field
         // (Desrook Archfiend, Pandemonium, Cloning).
         if let Some(c) = in_grave {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
             self.spawn_trigger(at, card, Trigger::DestroyedToGrave, None);
+            if !battle && r.loc == Location::Monster {
+                self.spawn_trigger(at, card, Trigger::DestroyedToGraveByEffect, None);
+            }
             if r.loc == Location::Monster {
                 self.note_monster_destroyed(at, r.player, battle);
                 if let Some(was) = me {
