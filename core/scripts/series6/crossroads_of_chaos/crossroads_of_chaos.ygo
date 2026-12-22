@@ -28,7 +28,7 @@ card tytannial_princess_of_camellias {
         speed: quick;
         optional: true;
         prompt: "Tribute 1 face-up Plant monster to negate the activation?";
-        condition: [ when(activated($user | $opp)), count(card & on_field, targets_of($event.card)) > 0, count(spell | trap, $event.card) > 0 ];
+        condition: [ when(card_activated($user | $opp)), count(card & on_field, targets_of($event.card)) > 0 ];
         cost: [ tribute(select(face_up & race == PLANT, 1, $user.monster_zone)) ];
         resolve: [ negate_activation($event.card, 1), count(card, $out.1) > 0, destroy($out.1) ];
     }

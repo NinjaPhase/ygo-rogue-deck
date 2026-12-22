@@ -851,6 +851,11 @@ impl Duel {
 
     /// A face-up Toon monster at `r` (what a Toon must attack).
     pub(super) fn is_toon(&self, r: CardRef) -> bool {
+        // Off the field (in a hand, Deck or GY: Toon Mask) it is a Toon
+        // monster by its own Type.
+        if matches!(r.loc, Location::Hand | Location::Deck | Location::Grave | Location::Banished) {
+            return self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Monster && c.subtypes.contains(&crate::card::Subtype::Toon));
+        }
         self.field_card(r).is_some_and(|m| m.position.is_face_up())
             && (self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Toon)) || self.rule_holds(rule::TREATED_AS_TOON, r))
     }

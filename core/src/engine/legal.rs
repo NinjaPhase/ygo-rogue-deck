@@ -866,8 +866,8 @@ impl Duel {
             // Blessing; `shells` refuses one without `speed: quick;`):
             // from the hand in your turn, or Set. Also a Spell/Trap Card's
             // activation (My Body as a Shield).
-            (CardKind::Spell, Location::Hand, Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated) => p == self.turn_player,
-            (CardKind::Spell, Location::SpellTrap, Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated) => face_down && (set_before || p == self.turn_player),
+            (CardKind::Spell, Location::Hand, Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated | Trigger::OpponentAttack) => p == self.turn_player,
+            (CardKind::Spell, Location::SpellTrap, Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated | Trigger::OpponentAttack) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.
             (
                 CardKind::Trap,

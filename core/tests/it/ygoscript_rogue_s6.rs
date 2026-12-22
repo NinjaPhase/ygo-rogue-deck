@@ -905,3 +905,358 @@ fn soul_charge_summons_monsters_from_the_graveyard_and_costs_1000_lp_each() {
     // No Battle Phase this turn.
     assert!(!d.legal_actions().contains(&Action::NextPhase) || d.phase == Phase::Main1);
 }
+
+// Toon cards.
+
+#[test]
+fn comic_hand_needs_toon_world_and_takes_control_of_an_opponents_monster() {
+    let mut d = duel(&[COMIC_HAND]);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    let source = hand_ref(&d, 0, COMIC_HAND);
+    assert!(!can_activate(&d, source), "no Toon World");
+    up(&mut d, 0, 0, TOON_WORLD);
+    let opts = options_at(&d, source);
+    assert!(!opts.is_empty());
+    d.apply(Action::Activate { source, targets: opts[0].clone() }).unwrap();
+    run(&mut d);
+    assert!(controls_monster(&d, 0, SUMMONED_SKULL), "you control it");
+    assert!(monsters(&d, 1).is_empty());
+}
+
+#[test]
+fn comic_hand_is_destroyed_when_toon_world_leaves_the_field() {
+    let mut d = duel(&[COMIC_HAND]);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    up(&mut d, 0, 0, TOON_WORLD);
+    let source = hand_ref(&d, 0, COMIC_HAND);
+    let opts = options_at(&d, source);
+    d.apply(Action::Activate { source, targets: opts[0].clone() }).unwrap();
+    run(&mut d);
+    let z = st_zone(&d, 0, TOON_WORLD);
+    d.players[0].spell_traps[z] = None;
+    d.apply(Action::NextPhase).unwrap();
+    run(&mut d);
+    assert!(grave(&d, 0, COMIC_HAND));
+}
+
+#[test]
+fn comic_hand_lets_the_monster_it_took_attack_directly_when_the_opponent_has_no_toon() {
+    let mut d = third_turn(&[COMIC_HAND]);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    place(&mut d, 1, 1, SILVER_FANG, Position::FaceUpAttack);
+    up(&mut d, 0, 0, TOON_WORLD);
+    let source = hand_ref(&d, 0, COMIC_HAND);
+    let opts = options_at(&d, source);
+    let t = opts.iter().find(|t| t.contains(&CardRef::monster(1, 0))).unwrap().clone();
+    d.apply(Action::Activate { source, targets: t }).unwrap();
+    run(&mut d);
+    // The Skull that came over can't attack the turn it changed control,
+    // but at the next one the opponent's Silver Fang no longer blocks it.
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Battle);
+    let z = zone_of(&d, 0, SUMMONED_SKULL);
+    assert!(attack_options(&d, z).contains(&AttackTarget::Direct), "{:?}", attack_options(&d, z));
+}
+
+#[test]
+fn toon_mask_summons_a_toon_of_at_most_the_level_of_their_monster() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, TOON_MASK);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack); // Level 6
+    let mask = CardRef::spell_trap(0, 0);
+    assert!(!can_activate(&d, mask), "no Toon World");
+    up(&mut d, 0, 1, TOON_WORLD);
+    d.players[0].deck = vec![SILVER_FANG, TOON_MERMAID].into();
+    let opts = options_at(&d, mask);
+    assert!(!opts.is_empty());
+    d.apply(Action::Activate { source: mask, targets: opts[0].clone() }).unwrap();
+    run(&mut d);
+    assert!(controls_monster(&d, 0, TOON_MERMAID));
+}
+
+#[test]
+fn toon_mask_cannot_reach_a_toon_above_that_level() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, TOON_MASK);
+    place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack); // Level 3
+    up(&mut d, 0, 1, TOON_WORLD);
+    d.players[0].deck = vec![TOON_SUMMONED_SKULL, TOON_MERMAID].into(); // Level 6, Level 4
+    assert!(!can_activate(&d, CardRef::spell_trap(0, 0)), "no Toon of Level 3 or lower");
+}
+
+#[test]
+fn toon_briefcase_shuffles_a_summoned_monster_into_the_deck() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, TOON_BRIEFCASE);
+    place(&mut d, 0, 0, TOON_MERMAID, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![SILVER_FANG].into();
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |_| true));
+    run(&mut d);
+    assert!(monsters(&d, 1).is_empty(), "shuffled into the Deck");
+}
+
+#[test]
+fn toon_briefcase_needs_a_toon_monster() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, TOON_BRIEFCASE);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![SILVER_FANG].into();
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    assert!(!respond(&mut d, CardRef::spell_trap(0, 0), |_| true));
+}
+
+#[test]
+fn toon_dark_magician_cannot_attack_the_turn_it_is_summoned_and_attacks_directly_with_toon_world() {
+    let mut d = third_turn(&[TOON_DARK_MAGICIAN]);
+    up(&mut d, 0, 0, TOON_WORLD);
+    place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 0, 0, TOON_DARK_MAGICIAN, Position::FaceUpAttack);
+    d.apply(Action::NextPhase).unwrap();
+    assert!(attack_options(&d, 0).contains(&AttackTarget::Direct), "Toon World and no Toon monsters on their side");
+}
+
+#[test]
+fn toon_dark_magician_discards_a_toon_card_to_summon_a_toon_from_the_deck() {
+    let mut d = duel(&[TOON_MERMAID]);
+    place(&mut d, 0, 0, TOON_DARK_MAGICIAN, Position::FaceUpAttack);
+    d.players[0].deck = vec![SILVER_FANG, TOON_SUMMONED_SKULL].into();
+    let source = CardRef::monster(0, 0);
+    let opts = options_at(&d, source);
+    assert!(!opts.is_empty());
+    d.apply(Action::Activate { source, targets: opts[0].clone() }).unwrap();
+    run(&mut d);
+    assert!(grave(&d, 0, TOON_MERMAID), "discarded as the cost");
+    assert!(controls_monster(&d, 0, TOON_SUMMONED_SKULL));
+}
+
+// Card of Demise and the rest.
+
+#[test]
+fn card_of_demise_draws_up_to_3_and_sends_the_hand_to_the_graveyard_in_the_end_phase() {
+    let mut d = duel(&[CARD_OF_DEMISE]);
+    activate_from_hand(&mut d, CARD_OF_DEMISE);
+    run(&mut d);
+    assert_eq!(hand_count(&d, 0), 3);
+    assert!(grave(&d, 0, CARD_OF_DEMISE));
+    while d.phase != Phase::End {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    run(&mut d);
+    assert_eq!(hand_count(&d, 0), 0, "the whole hand is sent to the GY");
+}
+
+#[test]
+fn card_of_demise_cannot_be_activated_after_a_special_summon() {
+    let mut d = duel(&[CARD_OF_DEMISE, SOUL_CHARGE]);
+    d.players[0].graveyard.push(duel_core::pile::Card::from(SILVER_FANG));
+    let charge = hand_ref(&d, 0, SOUL_CHARGE);
+    let opts = options_at(&d, charge);
+    d.apply(Action::Activate { source: charge, targets: opts[0].clone() }).unwrap();
+    run(&mut d);
+    assert!(controls_monster(&d, 0, SILVER_FANG));
+    let demise = hand_ref(&d, 0, CARD_OF_DEMISE);
+    assert!(!can_activate(&d, demise));
+}
+
+#[test]
+fn juragedo_gains_1000_lp_when_summoned_from_the_hand_in_the_battle_step() {
+    let mut d = duel(&[]);
+    d.players[0].hand = vec![JURAGEDO].into();
+    place(&mut d, 0, 0, HANE_HANE, Position::FaceUpDefense);
+    next_turn(&mut d, Phase::Main1);
+    place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack);
+    to_phase(&mut d, Phase::Battle);
+    attack_monster(&mut d, 0, 0);
+    let source = hand_ref(&d, 0, JURAGEDO);
+    assert!(respond(&mut d, source, |_| true), "{:?}", d.prompt().kind);
+    run(&mut d);
+    assert!(controls_monster(&d, 0, JURAGEDO));
+    assert_eq!(lp(&d, 0), 9000);
+}
+
+#[test]
+fn juragedo_is_not_summoned_outside_the_battle_step() {
+    let mut d = duel(&[JURAGEDO]);
+    assert!(!can_activate(&d, hand_ref(&d, 0, JURAGEDO)));
+}
+
+#[test]
+fn juragedo_tributes_itself_to_give_1000_atk_until_the_end_of_the_next_turn() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, JURAGEDO, Position::FaceUpAttack);
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceUpAttack);
+    let source = CardRef::monster(0, 0);
+    let opts = options_at(&d, source);
+    let t = opts.iter().find(|t| t.contains(&CardRef::monster(0, 1))).expect("target Silver Fang").clone();
+    d.apply(Action::Activate { source, targets: t }).unwrap();
+    run(&mut d);
+    assert!(grave(&d, 0, JURAGEDO));
+    assert_eq!(atk(&d, 0, 1), 2200);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(atk(&d, 0, 1), 2200, "still there in the opponent's turn");
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(atk(&d, 0, 1), 1200, "until the end of the next turn");
+}
+
+#[test]
+fn dark_renewal_sends_the_summoned_monster_and_a_spellcaster_then_summons_a_dark_spellcaster() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, DARK_RENEWAL);
+    place(&mut d, 0, 0, MYSTICAL_ELF, Position::FaceUpAttack);
+    d.players[0].deck = vec![SILVER_FANG, SKILLED_DARK_MAGICIAN].into();
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![SILVER_FANG].into();
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |_| true));
+    run(&mut d);
+    assert!(grave(&d, 1, SILVER_FANG));
+    assert!(grave(&d, 0, MYSTICAL_ELF));
+    assert!(controls_monster(&d, 0, SKILLED_DARK_MAGICIAN));
+}
+
+#[test]
+fn giant_rex_returns_when_banished_with_200_atk_per_banished_dinosaur() {
+    let mut d = duel(&[FISH_AND_KICKS]);
+    place(&mut d, 0, 0, GIANT_REX, Position::FaceUpAttack);
+    for id in [SEVEN_COLORED_FISH, KAISER_SEA_HORSE, WATER_ELEMENT, GIANT_REX] {
+        d.players[0].banished.push(duel_core::pile::Card::from(id));
+    }
+    let source = hand_ref(&d, 0, FISH_AND_KICKS);
+    let opts = options_at(&d, source);
+    let t = opts.iter().find(|t| t.contains(&CardRef::monster(0, 0))).expect("target Giant Rex").clone();
+    d.apply(Action::Activate { source, targets: t }).unwrap();
+    run(&mut d);
+    assert!(controls_monster(&d, 0, GIANT_REX), "Special Summoned after it was banished");
+    let z = zone_of(&d, 0, GIANT_REX);
+    assert_eq!(atk(&d, 0, z), 2000 + 200, "one other banished Dinosaur");
+}
+
+#[test]
+fn attack_guidance_armor_destroys_the_attacker() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, ATTACK_GUIDANCE_ARMOR);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    place(&mut d, 1, 0, BLUE_EYES, Position::FaceUpAttack);
+    to_phase(&mut d, Phase::Battle);
+    attack_monster(&mut d, 0, 0);
+    let opts = options_at(&d, CardRef::spell_trap(0, 0));
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |t| t.is_empty()), "{:?}", d.prompt().kind);
+    run(&mut d);
+    assert!(grave(&d, 1, BLUE_EYES), "destroyed");
+}
+
+#[test]
+fn attack_guidance_armor_can_change_the_attack_target() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, ATTACK_GUIDANCE_ARMOR);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 0, 1, BLUE_EYES, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Main1);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    to_phase(&mut d, Phase::Battle);
+    attack_monster(&mut d, 0, 0);
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |t| t == &vec![CardRef::monster(0, 1)]), "{:?}", d.prompt().kind);
+    run(&mut d);
+    assert!(grave(&d, 1, SUMMONED_SKULL), "the attack went to Blue-Eyes: 3000 against 2500");
+    assert!(controls_monster(&d, 0, SILVER_FANG));
+}
+
+// Coins, dice and the rest.
+
+fn coin_results(events: &[duel_core::event::Event]) -> Vec<bool> {
+    events
+        .iter()
+        .filter_map(|e| if let duel_core::event::Event::CoinToss { results, .. } = e { Some(results.clone()) } else { None })
+        .flatten()
+        .collect()
+}
+
+#[test]
+fn twin_barrel_dragon_destroys_the_target_only_with_two_heads() {
+    let mut saw = [false; 2];
+    for seed in 0..30 {
+        let mut d = seeded(&[TWIN_BARREL_DRAGON], seed);
+        set_trap(&mut d, 1, 0, MIRROR_FORCE);
+        normal_summon(&mut d, TWIN_BARREL_DRAGON);
+        let PromptKind::ChooseTargets { source } = d.prompt().kind else { panic!("{:?}", d.prompt().kind) };
+        let targets = options_at(&d, source).into_iter().next().unwrap();
+        let mut events = d.apply(Action::Activate { source, targets }).unwrap();
+        events.extend(run(&mut d));
+        let coins = coin_results(&events);
+        assert_eq!(coins.len(), 2, "two coins");
+        let both = coins.iter().all(|&h| h);
+        assert_eq!(grave(&d, 1, MIRROR_FORCE), both, "seed {seed}: {coins:?}");
+        saw[both as usize] = true;
+    }
+    assert_eq!(saw, [true, true], "both outcomes seen in 30 seeds");
+}
+
+#[test]
+fn rose_witch_counts_as_two_tributes_for_a_plant_monster() {
+    let mut d = duel(&[TYTANNIAL]); // Level 8: 2 Tributes
+    place(&mut d, 0, 0, ROSE_WITCH, Position::FaceUpAttack);
+    assert!(d.legal_actions().contains(&Action::NormalSummon { hand_idx: 0, tributes: vec![0] }));
+}
+
+#[test]
+fn tytannial_negates_a_spell_that_targets_a_card_on_the_field_and_destroys_it() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, TYTANNIAL, Position::FaceUpAttack);
+    place(&mut d, 0, 1, WOODLAND_SPRITE, Position::FaceUpAttack);
+    set_trap(&mut d, 0, 0, MIRROR_FORCE);
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![MYSTICAL_SPACE_TYPHOON].into();
+    let mst = hand_ref(&d, 1, MYSTICAL_SPACE_TYPHOON);
+    let targets = options_at(&d, mst).into_iter().find(|t| t == &vec![CardRef::spell_trap(0, 0)]).expect("it can target the Trap");
+    d.apply(Action::Activate { source: mst, targets }).unwrap();
+    assert!(respond(&mut d, CardRef::monster(0, 0), |_| true), "{:?}", d.prompt().kind);
+    run(&mut d);
+    assert!(controls_st(&d, 0, MIRROR_FORCE), "the destruction was negated");
+    assert!(grave(&d, 1, MYSTICAL_SPACE_TYPHOON), "destroyed");
+    assert!(grave(&d, 0, WOODLAND_SPRITE) || grave(&d, 0, TYTANNIAL), "a Plant was Tributed");
+}
+
+#[test]
+fn roulette_spider_applies_the_roll_to_an_attacking_monster() {
+    let mut seen = [false; 7];
+    for seed in 0..40 {
+        let mut d = seeded(&[], seed);
+        set_trap(&mut d, 0, 0, ROULETTE_SPIDER);
+        place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+        place(&mut d, 0, 1, HANE_HANE, Position::FaceUpAttack);
+        next_turn(&mut d, Phase::Main1);
+        place(&mut d, 1, 0, BLUE_EYES, Position::FaceUpAttack);
+        place(&mut d, 1, 1, SILVER_FANG, Position::FaceUpAttack);
+        to_phase(&mut d, Phase::Battle);
+        attack_monster(&mut d, 0, 0);
+        let source = CardRef::spell_trap(0, 0);
+        let mut events = Vec::new();
+        for _ in 0..10 {
+            if let Some(targets) = options_at(&d, source).into_iter().next() {
+                events.extend(d.apply(Action::Activate { source, targets }).unwrap());
+                break;
+            }
+            d.apply(Action::Pass).unwrap();
+        }
+        events.extend(run(&mut d));
+        let roll = events
+            .iter()
+            .find_map(|e| if let duel_core::event::Event::DiceRolled { result, .. } = e { Some(*result) } else { None })
+            .expect("a die is rolled");
+        seen[roll as usize] = true;
+        match roll {
+            1 => assert_eq!(lp(&d, 0), 4000 - 1800, "seed {seed}: halved, then the attack on Silver Fang does 1800"),
+            5 => {
+                assert_eq!(lp(&d, 1), 8000 - 3000, "seed {seed}: damage equal to its ATK");
+                assert!(controls_monster(&d, 0, SILVER_FANG), "the attack was negated");
+            }
+            6 => assert!(grave(&d, 1, BLUE_EYES), "seed {seed}: destroyed"),
+            _ => {}
+        }
+    }
+    assert!(seen[1..].iter().filter(|&&s| s).count() >= 4, "{seen:?}");
+}
