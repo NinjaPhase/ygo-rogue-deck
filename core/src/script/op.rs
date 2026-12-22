@@ -1007,6 +1007,11 @@ pub mod calls {
         // that needs that many Tributes, without them (Mausoleum of the
         // Emperor).
         ("can_summon_untributed", "pi", 'b'),
+        // What the last Counter Trap of that player's that negated the
+        // activation of an opponent's card or effect negated: 1 a Spell
+        // Card, 2 a Trap Card, 4 a monster effect, added up; 0 once
+        // claimed (Van'Dalgyon the Dark Dragon Lord).
+        ("counter_negated_types", "p", 'i'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1288,6 +1293,9 @@ pub mod calls {
         // without Tributing, as their Normal Summon/Set (Mausoleum of the
         // Emperor).
         ("normal_summon_untributed", "pi", 'n'),
+        // Only one card uses what that player's Counter Trap negated
+        // (Van'Dalgyon the Dark Dragon Lord: one copy, however many).
+        ("claim_counter_negation", "p", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -2508,6 +2516,11 @@ pub mod event {
     /// field; a face-up monster's trigger (Tiki Curse). `$event.card` is
     /// that opponent's monster.
     pub const TRAP_MONSTER_BATTLED: u16 = 188;
+    /// `counter_negated(<whose>)`: a Counter Trap Card of `whose` negated
+    /// the activation of an opponent's card or effect; offered once the
+    /// chain has resolved, outside the Damage Step (Van'Dalgyon the Dark
+    /// Dragon Lord). `counter_negated_types(player)` says what it negated.
+    pub const COUNTER_NEGATED: u16 = 189;
     /// `cards_banished()`: cards were banished, from anywhere: once for
     /// those banished together (Soul Absorption).
     pub const CARDS_BANISHED: u16 = 74;

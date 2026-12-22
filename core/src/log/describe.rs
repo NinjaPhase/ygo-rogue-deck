@@ -183,6 +183,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
                             Happening::BattleDestroyed { card, .. } => format!("{} destroyed by battle", name(duel, card)),
                             Happening::MonsterDestroyed { card, .. } => format!("{} destroyed", name(duel, card)),
                             Happening::ToDefense { card, .. } => format!("{} changed to Defense Position", name(duel, card)),
+                            Happening::CounterNegated { player } => format!("p{player}'s Counter Trap negated an activation"),
                         })
                         .collect();
                     what.join(", ")

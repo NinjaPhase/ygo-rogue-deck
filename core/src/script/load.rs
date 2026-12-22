@@ -475,7 +475,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
             // A Set Trap's activation on a draw (Appropriate).
-            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD, event::DESTROYED_BY_BATTLE, event::MONSTER_TO_DEFENSE].contains(&ev)
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD, event::DESTROYED_BY_BATTLE, event::MONSTER_TO_DEFENSE, event::COUNTER_NEGATED].contains(&ev)
                 || ev == event::EQUIPPED && w != 0
                 || ev == event::DREW && card.kind == CardKind::Trap && i == 0 =>
             {

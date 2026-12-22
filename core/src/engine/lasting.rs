@@ -85,6 +85,10 @@ pub(super) struct Lasting {
     /// (player, turn): they used an `extra_tribute_summon` (Legion the
     /// Fiend Jester) that turn.
     pub(super) extra_summoned: Vec<(PlayerId, u32)>,
+    /// What the last Counter Trap that negated an opponent's activation
+    /// negated: (its player, the Counter Trap, card types 1 Spell 2 Trap 4
+    /// monster, claimed). Van'Dalgyon the Dark Dragon Lord.
+    pub(super) counter_negated: Option<(PlayerId, Tracked, u8, bool)>,
     /// Of those, the ones flipped face-up at some time while on the field
     /// (Batteryman Micro-Cell).
     pub(super) died_flipped: Vec<Tracked>,

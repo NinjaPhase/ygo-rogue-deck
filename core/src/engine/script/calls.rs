@@ -404,6 +404,13 @@ impl Duel {
                 Value::Int(left as i32)
             }
             "special_summoned" => Value::Int(as_players(st.stack.pop()).iter().any(|&p| self.lasting.special_summons.contains(&(p, self.turn))) as i32),
+            "counter_negated_types" => {
+                let ps = as_players(st.stack.pop());
+                Value::Int(match self.lasting.counter_negated {
+                    Some((p, _, types, false)) if ps.contains(&p) => types as i32,
+                    _ => 0,
+                })
+            }
             "can_summon_untributed" => {
                 let n = as_int(st.stack.pop());
                 let ps = as_players(st.stack.pop());
@@ -790,6 +797,15 @@ impl Duel {
             "cannot_attack_while_face_up" => {
                 let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
                 self.lasting.no_attack.extend(t);
+            }
+            // Van'Dalgyon the Dark Dragon Lord: one copy uses it.
+            "claim_counter_negation" => {
+                let ps = as_players(st.stack.pop());
+                if let Some((p, _, _, claimed)) = self.lasting.counter_negated.as_mut()
+                    && ps.contains(p)
+                {
+                    *claimed = true;
+                }
             }
             // Mausoleum of the Emperor: once the chain link has resolved.
             "normal_summon_untributed" => {

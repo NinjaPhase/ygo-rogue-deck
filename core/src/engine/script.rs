@@ -3461,8 +3461,10 @@ impl Duel {
                     if let Some(zone) = placed {
                         done.push(CardRef::monster(to, zone));
                         // A summon procedure's card: `this` is now the
-                        // monster (Gradius' Option links it).
-                        if ctx.procedure && ctx.this == Some(r) {
+                        // monster (Gradius' Option links it). Its own
+                        // Special Summon too (Van'Dalgyon the Dark Dragon
+                        // Lord remembers on the field).
+                        if ctx.this == Some(r) {
                             ctx.this = Some(CardRef::monster(to, zone));
                         }
                         // A summon procedure from the Deck (Metalzoa):
@@ -5255,6 +5257,27 @@ impl Duel {
                         let p = l.player;
                         if let Some(li) = self.chain.iter().rposition(|l| l.source == r && l.card == id) {
                             self.lasting.unactivated.push(li);
+                        }
+                        // An opponent's activation a Counter Trap negated
+                        // (Van'Dalgyon the Dark Dragon Lord): the last
+                        // Counter Trap's, all it negated (rule
+                        // `van-dalgyon`).
+                        if p != me
+                            && self.is_counter_trap(ctx.card)
+                            && !self.lasting.in_damage_step
+                            && let Some(counter) = ctx.this.and_then(|t| self.tracked(t))
+                        {
+                            let kind = match self.card(id).map(|c| c.kind) {
+                                Some(CardKind::Spell) => 1,
+                                Some(CardKind::Trap) => 2,
+                                _ => 4,
+                            };
+                            let types = match self.lasting.counter_negated {
+                                Some((q, c, t, false)) if q == me && c == counter => t | kind,
+                                _ => kind,
+                            };
+                            self.lasting.counter_negated = Some((me, counter, types, false));
+                            self.happenings.push(Happening::CounterNegated { player: me });
                         }
                         ev.push(Event::Negated { player: p, card: id, by: Some(ctx.card) });
                         done.push(r);

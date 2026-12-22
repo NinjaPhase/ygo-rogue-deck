@@ -881,6 +881,7 @@ impl Duel {
                 (Happening::NormalDraw { at, card }, event::DREW) if eff.normal_draw_only && whose.contains(&at.player) && self.card_at(at) == Some(card) => Some(at),
                 (Happening::Returned { player, by: b }, event::RETURNED) if whose.contains(&player) && by.contains(&b) => None,
                 (Happening::HandDiscard { player }, event::HAND_DISCARD) if whose.contains(&player) => None,
+                (Happening::CounterNegated { player }, event::COUNTER_NEGATED) if whose.contains(&player) => None,
                 (Happening::BattleDestroyed { at, card, controller }, event::DESTROYED_BY_BATTLE)
                     if whose.contains(&controller) && self.card_at(at) == Some(card) =>
                 {

@@ -95,6 +95,10 @@ pub enum Happening {
     /// an effect, and went to its owner's GY, at `at` (Desrook Archfiend);
     /// by battle or not, in the Damage Step or not (Soul Rope).
     MonsterDestroyed { at: CardRef, card: CardId, controller: PlayerId, battle: bool, damage_step: bool },
+    /// A Counter Trap Card of `player`'s negated the activation of an
+    /// opponent's card or effect, outside the Damage Step (Van'Dalgyon the
+    /// Dark Dragon Lord).
+    CounterNegated { player: PlayerId },
 }
 
 /// What kind of decision the engine is waiting for.

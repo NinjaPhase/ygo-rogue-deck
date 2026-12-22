@@ -2493,6 +2493,19 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   and that is their Normal Summon for the turn. It is not a Tribute Summon.
   A monster that needs a set way of Tributing (the Wicked Gods, Victory
   Dragon) can't (OCG ruling). (for review)
+- `van-dalgyon` - Its first effect answers a Counter Trap of its
+  controller's that negated the activation of an opponent's Spell Card, Trap
+  Card or monster effect (`negate_activation`; outside the Damage Step),
+  activated from the hand once the chain has resolved, whatever link was
+  negated. With several Counter Traps in the chain the last to negate
+  counts, with every type it negated. Only one copy uses a negation, however
+  many are in the hand (Previously Official ruling). Summoned this way, its
+  second effect is mandatory and one effect: it targets 1 card the opponent
+  controls only if a Trap was negated and 1 monster in its controller's GY
+  only if a monster effect was, and resolves Spell, Trap, Monster in that
+  order (OCG rulings); a part with nothing to target is skipped. A Special
+  Summon that sends its own card to the field now keeps `this` on it.
+  (OCG rulings, ygopro's c24857466, for review)
 - `activate-once-negated` - "You can only activate ... once per Duel" on a
   Spell or Trap Card (The Seal of Orichalcos, Exchange of the Spirit): when
   the card's activation is negated, the use isn't spent, and another copy

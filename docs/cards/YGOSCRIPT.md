@@ -515,6 +515,7 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `destroyed_to_graveyard(players)`, `(..., by = effect)` | Those players' monsters were destroyed and sent to the GY, by battle or effect; `by = effect`: by an effect only. Once for each player's destroyed together, that player using it when both are named; `$event.cards` is all of them (Pandemonium). With `from: hand; speed: quick; damage_step: true;` it is answered in its window (Desrook Archfiend). On a Trap, the Set Trap answers it in the window after, not for a destruction in the Damage Step (Soul Rope). `destroyed_to_graveyard(this, by = effect)`: the card itself, destroyed on the field by an effect (Mecha-Dog Marron). A face-up monster on the field with a non-Quick trigger on it answers a destruction like a Spell or Trap does (Firebird: `destroyed_to_graveyard($user)`, `count(race == WINGED, face_up_destroyed($user)) > 0`; Maji-Gire Panda) |
 | `spell_resolved($user \| $opp)` | A Spell Card finished resolving, its activation not negated. The player who activated it uses the effect: they are its `$user` (Spirit of the Pot of Greed) |
 | `spell_counted(this)` | `counts_spells` just put a counter on this card (Tower of Babel) |
+| `counter_negated(who)` | A Counter Trap Card of `who`'s negated the activation of an opponent's card or effect, outside the Damage Step; offered once the chain has resolved, also from the hand (Van'Dalgyon the Dark Dragon Lord). `counter_negated_types(who)` says what it negated |
 | `damage_step_end_attacked(this)` | The end of the Damage Step in which this monster was attacked, both still there; `$event.card` is the attacker (Des Kangaroo) |
 
 Put any narrowing in the rest of the condition, not in the event:
@@ -577,6 +578,7 @@ needs `speed: quick;`, or it would be a trigger of the face-up card
 | `would_discard(players)`, `would_damage(players)` | The link this card answers would surely make one of them discard, or deal one of them effect damage, whatever is chosen or rolled as it resolves (Gravekeeper's Watcher, Barrel Behind the Door; rule `would-damage`) |
 | `targets_one_monster()` | The link this card answers targets exactly 1 card, a monster on the field (Spell Shield Type-8) |
 | `normal_summoned(players)` | They Normal Summoned or Set a monster this turn (Lava Golem) |
+| `counter_negated_types(players)` | What the last Counter Trap of theirs that negated an opponent's activation negated: 1 a Spell Card, 2 a Trap Card, 4 a monster effect, added up; 0 once `claim_counter_negation(players)` took it (Van'Dalgyon the Dark Dragon Lord, rule `van-dalgyon`) |
 | `can_summon_untributed(players, n)` | `normal_summon_untributed(players, n)` would have a monster to summon (Mausoleum of the Emperor) |
 | `can_special_summon(players)` | They could Special Summon a monster now (Reasoning) |
 | `hit_directly()` | This monster's last battle damage was a direct attack's (Spirit Reaper) |
@@ -664,6 +666,7 @@ most take an optional last `out` slot that keeps what they took.
 | `no_normal_summons(players)` | They can't Normal Summon or Set for the rest of the turn (Lava Golem) |
 | `no_normal_or_flip_summons(players)` | They can't Normal Summon or Flip Summon for the rest of the turn; Normal Sets and Special Summons still (Tour of Doom) |
 | `no_normal_or_flip_summons_next_turn(players)` | The same, in each one's next turn (Tour of Doom) |
+| `claim_counter_negation(players)` | Only this card uses what their Counter Trap negated: `counter_negated_types` is 0 after (Van'Dalgyon the Dark Dragon Lord: one copy) |
 | `normal_summon_untributed(players, n)` | Once the effect has resolved, they Normal Summon (not Set) a monster from their hand that needs `n` Tributes, without Tributing, as their Normal Summon for the turn (Mausoleum of the Emperor) |
 | `no_summons_next_turn(players)` | They can't Normal Summon, Set or Special Summon in their next turn (Non Aggression Area) |
 | `summon_tokens(..., to_opponent = true)` | The Tokens go to the opponent's field (Ojama Trio: `summon_tokens(ojama_token, 3, position = defense, tribute_summon = false, to_opponent = true)`) |

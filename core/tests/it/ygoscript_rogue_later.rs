@@ -325,3 +325,70 @@ fn mausoleum_is_the_turn_players() {
     d.players[0].hand = vec![SUMMONED_SKULL].into();
     assert!(!options_at(&d, CardRef::field_zone(1)).is_empty());
 }
+
+const VANDALGYON: CardId = 24857466;
+const MAGIC_JAMMER: CardId = 77414722;
+const SEVEN_TOOLS: CardId = 3819470;
+const JAR_OF_GREED: CardId = 83968380;
+
+/// Player 1 activates `card` from `from`; player 0 answers with the Counter
+/// Trap at `st(0, 0)`, discarding (if it costs a discard) the card that
+/// isn't Van'Dalgyon.
+fn counter(d: &mut Duel, from: CardRef) {
+    d.apply(Action::Activate { source: from, targets: vec![] }).unwrap();
+    let keep = hand_ref(d, 0, VANDALGYON);
+    assert!(respond(d, st(0, 0), |t| !t.contains(&keep)), "{:?}", d.prompt());
+}
+
+#[test]
+fn vandalgyon_after_a_counter_trap_negates_a_spell_deals_1500() {
+    let mut d = theirs(&[VANDALGYON, SILVER_FANG], &[POT_OF_GREED]);
+    set_trap(&mut d, 0, 0, MAGIC_JAMMER);
+    let lp = d.players[1].lp;
+    counter(&mut d, CardRef::hand(1, 0));
+    let van = hand_ref(&d, 0, VANDALGYON);
+    assert!(respond(&mut d, van, any), "offered from the hand: {:?}", d.prompt());
+    run(&mut d);
+    assert!(monsters(&d, 0).contains(&VANDALGYON));
+    assert_eq!(d.players[1].lp, lp - 1500);
+}
+
+#[test]
+fn vandalgyon_after_a_trap_is_negated_destroys_a_card() {
+    let mut d = theirs(&[VANDALGYON], &[]);
+    set_trap(&mut d, 0, 0, SEVEN_TOOLS);
+    set_trap(&mut d, 1, 0, JAR_OF_GREED);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    let lp = d.players[1].lp;
+    counter(&mut d, st(1, 0));
+    let van = hand_ref(&d, 0, VANDALGYON);
+    assert!(respond(&mut d, van, any), "{:?}", d.prompt());
+    run(&mut d);
+    assert!(monsters(&d, 0).contains(&VANDALGYON));
+    assert!(in_grave(&d, 1, SILVER_FANG), "the Trap part destroyed it");
+    assert_eq!(d.players[1].lp, lp, "no Spell negated");
+}
+
+#[test]
+fn vandalgyon_not_without_a_counter_trap() {
+    let mut d = theirs(&[VANDALGYON], &[POT_OF_GREED]);
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![] }).unwrap();
+    for _ in 0..6 {
+        assert!(options_at(&d, hand_ref(&d, 0, VANDALGYON)).is_empty());
+        if !matches!(d.prompt().kind, PromptKind::Window { .. }) {
+            break;
+        }
+        d.apply(Action::Pass).unwrap();
+    }
+}
+
+#[test]
+fn only_one_vandalgyon_uses_a_negation() {
+    let mut d = theirs(&[VANDALGYON, VANDALGYON, SILVER_FANG], &[POT_OF_GREED]);
+    set_trap(&mut d, 0, 0, MAGIC_JAMMER);
+    counter(&mut d, CardRef::hand(1, 0));
+    let van = hand_ref(&d, 0, VANDALGYON);
+    assert!(respond(&mut d, van, any));
+    run(&mut d);
+    assert_eq!(monsters(&d, 0).iter().filter(|&&c| c == VANDALGYON).count(), 1);
+}
