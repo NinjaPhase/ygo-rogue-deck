@@ -4,7 +4,7 @@
 //! `effect_destroyed_this_standby`, `dealt_direct_damage`,
 //! `return_control_to_owners`.
 #![allow(dead_code)]
-use super::ygoscript_sod::{BIG_KOALA, RAIGEKI, SANGAN};
+use super::ygoscript_sod::{BASIC_INSECT, BIG_KOALA, RAIGEKI, SANGAN};
 use super::ygoscript_the_new_ruler::*;
 use duel_core::*;
 
@@ -43,6 +43,7 @@ pub const PHOENIX_WING_WIND_BLAST: CardId = 63356631;
 pub const FLAME_RULER: CardId = 41089128;
 pub const MYSTICAL_ELF_FET: CardId = 15025844;
 pub const HARPIE_LADY: CardId = 76812113;
+pub const ABARE_USHIONI: CardId = 89718302;
 pub const ZOMA_THE_SPIRIT: CardId = 79852326;
 pub const PYRAMID_OF_LIGHT: CardId = 53569894;
 pub const BLUE_EYES_SHINING_DRAGON: CardId = 53347303;
@@ -307,3 +308,510 @@ fn armed_samurai_ben_kei_without_equips_attacks_once() {
     direct(&mut d, 0);
     assert!(attack_options(&d, 0).is_empty());
 }
+
+// Second batch: the cards that only had their effects loaded.
+
+pub const MIRROR_FORCE_FET: CardId = 44095762;
+pub const ANDRO_SPHINX: CardId = 15013468;
+pub const SPHINX_TELEIA: CardId = 51402177;
+pub const HEAVY_STORM_FET: CardId = 19613556;
+pub const DARK_MAGICIAN_FET: CardId = 46986414;
+pub const LEGENDARY_SWORD_FET: CardId = 61854111;
+pub const BLUE_EYES_ULTIMATE_DRAGON_FET: CardId = 23995346;
+pub const ULTIMATE_INSECT_LV3_FET: CardId = 34088136;
+
+/// Activate the first way and resolve it, with every event.
+fn play_all(d: &mut Duel, source: CardRef) -> Vec<Event> {
+    let targets = options_at(d, source).into_iter().next().expect("it can be activated");
+    let mut ev = d.apply(Action::Activate { source, targets }).unwrap();
+    ev.extend(run(d));
+    ev
+}
+
+fn heads_of(ev: &[Event]) -> usize {
+    ev.iter()
+        .map(|e| match e {
+            Event::CoinToss { results, .. } => results.iter().filter(|&&h| h).count(),
+            _ => 0,
+        })
+        .sum()
+}
+
+#[test]
+fn gatling_dragon_destroys_as_many_monsters_as_heads_and_never_more() {
+    let mut seen = [false; 4];
+    for seed in 0..40 {
+        let mut d = seeded(&[], seed);
+        atk_pos(&mut d, 0, 0, GATLING_DRAGON);
+        atk_pos(&mut d, 1, 0, SILVER_FANG);
+        atk_pos(&mut d, 1, 1, SILVER_FANG);
+        atk_pos(&mut d, 0, 1, SILVER_FANG);
+        assert!(!options_at(&d, m(0, 0)).is_empty());
+        let ev = play_all(&mut d, m(0, 0));
+        let heads = heads_of(&ev);
+        let left = monsters(&d, 0).len() + monsters(&d, 1).len();
+        assert_eq!(left, 4 - heads.min(4), "seed {seed}");
+        seen[heads] = true;
+    }
+    assert!(seen.iter().all(|&s| s), "every number of heads came up: {seen:?}");
+}
+
+#[test]
+fn gatling_dragon_with_fewer_monsters_than_heads_destroys_them_all() {
+    for seed in 0..40 {
+        let mut d = seeded(&[], seed);
+        atk_pos(&mut d, 0, 0, GATLING_DRAGON);
+        let ev = play_all(&mut d, m(0, 0));
+        assert_eq!(monsters(&d, 0).len(), usize::from(heads_of(&ev) == 0), "seed {seed}");
+    }
+}
+
+#[test]
+fn king_dragun_special_summons_a_dragon_from_the_hand_once_per_turn() {
+    let mut d = duel(&[BLUE_EYES_WHITE_DRAGON, BLUE_EYES_WHITE_DRAGON, SILVER_FANG]);
+    atk_pos(&mut d, 0, 0, KING_DRAGUN);
+    play(&mut d, m(0, 0), any);
+    assert_eq!(monsters(&d, 0).len(), 2);
+    assert!(monsters(&d, 0).contains(&BLUE_EYES_WHITE_DRAGON));
+    assert!(options_at(&d, m(0, 0)).is_empty(), "once per turn");
+    // No Dragon in the hand: nothing to do.
+    let mut d = duel(&[SILVER_FANG]);
+    atk_pos(&mut d, 0, 0, KING_DRAGUN);
+    assert!(options_at(&d, m(0, 0)).is_empty());
+}
+
+#[test]
+fn zoma_the_spirit_becomes_a_monster_and_burns_for_the_attackers_atk() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, ZOMA_THE_SPIRIT);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.turn_player, 1);
+    // Their turn: they attack with Zoma's controller holding it Set.
+    next_turn(&mut d, Phase::Main1);
+    assert!(respond(&mut d, st(0, 0), any), "it can be activated");
+    run(&mut d);
+    assert!(monsters(&d, 0).contains(&ZOMA_THE_SPIRIT));
+    assert_eq!(atk(&d, 0, zone_of(&d, 0, ZOMA_THE_SPIRIT)), 1800);
+}
+
+#[test]
+fn pyramid_of_light_takes_the_sphinxes_with_it() {
+    let mut d = duel(&[HEAVY_STORM_FET]);
+    set_trap(&mut d, 0, 0, PYRAMID_OF_LIGHT);
+    d.players[0].spell_traps[0].as_mut().unwrap().position = Position::FaceUpAttack;
+    atk_pos(&mut d, 0, 0, ANDRO_SPHINX);
+    atk_pos(&mut d, 0, 1, SPHINX_TELEIA);
+    atk_pos(&mut d, 0, 2, SILVER_FANG);
+    play(&mut d, hand0(), any);
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), vec![SILVER_FANG]);
+    assert_eq!(d.players[0].banished.len(), 2);
+}
+
+#[test]
+fn blue_eyes_shining_dragon_gains_300_for_each_dragon_in_the_graveyard() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, BLUE_EYES_SHINING_DRAGON);
+    assert_eq!(atk(&d, 0, 0), 3000);
+    d.players[0].graveyard = vec![BLUE_EYES_WHITE_DRAGON, BLUE_EYES_WHITE_DRAGON, SILVER_FANG].into();
+    assert_eq!(atk(&d, 0, 0), 3600);
+}
+
+#[test]
+fn sorcerer_of_dark_magic_is_summoned_by_tributing_two_high_level_spellcasters() {
+    let mut d = duel(&[SORCERER_OF_DARK_MAGIC]);
+    assert!(options_at(&d, hand0()).is_empty());
+    atk_pos(&mut d, 0, 0, DARK_MAGICIAN_FET);
+    assert!(options_at(&d, hand0()).is_empty(), "one is not enough");
+    atk_pos(&mut d, 0, 1, DARK_MAGICIAN_FET);
+    play(&mut d, hand0(), any);
+    assert_eq!(monsters(&d, 0), vec![SORCERER_OF_DARK_MAGIC]);
+    assert_eq!(d.players[0].graveyard.len(), 2);
+}
+
+#[test]
+fn sorcerer_of_dark_magic_negates_a_trap_activation() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    set_trap(&mut d, 0, 0, ASSAULT_ON_GHQ);
+    atk_pos(&mut d, 1, 0, SORCERER_OF_DARK_MAGIC);
+    let before = d.players[1].deck.len();
+    start(&mut d, st(0, 0), any);
+    assert!(respond(&mut d, m(1, 0), any));
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), vec![SILVER_FANG], "negated");
+    assert_eq!(d.players[1].deck.len(), before);
+}
+
+#[test]
+fn rescue_cat_summons_two_low_level_beasts_that_are_destroyed_in_the_end_phase() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, RESCUE_CAT);
+    play(&mut d, m(0, 0), any);
+    assert!(in_grave(&d, 0, RESCUE_CAT));
+    assert_eq!(monsters(&d, 0), vec![SILVER_FANG, SILVER_FANG]);
+    to_phase(&mut d, Phase::End);
+    next_turn(&mut d, Phase::Main1);
+    assert!(monsters(&d, 0).is_empty());
+}
+
+#[test]
+fn rescue_cat_needs_a_free_zone_for_the_summons() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, RESCUE_CAT);
+    for z in 1..5 {
+        atk_pos(&mut d, 0, z, BIG_KOALA);
+    }
+    // Its own zone is freed by the cost: 1 zone only, 2 monsters needed.
+    assert!(options_at(&d, m(0, 0)).is_empty());
+}
+
+#[test]
+fn hyena_summons_every_hyena_from_the_deck_when_destroyed_by_battle() {
+    let mut d = third(&[]);
+    d.players[0].deck = vec![HYENA, HYENA, SILVER_FANG].into();
+    atk_pos(&mut d, 0, 0, HYENA);
+    atk_pos(&mut d, 1, 0, BIG_KOALA);
+    fight(&mut d, 0, 0);
+    use_trigger(&mut d);
+    run(&mut d);
+    assert!(in_grave(&d, 0, HYENA));
+    assert_eq!(monsters(&d, 0), vec![HYENA, HYENA]);
+}
+
+#[test]
+fn kangaroo_champ_turns_the_monster_it_battled_to_defense() {
+    let mut d = duel(&[]);
+    def_up(&mut d, 0, 0, KANGAROO_CHAMP);
+    atk_pos(&mut d, 1, 0, BASIC_INSECT);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.turn_player, 1);
+    fight(&mut d, 0, 0);
+    assert_eq!(d.players[1].monsters[0].as_ref().unwrap().position, Position::FaceUpDefense);
+    assert_eq!(monster(&d, 0, 0), Some(KANGAROO_CHAMP));
+}
+
+fn def_up(d: &mut Duel, p: PlayerId, z: usize, id: CardId) {
+    place(d, p, z, id, Position::FaceUpDefense);
+}
+
+#[test]
+fn golem_sentry_returns_a_monster_when_flipped_and_turns_face_down_once_a_turn() {
+    let mut d = third(&[]);
+    place(&mut d, 0, 0, GOLEM_SENTRY, Position::FaceDownDefense);
+    atk_pos(&mut d, 1, 0, BIG_KOALA);
+    flip(&mut d, 0);
+    assert!(monsters(&d, 1).is_empty());
+    assert_eq!(d.players[1].hand.len(), 1);
+    // Face-up now: it can be turned face-down.
+    assert!(!options_at(&d, m(0, 0)).is_empty());
+}
+
+#[test]
+fn shadowslayer_attacks_directly_only_if_every_monster_of_theirs_is_in_defense() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, SHADOWSLAYER);
+    def_up(&mut d, 1, 0, BIG_KOALA);
+    to_phase(&mut d, Phase::Battle);
+    assert!(attack_options(&d, 0).contains(&duel_core::action::AttackTarget::Direct));
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, SHADOWSLAYER);
+    def_up(&mut d, 1, 0, BIG_KOALA);
+    atk_pos(&mut d, 1, 1, SANGAN);
+    to_phase(&mut d, Phase::Battle);
+    assert!(!attack_options(&d, 0).contains(&duel_core::action::AttackTarget::Direct));
+    // No monsters: a normal direct attack.
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, SHADOWSLAYER);
+    to_phase(&mut d, Phase::Battle);
+    assert!(attack_options(&d, 0).contains(&duel_core::action::AttackTarget::Direct));
+}
+
+#[test]
+fn chiron_the_mage_discards_a_spell_to_destroy_a_spell_or_trap() {
+    let mut d = duel(&[POT_OF_GREED]);
+    atk_pos(&mut d, 0, 0, CHIRON_THE_MAGE);
+    assert!(options_at(&d, m(0, 0)).is_empty(), "no S/T of theirs");
+    set_trap(&mut d, 1, 0, MIRROR_FORCE_FET);
+    play(&mut d, m(0, 0), any);
+    assert!(d.players[1].spell_traps[0].is_none());
+    assert!(in_grave(&d, 0, POT_OF_GREED));
+    // No Spell to discard.
+    let mut d = duel(&[SILVER_FANG]);
+    atk_pos(&mut d, 0, 0, CHIRON_THE_MAGE);
+    set_trap(&mut d, 1, 0, MIRROR_FORCE_FET);
+    assert!(options_at(&d, m(0, 0)).is_empty());
+}
+
+#[test]
+fn abare_ushioni_burns_for_1000_on_a_right_call() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, ABARE_USHIONI);
+    play(&mut d, m(0, 0), any);
+    let l = lp(&d);
+    assert_eq!(l[0] + l[1], 15000, "one side lost 1000");
+}
+
+#[test]
+fn flame_ruler_counts_as_two_tributes_for_a_fire_monster_only() {
+    let mut d = duel(&[HORUS_FIRE_LV6]);
+    atk_pos(&mut d, 0, 0, FLAME_RULER);
+    summon(&mut d, vec![0]);
+    assert_eq!(monsters(&d, 0), vec![HORUS_FIRE_LV6]);
+    let mut d = duel(&[BIG_KOALA]);
+    atk_pos(&mut d, 0, 0, FLAME_RULER);
+    assert!(d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0] }).is_err());
+}
+
+pub const HORUS_FIRE_LV6: CardId = 27054370;
+
+#[test]
+fn whirlwind_prodigy_counts_as_two_tributes_for_a_wind_monster() {
+    let mut d = duel(&[SKULLBIRD]);
+    atk_pos(&mut d, 0, 0, WHIRLWIND_PRODIGY);
+    summon(&mut d, vec![0]);
+    assert_eq!(monsters(&d, 0), vec![SKULLBIRD]);
+}
+
+pub const SKULLBIRD: CardId = 8353769;
+
+// Third batch.
+pub const BEAST_SOUL_SWAP_FET: CardId = 35149085;
+pub const THE_BIG_MARCH_OF_ANIMALS: CardId = 1689516;
+pub const POISON_FANGS_FET: CardId = 76539047;
+pub const PHOENIX_WING_WIND_BLAST_FET: CardId = 63356631;
+pub const A_FEATHER_FET: CardId = 49140998;
+pub const FIRE_ELEMENT: CardId = 46130346;
+pub const WIND_L4: CardId = 76812113;
+pub const EARTH_L4_STRONG: CardId = 32452818;
+
+#[test]
+fn catnipped_kitty_cannot_be_attacked_while_another_beast_is_with_it_and_zeroes_a_def() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, CATNIPPED_KITTY);
+    atk_pos(&mut d, 1, 0, BIG_KOALA);
+    def_up(&mut d, 1, 1, BIG_KOALA);
+    assert!(options_at(&d, m(0, 0)).iter().any(|t| t == &vec![m(1, 1)]) || !options_at(&d, m(0, 0)).is_empty());
+    start(&mut d, m(0, 0), |t| t == [m(1, 1)]);
+    run(&mut d);
+    assert_eq!(d.def(CardRef::monster(1, 1)), 0);
+    // Attacked while alone: allowed; with another Beast: not.
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, CATNIPPED_KITTY);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    next_turn(&mut d, Phase::Main1);
+    to_phase(&mut d, Phase::Battle);
+    assert!(attack_options(&d, 0).contains(&duel_core::action::AttackTarget::Monster(0)));
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, CATNIPPED_KITTY);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    next_turn(&mut d, Phase::Main1);
+    to_phase(&mut d, Phase::Battle);
+    let t = attack_options(&d, 0);
+    assert!(t.contains(&duel_core::action::AttackTarget::Monster(1)));
+    assert!(!t.contains(&duel_core::action::AttackTarget::Monster(0)));
+}
+
+#[test]
+fn granmarg_destroys_a_set_card_when_tribute_summoned() {
+    let mut d = duel(&[GRANMARG_THE_ROCK_MONARCH]);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    set_trap(&mut d, 1, 0, MIRROR_FORCE_FET);
+    summon(&mut d, vec![0]);
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), vec![GRANMARG_THE_ROCK_MONARCH]);
+    assert!(d.players[1].spell_traps[0].is_none());
+    assert!(in_grave(&d, 1, MIRROR_FORCE_FET));
+}
+
+#[test]
+fn granmarg_without_a_set_card_just_summons() {
+    let mut d = duel(&[GRANMARG_THE_ROCK_MONARCH]);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    summon(&mut d, vec![0]);
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), vec![GRANMARG_THE_ROCK_MONARCH]);
+}
+
+#[test]
+fn beast_soul_swap_returns_a_beast_and_summons_one_of_the_same_level() {
+    let mut d = duel(&[HYENA, SILVER_FANG]);
+    set_trap(&mut d, 0, 0, BEAST_SOUL_SWAP_FET);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    for z in 1..5 {
+        atk_pos(&mut d, 0, z, HARPIE_LADY);
+    }
+    assert!(respond(&mut d, st(0, 0), any));
+    run(&mut d);
+    // Level 3: Hyena and Silver Fang are both Level 3 Beasts; it returned one and summoned the other.
+    let beasts = monsters(&d, 0).into_iter().filter(|&c| c == SILVER_FANG || c == HYENA).count();
+    assert_eq!(beasts, 1);
+    assert_eq!(d.players[0].hand.len(), 2);
+}
+
+#[test]
+fn the_big_march_of_animals_boosts_beasts_for_each_beast() {
+    let mut d = duel(&[THE_BIG_MARCH_OF_ANIMALS]);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    atk_pos(&mut d, 0, 2, HARPIE_LADY);
+    play(&mut d, hand0(), any);
+    assert_eq!(atk(&d, 0, 0), 1200 + 400);
+    assert_eq!(atk(&d, 0, 1), 1200 + 400);
+    assert_eq!(atk(&d, 0, 2), 1300);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(atk(&d, 0, 0), 1200);
+}
+
+#[test]
+fn poison_fangs_burns_500_each_time_a_beast_hits_directly() {
+    let mut d = third(&[POISON_FANGS_FET]);
+    play(&mut d, hand0(), any);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    direct(&mut d, 0);
+    assert_eq!(lp(&d)[1], 8000 - 1200 - 500);
+    let mut d = third(&[POISON_FANGS_FET]);
+    play(&mut d, hand0(), any);
+    atk_pos(&mut d, 0, 0, HARPIE_LADY);
+    direct(&mut d, 0);
+    assert_eq!(lp(&d)[1], 8000 - 1300);
+}
+
+#[test]
+fn spell_absorption_gains_500_for_each_spell_either_player_activates() {
+    let mut d = duel(&[POT_OF_GREED]);
+    set_trap(&mut d, 0, 0, SPELL_ABSORPTION);
+    assert!(respond(&mut d, st(0, 0), any));
+    run(&mut d);
+    assert_eq!(lp(&d)[0], 8000, "its own activation is not a Spell");
+    play(&mut d, hand0(), any);
+    assert_eq!(lp(&d)[0], 8500);
+}
+
+#[test]
+fn d_d_dynamite_burns_300_for_each_of_their_banished_cards() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, D_D_DYNAMITE);
+    assert!(!respond_opt(&mut d), "nothing banished: not usable");
+    d.players[1].banished = vec![SILVER_FANG, SANGAN].into();
+    assert!(respond(&mut d, st(0, 0), any));
+    run(&mut d);
+    assert_eq!(lp(&d)[1], 7400);
+}
+
+fn respond_opt(d: &mut Duel) -> bool {
+    !options_at(d, st(0, 0)).is_empty()
+}
+
+#[test]
+fn phoenix_wing_wind_blast_discards_to_put_their_card_on_top_of_the_deck() {
+    let mut d = duel(&[SILVER_FANG]);
+    set_trap(&mut d, 0, 0, PHOENIX_WING_WIND_BLAST_FET);
+    atk_pos(&mut d, 1, 0, BIG_KOALA);
+    assert!(respond(&mut d, st(0, 0), any));
+    run(&mut d);
+    assert!(monsters(&d, 1).is_empty());
+    assert_eq!(d.players[1].deck.last().copied(), Some(BIG_KOALA));
+    assert!(in_grave(&d, 0, SILVER_FANG));
+    // No card to discard: not usable.
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, PHOENIX_WING_WIND_BLAST_FET);
+    atk_pos(&mut d, 1, 0, BIG_KOALA);
+    assert!(options_at(&d, st(0, 0)).is_empty());
+}
+
+#[test]
+fn a_feather_of_the_phoenix_discards_to_return_a_graveyard_card_to_the_top() {
+    let mut d = duel(&[A_FEATHER_FET, SANGAN]);
+    d.players[0].graveyard = vec![BIG_KOALA].into();
+    let before = d.players[0].deck.len();
+    start(&mut d, hand0(), |t| t.contains(&CardRef::grave(0, 0)));
+    run(&mut d);
+    assert_eq!(d.players[0].deck.len(), before + 1);
+    assert_eq!(d.players[0].deck.last().copied(), Some(BIG_KOALA));
+    assert!(in_grave(&d, 0, SANGAN));
+}
+
+#[test]
+fn gearfried_the_swordmaster_destroys_a_monster_when_equipped() {
+    let mut d = duel(&[LEGENDARY_SWORD_FET]);
+    atk_pos(&mut d, 0, 0, GEARFRIED_THE_SWORDMASTER);
+    atk_pos(&mut d, 1, 0, BIG_KOALA);
+    play(&mut d, hand0(), |t| t == [m(0, 0)]);
+    run(&mut d);
+    assert!(monsters(&d, 1).is_empty());
+}
+
+#[test]
+fn ultimate_insect_lv5_lowers_their_atk_only_after_lv3_summoned_it() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, ULTIMATE_INSECT_LV5_FET);
+    atk_pos(&mut d, 1, 0, BIG_KOALA);
+    assert_eq!(atk(&d, 1, 0), 2700);
+    d.players[0].monsters[0].as_mut().unwrap().summoned_by = Some(ULTIMATE_INSECT_LV3_FET);
+    assert_eq!(atk(&d, 1, 0), 2200);
+}
+
+#[test]
+fn big_tusked_mammoth_stops_monsters_attacking_the_turn_they_are_summoned() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    atk_pos(&mut d, 0, 0, BIG_TUSKED_MAMMOTH);
+    next_turn(&mut d, Phase::Main1);
+    // Their Silver Fang was already there; a new one is summoned now.
+    d.players[1].hand = vec![SANGAN].into();
+    summon(&mut d, vec![]);
+    to_phase(&mut d, Phase::Battle);
+    let attackers: Vec<usize> = (0..5).filter(|&z| !attack_options(&d, z).is_empty()).collect();
+    assert_eq!(attackers, vec![0]);
+}
+
+#[test]
+fn element_doom_attacks_again_with_a_wind_monster_on_the_field() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, ELEMENT_DOOM);
+    atk_pos(&mut d, 0, 1, HARPIE_LADY);
+    atk_pos(&mut d, 1, 0, SANGAN);
+    atk_pos(&mut d, 1, 1, SANGAN);
+    fight(&mut d, 0, 0);
+    use_trigger(&mut d);
+    run(&mut d);
+    assert!(!attack_options(&d, 0).is_empty(), "attacks again");
+}
+
+#[test]
+fn threatening_roar_is_for_their_turn_and_stops_their_attacks() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, THREATENING_ROAR);
+    assert!(options_at(&d, st(0, 0)).is_empty(), "not in my own turn");
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![SANGAN].into();
+    summon(&mut d, vec![]);
+    assert!(respond(&mut d, st(0, 0), any), "in their turn");
+    run(&mut d);
+    to_phase(&mut d, Phase::Battle);
+    assert!(attack_options(&d, 0).is_empty());
+}
+
+#[test]
+fn elemental_burst_tributes_four_attributes_and_destroys_their_field() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, ELEMENTAL_BURST);
+    atk_pos(&mut d, 0, 0, HARPIE_LADY);
+    atk_pos(&mut d, 0, 1, FLAME_RULER);
+    atk_pos(&mut d, 0, 2, SILVER_FANG);
+    atk_pos(&mut d, 1, 0, BIG_KOALA);
+    assert!(options_at(&d, st(0, 0)).is_empty(), "no WATER monster");
+    atk_pos(&mut d, 0, 3, WATER_MONSTER);
+    set_trap(&mut d, 1, 0, MIRROR_FORCE_FET);
+    assert!(respond(&mut d, st(0, 0), any));
+    run(&mut d);
+    assert!(monsters(&d, 0).is_empty());
+    assert!(monsters(&d, 1).is_empty());
+    assert!(d.players[1].spell_traps[0].is_none());
+}
+
+pub const WATER_MONSTER: CardId = 218704;

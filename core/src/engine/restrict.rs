@@ -287,7 +287,8 @@ impl Duel {
         // Where the Spell is now.
         let gone = |d: &Self| link.is.and_then(|t| d.find(t).or_else(|| (0..2).find_map(|p| d.players[p].graveyard.find_uid(t.uid).map(|i| CardRef::grave(p, i)))));
         for p in [self.turn_player, opponent(self.turn_player)] {
-            for at in (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)) {
+            // A face-up Spell or Trap answers too (Spell Absorption).
+            for at in (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))) {
                 let Some(id) = self.field_card(at).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
                 if !self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::SpellResolved)) {
                     continue;

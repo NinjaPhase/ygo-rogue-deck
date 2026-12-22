@@ -433,6 +433,7 @@ card king_dragun {
     effect {
         label: same;
         limit: once_per_turn;
+        condition: [ count(monster & race == DRAGON & summonable, $user.hand) > 0 ];
         resolve: [ special_summon(select(monster & race == DRAGON & summonable, 1, $user.hand)) ];
     }
 }
