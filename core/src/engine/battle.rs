@@ -226,6 +226,8 @@ impl Duel {
             AttackTarget::Direct => None,
         };
         self.attack = Some((r, target, card));
+        // Opti-Camouflage Armor: without it, there would be a replay.
+        self.lasting.direct_by_rule = target == AttackTarget::Direct && self.rule_on(rule::CAN_ATTACK_DIRECTLY, r);
         self.mirror_wall_marks();
         self.attack_field = self.opponent_monsters();
         if let Some(id) = self.card_at(r) {
@@ -304,7 +306,8 @@ impl Duel {
     pub(super) fn start_damage_step(&mut self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
         let still = self.field_card(CardRef::monster(tp, attacker)).is_some_and(|m| m.tracked() == card) && self.in_attacking_position(CardRef::monster(tp, attacker));
-        if still && (self.opponent_monsters() != self.attack_field || !self.attack_stands(attacker, card, target, defender)) {
+        let barred = std::mem::take(&mut self.lasting.direct_by_rule) && target == AttackTarget::Direct && !self.attack_targets(attacker).contains(&AttackTarget::Direct);
+        if still && (self.opponent_monsters() != self.attack_field || barred || !self.attack_stands(attacker, card, target, defender)) {
             if self.attack_targets(attacker).is_empty() {
                 self.end_battle_step();
             } else {
@@ -357,6 +360,19 @@ impl Duel {
                 ev.push(Event::Flip { player: op, zone, card: def.card });
             }
         }
+        // Disc Fighter attacks a monster in Defense Position: its effect,
+        // before damage calculation.
+        let a = CardRef::monster(tp, attacker);
+        let mut waits = false;
+        if let AttackTarget::Monster(zone) = target
+            && let d = CardRef::monster(op, zone)
+            && self.field_card(d).is_some_and(|m| !m.position.is_attack())
+            && let Some(id) = self.card_at(a)
+            && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AttacksDefense))
+        {
+            self.spawn_trigger(a, id, Trigger::AttacksDefense, Some(d));
+            waits = true;
+        }
         // Flipped by the attack: its `attacked_face_down` effect first
         // (Blast Sphere, Ancient Lamp), before damage calculation; the
         // Damage Step goes on after its chain.
@@ -365,7 +381,10 @@ impl Duel {
             && let Some(id) = self.card_at(d)
             && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AttackedFaceDown))
         {
-            self.spawn_trigger(d, id, Trigger::AttackedFaceDown, Some(CardRef::monster(tp, attacker)));
+            self.spawn_trigger(d, id, Trigger::AttackedFaceDown, Some(a));
+            waits = true;
+        }
+        if waits {
             self.spawned.push(Todo::DamageFlip { attacker, card, target, defender, flipped });
             return;
         }
@@ -458,6 +477,10 @@ impl Duel {
                 (AttackTarget::Monster(z), Some(d)) => Some((CardRef::monster(op, z), d)),
                 _ => None,
             };
+            self.lasting.fought = d_battler.and_then(|(d_ref, _)| {
+                let f = self.field_card(d_ref)?;
+                Some(lasting::Fought { defender: f.uid, in_defense: !f.position.is_attack(), atk: self.atk(a_ref), def: self.def(d_ref) })
+            });
             if outcome.destroy_attacker {
                 destroyed[0] = Some((a_ref, card));
                 by[0] = d_battler;
@@ -533,6 +556,12 @@ impl Duel {
                             self.spawn_trigger(at, card, Trigger::AnyBattleDamage, Some(by));
                         }
                     }
+                    // Begone, Knave!: either player's.
+                    for at in (0..2).flat_map(|p| (0..SPELL_TRAP_ZONES).map(move |z| CardRef::spell_trap(p, z))) {
+                        if let Some(card) = self.field_card(at).filter(|f| f.position.is_face_up()).map(|f| f.card) {
+                            self.spawn_trigger(at, card, Trigger::AnyPlayerBattleDamage, Some(by));
+                        }
+                    }
                 }
             }
             // The monsters that battled: their `battled(this)` effects
@@ -540,6 +569,17 @@ impl Duel {
             if let (AttackTarget::Monster(z), Some(d)) = (target, defender) {
                 let d_ref = CardRef::monster(op, z);
                 if self.is(a_ref, a_is) && d_is.is_some_and(|t| self.is(d_ref, t)) {
+                    // The Unhappy Girl holds what it battled.
+                    for (r, other) in [(a_ref, d_ref), (d_ref, a_ref)] {
+                        if self.field_card(r).is_some_and(|m| m.position == Position::FaceUpAttack)
+                            && self.own_rule(r, rule::PINS_BATTLED)
+                            && let Some(t) = self.tracked(other)
+                            && let Some(m) = self.field_card_mut(r)
+                            && !m.pinned.contains(&t)
+                        {
+                            m.pinned.push(t);
+                        }
+                    }
                     self.spawn_trigger(a_ref, card, Trigger::AfterDamageCalc, Some(d_ref));
                     self.spawn_trigger(a_ref, card, Trigger::AfterAttacking, Some(d_ref));
                     self.spawn_trigger(d_ref, d, Trigger::AfterDamageCalc, Some(a_ref));
@@ -589,7 +629,11 @@ impl Duel {
             }
         }
         let attacker = fought.then_some((a_ref, a_is));
-        self.spawned.push(Todo::DamageEnd { destroyed, by, attacker });
+        let defender = match target {
+            AttackTarget::Monster(z) if fought => d_is.map(|t| (CardRef::monster(op, z), t)),
+            _ => None,
+        };
+        self.spawned.push(Todo::DamageEnd { destroyed, by, attacker, defender });
         self.end_battle_step();
     }
 
@@ -631,6 +675,16 @@ impl Duel {
                 && halvers.iter().any(|&(at, pred)| self.script_pred_on(at, pred, src))
             {
                 out.damage[p] = Some((src, (n + 1) / 2));
+            }
+        }
+        // Stone Statue of the Aztecs, Piranha Army.
+        let doublers = self.live_rules(rule::DOUBLE_BATTLE_DAMAGE);
+        for p in 0..2 {
+            if let Some((src, n)) = out.damage[p]
+                && src.player != p
+                && doublers.iter().any(|&(at, pred)| self.script_pred_on(at, pred, src))
+            {
+                out.damage[p] = Some((src, n * 2));
             }
         }
         Some(out)
@@ -716,7 +770,7 @@ impl Duel {
             out.destroy_defender = false;
         }
         for r in [a_ref, d_ref] {
-            if self.no_damage_from_battle(r) && !as_effect[r.player] {
+            if (self.no_damage_from_battle(r) || self.rule_holds(rule::NO_DAMAGE_TO_CONTROLLER, r)) && !as_effect[r.player] {
                 out.damage[r.player] = None;
             }
         }

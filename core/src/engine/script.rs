@@ -93,12 +93,34 @@ struct Env {
     /// Working out what a cost would take (`cost_frees_zone`): a monster
     /// with no room yet still counts as `summonable`.
     costing: bool,
+    /// Planning: a cost's optional pick, not made yet, is left out (Enemy
+    /// Controller with nothing Tributed), and its target comes next.
+    skipping: bool,
+}
+
+/// How many cards the picks after `pos` (up to its `ret`) take at least.
+fn picks_after(code: &[u8], mut pos: usize) -> usize {
+    let (mut last, mut total) = (1, 0);
+    while let Ok(ins) = decode(code, &mut pos) {
+        match ins.op {
+            Op::Ret => break,
+            Op::PushInt => last = ins.args[0].int().max(0) as usize,
+            Op::Target | Op::Select => {
+                use crate::script::op::{SELECT_OPTIONAL, TARGET_BY_OPP, TARGET_OPTIONAL};
+                let flags = ins.args[if ins.op == Op::Target { 1 } else { 0 }].int() as u16;
+                let none = if ins.op == Op::Target { TARGET_OPTIONAL | TARGET_BY_OPP } else { SELECT_OPTIONAL };
+                total += if flags & none != 0 { 0 } else if flags & TARGET_UP_TO != 0 { 1 } else { last };
+            }
+            _ => {}
+        }
+    }
+    total
 }
 
 impl Env {
     /// The effect of the card at `this`, for `me`.
     fn of(me: PlayerId, this: Option<CardRef>, event: Option<CardRef>) -> Env {
-        Env { me, this, event, it: None, outer: None, costing: false }
+        Env { me, this, event, it: None, outer: None, costing: false, skipping: false }
     }
 
     /// The effect of a link on the chain.
@@ -238,7 +260,11 @@ impl Duel {
                 Some(l) => l.atk,
                 None => data.map_or(0, |c| c.atk),
             }),
-            1 => Value::Int(if on_field { self.def(r) } else { data.map_or(0, |c| c.def) }),
+            1 => Value::Int(match self.left_atk.iter().rev().find(|l| l.at == r && self.card_at(r).is_none()) {
+                _ if on_field => self.def(r),
+                Some(l) if r.loc == Location::Monster => l.def,
+                _ => data.map_or(0, |c| c.def),
+            }),
             // A Tribute's, gone (Insect Imitation).
             2 => Value::Int(match self.left_atk.iter().rev().find(|l| l.at == r && self.card_at(r).is_none()) {
                 Some(l) if r.loc == Location::Monster => l.level as i32,
@@ -298,7 +324,10 @@ impl Duel {
                 c.is_monster()
                     && !c.is_token()
                     && !self.placing_banned(env, r)
-                    && (!needs_proper || by_this || self.players[r.player].grave_proper.contains(&c.id) && r.loc == Location::Grave)
+                    && (!needs_proper
+                        || by_this
+                        || self.players[r.player].grave_proper.contains(&c.id) && r.loc == Location::Grave
+                        || r.loc == Location::Banished && self.tracked(r).is_some_and(|t| self.lasting.banished_proper.contains(&t.uid)))
                     && self.summon_conditions_allow(env.me, r)
             }),
             card_test::ATTACK_POSITION => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_attack()),
@@ -1035,6 +1064,8 @@ impl Duel {
                     let gone = left.is_some() || r.loc == Location::Monster && self.field_card(r).is_none();
                     total += match left {
                         Some(l) if prop == 0 && (l.face_up || !face_up_only) => l.atk,
+                        // Its DEF there (Mystik Wok).
+                        Some(l) if prop == 1 && r.loc == Location::Monster => l.def,
                         // The Level it had there (Metamorphosis).
                         Some(l) if prop == 2 => i32::from(l.level),
                         // As printed, whatever it was on the field
@@ -1162,6 +1193,8 @@ impl Duel {
             | Op::PayLp
             | Op::CallCoin
             | Op::RitualSummon
+            | Op::RitualSummonExact
+            | Op::RollDieByOpp
             | Op::SetAtkTurn
             | Op::LoseLp
             | Op::TossCoins
@@ -1350,7 +1383,17 @@ impl Duel {
                             if !sizes.is_empty() && picks.len() > used && !sizes.contains(&count) {
                                 return Plan::Fail;
                             }
-                            let chosen = if bind {
+                            // Left out, with picks to come after it.
+                            let after = if may_skip { picks_after(&s.bytes, st.pc) } else { 0 };
+                            let left_out = after > 0
+                                && if bind {
+                                    picks.len().saturating_sub(used) <= after
+                                } else {
+                                    picks.get(used).map_or(env.skipping, |p| !cands.contains(p))
+                                };
+                            let chosen = if left_out {
+                                Vec::new()
+                            } else if bind {
                                 let end = (used + count).min(picks.len());
                                 let c = picks[used..end].to_vec();
                                 used = end;
@@ -1360,6 +1403,10 @@ impl Duel {
                                 // Lord of D.: cards that can't be targeted
                                 // (a cost's pick doesn't target).
                                 let cands: Vec<CardRef> = if i.op == Op::Target { cands.into_iter().filter(|&c| !self.untargetable(c)).collect() } else { cands };
+                                // Mataza the Zapper: no target for what
+                                // only takes control.
+                                let takes = i.op == Op::Target && e.category & crate::script::op::category::CONTROL != 0 && !e.no_zone_needed;
+                                let cands: Vec<CardRef> = if takes { cands.into_iter().filter(|&c| !self.control_locked(c)).collect() } else { cands };
                                 // Soul Release: no card to banish from a GY
                                 // nothing can be banished from (Kycoo the
                                 // Ghost Destroyer, Necrovalley).
@@ -1423,15 +1470,15 @@ impl Duel {
                         // Mask of Restrict: no Tributes, so no Tribute cost.
                         Op::Tribute if self.no_tributes() => return Plan::Fail,
                         // Neither effect can be chosen.
-                        Op::ChooseEffect if !bind && self.effect_choices(&s.bytes, &i, env).is_empty() => return Plan::Fail,
+                        Op::ChooseEffect if !bind && self.effect_choices(&s.bytes, &i, env, &st).is_empty() => return Plan::Fail,
                         // Costs aren't paid while planning.
                         _ => {
                             let acted = self.plan_skip(&i, &mut st, env);
                             if matches!(i.op, Op::Tribute | Op::Discard | Op::SendToGraveyard | Op::Banish | Op::Destroy) {
-                                // Resolving: the cost was paid, so its
-                                // `$out` holds what it took (Catapult
-                                // Turtle's Tributed monster).
-                                if bind && let Some(Value::Cards(c)) = st.stack.last_mut() {
+                                // Its `$out` holds what it took, or would
+                                // take (Catapult Turtle's Tributed
+                                // monster, Enemy Controller's).
+                                if let Some(Value::Cards(c)) = st.stack.last_mut() {
                                     c.clone_from(&acted);
                                 }
                                 gone.extend(acted);
@@ -1704,7 +1751,7 @@ impl Duel {
                 Vec::new()
             }
             // Planning: a 1, which nothing is decided by.
-            Op::RollDie | Op::RollDieAgain => {
+            Op::RollDie | Op::RollDieAgain | Op::RollDieByOpp => {
                 st.rolled = 1;
                 st.stack.push(Value::Int(1));
                 Vec::new()
@@ -1714,7 +1761,7 @@ impl Duel {
                 st.stack.push(Value::Int(1));
                 Vec::new()
             }
-            Op::RitualSummon => {
+            Op::RitualSummon | Op::RitualSummonExact => {
                 take(st);
                 st.stack.push(Value::Cards(Vec::new()));
                 Vec::new()
@@ -1798,8 +1845,23 @@ impl Duel {
 
     /// The effects of a `choose_effect` that can be chosen now: each one
     /// whose condition holds.
-    fn effect_choices(&self, code: &[u8], i: &Instr, env: &Env) -> Vec<u16> {
-        (0..2).filter(|&k| self.vm_pred(code, i.args[k as usize + 1].int() as usize, env).unwrap_or(false)).collect()
+    fn effect_choices(&self, code: &[u8], i: &Instr, env: &Env, st: &VmState) -> Vec<u16> {
+        let holds = |at: usize| self.vm_eval_in(code, at, env, st).is_ok_and(|v| v.is_some_and(|v| v.truthy()));
+        (0..2).filter(|&k| holds(i.args[k as usize + 1].int() as usize)).collect()
+    }
+
+    /// The equips of the card at `at` could be the one of the monster at
+    /// `to`: a correct target for its own effect.
+    pub(super) fn equip_fits(&self, at: CardRef, to: CardRef) -> bool {
+        let Some(id) = self.card_at(at) else { return false };
+        let Some(card) = self.card(id).filter(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip)) else { return false };
+        let env = Env::of(at.player, Some(at), None);
+        card.effects.iter().any(|e| {
+            let ch = self.script_choices(e, id);
+            ch.len() == 1
+                && ch[0].name.starts_with("target")
+                && self.script_of(e, id).is_some_and(|(s, i)| matches!(self.script_plan(&s, &s.effects[i], &env, at, &[to], false), Plan::Done(_)))
+        })
     }
 
     /// Where a link's targets are now, in its order (rule
@@ -2010,7 +2072,7 @@ impl Duel {
         }
         // A Ritual Spell: the Ritual Monster in the hand, and the Levels to
         // Tribute for it.
-        if let Some(code) = e.ritual
+        if let Some(code) = e.ritual.filter(|&c| c != 0)
             && !self.ritual_possible(me, code)
         {
             return Vec::new();
@@ -2050,9 +2112,20 @@ impl Duel {
                 Plan::Done(_) => out.push(prefix),
                 Plan::Fail => {}
                 Plan::Choice(cands, min, max, sizes) => {
-                    // An optional last target left out: done.
+                    // An optional last target left out: done. A cost's pick
+                    // left out: on to the targets.
                     if min == 0 {
-                        out.push(prefix.clone());
+                        match self.script_plan(&s, e, &Env { skipping: true, ..env }, source, &prefix, false) {
+                            Plan::Choice(cands, min, _, _) if min > 0 => {
+                                for comb in combinations(&cands, min).into_iter().rev() {
+                                    let mut next = prefix.clone();
+                                    next.extend(comb);
+                                    todo.push(next);
+                                }
+                            }
+                            Plan::Fail => {}
+                            _ => out.push(prefix.clone()),
+                        }
                     }
                     for k in (min.max(1)..=max.min(cands.len())).rev().filter(|k| sizes.is_empty() || sizes.contains(k)) {
                         for comb in combinations(&cands, k).into_iter().rev() {
@@ -2080,8 +2153,7 @@ impl Duel {
         }
         // Metalsilver Armor: not one monster but its own.
         if !out.iter().all(Vec::is_empty) {
-            let costs = self.script_cost_picks(eff, id);
-            out.retain(|t| !matches!(t.get(costs.min(t.len())..), Some([r]) if self.cannot_target_one(me, *r)));
+            out.retain(|t| !matches!(t.get(self.script_cost_picks(eff, id, t.len())..), Some([r]) if self.cannot_target_one(me, *r)));
         }
         out
     }
@@ -2120,7 +2192,7 @@ impl Duel {
                         name: format!("cost{}", out.len() + 1),
                         min: if none_too { 0 } else if up_to { 1 } else { last as usize },
                         max: (up_to || none_too).then_some(last as usize),
-                        prompt: select_prompt(&s.bytes, ins.at, last as usize, up_to),
+                        prompt: if ask.is_empty() { select_prompt(&s.bytes, ins.at, last as usize, up_to) } else { std::mem::take(&mut ask) },
                         select: ins.args[0].int() as u16 & crate::script::op::TARGET_SELECT != 0,
                     });
                 }
@@ -2158,13 +2230,15 @@ impl Duel {
 
     /// How many of an activation's picks are its cost's (they come before
     /// its targets): not shown as targets.
-    pub(super) fn script_cost_picks(&self, eff: &EffectDecl, id: CardId) -> usize {
-        let costs: Vec<Choice> = self.script_choices(eff, id).into_iter().filter(|c| c.name.starts_with("cost")).collect();
-        // A count from a set (Skull Lair): every pick is the cost's.
+    /// `picks`: how many there are.
+    pub(super) fn script_cost_picks(&self, eff: &EffectDecl, id: CardId, picks: usize) -> usize {
+        let (costs, targets): (Vec<Choice>, Vec<Choice>) = self.script_choices(eff, id).into_iter().partition(|c| c.name.starts_with("cost"));
+        // A count from a set (Skull Lair): every pick is the cost's. One
+        // that may be left out: every pick but the targets.
         if costs.iter().any(|c| c.max == Some(usize::MAX) || c.min == 0) {
-            return usize::MAX;
+            return picks.saturating_sub(targets.iter().map(|c| c.min).sum());
         }
-        costs.iter().map(|c| c.min).sum()
+        costs.iter().map(|c| c.min).sum::<usize>().min(picks)
     }
 
     /// The LP amounts the cost of the link at `li` lets its player choose
@@ -2221,9 +2295,34 @@ impl Duel {
         let start = s.effects[i].activation?;
         let env = Env::of_link(link);
         let mut st = VmState { pc: start as usize, ..Default::default() };
+        let mut used = 0;
         loop {
             match self.vm_step(&s.bytes, &mut st, &env).ok()? {
                 Step::Next => {}
+                // A cost paid first (Mystik Wok's Tribute), the cards
+                // picked for it known.
+                Step::Action(ins) if ins.op == Op::Select => {
+                    let mut pos = ins.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
+                    if ins.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0 {
+                        st.stack.pop();
+                    }
+                    let Some(Value::Int(n)) = st.stack.pop() else { return None };
+                    st.stack.pop();
+                    let end = (used + n.max(0) as usize).min(link.targets.len());
+                    st.stack.push(Value::Cards(link.targets[used..end].iter().map(|t| t.0).collect()));
+                    used = end;
+                }
+                Step::Action(ins) if matches!(ins.op, Op::Tribute | Op::Discard | Op::SendToGraveyard | Op::Banish) => {
+                    let mut pos = ins.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
+                    let acted = self.plan_skip(&ins, &mut st, &env);
+                    if let Some(Value::Cards(c)) = st.stack.last_mut() {
+                        *c = acted;
+                    }
+                }
                 Step::Action(ins) if ins.op == Op::Declare => {
                     let (kind, all): (DeclareKind, &[&str]) = match ins.args[0].int() as u16 {
                         declare::RACE => (DeclareKind::Race, &crate::effects::RACES),
@@ -2243,7 +2342,7 @@ impl Duel {
                 Step::Action(ins) if ins.op == Op::ChooseEffect => {
                     let crate::script::load::Arg::Str(q) = &ins.args[0] else { return None };
                     let labels: Vec<&str> = q.split('|').collect();
-                    let open = self.effect_choices(&s.bytes, &ins, &env);
+                    let open = self.effect_choices(&s.bytes, &ins, &env, &st);
                     let names = open.iter().map(|&k| labels.get(k as usize).copied().unwrap_or_default().to_string()).collect();
                     return (!open.is_empty()).then_some((DeclareKind::Option, names, open));
                 }
@@ -2261,6 +2360,7 @@ impl Duel {
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = VmState { pc: start as usize, ..Default::default() };
         let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
+        ctx.paying = true;
         // Array of Revealing Light: what was declared as it was activated.
         ctx.declared = self.cost_declared.take().into_iter().collect();
         let mut used = 0;
@@ -2285,10 +2385,13 @@ impl Duel {
                     let mut pos = i.at;
                     let _ = decode(&s.bytes, &mut pos);
                     st.pc = pos;
-                    if i.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0 {
+                    let optional = i.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0;
+                    if optional {
                         st.stack.pop();
                     }
                     let count = match st.stack.pop() {
+                        // Enemy Controller: nothing Tributed.
+                        Some(Value::Int(_)) if optional && { let after = picks_after(&s.bytes, st.pc); after > 0 && picks.len() - used <= after } => 0,
                         Some(Value::Int(n)) => n.max(0) as usize,
                         // Skull Lair: one of a set of counts, the rest of
                         // the picks (planning checked it is one).
@@ -2315,6 +2418,7 @@ impl Duel {
     /// stopped for the player's answer.
     pub(super) fn script_resolve(&mut self, link: &Link, eff: &EffectDecl, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, i)) = self.script_of(eff, link.card) else { return true };
+        self.lasting.resolving = link.is.map(|t| t.uid);
         // Necrovalley: an effect that would move a card in a GY is negated.
         if link.trigger != Trigger::Procedure && self.grave_lock_negates(link, eff) {
             ev.push(Event::Negated { player: link.player, card: link.card, by: None });
@@ -2410,11 +2514,12 @@ impl Duel {
     /// any one, they would be short).
     /// `p` must Tribute one of Soul Exchange's monsters when they can.
     pub(super) fn ritual_fine(&self, p: PlayerId, set: &[CardRef], level: i32) -> bool {
-        self.ritual_fine_for(p, set, level, self.lasting.ritual)
+        self.ritual_fine_for(p, set, level, self.lasting.ritual, self.lasting.ritual_exact)
     }
 
     /// [`Self::ritual_fine`] for the Ritual Monster `ritual`.
-    fn ritual_fine_for(&self, p: PlayerId, set: &[CardRef], level: i32, ritual: Option<CardId>) -> bool {
+    /// `exact`: their Levels make exactly `level` (Earth Chant).
+    fn ritual_fine_for(&self, p: PlayerId, set: &[CardRef], level: i32, ritual: Option<CardId>, exact: bool) -> bool {
         let lv = |r: &CardRef| self.level_of(*r) as i32;
         let total: i32 = set.iter().map(lv).sum();
         let extras = self.ritual_extras(p);
@@ -2422,18 +2527,18 @@ impl Duel {
         if ritual.is_some_and(|id| self.cannot_place(p, id, true, set)) {
             return false;
         }
-        !set.is_empty() && total >= level && set.iter().all(|r| total - lv(r) < level) && (extras.is_empty() || set.iter().any(|r| extras.contains(r)))
+        !set.is_empty() && total >= level && (!exact || total == level) && set.iter().all(|r| total - lv(r) < level) && (extras.is_empty() || set.iter().any(|r| extras.contains(r)))
     }
 
     /// Whether `picked` (among `cands`) can grow into a Ritual Summon's
     /// Tributes for Level `level` (see [`Duel::ritual_fine`]).
     pub(super) fn ritual_completes(&self, p: PlayerId, cands: &[CardRef], picked: &[CardRef], level: i32) -> bool {
-        self.ritual_completes_for(p, cands, picked, level, self.lasting.ritual)
+        self.ritual_completes_for(p, cands, picked, level, self.lasting.ritual, self.lasting.ritual_exact)
     }
 
     /// [`Self::ritual_completes`] for the Ritual Monster `ritual`.
-    fn ritual_completes_for(&self, p: PlayerId, cands: &[CardRef], picked: &[CardRef], level: i32, ritual: Option<CardId>) -> bool {
-        let fine = |set: &[CardRef]| self.ritual_fine_for(p, set, level, ritual);
+    pub(super) fn ritual_completes_for(&self, p: PlayerId, cands: &[CardRef], picked: &[CardRef], level: i32, ritual: Option<CardId>, exact: bool) -> bool {
+        let fine = |set: &[CardRef]| self.ritual_fine_for(p, set, level, ritual, exact);
         let rest: Vec<CardRef> = cands.iter().copied().filter(|r| !picked.contains(r)).collect();
         // Few enough monsters to try every way.
         let n = rest.len().min(16);
@@ -2468,7 +2573,7 @@ impl Duel {
         let Some(level) = self.card(code).map(|c| c.level as i32) else { return false };
         (0..self.players[p].hand.len()).map(|k| CardRef::hand(p, k)).filter(|&r| self.card_at(r) == Some(code)).any(|r| {
             let cands = self.ritual_tributes(p, r);
-            self.ritual_completes_for(p, &cands, &[], level, Some(code))
+            self.ritual_completes_for(p, &cands, &[], level, Some(code), false)
         })
     }
 
@@ -2584,6 +2689,10 @@ impl Duel {
         if self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some()) {
             return None;
         }
+        // Archlord Zerato: only by its own procedure.
+        if !procedure && self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::OWN_PROCEDURE_ONLY).is_some()) {
+            return None;
+        }
         // Dark Ruler Ha Des: not from the GY; Tyrant Dragon: only with its
         // Tribute paid.
         if r.loc == Location::Grave
@@ -2631,6 +2740,7 @@ impl Duel {
             m.trap_monster = trap_monster;
             m.union_used = union_used;
             m.special = true;
+            m.revived = r.loc == Location::Grave;
             m.summoned_by = Some(by);
             m.proper = proper || fusion || procedure;
             // Another player's card (Parasite Paracide drawn by the
@@ -2994,28 +3104,38 @@ impl Duel {
             // A Ritual Summon (Black Luster Ritual): the Ritual Monster from
             // the hand, then its Tributes picked one at a time from the hand
             // and field till their Levels are enough (none more than needed).
-            Op::RitualSummon => {
-                let code = int(pop()) as CardId;
+            // Earth Chant: the one it was given, for exactly its Level.
+            Op::RitualSummon | Op::RitualSummonExact => {
+                let exact = i.op == Op::RitualSummonExact;
+                let what = pop();
+                let given = match &what {
+                    Some(Value::Cards(c)) => c.first().copied().filter(|r| r.loc == Location::Hand && r.player == me),
+                    _ => None,
+                };
+                let code = if exact { given.and_then(|r| self.card_at(r)).unwrap_or_default() } else { int(what.clone()) as CardId };
                 let Some(level) = self.card(code).map(|c| c.level as i32) else {
                     st.stack.push(Value::Cards(Vec::new()));
                     return true;
                 };
+                self.lasting.ritual = Some(code);
+                self.lasting.ritual_exact = exact;
                 let Some(monster) = (0..self.players[me].hand.len())
                     .map(|k| CardRef::hand(me, k))
+                    .filter(|r| !exact || given == Some(*r))
                     .find(|&r| self.card_at(r) == Some(code) && !self.ritual_tributes(me, r).is_empty() && self.ritual_completes(me, &self.ritual_tributes(me, r), &[], level))
                 else {
                     st.stack.push(Value::Cards(Vec::new()));
                     return true;
                 };
                 let cands = self.ritual_tributes(me, monster);
-                self.lasting.ritual = Some(code);
                 // The player picks the Tributes, all of them, then Done.
                 if !ctx.pick_done {
                     ctx.positions.clear();
                     let name = self.card(code).map(|c| c.name.clone()).unwrap_or_default();
                     let most = cands.len();
-                    self.picking = Some(Picking { ritual: Some(level), ..Picking::new(me, ctx.card, format!("Choose monsters to Tribute for \"{name}\" (Levels {level} or more)"), cands, 1, most) });
-                    st.stack.push(Value::Int(code as i32));
+                    let total = if exact { format!("Levels exactly {level}") } else { format!("Levels {level} or more") };
+                    self.picking = Some(Picking { ritual: Some(level), ..Picking::new(me, ctx.card, format!("Choose monsters to Tribute for \"{name}\" ({total})"), cands, 1, most) });
+                    st.stack.extend(what);
                     st.pc = i.at;
                     return false;
                 }
@@ -3030,7 +3150,7 @@ impl Duel {
                 // (`Action::ChoosePosition` resumes here, the picks kept).
                 if ctx.positions.is_empty() {
                     self.choosing_position = Some((me, ctx.card, code));
-                    st.stack.push(Value::Int(code as i32));
+                    st.stack.extend(what);
                     st.pc = i.at;
                     return false;
                 }
@@ -3134,7 +3254,10 @@ impl Duel {
                 let mut returned = Vec::new();
                 for (r, moved, _, owner) in self.take_all(&cards(pop()).into_iter().filter(|r| is_field(r.loc)).collect::<Vec<_>>(), ev) {
                     let card = moved.id;
-                    self.put_in_hand(owner, moved, ev);
+                    // Dark Magician of Chaos: banished instead.
+                    if !self.put_in_hand(owner, moved, ev) {
+                        continue;
+                    }
                     ev.push(Event::ReturnedToHand { player: r.player, card });
                     if r.loc == Location::Monster && let Some(k) = self.players[owner].hand.len().checked_sub(1) {
                         returned.push(CardRef::hand(owner, k));
@@ -3254,6 +3377,9 @@ impl Duel {
                 let mut decks = Vec::new();
                 for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
                     let card = moved.id;
+                    if self.banished_leaving(owner, moved) {
+                        continue;
+                    }
                     self.not_to_grave(card);
                     if self.card(card).is_some_and(|c| c.is_token() || c.is_extra_deck()) {
                         continue;
@@ -3541,7 +3667,11 @@ impl Duel {
                 }
                 // Snatch Steal: its monster is the player's while it is on it.
                 if flags & EQUIP_CONTROL != 0 && target.player != this.player {
-                    self.move_control(target, this.player, None, ev);
+                    // Not while its effects are negated (on Gora Turtle of
+                    // Illusion); see `check_lasting`.
+                    if !self.negated_at(this) {
+                        self.move_control(target, this.player, None, ev);
+                    }
                 }
             }
             Op::GainLp | Op::Damage => {
@@ -3847,9 +3977,9 @@ impl Duel {
                 st.stack.push(Value::Int(results.iter().filter(|&&h| h).count() as i32));
             }
             // A six-sided die (Skull Dice): `rolled()` reads it after.
-            Op::RollDie => {
+            Op::RollDie | Op::RollDieByOpp => {
                 let result = rand::Rng::gen_range(&mut self.rng, 1..=6u8);
-                ev.push(Event::DiceRolled { player: me, result });
+                ev.push(Event::DiceRolled { player: if i.op == Op::RollDie { me } else { opponent(me) }, result });
                 st.rolled = result as i32;
                 st.stack.push(Value::Int(st.rolled));
             }
@@ -4483,6 +4613,9 @@ impl Duel {
                 let mut owners = Vec::new();
                 for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
                     let card = moved.id;
+                    if self.banished_leaving(owner, moved) {
+                        continue;
+                    }
                     self.not_to_grave(card);
                     if self.card(card).is_some_and(|c| c.is_token()) {
                         continue;
@@ -4584,6 +4717,9 @@ impl Duel {
                         if let Some(k) = self.summon_locks.iter().rposition(|&e| e == (p, turn, id)) {
                             self.summon_locks.remove(k);
                         }
+                        if let Some(k) = self.lasting.rules.iter().rposition(|t| t.oath && t.player == p && t.card == id && t.turn == turn) {
+                            self.lasting.rules.remove(k);
+                        }
                     }
                 }
                 st.stack.push(Value::Cards(done));
@@ -4601,6 +4737,8 @@ impl Duel {
                     self.todo.retain(|t| !pending(t) && !matches!(t, Todo::Window { cause: WindowCause::WouldSummon(x), .. } if *x == r));
                     self.spawned.retain(|t| !pending(t) && !matches!(t, Todo::Window { cause: WindowCause::WouldSummon(x), .. } if *x == r));
                     ev.push(Event::Negated { player: r.player, card: id, by: Some(ctx.card) });
+                    let is = self.tracked(r);
+                    self.lasting.unsummoned.extend(is);
                     self.release_summon_triggers();
                     done.push(r);
                 }
@@ -4669,7 +4807,7 @@ impl Duel {
             Op::Act => return self.vm_call(i.args[0].int() as usize, i.at, st, ctx, ev),
             // For the rest of the turn (Charm of Shabti).
             Op::TurnRule => {
-                let rule = lasting::TurnRule { kind: i.args[0].int() as u16, player: me, card: ctx.card, pred: i.args[1].int() as u16, turn: self.turn };
+                let rule = lasting::TurnRule { kind: i.args[0].int() as u16, player: me, card: ctx.card, pred: i.args[1].int() as u16, turn: self.turn, oath: ctx.paying };
                 self.lasting.rules.retain(|t| t.turn == rule.turn);
                 self.lasting.rules.push(rule);
             }
@@ -4855,6 +4993,9 @@ impl Duel {
             // Pharaoh's Treasure: into its controller's Deck.
             Op::ToDeckFaceUp => {
                 for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
+                    if self.banished_leaving(owner, moved) {
+                        continue;
+                    }
                     self.not_to_grave(moved.id);
                     if owner != r.player {
                         self.foreign.push((moved.uid, owner));

@@ -693,3 +693,38 @@ fn metalzoa_is_special_summoned_from_the_zoa_s_menu() {
     assert!(b.duel.players[HUMAN].monsters.iter().flatten().any(|m| m.card == METALZOA));
     assert!(!b.duel.players[HUMAN].deck.contains(&METALZOA));
 }
+
+/// Enemy Controller asks for its Tribute before its target: Yes picks the
+/// Tribute, then the monster to take; No goes on to the monster to turn.
+#[test]
+fn a_leading_optional_cost_is_asked_before_the_target() {
+    const ENEMY_CONTROLLER: CardId = 98045062;
+    const CELTIC: CardId = 91152256;
+    for yes in [true, false] {
+        let mut b = scripted_battle(9);
+        to_main1(&mut b);
+        bare(&mut b, &[ENEMY_CONTROLLER]);
+        for z in [1, 2] {
+            put(&mut b, HUMAN, z, CELTIC);
+            put(&mut b, AI_SEAT, z, CELTIC);
+        }
+        b.click(Some(CardRef::hand(HUMAN, 0)));
+        let i = b.menu.as_ref().unwrap().items.iter().position(|m| m.label == "Activate").expect("Activate");
+        b.choose_menu(i);
+        assert!(b.optional_ask().is_some());
+        b.answer_optional(yes);
+        assert!(b.optional_ask().is_none());
+        if yes {
+            assert_eq!(b.selectable(), vec![CardRef::monster(HUMAN, 1), CardRef::monster(HUMAN, 2)]);
+            b.click(Some(CardRef::monster(HUMAN, 1)));
+        }
+        let theirs = CardRef::monster(AI_SEAT, 2);
+        // The Tribute picked can still be clicked, to put it back.
+        let targets: Vec<CardRef> = b.selectable().into_iter().filter(|r| r.player == AI_SEAT).collect();
+        assert_eq!(targets, vec![CardRef::monster(AI_SEAT, 1), theirs]);
+        b.click(Some(theirs));
+        assert!(b.selection.is_none());
+        assert_eq!(b.duel.players[AI_SEAT].monsters[2].is_none(), yes, "taken");
+        assert_eq!(b.duel.players[HUMAN].monsters.iter().flatten().count(), 2);
+    }
+}

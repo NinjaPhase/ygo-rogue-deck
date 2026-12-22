@@ -32,6 +32,9 @@ pub(super) struct Ctx {
     /// A summon procedure (Larvae Moth) is resolving: its summon can be
     /// negated, as an effect's can't.
     pub(super) procedure: bool,
+    /// A cost is being paid: a `this_turn(...)` in it is an oath, gone if
+    /// the activation is negated (Burst Stream of Destruction).
+    pub(super) paying: bool,
     /// The GY monsters a `special_summon` already Tributed for (Tyrant
     /// Dragon), while it waits on more answers.
     pub(super) grave_paid: Vec<CardRef>,
@@ -67,6 +70,7 @@ impl Ctx {
             answers: Vec::new(),
             pick_done: false,
             procedure: false,
+            paying: false,
             grave_paid: Vec::new(),
             tossed: None,
         }

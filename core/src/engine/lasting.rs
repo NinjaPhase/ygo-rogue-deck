@@ -26,6 +26,8 @@ pub(super) struct TurnRule {
     /// Its filter in the card's script.
     pub(super) pred: u16,
     pub(super) turn: u32,
+    /// Part of a cost: gone if that activation is negated.
+    pub(super) oath: bool,
 }
 
 /// The state behind this file's rules, each entry with the turn it is for.
@@ -90,6 +92,56 @@ pub(super) struct Lasting {
     pub(super) choosing_type: Option<PlayerId>,
     /// The Ritual Monster whose Tributes are being picked.
     pub(super) ritual: Option<CardId>,
+    /// ... and their Levels must make exactly its Level (Earth Chant).
+    pub(super) ritual_exact: bool,
+    /// Cards leaving the field that are banished wherever they go (Dark
+    /// Magician of Chaos).
+    pub(super) banish_leaving: Vec<Uid>,
+    /// Monsters whose Summon was negated: they never were on the field.
+    pub(super) unsummoned: Vec<Tracked>,
+    /// Cards properly summoned once, taken from where they were now, and
+    /// those of them that are banished (Dimension Fusion).
+    pub(super) taken_proper: Vec<Uid>,
+    pub(super) banished_proper: Vec<Uid>,
+    /// The monsters destroyed on the field this turn, as they were.
+    pub(super) fell: Vec<Fell>,
+    /// The battle whose damage was last calculated.
+    pub(super) fought: Option<Fought>,
+    /// Who can't activate Spell Cards, and the last turn of it (Sonic
+    /// Jammer).
+    pub(super) no_spells: Vec<(PlayerId, u32)>,
+    /// The End Phase effects that had their chance this turn.
+    pub(super) end_seen: Vec<(Tracked, usize)>,
+    /// The attack is a direct one only by a `can_attack_directly(...)`.
+    pub(super) direct_by_rule: bool,
+    /// The card of the link last resolved, wherever it is now.
+    pub(super) resolving: Option<Uid>,
+}
+
+/// A monster destroyed on the field, as it was there (Balloon Lizard, Atomic
+/// Firefly, Backfire).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Fell {
+    pub(super) uid: Uid,
+    pub(super) turn: u32,
+    /// Destroyed with the others of this batch.
+    pub(super) batch: u32,
+    pub(super) controller: PlayerId,
+    pub(super) face_up: bool,
+    pub(super) counters: u32,
+    /// Whose card destroyed it: the effect's, or the monster it battled.
+    pub(super) by: Option<PlayerId>,
+    /// The attack that destroyed it found it face-down.
+    pub(super) flipped: bool,
+}
+
+/// A battle between two monsters, as its damage was calculated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Fought {
+    pub(super) defender: Uid,
+    pub(super) in_defense: bool,
+    pub(super) atk: i32,
+    pub(super) def: i32,
 }
 
 impl Duel {
@@ -226,6 +278,109 @@ impl Duel {
         }
     }
 
+    /// Curses of Darkness: the player of a Spell Card, resolved now, takes
+    /// their damage, with no chain, from each that was face-up as it was
+    /// activated and still is (not if its activation was negated).
+    pub(super) fn spell_curses(&mut self, link: &Link, ev: &mut Vec<Event>) {
+        if link.curses.is_empty() || self.lasting.unactivated.contains(&self.chain.len()) {
+            return;
+        }
+        for (_, at, c) in self.continuous() {
+            if let Continuous::SpellActivationDamage { n } = c
+                && self.tracked(at).is_some_and(|t| link.curses.contains(&t))
+            {
+                self.lasting.damage_by = self.card_at(at);
+                self.take_damage(link.player, n, false, ev);
+                self.lasting.damage_by = None;
+            }
+        }
+    }
+
+    /// The face-up cards that will damage the player of a Spell Card
+    /// activated now.
+    pub(super) fn curses(&self) -> Vec<Tracked> {
+        self.continuous().into_iter().filter(|(_, _, c)| matches!(c, Continuous::SpellActivationDamage { .. })).filter_map(|(_, at, _)| self.tracked(at)).collect()
+    }
+
+    /// The monster at `r` battled a monster that holds it (The Unhappy
+    /// Girl, still in face-up Attack Position): it can't attack or change
+    /// its position.
+    pub(super) fn pinned(&self, r: CardRef) -> bool {
+        let Some(t) = self.tracked(r).filter(|_| r.loc == Location::Monster) else { return false };
+        (0..2)
+            .flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)))
+            .any(|g| self.field_card(g).is_some_and(|f| f.position == Position::FaceUpAttack && f.pinned.contains(&t)) && !self.negated_at(g))
+    }
+
+    /// Control of the monster at `r` can't switch now (Mataza the Zapper).
+    pub(super) fn control_locked(&self, r: CardRef) -> bool {
+        self.own_rule(r, rule::CONTROL_LOCKED)
+    }
+
+    /// What `check_state` keeps true for the cards of this file.
+    pub(super) fn check_lasting(&mut self, ev: &mut Vec<Event>) {
+        for p in 0..2 {
+            for m in self.players[p].monsters.iter_mut().flatten() {
+                if m.position != Position::FaceUpAttack && !m.pinned.is_empty() {
+                    m.pinned.clear();
+                }
+            }
+        }
+        // Snatch Steal on a Gora Turtle of Illusion that no longer negates
+        // it: it takes control now.
+        for p in 0..2 {
+            for z in 0..SPELL_TRAP_ZONES {
+                let at = CardRef::spell_trap(p, z);
+                if !self.field_card(at).is_some_and(|f| f.position.is_face_up() && f.tie.control) {
+                    continue;
+                }
+                let Some(m) = self.equipped_monster(at).filter(|m| m.loc == Location::Monster && m.player != p) else { continue };
+                if self.guards_from_targeting(m) && !self.negated_at(at) {
+                    self.move_control(m, p, None, ev);
+                }
+            }
+        }
+    }
+
+    /// The monster at `r` has a `negate_opponents_targeting(...)`, negated
+    /// or not (Gora Turtle of Illusion).
+    pub(super) fn guards_from_targeting(&self, r: CardRef) -> bool {
+        self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.continuous().any(|c| matches!(c, Continuous::Rule { kind: rule::NEGATE_OPPONENTS_TARGETING, .. })))
+    }
+
+    /// `p` can't activate a Spell or Trap at `r` for the opponent's
+    /// `opponent_cannot_activate(<filter>)` (Invader of Darkness), or a
+    /// Spell Card at all (Sonic Jammer).
+    pub(super) fn activation_banned_for(&self, p: PlayerId, r: CardRef, spell: bool) -> bool {
+        spell && self.lasting.no_spells.iter().any(|&(q, until)| q == p && self.turn <= until)
+            || self.live_rules(rule::OPPONENT_NO_ACTIVATION).into_iter().any(|(at, pred)| at.player != p && self.script_pred_on(at, pred, r))
+    }
+
+    /// The effects a monster in a Monster Zone offers its player as they
+    /// act freely, when it has more than one to start by hand: those with a
+    /// way to use them (Orca Mega-Fortress of Darkness). `None`: it has not.
+    pub(super) fn ignition_choice(&self, source: CardRef, id: CardId) -> Option<Vec<usize>> {
+        let ignition = |e: &EffectDecl| e.trigger == Trigger::Ignition && !e.from_union;
+        if source.loc != Location::Monster || self.window.is_some() || !self.chain.is_empty() || self.card(id)?.effects.iter().filter(|e| ignition(e)).count() < 2 {
+            return None;
+        }
+        let usable = self.union_effects(source, id);
+        let effects = &self.card(id)?.effects;
+        Some(usable.into_iter().filter(|&i| ignition(&effects[i]) && !self.target_options(&effects[i], source.player, source, None).is_empty()).collect())
+    }
+
+    /// The End Phase effects of cards that came where they work during this
+    /// End Phase (Manticore of Darkness discarded for the hand size limit,
+    /// a monster Summoned in it): they start now. Whether any did.
+    pub(super) fn late_end_effects(&mut self) -> bool {
+        if self.phase != Phase::End {
+            return false;
+        }
+        let before = self.spawned.len();
+        self.phase_triggers(self.turn_player, Trigger::EndPhase);
+        self.spawned.len() > before
+    }
+
     /// A monster went to `owner`'s GY: the face-up cards that answer it
     /// (Coffin Seller), once for those sent together.
     pub(super) fn monster_to_grave(&mut self, owner: PlayerId, at: CardRef) {
@@ -261,7 +416,7 @@ impl Duel {
     /// (Spirit Reaper).
     pub(super) fn note_face_up_targets(&mut self) {
         let Some(l) = self.chain.last() else { return };
-        let costs = self.link_effect(l).map_or(0, |e| self.script_cost_picks(e, l.card)).min(l.targets.len());
+        let costs = self.link_effect(l).map_or(0, |e| self.script_cost_picks(e, l.card, l.targets.len()));
         let up: Vec<Tracked> = l.targets[costs..]
             .iter()
             .filter(|(r, _, _)| r.loc == Location::Monster && self.field_card(*r).is_some_and(|f| f.position.is_face_up()))

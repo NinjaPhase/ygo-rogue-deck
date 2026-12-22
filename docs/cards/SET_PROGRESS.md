@@ -8,7 +8,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2002-07-18** | Advent of Union (O302) | none | 0 | Champion of Black Magic, 2002-09-19 (5/54 playable) |
+| **OCG** | **2003-11-20** | The Sanctuary in the Sky (O308) | 2002-08-06, Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 2 promotional card | 220 | - |
 | **TCG** | **2003-07-18** | Pharaonic Guardian (PGD) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | Magician's Force (MFC), 2003-10-10 (59/108 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
@@ -19,28 +19,41 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ## OCG
 
-### Missing up to 2002-07-18
+### Missing up to 2003-11-20
 
-Nothing.
+Each card is listed once, under the first set it was printed in.
 
-Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
+| Released | Set | Playable | Cards needing a script |
+|---|---|---|---|
+| 2002-08-06 | Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 2 promotional card | 0/1 | Puppet Master |
+| 2002-09-19 | Champion of Black Magic | 5/54 | Amazoness Paladin, Amazoness Fighter, Amazoness Swords Woman, Amazoness Blowpiper, Amazoness Tiger, Skilled White Magician, Skilled Dark Magician, Apprentice Magician, Old Vindictive Magician, Chaos Command Magician, Magical Marionette, Pixie Knight, Breaker the Magical Warrior, Magical Plant Mandragola, Magical Scientist, Royal Magical Library, Armor Exe, Tribe-Infecting Virus, Des Koala, Dark Scorpion - Cliff the Trap Remover, Magical Merchant, Koitsu, Cat's Ear Tribe, Ultimate Obedient Fiend, Dark Cat with White Tail, Amazoness Spellcaster, Continuous Destruction Punch, Big Bang Shot, Gather Your Mind, Mass Driver, Senri Eye, Emblem of Dragon Destroyer, Jar Robber, My Body as a Shield, Spellbook Organization, Mega Ton Magical Cannon, Pitch-Black Power Stone, Amazoness Archers, Dramatic Rescue, Exhausting Spell, Hidden Spellbook, Miracle Restoring, Remove Brainwashing, Disarmament, Anti-Spell, The Spell Absorbing Life, Dark Paladin, Double Spell, Diffusion Wave-Motion |
+| 2002-10-04 | The Valuable Book 5 promotional cards | 1/3 | Fiend's Sanctuary, Metal Reflect Slime |
+| 2002-11-01 | Yu-Gi-Oh! Character Guidebook: The Gospel of Truth promotional cards | 0/2 | Yu-Jo Friendship, Unity |
+| 2002-11-21 | Power of the Guardian | 4/54 | Arsenal Summoner, Guardian Elma, Guardian Ceal, Guardian Grarl, Guardian Baou, Guardian Kay'est, Guardian Tryce, Cyber Raider, Reflect Bounder, Little-Winguard, Des Feral Imp, Different Dimension Dragon, Shinato, King of a Higher Plane, Dark Flare Knight, Mirage Knight, Berserk Dragon, Exodia Necross, Gyaku-Gire Panda, Blindly Loyal Goblin, Despair from the Dark, Maju Garzett, Fear from the Dark, Dark Scorpion - Chick the Yellow, D.D. Warrior Lady, Thousand Needles, Shinato's Ark, A Deal with Dark Ruler, Contract with Exodia, Butterfly Dagger - Elma, Shooting Star Bow - Ceal, Gravity Axe - Grarl, Wicked-Breaking Flamberge - Baou, Rod of Silence - Kay'est, Twin Swords of Flashing Light - Tryce, Precious Cards from Beyond, Rod of the Mind's Eye, Fairy of the Spring, Token Thanksgiving, Morale Boost, Non-Spellcasting Area, Different Dimension Gate, Final Attack Orders, Staunch Defender, Ojama Trio, Arsenal Robber, Skill Drain, Really Eternal Rest, Kaiser Glider, Interdimensional Matter Transporter, Cost Down |
+| 2002-12-04 | Yu-Gi-Oh! Volume 31 promotional card | 0/1 | Judgment of the Pharaoh |
+| 2002-12-12 | Duelist Legacy Volume.3 | 135/136 | Marie the Fallen One |
+| 2003-02-20 | Threat of the Dark Demon World | 5/53 | Pandemonium Watchbear, Sasuke Samurai #2, Dark Scorpion - Gorg the Strong, Dark Scorpion - Meanae the Thorn, Outstanding Dog Marron, Great Maju Garzett, Iron Blacksmith Kotetsu, Goblin of Greed, Mefist the Infernal General, Vilepawn Archfiend, Shadowknight Archfiend, Darkbishop Archfiend, Desrook Archfiend, Infernalqueen Archfiend, Terrorking Archfiend, Skull Archfiend of Lightning, Metallizing Parasite - Lunatite, Tsukuyomi, Mudora, Keldo, Kelbek, Zolga, Agido, Legendary Flame Lord, Dark Master - Zorc, Spell Reproduction, Dragged Down into the Grave, Incandescent Ordeal, Contract with the Abyss, Contract with the Dark Master, Falling Down, Checkmate, Cestus of Dagla, Final Countdown, Archfiend's Oath, Mustering of the Dark Scorpions, Pandemonium, Altar for Tribute, Frozen Soul, Battle-Scarred, Dark Scorpion Combination, Archfiend's Roar, Dice Re-Roll, Spell Vanishing, Sakuretsu Armor, Ray of Hope, Blast Held by a Tribute, Judgment of Anubis |
+| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction promotional cards | 0/3 | Knight's Title, Sage's Stone, Satellite Cannon |
+| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction pre-order promotional card | 0/1 | Dark Magician Knight |
+| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 1 promotional card | 0/1 | Gernia |
+| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 2 promotional card | 0/1 | Goblin Zombie |
+| 2003-04-08 | Limited Edition 5 | 3/10 | Soul Taker, Magic Formula, Magician's Valkyria, Cloning, Silent Doom, Victory Dragon |
+| 2003-04-17 | Yu-Gi-Oh! Duel Monsters International: Worldwide Edition Game Guide promotional card | 0/1 | Hannibal Necromancer |
+| 2003-04-24 | Controller of Chaos | 5/57 | Des Kangaroo, Crimson Ninja, Strike Ninja, Gale Lizard, Spirit of the Pot of Greed, Chopman the Desperate Outlaw, Sasuke Samurai #3, D.D. Scout Plane, Berserk Gorilla, Freed the Brave Wanderer, Coach Goblin, Witch Doctor of Chaos, Chaos Necromancer, Chaosrider Gustaph, Inferno, Fenrir, Gigantes, Silpheed, Chaos Sorcerer, Gren Maju Da Eiza, Black Luster Soldier - Envoy of the Beginning, Drillago, Lekunga, Lord Poison, Bowganian, Granadora, Fuhma Shuriken, Heart of the Underdog, Wild Nature's Release, Ojama Delta Hurricane!!, Stumbling, Chaos End, Yellow Luster Shield, Chaos Greed, D.D. Designator, D.D. Borderline, Recycle, Primal Seed, Thunder Crash, Dimension Distortion, Reload, Soul Absorption, Big Burn, Blasting the Ruins, Cursed Seal of the Forbidden Spell, Tower of Babel, Spatial Collapse, Chain Disappearance, Zero Gravity, Dark Mirror Force, Energy Drain, Chaos Emperor Dragon - Envoy of the End |
+| 2003-04-24 | Duelist Legacy Volume.5 | 135/136 | After Genocide |
 
-### Next after 2002-07-18
+Also short, of cards already listed: Structure Deck: Yugi Volume 2 (SY2) 50/56; Structure Deck: Joey Volume 2 (SJ2) 51/55.
+
+Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30; Duelist Legacy Volume.2, 2002-08-22; Duelist Legacy Volume.4, 2003-01-23.
+
+No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 2003-01-16; Yu-Gi-Oh! Duel Monsters International: Worldwide Edition promotional cards, 2003-04-17; Yu-Gi-Oh! Japanese World Championship Qualifier 2003 participation card, 2003-07-13.
+
+### Next after 2003-11-20
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2002-08-06 | Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 2 promotional card | 0/1 | 1 |
-| 2002-09-19 | Champion of Black Magic | 5/54 | 49 |
-| 2002-10-04 | The Valuable Book 5 promotional cards | 1/3 | 2 |
-| 2002-11-01 | Yu-Gi-Oh! Character Guidebook: The Gospel of Truth promotional cards | 0/2 | 2 |
-| 2002-11-21 | Power of the Guardian | 4/54 | 50 |
-| 2002-12-04 | Yu-Gi-Oh! Volume 31 promotional card | 0/1 | 1 |
-| 2002-12-12 | Duelist Legacy Volume.3 | 135/136 | 1 |
-| 2003-02-20 | Threat of the Dark Demon World | 5/53 | 48 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction promotional cards | 0/3 | 3 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction pre-order promotional card | 0/1 | 1 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 1 promotional card | 0/1 | 1 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 2 promotional card | 0/1 | 1 |
+| 2003-12-11 | Structure Deck: Kaiba Volume 2 | 51/57 | 1 |
+| 2003-12-20 | Premium Pack 6 | 0/6 | 6 |
 
 ## TCG
 
@@ -57,9 +70,9 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
-| 2003-10-10 | Magician's Force (MFC) | 59/108 | 49 from Champion of Black Magic |
-| 2003-10-28 | Duel Master's Guide promotional cards (DMG) | 0/1 | 1 from Champion of Black Magic |
-| 2003-12-01 | Dark Crisis (DCR) | 8/106 | 50 from Power of the Guardian, 48 from Threat of the Dark Demon World |
+| 2003-10-10 | Magician's Force (MFC) | 59/108 | 49 from OCG sets we've passed |
+| 2003-10-28 | Duel Master's Guide promotional cards (DMG) | 0/1 | 1 from OCG sets we've passed |
+| 2003-12-01 | Dark Crisis (DCR) | 8/106 | 98 from OCG sets we've passed |
 
 ## Sources
 

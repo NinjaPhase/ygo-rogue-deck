@@ -830,6 +830,13 @@ ops! {
     /// `needs_zone: false;`: it can be used with no free Monster Zone, its
     /// own targets and conditions seeing to that (Relieve Monster).
     NoZoneNeeded = 0x147, "no_zone_needed", [];
+
+    // Invader of Darkness and The Sanctuary in the Sky (0x160 on).
+    /// A Ritual Monster in the hand: Ritual Summoned with Tributes whose
+    /// Levels make exactly its Level (Earth Chant).
+    RitualSummonExact = 0x160, "ritual_summon_exact", [];
+    /// `roll_die(by = $opp)`: a die the opponent rolls (Sixth Sense).
+    RollDieByOpp = 0x161, "roll_die_by_opponent", [];
 }
 
 /// The functions of `Op::Query` and `Op::Act`, by their number: the name,
@@ -887,6 +894,28 @@ pub mod calls {
         // This card is in its GY because their card effect sent it there,
         // from its owner's possession (Neko Mane King).
         ("sent_by_effect_of", "p", 'b'),
+        // The counters this card had when it was destroyed (Balloon
+        // Lizard).
+        ("counters_when_destroyed", "", 'i'),
+        // This card was destroyed by a card of theirs: the effect's, or the
+        // monster it battled (Balloon Lizard, Atomic Firefly).
+        ("destroyed_by_card_of", "p", 'b'),
+        // The attack that destroyed this card found it face-down (Atomic
+        // Firefly).
+        ("destroyed_after_flip", "", 'b'),
+        // The cards sent to a GY together, now there, that were destroyed
+        // face-up on their side of the field (Backfire).
+        ("face_up_destroyed", "p", 'c'),
+        // The Equip Spells in their controller's GY that could be equipped
+        // to these monsters (The Kick Man).
+        ("equips_that_fit", "c", 'c'),
+        // In the battle just fought, this card was the attack's target and
+        // in Defense Position (Legendary Jujitsu Master).
+        ("attacked_in_defense", "", 'b'),
+        // The ATK of the attacker and the DEF of its target, as damage was
+        // calculated (Two Thousand Needles).
+        ("attacker_atk", "", 'i'),
+        ("defender_def", "", 'i'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -939,6 +968,19 @@ pub mod calls {
         // As `union_equip`, by the effect of another card: the Union
         // Monster gets none of its own effects (Union Rider).
         ("equip_captive", "cc", 'n'),
+        // The Equip Spells, from the GY, are equipped to that monster (The
+        // Kick Man).
+        ("equip_from_graveyard", "cc", 'n'),
+        // They can't activate Spell Cards until the end of the next turn
+        // (Sonic Jammer).
+        ("no_spell_cards", "p", 'n'),
+        // Both players' LP become 0 (Self-Destruct Button).
+        ("lp_become_zero", "", 'n'),
+        // Their DEF is this until the end of this turn (Micro Ray).
+        ("set_def_this_turn", "ci", 'n'),
+        // Their ATK and DEF change places until the end of the opponent's
+        // next turn, while this card is face-up (Weapon Change).
+        ("switch_stats_while_face_up", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -980,6 +1022,10 @@ pub mod summon_rule {
     /// the Type, no substitute (Five-Headed Dragon). The number is the
     /// Type's index, the count from bit 8 up.
     pub const MATERIAL_TYPE: u16 = 62;
+    /// `own_procedure_only`: nothing but its own `summon { ... }` summons
+    /// it, even once it was (Archlord Zerato: "Cannot be Special Summoned
+    /// by other ways").
+    pub const OWN_PROCEDURE_ONLY: u16 = 120;
 }
 
 /// `Op::Declare`'s kinds.
@@ -1176,6 +1222,47 @@ pub mod rule {
     /// `stays_on_field(this_card)`: a Normal Spell/Trap that stays on the
     /// field after it resolves (Different Dimension Capsule).
     pub const STAYS_ON_FIELD: u16 = 84;
+    /// `double_battle_damage(<filter>)`: battle damage a player takes from
+    /// a battle with a monster it holds for is doubled, but its
+    /// controller's (Stone Statue of the Aztecs, Piranha Army).
+    pub const DOUBLE_BATTLE_DAMAGE: u16 = 120;
+    /// `no_battle_damage_to_controller(<filter>)`: the controller of a
+    /// monster it holds for takes no battle damage from its battles, on
+    /// either side (The Sanctuary in the Sky).
+    pub const NO_DAMAGE_TO_CONTROLLER: u16 = 121;
+    /// `opponent_cannot_activate(<filter>)`: the opponent can't activate
+    /// cards it holds for (Invader of Darkness).
+    pub const OPPONENT_NO_ACTIVATION: u16 = 122;
+    /// `kept_in_attack_position(<filter>)`: monsters it holds for are in
+    /// Attack Position and stay so (Insect Princess).
+    pub const KEPT_IN_ATTACK: u16 = 123;
+    /// `control_cannot_change(<filter>)`: control of a monster it holds for
+    /// can't switch (Mataza the Zapper).
+    pub const CONTROL_LOCKED: u16 = 124;
+    /// `banished_when_it_leaves(this_card)`: leaving the field face-up it
+    /// is banished, its effects negated or not (Dark Magician of Chaos).
+    pub const BANISHED_LEAVING: u16 = 125;
+    /// `negate_opponents_targeting(<filter>)`: the opponent's Spell and Trap
+    /// effects that target a monster it holds for are negated, the cards
+    /// not destroyed (Gora Turtle of Illusion).
+    pub const NEGATE_OPPONENTS_TARGETING: u16 = 126;
+    /// `can_attack_directly(<filter>)`: a monster it holds for can attack
+    /// directly (Opti-Camouflage Armor: `equipped`).
+    pub const CAN_ATTACK_DIRECTLY: u16 = 127;
+    /// `second_attack(<filter>)`: a monster it holds for can attack twice
+    /// in the Battle Phase (Mermaid Knight).
+    pub const SECOND_ATTACK: u16 = 128;
+    /// `spares_controllers_traps(<filter>)`: the `negate` and
+    /// `cannot_activate` of a monster it holds for don't touch its
+    /// controller's Traps (Amplifier).
+    pub const SPARES_CONTROLLERS_TRAPS: u16 = 129;
+    /// `never_negated(<filter>)`: nothing negates its effects on the field
+    /// (Amplifier).
+    pub const NEVER_NEGATED: u16 = 130;
+    /// `pins_battled_monsters(this_card)`: a monster that battled it can't
+    /// attack or change its position while it stays in Attack Position (The
+    /// Unhappy Girl).
+    pub const PINS_BATTLED: u16 = 131;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1227,6 +1314,18 @@ pub mod rule {
         ("destroyed_instead_in_battle", DESTROYED_INSTEAD_IN_BATTLE),
         ("destroyed_instead", DESTROYED_INSTEAD),
         ("stays_on_field", STAYS_ON_FIELD),
+        ("double_battle_damage", DOUBLE_BATTLE_DAMAGE),
+        ("no_battle_damage_to_controller", NO_DAMAGE_TO_CONTROLLER),
+        ("opponent_cannot_activate", OPPONENT_NO_ACTIVATION),
+        ("kept_in_attack_position", KEPT_IN_ATTACK),
+        ("control_cannot_change", CONTROL_LOCKED),
+        ("banished_when_it_leaves", BANISHED_LEAVING),
+        ("negate_opponents_targeting", NEGATE_OPPONENTS_TARGETING),
+        ("can_attack_directly", CAN_ATTACK_DIRECTLY),
+        ("second_attack", SECOND_ATTACK),
+        ("spares_controllers_traps", SPARES_CONTROLLERS_TRAPS),
+        ("never_negated", NEVER_NEGATED),
+        ("pins_battled_monsters", PINS_BATTLED),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -1458,6 +1557,12 @@ pub mod continuous {
     /// `monster_grave_damage(<n>)`: each Monster Card sent from a Monster
     /// Zone to the GY deals its owner `n` (Fatal Abacus).
     pub const MONSTER_GRAVE_DAMAGE: u16 = 46;
+    /// `spell_activation_damage(<n>)`: each time a Spell Card is activated,
+    /// its player takes `n` after it resolves (Curse of Darkness).
+    pub const SPELL_ACTIVATION_DAMAGE: u16 = 120;
+    /// `all_attributes_become(declared())`: every face-up monster is the
+    /// declared Attribute (DNA Transplant).
+    pub const ALL_ATTRIBUTES_DECLARED: u16 = 121;
     /// `redo_coin_toss()`: once per turn, its controller may toss their
     /// coin(s) again (Second Coin Toss).
     pub const REDO_COIN_TOSS: u16 = 47;
@@ -1578,6 +1683,18 @@ pub mod event {
     /// it is still on the field; `$event.card` is the attacker (Giant Axe
     /// Mummy).
     pub const DAMAGE_STEP_END_FLIPPED: u16 = 64;
+    /// `damage_step_end_battled(this)`: the end of the Damage Step of this
+    /// monster's battle, if damage was calculated and the monster it
+    /// battled is still on the field, wherever this card is now;
+    /// `$event.card` is that monster (Hyper Hammerhead, Ryu Kokki).
+    pub const DAMAGE_STEP_END_BATTLED: u16 = 120;
+    /// `attacks_defense_position(this)`: before damage calculation, this
+    /// monster attacking one in Defense Position, already flipped face-up
+    /// (Disc Fighter).
+    pub const ATTACKS_DEFENSE: u16 = 121;
+    /// `any_battle_damage($user | $opp)`: a monster of either player
+    /// inflicted battle damage to a player (Begone, Knave!).
+    pub const ANY_PLAYER_BATTLE_DAMAGE: u16 = 122;
     pub const SUMMONED: u16 = 1;
     /// `flipped(this)`: this card was flipped face-up (a FLIP effect).
     pub const FLIPPED: u16 = 2;
@@ -1938,6 +2055,28 @@ tests! {
     // A face-up Union Monster in a Monster Zone with a monster its own
     // effect could equip it to now (Formation Union).
     CAN_EQUIP_AS_UNION = "can_equip_as_union",
+    // A monster on the field that was Special Summoned from a GY (Molten
+    // Zombie).
+    CAME_FROM_GRAVEYARD = "came_from_graveyard",
+    // On the field, Normal or Special Summoned this turn, not Flip Summoned
+    // (Dark Magician of Chaos).
+    NORMAL_OR_SPECIAL_SUMMONED_THIS_TURN = "normal_or_special_summoned_this_turn",
+    // In a GY, sent there this turn (Manticore of Darkness).
+    SENT_TO_GRAVEYARD_THIS_TURN = "sent_to_graveyard_this_turn",
+    // In a GY, sent there from its owner's Monster Zones (Pinch Hopper).
+    SENT_FROM_OWNERS_FIELD = "sent_from_owners_field",
+    // A Quick-Play Spell (Invader of Darkness).
+    QUICK_PLAY = "quick_play",
+    // The attacking monster, its attack a direct one (Piranha Army).
+    ATTACKING_DIRECTLY = "attacking_directly",
+    // Face-up as the last turn ended, its controller, the same as now, with
+    // no card in their hand (The Agent of Wisdom - Mercury).
+    HELD_WITH_EMPTY_HAND = "held_with_empty_hand",
+    // Control of it can switch (Mataza the Zapper's can't).
+    CONTROL_CAN_CHANGE = "control_can_change",
+    // A Ritual Monster in the hand with monsters to Tribute whose Levels
+    // make exactly its Level (Earth Chant).
+    EXACT_TRIBUTES = "exact_tributes",
 }
 
 /// What a `lists:` entry lists a card for.

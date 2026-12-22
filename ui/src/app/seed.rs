@@ -547,3 +547,35 @@ fn shuffle(deck: &mut [CardId], seed: u64) {
         deck.swap(i, (x % (i as u64 + 1)) as usize);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::board;
+    use crate::paths::ROOT;
+    use duel_core::{CardDb, DuelConfig};
+    use serde_json::Value;
+
+    /// Every seed file's board lays out, and someone has something to do.
+    #[test]
+    fn every_seed_board_lays_out() {
+        let mut db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
+        db.load_scripts_from(format!("{ROOT}/assets/data/cards")).unwrap();
+        let mut bad = Vec::new();
+        for e in std::fs::read_dir(format!("{ROOT}/seeds")).unwrap() {
+            let path = e.unwrap().path();
+            if path.extension().is_none_or(|x| x != "json") {
+                continue;
+            }
+            let seed: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            let Some(b) = seed.get("board") else { continue };
+            let decks = [db.random_deck(40, 3, 1), db.random_deck(40, 3, 2)];
+            let cfg = DuelConfig { seed: 1, ..Default::default() };
+            match board(&db, b, 1).and_then(|build| build(db.clone(), decks, cfg)) {
+                Ok(duel) if !duel.legal_actions().is_empty() => {}
+                Ok(_) => bad.push(format!("{}: nothing to do", path.display())),
+                Err(e) => bad.push(format!("{}: {e}", path.display())),
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+}

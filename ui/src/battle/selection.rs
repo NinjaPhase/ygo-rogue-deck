@@ -92,7 +92,15 @@ pub(crate) fn segments(choices: &[Choice], targets: &[CardRef]) -> Vec<Vec<CardR
     let mut out = Vec::new();
     let mut rest = targets;
     for (i, c) in choices.iter().enumerate() {
-        let n = if i + 1 == choices.len() { rest.len() } else { c.min.min(rest.len()) };
+        let n = if i + 1 == choices.len() {
+            rest.len()
+        } else if c.min == 0 {
+            // A cost that may be left out (Enemy Controller): what the
+            // choices after it don't take.
+            rest.len().saturating_sub(choices[i + 1..].iter().map(|c| c.min).sum()).min(c.max.unwrap_or(0))
+        } else {
+            c.min.min(rest.len())
+        };
         out.push(rest[..n].to_vec());
         rest = &rest[n..];
     }
@@ -105,6 +113,9 @@ impl Battle {
     /// asks. Yes picks its cards; No skips it.
     pub fn optional_ask(&self) -> Option<String> {
         let sel = self.selection.as_ref().filter(|s| s.kind == SelKind::Target)?;
+        if let Some(k) = self.leading_optional(sel) {
+            return self.duel.choices(sel.source?).into_iter().nth(k).map(|c| c.prompt);
+        }
         let p = self.progress(sel);
         if p.options.is_empty() || p.complete.is_none() || sel.asked.contains(&p.choice) {
             return None;
@@ -113,10 +124,33 @@ impl Battle {
         Some(choice.prompt)
     }
 
+    /// An optional choice that others come after (Enemy Controller's
+    /// Tribute), not asked about yet: both ways are open.
+    fn leading_optional(&self, sel: &Selection) -> Option<usize> {
+        if !sel.picked.is_empty() {
+            return None;
+        }
+        let choices = self.duel.choices(sel.source?);
+        let k = choices.iter().position(|c| c.min == 0 && !c.prompt.is_empty()).filter(|k| k + 1 < choices.len() && !sel.asked.contains(k))?;
+        let takes = |a: &Action| matches!(a, Action::Activate { targets, .. } if !segments(&choices, targets)[k].is_empty());
+        (sel.candidates.iter().any(takes) && !sel.candidates.iter().all(takes)).then_some(k)
+    }
+
     /// The optional choice's question answered: Yes, pick its cards; No,
     /// go without.
     pub fn answer_optional(&mut self, yes: bool) {
         if self.optional_ask().is_none() {
+            return;
+        }
+        // One that others come after: the choices left are those with its
+        // cards, or without.
+        if let Some(k) = self.selection.as_ref().and_then(|s| self.leading_optional(s)) {
+            let choices = self.selection.as_ref().and_then(|s| s.source).map(|s| self.duel.choices(s)).unwrap_or_default();
+            if let Some(sel) = &mut self.selection {
+                sel.asked.push(k);
+                sel.candidates.retain(|a| matches!(a, Action::Activate { targets, .. } if segments(&choices, targets)[k].is_empty() != yes));
+            }
+            self.version += 1;
             return;
         }
         if yes {

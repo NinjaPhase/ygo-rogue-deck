@@ -144,7 +144,7 @@ impl Duel {
                     let n = as_int(st.stack.pop());
                     st.stack.push(Value::Int(if k >> 1 & 1 == 1 { n } else { 0 }));
                 }
-                Op::RollDie => {
+                Op::RollDie | Op::RollDieByOpp => {
                     st.rolled = k % 6 + 1;
                     st.stack.push(Value::Int(st.rolled));
                 }
@@ -226,6 +226,28 @@ impl Duel {
                     && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up())
                     && !self.union_hosts(r).is_empty()
             }
+            card_test::CAME_FROM_GRAVEYARD => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.revived),
+            card_test::NORMAL_OR_SPECIAL_SUMMONED_THIS_TURN => {
+                self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up() && f.summoned_turn == Some(self.turn) && (f.special || f.summoned_normally == Some(self.turn)))
+            }
+            card_test::SENT_TO_GRAVEYARD_THIS_TURN => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.grave_log.iter().any(|l| l.card == t)),
+            card_test::SENT_FROM_OWNERS_FIELD => {
+                r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.grave_log.iter().rev().find(|l| l.card == t).is_some_and(|l| l.from_monsters_of == Some(l.owner)))
+            }
+            card_test::QUICK_PLAY => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&Subtype::QuickPlay)),
+            card_test::ATTACKING_DIRECTLY => self.attacking() == Some((r, AttackTarget::Direct)),
+            card_test::HELD_WITH_EMPTY_HAND => {
+                self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up() && f.empty_hand_end == Some((self.turn.saturating_sub(1), r.player)))
+            }
+            card_test::CONTROL_CAN_CHANGE => !self.control_locked(r),
+            card_test::EXACT_TRIBUTES => {
+                r.loc == Location::Hand
+                    && data.is_some_and(|c| {
+                        c.is_monster()
+                            && c.subtypes.contains(&Subtype::Ritual)
+                            && self.ritual_completes_for(r.player, &self.ritual_tributes(r.player, r), &[], c.level as i32, Some(c.id), true)
+                    })
+            }
             _ => false,
         }
     }
@@ -246,6 +268,12 @@ impl Duel {
         let mut out: Vec<CardRef> = self.script_target_options(eff, r.player, r, None).into_iter().filter_map(|t| t.first().copied()).collect();
         out.dedup();
         out
+    }
+
+    /// The card of `env` as it was destroyed this turn, wherever it is now.
+    fn fell(&self, env: &Env) -> Option<crate::engine::lasting::Fell> {
+        let of = |uid: Uid| self.lasting.fell.iter().rev().find(|f| f.uid == uid).copied();
+        env.this.and_then(|t| self.tracked(t)).and_then(|t| of(t.uid)).or_else(|| self.lasting.resolving.and_then(of))
     }
 
     /// `Op::Query`: the value `calls::QUERIES[k]` names.
@@ -294,7 +322,7 @@ impl Duel {
             ),
             "targets_one_monster" => {
                 let one = self.link_answered(env.event).is_some_and(|l| {
-                    let costs = self.link_effect(l).map_or(0, |e| self.script_cost_picks(e, l.card)).min(l.targets.len());
+                    let costs = self.link_effect(l).map_or(0, |e| self.script_cost_picks(e, l.card, l.targets.len()));
                     let now: Vec<CardRef> = l.targets[costs..].iter().filter_map(|&(_, _, t)| self.find(t)).collect();
                     l.targets.len() - costs == 1 && matches!(now.as_slice(), [r] if r.loc == Location::Monster)
                 });
@@ -328,6 +356,30 @@ impl Duel {
                 let log = now.and_then(|t| self.grave_log.iter().rev().find(|l| l.card == t));
                 Value::Int(log.is_some_and(|l| l.by.is_some_and(|p| ps.contains(&p)) && l.from_monsters_of.is_none_or(|p| p == l.owner)) as i32)
             }
+            "counters_when_destroyed" => Value::Int(self.fell(env).map_or(0, |f| f.counters as i32)),
+            "destroyed_by_card_of" => {
+                let ps = as_players(st.stack.pop());
+                Value::Int(self.fell(env).and_then(|f| f.by).is_some_and(|p| ps.contains(&p)) as i32)
+            }
+            "destroyed_after_flip" => Value::Int(self.fell(env).is_some_and(|f| f.flipped) as i32),
+            "face_up_destroyed" => {
+                let ps = as_players(st.stack.pop());
+                // Those sent together with the event's card.
+                let batch = env.event.and_then(|t| self.tracked(t)).and_then(|t| self.lasting.fell.iter().rev().find(|f| f.uid == t.uid)).map(|f| f.batch);
+                let fell = self.lasting.fell.iter().filter(|f| Some(f.batch) == batch && f.face_up && ps.contains(&f.controller));
+                Value::Cards(fell.filter_map(|f| (0..2).find_map(|p| self.players[p].graveyard.find_uid(f.uid).map(|i| CardRef::grave(p, i)))).collect())
+            }
+            "equips_that_fit" => {
+                let to = as_cards(st.stack.pop());
+                let equips = to.iter().flat_map(|&m| (0..self.players[m.player].graveyard.len()).map(move |i| (CardRef::grave(m.player, i), m)));
+                Value::Cards(equips.filter(|&(e, m)| self.equip_fits(e, m)).map(|(e, _)| e).collect())
+            }
+            "attacked_in_defense" => {
+                let uid = env.this.and_then(|t| self.tracked(t)).map(|t| t.uid);
+                Value::Int(self.lasting.fought.is_some_and(|f| Some(f.defender) == uid && f.in_defense) as i32)
+            }
+            "attacker_atk" => Value::Int(self.lasting.fought.map_or(0, |f| f.atk)),
+            "defender_def" => Value::Int(self.lasting.fought.map_or(0, |f| f.def)),
             other => return Err(format!("query `{other}`")),
         };
         st.stack.push(v);
@@ -517,6 +569,74 @@ impl Duel {
                     return false;
                 }
                 self.lasting.declared_number = i32::from(ctx.declared.remove(0));
+            }
+            "no_spell_cards" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.no_spells.push((p, turn + 1));
+                }
+            }
+            "lp_become_zero" => {
+                for p in 0..2 {
+                    let delta = -self.players[p].lp;
+                    self.players[p].lp = 0;
+                    ev.push(Event::LpChanged { player: p, delta, lp: 0, battle: false });
+                }
+                self.finish(DuelResult::Draw, ev);
+            }
+            "set_def_this_turn" => {
+                let n = as_int(st.stack.pop());
+                for r in as_cards(st.stack.pop()) {
+                    if face_up(self, r)
+                        && let Some(m) = self.field_card_mut(r)
+                    {
+                        m.turn_def = Some((n, turn));
+                    }
+                }
+            }
+            "switch_stats_while_face_up" => {
+                let by = ctx.this.and_then(|t| self.tracked(t));
+                let until = if self.turn_player == me { turn + 1 } else { turn + 2 };
+                for r in as_cards(st.stack.pop()) {
+                    let Some(by) = by.filter(|_| face_up(self, r)) else { continue };
+                    let (atk, def) = (self.atk(r), self.def(r));
+                    // What it was set to for this turn is switched with the
+                    // rest.
+                    if let Some(m) = self.field_card_mut(r) {
+                        m.turn_atk = None;
+                        m.turn_def = None;
+                    }
+                    let (from_atk, from_def) = (self.atk(r), self.def(r));
+                    if let Some(m) = self.field_card_mut(r) {
+                        m.switched.push(crate::state::Switched { by, until, atk: def - from_atk, def: atk - from_def });
+                    }
+                }
+            }
+            "equip_from_graveyard" => {
+                let to = as_cards(st.stack.pop()).first().copied().filter(|&r| face_up(self, r));
+                let what = as_cards(st.stack.pop()).first().copied().filter(|r| r.loc == Location::Grave);
+                if let (Some(to), Some(what)) = (to, what)
+                    && self.equip_fits(what, to)
+                    && let Some(zone) = self.players[me].free_spell_trap_zone()
+                {
+                    let owner = self.owner_of(what);
+                    let to_is = self.tracked(to);
+                    let Some((moved, _)) = self.take(what, ev) else { return true };
+                    let card = moved.id;
+                    let mut f = FieldCard::placed(moved, Position::FaceUpAttack, turn);
+                    f.owner = (owner != me).then_some(owner);
+                    self.players[me].spell_traps[zone] = Some(f);
+                    let at = CardRef::spell_trap(me, zone);
+                    ev.push(Event::Placed { player: me, card });
+                    // Its own effect gives what it gives, no cost paid.
+                    let _ = self.attach_equip(at, to);
+                    if let Some(to) = to_is.and_then(|t| self.find(t))
+                        && let Some(m) = self.card_at(to)
+                    {
+                        ev.push(Event::Equip { player: me, card, to });
+                        self.spawn_trigger(to, m, Trigger::Equipped, Some(at));
+                        self.happenings.push(Happening::Equipped { at: to, card: m });
+                    }
+                }
             }
             _ => debug_assert!(false, "act `{name}`"),
         }

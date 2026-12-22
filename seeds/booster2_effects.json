@@ -1,6 +1,6 @@
 {
   "name": "Booster 2 effect cards in hand",
-  "desc": "Turn 3, your Main Phase 1. Your hand: all 10 Booster 2 Spells. Equips (+400 ATK, -200 DEF, a face-up monster of its Attribute, either side): Sword of Dark Destruction on Mabarrel (DARK), Elf's Light on Rogue Doll (LIGHT), Steel Shell on Akihiron (WATER), Invigoration on their Giant Flea (EARTH), Burning Spear on their Ryu-Ran (FIRE), Gust Fan on their Bat (WIND). Soul of the Pure: you gain 800 LP (6600 to 7400). Ookazi: inflicts 800 damage to them (4000 to 3200). The Inexperienced Spy: you pick 1 of their 2 hand cards (Silver Fang, Kagemusha of the Blue Flame) and it is shown. Dark-Piercing Light: their 2 Set monsters (Silver Fang and Kagemusha of the Blue Flame, face-down) are flipped face-up; it isn't offered while they have none face-down. Dark-Piercing Light: their 2 Set monsters (Silver Fang and Kagemusha of the Blue Flame, face-down) are flipped face-up; it isn't offered while they have none face-down.",
+  "desc": "Turn 3, your Main Phase 1. Your hand: all 10 Booster 2 Spells. Equips (+400 ATK, -200 DEF, a face-up monster of its Attribute, either side): Sword of Dark Destruction on Mabarrel (DARK), Elf's Light on Rogue Doll (LIGHT), Steel Shell on Akihiron (WATER), Invigoration on their Giant Flea (EARTH), Burning Spear on their Ryu-Ran (FIRE), Gust Fan on their Bat (WIND). Soul of the Pure: you gain 800 LP (6600 to 7400). Ookazi: inflicts 800 damage to them (4000 to 3200). The Inexperienced Spy: you pick 1 of their 2 hand cards (Silver Fang, Kagemusha of the Blue Flame) and it is shown. Dark-Piercing Light: their 2 Set monsters (Silver Fang and Kagemusha of the Blue Flame, face-down) are flipped face-up; it isn't offered while they have none face-down.",
   "seed": 2026,
   "board": {
     "turn": 3,
@@ -18,7 +18,6 @@
         "Soul of the Pure",
         "Ookazi",
         "The Inexperienced Spy",
-        "Dark-Piercing Light",
         "Dark-Piercing Light"
       ],
       "monsters": [
@@ -54,14 +53,6 @@
         {
           "card": "Bat",
           "pos": "atk"
-        },
-        {
-          "card": "Silver Fang",
-          "pos": "set"
-        },
-        {
-          "card": "Kagemusha of the Blue Flame",
-          "pos": "set"
         },
         {
           "card": "Silver Fang",
