@@ -498,7 +498,7 @@ impl Duel {
 
     /// The card at `r`'s latest link on the chain can't be negated
     /// (`cannot_be_negated: true;`: Spiritualism).
-    fn unnegatable_at(&self, r: CardRef) -> bool {
+    pub(super) fn unnegatable_at(&self, r: CardRef) -> bool {
         // Nor a sigil's (rule `only-sigils-negate-sigils`).
         if self.is_sigil(r) {
             return true;
@@ -962,7 +962,7 @@ impl Duel {
                 st.stack.push(Value::Int(can as i32));
             }
             Op::Declared => {
-                let kept = env.this.and_then(|t| self.field_card(t)).and_then(|f| f.declared);
+                let kept = env.this.and_then(|t| self.kept_declaration(t, false));
                 st.stack.push(Value::Int(st.declared.or(kept.map(|d| d as i32)).unwrap_or(-1)));
             }
             Op::Rolled => st.stack.push(Value::Int(st.rolled)),
@@ -4435,6 +4435,8 @@ impl Duel {
                         f.declared = Some(d);
                         f.declared_at = at;
                     }
+                } else if let Some(t) = ctx.this {
+                    self.sigil_declares(t, second, d);
                 }
                 if !second {
                     st.declared = Some(d as i32);
@@ -5244,7 +5246,9 @@ impl Duel {
                     // A monster effect's activation too (Gravekeeper's
                     // Watcher).
                     let monster_effect = self.card(id).is_some_and(|c| c.is_monster());
-                    if let Some(l) = self.chain.iter_mut().rev().find(|l| l.source == r && l.card == id && (l.card_activation || r.loc == Location::Monster || monster_effect) && !l.negated) {
+                    // A sigil's: a face-up Spell/Trap's effect's too.
+                    let by_sigil = self.sigil_resolving();
+                    if let Some(l) = self.chain.iter_mut().rev().find(|l| l.source == r && l.card == id && (l.card_activation || r.loc == Location::Monster || monster_effect || by_sigil) && !l.negated) {
                         l.negated = true;
                         let p = l.player;
                         if let Some(li) = self.chain.iter().rposition(|l| l.source == r && l.card == id) {

@@ -48,6 +48,9 @@ pub(super) struct SigilState {
     /// A cost is being paid: what goes to the GY for it isn't sent by a
     /// card's effect.
     pub(super) paying: bool,
+    /// What each sigil had its player declare as the Duel started
+    /// (`declared()`, `declared_second()`), kept for the whole Duel.
+    declared: Vec<(crate::pile::Uid, [Option<u16>; 2])>,
 }
 
 impl Duel {
@@ -71,9 +74,15 @@ impl Duel {
 
     /// The effect `effect` of the sigil at `source` is used up: this turn
     /// (`once_per_turn`, `twice_per_turn`) or this Duel (`once_per_duel`),
-    /// by this copy.
+    /// by this copy; `..._by_name`, by any copy its player has (rule
+    /// `sigil-copies-that-share`).
     pub(super) fn sigil_used(&self, source: CardRef, effect: usize) -> bool {
-        let Some(e) = self.card_at(source).and_then(|id| self.card(id)).and_then(|c| c.effects.get(effect)) else { return false };
+        let Some(id) = self.card_at(source) else { return false };
+        let Some(e) = self.card(id).and_then(|c| c.effects.get(effect)) else { return false };
+        if e.once_per_turn_by_name || e.once_per_duel_by_name {
+            let used = if e.once_per_turn_by_name { &self.used_this_turn } else { &self.used_this_duel };
+            return used.contains(&(source.player, self.name_key(id), effect as u16));
+        }
         let Some(uid) = self.tracked(source).map(|t| t.uid) else { return false };
         let most = match () {
             _ if e.once_per_turn || e.once_per_duel => 1,
@@ -87,6 +96,37 @@ impl Duel {
         if let Some(uid) = self.tracked(source).map(|t| t.uid).filter(|_| self.is_sigil(source)) {
             self.lasting.sigils.uses.push((uid, effect, self.turn));
         }
+    }
+
+    /// The first turn's Draw Phase starts: the sigils that do something as
+    /// the Duel starts, the turn player's first.
+    pub(super) fn sigils_start_duel(&mut self) {
+        for p in [self.turn_player, opponent(self.turn_player)] {
+            let found = self.sigils_answering(event::DUEL_START, p, 0, None, News::default());
+            self.spawned.extend(found);
+        }
+    }
+
+    /// The sigil at `r` keeps what its player declared: its second
+    /// declaration, or its first.
+    pub(super) fn sigil_declares(&mut self, r: CardRef, second: bool, value: u16) {
+        let Some(uid) = self.tracked(r).map(|t| t.uid).filter(|_| self.is_sigil(r)) else { return };
+        let kept = &mut self.lasting.sigils.declared;
+        let i = kept.iter().position(|(u, _)| *u == uid).unwrap_or_else(|| {
+            kept.push((uid, [None; 2]));
+            kept.len() - 1
+        });
+        kept[i].1[usize::from(second)] = Some(value);
+    }
+
+    /// What the card at `r` keeps of its declarations (`declared()`, or
+    /// `declared_second()`).
+    pub(super) fn kept_declaration(&self, r: CardRef, second: bool) -> Option<u16> {
+        if self.is_sigil(r) {
+            let uid = self.tracked(r)?.uid;
+            return self.lasting.sigils.declared.iter().find(|(u, _)| *u == uid)?.1[usize::from(second)];
+        }
+        self.field_card(r).and_then(|f| if second { f.declared_second } else { f.declared })
     }
 
     /// The effects of sigils that answer `event`, which happened to `whose`

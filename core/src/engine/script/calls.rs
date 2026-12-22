@@ -315,6 +315,7 @@ impl Duel {
             card_test::ITS_CARD_IS_FACE_UP => self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::CONTROL_FACE_UP).is_some() && !self.needs_face_up_card(env.me, id)),
             card_test::GIFT_UNUSED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.used_turn.contains(&(GIFT, self.turn))),
             card_test::COUNTER_TRAP => data.is_some_and(|c| c.kind == CardKind::Trap && c.subtypes.contains(&Subtype::Counter)),
+            card_test::NEGATABLE => !self.unnegatable_at(r),
             card_test::FUSION_SUMMONED => self.fusion_summoned(r),
             _ => false,
         }
@@ -400,7 +401,7 @@ impl Duel {
                 });
                 Value::Int(listed as i32)
             }
-            "declared_second" => Value::Int(this.and_then(|f| f.declared_second).map_or(-1, i32::from)),
+            "declared_second" => Value::Int(env.this.and_then(|t| self.kept_declaration(t, true)).map_or(-1, i32::from)),
             "standby_phases" => Value::Int(this.map(|f| f.own_standbys).or(left.map(|l| l.standbys)).unwrap_or(0) as i32),
             "doubled" => {
                 let times = as_int(st.stack.pop()).clamp(0, 24);

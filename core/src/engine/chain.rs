@@ -517,7 +517,7 @@ impl Duel {
 
     /// Its limits by name (this turn, this Duel) and in this battle count
     /// `me`'s use of the effect `effect` of the card `id` at `source`.
-    fn count_use(&mut self, me: PlayerId, source: CardRef, id: CardId, effect: usize) {
+    pub(super) fn count_use(&mut self, me: PlayerId, source: CardRef, id: CardId, effect: usize) {
         let Some(e) = self.card(id).and_then(|c| c.effects.get(effect)) else { return };
         let (turn, duel, battle) = (e.once_per_turn_by_name, e.once_per_duel_by_name, e.once_per_battle);
         self.use_sigil(source, effect);
@@ -883,6 +883,13 @@ impl Duel {
     /// [`Self::normal_summon`], its Tributes gone already.
     pub(super) fn normal_summon_paid(&mut self, tp: PlayerId, hand_idx: usize, paid: TributesPaid, set: bool, counts: bool, ev: &mut Vec<Event>) {
         let TributesPaid { count, own: tributed_own, mats, atks } = paid;
+        // Court Audience: Jack's Knight without Tributing, and one of the
+        // Knights in addition to the turn's Normal Summon (which is left).
+        let in_hand = CardRef::hand(tp, hand_idx);
+        if !set && count == 0 && self.tributes_for(in_hand) > 0 {
+            self.use_sigil_rule(rule::NO_TRIBUTES_FOR, in_hand);
+        }
+        let counts = counts && (set || !self.use_sigil_rule(rule::ADDITIONAL_NORMAL_SUMMON, in_hand));
         let moved = self.players[tp].hand.remove(hand_idx);
         let card = moved.id;
         // Light of Intervention: a Set is a Normal Summon in face-up

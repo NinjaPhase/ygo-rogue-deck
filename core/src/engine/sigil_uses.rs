@@ -50,11 +50,53 @@ impl Duel {
         yes
     }
 
-    /// A sigil's rule of `kind` holds for the card at `r`.
+    /// A sigil's rule of `kind` holds for the card at `r`: one with a
+    /// `limit:`, only while it has a use left.
     pub(super) fn sigil_rule(&self, kind: u16, r: CardRef) -> bool {
-        (0..2).any(|p| {
-            self.sigil_effects(p).any(|(at, c)| matches!(*c, Continuous::Rule { kind: k, pred } if k == kind && self.script_pred_on(at, pred, r)))
-        })
+        self.sigil_rule_at(kind, r).is_some()
+    }
+
+    /// The sigil (and which effect of it) whose rule of `kind` holds for the
+    /// card at `r`: one with no limit, if there is one.
+    fn sigil_rule_at(&self, kind: u16, r: CardRef) -> Option<(CardRef, usize)> {
+        let mut limited = None;
+        for p in 0..2 {
+            for (i, s) in self.players[p].sigils.iter().enumerate() {
+                let at = CardRef::sigil(p, i);
+                for (k, e) in self.card(s.id).into_iter().flat_map(|c| c.effects.iter().enumerate()) {
+                    let holds = |c: &Continuous| matches!(*c, Continuous::Rule { kind: x, pred } if x == kind && self.script_pred_on(at, pred, r));
+                    if !e.continuous.iter().any(holds) {
+                        continue;
+                    }
+                    if !e.limited() {
+                        return Some((at, k));
+                    }
+                    if limited.is_none() && !self.sigil_used(at, k) {
+                        limited = Some((at, k));
+                    }
+                }
+            }
+        }
+        limited
+    }
+
+    /// The monster in `p`'s `zone` changes its position, or is Flip
+    /// Summoned: in the turn it came, a sigil lets it (Restless Stone).
+    pub(super) fn moves_at_once(&mut self, p: PlayerId, zone: usize) {
+        let r = CardRef::monster(p, zone);
+        if self.field_card(r).is_some_and(|m| m.placed_turn >= self.turn) {
+            self.use_sigil_rule(rule::CHANGES_POSITION_AT_ONCE, r);
+        }
+    }
+
+    /// A sigil's rule of `kind` was used for the card at `r`: it counts, if
+    /// the rule has a `limit:`. Whether there was one to use.
+    pub(super) fn use_sigil_rule(&mut self, kind: u16, r: CardRef) -> bool {
+        let Some((at, effect)) = self.sigil_rule_at(kind, r) else { return false };
+        if let Some(id) = self.card_at(at) {
+            self.count_use(at.player, at, id, effect);
+        }
+        true
     }
 
     /// The Spirit's effect that returns it to the hand may be passed on:

@@ -183,6 +183,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
         }
         if let Some((l, pos)) = &eff.limit {
             let n = match l.as_str() {
+                "once_per_chain" | "once_per_battle" | "once_while_face_up" | "once_per_turn_as_union" | "once_per_turn_shared" if cx.rogue => return Err(err(pos, format!("a sigil's or curse's `limit:` is `once_per_turn`, `twice_per_turn` or `once_per_duel`, each copy its own, or `once_per_turn_by_name` or `once_per_duel_by_name`, shared by its copies, not `{l}`"))),
                 "once_while_face_up" => op::limit::ONCE_WHILE_FACE_UP,
                 "once_per_turn" => op::limit::ONCE_PER_TURN,
                 "once_per_turn_by_name" => op::limit::ONCE_PER_TURN_BY_NAME,
@@ -191,7 +192,6 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 "once_per_battle" => op::limit::ONCE_PER_BATTLE,
                 "once_per_duel" if cx.rogue => op::limit::ONCE_PER_DUEL,
                 "twice_per_turn" if cx.rogue => op::limit::TWICE_PER_TURN,
-                _ if cx.rogue && l != "once_per_turn" => return Err(err(pos, format!("a sigil's or curse's `limit:` is `once_per_turn`, `twice_per_turn` or `once_per_duel`, each copy its own, not `{l}`"))),
                 // One use a turn between the card's effects that have it.
                 "once_per_turn_as_union" | "once_per_turn_shared" => op::limit::ONCE_PER_TURN_AS_UNION,
                 _ => return Err(err(pos, format!("`limit:` is `once_while_face_up`, `once_per_turn`, `once_per_turn_by_name`, `once_per_chain`, `once_per_duel_by_name`, `once_per_battle` or `once_per_turn_as_union`, not `{l}`"))),
@@ -273,6 +273,10 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             put_smart(&mut cx.out, who);
         }
         for c in &eff.continuous {
+            // A sigil's lasting rule used a number of times (Gaia Plate).
+            if cx.rogue && eff.limit.is_some() && !matches!(&c.kind, ExprKind::Call(f, _) if op::rule::LIMITED.contains(&f.as_str())) {
+                return cx.err(&c.pos, format!("a `limit:` counts the uses of {} only: put this in an effect of its own", op::rule::LIMITED.join(", ")));
+            }
             // `win(<condition>)` (Exodia): its player wins when it holds.
             if let ExprKind::Call(f, args) = &c.kind
                 && f == "win"
@@ -646,7 +650,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
-    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field",
+    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start",
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
     "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "opponent_draws_only_in_draw_phase", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "opponent_cannot_target", "no_battle_damage_while", "counts_effect_draws", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
@@ -1373,6 +1377,7 @@ impl Cx<'_> {
                 ExprKind::Field(p, z) if z == "monster_zone" => (op::event::BATTLE_DESTROYING, who_mask(p), 0),
                 _ => return Ok(None),
             },
+            ("duel_start", 0) => (op::event::DUEL_START, Some(op::who::USER), 0),
             ("normal_draw", 1) if whose == Some(op::who::USER) => (op::event::NORMAL_DRAW, whose, 0),
             ("monster_left_field", 1) => (op::event::MONSTER_LEFT_FIELD, whose, 0),
             ("lp_paid", 1) => (op::event::LP_PAID, whose, 0),

@@ -6,3 +6,24 @@ sigil good_spirits {
         continuous: [ may_stay_on_field(spirit & controlled) ];
     }
 }
+
+sigil restless_stone {
+    effect {
+        label: "Once per turn, a Rock monster you control can change its battle position the turn it was Summoned or Set. (This applies to all Restless Stone sigils.)";
+        limit: once_per_turn_by_name;
+        continuous: [ can_change_position_at_once(race == ROCK & controlled) ];
+    }
+}
+
+sigil court_audience {
+    effect {
+        label: "During your Main Phase, you can Normal Summon 1 \"Queen's Knight\", \"King's Knight\" or \"Jack's Knight\" in addition to your Normal Summon or Set. (You can only gain this effect once per turn.) (This applies to all Court Audience sigils.)";
+        limit: once_per_turn_by_name;
+        continuous: [ additional_normal_summon(owned & (name == queens_knight | name == kings_knight | name == jacks_knight)) ];
+    }
+    effect {
+        label: "Once per turn, \"Jack's Knight\" can be Normal Summoned without Tributing. (This applies to all Court Audience sigils.)";
+        limit: once_per_turn_by_name;
+        continuous: [ normal_summon_without_tributing(owned & name == jacks_knight) ];
+    }
+}

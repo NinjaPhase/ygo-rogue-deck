@@ -188,6 +188,13 @@ impl Duel {
                 }
                 if !me.normal_summoned_this_turn {
                     self.summon_actions(tp, &mut out);
+                } else if me.hand.iter().enumerate().any(|(i, _)| self.sigil_rule(rule::ADDITIONAL_NORMAL_SUMMON, CardRef::hand(tp, i))) {
+                    // Court Audience: one of the Knights too, a Normal
+                    // Summon and not a Set.
+                    let mut more = Vec::new();
+                    self.summon_actions(tp, &mut more);
+                    more.retain(|a| matches!(a, Action::NormalSummon { hand_idx, .. } if self.sigil_rule(rule::ADDITIONAL_NORMAL_SUMMON, CardRef::hand(tp, *hand_idx))));
+                    out.extend(more);
                 }
                 for (zone, m) in me.monsters.iter().enumerate() {
                     let Some(m) = m else { continue };
@@ -286,11 +293,12 @@ impl Duel {
                 continue;
             }
             // Swift Gaia the Fierce Knight: the only card in the hand, a
-            // Normal Summon (not a Set) without Tributing too.
+            // Normal Summon (not a Set) without Tributing too. Jack's
+            // Knight with Court Audience.
             let needed = self.tributes_for(CardRef::hand(p, hand_idx));
             if needed > 0
-                && self.players[p].hand.len() == 1
-                && card.continuous().any(|c| *c == Continuous::NoTributeAlone)
+                && (self.players[p].hand.len() == 1 && card.continuous().any(|c| *c == Continuous::NoTributeAlone) || self.sigil_rule(rule::NO_TRIBUTES_FOR, CardRef::hand(p, hand_idx)))
+                && summon_ok
                 && self.players[p].free_monster_zone().is_some()
                 && !self.summon_locked(p, 0)
                 && !self.summon_banned(p, id)

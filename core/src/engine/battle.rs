@@ -560,6 +560,11 @@ impl Duel {
                 let f = self.field_card(d_ref)?;
                 Some(lasting::Fought { defender: f.uid, in_defense: !f.position.is_attack(), atk: self.atk(a_ref), def: self.def(d_ref) })
             });
+            for (k, r) in [Some(a_ref), d_battler.map(|(r, _)| r)].into_iter().enumerate() {
+                if let Some(r) = r.filter(|_| outcome.kept[k]) {
+                    self.use_sigil_rule(rule::BATTLE_PROOF, r);
+                }
+            }
             if outcome.destroy_attacker {
                 destroyed[0] = Some((a_ref, card));
                 by[0] = d_battler;
@@ -908,6 +913,10 @@ impl Duel {
         if self.battle_proof(d_ref) || shielded(d_ref) || proof(d_ref, a_ref) {
             out.destroy_defender = false;
         }
+        // Gaia Plate: a use of it, only when nothing else saves it.
+        out.kept = [out.destroy_attacker && self.sigil_rule(rule::BATTLE_PROOF, a_ref), out.destroy_defender && self.sigil_rule(rule::BATTLE_PROOF, d_ref)];
+        out.destroy_attacker &= !out.kept[0];
+        out.destroy_defender &= !out.kept[1];
         for r in [a_ref, d_ref] {
             if (self.no_damage_from_battle(r) || self.rule_holds(rule::NO_DAMAGE_TO_CONTROLLER, r)) && !as_effect[r.player] {
                 out.damage[r.player] = None;

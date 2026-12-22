@@ -1142,12 +1142,22 @@ curse frailty {
 - **Conditional boosts:** `boost(controlled, 700, 0, while = count(card,
   $user.hand) == 0)`; join conditions with `&`. "You control exactly 1
   monster" counts face-down ones: `count(monster, $user.monster_zone) == 1`.
+- **Lasting rules used a number of times:** `limit:` with `continuous:`, in an
+  effect of its own ("Once per turn, a Defense Position monster you control
+  cannot be destroyed by battle": Gaia Plate). It holds until it is used up,
+  and is used only when nothing unlimited does the same (rule
+  `limited-rules-are-used-when-needed`). Only
+  `cannot_be_destroyed_by_battle`, `can_change_position_at_once`,
+  `additional_normal_summon` and `normal_summon_without_tributing` count their
+  uses; another needs `use_sigil_rule` in the engine where it is used, and its
+  name in `op::rule::LIMITED`.
 - **Lasting rules** (section 8) take a filter with `controlled`:
   `can_attack_directly(face_up & controlled)`. One that protects "this
   monster" on a card protects every monster the filter holds for.
 - **Effects that trigger** work as described below.
 - **Effects you activate** work as described at the end of this section.
-- **Not yet:** choices made in the run, the start of the Duel, the opening hand and hand size. They compile,
+- **Not yet:** choices made in the run, effects at the start of the Duel other than a
+  declaration, the opening hand and hand size. They compile,
   but nothing in the Duel starts them: don't script a sigil that needs one,
   or the game would offer it with that part missing (rule `no-shortcuts`).
 - **What the run does** (coins, the shop, starting LP, turn order) stays in
@@ -1171,6 +1181,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | Condition | `$event.card` | `$event.by` / `$event.amount` |
 |---|---|---|
 | `during($user.standby_phase)`, `end_phase`, `battle_phase_start` | | |
+| `when(duel_start())`: the first turn's Draw Phase, the opening hands dealt | | |
 | `when(normal_draw($user))`: before the normal draw, which still happens | | |
 | `when(summoned($user, NORMAL \| FLIP \| SPECIAL \| TRIBUTE \| RITUAL \| FUSION))`: any of these; once for monsters summoned together | the monster | |
 | `when(destroys_by_battle($user.monster_zone))` | the monster destroyed | the one that destroyed it / the destroyed monster's original ATK |
@@ -1195,6 +1206,14 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
   mandatory.
 - **`limit: once_per_turn`**, **`twice_per_turn`** or **`once_per_duel`**, for each copy (rule
   `sigil-copies-have-their-own-uses`). "Each time" has none.
+- **`limit: once_per_turn_by_name`** or **`once_per_duel_by_name`**: one use
+  between all the copies its player has, for a text that says "(This applies
+  to all ... sigils.)" (rule `sigil-copies-that-share`: Solemn Relic).
+- **Declared as the Duel starts** (rule `sigils-declare-as-the-duel-starts`):
+  an effect with `when(duel_start())`, `maintenance: true;` and `declare(race)`
+  or `declare(attribute)`; `declare_second(...)` for a second one. The sigil
+  keeps them all Duel, each copy its own: its other effects read `declared()`
+  and `declared_second()` (`boost(race == declared() & controlled, 300, 0)`).
 - **`maintenance: true`**: no chain. Only for those listed in the rule
   `sigils-without-a-chain`.
 - `target(...)` only when the text says "target"; else `select(...)` as it
@@ -1256,6 +1275,7 @@ their own Main Phase, from the Duel screen's Sigils button (RB). With
 | `gift_unused` | A monster that hasn't used its `use_gift` this turn |
 | `fusion_summoned` | A Fusion Summoned monster on the field |
 | `counter_trap` | A Counter Trap Card |
+| `negatable` | A card whose latest activation on the chain can be negated (Solemn Relic) |
 
 | Lasting rule | While you have the sigil |
 |---|---|
@@ -1263,6 +1283,8 @@ their own Main Phase, from the Duel screen's Sigils button (RB). With
 | `attacked_monster_loses_atk(filter)` | An opponent's monster they attack has 0 ATK from the Damage Step to the End Phase (Jin Trio) |
 | `can_change_position_at_once(filter)` | They can change position, or be Flip Summoned, the turn they came (Living Monolith) |
 | `ritual_spells_need_no_tributes(card)` | Your Ritual Spells can Ritual Summon any Ritual Monster from your hand, Deck or Extra Deck with no Tributes; asked, when Tributing is possible too (Unbound Rite) |
+| `additional_normal_summon(filter)` | With a `limit:`: you can Normal Summon (not Set) one of them in addition to your Normal Summon or Set. The filter sees the hand: `owned`, not `controlled` (Court Audience) |
+| `normal_summon_without_tributing(filter)` | With a `limit:`: one of them can be Normal Summoned without Tributing; Tributing is still offered, and uses nothing. `owned` too (Court Audience) |
 | `may_stay_on_field(filter)` | You are asked whether each Spirit monster returns to the hand (Good Spirits) |
 
 Test one as in `core/tests/it/sigils_activated.rs`: `start` uses the sigil,

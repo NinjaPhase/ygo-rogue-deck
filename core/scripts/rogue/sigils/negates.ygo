@@ -1,0 +1,19 @@
+// Sigils that negate what the opponent activates. They go on that chain.
+
+sigil solemn_relic {
+    effect {
+        label: "Once per Duel, negate your opponent's first Spell, Trap or monster effect activation that can be negated. (This applies to all Solemn Relic sigils.)";
+        limit: once_per_duel_by_name;
+        condition: [ when(activated($opp)), count(negatable, $event.card) > 0 ];
+        resolve: [ negate_activation($event.card) ];
+    }
+}
+
+sigil boss_monster {
+    effect {
+        label: "Once per Duel, when your opponent activates a card or effect that targets a Level 7 or higher monster you control: Negate that effect, and if you do, destroy that card.";
+        limit: once_per_duel;
+        condition: [ when(activated($opp)), count(monster & level >= 7, targets_of($event.card, $user.monster_zone)) > 0 ];
+        resolve: [ negate_effect($event.card, 1), destroy($out.1) ];
+    }
+}

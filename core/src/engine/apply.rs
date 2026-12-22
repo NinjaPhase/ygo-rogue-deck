@@ -77,6 +77,7 @@ impl Duel {
             }
             Action::FlipSummon { zone } => {
                 let turn = self.turn;
+                self.moves_at_once(tp, zone);
                 let m = self.players[tp].monsters[zone].as_mut().expect("legal");
                 m.position = Position::FaceUpAttack;
                 m.position_changed_this_turn = true;
@@ -88,6 +89,7 @@ impl Duel {
                 self.spawned.push(Todo::WouldSummon { r: CardRef::monster(tp, zone), card, kind: SummonKind::Flip });
             }
             Action::ChangePosition { zone } => {
+                self.moves_at_once(tp, zone);
                 let m = self.players[tp].monsters[zone].as_mut().expect("legal");
                 let from = m.position;
                 m.position = if m.position.is_attack() { Position::FaceUpDefense } else { Position::FaceUpAttack };
@@ -601,7 +603,7 @@ impl Duel {
                         if self.sigil_used(source, p.effect) || p.trigger != Trigger::Event && !self.script_conditions_hold(&eff, p.player, Some(source), None) {
                             continue;
                         }
-                        self.use_sigil(source, p.effect);
+                        self.count_use(p.player, source, p.card, p.effect);
                     }
                     self.resolve_pending(Pending { source, ..p }, &[], false, ev);
                 }

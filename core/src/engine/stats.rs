@@ -691,9 +691,10 @@ impl Duel {
 
     /// The lasting effects of `p`'s sigils, then curses: no card negates
     /// them (rule `only-sigils-negate-sigils`; Relic Seal's are not in the
-    /// Duel at all).
+    /// Duel at all). Not the rules with a `limit:`, which are looked for
+    /// where they are used (`sigil_rule`, `use_sigil_rule`).
     pub(super) fn sigil_effects(&self, p: PlayerId) -> impl Iterator<Item = (CardRef, &Continuous)> {
-        let of = move |(i, s): (usize, &Card)| self.card(s.id).into_iter().flat_map(CardData::continuous).map(move |c| (CardRef::sigil(p, i), c));
+        let of = move |(i, s): (usize, &Card)| self.card(s.id).into_iter().flat_map(|c| c.effects.iter().filter(|e| !e.limited())).flat_map(|e| &e.continuous).map(move |c| (CardRef::sigil(p, i), c));
         self.players[p].sigils.iter().enumerate().flat_map(of)
     }
 

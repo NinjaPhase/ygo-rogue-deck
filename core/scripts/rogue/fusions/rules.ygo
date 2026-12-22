@@ -57,3 +57,15 @@ sigil tyrants_throne {
         ];
     }
 }
+
+sigil gaia_plate {
+    effect {
+        label: "Monsters you control gain 1500 DEF.";
+        continuous: [ boost(controlled, 0, 1500) ];
+    }
+    effect {
+        label: "Once per turn, a Defense Position monster you control cannot be destroyed by battle.";
+        limit: once_per_turn;
+        continuous: [ cannot_be_destroyed_by_battle(defense_position & controlled) ];
+    }
+}

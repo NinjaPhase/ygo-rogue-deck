@@ -102,7 +102,7 @@ Opponent decks this opens: 3; ready by tier: T0 7, T1 34, T2 31, T3 25, T4 16.
 Loadouts ready (cards):
 
 - **Seto Kaiba: Blue-Eyes Supremacy**, relic Dragon Crest (duel: scripted)
-  - Sigils for this run: Dragon's Claws (duel: scripted), Light Orb (duel: scripted), Tribute Power (duel: scripted), Boss Monster (duel: port to YGOScript), Tribute Free (duel: port to YGOScript), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Blue-Eyes Radiance (duel: scripted), Dragon Lord's Decree (duel: scripted), Twin Eyes (duel: port to YGOScript), Dragon Blood Fusion (duel: scripted), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript)
+  - Sigils for this run: Dragon's Claws (duel: scripted), Light Orb (duel: scripted), Tribute Power (duel: scripted), Boss Monster (duel: scripted), Tribute Free (duel: port to YGOScript), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Blue-Eyes Radiance (duel: scripted), Dragon Lord's Decree (duel: scripted), Twin Eyes (duel: port to YGOScript), Dragon Blood Fusion (duel: scripted), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript)
 - **Seto Kaiba: Union Commander**, relic Union Hangar (duel: port to YGOScript)
   - Sigils for this run: Union Dock (run: works), Unionize (duel: scripted), Ancient Gear (duel: scripted), Light Orb (duel: scripted), Fusion Chamber (run: works)
 
@@ -140,9 +140,9 @@ Opponent decks this opens: 25; ready by tier: T0 7, T1 36, T2 45, T3 33, T4 20.
 Loadouts ready (cards):
 
 - **Yami Yugi: Pharaoh's Magic**, relic Magician Staff (duel: scripted)
-  - Sigils for this run: Dark Orb (duel: scripted), Tribute Power (duel: scripted), Boss Monster (duel: port to YGOScript), Eclipse Locket (duel: scripted), Tribute Free (duel: port to YGOScript), Magician's Bond (duel: port to YGOScript), Master and Apprentice (duel: scripted), Black Chaos Rite (duel: scripted), Court Audience (duel: port to YGOScript), Silent Rite (duel: scripted), Ritual Archive (duel: port to YGOScript)
+  - Sigils for this run: Dark Orb (duel: scripted), Tribute Power (duel: scripted), Boss Monster (duel: scripted), Eclipse Locket (duel: scripted), Tribute Free (duel: port to YGOScript), Magician's Bond (duel: port to YGOScript), Master and Apprentice (duel: scripted), Black Chaos Rite (duel: scripted), Court Audience (duel: scripted), Silent Rite (duel: scripted), Ritual Archive (duel: port to YGOScript)
 - **Yami Yugi: Fusion Master**, relic Fusion Time (duel: scripted)
-  - Sigils for this run: Fusion Chamber (run: works), Fusion Dividend (run: works), Magician Staff (duel: scripted), Dark Orb (duel: scripted), Magician's Bond (duel: port to YGOScript), Master and Apprentice (duel: scripted), Black Chaos Rite (duel: scripted), Court Audience (duel: port to YGOScript), Tainted Goddess Blessing (duel: scripted)
+  - Sigils for this run: Fusion Chamber (run: works), Fusion Dividend (run: works), Magician Staff (duel: scripted), Dark Orb (duel: scripted), Magician's Bond (duel: port to YGOScript), Master and Apprentice (duel: scripted), Black Chaos Rite (duel: scripted), Court Audience (duel: scripted), Tainted Goddess Blessing (duel: scripted)
 
 Opponent decks this opens: 7; ready by tier: T0 7, T1 39, T2 46, T3 36, T4 20.
 
@@ -167,7 +167,7 @@ Loadouts ready (cards):
 - **Marik Ishtar: Divine Phoenix**, relic Burn Proficiency (duel: port to YGOScript)
   - Sigils for this run: Fiend Horn (duel: scripted), Dark Orb (duel: scripted), Damage Echo (duel: port to YGOScript), This Life Is Mine (duel: port to YGOScript), Divine Might (duel: scripted), Infernal Tithe (duel: scripted), Infernal Recruiter (duel: scripted), Ring of Defense (run: works), No Pain No Gain (run: works), Desert Sunlight (duel: scripted), Seal of the Sun (duel: port to YGOScript)
 - **Marik Ishtar: Egyptian Gods**, relic Divine Might (duel: scripted)
-  - Sigils for this run: Tribute Power (duel: scripted), Tribute Free (duel: port to YGOScript), Token Resonance (duel: port to YGOScript), Boss Monster (duel: port to YGOScript), Illusionary Tribute (duel: port to YGOScript), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript), Token Regiment (duel: scripted), Token Martyrs (duel: scripted), Desert Sunlight (duel: scripted), Seal of the Sun (duel: port to YGOScript)
+  - Sigils for this run: Tribute Power (duel: scripted), Tribute Free (duel: port to YGOScript), Token Resonance (duel: port to YGOScript), Boss Monster (duel: scripted), Illusionary Tribute (duel: port to YGOScript), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript), Token Regiment (duel: scripted), Token Martyrs (duel: scripted), Desert Sunlight (duel: scripted), Seal of the Sun (duel: port to YGOScript)
 
 Opponent decks this opens: 30; ready by tier: T0 7, T1 43, T2 52, T3 45, T4 31.
 
@@ -199,7 +199,7 @@ Loadouts ready (cards):
 - **Rebecca Hawkins: Golden Grave**, relic Grave Lantern (duel: scripted)
   - Sigils for this run: Parting Gift (duel: scripted), Stars Aligned (duel: port to YGOScript), Ghost Destruction (duel: scripted), Hot Deck (duel: scripted), The Creator (duel: scripted), Eclipse Locket (duel: scripted), Commoner's Epitaph (duel: scripted), Soul Fusion (duel: scripted), Crowded Crypt (duel: port to YGOScript), Golden Grave (duel: scripted), Sands of Time (duel: scripted)
 - **Rebecca Hawkins: Dragon Heiress**, relic Dragon's Claws (duel: scripted)
-  - Sigils for this run: Dragon Crest (duel: scripted), Light Orb (duel: scripted), Tribute Power (duel: scripted), Boss Monster (duel: port to YGOScript), Magician Staff (duel: scripted), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Blue-Eyes Radiance (duel: scripted), Dragon Lord's Decree (duel: scripted), Twin Eyes (duel: port to YGOScript), Dragon Blood Fusion (duel: scripted), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript)
+  - Sigils for this run: Dragon Crest (duel: scripted), Light Orb (duel: scripted), Tribute Power (duel: scripted), Boss Monster (duel: scripted), Magician Staff (duel: scripted), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Blue-Eyes Radiance (duel: scripted), Dragon Lord's Decree (duel: scripted), Twin Eyes (duel: port to YGOScript), Dragon Blood Fusion (duel: scripted), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript)
 
 Opponent decks this opens: 1; ready by tier: T0 7, T1 44, T2 54, T3 46, T4 31.
 
@@ -260,7 +260,7 @@ Opponent decks this opens: 4; ready by tier: T0 7, T1 45, T2 55, T3 50, T4 31.
 Loadouts ready (cards):
 
 - **Yugi Muto: Blinding Blades**, relic Sun and Moon Dial (duel: scripted)
-  - Sigils for this run: Granite Heart (duel: scripted), Earth Orb (duel: scripted), Field of Attraction (duel: scripted), Warrior Blade (duel: scripted), Tribute Power (duel: scripted), Vanguard Call (duel: scripted), Bedrock (duel: port to YGOScript), Court Audience (duel: port to YGOScript), Earth Transplant (duel: port to YGOScript)
+  - Sigils for this run: Granite Heart (duel: scripted), Earth Orb (duel: scripted), Field of Attraction (duel: scripted), Warrior Blade (duel: scripted), Tribute Power (duel: scripted), Vanguard Call (duel: scripted), Bedrock (duel: port to YGOScript), Court Audience (duel: scripted), Earth Transplant (duel: port to YGOScript)
 
 Opponent decks this opens: 4; ready by tier: T0 7, T1 46, T2 56, T3 52, T4 31.
 
@@ -273,7 +273,7 @@ Opponent decks this opens: 4; ready by tier: T0 7, T1 46, T2 56, T3 52, T4 31.
 Loadouts ready (cards):
 
 - **Yugi Muto: Silent Resolve**, relic Evolution Tablet (run: works)
-  - Sigils for this run: LEVEL UP (duel: port to YGOScript), Level One (duel: port to YGOScript), Magician Staff (duel: scripted), Warrior Blade (duel: scripted), Light Orb (duel: scripted), Court Audience (duel: port to YGOScript)
+  - Sigils for this run: LEVEL UP (duel: port to YGOScript), Level One (duel: port to YGOScript), Magician Staff (duel: scripted), Warrior Blade (duel: scripted), Light Orb (duel: scripted), Court Audience (duel: scripted)
 
 Opponent decks this opens: 1; ready by tier: T0 7, T1 47, T2 56, T3 52, T4 31.
 
@@ -326,7 +326,7 @@ Opponent decks this opens: 3; ready by tier: T0 7, T1 47, T2 56, T3 58, T4 31.
 Loadouts ready (cards):
 
 - **Rex Raptor: Jurassic Stampede**, relic Scales and Claws (duel: scripted)
-  - Sigils for this run: Earth Orb (duel: scripted), Tribute Power (duel: scripted), Lancer Spear (duel: port to YGOScript), Boss Monster (duel: port to YGOScript), Fusion Chamber (run: works), Stampede (duel: scripted), Earth Transplant (duel: port to YGOScript)
+  - Sigils for this run: Earth Orb (duel: scripted), Tribute Power (duel: scripted), Lancer Spear (duel: port to YGOScript), Boss Monster (duel: scripted), Fusion Chamber (run: works), Stampede (duel: scripted), Earth Transplant (duel: port to YGOScript)
 
 Opponent decks this opens: 1; ready by tier: T0 7, T1 47, T2 56, T3 59, T4 31.
 
@@ -434,7 +434,7 @@ Opponent decks this opens: 0; ready by tier: T0 7, T1 51, T2 61, T3 61, T4 32.
 
 Loadouts ready (cards):
 
-- **Anubis: Pyramid of Light**, relic Boss Monster (duel: port to YGOScript)
+- **Anubis: Pyramid of Light**, relic Boss Monster (duel: scripted)
   - Sigils for this run: Granite Heart (duel: scripted), Earth Orb (duel: scripted), Light Orb (duel: scripted), Tribute Power (duel: scripted), Patient Guardian (duel: scripted), Bedrock (duel: port to YGOScript), Feral Instinct (duel: port to YGOScript), Territory (duel: port to YGOScript), Beast Fang (duel: scripted), Earth Transplant (duel: port to YGOScript), Pyramid of Lightning (duel: port to YGOScript), Bond of Egypt (duel: port to YGOScript), Shadow of Anubis (duel: port to YGOScript)
 - **Anubis: Patient Sphinx**, relic Patient Guardian (duel: scripted)
   - Sigils for this run: Granite Heart (duel: scripted), Earth Orb (duel: scripted), Jar of Echoes (duel: scripted), Millennium Shield (duel: scripted), Life Shield (duel: port to YGOScript), Bedrock (duel: port to YGOScript), Territory (duel: port to YGOScript), Beast Fang (duel: scripted), Anime Rule #1 (duel: port to YGOScript), Disturbed Sleep (duel: scripted), Earth Transplant (duel: port to YGOScript), Sword and Shield (duel: port to YGOScript), Pyramid of Lightning (duel: port to YGOScript), Bond of Egypt (duel: port to YGOScript), Shadow of Anubis (duel: port to YGOScript), Quiet Library (duel: port to YGOScript)
@@ -463,7 +463,7 @@ Opponent decks this opens: 4; ready by tier: T0 7, T1 54, T2 65, T3 61, T4 33.
 Loadouts ready (cards):
 
 - **Paradox Brothers: Guardians Labyrinth**, relic Tribute Free (duel: port to YGOScript)
-  - Sigils for this run: Lightning Fire (duel: scripted), Gale Orb (duel: scripted), Tribute Power (duel: scripted), The Third Gate (duel: port to YGOScript), Boss Monster (duel: port to YGOScript), Tailwind (duel: scripted), Tribute Dividend (run: works), Gate Calling (duel: port to YGOScript), Jin Trio (duel: scripted), Dark Lotus (duel: port to YGOScript), Titan's Charge (duel: scripted), Wind Transplant (duel: port to YGOScript), Waning Star (duel: port to YGOScript), Overcharge (duel: scripted), Twin Banner (duel: scripted)
+  - Sigils for this run: Lightning Fire (duel: scripted), Gale Orb (duel: scripted), Tribute Power (duel: scripted), The Third Gate (duel: port to YGOScript), Boss Monster (duel: scripted), Tailwind (duel: scripted), Tribute Dividend (run: works), Gate Calling (duel: port to YGOScript), Jin Trio (duel: scripted), Dark Lotus (duel: port to YGOScript), Titan's Charge (duel: scripted), Wind Transplant (duel: port to YGOScript), Waning Star (duel: port to YGOScript), Overcharge (duel: scripted), Twin Banner (duel: scripted)
 - **Paradox Brothers: Magnet Warriors**, relic Field of Attraction (duel: scripted)
   - Sigils for this run: Granite Heart (duel: scripted), Earth Orb (duel: scripted), Tribute Power (duel: scripted), Normal Power (duel: scripted), Fusion Chamber (run: works), Bedrock (duel: port to YGOScript), Gate Calling (duel: port to YGOScript), Jin Trio (duel: scripted)
 

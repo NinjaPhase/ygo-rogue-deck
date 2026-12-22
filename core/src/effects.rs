@@ -135,6 +135,11 @@ pub struct During {
 }
 
 impl EffectDecl {
+    /// A `limit:` that a sigil's or curse's effect can have.
+    pub fn limited(&self) -> bool {
+        self.once_per_turn || self.twice_per_turn || self.once_per_duel || self.once_per_turn_by_name || self.once_per_duel_by_name
+    }
+
     /// Whether this effect equips its card to a monster.
     pub fn is_equip(&self) -> bool {
         self.script.category & crate::script::op::category::EQUIP != 0

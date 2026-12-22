@@ -2214,6 +2214,8 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   Destruction, Unbound Rite, Fusion Time, Spiritual Retribution, Silent Rite,
   Soul Fusion and Guardian's Call. The other two are Agents of Heaven (as you
   activate a Field Spell) and the curse Ojamagic (Standby Phase). (user)
+  A declaration as the Duel starts uses none either (rule
+  `sigils-declare-as-the-duel-starts`).
 - `sigil-trigger-order` - Effects that trigger at the same time, sigils' and
   cards' alike, go on the chain in the official order: the turn player's
   mandatory effects, the other player's mandatory effects, the turn player's
@@ -2241,6 +2243,17 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   together, two copies of the same sigil's included (Magic Mirror). (user)
 - `sigil-copies-have-their-own-uses` - Each copy of a sigil has its own "once
   per turn" and "once per Duel" (Magic Mirror, Copycat Mirror). (user)
+- `limited-rules-are-used-when-needed` - A lasting rule with a limit is used
+  only when it changes something, and after any unlimited one that does the
+  same: Gaia Plate's protection when the monster would be destroyed by battle,
+  Restless Stone when the monster came this turn, Court Audience's Jack's
+  Knight when it is Summoned with no Tribute. A Knight uses Court Audience's
+  additional Normal Summon before the turn's own, which stays for another
+  monster. (for review)
+- `sigils-declare-as-the-duel-starts` - A sigil that declares a Type or an
+  Attribute at the start of the Duel asks in the first turn's Draw Phase,
+  after the opening hands, the turn player's sigils first. No chain, each copy
+  its own declaration, kept all Duel. As upstream does. (for review)
 - `sigil-copies-that-share` - The exceptions: these apply once however many
   copies there are. Their text says so right after the effect, as "(This
   applies to all Stand Tall sigils.)"; write that note for any new one. (user)

@@ -658,6 +658,9 @@ pub(super) enum SummonKind {
 pub(super) struct BattleOutcome {
     pub(super) destroy_attacker: bool,
     pub(super) destroy_defender: bool,
+    /// The attacker, the defender would be destroyed but for a sigil's
+    /// protection that has a `limit:` (Gaia Plate), which this uses.
+    pub(super) kept: [bool; 2],
     /// The battle damage each player would take, and the monster dealing it.
     pub(super) damage: [Option<(CardRef, i32)>; 2],
 }

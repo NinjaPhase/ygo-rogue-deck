@@ -1706,6 +1706,16 @@ pub mod rule {
     /// monster it holds for says whether it returns to the hand in the End
     /// Phase (Spirit Sanctuary).
     pub const MAY_STAY_ON_FIELD: u16 = 148;
+    /// `additional_normal_summon(<filter>)`: a sigil's, with a `limit:`; its
+    /// player can Normal Summon a monster it holds for in addition to their
+    /// Normal Summon or Set (Court Audience).
+    pub const ADDITIONAL_NORMAL_SUMMON: u16 = 149;
+    /// `normal_summon_without_tributing(<filter>)`: a sigil's, with a
+    /// `limit:`; monsters it holds for (Court Audience's Jack's Knight).
+    pub const NO_TRIBUTES_FOR: u16 = 150;
+    /// The rules a sigil's `limit:` can count the uses of. The others hold
+    /// all the time.
+    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing"];
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1809,6 +1819,8 @@ pub mod rule {
         ("can_change_position_at_once", CHANGES_POSITION_AT_ONCE),
         ("ritual_spells_need_no_tributes", FREE_RITUAL_SPELLS),
         ("may_stay_on_field", MAY_STAY_ON_FIELD),
+        ("additional_normal_summon", ADDITIONAL_NORMAL_SUMMON),
+        ("normal_summon_without_tributing", NO_TRIBUTES_FOR),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -2176,7 +2188,8 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 15] = [
+pub const SIGIL_EVENTS: [u16; 16] = [
+    event::DUEL_START,
     event::SUMMONED,
     event::ACTIVATED,
     event::CARD_ACTIVATED,
@@ -2208,6 +2221,9 @@ pub mod event {
     /// A sigil's `lp_gained(<whose>[, except = echoes])`: `$event.amount` is
     /// how much. Kinds 1: not by a sigil that has such a condition.
     pub const LP_GAINED: u16 = 83;
+    /// A sigil's `duel_start()`: the first turn's Draw Phase starts, the
+    /// opening hands dealt. Each sigil hears it for its own player.
+    pub const DUEL_START: u16 = 84;
     /// `turned_face_up(this)`: this card was turned face-up, by a Flip
     /// Summon, an attack (after damage calculation) or a card effect
     /// (Royal Keeper).
@@ -2717,6 +2733,8 @@ tests! {
     FUSION_SUMMONED = "fusion_summoned",
     // A Counter Trap Card (Jin Trio can't answer one).
     COUNTER_TRAP = "counter_trap",
+    // Its latest activation on the chain can be negated (Solemn Relic).
+    NEGATABLE = "negatable",
 }
 
 /// What a `lists:` entry lists a card for.
