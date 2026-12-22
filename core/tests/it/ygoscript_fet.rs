@@ -1154,3 +1154,35 @@ fn watapon_is_not_summoned_by_the_draw_phase_draw() {
     assert!(d.players[1].hand.contains(&WATAPON));
     assert!(monsters(&d, 1).is_empty());
 }
+
+pub const UNION_ATTACK: CardId = 60399954;
+
+#[test]
+fn union_attack_adds_the_others_atk_in_the_battle_phase_only_and_the_others_cannot_attack() {
+    let mut d = third_turn(&[UNION_ATTACK]);
+    atk_pos(&mut d, 0, 0, BIG_KOALA);
+    atk_pos(&mut d, 0, 1, SANGAN);
+    atk_pos(&mut d, 0, 2, SILVER_FANG);
+    def_up(&mut d, 0, 3, SANGAN);
+    let koala = atk(&d, 0, 0);
+    let others = atk(&d, 0, 1) + atk(&d, 0, 2);
+    play(&mut d, hand0(), |t| t.contains(&CardRef::monster(0, 0)));
+    assert_eq!(atk(&d, 0, 0), koala, "not in the Main Phase");
+    to_phase(&mut d, Phase::Battle);
+    assert_eq!(atk(&d, 0, 0), koala + others);
+    assert!(attack_options(&d, 1).is_empty() && attack_options(&d, 2).is_empty(), "the others can't attack");
+    assert!(!attack_options(&d, 0).is_empty());
+    d.apply(Action::Attack { attacker: 0, target: duel_core::action::AttackTarget::Direct }).unwrap();
+    run(&mut d);
+    assert_eq!(lp(&d)[1], 8000, "no battle damage");
+}
+
+#[test]
+fn union_attack_cannot_be_activated_in_main_phase_2_or_without_a_face_up_monster() {
+    let mut d = third_turn(&[UNION_ATTACK]);
+    assert!(options_at(&d, hand0()).is_empty());
+    atk_pos(&mut d, 0, 0, BIG_KOALA);
+    assert!(!options_at(&d, hand0()).is_empty());
+    to_phase(&mut d, Phase::Main2);
+    assert!(options_at(&d, hand0()).is_empty());
+}

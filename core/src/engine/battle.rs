@@ -12,6 +12,39 @@ impl Duel {
     }
 
     /// Whether `p`'s monsters may attack at all.
+    /// Union Attack: at the start of the Battle Phase each monster picked
+    /// adds up the ATK of the other face-up Attack Position monsters.
+    pub(super) fn union_attack_totals(&mut self) {
+        for k in 0..self.union_attacks.len() {
+            let (uid, p, turn, _) = self.union_attacks[k];
+            if turn != self.turn {
+                continue;
+            }
+            let total: i32 = (0..MONSTER_ZONES)
+                .map(|z| CardRef::monster(p, z))
+                .filter(|&r| self.field_card(r).is_some_and(|f| f.uid != uid && f.position == Position::FaceUpAttack))
+                .map(|r| self.atk(r))
+                .sum();
+            self.union_attacks[k].3 = Some(total);
+        }
+    }
+
+    /// Union Attack: the ATK its monster has gained this Battle Phase.
+    pub(super) fn union_attack_bonus(&self, r: CardRef) -> i32 {
+        if self.phase != Phase::Battle {
+            return 0;
+        }
+        let Some(uid) = self.field_card(r).map(|f| f.uid) else { return 0 };
+        self.union_attacks.iter().filter(|u| u.0 == uid && u.1 == r.player && u.2 == self.turn).filter_map(|u| u.3).sum()
+    }
+
+    /// Union Attack: the monster at `r` can't attack (another face-up
+    /// Attack Position monster of the one it was used on).
+    fn union_attack_bars(&self, r: CardRef) -> bool {
+        let Some(f) = self.field_card(r).filter(|f| f.position == Position::FaceUpAttack) else { return false };
+        self.union_attacks.iter().any(|u| u.1 == r.player && u.2 == self.turn && u.0 != f.uid)
+    }
+
     pub fn can_attack(&self, p: PlayerId) -> bool {
         !self.attacks_barred(p)
     }
@@ -36,6 +69,7 @@ impl Duel {
             && self.battle_ended != Some(self.turn)
             && !self.attack_barred_by_equip(r)
             && !self.attack_banned(r)
+            && !self.union_attack_bars(r)
             // Silent Doom's monster.
             && !self.tracked(r).is_some_and(|t| self.lasting.no_attack.contains(&t))
             // The LP its attack costs (Dark Elf).
@@ -788,6 +822,15 @@ impl Duel {
                 })
             {
                 out.damage[p] = Some((src, n));
+            }
+        }
+        // Union Attack: its monster inflicts no battle damage.
+        for p in 0..2 {
+            if let Some((src, _)) = out.damage[p]
+                && src.player != p
+                && self.field_card(src).is_some_and(|f| self.union_attacks.iter().any(|u| u.0 == f.uid && u.1 == src.player && u.2 == self.turn))
+            {
+                out.damage[p] = None;
             }
         }
         // Stone Statue of the Aztecs, Piranha Army.

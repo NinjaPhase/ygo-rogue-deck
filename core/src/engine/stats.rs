@@ -193,7 +193,7 @@ impl Duel {
         let lasting: i32 = self
             .field_card(r)
             .map_or(0, |m| m.boosts.iter().filter(|&&(_, _, t)| self.turn <= t && t != super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| if k == 0 { a } else { d }).sum());
-        let equips = equips + turn + lasting + if k == 0 { self.tributed_atk(r) } else { 0 };
+        let equips = equips + turn + lasting + if k == 0 { self.tributed_atk(r) + self.union_attack_bonus(r) } else { 0 };
         let races = self.races_of(r);
         let attributes = self.attributes_of(r);
         let field: i32 = self

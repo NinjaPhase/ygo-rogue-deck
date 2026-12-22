@@ -1207,6 +1207,11 @@ pub mod calls {
         // The battle damage those players take in this battle is doubled
         // (Cross Counter).
         ("double_battle_damage_to", "p", 'n'),
+        // The monster gains the total ATK of the controller's other face-up
+        // Attack Position monsters from the start of the Battle Phase, and
+        // inflicts no battle damage; those others can't attack (Union
+        // Attack).
+        ("union_attack", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.

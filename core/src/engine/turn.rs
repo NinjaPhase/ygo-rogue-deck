@@ -46,6 +46,11 @@ impl Duel {
         let tp = self.turn_player;
         if phase == Phase::Battle {
             self.bp_attacker = None;
+            self.union_attack_totals();
+        }
+        if phase == Phase::End || phase == Phase::Main2 {
+            let turn = self.turn;
+            self.union_attacks.retain(|u| u.2 >= turn);
         }
         // Vampire Lord, Mucus Yolk: this Standby Phase was the one.
         if self.phase == Phase::Standby && phase != Phase::Standby {

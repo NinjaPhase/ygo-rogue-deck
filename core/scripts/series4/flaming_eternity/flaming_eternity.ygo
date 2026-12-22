@@ -460,6 +460,19 @@ card watapon {
     }
 }
 
+// Rule `union-attack` (for review): the total is worked out at the start of
+// the Battle Phase, with no chain; it is not activatable in Main Phase 2.
+card union_attack {
+    effect {
+        label: "Target 1 face-up monster you control; add up the total ATK of all other face-up Attack Position monsters you currently control, then during the Battle Phase of this turn only, the monster gains that much ATK, but cannot inflict battle damage to your opponent, also other face-up Attack Position monsters cannot attack.";
+        condition: [ main_phase_1(), count(face_up & monster, $user.monster_zone) > 0 ];
+        resolve: [
+            target(face_up & monster, 1, $user.monster_zone, 1),
+            union_attack($target.1)
+        ];
+    }
+}
+
 // Traps.
 
 card assault_on_ghq {

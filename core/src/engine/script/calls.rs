@@ -839,6 +839,14 @@ impl Duel {
                 }
                 self.lasting.declared_number = i32::from(ctx.declared.remove(0));
             }
+            "union_attack" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) {
+                        let entry = (f.uid, r.player, self.turn, None);
+                        self.union_attacks.push(entry);
+                    }
+                }
+            }
             "double_battle_damage_to" => {
                 for p in as_players(st.stack.pop()) {
                     self.double_damage[p] = true;

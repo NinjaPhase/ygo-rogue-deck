@@ -276,6 +276,9 @@ pub struct Duel {
     /// The player whose battle damage is doubled in this battle (Cross
     /// Counter): the other player's monster inflicts it.
     double_damage: [bool; 2],
+    /// Union Attack: the monster (uid), its controller, the turn, and the
+    /// ATK it gained at the start of that turn's Battle Phase.
+    union_attacks: Vec<(crate::pile::Uid, PlayerId, u32, Option<i32>)>,
     /// Vampire Lord's.
     avenged: Vec<Avenged>,
     /// Monsters sent from the field to the GY by a Continuous Spell Card's
@@ -517,6 +520,7 @@ impl Duel {
             skip_draws: [0; 2],
             draw_locks: [None; 2],
             double_damage: [false; 2],
+            union_attacks: Vec::new(),
             avenged: Vec::new(),
             spell_sent: Vec::new(),
             effect_destroyed: Vec::new(),
