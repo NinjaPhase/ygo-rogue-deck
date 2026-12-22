@@ -469,6 +469,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 _ => Trigger::Ignition,
             },
         };
+        // Without it, a Quick-Play Spell would play as a Normal Spell.
+        if d.trigger == Trigger::Activate && card.subtypes.contains(&crate::card::Subtype::QuickPlay) {
+            return Err(format!("{}: a Quick-Play Spell's activation needs `speed: quick;`", card.name));
+        }
         if let Some([n, w]) = e.lasts {
             d.lasts = Some(Lasts { end_phases: n as u32, of: controller(w) });
         }

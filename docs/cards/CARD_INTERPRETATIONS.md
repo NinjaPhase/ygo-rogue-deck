@@ -228,7 +228,7 @@ PSCT punctuation says where each part of the text goes.
   activation. A Trap's activation is Spell Speed 2. (user, was D21, D43)
 - `spell-speeds` - `speed:` is written only where the card type doesn't
   give it: `speed: quick;` for a monster's Quick Effect or a Quick-Play
-  Spell. Counter Traps are Spell Speed 3: once a chain's last link is a
+  Spell (loading refuses a Quick-Play Spell without it). Counter Traps are Spell Speed 3: once a chain's last link is a
   Counter Trap, only a Counter Trap can answer it. (user, was D26, D95)
 - `requirements` - The compiler works out what a resolution needs to do
   anything, and the effect isn't offered without it. It covers exactly:

@@ -379,6 +379,7 @@ card fairys_hand_mirror {
 card tailor_of_the_fickle {
     effect {
         label: "Switch 1 Equip Card equipped to a monster to another correct target.";
+        speed: quick;
         condition: [ count(face_up & equip_card & can_move_equip, ($user | $opp).spell_trap_zone) > 0 ];
         resolve: [
             target(face_up & equip_card & can_move_equip, 1, ($user | $opp).spell_trap_zone, 1),

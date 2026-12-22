@@ -389,6 +389,15 @@ fn a_spell_answering_what_happened_must_be_quick_play() {
 }
 
 #[test]
+fn a_quick_play_spell_must_say_so() {
+    let spell = |card: &str, speed: &str| format!("card {card} {{ effect {{ label: \"x\"; {speed} resolve: [ draw($user, 1) ]; }} }}");
+    let err = db_with(&spell("limiter_removal", "")).err().expect("refused");
+    assert!(err.contains("speed: quick"), "{err}");
+    assert!(db_with(&spell("limiter_removal", "speed: quick;")).is_ok());
+    assert!(db_with(&spell("pot_of_greed", "")).is_ok(), "a Normal Spell needs none");
+}
+
+#[test]
 fn either_dark_magician_art_is_a_fusion_material() {
     let db = db_with("card dark_paladin { materials: [dark_magician, buster_blader]; }").unwrap();
     for magician in [DARK_MAGICIAN, DARK_MAGICIAN_LOB] {
