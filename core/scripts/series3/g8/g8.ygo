@@ -1,0 +1,42 @@
+// Yu-Gi-Oh! Duel Monsters 8's promotional cards (OCG, 2003-03-20).
+
+card knights_title {
+    lists: { dark_magician: mention, dark_magician_knight: special_summon };
+    effect {
+        label: "Tribute 1 face-up \"Dark Magician\"; Special Summon 1 \"Dark Magician Knight\" from your hand, Deck or Graveyard.";
+        needs_zone: false;
+        condition: [ count(name == dark_magician_knight, $user.hand | $user.deck | $user.graveyard) > 0 ];
+        cost: [ tribute(select(face_up & name == dark_magician, 1, $user.monster_zone)) ];
+        resolve: [
+            special_summon(select(name == dark_magician_knight & summonable, 1, $user.hand | $user.deck | $user.graveyard, select = true))
+        ];
+    }
+}
+
+card sages_stone {
+    lists: { dark_magician_girl: mention, dark_magician: special_summon };
+    effect {
+        label: "If you control a face-up \"Dark Magician Girl\": Special Summon 1 \"Dark Magician\" from your hand or Deck.";
+        condition: [ on_field(name == dark_magician_girl, $user) ];
+        resolve: [
+            on_field(name == dark_magician_girl, $user),
+            special_summon(select(name == dark_magician & summonable, 1, $user.hand | $user.deck, select = true))
+        ];
+    }
+}
+
+card satellite_cannon {
+    effect {
+        label: "This card cannot be destroyed by battle with a Level 7 or lower monster.";
+        continuous: [ cannot_be_destroyed_by_battle_with(level <= 7) ];
+    }
+    effect {
+        label: "During each of your End Phases: This card gains 1000 ATK.";
+        condition: [ during($user.end_phase), count(face_up, this) > 0 ];
+        resolve: [ count(face_up, this) > 0, add_counter(this) ];
+    }
+    effect {
+        label: "If this card attacks, this increased ATK returns to 0, after damage calculation.";
+        continuous: [ counters_go_after_attack(this_card), boost(this, 1000, 0, per = counters(this)) ];
+    }
+}

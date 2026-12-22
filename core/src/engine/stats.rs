@@ -115,10 +115,10 @@ impl Duel {
         };
         // Megamorph: doubled while its controller has less LP, halved
         // while more.
-        let immune = self.spell_immune(r);
+        let immune = |at: CardRef| self.immune_to(r, at);
         let base = match self.equips_of(r).into_iter().find(|&(id, eq)| {
             k == 0
-                && !immune
+                && !immune(eq)
                 && !self.negated_at(eq)
                 && self.card(id).is_some_and(|c| c.continuous().any(|c| *c == Continuous::EquippedLpScaledAtk))
         }) {
@@ -132,11 +132,10 @@ impl Duel {
             }
             None => base,
         };
-        let spell_card = |at: CardRef| self.card_at(at).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Spell);
         let equips: i32 = self
             .equips_of(r)
             .into_iter()
-            .filter(|&(_, eq)| !(immune && spell_card(eq)))
+            .filter(|&(_, eq)| !immune(eq))
             .filter(|&(_, eq)| !self.negated_at(eq))
             .filter_map(|(_, eq)| self.field_card(eq))
             .filter(|f| f.position.is_face_up())
@@ -152,13 +151,13 @@ impl Duel {
         let lasting: i32 = self
             .field_card(r)
             .map_or(0, |m| m.boosts.iter().filter(|&&(_, _, t)| self.turn <= t && t != super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| if k == 0 { a } else { d }).sum());
-        let equips = equips + turn + lasting;
+        let equips = equips + turn + lasting + if k == 0 { self.tributed_atk(r) } else { 0 };
         let races = self.races_of(r);
         let attributes = self.attributes_of(r);
         let field: i32 = self
             .continuous()
             .into_iter()
-            .filter(|&(_, at, _)| !(immune && spell_card(at)))
+            .filter(|&(_, at, _)| !immune(at))
             .filter_map(|(p, at, c)| match c {
                 Continuous::Boost { races: rs, atk, def } if rs.iter().any(|x| races.iter().any(|y| y.eq_ignore_ascii_case(x))) => {
                     Some(if k == 0 { atk } else { def })
@@ -196,7 +195,7 @@ impl Duel {
                 let each = self
                     .equips_of(r)
                     .into_iter()
-                    .filter(|&(_, eq)| !(immune && spell_card(eq)))
+                    .filter(|&(_, eq)| !immune(eq))
                     .filter(|&(_, eq)| !self.negated_at(eq) && self.field_card(eq).is_some_and(|f| f.position.is_face_up()))
                     .filter(|&(id, _)| self.card(id).is_some_and(|c| c.continuous().any(|c| *c == Continuous::EquippedAttackHalfTarget)))
                     .count() as i32;
@@ -386,10 +385,32 @@ impl Duel {
         self.own_rule(r, rule::SPELL_IMMUNE)
     }
 
+    /// The monster at `r` is unaffected by the effects of `p`'s Spells now,
+    /// as above or while that player's opponent's card says so (Metallizing
+    /// Parasite - Lunatite).
+    pub(super) fn spell_immune_from(&self, r: CardRef, p: PlayerId) -> bool {
+        self.spell_immune(r) || !self.rules(rule::OPPONENT_SPELL_IMMUNE).is_empty() && self.live_rules(rule::OPPONENT_SPELL_IMMUNE).iter().any(|&(at, pred)| at.player != p && self.script_pred_on(at, pred, r))
+    }
+
     /// The card at `by` is a Spell, whose effects leave the monster at `r`
     /// alone.
     fn immune_to(&self, r: CardRef, by: CardRef) -> bool {
-        self.card_at(by).and_then(|id| self.card(id)).is_some_and(|c| c.kind == crate::card::CardKind::Spell) && self.spell_immune(r)
+        self.card_at(by).and_then(|id| self.card(id)).is_some_and(|c| c.kind == crate::card::CardKind::Spell) && self.spell_immune_from(r, by.player)
+    }
+
+    /// The original ATK of the monster at `r`, face-up or not.
+    pub(super) fn original_atk_of(&self, r: CardRef) -> i32 {
+        self.original_stats(r).or(self.field_card(r).and_then(|m| m.base_stats)).map_or_else(|| self.base_atk(r), |s| s[0]).max(0)
+    }
+
+    /// What Great Maju Garzett at `r` gains: twice the original ATK of the
+    /// monster Tributed for it.
+    fn tributed_atk(&self, r: CardRef) -> i32 {
+        if self.lasting.tributed_atk.is_empty() || !self.own_rule(r, rule::TRIBUTED_ATK_DOUBLED) {
+            return 0;
+        }
+        let uid = self.field_card(r).map(|m| m.uid);
+        self.lasting.tributed_atk.iter().find(|(u, _)| Some(*u) == uid).and_then(|(_, a)| a.first()).map_or(0, |a| a * 2)
     }
 
     /// The monster at `r` can't be attacked now (The Legendary Fisherman).
@@ -465,6 +486,10 @@ impl Duel {
         let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { return false };
         // A Spell/Trap as a monster (Magical Hats): no effects.
         if f.negated_turn == Some(self.turn) || f.hat {
+            return true;
+        }
+        // Judgment of the Pharaoh.
+        if matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.lasting.negated_spell_traps.contains(&(r.player, self.turn)) {
             return true;
         }
         depth > 0 && negators.iter().any(|&(at, pred)| at != r && self.script_pred_on(at, pred, r) && !self.negated_by(at, negators, depth - 1))

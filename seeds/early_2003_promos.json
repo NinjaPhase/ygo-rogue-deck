@@ -1,0 +1,116 @@
+{
+  "name": "Promos of early 2003",
+  "desc": "Turn 3, your Main Phase 1. Volume 31, Duel Monsters 8 and its guides, Limited Edition 5. The Set Judgment of the Pharaoh asks which effect: Yu-Jo Friendship and Unity are in your GY. Knight's Title Tributes Dark Magician for Dark Magician Knight (it destroys 1 card); Sage's Stone brings another Dark Magician while Dark Magician Girl is up. Polymerization makes Dark Paladin, which discards a card to stop a Spell. Satellite Cannon gains 1000 each of your End Phases and loses it once it attacks. Hannibal Necromancer spends its counter on their face-up Trap. Magic Formula is for the Dark Magicians; Silent Doom brings a Normal Monster that can't attack. In their turn the Set Cloning copies the monster they summon.",
+  "seed": 2307,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "deck": [
+        "Silver Fang",
+        "Dark Magician Knight",
+        46986414,
+        "Chopman the Desperate Outlaw",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "Dark Paladin"
+      ],
+      "grave": [
+        "Yu-Jo Friendship",
+        "Unity",
+        "Summoned Skull"
+      ],
+      "monsters": [
+        {
+          "card": 46986414,
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Dark Magician Girl",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Goblin Zombie",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Judgment of the Pharaoh",
+          "zone": 0
+        },
+        {
+          "card": "Cloning",
+          "zone": 1
+        }
+      ],
+      "hand": [
+        "Knight's Title",
+        "Sage's Stone",
+        "Satellite Cannon",
+        "Gernia",
+        "Hannibal Necromancer",
+        "Soul Taker",
+        "Magic Formula",
+        "Magician's Valkyria",
+        "Silent Doom",
+        "Victory Dragon",
+        "Polymerization",
+        "Buster Blader",
+        46986414,
+        "Raigeki"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Raigeki"
+      ],
+      "deck": [
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Blue-Eyes White Dragon"
+      ],
+      "monsters": [
+        {
+          "card": "Summoned Skull",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "set",
+          "zone": 1
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Spatial Collapse",
+          "zone": 0,
+          "up": true
+        },
+        {
+          "card": "Sakuretsu Armor",
+          "zone": 1
+        }
+      ]
+    }
+  }
+}

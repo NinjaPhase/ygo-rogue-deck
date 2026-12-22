@@ -871,6 +871,9 @@ pub mod calls {
         // The Union Monsters equipped to these monsters by their own
         // effect.
         ("unions_on", "c", 'c'),
+        // The cards linked to those (Battle-Scarred, for the Archfiend it is
+        // on).
+        ("linked_to", "c", 'c'),
         // The monsters this Union Monster could be equipped to now
         // (Formation Union).
         ("union_hosts", "c", 'c'),
@@ -887,6 +890,19 @@ pub mod calls {
         // This card is in its GY because their card effect sent it there,
         // from its owner's possession (Neko Mane King).
         ("sent_by_effect_of", "p", 'b'),
+        // The battle damage just dealt to that player (Cestus of Dagla).
+        ("battle_damage_dealt", "p", 'i'),
+        // They activated a card or effect this turn (Chaos Emperor Dragon -
+        // Envoy of the End).
+        ("has_activated", "p", 'b'),
+        // The last Spell Card this card got a counter for was theirs (Tower
+        // of Babel).
+        ("counted_spell_of", "p", 'b'),
+        // How many cards were banished together, for `cards_banished()`
+        // (Soul Absorption).
+        ("cards_banished_count", "", 'i'),
+        // It is their Draw Phase (Heart of the Underdog).
+        ("draw_phase", "p", 'b'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -939,6 +955,52 @@ pub mod calls {
         // As `union_equip`, by the effect of another card: the Union
         // Monster gets none of its own effects (Union Rider).
         ("equip_captive", "cc", 'n'),
+        // That many counters go from each of those cards; as a cost it
+        // can't be paid with fewer (Legendary Flame Lord).
+        ("remove_counters", "ci", 'n'),
+        // Those monsters can't be Tributed while they stay on the field
+        // (Archfiend's Roar).
+        ("cannot_be_tributed", "c", 'n'),
+        // Those monsters can't attack while they stay face-up on the field
+        // (Silent Doom).
+        ("cannot_attack_while_face_up", "c", 'n'),
+        // They can't activate any other card or effect for the rest of the
+        // turn. In `cost:`, an oath (Chaos Emperor Dragon).
+        ("no_activations", "p", 'n'),
+        // They can't activate monster effects for the rest of the turn
+        // (Judgment of the Pharaoh).
+        ("no_monster_effects", "p", 'n'),
+        // They can't activate Spell or Trap Cards, or the effects of face-up
+        // ones, for the rest of the turn; they can still Set them (Sasuke
+        // Samurai #2).
+        ("no_spell_trap_activations", "p", 'n'),
+        // They can't Set Spells or Traps for the rest of the turn (Judgment
+        // of the Pharaoh).
+        ("no_spell_trap_sets", "p", 'n'),
+        // The Spells and Traps they have on the field are negated for the
+        // rest of the turn (Judgment of the Pharaoh).
+        ("negate_spell_traps_this_turn", "p", 'n'),
+        // They can't activate cards with those cards' names for the rest of
+        // the Duel (Cursed Seal of the Forbidden Spell).
+        ("forbid_names", "pc", 'n'),
+        // They win at the end of the 20th turn, this one the 1st (Final
+        // Countdown).
+        ("final_countdown", "p", 'n'),
+        // Once this turn, they may have a die roll, either player's, rolled
+        // again (Dice Re-Roll).
+        ("redo_dice_this_turn", "p", 'n'),
+        // The battle damage those monsters deal by attacking directly this
+        // turn becomes that much (Dark Scorpion Combination).
+        ("direct_damage_becomes", "ci", 'n'),
+        // An Equip Spell in a GY is equipped to this monster, as its own
+        // effect would (Chopman the Desperate Outlaw).
+        ("equip_from_graveyard", "c", 'n'),
+        // The first cards are destroyed when the others are destroyed and
+        // sent to the GY (Cloning's Token).
+        ("destroyed_along_with", "cc", 'n'),
+        // `summon_copy_token(..., original = true)`: with the monster's
+        // original Type, Attribute, Level, ATK and DEF (Cloning).
+        ("summon_original_token", "kc", 'c'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -966,6 +1028,18 @@ pub mod summon_rule {
     /// `no_special_summon`: it can't be Special Summoned at all (the
     /// Spirit monsters).
     pub const NO_SPECIAL_SUMMON: u16 = 5;
+    /// `no_summon_without_archfiend`: it can't be Normal or Flip Summoned
+    /// unless its player controls a face-up "Archfiend" monster; it can be
+    /// Set (Terrorking Archfiend).
+    pub const NEEDS_ARCHFIEND: u16 = 6;
+    /// `no_revival`: only its own summon procedure (or the card
+    /// `special_only(by = ...)` names) Special Summons it, even after that
+    /// (Chaos Emperor Dragon, Dark Magician Knight).
+    pub const NO_REVIVAL: u16 = 7;
+    /// `must_tribute(3, DRAGON)`: Tribute Summoned or Set only by Tributing
+    /// that many monsters of the Type (Victory Dragon). The Type's index,
+    /// the count from bit 8 up.
+    pub const MUST_TRIBUTE: u16 = 63;
     /// `can_tribute(3, monster | spell_trap)`: it may be Tribute Summoned
     /// (not Set) by Tributing that many, while the opponent controls a
     /// monster (`EXTRA_FOR_MONSTERS`) or a Spell or Trap (Gilford the
@@ -1176,6 +1250,46 @@ pub mod rule {
     /// `stays_on_field(this_card)`: a Normal Spell/Trap that stays on the
     /// field after it resolves (Different Dimension Capsule).
     pub const STAYS_ON_FIELD: u16 = 84;
+    /// `cannot_be_destroyed_by_opponents_effects(<filter>)`: the cards it
+    /// holds for aren't destroyed by card effects of this card's
+    /// controller's opponent (Pandemonium Watchbear).
+    pub const OPPONENT_EFFECT_PROOF: u16 = 85;
+    /// `unaffected_by_opponents_spells(<filter>)`: the monsters it holds
+    /// for are unaffected by the Spell effects of this card's controller's
+    /// opponent (Metallizing Parasite - Lunatite).
+    pub const OPPONENT_SPELL_IMMUNE: u16 = 86;
+    /// `must_attack(<filter>)`: while a monster it holds for can attack,
+    /// its controller must enter the Battle Phase and can't leave it
+    /// (Berserk Gorilla).
+    pub const MUST_ATTACK: u16 = 87;
+    /// `no_battle_phases(<filter>)`: while it holds for this card, neither
+    /// player can conduct a Battle Phase (D.D. Borderline).
+    pub const NO_BATTLE_PHASES: u16 = 88;
+    /// `five_cards_each(this_card)`: each player can have 5 cards on the
+    /// field (Spatial Collapse).
+    pub const FIVE_CARDS_EACH: u16 = 89;
+    /// `no_discard_costs(this_card)`: neither player can activate an effect
+    /// by discarding (Goblin of Greed).
+    pub const NO_DISCARD_COSTS: u16 = 90;
+    /// `counts_spells(this_card)`: it gets a counter each time a Spell Card
+    /// resolves, no chain (Tower of Babel, Legendary Flame Lord).
+    pub const COUNTS_SPELLS: u16 = 91;
+    /// `negated_on_a_roll_of_3(<filter>)` and so on: as an effect of a card
+    /// the opponent controls that targets a card it holds for resolves, a
+    /// die is rolled; on those numbers it is negated and its card destroyed
+    /// (the "Archfiend" monsters).
+    pub const ROLL_3: u16 = 92;
+    pub const ROLL_2_5: u16 = 93;
+    pub const ROLL_1_3_6: u16 = 94;
+    /// `counters_go_after_attack(this_card)`: its counters are removed after
+    /// damage calculation if it attacked (Satellite Cannon).
+    pub const COUNTERS_GO_AFTER_ATTACK: u16 = 95;
+    /// `tributed_atk_doubled(this_card)`: Tribute Summoned, its ATK is twice
+    /// the original ATK of 1 monster Tributed for it (Great Maju Garzett).
+    pub const TRIBUTED_ATK_DOUBLED: u16 = 96;
+    /// `wins_the_match(this_card)`: a Duel is a whole Match here, so winning
+    /// the Duel is all it does (Victory Dragon).
+    pub const WINS_THE_MATCH: u16 = 97;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1227,6 +1341,19 @@ pub mod rule {
         ("destroyed_instead_in_battle", DESTROYED_INSTEAD_IN_BATTLE),
         ("destroyed_instead", DESTROYED_INSTEAD),
         ("stays_on_field", STAYS_ON_FIELD),
+        ("cannot_be_destroyed_by_opponents_effects", OPPONENT_EFFECT_PROOF),
+        ("unaffected_by_opponents_spells", OPPONENT_SPELL_IMMUNE),
+        ("must_attack", MUST_ATTACK),
+        ("no_battle_phases", NO_BATTLE_PHASES),
+        ("five_cards_each", FIVE_CARDS_EACH),
+        ("no_discard_costs", NO_DISCARD_COSTS),
+        ("counts_spells", COUNTS_SPELLS),
+        ("negated_on_a_roll_of_3", ROLL_3),
+        ("negated_on_a_roll_of_2_5", ROLL_2_5),
+        ("negated_on_a_roll_of_1_3_6", ROLL_1_3_6),
+        ("counters_go_after_attack", COUNTERS_GO_AFTER_ATTACK),
+        ("tributed_atk_doubled", TRIBUTED_ATK_DOUBLED),
+        ("wins_the_match", WINS_THE_MATCH),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -1721,6 +1848,24 @@ pub mod event {
     /// `monsters_sent_to_graveyard(who)`: once for the monsters sent to
     /// their GY at the same time (Coffin Seller).
     pub const MONSTERS_TO_GRAVEYARD: u16 = 73;
+    /// `cards_banished()`: cards were banished, from anywhere: once for
+    /// those banished together (Soul Absorption).
+    pub const CARDS_BANISHED: u16 = 74;
+    /// `destroyed_to_graveyard(this)`: this card was destroyed, wherever it
+    /// was, and sent to the GY (Granadora). `destroyed_to_graveyard(<who>)`,
+    /// `not_by_battle = true` or not: a monster on their field was
+    /// (Desrook Archfiend, Pandemonium).
+    pub const DESTROYED_TO_GRAVEYARD: u16 = 75;
+    /// `spell_counted(this)`: `counts_spells` put a counter on this card
+    /// (Tower of Babel).
+    pub const SPELL_COUNTED: u16 = 76;
+    /// `damage_step_end_attacked(this)`: as `damage_step_end`, for the
+    /// monster attacked; the event's card is the attacker (Des Kangaroo).
+    pub const DAMAGE_STEP_END_ATTACKED: u16 = 77;
+    /// `spell_resolved($user | $opp)`: a Spell Card whose activation wasn't
+    /// negated finished resolving; the player who activated it uses the
+    /// effect, `$user` in it (Spirit of the Pot of Greed).
+    pub const SPELL_RESOLVED: u16 = 78;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -1761,9 +1906,15 @@ pub const FROM_EXTRA: u16 = 160;
 /// `from: union;`: a Union Monster's effect while it is an Equip Card by
 /// its own effect.
 pub const FROM_UNION: u16 = 161;
+/// `from: banished;`: an End Phase effect that works while the card is
+/// banished (D.D. Scout Plane).
+pub const FROM_BANISHED: u16 = 162;
 /// OR'd into `Op::Select`'s flags: the number on top of the stack says
 /// whether none may be picked (Spell Shield Type-8).
 pub const SELECT_OPTIONAL: u16 = 0x40;
+/// `select(..., different_names = true)`: no two cards of the same name
+/// (Mustering of the Dark Scorpions).
+pub const SELECT_DISTINCT: u16 = 0x80;
 
 pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_zone", "spell_trap_zone", "field_zone", "extra_deck"];
 
@@ -1938,6 +2089,18 @@ tests! {
     // A face-up Union Monster in a Monster Zone with a monster its own
     // effect could equip it to now (Formation Union).
     CAN_EQUIP_AS_UNION = "can_equip_as_union",
+    // On the field, its effects not negated.
+    EFFECTIVE = "effective",
+    // An Equip Spell in a GY that its own effect could equip to this card
+    // now (Chopman the Desperate Outlaw).
+    COULD_EQUIP_THIS = "could_equip_this",
+    // Banished this turn (D.D. Scout Plane).
+    BANISHED_THIS_TURN = "banished_this_turn",
+    // As `avenged_this_standby`, and it was face-up (Gernia).
+    AVENGED_FACE_UP = "avenged_face_up",
+    // A Ritual Monster in its owner's hand that some of their other monsters
+    // make exactly the Level of (Contract with the Abyss).
+    RITUAL_READY = "ritual_ready",
 }
 
 /// What a `lists:` entry lists a card for.

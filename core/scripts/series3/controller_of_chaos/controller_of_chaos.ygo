@@ -1,0 +1,562 @@
+// Controller of Chaos (OCG, 2003-04-24): 52 cards with effects, among them
+// the "Chaos" monsters summoned by banishing LIGHT and DARK monsters.
+
+// Monsters.
+
+card des_kangaroo {
+    effect {
+        label: "If the ATK of a monster that attacks this monster in Defense Position is lower than the DEF of this card, destroy the attacking monster. (Damage calculation is applied normally.)";
+        condition: [ when(damage_step_end_attacked(this)), count(defense_position, this) > 0, $event.card.atk < this.def ];
+        resolve: [ destroy(all(on_field, $event.card)) ];
+    }
+}
+
+card crimson_ninja {
+    effect {
+        label: "FLIP: Target 1 Trap Card on the field; destroy that target. (If the target is Set, reveal it, and destroy it if it is a Trap Card. Otherwise, return it to its original position.)";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target((trap & face_up) | face_down, 1, ($user | $opp).spell_trap_zone, 1),
+            reveal($target.1),
+            destroy(all(trap, $target.1))
+        ];
+    }
+}
+
+card strike_ninja {
+    effect {
+        label: "(Quick Effect): You can banish 2 DARK monsters from your GY; banish this face-up card until the End Phase. You can only use this effect of \"Strike Ninja\" once per turn.";
+        speed: quick;
+        limit: once_per_turn_by_name;
+        cost: [ banish(select(monster & attribute == DARK, 2, $user.graveyard)) ];
+        resolve: [ banish(all(face_up, this), back = end_phase) ];
+    }
+}
+
+card gale_lizard {
+    effect {
+        label: "FLIP: Target 1 monster your opponent controls; return that target to the hand.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ target(monster, 1, $opp.monster_zone, 1), return_to_hand($target.1) ];
+    }
+}
+
+card spirit_of_the_pot_of_greed {
+    lists: { pot_of_greed: mention };
+    // `$user` is the player who activated "Pot of Greed" (rule
+    // `spirit-of-the-pot-of-greed`).
+    effect {
+        label: "While this card is in face-up Attack Position on the field, if a player activates \"Pot of Greed\", they can draw 1 more card.";
+        condition: [ when(spell_resolved($user | $opp)), count(name == pot_of_greed, $event.card) > 0, count(attack_position, this) > 0 ];
+        optional: true;
+        prompt: "Draw 1 more card?";
+        resolve: [ count(face_up & attack_position, this) > 0, draw($user, 1) ];
+    }
+}
+
+card chopman_the_desperate_outlaw {
+    effect {
+        label: "When this card is Flip Summoned, you can equip 1 Equip Spell Card in your Graveyard to this card.";
+        condition: [ when(summoned(this, FLIP)) ];
+        optional: true;
+        prompt: "Equip 1 Equip Spell in your GY to \"Chopman the Desperate Outlaw\"?";
+        resolve: [ target(could_equip_this, 1, $user.graveyard, 1), equip_from_graveyard($target.1) ];
+    }
+}
+
+card sasuke_samurai_3 {
+    effect {
+        label: "When this card inflicts Battle Damage to your opponent's LP, your opponent draws cards until his/her hand has 7 cards.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ if(count(card, $opp.hand) < 7, [ draw($opp, 7 - count(card, $opp.hand)) ]) ];
+    }
+}
+
+card d_d_scout_plane {
+    effect {
+        label: "Once per turn, during the End Phase, if this card is currently banished, and was banished this turn: Special Summon it in face-up Attack Position.";
+        from: banished;
+        condition: [ during(($user | $opp).end_phase), count(face_up & banished_this_turn, this) > 0 ];
+        // With no free zone it goes to the GY (rule `d-d-scout-plane`).
+        needs_zone: false;
+        resolve: [
+            if(can_special_summon($user) & free_zones($user) > 0, [ special_summon(this, position = attack) ], [ send_to_graveyard(this) ])
+        ];
+    }
+}
+
+card berserk_gorilla {
+    effect {
+        label: "If this card is in face-up Defense Position, destroy this card. This card must attack if able.";
+        continuous: [ destroy_unless(count(face_up & defense_position, this) == 0), must_attack(this_card) ];
+    }
+}
+
+card freed_the_brave_wanderer {
+    effect {
+        label: "Once per turn: You can banish 2 LIGHT monsters from your Graveyard to target 1 face-up monster on the field with higher ATK than this face-up card; destroy that target.";
+        limit: once_per_turn;
+        cost: [ banish(select(monster & attribute == LIGHT, 2, $user.graveyard)) ];
+        resolve: [
+            target(face_up & atk > this.atk, 1, ($user | $opp).monster_zone, 1),
+            destroy(all(face_up & (atk > this.atk | count(face_up, this) == 0), $target.1))
+        ];
+    }
+}
+
+card coach_goblin {
+    effect {
+        label: "While this card is face-up on your side of the field, you can return 1 Normal Monster Card in your hand to the bottom of your Deck during your End Phase to draw 1 card from your Deck. You can only use this effect once per turn.";
+        condition: [ during($user.end_phase) ];
+        optional: true;
+        prompt: "Return 1 Normal Monster from your hand to the bottom of your Deck to draw 1 card?";
+        cost: [ select(monster & !effect, 1, $user.hand, 1), reveal($out.1), to_deck_bottom($out.1) ];
+        resolve: [ count(face_up, this) > 0, draw($user, 1) ];
+    }
+}
+
+card witch_doctor_of_chaos {
+    effect {
+        label: "FLIP: Select 1 Monster Card from you or your opponent's Graveyard. Remove it from play.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ target(monster, 1, ($user | $opp).graveyard, 1), banish($target.1) ];
+    }
+}
+
+card chaos_necromancer {
+    effect {
+        label: "The ATK of this card is the number of Monster Cards in your Graveyard x 300.";
+        continuous: [ boost(this, 300, 0, per = count(monster, $user.graveyard)) ];
+    }
+}
+
+card chaosrider_gustaph {
+    effect {
+        label: "Once per turn, you can remove from play up to 2 Spell Cards from your Graveyard. This card gains 300 ATK for each card removed, until the end of your opponent's next turn.";
+        limit: once_per_turn;
+        resolve: [
+            banish(select(spell, 2, $user.graveyard, up_to = true), 1),
+            boost(all(face_up, this), 300 * count($out.1), 0, until = end_of_opponents_turn)
+        ];
+    }
+}
+
+card inferno {
+    summon_condition: special_only;
+    summon banish_summon(attribute == FIRE, 1) { label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 FIRE monster from your GY."; }
+    effect {
+        label: "If this card destroys an opponent's monster by battle and sends it to the GY: Inflict 1500 damage to your opponent.";
+        condition: [ when(destroys_by_battle(this)) ];
+        resolve: [ damage($opp, 1500) ];
+    }
+}
+
+card fenrir {
+    summon_condition: special_only;
+    summon banish_summon(attribute == WATER, 2) { label: "This card cannot be Normal Summoned or Set. This card can only be Special Summoned by removing from play 2 WATER monsters in your Graveyard."; }
+    effect {
+        label: "When this card destroys an opponent's monster as a result of battle, your opponent skips their next Draw Phase.";
+        // Wherever the monster went (rule `fenrir`).
+        condition: [ when(defeats(this)), count(face_up, this) > 0 ];
+        resolve: [ skip_next($opp, draw_phase) ];
+    }
+}
+
+card gigantes {
+    summon_condition: special_only;
+    summon banish_summon(attribute == EARTH, 1) { label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 EARTH monster from your GY."; }
+    effect {
+        label: "If this card is destroyed by battle and sent to the GY: Destroy all Spells and Traps on the field.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ destroy(all(spell | trap, ($user | $opp).field)) ];
+    }
+}
+
+card silpheed {
+    summon_condition: special_only;
+    summon banish_summon(attribute == WIND, 1) { label: "This card cannot be Normal Summoned or Set. This card can only be Special Summoned by removing from play 1 WIND monster in your Graveyard."; }
+    effect {
+        label: "When this card is destroyed as a result of battle and sent to the Graveyard, your opponent discards 1 random card from their hand.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card chaos_sorcerer {
+    summon_condition: special_only;
+    summon chaos_summon { label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 LIGHT and 1 DARK monster from your GY."; }
+    effect {
+        label: "Once per turn: You can target 1 face-up monster on the field; banish that target. This card cannot attack the turn you activate this effect.";
+        limit: once_per_turn;
+        condition: [ count(attacked, this) == 0 ];
+        cost: [ cannot_attack_this_turn(this) ];
+        resolve: [ target(face_up, 1, ($user | $opp).monster_zone, 1), banish(all(face_up, $target.1)) ];
+    }
+}
+
+card gren_maju_da_eiza {
+    effect {
+        label: "This card's ATK/DEF are each equal to the number of your banished cards x 400.";
+        continuous: [ boost(this, 400, 400, per = count(card, $user.banished)) ];
+    }
+}
+
+card black_luster_soldier_envoy_of_the_beginning {
+    summon_condition: special_only;
+    summon chaos_summon { label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 LIGHT and 1 DARK monster from your GY."; }
+    effect {
+        label: "Once per turn, you can activate 1 of these effects. ● Target 1 monster on the field; banish it. This card cannot attack the turn this effect is activated.";
+        limit: once_per_turn_shared;
+        condition: [ count(attacked, this) == 0 ];
+        cost: [ cannot_attack_this_turn(this) ];
+        resolve: [ target(monster, 1, ($user | $opp).monster_zone, 1), banish($target.1) ];
+    }
+    effect {
+        label: "● If this attacking card destroys an opponent's monster by battle: It can make a second attack in a row.";
+        limit: once_per_turn_shared;
+        condition: [ when(defeats(this)), turn_of($user), count(face_up & attacked, this) > 0 ];
+        optional: true;
+        prompt: "Let \"Black Luster Soldier - Envoy of the Beginning\" make a second attack in a row?";
+        resolve: [ extra_attack(all(face_up, this)) ];
+    }
+}
+
+card drillago {
+    effect {
+        label: "If the only cards your opponent controls are face-up monsters with 1600 or more ATK, this card can attack your opponent directly.";
+        continuous: [
+            direct_attack_if(count(card, $opp.field) == count(face_up & atk >= 1600, $opp.monster_zone))
+        ];
+    }
+}
+
+card lekunga {
+    lists: { lekunga_token: special_summon };
+    effect {
+        label: "You can banish 2 WATER monsters from your Graveyard; Special Summon 1 \"Lekunga Token\" (Plant-Type/WATER/Level 2/ATK 700/DEF 700) in Attack Position.";
+        cost: [ banish(select(monster & attribute == WATER, 2, $user.graveyard)) ];
+        resolve: [ summon_tokens(lekunga_token, 1, position = attack) ];
+    }
+}
+
+card lord_poison {
+    effect {
+        label: "If this card is destroyed by battle and sent to the Graveyard: Target 1 Plant-Type monster in your Graveyard, except \"Lord Poison\"; Special Summon that target.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [
+            target(monster & race == PLANT & name != lord_poison & summonable, 1, $user.graveyard, 1),
+            special_summon($target.1)
+        ];
+    }
+}
+
+card bowganian {
+    effect {
+        label: "Once per turn, during your Standby Phase: Inflict 600 damage to your opponent.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [ damage($opp, 600) ];
+    }
+}
+
+card granadora {
+    effect {
+        label: "When this monster is Normal Summoned, Flip Summoned or Special Summoned, increase your LP by 1000 points.";
+        condition: [ when(summoned(this, NORMAL | FLIP | SPECIAL)) ];
+        resolve: [ gain_lp($user, 1000) ];
+    }
+    effect {
+        label: "When this card is destroyed and sent to the Graveyard, you take 2000 points of damage.";
+        condition: [ when(destroyed_to_graveyard(this)) ];
+        resolve: [ damage($user, 2000) ];
+    }
+}
+
+card chaos_emperor_dragon_envoy_of_the_end {
+    summon_condition: special_only, no_revival;
+    summon chaos_summon { label: "Cannot be Normal Summoned/Set. Must be Special Summoned (from your hand) by banishing 1 LIGHT and 1 DARK monster from your GY."; }
+    effect {
+        label: "Once per turn: You can pay 1000 LP; send as many cards in both players' hands and on the field as possible to the GY, then inflict 300 damage to your opponent for each card sent to the opponent's GY by this effect. You cannot activate other cards or effects during the turn you activate this card's effect.";
+        limit: once_per_turn;
+        condition: [ !has_activated($user) ];
+        cost: [ pay_lp($user, 1000), no_activations($user) ];
+        resolve: [
+            remember(count(card, $opp.graveyard)),
+            send_to_graveyard(all(card, ($user | $opp).hand | ($user | $opp).field)),
+            damage($opp, 300 * (count(card, $opp.graveyard) - declared()))
+        ];
+    }
+}
+
+// Spells.
+
+card fuhma_shuriken {
+    effect {
+        label: "Equip only to a \"Ninja\" monster. It gains 700 ATK.";
+        resolve: [ equip_only(archetype("Ninja"), 700, 0) ];
+    }
+    effect {
+        label: "When this card is sent from the field to the Graveyard: Inflict 700 damage to your opponent.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        resolve: [ damage($opp, 700) ];
+    }
+}
+
+card heart_of_the_underdog {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During your Draw Phase, when you draw a Normal Monster(s): You can reveal it; draw 1 more card.";
+        condition: [ when(drew($user)), draw_phase($user), count(monster & !effect, $event.cards & $user.hand) > 0 ];
+        optional: true;
+        prompt: "Reveal a Normal Monster you drew to draw 1 more card?";
+        cost: [ reveal(select(monster & !effect, 1, $event.cards & $user.hand)) ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+card wild_natures_release {
+    effect {
+        label: "Target 1 Beast or Beast-Warrior-Type monster; it gains ATK equal to its current DEF until the End Phase. During the End Phase, destroy it.";
+        resolve: [
+            target(face_up & (race == BEAST | race == BEAST_WARRIOR) & def > 0, 1, ($user | $opp).monster_zone, 1),
+            keep(all(face_up & (race == BEAST | race == BEAST_WARRIOR), $target.1), 1),
+            boost($out.1, def, 0, until = end_of_turn),
+            destroy_at($out.1, end_of_turn)
+        ];
+    }
+}
+
+card ojama_delta_hurricane {
+    lists: { ojama_green: mention, ojama_yellow: mention, ojama_black: mention };
+    effect {
+        label: "You can only activate this card while \"Ojama Green\", \"Ojama Yellow\" and \"Ojama Black\" are face-up on your side of the field. Destroy all cards on your opponent's side of the field.";
+        condition: [
+            on_field(name == ojama_green, $user), on_field(name == ojama_yellow, $user), on_field(name == ojama_black, $user)
+        ];
+        resolve: [ destroy(all(card, $opp.field)) ];
+    }
+}
+
+card stumbling {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Any monster that is Normal Summoned, Flip Summoned or Special Summoned is changed to Defense Position.";
+        from: field;
+        condition: [ when(summoned($user | $opp, NORMAL | FLIP | SPECIAL)), count(face_up & attack_position, $event.card) > 0 ];
+        resolve: [ change_position(all(face_up & attack_position, $event.cards), position = defense) ];
+    }
+}
+
+card chaos_end {
+    effect {
+        label: "You can only activate this card if 7 or more of your cards are currently removed from play. Destroy all Monster Cards on the field.";
+        condition: [ count(card, $user.banished) >= 7 ];
+        resolve: [ destroy(all(monster, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card yellow_luster_shield {
+    effect {
+        label: "Increase the DEF of all monsters on your side of the field by 300 points.";
+        resolve: [];
+        continuous: [ boost(controlled, 0, 300) ];
+    }
+}
+
+card chaos_greed {
+    effect {
+        label: "You can only activate this card if 4 or more of your cards are currently removed from play and there are no cards in your Graveyard. Draw 2 cards from your Deck.";
+        condition: [ count(card, $user.banished) >= 4, count(card, $user.graveyard) == 0 ];
+        resolve: [ draw($user, 2) ];
+    }
+}
+
+card d_d_designator {
+    effect {
+        label: "Declare 1 card name. Look at your opponent's hand, and if they have the declared card in their hand, remove that 1 card from play. If they do not have the declared card in their hand, remove 1 random card in your hand from play.";
+        condition: [ count(card, $opp.hand) > 0, count(!this_card, $user.hand) > 0 ];
+        resolve: [
+            declare_name($user, 0),
+            count(card, $opp.hand) > 0,
+            reveal(all(card, $opp.hand)),
+            if(count(name == declared_name(), $opp.hand) > 0,
+                [ banish(select(name == declared_name(), 1, $opp.hand)) ],
+                [ banish(random(card, 1, $user.hand)) ])
+        ];
+    }
+}
+
+card d_d_borderline {
+    effect {
+        label: "When there are no Spell Cards in your Graveyard, neither player can conduct their Battle Phase.";
+        resolve: [];
+        continuous: [ no_battle_phases(this_card & count(spell, $user.graveyard) == 0) ];
+    }
+}
+
+card recycle {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During your Standby Phase, by paying 300 LP, select 1 non-Monster Card in your Graveyard and return it to the bottom of your Deck.";
+        condition: [ during($user.standby_phase) ];
+        optional: true;
+        prompt: "Pay 300 LP to return 1 non-Monster Card from your GY to the bottom of your Deck?";
+        cost: [ pay_lp($user, 300) ];
+        resolve: [ target(!monster, 1, $user.graveyard, 1), to_deck_bottom($target.1) ];
+    }
+}
+
+card primal_seed {
+    lists: { black_luster_soldier_envoy_of_the_beginning: mention, chaos_emperor_dragon_envoy_of_the_end: mention };
+    effect {
+        label: "If \"Black Luster Soldier - Envoy of the Beginning\" or \"Chaos Emperor Dragon - Envoy of the End\" is on the field: Target 2 of your banished cards; add both those targets to your hand.";
+        condition: [
+            on_field(name == black_luster_soldier_envoy_of_the_beginning | name == chaos_emperor_dragon_envoy_of_the_end)
+        ];
+        resolve: [ target(face_up, 2, $user.banished, 1), add_to_hand($target.1) ];
+    }
+}
+
+card thunder_crash {
+    effect {
+        label: "Destroy all monsters you control, and if you do, inflict 300 damage to your opponent for each monster destroyed.";
+        resolve: [
+            destroy(all(monster, $user.monster_zone), 1),
+            count($out.1) > 0,
+            damage($opp, 300 * count($out.1))
+        ];
+    }
+}
+
+card dimension_distortion {
+    effect {
+        label: "You can only activate this card if there are no cards in your Graveyard. Select 1 removed from play monster and Special Summon it on your side of the field.";
+        condition: [ count(card, $user.graveyard) == 0 ];
+        resolve: [ target(monster & face_up & summonable, 1, $user.banished, 1), special_summon($target.1) ];
+    }
+}
+
+card reload {
+    effect {
+        label: "Add all cards in your hand to your Deck and shuffle it. Then draw the same number of cards that you added to your Deck.";
+        speed: quick;
+        condition: [ count(!this_card, $user.hand) > 0 ];
+        resolve: [ to_deck(all(card, $user.hand), 1), draw($user, count($out.1)) ];
+    }
+}
+
+card soul_absorption {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "If a card(s) is banished: Gain 500 LP for each.";
+        condition: [ when(cards_banished()) ];
+        resolve: [ gain_lp($user, 500 * cards_banished_count()) ];
+    }
+}
+
+// Traps.
+
+card big_burn {
+    effect {
+        label: "You can only activate this card when your opponent activates a card that targets a monster in the Graveyard. Remove from play all monsters in both players' Graveyards.";
+        condition: [ when(activated($opp)), count(monster, targets_of($event.card, ($user | $opp).graveyard)) > 0 ];
+        resolve: [ banish(all(monster, ($user | $opp).graveyard)) ];
+    }
+}
+
+card blasting_the_ruins {
+    effect {
+        label: "You can only activate this card if there are 30 or more cards in your Graveyard. Inflict 3000 points of damage to your opponent's LP.";
+        condition: [ count(card, $user.graveyard) >= 30 ];
+        resolve: [ damage($opp, 3000) ];
+    }
+}
+
+card cursed_seal_of_the_forbidden_spell {
+    effect {
+        label: "When a Spell Card is activated: Discard 1 Spell; negate the activation, and if you do, destroy it, and if you do that, your opponent cannot activate Spell Cards with that name for the rest of this Duel.";
+        condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];
+        cost: [ discard(select(spell, 1, $user.hand)) ];
+        resolve: [
+            negate_activation($event.card, 1),
+            destroy($out.1, 2),
+            count($out.2) > 0,
+            forbid_names($opp, $out.2)
+        ];
+    }
+}
+
+card tower_of_babel {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+        continuous: [ counts_spells(this_card) ];
+    }
+    effect {
+        label: "Each time a Spell Card is activated, place 1 Spell Counter on this card when that Spell Card resolves. If the 4th Spell Counter is placed on this card: Destroy this card, and if you do, the player who activated the Spell Card at that time takes 3000 damage.";
+        condition: [ when(spell_counted(this)), counters(this) == 4 ];
+        // The player whose Spell Card it was (rule `tower-of-babel`).
+        resolve: [
+            destroy(this, 1),
+            count($out.1) > 0,
+            if(counted_spell_of($user), [ damage($user, 3000) ], [ damage($opp, 3000) ])
+        ];
+    }
+}
+
+card spatial_collapse {
+    effect {
+        label: "You can only activate this card if both you and your opponent each have 5 or less cards on the field. The maximum number of cards that each player can have on the field is 5.";
+        condition: [ count(card, $user.field) <= 5, count(card, $opp.field) <= 5 ];
+        resolve: [];
+        continuous: [ five_cards_each(this_card) ];
+    }
+}
+
+card chain_disappearance {
+    effect {
+        label: "When a monster(s) with 1000 or less ATK is Summoned: Banish that monster(s) with 1000 or less ATK, then your opponent banishes all cards with the same name as that card(s) from their hand and Deck.";
+        condition: [ when(summoned($user | $opp, NORMAL | FLIP | SPECIAL)), count(face_up, $event.card) > 0, $event.card.atk <= 1000 ];
+        resolve: [
+            banish(all(face_up & on_field & atk <= 1000, $event.cards), 1),
+            banish(all(count(name == outer.name, $out.1) > 0, $opp.hand | $opp.deck))
+        ];
+    }
+}
+
+card zero_gravity {
+    effect {
+        label: "Change the battle positions of all face-up monsters on the field.";
+        resolve: [ change_position(all(face_up, ($user | $opp).monster_zone), position = other) ];
+    }
+}
+
+card dark_mirror_force {
+    effect {
+        label: "When an opponent's monster declares an attack: Banish all Defense Position monsters your opponent controls.";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [ banish(all(defense_position, $opp.monster_zone)) ];
+    }
+}
+
+card energy_drain {
+    effect {
+        label: "Target 1 face-up monster you control; it gains 200 ATK/DEF for each card your opponent currently has in their hand, until the end of this turn.";
+        condition: [ count(card, $opp.hand) > 0 ];
+        resolve: [
+            target(face_up, 1, $user.monster_zone, 1),
+            boost(all(face_up, $target.1), 200 * count(card, $opp.hand), 200 * count(card, $opp.hand), until = end_of_turn)
+        ];
+    }
+}

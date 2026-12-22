@@ -35,6 +35,8 @@ impl Duel {
             && self.battle_ended != Some(self.turn)
             && !self.attack_barred_by_equip(r)
             && !self.attack_banned(r)
+            // Silent Doom's monster.
+            && !self.tracked(r).is_some_and(|t| self.lasting.no_attack.contains(&t))
             // The LP its attack costs (Dark Elf).
             && self.players[r.player].lp >= self.attack_cost(r)
             // The cards it sends from the Deck (Gravekeeper's Servant).
@@ -389,7 +391,7 @@ impl Duel {
                 let boosts: Vec<(CardRef, i32, i32)> = self
                     .equips_of(r)
                     .into_iter()
-                    .filter(|&(_, eq)| !self.negated_at(eq) && !self.spell_immune(r))
+                    .filter(|&(_, eq)| !self.negated_at(eq) && !self.spell_immune_from(r, eq.player))
                     .flat_map(|(id, eq)| {
                         let effects = self.card(id).map(|c| c.effects.clone()).unwrap_or_default();
                         effects.into_iter().flat_map(|e| e.continuous).map(move |c| (eq, c)).collect::<Vec<_>>()
@@ -588,6 +590,13 @@ impl Duel {
                 self.spawn_trigger(at, d, Trigger::Attacked, Some(a_ref));
             }
         }
+        // Satellite Cannon: its ATK gained goes once it attacked.
+        if fought && self.is(a_ref, a_is) && self.rule_on(rule::COUNTERS_GO_AFTER_ATTACK, a_ref)
+            && let Some(f) = self.field_card_mut(a_ref)
+        {
+            f.counters = 0;
+        }
+        self.lasting.defended = d_is.filter(|_| fought);
         let attacker = fought.then_some((a_ref, a_is));
         self.spawned.push(Todo::DamageEnd { destroyed, by, attacker });
         self.end_battle_step();
@@ -631,6 +640,15 @@ impl Duel {
                 && halvers.iter().any(|&(at, pred)| self.script_pred_on(at, pred, src))
             {
                 out.damage[p] = Some((src, (n + 1) / 2));
+            }
+            // Dark Scorpion Combination: a direct attack's is that much.
+            if let Some((src, _)) = out.damage[p]
+                && src.player != p
+                && self.attack_target_ref().is_none()
+                && let Some(t) = self.tracked(src)
+                && let Some(&(_, n, _)) = self.lasting.direct_damage.iter().rev().find(|&&(u, _, turn)| u == t && turn == self.turn)
+            {
+                out.damage[p] = Some((src, n));
             }
         }
         Some(out)

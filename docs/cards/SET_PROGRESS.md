@@ -8,8 +8,8 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2002-07-18** | Advent of Union (O302) | none | 0 | Champion of Black Magic, 2002-09-19 (5/54 playable) |
-| **TCG** | **2003-07-18** | Pharaonic Guardian (PGD) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | Magician's Force (MFC), 2003-10-10 (59/108 playable) |
+| **OCG** | **2003-04-24** | Controller of Chaos (O306) | 2002-08-06, Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 2 promotional card | 105 | Invader of Darkness, 2003-07-17 (7/57 playable) |
+| **TCG** | **2003-07-18** | Pharaonic Guardian (PGD) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | Magician's Force (MFC), 2003-10-10 (60/108 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -19,28 +19,35 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ## OCG
 
-### Missing up to 2002-07-18
+### Missing up to 2003-04-24
 
-Nothing.
+Each card is listed once, under the first set it was printed in.
 
-Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
+| Released | Set | Playable | Cards needing a script |
+|---|---|---|---|
+| 2002-08-06 | Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 2 promotional card | 0/1 | Puppet Master |
+| 2002-09-19 | Champion of Black Magic | 6/54 | Amazoness Paladin, Amazoness Fighter, Amazoness Swords Woman, Amazoness Blowpiper, Amazoness Tiger, Skilled White Magician, Skilled Dark Magician, Apprentice Magician, Old Vindictive Magician, Chaos Command Magician, Magical Marionette, Pixie Knight, Breaker the Magical Warrior, Magical Plant Mandragola, Magical Scientist, Royal Magical Library, Armor Exe, Tribe-Infecting Virus, Des Koala, Dark Scorpion - Cliff the Trap Remover, Magical Merchant, Koitsu, Cat's Ear Tribe, Ultimate Obedient Fiend, Dark Cat with White Tail, Amazoness Spellcaster, Continuous Destruction Punch, Big Bang Shot, Gather Your Mind, Mass Driver, Senri Eye, Emblem of Dragon Destroyer, Jar Robber, My Body as a Shield, Spellbook Organization, Mega Ton Magical Cannon, Pitch-Black Power Stone, Amazoness Archers, Dramatic Rescue, Exhausting Spell, Hidden Spellbook, Miracle Restoring, Remove Brainwashing, Disarmament, Anti-Spell, The Spell Absorbing Life, Double Spell, Diffusion Wave-Motion |
+| 2002-10-04 | The Valuable Book 5 promotional cards | 1/3 | Fiend's Sanctuary, Metal Reflect Slime |
+| 2002-11-01 | Yu-Gi-Oh! Character Guidebook: The Gospel of Truth promotional cards | 0/2 | Yu-Jo Friendship, Unity |
+| 2002-11-21 | Power of the Guardian | 4/54 | Arsenal Summoner, Guardian Elma, Guardian Ceal, Guardian Grarl, Guardian Baou, Guardian Kay'est, Guardian Tryce, Cyber Raider, Reflect Bounder, Little-Winguard, Des Feral Imp, Different Dimension Dragon, Shinato, King of a Higher Plane, Dark Flare Knight, Mirage Knight, Berserk Dragon, Exodia Necross, Gyaku-Gire Panda, Blindly Loyal Goblin, Despair from the Dark, Maju Garzett, Fear from the Dark, Dark Scorpion - Chick the Yellow, D.D. Warrior Lady, Thousand Needles, Shinato's Ark, A Deal with Dark Ruler, Contract with Exodia, Butterfly Dagger - Elma, Shooting Star Bow - Ceal, Gravity Axe - Grarl, Wicked-Breaking Flamberge - Baou, Rod of Silence - Kay'est, Twin Swords of Flashing Light - Tryce, Precious Cards from Beyond, Rod of the Mind's Eye, Fairy of the Spring, Token Thanksgiving, Morale Boost, Non-Spellcasting Area, Different Dimension Gate, Final Attack Orders, Staunch Defender, Ojama Trio, Arsenal Robber, Skill Drain, Really Eternal Rest, Kaiser Glider, Interdimensional Matter Transporter, Cost Down |
+| 2002-12-12 | Duelist Legacy Volume.3 (ODL3) | 135/136 | Marie the Fallen One |
+| 2003-04-24 | Duelist Legacy Volume.5 (ODL5) | 135/136 | After Genocide |
 
-### Next after 2002-07-18
+Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30; Duelist Legacy Volume.2, 2002-08-22.
+
+No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 2003-01-16; Yu-Gi-Oh! Duel Monsters International: Worldwide Edition promotional cards, 2003-04-17.
+
+### Next after 2003-04-24
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2002-08-06 | Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 2 promotional card | 0/1 | 1 |
-| 2002-09-19 | Champion of Black Magic | 5/54 | 49 |
-| 2002-10-04 | The Valuable Book 5 promotional cards | 1/3 | 2 |
-| 2002-11-01 | Yu-Gi-Oh! Character Guidebook: The Gospel of Truth promotional cards | 0/2 | 2 |
-| 2002-11-21 | Power of the Guardian | 4/54 | 50 |
-| 2002-12-04 | Yu-Gi-Oh! Volume 31 promotional card | 0/1 | 1 |
-| 2002-12-12 | Duelist Legacy Volume.3 | 135/136 | 1 |
-| 2003-02-20 | Threat of the Dark Demon World | 5/53 | 48 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction promotional cards | 0/3 | 3 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction pre-order promotional card | 0/1 | 1 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 1 promotional card | 0/1 | 1 |
-| 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 2 promotional card | 0/1 | 1 |
+| 2003-05-22 | Structure Deck: Yugi Volume 2 | 50/56 | 1 |
+| 2003-07-17 | Invader of Darkness | 7/57 | 50 |
+| 2003-08-07 | Structure Deck: Joey Volume 2 | 52/55 | 1 |
+| 2003-09-19 | The Valuable Book 6 promotional cards | 0/3 | 3 |
+| 2003-11-20 | The Sanctuary in the Sky | 6/57 | 51 |
+| 2003-12-11 | Structure Deck: Kaiba Volume 2 | 49/57 | 1 |
+| 2003-12-20 | Premium Pack 6 | 0/6 | 6 |
 
 ## TCG
 
@@ -48,8 +55,8 @@ Boosters and decks with every card playable, but not in `cards.db` as sets: Boos
 
 | Released | Set | Playable | Cards needing a script (first OCG set) |
 |---|---|---|---|
-| 2003-03-01 | Labyrinth of Nightmare (LON) | 104/105 | Marie the Fallen One (Duelist Legacy Volume.3, 2002-12-12) |
-| 2003-06-06 | Legacy of Darkness (LOD) | 100/101 | After Genocide (Duelist Legacy Volume.5, 2003-04-24) |
+| 2003-03-01 | Labyrinth of Nightmare (LON) | 104/105 | Marie the Fallen One (Duelist Legacy Volume.3 (ODL3), 2002-12-12) |
+| 2003-06-06 | Legacy of Darkness (LOD) | 100/101 | After Genocide (Duelist Legacy Volume.5 (ODL5), 2003-04-24) |
 
 No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BPT), 2002-10-04; Starter Deck: Joey Deluxe Edition, 2003-04.
 
@@ -57,9 +64,8 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
-| 2003-10-10 | Magician's Force (MFC) | 59/108 | 49 from Champion of Black Magic |
-| 2003-10-28 | Duel Master's Guide promotional cards (DMG) | 0/1 | 1 from Champion of Black Magic |
-| 2003-12-01 | Dark Crisis (DCR) | 8/106 | 50 from Power of the Guardian, 48 from Threat of the Dark Demon World |
+| 2003-10-10 | Magician's Force (MFC) | 60/108 | 48 from OCG sets we've passed |
+| 2003-12-01 | Dark Crisis (DCR) | 56/106 | 50 from OCG sets we've passed |
 
 ## Sources
 

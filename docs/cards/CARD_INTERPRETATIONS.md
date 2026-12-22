@@ -1400,6 +1400,113 @@ Alphabetical.
   made on activation, among those that can be done then (Don Zaloog,
   Pyramid Energy). (OCG rulings, for review)
 
+### Threat of the Dark Demon World, Controller of Chaos and their promos
+
+- `archfiend-upkeep` - "The controller of this card pays 500 Life Points
+  during each of his/her Standby Phases" is maintenance, with no chain. With
+  less LP than that, the monster is destroyed and nothing is paid. With a
+  face-up "Pandemonium" in either Field Zone its player is asked each time.
+  "Battle-Scarred" on it makes the opponent pay as much when it is paid, if
+  they have the LP. (for review)
+- `archfiend-die` - An opponent's effect that targets the monster (monster
+  effect, Spell or Trap) rolls the die as it resolves; negated, its card is
+  destroyed. Two rules that hold (Darkbishop Archfiend's and the monster's
+  own) are two dice, the second only if the first missed. (for review)
+- `dice-re-roll` - Its player is asked about each roll for the rest of the
+  turn, either player's, until they use it once: one die, or all the dice of
+  that roll. (for review)
+- `pandemonium` - Monsters destroyed together are one use for each player
+  whose "Archfiend"s they were: they add 1 of a lower Level than the highest
+  of them. By battle it isn't used. (for review)
+- `desrook-archfiend` - Sent from the hand as the cost when a "Terrorking
+  Archfiend" of yours is destroyed and sent to the GY, by battle (in the
+  Damage Step) or by an effect. That Terrorking is the target. (for review)
+- `terrorking-archfiend` - Without a face-up "Archfiend" monster it can't be
+  Normal or Flip Summoned; it can be Set. (for review)
+- `falling-down` - Resolving with no face-up "Archfiend" card it is destroyed
+  and takes nothing. The 800 damage is in the opponent's Standby Phase. (for
+  review)
+- `great-maju-garzett` - Its ATK is gained on top of 0: twice the original ATK
+  of the Tributed monster, the first if there were more. Special Summoned: 0.
+  (for review)
+- `goblin-of-greed` - It stops costs that "discard". A cost that sends cards
+  from the hand to the GY (Spell Reproduction) isn't one. (for review)
+- `zolga` - The player who controlled it as it was Tributed gains the LP, for
+  a Tribute Summon only, not a Tribute Set. (for review)
+- `kelbek` - The attacker goes back after damage calculation, unless that
+  battle destroys it. (for review)
+- `agido` - A 6 is any Fairy of Level 6 or more. The die is rolled even with no
+  Fairy in the GY. (for review)
+- `both-choose` - "Each player chooses 1 card from the other's hand" (Dragged
+  Down into the Grave): the turn player first, both discarded together. (for
+  review)
+- `final-countdown` - The turn it is activated in is the 1st; its player wins
+  at the end of the 20th. A second one of the same player does nothing. Both
+  players' ending together is a draw. Pyro Clock of Destiny moves it on a
+  turn, though the Spell is in the GY. (for review)
+- `altar-for-tribute` - The monster is the cost: sent to the GY as the Trap is
+  activated, a face-down one too. Tokens can't be. (for review)
+- `dark-scorpion-combination` - The five attack directly this turn and each
+  deals 400 damage whatever its ATK. (for review)
+- `choose-then-target` - "Activate 1 of these effects: ● Target ..." (Dark
+  Scorpion - Gorg the Strong): the effect is chosen first, then its target.
+  An effect with nothing to target isn't offered. (for review)
+- `chaos-monsters-attack-or-banish` - Chaos Sorcerer and Black Luster Soldier
+  - Envoy of the Beginning can banish only if they haven't attacked this turn.
+  If the activation is negated they can attack again. (for review)
+- `chaos-emperor-dragon` - Its effect is activated only if its player has
+  activated nothing else this turn, and they activate nothing after it. The
+  damage counts the cards that reached the opponent's GY. It is never brought
+  back from the GY or from being banished. (for review)
+- `fenrir` - The Draw Phase is skipped whatever became of the monster it
+  destroyed, if Fenrir is still face-up. (for review)
+- `freed-the-brave-wanderer` - It resolves though Freed has left the field;
+  while it is there the target must still have more ATK. (for review)
+- `d-d-scout-plane` - With no free Monster Zone, or if it can't be Special
+  Summoned, it goes to the GY. (for review)
+- `berserk-gorilla` - Its controller must enter the Battle Phase, even if it
+  can't attack there, and can't end it while it can. Having declared its
+  attack is enough: the attack may be given up in a replay. Face-up in Defense
+  Position it is destroyed with no chain. (for review)
+- `spirit-of-the-pot-of-greed` - Asked after "Pot of Greed" resolved, its
+  effect negated or not, but not its activation. The player who activated it
+  draws, whoever controls the Spirit; each Spirit is 1 card. (for review)
+- `heart-of-the-underdog` - Any draw in your own Draw Phase counts, its own
+  too; revealing is optional and is the cost. (for review)
+- `stumbling` - It isn't optional: monsters summoned face-up in Attack Position
+  are turned as its effect resolves. (for review)
+- `soul-absorption` - One use for cards banished together, 500 LP each, either
+  player's. Tokens aren't banished; face-down cards count. (for review)
+- `tower-of-babel` - The counter is put with no chain once a Spell Card's
+  activation resolved, its own not counted. The 4th that way starts its
+  effect, and the damage is to that Spell's player. (for review)
+- `cursed-seal` - Either player's Spell can be negated. "Your opponent" can't
+  activate that name afterwards, whoever's Spell it was. (for review)
+- `spatial-collapse` - Everything on a player's field counts, Tokens and the
+  Field Spell too. A Spell or Trap being activated counts itself while it is
+  there. With more than 5 a player chooses which are sent to the GY. (for
+  review)
+- `chain-disappearance` - The opponent of the Trap's player banishes the other
+  copies from their hand and Deck, whoever summoned the monster. (for review)
+- `reload` - It needs at least 1 other card in the hand. (for review)
+- `judgment-of-the-pharaoh` - The effect is chosen as it is activated, and
+  "Yu-Jo Friendship" or "Unity" must still be in the GY as it resolves. The
+  second one negates their Spells and Traps for the whole turn, those
+  activated or turned up later too. (for review)
+- `satellite-cannon` - Each End Phase is a counter of 1000 ATK; they go after
+  damage calculation when it attacks. (for review)
+- `gernia` - Only if an opponent's effect destroyed it face-up on the field;
+  it comes back in your next Standby Phase. (for review)
+- `hannibal-necromancer` - It holds 1 counter at most, and the target must be a
+  face-up Trap. (for review)
+- `dark-paladin` - It must still be face-up as its effect resolves. Fusion
+  Substitute Monsters can take a material's place. (for review)
+- `cloning` - The Token copies the original values, and is destroyed when the
+  monster it copied is, by battle or effect; if that monster only leaves the
+  field, it stays. (for review)
+- `victory-dragon` - A Duel here is the whole Match, so its direct attack that
+  wins the Duel is a win like any other. (for review)
+
 ## 12. Language design
 
 For anyone adding syntax (see IMPLEMENTING_CARDS.md, Addendum A).

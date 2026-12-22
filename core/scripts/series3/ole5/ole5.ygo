@@ -1,0 +1,85 @@
+// Limited Edition 5 (OCG): 7 cards with effects.
+
+card dark_paladin {
+    summon_condition: fusion_only;
+    materials: [dark_magician, buster_blader];
+    effect {
+        label: "When a Spell Card is activated (Quick Effect): You can discard 1 card; negate the activation, and if you do, destroy it. This card must be face-up on the field to activate and to resolve this effect.";
+        speed: quick;
+        damage_step: true;
+        condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ count(face_up, this) > 0, negate_activation($event.card, 1), destroy($out.1) ];
+    }
+    effect {
+        label: "Gains 500 ATK for each Dragon monster on the field and in the GY.";
+        continuous: [
+            boost(this, 500, 0, per = count(face_up & monster & race == DRAGON, ($user | $opp).monster_zone)
+                + count(monster & race == DRAGON, ($user | $opp).graveyard))
+        ];
+    }
+}
+
+card soul_taker {
+    effect {
+        label: "Target 1 face-up monster your opponent controls; destroy that target, then your opponent gains 1000 LP.";
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            destroy($target.1, 1),
+            count($out.1) > 0,
+            gain_lp($opp, 1000)
+        ];
+    }
+}
+
+card magic_formula {
+    lists: { dark_magician: mention, dark_magician_girl: mention };
+    effect {
+        label: "Equip only to \"Dark Magician\" or \"Dark Magician Girl\". It gains 700 ATK.";
+        resolve: [ equip_only((name == dark_magician | name == dark_magician_girl), 700, 0) ];
+    }
+    effect {
+        label: "If this card is sent from the field to the GY: Gain 1000 LP.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        resolve: [ gain_lp($user, 1000) ];
+    }
+}
+
+card magicians_valkyria {
+    effect {
+        label: "Monsters your opponent controls cannot target face-up Spellcaster-Type monsters for attacks, except this one.";
+        continuous: [ opponent_cannot_attack(face_up & race == SPELLCASTER & controlled & !this_card) ];
+    }
+}
+
+card cloning {
+    lists: { clone_token: special_summon };
+    effect {
+        label: "When your opponent Normal or Flip Summons a monster that has a Level: Target that face-up monster; Special Summon 1 \"Clone Token\", with the same original Type, Attribute, Level, ATK, and DEF as that target. When that target is destroyed and sent to the GY, destroy this Token.";
+        condition: [ when(summoned($opp, NORMAL | FLIP)), count(face_up, $event.card) > 0 ];
+        resolve: [
+            target($event.card, 1),
+            count(face_up, $target.1) > 0,
+            destroyed_along_with(summon_original_token(clone_token, $target.1), $target.1)
+        ];
+    }
+}
+
+card silent_doom {
+    effect {
+        label: "Target 1 Normal Monster in your Graveyard; Special Summon it in face-up Defense Position, but it cannot attack.";
+        resolve: [
+            target(monster & !effect & summonable, 1, $user.graveyard, 1),
+            cannot_attack_while_face_up(special_summon($target.1, position = defense))
+        ];
+    }
+}
+
+card victory_dragon {
+    summon_condition: no_special_summon, must_tribute(3, DRAGON);
+    // A Duel here is the whole Match (rule `victory-dragon`).
+    effect {
+        label: "If this card attacks your opponent directly and reduces their LP to 0, you win the Match.";
+        continuous: [ wins_the_match(this_card) ];
+    }
+}

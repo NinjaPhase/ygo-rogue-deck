@@ -27,11 +27,13 @@ impl Duel {
     /// The marks on the face-up card at `r` (none for an empty zone or a
     /// face-down card).
     pub fn marks(&self, r: CardRef) -> Marks {
-        if self.field_card(r).filter(|f| f.position.is_face_up()).is_none() {
-            return Marks::default();
-        }
+        let Some(counters) = self.field_card(r).filter(|f| f.position.is_face_up()).map(|f| f.counters) else { return Marks::default() };
+        // Spell Counters, on a card whose text is about them (Tower of
+        // Babel, Legendary Flame Lord).
+        let holds = self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.text.contains("Spell Counter"));
+        let spell = (counters > 0 && holds).then_some((counters, None));
         let doom = self.field_card(r).and_then(|f| f.doom).map(|d| Timer { left: d.left, of: d.of });
-        Marks { timer: self.lasting_left(r), doom, ..Marks::default() }
+        Marks { timer: self.lasting_left(r), doom, spell, ..Marks::default() }
     }
 
     /// Turns left of the lasting Spell/Trap at `r` (`effects::Lasts`).

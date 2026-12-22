@@ -1,0 +1,573 @@
+// Threat of the Dark Demon World (OCG, 2003-02-20): 48 cards with effects,
+// among them the "Archfiend" monsters and "Pandemonium".
+
+// Monsters.
+
+card pandemonium_watchbear {
+    lists: { pandemonium: mention };
+    effect {
+        label: "As long as this card remains face-up on your side of the field, \"Pandemonium\" on your side of the field is not destroyed by your opponent's card effects.";
+        continuous: [ cannot_be_destroyed_by_opponents_effects(face_up & controlled & name == pandemonium) ];
+    }
+}
+
+card sasuke_samurai_2 {
+    effect {
+        label: "Once per turn, during your Main Phase, you can pay 800 LP. If you do this, until the End Phase, Spell and Trap Cards cannot be activated.";
+        limit: once_per_turn;
+        cost: [ pay_lp($user, 800) ];
+        resolve: [ no_spell_trap_activations($user | $opp) ];
+    }
+}
+
+card dark_scorpion_gorg_the_strong {
+    effect {
+        label: "When this card inflicts Battle Damage to your opponent, you can activate 1 of these effects: ● Target 1 monster your opponent controls; return that target to the top of the Deck. ● Send the top card of their Deck to the Graveyard.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        optional: true;
+        prompt: "Activate 1 of \"Dark Scorpion - Gorg the Strong\"'s effects?";
+        cost: [
+            choose_effect(
+                "Target 1 monster your opponent controls; return that target to the top of the Deck", count(monster, $opp.monster_zone) > 0,
+                "Send the top card of their Deck to the GY", count(card, $opp.deck) > 0
+            )
+        ];
+        resolve: [
+            target(monster, count(declared() == 0, this), $opp.monster_zone, 1),
+            if(declared() == 0, [ to_deck_top($target.1) ], [ send_to_graveyard(top_of_deck($opp, 1)) ])
+        ];
+    }
+}
+
+card dark_scorpion_meanae_the_thorn {
+    effect {
+        label: "When this card inflicts Battle Damage to your opponent, you can activate 1 of these effects: ● Add 1 \"Dark Scorpion\" card from your Deck to your hand. ● Target 1 \"Dark Scorpion\" card in your Graveyard; add that target to your hand.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        optional: true;
+        prompt: "Activate 1 of \"Dark Scorpion - Meanae the Thorn\"'s effects?";
+        cost: [
+            choose_effect(
+                "Add 1 \"Dark Scorpion\" card from your Deck to your hand", count(archetype("Dark Scorpion"), $user.deck) > 0,
+                "Target 1 \"Dark Scorpion\" card in your GY; add that target to your hand", count(archetype("Dark Scorpion"), $user.graveyard) > 0
+            )
+        ];
+        resolve: [
+            target(archetype("Dark Scorpion"), count(declared() == 1, this), $user.graveyard, 1),
+            if(declared() == 0,
+                [ add_to_hand(select(archetype("Dark Scorpion"), 1, $user.deck, select = true)) ],
+                [ add_to_hand($target.1) ])
+        ];
+    }
+}
+
+card outstanding_dog_marron {
+    effect {
+        label: "When this card is sent to your Graveyard, add it to your Deck and shuffle it.";
+        condition: [ when(sent_to_graveyard(this)) ];
+        resolve: [ to_deck(this) ];
+    }
+}
+
+card great_maju_garzett {
+    effect {
+        label: "The ATK of this card becomes twice the original ATK of 1 monster that you Tributed for the Tribute Summon of this card.";
+        continuous: [ tributed_atk_doubled(this_card) ];
+    }
+}
+
+card iron_blacksmith_kotetsu {
+    effect {
+        label: "FLIP: Add 1 Equip Spell from your Deck to your hand.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ add_to_hand(select(spell & equip_card, 1, $user.deck, select = true)) ];
+    }
+}
+
+card goblin_of_greed {
+    effect {
+        label: "As long as this card remains face-up on your side of the field, neither player can activate an effect by discarding from his/her hand.";
+        continuous: [ no_discard_costs(this_card) ];
+    }
+}
+
+card mefist_the_infernal_general {
+    effect {
+        label: "If this card attacks a Defense Position monster, inflict piercing battle damage.";
+        continuous: [ piercing(this) ];
+    }
+    effect {
+        label: "If this card inflicts battle damage to your opponent: Make your opponent discard 1 random card.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card vilepawn_archfiend {
+    effect archfiend_upkeep(500) { label: "The controller of this card pays 500 LP during each of his/her Standby Phases (this is not optional)."; }
+    effect {
+        label: "When this card is targeted by the effect of a card controlled by your opponent, when resolving the effect, roll a six-sided die. If the result is 3, negate the effect and destroy the opponent's card.";
+        continuous: [ negated_on_a_roll_of_3(this_card) ];
+    }
+    effect {
+        label: "As long as this card remains on the field, your opponent cannot attack any Archfiend Monster Card on your side of the field except \"Vilepawn Archfiend\".";
+        continuous: [ opponent_cannot_attack(face_up & archetype("Archfiend") & controlled & name != vilepawn_archfiend) ];
+    }
+}
+
+card shadowknight_archfiend {
+    effect archfiend_upkeep(900) { label: "The controller of this card pays 900 LP during each of his/her Standby Phases (this is not optional)."; }
+    effect {
+        label: "When this card is targeted by the effect of a card controlled by your opponent, when resolving the effect, roll a six-sided die. If the result is 3, negate the effect and destroy the opponent's card.";
+        continuous: [ negated_on_a_roll_of_3(this_card) ];
+    }
+    effect {
+        label: "The Battle Damage this card inflicts to your opponent is halved.";
+        continuous: [ halve_battle_damage(this_card) ];
+    }
+}
+
+card darkbishop_archfiend {
+    effect archfiend_upkeep(500) { label: "The controller of this card pays 500 LP during each of his/her Standby Phases (this is not optional)."; }
+    effect {
+        label: "When an Archfiend Monster Card on your side of the field is targeted by the effect of a card controlled by your opponent, when resolving the effect, roll a six-sided die. If the result is 1, 3, or 6, negate the effect and destroy the opponent's card.";
+        continuous: [ negated_on_a_roll_of_1_3_6(monster & archetype("Archfiend") & controlled) ];
+    }
+}
+
+card desrook_archfiend {
+    lists: { terrorking_archfiend: special_summon };
+    effect archfiend_upkeep(500) { label: "The controller of this card pays 500 LP during each of his/her Standby Phases (this is not optional)."; }
+    effect {
+        label: "When this card is targeted by the effect of a card controlled by your opponent, when resolving the effect, roll a six-sided die. If the result is 3, negate the effect and destroy the opponent's card.";
+        continuous: [ negated_on_a_roll_of_3(this_card) ];
+    }
+    effect {
+        label: "When a \"Terrorking Archfiend\" on your side of the field is destroyed and sent to the Graveyard, you can send this card from your hand to the Graveyard to Special Summon the \"Terrorking Archfiend\".";
+        from: hand;
+        speed: quick;
+        damage_step: true;
+        condition: [ when(destroyed_to_graveyard($user)), count(name == terrorking_archfiend & summonable, $event.card) > 0 ];
+        cost: [ send_to_graveyard(this) ];
+        resolve: [ target($event.card, 1), special_summon(all(summonable, $target.1)) ];
+    }
+}
+
+card infernalqueen_archfiend {
+    effect archfiend_upkeep(500) { label: "The controller of this card pays 500 LP during each of his/her Standby Phases (this is not optional)."; }
+    effect {
+        label: "When this card is targeted by the effect of a card controlled by your opponent, when resolving the effect, roll a six-sided die. If the result is 2 or 5, negate the effect and destroy the opponent's card.";
+        continuous: [ negated_on_a_roll_of_2_5(this_card) ];
+    }
+    effect {
+        label: "As long as this card remains on the field, during each Standby Phase, increase the ATK of 1 Archfiend Monster Card by 1000 points until the End Phase.";
+        condition: [ during(($user | $opp).standby_phase) ];
+        resolve: [
+            target(face_up & archetype("Archfiend"), 1, ($user | $opp).monster_zone, 1),
+            boost(all(face_up & archetype("Archfiend"), $target.1), 1000, 0, until = end_of_turn)
+        ];
+    }
+}
+
+card terrorking_archfiend {
+    summon_condition: no_summon_without_archfiend;
+    effect archfiend_upkeep(800) { label: "The controller of this card pays 800 LP during each of his/her Standby Phases (this is not optional)."; }
+    effect {
+        label: "When this card is targeted by the effect of a card controlled by your opponent, when resolving the effect, roll a six-sided die. If the result is 2 or 5, negate the effect and destroy the opponent's card.";
+        continuous: [ negated_on_a_roll_of_2_5(this_card) ];
+    }
+    effect {
+        label: "The effects of an Effect Monster that this card destroyed as a result of battle are negated.";
+        continuous: [ negate_battle_destroyed(this_card) ];
+    }
+}
+
+card skull_archfiend_of_lightning {
+    effect archfiend_upkeep(500) { label: "During each of your Standby Phases, you must pay 500 LP (this is not optional), or this card is destroyed."; }
+    effect {
+        label: "Before resolving an opponent's card effect that targets this card, roll a six-sided die, negate the effect if you roll 1, 3, or 6, and if you do, destroy that card.";
+        continuous: [ negated_on_a_roll_of_1_3_6(this_card) ];
+    }
+}
+
+card metallizing_parasite_lunatite {
+    effect union(union_free) { label: "Once per turn, during your Main Phase, if you control this monster on the field, you can equip it to a face-up monster on your side of the field as an Equip Spell Card, OR unequip the Union equipment and Special Summon this card in face-up Attack Position. While equipped to a monster by this card's effect, that monster will be unaffected by the effects of Spell Cards controlled by your opponent. (1 monster can only be equipped with 1 Union Monster at a time. If the monster that this card is equipped to is destroyed as a result of battle, destroy this card instead.)"; }
+    effect union_return_attack { label: same; }
+    effect {
+        label: same;
+        continuous: [ unaffected_by_opponents_spells(equipped & count(union_equipped, this) > 0), destroyed_instead_in_battle(this_card) ];
+    }
+}
+
+card tsukuyomi {
+    summon_condition: no_special_summon;
+    effect {
+        label: "If this card is Normal Summoned or flipped face-up: Target 1 face-up monster on the field; change that target to face-down Defense Position.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        resolve: [ target(face_up, 1, ($user | $opp).monster_zone, 1), change_position(all(face_up, $target.1), position = set) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(turned_face_up(this)) ];
+        resolve: [ target(face_up, 1, ($user | $opp).monster_zone, 1), change_position(all(face_up, $target.1), position = set) ];
+    }
+    effect spirit_return { label: "Once per turn, during the End Phase, if this card was Normal Summoned or flipped face-up this turn: Return it to the hand."; }
+}
+
+card mudora {
+    effect {
+        label: "This card gains 200 ATK for each Fairy-Type monster in your Graveyard.";
+        continuous: [ boost(this, 200, 0, per = count(monster & race == FAIRY, $user.graveyard)) ];
+    }
+}
+
+card keldo {
+    effect {
+        label: "When this card is destroyed and sent to the Graveyard as a result of battle, select 2 cards from your opponent's Graveyard, add them to your opponent's Deck and the Deck is then shuffled.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ target(card, 2, $opp.graveyard, 1), to_deck($target.1) ];
+    }
+}
+
+card kelbek {
+    effect {
+        label: "A monster that attacks this card returns to the hand. Damage calculation is applied normally.";
+        condition: [ when(attacked(this)) ];
+        resolve: [ return_to_hand(all(on_field & !battle_destroyed, $event.card)) ];
+    }
+}
+
+card zolga {
+    effect {
+        label: "When a monster is Tribute Summoned by Tributing this card: The owner of this card gains 2000 LP.";
+        condition: [ when(tributed_for_summon(this)), $event.card.tributes > 0 ];
+        resolve: [ gain_lp($user, 2000) ];
+    }
+}
+
+card agido {
+    effect {
+        label: "When this card is destroyed and sent to the Graveyard as a result of battle, roll a six-sided die. You can Special Summon 1 Fairy-Type monster from your Graveyard whose Level is equal to the number rolled. (If the result is 6, you can Special Summon a Level 6 or higher monster.)";
+        condition: [ when(destroyed_by_battle(this)) ];
+        needs_zone: false;
+        resolve: [
+            roll_die(),
+            keep(all(monster & race == FAIRY & summonable & (level == rolled() | rolled() == 6 & level >= 6), $user.graveyard), 1),
+            count($out.1) > 0,
+            can_special_summon($user) & free_zones($user) > 0,
+            if(ask("Special Summon 1 Fairy monster of that Level from your GY?"), [ special_summon(select(card, 1, $out.1)) ])
+        ];
+    }
+}
+
+card legendary_flame_lord {
+    summon_condition: special_only(by = incandescent_ordeal);
+    effect {
+        label: "Each time you or your opponent activates 1 Spell Card, put 1 Spell Counter on this card.";
+        continuous: [ counts_spells(this_card) ];
+    }
+    effect {
+        label: "Remove 3 Spell Counters from this card to destroy all monsters on the field except this card.";
+        cost: [ remove_counters(this, 3) ];
+        resolve: [ destroy(all(monster & other, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card dark_master_zorc {
+    summon_condition: special_only(by = contract_with_the_dark_master);
+    effect {
+        label: "Once per turn: You can roll a six-sided die, then destroy all monsters your opponent controls if you roll 1 or 2, destroy 1 monster your opponent controls if you roll 3, 4 or 5, or destroy all monsters you control if you roll 6.";
+        limit: once_per_turn;
+        resolve: [
+            roll_die(),
+            if(rolled() <= 2, [ destroy(all(monster, $opp.monster_zone)) ]),
+            if(rolled() >= 3 & rolled() <= 5, [ destroy(select(monster, 1, $opp.monster_zone)) ]),
+            if(rolled() == 6, [ destroy(all(monster, $user.monster_zone)) ])
+        ];
+    }
+}
+
+// Spells.
+
+card spell_reproduction {
+    effect {
+        label: "Send 2 Spells from your hand to the GY, then target 1 Spell in your GY; add it to your hand.";
+        cost: [ send_to_graveyard(select(spell & !this_card, 2, $user.hand)) ];
+        resolve: [ target(spell, 1, $user.graveyard, 1), add_to_hand($target.1) ];
+    }
+}
+
+card dragged_down_into_the_grave {
+    effect {
+        label: "Both players reveal their hands, each chooses 1 card from their opponent's hand, then you discard the chosen cards from both players' hands, then both players draw 1 card.";
+        condition: [ count(!this_card, $user.hand) > 0, count(card, $opp.hand) > 0 ];
+        resolve: [
+            count(card, $user.hand) > 0,
+            count(card, $opp.hand) > 0,
+            reveal(all(card, ($user | $opp).hand)),
+            // The turn player chooses first (rule `both-choose`).
+            if(turn_of($user),
+                [ keep(select(card, 1, $opp.hand), 1), keep(select(card, 1, $user.hand, by = $opp), 2) ],
+                [ keep(select(card, 1, $user.hand, by = $opp), 2), keep(select(card, 1, $opp.hand), 1) ]),
+            discard($out.1 | $out.2),
+            draw($user | $opp, 1)
+        ];
+    }
+}
+
+card incandescent_ordeal {
+    lists: { legendary_flame_lord: special_summon };
+    effect {
+        label: "This card is used to Ritual Summon \"Legendary Flame Lord\". You must also Tribute monsters whose total Levels equal 7 or more from the field or your hand.";
+        resolve: [ ritual_summon(legendary_flame_lord) ];
+    }
+}
+
+card contract_with_the_abyss {
+    effect {
+        label: "This card can be used to Ritual Summon any DARK Ritual Monster. You must also Tribute monsters from your hand or field whose total Levels exactly equal the Level of the Ritual Monster you Ritual Summon.";
+        needs_zone: false;
+        condition: [ count(ritual_ready & attribute == DARK, $user.hand) > 0 ];
+        resolve: [ ritual_summon(attribute == DARK, exact = true) ];
+    }
+}
+
+card contract_with_the_dark_master {
+    lists: { dark_master_zorc: special_summon };
+    effect {
+        label: "This card is used to Ritual Summon \"Dark Master - Zorc\". You must also Tribute monsters from your hand or field whose total Levels equal 8 or more.";
+        resolve: [ ritual_summon(dark_master_zorc) ];
+    }
+}
+
+card falling_down {
+    effect {
+        label: "Activate this card by targeting an opponent's monster; equip this card to it. Take control of it. Destroy this card unless you control an \"Archfiend\" card.";
+        resolve: [ target(face_up, 1, $opp.monster_zone, 1), equip($target.1, 0, 0, control = true) ];
+        continuous: [ destroy_unless(on_field(archetype("Archfiend"), $user)) ];
+    }
+    effect {
+        label: "During each of your opponent's Standby Phases: You take 800 damage.";
+        condition: [ during($opp.standby_phase) ];
+        resolve: [ damage($user, 800) ];
+    }
+}
+
+card checkmate {
+    lists: { terrorking_archfiend: mention };
+    effect {
+        label: "Tribute 1 Archfiend monster on your side of the field. During this turn, 1 \"Terrorking Archfiend\" on your side of the field can attack your opponent's LP directly.";
+        condition: [ can_battle($user), on_field(name == terrorking_archfiend, $user) ];
+        cost: [
+            tribute(select(
+                archetype("Archfiend")
+                    & (count(name == terrorking_archfiend & face_up, $user.monster_zone) > 1 | name != terrorking_archfiend | face_down),
+                1, $user.monster_zone))
+        ];
+        resolve: [
+            target(face_up & name == terrorking_archfiend, 1, $user.monster_zone, 1),
+            direct_attack_this_turn(all(face_up, $target.1))
+        ];
+    }
+}
+
+card cestus_of_dagla {
+    effect {
+        label: "Equip only to a Fairy-Type monster. It gains 500 ATK.";
+        resolve: [ equip_only(race == FAIRY, 500, 0) ];
+    }
+    effect {
+        label: "If it inflicts battle damage to your opponent: Gain LP equal to the damage inflicted.";
+        condition: [ when(battle_damage(equipped, $opp)) ];
+        resolve: [ gain_lp($user, battle_damage_dealt($opp)) ];
+    }
+}
+
+card final_countdown {
+    effect {
+        label: "Pay 2000 LP. After 20 turns have passed (counting the turn you activate this card as the 1st turn), you win the Duel.";
+        cost: [ pay_lp($user, 2000) ];
+        resolve: [ final_countdown($user) ];
+    }
+}
+
+card archfiends_oath {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Once per turn: You can pay 500 LP, then declare 1 card name; excavate the top card of your Deck, and if it is the declared card, add it to your hand. Otherwise, send it to the Graveyard.";
+        from: field;
+        limit: once_per_turn;
+        condition: [ count(card, $user.deck) > 0 ];
+        cost: [ pay_lp($user, 500) ];
+        resolve: [
+            declare_name($user, 0),
+            keep(top_of_deck($user, 1), 1),
+            reveal($out.1),
+            if(count(name == declared_name(), $out.1) > 0, [ add_to_hand($out.1) ], [ send_to_graveyard($out.1) ])
+        ];
+    }
+}
+
+card mustering_of_the_dark_scorpions {
+    lists: { don_zaloog: mention };
+    effect {
+        label: "If you control a face-up \"Don Zaloog\": You can Special Summon any number of \"Dark Scorpion\" monsters from your hand, but only 1 copy of each.";
+        condition: [ on_field(name == don_zaloog, $user) ];
+        resolve: [
+            on_field(name == don_zaloog, $user),
+            special_summon(select(monster & archetype("Dark Scorpion") & summonable, 5, $user.hand, up_to = true, different_names = true))
+        ];
+    }
+}
+
+// The Archfiends' upkeep itself reads "Pandemonium" (template
+// `archfiend_upkeep`).
+card pandemonium {
+    effect {
+        label: "Neither player has to pay LP during the Standby Phase for \"Archfiend\" monsters.";
+        resolve: [];
+    }
+    effect {
+        label: "Each time a player's \"Archfiend\" monster(s) is destroyed and sent to the Graveyard, except by battle, that player can add 1 \"Archfiend\" monster from their Deck to their hand that is a lower Level than the destroyed card.";
+        // The player whose monster it was uses it (rule `pandemonium`).
+        condition: [ when(destroyed_to_graveyard($user | $opp, by = effect)), count(archetype("Archfiend"), $event.card) > 0 ];
+        optional: true;
+        prompt: "Add 1 \"Archfiend\" monster of a lower Level from your Deck to your hand?";
+        cost: [ remember(max(level, archetype("Archfiend"), $event.cards)) ];
+        resolve: [ add_to_hand(select(monster & archetype("Archfiend") & level < declared(), 1, $user.deck, select = true)) ];
+    }
+}
+
+// Traps.
+
+card altar_for_tribute {
+    effect {
+        label: "Select 1 monster on your side of the field and send it to the Graveyard. Increase your LP by an amount equal to the original ATK of the monster.";
+        cost: [ send_to_graveyard(select(monster & !token & original_atk > 0, 1, $user.monster_zone), 1) ];
+        resolve: [ gain_lp($user, sum(original_atk, $out.1)) ];
+    }
+}
+
+card frozen_soul {
+    effect {
+        label: "You can only activate this card when your LP are at least 2000 lower than your opponent's. Skip your opponent's next Battle Phase.";
+        condition: [ lp($user) + 2000 <= lp($opp) ];
+        resolve: [ skip_next($opp, battle_phase) ];
+    }
+}
+
+card battle_scarred {
+    effect {
+        label: "Select 1 Archfiend monster on your side of the field to activate this card. Your opponent also pays the same LP that you pay for the selected monster during the Standby Phase. If this card is removed from the field, destroy the selected monster. When the selected monster is removed from the field, destroy this card.";
+        resolve: [
+            target(face_up & archetype("Archfiend"), 1, $user.monster_zone, 1),
+            link(all(face_up, $target.1), destroy_when = leaves, destroyed_with = leaves)
+        ];
+    }
+}
+
+card dark_scorpion_combination {
+    lists: { don_zaloog: mention, dark_scorpion_cliff_the_trap_remover: mention, dark_scorpion_chick_the_yellow: mention,
+             dark_scorpion_gorg_the_strong: mention, dark_scorpion_meanae_the_thorn: mention };
+    effect {
+        label: "You can only activate this card when there are \"Don Zaloog\", \"Cliff the Trap Remover\", \"Dark Scorpion - Chick the Yellow\", \"Dark Scorpion - Gorg the Strong\", and \"Dark Scorpion - Meanae the Thorn\" face-up on your side of the field. During this turn, any of these 5 cards can attack your opponent's LP directly. In that case, the Battle Damage inflicted to your opponent by each of those cards becomes 400 points.";
+        condition: [
+            on_field(name == don_zaloog, $user), on_field(name == dark_scorpion_cliff_the_trap_remover, $user),
+            on_field(name == dark_scorpion_chick_the_yellow, $user), on_field(name == dark_scorpion_gorg_the_strong, $user),
+            on_field(name == dark_scorpion_meanae_the_thorn, $user)
+        ];
+        resolve: [
+            keep(all(face_up & (name == don_zaloog | name == dark_scorpion_cliff_the_trap_remover | name == dark_scorpion_chick_the_yellow
+                | name == dark_scorpion_gorg_the_strong | name == dark_scorpion_meanae_the_thorn), $user.monster_zone), 1),
+            direct_attack_this_turn($out.1),
+            direct_damage_becomes($out.1, 400)
+        ];
+    }
+}
+
+card archfiends_roar {
+    effect {
+        label: "Pay 500 LP, then target 1 \"Archfiend\" monster in your Graveyard; Special Summon that target. It cannot be Tributed. Destroy it during the End Phase of this turn.";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [
+            target(monster & archetype("Archfiend") & summonable, 1, $user.graveyard, 1),
+            keep(special_summon($target.1), 1),
+            cannot_be_tributed($out.1),
+            destroy_at($out.1, end_of_turn)
+        ];
+    }
+}
+
+card dice_re_roll {
+    effect {
+        label: "One time, during the rest of this turn, if either player(s) rolls a die (or dice), you can have the player(s) re-roll. (You can only gain this effect once per turn.)";
+        limit: once_per_turn_by_name;
+        resolve: [ redo_dice_this_turn($user) ];
+    }
+}
+
+card spell_vanishing {
+    effect {
+        label: "Discard 2 cards from your hand. Negate the activation of a Spell Card and destroy it. Also, look at your opponent's hand and Deck and if you find any Spell Cards of the same name as the destroyed Spell Card, send all of them to the Graveyard.";
+        condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];
+        cost: [ discard(select(card, 2, $user.hand)) ];
+        resolve: [
+            negate_activation($event.card, 1),
+            destroy($out.1, 2),
+            count($out.2) > 0,
+            look(all(card, $opp.hand | $opp.deck)),
+            send_to_graveyard(all(name == $out.2.name, $opp.hand | $opp.deck))
+        ];
+    }
+}
+
+card sakuretsu_armor {
+    effect {
+        label: "When an opponent's monster declares an attack: Target the attacking monster; destroy that target.";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [ target($event.card, 1), destroy($target.1) ];
+    }
+}
+
+card ray_of_hope {
+    effect {
+        label: "Add 2 LIGHT monsters from your Graveyard to your Deck and shuffle it.";
+        resolve: [ target(monster & attribute == LIGHT, 2, $user.graveyard, 1), to_deck($target.1) ];
+    }
+}
+
+card blast_held_by_a_tribute {
+    effect {
+        label: "When an opponent's monster that was Tribute Summoned declares an attack: Destroy as many face-up Attack Position monsters they control as possible, and if you do, inflict 1000 damage to your opponent.";
+        condition: [ when(attack_declared($opp)), $event.card.tributes > 0 ];
+        resolve: [
+            destroy(all(face_up & attack_position, $opp.monster_zone), 1),
+            count($out.1) > 0,
+            damage($opp, 1000)
+        ];
+    }
+}
+
+card judgment_of_anubis {
+    effect {
+        label: "When your opponent activates a Spell Card that would destroy a Spell/Trap Card(s) on the field: Discard 1 card; negate the activation, and if you do, destroy it, then you can destroy 1 face-up monster your opponent controls, and if you do that, inflict damage to your opponent equal to the destroyed monster's ATK on the field.";
+        condition: [
+            when(card_activated($opp)), count(spell, $event.card) > 0,
+            count(spell | trap, $event.destroys & ($user | $opp).field) > 0
+        ];
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [
+            negate_activation($event.card, 1),
+            destroy($out.1, 2),
+            count($out.2) > 0,
+            if(count(face_up, $opp.monster_zone) > 0, [
+                if(ask("Destroy 1 face-up monster your opponent controls?"), [
+                    destroy(select(face_up, 1, $opp.monster_zone), 3),
+                    if(count($out.3) > 0, [ damage($opp, sum(atk, $out.3)) ])
+                ])
+            ])
+        ];
+    }
+}

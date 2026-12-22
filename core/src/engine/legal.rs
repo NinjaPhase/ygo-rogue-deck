@@ -182,7 +182,8 @@ impl Duel {
             Phase::Draw | Phase::Standby => out.push(Action::NextPhase),
             Phase::Main1 | Phase::Main2 => {
                 out.push(Action::NextPhase);
-                if self.phase == Phase::Main1 && self.turn > 1 {
+                // Berserk Gorilla: into the Battle Phase.
+                if self.phase == Phase::Main1 && self.turn > 1 && !self.must_enter_battle(tp) {
                     out.push(Action::ToEndPhase);
                 }
                 if !me.normal_summoned_this_turn {
@@ -200,7 +201,7 @@ impl Duel {
                         // Rivalry of Warlords: nor one of another Type.
                         let races: Vec<String> = self.card(m.card).and_then(|c| c.race.clone()).into_iter().collect();
                         let second = self.cannot_be_face_up(tp, m.card, &races, &[r]);
-                        if !self.summon_locked(tp, 0) && !self.summon_banned(tp, m.card) && !second {
+                        if !self.summon_locked(tp, 0) && !self.summon_banned(tp, m.card) && !second && self.archfiend_there(tp, m.card) {
                             out.push(Action::FlipSummon { zone });
                         }
                     } else if !m.attacked_this_turn {
@@ -212,7 +213,7 @@ impl Duel {
                     if card.is_monster() {
                         continue;
                     }
-                    if (card.subtypes.contains(&Subtype::Field) || me.free_spell_trap_zone().is_some()) && !self.spell_traps_locked(tp) {
+                    if self.room_for_spell_trap(tp, card.subtypes.contains(&Subtype::Field)) && !self.spell_trap_sets_locked(tp) {
                         // The "Spirit Message" cards: only Destiny Board
                         // places them.
                         if !self.special_only(id) {
@@ -227,7 +228,10 @@ impl Duel {
                 out.extend(self.last_turn_attacks());
             }
             Phase::Battle => {
-                out.push(Action::NextPhase);
+                // Berserk Gorilla attacks first, if it can.
+                if !self.attack_owed() {
+                    out.push(Action::NextPhase);
+                }
                 for zone in 0..MONSTER_ZONES {
                     if self.may_attack(CardRef::monster(tp, zone)) {
                         let targets = self.attack_targets(zone);
@@ -259,6 +263,25 @@ impl Duel {
             // monster; a Set still is.
             let summon_ok = self.summon_rule(id, crate::script::op::summon_rule::NO_NORMAL_SUMMON_WITH_MONSTER).is_none()
                 || self.players[p].monsters.iter().all(|m| m.is_none());
+            // Terrorking Archfiend: with an "Archfiend" monster only.
+            let summon_ok = summon_ok && self.archfiend_there(p, id);
+            // Victory Dragon: 3 Dragons, Set or Summoned.
+            if let Some(n) = self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE) {
+                let dragons = self.grave_summon_tributes(p, n & 0xFF);
+                for tributes in self.tribute_options(p, (n >> 8) as usize) {
+                    let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
+                    if !gone.iter().all(|r| dragons.contains(r)) {
+                        continue;
+                    }
+                    if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
+                        out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
+                    }
+                    if !self.cannot_place(p, id, self.no_sets(), &gone) {
+                        out.push(Action::SetMonster { hand_idx, tributes });
+                    }
+                }
+                continue;
+            }
             // Swift Gaia the Fierce Knight: the only card in the hand, a
             // Normal Summon (not a Set) without Tributing too.
             let needed = self.tributes_for(CardRef::hand(p, hand_idx));
@@ -377,6 +400,13 @@ impl Duel {
         cards.len() > pending
     }
 
+    /// `p` may Normal or Flip Summon `id` as far as the "Archfiend" monster
+    /// it needs goes (`no_summon_without_archfiend`: Terrorking Archfiend).
+    fn archfiend_there(&self, p: PlayerId, id: CardId) -> bool {
+        self.summon_rule(id, crate::script::op::summon_rule::NEEDS_ARCHFIEND).is_none()
+            || self.players[p].monsters.iter().flatten().any(|m| m.position.is_face_up() && self.db.is_archetype(m.card, "Archfiend"))
+    }
+
     /// Whether `id` can only be Special Summoned (`summon_condition:
     /// special_only(by = ...)`: Harpie Lady Sisters).
     pub(super) fn special_only(&self, id: CardId) -> bool {
@@ -424,7 +454,7 @@ impl Duel {
             .filter(|&r| {
                 let face_down = self.field_card(r).is_some_and(|f| !f.position.is_face_up());
                 let races = if face_down { self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect() } else { self.races_of(r) };
-                self.field_card(r).is_some() && races.iter().any(|x| x.eq_ignore_ascii_case(want))
+                self.field_card(r).is_some() && self.can_be_tributed(r) && races.iter().any(|x| x.eq_ignore_ascii_case(want))
             })
             .collect()
     }
@@ -445,7 +475,7 @@ impl Duel {
             return vec![];
         }
         let mut can: Vec<usize> = (0..MONSTER_ZONES)
-            .filter(|&z| me.monsters[z].as_ref().is_some_and(|m| !self.untributable.contains(&m.uid)))
+            .filter(|&z| me.monsters[z].as_ref().is_some_and(|m| !self.untributable.contains(&m.uid)) && self.can_be_tributed(CardRef::monster(p, z)))
             .collect();
         let extras: Vec<usize> = self.tributable_extras(p).into_iter().map(|r| r.idx + MONSTER_ZONES).collect();
         let must = n.min(extras.len());
@@ -499,6 +529,8 @@ impl Duel {
     /// `p` can't conduct a Battle Phase this turn (Soul Exchange's oath).
     pub(super) fn battle_phase_banned(&self, p: PlayerId) -> bool {
         self.no_battle_phase.iter().any(|&(q, turn, _)| q == p && turn == self.turn)
+            // D.D. Borderline.
+            || self.live_rules(rule::NO_BATTLE_PHASES).iter().any(|&(at, pred)| self.script_pred_on(at, pred, at))
     }
 
     /// The effect of the card `id` at `source` its controller could use
@@ -559,6 +591,9 @@ impl Duel {
         let as_union = as_equip && self.field_card(source).is_some_and(|f| f.union == crate::state::UNION_OWN);
         Box::new(card.effects.iter().enumerate().filter(move |(i, e)| {
             if if as_equip { !as_union || !e.from_union } else { e.from_union } {
+                return false;
+            }
+            if self.use_locked(p, source, card.id, e) {
                 return false;
             }
             if e.once_as_union && self.field_card(source).is_some_and(|f| f.union_used == Some(self.turn)) {
@@ -737,6 +772,12 @@ impl Duel {
                 {
                     Some(at)
                 }
+                // Desrook Archfiend.
+                (Happening::MonsterDestroyed { at, card, controller }, event::DESTROYED_TO_GRAVEYARD)
+                    if whose.contains(&controller) && self.card_at(at) == Some(card) =>
+                {
+                    Some(at)
+                }
                 (Happening::Set { at, card }, event::SET) | (Happening::Equipped { at, card }, event::EQUIPPED)
                     if whose.contains(&at.player) && self.card_at(at) == Some(card) =>
                 {
@@ -831,6 +872,8 @@ impl Duel {
             (CardKind::Monster, Location::Monster, Trigger::CardActivated) => !e.from_hand && (!face_down || e.face_down_too),
             // A Quick Effect from the hand (Kuriboh).
             (CardKind::Monster, Location::Hand, Trigger::Quick) => e.from_hand,
+            // One answering what just happened (Desrook Archfiend).
+            (CardKind::Monster, Location::Hand, Trigger::Happened) => e.from_hand,
             _ => false,
         }
     }
@@ -894,7 +937,10 @@ impl Duel {
             // card that equips: Cocoon of Evolution).
             let field = self.card(id).is_some_and(|c| c.subtypes.contains(&Subtype::Field));
             let needs_zone = self.card(id).is_some_and(|c| c.kind != CardKind::Monster) || eff.is_equip() || eff.script.category & crate::script::op::category::EQUIP != 0;
-            if source.loc == Location::Hand && !field && needs_zone && eff.trigger != Trigger::Procedure && pl.free_spell_trap_zone().is_none() {
+            if source.loc == Location::Hand && field && !self.room_for_spell_trap(p, true) {
+                continue;
+            }
+            if source.loc == Location::Hand && !field && needs_zone && eff.trigger != Trigger::Procedure && !self.room_for_spell_trap(p, false) {
                 continue;
             }
             for targets in self.target_options(eff, p, source, answered) {

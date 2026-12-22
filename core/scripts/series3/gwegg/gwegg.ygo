@@ -1,0 +1,14 @@
+// The game guide's promotional card (OCG): Hannibal Necromancer.
+
+card hannibal_necromancer {
+    effect {
+        label: "If this card is Normal Summoned: Place 1 Spell Counter on it (max. 1).";
+        condition: [ when(summoned(this, NORMAL)) ];
+        resolve: [ count(face_up, this) > 0, if(counters(this) == 0, [ add_counter(this) ]) ];
+    }
+    effect {
+        label: "You can remove 1 Spell Counter from this card, then target 1 face-up Trap Card on the field; destroy that target.";
+        cost: [ remove_counters(this, 1) ];
+        resolve: [ target(face_up & trap, 1, ($user | $opp).field, 1), destroy($target.1) ];
+    }
+}
