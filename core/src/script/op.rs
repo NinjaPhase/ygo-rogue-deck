@@ -666,6 +666,10 @@ ops! {
     /// `fusion_summon(banish = true)`: as `fusion_summon`, the materials
     /// banished instead of sent to the GY (Fusion Gate).
     FusionSummonBanish = 0xDB, "fusion_summon_banish", [];
+    /// `fusion_summon(tributed = true)`: the effect's Fusion Monster
+    /// Special Summoned from the Extra Deck, its materials already Tributed
+    /// as the cost, no Fusion Summon (The Light - Hex-Sealed Fusion).
+    FusionSummonTributed = 0x1A0, "fusion_summon_tributed", [];
     /// `either_player: true;`: the turn player, whoever controls this
     /// face-up card, can use this effect in their Main Phase (Fusion Gate).
     EitherPlayer = 0xDC, "either_player", [];
@@ -856,6 +860,14 @@ ops! {
     /// `different(<race | attribute>, <cards>)`: how many different Types or
     /// Attributes those cards have. Only a sigil's or curse's.
     Different = 0x4003, "different", [Smart];
+
+    // Rogue Mode's later cards (0x180 on).
+    /// How many coins the effect tosses (`toss_coins(n)`, each
+    /// `call_coin()`): Lucky Chance, Proton Blast answer them.
+    Coins = 0x180, "coins", [Smart];
+    /// Its resolution reads what its cost did (`$out`, `declared()`):
+    /// Trap of Darkness can't use it (Burst Breath).
+    CostFeeds = 0x181, "cost_feeds", [];
 }
 
 /// The functions of `Op::Query` and `Op::Act`, by their number: the name,
@@ -1015,6 +1027,50 @@ pub mod calls {
         // A card's effect drew cards while this card was face-up this
         // turn: how many, for both players (Greed).
         ("effect_draws_counted", "", 'i'),
+        // Flaming Eternity and the late 2004 promos: appended here.
+        // The battle just fought: its attacker's ATK was higher than the DEF
+        // of the Defense Position monster it attacked (Spiral Spear Strike).
+        ("pierced", "", 'b'),
+        // Its name is one of the Fusion Materials written on those cards
+        // (Centrifugal Field). Compiled with the filter's card first.
+        ("material_listed_on", "cc", 'b'),
+        // The lower of two numbers (Infernal Flame Emperor: up to 5, and no
+        // more than the Spells/Traps on the field).
+        ("lower_of", "ii", 'i'),
+        // Rogue Mode's later cards: appended here.
+        // They Special Summoned a monster this turn (Card of Demise).
+        ("special_summoned", "p", 'b'),
+        // The card, a monster in a GY, was a face-up monster of that Type on
+        // the field as it left it this turn (The World Tree: DNA Surgery
+        // counts as the Type it declared there). Compiled with the card
+        // first, then the Type.
+        ("left_as_race", "ci", 'b'),
+        // That player could Normal Summon or Set a monster from their hand
+        // that needs that many Tributes, without them (Mausoleum of the
+        // Emperor).
+        ("can_summon_untributed", "pi", 'b'),
+        // What the last Counter Trap of that player's that negated the
+        // activation of an opponent's card or effect negated: 1 a Spell
+        // Card, 2 a Trap Card, 4 a monster effect, added up; 0 once
+        // claimed (Van'Dalgyon the Dark Dragon Lord).
+        ("counter_negated_types", "p", 'i'),
+        // Its player could Gemini Summon the face-up Gemini monster now: a
+        // Normal Monster on the field, their Normal Summon unused and
+        // allowed (Gigaplant).
+        ("can_gemini_summon", "c", 'b'),
+        // How many coins the effect of the chain link of that card tosses
+        // (Lucky Chance, Proton Blast).
+        ("link_coins", "c", 'i'),
+        // The card of the chain link right below this one as it resolves,
+        // if it is a monster effect that tosses 1 coin (Lucky Chance's
+        // activation in answer to it).
+        ("one_coin_monster_below", "", 'c'),
+        // How many Heads the effect `after_coin_effects` answers tossed
+        // (Proton Blast).
+        ("coin_heads", "", 'i'),
+        // The card of the effect `judges_opponent_effects` is about to let
+        // resolve (Ms. Judge).
+        ("judged_card", "", 'c'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1261,6 +1317,103 @@ pub mod calls {
         // That Field Spell is activated from the Deck, as a chain of its
         // own once this one is done (Heavenly Court).
         ("activate_field_spell", "c", 'n'),
+        // They can't activate Trap Cards for the rest of the turn; the
+        // effects of face-up ones are used still (Forced Ceasefire,
+        // Triangle Ecstasy Spark).
+        ("no_trap_cards", "p", 'n'),
+        // The Traps they have on the field are negated for the rest of the
+        // turn, later ones too (Triangle Ecstasy Spark).
+        ("negate_traps_this_turn", "p", 'n'),
+        // Those monsters can't declare an attack in their controller's next
+        // n turns, this one counting first if it is theirs (Harpie Lady 3).
+        ("cannot_attack_turns", "ci", 'n'),
+        // They can't declare an attack in their next turn (Teva).
+        ("no_attacks_next_turn", "p", 'n'),
+        // Their monsters with that name, those that come later too, have that
+        // ATK until the end of the turn (Mokey Mokey Smackdown).
+        ("atk_by_name_this_turn", "pki", 'n'),
+        // They take no effect damage for the rest of the turn (Pikeru's Circle
+        // of Enchantment).
+        ("no_effect_damage_this_turn", "p", 'n'),
+        // Those face-up cards can't be activated for as long as this card
+        // stays face-up on the field (Xing Zhen Hu).
+        ("lock_activation", "c", 'n'),
+        ("copy_chained_spell", "p", 'n'),
+        // Flaming Eternity and the late 2004 promos: appended here.
+        // Control of each of those monsters goes back to its owner, face-up
+        // or face-down, once (Owner's Seal).
+        ("return_control_to_owners", "c", 'n'),
+        // Those players can't draw during their next Draw Phase (Penalty
+        // Game!).
+        ("no_draw_next_draw_phase", "p", 'n'),
+        // The battle damage those players take in this battle is doubled
+        // (Cross Counter).
+        ("double_battle_damage_to", "p", 'n'),
+        // The monster gains the total ATK of the controller's other face-up
+        // Attack Position monsters from the start of the Battle Phase, and
+        // inflicts no battle damage; those others can't attack (Union
+        // Attack).
+        ("union_attack", "c", 'n'),
+        // Those monsters can't be Tributed for the rest of this turn, even if
+        // control of them changes (Mind Control).
+        ("cannot_be_tributed_this_turn", "c", 'n'),
+        // Later cards Rogue Mode uses (series 3 to 5): appended here.
+        // The cards those players draw until the end of their `turns`th turn
+        // from now (this one counting first if it is theirs) are looked at by
+        // the user, and the monsters among them with that ATK or less are
+        // destroyed: players, ATK, turns (Deck Devastation Virus).
+        ("watch_draws", "pii", 'n'),
+        // The Level of those cards in the hand or face-up on the field is
+        // that number until the end of the turn (Level Conversion Lab).
+        ("set_level_this_turn", "ci", 'n'),
+        // `no_spell_trap_activations_for(players, n)`: those players can't
+        // activate Spell or Trap Cards from now to the end of their n-th
+        // turn (this turn too, if it is theirs): The Wicked Avatar.
+        ("no_spell_trap_activations_for", "pi", 'n'),
+        // Rogue Mode's later cards: appended here.
+        // They can't Special Summon for the rest of the turn (Card of Demise).
+        ("no_special_summons_this_turn", "p", 'n'),
+        // The face-up monsters gain 1 Level, for as long as they stay on the
+        // field (Ancient Dragon).
+        ("raise_level", "c", 'n'),
+        // They take no damage, battle or effect, for the rest of the turn
+        // (Card of Demise).
+        ("no_damage_this_turn", "p", 'n'),
+        // They can't Normal Summon or Flip Summon for the rest of the turn;
+        // they can still Normal Set and Special Summon (Tour of Doom).
+        ("no_normal_or_flip_summons", "p", 'n'),
+        // The same, in each one's next turn (Tour of Doom).
+        ("no_normal_or_flip_summons_next_turn", "p", 'n'),
+        // As `banish_until_end_phase`; as each comes back its ATK is doubled
+        // (what it gains later isn't) and it is destroyed in its
+        // controller's next Standby Phase, no chain (Cybernetic Zone).
+        ("banish_until_end_phase_doubled", "c", 'c'),
+        // Immediately after the effect resolves, that player Normal Summons
+        // or Sets a monster from their hand that needs that many Tributes,
+        // without Tributing, as their Normal Summon/Set (Mausoleum of the
+        // Emperor).
+        ("normal_summon_untributed", "pi", 'n'),
+        // Only one card uses what that player's Counter Trap negated
+        // (Van'Dalgyon the Dark Dragon Lord: one copy, however many).
+        ("claim_counter_negation", "p", 'n'),
+        // Gemini Summon: the face-up Gemini monster is Normal Summoned
+        // again, as its player's Normal Summon, and becomes an Effect
+        // Monster (Gigaplant).
+        ("gemini_summon", "c", 'n'),
+        // Once this turn, their Fusion Summon of a Machine Fusion Monster
+        // can take monsters from their GY as materials, all its materials
+        // then banished (Cybernetic Fusion Support).
+        ("fusion_support", "p", 'n'),
+        // The player's call for the 1 coin the effect of the chain link of
+        // that card tosses: right, they draw 1 once that effect has
+        // resolved (Lucky Chance). The number: 0 Heads, 1 Tails.
+        ("lucky_call", "ci", 'n'),
+        // Every coin the effect of the chain link of that card tosses is
+        // Heads (Proton Blast).
+        ("all_heads", "c", 'n'),
+        // The next Trap Card this effect Special Summons as a monster is
+        // named that, face-down too (Tiki Peace).
+        ("name_next_trap_monster", "k", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1291,6 +1444,15 @@ pub mod summon_rule {
     /// `set_only`: it can't be Normal Summoned face-up, only Normal Set
     /// (Mystic Swordsman LV4).
     pub const SET_ONLY: u16 = 8;
+    /// `no_set`: it can't be Normal Set (the Egyptian Gods).
+    pub const NO_SET: u16 = 9;
+    /// `unnegatable_summon`: its Normal Summon can't be negated (the
+    /// Egyptian Gods).
+    pub const UNNEGATABLE_SUMMON: u16 = 10;
+    /// `no_answers_on_summon`: when it is Normal Summoned, no cards or
+    /// effects can be activated; `no_answers_on_summon(own)`: but its own,
+    /// and nothing else till that chain ends (The Winged Dragon of Ra).
+    pub const NO_ANSWERS_ON_SUMMON: u16 = 11;
     /// `no_summon_without_archfiend`: it can't be Normal or Flip Summoned
     /// unless its player controls a face-up "Archfiend" monster; it can be
     /// Set (Terrorking Archfiend).
@@ -1302,7 +1464,10 @@ pub mod summon_rule {
     /// `must_tribute(3, DRAGON)`: Tribute Summoned or Set only by Tributing
     /// that many monsters of the Type (Victory Dragon). The Type's index,
     /// the count from bit 8 up.
+    /// `must_tribute(3, monster)`: any monsters, the Type byte 0xFF (The
+    /// Wicked Gods).
     pub const MUST_TRIBUTE: u16 = 65;
+    pub const ANY_MONSTER: u32 = 0xFF;
     /// `can_tribute(3, monster | spell_trap)`: it may be Tribute Summoned
     /// (not Set) by Tributing that many, while the opponent controls a
     /// monster (`EXTRA_FOR_MONSTERS`) or a Spell or Trap (Gilford the
@@ -1341,6 +1506,10 @@ pub mod declare {
     /// A Level of a face-up monster on the field, up to a maximum taken
     /// from the stack (Skull Lair: `declare(level, max = n)`).
     pub const LEVEL: u16 = 5;
+    /// A number from 1 up to a maximum taken from the stack, the targets
+    /// chosen for the card allowing it (Blast Magician: `declare(count, max =
+    /// this.spell_counters)`; `declared()` is the number).
+    pub const COUNT: u16 = 6;
     /// OR'd in: the player declares 2, and the opponent picks 1 of them
     /// (Earthshaker: `declare(attribute, pick = 2, by = $opp)`).
     pub const PAIR_BY_OPP: u16 = 0x10;
@@ -1703,41 +1872,92 @@ pub mod rule {
     pub const COUNTS_EFFECT_DRAWS: u16 = 143;
     /// `every_type_and_attribute(<filter>)`: a sigil's; face-up monsters it
     /// holds for are every Type and Attribute (Perfect Adaptation).
-    pub const EVERY_TYPE_AND_ATTRIBUTE: u16 = 144;
+    pub const EVERY_TYPE_AND_ATTRIBUTE: u16 = 240;
     /// `attacked_monster_loses_atk(<filter>)`: a sigil's; the ATK of an
     /// opponent's monster attacked by a monster it holds for becomes 0 in
     /// the Damage Step, till the End Phase (Jin Trio).
-    pub const ATTACKED_LOSES_ATK: u16 = 145;
+    pub const ATTACKED_LOSES_ATK: u16 = 241;
     /// `can_change_position_at_once(<filter>)`: a sigil's; monsters it
     /// holds for can change their position (and be Flip Summoned) the turn
     /// they came (Living Monolith).
-    pub const CHANGES_POSITION_AT_ONCE: u16 = 146;
+    pub const CHANGES_POSITION_AT_ONCE: u16 = 242;
     /// `ritual_spells_need_no_tributes(this_card)`: a sigil's; Ritual Spell
     /// Cards its player activates can Ritual Summon any Ritual Monster from
     /// their hand, Deck or Extra Deck with no Tributes (Unbound Rite).
-    pub const FREE_RITUAL_SPELLS: u16 = 147;
+    pub const FREE_RITUAL_SPELLS: u16 = 243;
     /// `may_stay_on_field(<filter>)`: a sigil's; the controller of a Spirit
     /// monster it holds for says whether it returns to the hand in the End
     /// Phase (Spirit Sanctuary).
-    pub const MAY_STAY_ON_FIELD: u16 = 148;
+    pub const MAY_STAY_ON_FIELD: u16 = 244;
     /// `additional_normal_summon(<filter>)`: a sigil's, with a `limit:`; its
     /// player can Normal Summon a monster it holds for in addition to their
     /// Normal Summon or Set (Court Audience).
-    pub const ADDITIONAL_NORMAL_SUMMON: u16 = 149;
+    pub const ADDITIONAL_NORMAL_SUMMON: u16 = 245;
     /// `normal_summon_without_tributing(<filter>)`: a sigil's, with a
     /// `limit:`; monsters it holds for (Court Audience's Jack's Knight).
-    pub const NO_TRIBUTES_FOR: u16 = 150;
+    pub const NO_TRIBUTES_FOR: u16 = 246;
     /// `field_spell_types(<filter>)`: a sigil's; face-up monsters it holds
     /// for are also each Type a face-up Field Spell gives ATK/DEF to (Cold
     /// Blood).
-    pub const FIELD_SPELL_TYPES: u16 = 151;
+    pub const FIELD_SPELL_TYPES: u16 = 247;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
-    pub const ATTACKS_WHEN_SUMMONED: u16 = 152;
+    pub const ATTACKS_WHEN_SUMMONED: u16 = 248;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
     pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing"];
+    /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
+    /// Tribute Summon or Set while face-up (Fox Fire).
+    pub const NO_TRIBUTE_SUMMON: u16 = 150;
+    /// `no_traps_on_normal_summon(this_card)`: when it is Normal Summoned
+    /// successfully, no Trap Cards can be activated in answer to that summon
+    /// (Eagle Eye, Tactical Espionage Expert, Invasion of Flames, Creeping
+    /// Doom Manta).
+    pub const NO_TRAPS_ON_SUMMON: u16 = 151;
+    /// `negate_first_spell_targeting(<filter>)`: the first Spell effect that
+    /// targets a monster the filter holds for is negated, once for each card
+    /// with the rule (Rare Metalmorph).
+    pub const NEGATE_FIRST_SPELL_TARGETING: u16 = 152;
+    /// `cannot_be_tributed(this_card)`: it can't be Tributed at all, for a
+    /// Tribute Summon or Set, a cost or an effect, while it is face-up
+    /// (Summoner Monk).
+    pub const CANNOT_BE_TRIBUTED: u16 = 200;
+    /// `takes_no_effect_damage(this_card)`: while it is face-up, its
+    /// controller takes no effect damage (Des Wombat).
+    pub const NO_EFFECT_DAMAGE_WHILE: u16 = 201;
+    /// `halves_other_monsters(this_card)`: while it is face-up, the ATK and
+    /// DEF of every other monster on the field are halved (rounded up) once
+    /// the rest of their stats are worked out (The Wicked Dreadroot).
+    pub const HALVES_OTHER_MONSTERS: u16 = 202;
+    /// `bottom_battle_destroyed(<filter>)`: a monster destroyed by battle
+    /// with a monster the filter holds for is placed on the bottom of its
+    /// owner's Deck instead of going to the GY (Amazoness Trainee).
+    pub const BOTTOM_BATTLE_DESTROYED: u16 = 220;
+    /// `optional_spirit_return(<filter>)`: the Spirit monsters it holds for
+    /// don't have to be returned to the hand by their own effect: its
+    /// controller is asked as it resolves (Mirror of Yata: `equipped`).
+    pub const OPTIONAL_SPIRIT_RETURN: u16 = 221;
+    /// `equip_destroyed_instead(<filter>)`: a monster it holds for that would
+    /// be destroyed by battle leaves this card (an Equip Card on it) to be
+    /// destroyed in its place (Mirror of Yata: `equipped`).
+    pub const EQUIP_DESTROYED_INSTEAD: u16 = 222;
+    /// `this_turn(cannot_be_targeted_by_monster_effects(<filter>))`: the
+    /// monsters it holds for can't be targeted by monster effects, of either
+    /// player, this turn (Amazoness Scouts).
+    pub const UNTARGETABLE_BY_MONSTERS: u16 = 223;
+    /// `treated_as_toon(<filter>)`: the monsters it holds for are treated as
+    /// Toon monsters (Comic Hand: `equipped`).
+    pub const TREATED_AS_TOON: u16 = 224;
+    /// `extra_tribute_summon(<filter>)`: its controller can Tribute Summon
+    /// 1 monster in their hand the filter holds for, in face-up Attack
+    /// Position, in addition to their Normal Summon/Set, once a turn
+    /// however many give it (Legion the Fiend Jester).
+    pub const EXTRA_TRIBUTE_SUMMON: u16 = 225;
+    /// Added to a `this_turn(...)` rule's number: it holds only for the
+    /// cards the filter held for as it resolved (`this_turn(<rule>(<filter>),
+    /// current)`: Amazoness Scouts), not those that come later.
+    pub const THIS_TURN_CURRENT: u16 = 0x1000;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1845,10 +2065,21 @@ pub mod rule {
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("additional_normal_summon", ADDITIONAL_NORMAL_SUMMON),
         ("normal_summon_without_tributing", NO_TRIBUTES_FOR),
+        ("cannot_be_tributed_for_summon", NO_TRIBUTE_SUMMON),
+        ("no_traps_on_normal_summon", NO_TRAPS_ON_SUMMON),
+        ("negate_first_spell_targeting", NEGATE_FIRST_SPELL_TARGETING),
+        ("cannot_be_tributed", CANNOT_BE_TRIBUTED),
+        ("takes_no_effect_damage", NO_EFFECT_DAMAGE_WHILE),
+        ("halves_other_monsters", HALVES_OTHER_MONSTERS),
+        ("bottom_battle_destroyed", BOTTOM_BATTLE_DESTROYED),
+        ("optional_spirit_return", OPTIONAL_SPIRIT_RETURN),
+        ("equip_destroyed_instead", EQUIP_DESTROYED_INSTEAD),
+        ("treated_as_toon", TREATED_AS_TOON),
+        ("extra_tribute_summon", EXTRA_TRIBUTE_SUMMON),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
-        &[("cannot_be_destroyed_by_battle", BATTLE_PROOF), ("piercing", PIERCING_IF), ("cannot_attack", CANNOT_ATTACK)];
+        &[("cannot_be_destroyed_by_battle", BATTLE_PROOF), ("piercing", PIERCING_IF), ("cannot_attack", CANNOT_ATTACK), ("cannot_be_destroyed_by_effects", EFFECT_DESTROY_PROOF), ("cannot_be_targeted_by_monster_effects", UNTARGETABLE_BY_MONSTERS)];
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -1859,6 +2090,10 @@ pub const SUM_FACE_UP: u16 = 0x100;
 /// `destroy(..., banish = true)`: banished instead of going to the GY
 /// (Nobleman of Crossout).
 pub const DESTROY_BANISH: u16 = 1;
+
+/// `destroy(..., to_deck_top = true)`: a monster its user owns not, put on
+/// top of its owner's Deck instead of going to the GY (Mystic Swordsman LV6).
+pub const DESTROY_TO_DECK_TOP: u16 = 2;
 
 /// `flip(..., flip_effects = false)`: FLIP effects don't start
 /// (Ceasefire).
@@ -1908,6 +2143,9 @@ pub const EQUIP_BOUND_DESTROYED: u16 = 16;
 /// card it is linked to leaves the field (Mask of Dispel). A link with
 /// it may be to any face-up card on the field.
 pub const LINK_ENDS_WITH: u16 = 32;
+/// `banish_when = destroyed`: the monster is banished when this card is
+/// destroyed (Fulfillment of the Contract, Re-Fusion).
+pub const EQUIP_BANISH_BOUND: u16 = 64;
 
 /// `special_summon`'s `position =`.
 pub mod position {
@@ -1940,6 +2178,45 @@ pub mod continuous {
     /// curse's; what they change for its player. The numbers: which of them
     /// (`players_rule`), and `n`.
     pub const PLAYERS_RULE: u16 = 124;
+    // Later cards Rogue Mode uses (170 to 184).
+    /// `summon_without_tributes()`: it can be Normal Summoned (not Set)
+    /// without Tributing (Mist Archfiend).
+    pub const NO_TRIBUTE_SUMMON: u16 = 170;
+    /// `no_extra_deck_summons()`: its controller can't Special Summon from
+    /// the Extra Deck (The Seal of Orichalcos).
+    pub const NO_EXTRA_DECK_SUMMONS: u16 = 171;
+    /// `indestructible_once_per_turn()`: once per turn, it isn't destroyed
+    /// by a card effect (The Seal of Orichalcos).
+    pub const INDESTRUCTIBLE_ONCE_PER_TURN: u16 = 172;
+    /// `gemini()`: a Gemini monster (Gigaplant): a Normal Monster while
+    /// face-up on the field or in the GY, its other effects applying only
+    /// once it is Gemini Summoned (`gemini_summon(this)`).
+    pub const GEMINI: u16 = 173;
+    /// `judges_opponent_effects()`: before each effect of the opponent's
+    /// activated while this card was face-up resolves, its `from: later;`
+    /// effect resolves first, with no chain (Ms. Judge).
+    pub const JUDGES_OPPONENT_EFFECTS: u16 = 174;
+    /// `after_coin_effects()`: right after an effect that tossed coins,
+    /// activated while this card was face-up, resolves, its `from: later;`
+    /// effect resolves, with no chain; `coin_heads()` is how many Heads
+    /// (Proton Blast).
+    pub const AFTER_COIN_EFFECTS: u16 = 175;
+    /// `calls_one_coin_monster_effects()`: when a monster effect that
+    /// tosses 1 coin is activated, its `from: later;` effect is activated
+    /// in chain to it, once per chain, Damage Step too (Lucky Chance).
+    pub const CALLS_ONE_COIN_MONSTER_EFFECTS: u16 = 176;
+    /// `sets_destroyed_trap_monsters()`: while it is a Trap Monster, its
+    /// controller may Set their other Trap Monsters an opponent's card
+    /// would destroy and send to the GY instead (Tiki Soul).
+    pub const SETS_DESTROYED_TRAP_MONSTERS: u16 = 177;
+    /// `borrows_graveyard_trap()`: its activation targets a Normal Trap in
+    /// its player's GY, with that Trap's targets; it resolves that Trap's
+    /// effect, then its own (Trap of Darkness).
+    pub const BORROWS_GRAVEYARD_TRAP: u16 = 178;
+    // Flaming Eternity and the late 2004 promos (145 to 159).
+    /// `attacks_per_equip(this)`: it can attack once more each Battle Phase
+    /// for each Equip Card equipped to it (Armed Samurai - Ben Kei).
+    pub const ATTACKS_PER_EQUIP: u16 = 145;
     /// `gains_per_spell(this, n)`: it gains `n` ATK till the end of the turn
     /// each time a Normal or Quick-Play Spell Card resolves (Des
     /// Volstgalph).
@@ -1947,6 +2224,9 @@ pub mod continuous {
     /// `field_treated_as(umi)`: the field is treated as that card while no
     /// Field Spell is face-up (Maiden of the Aqua).
     pub const FIELD_TREATED_AS: u16 = 61;
+    /// `name_becomes(umi)`: while this card is face-up on the field, its name
+    /// is that card's (Forgotten Temple of the Deep).
+    pub const NAME_BECOMES: u16 = 185;
     /// `trap_same_turn()`: its controller can activate 1 Trap Card each turn
     /// the turn it was Set (Temple of the Kings).
     pub const TRAP_SAME_TURN: u16 = 62;
@@ -2111,6 +2391,16 @@ pub mod continuous {
     /// limit becomes n; with Infinite Cards, the last to resolve applies
     /// (Enervating Mist).
     pub const OPPONENT_HAND_LIMIT: u16 = 122;
+    /// `fewer_tributes(n)` / `fewer_tributes(n, original_atk = a)`: it can be
+    /// Normal Summoned or Set with `n` Tributes, whatever its Level; summoned
+    /// so with fewer Tributes than its Level needs, its original ATK becomes
+    /// `a` (with no `a`, its original ATK and DEF are halved) while it stays
+    /// face-up (Fusilier Dragon, the Dual-Mode Beast; Behemoth the King of
+    /// All Animals).
+    pub const FEWER_TRIBUTES: u16 = 130;
+    /// `trap_activation_damage(<n>)`: each time a Trap Card is activated, its
+    /// player takes `n` after it resolves (Chain Burst).
+    pub const TRAP_ACTIVATION_DAMAGE: u16 = 131;
     /// `redo_coin_toss()`: once per turn, its controller may toss their
     /// coin(s) again (Second Coin Toss).
     pub const REDO_COIN_TOSS: u16 = 47;
@@ -2139,14 +2429,18 @@ pub mod step {
     pub const END_PHASE: u16 = 3;
     /// A trigger at the end of that player's Battle Phase (Vampire Baby).
     pub const BATTLE_PHASE_END: u16 = 4;
+    /// A trigger as that player's Draw Phase starts, before the normal
+    /// draw (Cyber Archfiend).
+    pub const DRAW_PHASE: u16 = 5;
     /// A sigil's trigger as that player's Battle Phase starts.
-    pub const BATTLE_PHASE_START: u16 = 5;
-    pub const NAMES: [(&str, u16); 5] = [
+    pub const BATTLE_PHASE_START: u16 = 6;
+    pub const NAMES: [(&str, u16); 6] = [
         ("standby_phase", STANDBY_PHASE),
         ("damage_calculation", DAMAGE_CALCULATION),
         ("end_phase", END_PHASE),
         ("battle_phase_end", BATTLE_PHASE_END),
         ("battle_phase_start", BATTLE_PHASE_START),
+        ("draw_phase", DRAW_PHASE),
     ];
 }
 
@@ -2213,6 +2507,9 @@ pub const TARGET_OPTIONAL: u16 = 16;
 pub const TARGET_BY_OPP: u16 = 32;
 /// `summon_tokens(..., tribute_summon = false)` (Multiply).
 pub const TOKENS_NO_TRIBUTE_SUMMON: u16 = 0x100;
+/// `summon_tokens(..., tribute_summon = not_this_turn)`: they can't be
+/// Tributed for a Tribute Summon during the turn they are summoned (Dandylion).
+pub const TOKENS_NO_TRIBUTE_SUMMON_THIS_TURN: u16 = 0x400;
 /// `summon_tokens(..., to_opponent = true)`: to the opponent's field (Ojama
 /// Trio).
 pub const TOKENS_TO_OPPONENT: u16 = 0x200;
@@ -2448,6 +2745,10 @@ pub mod event {
     /// `returned_to_deck(this)`: this card, face-up on the field, was
     /// returned to the Deck; it activates there (Serpentine Princess).
     pub const RETURNED_TO_DECK: u16 = 33;
+    /// `added_from_deck(this)`: this card was added from the Deck to the
+    /// hand by a card effect, drawing included; it activates in the hand
+    /// (Watapon).
+    pub const ADDED_FROM_DECK: u16 = 145;
     /// `left_field(this)`: this card, face-up, left the field; its effect
     /// applies at once, with no chain (Spiritual Energy Settle Machine).
     pub const LEFT_FIELD: u16 = 34;
@@ -2455,6 +2756,13 @@ pub mod event {
     /// card effect while equipped; it activates in the GY (Smoke Grenade
     /// of the Thief).
     pub const DESTROYED_WHILE_EQUIPPED: u16 = 35;
+    /// `equipped_returned_to_hand(this)`: the monster this Equip Card
+    /// equipped, its controller's, was returned to the hand and this card
+    /// was sent to the GY with it; it activates in the GY (Orb of Yasaka).
+    pub const EQUIPPED_RETURNED: u16 = 186;
+    /// `banished(this)`: this card was banished, from anywhere; it
+    /// activates there, in the banished zone (Giant Rex).
+    pub const BANISHED_SELF: u16 = 187;
     /// `monster_returned_to_hand(<whose>)`: monsters on the field returned
     /// to their owner's hand, `whose` the owners; a trigger of a face-up
     /// card, once each time (Spring of Rebirth). `$event.card` is the
@@ -2480,6 +2788,23 @@ pub mod event {
     /// `monsters_sent_to_graveyard(who)`: once for the monsters sent to
     /// their GY at the same time (Coffin Seller).
     pub const MONSTERS_TO_GRAVEYARD: u16 = 73;
+    /// `monsters_left_field(who)`: a face-up monster of theirs went from its
+    /// Monster Zone to the GY, of the same Type on the field as in the GY
+    /// (not one DNA Surgery changed); once for those the card's condition
+    /// holds for, sent together; a face-up monster's trigger (Gigantic
+    /// Cephalotus). `$event.card` is it in the GY.
+    pub const MONSTERS_LEFT_FIELD: u16 = 185;
+    /// `trap_monster_battled(<whose>)`: after damage calculation, another
+    /// Trap Card that is a monster, controlled by `whose` of this card's
+    /// controller, battled an opponent's monster that is still on the
+    /// field; a face-up monster's trigger (Tiki Curse). `$event.card` is
+    /// that opponent's monster.
+    pub const TRAP_MONSTER_BATTLED: u16 = 188;
+    /// `counter_negated(<whose>)`: a Counter Trap Card of `whose` negated
+    /// the activation of an opponent's card or effect; offered once the
+    /// chain has resolved, outside the Damage Step (Van'Dalgyon the Dark
+    /// Dragon Lord). `counter_negated_types(player)` says what it negated.
+    pub const COUNTER_NEGATED: u16 = 189;
     /// `cards_banished()`: cards were banished, from anywhere: once for
     /// those banished together (Soul Absorption).
     pub const CARDS_BANISHED: u16 = 74;
@@ -2498,6 +2823,18 @@ pub mod event {
     /// negated finished resolving; the player who activated it uses the
     /// effect, `$user` in it (Spirit of the Pot of Greed).
     pub const SPELL_RESOLVED: u16 = 78;
+    /// `monster_to_defense($user | $opp)`: a face-up Attack Position monster
+    /// of theirs was changed to face-up Defense Position; a Set Trap answers
+    /// it once the duel is open again (Tragedy).
+    pub const MONSTER_TO_DEFENSE: u16 = 130;
+    /// `equipped_destroyed_by_battle(this)`: the monster this Equip Card
+    /// equipped was destroyed by battle and this card was sent to the GY
+    /// with it (Necklace of Command).
+    pub const EQUIPPED_DIED_BY_BATTLE: u16 = 131;
+    /// `equipped_destroyed(this)`: the monster this Equip Card equipped was
+    /// destroyed, by battle or an effect, and this card was sent to the GY
+    /// with it (Flint).
+    pub const EQUIPPED_DIED: u16 = 132;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -2694,6 +3031,9 @@ tests! {
     // A face-up card's `no_spirit_return(<filter>)` holds for it
     // (Spiritual Energy Settle Machine).
     KEPT_ON_FIELD = "kept_on_field",
+    // A face-up card's `optional_spirit_return(<filter>)` holds for it
+    // (Mirror of Yata).
+    OPTIONAL_RETURN = "optional_return",
     // A card whose effect on the chain Special Summons (Royal Oppression).
     SUMMONS_MONSTERS = "summons_monsters",
     // The monster this card equips or is linked to (Heart of Clear
@@ -2739,6 +3079,9 @@ tests! {
     // In a GY, destroyed by battle while in Attack Position (Winged Sage
     // Falcos).
     DIED_IN_ATTACK_POSITION = "died_in_attack_position",
+    // In a GY, destroyed by battle and face-up at the start of that Damage
+    // Step (not turned face-up by the attack: Fox Fire).
+    DIED_FACE_UP = "died_face_up",
     // A face-up Union Monster in a Monster Zone with a monster its own
     // effect could equip it to now (Formation Union).
     CAN_EQUIP_AS_UNION = "can_equip_as_union",
@@ -2806,6 +3149,18 @@ tests! {
     ADDABLE = "addable",
     // The card its player chose as they gained the sigil (Set It Up).
     CHOSEN_CARD = "chosen_card",
+    // In its owner's GY, destroyed by a card effect from anywhere, and this
+    // is the owner's first Standby Phase since (Sacred Phoenix of Nephthys).
+    EFFECT_DESTROYED_THIS_STANDBY = "effect_destroyed_this_standby",
+    // It inflicted battle damage by a direct attack since its controller's
+    // last Standby Phase (Silent Swordsman LV5).
+    DEALT_DIRECT_DAMAGE = "dealt_direct_damage",
+    // In a GY, destroyed by battle, and it had been flipped face-up while on
+    // the field, by any means (Batteryman Micro-Cell).
+    DIED_FLIPPED = "died_flipped",
+    // On the field, Normal Summoned (not Set) without the Tributes its Level
+    // needs (Mist Archfiend).
+    SUMMONED_WITHOUT_TRIBUTES = "summoned_without_tributes",
 }
 
 /// What a `lists:` entry lists a card for.

@@ -39,6 +39,9 @@ pub struct EffectDecl {
     pub during: Option<During>,
     /// `limit: once_while_face_up;` (Sanga of the Thunder).
     pub once_while_face_up: bool,
+    /// `when(attack_declared($user | $opp))`: an attack by either player's
+    /// monster (Attack Guidance Armor).
+    pub any_attacker: bool,
     /// `limit: once_per_turn_by_name;`: once a turn for its player, by the
     /// card's name (Sangan).
     pub once_per_turn_by_name: bool,
@@ -147,7 +150,8 @@ impl EffectDecl {
 
     /// Whether the card stays on the field after resolving.
     pub fn is_lasting(&self) -> bool {
-        !self.continuous.is_empty() || self.lasts.is_some()
+        // Trap of Darkness's marker isn't one: it goes to the GY.
+        self.continuous.iter().any(|c| *c != Continuous::BorrowsGraveyardTrap) || self.lasts.is_some()
     }
 
     /// Polymerization: a Fusion Summon, its targets the Fusion Monster and
@@ -204,6 +208,15 @@ pub enum Trigger {
     /// Monsters were sent to a GY together (`monsters_sent_to_graveyard`:
     /// Coffin Seller).
     MonstersToGrave,
+    /// A face-up monster went from a Monster Zone to a GY, once for those
+    /// sent together: a face-up monster's own trigger
+    /// (`monsters_left_field`: Gigantic Cephalotus).
+    MonstersLeftField,
+    /// Another Trap Card that is a monster battled an opponent's monster,
+    /// after damage calculation: a face-up monster's own trigger
+    /// (`trap_monster_battled`: Tiki Curse). The trigger's card is the
+    /// opponent's monster.
+    TrapMonsterBattled,
     /// The end of the Damage Step in which this monster was attacked, still
     /// on the field (Des Kangaroo).
     DamageStepEndAttacked,
@@ -216,6 +229,9 @@ pub enum Trigger {
     /// This card was destroyed, from anywhere, and sent to the GY
     /// (Granadora).
     DestroyedToGrave,
+    /// This monster was destroyed on the field by a card effect, not by
+    /// battle, and sent to the GY (Mecha-Dog Marron).
+    DestroyedToGraveByEffect,
     /// A monster of `whose` was destroyed on the field and sent to the GY
     /// (Pandemonium; Desrook Archfiend in the hand).
     MonsterDestroyed,
@@ -244,6 +260,9 @@ pub enum Trigger {
     /// As the Standby Phase of `EffectDecl::during`'s player starts (Blast
     /// Juggler).
     Standby,
+    /// As the Draw Phase of `EffectDecl::during`'s player starts, before
+    /// their normal draw (Cyber Archfiend).
+    DrawPhase,
     /// The card's summon procedure from the hand, with no chain (Larvae
     /// Moth).
     Procedure,
@@ -277,6 +296,9 @@ pub enum Trigger {
     EquipCardLeft,
     /// This card was drawn (Parasite Paracide).
     Drawn,
+    /// This card was added from the Deck to the hand by a card effect
+    /// (Watapon).
+    AddedFromDeck,
     /// This card, face-up on the field, was returned to the Deck: it
     /// activates there (Serpentine Princess).
     ReturnedToDeck,
@@ -286,6 +308,20 @@ pub enum Trigger {
     /// This Equip Card was destroyed by a card effect while equipped: it
     /// activates in the GY (Smoke Grenade of the Thief).
     DestroyedWhileEquipped,
+    /// This card was banished, from anywhere: it activates in the banished
+    /// zone (Giant Rex).
+    BanishedSelf,
+    /// The monster this Equip Card equipped, its controller's, was returned
+    /// to the hand and this card went to the GY with it: it activates there
+    /// (Orb of Yasaka).
+    EquippedReturned,
+    /// The monster this Equip Card equipped was destroyed by battle and this
+    /// card went to the GY with it: it activates there (Necklace of Command).
+    EquippedDiedByBattle,
+    /// The monster this Equip Card equipped was destroyed, by battle or an
+    /// effect, and this card went to the GY with it: it activates there
+    /// (Flint).
+    EquippedDied,
     /// Face-up, monsters of `whose` (their owner) on the field were
     /// returned to the hand: once each time (Spring of Rebirth).
     MonsterReturned,
@@ -497,6 +533,9 @@ pub enum Continuous {
     AttackMill { who: Controller, n: i32 },
     /// `attacks(this, n)`: `n` attacks each Battle Phase (Hayabusa Knight).
     Attacks { n: i32 },
+    /// One more attack each Battle Phase for each Equip Card on it
+    /// (Armed Samurai - Ben Kei).
+    AttacksPerEquip,
     /// `lock_position(equipped)`: the attached monster keeps its battle
     /// position (Spellbinding Circle).
     EquippedLockPosition,
@@ -564,6 +603,39 @@ pub enum Continuous {
     /// Tributing while it is the only card in the hand (Swift Gaia the
     /// Fierce Knight).
     NoTributeAlone,
+    /// It can be Normal Summoned (not Set) without Tributing (Mist
+    /// Archfiend).
+    NoTributeSummon,
+    /// Its controller can't Special Summon from the Extra Deck (The Seal of
+    /// Orichalcos).
+    NoExtraDeckSummons,
+    /// A Gemini monster: a Normal Monster face-up on the field or in the
+    /// GY, its other effects off, until it is Gemini Summoned (Gigaplant).
+    Gemini,
+    /// Its `from: later;` effect resolves before each effect of the
+    /// opponent's activated while it was face-up (Ms. Judge).
+    JudgesOpponentEffects,
+    /// Its `from: later;` effect resolves after each effect that tossed
+    /// coins, activated while it was face-up (Proton Blast).
+    AfterCoinEffects,
+    /// Its `from: later;` effect is activated in chain to each monster
+    /// effect that tosses 1 coin, once per chain (Lucky Chance).
+    CallsOneCoinMonsterEffects,
+    /// Its controller may Set their other Trap Monsters an opponent's card
+    /// would destroy and send to the GY instead (Tiki Soul).
+    SetsDestroyedTrapMonsters,
+    /// Its activation targets a Normal Trap in its player's GY and that
+    /// Trap's targets; it resolves that Trap's effect, then its own (Trap of
+    /// Darkness).
+    BorrowsGraveyardTrap,
+    /// Once per turn it isn't destroyed by a card effect (The Seal of
+    /// Orichalcos).
+    IndestructibleOncePerTurn,
+    /// `fewer_tributes(n[, original_atk = a])`: Normal Summoned or Set with
+    /// `n` Tributes; with fewer than its Level needs its original ATK
+    /// becomes `atk` (0: its original ATK and DEF are halved) while it is
+    /// face-up (Fusilier Dragon, Behemoth the King of All Animals).
+    FewerTributes { n: u8, atk: i32 },
     /// `gains_per_spell(this, n)`: ATK till the end of the turn each time a
     /// Normal or Quick-Play Spell Card resolves (Des Volstgalph).
     GainsPerSpell { atk: i32 },
@@ -583,6 +655,9 @@ pub enum Continuous {
     /// `field_treated_as(umi)`: while no Field Spell is face-up, the field
     /// is treated as that card (Maiden of the Aqua).
     FieldTreatedAs { card: u32 },
+    /// `name_becomes(umi)`: while face-up on the field, this card's name is
+    /// that card's (Forgotten Temple of the Deep).
+    NameBecomes { card: u32 },
     /// `trap_same_turn()`: 1 Trap Card a turn can be activated the turn it
     /// was Set (Temple of the Kings).
     TrapSameTurn,
@@ -607,6 +682,9 @@ pub enum Continuous {
     /// `spell_activation_damage(n)`: a Spell Card's player takes n after it
     /// resolves (Curse of Darkness).
     SpellActivationDamage { n: i32 },
+    /// `trap_activation_damage(n)`: a Trap Card's player takes n after it
+    /// resolves (Chain Burst).
+    TrapActivationDamage { n: i32 },
     /// `all_attributes_become(declared())`: every face-up monster is the
     /// Attribute this card declared (DNA Transplant).
     AllAttributesDeclared,

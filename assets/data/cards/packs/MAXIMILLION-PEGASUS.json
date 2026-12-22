@@ -103,9 +103,7 @@
     {"id": 72405967, "name": "Royal Tribute", "rarity": "rare"},
     {"id": 21296502, "name": "Toon Dark Magician", "rarity": "rare"},
     {"id": 5832914, "name": "Toon Briefcase", "rarity": "rare"},
-    {"id": 79447365, "name": "Toon Mask", "rarity": "rare"}
-  ],
-  "pending": [
-    {"id": 33453260, "name": "Comic Hand", "rarity": "rare", "first_print": "Dragons of Legend 2 (DRL2), 2015-07-16"}
+    {"id": 79447365, "name": "Toon Mask", "rarity": "rare"},
+    {"id": 33453260, "name": "Comic Hand", "rarity": "rare"}
   ]
 }

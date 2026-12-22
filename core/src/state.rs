@@ -218,6 +218,9 @@ pub struct FieldCard {
     /// It can't attack during this turn (Electric Lizard).
     #[serde(default)]
     pub no_attack_turn: Option<u32>,
+    /// It can't attack in these turns (Harpie Lady 3).
+    #[serde(default)]
+    pub no_attack_turns: Vec<u32>,
     /// Its owner, when another player controls it (Change of Heart).
     #[serde(default)]
     pub owner: Option<PlayerId>,
@@ -249,6 +252,11 @@ pub struct FieldCard {
     /// it (Insect Queen).
     #[serde(default)]
     pub battle_win_turn: Option<u32>,
+    /// A Gemini monster Normal Summoned again on the field: an Effect
+    /// Monster with its effects, until it leaves or is turned face-down
+    /// (Gigaplant).
+    #[serde(default)]
+    pub gemini: bool,
     /// Its original ATK and DEF are switched in that turn (Shield & Sword).
     #[serde(default)]
     pub swapped_turn: Option<u32>,
@@ -271,6 +279,9 @@ pub struct FieldCard {
     /// def, until = end_of_turn)`: Rush Recklessly).
     #[serde(default)]
     pub turn_boost: Option<(i32, i32, u32)>,
+    /// Levels it has gained on the field (`raise_level`: Ancient Dragon).
+    #[serde(default)]
+    pub level_up: u8,
     /// ATK and DEF it gains past this turn: till the end of that turn
     /// (Bazoo the Soul-Eater), or while it stays face-up on the field
     /// (`u32::MAX`: Zombyra the Dark). Turned face-down, they end.
@@ -318,6 +329,9 @@ pub struct FieldCard {
     /// opponent, until its controller's Standby Phase is over (Mucus Yolk).
     #[serde(default)]
     pub dealt_damage: Option<u32>,
+    /// The same, by a direct attack (Silent Swordsman LV5).
+    #[serde(default)]
+    pub dealt_direct_damage: Option<u32>,
     /// The attacks it declared this turn (Hayabusa Knight has two).
     #[serde(default)]
     pub attacks_this_turn: u8,
@@ -405,6 +419,13 @@ pub struct TrapMonster {
     /// An Effect Monster, not a Normal one (Metal Reflect Slime).
     #[serde(default)]
     pub effect: bool,
+    /// Not a Trap Card while it is a monster (Tiki Peace's).
+    #[serde(default)]
+    pub not_trap: bool,
+    /// Its name while it is a monster, face-down too (Tiki Peace's); 0:
+    /// its own.
+    #[serde(default)]
+    pub name: u32,
 }
 
 /// What a card attached to a monster (`equipped_to`) is to it.
@@ -420,6 +441,10 @@ pub struct Tie {
     pub bound_leaves: bool,
     /// ... or when this card is destroyed (Premature Burial).
     pub bound_destroyed: bool,
+    /// ... or banished when this card is destroyed (Fulfillment of the
+    /// Contract, Re-Fusion).
+    #[serde(default)]
+    pub banish_bound: bool,
     /// This card is destroyed when the card it is linked to leaves the
     /// field, which may be any face-up card (Mask of Dispel's Spell).
     #[serde(default)]
@@ -467,6 +492,7 @@ impl FieldCard {
             defeated: 0,
             condemned: None,
             dealt_damage: None,
+            dealt_direct_damage: None,
             flipped_turn: None,
             base_stats: None,
             copied: None,
@@ -494,6 +520,7 @@ impl FieldCard {
             script_original: None,
             doom: None,
             no_attack_turn: None,
+            no_attack_turns: Vec::new(),
             owner: None,
             control_until: None,
             calc_atk: None,
@@ -503,12 +530,14 @@ impl FieldCard {
             turn_atk: None,
             final_stats: None,
             battle_win_turn: None,
+            gemini: false,
             swapped_turn: None,
             standbys: 0,
             marked: false,
             counters: 0,
             spell_counters: 0,
             turn_boost: None,
+            level_up: 0,
             boosts: Vec::new(),
             host: None,
             host_turns: 0,
@@ -551,6 +580,7 @@ impl FieldCard {
         self.defeated = 0;
         self.condemned = None;
         self.dealt_damage = None;
+        self.dealt_direct_damage = None;
         self.base_stats = None;
         self.copied = None;
         self.name_turn = None;
@@ -565,6 +595,7 @@ impl FieldCard {
         // The "LV" monsters: a monster turned face-down didn't destroy
         // anything by battle this turn (rule `level-up-triggers`).
         self.battle_win_turn = None;
+        self.gemini = false;
     }
 }
 

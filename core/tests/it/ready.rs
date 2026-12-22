@@ -236,3 +236,20 @@ fn an_unscripted_card_cannot_go_in_the_deck() {
     assert_eq!(save.under_construction_in_deck(&db).map(|c| c.id), Some(id));
     assert!(save.deck_problem(&db).is_some_and(|p| p.contains("Under Construction")));
 }
+
+#[test]
+fn gx_cards_are_never_handed_out() {
+    const AVIAN: CardId = 21844576;
+    const OVERPOWERING_EYE: CardId = 60577362;
+    let db = all_scripted();
+    // Premium Pack 8 is a GX set: its new GX card is locked though it
+    // needs no script; Overpowering Eye, which the old engine had, isn't.
+    assert!(db.is_gx(AVIAN) && !db.is_gx(OVERPOWERING_EYE));
+    assert!(db.set("PP8").is_some_and(|s| s.gx));
+    assert!(!db.is_ready(AVIAN) && db.is_ready(OVERPOWERING_EYE));
+    assert!(!db.acquirable_ids().contains(&AVIAN));
+    assert!(!db.set_ready(db.set("PP8").unwrap()));
+    assert!(!db.random_deck(40, 3, 1).contains(&AVIAN));
+    // Ungated (tools, most tests), a GX card plays like any other.
+    assert!(self::db().is_ready(AVIAN));
+}

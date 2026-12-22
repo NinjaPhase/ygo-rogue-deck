@@ -1,0 +1,81 @@
+// Light of Destruction (OCG 2006): cards with effects not scripted before.
+
+card cup_of_ace {
+    effect {
+        label: "Toss a coin and apply this effect. ● Heads: Draw 2 cards. ● Tails: Your opponent draws 2 cards.";
+        resolve: [ if(toss_coins(1) == 1, [ draw($user, 2) ], [ draw($opp, 2) ]) ];
+    }
+}
+
+card batteryman_charger {
+    effect {
+        label: "When this card is Normal Summoned, you can Special Summon 1 \"Batteryman\" monster, except \"Batteryman Charger\", from your hand or Deck.";
+        condition: [ when(summoned(this, NORMAL)), count(archetype("Batteryman") & monster & name != batteryman_charger, $user.hand | $user.deck) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 \"Batteryman\" monster from your hand or Deck?";
+        resolve: [ special_summon(select(archetype("Batteryman") & monster & name != batteryman_charger, 1, $user.hand | $user.deck, select = true)) ];
+    }
+    effect {
+        label: "This card gains 300 ATK and DEF for each Thunder-Type monster you control.";
+        continuous: [ boost(this, 300, 300, per = count(face_up & race == THUNDER, $user.monster_zone)) ];
+    }
+}
+
+// The draw needs it to have been flipped face-up while on the field, by any
+// means (ygopro's c56839613: a flag set by any flip, kept when it is turned
+// face-down again; flipped by Ceasefire it still draws, rule
+// `batteryman-micro-cell`).
+card batteryman_micro_cell {
+    effect {
+        label: "FLIP: Special Summon 1 Level 4 or lower \"Batteryman\" monster from your Deck, except \"Batteryman Micro-Cell\".";
+        condition: [ when(flipped(this)) ];
+        resolve: [ special_summon(select(archetype("Batteryman") & monster & level <= 4 & name != batteryman_micro_cell, 1, $user.deck, select = true)) ];
+    }
+    effect {
+        label: "After this card has been flipped face-up, when it is destroyed by battle and sent to the Graveyard, draw 1 card.";
+        condition: [ when(destroyed_by_battle(this)), count(died_flipped, this) > 0 ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+// A chain link in each of the opponent's Standby Phases (OCG ruling).
+// "Until the End Phase" reads "until the end of the turn" (OCG, 2014);
+// "Normal Summon" is not a Normal Set, and Special Summons are not stopped
+// (ygopro's c62784717).
+card tour_of_doom {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During your opponent's Standby Phase, toss a coin: ● Heads: Your opponent cannot Normal or Flip Summon until the End Phase. ● Tails: You cannot Normal or Flip Summon during your next turn.";
+        condition: [ during($opp.standby_phase) ];
+        resolve: [ if(toss_coins(1) == 1, [ no_normal_or_flip_summons($opp) ], [ no_normal_or_flip_summons_next_turn($user) ]) ];
+    }
+}
+
+// Rogue Mode's later cards (Duke Devlin). The activation in chain to a
+// monster effect that tosses 1 coin may call it at once; face-up, its
+// effect is activated in chain to each such effect, once per chain
+// (rule `lucky-chance`). The draw is its last `from: later;` effect.
+card lucky_chance {
+    effect {
+        label: "Once per Chain, if a monster effect is activated that tosses a coin once: Call heads or tails. If your call matches the coin toss for that monster effect, draw 1 card immediately after that effect resolves.";
+        continuous: [ calls_one_coin_monster_effects() ];
+        resolve: [
+            if(count(card, one_coin_monster_below()) > 0, [
+                if(ask("Call the coin toss of that monster effect?"), [ lucky_call(one_coin_monster_below(), declare("Heads", "Tails")) ])
+            ])
+        ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ if(count(card, one_coin_monster_below()) > 0, [ lucky_call(one_coin_monster_below(), declare("Heads", "Tails")) ]) ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ draw($user, 1) ];
+    }
+}

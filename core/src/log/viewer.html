@@ -280,6 +280,9 @@ function decisionHtml(d) {
   if (!d) return "";
   let html = `<h3>AI decision</h3><p><span class="badge ${d.path === "fallback" ? "b-loss" : "b-ai"}">${esc(d.path)}</span>
     ${d.chosen_rule != null ? ` rule #${d.chosen_rule}` : ""} <span class="dim">· ${d.rules_checked} rule(s) checked</span>${d.note ? `<br><span class="dim">${esc(d.note)}</span>` : ""}</p>`;
+  if (d.opinions && d.opinions.length) {
+    html += `<h3>Card behaviours</h3><table><tr><th>card</th><th>score</th><th>why</th></tr>${d.opinions.map(o => `<tr><td>${esc(o.card)}</td><td>${o.score ?? "holds"}</td><td>${esc(o.why)}</td></tr>`).join("")}</table>`;
+  }
   for (const r of d.rules || []) {
     const won = r.index === d.chosen_rule;
     const best = won && r.candidates && r.candidates.length ? Math.max(...r.candidates.map(c => c.score)) : null;

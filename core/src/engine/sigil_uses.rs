@@ -15,8 +15,9 @@ impl Duel {
     /// own, or the one it copied (Mimicry, Perfect Adaptation), and those
     /// it is treated as too this turn (Tainted Goddess' Blessing).
     pub(super) fn names_of(&self, r: CardRef) -> Vec<CardId> {
-        let Some(id) = self.card_seen(r) else { return Vec::new() };
-        let mut out = vec![self.db.alt_art(id)];
+        // Tiki Peace's name, or the one its own effect gives it.
+        let Some(id) = self.name_on_field(r).or_else(|| self.card_seen(r).map(|id| self.db.alt_art(id))) else { return Vec::new() };
+        let mut out = vec![id];
         if let Some(f) = self.field_card(r).filter(|f| r.loc == Location::Monster && f.position.is_face_up()) {
             if let Some(n) = f.name_turn.filter(|&(_, t)| t == self.turn).map(|(n, _)| n).or(f.copied.map(|c| c.name)) {
                 out[0] = self.db.alt_art(n);

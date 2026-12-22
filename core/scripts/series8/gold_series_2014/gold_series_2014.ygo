@@ -1,0 +1,16 @@
+// Gold Series 2014 (OCG 2014-01-11; CROS): 1 card with an effect, one
+// Rogue Mode uses. Labels are the cards' current text, "LP" for "Life
+// Points".
+
+// Rule `cybernetic-fusion-support`: this turn's next Fusion Summon of a
+// Machine Fusion Monster that uses a monster from the GY uses it; all
+// its materials are then banished.
+card cybernetic_fusion_support {
+    effect {
+        label: "Pay half your LP; once, if you Fusion Summon a Machine Fusion Monster this turn, you can banish monsters from your hand, field, and/or GY as the Fusion Materials. You can only activate 1 \"Cybernetic Fusion Support\" per turn.";
+        speed: quick;
+        limit: once_per_turn_by_name;
+        cost: [ pay_lp($user, half) ];
+        resolve: [ fusion_support($user) ];
+    }
+}

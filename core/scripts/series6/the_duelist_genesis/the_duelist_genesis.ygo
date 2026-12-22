@@ -1,0 +1,68 @@
+// The Duelist Genesis (OCG 2008-12-06; TDGS): the 4 cards with effects Rogue
+// Mode's packs and decks use from it. Labels are the cards' current text,
+// "LP" for "Life Points".
+
+// Monsters.
+
+card twin_barrel_dragon {
+    effect {
+        label: "If this card is Summoned: Target 1 card your opponent controls; toss a coin twice, and if the result is 2 heads, destroy it.";
+        condition: [ when(summoned(this, NORMAL | FLIP | SPECIAL)) ];
+        resolve: [
+            target(card, 1, $opp.field, 1),
+            toss_coins(2) >= 2,
+            destroy($target.1)
+        ];
+    }
+}
+
+// Spells.
+
+card mirror_of_yata {
+    effect {
+        label: "Equip only to a Spirit monster.";
+        resolve: [ equip_only(spirit, 0, 0) ];
+        continuous: [ destroy_unless(count(face_up & spirit, this.equipped) > 0) ];
+    }
+    effect {
+        label: "The equipped monster does not have to have its effect that returns it to the hand activated.";
+        continuous: [ optional_spirit_return(equipped) ];
+    }
+    effect {
+        label: "If it would be destroyed by battle, destroy this card instead.";
+        continuous: [ equip_destroyed_instead(equipped) ];
+    }
+}
+
+card orb_of_yasaka {
+    effect {
+        label: "Equip only to a Spirit monster.";
+        resolve: [ equip_only(spirit, 0, 0) ];
+        continuous: [ destroy_unless(count(face_up & spirit, this.equipped) > 0) ];
+    }
+    effect {
+        label: "When it destroys an opponent's monster by battle and sends it to the Graveyard, gain Life Points equal to that monster's original ATK.";
+        condition: [ when(destroys_by_battle(equipped)), count(controlled, this.equipped) > 0 ];
+        resolve: [ gain_lp($user, $event.card.original_atk) ];
+    }
+    effect {
+        label: "When the equipped monster you control is returned to the hand and this card is sent to the Graveyard, return this card to your hand.";
+        condition: [ when(equipped_returned_to_hand(this)) ];
+        resolve: [ add_to_hand(this) ];
+    }
+}
+
+// Traps.
+
+card fish_depth_charge {
+    effect {
+        label: "Tribute 1 Fish monster, then target 1 card on the field; destroy that target, and if you do, draw 1 card.";
+        cost: [ tribute(select(face_up & race == FISH, 1, $user.monster_zone)) ];
+        resolve: [
+            target(card, 1, ($user | $opp).field, 1),
+            destroy($target.1, 1),
+            count(card, $out.1) > 0,
+            draw($user, 1)
+        ];
+    }
+}

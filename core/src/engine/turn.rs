@@ -15,6 +15,7 @@ impl Duel {
         self.happenings.clear();
         self.happenings_open = 0;
         self.grave_log.clear();
+        self.left_races.clear();
         let turn = self.turn;
         self.lasting.fell.clear();
         self.lasting.attacked.clear();
@@ -46,15 +47,26 @@ impl Duel {
         let tp = self.turn_player;
         if phase == Phase::Battle {
             self.bp_attacker = None;
+            self.union_attack_totals();
+        }
+        if phase == Phase::End || phase == Phase::Main2 {
+            let turn = self.turn;
+            self.union_attacks.retain(|u| u.2 >= turn);
         }
         // Vampire Lord, Mucus Yolk: this Standby Phase was the one.
         if self.phase == Phase::Standby && phase != Phase::Standby {
             let turn = self.turn;
             self.avenged.retain(|a| a.owner != tp || a.in_standby == Some(turn));
             self.spell_sent.retain(|a| a.owner != tp || a.in_standby == Some(turn));
+            self.effect_destroyed.retain(|a| a.owner != tp || a.in_standby == Some(turn));
             for m in self.players[tp].monsters.iter_mut().flatten() {
                 m.dealt_damage = m.dealt_damage.filter(|&t| t >= turn);
+                m.dealt_direct_damage = m.dealt_direct_damage.filter(|&t| t >= turn);
             }
+        }
+        // Penalty Game!: that Draw Phase is over.
+        if self.phase == Phase::Draw && phase != Phase::Draw && self.draw_locks[tp].is_some_and(|t| t < self.turn) {
+            self.draw_locks[tp] = None;
         }
         // Reckless Greed.
         if phase == Phase::Draw && self.skip_draws[tp] > 0 {
@@ -148,6 +160,10 @@ impl Duel {
                 self.laters = rest;
                 let any = !due.is_empty();
                 self.spawned.extend(due.into_iter().map(Todo::RunLater));
+                // What happens as the Draw Phase starts (Cyber Archfiend).
+                let before = self.spawned.len();
+                self.phase_triggers(tp, Trigger::DrawPhase);
+                let any = any || self.spawned.len() > before;
                 if !self.normal_draw_triggers(tp) {
                     if any {
                         self.spawned.push(Todo::NormalDraw { player: tp });
@@ -178,8 +194,12 @@ impl Duel {
                 let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| !l.draw && if l.same_turn { l.turn == turn } else { l.whose == tp && turn > l.turn });
                 let rest: Vec<Later> = rest.into_iter().filter(|l| !l.same_turn || l.turn > turn).collect();
                 self.laters = rest;
+                // A monster's effect about itself comes after the End Phase
+                // triggers that were set off with it (Fiendish Engine Omega).
+                let (own, due): (Vec<Later>, Vec<Later>) = due.into_iter().partition(|l| l.at.is_some());
                 self.spawned.extend(due.into_iter().map(Todo::RunLater));
                 self.phase_triggers(tp, Trigger::EndPhase);
+                self.spawned.extend(own.into_iter().map(Todo::RunLater));
             }
             Phase::Battle => self.phase_triggers(tp, Trigger::BattleStart),
             _ => {}
@@ -306,6 +326,16 @@ impl Duel {
                 f.condemned = (target.is_some() && left > 0).then_some(crate::state::Condemned { left, ..c });
             }
             if let Some(r) = target.filter(|_| left == 0) {
+                let before = self.effect_player.replace(tp);
+                self.destroy(r, false, ev);
+                self.effect_player = before;
+            }
+        }
+        let turn = self.turn;
+        let (due, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.lasting.doomed).into_iter().partition(|&(_, p, t)| p == tp && turn > t);
+        self.lasting.doomed = rest;
+        for (t, _, _) in due {
+            if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
                 let before = self.effect_player.replace(tp);
                 self.destroy(r, false, ev);
                 self.effect_player = before;
@@ -443,8 +473,29 @@ impl Duel {
                     self.happenings.push(Happening::NormalDraw { at, card });
                 }
                 self.drew(player);
+                self.watched_draw(player, card, ev);
             }
             None => self.finish(DuelResult::Win { winner: opponent(player), reason: WinReason::DeckOut }, ev),
+        }
+    }
+
+    /// Deck Devastation Virus: the card `player` just drew is looked at, and
+    /// destroyed if it is a monster with the ATK it names or less.
+    fn watched_draw(&mut self, player: PlayerId, card: CardId, ev: &mut Vec<Event>) {
+        let turn = self.turn;
+        self.deck_viruses.retain(|v| v.3 >= turn);
+        let watchers: Vec<(PlayerId, i32)> = self.deck_viruses.iter().filter(|v| v.0 == player).map(|v| (v.1, v.2)).collect();
+        for (owner, atk) in watchers {
+            let at = CardRef::hand(player, self.players[player].hand.len().saturating_sub(1));
+            if self.card_at(at) != Some(card) {
+                break;
+            }
+            ev.push(Event::Looked { viewer: owner, player, loc: Location::Hand, card });
+            if self.card(card).is_some_and(|c| c.is_monster() && c.atk >= 0 && c.atk <= atk) {
+                let before = self.effect_player.replace(owner);
+                self.destroy(at, false, ev);
+                self.effect_player = before;
+            }
         }
     }
 

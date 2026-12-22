@@ -113,10 +113,17 @@ pub enum Happening {
     /// The only monster a battle destroyed went to its owner's GY, at
     /// `at`, from `controller`'s field (Time Machine).
     BattleDestroyed { at: CardRef, card: CardId, controller: PlayerId },
+    /// The face-up Attack Position monster at `at` was changed to face-up
+    /// Defense Position (Tragedy).
+    ToDefense { at: CardRef, card: CardId },
     /// A monster of `controller`'s was destroyed on the field, by battle or
     /// an effect, and went to its owner's GY, at `at` (Desrook Archfiend);
     /// by battle or not, in the Damage Step or not (Soul Rope).
     MonsterDestroyed { at: CardRef, card: CardId, controller: PlayerId, battle: bool, damage_step: bool },
+    /// A Counter Trap Card of `player`'s negated the activation of an
+    /// opponent's card or effect, outside the Damage Step (Van'Dalgyon the
+    /// Dark Dragon Lord).
+    CounterNegated { player: PlayerId },
 }
 
 /// What kind of decision the engine is waiting for.
@@ -224,6 +231,9 @@ pub struct Later {
     /// At the start of `whose` next Draw Phase, before the draw, instead
     /// of the End Phase (Maharaghi).
     pub draw: bool,
+    /// Where the card was when it scheduled this, for a monster whose
+    /// `from: later;` effect is about itself (Fiendish Engine Omega).
+    pub at: Option<CardRef>,
 }
 
 /// Last Turn, resolved this turn: what it still does (rule `last-turn`).
@@ -368,6 +378,9 @@ pub struct Link {
     pub(super) face_up: Vec<Tracked>,
     /// The Curses of Darkness face-up as this Spell Card was activated.
     pub curses: Vec<Tracked>,
+    /// A Normal Trap's effect Trap of Darkness resolves as its own: Trap
+    /// of Darkness's link, to finish once this one has resolved.
+    pub(super) borrowed_by: Option<Box<Link>>,
 }
 
 /// In `used_this_turn`, the number of the Trap Card a `trap_same_turn()`
@@ -479,6 +492,7 @@ impl Link {
             spell_watchers: Vec::new(),
             face_up: Vec::new(),
             curses: Vec::new(),
+            borrowed_by: None,
         }
     }
 }
@@ -643,7 +657,7 @@ pub(super) enum Todo {
     Unchained(Pending),
     /// The chain is done: `player` Normal Summons or Sets 1 monster for the
     /// effect of `card` (`normal_summon_or_set`).
-    EffectSummon { player: PlayerId, card: CardId },
+    EffectSummon { player: PlayerId, card: CardId, untributed: u8 },
     /// The turn player's normal draw, after the effects that may replace it
     /// (Freed the Matchless General): not if one was activated.
     NormalDraw { player: PlayerId },
@@ -662,12 +676,12 @@ pub(super) enum SummonKind {
 
 /// What damage calculation would do as things stand.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct BattleOutcome {
-    pub(super) destroy_attacker: bool,
-    pub(super) destroy_defender: bool,
+pub(crate) struct BattleOutcome {
+    pub(crate) destroy_attacker: bool,
+    pub(crate) destroy_defender: bool,
     /// The attacker, the defender would be destroyed but for a sigil's
     /// protection that has a `limit:` (Gaia Plate), which this uses.
-    pub(super) kept: [bool; 2],
+    pub(crate) kept: [bool; 2],
     /// The battle damage each player would take, and the monster dealing it.
-    pub(super) damage: [Option<(CardRef, i32)>; 2],
+    pub(crate) damage: [Option<(CardRef, i32)>; 2],
 }

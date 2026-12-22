@@ -80,6 +80,10 @@ pub struct EffectScript {
     pub category: u16,
     pub activation: Option<u16>,
     pub resolution: u16,
+    /// How many coins it tosses (`Op::Coins`): Lucky Chance, Proton Blast.
+    pub coins: u16,
+    /// Its resolution reads what its cost did (`Op::CostFeeds`).
+    pub cost_feeds: bool,
     /// Its resolution changes a player's LP (a player is its target).
     pub player_target: bool,
     /// It affects 1 player (rule `affects-one-player`): its resolution
@@ -227,6 +231,8 @@ fn read_entry(bytes: &[u8], rogue: bool) -> Result<CardScript, String> {
             (Op::Condition, Some(e)) => e.conditions.push(a(0)),
             (Op::Requires, Some(e)) => e.requires.push(a(0)),
             (Op::Category, Some(e)) => e.category |= a(0),
+            (Op::Coins, Some(e)) => e.coins = a(0),
+            (Op::CostFeeds, Some(e)) => e.cost_feeds = true,
             (Op::Lasts, Some(e)) => e.lasts = Some([a(0), a(1)]),
             (Op::Continuous, Some(e)) => {
                 let n = |k: usize| match i.args[k] {
@@ -393,6 +399,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 Trigger::OpponentAttackFaceUp
             }
             Some([ev, w, _]) if ev == event::ATTACK_DECLARED && w == who::OPP => Trigger::OpponentAttack,
+            Some([ev, w, _]) if ev == event::ATTACK_DECLARED && w == who::USER | who::OPP => {
+                d.any_attacker = true;
+                Trigger::OpponentAttack
+            }
             Some([ev, 0, _]) if ev == event::ATTACK_DECLARED => Trigger::Declares,
             Some([ev, _, to]) if ev == event::POSITION_CHANGED && to == super::op::position::ATTACK => Trigger::ChangedToAttack,
             Some([ev, _, _]) if ev == event::POSITION_CHANGED => Trigger::ChangedToDefense,
@@ -410,10 +420,19 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 d.whose = controller(w);
                 Trigger::MonstersToGrave
             }
+            Some([ev, w, _]) if ev == event::MONSTERS_LEFT_FIELD => {
+                d.whose = controller(w);
+                Trigger::MonstersLeftField
+            }
+            Some([ev, w, _]) if ev == event::TRAP_MONSTER_BATTLED => {
+                d.whose = controller(w);
+                Trigger::TrapMonsterBattled
+            }
             Some([ev, _, _]) if ev == event::CARDS_BANISHED => Trigger::CardsBanished,
             Some([ev, _, _]) if ev == event::DAMAGE_STEP_END_ATTACKED => Trigger::DamageStepEndAttacked,
             Some([ev, _, _]) if ev == event::SPELL_RESOLVED => Trigger::SpellResolved,
             Some([ev, _, _]) if ev == event::SPELL_COUNTED => Trigger::SpellCounted,
+            Some([ev, 0, 1]) if ev == event::DESTROYED_TO_GRAVEYARD => Trigger::DestroyedToGraveByEffect,
             Some([ev, 0, _]) if ev == event::DESTROYED_TO_GRAVEYARD => Trigger::DestroyedToGrave,
             Some([ev, w, by_effect]) if ev == event::DESTROYED_TO_GRAVEYARD => {
                 d.whose = controller(w);
@@ -455,9 +474,14 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::BECOMES_FACE_UP => Trigger::BecomesFaceUp,
             Some([ev, _, _]) if ev == event::ANY_PLAYER_BATTLE_DAMAGE => Trigger::AnyPlayerBattleDamage,
             Some([ev, _, _]) if ev == event::DRAWN => Trigger::Drawn,
+            Some([ev, _, _]) if ev == event::ADDED_FROM_DECK => Trigger::AddedFromDeck,
             Some([ev, 0, _]) if ev == event::RETURNED_TO_DECK => Trigger::ReturnedToDeck,
             Some([ev, 0, _]) if ev == event::LEFT_FIELD => Trigger::LeftField,
             Some([ev, 0, _]) if ev == event::DESTROYED_WHILE_EQUIPPED => Trigger::DestroyedWhileEquipped,
+            Some([ev, 0, _]) if ev == event::EQUIPPED_RETURNED => Trigger::EquippedReturned,
+            Some([ev, 0, _]) if ev == event::BANISHED_SELF => Trigger::BanishedSelf,
+            Some([ev, 0, _]) if ev == event::EQUIPPED_DIED_BY_BATTLE => Trigger::EquippedDiedByBattle,
+            Some([ev, 0, _]) if ev == event::EQUIPPED_DIED => Trigger::EquippedDied,
             Some([ev, w, _]) if ev == event::MONSTER_RETURNED => {
                 d.whose = controller(w);
                 Trigger::MonsterReturned
@@ -480,7 +504,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
             // A Set Trap's activation on a draw (Appropriate).
-            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD, event::DESTROYED_BY_BATTLE].contains(&ev)
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD, event::DESTROYED_BY_BATTLE, event::MONSTER_TO_DEFENSE, event::COUNTER_NEGATED].contains(&ev)
                 || ev == event::EQUIPPED && w != 0
                 || ev == event::DREW && card.kind == CardKind::Trap && i == 0 =>
             {
@@ -529,6 +553,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::END_PHASE) => Trigger::EndPhase,
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::BATTLE_PHASE_END) => Trigger::BattleEnd,
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::BATTLE_PHASE_START) => Trigger::BattleStart,
+            None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::DRAW_PHASE) => Trigger::DrawPhase,
             // A monster's lasting effect, with nothing to activate (Mystic
             // Lamp's direct attacks), or a sigil's.
             None if matches!(card.kind, CardKind::Monster | CardKind::Sigil)
@@ -594,6 +619,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::PIERCING_EQUIPPED => Continuous::EquippedPiercing,
                 continuous::LOCK_POSITION_EQUIPPED => Continuous::EquippedLockPosition,
                 continuous::ATTACKS => Continuous::Attacks { n: x },
+                continuous::ATTACKS_PER_EQUIP => Continuous::AttacksPerEquip,
                 continuous::NO_SETS => Continuous::NoSets,
                 continuous::BANISH_INSTEAD => Continuous::BanishInstead,
                 continuous::REVEAL_HAND => Continuous::RevealHand { whose: controller(w) },
@@ -605,8 +631,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::GRAVE_DAMAGE => Continuous::GraveDamage { n: x, monsters: false },
                 continuous::MONSTER_GRAVE_DAMAGE => Continuous::GraveDamage { n: x, monsters: true },
                 continuous::SPELL_ACTIVATION_DAMAGE => Continuous::SpellActivationDamage { n: x },
+                continuous::TRAP_ACTIVATION_DAMAGE => Continuous::TrapActivationDamage { n: x },
                 continuous::ALL_ATTRIBUTES_DECLARED => Continuous::AllAttributesDeclared,
                 continuous::OPPONENT_HAND_LIMIT => Continuous::OpponentHandLimit { n: x },
+                continuous::FEWER_TRIBUTES => Continuous::FewerTributes { n: x as u8, atk: y },
                 continuous::HALVE_ATTACKERS => Continuous::HalveAttackers,
                 continuous::HAND_COST => Continuous::HandCost { n: x },
                 continuous::UNIQUE_NAMES => Continuous::UniqueNames,
@@ -621,6 +649,15 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::NO_DIRECT_ATTACK => Continuous::NoDirectAttack,
                 continuous::ONE_ATTACKER => Continuous::OneAttacker,
                 continuous::NO_TRIBUTE_ALONE => Continuous::NoTributeAlone,
+                continuous::NO_TRIBUTE_SUMMON => Continuous::NoTributeSummon,
+                continuous::NO_EXTRA_DECK_SUMMONS => Continuous::NoExtraDeckSummons,
+                continuous::GEMINI => Continuous::Gemini,
+                continuous::JUDGES_OPPONENT_EFFECTS => Continuous::JudgesOpponentEffects,
+                continuous::AFTER_COIN_EFFECTS => Continuous::AfterCoinEffects,
+                continuous::CALLS_ONE_COIN_MONSTER_EFFECTS => Continuous::CallsOneCoinMonsterEffects,
+                continuous::SETS_DESTROYED_TRAP_MONSTERS => Continuous::SetsDestroyedTrapMonsters,
+                continuous::BORROWS_GRAVEYARD_TRAP => Continuous::BorrowsGraveyardTrap,
+                continuous::INDESTRUCTIBLE_ONCE_PER_TURN => Continuous::IndestructibleOncePerTurn,
                 continuous::NO_GRAVE_BANISH => Continuous::NoGraveBanish { who: controller(w) },
                 continuous::NO_HAND_LIMIT => Continuous::NoHandLimit,
                 continuous::PLAYERS_RULE => Continuous::PlayersRule { kind: r, n: x },
@@ -633,6 +670,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 },
                 continuous::GAINS_PER_SPELL => Continuous::GainsPerSpell { atk: x },
                 continuous::FIELD_TREATED_AS => Continuous::FieldTreatedAs { card: x as u32 },
+                continuous::NAME_BECOMES => Continuous::NameBecomes { card: x as u32 },
                 continuous::TRAP_SAME_TURN => Continuous::TrapSameTurn,
                 continuous::DESTROYED_WITH => Continuous::DestroyedWith { card: x as u32 },
                 continuous::ORIGINAL_STATS => Continuous::OriginalStats { atk: x, def: y },
@@ -693,7 +731,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.player_target = e.player_target;
         d.one_player = e.one_player;
         d.summons = e.summons;
-        d.field_effect = e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster;
+        // A monster's `procedure: true; from: field;` is its Gemini Summon.
+        d.field_effect = e.from == Some(super::op::FROM_FIELD) && (card.kind != CardKind::Monster || e.procedure);
         d.face_down_too = e.from == Some(super::op::FROM_FACE_DOWN) && card.kind == CardKind::Monster;
         d.from_grave = e.from == Some(super::op::FROM_GRAVE);
         d.script = ScriptRef { effect: i as u16, category: e.category };

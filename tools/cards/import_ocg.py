@@ -13,6 +13,12 @@ numbered <CODE>-<nnn> in list order; from Series 2 (Magic Ruler: MR-01) the
 printed number is kept. A new card's set_code is the first (oldest) OCG
 set it is in, lowercase (like the existing `vol1`).
 
+A set with `"era": "gx"` in ocg_sets.json is a Yu-Gi-Oh! GX era set
+(Premium Pack 8, The Lost Millennium on): stored with `sets.era = 'gx'`,
+and the cards it adds (those whose set_code is its own) with
+`cards.era = 'gx'`, which the game keeps locked. Cards already in cards.db
+(the old engine's) stay unlocked (rule `gx-cards-locked`).
+
 Usage (from the repo root):
     python tools/cards/import_ocg.py [--code VOL2 B1 ...]
 Then fetch the art (python tools/cards/fetch_images.py) and rebuild relations
@@ -185,13 +191,17 @@ def main() -> int:
             # A video game's promo cards (G4, the Duel Monsters 4 Yugi Deck's)
             # are a promo, not a pack.
             kind = s.get("kind", "pack")
+            era = s.get("era")
             db.execute(
-                """INSERT INTO sets (code, name, pack_image, price, pack_size, kind, released, region, complete)
-                   VALUES (?, ?, '', 0, 0, ?, ?, 'ocg', ?)
+                """INSERT INTO sets (code, name, pack_image, price, pack_size, kind, released, region, complete, era)
+                   VALUES (?, ?, '', 0, 0, ?, ?, 'ocg', ?, ?)
                    ON CONFLICT (code) DO UPDATE SET name = excluded.name, kind = excluded.kind, released = excluded.released,
-                       region = 'ocg', complete = excluded.complete, price = 0, pack_size = 0""",
-                (s["code"], s["name"], kind, s["released"], int(complete)),
+                       region = 'ocg', complete = excluded.complete, price = 0, pack_size = 0, era = excluded.era""",
+                (s["code"], s["name"], kind, s["released"], int(complete), era),
             )
+            # A GX set's own cards are GX cards: locked in the game.
+            if era == "gx":
+                db.execute("UPDATE cards SET era = 'gx' WHERE set_code = ?", (s["code"].lower(),))
             arts = dict(db.execute("SELECT card_id, art FROM set_cards WHERE set_code = ? AND art IS NOT NULL", (s["code"],)))
             db.execute("DELETE FROM set_cards WHERE set_code = ?", (s["code"],))
             db.executemany(

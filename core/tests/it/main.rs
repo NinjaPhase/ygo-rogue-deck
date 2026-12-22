@@ -2,6 +2,7 @@
 //! each change to the engine, not one per file. A new test file needs a
 //! `mod` line here.
 
+mod ai_behaviours;
 mod ai_executor;
 mod card_identity;
 mod chain;
@@ -76,3 +77,9 @@ mod ygoscript_unresolved;
 mod ygoscript_working_date;
 mod ygoscript_series3;
 mod ygoscript_starter_box;
+mod ygoscript_rds;
+mod ygoscript_fet;
+mod ygoscript_late_2004;
+mod ygoscript_rogue_later;
+mod ygoscript_rogue_s4;
+mod ygoscript_rogue_s6;

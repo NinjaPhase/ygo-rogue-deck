@@ -17,7 +17,7 @@ pub(super) struct TurnRace {
 }
 
 /// A rule for the rest of a turn (`this_turn(...)`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct TurnRule {
     /// `op::rule::*`.
     pub(super) kind: u16,
@@ -28,6 +28,8 @@ pub(super) struct TurnRule {
     pub(super) turn: u32,
     /// Part of a cost: gone if that activation is negated.
     pub(super) oath: bool,
+    /// Only these cards, those it held for as it resolved (Amazoness Scouts).
+    pub(super) only: Option<Vec<Tracked>>,
 }
 
 /// The state behind this file's rules, each entry with the turn it is for.
@@ -44,6 +46,10 @@ pub(super) struct Lasting {
     pub(super) no_summons: Vec<(PlayerId, u32)>,
     /// Who Normal Summoned or Set, and when.
     pub(super) normal_summons: Vec<(PlayerId, u32)>,
+    /// Who Special Summoned, and when (Card of Demise).
+    pub(super) special_summons: Vec<(PlayerId, u32)>,
+    /// No Special Summon for the rest of the turn (Card of Demise).
+    pub(super) no_special: Vec<(PlayerId, u32)>,
     /// The turn that goes to its End Phase (Neko Mane King).
     pub(super) to_end_phase: Option<u32>,
     /// The damage a chain link would deal a player: to the other player
@@ -61,6 +67,62 @@ pub(super) struct Lasting {
     /// In a GY because battle destroyed them (Helpoemer), and whether in
     /// Attack Position (Winged Sage Falcos).
     pub(super) died_in_battle: Vec<(Tracked, bool)>,
+    /// Of those, the ones face-up at the start of the Damage Step they were
+    /// destroyed in (Fox Fire).
+    pub(super) died_face_up: Vec<Tracked>,
+    /// Normal Summoned without the Tributes their Level needs (Mist
+    /// Archfiend: `summoned_without_tributes`).
+    pub(super) untributed_summons: Vec<Tracked>,
+    /// (player, turn): they can't Normal Summon or Flip Summon in that turn,
+    /// Normal Set and Special Summon still (Tour of Doom).
+    pub(super) no_normal_flip: Vec<(PlayerId, u32)>,
+    /// (monster, player, turn): destroyed in that player's first Standby
+    /// Phase after that turn, no chain, if it is still on the field
+    /// (Cybernetic Zone).
+    pub(super) doomed: Vec<(Tracked, PlayerId, u32)>,
+    /// (card, turn): the card that wasn't destroyed by a card effect that
+    /// turn, once (The Seal of Orichalcos).
+    pub(super) spared_once: Vec<(crate::pile::Uid, u32)>,
+    /// (player, turn): they used an `extra_tribute_summon` (Legion the
+    /// Fiend Jester) that turn.
+    pub(super) extra_summoned: Vec<(PlayerId, u32)>,
+    /// What the last Counter Trap that negated an opponent's activation
+    /// negated: (its player, the Counter Trap, card types 1 Spell 2 Trap 4
+    /// monster, claimed). Van'Dalgyon the Dark Dragon Lord.
+    pub(super) counter_negated: Option<(PlayerId, Tracked, u8, bool)>,
+    /// (player, turn): a Cybernetic Fusion Support of theirs not used yet.
+    pub(super) fusion_support: Vec<(PlayerId, u32)>,
+    /// The coins the effect of each chain link (by its place) tossed, this
+    /// chain (Lucky Chance, Proton Blast).
+    pub(super) coin_log: Vec<(usize, Vec<bool>)>,
+    /// Lucky Chance's calls: (chain link, its player, Heads, the card).
+    pub(super) lucky: Vec<(usize, PlayerId, bool, Tracked)>,
+    /// The chain links whose coins are all Heads (Proton Blast).
+    pub(super) all_heads: Vec<usize>,
+    /// (player, turn): their Ms. Judge was used that turn.
+    pub(super) judged: Vec<(PlayerId, u32)>,
+    /// (card, turn): that Proton Blast was used that turn.
+    pub(super) coin_aftermath: Vec<(crate::pile::Uid, u32)>,
+    /// What `coin_heads()` and `judged_card()` read, as those effects
+    /// resolve.
+    pub(super) coin_heads: i32,
+    pub(super) judged_card: Option<CardRef>,
+    /// Ms. Judge and Proton Blast, face-up as the chain link (by its
+    /// place) was activated: (link, the card).
+    pub(super) judges: Vec<(usize, Tracked)>,
+    pub(super) coin_watch: Vec<(usize, Tracked)>,
+    /// The Winged Dragon of Ra: the chain its Normal Summon trigger starts
+    /// takes no other card's effects.
+    pub(super) own_chain: Option<Tracked>,
+    /// Tiki Soul's question about monsters destroyed by battle: asked,
+    /// and the answer.
+    pub(super) tiki_asked: bool,
+    pub(super) tiki_answer: Option<bool>,
+    /// Lucky Chance cards whose effect was activated this chain.
+    pub(super) lucky_used: Vec<crate::pile::Uid>,
+    /// Of those, the ones flipped face-up at some time while on the field
+    /// (Batteryman Micro-Cell).
+    pub(super) died_flipped: Vec<Tracked>,
     /// Destroyed by battle, the Damage Step ending now.
     pub(super) dying: Vec<(CardRef, CardId)>,
     /// The monster last Tribute Summoned (Gravekeeper's Chief).
@@ -141,6 +203,9 @@ pub(super) struct Lasting {
     /// Cards made that many Levels lower in that turn, in the hand and once
     /// Summoned (Cost Down).
     pub(super) level_down: Vec<(crate::pile::Uid, u32, i32)>,
+    /// Cards whose Level is a number for the turn (Level Conversion Lab):
+    /// (the card, the turn, its Level).
+    pub(super) level_set: Vec<(crate::pile::Uid, u32, u8)>,
     /// Cards leaving their owner's hand by an effect of the opponent's, on
     /// their way to the GY (Despair from the Dark).
     pub(super) opp_from_hand: Vec<CardId>,
@@ -166,6 +231,25 @@ pub(super) struct Lasting {
     /// Pharaoh).
     pub(super) no_spell_trap_use: Vec<(PlayerId, u32)>,
     pub(super) no_spell_trap_sets: Vec<(PlayerId, u32)>,
+    /// No Trap Cards activated by them this turn (Forced Ceasefire), and
+    /// the Traps on their field negated (Triangle Ecstasy Spark).
+    pub(super) no_trap_cards: Vec<(PlayerId, u32)>,
+    /// They can't declare an attack in that turn (Teva).
+    pub(super) no_attacks: Vec<(PlayerId, u32)>,
+    /// Their effect damage is none this turn (Pikeru's Circle of Enchantment).
+    pub(super) no_effect_damage: Vec<(PlayerId, u32)>,
+    /// Cards that can't be activated while the second, a face-up card, stays
+    /// on the field (Xing Zhen Hu).
+    pub(super) locked_activation: Vec<(Tracked, Tracked)>,
+    /// The Rare Metalmorphs that negated a Spell effect already.
+    pub(super) first_negated: Vec<Tracked>,
+    /// A player's monsters of a name have this ATK in a turn (Mokey Mokey
+    /// Smackdown).
+    pub(super) name_atk: Vec<(PlayerId, String, u32, i32)>,
+    pub(super) negated_traps: Vec<(PlayerId, u32)>,
+    /// The monster Normal Summoned last, if it holds `no_traps_on_normal_summon`:
+    /// no Trap Card is activated in answer to that summon (Eagle Eye).
+    pub(super) summon_trap_lock: Option<(CardRef, Tracked)>,
     pub(super) negated_spell_traps: Vec<(PlayerId, u32)>,
     /// Their monsters' effects negated (Judgment of the Pharaoh, as EDOPro
     /// has it: rule `judgment-of-the-pharaoh`).
@@ -177,6 +261,8 @@ pub(super) struct Lasting {
     /// (Silent Doom), while they stay as they are.
     pub(super) no_tribute: Vec<Tracked>,
     pub(super) no_attack: Vec<Tracked>,
+    /// Monsters that can't be Tributed in that turn (Mind Control).
+    pub(super) no_tribute_turn: Vec<(Tracked, u32)>,
     /// Monsters that gave up attacking to use their effect (Chaos
     /// Sorcerer): lifted if its activation is negated.
     pub(super) attack_oaths: Vec<(Tracked, u32)>,
@@ -305,11 +391,12 @@ impl Lasting {
         self.activated.clear();
         self.no_activations.clear();
         self.attack_oaths.clear();
-        for l in [&mut self.no_monster_effects, &mut self.no_spell_trap_use, &mut self.no_spell_trap_sets, &mut self.negated_spell_traps, &mut self.negated_monsters, &mut self.dice_redo] {
+        for l in [&mut self.no_monster_effects, &mut self.no_spell_trap_use, &mut self.no_spell_trap_sets, &mut self.negated_spell_traps, &mut self.no_trap_cards, &mut self.no_attacks, &mut self.no_effect_damage, &mut self.negated_traps, &mut self.negated_monsters, &mut self.dice_redo] {
             l.retain(|&(_, t)| t >= turn);
         }
         self.banished_turn.clear();
         self.direct_damage.clear();
+        self.name_atk.retain(|e| e.2 >= turn);
     }
 }
 
@@ -467,7 +554,9 @@ impl Duel {
     /// Whether some `this_turn(...)` rule of `kind` holds for the monster at
     /// `r` now.
     pub(super) fn turn_rule(&self, kind: u16, r: CardRef) -> bool {
-        !self.unaffected(r) && self.lasting.rules.iter().any(|t| t.kind == kind && t.turn == self.turn && self.turn_pred(t.player, t.card, t.pred, r))
+        !self.unaffected(r) && self.lasting.rules.iter().any(|t| {
+            t.kind == kind && t.turn == self.turn && t.only.as_ref().is_none_or(|v| self.tracked(r).is_some_and(|x| v.contains(&x))) && self.turn_pred(t.player, t.card, t.pred, r)
+        })
     }
 
     /// `p`'s GY is under Necrovalley: nothing in it is banished or moved,
@@ -610,7 +699,7 @@ impl Duel {
             return;
         }
         for (_, at, c) in self.continuous() {
-            if let Continuous::SpellActivationDamage { n } = c
+            if let Continuous::SpellActivationDamage { n } | Continuous::TrapActivationDamage { n } = c
                 && self.tracked(at).is_some_and(|t| link.curses.contains(&t))
             {
                 self.lasting.damage_by = self.card_at(at);
@@ -622,8 +711,16 @@ impl Duel {
 
     /// The face-up cards that will damage the player of a Spell Card
     /// activated now.
-    pub(super) fn curses(&self) -> Vec<Tracked> {
-        self.continuous().into_iter().filter(|(_, _, c)| matches!(c, Continuous::SpellActivationDamage { .. })).filter_map(|(_, at, _)| self.tracked(at)).collect()
+    pub(super) fn curses(&self, kind: CardKind) -> Vec<Tracked> {
+        self.continuous()
+            .into_iter()
+            .filter(|(_, _, c)| match c {
+                Continuous::SpellActivationDamage { .. } => kind == CardKind::Spell,
+                Continuous::TrapActivationDamage { .. } => kind == CardKind::Trap,
+                _ => false,
+            })
+            .filter_map(|(_, at, _)| self.tracked(at))
+            .collect()
     }
 
     /// The monster at `r` battled a monster that holds it (The Unhappy
@@ -658,6 +755,10 @@ impl Duel {
     /// Protector of the Sanctuary: `p` can't draw now, outside the Draw
     /// Phase, while the opponent controls one.
     pub(super) fn draw_barred(&self, p: PlayerId) -> bool {
+        // Penalty Game!: their next Draw Phase.
+        if self.phase == Phase::Draw && self.turn_player == p && self.draw_locks[p].is_some_and(|t| t < self.turn) {
+            return true;
+        }
         self.phase != Phase::Draw && self.live_rules(rule::OPPONENT_DRAWS_IN_DRAW_PHASE).iter().any(|&(at, _)| at.player != p)
     }
 
@@ -729,11 +830,37 @@ impl Duel {
         self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.continuous().any(|c| matches!(c, Continuous::Rule { kind: rule::NEGATE_OPPONENTS_TARGETING, .. })))
     }
 
+    /// Xing Zhen Hu: the card at `r` was selected by one that is still face-up
+    /// on the field.
+    pub(super) fn activation_locked(&self, r: CardRef) -> bool {
+        let Some(t) = self.tracked(r) else { return false };
+        self.lasting.locked_activation.iter().any(|&(locked, by)| locked == t && self.find(by).is_some_and(|b| self.field_card(b).is_some_and(|f| f.position.is_face_up()) && !self.negated_at(b)))
+    }
+
+    /// `p` can't activate a Trap Card now (not the effect of a face-up one):
+    /// Forced Ceasefire's turn, or the answer to a summon Eagle Eye made.
+    pub(super) fn traps_locked(&self, p: PlayerId, cause: Option<WindowCause>) -> bool {
+        if self.lasting.no_trap_cards.contains(&(p, self.turn)) {
+            return true;
+        }
+        let Some((r, is)) = self.lasting.summon_trap_lock else { return false };
+        let at = match cause {
+            Some(WindowCause::Summon(r)) => Some(r),
+            Some(WindowCause::Chain) => match self.chain_cause {
+                Some(WindowCause::Summon(r)) => Some(r),
+                _ => None,
+            },
+            _ => None,
+        };
+        at == Some(r) && self.tracked(r) == Some(is) && self.own_rule(r, rule::NO_TRAPS_ON_SUMMON)
+    }
+
     /// `p` can't activate a Spell or Trap at `r` for the opponent's
     /// `opponent_cannot_activate(<filter>)` (Invader of Darkness), or a
     /// Spell Card at all (Sonic Jammer).
     pub(super) fn activation_banned_for(&self, p: PlayerId, r: CardRef, spell: bool) -> bool {
         spell && self.lasting.no_spells.iter().any(|&(q, until)| q == p && self.turn <= until)
+            || self.activation_locked(r)
             || self.live_rules(rule::OPPONENT_NO_ACTIVATION).into_iter().any(|(at, pred)| at.player != p && self.script_pred_on(at, pred, r))
     }
 
@@ -742,7 +869,7 @@ impl Duel {
     /// way to use them (Orca Mega-Fortress of Darkness). `None`: it has not.
     pub(super) fn ignition_choice(&self, source: CardRef, id: CardId) -> Option<Vec<usize>> {
         let ignition = |e: &EffectDecl| e.trigger == Trigger::Ignition && !e.from_union;
-        if !matches!(source.loc, Location::Monster | Location::Sigil) || self.window.is_some() || !self.chain.is_empty() || self.card(id)?.effects.iter().filter(|e| ignition(e)).count() < 2 {
+        if !matches!(source.loc, Location::Monster | Location::SpellTrap | Location::FieldZone | Location::Sigil) || self.window.is_some() || !self.chain.is_empty() || self.card(id)?.effects.iter().filter(|e| ignition(e)).count() < 2 {
             return None;
         }
         let usable = self.union_effects(source, id);
@@ -772,6 +899,51 @@ impl Duel {
                 self.lasting.batches.retain(|(_, b)| *b == self.lasting.batch);
                 self.lasting.batches.push(batch);
                 self.spawn_trigger(seller, id, Trigger::MonstersToGrave, Some(at));
+            }
+        }
+    }
+
+    /// The Trap Card that is a monster at `trap` battled the opponent's
+    /// monster `other`, which is still on the field: the other face-up
+    /// monsters of its controller that answer it (Tiki Curse), if their
+    /// conditions hold.
+    pub(super) fn trap_monster_battled(&mut self, trap: CardRef, other: CardRef) {
+        let p = trap.player;
+        for z in 0..MONSTER_ZONES {
+            let watcher = CardRef::monster(p, z);
+            if watcher == trap {
+                continue;
+            }
+            let Some(f) = self.field_card(watcher).filter(|f| f.position.is_face_up()) else { continue };
+            let id = f.card;
+            let Some(e) = self.card(id).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::TrapMonsterBattled)).cloned() else { continue };
+            if !players_for(e.whose, p).contains(&p) || !self.script_conditions_hold(&e, p, Some(watcher), Some(other)) {
+                continue;
+            }
+            self.spawn_trigger(watcher, id, Trigger::TrapMonsterBattled, Some(other));
+        }
+    }
+
+    /// A face-up monster went from a Monster Zone to `owner`'s GY as the Type
+    /// it is there: the face-up monsters that answer it (Gigantic
+    /// Cephalotus), once for those sent together, if their conditions hold.
+    pub(super) fn monster_left_field(&mut self, owner: PlayerId, at: CardRef) {
+        for p in [self.turn_player, opponent(self.turn_player)] {
+            for z in 0..MONSTER_ZONES {
+                let watcher = CardRef::monster(p, z);
+                let Some(f) = self.field_card(watcher).filter(|f| f.position.is_face_up()) else { continue };
+                let id = f.card;
+                let Some(e) = self.card(id).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::MonstersLeftField)).cloned() else { continue };
+                if !players_for(e.whose, p).contains(&owner) || !self.script_conditions_hold(&e, p, Some(watcher), Some(at)) {
+                    continue;
+                }
+                let Some(t) = self.tracked(watcher) else { continue };
+                let batch = (t, self.lasting.batch);
+                if !self.lasting.batches.contains(&batch) {
+                    self.lasting.batches.retain(|(_, b)| *b == self.lasting.batch);
+                    self.lasting.batches.push(batch);
+                    self.spawn_trigger(watcher, id, Trigger::MonstersLeftField, Some(at));
+                }
             }
         }
     }

@@ -27,7 +27,8 @@ impl Duel {
         }
         let Some(me) = self.tracked(r) else { return false };
         let (source, targets) = self.effect_link.clone().unwrap_or_default();
-        if self.rule_on(rule::EFFECT_DESTROY_PROOF, r) {
+        // Aegis of the Ocean Dragon Lord: for the rest of the turn.
+        if self.rule_on(rule::EFFECT_DESTROY_PROOF, r) || self.turn_rule(rule::EFFECT_DESTROY_PROOF, r) {
             return true;
         }
         if targets.contains(&me) && self.rule_on(rule::TARGETED_DESTROY_PROOF, r) {
@@ -47,6 +48,17 @@ impl Duel {
             && let Some(f) = self.field_card_mut(r).filter(|f| f.shields > 0)
         {
             f.shields -= 1;
+            return true;
+        }
+        // The Seal of Orichalcos: the first time a card effect would destroy
+        // it each turn, it isn't.
+        let turn = self.turn;
+        if let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up())
+            && self.card(f.card).is_some_and(|c| c.continuous().any(|k| *k == Continuous::IndestructibleOncePerTurn))
+            && !self.negated_at(r)
+            && !self.lasting.spared_once.contains(&(me.uid, turn))
+        {
+            self.lasting.spared_once.push((me.uid, turn));
             return true;
         }
         false
@@ -88,7 +100,16 @@ impl Duel {
                 let ended = self.ended_with(r);
                 let def = if face_up { self.def(r) } else { self.base_def(r) };
                 self.sigils_hear_leaving(r);
+                let field_races = if face_up { self.races_of(r) } else { Vec::new() };
+                let same_type = face_up && field_races == self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect::<Vec<_>>();
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
+                if same_type {
+                    self.leaving_same_type.push(m.card);
+                }
+                if face_up {
+                    self.left_races.retain(|(c, _)| *c != m.card);
+                    self.left_races.push((m.card, field_races));
+                }
                 if face_up {
                     self.left_field_effect(r, m.card, m.tracked());
                     if !self.lasting.unsummoned.contains(&m.tracked()) {
@@ -110,7 +131,11 @@ impl Duel {
                     self.lasting.tribute_mats.retain(|(t, _)| t.uid != m.uid);
                     self.lasting.tribute_mats.push((gone, m.tributed.clone()));
                 }
-                for (_, eq) in equips {
+                for (eq_card, eq) in equips {
+                    // Orb of Yasaka: it follows its monster to the hand.
+                    if face_up && eq.player == p && self.card(eq_card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::EquippedReturned)) {
+                        self.lost_equips.push((m.uid, eq_card, self.owner_of(eq)));
+                    }
                     self.send_to_grave(eq, ev);
                 }
                 // Cards linked to it stay, linked to nothing (`destroy`
@@ -302,6 +327,12 @@ impl Duel {
             let by_opp = self.effect_player == Some(opponent(owner)) && !self.lasting.sigils.paying && !self.sigil_resolving();
             self.sigils_hear(crate::script::op::event::TO_GRAVEYARD, owner, u16::from(from_field) | u16::from(by_opp) << 1, Some(at), News::default());
         }
+        if from_monsters_of.is_some()
+            && let Some(i) = self.leaving_same_type.iter().position(|&c| c == card)
+        {
+            self.leaving_same_type.remove(i);
+            self.monster_left_field(owner, at);
+        }
     }
 
     /// A face-up card left the field: `banished_when_it_leaves(this_card)`
@@ -340,6 +371,14 @@ impl Duel {
     /// Healer).
     pub(super) fn take_damage(&mut self, p: PlayerId, n: i32, battle: bool, ev: &mut Vec<Event>) {
         if n <= 0 || self.is_over() || self.damage_spared(p) {
+            return;
+        }
+        // Pikeru's Circle of Enchantment.
+        if !battle && self.lasting.no_effect_damage.contains(&(p, self.turn)) {
+            return;
+        }
+        // Des Wombat: while it is face-up on its controller's field.
+        if !battle && self.live_rules(rule::NO_EFFECT_DAMAGE_WHILE).iter().any(|&(at, _)| at.player == p) {
             return;
         }
         // Hallowed Life Barrier: none from the opponent's cards (a battle's
@@ -388,6 +427,14 @@ impl Duel {
             }
             _ => self.players[owner].hand.push(moved),
         }
+        // Orb of Yasaka: the Equip Card sent to the GY with it answers.
+        let (mine, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.lost_equips).into_iter().partition(|&(uid, _, _)| uid == moved.uid);
+        self.lost_equips = rest;
+        for (_, eq_card, eq_owner) in mine {
+            if let Some(i) = self.players[eq_owner].graveyard.cards().iter().rposition(|c| c.id == eq_card) {
+                self.spawn_trigger_for(eq_owner, CardRef::grave(eq_owner, i), eq_card, Trigger::EquippedReturned, None);
+            }
+        }
         true
     }
 
@@ -405,6 +452,50 @@ impl Duel {
         true
     }
 
+    /// Of the cards at `what`, an opponent's (`by`) card about to destroy
+    /// and send them to the GY, the Trap Monsters a Tiki Soul lets their
+    /// player Set instead, for the first player who has any: that player,
+    /// the Tiki Soul, and the cards (rule `tiki-soul`).
+    pub(super) fn tiki_savable(&self, what: &[CardRef], by: Option<PlayerId>) -> Option<(PlayerId, CardId, Vec<CardRef>)> {
+        let live = self.continuous();
+        for p in [self.turn_player, opponent(self.turn_player)] {
+            if by.is_none_or(|b| b == p) {
+                continue;
+            }
+            let souls: Vec<CardRef> = live.iter().filter(|(q, r, c)| *q == p && *c == Continuous::SetsDestroyedTrapMonsters && self.trap_monster_at(*r).is_some()).map(|&(_, r, _)| r).collect();
+            let Some(&soul) = souls.first() else { continue };
+            let saved: Vec<CardRef> = what
+                .iter()
+                .copied()
+                .filter(|&r| {
+                    r.loc == Location::Monster
+                        && r.player == p
+                        && self.owner_of(r) == p
+                        && (souls.len() > 1 || r != soul)
+                        && self.field_card(r).is_some_and(|f| f.position.is_face_up())
+                        && self.trap_monster_at(r).is_some_and(|t| !t.not_trap)
+                        && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Trap)
+                })
+                .collect();
+            let free = self.players[p].spell_traps.iter().filter(|z| z.is_none()).count();
+            if !saved.is_empty() && saved.len() <= free {
+                return Some((p, self.card_at(soul).unwrap_or_default(), saved));
+            }
+        }
+        None
+    }
+
+    /// Tiki Soul: the Trap Monster at `r` is Set in its controller's Spell
+    /// & Trap Zone instead of being destroyed.
+    pub(super) fn tiki_set(&mut self, r: CardRef, ev: &mut Vec<Event>) {
+        let p = r.player;
+        let Some(zone) = self.players[p].free_spell_trap_zone() else { return };
+        let Some((moved, _)) = self.take(r, ev) else { return };
+        let card = moved.id;
+        self.players[p].spell_traps[zone] = Some(FieldCard::placed(moved, Position::FaceDownDefense, self.turn));
+        ev.push(Event::SetSpellTrap { player: p, zone, card, field: false });
+    }
+
     /// Destroy the card at `r` (by battle or by an effect): to its
     /// owner's GY.
     pub(super) fn destroy(&mut self, r: CardRef, battle: bool, ev: &mut Vec<Event>) -> bool {
@@ -419,6 +510,10 @@ impl Duel {
             return false;
         }
         let shuffle = std::mem::take(&mut self.battle_shuffle) && battle && !banish;
+        let bottom = std::mem::take(&mut self.battle_bottom) && battle && !banish && !shuffle;
+        // Mystic Swordsman LV6: a monster its destroyer doesn't own goes on top
+        // of its owner's Deck.
+        let to_top = std::mem::take(&mut self.destroy_to_top) && !banish && !battle && self.effect_player.is_some_and(|p| p != self.owner_of(r));
         // An Equip Card destroyed while equipped (Smoke Grenade of the
         // Thief): its trigger in the GY.
         let equipped = !battle && r.loc == Location::SpellTrap && self.field_card(r).is_some_and(|f| f.equipped_to.is_some() && !f.tie.link);
@@ -433,6 +528,8 @@ impl Duel {
             return false;
         }
         let set_card = matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.field_card(r).is_some_and(|f| !f.position.is_face_up());
+        // A face-down monster too, for `destroyed_while_set` (Sand Moth).
+        let face_down_card = set_card || (r.loc == Location::Monster && self.field_card(r).is_some_and(|f| !f.position.is_face_up()));
         // Timidity.
         if set_card && !self.set_shields.is_empty() && !self.sigil_resolving() {
             return false;
@@ -440,9 +537,14 @@ impl Duel {
         // A monster's linked Spells/Traps (Spellbinding Circle) and an
         // equip's bound monster (Premature Burial) are destroyed with it.
         let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
-        let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|_| self.equipped_monster(r));
+        let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed || f.tie.banish_bound).and_then(|_| self.equipped_monster(r));
+        // Banished instead (Fulfillment of the Contract, Re-Fusion).
+        let banish_bound = self.field_card(r).is_some_and(|f| f.tie.banish_bound);
         let face_up = self.field_card(r).is_some_and(|f| f.position.is_face_up());
         let attack_position = self.field_card(r).is_some_and(|f| f.position == Position::FaceUpAttack);
+        // It had been flipped face-up since it came to the field, by any
+        // means (Batteryman Micro-Cell).
+        let was_flipped = self.field_card(r).is_some_and(|f| f.flipped_turn.is_some());
         // Whose card effect destroyed it (Dark Necrofear); by battle, the
         // Damage Step's end records the monster's controller.
         let destroyed_by = if battle { None } else { self.effect_player };
@@ -466,7 +568,18 @@ impl Duel {
         } else {
             Default::default()
         };
+        // Necklace of Command: its Equip Cards go to the GY with it.
+        let equips: Vec<CardId> = if r.loc == Location::Monster { self.equips_of(r).into_iter().map(|(id, _)| id).collect() } else { Vec::new() };
         let Some((moved, proper)) = self.take(r, ev) else { return false };
+        for id in equips {
+            let found = (0..2).find_map(|p| (0..self.players[p].graveyard.len()).rev().find(|&i| self.players[p].graveyard.card(i).is_some_and(|c| c.id == id)).map(|i| (p, i)));
+            if let Some((p, i)) = found {
+                if battle {
+                    self.spawn_trigger_for(r.player, CardRef::grave(p, i), id, Trigger::EquippedDiedByBattle, None);
+                }
+                self.spawn_trigger_for(r.player, CardRef::grave(p, i), id, Trigger::EquippedDied, None);
+            }
+        }
         self.lasting.fell.extend(fell);
         let card = moved.id;
         if face_up && is_field(r.loc) {
@@ -478,9 +591,10 @@ impl Duel {
         if banish {
             ev.push(Event::Destroyed { player: r.player, card, battle });
             self.put_in_banished(owner, moved, r.player, r.player, ev);
-        } else if shuffle {
+        } else if shuffle || to_top || bottom {
             // Grave Protector: shuffled into the Deck (an Extra Deck monster
             // goes back to the Extra Deck, a Token is gone), not sent to the GY.
+            // Amazoness Trainee: on the bottom of it.
             ev.push(Event::Destroyed { player: r.player, card, battle });
             if !self.banished_leaving(owner, moved) {
                 self.not_to_grave(card);
@@ -492,9 +606,15 @@ impl Duel {
                     ev.push(Event::ReturnedToExtra { player: owner, card });
                 } else if !self.card(card).is_some_and(|c| c.is_token()) {
                     let is = moved.tracked();
-                    self.players[owner].deck.push(moved);
-                    ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
-                    self.shuffle_deck(owner);
+                    if bottom {
+                        self.players[owner].deck.insert(0, moved);
+                    } else {
+                        self.players[owner].deck.push(moved);
+                    }
+                    ev.push(Event::ReturnedToDeck { player: owner, card, bottom });
+                    if shuffle {
+                        self.shuffle_deck(owner);
+                    }
                     self.returned_to_deck(r, card, is);
                 }
             }
@@ -518,7 +638,15 @@ impl Duel {
             self.destroy(l, false, ev);
         }
         if let Some(m) = bound {
-            self.destroy(m, false, ev);
+            if banish_bound {
+                // Not a card effect: no chain, no "destroyed".
+                let (owner, by) = (self.owner_of(m), self.effect_player.unwrap_or(m.player));
+                if let Some((moved, _)) = self.take(m, ev) {
+                    self.put_in_banished(owner, moved, m.player, by, ev);
+                }
+            } else {
+                self.destroy(m, false, ev);
+            }
         }
         // A Token destroyed by battle: it goes nowhere, so its effect is
         // done at once, for the player who summoned it (Poisonous Snake
@@ -526,24 +654,30 @@ impl Duel {
         if battle
             && let Some(effect) = self.card(card).filter(|c| c.is_token()).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::DestroyedByBattle))
         {
-            self.spawned.push(Todo::RunLater(Later { player: owner, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false }));
+            self.spawned.push(Todo::RunLater(Later { player: owner, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false, at: None }));
         }
         // A Token destroyed by anything (Ojama Token): the same, for the
         // player who controlled it.
         if let Some(effect) = self.card(card).filter(|c| c.is_token()).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Destroyed)) {
-            self.spawned.push(Todo::RunLater(Later { player: r.player, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false }));
+            self.spawned.push(Todo::RunLater(Later { player: r.player, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false, at: None }));
         }
         // Destroyed by battle, in the GY (The Unhappy Maiden).
         if battle && self.players[owner].graveyard.last() == Some(&card) {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
             let is = self.tracked(at);
             self.lasting.died_in_battle.extend(is.map(|t| (t, attack_position)));
+            if face_up && !self.attack_flipped.is_some_and(|f| Some(f) == me) {
+                self.lasting.died_face_up.extend(is);
+            }
+            if was_flipped {
+                self.lasting.died_flipped.extend(is);
+            }
             let killer = self.battle_killer;
             self.spawn_trigger(at, card, Trigger::DestroyedByBattle, killer);
         }
         let in_grave = self.players[owner].graveyard.cards().last().copied().filter(|c| c.uid == moved.uid);
         // Statue of the Wicked: destroyed face-down on the field.
-        if set_card && in_grave.is_some() {
+        if face_down_card && in_grave.is_some() {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
             self.spawn_trigger(at, card, Trigger::DestroyedWhileSet, None);
         }
@@ -557,11 +691,23 @@ impl Duel {
             let in_standby = (self.phase == Phase::Standby && self.turn_player == owner).then_some(self.turn);
             self.avenged.push(Avenged { is: c.tracked(), owner, in_standby, face_up: face_up && r.loc == Location::Monster });
         }
+        // Sacred Phoenix of Nephthys: destroyed by a card effect, from
+        // anywhere (its owner's Standby Phase after this).
+        if let Some(c) = in_grave
+            && !battle
+            && self.card(card).is_some_and(|c| c.is_monster())
+        {
+            let in_standby = (self.phase == Phase::Standby && self.turn_player == owner).then_some(self.turn);
+            self.effect_destroyed.push(Avenged { is: c.tracked(), owner, in_standby, face_up });
+        }
         // Destroyed from anywhere (Granadora), and a monster on the field
         // (Desrook Archfiend, Pandemonium, Cloning).
         if let Some(c) = in_grave {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
             self.spawn_trigger(at, card, Trigger::DestroyedToGrave, None);
+            if !battle && r.loc == Location::Monster {
+                self.spawn_trigger(at, card, Trigger::DestroyedToGraveByEffect, None);
+            }
             if r.loc == Location::Monster {
                 self.note_monster_destroyed(at, r.player, battle);
                 if let Some(was) = me {
@@ -861,7 +1007,7 @@ impl Duel {
         let spawned_from = self.spawned.len();
         for t in due {
             if let Some(i) = self.players[t.owner].graveyard.find(t.is).filter(|_| !self.grave_locked(t.owner)) {
-                self.vm_special_summon(p, CardRef::grave(t.owner, i), t.position, false, t.card, false, ev);
+                self.vm_special_summon(t.owner, CardRef::grave(t.owner, i), t.position, false, t.card, false, ev);
             }
         }
         self.group_summons(spawned_from);

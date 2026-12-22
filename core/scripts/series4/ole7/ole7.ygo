@@ -1,0 +1,41 @@
+// Limited Edition 7 (OLE7): cards with effects.
+
+card castle_gate {
+    effect {
+        label: "This card cannot be destroyed by battle.";
+        continuous: [ cannot_be_destroyed_by_battle(true) ];
+    }
+    effect {
+        label: "Once per turn, if this card is in face-up Attack Position, you can Tribute 1 Level 5 or lower monster to inflict damage to your opponent equal to that monster's original ATK.";
+        limit: once_per_turn;
+        condition: [ count(face_up & attack_position, this) > 0 ];
+        cost: [ tribute(select(monster & level <= 5 & original_atk > 0, 1, $user.monster_zone), 1) ];
+        resolve: [ damage($opp, $out.1.original_atk) ];
+    }
+}
+
+card owners_seal {
+    effect {
+        label: "Return control of all monsters on the field to their owners.";
+        resolve: [ return_control_to_owners(all(monster, ($user | $opp).monster_zone)) ];
+    }
+}
+
+// Rule `vampires-curse`: its payment is the trigger's cost; the summon in the
+// Standby Phase starts no chain; the 500 ATK is the Special Summoned monster's
+// own trigger, only for the summon by its own effect.
+card vampires_curse {
+    effect {
+        label: "When this card is destroyed by battle and sent to the GY: You can pay 500 LP; Special Summon it during the Standby Phase of the next turn. If you do: It gains 500 ATK.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        optional: true;
+        prompt: "Pay 500 LP to Special Summon \"Vampire's Curse\" during the next Standby Phase?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ special_summon_at_standby(this, next_turn = true) ];
+    }
+    effect {
+        label: "If you do: It gains 500 ATK.";
+        condition: [ when(summoned(this, SPECIAL)), count(summoned_by == vampires_curse, this) > 0 ];
+        resolve: [ count(face_up, this) > 0, boost(this, 500, 0, until = face_up) ];
+    }
+}

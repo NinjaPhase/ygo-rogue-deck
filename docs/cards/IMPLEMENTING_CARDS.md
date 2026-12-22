@@ -583,8 +583,11 @@ opponent's 2nd turn after this" means.
 effects by `category` (`op::category::*`, set in `compile.rs`
 `categories()`). Give a new action a category if the AI should treat it
 like an existing kind of effect, or add one and map it in
-`ai/mod.rs` (`EffectKind` → `cat::`). Effects with no category are still
+`ai/rules/mod.rs` (`EffectKind` → `cat::`). Effects with no category are still
 legal; the AI just doesn't seek them out.
+
+A card whose timing or target the rules get wrong gets a behaviour of its
+own in `core/src/ai/cards/`: see `docs/AI.md`.
 
 ## A7. Before you finish
 

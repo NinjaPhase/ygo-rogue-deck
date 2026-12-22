@@ -1,0 +1,11 @@
+// The Valuable Book 9 (OCG 2006-08-24): 1 card with an effect. Labels are
+// the cards' current text, "LP" for "Life Points".
+
+// Like Lightforce Sword, from the Deck and face-up: the card comes back to
+// the hand if it is still banished (ygopro's c75500286).
+card gold_sarcophagus {
+    effect {
+        label: "Banish 1 card from your Deck, face-up. During your second Standby Phase after this card's activation, add that card to the hand.";
+        resolve: [ banish(select(card, 1, $user.deck, select = true), back = standby($user, 2)) ];
+    }
+}

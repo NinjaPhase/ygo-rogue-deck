@@ -86,6 +86,9 @@ pub struct Duel {
     /// Double Spell's copied Spell: its user chooses its targets once the
     /// link resolving now is done, and it resolves with no chain.
     copied: Option<Pending>,
+    /// Serial Spell: the Spell being copied resolves with no cost, its
+    /// conditions not checked (rule `serial-spell`).
+    serial_copy: bool,
     /// `choosing` is that copied Spell: no Pass, resolved unchained.
     copying: bool,
     todo: VecDeque<Todo>,
@@ -139,6 +142,10 @@ pub struct Duel {
     /// A `normal_summon_or_set` waits for this player to Normal Summon or
     /// Set a monster (for this card's effect).
     choosing_summon: Option<(PlayerId, CardId)>,
+    /// With `choosing_summon`: a `normal_summon_untributed` (Mausoleum of
+    /// the Emperor): a monster that needs this many Tributes, summoned
+    /// without them, as the turn's Normal Summon/Set. 0: any summon.
+    choosing_untributed: u8,
     /// A `call_coin()` waits for this player's call (for this card).
     calling_coin: Option<(PlayerId, CardId)>,
     /// An `ask(...)` waits for this player's yes or no (for this card,
@@ -176,6 +183,16 @@ pub struct Duel {
     pub(super) battle_proof_turn: Vec<(PlayerId, u32)>,
     /// Monsters leaving a Monster Zone now, and whose zone (Last Will).
     leaving_monsters: Vec<(CardId, PlayerId)>,
+    /// Face-up monsters leaving a Monster Zone now that are the Type on the
+    /// field that they are in the GY (Gigantic Cephalotus).
+    leaving_same_type: Vec<CardId>,
+    /// The Types face-up monsters had on the field as they went to a GY this
+    /// turn (The World Tree: "a face-up Plant-Type monster").
+    left_races: Vec<(CardId, Vec<String>)>,
+    /// Equip Cards sent to the GY with their monster, which may go to the
+    /// hand: the monster's uid, the Equip Card, and whose it was (Orb of
+    /// Yasaka).
+    lost_equips: Vec<(crate::pile::Uid, CardId, PlayerId)>,
     /// Cards in a GY coming back at a Standby Phase (Revival Jam).
     pub(super) timed_summons: Vec<TimedSummon>,
     /// Cards an effect of the opponent's took from their owner's Deck in
@@ -283,12 +300,25 @@ pub struct Duel {
     set_shields: Vec<SetShield>,
     /// The Draw Phases each player still skips (Reckless Greed).
     skip_draws: [u32; 2],
+    /// The turn each player was told they can't draw in their next Draw
+    /// Phase (Penalty Game!).
+    draw_locks: [Option<u32>; 2],
+    /// The player whose battle damage is doubled in this battle (Cross
+    /// Counter): the other player's monster inflicts it.
+    double_damage: [bool; 2],
+    /// Union Attack: the monster (uid), its controller, the turn, and the
+    /// ATK it gained at the start of that turn's Battle Phase.
+    union_attacks: Vec<(crate::pile::Uid, PlayerId, u32, Option<i32>)>,
     /// Vampire Lord's.
     avenged: Vec<Avenged>,
     /// Monsters sent from the field to the GY by a Continuous Spell Card's
     /// effect, till their owner's next Standby Phase is over (Malice Doll
     /// of Demise).
     spell_sent: Vec<Avenged>,
+    /// Monsters destroyed by a card effect, from anywhere, and sent to the
+    /// GY, till their owner's next Standby Phase is over (Sacred Phoenix of
+    /// Nephthys).
+    effect_destroyed: Vec<Avenged>,
     /// Continuous Destruction Punch's attackers to destroy at the end of
     /// the Damage Step, with the card whose effect it is.
     punched: Vec<(Tracked, CardId, PlayerId)>,
@@ -346,6 +376,12 @@ pub struct Duel {
     /// The monster destroyed by battle that `destroy_as` is moving is
     /// shuffled into its owner's Deck, not sent to the GY (Grave Protector).
     pub(super) battle_shuffle: bool,
+    /// The same, placed on the bottom of its owner's Deck (Amazoness
+    /// Trainee).
+    pub(super) battle_bottom: bool,
+    /// The monster `destroy_as` is moving goes on top of its owner's Deck, not
+    /// to the GY (Mystic Swordsman LV6).
+    pub(super) destroy_to_top: bool,
     /// GY monsters whose Tribute to be Special Summoned was just paid
     /// (Tyrant Dragon), for the summon under way.
     pub(super) grave_tribute_paid: Vec<CardRef>,
@@ -389,6 +425,12 @@ pub struct Duel {
     /// Monsters that can't be Tributed for a Tribute Summon (Multiply's
     /// Kuriboh Tokens).
     untributable: Vec<crate::pile::Uid>,
+    /// Monsters that can't be Tributed for a Tribute Summon in the turn
+    /// (second) they were summoned (Dandylion's Fluff Tokens).
+    untributable_turn: Vec<(crate::pile::Uid, u32)>,
+    /// Deck Devastation Virus: whose draws are watched, by whom, the ATK
+    /// that destroys a monster drawn, and the last turn it lasts.
+    deck_viruses: Vec<(PlayerId, PlayerId, i32, u32)>,
     /// Monsters just Special Summoned from a GY, till their summon is
     /// done: (the monster, whose GY, whether a chain still had links to
     /// resolve, so an optional "when" missed its timing).
@@ -463,6 +505,7 @@ impl Duel {
             forced: None,
             forcing: false,
             copied: None,
+            serial_copy: false,
             copying: false,
             todo: VecDeque::new(),
             spawned: Vec::new(),
@@ -487,6 +530,7 @@ impl Duel {
             choosing_position: None,
             choosing_player: None,
             choosing_summon: None,
+            choosing_untributed: 0,
             calling_coin: None,
             asking: None,
             declaring: None,
@@ -501,6 +545,9 @@ impl Duel {
             to_other_player: Vec::new(),
             battle_proof_turn: Vec::new(),
             leaving_monsters: Vec::new(),
+            leaving_same_type: Vec::new(),
+            left_races: Vec::new(),
+            lost_equips: Vec::new(),
             timed_summons: Vec::new(),
             opp_milled: Vec::new(),
             kotodama_seen: Vec::new(),
@@ -528,8 +575,12 @@ impl Duel {
             hand_traps: Vec::new(),
             set_shields: Vec::new(),
             skip_draws: [0; 2],
+            draw_locks: [None; 2],
+            double_damage: [false; 2],
+            union_attacks: Vec::new(),
             avenged: Vec::new(),
             spell_sent: Vec::new(),
+            effect_destroyed: Vec::new(),
             punched: Vec::new(),
             deck_face_up: Vec::new(),
             drawn_face_up: Vec::new(),
@@ -561,6 +612,8 @@ impl Duel {
             battle_negated: Vec::new(),
             battle_killer: None,
             battle_shuffle: false,
+            battle_bottom: false,
+            destroy_to_top: false,
             grave_tribute_paid: Vec::new(),
             lp_amount_answer: None,
             lp_amount_link: None,
@@ -577,6 +630,8 @@ impl Duel {
             tribute_as_own: Vec::new(),
             no_battle_phase: Vec::new(),
             untributable: Vec::new(),
+            untributable_turn: Vec::new(),
+            deck_viruses: Vec::new(),
             from_grave: Vec::new(),
             battle_atk: Vec::new(),
             reversed_turn: None,
@@ -622,6 +677,11 @@ impl Duel {
     /// player.
     pub(super) fn acting_player(&self) -> PlayerId {
         self.window.map_or(self.turn_player, |w| w.responder)
+    }
+
+    /// The cards `p` brought to the duel: Main Deck, then Extra Deck.
+    pub fn deck_list(&self, p: PlayerId) -> impl Iterator<Item = CardId> + Clone + '_ {
+        self.decks[p].iter().chain(&self.cfg.extra[p]).copied()
     }
 
     pub fn first_player(&self) -> PlayerId {

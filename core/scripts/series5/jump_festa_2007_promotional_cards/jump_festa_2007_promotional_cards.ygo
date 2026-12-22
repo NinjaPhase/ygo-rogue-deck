@@ -1,0 +1,12 @@
+// Jump Festa 2007 promotional cards: 1 card with an effect not scripted
+// before.
+
+card botanical_lion {
+    effect {
+        label: "This card gains 300 ATK for each Plant-Type monster you control. Control of this face-up card on the field cannot switch.";
+        continuous: [
+            boost(this, 300, 0, per = count(face_up & race == PLANT, $user.monster_zone)),
+            control_cannot_switch(this_card)
+        ];
+    }
+}

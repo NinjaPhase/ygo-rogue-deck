@@ -1,0 +1,105 @@
+{
+ "name": "Later cards Rogue Mode uses (Series 3 to 5): effects",
+ "desc": "Turn 3, your Main Phase 1. Your hand holds every scripted later card Rogue Mode uses (Spells, Monsters and the Traps that don't fit the 5 Spell/Trap Zones); the first 5 Traps are Set. Hieracosphinx and Blast Magician are on your field, and the opponent has Sangan, Big Koala, Dark Magician, Blue-Eyes White Dragon and Silver Fang in Attack Position. Try: Blast Magician (Spell Counters by activating Spells, then its effect), Deck Devastation Virus (Tribute a DARK 2000+ ATK monster), Pole Position, Exxod (Tribute Hieracosphinx), Level Conversion Lab (die), Cyber Archfiend (empty hand next Draw Phase), the Wicked Gods (3 Tributes), Silent Magician LV4 (their draws, 5 counters, your Standby Phase). The 11 cards of the list still without a script are not in it (see rule `later-cards-unscripted`).",
+ "seed": 2026,
+ "board": {
+  "turn": 3,
+  "active": "you",
+  "phase": "main1",
+  "you": {
+   "lp": 8000,
+   "hand": [
+    "Jurassic World",
+    "Canyon",
+    "Cup of Ace",
+    "Shifting Shadows",
+    "Battery Charger",
+    "Magical Mallet",
+    "Brain Control",
+    "Magical Stone Excavation",
+    "Summoner Monk",
+    "Gambler of Legend",
+    "Medusa Worm",
+    "Warrior Lady of the Wasteland",
+    "Des Wombat",
+    "Caius the Shadow Monarch",
+    "Dandylion",
+    "Criosphinx",
+    "Batteryman C",
+    "Ultimate Insect LV7",
+    "Botanical Lion",
+    "The Wicked Avatar",
+    "Hydrogeddon",
+    "Electric Virus",
+    "Moai Interceptor Cannons",
+    "Archfiend General",
+    "Batteryman D",
+    "Exxod, Master of The Guard",
+    "The Wicked Eraser",
+    "Oxygeddon",
+    "Cyber Archfiend",
+    "The Wicked Dreadroot",
+    "Batteryman AA",
+    "Gandora the Dragon of Destruction",
+    "Megarock Dragon",
+    "Silent Magician LV8",
+    "Raiza the Storm Monarch",
+    "Sand Moth",
+    "Silent Magician LV4",
+    "Guardian Statue",
+    "Doomcaliber Knight",
+    "Destroyersaurus",
+    "Fiendish Engine Omega",
+    "Batteryman Charger",
+    "Snipe Hunter",
+    "Great Spirit",
+    "Fire Darts",
+    "The Paths of Destiny",
+    "Pole Position",
+    "Level Conversion Lab"
+   ],
+   "spell_traps": [
+    "Malevolent Catastrophe",
+    "Prepare to Strike Back",
+    "Damage Condenser",
+    "The Selection",
+    "Deck Devastation Virus"
+   ],
+   "monsters": [
+    {
+     "card": "Hieracosphinx",
+     "pos": "atk"
+    },
+    {
+     "card": "Blast Magician",
+     "pos": "atk"
+    }
+   ]
+  },
+  "them": {
+   "lp": 8000,
+   "monsters": [
+    {
+     "card": "Sangan",
+     "pos": "atk"
+    },
+    {
+     "card": "Big Koala",
+     "pos": "atk"
+    },
+    {
+     "card": "Dark Magician",
+     "pos": "atk"
+    },
+    {
+     "card": "Blue-Eyes White Dragon",
+     "pos": "atk"
+    },
+    {
+     "card": "Silver Fang",
+     "pos": "atk"
+    }
+   ]
+  }
+ }
+}

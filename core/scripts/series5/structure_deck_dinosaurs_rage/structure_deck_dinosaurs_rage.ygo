@@ -1,0 +1,9 @@
+// Structure Deck: Dinosaur's Rage (OCG 2005): 1 card with an effect not
+// scripted before.
+
+card jurassic_world {
+    effect {
+        label: "All Dinosaur monsters on the field gain 300 ATK/DEF.";
+        continuous: [ boost(race == DINOSAUR, 300, 300) ];
+    }
+}

@@ -28,9 +28,9 @@ const GAP: f32 = 8.0;
 const SETS_W: f32 = 260.0;
 
 /// Whether the adder offers `id`: a card that plays as printed (not a
-/// Token, nor a card whose effect isn't scripted yet).
+/// Token, nor a card whose effect isn't scripted yet, nor a locked GX card).
 fn offered(db: &CardDb, id: CardId) -> bool {
-    db.get(id).is_some_and(|c| !c.is_token() && !c.unimplemented)
+    db.get(id).is_some_and(|c| !c.is_token() && !c.unimplemented) && !db.is_gx(id)
 }
 
 /// The cards of set `code`, in set order, each once (only those offered).
@@ -131,7 +131,7 @@ pub(super) fn seed_search_modal(s: &SeedSearch, db: &CardDb, paths: &Paths, cx: 
         .iter()
         .filter(|set| {
             let cards = || set.cards.iter().filter_map(|(id, _)| db.get(*id)).filter(|c| !c.is_token());
-            cards().next().is_some() && cards().all(|c| !c.unimplemented)
+            cards().next().is_some() && cards().all(|c| !c.unimplemented && !db.is_gx(c.id))
         })
         .enumerate()
         .map(|(i, set)| {

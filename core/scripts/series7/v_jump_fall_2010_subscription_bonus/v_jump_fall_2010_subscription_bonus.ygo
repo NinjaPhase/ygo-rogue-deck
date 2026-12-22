@@ -1,0 +1,9 @@
+// V Jump Fall 2010 subscription bonus (OCG 2010): 1 card with an effect Rogue
+// Mode uses.
+
+card rose_witch {
+    effect {
+        label: "This card can be treated as 2 Tributes for the Tribute Summon of a Plant monster.";
+        continuous: [ double_tribute(race == PLANT) ];
+    }
+}
