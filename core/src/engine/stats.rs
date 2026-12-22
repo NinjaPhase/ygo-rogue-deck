@@ -38,6 +38,15 @@ impl Duel {
     /// ATK (`k` 0) or DEF (1): the printed value, plus its equips' and the
     /// field's boosts while it is face-up on the field.
     fn stat(&self, r: CardRef, k: usize) -> i32 {
+        // Gradius' Option: the ATK/DEF its "Gradius" has now.
+        if r.loc == Location::Monster
+            && self.field_card(r).is_some_and(|m| m.position.is_face_up())
+            && let Some(g) = self.equipped_monster(r).filter(|&g| g != r && self.field_card(g).is_some_and(|m| m.position.is_face_up()))
+            && self.rule_on(crate::script::op::rule::COPY_LINKED_STATS, r)
+            && !self.rule_on(crate::script::op::rule::COPY_LINKED_STATS, g)
+        {
+            return self.stat(g, k);
+        }
         // Cipher Soldier: during this damage calculation only, on top of
         // whatever sets the ATK (Fairy Box).
         let calc: i32 = match self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
@@ -57,6 +66,8 @@ impl Duel {
         let swapped = self.field_card(r).is_some_and(|m| m.swapped_turn == Some(self.turn));
         let k_orig = if swapped { 1 - k } else { k };
         let base = if k_orig == 0 { self.base_atk(r) } else { self.base_def(r) };
+        // Become its original ATK/DEF (Twin-Headed Behemoth).
+        let base = self.field_card(r).and_then(|m| m.base_stats).map_or(base, |b| b[k_orig]);
         // Set for this damage calculation, whatever else applies.
         if let Some(n) = self.field_card(r).and_then(|m| m.calc_atk).filter(|_| k == 0) {
             return n.max(0);
@@ -75,6 +86,11 @@ impl Duel {
         if let Some(s) = self.field_card(r).and_then(|m| m.final_stats).filter(|_| !self.negated_at(r)) {
             return s[k].max(0);
         }
+        // Arsenal Bug, alone.
+        let base = match self.original_stats(r) {
+            Some(s) => s[k_orig],
+            None => base,
+        };
         // An equip that sets its original ATK/DEF (Cocoon of Evolution).
         let base = self
             .equips_of(r)
@@ -103,7 +119,7 @@ impl Duel {
             k == 0
                 && !immune
                 && !self.negated_at(eq)
-                && self.card(id).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::EquippedLpScaledAtk))
+                && self.card(id).is_some_and(|c| c.continuous().any(|c| *c == Continuous::EquippedLpScaledAtk))
         }) {
             Some((_, eq)) => {
                 let (mine, theirs) = (self.players[eq.player].lp, self.players[opponent(eq.player)].lp);
@@ -181,7 +197,7 @@ impl Duel {
                     .into_iter()
                     .filter(|&(_, eq)| !(immune && spell_card(eq)))
                     .filter(|&(_, eq)| !self.negated_at(eq) && self.field_card(eq).is_some_and(|f| f.position.is_face_up()))
-                    .filter(|&(id, _)| self.card(id).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::EquippedAttackHalfTarget)))
+                    .filter(|&(id, _)| self.card(id).is_some_and(|c| c.continuous().any(|c| *c == Continuous::EquippedAttackHalfTarget)))
                     .count() as i32;
                 if each > 0 { each * ((self.atk(CardRef::monster(self.defender_side(a.player), z)) + 1) / 2) } else { 0 }
             }
@@ -196,7 +212,7 @@ impl Duel {
             && r == CardRef::monster(self.defender_side(a.player), z)
             && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| {
                 let attrs = self.attributes_of(a);
-                c.effects.iter().flat_map(|e| &e.continuous).any(|c| matches!(c, Continuous::HalveDefAgainst { attributes: xs } if xs.iter().any(|x| attrs.iter().any(|y| y.eq_ignore_ascii_case(x)))))
+                c.continuous().any(|c| matches!(c, Continuous::HalveDefAgainst { attributes: xs } if xs.iter().any(|x| attrs.iter().any(|y| y.eq_ignore_ascii_case(x)))))
             })
             && !self.negated_at(r)
         {
@@ -214,13 +230,27 @@ impl Duel {
         total
     }
 
+    /// The original ATK and DEF the monster at `r` gives itself while its
+    /// condition holds (`original_stats_while`: Arsenal Bug).
+    fn original_stats(&self, r: CardRef) -> Option<[i32; 2]> {
+        let numbers = self.card_at(r).and_then(|id| self.card(id))?.continuous().find_map(|c| match c {
+            Continuous::OriginalStats { atk, def } => Some([*atk, *def]),
+            _ => None,
+        })?;
+        self.own_rule(r, |c| match c {
+            Continuous::Rule { kind: crate::script::op::rule::ORIGINAL_STATS_WHILE, pred } => Some(*pred),
+            _ => None,
+        })
+        .then_some(numbers)
+    }
+
     /// `p`'s face-up Mirror Walls (`halve_attackers()`), not negated.
     pub(super) fn mirror_walls(&self, p: PlayerId) -> Vec<CardRef> {
         (0..SPELL_TRAP_ZONES)
             .map(|z| CardRef::spell_trap(p, z))
             .filter(|&w| {
                 self.field_card(w).is_some_and(|f| {
-                    f.position.is_face_up() && self.card(f.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::HalveAttackers))
+                    f.position.is_face_up() && self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::HalveAttackers))
                 }) && !self.negated_at(w)
             })
             .collect()
@@ -284,19 +314,23 @@ impl Duel {
             Some(t) => t.level,
             None => self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.level),
         };
-        if level == 0 || r.loc != Location::Monster || !self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+        // A Legendary Ocean, Demotion: in the hand, or face-up on the field.
+        let applies = r.loc == Location::Hand || r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up());
+        if level == 0 || !applies {
             return level;
         }
-        // Demotion, each of them; never below 1.
-        let by: i32 = self
-            .equips_of(r)
-            .into_iter()
-            .filter(|&(_, eq)| !self.spell_immune(r) && !self.negated_at(eq))
-            .filter_map(|(id, _)| self.card(id))
-            .flat_map(|c| c.effects.iter().flat_map(|e| &e.continuous))
-            .filter_map(|c| if let Continuous::EquippedLevel { by } = c { Some(*by) } else { None })
-            .sum();
-        (i32::from(level) + by).max(1) as u8
+        let lower = self.live_rules(crate::script::op::rule::LOWER_LEVEL).into_iter().filter(|&(at, pred)| !self.immune_to(r, at) && self.script_pred_on(at, pred, r)).count();
+        level.saturating_sub(lower as u8).max(1)
+    }
+
+    /// The Tributes the monster in the hand at `r` needs to be Normal
+    /// Summoned or Set, by its Level now (A Legendary Ocean).
+    pub(super) fn tributes_for(&self, r: CardRef) -> usize {
+        match self.level_of(r) {
+            0..=4 => 0,
+            5 | 6 => 1,
+            _ => 2,
+        }
     }
 
     /// The Types of the card at `r` (one, for a monster): a face-up monster
@@ -328,7 +362,7 @@ impl Duel {
         for p in 0..2 {
             for f in self.players[p].spell_traps.iter().flatten().filter(|f| f.position.is_face_up() && f.negated_turn != Some(self.turn)) {
                 let Some(d) = f.declared else { continue };
-                if self.card(f.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::RaceDeclared))
+                if self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::RaceDeclared))
                     && (d as usize) < crate::effects::RACES.len()
                 {
                     return Some(d as usize);
@@ -342,7 +376,7 @@ impl Duel {
     /// their monsters (Parasite Paracide).
     fn side_race(&self, p: PlayerId) -> Option<usize> {
         self.players[p].monsters.iter().flatten().filter(|m| m.position.is_face_up() && m.negated_turn != Some(self.turn)).find_map(|m| {
-            self.card(m.card)?.effects.iter().flat_map(|e| &e.continuous).find_map(|c| match c {
+            self.card(m.card)?.continuous().find_map(|c| match c {
                 Continuous::RaceSide { race } if (*race as usize) < crate::effects::RACES.len() => Some(*race as usize),
                 _ => None,
             })
@@ -356,6 +390,12 @@ impl Duel {
             Continuous::SpellImmune { pred } => Some(*pred),
             _ => None,
         })
+    }
+
+    /// The card at `by` is a Spell, whose effects leave the monster at `r`
+    /// alone.
+    fn immune_to(&self, r: CardRef, by: CardRef) -> bool {
+        self.card_at(by).and_then(|id| self.card(id)).is_some_and(|c| c.kind == crate::card::CardKind::Spell) && self.spell_immune(r)
     }
 
     /// The monster at `r` can't be attacked now (The Legendary Fisherman).
@@ -397,7 +437,7 @@ impl Duel {
     fn own_rule(&self, r: CardRef, rule: impl Fn(&Continuous) -> Option<u16>) -> bool {
         let Some(m) = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) else { return false };
         let Some(card) = self.card(m.card) else { return false };
-        card.effects.iter().flat_map(|e| &e.continuous).filter_map(&rule).any(|pred| !self.negated_at(r) && self.script_pred_on(r, pred, r))
+        card.continuous().filter_map(&rule).any(|pred| !self.negated_at(r) && self.script_pred_on(r, pred, r))
     }
 
     /// The Attributes of the card at `r` (one, for a monster).
@@ -407,7 +447,7 @@ impl Duel {
             for (_, eq) in self.equips_of(r) {
                 let Some(f) = self.field_card(eq).filter(|f| f.position.is_face_up()) else { continue };
                 let Some(d) = f.declared.filter(|&d| (d as usize) < crate::effects::ATTRIBUTES.len()) else { continue };
-                if !self.negated_at(eq) && self.card(f.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::AttributeDeclared)) {
+                if !self.negated_at(eq) && self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::AttributeDeclared)) {
                     return vec![crate::effects::ATTRIBUTES[d as usize].to_string()];
                 }
             }
@@ -461,7 +501,7 @@ impl Duel {
                 .chain(self.players[p].field_zone.iter().map(|_| CardRef::field_zone(p)));
             for r in refs {
                 let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up()).and_then(|f| self.card(f.card)) else { continue };
-                for c in card.effects.iter().flat_map(|e| &e.continuous) {
+                for c in card.continuous() {
                     match *c {
                         Continuous::Negate { pred } if kind == crate::script::op::rule::NEGATE => out.push((r, pred)),
                         Continuous::NoActivation { pred } if kind == crate::script::op::rule::NO_ACTIVATION => out.push((r, pred)),
@@ -506,10 +546,7 @@ impl Duel {
     /// The first Monster Card equipped to the monster at `r`, if the
     /// monster's own lasting effects include one `want` holds for.
     pub(super) fn monster_equip(&self, r: CardRef, want: impl Fn(&Continuous) -> bool) -> Option<CardRef> {
-        let m = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up())?;
-        if self.negated_at(r) || !self.card(m.card)?.effects.iter().flat_map(|e| &e.continuous).any(&want) {
-            return None;
-        }
+        self.own_lasting(r, |c| want(c).then_some(()))?;
         self.equips_of(r).into_iter().find(|&(id, _)| self.card(id).is_some_and(|c| c.is_monster())).map(|(_, at)| at)
     }
 
@@ -555,18 +592,54 @@ impl Duel {
         out
     }
 
-    /// The monster at `r` can attack directly (`direct_attack(this)`:
-    /// Mystic Lamp).
-    /// The face-up Toon at `r`: the card it needs (Toon World).
-    pub(super) fn toon_world_of(&self, r: CardRef) -> Option<CardId> {
+    /// What the first lasting effect of the face-up monster at `r` that
+    /// `want` answers for says, while it isn't negated.
+    fn own_lasting<T>(&self, r: CardRef, want: impl FnMut(&Continuous) -> Option<T>) -> Option<T> {
         let m = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up())?;
         if self.negated_at(r) {
             return None;
         }
-        self.card(m.card)?.effects.iter().flat_map(|e| &e.continuous).find_map(|c| match c {
+        self.card(m.card)?.continuous().find_map(want)
+    }
+
+    /// The face-up Toon at `r`: the card it needs (Toon World).
+    pub(super) fn toon_world_of(&self, r: CardRef) -> Option<CardId> {
+        self.own_lasting(r, |c| match c {
             Continuous::Toon { world } => Some(*world),
             _ => None,
         })
+    }
+
+    /// The face-up monster at `r` is destroyed when that card is
+    /// (`destroyed_with(toon_world)`: Toon Gemini Elf).
+    pub(super) fn goes_with(&self, r: CardRef) -> Option<CardId> {
+        self.own_lasting(r, |c| match c {
+            Continuous::DestroyedWith { card } => Some(*card),
+            _ => None,
+        })
+    }
+
+    /// The card the field is treated as (Maiden of the Aqua's "Umi"), while
+    /// no Field Spell is face-up on either side.
+    pub(super) fn field_treated_as(&self) -> Option<CardId> {
+        if self.players.iter().any(|p| p.field_zone.as_ref().is_some_and(|f| f.position.is_face_up())) {
+            return None;
+        }
+        (0..2).flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z))).find_map(|r| {
+            self.own_lasting(r, |c| match c {
+                Continuous::FieldTreatedAs { card } => Some(*card),
+                _ => None,
+            })
+        })
+    }
+
+    /// What the monster at `r` may do this turn: pierce, or attack directly
+    /// (Exarion Universe, Secret Pass to the Treasures).
+    fn turn_grant(&self, r: CardRef, direct: bool) -> bool {
+        !self.turn_grants.is_empty()
+            && self.tracked(r).is_some_and(|t| {
+                self.turn_grants.iter().any(|g| g.is == t && g.turn == self.turn && g.direct.is_some() == direct && g.direct.is_none_or(|most| most == 0 || self.atk(r) <= most))
+            })
     }
 
     /// A face-up Toon monster at `r` (what a Toon must attack).
@@ -586,8 +659,8 @@ impl Duel {
     }
 
     pub fn attacks_directly(&self, r: CardRef) -> bool {
-        self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
-            || self.tracked(r).is_some_and(|t| self.lasting.direct.contains(&(t, self.turn)))
+        self.turn_grant(r, true)
+            || self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
             || self.own_rule(r, |c| match c {
                 Continuous::DirectAttackIf { pred } => Some(*pred),
                 _ => None,
@@ -622,7 +695,7 @@ impl Duel {
         if self.turn_rule(crate::script::op::rule::PIERCING_IF, r) {
             return true;
         }
-        self.continuous().into_iter().any(|(_, at, c)| match c {
+        self.turn_grant(r, false) || self.continuous().into_iter().any(|(_, at, c)| match c {
             Continuous::Piercing => at == r,
             Continuous::EquippedPiercing => self.is_equipped_to(at, r),
             // Dragon's Rage.
@@ -671,6 +744,20 @@ impl Duel {
                 _ => None,
             })
             .sum()
+    }
+
+    /// A live `<rule>(<filter>)` of `kind` holds for the card at `r`.
+    pub(super) fn rule_on(&self, kind: u16, r: CardRef) -> bool {
+        self.live_rules(kind).into_iter().any(|(at, pred)| self.script_pred_on(at, pred, r))
+    }
+
+    /// Who picks the attack target of the monster at `r`, if not its
+    /// controller: the opponent with Patrician of Darkness.
+    pub(super) fn attack_target_chooser(&self, r: CardRef) -> Option<PlayerId> {
+        self.live_rules(crate::script::op::rule::CHOOSE_ATTACK_TARGETS)
+            .into_iter()
+            .find(|&(at, pred)| at.player != r.player && self.script_pred_on(at, pred, r))
+            .map(|(at, _)| at.player)
     }
 
     /// How many attacks the monster at `r` may declare each Battle Phase

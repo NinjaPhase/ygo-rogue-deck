@@ -139,10 +139,8 @@ card mask_of_brutality {
         label: "The equipped monster gains 1000 ATK and loses 1000 DEF. Once per turn, during your Standby Phase, pay 1000 LP or destroy this card.";
         resolve: [ equip_spell(1000, -1000) ];
     }
-    effect {
+    effect pay_to_keep(1000, "Pay 1000 LP to keep \"Mask of Brutality\"?") {
         label: same;
-        condition: [ during($user.standby_phase) ];
-        resolve: [ either(pay_lp($user, 1000), destroy(this), prompt = "Pay 1000 LP to keep \"Mask of Brutality\"?") ];
     }
 }
 
@@ -162,6 +160,7 @@ card mask_of_the_accursed {
 card offerings_to_the_doomed {
     effect {
         label: "Target 1 face-up monster on the field; destroy that target, also skip your next Draw Phase.";
+        speed: quick;
         resolve: [
             target(face_up, 1, ($user | $opp).monster_zone, 1),
             destroy(all(face_up, $target.1)),
@@ -424,9 +423,7 @@ card fairy_box {
         condition: [ when(attack_declared($opp)) ];
         resolve: [ if(call_coin(), [ set_atk(all(face_up & attacking, $opp.monster_zone), 0, until = battle_phase_end) ]) ];
     }
-    effect {
+    effect pay_to_keep(500, "Pay 500 LP to keep \"Fairy Box\"?") {
         label: "During each of your Standby Phases, pay 500 Life Points or destroy this card.";
-        condition: [ during($user.standby_phase) ];
-        resolve: [ either(pay_lp($user, 500), destroy(this), prompt = "Pay 500 LP to keep \"Fairy Box\"?") ];
     }
 }

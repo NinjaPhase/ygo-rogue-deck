@@ -1,0 +1,593 @@
+// Mythological Age (OCG, 2001-11-29; OMA beside the MA pack): 46 cards with
+// effects. The Spirit monsters return to the hand in the End Phase of the
+// turn they are Normal Summoned or flipped face-up (`spirit_return` in
+// procs.ygo) and can't be Special Summoned.
+
+// Monsters.
+
+card fiber_jar {
+    effect {
+        label: "FLIP: Each player shuffles all cards from their hand, field, and Graveyard into the Deck, then draws 5 cards.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            to_deck(all(card, ($user | $opp).hand | ($user | $opp).field | ($user | $opp).graveyard)),
+            draw($user, 5),
+            draw($opp, 5)
+        ];
+    }
+}
+
+// A trigger in the Deck, once the card that returned it has resolved.
+card serpentine_princess {
+    effect {
+        label: "If this face-up card is returned from the field to your Deck, select and Special Summon 1 Level 3 or lower monster from your Deck to your side of the field. Then shuffle your Deck.";
+        condition: [ when(returned_to_deck(this)) ];
+        resolve: [
+            special_summon(select(monster & level <= 3, 1, $user.deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+card patrician_of_darkness {
+    effect {
+        label: "You choose the attack targets for your opponent's attacks.";
+        continuous: [ choose_attack_targets(!controlled) ];
+    }
+}
+
+card thunder_nyan_nyan {
+    effect {
+        label: "If there is a non-LIGHT monster on your side of the field, destroy this face-up card.";
+        continuous: [ destroy_unless(count(face_up & attribute != LIGHT, $user.monster_zone) == 0) ];
+    }
+}
+
+// Summoned by selecting a face-up "Gradius" it stays tied to: its ATK and
+// DEF are that Gradius's, and without it the Option is destroyed (rule
+// `gradius-option`).
+card gradius_option {
+    lists: { gradius: mention };
+    summon_condition: special_only;
+    summon {
+        label: "This monster can only be Special Summoned by selecting 1 face-up \"Gradius\" on your side of the field.";
+        cost: [ keep(select(face_up & name == gradius, 1, $user.monster_zone), 1) ];
+        resolve: [ link($out.1) ];
+    }
+    effect {
+        label: "The ATK and DEF of this card becomes the same as the ATK and DEF of the selected \"Gradius\". If the selected \"Gradius\" is removed from the field, destroy this card.";
+        continuous: [ copy_linked_stats(this_card), destroy_unless(count(face_up & name == gradius, this.linked) > 0) ];
+    }
+}
+
+card injection_fairy_lily {
+    effect {
+        label: "If this card attacks or is attacked, during damage calculation (in either player's turn): You can pay 2000 LP once per battle; this card gains 3000 ATK during that damage calculation only.";
+        speed: quick;
+        limit: once_per_battle;
+        condition: [ during(($user | $opp).damage_calculation), count(attacking | being_attacked, this) > 0 ];
+        cost: [ pay_lp($user, 2000) ];
+        resolve: [ boost(all(face_up, this), 3000, 0, until = damage_calculation) ];
+    }
+}
+
+// An Ignition Effect, as often as there are Equip Cards on it; sending one
+// is its cost (rule `woodland-sprite`).
+card woodland_sprite {
+    effect {
+        label: "Send 1 Equip Card equipped to this card to the Graveyard. Inflict 500 points of damage to your opponent's Life Points.";
+        cost: [ send_to_graveyard(select(card, 1, equips_of(this))) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card airknight_parshath {
+    effect {
+        label: "If this card attacks a Defense Position monster, inflict piercing battle damage.";
+        continuous: [ piercing(this) ];
+    }
+    effect {
+        label: "If this card inflicts battle damage to your opponent: Draw 1 card.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+card twin_headed_behemoth {
+    effect {
+        label: "During the End Phase, if this card is in the GY because it was destroyed on the field and sent there this turn: You can Special Summon this card, but its ATK/DEF become 1000. You can only use this effect of \"Twin-Headed Behemoth\" once per Duel.";
+        from: graveyard;
+        condition: [ during(($user | $opp).end_phase), count(destroyed_this_turn, this) > 0 ];
+        optional: true;
+        prompt: "Special Summon \"Twin-Headed Behemoth\" with 1000 ATK/DEF?";
+        limit: once_per_duel_by_name;
+        resolve: [ set_base_stats(special_summon(this), 1000, 1000) ];
+    }
+}
+
+// Spirits.
+
+// The next Draw Phase of its controller, before the draw: the top card
+// seen, then left or put at the bottom (rule `maharaghi`).
+card maharaghi {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "This card cannot be Special Summoned. This card returns to the owner's hand during the End Phase of the turn that this card is Normal Summoned or flipped face-up.";
+    }
+    effect {
+        label: "If this card is Normal Summoned or flipped face-up, look at 1 card on the top of your Deck during your next Draw Phase (before you draw), and return the card to the top or the bottom of your Deck.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        resolve: [ at_draw_phase($user) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(flipped(this)) ];
+        resolve: [ at_draw_phase($user) ];
+    }
+    effect {
+        label: same;
+        from: later;
+        condition: [ count(card, $user.deck) > 0 ];
+        resolve: [
+            look(top_of_deck($user, 1)),
+            if(ask("Put it on the bottom of your Deck?"), [ to_deck_bottom(top_of_deck($user, 1)) ])
+        ];
+    }
+}
+
+card inaba_white_rabbit {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "This card cannot be Special Summoned. This card returns to the owner's hand during the End Phase of the turn that this card is Normal Summoned or flipped face-up.";
+    }
+    effect {
+        label: "This monster attacks your opponent's Life Points directly.";
+        continuous: [ direct_attack_only(this_card) ];
+    }
+}
+
+card yata_garasu {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "This card cannot be Special Summoned. This card returns to its owner's hand during the End Phase of the turn it is Normal Summoned or flipped face-up.";
+    }
+    effect {
+        label: "When this card inflicts Battle Damage to your opponent, they skip their next Draw Phase.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ skip_next($opp, draw_phase) ];
+    }
+}
+
+card susa_soldier {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "This card cannot be Special Summoned. This card returns to the owner's hand during the End Phase of the turn that this card is Normal Summoned or flipped face-up.";
+    }
+    effect {
+        label: "The Battle Damage this card inflicts to your opponent's Life Points is halved.";
+        continuous: [ halve_battle_damage(this_card) ];
+    }
+}
+
+card yamata_dragon {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "This card cannot be Special Summoned. This card returns to its owner's hand during the End Phase of the turn it is Normal Summoned or flipped face-up.";
+    }
+    effect {
+        label: "When this card inflicts Battle Damage to your opponent, draw cards until you have 5 cards in your hand.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ if(count(card, $user.hand) < 5, [ draw($user, 5 - count(card, $user.hand)) ]) ];
+    }
+}
+
+card great_long_nose {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "This card cannot be Special Summoned. This card returns to the owner's hand during the End Phase of the turn that this card is Normal Summoned or flipped face-up.";
+    }
+    effect {
+        label: "If this card inflicts Battle Damage to your opponent's Life Points, your opponent skips their next Battle Phase.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ skip_next($opp, battle_phase) ];
+    }
+}
+
+card otohime {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "Cannot be Special Summoned. During the End Phase of the turn this card is Normal Summoned or flipped face-up: Return it to the hand.";
+    }
+    effect {
+        label: "When this card is Normal Summoned or flipped face-up: You can target 1 face-up monster your opponent controls; change that target's battle position.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        optional: true;
+        prompt: "Change the battle position of 1 face-up monster your opponent controls?";
+        resolve: [ target(face_up, 1, $opp.monster_zone, 1), change_position(all(face_up, $target.1), position = other) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(flipped(this)) ];
+        optional: true;
+        prompt: "Change the battle position of 1 face-up monster your opponent controls?";
+        resolve: [ target(face_up, 1, $opp.monster_zone, 1), change_position(all(face_up, $target.1), position = other) ];
+    }
+}
+
+// The opponent's next Draw Phase, before they draw (rule
+// `hino-kagu-tsuchi`).
+card hino_kagu_tsuchi {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "This card cannot be Special Summoned. This card returns to its owner's hand during the End Phase of the turn it is Normal Summoned or flipped face-up.";
+    }
+    effect {
+        label: "If this card inflicts Battle Damage to your opponent, they discard all cards in their hand during the next Draw Phase, before they draw.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ at_draw_phase($opp) ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ discard(all(card, $opp.hand)) ];
+    }
+}
+
+card asura_priest {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "Cannot be Special Summoned. During the End Phase of the turn this card is Normal Summoned or flipped face-up: Return it to the hand.";
+    }
+    effect {
+        label: "This card can attack all monsters your opponent controls once each.";
+        continuous: [ attack_all(this_card) ];
+    }
+}
+
+card fushi_no_tori {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "This card cannot be Special Summoned. This card returns to the owner's hand during the End Phase of the turn that this card is Normal Summoned or flipped face-up.";
+    }
+    effect {
+        label: "When this card inflicts Battle Damage to your opponent's Life Points, increase your Life Points by an amount equal to the Battle Damage.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ gain_lp($user, last_battle_damage($opp)) ];
+    }
+}
+
+// Spells.
+
+card fengsheng_mirror {
+    effect {
+        label: "Look at your opponent's hand. Select and discard 1 Spirit monster to the Graveyard if Spirit monsters exist in his/her hand.";
+        condition: [ count(card, $opp.hand) > 0 ];
+        resolve: [
+            look(all(card, $opp.hand)),
+            discard(select(spirit, 1, $opp.hand))
+        ];
+    }
+}
+
+card spring_of_rebirth {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Increase your Life Points by 500 points every time monsters return from the field to the owner's hand.";
+        condition: [ when(monster_returned_to_hand($user | $opp)) ];
+        resolve: [ gain_lp($user, 500) ];
+    }
+}
+
+card heart_of_clear_water {
+    effect {
+        label: "If the equipped monster's ATK is 1300 or higher, this card is destroyed. The monster equipped with this card is not destroyed as a result of battle or by the effect of a card that targets the monster. (Damage calculation is applied normally.)";
+        resolve: [ equip_spell(0, 0) ];
+        continuous: [
+            destroy_unless(count(face_up & atk < 1300, this.equipped) > 0),
+            cannot_be_destroyed_by_battle(equipped),
+            cannot_be_destroyed_by_targeting(equipped)
+        ];
+    }
+}
+
+card a_legendary_ocean {
+    lists: { umi: mention };
+    effect {
+        label: "All WATER monsters on the field gain 200 ATK/DEF. Reduce the Level of all WATER monsters in both players' hands and on the field by 1.";
+        continuous: [ boost(attribute == WATER, 200, 200), lower_level(attribute == WATER & (face_up | !on_field)) ];
+    }
+}
+
+card fusion_sword_murasame_blade {
+    effect {
+        label: "Equip only to a Warrior-Type monster. It gains 800 ATK. While equipped to a monster, this card cannot be destroyed by card effects.";
+        resolve: [ equip_only(race == WARRIOR, 800, 0) ];
+        continuous: [ cannot_be_destroyed_by_effects(this_card) ];
+    }
+}
+
+card smoke_grenade_of_the_thief {
+    effect {
+        label: "Equip to a monster.";
+        resolve: [ equip_spell(0, 0) ];
+    }
+    effect {
+        label: "When this card is destroyed by a card effect while equipped to a monster: Look at your opponent's hand and discard 1 card from their hand.";
+        condition: [ when(destroyed_while_equipped(this)), count(card, $opp.hand) > 0 ];
+        resolve: [ look(all(card, $opp.hand)), discard(select(card, 1, $opp.hand)) ];
+    }
+}
+
+// Each player picks their own monster as it resolves (no target).
+card creature_swap {
+    effect {
+        label: "Each player chooses 1 monster they control and switches control of those monsters with each other. Those monsters cannot change their battle positions for the rest of this turn.";
+        condition: [ count(monster, $user.monster_zone) > 0, count(monster, $opp.monster_zone) > 0 ];
+        resolve: [
+            select(monster, 1, $user.monster_zone, 1),
+            select(monster, 1, $opp.monster_zone, 2, by = $opp),
+            switch_control($out.1, $out.2),
+            keep_position($out.1 | $out.2, until = end_of_turn)
+        ];
+    }
+}
+
+card spiritual_energy_settle_machine {
+    effect {
+        label: "As long as this card remains face-up on the field, all Spirit monsters remain face-up on the field and do not return to their owners' hands during the End Phase even if they are Normal Summoned or flipped face-up.";
+        continuous: [ no_spirit_return(spirit) ];
+    }
+    effect {
+        label: "Discard 1 card from your hand during each of your End Phases. If you do not, destroy this card.";
+        condition: [ during($user.end_phase) ];
+        maintenance: true;
+        resolve: [
+            if(count(card, $user.hand) > 0,
+                [ either(discard(select(card, 1, $user.hand)), destroy(this), prompt = "Discard 1 card to keep \"Spiritual Energy Settle Machine\"?") ],
+                [ destroy(this) ])
+        ];
+    }
+    effect {
+        label: "When this card is removed from the field, all face-up Spirit monsters return to the owners' hands.";
+        condition: [ when(left_field(this)) ];
+        resolve: [ return_to_hand(all(face_up & spirit, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card second_coin_toss {
+    effect {
+        label: "When a coin toss is performed, you can choose to redo the coin toss. (If the toss involved multiple coin flips, redo all of them.) You can only use the effect of \"Second Coin Toss\" once per turn.";
+        continuous: [ redo_coin_toss() ];
+    }
+}
+
+card convulsion_of_nature {
+    effect {
+        label: "As long as this card remains face-up on the field, both players must turn their respective Decks upside down and proceed with the current Duel.";
+        continuous: [ deck_top_revealed() ];
+    }
+}
+
+// The target's battle damage to the user's opponent, for the rest of the
+// turn: 1 random discard each time, however many copies (rule
+// `secret-of-the-bandit`).
+card the_secret_of_the_bandit {
+    effect {
+        label: "This card can only be activated during Main Phase 1. Select 1 face-up monster on the field. Each time the selected monster inflicts Battle Damage to your opponent's Life Points this turn, your opponent discards 1 random card.";
+        condition: [ main_phase_1() ];
+        resolve: [ target(face_up, 1, ($user | $opp).monster_zone, 1), register_battle_damage(all(face_up, $target.1)) ];
+    }
+    effect {
+        label: "Each time the selected monster inflicts Battle Damage to your opponent's Life Points this turn, your opponent discards 1 random card.";
+        from: registered;
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card after_the_struggle {
+    effect {
+        label: "This card can only be activated during Main Phase 1. All monsters on both sides of the field that have been involved in damage calculation are destroyed during the End Step of the turn.";
+        condition: [ main_phase_1() ];
+        resolve: [ destroy_battled_at_battle_end() ];
+    }
+}
+
+card magic_reflector {
+    effect {
+        label: "Target 1 face-up Spell Card you control; place 1 counter on it. If it would ever be destroyed, remove the counter instead.";
+        resolve: [ target(face_up & spell & !this_card, 1, $user.spell_trap_zone | $user.field_zone, 1), add_shield($target.1) ];
+    }
+}
+
+// Traps.
+
+card blast_with_chain {
+    effect {
+        label: "Target 1 face-up monster you control; equip this card to that target. It gains 500 ATK.";
+        resolve: [ target(face_up, 1, $user.monster_zone, 1), equip(all(face_up & controlled, $target.1), 500, 0) ];
+    }
+    effect {
+        label: "If this card is destroyed by a card effect while equipped: Target 1 card on the field; destroy that target.";
+        condition: [ when(destroyed_while_equipped(this)) ];
+        resolve: [ target(card, 1, ($user | $opp).field, 1), destroy($target.1) ];
+    }
+}
+
+card disappear {
+    effect {
+        label: "Remove from play 1 card from your opponent's Graveyard.";
+        resolve: [ target(card, 1, $opp.graveyard, 1), banish($target.1) ];
+    }
+}
+
+// Each player down to 5 cards in hand and on the field, this card left out;
+// both send theirs together (rule `bubble-crash`).
+card bubble_crash {
+    effect {
+        label: "This card can only be activated when any player has 6 or more cards on the field and/or in their hand. The player(s) then select and send cards to their respective Graveyards until the amount remaining on the field and in their hand is 5.";
+        condition: [ count(!this_card, $user.hand | $user.field) >= 6 | count(card, $opp.hand | $opp.field) >= 6 ];
+        resolve: [
+            if(count(!this_card, $user.hand | $user.field) > 5, [ select(!this_card, count(!this_card, $user.hand | $user.field) - 5, $user.hand | $user.field, 1) ]),
+            if(count(card, $opp.hand | $opp.field) > 5, [ select(card, count(card, $opp.hand | $opp.field) - 5, $opp.hand | $opp.field, 2, by = $opp) ]),
+            send_to_graveyard($out.1 | $out.2)
+        ];
+    }
+}
+
+// Either player uses its effect, paying the 800 LP (rule
+// `royal-oppression`).
+card royal_oppression {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Either player can pay 800 Life Points to negate the Special Summon of a monster(s) and destroy those cards.";
+        from: field;
+        both_players: true;
+        condition: [ when(would_be_summoned($user | $opp)), count(special_summoned, $event.card) > 0 ];
+        cost: [ pay_lp($user, 800) ];
+        resolve: [ negate_summon($event.card, 1), destroy($out.1) ];
+    }
+    effect {
+        label: "Either player can pay 800 Life Points to negate an effect that Special Summons a monster(s), and destroy that card.";
+        from: field;
+        both_players: true;
+        condition: [ when(activated($user | $opp)), count(summons_monsters, $event.card) > 0 ];
+        cost: [ pay_lp($user, 800) ];
+        resolve: [ negate_effect($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card bottomless_trap_hole {
+    effect {
+        label: "When your opponent Summons a monster(s) with 1500 or more ATK: Destroy that monster(s) with 1500 or more ATK, and if you do, banish it.";
+        condition: [ when(summoned($opp, NORMAL | FLIP | SPECIAL)), count(face_up & atk >= 1500, $event.cards) > 0 ];
+        resolve: [ destroy(all(face_up & atk >= 1500, $event.cards), banish = true) ];
+    }
+}
+
+card bad_reaction_to_simochi {
+    effect {
+        label: "As long as this card remains face-up on the field, any effect of increasing your opponent's Life Points is changed to inflict the same amount of points in damage to your opponent's Life Points.";
+        continuous: [ gains_become_damage($opp) ];
+    }
+}
+
+card ominous_fortunetelling {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During your Standby Phase, select 1 random card from your opponent's hand. Call the type of card (Monster, Spell, or Trap). If you call it right, inflict 700 points of damage to your opponent's Life Points. You can use this effect only once per turn.";
+        condition: [ during($user.standby_phase), count(card, $opp.hand) > 0 ];
+        optional: true;
+        prompt: "Use \"Ominous Fortunetelling\"?";
+        limit: once_per_turn;
+        resolve: [
+            keep(random(card, 1, $opp.hand), 1),
+            declare("Monster", "Spell", "Trap"),
+            reveal($out.1),
+            if(declared() == 0 & count(monster, $out.1) > 0 | declared() == 1 & count(spell, $out.1) > 0 | declared() == 2 & count(trap, $out.1) > 0,
+                [ damage($opp, 700) ])
+        ];
+    }
+}
+
+card spirits_invitation {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Each time your Spirit monster returns to your hand, select 1 monster on your opponent's side of the field and return it to its owner's hand.";
+        condition: [ when(monster_returned_to_hand($user)), count(spirit, $event.card) > 0 ];
+        resolve: [ return_to_hand(select(monster, 1, $opp.monster_zone, by = $opp)) ];
+    }
+    effect pay_to_keep(500, "Pay 500 LP to keep \"Spirit's Invitation\"?") {
+        label: "Pay 500 Life Points during each of your Standby Phases. If you do not, destroy this card.";
+        maintenance: true;
+    }
+}
+
+card nutrient_z {
+    effect {
+        label: "During damage calculation, when you are about to take 2000 or more battle damage: Gain 4000 LP first.";
+        condition: [ during(($user | $opp).damage_calculation), battle_damage_amount($user) >= 2000 ];
+        resolve: [ gain_lp($user, 4000) ];
+    }
+}
+
+card drop_off {
+    effect {
+        label: "When your opponent draws for their normal draw in their Draw Phase: Your opponent discards 1 card they just drew.";
+        condition: [ when(drew($opp, normal = true)) ];
+        resolve: [ discard(all(card, $event.card & $opp.hand)) ];
+    }
+}
+
+card fiend_comedian {
+    effect {
+        label: "Toss a coin and call it. If you call it right, all your opponent's cards in the Graveyard are removed from play immediately. If you call it wrong, send a number of cards equal to the cards in your opponent's Graveyard from your Deck to your Graveyard.";
+        condition: [ count(card, $opp.graveyard) > 0, count(card, $user.deck) >= count(card, $opp.graveyard) ];
+        resolve: [
+            if(call_coin(),
+                [ banish(all(card, $opp.graveyard)) ],
+                [ if(count(card, $user.deck) >= count(card, $opp.graveyard),
+                    [ send_to_graveyard(top_of_deck($user, count(card, $opp.graveyard))) ]) ])
+        ];
+    }
+}
+
+// Its resolution keeps 1 monster and sends the rest; the summon, the
+// battle and the End Phase's decision come after (rule `last-turn`).
+card last_turn {
+    effect {
+        label: "This card can only be activated during your opponent's turn when your Life Points are 1000 or less. Select 1 monster on your side of the field and send all other cards on the field and in their respective owners' hands to their respective Graveyards. After that, your opponent selects and Special Summons 1 monster from their Deck in face-up Attack Position and attacks your selected monster. (Any Battle Damage from this battle is treated as 0.) The player whose monster remains alone on the field at the End Phase of this turn wins the Duel. Any other case results in a DRAW.";
+        condition: [ turn_of($opp), lp($user) <= 1000, !damage_step(), count(monster, $user.monster_zone) > 0 ];
+        resolve: [
+            keep(select(monster, 1, $user.monster_zone), 1),
+            send_to_graveyard(all(!this_card, ($user | $opp).hand | ($user | $opp).field) - $out.1),
+            last_turn($out.1)
+        ];
+    }
+}
+
+// Fusion Monsters.
+
+// Returned to the Extra Deck as the cost, the other one comes from the
+// Extra Deck (not properly summoned). Only while its owner controls it, and
+// not the turn it was Special Summoned (rule `super-robo`).
+card super_robolady {
+    lists: { super_roboyarou: special_summon };
+    materials: [robolady, roboyarou];
+    effect {
+        label: "You can Special Summon \"Super Roboyarou\" by returning this card from the field to the Extra Deck. You cannot use this effect during the same turn this monster is Special Summoned.";
+        condition: [ count(owned & !special_summoned_this_turn, this) > 0, count(name == super_roboyarou, $user.extra_deck) > 0 ];
+        cost: [ to_deck(this) ];
+        resolve: [ special_summon(select(name == super_roboyarou, 1, $user.extra_deck)) ];
+    }
+    effect {
+        label: "In addition, increase the ATK of this monster by 1000 points during the Damage Step when this monster inflicts Direct Damage to your opponent's Life Points.";
+        continuous: [ boost(this, 1000, 0, while = damage_step() & count(attacking, this) > 0 & count(card, attack_target()) == 0) ];
+    }
+}
+
+card super_roboyarou {
+    lists: { super_robolady: special_summon };
+    materials: [roboyarou, robolady];
+    effect {
+        label: "You can Special Summon \"Super Robolady\" by returning this card from the field to the Extra Deck. You cannot use this effect during the same turn this monster is Special Summoned.";
+        condition: [ count(owned & !special_summoned_this_turn, this) > 0, count(name == super_robolady, $user.extra_deck) > 0 ];
+        cost: [ to_deck(this) ];
+        resolve: [ special_summon(select(name == super_robolady, 1, $user.extra_deck)) ];
+    }
+    effect {
+        label: "In addition, increase the ATK of this monster by 1000 points during the Damage Step when this monster battles with a monster.";
+        continuous: [ boost(this, 1000, 0, while = damage_step() & count(attacking | being_attacked, this) > 0 & count(card, attack_target()) > 0) ];
+    }
+}

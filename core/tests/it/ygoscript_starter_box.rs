@@ -3,10 +3,10 @@
 //! (`fusion_summon()`), Field Spells (`continuous: [ boost(...) ]`) and
 //! Dragon Capture Jar (`lock_position`).
 
+use crate::common::*;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const POLYMERIZATION: CardId = 24094653;
 const FOREST: CardId = 87430998;
@@ -37,12 +37,6 @@ const SERPENT_MARAUDER: CardId = 82742611; // reptile 700
 const TRAP_HOLE: CardId = 4206964;
 const SILVER_FANG: CardId = 90357090;
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`, `extra` in their
 /// Extra Deck.
 fn duel_with(hand: &[CardId], extra: &[CardId]) -> Duel {
@@ -57,10 +51,6 @@ fn duel_with(hand: &[CardId], extra: &[CardId]) -> Duel {
 
 fn duel(hand: &[CardId]) -> Duel {
     duel_with(hand, &[])
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
 }
 
 fn hand_ref(d: &Duel, id: CardId) -> CardRef {

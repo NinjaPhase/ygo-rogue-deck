@@ -43,8 +43,6 @@ pub(super) struct Lasting {
     pub(super) normal_summons: Vec<(PlayerId, u32)>,
     /// The turn that goes to its End Phase (Neko Mane King).
     pub(super) to_end_phase: Option<u32>,
-    /// Monsters that can attack directly that turn (Kiryu).
-    pub(super) direct: Vec<(Tracked, u32)>,
     /// The damage a chain link would deal a player: to the other player
     /// (Barrel Behind the Door), or none (Trap of Board Eraser).
     pub(super) diverted: Vec<(usize, PlayerId, bool)>,

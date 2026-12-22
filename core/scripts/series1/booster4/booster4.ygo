@@ -47,37 +47,32 @@ card karakuri_spider {
 // Spells.
 
 card warrior_elimination {
-    effect {
+    effect destroy_type(WARRIOR) {
         label: "Destroy all Warrior monsters on the field.";
-        resolve: [ destroy(all(face_up & race == WARRIOR, ($user | $opp).monster_zone)) ];
     }
 }
 
 card acid_rain {
-    effect {
+    effect destroy_type(MACHINE) {
         label: "Destroy all face-up Machine-Type monsters on the field.";
-        resolve: [ destroy(all(face_up & race == MACHINE, ($user | $opp).monster_zone)) ];
     }
 }
 
 card eradicating_aerosol {
-    effect {
+    effect destroy_type(INSECT) {
         label: "Destroy all Insect monsters on the field.";
-        resolve: [ destroy(all(face_up & race == INSECT, ($user | $opp).monster_zone)) ];
     }
 }
 
 card breath_of_light {
-    effect {
+    effect destroy_type(ROCK) {
         label: "Destroy all face-up Rock-Type monsters on the field.";
-        resolve: [ destroy(all(face_up & race == ROCK, ($user | $opp).monster_zone)) ];
     }
 }
 
 card eternal_drought {
-    effect {
+    effect destroy_type(FISH) {
         label: "Destroy all face-up Fish-Type monsters on the field.";
-        resolve: [ destroy(all(face_up & race == FISH, ($user | $opp).monster_zone)) ];
     }
 }
 

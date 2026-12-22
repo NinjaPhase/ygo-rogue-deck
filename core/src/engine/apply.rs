@@ -35,6 +35,9 @@ impl Duel {
             }
         }
         match action {
+            // Last Turn's Battle Phase ends: back to the phase it
+            // interrupted.
+            Action::NextPhase if self.in_last_turn_battle() => self.last_turn_battle_end(ev),
             // Weather Report: the Battle Phase again.
             Action::NextPhase if self.phase == Phase::Battle && self.second_battle == Some((tp, self.turn)) => {
                 self.second_battle = None;
@@ -112,6 +115,19 @@ impl Duel {
                     self.resolve_chain(ev);
                 }
             }
+            // Last Turn's monster from the Deck.
+            Action::Pick { card } if self.last_turn_picking() => self.last_turn_picked(card, ev),
+            // Patrician of Darkness: a direct attack, or the monster picked.
+            Action::Pass if self.picking.is_some() && self.choosing_attack_target.is_some() => {
+                self.picking = None;
+                let a = self.choosing_attack_target.take().expect("checked");
+                self.attack_target_picked(a, None, ev);
+            }
+            Action::Pick { card } if self.picking.is_some() && self.choosing_attack_target.is_some() => {
+                self.picking = None;
+                let a = self.choosing_attack_target.take().expect("checked");
+                self.attack_target_picked(a, Some(card), ev);
+            }
             // Rivalry of Warlords: the Type to keep.
             Action::Pick { card } if self.lasting.choosing_type.is_some() => {
                 self.picking = None;
@@ -149,10 +165,7 @@ impl Duel {
                 if let Some(l) = self.chain.get_mut(li) {
                     l.targets.push(t);
                 }
-                p.options.retain(|&r| r != card);
-                p.min = p.min.saturating_sub(1);
-                p.max = p.max.saturating_sub(1);
-                if p.max > 0 && !p.options.is_empty() {
+                if p.take(card) {
                     self.picking = Some(p);
                     return;
                 }
@@ -171,10 +184,7 @@ impl Duel {
                     return;
                 }
                 // More to pick: ask again.
-                p.options.retain(|&r| r != card);
-                p.min = p.min.saturating_sub(1);
-                p.max = p.max.saturating_sub(1);
-                if p.max > 0 && !p.options.is_empty() {
+                if p.take(card) {
                     self.picking = Some(p);
                     return;
                 }
@@ -415,6 +425,19 @@ impl Duel {
                 continue;
             }
             let Some(t) = self.todo.pop_front() else {
+                // Last Turn's next step, the duel open.
+                if self.chain.is_empty() && self.attack.is_none() {
+                    // Its Battle Phase ended by an effect: back to where it was.
+                    if self.in_last_turn_battle() && self.battle_ended == Some(self.turn) {
+                        self.last_turn_battle_end(ev);
+                        self.flush_spawned();
+                        continue;
+                    }
+                    if self.last_turn_step(ev) {
+                        self.flush_spawned();
+                        continue;
+                    }
+                }
                 // The Battle Phase ended by an effect (The Unhappy Maiden):
                 // on to Main Phase 2 once the chain is done.
                 if self.phase == Phase::Battle && self.battle_ended == Some(self.turn) && self.chain.is_empty() && self.attack.is_none() {
@@ -452,20 +475,20 @@ impl Duel {
                     self.choosing = Some(c);
                 }
                 Todo::DamageStart { attacker, card, target, defender } => self.start_damage_step(attacker, card, target, defender, ev),
-                // After what answered the attack on a face-down monster.
-                Todo::DamageFaceDown { attacker, card, target, defender } => {
-                    if self.attack_stands(attacker, card, target, defender) {
-                        self.damage_step_on(attacker, card, target, defender, ev);
-                    } else {
-                        self.end_battle_step();
-                    }
-                }
                 Todo::DamageFlip { attacker, card, target, defender, flipped } => {
                     if self.attack_stands(attacker, card, target, defender) {
                         self.open_damage_calc(attacker, card, target, defender, flipped);
                     } else {
                         // Blast Sphere left for the attacker: no damage
                         // calculation.
+                        self.end_battle_step();
+                    }
+                }
+                Todo::DamageFaceDown { attacker, card, target, defender } => {
+                    if self.attack_stands(attacker, card, target, defender) {
+                        self.flip_attacked(attacker, card, target, defender, ev);
+                    } else {
+                        // Sasuke Samurai destroyed it: no damage calculation.
                         self.end_battle_step();
                     }
                 }
@@ -490,6 +513,10 @@ impl Duel {
                         self.draw(player, ev);
                     }
                 }
+                Todo::Unchained(p) => {
+                    let source = p.is.and_then(|t| self.find(t)).unwrap_or(p.source);
+                    self.resolve_unchained(p.player, source, p.card, p.effect, p.trigger, &[], false, ev);
+                }
                 Todo::RunLater(l) => {
                     let source = CardRef::grave(l.owner, self.players[l.owner].graveyard.len().saturating_sub(1));
                     self.resolve_unchained(l.player, source, l.card, l.effect, Trigger::Later, &[], false, ev);
@@ -506,6 +533,10 @@ impl Duel {
                     let banish: [bool; 2] = std::array::from_fn(|k| {
                         by[k].is_some_and(|(at, killer)| self.card_at(at) == Some(killer) && banishers.iter().any(|&(src, pred)| self.script_pred_on(src, pred, at)))
                     });
+                    // Who destroyed what, wherever each goes (Timeater).
+                    let killers: [Option<(Tracked, CardId, PlayerId)>; 2] =
+                        std::array::from_fn(|k| by[k].filter(|&(at, id)| self.card_at(at) == Some(id)).and_then(|(at, id)| Some((self.tracked(at)?, id, self.owner_of(at)))));
+                    let mut defeats = Vec::new();
                     self.lasting.dying.clear();
                     for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {
                         if self.card_at(r) != Some(card) {
@@ -529,6 +560,7 @@ impl Duel {
                             let turn = self.turn;
                             if let Some(f) = self.field_card_mut(at) {
                                 f.battle_win_turn = Some(turn);
+                                f.defeated += 1;
                             }
                         }
                         let was = self.field_card(r).map(|f| f.position);
@@ -537,8 +569,12 @@ impl Duel {
                         // Its `destroyed_by_battle` effect sees the monster
                         // that destroyed it (Slate Warrior).
                         self.battle_killer = by[k].map(|(at, _)| at);
+                        let uid = self.field_card(r).map(|f| f.uid);
                         self.destroy_as(r, true, banish[k], ev);
                         self.battle_killer = None;
+                        if let (Some(killer), Some(uid)) = (killers[k], uid) {
+                            defeats.push((killer, owner, uid));
+                        }
                         // Still negated in the GY (Dark Ruler Ha Des).
                         if negated
                             && self.players[owner].graveyard.last() == Some(&card)
@@ -585,6 +621,20 @@ impl Duel {
                             self.equip_triggers(at, Trigger::EquippedDestroys, Some(gy));
                         }
                     }
+                    // "If this card destroys a monster by battle", banished or
+                    // not, itself destroyed or not.
+                    for ((killer, id, whose), owner, uid) in defeats {
+                        let at = self.find(killer).or_else(|| self.players[whose].graveyard.find_uid(killer.uid).map(|i| CardRef::grave(whose, i)));
+                        let pl = &self.players[owner];
+                        let gone = pl
+                            .graveyard
+                            .find_uid(uid)
+                            .map(|i| CardRef::grave(owner, i))
+                            .or_else(|| pl.banished.find_uid(uid).map(|i| CardRef::new(owner, Location::Banished, i)));
+                        if let Some(at) = at {
+                            self.spawn_trigger(at, id, Trigger::Defeats, gone);
+                        }
+                    }
                     // Destruction Punch's attacker.
                     for t in std::mem::take(&mut self.doomed_at_damage_end) {
                         if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
@@ -597,6 +647,14 @@ impl Duel {
                         && let Some(card) = self.card_at(r)
                     {
                         self.spawn_trigger(r, card, Trigger::DamageStepEnd, None);
+                    }
+                    // The monster it attacked face-down, still there (Giant
+                    // Axe Mummy).
+                    if let Some((a, _)) = attacker
+                        && let Some(d) = self.attack_flipped.and_then(|t| self.find(t)).filter(|d| d.loc == Location::Monster)
+                        && let Some(card) = self.card_at(d)
+                    {
+                        self.spawn_trigger(d, card, Trigger::DamageStepEndFlipped, Some(a));
                     }
                 }
             }
@@ -764,7 +822,7 @@ impl Duel {
         }
         let doomed: Vec<CardRef> = (0..2)
             .flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)))
-            .filter(|&r| self.toon_world_of(r).is_some_and(|w| gone.contains(&w)))
+            .filter(|&r| self.toon_world_of(r).is_some_and(|w| gone.contains(&w)) || self.goes_with(r).is_some_and(|w| gone.contains(&w)))
             .collect();
         let any = !doomed.is_empty();
         for r in doomed {

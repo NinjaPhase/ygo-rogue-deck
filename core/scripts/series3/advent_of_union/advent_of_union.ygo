@@ -33,7 +33,7 @@ card pitch_dark_dragon {
         label: same;
         continuous: [
             boost(equipped, 400, 400, per = count(union_equipped, this)),
-            piercing(equipped_by_this & count(union_equipped, this) > 0),
+            piercing(equipped & count(union_equipped, this) > 0),
             destroyed_instead_in_battle(this_card)
         ];
     }
@@ -49,7 +49,7 @@ card kiryu {
         prompt: "Tribute it: the equipped monster can attack directly this turn";
         condition: [ !had_battle_phase($user) ];
         cost: [ tribute(this) ];
-        resolve: [ attack_directly_this_turn(all(face_up, host_before())) ];
+        resolve: [ direct_attack_this_turn(all(face_up, host_before())) ];
     }
     effect {
         label: same;
@@ -309,7 +309,7 @@ card demotion {
     effect {
         label: "Downgrade the monster equipped with this card by 2 Levels.";
         resolve: [ equip_spell(0, 0) ];
-        continuous: [ level(equipped, -2) ];
+        continuous: [ lower_level(equipped, 2) ];
     }
 }
 
@@ -385,7 +385,7 @@ card raregold_armor {
     effect {
         label: "As long as you control the monster equipped with this card, your opponent cannot attack other monsters other than the equipped monster.";
         resolve: [ equip_spell(0, 0) ];
-        continuous: [ opponent_cannot_attack(controlled & !equipped_by_this & count(controlled, this.equipped) > 0) ];
+        continuous: [ opponent_cannot_attack(controlled & !equipped & count(controlled, this.equipped) > 0) ];
     }
 }
 
@@ -394,7 +394,7 @@ card metalsilver_armor {
         label: "As long as you control the monster equipped with this card, your opponent cannot use the effect of a Spell, Trap, or Effect Monster that targets 1 monster, except the equipped monster.";
         resolve: [ equip_spell(0, 0) ];
         // A monster in a GY too (Premature Burial).
-        continuous: [ opponent_cannot_target_one(!equipped_by_this & count(controlled, this.equipped) > 0) ];
+        continuous: [ opponent_cannot_target_one(!equipped & count(controlled, this.equipped) > 0) ];
     }
 }
 
@@ -466,7 +466,7 @@ card spell_shield_type_8 {
 card meteorain {
     effect {
         label: "During this turn, when your monsters attack with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points.";
-        condition: [ turn_of($user), !battle_phase_over() ];
+        condition: [ can_battle($user) ];
         resolve: [ this_turn(piercing(controlled)) ];
     }
 }

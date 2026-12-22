@@ -78,6 +78,8 @@ pub enum Happening {
     Equipped { at: CardRef, card: CardId },
     /// `player` drew, in their Draw Phase's draw or not (Appropriate).
     Drew { player: PlayerId, in_draw_phase: bool },
+    /// The card at `at` was drawn by its player's normal draw (Drop Off).
+    NormalDraw { at: CardRef, card: CardId },
     /// A monster of `player`'s went from the field to the hand by an
     /// effect of `by`'s (Major Riot).
     Returned { player: PlayerId, by: PlayerId },
@@ -140,6 +142,9 @@ pub struct TimedReturn {
     pub standby_of: PlayerId,
     /// Standby Phases left; back at the one that makes it 0.
     pub left: u32,
+    /// The card that counts them, when it is more than one (Lightforce
+    /// Sword, for Pyro Clock of Destiny).
+    pub counter: Option<crate::pile::Uid>,
     /// A monster's zone and position (its zone is kept free); `None`: to
     /// its owner's hand.
     pub zone: Option<(PlayerId, usize, Position)>,
@@ -183,6 +188,57 @@ pub struct Later {
     pub effect: usize,
     /// In the End Phase of `turn` itself, whoever's (Super Rejuvenation).
     pub same_turn: bool,
+    /// At the start of `whose` next Draw Phase, before the draw, instead
+    /// of the End Phase (Maharaghi).
+    pub draw: bool,
+}
+
+/// Last Turn, resolved this turn: what it still does (rule `last-turn`).
+#[derive(Debug, Clone)]
+pub struct LastTurn {
+    /// Who activated it.
+    pub player: PlayerId,
+    pub card: CardId,
+    pub turn: u32,
+    /// The monster its player kept.
+    pub kept: Option<Tracked>,
+    /// The monster the turn player summoned for it.
+    pub summoned: Option<Tracked>,
+    pub stage: LastTurnStage,
+    /// While its Battle Phase is under way: the phase it interrupted, and
+    /// the turn's own attacks, Battle Phase end and attacker as they were.
+    pub back_to: Phase,
+    pub saved: Vec<(Uid, u8, bool, Vec<Option<u32>>)>,
+    pub battle_ended: Option<u32>,
+    pub bp_attacker: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LastTurnStage {
+    /// The turn player is to summon from their Deck.
+    Summon,
+    /// They are picking it.
+    Picking,
+    /// Its Battle Phase is to start.
+    Battle,
+    /// Its Battle Phase is under way.
+    InBattle,
+    /// The End Phase decides the duel.
+    Check,
+}
+
+/// A `from: registered;` effect waiting for its monster's battle damage
+/// this turn (The Secret of the Bandit).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Registered {
+    pub player: PlayerId,
+    pub turn: u32,
+    pub card: CardId,
+    /// The card with the effect.
+    pub is: Option<Tracked>,
+    pub effect: usize,
+    /// The monster's uid.
+    pub monster: u32,
 }
 
 /// A card that went to a GY this turn, and why (`destroyed_in_battle`,
@@ -256,6 +312,45 @@ pub struct Link {
     /// ATK it had there face-up (Catapult Turtle's Tributed monster, for
     /// `sum(atk, $out.1)` as it resolves).
     pub left: Vec<Left>,
+    /// Which effect was chosen as it was activated (`choose_effect`: Don
+    /// Zaloog).
+    pub declared: Option<u16>,
+}
+
+/// In `used_this_turn`, the number of the Trap Card a `trap_same_turn()`
+/// card let its player activate (Temple of the Kings).
+pub(super) const SAME_TURN_TRAP: u16 = u16::MAX;
+
+/// What a monster may do for the rest of a turn (`piercing_this_turn`,
+/// `direct_attack_this_turn`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct TurnGrant {
+    pub(super) is: Tracked,
+    pub(super) turn: u32,
+    /// Attack directly, while its ATK is no more than this (0: any); else
+    /// its attacks pierce.
+    pub(super) direct: Option<i32>,
+}
+
+/// A monster an effect of its owner's opponent destroyed while the owner had
+/// it, now in the GY: till the owner's next Standby Phase is over (Vampire
+/// Lord).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Avenged {
+    pub(super) is: Tracked,
+    pub(super) owner: PlayerId,
+    /// Destroyed in this turn's Standby Phase of the owner: the next one
+    /// counts.
+    pub(super) in_standby: Option<u32>,
+}
+
+/// Timidity: Set Spells and Traps aren't destroyed until the next End Phase
+/// of `until`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct SetShield {
+    pub(super) until: PlayerId,
+    /// Resolved in that player's End Phase: not till this one ends.
+    pub(super) in_end: Option<u32>,
 }
 
 /// A card taken off the field during this step: where it was, which card,
@@ -299,6 +394,28 @@ pub(super) struct Pending {
     pub(super) effect: usize,
 }
 
+impl Link {
+    /// The link `c` makes with these targets: an effect's activation, till
+    /// `card_activation` says otherwise.
+    pub(super) fn of(c: &Pending, targets: Vec<(CardRef, CardId, Tracked)>) -> Link {
+        Link {
+            player: c.player,
+            source: c.source,
+            card: c.card,
+            trigger: c.trigger,
+            is: c.is,
+            targets,
+            trigger_card: c.trigger_card,
+            trigger_id: c.trigger_id,
+            negated: false,
+            card_activation: false,
+            effect: c.effect,
+            left: Vec::new(),
+            declared: None,
+        }
+    }
+}
+
 /// A pick waiting on a player (see `PromptKind::Pick`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Picking {
@@ -333,6 +450,37 @@ pub(super) struct Picking {
     /// The monster to Tribute for an attack, not an effect's pick (Panther
     /// Warrior): the attacker's zone and its target, attacking once picked.
     pub(super) attack: Option<(usize, AttackTarget)>,
+}
+
+impl Picking {
+    /// `player` picks `min` to `max` of `options` for `card`: a plain pick,
+    /// the other fields as their notes say when they aren't used.
+    pub(super) fn new(player: PlayerId, card: CardId, prompt: String, options: Vec<CardRef>, min: usize, max: usize) -> Picking {
+        Picking {
+            player,
+            card,
+            prompt,
+            good: false,
+            shown: false,
+            options,
+            min,
+            max,
+            hand_limit: false,
+            picked: Vec::new(),
+            ordered: false,
+            ritual: None,
+            sum_exact: false,
+            attack: None,
+        }
+    }
+
+    /// `card` was picked. Whether there is more to pick.
+    pub(super) fn take(&mut self, card: CardRef) -> bool {
+        self.options.retain(|&r| r != card);
+        self.min = self.min.saturating_sub(1);
+        self.max = self.max.saturating_sub(1);
+        self.max > 0 && !self.options.is_empty()
+    }
 }
 
 /// A card destroyed instead of its controller's Trap Cards when the chain
@@ -374,13 +522,16 @@ pub(super) enum Todo {
     Effect(Pending),
     /// Start of the damage step of a declared attack.
     DamageStart { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked> },
+    /// The Damage Step goes on after the attacker's `attacks_face_down`
+    /// effect (Sasuke Samurai): the target is flipped, if it is still
+    /// attacked.
+    DamageFaceDown { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked> },
     /// The Damage Step goes on after the `attacked_face_down` effect of
     /// the target the attack flipped (Blast Sphere, Ancient Lamp): damage
     /// calculation, if the attack still stands.
     DamageFlip { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, flipped: Option<Tracked> },
     /// Damage calculation (`flipped`: the target was flipped face-up at
     /// the start of the damage step).
-    DamageFaceDown { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked> },
     DamageCalc { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, flipped: Option<Tracked> },
     /// The end of the Damage Step: the monsters destroyed by battle (where
     /// they are, which card) go to the GY, after the effects that
@@ -401,6 +552,9 @@ pub(super) enum Todo {
     SummonGroup { group: [Option<(CardRef, CardId)>; 10], kind: SummonKind },
     /// A card's `from: later;` effect, due now (Sinister Serpent).
     RunLater(Later),
+    /// An effect that applies at once, with no chain, from wherever its
+    /// card is now (`left_field(this)`: Spiritual Energy Settle Machine).
+    Unchained(Pending),
     /// The chain is done: `player` Normal Summons or Sets 1 monster for the
     /// effect of `card` (`normal_summon_or_set`).
     EffectSummon { player: PlayerId, card: CardId },

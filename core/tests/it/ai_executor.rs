@@ -1,7 +1,7 @@
 //! The AI files' executors (`assets/data/ai/basic.json`: WindBot's DefaultExecutor;
 //! `assets/data/ai/2004.json`: Classic2004SmartExecutor) and `_extends`.
 
-use duel_core::state::FieldCard;
+use crate::common::*;
 use duel_core::*;
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
@@ -30,10 +30,6 @@ fn duel(hand: &[CardId]) -> Duel {
         d.apply(Action::NextPhase).unwrap();
     }
     d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
 }
 
 /// Pass turn 1 (player 0's) and go to player 1's `phase`.
@@ -131,8 +127,3 @@ fn windbot_attacks_what_it_beats_and_goes_direct_when_empty() {
     let a = agent("basic.json").choose(&d, &d.legal_actions());
     assert_eq!(a, Action::Attack { attacker: 0, target: AttackTarget::Monster(0) });
 }
-
-
-
-
-

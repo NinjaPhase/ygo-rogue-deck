@@ -1,0 +1,51 @@
+// Yu-Gi-Oh! Duel Monsters 6: Expert 2 promotional cards (OCG, 2001-12-20):
+// 3 cards with effects.
+
+// An older Toon in its Summon and attacks, but with no LP to pay and no wait
+// for the next turn.
+card toon_dark_magician_girl {
+    summon_condition: special_only;
+    lists: { toon_world: mention, dark_magician: mention, magician_of_black_chaos: mention };
+    summon toon_summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 1 monster, while you control \"Toon World\". If \"Toon World\" on the field is destroyed, destroy this card. Can attack your opponent directly, unless they control a Toon monster, in which case this card must target a Toon monster for its attacks.";
+        cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
+    }
+    effect {
+        label: same;
+        continuous: [ toon(toon_world) ];
+    }
+    effect {
+        label: "Gains 300 ATK for every \"Dark Magician\" or \"Magician of Black Chaos\" in either player's GY.";
+        continuous: [ boost(this, 300, 0, per = count(name == dark_magician | name == magician_of_black_chaos, ($user | $opp).graveyard)) ];
+    }
+}
+
+card exarion_universe {
+    effect {
+        label: "During your Battle Step, if this card attacks a Defense Position monster: You can make this card lose exactly 400 ATK, and if it does, it will inflict piercing battle damage. These effects last until the end of this turn.";
+        speed: quick;
+        limit: once_per_turn;
+        condition: [
+            battle_step(),
+            count(attacking, this) > 0,
+            count(defense_position & being_attacked, $opp.monster_zone) > 0,
+            this.atk >= 400
+        ];
+        resolve: [
+            // Exactly 400: not if it has less by now.
+            count(face_up & atk >= 400, this) > 0,
+            boost(this, -400, 0, until = end_of_turn),
+            piercing_this_turn(this)
+        ];
+    }
+}
+
+// Rule `three-tributes`.
+card gilford_the_lightning {
+    summon_condition: can_tribute(3, monster);
+    effect {
+        label: "You can Tribute 3 monsters to Tribute Summon (but not Set) this card. If Summoned this way: Destroy all monsters your opponent controls.";
+        condition: [ when(summoned(this, TRIBUTE)), this.tributes == 3 ];
+        resolve: [ destroy(all(monster, $opp.monster_zone)) ];
+    }
+}

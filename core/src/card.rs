@@ -8,7 +8,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::effects::EffectDecl;
+use crate::effects::{Continuous, EffectDecl};
 use crate::DuelError;
 
 pub type CardId = u32;
@@ -249,6 +249,11 @@ pub struct CardData {
 }
 
 impl CardData {
+    /// The lasting effects (`continuous:`) of all its effects.
+    pub fn continuous(&self) -> impl Iterator<Item = &Continuous> {
+        self.effects.iter().flat_map(|e| &e.continuous)
+    }
+
     pub fn is_monster(&self) -> bool {
         self.kind == CardKind::Monster
     }

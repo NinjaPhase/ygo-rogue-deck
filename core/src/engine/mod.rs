@@ -38,7 +38,7 @@ mod types;
 mod ctx;
 mod util;
 pub use types::*;
-use ctx::Ctx;
+use ctx::{Ctx, Tossed};
 pub use util::*;
 
 // Queries: what the duel looks like and what may be done.
@@ -55,6 +55,7 @@ mod chain;
 mod battle;
 mod zones;
 mod script;
+mod last_turn;
 
 #[derive(Debug, Clone)]
 pub struct Duel {
@@ -209,6 +210,9 @@ pub struct Duel {
     /// The turn player decides whether the attack of the monster in this
     /// zone is replayed.
     replaying: Option<usize>,
+    /// The attacker whose target the opponent is picking (Patrician of
+    /// Darkness).
+    choosing_attack_target: Option<usize>,
     /// The player whose card effect is resolving.
     effect_player: Option<PlayerId>,
     /// Triggered effects are going on one chain together: no one answers
@@ -223,6 +227,49 @@ pub struct Duel {
     /// The effects used this turn that can be once a turn (`limit:
     /// once_per_turn`): their player, card name and effect.
     used_this_turn: Vec<(PlayerId, String, u16)>,
+    /// Likewise for the duel (`limit: once_per_duel_by_name`: Twin-Headed
+    /// Behemoth).
+    used_this_duel: Vec<(PlayerId, String, u16)>,
+    /// Second Coin Toss used this turn, by player.
+    coin_redos: Vec<(PlayerId, u32)>,
+    /// Attacks declared so far in the duel: each starts a new battle.
+    battles: u32,
+    /// The effects used in a battle (`limit: once_per_battle`: Injection
+    /// Fairy Lily): the card's uid, the effect and the battle.
+    used_this_battle: Vec<(u32, u16, u32)>,
+    /// `from: registered;` effects waiting this turn (The Secret of the
+    /// Bandit).
+    registered: Vec<Registered>,
+    /// After the Struggle: (the turn, its player).
+    struggles: Vec<(u32, PlayerId)>,
+    /// The monsters that battled while After the Struggle applied.
+    struggle_marks: Vec<Tracked>,
+    /// The resolving effect: its card and its targets (Heart of Clear
+    /// Water, Magic Reflector).
+    effect_link: Option<(Option<Tracked>, Vec<Tracked>)>,
+    /// The player whose activations are being listed (Royal Oppression's
+    /// effect is whoever's asks).
+    asking_for: std::cell::Cell<Option<PlayerId>>,
+    /// Monsters whose attacks pierce, or can be direct, this turn.
+    turn_grants: Vec<TurnGrant>,
+    /// Players who may activate a Trap Card from the hand, each once, and in
+    /// which turn (Makyura the Destructor).
+    hand_traps: Vec<(PlayerId, u32)>,
+    /// Timidity's.
+    set_shields: Vec<SetShield>,
+    /// The Draw Phases each player still skips (Reckless Greed).
+    skip_draws: [u32; 2],
+    /// Vampire Lord's.
+    avenged: Vec<Avenged>,
+    /// Cards face-up in a Deck, and those drawn face-up, still in the hand
+    /// (Pharaoh's Treasure).
+    deck_face_up: Vec<crate::pile::Uid>,
+    drawn_face_up: Vec<crate::pile::Uid>,
+    /// The attack's target, turned face-up by the attack (Giant Axe Mummy,
+    /// 8-Claws Scorpion).
+    attack_flipped: Option<Tracked>,
+    /// Last Turn resolved this turn, and what it still does.
+    last_turn: Option<LastTurn>,
     /// Card names a player can't activate (cards or effects) for the rest
     /// of the turn (Sangan's search).
     name_locks: Vec<(PlayerId, String)>,
@@ -415,11 +462,30 @@ impl Duel {
             chain_cause: None,
             attack_field: Vec::new(),
             replaying: None,
+            choosing_attack_target: None,
             effect_player: None,
             building: false,
             decoys: Vec::new(),
             spared: Vec::new(),
             used_this_turn: Vec::new(),
+            used_this_duel: Vec::new(),
+            turn_grants: Vec::new(),
+            hand_traps: Vec::new(),
+            set_shields: Vec::new(),
+            skip_draws: [0; 2],
+            avenged: Vec::new(),
+            deck_face_up: Vec::new(),
+            drawn_face_up: Vec::new(),
+            attack_flipped: None,
+            coin_redos: Vec::new(),
+            battles: 0,
+            used_this_battle: Vec::new(),
+            registered: Vec::new(),
+            struggles: Vec::new(),
+            struggle_marks: Vec::new(),
+            effect_link: None,
+            asking_for: std::cell::Cell::new(None),
+            last_turn: None,
             name_locks: Vec::new(),
             summon_triggers: Vec::new(),
             summon_group: Vec::new(),
@@ -477,6 +543,21 @@ impl Duel {
     }
 
     /// Who took the first turn.
+    /// The top card of `p`'s Deck, if the Decks are upside down
+    /// (Convulsion of Nature): both players see it.
+    pub fn deck_top_shown(&self, p: PlayerId) -> Option<CardId> {
+        if !self.continuous().into_iter().any(|(_, _, c)| matches!(c, Continuous::DeckTopRevealed)) {
+            return None;
+        }
+        self.players[p].deck.last().copied()
+    }
+
+    /// The player to act now: the window's responder, else the turn
+    /// player.
+    pub(super) fn acting_player(&self) -> PlayerId {
+        self.window.map_or(self.turn_player, |w| w.responder)
+    }
+
     pub fn first_player(&self) -> PlayerId {
         self.cfg.first_player
     }

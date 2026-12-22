@@ -1,0 +1,28 @@
+// Structure Deck: Kaiba (OCG, 2002-01-24): 2 new cards with effects.
+
+card kaiser_sea_horse {
+    effect {
+        label: "This card can be treated as 2 Tributes for the Tribute Summon of a LIGHT monster.";
+        continuous: [ double_tribute(attribute == LIGHT) ];
+    }
+}
+
+card vampire_lord {
+    effect {
+        label: "If this card inflicts battle damage to your opponent: Declare 1 type of card (Monster, Spell, or Trap); your opponent sends 1 card of that type from their Deck to the GY.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [
+            declare("Monster", "Spell", "Trap"),
+            if(declared() == 0, [ send_to_graveyard(select(monster, 1, $opp.deck, by = $opp, select = true)) ]),
+            if(declared() == 1, [ send_to_graveyard(select(spell, 1, $opp.deck, by = $opp, select = true)) ]),
+            if(declared() == 2, [ send_to_graveyard(select(trap, 1, $opp.deck, by = $opp, select = true)) ])
+        ];
+    }
+    // Rule `vampire-lord`.
+    effect {
+        label: "Once per turn, during your next Standby Phase after this card in your possession was destroyed and sent to your GY by an opponent's card effect: Special Summon this card from the GY.";
+        from: graveyard;
+        condition: [ during($user.standby_phase), count(avenged_this_standby, this) > 0 ];
+        resolve: [ special_summon(this) ];
+    }
+}

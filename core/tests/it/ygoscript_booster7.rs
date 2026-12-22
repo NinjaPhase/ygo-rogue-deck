@@ -4,11 +4,11 @@
 //! `attack_declared(this)`, `damage_step()`, `shuffle_deck`,
 //! `to_deck_bottom` and `only_attacked(equipped)`.
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const CASTLE: CardId = 62121; // Fiend, 920 ATK, 1930 DEF
 const PUMPKING: CardId = 29155212; // Zombie, 1800 ATK, 2000 DEF
@@ -33,12 +33,6 @@ const POT_OF_GREED: CardId = 55144522;
 const TRAP_HOLE: CardId = 4206964;
 const DARK_HOLE: CardId = 53129443;
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`, the duel seeded with
 /// `seed`; both Decks are Silver Fangs; player 1's hand is empty.
 fn seeded(hand: &[CardId], seed: u64) -> Duel {
@@ -56,30 +50,8 @@ fn duel(hand: &[CardId]) -> Duel {
     seeded(hand, DuelConfig::default().seed)
 }
 
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
 fn set_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
-}
-
-fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
-}
-
-fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
 }
 
 fn stats(d: &Duel, p: PlayerId, z: usize) -> (i32, i32) {

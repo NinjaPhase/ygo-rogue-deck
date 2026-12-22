@@ -134,6 +134,11 @@ impl Expander<'_> {
                 "continuous" => out.continuous = eff.continuous.clone(),
                 "from" => out.from = eff.from.clone(),
                 "limit" => out.limit = eff.limit.clone(),
+                "smart" => out.smart_opponent = eff.smart_opponent,
+                "cannot_be_negated" => out.unnegatable = eff.unnegatable,
+                "either_player" => out.either_player = eff.either_player,
+                "both_players" => out.both_players = eff.both_players,
+                "maintenance" => out.maintenance = eff.maintenance,
                 _ => {}
             }
         }

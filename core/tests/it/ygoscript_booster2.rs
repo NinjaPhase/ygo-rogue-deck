@@ -2,11 +2,10 @@
 //! (6 Equip Spells, Soul of the Pure, Ookazi, The Inexperienced Spy; the rest
 //! of the set is Normal Monsters).
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
-use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const SWORD_OF_DARK_DESTRUCTION: CardId = 37120512;
 const ELFS_LIGHT: CardId = 39897277;
@@ -27,27 +26,6 @@ const RYU_RAN: CardId = 2964201; // FIRE 2200/2600
 const BAT: CardId = 72076281; // WIND 300/350
 const SILVER_FANG: CardId = 90357090; // EARTH 1200/800
 const KAGEMUSHA: CardId = 15401633;
-
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`; player 1's hand is empty.
-fn duel(hand: &[CardId]) -> Duel {
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
 
 fn hand_ref(d: &Duel, id: CardId) -> CardRef {
     CardRef::hand(0, d.players[0].hand.iter().position(|&c| c == id).unwrap())

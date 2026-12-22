@@ -1,0 +1,12 @@
+// V Jump February 2002 promotional card (OCG, 2001-12-21).
+
+card makyura_the_destructor {
+    effect {
+        label: "If this card is sent from the Monster Zone to the GY: You can activate 1 Trap Card from your hand this turn. You can only use this effect of \"Makyura the Destructor\" once per turn.";
+        condition: [ when(sent_to_graveyard(this, from = monster_zone)) ];
+        optional: true;
+        prompt: "Be able to activate 1 Trap from your hand this turn?";
+        limit: once_per_turn_by_name;
+        resolve: [ trap_from_hand_this_turn($user) ];
+    }
+}

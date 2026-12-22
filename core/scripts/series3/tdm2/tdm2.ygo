@@ -26,26 +26,17 @@ card slate_warrior {
         condition: [ when(flipped(this)) ];
         resolve: [ boost(all(face_up, this), 500, 500, until = face_up) ];
     }
-    effect {
+    effect weaken_destroyer {
         label: "If this card is destroyed by battle: The monster that destroyed it loses 500 ATK and DEF.";
-        condition: [ when(destroyed_by_battle(this)) ];
-        resolve: [ boost(all(face_up, $event.card), -500, -500, until = face_up) ];
     }
 }
 
 card electromagnetic_bagworm {
-    effect {
+    effect flip_take_control(MACHINE, your_end_phase) {
         label: "FLIP: Target 1 Machine-Type monster your opponent controls; take control of that target until your next End Phase.";
-        condition: [ when(flipped(this)) ];
-        resolve: [
-            target(face_up & race == MACHINE, 1, $opp.monster_zone, 1),
-            take_control(all(face_up & race == MACHINE, $target.1), until = your_end_phase)
-        ];
     }
-    effect {
+    effect weaken_destroyer {
         label: "If this card is destroyed by battle: The monster that destroyed it loses 500 ATK and DEF.";
-        condition: [ when(destroyed_by_battle(this)) ];
-        resolve: [ boost(all(face_up, $event.card), -500, -500, until = face_up) ];
     }
 }
 
@@ -59,9 +50,7 @@ card rigorous_reaver {
             discard(select(card, 1, $opp.hand, by = $opp))
         ];
     }
-    effect {
+    effect weaken_destroyer {
         label: "If this card is destroyed by battle: The monster that destroyed it loses 500 ATK and DEF.";
-        condition: [ when(destroyed_by_battle(this)) ];
-        resolve: [ boost(all(face_up, $event.card), -500, -500, until = face_up) ];
     }
 }

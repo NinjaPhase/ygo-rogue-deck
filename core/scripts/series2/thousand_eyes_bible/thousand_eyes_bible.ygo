@@ -136,6 +136,7 @@ card invitation_to_a_dark_sleep {
 card limiter_removal {
     effect {
         label: "Double the ATK of all Machine monsters you currently control, until the end of this turn. During the End Phase of this turn, destroy those monsters.";
+        speed: quick;
         condition: [ count(face_up & race == MACHINE, $user.monster_zone) > 0 ];
         resolve: [
             boost(all(face_up & race == MACHINE, $user.monster_zone), atk, 0, until = end_of_turn),
@@ -160,6 +161,7 @@ card burning_land {
 card monster_recovery {
     effect {
         label: "Target 1 monster you control that is owned by you; if that monster is still on the field, shuffle it and your entire hand into the Deck, also, after that, draw cards equal to the number of cards you shuffled from your hand into the Deck by this effect. (You cannot activate this card if you have a card in your hand that is owned by your opponent.)";
+        speed: quick;
         condition: [ count(monster & owned, $user.monster_zone) > 0 ];
         resolve: [
             target(monster & owned, 1, $user.monster_zone, 1),
@@ -290,14 +292,8 @@ card thousand_eyes_restrict {
         label: "Other monsters on the field cannot change their battle positions or attack.";
         continuous: [ cannot_attack(other), cannot_change_position(other) ];
     }
-    effect {
+    effect absorb_monster {
         label: "Once per turn: You can target 1 monster your opponent controls; equip that target to this card (max. 1). This card's ATK/DEF become equal to that equipped monster's.";
-        limit: once_per_turn;
-        condition: [ count(monster, equips_of(this)) == 0 ];
-        resolve: [
-            target(monster, 1, $opp.monster_zone, 1),
-            equip_monster($target.1, this, original = true)
-        ];
     }
     effect {
         label: "If this card would be destroyed by battle, destroy that equipped monster instead.";
@@ -306,10 +302,8 @@ card thousand_eyes_restrict {
 }
 
 card goblin_attack_force {
-    effect {
+    effect defense_after_attack {
         label: "If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and its battle position cannot be changed until the End Phase of your next turn.";
-        condition: [ during($user.battle_phase_end), count(attacked, this) > 0 ];
-        resolve: [ change_position(this, position = defense), keep_position(this, until = end_of_next_turn) ];
     }
 }
 

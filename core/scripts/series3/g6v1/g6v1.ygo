@@ -1,0 +1,21 @@
+// Yu-Gi-Oh! Duel Monsters 6: Expert 2 First Volume promotional card (OCG,
+// 2001-12-20).
+
+// Rule `temple-of-the-kings`.
+card temple_of_the_kings {
+    lists: { mystical_beast_of_serket: mention };
+    effect {
+        label: "You can activate 1 Trap Card the turn it was Set. You can only use each effect of \"Temple of the Kings\" once per turn.";
+        continuous: [ trap_same_turn() ];
+    }
+    effect {
+        label: "You can send 1 \"Mystical Beast of Serket\" in your Monster Zone and this card you control to the Graveyard; Special Summon 1 monster from your hand or Deck, or 1 Fusion Monster from your Extra Deck. You can only use each effect of \"Temple of the Kings\" once per turn.";
+        from: field;
+        limit: once_per_turn_by_name;
+        cost: [
+            send_to_graveyard(select(face_up & name == mystical_beast_of_serket, 1, $user.monster_zone)),
+            send_to_graveyard(this)
+        ];
+        resolve: [ special_summon(select(monster & (summonable | fusion), 1, $user.hand | $user.deck | $user.extra_deck, select = true)) ];
+    }
+}

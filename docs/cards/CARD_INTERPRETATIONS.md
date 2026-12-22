@@ -228,7 +228,7 @@ PSCT punctuation says where each part of the text goes.
   activation. A Trap's activation is Spell Speed 2. (user, was D21, D43)
 - `spell-speeds` - `speed:` is written only where the card type doesn't
   give it: `speed: quick;` for a monster's Quick Effect or a Quick-Play
-  Spell. Counter Traps are Spell Speed 3: once a chain's last link is a
+  Spell (loading refuses a Quick-Play Spell without it). Counter Traps are Spell Speed 3: once a chain's last link is a
   Counter Trap, only a Counter Trap can answer it. (user, was D26, D95)
 - `requirements` - The compiler works out what a resolution needs to do
   anything, and the effect isn't offered without it. It covers exactly:
@@ -1110,10 +1110,6 @@ Alphabetical.
 - `nightmare-wheel` - It is destroyed when its monster leaves the field.
   The damage is in its controller's Standby Phases. (OCG rulings, for
   review)
-- `viser-des` - Its target is destroyed in its controller's 3rd Standby
-  Phase after the summon, counted for Viser Des, if both are still there;
-  Viser Des isn't destroyed by battle while its target is. (OCG rulings,
-  for review)
 - `union-monsters` - "Once per turn, you can either" is one use for both
   halves, on the monster and as the Equip Card. Equipped by its own effect
   it is an Equip Spell on the field and gives its bonus; it is destroyed
@@ -1187,6 +1183,222 @@ Alphabetical.
 - `coins` - `call_coin()` asks Heads or Tails as it resolves and is true if
   right; `toss_coins(n)` is the number of Heads. (for review, was D98,
   D116)
+- `spirits` - A Spirit monster can't be Special Summoned by anything. Its
+  return to the hand is a mandatory trigger in the End Phase of the turn it
+  was Normal Summoned or flipped face-up (a Flip Summon, or flipped by an
+  attack or effect), while it is still face-up there; a Spirit put on the
+  field any other way stays. Spiritual Energy Settle Machine keeps them
+  while it is face-up; when it leaves the field, every face-up Spirit
+  returns at once, with no chain (Mythological Age; card text, for review)
+- `maintenance-costs` - A card's upkeep ("discard 1 card during each of
+  your End Phases", "pay 500 LP during each of your Standby Phases") is not
+  a chain link: it applies at the start of the phase, the player choosing
+  to pay or to let the card be destroyed, and nothing can respond to it
+  (Spiritual Energy Settle Machine, Spirit's Invitation). Older
+  maintenance cards scripted as triggers (Messenger of Peace) are not
+  changed here; whether they should follow is a question for the user.
+  (OCG rulings, for review)
+- `patrician-of-darkness` - While Patrician of Darkness is face-up, its
+  controller picks the target of each attack the opponent declares with a
+  choice of targets: the attacker's player only says which monster
+  attacks, and the Patrician's controller picks a monster or (Pass) a
+  direct attack when one is possible. With one possible target there is
+  nothing to pick. Replays are picked the same way. (OCG rulings, for
+  review)
+- `asura-priest` - Asura Priest can attack each monster the opponent
+  controls once per Battle Phase. It can attack directly only if it hasn't
+  attacked a monster this Battle Phase (and only once, as any monster);
+  after it attacked directly it can't attack again. (ygopro c2134346, for
+  review)
+- `susa-soldier` - Halved battle damage rounds up (2000 - 1201 = 799
+  becomes 400). (game convention, for review)
+- `injection-fairy-lily` - "once per battle": in each battle Lily attacks
+  or is attacked in, at most once, in either player's damage calculation
+  window; the 3000 ATK lasts that damage calculation only. (card text, for
+  review)
+- `twin-headed-behemoth` - Its End Phase trigger checks that it was
+  destroyed on the field and sent to the GY this turn (any End Phase, any
+  player's turn). Once per Duel for every copy its player owns. It is
+  summoned with original ATK/DEF 1000 while it stays on the field.
+  (card text and OCG rulings, for review)
+- `draw-phase-laters` - Maharaghi and Hino-Kagu-Tsuchi's effects resolve
+  at the start of the named player's next Draw Phase, before the normal
+  draw, with no chain. If that Draw Phase is skipped (Yata-Garasu), they
+  are dropped. Maharaghi's controller looks at the top card and chooses
+  top or bottom. (card text, for review)
+- `secret-of-the-bandit` - The Secret of the Bandit selects (targets) a
+  face-up monster on either side; for the rest of the turn, each time that
+  monster inflicts battle damage to the user's opponent, the opponent
+  discards 1 random card, as a trigger of the Bandit's player, wherever the
+  Bandit card is. A second copy on the same monster adds a second discard.
+  "Only during Main Phase 1" is the activation condition. (card text, for
+  review)
+- `after-the-struggle` - After the Struggle's "End Step" is the end of
+  the Battle Phase. Every monster involved in damage calculation that turn
+  after it resolved and still on the field then is destroyed by its
+  user's effect (attacker and attacked; a direct attack involves only the
+  attacker). (card text, for review)
+- `magic-reflector` - The counter stops one destruction by any card's
+  effect except the card's own (a Spell destroying itself still goes); it
+  doesn't stop battle or a card being sent to the GY. (card text, for
+  review)
+- `heart-of-clear-water` - The monster isn't destroyed by battle, nor by
+  an effect that targets it (an effect that destroys without targeting
+  still does); Heart is destroyed as soon as the monster's ATK is 1300 or
+  more. Fusion Sword Murasame Blade: not destroyed by any card effect
+  while on the field (it is only on the field equipped). (card text, for
+  review)
+- `a-legendary-ocean` - The Level drop applies to WATER monsters in both
+  hands and face-up on the field, never below 1: a Level 5 WATER monster
+  is Normal Summoned without a Tribute. "Always treated as Umi" is its
+  name only (rule `always-treated-as`). (card text, for review)
+- `gradius-option` - Gradius' Option is summoned by its own procedure,
+  selecting (not Tributing) 1 face-up "Gradius" its player controls; it is
+  tied to that Gradius (`link`), copies its current ATK and DEF, and is
+  destroyed as soon as that Gradius is gone. (card text, for review)
+- `serpentine-princess` - Its trigger needs it to go face-up from the
+  field to the Deck; it activates from the Deck once the card that
+  returned it has resolved. The pick from the Deck is shown even with one
+  choice. (card text, for review)
+- `woodland-sprite` - An Ignition Effect usable as often as there are
+  Equip Cards on it; sending the Equip Card is its cost. (OCG rulings, for
+  review)
+- `bubble-crash` - Each player with more than 5 cards in hand and on the
+  field (Bubble Crash itself left out) picks the excess, and all are sent
+  to the GY together; a player with 5 or fewer sends nothing. (card text,
+  for review)
+- `royal-oppression` - Either player can use Royal Oppression's effect,
+  paying the 800 LP themself, whoever controls the card: against a
+  monster being Special Summoned (the summon negated and the monster
+  destroyed) or an effect activation that Special Summons (negated and
+  its card destroyed). It is a face-up Continuous Trap's effect, not an
+  activation. (OCG rulings, for review)
+- `bad-reaction-to-simochi` - Only effects that would make the
+  opponent gain LP become damage; a gain by other means (Fire Princess's
+  burn is not a gain) is unchanged. (card text, for review)
+- `second-coin-toss` - When any coin toss is performed (either player's,
+  "call it" or not), the controller of a face-up Second Coin Toss is asked
+  whether to toss all its coins again; once per turn for each player. With
+  both players holding one, the turn player is asked first. (card text,
+  for review)
+- `drop-off` - Drop Off answers only the opponent's normal draw in their
+  Draw Phase, and discards the card drawn if it is still in the hand.
+  (card text, for review)
+- `last-turn` - Last Turn's resolution only keeps the monster its player
+  selects (not a target) and sends every other card on the field and in
+  both hands to the GY. Once its chain is done and the duel is open again
+  (what the sending set off resolved first), the turn player picks 1
+  monster from their Deck that could be Normal Summoned or Set (no Ritual,
+  Special-Summon-only or Spirit monster) and Special Summons it face-up in
+  Attack Position, the Deck then shuffled; none to summon, nothing more
+  happens until the End Phase. Then a Battle Phase of its own starts, in
+  the middle of the phase (even the Draw Phase or the End Phase): the
+  monster summoned attacks the monster kept, if both are still on their
+  sides and a Battle Phase is allowed; only those two can battle (it
+  attacks again only if it can attack twice), no battle damage is taken
+  in it, and its End Step ends with it as any Battle Phase's. The phase
+  it interrupted goes on after, and the turn's own Battle Phase is
+  unaffected: monsters attack in it as if that battle hadn't happened.
+  At the End Phase, once triggers there have resolved and the duel is
+  open, the player who alone controls a monster wins; otherwise the duel
+  is a draw. Activated only in the opponent's turn at 1000 LP or less,
+  not in the Damage Step, with a monster to keep. (previously official
+  rulings, TCG text for the battle damage, for review)
+- `super-robo` - Super Robolady/Roboyarou's effect returns it to the
+  Extra Deck as the cost and Special Summons the other from the Extra
+  Deck: not a Fusion Summon, so the summoned monster is not properly
+  summoned. Not usable the turn it was Special Summoned. (card text, for
+  review)
+- `turn-itself-face-down` - "Once per turn: You can change this card to
+  face-down Defense Position" is an Ignition Effect. The use is remembered
+  while the monster is face-down, so it can't be used twice in a turn.
+  "When this card is Flip Summoned" needs a Flip Summon; "when it is
+  flipped/turned face-up" also takes an attack (after damage calculation)
+  or an effect, and is not a FLIP effect. (OCG rulings, for review)
+- `newer-toons` - Toon Goblin Attack Force, Toon Cannon Soldier, Toon
+  Gemini Elf and Toon Masked Sorcerer can be Normal Summoned without Toon
+  World, can't attack the turn they are Summoned, attack directly only
+  while their controller has Toon World and the opponent has no Toon
+  monster, and pay no LP to attack. They are destroyed when Toon World on
+  the field is destroyed. Toon Dark Magician Girl is Special Summoned by a
+  Tribute, with Toon World, pays no LP and can attack at once. (card text,
+  for review)
+- `three-tributes` - Gilford the Lightning and Moisture Creature are
+  Normal Summoned with 3 Tributes (not Set) only while the opponent
+  controls a monster, or a Spell or Trap; else with 2 as usual, with no
+  effect. The destruction is mandatory and doesn't target. Kaiser Sea
+  Horse counted as 2 is still 1 monster Tributed. (OCG rulings, for
+  review)
+- `temple-of-the-kings` - Its controller can activate 1 Trap a turn the
+  turn it was Set, counted once for all copies; the Trap is used up even if
+  negated. Not while Temple's own activation is still on the chain. The
+  monster its other effect summons isn't properly summoned; a monster only
+  its own procedure summons can't be picked. (card text, for review)
+- `exchange-of-the-spirit` - The 15 cards in each GY are needed only as it
+  is activated. The Decks and GYs trade places: nothing is "sent to the
+  GY", so nothing triggers; Fusion Monsters go to the Extra Deck, and the
+  card itself goes to the new GY. Once per Duel. (OCG rulings, for review)
+- `vampire-lord` - The declaration is mandatory; the opponent picks the
+  card. It comes back in its owner's next Standby Phase (not one already
+  under way) if an opponent's card effect destroyed it while its owner had
+  it, on the field, in the hand or in the Deck, and it went to the GY; that
+  is mandatory too. (OCG rulings, for review)
+- `viser-des` - The target is mandatory and can be face-down. It is
+  destroyed in the user's third Standby Phase, with no chain. It ends if
+  either monster leaves the field or Viser Des changes control. (OCG
+  rulings, for review)
+- `toon-defense` - It can't be used when the attacking monster can't
+  attack directly. Once per chain. (card text, for review)
+- `wandering-mummy` - Its player puts all their face-down Defense Position
+  monsters back in the zones they were in, in any order. Not a change of
+  battle position for the others. (card text, for review)
+- `great-dezard` - It counts the monsters it destroyed by battle, Tokens
+  too, while it is face-up on the field; the count is lost when it leaves
+  or is turned face-down. Its negation, and Fushioh Richie's, is mandatory
+  and destroys the Spell or Trap that targets it. (OCG rulings, for review)
+- `giant-axe-mummy` - "When it is attacked while face-down": at the end of
+  the Damage Step the attacker is destroyed if its ATK is lower than Giant
+  Axe Mummy's DEF. (OCG rulings, for review)
+- `mirage-of-nightmare` - Each copy remembers how many cards it drew and
+  discards that many at random in its controller's next Standby Phase, or
+  the whole hand if there are fewer. If it left the field, there is no
+  discard. (OCG rulings, for review)
+- `timidity` - Neither player's Set Spells and Traps can be destroyed until
+  the opponent's next End Phase, those Set later too. (card text, for
+  review)
+- `ordeal-of-a-traveler` - Optional, once per chain, only with a card in
+  hand; it targets nothing. The opponent declares Monster, Spell or Trap
+  before the card is shown. (card text, for review)
+- `curse-of-royal` - It answers a Spell or Trap Card that would destroy
+  exactly 1 Spell or Trap as it resolves (Mystical Space Typhoon, Dust
+  Tornado, Magic Jammer), not one that destroys several or a number not
+  known (Heavy Storm, Harpie's Feather Duster). (OCG rulings, for review)
+- `destroyed-while-set` - Statue of the Wicked and Dark Coffin trigger
+  when destroyed face-down and sent to the GY, by either player's card, the
+  Damage Step too. The Statue's Token goes in the position its player
+  chooses. (OCG rulings, for review)
+- `needle-wall` - The roll is mandatory, even with no monster to destroy.
+  Zone 1 is the opponent's zone on the user's right. (card text, for
+  review)
+- `pyro-clock-of-destiny` - It picks 1 card whose turns are being counted,
+  either player's, and adds a turn to it: Swords of Revealing Light and the
+  other cards that last some turns, and Lightforce Sword in the GY. With
+  none it can't be activated. Counts of Standby Phases on a monster (Viser
+  Des) are not turns. (card text, for review)
+- `reckless-greed` - A second copy used before the next Draw Phase skips
+  the same 2 Draw Phases, not 2 more. (OCG rulings, for review)
+- `pharaohs-treasure` - It goes face-up into its controller's Deck. Drawn
+  while face-up, its effect is mandatory: 1 card in the GY is targeted as
+  it activates, the Treasure goes to the GY, and the target to the hand;
+  with an empty GY it still goes there. If shuffled back or drawn from a
+  Deck it entered face-down, it does nothing. (OCG rulings, for review)
+- `gains-per-spell` - Des Volstgalph gains 200 ATK as each Normal or
+  Quick-Play Spell resolves, either player's, with no chain. Its 500 damage
+  needs the monster in the GY and Des Volstgalph still there. (OCG rulings,
+  for review)
+- `choose-as-it-activates` - "Activate 1 of these effects": the choice is
+  made on activation, among those that can be done then (Don Zaloog,
+  Pyramid Energy). (OCG rulings, for review)
 
 ## 12. Language design
 

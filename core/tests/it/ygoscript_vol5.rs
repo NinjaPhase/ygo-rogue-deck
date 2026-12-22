@@ -7,11 +7,11 @@
 //! `negate_effect` and `destroy_instead`, and the summon procedure
 //! `summon { cost: ... }` with `turns_equipped`.
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const LARVAE_MOTH: CardId = 87756343;
 const PETIT_MOTH: CardId = 58192742;
@@ -36,46 +36,6 @@ const SUMMONED_SKULL: CardId = 70781052; // 2500 ATK
 const TRAP_HOLE: CardId = 4206964;
 const POT_OF_GREED: CardId = 55144522;
 const REAPER_OF_THE_CARDS: CardId = 33066139;
-
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`; player 1's hand is
-/// empty.
-fn duel(hand: &[CardId]) -> Duel {
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
-fn set_trap(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
-    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
-}
-
-fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
-}
 
 fn activate(d: &mut Duel, id: CardId, targets: Vec<CardRef>) {
     let source = hand_ref(d, 0, id);
@@ -111,10 +71,6 @@ fn use_trigger(d: &mut Duel) -> bool {
     d.apply(Action::Activate { source, targets }).unwrap();
     pass_windows(d);
     true
-}
-
-fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
 }
 
 #[test]

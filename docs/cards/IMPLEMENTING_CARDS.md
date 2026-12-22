@@ -179,7 +179,8 @@ looks each up in `cards.db`.
 Copy the closest recipe in YGOSCRIPT.md section 10, or the closest card
 in `core/scripts/**`. Use a `proc` or `template` from
 `core/scripts/procs.ygo` where one fits (Equip Spells: `equip_only`,
-`equip_spell`; floaters: `floater`).
+`equip_spell`; floaters: `floater`; `docs/cards/YGOSCRIPT.md` section 9
+lists them all).
 
 ### Checklist for each card
 
@@ -233,22 +234,27 @@ Delete the new copy; if the old one is wrong, fix it where it is.
 ## 5. Test
 
 Add `core/tests/it/ygoscript_<set>.rs` and a `mod` line for it in
-`core/tests/it/main.rs`. Copy the helpers from the top of
-`core/tests/it/ygoscript_booster5.rs`, and `next_turn` and
-`into_their_turn` from `core/tests/it/ygoscript_g4.rs`:
+`core/tests/it/main.rs`. Start it with `use crate::common::*;`: the
+helpers in `core/tests/it/common.rs`. A file whose test needs one to do
+something else defines its own, which hides the shared one there. Those
+marked with a file aren't shared: copy them from it.
 
 | Helper | What it does |
 |---|---|
 | `db()` | Loads `cards.db` and the compiled scripts |
 | `duel(hand)` | Player 0 in Main Phase 1 of turn 1 holding `hand`; both Decks are 40 Silver Fang; player 1's hand empty |
 | `place(d, p, zone, id, pos)` | Puts a monster straight into a Monster Zone (no summon, no triggers) |
-| `set_st(d, p, zone, id)`, `face_up_st(...)` | Puts a card in a Spell & Trap Zone, Set or face-up |
+| `set_trap(d, p, zone, id)` | Puts a Spell or Trap in a Spell & Trap Zone, Set before this turn |
+| `face_up_st(d, p, zone, id)` (booster5) | The same, face-up |
 | `monster(d, p, zone)` | The card in a Monster Zone |
 | `options_at(d, source)` | Every target list the card at `source` can be activated with now; empty: it can't be |
 | `activate(d, id, targets)` | Activates a card from player 0's hand |
-| `run(d)` | Passes windows, answers Asks yes, takes the first Pick; stops at anything else |
+| `pass_windows(d)` | Passes windows, answers Asks yes, takes the first Pick; stops at anything else. Returns the events |
+| `run(d)` | `pass_windows`, using every trigger with its first choice |
+| `respond(d, source, pick)` | Passes windows until `source` can be activated with targets `pick` takes, then activates it |
 | `use_trigger(d)` | Activates a trigger waiting for its targets (`PromptKind::ChooseTargets`) |
-| `next_turn(d)` (g4) | Ends the turn and goes to the next player's Main Phase 1 |
+| `to_phase(d, phase)`, `next_turn(d, phase)` | On to that phase of this turn, or of the next, using triggers on the way |
+| `third_turn(hand)` | Player 0's turn 3, Main Phase 1, holding `hand` (they can attack) |
 | `into_their_turn(d)` (g4) | From player 0's turn to player 1's Main Phase 1 |
 
 Card ids are constants at the top (`const SILVER_FANG: CardId =
@@ -271,7 +277,7 @@ Write one test per card or mechanic that checks:
 - **Decks are shuffled** at the start of the duel. Don't expect a card at
   a Deck position; use a Deck of one card, or search for it.
 - **A Trap must be Set first**, and can be activated only from the turn
-  after it was Set. To test a Trap now, `set_st` it on the field: it is
+  after it was Set. To test a Trap now, `set_trap` it on the field: it is
   made with `FieldCard::new(id, pos, 0)`, placed on turn 0, so on turn 1
   it counts as Set before this turn.
 - **Every pick on the field, in a hand or a GY prompts**

@@ -5,11 +5,11 @@
 //! copy), `set_atk(..., until = end_of_turn)`, `win(...)` in the hand
 //! (Exodia), and `ritual_summon(...)` (Ritual Spells).
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const TIME_WIZARD: CardId = 71625222;
 const GODDESS_OF_WHIM: CardId = 67959180;
@@ -30,50 +30,14 @@ const CELTIC_GUARDIAN: CardId = 91152256; // Level 4, 1400 ATK
 const FERAL_IMP: CardId = 41392891; // Level 4, 1300 ATK
 const BLUE_EYES: CardId = 89631139; // Level 8, 3000 ATK
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`; player 1's hand is
-/// empty.
-fn duel(hand: &[CardId]) -> Duel {
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
-
 fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].monsters[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
-}
-
-fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
 }
 
 fn pass_windows(d: &mut Duel) {
     while matches!(d.prompt().kind, PromptKind::Window { .. }) {
         d.apply(Action::Pass).unwrap();
     }
-}
-
-fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
 }
 
 /// Call Heads for the effect waiting on it; whether the coin came up

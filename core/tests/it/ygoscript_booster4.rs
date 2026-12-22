@@ -5,11 +5,10 @@
 //! needed `attacked_monster(this)` and `destroy_at` counting both players'
 //! End Phases; White Hole `cannot_be_destroyed_by_answered(players)`.
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
-use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const THE_WICKED_WORM_BEAST: CardId = 6285791;
 const COCKROACH_KNIGHT: CardId = 33413638;
@@ -41,45 +40,6 @@ const BAT: CardId = 72076281; // WIND Machine 300/350
 const PETIT_MOTH: CardId = 58192742; // EARTH Insect 300/200
 const HANIWA: CardId = 84285623; // EARTH Rock 500/500
 const WHITE_DOLPHIN: CardId = 92409659; // WATER Fish 500/400
-
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`; player 1's hand is empty.
-fn duel(hand: &[CardId]) -> Duel {
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
-fn set_trap(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
-    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
-}
-
-fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
-}
 
 /// Pass every open window; a pick takes its first card.
 fn pass_windows(d: &mut Duel) {

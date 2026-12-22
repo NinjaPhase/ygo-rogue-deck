@@ -20,13 +20,13 @@
 //! for good and `until = your_end_phase`, and `equip_monster` from the
 //! Deck.
 #![allow(dead_code)]
+use crate::common::*;
 use duel_core::action::AttackTarget;
 use duel_core::engine::PromptKind;
 use duel_core::event::Event;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const DARK_RULER_HA_DES: CardId = 53982768; // Fiend L6 2450/1600
 const LESSER_FIEND: CardId = 16475472; // Fiend L5 2100/1000
@@ -62,6 +62,7 @@ const GRAY_WING: CardId = 29618570; // Dragon L3 1300/700
 const DRAGONS_BEAD: CardId = 92408984;
 const DRAGONS_RAGE: CardId = 54178050;
 const STAMPING_DESTRUCTION: CardId = 81385346;
+const OFFERINGS_TO_THE_DOOMED: CardId = 19230407;
 const SUPER_REJUVENATION: CardId = 27770341;
 const DARK_BALTER: CardId = 80071763;
 const RYU_SENSHI: CardId = 49868263;
@@ -100,12 +101,6 @@ const SWORDSMAN_OF_LANDSTAR: CardId = 3573512; // Warrior L3 500/1200
 const MECHANICALCHASER: CardId = 7359741; // Machine L4 1850/800
 const DES_FERAL_IMP: CardId = 81985784; // Reptile L4
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`; player 1's hand is
 /// empty.
 fn duel(hand: &[CardId]) -> Duel {
@@ -119,38 +114,8 @@ fn duel(hand: &[CardId]) -> Duel {
     d
 }
 
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
-fn set_trap(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
-    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
-}
-
 fn up(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
-}
-
-fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
-}
-
-/// Activate the card in hand with its first choice ending in `targets`.
-fn activate(d: &mut Duel, id: CardId, targets: Vec<CardRef>) {
-    let source = hand_ref(d, 0, id);
-    let opts = options_at(d, source);
-    let targets = opts.into_iter().find(|o| o.ends_with(&targets)).expect("it can be activated");
-    d.apply(Action::Activate { source, targets }).unwrap();
 }
 
 /// Pass every open window; a pick takes its first card, a question is
@@ -202,10 +167,6 @@ fn next_turn(d: &mut Duel, to: Phase) {
     to_phase(d, to);
 }
 
-fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
-}
-
 /// Player 0's turn 3, Main Phase 1 (so they can attack).
 fn third_turn(hand: &[CardId]) -> Duel {
     let mut d = duel(&[]);
@@ -221,24 +182,6 @@ fn atk(d: &Duel, p: PlayerId, z: usize) -> i32 {
 
 fn attack_monster(d: &mut Duel, attacker: usize, z: usize) {
     d.apply(Action::Attack { attacker, target: AttackTarget::Monster(z) }).unwrap();
-}
-
-/// Pass windows until `source` can be activated with targets `pick`
-/// takes, then activate it. Whether it was.
-fn respond(d: &mut Duel, source: CardRef, pick: impl Fn(&[CardRef]) -> bool) -> bool {
-    for _ in 0..20 {
-        if let Some(targets) = options_at(d, source).into_iter().find(|t| pick(t)) {
-            d.apply(Action::Activate { source, targets }).unwrap();
-            return true;
-        }
-        match d.prompt().kind {
-            PromptKind::Window { .. } => {
-                d.apply(Action::Pass).unwrap();
-            }
-            _ => return false,
-        }
-    }
-    false
 }
 
 fn in_grave(d: &Duel, p: PlayerId, id: CardId) -> bool {
@@ -779,6 +722,42 @@ fn super_rejuvenation_draws_for_dragons_discarded_or_tributed_this_turn() {
     let before = d.players[0].hand.len();
     to_phase(&mut d, Phase::End);
     assert_eq!(d.players[0].hand.len(), before + 3, "1 discarded, 2 Tributed");
+}
+
+#[test]
+fn super_rejuvenation_is_a_quick_play() {
+    let mut d = third_turn(&[TYRANT_DRAGON]);
+    place(&mut d, 0, 0, BLACKLAND_FIRE_DRAGON, Position::FaceUpAttack);
+    place(&mut d, 0, 1, GRAY_WING, Position::FaceUpAttack);
+    set_trap(&mut d, 0, 0, SUPER_REJUVENATION);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0, 1] }).unwrap();
+    run(&mut d);
+    // In the End Phase, it draws once the chain has resolved.
+    while d.phase != Phase::End {
+        pass_windows(&mut d);
+        d.apply(Action::NextPhase).unwrap();
+    }
+    let before = d.players[0].hand.len();
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |_| true));
+    run(&mut d);
+    assert_eq!(d.players[0].hand.len(), before + 2, "2 Tributed");
+}
+
+#[test]
+fn offerings_to_the_doomed_is_a_quick_play() {
+    let mut d = third_turn(&[]);
+    set_trap(&mut d, 0, 0, OFFERINGS_TO_THE_DOOMED);
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![BATTLE_OX].into();
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    // It answers the opponent's summon, in their turn.
+    let ox = d.players[1].monsters.iter().position(|m| m.as_ref().is_some_and(|m| m.card == BATTLE_OX)).unwrap();
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |t| t == [CardRef::monster(1, ox)]));
+    run(&mut d);
+    assert!(in_grave(&d, 1, BATTLE_OX));
+    let before = d.players[0].hand.len();
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].hand.len(), before, "their next Draw Phase is skipped");
 }
 
 #[test]

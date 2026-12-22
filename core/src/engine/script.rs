@@ -59,6 +59,9 @@ pub(super) struct VmState {
     outs: Vec<(u16, Vec<CardRef>)>,
     /// The last `roll_die()`'s result (0: none yet).
     rolled: i32,
+    /// What was declared, or the effect chosen, by this effect (else
+    /// `declared()` is what the card keeps).
+    declared: Option<i32>,
 }
 
 /// Whether the resolution of `e` banishes the targets in `slot`
@@ -92,6 +95,23 @@ struct Env {
     costing: bool,
 }
 
+impl Env {
+    /// The effect of the card at `this`, for `me`.
+    fn of(me: PlayerId, this: Option<CardRef>, event: Option<CardRef>) -> Env {
+        Env { me, this, event, it: None, outer: None, costing: false }
+    }
+
+    /// The effect of a link on the chain.
+    fn of_link(l: &Link) -> Env {
+        Env::of(l.player, Some(l.source), l.trigger_card)
+    }
+
+    /// The effect that is resolving.
+    fn of_ctx(ctx: &Ctx) -> Env {
+        Env::of(ctx.me, ctx.this, ctx.trigger_card)
+    }
+}
+
 enum Step {
     Next,
     Ret(Option<Value>),
@@ -117,6 +137,10 @@ fn slot_set(slots: &mut Vec<(u16, Vec<CardRef>)>, n: u16, v: Vec<CardRef>) {
     slots.retain(|(k, _)| *k != n);
     slots.push((n, v));
 }
+
+/// Where the field itself is, treated as a card (Maiden of the Aqua's
+/// "Umi"): no card is there, only its name.
+const TREATED_FIELD: usize = 1;
 
 /// The zone kind (`op::ZONES`) a card is in.
 fn zone_kind(loc: Location) -> u16 {
@@ -199,6 +223,9 @@ impl Duel {
     }
 
     fn vm_prop(&self, r: CardRef, prop: u16) -> Value {
+        if r.loc == Location::FieldZone && r.idx == TREATED_FIELD {
+            return Value::Int(if prop == 5 { self.field_treated_as().unwrap_or(0) as i32 } else { 0 });
+        }
         let data = self.card_seen(r).and_then(|id| self.card(id));
         let on_field = r.loc == Location::Monster && self.field_card(r).is_some();
         let index = |list: &[&str], names: Vec<String>| {
@@ -229,15 +256,25 @@ impl Duel {
             8 => Value::Int(data.map_or(0, |c| c.def)),
             // The card whose effect Special Summoned it (Call of Darkness).
             9 => Value::Int(if on_field { self.field_card(r).and_then(|f| f.summoned_by).map_or(0, |id| self.db.alt_art(id)) as i32 } else { 0 }),
+            10 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.tributes as i32) } else { 0 }),
+            11 => Value::Int(if is_field(r.loc) { r.idx as i32 + 1 } else { 0 }),
+            12 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.defeated as i32) } else { 0 }),
             _ => Value::Int(0),
         }
     }
 
     fn vm_is(&self, r: CardRef, test: u16, env: &Env) -> bool {
+        if r.loc == Location::FieldZone && r.idx == TREATED_FIELD {
+            return test == 0;
+        }
         let data = self.card_seen(r).and_then(|id| self.card(id));
         let face_up = match self.field_card(r) {
             Some(f) => f.position.is_face_up(),
-            None => matches!(r.loc, Location::Grave | Location::Banished),
+            None => {
+                matches!(r.loc, Location::Grave | Location::Banished)
+                    // Drawn face-up (Pharaoh's Treasure).
+                    || r.loc == Location::Hand && self.tracked(r).is_some_and(|t| self.drawn_face_up.contains(&t.uid))
+            }
         };
         // A Magical Hats Spell/Trap is a monster while it is face-down, and
         // not a Spell or Trap (the user's ruling): "Target 1 Spell/Trap on
@@ -293,6 +330,15 @@ impl Duel {
             // Special Summoned, face-down too (Jowgen the Spiritualist).
             31 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special),
             32 => data.is_some_and(|c| c.is_token()),
+            34 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Spirit)),
+            39 => env.this.is_some_and(|t| self.is_equipped_to(t, r)),
+            35 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && (f.summoned_normally == Some(self.turn) || f.flipped_turn == Some(self.turn))),
+            36 => r.loc == Location::Grave
+                && self.tracked(r).is_some_and(|t| self.grave_log.iter().rev().find(|l| l.card == t).is_some_and(|l| l.turn == self.turn && l.destroyed_by.is_some() && l.from_monsters_of.is_some())),
+            37 => self.live_rules(crate::script::op::rule::NO_SPIRIT_RETURN).iter().any(|&(at, pred)| self.script_pred_on(at, pred, r)),
+            38 => self.card_at(r).is_some_and(|id| {
+                self.chain.iter().rev().find(|l| l.source == r && l.card == id).and_then(|l| self.link_effect(l)).is_some_and(|e| e.script.category & crate::script::op::category::REVIVE != 0)
+            }),
             // A Normal Monster, or a Spell/Trap with no other kind.
             33 => trap_monster || data.is_some_and(|c| {
                 use crate::card::Subtype as S;
@@ -321,6 +367,21 @@ impl Duel {
                 data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip))
                     || self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.equipped_to.is_some() && !f.tie.link)
             }
+            40 => self.is_toon(r),
+            41 => self.attack_flipped.is_some_and(|t| self.is(r, t)),
+            42 => match self.field_card(r) {
+                Some(f) => f.position.is_face_up() && self.lasting_left(r).is_some(),
+                None => self.tracked(r).is_some_and(|t| r.loc == Location::Grave && self.returns.iter().any(|b| b.counter == Some(t.uid))),
+            },
+            43 => self.field_card(r).and_then(|f| f.condemned).is_some_and(|c| c.by == r.player && self.find(c.target).is_some_and(|t| t.loc == Location::Monster)),
+            44 => self.field_card(r).and_then(|f| f.dealt_damage).is_some_and(|t| t < self.turn),
+            45 => {
+                r.loc == Location::Grave
+                    && self.phase == Phase::Standby
+                    && self.tracked(r).is_some_and(|t| self.avenged.iter().any(|a| a.is == t && a.owner == self.turn_player && a.in_standby != Some(self.turn)))
+            }
+            46 => self.destroys_one_spell_trap(r),
+            47 => self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::NoDirectAttack),
             _ => self.vm_is_more(r, test, env),
         }
     }
@@ -408,7 +469,7 @@ impl Duel {
     /// [`Self::vm_eval`] seeing the slots of `outer` (a filter's
     /// `name == $target.1.name`: Chain Destruction).
     fn vm_eval_in(&self, code: &[u8], addr: usize, env: &Env, outer: &VmState) -> Result<Option<Value>, String> {
-        let mut st = VmState { pc: addr, stack: Vec::new(), targets: outer.targets.clone(), outs: outer.outs.clone(), rolled: outer.rolled };
+        let mut st = VmState { pc: addr, stack: Vec::new(), targets: outer.targets.clone(), outs: outer.outs.clone(), rolled: outer.rolled, declared: outer.declared };
         loop {
             match self.vm_step(code, &mut st, env)? {
                 Step::Next => {}
@@ -694,7 +755,15 @@ impl Duel {
             // As `Filter`, stopping at the first card it holds for.
             Op::Exists => {
                 let from = match pop(st)? {
-                    Value::Zones(zs) => zs.into_iter().flat_map(|(p, z)| self.zone_cards(p, z)).collect(),
+                    Value::Zones(zs) => {
+                        let mut out: Vec<CardRef> = zs.iter().flat_map(|&(p, z)| self.zone_cards(p, z)).collect();
+                        if let Some(&(p, _)) = zs.iter().find(|z| z.1 == zone_kind(Location::FieldZone))
+                            && self.field_treated_as().is_some()
+                        {
+                            out.push(CardRef::new(p, Location::FieldZone, TREATED_FIELD));
+                        }
+                        out
+                    }
                     Value::Cards(c) => c,
                     v => return Err(format!("`exists` of {v:?}")),
                 };
@@ -764,6 +833,15 @@ impl Duel {
                 let lost = self.grave_log.iter().any(|l| l.turn == self.turn && ps.contains(&l.owner) && l.from_monsters_of == Some(l.owner));
                 st.stack.push(Value::Int(lost as i32));
             }
+            Op::BattleAhead => {
+                let Value::Players(ps) = pop(st)? else { return Err("can_battle: not players".into()) };
+                let tp = self.turn_player;
+                let ahead = ps.contains(&tp)
+                    && self.turn > 1
+                    && (self.phase == Phase::Battle
+                        || matches!(self.phase, Phase::Draw | Phase::Standby | Phase::Main1) && !self.battle_phase_banned(tp) && !self.skips.contains(&(tp, Phase::Battle)));
+                st.stack.push(Value::Int(ahead as i32));
+            }
             Op::HasSummoned => {
                 let Value::Players(ps) = pop(st)? else { return Err("has_summoned: not players".into()) };
                 let did = ps.iter().any(|&p| self.players[p].summoned_this_turn);
@@ -775,8 +853,8 @@ impl Duel {
                 st.stack.push(Value::Int(can as i32));
             }
             Op::Declared => {
-                let d = env.this.and_then(|t| self.field_card(t)).and_then(|f| f.declared);
-                st.stack.push(Value::Int(d.map_or(-1, |d| d as i32)));
+                let kept = env.this.and_then(|t| self.field_card(t)).and_then(|f| f.declared);
+                st.stack.push(Value::Int(st.declared.or(kept.map(|d| d as i32)).unwrap_or(-1)));
             }
             Op::Rolled => st.stack.push(Value::Int(st.rolled)),
             // Skull Lair: the Levels on the field, as a set.
@@ -1000,6 +1078,15 @@ impl Duel {
                 });
                 st.stack.push(Value::Int(marked as i32));
             }
+            Op::BattleDamageAmount => {
+                let Value::Players(ps) = pop(st)? else { return Err("battle_damage_amount: not players".into()) };
+                let n = match (self.in_damage_calc, self.battle_outcome()) {
+                    (true, Some(o)) => ps.first().and_then(|&p| o.damage[p]).map_or(0, |(_, n)| n),
+                    _ => 0,
+                };
+                st.stack.push(Value::Int(n));
+            }
+            Op::InMainPhase1 => st.stack.push(Value::Int((self.phase == Phase::Main1) as i32)),
             Op::TakesBattleDamage => {
                 let Value::Players(ps) = pop(st)? else { return Err("takes_battle_damage: not players".into()) };
                 let takes = ps.iter().any(|&p| self.would_take_battle_damage(p));
@@ -1147,7 +1234,28 @@ impl Duel {
             | Op::LaterThisTurn
             | Op::Act
             | Op::TurnRule
-            | Op::AsTrapMonster => {
+            | Op::AsTrapMonster
+            | Op::PiercingTurn
+            | Op::DirectTurn
+            | Op::SwapDeckGrave
+            | Op::TrapFromHand
+            | Op::Condemn
+            | Op::RearrangeFaceDown
+            | Op::RollOff
+            | Op::RollDieAgain
+            | Op::Remember
+            | Op::MakeDirect
+            | Op::ProtectSet
+            | Op::AdvanceTurnCount
+            | Op::SkipDraws
+            | Op::ToDeckFaceUp
+            | Op::ChooseEffect
+            | Op::SetBaseStats
+            | Op::LaterDraw
+            | Op::RegisterBattleDamage
+            | Op::StruggleEnd
+            | Op::LastTurn
+            | Op::AddShield => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
             }
@@ -1314,6 +1422,8 @@ impl Duel {
                         }
                         // Mask of Restrict: no Tributes, so no Tribute cost.
                         Op::Tribute if self.no_tributes() => return Plan::Fail,
+                        // Neither effect can be chosen.
+                        Op::ChooseEffect if !bind && self.effect_choices(&s.bytes, &i, env).is_empty() => return Plan::Fail,
                         // Costs aren't paid while planning.
                         _ => {
                             let acted = self.plan_skip(&i, &mut st, env);
@@ -1401,7 +1511,17 @@ impl Duel {
                 take(st);
                 Vec::new()
             }
-            Op::FusionSummon | Op::FusionSummonBanish | Op::FaceDownSafe | Op::AsTrapMonster => Vec::new(),
+            Op::FusionSummon | Op::FusionSummonBanish | Op::FaceDownSafe | Op::AsTrapMonster | Op::StruggleEnd => Vec::new(),
+            Op::LaterDraw | Op::RegisterBattleDamage | Op::AddShield | Op::LastTurn => {
+                take(st);
+                Vec::new()
+            }
+            Op::SetBaseStats => {
+                for _ in 0..3 {
+                    take(st);
+                }
+                Vec::new()
+            }
             Op::ExtraAttack | Op::LaterThisTurn => {
                 take(st);
                 Vec::new()
@@ -1430,7 +1550,24 @@ impl Duel {
                 st.stack.push(Value::Int(n.unwrap_or(0)));
                 Vec::new()
             }
-            Op::EndBattlePhase | Op::NegateAttack => Vec::new(),
+            Op::EndBattlePhase | Op::NegateAttack | Op::SwapDeckGrave | Op::MakeDirect | Op::ProtectSet | Op::ChooseEffect => Vec::new(),
+            Op::PiercingTurn
+            | Op::DirectTurn
+            | Op::TrapFromHand
+            | Op::Condemn
+            | Op::RearrangeFaceDown
+            | Op::Remember
+            | Op::AdvanceTurnCount
+            | Op::ToDeckFaceUp => {
+                take(st);
+                Vec::new()
+            }
+            // Planning: the opponent loses it by the least.
+            Op::RollOff => {
+                st.rolled = 2;
+                st.stack.push(Value::Players(vec![opponent(env.me)]));
+                Vec::new()
+            }
             // Planning: yes.
             Op::Ask | Op::AskOpp => {
                 st.stack.push(Value::Int(1));
@@ -1567,7 +1704,7 @@ impl Duel {
                 Vec::new()
             }
             // Planning: a 1, which nothing is decided by.
-            Op::RollDie => {
+            Op::RollDie | Op::RollDieAgain => {
                 st.rolled = 1;
                 st.stack.push(Value::Int(1));
                 Vec::new()
@@ -1601,7 +1738,7 @@ impl Duel {
         let Some(link) = self.chain.iter().rev().find(|l| l.source == at && self.link_in_place(l)) else { return Vec::new() };
         let Some(eff) = self.link_effect(link) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, link.card) else { return Vec::new() };
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
+        let env = Env::of_link(link);
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
@@ -1647,6 +1784,24 @@ impl Duel {
         out
     }
 
+    /// The link on the chain of the card at `at` would destroy 1 Spell or
+    /// Trap, one it targets or answers (Curse of Royal): not all there are
+    /// (Heavy Storm), even when that is one.
+    fn destroys_one_spell_trap(&self, at: CardRef) -> bool {
+        let Some(link) = self.chain.iter().rev().find(|l| l.source == at && self.link_in_place(l)) else { return false };
+        let picked: Vec<CardRef> = self.targets_now(link).into_iter().flatten().chain(link.trigger_card).collect();
+        let mut hit = self.would_destroy(Some(at));
+        hit.retain(|&r| matches!(r.loc, Location::SpellTrap | Location::FieldZone) || self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| !c.is_monster()));
+        hit.dedup();
+        hit.len() == 1 && picked.contains(&hit[0])
+    }
+
+    /// The effects of a `choose_effect` that can be chosen now: each one
+    /// whose condition holds.
+    fn effect_choices(&self, code: &[u8], i: &Instr, env: &Env) -> Vec<u16> {
+        (0..2).filter(|&k| self.vm_pred(code, i.args[k as usize + 1].int() as usize, env).unwrap_or(false)).collect()
+    }
+
     /// Where a link's targets are now, in its order (rule
     /// `targets-are-cards`): a target that is a new card is nowhere.
     pub(super) fn targets_now(&self, l: &Link) -> Vec<Option<CardRef>> {
@@ -1672,6 +1827,12 @@ impl Duel {
         for _ in 0..256 {
             match self.vm_step(code, &mut st, env) {
                 Ok(Step::Next) => {}
+                // A pick, all of them the user's monsters (Temple of the
+                // Kings' Mystical Beast of Serket).
+                Ok(Step::Action(i)) if i.op == Op::Select => {
+                    let cands = st.stack.iter().rev().nth(1);
+                    return matches!(cands, Some(Value::Cards(c)) if !c.is_empty() && c.iter().all(|r| r.loc == Location::Monster && r.player == env.me));
+                }
                 Ok(Step::Action(i)) if matches!(i.op, Op::Tribute | Op::SendToGraveyard | Op::Banish | Op::Destroy) => {
                     return matches!(st.stack.last(), Some(Value::Cards(c)) if c.iter().any(|r| r.loc == Location::Monster && r.player == env.me && self.field_card(*r).is_some()));
                 }
@@ -1764,7 +1925,7 @@ impl Duel {
                 })
                 .ok_or_else(|| format!("{name} has no equip target"))?;
             let (s, i) = self.script_of(eff, id).ok_or_else(|| format!("{name} has no script"))?;
-            let env = Env { me: at.player, this: Some(at), event: None, it: None, outer: None, costing: false };
+            let env = Env::of(at.player, Some(at), None);
             // Checked against its candidates: a wrong target is refused.
             let mut st = match self.script_plan(&s, &s.effects[i], &env, at, &[to], false) {
                 Plan::Done(st) => st,
@@ -2014,7 +2175,7 @@ impl Duel {
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
         let start = s.effects[i].activation?;
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
+        let env = Env::of_link(link);
         let mut st = VmState { pc: start as usize, ..Default::default() };
         loop {
             let mut pos = st.pc;
@@ -2038,7 +2199,7 @@ impl Duel {
         let link = self.chain.get(li)?;
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
+        let env = Env::of_link(link);
         let picks: Vec<CardRef> = link.targets.iter().map(|t| t.0).collect();
         match self.script_plan_as(&s, &s.effects[i], &env, link.source, &picks, false, true) {
             Plan::Choice(cands, min, _, _) if min > 0 => Some((cands, min)),
@@ -2058,7 +2219,7 @@ impl Duel {
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
         let start = s.effects[i].activation?;
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
+        let env = Env::of_link(link);
         let mut st = VmState { pc: start as usize, ..Default::default() };
         loop {
             match self.vm_step(&s.bytes, &mut st, &env).ok()? {
@@ -2078,6 +2239,14 @@ impl Duel {
                     };
                     return Some((kind, all.iter().map(|s| s.to_string()).collect(), (0..all.len() as u16).collect()));
                 }
+                // Don Zaloog: the effects that can be activated.
+                Step::Action(ins) if ins.op == Op::ChooseEffect => {
+                    let crate::script::load::Arg::Str(q) = &ins.args[0] else { return None };
+                    let labels: Vec<&str> = q.split('|').collect();
+                    let open = self.effect_choices(&s.bytes, &ins, &env);
+                    let names = open.iter().map(|&k| labels.get(k as usize).copied().unwrap_or_default().to_string()).collect();
+                    return (!open.is_empty()).then_some((DeclareKind::Option, names, open));
+                }
                 _ => return None,
             }
         }
@@ -2088,7 +2257,7 @@ impl Duel {
         let Some(eff) = self.link_effect(&link).cloned() else { return };
         let Some((s, i)) = self.script_of(&eff, link.card) else { return };
         let Some(start) = s.effects[i].activation else { return };
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
+        let env = Env::of_link(&link);
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = VmState { pc: start as usize, ..Default::default() };
         let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
@@ -2103,6 +2272,15 @@ impl Duel {
                 // The targets come after the cost: it is paid.
                 Step::Ret(_) => break,
                 Step::Action(i) if i.op == Op::Target => break,
+                // Which effect: the link keeps it.
+                Step::Action(i) if i.op == Op::ChooseEffect => {
+                    let mut pos = i.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
+                    let d = ctx.declared.pop();
+                    st.declared = d.map(i32::from);
+                    self.chain[li].declared = d;
+                }
                 Step::Action(i) if i.op == Op::Select => {
                     let mut pos = i.at;
                     let _ = decode(&s.bytes, &mut pos);
@@ -2142,7 +2320,7 @@ impl Duel {
             ev.push(Event::Negated { player: link.player, card: link.card, by: None });
             return true;
         }
-        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None, costing: false };
+        let env = Env::of_ctx(ctx);
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
@@ -2159,6 +2337,7 @@ impl Duel {
         self.follow_targets(link, &mut st);
         st.stack.clear();
         st.pc = s.effects[i].resolution as usize;
+        st.declared = link.declared.map(i32::from);
         // What its cost took off the field, as it was (Catapult Turtle).
         self.left_atk.extend(link.left.iter().copied());
         self.script_run(link, eff, st, ctx, ev)
@@ -2169,8 +2348,9 @@ impl Duel {
     /// `vm_suspended`).
     pub(super) fn script_run(&mut self, link: &Link, eff: &EffectDecl, mut st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, _)) = self.script_of(eff, link.card) else { return true };
-        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None, costing: false };
+        let env = Env::of_ctx(ctx);
         let before = self.effect_player.replace(link.player);
+        let before_link = self.effect_link.replace((link.is, link.targets.iter().map(|&(_, _, t)| t).collect()));
         loop {
             if self.is_over() {
                 break;
@@ -2188,6 +2368,7 @@ impl Duel {
                 Step::Action(i) => {
                     if !self.vm_action(&s.bytes, i, &mut st, ctx, ev) {
                         self.effect_player = before;
+                        self.effect_link = before_link;
                         self.vm_suspended = Some((st, ctx.clone()));
                         self.chain.push(link.clone());
                         return false;
@@ -2196,6 +2377,7 @@ impl Duel {
             }
         }
         self.effect_player = before;
+        self.effect_link = before_link;
         true
     }
 
@@ -2303,7 +2485,7 @@ impl Duel {
                     continue;
                 }
                 let Some(s) = self.card_at(r).and_then(|id| self.db.script_arc(id)) else { continue };
-                let env = Env { me: p, this: Some(r), event: None, it: None, outer: None, costing: false };
+                let env = Env::of(p, Some(r), None);
                 if s.effects.iter().filter_map(|e| e.win).any(|a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
                     self.finish(DuelResult::Win { winner: p, reason: WinReason::CardEffect }, ev);
                     return;
@@ -2313,7 +2495,7 @@ impl Duel {
                 let r = CardRef::hand(p, k);
                 let Some(id) = self.card_at(r) else { continue };
                 let Some(s) = self.db.script_arc(id) else { continue };
-                let env = Env { me: p, this: Some(r), event: None, it: None, outer: None, costing: false };
+                let env = Env::of(p, Some(r), None);
                 if s.effects.iter().filter_map(|e| e.win).any(|a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
                     self.finish(DuelResult::Win { winner: p, reason: WinReason::CardEffect }, ev);
                     return;
@@ -2325,8 +2507,83 @@ impl Duel {
     /// Special Summon the card at `r` to `p`'s field in `position`: the
     /// zone, if it was.
     #[allow(clippy::too_many_arguments)]
+    /// Second Coin Toss: whether the coins in `ctx.tossed` stand. A
+    /// player controlling a face-up one, who hasn't used it this turn or
+    /// said no to this toss, is asked whether to toss them all again
+    /// (the turn player first); `false` while one is asked.
+    fn coin_redo(&mut self, me: PlayerId, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
+        let turn = self.turn;
+        let Some(t) = ctx.tossed.as_mut() else { return true };
+        if let Some(q) = t.asked.take() {
+            let yes = !ctx.answers.is_empty() && ctx.answers.remove(0);
+            if yes {
+                self.coin_redos.push((q, turn));
+                t.results = (0..t.results.len()).map(|_| rand::Rng::gen_bool(&mut self.rng, 0.5)).collect();
+                ev.push(Event::CoinToss { player: me, results: t.results.clone() });
+            } else {
+                t.declined.push(q);
+            }
+        }
+        let holders: Vec<(PlayerId, CardId)> = self
+            .continuous()
+            .into_iter()
+            .filter(|(_, _, c)| matches!(c, Continuous::RedoCoinToss))
+            .filter_map(|(q, r, _)| self.card_at(r).map(|id| (q, id)))
+            .collect();
+        let order = [self.turn_player, opponent(self.turn_player)];
+        let Some(t) = ctx.tossed.as_mut() else { return true };
+        let next = order.into_iter().find_map(|q| {
+            (!t.declined.contains(&q) && !self.coin_redos.contains(&(q, turn))).then(|| holders.iter().find(|h| h.0 == q).copied()).flatten()
+        });
+        let Some((q, card)) = next else { return true };
+        t.asked = Some(q);
+        self.asking = Some((q, card, "Redo the coin toss?".into()));
+        false
+    }
+
+    /// Monsters on the field went back to their owners' hands (now at
+    /// `returned`): the face-up cards watching for it trigger, once
+    /// (Spring of Rebirth, Spirit's Invitation).
+    fn monsters_returned(&mut self, returned: &[CardRef]) {
+        if returned.is_empty() {
+            return;
+        }
+        for p in 0..2 {
+            let refs: Vec<CardRef> = (0..MONSTER_ZONES)
+                .map(|z| CardRef::monster(p, z))
+                .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
+                .chain(std::iter::once(CardRef::field_zone(p)))
+                .collect();
+            for at in refs {
+                let Some(card) = self.field_card(at).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
+                let Some(eff) = self.card(card).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::MonsterReturned)).cloned() else { continue };
+                let whose = players_for(eff.whose, p);
+                let first = returned.iter().copied().find(|&r| whose.contains(&r.player) && self.script_conditions_hold(&eff, p, Some(at), Some(r)));
+                if let Some(r) = first {
+                    self.spawn_trigger(at, card, Trigger::MonsterReturned, Some(r));
+                }
+            }
+        }
+    }
+
+    /// The card `card` (`is`) went from `from` to its owner's Deck: face-up
+    /// from the field, its `returned_to_deck(this)` trigger activates
+    /// there (Serpentine Princess).
+    fn returned_to_deck(&mut self, from: CardRef, card: CardId, is: Tracked) {
+        let face_up = from.loc == Location::Monster && self.left_atk.iter().rev().find(|l| l.at == from && l.card == card).is_some_and(|l| l.face_up);
+        if !face_up {
+            return;
+        }
+        let Some(at) = self.find(is) else { return };
+        self.spawn_trigger(at, card, Trigger::ReturnedToDeck, None);
+    }
+
     pub(super) fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<usize> {
         self.players[p].free_monster_zone()?;
+        // A Spirit can't be Special Summoned.
+        if self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some()) {
+            return None;
+        }
         // Dark Ruler Ha Des: not from the GY; Tyrant Dragon: only with its
         // Tribute paid.
         if r.loc == Location::Grave
@@ -2402,8 +2659,10 @@ impl Duel {
     /// Turn the face-down monster at `r` face-up in `position`; its FLIP
     /// effect starts.
     fn vm_flip(&mut self, r: CardRef, position: Position, effects: bool, ev: &mut Vec<Event>) {
+        let turn = self.turn;
         let Some(m) = self.field_card_mut(r).filter(|m| !m.position.is_face_up()) else { return };
         m.position = position;
+        m.flipped_turn = Some(turn);
         let card = m.card;
         ev.push(Event::Flip { player: r.player, zone: r.idx, card });
         if position.is_attack() {
@@ -2412,6 +2671,7 @@ impl Duel {
         if effects {
             self.spawn_trigger(r, card, Trigger::Flip, None);
         }
+        self.spawn_trigger(r, card, Trigger::TurnedFaceUp, None);
         self.position_triggers(r, Position::FaceDownDefense, position);
     }
 
@@ -2503,22 +2763,10 @@ impl Duel {
                     // The player's choice (Fissure: a tie for the lowest ATK).
                     let options: Vec<CardRef> = cands.iter().copied().filter(|c| !ctx.picked.contains(c)).collect();
                     let left = most - ctx.picked.len();
-                    self.picking = Some(Picking {
-                        player: picker,
-                        card: ctx.card,
-                        prompt: select_prompt(code, i.at, count, up_to),
-                        good: options.iter().all(|r| r.player == picker),
-                        shown: by_opp,
-                        min: if up_to { usize::from(ctx.picked.is_empty()) } else { left },
-                        max: left,
-                        options,
-                        hand_limit: false,
-                        picked: Vec::new(),
-                        ordered: false,
-                        ritual: None,
-                        sum_exact: false,
-                        attack: None,
-                    });
+                    let good = options.iter().all(|r| r.player == picker);
+                    let min = if up_to { usize::from(ctx.picked.is_empty()) } else { left };
+                    let prompt = select_prompt(code, i.at, count, up_to);
+                    self.picking = Some(Picking { good, shown: by_opp, ..Picking::new(picker, ctx.card, prompt, options, min, left) });
                     st.stack.push(Value::Cards(cands));
                     st.stack.push(Value::Int(count as i32));
                     st.pc = i.at;
@@ -2608,22 +2856,7 @@ impl Duel {
                         let name = self.card_at(r).and_then(|id| self.card(id)).map(|c| c.name.clone()).unwrap_or_default();
                         let race_name = crate::effects::RACES.get(race as usize).copied().unwrap_or_default();
                         ctx.picked.clear();
-                        self.picking = Some(Picking {
-                            player: to,
-                            card: ctx.card,
-                            prompt: format!("Choose 1 {race_name} monster to Tribute to Special Summon \"{name}\""),
-                            good: true,
-                            shown: false,
-                            min: 1,
-                            max: 1,
-                            options: cands,
-                            hand_limit: false,
-                            picked: Vec::new(),
-                            ordered: false,
-                            ritual: None,
-                            sum_exact: false,
-                            attack: None,
-                        });
+                        self.picking = Some(Picking { good: true, ..Picking::new(to, ctx.card, format!("Choose 1 {race_name} monster to Tribute to Special Summon \"{name}\""), cands, 1, 1) });
                         st.stack.push(Value::Cards(what));
                         st.pc = i.at;
                         return false;
@@ -2698,6 +2931,11 @@ impl Duel {
                     }
                     if let Some(zone) = self.vm_special_summon(to, r, position, false, ctx.card, ctx.procedure, ev) {
                         done.push(CardRef::monster(to, zone));
+                        // A summon procedure's card: `this` is now the
+                        // monster (Gradius' Option links it).
+                        if ctx.procedure && ctx.this == Some(r) {
+                            ctx.this = Some(CardRef::monster(to, zone));
+                        }
                         // A summon procedure from the Deck (Metalzoa):
                         // the Deck is shuffled after.
                         if ctx.procedure && r.loc == Location::Deck {
@@ -2740,10 +2978,18 @@ impl Duel {
                     st.pc = i.at;
                     return false;
                 }
-                let called = ctx.coin_calls.remove(0);
-                let heads = rand::Rng::gen_bool(&mut self.rng, 0.5);
-                ev.push(Event::CoinToss { player: me, results: vec![heads] });
-                st.stack.push(Value::Int((heads == called) as i32));
+                if ctx.tossed.is_none() {
+                    let called = ctx.coin_calls.remove(0);
+                    let heads = rand::Rng::gen_bool(&mut self.rng, 0.5);
+                    ev.push(Event::CoinToss { player: me, results: vec![heads] });
+                    ctx.tossed = Some(Tossed { results: vec![heads], called: Some(called), ..Default::default() });
+                }
+                if !self.coin_redo(me, ctx, ev) {
+                    st.pc = i.at;
+                    return false;
+                }
+                let t = ctx.tossed.take().unwrap_or_default();
+                st.stack.push(Value::Int((t.results.first().copied() == t.called) as i32));
             }
             // A Ritual Summon (Black Luster Ritual): the Ritual Monster from
             // the hand, then its Tributes picked one at a time from the hand
@@ -2767,22 +3013,8 @@ impl Duel {
                 if !ctx.pick_done {
                     ctx.positions.clear();
                     let name = self.card(code).map(|c| c.name.clone()).unwrap_or_default();
-                    self.picking = Some(Picking {
-                        player: me,
-                        card: ctx.card,
-                        prompt: format!("Choose monsters to Tribute for \"{name}\" (Levels {level} or more)"),
-                        good: false,
-                        shown: false,
-                        min: 1,
-                        max: cands.len(),
-                        options: cands,
-                        hand_limit: false,
-                        picked: Vec::new(),
-                        ordered: false,
-                        ritual: Some(level),
-                        sum_exact: false,
-                        attack: None,
-                    });
+                    let most = cands.len();
+                    self.picking = Some(Picking { ritual: Some(level), ..Picking::new(me, ctx.card, format!("Choose monsters to Tribute for \"{name}\" (Levels {level} or more)"), cands, 1, most) });
                     st.stack.push(Value::Int(code as i32));
                     st.pc = i.at;
                     return false;
@@ -2853,9 +3085,7 @@ impl Duel {
                     let card = moved.id;
                     // Fusion Gate: banished.
                     if banish {
-                        self.not_to_grave(card);
-                        self.players[owner].banished.push(moved);
-                        ev.push(Event::Banished { player: r.player, card, by: me });
+                        self.put_in_banished(owner, moved, r.player, me, ev);
                         continue;
                     }
                     self.put_in_grave(owner, moved, false);
@@ -2901,10 +3131,14 @@ impl Duel {
             }
             Op::ReturnToHand => {
                 let mut done = Vec::new();
+                let mut returned = Vec::new();
                 for (r, moved, _, owner) in self.take_all(&cards(pop()).into_iter().filter(|r| is_field(r.loc)).collect::<Vec<_>>(), ev) {
                     let card = moved.id;
                     self.put_in_hand(owner, moved, ev);
                     ev.push(Event::ReturnedToHand { player: r.player, card });
+                    if r.loc == Location::Monster && let Some(k) = self.players[owner].hand.len().checked_sub(1) {
+                        returned.push(CardRef::hand(owner, k));
+                    }
                     // Major Riot answers it.
                     if r.loc == Location::Monster && r.player != me {
                         let h = Happening::Returned { player: r.player, by: me };
@@ -2914,6 +3148,7 @@ impl Duel {
                     }
                     done.push(r);
                 }
+                self.monsters_returned(&returned);
                 st.stack.push(Value::Cards(done));
             }
             Op::Banish => {
@@ -2926,14 +3161,9 @@ impl Duel {
                 // Necrovalley.
                 what.retain(|r| r.loc != Location::Grave || !self.grave_locked(r.player));
                 for (r, moved, _, owner) in self.take_all(&what, ev) {
-                    let card = moved.id;
-                    if self.card(card).is_some_and(|c| c.is_token()) {
-                        continue;
+                    if self.put_in_banished(owner, moved, r.player, me, ev) {
+                        done.push(r);
                     }
-                    self.not_to_grave(card);
-                    self.players[owner].banished.push(moved);
-                    ev.push(Event::Banished { player: r.player, card, by: me });
-                    done.push(r);
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -3144,18 +3374,16 @@ impl Duel {
                 };
                 let what = cards(pop());
                 let mut done = Vec::new();
+                let counter = ctx.this.filter(|_| n > 1).and_then(|t| self.tracked(t)).map(|t| t.uid);
                 let before: Vec<(CardRef, Option<Position>)> = what.iter().map(|&r| (r, self.field_card(r).filter(|_| r.loc == Location::Monster).map(|f| f.position))).collect();
                 for (r, moved, _, owner) in self.take_all(&what, ev) {
                     let card = moved.id;
-                    if self.card(card).is_some_and(|c| c.is_token()) {
+                    if !self.put_in_banished(owner, moved, r.player, me, ev) {
                         continue;
                     }
-                    self.not_to_grave(card);
-                    self.players[owner].banished.push(moved);
                     let is = self.players[owner].banished.cards().last().map(|c| c.tracked()).unwrap_or_default();
-                    ev.push(Event::Banished { player: r.player, card, by: me });
                     let zone = before.iter().find(|(q, _)| *q == r).and_then(|(_, p)| *p).map(|p| (r.player, r.idx, p));
-                    self.returns.push(TimedReturn { card, is, owner, standby_of, left: n, zone });
+                    self.returns.push(TimedReturn { card, is, owner, standby_of, left: n, counter, zone });
                     done.push(r);
                 }
                 self.sync_locks();
@@ -3191,14 +3419,8 @@ impl Duel {
                             p => p,
                         };
                         let face_down = m.position.is_face_up() && !to.is_face_up();
-                        let from = m.position;
-                        if m.position != to
-                            && let Some(m) = self.field_card_mut(r)
-                        {
-                            m.position = to;
-                            ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position: to });
+                        if self.turn_to(r, to, ev) {
                             done.push(r);
-                            self.position_triggers(r, from, to);
                         }
                         if face_down {
                             self.turned_face_down(r, ev);
@@ -3215,14 +3437,8 @@ impl Duel {
                         continue;
                     }
                     let to = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
-                    let from = m.position;
-                    if m.position != to
-                        && let Some(m) = self.field_card_mut(r)
-                    {
-                        m.position = to;
-                        ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position: to });
+                    if self.turn_to(r, to, ev) {
                         done.push(r);
-                        self.position_triggers(r, from, to);
                     }
                 }
                 st.stack.push(Value::Cards(done));
@@ -3458,22 +3674,7 @@ impl Duel {
                     // All of them, in order: the first picked goes on top.
                     let options: Vec<CardRef> = top.iter().copied().filter(|r| !ctx.picked.contains(r)).collect();
                     let left = k - ctx.picked.len();
-                    self.picking = Some(Picking {
-                        player: p,
-                        card: ctx.card,
-                        prompt: format!("Order the top {k} cards of your Deck (1 goes on top)"),
-                        good: true,
-                        shown: false,
-                        min: left,
-                        max: left,
-                        options,
-                        hand_limit: false,
-                        picked: Vec::new(),
-                        ordered: true,
-                        ritual: None,
-                        sum_exact: false,
-                        attack: None,
-                    });
+                    self.picking = Some(Picking { good: true, ordered: true, ..Picking::new(p, ctx.card, format!("Order the top {k} cards of your Deck (1 goes on top)"), options, left, left) });
                     st.stack.push(Value::Players(ps));
                     st.stack.push(Value::Int(n as i32));
                     st.pc = i.at;
@@ -3521,7 +3722,8 @@ impl Duel {
                 use crate::script::op::declare;
                 let raw = i.args[0].int() as u16;
                 let pair = raw & declare::PAIR_BY_OPP != 0;
-                let kind = raw & !declare::PAIR_BY_OPP;
+                let by_opp = raw & declare::BY_OPP != 0;
+                let kind = raw & !(declare::PAIR_BY_OPP | declare::BY_OPP);
                 let (k, all): (DeclareKind, Vec<String>) = match kind {
                     declare::RACE => (DeclareKind::Race, crate::effects::RACES.iter().map(|s| s.to_string()).collect()),
                     declare::ATTRIBUTE => (DeclareKind::Attribute, crate::effects::ATTRIBUTES.iter().map(|s| s.to_string()).collect()),
@@ -3555,7 +3757,7 @@ impl Duel {
                 }
                 if n < need {
                     let (who, values): (PlayerId, Vec<u16>) = match n {
-                        0 => (me, (0..all.len() as u16).collect()),
+                        0 => (if by_opp { opponent(me) } else { me }, (0..all.len() as u16).collect()),
                         1 if pair => (me, (0..all.len() as u16).filter(|&v| v != ctx.declared[0]).collect()),
                         _ => (opponent(me), ctx.declared[..2].to_vec()),
                     };
@@ -3569,6 +3771,7 @@ impl Duel {
                 if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
                     f.declared = Some(d);
                 }
+                st.declared = Some(d as i32);
                 st.stack.push(Value::Int(d as i32));
             }
             Op::Ask | Op::AskOpp => {
@@ -3630,9 +3833,17 @@ impl Duel {
             // Coins tossed, not called: how many came up Heads (Barrel
             // Dragon).
             Op::TossCoins => {
-                let n = int(pop()).clamp(0, 16) as usize;
-                let results: Vec<bool> = (0..n).map(|_| rand::Rng::gen_bool(&mut self.rng, 0.5)).collect();
-                ev.push(Event::CoinToss { player: me, results: results.clone() });
+                if ctx.tossed.is_none() {
+                    let n = int(pop()).clamp(0, 16) as usize;
+                    let results: Vec<bool> = (0..n).map(|_| rand::Rng::gen_bool(&mut self.rng, 0.5)).collect();
+                    ev.push(Event::CoinToss { player: me, results: results.clone() });
+                    ctx.tossed = Some(Tossed { results, ..Default::default() });
+                }
+                if !self.coin_redo(me, ctx, ev) {
+                    st.pc = i.at;
+                    return false;
+                }
+                let results = ctx.tossed.take().map(|t| t.results).unwrap_or_default();
                 st.stack.push(Value::Int(results.iter().filter(|&&h| h).count() as i32));
             }
             // A six-sided die (Skull Dice): `rolled()` reads it after.
@@ -3820,7 +4031,8 @@ impl Duel {
             // Karu).
             Op::ToDeckBottom => {
                 let mut placed = [0usize; 2];
-                let hand: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Hand | Location::Grave)).collect();
+                // From the Deck too: its top card to the bottom (Maharaghi).
+                let hand: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Hand | Location::Grave | Location::Deck)).collect();
                 let mut taken = self.take_all(&hand, ev);
                 taken.sort_by_key(|(r, ..)| hand.iter().position(|h| h == r));
                 for (_, moved, _, owner) in taken {
@@ -3855,6 +4067,64 @@ impl Duel {
             // Last Will: its `from: granted;` effect is the user's for the
             // rest of the turn, once.
             Op::FaceDownSafe => self.face_down_safe.push(self.turn),
+            Op::SetBaseStats => {
+                let def = int(pop());
+                let atk = int(pop());
+                for r in cards(pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.base_stats = Some([atk, def]);
+                    }
+                }
+            }
+            Op::LaterDraw => {
+                if let Some(Value::Players(ps)) = pop()
+                    && let Some(effect) = self.card(ctx.card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Later))
+                {
+                    let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
+                    for whose in ps {
+                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false, draw: true });
+                    }
+                }
+            }
+            // The Secret of the Bandit: once on a monster, however many.
+            Op::RegisterBattleDamage => {
+                let what = cards(pop());
+                if let Some(effect) = self.card(ctx.card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Registered)) {
+                    let is = ctx.this.and_then(|r| self.tracked(r));
+                    for r in what {
+                        let Some(m) = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) else { continue };
+                        let uid = m.uid;
+                        if self.registered.iter().any(|g| g.monster == uid && g.turn == self.turn && g.card == ctx.card) {
+                            continue;
+                        }
+                        self.registered.push(super::types::Registered { player: me, turn: self.turn, card: ctx.card, is, effect, monster: uid });
+                    }
+                }
+            }
+            Op::StruggleEnd => self.struggles.push((self.turn, me)),
+            // Last Turn: the rest comes once the duel is open again.
+            Op::LastTurn => {
+                let kept = cards(pop()).into_iter().find_map(|r| self.tracked(r));
+                self.last_turn = Some(LastTurn {
+                    player: me,
+                    card: ctx.card,
+                    turn: self.turn,
+                    kept,
+                    summoned: None,
+                    stage: LastTurnStage::Summon,
+                    back_to: self.phase,
+                    saved: Vec::new(),
+                    battle_ended: None,
+                    bp_attacker: None,
+                });
+            }
+            Op::AddShield => {
+                for r in cards(pop()) {
+                    if let Some(f) = self.field_card_mut(r).filter(|f| f.position.is_face_up()) {
+                        f.shields = f.shields.saturating_add(1);
+                    }
+                }
+            }
             Op::AsTrapMonster => {
                 let a = |k: usize| i.args[k].int();
                 self.trap_monster_next = Some(crate::state::TrapMonster { race: a(0) as u8, attribute: a(1) as u8, level: a(2) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32 });
@@ -3873,7 +4143,7 @@ impl Duel {
                     && let Some(effect) = self.card(ctx.card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Later))
                 {
                     let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
-                    let later = Later { player: me, turn: self.turn, whose: self.turn_player, card: ctx.card, owner, effect, same_turn: true };
+                    let later = Later { player: me, turn: self.turn, whose: self.turn_player, card: ctx.card, owner, effect, same_turn: true, draw: false };
                     if self.phase == Phase::End {
                         self.spawned.push(Todo::RunLater(later));
                     } else {
@@ -3890,22 +4160,7 @@ impl Duel {
                         st.stack.push(Value::Cards(Vec::new()));
                         return true;
                     }
-                    self.picking = Some(Picking {
-                        player: me,
-                        card: ctx.card,
-                        prompt: format!("Choose monsters whose Levels total exactly {level}"),
-                        good: false,
-                        shown: false,
-                        min: 1,
-                        max: cands.len(),
-                        options: cands.clone(),
-                        hand_limit: false,
-                        picked: Vec::new(),
-                        ordered: false,
-                        ritual: Some(level),
-                        sum_exact: true,
-                        attack: None,
-                    });
+                    self.picking = Some(Picking { ritual: Some(level), sum_exact: true, ..Picking::new(me, ctx.card, format!("Choose monsters whose Levels total exactly {level}"), cands.clone(), 1, cands.len()) });
                     st.stack.push(Value::Int(level));
                     st.stack.push(Value::Cards(cands));
                     st.pc = i.at;
@@ -3922,7 +4177,7 @@ impl Duel {
                 {
                     let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
                     for whose in ps {
-                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false });
+                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false, draw: false });
                     }
                 }
             }
@@ -4211,6 +4466,7 @@ impl Duel {
                 let to = match i.args[0].int() as u16 {
                     phase::DRAW => Phase::Draw,
                     phase::STANDBY => Phase::Standby,
+                    phase::MAIN_1 => Phase::Main1,
                     _ => Phase::Battle,
                 };
                 if let Some(Value::Players(ps)) = pop() {
@@ -4227,8 +4483,10 @@ impl Duel {
                 let done = what.into_iter().filter(|r| self.set_spell_trap(me, r.idx, ev)).collect();
                 st.stack.push(Value::Cards(done));
             }
-            // Into the owner's Deck, shuffled (The Forceful Sentry).
-            Op::ToDeck => {
+            // Into the owner's Deck, shuffled (The Forceful Sentry), or on top
+            // of it (Sword of Deep-Seated).
+            Op::ToDeck | Op::ToDeckTop => {
+                let top = i.op == Op::ToDeckTop;
                 let mut done = Vec::new();
                 let mut owners = Vec::new();
                 for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
@@ -4241,40 +4499,24 @@ impl Duel {
                         self.players[owner].extra.push(moved);
                         ev.push(Event::ReturnedToExtra { player: owner, card });
                     } else {
+                        // From the Deck (Drill Bug): the Deck is shuffled,
+                        // then it goes on top.
+                        if top && r.loc == Location::Deck {
+                            self.shuffle_deck(owner);
+                        }
+                        let is = moved.tracked();
                         self.players[owner].deck.push(moved);
                         ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
-                        owners.push(owner);
+                        if !top {
+                            owners.push(owner);
+                        }
+                        self.returned_to_deck(r, card, is);
                     }
                     done.push(r);
                 }
                 owners.dedup();
                 for p in owners {
                     self.players[p].deck.shuffle(&mut self.rng);
-                }
-                st.stack.push(Value::Cards(done));
-            }
-            // On top of the owner's Deck (Sword of Deep-Seated).
-            Op::ToDeckTop => {
-                let mut done = Vec::new();
-                for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
-                    let card = moved.id;
-                    self.not_to_grave(card);
-                    if self.card(card).is_some_and(|c| c.is_token()) {
-                        continue;
-                    }
-                    if self.card(card).is_some_and(|c| c.is_extra_deck()) {
-                        self.players[owner].extra.push(moved);
-                        ev.push(Event::ReturnedToExtra { player: owner, card });
-                    } else {
-                        // From the Deck (Drill Bug): the Deck is shuffled,
-                        // then it goes on top.
-                        if r.loc == Location::Deck {
-                            self.shuffle_deck(owner);
-                        }
-                        self.players[owner].deck.push(moved);
-                        ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
-                    }
-                    done.push(r);
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -4438,6 +4680,198 @@ impl Duel {
                 let rule = lasting::TurnRule { kind: i.args[0].int() as u16, player: me, card: ctx.card, pred: i.args[1].int() as u16, turn: self.turn };
                 self.lasting.rules.retain(|t| t.turn == rule.turn);
                 self.lasting.rules.push(rule);
+            }
+            Op::PiercingTurn | Op::DirectTurn => {
+                let direct = (i.op == Op::DirectTurn).then(|| i.args[0].int() as i32);
+                let turn = self.turn;
+                for r in cards(pop()) {
+                    if let Some(is) = self.tracked(r).filter(|_| r.loc == Location::Monster) {
+                        self.turn_grants.push(TurnGrant { is, turn, direct });
+                    }
+                }
+            }
+            // Exchange of the Spirit: the cards aren't "sent" to the GY.
+            Op::SwapDeckGrave => {
+                let piles = [0, 1].map(|p| {
+                    let pl = &mut self.players[p];
+                    pl.grave_proper.clear();
+                    let (deck, grave) = (pl.deck.len(), pl.graveyard.len());
+                    (pl.deck.drain(0..deck), pl.graveyard.drain(0..grave))
+                });
+                for (p, (deck, grave)) in piles.into_iter().enumerate() {
+                    for c in grave {
+                        if self.card(c.id).is_some_and(|d| d.is_extra_deck()) {
+                            self.players[p].extra.push(c);
+                            ev.push(Event::ReturnedToExtra { player: p, card: c.id });
+                        } else {
+                            self.players[p].deck.push(c);
+                        }
+                    }
+                    // The Deck's top card is at the bottom of the GY.
+                    for c in deck.into_iter().rev() {
+                        self.deck_face_up.retain(|&u| u != c.uid);
+                        // Another player's card (Parasite Paracide): theirs.
+                        let owner = match self.foreign.iter().position(|&(u, _)| u == c.uid) {
+                            Some(k) => self.foreign.remove(k).1,
+                            None => p,
+                        };
+                        self.players[owner].graveyard.push(c);
+                    }
+                }
+                for p in 0..2 {
+                    self.shuffle_deck(p);
+                    ev.push(Event::DeckShuffled { player: p });
+                }
+            }
+            Op::TrapFromHand => {
+                if let Some(Value::Players(ps)) = pop() {
+                    let turn = self.turn;
+                    self.hand_traps.extend(ps.into_iter().map(|p| (p, turn)));
+                }
+            }
+            Op::Condemn => {
+                let left = i.args[0].int() as u32;
+                let target = cards(pop()).into_iter().filter(|r| r.loc == Location::Monster).find_map(|r| self.tracked(r));
+                if let Some(target) = target
+                    && let Some(f) = ctx.this.filter(|t| t.loc == Location::Monster).and_then(|t| self.field_card_mut(t)).filter(|f| f.position.is_face_up())
+                {
+                    f.condemned = Some(crate::state::Condemned { target, left, by: me });
+                }
+            }
+            // Wandering Mummy: the first picked goes in the first of the
+            // zones, and so on.
+            Op::RearrangeFaceDown => {
+                let Some(Value::Players(ps)) = pop() else { return true };
+                let Some(&p) = ps.first() else { return true };
+                let all: Vec<CardRef> = (0..MONSTER_ZONES)
+                    .map(|z| CardRef::monster(p, z))
+                    .filter(|&r| self.field_card(r).is_some_and(|f| f.position == Position::FaceDownDefense))
+                    .collect();
+                if all.len() < 2 {
+                    return true;
+                }
+                if ctx.picked.len() < all.len() {
+                    let options: Vec<CardRef> = all.iter().copied().filter(|r| !ctx.picked.contains(r)).collect();
+                    let left = options.len();
+                    self.picking = Some(Picking { good: true, ordered: true, ..Picking::new(p, ctx.card, "Rearrange your face-down monsters (1 goes in the first zone)".into(), options, left, left) });
+                    st.stack.push(Value::Players(ps));
+                    st.pc = i.at;
+                    return false;
+                }
+                let order = std::mem::take(&mut ctx.picked);
+                let mut taken: Vec<Option<FieldCard>> = order.iter().map(|r| self.players[p].monsters[r.idx].take()).collect();
+                for (to, f) in all.iter().zip(taken.iter_mut()) {
+                    self.players[p].monsters[to.idx] = f.take();
+                }
+            }
+            Op::RollOff => {
+                let mut roll = |p: PlayerId| {
+                    let result = rand::Rng::gen_range(&mut self.rng, 1..=6u8);
+                    ev.push(Event::DiceRolled { player: p, result });
+                    result as i32
+                };
+                let (mine, theirs) = loop {
+                    let r = (roll(me), roll(opponent(me)));
+                    if r.0 != r.1 {
+                        break r;
+                    }
+                };
+                st.rolled = mine.max(theirs);
+                st.stack.push(Value::Players(vec![if mine < theirs { me } else { opponent(me) }]));
+            }
+            Op::RollDieAgain => {
+                let again = i.args[0].int() as u8;
+                loop {
+                    let result = rand::Rng::gen_range(&mut self.rng, 1..=6u8);
+                    ev.push(Event::DiceRolled { player: me, result });
+                    st.rolled = result as i32;
+                    if result != again {
+                        break;
+                    }
+                }
+                st.stack.push(Value::Int(st.rolled));
+            }
+            Op::Remember => {
+                let n = int(pop()).max(0) as u16;
+                if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
+                    f.declared = Some(n);
+                }
+            }
+            // Toon Defense.
+            Op::MakeDirect => {
+                if let Some((a, now)) = self.attacking()
+                    && now != AttackTarget::Direct
+                {
+                    if let Some(at) = self.attack.as_mut() {
+                        at.1 = AttackTarget::Direct;
+                    }
+                    for t in self.todo.iter_mut().chain(self.spawned.iter_mut()) {
+                        if let Todo::DamageStart { attacker, target, defender, .. } = t
+                            && *attacker == a.idx
+                        {
+                            *target = AttackTarget::Direct;
+                            *defender = None;
+                        }
+                    }
+                    self.attack_field = self.opponent_monsters();
+                    ev.push(Event::AttackChanged { player: a.player, attacker: a.idx, target: AttackTarget::Direct, own: false });
+                }
+            }
+            // Timidity.
+            Op::ProtectSet => {
+                let until = opponent(me);
+                let in_end = (self.phase == Phase::End && self.turn_player == until).then_some(self.turn);
+                self.set_shields.push(SetShield { until, in_end });
+            }
+            // Pyro Clock of Destiny: what the count reaches happens now.
+            Op::AdvanceTurnCount => {
+                for r in cards(pop()) {
+                    if r.loc == Location::SpellTrap {
+                        let Some(timer) = self.lasting_left(r) else { continue };
+                        if let Some(f) = self.field_card_mut(r) {
+                            f.counter += 1;
+                        }
+                        if timer.left <= 1 {
+                            self.destroy(r, false, ev);
+                        }
+                        continue;
+                    }
+                    let Some(uid) = self.tracked(r).map(|t| t.uid) else { continue };
+                    let mut due = Vec::new();
+                    self.returns.retain_mut(|t| {
+                        if t.counter != Some(uid) {
+                            return true;
+                        }
+                        t.left = t.left.saturating_sub(1);
+                        if t.left == 0 {
+                            due.push(*t);
+                        }
+                        t.left > 0
+                    });
+                    self.give_back(due, ev);
+                }
+            }
+            // Reckless Greed: they don't add up.
+            Op::SkipDraws => {
+                let n = int(pop()).max(0) as u32;
+                if let Some(Value::Players(ps)) = pop() {
+                    for p in ps {
+                        self.skip_draws[p] = self.skip_draws[p].max(n);
+                    }
+                }
+            }
+            // Pharaoh's Treasure: into its controller's Deck.
+            Op::ToDeckFaceUp => {
+                for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
+                    self.not_to_grave(moved.id);
+                    if owner != r.player {
+                        self.foreign.push((moved.uid, owner));
+                    }
+                    self.players[r.player].deck.push(moved);
+                    self.deck_face_up.push(moved.uid);
+                    ev.push(Event::ReturnedToDeck { player: r.player, card: moved.id, bottom: false });
+                    self.shuffle_deck(r.player);
+                }
             }
             // Targets are chosen at activation (rule `target-means-target`).
             _ => {}

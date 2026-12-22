@@ -61,6 +61,8 @@ pub struct EffectScript {
     pub smart_opponent: bool,
     pub unnegatable: bool,
     pub either_player: bool,
+    pub both_players: bool,
+    pub maintenance: bool,
     /// `damage_step: true;`.
     pub damage_step: bool,
     /// `to_opponent: true;`.
@@ -192,6 +194,8 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             (Op::SmartOpponent, Some(e)) => e.smart_opponent = true,
             (Op::Unnegatable, Some(e)) => e.unnegatable = true,
             (Op::EitherPlayer, Some(e)) => e.either_player = true,
+            (Op::BothPlayers, Some(e)) => e.both_players = true,
+            (Op::Maintenance, Some(e)) => e.maintenance = true,
             (Op::DamageStepToo, Some(e)) => e.damage_step = true,
             (Op::ToOpponent, Some(e)) => e.to_opponent = true,
             (Op::NoZoneNeeded, Some(e)) => e.no_zone_needed = true,
@@ -375,7 +379,6 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             }
             Some([ev, _, _]) if ev == event::EQUIPPED_DESTROYS => Trigger::EquippedDestroys,
             Some([ev, _, _]) if ev == event::EQUIPPED_DAMAGE => Trigger::EquippedDamage,
-            Some([ev, _, _]) if ev == event::ATTACKS_FACE_DOWN => Trigger::AttacksFaceDown,
             Some([ev, w, _]) if ev == event::EFFECT_DAMAGE => {
                 d.whose = controller(w);
                 Trigger::EffectDamage
@@ -396,7 +399,20 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // (Sangan).
             Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
             Some([ev, _, 2]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MilledByOpp,
+            Some([ev, _, 3]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MonsterZoneToGrave,
+            Some([ev, _, _]) if ev == event::TURNED_FACE_UP => Trigger::TurnedFaceUp,
+            Some([ev, _, _]) if ev == event::DEFEATS => Trigger::Defeats,
+            Some([ev, _, _]) if ev == event::ATTACKS_FACE_DOWN => Trigger::AttacksFaceDown,
+            Some([ev, _, _]) if ev == event::DESTROYED_WHILE_SET => Trigger::DestroyedWhileSet,
+            Some([ev, _, _]) if ev == event::DAMAGE_STEP_END_FLIPPED => Trigger::DamageStepEndFlipped,
             Some([ev, _, _]) if ev == event::DRAWN => Trigger::Drawn,
+            Some([ev, 0, _]) if ev == event::RETURNED_TO_DECK => Trigger::ReturnedToDeck,
+            Some([ev, 0, _]) if ev == event::LEFT_FIELD => Trigger::LeftField,
+            Some([ev, 0, _]) if ev == event::DESTROYED_WHILE_EQUIPPED => Trigger::DestroyedWhileEquipped,
+            Some([ev, w, _]) if ev == event::MONSTER_RETURNED => {
+                d.whose = controller(w);
+                Trigger::MonsterReturned
+            }
             // A Trap's activation answers it (a happening); afterwards,
             // face-up, each discard.
             Some([ev, w, _]) if ev == event::HAND_DISCARD && i > 0 => {
@@ -419,6 +435,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 d.whose = controller(w);
                 // `from = field`; for a draw, `outside = draw_phase`.
                 d.from_field = (ev == event::TO_GRAVEYARD || ev == event::DREW) && k == 1;
+                d.normal_draw_only = ev == event::DREW && k == 2;
                 d.event_by = if ev == event::DESTROYED || ev == event::RETURNED { controller(k) } else { Controller::Any };
                 Trigger::Happened
             }
@@ -438,6 +455,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             None if e.procedure => Trigger::Procedure,
             None if e.from == Some(super::op::FROM_GRANTED) => Trigger::Granted,
             None if e.from == Some(super::op::FROM_LATER) => Trigger::Later,
+            None if e.from == Some(super::op::FROM_REGISTERED) => Trigger::Registered,
             // ... a Quick Effect of it (`speed: quick;`: Ultimate Offering).
             None if e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster && e.speed >= 2 => Trigger::Quick,
             // A face-up Spell/Trap's effect there (`from: field;`).
@@ -477,6 +495,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 _ => Trigger::Ignition,
             },
         };
+        // Without it, a Quick-Play Spell would play as a Normal Spell.
+        if d.trigger == Trigger::Activate && card.subtypes.contains(&crate::card::Subtype::QuickPlay) {
+            return Err(format!("{}: a Quick-Play Spell's activation needs `speed: quick;`", card.name));
+        }
         if let Some([n, w]) = e.lasts {
             d.lasts = Some(Lasts { end_phases: n as u32, of: controller(w) });
         }
@@ -486,6 +508,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 crate::effects::RACES.iter().enumerate().filter(|(i, _)| races >> i & 1 == 1).map(|(_, r)| r.to_string()).collect();
             d.continuous.push(match kind {
                 continuous::CANNOT_ATTACK => Continuous::CannotAttack { who: controller(w) },
+                continuous::REDO_COIN_TOSS => Continuous::RedoCoinToss,
+                continuous::DECK_TOP_REVEALED => Continuous::DeckTopRevealed,
+                continuous::GAINS_BECOME_DAMAGE => Continuous::GainsBecomeDamage { who: controller(w) },
                 continuous::BOOST => Continuous::Boost { races, atk: x, def: y },
                 continuous::BOOST_ATTRIBUTE => Continuous::BoostAttribute {
                     // The same bits, read as Attributes.
@@ -497,7 +522,6 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                     race: races.into_iter().next().unwrap_or_default(),
                     defense: x as u16 != position::ATTACK,
                 },
-                continuous::EQUIPPED_LEVEL => Continuous::EquippedLevel { by: x },
                 continuous::DIRECT_ATTACK => Continuous::DirectAttack,
                 continuous::ATTACK_IN_DEFENSE => Continuous::AttackInDefense,
                 continuous::ATTACK_HALF_TARGET => Continuous::EquippedAttackHalfTarget,
@@ -543,6 +567,11 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                     // The same bits, read as Attributes.
                     attributes: crate::effects::ATTRIBUTES.iter().enumerate().filter(|(k, _)| r >> k & 1 == 1).map(|(_, a)| a.to_string()).collect(),
                 },
+                continuous::GAINS_PER_SPELL => Continuous::GainsPerSpell { atk: x },
+                continuous::FIELD_TREATED_AS => Continuous::FieldTreatedAs { card: x as u32 },
+                continuous::TRAP_SAME_TURN => Continuous::TrapSameTurn,
+                continuous::DESTROYED_WITH => Continuous::DestroyedWith { card: x as u32 },
+                continuous::ORIGINAL_STATS => Continuous::OriginalStats { atk: x, def: y },
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
@@ -598,11 +627,16 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
         d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;
         d.once_per_turn = e.limit == limit::ONCE_PER_TURN;
+        d.once_per_duel_by_name = e.limit == limit::ONCE_PER_DUEL_BY_NAME;
         d.optional = e.optional;
         d.smart_opponent = e.smart_opponent;
         d.unnegatable = e.unnegatable;
         d.either_player = e.either_player;
+        d.both_players = e.both_players;
+        d.maintenance = e.maintenance;
         d.once_per_chain = e.limit == limit::ONCE_PER_CHAIN;
+        d.once_per_duel_by_name = e.limit == limit::ONCE_PER_DUEL_BY_NAME;
+        d.once_per_battle = e.limit == limit::ONCE_PER_BATTLE;
         d.ask = e.prompt.clone();
         d.player_target = e.player_target;
         d.one_player = e.one_player;

@@ -5,13 +5,12 @@
 //! `no_battle_damage(..., until = end_of_turn)` and
 //! `cannot_be_destroyed_by_battle(..., until = end_of_turn)` (Waboku), and
 //! the `on_field` and `battle_destroyed` tests (Wall of Illusion).
+use crate::common::*;
 use duel_core::action::AttackTarget;
 use duel_core::engine::PromptKind;
 use duel_core::event::Event;
-use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const SILVER_FANG: CardId = 90357090; // 1200/800
 const SUMMONED_SKULL: CardId = 70781052; // 2500/1200
@@ -27,109 +26,10 @@ const WABOKU: CardId = 12607053;
 const LAST_WILL: CardId = 85602018;
 const DIAN_KETO: CardId = 84257639;
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`; player 1's hand is
 /// empty.
 fn duel(hand: &[CardId]) -> Duel {
     seeded(hand, DuelConfig::default().seed)
-}
-
-fn seeded(hand: &[CardId], seed: u64) -> Duel {
-    let deck = vec![SILVER_FANG; 40];
-    let (mut d, _) = Duel::new(db(), [deck.clone(), deck], DuelConfig { seed, ..DuelConfig::default() }).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
-fn set_trap(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
-    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
-}
-
-fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
-}
-
-/// Activate the card in hand with its first choice ending in `targets`.
-fn activate(d: &mut Duel, id: CardId, targets: Vec<CardRef>) {
-    let source = hand_ref(d, 0, id);
-    let opts = options_at(d, source);
-    let targets = opts.into_iter().find(|o| o.ends_with(&targets)).expect("it can be activated");
-    d.apply(Action::Activate { source, targets }).unwrap();
-}
-
-/// Pass every open window; a pick takes its first card, a question is
-/// answered yes. The events.
-fn pass_windows(d: &mut Duel) -> Vec<Event> {
-    let mut ev = Vec::new();
-    loop {
-        match d.prompt().kind {
-            PromptKind::Window { .. } => ev.extend(d.apply(Action::Pass).unwrap()),
-            PromptKind::Pick { .. } => {
-                let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();
-                ev.extend(d.apply(pick).unwrap());
-            }
-            PromptKind::Ask { .. } => ev.extend(d.apply(Action::Answer { yes: true }).unwrap()),
-            PromptKind::ChoosePosition { .. } => ev.extend(d.apply(Action::ChoosePosition { defense: false }).unwrap()),
-            PromptKind::CallCoin { .. } => ev.extend(d.apply(Action::CallCoin { heads: true }).unwrap()),
-            _ => return ev,
-        }
-    }
-}
-
-/// Pass windows and use every trigger with its first choice.
-fn run(d: &mut Duel) {
-    pass_windows(d);
-    while let PromptKind::ChooseTargets { source } = d.prompt().kind {
-        let targets = options_at(d, source).into_iter().next().unwrap_or_default();
-        d.apply(Action::Activate { source, targets }).unwrap();
-        pass_windows(d);
-    }
-}
-
-fn to_phase(d: &mut Duel, to: Phase) {
-    while d.phase != to {
-        run(d);
-        d.apply(Action::NextPhase).unwrap();
-    }
-    run(d);
-}
-
-/// On to the next turn's phase `to`, using every trigger on the way.
-fn next_turn(d: &mut Duel, to: Phase) {
-    let turn = d.turn;
-    while d.turn == turn {
-        run(d);
-        let a = if d.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
-        d.apply(a).unwrap();
-    }
-    to_phase(d, to);
-}
-
-fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
 }
 
 /// Player 0's turn 3, Main Phase 1 (so they can attack).

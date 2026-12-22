@@ -361,10 +361,8 @@ card mirror_wall {
         label: "Each of your opponent's monsters that conducted an attack while this card was face-up on the field has its ATK halved as long as this card remains on the field.";
         continuous: [ halve_attackers() ];
     }
-    effect {
+    effect pay_to_keep(2000, "Pay 2000 LP to keep \"Mirror Wall\"?") {
         label: "During each of your Standby Phases, pay 2000 LP or destroy this card.";
-        condition: [ during($user.standby_phase) ];
-        resolve: [ either(pay_lp($user, 2000), destroy(this), prompt = "Pay 2000 LP to keep \"Mirror Wall\"?") ];
     }
 }
 

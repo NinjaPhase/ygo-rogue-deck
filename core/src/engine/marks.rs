@@ -35,7 +35,7 @@ impl Duel {
     }
 
     /// Turns left of the lasting Spell/Trap at `r` (`effects::Lasts`).
-    fn lasting_left(&self, r: CardRef) -> Option<Timer> {
+    pub(super) fn lasting_left(&self, r: CardRef) -> Option<Timer> {
         let st = self.field_card(r).filter(|_| r.loc == Location::SpellTrap)?;
         let lasts = self.card(st.card)?.effects.iter().find_map(|e| e.lasts)?;
         let left = lasts.end_phases.checked_sub(st.counter).filter(|&n| n > 0)?;

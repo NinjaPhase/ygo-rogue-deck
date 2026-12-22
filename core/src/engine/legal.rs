@@ -220,11 +220,20 @@ impl Duel {
                     }
                 }
             }
+            // Last Turn's Battle Phase: its two monsters only.
+            Phase::Battle if self.in_last_turn_battle() => {
+                out.push(Action::NextPhase);
+                out.extend(self.last_turn_attacks());
+            }
             Phase::Battle => {
                 out.push(Action::NextPhase);
                 for zone in 0..MONSTER_ZONES {
                     if self.may_attack(CardRef::monster(tp, zone)) {
-                        out.extend(self.attack_targets(zone).into_iter().map(|target| Action::Attack { attacker: zone, target }));
+                        let targets = self.attack_targets(zone);
+                        // Patrician of Darkness picks the target: one
+                        // attack to declare.
+                        let take = if self.attack_target_chooser(CardRef::monster(tp, zone)).is_some() { 1 } else { targets.len() };
+                        out.extend(targets.into_iter().take(take).map(|target| Action::Attack { attacker: zone, target }));
                     }
                 }
             }
@@ -251,9 +260,10 @@ impl Duel {
                 || self.players[p].monsters.iter().all(|m| m.is_none());
             // Swift Gaia the Fierce Knight: the only card in the hand, a
             // Normal Summon (not a Set) without Tributing too.
-            if card.tributes_required() > 0
+            let needed = self.tributes_for(CardRef::hand(p, hand_idx));
+            if needed > 0
                 && self.players[p].hand.len() == 1
-                && card.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::NoTributeAlone)
+                && card.continuous().any(|c| *c == Continuous::NoTributeAlone)
                 && self.players[p].free_monster_zone().is_some()
                 && !self.summon_locked(p, 0)
                 && !self.summon_banned(p, id)
@@ -261,7 +271,7 @@ impl Duel {
             {
                 out.push(Action::NormalSummon { hand_idx, tributes: Vec::new() });
             }
-            for tributes in self.tribute_options(p, card.tributes_required()) {
+            for tributes in self.tribute_options(p, needed) {
                 // Dark Magic Curtain, Jam Breeding Machine: no Summons,
                 // but a Normal Set.
                 let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
@@ -272,7 +282,77 @@ impl Duel {
                     out.push(Action::SetMonster { hand_idx, tributes });
                 }
             }
+            // Kaiser Sea Horse as 2 of its Tributes.
+            for tributes in self.double_tributes(p, hand_idx, card.tributes_required()) {
+                if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok {
+                    out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
+                }
+                out.push(Action::SetMonster { hand_idx, tributes });
+            }
+            // Gilford the Lightning: with 3 Tributes, a Summon only.
+            if let Some(n) = self.extra_tributes(p, id)
+                && summon_ok
+                && !self.summon_locked(p, 0)
+                && !self.summon_banned(p, id)
+            {
+                out.extend(self.tribute_options(p, n).into_iter().map(|tributes| Action::NormalSummon { hand_idx, tributes }));
+            }
         }
+    }
+
+    /// The ways to Tribute fewer than `n` monsters for the monster in `p`'s
+    /// hand at `hand_idx`, one or more of them counting as 2
+    /// (`double_tribute`: Kaiser Sea Horse). Every one of them is needed.
+    fn double_tributes(&self, p: PlayerId, hand_idx: usize, n: usize) -> Vec<Vec<usize>> {
+        if n < 2 {
+            return Vec::new();
+        }
+        let hand = CardRef::hand(p, hand_idx);
+        let worth = |z: usize| {
+            let r = crate::action::tribute_ref(p, z);
+            let double = self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| {
+                c.continuous().any(|c| matches!(c, Continuous::Rule { kind: crate::script::op::rule::DOUBLE_TRIBUTE, pred } if self.script_pred_on(r, *pred, hand)))
+            });
+            if double && !self.negated_at(r) { 2 } else { 1 }
+        };
+        if !(0..MONSTER_ZONES * 2).any(|z| self.card_at(crate::action::tribute_ref(p, z)).is_some() && worth(z) == 2) {
+            return Vec::new();
+        }
+        (1..n)
+            .flat_map(|k| self.tribute_options(p, k))
+            .filter(|c| {
+                let total: usize = c.iter().map(|&z| worth(z)).sum();
+                total >= n && c.iter().all(|&z| total - worth(z) < n)
+            })
+            .collect()
+    }
+
+    /// `can_tribute(3, monster)` (Gilford the Lightning, Moisture Creature):
+    /// how many monsters `p` may Tribute for `id` now instead of the usual,
+    /// while the opponent controls the cards it is for.
+    fn extra_tributes(&self, p: PlayerId, id: CardId) -> Option<usize> {
+        use crate::script::op::summon_rule as rule;
+        let n = self.summon_rule(id, rule::EXTRA_TRIBUTES)?;
+        let them = &self.players[opponent(p)];
+        let any = if n >> 8 == rule::EXTRA_FOR_MONSTERS {
+            them.monsters.iter().any(Option::is_some)
+        } else {
+            them.spell_traps.iter().any(Option::is_some) || them.field_zone.is_some()
+        };
+        any.then_some((n & 0xFF) as usize)
+    }
+
+    /// The card that lets `p` activate a Trap Card the turn it was Set
+    /// (`trap_same_turn()`: Temple of the Kings), not used yet this turn, as
+    /// its name's key. Not while its own activation is still on the chain.
+    pub(super) fn same_turn_trap(&self, p: PlayerId) -> Option<String> {
+        self.continuous().into_iter().filter(|(q, _, c)| *q == p && *c == Continuous::TrapSameTurn).find_map(|(_, at, _)| {
+            if self.chain.iter().any(|l| l.source == at && l.card_activation) {
+                return None;
+            }
+            let key = self.name_key(self.card_at(at)?);
+            (!self.used_this_turn.iter().any(|(q, k, e)| *q == p && *k == key && *e == SAME_TURN_TRAP)).then_some(key)
+        })
     }
 
     /// Whether `p` has a monster in hand to Normal Summon or Set for an
@@ -314,6 +394,10 @@ impl Duel {
     /// for `p` to Tribute (rule `summon-conditions`).
     pub(super) fn summon_conditions_allow(&self, p: PlayerId, r: CardRef) -> bool {
         let Some(id) = self.card_at(r) else { return false };
+        // A Spirit: never.
+        if self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some() {
+            return false;
+        }
         if r.loc != Location::Grave {
             return true;
         }
@@ -447,11 +531,15 @@ impl Duel {
         }
         // Fusion Gate: the turn player's, whoever controls it.
         let either = is_field(source.loc) && card.effects.iter().any(|e| e.either_player);
-        let p = if either { self.turn_player } else { source.player };
+        // Royal Oppression: the player asking.
+        let both = is_field(source.loc) && card.effects.iter().any(|e| e.both_players);
+        let p = if both { self.asking_for.get().unwrap_or_else(|| self.acting_player()) } else if either { self.turn_player } else { source.player };
         let open = self.window.is_none() && self.chain.is_empty() && self.picking.is_none();
         let own_main = open && p == self.turn_player && matches!(self.phase, Phase::Main1 | Phase::Main2);
         let face_down = self.field_card(source).is_some_and(|f| !f.position.is_face_up());
-        let set_before = self.field_card(source).is_some_and(|f| f.placed_turn < self.turn);
+        let set_before = self.field_card(source).is_some_and(|f| {
+            f.placed_turn < self.turn || card.kind == CardKind::Trap && source.loc == Location::SpellTrap && !f.position.is_face_up() && self.same_turn_trap(source.player).is_some()
+        });
         // Its effects are negated (Jinzo's Traps), or it can't be
         // activated (Jinzo).
         if self.negated_at(source) || self.activation_banned(source) {
@@ -639,7 +727,8 @@ impl Duel {
                 {
                     Some(at)
                 }
-                (Happening::Drew { player, in_draw_phase }, event::DREW) if whose.contains(&player) && !(eff.from_field && in_draw_phase) => None,
+                (Happening::Drew { player, in_draw_phase }, event::DREW) if whose.contains(&player) && !(eff.from_field && in_draw_phase) && !eff.normal_draw_only => None,
+                (Happening::NormalDraw { at, card }, event::DREW) if eff.normal_draw_only && whose.contains(&at.player) && self.card_at(at) == Some(card) => Some(at),
                 (Happening::Returned { player, by: b }, event::RETURNED) if whose.contains(&player) && by.contains(&b) => None,
                 (Happening::HandDiscard { player }, event::HAND_DISCARD) if whose.contains(&player) => None,
                 (Happening::BattleDestroyed { at, card, controller }, event::DESTROYED_BY_BATTLE)
@@ -683,6 +772,9 @@ impl Duel {
             // A face-up Spell/Trap's own Quick Effect (`from: field;
             // speed: quick;`: Ultimate Offering), not its activation.
             (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::Quick) if e.field_effect => !face_down,
+            // A face-up Spell/Trap's effect answering a summon or an
+            // activation (Royal Oppression).
+            (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::WouldSummon | Trigger::OpponentActivates) if e.field_effect => !face_down,
             (CardKind::Spell, Location::SpellTrap, Trigger::Quick) => face_down && (set_before || p == self.turn_player),
             // A Quick-Play Spell answering what just happened (Sebek's
             // Blessing; `shells` refuses one without `speed: quick;`):
@@ -703,6 +795,18 @@ impl Duel {
             ) => {
                 face_down && set_before
             }
+            // From the hand (Makyura the Destructor).
+            (
+                CardKind::Trap,
+                Location::Hand,
+                Trigger::Quick
+                | Trigger::MonsterSummoned
+                | Trigger::OpponentActivates
+                | Trigger::WouldSummon
+                | Trigger::CardActivated
+                | Trigger::OpponentAttack
+                | Trigger::Happened,
+            ) => !e.field_effect && self.hand_traps.contains(&(p, self.turn)),
             (CardKind::Monster, Location::Monster, Trigger::Ignition) => own_main && !face_down && !e.from_hand,
             // `from: union;` (`usable_effects_in` checked it is one).
             (CardKind::Monster, Location::SpellTrap, Trigger::Ignition) => own_main && !face_down && e.from_union,
@@ -738,6 +842,17 @@ impl Duel {
         sources.extend((0..SPELL_TRAP_ZONES).filter(|&z| pl.spell_traps[z].is_some()).map(|z| CardRef::spell_trap(p, z)));
         sources.extend(pl.field_zone.iter().map(|_| CardRef::field_zone(p)));
         sources.extend((0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)));
+        // The opponent's face-up cards whose effect both players use, in
+        // any window (Royal Oppression).
+        {
+            let q = opponent(p);
+            let theirs = (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(q, z)).chain(self.players[q].field_zone.iter().map(|_| CardRef::field_zone(q)));
+            sources.extend(theirs.filter(|&r| {
+                self.field_card(r).is_some_and(|f| f.position.is_face_up())
+                    && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.both_players))
+            }));
+        }
+        let was_asking = self.asking_for.replace(Some(p));
         // The opponent's face-up cards whose effect either player uses
         // (Fusion Gate).
         if cause.is_none() {
@@ -796,6 +911,7 @@ impl Duel {
                 }
             }
         }
+        self.asking_for.set(was_asking);
         out
     }
 
@@ -886,6 +1002,12 @@ impl Duel {
         // can't be activated this turn (Sangan's search).
         if let Some(id) = self.card_at(source) {
             if eff.once_per_turn_by_name && self.used_this_turn.contains(&(me, self.name_key(id), eff.script.effect)) {
+                return Vec::new();
+            }
+            if eff.once_per_duel_by_name && self.used_this_duel.contains(&(me, self.name_key(id), eff.script.effect)) {
+                return Vec::new();
+            }
+            if eff.once_per_battle && self.tracked(source).is_some_and(|t| self.used_this_battle.contains(&(t.uid, eff.script.effect, self.battles))) {
                 return Vec::new();
             }
             if self.name_locks.contains(&(me, self.name_key(id))) {

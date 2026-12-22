@@ -196,12 +196,11 @@ impl Duel {
     pub(super) fn vm_is_more(&self, r: CardRef, test: u16, env: &Env) -> bool {
         let data = self.card_seen(r).and_then(|id| self.card(id));
         match test {
-            34 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Union)),
-            35 => self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.union == crate::state::UNION_OWN && f.equipped_to.is_some()),
-            36 => env.this.is_some_and(|t| self.field_card(t).is_some_and(|f| !f.tie.link) && self.equipped_monster(t) == Some(r)),
-            37 => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.iter().any(|&(d, _)| d == t)),
-            38 => data.is_some_and(|c| c.is_monster() && c.can_normal_summon()) && self.card_at(r).is_some_and(|id| !self.special_only(id)),
-            39 => {
+            48 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Union)),
+            49 => self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.union == crate::state::UNION_OWN && f.equipped_to.is_some()),
+            50 => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.iter().any(|&(d, _)| d == t)),
+            51 => data.is_some_and(|c| c.is_monster() && c.can_normal_summon()) && self.card_at(r).is_some_and(|id| !self.special_only(id)),
+            52 => {
                 use crate::script::op::summon_rule::{FUSION_ONLY, MATERIALS_ONLY};
                 r.loc == Location::Extra
                     && data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Fusion))
@@ -209,16 +208,16 @@ impl Duel {
                         !self.special_only(id) && self.summon_rule(id, FUSION_ONLY).is_none() && self.summon_rule(id, MATERIALS_ONLY).is_none() && !self.cannot_place(env.me, id, true, &[])
                     })
             }
-            40 => r.loc == Location::Monster && self.unions_on(r).is_empty(),
-            41 => {
+            53 => r.loc == Location::Monster && self.unions_on(r).is_empty(),
+            54 => {
                 r.loc == Location::Monster
                     && self.has_room(r.player, 0)
                     && self.unions_on(r).into_iter().any(|u| {
-                        self.vm_is_more(u, 35, env) && self.card_at(u).is_some_and(|id| !self.special_locked(self.owner_of(u), id) && !self.cannot_place(self.owner_of(u), id, true, &[]))
+                        self.vm_is_more(u, 49, env) && self.card_at(u).is_some_and(|id| !self.special_locked(self.owner_of(u), id) && !self.cannot_place(self.owner_of(u), id, true, &[]))
                     })
             }
-            42 => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.contains(&(t, true))),
-            43 => {
+            55 => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.contains(&(t, true))),
+            56 => {
                 data.is_some_and(|c| c.subtypes.contains(&Subtype::Union))
                     && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up())
                     && !self.union_hosts(r).is_empty()
@@ -279,7 +278,7 @@ impl Duel {
                     for i in (0..self.players[p].deck.len()).rev() {
                         let r = CardRef::new(p, Location::Deck, i);
                         out.push(r);
-                        if self.vm_is_more(r, 38, env) {
+                        if self.vm_is_more(r, 51, env) {
                             break;
                         }
                     }
@@ -289,7 +288,6 @@ impl Duel {
             "banished_by_this" => Value::Cards(
                 this.and_then(|f| self.lasting.set_aside.iter().find(|(_, by)| *by == f.uid)).and_then(|&(t, _)| self.find(t)).filter(|r| r.loc == Location::Banished).into_iter().collect(),
             ),
-            "battle_phase_over" => Value::Int(matches!(self.phase, Phase::Main2 | Phase::End) as i32),
             "targets_one_monster" => {
                 let one = self.link_answered(env.event).is_some_and(|l| {
                     let costs = self.link_effect(l).map_or(0, |e| self.script_cost_picks(e, l.card)).min(l.targets.len());
@@ -400,13 +398,6 @@ impl Duel {
                 for r in as_cards(st.stack.pop()) {
                     if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
                         m.no_attack_turn = Some(turn);
-                    }
-                }
-            }
-            "attack_directly_this_turn" => {
-                for r in as_cards(st.stack.pop()) {
-                    if let Some(t) = self.tracked(r).filter(|_| r.loc == Location::Monster) {
-                        self.lasting.direct.push((t, turn));
                     }
                 }
             }

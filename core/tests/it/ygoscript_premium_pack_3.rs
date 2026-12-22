@@ -4,11 +4,11 @@
 //! procedure, Black Magic Ritual and Magician of Black Chaos, and two
 //! Fusion Monsters.
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const GATE_GUARDIAN: CardId = 25833572;
 const MAGICIAN_OF_BLACK_CHAOS: CardId = 30208479;
@@ -23,26 +23,8 @@ const BLUE_EYES: CardId = 89631139;
 const RED_EYES: CardId = 74677422;
 const METEOR_DRAGON: CardId = 64271667;
 const POLYMERIZATION: CardId = 24094653;
-const SILVER_FANG: CardId = 90357090; // Level 3
 const CELTIC_GUARDIAN: CardId = 91152256; // Level 4
 const FERAL_IMP: CardId = 41392891; // Level 4
-
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`.
-fn duel(hand: &[CardId]) -> Duel {
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
 
 fn place(d: &mut Duel, zone: usize, id: CardId, pos: Position) {
     d.players[0].monsters[zone] = Some(FieldCard::new(id, pos, 0));
@@ -50,16 +32,6 @@ fn place(d: &mut Duel, zone: usize, id: CardId, pos: Position) {
 
 fn hand_ref(d: &Duel, id: CardId) -> CardRef {
     CardRef::hand(0, d.players[0].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
 }
 
 fn pass_windows(d: &mut Duel) {

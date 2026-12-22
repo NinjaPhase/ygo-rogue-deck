@@ -3,11 +3,11 @@
 //! card that moves within the field is still itself; one that leaves (or
 //! is turned face-down) is a new card.
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const RING_OF_DESTRUCTION: CardId = 83555666;
 const MONSTER_REBORN: CardId = 83764718;
@@ -15,32 +15,10 @@ const SILVER_FANG: CardId = 90357090; // 1200 ATK
 const BLUE_EYES: CardId = 89631139; // 3000 ATK
 const MYSTICAL_SPACE_TYPHOON: CardId = 5318639;
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`; both Decks are
-/// Silver Fangs; player 1's hand is empty.
-fn duel(hand: &[CardId]) -> Duel {
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
-
 /// Player 1 can answer: a window opens before a link resolves (the moves
 /// made by hand go there).
 fn answerable(d: &mut Duel) {
     d.players[1].spell_traps[4] = Some(FieldCard::new(MYSTICAL_SPACE_TYPHOON, Position::FaceDownDefense, 0));
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
 }
 
 /// Pass every open window, answer yes to a question, summon in Attack

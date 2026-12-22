@@ -106,6 +106,18 @@ pub struct FieldCard {
     /// The turn it was Normal or Flip Summoned (Infinite Dismissal).
     #[serde(default)]
     pub summoned_normally: Option<u32>,
+    /// The turn it was last flipped face-up, by any means (a Spirit
+    /// returns to the hand).
+    #[serde(default)]
+    pub flipped_turn: Option<u32>,
+    /// ATK/DEF that became its original ones while it is face-up
+    /// (Twin-Headed Behemoth's 1000).
+    #[serde(default)]
+    pub base_stats: Option<[i32; 2]>,
+    /// Counters each removed instead of it being destroyed by another
+    /// card's effect (Magic Reflector).
+    #[serde(default)]
+    pub shields: u8,
     /// Its effects are negated for the rest of this turn (Mystic Probe).
     #[serde(default)]
     pub negated_turn: Option<u32>,
@@ -239,6 +251,21 @@ pub struct FieldCard {
     /// A card attached to a monster (`equipped_to`): what it is to it.
     #[serde(default)]
     pub tie: Tie,
+    /// How many monsters were Tributed for its Tribute Summon (Gilford the
+    /// Lightning's 3).
+    #[serde(default)]
+    pub tributes: u8,
+    /// How many monsters it has destroyed by battle while face-up (Great
+    /// Dezard).
+    #[serde(default)]
+    pub defeated: u32,
+    /// The monster it will destroy in a Standby Phase to come (Viser Des).
+    #[serde(default)]
+    pub condemned: Option<Condemned>,
+    /// The turn it last inflicted battle damage to its controller's
+    /// opponent, until its controller's Standby Phase is over (Mucus Yolk).
+    #[serde(default)]
+    pub dealt_damage: Option<u32>,
     /// The attacks it declared this turn (Hayabusa Knight has two).
     #[serde(default)]
     pub attacks_this_turn: u8,
@@ -256,6 +283,19 @@ pub struct FieldCard {
     /// How many times its original ATK was halved (Adhesion Trap Hole).
     #[serde(default)]
     pub orig_halved: u8,
+    /// What it attacked this turn, in order: each monster's uid, `None`
+    /// for a direct attack (Asura Priest attacks each monster once).
+    #[serde(default)]
+    pub attacked_targets: Vec<Option<u32>>,
+}
+
+/// The monster `target` is destroyed in the `left`-th Standby Phase of `by`
+/// from now, while the card that keeps this stays `by`'s (Viser Des).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Condemned {
+    pub target: Tracked,
+    pub left: u32,
+    pub by: PlayerId,
 }
 
 /// [`FieldCard::union`]: equipped by its own effect.
@@ -329,6 +369,13 @@ impl FieldCard {
             proper: false,
             summoned_turn: None,
             summoned_normally: None,
+            tributes: 0,
+            defeated: 0,
+            condemned: None,
+            dealt_damage: None,
+            flipped_turn: None,
+            base_stats: None,
+            shields: 0,
             negated_turn: None,
             kept_until: None,
             battle_kills: Vec::new(),
@@ -367,6 +414,7 @@ impl FieldCard {
             halved_until: None,
             tie: Tie::default(),
             attacks_this_turn: 0,
+            attacked_targets: Vec::new(),
             union: 0,
             union_used: None,
             own_standbys: 0,
@@ -389,6 +437,11 @@ impl FieldCard {
         self.counters = 0;
         self.orig_halved = 0;
         self.boosts.clear();
+        self.defeated = 0;
+        self.condemned = None;
+        self.dealt_damage = None;
+        self.base_stats = None;
+        self.shields = 0;
     }
 }
 

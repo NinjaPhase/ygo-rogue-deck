@@ -2,10 +2,10 @@
 //! `special_summon` (Monster Reborn), `reveal` and destroying only a Spell
 //! (De-Spell), and `lasts:` / `continuous:` (Swords of Revealing Light).
 
+use crate::common::*;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const DARK_ENERGY: CardId = 4614116;
 const LASER_CANNON_ARMOR: CardId = 77007920;
@@ -28,12 +28,6 @@ const KAGEMUSHA: CardId = 15401633; // warrior 800/400
 const KARBONALA_WARRIOR: CardId = 54541900; // fusion: not revivable unless properly summoned
 const SILVER_FANG: CardId = 90357090;
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`.
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
@@ -42,10 +36,6 @@ fn duel(hand: &[CardId]) -> Duel {
         d.apply(Action::NextPhase).unwrap();
     }
     d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
 }
 
 fn hand_ref(d: &Duel, id: CardId) -> CardRef {

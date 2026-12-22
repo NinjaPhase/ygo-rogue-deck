@@ -9,12 +9,12 @@
 //! `give_control`, `swap_atk_def`, `to_deck_top`, `end_battle_phase`, and
 //! `sent_to_graveyard(this)` from anywhere.
 
+use crate::common::*;
 use duel_core::engine::{PromptKind, WindowCause};
 use duel_core::event::Event;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const SWAMP_BATTLEGUARD: CardId = 40453765; // 1800
 const LAVA_BATTLEGUARD: CardId = 20394040; // 1550
@@ -44,12 +44,6 @@ const POLYMERIZATION: CardId = 24094653;
 const DARK_HOLE: CardId = 53129443;
 const POT_OF_GREED: CardId = 55144522;
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`, with `deck` (top
 /// last) for both; player 1's hand is empty.
 fn duel_with(hand: &[CardId], deck: Vec<CardId>) -> Duel {
@@ -64,28 +58,6 @@ fn duel_with(hand: &[CardId], deck: Vec<CardId>) -> Duel {
 
 fn duel(hand: &[CardId]) -> Duel {
     duel_with(hand, vec![SILVER_FANG; 40])
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
-fn set_trap(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
-    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
-}
-
-fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
 }
 
 fn activate(d: &mut Duel, id: CardId, targets: Vec<CardRef>) {
@@ -164,10 +136,6 @@ fn next_turn_declining(d: &mut Duel, to: Phase) {
         let a = if d.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
         d.apply(a).unwrap();
     }
-}
-
-fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
 }
 
 #[test]

@@ -42,6 +42,12 @@ pub struct EffectDecl {
     /// `limit: once_per_turn_by_name;`: once a turn for its player, by the
     /// card's name (Sangan).
     pub once_per_turn_by_name: bool,
+    /// `limit: once_per_duel_by_name;`: once a duel for its player, by the
+    /// card's name (Twin-Headed Behemoth).
+    pub once_per_duel_by_name: bool,
+    /// `limit: once_per_battle;`: once in each battle, each copy
+    /// (Injection Fairy Lily).
+    pub once_per_battle: bool,
     /// `limit: once_per_turn;`: once a turn, each copy on the field ("Once
     /// per turn:": Time Wizard).
     pub once_per_turn: bool,
@@ -81,6 +87,15 @@ pub struct EffectDecl {
     /// `either_player: true;`: the turn player uses it, whoever controls
     /// the card (Fusion Gate).
     pub either_player: bool,
+    /// `both_players: true;`: either player uses this face-up card's
+    /// effect, whoever controls it (Royal Oppression).
+    pub both_players: bool,
+    /// `when(drew($opp, normal = true))`: only the normal draw, the card
+    /// drawn the event's card (Drop Off).
+    pub normal_draw_only: bool,
+    /// `maintenance: true;`: a phase effect that applies with no chain
+    /// (Spirit's Invitation's upkeep).
+    pub maintenance: bool,
     /// `from: extra_deck;`: a summon procedure from the Extra Deck
     /// (XY-Dragon Cannon).
     pub from_extra: bool,
@@ -169,10 +184,6 @@ pub enum Trigger {
     EquippedDamage,
     /// `took_effect_damage(who)` (Dark Room of Nightmare).
     EffectDamage,
-    /// It attacks a face-down monster: at the start of the Damage Step
-    /// (`attacks_face_down(this)`: Paladin of White Dragon). The attacked
-    /// monster is the trigger's card.
-    AttacksFaceDown,
     /// Monsters were sent to a GY together (`monsters_sent_to_graveyard`:
     /// Coffin Seller).
     MonstersToGrave,
@@ -219,6 +230,22 @@ pub enum Trigger {
     MilledByOpp,
     /// This card was drawn (Parasite Paracide).
     Drawn,
+    /// This card, face-up on the field, was returned to the Deck: it
+    /// activates there (Serpentine Princess).
+    ReturnedToDeck,
+    /// This card, face-up, left the field: its effect applies at once,
+    /// with no chain (Spiritual Energy Settle Machine).
+    LeftField,
+    /// This Equip Card was destroyed by a card effect while equipped: it
+    /// activates in the GY (Smoke Grenade of the Thief).
+    DestroyedWhileEquipped,
+    /// Face-up, monsters of `whose` (their owner) on the field were
+    /// returned to the hand: once each time (Spring of Rebirth).
+    MonsterReturned,
+    /// `from: registered;`: the effect `register_battle_damage(...)`
+    /// activates each time its monster inflicts battle damage on the
+    /// user's opponent that turn (The Secret of the Bandit).
+    Registered,
     /// Face-up, its controller discarded from the hand (Forced
     /// Requisition, after its activation).
     Discards,
@@ -295,6 +322,26 @@ pub enum Trigger {
     ChangedToDefense,
     /// This monster declared an attack (Jirai Gumo).
     Declares,
+    /// This monster was turned face-up, by a Flip Summon, an attack (after
+    /// damage calculation) or a card effect (Royal Keeper).
+    TurnedFaceUp,
+    /// It destroyed a monster by battle, wherever that monster went and
+    /// even if both were destroyed (Timeater, Mystical Beast of Serket). The
+    /// trigger's card is where that monster is now.
+    Defeats,
+    /// The start of the Damage Step of its attack on a face-down monster,
+    /// not flipped yet (Sasuke Samurai, Paladin of White Dragon). The trigger's card is that monster.
+    AttacksFaceDown,
+    /// The end of the Damage Step of an attack on this monster while it was
+    /// face-down, if damage was calculated and it is still on the field
+    /// (Giant Axe Mummy). The trigger's card is the attacker.
+    DamageStepEndFlipped,
+    /// This card was destroyed while face-down on the field and sent to the
+    /// GY (Statue of the Wicked): it activates there.
+    DestroyedWhileSet,
+    /// This card was sent from a Monster Zone to the GY (Makyura the
+    /// Destructor).
+    MonsterZoneToGrave,
     /// After damage calculation, the monster this card equips battled a
     /// monster (Sword of Dragon's Soul). The trigger's card is that
     /// monster.
@@ -424,9 +471,6 @@ pub enum Continuous {
     /// `race_becomes(declared())`: face-up monsters are the Type this card
     /// declared (DNA Surgery).
     RaceDeclared,
-    /// `level(equipped, by)`: added to the equipped monster's Level
-    /// (Demotion).
-    EquippedLevel { by: i32 },
     /// `damage_calculation_boost(equipped, atk, def, against = <filter>)`
     /// (Buster Rancher).
     CalcBoost { atk: i32, def: i32, pred: u16 },
@@ -479,6 +523,15 @@ pub enum Continuous {
     /// `one_attacker()`: one monster attacks each Battle Phase (The Dark
     /// Door).
     OneAttacker,
+    /// `redo_coin_toss()`: once per turn, its controller may toss their
+    /// coin(s) again (Second Coin Toss).
+    RedoCoinToss,
+    /// `deck_top_revealed()`: the top card of each Deck is face-up
+    /// (Convulsion of Nature).
+    DeckTopRevealed,
+    /// `gains_become_damage($opp)`: LP those players would gain is damage
+    /// instead (Bad Reaction to Simochi).
+    GainsBecomeDamage { who: Controller },
     /// `no_grave_banish(who)`: those players can't banish cards from either
     /// GY (Kycoo the Ghost Destroyer).
     NoGraveBanish { who: Controller },
@@ -486,6 +539,20 @@ pub enum Continuous {
     /// Tributing while it is the only card in the hand (Swift Gaia the
     /// Fierce Knight).
     NoTributeAlone,
+    /// `gains_per_spell(this, n)`: ATK till the end of the turn each time a
+    /// Normal or Quick-Play Spell Card resolves (Des Volstgalph).
+    GainsPerSpell { atk: i32 },
+    /// `field_treated_as(umi)`: while no Field Spell is face-up, the field
+    /// is treated as that card (Maiden of the Aqua).
+    FieldTreatedAs { card: u32 },
+    /// `trap_same_turn()`: 1 Trap Card a turn can be activated the turn it
+    /// was Set (Temple of the Kings).
+    TrapSameTurn,
+    /// `destroyed_with(toon_world)`: destroyed when that card on the field
+    /// is (Toon Gemini Elf).
+    DestroyedWith { card: u32 },
+    /// The numbers of `original_stats_while` (Arsenal Bug).
+    OriginalStats { atk: i32, def: i32 },
     /// `no_hand_limit()`: no player has a hand size limit (Infinite
     /// Cards).
     NoHandLimit,
