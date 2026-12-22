@@ -15,6 +15,12 @@ impl Duel {
         self.happenings.clear();
         self.happenings_open = 0;
         self.grave_log.clear();
+        let turn = self.turn;
+        self.lasting.fell.clear();
+        self.lasting.attacked.clear();
+        self.lasting.end_seen.clear();
+        self.lasting.unsummoned.clear();
+        self.lasting.no_spells.retain(|&(_, until)| until >= turn);
         self.turn_grants.clear();
         self.hand_traps.clear();
         self.registered.clear();
@@ -201,7 +207,7 @@ impl Duel {
     /// (`Trigger::EndPhase`) of `tp` starts: face-up monsters' effects for
     /// it trigger (`during(phase($user, standby_phase))`: Blast Juggler;
     /// `end_phase`: Mushroom Man #2).
-    fn phase_triggers(&mut self, tp: PlayerId, trigger: Trigger) {
+    pub(super) fn phase_triggers(&mut self, tp: PlayerId, trigger: Trigger) {
         for p in [tp, opponent(tp)] {
             // Monsters, then face-up Spells and Traps (Minor Goblin
             // Official, Messenger of Peace).
@@ -217,6 +223,9 @@ impl Duel {
                 let Some(c) = self.card(card) else { continue };
                 let due: Vec<(usize, bool)> = c.effects.iter().enumerate().filter(|(_, e)| fires(e)).map(|(k, e)| (k, e.maintenance)).collect();
                 for (effect, upkeep) in due {
+                    if trigger == Trigger::EndPhase && !self.end_effect_due(r, effect) {
+                        continue;
+                    }
                     // A card's upkeep (Spirit's Invitation's 500 LP): no
                     // chain.
                     if upkeep {
@@ -237,7 +246,7 @@ impl Duel {
                     .and_then(|c| c.effects.iter().find(|e| e.trigger == trigger && e.from_grave))
                     .and_then(|e| e.during)
                     .is_some_and(|d| players_for(d.whose, p).contains(&tp));
-                if fires {
+                if fires && (trigger != Trigger::EndPhase || self.end_effect_due(CardRef::grave(p, i), 0)) {
                     self.spawn_trigger(CardRef::grave(p, i), card, trigger, None);
                 }
             }
@@ -251,6 +260,17 @@ impl Duel {
                 }
             }
         }
+    }
+
+    /// The End Phase effect `effect` of the card at `r` hasn't had its
+    /// chance this End Phase: it has now.
+    fn end_effect_due(&mut self, r: CardRef, effect: usize) -> bool {
+        let Some(t) = self.tracked(r) else { return false };
+        if self.lasting.end_seen.contains(&(t, effect)) {
+            return false;
+        }
+        self.lasting.end_seen.push((t, effect));
+        true
     }
 
     /// What goes in `tp`'s Standby Phase with no chain: Viser Des' monster
@@ -472,6 +492,10 @@ impl Duel {
             ev.push(Event::Discard { player, card: moved.id });
             self.note_discard(player, moved.id);
         }
+        // Manticore of Darkness among them: the End Phase goes on.
+        if self.late_end_effects() {
+            return;
+        }
         self.end_turn(player, ev);
     }
 
@@ -500,6 +524,12 @@ impl Duel {
             return;
         }
         let next_turn = self.turn + 1;
+        // The Agent of Wisdom - Mercury.
+        let (them, turn) = (opponent(tp), self.turn);
+        let empty = self.players[them].hand.is_empty();
+        for m in self.players[them].monsters.iter_mut().flatten() {
+            m.empty_hand_end = (empty && m.position.is_face_up()).then_some((turn, them));
+        }
         if self.cfg.max_turns.is_some_and(|m| next_turn > m) {
             let result = match self.players[0].lp.cmp(&self.players[1].lp) {
                 Ordering::Greater => DuelResult::Win { winner: 0, reason: WinReason::TurnLimit },

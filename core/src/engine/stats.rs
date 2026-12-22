@@ -95,9 +95,21 @@ impl Duel {
         if let Some((n, _)) = self.field_card(r).and_then(|m| m.turn_atk).filter(|&(_, t)| k == 0 && t == self.turn) {
             return n.max(0);
         }
+        // Micro Ray.
+        if let Some((n, _)) = self.field_card(r).and_then(|m| m.turn_def).filter(|&(_, t)| k == 1 && t == self.turn) {
+            return n.max(0);
+        }
+        // Weapon Change: what it was, switched as that resolved.
+        let switched: i32 = self.field_card(r).map_or(0, |m| {
+            m.switched
+                .iter()
+                .filter(|s| self.turn <= s.until && self.find(s.by).is_some_and(|at| self.field_card(at).is_some_and(|f| f.position.is_face_up()) && !self.negated_at(at)))
+                .map(|s| if k == 0 { s.atk } else { s.def })
+                .sum()
+        });
         // Its final ATK/DEF (Copycat), while it isn't negated.
         if let Some(s) = self.field_card(r).and_then(|m| m.final_stats).filter(|_| !self.negated_at(r)) {
-            return s[k].max(0);
+            return (s[k] + switched).max(0);
         }
         // Arsenal Bug, alone.
         let base = match self.original_stats(r) {
@@ -236,7 +248,7 @@ impl Duel {
             }
             _ => 0,
         };
-        let total = (base + sign * (equips + field + half_target + mirage) + scaled).max(0);
+        let total = (base + sign * (equips + field + half_target + mirage) + scaled + switched).max(0);
         // Dark Artist: attacked by a monster of those Attributes, its DEF
         // is halved (rounded up) in damage calculation.
         if k == 1
@@ -279,7 +291,7 @@ impl Duel {
             .map(|z| CardRef::spell_trap(p, z))
             .filter(|&w| {
                 self.field_card(w).is_some_and(|f| {
-                    f.position.is_face_up() && self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::HalveAttackers))
+                    f.position.is_face_up() && !self.unresolved_card(f) && self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::HalveAttackers))
                 }) && !self.negated_at(w)
             })
             .collect()
@@ -390,17 +402,21 @@ impl Duel {
     /// Surgery), looked at directly (not through `continuous`, which reads
     /// Types).
     fn declared_race(&self) -> Option<usize> {
-        for p in 0..2 {
-            for f in self.players[p].spell_traps.iter().flatten().filter(|f| f.position.is_face_up() && f.negated_turn != Some(self.turn)) {
-                let Some(d) = f.declared else { continue };
-                if self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::RaceDeclared))
-                    && (d as usize) < crate::effects::RACES.len()
-                {
-                    return Some(d as usize);
-                }
-            }
-        }
-        None
+        self.last_declared(Continuous::RaceDeclared, crate::effects::RACES.len()).map(|(_, d)| d)
+    }
+
+    /// What the face-up Spell/Trap with the rule `rule` that declared last
+    /// declared (under `n`), and when; not while its activation is still
+    /// on the chain.
+    fn last_declared(&self, rule: Continuous, n: usize) -> Option<(u32, usize)> {
+        self.players
+            .iter()
+            .flat_map(|p| p.spell_traps.iter().flatten())
+            .filter(|f| f.position.is_face_up() && f.negated_turn != Some(self.turn))
+            .filter(|f| !self.unresolved_card(f))
+            .filter(|f| self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == rule)))
+            .filter_map(|f| Some((f.declared_at, f.declared.filter(|&d| (d as usize) < n)? as usize)))
+            .max_by_key(|&(at, _)| at)
     }
 
     /// The Type a face-up `race_becomes(<Type>)` monster of `p`'s gives
@@ -478,7 +494,7 @@ impl Duel {
 
     /// A face-up monster's own rule (`unaffected_by_spells(...)`) whose
     /// condition holds.
-    fn own_rule(&self, r: CardRef, kind: u16) -> bool {
+    pub(super) fn own_rule(&self, r: CardRef, kind: u16) -> bool {
         let Some(m) = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) else { return false };
         let Some(card) = self.card(m.card) else { return false };
         card.continuous().any(|c| matches!(*c, Continuous::Rule { kind: k, pred } if k == kind && !self.negated_at(r) && self.script_pred_on(r, pred, r)))
@@ -486,20 +502,31 @@ impl Duel {
 
     /// The Attributes of the card at `r` (one, for a monster).
     pub fn attributes_of(&self, r: CardRef) -> Vec<String> {
-        // Scroll of Bewitchment: the Attribute its equip declared.
+        // Scroll of Bewitchment on it, DNA Transplant: the one that came
+        // last (rule `dna-transplant`).
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
-            for (_, eq) in self.equips_of(r) {
-                let Some(f) = self.field_card(eq).filter(|f| f.position.is_face_up()) else { continue };
-                let Some(d) = f.declared.filter(|&d| (d as usize) < crate::effects::ATTRIBUTES.len()) else { continue };
-                if !self.negated_at(eq) && self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::AttributeDeclared)) {
-                    return vec![crate::effects::ATTRIBUTES[d as usize].to_string()];
-                }
+            let equip = |eq: CardRef| {
+                let f = self.field_card(eq).filter(|f| f.position.is_face_up())?;
+                let d = f.declared.filter(|&d| (d as usize) < crate::effects::ATTRIBUTES.len())?;
+                let gives = !self.negated_at(eq) && self.card(f.card)?.continuous().any(|c| *c == Continuous::AttributeDeclared);
+                gives.then_some((f.declared_at, d as usize))
+            };
+            let given = self.equips_of(r).into_iter().filter_map(|(_, eq)| equip(eq)).chain(self.declared_attribute());
+            if let Some((_, d)) = given.max_by_key(|&(at, _)| at) {
+                return vec![crate::effects::ATTRIBUTES[d].to_string()];
             }
             if let Some(t) = self.trap_monster_at(r) {
                 return vec![crate::effects::ATTRIBUTES[t.attribute as usize].to_string()];
             }
         }
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone()).into_iter().collect()
+    }
+
+    /// The Attribute a face-up `all_attributes_become(declared())` card
+    /// declared (DNA Transplant), looked at directly, as
+    /// [`Self::declared_race`].
+    fn declared_attribute(&self) -> Option<(u32, usize)> {
+        self.last_declared(Continuous::AllAttributesDeclared, crate::effects::ATTRIBUTES.len())
     }
 
     /// Whether the effects of the face-up card at `r` are negated: for this
@@ -548,7 +575,7 @@ impl Duel {
     fn negated_by(&self, r: CardRef, negators: &[(CardRef, u16)], depth: u8) -> bool {
         let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { return false };
         // A Spell/Trap as a monster (Magical Hats): no effects.
-        if f.negated_turn == Some(self.turn) || f.hat {
+        if f.hat {
             return true;
         }
         // Judgment of the Pharaoh.
@@ -558,7 +585,36 @@ impl Duel {
         if r.loc == Location::Monster && self.lasting.negated_monsters.contains(&(r.player, self.turn)) {
             return true;
         }
-        depth > 0 && negators.iter().any(|&(at, pred)| at != r && self.script_pred_on(at, pred, r) && !self.negated_by(at, negators, depth - 1))
+        let negated = f.negated_turn == Some(self.turn)
+            || depth > 0 && negators.iter().any(|&(at, pred)| at != r && self.script_pred_on(at, pred, r) && !self.negated_by(at, negators, depth - 1) && !self.spares(at, r))
+            || depth > 0 && self.negated_by_its_host(r, f, negators, depth - 1);
+        // Amplifier.
+        negated && !self.card(f.card).is_some_and(|c| c.continuous().any(|c| matches!(c, Continuous::Rule { kind: rule::NEVER_NEGATED, .. })))
+    }
+
+    /// Amplifier: the Jinzo at `at` leaves its own controller's Trap at `r`
+    /// alone.
+    fn spares(&self, at: CardRef, r: CardRef) -> bool {
+        at.player == r.player
+            && at.loc == Location::Monster
+            && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Trap)
+            && self.rules(rule::SPARES_CONTROLLERS_TRAPS).into_iter().any(|(by, pred)| self.script_pred_on(by, pred, at))
+    }
+
+    /// Gora Turtle of Illusion: the opponent's Spell or Trap at `r` (its
+    /// field card `f`) on the monster negates nothing but itself: its
+    /// effects are negated while the monster's aren't.
+    fn negated_by_its_host(&self, r: CardRef, f: &FieldCard, negators: &[(CardRef, u16)], depth: u8) -> bool {
+        r.loc == Location::SpellTrap
+            && f.union == 0
+            && f.equipped_to.and_then(|t| self.find(t)).is_some_and(|m| {
+                m.loc == Location::Monster
+                    && m.player != r.player
+                    && self.guards_from_targeting(m)
+                    && self.field_card(m).is_some_and(|x| x.position.is_face_up())
+                    && !self.battle_negated_at(m)
+                    && !self.negated_by(m, negators, depth)
+            })
     }
 
     /// A rule of `kind` of a face-up card holds for the card at `r`.
@@ -571,6 +627,17 @@ impl Duel {
         self.rules(kind).into_iter().filter(|&(at, _)| !self.negated_at(at)).collect()
     }
 
+    /// The Spell/Trap at `r` was activated and its activation hasn't
+    /// resolved: it does nothing yet (rule `continuous-from-resolution`).
+    pub(super) fn unresolved(&self, r: CardRef) -> bool {
+        !self.chain.is_empty() && self.field_card(r).is_some_and(|f| self.unresolved_card(f))
+    }
+
+    /// [`Self::unresolved`] of a card on the field.
+    pub(super) fn unresolved_card(&self, f: &FieldCard) -> bool {
+        self.chain.iter().any(|l| l.card_activation && l.is == Some(f.tracked()))
+    }
+
     /// The face-up cards with a rule of `kind` (`op::rule::*`): where each
     /// is, the predicate's address.
     pub(super) fn rules(&self, kind: u16) -> Vec<(CardRef, u16)> {
@@ -581,7 +648,7 @@ impl Duel {
                 .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
                 .chain(self.players[p].field_zone.iter().map(|_| CardRef::field_zone(p)));
             for r in refs {
-                let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up()).and_then(|f| self.card(f.card)) else { continue };
+                let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up() && !self.unresolved_card(f)).and_then(|f| self.card(f.card)) else { continue };
                 for c in card.continuous() {
                     if let Continuous::Rule { kind: k, pred } = *c
                         && k == kind
@@ -597,7 +664,7 @@ impl Duel {
     /// The card at `r` (and its effects) can't be activated: a face-up
     /// card's `cannot_activate(<filter>)` holds for it (Jinzo's Traps).
     pub(super) fn activation_banned(&self, r: CardRef) -> bool {
-        self.rule_holds(rule::NO_ACTIVATION, r)
+        self.live_rules(rule::NO_ACTIVATION).into_iter().any(|(at, pred)| self.script_pred_on(at, pred, r) && !self.spares(at, r))
     }
 
     /// Its controller can't change the position of the monster at `r` now:
@@ -607,6 +674,7 @@ impl Duel {
         self.field_card(r).is_some_and(|m| m.kept_until.is_some_and(|t| self.turn <= t))
             || self.position_locks.iter().any(|&(p, turn)| p == r.player && self.turn == turn)
             || self.rule_holds(rule::NO_POSITION_CHANGE, r)
+            || self.pinned(r)
     }
 
     /// The card a monster equipped to the monster at `r` as a card, if it
@@ -651,7 +719,7 @@ impl Duel {
                 .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
                 .chain(pl.field_zone.iter().map(|_| CardRef::field_zone(p)));
             for r in refs {
-                let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
+                let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up() && !self.unresolved_card(f)) else { continue };
                 let Some(card) = self.card(f.card) else { continue };
                 if self.negated_by(r, &negators, 2) || self.battle_negated_at(r) {
                     continue;
@@ -734,6 +802,7 @@ impl Duel {
         self.turn_grant(r, true)
             || self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
             || self.own_rule(r, rule::DIRECT_ATTACK_IF)
+            || self.rule_on(rule::CAN_ATTACK_DIRECTLY, r)
     }
 
     /// The monster at `r` can't attack: an equip card says so (Paralyzing
@@ -748,7 +817,7 @@ impl Duel {
     /// for it (Gravity Bind, Insect Barrier, Messenger of Peace).
     pub(super) fn attack_banned(&self, r: CardRef) -> bool {
         // Blue-Eyes White Dragon after Paladin of White Dragon.
-        if self.turn_rule(rule::CANNOT_ATTACK, r) {
+        if self.turn_rule(rule::CANNOT_ATTACK, r) || self.pinned(r) {
             return true;
         }
         self.continuous().into_iter().any(|(p, at, c)| match c {
@@ -878,8 +947,9 @@ impl Duel {
         if self.tracked(r).is_some_and(|t| self.extra_attacks.contains(&(t, turn))) {
             return true;
         }
-        self.players[opponent(r.player)].monsters.iter().any(|m| m.is_some())
-            && self.rule_holds(rule::SECOND_ATTACK_IF_MONSTER, r)
+        self.rule_holds(rule::SECOND_ATTACK, r)
+            || self.players[opponent(r.player)].monsters.iter().any(|m| m.is_some())
+                && self.rule_holds(rule::SECOND_ATTACK_IF_MONSTER, r)
     }
 
     /// `p`'s monsters can't attack (`cannot_attack`).
@@ -892,6 +962,10 @@ impl Duel {
     pub fn locked(&self, r: CardRef) -> Option<bool> {
         let m = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up())?;
         let attack = m.position.is_attack();
+        // Insect Princess.
+        if self.rule_holds(rule::KEPT_IN_ATTACK, r) {
+            return Some(false);
+        }
         let races = self.races_of(r);
         self.continuous().into_iter().find_map(|(_, at, c)| match c {
             // Where it is (Spellbinding Circle).

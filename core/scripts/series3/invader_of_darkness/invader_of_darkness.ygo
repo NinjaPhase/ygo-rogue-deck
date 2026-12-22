@@ -1,0 +1,443 @@
+// Invader of Darkness (OCG, 2003-07-17): 50 cards with effects (the rest of
+// the set's are Normal Monsters or already scripted).
+
+// ---- Monsters
+
+card burning_algae {
+    effect { label: "When this card is sent to the Graveyard, increase your opponent's Life Points by 1000 points."; condition: [ when(sent_to_graveyard(this)) ]; resolve: [ gain_lp($opp, 1000) ]; }
+}
+
+card the_thing_in_the_crater {
+    effect {
+        label: "When this card is destroyed and sent from the field to the Graveyard, you can Special Summon 1 Pyro-Type Monster from your hand.";
+        condition: [ when(destroyed(this)), count(this_card, ($user | $opp).graveyard) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Pyro monster from your hand?";
+        resolve: [ special_summon(select(monster & race == PYRO & summonable, 1, $user.hand)) ];
+    }
+}
+
+card molten_zombie {
+    effect {
+        label: "When this card is Special Summoned from the Graveyard: Draw 1 card.";
+        // Face-up only: Special Summoned face-down, nothing triggers.
+        condition: [ when(summoned(this, SPECIAL)), count(face_up & came_from_graveyard, this) > 0 ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+card dark_magician_of_chaos {
+    effect {
+        label: "During the End Phase, if this card was Normal or Special Summoned this turn: You can target 1 Spell in your GY; add it to your hand. You can only use this effect of \"Dark Magician of Chaos\" once per turn. If this card destroys an opponent's monster by battle, after damage calculation: Banish that opponent's monster. If this face-up card would leave the field, banish it instead.";
+        limit: once_per_turn_by_name;
+        condition: [ during(($user | $opp).end_phase), count(normal_or_special_summoned_this_turn, this) > 0 ];
+        optional: true;
+        prompt: "Add 1 Spell from your GY to your hand?";
+        resolve: [ target(spell, 1, $user.graveyard, 1), add_to_hand($target.1) ];
+    }
+    effect {
+        label: same;
+        // The monster stays on the field till the end of the Damage Step.
+        condition: [ when(battled(this)), count(battle_destroyed & !controlled, $event.card) > 0 ];
+        resolve: [ banish(all(on_field, $event.card)) ];
+    }
+    effect { label: same; continuous: [ banished_when_it_leaves(this_card) ]; }
+}
+
+card gora_turtle_of_illusion {
+    effect { label: "Negate the effect of Spell and Trap Cards controlled by your opponent that target this face-up card on the field."; continuous: [ negate_opponents_targeting(this_card) ]; }
+}
+
+card manticore_of_darkness {
+    effect {
+        label: "During the End Phase of the turn this card was sent to the Graveyard: You can send to the Graveyard 1 Beast, Beast-Warrior, or Winged Beast-Type monster from your hand or your side of the field; Special Summon this card from your Graveyard.";
+        from: graveyard;
+        condition: [ during(($user | $opp).end_phase), count(sent_to_graveyard_this_turn & summonable, this) > 0 ];
+        optional: true;
+        prompt: "Send 1 Beast, Beast-Warrior or Winged Beast monster to the GY to Special Summon \"Manticore of Darkness\"?";
+        // With no free zone, one from the field: it makes room.
+        cost: [ send_to_graveyard(select(monster & !token & (race == BEAST | race == BEAST_WARRIOR | race == WINGED) & (free_zones($user) > 0 | on_field), 1, $user.hand | $user.monster_zone)) ];
+        resolve: [ special_summon(this) ];
+    }
+}
+
+card stealth_bird {
+    effect turn_face_down { label: "Once per turn: You can change this card to face-down Defense Position. When this card is Flip Summoned: Inflict 1000 damage to your opponent."; }
+    effect { label: same; condition: [ when(summoned(this, FLIP)) ]; resolve: [ damage($opp, 1000) ]; }
+}
+
+card sacred_crane {
+    effect { label: "If this card is Special Summoned: Draw 1 card."; condition: [ when(summoned(this, SPECIAL)) ]; resolve: [ draw($user, 1) ]; }
+}
+
+card enraged_battle_ox {
+    effect { label: "If a Beast, Beast-Warrior, or Winged Beast-Type monster you control attacks a Defense Position monster, inflict piercing battle damage to your opponent."; continuous: [ piercing(face_up & controlled & (race == BEAST | race == BEAST_WARRIOR | race == WINGED)) ]; }
+}
+
+card don_turtle {
+    effect {
+        label: "When this card is Normal Summoned or Flip Summoned, you can Special Summon any number of \"Don Turtle\"(s) from your hand.";
+        condition: [ when(summoned(this, NORMAL | FLIP)), count(name == don_turtle & summonable, $user.hand) > 0 ];
+        optional: true;
+        prompt: "Special Summon any number of \"Don Turtle\" from your hand?";
+        resolve: [ special_summon(select(name == don_turtle & summonable, free_zones($user), $user.hand, up_to = true)) ];
+    }
+}
+
+card balloon_lizard {
+    effect { label: "Put 1 counter on this card during each of your Standby Phases. When this card is destroyed, inflict damage to the controller of the card that destroyed it equal to the number of counters X 400 points."; condition: [ during($user.standby_phase) ]; resolve: [ add_counter(this) ]; }
+    effect {
+        label: same;
+        // Its counters as it was destroyed, and whose card destroyed it.
+        condition: [ when(destroyed(this)), counters_when_destroyed() > 0 ];
+        resolve: [
+            if(destroyed_by_card_of($user), [ damage($user, counters_when_destroyed() * 400) ]),
+            if(destroyed_by_card_of($opp), [ damage($opp, counters_when_destroyed() * 400) ])
+        ];
+    }
+}
+
+card dark_driceratops {
+    effect { label: "If this card attacks a Defense Position monster, inflict piercing battle damage."; continuous: [ piercing(this) ]; }
+}
+
+card hyper_hammerhead {
+    effect {
+        label: "At the end of the Damage Step, if an opponent's monster that battled this card is not destroyed: Return that opponent's monster to the hand.";
+        condition: [ when(damage_step_end_battled(this)), count(!controlled, $event.card) > 0 ];
+        resolve: [ return_to_hand(all(on_field, $event.card)) ];
+    }
+}
+
+card black_tyranno {
+    effect {
+        label: "If the only cards your opponent controls are Defense Position monsters, this card can attack directly.";
+        continuous: [ direct_attack_if(count(card, $opp.field) > 0 & count(defense_position, $opp.monster_zone) == count(card, $opp.field)) ];
+    }
+}
+
+card anti_aircraft_flower {
+    effect {
+        label: "By Tributing 1 Insect-Type monster on your side of the field, inflict 800 points of damage to your opponent's Life Points.";
+        cost: [ tribute(select(face_up & race == INSECT, 1, $user.monster_zone)) ];
+        resolve: [ damage($opp, 800) ];
+    }
+}
+
+card prickle_fairy {
+    effect { label: "Your opponent cannot attack Insect monsters. If this card battled a monster, at the end of the Damage Step: Change that monster to Defense Position."; continuous: [ opponent_cannot_attack(face_up & race == INSECT & controlled) ]; }
+    effect {
+        label: same;
+        condition: [ when(damage_step_end_battled(this)), count(attack_position, $event.card) > 0 ];
+        resolve: [ change_position(all(on_field & attack_position, $event.card), position = defense) ];
+    }
+}
+
+card pinch_hopper {
+    effect {
+        label: "When this card you control is sent to your GY: You can Special Summon 1 Insect monster from your hand.";
+        condition: [ when(sent_to_graveyard(this)), count(sent_from_owners_field, this) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Insect monster from your hand?";
+        resolve: [ special_summon(select(monster & race == INSECT & summonable, 1, $user.hand)) ];
+    }
+}
+
+card skull_mark_ladybug {
+    effect { label: "When this card is sent to the Graveyard, increase your Life Points by 1000 points."; condition: [ when(sent_to_graveyard(this)) ]; resolve: [ gain_lp($user, 1000) ]; }
+}
+
+card insect_princess {
+    effect { label: "All Insect monsters your opponent controls are changed to Attack Position. If this card destroys an Insect monster by battle: This card gains 500 ATK."; continuous: [ kept_in_attack_position(face_up & race == INSECT & !controlled) ]; }
+    effect {
+        label: same;
+        condition: [ when(destroys_by_battle(this)), count(race == INSECT, $event.card) > 0 ];
+        resolve: [ boost(all(face_up, this), 500, 0, until = face_up) ];
+    }
+}
+
+card amphibious_bugroth_mk_3 {
+    lists: { umi: mention };
+    effect { label: "While \"Umi\" is face-up on the field, this card can attack your opponent's Life Points directly."; continuous: [ direct_attack_if(on_field(name == umi)) ]; }
+}
+
+card torpedo_fish {
+    lists: { umi: mention };
+    effect { label: "While \"Umi\" is face-up on the field, this card is unaffected by any Spell Cards."; continuous: [ unaffected_by_spells(on_field(name == umi)) ]; }
+}
+
+card levia_dragon_daedalus {
+    lists: { umi: mention };
+    effect {
+        label: "You can send 1 face-up \"Umi\" you control to the GY; destroy all other cards on the field.";
+        // Something besides this card and the "Umi" it sends.
+        condition: [ count(card, ($user | $opp).field) > 2 ];
+        cost: [ send_to_graveyard(select(face_up & name == umi, 1, $user.field)) ];
+        resolve: [ destroy(all(!this_card, ($user | $opp).field)) ];
+    }
+}
+
+card orca_mega_fortress_of_darkness {
+    lists: { torpedo_fish: mention, cannonball_spear_shellfish: mention };
+    // Two effects: with both usable, its player picks which by their prompts.
+    effect {
+        label: "By Tributing 1 \"Torpedo Fish\" on your side of the field, destroy 1 monster on the field. By Tributing 1 \"Cannonball Spear Shellfish\" on your side of the field, destroy 1 Spell or Trap Card on the field.";
+        prompt: "Tribute \"Torpedo Fish\": destroy 1 monster";
+        cost: [ tribute(select(face_up & name == torpedo_fish, 1, $user.monster_zone)) ];
+        resolve: [ target(monster, 1, ($user | $opp).monster_zone, 1), destroy($target.1) ];
+    }
+    effect {
+        label: same;
+        prompt: "Tribute \"Cannonball Spear Shellfish\": destroy 1 Spell/Trap";
+        cost: [ tribute(select(face_up & name == cannonball_spear_shellfish, 1, $user.monster_zone)) ];
+        resolve: [ target(spell | trap, 1, ($user | $opp).field, 1), destroy($target.1) ];
+    }
+}
+
+card cannonball_spear_shellfish {
+    lists: { umi: mention };
+    effect { label: "While \"Umi\" is face-up on the field, this card is unaffected by any Spell Cards."; continuous: [ unaffected_by_spells(on_field(name == umi)) ]; }
+}
+
+card mataza_the_zapper {
+    effect { label: "This card can make a second attack during each Battle Phase. Control of this face-up card on the field cannot switch."; continuous: [ attacks(this, 2), control_cannot_switch(this_card) ]; }
+}
+
+card guardian_angel_joan {
+    effect {
+        label: "When this card destroys a monster by battle and sends it to the Graveyard: Gain Life Points equal to the original ATK of that destroyed monster in the Graveyard.";
+        condition: [ when(destroys_by_battle(this)) ];
+        resolve: [ gain_lp($user, sum(original_atk, $event.card)) ];
+    }
+}
+
+card manju_of_the_ten_thousand_hands {
+    effect {
+        label: "When this card is Normal or Flip Summoned: You can add 1 Ritual Monster or 1 Ritual Spell from your Deck to your hand.";
+        condition: [ when(summoned(this, NORMAL | FLIP)) ];
+        optional: true;
+        prompt: "Add 1 Ritual Monster or 1 Ritual Spell from your Deck to your hand?";
+        resolve: [ add_to_hand(select(ritual, 1, $user.deck, select = true)) ];
+    }
+}
+
+card getsu_fuhma {
+    effect {
+        label: "If this card battles a Fiend or Zombie-Type monster, destroy that monster at the end of the Damage Step.";
+        condition: [ when(damage_step_end_battled(this)), count(face_up & (race == FIEND | race == ZOMBIE), $event.card) > 0 ];
+        resolve: [ destroy(all(on_field, $event.card)) ];
+    }
+}
+
+card ryu_kokki {
+    effect {
+        label: "At the end of the Damage Step, if this card battled a Warrior or Spellcaster-Type monster: Destroy that monster.";
+        condition: [ when(damage_step_end_battled(this)), count(face_up & (race == WARRIOR | race == SPELLCASTER), $event.card) > 0 ];
+        resolve: [ destroy(all(on_field, $event.card)) ];
+    }
+}
+
+card invader_of_darkness {
+    effect { label: "Your opponent cannot activate Quick-Play Spell Cards."; continuous: [ opponent_cannot_activate(quick_play) ]; }
+}
+
+// ---- Spells
+
+card gryphons_feather_duster {
+    effect {
+        label: "Destroy all Spell and Trap Cards on your side of the field. Increase your Life Points by the number of destroyed cards x 500 points.";
+        resolve: [ destroy(all((spell | trap) & !this_card, $user.field), 1), count($out.1) > 0, gain_lp($user, count($out.1) * 500) ];
+    }
+}
+
+card stray_lambs {
+    lists: { lamb_token: special_summon };
+    effect {
+        label: "Special Summon 2 \"Lamb Tokens\" (Beast/EARTH/Level 1/ATK 0/DEF 0) in Defense Position. You cannot Summon other monsters the turn you activate this card (but you can Set).";
+        condition: [ !has_summoned($user), free_zones($user) >= 2 ];
+        cost: [ no_summons($user) ];
+        resolve: [ summon_tokens(lamb_token, 2, position = defense) ];
+    }
+}
+
+card smashing_ground {
+    effect {
+        label: "Destroy the 1 face-up monster your opponent controls that has the highest DEF (your choice, if tied).";
+        resolve: [
+            select(face_up & def == max(def, face_up, $opp.monster_zone), 1, $opp.monster_zone, 1),
+            destroy($out.1)
+        ];
+    }
+}
+
+card dimension_fusion {
+    effect {
+        label: "Pay 2000 Life Points. Both players Special Summon as many of their removed from play monsters as possible.";
+        condition: [
+            count(face_up & summonable, $user.banished) > 0 & free_zones($user) > 0
+                | count(face_up & summonable, $opp.banished) > 0 & free_zones($opp) > 0
+        ];
+        needs_zone: false;
+        cost: [ pay_lp($user, 2000) ];
+        // Each player picks theirs when there are more than zones; all of
+        // them are Summoned at the same time (rule `dimension-fusion`).
+        resolve: [
+            keep(select(face_up & summonable, free_zones($user), $user.banished), 1),
+            keep(select(face_up & summonable, free_zones($opp), $opp.banished, by = $opp), 2),
+            special_summon($out.1 | $out.2, to = owner)
+        ];
+    }
+}
+
+card dedication_through_light_and_darkness {
+    lists: { dark_magician: mention, dark_magician_of_chaos: special_summon };
+    effect {
+        label: "Tribute 1 \"Dark Magician\"; Special Summon 1 \"Dark Magician of Chaos\" from your hand, Deck, or Graveyard.";
+        speed: quick;
+        cost: [ tribute(select(face_up & name == dark_magician, 1, $user.monster_zone)) ];
+        resolve: [ special_summon(select(name == dark_magician_of_chaos & summonable, 1, $user.hand | $user.deck | $user.graveyard, select = true)) ];
+    }
+}
+
+card salvage {
+    effect {
+        label: "Target 2 WATER monsters with 1500 or less ATK in your Graveyard; add those targets to your hand.";
+        resolve: [ target(monster & attribute == WATER & atk <= 1500, 2, $user.graveyard, 1), add_to_hand($target.1) ];
+    }
+}
+
+card ultra_evolution_pill {
+    effect {
+        label: "Tribute 1 Reptile monster; Special Summon 1 Dinosaur monster from your hand.";
+        cost: [ tribute(select(face_up & race == REPTILE, 1, $user.monster_zone)) ];
+        resolve: [ special_summon(select(monster & race == DINOSAUR & summonable, 1, $user.hand)) ];
+    }
+}
+
+card multiplication_of_ants {
+    lists: { army_ant_token: special_summon };
+    effect {
+        label: "Tribute 1 Insect-Type Monster on your side of the field. Special Summon 2 \"Army Ant Tokens\" (Insect-Type/EARTH/Level 4/ATK 500/DEF 1200) on your side of the field. The tokens cannot be used as a Tribute for a Tribute Summon.";
+        // Two zones once the Insect is gone.
+        condition: [ free_zones($user) > 0 ];
+        cost: [ tribute(select(face_up & race == INSECT, 1, $user.monster_zone)) ];
+        resolve: [ summon_tokens(army_ant_token, 2, position = choose, tribute_summon = false) ];
+    }
+}
+
+card earth_chant {
+    effect {
+        label: "This card can be used to Ritual Summon any EARTH Ritual Monster. You must also Tribute monsters from your hand or field whose total Levels exactly equal the Level of the Ritual Monster you Ritual Summon.";
+        needs_zone: false;
+        condition: [ count(ritual_ready & attribute == EARTH, $user.hand) > 0 ];
+        resolve: [ ritual_summon(attribute == EARTH, exact = true) ];
+    }
+}
+
+card jade_insect_whistle {
+    effect {
+        label: "Your opponent selects 1 Insect-Type Monster from their Deck. After shuffling the Deck, place the card on top of the Deck.";
+        resolve: [
+            select(monster & race == INSECT, 1, $opp.deck, 1, by = $opp, select = true),
+            reveal($out.1),
+            to_deck_top($out.1)
+        ];
+    }
+}
+
+// ---- Traps
+
+card destruction_ring {
+    effect {
+        label: "Destroy 1 face-up monster on your side of the field to inflict 1000 points of damage to both players' Life Points.";
+        resolve: [
+            target(face_up, 1, $user.monster_zone, 1),
+            destroy(all(face_up, $target.1), 1),
+            count(card, $out.1) > 0,
+            damage($user | $opp, 1000)
+        ];
+    }
+}
+
+card fiends_hand_mirror {
+    effect {
+        label: "Switch the opponent's Spell Card effect that targets 1 Spell or Trap Card to another correct target.";
+        condition: [
+            when(card_activated($opp)), count(spell, $event.card) > 0,
+            count(targets_of($event.card)) == 1, count(on_field & (spell | trap), targets_of($event.card)) == 1,
+            count(other_targets($event.card)) > 0
+        ];
+        resolve: [
+            target(card, 1, other_targets($event.card), 1),
+            retarget($event.card, $target.1)
+        ];
+    }
+}
+
+card compulsory_evacuation_device {
+    effect {
+        label: "Target 1 monster on the field; return that target to the hand.";
+        resolve: [ target(monster, 1, ($user | $opp).monster_zone, 1), return_to_hand($target.1) ];
+    }
+}
+
+card a_hero_emerges {
+    effect {
+        label: "When an opponent's monster declares an attack: Your opponent chooses 1 random card from your hand, then if it is a monster that can be Special Summoned, Special Summon it. Otherwise, send it to the Graveyard.";
+        condition: [ when(attack_declared($opp)), count(monster & summonable, $user.hand) > 0, free_zones($user) > 0, can_special_summon($user) ];
+        // Nothing happens if no monster can be Special Summoned by then
+        // (rule `a-hero-emerges`).
+        resolve: [
+            free_zones($user) > 0, can_special_summon($user),
+            keep(random(card, 1, $user.hand), 1),
+            reveal($out.1),
+            if(count(monster & summonable, $out.1) > 0, [ special_summon($out.1) ], [ send_to_graveyard($out.1) ])
+        ];
+    }
+}
+
+card self_destruct_button {
+    effect {
+        label: "You can only activate this card while your Life Points are lower than your opponent's Life Points and the difference is 7000 points or more. Both players' Life Points become 0.";
+        condition: [ lp($user) <= lp($opp) - 7000 ];
+        resolve: [ lp_become_zero() ];
+    }
+}
+
+card curse_of_darkness {
+    effect { label: "Each time a Spell Card is activated, immediately after it resolves, the player that activated it takes 1000 damage."; continuous: [ spell_activation_damage(1000) ]; }
+}
+
+card begone_knave {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "If a monster inflicts battle damage to a player: Return that monster to the hand.";
+        condition: [ when(any_battle_damage($user | $opp)) ];
+        resolve: [ return_to_hand(all(on_field & !battle_destroyed, $event.card)) ];
+    }
+}
+
+card dna_transplant {
+    effect {
+        label: "Activate by declaring 1 monster Attribute. All face-up monsters become that Attribute.";
+        cost: [ declare(attribute) ];
+        continuous: [ all_attributes_become(declared()) ];
+    }
+}
+
+card robbin_zombie {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "If your monster inflicts battle damage to your opponent: Send the top card of their Deck to the GY.";
+        condition: [ when(battle_damage($user.monster_zone, $opp)) ];
+        resolve: [ send_to_graveyard(top_of_deck($opp, 1)) ];
+    }
+}
+
+card trap_jammer {
+    effect {
+        label: "When your opponent activates a Trap Card during the Battle Phase: Negate the activation, and if you do, destroy it.";
+        condition: [ when(card_activated($opp)), battle_phase(), count(trap, $event.card) > 0 ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}

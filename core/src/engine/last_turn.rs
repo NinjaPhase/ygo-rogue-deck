@@ -62,7 +62,8 @@ impl Duel {
             if !c.is_monster() || c.is_extra_deck() || c.subtypes.contains(&Subtype::Ritual) || self.special_only(id) {
                 continue;
             }
-            if self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some() || self.summon_banned(tp, id) {
+            use crate::script::op::summon_rule::{NO_SPECIAL_SUMMON, OWN_PROCEDURE_ONLY};
+            if self.summon_rule(id, NO_SPECIAL_SUMMON).is_some() || self.summon_rule(id, OWN_PROCEDURE_ONLY).is_some() || self.summon_banned(tp, id) {
                 continue;
             }
             out.push(CardRef::new(tp, Location::Deck, i));

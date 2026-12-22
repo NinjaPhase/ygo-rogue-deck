@@ -8,7 +8,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2003-04-24** | Controller of Chaos (O306) | 2002-12-12, Duelist Legacy Volume.3 (ODL3) | 2 | Invader of Darkness, 2003-07-17 (7/57 playable) |
+| **OCG** | **2003-11-20** | The Sanctuary in the Sky (O308) | 2002-12-12, Duelist Legacy Volume.3 (ODL3) | 2 | - |
 | **TCG** | **2003-12-01** | Dark Crisis (DCR) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | - |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
@@ -19,7 +19,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ## OCG
 
-### Missing up to 2003-04-24
+### Missing up to 2003-11-20
 
 Each card is listed once, under the first set it was printed in.
 
@@ -30,18 +30,13 @@ Each card is listed once, under the first set it was printed in.
 
 Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
 
-No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 2003-01-16; Yu-Gi-Oh! Duel Monsters International: Worldwide Edition promotional cards, 2003-04-17.
+No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 2003-01-16; Yu-Gi-Oh! Duel Monsters International: Worldwide Edition promotional cards, 2003-04-17; Yu-Gi-Oh! Japanese World Championship Qualifier 2003 participation card, 2003-07-13.
 
-### Next after 2003-04-24
+### Next after 2003-11-20
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2003-05-22 | Structure Deck: Yugi Volume 2 | 55/56 | 1 |
-| 2003-07-17 | Invader of Darkness | 7/57 | 50 |
-| 2003-08-07 | Structure Deck: Joey Volume 2 | 54/55 | 1 |
-| 2003-09-19 | The Valuable Book 6 promotional cards | 0/3 | 3 |
-| 2003-11-20 | The Sanctuary in the Sky | 6/57 | 51 |
-| 2003-12-11 | Structure Deck: Kaiba Volume 2 | 53/57 | 1 |
+| 2003-12-11 | Structure Deck: Kaiba Volume 2 | 56/57 | 1 |
 | 2003-12-20 | Premium Pack 6 | 0/6 | 6 |
 
 ## TCG

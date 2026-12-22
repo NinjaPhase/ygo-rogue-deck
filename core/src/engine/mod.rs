@@ -957,7 +957,7 @@ impl Duel {
         for q in [0, 1] {
             for z in 0..SPELL_TRAP_ZONES {
                 let r = CardRef::spell_trap(q, z);
-                let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
+                let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up() && !self.unresolved_card(f)) else { continue };
                 let card = f.card;
                 let answers = self
                     .card(card)

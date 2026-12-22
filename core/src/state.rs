@@ -133,6 +133,10 @@ pub struct FieldCard {
     /// Surgery).
     #[serde(default)]
     pub declared: Option<u16>,
+    /// When it declared that, among the duel's declarations: the latest
+    /// Type or Attribute given is the one that counts.
+    #[serde(default)]
+    pub declared_at: u32,
     /// The LP its `lp_amount` cost paid (Bark of Dark Ruler).
     #[serde(default)]
     pub paid_lp: i32,
@@ -299,6 +303,35 @@ pub struct FieldCard {
     /// for a direct attack (Asura Priest attacks each monster once).
     #[serde(default)]
     pub attacked_targets: Vec<Option<u32>>,
+    /// The monsters that battled it while it was in Attack Position (The
+    /// Unhappy Girl): held while it stays so.
+    #[serde(default)]
+    pub pinned: Vec<Tracked>,
+    /// The last turn that ended with it face-up and no card in the hand of
+    /// its controller, not the turn player: that turn, and who (The Agent
+    /// of Wisdom - Mercury).
+    #[serde(default)]
+    pub empty_hand_end: Option<(u32, PlayerId)>,
+    /// Special Summoned from a GY (Molten Zombie).
+    #[serde(default)]
+    pub revived: bool,
+    /// Its DEF for the rest of that turn (Micro Ray).
+    #[serde(default)]
+    pub turn_def: Option<(i32, u32)>,
+    /// Its ATK and DEF switched by those cards (Weapon Change).
+    #[serde(default)]
+    pub switched: Vec<Switched>,
+}
+
+/// A monster's ATK and DEF changed places by the effect of `by`, while that
+/// is face-up, until the end of turn `until` (Weapon Change).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Switched {
+    pub by: Tracked,
+    pub until: u32,
+    /// What the switch adds to its ATK and to its DEF.
+    pub atk: i32,
+    pub def: i32,
 }
 
 /// The monster `target` is destroyed in the `left`-th Standby Phase of `by`
@@ -397,6 +430,7 @@ impl FieldCard {
             kept_until: None,
             battle_kills: Vec::new(),
             declared: None,
+            declared_at: 0,
             paid_lp: 0,
             trap_monster: None,
             halved_by: Vec::new(),
@@ -433,6 +467,11 @@ impl FieldCard {
             tie: Tie::default(),
             attacks_this_turn: 0,
             attacked_targets: Vec::new(),
+            pinned: Vec::new(),
+            empty_hand_end: None,
+            revived: false,
+            turn_def: None,
+            switched: Vec::new(),
             union: 0,
             union_used: None,
             own_standbys: 0,
@@ -461,6 +500,10 @@ impl FieldCard {
         self.dealt_damage = None;
         self.base_stats = None;
         self.shields = 0;
+        self.pinned.clear();
+        self.empty_hand_end = None;
+        self.turn_def = None;
+        self.switched.clear();
     }
 }
 

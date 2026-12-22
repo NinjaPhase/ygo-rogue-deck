@@ -328,6 +328,8 @@ pub struct Link {
     /// The cards face-up on the field as this Spell Card was activated: only
     /// they count it (Tower of Babel).
     pub(super) face_up: Vec<Tracked>,
+    /// The Curses of Darkness face-up as this Spell Card was activated.
+    pub curses: Vec<Tracked>,
 }
 
 /// In `used_this_turn`, the number of the Trap Card a `trap_same_turn()`
@@ -382,6 +384,7 @@ pub struct Left {
     pub at: CardRef,
     pub card: CardId,
     pub atk: i32,
+    pub def: i32,
     pub face_up: bool,
     pub marked: bool,
 }
@@ -429,6 +432,7 @@ impl Link {
             declared: None,
             spell_watchers: Vec::new(),
             face_up: Vec::new(),
+            curses: Vec::new(),
         }
     }
 }
@@ -559,7 +563,7 @@ pub(super) enum Todo {
     /// `by[k]`: the monster that destroyed `destroyed[k]` by battle.
     /// `attacker`: the attacking monster, if damage calculation was
     /// performed (Spear Dragon's `damage_step_end`).
-    DamageEnd { destroyed: [Option<(CardRef, CardId)>; 2], by: [Option<(CardRef, CardId)>; 2], attacker: Option<(CardRef, Tracked)> },
+    DamageEnd { destroyed: [Option<(CardRef, CardId)>; 2], by: [Option<(CardRef, CardId)>; 2], attacker: Option<(CardRef, Tracked)>, defender: Option<(CardRef, Tracked)> },
     /// A monster is being summoned: each player may negate it (Solemn
     /// Judgment), then it succeeds (`SummonDone`).
     WouldSummon { r: CardRef, card: CardId, kind: SummonKind },

@@ -364,6 +364,8 @@ impl Duel {
         }
         self.leaving_field.clear();
         self.leaving_monsters.clear();
+        self.lasting.banish_leaving.clear();
+        self.lasting.taken_proper.clear();
         self.left_atk.clear();
         self.check_win(ev);
     }
@@ -374,6 +376,7 @@ impl Duel {
         self.sync_locks();
         self.check_monster_rules(ev);
         self.check_field_limit();
+        self.check_lasting(ev);
         // Banished instead of sent to the GY (Banisher of the Light).
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });
@@ -486,6 +489,12 @@ impl Duel {
                     self.flush_spawned();
                     continue;
                 }
+                // A card that came during this End Phase (Manticore of
+                // Darkness): its effect for it.
+                if self.chain.is_empty() && self.late_end_effects() {
+                    self.flush_spawned();
+                    continue;
+                }
                 return;
             };
             match t {
@@ -562,7 +571,7 @@ impl Duel {
                     self.resolve_unchained(l.player, source, l.card, l.effect, Trigger::Later, &[], false, ev);
                 }
                 Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),
-                Todo::DamageEnd { destroyed, by, attacker } => {
+                Todo::DamageEnd { destroyed, by, attacker, defender } => {
                     self.lasting.batch += 1;
                     // Time Machine answers only one monster destroyed.
                     let alone = destroyed.iter().flatten().count() == 1;
@@ -702,6 +711,25 @@ impl Duel {
                         && let Some(card) = self.card_at(d)
                     {
                         self.spawn_trigger(d, card, Trigger::DamageStepEndFlipped, Some(a));
+                    }
+                    // Each monster that battled, wherever it is now, with
+                    // the other, still on the field (Hyper Hammerhead).
+                    if let (Some(a), Some(d)) = (attacker, defender) {
+                        for ((from, me), (_, other)) in [(a, d), (d, a)] {
+                            let Some(other) = self.find(other).filter(|r| r.loc == Location::Monster) else { continue };
+                            let gone = || {
+                                (0..2).find_map(|p| {
+                                    let pl = &self.players[p];
+                                    let gy = pl.graveyard.find_uid(me.uid).map(|i| CardRef::grave(p, i));
+                                    gy.or_else(|| pl.banished.find_uid(me.uid).map(|i| CardRef::new(p, Location::Banished, i)))
+                                })
+                            };
+                            let Some(at) = self.find(me).filter(|r| r.loc == Location::Monster).or_else(gone) else { continue };
+                            let player = if at.loc == Location::Monster { at.player } else { from.player };
+                            if let Some(id) = self.card_at(at) {
+                                self.spawn_trigger_for(player, at, id, Trigger::DamageStepEndBattled, Some(other));
+                            }
+                        }
                     }
                 }
             }

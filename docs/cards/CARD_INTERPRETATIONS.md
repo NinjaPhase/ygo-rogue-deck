@@ -290,6 +290,12 @@ PSCT punctuation says where each part of the text goes.
 - `effects-on-the-field` - `from: field;` is a face-up Spell/Trap's own
   effect used where it is, in your Main Phase (Type Zero Magic Crusher),
   not its activation. (for review, was D149)
+- `continuous-from-resolution` - A Spell or Trap that stays on the field
+  does nothing before its activation resolves: its lasting effects don't
+  apply and its triggers don't start while that activation is on the chain.
+  Mystical Space Typhoon chained to Imperial Order resolves and destroys it;
+  Imperial Order chained to a Spell negates that Spell. The engine sees to
+  it (`unresolved`), scripts need nothing. (user)
 - `continuous-trap-activation` - A Continuous Spell/Trap whose face-up
   part is only lasting effects is one effect with only `continuous:` (it
   is activated and stays: Royal Decree, Call of Darkness, Anti-Spell
@@ -340,8 +346,9 @@ PSCT punctuation says where each part of the text goes.
   action just took from the field still answers through `$out` for its
   name, tests, ATK as it was there (0 if it was Set), and printed
   `original_atk`/`original_def`: Nobleman of Crossout's `count(flip,
-  $out.1) > 0`, Ring of Destruction's `sum(original_atk, $out.1)`. Other
-  stats of a card that left (DEF, Level) read 0: add what a card needs to
+  $out.1) > 0`, Ring of Destruction's `sum(original_atk, $out.1)`. Its
+  Level and DEF there answer too (Metamorphosis, Mystik Wok). Any other
+  stat of a card that left reads 0: add what a card needs to
   `Op::Sum`/`vm_prop` in `engine/script.rs`. (for review, was D100, D140)
 - `slots-follow-their-cards` - A step that takes cards out of a hand,
   Deck, GY or banished pile moves the slots pointing further along it, so
@@ -1670,6 +1677,143 @@ Alphabetical.
   field, it stays. (for review)
 - `victory-dragon` - A Duel here is the whole Match, so its direct attack that
   wins the Duel is a win like any other. (for review)
+- `dimension-fusion` - It can be activated while either player has a face-up
+  banished monster that can be Special Summoned and a zone for it. Each
+  player chooses theirs when they have more than zones; every monster is
+  Summoned at the same time, to its owner's field. A banished Fusion or
+  Special-Summon-only monster counts only if it was properly summoned before
+  it was banished. (OCG rulings, for review)
+- `a-hero-emerges` - It needs a monster in the hand that can be Special
+  Summoned. The opponent's pick is random. A card that isn't such a monster
+  goes to the GY. If its player can't Special Summon at all by then, no card
+  is picked. (OCG rulings, for review)
+- `curse-of-darkness` - The player of a Spell Card takes 1000 damage right
+  after it resolves (or its effect was negated), with no chain, from each
+  Curse that was face-up both as the card was activated and then. None if the
+  activation was negated. ygopro and EDOPro do the same; an old TCG ruling
+  had the damage come right after the activation. (card text, for review)
+- `begone-knave` - Any monster that inflicts battle damage to either player
+  returns to its owner's hand, its controller's own too; mandatory. Not one
+  destroyed by that battle. EDOPro returns a destroyed one; the Amazoness
+  Swords Woman ruling says no. (card text, for review)
+- `dna-transplant` - The Attribute is declared as it is activated, and every
+  face-up monster on both sides is that Attribute once it has resolved. Of
+  the DNA Transplants and the Scrolls of Bewitchment on a monster, the one
+  that came last counts; DNA Surgery goes by the same rule. (EDOPro, OCG
+  ruling on Genex Ally Changer, for review)
+- `earth-chant` - Its Tributes' Levels make exactly the Ritual Monster's
+  Level. The monster is picked as it resolves, among the EARTH Ritual
+  Monsters that have such Tributes. (card text, for review)
+- `damage-step-end-battled` - Hyper Hammerhead, Prickle Fairy, Getsu Fuhma,
+  Ryu Kokki, Legendary Jujitsu Master and Two Thousand Needles: at the end of
+  the Damage Step, if damage was calculated and the other monster is still on
+  the field, even if this card was destroyed. Legendary Jujitsu Master and
+  Two Thousand Needles only when attacked in Defense Position; the Needles
+  compare the ATK and DEF as damage was calculated. EDOPro compares the
+  Needles' figures at the end of the Damage Step. (OCG rulings, for review)
+- `dark-magician-of-chaos` - Its first effect is used in the End Phase of the
+  turn it was Normal or Special Summoned (not Flip Summoned), once per turn
+  by name. A monster it destroys by battle never reaches the GY. It is
+  banished instead of going anywhere else from the field face-up, its effects
+  negated or not; not when its Summon was negated. (OCG rulings, for review)
+- `gora-turtle-of-illusion` - A Spell or Trap of the opponent's that targets
+  it resolves with no effect and isn't destroyed. An Equip Spell of theirs is
+  equipped to it and stays, its effects negated while Gora's aren't: Snatch
+  Steal takes no control until then. EDOPro destroys the card instead; the
+  rulings say it stays. (OCG rulings, for review)
+- `manticore-of-darkness` - Used from the GY in the End Phase of the turn it
+  was sent there from anywhere, during that End Phase too (discarded for the
+  hand size limit). The monster sent may be the hand's or the field's, not a
+  Token. With no free Monster Zone it must be one from the field. (OCG
+  rulings, for review)
+- `balloon-lizard` - Its effect uses the counters it had as it was destroyed.
+  The damage goes to the controller of the card whose effect destroyed it, or
+  of the monster it battled; none if it had no counters. Atomic Firefly reads
+  who destroyed it the same way, and does nothing if the attack flipped it
+  face-up. (EDOPro burns for a flipped Firefly too; the ruling says it must
+  be face-up before the attack.) (OCG rulings, for review)
+- `prickle-fairy` - "Cannot attack Insect monsters" and "cannot be attacked"
+  while another Zombie, Fiend, Pyro or Plant is there (Soul-Absorbing Bone
+  Tower, Goblin King, Solar Flare Dragon, Arcane Archer of the Forest) leave
+  the monster on the field: with only such monsters there, the opponent can't
+  attack directly either. (OCG rulings, for review)
+- `orca` - A monster with two effects its player starts by hand: when both
+  can be used they say which first, then choose its targets. Neither is once
+  per turn. (card text, for review)
+- `mataza-the-zapper` - An effect that only takes control can't target it;
+  one that does more can (Enemy Controller's first effect). A control change
+  in progress does nothing. It isn't destroyed when it would have to go back.
+  (card text, for review)
+- `invader-of-darkness` - The opponent can't activate Quick-Play Spells from
+  the hand or Set. One activated before Invader came still resolves. (card
+  text, for review)
+- `agent-saturn` - It can be activated only while its player's LP are higher
+  and they control The Sanctuary in the Sky, in Main Phase 1 (its oath is
+  that turn's Battle Phase). Both are checked again as it resolves; the
+  damage is the difference then. (OCG rulings, for review)
+- `agent-mercury` - The empty hand is looked at as the opponent's turn ends,
+  while Mercury is face-up on that side; the draw is in the Standby Phase
+  right after. EDOPro looks as the End Phase starts; the ruling says at its
+  end. (card text, for review)
+- `the-unhappy-girl` - A monster that battled her while she was in face-up
+  Attack Position can't attack or be turned by its player while she stays
+  there; card effects still turn it. If she is turned or leaves, it is free
+  for good. (OCG rulings, for review)
+- `bone-tower` - Its mill is for a Zombie other than itself Special Summoned
+  to either side, once for those summoned together, not one summoned with it.
+  (card text, for review)
+- `the-kick-man` - The Equip Spell is targeted in its player's GY among those
+  that could be equipped to The Kick Man; no cost of the Equip Spell is paid.
+  (OCG rulings, for review)
+- `the-sanctuary-in-the-sky` - The controller of a Fairy monster takes no
+  battle damage from its battles, on either side of the field; the monster
+  can still be destroyed. (OCG rulings, for review)
+- `double-battle-damage` - Stone Statue of the Aztecs and Piranha Army double
+  what the other player takes, after any halving. (card text, for review)
+- `own-procedure-only` - "Cannot be Special Summoned by other ways" (Archlord
+  Zerato, Mazera DeVille): never revived, even once properly summoned. (OCG
+  rulings, for review)
+- `disc-fighter` - The target must be in Defense Position with 2000 or more
+  DEF once it is flipped face-up; it is destroyed before damage calculation,
+  which then doesn't happen. The DEF is checked again as it resolves (Micro
+  Ray), which EDOPro doesn't do. (OCG rulings, for review)
+- `mystik-wok` - The Tribute is chosen, then which of the two effects, both
+  as it is activated. An effect that would give 0 LP isn't offered. The ATK
+  or DEF is the one the monster had on the field. (card text, for review)
+- `enemy-controller` - Its player says first whether they Tribute a monster;
+  without one it changes the target's position. The target must be face-up as
+  it resolves. (OCG rulings, for review)
+- `burst-stream` - No Blue-Eyes White Dragon of its player's can attack that
+  turn, those Summoned later too, and it can't be activated once one of
+  theirs has declared an attack that turn, wherever that one is now. An oath:
+  a negated activation lifts it, a negated effect doesn't. (OCG rulings, for
+  review)
+- `amplifier` - While it is on Jinzo, Jinzo's controller can activate Traps
+  and theirs aren't negated by that Jinzo; another Jinzo without one still
+  stops them. Nothing negates Amplifier. Leaving the field, it destroys its
+  Jinzo. (OCG rulings, for review)
+- `weapon-change` - The monster's current ATK and DEF change places until the
+  end of the opponent's next turn, while Weapon Change is face-up; what
+  changes them afterwards is added on top (Axe of Despair, Limiter Removal's
+  doubling). EDOPro keeps the switch when Weapon Change leaves; the OCG
+  ruling ends it. (OCG rulings, for review)
+- `light-of-judgment` - It doesn't target. Its player chooses which effect as
+  it resolves, among those that can be done; The Sanctuary in the Sky is
+  needed only as it is activated. (rulings, for review)
+- `beckoning-light` - It can be activated only with at least as many LIGHT
+  monsters in the GY as cards in the hand, counted again as it resolves. The
+  discard is part of the effect, and only the cards that reached the GY
+  count: none banished instead. What was discarded can be taken back. EDOPro
+  discards even if the count fell short; the ruling on Disappear says nothing
+  happens. (card text, rulings, for review)
+- `backfire` - The monster must have been destroyed face-up on its player's
+  side (flipped by the attack counts) and be FIRE in the GY: one that was
+  FIRE only by an Equip Card isn't. Once for monsters destroyed together. A
+  monster of the opponent's that its player controlled counts too; EDOPro
+  leaves it out, the ruling doesn't. (OCG rulings, for review)
+- `sixth-sense` - The two numbers are declared as it resolves, then the
+  opponent rolls. It needs 6 cards in the Deck, so that any roll can be
+  carried out. (card text, for review)
 
 ## 12. Language design
 

@@ -99,5 +99,11 @@
   {"code": "OLE5", "name": "Limited Edition 5", "released": "2003-04-08", "kind": "promo"},
   {"code": "GWEGG", "name": "Yu-Gi-Oh! Duel Monsters International: Worldwide Edition Game Guide promotional card", "released": "2003-04-17", "kind": "promo"},
   {"code": "O306", "name": "Controller of Chaos", "released": "2003-04-24"},
-  {"code": "ODL5", "name": "Duelist Legacy Volume.5", "released": "2003-04-24"}
+  {"code": "ODL5", "name": "Duelist Legacy Volume.5", "released": "2003-04-24"},
+  {"code": "PC2", "name": "World Ranking Promos: Series 2", "released": "2003-05-01", "kind": "promo"},
+  {"code": "SY2", "name": "Structure Deck: Yugi Volume 2", "released": "2003-05-22", "kind": "deck"},
+  {"code": "O307", "name": "Invader of Darkness", "released": "2003-07-17"},
+  {"code": "SJ2", "name": "Structure Deck: Joey Volume 2", "released": "2003-08-07", "kind": "deck"},
+  {"code": "VB6", "name": "The Valuable Book 6 promotional cards", "released": "2003-09-19", "kind": "promo"},
+  {"code": "O308", "name": "The Sanctuary in the Sky", "released": "2003-11-20"}
 ]

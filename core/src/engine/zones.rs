@@ -70,11 +70,18 @@ impl Duel {
                 let atk = if face_up { self.atk(r) } else { self.base_atk(r) };
                 let level = self.level_of(r);
                 let ended = self.ended_with(r);
+                let def = if face_up { self.def(r) } else { self.base_def(r) };
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
                 if face_up {
                     self.left_field_effect(r, m.card, m.tracked());
+                    if !self.lasting.unsummoned.contains(&m.tracked()) {
+                        self.note_banished_leaving(m.card, m.uid);
+                    }
                 }
-                self.left_atk.push(Left { host: m.equipped_to, level, standbys: m.own_standbys, at: r, card: m.card, atk, face_up, marked: m.marked });
+                if m.proper {
+                    self.lasting.taken_proper.push(m.uid);
+                }
+                self.left_atk.push(Left { host: m.equipped_to, level, standbys: m.own_standbys, at: r, card: m.card, atk, def, face_up, marked: m.marked });
                 if m.marked {
                     self.marked_left.push(m.uid);
                 }
@@ -106,8 +113,9 @@ impl Duel {
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
                 if s.position.is_face_up() {
                     self.left_field_effect(r, s.card, s.tracked());
+                    self.note_banished_leaving(s.card, s.uid);
                 }
-                self.left_atk.push(Left { host: s.equipped_to, level: 0, standbys: s.own_standbys, at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
+                self.left_atk.push(Left { host: s.equipped_to, level: 0, standbys: s.own_standbys, at: r, card: s.card, atk: 0, def: 0, face_up: s.position.is_face_up(), marked: s.marked });
                 if s.marked {
                     self.marked_left.push(s.uid);
                 }
@@ -166,6 +174,15 @@ impl Duel {
                     pl.grave_proper.remove(i);
                     proper = true;
                 }
+                if r.loc == Location::Banished
+                    && let Some(i) = self.lasting.banished_proper.iter().position(|&u| u == card.uid)
+                {
+                    self.lasting.banished_proper.remove(i);
+                    proper = true;
+                }
+                if proper {
+                    self.lasting.taken_proper.push(card.uid);
+                }
                 Some((card, proper))
             }
         }
@@ -194,8 +211,11 @@ impl Duel {
             return;
         }
         // Banisher of the Light: banished instead.
+        if self.banished_leaving(owner, moved) {
+            return;
+        }
         if self.banisher().is_some() {
-            self.players[owner].banished.push(moved);
+            self.keep_banished(owner, moved);
             self.banished_instead.push((owner, card));
             self.note_banished(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1));
             return;
@@ -250,6 +270,38 @@ impl Duel {
         }
     }
 
+    /// A face-up card left the field: `banished_when_it_leaves(this_card)`
+    /// banishes it wherever it would go, its effects negated or not (Dark
+    /// Magician of Chaos).
+    fn note_banished_leaving(&mut self, card: CardId, uid: Uid) {
+        if self.card(card).is_some_and(|c| c.continuous().any(|c| matches!(c, Continuous::Rule { kind: rule::BANISHED_LEAVING, .. }))) {
+            self.lasting.banish_leaving.push(uid);
+        }
+    }
+
+    /// `moved`, on its way somewhere from the field, is banished instead
+    /// (Dark Magician of Chaos): whether it was.
+    pub(super) fn banished_leaving(&mut self, owner: PlayerId, moved: Card) -> bool {
+        let Some(i) = self.lasting.banish_leaving.iter().position(|&u| u == moved.uid) else { return false };
+        self.lasting.banish_leaving.remove(i);
+        self.not_to_grave(moved.id);
+        if let Some(i) = self.leaving_monsters.iter().position(|&(c, _)| c == moved.id) {
+            self.leaving_monsters.remove(i);
+        }
+        self.keep_banished(owner, moved);
+        self.banished_instead.push((owner, moved.id));
+        true
+    }
+
+    /// `moved` goes to its owner's banished cards; one that was properly
+    /// summoned still counts as that there (Dimension Fusion).
+    fn keep_banished(&mut self, owner: PlayerId, moved: Card) {
+        if self.lasting.taken_proper.contains(&moved.uid) {
+            self.lasting.banished_proper.push(moved.uid);
+        }
+        self.players[owner].banished.push(moved);
+    }
+
     /// `p` takes `n` damage (battle or effect): Traps answer it (Numinous
     /// Healer).
     pub(super) fn take_damage(&mut self, p: PlayerId, n: i32, battle: bool, ev: &mut Vec<Event>) {
@@ -281,9 +333,13 @@ impl Duel {
     }
 
     /// Put `card` in its owner's hand (an Extra Deck monster goes back to
-    /// the Extra Deck, a Token is gone).
-    pub(super) fn put_in_hand(&mut self, owner: PlayerId, moved: Card, ev: &mut Vec<Event>) {
+    /// the Extra Deck, a Token is gone). `false`: it is banished instead
+    /// (Dark Magician of Chaos).
+    pub(super) fn put_in_hand(&mut self, owner: PlayerId, moved: Card, ev: &mut Vec<Event>) -> bool {
         let card = moved.id;
+        if self.banished_leaving(owner, moved) {
+            return false;
+        }
         self.not_to_grave(card);
         match self.card(card) {
             Some(c) if c.is_token() => {}
@@ -293,6 +349,7 @@ impl Duel {
             }
             _ => self.players[owner].hand.push(moved),
         }
+        true
     }
 
     /// Banish `moved`, that `from` had, by `by`'s effect. A Token is gone
@@ -303,7 +360,7 @@ impl Duel {
         if self.card(card).is_some_and(|c| c.is_token()) {
             return false;
         }
-        self.players[owner].banished.push(moved);
+        self.keep_banished(owner, moved);
         ev.push(Event::Banished { player: from, card, by });
         self.note_banished(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1));
         true
@@ -349,7 +406,18 @@ impl Duel {
         // Whose card effect destroyed it (Dark Necrofear); by battle, the
         // Damage Step's end records the monster's controller.
         let destroyed_by = if battle { None } else { self.effect_player };
+        let fell = self.field_card(r).filter(|_| r.loc == Location::Monster).map(|f| lasting::Fell {
+            uid: f.uid,
+            turn: self.turn,
+            batch: self.lasting.batch,
+            controller: r.player,
+            face_up,
+            counters: f.counters,
+            by: if battle { self.battle_killer.map(|k| k.player) } else { self.effect_player },
+            flipped: battle && self.attack_flipped == Some(f.tracked()),
+        });
         let Some((moved, proper)) = self.take(r, ev) else { return false };
+        self.lasting.fell.extend(fell);
         let card = moved.id;
         if face_up && is_field(r.loc) {
             self.destroyed_up.push(card);
@@ -542,8 +610,8 @@ impl Duel {
         if r.loc != Location::Monster || r.player == p || until.is_some() && self.field_room(p) == 0 {
             return None;
         }
-        // Blindly Loyal Goblin.
-        if self.rule_on(rule::CONTROL_LOCKED, r) {
+        // Blindly Loyal Goblin, Mataza the Zapper.
+        if self.control_locked(r) {
             return None;
         }
         let zone = self.players[p].free_monster_zone()?;
@@ -570,7 +638,7 @@ impl Duel {
     /// to the other's zone, under that player's control (Invader of the
     /// Throne). Equips and links stay on them.
     pub(super) fn switch_control(&mut self, a: CardRef, b: CardRef, ev: &mut Vec<Event>) {
-        if a.loc != Location::Monster || b.loc != Location::Monster || a.player == b.player {
+        if a.loc != Location::Monster || b.loc != Location::Monster || a.player == b.player || self.control_locked(a) || self.control_locked(b) {
             return;
         }
         let (Some(mut ma), Some(mut mb)) = (self.players[a.player].monsters[a.idx].take(), self.players[b.player].monsters[b.idx].take()) else {
@@ -685,6 +753,10 @@ impl Duel {
     /// Phase, Snatch Steal leaving); with no zone for it, it is destroyed.
     pub(super) fn return_control(&mut self, r: CardRef, ev: &mut Vec<Event>) {
         let owner = self.owner_of(r);
+        // Mataza the Zapper stays where it is.
+        if self.control_locked(r) {
+            return;
+        }
         if owner != r.player && self.move_control(r, owner, None, ev).is_none() && self.card_at(r).is_some() {
             self.destroy(r, false, ev);
         }
@@ -760,8 +832,9 @@ impl Duel {
                 Some(_) => {}
                 None => {
                     let moved = self.players[t.owner].banished.remove(i);
-                    self.put_in_hand(t.owner, moved, ev);
-                    ev.push(Event::ReturnedToHand { player: t.owner, card: t.card });
+                    if self.put_in_hand(t.owner, moved, ev) {
+                        ev.push(Event::ReturnedToHand { player: t.owner, card: t.card });
+                    }
                 }
             }
         }

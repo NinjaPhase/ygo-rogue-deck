@@ -33,7 +33,7 @@ impl Duel {
         (0..2).any(|p| {
             (0..SPELL_TRAP_ZONES).any(|z| {
                 let r = CardRef::spell_trap(p, z);
-                self.field_card(r).is_some_and(|f| f.position.is_face_up() && f.named.is_some_and(|n| self.name_key(n) == key)) && !self.negated_at(r)
+                self.field_card(r).is_some_and(|f| f.position.is_face_up() && f.named.is_some_and(|n| self.name_key(n) == key)) && !self.unresolved(r) && !self.negated_at(r)
             })
         })
     }
@@ -427,9 +427,11 @@ impl Duel {
     pub(super) fn summon_conditions_allow(&self, p: PlayerId, r: CardRef) -> bool {
         let Some(id) = self.card_at(r) else { return false };
         // A Spirit: never. Dark Paladin: only by a Fusion Summon. A Guardian:
-        // only while its summoner controls its card.
+        // only while its summoner controls its card. Archlord Zerato: only by
+        // its own procedure.
         if self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some()
             || self.summon_rule(id, crate::script::op::summon_rule::FUSION_SUMMON_ONLY).is_some()
+            || self.summon_rule(id, crate::script::op::summon_rule::OWN_PROCEDURE_ONLY).is_some()
             || self.needs_face_up_card(p, id)
         {
             return false;
@@ -630,7 +632,7 @@ impl Duel {
             if e.trigger == Trigger::Quick && e.during.is_some_and(|d| !self.during_holds(d, p)) {
                 return false;
             }
-            if spell_trap && e.trigger != Trigger::Ignition && !e.field_effect && self.spell_traps_locked(p) {
+            if spell_trap && e.trigger != Trigger::Ignition && !e.field_effect && (self.spell_traps_locked(p) || self.activation_banned_for(p, source, card.kind == CardKind::Spell)) {
                 return false;
             }
             // Anti-Spell Fragrance: a Spell Card is activated only Set, and
@@ -947,7 +949,14 @@ impl Duel {
         let mut out = Vec::new();
         for source in sources {
             let Some(id) = self.card_at(source) else { continue };
-            let Some((_, eff)) = self.usable_effect_in(source, id, cause) else { continue };
+            // Which of its effects its player says after (Orca).
+            let several = if cause.is_none() { self.ignition_choice(source, id) } else { None };
+            if several.as_ref().is_some_and(|e| e.len() > 1) {
+                out.push(Action::Activate { source, targets: Vec::new() });
+                continue;
+            }
+            let only = several.and_then(|e| e.first().copied()).and_then(|i| self.card(id)?.effects.get(i).map(|e| (i, e)));
+            let Some((_, eff)) = only.or_else(|| self.usable_effect_in(source, id, cause)) else { continue };
             let Some(answered) = self.fits(eff, p, source, cause) else { continue };
             // A Spell from the hand needs a zone to go to (as a monster
             // card that equips: Cocoon of Evolution).

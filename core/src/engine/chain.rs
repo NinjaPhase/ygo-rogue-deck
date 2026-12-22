@@ -31,11 +31,13 @@ impl Duel {
             self.borrowed.remove(i);
             self.take_damage(me, 2000, false, ev);
         }
-        let Some((effect, eff)) = self.usable_effect(source, id) else { return };
+        let several = self.ignition_choice(source, id);
+        let only = several.as_ref().and_then(|e| e.first().copied()).and_then(|i| self.card(id)?.effects.get(i).map(|e| (i, e)));
+        let Some((effect, eff)) = only.or_else(|| self.usable_effect(source, id)) else { return };
         // A Union Monster as an Equip Card: which effect, if it has more
         // than one to use.
-        if eff.from_union {
-            let effects = self.union_effects(source, id);
+        if eff.from_union || several.is_some() {
+            let effects = several.unwrap_or_else(|| self.union_effects(source, id));
             if effects.len() > 1 {
                 let labels = effects.iter().map(|&i| self.card(id).and_then(|c| c.effects[i].ask.clone()).unwrap_or_default()).collect();
                 let values = (0..effects.len() as u16).collect();
@@ -51,7 +53,7 @@ impl Duel {
         let per_copy = eff.once_per_turn;
         // The card it answers: the summoned monster, the card activated.
         let answered = self.fits(eff, me, source, self.window.map(|w| w.cause)).flatten();
-        let cost_picks = self.script_cost_picks(eff, id).min(targets.len());
+        let cost_picks = self.script_cost_picks(eff, id, targets.len());
         self.count_use(me, source, id, effect);
         // A summon procedure (Larvae Moth): no chain.
         if trigger == Trigger::Procedure {
@@ -145,7 +147,9 @@ impl Duel {
         let trigger_id = trigger_card.and_then(|r| self.tracked(r));
         let c = Pending { player: me, source: at, card: id, trigger, trigger_card, is: self.tracked(at), trigger_id, effect };
         let face_up = self.face_up_for(id, card_activation);
-        self.chain.push(Link { card_activation, face_up, ..Link::of(&c, targets) });
+        // Curse of Darkness counts it as it is activated.
+        let curses = if card_activation && self.card(id).is_some_and(|c| c.kind == CardKind::Spell) { self.curses() } else { Vec::new() };
+        self.chain.push(Link { card_activation, face_up, curses, ..Link::of(&c, targets) });
         self.lasting.activated.push((me, self.turn));
         self.after_activation(ev);
     }
@@ -257,6 +261,18 @@ impl Duel {
             }
             _ => return false,
         };
+        // Gora Turtle of Illusion: the opponent's, the card not destroyed;
+        // an Equip Spell is equipped all the same, its effects negated.
+        let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len()));
+        let guarded = self.live_rules(rule::NEGATE_OPPONENTS_TARGETING);
+        let hit = link.targets[costs..]
+            .iter()
+            .filter_map(|&(_, _, t)| self.find(t))
+            .any(|r| is_field(r.loc) && guarded.iter().any(|&(src, pred)| src.player != link.player && self.script_pred_on(src, pred, r)));
+        if hit && !self.card(link.card).is_some_and(|c| c.subtypes.contains(&Subtype::Equip)) {
+            ev.push(Event::Negated { player: link.player, card: link.card, by: None });
+            return true;
+        }
         let rules = self.live_rules(kind);
         if rules.is_empty() {
             return false;
@@ -367,6 +383,9 @@ impl Duel {
     /// the opponent controls it). Not once used already while face-up
     /// (`limit: once_while_face_up`).
     pub(super) fn spawn_trigger_for(&mut self, player: PlayerId, r: CardRef, card: CardId, trigger: Trigger, trigger_card: Option<CardRef>) {
+        if matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.unresolved(r) {
+            return;
+        }
         let Some(effect) = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == trigger)) else { return };
         self.spawn_effect(player, r, card, effect, trigger_card);
     }
@@ -436,7 +455,7 @@ impl Duel {
     /// aren't targets.
     fn push_link(&mut self, c: &Pending, targets: &[CardRef], card_activation: bool, ev: &mut Vec<Event>) {
         let eff = self.card(c.card).and_then(|d| d.effects.get(c.effect));
-        let cost_picks = eff.map_or(0, |e| self.script_cost_picks(e, c.card)).min(targets.len());
+        let cost_picks = eff.map_or(0, |e| self.script_cost_picks(e, c.card, targets.len()));
         ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
         let targets = targets.iter().map(|&t| self.target_of(t)).collect();
         let face_up = self.face_up_for(c.card, card_activation);
@@ -551,6 +570,7 @@ impl Duel {
             self.spell_resolved(&link, ev);
             self.after_resolving(&link, &eff, ev);
             self.answer_spell_resolved(&link);
+            self.spell_curses(&link, ev);
             self.destroy_targeted(self.chain.len(), ev);
             if self.take_forced() || self.take_copied() {
                 return;
@@ -594,6 +614,7 @@ impl Duel {
             if stopped {
                 self.after_resolving(&link, &eff, ev);
                 self.answer_spell_resolved(&link);
+                self.spell_curses(&link, ev);
                 self.destroy_targeted(self.chain.len(), ev);
                 continue;
             }
@@ -614,6 +635,7 @@ impl Duel {
             self.spell_resolved(&link, ev);
             self.after_resolving(&link, &eff, ev);
             self.answer_spell_resolved(&link);
+            self.spell_curses(&link, ev);
             self.destroy_targeted(self.chain.len(), ev);
             // Bait Doll's Trap: its player chooses its targets now. Double
             // Spell's copied Spell: likewise.
@@ -722,7 +744,7 @@ impl Duel {
     pub(super) fn forceable(&self, r: CardRef, id: CardId) -> Option<usize> {
         let p = r.player;
         let f = self.field_card(r)?;
-        if f.placed_turn >= self.turn || self.activation_negated_at(r) || self.activation_banned(r) || self.spell_traps_locked(p) {
+        if f.placed_turn >= self.turn || self.activation_negated_at(r) || self.activation_banned(r) || self.activation_banned_for(p, r, false) || self.spell_traps_locked(p) {
             return None;
         }
         let card = self.card(id)?;

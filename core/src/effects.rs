@@ -367,6 +367,16 @@ pub enum Trigger {
     /// face-down, if damage was calculated and it is still on the field
     /// (Giant Axe Mummy). The trigger's card is the attacker.
     DamageStepEndFlipped,
+    /// The end of the Damage Step of this monster's battle, if damage was
+    /// calculated and the other monster is still on the field, wherever
+    /// this one is (Hyper Hammerhead). The trigger's card is the other.
+    DamageStepEndBattled,
+    /// This monster attacks one in Defense Position: before damage
+    /// calculation, after that is flipped (Disc Fighter).
+    AttacksDefense,
+    /// Any monster inflicted battle damage to either player (Begone,
+    /// Knave!). The trigger's card is the monster.
+    AnyPlayerBattleDamage,
     /// This card was destroyed while face-down on the field and sent to the
     /// GY (Statue of the Wicked): it activates there.
     DestroyedWhileSet,
@@ -564,6 +574,12 @@ pub enum Continuous {
     /// Special Summon a monster other than that card, but can Set (Jam
     /// Breeding Machine's "Slime Token").
     SummonsOnly { card: u32 },
+    /// `spell_activation_damage(n)`: a Spell Card's player takes n after it
+    /// resolves (Curse of Darkness).
+    SpellActivationDamage { n: i32 },
+    /// `all_attributes_become(declared())`: every face-up monster is the
+    /// Attribute this card declared (DNA Transplant).
+    AllAttributesDeclared,
     /// `halve_attackers()` (Mirror Wall).
     HalveAttackers,
     /// `halve_def_against(attribute == LIGHT)`: attacked by a monster of

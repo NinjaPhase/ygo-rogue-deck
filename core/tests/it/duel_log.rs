@@ -180,10 +180,10 @@ fn a_resumed_duel_appends_to_its_file() {
 #[test]
 fn executor_decisions_say_why() {
     let db = db();
-    let (_, lines) = logged(&db, 3);
-    let notes: Vec<String> = lines
-        .iter()
-        .filter_map(|l| if let Line::Step(s) = l { s.decision.clone() } else { None })
+    // A few duels: which cards are dealt changes as cards are scripted.
+    let notes: Vec<String> = (3..6)
+        .flat_map(|seed| logged(&db, seed).1)
+        .filter_map(|l| if let Line::Step(s) = l { s.decision } else { None })
         .filter(|d| d.path == "executor")
         .map(|d| d.note.expect("an executor decision has a note"))
         .collect();
