@@ -609,7 +609,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
-    "pierced", "return_control_to_owners", "no_draw_next_draw_phase", "double_battle_damage_to",
+    "pierced", "material_listed_on", "return_control_to_owners", "no_draw_next_draw_phase", "double_battle_damage_to",
     "attacks_per_equip",
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
@@ -3496,15 +3496,15 @@ impl Cx<'_> {
                 self.err(&e.pos, format!("`this_turn` takes one of {} with a filter: this_turn(piercing(controlled))", known.join(", ")))
             }
             // Level Up!: the filter's card, then the listing cards.
-            "listed_by" => {
-                self.arity(e, name, args, &[1], "cards whose `lists:` name it: listed_by($out.1)")?;
+            "listed_by" | "material_listed_on" => {
+                self.arity(e, name, args, &[1], "cards whose `lists:` or `materials:` name it: listed_by($out.1), material_listed_on($event.card)")?;
                 if !pred {
                     return self.err(&e.pos, "`listed_by` is a card's: use it in a filter, select(monster & listed_by($out.1), 1, $user.deck)");
                 }
                 self.op(Op::It);
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 self.op(Op::Query);
-                put_smart(&mut self.out, op::calls::query("listed_by"));
+                put_smart(&mut self.out, op::calls::query(name));
                 Ok(Ty::Bool)
             }
             _ if op::calls::QUERIES.iter().chain(op::calls::ACTS).any(|c| c.0 == name) => {

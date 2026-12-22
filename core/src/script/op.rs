@@ -985,6 +985,9 @@ pub mod calls {
         // The battle just fought: its attacker's ATK was higher than the DEF
         // of the Defense Position monster it attacked (Spiral Spear Strike).
         ("pierced", "", 'b'),
+        // Its name is one of the Fusion Materials written on those cards
+        // (Centrifugal Field). Compiled with the filter's card first.
+        ("material_listed_on", "cc", 'b'),
     ];
 
     /// Actions: some wait for a player's answer.

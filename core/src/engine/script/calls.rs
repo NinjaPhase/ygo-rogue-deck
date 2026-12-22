@@ -378,6 +378,14 @@ impl Duel {
                 });
                 Value::Int(listed as i32)
             }
+            "material_listed_on" => {
+                let on = as_cards(st.stack.pop());
+                let it = as_cards(st.stack.pop());
+                let key = |id: CardId| self.card(id).map(|c| c.name.clone());
+                let n = it.first().and_then(|&r| self.card_seen(r)).and_then(key);
+                let listed = n.is_some_and(|n| on.iter().filter_map(|&r| self.card_seen(r)).filter_map(|id| self.db.script(id)).any(|s| s.materials.iter().any(|&c| key(c as CardId).as_ref() == Some(&n))));
+                Value::Int(listed as i32)
+            }
             "declared_second" => Value::Int(this.and_then(|f| f.declared_second).map_or(-1, i32::from)),
             "standby_phases" => Value::Int(this.map(|f| f.own_standbys).or(left.map(|l| l.standbys)).unwrap_or(0) as i32),
             "doubled" => {

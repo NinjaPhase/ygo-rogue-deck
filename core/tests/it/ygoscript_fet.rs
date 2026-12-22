@@ -1064,3 +1064,30 @@ fn fulfillment_of_the_contract_revives_a_ritual_monster_and_banishes_it_with_the
     play(&mut d, h, any);
     assert!(d.players[0].banished.cards().iter().any(|c| c.id == BLACK_LUSTER_SOLDIER));
 }
+
+pub const CENTRIFUGAL_FIELD: CardId = 1801154;
+pub const BARREL_DRAGON: CardId = 81480460;
+pub const BLOWBACK_DRAGON: CardId = 25551951;
+
+#[test]
+fn centrifugal_field_brings_back_a_listed_material_of_the_destroyed_fusion_to_its_owner() {
+    let mut d = duel(&[DARK_HOLE]);
+    field_spell(&mut d, 0, CENTRIFUGAL_FIELD);
+    atk_pos(&mut d, 1, 0, GATLING_DRAGON);
+    d.players[1].graveyard = vec![BARREL_DRAGON, SILVER_FANG].into();
+    play(&mut d, hand0(), any);
+    run(&mut d);
+    assert_eq!(monsters(&d, 1), vec![BARREL_DRAGON], "their material, to their field");
+    assert!(monsters(&d, 0).is_empty());
+}
+
+#[test]
+fn centrifugal_field_does_nothing_without_a_listed_material_in_the_graveyard() {
+    let mut d = duel(&[DARK_HOLE]);
+    field_spell(&mut d, 0, CENTRIFUGAL_FIELD);
+    atk_pos(&mut d, 1, 0, GATLING_DRAGON);
+    d.players[1].graveyard = vec![SILVER_FANG].into();
+    play(&mut d, hand0(), any);
+    run(&mut d);
+    assert!(monsters(&d, 1).is_empty());
+}

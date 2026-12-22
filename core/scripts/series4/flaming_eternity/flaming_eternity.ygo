@@ -393,6 +393,22 @@ card re_fusion {
     }
 }
 
+// Rule `centrifugal-field`: the Fusion Monster's owner uses it, once for
+// those destroyed together, from the GY (like Pandemonium).
+card centrifugal_field {
+    effect {
+        label: "When a Fusion Monster(s) is destroyed by a card effect and sent to the GY: Its owner targets 1 Fusion Material Monster in their GY that is listed on that Fusion Monster; that player Special Summons that target.";
+        condition: [
+            when(destroyed_to_graveyard($user | $opp, by = effect)), count(fusion, $event.card) > 0,
+            count(monster & summonable & material_listed_on($event.card), $user.graveyard) > 0
+        ];
+        resolve: [
+            target(monster & summonable & material_listed_on($event.card), 1, $user.graveyard, 1),
+            special_summon($target.1)
+        ];
+    }
+}
+
 // Traps.
 
 card assault_on_ghq {
