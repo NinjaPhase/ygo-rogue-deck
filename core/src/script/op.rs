@@ -852,6 +852,9 @@ ops! {
     /// How many coins the effect tosses (`toss_coins(n)`, each
     /// `call_coin()`): Lucky Chance, Proton Blast answer them.
     Coins = 0x180, "coins", [Smart];
+    /// Its resolution reads what its cost did (`$out`, `declared()`):
+    /// Trap of Darkness can't use it (Burst Breath).
+    CostFeeds = 0x181, "cost_feeds", [];
 }
 
 /// The functions of `Op::Query` and `Op::Act`, by their number: the name,
@@ -2074,6 +2077,10 @@ pub mod continuous {
     /// controller may Set their other Trap Monsters an opponent's card
     /// would destroy and send to the GY instead (Tiki Soul).
     pub const SETS_DESTROYED_TRAP_MONSTERS: u16 = 177;
+    /// `borrows_graveyard_trap()`: its activation targets a Normal Trap in
+    /// its player's GY, with that Trap's targets; it resolves that Trap's
+    /// effect, then its own (Trap of Darkness).
+    pub const BORROWS_GRAVEYARD_TRAP: u16 = 178;
     // Flaming Eternity and the late 2004 promos (145 to 159).
     /// `attacks_per_equip(this)`: it can attack once more each Battle Phase
     /// for each Equip Card equipped to it (Armed Samurai - Ben Kei).

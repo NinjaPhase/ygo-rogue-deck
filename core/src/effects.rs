@@ -139,7 +139,8 @@ impl EffectDecl {
 
     /// Whether the card stays on the field after resolving.
     pub fn is_lasting(&self) -> bool {
-        !self.continuous.is_empty() || self.lasts.is_some()
+        // Trap of Darkness's marker isn't one: it goes to the GY.
+        self.continuous.iter().any(|c| *c != Continuous::BorrowsGraveyardTrap) || self.lasts.is_some()
     }
 
     /// Polymerization: a Fusion Summon, its targets the Fusion Monster and
@@ -605,6 +606,10 @@ pub enum Continuous {
     /// Its controller may Set their other Trap Monsters an opponent's card
     /// would destroy and send to the GY instead (Tiki Soul).
     SetsDestroyedTrapMonsters,
+    /// Its activation targets a Normal Trap in its player's GY and that
+    /// Trap's targets; it resolves that Trap's effect, then its own (Trap of
+    /// Darkness).
+    BorrowsGraveyardTrap,
     /// Once per turn it isn't destroyed by a card effect (The Seal of
     /// Orichalcos).
     IndestructibleOncePerTurn,

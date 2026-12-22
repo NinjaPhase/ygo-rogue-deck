@@ -484,6 +484,9 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             cx.op(Op::Category);
             put_smart(&mut cx.out, cat);
         }
+        if !eff.cost.is_empty() && eff.resolve.iter().any(reads_cost) {
+            cx.op(Op::CostFeeds);
+        }
         let coins: i64 = eff.resolve.iter().map(coin_count).sum();
         if coins > 0 {
             cx.op(Op::Coins);
@@ -673,7 +676,7 @@ pub const FUNCTIONS: &[&str] = &[
     "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
     "switch_control", "take_control", "takes_battle_damage", "target", "targets_of", "to_deck",
     "to_deck_top", "took_damage", "toon", "top_of_deck", "toss_coins", "tribute", "turn_of", "turn_player",
-    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned", "summon_without_tributes", "no_normal_or_flip_summons", "no_normal_or_flip_summons_next_turn", "banish_until_end_phase_doubled", "counter_negated", "counter_negated_types", "claim_counter_negation", "gemini", "gemini_summon", "can_gemini_summon", "fusion_support", "lucky_call", "all_heads", "name_next_trap_monster", "link_coins", "one_coin_monster_below", "coin_heads", "judged_card", "judges_opponent_effects", "after_coin_effects", "calls_one_coin_monster_effects", "sets_destroyed_trap_monsters", "normal_summon_untributed", "can_summon_untributed", "extra_tribute_summon", "no_extra_deck_summons", "indestructible_once_per_turn",
+    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned", "summon_without_tributes", "no_normal_or_flip_summons", "no_normal_or_flip_summons_next_turn", "banish_until_end_phase_doubled", "counter_negated", "counter_negated_types", "claim_counter_negation", "gemini", "gemini_summon", "can_gemini_summon", "fusion_support", "lucky_call", "all_heads", "name_next_trap_monster", "link_coins", "one_coin_monster_below", "coin_heads", "judged_card", "judges_opponent_effects", "after_coin_effects", "calls_one_coin_monster_effects", "sets_destroyed_trap_monsters", "borrows_graveyard_trap", "normal_summon_untributed", "can_summon_untributed", "extra_tribute_summon", "no_extra_deck_summons", "indestructible_once_per_turn",
 ];
 
 fn positional(args: &[Expr]) -> Vec<Expr> {
@@ -711,6 +714,19 @@ fn coin_count(e: &Expr) -> i64 {
         ExprKind::Binary(_, a, b) => coin_count(a) + coin_count(b),
         ExprKind::List(l) => l.iter().map(coin_count).sum(),
         _ => 0,
+    }
+}
+
+/// Whether `e` reads what a cost did: `$out`, a declaration, the LP paid
+/// (Burst Breath's Tributed monster).
+fn reads_cost(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Var(v) => v == "out",
+        ExprKind::Field(b, _) | ExprKind::Not(b) | ExprKind::Named(_, b) => reads_cost(b),
+        ExprKind::Call(f, args) => matches!(f.as_str(), "declared" | "declared_name" | "declared_second" | "paid_lp") || args.iter().any(reads_cost),
+        ExprKind::Binary(_, a, b) => reads_cost(a) || reads_cost(b),
+        ExprKind::List(l) => l.iter().any(reads_cost),
+        _ => false,
     }
 }
 
@@ -1285,6 +1301,7 @@ impl Cx<'_> {
             ("after_coin_effects", []) => Ok((op::continuous::AFTER_COIN_EFFECTS, 0, 0, 0, 0)),
             ("calls_one_coin_monster_effects", []) => Ok((op::continuous::CALLS_ONE_COIN_MONSTER_EFFECTS, 0, 0, 0, 0)),
             ("sets_destroyed_trap_monsters", []) => Ok((op::continuous::SETS_DESTROYED_TRAP_MONSTERS, 0, 0, 0, 0)),
+            ("borrows_graveyard_trap", []) => Ok((op::continuous::BORROWS_GRAVEYARD_TRAP, 0, 0, 0, 0)),
             // Fusilier Dragon, Behemoth the King of All Animals.
             ("fewer_tributes", [Expr { kind: ExprKind::Int(n), .. }]) if (0..=2).contains(n) => Ok((op::continuous::FEWER_TRIBUTES, 0, 0, *n as i32, 0)),
             ("fewer_tributes", [Expr { kind: ExprKind::Int(n), .. }, Expr { kind: ExprKind::Named(k, v), .. }]) if (0..=2).contains(n) && k == "original_atk" => match &v.kind {

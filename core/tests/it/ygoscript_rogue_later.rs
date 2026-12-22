@@ -973,3 +973,71 @@ fn ra_pays_1000_lp_to_destroy_a_monster() {
     assert_eq!(lp(&d)[0], 7000);
     assert!(in_grave(&d, 1, BLUE_EYES_WHITE_DRAGON));
 }
+
+const TRAP_OF_DARKNESS: CardId = 79766336;
+const DUST_TORNADO: CardId = 60082869;
+const BURST_BREATH: CardId = 80163754;
+
+/// Player 0 at `life` LP, Trap of Darkness Set, `grave` in their GY; the
+/// opponent with a Set Pot of Greed.
+fn darkness_duel(life: i32, grave: Vec<CardId>) -> Duel {
+    let mut d = coin_duel(0);
+    d.players[0].lp = life;
+    d.players[0].spell_traps[0] = Some(FieldCard::new(TRAP_OF_DARKNESS, Position::FaceDownDefense, 0));
+    d.players[1].spell_traps[0] = Some(FieldCard::new(POT_OF_GREED, Position::FaceDownDefense, 0));
+    d.players[0].graveyard = grave.into();
+    d
+}
+
+fn darkness() -> CardRef {
+    CardRef::new(0, Location::SpellTrap, 0)
+}
+
+#[test]
+fn trap_of_darkness_needs_3000_lp_or_less_and_a_usable_normal_trap() {
+    let d = darkness_duel(3001, vec![JAR_OF_GREED]);
+    assert!(options_at(&d, darkness()).is_empty());
+    // Trap Hole has no summon to answer; Burst Breath's effect reads its
+    // cost; Trap of Darkness itself is never a choice.
+    let d = darkness_duel(3000, vec![TRAP_HOLE_, BURST_BREATH, TRAP_OF_DARKNESS, JAR_OF_GREED]);
+    let g = |i| CardRef::new(0, Location::Grave, i);
+    assert_eq!(options_at(&d, darkness()), vec![vec![g(3)]]);
+}
+
+#[test]
+fn trap_of_darkness_resolves_a_normal_trap_then_banishes_it() {
+    let mut d = darkness_duel(3000, vec![JAR_OF_GREED]);
+    d.apply(Action::Activate { source: darkness(), targets: vec![CardRef::new(0, Location::Grave, 0)] }).unwrap();
+    settle(&mut d);
+    assert_eq!(lp(&d)[0], 2000);
+    assert_eq!(d.players[0].hand.len(), 1, "Jar of Greed's draw");
+    assert!(d.players[0].banished.cards().iter().any(|c| c.id == JAR_OF_GREED));
+    assert!(in_grave(&d, 0, TRAP_OF_DARKNESS) && !in_grave(&d, 0, JAR_OF_GREED), "{:?} {:?}", d.players[0].graveyard, d.players[0].spell_traps);
+}
+
+#[test]
+fn trap_of_darkness_chooses_its_traps_targets_as_it_is_activated() {
+    let mut d = darkness_duel(2000, vec![DUST_TORNADO]);
+    let g = CardRef::new(0, Location::Grave, 0);
+    let st = CardRef::new(1, Location::SpellTrap, 0);
+    assert_eq!(options_at(&d, darkness()), vec![vec![g, st]]);
+    d.apply(Action::Activate { source: darkness(), targets: vec![g, st] }).unwrap();
+    let ev = settle(&mut d);
+    assert!(in_grave(&d, 1, POT_OF_GREED), "{ev:?} {:?} {:?} {:?}", d.players[0].banished, d.players[0].graveyard, lp(&d));
+    assert!(d.players[0].banished.cards().iter().any(|c| c.id == DUST_TORNADO));
+}
+
+#[test]
+fn trap_of_darkness_does_nothing_if_its_trap_left_the_graveyard() {
+    let mut d = darkness_duel(3000, vec![JAR_OF_GREED]);
+    // The opponent can answer: a window opens.
+    d.players[1].spell_traps[1] = Some(FieldCard::new(DUST_TORNADO, Position::FaceDownDefense, 0));
+    d.apply(Action::Activate { source: darkness(), targets: vec![CardRef::new(0, Location::Grave, 0)] }).unwrap();
+    assert!(matches!(d.prompt().kind, PromptKind::Window { .. }));
+    // Gone before it resolves (D.D. Crow).
+    let jar = d.players[0].graveyard.remove(0);
+    d.players[0].banished.push(jar);
+    settle(&mut d);
+    assert_eq!(d.players[0].hand.len(), 0, "no draw");
+    assert_eq!(lp(&d)[0], 2000);
+}

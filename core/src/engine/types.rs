@@ -348,6 +348,9 @@ pub struct Link {
     pub(super) face_up: Vec<Tracked>,
     /// The Curses of Darkness face-up as this Spell Card was activated.
     pub curses: Vec<Tracked>,
+    /// A Normal Trap's effect Trap of Darkness resolves as its own: Trap
+    /// of Darkness's link, to finish once this one has resolved.
+    pub(super) borrowed_by: Option<Box<Link>>,
 }
 
 /// In `used_this_turn`, the number of the Trap Card a `trap_same_turn()`
@@ -453,6 +456,7 @@ impl Link {
             spell_watchers: Vec::new(),
             face_up: Vec::new(),
             curses: Vec::new(),
+            borrowed_by: None,
         }
     }
 }

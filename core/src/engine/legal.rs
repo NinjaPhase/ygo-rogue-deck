@@ -786,6 +786,58 @@ impl Duel {
             && self.live_rules(crate::script::op::rule::EXTRA_TRIBUTE_SUMMON).iter().any(|&(at, pred)| at.player == p && self.script_pred_on(at, pred, CardRef::hand(p, hand_idx)))
     }
 
+    /// The effect borrows a Normal Trap's from the GY (Trap of Darkness).
+    pub(super) fn borrows(&self, eff: &EffectDecl) -> bool {
+        eff.continuous.contains(&Continuous::BorrowsGraveyardTrap)
+    }
+
+    /// The effect of the Normal Trap `id` that Trap of Darkness can
+    /// borrow: its activation's, if its resolution doesn't read its cost
+    /// (rule `trap-of-darkness`).
+    pub(super) fn borrowable(&self, id: CardId) -> Option<usize> {
+        let c = self.card(id)?;
+        if c.kind != CardKind::Trap || !c.subtypes.is_empty() {
+            return None;
+        }
+        let k = c.effects.iter().position(|e| {
+            !e.field_effect
+                && !e.from_grave
+                && !e.from_hand
+                && matches!(e.trigger, Trigger::Quick | Trigger::OpponentActivates | Trigger::CardActivated | Trigger::OpponentAttack | Trigger::WouldSummon | Trigger::MonsterSummoned | Trigger::Happened)
+        })?;
+        let e = &c.effects[k];
+        if self.borrows(e) || self.script_of(e, id).is_none_or(|(s, i)| s.effects[i].cost_feeds) {
+            return None;
+        }
+        Some(k)
+    }
+
+    /// Trap of Darkness's choices: a Normal Trap in `p`'s GY whose
+    /// activation would be legal now, conditions and targets but not cost
+    /// or limits, then that Trap's targets.
+    pub(super) fn borrow_options(&self, eff: &EffectDecl, p: PlayerId, source: CardRef, cause: Option<WindowCause>) -> Vec<Vec<CardRef>> {
+        if !self.script_conditions_hold(eff, p, Some(source), None) || self.grave_banish_banned(p) {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for i in 0..self.players[p].graveyard.len() {
+            let x = CardRef::grave(p, i);
+            let Some(id) = self.card_at(x) else { continue };
+            let Some(k) = self.borrowable(id) else { continue };
+            let Some(xe) = self.card(id).map(|c| &c.effects[k]) else { continue };
+            let Some(answered) = self.fits(xe, p, x, cause) else { continue };
+            if !self.script_conditions_hold(xe, p, Some(x), answered) {
+                continue;
+            }
+            for t in self.script_target_options(xe, p, x, answered) {
+                if !t.contains(&source) {
+                    out.push(std::iter::once(x).chain(t).collect());
+                }
+            }
+        }
+        out
+    }
+
     /// How many coins the effect of `l` tosses (Lucky Chance, Proton
     /// Blast).
     pub(super) fn link_coins(&self, l: &Link) -> u16 {
@@ -1168,7 +1220,9 @@ impl Duel {
             if source.loc == Location::Hand && !field && needs_zone && eff.trigger != Trigger::Procedure && !self.room_for_spell_trap(p, false) {
                 continue;
             }
-            for targets in self.target_options(eff, p, source, answered) {
+            // Trap of Darkness: a Normal Trap in the GY, and its targets.
+            let options = if self.borrows(eff) { self.borrow_options(eff, p, source, cause) } else { self.target_options(eff, p, source, answered) };
+            for targets in options {
                 out.push(Action::Activate { source, targets });
             }
         }

@@ -2418,15 +2418,10 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   and their next 2 turns. The Wicked Eraser's effect "destroy all cards on
   the field" is mandatory, and its "you can destroy this card" a Main Phase
   ignition effect. (card text, ygopro, for review)
-- `later-cards-unscripted` - Left without a script, each needing an engine
-  feature not built yet: Arcana Knight Joker (a Quick Effect answering an
-  effect that targets it, with a discard of the same card type), Van'Dalgyon
-  the Dark Dragon Lord (summoned from the hand after its controller's
-  Counter Trap negates an activation, effects by the negated card's type),
-  Gigaplant (a Gemini monster), Trap of Darkness (copies a Normal Trap's
-  activation, its conditions and targets), Mausoleum of the Emperor (LP
-  paid instead of Tributes) and Lucky Chance (coin tosses called before a
-  monster effect resolves). (for review)
+- `later-cards-unscripted` - None left: Arcana Knight Joker, Van'Dalgyon
+  the Dark Dragon Lord, Gigaplant, Trap of Darkness, Mausoleum of the
+  Emperor and Lucky Chance were scripted once the engine had what each
+  needed (their own rules).
 - `gold-sarcophagus` - As Lightforce Sword (`banish(..., back =
   standby($user, 2))`), from the Deck, face-up: back to the hand in its
   user's 2nd Standby Phase after it resolved, if still banished. (ygopro's
@@ -2528,6 +2523,18 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   Once per turn per copy, spent only when it applies. Its GY effect answers
   the activation of an effect that tosses 2 or more coins, either player's;
   every coin of that effect is Heads. (ygopro's c49511705, for review)
+- `trap-of-darkness` - Its activation targets a Normal Trap in its
+  player's GY (not another Trap of Darkness) whose activation would be legal
+  now, its conditions and what it answers included, but not its cost or its
+  "once per turn" limits; that Trap's targets are chosen with it, as Trap of
+  Darkness's targets. A Normal Trap whose resolution reads what its cost did
+  (Burst Breath's Tributed monster, `$out`, a declaration) can't be chosen
+  (OCG Q&A). As it resolves, if that Trap is still in the GY, its effect
+  applies as Trap of Darkness's, then it is banished; if it left the GY,
+  nothing applies (OCG Q&A, D.D. Crow). Not in the Damage Step. Under
+  Necrovalley it is negated (it would banish from the GY), and it can't be
+  activated while cards in the GY can't be banished. (ygopro's c79766336,
+  for review)
 - `egyptian-gods` - Obelisk the Tormentor, Slifer the Sky Dragon and The
   Winged Dragon of Ra are Normal Summoned only by Tributing exactly 3
   monsters (a summoning condition, not an effect; nothing lowers it, and
@@ -2772,24 +2779,9 @@ text (PSCT); where the OCG and TCG texts differ the rule says which was used.
   after damage calculation is what it answers. A Trap monster destroyed in
   that battle doesn't set it off (the engine needs it on the field). (OCG
   rulings, for review)
-- `rogue-s6-unscripted` - Ten stay without a script, each for a reason the
-  engine can't say yet: Obelisk the Tormentor, Slifer the Sky Dragon and The
-  Winged Dragon of Ra (Normal Summon that needs exactly 3 Tributes and can't
-  be Set, its summon can't be negated and nothing can be activated in answer
-  to it, Special Summon sends it to the GY in the End Phase; Slifer's ATK from
-  the hand size and its -2000 for monsters summoned to the opponent's side;
-  Ra's LP payment and "cannot be Special Summoned"); Tiki Soul (replaces the
-  destruction of a Trap monster with Setting it: a "would be destroyed"
-  replacement that asks its controller); Tiki Peace (Special Summons another
-  Continuous Trap from the GY or banishment as a Normal Monster that is not a
-  Trap and is named "Tiki Peace" even face-down); Ms. Judge and Proton Blast
-  (hooks into other cards' coin tosses: before an effect resolves, and
-  right after it); Cybernetic Fusion Support (a once-only, this-turn
-  permission to use banished materials for a Fusion Summon); Legion the Fiend
-  Jester (an extra Tribute Summon of one Type, "in addition to your Normal
-  Summon", whose order against the ordinary Normal Summon must be the
-  player's choice); The Seal of Orichalcos (once per Duel; the lowest-ATK
-  monster can't be targeted for an attack). (for review)
+- `rogue-s6-unscripted` - None left: the Egyptian Gods, Tiki Soul, Tiki
+  Peace, Ms. Judge, Proton Blast, Cybernetic Fusion Support, Legion the
+  Fiend Jester and The Seal of Orichalcos are scripted (their own rules).
 
 ## 12. Language design
 

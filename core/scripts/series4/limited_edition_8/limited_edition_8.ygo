@@ -91,3 +91,16 @@ card arcana_knight_joker {
         resolve: [ negate_effect($event.card) ];
     }
 }
+
+// Its activation targets a Normal Trap in the GY and, with it, that
+// Trap's targets; it resolves that Trap's effect, then banishes it (rule
+// `trap-of-darkness`).
+card trap_of_darkness {
+    effect {
+        label: "If your LP is 3000 or less: Pay 1000 LP, then target 1 Normal Trap in your GY, except \"Trap of Darkness\"; this card's effect becomes that target's activated effect, then banish that target.";
+        condition: [ lp($user) <= 3000 ];
+        cost: [ pay_lp($user, 1000) ];
+        continuous: [ borrows_graveyard_trap() ];
+        resolve: [];
+    }
+}

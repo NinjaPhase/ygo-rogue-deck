@@ -155,6 +155,19 @@ impl Duel {
             _ => Vec::new(),
         };
         self.chain.push(Link { card_activation, face_up, curses, ..Link::of(&c, targets) });
+        // Trap of Darkness: what its Normal Trap answers.
+        if let Some(l) = self.chain.last().filter(|l| self.link_effect(l).is_some_and(|e| self.borrows(e)))
+            && let Some(&(x, xid, _)) = l.targets.first()
+            && let Some(k) = self.borrowable(xid)
+            && let Some(xe) = self.card(xid).map(|c| c.effects[k].clone())
+        {
+            let answered = self.fits(&xe, me, x, cause).flatten();
+            let id = answered.and_then(|r| self.tracked(r));
+            if let Some(l) = self.chain.last_mut() {
+                l.trigger_card = answered;
+                l.trigger_id = id;
+            }
+        }
         self.lasting.activated.push((me, self.turn));
         self.after_activation(ev);
     }
@@ -617,6 +630,15 @@ impl Duel {
             if !self.script_run(&link, &eff, st, &mut ctx, ev) {
                 return;
             }
+            // Trap of Darkness's borrowed Trap done: its own resolution.
+            let (link, eff) = match link.borrowed_by.clone() {
+                Some(tod) => {
+                    let Some(te) = self.link_effect(&tod).cloned() else { return };
+                    self.borrow_done(&tod, &te, ev);
+                    (*tod, te)
+                }
+                None => (link, eff),
+            };
             self.spell_resolved(&link, ev);
             if !self.coin_aftermath(self.chain.len(), ev) {
                 return;
@@ -687,7 +709,11 @@ impl Duel {
                 None => link.trigger_card,
             };
             ctx.link = Some(self.chain.len());
-            if !self.script_resolve(&link, &eff, &mut ctx, ev) {
+            if self.borrows(&eff) {
+                if !self.resolve_borrowed(&link, &eff, &ctx, ev) {
+                    return;
+                }
+            } else if !self.script_resolve(&link, &eff, &mut ctx, ev) {
                 return;
             }
             self.spell_resolved(&link, ev);
@@ -768,6 +794,52 @@ impl Duel {
         self.choosing = Some(c);
         self.forcing = true;
         true
+    }
+
+    /// Trap of Darkness resolves (rule `trap-of-darkness`): if its Normal
+    /// Trap is still in the GY, that Trap's effect with the targets after
+    /// it, as Trap of Darkness's; then that Trap is banished. `false`: it
+    /// waits for an answer (`borrow_done` finishes it).
+    fn resolve_borrowed(&mut self, tod: &Link, eff: &EffectDecl, ctx: &Ctx, ev: &mut Vec<Event>) -> bool {
+        let x = tod.targets.first().and_then(|&(_, _, t)| self.find(t)).filter(|r| r.loc == Location::Grave);
+        let borrowed = x.and_then(|x| Some((x, self.card_at(x)?))).and_then(|(x, id)| Some((x, id, self.borrowable(id)?)));
+        let Some((x, id, k)) = borrowed else { return true };
+        // Necrovalley: it would banish a card from the GY.
+        if self.grave_locked(x.player) {
+            ev.push(Event::Negated { player: tod.player, card: tod.card, by: None });
+            return true;
+        }
+        let Some(xe) = self.card(id).map(|c| c.effects[k].clone()) else { return true };
+        let modlink = Link {
+            player: tod.player,
+            source: x,
+            card: id,
+            trigger: xe.trigger,
+            is: self.tracked(x),
+            targets: tod.targets[1..].to_vec(),
+            trigger_card: tod.trigger_card,
+            trigger_id: tod.trigger_id,
+            effect: k,
+            borrowed_by: Some(Box::new(tod.clone())),
+            ..tod.clone()
+        };
+        let mut xctx = Ctx::new(tod.player, id, Some(x));
+        xctx.link = ctx.link;
+        xctx.trigger_card = ctx.trigger_card;
+        if !self.script_resolve(&modlink, &xe, &mut xctx, ev) {
+            return false;
+        }
+        self.borrow_done(tod, eff, ev);
+        true
+    }
+
+    /// Trap of Darkness's borrowed Trap has resolved: that Trap, still in
+    /// the GY, is banished.
+    fn borrow_done(&mut self, tod: &Link, _eff: &EffectDecl, ev: &mut Vec<Event>) {
+        let Some(x) = tod.targets.first().and_then(|&(_, _, t)| self.find(t)).filter(|r| r.loc == Location::Grave) else { return };
+        if let Some((moved, _)) = self.take(x, ev) {
+            self.put_in_banished(x.player, moved, x.player, tod.player, ev);
+        }
     }
 
     /// The chain link just activated: the Ms. Judge and Proton Blast face-up
