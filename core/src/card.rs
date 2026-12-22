@@ -19,6 +19,10 @@ pub enum CardKind {
     Monster,
     Spell,
     Trap,
+    /// A Rogue Mode sigil or curse in a Duel: not a card (rule
+    /// `sigils-are-not-cards`), so no protection from Spells, Traps or
+    /// monsters is one from it. Never in the card database's file.
+    Sigil,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -249,6 +253,25 @@ pub struct CardData {
 }
 
 impl CardData {
+    /// What stands for a sigil or curse in a Duel's card list.
+    pub(crate) fn sigil(id: CardId, name: &str) -> Self {
+        Self {
+            id,
+            name: name.to_string(),
+            kind: CardKind::Sigil,
+            subtypes: Vec::new(),
+            attribute: None,
+            race: None,
+            level: 0,
+            atk: 0,
+            def: 0,
+            text: String::new(),
+            effects: Vec::new(),
+            unimplemented: false,
+            set_code: String::new(),
+        }
+    }
+
     /// The lasting effects (`continuous:`) of all its effects.
     pub fn continuous(&self) -> impl Iterator<Item = &Continuous> {
         self.effects.iter().flat_map(|e| &e.continuous)
@@ -375,6 +398,13 @@ pub struct Relation {
     pub matched: Vec<String>,
 }
 
+/// A sigil's or curse's script, and its effects as the engine reads them.
+#[derive(Debug, Clone)]
+struct SigilScript {
+    script: std::sync::Arc<crate::script::load::CardScript>,
+    effects: Vec<EffectDecl>,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct CardDb {
     cards: HashMap<CardId, CardData>,
@@ -384,6 +414,9 @@ pub struct CardDb {
     relations: HashMap<CardId, Vec<Relation>>,
     /// Cards' YGOScript code (`load_scripts`).
     scripts: HashMap<CardId, std::sync::Arc<crate::script::load::CardScript>>,
+    /// Rogue Mode's sigils and curses with a script (`load_sigils`), by id
+    /// (`script::file::amplified_key` for a curse's amplified version).
+    sigils: HashMap<String, std::sync::Arc<SigilScript>>,
     /// The card whose name each card goes by, when not its own id: an
     /// alternate art's lowest id with its name, and a card whose name is
     /// always treated as another's (A Legendary Ocean: Umi). Only the
@@ -403,6 +436,7 @@ impl CardDb {
             sets: Vec::new(),
             relations: HashMap::new(),
             scripts: HashMap::new(),
+            sigils: HashMap::new(),
             alt_arts: HashMap::new(),
             archetypes: HashMap::new(),
             gated: false,
@@ -793,16 +827,47 @@ impl CardDb {
         Ok(())
     }
 
-    /// [`Self::load_scripts`] from `cards.dat` and `cards.idx` in `dir`;
-    /// nothing when there are none.
+    /// Load compiled sigils and curses (`sigils.dat`, `sigils.idx`).
+    pub fn load_sigils(&mut self, dat: Vec<u8>, idx: Vec<u8>) -> Result<(), String> {
+        use crate::script::{file::SigilFile, load};
+        let file = SigilFile::read(dat, idx, crate::script::file::game_version())?;
+        for id in file.ids() {
+            let script = load::read_sigil(file.entry(id).expect("listed")).map_err(|e| format!("sigil {id}: {e}"))?;
+            let effects = load::shells(&CardData::sigil(0, id), &script)?;
+            self.sigils.insert(id.to_string(), std::sync::Arc::new(SigilScript { script: std::sync::Arc::new(script), effects }));
+        }
+        Ok(())
+    }
+
+    /// Whether the sigil or curse `id` has a script.
+    pub fn sigil_scripted(&self, id: &str) -> bool {
+        self.sigils.contains_key(id)
+    }
+
+    /// Put the sigil or curse scripted as `key` in this database as `id`
+    /// (from `SIGIL_ID_BASE`), for a Duel: `false` if it has no script.
+    pub fn insert_sigil(&mut self, id: CardId, key: &str, name: &str) -> bool {
+        let Some(s) = self.sigils.get(key).cloned() else { return false };
+        self.scripts.insert(id, s.script.clone());
+        self.cards.insert(id, CardData { effects: s.effects.clone(), ..CardData::sigil(id, name) });
+        true
+    }
+
+    /// [`Self::load_scripts`] and [`Self::load_sigils`] from the `.dat` and
+    /// `.idx` files in `dir`; nothing for a pair that isn't there.
     pub fn load_scripts_from(&mut self, dir: impl AsRef<Path>) -> Result<(), String> {
         let dir = dir.as_ref();
-        let (dat, idx) = (dir.join("cards.dat"), dir.join("cards.idx"));
-        if !dat.exists() {
-            return Ok(());
+        let read = |n: &str| {
+            let p = dir.join(n);
+            std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))
+        };
+        if dir.join("cards.dat").exists() {
+            self.load_scripts(read("cards.dat")?, read("cards.idx")?)?;
         }
-        let read = |p: &Path| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
-        self.load_scripts(read(&dat)?, read(&idx)?)
+        if dir.join("sigils.dat").exists() {
+            self.load_sigils(read("sigils.dat")?, read("sigils.idx")?)?;
+        }
+        Ok(())
     }
 
     /// A card's YGOScript code, if it has some.

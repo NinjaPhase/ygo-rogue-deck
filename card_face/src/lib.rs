@@ -229,6 +229,8 @@ fn frame_of(c: &CardData) -> &'static str {
     match c.kind {
         CardKind::Spell => "spell",
         CardKind::Trap => "trap",
+        // A sigil has no card.
+        CardKind::Sigil => "normal",
         CardKind::Monster => {
             let has = |s| c.subtypes.contains(&s);
             if has(Subtype::Fusion) {
@@ -380,6 +382,7 @@ impl Parts {
             CardKind::Monster => c.attribute.clone().unwrap_or_default(),
             CardKind::Spell => "spell".into(),
             CardKind::Trap => "trap".into(),
+            CardKind::Sigil => String::new(),
         };
         // A missing attribute (a Token without one) is left off.
         let _ = self.put(&mut img, &format!("attribute/attr-tcg-{att}.png"), 680, 55);

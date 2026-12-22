@@ -22,6 +22,7 @@ mod replay;
 mod rogue;
 mod rogue_lp;
 mod rogue_packs;
+mod sigils;
 mod save;
 mod scenarios;
 mod spoils;

@@ -1,0 +1,58 @@
+// Rogue Mode's curses, by their ids in assets/data/rogue/curses.json.
+// `$user` is the player the curse is on: the cursed duelist, or the boss for
+// a curse whose `seat` is `boss`. `amplified { ... }` holds its effects from
+// Challenge level 2, in place of the others.
+
+// ATK/DEF changes.
+
+curse frailty {
+    effect {
+        label: "Your monsters lose 200 ATK during this boss duel.";
+        continuous: [ boost(controlled, -200, 0) ];
+    }
+    amplified {
+        effect {
+            label: "Your monsters lose 400 ATK during this duel.";
+            continuous: [ boost(controlled, -400, 0) ];
+        }
+    }
+}
+
+curse hunger {
+    effect {
+        label: "Your monsters lose 300 DEF.";
+        continuous: [ boost(controlled, 0, -300) ];
+    }
+    amplified {
+        effect {
+            label: "Your monsters lose 600 DEF.";
+            continuous: [ boost(controlled, 0, -600) ];
+        }
+    }
+}
+
+curse enemy_power {
+    effect {
+        label: "The boss's monsters gain 200 ATK.";
+        continuous: [ boost(controlled, 200, 0) ];
+    }
+    amplified {
+        effect {
+            label: "The opponent's monsters gain 400 ATK.";
+            continuous: [ boost(controlled, 400, 0) ];
+        }
+    }
+}
+
+curse brittle {
+    effect {
+        label: "Your monsters lose 100 ATK and 200 DEF.";
+        continuous: [ boost(controlled, -100, -200) ];
+    }
+    amplified {
+        effect {
+            label: "Your monsters lose 200 ATK and 400 DEF.";
+            continuous: [ boost(controlled, -200, -400) ];
+        }
+    }
+}

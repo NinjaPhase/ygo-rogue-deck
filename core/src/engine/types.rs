@@ -16,9 +16,30 @@ pub struct DuelConfig {
     pub starting_lp: Option<[i32; 2]>,
     /// Each player's Extra Deck (Fusion Monsters).
     pub extra: [Vec<CardId>; 2],
+    /// Each player's Rogue Mode sigils and curses, in order: sigils, then
+    /// curses.
+    #[serde(default, skip_serializing_if = "no_sigils")]
+    pub sigils: [Vec<SigilCard>; 2],
 }
 
-/// Sigil cards get ids from here up (real card ids are under 10^8).
+fn no_sigils(s: &[Vec<SigilCard>; 2]) -> bool {
+    s.iter().all(Vec::is_empty)
+}
+
+/// A sigil or curse a player has in a Duel. Two copies of one are two of
+/// these, each with its own "once per" uses (rule
+/// `sigil-copies-have-their-own-uses`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SigilCard {
+    /// Its id in `sigils.dat` (`script::file::amplified_key` for a curse's
+    /// amplified version).
+    pub id: String,
+    /// Its name, as shown.
+    pub name: String,
+}
+
+/// Sigils and curses get card ids from here up in a Duel (real card ids are
+/// under 10^8), one for each copy.
 pub const SIGIL_ID_BASE: CardId = 1_000_000_000;
 
 /// One thing done to a duel, kept so the duel can be rebuilt (a quick-save).

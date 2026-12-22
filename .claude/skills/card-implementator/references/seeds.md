@@ -72,7 +72,9 @@ Everything is optional. Cards are names (case ignored) or ids.
   Extra Deck. `hand` left out: empty.
 - `lp` left out: the duel's starting LP (the run's, after sigils and curses).
 
-Sigils and curses are in their zone as usual. What a sigil does as the duel
+Sigils and curses with a script act in the Duel as usual (`ygoc --check
+sigils` and `curses` list them; `seeds/sigil_boosts.json` shows some at
+work). What a sigil does as the duel
 starts (a Token, a card to the hand) is laid over by the board, and a duel
 on a laid-out board isn't quick-saved (its record doesn't replay to it):
 quitting it ends it.

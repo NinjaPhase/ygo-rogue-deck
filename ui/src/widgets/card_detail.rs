@@ -141,6 +141,7 @@ pub fn meta_line_sized(c: &CardData, text: f32, icon_px: f32, star: f32, kind: b
                 .when(kind, |d| d.child(sep()).child(div().text_color(theme::muted()).child(monster_kind(c).to_uppercase())));
             v_flex().gap_1().child(h_flex().gap(px(1.0)).children(stars)).child(line)
         }
+        CardKind::Sigil => line.child(div().text_color(theme::muted()).child("SIGIL")),
         CardKind::Spell | CardKind::Trap => {
             let (kind_word, color) = if c.kind == CardKind::Spell { ("SPELL", 0x3ddc97) } else { ("TRAP", 0xff5fb0) };
             let first = c.subtypes.first().copied();

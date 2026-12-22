@@ -3,7 +3,7 @@
 use std::fmt::Write;
 
 use super::Idents;
-use super::file::DatFile;
+use super::file::{DatFile, SigilFile};
 use super::load::{Arg, decode};
 use super::op::{self, Op};
 
@@ -11,6 +11,16 @@ use super::op::{self, Op};
 /// `.ygo` line it came from when the source map has it.
 pub fn disasm(dat: &DatFile, code: u32, idents: &Idents) -> Result<String, String> {
     let bytes = dat.entry(code).ok_or_else(|| format!("no script for card {code}"))?;
+    listing(bytes, |pc| dat.line_of(code, pc), idents)
+}
+
+/// [`disasm`] of a sigil or curse, by its id.
+pub fn disasm_sigil(dat: &SigilFile, id: &str, idents: &Idents) -> Result<String, String> {
+    let bytes = dat.entry(id).ok_or_else(|| format!("no script for sigil or curse `{id}`"))?;
+    listing(bytes, |pc| dat.line_of(id, pc), idents)
+}
+
+fn listing<'a>(bytes: &[u8], line_of: impl Fn(usize) -> Option<(&'a str, u32)>, idents: &Idents) -> Result<String, String> {
     let mut out = String::new();
     let mut pos = 0;
     let mut last_line = None;
@@ -47,7 +57,7 @@ pub fn disasm(dat: &DatFile, code: u32, idents: &Idents) -> Result<String, Strin
                 Arg::Addr(t) => format!("@{t:04}"),
             });
         }
-        let line = dat.line_of(code, i.at);
+        let line = line_of(i.at);
         let note = match line {
             Some((f, l)) if line != last_line => format!("  ; {f}:{l}"),
             _ => String::new(),

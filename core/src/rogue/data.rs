@@ -641,6 +641,14 @@ impl RogueData {
             .unwrap_or_default()
     }
 
+    /// The ids `sigil` and `curse` blocks of YGOScript may name.
+    pub fn script_ids(&self) -> crate::script::SigilIds {
+        crate::script::SigilIds {
+            sigils: self.sigils.iter().map(|s| s.id.clone()).collect(),
+            curses: self.curses.iter().map(|c| c.id.clone()).collect(),
+        }
+    }
+
     /// Leave out what doesn't work yet, as the game does (`db` gated: see
     /// [`CardDb::gate`]; ungated, nothing changes). An opponent deck with a
     /// card that isn't scripted is never met; a sigil or curse whose duel
@@ -659,10 +667,10 @@ impl RogueData {
             }
         }
         for s in &mut self.sigils {
-            s.implemented &= !s.duel_half() && db.all_ready(s.cards_brought());
+            s.implemented &= s.works_in_duel(db) && db.all_ready(s.cards_brought());
         }
         for c in &mut self.curses {
-            c.implemented &= !c.duel_half();
+            c.implemented &= c.works_in_duel(db);
         }
         self.junk.retain(|&id| db.is_ready(id));
         let pack_ready = |code: &str| db.set(code).is_some_and(|s| !s.cards.is_empty() && db.set_ready(s));

@@ -9,8 +9,11 @@ level 2 they are amplified, and from level 6 they persist; see
 [CHALLENGE_LEVELS.md](CHALLENGE_LEVELS.md). Their "relics" are our sigils.
 
 - Data: `assets/data/rogue/curses.json`. It lists all 28 curses in upstream's
-  order. The draw goes through them in that order. All 28 are implemented;
-  one marked `implemented: false` would never be drawn.
+  order. The draw goes through them in that order.
+- What each does in a Duel: `core/scripts/rogue/curses.ygo`
+  ([YGOSCRIPT.md](../cards/YGOSCRIPT.md), section 9b). The 4 stat curses are
+  scripted (`ygoc --check curses` lists the rest); one whose duel half has no
+  script is never drawn (`RogueData::gate`).
 - Code: `core/src/rogue/curse.rs`. It holds the draw and `apply_curses`,
   which puts the curses on a duel's config. The run keeps the rolled curses in
   `RogueRun::curses` / `curse_seed` (`core/src/rogue/run.rs`).

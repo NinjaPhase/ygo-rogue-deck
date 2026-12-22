@@ -30,14 +30,11 @@ pub struct Instr {
     pub args: Vec<Arg>,
 }
 
-/// The instruction at `*pos`, moving past it. Rogue opcodes are refused
-/// (rule `rogue-opcodes`: this build is plain Yu-Gi-Oh).
+/// The instruction at `*pos`, moving past it. Rogue opcodes are for sigils
+/// and curses: [`read_card`] refuses them (rule `rogue-opcodes`).
 pub fn decode(code: &[u8], pos: &mut usize) -> Result<Instr, String> {
     let at = *pos;
     let raw = get_smart(code, pos)?;
-    if raw >= ROGUE_BASE {
-        return Err(format!("Rogue opcode {raw:#06x} at {at}: not in this build"));
-    }
     let op = Op::from_u16(raw).ok_or_else(|| format!("unknown opcode {raw:#04x} at {at}"))?;
     let mut args = Vec::new();
     for o in op.operands() {
@@ -152,11 +149,27 @@ pub struct CardScript {
     pub effects: Vec<EffectScript>,
 }
 
+/// A sigil's or curse's entry in `sigils.dat`: a card's, that may use Rogue
+/// opcodes.
+pub fn read_sigil(bytes: &[u8]) -> Result<CardScript, String> {
+    read_entry(bytes, true)
+}
+
+/// A card's entry in `cards.dat`.
 pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
+    read_entry(bytes, false)
+}
+
+fn read_entry(bytes: &[u8], rogue: bool) -> Result<CardScript, String> {
     // Every instruction decodes (blocks follow one another).
     let mut instrs = Vec::new();
     let mut pos = 0;
     while pos < bytes.len() {
+        let mut at = pos;
+        let raw = get_smart(bytes, &mut at)?;
+        if raw >= ROGUE_BASE && !rogue {
+            return Err(format!("Rogue opcode {raw:#06x} at {pos}: only a sigil or curse uses them"));
+        }
         instrs.push(decode(bytes, &mut pos)?);
     }
     let mut it = instrs.iter();
@@ -506,8 +519,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::END_PHASE) => Trigger::EndPhase,
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::BATTLE_PHASE_END) => Trigger::BattleEnd,
             // A monster's lasting effect, with nothing to activate (Mystic
-            // Lamp's direct attacks).
-            None if card.kind == CardKind::Monster
+            // Lamp's direct attacks), or a sigil's.
+            None if matches!(card.kind, CardKind::Monster | CardKind::Sigil)
                 && (!e.continuous.is_empty()
                     || !e.gains.is_empty()
                     || e.win.is_some()

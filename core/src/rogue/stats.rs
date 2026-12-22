@@ -288,7 +288,7 @@ impl DuelStats {
                         Some(CardKind::Spell) => self.spells += 1,
                         Some(CardKind::Trap) => self.traps += 1,
                         Some(CardKind::Monster) => self.monster_effects += 1,
-                        None => {}
+                        Some(CardKind::Sigil) | None => {}
                     }
                 }
                 Event::FieldActivated { player, .. } if *player == me => self.spells += 1,

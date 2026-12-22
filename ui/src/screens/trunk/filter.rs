@@ -132,6 +132,8 @@ pub(crate) fn kind_key(k: CardKind) -> &'static str {
         CardKind::Monster => "monster",
         CardKind::Spell => "spell",
         CardKind::Trap => "trap",
+        // Never in the trunk.
+        CardKind::Sigil => "sigil",
     }
 }
 

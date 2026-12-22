@@ -175,20 +175,24 @@ impl AppView {
     /// card, with its icon from the Rogue data.
     fn sigil_badges(&self, duel: &Duel) -> Vec<crate::battle::SigilBadge> {
         let data = self.rogue_data().ok();
+        let cfg = &duel.record().cfg;
         [HUMAN, 1 - HUMAN]
             .into_iter()
-            .flat_map(|p| std::iter::empty::<CardId>().map(move |card| (p, card)))
-            .filter_map(|(owner, card)| {
+            .flat_map(|p| duel.players[p].sigils.iter().zip(&cfg.sigils[p]).map(move |(c, s)| (p, c.id, s)))
+            .filter_map(|(owner, card, s)| {
                 let c = duel.card(card)?;
-                let def = data.as_deref().and_then(|d| d.sigils.iter().find(|s| s.name == c.name));
-                let curse = def.is_none() && data.as_deref().is_some_and(|d| d.curses.iter().any(|x| x.name == c.name));
+                let def = data.as_deref().and_then(|d| d.sigil(&s.id));
+                let amplified = s.id.ends_with('+');
+                let level = if amplified { rogue::AMPLIFIED_LEVEL } else { 0 };
+                let hex = data.as_deref().and_then(|d| d.curse(s.id.trim_end_matches('+'))).filter(|_| def.is_none());
+                let text = def.map(|s| s.text()).or_else(|| hex.map(|x| x.at(level).text.clone())).unwrap_or_default();
                 Some(crate::battle::SigilBadge {
                     card,
                     owner,
                     name: c.name.clone(),
                     icon: self.paths.sigils.join(def.map_or("", |s| s.icon.as_str())),
-                    text: c.text.clone(),
-                    curse,
+                    text,
+                    curse: hex.is_some(),
                 })
             })
             .collect()
@@ -458,8 +462,10 @@ impl AppView {
             max_turns: None,
             starting_lp,
             extra,
+            // The run's: `apply_curses`.
+            sigils: Default::default(),
         };
-        // A Shadow Duel's curses.
+        // The run's sigils, and a Shadow Duel's curses.
         if let Some(run) = &run {
             let data = self.rogue_data()?;
             rogue::apply_curses(run, &data, &db, HUMAN, &mut cfg, &mut decks);

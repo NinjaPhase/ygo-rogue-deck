@@ -271,12 +271,22 @@ impl SigilDef {
         !self.effects.is_empty() || !self.start.is_empty()
     }
 
-    /// Whether it needs the duel engine for part of what it does: stat
-    /// boosts, card effects, what it does as a duel starts, the opening
-    /// hand and hand size, Phoenix Feather's save, weighted coins and dice,
-    /// Pure Chaos. Duels run only YGOScript, and sigils have none yet, so
-    /// such a sigil doesn't work (see [`super::RogueData::gate`]). LP,
-    /// coins, prices, turn order and the shop are the run's, and work.
+    /// It in a Duel: `None` with no script (all it does is the run's).
+    pub fn duel_card(&self, db: &crate::card::CardDb) -> Option<crate::engine::SigilCard> {
+        db.sigil_scripted(&self.id).then(|| crate::engine::SigilCard { id: self.id.clone(), name: self.name.clone() })
+    }
+
+    /// Whether what it does in a Duel is all there: nothing, or scripted.
+    pub fn works_in_duel(&self, db: &crate::card::CardDb) -> bool {
+        !self.duel_half() || db.sigil_scripted(&self.id)
+    }
+
+    /// Whether it needs a script for part of what it does: stat boosts,
+    /// card effects, what it does as a duel starts, the opening hand and
+    /// hand size, Phoenix Feather's save, weighted coins and dice, Pure
+    /// Chaos. Duels run only YGOScript, so without one such a sigil doesn't
+    /// work (see [`super::RogueData::gate`]). LP, coins, prices, turn order
+    /// and the shop are the run's, and work.
     pub fn duel_half(&self) -> bool {
         self.has_effects()
             || self.has_boost()

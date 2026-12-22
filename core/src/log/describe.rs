@@ -21,6 +21,7 @@ fn loc_word(loc: Location) -> &'static str {
         Location::FieldZone => "field zone",
         Location::Banished => "banished",
         Location::Extra => "extra",
+        Location::Sigil => "sigil",
     }
 }
 

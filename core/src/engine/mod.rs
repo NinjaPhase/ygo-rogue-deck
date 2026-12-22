@@ -412,11 +412,21 @@ pub struct Duel {
 impl Duel {
     /// Create a duel, shuffle both decks, deal opening hands and enter the
     /// first turn's Draw Phase. Returns the duel and the opening events.
-    pub fn new(db: CardDb, decks: [Vec<CardId>; 2], cfg: DuelConfig) -> Result<(Self, Vec<Event>), DuelError> {
+    pub fn new(mut db: CardDb, decks: [Vec<CardId>; 2], cfg: DuelConfig) -> Result<(Self, Vec<Event>), DuelError> {
         for deck in decks.iter().chain(cfg.extra.iter()) {
             if let Some(&id) = deck.iter().find(|&&id| db.get(id).is_none()) {
                 return Err(DuelError::UnknownCard(id));
             }
+        }
+        // Each sigil and curse, a copy too, stands in the card list as an
+        // entry of its own.
+        let mut sigil_ids: [Vec<CardId>; 2] = Default::default();
+        for (n, (p, s)) in cfg.sigils.iter().enumerate().flat_map(|(p, l)| l.iter().map(move |s| (p, s))).enumerate() {
+            let id = SIGIL_ID_BASE + n as CardId;
+            if !db.insert_sigil(id, &s.id, &s.name) {
+                return Err(DuelError::UnknownSigil(s.id.clone()));
+            }
+            sigil_ids[p].push(id);
         }
         let mut rng = ChaCha8Rng::seed_from_u64(cfg.seed);
         let given = decks.clone();
@@ -564,7 +574,9 @@ impl Duel {
             counter_picks: Vec::new(),
         };
         for p in 0..2 {
-            duel.players[p].extra = Pile::from_cards(dealt(p, &duel.cfg.extra[p], duel.decks[p].len()));
+            let main = duel.decks[p].len();
+            duel.players[p].extra = Pile::from_cards(dealt(p, &duel.cfg.extra[p], main));
+            duel.players[p].sigils = dealt(p, &sigil_ids[p], main + duel.cfg.extra[p].len());
             if let Some(lp) = duel.cfg.starting_lp {
                 duel.players[p].lp = lp[p];
             }
@@ -774,6 +786,7 @@ impl Duel {
             Location::Deck => p.deck.get(r.idx).copied(),
             Location::Banished => p.banished.get(r.idx).copied(),
             Location::Extra => p.extra.get(r.idx).copied(),
+            Location::Sigil => p.sigils.get(r.idx).map(|c| c.id),
             Location::Monster | Location::SpellTrap | Location::FieldZone => self.field_card(r).map(|f| f.card),
         }
     }
@@ -788,6 +801,7 @@ impl Duel {
             Location::Deck => p.deck.card(r.idx),
             Location::Banished => p.banished.card(r.idx),
             Location::Extra => p.extra.card(r.idx),
+            Location::Sigil => p.sigils.get(r.idx).copied(),
             Location::Monster | Location::SpellTrap | Location::FieldZone => return self.field_card(r).map(FieldCard::tracked),
         };
         card.map(Card::tracked)
@@ -812,6 +826,9 @@ impl Duel {
                 if let Some(i) = pile.find(t) {
                     return Some(CardRef::new(q, loc, i));
                 }
+            }
+            if let Some(i) = p.sigils.iter().position(|c| c.tracked() == t) {
+                return Some(CardRef::sigil(q, i));
             }
         }
         None

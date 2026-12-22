@@ -57,6 +57,8 @@ card like yours.
 | `core/src/engine/script.rs` | The VM and every action |
 | `core/examples/ygoc.rs` | The compiler command |
 | `assets/data/cards/cards.dat`, `cards.idx` | The compiled output, committed |
+| `core/scripts/rogue/` | Rogue Mode's sigils and curses (section 9b) |
+| `assets/data/cards/sigils.dat`, `sigils.idx` | The compiled sigils and curses, committed |
 
 ```sh
 # Compile everything (also updates cards.db's `unimplemented` column)
@@ -75,7 +77,7 @@ expected. A card scripted twice is an error naming the first place
 (`one-script-per-card`). The test
 `ygoscript_vol1::the_compiled_files_are_up_to_date` fails if the
 committed `cards.dat` isn't what the sources compile to: always commit
-`cards.dat`, `cards.idx` and `cards.db` together.
+`cards.dat`, `cards.idx`, `sigils.dat`, `sigils.idx` and `cards.db` together.
 
 ---
 
@@ -575,6 +577,71 @@ compiles as if written out.
 
 ---
 
+## 9b. Sigils and curses (Rogue Mode)
+
+A Rogue Mode sigil or curse is scripted like a card, in
+`core/scripts/rogue/sigils.ygo` or `curses.ygo`. Read section 14 of
+CARD_INTERPRETATIONS.md first: it is **not a card**.
+
+```
+sigil tribute_power {
+    effect {
+        label: "Level 5 or higher monsters you control gain 400 ATK.";
+        continuous: [ boost(level >= 5 & controlled, 400, 0) ];
+    }
+}
+
+curse frailty {
+    effect {
+        label: "Your monsters lose 200 ATK during this boss duel.";
+        continuous: [ boost(controlled, -200, 0) ];
+    }
+    amplified {
+        effect {
+            label: "Your monsters lose 400 ATK during this duel.";
+            continuous: [ boost(controlled, -400, 0) ];
+        }
+    }
+}
+```
+
+- **The name is its `id`** in `assets/data/rogue/sigils/*.json` or
+  `curses.json`. An id that isn't there, or one scripted twice, is a compile
+  error naming the place.
+- **Only `effect` blocks.** No `summon`, `materials` or `lists`. Procs and
+  templates work, and it may have several effects of the same kind.
+- **`label:` is its text** (`SigilDef::text`, a curse's `text`), or the
+  sentence of it that acts in a Duel: PSCT, with "LP". The test
+  `sigils::labels_are_the_sigils_text` checks it.
+- **Whose:** `$user` is the player holding it, so "monsters you control" is
+  `controlled`. A curse is held by the cursed duelist, or by the boss when
+  its data says `"seat": "boss"`.
+- **`amplified { ... }`** (curses only) holds every effect it has from
+  Challenge level 2, in place of the others. Needed when the data's
+  `amplified` changes what it does in a Duel, not only its numbers in the run.
+- **Lasting effects (`continuous:`) work now.** Boosts and rules apply from
+  the start of the Duel, and no card negates them or protects from them.
+- **Not yet:** effects that trigger or are activated, `limit:`, choices made
+  in the run, the opening hand and hand size. They compile, but nothing in
+  the Duel starts them: don't script a sigil that needs one, or the game
+  would offer it with that part missing (rule `no-shortcuts`).
+- **What the run does** (coins, the shop, starting LP, turn order) stays in
+  the sigil's JSON (`run`, `start_lp`...), not in the script.
+
+Once compiled, a sigil or curse with a script is offered in the game
+(`RogueData::gate`), and a fusion is made once the fusion itself has one.
+
+```sh
+cargo run -p duel_core --example ygoc -- --check sigils     # or curses: what is left
+cargo run -p duel_core --example ygoc -- --disasm frailty+  # `+`: the amplified version
+python tools/rogue/parity_path.py                           # update PARITY_PATH.md
+```
+
+In a test, `common::sigil_duel(&["dark_orb"], &["frailty+"])` starts a Duel
+with those on each side (`core/tests/it/sigils.rs`).
+
+---
+
 ## 10. Recipes: common card shapes
 
 ```
@@ -747,4 +814,4 @@ leave the card unimplemented and say why. Never approximate (rule
 - `win(...)` is checked for cards in the hand only.
 - `lock_position` takes one Type.
 - `$event.destroys` sees `destroy`s only.
-- Sigils and curses have no duel effects yet.
+- Sigils and curses have lasting effects only (section 9b).

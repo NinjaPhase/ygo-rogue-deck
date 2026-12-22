@@ -179,6 +179,8 @@ fn zone_kind(loc: Location) -> u16 {
         Location::SpellTrap => 5,
         Location::FieldZone => 6,
         Location::Extra => 7,
+        // No zone of cards: no code can ask for it.
+        Location::Sigil => u16::MAX,
     }
 }
 

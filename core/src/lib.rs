@@ -28,7 +28,7 @@ pub mod update;
 pub use action::{Action, AttackTarget};
 pub use ai::{Agent, Decision, ExecutorKind, PassAgent, RuleAgent};
 pub use card::{CardData, CardDb, CardId, CardSet, DeckFile, DeckList, Link, PackOdds, Rarity, Region, Relation};
-pub use engine::{Duel, DuelConfig, Marks, Timer, PickProgress, Prompt, PromptKind, SIGIL_ID_BASE};
+pub use engine::{Duel, DuelConfig, SigilCard, Marks, Timer, PickProgress, Prompt, PromptKind, SIGIL_ID_BASE};
 pub use event::Event;
 pub use phase::Phase;
 pub use save::{Mode, SaveData, SaveStore, SlotInfo, StartKind};
@@ -46,6 +46,8 @@ pub enum DuelError {
     Scripts(String),
     #[error("unknown card id {0}")]
     UnknownCard(CardId),
+    #[error("sigil or curse {0:?} has no script")]
+    UnknownSigil(String),
     #[error("illegal action {0:?}")]
     IllegalAction(Action),
     #[error("the duel is already over")]

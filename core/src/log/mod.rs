@@ -84,6 +84,10 @@ pub struct Header {
     #[serde(default)]
     pub rogue: Option<RogueInfo>,
     pub decks: [DeckInfo; 2],
+    /// Each seat's Rogue Mode sigils and curses in the duel, by script id
+    /// (a curse's amplified version ends in `+`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sigils: Vec<Vec<String>>,
     pub seed: u64,
     pub first_player: PlayerId,
     pub starting_lp: [i32; 2],
@@ -181,6 +185,11 @@ impl Header {
             seats,
             rogue: None,
             decks,
+            sigils: if rec.cfg.sigils.iter().all(Vec::is_empty) {
+                Vec::new()
+            } else {
+                rec.cfg.sigils.iter().map(|l| l.iter().map(|s| s.id.clone()).collect()).collect()
+            },
             seed: rec.cfg.seed,
             first_player: rec.cfg.first_player,
             starting_lp: rec.cfg.starting_lp.unwrap_or([STARTING_LP; 2]),

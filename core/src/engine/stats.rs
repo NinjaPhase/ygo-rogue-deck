@@ -674,8 +674,16 @@ impl Duel {
         self.chain.iter().any(|l| l.card_activation && l.is == Some(f.tracked()))
     }
 
-    /// The face-up cards with a rule of `kind` (`op::rule::*`): where each
-    /// is, the predicate's address.
+    /// The lasting effects of `p`'s sigils, then curses: no card negates
+    /// them (rule `only-sigils-negate-sigils`; Relic Seal's are not in the
+    /// Duel at all).
+    fn sigil_effects(&self, p: PlayerId) -> impl Iterator<Item = (CardRef, &Continuous)> {
+        let of = move |(i, s): (usize, &Card)| self.card(s.id).into_iter().flat_map(CardData::continuous).map(move |c| (CardRef::sigil(p, i), c));
+        self.players[p].sigils.iter().enumerate().flat_map(of)
+    }
+
+    /// The face-up cards (and sigils) with a rule of `kind`
+    /// (`op::rule::*`): where each is, the predicate's address.
     pub(super) fn rules(&self, kind: u16) -> Vec<(CardRef, u16)> {
         let mut out = Vec::new();
         for p in 0..2 {
@@ -691,6 +699,13 @@ impl Duel {
                     {
                         out.push((r, pred));
                     }
+                }
+            }
+            for (r, c) in self.sigil_effects(p) {
+                if let Continuous::Rule { kind: k, pred } = *c
+                    && k == kind
+                {
+                    out.push((r, pred));
                 }
             }
         }
@@ -744,7 +759,8 @@ impl Duel {
     }
 
     /// The lasting effects of every face-up card on the field whose
-    /// effects aren't negated: (its controller, where it is, the effect).
+    /// effects aren't negated, and of the sigils: (its controller, where it
+    /// is, the effect).
     pub(super) fn continuous(&self) -> Vec<(PlayerId, CardRef, Continuous)> {
         let _s = crate::prof::span("duel.continuous");
         let negators = self.negators();
@@ -765,6 +781,7 @@ impl Duel {
                     out.extend(e.continuous.iter().map(|c| (p, r, c.clone())));
                 }
             }
+            out.extend(self.sigil_effects(p).map(|(r, c)| (p, r, c.clone())));
         }
         out
     }

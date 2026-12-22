@@ -596,7 +596,7 @@ impl Battle {
                 let i = d.players[r.player].banished.len().checked_sub(1)?;
                 self.banished_seen(CardRef::new(r.player, Location::Banished, i))
             }
-            Location::Deck | Location::Extra => None,
+            Location::Deck | Location::Extra | Location::Sigil => None,
         }
     }
 

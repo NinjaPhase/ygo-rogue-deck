@@ -12,7 +12,7 @@ use super::ast::*;
 use super::op::{self, Op, category};
 use super::smart::*;
 use super::{Error, Idents};
-use crate::effects::{ATTRIBUTES, RACES};
+use crate::effects::{ALL_RACES, ATTRIBUTES, RACES};
 
 /// One card's compiled entry.
 #[derive(Debug, Clone, PartialEq)]
@@ -72,7 +72,11 @@ struct Cx<'a> {
 
 pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardCode, Error> {
     let err = |pos: &Pos, msg: String| Error { file: file.into(), line: pos.line, col: pos.col, msg };
-    let code = idents.code(&card.ident).map_err(|m| err(&card.pos, m))?;
+    // A sigil or curse has no card code: it is known by its id.
+    let code = match card.kind {
+        BlockKind::Card => idents.code(&card.ident).map_err(|m| err(&card.pos, m))?,
+        _ => 0,
+    };
     let mut cx = Cx { file, idents, out: Vec::new(), spans: Vec::new(), preds: Vec::new(), targets: Vec::new(), outs: Vec::new(), tributing: false, banishing: false };
     cx.op(Op::Card);
     put_u32(&mut cx.out, code);
@@ -959,7 +963,7 @@ fn mentions(e: &Expr, word: &str) -> bool {
 fn constant(name: &str) -> Option<i32> {
     let lower = name.to_ascii_lowercase().replace('_', "-");
     // `SEA_SERPENT` is "sea serpent"; `BEAST_WARRIOR` "beast-warrior".
-    if let Some(i) = RACES.iter().position(|r| *r == lower || *r == lower.replace('-', " ")) {
+    if let Some(i) = ALL_RACES.iter().position(|r| *r == lower || *r == lower.replace('-', " ")) {
         return Some(i as i32);
     }
     if let Some(i) = ATTRIBUTES.iter().position(|a| *a == lower) {

@@ -200,6 +200,7 @@ impl Fields<'_> {
                 Location::Banished => p.banished.get(r.idx).map(|&c| (c, !self.after.banished_face_down(r))),
                 Location::Deck => p.deck.get(r.idx).map(|&c| (c, false)),
                 Location::Extra => p.extra.get(r.idx).map(|&c| (c, false)),
+                Location::Sigil => p.sigils.get(r.idx).map(|c| (c.id, true)),
             }
         };
         look(&self.after.players[r.player]).or_else(|| look(&self.before[r.player]))

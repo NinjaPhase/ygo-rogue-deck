@@ -72,6 +72,7 @@ pub fn sort_key(db: &CardDb, id: CardId, bonus: (i32, i32)) -> BaseKey {
                 CardKind::Monster => 0,
                 CardKind::Spell => 1,
                 CardKind::Trap => 2,
+                CardKind::Sigil => 3,
             };
             (kind, Reverse(c.level), Reverse(c.atk + bonus.0), Reverse(c.def + bonus.1), spell_trap_rank(c), c.name.clone(), id)
         }
@@ -141,5 +142,6 @@ fn card_type_rank(c: &CardData) -> u8 {
         CardKind::Monster => 1,
         CardKind::Spell => 4,
         CardKind::Trap => 5,
+        CardKind::Sigil => 6,
     }
 }

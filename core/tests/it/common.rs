@@ -2,6 +2,8 @@
 //! file that needs one of these to do something else defines its own, which
 //! hides this one there.
 #![allow(dead_code)]
+use std::sync::OnceLock;
+
 use duel_core::action::AttackTarget;
 use duel_core::engine::PromptKind;
 use duel_core::event::Event;
@@ -13,9 +15,8 @@ const SILVER_FANG: CardId = 90357090;
 
 /// The real cards, with their scripts.
 pub fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
+    static DB: OnceLock<CardDb> = OnceLock::new();
+    DB.get_or_init(|| CardDb::load(format!("{DIR}/cards.db")).unwrap()).clone()
 }
 
 /// A monster put in `p`'s zone.
@@ -203,4 +204,45 @@ pub fn attack_options(d: &Duel, attacker: usize) -> Vec<AttackTarget> {
             _ => None,
         })
         .collect()
+}
+
+/// The Rogue data.
+pub fn rogue_data() -> duel_core::rogue::RogueData {
+    use duel_core::rogue::RogueData;
+    static DATA: OnceLock<RogueData> = OnceLock::new();
+    DATA.get_or_init(|| RogueData::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/rogue")).unwrap()).clone()
+}
+
+/// The sigils and curses `ids`, as a Duel takes them (`DuelConfig::sigils`),
+/// in that order: `frailty+` for a curse's amplified version. One with no
+/// script fails the test.
+pub fn sigil_cards(ids: &[&str]) -> Vec<SigilCard> {
+    let (data, db) = (rogue_data(), db());
+    let card = |id: &str| match data.sigil(id) {
+        Some(s) => s.duel_card(&db),
+        None => {
+            let plain = id.trim_end_matches('+');
+            data.curse(plain).unwrap_or_else(|| panic!("no sigil or curse {id}")).duel_card(&db, plain != id)
+        }
+    };
+    ids.iter().map(|id| card(id).unwrap_or_else(|| panic!("{id} has no script"))).collect()
+}
+
+/// [`duel`] in turn 3, each player with those sigils and curses (see
+/// [`sigil_cards`]).
+pub fn sigil_duel(mine: &[&str], theirs: &[&str]) -> Duel {
+    let deck = vec![SILVER_FANG; 40];
+    let cfg = DuelConfig { sigils: [sigil_cards(mine), sigil_cards(theirs)], ..Default::default() };
+    let (mut d, _) = Duel::new(db(), [deck.clone(), deck], cfg).unwrap();
+    while d.phase != Phase::Main1 {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    d.turn = 3;
+    d
+}
+
+/// The ATK and DEF of the monster in `p`'s zone.
+pub fn stats(d: &Duel, p: PlayerId, zone: usize) -> (i32, i32) {
+    let r = CardRef::monster(p, zone);
+    (d.atk(r), d.def(r))
 }

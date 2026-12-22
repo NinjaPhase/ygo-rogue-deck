@@ -1,0 +1,68 @@
+{
+  "name": "Sigil boosts: Tribute Power, Dark Orb and Demonic Sword against Frailty and Empowered Rival",
+  "desc": "Your Summoned Skull (DARK, Level 6) is 2500 + 400 + 200 + 100 - 200 = 3000 ATK, 1200 + 200 = 1400 DEF; your Celtic Guardian 1400 + 100 - 200 = 1300. The opponent's Battle Ox is 1700 + 200 = 1900. Skill Drain (Set) negates none of it.",
+  "seed": 7,
+  "round": 2,
+  "character": "yami_yugi",
+  "lp": 6000,
+  "sigils": [
+    "tribute_power",
+    "dark_orb",
+    "demonic_sword"
+  ],
+  "curses": [
+    "frailty",
+    "enemy_power"
+  ],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "deck": [
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Celtic Guardian",
+    "Summoned Skull",
+    "Summoned Skull",
+    "Silver Fang",
+    "Silver Fang",
+    "Silver Fang",
+    46986414,
+    "Dark Hole"
+  ],
+  "board": {
+    "turn": 2,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Silver Fang",
+        "Dark Hole"
+      ],
+      "monsters": [
+        {
+          "card": "Summoned Skull",
+          "pos": "atk"
+        },
+        {
+          "card": "Celtic Guardian",
+          "pos": "atk"
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Skill Drain"
+        }
+      ]
+    },
+    "them": {
+      "hand": [
+        "Blue-Eyes White Dragon"
+      ],
+      "monsters": [
+        {
+          "card": "Battle Ox",
+          "pos": "atk"
+        }
+      ]
+    }
+  }
+}

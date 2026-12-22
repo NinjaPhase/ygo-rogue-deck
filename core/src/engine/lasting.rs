@@ -775,7 +775,7 @@ impl Duel {
     }
 
     /// The face-up Spells and Traps with a `trigger` effect, whose own
-    /// activation isn't still on the chain: where, the card, and whose
+    /// activation isn't still on the chain, and the sigils with one: where, the card, and whose
     /// events it answers.
     pub(super) fn watchers(&self, trigger: Trigger) -> Vec<(CardRef, CardId, Vec<PlayerId>)> {
         let mut out = Vec::new();
@@ -785,6 +785,11 @@ impl Duel {
                 let Some(e) = self.card(f.card).and_then(|c| c.effects.iter().find(|e| e.trigger == trigger)) else { continue };
                 if !self.unresolved(at) {
                     out.push((at, f.card, players_for(e.whose, p).to_vec()));
+                }
+            }
+            for (i, s) in self.players[p].sigils.iter().enumerate() {
+                if let Some(e) = self.effect(s.id, trigger) {
+                    out.push((CardRef::sigil(p, i), s.id, players_for(e.whose, p)));
                 }
             }
         }

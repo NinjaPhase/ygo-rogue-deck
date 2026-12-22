@@ -1,0 +1,269 @@
+// Rogue Mode's sigils, by their ids in assets/data/rogue/sigils. A sigil is
+// not a card (rules `sigils-...`, CARD_INTERPRETATIONS.md): it has only
+// effects. `$user` is the player holding it, and `controlled` "you control".
+// The label is the sigil's text (its part that acts in a Duel).
+
+// ATK/DEF boosts.
+
+sigil warrior_blade {
+    effect {
+        label: "Warrior and Beast-Warrior monsters you control gain 300 ATK.";
+        continuous: [ boost((race == WARRIOR | race == BEAST_WARRIOR) & controlled, 300, 0) ];
+    }
+}
+
+sigil dragon_crest {
+    effect {
+        label: "Dragon monsters you control gain 400 ATK/DEF.";
+        continuous: [ boost(race == DRAGON & controlled, 400, 400) ];
+    }
+}
+
+sigil wildwood_charm {
+    effect {
+        label: "Insect and Plant monsters you control gain 300 ATK.";
+        continuous: [ boost((race == INSECT | race == PLANT) & controlled, 300, 0) ];
+    }
+}
+
+sigil fiend_horn {
+    effect {
+        label: "Fiend monsters you control gain 300 ATK.";
+        continuous: [ boost(race == FIEND & controlled, 300, 0) ];
+    }
+}
+
+sigil light_orb {
+    effect {
+        label: "LIGHT monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(attribute == LIGHT & controlled, 200, 200) ];
+    }
+}
+
+sigil dark_orb {
+    effect {
+        label: "DARK monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(attribute == DARK & controlled, 200, 200) ];
+    }
+}
+
+sigil ancient_gear {
+    effect {
+        label: "Machine monsters you control gain 300 ATK.";
+        continuous: [ boost(race == MACHINE & controlled, 300, 0) ];
+    }
+}
+
+sigil armory_crest {
+    effect {
+        label: "Equipped monsters you control gain 300 ATK.";
+        continuous: [ boost(equips > 0 & controlled, 300, 0) ];
+    }
+}
+
+sigil beast_fang {
+    effect {
+        label: "Beast and Beast-Warrior monsters you control gain 300 ATK.";
+        continuous: [ boost((race == BEAST | race == BEAST_WARRIOR) & controlled, 300, 0) ];
+    }
+}
+
+sigil demonic_sword {
+    effect {
+        label: "Monsters you control gain 100 ATK.";
+        continuous: [ boost(controlled, 100, 0) ];
+    }
+}
+
+sigil earth_orb {
+    effect {
+        label: "EARTH monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(attribute == EARTH & controlled, 200, 200) ];
+    }
+}
+
+sigil ember_orb {
+    effect {
+        label: "FIRE monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(attribute == FIRE & controlled, 200, 200) ];
+    }
+}
+
+sigil gale_orb {
+    effect {
+        label: "WIND monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(attribute == WIND & controlled, 200, 200) ];
+    }
+}
+
+sigil tide_orb {
+    effect {
+        label: "WATER monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(attribute == WATER & controlled, 200, 200) ];
+    }
+}
+
+sigil granite_heart {
+    effect {
+        label: "Rock monsters you control gain 300 ATK.";
+        continuous: [ boost(race == ROCK & controlled, 300, 0) ];
+    }
+}
+
+sigil normal_power {
+    effect {
+        label: "Normal Monsters you control gain 400 ATK.";
+        continuous: [ boost(monster & !effect & !ritual & !fusion & controlled, 400, 0) ];
+    }
+}
+
+sigil scales_and_claws {
+    effect {
+        label: "Dinosaur and Reptile monsters you control gain 300 ATK.";
+        continuous: [ boost((race == DINOSAUR | race == REPTILE) & controlled, 300, 0) ];
+    }
+}
+
+sigil shell_spikes {
+    effect {
+        label: "Aqua, Fish and Sea Serpent monsters you control gain 300 ATK.";
+        continuous: [ boost((race == AQUA | race == FISH | race == SEA_SERPENT) & controlled, 300, 0) ];
+    }
+}
+
+sigil silver_halo {
+    effect {
+        label: "Fairy monsters you control gain 300 ATK.";
+        continuous: [ boost(race == FAIRY & controlled, 300, 0) ];
+    }
+}
+
+sigil tiny_courage {
+    effect {
+        label: "Level 3 or lower monsters you control gain 400 ATK.";
+        continuous: [ boost(level <= 3 & controlled, 400, 0) ];
+    }
+}
+
+sigil tribute_power {
+    effect {
+        label: "Level 5 or higher monsters you control gain 400 ATK.";
+        continuous: [ boost(level >= 5 & controlled, 400, 0) ];
+    }
+}
+
+sigil veterans_might {
+    effect {
+        label: "Level 4 monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(level == 4 & controlled, 200, 200) ];
+    }
+}
+
+sigil wind_plume {
+    effect {
+        label: "Winged Beast monsters you control gain 300 ATK.";
+        continuous: [ boost(race == WINGED & controlled, 300, 0) ];
+    }
+}
+
+sigil zombie_crystal {
+    effect {
+        label: "Zombie monsters you control gain 300 ATK.";
+        continuous: [ boost(race == ZOMBIE & controlled, 300, 0) ];
+    }
+}
+
+sigil lightning_fire {
+    effect {
+        label: "Pyro and Thunder monsters you control gain 300 ATK.";
+        continuous: [ boost((race == PYRO | race == THUNDER) & controlled, 300, 0) ];
+    }
+}
+
+sigil chitin_carapace {
+    effect {
+        label: "Insect monsters you control gain 800 DEF.";
+        continuous: [ boost(race == INSECT & controlled, 0, 800) ];
+    }
+}
+
+sigil millennium_shield {
+    effect {
+        label: "Monsters you control gain 600 DEF.";
+        continuous: [ boost(controlled, 0, 600) ];
+    }
+}
+
+sigil divine_might {
+    effect {
+        label: "Divine-Beast monsters you control gain 1000 ATK.";
+        continuous: [ boost(race == DIVINE_BEAST & controlled, 1000, 0) ];
+    }
+}
+
+sigil level_bonus {
+    effect {
+        label: "\"LV\" monsters you control gain 400 ATK.";
+        continuous: [ boost(archetype("LV") & controlled, 400, 0) ];
+    }
+}
+
+sigil ritual_vestment {
+    effect {
+        label: "Ritual Monsters you control gain 300 ATK/DEF.";
+        continuous: [ boost(ritual & controlled, 300, 300) ];
+    }
+}
+
+sigil trap_weaver {
+    effect {
+        label: "Trap Monsters you control gain 400 ATK/DEF.";
+        continuous: [ boost(trap & controlled, 400, 400) ];
+    }
+}
+
+sigil token_regiment {
+    effect {
+        label: "Tokens you control gain 750 ATK.";
+        continuous: [ boost(token & controlled, 750, 0) ];
+    }
+}
+
+// Fusions.
+
+sigil chaos_orb {
+    effect {
+        label: "LIGHT and DARK monsters you control gain 400 ATK.";
+        continuous: [ boost((attribute == LIGHT | attribute == DARK) & controlled, 400, 0) ];
+    }
+}
+
+sigil masterwork_blade {
+    effect {
+        label: "Monsters you control gain 800 ATK.";
+        continuous: [ boost(controlled, 800, 0) ];
+    }
+}
+
+// Cursed sigils.
+
+sigil brittle_armor {
+    effect {
+        label: "Monsters you control gain 900 DEF. Monsters you control lose 300 ATK.";
+        continuous: [ boost(controlled, -300, 900) ];
+    }
+}
+
+sigil cracked_sword {
+    effect {
+        label: "Monsters you control gain 300 ATK. Monsters you control lose 1000 DEF.";
+        continuous: [ boost(controlled, 300, -1000) ];
+    }
+}
+
+sigil golden_grave {
+    effect {
+        label: "Monsters you control lose 400 DEF.";
+        continuous: [ boost(controlled, 0, -400) ];
+    }
+}

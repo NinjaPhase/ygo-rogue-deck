@@ -42,6 +42,9 @@ pub enum Location {
     Banished,
     /// The Extra Deck (Fusion Monsters).
     Extra,
+    /// A player's Rogue Mode sigils and curses. Not a place for cards: what
+    /// is here is no card, on no field (rule `sigils-are-not-cards`).
+    Sigil,
 }
 
 /// A reference to one card slot: `idx` is the hand/zone/pile index.
@@ -73,6 +76,9 @@ impl CardRef {
     }
     pub fn extra(player: PlayerId, idx: usize) -> Self {
         Self::new(player, Location::Extra, idx)
+    }
+    pub fn sigil(player: PlayerId, idx: usize) -> Self {
+        Self::new(player, Location::Sigil, idx)
     }
 }
 
@@ -543,6 +549,10 @@ pub struct Player {
     pub graveyard: Pile,
     pub banished: Pile,
     pub extra: Pile,
+    /// Its sigils and curses in force this Duel, in the order the run holds
+    /// them, curses last (`DuelConfig::sigils`). They never change.
+    #[serde(default)]
+    pub sigils: Vec<Card>,
     /// GY cards that were properly summoned (revivable Fusion Monsters).
     pub grave_proper: Vec<CardId>,
     pub normal_summoned_this_turn: bool,

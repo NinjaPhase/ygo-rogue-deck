@@ -9,11 +9,15 @@
 //! ```
 //!
 //! Compiles every `.ygo` file under the source folder into `cards.dat` and
-//! `cards.idx` in the output folder; card names (`legendary_sword`) are
+//! `cards.idx` in the output folder, and its `sigil` and `curse` blocks
+//! (Rogue Mode's) into `sigils.dat` and `sigils.idx`, named by their ids in
+//! `assets/data/rogue` (`--rogue` for another); card names (`legendary_sword`) are
 //! looked up in `cards.db` there (`--db` for another). It then marks in
 //! that database which cards are `unimplemented`: ones that need a script
 //! (any but a Normal Monster or a Token) and have none. `--disasm <card>`
-//! prints a compiled card's bytecode instead (`--disasm all`: every card's).
+//! prints a compiled card's bytecode instead (`--disasm all`: every card's);
+//! a sigil's or curse's id works too (`--disasm warrior_blade`, and
+//! `frailty+` for a curse's amplified version).
 //!
 //! `--check <list>` compiles nothing: for each card of a set (its code in
 //! `cards.db`'s `set_cards`, `VOL6`), of a file (one card a line: its
@@ -21,11 +25,14 @@
 //! `,`, it says whether the card needs nothing (a Normal Monster), is
 //! scripted already (where: a reprint isn't scripted again) or needs a
 //! script. A card listed twice, or a name no card has, is flagged.
+//! `--check sigils` and `--check curses` list Rogue Mode's: what each does
+//! in a Duel is scripted already, still needs a script, or is nothing.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use duel_core::card::CardDb;
+use duel_core::rogue::RogueData;
 use duel_core::script::{self, Idents};
 
 fn main() -> ExitCode {
@@ -33,16 +40,18 @@ fn main() -> ExitCode {
     let mut src = PathBuf::from("core/scripts");
     let mut out = PathBuf::from("assets/data/cards");
     let mut db_path = None;
+    let mut rogue = PathBuf::from("assets/data/rogue");
     let mut disasm = None;
     let mut check = None;
     while let Some(a) = args.next() {
         match a.as_str() {
             "-o" => out = args.next().map(PathBuf::from).unwrap_or(out),
             "--db" => db_path = args.next().map(PathBuf::from),
+            "--rogue" => rogue = args.next().map(PathBuf::from).unwrap_or(rogue),
             "--disasm" => disasm = args.next(),
             "--check" => check = args.next(),
             "-h" | "--help" => {
-                eprintln!("usage: ygoc [<scripts dir>] [-o <out dir>] [--db <cards.db>] [--disasm <card> | --check <set code | file | names>]");
+                eprintln!("usage: ygoc [<scripts dir>] [-o <out dir>] [--db <cards.db>] [--rogue <rogue data dir>] [--disasm <card | sigil> | --check <set code | file | names | sigils | curses>]");
                 return ExitCode::SUCCESS;
             }
             _ => src = PathBuf::from(a),
@@ -63,6 +72,23 @@ fn main() -> ExitCode {
             eprintln!("ygoc: no cards.dat / cards.idx in {}", out.display());
             return ExitCode::FAILURE;
         };
+        // A sigil or curse, unless a card has that name.
+        if card != "all" && card.parse::<u32>().is_err() && idents.code(&card).is_err()
+            && let (Ok(dat), Ok(idx)) = (read("sigils.dat"), read("sigils.idx"))
+            && let Ok(f) = script::file::SigilFile::read(dat, idx, script::file::game_version())
+            && f.entry(&card).is_some()
+        {
+            return match script::disasm::disasm_sigil(&f, &card, &idents) {
+                Ok(text) => {
+                    print!("{text}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("ygoc: {e}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         let result = script::file::DatFile::read(dat, idx, script::file::game_version()).and_then(|f| {
             // Every card, in code order (to compare two builds).
             if card == "all" {
@@ -91,6 +117,17 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let data = match RogueData::load(&rogue) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("ygoc: {}: {e}", rogue.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Some(kind @ ("sigils" | "curses")) = check.as_deref() {
+        check_sigils(kind, &data, &sources);
+        return ExitCode::SUCCESS;
+    }
     if let Some(list) = check {
         return match check_list(&list, &db_path, &db, &idents, &sources) {
             Ok(()) => ExitCode::SUCCESS,
@@ -100,7 +137,7 @@ fn main() -> ExitCode {
             }
         };
     }
-    let (dat, idx) = match script::compile_sources(&sources, &idents) {
+    let compiled = match script::compile_all(&sources, &idents, &data.script_ids()) {
         Ok(files) => files,
         Err(errors) => {
             for e in &errors {
@@ -110,14 +147,15 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    for (name, bytes) in [("cards.dat", &dat), ("cards.idx", &idx)] {
+    let ((dat, idx), (sigil_dat, sigil_idx)) = (compiled.cards, compiled.sigils);
+    for (name, bytes) in [("cards.dat", &dat), ("cards.idx", &idx), ("sigils.dat", &sigil_dat), ("sigils.idx", &sigil_idx)] {
         if let Err(e) = std::fs::write(out.join(name), bytes) {
             eprintln!("ygoc: {}: {e}", out.join(name).display());
             return ExitCode::FAILURE;
         }
     }
     // Which cards the game can't play as printed yet.
-    if let Err(e) = db.load_scripts(dat.clone(), idx.clone()) {
+    if let Err(e) = db.load_scripts(dat.clone(), idx.clone()).and_then(|()| db.load_sigils(sigil_dat.clone(), sigil_idx)) {
         eprintln!("ygoc: {e}");
         return ExitCode::FAILURE;
     }
@@ -130,7 +168,45 @@ fn main() -> ExitCode {
     let count = (idx.len() - 16) / 12;
     println!("ygoc: {count} card(s) from {} file(s) → {} ({} bytes)", sources.len(), out.join("cards.dat").display(), dat.len());
     println!("ygoc: {} card(s) unimplemented (no script)", missing.len());
+    println!(
+        "ygoc: {} sigil(s) and {} curse(s) → {} ({} bytes)",
+        data.sigils.iter().filter(|s| db.sigil_scripted(&s.id)).count(),
+        data.curses.iter().filter(|c| db.sigil_scripted(&c.id)).count(),
+        out.join("sigils.dat").display(),
+        sigil_dat.len()
+    );
     ExitCode::SUCCESS
+}
+
+/// `--check sigils`, `--check curses`: each one and what it needs, then a
+/// count.
+fn check_sigils(kind: &str, data: &RogueData, sources: &[(String, String)]) {
+    let at = script::sigils_scripted_at(sources);
+    // (id, name, whether it does something in a Duel).
+    let rows: Vec<(&str, &str, bool)> = if kind == "curses" {
+        data.curses.iter().map(|c| (c.id.as_str(), c.name.as_str(), c.duel_half() || c.amplified_duel_half())).collect()
+    } else {
+        data.sigils.iter().map(|s| (s.id.as_str(), s.name.as_str(), s.duel_half())).collect()
+    };
+    let (mut nothing, mut done, mut todo) = (0, 0, 0);
+    for (id, name, duels) in &rows {
+        let what = match at.get(*id) {
+            Some((f, l)) => {
+                done += 1;
+                format!("ok scripted at {f}:{l}")
+            }
+            None if *duels => {
+                todo += 1;
+                "!! needs a script".to_string()
+            }
+            None => {
+                nothing += 1;
+                "-- nothing to script (the run does it all)".to_string()
+            }
+        };
+        println!("{id:<28} {name:<34} {what}");
+    }
+    println!("ygoc: {} {kind}: {todo} need a script, {done} scripted already, {nothing} need nothing", rows.len());
 }
 
 /// `--check`: each card of `list` (a set code, a file or names joined with

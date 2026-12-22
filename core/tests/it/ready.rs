@@ -118,18 +118,39 @@ fn a_duel_sigil_is_not_offered_until_scripted_and_a_run_sigil_is() {
     let mut data = data();
     data.gate(&db);
     let ready = |id: &str| data.sigil(id).unwrap().implemented;
-    // Effects, a stat boost, a start-of-duel card: the duel engine's.
+    // Effects, a start-of-duel card: no script yet.
     assert!(!ready("lancer_spear"));
-    assert!(!ready("warrior_blade"));
     assert!(!ready("ten_thousand_hands"));
+    // A stat boost, scripted.
+    assert!(ready("warrior_blade"));
     // Coins, the shop: the run's.
     assert!(ready("merchant_sigil"));
     assert!(ready("toon_world"));
     let offered = data.obtainable(&[]);
     assert!(offered.iter().any(|s| s == "merchant_sigil"));
+    assert!(offered.iter().any(|s| s == "warrior_blade"));
     assert!(!offered.iter().any(|s| s == "lancer_spear"));
-    // No curse with a duel half is drawn.
-    assert!(data.curses.iter().filter(|c| c.implemented).all(|c| !c.duel_half()));
+    // A curse is drawn once what it does in a Duel is scripted, its
+    // amplified version too.
+    assert!(data.curses.iter().filter(|c| c.implemented).all(|c| c.works_in_duel(&db)));
+    let drawn = |id: &str| data.curse(id).unwrap().implemented;
+    assert!(drawn("frailty") && drawn("drain"));
+    assert!(!drawn("tax") && !drawn("ojamagic"));
+}
+
+#[test]
+fn a_fusion_is_made_only_when_it_works_itself() {
+    let mut data = data();
+    data.gate(&all_scripted());
+    let fuse = |ids: &[&str]| {
+        let mut run = RogueRun::new(&data, 1);
+        run.sigils.clear();
+        ids.iter().filter_map(|id| run.add_sigil(&data, id)).map(|f| f.result).collect::<Vec<_>>()
+    };
+    assert_eq!(fuse(&["light_orb", "dark_orb"]), ["chaos_orb"]);
+    // Pieces of a fusion with no script yet are kept.
+    let f = data.sigils.iter().find(|f| f.is_fusion() && !f.implemented && f.fusion_needed.is_none() && f.fusion.len() == 2).unwrap();
+    assert!(fuse(&[&f.fusion[0], &f.fusion[1]]).is_empty(), "{}", f.id);
 }
 
 #[test]
@@ -150,7 +171,7 @@ fn a_loadout_is_ready_only_with_whole_packs_staples_and_a_working_relic() {
     data.gate(&db);
     let yugi = data.character("yugi_muto").unwrap();
     let (blades, resolve) = (&yugi.loadouts[0], &yugi.loadouts[1]);
-    // Sun and Moon Dial is a stat sigil: no sigils in duels yet.
+    // Sun and Moon Dial has no script yet.
     assert_eq!(blades.relic, "sun_and_moon_dial");
     assert!(!blades.ready);
     // Evolution Tablet stocks the shop: it works.
@@ -159,6 +180,10 @@ fn a_loadout_is_ready_only_with_whole_packs_staples_and_a_working_relic() {
     assert!(yugi.playable() && !yugi.under_construction());
     let profile = Profile::default();
     assert!(!yugi.loadout_open(0, &profile), "Loadout I isn't ready");
+    // Dragon Crest is scripted.
+    let supremacy = &data.character("seto_kaiba").unwrap().loadouts[0];
+    assert_eq!(supremacy.relic, "dragon_crest");
+    assert!(supremacy.ready);
 
     // One card of the duelist's booster missing: Under Construction.
     let card = db.set("YUGI-MUTO").unwrap().cards[0].0;

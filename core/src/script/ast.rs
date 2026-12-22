@@ -6,8 +6,23 @@ pub struct Pos {
     pub col: u32,
 }
 
+/// What a block scripts: `card`, `sigil` or `curse` (Rogue Mode's).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum BlockKind {
+    #[default]
+    Card,
+    Sigil,
+    Curse,
+}
+
+/// A `card`, `sigil` or `curse` block. A sigil or curse has effects only
+/// (it is not a card), and is named by its id in `assets/data/rogue`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CardDef {
+    pub kind: BlockKind,
+    /// A curse's `amplified { effect { ... } }`: its effects from Challenge
+    /// level 2, in place of the others.
+    pub amplified: Option<Vec<EffectDef>>,
     pub ident: String,
     pub pos: Pos,
     /// `lists: { armed_dragon_lv5: special_summon };`
@@ -95,11 +110,13 @@ pub struct TemplateDef {
     pub pos: Pos,
 }
 
-/// One `.ygo` file: its cards, procs and templates (procs and templates are
+/// One `.ygo` file: its cards, sigils and curses, procs and templates (procs and templates are
 /// shared by every file).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Parsed {
     pub cards: Vec<CardDef>,
+    /// Its `sigil` and `curse` blocks.
+    pub sigils: Vec<CardDef>,
     pub procs: Vec<ProcDef>,
     pub templates: Vec<TemplateDef>,
 }

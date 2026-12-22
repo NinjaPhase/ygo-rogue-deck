@@ -266,8 +266,8 @@ pub fn zone_rect(r: CardRef) -> Option<Rect> {
         Location::FieldZone => layout::field_spell_zone(r.player),
         Location::Banished => layout::banished_zone(r.player),
         Location::Extra => layout::extra_zone(r.player),
-        // Hands aren't on the field.
-        Location::Hand => return None,
+        // Hands and sigils aren't on the field.
+        Location::Hand | Location::Sigil => return None,
     })
 }
 

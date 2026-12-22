@@ -65,11 +65,13 @@ fn activate(d: &mut Duel, id: CardId, targets: Vec<CardRef>) -> Vec<Event> {
 fn the_compiled_files_are_up_to_date() {
     let db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
     let sources = script::read_sources(std::path::Path::new(SCRIPTS)).unwrap();
-    let (dat, idx) = script::compile_sources(&sources, &Idents::from_db(&db)).unwrap_or_else(|e| panic!("{e:?}"));
+    let ids = crate::common::rogue_data().script_ids();
+    let all = script::compile_all(&sources, &Idents::from_db(&db), &ids).unwrap_or_else(|e| panic!("{e:?}"));
+    let ((dat, idx), (sigil_dat, sigil_idx)) = (all.cards, all.sigils);
     let committed = |n: &str| std::fs::read(format!("{DIR}/{n}")).unwrap();
     assert!(
-        dat == committed("cards.dat") && idx == committed("cards.idx"),
-        "cards.dat / cards.idx are stale: run `cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards`"
+        dat == committed("cards.dat") && idx == committed("cards.idx") && sigil_dat == committed("sigils.dat") && sigil_idx == committed("sigils.idx"),
+        "cards.dat / cards.idx / sigils.dat / sigils.idx are stale: run `cargo run -p duel_core --example ygoc -- core/scripts -o assets/data/cards`"
     );
 }
 

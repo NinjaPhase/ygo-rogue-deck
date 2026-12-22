@@ -95,9 +95,9 @@ another replaces its text: the file holds only rules in force.
   Monster needs its `materials:`) and has none as `unimplemented` in
   `cards.db`. It plays as if it had no effect, and seeds can't hold it.
   (for review, was D66)
-- `sigils-are-scripts-too` - Sigils and curses have no duel effects until
-  they are written in YGOScript. Their old JSON stays as data. (for
-  review, was D67)
+- `sigils-are-scripts-too` - A sigil or curse does in a Duel what its
+  YGOScript says (`sigil` and `curse` blocks), and nothing without one. Its
+  old JSON stays as data. (for review, was D67)
 
 ## 2. Reading the card text
 
@@ -2192,8 +2192,9 @@ For anyone adding syntax (see IMPLEMENTING_CARDS.md, Addendum A).
 - `smart-shorts` - Opcodes and small operands are smart shorts: one byte
   under 128, else two. Card codes are fixed `u32`. Code addresses are fixed
   `u16`. (user, was D39, D41, D49)
-- `rogue-opcodes` - Opcodes `0x4000..=0x7FFF` are kept for Rogue Mode;
-  this build refuses them. A `rogue` feature flag comes later. (user, was
+- `rogue-opcodes` - Opcodes `0x4000..=0x7FFF` are kept for Rogue Mode:
+  only a sigil or curse (`sigils.dat`) may use them, and a card that does is
+  refused. (user, was
   D40, D42)
 - `the-vm-runs-every-effect` - The old JSON effect engine is gone: every
   effect is a script run by the VM, and each VM action is the engine's own

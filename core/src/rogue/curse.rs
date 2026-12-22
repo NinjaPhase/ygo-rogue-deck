@@ -12,7 +12,8 @@ use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 
 use crate::card::{CardDb, CardId, CardKind, Subtype};
-use crate::engine::DuelConfig;
+use crate::engine::{DuelConfig, SigilCard};
+use crate::script::file::amplified_key;
 use crate::state::{PlayerId, STARTING_LP};
 
 use super::data::{OpponentDeck, RogueData};
@@ -98,15 +99,35 @@ pub struct CurseDef {
 }
 
 impl CurseDef {
-    /// Whether it needs the duel engine (stat changes, card effects, what
-    /// its card did as the duel started): duels run only YGOScript, and
-    /// curses have none yet. Its LP and Junk changes are the run's.
+    /// Whether it needs a script (stat changes, card effects, what its card
+    /// did as the duel started): duels run only YGOScript. Its LP and Junk
+    /// changes are the run's.
     pub fn duel_half(&self) -> bool {
         self.atk != 0
             || self.def != 0
             || !self.effects.is_empty()
             || !self.start.is_empty()
             || self.amplified.as_ref().is_some_and(|a| a.atk.is_some_and(|n| n != 0) || a.def.is_some_and(|n| n != 0))
+    }
+
+    /// Whether its amplified version does something else in a Duel, so
+    /// needs a script of its own.
+    pub fn amplified_duel_half(&self) -> bool {
+        self.amplified.as_ref().is_some_and(|a| a.atk.is_some() || a.def.is_some() || a.effects.is_some() || a.start.is_some())
+    }
+
+    /// Whether what it does in a Duel is all there: nothing, or scripted
+    /// (its amplified version too).
+    pub fn works_in_duel(&self, db: &CardDb) -> bool {
+        !self.duel_half() && !self.amplified_duel_half()
+            || db.sigil_scripted(&self.id) && (!self.amplified_duel_half() || db.sigil_scripted(&amplified_key(&self.id)))
+    }
+
+    /// It in a Duel, amplified or not: `None` with no script for that.
+    pub fn duel_card(&self, db: &CardDb, amplified: bool) -> Option<SigilCard> {
+        let own = Some(amplified_key(&self.id)).filter(|k| amplified && db.sigil_scripted(k));
+        let id = own.unwrap_or_else(|| self.id.clone());
+        db.sigil_scripted(&id).then(|| SigilCard { id, name: self.name.clone() })
     }
 }
 
@@ -321,15 +342,15 @@ pub fn mirrored<'a>(run: &RogueRun, kept: &[&'a SigilDef], amplified: bool, dull
 
 /// Relic Mirror: the `copied` sigils act for the boss (the other seat
 /// from `you`) as they would for the player (upstream's `mirror_view`):
-/// their boosts, duel cards and choices; Broken Seal's and Loaded Purse's
+/// their scripts; Broken Seal's and Loaded Purse's
 /// copies change the player's starting LP, Glass Shard's and Wounded
-/// Merchant's the boss's; and the boss's opening hand and hand size limit.
-pub fn mirror_onto(run: &RogueRun, copied: &[&SigilDef], you: PlayerId, cfg: &mut DuelConfig) {
+/// Merchant's the boss's.
+pub fn mirror_onto(copied: &[&SigilDef], db: &CardDb, you: PlayerId, cfg: &mut DuelConfig) {
     let boss = 1 - you;
     if copied.is_empty() {
         return;
     }
-    let _ = run;
+    cfg.sigils[boss].extend(copied.iter().filter_map(|s| s.duel_card(db)));
     let mut lp = cfg.starting_lp.unwrap_or([STARTING_LP; 2]);
     let seal: i32 = copied.iter().map(|s| s.enemy_lp).sum();
     lp[you] = (lp[you] - seal).max(1);
@@ -352,8 +373,9 @@ pub fn sealed_now(run: &RogueRun, data: &RogueData) -> Vec<usize> {
 }
 
 /// Put the run's curses on a Shadow Duel about to start: `you` is the
-/// player's seat, the other the boss's. `cfg` already holds the player's
-/// sigils and boosts and both starting LP; `decks` both Main Decks.
+/// player's seat, the other the boss's. `cfg` already holds both starting
+/// LP, `decks` both Main Decks. The player's sigils in force go in the
+/// Duel here too: Relic Seal and Relic Mirror act on them.
 pub fn apply_curses(
     run: &RogueRun,
     data: &RogueData,
@@ -379,18 +401,23 @@ pub fn apply_curses(
         Vec::new()
     };
 
+    // The player's sigils in force: those with a script are in the Duel.
+    cfg.sigils[you].extend(run.unsealed(data, &sealed_now).into_iter().filter_map(|s| s.duel_card(db)));
+
     // Relic Mirror: the boss gets copies of some of the player's sigils
     // in force (sealed ones have nothing to copy).
     if copies("relic_mirror") > 0 {
         let kept: Vec<&SigilDef> = run.unsealed(data, &sealed_now);
         let dulled = copies("mercy") > 0;
         let copied = mirrored(run, &kept, amplified, dulled, run.curse_seed, run.round);
-        mirror_onto(run, &copied, you, cfg);
+        mirror_onto(&copied, db, you, cfg);
     }
 
-    // The curses' boosts and card effects were the duel engine's; the
-    // duel runs only card scripts now.
-    let _ = boss;
+    // The curses, after the sigils: each copy on its side.
+    for (def, n) in &tally {
+        let seat = if def.seat == CurseSeat::Boss { boss } else { you };
+        cfg.sigils[seat].extend(def.duel_card(db, amplified).into_iter().cycle().take(*n));
+    }
 
     // Withering Soul: never below the floor from it (LP already under the
     // floor stay as they are).

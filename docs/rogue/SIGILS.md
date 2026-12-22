@@ -18,10 +18,15 @@ Sigil text follows Problem-Solving Card Text, and says "LP", never "Life Points"
   price, art and fusion pieces (`python tools/sigils/import_relics.py`).
   The art is in `assets/img/sigils/` (`python tools/sigils/fetch_art.py`).
 - **Out-of-duel effects:** `RunEffect` (`core/src/rogue/sigil_run.rs`).
-- **Duel effects:** none for now. Their old JSON effects (`effects`,
-  `start`) stay in the sigil files as data, but duels only run YGOScript
-  ([YGOSCRIPT.md](../cards/YGOSCRIPT.md)); they come back once written in
-  it.
+- **Duel effects:** `core/scripts/rogue/sigils.ygo`, in YGOScript
+  ([YGOSCRIPT.md](../cards/YGOSCRIPT.md), section 9b), compiled to
+  `assets/data/cards/sigils.dat`. Their old JSON effects (`effects`,
+  `start`) stay in the sigil files as data. The 37 plain ATK/DEF boosts are
+  scripted; `ygoc --check sigils` lists what is left. One whose duel half has
+  no script is never offered (`RogueData::gate`).
+- **In the Duel:** `apply_curses` puts the scripted ones in force in
+  `DuelConfig::sigils`, less those Relic Seal seals, and each is in its
+  holder's `Player::sigils` (`Location::Sigil`), which is no zone of cards.
 
 ## Fusions
 
@@ -47,12 +52,6 @@ Sigil text follows Problem-Solving Card Text, and says "LP", never "Life Points"
   summons one carries it (`SigilCard.tokens`) into the Duel's card list.
   Everywhere else the real Tokens are used: Sheep (Scapegoat Pasture, `plain`:
   without the Sheep Token's own restrictions), Lamb and Clone.
-
-## Engine limit
-
-A card's effects are told apart by their trigger, so one sigil can't have two
-effects with the same trigger: both would run the first. Put them in one
-effect, using `if` operations.
 
 ## Differences from upstream
 

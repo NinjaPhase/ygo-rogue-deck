@@ -161,7 +161,7 @@ fn same_seed_same_shuffle() {
     assert_ne!(a.players[0].deck, c.players[0].deck);
 }
 
-fn run_duel(duel: &mut Duel, agents: &mut [Box<dyn Agent>; 2]) {
+pub(crate) fn run_duel(duel: &mut Duel, agents: &mut [Box<dyn Agent>; 2]) {
     let mut steps = 0;
     while !duel.is_over() {
         let legal = duel.legal_actions();
