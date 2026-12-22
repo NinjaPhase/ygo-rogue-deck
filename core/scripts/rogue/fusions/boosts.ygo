@@ -2,8 +2,8 @@
 
 sigil chaos_orb {
     effect {
-        label: "LIGHT and DARK monsters you control gain 400 ATK.";
-        continuous: [ boost((attribute == LIGHT | attribute == DARK) & controlled, 400, 0) ];
+        label: "LIGHT and DARK monsters you control gain 400 ATK/DEF.";
+        continuous: [ boost((attribute == LIGHT | attribute == DARK) & controlled, 400, 400) ];
     }
 }
 

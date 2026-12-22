@@ -89,7 +89,15 @@ fn boosts_for_each_different_type_or_attribute() {
     assert_eq!(gain(&d), (300, 0));
     // EARTH, EARTH, LIGHT, WIND.
     let d = board(&["four_elements"], &[SILVER_FANG, CELTIC, BEWD, BABY_DRAGON]);
-    assert_eq!(gain(&d), (600, 0));
+    assert_eq!(gain(&d), (600, 600));
+}
+
+#[test]
+fn chaos_orb_boosts_light_and_dark() {
+    let d = board(&["chaos_orb"], &[BEWD, SKULL, SILVER_FANG]);
+    assert_eq!(stats(&d, 0, 0), (3400, 2900));
+    assert_eq!(stats(&d, 0, 1), (2900, 1600));
+    assert_eq!(stats(&d, 0, 2), (1200, 800), "EARTH");
 }
 
 #[test]

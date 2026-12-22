@@ -250,7 +250,7 @@ fn sigil_data_and_texts() {
     assert_eq!(text("fiend_horn"), "Fiend monsters you control gain 300 ATK.");
     assert_eq!(text("wildwood_charm"), "Insect and Plant monsters you control gain 300 ATK.");
     assert_eq!(text("dragon_crest"), "Dragon monsters you control gain 400 ATK/DEF.");
-    assert_eq!(text("chaos_orb"), "LIGHT and DARK monsters you control gain 400 ATK.");
+    assert_eq!(text("chaos_orb"), "LIGHT and DARK monsters you control gain 400 ATK/DEF.");
     assert_eq!(text("ancient_gear"), "Machine monsters you control gain 300 ATK.");
     assert_eq!(text("armory_crest"), "Equipped monsters you control gain 300 ATK.");
     assert_eq!(text("beast_fang"), "Beast and Beast-Warrior monsters you control gain 300 ATK.");
