@@ -748,7 +748,7 @@ impl Duel {
     }
 
     /// What damage calculation would do for the current attack.
-    pub(super) fn battle_outcome(&self) -> Option<BattleOutcome> {
+    pub(crate) fn battle_outcome(&self) -> Option<BattleOutcome> {
         let mut out = self.battle_outcome_unhalved()?;
         // Susa Soldier: the damage it inflicts on the opponent is halved,
         // rounded up.

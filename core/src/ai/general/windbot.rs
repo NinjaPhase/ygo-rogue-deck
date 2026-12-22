@@ -9,31 +9,30 @@ use crate::phase::Phase;
 use crate::state::{CardRef, Position};
 use crate::CardId;
 
-use super::scores::Ctx;
-
-pub type Choice = Option<(Action, String)>;
+use super::super::behaviour::aim::Choice;
+use super::super::view::View;
 
 /// `DefaultMonsterSummon`: Level 4 or lower, or enough of our monsters
 /// weaker than it to tribute (and no face-up copy of it already).
-pub fn monster_summon_ok(cx: &Ctx, id: CardId) -> bool {
-    let Some(c) = cx.duel.card(id) else { return false };
+pub fn monster_summon_ok(v: &View, id: CardId) -> bool {
+    let Some(c) = v.card(id) else { return false };
     if c.level <= 4 {
         return true;
     }
-    let unique = !cx.monsters(cx.me).iter().any(|&r| cx.face_up(r) && cx.duel.card_at(r) == Some(id));
+    let unique = !v.monsters(v.me).iter().any(|&r| v.face_up(r) && v.id_at(r) == Some(id));
     if !unique {
         return false;
     }
     let needed = (c.level as i32 - 4 + 1) / 2;
-    let weaker = cx.monsters(cx.me).iter().filter(|&&r| cx.power(r) < c.atk).count() as i32;
+    let weaker = v.monsters(v.me).iter().filter(|&&r| v.power(r) < c.atk).count() as i32;
     weaker >= needed
 }
 
 /// A monster whose effect works only when it is attacked face-down (Blast
 /// Sphere, Kiseitai, Marshmallon): always Set, never flipped face-up by us.
 /// Not WindBot's.
-pub fn ambush(cx: &Ctx, id: CardId) -> bool {
-    let _ = (cx, id);
+pub fn ambush(v: &View, id: CardId) -> bool {
+    let _ = (v, id);
     false
 }
 
@@ -46,9 +45,9 @@ pub fn ambush(cx: &Ctx, id: CardId) -> bool {
 /// monsters would run it over, and we can't destroy that monster in battle
 /// ourselves, unless an equip in our hand or a Field Spell on the field
 /// lifts it past them. An [`ambush`] monster is always Set.
-pub fn prefers_set(cx: &Ctx, id: CardId) -> bool {
-    let Some(c) = cx.duel.card(id) else { return false };
-    if ambush(cx, id) {
+pub fn prefers_set(v: &View, id: CardId) -> bool {
+    let Some(c) = v.card(id) else { return false };
+    if ambush(v, id) {
         return true;
     }
     if c.level > 4 {
@@ -57,34 +56,31 @@ pub fn prefers_set(cx: &Ctx, id: CardId) -> bool {
     if c.atk == 0 {
         return true;
     }
-    let atk = c.atk + boost_available(cx, c);
-    if !cx.monsters(cx.me).iter().any(|&r| cx.face_up(r)) && cx.all_enemy_better_than(atk, true) {
+    let atk = c.atk + boost_available(v, c);
+    if !v.monsters(v.me).iter().any(|&r| v.face_up(r)) && v.all_enemy_better_than(atk, true) {
         return true;
     }
-    let ours = cx.best_power(cx.me, true);
-    cx.monsters(cx.op)
+    let ours = v.best_power(v.me, true);
+    v.monsters(v.op)
         .into_iter()
-        .any(|r| cx.face_up(r) && cx.is_attack(r) && cx.duel.atk(r) > atk && cx.duel.atk(r) >= ours)
+        .any(|r| v.face_up(r) && v.is_attack(r) && v.atk(r) > atk && v.atk(r) >= ours)
 }
 
 /// The most ATK `c` could gain once summoned: the best helpful equip in
 /// our hand, plus Field Spells on the field (not yet in its printed ATK).
-fn boost_available(cx: &Ctx, c: &crate::card::CardData) -> i32 {
+fn boost_available(v: &View, c: &crate::card::CardData) -> i32 {
     use crate::effects::Continuous;
     let race_ok = |races: &[String]| races.iter().any(|r| c.race.as_deref().is_some_and(|cr| cr.eq_ignore_ascii_case(r)));
-    let equip = cx.duel.players[cx.me]
-        .hand
+    let equip = v.hand()
         .iter()
-        .filter_map(|&id| cx.duel.card(id))
+        .filter_map(|&id| v.card(id))
         .filter(|d| d.effects.iter().any(|e| e.is_equip()))
         .map(|_| 300)
         .max()
         .unwrap_or(0);
-    let active: i32 = [cx.me, cx.op]
+    let active: i32 = v
+        .field_spells()
         .into_iter()
-        .filter_map(|p| cx.duel.players[p].field_zone.as_ref())
-        .filter(|f| f.position.is_face_up())
-        .filter_map(|f| cx.duel.card(f.card))
         .flat_map(|d| d.effects.iter().flat_map(|e| e.continuous.iter()))
         .map(|k| match k {
             Continuous::Boost { races, atk, .. } if race_ok(races) => *atk,
@@ -133,8 +129,8 @@ pub fn summonable(legal: &[Action]) -> Vec<usize> {
 }
 
 /// Summon (or Set, per `prefers_set`) the card at `hand_idx`.
-pub fn summon_or_set_card(cx: &Ctx, legal: &[Action], hand_idx: usize, set: bool, why: String) -> Choice {
-    let cost = |z: usize| cx.monster_value(crate::action::tribute_ref(cx.me, z));
+pub fn summon_or_set_card(v: &View, legal: &[Action], hand_idx: usize, set: bool, why: String) -> Choice {
+    let cost = |z: usize| v.monster_value(crate::action::tribute_ref(v.me, z));
     let a = if set {
         summon_action(legal, hand_idx, true, &cost).or_else(|| summon_action(legal, hand_idx, false, &cost))
     } else {
@@ -147,13 +143,13 @@ pub fn summon_or_set_card(cx: &Ctx, legal: &[Action], hand_idx: usize, set: bool
 /// A Normal Summon or Set an effect allows (Ultimate Offering): what the
 /// deck would summon in its Main Phase, else the cheapest way to summon
 /// any monster (the effect makes the player summon, so one must).
-pub fn effect_summon(cx: &Ctx, legal: &[Action]) -> Choice {
-    summon_or_set(cx, legal).or_else(|| {
+pub fn effect_summon(v: &View, legal: &[Action]) -> Choice {
+    summon_or_set(v, legal).or_else(|| {
         let cost = |a: &Action| match a {
             Action::NormalSummon { hand_idx, tributes } | Action::SetMonster { hand_idx, tributes } => {
-                let hand = &cx.duel.players[cx.me].hand;
-                let power = hand.get(*hand_idx).and_then(|&id| cx.duel.card(id)).map_or(0, |c| c.atk);
-                (tributes.iter().map(|&z| cx.monster_value(crate::action::tribute_ref(cx.me, z))).sum::<i32>(), -power)
+                let hand = v.hand();
+                let power = hand.get(*hand_idx).and_then(|&id| v.card(id)).map_or(0, |c| c.atk);
+                (tributes.iter().map(|&z| v.monster_value(crate::action::tribute_ref(v.me, z))).sum::<i32>(), -power)
             }
             _ => (0, 0),
         };
@@ -166,39 +162,39 @@ pub fn effect_summon(cx: &Ctx, legal: &[Action]) -> Choice {
 }
 
 /// Generic decks: the strongest monster `DefaultMonsterSummon` allows.
-fn summon_or_set(cx: &Ctx, legal: &[Action]) -> Choice {
-    let hand = &cx.duel.players[cx.me].hand;
+fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
+    let hand = v.hand();
     let mut cands: Vec<(usize, CardId)> =
         summonable(legal).into_iter().filter_map(|i| hand.get(i).map(|&id| (i, id))).collect();
-    cands.sort_by_key(|&(i, id)| (-cx.duel.card(id).map_or(0, |c| c.atk), i));
+    cands.sort_by_key(|&(i, id)| (-v.card(id).map_or(0, |c| c.atk), i));
     let (i, id) =
-        cands.into_iter().find(|&(_, id)| monster_summon_ok(cx, id))?;
-    let set = prefers_set(cx, id);
-    let name = cx.duel.card(id).map_or(String::new(), |c| c.name.clone());
-    let why = if ambush(cx, id) {
+        cands.into_iter().find(|&(_, id)| monster_summon_ok(v, id))?;
+    let set = prefers_set(v, id);
+    let name = v.card(id).map_or(String::new(), |c| c.name.clone());
+    let why = if ambush(v, id) {
         format!("{name} works face-down")
     } else if set {
         format!("{name} can't beat their monsters")
     } else {
         format!("{name}, the strongest we can summon")
     };
-    summon_or_set_card(cx, legal, i, set, why)
+    summon_or_set_card(v, legal, i, set, why)
 }
 
 /// `DefaultMonsterRepos`, for each monster that can change position (a
 /// face-down one by Flip Summon, unless it's an [`ambush`] monster).
-pub fn reposition(cx: &Ctx, legal: &[Action]) -> Choice {
+pub fn reposition(v: &View, legal: &[Action]) -> Choice {
     for a in legal {
         let zone = match a {
             Action::ChangePosition { zone } | Action::FlipSummon { zone } => *zone,
             _ => continue,
         };
-        let r = CardRef::monster(cx.me, zone);
-        let Some(pos) = cx.position(r) else { continue };
-        if pos == Position::FaceDownDefense && cx.duel.card_at(r).is_some_and(|id| ambush(cx, id)) {
+        let r = CardRef::monster(v.me, zone);
+        let Some(pos) = v.position(r) else { continue };
+        if pos == Position::FaceDownDefense && v.id_at(r).is_some_and(|id| ambush(v, id)) {
             continue;
         }
-        let (atk, def) = (cx.duel.atk(r), cx.duel.def(r));
+        let (atk, def) = (v.atk(r), v.def(r));
         if atk == 0 {
             match pos {
                 Position::FaceUpAttack => return Some((a.clone(), "0 ATK: to Defense Position".into())),
@@ -206,13 +202,13 @@ pub fn reposition(cx: &Ctx, legal: &[Action]) -> Choice {
                 Position::FaceDownDefense => {}
             }
         }
-        let enemy_better = cx.all_enemy_better(false);
+        let enemy_better = v.all_enemy_better(false);
         if pos.is_attack() && enemy_better {
             return Some((a.clone(), format!("every opponent monster beats our best ({atk} ATK): to Defense")));
         }
         if !pos.is_attack()
             && !enemy_better
-            && (atk > def || (cx.duel.phase == Phase::Main1 && atk >= cx.best_power(cx.op, false)))
+            && (atk > def || (v.phase() == Phase::Main1 && atk >= v.best_power(v.op, false)))
         {
             return Some((a.clone(), format!("{atk} ATK can fight: to Attack Position")));
         }
@@ -222,14 +218,14 @@ pub fn reposition(cx: &Ctx, legal: &[Action]) -> Choice {
 
 /// `DefaultSpellSet`: Set Traps and Quick-Play Spells while fewer than 4
 /// Spell/Trap Zones are used.
-pub fn spell_set(cx: &Ctx, legal: &[Action]) -> Choice {
-    if cx.spell_count_without_field(cx.me) >= 4 {
+pub fn spell_set(v: &View, legal: &[Action]) -> Choice {
+    if v.spell_count_without_field(v.me) >= 4 {
         return None;
     }
-    let hand = &cx.duel.players[cx.me].hand;
+    let hand = v.hand();
     legal.iter().find_map(|a| {
         let Action::SetSpellTrap { hand_idx } = a else { return None };
-        let c = hand.get(*hand_idx).and_then(|&id| cx.duel.card(id))?;
+        let c = hand.get(*hand_idx).and_then(|&id| v.card(id))?;
         (c.kind == CardKind::Trap || c.subtypes.contains(&Subtype::QuickPlay))
             .then(|| (a.clone(), format!("set {}", c.name)))
     })
@@ -238,16 +234,16 @@ pub fn spell_set(cx: &Ctx, legal: &[Action]) -> Choice {
 /// `OnSelectAttackTarget` for `attacker`, against `defenders` (strongest
 /// first): the first one it beats; equal power only for the last attacker
 /// into an Attack Position monster; else a direct attack if it can.
-fn attack_target(cx: &Ctx, legal: &[Action], attacker: usize, last: bool, defenders: &[CardRef]) -> Choice {
-    let atk = cx.duel.atk(CardRef::monster(cx.me, attacker));
+fn attack_target(v: &View, legal: &[Action], attacker: usize, last: bool, defenders: &[CardRef]) -> Choice {
+    let atk = v.atk(CardRef::monster(v.me, attacker));
     for &d in defenders {
-        let p = cx.power(d);
+        let p = v.power(d);
         let a = Action::Attack { attacker, target: AttackTarget::Monster(d.idx) };
         if !legal.contains(&a) {
             continue;
         }
-        if atk > p || (atk >= p && last && cx.is_attack(d)) {
-            let what = if cx.known(d).is_some() { p.to_string() } else { format!("face-down ({p})") };
+        if atk > p || (atk >= p && last && v.is_attack(d)) {
+            let what = if v.known(d).is_some() { p.to_string() } else { format!("face-down ({p})") };
             return Some((a, format!("{atk} ATK beats {what}")));
         }
     }
@@ -257,7 +253,7 @@ fn attack_target(cx: &Ctx, legal: &[Action], attacker: usize, last: bool, defend
 
 /// `OnSelectBattleCmd`: strongest attackers first; with no defenders, the
 /// weakest attacks directly first.
-pub fn attack(cx: &Ctx, legal: &[Action]) -> Choice {
+pub fn attack(v: &View, legal: &[Action]) -> Choice {
     let mut attackers: Vec<usize> = legal
         .iter()
         .filter_map(|a| if let Action::Attack { attacker, .. } = a { Some(*attacker) } else { None })
@@ -267,9 +263,9 @@ pub fn attack(cx: &Ctx, legal: &[Action]) -> Choice {
     if attackers.is_empty() {
         return None;
     }
-    attackers.sort_by_key(|&z| std::cmp::Reverse(cx.duel.atk(CardRef::monster(cx.me, z))));
-    let mut defenders = cx.monsters(cx.op);
-    defenders.sort_by_key(|&r| std::cmp::Reverse(cx.power(r)));
+    attackers.sort_by_key(|&z| std::cmp::Reverse(v.atk(CardRef::monster(v.me, z))));
+    let mut defenders = v.monsters(v.op);
+    defenders.sort_by_key(|&r| std::cmp::Reverse(v.power(r)));
     if defenders.is_empty() {
         let z = *attackers.last()?;
         let a = Action::Attack { attacker: z, target: AttackTarget::Direct };
@@ -278,28 +274,28 @@ pub fn attack(cx: &Ctx, legal: &[Action]) -> Choice {
         }
     }
     let n = attackers.len();
-    attackers.iter().enumerate().find_map(|(k, &z)| attack_target(cx, legal, z, k + 1 == n, &defenders))
+    attackers.iter().enumerate().find_map(|(k, &z)| attack_target(v, legal, z, k + 1 == n, &defenders))
 }
 
 /// `OnSelectBattleReplay`: attack again only if the attacker still wins.
-fn replay(cx: &Ctx, legal: &[Action], attacker: usize) -> Choice {
-    let mut defenders = cx.monsters(cx.op);
-    defenders.sort_by_key(|&r| std::cmp::Reverse(cx.power(r)));
-    attack_target(cx, legal, attacker, false, &defenders)
+fn replay(v: &View, legal: &[Action], attacker: usize) -> Choice {
+    let mut defenders = v.monsters(v.op);
+    defenders.sort_by_key(|&r| std::cmp::Reverse(v.power(r)));
+    attack_target(v, legal, attacker, false, &defenders)
         .or_else(|| legal.contains(&Action::Pass).then(|| (Action::Pass, "replay: no attack worth making".into())))
 }
 
 /// The Main/Battle Phase decisions WindBot's `GameAI` makes for every
 /// deck. `summon` picks what to Normal Summon or Set (decks override it).
-pub fn main(cx: &Ctx, legal: &[Action], summon: &dyn Fn(&Ctx, &[Action]) -> Choice) -> Choice {
-    match cx.duel.prompt().kind {
-        PromptKind::Replay { attacker } => replay(cx, legal, attacker),
-        PromptKind::Idle if cx.duel.phase == Phase::Battle => attack(cx, legal),
-        PromptKind::Idle => summon(cx, legal).or_else(|| reposition(cx, legal)).or_else(|| spell_set(cx, legal)),
+pub fn main(v: &View, legal: &[Action], summon: &dyn Fn(&View, &[Action]) -> Choice) -> Choice {
+    match v.prompt() {
+        PromptKind::Replay { attacker } => replay(v, legal, attacker),
+        PromptKind::Idle if v.phase() == Phase::Battle => attack(v, legal),
+        PromptKind::Idle => summon(v, legal).or_else(|| reposition(v, legal)).or_else(|| spell_set(v, legal)),
         _ => None,
     }
 }
 
-pub fn decide(cx: &Ctx, legal: &[Action]) -> Choice {
-    main(cx, legal, &summon_or_set)
+pub fn decide(v: &View, legal: &[Action]) -> Choice {
+    main(v, legal, &summon_or_set)
 }
