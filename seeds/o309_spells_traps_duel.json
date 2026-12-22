@@ -1,6 +1,6 @@
 {
   "name": "Pharaoh's Inheritance Spells and Traps vs the same",
-  "desc": "A turn-1 duel, both players on 40 cards: every Spell and Trap of Pharaoh's Inheritance with a script (Sword of the Soul-Eater has none), its Second and Third Sarcophagus, and Normal and Flip Effect monsters to use them on. Spirit of the Pharaoh is left out until that card has a script. You go first, Main Phase 1, 5 cards each.",
+  "desc": "A turn-1 duel, both players on 40 cards: every Spell and Trap of Pharaoh's Inheritance, its three Sarcophagi and Spirit of the Pharaoh, and Normal and Flip Effect monsters to use them on. You go first, Main Phase 1, 5 cards each.",
   "seed": 3092,
   "board": {
     "turn": 1,
@@ -17,7 +17,7 @@
       "deck": [
         "Thousand Energy",
         "Two-Mouth Darkruler",
-        "Mokey Mokey",
+        "Sword of the Soul-Eater",
         "Man-Eater Bug",
         "Silver Fang",
         "Special Hurricane",
@@ -47,7 +47,7 @@
         "Order to Charge",
         "Level Limit - Area B",
         "Baby Dragon",
-        "Mushroom Man",
+        "Spirit of the Pharaoh",
         "Dark Magic Attack",
         "Enchanting Fitting Room"
       ]
@@ -71,7 +71,7 @@
         "Silver Fang",
         "Des Counterblow",
         "Spell Economics",
-        "Mokey Mokey",
+        "Sword of the Soul-Eater",
         "Baby Dragon",
         "Curse of Anubis",
         "Dark Magician",
@@ -93,7 +93,7 @@
         "Judgment of the Desert",
         "Dust Barrier",
         "Delta Attacker",
-        "Mushroom Man",
+        "Spirit of the Pharaoh",
         "Order to Smash",
         "Level Limit - Area B"
       ]

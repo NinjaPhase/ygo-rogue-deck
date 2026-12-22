@@ -501,14 +501,28 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             Block::Activation(eff) => {
                 cx.targets.clear();
                 cx.outs.clear();
+                // A cost that reads a target is paid once the targets are
+                // chosen (Sword of the Soul-Eater Tributes all but its
+                // monster); its picks can't come first then.
+                let after = eff.cost.iter().any(reads_target);
+                if after {
+                    for s in eff.resolve.iter().filter(|s| is_target(s)) {
+                        cx.statement(s)?;
+                    }
+                }
                 for s in &eff.cost {
                     if matches!(&s.kind, ExprKind::Binary(..) | ExprKind::Not(..)) {
                         return cx.err(&s.pos, "a condition goes in `condition:` or `resolve:`, not `cost:`");
                     }
+                    if after && mentions_call(s, "select") {
+                        return cx.err(&s.pos, "a cost that reads `$target` is paid after the targets: it can't `select` (its picks would come after them)");
+                    }
                     cx.statement(s)?;
                 }
-                for s in eff.resolve.iter().filter(|s| is_target(s)) {
-                    cx.statement(s)?;
+                if !after {
+                    for s in eff.resolve.iter().filter(|s| is_target(s)) {
+                        cx.statement(s)?;
+                    }
                 }
                 cx.op(Op::Ret);
             }
@@ -593,7 +607,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 pub const FUNCTIONS: &[&str] = &[
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
-    "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
+    "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "opponent_draws_only_in_draw_phase", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
     "counters_when_destroyed", "destroyed_by_card_of", "destroyed_after_flip", "event_destroyed_after_flip", "face_up_destroyed", "equips_that_fit", "attacked_in_defense", "attacker_atk", "has_attacked", "discarded_to_graveyard",
     "defender_def", "equip_from_graveyard", "no_spell_cards", "lp_become_zero", "set_def_this_turn", "switch_stats_while_face_up",
     "would_discard", "would_damage", "standby_phases", "doubled", "normal_summoned", "declared_name", "declared_number", "excavate_summonable",
@@ -649,6 +663,27 @@ fn positional(args: &[Expr]) -> Vec<Expr> {
 
 fn is_target(s: &Expr) -> bool {
     matches!(&s.kind, ExprKind::Call(f, _) if f == "target")
+}
+
+/// Whether `e` reads a target slot (`$target.N`).
+fn reads_target(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Var(v) => v == "target",
+        ExprKind::Field(b, _) | ExprKind::Not(b) | ExprKind::Named(_, b) => reads_target(b),
+        ExprKind::Call(_, args) => args.iter().any(reads_target),
+        ExprKind::Binary(_, a, b) => reads_target(a) || reads_target(b),
+        _ => false,
+    }
+}
+
+/// Whether `e` calls `f` anywhere.
+fn mentions_call(e: &Expr, f: &str) -> bool {
+    match &e.kind {
+        ExprKind::Call(g, args) => g == f || args.iter().any(|a| mentions_call(a, f)),
+        ExprKind::Field(b, _) | ExprKind::Not(b) | ExprKind::Named(_, b) => mentions_call(b, f),
+        ExprKind::Binary(_, a, b) => mentions_call(a, f) || mentions_call(b, f),
+        _ => false,
+    }
 }
 
 /// Whether `e` reads what is known only once the effect is used: a slot

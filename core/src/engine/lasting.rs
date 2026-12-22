@@ -545,6 +545,12 @@ impl Duel {
         }
     }
 
+    /// Protector of the Sanctuary: `p` can't draw now, outside the Draw
+    /// Phase, while the opponent controls one.
+    pub(super) fn draw_barred(&self, p: PlayerId) -> bool {
+        self.phase != Phase::Draw && self.live_rules(rule::OPPONENT_DRAWS_IN_DRAW_PHASE).iter().any(|&(at, _)| at.player != p)
+    }
+
     /// Spell Economics: `p` pays no LP to activate the Spell Card `id`.
     pub(super) fn spell_economics_for(&self, p: PlayerId, id: CardId) -> bool {
         self.card(id).is_some_and(|c| c.kind == CardKind::Spell) && self.live_rules(rule::SPELL_ECONOMICS).iter().any(|&(at, _)| at.player == p)

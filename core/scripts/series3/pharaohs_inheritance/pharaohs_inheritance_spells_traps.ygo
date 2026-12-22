@@ -1,6 +1,5 @@
-// Pharaoh's Inheritance (OCG, 2003-11-20): 26 of the 27 Spell and Trap cards with
+// Pharaoh's Inheritance (OCG, 2003-11-20): the 27 Spell and Trap cards with
 // effects (309-029 to 309-055). Its monsters are in pharaohs_inheritance.ygo.
-// Sword of the Soul-Eater is left unscripted: the number of monsters its cost Tributes is not kept for the resolution.
 // Labels are the cards' text in the database.
 
 // Spells.
@@ -22,6 +21,26 @@ card order_to_charge {
             tribute($target.1, 1),
             count(card, $out.1) > 0,
             destroy(select(monster, 1, $opp.monster_zone))
+        ];
+    }
+}
+
+card sword_of_the_soul_eater {
+    effect {
+        label: "You can only equip this card to a Level 3 or lower Normal Monster on your side of the field. When you activate this card, Tribute all Normal Monsters (except Tokens) on your side of the field, except the equipped monster. Increase the ATK of the equipped monster by 1000 points for each Normal Monster that you Tributed.";
+        // Rule `sword-of-the-soul-eater`: the Tribute is its cost, paid
+        // once the monster is chosen, and needs at least 1 other Normal
+        // Monster; the count is kept for the resolution.
+        cost: [
+            remember(count(card, all(monster & normal & !token, $user.monster_zone) - $target.1)),
+            tribute(all(monster & normal & !token, $user.monster_zone) - $target.1)
+        ];
+        resolve: [
+            target(face_up & monster & normal & level <= 3
+                & (token & count(monster & normal & !token, $user.monster_zone) >= 1
+                    | !token & count(monster & normal & !token, $user.monster_zone) >= 2),
+                1, $user.monster_zone, 1),
+            equip(all(face_up & controlled, $target.1), 1000 * declared(), 0)
         ];
     }
 }

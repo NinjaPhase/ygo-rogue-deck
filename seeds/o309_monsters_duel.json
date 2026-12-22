@@ -1,6 +1,6 @@
 {
   "name": "Pharaoh's Inheritance monsters vs Pharaoh's Inheritance monsters",
-  "desc": "A turn-1 duel, both players on 40 cards shuffled with a fixed seed: the set's 27 monsters (all but Spirit of the Pharaoh, summoned only by The First Sarcophagus, and Protector of the Sanctuary, which has no effect yet), 13 of them twice. You go first, Main Phase 1, 5 cards each.",
+  "desc": "A turn-1 duel, both players on 40 cards shuffled with a fixed seed: Pharaoh's Inheritance's monsters (all but Spirit of the Pharaoh, summoned only by The First Sarcophagus), many of them twice, with a few others. You go first, Main Phase 1, 5 cards each.",
   "seed": 3092,
   "board": {
     "turn": 1,
@@ -16,7 +16,7 @@
       ],
       "deck": [
         "Pharaonic Protector",
-        "Pharaonic Protector",
+        "Protector of the Sanctuary",
         "Legacy Hunter",
         "Spirit Caller",
         "Kozaky",
@@ -87,7 +87,7 @@
         "Desertapir",
         "Regenerating Mummy",
         "Emissary of the Afterlife",
-        "Kozaky",
+        "Protector of the Sanctuary",
         "Ghost Knight of Jackal",
         "Elephant Statue of Disaster",
         "Grave Protector",

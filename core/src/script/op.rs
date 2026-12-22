@@ -1561,6 +1561,10 @@ pub mod rule {
     /// this card was face-up on the field can't change its battle position
     /// by its controller, while this card stays (Judgment of the Desert).
     pub const PINS_FLIPPED: u16 = 138;
+    /// `opponent_draws_only_in_draw_phase(this_card)`: its controller's
+    /// opponent can't draw outside the Draw Phase, and can't activate what
+    /// would surely make them draw (Protector of the Sanctuary).
+    pub const OPPONENT_DRAWS_IN_DRAW_PHASE: u16 = 139;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1655,6 +1659,7 @@ pub mod rule {
         ("to_defense_position", TO_DEFENSE_POSITION),
         ("spell_economics", SPELL_ECONOMICS),
         ("pins_flipped_monsters", PINS_FLIPPED),
+        ("opponent_draws_only_in_draw_phase", OPPONENT_DRAWS_IN_DRAW_PHASE),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =

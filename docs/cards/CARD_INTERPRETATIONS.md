@@ -1874,7 +1874,7 @@ Alphabetical.
   Nubian Guard (the card to return, which is why The End of Anubis negates
   them). Cards whose rulings say they don't (Legacy Hunter, Absorbing Kid,
   Emissary of the Afterlife, Desertapir: "select") use `select` or nothing.
-  (rulings, for review)
+  (rulings, user)
 - `theban-nightmare-empty-board` - "No cards in your hand nor in your Spell &
   Trap Zones": the 5 Spell & Trap Zones only, not the Field Zone, but a Trap
   Monster in a Monster Zone (Embodiment of Apophis) is a Trap Card there and
@@ -1933,11 +1933,14 @@ Alphabetical.
   monster's ignition effect) can't be activated or doesn't start, the same as
   a negated card on the field. Costs aren't effects: they are still paid.
   (rulings, for review)
-- `protector-of-the-sanctuary-unimplemented` - Left without a script: "cannot
-  draw except during Draw Phases" also means a card that would make the
-  opponent draw can't be activated (Card Destruction, Reload; not a FLIP
-  effect such as Morphing Jar). The language can't tell which cards those
-  are; a whole new mechanic. (card text, rulings; question for the user)
+- `protector-of-the-sanctuary` - Its controller's opponent can't draw outside
+  the Draw Phase: such a draw doesn't happen (no Deck-out). A Spell, Trap or
+  monster effect that player chooses to use can't be activated if it would
+  surely make them draw (Pot of Greed, Card Destruction; Graceful Charity),
+  whoever activates it; one that only may make them draw can. A mandatory
+  trigger still activates and the draw is skipped (Morphing Jar: they
+  discard and draw nothing). Its own controller draws as ever. (card text,
+  OCG rulings, ygopro c24221739; user)
 - `seven-checks-on-resolution` - "7" draws 3 and destroys its "7" cards
   only if 3 face-up "7" are on your side as it resolves; with fewer it does
   nothing but stay. Each "7" that goes from the field to the GY gains 700 LP
@@ -1958,7 +1961,7 @@ Alphabetical.
   turn, once). In the End Phase it Special Summons that many from the Deck
   only if the Deck holds them and that many Monster Zones are free; otherwise
   nothing is summoned (current OCG ruling). The Deck is shuffled after.
-  (OCG rulings, for review)
+  (OCG rulings, user)
 - `enchanting-fitting-room-overflow` - Enchanting Fitting Room turns over the
   top 4 cards. With free zones for all the Normal Monsters of Level 3 or
   lower among them, they are all Special Summoned. With fewer free zones the
@@ -1998,10 +2001,13 @@ Alphabetical.
   (the Spell is activated even if it destroys nothing it can see); Soul
   Reversal picks its monster as it resolves (it doesn't target) and can't be
   activated without a Flip Effect Monster in your GY. (card text, for review)
-- `sword-of-the-soul-eater-unscripted` - The ATK it gives depends on how many
-  Normal Monsters its cost Tributed, which the VM does not keep for the
-  resolution when the Tribute is "all except" a pick; left unscripted until it
-  does. (for review)
+- `sword-of-the-soul-eater` - Its cost: as it is activated, once the monster
+  is chosen, every other non-Token Normal Monster its player controls is
+  Tributed, face-down ones too, Levels aside; it needs at least 1. The
+  monster is a face-up Level 3 or lower Normal Monster of theirs (a Token
+  can be). It gains 1000 ATK for each monster Tributed, kept from the cost
+  for the resolution; still face-up and theirs then, or the Sword goes to the
+  GY. (card text, ygopro c5371656, for review)
 
 ## 12. Language design
 

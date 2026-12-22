@@ -1,7 +1,7 @@
 {
   "name": "Pharaoh's Inheritance Spells and Traps",
   "seed": 3091,
-  "desc": "Turn 3, your Main Phase 1. Special Hurricane (discard 1; destroys Special Summoned monsters), Order to Charge (Tribute a Normal Monster to destroy a monster), Dust Barrier, Soul Reversal (your GY has Man-Eater Bug and Morphing Jar), Spell Economics (try Enchanting Fitting Room for free), Blessings of the Nile (their Delinquent Duo makes you discard), 7 (two already face-up; activate the third to draw 3), Level Limit - Area B, Enchanting Fitting Room, The Law of the Normal (needs 5 Level 2 or lower Normal Monsters: add them), Dark Magic Attack (Dark Magician on your side), Delta Attacker (3 Silver Fangs), Thousand Energy, Triangle Power, The First Sarcophagus (the Second and Third are in your Deck; its Summon of Spirit of the Pharaoh waits for that card's script), Judgment of the Desert, Human-Wave Tactics, Curse of Anubis, Desert Sunlight, Labyrinth of Nightmare, Soul Resurrection, Order to Smash (Set Traps: Set them, then wait a turn). Their side: Des Counterblow and Dora of Fate (Set). Sword of the Soul-Eater is not scripted.",
+  "desc": "Turn 3, your Main Phase 1. Special Hurricane (discard 1; destroys Special Summoned monsters), Order to Charge (Tribute a Normal Monster to destroy a monster), Dust Barrier, Soul Reversal (your GY has Man-Eater Bug and Morphing Jar), Spell Economics (try Enchanting Fitting Room for free), Blessings of the Nile (their Delinquent Duo makes you discard), 7 (two already face-up; activate the third to draw 3), Level Limit - Area B, Enchanting Fitting Room, The Law of the Normal (needs 5 Level 2 or lower Normal Monsters: add them), Dark Magic Attack (Dark Magician on your side), Delta Attacker (3 Silver Fangs), Thousand Energy, Triangle Power, The First Sarcophagus (the Second and Third are in your Deck; its Summon of Spirit of the Pharaoh waits for that card's script), Judgment of the Desert, Human-Wave Tactics, Curse of Anubis, Desert Sunlight, Labyrinth of Nightmare, Soul Resurrection, Order to Smash (Set Traps: Set them, then wait a turn). Their side: Des Counterblow and Dora of Fate (Set). Sword of the Soul-Eater is not scripted. Sword of the Soul-Eater on a Silver Fang Tributes the other two for 2000 ATK.",
   "board": {
     "turn": 3,
     "active": "you",
@@ -32,7 +32,8 @@
         "Order to Smash",
         "7",
         "Dora of Fate",
-        "Silver Fang"
+        "Silver Fang",
+        "Sword of the Soul-Eater"
       ],
       "monsters": [
         {

@@ -33,8 +33,8 @@ Guardian, Invader of Darkness (2003-07-17) and The Sanctuary in the Sky
 (2003-11-20), with The Valuable Book 6 and what is new in Structure Deck:
 Yugi and Joey Volume 2, and the promos and decks after it up to World Ranking
 Promos: Series 4 (2004-05-01): Structure Deck: Kaiba Volume 2, Premium Pack
-6, Expert 3 and its guide, Limited Edition 6, V Jump June 2004; also Pharaoh's
-Inheritance's Spells and Traps (but Sword of the Soul-Eater).
+6, Expert 3 and its guide, Limited Edition 6, V Jump June 2004, and all of
+Pharaoh's Inheritance.
 A card named by digits only ("7") is written `card 7 { ... }` and `name == 7`.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
@@ -147,7 +147,7 @@ card fissure {
 |---|---|
 | `label: "...";` | The card text for this effect, word for word (rule `labels-are-psct`). `label: same;` repeats the previous effect's label, for one text the engine needs as two effects (Solemn Judgment). |
 | `condition: [ ... ];` | All must hold. The text before `:`. A `when(...)` or `during(...)` in it makes this a trigger or a timed effect (section 5). None: an ignition effect, or a Spell/Trap's activation. |
-| `cost: [ ... ];` | Paid as it activates: the text between `:` and `;`. |
+| `cost: [ ... ];` | Paid as it activates: the text between `:` and `;`. A cost that reads `$target.N` is paid once the targets are chosen, and can't `select` (Sword of the Soul-Eater: `tribute(all(monster & normal & !token, $user.monster_zone) - $target.1)`) |
 | `resolve: [ ... ];` | Done as it resolves: the text after `;`. `target(...)` steps in it are picked as it activates. A Continuous Trap's activation is `resolve: [];`. |
 | `continuous: [ ... ];` | Lasting effects while the card is face-up (section 8). An effect with only `continuous:` is never activated. |
 | `lasts: end_phases(n, who);` | The Spell/Trap stays on the field until `who`'s n-th End Phase, counted from the next turn (Swords of Revealing Light: `end_phases(3, $opp)`). |
@@ -845,6 +845,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `to_defense_position(filter)` | Face-up Attack Position monsters matching are turned to Defense Position and stay (Level Limit - Area B) |
 | `spell_economics(this_card)` | Its controller pays no LP to activate Spell Cards (Spell Economics) |
 | `pins_flipped_monsters(this_card)` | Monsters flipped face-up while it is face-up can't be changed in position by their controller (Judgment of the Desert) |
+| `opponent_draws_only_in_draw_phase(this_card)` | Its controller's opponent draws nothing outside the Draw Phase (no Deck-out either), and can't activate what would surely make them draw: a Spell, Trap or monster effect they choose to use, not a mandatory trigger (Protector of the Sanctuary; Pot of Greed and Card Destruction can't be activated, Morphing Jar still flips) |
 | `dora_of_fate(target)` | Records the monster's Level for its controller's next-turn Normal Summon of 1 Level lower, dealing 500 x Level (Dora of Fate) |
 | `boost_original_this_turn(filter, atk, def)`, `original_def_this_turn(filter, def)` | Change original ATK/DEF for the turn (Thousand Energy, Curse of Anubis) |
 | `low_normals_lost_in_battle(who)` | How many Level 2 or lower Normal Monsters of `who` were destroyed by battle this turn (Human-Wave Tactics) |

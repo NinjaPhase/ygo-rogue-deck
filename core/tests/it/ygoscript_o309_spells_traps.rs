@@ -630,3 +630,95 @@ fn order_to_smash_tributes_a_low_level_normal_monster_to_destroy_up_to_2_spells_
     assert!(in_grave(&d, 0, MUSHROOM_MAN));
     assert_eq!(d.players[1].spell_traps.iter().flatten().count(), 1, "2 destroyed");
 }
+
+const PROTECTOR_OF_THE_SANCTUARY: CardId = 24221739;
+const BATTLE_OX: CardId = 5053103;
+const SANGAN: CardId = 26202165;
+const SKULL_SERV: CardId = 32274490;
+const CARD_DESTRUCTION_SPELL: CardId = 72892473;
+
+/// Your Main Phase with Skull Servant (Level 1), Battle Ox (Level 4) and
+/// Silver Fang (Level 3) face-up, Sangan (an Effect Monster) and the Sword
+/// in your hand.
+fn soul_eater() -> Duel {
+    let mut d = third(&[SWORD_OF_THE_SOUL_EATER]);
+    atk_pos(&mut d, 0, 0, SKULL_SERV);
+    atk_pos(&mut d, 0, 1, BATTLE_OX);
+    atk_pos(&mut d, 0, 2, SILVER_FANG);
+    atk_pos(&mut d, 0, 3, SANGAN);
+    d
+}
+
+#[test]
+fn sword_of_the_soul_eater_tributes_the_other_normal_monsters() {
+    let mut d = soul_eater();
+    // A Level 3 or lower Normal Monster: not Battle Ox, not Sangan.
+    let opts = options_at(&d, hand0());
+    assert_eq!(opts.len(), 2, "{opts:?}");
+    assert!(opts.contains(&vec![m(0, 0)]) && opts.contains(&vec![m(0, 2)]));
+    start(&mut d, hand0(), |t| t == [m(0, 0)]);
+    // The Tribute is the cost: gone before it resolves.
+    assert!(in_grave(&d, 0, BATTLE_OX) && in_grave(&d, 0, SILVER_FANG), "{:?}", monsters(&d, 0));
+    assert!(monsters(&d, 0).contains(&SANGAN));
+    run(&mut d);
+    // Skull Servant: 300 + 2 x 1000.
+    assert_eq!(atk(&d, 0, 0), 2300);
+    assert!(d.players[0].spell_traps.iter().flatten().any(|f| f.card == SWORD_OF_THE_SOUL_EATER && f.equipped_to.is_some()));
+}
+
+#[test]
+fn sword_of_the_soul_eater_needs_another_normal_monster() {
+    let mut d = third(&[SWORD_OF_THE_SOUL_EATER]);
+    atk_pos(&mut d, 0, 0, SKULL_SERV);
+    atk_pos(&mut d, 0, 1, SANGAN);
+    assert!(options_at(&d, hand0()).is_empty());
+    // A Level 4 one is Tributed, though it can't be equipped; face-down too.
+    set_monster(&mut d, 0, 2, BATTLE_OX);
+    assert_eq!(options_at(&d, hand0()), vec![vec![m(0, 0)]]);
+    play(&mut d, hand0(), any);
+    assert_eq!(atk(&d, 0, 0), 1300);
+    assert!(in_grave(&d, 0, BATTLE_OX));
+}
+
+/// Player 0's turn 3, the opponent's Protector of the Sanctuary face-up.
+fn sanctuary(hand: &[CardId]) -> Duel {
+    let mut d = third(hand);
+    atk_pos(&mut d, 1, 0, PROTECTOR_OF_THE_SANCTUARY);
+    d.players[0].deck = vec![SILVER_FANG; 10].into();
+    d.players[1].deck = vec![SILVER_FANG; 10].into();
+    d
+}
+
+#[test]
+fn protector_of_the_sanctuary_stops_what_would_make_its_opponent_draw() {
+    let d = sanctuary(&[POT_OF_GREED, CARD_DESTRUCTION_SPELL]);
+    assert!(options_at(&d, CardRef::hand(0, 0)).is_empty(), "Pot of Greed");
+    assert!(options_at(&d, CardRef::hand(0, 1)).is_empty(), "Card Destruction");
+    // Its own controller draws as ever.
+    let mut d = sanctuary(&[POT_OF_GREED]);
+    d.players[1].monsters[0] = None;
+    atk_pos(&mut d, 0, 0, PROTECTOR_OF_THE_SANCTUARY);
+    play(&mut d, CardRef::hand(0, 0), any);
+    assert_eq!(d.players[0].hand.len(), 2);
+}
+
+#[test]
+fn protector_of_the_sanctuary_lets_the_draw_phase_draw() {
+    let mut d = sanctuary(&[]);
+    // Player 1's turn, then player 0's: player 0 draws in the Draw Phase.
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].hand.len(), 1);
+}
+
+#[test]
+fn protector_of_the_sanctuary_morphing_jar_still_flips() {
+    let mut d = sanctuary(&[SILVER_FANG, SILVER_FANG]);
+    place(&mut d, 0, 2, MORPHING_JAR, Position::FaceDownDefense);
+    d.players[1].hand = vec![SILVER_FANG].into();
+    flip(&mut d, 2);
+    // Both discard; only the Protector's controller draws 5.
+    assert_eq!(d.players[0].hand.len(), 0);
+    assert_eq!(d.players[1].hand.len(), 5);
+    assert_eq!(d.players[0].deck.len(), 10, "no draw, no Deck-out");
+}

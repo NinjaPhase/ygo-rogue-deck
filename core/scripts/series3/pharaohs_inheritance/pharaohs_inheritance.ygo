@@ -3,9 +3,6 @@
 // are the cards' database text (never reprinted with PSCT), "LP" for "Life
 // Points". "Normal Monster" is `monster & !effect & !ritual & !fusion` (a
 // Ritual or Fusion Monster without an effect isn't one).
-//
-// Left unimplemented: Protector of the Sanctuary (cards that would make
-// the opponent draw can't be activated: no way to say that yet).
 
 // Monsters.
 
@@ -213,6 +210,15 @@ card emissary_of_the_oasis {
     effect {
         label: "While this card is face-up on your side of the field, any Battle Damage to the controller of this card from battle involving a Level 3 or lower Normal Monster becomes 0.";
         continuous: [ no_damage_from_battles_with(face_up & monster & !effect & !ritual & !fusion & level <= 3) ];
+    }
+}
+
+card protector_of_the_sanctuary {
+    effect {
+        label: "Your opponent cannot draw cards except during Draw Phases.";
+        // Rule `protector-of-the-sanctuary`: what would surely make them
+        // draw can't be activated either.
+        continuous: [ opponent_draws_only_in_draw_phase(this_card) ];
     }
 }
 

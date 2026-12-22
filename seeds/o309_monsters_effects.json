@@ -1,6 +1,6 @@
 {
   "name": "Pharaoh's Inheritance monsters: effects",
-  "desc": "Turn 3, your Main Phase 1 (Pharaoh's Inheritance, monsters; Protector of the Sanctuary has no effect yet, Spirit of the Pharaoh is only summoned by The First Sarcophagus). Field: three 3-Hump Lacooda (Tribute 2 to draw 3), Sand Gambler (3 coins, once a turn), Legacy Hunter (attack their Set Silver Fang: they return a random card, then it goes to their Deck unless Grave Protector). Hand: Double Coston (2 Tributes for a DARK monster: Summon Dark Magician with it), Aswan Apparition and Nubian Guard (battle damage returns a Trap / Continuous Spell from your GY to the Deck), Ghost Knight of Jackal (takes what it destroys in Defense Position), Absorbing Kid from the Sky (LP for the Level), Theban Nightmare (3000 ATK with an empty hand and no Spell/Trap), Desertapir and Spirit Caller (Set them, then Flip Summon; Spirit Caller summons a Level 3 or lower Normal Monster from your GY), Night Assailant (Set, Flip Summon: destroy a monster; discarded: returns a Flip monster, here Man-Eater Bug), Man-Thro' Tro' (Tribute a Normal Monster for 800), Emissary of the Afterlife (destroy it with Dark Hole: each player adds a Level 3 or lower Normal Monster), Emissary of the Oasis (a Level 3 or lower Normal Monster protects it and cancels damage), Grave Protector (battle-destroyed monsters go to the Deck), The End of Anubis (negates GY effects: Aswan Apparition, Sangan, Monster Reborn on a GY monster), King of the Swamp (discard for Polymerization; a Fusion substitute). Confiscation makes them discard their Elephant Statue of Disaster / Regenerating Mummy / Night Assailant.",
+  "desc": "Turn 3, your Main Phase 1 (Pharaoh's Inheritance, monsters; Spirit of the Pharaoh is only summoned by The First Sarcophagus). Their face-up Protector of the Sanctuary keeps you from activating Pot of Greed. Field: three 3-Hump Lacooda (Tribute 2 to draw 3), Sand Gambler (3 coins, once a turn), Legacy Hunter (attack their Set Silver Fang: they return a random card, then it goes to their Deck unless Grave Protector). Hand: Double Coston (2 Tributes for a DARK monster: Summon Dark Magician with it), Aswan Apparition and Nubian Guard (battle damage returns a Trap / Continuous Spell from your GY to the Deck), Ghost Knight of Jackal (takes what it destroys in Defense Position), Absorbing Kid from the Sky (LP for the Level), Theban Nightmare (3000 ATK with an empty hand and no Spell/Trap), Desertapir and Spirit Caller (Set them, then Flip Summon; Spirit Caller summons a Level 3 or lower Normal Monster from your GY), Night Assailant (Set, Flip Summon: destroy a monster; discarded: returns a Flip monster, here Man-Eater Bug), Man-Thro' Tro' (Tribute a Normal Monster for 800), Emissary of the Afterlife (destroy it with Dark Hole: each player adds a Level 3 or lower Normal Monster), Emissary of the Oasis (a Level 3 or lower Normal Monster protects it and cancels damage), Grave Protector (battle-destroyed monsters go to the Deck), The End of Anubis (negates GY effects: Aswan Apparition, Sangan, Monster Reborn on a GY monster), King of the Swamp (discard for Polymerization; a Fusion substitute). Confiscation makes them discard their Elephant Statue of Disaster / Regenerating Mummy / Night Assailant.",
   "seed": 3091,
   "board": {
     "turn": 3,
@@ -27,7 +27,8 @@
         "King of the Swamp",
         "Confiscation",
         "Dark Hole",
-        "Monster Reborn"
+        "Monster Reborn",
+        "Pot of Greed"
       ],
       "deck": [
         "Polymerization",
@@ -98,6 +99,11 @@
           "card": "Summoned Skull",
           "pos": "atk",
           "zone": 1
+        },
+        {
+          "card": "Protector of the Sanctuary",
+          "pos": "atk",
+          "zone": 2
         }
       ]
     }

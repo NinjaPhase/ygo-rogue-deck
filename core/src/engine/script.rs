@@ -2271,6 +2271,18 @@ impl Duel {
         if !out.iter().all(Vec::is_empty) {
             out.retain(|t| !matches!(t.get(self.script_cost_picks(eff, id, t.len())..), Some([r]) if self.cannot_target_one(me, *r)));
         }
+        // Protector of the Sanctuary: not what would make a player draw who
+        // can't, unless it is a monster's mandatory trigger (Morphing Jar
+        // still flips; the draw just doesn't happen).
+        let voluntary = eff.optional
+            || self.card(id).is_some_and(|c| !c.is_monster())
+            || matches!(
+                eff.trigger,
+                Trigger::Ignition | Trigger::Quick | Trigger::Procedure | Trigger::Happened | Trigger::CardActivated | Trigger::OpponentActivates | Trigger::OpponentAttack
+            );
+        if voluntary {
+            out.retain(|t| !self.activation_draw_barred(eff, me, source, trigger_card, t));
+        }
         out
     }
 
@@ -2516,9 +2528,24 @@ impl Duel {
             let Ok(step) = self.vm_step(&s.bytes, &mut st, &env) else { break };
             match step {
                 Step::Next => {}
-                // The targets come after the cost: it is paid.
                 Step::Ret(_) => break,
-                Step::Action(i) if i.op == Op::Target => break,
+                // A target: the cards chosen for it, and on to what comes
+                // after (a cost that reads it: Sword of the Soul-Eater);
+                // usually only the end.
+                Step::Action(i) if i.op == Op::Target => {
+                    let mut pos = i.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
+                    let flags = i.args[1].int() as u16;
+                    let count = match st.stack.pop() {
+                        Some(Value::Int(n)) if flags & (TARGET_UP_TO | crate::script::op::TARGET_OPTIONAL) == 0 => n.max(0) as usize,
+                        _ => picks.len().saturating_sub(used),
+                    };
+                    st.stack.pop();
+                    let end = (used + count).min(picks.len());
+                    slot_set(&mut st.targets, i.args[0].int() as u16, picks[used..end].to_vec());
+                    used = end;
+                }
                 // Which effect: the link keeps it.
                 Step::Action(i) if i.op == Op::ChooseEffect => {
                     let mut pos = i.at;

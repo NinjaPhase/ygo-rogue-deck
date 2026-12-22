@@ -8,7 +8,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2003-11-20** | The Sanctuary in the Sky (O308) | none | 0 | Pharaoh's Inheritance (O309), 2004-02-26 (55/57 playable) |
+| **OCG** | **2004-02-26** | Pharaoh's Inheritance (O309) | none | 0 | - |
 | **TCG** | **2004-03-01** | Invasion of Chaos (IOC) | none | 0 | - |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
@@ -19,20 +19,18 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ## OCG
 
-### Missing up to 2003-11-20
+### Missing up to 2004-02-26
 
 Nothing.
 
-Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
+Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30; Structure Deck: Deluxe Set, 2003-12-11.
 
-No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 2003-01-16; Yu-Gi-Oh! Duel Monsters International: Worldwide Edition promotional cards, 2003-04-17; Yu-Gi-Oh! Japanese World Championship Qualifier 2003 participation card, 2003-07-13.
+No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 2003-01-16; Yu-Gi-Oh! Duel Monsters International: Worldwide Edition promotional cards, 2003-04-17; Yu-Gi-Oh! Japanese World Championship Qualifier 2003 participation card, 2003-07-13; Booster pack Collectors Tin 2004, 2004-01-21.
 
-### Next after 2003-11-20
+### Next after 2004-02-26
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2004-02-26 | Pharaoh's Inheritance (O309) | 55/57 | 2 |
-| 2004-02-26 | Pharaoh's Inheritance: Vendor Edition | 35/37 | 0 |
 
 ## TCG
 

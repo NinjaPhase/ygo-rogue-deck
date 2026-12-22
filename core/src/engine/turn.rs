@@ -392,6 +392,10 @@ impl Duel {
 
     /// `player` draws a card; with none left in their Deck, they lose.
     pub(super) fn draw(&mut self, player: PlayerId, ev: &mut Vec<Event>) {
+        // Protector of the Sanctuary: no draw, so no Deck-out either.
+        if self.draw_barred(player) {
+            return;
+        }
         match self.players[player].deck.pop() {
             Some(moved) => {
                 let card = moved.id;

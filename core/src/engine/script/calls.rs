@@ -14,6 +14,8 @@ struct Trace {
     damages: [bool; 2],
     /// It moves a card in a GY `graveyard_locked` holds for.
     grave: bool,
+    /// Who draws (Protector of the Sanctuary).
+    draws: [bool; 2],
 }
 
 /// The ways a link's resolution is traced: every answer, coin and die
@@ -45,20 +47,30 @@ impl Duel {
     /// Run the resolution of `link` without doing anything: way `k` of
     /// [`TRACES`] answers each question, coin and die its own way.
     fn trace_link(&self, link: &Link, k: i32) -> Trace {
-        let mut out = Trace::default();
-        let Some(eff) = self.link_effect(link) else { return out };
-        let Some((s, i)) = self.script_of(eff, link.card) else { return out };
-        let env = Env::of_link(link);
+        let Some(eff) = self.link_effect(link) else { return Trace::default() };
+        let Some((s, i)) = self.script_of(eff, link.card) else { return Trace::default() };
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
-        let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
+        self.trace_run(&s, i, &Env::of_link(link), link.source, &picks, Some(link), k)
+    }
+
+    /// [`Duel::trace_link`] of effect `i` of `s`, used from `source` with
+    /// `picks` as its targets; `link`: its link on the chain, if it has
+    /// one (its targets are found again from it).
+    #[allow(clippy::too_many_arguments)]
+    fn trace_run(&self, s: &CardScript, i: usize, env: &Env, source: CardRef, picks: &[CardRef], link: Option<&Link>, k: i32) -> Trace {
+        let mut out = Trace::default();
+        let env = *env;
+        let mut st = match self.script_plan(s, &s.effects[i], &env, source, picks, true) {
             Plan::Done(st) => st,
             _ => VmState::default(),
         };
-        self.follow_targets(link, &mut st);
+        if let Some(link) = link {
+            self.follow_targets(link, &mut st);
+        }
         st.stack.clear();
         st.pc = s.effects[i].resolution as usize;
         // What was chosen as it was activated (Don Zaloog).
-        st.declared = link.declared.map(i32::from);
+        st.declared = env.declared.map(i32::from);
         let mut drew = [false; 2];
         // A bound on the steps (the code has no loops; this is a guard).
         for _ in 0..10_000 {
@@ -96,6 +108,7 @@ impl Duel {
                     let n = as_int(st.stack.pop());
                     for p in as_players(st.stack.pop()) {
                         drew[p] |= n > 0;
+                        out.draws[p] |= n > 0;
                     }
                     st.stack.push(Value::Cards(Vec::new()));
                 }
@@ -168,6 +181,23 @@ impl Duel {
     fn link_answered(&self, event: Option<CardRef>) -> Option<&Link> {
         let at = event?;
         self.chain.iter().rev().find(|l| l.source == at && self.link_in_place(l))
+    }
+
+    /// Whether effect `eff` of the card at `source`, activated by `me`
+    /// with `picks` as its targets, surely makes a player draw who can't
+    /// draw now (Protector of the Sanctuary): then it can't be activated.
+    pub(in crate::engine) fn activation_draw_barred(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>, picks: &[CardRef]) -> bool {
+        let barred = [self.draw_barred(0), self.draw_barred(1)];
+        if !barred.contains(&true) {
+            return false;
+        }
+        let Some(id) = self.card_at(source) else { return false };
+        let Some((s, i)) = self.script_of(eff, id) else { return false };
+        let env = Env::of(me, Some(source), trigger_card);
+        (0..TRACES).all(|k| {
+            let t = self.trace_run(&s, i, &env, source, picks, None, k);
+            (0..2).any(|p| barred[p] && t.draws[p])
+        })
     }
 
     /// Whether the resolution of `link` is negated by `graveyard_locked`
