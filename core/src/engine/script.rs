@@ -4754,7 +4754,11 @@ impl Duel {
             }
             Op::AsTrapMonster => {
                 let a = |k: usize| i.args[k].int();
-                self.trap_monster_next = Some(crate::state::TrapMonster { race: a(0) as u8, attribute: a(1) as u8, level: (a(2) & 0xFF) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32, effect: a(2) & 0x100 != 0 });
+                // The Type and Attribute it declared (Swamp Mirrorer).
+                let kept = ctx.this.and_then(|t| self.field_card(t)).map(|f| (f.declared, f.declared_second));
+                let race = if a(0) == 0xFF { kept.and_then(|k| k.0).unwrap_or(0) as usize } else { a(0) as usize };
+                let attribute = if a(1) == 0xFF { kept.and_then(|k| k.1).unwrap_or(0) as usize } else { a(1) as usize };
+                self.trap_monster_next = Some(crate::state::TrapMonster { race: race as u8, attribute: attribute as u8, level: (a(2) & 0xFF) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32, effect: a(2) & 0x100 != 0 });
             }
             Op::ExtraAttack => {
                 for r in cards(pop()) {

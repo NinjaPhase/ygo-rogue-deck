@@ -2517,6 +2517,22 @@ impl Cx<'_> {
                     None => false,
                 };
                 let pos = positional(args);
+                // Swamp Mirrorer: the Type and Attribute it declared as it
+                // was activated (`declare(any_race), declare_second(any_attribute)`
+                // in its cost): `as_trap_monster(declared(), declared_second(), 4, 1800, 1000)`.
+                if let [Expr { kind: ExprKind::Call(a, aa), .. }, Expr { kind: ExprKind::Call(b, ba), .. }, Expr { kind: ExprKind::Int(level), .. }, Expr { kind: ExprKind::Int(atk), .. }, Expr { kind: ExprKind::Int(def), .. }] = pos.as_slice()
+                    && a == "declared"
+                    && b == "declared_second"
+                    && aa.is_empty()
+                    && ba.is_empty()
+                {
+                    let level = *level | if effect { 0x100 } else { 0 };
+                    self.op(Op::AsTrapMonster);
+                    for n in [0xFFi64, 0xFF, level, *atk, *def] {
+                        put_smart(&mut self.out, n as u16);
+                    }
+                    return Ok(Ty::Unit);
+                }
                 let [Expr { kind: ExprKind::Ident(race), .. }, Expr { kind: ExprKind::Ident(attr), .. }, Expr { kind: ExprKind::Int(level), .. }, Expr { kind: ExprKind::Int(atk), .. }, Expr { kind: ExprKind::Int(def), .. }] = pos.as_slice() else {
                     return self.err(&e.pos, usage);
                 };

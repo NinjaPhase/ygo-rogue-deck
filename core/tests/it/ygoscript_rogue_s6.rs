@@ -1260,3 +1260,49 @@ fn roulette_spider_applies_the_roll_to_an_attacking_monster() {
     }
     assert!(seen[1..].iter().filter(|&&s| s).count() >= 4, "{seen:?}");
 }
+
+// Swamp Mirrorer.
+
+const SWAMP_MIRRORER: CardId = 50277973;
+
+#[test]
+fn swamp_mirrorer_becomes_a_monster_of_the_declared_type_and_attribute() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, SWAMP_MIRRORER);
+    let source = CardRef::spell_trap(0, 0);
+    let opts = options_at(&d, source);
+    assert!(!opts.is_empty());
+    d.apply(Action::Activate { source, targets: opts[0].clone() }).unwrap();
+    // The last of each list: Divine-Beast, then DIVINE.
+    for _ in 0..30 {
+        match d.prompt().kind {
+            PromptKind::Window { .. } => {
+                d.apply(Action::Pass).unwrap();
+            }
+            PromptKind::Declare { .. } => {
+                let (_, options) = d.declare_options().expect("a declaration");
+                d.apply(Action::Declare { index: options.len() as u8 - 1 }).unwrap();
+            }
+            PromptKind::ChoosePosition { .. } => {
+                d.apply(Action::ChoosePosition { defense: false }).unwrap();
+            }
+            _ => break,
+        }
+    }
+    let z = zone_of(&d, 0, SWAMP_MIRRORER);
+    let r = CardRef::monster(0, z);
+    assert_eq!(stats(&d, 0, z), (1800, 1000));
+    assert_eq!(d.level_of(r), 4);
+    assert_eq!(d.races_of(r), vec!["divine-beast".to_string()]);
+    assert_eq!(d.attributes_of(r), vec!["divine".to_string()]);
+}
+
+#[test]
+fn swamp_mirrorer_needs_a_free_monster_zone() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, SWAMP_MIRRORER);
+    for z in 0..5 {
+        place(&mut d, 0, z, SILVER_FANG, Position::FaceUpAttack);
+    }
+    assert!(!can_activate(&d, CardRef::spell_trap(0, 0)));
+}

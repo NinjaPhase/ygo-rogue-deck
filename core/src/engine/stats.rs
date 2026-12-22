@@ -411,7 +411,7 @@ impl Duel {
                 return vec![crate::effects::RACES[d].to_string()];
             }
             if let Some(t) = self.trap_monster_at(r) {
-                return vec![crate::effects::RACES[t.race as usize].to_string()];
+                return vec![crate::effects::ALL_RACES[t.race as usize].to_string()];
             }
         }
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect()
@@ -556,7 +556,7 @@ impl Duel {
                 return vec![crate::effects::ATTRIBUTES[d].to_string()];
             }
             if let Some(t) = self.trap_monster_at(r) {
-                return vec![crate::effects::ATTRIBUTES[t.attribute as usize].to_string()];
+                return vec![crate::effects::ALL_ATTRIBUTES[t.attribute as usize].to_string()];
             }
         }
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone()).into_iter().collect()
