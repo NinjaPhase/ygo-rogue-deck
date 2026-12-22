@@ -524,6 +524,16 @@ impl Duel {
                     }
                 }
             }
+            "halve_original_atk_this_turn" => {
+                for r in as_cards(st.stack.pop()) {
+                    if face_up(self, r)
+                        && let Some(m) = self.field_card_mut(r)
+                    {
+                        let n = m.shrunk.filter(|&(_, t)| t == turn).map_or(0, |(n, _)| n);
+                        m.shrunk = Some((n.saturating_add(1), turn));
+                    }
+                }
+            }
             "banish_face_down" => {
                 let by = ctx.this.and_then(|t| self.field_card(t)).map(|f| f.uid).unwrap_or_default();
                 let decks: Vec<CardRef> = as_cards(st.stack.pop());

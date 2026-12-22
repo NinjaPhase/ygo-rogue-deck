@@ -1818,6 +1818,49 @@ Alphabetical.
   opponent rolls. It needs 6 cards in the Deck, so that any roll can be
   carried out. (card text, for review)
 
+### Kaiba Volume 2, Premium Pack 6 and the promos of early 2004
+
+- `shrink` - The monster's original ATK is halved (rounded up) until the end
+  of the turn, after every other change to its original ATK (Adhesion Trap
+  Hole, Hourglass of Courage), and is its original ATK for the rest: boosts
+  are added after. A second Shrink halves it again. (OCG rulings, ygopro
+  c55713623, for review)
+- `marshmallon` - Its damage needs it attacked, flipped face-up by that
+  attack, and still in the Monster Zone after damage calculation (Sasuke
+  Samurai destroys it face-down: no damage). The attacking player is the
+  turn player. (rulings, ygopro c31305911, for review)
+- `marshmallon-glasses` - Only a face-up "Marshmallon" of its controller's
+  turns it on; then the opponent can attack only a face-up "Marshmallon",
+  and can't attack directly at all, even with a monster that can only
+  attack directly (Inaba White Rabbit must attack "Marshmallon"). (rulings,
+  ygopro c66865880, for review)
+- `gemini-imps` - As `gravekeepers-watcher`, for an effect that would
+  surely make its own player discard; it draws only if the card was
+  destroyed. (ygopro c67688478, for review)
+- `return-zombie` - An optional trigger in the GY at the start of its
+  owner's Standby Phase, as `sinister-serpent`: the hand must be empty as
+  it is activated and as it resolves. (ygopro c3072077, for review)
+- `legacy-of-yata-garasu` - The effect is chosen as it is activated; the
+  2-card effect needs the opponent's face-up Spirit then only, not as it
+  resolves. (OCG rulings, for review)
+- `d-d-assailant` - After damage calculation, if it was destroyed by that
+  battle with an opponent's monster, both are banished, each only if still
+  on the field. Mandatory. (ygopro c70074904, for review)
+- `emes-the-infinity` - Each time it destroys a monster by battle that goes
+  to the GY, while it is still on the field, it gains 700 ATK for as long as
+  it stays face-up. (ygopro c43580269, for review)
+- `soul-rope` - A Set Trap answering a monster its controller controlled
+  that was destroyed by a card effect and sent to the GY: not by battle, and
+  not a destruction in the Damage Step. The Level 4 monster is picked from
+  the Deck as it resolves. (ygopro c37383714, for review)
+- `tricky-spell-4` - It doesn't target. It summons exactly as many Tokens as
+  the opponent controls monsters as it resolves, or none if the zones can't
+  hold them all; it can be activated only with a monster on their side and
+  room for that many once "The Tricky" has gone. The Tokens can't attack
+  while they are on the field. (OCG rulings, ygopro c75622824, for review)
+- `stronghold` - It gains 3000 ATK while its controller controls a face-up
+  "Green Gadget", "Red Gadget" and "Yellow Gadget". (ygopro c13955608, for
+  review)
 ### Pharaoh's Inheritance: the monsters
 
 - `normal-monster-filter` - A "Normal Monster" in a filter is `monster &

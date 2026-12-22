@@ -133,8 +133,11 @@ impl Duel {
         }
         let mut out = Vec::new();
         let a = CardRef::monster(self.turn_player, attacker);
-        // Inaba White Rabbit: only directly.
-        if self.rule_on(rule::DIRECT_ATTACK_ONLY, a) {
+        // Marshmallon Glasses: no direct attack at all.
+        let barred = self.rule_on(rule::NO_DIRECT_ATTACKS, a);
+        // Inaba White Rabbit: only directly (unless that is barred: then as
+        // any monster).
+        if self.rule_on(rule::DIRECT_ATTACK_ONLY, a) && !barred {
             return vec![AttackTarget::Direct];
         }
         // Asura Priest: each monster once; directly only before it attacked
@@ -169,7 +172,8 @@ impl Duel {
             return out;
         }
         // Zombyra the Dark can't attack directly.
-        let no_direct = self.continuous().into_iter().any(|(_, at, c)| at == a && c == Continuous::NoDirectAttack)
+        let no_direct = barred
+            || self.continuous().into_iter().any(|(_, at, c)| at == a && c == Continuous::NoDirectAttack)
             || self.tracked(a).is_some_and(|t| self.lasting.no_direct.contains(&t));
         if (targets.is_empty() || self.attacks_directly(a)) && !no_direct && direct_ok {
             out.push(AttackTarget::Direct);

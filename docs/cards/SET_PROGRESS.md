@@ -31,14 +31,8 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 200
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2003-12-11 | Structure Deck: Kaiba Volume 2 (SK2) | 56/57 | 1 |
-| 2003-12-20 | Premium Pack 6 (PP6) | 0/6 | 6 |
-| 2004-02-05 | Yu-Gi-Oh! Duel Monsters Expert 3 promotional cards (EX3) | 0/3 | 3 |
-| 2004-02-05 | Yu-Gi-Oh! Duel Monsters Expert 3 Game Guide promotional card (EX3GG) | 0/1 | 1 |
 | 2004-02-26 | Pharaoh's Inheritance (O309) | 7/57 | 50 |
 | 2004-02-26 | Pharaoh's Inheritance: Vendor Edition | 3/37 | 0 |
-| 2004-03-09 | Limited Edition 6 (OLE6) | 0/5 | 5 |
-| 2004-04-21 | V Jump June 2004 promotional card (VJ0406) | 0/1 | 1 |
 
 ## TCG
 

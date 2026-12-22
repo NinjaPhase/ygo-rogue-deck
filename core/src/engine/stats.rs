@@ -137,6 +137,11 @@ impl Duel {
             Some(_) => base * 2,
             None => base,
         };
+        // Shrink: halved (rounded up) till the end of the turn, over the rest.
+        let base = match self.field_card(r).and_then(|m| m.shrunk) {
+            Some((n, t)) if k_orig == 0 && t == self.turn => (0..n).fold(base, |b, _| (b + 1) / 2),
+            _ => base,
+        };
         // Megamorph: doubled while its controller has less LP, halved
         // while more.
         let immune = |at: CardRef| self.immune_to(r, at);

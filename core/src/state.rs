@@ -299,6 +299,10 @@ pub struct FieldCard {
     /// How many times its original ATK was halved (Adhesion Trap Hole).
     #[serde(default)]
     pub orig_halved: u8,
+    /// How many times its original ATK was halved for that turn only, after
+    /// every other change to it (Shrink).
+    #[serde(default)]
+    pub shrunk: Option<(u8, u32)>,
     /// What it attacked this turn, in order: each monster's uid, `None`
     /// for a direct attack (Asura Priest attacks each monster once).
     #[serde(default)]
@@ -476,6 +480,7 @@ impl FieldCard {
             union_used: None,
             own_standbys: 0,
             orig_halved: 0,
+            shrunk: None,
         }
     }
 
@@ -494,6 +499,7 @@ impl FieldCard {
         self.counters = 0;
         self.spell_counters = 0;
         self.orig_halved = 0;
+        self.shrunk = None;
         self.boosts.clear();
         self.defeated = 0;
         self.condemned = None;

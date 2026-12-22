@@ -1,0 +1,13 @@
+// Yu-Gi-Oh! Duel Monsters Expert 3 Game Guide promotional card (OCG): 1 card
+// with an effect.
+
+// A monster that left its controller's Monster Zone, destroyed by an
+// effect and sent to the GY (rule `soul-rope`).
+card soul_rope {
+    effect {
+        label: "When a monster you control is destroyed by a card effect and sent to the Graveyard (except during the Damage Step): Pay 1000 LP; Special Summon 1 Level 4 monster from your Deck.";
+        condition: [ when(destroyed_to_graveyard($user, by = effect)) ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ special_summon(select(monster & level == 4 & summonable, 1, $user.deck, select = true)) ];
+    }
+}

@@ -1,0 +1,15 @@
+// Structure Deck: Kaiba Volume 2 (OCG): 1 new card with an effect; the rest
+// are scripted with the sets that first printed them.
+
+// Its original ATK is halved (rounded up) after every other change to it,
+// as its new original ATK (rule `shrink`).
+card shrink {
+    effect {
+        label: "Target 1 face-up monster on the field; its original ATK becomes halved until the end of this turn.";
+        speed: quick;
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            halve_original_atk_this_turn(all(face_up, $target.1))
+        ];
+    }
+}

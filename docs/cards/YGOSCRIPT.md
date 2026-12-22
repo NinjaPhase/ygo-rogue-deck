@@ -31,7 +31,9 @@ guide book, Champion of Black Magic, Duel Monsters 7 Gekkou-ban, The
 Valuable Book 5, the Yu-Gi-Oh! Duel Monsters card book). Also Pharaonic
 Guardian, Invader of Darkness (2003-07-17) and The Sanctuary in the Sky
 (2003-11-20), with The Valuable Book 6 and what is new in Structure Deck:
-Yugi and Joey Volume 2.
+Yugi and Joey Volume 2, and the promos and decks after it up to World Ranking
+Promos: Series 4 (2004-05-01): Structure Deck: Kaiba Volume 2, Premium Pack
+6, Expert 3 and its guide, Limited Edition 6, V Jump June 2004.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
 
@@ -471,7 +473,7 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `equip_card_left_field(who)` | An Equip Spell Card of `who`'s that was equipped left the field, face-up; once for those leaving at the same time (Morale Boost) |
 | `sent_to_graveyard(this, from = hand_or_deck, by = $opp)` | This card went from its owner's hand or Deck to the GY by an effect of the opponent's (Despair from the Dark) |
 | `cards_banished()` | Cards were banished, either player's: once for those banished together; `cards_banished_count()` is how many, face-down ones too, Tokens not (Soul Absorption) |
-| `destroyed_to_graveyard(players)`, `(..., by = effect)` | Those players' monsters were destroyed and sent to the GY, by battle or effect; `by = effect`: by an effect only. Once for each player's destroyed together, that player using it when both are named; `$event.cards` is all of them (Pandemonium). With `from: hand; speed: quick; damage_step: true;` it is answered in its window (Desrook Archfiend) |
+| `destroyed_to_graveyard(players)`, `(..., by = effect)` | Those players' monsters were destroyed and sent to the GY, by battle or effect; `by = effect`: by an effect only. Once for each player's destroyed together, that player using it when both are named; `$event.cards` is all of them (Pandemonium). With `from: hand; speed: quick; damage_step: true;` it is answered in its window (Desrook Archfiend). On a Trap, the Set Trap answers it in the window after, not for a destruction in the Damage Step (Soul Rope) |
 | `spell_resolved($user \| $opp)` | A Spell Card finished resolving, its activation not negated. The player who activated it uses the effect: they are its `$user` (Spirit of the Pot of Greed) |
 | `spell_counted(this)` | `counts_spells` just put a counter on this card (Tower of Babel) |
 | `damage_step_end_attacked(this)` | The end of the Damage Step in which this monster was attacked, both still there; `$event.card` is the attacker (Des Kangaroo) |
@@ -655,6 +657,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `destroy_at(cards, end_phases(n, who))`, `destroy_at(cards, end_of_turn)` | A countdown |
 | `cannot_attack_this_turn(cards)` | They can't attack for the rest of the turn (Tribute Doll) |
 | `halve_original_atk(cards)` | Their original ATK is halved while they stay face-up: boosts come after (Adhesion Trap Hole) |
+| `halve_original_atk_this_turn(cards)` | Their original ATK is halved (rounded up) till the end of the turn, after every other change to it; boosts come after (Shrink, rule `shrink`) |
 | `race_this_turn(players, RACE)` | Their face-up monsters are that Type until the End Phase, newcomers too (D. Tribe) |
 | `this_turn(rule(filter))` | `cannot_be_destroyed_by_battle`, `piercing` or `cannot_attack` holds for the rest of the turn for whatever monster the filter holds for then, whatever becomes of this card (Charm of Shabti, Meteorain, Paladin of White Dragon) |
 | `swap_original_atk(a, b)` | The two face-up monsters' original ATK change places till the end of the turn (Amazoness Spellcaster) |
@@ -848,6 +851,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `banish_battle_destroyed(filter)` | A monster a monster it holds for destroys by battle is banished instead of going to the GY (Lesser Fiend) |
 | `negate_spells_targeting(filter)`, `negate_traps_targeting(filter)` | A Spell (Trap) effect that targets a card it holds for is negated, and its card destroyed; a Continuous card or Equip that stays on it (a `link` or a bound card) is destroyed as soon as rules are checked (Freed the Matchless General, Tyrant Dragon, rule `negate-targeting-effects`) |
 | `opponent_cannot_attack(filter)` | The opponent's monsters can't attack a monster it holds for (Marauding Captain: `face_up & race == WARRIOR & controlled & !this_card`) |
+| `no_direct_attacks(filter)` | A monster it holds for can't attack directly, even by its own effect; one that can only attack directly attacks as any other (Marshmallon Glasses: `!controlled & count(face_up & name == marshmallon, $user.monster_zone) > 0`) |
 | `second_attack_if_monster(filter)` | A monster it holds for can attack twice each Battle Phase while the opponent controls a monster: never a direct attack with the second (Tyrant Dragon) |
 | `monster_grave_damage(n)` | Each time a monster is sent from a Monster Zone to a GY, its owner takes `n` (Fatal Abacus) |
 | `no_spirit_return(filter)` | Spirits it holds for don't return to the hand in the End Phase (Spiritual Energy Settle Machine: `spirit`) |
