@@ -1,0 +1,97 @@
+{
+  "name": "Promos and decks of early 2004",
+  "desc": "Turn 3, your Main Phase 1. Structure Deck: Kaiba Volume 2's Shrink, Premium Pack 6, the Expert 3 promos, Limited Edition 6 and V Jump June 2004. Shrink halves Summoned Skull's original ATK for the turn; Shield Crush takes their Set monster. Tricky Spell 4 sends The Tricky to make a Tricky Token for each of their 3 monsters (they can't attack). Emes the Infinity gains 700 for each monster it destroys; Twinheaded Beast attacks twice. Marshmallon Glasses make them attack Marshmallon only. The Set Legacy of Yata-Garasu draws 2 while their Yata-Garasu is up; the Set Stronghold the Moving Fortress becomes a 0/2000 monster, 3000 ATK with all three Gadgets (Green Gadget fetches Red, Red fetches Yellow). The Set Soul Rope answers a monster of yours destroyed by an effect. Gemini Imps in your hand answers a discard; D.D. Assailant banishes what destroys it. Return Zombie in your GY comes back in your Standby Phase if your hand is empty.",
+  "seed": 2404,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "deck": [
+        "Red Gadget",
+        "Yellow Gadget",
+        "Battle Ox",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Return Zombie"
+      ],
+      "monsters": [
+        {
+          "card": "The Tricky",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Emes the Infinity",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Marshmallon",
+          "pos": "def",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Marshmallon Glasses",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "Legacy of Yata-Garasu",
+          "zone": 1
+        },
+        {
+          "card": "Stronghold the Moving Fortress",
+          "zone": 2
+        },
+        {
+          "card": "Soul Rope",
+          "zone": 3
+        }
+      ],
+      "hand": [
+        "Shrink",
+        "Shield Crush",
+        "Tricky Spell 4",
+        "Green Gadget",
+        "Twinheaded Beast",
+        "Gemini Imps",
+        "D.D. Assailant",
+        "The Tricky"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "monsters": [
+        {
+          "card": "Summoned Skull",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "set",
+          "zone": 1
+        },
+        {
+          "card": "Yata-Garasu",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "hand": [
+        "Delinquent Duo",
+        "Fissure",
+        "Battle Ox"
+      ]
+    }
+  }
+}

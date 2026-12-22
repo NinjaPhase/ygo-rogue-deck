@@ -89,8 +89,9 @@ pub enum Happening {
     /// `at`, from `controller`'s field (Time Machine).
     BattleDestroyed { at: CardRef, card: CardId, controller: PlayerId },
     /// A monster of `controller`'s was destroyed on the field, by battle or
-    /// an effect, and went to its owner's GY, at `at` (Desrook Archfiend).
-    MonsterDestroyed { at: CardRef, card: CardId, controller: PlayerId },
+    /// an effect, and went to its owner's GY, at `at` (Desrook Archfiend);
+    /// by battle or not, in the Damage Step or not (Soul Rope).
+    MonsterDestroyed { at: CardRef, card: CardId, controller: PlayerId, battle: bool, damage_step: bool },
 }
 
 /// What kind of decision the engine is waiting for.

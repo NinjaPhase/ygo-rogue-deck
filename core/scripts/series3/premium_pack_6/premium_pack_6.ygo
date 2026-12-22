@@ -1,0 +1,85 @@
+// Premium Pack 6 (OCG): 6 cards with effects.
+
+// Monsters.
+
+// The damage needs it attacked, flipped face-up by that attack, and still
+// in the Monster Zone; the attacking player is the turn player (rule
+// `marshmallon`).
+card marshmallon {
+    effect {
+        label: "Cannot be destroyed by battle. After damage calculation, if this card was attacked, and was face-down at the start of the Damage Step: The attacking player takes 1000 damage.";
+        continuous: [ cannot_be_destroyed_by_battle(true) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(attacked(this)), count(flipped_by_attack & on_field, this) > 0 ];
+        resolve: [ damage(turn_player(), 1000) ];
+    }
+}
+
+// As Gravekeeper's Watcher (rule `gravekeepers-watcher`), for a discard of
+// its own player's; the draw needs the card destroyed.
+card gemini_imps {
+    effect {
+        label: "During either player's turn, when your opponent activates a Spell Card, Trap Card, or monster effect that could make you discard when it resolves: You can send this card from your hand to the Graveyard; negate the activation, and if you do, destroy it. Then draw 1 card.";
+        from: hand;
+        speed: quick;
+        damage_step: true;
+        condition: [ when(activated($opp)), count(monster | !(continuous | field | equip_card), $event.card) > 0, would_discard($user) ];
+        cost: [ send_to_graveyard(this) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1, 2), count($out.2) > 0, draw($user, 1) ];
+    }
+}
+
+// A trigger at the start of its controller's Standby Phase, from the GY
+// (rule `return-zombie`).
+card return_zombie {
+    effect {
+        label: "During your Standby Phase: You can pay 500 LP; add this card from your GY to your hand. You must have no cards in your hand to activate and to resolve this effect.";
+        from: graveyard;
+        condition: [ during($user.standby_phase), count(card, $user.hand) == 0 ];
+        optional: true;
+        prompt: "Pay 500 LP to add \"Return Zombie\" from your GY to your hand?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ count(card, $user.hand) == 0, add_to_hand(all(this_card, $user.graveyard)) ];
+    }
+}
+
+// Spells.
+
+// Only a face-up "Marshmallon" turns it on, and only a face-up one can be
+// attacked then; no direct attack at all, even by an effect (rule
+// `marshmallon-glasses`).
+card marshmallon_glasses {
+    lists: { marshmallon: mention };
+    effect {
+        label: "While \"Marshmallon\" is in your Monster Zone, your opponent cannot target monsters other than \"Marshmallon\" for attacks.";
+        resolve: [];
+        continuous: [
+            opponent_cannot_attack(controlled & !(face_up & name == marshmallon) & count(face_up & name == marshmallon, $user.monster_zone) > 0),
+            no_direct_attacks(!controlled & count(face_up & name == marshmallon, $user.monster_zone) > 0)
+        ];
+    }
+}
+
+card shield_crush {
+    effect {
+        label: "Target 1 Defense Position monster on the field; destroy that target.";
+        resolve: [
+            target(defense_position, 1, ($user | $opp).monster_zone, 1),
+            destroy(all(defense_position, $target.1))
+        ];
+    }
+}
+
+// Traps.
+
+// The effect is chosen as it is activated; the 2 cards need the Spirit
+// then only (rule `legacy-of-yata-garasu`).
+card legacy_of_yata_garasu {
+    effect {
+        label: "Activate 1 of these effects: ● Draw 1 card. ● Activate only if your opponent controls a face-up Spirit monster. Draw 2 cards.";
+        cost: [ choose_effect("Draw 1 card", true, "Draw 2 cards", on_field(spirit, $opp)) ];
+        resolve: [ if(declared() == 0, [ draw($user, 1) ], [ draw($user, 2) ]) ];
+    }
+}

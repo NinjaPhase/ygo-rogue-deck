@@ -790,8 +790,13 @@ impl Duel {
                     Some(at)
                 }
                 // Desrook Archfiend.
-                (Happening::MonsterDestroyed { at, card, controller }, event::DESTROYED_TO_GRAVEYARD)
-                    if whose.contains(&controller) && self.card_at(at) == Some(card) =>
+                // Soul Rope: by an effect only, and not in the Damage Step
+                // (Desrook Archfiend answers it there).
+                (Happening::MonsterDestroyed { at, card, controller, battle, damage_step }, event::DESTROYED_TO_GRAVEYARD)
+                    if whose.contains(&controller)
+                        && !(battle && eff.not_by_battle)
+                        && !(damage_step && !eff.damage_step_too)
+                        && self.card_at(at) == Some(card) =>
                 {
                     Some(at)
                 }

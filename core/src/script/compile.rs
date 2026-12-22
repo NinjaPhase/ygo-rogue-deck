@@ -599,7 +599,7 @@ pub const FUNCTIONS: &[&str] = &[
     "would_discard", "would_damage", "standby_phases", "doubled", "normal_summoned", "declared_name", "declared_number", "excavate_summonable",
     "banished_by_this", "battle_phase_over", "targets_one_monster", "bottom_monster", "unions_on", "linked_to", "union_hosts", "swap_lp", "reflect_effect_damage",
     "no_effect_damage", "hand_limit", "race_this_turn", "no_normal_summons", "no_summons_next_turn", "go_to_end_phase", "cannot_attack_this_turn",
-    "halve_original_atk", "banish_face_down", "union_equip", "summon_copy_token", "roll_and_choose", "declare_name", "declare_number", "equip_captive",
+    "halve_original_atk", "halve_original_atk_this_turn", "no_direct_attacks", "banish_face_down", "union_equip", "summon_copy_token", "roll_and_choose", "declare_name", "declare_number", "equip_captive",
     "attack_directly_this_turn", "host_before", "hit_directly", "equipped_atk", "can_special_summon", "sent_by_effect_of", "stays_on_field", "this_turn", "destroyed_when_targeted", "battle_damage_as_effect", "control_only_one", "graveyard_unaffected",
     "graveyard_locked", "opponent_monster_limit", "one_type_each", "two_normal_summons_each", "survives_equal_atk", "cannot_be_destroyed_by_battle_with",
     "opponent_cannot_target_one", "destroyed_instead_in_battle", "destroyed_instead", "damage_calculation_boost", "level", "material_type",

@@ -51,6 +51,7 @@ mod ygoscript_series2;
 mod ygoscript_ex_starter_box;
 mod ygoscript_duel_polish;
 mod ygoscript_early_2003_promos;
+mod ygoscript_early_2004_promos;
 mod ygoscript_labyrinth_of_nightmare;
 mod ygoscript_struggle_of_chaos;
 mod ygoscript_champion_of_black_magic;

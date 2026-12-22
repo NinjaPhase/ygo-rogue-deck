@@ -1,0 +1,66 @@
+// Limited Edition 6 (OCG): 5 cards with effects.
+
+// Monsters.
+
+card green_gadget {
+    lists: { red_gadget: mention };
+    effect {
+        label: "When this card is Normal or Special Summoned: You can add 1 \"Red Gadget\" from your Deck to your hand.";
+        condition: [ when(summoned(this, NORMAL | SPECIAL)) ];
+        optional: true;
+        prompt: "Add 1 \"Red Gadget\" from your Deck to your hand?";
+        resolve: [ add_to_hand(select(name == red_gadget, 1, $user.deck, select = true)) ];
+    }
+}
+
+card red_gadget {
+    lists: { yellow_gadget: mention };
+    effect {
+        label: "When this card is Normal or Special Summoned: You can add 1 \"Yellow Gadget\" from your Deck to your hand.";
+        condition: [ when(summoned(this, NORMAL | SPECIAL)) ];
+        optional: true;
+        prompt: "Add 1 \"Yellow Gadget\" from your Deck to your hand?";
+        resolve: [ add_to_hand(select(name == yellow_gadget, 1, $user.deck, select = true)) ];
+    }
+}
+
+card yellow_gadget {
+    lists: { green_gadget: mention };
+    effect {
+        label: "When this card is Normal or Special Summoned: You can add 1 \"Green Gadget\" from your Deck to your hand.";
+        condition: [ when(summoned(this, NORMAL | SPECIAL)) ];
+        optional: true;
+        prompt: "Add 1 \"Green Gadget\" from your Deck to your hand?";
+        resolve: [ add_to_hand(select(name == green_gadget, 1, $user.deck, select = true)) ];
+    }
+}
+
+card the_tricky {
+    summon {
+        label: "You can Special Summon this card (from your hand) by discarding 1 card.";
+        cost: [ discard(select(other, 1, $user.hand)) ];
+    }
+}
+
+// Spells.
+
+// Exactly as many Tokens as the opponent's monsters as it resolves, or
+// none; it is activated only if the zones would hold them once "The Tricky"
+// has gone (rule `tricky-spell-4`).
+card tricky_spell_4 {
+    lists: { the_tricky: mention, tricky_token: special_summon };
+    effect {
+        label: "Send 1 face-up \"The Tricky\" you control to the Graveyard; Special Summon \"Tricky Tokens\" (Spellcaster-Type/WIND/Level 5/ATK 2000/DEF 1200) in Defense Position, equal to the number of monsters your opponent controls. \"Tricky Tokens\" cannot declare an attack.";
+        speed: quick;
+        needs_zone: false;
+        condition: [
+            count(monster, $opp.monster_zone) > 0,
+            free_zones($user) + 1 >= count(monster, $opp.monster_zone)
+        ];
+        cost: [ send_to_graveyard(select(face_up & name == the_tricky, 1, $user.monster_zone)) ];
+        resolve: [
+            free_zones($user) >= count(monster, $opp.monster_zone),
+            cannot_attack_while_face_up(summon_tokens(tricky_token, count(monster, $opp.monster_zone), position = defense))
+        ];
+    }
+}

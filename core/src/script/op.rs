@@ -987,6 +987,9 @@ pub mod calls {
         // Their original ATK is halved while they stay face-up (Adhesion
         // Trap Hole).
         ("halve_original_atk", "c", 'n'),
+        // Their original ATK is halved till the end of the turn, after every
+        // other change to it (Shrink).
+        ("halve_original_atk_this_turn", "c", 'n'),
         // Banished face-down, kept for this card (Different Dimension
         // Capsule).
         ("banish_face_down", "c", 'n'),
@@ -1515,6 +1518,10 @@ pub mod rule {
     /// attack or change its position while it stays in Attack Position (The
     /// Unhappy Girl).
     pub const PINS_BATTLED: u16 = 131;
+    /// `no_direct_attacks(<filter>)`: the monsters it holds for can't
+    /// attack directly, even by their own effects (Marshmallon Glasses:
+    /// `!controlled & ...`).
+    pub const NO_DIRECT_ATTACKS: u16 = 132;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1602,6 +1609,7 @@ pub mod rule {
         ("spares_controllers_traps", SPARES_CONTROLLERS_TRAPS),
         ("never_negated", NEVER_NEGATED),
         ("pins_battled_monsters", PINS_BATTLED),
+        ("no_direct_attacks", NO_DIRECT_ATTACKS),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
