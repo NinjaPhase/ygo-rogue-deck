@@ -1,0 +1,8 @@
+// Fusion sigils that raise ATK/DEF for each of something.
+
+sigil four_elements {
+    effect {
+        label: "Monsters you control gain 200 ATK for each different Attribute among monsters you control.";
+        continuous: [ boost(controlled, 200, 0, per = different(attribute, face_up, $user.monster_zone)) ];
+    }
+}

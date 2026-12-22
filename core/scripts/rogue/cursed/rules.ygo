@@ -1,0 +1,23 @@
+// Cursed sigils that raise or lower ATK/DEF and add a lasting rule (attacks, protection, positions).
+
+sigil warriors_vow {
+    effect {
+        label: "Monsters you control gain 200 ATK.";
+        continuous: [ boost(controlled, 200, 0) ];
+    }
+    effect {
+        label: "You cannot manually change your monsters from Attack Position to Defense Position.";
+        continuous: [ cannot_change_position(attack_position & controlled) ];
+    }
+}
+
+sigil reckless_spear {
+    effect {
+        label: "Monsters you control can attack directly.";
+        continuous: [ can_attack_directly(face_up & controlled) ];
+    }
+    effect {
+        label: "Monsters you control lose 700 ATK.";
+        continuous: [ boost(controlled, -700, 0) ];
+    }
+}

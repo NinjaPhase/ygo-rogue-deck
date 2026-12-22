@@ -84,8 +84,9 @@ fn every_plain_boost_sigil_gives_what_its_data_says() {
     assert!(cards.len() > 60, "{}", cards.len());
     let mut n = 0;
     for s in data.sigils.iter().filter(|s| s.has_boost() && db.sigil_scripted(&s.id)) {
-        // Not off the field: equips, and Trap Monsters.
-        if s.equipped || s.trap_monster {
+        // Not off the field: equips, and Trap Monsters. What counts
+        // something or has a condition is in `sigils_boosts.rs`.
+        if s.equipped || s.trap_monster || s.per.is_some() || !s.while_.is_empty() || s.extra.iter().any(|b| b.per.is_some() || !b.while_.is_empty()) {
             continue;
         }
         n += 1;
@@ -99,9 +100,9 @@ fn every_plain_boost_sigil_gives_what_its_data_says() {
             assert_eq!(stats(&d, 0, 0), ((c.atk + a).max(0), (c.def + b).max(0)), "{}: {}", s.id, c.name);
             assert_eq!(stats(&d, 1, 0), (c.atk.max(0), c.def.max(0)), "{}: the opponent's {}", s.id, c.name);
         }
-        assert!(gains > 0 || ["level_bonus", "divine_might"].contains(&s.id.as_str()), "{} raised nothing", s.id);
+        assert!(gains > 0 || !s.names.is_empty() || ["level_bonus", "divine_might"].contains(&s.id.as_str()), "{} raised nothing", s.id);
     }
-    assert_eq!(n, 39);
+    assert_eq!(n, 49);
 }
 
 /// A script's label is the sigil's or curse's text (or the part of it that

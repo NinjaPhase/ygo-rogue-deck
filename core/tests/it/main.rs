@@ -23,6 +23,7 @@ mod rogue;
 mod rogue_lp;
 mod rogue_packs;
 mod sigils;
+mod sigils_boosts;
 mod sigils_triggered;
 mod save;
 mod scenarios;

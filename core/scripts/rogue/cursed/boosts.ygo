@@ -20,3 +20,36 @@ sigil golden_grave {
         continuous: [ boost(controlled, 0, -400) ];
     }
 }
+
+sigil ashen_nursery {
+    effect {
+        label: "Level 3 or lower monsters you control gain 700 ATK.";
+        continuous: [ boost(level <= 3 & controlled, 700, 0) ];
+    }
+    effect {
+        label: "Level 5 or higher monsters you control lose 700 ATK.";
+        continuous: [ boost(level >= 5 & controlled, -700, 0) ];
+    }
+}
+
+sigil giants_oath {
+    effect {
+        label: "Level 5 or higher monsters you control gain 800 ATK.";
+        continuous: [ boost(level >= 5 & controlled, 800, 0) ];
+    }
+    effect {
+        label: "Level 4 or lower monsters you control lose 300 ATK.";
+        continuous: [ boost(level <= 4 & controlled, -300, 0) ];
+    }
+}
+
+sigil commoners_chain {
+    effect {
+        label: "Normal Monsters you control gain 300 ATK/DEF.";
+        continuous: [ boost(monster & normal & controlled, 300, 300) ];
+    }
+    effect {
+        label: "Effect Monsters you control lose 200 ATK/DEF.";
+        continuous: [ boost(effect & controlled, -200, -200) ];
+    }
+}

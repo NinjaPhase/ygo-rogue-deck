@@ -223,3 +223,13 @@ sigil token_regiment {
         continuous: [ boost(token & controlled, 750, 0) ];
     }
 }
+
+sigil magician_staff {
+    effect {
+        label: "Spellcaster and \"Dark Magician\" monsters you control gain 300 ATK. \"Dark Magician\" monsters you control gain 300 more ATK.";
+        continuous: [
+            boost((race == SPELLCASTER | archetype("Dark Magician")) & controlled, 300, 0),
+            boost(archetype("Dark Magician") & controlled, 300, 0)
+        ];
+    }
+}

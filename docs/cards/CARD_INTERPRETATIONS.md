@@ -2225,7 +2225,7 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `sigils-answer-cards` - "Activates a card or effect" means a card: sigils
   don't answer each other's activations, which could go on forever. Those
   that answer an activation go on that chain right above it, before the other
-  player may respond. (for review)
+  player may respond. (user)
 - `healing-echo-and-vampires-feast` - Neither adds its 200 LP to LP gained by
   any effect of the other, Vampire's Feast's battle healing included, nor by
   another copy: they would set each other off forever. Both texts say so. As

@@ -171,15 +171,22 @@ fn a_loadout_is_ready_only_with_whole_packs_staples_and_a_working_relic() {
     data.gate(&db);
     let yugi = data.character("yugi_muto").unwrap();
     let (blades, resolve) = (&yugi.loadouts[0], &yugi.loadouts[1]);
-    // Sun and Moon Dial has no script yet.
+    // Sun and Moon Dial is scripted.
     assert_eq!(blades.relic, "sun_and_moon_dial");
-    assert!(!blades.ready);
+    assert!(blades.ready);
     // Evolution Tablet stocks the shop: it works.
     assert_eq!(resolve.relic, "evolution_tablet");
     assert!(resolve.ready);
     assert!(yugi.playable() && !yugi.under_construction());
     let profile = Profile::default();
-    assert!(!yugi.loadout_open(0, &profile), "Loadout I isn't ready");
+    assert!(yugi.loadout_open(0, &profile));
+    // A loadout whose relic has no script yet isn't.
+    let (c, k) = data
+        .characters
+        .iter()
+        .find_map(|c| c.loadouts.iter().position(|l| data.sigil(&l.relic).is_some_and(|s| !s.implemented)).map(|k| (c, k)))
+        .expect("some relic has no script");
+    assert!(!c.loadouts[k].ready && !c.loadout_open(k, &profile), "{} {k}", c.id);
     // Dragon Crest is scripted.
     let supremacy = &data.character("seto_kaiba").unwrap().loadouts[0];
     assert_eq!(supremacy.relic, "dragon_crest");

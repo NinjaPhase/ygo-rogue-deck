@@ -1,0 +1,59 @@
+// Fusion sigils that raise or lower ATK/DEF and add a lasting rule (attacks, protection, positions).
+
+sigil don_zaloogs_hideout {
+    effect {
+        label: "\"Dark Scorpion\" and \"Don Zaloog\" monsters you control gain 800 ATK.";
+        continuous: [ boost((archetype("Dark Scorpion") | archetype("Don Zaloog")) & controlled, 800, 0) ];
+    }
+    effect {
+        label: "Your Dark Scorpion monsters and Don Zaloog can attack your opponent directly.";
+        continuous: [ can_attack_directly((archetype("Dark Scorpion") | archetype("Don Zaloog")) & controlled) ];
+    }
+}
+
+sigil amazoness_village {
+    effect {
+        label: "\"Amazoness\" monsters you control gain 800 ATK.";
+        continuous: [ boost(archetype("Amazoness") & controlled, 800, 0) ];
+    }
+    effect {
+        label: "Your Amazoness monsters inflict piercing battle damage.";
+        continuous: [ piercing(face_up & archetype("Amazoness") & controlled) ];
+    }
+}
+
+sigil giant_killers_cradle {
+    effect {
+        label: "Level 3 or lower monsters you control gain 1000 ATK.";
+        continuous: [ boost(level <= 3 & controlled, 1000, 0) ];
+    }
+    effect {
+        label: "Level 3 or lower monsters you control cannot be destroyed by battle with Level 5 or higher monsters.";
+        continuous: [ cannot_be_destroyed_by_battle(face_up & level <= 3 & controlled & count(face_up & level >= 5 & (attacking | being_attacked), $opp.monster_zone) > 0) ];
+    }
+}
+
+sigil commoners_crown {
+    effect {
+        label: "Normal Monsters you control gain 1000 ATK/DEF.";
+        continuous: [ boost(monster & normal & controlled, 1000, 1000) ];
+    }
+    effect {
+        label: "Normal Monsters you control cannot be destroyed by your opponent's card effects.";
+        continuous: [ cannot_be_destroyed_by_opponents_effects(face_up & monster & normal & controlled) ];
+    }
+}
+
+sigil tyrants_throne {
+    effect {
+        label: "While you control exactly 1 monster, monsters you control gain 1200 ATK.";
+        continuous: [ boost(controlled, 1200, 0, while = count(monster, $user.monster_zone) == 1) ];
+    }
+    effect {
+        label: "While you control exactly 1 monster, it can make a second attack during each Battle Phase, and is unaffected by your opponent's Spell Cards.";
+        continuous: [
+            second_attack(face_up & controlled & count(monster, $user.monster_zone) == 1),
+            unaffected_by_opponents_spells(face_up & controlled & count(monster, $user.monster_zone) == 1)
+        ];
+    }
+}

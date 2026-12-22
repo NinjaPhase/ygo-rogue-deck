@@ -46,6 +46,8 @@ enum Block<'a> {
     Requires(Expr),
     /// A number (`boost(this, ..., per = <n>)`).
     Value(&'a Expr),
+    /// A number, no more than that (`boost(..., per = <n>, max = <m>)`).
+    AtMost(&'a Expr, i64),
 }
 
 struct Cx<'a> {
@@ -344,6 +346,11 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                     _ => None,
                 })
             {
+                // `max =`: a sigil's gain stops there (Grave Lantern).
+                let max = args.iter().find_map(|a| match &a.kind {
+                    ExprKind::Named(n, v) if n == "max" => Some(v.as_ref()),
+                    _ => None,
+                });
                 let pos = positional(args);
                 let [which, atk, def] = pos.as_slice() else {
                     return cx.err(&c.pos, "`boost(<filter>, <atk>, <def>, per = <number>)`: boost(race == ZOMBIE, 200, 200, per = counters(this))");
@@ -361,7 +368,19 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                     cx.out.extend_from_slice(&n.to_le_bytes());
                 }
                 cx.per_card(which, Ty::Bool);
-                blocks.push((cx.addr_slot(), Block::Value(per)));
+                let block = match max {
+                    None => Block::Value(per),
+                    Some(m) => {
+                        let each = atk.max(def);
+                        let ExprKind::Int(n) = m.kind else { return cx.err(&m.pos, "`max` is a number of ATK or DEF, like 500") };
+                        let same = [atk, def].iter().all(|&x| x == each || x == 0);
+                        if !cx.rogue || each <= 0 || !same || n as i32 % each != 0 {
+                            return cx.err(&m.pos, "`max` is only for a sigil's or curse's `boost(..., per = n)` that gives the same ATK and DEF (or only one of them), and a multiple of it");
+                        }
+                        Block::AtMost(per, n / i64::from(each))
+                    }
+                };
+                blocks.push((cx.addr_slot(), block));
                 continue;
             }
             // `cannot_attack(<filter>[, <who>])`: monsters the filter holds
@@ -588,6 +607,14 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 cx.op(Op::Ret);
                 cx.spans.push((start as u32, cx.out.len() as u32, e.pos.line));
             }
+            Block::AtMost(e, max) => {
+                let start = cx.out.len();
+                cx.want(e, false, &[Ty::Int])?;
+                cx.int(max);
+                cx.op(Op::AtMost);
+                cx.op(Op::Ret);
+                cx.spans.push((start as u32, cx.out.len() as u32, e.pos.line));
+            }
             Block::Requires(e) => {
                 let start = cx.out.len();
                 // Any of `all(f, z)`: stops at the first.
@@ -641,7 +668,7 @@ pub const FUNCTIONS: &[&str] = &[
     "battle_phase", "battle_substitute", "battled", "boost", "borrow", "call_coin",
     "cannot_activate", "cannot_attack", "cannot_attack_next_turn", "cannot_be_attacked", "cannot_be_destroyed_by_answered",
     "cannot_change_position", "cannot_set", "card_activated", "change_position", "choose_player",
-    "control_changed", "count", "damage", "declare", "declared", "destroy", "destroy_at", "destroyed_in_battle", "sent_by_opponent",
+    "control_changed", "count", "different", "damage", "declare", "declared", "destroy", "destroy_at", "destroyed_in_battle", "sent_by_opponent",
     "destroy_instead", "monster_destroyed", "monster_left_field", "lp_paid", "lp_gained", "destroyed", "destroyed_by_battle", "direct_attack", "discard", "discarded",
     "discarded_from_hand", "draw", "drawn", "drew", "during", "end_battle_phase", "equip",
     "equip_monster", "equipped", "equipped_to", "equips_of", "excavate", "flip", "flipped",
@@ -2653,6 +2680,20 @@ impl Cx<'_> {
                 put_smart(&mut self.out, rest.len() as u16);
                 Ok(Ty::Int)
             }
+            // Prismatic Menagerie, Four Elements.
+            "different" if self.rogue => {
+                self.arity(e, name, args, &[3], "`race` or `attribute`, a filter and zones: different(race, face_up, $user.monster_zone)")?;
+                let kind = match &args[0].kind {
+                    ExprKind::Ident(p) if p == "race" => 0,
+                    ExprKind::Ident(p) if p == "attribute" => 1,
+                    _ => return self.err(&args[0].pos, "`different` counts `race` or `attribute`: different(race, face_up, $user.monster_zone)"),
+                };
+                self.cards_in(&args[2])?;
+                self.filter(&args[1])?;
+                self.op(Op::Different);
+                put_smart(&mut self.out, kind);
+                Ok(Ty::Int)
+            }
             "free_zones" => {
                 self.arity(e, name, args, &[0, 1], "nothing (both sides) or players: free_zones($user)")?;
                 if let Some(p) = args.first() {
@@ -3651,8 +3692,9 @@ impl Cx<'_> {
                     return Ok(Ty::Cards);
                 }
                 // In a filter inside a filter: the outer one's card
-                // (Insect Imitation's `level == outer.level + 1`).
-                if name == "outer" && pred {
+                // (Insect Imitation's `level == outer.level + 1`). In a
+                // sigil's `per =`, the monster boosted (Unionize).
+                if name == "outer" && (pred || self.rogue) {
                     self.op(Op::Outer);
                     return Ok(Ty::Cards);
                 }

@@ -1,0 +1,23 @@
+// Cursed sigils that raise or lower ATK/DEF while something is true.
+
+sigil solitary_tyrant {
+    effect {
+        label: "While you control exactly 1 monster, it gains 600 ATK.";
+        continuous: [ boost(controlled, 600, 0, while = count(monster, $user.monster_zone) == 1) ];
+    }
+    effect {
+        label: "While you control 2 or more monsters, they lose 400 ATK.";
+        continuous: [ boost(controlled, -400, 0, while = count(monster, $user.monster_zone) >= 2) ];
+    }
+}
+
+sigil nocturnal_guard {
+    effect {
+        label: "During your opponent's turn, monsters you control gain 600 DEF.";
+        continuous: [ boost(controlled, 0, 600, while = turn_of($opp)) ];
+    }
+    effect {
+        label: "During your turn, monsters you control lose 300 ATK.";
+        continuous: [ boost(controlled, -300, 0, while = turn_of($user)) ];
+    }
+}

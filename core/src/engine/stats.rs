@@ -212,7 +212,7 @@ impl Duel {
                 // Any filter (Chorus of Sanctuary).
                 Continuous::BoostIf { atk, def, pred } if self.script_pred_on(at, pred, r) => Some(if k == 0 { atk } else { def }),
                 Continuous::BoostIfPer { atk, def, pred, per } if self.script_pred_on(at, pred, r) => {
-                    Some(if k == 0 { atk } else { def } * self.script_count(p, at, per))
+                    Some(if k == 0 { atk } else { def } * self.script_count_for(p, at, per, r))
                 }
                 // Its equip card's, counted by the equip (Germ Infection).
                 Continuous::EquippedGains { atk, def, per } if self.is_equipped_to(at, r) => {

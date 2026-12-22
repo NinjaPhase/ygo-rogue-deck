@@ -11,3 +11,19 @@ sigil inferno_crown {
         resolve: [ damage($opp, 1000) ];
     }
 }
+
+sigil storm_conduit {
+    effect {
+        label: "Thunder monsters you control gain 600 ATK. Thunder monsters you control gain 300 more ATK for each other face-up Thunder monster on the field.";
+        continuous: [
+            boost(race == THUNDER & controlled, 600, 0),
+            boost(race == THUNDER & controlled, 300, 0, per = count(face_up & race == THUNDER, ($user | $opp).monster_zone) - 1)
+        ];
+    }
+    effect {
+        label: "Once per turn, when a Thunder monster you control leaves the field: Special Summon 1 Thunder monster from your Deck.";
+        condition: [ when(monster_left_field($user)), count(race == THUNDER, $event.card) > 0 ];
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == THUNDER & summonable, 1, $user.deck, select = true)) ];
+    }
+}

@@ -1,0 +1,16 @@
+// Fusion sigils that act in a phase.
+
+sigil spell_counter_engine {
+    effect {
+        label: "Monsters you control gain 200 ATK for each Spell Counter on your field.";
+        continuous: [ boost(controlled, 200, 0, per = sum(spell_counters, face_up, $user.field)) ];
+    }
+    effect {
+        label: "During your Standby Phase, place up to 2 Spell Counters on cards you control that can hold them.";
+        condition: [ during($user.standby_phase), count(face_up & spell_counter_room > 0, $user.field) > 0 ];
+        resolve: [
+            add_spell_counters(select(face_up & spell_counter_room > 0, 1, $user.field), 1),
+            if(count(face_up & spell_counter_room > 0, $user.field) > 0, [ if(ask("Place a second Spell Counter?"), [ add_spell_counters(select(face_up & spell_counter_room > 0, 1, $user.field), 1) ]) ])
+        ];
+    }
+}

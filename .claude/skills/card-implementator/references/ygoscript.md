@@ -231,7 +231,7 @@ A filter is a test on one card, written with tests, properties and
 ### Numbers
 
 Integers, negative too (`-200`). `+`, `-`, `*`, `/` (rounds down; by 0
-makes 0). `lp(player)` is a player's LP. Summon kinds for `summoned`:
+makes 0). `race == outer.race` holds if the two have a Type in common. `lp(player)` is a player's LP. Summon kinds for `summoned`:
 `NORMAL`, `FLIP`, `SPECIAL`, `TRIBUTE`, joined with `|`.
 
 ### Named arguments
@@ -589,6 +589,9 @@ CARD_INTERPRETATIONS.md first: it is **not a card**.
 | File | Holds those that |
 |---|---|
 | `boosts.ygo` | only raise or lower ATK/DEF |
+| `counted.ygo` | raise ATK/DEF for each of something (`per =`) |
+| `conditional.ygo` | raise ATK/DEF while something is true (`while =`) |
+| `rules.ygo` | give a lasting rule: attacks, protection, positions (with or without a boost) |
 | `phases.ygo` | act in a phase (Standby, Battle, End) |
 | `summons.ygo` | answer a Summon |
 | `battle.ygo` | act for a battle: a monster destroyed by battle, battle damage, an attack |
@@ -596,7 +599,7 @@ CARD_INTERPRETATIONS.md first: it is **not a card**.
 | `cards.ygo` | answer cards that move or are activated: drawn, sent to the GY, returned to the hand |
 | `lp.ygo` | answer LP: paid, gained, or lost to an effect |
 
-A fused sigil with a boost and a trigger goes with its trigger. A new kind of
+A sigil with a boost and a trigger goes with its trigger. A new kind of
 effect gets a new group file with a first line saying what it holds; `ygoc`
 reads every `.ygo` file under `core/scripts`.
 
@@ -638,6 +641,23 @@ curse frailty {
   `amplified` changes what it does in a Duel, not only its numbers in the run.
 - **Lasting effects (`continuous:`) work now.** Boosts and rules apply from
   the start of the Duel, and no card negates them or protects from them.
+- **Counted boosts:** `boost(controlled, 100, 0, per = <number>)`. In
+  `per =` and `while =`, `outer` is the monster boosted: "each other monster
+  you control with the same Type" is `count(face_up & race == outer.race,
+  $user.monster_zone) - 1`, its Unions `count(all(union, equips_of(outer)))`.
+  - `max = 500`: it gains no more than that (a multiple of the ATK or DEF
+    given; both, if it gives both, must be the same). Each copy has its own.
+  - `different(race, face_up, $user.monster_zone)` (or `attribute`): how many
+    different Types those cards have.
+  - "Spell Counters on your field": `sum(spell_counters, face_up,
+    $user.field)`. "Face-up Spells/Traps on the field" has the Field Zones:
+    `count(face_up & (spell | trap), ($user | $opp).field)`.
+- **Conditional boosts:** `boost(controlled, 700, 0, while = count(card,
+  $user.hand) == 0)`; join conditions with `&`. "You control exactly 1
+  monster" counts face-down ones: `count(monster, $user.monster_zone) == 1`.
+- **Lasting rules** (section 8) take a filter with `controlled`:
+  `can_attack_directly(face_up & controlled)`. One that protects "this
+  monster" on a card protects every monster the filter holds for.
 - **Effects that trigger** work as described below.
 - **Not yet:** effects the player activates themselves, choices made in the
   run, the start of the Duel, the opening hand and hand size. They compile,

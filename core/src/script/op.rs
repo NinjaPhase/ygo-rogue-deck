@@ -850,6 +850,12 @@ ops! {
     /// `$event.amount`: how much LP was paid, gained or lost, or how many
     /// cards were drawn. Only a sigil's or curse's.
     EventAmount = 0x4001, "event_amount", [];
+    /// `at_most(n, max)`: pops both, pushes the lower. Only a sigil's or
+    /// curse's (a boost's `max =`).
+    AtMost = 0x4002, "at_most", [];
+    /// `different(<race | attribute>, <cards>)`: how many different Types or
+    /// Attributes those cards have. Only a sigil's or curse's.
+    Different = 0x4003, "different", [Smart];
 }
 
 /// The functions of `Op::Query` and `Op::Act`, by their number: the name,

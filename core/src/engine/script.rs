@@ -504,6 +504,16 @@ impl Duel {
         }
     }
 
+    /// [`Self::script_count`] for the monster `it` it boosts, `outer` in it.
+    pub(super) fn script_count_for(&self, me: PlayerId, this: CardRef, addr: u16, it: CardRef) -> i32 {
+        let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return 0 };
+        let env = Env { it: Some(it), outer: Some(it), ..Env::of(me, Some(this), None) };
+        match self.vm_eval(&s.bytes, addr as usize, &env) {
+            Ok(Some(Value::Int(n))) => n,
+            _ => 0,
+        }
+    }
+
     /// The predicate at `addr` of the card at `this` (a continuous
     /// effect's filter), on the card at `it`.
     pub(super) fn script_pred_on(&self, this: CardRef, addr: u16, it: CardRef) -> bool {
@@ -622,6 +632,21 @@ impl Duel {
             Op::EventCards => st.stack.push(Value::Cards(env.event.map(|r| self.happened_with(r)).unwrap_or_default())),
             Op::EventBy => st.stack.push(Value::Cards(env.news.by.and_then(|t| self.find(t)).into_iter().collect())),
             Op::EventAmount => st.stack.push(Value::Int(env.news.amount)),
+            Op::AtMost => {
+                let (max, n) = (int(pop(st)?)?, int(pop(st)?)?);
+                st.stack.push(Value::Int(n.min(max)));
+            }
+            Op::Different => {
+                let mut seen: Vec<String> = Vec::new();
+                for r in cards(pop(st)?)? {
+                    for x in if arg(0) == 0 { self.races_of(r) } else { self.attributes_of(r) } {
+                        if !seen.iter().any(|s| s.eq_ignore_ascii_case(&x)) {
+                            seen.push(x);
+                        }
+                    }
+                }
+                st.stack.push(Value::Int(seen.len() as i32));
+            }
             Op::It => st.stack.push(Value::Cards(env.it.into_iter().collect())),
             Op::Outer => st.stack.push(Value::Cards(env.outer.into_iter().collect())),
             // The targets of the links of these cards (Fairy's Hand Mirror).
@@ -1052,6 +1077,8 @@ impl Duel {
                 let b = pop(st)?;
                 let a = pop(st)?;
                 let r = match (&a, &b) {
+                    // `race == outer.race`: a Type both have.
+                    (Value::Set(x), Value::Set(y)) if matches!(i.op, Op::Eq | Op::Ne) => x.iter().any(|n| y.contains(n)) == (i.op == Op::Eq),
                     (Value::Set(s), Value::Int(n)) | (Value::Int(n), Value::Set(s)) if matches!(i.op, Op::Eq | Op::Ne) => {
                         s.contains(n) == (i.op == Op::Eq)
                     }
