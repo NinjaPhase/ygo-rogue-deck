@@ -378,6 +378,8 @@ impl Duel {
         }
         self.leaving_field.clear();
         self.leaving_monsters.clear();
+        self.leaving_same_type.clear();
+        self.lost_equips.clear();
         self.lasting.banish_leaving.clear();
         self.lasting.taken_proper.clear();
         self.left_atk.clear();
@@ -600,6 +602,7 @@ impl Duel {
                     // before either goes (each destroyed by the other).
                     self.lasting.dying = destroyed.iter().flatten().copied().collect();
                     let banishers = self.live_rules(rule::BANISH_BATTLE_DESTROYED);
+                    let bottomers = self.live_rules(rule::BOTTOM_BATTLE_DESTROYED);
                     let banish: [bool; 2] = std::array::from_fn(|k| {
                         by[k].is_some_and(|(at, killer)| self.card_at(at) == Some(killer) && banishers.iter().any(|&(src, pred)| self.script_pred_on(src, pred, at)))
                     });
@@ -615,6 +618,11 @@ impl Duel {
                         // Relinquished: the monster equipped to it instead.
                         if let Some(eq) = self.battle_substitute(r) {
                             self.destroy(eq, false, ev);
+                            continue;
+                        }
+                        // Mirror of Yata: the Equip Card instead.
+                        if let Some(src) = self.live_rules(rule::EQUIP_DESTROYED_INSTEAD).into_iter().find(|&(src, pred)| self.script_pred_on(src, pred, r)).map(|(src, _)| src) {
+                            self.destroy(src, false, ev);
                             continue;
                         }
                         // Its Union Monster (Pitch-Dark Dragon).
@@ -646,8 +654,13 @@ impl Duel {
                         // Grave Protector: shuffled into its owner's Deck, unless
                         // banished (or a Banisher is out) instead.
                         self.battle_shuffle = !banish[k] && self.banisher().is_none() && self.rule_on(rule::SHUFFLE_BATTLE_DESTROYED, r);
+                        // Amazoness Trainee: the bottom of its owner's Deck.
+                        self.battle_bottom = !banish[k]
+                            && self.banisher().is_none()
+                            && by[k].is_some_and(|(at, killer)| self.card_at(at) == Some(killer) && bottomers.iter().any(|&(src, pred)| self.script_pred_on(src, pred, at)));
                         self.destroy_as(r, true, banish[k], ev);
                         self.battle_shuffle = false;
+                        self.battle_bottom = false;
                         self.battle_killer = None;
                         if let (Some(killer), Some(uid)) = (killers[k], uid) {
                             defeats.push((killer, owner, uid));

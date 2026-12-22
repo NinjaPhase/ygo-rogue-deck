@@ -388,6 +388,7 @@ impl Duel {
             card_test::DESTROYED_THIS_TURN => r.loc == Location::Grave
                 && self.tracked(r).is_some_and(|t| self.grave_log.iter().rev().find(|l| l.card == t).is_some_and(|l| l.turn == self.turn && l.destroyed_by.is_some() && l.from_monsters_of.is_some())),
             card_test::KEPT_ON_FIELD => self.rule_holds(rule::NO_SPIRIT_RETURN, r),
+            card_test::OPTIONAL_RETURN => self.rule_holds(rule::OPTIONAL_SPIRIT_RETURN, r),
             card_test::SUMMONS_MONSTERS => self.card_at(r).is_some_and(|id| {
                 self.chain.iter().rev().find(|l| l.source == r && l.card == id).and_then(|l| self.link_effect(l)).is_some_and(|e| e.script.category & crate::script::op::category::REVIVE != 0)
             }),
@@ -4356,6 +4357,8 @@ impl Duel {
                 }
                 if n < need {
                     let (who, values): (PlayerId, Vec<u16>) = match n {
+                        // DNA Checkup: their second is another than the first.
+                        0 if second && by_opp => (opponent(me), (0..all.len() as u16).filter(|&v| st.declared != Some(v as i32)).collect()),
                         0 => (if by_opp { opponent(me) } else { me }, (0..all.len() as u16).collect()),
                         1 if pair => (me, (0..all.len() as u16).filter(|&v| v != ctx.declared[0]).collect()),
                         _ => (opponent(me), ctx.declared[..2].to_vec()),

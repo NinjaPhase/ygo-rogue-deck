@@ -1,0 +1,41 @@
+// Ancient Prophecy (OCG 2009-?; ANPR): 3 cards with effects Rogue Mode uses.
+
+// Spells.
+
+card hydro_pressure_cannon {
+    effect {
+        label: "Equip only to a Level 3 or lower WATER monster.";
+        resolve: [ equip_only(attribute == WATER & level <= 3, 0, 0) ];
+        continuous: [ destroy_unless(count(face_up & attribute == WATER & level <= 3, this.equipped) > 0) ];
+    }
+    effect {
+        label: "If it destroys an opponent's monster by battle, send 1 random card in your opponent's hand to the Graveyard.";
+        condition: [ when(destroys_by_battle(equipped)), count(card, $opp.hand) > 0 ];
+        resolve: [ send_to_graveyard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card water_hazard {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "Once per turn: You can Special Summon 1 Level 4 or lower WATER monster from your hand. You must control no monsters to activate and to resolve this effect.";
+        limit: once_per_turn;
+        condition: [ count(monster, $user.monster_zone) == 0 ];
+        resolve: [
+            count(monster, $user.monster_zone) == 0,
+            special_summon(select(monster & attribute == WATER & level <= 4, 1, $user.hand))
+        ];
+    }
+}
+
+// Traps.
+
+card aegis_of_the_ocean_dragon_lord {
+    effect {
+        label: "Until the End Phase, face-up Level 3 or lower WATER monsters you control cannot be destroyed by battle or by card effects.";
+        resolve: [
+            this_turn(cannot_be_destroyed_by_battle(face_up & attribute == WATER & level <= 3 & controlled)),
+            this_turn(cannot_be_destroyed_by_effects(face_up & attribute == WATER & level <= 3 & controlled))
+        ];
+    }
+}

@@ -175,6 +175,13 @@ pub struct Duel {
     pub(super) battle_proof_turn: Vec<(PlayerId, u32)>,
     /// Monsters leaving a Monster Zone now, and whose zone (Last Will).
     leaving_monsters: Vec<(CardId, PlayerId)>,
+    /// Face-up monsters leaving a Monster Zone now that are the Type on the
+    /// field that they are in the GY (Gigantic Cephalotus).
+    leaving_same_type: Vec<CardId>,
+    /// Equip Cards sent to the GY with their monster, which may go to the
+    /// hand: the monster's uid, the Equip Card, and whose it was (Orb of
+    /// Yasaka).
+    lost_equips: Vec<(crate::pile::Uid, CardId, PlayerId)>,
     /// Cards in a GY coming back at a Standby Phase (Revival Jam).
     pub(super) timed_summons: Vec<TimedSummon>,
     /// Cards an effect of the opponent's took from their owner's Deck in
@@ -349,6 +356,9 @@ pub struct Duel {
     /// The monster destroyed by battle that `destroy_as` is moving is
     /// shuffled into its owner's Deck, not sent to the GY (Grave Protector).
     pub(super) battle_shuffle: bool,
+    /// The same, placed on the bottom of its owner's Deck (Amazoness
+    /// Trainee).
+    pub(super) battle_bottom: bool,
     /// The monster `destroy_as` is moving goes on top of its owner's Deck, not
     /// to the GY (Mystic Swordsman LV6).
     pub(super) destroy_to_top: bool,
@@ -498,6 +508,8 @@ impl Duel {
             to_other_player: Vec::new(),
             battle_proof_turn: Vec::new(),
             leaving_monsters: Vec::new(),
+            leaving_same_type: Vec::new(),
+            lost_equips: Vec::new(),
             timed_summons: Vec::new(),
             opp_milled: Vec::new(),
             kotodama_seen: Vec::new(),
@@ -559,6 +571,7 @@ impl Duel {
             battle_negated: Vec::new(),
             battle_killer: None,
             battle_shuffle: false,
+            battle_bottom: false,
             destroy_to_top: false,
             grave_tribute_paid: Vec::new(),
             lp_amount_answer: None,

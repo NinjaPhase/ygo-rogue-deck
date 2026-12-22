@@ -67,7 +67,11 @@ template toon effect {
 // Settle Machine). The card also has `summon_condition: no_special_summon;`.
 template spirit_return effect {
     condition: [ during(($user | $opp).end_phase), count(face_up & summoned_or_flipped_this_turn & !kept_on_field, this) > 0 ];
-    resolve: [ return_to_hand(all(face_up & !kept_on_field, this)) ];
+    resolve: [
+        if(count(optional_return, this) > 0,
+            [ if(ask("Return it to the hand?"), [ return_to_hand(all(face_up & !kept_on_field, this)) ]) ],
+            [ return_to_hand(all(face_up & !kept_on_field, this)) ])
+    ];
 }
 
 // "Once per turn: You can change this card to face-down Defense Position"

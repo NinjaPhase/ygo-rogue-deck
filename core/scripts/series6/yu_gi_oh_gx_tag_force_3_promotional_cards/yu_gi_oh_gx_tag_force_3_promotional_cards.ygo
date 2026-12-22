@@ -1,0 +1,16 @@
+// Yu-Gi-Oh! GX Tag Force 3 promotional cards (OCG 2008-?; GX06 in our
+// database): 1 card with an effect Rogue Mode uses.
+
+// "Red-Eyes B. Chick" is not in the card pool yet: the exception is written
+// here once it is (`& name != red_eyes_b_chick` in the filter).
+card red_eyes_wyvern {
+    effect {
+        label: "During your End Phase, if you did not Normal Summon/Set a monster this turn: You can banish this card from your Graveyard; Special Summon 1 \"Red-Eyes\" monster from your Graveyard, except \"Red-Eyes B. Chick\".";
+        from: graveyard;
+        condition: [ during($user.end_phase), !normal_summoned($user) ];
+        optional: true;
+        prompt: "Banish \"Red-Eyes Wyvern\" to Special Summon 1 \"Red-Eyes\" monster from your Graveyard?";
+        cost: [ banish(this) ];
+        resolve: [ special_summon(select(archetype("Red-Eyes") & monster, 1, $user.graveyard)) ];
+    }
+}

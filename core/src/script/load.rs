@@ -387,6 +387,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 d.whose = controller(w);
                 Trigger::MonstersToGrave
             }
+            Some([ev, w, _]) if ev == event::MONSTERS_LEFT_FIELD => {
+                d.whose = controller(w);
+                Trigger::MonstersLeftField
+            }
             Some([ev, _, _]) if ev == event::CARDS_BANISHED => Trigger::CardsBanished,
             Some([ev, _, _]) if ev == event::DAMAGE_STEP_END_ATTACKED => Trigger::DamageStepEndAttacked,
             Some([ev, _, _]) if ev == event::SPELL_RESOLVED => Trigger::SpellResolved,
@@ -437,6 +441,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, 0, _]) if ev == event::RETURNED_TO_DECK => Trigger::ReturnedToDeck,
             Some([ev, 0, _]) if ev == event::LEFT_FIELD => Trigger::LeftField,
             Some([ev, 0, _]) if ev == event::DESTROYED_WHILE_EQUIPPED => Trigger::DestroyedWhileEquipped,
+            Some([ev, 0, _]) if ev == event::EQUIPPED_RETURNED => Trigger::EquippedReturned,
             Some([ev, 0, _]) if ev == event::EQUIPPED_DIED_BY_BATTLE => Trigger::EquippedDiedByBattle,
             Some([ev, 0, _]) if ev == event::EQUIPPED_DIED => Trigger::EquippedDied,
             Some([ev, w, _]) if ev == event::MONSTER_RETURNED => {

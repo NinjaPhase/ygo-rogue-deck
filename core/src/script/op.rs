@@ -1686,6 +1686,18 @@ pub mod rule {
     /// targets a monster the filter holds for is negated, once for each card
     /// with the rule (Rare Metalmorph).
     pub const NEGATE_FIRST_SPELL_TARGETING: u16 = 152;
+    /// `bottom_battle_destroyed(<filter>)`: a monster destroyed by battle
+    /// with a monster the filter holds for is placed on the bottom of its
+    /// owner's Deck instead of going to the GY (Amazoness Trainee).
+    pub const BOTTOM_BATTLE_DESTROYED: u16 = 220;
+    /// `optional_spirit_return(<filter>)`: the Spirit monsters it holds for
+    /// don't have to be returned to the hand by their own effect: its
+    /// controller is asked as it resolves (Mirror of Yata: `equipped`).
+    pub const OPTIONAL_SPIRIT_RETURN: u16 = 221;
+    /// `equip_destroyed_instead(<filter>)`: a monster it holds for that would
+    /// be destroyed by battle leaves this card (an Equip Card on it) to be
+    /// destroyed in its place (Mirror of Yata: `equipped`).
+    pub const EQUIP_DESTROYED_INSTEAD: u16 = 222;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1787,10 +1799,13 @@ pub mod rule {
         ("cannot_be_tributed_for_summon", NO_TRIBUTE_SUMMON),
         ("no_traps_on_normal_summon", NO_TRAPS_ON_SUMMON),
         ("negate_first_spell_targeting", NEGATE_FIRST_SPELL_TARGETING),
+        ("bottom_battle_destroyed", BOTTOM_BATTLE_DESTROYED),
+        ("optional_spirit_return", OPTIONAL_SPIRIT_RETURN),
+        ("equip_destroyed_instead", EQUIP_DESTROYED_INSTEAD),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
-        &[("cannot_be_destroyed_by_battle", BATTLE_PROOF), ("piercing", PIERCING_IF), ("cannot_attack", CANNOT_ATTACK)];
+        &[("cannot_be_destroyed_by_battle", BATTLE_PROOF), ("piercing", PIERCING_IF), ("cannot_attack", CANNOT_ATTACK), ("cannot_be_destroyed_by_effects", EFFECT_DESTROY_PROOF)];
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -2336,6 +2351,10 @@ pub mod event {
     /// card effect while equipped; it activates in the GY (Smoke Grenade
     /// of the Thief).
     pub const DESTROYED_WHILE_EQUIPPED: u16 = 35;
+    /// `equipped_returned_to_hand(this)`: the monster this Equip Card
+    /// equipped, its controller's, was returned to the hand and this card
+    /// was sent to the GY with it; it activates in the GY (Orb of Yasaka).
+    pub const EQUIPPED_RETURNED: u16 = 186;
     /// `monster_returned_to_hand(<whose>)`: monsters on the field returned
     /// to their owner's hand, `whose` the owners; a trigger of a face-up
     /// card, once each time (Spring of Rebirth). `$event.card` is the
@@ -2361,6 +2380,12 @@ pub mod event {
     /// `monsters_sent_to_graveyard(who)`: once for the monsters sent to
     /// their GY at the same time (Coffin Seller).
     pub const MONSTERS_TO_GRAVEYARD: u16 = 73;
+    /// `monsters_left_field(who)`: a face-up monster of theirs went from its
+    /// Monster Zone to the GY, of the same Type on the field as in the GY
+    /// (not one DNA Surgery changed); once for those the card's condition
+    /// holds for, sent together; a face-up monster's trigger (Gigantic
+    /// Cephalotus). `$event.card` is it in the GY.
+    pub const MONSTERS_LEFT_FIELD: u16 = 185;
     /// `cards_banished()`: cards were banished, from anywhere: once for
     /// those banished together (Soul Absorption).
     pub const CARDS_BANISHED: u16 = 74;
@@ -2582,6 +2607,9 @@ tests! {
     // A face-up card's `no_spirit_return(<filter>)` holds for it
     // (Spiritual Energy Settle Machine).
     KEPT_ON_FIELD = "kept_on_field",
+    // A face-up card's `optional_spirit_return(<filter>)` holds for it
+    // (Mirror of Yata).
+    OPTIONAL_RETURN = "optional_return",
     // A card whose effect on the chain Special Summons (Royal Oppression).
     SUMMONS_MONSTERS = "summons_monsters",
     // The monster this card equips or is linked to (Heart of Clear

@@ -835,6 +835,30 @@ impl Duel {
         }
     }
 
+    /// A face-up monster went from a Monster Zone to `owner`'s GY as the Type
+    /// it is there: the face-up monsters that answer it (Gigantic
+    /// Cephalotus), once for those sent together, if their conditions hold.
+    pub(super) fn monster_left_field(&mut self, owner: PlayerId, at: CardRef) {
+        for p in [self.turn_player, opponent(self.turn_player)] {
+            for z in 0..MONSTER_ZONES {
+                let watcher = CardRef::monster(p, z);
+                let Some(f) = self.field_card(watcher).filter(|f| f.position.is_face_up()) else { continue };
+                let id = f.card;
+                let Some(e) = self.card(id).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::MonstersLeftField)).cloned() else { continue };
+                if !players_for(e.whose, p).contains(&owner) || !self.script_conditions_hold(&e, p, Some(watcher), Some(at)) {
+                    continue;
+                }
+                let Some(t) = self.tracked(watcher) else { continue };
+                let batch = (t, self.lasting.batch);
+                if !self.lasting.batches.contains(&batch) {
+                    self.lasting.batches.retain(|(_, b)| *b == self.lasting.batch);
+                    self.lasting.batches.push(batch);
+                    self.spawn_trigger(watcher, id, Trigger::MonstersLeftField, Some(at));
+                }
+            }
+        }
+    }
+
     /// The face-up Spells and Traps with a `trigger` effect, whose own
     /// activation isn't still on the chain: where, the card, and whose
     /// events it answers.

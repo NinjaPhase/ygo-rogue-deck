@@ -1,0 +1,14 @@
+// Crimson Crisis (OCG 2009-?; CRMS): 1 card with an effect Rogue Mode uses.
+
+card half_or_nothing {
+    effect {
+        label: "During your opponent's Battle Phase (except during the Damage Step): Your opponent chooses 1 of these effects. ● Halve the ATK of all monsters they currently control, until the end of the Battle Phase. ● End the Battle Phase.";
+        condition: [ battle_phase($opp) ];
+        resolve: [
+            declare("Halve the ATK of all monsters you currently control, until the end of the Battle Phase.", "End the Battle Phase.", by = $opp),
+            if(declared() == 0,
+                [ boost(all(face_up, $opp.monster_zone), 0 - atk / 2, 0, until = battle_phase_end) ],
+                [ end_battle_phase() ])
+        ];
+    }
+}

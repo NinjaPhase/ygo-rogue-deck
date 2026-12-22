@@ -193,6 +193,10 @@ pub enum Trigger {
     /// Monsters were sent to a GY together (`monsters_sent_to_graveyard`:
     /// Coffin Seller).
     MonstersToGrave,
+    /// A face-up monster went from a Monster Zone to a GY, once for those
+    /// sent together: a face-up monster's own trigger
+    /// (`monsters_left_field`: Gigantic Cephalotus).
+    MonstersLeftField,
     /// The end of the Damage Step in which this monster was attacked, still
     /// on the field (Des Kangaroo).
     DamageStepEndAttacked,
@@ -281,6 +285,10 @@ pub enum Trigger {
     /// This Equip Card was destroyed by a card effect while equipped: it
     /// activates in the GY (Smoke Grenade of the Thief).
     DestroyedWhileEquipped,
+    /// The monster this Equip Card equipped, its controller's, was returned
+    /// to the hand and this card went to the GY with it: it activates there
+    /// (Orb of Yasaka).
+    EquippedReturned,
     /// The monster this Equip Card equipped was destroyed by battle and this
     /// card went to the GY with it: it activates there (Necklace of Command).
     EquippedDiedByBattle,

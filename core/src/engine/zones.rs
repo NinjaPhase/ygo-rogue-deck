@@ -23,7 +23,8 @@ impl Duel {
     fn spared_destruction(&mut self, r: CardRef) -> bool {
         let Some(me) = self.tracked(r) else { return false };
         let (source, targets) = self.effect_link.clone().unwrap_or_default();
-        if self.rule_on(rule::EFFECT_DESTROY_PROOF, r) {
+        // Aegis of the Ocean Dragon Lord: for the rest of the turn.
+        if self.rule_on(rule::EFFECT_DESTROY_PROOF, r) || self.turn_rule(rule::EFFECT_DESTROY_PROOF, r) {
             return true;
         }
         if targets.contains(&me) && self.rule_on(rule::TARGETED_DESTROY_PROOF, r) {
@@ -83,7 +84,11 @@ impl Duel {
                 let level = self.level_of(r);
                 let ended = self.ended_with(r);
                 let def = if face_up { self.def(r) } else { self.base_def(r) };
+                let same_type = face_up && self.races_of(r) == self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect::<Vec<_>>();
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
+                if same_type {
+                    self.leaving_same_type.push(m.card);
+                }
                 if face_up {
                     self.left_field_effect(r, m.card, m.tracked());
                     if !self.lasting.unsummoned.contains(&m.tracked()) {
@@ -105,7 +110,11 @@ impl Duel {
                     self.lasting.tribute_mats.retain(|(t, _)| t.uid != m.uid);
                     self.lasting.tribute_mats.push((gone, m.tributed.clone()));
                 }
-                for (_, eq) in equips {
+                for (eq_card, eq) in equips {
+                    // Orb of Yasaka: it follows its monster to the hand.
+                    if face_up && eq.player == p && self.card(eq_card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::EquippedReturned)) {
+                        self.lost_equips.push((m.uid, eq_card, self.owner_of(eq)));
+                    }
                     self.send_to_grave(eq, ev);
                 }
                 // Cards linked to it stay, linked to nothing (`destroy`
@@ -293,6 +302,12 @@ impl Duel {
         if is_monster {
             self.monster_to_grave(owner, at);
         }
+        if from_monsters_of.is_some()
+            && let Some(i) = self.leaving_same_type.iter().position(|&c| c == card)
+        {
+            self.leaving_same_type.remove(i);
+            self.monster_left_field(owner, at);
+        }
     }
 
     /// A face-up card left the field: `banished_when_it_leaves(this_card)`
@@ -383,6 +398,14 @@ impl Duel {
             }
             _ => self.players[owner].hand.push(moved),
         }
+        // Orb of Yasaka: the Equip Card sent to the GY with it answers.
+        let (mine, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.lost_equips).into_iter().partition(|&(uid, _, _)| uid == moved.uid);
+        self.lost_equips = rest;
+        for (_, eq_card, eq_owner) in mine {
+            if let Some(i) = self.players[eq_owner].graveyard.cards().iter().rposition(|c| c.id == eq_card) {
+                self.spawn_trigger_for(eq_owner, CardRef::grave(eq_owner, i), eq_card, Trigger::EquippedReturned, None);
+            }
+        }
         true
     }
 
@@ -414,6 +437,7 @@ impl Duel {
             return false;
         }
         let shuffle = std::mem::take(&mut self.battle_shuffle) && battle && !banish;
+        let bottom = std::mem::take(&mut self.battle_bottom) && battle && !banish && !shuffle;
         // Mystic Swordsman LV6: a monster its destroyer doesn't own goes on top
         // of its owner's Deck.
         let to_top = std::mem::take(&mut self.destroy_to_top) && !banish && !battle && self.effect_player.is_some_and(|p| p != self.owner_of(r));
@@ -480,9 +504,10 @@ impl Duel {
         if banish {
             ev.push(Event::Destroyed { player: r.player, card, battle });
             self.put_in_banished(owner, moved, r.player, r.player, ev);
-        } else if shuffle || to_top {
+        } else if shuffle || to_top || bottom {
             // Grave Protector: shuffled into the Deck (an Extra Deck monster
             // goes back to the Extra Deck, a Token is gone), not sent to the GY.
+            // Amazoness Trainee: on the bottom of it.
             ev.push(Event::Destroyed { player: r.player, card, battle });
             if !self.banished_leaving(owner, moved) {
                 self.not_to_grave(card);
@@ -494,8 +519,12 @@ impl Duel {
                     ev.push(Event::ReturnedToExtra { player: owner, card });
                 } else if !self.card(card).is_some_and(|c| c.is_token()) {
                     let is = moved.tracked();
-                    self.players[owner].deck.push(moved);
-                    ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
+                    if bottom {
+                        self.players[owner].deck.insert(0, moved);
+                    } else {
+                        self.players[owner].deck.push(moved);
+                    }
+                    ev.push(Event::ReturnedToDeck { player: owner, card, bottom });
                     if shuffle {
                         self.shuffle_deck(owner);
                     }
