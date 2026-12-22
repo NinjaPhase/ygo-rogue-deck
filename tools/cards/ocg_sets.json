@@ -79,5 +79,18 @@
   {"code": "G7", "name": "Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend promotional cards", "released": "2002-07-04", "kind": "promo"},
   {"code": "G7PRE", "name": "Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend pre-order promotional card", "released": "2002-07-04", "kind": "promo"},
   {"code": "G7GG1", "name": "Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 1 promotional card", "released": "2002-07-04", "kind": "promo"},
-  {"code": "O302", "name": "Advent of Union", "released": "2002-07-18"}
+  {"code": "O302", "name": "Advent of Union", "released": "2002-07-18"},
+  {"code": "YGO31", "name": "Yu-Gi-Oh! Volume 31 promotional card", "released": "2002-12-04", "kind": "promo"},
+  {"code": "ODL3", "name": "Duelist Legacy Volume.3", "released": "2002-12-12"},
+  {"code": "WJ0303", "name": "Weekly Shōnen Jump 2003, Issue 3–4 promotional card", "released": "2002-12-17", "kind": "promo"},
+  {"code": "ODL4", "name": "Duelist Legacy Volume.4", "released": "2003-01-23"},
+  {"code": "O305", "name": "Threat of the Dark Demon World", "released": "2003-02-20"},
+  {"code": "G8", "name": "Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction promotional cards", "released": "2003-03-20", "kind": "promo"},
+  {"code": "G8PRE", "name": "Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction pre-order promotional card", "released": "2003-03-20", "kind": "promo"},
+  {"code": "G8GG1", "name": "Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 1 promotional card", "released": "2003-03-20", "kind": "promo"},
+  {"code": "G8GG2", "name": "Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 2 promotional card", "released": "2003-03-20", "kind": "promo"},
+  {"code": "OLE5", "name": "Limited Edition 5", "released": "2003-04-08", "kind": "promo"},
+  {"code": "GWEGG", "name": "Yu-Gi-Oh! Duel Monsters International: Worldwide Edition Game Guide promotional card", "released": "2003-04-17", "kind": "promo"},
+  {"code": "O306", "name": "Controller of Chaos", "released": "2003-04-24"},
+  {"code": "ODL5", "name": "Duelist Legacy Volume.5", "released": "2003-04-24"}
 ]
