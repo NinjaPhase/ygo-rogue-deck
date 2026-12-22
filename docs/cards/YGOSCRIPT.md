@@ -40,8 +40,12 @@ Coliseum promos (OCMC);
 Flaming Eternity (FET, 2004-11-25) and the late 2004 promos (V Jump October
 2004, The Valuable Book 7, Master Guide, Limited Edition 7), 60 of their 63
 effect cards (not Blast Magician, Pole Position and Deck Devastation Virus;
-rule `fet-unscripted`).
-A card named by digits only ("7") is written `card 7 { ... }` and `name == 7`.
+rule `fet-unscripted`); the Structure Decks of late 2004 (Dragon's Roar,
+Zombie Madness, Blaze of Destruction, Fury from the Deep: OSD1 to OSD4), the
+Duel Monsters International 2 promos (DI2) and Overpowering Eye (Premium Pack
+8, PP8): 8 cards, all but the GX cards of those sets (locked, rule
+`gx-cards-locked`).
+A card named by digits only by digits only ("7") is written `card 7 { ... }` and `name == 7`.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
 
@@ -126,7 +130,7 @@ card fissure {
 | `summon { from: extra_deck; label; cost; }` | The procedure from the Extra Deck, by banishing other cards from the field (XY-Dragon Cannon; rule `union-fusions`). No Fusion Summon: it needs no `materials:`. |
 | `summon { to_opponent: true; ... }` | The procedure to the opponent's field: the free Monster Zone is theirs, counted once the cost is paid (Lava Golem, rule `lava-golem`) |
 | `summon_condition: special_only;` | Can't be Normal Summoned or Set; only its own `summon` procedure. |
-| `summon_condition: special_only(by = card);` | Only that card's effect summons it properly (Harpie Lady Sisters `by = elegant_egotist`, a Ritual Monster `by =` its Ritual Spell). |
+| `summon_condition: special_only(by = card);` | Only that card's effect summons it properly (Harpie Lady Sisters `by = elegant_egotist`, a Ritual Monster `by =` its Ritual Spell, Silent Swordsman LV7 `by = silent_swordsman_lv5`: LV5 names it even though it sent itself to the GY as its cost; rule `level-up-source`). |
 | `summon_condition: not_from_graveyard;` | It can't be Special Summoned from the GY (Dark Ruler Ha Des). Several conditions: `summon_condition: special_only, not_from_graveyard;` |
 | `summon_condition: tribute_from_graveyard(DRAGON);` | It is Special Summoned from the GY only by Tributing 1 monster of that Type its summoner controls, as the summoning card resolves: the player picks which; with none the card can't summon it, and no other card in the effect is offered for it (Tyrant Dragon, rule `summon-conditions`) |
 | `summon_condition: no_normal_summon_while_controlling;` | It can't be Normal Summoned (it can be Set) while its controller controls a monster (Cave Dragon) |
@@ -561,6 +565,7 @@ needs `speed: quick;`, or it would be a trigger of the face-up card
 | `sent_by_effect_of(players)` | This card is in the GY because a card effect of theirs sent it there, from its owner's possession (Neko Mane King) |
 | `standby_phases()` | A number: how many of its controller's Standby Phases this card has been face-up for; still answered once its cost sent it away (Wave-Motion Cannon) |
 | `equipped_atk()` | A number: the ATK of the monster this card equips, without this card's own `damage_calculation_boost` (Buster Rancher) |
+| `lower_of(a, b)` | A number: the lower of two numbers (Infernal Flame Emperor: `select(..., lower_of(5, count(spell \| trap, ($user \| $opp).field)), $user.graveyard, up_to = true)`: up to 5, and no more than the Spells/Traps on the field) |
 | `doubled(n, times)` | A number: `n` doubled that many times (Dark Snake Syndrome: `doubled(200, standby_phases() - 1)`) |
 | `has_activated(players)` | They activated a card or effect this turn (Chaos Emperor Dragon) |
 | `draw_phase(player)` | It is that player's Draw Phase (Heart of the Underdog) |
@@ -819,7 +824,8 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `negate_spell_traps_this_turn(player)` | Their Spells and Traps on the field are negated for the rest of this turn, later ones too (Judgment of the Pharaoh) |
 | `negate_monsters_this_turn(player)` | Their monsters on the field are negated for the rest of this turn, later ones too, and their monster effects already on the chain (Judgment of the Pharaoh) |
 | `cannot_attack_while_face_up(cards)` | They can't attack while they stay face-up on the field (Silent Doom) |
-| `cannot_be_tributed(cards)` | They can't be Tributed (Archfiend's Roar) |
+| `cannot_be_tributed(cards)` | They can't be Tributed while they stay as they are (Archfiend's Roar) |
+| `cannot_be_tributed_this_turn(cards)` | They can't be Tributed for the rest of this turn, whoever controls them (Mind Control: `take_control($target.1, 1, until = end_phase), cannot_attack_this_turn($out.1), cannot_be_tributed_this_turn($out.1)`) |
 | `direct_damage_becomes(cards, n)` | The battle damage of their direct attacks this turn is n (Dark Scorpion Combination) |
 | `final_countdown(player)` | That player wins at the end of the 20th turn from this one, it counting as the 1st; `Duel::countdowns` for the UI (Final Countdown) |
 

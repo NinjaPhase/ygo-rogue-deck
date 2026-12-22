@@ -1,0 +1,19 @@
+// Structure Deck: Fury from the Deep (OSD4, OCG): 1 card with an effect.
+
+// Rules `neo-daedalus` and `summon-by-name-face-down` (OCG rulings: a
+// face-down Levia-Dragon - Daedalus may be Tributed).
+card ocean_dragon_lord_neo_daedalus {
+    summon_condition: special_only, own_procedure_only;
+    lists: { levia_dragon_daedalus: mention, umi: mention };
+    summon {
+        label: "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by Tributing 1 \"Levia-Dragon - Daedalus\".";
+        cost: [ tribute(select(name == levia_dragon_daedalus, 1, $user.monster_zone)) ];
+    }
+    effect {
+        label: "You can send \"Umi\" you control to the Graveyard to send all cards in both players' hands and on the field to the Graveyard, except this card.";
+        // This card, the "Umi" sent as the cost, and something more.
+        condition: [ count(card, $user.hand | $user.field | $opp.hand | $opp.field) > 2 ];
+        cost: [ send_to_graveyard(select(face_up & name == umi, 1, $user.field)) ];
+        resolve: [ send_to_graveyard(all(!this_card, $user.hand | $user.field | $opp.hand | $opp.field)) ];
+    }
+}

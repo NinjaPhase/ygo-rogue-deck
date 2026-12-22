@@ -1,0 +1,60 @@
+{
+  "name": "Late 2004 Structure Decks, Duel Monsters International 2 promos and Overpowering Eye: effect cards",
+  "desc": "Turn 3, your Main Phase 1. Hand: Red-Eyes Darkness Dragon (Tribute Red-Eyes Black Dragon, on the field), Vampire Genesis (banish Vampire Lord, on the field; once on the field it discards a Zombie for a lower-Level Zombie in the GY: Armored Zombie in the hand, Skull Servant and Bone Mouse in the GY), Ocean Dragon Lord - Neo-Daedalus (Tribute Levia-Dragon - Daedalus; then send your Umi to the GY to send every hand and the fields to the GY), Infernal Flame Emperor (Tribute 2 monsters; banish FIRE monsters from the GY to destroy that many Spells/Traps: your Umi, 2 Set cards of yours and 2 of theirs are on the field), Overpowering Eye (Vampire Lord, a Zombie with 2000 or less ATK, attacks directly), Mind Control (their Silver Fang is yours for the turn: it can't attack or be Tributed), Silent Swordsman LV7 (only Silent Swordsman LV5, on the field, brings it: attack directly with LV5, then wait for your next Standby Phase; it negates all Spell effects, so try their Raigeki and Dark Hole after). Kaibaman is on the field with Blue-Eyes White Dragon in the hand.",
+  "seed": 4104,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Red-Eyes Darkness Dragon",
+        "Vampire Genesis",
+        "Ocean Dragon Lord - Neo-Daedalus",
+        "Infernal Flame Emperor",
+        "Overpowering Eye",
+        "Mind Control",
+        "Silent Swordsman LV7",
+        "Blue-Eyes White Dragon",
+        "Armored Zombie"
+      ],
+      "monsters": [
+        "Kaibaman",
+        "Vampire Lord",
+        "Red-Eyes Black Dragon",
+        "Levia-Dragon - Daedalus",
+        "Silent Swordsman LV5"
+      ],
+      "field": "Umi",
+      "spell_traps": [
+        "Trap Hole",
+        "Call of the Haunted"
+      ],
+      "grave": [
+        "Skull Servant",
+        "Bone Mouse",
+        "Blazing Inpachi",
+        "Molten Zombie",
+        "Darkfire Soldier #1",
+        "Great Angus",
+        "Fox Fire"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Raigeki",
+        "Dark Hole",
+        "Pot of Greed"
+      ],
+      "monsters": [
+        "Silver Fang"
+      ],
+      "spell_traps": [
+        "Mirror Force",
+        "Trap Hole"
+      ]
+    }
+  }
+}

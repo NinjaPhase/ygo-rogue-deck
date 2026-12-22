@@ -992,6 +992,9 @@ pub mod calls {
         // Its name is one of the Fusion Materials written on those cards
         // (Centrifugal Field). Compiled with the filter's card first.
         ("material_listed_on", "cc", 'b'),
+        // The lower of two numbers (Infernal Flame Emperor: up to 5, and no
+        // more than the Spells/Traps on the field).
+        ("lower_of", "ii", 'i'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1234,6 +1237,9 @@ pub mod calls {
         // inflicts no battle damage; those others can't attack (Union
         // Attack).
         ("union_attack", "c", 'n'),
+        // Those monsters can't be Tributed for the rest of this turn, even if
+        // control of them changes (Mind Control).
+        ("cannot_be_tributed_this_turn", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.

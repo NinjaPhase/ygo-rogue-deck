@@ -71,3 +71,4 @@ mod ygoscript_series3;
 mod ygoscript_starter_box;
 mod ygoscript_rds;
 mod ygoscript_fet;
+mod ygoscript_late_2004;

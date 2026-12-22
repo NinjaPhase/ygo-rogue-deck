@@ -1,0 +1,22 @@
+// Structure Deck: Zombie Madness (OSD2, OCG): 1 card with an effect.
+
+// Rules `vampire-genesis` and `summon-by-name-face-down` (the Vampire Lord
+// may be face-down).
+card vampire_genesis {
+    summon_condition: special_only, own_procedure_only;
+    lists: { vampire_lord: mention };
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must be Special Summoned (from your hand) by banishing 1 \"Vampire Lord\" you control.";
+        cost: [ banish(select(name == vampire_lord, 1, $user.monster_zone)) ];
+    }
+    effect {
+        label: "Once per turn: You can discard 1 Zombie monster to the GY, then target 1 Zombie monster in your GY with a Level less than the discarded Zombie monster's; Special Summon that target.";
+        limit: once_per_turn;
+        condition: [ count(race == ZOMBIE & summonable, $user.graveyard) > 0 ];
+        cost: [ discard(select(monster & race == ZOMBIE & level > min(level, race == ZOMBIE & level > 0 & summonable, $user.graveyard), 1, $user.hand), 1) ];
+        resolve: [
+            target(race == ZOMBIE & level > 0 & level < $out.1.level & summonable, 1, $user.graveyard, 1),
+            special_summon($target.1)
+        ];
+    }
+}

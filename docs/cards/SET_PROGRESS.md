@@ -40,12 +40,6 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 200
 | 2004-08-05 | Rise of Destiny | 59/60 | 1 |
 | 2004-11-25 | Flaming Eternity | 57/60 | 3 |
 | 2004-11-25 | Flaming Eternity: Vendor Edition | 34/35 | 0 |
-| 2004-12-09 | Structure Deck: Dragon's Roar (OSD1) | 27/28 | 1 |
-| 2004-12-09 | Structure Deck: Zombie Madness (OSD2) | 27/28 | 1 |
-| 2004-12-18 | Premium Pack 8 (PP8) [GX] | 0/1 | 1 |
-| 2004-12-30 | Yu-Gi-Oh! Duel Monsters International 2 promotional cards (DI2) | 0/3 | 3 |
-| 2005-01-20 | Structure Deck: Blaze of Destruction (OSD3) | 30/31 | 1 |
-| 2005-01-20 | Structure Deck: Fury from the Deep (OSD4) | 31/32 | 1 |
 
 ## TCG
 
@@ -62,8 +56,6 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
-| 2005-01-01 | Structure Deck: Dragon's Roar (SD1) | 27/28 | 1 from Structure Deck: Dragon's Roar (OSD1) |
-| 2005-01-01 | Structure Deck: Zombie Madness (SD2) | 27/28 | 1 from Structure Deck: Zombie Madness (OSD2) |
 
 ## Sources
 

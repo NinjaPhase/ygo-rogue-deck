@@ -534,7 +534,12 @@ impl Duel {
                 let uid = env.this.and_then(|t| self.tracked(t)).map(|t| t.uid);
                 Value::Int(self.lasting.fought.is_some_and(|f| Some(f.defender) == uid && f.in_defense) as i32)
             }
-            "pierced" => Value::Int(self.lasting.fought.is_some_and(|f| f.in_defense && f.atk > f.def) as i32),
+            "lower_of" => {
+                let b = as_int(st.stack.pop());
+                let a = as_int(st.stack.pop());
+                Value::Int(a.min(b))
+            }
+            "pierced" =>Value::Int(self.lasting.fought.is_some_and(|f| f.in_defense && f.atk > f.def) as i32),
             "attacker_atk" => Value::Int(self.lasting.fought.map_or(0, |f| f.atk)),
             "defender_def" => Value::Int(self.lasting.fought.map_or(0, |f| f.def)),
             other => return Err(format!("query `{other}`")),
@@ -738,6 +743,13 @@ impl Duel {
             "cannot_be_tributed" => {
                 let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
                 self.lasting.no_tribute.extend(t);
+            }
+            "cannot_be_tributed_this_turn" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(t) = self.tracked(r).filter(|_| r.loc == Location::Monster) {
+                        self.lasting.no_tribute_turn.push((t, turn));
+                    }
+                }
             }
             "cannot_attack_while_face_up" => {
                 let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();

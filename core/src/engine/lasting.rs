@@ -198,6 +198,8 @@ pub(super) struct Lasting {
     /// (Silent Doom), while they stay as they are.
     pub(super) no_tribute: Vec<Tracked>,
     pub(super) no_attack: Vec<Tracked>,
+    /// Monsters that can't be Tributed in that turn (Mind Control).
+    pub(super) no_tribute_turn: Vec<(Tracked, u32)>,
     /// Monsters that gave up attacking to use their effect (Chaos
     /// Sorcerer): lifted if its activation is negated.
     pub(super) attack_oaths: Vec<(Tracked, u32)>,

@@ -2331,6 +2331,62 @@ Alphabetical.
   and discard (Graceful Charity), and the face-down ATK. Ultimate Insect LV3
   and Silent Swordsman LV7 are the other agents'. (for review)
 
+### The Structure Decks of late 2004 and their promos
+
+- `summon-by-name-face-down` - A Special Summon procedure that Tributes or
+  banishes "1 <named> monster you control" (Red-Eyes Darkness Dragon,
+  Vampire Genesis, Ocean Dragon Lord - Neo-Daedalus) may take that monster
+  face-down: the text doesn't say face-up, and the OCG ruling for
+  Neo-Daedalus says a face-down Levia-Dragon - Daedalus can be Tributed
+  (Blue-Eyes Shining Dragon's "face-up" is another matter: its text and
+  script differ). A monster of the opponent's never counts. (OCG rulings,
+  ygopro, for review)
+- `vampire-genesis` - Its discard is a cost: the Zombie is discarded from the
+  hand as the effect is activated, and the target is then chosen in the GY
+  among Zombies with a Level (not 0) below the discarded Zombie's printed
+  Level. Only discards that leave a Zombie to target are offered, and it
+  can't be activated with no free Monster Zone. The Zombie discarded is not
+  a target. Special Summon only through its own procedure, never from the GY
+  (`own_procedure_only`). (OCG rulings, ygopro, for review)
+- `silent-swordsman-lv7` - "Must be Special Summoned by Silent Swordsman LV5,
+  and cannot be Special Summoned by other ways" is `special_only(by =
+  silent_swordsman_lv5)`: LV5 and Level Up! summon it; once properly
+  summoned it can be brought back from the GY (the Level Modulation ruling
+  says it can't be before that), unlike Horus LV8's `no_revival`. "Negate
+  all Spell effects on the field" is Imperial Order's `negate(spell)`, both
+  players' Spells; the activation stands. (OCG rulings, for review)
+- `mind-control` - The target may be face-down. "Cannot declare an attack or
+  be Tributed" lasts until the End Phase of the turn it is activated, even
+  if the monster is flipped face-down; it is lifted by the control going
+  back (so the owner can Tribute it again from their turn). It can't be
+  activated with no free Monster Zone. (OCG and TCG rulings, for review)
+- `infernal-flame-emperor` - "When this card is Tribute Summoned" (not Set,
+  Flip Summoned or Special Summoned). The number is chosen as the cost: 1 to
+  5 FIRE monsters from your GY, never more than the Spells/Traps on the
+  field, never 0; it can't be activated with none of either. It then
+  destroys that many Spells/Traps on the field, of either player, the user
+  picking which as it resolves; if fewer remain by then, those that remain.
+  Face-down ones count; a face-down Magical Hats Spell/Trap, being a
+  monster, doesn't (`on-the-field`). (OCG rulings, for review)
+- `overpowering-eye` - The 2000 ATK limit and the Zombie are checked as it
+  is activated (the target is a face-up Zombie you control with 2000 or less
+  ATK); once chosen, the monster can attack directly this turn whatever its
+  ATK becomes. It can only be activated when a Battle Phase is possible this
+  turn (ygopro's `IsAbleToEnterBP`, as Secret Pass to the Treasures). Not a
+  GX card: Premium Pack 8 as a set is, but this card was an old Duel
+  Monsters card (the user's call). (card text, ygopro, for review)
+- `neo-daedalus` - The "Umi" sent as the cost is the one you control, face-up
+  in your Field Zone (an "always treated as Umi" card such as A Legendary
+  Ocean counts); it is the only one sent. "All cards in both players' hands
+  and on the field" includes Set cards, Field Spells and the opponent's
+  Umi, and the effect needs at least 1 card besides this card and that Umi.
+  The cards are sent, not destroyed. (OCG rulings, for review)
+- `level-up-source` - A level-up effect that sends its own card as the cost
+  (Silent Swordsman LV5, Horus LV6, Armed Dragon LV5) still names that card
+  as the summoner when it picks the monster to Special Summon: the card it
+  names in `special_only(by = ...)` is the effect's card, not whatever
+  stands in the zone it left. (engine fix, for review)
+
 ## 12. Language design
 
 For anyone adding syntax (see IMPLEMENTING_CARDS.md, Addendum A).
