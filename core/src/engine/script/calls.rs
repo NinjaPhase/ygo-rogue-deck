@@ -743,6 +743,15 @@ impl Duel {
                 let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
                 self.lasting.no_attack.extend(t);
             }
+            // Deck Devastation Virus: the opponent's draws, for 3 of their turns.
+            "watch_draws" => {
+                let turns = as_int(st.stack.pop()).max(1) as u32;
+                let atk = as_int(st.stack.pop());
+                for p in as_players(st.stack.pop()) {
+                    let until = if self.turn_player == p { turn + 2 * (turns - 1) } else { turn + 2 * turns - 1 };
+                    self.deck_viruses.push((p, me, atk, until));
+                }
+            }
             "no_activations" => {
                 for p in as_players(st.stack.pop()) {
                     self.lasting.no_activations.push((p, turn, ctx.card));

@@ -500,7 +500,7 @@ impl Duel {
             return vec![];
         }
         let mut can: Vec<usize> = (0..MONSTER_ZONES)
-            .filter(|&z| me.monsters[z].as_ref().is_some_and(|m| !self.untributable.contains(&m.uid)) && self.can_be_tributed_for_summon(CardRef::monster(p, z)))
+            .filter(|&z| me.monsters[z].as_ref().is_some_and(|m| !self.untributable.contains(&m.uid) && !self.untributable_turn.iter().any(|&(u, t)| u == m.uid && t == self.turn)) && self.can_be_tributed_for_summon(CardRef::monster(p, z)))
             .collect();
         let extras: Vec<usize> = self.tributable_extras(p).into_iter().map(|r| r.idx + MONSTER_ZONES).collect();
         let must = n.min(extras.len());

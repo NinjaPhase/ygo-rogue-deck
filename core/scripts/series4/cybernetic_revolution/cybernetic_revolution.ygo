@@ -19,3 +19,24 @@ card batteryman_c {
         ];
     }
 }
+
+// Rule `prepare-to-strike-back-caller`: its controller calls the coin.
+card prepare_to_strike_back {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Each time your opponent declares a face-up Defense Position monster as an attack target, toss a coin and call it. If you call it right, change the targeted monster to Attack Position. If you call it wrong, the controller of this card takes damage equal to the amount that the ATK of the attacking monster is higher than the DEF of the attack target.";
+        from: field;
+        condition: [ when(attack_declared($opp)), count(face_up & defense_position & being_attacked, $user.monster_zone) > 0 ];
+        resolve: [
+            if(call_coin(),
+                [ change_position(all(face_up & defense_position & being_attacked, $user.monster_zone), position = attack) ],
+                [
+                    if(sum(atk, attacking, $opp.monster_zone) > sum(def, being_attacked, $user.monster_zone),
+                        [ damage($user, sum(atk, attacking, $opp.monster_zone) - sum(def, being_attacked, $user.monster_zone)) ])
+                ])
+        ];
+    }
+}

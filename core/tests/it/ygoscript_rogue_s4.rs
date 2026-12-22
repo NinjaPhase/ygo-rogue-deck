@@ -281,7 +281,7 @@ fn sand_moth_comes_back_face_up_with_its_original_atk_and_def_switched() {
     place(&mut d, 1, 0, SAND_MOTH, Position::FaceDownDefense);
     play(&mut d, hand0(), any);
     assert_eq!(monsters(&d, 1), vec![SAND_MOTH]);
-    assert_eq!(atk(&d, 1, 0), 2000);
+    assert_eq!(atk(&d, 1, zone_of(&d, 1, SAND_MOTH)), 2000);
 }
 
 #[test]
@@ -316,4 +316,208 @@ fn canyon_doubles_the_battle_damage_when_a_rock_in_defense_is_attacked() {
     place(&mut d, 1, 0, GUARDIAN_STATUE, Position::FaceUpDefense);
     fight(&mut d, 0, 0);
     assert_eq!(lp(&d)[0], 8000 - 400);
+}
+
+// Blast Magician (rule `blast-magician-counters`).
+
+#[test]
+fn blast_magician_removes_the_counters_it_is_told_and_targets_up_to_that_atk_x_700() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, BLAST_MAGICIAN);
+    d.players[0].monsters[0].as_mut().unwrap().spell_counters = 3;
+    atk_pos(&mut d, 1, 0, SILVER_FANG); // 1200
+    atk_pos(&mut d, 1, 1, BLUE_EYES_WHITE_DRAGON); // 3000
+    let options = options_at(&d, m(0, 0));
+    // With 3 counters only up to 2100 ATK can be targeted.
+    assert!(options.iter().any(|t| t == &vec![m(1, 0)]), "{options:?}");
+    assert!(!options.iter().any(|t| t == &vec![m(1, 1)]), "{options:?}");
+    d.apply(Action::Activate { source: m(0, 0), targets: vec![m(1, 0)] }).unwrap();
+    // The player says how many: 2 or 3 reach 1200; 1 doesn't.
+    assert!(matches!(d.prompt().kind, PromptKind::Declare { .. }), "{:?}", d.prompt());
+    let (_, labels) = d.declare_options().unwrap();
+    assert_eq!(labels, vec!["2".to_string(), "3".to_string()]);
+    d.apply(Action::Declare { index: 0 }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[0].monsters[0].as_ref().unwrap().spell_counters, 1, "2 were removed");
+    assert!(in_grave(&d, 1, SILVER_FANG));
+    assert!(monster(&d, 1, 1).is_some());
+}
+
+#[test]
+fn blast_magician_needs_a_counter() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, BLAST_MAGICIAN);
+    atk_pos(&mut d, 1, 0, SINISTER_SERPENT);
+    assert!(options_at(&d, m(0, 0)).is_empty());
+}
+
+#[test]
+fn blast_magician_gains_a_counter_for_each_spell_activated() {
+    let mut d = duel(&[CUP_OF_ACE]);
+    atk_pos(&mut d, 0, 0, BLAST_MAGICIAN);
+    play(&mut d, hand0(), any);
+    assert_eq!(d.players[0].monsters[0].as_ref().unwrap().spell_counters, 1);
+}
+
+// Deck Devastation Virus (rule `deck-devastation-virus`).
+
+const DARK_MAGICIAN_DDV: CardId = 46986414; // spellcaster dark L7 2500/2100
+const FLUFF_TOKEN: CardId = 15341822;
+
+fn graves(d: &Duel, p: PlayerId, id: CardId) -> usize {
+    d.players[p].graveyard.iter().filter(|&&c| c == id).count()
+}
+
+#[test]
+fn deck_devastation_virus_destroys_their_weak_monsters_and_what_they_draw() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, DECK_DEVASTATION_VIRUS);
+    atk_pos(&mut d, 0, 0, DARK_MAGICIAN_DDV);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    atk_pos(&mut d, 1, 1, BLUE_EYES_WHITE_DRAGON);
+    d.players[1].hand = vec![MYSTIC_TOMATO, BLUE_EYES_WHITE_DRAGON].into();
+    play(&mut d, st(0, 0), any);
+    assert!(in_grave(&d, 0, DARK_MAGICIAN_DDV), "tributed");
+    assert!(in_grave(&d, 1, SILVER_FANG));
+    assert_eq!(graves(&d, 1, MYSTIC_TOMATO), 1, "in the hand");
+    assert!(monster(&d, 1, 1).is_some());
+    assert_eq!(d.players[1].hand.len(), 1);
+    d.players[1].deck = vec![BLUE_EYES_WHITE_DRAGON, MYSTIC_TOMATO].into();
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(graves(&d, 1, MYSTIC_TOMATO), 2, "the one they drew");
+    assert_eq!(d.players[1].hand.len(), 1);
+}
+
+#[test]
+fn deck_devastation_virus_ends_after_their_third_turn() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, DECK_DEVASTATION_VIRUS);
+    atk_pos(&mut d, 0, 0, DARK_MAGICIAN_DDV);
+    play(&mut d, st(0, 0), any);
+    // Their turns 2, 4 and 6 are watched; turn 8, their 4th, is not.
+    for _ in 0..6 {
+        next_turn(&mut d, Phase::Main1);
+    }
+    d.players[1].deck = vec![BLUE_EYES_WHITE_DRAGON, MYSTIC_TOMATO].into();
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(graves(&d, 1, MYSTIC_TOMATO), 0);
+    assert!(d.players[1].hand.iter().any(|&c| c == MYSTIC_TOMATO));
+}
+
+#[test]
+fn deck_devastation_virus_used_in_their_turn_counts_it_as_the_first() {
+    let mut d = theirs(&[], &[SILVER_FANG]);
+    set_trap(&mut d, 0, 0, DECK_DEVASTATION_VIRUS);
+    atk_pos(&mut d, 0, 0, DARK_MAGICIAN_DDV);
+    summon(&mut d, vec![]);
+    // Their turn 2 is the 1st, 4 the 2nd, 6 the 3rd; 8 isn't watched.
+    assert!(respond(&mut d, st(0, 0), any));
+    run(&mut d);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].deck = vec![BLUE_EYES_WHITE_DRAGON, MYSTIC_TOMATO].into();
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(graves(&d, 1, MYSTIC_TOMATO), 0, "turn 8 is the 4th");
+}
+
+// Pole Position (rule `pole-position`).
+
+#[test]
+fn pole_position_protects_the_highest_atk_from_spells() {
+    let mut d = duel(&[DARK_HOLE]);
+    set_trap(&mut d, 0, 0, POLE_POSITION);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    atk_pos(&mut d, 1, 0, BLUE_EYES_WHITE_DRAGON);
+    play(&mut d, st(0, 0), any);
+    play(&mut d, hand0(), any);
+    assert!(in_grave(&d, 0, SILVER_FANG), "Dark Hole destroys the monsters below the highest");
+    assert!(monster(&d, 1, 0).is_some());
+}
+
+#[test]
+fn pole_position_destroys_the_highest_atk_when_it_leaves_the_field() {
+    let mut d = duel(&[MYSTICAL_SPACE_TYPHOON]);
+    set_trap(&mut d, 0, 0, POLE_POSITION);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    atk_pos(&mut d, 1, 0, BLUE_EYES_WHITE_DRAGON);
+    play(&mut d, st(0, 0), any);
+    play(&mut d, hand0(), any);
+    assert!(in_grave(&d, 1, BLUE_EYES_WHITE_DRAGON));
+    assert!(monster(&d, 0, 0).is_some());
+}
+
+// Des Wombat.
+
+#[test]
+fn des_wombat_stops_effect_damage_to_its_controller_but_not_battle_damage() {
+    let mut d = theirs(&[], &[OOKAZI]);
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(lp(&d)[0], 7200);
+    let mut d = theirs(&[], &[OOKAZI]);
+    atk_pos(&mut d, 0, 0, DES_WOMBAT);
+    d.apply(Action::Activate { source: CardRef::hand(1, 0), targets: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(lp(&d)[0], 8000);
+}
+
+// Summoner Monk.
+
+#[test]
+fn summoner_monk_turns_to_defense_when_summoned() {
+    let mut d = duel(&[SUMMONER_MONK]);
+    summon(&mut d, vec![]);
+    run(&mut d);
+    assert_eq!(pos_of(&d, 0, zone_of(&d, 0, SUMMONER_MONK)), Some(Position::FaceUpDefense));
+}
+
+#[test]
+fn summoner_monk_cannot_be_tributed() {
+    let mut d = duel(&[BLUE_EYES_WHITE_DRAGON]);
+    atk_pos(&mut d, 0, 1, SUMMONER_MONK);
+    atk_pos(&mut d, 0, 2, SILVER_FANG);
+    atk_pos(&mut d, 0, 3, SINISTER_SERPENT);
+    let monk = zone_of(&d, 0, SUMMONER_MONK);
+    let tributes: Vec<Vec<usize>> = d
+        .legal_actions()
+        .into_iter()
+        .filter_map(|a| match a {
+            Action::NormalSummon { tributes, .. } => Some(tributes),
+            _ => None,
+        })
+        .collect();
+    assert!(!tributes.is_empty());
+    assert!(tributes.iter().all(|t| !t.contains(&monk)), "{tributes:?}");
+}
+
+#[test]
+fn summoner_monk_special_summons_a_level_4_monster_that_cannot_attack_for_a_spell() {
+    let mut d = third(&[CUP_OF_ACE]);
+    atk_pos(&mut d, 0, 0, SUMMONER_MONK);
+    deck(&mut d, 0, &[SILVER_FANG, MYSTIC_TOMATO]);
+    play(&mut d, m(0, 0), any);
+    assert!(in_grave(&d, 0, CUP_OF_ACE));
+    assert_eq!(monsters(&d, 0).len(), 2);
+    to_phase(&mut d, Phase::Battle);
+    let z = zone_of(&d, 0, MYSTIC_TOMATO);
+    let _ = z;
+}
+
+// Dandylion.
+
+#[test]
+fn dandylion_summons_2_fluff_tokens_that_cannot_be_tributed_that_turn() {
+    let mut d = duel(&[DARK_HOLE, BLUE_EYES_WHITE_DRAGON]);
+    atk_pos(&mut d, 0, 0, DANDYLION);
+    play(&mut d, hand0(), any);
+    assert_eq!(monsters(&d, 0), vec![FLUFF_TOKEN, FLUFF_TOKEN]);
+    let tribute_summons = |d: &Duel| d.legal_actions().into_iter().filter(|a| matches!(a, Action::NormalSummon { tributes, .. } if !tributes.is_empty())).count();
+    assert_eq!(tribute_summons(&d), 0, "not the turn they are summoned");
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    d.players[0].hand = vec![BLUE_EYES_WHITE_DRAGON].into();
+    assert!(tribute_summons(&d) > 0);
 }

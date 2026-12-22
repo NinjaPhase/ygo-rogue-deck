@@ -114,3 +114,10 @@ card brain_control {
         ];
     }
 }
+
+card des_wombat {
+    effect {
+        label: "You take no effect damage.";
+        continuous: [ takes_no_effect_damage(this_card) ];
+    }
+}

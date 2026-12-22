@@ -1729,7 +1729,17 @@ impl Duel {
             Op::ReverseAtkDef => Vec::new(),
             // Planning: the first (Skull Lair's lowest Level).
             Op::Declare => {
-                if i.args[0].int() as u16 & !(crate::script::op::declare::PAIR_BY_OPP | crate::script::op::declare::SECOND) == crate::script::op::declare::LEVEL {
+                // Blast Magician: planning as if the most were declared (or
+                // what was, once it is), so a target is chosen for it.
+                if i.args[0].int() as u16 & !(crate::script::op::declare::PAIR_BY_OPP | crate::script::op::declare::SECOND) == crate::script::op::declare::COUNT {
+                    let max = match take(st) {
+                        Some(Value::Int(n)) => n,
+                        _ => 0,
+                    };
+                    let n = st.declared.unwrap_or(max);
+                    st.declared = Some(n);
+                    st.stack.push(Value::Int(n));
+                } else if i.args[0].int() as u16 & !(crate::script::op::declare::PAIR_BY_OPP | crate::script::op::declare::SECOND) == crate::script::op::declare::LEVEL {
                     let max = match take(st) {
                         Some(Value::Int(n)) => n,
                         _ => 0,
@@ -2480,6 +2490,20 @@ impl Duel {
                     let _ = decode(&s.bytes, &mut pos);
                     st.pc = pos;
                     st.stack.push(Value::Int(0));
+                }
+                // Blast Magician: how many, as many as leave the targets it
+                // picked allowed (the planner checks each number).
+                Step::Action(ins) if ins.op == Op::Declare && ins.args[0].int() as u16 == declare::COUNT => {
+                    let max = match st.stack.last() {
+                        Some(Value::Int(n)) => *n,
+                        _ => return None,
+                    };
+                    let picks: Vec<CardRef> = link.targets.iter().map(|t| t.0).collect();
+                    let values: Vec<u16> = (1..=max.max(0) as u16)
+                        .filter(|&k| matches!(self.script_plan(&s, &s.effects[i], &Env { declared: Some(k), ..env }, link.source, &picks, false), Plan::Done(_)))
+                        .collect();
+                    let labels = values.iter().map(|k| k.to_string()).collect();
+                    return (!values.is_empty()).then_some((DeclareKind::Option, labels, values));
                 }
                 Step::Action(ins) if ins.op == Op::Declare => {
                     let raw = ins.args[0].int() as u16;
@@ -4332,7 +4356,7 @@ impl Duel {
                     declare::ATTRIBUTE => (DeclareKind::Attribute, crate::effects::ATTRIBUTES.iter().map(|s| s.to_string()).collect()),
                     // Any name: `Action::DeclareName` keeps it on this card.
                     declare::CARD_NAME => (DeclareKind::Name, Vec::new()),
-                    declare::LEVEL => (DeclareKind::Option, Vec::new()),
+                    declare::LEVEL | declare::COUNT => (DeclareKind::Option, Vec::new()),
                     _ => {
                         let labels = match &i.args[1] {
                             crate::script::load::Arg::Str(q) => q.split('|').map(str::to_string).collect(),
@@ -4347,12 +4371,13 @@ impl Duel {
                 let n = ctx.declared.len();
                 // Skull Lair: the Levels of face-up monsters on the field,
                 // up to `max`; the value is the Level.
-                let max = (kind == declare::LEVEL).then(|| int(pop()));
+                let max = (kind == declare::LEVEL || kind == declare::COUNT).then(|| int(pop()));
                 if let Some(max) = max
                     && n < need
                 {
-                    let levels = self.levels_on_field(max);
-                    let options = levels.iter().map(|l| format!("Level {l}")).collect();
+                    // Blast Magician: 1 up to the most it can remove.
+                    let levels = if kind == declare::COUNT { (1..=max.max(0) as u16).collect() } else { self.levels_on_field(max) };
+                    let options = levels.iter().map(|l| if kind == declare::COUNT { l.to_string() } else { format!("Level {l}") }).collect();
                     self.declaring = Some((me, ctx.card, k, options, levels));
                     st.stack.push(Value::Int(max));
                     st.pc = i.at;
@@ -4940,6 +4965,11 @@ impl Duel {
                         && let Some(uid) = self.field_card(r).map(|m| m.uid)
                     {
                         self.untributable.push(uid);
+                    }
+                    if flags & crate::script::op::TOKENS_NO_TRIBUTE_SUMMON_THIS_TURN != 0
+                        && let Some(uid) = self.field_card(r).map(|m| m.uid)
+                    {
+                        self.untributable_turn.push((uid, self.turn));
                     }
                     done.push(r);
                 }

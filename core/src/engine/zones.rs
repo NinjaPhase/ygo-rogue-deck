@@ -337,6 +337,10 @@ impl Duel {
         if !battle && self.lasting.no_effect_damage.contains(&(p, self.turn)) {
             return;
         }
+        // Des Wombat: while it is face-up on its controller's field.
+        if !battle && self.live_rules(rule::NO_EFFECT_DAMAGE_WHILE).iter().any(|&(at, _)| at.player == p) {
+            return;
+        }
         // Hallowed Life Barrier: none from the opponent's cards (a battle's
         // is always from the opponent's monster).
         if (battle || self.effect_player == Some(opponent(p))) && self.opponent_damage_spared(p) {

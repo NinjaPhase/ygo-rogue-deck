@@ -1,4 +1,4 @@
-// Flaming Eternity (OCG 2004-11-25; FET): 56 cards with effects. Labels are
+// Flaming Eternity (OCG 2004-11-25; FET): 59 cards with effects. Labels are
 // the cards' current text, "LP" for "Life Points".
 
 // Monsters.
@@ -654,5 +654,53 @@ card gatling_dragon {
                     [ destroy(all(monster, ($user | $opp).monster_zone)) ])
             ])
         ];
+    }
+}
+
+// Rule `blast-magician-counters`: the Spell Counters removed are the cost, and
+// the target's ATK is limited by how many.
+card blast_magician {
+    effect {
+        label: "Each time a Spell Card is activated, place 1 Spell Counter on this card when that Spell Card resolves.";
+        continuous: [ spell_counters() ];
+    }
+    effect {
+        label: "You can remove any number of Spell Counters from this card, then target 1 face-up monster on the field with ATK less than or equal to the number of counters you removed x 700; destroy that target.";
+        condition: [ this.spell_counters > 0 ];
+        cost: [ declare(count, max = this.spell_counters), remove_spell_counters(this, declared()) ];
+        resolve: [
+            target(face_up & atk <= declared() * 700, 1, ($user | $opp).monster_zone, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+// Rule `deck-devastation-virus`: the opponent's draws, for 3 of their turns.
+card deck_devastation_virus {
+    effect {
+        label: "Tribute 1 DARK monster with 2000 or more ATK; look at your opponent's hand, all monsters they control, and all cards they draw until the end of their 3rd turn after this card resolves, and destroy all those monsters with 1500 or less ATK.";
+        cost: [ tribute(select(monster & attribute == DARK & atk >= 2000, 1, $user.monster_zone)) ];
+        resolve: [
+            look(all(card, $opp.hand | $opp.monster_zone)),
+            if(count(monster & atk <= 1500, $opp.hand | $opp.monster_zone) > 0, [ destroy(all(monster & atk <= 1500, $opp.hand | $opp.monster_zone)) ]),
+            watch_draws($opp, 1500, 3)
+        ];
+    }
+}
+
+// Rule `pole-position`: it ends as ygopro does.
+card pole_position {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "The face-up monster(s) with the highest ATK on the field is unaffected by the effects of Spell Cards. When \"Pole Position\" is removed from the field, destroy the face-up monster(s) with the highest ATK on the field.";
+        continuous: [ unaffected_by_other_spells(face_up & monster & atk == max(atk, face_up & monster, ($user | $opp).monster_zone)) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(left_field(this)) ];
+        resolve: [ destroy(all(face_up & monster & atk == max(atk, face_up & monster, ($user | $opp).monster_zone), ($user | $opp).monster_zone)) ];
     }
 }

@@ -127,7 +127,8 @@ impl Duel {
 
     /// The monster at `r` can be Tributed (Archfiend's Roar's can't).
     pub(super) fn can_be_tributed(&self, r: CardRef) -> bool {
-        r.loc != Location::Monster || self.lasting.no_tribute.is_empty() || !self.tracked(r).is_some_and(|t| self.lasting.no_tribute.contains(&t))
+        r.loc != Location::Monster
+            || ((self.lasting.no_tribute.is_empty() || !self.tracked(r).is_some_and(|t| self.lasting.no_tribute.contains(&t))) && !self.own_rule(r, rule::CANNOT_BE_TRIBUTED))
     }
 
     /// [`Self::can_be_tributed`], and a Tribute Summon or Set may use it

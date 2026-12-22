@@ -1,0 +1,30 @@
+// Limited Edition 8 (OCG 2005): cards with effects not scripted before.
+
+card the_selection {
+    effect {
+        label: "Pay 1000 LP. Negate the Summon of a monster that has the same Type as a monster on the field, and destroy it.";
+        smart: opponent;
+        condition: [ when(would_be_summoned($user | $opp)), count(face_up & race == $event.card.race, ($user | $opp).monster_zone) > 0 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ negate_summon($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card summoner_monk {
+    effect {
+        label: "While this card is face-up on the field, it cannot be Tributed.";
+        continuous: [ cannot_be_tributed(this_card) ];
+    }
+    effect {
+        label: "If this card is Normal or Flip Summoned: Change this card to Defense Position.";
+        condition: [ when(summoned(this, NORMAL | FLIP)) ];
+        resolve: [ change_position(all(face_up, this), position = defense) ];
+    }
+    effect {
+        label: "Once per turn: You can discard 1 Spell; Special Summon 1 Level 4 monster from your Deck, but that monster cannot attack this turn.";
+        limit: once_per_turn;
+        condition: [ count(spell, $user.hand) > 0, count(monster & level == 4, $user.deck) > 0, count(face_up, this) > 0 ];
+        cost: [ discard(select(spell, 1, $user.hand)) ];
+        resolve: [ cannot_attack_this_turn(special_summon(select(monster & level == 4, 1, $user.deck, select = true))) ];
+    }
+}
