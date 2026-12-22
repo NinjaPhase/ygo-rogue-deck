@@ -1333,6 +1333,9 @@ pub mod calls {
         // Every coin the effect of the chain link of that card tosses is
         // Heads (Proton Blast).
         ("all_heads", "c", 'n'),
+        // The next Trap Card this effect Special Summons as a monster is
+        // named that, face-down too (Tiki Peace).
+        ("name_next_trap_monster", "k", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.

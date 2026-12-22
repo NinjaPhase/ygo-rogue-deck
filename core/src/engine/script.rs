@@ -337,7 +337,7 @@ impl Duel {
             card_test::MONSTER => hat || trap_monster || data.is_some_and(|c| c.is_monster()),
             // A Union Monster equipped as one is an Equip Spell Card.
             card_test::SPELL => !hat && data.is_some_and(|c| c.kind == CardKind::Spell) || self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.union != 0),
-            card_test::TRAP => !hat && data.is_some_and(|c| c.kind == CardKind::Trap),
+            card_test::TRAP => !hat && data.is_some_and(|c| c.kind == CardKind::Trap) && !self.not_trap_at(r),
             card_test::SUMMONABLE => data.is_some_and(|c| {
                 // A Fusion Monster only if it was properly summoned first;
                 // one only a card's effect summons, by that card (Wall
@@ -370,7 +370,7 @@ impl Duel {
             card_test::OWNED => data.is_some() && self.owner_of(r) == env.me,
             // Normal or Flip Summoned this turn (Infinite Dismissal).
             card_test::SUMMONED_THIS_TURN => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.summoned_normally == Some(self.turn)),
-            card_test::CONTINUOUS => data.is_some_and(|c| !c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Continuous)),
+            card_test::CONTINUOUS => data.is_some_and(|c| !c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Continuous)) && !self.not_trap_at(r),
             card_test::ATTACKED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.attacked_this_turn),
             card_test::OTHER => env.this != Some(r),
             card_test::SPECIAL_SUMMONED_THIS_TURN => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special && f.summoned_turn == Some(self.turn)),
@@ -4832,7 +4832,8 @@ impl Duel {
                 let kept = ctx.this.and_then(|t| self.field_card(t)).map(|f| (f.declared, f.declared_second));
                 let race = if a(0) == 0xFF { kept.and_then(|k| k.0).unwrap_or(0) as usize } else { a(0) as usize };
                 let attribute = if a(1) == 0xFF { kept.and_then(|k| k.1).unwrap_or(0) as usize } else { a(1) as usize };
-                self.trap_monster_next = Some(crate::state::TrapMonster { race: race as u8, attribute: attribute as u8, level: (a(2) & 0xFF) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32, effect: a(2) & 0x100 != 0 });
+                // `trap = false`: not a Trap Card (Tiki Peace's).
+                self.trap_monster_next = Some(crate::state::TrapMonster { race: race as u8, attribute: attribute as u8, level: (a(2) & 0xFF) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32, effect: a(2) & 0x100 != 0, not_trap: a(2) & 0x200 != 0, name: 0 });
             }
             Op::ExtraAttack => {
                 for r in cards(pop()) {

@@ -835,6 +835,14 @@ impl Duel {
                     self.spawned.push(Todo::WouldSummon { r, card, kind: SummonKind::Normal });
                 }
             }
+            // Tiki Peace: the next Trap Card this effect Special Summons as
+            // a monster (`as_trap_monster(..., trap = false)`) is named so.
+            "name_next_trap_monster" => {
+                let name = as_int(st.stack.pop()) as CardId;
+                if let Some(t) = self.trap_monster_next.as_mut() {
+                    t.name = name;
+                }
+            }
             "fusion_support" => {
                 for p in as_players(st.stack.pop()) {
                     self.lasting.fusion_support.push((p, turn));
@@ -972,6 +980,8 @@ impl Duel {
                             atk: self.original_atk_of(of),
                             def: c.def.max(0),
                             effect: false,
+                            not_trap: false,
+                            name: 0,
                         }
                     } else { crate::state::TrapMonster {
                         race: index(&RACES, self.races_of(of)),
@@ -980,6 +990,8 @@ impl Duel {
                         atk: self.atk(of),
                         def: self.def(of),
                         effect: false,
+                        not_trap: false,
+                        name: 0,
                     } };
                     if let Some(r) = self.summon_token(me, token, position, ctx.card, ev) {
                         if let Some(m) = self.field_card_mut(r) {

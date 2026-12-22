@@ -435,6 +435,11 @@ impl Duel {
     /// Nightmare has one for each player's Standby Phase).
     pub(super) fn spawn_effect(&mut self, player: PlayerId, r: CardRef, card: CardId, effect: usize, trigger_card: Option<CardRef>) {
         let Some(trigger) = self.card(card).and_then(|c| c.effects.get(effect)).map(|e| e.trigger) else { return };
+        // A Trap Card that is a Normal Monster has no effects (Tiki
+        // Peace's).
+        if self.trap_monster_at(r).is_some_and(|t| !t.effect) {
+            return;
+        }
         // A face-up card whose effects are negated (Solemn Wishes under
         // Jinzo).
         if is_field(r.loc) && self.activation_negated_at(r) {

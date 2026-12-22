@@ -673,7 +673,7 @@ pub const FUNCTIONS: &[&str] = &[
     "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
     "switch_control", "take_control", "takes_battle_damage", "target", "targets_of", "to_deck",
     "to_deck_top", "took_damage", "toon", "top_of_deck", "toss_coins", "tribute", "turn_of", "turn_player",
-    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned", "summon_without_tributes", "no_normal_or_flip_summons", "no_normal_or_flip_summons_next_turn", "banish_until_end_phase_doubled", "counter_negated", "counter_negated_types", "claim_counter_negation", "gemini", "gemini_summon", "can_gemini_summon", "fusion_support", "lucky_call", "all_heads", "link_coins", "one_coin_monster_below", "coin_heads", "judged_card", "judges_opponent_effects", "after_coin_effects", "calls_one_coin_monster_effects", "normal_summon_untributed", "can_summon_untributed", "extra_tribute_summon", "no_extra_deck_summons", "indestructible_once_per_turn",
+    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned", "summon_without_tributes", "no_normal_or_flip_summons", "no_normal_or_flip_summons_next_turn", "banish_until_end_phase_doubled", "counter_negated", "counter_negated_types", "claim_counter_negation", "gemini", "gemini_summon", "can_gemini_summon", "fusion_support", "lucky_call", "all_heads", "name_next_trap_monster", "link_coins", "one_coin_monster_below", "coin_heads", "judged_card", "judges_opponent_effects", "after_coin_effects", "calls_one_coin_monster_effects", "normal_summon_untributed", "can_summon_untributed", "extra_tribute_summon", "no_extra_deck_summons", "indestructible_once_per_turn",
 ];
 
 fn positional(args: &[Expr]) -> Vec<Expr> {
@@ -2278,7 +2278,7 @@ impl Cx<'_> {
                 ("fusion_summon", "banish" | "tributed", _) => {}
                 // Metal Reflect Slime: read where `as_trap_monster` is
                 // compiled.
-                ("as_trap_monster", "effect", _) => {}
+                ("as_trap_monster", "effect" | "trap", _) => {}
                 _ => return self.err(&a.pos, format!("`{name}` takes no named arguments")),
             }
         }
@@ -2566,6 +2566,14 @@ impl Cx<'_> {
                     Some(v) => flag(v).map_or_else(|| self.err(&v.pos, "`effect` is `true` or `false`"), Ok)?,
                     None => false,
                 };
+                // Tiki Peace's: `trap = false`, not a Trap Card.
+                let not_trap = match all_args.iter().find_map(|a| match &a.kind {
+                    ExprKind::Named(n, v) if n == "trap" => Some(v),
+                    _ => None,
+                }) {
+                    Some(v) => !flag(v).map_or_else(|| self.err(&v.pos, "`trap` is `true` or `false`"), Ok)?,
+                    None => false,
+                };
                 let pos = positional(args);
                 // Swamp Mirrorer: the Type and Attribute it declared as it
                 // was activated (`declare(any_race), declare_second(any_attribute)`
@@ -2586,7 +2594,7 @@ impl Cx<'_> {
                 let [Expr { kind: ExprKind::Ident(race), .. }, Expr { kind: ExprKind::Ident(attr), .. }, Expr { kind: ExprKind::Int(level), .. }, Expr { kind: ExprKind::Int(atk), .. }, Expr { kind: ExprKind::Int(def), .. }] = pos.as_slice() else {
                     return self.err(&e.pos, usage);
                 };
-                let level = *level | if effect { 0x100 } else { 0 };
+                let level = *level | if effect { 0x100 } else { 0 } | if not_trap { 0x200 } else { 0 };
                 let race_ok = RACES.iter().any(|x| x.eq_ignore_ascii_case(&race.replace('_', "-")) || x.eq_ignore_ascii_case(&race.replace('_', " ")));
                 let attr_ok = ATTRIBUTES.iter().any(|x| x.eq_ignore_ascii_case(attr));
                 let (Some(r), Some(a)) = (constant(race).filter(|_| race_ok), constant(attr).filter(|_| attr_ok)) else { return self.err(&e.pos, usage) };

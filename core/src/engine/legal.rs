@@ -615,6 +615,11 @@ impl Duel {
     fn usable_effects_in(&self, source: CardRef, id: CardId, cause: Option<WindowCause>) -> Box<dyn Iterator<Item = (usize, &EffectDecl)> + '_> {
         let none = || -> Box<dyn Iterator<Item = (usize, &EffectDecl)>> { Box::new(std::iter::empty()) };
         let Some(card) = self.card(id) else { return none() };
+        // A Trap Card that is a Normal Monster has no effects (Tiki
+        // Peace's).
+        if self.trap_monster_at(source).is_some_and(|t| !t.effect) {
+            return none();
+        }
         // Only a Counter Trap answers a Counter Trap (Spell Speed 3).
         if cause.is_some() && self.chain.last().is_some_and(|l| self.is_counter_trap(l.card)) && !self.is_counter_trap(id) {
             return none();
@@ -1045,6 +1050,8 @@ impl Duel {
             // From the Deck (Metalzoa).
             (CardKind::Monster, Location::Deck, Trigger::Procedure) => e.from_deck && own_main && p == self.turn_player && !self.special_locked(p, 0),
             (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down && !e.from_hand,
+            // A Trap Monster's Quick Effect (Tiki Peace).
+            (CardKind::Trap, Location::Monster, Trigger::Quick) if e.field_effect => !face_down,
             // Answering a card's activation: face-up, or face-down too with
             // `from: face_down;` (Big Shield Gardna).
             (CardKind::Monster, Location::Monster, Trigger::CardActivated) => !e.from_hand && (!face_down || e.face_down_too),

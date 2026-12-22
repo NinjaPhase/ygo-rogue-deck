@@ -673,12 +673,14 @@ most take an optional last `out` slot that keeps what they took.
 | `no_normal_or_flip_summons_next_turn(players)` | The same, in each one's next turn (Tour of Doom) |
 | `fusion_support(players)` | Once this turn, their Fusion Summon of a Machine Fusion Monster may take monsters from their GY as materials (not under Necrovalley); one that does uses it, and all its materials are banished (Cybernetic Fusion Support, rule `cybernetic-fusion-support`) |
 | `lucky_call(cards, call)` | The player's call for the 1 coin the effect of that card's chain link tosses, 0 Heads, 1 Tails: if it is right, this card's last `from: later;` effect resolves right after that effect, wherever the card is then (Lucky Chance: `lucky_call(one_coin_monster_below(), declare("Heads", "Tails"))`) |
+| `name_next_trap_monster(card)` | After `as_trap_monster(...)`: the Trap Card this effect Special Summons is named that while it is a monster, face-down too, whatever negates it (Tiki Peace: `name_next_trap_monster(tiki_peace)`) |
 | `all_heads(cards)` | Every coin the effect of that card's chain link tosses is Heads (Proton Blast) |
 | `claim_counter_negation(players)` | Only this card uses what their Counter Trap negated: `counter_negated_types` is 0 after (Van'Dalgyon the Dark Dragon Lord: one copy) |
 | `normal_summon_untributed(players, n)` | Once the effect has resolved, they Normal Summon (not Set) a monster from their hand that needs `n` Tributes, without Tributing, as their Normal Summon for the turn (Mausoleum of the Emperor) |
 | `no_summons_next_turn(players)` | They can't Normal Summon, Set or Special Summon in their next turn (Non Aggression Area) |
 | `summon_tokens(..., to_opponent = true)` | The Tokens go to the opponent's field (Ojama Trio: `summon_tokens(ojama_token, 3, position = defense, tribute_summon = false, to_opponent = true)`) |
 | `summon_tokens(..., tribute_summon = not_this_turn)` | The Tokens can't be Tributed for a Tribute Summon the turn they are Special Summoned, but can after (Dandylion, rule `dandylion-tokens`) |
+| `as_trap_monster(RACE, ATTR, level, atk, def, trap = false)` | The Trap Card is a Normal Monster and not a Trap Card while it is one: not `trap`, not `continuous`, its own effects don't apply (Tiki Peace's, rule `tiki-peace`). `name_next_trap_monster(card)` after it: named that, face-down too |
 | `as_trap_monster(RACE, ATTR, level, atk, def, effect = true)` | The Trap Monster is an Effect Monster, not a Normal Monster (Metal Reflect Slime) |
 | `lower_hand_levels_this_turn(players, n)` | The monsters in their hands now are `n` Levels lower (not below 1) for the rest of the turn, there and once Summoned (Cost Down) |
 | `set_level_this_turn(cards, n)` | The Level of those cards in the hand or face-up on the field is `n` (1 to 12) until the end of the turn, and so are the Tributes needed; a Cost Down before it is dropped (Level Conversion Lab) |

@@ -2528,6 +2528,15 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   Once per turn per copy, spent only when it applies. Its GY effect answers
   the activation of an effect that tosses 2 or more coins, either player's;
   every coin of that effect is Heads. (ygopro's c49511705, for review)
+- `tiki-peace` - Its Quick Effect is the Trap Monster's (Tiki Peace
+  Special Summoned as an Effect Monster), once per turn by name. The
+  Continuous Trap it Special Summons from the GY or banishment is a Normal
+  Monster (Rock/EARTH/4/1000/1000) and not a Trap Card while in the Monster
+  Zone: Trap filters and Continuous Trap filters miss it, and none of its own
+  effects apply or can be used, Royal Decree's included. Its name is "Tiki
+  Peace" while it is there, face-down too, and nothing negates that. Any
+  Trap Card that is a Normal Monster (Embodiment of Apophis) likewise has
+  no effects of its own while it is one. (ygopro's c14554127, for review)
 - `gemini-monsters` - A Gemini monster (Gigaplant) is a Normal Monster
   while face-up on the field or in the GY: `normal` holds and `effect`
   doesn't, and its effects don't apply. In the hand and Deck, and face-down,

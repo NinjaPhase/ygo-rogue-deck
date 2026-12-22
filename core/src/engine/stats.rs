@@ -24,6 +24,12 @@ impl Duel {
     }
 
     /// The monster a Trap Card in a Monster Zone is (Embodiment of Apophis).
+    /// A Trap Card Special Summoned as a monster that is not a Trap Card
+    /// (Tiki Peace's).
+    pub(super) fn not_trap_at(&self, r: CardRef) -> bool {
+        self.trap_monster_at(r).is_some_and(|t| t.not_trap)
+    }
+
     pub fn trap_monster_at(&self, r: CardRef) -> Option<crate::state::TrapMonster> {
         self.field_card(r).filter(|_| r.loc == Location::Monster).and_then(|f| f.trap_monster)
     }
@@ -712,7 +718,7 @@ impl Duel {
                 .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
                 .chain(self.players[p].field_zone.iter().map(|_| CardRef::field_zone(p)));
             for r in refs {
-                let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up() && !self.unresolved_card(f)).and_then(|f| self.card(f.card)) else { continue };
+                let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up() && !self.unresolved_card(f) && f.trap_monster.is_none_or(|t| t.effect)).and_then(|f| self.card(f.card)) else { continue };
                 for c in card.continuous() {
                     if let Continuous::Rule { kind: k, pred } = *c
                         && k == kind
@@ -786,7 +792,7 @@ impl Duel {
             for r in refs {
                 let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up() && !self.unresolved_card(f)) else { continue };
                 let Some(card) = self.card(f.card) else { continue };
-                if self.negated_by(r, &negators, 2) || self.battle_negated_at(r) || r.loc == Location::Monster && self.gemini_normal(r) {
+                if self.negated_by(r, &negators, 2) || self.battle_negated_at(r) || r.loc == Location::Monster && self.gemini_normal(r) || self.trap_monster_at(r).is_some_and(|t| !t.effect) {
                     continue;
                 }
                 for e in &card.effects {
@@ -810,6 +816,10 @@ impl Duel {
     /// The name a face-up card on the field has by its own effect
     /// (`name_becomes(umi)`: Forgotten Temple of the Deep), unless negated.
     pub(super) fn name_on_field(&self, r: CardRef) -> Option<CardId> {
+        // Tiki Peace's: named so face-down too, whatever negates it.
+        if let Some(t) = self.trap_monster_at(r).filter(|t| t.name != 0) {
+            return Some(t.name);
+        }
         let f = self.field_card(r).filter(|f| matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone) && f.position.is_face_up())?;
         if self.negated_at(r) {
             return None;

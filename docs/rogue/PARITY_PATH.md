@@ -17,9 +17,9 @@ YGOScript (not built yet) before it works; *run* ones work already.
 
 ## Now
 
-- Unscripted cards: 11.
-- Loadouts whose cards are all scripted: 44 of 66 (Anubis: Patient Sphinx, Anubis: Pyramid of Light, Arkana: Arcane Reservoir, Arkana: Crimson Magic, Bonz: Restless Crypt, Bonz: Rising Undead, Dartz: Banished Legion, Dartz: Shadow Realm, Joey Wheeler: Armed Duelist, Joey Wheeler: Brooklyn Bladers, Lumis and Umbra: Masked Ritual, Lumis and Umbra: Masquerade Shadows, Mai Valentine: Amazoness Commander, Mai Valentine: Harpie Storm, Mako Tsunami: Legends of the Sea, Mako Tsunami: Penguin Patrol, Maximillion Pegasus: Restricting Eye, Maximillion Pegasus: Toon Creator, Mokuba Kaiba: Dragon Hatchlings, Mokuba Kaiba: Thunder Thief, Noah Kaiba: Ark Genesis, Noah Kaiba: Spirit Ascension, PaniK: Archfiend Dominion, PaniK: Dark Illusions, Paradox Brothers: Guardians Labyrinth, Paradox Brothers: Magnet Warriors, Rafael: Master of Arms, Rafael: Sacred Guardian, Rebecca Hawkins: Dragon Heiress, Rebecca Hawkins: Golden Grave, Rex Raptor: Cold-Blooded Survivors, Rex Raptor: Jurassic Stampede, Serenity Wheeler: Saintly Fusion, Serenity Wheeler: Zera's Sanctuary, Shadi: Millennium Defender, Shadi: Sands of Judgment, Solomon Muto: Old-School Army, Solomon Muto: The Forbidden One, Tea Gardner: Healing Flames, Tea Gardner: Kindred Spirits, Tristan Taylor: Gagagoogoo, Tristan Taylor: Hidden Blade, Yugi Muto: Blinding Blades, Yugi Muto: Silent Resolve).
-- Ready opponent decks by tier: T0 7, T1 53, T2 66, T3 61, T4 33.
+- Unscripted cards: 6.
+- Loadouts whose cards are all scripted: 52 of 66 (Anubis: Patient Sphinx, Anubis: Pyramid of Light, Arkana: Arcane Reservoir, Arkana: Crimson Magic, Bandit Keith: Fiendish Engine, Bandit Keith: Lucky Metal, Bonz: Restless Crypt, Bonz: Rising Undead, Dartz: Banished Legion, Dartz: Shadow Realm, Duke Devlin: Dark Scorpion Gang, Duke Devlin: Dungeon Dice, Espa Roba: Power Grid, Espa Roba: Psychic Units, Joey Wheeler: Armed Duelist, Joey Wheeler: Brooklyn Bladers, Lumis and Umbra: Masked Ritual, Lumis and Umbra: Masquerade Shadows, Mai Valentine: Amazoness Commander, Mai Valentine: Harpie Storm, Mako Tsunami: Legends of the Sea, Mako Tsunami: Penguin Patrol, Maximillion Pegasus: Restricting Eye, Maximillion Pegasus: Toon Creator, Mokuba Kaiba: Dragon Hatchlings, Mokuba Kaiba: Thunder Thief, Noah Kaiba: Ark Genesis, Noah Kaiba: Spirit Ascension, PaniK: Archfiend Dominion, PaniK: Dark Illusions, Paradox Brothers: Guardians Labyrinth, Paradox Brothers: Magnet Warriors, Rafael: Master of Arms, Rafael: Sacred Guardian, Rebecca Hawkins: Dragon Heiress, Rebecca Hawkins: Golden Grave, Rex Raptor: Cold-Blooded Survivors, Rex Raptor: Jurassic Stampede, Serenity Wheeler: Saintly Fusion, Serenity Wheeler: Zera's Sanctuary, Shadi: Millennium Defender, Shadi: Sands of Judgment, Solomon Muto: Old-School Army, Solomon Muto: The Forbidden One, Tea Gardner: Healing Flames, Tea Gardner: Kindred Spirits, Tristan Taylor: Gagagoogoo, Tristan Taylor: Hidden Blade, Weevil Underwood: Overgrown Garden, Weevil Underwood: Swarming Hive, Yugi Muto: Blinding Blades, Yugi Muto: Silent Resolve).
+- Ready opponent decks by tier: T0 7, T1 54, T2 68, T3 64, T4 34.
 
 ## Milestones
 
@@ -36,26 +36,11 @@ Loadouts ready (cards):
 - **Seto Kaiba: Union Commander**, relic Union Hangar (duel: port to YGOScript)
   - Sigils for this run: Union Dock (run: works), Unionize (duel: port to YGOScript), Ancient Gear (duel: port to YGOScript), Light Orb (duel: port to YGOScript), Fusion Chamber (run: works)
 
-Opponent decks this opens: 1; ready by tier: T0 7, T1 53, T2 67, T3 61, T4 33.
+Opponent decks this opens: 1; ready by tier: T0 7, T1 54, T2 69, T3 64, T4 34.
 
-### 2. Weevil Underwood: Overgrown Garden
+### 2. Yami Bakura: Darkness Necromancer
 
 1 cards (2 in all). Sets, earliest first:
-
-- 2008-02-13 PTDN (TCG): 1
-
-Loadouts ready (cards):
-
-- **Weevil Underwood: Swarming Hive**, relic Wildwood Charm (duel: port to YGOScript)
-  - Sigils for this run: Chitin Carapace (duel: port to YGOScript), Earth Orb (duel: port to YGOScript), Evolution Tablet (run: works), Tribute Power (duel: port to YGOScript), Token Resonance (duel: port to YGOScript), Bedrock (duel: port to YGOScript), Moth Brood (duel: port to YGOScript), Parasite Infestation (duel: port to YGOScript), Earth Transplant (duel: port to YGOScript), Token Regiment (duel: port to YGOScript), Token Martyrs (duel: port to YGOScript)
-- **Weevil Underwood: Overgrown Garden**, relic Pollinator (duel: port to YGOScript)
-  - Sigils for this run: Photosynthesis (duel: port to YGOScript), Spring Growth (duel: port to YGOScript), Wildwood Charm (duel: port to YGOScript), Earth Orb (duel: port to YGOScript), Chitin Carapace (duel: port to YGOScript), Moth Brood (duel: port to YGOScript), Parasite Infestation (duel: port to YGOScript), Earth Transplant (duel: port to YGOScript)
-
-Opponent decks this opens: 3; ready by tier: T0 7, T1 53, T2 67, T3 63, T4 34.
-
-### 3. Yami Bakura: Darkness Necromancer
-
-1 cards (3 in all). Sets, earliest first:
 
 - 2008-09-02 TDGS (TCG): 1
 
@@ -66,11 +51,11 @@ Loadouts ready (cards):
 - **Yami Bakura: Final Message**, relic Destiny Hourglass (run: works)
   - Sigils for this run: Fiend Horn (duel: port to YGOScript), Dark Orb (duel: port to YGOScript), Zombie Crystal (duel: port to YGOScript), Restless Dead (duel: port to YGOScript), Millennium Shield (duel: port to YGOScript), Infernal Recruiter (duel: port to YGOScript), Grave Lantern (duel: port to YGOScript), Final Hour (duel: port to YGOScript)
 
-Opponent decks this opens: 1; ready by tier: T0 7, T1 54, T2 67, T3 63, T4 34.
+Opponent decks this opens: 1; ready by tier: T0 7, T1 55, T2 69, T3 64, T4 34.
 
-### 4. Yami Marik: Eternal Flames
+### 3. Yami Marik: Eternal Flames
 
-1 cards (4 in all). Sets, earliest first:
+1 cards (3 in all). Sets, earliest first:
 
 - 2011-01-01 JUMP11 (TCG): 1
 
@@ -81,11 +66,11 @@ Loadouts ready (cards):
 - **Yami Marik: Inferno**, relic Lightning Fire (duel: port to YGOScript)
   - Sigils for this run: Ember Orb (duel: port to YGOScript), Burn Proficiency (duel: port to YGOScript), Damage Echo (duel: port to YGOScript), Eternal Flame (duel: port to YGOScript), Fiend Horn (duel: port to YGOScript), Funeral Pyre (duel: port to YGOScript), Fire Transplant (duel: port to YGOScript)
 
-Opponent decks this opens: 0; ready by tier: T0 7, T1 54, T2 67, T3 63, T4 34.
+Opponent decks this opens: 0; ready by tier: T0 7, T1 55, T2 69, T3 64, T4 34.
 
-### 5. Marik Ishtar: Divine Phoenix
+### 4. Marik Ishtar: Divine Phoenix
 
-1 cards (5 in all). Sets, earliest first:
+1 cards (4 in all). Sets, earliest first:
 
 - 2012-08-27 JUMP12 (TCG): 1
 
@@ -100,47 +85,11 @@ Loadouts ready (cards):
 - **Marik Ishtar: Egyptian Gods**, relic Divine Might (duel: port to YGOScript)
   - Sigils for this run: Tribute Power (duel: port to YGOScript), Tribute Free (duel: port to YGOScript), Token Resonance (duel: port to YGOScript), Boss Monster (duel: port to YGOScript), Illusionary Tribute (duel: port to YGOScript), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Titan's Charge (duel: port to YGOScript), Waning Star (duel: port to YGOScript), Token Regiment (duel: port to YGOScript), Token Martyrs (duel: port to YGOScript), Desert Sunlight (duel: port to YGOScript), Seal of the Sun (duel: port to YGOScript)
 
-Opponent decks this opens: 2; ready by tier: T0 7, T1 55, T2 67, T3 63, T4 35.
+Opponent decks this opens: 2; ready by tier: T0 7, T1 56, T2 69, T3 64, T4 35.
 
-### 6. Bandit Keith: Fiendish Engine
+### 5. Ishizu Ishtar: Future's Will
 
-2 cards (7 in all). Sets, earliest first:
-
-- 2015-05-14 CROS (TCG): 1
-- 2018-02-22 LED2 (TCG): 1
-
-Loadouts ready (cards):
-
-- **Bandit Keith: Lucky Metal**, relic Ancient Gear (duel: port to YGOScript)
-  - Sigils for this run: Metal Coating (duel: port to YGOScript), Gadget Call (duel: port to YGOScript), Gadget Stronghold (duel: port to YGOScript), Machine Duplication (duel: port to YGOScript), Let's Go Gambling (duel: port to YGOScript)
-- **Bandit Keith: Fiendish Engine**, relic Machine Duplication (duel: port to YGOScript)
-  - Sigils for this run: Ancient Gear (duel: port to YGOScript), Gadget Call (duel: port to YGOScript), Token Regiment (duel: port to YGOScript), Armory Crest (duel: port to YGOScript), Dark Orb (duel: port to YGOScript)
-- **Espa Roba: Psychic Units**, relic Mind Reader (duel: port to YGOScript)
-  - Sigils for this run: Ancient Gear (duel: port to YGOScript), Dark Orb (duel: port to YGOScript), Union Dock (run: works), Unionize (duel: port to YGOScript), Tribute Power (duel: port to YGOScript), Union Hangar (duel: port to YGOScript)
-- **Espa Roba: Power Grid**, relic Overcharge (duel: port to YGOScript)
-  - Sigils for this run: Lightning Fire (duel: port to YGOScript), Light Orb (duel: port to YGOScript), Arcane Resonance (duel: port to YGOScript), Normal Power (duel: port to YGOScript), Tiny Courage (duel: port to YGOScript)
-
-Opponent decks this opens: 1; ready by tier: T0 7, T1 55, T2 68, T3 63, T4 35.
-
-### 7. Duke Devlin: Dark Scorpion Gang
-
-2 cards (9 in all). Sets, earliest first:
-
-- 2008-05-13 LODT (TCG): 1
-- 2014-11-06 NECH (TCG): 1
-
-Loadouts ready (cards):
-
-- **Duke Devlin: Dungeon Dice**, relic Let's Go Gambling (duel: port to YGOScript)
-  - Sigils for this run: Weighted Dice (duel: port to YGOScript), Weighted Coins (duel: port to YGOScript), Dice Jar (run: works), Fiend Horn (duel: port to YGOScript), Light Orb (duel: port to YGOScript), Infernal Recruiter (duel: port to YGOScript)
-- **Duke Devlin: Dark Scorpion Gang**, relic Dark Scorpion Squad (duel: port to YGOScript)
-  - Sigils for this run: Scorpion Emblem (run: works), Warrior Blade (duel: port to YGOScript), Dark Orb (duel: port to YGOScript), Weighted Dice (duel: port to YGOScript), Let's Go Gambling (duel: port to YGOScript), Vanguard Call (duel: port to YGOScript)
-
-Opponent decks this opens: 3; ready by tier: T0 7, T1 56, T2 69, T3 64, T4 35.
-
-### 8. Ishizu Ishtar: Future's Will
-
-2 cards (11 in all). Sets, earliest first:
+2 cards (6 in all). Sets, earliest first:
 
 - 2011-02-08 STOR (TCG): 1
 - 2025-05-01 ALIN (TCG): 1

@@ -690,3 +690,71 @@ fn proton_blast_graveyard_effect_needs_two_coins() {
         d.apply(Action::Pass).unwrap();
     }
 }
+
+const TIKI_PEACE: CardId = 14554127;
+const ROYAL_DECREE: CardId = 51452091;
+const SPELL_PURIFICATION: CardId = 1669772; // a Normal Trap
+
+/// Tiki Peace Special Summoned by its own effect in player 0's zone 0.
+fn tiki_peace(d: &mut Duel) {
+    let mut f = FieldCard::new(TIKI_PEACE, Position::FaceUpAttack, 0);
+    f.trap_monster = Some(duel_core::state::TrapMonster { race: 0, attribute: 0, level: 4, atk: 1800, def: 1800, effect: true, not_trap: false, name: 0 });
+    d.players[0].monsters[0] = Some(f);
+}
+
+fn picks(d: &Duel) -> Vec<CardRef> {
+    d.legal_actions()
+        .into_iter()
+        .filter_map(|a| match a {
+            Action::Pick { card } => Some(card),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn tiki_peace_summons_a_continuous_trap_named_tiki_peace() {
+    let mut d = coin_duel(0);
+    tiki_peace(&mut d);
+    d.players[0].graveyard = vec![SPELL_PURIFICATION, TIKI_PEACE, ROYAL_DECREE].into();
+    d.apply(Action::Activate { source: m(0, 0), targets: vec![] }).unwrap();
+    while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    let options = picks(&d);
+    assert_eq!(options, vec![CardRef::new(0, Location::Grave, 2)], "Royal Decree alone");
+    settle(&mut d);
+    assert_eq!(lp(&d)[0], 7200);
+    let z = (1..5).find(|&z| monster(&d, 0, z) == Some(ROYAL_DECREE)).expect("summoned");
+    let f = d.players[0].monsters[z].as_ref().unwrap();
+    let t = f.trap_monster.expect("a Trap Card as a monster");
+    assert!(t.not_trap && !t.effect);
+    assert_eq!(t.name, TIKI_PEACE);
+    assert_eq!((d.atk(m(0, z)), t.level), (1000, 4));
+    // Once per turn.
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == m(0, 0))));
+}
+
+#[test]
+fn tiki_peace_needs_a_continuous_trap() {
+    let mut d = coin_duel(0);
+    tiki_peace(&mut d);
+    d.players[0].graveyard = vec![SPELL_PURIFICATION, TIKI_PEACE].into();
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == m(0, 0))));
+}
+
+#[test]
+fn a_continuous_trap_summoned_by_tiki_peace_has_no_effects() {
+    let mut d = coin_duel(0);
+    tiki_peace(&mut d);
+    d.players[0].banished = vec![ROYAL_DECREE].into();
+    d.apply(Action::Activate { source: m(0, 0), targets: vec![] }).unwrap();
+    settle(&mut d);
+    assert!(d.players[0].banished.is_empty(), "from banishment");
+    // Royal Decree as a Normal Monster doesn't negate Traps: Tiki Peace's
+    // effect is a Trap Card's, and works next turn.
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    d.players[0].graveyard = vec![ROYAL_DECREE].into();
+    assert!(d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == m(0, 0))));
+}

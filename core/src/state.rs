@@ -391,6 +391,13 @@ pub struct TrapMonster {
     /// An Effect Monster, not a Normal one (Metal Reflect Slime).
     #[serde(default)]
     pub effect: bool,
+    /// Not a Trap Card while it is a monster (Tiki Peace's).
+    #[serde(default)]
+    pub not_trap: bool,
+    /// Its name while it is a monster, face-down too (Tiki Peace's); 0:
+    /// its own.
+    #[serde(default)]
+    pub name: u32,
 }
 
 /// What a card attached to a monster (`equipped_to`) is to it.
