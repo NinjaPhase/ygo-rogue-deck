@@ -177,6 +177,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
                             Happening::Set { at, .. } => format!("Set {}", describe_ref(duel, at)),
                             Happening::Equipped { at, .. } => format!("equipped {}", describe_ref(duel, at)),
                             Happening::Drew { player, .. } => format!("p{player} drew"),
+                            Happening::NormalDraw { at, .. } => format!("p{} drew for the normal draw", at.player),
                             Happening::Returned { player, .. } => format!("p{player}'s monster went back to the hand"),
                             Happening::HandDiscard { player } => format!("p{player} discarded"),
                             Happening::BattleDestroyed { card, .. } => format!("{} destroyed by battle", name(duel, card)),

@@ -1021,6 +1021,112 @@ Alphabetical.
 - `coins` - `call_coin()` asks Heads or Tails as it resolves and is true if
   right; `toss_coins(n)` is the number of Heads. (for review, was D98,
   D116)
+- `spirits` - A Spirit monster can't be Special Summoned by anything. Its
+  return to the hand is a mandatory trigger in the End Phase of the turn it
+  was Normal Summoned or flipped face-up (a Flip Summon, or flipped by an
+  attack or effect), while it is still face-up there; a Spirit put on the
+  field any other way stays. Spiritual Energy Settle Machine keeps them
+  while it is face-up; when it leaves the field, every face-up Spirit
+  returns at once, with no chain (Mythological Age; card text, for review)
+- `maintenance-costs` - A card's upkeep ("discard 1 card during each of
+  your End Phases", "pay 500 LP during each of your Standby Phases") is not
+  a chain link: it applies at the start of the phase, the player choosing
+  to pay or to let the card be destroyed, and nothing can respond to it
+  (Spiritual Energy Settle Machine, Spirit's Invitation). Older
+  maintenance cards scripted as triggers (Messenger of Peace) are not
+  changed here; whether they should follow is a question for the user.
+  (OCG rulings, for review)
+- `patrician-of-darkness` - While Patrician of Darkness is face-up, its
+  controller picks the target of each attack the opponent declares with a
+  choice of targets: the attacker's player only says which monster
+  attacks, and the Patrician's controller picks a monster or (Pass) a
+  direct attack when one is possible. With one possible target there is
+  nothing to pick. Replays are picked the same way. (OCG rulings, for
+  review)
+- `asura-priest` - Asura Priest can attack each monster the opponent
+  controls once per Battle Phase. It can attack directly only if it hasn't
+  attacked a monster this Battle Phase (and only once, as any monster);
+  after it attacked directly it can't attack again. (ygopro c2134346, for
+  review)
+- `susa-soldier` - Halved battle damage rounds up (2000 - 1201 = 799
+  becomes 400). (game convention, for review)
+- `injection-fairy-lily` - "once per battle": in each battle Lily attacks
+  or is attacked in, at most once, in either player's damage calculation
+  window; the 3000 ATK lasts that damage calculation only. (card text, for
+  review)
+- `twin-headed-behemoth` - Its End Phase trigger checks that it was
+  destroyed on the field and sent to the GY this turn (any End Phase, any
+  player's turn). Once per Duel for every copy its player owns. It is
+  summoned with original ATK/DEF 1000 while it stays on the field.
+  (card text and OCG rulings, for review)
+- `draw-phase-laters` - Maharaghi and Hino-Kagu-Tsuchi's effects resolve
+  at the start of the named player's next Draw Phase, before the normal
+  draw, with no chain. If that Draw Phase is skipped (Yata-Garasu), they
+  are dropped. Maharaghi's controller looks at the top card and chooses
+  top or bottom. (card text, for review)
+- `secret-of-the-bandit` - The Secret of the Bandit selects (targets) a
+  face-up monster on either side; for the rest of the turn, each time that
+  monster inflicts battle damage to the user's opponent, the opponent
+  discards 1 random card, as a trigger of the Bandit's player, wherever the
+  Bandit card is. A second copy on the same monster adds a second discard.
+  "Only during Main Phase 1" is the activation condition. (card text, for
+  review)
+- `after-the-struggle` - After the Struggle's "End Step" is the end of
+  the Battle Phase. Every monster involved in damage calculation that turn
+  after it resolved and still on the field then is destroyed by its
+  user's effect (attacker and attacked; a direct attack involves only the
+  attacker). (card text, for review)
+- `magic-reflector` - The counter stops one destruction by any card's
+  effect except the card's own (a Spell destroying itself still goes); it
+  doesn't stop battle or a card being sent to the GY. (card text, for
+  review)
+- `heart-of-clear-water` - The monster isn't destroyed by battle, nor by
+  an effect that targets it (an effect that destroys without targeting
+  still does); Heart is destroyed as soon as the monster's ATK is 1300 or
+  more. Fusion Sword Murasame Blade: not destroyed by any card effect
+  while on the field (it is only on the field equipped). (card text, for
+  review)
+- `a-legendary-ocean` - The Level drop applies to WATER monsters in both
+  hands and face-up on the field, never below 1: a Level 5 WATER monster
+  is Normal Summoned without a Tribute. "Always treated as Umi" is its
+  name only (rule `always-treated-as`). (card text, for review)
+- `gradius-option` - Gradius' Option is summoned by its own procedure,
+  selecting (not Tributing) 1 face-up "Gradius" its player controls; it is
+  tied to that Gradius (`link`), copies its current ATK and DEF, and is
+  destroyed as soon as that Gradius is gone. (card text, for review)
+- `serpentine-princess` - Its trigger needs it to go face-up from the
+  field to the Deck; it activates from the Deck once the card that
+  returned it has resolved. The pick from the Deck is shown even with one
+  choice. (card text, for review)
+- `woodland-sprite` - An Ignition Effect usable as often as there are
+  Equip Cards on it; sending the Equip Card is its cost. (OCG rulings, for
+  review)
+- `bubble-crash` - Each player with more than 5 cards in hand and on the
+  field (Bubble Crash itself left out) picks the excess, and all are sent
+  to the GY together; a player with 5 or fewer sends nothing. (card text,
+  for review)
+- `royal-oppression` - Either player can use Royal Oppression's effect,
+  paying the 800 LP themself, whoever controls the card: against a
+  monster being Special Summoned (the summon negated and the monster
+  destroyed) or an effect activation that Special Summons (negated and
+  its card destroyed). It is a face-up Continuous Trap's effect, not an
+  activation. (OCG rulings, for review)
+- `bad-reaction-to-simochi` - Only effects that would make the
+  opponent gain LP become damage; a gain by other means (Fire Princess's
+  burn is not a gain) is unchanged. (card text, for review)
+- `second-coin-toss` - When any coin toss is performed (either player's,
+  "call it" or not), the controller of a face-up Second Coin Toss is asked
+  whether to toss all its coins again; once per turn for each player. With
+  both players holding one, the turn player is asked first. (card text,
+  for review)
+- `drop-off` - Drop Off answers only the opponent's normal draw in their
+  Draw Phase, and discards the card drawn if it is still in the hand.
+  (card text, for review)
+- `super-robo` - Super Robolady/Roboyarou's effect returns it to the
+  Extra Deck as the cost and Special Summons the other from the Extra
+  Deck: not a Fusion Summon, so the summoned monster is not properly
+  summoned. Not usable the turn it was Special Summoned. (card text, for
+  review)
 
 ## 12. Language design
 

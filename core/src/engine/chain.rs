@@ -19,7 +19,8 @@ impl Duel {
         let Some(id) = self.card_at(source) else { return };
         // Fusion Gate: the turn player's effect, whoever controls it.
         let either = is_field(source.loc) && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.either_player));
-        let me = if either { self.turn_player } else { source.player };
+        let both = is_field(source.loc) && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.both_players));
+        let me = if both { self.acting_player() } else if either { self.turn_player } else { source.player };
         let Some((_, first)) = self.usable_effect(source, id) else { return };
         // Graverobber's card: using it costs 2000 damage.
         if first.trigger != Trigger::Procedure
@@ -35,12 +36,21 @@ impl Duel {
         let once = eff.once_while_face_up;
         let once_per_turn = eff.once_per_turn_by_name;
         let per_copy = eff.once_per_turn;
+        let per_duel = eff.once_per_duel_by_name;
+        let per_battle = eff.once_per_battle;
         // The card it answers: the summoned monster, the card activated.
         let answered = self.fits(eff, me, source, self.window.map(|w| w.cause)).flatten();
         let cost_picks = self.script_cost_picks(eff, id).min(targets.len());
         if once_per_turn {
             let key = self.name_key(id);
             self.used_this_turn.push((me, key, effect as u16));
+        }
+        if per_duel {
+            let key = self.name_key(id);
+            self.used_this_duel.push((me, key, effect as u16));
+        }
+        if per_battle && let Some(uid) = self.tracked(source).map(|t| t.uid) {
+            self.used_this_battle.push((uid, effect as u16, self.battles));
         }
         // A summon procedure (Larvae Moth): no chain.
         if trigger == Trigger::Procedure {
@@ -406,6 +416,13 @@ impl Duel {
         if eff.as_ref().is_some_and(|e| e.once_per_turn_by_name) {
             let key = self.name_key(c.card);
             self.used_this_turn.push((c.player, key, c.effect as u16));
+        }
+        if eff.as_ref().is_some_and(|e| e.once_per_duel_by_name) {
+            let key = self.name_key(c.card);
+            self.used_this_duel.push((c.player, key, c.effect as u16));
+        }
+        if eff.as_ref().is_some_and(|e| e.once_per_battle) && let Some(uid) = self.tracked(c.source).map(|t| t.uid) {
+            self.used_this_battle.push((uid, c.effect as u16, self.battles));
         }
         let turn = self.turn;
         if eff.as_ref().is_some_and(|e| e.once_per_turn)

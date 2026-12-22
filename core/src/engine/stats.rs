@@ -38,6 +38,15 @@ impl Duel {
     /// ATK (`k` 0) or DEF (1): the printed value, plus its equips' and the
     /// field's boosts while it is face-up on the field.
     fn stat(&self, r: CardRef, k: usize) -> i32 {
+        // Gradius' Option: the ATK/DEF its "Gradius" has now.
+        if r.loc == Location::Monster
+            && self.field_card(r).is_some_and(|m| m.position.is_face_up())
+            && let Some(g) = self.equipped_monster(r).filter(|&g| g != r && self.field_card(g).is_some_and(|m| m.position.is_face_up()))
+            && self.rule_on(crate::script::op::rule::COPY_LINKED_STATS, r)
+            && !self.rule_on(crate::script::op::rule::COPY_LINKED_STATS, g)
+        {
+            return self.stat(g, k);
+        }
         // Cipher Soldier: during this damage calculation only, on top of
         // whatever sets the ATK (Fairy Box).
         let calc: i32 = match self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
@@ -57,6 +66,8 @@ impl Duel {
         let swapped = self.field_card(r).is_some_and(|m| m.swapped_turn == Some(self.turn));
         let k_orig = if swapped { 1 - k } else { k };
         let base = if k_orig == 0 { self.base_atk(r) } else { self.base_def(r) };
+        // Become its original ATK/DEF (Twin-Headed Behemoth).
+        let base = self.field_card(r).and_then(|m| m.base_stats).map_or(base, |b| b[k_orig]);
         // Set for this damage calculation, whatever else applies.
         if let Some(n) = self.field_card(r).and_then(|m| m.calc_atk).filter(|_| k == 0) {
             return n.max(0);
@@ -278,7 +289,24 @@ impl Duel {
         if let Some(t) = self.trap_monster_at(r) {
             return t.level;
         }
-        self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.level)
+        let level = self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.level);
+        // A Legendary Ocean: in the hand, or face-up on the field.
+        let applies = r.loc == Location::Hand || r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up());
+        if level == 0 || !applies {
+            return level;
+        }
+        let lower = self.live_rules(crate::script::op::rule::LOWER_LEVEL).into_iter().filter(|&(at, pred)| self.script_pred_on(at, pred, r)).count();
+        level.saturating_sub(lower as u8).max(1)
+    }
+
+    /// The Tributes the monster in the hand at `r` needs to be Normal
+    /// Summoned or Set, by its Level now (A Legendary Ocean).
+    pub(super) fn tributes_for(&self, r: CardRef) -> usize {
+        match self.level_of(r) {
+            0..=4 => 0,
+            5 | 6 => 1,
+            _ => 2,
+        }
     }
 
     /// The Types of the card at `r` (one, for a monster): a face-up monster
@@ -640,6 +668,20 @@ impl Duel {
                 _ => None,
             })
             .sum()
+    }
+
+    /// A live `<rule>(<filter>)` of `kind` holds for the card at `r`.
+    pub(super) fn rule_on(&self, kind: u16, r: CardRef) -> bool {
+        self.live_rules(kind).into_iter().any(|(at, pred)| self.script_pred_on(at, pred, r))
+    }
+
+    /// Who picks the attack target of the monster at `r`, if not its
+    /// controller: the opponent with Patrician of Darkness.
+    pub(super) fn attack_target_chooser(&self, r: CardRef) -> Option<PlayerId> {
+        self.live_rules(crate::script::op::rule::CHOOSE_ATTACK_TARGETS)
+            .into_iter()
+            .find(|&(at, pred)| at.player != r.player && self.script_pred_on(at, pred, r))
+            .map(|(at, _)| at.player)
     }
 
     /// How many attacks the monster at `r` may declare each Battle Phase

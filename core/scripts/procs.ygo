@@ -60,3 +60,12 @@ template toon effect {
         attack_cost(this, 500)
     ];
 }
+
+// Spirit monsters: "During the End Phase of the turn this card is Normal
+// Summoned or flipped face-up: Return it to the hand." A trigger, once each
+// End Phase, unless a card keeps Spirits on the field (Spiritual Energy
+// Settle Machine). The card also has `summon_condition: no_special_summon;`.
+template spirit_return effect {
+    condition: [ during(($user | $opp).end_phase), count(face_up & summoned_or_flipped_this_turn & !kept_on_field, this) > 0 ];
+    resolve: [ return_to_hand(all(face_up & !kept_on_field, this)) ];
+}

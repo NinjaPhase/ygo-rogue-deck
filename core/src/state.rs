@@ -106,6 +106,18 @@ pub struct FieldCard {
     /// The turn it was Normal or Flip Summoned (Infinite Dismissal).
     #[serde(default)]
     pub summoned_normally: Option<u32>,
+    /// The turn it was last flipped face-up, by any means (a Spirit
+    /// returns to the hand).
+    #[serde(default)]
+    pub flipped_turn: Option<u32>,
+    /// ATK/DEF that became its original ones while it is face-up
+    /// (Twin-Headed Behemoth's 1000).
+    #[serde(default)]
+    pub base_stats: Option<[i32; 2]>,
+    /// Counters each removed instead of it being destroyed by another
+    /// card's effect (Magic Reflector).
+    #[serde(default)]
+    pub shields: u8,
     /// Its effects are negated for the rest of this turn (Mystic Probe).
     #[serde(default)]
     pub negated_turn: Option<u32>,
@@ -242,6 +254,10 @@ pub struct FieldCard {
     /// The attacks it declared this turn (Hayabusa Knight has two).
     #[serde(default)]
     pub attacks_this_turn: u8,
+    /// What it attacked this turn, in order: each monster's uid, `None`
+    /// for a direct attack (Asura Priest attacks each monster once).
+    #[serde(default)]
+    pub attacked_targets: Vec<Option<u32>>,
 }
 
 /// A Trap Card Special Summoned as a monster (Embodiment of Apophis): the
@@ -310,6 +326,9 @@ impl FieldCard {
             proper: false,
             summoned_turn: None,
             summoned_normally: None,
+            flipped_turn: None,
+            base_stats: None,
+            shields: 0,
             negated_turn: None,
             kept_until: None,
             battle_kills: Vec::new(),
@@ -348,6 +367,7 @@ impl FieldCard {
             halved_until: None,
             tie: Tie::default(),
             attacks_this_turn: 0,
+            attacked_targets: Vec::new(),
         }
     }
 
@@ -365,6 +385,8 @@ impl FieldCard {
         self.life += 1;
         self.counters = 0;
         self.boosts.clear();
+        self.base_stats = None;
+        self.shields = 0;
     }
 }
 

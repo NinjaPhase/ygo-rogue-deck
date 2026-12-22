@@ -14,12 +14,16 @@ impl Duel {
         self.happenings.clear();
         self.happenings_open = 0;
         self.grave_log.clear();
+        self.registered.clear();
+        self.struggles.clear();
+        self.struggle_marks.clear();
         for p in &mut self.players {
             p.normal_summoned_this_turn = false;
             p.summoned_this_turn = false;
             for m in p.monsters.iter_mut().flatten() {
                 m.attacked_this_turn = false;
                 m.attacks_this_turn = 0;
+                m.attacked_targets.clear();
                 m.position_changed_this_turn = false;
             }
         }
@@ -38,11 +42,28 @@ impl Duel {
             && let Some(next) = phase.next()
         {
             self.skips.remove(i);
+            // A skipped Draw Phase: what was due at its start isn't
+            // applied (Maharaghi).
+            if phase == Phase::Draw {
+                let turn = self.turn;
+                self.laters.retain(|l| !(l.draw && l.whose == tp && turn > l.turn));
+            }
             ev.push(Event::PhaseSkipped { player: tp, phase });
             return self.enter_phase(next, ev);
         }
         // The Battle Phase ends (Vampire Baby, Goblin Attack Force).
         if self.phase == Phase::Battle && phase != Phase::Battle {
+            // After the Struggle: the monsters that battled.
+            let turn = self.turn;
+            if let Some(&(_, by)) = self.struggles.iter().find(|&&(t, _)| t == turn) {
+                let doomed: Vec<CardRef> = std::mem::take(&mut self.struggle_marks).into_iter().filter_map(|t| self.find(t)).filter(|r| r.loc == Location::Monster).collect();
+                self.struggles.retain(|&(t, _)| t != turn);
+                let was = self.effect_player.replace(by);
+                for r in doomed {
+                    self.destroy(r, false, ev);
+                }
+                self.effect_player = was;
+            }
             self.phase_triggers(tp, Trigger::BattleEnd);
             // Fairy Box's ATK lasts till here, and Spirit Ryu's boost.
             self.battle_atk.clear();
@@ -80,8 +101,19 @@ impl Duel {
             // The first player skips their first draw.
             // Freed the Matchless General may replace it.
             Phase::Draw if self.turn > 1 => {
+                // Effects scheduled for its start, before the draw
+                // (Maharaghi), no chain.
+                let turn = self.turn;
+                let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| l.draw && l.whose == tp && turn > l.turn);
+                self.laters = rest;
+                let any = !due.is_empty();
+                self.spawned.extend(due.into_iter().map(Todo::RunLater));
                 if !self.normal_draw_triggers(tp) {
-                    self.draw(tp, ev);
+                    if any {
+                        self.spawned.push(Todo::NormalDraw { player: tp });
+                    } else {
+                        self.draw(tp, ev);
+                    }
                 }
             }
             Phase::Standby => {
@@ -93,7 +125,7 @@ impl Duel {
                 self.count_end_phase(tp, ev);
                 // Effects scheduled for this End Phase (Sinister Serpent).
                 let turn = self.turn;
-                let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| if l.same_turn { l.turn == turn } else { l.whose == tp && turn > l.turn });
+                let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| !l.draw && if l.same_turn { l.turn == turn } else { l.whose == tp && turn > l.turn });
                 let rest: Vec<Later> = rest.into_iter().filter(|l| !l.same_turn || l.turn > turn).collect();
                 self.laters = rest;
                 self.spawned.extend(due.into_iter().map(Todo::RunLater));
@@ -141,14 +173,21 @@ impl Duel {
             for r in refs {
                 let Some(m) = self.field_card(r).filter(|m| m.position.is_face_up()) else { continue };
                 let card = m.card;
-                let fires = self
-                    .card(card)
-                    .and_then(|c| c.effects.iter().find(|e| e.trigger == trigger))
-                    .and_then(|e| e.during)
-                    .is_some_and(|d| players_for(d.whose, p).contains(&tp));
-                if fires {
-                    self.spawn_trigger(r, card, trigger, None);
+                let eff = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == trigger).map(|i| (i, c.effects[i].during, c.effects[i].maintenance)));
+                let Some((effect, Some(d), upkeep)) = eff else { continue };
+                if !players_for(d.whose, p).contains(&tp) {
+                    continue;
                 }
+                // A card's upkeep (Spirit's Invitation's 500 LP): no
+                // chain.
+                if upkeep {
+                    if !self.negated_at(r) {
+                        let is = self.tracked(r);
+                        self.spawned.push(Todo::Unchained(Pending { player: p, source: r, card, trigger, trigger_card: None, is, trigger_id: None, effect }));
+                    }
+                    continue;
+                }
+                self.spawn_trigger(r, card, trigger, None);
             }
             // The GY's, for the cards that say so (Darklord Marie).
             for i in 0..self.players[p].graveyard.len() {
@@ -265,6 +304,11 @@ impl Duel {
                 let in_draw_phase = self.phase == Phase::Draw && self.chain.is_empty() && self.window.is_none();
                 if !self.happenings[self.happenings_open..].iter().any(|h| *h == Happening::Drew { player, in_draw_phase }) {
                     self.happenings.push(Happening::Drew { player, in_draw_phase });
+                }
+                // The normal draw (Drop Off): the card drawn.
+                if in_draw_phase && player == self.turn_player {
+                    let at = CardRef::hand(player, self.players[player].hand.len() - 1);
+                    self.happenings.push(Happening::NormalDraw { at, card });
                 }
                 self.drew(player);
             }

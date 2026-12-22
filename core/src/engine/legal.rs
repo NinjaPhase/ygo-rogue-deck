@@ -216,7 +216,11 @@ impl Duel {
                 out.push(Action::NextPhase);
                 for zone in 0..MONSTER_ZONES {
                     if self.may_attack(CardRef::monster(tp, zone)) {
-                        out.extend(self.attack_targets(zone).into_iter().map(|target| Action::Attack { attacker: zone, target }));
+                        let targets = self.attack_targets(zone);
+                        // Patrician of Darkness picks the target: one
+                        // attack to declare.
+                        let take = if self.attack_target_chooser(CardRef::monster(tp, zone)).is_some() { 1 } else { targets.len() };
+                        out.extend(targets.into_iter().take(take).map(|target| Action::Attack { attacker: zone, target }));
                     }
                 }
             }
@@ -240,7 +244,8 @@ impl Duel {
                 || self.players[p].monsters.iter().all(|m| m.is_none());
             // Swift Gaia the Fierce Knight: the only card in the hand, a
             // Normal Summon (not a Set) without Tributing too.
-            if card.tributes_required() > 0
+            let needed = self.tributes_for(CardRef::hand(p, hand_idx));
+            if needed > 0
                 && self.players[p].hand.len() == 1
                 && card.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::NoTributeAlone)
                 && self.players[p].free_monster_zone().is_some()
@@ -249,7 +254,7 @@ impl Duel {
             {
                 out.push(Action::NormalSummon { hand_idx, tributes: Vec::new() });
             }
-            for tributes in self.tribute_options(p, card.tributes_required()) {
+            for tributes in self.tribute_options(p, needed) {
                 // Dark Magic Curtain, Jam Breeding Machine: no Summons,
                 // but a Normal Set.
                 if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok {
@@ -299,6 +304,10 @@ impl Duel {
     /// for `p` to Tribute (rule `summon-conditions`).
     pub(super) fn summon_conditions_allow(&self, p: PlayerId, r: CardRef) -> bool {
         let Some(id) = self.card_at(r) else { return false };
+        // A Spirit: never.
+        if self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some() {
+            return false;
+        }
         if r.loc != Location::Grave {
             return true;
         }
@@ -419,7 +428,9 @@ impl Duel {
         }
         // Fusion Gate: the turn player's, whoever controls it.
         let either = is_field(source.loc) && card.effects.iter().any(|e| e.either_player);
-        let p = if either { self.turn_player } else { source.player };
+        // Royal Oppression: the player asking.
+        let both = is_field(source.loc) && card.effects.iter().any(|e| e.both_players);
+        let p = if both { self.asking_for.get().unwrap_or_else(|| self.acting_player()) } else if either { self.turn_player } else { source.player };
         let open = self.window.is_none() && self.chain.is_empty() && self.picking.is_none();
         let own_main = open && p == self.turn_player && matches!(self.phase, Phase::Main1 | Phase::Main2);
         let face_down = self.field_card(source).is_some_and(|f| !f.position.is_face_up());
@@ -547,7 +558,7 @@ impl Duel {
             },
             // The opponent's link just activated (Anti Raigeki).
             (WindowCause::Chain, Trigger::OpponentActivates) => match self.chain.last() {
-                Some(l) if l.player != p => Some(Some(l.source)),
+                Some(l) if players_for(eff.whose, p).contains(&l.player) => Some(Some(l.source)),
                 _ => None,
             },
             // What just happened (Numinous Healer, Michizure).
@@ -599,7 +610,8 @@ impl Duel {
                 {
                     Some(at)
                 }
-                (Happening::Drew { player, in_draw_phase }, event::DREW) if whose.contains(&player) && !(eff.from_field && in_draw_phase) => None,
+                (Happening::Drew { player, in_draw_phase }, event::DREW) if whose.contains(&player) && !(eff.from_field && in_draw_phase) && !eff.normal_draw_only => None,
+                (Happening::NormalDraw { at, card }, event::DREW) if eff.normal_draw_only && whose.contains(&at.player) && self.card_at(at) == Some(card) => Some(at),
                 (Happening::Returned { player, by: b }, event::RETURNED) if whose.contains(&player) && by.contains(&b) => None,
                 (Happening::HandDiscard { player }, event::HAND_DISCARD) if whose.contains(&player) => None,
                 (Happening::BattleDestroyed { at, card, controller }, event::DESTROYED_BY_BATTLE)
@@ -643,6 +655,9 @@ impl Duel {
             // A face-up Spell/Trap's own Quick Effect (`from: field;
             // speed: quick;`: Ultimate Offering), not its activation.
             (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::Quick) if e.field_effect => !face_down,
+            // A face-up Spell/Trap's effect answering a summon or an
+            // activation (Royal Oppression).
+            (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::WouldSummon | Trigger::OpponentActivates) if e.field_effect => !face_down,
             (CardKind::Spell, Location::SpellTrap, Trigger::Quick) => face_down && (set_before || p == self.turn_player),
             // A Quick-Play Spell answering what just happened (Sebek's
             // Blessing; `shells` refuses one without `speed: quick;`):
@@ -691,6 +706,17 @@ impl Duel {
         sources.extend((0..SPELL_TRAP_ZONES).filter(|&z| pl.spell_traps[z].is_some()).map(|z| CardRef::spell_trap(p, z)));
         sources.extend(pl.field_zone.iter().map(|_| CardRef::field_zone(p)));
         sources.extend((0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)));
+        // The opponent's face-up cards whose effect both players use, in
+        // any window (Royal Oppression).
+        {
+            let q = opponent(p);
+            let theirs = (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(q, z)).chain(self.players[q].field_zone.iter().map(|_| CardRef::field_zone(q)));
+            sources.extend(theirs.filter(|&r| {
+                self.field_card(r).is_some_and(|f| f.position.is_face_up())
+                    && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.both_players))
+            }));
+        }
+        let was_asking = self.asking_for.replace(Some(p));
         // The opponent's face-up cards whose effect either player uses
         // (Fusion Gate).
         if cause.is_none() {
@@ -739,6 +765,7 @@ impl Duel {
                 }
             }
         }
+        self.asking_for.set(was_asking);
         out
     }
 
@@ -829,6 +856,12 @@ impl Duel {
         // can't be activated this turn (Sangan's search).
         if let Some(id) = self.card_at(source) {
             if eff.once_per_turn_by_name && self.used_this_turn.contains(&(me, self.name_key(id), eff.script.effect)) {
+                return Vec::new();
+            }
+            if eff.once_per_duel_by_name && self.used_this_duel.contains(&(me, self.name_key(id), eff.script.effect)) {
+                return Vec::new();
+            }
+            if eff.once_per_battle && self.tracked(source).is_some_and(|t| self.used_this_battle.contains(&(t.uid, eff.script.effect, self.battles))) {
                 return Vec::new();
             }
             if self.name_locks.contains(&(me, self.name_key(id))) {

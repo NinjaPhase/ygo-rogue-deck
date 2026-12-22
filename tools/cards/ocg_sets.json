@@ -57,5 +57,7 @@
   {"code": "G5V2", "name": "Yu-Gi-Oh! Duel Monsters 5: Expert 1 Second Volume promotional card", "released": "2001-08-08", "kind": "promo"},
   {"code": "TDM2", "name": "Yu-Gi-Oh! True Duel Monsters 2: Succeeded Memories promotional cards", "released": "2001-09-06", "kind": "promo"},
   {"code": "TDM2GG", "name": "Yu-Gi-Oh! True Duel Monsters II: Succeeded Memories Game Guide promotional card", "released": "2001-09-06", "kind": "promo"},
-  {"code": "OSC", "name": "Struggle of Chaos", "released": "2001-09-20"}
+  {"code": "OSC", "name": "Struggle of Chaos", "released": "2001-09-20"},
+  {"code": "JY", "name": "Structure Deck: Joey", "released": "2001-10-25", "kind": "deck"},
+  {"code": "OMA", "name": "Mythological Age", "released": "2001-11-29"}
 ]
