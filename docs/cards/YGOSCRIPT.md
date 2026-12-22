@@ -694,6 +694,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `no_activations(player)` | In `cost:`: they can activate nothing else this turn (Chaos Emperor Dragon) |
 | `no_monster_effects(player)`, `no_spell_trap_activations(players)`, `no_spell_trap_sets(player)` | They can't do that for the rest of this turn (Judgment of the Pharaoh, Sasuke Samurai #2) |
 | `negate_spell_traps_this_turn(player)` | Their Spells and Traps on the field are negated for the rest of this turn, later ones too (Judgment of the Pharaoh) |
+| `negate_monsters_this_turn(player)` | Their monsters on the field are negated for the rest of this turn, later ones too, and their monster effects already on the chain (Judgment of the Pharaoh) |
 | `cannot_attack_while_face_up(cards)` | They can't attack while they stay face-up on the field (Silent Doom) |
 | `cannot_be_tributed(cards)` | They can't be Tributed (Archfiend's Roar) |
 | `direct_damage_becomes(cards, n)` | The battle damage of their direct attacks this turn is n (Dark Scorpion Combination) |

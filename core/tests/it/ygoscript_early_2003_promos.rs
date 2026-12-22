@@ -8,6 +8,7 @@ use crate::common::*;
 
 //CONSTS
 const BLUE_EYES_WHITE_DRAGON: CardId = 89631139;
+const CANNON_SOLDIER: CardId = 11384280;
 const CHOPMAN_THE_DESPERATE_OUTLAW: CardId = 40884383;
 const CLONING: CardId = 86871614;
 const DARK_HOLE: CardId = 53129443;
@@ -301,4 +302,35 @@ fn a_clone_stays_when_its_monster_only_leaves() {
     run(&mut d);
     assert!(monsters(&d, 0).is_empty());
     assert_eq!(monsters(&d, 1).len(), 2, "the Token and Gale Lizard");
+}
+
+/// As EDOPro has it; the card's text doesn't say so (rule
+/// `judgment-of-the-pharaoh`).
+#[test]
+fn judgment_of_the_pharaoh_negates_their_monsters() {
+    let mut d = third_turn(&[]);
+    set_trap(&mut d, 0, 1, JUDGMENT_OF_THE_PHARAOH);
+    d.players[0].graveyard = vec![YU_JO_FRIENDSHIP].into();
+    place(&mut d, 0, 2, CANNON_SOLDIER, ATK);
+    place(&mut d, 1, 2, CANNON_SOLDIER, ATK);
+    ignite(&mut d, CardRef::spell_trap(0, 1), &[]);
+    pass_windows(&mut d);
+    assert!(d.negated_at(CardRef::monster(1, 2)));
+    assert!(!d.negated_at(CardRef::monster(0, 2)));
+    next_turn(&mut d, Phase::Main1);
+    assert!(!d.negated_at(CardRef::monster(1, 2)), "this turn only");
+    // Chained to Cannon Soldier's effect, itself Tributed for it.
+    let burned = |friend: CardId| {
+        let mut d = duel(&[]);
+        next_turn(&mut d, Phase::Main1);
+        set_trap(&mut d, 0, 1, JUDGMENT_OF_THE_PHARAOH);
+        d.players[0].graveyard = vec![friend].into();
+        place(&mut d, 1, 2, CANNON_SOLDIER, ATK);
+        ignite(&mut d, CardRef::monster(1, 2), &[]);
+        assert!(respond(&mut d, CardRef::spell_trap(0, 1), |_| true));
+        pass_windows(&mut d);
+        d.players[0].lp
+    };
+    assert_eq!(burned(YU_JO_FRIENDSHIP), 4000);
+    assert_eq!(burned(UNITY), 3500);
 }

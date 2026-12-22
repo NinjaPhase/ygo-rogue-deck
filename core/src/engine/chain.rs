@@ -549,7 +549,10 @@ impl Duel {
             let Some(eff) = self.link_effect(&link).cloned() else { continue };
             // Its card's effects are negated as it resolves (a Spell under
             // Imperial Order, a Continuous Spell after Mystic Probe).
-            let negated = is_field(link.source.loc) && self.link_in_place(&link) && self.negated_at(link.source);
+            let negated = is_field(link.source.loc) && self.link_in_place(&link) && self.negated_at(link.source)
+                // A monster effect already on the chain, wherever its card is
+                // (Judgment of the Pharaoh).
+                || self.lasting.negated_monsters.contains(&(link.player, self.turn)) && self.card(link.card).is_some_and(|c| c.is_monster());
             // Two Freeds: only the first to resolve replaces the draw.
             let draw_used = link.trigger == Trigger::NormalDraw && self.normal_draw_used.replace(self.turn) == Some(self.turn);
             let mut stopped = link.negated || negated || draw_used || self.targeting_negated(&link, ev);

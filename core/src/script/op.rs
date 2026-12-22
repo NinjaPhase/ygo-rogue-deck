@@ -980,6 +980,10 @@ pub mod calls {
         // The Spells and Traps they have on the field are negated for the
         // rest of the turn (Judgment of the Pharaoh).
         ("negate_spell_traps_this_turn", "p", 'n'),
+        // Their monsters on the field, and monster effects of theirs already
+        // on the chain, are negated for the rest of the turn (Judgment of the
+        // Pharaoh).
+        ("negate_monsters_this_turn", "p", 'n'),
         // They can't activate cards with those cards' names for the rest of
         // the Duel (Cursed Seal of the Forbidden Spell).
         ("forbid_names", "pc", 'n'),

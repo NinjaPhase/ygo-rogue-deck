@@ -111,6 +111,9 @@ pub(super) struct Lasting {
     pub(super) no_spell_trap_use: Vec<(PlayerId, u32)>,
     pub(super) no_spell_trap_sets: Vec<(PlayerId, u32)>,
     pub(super) negated_spell_traps: Vec<(PlayerId, u32)>,
+    /// Their monsters' effects negated (Judgment of the Pharaoh, as EDOPro
+    /// has it: rule `judgment-of-the-pharaoh`).
+    pub(super) negated_monsters: Vec<(PlayerId, u32)>,
     /// Names a player can't activate cards of any more (Cursed Seal of the
     /// Forbidden Spell).
     pub(super) forbidden_names: Vec<(PlayerId, String)>,
@@ -184,7 +187,7 @@ impl Lasting {
         self.activated.clear();
         self.no_activations.clear();
         self.attack_oaths.clear();
-        for l in [&mut self.no_monster_effects, &mut self.no_spell_trap_use, &mut self.no_spell_trap_sets, &mut self.negated_spell_traps, &mut self.dice_redo] {
+        for l in [&mut self.no_monster_effects, &mut self.no_spell_trap_use, &mut self.no_spell_trap_sets, &mut self.negated_spell_traps, &mut self.negated_monsters, &mut self.dice_redo] {
             l.retain(|&(_, t)| t >= turn);
         }
         self.banished_turn.clear();

@@ -495,13 +495,14 @@ impl Duel {
                     self.lasting.no_activations.push((p, turn, ctx.card));
                 }
             }
-            "no_monster_effects" | "no_spell_trap_activations" | "no_spell_trap_sets" | "negate_spell_traps_this_turn" | "redo_dice_this_turn" => {
+            "no_monster_effects" | "no_spell_trap_activations" | "no_spell_trap_sets" | "negate_spell_traps_this_turn" | "negate_monsters_this_turn" | "redo_dice_this_turn" => {
                 let ps = as_players(st.stack.pop());
                 let list = match name {
                     "no_monster_effects" => &mut self.lasting.no_monster_effects,
                     "no_spell_trap_activations" => &mut self.lasting.no_spell_trap_use,
                     "no_spell_trap_sets" => &mut self.lasting.no_spell_trap_sets,
                     "negate_spell_traps_this_turn" => &mut self.lasting.negated_spell_traps,
+                    "negate_monsters_this_turn" => &mut self.lasting.negated_monsters,
                     _ => {
                         self.lasting.redo_card = ctx.card;
                         &mut self.lasting.dice_redo

@@ -13,7 +13,12 @@ card judgment_of_the_pharaoh {
         ];
         resolve: [
             if(declared() == 0 & count(name == yu_jo_friendship, $user.graveyard) > 0,
-                [ no_normal_summons($opp), no_summons($opp), no_monster_effects($opp) ]),
+                // UNSURE: the text only says they can't activate monster
+                // effects. Negating their monsters too, and monster effects
+                // already on the chain, is what ygopro and EDOPro do; no
+                // official ruling found (rule `judgment-of-the-pharaoh`).
+                // Without it, remove `negate_monsters_this_turn`.
+                [ no_normal_summons($opp), no_summons($opp), no_monster_effects($opp), negate_monsters_this_turn($opp) ]),
             if(declared() == 1 & count(name == unity, $user.graveyard) > 0,
                 [ negate_spell_traps_this_turn($opp), no_spell_trap_activations($opp), no_spell_trap_sets($opp) ])
         ];

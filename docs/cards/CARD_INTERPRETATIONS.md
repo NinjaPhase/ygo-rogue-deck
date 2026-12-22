@@ -1502,7 +1502,11 @@ Alphabetical.
 - `judgment-of-the-pharaoh` - The effect is chosen as it is activated, and
   "Yu-Jo Friendship" or "Unity" must still be in the GY as it resolves. The
   second one negates their Spells and Traps for the whole turn, those
-  activated or turned up later too. (for review)
+  activated or turned up later too. (for review) The first one also negates
+  their monsters for the whole turn, and their monster effects already on the
+  chain. **Unsure:** its text only says they can't activate monster effects;
+  the negation follows ygopro and EDOPro, and no official ruling was found.
+  (user: as EDOPro, unless a ruling says otherwise)
 - `satellite-cannon` - Each End Phase is a counter of 1000 ATK; they go after
   damage calculation when it attacks. (for review)
 - `gernia` - Only if an opponent's effect destroyed it face-up on the field;
