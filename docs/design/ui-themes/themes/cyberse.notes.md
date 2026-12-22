@@ -75,6 +75,12 @@ Lab: `battle-fx.html` (with `battle-fx.css`, `battle-fx.js`; storyboards via `ba
 - **Results:** target, attacker or both destroyed, DEF broken, DEF holds, a face-down target, a direct attack, the final blow; attacked by you or the opponent.
 - What the styles share, and what each needs in the game, is written under the lab's stage.
 
+## Card effects (not chosen yet)
+Lab: `card-fx.html` (`card-fx.js`; styles in `battle-fx.css`; sheets via `card_fx_shoot.py` into `shots/card-fx/`). It and the battle lab draw with `fx-core.js`. Mockups only.
+
+- **Groups:** summons, activations, breakages, Graveyard / Deck / hand, and LP. The page says what the game shows today beside each.
+- **Colours:** green Spell, magenta Trap, amber monster effect, gold Tribute, purple Fusion and Special Summon, blue Ritual, violet Graveyard, white and black banished, lime gains, red losses, targets and negation.
+
 ## Duelist unlocked
 Mockups: `unlock`, `unlock-feat`, `unlock-two` (unlock.js / unlock.css).
 

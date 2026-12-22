@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duel Simulator · Card effects lab</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="themes/cyberse.css">
+<link rel="stylesheet" href="packs.css">
+<link rel="stylesheet" href="battle-fx.css">
+<script src="data.js"></script>
+<script src="screens.js"></script>
+</head>
+<body class="lab cardfx">
+<h1>Card effects lab</h1>
+<p class="sub">What each thing a card does could look like on the field. Pick one and it plays at once, or set After it to Tour to watch them all. Attacks have their own page: <a href="battle-fx.html">Battle effects lab</a>. Keys: R replay, N / P next and previous, Space pause, ← → one frame. Click once anywhere first so the browser allows sound.</p>
+
+<div id="groups"></div>
+<div class="bar"><span class="lab-l">Version</span><span class="seg" id="opt-v"></span></div>
+<div class="bar"><span class="lab-l">Playback</span>
+  <button class="pill go" id="play">Replay</button><button class="pill" id="pause">Pause</button><button class="pill" id="prev">‹ Previous</button><button class="pill" id="next">Next ›</button>
+  <span class="seg" id="opt-speed"><span>Speed</span><button class="pill" data-v="0.25">¼×</button><button class="pill" data-v="0.5">½×</button><button class="pill" data-v="1">1×</button><button class="pill" data-v="2">2×</button></span>
+  <span class="seg" id="opt-mode"><span>After it</span><button class="pill" data-v="once">Stop</button><button class="pill" data-v="loop">Loop</button><button class="pill" data-v="tour">Tour</button></span>
+  <span class="seg" id="opt-bg"><span>Field</span><button class="pill" data-v="dark">Dark</button><button class="pill" data-v="bright">Bright</button></span>
+  <span class="seg" id="opt-reduced"><span>Reduced motion</span><button class="pill" data-v="off">Off</button><button class="pill" data-v="on">On</button></span>
+  <span class="seg" id="opt-sound"><span>Sound</span><button class="pill" data-v="on">On</button><button class="pill" data-v="off">Off</button></span>
+  <input type="range" id="vol" min="0" max="100" value="60" title="Volume">
+</div>
+<div id="about"></div>
+
+<div class="stage" id="stage"><div class="theme-cyberse" id="host"></div></div>
+<div class="tl"><div class="track"><span id="marks"></span><input type="range" id="seek" min="0" max="1000" step="1" value="0" title="Time"></div><span id="time"></span></div>
+
+<div class="notes">
+  <div>
+    <h3>One colour for each kind</h3>
+    <ul>
+      <li><b style="color:#1fd6a0">Green</b> Spell, <b style="color:#ff3fa8">magenta</b> Trap, <b style="color:#ffa63b">amber</b> monster effect.</li>
+      <li><b style="color:#ffd34d">Gold</b> Tribute Summon, <b style="color:#b45cff">purple</b> Fusion and Special Summon, <b style="color:#3f8bff">blue</b> Ritual Summon.</li>
+      <li><b style="color:#8b5cff">Violet</b> Graveyard, <b style="color:#cfeeff">white and black</b> banished, <b style="color:#8dff3b">lime</b> gains, <b style="color:#ff4567">red</b> losses, targets and negation.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>How long, how loud</h3>
+    <ul>
+      <li>What happens every turn is short and quiet: Set, draw, discard and changing position take a second or less.</li>
+      <li>Bigger plays get more: a Tribute, Fusion or Ritual Summon takes about two seconds and shakes the field.</li>
+      <li>Things that end differently look different: destroyed, used, banished and returned cards each leave in their own way.</li>
+      <li><b>Reduced motion</b> drops the shake and cuts the flash to a hint.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Bringing it into the game</h3>
+    <ul>
+      <li>Most scenes are a card pose over time, a flat shape on the field and <code>Burst</code> particles (<code>pack_fx.rs</code>). They share those with the battle styles.</li>
+      <li>Core already sends most of what these need. <code>Activate</code> carries its targets and link number, and <code>Tribute</code>, <code>Negated</code> and <code>Banished</code> have their own events. <code>fx.rs</code> skips <code>ChainLink</code> and <code>ChainResolving</code> today.</li>
+      <li>There’s no event for a change to ATK or DEF, and <code>SpecialSummon</code> doesn’t say where the monster came from. Those need comparing the field before and after, or a little more from core.</li>
+      <li>Board wipes and Hinotama are single cards. A small table from card to scene would hold them, with the plain version for the rest.</li>
+    </ul>
+  </div>
+</div>
+
+<script src="fx-core.js"></script>
+<script src="card-fx.js"></script>
+</body>
+</html>
