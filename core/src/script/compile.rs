@@ -537,11 +537,14 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             }
             Block::Resolution(eff) if eff.procedure => {
                 // A summon procedure Special Summons its card (the player
-                // chooses its position).
-                cx.op(Op::This);
-                cx.op(Op::SpecialSummon);
-                put_smart(&mut cx.out, op::position::CHOOSE);
-                cx.op(Op::Pop);
+                // chooses its position). From the field it is a Gemini
+                // Summon: its `resolve:` says it (Gigaplant).
+                if !eff.from.as_ref().is_some_and(|(z, _)| z == "field") {
+                    cx.op(Op::This);
+                    cx.op(Op::SpecialSummon);
+                    put_smart(&mut cx.out, op::position::CHOOSE);
+                    cx.op(Op::Pop);
+                }
                 // What happens with the summon, `this` the summoned
                 // monster (Gradius' Option's link).
                 if !eff.resolve.is_empty() {
@@ -665,7 +668,7 @@ pub const FUNCTIONS: &[&str] = &[
     "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
     "switch_control", "take_control", "takes_battle_damage", "target", "targets_of", "to_deck",
     "to_deck_top", "took_damage", "toon", "top_of_deck", "toss_coins", "tribute", "turn_of", "turn_player",
-    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned", "summon_without_tributes", "no_normal_or_flip_summons", "no_normal_or_flip_summons_next_turn", "banish_until_end_phase_doubled", "counter_negated", "counter_negated_types", "claim_counter_negation", "normal_summon_untributed", "can_summon_untributed", "extra_tribute_summon", "no_extra_deck_summons", "indestructible_once_per_turn",
+    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned", "summon_without_tributes", "no_normal_or_flip_summons", "no_normal_or_flip_summons_next_turn", "banish_until_end_phase_doubled", "counter_negated", "counter_negated_types", "claim_counter_negation", "gemini", "gemini_summon", "can_gemini_summon", "normal_summon_untributed", "can_summon_untributed", "extra_tribute_summon", "no_extra_deck_summons", "indestructible_once_per_turn",
 ];
 
 fn positional(args: &[Expr]) -> Vec<Expr> {
@@ -1253,6 +1256,7 @@ impl Cx<'_> {
             ("summon_without_tributes", []) => Ok((op::continuous::NO_TRIBUTE_SUMMON, 0, 0, 0, 0)),
             ("no_extra_deck_summons", []) => Ok((op::continuous::NO_EXTRA_DECK_SUMMONS, 0, 0, 0, 0)),
             ("indestructible_once_per_turn", []) => Ok((op::continuous::INDESTRUCTIBLE_ONCE_PER_TURN, 0, 0, 0, 0)),
+            ("gemini", []) => Ok((op::continuous::GEMINI, 0, 0, 0, 0)),
             // Fusilier Dragon, Behemoth the King of All Animals.
             ("fewer_tributes", [Expr { kind: ExprKind::Int(n), .. }]) if (0..=2).contains(n) => Ok((op::continuous::FEWER_TRIBUTES, 0, 0, *n as i32, 0)),
             ("fewer_tributes", [Expr { kind: ExprKind::Int(n), .. }, Expr { kind: ExprKind::Named(k, v), .. }]) if (0..=2).contains(n) && k == "original_atk" => match &v.kind {

@@ -584,7 +584,8 @@ impl Duel {
     /// turn (Mystic Probe), or by a face-up card's `negate(<filter>)`
     /// (Jinzo's Traps) that isn't negated itself.
     pub fn negated_at(&self, r: CardRef) -> bool {
-        self.battle_negated_at(r) || self.negated_by(r, &self.negators(), 2)
+        // A Gemini monster that is a Normal Monster has no effects.
+        self.battle_negated_at(r) || self.negated_by(r, &self.negators(), 2) || r.loc == Location::Monster && self.gemini_normal(r)
     }
 
     /// Every face-up card's `negate(<filter>)` and `negate_effects(<filter>)`
@@ -785,7 +786,7 @@ impl Duel {
             for r in refs {
                 let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up() && !self.unresolved_card(f)) else { continue };
                 let Some(card) = self.card(f.card) else { continue };
-                if self.negated_by(r, &negators, 2) || self.battle_negated_at(r) {
+                if self.negated_by(r, &negators, 2) || self.battle_negated_at(r) || r.loc == Location::Monster && self.gemini_normal(r) {
                     continue;
                 }
                 for e in &card.effects {

@@ -134,6 +134,7 @@ card fissure {
 | `summon { label; condition; cost; }` | Its own Special Summon procedure from the hand ("can be Special Summoned by ..."): no chain, summoned properly (rule `summon-procedures`). `cost: [];` if it has none. |
 | `summon { from: deck; label; cost; }` | The procedure from the Deck ("Must first be Special Summoned (from your Deck) by Tributing ..."): its player uses it from the monster its cost Tributes, as the card's own summon (Metalzoa: `cost: [ tribute(select(face_up & name == zoa & turns_equipped(metalmorph) >= 0, 1, $user.monster_zone)) ];`); the Deck is shuffled after (rule `deck-summon-procedures`). |
 | `summon { from: extra_deck; label; cost; }` | The procedure from the Extra Deck, by banishing other cards from the field (XY-Dragon Cannon; rule `union-fusions`). No Fusion Summon: it needs no `materials:`. |
+| `summon { from: field; label; condition: [ can_gemini_summon(this) ]; cost: []; resolve: [ gemini_summon(this) ]; }` | A Gemini monster's Gemini Summon: no Special Summon, its controller's Normal Summon used on it face-up on the field; it can be answered as a summon, and is usable while its effects are negated (Gigaplant, rule `gemini-monsters`) |
 | `summon { to_opponent: true; ... }` | The procedure to the opponent's field: the free Monster Zone is theirs, counted once the cost is paid (Lava Golem, rule `lava-golem`) |
 | `summon_condition: special_only;` | Can't be Normal Summoned or Set; only its own `summon` procedure. |
 | `summon_condition: special_only(by = card);` | Only that card's effect summons it properly (Harpie Lady Sisters `by = elegant_egotist`, a Ritual Monster `by =` its Ritual Spell, Silent Swordsman LV7 `by = silent_swordsman_lv5`: LV5 names it even though it sent itself to the GY as its cost; rule `level-up-source`). |
@@ -1017,6 +1018,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `summon_without_tributes_alone()` | It can be Normal Summoned (not Set) without Tributing while it is the only card in its owner's hand (Swift Gaia the Fierce Knight) |
 | `summon_without_tributes()` | It can be Normal Summoned (not Set) without Tributing; `summoned_without_tributes` tells it was (Mist Archfiend) |
 | `no_extra_deck_summons()` | Its controller can't Special Summon from the Extra Deck, Fusion Summons included (The Seal of Orichalcos) |
+| `gemini()` | A Gemini monster: a Normal Monster (`normal`, not `effect`) face-up on the field or in the GY, its other effects off, until `gemini_summon(this)` (Gigaplant, rule `gemini-monsters`) |
 | `indestructible_once_per_turn()` | The first card effect each turn that would destroy it doesn't (The Seal of Orichalcos) |
 | `leave_together(filter)` | This card and its controller's face-up cards it holds for are one group: once any leaves the field, the rest are sent to the GY (Destiny Board and the Spirit Messages) |
 | `graveyard_locked(this_card)`, `graveyard_unaffected(this_card)` | Necrovalley: nothing is banished from a GY, and an effect that would move a card in one is negated; its controller's GY is unaffected (Gravekeeper's Chief). Rule `necrovalley` |

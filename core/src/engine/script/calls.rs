@@ -404,6 +404,7 @@ impl Duel {
                 Value::Int(left as i32)
             }
             "special_summoned" => Value::Int(as_players(st.stack.pop()).iter().any(|&p| self.lasting.special_summons.contains(&(p, self.turn))) as i32),
+            "can_gemini_summon" => Value::Int(as_cards(st.stack.pop()).iter().any(|&r| self.can_gemini_summon(r)) as i32),
             "counter_negated_types" => {
                 let ps = as_players(st.stack.pop());
                 Value::Int(match self.lasting.counter_negated {
@@ -797,6 +798,25 @@ impl Duel {
             "cannot_attack_while_face_up" => {
                 let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
                 self.lasting.no_attack.extend(t);
+            }
+            // Gemini Summon: the Normal Summon of a monster on the field;
+            // it can be answered, as a Flip Summon (Gigaplant).
+            "gemini_summon" => {
+                for r in as_cards(st.stack.pop()) {
+                    if !self.can_gemini_summon(r) {
+                        continue;
+                    }
+                    let p = r.player;
+                    let Some(m) = self.field_card_mut(r) else { continue };
+                    m.gemini = true;
+                    m.summoned_turn = Some(turn);
+                    m.summoned_normally = Some(turn);
+                    let card = m.card;
+                    self.players[p].normal_summoned_this_turn = true;
+                    self.players[p].summoned_this_turn = true;
+                    self.note_normal_summon(p);
+                    self.spawned.push(Todo::WouldSummon { r, card, kind: SummonKind::Normal });
+                }
             }
             // Van'Dalgyon the Dark Dragon Lord: one copy uses it.
             "claim_counter_negation" => {

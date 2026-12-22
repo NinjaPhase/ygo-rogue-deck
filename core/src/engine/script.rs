@@ -362,7 +362,9 @@ impl Duel {
             card_test::BEING_ATTACKED => self.attack_target_ref() == Some(r),
             card_test::ATTACKING => self.attacking().is_some_and(|(a, _)| a == r),
             card_test::RITUAL => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Ritual)),
-            card_test::EFFECT => trap_effect || data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Effect)),
+            // A Gemini monster is an Effect Monster but where it is a Normal
+            // Monster (Gigaplant).
+            card_test::EFFECT => trap_effect || data.is_some_and(|c| c.is_monster() && (c.subtypes.contains(&crate::card::Subtype::Effect) || self.is_gemini(c.id))) && !self.gemini_normal(r),
             card_test::THIS_CARD => env.this == Some(r),
             card_test::FLIP => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Flip)),
             card_test::OWNED => data.is_some() && self.owner_of(r) == env.me,
@@ -396,7 +398,7 @@ impl Duel {
                 self.chain.iter().rev().find(|l| l.source == r && l.card == id).and_then(|l| self.link_effect(l)).is_some_and(|e| e.script.category & crate::script::op::category::REVIVE != 0)
             }),
             // A Normal Monster, or a Spell/Trap with no other kind.
-            card_test::NORMAL => trap_monster && !trap_effect || !trap_monster && data.is_some_and(|c| {
+            card_test::NORMAL => trap_monster && !trap_effect || self.gemini_normal(r) || !trap_monster && data.is_some_and(|c| {
                 use crate::card::Subtype as S;
                 if c.is_monster() {
                     c.subtypes.contains(&S::Normal)
@@ -2299,11 +2301,11 @@ impl Duel {
         // A summon procedure needs a Monster Zone for the monster: with
         // none free, a Tribute from the field must make it (Valkyrion the
         // Magna Warrior may Tribute from the hand too).
-        if eff.trigger == Trigger::Procedure && !eff.to_opponent && self.players[me].free_monster_zone().is_none() {
+        if eff.trigger == Trigger::Procedure && !eff.field_effect && !eff.to_opponent && self.players[me].free_monster_zone().is_none() {
             out.retain(|t| t.iter().any(|r| r.loc == Location::Monster));
         }
         // Kaiser Colosseum, Rivalry of Warlords: once those are gone.
-        if eff.trigger == Trigger::Procedure {
+        if eff.trigger == Trigger::Procedure && !eff.field_effect {
             let to = if eff.to_opponent { opponent(me) } else { me };
             out.retain(|t| !self.cannot_place(to, id, true, t));
         }

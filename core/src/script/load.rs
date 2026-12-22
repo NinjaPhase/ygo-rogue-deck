@@ -620,6 +620,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::NO_TRIBUTE_ALONE => Continuous::NoTributeAlone,
                 continuous::NO_TRIBUTE_SUMMON => Continuous::NoTributeSummon,
                 continuous::NO_EXTRA_DECK_SUMMONS => Continuous::NoExtraDeckSummons,
+                continuous::GEMINI => Continuous::Gemini,
                 continuous::INDESTRUCTIBLE_ONCE_PER_TURN => Continuous::IndestructibleOncePerTurn,
                 continuous::NO_GRAVE_BANISH => Continuous::NoGraveBanish { who: controller(w) },
                 continuous::NO_HAND_LIMIT => Continuous::NoHandLimit,
@@ -691,7 +692,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.player_target = e.player_target;
         d.one_player = e.one_player;
         d.summons = e.summons;
-        d.field_effect = e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster;
+        // A monster's `procedure: true; from: field;` is its Gemini Summon.
+        d.field_effect = e.from == Some(super::op::FROM_FIELD) && (card.kind != CardKind::Monster || e.procedure);
         d.face_down_too = e.from == Some(super::op::FROM_FACE_DOWN) && card.kind == CardKind::Monster;
         d.from_grave = e.from == Some(super::op::FROM_GRAVE);
         d.script = ScriptRef { effect: i as u16, category: e.category };

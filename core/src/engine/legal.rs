@@ -630,6 +630,11 @@ impl Duel {
         let set_before = self.field_card(source).is_some_and(|f| {
             f.placed_turn < self.turn || card.kind == CardKind::Trap && source.loc == Location::SpellTrap && !f.position.is_face_up() && self.same_turn_trap(source.player).is_some()
         });
+        // A Gemini monster that is a Normal Monster: its Gemini Summon
+        // only, a summon and not an effect (Gigaplant).
+        if self.gemini_normal(source) {
+            return Box::new(card.effects.iter().enumerate().filter(move |(_, e)| e.trigger == Trigger::Procedure && e.field_effect && self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p)));
+        }
         // Its effects are negated (Jinzo's Traps), or it can't be
         // activated (Jinzo).
         if self.activation_negated_at(source) || self.activation_banned(source) {
@@ -648,6 +653,10 @@ impl Duel {
         let as_union = as_equip && self.field_card(source).is_some_and(|f| f.union == crate::state::UNION_OWN);
         Box::new(card.effects.iter().enumerate().filter(move |(i, e)| {
             if if as_equip { !as_union || !e.from_union } else { e.from_union } {
+                return false;
+            }
+            // Gemini Summoned already: no Gemini Summon (Gigaplant).
+            if e.trigger == Trigger::Procedure && e.field_effect && card.kind == CardKind::Monster {
                 return false;
             }
             if self.use_locked(p, source, card.id, e) {
@@ -753,6 +762,38 @@ impl Duel {
         !tributes.is_empty()
             && self.extra_summon_open(p)
             && self.live_rules(crate::script::op::rule::EXTRA_TRIBUTE_SUMMON).iter().any(|&(at, pred)| at.player == p && self.script_pred_on(at, pred, CardRef::hand(p, hand_idx)))
+    }
+
+    /// The card is a Gemini monster (`gemini()`: Gigaplant).
+    pub(super) fn is_gemini(&self, id: CardId) -> bool {
+        self.card(id).is_some_and(|c| c.continuous().any(|k| *k == Continuous::Gemini))
+    }
+
+    /// The card at `r` is a Gemini monster that is a Normal Monster now:
+    /// face-up on the field and not Gemini Summoned, or in the GY.
+    pub(super) fn gemini_normal(&self, r: CardRef) -> bool {
+        let Some(id) = self.card_at(r) else { return false };
+        if !self.is_gemini(id) {
+            return false;
+        }
+        match r.loc {
+            Location::Grave => true,
+            Location::Monster => self.field_card(r).is_some_and(|f| f.position.is_face_up() && !f.gemini),
+            _ => false,
+        }
+    }
+
+    /// The face-up Gemini monster at `r` could be Gemini Summoned now by
+    /// its controller: their Normal Summon unused and allowed.
+    pub(super) fn can_gemini_summon(&self, r: CardRef) -> bool {
+        let p = r.player;
+        let Some(id) = self.card_at(r) else { return false };
+        r.loc == Location::Monster
+            && self.gemini_normal(r)
+            && !self.players[p].normal_summoned_this_turn
+            && !self.normal_summons_banned(p)
+            && !self.normal_locked(p)
+            && !self.summon_banned(p, id)
     }
 
     /// `p` can't Special Summon from the Extra Deck (The Seal of
@@ -971,6 +1012,8 @@ impl Duel {
                 | Trigger::Happened,
             ) => !e.field_effect && self.hand_traps.contains(&(p, self.turn)),
             (CardKind::Monster, Location::Monster, Trigger::Ignition) => own_main && !face_down && !e.from_hand,
+            // A Gemini Summon (Gigaplant): `procedure: true; from: field;`.
+            (CardKind::Monster, Location::Monster, Trigger::Procedure) => own_main && !face_down && e.field_effect && p == self.turn_player,
             // `from: union;` (`usable_effects_in` checked it is one).
             (CardKind::Monster, Location::SpellTrap, Trigger::Ignition) => own_main && !face_down && e.from_union,
             // An effect answering another, from the hand (Gravekeeper's

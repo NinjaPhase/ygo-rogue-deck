@@ -590,6 +590,9 @@ pub enum Continuous {
     /// Its controller can't Special Summon from the Extra Deck (The Seal of
     /// Orichalcos).
     NoExtraDeckSummons,
+    /// A Gemini monster: a Normal Monster face-up on the field or in the
+    /// GY, its other effects off, until it is Gemini Summoned (Gigaplant).
+    Gemini,
     /// Once per turn it isn't destroyed by a card effect (The Seal of
     /// Orichalcos).
     IndestructibleOncePerTurn,

@@ -392,3 +392,41 @@ fn only_one_vandalgyon_uses_a_negation() {
     run(&mut d);
     assert_eq!(monsters(&d, 0).iter().filter(|&&c| c == VANDALGYON).count(), 1);
 }
+
+const GIGAPLANT_ID: CardId = 53257892;
+const BASIC_INSECT: CardId = 89091579;
+
+#[test]
+fn gigaplant_needs_a_gemini_summon_for_its_effect() {
+    let mut d = duel(&[BASIC_INSECT, SILVER_FANG]);
+    atk_pos(&mut d, 0, 0, GIGAPLANT_ID);
+    // Only the Gemini Summon: no targets, no chain.
+    assert_eq!(options_at(&d, m(0, 0)), [Vec::<CardRef>::new()]);
+    d.apply(Action::Activate { source: m(0, 0), targets: vec![] }).unwrap();
+    run(&mut d);
+    assert!(d.chain().is_empty());
+    assert!(d.players[0].monsters[0].as_ref().unwrap().gemini);
+    assert!(summon_of(&d, SILVER_FANG).is_empty(), "it was the Normal Summon");
+    // Now its effect.
+    play(&mut d, m(0, 0), any);
+    assert!(monsters(&d, 0).contains(&BASIC_INSECT));
+    assert!(options_at(&d, m(0, 0)).is_empty(), "once per turn");
+}
+
+#[test]
+fn gigaplant_no_gemini_summon_once_the_normal_summon_is_used() {
+    let mut d = duel(&[SILVER_FANG]);
+    atk_pos(&mut d, 0, 0, GIGAPLANT_ID);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    assert!(options_at(&d, m(0, 0)).is_empty());
+}
+
+#[test]
+fn gigaplant_turned_face_down_is_a_normal_monster_again() {
+    let mut d = duel(&[BOOK_OF_MOON]);
+    atk_pos(&mut d, 0, 0, GIGAPLANT_ID);
+    d.players[0].monsters[0].as_mut().unwrap().gemini = true;
+    play(&mut d, hand0(), |t| t.contains(&m(0, 0)));
+    assert!(!d.players[0].monsters[0].as_ref().unwrap().gemini);
+}

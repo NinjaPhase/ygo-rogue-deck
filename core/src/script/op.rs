@@ -1012,6 +1012,10 @@ pub mod calls {
         // Card, 2 a Trap Card, 4 a monster effect, added up; 0 once
         // claimed (Van'Dalgyon the Dark Dragon Lord).
         ("counter_negated_types", "p", 'i'),
+        // Its player could Gemini Summon the face-up Gemini monster now: a
+        // Normal Monster on the field, their Normal Summon unused and
+        // allowed (Gigaplant).
+        ("can_gemini_summon", "c", 'b'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1296,6 +1300,10 @@ pub mod calls {
         // Only one card uses what that player's Counter Trap negated
         // (Van'Dalgyon the Dark Dragon Lord: one copy, however many).
         ("claim_counter_negation", "p", 'n'),
+        // Gemini Summon: the face-up Gemini monster is Normal Summoned
+        // again, as its player's Normal Summon, and becomes an Effect
+        // Monster (Gigaplant).
+        ("gemini_summon", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -2004,6 +2012,10 @@ pub mod continuous {
     /// `indestructible_once_per_turn()`: once per turn, it isn't destroyed
     /// by a card effect (The Seal of Orichalcos).
     pub const INDESTRUCTIBLE_ONCE_PER_TURN: u16 = 172;
+    /// `gemini()`: a Gemini monster (Gigaplant): a Normal Monster while
+    /// face-up on the field or in the GY, its other effects applying only
+    /// once it is Gemini Summoned (`gemini_summon(this)`).
+    pub const GEMINI: u16 = 173;
     // Flaming Eternity and the late 2004 promos (145 to 159).
     /// `attacks_per_equip(this)`: it can attack once more each Battle Phase
     /// for each Equip Card equipped to it (Armed Samurai - Ben Kei).

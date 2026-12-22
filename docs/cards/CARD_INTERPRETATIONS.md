@@ -2493,6 +2493,16 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   and that is their Normal Summon for the turn. It is not a Tribute Summon.
   A monster that needs a set way of Tributing (the Wicked Gods, Victory
   Dragon) can't (OCG ruling). (for review)
+- `gemini-monsters` - A Gemini monster (Gigaplant) is a Normal Monster
+  while face-up on the field or in the GY: `normal` holds and `effect`
+  doesn't, and its effects don't apply. In the hand and Deck, and face-down,
+  it is an Effect Monster. While it is a face-up Normal Monster on the field
+  its controller can Gemini Summon it in their Main Phase: their Normal
+  Summon for the turn (not if it is used or they can't Normal Summon), no
+  chain, answered as a Normal Summon (Solemn Judgment). It is then an Effect
+  Monster with its effects until it leaves the field or is turned face-down.
+  The Gemini Summon is a summon, not an effect, so negating its effects
+  doesn't stop it. (game rules, for review)
 - `van-dalgyon` - Its first effect answers a Counter Trap of its
   controller's that negated the activation of an opponent's Spell Card, Trap
   Card or monster effect (`negate_activation`; outside the Damage Step),
