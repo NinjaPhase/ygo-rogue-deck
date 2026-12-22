@@ -68,6 +68,13 @@ Lab: `roulette.html` (with `roulette.css`, `roulette.js`; shots via `roulette_sh
   - **SLOT**: the lab's style B. A vertical reel with pay lines and chasing bulbs, overshooting 0.32, the reels stopping 0.35 s apart under Spin All.
 - In every mode, an Ultra flashes the screen, shakes the window and shows the ULTRA RARE banner.
 
+## Battle effects (not chosen yet)
+Lab: `battle-fx.html` (with `battle-fx.css`, `battle-fx.js`; storyboards via `battle_fx_shoot.py` into `shots/battle-fx/`). Mockups only: the game still plays the arrow, the nudge and the flight to the Graveyard.
+
+- **Styles:** A Card clash (the card slams its target), B Showdown (a cut-in with both artworks), C Elemental strike (a shot for each attribute), D Solid Vision (the artwork as a hologram), beside today's.
+- **Results:** target, attacker or both destroyed, DEF broken, DEF holds, a face-down target, a direct attack, the final blow; attacked by you or the opponent.
+- What the styles share, and what each needs in the game, is written under the lab's stage.
+
 ## Duelist unlocked
 Mockups: `unlock`, `unlock-feat`, `unlock-two` (unlock.js / unlock.css).
 

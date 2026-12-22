@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duel Simulator · Battle effects lab</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="themes/cyberse.css">
+<link rel="stylesheet" href="packs.css">
+<link rel="stylesheet" href="battle-fx.css">
+<script src="data.js"></script>
+<script src="screens.js"></script>
+</head>
+<body class="lab">
+<h1>Battle effects lab</h1>
+<p class="sub">Four ways to show one monster attacking another, beside what the game does today. Pick a style, an attacker and a result; it plays at once. Drag the timeline to look at any frame. Keys: R replay, Space pause, ← → one frame. Click once anywhere first so the browser allows sound.</p>
+
+<div class="bar"><span class="lab-l">Style</span>
+  <span class="seg" id="opt-style">
+    <button class="pill" data-v="0">Today</button>
+    <button class="pill" data-v="A">A · Card clash</button>
+    <button class="pill" data-v="B">B · Showdown</button>
+    <button class="pill" data-v="C">C · Elemental strike</button>
+    <button class="pill" data-v="D">D · Solid Vision</button>
+  </span>
+</div>
+<div class="bar"><span class="lab-l">Attacker</span>
+  <span class="seg" id="opt-atk">
+    <button class="pill" data-v="dark">DARK</button><button class="pill" data-v="light">LIGHT</button><button class="pill" data-v="fire">FIRE</button><button class="pill" data-v="water">WATER</button><button class="pill" data-v="wind">WIND</button><button class="pill" data-v="earth">EARTH</button>
+  </span>
+  <span class="seg" id="opt-from"><span>Attack by</span><button class="pill" data-v="you">You</button><button class="pill" data-v="opp">Opponent</button></span>
+</div>
+<div class="bar"><span class="lab-l">Result</span>
+  <span class="seg" id="opt-res">
+    <button class="pill" data-v="win">Target destroyed</button><button class="pill" data-v="lose">Attacker destroyed</button><button class="pill" data-v="tie">Both destroyed</button>
+    <button class="pill" data-v="def">DEF broken</button><button class="pill" data-v="wall">DEF holds</button><button class="pill" data-v="flip">Face-down target</button>
+    <button class="pill" data-v="direct">Direct attack</button><button class="pill" data-v="final">Final blow</button>
+  </span>
+</div>
+<div class="bar"><span class="lab-l">Options</span>
+  <span class="seg" id="opt-bg"><span>Field</span><button class="pill" data-v="dark">Dark</button><button class="pill" data-v="bright">Bright</button></span>
+  <span class="seg" id="opt-nums"><span>ATK tags</span><button class="pill" data-v="on">On</button><button class="pill" data-v="off">Off</button></span>
+  <span class="seg" id="opt-reduced"><span>Reduced motion</span><button class="pill" data-v="off">Off</button><button class="pill" data-v="on">On</button></span>
+  <span class="seg" id="opt-sound"><span>Sound</span><button class="pill" data-v="on">On</button><button class="pill" data-v="off">Off</button></span>
+  <input type="range" id="vol" min="0" max="100" value="60" title="Volume">
+</div>
+<div class="bar"><span class="lab-l">Playback</span>
+  <button class="pill go" id="play">Replay</button><button class="pill" id="pause">Pause</button>
+  <span class="seg" id="opt-speed"><span>Speed</span><button class="pill" data-v="0.25">¼×</button><button class="pill" data-v="0.5">½×</button><button class="pill" data-v="1">1×</button><button class="pill" data-v="2">2×</button></span>
+  <span class="seg" id="opt-loop"><span>Loop</span><button class="pill" data-v="off">Off</button><button class="pill" data-v="on">On</button></span>
+</div>
+<div id="log"></div>
+
+<div class="stage" id="stage"><div class="theme-cyberse" id="host"></div></div>
+<div class="tl"><div class="track"><span class="mark" id="hit"></span><input type="range" id="seek" min="0" max="1000" step="1" value="0" title="Time"></div><span id="time"></span></div>
+
+<div class="notes">
+  <div>
+    <h3>The styles</h3>
+    <ul>
+      <li><b>Today:</b> an arrow, a small nudge, then the loser slides to the Graveyard and the LP count down, one after another. Every battle looks the same.</li>
+      <li><b>A · Card clash:</b> the card lifts, draws back and slams into its target. The loser shatters like glass. It's quick enough for every attack.</li>
+      <li><b>B · Showdown:</b> a cut-in with both artworks and both numbers. The attacker's half rams the other, and the loser is cut in two. A direct attack hits the duelist's portrait.</li>
+      <li><b>C · Elemental strike:</b> the attacker stays put and fires its attribute. The loser goes the way that element takes it: pulled in, turned to light, burnt, washed away, sliced or broken.</li>
+      <li><b>D · Solid Vision:</b> the artwork stands up from the card as a hologram and does the fighting. The loser breaks into pixels.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Shared by A to D</h3>
+    <ul>
+      <li><b>One look per result.</b> A held DEF throws up a hex shield and knocks the attacker back. A weaker attacker is the one that breaks.</li>
+      <li><b>Weight.</b> Shake, flash, sparks and the damage number all grow with the damage.</li>
+      <li><b>Hit-stop.</b> The motion holds for 60 to 100 ms on contact, and 240 ms on the final blow.</li>
+      <li><b>Damage</b> comes out of the impact and flies to the LP it's taken from. Your own LP being hit also reddens the screen's edges.</li>
+      <li><b>The field dims</b> during the attack, so the glows still show on a pale playmat (try Field: Bright).</li>
+      <li>The loser's lights run to its owner's Graveyard, in place of the card's flight there.</li>
+      <li><b>Reduced motion</b> drops the shake, the zoom and the hit-stop, and cuts the flash to a hint.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Bringing it into the game</h3>
+    <ul>
+      <li>Every frame depends only on the time, and the particles use the <code>Burst</code> formula in <code>pack_fx.rs</code>.</li>
+      <li><b>A</b> is the cheapest: a card pose over time, <code>Burst</code>, and a card drawn as cut-up pieces, which the scene doesn't have yet.</li>
+      <li><b>C</b> adds one shot per attribute on top of that. The seal and rings lie flat on the field.</li>
+      <li><b>B</b> is a 2D layer over the field and needs the full artwork, not the card face.</li>
+      <li><b>D</b> needs each artwork tinted and faded once as it's summoned. The art has its background in it, so the hologram is a soft-edged picture, not a cut-out monster.</li>
+      <li><code>fx.rs</code> would need the battle's result when the attack cue starts. Today the attack, the destruction and the LP are separate cues.</li>
+    </ul>
+  </div>
+</div>
+
+<script src="battle-fx.js"></script>
+</body>
+</html>

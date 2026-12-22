@@ -46,14 +46,15 @@ The look is Cyberse Link: [design/ui-themes/themes/cyberse.notes.md](design/ui-t
 
 - `design/ui-themes/`: the HTML mockups of every screen. Open `index.html`
   in a browser; Live mode renders each screen. `mock.html` is one screen,
-  `flow.html` the run's flow, and `packs.html` and `roulette.html` are labs for
-  pack opening and the card roulette.
+  `flow.html` the run's flow, and `packs.html`, `roulette.html` and
+  `battle-fx.html` are labs for pack opening, the card roulette and battle
+  effects.
 - `design/ui/sigil-fusions/`: the fusion tiles on the sigil info panes.
 
 Screenshots aren't committed. To make them (headless Chrome, Playwright), run
 these in the mockup's folder: `python shoot.py` for stills (the index's Still
 mode and thumbnails), `python record.py` for the flow video, and
-`python roulette_shoot.py` for the roulette lab.
+`python roulette_shoot.py` and `python battle_fx_shoot.py` for those labs.
 
 Other docs live beside their code: `tools/README.md` (the import and data
 tools), `core/scenarios/README.md` (Lua scenarios), `telemetry/README.md`
