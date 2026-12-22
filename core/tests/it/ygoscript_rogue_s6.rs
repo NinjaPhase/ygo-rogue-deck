@@ -21,14 +21,10 @@ const TOON_SUMMONED_SKULL: CardId = 91842653;
 const KAISER_SEA_HORSE: CardId = 17444133; // Level 4 Sea Serpent
 const MYSTIC_TOMATO: CardId = 83011277; // Level 4 Plant, 1400/1100
 const MIRROR_FORCE: CardId = 44095762;
-const POT_OF_GREED: CardId = 55144522;
 const DARK_HOLE: CardId = 53129443;
 const MYSTICAL_SPACE_TYPHOON: CardId = 5318639;
-const SPIRIT_REAPER: CardId = 23205979;
 const RED_EYES_BLACK_DRAGON: CardId = 74677422;
 const MOTHER_GRIZZLY: CardId = 57839750; // Level 4 WATER Beast-Warrior
-const FENRIR: CardId = 218704; // Level 4 WATER Beast
-const SANGA: CardId = 25955164;
 
 const TWIN_BARREL_DRAGON: CardId = 70050374;
 const MIRROR_OF_YATA: CardId = 1200843;
@@ -85,16 +81,6 @@ fn grave(d: &Duel, p: PlayerId, id: CardId) -> bool {
     in_grave(d, p, id)
 }
 
-fn field_up(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
-    up(d, p, zone, id);
-}
-
-/// Everything settles: windows passed, triggers used with their first
-/// choice, questions answered yes.
-fn settle_all(d: &mut Duel) {
-    run(d);
-}
-
 #[test]
 fn every_card_here_is_scripted() {
     let db = db();
@@ -109,7 +95,6 @@ fn every_card_here_is_scripted() {
 const ASURA_PRIEST: CardId = 2134346; // a Level 4 Spirit
 const SEVEN_COLORED_FISH: CardId = 23771716; // Level 4 Fish, WATER, 1800/800
 const WATER_ELEMENT: CardId = 3732747; // Level 3 Aqua, WATER
-const PSYCHIC_KAPPA: CardId = 7892180; // Level 2 Aqua, WATER
 
 fn normal_summon(d: &mut Duel, id: CardId) {
     let idx = d.players[0].hand.iter().position(|&c| c == id).expect("in hand");
@@ -126,10 +111,6 @@ fn in_hand(d: &Duel, p: PlayerId, id: CardId) -> bool {
 
 fn lp(d: &Duel, p: PlayerId) -> i32 {
     d.players[p].lp
-}
-
-fn st(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].spell_traps[z].as_ref().map(|f| f.card)
 }
 
 /// Whether `p` controls the Spell/Trap, wherever it is.
@@ -318,13 +299,6 @@ fn orb_of_yasaka_returns_to_the_hand_when_the_equipped_spirit_returns() {
 // Crossroads of Chaos.
 
 const WOODLAND_SPRITE: CardId = 6979239; // Level 3 Plant, 900/400
-const MYSTIC_TOMATO_ID: CardId = MYSTIC_TOMATO;
-
-/// The turn player's monster at `z` attacks the opponent's at `target`.
-fn battle(d: &mut Duel, attacker: usize, target: usize) {
-    attack_monster(d, attacker, target);
-    run(d);
-}
 
 #[test]
 fn botanical_girl_adds_a_low_def_plant_from_the_deck_when_sent_from_the_field() {
@@ -732,10 +706,8 @@ fn half_or_nothing_lets_the_attacker_choose_halving_their_atk() {
 
 // Amazoness and the other Series 7 cards.
 
-const AMAZONESS_ARCHER_ID: CardId = AMAZONESS_ARCHER;
 const SKILLED_DARK_MAGICIAN: CardId = 73752131; // Level 4 DARK Spellcaster 1900/1700
 const AMAZONESS_PALADIN: CardId = 47480070; // Level 4, 1700/300
-const SPIRIT_CHAIN_FIGHTER: CardId = 55821894; // Amazoness Fighter, Level 4
 
 #[test]
 fn amazoness_village_gives_amazoness_monsters_200_atk() {
@@ -1079,7 +1051,7 @@ fn juragedo_gains_1000_lp_when_summoned_from_the_hand_in_the_battle_step() {
 
 #[test]
 fn juragedo_is_not_summoned_outside_the_battle_step() {
-    let mut d = duel(&[JURAGEDO]);
+    let d = duel(&[JURAGEDO]);
     assert!(!can_activate(&d, hand_ref(&d, 0, JURAGEDO)));
 }
 
@@ -1143,7 +1115,6 @@ fn attack_guidance_armor_destroys_the_attacker() {
     place(&mut d, 1, 0, BLUE_EYES, Position::FaceUpAttack);
     to_phase(&mut d, Phase::Battle);
     attack_monster(&mut d, 0, 0);
-    let opts = options_at(&d, CardRef::spell_trap(0, 0));
     assert!(respond(&mut d, CardRef::spell_trap(0, 0), |t| t.is_empty()), "{:?}", d.prompt().kind);
     run(&mut d);
     assert!(grave(&d, 1, BLUE_EYES), "destroyed");
