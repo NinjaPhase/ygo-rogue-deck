@@ -2079,3 +2079,27 @@ For anyone adding syntax (see IMPLEMENTING_CARDS.md, Addendum A).
 - `the-vm-runs-every-effect` - The old JSON effect engine is gone: every
   effect is a script run by the VM, and each VM action is the engine's own
   code. (user, was D64)
+
+## 14. Sigils and curses
+
+How sigils and curses behave in a Duel. "Sigil" below means both.
+
+- `sigil-effects-use-the-chain` - A sigil's effect that triggers or is
+  activated starts a chain, and players can respond to it like any other
+  effect. Its stat boosts and lasting rules just apply, with no chain.
+  (user)
+- `sigils-are-not-cards` - A sigil is not a card: not a Spell, Trap or
+  monster, never on the field, never targeted, destroyed or counted. So no
+  card's protection stops a sigil's effect, not even "unaffected by card
+  effects" or "cannot be targeted by card effects". (user)
+- `only-sigils-negate-sigils` - No card can negate a sigil's effect. Only
+  another sigil or a curse can (Relic Seal), when its own text says so.
+  (user)
+- `sigil-boosts-add-up` - Several boosts to the same monster are added
+  together, two copies of the same sigil's included (Magic Mirror). (user)
+- `fused-sigils-replace-their-pieces` - A fusion's pieces are used up, so in
+  the Duel only the fusion's own text and limits exist: it shares no "once
+  per" use with a piece, and has a piece's effect only if its text says so.
+  As upstream (ygo-rogue-duelist `relic_fusions.py`, `fuse`). (for review)
+- `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
+  change the same number, the sigils apply first, then the curses. (user)
