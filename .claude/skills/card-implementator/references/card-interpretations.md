@@ -707,3 +707,52 @@ For anyone adding syntax (see `references/engine-extension.md`).
 - `the-vm-runs-every-effect` - The old JSON effect engine is gone: every
   effect is a script run by the VM, and each VM action is the engine's own
   code. (user, was D64)
+
+## 14. Sigils and curses
+
+How sigils and curses behave in a Duel. "Sigil" below means both.
+
+- `sigil-effects-use-the-chain` - A sigil's effect that triggers or is
+  activated starts a chain, and players can respond to it like any other
+  effect. Its stat boosts and lasting rules just apply, with no chain.
+  (user) The exceptions below don't.
+- `sigils-without-a-chain` - These 10 use no chain, as in the old engine.
+  Eight are a Summon you perform, like a monster's own summoning procedure,
+  so the Summon itself can be negated: Spirit Sanctuary, Oblivion Fusion
+  Destruction, Unbound Rite, Fusion Time, Spiritual Retribution, Silent Rite,
+  Soul Fusion and Guardian's Call. The other two are Agents of Heaven (as you
+  activate a Field Spell) and the curse Ojamagic (Standby Phase). (user)
+- `sigil-trigger-order` - Effects that trigger at the same time, sigils' and
+  cards' alike, go on the chain in the official order: the turn player's
+  mandatory effects, the other player's mandatory effects, the turn player's
+  optional ones, then the other player's. Each player orders their own.
+  (user)
+- `sigils-are-not-cards` - A sigil is not a card: not a Spell, Trap or
+  monster, never on the field, never targeted, destroyed or counted. So no
+  card's protection stops a sigil's effect, not even "unaffected by card
+  effects" or "cannot be targeted by card effects". (user)
+- `only-sigils-negate-sigils` - No card can negate a sigil's effect. Only
+  another sigil or a curse can (Relic Seal), when its own text says so.
+  (user)
+- `sigil-boosts-add-up` - Several boosts to the same monster are added
+  together, two copies of the same sigil's included (Magic Mirror). (user)
+- `sigil-copies-have-their-own-uses` - Each copy of a sigil has its own "once
+  per turn" and "once per Duel" (Magic Mirror, Copycat Mirror). (user)
+- `sigil-copies-that-share` - The exceptions: these apply once however many
+  copies there are. Their text says so right after the effect, as "(This
+  applies to all Stand Tall sigils.)"; write that note for any new one. (user)
+  The list is read from upstream's code and the old engine. (for review)
+  - One use between the copies: Restless Stone, Let's Go Gambling, Court
+    Audience (both effects), Harpie Lady Sisters' Nest (the protection).
+  - Spent together on the same activation: Solemn Relic, Royal Guard.
+  - The named card is added once: Gadget Stronghold, Metal Coating, LEVEL UP,
+    and the fusions Necrovalley Throne, Gadget Gadget, Machine King's Coating,
+    Level Up Chain, Grandmaster's Scroll.
+  - Not doubled: Stand Tall, Reversed Remedy, The Third Gate (one count) and
+    Sword and Shield (two would switch back).
+- `fused-sigils-replace-their-pieces` - A fusion's pieces are used up, so in
+  the Duel only the fusion's own text and limits exist: it shares no "once
+  per" use with a piece, and has a piece's effect only if its text says so.
+  As upstream (ygo-rogue-duelist `relic_fusions.py`, `fuse`). (for review)
+- `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
+  change the same number, the sigils apply first, then the curses. (user)
