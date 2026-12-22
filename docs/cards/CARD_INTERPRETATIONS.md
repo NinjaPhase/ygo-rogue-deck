@@ -1818,6 +1818,84 @@ Alphabetical.
   opponent rolls. It needs 6 cards in the Deck, so that any roll can be
   carried out. (card text, for review)
 
+### Pharaoh's Inheritance: the monsters
+
+- `normal-monster-filter` - A "Normal Monster" in a filter is `monster &
+  !effect & !ritual & !fusion`: a Ritual or Fusion Monster without an effect
+  isn't one, a Token is (Emissary of the Oasis, Spirit Caller, Man-Thro'
+  Tro': `& !token`). It must be face-up for its Level (a Set monster has
+  none). (OCG rulings, for review)
+- `targets-by-ruling` - A card whose text says no "Target" but whose rulings
+  say it targets is scripted with `target(...)`: Spirit of the Pharaoh (1 to
+  4 Zombies, no more than the free Monster Zones), Aswan Apparition and
+  Nubian Guard (the card to return, which is why The End of Anubis negates
+  them). Cards whose rulings say they don't (Legacy Hunter, Absorbing Kid,
+  Emissary of the Afterlife, Desertapir: "select") use `select` or nothing.
+  (rulings, for review)
+- `theban-nightmare-empty-board` - "No cards in your hand nor in your Spell &
+  Trap Zones": the 5 Spell & Trap Zones only, not the Field Zone, but a Trap
+  Monster in a Monster Zone (Embodiment of Apophis) is a Trap Card there and
+  counts. The opponent's cards never do. (card text and ruling, for review)
+- `legacy-hunter-flipped-by-the-attack` - Mandatory, after the Damage Step:
+  the monster had to be face-down when the attack was declared and flipped by
+  that very attack (Ceasefire flipping it first, Book of Moon after, doesn't
+  count), and Legacy Hunter must still be there (a Man-Eater Bug that
+  destroys it, or both destroyed, doesn't). The opponent returns a random
+  card from their hand to their Deck, which is shuffled; with no card in the
+  hand there is nothing to return. (OCG rulings, for review)
+- `sand-gambler-one-toss` - The 3 coins are one toss: all Heads destroys the
+  opponent's monsters, all Tails destroys the user's own (this card too),
+  anything else nothing. It is an ignition effect and can be used with no
+  monster on either side. (card text, for review)
+- `ghost-knight-of-jackal` - It is a "you can" trigger, once the monster is in
+  the GY, summoning that card (owned by the opponent) to the user's field in
+  face-up Defense Position. Not offered for a monster the user owns, or one
+  that can't be Special Summoned (`summonable`). (rulings, for review)
+- `sent-from-the-hand-to-the-gy` - "Sent from your hand to your Graveyard by
+  an opponent's card effect" (Elephant Statues, Regenerating Mummy:
+  `sent_to_graveyard(this, from = hand, by = $opp)`) holds for a discard or
+  any other way the opponent's effect moves it from its owner's hand to its
+  GY, not for a cost the owner paid or for a discard by the hand limit.
+  "Sent from the hand to the Graveyard" with no cause (Night Assailant:
+  `from = hand`) holds for every way, costs and the hand limit too, and not
+  for a card that went to the field first. (rulings, for review)
+- `night-assailant-not-itself` - The Flip Effect Monster in its owner's GY it
+  returns is not itself (`!this_card`), but may be another copy, even one sent
+  at the same time. It targets. (rulings, for review)
+- `emissary-of-the-afterlife-each-player` - Each player picks from their own
+  Deck, the opponent shown their own cards; a player with no Level 3 or lower
+  Normal Monster adds none and the other still does. The old ruling that both
+  players look at the Decks first when neither has one isn't scripted (a Deck
+  is hidden information; it changes no card). (rulings, for review)
+- `grave-protector` - A monster destroyed by battle (any monster but Grave
+  Protector itself) is shuffled into its owner's Deck, not sent to the GY: no
+  effect of the GY (Sangan, Mystic Tomato) starts, an Extra Deck monster goes
+  back to the Extra Deck, a Token is gone. The monster that destroyed it
+  still counts as having destroyed it (Great Dezard). A banish by battle
+  (Lesser Fiend) or Banisher of the Light wins over it. The old ruling that
+  Slate Warrior's loss still applies isn't scripted. (OCG rulings, for
+  review)
+- `king-of-the-swamp` - Its discard needs "Polymerization" in the Deck, as a
+  condition (the ruling: with no copy it can't be activated). Its Fusion
+  substitute is `substitute: fusion_material`, as the other substitutes.
+  (OCG rulings, for review)
+- `emissary-of-the-oasis` - The first effect is a condition: a face-up Level 3
+  or lower Normal Monster (a Token counts) on its side stops it being chosen
+  as an attack target. The second: its controller takes no battle damage from
+  any battle involving such a monster, on either side (`no_damage_from_battles_with`), and
+  the other player takes theirs as usual. (rulings, for review)
+- `the-end-of-anubis` - An effect that targets a card in a GY is negated as it
+  resolves (the card still goes on the chain and is used up, a Spell or Trap
+  goes to the GY); an effect that activates in a GY (Sangan's search, a GY
+  monster's ignition effect) can't be activated or doesn't start, the same as
+  a negated card on the field. Costs aren't effects: they are still paid.
+  (rulings, for review)
+- `protector-of-the-sanctuary-unimplemented` - Left without a script: "cannot
+  draw except during Draw Phases" also means a card that would make the
+  opponent draw can't be activated (Card Destruction, Reload; not a FLIP
+  effect such as Morphing Jar). The language can't tell which cards those
+  are; a whole new mechanic. (card text, rulings; question for the user)
+
 ## 12. Language design
 
 For anyone adding syntax (see IMPLEMENTING_CARDS.md, Addendum A).

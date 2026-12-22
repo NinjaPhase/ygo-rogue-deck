@@ -412,6 +412,10 @@ impl Duel {
             }
             "discarded_to_graveyard" => Value::Int(self.lasting.discarded_to_grave as i32),
             "destroyed_after_flip" => Value::Int(self.fell(env).is_some_and(|f| f.flipped) as i32),
+            "event_destroyed_after_flip" => {
+                let uid = env.event.and_then(|e| self.tracked(e)).map(|t| t.uid);
+                Value::Int(uid.is_some_and(|u| self.lasting.fell.iter().rev().find(|f| f.uid == u).is_some_and(|f| f.flipped)) as i32)
+            }
             "face_up_destroyed" => {
                 let ps = as_players(st.stack.pop());
                 // Those sent together with the event's card.

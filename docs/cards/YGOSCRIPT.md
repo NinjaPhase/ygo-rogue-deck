@@ -448,6 +448,7 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `damage_step_end_battled(this)` | The end of the Damage Step of its battle, if damage was calculated and the other monster, `$event.card`, is still on the field, wherever this card is by then (Hyper Hammerhead, rule `damage-step-end-battled`) |
 | `attacks_defense_position(this)` | It attacks a monster in Defense Position, `$event.card`, flipped face-up already: before damage calculation (Disc Fighter) |
 | `sent_to_graveyard(this, from = monster_zone)` | Only from a Monster Zone (Makyura the Destructor) |
+| `sent_to_graveyard(this, from = hand)` | From its owner's hand, by any means: discard, cost, hand limit (Night Assailant). With `by = $opp`: by an effect of the opponent's (Elephant Statue of Blessing, Regenerating Mummy) |
 | `destroyed_while_equipped(this)` | This Equip Card was destroyed by a card effect while equipped; it triggers in the GY (Smoke Grenade of the Thief, Blast with Chain) |
 | `monster_returned_to_hand(who)` | Monsters owned by `who` went from the field to the hand, by anything: once each time; `$event.card` is the first of them the effect's conditions hold for (Spring of Rebirth, Spirit's Invitation) |
 | `drawn(this)` | This card was drawn (Parasite Paracide) |
@@ -520,6 +521,7 @@ needs `speed: quick;`, or it would be a trigger of the face-up card
 | `counters_when_destroyed()` | A number: the counters this card had as it was destroyed this turn (Balloon Lizard) |
 | `destroyed_by_card_of(player)` | A card of theirs destroyed this card this turn: the effect's, or the monster it battled (Balloon Lizard, Atomic Firefly) |
 | `destroyed_after_flip()` | The attack that destroyed this card had found it face-down (Atomic Firefly) |
+| `event_destroyed_after_flip()` | The event's card, a monster this one destroyed by battle (`destroys_by_battle(this)`), had been found face-down by that attack (Legacy Hunter) |
 | `attacked_in_defense()` | In the battle just fought this card was the target, in Defense Position (Legendary Jujitsu Master) |
 | `attacker_atk()`, `defender_def()` | Numbers: the attacker's ATK and its target's DEF as damage was last calculated (Two Thousand Needles) |
 | `has_attacked(player, card_name)` | A monster of that name declared an attack this turn while they controlled it, wherever it is now (Burst Stream of Destruction) |
@@ -946,6 +948,9 @@ face-up monster on the field (both sides unless a player is given). A
 | `unaffected_by_opponents_spells(filter)` | Metallizing Parasite - Lunatite |
 | `tributed_atk_doubled(this_card)` | It gains twice the original ATK of the monster Tributed for its Tribute Summon (Great Maju Garzett) |
 | `wins_the_match(this_card)` | The Duel won by its direct attack wins the Match (Victory Dragon) |
+| `no_damage_from_battles_with(filter)` | Its controller takes no battle damage from a battle involving a monster the filter holds for, on either side; the other player takes theirs (Emissary of the Oasis: `face_up & monster & !effect & !ritual & !fusion & level <= 3`) |
+| `shuffle_battle_destroyed(filter)` | A monster destroyed by battle that the filter holds for is shuffled into its owner's Deck instead of going to the GY (Grave Protector: `!this_card`); a banish by battle or Banisher of the Light wins |
+| `negate_graveyard_effects(this_card)` | Effects that target a card in a GY are negated as they resolve, and effects that activate in a GY don't start (The End of Anubis) |
 
 ---
 

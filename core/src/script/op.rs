@@ -936,6 +936,9 @@ pub mod calls {
         // The attack that destroyed this card found it face-down (Atomic
         // Firefly).
         ("destroyed_after_flip", "", 'b'),
+        // The event's card (the monster this one destroyed, in the GY) was
+        // found face-down by the attack that destroyed it (Legacy Hunter).
+        ("event_destroyed_after_flip", "", 'b'),
         // The cards sent to a GY together, now there, that were destroyed
         // face-up on their side of the field (Backfire).
         ("face_up_destroyed", "p", 'c'),
@@ -1515,6 +1518,18 @@ pub mod rule {
     /// attack or change its position while it stays in Attack Position (The
     /// Unhappy Girl).
     pub const PINS_BATTLED: u16 = 131;
+    /// `no_damage_from_battles_with(<filter>)`: its controller takes no
+    /// battle damage from a battle involving a monster it holds for, on
+    /// either side (Emissary of the Oasis).
+    pub const NO_DAMAGE_INVOLVING: u16 = 132;
+    /// `shuffle_battle_destroyed(<filter>)`: a monster it holds for that is
+    /// destroyed by battle is shuffled into its owner's Deck instead of going
+    /// to the GY (Grave Protector: `!this_card`).
+    pub const SHUFFLE_BATTLE_DESTROYED: u16 = 133;
+    /// `negate_graveyard_effects(this_card)`: effects of Spell, Trap and
+    /// Monster Cards that target a card in a GY, or that activate in a GY,
+    /// are negated (The End of Anubis).
+    pub const NEGATE_GRAVE: u16 = 134;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1602,6 +1617,9 @@ pub mod rule {
         ("spares_controllers_traps", SPARES_CONTROLLERS_TRAPS),
         ("never_negated", NEVER_NEGATED),
         ("pins_battled_monsters", PINS_BATTLED),
+        ("no_damage_from_battles_with", NO_DAMAGE_INVOLVING),
+        ("shuffle_battle_destroyed", SHUFFLE_BATTLE_DESTROYED),
+        ("negate_graveyard_effects", NEGATE_GRAVE),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =

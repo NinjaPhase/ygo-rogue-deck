@@ -593,8 +593,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 pub const FUNCTIONS: &[&str] = &[
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
-    "pins_battled_monsters", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
-    "counters_when_destroyed", "destroyed_by_card_of", "destroyed_after_flip", "face_up_destroyed", "equips_that_fit", "attacked_in_defense", "attacker_atk", "has_attacked", "discarded_to_graveyard",
+    "pins_battled_monsters", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
+    "counters_when_destroyed", "destroyed_by_card_of", "destroyed_after_flip", "event_destroyed_after_flip", "face_up_destroyed", "equips_that_fit", "attacked_in_defense", "attacker_atk", "has_attacked", "discarded_to_graveyard",
     "defender_def", "equip_from_graveyard", "no_spell_cards", "lp_become_zero", "set_def_this_turn", "switch_stats_while_face_up",
     "would_discard", "would_damage", "standby_phases", "doubled", "normal_summoned", "declared_name", "declared_number", "excavate_summonable",
     "banished_by_this", "battle_phase_over", "targets_one_monster", "bottom_monster", "unions_on", "linked_to", "union_hosts", "swap_lp", "reflect_effect_damage",
@@ -1659,6 +1659,12 @@ impl Cx<'_> {
                     {
                         0
                     }
+                    // Night Assailant: from its owner's hand.
+                    [Expr { kind: ExprKind::Ident(t), .. }, Expr { kind: ExprKind::Named(n, from), .. }]
+                        if t == "this" && n == "from" && matches!(&from.kind, ExprKind::Ident(f) if f == "hand") =>
+                    {
+                        6
+                    }
                     // Makyura the Destructor: from a Monster Zone.
                     [Expr { kind: ExprKind::Ident(t), .. }, Expr { kind: ExprKind::Named(n, from), .. }]
                         if t == "this" && n == "from" && matches!(&from.kind, ExprKind::Ident(f) if f == "monster_zone") =>
@@ -1686,6 +1692,17 @@ impl Cx<'_> {
                             && matches!(&by.kind, ExprKind::Var(p) if p == "opp") =>
                     {
                         4
+                    }
+                    // Elephant Statue of Blessing: from its owner's hand, by
+                    // an effect of the opponent's.
+                    [Expr { kind: ExprKind::Ident(t), .. }, Expr { kind: ExprKind::Named(n, from), .. }, Expr { kind: ExprKind::Named(b, by), .. }]
+                        if t == "this"
+                            && n == "from"
+                            && matches!(&from.kind, ExprKind::Ident(f) if f == "hand")
+                            && b == "by"
+                            && matches!(&by.kind, ExprKind::Var(p) if p == "opp") =>
+                    {
+                        5
                     }
                     _ => return self.err(&ev.pos, usage),
                 };

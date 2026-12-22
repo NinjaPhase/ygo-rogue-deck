@@ -417,6 +417,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
             Some([ev, _, 2]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MilledByOpp,
             Some([ev, _, 4]) if ev == event::SENT_TO_GRAVEYARD => Trigger::HandOrDeckByOpp,
+            Some([ev, _, 5]) if ev == event::SENT_TO_GRAVEYARD => Trigger::HandByOpp,
+            Some([ev, _, 6]) if ev == event::SENT_TO_GRAVEYARD => Trigger::HandToGrave,
             Some([ev, _, 3]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MonsterZoneToGrave,
             Some([ev, _, _]) if ev == event::TURNED_FACE_UP => Trigger::TurnedFaceUp,
             Some([ev, _, _]) if ev == event::DEFEATS => Trigger::Defeats,

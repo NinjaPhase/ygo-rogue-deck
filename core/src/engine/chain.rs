@@ -250,6 +250,15 @@ impl Duel {
     /// negated as it resolves, and its card destroyed by the protecting
     /// card's effect (no chain: rule `negate-targeting-effects`).
     fn targeting_negated(&mut self, link: &Link, ev: &mut Vec<Event>) -> bool {
+        // The End of Anubis: an effect that targets a card in a GY is
+        // negated (rule `end-of-anubis`).
+        if !self.live_rules(rule::NEGATE_GRAVE).is_empty() {
+            let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len()));
+            if link.targets[costs.min(link.targets.len())..].iter().any(|&(at, _, _)| at.loc == Location::Grave) {
+                ev.push(Event::Negated { player: link.player, card: link.card, by: None });
+                return true;
+            }
+        }
         let kind = match self.card(link.card).map(|c| c.kind) {
             Some(CardKind::Spell) => rule::NEGATE_SPELLS_TARGETING,
             Some(CardKind::Trap) => rule::NEGATE_TRAPS_TARGETING,

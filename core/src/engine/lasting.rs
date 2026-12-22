@@ -140,6 +140,9 @@ pub(super) struct Lasting {
     /// Cards leaving their owner's hand by an effect of the opponent's, on
     /// their way to the GY (Despair from the Dark).
     pub(super) opp_from_hand: Vec<CardId>,
+    /// Cards taken out of a hand and not yet put anywhere (Night Assailant:
+    /// sent from the hand to the GY).
+    pub(super) from_hand: Vec<crate::pile::Uid>,
     pub(super) ritual_exact: bool,
     /// Cards one event happened to at once (banished, destroyed or drawn
     /// together), by the first of them: `$event.cards`.

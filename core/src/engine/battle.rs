@@ -865,6 +865,13 @@ impl Duel {
                 out.damage[r.player] = None;
             }
         }
+        // Emissary of the Oasis: its controller takes none from a battle
+        // involving a monster the rule holds for, on either side.
+        for (at, pred) in self.live_rules(rule::NO_DAMAGE_INVOLVING) {
+            if !as_effect[at.player] && [a_ref, d_ref].into_iter().any(|r| self.script_pred_on(at, pred, r)) {
+                out.damage[at.player] = None;
+            }
+        }
         // Tornado Wall: its controller takes none from the opponent's
         // attacking monsters.
         if op != tp && self.spared_attacks(op) && !as_effect[op] {
