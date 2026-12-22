@@ -2331,6 +2331,142 @@ Alphabetical.
   and discard (Graceful Charity), and the face-down ATK. Ultimate Insect LV3
   and Silent Swordsman LV7 are the other agents'. (for review)
 
+### Later cards Rogue Mode uses: Series 6 to 12
+
+Cards first printed in OCG Series 6 to 12 that Rogue Mode's packs and decks
+use, scripted in the set that first printed them. Texts are the cards' current
+text (PSCT); where the OCG and TCG texts differ the rule says which was used.
+
+- `amazoness-trainee` - Its first effect is `bottom_battle_destroyed`: a
+  monster destroyed by battle with it goes to the bottom of its owner's Deck,
+  face-down, instead of the GY. The second effect (it gains 200 ATK) is
+  `defeats(this)`, so it still works with the monster in the Deck. Known gap:
+  with Grave Protector's shuffle also holding for the same monster, the
+  engine picks the shuffle; the owner should choose. (card text, for review)
+- `mirror-of-yata` - The "return it to the hand" of the equipped Spirit is the
+  Spirit's own End Phase effect with a question added as it resolves
+  (`optional_spirit_return`), not a second effect; "destroy this card instead
+  of the monster" is `equip_destroyed_instead`: only for destruction by
+  battle (the text's "by battle"). Its Equip Card is destroyed if the
+  monster stops being a Spirit. (card text, for review)
+- `orb-of-yasaka` - The LP gain is the original ATK of the monster the
+  equipped Spirit destroyed by battle. "If the equipped monster returns to the
+  hand, add this card to the hand" fires only while the host was face-up
+  under its controller (`equipped_returned_to_hand`); the Orb goes to the GY
+  with it and comes back from there. (card text, for review)
+- `aegis-of-the-ocean-dragon-lord` - "Until the End Phase" lasts through the
+  End Phase's effects, to the turn's end: the protection is `this_turn(...)`
+  for the face-up Level 3 or lower WATER monsters you control as it resolves
+  and any that arrive later. Battle and effect destruction are both covered.
+  (card text, for review)
+- `forgotten-temple-of-the-deep` - Its name is "Umi" while it is face-up on the
+  field (`name_becomes(umi)`), so "Umi" cards (Torpedo Fish, Invader of
+  Darkness) count it; only the name, not Umi's own boosts (the card says so).
+  The monster it banishes comes back in the End Phase of that turn only if the
+  monster is still banished then. (card text, for review)
+- `water-hazard` - The ignition effect works from the Spell and Trap Zone, in
+  your Main Phase, with no monsters on your side to activate and to resolve.
+- `the-world-tree` - It is three effects, each paying 1, 2 or 3 Flower
+  Counters (the text's "any number" is those three amounts, no more can be
+  used at once); the player says which when more than one can be used
+  (`prompt:` on each). The Counter is put on once for each destruction batch
+  that destroyed face-up Plants, whatever their number (`left_as_race`):
+  "each time a face-up Plant-Type monster(s) is destroyed" is one trigger for
+  monsters destroyed together. The 400 ATK/DEF gain stays when the card
+  leaves. (card text, for review)
+- `gigantic-cephalotus` - "Each time a Plant-Type monster is sent from the
+  field to the GY": once for those sent together (`monsters_left_field`),
+  face-up as it left; Cephalotus's own departure doesn't count. The 200 ATK
+  lasts while it is face-up. (card text, for review)
+- `tytannial-princess-of-camellias` - Two effects: negating a Spell/Trap
+  Card's activation (`card_activated`) and a monster effect's (`activated`);
+  "targets a card(s) on the field" needs the activation to target a card
+  there. The Tribute is the cost (any face-up Plant, itself too). (card
+  text, for review)
+- `dna-checkup` - The opponent declares the two Attributes, the second not the
+  first; the face-down monster is then revealed: if its Attribute is one of
+  them the opponent draws 2, if not you draw 2. (card text, for review)
+- `fish-depth-charge` - Yugipedia's text (Tribute 1 Fish, target 1 card,
+  destroy it, draw 1 if you did) is used: the Tribute is the cost, the card
+  is targeted as it activates. (card text, for review)
+- `red-eyes-wyvern` - The text is the PSCT one ("Red-Eyes" Normal Monster
+  from the GY or Deck...). The exception for "Red-Eyes B. Chick" that some
+  printings carry is left out: that card is not in the card pool. (card
+  text, for review)
+- `amazoness-scouts` - The text is the OCG Quick Effect one: it affects
+  the "Amazoness" monsters you control as it resolves (`this_turn(..., current)`),
+  and needs another one to Tribute itself for. (OCG text, for review)
+- `card-of-demise` - Follows ygopro's script: it can't be activated if its
+  player already Special Summoned this turn (the cost then forbids further
+  Special Summons for the turn). The opponent takes no damage of any kind for
+  the rest of the turn, and the End Phase sends the whole hand to the GY.
+  (ygopro, for review)
+- `giant-rex` - Its banished effect works from any zone it was banished from,
+  and is "you can": the player is asked. It gains 200 ATK for each banished
+  Dinosaur of its controller's at that moment, itself no longer banished.
+  (card text, for review)
+- `juragedo` - The Quick Effect "Special Summon from your hand during the
+  Battle Step" works in either player's Battle Step (`battle_step()`); "gains
+  1000 ATK until the end of the next turn" is until the end of the turn after
+  this one (`end_of_next_turn`). (card text, for review)
+- `ancient-dragon` - "By a direct attack": a battle against a monster doesn't
+  count, nor damage from an effect; the Level and ATK rises stay while it is
+  face-up. (card text, for review)
+- `soul-charge` - Any number of monsters up to the free zones; it costs 1000 LP
+  for each one that was Special Summoned; its player has no Battle Phase that
+  turn (`no_battle_phase`, a cost) and can't activate it after having had
+  one. (card text, for review)
+- `dark-renewal` - The summoned monster and the Spellcaster are chosen as it
+  activates; if either is gone as it resolves, nothing happens. The DARK
+  Spellcaster is Special Summoned only if the player says yes and has room.
+  (card text, for review)
+- `half-or-nothing` - The attacker's controller chooses the mode as the effect
+  resolves; the halving applies to every monster they control at that time
+  until the end of the Battle Phase. (card text, for review)
+- `roulette-spider` - A Quick-Play Spell answering an attack declaration (the
+  engine now allows that, besides Traps): rolls 1 to 6; 3 and 4 change the
+  attack target and calculate damage with the chosen monster; 5 negates the
+  attack and deals damage equal to the attacker's ATK. (card text, for review)
+- `attack-guidance-armor` - The mode is chosen by the optional target: choose a
+  monster on either field to change the attack target to it (the attacker's
+  controller's own monster is then a target the attack is aimed at, and
+  damage calculation is performed); choose none to destroy the attacking
+  monster. (card text, for review)
+- `toon-cards` - A Toon monster in a hand, Deck or GY is recognised by its Type
+  (`toon`); on the field it must be face-up. Comic Hand's controlled monster
+  is "treated as a Toon" (`treated_as_toon`), so Toon World's rules apply
+  to it. "Toon Dark Magician"'s discard is any "Toon" card (`archetype("Toon")`),
+  the Special Summon excludes itself. (card text, for review)
+- `swamp-mirrorer` - Declares any Type and any Attribute from the lists the
+  game has, Divine-Beast and DIVINE included (as ygopro, RACE_ALL and
+  ATTRIBUTE_ALL), as it is activated; it is a Normal Monster of that Type
+  and Attribute while in the Monster Zone and still a Trap Card. It needs a
+  free Monster Zone to be activated. (ygopro, for review)
+- `tiki-curse` - The destroying works only if Tiki Curse Special Summoned
+  itself (not by "Magical Hats"); another Trap Card that is a monster of the
+  same controller battling an opponent's monster that is still on the field
+  after damage calculation is what it answers. A Trap monster destroyed in
+  that battle doesn't set it off (the engine needs it on the field). (OCG
+  rulings, for review)
+- `rogue-s6-unscripted` - Ten stay without a script, each for a reason the
+  engine can't say yet: Obelisk the Tormentor, Slifer the Sky Dragon and The
+  Winged Dragon of Ra (Normal Summon that needs exactly 3 Tributes and can't
+  be Set, its summon can't be negated and nothing can be activated in answer
+  to it, Special Summon sends it to the GY in the End Phase; Slifer's ATK from
+  the hand size and its -2000 for monsters summoned to the opponent's side;
+  Ra's LP payment and "cannot be Special Summoned"); Tiki Soul (replaces the
+  destruction of a Trap monster with Setting it: a "would be destroyed"
+  replacement that asks its controller); Tiki Peace (Special Summons another
+  Continuous Trap from the GY or banishment as a Normal Monster that is not a
+  Trap and is named "Tiki Peace" even face-down); Ms. Judge and Proton Blast
+  (hooks into other cards' coin tosses: before an effect resolves, and
+  right after it); Cybernetic Fusion Support (a once-only, this-turn
+  permission to use banished materials for a Fusion Summon); Legion the Fiend
+  Jester (an extra Tribute Summon of one Type, "in addition to your Normal
+  Summon", whose order against the ordinary Normal Summon must be the
+  player's choice); The Seal of Orichalcos (once per Duel; the lowest-ATK
+  monster can't be targeted for an attack). (for review)
+
 ## 12. Language design
 
 For anyone adding syntax (see IMPLEMENTING_CARDS.md, Addendum A).
