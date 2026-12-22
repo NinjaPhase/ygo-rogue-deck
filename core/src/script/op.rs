@@ -2269,6 +2269,10 @@ pub mod event {
     /// `returned_to_deck(this)`: this card, face-up on the field, was
     /// returned to the Deck; it activates there (Serpentine Princess).
     pub const RETURNED_TO_DECK: u16 = 33;
+    /// `added_from_deck(this)`: this card was added from the Deck to the
+    /// hand by a card effect, drawing included; it activates in the hand
+    /// (Watapon).
+    pub const ADDED_FROM_DECK: u16 = 145;
     /// `left_field(this)`: this card, face-up, left the field; its effect
     /// applies at once, with no chain (Spiritual Energy Settle Machine).
     pub const LEFT_FIELD: u16 = 34;

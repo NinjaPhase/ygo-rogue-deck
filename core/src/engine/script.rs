@@ -3635,6 +3635,13 @@ impl Duel {
                     }
                     let n = self.players[p].hand.len().saturating_sub(before);
                     drawn.extend((before..self.players[p].hand.len()).map(|k| CardRef::hand(p, k)));
+                    // Watapon: drawn by a card effect.
+                    for k in before..self.players[p].hand.len() {
+                        let at = CardRef::hand(p, k);
+                        if let Some(id) = self.card_at(at).filter(|&id| self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AddedFromDeck))) {
+                            self.spawn_trigger(at, id, Trigger::AddedFromDeck, None);
+                        }
+                    }
                     // Greed counts them while it is face-up.
                     if n > 0 {
                         let turn = self.turn;
@@ -4137,6 +4144,10 @@ impl Duel {
                     // (Sangan's `cannot_activate($user, $out.1)` after
                     // `add_to_hand($out.1)` locks the card added).
                     let now = if self.players[r.player].hand.len() > before { CardRef::hand(r.player, before) } else { r };
+                    // Its own effect on being added from the Deck (Watapon).
+                    if r.loc == Location::Deck && now.loc == Location::Hand && self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AddedFromDeck)) {
+                        self.spawn_trigger(now, card, Trigger::AddedFromDeck, None);
+                    }
                     for (_, slot) in st.outs.iter_mut().chain(st.targets.iter_mut()) {
                         for x in slot.iter_mut().filter(|x| **x == r) {
                             *x = now;

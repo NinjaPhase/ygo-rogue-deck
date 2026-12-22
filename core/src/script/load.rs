@@ -433,6 +433,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::BECOMES_FACE_UP => Trigger::BecomesFaceUp,
             Some([ev, _, _]) if ev == event::ANY_PLAYER_BATTLE_DAMAGE => Trigger::AnyPlayerBattleDamage,
             Some([ev, _, _]) if ev == event::DRAWN => Trigger::Drawn,
+            Some([ev, _, _]) if ev == event::ADDED_FROM_DECK => Trigger::AddedFromDeck,
             Some([ev, 0, _]) if ev == event::RETURNED_TO_DECK => Trigger::ReturnedToDeck,
             Some([ev, 0, _]) if ev == event::LEFT_FIELD => Trigger::LeftField,
             Some([ev, 0, _]) if ev == event::DESTROYED_WHILE_EQUIPPED => Trigger::DestroyedWhileEquipped,

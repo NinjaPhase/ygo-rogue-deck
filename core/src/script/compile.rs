@@ -642,7 +642,7 @@ pub const FUNCTIONS: &[&str] = &[
     "cannot_change_position", "cannot_set", "card_activated", "change_position", "choose_player",
     "control_changed", "count", "damage", "declare", "declared", "destroy", "destroy_at", "destroyed_in_battle", "sent_by_opponent",
     "destroy_instead", "destroyed", "destroyed_by_battle", "direct_attack", "discard", "discarded",
-    "discarded_from_hand", "draw", "drawn", "drew", "during", "end_battle_phase", "equip",
+    "added_from_deck", "discarded_from_hand", "draw", "drawn", "drew", "during", "end_battle_phase", "equip",
     "equip_monster", "equipped", "equipped_to", "equips_of", "excavate", "flip", "flipped",
     "free_zones", "lp_amount", "fusion_summon", "gain_lp", "give_control", "grave_damage", "halve_attackers",
     "halve_def_against", "halve_then_double_original", "hand_cost", "if", "keep_position", "link", "lock_position", "lock_zones", "look", "lose_lp", "lp",
@@ -1577,6 +1577,18 @@ impl Cx<'_> {
                 put_smart(&mut self.out, op::event::DREW);
                 put_smart(&mut self.out, who);
                 put_smart(&mut self.out, k);
+                Ok(())
+            }
+            // Watapon.
+            "added_from_deck" => {
+                let [Expr { kind: ExprKind::Ident(t), .. }] = ev_args.as_slice() else { return self.err(&ev.pos, "`added_from_deck` takes `this`: added_from_deck(this)") };
+                if t != "this" {
+                    return self.err(&ev.pos, "`added_from_deck` takes `this`: added_from_deck(this)");
+                }
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::ADDED_FROM_DECK);
+                put_smart(&mut self.out, 0);
+                put_smart(&mut self.out, 0);
                 Ok(())
             }
             // Parasite Paracide.

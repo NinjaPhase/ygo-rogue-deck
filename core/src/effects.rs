@@ -269,6 +269,9 @@ pub enum Trigger {
     EquipCardLeft,
     /// This card was drawn (Parasite Paracide).
     Drawn,
+    /// This card was added from the Deck to the hand by a card effect
+    /// (Watapon).
+    AddedFromDeck,
     /// This card, face-up on the field, was returned to the Deck: it
     /// activates there (Serpentine Princess).
     ReturnedToDeck,

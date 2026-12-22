@@ -448,6 +448,18 @@ card the_earth_hex_sealed_fusion {
     }
 }
 
+// Rule `watapon`: any Deck-to-hand by a card effect, a draw included; not the
+// Draw Phase draw.
+card watapon {
+    effect {
+        label: "If this card is added from your Deck to your hand by a card effect: You can Special Summon this card.";
+        condition: [ when(added_from_deck(this)) ];
+        optional: true;
+        prompt: "Special Summon Watapon?";
+        resolve: [ special_summon(this) ];
+    }
+}
+
 // Traps.
 
 card assault_on_ghq {

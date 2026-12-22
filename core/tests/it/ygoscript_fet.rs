@@ -1134,3 +1134,23 @@ fn the_earth_hex_sealed_fusion_summons_only_an_earth_fusion_monster() {
     d.players[0].extra = vec![27134689].into();
     assert!(options_at(&d, CardRef::monster(0, 0)).is_empty());
 }
+
+pub const WATAPON: CardId = 87774234;
+pub const POT_OF_GREED_FET: CardId = 55144522;
+
+#[test]
+fn watapon_can_be_special_summoned_when_a_card_effect_draws_it() {
+    let mut d = duel(&[POT_OF_GREED_FET]);
+    d.players[0].deck = vec![SILVER_FANG, WATAPON, SILVER_FANG].into();
+    play(&mut d, hand0(), any);
+    assert_eq!(monsters(&d, 0), vec![WATAPON], "drawn by Pot of Greed, summoned");
+}
+
+#[test]
+fn watapon_is_not_summoned_by_the_draw_phase_draw() {
+    let mut d = duel(&[]);
+    d.players[1].deck = vec![SILVER_FANG, WATAPON].into();
+    next_turn(&mut d, Phase::Main1);
+    assert!(d.players[1].hand.contains(&WATAPON));
+    assert!(monsters(&d, 1).is_empty());
+}
