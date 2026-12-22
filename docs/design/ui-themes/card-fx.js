@@ -2,7 +2,7 @@
 // short scene each on the battle mockup. Drawn with fx-core.js, so (like the
 // battle lab) a frame depends only on its time.
 //
-// URL: ?fx=<key> &v=<variant> &bg=dark|bright &reduced=on &sound=off
+// URL: ?fx=<key> &v=<idea> &c=<case> &bg=dark|bright &reduced=on &sound=off
 //      &freeze=MS (hold that frame)
 (function () {
   const { EL, CY, MG, RED, clamp, lerp, seg, outC, inC, inOut, outBack, env, rnd, rgba, fmt, P, CX, CY0, mk, images, load, dot, add, poly, line, burst, stream, ring, bolt, star, hexShield, outline, card, wreck, use } = window.FXC;
@@ -19,7 +19,7 @@
   };
 
   // ---------------------------------------------------------------- the board
-  const ID = { dm: 46986414, bewd: 89631139, skull: 70781052, jinn: 97590747, elf: 69140098, sangan: 26202165, kuriboh: 40640057, bug: 54652250, breaker: 71413901, gaia: 6368038, curse: 28279543, champion: 66889139, bls: 5405694, lady: 7572887, faith: 31560081, sheep: 73915052, celtic: 91152256,
+  const ID = { dm: 46986414, bewd: 89631139, skull: 70781052, jinn: 97590747, elf: 69140098, sangan: 26202165, kuriboh: 40640057, bug: 54652250, breaker: 71413901, gaia: 6368038, curse: 28279543, haunted: 97077563, champion: 66889139, bls: 5405694, lady: 7572887, faith: 31560081, sheep: 73915052, celtic: 91152256,
     reborn: 83764718, pot: 55144522, hole: 53129443, raigeki: 12580477, mst: 5318639, mirror: 44095762, jammer: 77414722, tools: 3819470, poly: 24094653, blackRitual: 55761792, scapegoat: 73915051, axe: 40619825, umi: 22702055, yami: 59197169, heart: 4031928, compulsory: 94192409, rush: 70046172, hinotama: 46130346, keto: 84257639, fissure: 66788016, gemini: 69140098 };
   // Monsters: ATK, DEF.
   const ST = { [ID.dm]: [2500, 2100], [ID.bewd]: [3000, 2500], [ID.skull]: [2500, 1200], [ID.jinn]: [1800, 1000], [ID.elf]: [1900, 900], [ID.sangan]: [1000, 600], [ID.kuriboh]: [300, 200], [ID.bug]: [450, 600], [ID.breaker]: [1600, 1000], [ID.gaia]: [2300, 2100], [ID.curse]: [2000, 1500], [ID.champion]: [2600, 2100], [ID.bls]: [3000, 2500], [ID.lady]: [1500, 1600], [ID.faith]: [300, 400], [ID.sheep]: [0, 0], [ID.celtic]: [1400, 1200] };
@@ -87,6 +87,15 @@
       burst(t / 1000, { x: px, y: py + 8, jx: 70, jy: 20, n: Math.round(20 * w), speed: 330 * w, spread: Math.PI * 2, life: .5, size: 2.2, g: 160, colors: [el.a, el.b, el.c], seed: 5 });
     });
   }
+  // A card coming to pose `to` between `a` and `b` ms, from a slot or from the
+  // hand ('h3': the fourth card). Nothing while it's still in the hand.
+  function bring(t, id, from, to, a, b, arc = 60) {
+    if (from[0] === 'h' && t < a) return null;
+    if (from[0] !== 'h') plate(from, id, 1 - seg(t, a, a + 80));
+    return [img(id), lerpPose(from[0] === 'h' ? hand(+from[1]) : lie(from), to, inOut(seg(t, a, b)), arc)];
+  }
+  // A Ritual's two Tributes and where they come from.
+  const offers = c => [[ID.skull, c === 'hand' ? 'h4' : 'ym0'], [ID.sangan, c === 'field' ? 'ym4' : 'h3']];
   // Lights travelling from one field point to another.
   function lights(t, from, to, el, o = {}) {
     const { n = 26, dur = 360, gap = 160, arc = 80, wide = 70, size = 8, seed = 41 } = o;
@@ -141,10 +150,26 @@
   const bigCard = 'The card fades in large over the field (0.65 s), then is in its zone.';
   const boom = 'The card fades in large with a white boom (0.9 s) and its zone glows. Spells, Traps and monster effects look the same.';
   const slide = 'It slides to the Graveyard in 0.35 s. Destroyed, Tributed, discarded and used cards all go the same way.';
+  // The three board wipes' first ideas.
+  const wipe = v => { const base = { ym1: ID.dm, ym3: ID.celtic, om1: ID.jinn, om3: ID.elf, os1: 'back' };
+        if (v === 'hole') return { board: { ...base, ys2: ID.hole }, own: ['ym1', 'ym3', 'om1', 'om3'], end: 2100, hit: 1380, shake: [[500, 4], [1380, 16]], flash: [[1380, .5]], sounds: [[0, 'activate.wav', .7], [200, 'pack_swell.wav'], [1360, 'pack_boom.wav', 1, .7], [1380, 'destroyed.wav']], dim: t => .65 * env(t, 0, 400, 1400, 1900),
+          under: t => { zoneGlow('ys2', K.spell, env(t, 0, 100, 600, 1000)); gate(0, 0, 200 * outC(seg(t, 160, 800)) * (1 - inC(seg(t, 1250, 1380))), K.fusion, env(t, 160, 400, 1370, 1400), t * 2.2); },
+          world(t) { ['ym1', 'ym3', 'om1', 'om3'].forEach((s, i) => { const q = at(s), e = inC(seg(t, 380 + i * 60, 1180 + i * 60)), r = Math.hypot(q.x, q.y) * (1 - e), an = Math.atan2(q.y, q.x) - e * 5.5; plate(s, base[s], 1 - seg(t, 200, 340)); if (e < 1) card(img(base[s]), { ...lie(s), x: Math.cos(an) * r, y: Math.sin(an) * r, z: 26 * Math.sin(Math.min(1, e * 1.4) * Math.PI) + (t > 300 ? 3 : 0), rz: lie(s).rz - e * 9, s: 1 - .93 * e }, { tint: rgba(K.fusion.d, .8 * e) }); }); add(() => { const [x, y] = P(0, 0, 6); for (let i = 0; i < 50; i++) { const k = (t / 700 + rnd(17, i)) % 1, q = rnd(17, i, 1) * 7 + k * 3, r = 330 * (1 - k) ** 1.4, [a, b, s] = P(Math.cos(q) * r, Math.sin(q) * r, 4); dot(a, b, 6 * s, i % 3 ? K.fusion.a : K.fusion.c, k * env(t, 250, 500, 1200, 1380)); } star(x, y, 420 * outC(seg(t, 1380, 1480)), K.fusion.a, env(t, 1370, 1390, 1430, 1720), 4); for (const d of [0, 90]) ring(0, 0, 2, 480 * outC(seg(t, 1380 + d, 1960)), K.fusion.b, 5, t > 1380 + d ? 1 - seg(t, 1440, 1960) : 0); }); } };
+        if (v === 'raigeki') return { board: { ...base, om0: ID.sangan, ys2: ID.raigeki }, own: ['om0', 'om1', 'om3'], show: ID.raigeki, end: 1800, hit: 420, shake: [[420, 9], [580, 9], [740, 12]], flash: [[420, .25], [740, .3]], sounds: [[0, 'activate.wav', .7], [400, 'pack_thunder_clap.mp3'], [580, 'pack_thunder_dry.mp3', .8], [740, 'destroyed.wav']], dim: t => .6 * env(t, 0, 300, 1000, 1500),
+          under: t => zoneGlow('ys2', K.spell, env(t, 0, 100, 600, 1000)),
+          world(t) { [['om0', ID.sangan], ['om1', ID.jinn], ['om3', ID.elf]].forEach(([s, id], i) => { const u = t - 420 - i * 160, p = lie(s), [x, y] = P(p.x, p.y, 6); if (u < 40) { plate(s, id, u < 0 ? 1 : 0); card(img(id), p, { white: u > 0 ? 1 : 0 }); } else wreck('burn', img(id), p, u - 40, -1, EL.light); add(() => { const a = env(u, -30, 0, 70, 280); if (a > 0) { for (let j = 0; j < 3; j++) bolt([x + (rnd(5, i, j) - .5) * 260, -60], [x, y], (t / 45 | 0) * 5 + j + i * 20, j ? '#9fd0ff' : '#e8f4ff', j ? 2.5 : 7, a, 60); dot(x, y, 170 * a, '#9fd0ff', a); ring(p.x, p.y, 2, 130 * outC(seg(u, 0, 280)), '#cfe8ff', 3, a); } burst(u / 1000, { x, y, n: 26, speed: 480, life: .5, size: 2.4, shape: 'streak', g: 500, colors: ['#ffffff', '#9fd0ff', '#ffd34d'], seed: 60 + i }); }); lights(u - 420, at(s), at('og'), K.grave, { seed: 41 + i }); }); } };
+        return { board: { ...base, ys1: 'back' }, own: ['om1', 'om3', 'ys1'], show: ID.mirror, end: 2100, hit: 900, shake: [[620, 7], [980, 12]], flash: [[900, .4]], sounds: [[0, 'attack.wav', .7], [300, 'activate.wav', 1, 1.1], [620, 'pack_clank.wav'], [880, 'cyber_whoosh.mp3'], [980, 'pack_boom.wav', .8], [1000, 'destroyed.wav']], dim: t => .5 * env(t, 200, 400, 1200, 1700),
+          world(t) {
+            const o = at('om1'), rush = inC(seg(t, 420, 620)), rb = outC(seg(t, 620, 900)), pa = lie('om1', 0, { y: lerp(lerp(o.y, -22, rush), o.y, rb), z: 60 * env(t, 0, 200, 560, 900) }); const mir = env(t, 420, 560, 900, 1060);
+            activation(t - 260, 'ys1', ID.mirror, K.trap, { set: true, hold: 700, down: 900 }); for (const [s, id, p, d] of [['om1', ID.jinn, pa, 0], ['om3', ID.elf, lie('om3'), 70]]) { const u = t - 980 - d; plate(s, id, 1 - (s === 'om1' ? seg(t, 0, 80) : seg(t, 900, 980))); if (u < 0) card(img(id), p, { white: .9 * seg(u, -80, 0) }); else wreck('shatter', img(id), lie(s), u, -1, K.trap); lights(u - 320, at(s), at('og'), K.grave, { seed: 41 + d }); }
+            if (mir > 0) { const A = P(-265, 6, 0), B = P(265, 6, 0), h = 150 * outC(seg(t, 420, 580)); add(() => { const gr = g.createLinearGradient(0, A[1], 0, A[1] - h); gr.addColorStop(0, rgba('#bfe8ff', .5 * mir)); gr.addColorStop(1, rgba(K.trap.a, .12 * mir)); poly([A, B, [B[0], B[1] - h], [A[0], A[1] - h]], gr); line([A, [A[0], A[1] - h], [B[0], B[1] - h], B, A], rgba('#e8f8ff', mir), 2.4); for (let i = 0; i < 7; i++) { const x = lerp(A[0], B[0], (i / 7 + t / 2600) % 1); line([[x, A[1]], [x + 34, A[1] - h]], rgba('#ffffff', .35 * mir), 5); } const [x] = P(o.x, 0); hexShield(x, A[1] - 44, t - 620, '#bfe8ff'); for (const s of ['om1', 'om3']) { const q = at(s), b = P(q.x, q.y, 14), a = env(t, 860, 900, 990, 1160), S = [x, A[1] - 46], k = outC(seg(t, 860, 980)), E = [lerp(S[0], b[0], k), lerp(S[1], b[1], k)]; line([S, E], rgba(K.trap.a, a * .6), 18); line([S, E], rgba('#ffffff', a), 6); dot(b[0], b[1], 110, K.trap.b, env(t, 960, 1000, 1010, 1240)); } }); }
+          } }; };
+  const NEW = window.CARD_FX_IDEAS({ G: () => g, K, ID, BOARD, FACE, at, lie, hand, lerpPose, img, turned, stand, mid3, zoneGlow, pillar, seal, gate, land, lights, tag, frame, motes, plate, hologram, activation, onPile, num, starAt, bring, offers });
+  const SH = window.CARD_FX_IDEAS.shared;
   const FX = {
     // ---- summons
     normal: { group: 'Summons', name: 'Normal Summon', today: bigCard, v: { drop: 'Drop', build: 'Data build' }, cards: [ID.celtic],
-      note: 'Drop: played from the hand, it hangs for a moment, then lands with weight. Data build: the zone prints it from the bottom up.',
+      note: { drop: 'Played from the hand, it hangs for a moment, then lands with weight.',  build: 'The card becomes data on its way to the zone, and the zone prints it from the bottom up.' },
       make: v => (v === 'drop' ? { own: ['ym2'], hand: 2, end: 1050, hit: 470, shake: [[470, 5]], sounds: [[0, 'cyber_whoosh.mp3', .6], [440, 'summon.wav']],
         under: t => zoneGlow('ym2', K.you, .8 * env(t, 60, 260, 440, 480)),
         world(t) {
@@ -158,7 +183,7 @@
           const y = lerp(142, 18, seg(t, 160, 700)); if (t > 100 && t < 720) add(() => { const a = P(26 - 80, y, 3), b = P(54, y, 3); line([a, b], rgba(CY, .5), 9); line([a, b], '#fff', 2); });
           plate('ym2', ID.celtic, seg(t, 800, 940));
         } }) },
-    tribute: { group: 'Summons', name: 'Tribute Summon', today: 'The Tributes slide to the Graveyard, then the monster is shown like any other Summon.', cards: [ID.bewd, ID.sangan, ID.kuriboh],
+    tribute: { group: 'Summons', name: 'Tribute Summon', today: 'The Tributes slide to the Graveyard, then the monster is shown like any other Summon.', v: { light: 'Light' }, cards: [ID.bewd, ID.sangan, ID.kuriboh],
       note: 'The Tributes turn to light, the light goes into the zone, and the monster comes down on it from high up. It hits harder than a Normal Summon.',
       make: () => ({ board: { ...BOARD, ym1: ID.sangan, ym3: ID.kuriboh }, own: ['ym1', 'ym2', 'ym3'], hand: 4, end: 1850, hit: 1180, shake: [[1180, 15]], flash: [[1180, .3]], sounds: [[0, 'pack_rise.wav', .7, 1.2], [1120, 'summon.wav'], [1180, 'pack_boom.wav', .9, .9]], dim: t => .35 * env(t, 0, 300, 1300, 1700),
         under(t) { seal(0, 80, 92 * outC(seg(t, 260, 620)), K.tribute, env(t, 260, 500, 1160, 1450), t, 3); },
@@ -173,7 +198,7 @@
           land(t - 1180, 'ym2', K.tribute, 1.8); if (t > 1180) add(() => starAt(P(0, 80, 8), 230 * outC(seg(t, 1180, 1260)), K.tribute.a, 1 - seg(t, 1200, 1400), 4)); plate('ym2', ID.bewd, seg(t, 1400, 1560));
         } }) },
     special: { group: 'Summons', name: 'Special Summon', today: bigCard + ' Its sound is the only difference from a Normal Summon.', v: { gate: 'Gate', beam: 'Beam' }, cards: [ID.breaker],
-      note: 'Gate: a hole opens in the zone and the monster rises out of it. Beam: it comes down a column of light, turning. Neither starts from the hand, so it can’t be taken for a Normal Summon.',
+      note: { gate: 'A hole opens in the zone and the monster rises out of it. It doesn’t start from the hand, so it can’t be taken for a Normal Summon.',  beam: 'It comes down a column of light, turning as it falls.' },
       make: v => (v === 'gate' ? { own: ['ym2'], end: 1250, hit: 880, shake: [[880, 5]], sounds: [[0, 'cyber_whoosh.mp3', .8, .8], [260, 'specialsummon.wav']], dim: t => .25 * env(t, 0, 200, 850, 1150),
         under: t => gate(0, 80, 76 * outBack(seg(t, 0, 280)) * (1 - inC(seg(t, 780, 960))), K.fusion, 1, t),
         world(t) {
@@ -182,7 +207,7 @@
         } } : { own: ['ym2'], end: 1150, hit: 760, shake: [[760, 5]], sounds: [[0, 'specialsummon.wav']],
         under: t => seal(0, 80, 80 * outC(seg(t, 0, 260)), K.you, env(t, 0, 160, 700, 980), t, 4),
         world(t) { pillar(0, 80, 46 * outC(seg(t, 60, 260)), 640, K.you, env(t, 60, 240, 620, 900)); const e = inOut(seg(t, 160, 760)), p = { ...lie('ym2'), z: 420 * (1 - e), rx: FACE * (1 - e), rz: (1 - e) * 2.6 }; if (t > 160) card(img(ID.breaker), p, { white: 1 - seg(t, 500, 860), glow: 1 - seg(t, 760, 1050), color: CY }); land(t - 760, 'ym2', K.you, 1.1); plate('ym2', ID.breaker, seg(t, 880, 1020)); } }) },
-    flip: { group: 'Summons', name: 'Flip Summon', today: 'The card turns over (0.35 s), then is shown large.', cards: [ID.bug],
+    flip: { group: 'Summons', name: 'Flip Summon', today: 'The card turns over (0.35 s), then is shown large.', v: { snap: 'Snap' }, cards: [ID.bug],
       note: 'Light leaks from under the card, it jumps, and turns over with a snap.',
       make: () => ({ board: { ...BOARD, ym2: 'back' }, own: ['ym2'], end: 1150, hit: 420, shake: [[560, 5]], sounds: [[300, 'flip.wav'], [540, 'summon.wav', .7]],
         world(t) {
@@ -190,43 +215,44 @@
           const [im, p] = turned(ID.bug, { ...lie('ym2'), rz: Math.PI / 2 * def, x: Math.sin(t / 13) * j, z: 120 * hop }, e); zoneGlow('ym2', K.mon, env(t, 0, 240, 560, 760)); add(() => dot(...P(0, 80, 4).slice(0, 2), 120 * env(t, 0, 280, 560, 700), K.mon.a, .8));
           card(im, p, { glow: env(t, 0, 260, 600, 950), color: K.mon.a, white: env(t, 400, 430, 440, 640) }); add(() => starAt(P(0, 80, 60), 170 * outC(seg(t, 410, 500)), K.mon.a, env(t, 400, 420, 460, 660), 8)); land(t - 560, 'ym2', K.mon); plate('ym2', ID.bug, seg(t, 700, 840));
         } }) },
-    set: { group: 'Summons', name: 'Set', today: 'Only the Set sound; the card moves from the hand to its zone in 0.15 s or so.', cards: [ID.mirror],
+    set: { group: 'Summons', name: 'Set', today: 'Only the Set sound; the card moves from the hand to its zone in 0.15 s or so.', v: { lock: 'Lock on' }, cards: [ID.mirror],
       note: 'Quiet on purpose. It lies down face down, brackets close on it, and a scan line locks it.',
       make: () => ({ own: ['ys2'], hand: 2, end: 800, hit: 330, sounds: [[260, 'set.wav']],
         world(t) {
           const p = lerpPose({ ...hand(2) }, lie('ys2'), inOut(seg(t, 0, 330)), 50), [im, q] = turned(ID.mirror, p, 1 - inOut(seg(t, 40, 260))); card(im, q);
           const c = 1.5 - .42 * outC(seg(t, 260, 460)), a = env(t, 260, 340, 500, 760), o = outline({ ...lie('ys2'), s: c }); add(() => { for (let i = 0; i < 4; i++) { const m = o[i], n1 = o[(i + 1) % 4], n0 = o[(i + 3) % 4], q2 = (n, k) => [lerp(m[0], n[0], k), lerp(m[1], n[1], k)]; line([q2(n0, .22), m, q2(n1, .22)], rgba(CY, a), 2.4); } const y = lerp(155, 273, seg(t, 420, 640)); if (t > 420 && t < 640) line([P(-40, y, 2), P(40, y, 2)], rgba(CY, .9), 2); });
         } }) },
-    fusion: { group: 'Summons', name: 'Fusion Summon', today: 'The materials spiral into the middle and burst, the Fusion Monster is shown, then fades (2.6 s). It already has its own look.', cards: [ID.gaia, ID.curse, ID.champion, ID.poly],
-      note: 'The same idea, but on the field: the materials leave their zones, a vortex takes them in, and the Fusion Monster flies out of it to its own zone.',
-      make: () => ({ board: { om1: ID.jinn, om3: ID.elf, os1: 'back', ym1: ID.gaia, ym3: ID.curse, ys2: ID.poly }, own: ['ym1', 'ym3', 'ym2', 'ys2'], show: ID.champion, end: 2350, hit: 1080, shake: [[1080, 9], [1800, 9]], flash: [[1080, .55]], sounds: [[0, 'activate.wav', .7], [260, 'fusion.wav'], [1080, 'pack_boom.wav', .8], [1760, 'specialsummon.wav', .8]], dim: t => .55 * env(t, 100, 400, 1500, 1950),
+    fusion: { group: 'Summons', name: 'Fusion Summon', today: 'The materials spiral into the middle and burst, the Fusion Monster is shown, then fades (2.6 s). It already has its own look.', v: { vortex: 'Vortex' }, cards: [ID.gaia, ID.curse, ID.champion, ID.poly],
+      note: 'The same idea, but on the field: the materials leave their zones, a vortex takes them in, and the Fusion Monster flies out of it to its own zone. Here one comes from the field and one from the hand.',
+      make: () => ({ ...SH.FUSE, handUntil: 180, end: 2350, hit: 1080, shake: [[1080, 9], [1800, 9]], flash: [[1080, .55]], sounds: [[0, 'activate.wav', .7], [260, 'fusion.wav'], [1080, 'pack_boom.wav', .8], [1760, 'specialsummon.wav', .8]], dim: t => .55 * env(t, 100, 400, 1500, 1950),
         under(t) { zoneGlow('ys2', K.spell, env(t, 0, 100, 500, 800)); },
         world(t) {
-          if (t < 1900) card(img(ID.poly), lie('ys2'), { glow: env(t, 0, 120, 1000, 1300), color: K.spell.a }); else wreck('rise', img(ID.poly), lie('ys2'), t - 1900, 1, K.grave);
+          SH.fuseSpell(t, 1900);
           gate(0, -20, 120 * outC(seg(t, 220, 620)) * (1 - inC(seg(t, 1200, 1480))), K.fusion, env(t, 220, 420, 1200, 1480), t * 1.8, 90);
-          for (const [s, id, o] of [['ym1', ID.gaia, Math.PI], ['ym3', ID.curse, 0]]) { const e = seg(t, 180, 1060), r = 150 * (1 - inC(e)), an = o + inC(e) * 9 + e * 2, k = outC(seg(t, 180, 460)); if (t < 1070) card(img(id), lerpPose(lie(s), { x: Math.cos(an) * r, y: -20 + Math.sin(an) * r * .8, z: 110, rx: FACE * .7, rz: inC(e) * 5, s: 1.15 * (1 - .8 * inC(e)) }, k), { white: seg(t, 700, 1050) * .9, glow: k, color: K.fusion.a }); }
+          for (const [s, id, o] of [['ym1', ID.gaia, Math.PI], ['h3', ID.curse, 0]]) { const e = seg(t, 180, 1060), r = 150 * (1 - inC(e)), an = o + inC(e) * 9 + e * 2, k = outC(seg(t, 180, 460)); if (s === 'ym1') plate(s, id, 1 - seg(t, 180, 260)); if (t < 1070 && (t > 180 || s === 'ym1')) card(img(id), lerpPose(s === 'h3' ? hand(3) : lie(s), { x: Math.cos(an) * r, y: -20 + Math.sin(an) * r * .8, z: 110, rx: FACE * .7, rz: inC(e) * 5, s: 1.15 * (1 - .8 * inC(e)) }, k), { white: seg(t, 700, 1050) * .9, glow: k, color: K.fusion.a }); }
           const [cx, cy] = P(0, -20, 95); add(() => { dot(cx, cy, 170 * env(t, 500, 1080, 1100, 1500), K.fusion.a, env(t, 500, 1080, 1100, 1500)); star(cx, cy, 330 * outC(seg(t, 1070, 1180)), K.fusion.b, env(t, 1060, 1090, 1140, 1420), 6); burst((t - 1080) / 1000, { x: cx, y: cy, n: 60, speed: 620, life: .8, size: 3, colors: [K.fusion.a, K.fusion.b, K.fusion.c], seed: 8 }); for (let i = 0; i < 4 && t > 400 && t < 1080; i++) { const q = rnd(t / 50 | 0, i) * 7; bolt([cx, cy], [cx + Math.cos(q) * 120, cy + Math.sin(q) * 80], (t / 50 | 0) + i * 9, K.fusion.b, 1.4, .8, 12); } });
           if (t > 1090) { const show = { x: 0, y: -10, z: 150, rx: FACE, s: 2.1 }, p = t < 1690 ? { ...show, s: 2.1 * outBack(seg(t, 1090, 1330)), ry: (1 - outC(seg(t, 1090, 1400))) * -2.4 } : lerpPose(show, lie('ym2'), inC(seg(t, 1690, 1800))); if (p.s > .05) card(img(ID.champion), p, { white: Math.max(1 - seg(t, 1100, 1400), env(t, 1790, 1805, 1810, 2000)), glow: 1 - seg(t, 1850, 2200), color: K.fusion.a }); }
           land(t - 1800, 'ym2', K.fusion, 1.5); plate('ym2', ID.champion, seg(t, 1980, 2120));
         } }) },
-    ritual: { group: 'Summons', name: 'Ritual Summon', today: 'The Tributes slide to the Graveyard, then the monster is shown like any Special Summon.', cards: [ID.skull, ID.sangan, ID.bls, ID.blackRitual],
-      note: 'The Ritual Spell draws a circle and its flames light one by one, a flame for each Level the monster needs. The Tributes burn blue, and the monster rises inside.',
-      make: () => ({ board: { om1: ID.jinn, om3: ID.elf, os3: 'back', ym0: ID.skull, ym4: ID.sangan, ys2: ID.blackRitual }, own: ['ym0', 'ym4', 'ym2', 'ys2'], show: ID.bls, end: 2350, hit: 1560, shake: [[1880, 10]], flash: [[1560, .35]], sounds: [[0, 'activate.wav', .7], [240, 'pack_swell.wav', .8], [760, 'pack_fire.wav', .7], [1560, 'specialsummon.wav'], [1880, 'pack_boom.wav', .6]], dim: t => .55 * env(t, 80, 400, 1800, 2150),
+    ritual: { group: 'Summons', name: 'Ritual Summon', today: 'The Tributes slide to the Graveyard, then the monster is shown like any Special Summon.', cards: [ID.skull, ID.sangan, ID.bls, ID.blackRitual], v: { circle: 'Circle' }, c: { both: 'Hand + field', hand: 'Hand only', field: 'Field only' },
+      note: 'The Ritual Spell draws a circle, and eight flames light round it, one for each Level the monster needs. The Tributes come to either side of it, from the hand or the field, and burn blue. The Ritual Monster rises inside.',
+      make: (v, c) => ({ ...SH.rite(c), handUntil: [1380, 180], end: 2350, hit: 1560, shake: [[1880, 10]], flash: [[1560, .35]], sounds: [[0, 'activate.wav', .7], [240, 'pack_swell.wav', .8], [760, 'pack_fire.wav', .7], [1560, 'specialsummon.wav'], [1880, 'pack_boom.wav', .6]], dim: t => .55 * env(t, 80, 400, 1800, 2150),
         under(t) { seal(0, 60, 150 * outC(seg(t, 200, 520)), K.ritual, env(t, 200, 420, 1850, 2150), t, 4); seal(0, 60, 104 * outC(seg(t, 320, 640)), K.ritual, .7 * env(t, 320, 520, 1850, 2100), -t, 3); },
         world(t) {
-          if (t < 1950) card(img(ID.blackRitual), lie('ys2'), { glow: env(t, 0, 120, 1500, 1900), color: K.ritual.a }); else wreck('rise', img(ID.blackRitual), lie('ys2'), t - 1950, 1, K.grave);
-          const cold = { ...K.ritual }; for (const [s, id, d] of [['ym0', ID.skull, 0], ['ym4', ID.sangan, 130]]) { const u = t - 700 - d, p = lie(s, 0, { z: 26 * outC(seg(u, 0, 200)) }); if (u < 200) card(img(id), p, { white: .5 * seg(u, 60, 200), glow: seg(u, 0, 180), color: K.ritual.a }); else wreck('burn', img(id), p, u - 200, 1, cold); lights(u - 330, { ...at(s), z: 40 }, { x: 0, y: 70, z: 30 }, K.ritual, { arc: 60, seed: 60 + d }); }
+          SH.riteSpell(t, 1950);
+          offers(c).forEach(([id, src], i) => { const spot = { x: i ? 212 : -212, y: 80, z: 26, rx: 0, rz: 0, s: 1 }, d = i * 130, b = bring(t, id, src, spot, 180, 600), u = t - 700 - d; if (b && u < 200) card(b[0], b[1], { white: .5 * seg(u, 60, 200), glow: Math.max(seg(u, 0, 180), .5 * seg(t, 180, 500)), color: K.ritual.a }); else if (u >= 200) wreck('burn', img(id), spot, u - 200, 1, K.ritual); lights(u - 330, { ...spot, z: 40 }, { x: 0, y: 70, z: 30 }, K.ritual, { arc: 60, seed: 60 + i }); lights(u - 420, spot, at('yg'), K.grave, { n: 12, seed: 80 + i }); });
           for (let i = 0; i < 8; i++) { const q = -Math.PI / 2 + i * Math.PI / 4, on = 300 + i * 52, a = env(t, on, on + 90, 1800, 2050); if (a <= 0) continue; const [x, y, s] = P(Math.cos(q) * 150, 60 + Math.sin(q) * 150, 4); add(() => { for (let j = 0; j < 6; j++) { const k = ((t / 420 + rnd(90 + i, j)) % 1); dot(x + (rnd(90 + i, j, 1) - .5) * 10, y - k * 40 * s, 15 * s * (1 - k), j % 3 ? K.ritual.a : K.ritual.c, a * (1 - k)); } dot(x, y - 6, 34 * env(t, on, on + 60, on + 80, on + 260), K.ritual.c, .9); }); }
           pillar(0, 80, 66, 640, K.ritual, env(t, 1300, 1560, 1650, 1980));
-          if (t > 1480) { const up = { ...lie('ym2'), z: 130, rx: FACE, s: 1.7 }, k = outC(seg(t, 1480, 1700)), p = t < 1780 ? { ...up, z: lerp(0, 130, k), s: lerp(.8, 1.7, k) } : lerpPose(up, lie('ym2'), inC(seg(t, 1780, 1880))); card(img(ID.bls), p, { white: Math.max(1 - seg(t, 1500, 1740), env(t, 1870, 1885, 1890, 2060)), glow: 1 - seg(t, 1950, 2250), color: K.ritual.a }); }
+          const up = { ...lie('ym2'), z: 130, rx: FACE, s: 1.7 }, b = bring(t, ID.bls, 'h1', { ...up, z: 20, s: .8 }, 1380, 1540); if (b && t < 1540) card(b[0], b[1], { white: seg(t, 1400, 1540), glow: 1, color: K.ritual.a });
+          if (t >= 1540) { const k = outC(seg(t, 1540, 1720)), p = t < 1780 ? { ...up, z: lerp(20, 130, k), s: lerp(.8, 1.7, k) } : lerpPose(up, lie('ym2'), inC(seg(t, 1780, 1880))); card(img(ID.bls), p, { white: Math.max(1 - seg(t, 1560, 1760), env(t, 1870, 1885, 1890, 2060)), glow: 1 - seg(t, 1950, 2250), color: K.ritual.a }); }
           land(t - 1880, 'ym2', K.ritual, 1.6); plate('ym2', ID.bls, seg(t, 2060, 2200));
         } }) },
-    token: { group: 'Summons', name: 'Tokens', today: 'Each Token is shown large in turn, 0.65 s each: 2.6 s for Scapegoat’s four.', cards: [ID.sheep, ID.scapegoat],
+    token: { group: 'Summons', name: 'Tokens', today: 'Each Token is shown large in turn, 0.65 s each: 2.6 s for Scapegoat’s four.', v: { pop: 'Pop' }, cards: [ID.sheep, ID.scapegoat],
       note: 'They pop up one after another with a bounce. All four take about a second.',
       make: () => ({ board: { om1: ID.jinn, om3: ID.elf, os1: 'back', ym1: ID.dm, ys2: ID.scapegoat }, own: ['ym0', 'ym2', 'ym3', 'ym4'], end: 1150, hit: 200, sounds: [0, 1, 2, 3].map(i => [150 + i * 130, 'token.wav', .8, 1 + i * .08]),
         under: t => zoneGlow('ys2', K.spell, env(t, 0, 80, 500, 900)),
         world(t) { ['ym0', 'ym2', 'ym3', 'ym4'].forEach((s, i) => { const u = t - 150 - i * 130; if (u < 0) return; const k = outBack(seg(u, 0, 260)), hop = Math.sin(seg(u, 0, 300) * Math.PI) * 60; card(img(ID.sheep), { ...lie(s, 1), z: hop, s: Math.max(.05, k) }, { white: 1 - seg(u, 0, 240) }); const [x, y] = P(at(s).x, at(s).y, 6); add(() => { burst(u / 1000, { x, y, n: 18, speed: 260, life: .45, size: 2.6, colors: ['#ffffff', K.spell.b, '#ffd0ea'], seed: 80 + i }); ring(at(s).x, at(s).y, 2, 70 * outC(seg(u, 0, 280)), '#ffffff', 2, 1 - seg(u, 40, 280)); }); plate(s, ID.sheep, seg(u, 340, 460)); }); } }) },
-    boss: { group: 'Summons', name: 'Ace entrance', today: 'Nothing special: the strongest monsters are shown like any other.', cards: [ID.bewd],
+    boss: { group: 'Summons', name: 'Ace entrance', today: 'Nothing special: the strongest monsters are shown like any other.', v: { cutin: 'Cut-in' }, cards: [ID.bewd],
       note: 'A cut-in for a Level 8 or higher monster, or a duelist’s ace: its artwork crosses the screen, its Level stars land in a row, then it slams down.',
       make: () => ({ own: ['ym2'], hand: 4, end: 2150, hit: 1500, shake: [[1500, 17]], flash: [[1500, .4]], sounds: [[0, 'cyber_whoosh.mp3'], [180, 'pack_roar.wav', .9], [1440, 'summon.wav'], [1500, 'pack_boom.wav', 1, .85]], dim: t => .6 * env(t, 0, 160, 1350, 1750),
         world(t) { if (t > 1360) { const hi = { ...lie('ym2'), z: 330, rx: FACE, s: 1.9 }; card(img(ID.bewd), t < 1400 ? hi : lerpPose(hi, lie('ym2'), inC(seg(t, 1400, 1500))), { white: Math.max(1 - seg(t, 1360, 1440), env(t, 1490, 1505, 1520, 1780)), glow: 1 - seg(t, 1650, 2050), color: CY }); } land(t - 1500, 'ym2', K.you, 2); if (t > 1500) add(() => starAt(P(0, 80, 8), 260 * outC(seg(t, 1500, 1580)), CY, 1 - seg(t, 1520, 1760), 4)); plate('ym2', ID.bewd, seg(t, 1750, 1900)); },
@@ -243,7 +269,7 @@
         } }) },
     // ---- activations
     spell: { group: 'Activations', name: 'Spell', today: boom, v: { stand: 'Stand up', project: 'Projection' }, cards: [ID.pot],
-      note: 'Green. Stand up: the card rises to face you over a seal, and a pulse crosses the field. Projection: it stays put and throws its artwork up as a hologram.',
+      note: { stand: 'The card rises to face you over a seal, and a pulse crosses the field.',  project: 'The card stays put and throws its artwork up as a hologram, with its name.' },
       make: v => ({ board: { ...BOARD, ys2: ID.pot }, own: ['ys2'], end: 1150, hit: 210, shake: [[210, 3]], sounds: [[0, 'activate.wav']], dim: t => .35 * env(t, 0, 160, 620, 900),
         under(t) { seal(0, 214, 100 * outBack(seg(t, 40, 260)), K.spell, env(t, 40, 180, 640, 900), t, 3); add(() => { for (const d of [200, 320]) ring(0, 214, 1, 620 * outC(seg(t, d, d + 620)), K.spell.a, 3, .55 * (1 - seg(t, d + 100, d + 620))); }); },
         world(t) {
@@ -251,13 +277,13 @@
           card(img(ID.pot), lie('ys2', 0, { z: 14 * env(t, 0, 140, 700, 900) }), { glow: env(t, 0, 140, 700, 1000), color: K.spell.a, white: .7 * env(t, 0, 120, 130, 320) }); const a = env(t, 80, 260, 700, 900), k = outC(seg(t, 80, 340)), [x, y] = P(0, 214, 10), w = 300 * k; if (a <= 0) return;
           add(() => { const gr = g.createLinearGradient(0, y, 0, y - 330); gr.addColorStop(0, rgba(K.spell.a, .6 * a)); gr.addColorStop(1, rgba(K.spell.a, 0)); poly([[x - 40, y], [x - w / 2, y - 330], [x + w / 2, y - 330], [x + 40, y]], gr); }); g.save(); g.globalAlpha = a; g.drawImage(hologram(ID.pot, K.spell.a), x - w / 2, y - 70 - w, w, w); g.restore(); tag('POT OF GREED', x, y - 62, K.spell, a);
         } }) },
-    trap: { group: 'Activations', name: 'Trap', today: boom, cards: [ID.mirror],
+    trap: { group: 'Activations', name: 'Trap', today: boom, v: { snap: 'Snap' }, cards: [ID.mirror],
       note: 'Magenta, and faster than a Spell: the Set card snaps over, square shockwaves go out, and the edges of the screen flash.',
       make: () => ({ board: { ...BOARD, ys2: 'back' }, own: ['ys2'], end: 1050, hit: 150, shake: [[150, 8]], sounds: [[0, 'flip2.wav'], [120, 'activate.wav', 1, 1.12]], dim: t => .4 * env(t, 0, 100, 520, 800),
         under(t) { seal(0, 214, 104 * outBack(seg(t, 60, 220)), K.trap, env(t, 60, 150, 600, 850), -t * 1.6, 4); },
         world(t) { activation(t, 'ys2', ID.mirror, K.trap, { set: true, up: -20, hold: 520, down: 720 }); add(() => { for (const d of [150, 230, 310]) { const r = 400 * outC(seg(t, d, d + 420)), a = 1 - seg(t, d + 40, d + 420); if (t > d && a > 0) { const pts = [[-r, 0], [0, -r], [r, 0], [0, r]].map(p => P(p[0], 214 + p[1], 2)); line([...pts, pts[0]], rgba(K.trap.a, a), 3); } } }); },
         top(t) { const a = env(t, 120, 160, 180, 460) * .55; if (a > 0) add(() => { for (const x of [0, 1280]) { const gr = g.createLinearGradient(x, 0, x ? 1080 : 200, 0); gr.addColorStop(0, rgba(K.trap.a, a)); gr.addColorStop(1, rgba(K.trap.a, 0)); g.fillStyle = gr; g.fillRect(x ? 1080 : 0, 0, 200, 800); } }); } }) },
-    effect: { group: 'Activations', name: 'Monster effect', today: boom, cards: [ID.breaker],
+    effect: { group: 'Activations', name: 'Monster effect', today: boom, v: { bolt: 'Bolt' }, cards: [ID.breaker],
       note: 'Amber. The monster glows and throws the effect at its target, so you can see where it came from and what it hits. Here Breaker removes its Spell Counter to destroy a Set card.',
       make: () => ({ board: { ...BOARD, ym2: ID.breaker }, own: ['ym2', 'os3'], end: 1450, hit: 640, shake: [[640, 6]], sounds: [[0, 'activate.wav', .8], [120, 'removecounter.wav'], [460, 'cyber_whoosh.mp3', .8], [640, 'destroyed.wav']], dim: t => .35 * env(t, 0, 160, 900, 1200),
         under(t) { add(() => { for (const d of [0, 140, 280]) ring(0, 80, 2, 110 * outC(seg(t, d, d + 380)), K.mon.a, 3, 1 - seg(t, d + 60, d + 380)); }); },
@@ -266,7 +292,7 @@
           if (t < 660) card(img('back'), lie('os3'), { white: .9 * seg(t, 630, 660) }); else wreck('shatter', img('back'), lie('os3'), t - 660, -1, K.mon); lights(t - 900, o, at('og'), K.grave);
           add(() => { const c = env(t, 100, 420, 440, 480); dot(a[0], a[1] - 20, 40 * c, K.mon.a, c); dot(a[0], a[1] - 20, 16 * c, '#fff', c); const h = inC(seg(t, 460, 640)); if (t > 460 && t < 660) for (let i = 0; i < 9; i++) { const q = clamp(h - i * .045), x = lerp(a[0], b[0], q), y = lerp(a[1] - 20, b[1], q) - Math.sin(q * Math.PI) * 50; dot(x, y, 26 * (1 - i / 10), i ? K.mon.a : '#fff', 1 - i / 10); } if (t > 640) star(b[0], b[1], 130 * outC(seg(t, 640, 720)), K.mon.a, 1 - seg(t, 660, 860), 7); });
         } }) },
-    chain: { group: 'Activations', name: 'Chain', today: 'Each activation plays the same boom. Nothing on the field shows the links or their order, and nothing plays as the Chain starts to resolve.', cards: [ID.raigeki, ID.jammer, ID.tools],
+    chain: { group: 'Activations', name: 'Chain', today: 'Each activation plays the same boom. Nothing on the field shows the links or their order, and nothing plays as the Chain starts to resolve.', v: { links: 'Chained cards' }, cards: [ID.raigeki, ID.jammer, ID.tools],
       note: 'Each card stands up with its link number, chained to the one before. The links then break from the last to the first. Here Seven Tools stops Magic Jammer, so Raigeki goes through.',
       make: () => ({ board: { ym1: ID.dm, ym3: ID.celtic, om3: ID.elf, os3: ID.raigeki, ys2: 'back', os1: 'back' }, own: ['os3', 'ys2', 'os1', 'ym1', 'ym3'], end: 3300, hit: 1500, marks: [[0, 'link 1'], [450, 'link 2'], [900, 'link 3'], [1500, 'resolve 3'], [1950, 'resolve 2'], [2350, 'resolve 1']], shake: [[1650, 5], [2450, 12]], flash: [[2450, .35]], sounds: [[0, 'activate.wav'], [450, 'activate.wav', 1, 1.08], [560, 'chain.wav'], [900, 'activate.wav', 1, 1.16], [1010, 'chain.wav', 1, 1.1], [1500, 'cyber_select.mp3'], [1650, 'destroyed.wav', .8], [2350, 'pack_thunder_clap.mp3', .8], [2480, 'destroyed.wav']], dim: t => .5 * env(t, 0, 200, 2700, 3100),
         world(t) {
@@ -281,7 +307,7 @@
           L.forEach(([, , el, on, off], i) => { const [x, y, s] = mid3(pos[i]), a = env(t, on + 120, on + 220, off + 200, off + 380), z = 1 + 1.5 * (1 - outC(seg(t, on + 120, on + 280))) + .5 * env(t, off, off + 80, off + 90, off + 240); if (a > 0) { const cx = x + 58 * s, cy = y - 66 * s, r = 19 * z, hex = Array.from({ length: 7 }, (_, j) => [cx + Math.sin(j / 3 * Math.PI) * r, cy + Math.cos(j / 3 * Math.PI) * r]); g.save(); g.globalAlpha = a; poly(hex, '#02070d'); line(hex, '#ffc34d', 3); g.font = `900 ${20 * z}px Orbitron`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(i + 1, cx, cy + 1); g.restore(); } });
           const q = mid3(pos[1]), a3 = mid3(pos[2]); add(() => { const a = env(t, 1560, 1620, 1660, 1860); if (a > 0) { bolt(a3, q, t / 40 | 0, K.red.a, 4, a, 26); star(q[0], q[1], 130, K.red.a, a, 4); } }); tag('NEGATED', q[0], q[1], K.red, env(t, 1660, 1720, 2080, 2220), 17);
         } }) },
-    negate: { group: 'Activations', name: 'Negated', today: 'The negated card is shown large again with the activation boom and the “destroyed” sound.', cards: [ID.hole, ID.jammer],
+    negate: { group: 'Activations', name: 'Negated', today: 'The negated card is shown large again with the activation boom and the “destroyed” sound.', v: { signal: 'Bad signal' }, cards: [ID.hole, ID.jammer],
       note: 'The card breaks up like a bad signal, two strokes cross it out, its colour drains, and it drops and shatters. It can’t be taken for an activation.',
       make: () => ({ board: { ...BOARD, os2: ID.hole, ys2: ID.jammer }, own: ['os2'], end: 1650, hit: 420, shake: [[420, 6], [1010, 4]], sounds: [[0, 'activate.wav', .7], [400, 'pack_clank.wav'], [420, 'cyber_click.mp3'], [1010, 'destroyed.wav']], dim: t => .45 * env(t, 0, 160, 1050, 1350),
         under: t => { zoneGlow('ys2', K.trap, env(t, 200, 300, 500, 800)); seal(0, -214, 90 * outC(seg(t, 0, 200)), K.spell, env(t, 0, 140, 400, 440), t, 3); },
@@ -291,7 +317,7 @@
           if (gl > 0) for (let i = 0; i < 7; i++) { const yy = y - 90 * s + rnd(t / 40 | 0, i) * 180 * s; g.fillStyle = rgba(i % 2 ? CY : RED, .4 * gl); g.fillRect(x - 70 * s, yy, 140 * s, 2 + rnd(t / 40 | 0, i, 1) * 6); }
           const a = 1 - seg(t, 880, 960); if (t > 420 && a > 0) for (const [d, o] of [[420, 1], [500, -1]]) { const e = outC(seg(t, d, d + 90)), A = [x - 62 * o * s, y - 84 * s], B = [x + 62 * o * s, y + 84 * s], E = [lerp(A[0], B[0], e), lerp(A[1], B[1], e)]; if (e > 0) { line([A, E], `rgba(20, 0, 6, ${a})`, 17); line([A, E], rgba(RED, a), 10); line([A, E], rgba('#ffffff', a * .8), 3); } } tag('NEGATED', x, y + 4, K.red, env(t, 580, 660, 860, 940), 19);
         } }) },
-    target: { group: 'Activations', name: 'Targeting', today: 'Nothing marks the target once it’s chosen.', cards: [ID.mst],
+    target: { group: 'Activations', name: 'Targeting', today: 'Nothing marks the target once it’s chosen.', v: { reticle: 'Reticle' }, cards: [ID.mst],
       note: 'A line runs from the card to its target and a reticle closes on it. It can stay there until the effect resolves, so you know what you’d be responding to.',
       make: () => ({ board: { ...BOARD, ys2: ID.mst }, end: 1500, hit: 560, own: ['ys2'], sounds: [[0, 'activate.wav', .7], [300, 'cyber_whoosh.mp3', .6], [540, 'target.wav']], dim: t => .3 * env(t, 0, 160, 1200, 1480),
         world(t) {
@@ -299,7 +325,7 @@
           add(() => { const n = 26; for (let i = 0; i < n * e; i++) { const k = i / n, [x, y] = pt(k), q = ((k * 4 - t / 380) % 1 + 1) % 1; dot(x, y, 9 + 6 * (1 - q), i % 2 ? RED : '#ffd0d8', env(t, 220, 300, 1250, 1480) * (.35 + .65 * (1 - q))); } }); if (a <= 0) return;
           const r = 46 + 90 * (1 - outC(seg(t, 380, 580))) + 2.5 * Math.sin(t / 90), turn = (1 - outC(seg(t, 380, 640))) * 2.2 + t / 2600; add(() => { for (let i = 0; i < 4; i++) { const q0 = turn + i * Math.PI / 2, arc = Array.from({ length: 9 }, (_, j) => P(o.x + Math.cos(q0 + j * .13) * r, o.y + Math.sin(q0 + j * .13) * r, 6)); line(arc, rgba(RED, a * .4), 9); line(arc, rgba('#ff8fa0', a), 3); const m = q0 + .52; poly([P(o.x + Math.cos(m) * (r - 8), o.y + Math.sin(m) * (r - 8), 6), P(o.x + Math.cos(m + .12) * (r + 9), o.y + Math.sin(m + .12) * (r + 9), 6), P(o.x + Math.cos(m - .12) * (r + 9), o.y + Math.sin(m - .12) * (r + 9), 6)], rgba(RED, a)); } ring(o.x, o.y, 6, r * .5, RED, 1.2, a * .8); dot(...P(o.x, o.y, 8).slice(0, 2), 70 * env(t, 560, 590, 600, 820), RED, .9); }); frame(lie('os3', 0, { z: 2 }), K.red, a * .8, 1.05);
         } }) },
-    equip: { group: 'Activations', name: 'Equip', today: 'The equip mark flies to the monster (0.5 s).', cards: [ID.axe, ID.dm],
+    equip: { group: 'Activations', name: 'Equip', today: 'The equip mark flies to the monster (0.5 s).', v: { cord: 'Cord' }, cards: [ID.axe, ID.dm],
       note: 'The Equip Spell sends its power along a cord that wraps the monster, the ATK counts up, and a thin cord stays to show what’s equipped to what.',
       make: () => ({ board: { ...BOARD, ys3: ID.axe }, own: ['ym1', 'ys3'], end: 1500, hit: 520, shake: [[520, 4]], sounds: [[0, 'activate.wav', .7], [420, 'equip.wav']],
         world(t) {
@@ -307,27 +333,27 @@
           card(img(ID.axe), lie('ys3', 0, { z: 20 * env(t, 0, 140, 600, 800) }), { glow: env(t, 0, 140, 600, 900), color: K.spell.a }); card(img(ID.dm), lie('ym1', 0, { z: 34 * env(t, 460, 600, 800, 1000) }), { glow: env(t, 480, 560, 900, 1300), color: K.spell.a, white: .7 * env(t, 510, 540, 550, 760) });
           add(() => { if (on) { line(pts, rgba(K.spell.a, .35 * calm), 9 * calm); line(pts, rgba(K.spell.b, .9 * calm), 2.2); } const h = pts[pts.length - 1]; if (t > 160 && t < 540) dot(h[0], h[1], 34, K.spell.b, 1); for (let i = 0; i < 2; i++) { const w = env(t, 500, 620, 950, 1250), q0 = t / 170 + i * Math.PI; if (w > 0) line(Array.from({ length: 14 }, (_, j) => P(b.x + Math.cos(q0 + j * .16) * 58, b.y + Math.sin(q0 + j * .16) * 72, 20 + j * 4)), rgba(K.spell.b, w * .9), 3.5); } }); const up = outC(seg(t, 620, 1000)); plate('ym1', ID.dm, 1, 2500 + 1000 * up, 2100, up > 0 ? K.life.a : undefined); const [x, y] = P(b.x, b.y - 70, 40); tag('+1000 ATK', x, y - 24 * outC(seg(t, 600, 1100)), K.spell, env(t, 600, 700, 1150, 1380));
         } }) },
-    field: { group: 'Activations', name: 'Field Spell', today: boom + ' The playmat then changes.', v: { umi: 'Umi', yami: 'Yami' }, cards: [ID.umi, ID.yami],
+    field: { group: 'Activations', name: 'Field Spell', today: boom + ' The playmat then changes.', v: { wave: 'Wave' }, c: { umi: 'Umi', yami: 'Yami' }, cards: [ID.umi, ID.yami],
       note: 'It spreads out from the Field Zone and the new field is behind its edge: water with a foam line for Umi, crawling darkness for Yami. In the game the edge would wipe between the two playmats.',
-      make: v => { const el = v === 'umi' ? EL.water : EL.dark, id = v === 'umi' ? ID.umi : ID.yami, o = at('yf'), R = t => 860 * inOut(seg(t, 260, 1250)); return { board: { ...BOARD, yf: id }, own: ['yf'], show: id, end: 1900, hit: 260, shake: [[300, 5]], sounds: [[0, 'activate.wav'], [240, v === 'umi' ? 'pack_swell.wav' : 'pack_arcane.wav']],
+      make: (_, v) => { const el = v === 'umi' ? EL.water : EL.dark, id = v === 'umi' ? ID.umi : ID.yami, o = at('yf'), R = t => 860 * inOut(seg(t, 260, 1250)); return { board: { ...BOARD, yf: id }, own: ['yf'], show: id, end: 1900, hit: 260, shake: [[300, 5]], sounds: [[0, 'activate.wav'], [240, v === 'umi' ? 'pack_swell.wav' : 'pack_arcane.wav']],
         under(t) {
           const r = R(t); if (r <= 0) return; const wob = i => (v === 'umi' ? 10 * Math.sin(i * .9 + t / 90) : 34 * rnd(7, i % 48) + 8 * Math.sin(i * 2 + t / 120)); const rim = Array.from({ length: 49 }, (_, i) => { const q = i / 24 * Math.PI, rr = r + (i === 48 ? wob(0) : wob(i)); return P(clamp(o.x + Math.cos(q) * rr, -420, 420), clamp(o.y + Math.sin(q) * rr, -300, 300), 0); }); const on = env(t, 260, 400, 5e3, 6e3);
           poly(rim, v === 'umi' ? `rgba(6, 60, 130, ${.55 * on})` : `rgba(18, 0, 34, ${.78 * on})`); add(() => { const inside = p => Math.hypot(p[0] - o.x, p[1] - o.y) < r; for (let i = 0; i < 26; i++) { const p = [(rnd(33, i) - .5) * 780, (rnd(33, i, 1) - .5) * 560], k = (t / 1300 + rnd(33, i, 2)) % 1; if (!inside(p)) continue; if (v === 'umi') ring(p[0], p[1], 1, 8 + 44 * k, el.b, 1.3, .5 * (1 - k)); else { const [x, y, s] = P(p[0], p[1], k * 90); dot(x, y, 20 * s, i % 2 ? el.a : el.b, .4 * Math.sin(k * Math.PI)); } } if (seg(t, 260, 1250) < 1) { line(rim, rgba(el.a, .5), 12); line(rim, rgba(el.c, .9), 3); } });
         }, world(t) { activation(t, 'yf', id, el, { hold: 420, down: 700, to: { x: -170 } }); } }; } },
-    stats: { group: 'Activations', name: 'ATK / DEF change', today: 'The numbers on the plate change at once.', v: { up: 'Raised', down: 'Lowered' }, cards: [ID.dm],
+    stats: { group: 'Activations', name: 'ATK / DEF change', today: 'The numbers on the plate change at once.', v: { chevrons: 'Chevrons' }, c: { up: 'Raised', down: 'Lowered' }, cards: [ID.dm],
       note: 'Raised: chevrons climb through the card and the number counts up in green. Lowered: they fall, the card sags and dims, and the number counts down in red.',
-      make: v => { const up = v === 'up', el = up ? K.life : K.red, s = 'ym1', q = at('ym1'); return { own: ['ym1'], end: 1200, hit: 300, sounds: [[60, up ? 'pack_rise.wav' : 'pack_sp.wav', .7, up ? 1.6 : .8]],
+      make: (_, v) => { const up = v === 'up', el = up ? K.life : K.red, s = 'ym1', q = at('ym1'); return { own: ['ym1'], end: 1200, hit: 300, sounds: [[60, up ? 'pack_rise.wav' : 'pack_sp.wav', .7, up ? 1.6 : .8]],
         under: t => zoneGlow(s, el, env(t, 0, 160, 800, 1100)),
         world(t) {
           const k = env(t, 0, 200, 750, 1050); card(img(ID.dm), lie(s, 0, { z: up ? 26 * k : 0, s: up ? 1 + .05 * k : 1 - .06 * k }), { glow: up ? k : 0, color: el.a, tint: up ? undefined : `rgba(60, 0, 14, ${.5 * k})` });
           add(() => { for (let i = 0; i < 4; i++) { const c = (t / 520 + i / 4) % 1, z = up ? c * 130 : 120 - c * 120, a = k * Math.sin(c * Math.PI), d = up ? 13 : -13, pts = [P(q.x - 34, q.y, z), P(q.x, q.y, z + d), P(q.x + 34, q.y, z)]; line(pts, rgba(el.a, a * .4), 13); line(pts, rgba(el.b, a), 5); } }); if (up) motes(t, q.x, q.y, el, k);
           const e = outC(seg(t, 260, 760)); plate(s, ID.dm, 1, 2500 + (up ? 700 : -700) * e, 2100, e > 0 ? el.a : undefined); const [x, y] = P(q.x, q.y - 66, 40); tag(up ? '+700' : '-700', x, y + (up ? -26 : 18) * outC(seg(t, 200, 800)), el, env(t, 200, 300, 820, 1040), 19);
         } }; } },
-    position: { group: 'Activations', name: 'Change position', today: 'The card turns in 0.35 s.', v: { def: 'To Defense', atk: 'To Attack' }, cards: [ID.dm],
+    position: { group: 'Activations', name: 'Change position', today: 'The card turns in 0.35 s.', v: { shield: 'Shield and swing' }, c: { def: 'To Defense', atk: 'To Attack' }, cards: [ID.dm],
       note: 'To Defense: it turns and a shield closes over it. To Attack: it turns with a swing and an edge of light runs along it.',
-      make: v => { const def = v === 'def', q = at('ym1'); return { board: { ...BOARD, ym1: ID.dm }, own: ['ym1'], end: 900, hit: 260, sounds: [[0, 'cyber_whoosh.mp3', .7], [240, def ? 'pack_clank.wav' : 'cyber_select.mp3', .6]],
+      make: (_, v) => { const def = v === 'def', q = at('ym1'); return { board: { ...BOARD, ym1: ID.dm }, own: ['ym1'], end: 900, hit: 260, sounds: [[0, 'cyber_whoosh.mp3', .7], [240, def ? 'pack_clank.wav' : 'cyber_select.mp3', .6]],
         world(t) { const e = outBack(seg(t, 0, 280)); card(img(ID.dm), { ...lie('ym1'), rz: Math.PI / 2 * (def ? e : 1 - e), z: 40 * Math.sin(seg(t, 0, 280) * Math.PI) }, { glow: env(t, 60, 220, 300, 700), color: def ? CY : K.mon.a }); plate('ym1', ID.dm); const [x, y] = P(q.x, q.y, 16); add(() => { if (def) hexShield(x, y, t - 240, CY); else { const a = env(t, 180, 260, 320, 560), k = seg(t, 180, 420); line(Array.from({ length: 16 }, (_, i) => P(q.x + Math.cos(-2.4 + k * 1.2 + i * .13) * 74, q.y + Math.sin(-2.4 + k * 1.2 + i * .13) * 74, 20)), rgba(K.mon.b, a), 5); star(x, y - 48, 70 * k, K.mon.a, a, 3); } }); } }; } },
-    control: { group: 'Activations', name: 'Take control', today: 'The monster flies across the field to its new zone.', cards: [ID.heart, ID.elf],
+    control: { group: 'Activations', name: 'Take control', today: 'The monster flies across the field to its new zone.', v: { heart: 'Heart' }, cards: [ID.heart, ID.elf],
       note: 'A pink light beats over the monster, its frame goes from their colour to yours, and it crosses over.',
       make: () => ({ board: { ...BOARD, ys2: ID.heart }, own: ['om3'], end: 1700, hit: 1200, shake: [[1200, 4]], sounds: [[0, 'activate.wav', .7], [260, 'pack_arcane.wav', .8], [760, 'cyber_whoosh.mp3'], [1180, 'summon.wav', .7]], dim: t => .3 * env(t, 0, 200, 1100, 1500),
         under: t => zoneGlow('ys2', K.trap, env(t, 0, 100, 700, 1100)),
@@ -338,28 +364,16 @@
         } }) },
     // ---- breakages
     destroy: { group: 'Breakages', name: 'Destroyed by an effect', today: slide, v: { shatter: 'Shatter', burn: 'Burn', slice: 'Slice', implode: 'Implode', rise: 'Derezz' }, cards: [ID.jinn, ID.fissure],
-      note: 'Five ways to go. The game could keep Shatter for everything, or match the card that did it: Hinotama burns, a blade slices, a hole implodes.',
+      note: { shatter: 'It cracks and breaks like glass. The best single choice if every card is to break the same way.',  burn: 'It burns away from the bottom edge. Suits FIRE cards.',  slice: 'It’s cut into strips that slide apart. Suits blades and wind.',  implode: 'It’s crushed into a point. Suits holes and gravity.',  rise: 'It breaks into squares of light that float up. The gentlest.' },
       make: v => { const el = { shatter: K.red, burn: EL.fire, slice: EL.wind, implode: EL.dark, rise: K.you }[v]; return { own: ['om1'], end: 1350, hit: 300, shake: [[300, 6]], sounds: [[240, { burn: 'pack_fire.wav', implode: 'pack_arcane.wav' }[v] || 'pack_boom.wav', .6, 1.2], [300, 'destroyed.wav']],
         world(t) {
           const p = lie('om1', 0, { x: at('om1').x + Math.sin(t / 8) * 4 * env(t, 0, 200, 280, 300), z: 18 * outC(seg(t, 0, 260)) }), [x, y] = mid3(p); if (t < 300) { plate('om1', ID.jinn, 1 - seg(t, 0, 80)); card(img(ID.jinn), p, { white: .9 * inC(seg(t, 60, 300)), glow: seg(t, 0, 280), color: el.a }); if (v === 'shatter') for (let i = 0; i < 7; i++) { const q = i * .95 + rnd(6, i), l = 46 * outC(seg(t, 60 + i * 12, 280)); line([[x, y], [x + Math.cos(q) * l * .5 + 4, y + Math.sin(q) * l * .5], [x + Math.cos(q + .2) * l, y + Math.sin(q + .2) * l]], 'rgba(255, 255, 255, .95)', 1.6); } } else wreck(v, img(ID.jinn), p, t - 300, -1, el);
           add(() => { if (t > 290) { star(x, y, 120 * outC(seg(t, 290, 370)), el.a, 1 - seg(t, 310, 500), 9); } if (v === 'slice') { const a = env(t, 220, 270, 310, 460); line([[x - 90, y + 60], [x + 90, y - 60]], rgba('#ffffff', a), 4 * a); } }); lights(t - 620, at('om1'), at('og'), K.grave);
         } }; } },
-    wipe: { group: 'Breakages', name: 'Board wipe', today: slide + ' They go one after another.', v: { hole: 'Dark Hole', raigeki: 'Raigeki', mirror: 'Mirror Force' }, cards: [ID.hole, ID.raigeki, ID.mirror, ID.dm, ID.jinn, ID.elf, ID.celtic],
-      note: 'The famous ones earn their own scene. Dark Hole drags every monster into the middle, Raigeki strikes one after another, and Mirror Force throws the attack back.',
-      make: v => { const base = { ym1: ID.dm, ym3: ID.celtic, om1: ID.jinn, om3: ID.elf, os1: 'back' };
-        if (v === 'hole') return { board: { ...base, ys2: ID.hole }, own: ['ym1', 'ym3', 'om1', 'om3'], end: 2100, hit: 1380, shake: [[500, 4], [1380, 16]], flash: [[1380, .5]], sounds: [[0, 'activate.wav', .7], [200, 'pack_swell.wav'], [1360, 'pack_boom.wav', 1, .7], [1380, 'destroyed.wav']], dim: t => .65 * env(t, 0, 400, 1400, 1900),
-          under: t => { zoneGlow('ys2', K.spell, env(t, 0, 100, 600, 1000)); gate(0, 0, 200 * outC(seg(t, 160, 800)) * (1 - inC(seg(t, 1250, 1380))), K.fusion, env(t, 160, 400, 1370, 1400), t * 2.2); },
-          world(t) { ['ym1', 'ym3', 'om1', 'om3'].forEach((s, i) => { const q = at(s), e = inC(seg(t, 380 + i * 60, 1180 + i * 60)), r = Math.hypot(q.x, q.y) * (1 - e), an = Math.atan2(q.y, q.x) - e * 5.5; plate(s, base[s], 1 - seg(t, 200, 340)); if (e < 1) card(img(base[s]), { ...lie(s), x: Math.cos(an) * r, y: Math.sin(an) * r, z: 26 * Math.sin(Math.min(1, e * 1.4) * Math.PI) + (t > 300 ? 3 : 0), rz: lie(s).rz - e * 9, s: 1 - .93 * e }, { tint: rgba(K.fusion.d, .8 * e) }); }); add(() => { const [x, y] = P(0, 0, 6); for (let i = 0; i < 50; i++) { const k = (t / 700 + rnd(17, i)) % 1, q = rnd(17, i, 1) * 7 + k * 3, r = 330 * (1 - k) ** 1.4, [a, b, s] = P(Math.cos(q) * r, Math.sin(q) * r, 4); dot(a, b, 6 * s, i % 3 ? K.fusion.a : K.fusion.c, k * env(t, 250, 500, 1200, 1380)); } star(x, y, 420 * outC(seg(t, 1380, 1480)), K.fusion.a, env(t, 1370, 1390, 1430, 1720), 4); for (const d of [0, 90]) ring(0, 0, 2, 480 * outC(seg(t, 1380 + d, 1960)), K.fusion.b, 5, t > 1380 + d ? 1 - seg(t, 1440, 1960) : 0); }); } };
-        if (v === 'raigeki') return { board: { ...base, om0: ID.sangan, ys2: ID.raigeki }, own: ['om0', 'om1', 'om3'], show: ID.raigeki, end: 1800, hit: 420, shake: [[420, 9], [580, 9], [740, 12]], flash: [[420, .25], [740, .3]], sounds: [[0, 'activate.wav', .7], [400, 'pack_thunder_clap.mp3'], [580, 'pack_thunder_dry.mp3', .8], [740, 'destroyed.wav']], dim: t => .6 * env(t, 0, 300, 1000, 1500),
-          under: t => zoneGlow('ys2', K.spell, env(t, 0, 100, 600, 1000)),
-          world(t) { [['om0', ID.sangan], ['om1', ID.jinn], ['om3', ID.elf]].forEach(([s, id], i) => { const u = t - 420 - i * 160, p = lie(s), [x, y] = P(p.x, p.y, 6); if (u < 40) { plate(s, id, u < 0 ? 1 : 0); card(img(id), p, { white: u > 0 ? 1 : 0 }); } else wreck('burn', img(id), p, u - 40, -1, EL.light); add(() => { const a = env(u, -30, 0, 70, 280); if (a > 0) { for (let j = 0; j < 3; j++) bolt([x + (rnd(5, i, j) - .5) * 260, -60], [x, y], (t / 45 | 0) * 5 + j + i * 20, j ? '#9fd0ff' : '#e8f4ff', j ? 2.5 : 7, a, 60); dot(x, y, 170 * a, '#9fd0ff', a); ring(p.x, p.y, 2, 130 * outC(seg(u, 0, 280)), '#cfe8ff', 3, a); } burst(u / 1000, { x, y, n: 26, speed: 480, life: .5, size: 2.4, shape: 'streak', g: 500, colors: ['#ffffff', '#9fd0ff', '#ffd34d'], seed: 60 + i }); }); lights(u - 420, at(s), at('og'), K.grave, { seed: 41 + i }); }); } };
-        return { board: { ...base, ys1: 'back' }, own: ['om1', 'om3', 'ys1'], show: ID.mirror, end: 2100, hit: 900, shake: [[620, 7], [980, 12]], flash: [[900, .4]], sounds: [[0, 'attack.wav', .7], [300, 'activate.wav', 1, 1.1], [620, 'pack_clank.wav'], [880, 'cyber_whoosh.mp3'], [980, 'pack_boom.wav', .8], [1000, 'destroyed.wav']], dim: t => .5 * env(t, 200, 400, 1200, 1700),
-          world(t) {
-            const o = at('om1'), rush = inC(seg(t, 420, 620)), rb = outC(seg(t, 620, 900)), pa = lie('om1', 0, { y: lerp(lerp(o.y, -22, rush), o.y, rb), z: 60 * env(t, 0, 200, 560, 900) }); const mir = env(t, 420, 560, 900, 1060);
-            activation(t - 260, 'ys1', ID.mirror, K.trap, { set: true, hold: 700, down: 900 }); for (const [s, id, p, d] of [['om1', ID.jinn, pa, 0], ['om3', ID.elf, lie('om3'), 70]]) { const u = t - 980 - d; plate(s, id, 1 - (s === 'om1' ? seg(t, 0, 80) : seg(t, 900, 980))); if (u < 0) card(img(id), p, { white: .9 * seg(u, -80, 0) }); else wreck('shatter', img(id), lie(s), u, -1, K.trap); lights(u - 320, at(s), at('og'), K.grave, { seed: 41 + d }); }
-            if (mir > 0) { const A = P(-265, 6, 0), B = P(265, 6, 0), h = 150 * outC(seg(t, 420, 580)); add(() => { const gr = g.createLinearGradient(0, A[1], 0, A[1] - h); gr.addColorStop(0, rgba('#bfe8ff', .5 * mir)); gr.addColorStop(1, rgba(K.trap.a, .12 * mir)); poly([A, B, [B[0], B[1] - h], [A[0], A[1] - h]], gr); line([A, [A[0], A[1] - h], [B[0], B[1] - h], B, A], rgba('#e8f8ff', mir), 2.4); for (let i = 0; i < 7; i++) { const x = lerp(A[0], B[0], (i / 7 + t / 2600) % 1); line([[x, A[1]], [x + 34, A[1] - h]], rgba('#ffffff', .35 * mir), 5); } const [x] = P(o.x, 0); hexShield(x, A[1] - 44, t - 620, '#bfe8ff'); for (const s of ['om1', 'om3']) { const q = at(s), b = P(q.x, q.y, 14), a = env(t, 860, 900, 990, 1160), S = [x, A[1] - 46], k = outC(seg(t, 860, 980)), E = [lerp(S[0], b[0], k), lerp(S[1], b[1], k)]; line([S, E], rgba(K.trap.a, a * .6), 18); line([S, E], rgba('#ffffff', a), 6); dot(b[0], b[1], 110, K.trap.b, env(t, 960, 1000, 1010, 1240)); } }); }
-          } }; } },
-    st: { group: 'Breakages', name: 'Spell / Trap destroyed', today: slide, cards: [ID.mst],
+    hole: { group: 'Breakages', name: 'Dark Hole', today: slide + ' They go one after another.', cards: [ID.hole], v: { swallow: 'Swallow' }, note: 'It opens in the middle of the field, drags every monster in, and collapses.', make: () => wipe('hole') },
+    raigeki: { group: 'Breakages', name: 'Raigeki', today: slide + ' They go one after another.', cards: [ID.raigeki], v: { strikes: 'Strikes' }, note: 'A bolt for each monster, one after another. More monsters make a longer drum roll.', make: () => wipe('raigeki') },
+    mirror: { group: 'Breakages', name: 'Mirror Force', today: slide + ' They go one after another.', cards: [ID.mirror], v: { wall: 'Wall' }, note: 'A wall of glass stops the attack and throws it back at every attacking monster.', make: () => wipe('mirror') },
+    st: { group: 'Breakages', name: 'Spell / Trap destroyed', today: slide, v: { twister: 'Twister' }, cards: [ID.mst],
       note: 'Mystical Space Typhoon: a whirlwind comes down on the card, spins it up off the field and tears it apart. A Set card turns over on the way, so you see what you hit.',
       make: () => ({ board: { ...BOARD, ys2: ID.mst }, own: ['os3'], end: 1750, hit: 820, shake: [[820, 7]], sounds: [[0, 'activate.wav', .7], [220, 'cyber_whoosh.mp3', 1, .6], [820, 'destroyed.wav']], dim: t => .35 * env(t, 0, 200, 1000, 1400),
         under: t => zoneGlow('ys2', K.spell, env(t, 0, 100, 600, 1000)),
@@ -368,22 +382,22 @@
           const winds = far => add(() => { for (let i = 0; i < 9; i++) { const z = i * 24, r = 20 + i * 8 + 5 * Math.sin(t / 60 + i), q0 = t / 90 + i * .8; if ((i % 2 === 0) === far) line(Array.from({ length: 22 }, (_, j) => P(o.x + Math.cos(q0 + j * .2) * r + Math.sin(t / 130 + i * .5) * 7, o.y + Math.sin(q0 + j * .2) * r, z)), rgba(i % 3 ? EL.wind.a : EL.wind.b, a * .75), 4.5 - i * .25); } }); winds(true);
           if (t < 820) card(im, p, { glow: .6 * a, color: EL.wind.a }); else wreck('slice', img(ID.jammer), { ...sp, rx: 0 }, t - 820, -1, EL.wind); winds(false); const [x, y] = P(o.x, o.y, 100); add(() => burst((t - 820) / 1000, { x, y, n: 34, speed: 420, life: .6, size: 2.6, shape: 'streak', colors: [EL.wind.a, EL.wind.c], seed: 15 })); lights(t - 1080, { ...o, z: 60 }, at('og'), K.grave);
         } }), extra: [ID.jammer] },
-    tokenbreak: { group: 'Breakages', name: 'Token leaves', today: 'It breaks up where it stands (0.6 s).', cards: [ID.sheep],
+    tokenbreak: { group: 'Breakages', name: 'Token leaves', today: 'It breaks up where it stands (0.6 s).', v: { pop: 'Pop' }, cards: [ID.sheep],
       note: 'It swells and pops into light bits. Nothing goes to the Graveyard, because Tokens don’t.',
       make: () => ({ board: { ...BOARD, ym2: ID.sheep }, own: ['ym2'], end: 850, hit: 200, sounds: [[180, 'token.wav', 1, 1.3], [200, 'destroyed.wav', .4, 1.6]],
         world(t) { const p = lie('ym2', 1, { s: 1 + .22 * outC(seg(t, 0, 180)), z: 10 }), [x, y] = mid3(p); if (t < 200) { card(img(ID.sheep), p, { white: seg(t, 40, 200) }); plate('ym2', ID.sheep, 1 - seg(t, 0, 60)); } else add(() => { burst((t - 200) / 1000, { x, y, n: 46, speed: 330, life: .6, size: 4.5, jx: 70, jy: 40, g: -40, colors: ['#ffffff', '#ffd0ea', K.spell.b], seed: 3 }); ring(0, 80, 6, 95 * outC(seg(t, 200, 500)), '#ffffff', 3, 1 - seg(t, 240, 500)); dot(x, y, 90 * (1 - seg(t, 200, 420)), '#ffffff', 1 - seg(t, 200, 420)); }); } }) },
     // ---- Graveyard and other places
     togy: { group: 'Graveyard, Deck, hand', name: 'Sent to the Graveyard', today: slide, v: { sink: 'Sink', motes: 'Lights' }, cards: [ID.pot],
-      note: 'For a card that’s done, not destroyed. Sink: it flies over and is pulled down into the Graveyard. Lights: it comes apart where it is and the lights go there.',
+      note: { sink: 'For a card that’s done, not destroyed. It flies over and is pulled down into the Graveyard.',  motes: 'It comes apart where it is, and the lights go to the Graveyard.' },
       make: v => (v === 'sink' ? { board: { ...BOARD, ys2: ID.pot }, own: ['ys2'], end: 1200, hit: 420, sounds: [[0, 'cyber_whoosh.mp3', .5], [420, 'carddrop.wav']],
         under: t => gate(318, 80, 62 * outC(seg(t, 200, 420)) * (1 - inC(seg(t, 820, 1050))), K.grave, env(t, 200, 320, 900, 1080), t, 9),
         world(t) { const g0 = lie('yg', 0, { z: 46, rz: .5 }), p = t < 420 ? lerpPose(lie('ys2'), g0, inOut(seg(t, 0, 420)), 70) : { ...g0, z: lerp(46, 6, inC(seg(t, 440, 820))), rz: .5 + 2.2 * inC(seg(t, 440, 820)), s: 1 - .9 * inC(seg(t, 440, 820)) }; if (t < 820) card(img(ID.pot), p, { tint: rgba(K.grave.d, .75 * seg(t, 120, 760)) }); else if (t > 960) onPile('yg', ID.pot, .01 + seg(t, 960, 1180)); add(() => { for (let i = 0; i < 20; i++) { const st = 300 + rnd(24, i) * 500, k = seg(t, st, st + 420); if (k > 0 && k < 1) { const [x, y, s] = P(318 + (rnd(24, i, 1) - .5) * 90, 80 + (rnd(24, i, 2) - .5) * 90, k * 100); dot(x + Math.sin(k * 6 + i) * 8, y, 17 * s, K.grave.a, .5 * Math.sin(k * Math.PI)); } } }); } } : { board: { ...BOARD, ys2: ID.pot }, own: ['ys2'], end: 1100, hit: 120, sounds: [[60, 'cyber_popin.mp3', .5, .8], [620, 'carddrop.wav', .7]],
         world(t) { const p = lie('ys2'); if (t < 120) card(img(ID.pot), p, { white: .5 * seg(t, 0, 120) }); else wreck('rise', img(ID.pot), p, t - 120, 1, K.grave); if (t > 640) onPile('yg', ID.pot, .01 + seg(t, 640, 900)); lights(t - 260, at('ys2'), at('yg'), K.grave, { n: 34 }); add(() => ring(318, 80, 10, 20 + 50 * seg(t, 640, 960), K.grave.a, 3, env(t, 560, 680, 700, 960))); } }) },
-    discard: { group: 'Graveyard, Deck, hand', name: 'Discard', today: 'It slides from the hand to the Graveyard, 0.25 s apart if there are several.', cards: [ID.kuriboh],
+    discard: { group: 'Graveyard, Deck, hand', name: 'Discard', today: 'It slides from the hand to the Graveyard, 0.25 s apart if there are several.', v: { flick: 'Flick' }, cards: [ID.kuriboh],
       note: 'It’s flicked out of the hand, tumbles, loses its colour on the way and drops on the pile.',
       make: () => ({ hand: 2, handCard: ID.kuriboh, end: 850, hit: 480, sounds: [[0, 'cyber_whoosh.mp3', .6, 1.3], [470, 'carddrop.wav']],
         world(t) { const e = inOut(seg(t, 0, 480)), p = lerpPose(hand(2), lie('yg', 0, { z: 8 }), e, 150); p.rz += (1 - e) * e * 5 - 6.28 * e; p.ry = Math.sin(e * Math.PI) * .9; if (t < 480) card(img(ID.kuriboh), p, { tint: rgba(K.grave.d, .6 * e) }); else onPile('yg', ID.kuriboh, .25 + .75 * seg(t, 480, 800)); if (t > 480) add(() => { ring(318, 80, 9, 80 * outC(seg(t, 480, 760)), K.grave.a, 3, 1 - seg(t, 520, 760)); burst((t - 480) / 1000, { x: P(318, 80)[0], y: P(318, 80)[1], n: 16, speed: 200, life: .45, size: 2.4, colors: [K.grave.a, K.grave.b], seed: 4 }); }); } }) },
-    revive: { group: 'Graveyard, Deck, hand', name: 'Revived', today: bigCard + ' Nothing shows it came from the Graveyard.', cards: [ID.reborn, ID.skull],
+    revive: { group: 'Graveyard, Deck, hand', name: 'Revived', today: bigCard + ' Nothing shows it came from the Graveyard.', v: { ankh: 'Ankh' }, cards: [ID.reborn, ID.skull],
       note: 'Monster Reborn: the Graveyard opens, an ankh lights over it, the monster is drawn up out of the dark and flies to its zone.',
       make: () => ({ board: { ...BOARD, ys2: ID.reborn }, own: ['ym2'], end: 2050, hit: 1420, shake: [[1420, 9]], sounds: [[0, 'activate.wav', .7], [220, 'pack_swell.wav', .8], [660, 'pack_rise.wav', .8], [1400, 'specialsummon.wav']], dim: t => .5 * env(t, 80, 400, 1400, 1850),
         under: t => { zoneGlow('ys2', K.spell, env(t, 0, 100, 900, 1300)); gate(318, 80, 72 * outBack(seg(t, 220, 520)) * (1 - inC(seg(t, 1100, 1350))), K.grave, env(t, 220, 360, 1200, 1360), -t, 9); zoneGlow('ym2', K.life, env(t, 900, 1100, 1420, 1500)); },
@@ -391,14 +405,14 @@
           pillar(318, 80, 50, 420, K.grave, .8 * env(t, 380, 640, 1000, 1300)); const k = outC(seg(t, 560, 1000)), up = { x: 318, y: 80, z: 150, rx: FACE, s: 1.4 }, p = t < 1080 ? { ...up, z: lerp(6, 150, k), s: lerp(.3, 1.4, k) } : lerpPose(up, lie('ym2'), inOut(seg(t, 1080, 1420)), 60); if (t > 560) card(img(ID.skull), p, { tint: t < 1000 ? rgba(K.grave.d, .85 * (1 - seg(t, 640, 1000))) : undefined, white: .6 * env(t, 940, 1000, 1010, 1180), glow: 1 - seg(t, 1500, 1900), color: t < 980 ? K.grave.a : K.life.a });
           const x = P(318, 80, 150)[0], y = 190 - 14 * seg(t, 300, 1100), a = env(t, 300, 480, 1000, 1200); if (a > 0) add(() => { const c = K.life; for (const [w, q] of [[11, .3], [3.5, 1]]) { g.beginPath(); g.ellipse(x, y - 28, 13, 19, 0, 0, 7); g.moveTo(x, y - 9); g.lineTo(x, y + 40); g.moveTo(x - 21, y + 4); g.lineTo(x + 21, y + 4); g.strokeStyle = rgba(q < 1 ? c.a : c.c, a * q); g.lineWidth = w; g.stroke(); } dot(x, y, 80, c.a, a * .4); }); land(t - 1420, 'ym2', K.life, 1.4); plate('ym2', ID.skull, seg(t, 1620, 1760));
         } }) },
-    tohand: { group: 'Graveyard, Deck, hand', name: 'To the hand', today: 'It flies to the hand like a draw. From the Deck, there’s only the draw sound.', v: { bounce: 'From the field', grave: 'From the Graveyard' }, cards: [ID.compulsory, ID.reborn, ID.elf, ID.dm],
+    tohand: { group: 'Graveyard, Deck, hand', name: 'To the hand', today: 'It flies to the hand like a draw. From the Deck, there’s only the draw sound.', v: { spring: 'Spring' }, c: { bounce: 'From the field', grave: 'From the Graveyard' }, cards: [ID.compulsory, ID.reborn, ID.elf, ID.dm],
       note: 'From the field: a spring under the card throws it back to the hand. From the Graveyard: it lifts out of the dark, turns bright and floats into your hand.',
-      make: v => (v === 'bounce' ? { board: { ...BOARD, ys2: ID.compulsory }, own: ['om3'], end: 1150, hit: 280, shake: [[280, 5]], sounds: [[0, 'activate.wav', .6], [280, 'cyber_whoosh.mp3', 1, 1.2]],
+      make: (_, v) => (v === 'bounce' ? { board: { ...BOARD, ys2: ID.compulsory }, own: ['om3'], end: 1150, hit: 280, shake: [[280, 5]], sounds: [[0, 'activate.wav', .6], [280, 'cyber_whoosh.mp3', 1, 1.2]],
         under: t => { zoneGlow('ys2', K.trap, env(t, 0, 100, 500, 800)); seal(106, -80, 70 * outC(seg(t, 60, 260)), K.trap, env(t, 60, 160, 320, 560), t * 2, 4); },
         world(t) { const e = seg(t, 280, 820), p = t < 280 ? lie('om3', 0, { z: -4 * seg(t, 120, 280) + 4, s: 1 - .06 * seg(t, 120, 280) }) : lerpPose(lie('om3'), { x: 20, y: -350, z: 60, rx: FACE, rz: Math.PI * 5, s: .9 }, outC(e), 150); plate('om3', ID.elf, 1 - seg(t, 0, 120)); const [im, q] = turned(ID.elf, p, 1 - inOut(seg(t, 520, 760))); if (t < 830) card(im, q, { glow: env(t, 200, 300, 600, 820), color: K.trap.a }); add(() => { for (let i = 0; i < 4; i++) ring(106, -80, 14 + i * 26 * outC(seg(t, 280, 460)), 46 - i * 5, K.trap.a, 3, env(t, 270, 300, 360, 620)); }); } } : { hand: 2, handCard: ID.reborn, handLate: 980, show: ID.reborn, end: 1250, hit: 980, sounds: [[0, 'cyber_popin.mp3', .7], [900, 'draw.wav']],
         under: t => gate(318, 80, 58 * outC(seg(t, 0, 220)) * (1 - inC(seg(t, 560, 760))), K.grave, env(t, 0, 120, 600, 760), -t, 9),
         world(t) { const k = outC(seg(t, 140, 460)), up = { x: 318, y: 80, z: 110, rx: FACE, s: 1.2 }, p = t < 520 ? { ...up, z: lerp(6, 110, k), s: lerp(.3, 1.2, k) } : lerpPose(up, hand(2), inOut(seg(t, 520, 980)), 60); if (t > 140 && t < 990) { card(img(ID.reborn), p, { tint: rgba(K.grave.d, .8 * (1 - seg(t, 260, 560))), glow: 1, color: t < 460 ? K.grave.a : CY, white: .5 * env(t, 440, 500, 510, 660) }); const [x, y] = mid3(p); add(() => stream((t - 520) / 1000, 0, .45, .5, i => ({ n: 1, x, y, speed: 60, life: .5, size: 2, colors: [CY, '#fff'], seed: i }))); } } }) },
-    banish: { group: 'Graveyard, Deck, hand', name: 'Banished', today: 'It flies to the banished pile, just as cards fly to the Graveyard.', cards: [ID.lady, ID.jinn],
+    banish: { group: 'Graveyard, Deck, hand', name: 'Banished', today: 'It flies to the banished pile, just as cards fly to the Graveyard.', v: { rift: 'Rift' }, cards: [ID.lady, ID.jinn],
       note: 'White and black, nothing like the Graveyard’s violet: a rift tears open over the field, the card is drawn in edge first, and the rift snaps shut. D.D. Warrior Lady takes the monster she fought with her.',
       make: () => ({ board: { ...BOARD, ym3: ID.lady }, own: ['ym3', 'om1'], end: 1550, hit: 960, shake: [[960, 6]], flash: [[960, .25]], sounds: [[0, 'pack_secret.wav', .6], [500, 'banished.wav'], [960, 'pack_clank.wav', .7, .8]], dim: t => .6 * env(t, 0, 260, 950, 1350),
         world(t) {
@@ -409,31 +423,32 @@
             add(() => { for (let i = 0; i < 16; i++) { const k = (t / 420 + rnd(13, i)) % 1, an = rnd(13, i, 1) * 7, r = 110 * (1 - k); line([[x + Math.cos(an) * r, y + Math.sin(an) * r], [x + Math.cos(an) * (r + 16), y + Math.sin(an) * (r + 16)]], rgba('#dff4ff', .7 * k * env(t, 260, 420, 820, 940)), 1.4); } const a = env(t, 930, 960, 980, 1240); line([[x - 16, y - 150 * sc], [x + 16, y + 150 * sc]], rgba('#ffffff', a), 5 * a); dot(x, y, 100 * a, '#cfeeff', a); });
           }
         } }) },
-    todeck: { group: 'Graveyard, Deck, hand', name: 'Back to the Deck', today: 'Only the Set sound; a shuffle shows nothing.', cards: [ID.reborn],
+    todeck: { group: 'Graveyard, Deck, hand', name: 'Back to the Deck', today: 'Only the Set sound; a shuffle shows nothing.', v: { shuffle: 'Shuffle' }, cards: [ID.reborn],
       note: 'It turns face down on its way to the Deck, slides in, and the Deck shuffles where it lies.',
       make: () => ({ hand: 2, handCard: ID.reborn, end: 1500, hit: 460, sounds: [[0, 'cyber_whoosh.mp3', .5], [440, 'set.wav'], [600, 'shuffle.wav']],
         world(t) { const e = inOut(seg(t, 0, 460)), p = lerpPose(hand(2), lie('yd', 0, { z: 16 }), e, 90), [im, q] = turned(ID.reborn, p, 1 - inOut(seg(t, 120, 380))); if (t < 600) card(im, q); if (t >= 600 && t < 1350) for (let i = 0; i < 6; i++) { const u = seg(t, 600 + i * 45, 900 + i * 45), v2 = seg(t, 900 + i * 40, 1160 + i * 40), k = Math.sin(u * Math.PI / 2) * (1 - inOut(v2)), o = i % 2 ? 1 : -1; card(img('back'), lie('yd', 0, { x: 318 + o * 54 * k, z: 12 + i * 5 + 30 * k, ry: -o * .5 * k, rz: o * .12 * k })); } add(() => ring(318, 214, 8, 70 * outC(seg(t, 1240, 1450)), CY, 3, t > 1240 ? 1 - seg(t, 1260, 1450) : 0)); } }) },
-    draw: { group: 'Graveyard, Deck, hand', name: 'Draw', today: 'Cards fly from the Deck to the hand, 0.12 s apart.', cards: [ID.dm, ID.bewd],
+    draw: { group: 'Graveyard, Deck, hand', name: 'Draw', today: 'Cards fly from the Deck to the hand, 0.12 s apart.', v: { arc: 'Arc' }, cards: [ID.dm, ID.bewd],
       note: 'The top card lights up, leaves a trail as it’s drawn, and turns to face you at the top of its arc. The gap between cards can stay as it is now.',
       make: () => ({ show: ID.bewd, hand: [1, 3], handLate: [560, 760], handSet: { 1: ID.kuriboh, 3: ID.bewd }, end: 1050, hit: 560, sounds: [[60, 'draw.wav'], [260, 'draw.wav', 1, 1.06]],
         world(t) { add(() => dot(...P(318, 214, 12).slice(0, 2), 100 * env(t, 0, 80, 200, 420), CY, .7)); [[1, ID.kuriboh, 0], [3, ID.bewd, 200]].forEach(([k, id, d]) => { const u = t - 60 - d; if (u < 0 || u > 500) return; const pose = w => { const p = lerpPose(lie('yd', 0, { z: 12 }), hand(k), inOut(seg(w, 0, 500)), 170); return p; }; add(() => { for (let i = 1; i < 9; i++) { const [x, y, s] = mid3(pose(Math.max(0, u - i * 16))); dot(x, y, 40 * s * (1 - i / 10), i % 2 ? CY : '#ffffff', .4 * (1 - i / 9)); } }); const [im, p] = turned(id, pose(u), inOut(seg(u, 160, 380))); card(im, p, { glow: 1 - seg(u, 300, 500), color: CY, white: .6 * env(u, 240, 290, 300, 440) }); }); } }) },
     // ---- LP
-    burn: { group: 'LP', name: 'Effect damage', today: 'The LP count down with the damage sound (0.8 s). The screen shakes only for direct attacks.', cards: [ID.hinotama],
+    burn: { group: 'LP', name: 'Effect damage', today: 'The LP count down with the damage sound (0.8 s). The screen shakes only for direct attacks.', v: { fireballs: 'Fireballs' }, cards: [ID.hinotama],
       note: 'Hinotama: fireballs come down on the LP box, which catches light as it counts. It’s clear the damage came from a card and not a battle.',
       make: () => ({ board: { ...BOARD, ys2: ID.hinotama }, end: 1750, hit: 620, lp: ['opp', -500, 620], shake: [[620, 5], [740, 5], [860, 7]], sounds: [[0, 'activate.wav', .7], [260, 'pack_fire.wav'], [620, 'damage.wav']],
         under: t => zoneGlow('ys2', K.spell, env(t, 0, 100, 600, 1000)),
         top(t) { const X = 1040, Y = 78; add(() => { for (let i = 0; i < 3; i++) { const h = 620 + i * 120, k = seg(t, h - 330, h), sx = 640 + i * 90, ex = X - 60 + i * 55; if (k > 0 && k < 1) for (let j = 0; j < 12; j++) { const q = clamp(inC(k) - j * .025), x = lerp(sx, ex, q), y = lerp(440, Y, q) - Math.sin(q * Math.PI) * 190; dot(x + (rnd(t / 30 | 0, j) - .5) * 10, y, 34 * (1 - j / 13), j < 2 ? '#fff2c4' : j % 2 ? EL.fire.a : '#ff3b14', 1 - j / 13); } burst((t - h) / 1000, { x: ex, y: Y, n: 34, speed: 360, life: .6, size: 4.5, g: -200, colors: [EL.fire.a, EL.fire.b, '#ff3b14'], seed: 30 + i }); if (t > h) star(ex, Y, 100 * outC(seg(t, h, h + 80)), EL.fire.b, 1 - seg(t, h + 20, h + 200), i); } stream((t - 620) / 1000, 0, .7, .6, k => ({ n: 3, x: X, y: Y + 30, jx: 250, jy: 20, speed: 60, dir: -Math.PI / 2, spread: .8, g: -190, size: 4, colors: [EL.fire.a, EL.fire.b, '#ff3b14'], a: .7, seed: 200 + k })); }); num('-500', 1040, 164, RED, env(t, 640, 720, 1300, 1560), t - 640); } }) },
-    heal: { group: 'LP', name: 'Gain LP', today: 'The LP count up with their own sound (0.8 s).', cards: [ID.keto],
+    heal: { group: 'LP', name: 'Gain LP', today: 'The LP count up with their own sound (0.8 s).', v: { stream: 'Stream' }, cards: [ID.keto],
       note: 'Light rises from the card and pours into your LP box. The bar fills in green, then goes back to its own colour.',
       make: () => ({ board: { ...BOARD, ys2: ID.keto }, end: 1650, hit: 560, lp: ['you', 1000, 560], sounds: [[0, 'activate.wav', .7], [520, 'gainlp.wav']],
         under: t => { zoneGlow('ys2', K.life, env(t, 0, 100, 700, 1100)); seal(0, 214, 80 * outC(seg(t, 0, 240)), K.life, env(t, 0, 140, 500, 800), t, 4); }, world: t => motes(t, 0, 214, K.life, env(t, 0, 160, 600, 900)),
         top(t) { const [sx, sy] = P(0, 200, 40); add(() => { for (let i = 0; i < 46; i++) { const st = 120 + rnd(26, i) * 420, k = seg(t, st, st + 460); if (k <= 0 || k >= 1) continue; const e = inOut(k), x = lerp(sx + (rnd(26, i, 1) - .5) * 80, 120 + rnd(26, i, 2) * 220, e), y = lerp(sy, 690, e) - Math.sin(e * Math.PI) * (90 + rnd(26, i, 3) * 110); dot(x, y, 12, i % 3 ? K.life.a : '#ffffff', .9); } stream((t - 560) / 1000, 0, .7, .7, k => ({ n: 2, x: 230, y: 740, jx: 300, speed: 70, dir: -Math.PI / 2, spread: .4, g: -110, size: 2.6, colors: [K.life.a, K.life.c], seed: 240 + k })); dot(230, 700, 230, K.life.a, .4 * env(t, 540, 700, 1000, 1350)); }); num('+1000', 250, 620, K.life.a, env(t, 580, 680, 1250, 1500), t - 580); } }) },
   };
+  for (const [k, ideas] of Object.entries(NEW)) { const f = FX[k]; f.ideas = ideas; f.v = { ...f.v, ...Object.fromEntries(Object.entries(ideas).map(([i, d]) => [i, d[0]])) }; }
   // A change to someone's LP, by their box.
   function num(s, x, y, color, a, t) { if (a <= 0) return; const z = 42 * outBack(seg(t, 0, 160)); g.save(); g.globalAlpha = a; g.translate(x, y - 14 * outC(seg(t, 0, 700))); g.transform(1, 0, -.12, 1, 0, 0); g.font = `900 ${z}px Orbitron`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(2, 8, 12, .92)'; g.strokeText(s, 0, 0); g.fillStyle = color; g.fillText(s, 0, 0); g.restore(); }
 
   // ---------------------------------------------------------------- options
-  const opt = { fx: FX[Q.get('fx')] ? Q.get('fx') : 'normal', v: Q.get('v') || '', bg: Q.get('bg') || 'dark', reduced: Q.get('reduced') || 'off', sound: Q.get('sound') || 'on', speed: '1', mode: 'once', vol: .6 };
+  const opt = { fx: FX[Q.get('fx')] ? Q.get('fx') : 'normal', v: Q.get('v') || '', c: Q.get('c') || '', bg: Q.get('bg') || 'dark', reduced: Q.get('reduced') || 'off', sound: Q.get('sound') || 'on', speed: '1', mode: 'once', vol: .6 };
   const freezeAt = Q.has('freeze') ? +Q.get('freeze') : null;
   const pick = (box, key, then) => { const pills = [...box.querySelectorAll('.pill')], show = () => pills.forEach(b => b.classList.toggle('on', b.dataset.v === opt[key])); pills.forEach(b => { b.onclick = () => { opt[key] = b.dataset.v; show(); then?.(); }; }); show(); };
   const again = () => build().then(play);
@@ -442,11 +457,12 @@
   $('vol').oninput = e => { opt.vol = e.target.value / 100; };
   const groups = [...new Set(Object.values(FX).map(f => f.group))];
   $('groups').innerHTML = groups.map(n => `<div class="bar"><span class="lab-l">${n}</span><span class="fxs">${Object.entries(FX).filter(([, f]) => f.group === n).map(([k, f]) => `<button class="pill" data-v="${k}">${f.name}</button>`).join('')}</span></div>`).join('');
-  $('groups').onclick = e => { const b = e.target.closest('.pill'); if (b) { opt.fx = b.dataset.v; opt.v = ''; again(); } };
+  $('groups').onclick = e => { const b = e.target.closest('.pill'); if (b) { opt.fx = b.dataset.v; opt.v = opt.c = ''; again(); } };
   function showPick() {
     const f = FX[opt.fx]; document.querySelectorAll('#groups .pill').forEach(b => b.classList.toggle('on', b.dataset.v === opt.fx));
-    $('opt-v').innerHTML = f.v ? Object.entries(f.v).map(([k, n]) => `<button class="pill" data-v="${k}">${n}</button>`).join('') : '<span>One version</span>'; pick($('opt-v'), 'v', again);
-    $('about').innerHTML = `<p><b>Today</b>${f.today}</p><p><b>Here</b>${f.note}</p>`;
+    const pills = o => Object.entries(o).map(([k, n]) => `<button class="pill" data-v="${k}">${n}</button>`).join('');
+    $('opt-v').innerHTML = pills(f.v); pick($('opt-v'), 'v', again); $('case').hidden = !f.c; $('opt-c').innerHTML = f.c ? pills(f.c) : ''; pick($('opt-c'), 'c', again);
+    $('about').innerHTML = `<p><b>Today</b>${f.today}</p><p><b>${f.v[opt.v]}</b>${f.ideas?.[opt.v]?.[1] || f.note[opt.v] || f.note}</p>`;
   }
 
   // ---------------------------------------------------------------- one frame
@@ -465,16 +481,16 @@
     g = use(T, dpr); clear(T); S.top?.(t);
     for (const [at0, a] of S.flash || []) { const s = t - at0; if (s >= 0 && s < 180) add(() => { T.fillStyle = `rgba(255, 255, 255, ${a * (calm ? .2 : 1) * (1 - s / 180)})`; T.fillRect(0, 0, 1280, 800); }); }
     // A played card has left the hand; a drawn one isn't there yet.
-    list(S.hand).forEach((k, i) => { const late = list(S.handLate)[i]; els.hand[k].style.visibility = late === undefined ? 'hidden' : t < late ? 'hidden' : ''; });
+    list(S.hand).forEach((k, i) => { const late = list(S.handLate)[i], hu = list(S.handUntil), until = hu[Math.min(i, hu.length - 1)] ?? 0; els.hand[k].style.visibility = t < until || t >= (late ?? Infinity) ? '' : 'hidden'; });
     if (S.lp) { const [who, d, at0] = S.lp, k = outC(seg(t, at0, at0 + 650)), from = D.battle[who].lp, now = from + d * k, e = els[who], col = k > 0 && k < 1 ? (d > 0 ? K.life.a : RED) : ''; e.lp.textContent = fmt(now); e.lp.style.color = col; e.bar.style.setProperty('--pct', `${now / D.battle[who].max * 100}%`); e.bar.style.background = d > 0 && t > at0 && t < at0 + 900 ? K.life.a : ''; }
   }
 
   // ---------------------------------------------------------------- building a scene
   let building = 0;
   async function build() {
-    const mine = ++building; stop(); const f = FX[opt.fx]; if (!f.v) opt.v = ''; else if (!f.v[opt.v]) opt.v = Object.keys(f.v)[0]; showPick();
-    const s = f.make(opt.v); s.board ||= BOARD; const ids = [...new Set([...f.cards, ...(f.extra || []), ...Object.values(s.board), ...Object.values(s.handSet || {})].filter(i => i !== 'back'))];
-    const want = [['back', `${window.TEX}/cover.png`], ...ids.map(i => [`c${i}`, `${window.CARDS}/${i}.png`]), ...[ID.pot, ID.bewd].filter(i => ids.includes(i)).map(i => [`a${i}`, `${window.IMG}/cards_cropped/${i}.jpg`])];
+    const mine = ++building; stop(); const f = FX[opt.fx]; if (!f.v[opt.v]) opt.v = Object.keys(f.v)[0]; if (!f.c?.[opt.c]) opt.c = f.c ? Object.keys(f.c)[0] : ''; showPick();
+    const idea = f.ideas?.[opt.v], s = idea ? idea[2](opt.c) : f.make(opt.v, opt.c); s.board ||= BOARD; const ids = [...new Set([...f.cards, ...(f.extra || []), ...Object.values(s.board), ...Object.values(s.handSet || {})].filter(i => i !== 'back'))];
+    const want = [['back', `${window.TEX}/cover.png`], ...ids.map(i => [`c${i}`, `${window.CARDS}/${i}.png`]), ...[...new Set([...(s.art || []), ...[ID.pot, ID.bewd].filter(i => ids.includes(i))])].map(i => [`a${i}`, `${window.IMG}/cards_cropped/${i}.jpg`])];
     const got = await Promise.all(want.map(async ([k, u]) => [k, images[k]?.width ? images[k] : await load(u)])); if (mine !== building) return; for (const [k, i] of got) images[k] = i;
     S = s; S.rest = Object.keys(S.board).filter(k => !(S.own || []).includes(k));
     // The battle mockup with an empty field: the cards on it are drawn here.
@@ -495,7 +511,7 @@
   function resume() { if (!S) return; if (pos >= S.end) pos = 0; cancelAnimationFrame(raf); playing = true; last = performance.now(); due = (S.sounds || []).filter(s => s[0] >= pos).sort((a, b) => a[0] - b[0]); $('pause').textContent = 'Pause'; raf = requestAnimationFrame(tick); }
   function play() { if (freezeAt !== null || !S) return; stop(); pos = 0; resume(); }
   // On to the next version, then the next effect.
-  function next(d = 1) { const all = Object.entries(FX).flatMap(([k, f]) => (f.v ? Object.keys(f.v).map(v => [k, v]) : [[k, '']])), i = all.findIndex(([k, v]) => k === opt.fx && v === opt.v); [opt.fx, opt.v] = all[(i + d + all.length) % all.length]; return again(); }
+  function next(d = 1) { const all = Object.entries(FX).flatMap(([k, f]) => Object.keys(f.v).map(v => [k, v])), i = all.findIndex(([k, v]) => k === opt.fx && v === opt.v); [opt.fx, opt.v] = all[(i + d + all.length) % all.length]; return again(); }
   function tick(now) {
     if (!playing) return; pos += Math.min(60, now - last) * +opt.speed; last = now; while (due.length && due[0][0] <= pos) sound(due.shift());
     if (pos >= S.end + (opt.mode === 'once' ? 0 : 500)) { if (opt.mode === 'loop') return play(); if (opt.mode === 'tour') return void next(); playing = false; seek(S.end); $('pause').textContent = 'Resume'; return; }
@@ -510,6 +526,6 @@
   function fit() { $('host').style.transform = `scale(${$('stage').clientWidth / 1280})`; } addEventListener('resize', fit); fit();
 
   // For card_fx_shoot.py.
-  window.LAB = { all: () => Object.entries(FX).map(([k, f]) => [k, f.group, f.name, f.v || { '': '' }]), set: async o => { Object.assign(opt, o); await build(); return S.end; }, seek };
+  window.LAB = { all: () => Object.entries(FX).map(([k, f]) => [k, f.group, f.name, f.v, f.c || { '': '' }]), set: async o => { Object.assign(opt, o); await build(); return S.end; }, seek };
   Promise.all(['900 20px Orbitron', '800 20px Orbitron', "12px 'Share Tech Mono'"].map(f => document.fonts.load(f))).then(build).then(() => { if (freezeAt !== null) seek(Math.min(freezeAt, S.end)); else play(); document.documentElement.dataset.ready = '1'; }).catch(e => { $('about').textContent = `Can't show the lab: ${e.message}. It needs the art (see the README) and the cards make_cards.py draws.`; });
 }());

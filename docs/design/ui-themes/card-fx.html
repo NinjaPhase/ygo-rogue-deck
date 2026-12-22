@@ -12,10 +12,10 @@
 </head>
 <body class="lab cardfx">
 <h1>Card effects lab</h1>
-<p class="sub">What each thing a card does could look like on the field. Pick one and it plays at once, or set After it to Tour to watch them all. Attacks have their own page: <a href="battle-fx.html">Battle effects lab</a>. Keys: R replay, N / P next and previous, Space pause, ← → one frame. Click once anywhere first so the browser allows sound.</p>
+<p class="sub">What each thing a card does could look like on the field. Each has at least three ideas. Pick one and it plays at once, or set After it to Tour to watch them all. Attacks have their own page: <a href="battle-fx.html">Battle effects lab</a>. Keys: R replay, N / P next and previous, Space pause, ← → one frame. Click once anywhere first so the browser allows sound.</p>
 
 <div id="groups"></div>
-<div class="bar"><span class="lab-l">Version</span><span class="seg" id="opt-v"></span></div>
+<div class="bar"><span class="lab-l">Idea</span><span class="seg" id="opt-v"></span><span class="seg" id="case"><span>Case</span><span id="opt-c"></span></span></div>
 <div class="bar"><span class="lab-l">Playback</span>
   <button class="pill go" id="play">Replay</button><button class="pill" id="pause">Pause</button><button class="pill" id="prev">‹ Previous</button><button class="pill" id="next">Next ›</button>
   <span class="seg" id="opt-speed"><span>Speed</span><button class="pill" data-v="0.25">¼×</button><button class="pill" data-v="0.5">½×</button><button class="pill" data-v="1">1×</button><button class="pill" data-v="2">2×</button></span>
@@ -42,7 +42,7 @@
   <div>
     <h3>How long, how loud</h3>
     <ul>
-      <li>What happens every turn is short and quiet: Set, draw, discard and changing position take a second or less.</li>
+      <li>What happens every turn should be short and quiet. Each of those has at least one idea under a second.</li>
       <li>Bigger plays get more: a Tribute, Fusion or Ritual Summon takes about two seconds and shakes the field.</li>
       <li>Things that end differently look different: destroyed, used, banished and returned cards each leave in their own way.</li>
       <li><b>Reduced motion</b> drops the shake and cuts the flash to a hint.</li>
@@ -60,6 +60,7 @@
 </div>
 
 <script src="fx-core.js"></script>
+<script src="card-fx-ideas.js"></script>
 <script src="card-fx.js"></script>
 </body>
 </html>

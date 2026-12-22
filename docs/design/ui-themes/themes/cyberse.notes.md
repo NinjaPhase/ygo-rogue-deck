@@ -78,7 +78,8 @@ Lab: `battle-fx.html` (with `battle-fx.css`, `battle-fx.js`; storyboards via `ba
 ## Card effects (not chosen yet)
 Lab: `card-fx.html` (`card-fx.js`; styles in `battle-fx.css`; sheets via `card_fx_shoot.py` into `shots/card-fx/`). It and the battle lab draw with `fx-core.js`. Mockups only.
 
-- **Groups:** summons, activations, breakages, Graveyard / Deck / hand, and LP. The page says what the game shows today beside each.
+- **Groups:** summons, activations, breakages, Graveyard / Deck / hand, and LP: 35 effects, at least three ideas each. The first idea of each is in `card-fx.js`, the rest in `card-fx-ideas.js`. The page says what the game shows today beside each.
+- **Rituals** take their Tributes from the hand or field, never the Deck; each Ritual idea shows hand + field, hand only and field only. Fusion materials too: one from each.
 - **Colours:** green Spell, magenta Trap, amber monster effect, gold Tribute, purple Fusion and Special Summon, blue Ritual, violet Graveyard, white and black banished, lime gains, red losses, targets and negation.
 
 ## Duelist unlocked
