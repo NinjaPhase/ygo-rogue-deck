@@ -29,6 +29,8 @@ pub struct EffectDef {
     pub label: Option<String>,
     pub condition: Vec<Expr>,
     pub optional: bool,
+    /// `smart: opponent;` (Mystical Space Typhoon).
+    pub smart_opponent: bool,
     pub prompt: Option<String>,
     pub speed: Option<(String, Pos)>,
     pub cost: Vec<Expr>,

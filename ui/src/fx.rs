@@ -219,6 +219,9 @@ pub struct Fx {
     /// Where the last batch's "Your Turn" banner went in the queue: the
     /// turn's counted timers pop before it (see [`Fx::push_ticks`]).
     turn_cue: Option<usize>,
+    /// The last attack declared (attacker, target): a face-down target it
+    /// flips is shown turning over, then struck.
+    last_attack: Option<(CardRef, Option<CardRef>)>,
 }
 
 impl Fx {
@@ -233,6 +236,7 @@ impl Fx {
             flights: Vec::new(),
             instant: false,
             turn_cue: None,
+            last_attack: None,
         }
     }
 
@@ -617,6 +621,9 @@ impl Fx {
         let on_field = |card: CardId, ghosted: &[CardRef]| {
             (0..2).find_map(|q| field_zone_of(&before[q], q, card, ghosted)).map(|(r, _)| r)
         };
+        // Monsters turned face-up earlier in this batch (a face-down monster
+        // flipped by an attack): they leave the field face-up.
+        let mut flipped_now: Vec<CardRef> = Vec::new();
         for (i, e) in events.iter().enumerate() {
             let cue = match e {
                 Event::DuelStart { .. } => continue,
@@ -628,11 +635,14 @@ impl Fx {
                     Some(Sfx::NextTurn),
                 )
                 }
-                Event::PhaseChanged { phase, .. } => Cue::new(
+                Event::PhaseChanged { phase, .. } => {
+                    self.last_attack = None;
+                    Cue::new(
                     CueKind::Banner(format!("{} Phase", phase.label())),
                     PHASE_BANNER,
                     Some(Sfx::Phase),
-                ),
+                )
+                }
                 Event::PhaseSkipped { phase, .. } => Cue::new(CueKind::Banner(format!("{} Phase skipped", phase.label())), PHASE_BANNER, None),
                 Event::Draw { player, card } => {
                     // Drawn cards go to the end of the hand, so this one is
@@ -672,7 +682,19 @@ impl Fx {
                     None,
                 )
                 }
-                Event::Flip { player, zone, .. } => turn(before, *player, *zone, Some(Sfx::Flip)),
+                Event::Flip { player, zone, .. } => {
+                    let at = CardRef::monster(*player, *zone);
+                    flipped_now.push(at);
+                    // Flipped by the attack: it turns over, then the
+                    // attacker strikes it, then (destroyed) it leaves.
+                    match self.last_attack {
+                        Some((from, Some(to))) if to == at => {
+                            self.queue.push_back(turn(before, *player, *zone, Some(Sfx::Flip)));
+                            Cue::new(CueKind::Attack { from, to: Some(to) }, ATTACK, Some(Sfx::Attack))
+                        }
+                        _ => turn(before, *player, *zone, Some(Sfx::Flip)),
+                    }
+                }
                 Event::Activate { player, card, .. } => {
                     let p = *player;
                     // A sigil or curse has no zone on the field to light.
@@ -810,6 +832,7 @@ impl Fx {
                         AttackTarget::Monster(z) => Some(CardRef::monster(1 - player, *z)),
                         AttackTarget::Direct => None,
                     };
+                    self.last_attack = Some((CardRef::monster(*player, *attacker), to));
                     Cue::new(
                         CueKind::Attack {
                             from: CardRef::monster(*player, *attacker),
@@ -823,7 +846,13 @@ impl Fx {
                     match field_zone_of(&before[*player], *player, *card, &ghosted) {
                         Some((at, _)) => {
                             ghosted.push(at);
-                            leave(at, *card, Some(Sfx::Destroyed))
+                            let mut cue = leave(at, *card, Some(Sfx::Destroyed));
+                            if flipped_now.contains(&at)
+                                && let CueKind::ToGrave(g) = &mut cue.kind
+                            {
+                                g.face_down = false;
+                            }
+                            cue
                         }
                         None => Cue::sound(Sfx::Destroyed),
                     }

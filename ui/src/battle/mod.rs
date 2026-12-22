@@ -423,7 +423,12 @@ impl Battle {
         {
             return l.clone();
         }
-        let l = self.duel.legal_actions();
+        let mut l = self.duel.legal_actions();
+        // Smart Activation (the human's): Mystical Space Typhoon is for the
+        // opponent's cards unless FULL CHAIN is held.
+        if self.duel.prompt().player == HUMAN {
+            l = self.duel.smart_choices(HUMAN, l);
+        }
         *self.legal_cache.borrow_mut() = Some((steps, l.clone()));
         l
     }
@@ -929,8 +934,14 @@ impl Battle {
 /// the board (or a hand or GY), even the only choice; only the one card a
 /// Deck can give goes at once. `select`: the effect asks to pick even then
 /// (YGOScript `target(..., select = true)`).
-fn activation(source: CardRef, acts: Vec<Action>, select: bool) -> Option<Then> {
+/// `obvious`: the monster the window answers (summoned, or attacking). An
+/// effect that can only target that one monster (Trap Hole, Magic Cylinder)
+/// goes at once: the player chose it by activating in answer to it.
+fn activation(source: CardRef, acts: Vec<Action>, select: bool, obvious: Option<CardRef>) -> Option<Then> {
     let first = acts.first()?.clone();
+    if !select && acts.len() == 1 && obvious.is_some_and(|o| matches!(&first, Action::Activate { targets, .. } if targets.as_slice() == [o])) {
+        return Some(Then::Apply(first));
+    }
     let board = acts
         .iter()
         .any(|a| matches!(a, Action::Activate { targets, .. } if targets.iter().any(|r| !matches!(r.loc, Location::Deck | Location::Extra))));

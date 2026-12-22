@@ -197,7 +197,7 @@ impl Duel {
 
     /// The monster a window (or the chain started in it) is about: the one
     /// summoned, or the attacker.
-    fn answering_card(&self, cause: Option<WindowCause>) -> Option<CardRef> {
+    pub(super) fn answering_card(&self, cause: Option<WindowCause>) -> Option<CardRef> {
         match cause.or(self.chain_cause)? {
             WindowCause::Summon(r) | WindowCause::WouldSummon(r) => Some(r),
             WindowCause::Attack { attacker, .. } | WindowCause::DamageCalc { attacker, .. } => Some(attacker),

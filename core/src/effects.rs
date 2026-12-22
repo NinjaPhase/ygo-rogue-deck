@@ -62,6 +62,11 @@ pub struct EffectDecl {
     /// Its resolution has its player Normal Summon or Set a monster
     /// (`normal_summon_or_set`: Ultimate Offering).
     pub summons: bool,
+    /// `smart: opponent;`: under Smart Activation (neither FULL CHAIN nor
+    /// NO CHAIN held) it is meant for the opponent's cards: it stops its
+    /// player at a window only when it can target one of them, and offers
+    /// only those targets when it can (Mystical Space Typhoon).
+    pub smart_opponent: bool,
 }
 
 /// `during(phase(<whose>, <step>))`: when an effect can be used.

@@ -134,7 +134,7 @@ impl Battle {
             .collect();
         // A summon procedure (Larvae Moth) is a summon, not an activation.
         let procedure = self.duel.is_summon_procedure(r);
-        if let Some(then) = activation(r, acts, self.always_select(r)) {
+        if let Some(then) = activation(r, acts, self.always_select(r), self.duel.window_card()) {
             items.insert(0, MenuItem {
                 label: if procedure { "Special Summon" } else { "Activate" }.into(),
                 then,

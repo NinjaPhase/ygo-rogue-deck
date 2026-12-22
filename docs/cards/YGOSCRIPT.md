@@ -131,6 +131,7 @@ card fissure {
 | `limit: once_per_turn;` | "Once per turn:", each copy on its own. |
 | `limit: once_per_turn_by_name;` | "You can only use this effect of X once per turn", all copies. |
 | `limit: once_while_face_up;` | Once, then not again until it leaves the field. |
+| `smart: opponent;` | Smart Activation (rule `smart-activation`): the effect is meant for the opponent's cards. While FULL CHAIN isn't held it stops its player at a window only when it can target an opponent's card, and offers only those targets; acting freely with none of them, it offers its user's own (Mystical Space Typhoon) |
 
 ---
 

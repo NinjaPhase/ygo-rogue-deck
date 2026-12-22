@@ -112,6 +112,9 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
         if eff.optional {
             cx.op(Op::Optional);
         }
+        if eff.smart_opponent {
+            cx.op(Op::SmartOpponent);
+        }
         if let Some(p) = &eff.prompt {
             cx.op(Op::Prompt);
             put_str(&mut cx.out, p);

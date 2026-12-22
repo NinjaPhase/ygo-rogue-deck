@@ -609,6 +609,8 @@ ops! {
     /// Players: the card's `from: later;` effect resolves at the start of
     /// that player's next End Phase, no chain (Sinister Serpent).
     Later = 0xCB, "at_end_phase", [];
+    /// Header: `smart: opponent;` (Mystical Space Typhoon).
+    SmartOpponent = 0xCC, "smart_opponent", [];
 }
 
 /// `Op::Declare`'s kinds.

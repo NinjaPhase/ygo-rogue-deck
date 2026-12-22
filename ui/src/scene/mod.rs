@@ -98,6 +98,9 @@ pub struct View<'a> {
 pub struct FxView {
     /// Attacker, defender (`None`: direct attack).
     pub arrow: Option<(CardRef, Option<CardRef>)>,
+    /// The attack playing: attacker, target, 0..1 through it. The attacker
+    /// lunges a little toward its target and back.
+    pub lunge: Option<(CardRef, Option<CardRef>, f32)>,
     /// A zone whose card is being activated.
     pub glow: Option<CardRef>,
     /// Cards still shown in zones they left (destroyed, or resolved
@@ -155,6 +158,21 @@ fn arrow_ends(from: CardRef, to: Option<CardRef>) -> (Vec3, Vec3) {
     };
     (a, b)
 }
+
+/// How far the attacker has lunged `k` (0..1) through its attack: it
+/// rises toward the target late in the attack, a fifth of the way (at most
+/// `LUNGE_MAX`) and lifted a little, then settles back.
+fn lunge_offset(from: CardRef, to: Option<CardRef>, k: f32) -> Vec3 {
+    let (a, b) = arrow_ends(from, to);
+    let d = b - a;
+    let len = (d.x * d.x + d.y * d.y).sqrt().max(1e-3);
+    let reach = (len * LUNGE_SHARE).min(LUNGE_MAX) * hud::bump(k, 0.45, 0.55);
+    v3(d.x / len * reach, d.y / len * reach, 0.08 * reach / LUNGE_MAX.max(1e-3))
+}
+
+/// The attacker's lunge: its share of the way to the target, and its most.
+const LUNGE_SHARE: f32 = 0.2;
+const LUNGE_MAX: f32 = 0.45;
 
 /// The arrow's path at `s` (0 = attacker, 1 = target): a parabola rising
 /// to `ARROW_HEIGHT` midway, as EDOPro's `GenArrow`.
@@ -362,6 +380,17 @@ impl Builder<'_> {
     /// A card eased towards `target`. The cover is drawn whenever its back
     /// faces the camera, so a flip shows the face turning over. Returns the
     /// drawn quad.
+    /// [`Self::card`], drawn `offset` away from where it is placed (the
+    /// attacker's lunge), its resting place unchanged.
+    fn card_moved(&mut self, key: AnimKey, target: Placement, face: TexId, back: TexId, offset: Vec3) -> [Vec3; 4] {
+        let mut place = self.anim.place(key, target, self.now);
+        place.pos = place.pos + offset;
+        place.face_down = layout::shows_back(&place, self.cam.eye());
+        let quad = layout::card_quad(&place);
+        self.quad(quad, if place.face_down { back } else { face });
+        quad_points(quad)
+    }
+
     fn card(&mut self, key: AnimKey, target: Placement, face: TexId, back: TexId) -> [Vec3; 4] {
         let mut place = self.anim.place(key, target, self.now);
         place.face_down = layout::shows_back(&place, self.cam.eye());
@@ -515,7 +544,10 @@ impl Builder<'_> {
                 };
                 let place = layout::field_placement(p, layout::monster_zone(p, z), defense, face_down, 0.0);
                 let face = t.card_on_field(m.card, None);
-                let quad = self.card(AnimKey::Field(r, m.card), place, face, cover);
+                let quad = match view.fx.lunge {
+                    Some((from, to, k)) if from == r => self.card_moved(AnimKey::Field(r, m.card), place, face, cover, lunge_offset(from, to, k)),
+                    _ => self.card(AnimKey::Field(r, m.card), place, face, cover),
+                };
                 self.pop(view, r, quad, face);
                 if !duel.equips_of(r).is_empty() && !view.fx.equip_pending.contains(&r) {
                     self.quad(layout::symbol_quad(equip_corner(r), 0.15), t.equip);

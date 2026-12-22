@@ -214,6 +214,15 @@ PSCT punctuation says where each part of the text goes.
 
 ## 4. Activation
 
+- `smart-activation` - Three ways to answer windows. NO CHAIN (B held,
+  or X) passes every window. FULL CHAIN (A held, or Z) stops at every
+  window and offers every legal choice. Smart Activation, the default,
+  stops only when there is something to activate, and a card marked
+  `smart: opponent;` (Mystical Space Typhoon) counts only when it can
+  target an opponent's card, offering only those; FULL CHAIN offers its
+  user's own cards too. An effect whose only possible target is the
+  monster the window answers (Trap Hole's summoned monster, Magic
+  Cylinder's attacker) needs no pick: activating it chose it. (user)
 - `no-condition-is-ignition` - An effect with no `condition:` and no
   `speed:` is a monster's ignition effect, or a Spell/Trap card's
   activation. A Trap's activation is Spell Speed 2. (user, was D21, D43)

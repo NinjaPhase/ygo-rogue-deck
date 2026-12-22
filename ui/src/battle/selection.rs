@@ -388,7 +388,7 @@ impl Battle {
                     .filter(|a| matches!(a, Action::Activate { source, .. } if *source == r))
                     .collect();
                 let select = self.always_select(r);
-                if let Some(then) = activation(r, group, select) {
+                if let Some(then) = activation(r, group, select, self.duel.window_card()) {
                     self.run(then);
                 }
             }

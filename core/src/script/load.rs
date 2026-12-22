@@ -57,6 +57,8 @@ pub fn decode(code: &[u8], pos: &mut usize) -> Result<Instr, String> {
 pub struct EffectScript {
     pub label: Option<String>,
     pub optional: bool,
+    /// `smart: opponent;`.
+    pub smart_opponent: bool,
     pub prompt: Option<String>,
     /// 0: not given.
     pub speed: u16,
@@ -168,6 +170,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
                 _ => unreachable!(),
             }),
             (Op::Optional, Some(e)) => e.optional = true,
+            (Op::SmartOpponent, Some(e)) => e.smart_opponent = true,
             (Op::Prompt, Some(e)) => e.prompt = Some(match &i.args[0] {
                 Arg::Str(s) => s.clone(),
                 _ => unreachable!(),
@@ -509,6 +512,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;
         d.once_per_turn = e.limit == limit::ONCE_PER_TURN;
         d.optional = e.optional;
+        d.smart_opponent = e.smart_opponent;
         d.ask = e.prompt.clone();
         d.player_target = e.player_target;
         d.summons = e.summons;

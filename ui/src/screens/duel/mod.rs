@@ -52,7 +52,7 @@ impl AppView {
         let pick_grid = grid.map(|g| pick_grid::pick_grid_layer(&ask, g, &self.pick_scroll, cx));
         let prompt = prompt::prompt_layer(&ask, card_list.is_some(), &self.prompt_scroll, cx);
         let list = card_list.map(|(title, cards)| card_list::card_list_layer(&ask, title, cards, &self.list_scroll, cx));
-        let chain_badge = prompt::chain_badge(b);
+        let chain_badge = prompt::chain_badge(b, w);
         let menu = menus::command_menu(b, w, h, &self.paths.glyphs, cx);
         let menu_button = menus::menu_button(bottom, cx);
         #[cfg(feature = "seed")]

@@ -441,6 +441,13 @@ impl Duel {
         }
     }
 
+    /// The monster the open window (or the chain started in it) is about:
+    /// the one summoned, or the attacker. An effect whose only target is
+    /// that monster (Trap Hole, Magic Cylinder) has nothing to pick.
+    pub fn window_card(&self) -> Option<CardRef> {
+        self.answering_card(self.window.map(|w| w.cause))
+    }
+
     /// `player` gives up: the opponent wins.
     pub fn surrender(&mut self, player: PlayerId) -> Vec<Event> {
         let mut ev = Vec::new();

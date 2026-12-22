@@ -670,8 +670,44 @@ impl Duel {
     }
 
     /// Whether `p` stops at a window opened for `cause`.
+    /// Smart Activation: a card meant for the opponent's cards (`smart:
+    /// opponent;`, Mystical Space Typhoon) doesn't count unless it can
+    /// target one of them.
     pub(super) fn wants_window(&self, p: PlayerId, cause: WindowCause) -> bool {
-        self.stop_always[p] || !self.responses(p, cause).is_empty()
+        self.stop_always[p] || self.responses(p, cause).iter().any(|a| !self.smart_idle(p, a))
+    }
+
+    /// Whether `a` is an activation of a `smart: opponent;` effect that
+    /// targets none of the opponent's cards.
+    fn smart_idle(&self, p: PlayerId, a: &Action) -> bool {
+        let Action::Activate { source, targets } = a else { return false };
+        self.smart_opponent_at(*source) && !targets.iter().any(|t| t.player != p)
+    }
+
+    /// Whether the effect the card at `source` would use now is `smart:
+    /// opponent;`.
+    pub fn smart_opponent_at(&self, source: CardRef) -> bool {
+        self.card_at(source).and_then(|id| self.usable_effect(source, id)).is_some_and(|(_, e)| e.smart_opponent)
+    }
+
+    /// Smart Activation's choices for `p`: a `smart: opponent;` card offers
+    /// only the opponent's cards as targets. With none of them, it isn't
+    /// offered in a window, and offers its user's own when they act freely.
+    /// FULL CHAIN (A held) skips this.
+    pub fn smart_choices(&self, p: PlayerId, acts: Vec<Action>) -> Vec<Action> {
+        if self.stop_always[p] {
+            return acts;
+        }
+        let in_window = self.window.is_some();
+        let keeps = |a: &Action| -> bool {
+            let Action::Activate { source, .. } = a else { return true };
+            if !self.smart_idle(p, a) {
+                return true;
+            }
+            let any_opp = acts.iter().any(|b| matches!(b, Action::Activate { source: s, .. } if s == source) && !self.smart_idle(p, b));
+            !in_window && !any_opp
+        };
+        acts.iter().filter(|a| keeps(a)).cloned().collect()
     }
 
     /// Every target list `eff` (of the card at `source`) can be activated

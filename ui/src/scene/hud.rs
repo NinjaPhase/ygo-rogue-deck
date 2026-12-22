@@ -352,6 +352,13 @@ fn track_x(w: f32) -> f32 {
     (l + ((r - l - track_width()) / 2.0).max(0.0)).round()
 }
 
+/// The duel track's box (x0, y0, x1, y1), for what lines up under it (the
+/// FULL CHAIN / NO CHAIN badge).
+pub fn track_rect(w: f32) -> [f32; 4] {
+    let x = track_x(w);
+    [x, TRACK_TOP, x + track_width(), TRACK_TOP + BTN_H]
+}
+
 /// Where each button sits, in logical pixels (x0, y0, x1, y1): one row
 /// at the top centre, after the turn number.
 pub fn buttons(w: f32, _h: f32) -> Vec<(HudButton, [f32; 4])> {

@@ -132,7 +132,10 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
         ..Default::default()
     };
     match b.fx.current(now) {
-        Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
+        Some((CueKind::Attack { from, to }, t)) => {
+            v.arrow = Some((*from, *to));
+            v.lunge = Some((*from, *to, t));
+        }
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),
         Some((CueKind::ToGrave(g), t)) if g.token => v.vanish = Some((*g, t)),

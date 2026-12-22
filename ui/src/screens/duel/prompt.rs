@@ -375,15 +375,20 @@ fn chain_box(ask: &Ask, wp: &WindowPrompt, scroll: &ScrollHandle, cx: &mut Conte
         )
 }
 
-/// FULL CHAIN / NO CHAIN while A / B is held.
-pub(super) fn chain_badge(b: &Battle) -> Option<Div> {
+/// FULL CHAIN / NO CHAIN while A / B is held: under the duel track, as
+/// wide as it.
+pub(super) fn chain_badge(b: &Battle, w: f32) -> Option<Div> {
+    let track = crate::scene::hud::track_rect(w);
     b.chain_mode.map(|m| {
         let (text, color) = match m {
             ChainMode::Full => ("FULL CHAIN // stopping at every chance to respond", rgb(theme::LIME)),
             ChainMode::Skip => ("NO CHAIN // not responding", rgb(theme::RED)),
         };
-        h_flex().absolute().top(px(48.0)).left(px(DETAIL_W)).right_0().justify_center().child(
+        h_flex().absolute().top(px(track[3] + 6.0)).left(px(track[0])).w(px(track[2] - track[0])).justify_center().child(
             div()
+                .w_full()
+                .flex()
+                .justify_center()
                 .px_3()
                 .py_1()
                 .bg(theme::ca(theme::BG, 0.9))

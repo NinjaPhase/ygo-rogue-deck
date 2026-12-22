@@ -242,6 +242,13 @@ impl Parser<'_> {
                 }
                 "label" => e.label = Some(self.string()?),
                 "prompt" => e.prompt = Some(self.string()?),
+                "smart" => {
+                    if self.ident("`opponent`")? != "opponent" {
+                        self.i -= 1;
+                        return self.err("expected `opponent`");
+                    }
+                    e.smart_opponent = true;
+                }
                 "optional" => {
                     e.optional = match self.ident("`true` or `false`")?.as_str() {
                         "true" => true,

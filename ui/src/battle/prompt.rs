@@ -442,6 +442,8 @@ impl Battle {
         if self.chain_mode != mode {
             self.chain_mode = mode;
             self.duel.set_full_chain(HUMAN, mode == Some(ChainMode::Full));
+            // FULL CHAIN changes what Smart Activation offers.
+            self.forget_legal();
             self.version += 1;
         }
     }
