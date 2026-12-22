@@ -1,6 +1,6 @@
 //! Later cards Rogue Mode uses (Series 3 to 5): the Lost Millennium, Cybernetic
-//! Revolution, Elemental Energy and the other sets of `inv/D1`. Rule
-//! `later-cards-rogue-uses`.
+//! Revolution, Elemental Energy and the other sets they were first printed
+//! in. Rules in "Later cards Rogue Mode uses: Series 3 to 5".
 #![allow(dead_code)]
 use super::ygoscript_the_new_ruler::*;
 use super::ygoscript_fet::{BLUE_EYES_SHINING_DRAGON, ULTIMATE_INSECT_LV5_FET as ULTIMATE_INSECT_LV5};
