@@ -1,0 +1,26 @@
+// Duelist Pack: Battle City (OCG 2015-?; DPBC): the cards with effects Rogue
+// Mode uses. Labels are the cards' current text.
+
+card juragedo {
+    effect {
+        label: "During the Battle Step (Quick Effect): You can Special Summon this card from your hand, and if you do, gain 1000 LP. You can only use this effect of \"Juragedo\" once per turn.";
+        from: hand;
+        speed: quick;
+        limit: once_per_turn_by_name;
+        condition: [ battle_step() ];
+        resolve: [
+            keep(special_summon(this), 1),
+            count(card, $out.1) > 0,
+            gain_lp($user, 1000)
+        ];
+    }
+    effect {
+        label: "(Quick Effect): You can Tribute this card, then target 1 face-up monster you control; it gains 1000 ATK until the end of the next turn.";
+        speed: quick;
+        cost: [ tribute(this) ];
+        resolve: [
+            target(face_up & monster, 1, $user.monster_zone, 1),
+            boost($target.1, 1000, 0, until = end_of_next_turn)
+        ];
+    }
+}

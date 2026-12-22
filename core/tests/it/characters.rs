@@ -316,7 +316,7 @@ fn every_duelists_booster_holds_its_cards() {
         ("BANDIT-KEITH", 101),
         ("LUMIS-AND-UMBRA", 94),
         ("YAMI-BAKURA", 89),
-        ("MAXIMILLION-PEGASUS", 96),
+        ("MAXIMILLION-PEGASUS", 97),
         ("REX-RAPTOR", 85),
         ("BONZ", 71),
         ("WEEVIL-UNDERWOOD", 82),

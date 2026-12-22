@@ -1,0 +1,17 @@
+// Storm of Ragnarok (OCG): the Trap Monster Rogue Mode's packs use.
+
+// A Trap Monster (rule `trap-monsters`): an Effect Monster here. Its
+// destroying works only if it Special Summoned itself, not when "Magical
+// Hats" did (rule `tiki-curse`).
+card tiki_curse {
+    effect {
+        label: "Special Summon this card as an Effect Monster (Rock-Type/DARK/Level 4/ATK 1800/DEF 1000). (This card is also still a Trap Card.)";
+        condition: [ free_zones($user) > 0 ];
+        resolve: [ as_trap_monster(ROCK, DARK, 4, 1800, 1000, effect = true), special_summon(this) ];
+    }
+    effect {
+        label: "While this card is an Effect Monster, if another Trap Card that is a monster battles an opponent's monster, after damage calculation: Destroy that opponent's monster.";
+        condition: [ when(trap_monster_battled($user)), count(summoned_by == tiki_curse, this) > 0 ];
+        resolve: [ destroy($event.card) ];
+    }
+}

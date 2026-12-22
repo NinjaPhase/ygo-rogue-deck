@@ -282,7 +282,7 @@ impl Duel {
             3 => index(&crate::effects::ALL_RACES, self.races_of(r)),
             4 => index(&ALL_ATTRIBUTES, self.attributes_of(r)),
             // Its name: alternate arts are one card (`Idents::name_code`).
-            5 => Value::Int(self.card_seen(r).map_or(0, |id| self.db.alt_art(id)) as i32),
+            5 => Value::Int(self.name_on_field(r).or_else(|| self.card_seen(r).map(|id| self.db.alt_art(id))).unwrap_or(0) as i32),
             // Equip Cards equipped to it (Maha Vailo).
             6 => Value::Int(if on_field { self.equips_of(r).len() as i32 } else { 0 }),
             // As printed (Karate Man doubles it).
@@ -391,6 +391,7 @@ impl Duel {
             card_test::DESTROYED_THIS_TURN => r.loc == Location::Grave
                 && self.tracked(r).is_some_and(|t| self.grave_log.iter().rev().find(|l| l.card == t).is_some_and(|l| l.turn == self.turn && l.destroyed_by.is_some() && l.from_monsters_of.is_some())),
             card_test::KEPT_ON_FIELD => self.rule_holds(rule::NO_SPIRIT_RETURN, r),
+            card_test::OPTIONAL_RETURN => self.rule_holds(rule::OPTIONAL_SPIRIT_RETURN, r),
             card_test::SUMMONS_MONSTERS => self.card_at(r).is_some_and(|id| {
                 self.chain.iter().rev().find(|l| l.source == r && l.card == id).and_then(|l| self.link_effect(l)).is_some_and(|e| e.script.category & crate::script::op::category::REVIVE != 0)
             }),
@@ -1437,7 +1438,12 @@ impl Duel {
                                 let cands: Vec<CardRef> = self.script_targetable(source, cands).into_iter().filter(|&c| !gone.contains(&c) && (!tribute || self.can_be_tributed(c))).collect();
                                 // Lord of D.: cards that can't be targeted
                                 // (a cost's pick doesn't target).
-                                let cands: Vec<CardRef> = if i.op == Op::Target { cands.into_iter().filter(|&c| !self.untargetable_by(c, env.me)).collect() } else { cands };
+                                let by_monster = self.card_at(source).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster());
+                                let cands: Vec<CardRef> = if i.op == Op::Target {
+                                    cands.into_iter().filter(|&c| !self.untargetable_by(c, env.me) && !(by_monster && self.turn_rule(rule::UNTARGETABLE_BY_MONSTERS, c))).collect()
+                                } else {
+                                    cands
+                                };
                                 // Mataza the Zapper: no target for what
                                 // only takes control.
                                 let takes = i.op == Op::Target && e.category & crate::script::op::category::CONTROL != 0 && !e.no_zone_needed;
@@ -3133,6 +3139,8 @@ impl Duel {
             self.happenings.push(Happening::Set { at: r, card });
         }
         self.players[p].summoned_this_turn = true;
+        self.lasting.special_summons.retain(|&(_, t)| t == self.turn);
+        self.lasting.special_summons.push((p, self.turn));
         self.spawned.push(if procedure { Todo::WouldSummon { r, card, kind: SummonKind::Special } } else { Todo::SummonDone { r, card, kind: SummonKind::Special } });
         Some(zone)
     }
@@ -4390,6 +4398,8 @@ impl Duel {
                 }
                 if n < need {
                     let (who, values): (PlayerId, Vec<u16>) = match n {
+                        // DNA Checkup: their second is another than the first.
+                        0 if second && by_opp => (opponent(me), (0..all.len() as u16).filter(|&v| st.declared != Some(v as i32)).collect()),
                         0 => (if by_opp { opponent(me) } else { me }, (0..all.len() as u16).collect()),
                         1 if pair => (me, (0..all.len() as u16).filter(|&v| v != ctx.declared[0]).collect()),
                         _ => (opponent(me), ctx.declared[..2].to_vec()),
@@ -4441,6 +4451,8 @@ impl Duel {
                     BATTLE_PHASE_BOOST
                 } else if mode == 3 {
                     DAMAGE_CALC_BOOST
+                } else if mode == 4 {
+                    self.turn + 1
                 } else if self.turn_player == me {
                     self.turn + 1
                 } else {
@@ -4776,7 +4788,11 @@ impl Duel {
             }
             Op::AsTrapMonster => {
                 let a = |k: usize| i.args[k].int();
-                self.trap_monster_next = Some(crate::state::TrapMonster { race: a(0) as u8, attribute: a(1) as u8, level: (a(2) & 0xFF) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32, effect: a(2) & 0x100 != 0 });
+                // The Type and Attribute it declared (Swamp Mirrorer).
+                let kept = ctx.this.and_then(|t| self.field_card(t)).map(|f| (f.declared, f.declared_second));
+                let race = if a(0) == 0xFF { kept.and_then(|k| k.0).unwrap_or(0) as usize } else { a(0) as usize };
+                let attribute = if a(1) == 0xFF { kept.and_then(|k| k.1).unwrap_or(0) as usize } else { a(1) as usize };
+                self.trap_monster_next = Some(crate::state::TrapMonster { race: race as u8, attribute: attribute as u8, level: (a(2) & 0xFF) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32, effect: a(2) & 0x100 != 0 });
             }
             Op::ExtraAttack => {
                 for r in cards(pop()) {
@@ -5350,7 +5366,17 @@ impl Duel {
             Op::Act => return self.vm_call(i.args[0].int() as usize, i.at, st, ctx, ev),
             // For the rest of the turn (Charm of Shabti).
             Op::TurnRule => {
-                let rule = lasting::TurnRule { kind: i.args[0].int() as u16, player: me, card: ctx.card, pred: i.args[1].int() as u16, turn: self.turn, oath: ctx.paying };
+                let raw = i.args[0].int() as u16;
+                let pred = i.args[1].int() as u16;
+                // Amazoness Scouts: the monsters it holds for now.
+                let only = (raw & crate::script::op::rule::THIS_TURN_CURRENT != 0).then(|| {
+                    (0..2)
+                        .flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)))
+                        .filter(|&r| self.field_card(r).is_some() && self.turn_pred(me, ctx.card, pred, r))
+                        .filter_map(|r| self.tracked(r))
+                        .collect()
+                });
+                let rule = lasting::TurnRule { kind: raw & !crate::script::op::rule::THIS_TURN_CURRENT, player: me, card: ctx.card, pred, turn: self.turn, oath: ctx.paying, only };
                 self.lasting.rules.retain(|t| t.turn == rule.turn);
                 self.lasting.rules.push(rule);
             }

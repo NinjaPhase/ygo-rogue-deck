@@ -376,6 +376,8 @@ impl Duel {
             Some(t) => t.level,
             None => self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.level),
         };
+        // Ancient Dragon: the Levels it gained on the field.
+        let level = level.saturating_add(self.field_card(r).filter(|_| r.loc == Location::Monster).map_or(0, |m| m.level_up));
         // A Legendary Ocean, Demotion: in the hand, or face-up on the field.
         let applies = r.loc == Location::Hand || r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up());
         if level == 0 || !applies {
@@ -420,7 +422,7 @@ impl Duel {
                 return vec![crate::effects::RACES[d].to_string()];
             }
             if let Some(t) = self.trap_monster_at(r) {
-                return vec![crate::effects::RACES[t.race as usize].to_string()];
+                return vec![crate::effects::ALL_RACES[t.race as usize].to_string()];
             }
         }
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect()
@@ -565,7 +567,7 @@ impl Duel {
                 return vec![crate::effects::ATTRIBUTES[d].to_string()];
             }
             if let Some(t) = self.trap_monster_at(r) {
-                return vec![crate::effects::ATTRIBUTES[t.attribute as usize].to_string()];
+                return vec![crate::effects::ALL_ATTRIBUTES[t.attribute as usize].to_string()];
             }
         }
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone()).into_iter().collect()
@@ -804,6 +806,20 @@ impl Duel {
         self.card(m.card)?.continuous().find_map(want)
     }
 
+    /// The name a face-up card on the field has by its own effect
+    /// (`name_becomes(umi)`: Forgotten Temple of the Deep), unless negated.
+    pub(super) fn name_on_field(&self, r: CardRef) -> Option<CardId> {
+        let f = self.field_card(r).filter(|f| matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone) && f.position.is_face_up())?;
+        if self.negated_at(r) {
+            return None;
+        }
+        let card = self.card(f.card)?.continuous().find_map(|c| match c {
+            Continuous::NameBecomes { card } => Some(*card as CardId),
+            _ => None,
+        })?;
+        Some(self.db.alt_art(card))
+    }
+
     /// The face-up Toon at `r`: the card it needs (Toon World).
     pub(super) fn toon_world_of(&self, r: CardRef) -> Option<CardId> {
         self.own_lasting(r, |c| match c {
@@ -846,7 +862,13 @@ impl Duel {
 
     /// A face-up Toon monster at `r` (what a Toon must attack).
     pub(super) fn is_toon(&self, r: CardRef) -> bool {
-        self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Toon))
+        // Off the field (in a hand, Deck or GY: Toon Mask) it is a Toon
+        // monster by its own Type.
+        if matches!(r.loc, Location::Hand | Location::Deck | Location::Grave | Location::Banished) {
+            return self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Monster && c.subtypes.contains(&crate::card::Subtype::Toon));
+        }
+        self.field_card(r).is_some_and(|m| m.position.is_face_up())
+            && (self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Toon)) || self.rule_holds(rule::TREATED_AS_TOON, r))
     }
 
     /// Whether the monster at `r` is in a position to attack: Attack

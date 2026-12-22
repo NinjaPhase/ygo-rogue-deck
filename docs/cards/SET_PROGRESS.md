@@ -38,8 +38,6 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 200
 | 2004-05-27 | Soul of the Duelist: Vendor Edition | 34/35 | 1 |
 | 2004-07-25 | Yu-Gi-Oh! World Championship 2004 prize cards | 0/2 | 2 |
 | 2004-08-05 | Rise of Destiny | 59/60 | 1 |
-| 2004-11-25 | Flaming Eternity | 57/60 | 3 |
-| 2004-11-25 | Flaming Eternity: Vendor Edition | 34/35 | 0 |
 
 ## TCG
 

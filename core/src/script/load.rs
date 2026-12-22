@@ -370,6 +370,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 Trigger::OpponentAttackFaceUp
             }
             Some([ev, w, _]) if ev == event::ATTACK_DECLARED && w == who::OPP => Trigger::OpponentAttack,
+            Some([ev, w, _]) if ev == event::ATTACK_DECLARED && w == who::USER | who::OPP => {
+                d.any_attacker = true;
+                Trigger::OpponentAttack
+            }
             Some([ev, 0, _]) if ev == event::ATTACK_DECLARED => Trigger::Declares,
             Some([ev, _, to]) if ev == event::POSITION_CHANGED && to == super::op::position::ATTACK => Trigger::ChangedToAttack,
             Some([ev, _, _]) if ev == event::POSITION_CHANGED => Trigger::ChangedToDefense,
@@ -386,6 +390,14 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, w, _]) if ev == event::MONSTERS_TO_GRAVEYARD => {
                 d.whose = controller(w);
                 Trigger::MonstersToGrave
+            }
+            Some([ev, w, _]) if ev == event::MONSTERS_LEFT_FIELD => {
+                d.whose = controller(w);
+                Trigger::MonstersLeftField
+            }
+            Some([ev, w, _]) if ev == event::TRAP_MONSTER_BATTLED => {
+                d.whose = controller(w);
+                Trigger::TrapMonsterBattled
             }
             Some([ev, _, _]) if ev == event::CARDS_BANISHED => Trigger::CardsBanished,
             Some([ev, _, _]) if ev == event::DAMAGE_STEP_END_ATTACKED => Trigger::DamageStepEndAttacked,
@@ -437,6 +449,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, 0, _]) if ev == event::RETURNED_TO_DECK => Trigger::ReturnedToDeck,
             Some([ev, 0, _]) if ev == event::LEFT_FIELD => Trigger::LeftField,
             Some([ev, 0, _]) if ev == event::DESTROYED_WHILE_EQUIPPED => Trigger::DestroyedWhileEquipped,
+            Some([ev, 0, _]) if ev == event::EQUIPPED_RETURNED => Trigger::EquippedReturned,
+            Some([ev, 0, _]) if ev == event::BANISHED_SELF => Trigger::BanishedSelf,
             Some([ev, 0, _]) if ev == event::EQUIPPED_DIED_BY_BATTLE => Trigger::EquippedDiedByBattle,
             Some([ev, 0, _]) if ev == event::EQUIPPED_DIED => Trigger::EquippedDied,
             Some([ev, w, _]) if ev == event::MONSTER_RETURNED => {
@@ -615,6 +629,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 },
                 continuous::GAINS_PER_SPELL => Continuous::GainsPerSpell { atk: x },
                 continuous::FIELD_TREATED_AS => Continuous::FieldTreatedAs { card: x as u32 },
+                continuous::NAME_BECOMES => Continuous::NameBecomes { card: x as u32 },
                 continuous::TRAP_SAME_TURN => Continuous::TrapSameTurn,
                 continuous::DESTROYED_WITH => Continuous::DestroyedWith { card: x as u32 },
                 continuous::ORIGINAL_STATS => Continuous::OriginalStats { atk: x, def: y },

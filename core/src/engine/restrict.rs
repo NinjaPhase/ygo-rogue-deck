@@ -171,6 +171,10 @@ impl Duel {
         let turn = self.turn;
         self.lasting.banished_turn.retain(|&(_, u)| u == turn);
         self.lasting.banished_turn.push((t, turn));
+        // Giant Rex: its own effect, in the banished zone.
+        if let Some(id) = self.card_at(at) {
+            self.spawn_trigger(at, id, Trigger::BanishedSelf, None);
+        }
         if self.note_group(EventKind::Banished, 0, t) {
             for (r, id, _) in self.watchers(Trigger::CardsBanished) {
                 self.spawn_trigger(r, id, Trigger::CardsBanished, Some(at));

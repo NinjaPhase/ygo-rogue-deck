@@ -695,7 +695,7 @@ impl Duel {
     /// `p` can't Special Summon now: no Summons at all, or a face-up card
     /// bans Special Summons (Jowgen the Spiritualist).
     pub(super) fn special_locked(&self, p: PlayerId, by: CardId) -> bool {
-        self.summon_locked(p, by) || self.lasting.no_summons.contains(&(p, self.turn)) || self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSpecialSummons)
+        self.summon_locked(p, by) || self.lasting.no_summons.contains(&(p, self.turn)) || self.lasting.no_special.contains(&(p, self.turn)) || self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSpecialSummons)
     }
 
     /// `p` can't activate or Set Spell/Trap Cards now (Cold Wave).
@@ -744,9 +744,9 @@ impl Duel {
                 _ => None,
             },
             // The opponent's monster declared an attack (Mirror Force).
-            (WindowCause::Attack { attacker, .. }, Trigger::OpponentAttack) => (attacker.player != p).then_some(Some(attacker)),
+            (WindowCause::Attack { attacker, .. }, Trigger::OpponentAttack) => (attacker.player != p || eff.any_attacker).then_some(Some(attacker)),
             (WindowCause::Chain, Trigger::OpponentAttack) => match self.chain_cause {
-                Some(WindowCause::Attack { attacker, .. }) if attacker.player != p => Some(Some(attacker)),
+                Some(WindowCause::Attack { attacker, .. }) if attacker.player != p || eff.any_attacker => Some(Some(attacker)),
                 _ => None,
             },
             // The opponent's link just activated (Anti Raigeki).
@@ -867,8 +867,8 @@ impl Duel {
             // Blessing; `shells` refuses one without `speed: quick;`):
             // from the hand in your turn, or Set. Also a Spell/Trap Card's
             // activation (My Body as a Shield).
-            (CardKind::Spell, Location::Hand, Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated) => p == self.turn_player,
-            (CardKind::Spell, Location::SpellTrap, Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated) => face_down && (set_before || p == self.turn_player),
+            (CardKind::Spell, Location::Hand, Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated | Trigger::OpponentAttack) => p == self.turn_player,
+            (CardKind::Spell, Location::SpellTrap, Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated | Trigger::OpponentAttack) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.
             (
                 CardKind::Trap,

@@ -17,7 +17,7 @@ pub(super) struct TurnRace {
 }
 
 /// A rule for the rest of a turn (`this_turn(...)`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct TurnRule {
     /// `op::rule::*`.
     pub(super) kind: u16,
@@ -28,6 +28,8 @@ pub(super) struct TurnRule {
     pub(super) turn: u32,
     /// Part of a cost: gone if that activation is negated.
     pub(super) oath: bool,
+    /// Only these cards, those it held for as it resolved (Amazoness Scouts).
+    pub(super) only: Option<Vec<Tracked>>,
 }
 
 /// The state behind this file's rules, each entry with the turn it is for.
@@ -43,6 +45,10 @@ pub(super) struct Lasting {
     pub(super) no_summons: Vec<(PlayerId, u32)>,
     /// Who Normal Summoned or Set, and when.
     pub(super) normal_summons: Vec<(PlayerId, u32)>,
+    /// Who Special Summoned, and when (Card of Demise).
+    pub(super) special_summons: Vec<(PlayerId, u32)>,
+    /// No Special Summon for the rest of the turn (Card of Demise).
+    pub(super) no_special: Vec<(PlayerId, u32)>,
     /// The turn that goes to its End Phase (Neko Mane King).
     pub(super) to_end_phase: Option<u32>,
     /// The damage a chain link would deal a player: to the other player
@@ -494,7 +500,9 @@ impl Duel {
     /// Whether some `this_turn(...)` rule of `kind` holds for the monster at
     /// `r` now.
     pub(super) fn turn_rule(&self, kind: u16, r: CardRef) -> bool {
-        self.lasting.rules.iter().any(|t| t.kind == kind && t.turn == self.turn && self.turn_pred(t.player, t.card, t.pred, r))
+        self.lasting.rules.iter().any(|t| {
+            t.kind == kind && t.turn == self.turn && t.only.as_ref().is_none_or(|v| self.tracked(r).is_some_and(|x| v.contains(&x))) && self.turn_pred(t.player, t.card, t.pred, r)
+        })
     }
 
     /// `p`'s GY is under Necrovalley: nothing in it is banished or moved,
@@ -806,7 +814,7 @@ impl Duel {
     /// way to use them (Orca Mega-Fortress of Darkness). `None`: it has not.
     pub(super) fn ignition_choice(&self, source: CardRef, id: CardId) -> Option<Vec<usize>> {
         let ignition = |e: &EffectDecl| e.trigger == Trigger::Ignition && !e.from_union;
-        if source.loc != Location::Monster || self.window.is_some() || !self.chain.is_empty() || self.card(id)?.effects.iter().filter(|e| ignition(e)).count() < 2 {
+        if !matches!(source.loc, Location::Monster | Location::SpellTrap | Location::FieldZone) || self.window.is_some() || !self.chain.is_empty() || self.card(id)?.effects.iter().filter(|e| ignition(e)).count() < 2 {
             return None;
         }
         let usable = self.union_effects(source, id);
@@ -836,6 +844,51 @@ impl Duel {
                 self.lasting.batches.retain(|(_, b)| *b == self.lasting.batch);
                 self.lasting.batches.push(batch);
                 self.spawn_trigger(seller, id, Trigger::MonstersToGrave, Some(at));
+            }
+        }
+    }
+
+    /// The Trap Card that is a monster at `trap` battled the opponent's
+    /// monster `other`, which is still on the field: the other face-up
+    /// monsters of its controller that answer it (Tiki Curse), if their
+    /// conditions hold.
+    pub(super) fn trap_monster_battled(&mut self, trap: CardRef, other: CardRef) {
+        let p = trap.player;
+        for z in 0..MONSTER_ZONES {
+            let watcher = CardRef::monster(p, z);
+            if watcher == trap {
+                continue;
+            }
+            let Some(f) = self.field_card(watcher).filter(|f| f.position.is_face_up()) else { continue };
+            let id = f.card;
+            let Some(e) = self.card(id).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::TrapMonsterBattled)).cloned() else { continue };
+            if !players_for(e.whose, p).contains(&p) || !self.script_conditions_hold(&e, p, Some(watcher), Some(other)) {
+                continue;
+            }
+            self.spawn_trigger(watcher, id, Trigger::TrapMonsterBattled, Some(other));
+        }
+    }
+
+    /// A face-up monster went from a Monster Zone to `owner`'s GY as the Type
+    /// it is there: the face-up monsters that answer it (Gigantic
+    /// Cephalotus), once for those sent together, if their conditions hold.
+    pub(super) fn monster_left_field(&mut self, owner: PlayerId, at: CardRef) {
+        for p in [self.turn_player, opponent(self.turn_player)] {
+            for z in 0..MONSTER_ZONES {
+                let watcher = CardRef::monster(p, z);
+                let Some(f) = self.field_card(watcher).filter(|f| f.position.is_face_up()) else { continue };
+                let id = f.card;
+                let Some(e) = self.card(id).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::MonstersLeftField)).cloned() else { continue };
+                if !players_for(e.whose, p).contains(&owner) || !self.script_conditions_hold(&e, p, Some(watcher), Some(at)) {
+                    continue;
+                }
+                let Some(t) = self.tracked(watcher) else { continue };
+                let batch = (t, self.lasting.batch);
+                if !self.lasting.batches.contains(&batch) {
+                    self.lasting.batches.retain(|(_, b)| *b == self.lasting.batch);
+                    self.lasting.batches.push(batch);
+                    self.spawn_trigger(watcher, id, Trigger::MonstersLeftField, Some(at));
+                }
             }
         }
     }

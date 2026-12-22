@@ -1,0 +1,14 @@
+// Order of Chaos (OCG 2011-?; ORCS): 1 card with an effect Rogue Mode uses.
+
+card dicephoon {
+    effect {
+        label: "Roll a six-sided die and apply the result. ● 2, 3, or 4: Destroy 1 Spell/Trap on the field. ● 5: Destroy 2 Spells/Traps on the field. ● 1 or 6: You take 1000 damage.";
+        speed: quick;
+        resolve: [
+            roll_die(),
+            if(rolled() == 1 | rolled() == 6, [ damage($user, 1000) ]),
+            if(rolled() >= 2 & rolled() <= 4, [ destroy(select((spell | trap) & !this_card, 1, ($user | $opp).field)) ]),
+            if(rolled() == 5 & count((spell | trap) & !this_card, ($user | $opp).field) >= 2, [ destroy(select((spell | trap) & !this_card, 2, ($user | $opp).field)) ])
+        ];
+    }
+}

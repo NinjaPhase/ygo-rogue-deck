@@ -995,6 +995,14 @@ pub mod calls {
         // The lower of two numbers (Infernal Flame Emperor: up to 5, and no
         // more than the Spells/Traps on the field).
         ("lower_of", "ii", 'i'),
+        // Rogue Mode's later cards: appended here.
+        // They Special Summoned a monster this turn (Card of Demise).
+        ("special_summoned", "p", 'b'),
+        // The card, a monster in a GY, was a face-up monster of that Type on
+        // the field as it left it this turn (The World Tree: DNA Surgery
+        // counts as the Type it declared there). Compiled with the card
+        // first, then the Type.
+        ("left_as_race", "ci", 'b'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1253,6 +1261,15 @@ pub mod calls {
         // activate Spell or Trap Cards from now to the end of their n-th
         // turn (this turn too, if it is theirs): The Wicked Avatar.
         ("no_spell_trap_activations_for", "pi", 'n'),
+        // Rogue Mode's later cards: appended here.
+        // They can't Special Summon for the rest of the turn (Card of Demise).
+        ("no_special_summons_this_turn", "p", 'n'),
+        // The face-up monsters gain 1 Level, for as long as they stay on the
+        // field (Ancient Dragon).
+        ("raise_level", "c", 'n'),
+        // They take no damage, battle or effect, for the rest of the turn
+        // (Card of Demise).
+        ("no_damage_this_turn", "p", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1723,6 +1740,29 @@ pub mod rule {
     /// DEF of every other monster on the field are halved (rounded up) once
     /// the rest of their stats are worked out (The Wicked Dreadroot).
     pub const HALVES_OTHER_MONSTERS: u16 = 202;
+    /// `bottom_battle_destroyed(<filter>)`: a monster destroyed by battle
+    /// with a monster the filter holds for is placed on the bottom of its
+    /// owner's Deck instead of going to the GY (Amazoness Trainee).
+    pub const BOTTOM_BATTLE_DESTROYED: u16 = 220;
+    /// `optional_spirit_return(<filter>)`: the Spirit monsters it holds for
+    /// don't have to be returned to the hand by their own effect: its
+    /// controller is asked as it resolves (Mirror of Yata: `equipped`).
+    pub const OPTIONAL_SPIRIT_RETURN: u16 = 221;
+    /// `equip_destroyed_instead(<filter>)`: a monster it holds for that would
+    /// be destroyed by battle leaves this card (an Equip Card on it) to be
+    /// destroyed in its place (Mirror of Yata: `equipped`).
+    pub const EQUIP_DESTROYED_INSTEAD: u16 = 222;
+    /// `this_turn(cannot_be_targeted_by_monster_effects(<filter>))`: the
+    /// monsters it holds for can't be targeted by monster effects, of either
+    /// player, this turn (Amazoness Scouts).
+    pub const UNTARGETABLE_BY_MONSTERS: u16 = 223;
+    /// `treated_as_toon(<filter>)`: the monsters it holds for are treated as
+    /// Toon monsters (Comic Hand: `equipped`).
+    pub const TREATED_AS_TOON: u16 = 224;
+    /// Added to a `this_turn(...)` rule's number: it holds only for the
+    /// cards the filter held for as it resolved (`this_turn(<rule>(<filter>),
+    /// current)`: Amazoness Scouts), not those that come later.
+    pub const THIS_TURN_CURRENT: u16 = 0x1000;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1827,10 +1867,14 @@ pub mod rule {
         ("cannot_be_tributed", CANNOT_BE_TRIBUTED),
         ("takes_no_effect_damage", NO_EFFECT_DAMAGE_WHILE),
         ("halves_other_monsters", HALVES_OTHER_MONSTERS),
+        ("bottom_battle_destroyed", BOTTOM_BATTLE_DESTROYED),
+        ("optional_spirit_return", OPTIONAL_SPIRIT_RETURN),
+        ("equip_destroyed_instead", EQUIP_DESTROYED_INSTEAD),
+        ("treated_as_toon", TREATED_AS_TOON),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
-        &[("cannot_be_destroyed_by_battle", BATTLE_PROOF), ("piercing", PIERCING_IF), ("cannot_attack", CANNOT_ATTACK)];
+        &[("cannot_be_destroyed_by_battle", BATTLE_PROOF), ("piercing", PIERCING_IF), ("cannot_attack", CANNOT_ATTACK), ("cannot_be_destroyed_by_effects", EFFECT_DESTROY_PROOF), ("cannot_be_targeted_by_monster_effects", UNTARGETABLE_BY_MONSTERS)];
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -1929,6 +1973,9 @@ pub mod continuous {
     /// `field_treated_as(umi)`: the field is treated as that card while no
     /// Field Spell is face-up (Maiden of the Aqua).
     pub const FIELD_TREATED_AS: u16 = 61;
+    /// `name_becomes(umi)`: while this card is face-up on the field, its name
+    /// is that card's (Forgotten Temple of the Deep).
+    pub const NAME_BECOMES: u16 = 185;
     /// `trap_same_turn()`: its controller can activate 1 Trap Card each turn
     /// the turn it was Set (Temple of the Kings).
     pub const TRAP_SAME_TURN: u16 = 62;
@@ -2383,6 +2430,13 @@ pub mod event {
     /// card effect while equipped; it activates in the GY (Smoke Grenade
     /// of the Thief).
     pub const DESTROYED_WHILE_EQUIPPED: u16 = 35;
+    /// `equipped_returned_to_hand(this)`: the monster this Equip Card
+    /// equipped, its controller's, was returned to the hand and this card
+    /// was sent to the GY with it; it activates in the GY (Orb of Yasaka).
+    pub const EQUIPPED_RETURNED: u16 = 186;
+    /// `banished(this)`: this card was banished, from anywhere; it
+    /// activates there, in the banished zone (Giant Rex).
+    pub const BANISHED_SELF: u16 = 187;
     /// `monster_returned_to_hand(<whose>)`: monsters on the field returned
     /// to their owner's hand, `whose` the owners; a trigger of a face-up
     /// card, once each time (Spring of Rebirth). `$event.card` is the
@@ -2408,6 +2462,18 @@ pub mod event {
     /// `monsters_sent_to_graveyard(who)`: once for the monsters sent to
     /// their GY at the same time (Coffin Seller).
     pub const MONSTERS_TO_GRAVEYARD: u16 = 73;
+    /// `monsters_left_field(who)`: a face-up monster of theirs went from its
+    /// Monster Zone to the GY, of the same Type on the field as in the GY
+    /// (not one DNA Surgery changed); once for those the card's condition
+    /// holds for, sent together; a face-up monster's trigger (Gigantic
+    /// Cephalotus). `$event.card` is it in the GY.
+    pub const MONSTERS_LEFT_FIELD: u16 = 185;
+    /// `trap_monster_battled(<whose>)`: after damage calculation, another
+    /// Trap Card that is a monster, controlled by `whose` of this card's
+    /// controller, battled an opponent's monster that is still on the
+    /// field; a face-up monster's trigger (Tiki Curse). `$event.card` is
+    /// that opponent's monster.
+    pub const TRAP_MONSTER_BATTLED: u16 = 188;
     /// `cards_banished()`: cards were banished, from anywhere: once for
     /// those banished together (Soul Absorption).
     pub const CARDS_BANISHED: u16 = 74;
@@ -2629,6 +2695,9 @@ tests! {
     // A face-up card's `no_spirit_return(<filter>)` holds for it
     // (Spiritual Energy Settle Machine).
     KEPT_ON_FIELD = "kept_on_field",
+    // A face-up card's `optional_spirit_return(<filter>)` holds for it
+    // (Mirror of Yata).
+    OPTIONAL_RETURN = "optional_return",
     // A card whose effect on the chain Special Summons (Royal Oppression).
     SUMMONS_MONSTERS = "summons_monsters",
     // The monster this card equips or is linked to (Heart of Clear
