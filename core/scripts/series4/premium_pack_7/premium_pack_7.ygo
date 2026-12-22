@@ -1,5 +1,4 @@
-// Premium Pack 7 (OPP7): 7 cards with effects ("Theinen the Great Sphinx"
-// is left unscripted: see its entry in CARD_INTERPRETATIONS.md).
+// Premium Pack 7 (OPP7): 8 cards with effects.
 
 // Monsters.
 
@@ -38,6 +37,41 @@ card sphinx_teleia {
         label: "If this card destroys a Defense Position monster as a result of battle, inflict damage to your opponent's Life Points equal to half of the DEF of the destroyed monster.";
         condition: [ when(destroys_by_battle(this)), count(!died_in_attack_position, $event.card) > 0 ];
         resolve: [ damage($opp, $event.card.def / 2) ];
+    }
+}
+
+// "Both on your side of the field are destroyed at the same time": the pair
+// destroyed together by one effect, answered once the chain is done (not when
+// a chain waits below it: it misses the timing); the summon is a Trigger Effect
+// from the hand or Deck, so in either player's turn (rule `theinen`).
+card theinen_the_great_sphinx {
+    lists: { andro_sphinx: mention, sphinx_teleia: mention };
+    summon_condition: special_only(by = theinen_the_great_sphinx);
+    effect {
+        label: "This card cannot be Special Summoned except by paying 500 Life Points when both \"Andro Sphinx\" and \"Sphinx Teleia\" on your side of the field are destroyed at the same time; then you can Special Summon this monster from your hand or Deck.";
+        from: hand;
+        condition: [ when(destroyed_to_graveyard($user)), count(name == andro_sphinx, $event.cards) > 0, count(name == sphinx_teleia, $event.cards) > 0 ];
+        optional: true;
+        prompt: "Pay 500 LP to Special Summon \"Theinen the Great Sphinx\" from your hand?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ special_summon(this) ];
+    }
+    effect {
+        label: same;
+        from: deck;
+        condition: [ when(destroyed_to_graveyard($user)), count(name == andro_sphinx, $event.cards) > 0, count(name == sphinx_teleia, $event.cards) > 0 ];
+        optional: true;
+        prompt: "Pay 500 LP to Special Summon \"Theinen the Great Sphinx\" from your Deck?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ special_summon(this) ];
+    }
+    effect {
+        label: "When this card is Special Summoned, by paying 500 Life Points, increase the ATK of this card by 3000 points until the end of the End Phase.";
+        condition: [ when(summoned(this, SPECIAL)) ];
+        optional: true;
+        prompt: "Pay 500 LP to give \"Theinen the Great Sphinx\" 3000 ATK?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ boost(all(face_up, this), 3000, 0, until = end_of_turn) ];
     }
 }
 

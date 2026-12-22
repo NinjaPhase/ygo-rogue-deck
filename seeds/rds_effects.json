@@ -1,6 +1,6 @@
 {
   "name": "Rise of Destiny, Premium Pack 7, Capsule Monster Coliseum promos and three Flaming Eternity cards",
-  "desc": "Turn 3, your Main Phase 1. Tribute Summon Teva (their attacks stop next turn), Thestalos (burns for the Level of the monster it discards) or Behemoth the King of All Animals (1 Tribute, 2000 ATK, Beasts back from the GY); Fusilier Dragon is summoned with no Tribute for half its stats; Eagle Eye stops Traps for its summon. Abyss Soldier discards Nightmare Penguin (WATER) to return a card; Inferno Hammer flips one of theirs face-down after a kill; Blade Rabbit destroys one when it turns to Defense Position. Rare Metalmorph, Astral Barrier, Tragedy, Covering Fire and Return from the Different Dimension are Set for their turn (Return summons your banished Gemini Elf and Basic Insect and banishes them again in the End Phase). Flint and Necklace of Command equip; Mokey Mokey Smackdown and Harpies' Hunting Ground are Continuous Spells. Mystic Swordsman LV6 attacks their Set Silver Fang; Sasuke Samurai #4 tosses a coin. Andro Sphinx, Sphinx Teleia need Pyramid of Light (not scripted), so they are not here; Serial Spell and Theinen the Great Sphinx are unimplemented.",
+  "desc": "Turn 3, your Main Phase 1. Tribute Summon Teva (their attacks stop next turn), Thestalos (burns for the Level of the monster it discards) or Behemoth the King of All Animals (1 Tribute, 2000 ATK, Beasts back from the GY); Fusilier Dragon is summoned with no Tribute for half its stats; Eagle Eye stops Traps for its summon. Abyss Soldier discards Nightmare Penguin (WATER) to return a card; Inferno Hammer flips one of theirs face-down after a kill; Blade Rabbit destroys one when it turns to Defense Position. Rare Metalmorph, Astral Barrier, Tragedy, Covering Fire and Return from the Different Dimension are Set for their turn (Return summons your banished Gemini Elf and Basic Insect and banishes them again in the End Phase). Flint and Necklace of Command equip; Mokey Mokey Smackdown and Harpies' Hunting Ground are Continuous Spells. Sasuke Samurai #4 tosses a coin. Serial Spell (in hand) is chained to Pot of Greed-like Normal Spells such as Monster Reincarnation or Back to Square One. Andro Sphinx and Sphinx Teleia are on the field: Dark Hole (or Raigeki) destroys both and Theinen the Great Sphinx (in the Deck) can be Special Summoned for 500 LP (they cannot Special Summon themselves: Pyramid of Light is not scripted).",
   "seed": 7101,
   "board": {
     "turn": 3,
@@ -28,16 +28,17 @@
         "Back to Square One",
         "Monster Reincarnation",
         "Machine Duplication",
-        "Element Saurus"
+        "Element Saurus",
+        "Serial Spell"
       ],
       "monsters": [
         {
-          "card": "Perfect Machine King",
+          "card": "Andro Sphinx",
           "pos": "atk",
           "zone": 0
         },
         {
-          "card": "Mystic Swordsman LV6",
+          "card": "Sphinx Teleia",
           "pos": "atk",
           "zone": 1
         },
@@ -92,6 +93,7 @@
         "Basic Insect"
       ],
       "deck": [
+        "Theinen the Great Sphinx",
         "Lighten the Load",
         "Flint",
         "Necklace of Command",

@@ -594,6 +594,19 @@ impl Duel {
                     self.lasting.no_effect_damage.push((p, turn));
                 }
             }
+            // Serial Spell: the Normal Spell the chain link below it is the
+            // activation of is copied, its effect used by `me` once this
+            // resolution is done, with targets chosen anew and no cost.
+            "copy_chained_spell" => {
+                let me = as_players(st.stack.pop()).first().copied().unwrap_or(ctx.me);
+                if let Some((source, card, effect)) = self.chain.last().map(|l| (l.source, l.card, l.effect)) {
+                    let trigger = self.card(card).and_then(|c| c.effects.get(effect)).map(|e| e.trigger);
+                    if let (Some(trigger), Some(is)) = (trigger, self.tracked(source)) {
+                        self.copied = Some(Pending { player: me, source, card, trigger, trigger_card: None, is: Some(is), trigger_id: None, effect });
+                        self.serial_copy = true;
+                    }
+                }
+            }
             "lock_activation" => {
                 let by = ctx.this.and_then(|t| self.tracked(t));
                 for r in as_cards(st.stack.pop()) {

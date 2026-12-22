@@ -2367,6 +2367,10 @@ impl Duel {
                 _ => {}
             }
         }
+        // Serial Spell's copy pays no cost: it picks no cards for one.
+        if self.serial_copy {
+            out.retain(|c| !c.name.starts_with("cost"));
+        }
         out
     }
 

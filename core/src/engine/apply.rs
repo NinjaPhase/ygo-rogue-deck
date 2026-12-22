@@ -107,6 +107,7 @@ impl Duel {
             Action::Pass if self.choosing.is_some() && self.copying => {
                 self.choosing = None;
                 self.copying = false;
+                self.serial_copy = false;
                 self.chain_goes_on(ev);
             }
             Action::Activate { source: _, targets } if self.choosing.is_some() => {
@@ -524,10 +525,15 @@ impl Duel {
                         self.window = Some(Window { responder, cause, other_passed: false });
                     }
                 }
-                Todo::Effect(c) => {
-                    // The card must still be where it was.
+                Todo::Effect(mut c) => {
+                    // The card must still be where it was; in a GY it may have
+                    // moved up when a card before it left (Roc from the Valley
+                    // of Haze, discarded as a cost).
                     if self.card_at(c.source) != Some(c.card) {
-                        continue;
+                        match c.is.and_then(|t| self.find(t)).filter(|r| r.loc == Location::Grave && c.source.loc == Location::Grave && r.player == c.source.player) {
+                            Some(r) => c.source = r,
+                            None => continue,
+                        }
                     }
                     let Some(eff) = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned() else { continue };
                     // Its player activates it (even with nothing to choose:

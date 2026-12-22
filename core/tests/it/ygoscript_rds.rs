@@ -101,6 +101,17 @@ pub const SILENT_SWORDSMAN_LV5: CardId = 74388798;
 pub const BOOK_OF_MOON: CardId = 14087893;
 pub const MOKEY_MOKEY: CardId = 27288416;
 pub const CARD_DESTRUCTION: CardId = 72892473;
+pub const MAN_EATER_BUG: CardId = 54652250;
+pub const SERIAL_SPELL: CardId = 49398568;
+pub const SANGAN: CardId = 26202165;
+pub const SWORDS_OF_REVEALING_LIGHT: CardId = 72302403;
+pub const DELINQUENT_DUO: CardId = 44763025;
+pub const LEVEL_UP: CardId = 25290459;
+pub const SPIRIT_BARRIER: CardId = 53239672;
+pub const PITCH_DARK_DRAGON: CardId = 47415292;
+pub const DARK_BLADE: CardId = 11321183;
+pub const THEINEN: CardId = 87997872;
+pub const ELEGANT_EGOTIST: CardId = 90219263;
 
 fn hand0() -> CardRef {
     CardRef::hand(0, 0)
@@ -703,4 +714,383 @@ fn heavy_mech_support_platform_and_gaia_soul_and_dark_blade_load() {
     for id in [HEAVY_MECH_SUPPORT_PLATFORM, GAIA_SOUL, DARK_BLADE_THE_DRAGON_KNIGHT, HOMUNCULUS, SASUKE_SAMURAI_4, MALICE_DISPERSION, DIVINE_WRATH, COVERING_FIRE, NECKLACE_OF_COMMAND, FUH_RIN_KA_ZAN, CHAIN_BURST, A_TEAM_TRAP_DISPOSAL_UNIT, ANDRO_SPHINX, MIRAGE_DRAGON, TACTICAL_ESPIONAGE_EXPERT, INVASION_OF_FLAMES, CREEPING_DOOM_MANTA, HARPIE_LADY_2, HARPIE_LADY_3, THE_CREATOR_INCARNATE] {
         assert!(!db.get(id).unwrap().effects.is_empty(), "{id}");
     }
+}
+
+#[test]
+fn roc_from_the_valley_of_haze_goes_back_to_the_deck_when_discarded_as_a_cost() {
+    for (cost, extra) in [(MONSTER_REINCARNATION, true), (BACK_TO_SQUARE_ONE, false)] {
+        let mut d = duel(&[cost, ROC_FROM_THE_VALLEY_OF_HAZE]);
+        d.players[0].graveyard = vec![GEMINI_ELF].into();
+        atk_pos(&mut d, 1, 0, CELTIC_GUARDIAN);
+        play(&mut d, hand0(), any);
+        assert!(!in_grave(&d, 0, ROC_FROM_THE_VALLEY_OF_HAZE), "{extra}");
+        assert!(d.players[0].deck.iter().any(|&c| c == ROC_FROM_THE_VALLEY_OF_HAZE));
+    }
+}
+
+#[test]
+fn theinen_is_summoned_from_the_hand_when_both_sphinxes_are_destroyed_together() {
+    let mut d = duel(&[DARK_HOLE, THEINEN]);
+    atk_pos(&mut d, 0, 0, ANDRO_SPHINX);
+    atk_pos(&mut d, 0, 1, SPHINX_TELEIA);
+    play(&mut d, hand0(), any);
+    assert_eq!(monsters(&d, 0), vec![THEINEN]);
+    // 500 to summon it and 500 for the +3000 ATK.
+    assert_eq!(lp(&d)[0], 7000);
+    assert_eq!(atk(&d, 0, zone_of(&d, 0, THEINEN)), 6500);
+}
+
+#[test]
+fn theinen_comes_from_the_deck_in_their_turn_and_only_one_copy() {
+    let mut d = theirs(&[THEINEN], &[DARK_HOLE]);
+    atk_pos(&mut d, 0, 0, ANDRO_SPHINX);
+    atk_pos(&mut d, 0, 1, SPHINX_TELEIA);
+    d.players[0].hand = vec![THEINEN, THEINEN].into();
+    d.players[0].deck = vec![THEINEN, SILVER_FANG].into();
+    let source = hand_ref(&d, 1, DARK_HOLE);
+    play(&mut d, source, any);
+    assert_eq!(monsters(&d, 0), vec![THEINEN], "one copy only");
+}
+
+#[test]
+fn theinen_needs_both_sphinxes() {
+    let mut d = duel(&[DARK_HOLE, THEINEN]);
+    atk_pos(&mut d, 0, 0, ANDRO_SPHINX);
+    atk_pos(&mut d, 0, 1, BASIC_INSECT);
+    play(&mut d, hand0(), any);
+    assert!(monsters(&d, 0).is_empty());
+    assert!(in_hand(&d, 0, THEINEN));
+    let d = duel(&[THEINEN]);
+    let acts = d.legal_actions();
+    assert!(!acts.iter().any(|a| matches!(a, Action::NormalSummon { .. } | Action::SetMonster { .. })));
+}
+
+#[test]
+fn harpie_lady_1_2_3_count_as_harpie_lady() {
+    for lady in [HARPIE_LADY_1, HARPIE_LADY_2, HARPIE_LADY_3] {
+        // Elegant Egotist: "If Harpie Lady is on the field".
+        let mut d = duel(&[ELEGANT_EGOTIST]);
+        atk_pos(&mut d, 0, 0, lady);
+        d.players[0].deck = vec![HARPIE_LADY_SISTERS].into();
+        assert!(!options_at(&d, hand0()).is_empty(), "{lady}");
+        play(&mut d, hand0(), any);
+        assert!(monsters(&d, 0).contains(&HARPIE_LADY_SISTERS), "{lady}");
+    }
+    // Harpie Lady 1 boosts Harpie Lady's Winged Beast-ness in Hunting Ground's trigger.
+    let mut d = duel(&[HARPIE_LADY_2]);
+    up_st(&mut d, 0, 0, HARPIES_HUNTING_GROUND);
+    set_trap(&mut d, 1, 0, TRAP_HOLE);
+    summon(&mut d, vec![]);
+    run(&mut d);
+    let left = d.players[0].spell_traps.iter().flatten().count() + d.players[1].spell_traps.iter().flatten().count();
+    assert_eq!(left, 1, "a Spell or Trap was destroyed");
+}
+
+// Behaviour of the rest.
+
+#[test]
+fn gaia_soul_tributes_pyros_for_atk_and_is_destroyed_in_the_end_phase() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, GAIA_SOUL);
+    atk_pos(&mut d, 0, 1, THESTALOS);
+    atk_pos(&mut d, 0, 2, RAGING_FLAME_SPRITE);
+    atk_pos(&mut d, 0, 3, BASIC_INSECT);
+    let before = options_at(&d, m(0, 0));
+    assert!(!before.is_empty());
+    assert!(before.iter().flatten().all(|c| *c != m(0, 3)), "only Pyros: {before:?}");
+    play(&mut d, m(0, 0), |t| t.contains(&m(0, 1)) && t.contains(&m(0, 2)));
+    assert_eq!(atk(&d, 0, 0), 4000);
+    assert_eq!(monsters(&d, 0), vec![GAIA_SOUL, BASIC_INSECT]);
+    assert!(options_at(&d, m(0, 0)).is_empty(), "once per turn");
+    to_phase(&mut d, Phase::End);
+    run(&mut d);
+    assert!(in_grave(&d, 0, GAIA_SOUL));
+}
+
+#[test]
+fn dark_blade_banishes_up_to_3_monsters_from_their_graveyard() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, DARK_BLADE_THE_DRAGON_KNIGHT);
+    d.players[1].graveyard = vec![GEMINI_ELF, CELTIC_GUARDIAN, BASIC_INSECT, BIG_KOALA, DARK_HOLE].into();
+    attack(&mut d, 0, AttackTarget::Direct);
+    pass_windows(&mut d);
+    let duel_core::engine::PromptKind::ChooseTargets { source } = d.prompt().kind else { panic!("{:?}", d.prompt()) };
+    let targets = options_at(&d, source).into_iter().max_by_key(|t| t.len()).unwrap();
+    assert_eq!(targets.len(), 3, "up to 3");
+    d.apply(Action::Activate { source, targets }).unwrap();
+    run(&mut d);
+    let left = d.players[1].graveyard.iter().filter(|&&c| c != DARK_HOLE).count();
+    assert!(left <= 1, "3 banished: {left} {:?} {:?}", d.prompt(), d.players[1].banished);
+    assert_eq!(d.players[1].banished.len(), 3);
+}
+
+#[test]
+fn homunculus_changes_its_attribute_once_a_turn() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, HOMUNCULUS);
+    let before = d.attributes_of(m(0, 0));
+    start(&mut d, m(0, 0), any);
+    while matches!(d.prompt().kind, duel_core::engine::PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    d.apply(Action::Declare { index: 1 }).unwrap();
+    run(&mut d);
+    assert_ne!(d.attributes_of(m(0, 0)), before);
+    assert!(options_at(&d, m(0, 0)).is_empty());
+}
+
+#[test]
+fn heavy_mech_support_platform_equips_a_machine_and_comes_back() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, HEAVY_MECH_SUPPORT_PLATFORM);
+    atk_pos(&mut d, 0, 1, DEKOICHI_THE_BATTLECHANTED_LOCOMOTIVE);
+    atk_pos(&mut d, 0, 2, GEMINI_ELF);
+    let opts = options_at(&d, m(0, 0));
+    assert!(opts.iter().flatten().all(|c| *c != m(0, 2)), "only Machines: {opts:?}");
+    play(&mut d, m(0, 0), |t| t.last() == Some(&m(0, 1)));
+    assert!(!monsters(&d, 0).contains(&HEAVY_MECH_SUPPORT_PLATFORM));
+    assert_eq!(atk(&d, 0, 1), 1900);
+}
+
+#[test]
+fn malice_dispersion_discards_a_card_to_destroy_continuous_traps() {
+    let mut d = duel(&[MALICE_DISPERSION, SILVER_FANG]);
+    up_st(&mut d, 1, 0, CHAIN_BURST);
+    up_st(&mut d, 0, 0, SPIRIT_BARRIER);
+    up_st(&mut d, 0, 1, CONTINUOUS_DESTRUCTION_PUNCH);
+    play(&mut d, hand0(), any);
+    assert!(in_grave(&d, 0, SILVER_FANG));
+    assert!(!st_on_field(&d, 1, CHAIN_BURST) && !st_on_field(&d, 0, SPIRIT_BARRIER));
+    assert!(st_on_field(&d, 0, CONTINUOUS_DESTRUCTION_PUNCH), "Spells stay");
+    // Needs a card to discard.
+    let d = duel(&[MALICE_DISPERSION]);
+    assert!(options_at(&d, hand0()).is_empty());
+}
+
+fn st_on_field(d: &Duel, p: PlayerId, id: CardId) -> bool {
+    d.players[p].spell_traps.iter().flatten().any(|f| f.card == id)
+}
+
+#[test]
+fn divine_wrath_negates_and_destroys_a_monster_whose_effect_is_activated() {
+    let mut d = theirs(&[SILVER_FANG], &[SINISTER_SERPENT]);
+    set_trap(&mut d, 0, 0, DIVINE_WRATH);
+    atk_pos(&mut d, 1, 0, ABYSS_SOLDIER);
+    atk_pos(&mut d, 0, 0, GEMINI_ELF);
+    let src = m(1, 0);
+    start(&mut d, src, any);
+    assert!(respond(&mut d, st(0, 0), any), "{:?}", d.prompt());
+    run(&mut d);
+    assert!(in_grave(&d, 1, ABYSS_SOLDIER));
+    assert!(monsters(&d, 0).contains(&GEMINI_ELF), "its effect was negated");
+    assert!(in_grave(&d, 0, SILVER_FANG), "its cost");
+}
+
+#[test]
+fn covering_fire_adds_another_monsters_atk_to_the_attacked_one() {
+    let mut d = theirs(&[], &[]);
+    set_trap(&mut d, 0, 0, COVERING_FIRE);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    atk_pos(&mut d, 0, 1, BIG_KOALA);
+    atk_pos(&mut d, 1, 0, GEMINI_ELF);
+    attack(&mut d, 0, AttackTarget::Monster(0));
+    assert!(respond(&mut d, st(0, 0), |t| t.last() == Some(&m(0, 1))));
+    run(&mut d);
+    assert!(in_grave(&d, 1, GEMINI_ELF));
+    assert!(monsters(&d, 0).contains(&SILVER_FANG));
+}
+
+#[test]
+fn necklace_of_command_draws_when_its_monster_dies_in_battle() {
+    let mut d = duel(&[NECKLACE_OF_COMMAND]);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    atk_pos(&mut d, 1, 0, BIG_KOALA);
+    play(&mut d, hand0(), any);
+    next_turn(&mut d, Phase::Main1);
+    let hand = d.players[0].hand.len();
+    attack(&mut d, 0, AttackTarget::Monster(0));
+    run(&mut d);
+    assert!(in_grave(&d, 0, SILVER_FANG) && in_grave(&d, 0, NECKLACE_OF_COMMAND));
+    assert_eq!(d.players[0].hand.len(), hand + 1, "drew 1 card");
+}
+
+#[test]
+fn fuh_rin_ka_zan_needs_wind_water_fire_and_earth() {
+    let mut d = third(&[]);
+    set_trap(&mut d, 0, 0, FUH_RIN_KA_ZAN);
+    atk_pos(&mut d, 0, 0, HARPIE_LADY_1);
+    atk_pos(&mut d, 0, 1, ABYSS_SOLDIER);
+    atk_pos(&mut d, 0, 2, THESTALOS);
+    assert!(options_at(&d, st(0, 0)).is_empty(), "no EARTH");
+    atk_pos(&mut d, 0, 3, CELTIC_GUARDIAN);
+    atk_pos(&mut d, 1, 0, GEMINI_ELF);
+    atk_pos(&mut d, 1, 1, BIG_KOALA);
+    assert!(respond(&mut d, st(0, 0), any));
+    run(&mut d);
+    assert!(monsters(&d, 1).is_empty(), "the first choice destroys their monsters");
+    assert_eq!(monsters(&d, 0).len(), 4);
+}
+
+#[test]
+fn chain_burst_burns_whoever_activates_a_trap() {
+    let mut d = third(&[]);
+    up_st(&mut d, 1, 0, CHAIN_BURST);
+    set_trap(&mut d, 0, 0, MIND_HAXORZ);
+    assert!(respond(&mut d, st(0, 0), any));
+    run(&mut d);
+    assert_eq!(lp(&d)[0], 8000 - 500 - 1000);
+    assert_eq!(lp(&d)[1], 8000);
+}
+
+#[test]
+fn a_team_trap_disposal_unit_negates_and_destroys_their_trap() {
+    let mut d = duel(&[GEMINI_ELF]);
+    atk_pos(&mut d, 0, 0, A_TEAM_TRAP_DISPOSAL_UNIT);
+    set_trap(&mut d, 1, 0, TRAP_HOLE);
+    summon(&mut d, vec![]);
+    assert!(respond(&mut d, st(1, 0), any), "{:?}", d.prompt());
+    assert!(respond(&mut d, m(0, 0), any), "{:?}", d.prompt());
+    run(&mut d);
+    assert!(in_grave(&d, 0, A_TEAM_TRAP_DISPOSAL_UNIT));
+    assert!(in_grave(&d, 1, TRAP_HOLE));
+    assert!(monsters(&d, 0).contains(&GEMINI_ELF), "Trap Hole was negated");
+}
+
+#[test]
+fn mirage_dragon_stops_their_traps_in_the_battle_phase() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, MIRAGE_DRAGON);
+    atk_pos(&mut d, 1, 0, GEMINI_ELF);
+    set_trap(&mut d, 1, 0, MIRROR_FORCE);
+    attack(&mut d, 0, AttackTarget::Monster(0));
+    assert!(!respond(&mut d, st(1, 0), any));
+}
+
+#[test]
+fn the_other_trap_stoppers_work_like_eagle_eye() {
+    for id in [TACTICAL_ESPIONAGE_EXPERT, INVASION_OF_FLAMES, CREEPING_DOOM_MANTA] {
+        let mut d = duel(&[id]);
+        set_trap(&mut d, 1, 0, TRAP_HOLE);
+        summon(&mut d, vec![]);
+        assert!(!respond(&mut d, st(1, 0), any), "{id}");
+        // Without it Trap Hole answers (a 1300 ATK monster is too weak: use ATK 1000+).
+    }
+}
+
+#[test]
+fn harpie_lady_2_negates_the_effect_of_a_flip_monster_it_destroys() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, HARPIE_LADY_2);
+    set_monster(&mut d, 1, 0, MAN_EATER_BUG);
+    attack(&mut d, 0, AttackTarget::Monster(0));
+    run(&mut d);
+    assert!(in_grave(&d, 1, MAN_EATER_BUG));
+    assert!(monsters(&d, 0).contains(&HARPIE_LADY_2), "its Flip effect didn't destroy it");
+}
+
+#[test]
+fn the_creator_incarnate_tributes_itself_for_the_creator() {
+    let mut d = duel(&[THE_CREATOR]);
+    atk_pos(&mut d, 0, 0, THE_CREATOR_INCARNATE);
+    play(&mut d, m(0, 0), any);
+    assert_eq!(monsters(&d, 0), vec![THE_CREATOR]);
+    assert!(in_grave(&d, 0, THE_CREATOR_INCARNATE));
+    let d = duel(&[SILVER_FANG]);
+    let mut d = d;
+    atk_pos(&mut d, 0, 0, THE_CREATOR_INCARNATE);
+    assert!(options_at(&d, m(0, 0)).is_empty(), "no Creator in hand");
+}
+
+#[test]
+fn sasuke_samurai_4_destroys_the_monster_it_battles_when_the_call_is_right() {
+    let (mut won, mut lost) = (0, 0);
+    for seed in 0..16 {
+        let mut d = seeded(&[], seed);
+        next_turn(&mut d, Phase::Main1);
+        next_turn(&mut d, Phase::Main1);
+        atk_pos(&mut d, 0, 0, SASUKE_SAMURAI_4);
+        atk_pos(&mut d, 1, 0, GEMINI_ELF);
+        fight(&mut d, 0, 0);
+        if in_grave(&d, 1, GEMINI_ELF) && monsters(&d, 0).contains(&SASUKE_SAMURAI_4) {
+            won += 1;
+        } else if in_grave(&d, 0, SASUKE_SAMURAI_4) {
+            lost += 1;
+        }
+    }
+    assert!(won > 0 && lost > 0, "{won} {lost}");
+}
+
+// Serial Spell.
+
+#[test]
+fn serial_spell_copies_a_spell_with_no_target() {
+    let mut d = duel(&[POT_OF_GREED, SERIAL_SPELL, SILVER_FANG]);
+    start(&mut d, hand0(), any);
+    let serial = hand_ref(&d, 0, SERIAL_SPELL);
+    assert!(respond(&mut d, serial, any), "{:?}", d.prompt());
+    run(&mut d);
+    assert!(in_grave(&d, 0, SILVER_FANG), "its cost");
+    assert!(in_grave(&d, 0, SERIAL_SPELL) && in_grave(&d, 0, POT_OF_GREED));
+    assert_eq!(d.players[0].hand.len(), 4, "2 and 2");
+}
+
+#[test]
+fn serial_spell_chooses_a_new_target_and_pays_no_cost() {
+    // Monster Reborn: the monster Serial Spell discards can be the new target.
+    let mut d = duel(&[MONSTER_REBORN, SERIAL_SPELL, GEMINI_ELF]);
+    d.players[0].graveyard = vec![CELTIC_GUARDIAN].into();
+    start(&mut d, hand0(), |t| t.last() == Some(&CardRef::grave(0, 0)));
+    let serial = hand_ref(&d, 0, SERIAL_SPELL);
+    assert!(respond(&mut d, serial, any), "{:?}", d.prompt());
+    pass_windows(&mut d);
+    let duel_core::engine::PromptKind::ChooseTargets { source } = d.prompt().kind else { panic!("{:?}", d.prompt()) };
+    let options = options_at(&d, source);
+    assert!(!options.is_empty());
+    let gemini = d.players[0].graveyard.iter().position(|&c| c == GEMINI_ELF).expect("discarded");
+    let pick = options.iter().find(|t| t.last() == Some(&CardRef::grave(0, gemini))).cloned().unwrap_or_else(|| panic!("the discarded monster can be picked: {options:?} {gemini} {:?}", d.players[0].graveyard.iter().collect::<Vec<_>>()));
+    d.apply(Action::Activate { source, targets: pick }).unwrap();
+    run(&mut d);
+    assert_eq!(monsters(&d, 0).len(), 2);
+    assert!(monsters(&d, 0).contains(&GEMINI_ELF) && monsters(&d, 0).contains(&CELTIC_GUARDIAN));
+}
+
+#[test]
+fn serial_spell_copies_without_paying_the_spells_cost_again() {
+    let mut d = duel(&[DELINQUENT_DUO, SERIAL_SPELL, SILVER_FANG]);
+    d.players[1].hand = vec![GEMINI_ELF, CELTIC_GUARDIAN, BASIC_INSECT, SANGAN].into();
+    start(&mut d, hand0(), any);
+    let serial = hand_ref(&d, 0, SERIAL_SPELL);
+    assert!(respond(&mut d, serial, any));
+    run(&mut d);
+    assert_eq!(lp(&d)[0], 7000, "1000 once");
+}
+
+#[test]
+fn serial_spell_needs_your_own_normal_spell_and_a_hand() {
+    // A Quick-Play Spell.
+    let mut d = duel(&[MYSTICAL_SPACE_TYPHOON, SERIAL_SPELL, SILVER_FANG]);
+    up_st(&mut d, 1, 0, CONTINUOUS_DESTRUCTION_PUNCH);
+    start(&mut d, hand0(), any);
+    let serial = hand_ref(&d, 0, SERIAL_SPELL);
+    assert!(!respond(&mut d, serial, any));
+    // A Continuous Spell.
+    let mut d = duel(&[CONTINUOUS_DESTRUCTION_PUNCH, SERIAL_SPELL, SILVER_FANG]);
+    start(&mut d, hand0(), any);
+    let serial = hand_ref(&d, 0, SERIAL_SPELL);
+    assert!(!respond(&mut d, serial, any));
+    // No other card in hand.
+    let mut d = duel(&[POT_OF_GREED, SERIAL_SPELL]);
+    start(&mut d, hand0(), any);
+    let serial = hand_ref(&d, 0, SERIAL_SPELL);
+    assert!(!respond(&mut d, serial, any));
+}
+
+#[test]
+fn serial_spell_is_not_for_their_spell() {
+    let mut d = theirs(&[SERIAL_SPELL, SILVER_FANG], &[POT_OF_GREED]);
+    let pot = hand_ref(&d, 1, POT_OF_GREED);
+    // Their turn: it is theirs to use. I can't chain Serial Spell to it.
+    d.apply(Action::Activate { source: pot, targets: vec![] }).unwrap();
+    let serial = hand_ref(&d, 0, SERIAL_SPELL);
+    assert!(!respond(&mut d, serial, any));
 }

@@ -1122,6 +1122,10 @@ impl Duel {
     /// Every target list `eff` (of the card at `source`) can be activated
     /// with; empty when it can't be.
     pub(super) fn target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
+        // Serial Spell's copy: its Spell's conditions aren't looked at again.
+        if self.serial_copy {
+            return self.script_target_options(eff, me, source, trigger_card);
+        }
         if !self.script_conditions_hold(eff, me, Some(source), trigger_card) {
             return Vec::new();
         }

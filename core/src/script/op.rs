@@ -1207,6 +1207,7 @@ pub mod calls {
         // Those face-up cards can't be activated for as long as this card
         // stays face-up on the field (Xing Zhen Hu).
         ("lock_activation", "c", 'n'),
+        ("copy_chained_spell", "p", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.

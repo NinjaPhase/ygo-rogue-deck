@@ -1,5 +1,5 @@
-// Rise of Destiny (OCG 2004-08-05; RDS) and B.E.S. Big Core, its TCG print: 55
-// cards with effects ("Serial Spell" is left unscripted: rule `serial-spell`). Labels are the cards' current text, "LP" for "Life
+// Rise of Destiny (OCG 2004-08-05; RDS) and B.E.S. Big Core, its TCG print: 56
+// cards with effects. Labels are the cards' current text, "LP" for "Life
 // Points". The "LV" monsters' level-ups are Trigger Effects whose cost is the
 // monster itself (rule `level-up-triggers`); "Normal Monster" is `monster &
 // !effect & !ritual & !fusion`.
@@ -27,6 +27,7 @@ card the_creator_incarnate {
     lists: { the_creator: special_summon };
     effect {
         label: "You can Tribute this card; Special Summon 1 \"The Creator\" from your hand.";
+        condition: [ count(name == the_creator & summonable, $user.hand) > 0 ];
         cost: [ tribute(this) ];
         resolve: [ special_summon(select(name == the_creator & summonable, 1, $user.hand)) ];
     }
@@ -147,6 +148,7 @@ card homunculus_the_alchemic_being {
         label: "Once per turn: You can change the Attribute of this card.";
         limit: once_per_turn;
         resolve: [ declare(attribute) ];
+        continuous: [ attribute_becomes(declared()) ];
     }
 }
 
@@ -368,12 +370,14 @@ card harpies_hunting_ground {
     }
     effect {
         label: same;
+        from: field;
         damage_step: true;
         condition: [ when(summoned($user, NORMAL | SPECIAL)), count(name == harpie_lady | name == harpie_lady_sisters, $event.card) > 0 ];
         resolve: [ target(spell | trap, 1, ($user | $opp).field, 1), destroy($target.1) ];
     }
     effect {
         label: same;
+        from: field;
         damage_step: true;
         condition: [ when(summoned($opp, NORMAL | SPECIAL)), count(name == harpie_lady | name == harpie_lady_sisters, $event.card) > 0 ];
         resolve: [ target(spell | trap, 1, ($user | $opp).field, 1, by = $opp), destroy($target.1) ];
@@ -448,6 +452,22 @@ card triangle_ecstasy_spark {
             no_trap_cards($opp),
             negate_traps_this_turn($opp)
         ];
+    }
+}
+
+// Chained to one of your Normal Spells, directly: its effect is used again, its
+// cost not paid and its targets chosen anew (rule `serial-spell`).
+card serial_spell {
+    effect {
+        label: "Activate only when you activate one of your Normal Spell Cards. Discard all the cards in your hand to the Graveyard. The effect of this card becomes the same as the Normal Spell Card.";
+        speed: quick;
+        condition: [
+            when(card_activated($user)),
+            count(spell & !continuous & !quick_play & !equip_card & !field & !ritual, $event.card) > 0,
+            count(card & !this_card, $user.hand) > 0
+        ];
+        cost: [ discard(all(card & !this_card, $user.hand), 1) ];
+        resolve: [ copy_chained_spell($user) ];
     }
 }
 

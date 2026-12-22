@@ -82,6 +82,9 @@ pub struct Duel {
     /// Double Spell's copied Spell: its user chooses its targets once the
     /// link resolving now is done, and it resolves with no chain.
     copied: Option<Pending>,
+    /// Serial Spell: the Spell being copied resolves with no cost, its
+    /// conditions not checked (rule `serial-spell`).
+    serial_copy: bool,
     /// `choosing` is that copied Spell: no Pass, resolved unchained.
     copying: bool,
     todo: VecDeque<Todo>,
@@ -443,6 +446,7 @@ impl Duel {
             forced: None,
             forcing: false,
             copied: None,
+            serial_copy: false,
             copying: false,
             todo: VecDeque::new(),
             spawned: Vec::new(),

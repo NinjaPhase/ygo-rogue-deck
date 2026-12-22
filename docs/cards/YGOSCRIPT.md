@@ -37,8 +37,7 @@ Promos: Series 4 (2004-05-01): Structure Deck: Kaiba Volume 2, Premium Pack
 Pharaoh's Inheritance, Soul of the Duelist (SOD) and Card of Sanctity
 (EP104), Rise of Destiny (RDS), Premium Pack 7 (OPP7), the Capsule Monster
 Coliseum promos (OCMC) and three Flaming Eternity cards (Forced Ceasefire,
-Behemoth the King of All Animals, Blade Rabbit); Serial Spell and Theinen the
-Great Sphinx are not scripted.
+Behemoth the King of All Animals, Blade Rabbit).
 A card named by digits only ("7") is written `card 7 { ... }` and `name == 7`.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
@@ -159,7 +158,7 @@ card fissure {
 | `optional: true;` | "You can": the player is asked. Needs `prompt:`. Trigger effects only. |
 | `prompt: "...";` | The yes/no question for an optional effect: "Pay 500 LP to place Malevolent Nuzzler on top of your Deck?". |
 | `speed: quick;` | A monster's Quick Effect, or a Quick-Play Spell (loading refuses a Quick-Play Spell's activation without it). `speed: counter;` exists but Counter Traps get it from their type. Traps are Spell Speed 2 already. A Spell answering a `when(...)` is a Quick-Play: without `speed: quick;` loading refuses it (Sebek's Blessing). |
-| `from: hand;` | Activated from the hand (Cocoon of Evolution, Kuriboh). |
+| `from: hand;` | Activated from the hand (Cocoon of Evolution, Kuriboh). With `when(destroyed_to_graveyard($user))` and no `speed: quick`, a Trigger Effect of the hand; `from: deck;` the same from the Deck (two effects, as Theinen the Great Sphinx), used once the chain is done and only for one copy. |
 | (two effects with no `from:` or `when`) | A monster in the Monster Zone with two effects to start by hand: when both can be used, its player says which by their `prompt:`s (Orca Mega-Fortress of Darkness, rule `orca`) |
 | `from: field;` | A face-up Spell/Trap's own effect, used in your Main Phase, not its activation (Type Zero Magic Crusher). With `when(attack_declared($opp))`, a trigger of the face-up card at each of the opponent's attack declarations (Fairy Box, Jam Defender). |
 | `from: graveyard;` | A `during(...)` effect that works from the GY (Darklord Marie). |
@@ -776,6 +775,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `no_position_changes(players)` | Their controllers can't change battle positions or Flip Summon during those players' next turn; card effects still can (Mesmeric Control) |
 | `lock_zones(n)` | The player picks n empty Main Monster Zones (Ground Collapse) |
 | `lock_zones(n, $opp, up_to = true)` | Only those players' zones; the player may stop ("Done") after the first. The zones stay locked while this monster is face-up on the field, chosen again when it next is (Ojama King) |
+| `copy_chained_spell(player)` | Serial Spell: the Spell of the chain link right below is used again by `player`, with no chain, its cost not paid again, its conditions not checked, its targets chosen anew (rule `serial-spell`) |
 | `no_trap_cards(players)` | No Trap Cards can be activated by those players till the end of the turn (Forced Ceasefire, Triangle Ecstasy Spark) |
 | `negate_traps_this_turn(players)` | The effects of Traps those players control are negated till the end of the turn (Triangle Ecstasy Spark) |
 | `cannot_attack_turns(cards, n)` | They cannot declare an attack in their controller's next `n` turns (Harpie Lady 3) |
@@ -936,7 +936,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `counts_effect_draws(this_card)` | While it is face-up, every card a player draws by a card effect is counted, for `effect_draws_counted()` and `greed_damage` (Greed) |
 | `opponent_hand_limit(n)` | Its controller's opponent's hand size limit is `n` (Enervating Mist); with Infinite Cards, the last to resolve decides |
 | `race_becomes(declared())` | DNA Surgery |
-| `attribute_becomes(declared())` | An Equip Spell: the equipped monster is the Attribute declared as it resolved (Scroll of Bewitchment: `resolve: [ equip_spell(0, 0), declare(attribute) ]`) |
+| `attribute_becomes(declared())` | On a monster itself: its own declared Attribute (Homunculus the Alchemic Being). An Equip Spell: the equipped monster is the Attribute declared as it resolved (Scroll of Bewitchment: `resolve: [ equip_spell(0, 0), declare(attribute) ]`) |
 | `cannot_be_targeted(filter)` | No card effect can target a card on the field it holds for; `select`, costs and effects that don't target still can, and a target already chosen stays (Lord of D.: `monster & face_up & race == DRAGON`, rule `lord-of-d`) |
 | `cannot_be_destroyed_by_battle(condition)`, `no_damage_from_battle(condition)` | While it holds, this monster isn't destroyed by battle, and its controller takes no battle damage from its battles (Rocket Warrior: `battle_phase($user)`). On a Spell or Trap, the monster it names: `cannot_be_destroyed_by_battle(equipped)` (Heart of Clear Water; a `link`ed one too: Ninjitsu Art of Decoy) |
 | `no_damage_from_attacks(condition)` | While it holds, this card's controller takes no battle damage from the opponent's attacking monsters; the monsters still do (Tornado Wall) |
@@ -1251,7 +1251,4 @@ leave the card unimplemented and say why. Never approximate (rule
 - `target(..., by = $opp)` (the opponent picks the target, Soul Demolition)
   works only as an effect's last target.
 - `lp_amount` only in `pay_lp` in a `cost:`.
-- A card chained as a copy of another's effect (Serial Spell).
-- A "sent from the hand to the GY" trigger (`sent_to_graveyard(this, from = hand)`) for a
-  card discarded as a cost (Roc from the Valley of Haze); only an effect's discard fires it.
 - Sigils and curses have no duel effects yet.

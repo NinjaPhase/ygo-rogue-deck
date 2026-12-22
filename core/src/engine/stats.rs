@@ -546,7 +546,10 @@ impl Duel {
                 let gives = !self.negated_at(eq) && self.card(f.card)?.continuous().any(|c| *c == Continuous::AttributeDeclared);
                 gives.then_some((f.declared_at, d as usize))
             };
-            let given = self.equips_of(r).into_iter().filter_map(|(_, eq)| equip(eq)).chain(self.declared_attribute());
+            // Homunculus the Alchemic Being: its own declaration, kept while it
+            // is face-up.
+            let own = equip(r);
+            let given = self.equips_of(r).into_iter().filter_map(|(_, eq)| equip(eq)).chain(own).chain(self.declared_attribute());
             if let Some((_, d)) = given.max_by_key(|&(at, _)| at) {
                 return vec![crate::effects::ATTRIBUTES[d].to_string()];
             }

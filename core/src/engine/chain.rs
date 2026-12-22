@@ -362,7 +362,9 @@ impl Duel {
         let Some(eff) = self.card(id).and_then(|c| c.effects.get(effect)).cloned() else { return };
         let c = Pending { player: me, source, card: id, trigger, trigger_card: None, is: self.tracked(source), trigger_id: None, effect };
         self.chain.push(Link::of(&c, targets.iter().map(|&t| self.target_of(t)).collect()));
-        self.script_pay(self.chain.len() - 1, ev);
+        if !self.serial_copy {
+            self.script_pay(self.chain.len() - 1, ev);
+        }
         let link = self.chain.pop().expect("pushed");
         let mut ctx = Ctx::new(me, id, Some(source));
         // Its summon can be negated (Solemn Judgment), as a summon from a
@@ -756,6 +758,7 @@ impl Duel {
     /// Then the chain goes on.
     pub(super) fn resolve_copied(&mut self, c: Pending, targets: &[CardRef], ev: &mut Vec<Event>) {
         self.resolve_unchained(c.player, c.source, c.card, c.effect, c.trigger, targets, false, ev);
+        self.serial_copy = false;
         // Waiting for an answer: the chain goes on once it is given.
         if self.vm_suspended.is_some() {
             return;

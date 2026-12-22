@@ -2181,18 +2181,36 @@ Alphabetical.
   review)
 - `andro-sphinx-teleia` - The Special Summon is a procedure (no chain). Their
   damage is half the ATK/DEF of the Defense Position monster they destroyed, from
-  the end of the Damage Step. Theinen the Great Sphinx is not scripted: its
-  summoning needs both Sphinxes to be destroyed at the same time from either
-  player's turn and "Pyramid of Light" is not scripted yet. (OCG rulings, for
+  the end of the Damage Step. Theinen the Great Sphinx: rule `theinen`. (OCG
+  rulings, for review)
+- `serial-spell` - Only your own Normal Spell (not Quick-Play, Continuous,
+  Equip, Field or Ritual) activated directly below it (no chain link between);
+  the cost is discarding every other card in the hand, so it needs at least one.
+  When it resolves the Normal Spell's effect is used again by Serial Spell's
+  player with no chain: its cost is not paid again, its conditions are not looked
+  at again, and its targets are chosen anew, after the hand was discarded (so a
+  discarded monster can be the new Monster Reborn target); a target that can't
+  be found leaves nothing to do. The copy is made from the Normal Spell Card
+  still on the field: if it left the field before Serial Spell resolves the copy
+  is not made. The Serial Spell itself targets nothing and goes to the GY as a
+  Quick-Play Spell; effects that use "this card" (Bait Doll) apply to the
+  Normal Spell Card alone. Spells whose resolution needs a cost's result (Level
+  Up!, Metamorphosis) do nothing. (card text, OCG rulings, for review)
+- `theinen` - Its summon is a Trigger Effect used from the hand or Deck (two
+  effects, one each), in either player's turn, once for the pair destroyed
+  together by one effect and answered once the chain is done; if a chain link
+  still waits below the effect that destroyed them it misses the timing; one
+  copy per event. It costs 500 LP, and the +3000 ATK (another 500 LP, until the
+  end of the turn: the End Phase) is asked only as it is summoned. It can't be
+  Special Summoned any other way. (card text, OCG rulings, for review)
+- `homunculus` - The Attribute it declares replaces its own for as long as it
+  is face-up, until declared again (`attribute_becomes(declared())` on itself).
+  (card text, OCG rulings, for review)
+- `roc-from-the-valley-of-haze` - "Sent from your hand to the Graveyard"
+  includes a discard paid as a cost (Monster Reincarnation, Back to Square One,
+  Lightning Vortex); its trigger waits for the chain and finds the card again in
+  the GY if cards before it left meanwhile. (card text, OCG rulings, for
   review)
-- `serial-spell` - Not scripted: it needs to copy the whole effect, cost
-  excluded, of the Normal Spell it was chained to, with other targets, and the
-  engine has no way to chain a card "as" another's effect except Double Spell's
-  `copy_spell` (which takes the card from the GY after it resolved). (for
-  review)
-- `roc-from-the-valley-of-haze` - Works when it is discarded by a card's effect;
-  when the discard is a cost the engine's trigger for "sent from the hand to the
-  GY" is not spawned (known gap, see the report). (for review)
 
 ## 12. Language design
 

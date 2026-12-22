@@ -192,11 +192,11 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             let n = match z.as_str() {
                 "hand" => 0,
                 // A summon procedure from the Deck (Metalzoa).
-                "deck" if eff.procedure => 1,
+                // Or a Trigger Effect used from the Deck (Theinen the Great Sphinx).
+                "deck" => 1,
                 // XY-Dragon Cannon.
                 "extra_deck" if eff.procedure => op::FROM_EXTRA,
                 "union" => op::FROM_UNION,
-                "deck" => return Err(err(pos, "`from: deck;` is for a `summon { ... }` from the Deck".to_string())),
                 "field" => op::FROM_FIELD,
                 "face_down" => op::FROM_FACE_DOWN,
                 "graveyard" => op::FROM_GRAVE,
@@ -624,7 +624,7 @@ pub const FUNCTIONS: &[&str] = &[
     "took_effect_damage", "monsters_sent_to_graveyard", "cards_banished", "spell_resolved", "destroyed_to_graveyard", "spell_counted", "damage_step_end_attacked", "must_tribute",
     "battle_damage_dealt", "has_activated", "counted_spell_of", "cards_banished_count", "draw_phase", "remove_counters", "cannot_be_tributed",
     "cannot_attack_while_face_up", "no_activations", "no_monster_effects", "no_spell_trap_activations", "no_spell_trap_sets",
-    "negate_spell_traps_this_turn", "no_trap_cards", "monster_to_defense", "equipped_destroyed_by_battle", "equipped_destroyed", "negate_traps_this_turn", "cannot_attack_turns", "no_attacks_next_turn", "atk_by_name_this_turn", "no_effect_damage_this_turn", "lock_activation", "negate_monsters_this_turn", "forbid_names", "final_countdown", "redo_dice_this_turn", "direct_damage_becomes",
+    "negate_spell_traps_this_turn", "no_trap_cards", "monster_to_defense", "equipped_destroyed_by_battle", "equipped_destroyed", "negate_traps_this_turn", "cannot_attack_turns", "no_attacks_next_turn", "atk_by_name_this_turn", "no_effect_damage_this_turn", "lock_activation", "copy_chained_spell", "negate_monsters_this_turn", "forbid_names", "final_countdown", "redo_dice_this_turn", "direct_damage_becomes",
     "destroyed_along_with", "summon_original_token", "cannot_be_destroyed_by_opponents_effects", "unaffected_by_opponents_spells", "must_attack",
     "no_battle_phases", "five_cards_each", "no_discard_costs", "counts_spells", "negated_on_a_roll_of_3", "negated_on_a_roll_of_2_5",
     "negated_on_a_roll_of_1_3_6", "counters_go_after_attack", "tributed_atk_doubled", "wins_the_match",

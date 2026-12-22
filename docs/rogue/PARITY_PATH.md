@@ -17,7 +17,7 @@ YGOScript (not built yet) before it works; *run* ones work already.
 
 ## Now
 
-- Unscripted cards: 184.
+- Unscripted cards: 182.
 - Loadouts whose cards are all scripted: 0 of 66.
 - Ready opponent decks by tier: T0 7, T1 30, T2 29, T3 21, T4 16.
 
@@ -251,25 +251,14 @@ Loadouts ready (cards):
 
 - **Yugi Muto: Blinding Blades**, relic Sun and Moon Dial (duel: port to YGOScript)
   - Sigils for this run: Granite Heart (duel: port to YGOScript), Earth Orb (duel: port to YGOScript), Field of Attraction (duel: port to YGOScript), Warrior Blade (duel: port to YGOScript), Tribute Power (duel: port to YGOScript), Vanguard Call (duel: port to YGOScript), Bedrock (duel: port to YGOScript), Court Audience (duel: port to YGOScript), Earth Transplant (duel: port to YGOScript)
-
-Opponent decks this opens: 0; ready by tier: T0 7, T1 48, T2 57, T3 48, T4 31.
-
-### 15. Yugi Muto: Silent Resolve
-
-1 cards (132 in all). Sets, earliest first:
-
-- 2004-08-05 Rise of Destiny: 1
-
-Loadouts ready (cards):
-
 - **Yugi Muto: Silent Resolve**, relic Evolution Tablet (run: works)
   - Sigils for this run: LEVEL UP (duel: port to YGOScript), Level One (duel: port to YGOScript), Magician Staff (duel: port to YGOScript), Warrior Blade (duel: port to YGOScript), Light Orb (duel: port to YGOScript), Court Audience (duel: port to YGOScript)
 
 Opponent decks this opens: 0; ready by tier: T0 7, T1 48, T2 57, T3 48, T4 31.
 
-### 16. Arkana: Crimson Magic
+### 15. Arkana: Crimson Magic
 
-4 cards (136 in all). Sets, earliest first:
+4 cards (135 in all). Sets, earliest first:
 
 - 2004-08-21 V Jump October 2004 promotional card: 1
 - 2015-06-19 DPBC (TCG): 2
@@ -282,9 +271,9 @@ Loadouts ready (cards):
 
 Opponent decks this opens: 5; ready by tier: T0 7, T1 48, T2 59, T3 51, T4 31.
 
-### 17. Marik Ishtar: Divine Phoenix
+### 16. Marik Ishtar: Divine Phoenix
 
-3 cards (139 in all). Sets, earliest first:
+3 cards (138 in all). Sets, earliest first:
 
 - 2007-10-24 SDRL (TCG): 1
 - 2011-01-01 JUMP11 (TCG): 1
@@ -297,9 +286,9 @@ Loadouts ready (cards):
 
 Opponent decks this opens: 3; ready by tier: T0 7, T1 49, T2 59, T3 53, T4 31.
 
-### 18. Marik Ishtar: Egyptian Gods
+### 17. Marik Ishtar: Egyptian Gods
 
-1 cards (140 in all). Sets, earliest first:
+1 cards (139 in all). Sets, earliest first:
 
 - 2010-01-01 JUMP10 (TCG): 1
 
@@ -310,9 +299,9 @@ Loadouts ready (cards):
 
 Opponent decks this opens: 2; ready by tier: T0 7, T1 49, T2 60, T3 53, T4 32.
 
-### 19. Yami Yugi: Fusion Master
+### 18. Yami Yugi: Fusion Master
 
-1 cards (141 in all). Sets, earliest first:
+1 cards (140 in all). Sets, earliest first:
 
 - 2009-03-31 SDSC (TCG): 1
 
@@ -325,9 +314,9 @@ Loadouts ready (cards):
 
 Opponent decks this opens: 2; ready by tier: T0 7, T1 50, T2 60, T3 54, T4 32.
 
-### 20. Seto Kaiba: Blue-Eyes Supremacy
+### 19. Seto Kaiba: Blue-Eyes Supremacy
 
-3 cards (144 in all). Sets, earliest first:
+3 cards (143 in all). Sets, earliest first:
 
 - 2004-08-25 The Valuable Book 7 promotional cards: 2
 - 2016-04-14 MIL1 (TCG): 1
@@ -337,11 +326,39 @@ Loadouts ready (cards):
 - **Seto Kaiba: Blue-Eyes Supremacy**, relic Dragon Crest (duel: port to YGOScript)
   - Sigils for this run: Dragon's Claws (duel: port to YGOScript), Light Orb (duel: port to YGOScript), Tribute Power (duel: port to YGOScript), Boss Monster (duel: port to YGOScript), Tribute Free (duel: port to YGOScript), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Blue-Eyes Radiance (duel: port to YGOScript), Dragon Lord's Decree (duel: port to YGOScript), Twin Eyes (duel: port to YGOScript), Dragon Blood Fusion (duel: port to YGOScript), Titan's Charge (duel: port to YGOScript), Waning Star (duel: port to YGOScript)
 
-Opponent decks this opens: 2; ready by tier: T0 7, T1 51, T2 61, T3 54, T4 32.
+Opponent decks this opens: 3; ready by tier: T0 7, T1 51, T2 61, T3 55, T4 32.
 
-### 21. Arkana: Arcane Reservoir
+### 20. Bandit Keith: Fiendish Engine
 
-4 cards (148 in all). Sets, earliest first:
+3 cards (146 in all). Sets, earliest first:
+
+- 2006-05-15 SD7 (TCG): 3
+
+Loadouts ready (cards):
+
+- **Bandit Keith: Fiendish Engine**, relic Machine Duplication (duel: port to YGOScript)
+  - Sigils for this run: Ancient Gear (duel: port to YGOScript), Gadget Call (duel: port to YGOScript), Token Regiment (duel: port to YGOScript), Armory Crest (duel: port to YGOScript), Dark Orb (duel: port to YGOScript)
+
+Opponent decks this opens: 2; ready by tier: T0 7, T1 52, T2 62, T3 55, T4 32.
+
+### 21. Anubis: Patient Sphinx
+
+1 cards (147 in all). Sets, earliest first:
+
+- 2006-02-08 DP2 (TCG): 1
+
+Loadouts ready (cards):
+
+- **Anubis: Pyramid of Light**, relic Boss Monster (duel: port to YGOScript)
+  - Sigils for this run: Granite Heart (duel: port to YGOScript), Earth Orb (duel: port to YGOScript), Light Orb (duel: port to YGOScript), Tribute Power (duel: port to YGOScript), Patient Guardian (duel: port to YGOScript), Bedrock (duel: port to YGOScript), Feral Instinct (duel: port to YGOScript), Territory (duel: port to YGOScript), Beast Fang (duel: port to YGOScript), Earth Transplant (duel: port to YGOScript), Pyramid of Lightning (duel: port to YGOScript), Bond of Egypt (duel: port to YGOScript), Shadow of Anubis (duel: port to YGOScript)
+- **Anubis: Patient Sphinx**, relic Patient Guardian (duel: port to YGOScript)
+  - Sigils for this run: Granite Heart (duel: port to YGOScript), Earth Orb (duel: port to YGOScript), Jar of Echoes (duel: port to YGOScript), Millennium Shield (duel: port to YGOScript), Life Shield (duel: port to YGOScript), Bedrock (duel: port to YGOScript), Territory (duel: port to YGOScript), Beast Fang (duel: port to YGOScript), Anime Rule #1 (duel: port to YGOScript), Disturbed Sleep (duel: port to YGOScript), Earth Transplant (duel: port to YGOScript), Sword and Shield (duel: port to YGOScript), Pyramid of Lightning (duel: port to YGOScript), Bond of Egypt (duel: port to YGOScript), Shadow of Anubis (duel: port to YGOScript), Quiet Library (duel: port to YGOScript)
+
+Opponent decks this opens: 2; ready by tier: T0 7, T1 52, T2 64, T3 55, T4 32.
+
+### 22. Arkana: Arcane Reservoir
+
+4 cards (151 in all). Sets, earliest first:
 
 - 2007-05-16 FOTB (TCG): 4
 
@@ -362,11 +379,11 @@ Loadouts ready (cards):
 - **PaniK: Archfiend Dominion**, relic Archfiend Contract (run: works)
   - Sigils for this run: Demonic Pact (duel: port to YGOScript), All for One Terrorking (duel: port to YGOScript), Fiend Horn (duel: port to YGOScript), Dark Orb (duel: port to YGOScript), Weighted Dice (duel: port to YGOScript), Infernal Tithe (duel: port to YGOScript), Infernal Recruiter (duel: port to YGOScript), Ring of Defense (run: works), No Pain No Gain (run: works)
 
-Opponent decks this opens: 3; ready by tier: T0 7, T1 52, T2 62, T3 55, T4 32.
+Opponent decks this opens: 3; ready by tier: T0 7, T1 53, T2 65, T3 56, T4 32.
 
-### 22. Yami Bakura: Darkness Necromancer
+### 23. Yami Bakura: Darkness Necromancer
 
-2 cards (150 in all). Sets, earliest first:
+2 cards (153 in all). Sets, earliest first:
 
 - 2008-01-01 JUMP08 (TCG): 1
 - 2008-03-08 SJCS08 (TCG): 1
@@ -378,11 +395,11 @@ Loadouts ready (cards):
 - **Yami Bakura: Final Message**, relic Destiny Hourglass (run: works)
   - Sigils for this run: Fiend Horn (duel: port to YGOScript), Dark Orb (duel: port to YGOScript), Zombie Crystal (duel: port to YGOScript), Restless Dead (duel: port to YGOScript), Millennium Shield (duel: port to YGOScript), Infernal Recruiter (duel: port to YGOScript), Grave Lantern (duel: port to YGOScript), Final Hour (duel: port to YGOScript)
 
-Opponent decks this opens: 2; ready by tier: T0 7, T1 53, T2 63, T3 55, T4 32.
+Opponent decks this opens: 2; ready by tier: T0 7, T1 54, T2 66, T3 56, T4 32.
 
-### 23. Yami Marik: Eternal Flames
+### 24. Yami Marik: Eternal Flames
 
-2 cards (152 in all). Sets, earliest first:
+2 cards (155 in all). Sets, earliest first:
 
 - 2005-01-20 Structure Deck: Blaze of Destruction: 1
 - 2008-04-02 SDDE (TCG): 1
@@ -394,11 +411,11 @@ Loadouts ready (cards):
 - **Yami Marik: Inferno**, relic Lightning Fire (duel: port to YGOScript)
   - Sigils for this run: Ember Orb (duel: port to YGOScript), Burn Proficiency (duel: port to YGOScript), Damage Echo (duel: port to YGOScript), Eternal Flame (duel: port to YGOScript), Fiend Horn (duel: port to YGOScript), Funeral Pyre (duel: port to YGOScript), Fire Transplant (duel: port to YGOScript)
 
-Opponent decks this opens: 2; ready by tier: T0 7, T1 53, T2 63, T3 56, T4 33.
+Opponent decks this opens: 2; ready by tier: T0 7, T1 54, T2 66, T3 57, T4 33.
 
-### 24. Paradox Brothers: Guardians Labyrinth
+### 25. Paradox Brothers: Guardians Labyrinth
 
-2 cards (154 in all). Sets, earliest first:
+2 cards (157 in all). Sets, earliest first:
 
 - 2006-08-16 POTD (TCG): 2
 
@@ -409,40 +426,11 @@ Loadouts ready (cards):
 - **Paradox Brothers: Magnet Warriors**, relic Field of Attraction (duel: port to YGOScript)
   - Sigils for this run: Granite Heart (duel: port to YGOScript), Earth Orb (duel: port to YGOScript), Tribute Power (duel: port to YGOScript), Normal Power (duel: port to YGOScript), Fusion Chamber (run: works), Bedrock (duel: port to YGOScript), Gate Calling (duel: port to YGOScript), Jin Trio (duel: port to YGOScript)
 
-Opponent decks this opens: 1; ready by tier: T0 7, T1 53, T2 64, T3 56, T4 33.
+Opponent decks this opens: 1; ready by tier: T0 7, T1 54, T2 67, T3 57, T4 33.
 
-### 25. Bandit Keith: Fiendish Engine
+### 26. Ishizu Ishtar: Future's Will
 
-4 cards (158 in all). Sets, earliest first:
-
-- 2004-08-05 Premium Pack 7: 1
-- 2006-05-15 SD7 (TCG): 3
-
-Loadouts ready (cards):
-
-- **Bandit Keith: Fiendish Engine**, relic Machine Duplication (duel: port to YGOScript)
-  - Sigils for this run: Ancient Gear (duel: port to YGOScript), Gadget Call (duel: port to YGOScript), Token Regiment (duel: port to YGOScript), Armory Crest (duel: port to YGOScript), Dark Orb (duel: port to YGOScript)
-
-Opponent decks this opens: 3; ready by tier: T0 7, T1 54, T2 65, T3 57, T4 33.
-
-### 26. Anubis: Patient Sphinx
-
-1 cards (159 in all). Sets, earliest first:
-
-- 2006-02-08 DP2 (TCG): 1
-
-Loadouts ready (cards):
-
-- **Anubis: Pyramid of Light**, relic Boss Monster (duel: port to YGOScript)
-  - Sigils for this run: Granite Heart (duel: port to YGOScript), Earth Orb (duel: port to YGOScript), Light Orb (duel: port to YGOScript), Tribute Power (duel: port to YGOScript), Patient Guardian (duel: port to YGOScript), Bedrock (duel: port to YGOScript), Feral Instinct (duel: port to YGOScript), Territory (duel: port to YGOScript), Beast Fang (duel: port to YGOScript), Earth Transplant (duel: port to YGOScript), Pyramid of Lightning (duel: port to YGOScript), Bond of Egypt (duel: port to YGOScript), Shadow of Anubis (duel: port to YGOScript)
-- **Anubis: Patient Sphinx**, relic Patient Guardian (duel: port to YGOScript)
-  - Sigils for this run: Granite Heart (duel: port to YGOScript), Earth Orb (duel: port to YGOScript), Jar of Echoes (duel: port to YGOScript), Millennium Shield (duel: port to YGOScript), Life Shield (duel: port to YGOScript), Bedrock (duel: port to YGOScript), Territory (duel: port to YGOScript), Beast Fang (duel: port to YGOScript), Anime Rule #1 (duel: port to YGOScript), Disturbed Sleep (duel: port to YGOScript), Earth Transplant (duel: port to YGOScript), Sword and Shield (duel: port to YGOScript), Pyramid of Lightning (duel: port to YGOScript), Bond of Egypt (duel: port to YGOScript), Shadow of Anubis (duel: port to YGOScript), Quiet Library (duel: port to YGOScript)
-
-Opponent decks this opens: 2; ready by tier: T0 7, T1 54, T2 67, T3 57, T4 33.
-
-### 27. Ishizu Ishtar: Future's Will
-
-4 cards (163 in all). Sets, earliest first:
+4 cards (161 in all). Sets, earliest first:
 
 - 2011-02-08 STOR (TCG): 2
 - 2014-07-31 BP03 (TCG): 1
@@ -461,9 +449,9 @@ Loadouts ready (cards):
 
 Opponent decks this opens: 3; ready by tier: T0 7, T1 54, T2 67, T3 60, T4 33.
 
-### 28. Maximillion Pegasus: Restricting Eye
+### 27. Maximillion Pegasus: Restricting Eye
 
-4 cards (167 in all). Sets, earliest first:
+4 cards (165 in all). Sets, earliest first:
 
 - 2015-07-16 DRL2 (TCG): 3
 - 2016-08-04 TDIL (TCG): 1
@@ -477,9 +465,9 @@ Loadouts ready (cards):
 
 Opponent decks this opens: 0; ready by tier: T0 7, T1 54, T2 67, T3 60, T4 33.
 
-### 29. Joey Wheeler: Armed Duelist
+### 28. Joey Wheeler: Armed Duelist
 
-2 cards (169 in all). Sets, earliest first:
+2 cards (167 in all). Sets, earliest first:
 
 - 2004-12-09 Structure Deck: Dragon's Roar: 1
 - 2008-11-28 GX06 (TCG): 1
@@ -493,9 +481,9 @@ Loadouts ready (cards):
 
 Opponent decks this opens: 0; ready by tier: T0 7, T1 54, T2 67, T3 60, T4 33.
 
-### 30. Rex Raptor: Cold-Blooded Survivors
+### 29. Rex Raptor: Cold-Blooded Survivors
 
-3 cards (172 in all). Sets, earliest first:
+3 cards (170 in all). Sets, earliest first:
 
 - 2005-11-16 EEN (TCG): 2
 - 2006-10-20 SD09D (TCG): 1
@@ -509,9 +497,9 @@ Loadouts ready (cards):
 
 Opponent decks this opens: 1; ready by tier: T0 7, T1 54, T2 67, T3 61, T4 33.
 
-### 31. Shadi: Millennium Defender
+### 30. Shadi: Millennium Defender
 
-7 cards (179 in all). Sets, earliest first:
+7 cards (177 in all). Sets, earliest first:
 
 - 2008-11-18 CSOC (TCG): 7
 
@@ -524,9 +512,9 @@ Loadouts ready (cards):
 
 Opponent decks this opens: 0; ready by tier: T0 7, T1 54, T2 67, T3 61, T4 33.
 
-### 32. Weevil Underwood: Overgrown Garden
+### 31. Weevil Underwood: Overgrown Garden
 
-2 cards (181 in all). Sets, earliest first:
+2 cards (179 in all). Sets, earliest first:
 
 - 2009-02-01 JUMP09 (TCG): 1
 - 2014-01-24 LVAL (TCG): 1
@@ -540,9 +528,9 @@ Loadouts ready (cards):
 
 Opponent decks this opens: 7; ready by tier: T0 7, T1 54, T2 68, T3 65, T4 35.
 
-### 33. Duke Devlin: Dark Scorpion Gang
+### 32. Duke Devlin: Dark Scorpion Gang
 
-3 cards (184 in all). Sets, earliest first:
+3 cards (182 in all). Sets, earliest first:
 
 - 2009-03-03 CRMS (TCG): 1
 - 2012-01-20 ORCS (TCG): 1
