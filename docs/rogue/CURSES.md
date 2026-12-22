@@ -101,8 +101,8 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
   - Time Limit is Final Countdown's `win_after_turns 20` on a
     once-per-duel boss Standby trigger.
 - **Withering Soul** sets `starting_lp`.
-- **Thin Ranks** sets `DuelConfig.opening_hand`.
-- **Hand Limiter** sets `DuelConfig.hand_limit`.
+- **Thin Ranks** is `opening_hand(-2)` in its script (amplified −3).
+- **Hand Limiter** is `hand_limit_change(-2)` in its script (amplified −3).
 - **Relic Seal** leaves the sealed sigils out of the player's boosts and sigil
   cards. Upstream orders the relics by an FNV-1a 32 hash of
   `seal:{started_at}:{loop}:{round}:{i}`. Here the hash is

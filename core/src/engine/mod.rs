@@ -61,6 +61,7 @@ mod counters;
 mod returns;
 mod restrict;
 mod sigils;
+mod sigil_start;
 mod sigil_uses;
 
 #[derive(Debug, Clone)]
@@ -267,6 +268,9 @@ pub struct Duel {
     /// A sigil's filter is being read for "every Type and Attribute": the
     /// Types are the monster's without it.
     reading_types: std::cell::Cell<bool>,
+    /// A filter is read as if no monster was Summoned this turn
+    /// (`can_attack_when_summoned`).
+    summon_turn_unseen: std::cell::Cell<bool>,
     /// The cards a sigil's cost would take, while it is asked whether it
     /// could still do what it must: no zone has them.
     paying_with: std::cell::RefCell<Vec<CardRef>>,
@@ -539,6 +543,7 @@ impl Duel {
             effect_link: None,
             asking_for: std::cell::Cell::new(None),
             reading_types: std::cell::Cell::new(false),
+            summon_turn_unseen: std::cell::Cell::new(false),
             paying_with: std::cell::RefCell::new(Vec::new()),
             last_turn: None,
             name_locks: Vec::new(),
@@ -594,7 +599,7 @@ impl Duel {
         }
         let mut ev = vec![Event::DuelStart { first_player: duel.cfg.first_player }];
         for p in [duel.cfg.first_player, opponent(duel.cfg.first_player)] {
-            for _ in 0..OPENING_HAND {
+            for _ in 0..duel.opening_hand(p) {
                 duel.draw(p, &mut ev);
             }
         }

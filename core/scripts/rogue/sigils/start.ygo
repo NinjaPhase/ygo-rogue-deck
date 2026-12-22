@@ -1,0 +1,108 @@
+// Sigils that bring a card in as the Duel starts: added to the hand or placed from the Deck in the first Standby Phase that has one.
+
+sigil metal_coating {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Metalmorph\" in your Deck: Add it to your hand. (This applies to all Metal Coating sigils.)";
+        condition: [ during(($user | $opp).standby_phase), count(name == metalmorph & addable, $user.deck) > 0 ];
+        limit: once_per_duel_by_name;
+        resolve: [ add_to_hand(random(name == metalmorph & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil gadget_stronghold {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Stronghold the Moving Fortress\" in your Deck: Add it to your hand. (This applies to all Gadget Stronghold sigils.)";
+        condition: [ during(($user | $opp).standby_phase), count(name == stronghold_the_moving_fortress & addable, $user.deck) > 0 ];
+        limit: once_per_duel_by_name;
+        resolve: [ add_to_hand(random(name == stronghold_the_moving_fortress & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil armory_aid {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have an Equip Spell in your Deck: Add 1 of them to your hand at random.";
+        condition: [ during(($user | $opp).standby_phase), count(spell & equip_card & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(spell & equip_card & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil harpies_call {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Harpie Lady\" in your Deck: Add up to 3 of them to your hand at random.";
+        condition: [ during(($user | $opp).standby_phase), count(name == harpie_lady & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(name == harpie_lady & addable, 3, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil terraforming {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have a Field Spell in your Deck: Add 1 of them to your hand at random.";
+        condition: [ during(($user | $opp).standby_phase), count(field & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(field & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil toon_premiere {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Toon World\" in your Deck: Place it face-up in your Spell & Trap Zone.";
+        condition: [ during(($user | $opp).standby_phase), free_spell_trap_zones($user) > 0, count(name == toon_world, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ place_face_up(random(name == toon_world, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil final_hour {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Final Countdown\" in your Deck: Add it to your hand.";
+        condition: [ during(($user | $opp).standby_phase), count(name == final_countdown & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(name == final_countdown & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil level_one {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have a Level 1–4 \"LV\" monster in your Deck: Add 1 of them to your hand at random.";
+        condition: [ during(($user | $opp).standby_phase), count(monster & archetype("LV") & level <= 4 & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(monster & archetype("LV") & level <= 4 & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil level_up {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Level Up!\" in your Deck: Add it to your hand. (This applies to all LEVEL UP sigils.)";
+        condition: [ during(($user | $opp).standby_phase), count(name == level_up & addable, $user.deck) > 0 ];
+        limit: once_per_duel_by_name;
+        resolve: [ add_to_hand(random(name == level_up & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil union_hangar {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have a Union monster in your Deck: Add 1 of them to your hand at random.";
+        condition: [ during(($user | $opp).standby_phase), count(monster & union & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(monster & union & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil ten_thousand_hands {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have a Ritual Monster or Ritual Spell in your Deck: Add 1 of them to your hand at random.";
+        condition: [ during(($user | $opp).standby_phase), count(ritual & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(ritual & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil parasite_infestation {
+    effect {
+        label: "At the start of each Duel, shuffle 1 \"Parasite Paracide\" from outside the Duel into your opponent's Deck face-up.";
+        condition: [ when(duel_start()) ];
+        resolve: [ shuffle_in_from_outside(parasite_paracide, $opp) ];
+    }
+}

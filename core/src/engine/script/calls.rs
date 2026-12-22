@@ -315,6 +315,13 @@ impl Duel {
             card_test::ITS_CARD_IS_FACE_UP => self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::CONTROL_FACE_UP).is_some() && !self.needs_face_up_card(env.me, id)),
             card_test::GIFT_UNUSED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.used_turn.contains(&(GIFT, self.turn))),
             card_test::COUNTER_TRAP => data.is_some_and(|c| c.kind == CardKind::Trap && c.subtypes.contains(&Subtype::Counter)),
+            card_test::ADDABLE => {
+                data.is_some_and(|c| !c.is_token() && !c.is_extra_deck()) && matches!(r.loc, Location::Deck | Location::Grave | Location::Banished) && !(r.loc == Location::Deck && self.only_draws(r.player))
+            }
+            card_test::CHOSEN_CARD => {
+                let chosen = env.this.and_then(|t| self.sigil_choice(t)).and_then(|c| c.parse::<CardId>().ok());
+                chosen.is_some_and(|c| self.card_at(r).is_some_and(|id| self.name_key(id) == self.name_key(c)))
+            }
             card_test::NEGATABLE => !self.unnegatable_at(r),
             card_test::FUSION_SUMMONED => self.fusion_summoned(r),
             _ => false,
@@ -403,6 +410,7 @@ impl Duel {
             }
             "declared_second" => Value::Int(env.this.and_then(|t| self.kept_declaration(t, true)).map_or(-1, i32::from)),
             "standby_phases" => Value::Int(this.map(|f| f.own_standbys).or(left.map(|l| l.standbys)).unwrap_or(0) as i32),
+            "first_standby_phase" => Value::Int((self.phase == Phase::Standby && self.turn_player == env.me && self.lasting.sigils.standbys[env.me] == 1) as i32),
             "doubled" => {
                 let times = as_int(st.stack.pop()).clamp(0, 24);
                 let n = as_int(st.stack.pop());
@@ -618,6 +626,24 @@ impl Duel {
                 let onto = as_cards(st.stack.pop());
                 if let Some(&of) = of.first() {
                     self.copy_monster(&onto, of, name == "copy_monster_this_turn");
+                }
+            }
+            "give_up_normal_draw" => self.normal_draw_given_up = Some(turn),
+            "shuffle_in_from_outside" => {
+                let ps = as_players(st.stack.pop());
+                let card = as_int(st.stack.pop()) as CardId;
+                for p in ps {
+                    self.shuffle_in_from_outside(card, p, me, ev);
+                }
+            }
+            "add_guardian_and_its_card" => {
+                for p in as_players(st.stack.pop()) {
+                    self.add_guardian_and_its_card(p, ev);
+                }
+            }
+            "activate_field_spell" => {
+                if let Some(&r) = as_cards(st.stack.pop()).first() {
+                    self.activate_field_spell(me, r, ev);
                 }
             }
             "use_gift" => {

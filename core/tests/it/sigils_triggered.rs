@@ -712,30 +712,57 @@ fn no_card_protects_from_a_sigils_target() {
     assert!(in_grave(&d, 1, CURSE_OF_DRAGON));
 }
 
-/// Every scripted sigil and curse at once, on both sides.
-#[test]
-fn the_ai_plays_duels_with_every_scripted_sigil() {
-    let (data, db) = (rogue_data(), db());
-    let mut ids: Vec<String> = data.sigils.iter().map(|s| s.id.clone()).chain(data.curses.iter().map(|c| c.id.clone())).filter(|i| db.sigil_scripted(i)).collect();
-    // They turn or kill everything too soon to see the others.
-    ids.retain(|i| !["miller", "sands_of_time", "hot_deck"].contains(&i.as_str()));
-    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+/// A Duel between AIs that both have the sigils `ids`, until turn `last`.
+fn ai_duel(ids: &[&str], seed: u64, last: u32) {
     let deck: Vec<CardId> = [CELTIC, AXE_RAIDER, BABY_DRAGON, DARKFIRE_SOLDIER, REX, GREAT_WHITE, SANGAN, SKULL_SERVANT, FIREGRASS, ALPHA, DARK_HOLE, POT_OF_GREED, MST, HINOTAMA, DIAN_KETO, PREMATURE_BURIAL, PENGUIN_SOLDIER, LIBRARY, FISSURE, BETA].repeat(2);
     let rules = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/ai/2004.json");
-    for seed in 0..4 {
-        let mut agents = [RuleAgent::load(rules).unwrap(), RuleAgent::load(rules).unwrap()];
-        let cfg = DuelConfig { seed, sigils: [sigil_cards(&ids), sigil_cards(&ids)], ..Default::default() };
-        let (mut d, _) = Duel::new(db.clone(), [deck.clone(), deck.clone()], cfg).unwrap();
-        let mut n = 0;
-        while d.result.is_none() && d.turn < 12 {
-            let p = d.prompt().player;
-            let legal = d.legal_actions();
-            let a = agents[p].choose(&d, &legal);
-            d.apply(a).unwrap();
-            n += 1;
-            assert!(n < 6000, "it goes on forever: turn {}, {:?}", d.turn, d.prompt());
-        }
+    let mut agents = [RuleAgent::load(rules).unwrap(), RuleAgent::load(rules).unwrap()];
+    let cfg = DuelConfig { seed, sigils: [sigil_cards(ids), sigil_cards(ids)], ..Default::default() };
+    let (mut d, _) = Duel::new(db(), [deck.clone(), deck], cfg).unwrap();
+    let mut n = 0;
+    while d.result.is_none() && d.turn < last {
+        let p = d.prompt().player;
+        let legal = d.legal_actions();
+        let a = agents[p].choose(&d, &legal);
+        d.apply(a).unwrap();
+        n += 1;
+        assert!(n < 6000, "{ids:?}, seed {seed}: it goes on forever: turn {}, {:?}", d.turn, d.prompt());
     }
+}
+
+/// The scripted sigils and curses.
+fn scripted_ids() -> Vec<String> {
+    let (data, db) = (rogue_data(), db());
+    data.sigils.iter().map(|s| s.id.clone()).chain(data.curses.iter().map(|c| c.id.clone())).filter(|i| db.sigil_scripted(i)).collect()
+}
+
+/// Every scripted sigil and curse at once, on both sides: the first turn (a
+/// Duel with them all is over in the next one).
+#[test]
+fn the_ai_plays_a_turn_with_every_scripted_sigil() {
+    let mut ids = scripted_ids();
+    // They turn or kill everything too soon to see the others.
+    ids.retain(|i| !["miller", "sands_of_time", "hot_deck"].contains(&i.as_str()));
+    ai_duel(&ids.iter().map(String::as_str).collect::<Vec<_>>(), 0, 2);
+}
+
+/// Each scripted sigil and curse in Duels of 11 turns: 12 or so on both
+/// sides, those far apart in the data, in 4 threads.
+#[test]
+fn the_ai_plays_duels_with_groups_of_sigils() {
+    let ids = scripted_ids();
+    let groups = ids.len().div_ceil(12);
+    std::thread::scope(|s| {
+        for t in 0..4 {
+            let ids = &ids;
+            s.spawn(move || {
+                for g in (t..groups).step_by(4) {
+                    let group: Vec<&str> = ids.iter().skip(g).step_by(groups).map(String::as_str).collect();
+                    ai_duel(&group, g as u64, 12);
+                }
+            });
+        }
+    });
 }
 
 /// Each condition in YGOSCRIPT.md's table for sigils compiles.

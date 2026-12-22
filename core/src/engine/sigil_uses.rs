@@ -94,7 +94,7 @@ impl Duel {
     }
 
     /// What the player of the sigil at `at` chose as they gained it.
-    fn sigil_choice(&self, at: CardRef) -> Option<String> {
+    pub(super) fn sigil_choice(&self, at: CardRef) -> Option<String> {
         let n = self.card_at(at)?.checked_sub(super::SIGIL_ID_BASE)? as usize;
         self.cfg.sigils.iter().flatten().nth(n)?.choice.clone()
     }

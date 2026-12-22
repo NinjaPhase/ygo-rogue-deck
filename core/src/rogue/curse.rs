@@ -29,17 +29,11 @@ const RARE_WEIGHT: f64 = 0.5;
 /// Withering Soul: LP lost per copy, and the least it leaves.
 pub const DRAIN_LP: i32 = 1000;
 pub const DRAIN_FLOOR: i32 = 2000;
-/// Thin Ranks: opening hand cards lost per copy.
-pub const SHORT_HANDED: usize = 2;
-/// Hand Limiter: hand size limit lost per copy.
-pub const HAND_LIMITER: usize = 2;
 /// Junk: cards shuffled into the Deck per copy.
 pub const JUNK_CARDS: usize = 5;
 /// The same, amplified (Challenge level 2 on; upstream's `scale = 2`).
 pub const DRAIN_LP_AMPLIFIED: i32 = 2000;
 pub const DRAIN_FLOOR_AMPLIFIED: i32 = 1000;
-pub const SHORT_HANDED_AMPLIFIED: usize = 3;
-pub const HAND_LIMITER_AMPLIFIED: usize = 3;
 pub const JUNK_CARDS_AMPLIFIED: usize = 10;
 
 /// Whose side a curse's card effects and stat changes are on.
@@ -107,13 +101,20 @@ impl CurseDef {
             || self.def != 0
             || !self.effects.is_empty()
             || !self.start.is_empty()
+            || self.changes_hand()
             || self.amplified.as_ref().is_some_and(|a| a.atk.is_some_and(|n| n != 0) || a.def.is_some_and(|n| n != 0))
     }
 
     /// Whether its amplified version does something else in a Duel, so
     /// needs a script of its own.
     pub fn amplified_duel_half(&self) -> bool {
-        self.amplified.as_ref().is_some_and(|a| a.atk.is_some() || a.def.is_some() || a.effects.is_some() || a.start.is_some())
+        self.amplified.as_ref().is_some_and(|a| a.atk.is_some() || a.def.is_some() || a.effects.is_some() || a.start.is_some()) || self.changes_hand()
+    }
+
+    /// Thin Ranks, Hand Limiter: the opening hand or the hand size limit,
+    /// which only their scripts say.
+    fn changes_hand(&self) -> bool {
+        matches!(self.id.as_str(), "short_handed" | "hand_limiter")
     }
 
     /// Whether what it does in a Duel is all there: nothing, or scripted

@@ -634,6 +634,9 @@ pub enum Continuous {
     /// `archetype_everywhere(...)` (the numbers: `op::everywhere`).
     /// `main_only`: not in the Extra Deck or banished.
     Everywhere { whose: Controller, kind: i32, what: i32, main_only: bool },
+    /// What a sigil or curse changes for its player: the opening hand, the
+    /// hand size limit, the normal draw (`kind`: `op::players_rule`).
+    PlayersRule { kind: i32, n: i32 },
     /// `set_spells_first()` (Anti-Spell Fragrance).
     SpellsSetFirst,
 }

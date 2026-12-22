@@ -588,10 +588,10 @@ impl Duel {
                     self.dora_summoned(&[(r, card)], kind, ev);
                     self.summon_done(vec![(r, card)], kind)
                 }
-                // Its source is the card's GY, for what it looks at there.
+                Todo::CardActivation(c) => self.activate_placed(c, ev),
                 Todo::NormalDraw { player } => {
                     if self.normal_draw_given_up != Some(self.turn) {
-                        self.draw(player, ev);
+                        self.normal_draw(player, ev);
                     }
                 }
                 Todo::Unchained(p) => {

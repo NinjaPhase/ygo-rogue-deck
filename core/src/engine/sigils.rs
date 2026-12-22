@@ -51,6 +51,8 @@ pub(super) struct SigilState {
     /// What each sigil had its player declare as the Duel started
     /// (`declared()`, `declared_second()`), kept for the whole Duel.
     declared: Vec<(crate::pile::Uid, [Option<u16>; 2])>,
+    /// How many Standby Phases each player has had this Duel.
+    pub(super) standbys: [u32; 2],
 }
 
 impl Duel {
@@ -355,6 +357,13 @@ impl Duel {
             return false;
         }
         let Some(eff) = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned() else { return false };
+        // The normal draw is replaced once: a sigil's effect and a card's
+        // (Destiny Draw, Freed the Matchless General) don't both do it.
+        if c.trigger == Trigger::NormalDraw
+            && (self.is_sigil(c.source) && self.normal_draw_given_up == Some(self.turn) || self.chain.iter().any(|l| l.trigger == Trigger::NormalDraw && self.is_sigil(l.source)))
+        {
+            return false;
+        }
         // Its targets may ask about the event (`news_of`).
         let was = self.choosing.replace(c);
         let usable = !self.use_locked(c.player, c.source, c.card, &eff) && !self.target_options(&eff, c.player, c.source, c.trigger_card).is_empty();

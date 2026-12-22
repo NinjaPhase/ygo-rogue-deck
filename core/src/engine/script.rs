@@ -382,11 +382,11 @@ impl Duel {
             card_test::FLIP => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Flip)),
             card_test::OWNED => data.is_some() && self.owner_of(r) == env.me,
             // Normal or Flip Summoned this turn (Infinite Dismissal).
-            card_test::SUMMONED_THIS_TURN => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.summoned_normally == Some(self.turn)),
+            card_test::SUMMONED_THIS_TURN => !self.summon_turn_unseen.get() && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.summoned_normally == Some(self.turn)),
             card_test::CONTINUOUS => data.is_some_and(|c| !c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Continuous)),
             card_test::ATTACKED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.attacked_this_turn),
             card_test::OTHER => env.this != Some(r),
-            card_test::SPECIAL_SUMMONED_THIS_TURN => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special && f.summoned_turn == Some(self.turn)),
+            card_test::SPECIAL_SUMMONED_THIS_TURN => !self.summon_turn_unseen.get() && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special && f.summoned_turn == Some(self.turn)),
             card_test::CAN_MOVE_EQUIP => !self.equip_targets(r).is_empty(),
             card_test::FUSION => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Fusion)),
             card_test::ON_FIELD => self.field_card(r).is_some(),
@@ -1620,6 +1620,10 @@ impl Duel {
                 // Spiritualism's can't be negated.
                 if matches!(i.op, Op::NegateEffect | Op::NegateActivation) {
                     acted.retain(|&r| !self.unnegatable_at(r));
+                }
+                // Mulligan's Offer: nothing from the Deck.
+                if i.op == Op::AddToHand {
+                    acted.retain(|r| r.loc != Location::Deck || !self.only_draws(r.player));
                 }
                 // Kycoo the Ghost Destroyer: nothing from a GY.
                 if i.op == Op::Banish && self.grave_banish_banned(env.me) {
@@ -4208,7 +4212,10 @@ impl Duel {
             // From a GY or the Deck to the owner's hand.
             Op::AddToHand => {
                 let mut done = Vec::new();
-                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Grave | Location::Deck | Location::Banished)).collect();
+                let from: Vec<CardRef> = cards(pop())
+                    .into_iter()
+                    .filter(|r| matches!(r.loc, Location::Grave | Location::Deck | Location::Banished) && !(r.loc == Location::Deck && self.only_draws(r.player)))
+                    .collect();
                 for (r, moved, _, _) in self.take_all(&from, ev) {
                     let card = moved.id;
                     let before = self.players[r.player].hand.len();
@@ -4607,13 +4614,19 @@ impl Duel {
                 }
             }
             // Face-up in the user's Spell & Trap Zones, not activated
-            // (Destiny Board's "Spirit Message" cards).
+            // (Destiny Board's "Spirit Message" cards); a Field Spell in
+            // their Field Zone, the one there going to the GY (Ocean
+            // Dominion).
             Op::PlaceFaceUp => {
                 let mut done = Vec::new();
                 let what: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Hand | Location::Deck)).collect();
                 for r in what {
+                    if self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Field)) {
+                        done.extend(self.place_field_spell(me, r, ev));
+                        continue;
+                    }
                     if self.players[me].free_spell_trap_zone().is_none() {
-                        break;
+                        continue;
                     }
                     let Some(r) = self.tracked(r).and_then(|t| self.find(t)) else { continue };
                     let Some((moved, _)) = self.take(r, ev) else { continue };

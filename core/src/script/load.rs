@@ -623,6 +623,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::NO_TRIBUTE_ALONE => Continuous::NoTributeAlone,
                 continuous::NO_GRAVE_BANISH => Continuous::NoGraveBanish { who: controller(w) },
                 continuous::NO_HAND_LIMIT => Continuous::NoHandLimit,
+                continuous::PLAYERS_RULE => Continuous::PlayersRule { kind: r, n: x },
                 continuous::GAIN_DAMAGE => Continuous::GainDamage { n: x },
                 continuous::ATTRIBUTE_DECLARED => Continuous::AttributeDeclared,
                 continuous::SUMMONS_ONLY => Continuous::SummonsOnly { card: x as u32 },

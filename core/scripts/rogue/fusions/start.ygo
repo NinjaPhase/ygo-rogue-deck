@@ -1,0 +1,232 @@
+// Fusion sigils that bring a card in as the Duel starts, or act in the first Standby Phase.
+
+sigil necrovalley_throne {
+    effect {
+        label: "\"Gravekeeper's\" monsters you control gain 800 ATK/DEF.";
+        continuous: [ boost(archetype("Gravekeeper's") & controlled, 800, 800) ];
+    }
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Necrovalley\" in your Deck: Add it to your hand. (This applies to all Necrovalley Throne sigils.)";
+        condition: [ during(($user | $opp).standby_phase), count(name == necrovalley & addable, $user.deck) > 0 ];
+        limit: once_per_duel_by_name;
+        resolve: [ add_to_hand(random(name == necrovalley & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Your Field Spell cannot be destroyed.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & field & controlled) ];
+    }
+}
+
+sigil toon_kingdom {
+    effect {
+        label: "Toon monsters you control gain 500 ATK.";
+        continuous: [ boost(toon & controlled, 500, 0) ];
+    }
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Toon World\" in your Deck: Place it face-up in your Spell & Trap Zone.";
+        condition: [ during(($user | $opp).standby_phase), free_spell_trap_zones($user) > 0, count(name == toon_world, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ place_face_up(random(name == toon_world, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "\"Toon World\" you control cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & name == toon_world & controlled) ];
+    }
+    effect {
+        label: "Toon monsters you control can attack the turn they are Summoned.";
+        continuous: [ can_attack_when_summoned(face_up & toon & controlled) ];
+    }
+}
+
+sigil final_message {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Destiny Board\" in your Deck: Add it to your hand.";
+        condition: [ during(($user | $opp).standby_phase), count(name == destiny_board & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(name == destiny_board & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "\"Destiny Board\" and \"Spirit Message\" cards you control cannot be targeted by card effects.";
+        continuous: [ cannot_be_targeted(face_up & (name == destiny_board | archetype("Spirit Message")) & controlled) ];
+    }
+}
+
+sigil ocean_dominion {
+    effect {
+        label: "Aqua, Fish and Sea Serpent monsters you control gain 600 ATK.";
+        continuous: [ boost((race == AQUA | race == FISH | race == SEA_SERPENT) & controlled, 600, 0) ];
+    }
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Umi\" or \"A Legendary Ocean\" in your Deck: Place 1 of them face-up in your Field Zone.";
+        condition: [ during(($user | $opp).standby_phase), count(card, $user.field_zone) == 0, count(field & name == umi, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ place_face_up(random(field & name == umi, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Field Spells you control cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & field & controlled) ];
+    }
+}
+
+sigil heavenly_court {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"The Sanctuary in the Sky\" in your Deck: Activate it from your Deck.";
+        condition: [ during(($user | $opp).standby_phase), count(card, $user.field_zone) == 0, count(name == the_sanctuary_in_the_sky, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ activate_field_spell(random(name == the_sanctuary_in_the_sky, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Each time you gain LP: Inflict damage to your opponent equal to the LP you gained, and Fairy monsters you control gain ATK equal to the LP you gained until the end of this turn.";
+        condition: [ when(lp_gained($user)) ];
+        resolve: [ damage($opp, $event.amount), boost(all(face_up & race == FAIRY, $user.monster_zone), $event.amount, 0, until = end_of_turn) ];
+    }
+    effect {
+        label: "Once per turn, while \"The Sanctuary in the Sky\" is face-up on the field: You can Tribute 1 Fairy monster; Special Summon 1 Level 7 or higher Fairy monster from your hand or Deck, ignoring its Summoning conditions.";
+        condition: [ on_field(name == the_sanctuary_in_the_sky) ];
+        limit: once_per_turn;
+        cost: [ tribute(select(monster & race == FAIRY, 1, $user.monster_zone)) ];
+        resolve: [ select(monster & race == FAIRY & level >= 7 & free_summonable, 1, $user.hand | $user.deck, 1), special_summon($out.1, ignore_conditions = true) ];
+    }
+}
+
+sigil my_pride_and_soul {
+    effect {
+        label: "Dragon monsters you control gain 800 ATK/DEF.";
+        continuous: [ boost(race == DRAGON & controlled, 800, 800) ];
+    }
+    effect {
+        label: "Your opponent cannot activate Trap Cards during your Battle Phase.";
+        continuous: [ opponent_cannot_activate(trap & battle_phase($user)) ];
+    }
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have a \"Blue-Eyes\" monster in your Deck: Special Summon 1 in Attack Position, then add 1 card that mentions \"Blue-Eyes White Dragon\" from your Deck to your hand.";
+        condition: [ during(($user | $opp).standby_phase), free_zones($user) > 0, count(monster & archetype("Blue-Eyes") & summonable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [
+            special_summon(select(monster & archetype("Blue-Eyes") & summonable, 1, $user.deck, select = true), position = attack),
+            add_to_hand(select((name == blue_eyes_ultimate_dragon | name == burst_stream_of_destruction | name == kaibaman | name == paladin_of_white_dragon) & addable, 1, $user.deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+    effect {
+        label: "Once per turn, when a \"Blue-Eyes\" monster you control is destroyed: You can Special Summon 1 LIGHT Dragon monster from your hand, Deck or Extra Deck, ignoring its Summoning conditions.";
+        optional: true;
+        prompt: "Special Summon 1 LIGHT Dragon monster?";
+        condition: [
+            when(monster_destroyed($user)),
+            count(archetype("Blue-Eyes"), $event.card) > 0,
+            free_zones($user) > 0,
+            count(monster & attribute == LIGHT & race == DRAGON & free_summonable, $user.hand | $user.deck | $user.extra_deck) > 0
+        ];
+        limit: once_per_turn;
+        resolve: [
+            special_summon(select(monster & attribute == LIGHT & race == DRAGON & free_summonable, 1, $user.hand | $user.deck | $user.extra_deck, select = true), ignore_conditions = true),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+sigil overwhelming_power {
+    effect {
+        label: "Once per Duel, during your first Standby Phase: Special Summon 1 Level 7 or higher monster from your Deck.";
+        condition: [ during($user.standby_phase), first_standby_phase(), free_zones($user) > 0, count(monster & level >= 7 & summonable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ special_summon(select(monster & level >= 7 & summonable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Once per turn, when your opponent activates a card or effect that targets 1 or more Level 7 or higher monsters you control: Negate that effect, and if you do, destroy that card, then the targeted monster(s) gain 500 ATK.";
+        condition: [ when(activated($opp)), count(monster & level >= 7, targets_of($event.card, $user.monster_zone)) > 0 ];
+        limit: once_per_turn;
+        resolve: [
+            keep(all(monster & level >= 7, targets_of($event.card, $user.monster_zone)), 2),
+            negate_effect($event.card, 1),
+            count($out.1) > 0,
+            destroy($out.1),
+            boost(all(face_up, $out.2), 500, 0, until = face_up)
+        ];
+    }
+    effect {
+        label: "Each time a Level 7 or higher monster you control destroys an opponent's monster by battle: Inflict damage to your opponent equal to the destroyed monster's original ATK, then Level 7 or higher monsters you control gain 500 ATK.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(level >= 7, $event.by) > 0 ];
+        resolve: [ damage($opp, $event.amount), boost(all(face_up & level >= 7, $user.monster_zone), 500, 0, until = face_up) ];
+    }
+}
+
+sigil gadget_gadget {
+    effect {
+        label: "\"Gadget\" monsters you control gain 500 ATK.";
+        continuous: [ boost(archetype("Gadget") & controlled, 500, 0) ];
+    }
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Stronghold the Moving Fortress\" in your Deck: Add it to your hand. (This applies to all Gadget Gadget sigils.)";
+        condition: [ during(($user | $opp).standby_phase), count(name == stronghold_the_moving_fortress & addable, $user.deck) > 0 ];
+        limit: once_per_duel_by_name;
+        resolve: [ add_to_hand(random(name == stronghold_the_moving_fortress & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Each time you Normal Summon a \"Gadget\" monster, Special Summon 2 \"Gadget\" monsters with different names from your Deck, then add 1 \"Stronghold the Moving Fortress\" from your Deck to your hand.";
+        condition: [ when(summoned($user, NORMAL)), count(face_up & archetype("Gadget"), $event.card) > 0 ];
+        resolve: [
+            if(free_zones($user) >= 2, [ special_summon(select(monster & archetype("Gadget") & summonable, 2, $user.deck, select = true, different_names = true)) ], [ special_summon(select(monster & archetype("Gadget") & summonable, free_zones($user), $user.deck, select = true)) ]),
+            add_to_hand(random(name == stronghold_the_moving_fortress & addable, 1, $user.deck)),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+sigil guardians_armory {
+    effect {
+        label: "Equipped monsters you control gain 500 ATK.";
+        continuous: [ boost(equips > 0 & controlled, 500, 0) ];
+    }
+    effect {
+        label: "Once per Duel, during either player's Standby Phase: Add 1 random \"Guardian\" monster and its corresponding Equip Spell to your hand.";
+        condition: [ during(($user | $opp).standby_phase) ];
+        limit: once_per_duel;
+        resolve: [ add_guardian_and_its_card($user) ];
+    }
+    effect {
+        label: "A \"Guardian\" monster you control cannot be targeted or destroyed by your opponent's card effects while its corresponding Equip Spell is face-up on the field.";
+        continuous: [
+            opponent_cannot_target(face_up & controlled & ((name == guardian_baou & count(face_up & spell & name == wicked_breaking_flamberge_baou, ($user | $opp).field) > 0) | (name == guardian_ceal & count(face_up & spell & name == shooting_star_bow_ceal, ($user | $opp).field) > 0) | (name == guardian_elma & count(face_up & spell & name == butterfly_dagger_elma, ($user | $opp).field) > 0) | (name == guardian_grarl & count(face_up & spell & name == gravity_axe_grarl, ($user | $opp).field) > 0) | (name == guardian_kayest & count(face_up & spell & name == rod_of_silence_kayest, ($user | $opp).field) > 0) | (name == guardian_tryce & count(face_up & spell & name == twin_swords_of_flashing_light_tryce, ($user | $opp).field) > 0))),
+            cannot_be_destroyed_by_opponents_effects(face_up & controlled & ((name == guardian_baou & count(face_up & spell & name == wicked_breaking_flamberge_baou, ($user | $opp).field) > 0) | (name == guardian_ceal & count(face_up & spell & name == shooting_star_bow_ceal, ($user | $opp).field) > 0) | (name == guardian_elma & count(face_up & spell & name == butterfly_dagger_elma, ($user | $opp).field) > 0) | (name == guardian_grarl & count(face_up & spell & name == gravity_axe_grarl, ($user | $opp).field) > 0) | (name == guardian_kayest & count(face_up & spell & name == rod_of_silence_kayest, ($user | $opp).field) > 0) | (name == guardian_tryce & count(face_up & spell & name == twin_swords_of_flashing_light_tryce, ($user | $opp).field) > 0)))
+        ];
+    }
+}
+
+sigil ultimate_gate_combination {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Sanga of the Thunder\", \"Kazejin\" or \"Suijin\" in your Deck: Add 1 of each of them from your Deck to your hand, except any already in your hand.";
+        condition: [
+            during(($user | $opp).standby_phase),
+            count((name == sanga_of_the_thunder & addable & count(name == sanga_of_the_thunder, $user.hand) == 0) | (name == kazejin & addable & count(name == kazejin, $user.hand) == 0) | (name == suijin & addable & count(name == suijin, $user.hand) == 0), $user.deck) > 0
+        ];
+        limit: once_per_duel;
+        resolve: [
+            add_to_hand(random(name == sanga_of_the_thunder & addable & count(name == sanga_of_the_thunder, $user.hand) == 0, 1, $user.deck)),
+            add_to_hand(random(name == kazejin & addable & count(name == kazejin, $user.hand) == 0, 1, $user.deck)),
+            add_to_hand(random(name == suijin & addable & count(name == suijin, $user.hand) == 0, 1, $user.deck)),
+            shuffle_deck($user)
+        ];
+    }
+    effect {
+        label: "● When one of them attacks an opponent's monster, that monster's ATK becomes 0 in the Damage Step, until the End Phase.";
+        continuous: [ attacked_monster_loses_atk(controlled & (name == gate_guardian | name == sanga_of_the_thunder | name == kazejin | name == suijin)) ];
+    }
+    effect {
+        label: "● Once per turn, during your opponent's turn, when your opponent activates a Trap Card or monster effect: You can negate the activation, and if you do, destroy that card.";
+        optional: true;
+        prompt: "Negate that activation and destroy the card?";
+        condition: [ when(activated($opp)), turn_of($opp), count((monster | trap) & !counter_trap, $event.card) > 0 ];
+        cost: [
+            use_gift(select(face_up & gift_unused & (name == gate_guardian | name == sanga_of_the_thunder | name == kazejin | name == suijin), 1, $user.monster_zone))
+        ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+    effect {
+        label: "● Once per turn, you can Special Summon \"Gate Guardian\" from your Deck, ignoring its Summoning conditions.";
+        condition: [ count(face_up & (name == gate_guardian | name == sanga_of_the_thunder | name == kazejin | name == suijin), $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [ select(name == gate_guardian & free_summonable, 1, $user.deck, 1), special_summon($out.1, ignore_conditions = true) ];
+    }
+}

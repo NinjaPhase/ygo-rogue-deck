@@ -152,11 +152,12 @@ impl Duel {
                     if any {
                         self.spawned.push(Todo::NormalDraw { player: tp });
                     } else {
-                        self.draw(tp, ev);
+                        self.normal_draw(tp, ev);
                     }
                 }
             }
             Phase::Standby => {
+                self.lasting.sigils.standbys[tp] += 1;
                 for r in self.field_refs(tp).into_iter().collect::<Vec<_>>() {
                     if let Some(f) = self.field_card_mut(r).filter(|f| f.position.is_face_up()) {
                         f.own_standbys += 1;
@@ -471,7 +472,8 @@ impl Duel {
         }
     }
 
-    /// `player`'s hand size limit.
+    /// `player`'s hand size limit: a card's, or 6, as their sigils and curses
+    /// change it (rule `sigil-hand-size-limit`); none with Infinite Cards.
     pub fn hand_limit_of(&self, player: PlayerId) -> Option<usize> {
         // Infinite Cards: no limit for anyone. Enervating Mist: 5 for its
         // controller's opponent. Both: the last to resolve.
@@ -488,9 +490,9 @@ impl Duel {
             }
         }
         if let Some((_, limit)) = last {
-            return limit;
+            return limit.map(|n| self.sigil_hand_limit(player, Some(n)));
         }
-        Some(self.lasting.hand_limit[player].unwrap_or(HAND_LIMIT))
+        Some(self.sigil_hand_limit(player, self.lasting.hand_limit[player]))
     }
 
     /// The turn is ending: a player over their hand size limit chooses the

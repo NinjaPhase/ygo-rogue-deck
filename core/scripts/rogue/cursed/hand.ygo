@@ -1,0 +1,69 @@
+// Cursed sigils that change the opening hand, the hand size limit or the draws.
+
+sigil starving_library {
+    effect {
+        label: "Draw 1 additional card for your normal draw during your Draw Phase.";
+        continuous: [ extra_normal_draw(1) ];
+    }
+    effect {
+        label: "Your hand size limit is 3.";
+        continuous: [ hand_limit(3) ];
+    }
+}
+
+sigil empty_hand_pact {
+    effect {
+        label: "While your hand is empty, monsters you control gain 1,000 ATK.";
+        continuous: [ boost(controlled, 1000, 0, while = count(card, $user.hand) == 0) ];
+    }
+    effect {
+        label: "Your hand size limit is reduced by 2 (min. 0).";
+        continuous: [ hand_limit_change(-2) ];
+    }
+}
+
+sigil crowded_crypt {
+    effect {
+        label: "Monsters you control gain 75 ATK for each monster in your GY (max. 750).";
+        continuous: [ boost(controlled, 75, 0, per = count(monster, $user.graveyard), max = 750) ];
+    }
+    effect {
+        label: "Your hand size limit is reduced by 4 (min. 0).";
+        continuous: [ hand_limit_change(-4) ];
+    }
+}
+
+sigil premature_triumph {
+    effect {
+        label: "Your opening hand contains 1 fewer card (min. 0).";
+        continuous: [ opening_hand(-1) ];
+    }
+}
+
+sigil mulligans_offer {
+    effect {
+        label: "Once per Duel, at the start of your first Standby Phase: You can return any number of cards from your hand to the Deck, shuffle it, then draw that many cards.";
+        optional: true;
+        prompt: "Return cards from your hand to the Deck, then draw that many?";
+        condition: [ during($user.standby_phase), first_standby_phase(), count(card, $user.hand) > 0 ];
+        limit: once_per_duel;
+        resolve: [ to_deck(select(card, count(card, $user.hand), $user.hand, up_to = true), 1), shuffle_deck($user), draw($user, count($out.1)) ];
+    }
+    effect {
+        label: "You cannot add cards from your Deck to your hand except by drawing them.";
+        continuous: [ only_draws_from_deck() ];
+    }
+}
+
+sigil set_it_up {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have that card in your Deck: Add it to your hand. (This applies to all Set It Up sigils.)";
+        condition: [ during(($user | $opp).standby_phase), count(chosen_card & addable, $user.deck) > 0 ];
+        limit: once_per_duel_by_name;
+        resolve: [ add_to_hand(random(chosen_card & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Your starting hand is 3 cards smaller.";
+        continuous: [ opening_hand(-3) ];
+    }
+}

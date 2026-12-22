@@ -66,10 +66,10 @@ Opponent decks this opens: 14; ready by tier: T0 7, T1 33, T2 30, T3 24, T4 16.
 
 Loadouts ready (cards):
 
-- **Maximillion Pegasus: Restricting Eye**, relic Ten-thousand Hands (duel: port to YGOScript)
+- **Maximillion Pegasus: Restricting Eye**, relic Ten-thousand Hands (duel: scripted)
   - Sigils for this run: Toon World (run: works), Ritual Dagger (run: works), Ritual Vestment (duel: scripted), Magician Staff (duel: scripted), Dark Orb (duel: scripted), Silent Rite (duel: scripted), Ritual Archive (duel: port to YGOScript)
 - **Maximillion Pegasus: Toon Creator**, relic Toon World (run: works)
-  - Sigils for this run: Arcane Resonance (duel: scripted), Magician Staff (duel: scripted), Dark Orb (duel: scripted), Ten-thousand Hands (duel: port to YGOScript), Ritual Dagger (run: works)
+  - Sigils for this run: Arcane Resonance (duel: scripted), Magician Staff (duel: scripted), Dark Orb (duel: scripted), Ten-thousand Hands (duel: scripted), Ritual Dagger (run: works)
 
 Opponent decks this opens: 0; ready by tier: T0 7, T1 33, T2 30, T3 24, T4 16.
 
@@ -83,7 +83,7 @@ Opponent decks this opens: 0; ready by tier: T0 7, T1 33, T2 30, T3 24, T4 16.
 Loadouts ready (cards):
 
 - **PaniK: Dark Illusions**, relic Field Amplifier (duel: port to YGOScript)
-  - Sigils for this run: Fiend Horn (duel: scripted), Dark Orb (duel: scripted), Terraforming (duel: port to YGOScript), Dark Transplant (duel: scripted), Tribute Power (duel: scripted), Infernal Tithe (duel: scripted), Infernal Recruiter (duel: scripted), Archfiend Contract (run: works)
+  - Sigils for this run: Fiend Horn (duel: scripted), Dark Orb (duel: scripted), Terraforming (duel: scripted), Dark Transplant (duel: scripted), Tribute Power (duel: scripted), Infernal Tithe (duel: scripted), Infernal Recruiter (duel: scripted), Archfiend Contract (run: works)
 - **PaniK: Archfiend Dominion**, relic Archfiend Contract (run: works)
   - Sigils for this run: Demonic Pact (duel: port to YGOScript), All for One Terrorking (duel: scripted), Fiend Horn (duel: scripted), Dark Orb (duel: scripted), Weighted Dice (duel: port to YGOScript), Infernal Tithe (duel: scripted), Infernal Recruiter (duel: scripted), Ring of Defense (run: works), No Pain No Gain (run: works)
 
@@ -102,8 +102,8 @@ Opponent decks this opens: 3; ready by tier: T0 7, T1 34, T2 31, T3 25, T4 16.
 Loadouts ready (cards):
 
 - **Seto Kaiba: Blue-Eyes Supremacy**, relic Dragon Crest (duel: scripted)
-  - Sigils for this run: Dragon's Claws (duel: scripted), Light Orb (duel: scripted), Tribute Power (duel: scripted), Boss Monster (duel: scripted), Tribute Free (duel: port to YGOScript), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Blue-Eyes Radiance (duel: scripted), Dragon Lord's Decree (duel: scripted), Twin Eyes (duel: port to YGOScript), Dragon Blood Fusion (duel: scripted), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript)
-- **Seto Kaiba: Union Commander**, relic Union Hangar (duel: port to YGOScript)
+  - Sigils for this run: Dragon's Claws (duel: scripted), Light Orb (duel: scripted), Tribute Power (duel: scripted), Boss Monster (duel: scripted), Tribute Free (duel: port to YGOScript), Tribute Dividend (run: works), Dark Lotus (duel: scripted), Blue-Eyes Radiance (duel: scripted), Dragon Lord's Decree (duel: scripted), Twin Eyes (duel: scripted), Dragon Blood Fusion (duel: scripted), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript)
+- **Seto Kaiba: Union Commander**, relic Union Hangar (duel: scripted)
   - Sigils for this run: Union Dock (run: works), Unionize (duel: scripted), Ancient Gear (duel: scripted), Light Orb (duel: scripted), Fusion Chamber (run: works)
 
 Opponent decks this opens: 3; ready by tier: T0 7, T1 34, T2 33, T3 26, T4 16.
@@ -120,7 +120,7 @@ Loadouts ready (cards):
 - **Lumis and Umbra: Masquerade Shadows**, relic Fiend Horn (duel: scripted)
   - Sigils for this run: Ritual Dagger (run: works), Ritual Vestment (duel: scripted), Ritual Incense (duel: scripted), Corpse Ritual (duel: port to YGOScript), Dark Orb (duel: scripted), Infernal Tithe (duel: scripted), Infernal Recruiter (duel: scripted), Silent Rite (duel: scripted), Ritual Archive (duel: port to YGOScript), Twin Banner (duel: scripted)
 - **Lumis and Umbra: Masked Ritual**, relic Ritual Vestment (duel: scripted)
-  - Sigils for this run: Ritual Dagger (run: works), Ritual Incense (duel: scripted), Corpse Ritual (duel: port to YGOScript), Ten-thousand Hands (duel: port to YGOScript), Fiend Horn (duel: scripted), Silent Rite (duel: scripted), Ritual Archive (duel: port to YGOScript)
+  - Sigils for this run: Ritual Dagger (run: works), Ritual Incense (duel: scripted), Corpse Ritual (duel: port to YGOScript), Ten-thousand Hands (duel: scripted), Fiend Horn (duel: scripted), Silent Rite (duel: scripted), Ritual Archive (duel: port to YGOScript)
 
 Opponent decks this opens: 25; ready by tier: T0 7, T1 36, T2 45, T3 33, T4 20.
 
@@ -167,7 +167,7 @@ Loadouts ready (cards):
 - **Marik Ishtar: Divine Phoenix**, relic Burn Proficiency (duel: port to YGOScript)
   - Sigils for this run: Fiend Horn (duel: scripted), Dark Orb (duel: scripted), Damage Echo (duel: port to YGOScript), This Life Is Mine (duel: port to YGOScript), Divine Might (duel: scripted), Infernal Tithe (duel: scripted), Infernal Recruiter (duel: scripted), Ring of Defense (run: works), No Pain No Gain (run: works), Desert Sunlight (duel: scripted), Seal of the Sun (duel: port to YGOScript)
 - **Marik Ishtar: Egyptian Gods**, relic Divine Might (duel: scripted)
-  - Sigils for this run: Tribute Power (duel: scripted), Tribute Free (duel: port to YGOScript), Token Resonance (duel: port to YGOScript), Boss Monster (duel: scripted), Illusionary Tribute (duel: port to YGOScript), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript), Token Regiment (duel: scripted), Token Martyrs (duel: scripted), Desert Sunlight (duel: scripted), Seal of the Sun (duel: port to YGOScript)
+  - Sigils for this run: Tribute Power (duel: scripted), Tribute Free (duel: port to YGOScript), Token Resonance (duel: port to YGOScript), Boss Monster (duel: scripted), Illusionary Tribute (duel: port to YGOScript), Tribute Dividend (run: works), Dark Lotus (duel: scripted), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript), Token Regiment (duel: scripted), Token Martyrs (duel: scripted), Desert Sunlight (duel: scripted), Seal of the Sun (duel: port to YGOScript)
 
 Opponent decks this opens: 30; ready by tier: T0 7, T1 43, T2 52, T3 45, T4 31.
 
@@ -181,9 +181,9 @@ Opponent decks this opens: 30; ready by tier: T0 7, T1 43, T2 52, T3 45, T4 31.
 Loadouts ready (cards):
 
 - **Rafael: Sacred Guardian**, relic Lancer Spear (duel: port to YGOScript)
-  - Sigils for this run: Guardian Arsenal (run: works), Armory Crest (duel: scripted), Armory Aid (duel: port to YGOScript), Warrior Blade (duel: scripted), Earth Orb (duel: scripted), Vanguard Call (duel: scripted), Inherited Blade (duel: port to YGOScript), Guardian's Call (duel: scripted), Ultimate Armory (duel: port to YGOScript)
+  - Sigils for this run: Guardian Arsenal (run: works), Armory Crest (duel: scripted), Armory Aid (duel: scripted), Warrior Blade (duel: scripted), Earth Orb (duel: scripted), Vanguard Call (duel: scripted), Inherited Blade (duel: port to YGOScript), Guardian's Call (duel: scripted), Ultimate Armory (duel: port to YGOScript)
 - **Rafael: Master of Arms**, relic Armory Crest (duel: scripted)
-  - Sigils for this run: Guardian Arsenal (run: works), Armory Aid (duel: port to YGOScript), Warrior Blade (duel: scripted), Earth Orb (duel: scripted), Lancer Spear (duel: port to YGOScript), Vanguard Call (duel: scripted), Inherited Blade (duel: port to YGOScript), Guardian's Call (duel: scripted), Ultimate Armory (duel: port to YGOScript)
+  - Sigils for this run: Guardian Arsenal (run: works), Armory Aid (duel: scripted), Warrior Blade (duel: scripted), Earth Orb (duel: scripted), Lancer Spear (duel: port to YGOScript), Vanguard Call (duel: scripted), Inherited Blade (duel: port to YGOScript), Guardian's Call (duel: scripted), Ultimate Armory (duel: port to YGOScript)
 
 Opponent decks this opens: 3; ready by tier: T0 7, T1 43, T2 54, T3 46, T4 31.
 
@@ -197,9 +197,9 @@ Opponent decks this opens: 3; ready by tier: T0 7, T1 43, T2 54, T3 46, T4 31.
 Loadouts ready (cards):
 
 - **Rebecca Hawkins: Golden Grave**, relic Grave Lantern (duel: scripted)
-  - Sigils for this run: Parting Gift (duel: scripted), Stars Aligned (duel: port to YGOScript), Ghost Destruction (duel: scripted), Hot Deck (duel: scripted), The Creator (duel: scripted), Eclipse Locket (duel: scripted), Commoner's Epitaph (duel: scripted), Soul Fusion (duel: scripted), Crowded Crypt (duel: port to YGOScript), Golden Grave (duel: scripted), Sands of Time (duel: scripted)
+  - Sigils for this run: Parting Gift (duel: scripted), Stars Aligned (duel: port to YGOScript), Ghost Destruction (duel: scripted), Hot Deck (duel: scripted), The Creator (duel: scripted), Eclipse Locket (duel: scripted), Commoner's Epitaph (duel: scripted), Soul Fusion (duel: scripted), Crowded Crypt (duel: scripted), Golden Grave (duel: scripted), Sands of Time (duel: scripted)
 - **Rebecca Hawkins: Dragon Heiress**, relic Dragon's Claws (duel: scripted)
-  - Sigils for this run: Dragon Crest (duel: scripted), Light Orb (duel: scripted), Tribute Power (duel: scripted), Boss Monster (duel: scripted), Magician Staff (duel: scripted), Tribute Dividend (run: works), Dark Lotus (duel: port to YGOScript), Blue-Eyes Radiance (duel: scripted), Dragon Lord's Decree (duel: scripted), Twin Eyes (duel: port to YGOScript), Dragon Blood Fusion (duel: scripted), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript)
+  - Sigils for this run: Dragon Crest (duel: scripted), Light Orb (duel: scripted), Tribute Power (duel: scripted), Boss Monster (duel: scripted), Magician Staff (duel: scripted), Tribute Dividend (run: works), Dark Lotus (duel: scripted), Blue-Eyes Radiance (duel: scripted), Dragon Lord's Decree (duel: scripted), Twin Eyes (duel: scripted), Dragon Blood Fusion (duel: scripted), Titan's Charge (duel: scripted), Waning Star (duel: port to YGOScript)
 
 Opponent decks this opens: 1; ready by tier: T0 7, T1 44, T2 54, T3 46, T4 31.
 
@@ -229,7 +229,7 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 44, T2 54, T3 47, T4 31.
 Loadouts ready (cards):
 
 - **Solomon Muto: The Forbidden One**, relic Merchant Sigil (run: works)
-  - Sigils for this run: Legendary Shackles (run: works), Bottomless Draw (duel: scripted), Deep Pockets (duel: port to YGOScript), Magician Staff (duel: scripted), Dark Orb (duel: scripted)
+  - Sigils for this run: Legendary Shackles (run: works), Bottomless Draw (duel: scripted), Deep Pockets (duel: scripted), Magician Staff (duel: scripted), Dark Orb (duel: scripted)
 - **Solomon Muto: Old-School Army**, relic Veteran's Might (duel: scripted)
   - Sigils for this run: Normal Power (duel: scripted), Commoner's Epitaph (duel: scripted), Tiny Courage (duel: scripted), Normal Barrier (duel: port to YGOScript), Tenacity of the Weak (duel: port to YGOScript)
 
@@ -245,7 +245,7 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 44, T2 54, T3 48, T4 31.
 Loadouts ready (cards):
 
 - **Dartz: Shadow Realm**, relic Eclipse Locket (duel: scripted)
-  - Sigils for this run: Ocean Relic (run: works), Tide Orb (duel: scripted), Field Amplifier (duel: port to YGOScript), Terraforming (duel: port to YGOScript), Dark Orb (duel: scripted), Infernal Tithe (duel: scripted), Infernal Recruiter (duel: scripted), Riptide (duel: scripted), Archfiend Contract (run: works), Water Transplant (duel: scripted)
+  - Sigils for this run: Ocean Relic (run: works), Tide Orb (duel: scripted), Field Amplifier (duel: port to YGOScript), Terraforming (duel: scripted), Dark Orb (duel: scripted), Infernal Tithe (duel: scripted), Infernal Recruiter (duel: scripted), Riptide (duel: scripted), Archfiend Contract (run: works), Water Transplant (duel: scripted)
 - **Dartz: Banished Legion**, relic Exile Standard (duel: scripted)
   - Sigils for this run: Omni Banishment (duel: scripted), Ghost Destruction (duel: scripted), Dimensional Rift (duel: port to YGOScript), Dark Orb (duel: scripted), Light Orb (duel: scripted)
 
@@ -273,7 +273,7 @@ Opponent decks this opens: 4; ready by tier: T0 7, T1 46, T2 56, T3 52, T4 31.
 Loadouts ready (cards):
 
 - **Yugi Muto: Silent Resolve**, relic Evolution Tablet (run: works)
-  - Sigils for this run: LEVEL UP (duel: port to YGOScript), Level One (duel: port to YGOScript), Magician Staff (duel: scripted), Warrior Blade (duel: scripted), Light Orb (duel: scripted), Court Audience (duel: scripted)
+  - Sigils for this run: LEVEL UP (duel: scripted), Level One (duel: scripted), Magician Staff (duel: scripted), Warrior Blade (duel: scripted), Light Orb (duel: scripted), Court Audience (duel: scripted)
 
 Opponent decks this opens: 1; ready by tier: T0 7, T1 47, T2 56, T3 52, T4 31.
 
@@ -290,7 +290,7 @@ Loadouts ready (cards):
 - **Ishizu Ishtar: Future's Will**, relic Silver Halo (duel: scripted)
   - Sigils for this run: Earth Orb (duel: scripted), Healing Echo (duel: scripted), Trap Weaver (duel: scripted), Necrovalley Tablet (run: works), Tribute Power (duel: scripted), The Divine Knowledge from Agents (duel: port to YGOScript), Blessing of Mars (duel: port to YGOScript), Herald of Heaven (duel: scripted)
 - **Ishizu Ishtar: Keeper of the Valley**, relic Necrovalley Tablet (run: works)
-  - Sigils for this run: Gravekeeper's Union (duel: scripted), Dark Orb (duel: scripted), Terraforming (duel: port to YGOScript), Field Amplifier (duel: port to YGOScript), Magician Staff (duel: scripted), The Divine Knowledge from Agents (duel: port to YGOScript), Blessing of Mars (duel: port to YGOScript), Herald of Heaven (duel: scripted)
+  - Sigils for this run: Gravekeeper's Union (duel: scripted), Dark Orb (duel: scripted), Terraforming (duel: scripted), Field Amplifier (duel: port to YGOScript), Magician Staff (duel: scripted), The Divine Knowledge from Agents (duel: port to YGOScript), Blessing of Mars (duel: port to YGOScript), Herald of Heaven (duel: scripted)
 - **Odion: Serket's Tomb**, relic Life Shield (duel: port to YGOScript)
   - Sigils for this run: Trap Weaver (duel: scripted), Earth Orb (duel: scripted), Granite Heart (duel: scripted), Arcane Resonance (duel: scripted), Millennium Shield (duel: scripted), Bedrock (duel: port to YGOScript), Anime Rule #1 (duel: port to YGOScript), Returning Tide (duel: scripted)
 - **Odion: Living Traps**, relic Trap Weaver (duel: scripted)
@@ -309,7 +309,7 @@ Opponent decks this opens: 3; ready by tier: T0 7, T1 47, T2 56, T3 55, T4 31.
 Loadouts ready (cards):
 
 - **Mako Tsunami: Legends of the Sea**, relic Shell Spikes (duel: scripted)
-  - Sigils for this run: Ocean Relic (run: works), Tide Orb (duel: scripted), Field Amplifier (duel: port to YGOScript), Terraforming (duel: port to YGOScript), Tribute Power (duel: scripted), Riptide (duel: scripted), Water Transplant (duel: scripted)
+  - Sigils for this run: Ocean Relic (run: works), Tide Orb (duel: scripted), Field Amplifier (duel: port to YGOScript), Terraforming (duel: scripted), Tribute Power (duel: scripted), Riptide (duel: scripted), Water Transplant (duel: scripted)
 - **Mako Tsunami: Penguin Patrol**, relic Tiny Courage (duel: scripted)
   - Sigils for this run: Tide Orb (duel: scripted), Shell Spikes (duel: scripted), Ocean Relic (run: works), Jar of Echoes (duel: scripted), Field Amplifier (duel: port to YGOScript), Riptide (duel: scripted), Disturbed Sleep (duel: scripted), Water Transplant (duel: scripted)
 
@@ -342,9 +342,9 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 47, T2 56, T3 59, T4 31.
 Loadouts ready (cards):
 
 - **Yami Bakura: Darkness Necromancer**, relic Dark Orb (duel: scripted)
-  - Sigils for this run: Destiny Hourglass (run: works), Fiend Horn (duel: scripted), Zombie Crystal (duel: scripted), Restless Dead (duel: scripted), Ghost Destruction (duel: scripted), Infernal Tithe (duel: scripted), Infernal Recruiter (duel: scripted), Grave Lantern (duel: scripted), Final Hour (duel: port to YGOScript)
+  - Sigils for this run: Destiny Hourglass (run: works), Fiend Horn (duel: scripted), Zombie Crystal (duel: scripted), Restless Dead (duel: scripted), Ghost Destruction (duel: scripted), Infernal Tithe (duel: scripted), Infernal Recruiter (duel: scripted), Grave Lantern (duel: scripted), Final Hour (duel: scripted)
 - **Yami Bakura: Final Message**, relic Destiny Hourglass (run: works)
-  - Sigils for this run: Fiend Horn (duel: scripted), Dark Orb (duel: scripted), Zombie Crystal (duel: scripted), Restless Dead (duel: scripted), Millennium Shield (duel: scripted), Infernal Recruiter (duel: scripted), Grave Lantern (duel: scripted), Final Hour (duel: port to YGOScript)
+  - Sigils for this run: Fiend Horn (duel: scripted), Dark Orb (duel: scripted), Zombie Crystal (duel: scripted), Restless Dead (duel: scripted), Millennium Shield (duel: scripted), Infernal Recruiter (duel: scripted), Grave Lantern (duel: scripted), Final Hour (duel: scripted)
 
 Opponent decks this opens: 2; ready by tier: T0 7, T1 48, T2 57, T3 59, T4 31.
 
@@ -374,9 +374,9 @@ Opponent decks this opens: 2; ready by tier: T0 7, T1 48, T2 57, T3 60, T4 32.
 Loadouts ready (cards):
 
 - **Mai Valentine: Harpie Storm**, relic Wind Plume (duel: scripted)
-  - Sigils for this run: Harpie Feather (run: works), Harpies of a Feather (duel: scripted), Gale Orb (duel: scripted), Field Amplifier (duel: port to YGOScript), Terraforming (duel: port to YGOScript), Tailwind (duel: scripted), Feral Instinct (duel: port to YGOScript), Harpie's Call (duel: port to YGOScript), Amazoness Standard (run: works), Wind Transplant (duel: scripted)
+  - Sigils for this run: Harpie Feather (run: works), Harpies of a Feather (duel: scripted), Gale Orb (duel: scripted), Field Amplifier (duel: port to YGOScript), Terraforming (duel: scripted), Tailwind (duel: scripted), Feral Instinct (duel: port to YGOScript), Harpie's Call (duel: scripted), Amazoness Standard (run: works), Wind Transplant (duel: scripted)
 - **Mai Valentine: Amazoness Commander**, relic Amazoness Standard (run: works)
-  - Sigils for this run: Amazoness Hunters (duel: scripted), Warrior Blade (duel: scripted), Earth Orb (duel: scripted), Field Amplifier (duel: port to YGOScript), Terraforming (duel: port to YGOScript), Vanguard Call (duel: scripted)
+  - Sigils for this run: Amazoness Hunters (duel: scripted), Warrior Blade (duel: scripted), Earth Orb (duel: scripted), Field Amplifier (duel: port to YGOScript), Terraforming (duel: scripted), Vanguard Call (duel: scripted)
 
 Opponent decks this opens: 4; ready by tier: T0 7, T1 49, T2 59, T3 61, T4 32.
 
@@ -419,9 +419,9 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 51, T2 61, T3 61, T4 32.
 Loadouts ready (cards):
 
 - **Joey Wheeler: Brooklyn Bladers**, relic Warrior Blade (duel: scripted)
-  - Sigils for this run: Let's Go Gambling (duel: port to YGOScript), Weighted Coins (duel: port to YGOScript), Weighted Dice (duel: port to YGOScript), Ember Orb (duel: scripted), Fusion Chamber (run: works), Vanguard Call (duel: scripted), Funeral Pyre (duel: scripted), Feral Instinct (duel: port to YGOScript), Tainted Goddess Blessing (duel: scripted), Twin Eyes (duel: port to YGOScript), Dragon Blood Fusion (duel: scripted), Fire Transplant (duel: scripted)
+  - Sigils for this run: Let's Go Gambling (duel: port to YGOScript), Weighted Coins (duel: port to YGOScript), Weighted Dice (duel: port to YGOScript), Ember Orb (duel: scripted), Fusion Chamber (run: works), Vanguard Call (duel: scripted), Funeral Pyre (duel: scripted), Feral Instinct (duel: port to YGOScript), Tainted Goddess Blessing (duel: scripted), Twin Eyes (duel: scripted), Dragon Blood Fusion (duel: scripted), Fire Transplant (duel: scripted)
 - **Joey Wheeler: Armed Duelist**, relic Arcane Resonance (duel: scripted)
-  - Sigils for this run: Armory Crest (duel: scripted), Armory Aid (duel: port to YGOScript), Warrior Blade (duel: scripted), Ember Orb (duel: scripted), Let's Go Gambling (duel: port to YGOScript), Vanguard Call (duel: scripted), Inherited Blade (duel: port to YGOScript), Beast Fang (duel: scripted), Ultimate Armory (duel: port to YGOScript)
+  - Sigils for this run: Armory Crest (duel: scripted), Armory Aid (duel: scripted), Warrior Blade (duel: scripted), Ember Orb (duel: scripted), Let's Go Gambling (duel: port to YGOScript), Vanguard Call (duel: scripted), Inherited Blade (duel: port to YGOScript), Beast Fang (duel: scripted), Ultimate Armory (duel: port to YGOScript)
 
 Opponent decks this opens: 0; ready by tier: T0 7, T1 51, T2 61, T3 61, T4 32.
 
@@ -463,7 +463,7 @@ Opponent decks this opens: 4; ready by tier: T0 7, T1 54, T2 65, T3 61, T4 33.
 Loadouts ready (cards):
 
 - **Paradox Brothers: Guardians Labyrinth**, relic Tribute Free (duel: port to YGOScript)
-  - Sigils for this run: Lightning Fire (duel: scripted), Gale Orb (duel: scripted), Tribute Power (duel: scripted), The Third Gate (duel: port to YGOScript), Boss Monster (duel: scripted), Tailwind (duel: scripted), Tribute Dividend (run: works), Gate Calling (duel: port to YGOScript), Jin Trio (duel: scripted), Dark Lotus (duel: port to YGOScript), Titan's Charge (duel: scripted), Wind Transplant (duel: scripted), Waning Star (duel: port to YGOScript), Overcharge (duel: scripted), Twin Banner (duel: scripted)
+  - Sigils for this run: Lightning Fire (duel: scripted), Gale Orb (duel: scripted), Tribute Power (duel: scripted), The Third Gate (duel: port to YGOScript), Boss Monster (duel: scripted), Tailwind (duel: scripted), Tribute Dividend (run: works), Gate Calling (duel: port to YGOScript), Jin Trio (duel: scripted), Dark Lotus (duel: scripted), Titan's Charge (duel: scripted), Wind Transplant (duel: scripted), Waning Star (duel: port to YGOScript), Overcharge (duel: scripted), Twin Banner (duel: scripted)
 - **Paradox Brothers: Magnet Warriors**, relic Field of Attraction (duel: scripted)
   - Sigils for this run: Granite Heart (duel: scripted), Earth Orb (duel: scripted), Tribute Power (duel: scripted), Normal Power (duel: scripted), Fusion Chamber (run: works), Bedrock (duel: port to YGOScript), Gate Calling (duel: port to YGOScript), Jin Trio (duel: scripted)
 
@@ -480,7 +480,7 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 54, T2 66, T3 61, T4 33.
 Loadouts ready (cards):
 
 - **Espa Roba: Psychic Units**, relic Mind Reader (duel: port to YGOScript)
-  - Sigils for this run: Ancient Gear (duel: scripted), Dark Orb (duel: scripted), Union Dock (run: works), Unionize (duel: scripted), Tribute Power (duel: scripted), Union Hangar (duel: port to YGOScript)
+  - Sigils for this run: Ancient Gear (duel: scripted), Dark Orb (duel: scripted), Union Dock (run: works), Unionize (duel: scripted), Tribute Power (duel: scripted), Union Hangar (duel: scripted)
 - **Espa Roba: Power Grid**, relic Overcharge (duel: scripted)
   - Sigils for this run: Lightning Fire (duel: scripted), Light Orb (duel: scripted), Arcane Resonance (duel: scripted), Normal Power (duel: scripted), Tiny Courage (duel: scripted)
 
@@ -495,7 +495,7 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 54, T2 67, T3 61, T4 33.
 Loadouts ready (cards):
 
 - **Bandit Keith: Lucky Metal**, relic Ancient Gear (duel: scripted)
-  - Sigils for this run: Metal Coating (duel: port to YGOScript), Gadget Call (duel: port to YGOScript), Gadget Stronghold (duel: port to YGOScript), Machine Duplication (duel: port to YGOScript), Let's Go Gambling (duel: port to YGOScript)
+  - Sigils for this run: Metal Coating (duel: scripted), Gadget Call (duel: port to YGOScript), Gadget Stronghold (duel: scripted), Machine Duplication (duel: port to YGOScript), Let's Go Gambling (duel: port to YGOScript)
 - **Bandit Keith: Fiendish Engine**, relic Machine Duplication (duel: port to YGOScript)
   - Sigils for this run: Ancient Gear (duel: scripted), Gadget Call (duel: port to YGOScript), Token Regiment (duel: scripted), Armory Crest (duel: scripted), Dark Orb (duel: scripted)
 
@@ -510,9 +510,9 @@ Opponent decks this opens: 0; ready by tier: T0 7, T1 54, T2 67, T3 61, T4 33.
 Loadouts ready (cards):
 
 - **Shadi: Millennium Defender**, relic Millennium Shield (duel: scripted)
-  - Sigils for this run: Necrovalley Tablet (run: works), Gravekeeper's Union (duel: scripted), Millennium Eye (duel: port to YGOScript), Light Orb (duel: scripted), Earth Orb (duel: scripted), Bedrock (duel: port to YGOScript), Anime Rule #1 (duel: port to YGOScript), Earth Transplant (duel: scripted), Sword and Shield (duel: port to YGOScript), Quiet Library (duel: port to YGOScript)
+  - Sigils for this run: Necrovalley Tablet (run: works), Gravekeeper's Union (duel: scripted), Millennium Eye (duel: scripted), Light Orb (duel: scripted), Earth Orb (duel: scripted), Bedrock (duel: port to YGOScript), Anime Rule #1 (duel: port to YGOScript), Earth Transplant (duel: scripted), Sword and Shield (duel: port to YGOScript), Quiet Library (duel: port to YGOScript)
 - **Shadi: Sands of Judgment**, relic Hot Deck (duel: scripted)
-  - Sigils for this run: Millennium Eye (duel: port to YGOScript), Dark Orb (duel: scripted), Scorpion Emblem (run: works), Necrovalley Tablet (run: works), Deck Spyglass (run: works), Disturbed Sleep (duel: scripted), Dark Scorpion Squad (duel: scripted)
+  - Sigils for this run: Millennium Eye (duel: scripted), Dark Orb (duel: scripted), Scorpion Emblem (run: works), Necrovalley Tablet (run: works), Deck Spyglass (run: works), Disturbed Sleep (duel: scripted), Dark Scorpion Squad (duel: scripted)
 
 Opponent decks this opens: 0; ready by tier: T0 7, T1 54, T2 67, T3 61, T4 33.
 
@@ -526,9 +526,9 @@ Opponent decks this opens: 0; ready by tier: T0 7, T1 54, T2 67, T3 61, T4 33.
 Loadouts ready (cards):
 
 - **Weevil Underwood: Swarming Hive**, relic Wildwood Charm (duel: scripted)
-  - Sigils for this run: Chitin Carapace (duel: scripted), Earth Orb (duel: scripted), Evolution Tablet (run: works), Tribute Power (duel: scripted), Token Resonance (duel: port to YGOScript), Bedrock (duel: port to YGOScript), Moth Brood (duel: port to YGOScript), Parasite Infestation (duel: port to YGOScript), Earth Transplant (duel: scripted), Token Regiment (duel: scripted), Token Martyrs (duel: scripted)
+  - Sigils for this run: Chitin Carapace (duel: scripted), Earth Orb (duel: scripted), Evolution Tablet (run: works), Tribute Power (duel: scripted), Token Resonance (duel: port to YGOScript), Bedrock (duel: port to YGOScript), Moth Brood (duel: port to YGOScript), Parasite Infestation (duel: scripted), Earth Transplant (duel: scripted), Token Regiment (duel: scripted), Token Martyrs (duel: scripted)
 - **Weevil Underwood: Overgrown Garden**, relic Pollinator (duel: port to YGOScript)
-  - Sigils for this run: Photosynthesis (duel: scripted), Spring Growth (duel: scripted), Wildwood Charm (duel: scripted), Earth Orb (duel: scripted), Chitin Carapace (duel: scripted), Moth Brood (duel: port to YGOScript), Parasite Infestation (duel: port to YGOScript), Earth Transplant (duel: scripted)
+  - Sigils for this run: Photosynthesis (duel: scripted), Spring Growth (duel: scripted), Wildwood Charm (duel: scripted), Earth Orb (duel: scripted), Chitin Carapace (duel: scripted), Moth Brood (duel: port to YGOScript), Parasite Infestation (duel: scripted), Earth Transplant (duel: scripted)
 
 Opponent decks this opens: 7; ready by tier: T0 7, T1 54, T2 68, T3 65, T4 35.
 

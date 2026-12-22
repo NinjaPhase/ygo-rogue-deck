@@ -1,0 +1,15 @@
+// Sigils that change the opening hand or the hand size limit.
+
+sigil millennium_eye {
+    effect {
+        label: "Your opening hand contains 1 additional card.";
+        continuous: [ opening_hand(1) ];
+    }
+}
+
+sigil deep_pockets {
+    effect {
+        label: "Your hand size limit is increased by 3.";
+        continuous: [ hand_limit_change(3) ];
+    }
+}

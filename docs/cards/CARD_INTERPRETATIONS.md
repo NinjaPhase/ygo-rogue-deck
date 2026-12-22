@@ -2315,5 +2315,41 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   the Duel only the fusion's own text and limits exist: it shares no "once
   per" use with a piece, and has a piece's effect only if its text says so.
   As upstream (ygo-rogue-duelist `relic_fusions.py`, `fuse`). (for review)
+- `order-of-the-start-of-the-duel` - The order is: (for review)
+  1. Each player draws their opening hand: 5, and what their sigils and
+     curses add or take away, all added together (at least 0).
+  2. The first turn's Draw Phase: effects "at the start of the Duel", the turn
+     player's first, then the opponent's; each player orders their own. They
+     use the chain. Then the normal draw, if there is one.
+  3. The first turn's Standby Phase: "during either player's Standby Phase"
+     effects of both players, the turn player's first. "Your first Standby
+     Phase" is turn 1 for one player and turn 2 for the other.
+- `once-per-duel-from-the-deck` - "Once per Duel, during either player's
+  Standby Phase, if you have "X" in your Deck" triggers at the first Standby
+  Phase with that card in the Deck (and a free zone, if it is placed). With
+  none it is skipped and the use is kept for a later one; no card is made up.
+  It is mandatory. A card named or taken "at random" isn't chosen by the
+  player; the Deck is then shuffled. As upstream. (for review)
+- `placed-is-not-activated` - A card a sigil places face-up isn't activated:
+  no cost, no "when activated" effect, nothing can negate its activation.
+  Heavenly Court's Field Spell **is** activated, on a chain of its own right
+  after the sigil's effect; if it can't be activated it is only placed. (for
+  review)
+- `sigil-hand-size-limit` - In this order: a limit a card on the field sets
+  (Enervating Mist: 5) or the 6 of the rules; sigils' "Your hand size limit
+  is N", when no card sets one: the lowest N below 6, plus what each N above
+  6 adds to 6 (3 and 8 together: 5); then every "increased by" and "reduced
+  by"; at least 0. "No limit" (Infinite Cards) beats them all. (for review)
+- `extra-normal-draw` - "Draw 1 additional card for your normal draw" doesn't
+  add up between copies or sigils: the highest counts (2 cards). Only the
+  normal draw, not effects that draw. As upstream. (for review)
+- `one-replacement-for-the-normal-draw` - Only one effect replaces a normal
+  draw: once it is given up, Destiny Draw or Freed the Matchless General
+  can't be used for it too. (for review)
+- `only-draws-from-the-deck` - Mulligan's Offer: an effect that would add a
+  card from its player's Deck to the hand adds nothing, the sigils' own too.
+  Drawing, Summoning from the Deck and adding from the GY still work.
+- `mulligan-any-number` - "Any number" is 1 or more; for none, decline the
+  effect. As many are drawn as were returned.
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

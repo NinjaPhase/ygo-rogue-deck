@@ -824,6 +824,16 @@ impl Duel {
         self.resolve_chain(ev);
     }
 
+    /// A card already face-up on the field is activated with no targets: a new
+    /// link, its cost paid; both players may respond.
+    pub(super) fn start_activation(&mut self, c: &Pending, ev: &mut Vec<Event>) {
+        self.push_link(c, &[], true, ev);
+        let before = self.left_atk.len();
+        self.script_pay(self.chain.len() - 1, ev);
+        self.keep_cost_left(before);
+        self.offer_chain(ev);
+    }
+
     /// A resolved Spell/Trap leaves the field unless it lasts: a Normal
     /// Spell/Trap goes to the GY, an Equip Spell stays on its monster, a
     /// Continuous or Field Spell stays.

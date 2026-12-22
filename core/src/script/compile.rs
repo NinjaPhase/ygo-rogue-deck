@@ -650,7 +650,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
-    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen",
+    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen", "opening_hand", "hand_limit_change", "extra_normal_draw", "only_draws_from_deck", "can_attack_when_summoned", "first_standby_phase", "give_up_normal_draw", "shuffle_in_from_outside", "add_guardian_and_its_card", "activate_field_spell",
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
     "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "opponent_draws_only_in_draw_phase", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "opponent_cannot_target", "no_battle_damage_while", "counts_effect_draws", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
@@ -1232,6 +1232,21 @@ impl Cx<'_> {
                 ExprKind::Int(n) if *n > 0 => Ok((op::continuous::HAND_COST, 0, 0, *n as i32, 0)),
                 _ => self.err(&n.pos, "the LP for each card, like 500"),
             },
+            // A sigil's: its player's opening hand, hand size limit, normal
+            // draw.
+            ("opening_hand" | "hand_limit" | "hand_limit_change" | "extra_normal_draw", [n]) if self.rogue => {
+                let kind = op::players_rule::NAMES.iter().find(|(x, _)| x == f).expect("named").1;
+                let least = match kind {
+                    op::players_rule::HAND_LIMIT => 0,
+                    op::players_rule::EXTRA_NORMAL_DRAW => 1,
+                    _ => i64::from(i16::MIN),
+                };
+                match &n.kind {
+                    ExprKind::Int(n) if *n >= least => Ok((op::continuous::PLAYERS_RULE, 0, kind, *n as i32, 0)),
+                    _ => self.err(&n.pos, format!("a number of cards: `{f}(1)`")),
+                }
+            }
+            ("only_draws_from_deck", []) if self.rogue => Ok((op::continuous::PLAYERS_RULE, 0, op::players_rule::ONLY_DRAWS, 0, 0)),
             // A sigil's: what monsters are, wherever they are.
             ("race_everywhere" | "attribute_everywhere" | "archetype_everywhere", args) if self.rogue => {
                 use op::everywhere as ev;

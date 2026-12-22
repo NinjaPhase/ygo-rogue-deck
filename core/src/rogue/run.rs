@@ -1224,8 +1224,8 @@ impl RogueRun {
         if let Some(first) = self.goes_first(data) {
             cfg.first_player = if first { you } else { 1 - you };
         }
-        // The opening hand, the hand size limit and Set It Up's card were
-        // the duel engine's; the duel runs only card scripts now.
+        // The opening hand, the hand size limit and Set It Up's card are
+        // their scripts' (`opening_hand`, `hand_limit`, `chosen_card`).
         // Sudden Death, last (after the curses' drain): both players' LP
         // are exactly its, unless Relic Seal seals it (upstream's duel_run).
         let sealed = super::curse::sealed_now(self, data);

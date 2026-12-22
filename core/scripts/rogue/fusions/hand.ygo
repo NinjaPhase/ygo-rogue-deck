@@ -1,0 +1,47 @@
+// Fusion sigils that change the opening hand, the hand size limit or the draws.
+
+sigil divine_archive {
+    effect {
+        label: "Draw 1 additional card for your normal draw during your Draw Phase.";
+        continuous: [ extra_normal_draw(1) ];
+    }
+    effect {
+        label: "Your hand size limit is 8.";
+        continuous: [ hand_limit(8) ];
+    }
+}
+
+sigil mass_grave {
+    effect {
+        label: "Monsters you control gain 100 ATK/DEF for each monster in your GY (max. 1500).";
+        continuous: [ boost(controlled, 100, 100, per = count(monster, $user.graveyard), max = 1500) ];
+    }
+    effect {
+        label: "Your hand size limit is reduced by 2.";
+        continuous: [ hand_limit_change(-2) ];
+    }
+}
+
+sigil grimoire_of_greed {
+    effect {
+        label: "At the start of each Duel, draw 6 cards, then discard 5 cards.";
+        condition: [ when(duel_start()) ];
+        resolve: [ draw($user, 6), discard(select(card, 5, $user.hand)) ];
+    }
+}
+
+sigil destiny_draw {
+    effect {
+        label: "Your opening hand contains 2 additional cards.";
+        continuous: [ opening_hand(2) ];
+    }
+    effect {
+        label: "Once per Duel, during your Draw Phase, instead of conducting your normal draw: You can add 1 card of your choice from your Deck to your hand.";
+        optional: true;
+        prompt: "Add 1 card from your Deck to your hand instead of your normal draw?";
+        condition: [ when(normal_draw($user)), count(addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        cost: [ give_up_normal_draw() ];
+        resolve: [ add_to_hand(select(addable, 1, $user.deck, select = true)), shuffle_deck($user) ];
+    }
+}

@@ -27,3 +27,10 @@ sigil court_audience {
         continuous: [ normal_summon_without_tributing(owned & name == jacks_knight) ];
     }
 }
+
+sigil sealed_fate {
+    effect {
+        label: "\"Destiny Board\" and \"Spirit Message\" cards you control cannot be targeted by card effects.";
+        continuous: [ cannot_be_targeted(face_up & (name == destiny_board | archetype("Spirit Message")) & controlled) ];
+    }
+}

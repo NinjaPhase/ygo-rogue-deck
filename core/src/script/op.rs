@@ -875,6 +875,9 @@ pub mod calls {
         // How many of its controller's Standby Phases this card has been
         // face-up for, its effects negated or not (Wave-Motion Cannon).
         ("standby_phases", "", 'i'),
+        // It is the first Standby Phase of the effect's user this Duel
+        // (Twin Eyes).
+        ("first_standby_phase", "", 'b'),
         // The first number doubled as many times as the second (Dark Snake
         // Syndrome).
         ("doubled", "ii", 'i'),
@@ -1247,6 +1250,17 @@ pub mod calls {
         // Those monsters used the effect the sigil gives each of them this
         // turn (Jin Trio; the filter `gift_unused`).
         ("use_gift", "c", 'n'),
+        // This turn's normal draw isn't conducted (Destiny Draw).
+        ("give_up_normal_draw", "", 'n'),
+        // One of that card, from outside the Duel, is shuffled into their
+        // Deck (Parasite Infestation).
+        ("shuffle_in_from_outside", "kp", 'n'),
+        // A random "Guardian" monster and the Equip Spell it needs go to
+        // their hand (Guardian's Armory).
+        ("add_guardian_and_its_card", "p", 'n'),
+        // That Field Spell is activated from the Deck, as a chain of its
+        // own once this one is done (Heavenly Court).
+        ("activate_field_spell", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1717,6 +1731,10 @@ pub mod rule {
     /// for are also each Type a face-up Field Spell gives ATK/DEF to (Cold
     /// Blood).
     pub const FIELD_SPELL_TYPES: u16 = 151;
+    /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
+    /// for can attack the turn they are Summoned, though their own effect
+    /// says they can't (Toon Kingdom).
+    pub const ATTACKS_WHEN_SUMMONED: u16 = 152;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
     pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing"];
@@ -1824,6 +1842,7 @@ pub mod rule {
         ("ritual_spells_need_no_tributes", FREE_RITUAL_SPELLS),
         ("may_stay_on_field", MAY_STAY_ON_FIELD),
         ("field_spell_types", FIELD_SPELL_TYPES),
+        ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("additional_normal_summon", ADDITIONAL_NORMAL_SUMMON),
         ("normal_summon_without_tributing", NO_TRIBUTES_FOR),
     ];
@@ -1916,6 +1935,11 @@ pub mod continuous {
     /// what (an index, or `everywhere::DECLARED`...), and 1 when not in the
     /// Extra Deck or banished.
     pub const EVERYWHERE: u16 = 123;
+    /// `opening_hand(n)`, `hand_limit(n)`, `hand_limit_change(n)`,
+    /// `extra_normal_draw(n)`, `only_draws_from_deck()`: a sigil's or
+    /// curse's; what they change for its player. The numbers: which of them
+    /// (`players_rule`), and `n`.
+    pub const PLAYERS_RULE: u16 = 124;
     /// `gains_per_spell(this, n)`: it gains `n` ATK till the end of the turn
     /// each time a Normal or Quick-Play Spell Card resolves (Des
     /// Volstgalph).
@@ -2217,6 +2241,23 @@ pub const SIGIL_EVENTS: [u16; 16] = [
     event::LP_PAID,
     event::LP_GAINED,
 ];
+
+/// What a sigil or curse changes for its player (`continuous::PLAYERS_RULE`).
+pub mod players_rule {
+    /// Cards more (or fewer) in the opening hand (Millennium Eye).
+    pub const OPENING_HAND: i32 = 0;
+    /// The hand size limit is `n` (Starving Library, Divine Archive).
+    pub const HAND_LIMIT: i32 = 1;
+    /// The hand size limit is `n` more, or less (Deep Pockets).
+    pub const HAND_LIMIT_CHANGE: i32 = 2;
+    /// `n` more cards for the normal draw (Starving Library).
+    pub const EXTRA_NORMAL_DRAW: i32 = 3;
+    /// Cards of the Deck go to the hand only by being drawn (Mulligan's
+    /// Offer).
+    pub const ONLY_DRAWS: i32 = 4;
+    pub const NAMES: [(&str, i32); 4] =
+        [("opening_hand", OPENING_HAND), ("hand_limit", HAND_LIMIT), ("hand_limit_change", HAND_LIMIT_CHANGE), ("extra_normal_draw", EXTRA_NORMAL_DRAW)];
+}
 
 /// What `race_everywhere(...)` and the like make monsters.
 pub mod everywhere {
@@ -2760,6 +2801,11 @@ tests! {
     COUNTER_TRAP = "counter_trap",
     // Its latest activation on the chain can be negated (Solemn Relic).
     NEGATABLE = "negatable",
+    // An effect could add it to its owner's hand: not while they may only
+    // draw from their Deck (Mulligan's Offer).
+    ADDABLE = "addable",
+    // The card its player chose as they gained the sigil (Set It Up).
+    CHOSEN_CARD = "chosen_card",
 }
 
 /// What a `lists:` entry lists a card for.

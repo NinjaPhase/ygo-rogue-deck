@@ -647,6 +647,9 @@ pub(super) enum Todo {
     /// The turn player's normal draw, after the effects that may replace it
     /// (Freed the Matchless General): not if one was activated.
     NormalDraw { player: PlayerId },
+    /// A Field Spell an effect put on the field to activate it starts its
+    /// chain (`activate_field_spell`: Heavenly Court).
+    CardActivation(Pending),
 }
 
 /// How a monster is being summoned.

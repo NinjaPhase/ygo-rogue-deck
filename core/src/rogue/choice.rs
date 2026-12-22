@@ -218,11 +218,12 @@ impl RogueRun {
         Ok(())
     }
 
-    /// The sigil `s` in a Duel (`SigilDef::duel_card`), with the Type or
-    /// the archetype chosen for it.
+    /// The sigil `s` in a Duel (`SigilDef::duel_card`), with the Type, the
+    /// archetype or the card (its number: Set It Up) chosen for it.
     pub fn duel_card(&self, s: &SigilDef, db: &CardDb) -> Option<crate::engine::SigilCard> {
         let choice = match self.chosen.get(&s.id) {
             Some(Chosen::Archetype(x) | Chosen::Race(x)) => Some(x.clone()),
+            _ if s.id == super::run::SET_IT_UP => self.set_it_up.map(|c| c.to_string()),
             _ => None,
         };
         s.duel_card(db).map(|c| crate::engine::SigilCard { choice, ..c })

@@ -1,0 +1,27 @@
+// Curses that change the opening hand or the hand size limit.
+
+curse short_handed {
+    effect {
+        label: "Start this duel with 2 fewer cards in your hand, minimum 0.";
+        continuous: [ opening_hand(-2) ];
+    }
+    amplified {
+        effect {
+            label: "Start this duel with 3 fewer cards in your hand, minimum 0.";
+            continuous: [ opening_hand(-3) ];
+        }
+    }
+}
+
+curse hand_limiter {
+    effect {
+        label: "Your hand size limit is reduced by 2 (min. 0).";
+        continuous: [ hand_limit_change(-2) ];
+    }
+    amplified {
+        effect {
+            label: "Your hand size limit is reduced by 3 (min. 0).";
+            continuous: [ hand_limit_change(-3) ];
+        }
+    }
+}

@@ -1078,6 +1078,9 @@ CARD_INTERPRETATIONS.md first: it is **not a card**.
 | `counted.ygo` | raise ATK/DEF for each of something (`per =`) |
 | `conditional.ygo` | raise ATK/DEF while something is true (`while =`) |
 | `rules.ygo` | give a lasting rule: attacks, protection, positions (with or without a boost) |
+| `start.ygo` | bring a card in as the Duel starts: added or placed from the Deck in a Standby Phase, once per Duel |
+| `first_standby.ygo` | act in their player's first Standby Phase |
+| `hand.ygo` | change the opening hand, the hand size limit or the normal draw |
 | `phases.ygo` | act in a phase (Standby, Battle, End) |
 | `summons.ygo` | answer a Summon |
 | `battle.ygo` | act for a battle: a monster destroyed by battle, battle damage, an attack |
@@ -1167,10 +1170,58 @@ curse frailty {
   monster" on a card protects every monster the filter holds for.
 - **Effects that trigger** work as described below.
 - **Effects you activate** work as described at the end of this section.
-- **Not yet:** weighted coins and dice, effects at the start of the Duel other than a
-  declaration, the opening hand and hand size. They compile,
-  but nothing in the Duel starts them: don't script a sigil that needs one,
+- **The opening hand, the hand size limit and the draws** (rules
+  `order-of-the-start-of-the-duel`, `sigil-hand-size-limit`,
+  `extra-normal-draw`), each in a `continuous:` list, for the sigil's own
+  player, with a plain number:
+  - `opening_hand(1)`: 1 more card in the opening hand; `opening_hand(-2)`: 2
+    fewer. They add up, and it is never below 0.
+  - `hand_limit(3)`: "Your hand size limit is 3". `hand_limit_change(3)`: 3
+    more; `hand_limit_change(-2)`: 2 fewer.
+  - `extra_normal_draw(1)`: "Draw 1 additional card for your normal draw".
+  - `only_draws_from_deck()`: "You cannot add cards from your Deck to your
+    hand except by drawing them".
+- **A card brought in as the Duel starts** ("Once per Duel, during either
+  player's Standby Phase, if you have "X" in your Deck: Add it to your
+  hand"). It isn't tied to the first turn: with none in the Deck nothing
+  triggers and the use is kept.
+  ```
+  sigil final_hour {
+      effect {
+          label: "...";
+          condition: [ during(($user | $opp).standby_phase), count(name == final_countdown & addable, $user.deck) > 0 ];
+          limit: once_per_duel;
+          resolve: [ add_to_hand(random(name == final_countdown & addable, 1, $user.deck)), shuffle_deck($user) ];
+      }
+  }
+  ```
+  - Always test `addable`: the card can go to the hand (false for a Token, an
+    Extra Deck monster, and the Deck under `only_draws_from_deck()`).
+  - `random(...)` when the text says "at random" or names one card;
+    `select(..., select = true)` when the player chooses.
+  - Its copies share the use ("This applies to all ... sigils"):
+    `limit: once_per_duel_by_name`.
+  - Placed, not activated ("Place it face-up in your Spell & Trap Zone"):
+    `place_face_up(...)`, with `free_spell_trap_zones($user) > 0` as a
+    condition; no cost is paid. A Field Spell goes to the Field Zone: test
+    `count(card, $user.field_zone) == 0`.
+  - `activate_field_spell(<card>)`: that Field Spell is activated from the
+    Deck, on a chain of its own (Heavenly Court).
+  - `shuffle_in_from_outside(parasite_paracide, $opp)`: 1 of that card, from
+    outside the Duel, goes into that player's Deck.
+  - `add_guardian_and_its_card($user)`: Guardian's Armory only.
+  - `chosen_card` (a filter): the card chosen as the sigil was gained (Set It
+    Up; in a test, `SigilCard::choice` is its number as text).
+- **"During your first Standby Phase"**: `during($user.standby_phase),
+  first_standby_phase()`. If it can't be used then, it is lost.
+- **"Instead of conducting your normal draw"**: `when(normal_draw($user))`,
+  `optional: true` and `cost: [ give_up_normal_draw() ]` (Destiny Draw).
+- `can_attack_when_summoned(<filter>)`: those monsters attack the turn they
+  are Summoned though their own effect says they can't (Toon Kingdom).
+- **Not yet:** weighted coins and dice. Don't script a sigil that needs one,
   or the game would offer it with that part missing (rule `no-shortcuts`).
+- **A sigil about a card with no script** (Pyramid of Lightning: "Pyramid of
+  Light") waits for that card: nobody can own it, so it would do nothing.
 - **What the run does** (coins, the shop, starting LP, turn order) stays in
   the sigil's JSON (`run`, `start_lp`...), not in the script.
 

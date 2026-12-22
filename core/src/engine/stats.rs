@@ -914,8 +914,16 @@ impl Duel {
         if self.turn_rule(rule::CANNOT_ATTACK, r) || self.pinned(r) {
             return true;
         }
+        // Toon Kingdom: its own effect doesn't count the turn it is Summoned.
+        let at_once = self.attacks_when_summoned(r);
+        let own = |at, pred| {
+            let was = self.summon_turn_unseen.replace(at_once && at == r);
+            let yes = self.script_pred_on(at, pred, r);
+            self.summon_turn_unseen.set(was);
+            yes
+        };
         self.continuous().into_iter().any(|(p, at, c)| match c {
-            Continuous::CannotAttackIf { who, pred } => !self.unaffected_by(r, at) && players_for(who, p).contains(&r.player) && self.script_pred_on(at, pred, r),
+            Continuous::CannotAttackIf { who, pred } => !self.unaffected_by(r, at) && players_for(who, p).contains(&r.player) && own(at, pred),
             _ => false,
         })
     }
