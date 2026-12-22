@@ -263,6 +263,21 @@ impl Parser<'_> {
                     let p = self.pos();
                     e.speed = Some((self.ident("`quick` or `counter`")?, p));
                 }
+                "both_players" | "maintenance" => {
+                    let v = match self.ident("`true` or `false`")?.as_str() {
+                        "true" => true,
+                        "false" => false,
+                        _ => {
+                            self.i -= 1;
+                            return self.err("expected `true` or `false`");
+                        }
+                    };
+                    if field == "both_players" {
+                        e.both_players = v;
+                    } else {
+                        e.maintenance = v;
+                    }
+                }
                 "either_player" => {
                     e.either_player = match self.ident("`true` or `false`")?.as_str() {
                         "true" => true,

@@ -1,0 +1,112 @@
+{
+  "name": "Mythological Age vs Mythological Age",
+  "desc": "A turn-1 duel, both players on 40 cards, one each, shuffled: Mythological Age's 24 Main Deck monsters and 16 of its Spells and Traps (not Last Turn, still unscripted, nor Second Coin Toss, Convulsion of Nature, Bad Reaction to Simochi, Spirit's Invitation, Fengsheng Mirror, Magic Reflector, Drop Off, Ominous Fortunetelling). Super Robolady, Super Roboyarou and Black Skull Dragon in each Extra Deck; nothing in these Decks fuses them (the set has no Polymerization). You go first, Main Phase 1, 5 cards each.",
+  "seed": 2112,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Spring of Rebirth",
+        "A Legendary Ocean",
+        "Otohime",
+        "Twin-Headed Behemoth",
+        "Disappear"
+      ],
+      "deck": [
+        "Heart of Clear Water",
+        "Robotic Knight",
+        "Roboyarou",
+        "After the Struggle",
+        "Bottomless Trap Hole",
+        "Airknight Parshath",
+        "Fiber Jar",
+        "Injection Fairy Lily",
+        "Asura Priest",
+        "Fushi No Tori",
+        "Smoke Grenade of the Thief",
+        "Royal Oppression",
+        "Maharaghi",
+        "The Illusory Gentleman",
+        "Bubble Crash",
+        "Creature Swap",
+        "Great Long Nose",
+        "Inaba White Rabbit",
+        "Spiritual Energy Settle Machine",
+        "Gradius' Option",
+        "Thunder Nyan Nyan",
+        "Woodland Sprite",
+        "Yata-Garasu",
+        "Wolf Axwielder",
+        "Patrician of Darkness",
+        "Fusion Sword Murasame Blade",
+        "Hino-Kagu-Tsuchi",
+        "Blast with Chain",
+        "Nutrient Z",
+        "Fiend Comedian",
+        "Robolady",
+        "Susa Soldier",
+        "Yamata Dragon",
+        "The Secret of the Bandit",
+        "Serpentine Princess"
+      ],
+      "extra": [
+        "Super Robolady",
+        "Super Roboyarou",
+        "Black Skull Dragon"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Gradius' Option",
+        "A Legendary Ocean",
+        "Serpentine Princess",
+        "Fiber Jar",
+        "Inaba White Rabbit"
+      ],
+      "deck": [
+        "Airknight Parshath",
+        "Yamata Dragon",
+        "Spiritual Energy Settle Machine",
+        "Woodland Sprite",
+        "Creature Swap",
+        "Smoke Grenade of the Thief",
+        "Fusion Sword Murasame Blade",
+        "Wolf Axwielder",
+        "Hino-Kagu-Tsuchi",
+        "Thunder Nyan Nyan",
+        "Spring of Rebirth",
+        "Roboyarou",
+        "Great Long Nose",
+        "Robotic Knight",
+        "Bubble Crash",
+        "Nutrient Z",
+        "Twin-Headed Behemoth",
+        "The Secret of the Bandit",
+        "Bottomless Trap Hole",
+        "Fiend Comedian",
+        "Robolady",
+        "Maharaghi",
+        "Disappear",
+        "Injection Fairy Lily",
+        "Blast with Chain",
+        "Royal Oppression",
+        "After the Struggle",
+        "Yata-Garasu",
+        "Heart of Clear Water",
+        "Asura Priest",
+        "Patrician of Darkness",
+        "Susa Soldier",
+        "Fushi No Tori",
+        "The Illusory Gentleman",
+        "Otohime"
+      ],
+      "extra": [
+        "Super Robolady",
+        "Super Roboyarou",
+        "Black Skull Dragon"
+      ]
+    }
+  }
+}

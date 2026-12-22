@@ -488,11 +488,14 @@ impl Builder<'_> {
         for p in 0..2 {
             let pl = &duel.players[p];
             let cover = if p == HUMAN { t.cover } else { t.cover_opponent };
-            // Deck: a face-down stack.
+            // Deck: a face-down stack (upside down, its top card face-up:
+            // Convulsion of Nature).
             if !pl.deck.is_empty() {
                 let z = 0.01 * (pl.deck.len() as f32 / 8.0).min(5.0);
-                let place = layout::field_placement(p, layout::deck_zone(p), false, true, z);
-                self.still_card(place, cover, cover);
+                match duel.deck_top_shown(p) {
+                    Some(top) => self.still_card(layout::field_placement(p, layout::deck_zone(p), false, false, z), t.card(top), cover),
+                    None => self.still_card(layout::field_placement(p, layout::deck_zone(p), false, true, z), cover, cover),
+                }
             }
             // Extra Deck: face-down too.
             if !pl.extra.is_empty() {

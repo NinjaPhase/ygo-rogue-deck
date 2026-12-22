@@ -36,6 +36,10 @@ pub struct EffectDef {
     pub unnegatable: bool,
     /// `either_player: true;` (Fusion Gate).
     pub either_player: bool,
+    /// `both_players: true;` (Royal Oppression).
+    pub both_players: bool,
+    /// `maintenance: true;` (Spirit's Invitation).
+    pub maintenance: bool,
     pub prompt: Option<String>,
     pub speed: Option<(String, Pos)>,
     pub cost: Vec<Expr>,

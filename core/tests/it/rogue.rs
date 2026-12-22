@@ -1046,7 +1046,7 @@ fn old_runs_load_with_no_bosses_beaten() {
 
 // Starter decks: listed as sets, but never sold or opened as packs.
 const LORD_OF_D: CardId = 17985575; // Starter Decks only: Kaiba (Super Rare), Kaiba Evolution (Common)
-const SCAPEGOAT: CardId = 73915051; // Starter Deck: Joey only, Super Rare
+const SCAPEGOAT: CardId = 73915051; // Decks only: Starter Deck: Joey Super Rare, Structure Deck: Joey (JY) Common
 const DECKS: [&str; 2] = ["SDY", "SDK"];
 
 #[test]
@@ -1093,7 +1093,7 @@ fn shop_singles_take_their_lowest_rarity() {
     // A card only in a deck is priced at its lowest deck rarity (Lord of D.:
     // Super in Kaiba's deck, Common in Kaiba Evolution's).
     assert_eq!(card_rarity(&db, LORD_OF_D), Rarity::Common);
-    assert_eq!(card_rarity(&db, SCAPEGOAT), Rarity::Super);
+    assert_eq!(card_rarity(&db, SCAPEGOAT), Rarity::Common);
     // A card in a pack keeps its pack rarity (Blue-Eyes: LOB Ultra).
     assert_eq!(card_rarity(&db, BEWD), Rarity::Ultra);
 }

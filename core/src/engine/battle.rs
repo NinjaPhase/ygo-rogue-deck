@@ -22,7 +22,14 @@ impl Duel {
             && self.phase == Phase::Battle
             && r.player == self.turn_player
             && self.in_attacking_position(r)
-            && self.field_card(r).is_some_and(|m| i32::from(m.attacks_this_turn) < self.attacks_allowed(r) && m.no_attack_turn != Some(self.turn))
+            && self.field_card(r).is_some_and(|m| m.no_attack_turn != Some(self.turn)
+                && if self.rule_on(crate::script::op::rule::ATTACK_ALL, r) {
+                    // Asura Priest: once at each monster, not after a
+                    // direct attack (attack_targets leaves out the rest).
+                    !m.attacked_targets.contains(&None)
+                } else {
+                    i32::from(m.attacks_this_turn) < self.attacks_allowed(r)
+                })
             && self.can_attack(r.player)
             && self.battle_ended != Some(self.turn)
             && !self.attack_barred_by_equip(r)
@@ -42,6 +49,51 @@ impl Duel {
     /// The turn player declares an attack with the monster in `attacker`:
     /// one that must Tribute a monster first (Panther Warrior) asks which.
     pub(super) fn declare_attack(&mut self, attacker: usize, target: AttackTarget, ev: &mut Vec<Event>) {
+        // Patrician of Darkness: its controller picks the target, among
+        // the legal ones (passing is a direct attack, if that is one).
+        let r = CardRef::monster(self.turn_player, attacker);
+        if let Some(chooser) = self.attack_target_chooser(r) {
+            let targets = self.attack_targets(attacker);
+            if targets.len() > 1 {
+                let op = opponent(self.turn_player);
+                let options: Vec<CardRef> = targets.iter().filter_map(|t| match t {
+                    AttackTarget::Monster(z) => Some(CardRef::monster(op, *z)),
+                    AttackTarget::Direct => None,
+                }).collect();
+                let direct = targets.contains(&AttackTarget::Direct);
+                let card = self.card_at(r).unwrap_or(0);
+                let name = self.card(card).map(|c| c.name.clone()).unwrap_or_default();
+                self.choosing_attack_target = Some(attacker);
+                self.picking = Some(Picking {
+                    player: chooser,
+                    card,
+                    prompt: if direct { format!("Choose the attack target of \"{name}\" (Pass: a direct attack)") } else { format!("Choose the attack target of \"{name}\"") },
+                    good: false,
+                    shown: false,
+                    options,
+                    min: if direct { 0 } else { 1 },
+                    max: 1,
+                    hand_limit: false,
+                    picked: Vec::new(),
+                    ordered: false,
+                    ritual: None,
+                    sum_exact: false,
+                    attack: None,
+                });
+                return;
+            }
+        }
+        self.declare_attack_on(attacker, target, ev);
+    }
+
+    /// The attack's target was picked for the player (Patrician of
+    /// Darkness): `None`, a direct attack.
+    pub(super) fn attack_target_picked(&mut self, attacker: usize, card: Option<CardRef>, ev: &mut Vec<Event>) {
+        let target = card.map_or(AttackTarget::Direct, |r| AttackTarget::Monster(r.idx));
+        self.declare_attack_on(attacker, target, ev);
+    }
+
+    fn declare_attack_on(&mut self, attacker: usize, target: AttackTarget, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
         let r = CardRef::monster(tp, attacker);
         let Some(options) = self.attack_tributes(r) else {
@@ -96,6 +148,16 @@ impl Duel {
         }
         let mut out = Vec::new();
         let a = CardRef::monster(self.turn_player, attacker);
+        // Inaba White Rabbit: only directly.
+        if self.rule_on(crate::script::op::rule::DIRECT_ATTACK_ONLY, a) {
+            return vec![AttackTarget::Direct];
+        }
+        // Asura Priest: each monster once; directly only before it attacked
+        // a monster (or in the replay of an attack whose target left).
+        let asura = self.rule_on(crate::script::op::rule::ATTACK_ALL, a);
+        let attacked: Vec<u32> = if asura { self.field_card(a).map(|m| m.attacked_targets.iter().flatten().copied().collect()).unwrap_or_default() } else { Vec::new() };
+        let open_asura = |z: &usize| !asura || self.players[op].monsters[*z].as_ref().is_none_or(|m| !attacked.contains(&m.uid));
+        let direct_ok = !asura || attacked.is_empty() || self.replaying == Some(attacker);
         // Monsters that can't be chosen, though they are there (no direct
         // attack for them): Marauding Captain's Warriors, face-down ones
         // after A Feint Plan.
@@ -123,10 +185,10 @@ impl Duel {
         }
         // Zombyra the Dark can't attack directly.
         let no_direct = self.continuous().into_iter().any(|(_, at, c)| at == a && c == Continuous::NoDirectAttack);
-        if (targets.is_empty() || self.attacks_directly(a)) && !no_direct {
+        if (targets.is_empty() || self.attacks_directly(a)) && !no_direct && direct_ok {
             out.push(AttackTarget::Direct);
         }
-        out.extend(open.into_iter().map(AttackTarget::Monster));
+        out.extend(open.into_iter().filter(open_asura).map(AttackTarget::Monster));
         out
     }
 
@@ -166,8 +228,17 @@ impl Duel {
         let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
         m.attacked_this_turn = true;
         m.attacks_this_turn = m.attacks_this_turn.saturating_add(1);
+        let target_uid = match target {
+            AttackTarget::Monster(z) => self.players[opponent(tp)].monsters[z].as_ref().map(|d| d.uid),
+            AttackTarget::Direct => None,
+        };
+        let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
+        m.attacked_targets.push(target_uid);
         let card = m.tracked();
         self.bp_attacker = Some(card.uid);
+        // A new battle (`limit: once_per_battle`).
+        self.battles += 1;
+        self.used_this_battle.clear();
         // Its cost, paid as it declares the attack (Dark Elf).
         if cost > 0 {
             self.pay_lp_cost(tp, cost, ev);
@@ -376,6 +447,13 @@ impl Duel {
         };
         let mut destroyed = [None, None];
         let mut by = [None, None];
+        // After the Struggle: the monsters in this battle.
+        if fought && self.struggles.iter().any(|&(t, _)| t == self.turn) {
+            self.struggle_marks.push(a_is);
+            if let Some(d) = d_is.filter(|_| defender.is_some()) {
+                self.struggle_marks.push(d);
+            }
+        }
         if fought
             && let Some(outcome) = self.battle_outcome()
         {
@@ -432,6 +510,19 @@ impl Duel {
                         f.dealt_damage = Some(turn);
                     }
                     self.spawn_trigger(by, c, Trigger::BattleDamage, None);
+                    // The Secret of the Bandit's monster.
+                    let uid = self.field_card(by).map(|m| m.uid);
+                    let regs: Vec<_> = self.registered.iter().copied().filter(|g| Some(g.monster) == uid && g.turn == self.turn && g.player != to).collect();
+                    for g in regs {
+                        // The card, wherever it went (its effect is its
+                        // player's now).
+                        let owner_pile = |loc: Location| {
+                            let pile = if loc == Location::Grave { &self.players[g.player].graveyard } else { &self.players[g.player].banished };
+                            (0..pile.len()).rev().find(|&i| pile.card(i).is_some_and(|c| c.id == g.card)).map(|i| CardRef::new(g.player, loc, i))
+                        };
+                        let Some(source) = g.is.and_then(|t| self.find(t)).or_else(|| owner_pile(Location::Grave)).or_else(|| owner_pile(Location::Banished)) else { continue };
+                        self.spawned.push(Todo::Effect(Pending { player: g.player, source, card: g.card, trigger: Trigger::Registered, trigger_card: Some(by), is: self.tracked(source), trigger_id: self.tracked(by), effect: g.effect }));
+                    }
                     for z in 0..SPELL_TRAP_ZONES {
                         let at = CardRef::spell_trap(by.player, z);
                         if let Some(f) = self.field_card(at).filter(|f| f.position.is_face_up()) {
@@ -516,6 +607,22 @@ impl Duel {
 
     /// What damage calculation would do for the current attack.
     pub(super) fn battle_outcome(&self) -> Option<BattleOutcome> {
+        let mut out = self.battle_outcome_unhalved()?;
+        // Susa Soldier: the damage it inflicts on the opponent is halved,
+        // rounded up.
+        let halvers = self.live_rules(crate::script::op::rule::HALVE_BATTLE_DAMAGE);
+        for p in 0..2 {
+            if let Some((src, n)) = out.damage[p]
+                && src.player != p
+                && halvers.iter().any(|&(at, pred)| self.script_pred_on(at, pred, src))
+            {
+                out.damage[p] = Some((src, (n + 1) / 2));
+            }
+        }
+        Some(out)
+    }
+
+    fn battle_outcome_unhalved(&self) -> Option<BattleOutcome> {
         let (a_ref, target) = self.attacking()?;
         let (tp, op) = (a_ref.player, self.defender_side(a_ref.player));
         self.field_card(a_ref)?;

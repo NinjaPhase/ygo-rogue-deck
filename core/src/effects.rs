@@ -43,8 +43,11 @@ pub struct EffectDecl {
     /// card's name (Sangan).
     pub once_per_turn_by_name: bool,
     /// `limit: once_per_duel_by_name;`: once a duel for its player, by the
-    /// card's name (Exchange of the Spirit).
+    /// card's name (Twin-Headed Behemoth).
     pub once_per_duel_by_name: bool,
+    /// `limit: once_per_battle;`: once in each battle, each copy
+    /// (Injection Fairy Lily).
+    pub once_per_battle: bool,
     /// `limit: once_per_turn;`: once a turn, each copy on the field ("Once
     /// per turn:": Time Wizard).
     pub once_per_turn: bool,
@@ -84,6 +87,15 @@ pub struct EffectDecl {
     /// `either_player: true;`: the turn player uses it, whoever controls
     /// the card (Fusion Gate).
     pub either_player: bool,
+    /// `both_players: true;`: either player uses this face-up card's
+    /// effect, whoever controls it (Royal Oppression).
+    pub both_players: bool,
+    /// `when(drew($opp, normal = true))`: only the normal draw, the card
+    /// drawn the event's card (Drop Off).
+    pub normal_draw_only: bool,
+    /// `maintenance: true;`: a phase effect that applies with no chain
+    /// (Spirit's Invitation's upkeep).
+    pub maintenance: bool,
 }
 
 /// `during(phase(<whose>, <step>))`: when an effect can be used.
@@ -191,6 +203,22 @@ pub enum Trigger {
     MilledByOpp,
     /// This card was drawn (Parasite Paracide).
     Drawn,
+    /// This card, face-up on the field, was returned to the Deck: it
+    /// activates there (Serpentine Princess).
+    ReturnedToDeck,
+    /// This card, face-up, left the field: its effect applies at once,
+    /// with no chain (Spiritual Energy Settle Machine).
+    LeftField,
+    /// This Equip Card was destroyed by a card effect while equipped: it
+    /// activates in the GY (Smoke Grenade of the Thief).
+    DestroyedWhileEquipped,
+    /// Face-up, monsters of `whose` (their owner) on the field were
+    /// returned to the hand: once each time (Spring of Rebirth).
+    MonsterReturned,
+    /// `from: registered;`: the effect `register_battle_damage(...)`
+    /// activates each time its monster inflicts battle damage on the
+    /// user's opponent that turn (The Secret of the Bandit).
+    Registered,
     /// Face-up, its controller discarded from the hand (Forced
     /// Requisition, after its activation).
     Discards,
@@ -465,6 +493,15 @@ pub enum Continuous {
     /// `one_attacker()`: one monster attacks each Battle Phase (The Dark
     /// Door).
     OneAttacker,
+    /// `redo_coin_toss()`: once per turn, its controller may toss their
+    /// coin(s) again (Second Coin Toss).
+    RedoCoinToss,
+    /// `deck_top_revealed()`: the top card of each Deck is face-up
+    /// (Convulsion of Nature).
+    DeckTopRevealed,
+    /// `gains_become_damage($opp)`: LP those players would gain is damage
+    /// instead (Bad Reaction to Simochi).
+    GainsBecomeDamage { who: Controller },
     /// `no_grave_banish(who)`: those players can't banish cards from either
     /// GY (Kycoo the Ghost Destroyer).
     NoGraveBanish { who: Controller },

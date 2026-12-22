@@ -15,6 +15,38 @@ impl Duel {
             .collect()
     }
 
+    /// The card at `r` isn't destroyed by the effect resolving: Heart of
+    /// Clear Water's monster by an effect that targets it, Fusion Sword
+    /// Murasame Blade by any card effect, a card with Magic Reflector's
+    /// counter by another card's (the counter goes instead).
+    fn spared_destruction(&mut self, r: CardRef) -> bool {
+        let Some(me) = self.tracked(r) else { return false };
+        let (source, targets) = self.effect_link.clone().unwrap_or_default();
+        if self.rule_on(crate::script::op::rule::EFFECT_DESTROY_PROOF, r) {
+            return true;
+        }
+        if targets.contains(&me) && self.rule_on(crate::script::op::rule::TARGETED_DESTROY_PROOF, r) {
+            return true;
+        }
+        if source != Some(me)
+            && let Some(f) = self.field_card_mut(r).filter(|f| f.shields > 0)
+        {
+            f.shields -= 1;
+            return true;
+        }
+        false
+    }
+
+    /// A face-up card left the field from `r`: its `left_field(this)`
+    /// effect applies, with no chain (Spiritual Energy Settle Machine).
+    fn left_field_effect(&mut self, r: CardRef, card: CardId, is: Tracked) {
+        let Some(effect) = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::LeftField)) else { return };
+        if self.negated_at(r) {
+            return;
+        }
+        self.spawned.push(Todo::Unchained(Pending { player: r.player, source: r, card, trigger: Trigger::LeftField, trigger_card: None, is: Some(is), trigger_id: None, effect }));
+    }
+
     pub(super) fn take(&mut self, r: CardRef, ev: &mut Vec<Event>) -> Option<(Card, bool)> {
         let p = r.player;
         match r.loc {
@@ -27,6 +59,9 @@ impl Duel {
                 let atk = if face_up { self.atk(r) } else { self.base_atk(r) };
                 let ended = self.ended_with(r);
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
+                if face_up {
+                    self.left_field_effect(r, m.card, m.tracked());
+                }
                 self.left_atk.push(Left { at: r, card: m.card, atk, face_up, marked: m.marked });
                 if m.marked {
                     self.marked_left.push(m.uid);
@@ -51,6 +86,9 @@ impl Duel {
             Location::SpellTrap | Location::FieldZone => {
                 let ended = self.ended_with(r);
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
+                if s.position.is_face_up() {
+                    self.left_field_effect(r, s.card, s.tracked());
+                }
                 self.left_atk.push(Left { at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
                 if s.marked {
                     self.marked_left.push(s.uid);
@@ -230,6 +268,12 @@ impl Duel {
     /// (Nobleman of Crossout). From the hand or Deck too (Chain
     /// Destruction).
     pub(super) fn destroy_as(&mut self, r: CardRef, battle: bool, banish: bool, ev: &mut Vec<Event>) -> bool {
+        if !battle && self.spared_destruction(r) {
+            return false;
+        }
+        // An Equip Card destroyed while equipped (Smoke Grenade of the
+        // Thief): its trigger in the GY.
+        let equipped = !battle && r.loc == Location::SpellTrap && self.field_card(r).is_some_and(|f| f.equipped_to.is_some() && !f.tie.link);
         let owner = self.owner_of(r);
         let set_card = matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.field_card(r).is_some_and(|f| !f.position.is_face_up());
         // Timidity.
@@ -261,6 +305,9 @@ impl Duel {
             }
         } else {
             self.put_in_grave(owner, moved, proper);
+            if equipped && let Some(i) = self.players[owner].graveyard.len().checked_sub(1).filter(|&i| self.players[owner].graveyard.card(i).is_some_and(|c| c.id == card)) {
+                self.spawn_trigger_for(r.player, CardRef::grave(owner, i), card, Trigger::DestroyedWhileEquipped, None);
+            }
             // Destroyed by battle: not by anyone's effect.
             if let Some(l) = self.grave_log.last_mut().filter(|l| l.card.uid == moved.uid) {
                 l.destroyed_by = destroyed_by;
@@ -357,6 +404,11 @@ impl Duel {
     /// Change `p`'s LP by `delta`; at 0 they lose.
     pub(super) fn change_lp(&mut self, p: PlayerId, delta: i32, battle: bool, ev: &mut Vec<Event>) {
         if delta == 0 || self.is_over() {
+            return;
+        }
+        // Bad Reaction to Simochi: a gain is damage instead.
+        if delta > 0 && !battle && self.continuous().into_iter().any(|(q, _, c)| matches!(c, Continuous::GainsBecomeDamage { who } if players_for(who, q).contains(&p))) {
+            self.take_damage(p, delta, false, ev);
             return;
         }
         let lp = (self.players[p].lp + delta).max(0);

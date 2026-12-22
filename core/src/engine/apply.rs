@@ -112,6 +112,17 @@ impl Duel {
                     self.resolve_chain(ev);
                 }
             }
+            // Patrician of Darkness: a direct attack, or the monster picked.
+            Action::Pass if self.picking.is_some() && self.choosing_attack_target.is_some() => {
+                self.picking = None;
+                let a = self.choosing_attack_target.take().expect("checked");
+                self.attack_target_picked(a, None, ev);
+            }
+            Action::Pick { card } if self.picking.is_some() && self.choosing_attack_target.is_some() => {
+                self.picking = None;
+                let a = self.choosing_attack_target.take().expect("checked");
+                self.attack_target_picked(a, Some(card), ev);
+            }
             // An "up to" pick stops here (The Cheerful Coffin).
             Action::Pass if self.picking.is_some() => {
                 self.picking = None;
@@ -455,6 +466,10 @@ impl Duel {
                     if self.normal_draw_given_up != Some(self.turn) {
                         self.draw(player, ev);
                     }
+                }
+                Todo::Unchained(p) => {
+                    let source = p.is.and_then(|t| self.find(t)).unwrap_or(p.source);
+                    self.resolve_unchained(p.player, source, p.card, p.effect, p.trigger, &[], false, ev);
                 }
                 Todo::RunLater(l) => {
                     let source = CardRef::grave(l.owner, self.players[l.owner].graveyard.len().saturating_sub(1));

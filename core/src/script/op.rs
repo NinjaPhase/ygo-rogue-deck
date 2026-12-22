@@ -728,6 +728,33 @@ ops! {
     /// The next Trap Card this effect Special Summons is a Normal Monster
     /// with these: Type, Attribute, Level, ATK, DEF (Embodiment of Apophis).
     AsTrapMonster = 0xEF, "as_trap_monster", [Smart, Smart, Smart, Smart, Smart];
+    /// Monsters, an ATK and a DEF: their ATK/DEF become these, as their
+    /// original ones, while they stay face-up (Twin-Headed Behemoth).
+    SetBaseStats = 0xF0, "set_base_stats", [];
+    /// Players: the card's `from: later;` effect resolves at the start of
+    /// their next Draw Phase, before the draw, with no chain (Maharaghi).
+    LaterDraw = 0xF1, "at_draw_phase", [];
+    /// Monsters: each time one inflicts battle damage on the user's
+    /// opponent this turn, the card's `from: registered;` effect
+    /// activates, once however many copies (The Secret of the Bandit).
+    RegisterBattleDamage = 0xF2, "register_battle_damage", [];
+    /// The monsters that battle from now on this turn are destroyed at the
+    /// end of the Battle Phase (After the Struggle).
+    StruggleEnd = 0xF3, "destroy_battled_at_battle_end", [];
+    /// Cards: each gets a counter that is removed instead of the card
+    /// being destroyed by another card's effect (Magic Reflector).
+    AddShield = 0xF4, "add_shield", [];
+    /// Players: the battle damage they are about to take in this damage
+    /// calculation (Nutrient Z).
+    BattleDamageAmount = 0xF5, "battle_damage_amount", [];
+    /// Whether it is Main Phase 1 (The Secret of the Bandit).
+    InMainPhase1 = 0xF6, "main_phase_1", [];
+    /// `both_players: true;`: either player can use this face-up card's
+    /// effect, whoever controls it (Royal Oppression).
+    BothPlayers = 0xF7, "both_players", [];
+    /// `maintenance: true;`: a phase effect that applies with no chain, as
+    /// a card's upkeep (Spirit's Invitation's 500 LP).
+    Maintenance = 0xF8, "maintenance", [];
 
     // Pharaonic Guardian and the promos before it (0x130 on).
     /// Monsters: their attacks pierce till the end of the turn (Exarion
@@ -793,8 +820,8 @@ pub mod summon_rule {
     /// `materials_only`: a Fusion Summon of it uses only its listed
     /// materials, no substitute (Dark Balter the Terrible).
     pub const MATERIALS_ONLY: u16 = 4;
-    /// `no_special_summon`: it can't be Special Summoned (the Spirit
-    /// monsters).
+    /// `no_special_summon`: it can't be Special Summoned at all (the
+    /// Spirit monsters).
     pub const NO_SPECIAL_SUMMON: u16 = 5;
     /// `can_tribute(3, monster | spell_trap)`: it may be Tribute Summoned
     /// (not Set) by Tributing that many, while the opponent controls a
@@ -916,6 +943,41 @@ pub mod rule {
     /// attack twice each Battle Phase while the opponent controls a monster
     /// (Tyrant Dragon).
     pub const SECOND_ATTACK_IF_MONSTER: u16 = 23;
+    /// `no_spirit_return(<filter>)`: the Spirit monsters it holds for
+    /// don't return to the hand in the End Phase (Spiritual Energy Settle
+    /// Machine: `spirit`).
+    pub const NO_SPIRIT_RETURN: u16 = 24;
+    /// `choose_attack_targets(<filter>)`: the controller picks the attack
+    /// target of each attack by a monster it holds for (Patrician of
+    /// Darkness: `!controlled`).
+    pub const CHOOSE_ATTACK_TARGETS: u16 = 25;
+    /// `direct_attack_only(<filter>)`: the monsters it holds for can only
+    /// attack directly, whatever the opponent controls (Inaba White
+    /// Rabbit: `this_card`).
+    pub const DIRECT_ATTACK_ONLY: u16 = 26;
+    /// `halve_battle_damage(<filter>)`: the battle damage the monsters it
+    /// holds for inflict on the opponent is halved, rounded up (Susa
+    /// Soldier: `this_card`).
+    pub const HALVE_BATTLE_DAMAGE: u16 = 27;
+    /// `attack_all(<filter>)`: the monsters it holds for can attack each
+    /// monster the opponent controls once each Battle Phase (Asura Priest).
+    pub const ATTACK_ALL: u16 = 28;
+    /// `cannot_be_destroyed_by_targeting(<filter>)`: the monsters it holds
+    /// for aren't destroyed by an effect that targets them (Heart of Clear
+    /// Water: `equipped`).
+    pub const TARGETED_DESTROY_PROOF: u16 = 29;
+    /// `cannot_be_destroyed_by_effects(<filter>)`: the cards it holds for
+    /// aren't destroyed by card effects (Fusion Sword Murasame Blade,
+    /// while equipped: `this_card & equip_card`).
+    pub const EFFECT_DESTROY_PROOF: u16 = 30;
+    /// `lower_level(<filter>)`: the monsters it holds for, in the hand and
+    /// face-up on the field, are 1 Level lower, to no less than 1 (A
+    /// Legendary Ocean).
+    pub const LOWER_LEVEL: u16 = 31;
+    /// `copy_linked_stats(<filter>)`: the monsters it holds for have the
+    /// ATK and DEF the monster they are linked to has now, whatever else
+    /// applies (Gradius' Option: `this_card`).
+    pub const COPY_LINKED_STATS: u16 = 32;
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -1141,6 +1203,15 @@ pub mod continuous {
     /// `monster_grave_damage(<n>)`: each Monster Card sent from a Monster
     /// Zone to the GY deals its owner `n` (Fatal Abacus).
     pub const MONSTER_GRAVE_DAMAGE: u16 = 46;
+    /// `redo_coin_toss()`: once per turn, its controller may toss their
+    /// coin(s) again (Second Coin Toss).
+    pub const REDO_COIN_TOSS: u16 = 47;
+    /// `deck_top_revealed()`: both Decks are upside down: the top card of
+    /// each is face-up for both players (Convulsion of Nature).
+    pub const DECK_TOP_REVEALED: u16 = 48;
+    /// `gains_become_damage($opp)`: LP they would gain is damage instead
+    /// (Bad Reaction to Simochi).
+    pub const GAINS_BECOME_DAMAGE: u16 = 49;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -1193,9 +1264,12 @@ pub mod limit {
     /// Once per chain, each copy ("not twice in one chain": Skull Lair):
     /// `once_per_chain`.
     pub const ONCE_PER_CHAIN: u16 = 4;
-    /// Once per Duel for its player, by the card's name (Exchange of the
-    /// Spirit): `once_per_duel_by_name`.
+    /// Once per duel for its player, by the card's name (Twin-Headed
+    /// Behemoth): `once_per_duel_by_name`.
     pub const ONCE_PER_DUEL_BY_NAME: u16 = 5;
+    /// Once in each battle, each copy (Injection Fairy Lily):
+    /// `once_per_battle`.
+    pub const ONCE_PER_BATTLE: u16 = 6;
 }
 
 /// `target`'s flags: `select = true`, the player picks even when there is
@@ -1362,6 +1436,21 @@ pub mod event {
     /// `damage_calculation(this)`: damage calculation of a battle this
     /// monster is in starts, before the players' window (Cipher Soldier).
     pub const DAMAGE_CALCULATION: u16 = 32;
+    /// `returned_to_deck(this)`: this card, face-up on the field, was
+    /// returned to the Deck; it activates there (Serpentine Princess).
+    pub const RETURNED_TO_DECK: u16 = 33;
+    /// `left_field(this)`: this card, face-up, left the field; its effect
+    /// applies at once, with no chain (Spiritual Energy Settle Machine).
+    pub const LEFT_FIELD: u16 = 34;
+    /// `destroyed_while_equipped(this)`: this Equip Card was destroyed by a
+    /// card effect while equipped; it activates in the GY (Smoke Grenade
+    /// of the Thief).
+    pub const DESTROYED_WHILE_EQUIPPED: u16 = 35;
+    /// `monster_returned_to_hand(<whose>)`: monsters on the field returned
+    /// to their owner's hand, `whose` the owners; a trigger of a face-up
+    /// card, once each time (Spring of Rebirth). `$event.card` is the
+    /// first of them its conditions hold for (Spirit's Invitation).
+    pub const MONSTER_RETURNED: u16 = 36;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -1394,6 +1483,9 @@ pub const FROM_GRANTED: u16 = 103;
 /// `from: later;`: the effect `at_end_phase(<player>)` schedules (Sinister
 /// Serpent).
 pub const FROM_LATER: u16 = 104;
+/// `from: registered;`: the effect `register_battle_damage(...)` makes
+/// activate (The Secret of the Bandit).
+pub const FROM_REGISTERED: u16 = 105;
 
 pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_zone", "spell_trap_zone", "field_zone", "extra_deck"];
 
@@ -1413,10 +1505,6 @@ pub const MORE_PROPS: &[&str] = &["tributes", "zone", "defeated"];
 
 /// More tests, numbered from `MORE_BASE`.
 pub const MORE_TESTS: &[&str] = &[
-    // Normal Summoned or flipped face-up this turn (a Spirit monster).
-    "summoned_or_flipped_this_turn",
-    // Kept on the field in the End Phase by another card (Spirits).
-    "kept_on_field",
     // A Toon monster.
     "toon",
     // The attack's target, that the attack turned face-up (Giant Axe Mummy).
@@ -1469,7 +1557,7 @@ pub fn name_of(first: &[&'static str], more: &[&'static str], k: usize) -> Optio
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 34] = [
+pub const TESTS: [&str; 40] = [
     "face_up",
     "face_down",
     "monster",
@@ -1535,6 +1623,22 @@ pub const TESTS: [&str; 34] = [
     // A Normal Monster, Normal Spell or Normal Trap (Dark Balter the
     // Terrible's "Normal Spell Card").
     "normal",
+    // A Spirit monster (Fengsheng Mirror).
+    "spirit",
+    // On the field, Normal Summoned or flipped face-up this turn (a
+    // Spirit returns to the hand).
+    "summoned_or_flipped_this_turn",
+    // In the GY, destroyed on the field and sent there this turn
+    // (Twin-Headed Behemoth).
+    "destroyed_this_turn",
+    // A face-up card's `no_spirit_return(<filter>)` holds for it
+    // (Spiritual Energy Settle Machine).
+    "kept_on_field",
+    // A card whose effect on the chain Special Summons (Royal Oppression).
+    "summons_monsters",
+    // The monster this card equips or is linked to (Heart of Clear
+    // Water's `cannot_be_destroyed_by_battle(equipped)`).
+    "equipped",
 ];
 
 /// What a `lists:` entry lists a card for.

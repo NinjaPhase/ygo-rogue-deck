@@ -78,6 +78,8 @@ pub enum Happening {
     Equipped { at: CardRef, card: CardId },
     /// `player` drew, in their Draw Phase's draw or not (Appropriate).
     Drew { player: PlayerId, in_draw_phase: bool },
+    /// The card at `at` was drawn by its player's normal draw (Drop Off).
+    NormalDraw { at: CardRef, card: CardId },
     /// A monster of `player`'s went from the field to the hand by an
     /// effect of `by`'s (Major Riot).
     Returned { player: PlayerId, by: PlayerId },
@@ -186,6 +188,23 @@ pub struct Later {
     pub effect: usize,
     /// In the End Phase of `turn` itself, whoever's (Super Rejuvenation).
     pub same_turn: bool,
+    /// At the start of `whose` next Draw Phase, before the draw, instead
+    /// of the End Phase (Maharaghi).
+    pub draw: bool,
+}
+
+/// A `from: registered;` effect waiting for its monster's battle damage
+/// this turn (The Secret of the Bandit).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Registered {
+    pub player: PlayerId,
+    pub turn: u32,
+    pub card: CardId,
+    /// The card with the effect.
+    pub is: Option<Tracked>,
+    pub effect: usize,
+    /// The monster's uid.
+    pub monster: u32,
 }
 
 /// A card that went to a GY this turn, and why (`destroyed_in_battle`,
@@ -440,6 +459,9 @@ pub(super) enum Todo {
     SummonGroup { group: [Option<(CardRef, CardId)>; 10], kind: SummonKind },
     /// A card's `from: later;` effect, due now (Sinister Serpent).
     RunLater(Later),
+    /// An effect that applies at once, with no chain, from wherever its
+    /// card is now (`left_field(this)`: Spiritual Energy Settle Machine).
+    Unchained(Pending),
     /// The chain is done: `player` Normal Summons or Sets 1 monster for the
     /// effect of `card` (`normal_summon_or_set`).
     EffectSummon { player: PlayerId, card: CardId },
