@@ -16,6 +16,10 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 - **First gap**: the earliest set with a card that needs a script. Everything released before it is playable.
 - A Normal Monster is playable without a script. Prints that can't be used in a Duel (the original
   Egyptian God Cards, tournament prize versions, novelty cards) aren't counted.
+- **[GX]**: a Yu-Gi-Oh! GX era set (`sets.era`). The game is Duel Monsters only for now: its GX
+  cards are locked, never handed out, and not counted here (rule `gx-cards-locked`).
+
+Locked GX cards: Premium Pack 8 (PP8) [GX]: Elemental HERO Avian, Elemental HERO Burstinatrix, Elemental HERO Flame Wingman, Blood Sucker; V Jump February 2005 promotional card (VJ0502) [GX]: Elemental HERO Flame Wingman.
 
 ## OCG
 
@@ -41,8 +45,8 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 200
 | 2004-11-03 | Yu-Gi-Oh! The Movie preview distribution card (OMOV) | 0/1 | 1 |
 | 2004-11-25 | Flaming Eternity | 7/60 | 53 |
 | 2004-11-25 | Flaming Eternity: Vendor Edition | 5/35 | 0 |
-| 2004-12-09 | Structure Deck: Dragon's Roar | 27/28 | 1 |
-| 2004-12-09 | Structure Deck: Zombie Madness | 27/28 | 1 |
+| 2004-12-09 | Structure Deck: Dragon's Roar (OSD1) | 27/28 | 1 |
+| 2004-12-09 | Structure Deck: Zombie Madness (OSD2) | 27/28 | 1 |
 
 ## TCG
 
@@ -60,8 +64,8 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
-| 2005-01-01 | Structure Deck: Dragon's Roar (SD1) | 27/28 | 1 from Structure Deck: Dragon's Roar |
-| 2005-01-01 | Structure Deck: Zombie Madness (SD2) | 27/28 | 1 from Structure Deck: Zombie Madness |
+| 2005-01-01 | Structure Deck: Dragon's Roar (SD1) | 27/28 | 1 from Structure Deck: Dragon's Roar (OSD1) |
+| 2005-01-01 | Structure Deck: Zombie Madness (SD2) | 27/28 | 1 from Structure Deck: Zombie Madness (OSD2) |
 
 ## Sources
 

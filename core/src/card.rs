@@ -168,6 +168,9 @@ pub struct CardSet {
     /// In only this share of the shops' pack rotations (Stinkers: 0.25);
     /// `None`: in all of them.
     pub shop_chance: Option<f64>,
+    /// A Yu-Gi-Oh! GX era set (`sets.era = 'gx'`): listed, and its GX cards
+    /// locked ([`CardDb::is_gx`]).
+    pub gx: bool,
 }
 
 impl CardSet {
@@ -394,6 +397,8 @@ pub struct CardDb {
     archetypes: HashMap<CardId, Vec<String>>,
     /// Only ready content can be acquired (see [`CardDb::gate`]).
     gated: bool,
+    /// Yu-Gi-Oh! GX era cards (`cards.era = 'gx'`): locked ([`CardDb::is_gx`]).
+    gx: std::collections::HashSet<CardId>,
 }
 
 impl CardDb {
@@ -406,6 +411,7 @@ impl CardDb {
             alt_arts: HashMap::new(),
             archetypes: HashMap::new(),
             gated: false,
+            gx: std::collections::HashSet::new(),
         };
         db.index_alt_arts();
         db
@@ -577,9 +583,23 @@ impl CardDb {
     }
 
     /// `id` plays as printed: it is in the database and needs no script it
-    /// lacks (`unimplemented`). Ungated, any card in the database is.
+    /// lacks (`unimplemented`), and it isn't a locked GX card
+    /// ([`CardDb::is_gx`]). Ungated, any card in the database is.
     pub fn is_ready(&self, id: CardId) -> bool {
-        self.cards.get(&id).is_some_and(|c| !self.gated || !c.unimplemented)
+        self.cards.get(&id).is_some_and(|c| !self.gated || (!c.unimplemented && !self.is_gx(id)))
+    }
+
+    /// `id` is a Yu-Gi-Oh! GX era card (`cards.era = 'gx'`): the game is
+    /// Duel Monsters only for now, so it is locked: never acquirable, and a
+    /// set or deck holding it is never ready. Cards the old engine had stay
+    /// unlocked though printed in a GX set (rule `gx-cards-locked`).
+    pub fn is_gx(&self, id: CardId) -> bool {
+        self.gx.contains(&id)
+    }
+
+    /// Mark `id` a GX card (tests; the database's `cards.era` otherwise).
+    pub fn set_gx(&mut self, id: CardId) {
+        self.gx.insert(id);
     }
 
     /// Every card of `ids` is ready.
@@ -683,6 +703,7 @@ impl CardDb {
             });
         }
         let mut db = Self::from_cards(cards);
+        db.gx = load_gx(&conn)?;
         db.sets = load_sets(&conn)?;
         db.relations = load_relations(&conn)?;
         db.relations.retain(|id, _| db.cards.contains_key(id));
@@ -820,6 +841,19 @@ impl CardDb {
     }
 }
 
+/// The GX era cards (`cards.era = 'gx'`); none in a database without the
+/// column.
+fn load_gx(conn: &rusqlite::Connection) -> Result<std::collections::HashSet<CardId>, DuelError> {
+    let has_era: bool =
+        conn.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('cards') WHERE name = 'era')", [], |r| r.get(0))?;
+    if !has_era {
+        return Ok(Default::default());
+    }
+    let mut stmt = conn.prepare("SELECT id FROM cards WHERE era = 'gx'")?;
+    let ids = stmt.query_map([], |r| r.get::<_, CardId>(0))?.collect::<Result<_, _>>()?;
+    Ok(ids)
+}
+
 /// Booster sets and their card lists. A database without the `sets` table
 /// (older card files) simply has no sets.
 fn load_sets(conn: &rusqlite::Connection) -> Result<Vec<CardSet>, DuelError> {
@@ -850,8 +884,10 @@ fn load_sets(conn: &rusqlite::Connection) -> Result<Vec<CardSet>, DuelError> {
     let art_col = if has_column("set_cards", "art")? { "art" } else { "NULL" };
     // And regions after those.
     let region_cols = if has_column("sets", "region")? { "region, complete" } else { "'tcg', 1" };
+    // And eras after those.
+    let era_col = if has_column("sets", "era")? { "era" } else { "NULL" };
     let mut stmt = conn.prepare(&format!(
-        "SELECT code, name, pack_image, price, pack_size, {odds_cols}, {kind_cols}, {region_cols} FROM sets"
+        "SELECT code, name, pack_image, price, pack_size, {odds_cols}, {kind_cols}, {region_cols}, {era_col} FROM sets"
     ))?;
     let rows = stmt
         .query_map([], |r| {
@@ -877,6 +913,7 @@ fn load_sets(conn: &rusqlite::Connection) -> Result<Vec<CardSet>, DuelError> {
                     incomplete: r.get::<_, i64>(10)? == 0,
                     shop: None,
                     shop_chance: None,
+                    gx: r.get::<_, Option<String>>(11)?.as_deref() == Some("gx"),
                 },
                 r.get::<_, Option<f64>>(5)?,
                 r.get::<_, Option<String>>(6)?,
@@ -1044,6 +1081,7 @@ impl CustomPack {
             region: self.region,
             incomplete: false,
             shop_chance: self.shop_chance,
+            gx: false,
         }
     }
 }

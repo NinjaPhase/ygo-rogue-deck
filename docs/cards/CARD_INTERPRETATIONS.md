@@ -78,6 +78,15 @@ another replaces its text: the file holds only rules in force.
   Yugipedia's Set chronology's: Series 4 starts with Soul of the Duelist
   (`series4/soul_of_the_duelist/`), and a set goes in the series of its
   OCG release. (user, was D105)
+- `gx-cards-locked` - The game is Duel Monsters only for now: Yu-Gi-Oh! GX
+  era cards are locked, never handed out (packs, picks, shops, decks), and
+  not scripted until the user unlocks them. The GX era starts with The
+  Lost Millennium (OCG, 24 February 2005); Premium Pack 8 and the V Jump
+  February 2005 card are GX sets too. A GX set is imported with
+  `"era": "gx"` (`sets.era`), and the cards it adds get `cards.era = 'gx'`
+  (`CardDb::is_gx`). Cards the old engine already had stay unlocked though
+  a GX set prints them: Overpowering Eye (Premium Pack 8, Bonz's card) and
+  The Lost Millennium's Brain Control, Batteryman AA and the rest. (user)
 - `printed-numbers-kept` - A set's card numbers come from its Yugipedia
   list (`MR-01`); never make numbers up. A number missing from `set_cards`
   is a gap in the import: report it, don't invent the card. (for review,
