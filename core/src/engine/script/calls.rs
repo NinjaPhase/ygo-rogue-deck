@@ -1093,6 +1093,22 @@ impl Duel {
                     }
                 }
             }
+            // The Wicked Avatar: no Spell or Trap Card activations for those
+            // players until the end of their n-th turn from now.
+            "no_spell_trap_activations_for" => {
+                let n = as_int(st.stack.pop());
+                for p in as_players(st.stack.pop()) {
+                    let mut left = n;
+                    let mut t = turn;
+                    while left > 0 {
+                        self.lasting.no_spell_trap_use.push((p, t));
+                        if (t - turn) % 2 == 0 && p == self.turn_player || (t - turn) % 2 == 1 && p != self.turn_player {
+                            left -= 1;
+                        }
+                        t += 1;
+                    }
+                }
+            }
             // Level Conversion Lab: the Level of those cards is `n` this turn.
             "set_level_this_turn" => {
                 let n = as_int(st.stack.pop()).clamp(1, 12) as u8;

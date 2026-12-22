@@ -1,0 +1,12 @@
+// V Jump June 2005 promotional card: 1 card with an effect not scripted
+// before.
+
+// Rule `wicked-gods`: three Tributes, never Special Summoned, and the halving
+// is the last of its stats, for every other monster, a Wicked God included.
+card the_wicked_dreadroot {
+    summon_condition: no_special_summon, must_tribute(3, monster);
+    effect {
+        label: "This card cannot be Special Summoned. This card cannot be Normal Summoned or Set except by Tributing 3 monsters. Halve the ATK and DEF of all monsters on the field, except this card.";
+        continuous: [ halves_other_monsters(this_card) ];
+    }
+}

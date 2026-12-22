@@ -1243,6 +1243,10 @@ pub mod calls {
         // The Level of those cards in the hand or face-up on the field is
         // that number until the end of the turn (Level Conversion Lab).
         ("set_level_this_turn", "ci", 'n'),
+        // `no_spell_trap_activations_for(players, n)`: those players can't
+        // activate Spell or Trap Cards from now to the end of their n-th
+        // turn (this turn too, if it is theirs): The Wicked Avatar.
+        ("no_spell_trap_activations_for", "pi", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1284,7 +1288,10 @@ pub mod summon_rule {
     /// `must_tribute(3, DRAGON)`: Tribute Summoned or Set only by Tributing
     /// that many monsters of the Type (Victory Dragon). The Type's index,
     /// the count from bit 8 up.
+    /// `must_tribute(3, monster)`: any monsters, the Type byte 0xFF (The
+    /// Wicked Gods).
     pub const MUST_TRIBUTE: u16 = 65;
+    pub const ANY_MONSTER: u32 = 0xFF;
     /// `can_tribute(3, monster | spell_trap)`: it may be Tribute Summoned
     /// (not Set) by Tributing that many, while the opponent controls a
     /// monster (`EXTRA_FOR_MONSTERS`) or a Spell or Trap (Gilford the
@@ -1706,6 +1713,10 @@ pub mod rule {
     /// `takes_no_effect_damage(this_card)`: while it is face-up, its
     /// controller takes no effect damage (Des Wombat).
     pub const NO_EFFECT_DAMAGE_WHILE: u16 = 201;
+    /// `halves_other_monsters(this_card)`: while it is face-up, the ATK and
+    /// DEF of every other monster on the field are halved (rounded up) once
+    /// the rest of their stats are worked out (The Wicked Dreadroot).
+    pub const HALVES_OTHER_MONSTERS: u16 = 202;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1809,6 +1820,7 @@ pub mod rule {
         ("negate_first_spell_targeting", NEGATE_FIRST_SPELL_TARGETING),
         ("cannot_be_tributed", CANNOT_BE_TRIBUTED),
         ("takes_no_effect_damage", NO_EFFECT_DAMAGE_WHILE),
+        ("halves_other_monsters", HALVES_OTHER_MONSTERS),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -2113,11 +2125,15 @@ pub mod step {
     pub const END_PHASE: u16 = 3;
     /// A trigger at the end of that player's Battle Phase (Vampire Baby).
     pub const BATTLE_PHASE_END: u16 = 4;
-    pub const NAMES: [(&str, u16); 4] = [
+    /// A trigger as that player's Draw Phase starts, before the normal
+    /// draw (Cyber Archfiend).
+    pub const DRAW_PHASE: u16 = 5;
+    pub const NAMES: [(&str, u16); 5] = [
         ("standby_phase", STANDBY_PHASE),
         ("damage_calculation", DAMAGE_CALCULATION),
         ("end_phase", END_PHASE),
         ("battle_phase_end", BATTLE_PHASE_END),
+        ("draw_phase", DRAW_PHASE),
     ];
 }
 

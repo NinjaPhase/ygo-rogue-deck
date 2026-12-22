@@ -270,10 +270,11 @@ impl Duel {
             let summon_ok = summon_ok && self.summon_rule(id, crate::script::op::summon_rule::SET_ONLY).is_none();
             // Victory Dragon: 3 Dragons, Set or Summoned.
             if let Some(n) = self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE) {
-                let dragons = self.grave_summon_tributes(p, n & 0xFF);
+                let any = n & 0xFF == crate::script::op::summon_rule::ANY_MONSTER;
+                let dragons = if any { Vec::new() } else { self.grave_summon_tributes(p, n & 0xFF) };
                 for tributes in self.tribute_options(p, (n >> 8) as usize) {
                     let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
-                    if !gone.iter().all(|r| dragons.contains(r)) {
+                    if !any && !gone.iter().all(|r| dragons.contains(r)) {
                         continue;
                     }
                     if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {

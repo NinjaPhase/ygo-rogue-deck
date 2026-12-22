@@ -1,0 +1,21 @@
+// V Jump March 2007 promotional card: 1 card with effects not scripted
+// before.
+
+// Rule `wicked-gods`: its "?" ATK and DEF are 0 and what the formula adds.
+card the_wicked_eraser {
+    summon_condition: no_special_summon, must_tribute(3, monster);
+    effect {
+        label: "This card cannot be Special Summoned. This card cannot be Normal Summoned or Set except by Tributing 3 monsters. The ATK and DEF of this card are each equal to the number of cards your opponent controls x 1000.";
+        continuous: [ boost(this, 1000, 1000, per = count(card, $opp.field)) ];
+    }
+    effect {
+        label: "When this card is destroyed and sent to the Graveyard, destroy all cards on the field.";
+        condition: [ when(destroyed_to_graveyard(this)) ];
+        resolve: [ destroy(all(card, ($user | $opp).field)) ];
+    }
+    effect {
+        label: "During your Main Phase, you can destroy this card.";
+        condition: [ count(face_up, this) > 0 ];
+        resolve: [ destroy(all(face_up, this)) ];
+    }
+}

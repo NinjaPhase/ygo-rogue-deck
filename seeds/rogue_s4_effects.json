@@ -1,0 +1,102 @@
+{
+ "name": "Rogue Series 3 to 5 later cards: effects",
+ "desc": "Turn 3, your Main Phase 1. Your hand holds every later card Rogue Mode uses that has a script (Spells, Monsters and the Traps that don't fit the 5 Spell/Trap Zones); the first 5 Traps are Set. The opponent has Sangan, Big Koala, Dark Magician, Blue-Eyes White Dragon and Silver Fang in Attack Position. Try each one's text: Blast Magician (give it Spell Counters by activating Spells), Deck Devastation Virus (Tribute a DARK 2000+ ATK monster), Pole Position, Summoner Monk, Criosphinx, Level Conversion Lab (roll a die), Exxod (needs a Hieracosphinx or Criosphinx to Tribute), Cyber Archfiend (hold an empty hand), Silent Magician LV4 (5 Spell Counters, then your Standby Phase). Fusion cards of the list are not in the seed.",
+ "seed": 2026,
+ "board": {
+  "turn": 3,
+  "active": "you",
+  "phase": "main1",
+  "you": {
+   "lp": 8000,
+   "hand": [
+    "Jurassic World",
+    "Canyon",
+    "Cup of Ace",
+    "Shifting Shadows",
+    "Battery Charger",
+    "Magical Mallet",
+    "Brain Control",
+    "Magical Stone Excavation",
+    "Summoner Monk",
+    "Gambler of Legend",
+    "Medusa Worm",
+    "Warrior Lady of the Wasteland",
+    "Des Wombat",
+    "Caius the Shadow Monarch",
+    "Dandylion",
+    "Criosphinx",
+    "Batteryman C",
+    "Ultimate Insect LV7",
+    "Botanical Lion",
+    "Blast Magician",
+    "Hydrogeddon",
+    "Electric Virus",
+    "Moai Interceptor Cannons",
+    "Archfiend General",
+    "Batteryman D",
+    "Exxod, Master of The Guard",
+    "Oxygeddon",
+    "Cyber Archfiend",
+    "Batteryman AA",
+    "Gandora the Dragon of Destruction",
+    "Silent Magician LV8",
+    "Raiza the Storm Monarch",
+    "Sand Moth",
+    "Silent Magician LV4",
+    "Guardian Statue",
+    "Doomcaliber Knight",
+    "Destroyersaurus",
+    "Fiendish Engine Omega",
+    "Batteryman Charger",
+    "Snipe Hunter",
+    "Great Spirit",
+    "Fire Darts",
+    "The Paths of Destiny",
+    "Pole Position",
+    "Level Conversion Lab"
+   ],
+   "spell_traps": [
+    "Malevolent Catastrophe",
+    "Prepare to Strike Back",
+    "Damage Condenser",
+    "The Selection",
+    "Deck Devastation Virus"
+   ],
+   "monsters": [
+    {
+     "card": "Hieracosphinx",
+     "pos": "atk"
+    },
+    {
+     "card": "Blast Magician",
+     "pos": "atk"
+    }
+   ]
+  },
+  "them": {
+   "lp": 8000,
+   "monsters": [
+    {
+     "card": "Sangan",
+     "pos": "atk"
+    },
+    {
+     "card": "Big Koala",
+     "pos": "atk"
+    },
+    {
+     "card": "Dark Magician",
+     "pos": "atk"
+    },
+    {
+     "card": "Blue-Eyes White Dragon",
+     "pos": "atk"
+    },
+    {
+     "card": "Silver Fang",
+     "pos": "atk"
+    }
+   ]
+  }
+ }
+}

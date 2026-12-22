@@ -135,3 +135,13 @@ card level_conversion_lab {
         ];
     }
 }
+
+card megarock_dragon {
+    summon_condition: special_only, own_procedure_only;
+    summon {
+        label: "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by removing from play a Rock-Type monster(s) in your Graveyard. The original ATK and DEF of this card become the number of Rock-Type monsters you removed from play when you Special Summoned this card x 700.";
+        condition: [ count(monster & race == ROCK, $user.graveyard) > 0 ];
+        cost: [ keep(select(monster & race == ROCK, count(monster & race == ROCK, $user.graveyard), $user.graveyard, up_to = true), 1), remember(count($out.1)), banish($out.1) ];
+        resolve: [ set_base_stats(this, declared() * 700, declared() * 700) ];
+    }
+}

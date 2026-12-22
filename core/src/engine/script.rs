@@ -100,6 +100,9 @@ struct Env {
     /// Planning: a cost's optional pick, not made yet, is left out (Enemy
     /// Controller with nothing Tributed), and its target comes next.
     skipping: bool,
+    /// The card whose effect this is, even once it has left the field (a
+    /// level-up that sent itself as its cost: Silent Swordsman LV5).
+    source: Option<CardId>,
 }
 
 /// How many cards the picks after `pos` (up to its `ret`) take at least.
@@ -124,17 +127,17 @@ fn picks_after(code: &[u8], mut pos: usize) -> usize {
 impl Env {
     /// The effect of the card at `this`, for `me`.
     fn of(me: PlayerId, this: Option<CardRef>, event: Option<CardRef>) -> Env {
-        Env { me, this, event, it: None, outer: None, costing: false, declared: None, skipping: false }
+        Env { me, this, event, it: None, outer: None, costing: false, declared: None, skipping: false, source: None }
     }
 
     /// The effect of a link on the chain.
     fn of_link(l: &Link) -> Env {
-        Env { declared: l.declared, ..Env::of(l.player, Some(l.source), l.trigger_card) }
+        Env { declared: l.declared, source: Some(l.card), ..Env::of(l.player, Some(l.source), l.trigger_card) }
     }
 
     /// The effect that is resolving.
     fn of_ctx(ctx: &Ctx) -> Env {
-        Env::of(ctx.me, ctx.this, ctx.trigger_card)
+        Env { source: Some(ctx.card), ..Env::of(ctx.me, ctx.this, ctx.trigger_card) }
     }
 }
 
@@ -339,7 +342,7 @@ impl Duel {
                 // A Fusion Monster only if it was properly summoned first;
                 // one only a card's effect summons, by that card (Wall
                 // Shadow by Magical Labyrinth) or once it was.
-                let by_this = env.this.and_then(|t| self.card_at(t)).is_some_and(|t| self.db.script(c.id).is_some_and(|s| s.special_only.contains(&t)));
+                let by_this = env.source.or_else(|| env.this.and_then(|t| self.card_at(t))).is_some_and(|t| self.db.script(c.id).is_some_and(|s| s.special_only.contains(&t)));
                 let needs_proper = c.needs_proper() || self.special_only(c.id);
                 c.is_monster()
                     && !c.is_token()
@@ -2743,7 +2746,7 @@ impl Duel {
     /// `vm_suspended`).
     pub(super) fn script_run(&mut self, link: &Link, eff: &EffectDecl, mut st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, _)) = self.script_of(eff, link.card) else { return true };
-        let env = Env::of_ctx(ctx);
+        let mut env = Env::of_ctx(ctx);
         let before = self.effect_player.replace(link.player);
         let before_link = self.effect_link.replace((link.is, link.targets.iter().map(|&(_, _, t)| t).collect()));
         let before_card = self.lasting.effect_card.replace(link.card);
@@ -2770,6 +2773,8 @@ impl Duel {
                         self.chain.push(link.clone());
                         return false;
                     }
+                    // A summon procedure's card is now the monster.
+                    env.this = ctx.this;
                 }
             }
         }

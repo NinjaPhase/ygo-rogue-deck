@@ -236,6 +236,9 @@ pub enum Trigger {
     /// As the Standby Phase of `EffectDecl::during`'s player starts (Blast
     /// Juggler).
     Standby,
+    /// As the Draw Phase of `EffectDecl::during`'s player starts, before
+    /// their normal draw (Cyber Archfiend).
+    DrawPhase,
     /// The card's summon procedure from the hand, with no chain (Larvae
     /// Moth).
     Procedure,

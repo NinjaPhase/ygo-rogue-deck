@@ -41,3 +41,16 @@ card prepare_to_strike_back {
         ];
     }
 }
+
+card cyber_archfiend {
+    effect {
+        label: "At the beginning of your Draw Phase, if you have no cards in your hand, draw 1 more card in addition to your normal draw.";
+        condition: [ during($user.draw_phase), count(card, $user.hand) == 0, count(face_up, this) > 0 ];
+        resolve: [ draw($user, 1) ];
+    }
+    effect {
+        label: "During your End Phase, if you have 1 or more card(s) in your hand, destroy this card.";
+        condition: [ during($user.end_phase), count(card, $user.hand) > 0, count(face_up, this) > 0 ];
+        resolve: [ destroy(all(face_up, this)) ];
+    }
+}

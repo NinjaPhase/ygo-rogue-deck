@@ -871,3 +871,180 @@ fn fiendish_engine_omega_keeps_going_when_it_is_not_boosted() {
     assert!(monster(&d, 0, 0) == Some(FIENDISH_ENGINE_OMEGA));
     assert!(monsters(&d, 0).contains(&82556059));
 }
+
+// Cyber Archfiend.
+
+#[test]
+fn cyber_archfiend_draws_an_extra_card_when_the_hand_is_empty_and_goes_with_a_full_hand() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, CYBER_ARCHFIEND);
+    d.players[0].hand.clear();
+    // Their turn, then ours: the Draw Phase gives 2 cards.
+    next_turn(&mut d, Phase::Main1);
+    let before = d.players[0].hand.len();
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].hand.len() - before, 2, "normal draw and 1 more");
+    // Keeping them to the End Phase destroys it.
+    next_turn(&mut d, Phase::Main1);
+    assert!(in_grave(&d, 0, CYBER_ARCHFIEND));
+}
+
+#[test]
+fn cyber_archfiend_draws_nothing_extra_with_cards_in_hand() {
+    let mut d = duel(&[SILVER_FANG]);
+    atk_pos(&mut d, 0, 0, CYBER_ARCHFIEND);
+    next_turn(&mut d, Phase::Main1);
+    let before = d.players[0].hand.len();
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].hand.len() - before, 1);
+    assert!(in_grave(&d, 0, CYBER_ARCHFIEND), "a card in hand at the End Phase");
+}
+
+// Silent Magician LV4 and LV8.
+
+#[test]
+fn silent_magician_lv4_counts_their_draws_to_5_and_levels_up_in_the_standby_phase() {
+    let mut d = duel(&[]);
+    d.players[0].deck = vec![SILENT_MAGICIAN_LV8].into();
+    atk_pos(&mut d, 0, 0, SILENT_MAGICIAN_LV4);
+    // Their draw in turn 2 puts 1 on it, 500 ATK each.
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[0].monsters[0].as_ref().unwrap().spell_counters, 1);
+    assert_eq!(atk(&d, 0, 0), 1500);
+    // Past the maximum nothing is added.
+    d.players[0].monsters[0].as_mut().unwrap().spell_counters = 5;
+    assert_eq!(atk(&d, 0, 0), 3500);
+    next_turn(&mut d, Phase::Draw);
+    // Its Standby Phase: the player may use it.
+    d.apply(Action::NextPhase).unwrap();
+    assert!(respond(&mut d, m(0, 0), any), "{:?}", d.prompt());
+    run(&mut d);
+    while let PromptKind::Pick { .. } = d.prompt().kind {
+        let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();
+        d.apply(pick).unwrap();
+        run(&mut d);
+    }
+    assert!(in_grave(&d, 0, SILENT_MAGICIAN_LV4));
+    if let PromptKind::ChoosePosition { .. } = d.prompt().kind {
+        let a = d.legal_actions().into_iter().next().unwrap();
+        d.apply(a).unwrap();
+        run(&mut d);
+    }
+    assert_eq!(monsters(&d, 0), vec![SILENT_MAGICIAN_LV8], "{:?} hand {:?} grave {:?}", d.prompt().kind, d.players[0].hand, d.players[0].graveyard);
+}
+
+#[test]
+fn silent_magician_lv8_is_summoned_only_by_lv4_and_ignores_their_spells() {
+    let mut d = duel(&[SILENT_MAGICIAN_LV8, DARK_HOLE]);
+    assert!(options_at(&d, hand0()).is_empty());
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { hand_idx: 0, .. } | Action::SetMonster { hand_idx: 0, .. })));
+    let mut d = theirs(&[], &[DARK_HOLE]);
+    atk_pos(&mut d, 0, 0, SILENT_MAGICIAN_LV8);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    play(&mut d, CardRef::hand(1, 0), any);
+    assert_eq!(monsters(&d, 0), vec![SILENT_MAGICIAN_LV8], "Dark Hole doesn't touch it");
+    assert!(monsters(&d, 1).is_empty());
+}
+
+// The Wicked Gods (rule `wicked-gods`).
+
+fn three_tributes(god: CardId) -> Duel {
+    let mut d = duel(&[god]);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    atk_pos(&mut d, 0, 2, SILVER_FANG);
+    d
+}
+
+#[test]
+fn the_wicked_gods_need_exactly_3_tributes_and_are_never_special_summoned() {
+    for god in [THE_WICKED_DREADROOT, THE_WICKED_ERASER, THE_WICKED_AVATAR] {
+        let mut d = duel(&[god]);
+        atk_pos(&mut d, 0, 0, SILVER_FANG);
+        atk_pos(&mut d, 0, 1, SILVER_FANG);
+        assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { hand_idx: 0, .. } | Action::SetMonster { hand_idx: 0, .. })), "2 aren't enough");
+        atk_pos(&mut d, 0, 2, SILVER_FANG);
+        let tributes: Vec<usize> = d.legal_actions().into_iter().filter_map(|a| match a {
+            Action::NormalSummon { hand_idx: 0, tributes } => Some(tributes.len()),
+            _ => None,
+        }).collect();
+        assert!(!tributes.is_empty() && tributes.iter().all(|&n| n == 3), "{tributes:?}");
+    }
+}
+
+#[test]
+fn the_wicked_dreadroot_halves_every_other_monster() {
+    let mut d = three_tributes(THE_WICKED_DREADROOT);
+    atk_pos(&mut d, 1, 0, BLUE_EYES_WHITE_DRAGON);
+    summon(&mut d, vec![0, 1, 2]);
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), vec![THE_WICKED_DREADROOT]);
+    let z = zone_of(&d, 0, THE_WICKED_DREADROOT);
+    assert_eq!(atk(&d, 0, z), 4000, "itself");
+    assert_eq!(atk(&d, 1, 0), 1500);
+    assert_eq!(d.def(m(1, 0)), 1250);
+}
+
+#[test]
+fn the_wicked_eraser_is_1000_a_card_they_control_and_destroys_everything_when_destroyed() {
+    let mut d = three_tributes(THE_WICKED_ERASER);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    set_trap(&mut d, 1, 0, DAMAGE_CONDENSER);
+    summon(&mut d, vec![0, 1, 2]);
+    run(&mut d);
+    let z = zone_of(&d, 0, THE_WICKED_ERASER);
+    assert_eq!(atk(&d, 0, z), 2000);
+    assert_eq!(d.def(m(0, z)), 2000);
+    // Its owner may destroy it in their Main Phase: everything goes.
+    play(&mut d, m(0, z), any);
+    assert!(monsters(&d, 0).is_empty() && monsters(&d, 1).is_empty());
+    assert!(in_grave(&d, 0, THE_WICKED_ERASER));
+    assert!(d.players[1].spell_traps.iter().all(Option::is_none));
+}
+
+#[test]
+fn the_wicked_avatar_is_100_above_the_highest_other_monster_and_locks_their_spells_and_traps() {
+    let mut d = three_tributes(THE_WICKED_AVATAR);
+    assert_eq!(db().get(THE_WICKED_AVATAR).unwrap().atk, -1);
+    atk_pos(&mut d, 1, 0, BLUE_EYES_WHITE_DRAGON);
+    set_trap(&mut d, 1, 0, DAMAGE_CONDENSER);
+    summon(&mut d, vec![0, 1, 2]);
+    run(&mut d);
+    let z = zone_of(&d, 0, THE_WICKED_AVATAR);
+    assert_eq!(atk(&d, 0, z), 3100);
+    assert_eq!(d.def(m(0, z)), 3100);
+    // Their Spells can't be activated in their next 2 turns, but in the 3rd.
+    d.players[1].hand = vec![DARK_HOLE].into();
+    next_turn(&mut d, Phase::Main1);
+    assert!(options_at(&d, CardRef::hand(1, 0)).is_empty(), "their 1st turn");
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert!(options_at(&d, CardRef::hand(1, 0)).is_empty(), "their 2nd turn");
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert!(!options_at(&d, CardRef::hand(1, 0)).is_empty(), "their 3rd turn");
+}
+
+// Megarock Dragon.
+
+#[test]
+fn megarock_dragon_banishes_rocks_from_the_graveyard_for_700_atk_and_def_each() {
+    let mut d = duel(&[MEGAROCK_DRAGON]);
+    assert!(options_at(&d, hand0()).is_empty(), "no Rock in the Graveyard");
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { hand_idx: 0, .. } | Action::SetMonster { hand_idx: 0, .. })));
+    for _ in 0..3 {
+        d.players[0].graveyard.push(MEDUSA_WORM.into());
+    }
+    // The player's choices are the options: 1, 2 or 3 of them.
+    let sizes: std::collections::BTreeSet<usize> = options_at(&d, hand0()).iter().map(Vec::len).collect();
+    assert_eq!(sizes.into_iter().collect::<Vec<_>>(), vec![1, 2, 3]);
+    start(&mut d, hand0(), |t| t.len() == 2);
+    d.apply(Action::ChoosePosition { defense: false }).unwrap();
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), vec![MEGAROCK_DRAGON]);
+    let z = zone_of(&d, 0, MEGAROCK_DRAGON);
+    assert_eq!(atk(&d, 0, z), 1400);
+    assert_eq!(d.def(m(0, z)), 1400);
+    assert_eq!(d.players[0].banished.len(), 2);
+    assert_eq!(d.players[0].graveyard.len(), 1);
+}

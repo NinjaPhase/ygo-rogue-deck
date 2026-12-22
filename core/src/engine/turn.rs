@@ -157,6 +157,10 @@ impl Duel {
                 self.laters = rest;
                 let any = !due.is_empty();
                 self.spawned.extend(due.into_iter().map(Todo::RunLater));
+                // What happens as the Draw Phase starts (Cyber Archfiend).
+                let before = self.spawned.len();
+                self.phase_triggers(tp, Trigger::DrawPhase);
+                let any = any || self.spawned.len() > before;
                 if !self.normal_draw_triggers(tp) {
                     if any {
                         self.spawned.push(Todo::NormalDraw { player: tp });

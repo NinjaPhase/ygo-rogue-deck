@@ -1,0 +1,34 @@
+// Yu-Gi-Oh! Nightmare Troubadour promotional cards (2005): 2 cards with
+// effects not scripted before.
+
+// Rule `silent-magician-standby`: the level-up is any of its controller's
+// Standby Phases with 5 Spell Counters on it.
+card silent_magician_lv4 {
+    lists: { silent_magician_lv8: special_summon };
+    effect {
+        label: "Each time your opponent draws a card(s), place 1 Spell Counter on this card (max. 5). This card gains 500 ATK for each Spell Counter on it.";
+        continuous: [ spell_counters(5, per_spell = false), boost(this, 500, 0, per = this.spell_counters) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(drew($opp)), count(face_up, this) > 0 ];
+        resolve: [ add_spell_counters(all(face_up, this), 1) ];
+    }
+    effect {
+        label: "During the Standby Phase of your next turn after the 5th Spell Counter is placed on this card: You can send this face-up card with 5 Spell Counters on it to the Graveyard; Special Summon 1 \"Silent Magician LV8\" from your hand or Deck.";
+        condition: [ during($user.standby_phase), count(face_up, this) > 0, this.spell_counters == 5 ];
+        optional: true;
+        prompt: "Send \"Silent Magician LV4\" to the GY to Special Summon \"Silent Magician LV8\" from your hand or Deck?";
+        cost: [ send_to_graveyard(all(face_up, this)) ];
+        resolve: [ special_summon(select(name == silent_magician_lv8 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card silent_magician_lv8 {
+    summon_condition: special_only(by = silent_magician_lv4);
+    lists: { silent_magician_lv4: mention };
+    effect {
+        label: "Cannot be Normal Summoned/Set. Must be Special Summoned by \"Silent Magician LV4\" and cannot be Special Summoned by other ways. Unaffected by your opponent's Spell effects.";
+        continuous: [ unaffected_by_opponents_spells(this_card) ];
+    }
+}
