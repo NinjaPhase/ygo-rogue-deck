@@ -489,6 +489,8 @@ needs `speed: quick;`, or it would be a trigger of the face-up card
 | `destroyed_after_flip()` | The attack that destroyed this card had found it face-down (Atomic Firefly) |
 | `attacked_in_defense()` | In the battle just fought this card was the target, in Defense Position (Legendary Jujitsu Master) |
 | `attacker_atk()`, `defender_def()` | Numbers: the attacker's ATK and its target's DEF as damage was last calculated (Two Thousand Needles) |
+| `has_attacked(player, card_name)` | A monster of that name declared an attack this turn while they controlled it, wherever it is now (Burst Stream of Destruction) |
+| `discarded_to_graveyard()` | A number: how many cards of the last `discard` went to a GY, not elsewhere (Beckoning Light under Banisher of the Light) |
 | `discarded_or_tributed(players, DRAGON)` | A number: their monsters of that Type discarded from the hand or Tributed this turn, by any means (Super Rejuvenation) |
 | `level_sum_possible(level, cards)` | Some of those cards' Levels add up to exactly `level` (The Puppet Magic of Dark Ruler; as a filter's test on the card being checked, the card's own `level`) |
 | `would_discard(players)`, `would_damage(players)` | The link this card answers would surely make one of them discard, or deal one of them effect damage, whatever is chosen or rolled as it resolves (Gravekeeper's Watcher, Barrel Behind the Door; rule `would-damage`) |

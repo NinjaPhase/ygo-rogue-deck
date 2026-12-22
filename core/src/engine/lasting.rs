@@ -105,6 +105,14 @@ pub(super) struct Lasting {
     pub(super) banished_proper: Vec<Uid>,
     /// The monsters destroyed on the field this turn, as they were.
     pub(super) fell: Vec<Fell>,
+    /// How many cards of the last discard went to a GY, not elsewhere
+    /// (Beckoning Light).
+    pub(super) discarded_to_grave: u32,
+    /// The declarations made so far (`FieldCard::declared_at`).
+    pub(super) declares: u32,
+    /// The monsters that declared an attack this turn, by name, and their
+    /// controller then (Burst Stream of Destruction).
+    pub(super) attacked: Vec<(PlayerId, String)>,
     /// The battle whose damage was last calculated.
     pub(super) fought: Option<Fought>,
     /// Who can't activate Spell Cards, and the last turn of it (Sonic

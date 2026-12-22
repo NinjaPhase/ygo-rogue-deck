@@ -3753,9 +3753,12 @@ impl Duel {
             Op::Discard => {
                 let mut done = Vec::new();
                 let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Hand).collect();
+                self.lasting.discarded_to_grave = 0;
                 for (r, moved, _, owner) in self.take_all(&from, ev) {
                     let card = moved.id;
+                    let before = self.players[owner].graveyard.len();
                     self.put_in_grave(owner, moved, false);
+                    self.lasting.discarded_to_grave += (self.players[owner].graveyard.len() > before) as u32;
                     ev.push(Event::Discard { player: r.player, card });
                     self.note_discard(r.player, card);
                     done.push(r);
@@ -3898,8 +3901,11 @@ impl Duel {
                 }
                 let d = ctx.declared.drain(..need).last().unwrap_or(0);
                 // This card keeps it (DNA Surgery, The Regulation of Tribe).
+                self.lasting.declares += 1;
+                let at = self.lasting.declares;
                 if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
                     f.declared = Some(d);
+                    f.declared_at = at;
                 }
                 st.declared = Some(d as i32);
                 st.stack.push(Value::Int(d as i32));

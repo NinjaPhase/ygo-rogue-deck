@@ -304,7 +304,7 @@ card burst_stream_of_destruction {
     lists: { blue_eyes_white_dragon: mention };
     effect {
         label: "If you control \"Blue-Eyes White Dragon\": Destroy all monsters your opponent controls. \"Blue-Eyes White Dragon\" you control cannot attack the turn you activate this card.";
-        condition: [ on_field(name == blue_eyes_white_dragon, $user), count(name == blue_eyes_white_dragon & attacked, $user.monster_zone) == 0 ];
+        condition: [ on_field(name == blue_eyes_white_dragon, $user), !has_attacked($user, blue_eyes_white_dragon) ];
         cost: [ this_turn(cannot_attack(face_up & name == blue_eyes_white_dragon & controlled)) ];
         resolve: [ destroy(all(monster, $opp.monster_zone)) ];
     }
@@ -458,8 +458,10 @@ card beckoning_light {
         condition: [ count(card, $user.hand) > 0, count(monster & attribute == LIGHT, $user.graveyard) >= count(card, $user.hand) ];
         resolve: [
             count(card, $user.hand) > 0, count(monster & attribute == LIGHT, $user.graveyard) >= count(card, $user.hand),
-            discard(all(card, $user.hand), 1),
-            add_to_hand(select(monster & attribute == LIGHT, count($out.1), $user.graveyard))
+            discard(all(card, $user.hand)),
+            // Only those that reached the GY count.
+            discarded_to_graveyard() > 0,
+            add_to_hand(select(monster & attribute == LIGHT, discarded_to_graveyard(), $user.graveyard))
         ];
     }
 }

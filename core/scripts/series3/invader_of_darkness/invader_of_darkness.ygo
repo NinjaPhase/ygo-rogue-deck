@@ -55,7 +55,8 @@ card manticore_of_darkness {
         condition: [ during(($user | $opp).end_phase), count(sent_to_graveyard_this_turn & summonable, this) > 0 ];
         optional: true;
         prompt: "Send 1 Beast, Beast-Warrior or Winged Beast monster to the GY to Special Summon \"Manticore of Darkness\"?";
-        cost: [ send_to_graveyard(select(monster & !token & (race == BEAST | race == BEAST_WARRIOR | race == WINGED), 1, $user.hand | $user.monster_zone)) ];
+        // With no free zone, one from the field: it makes room.
+        cost: [ send_to_graveyard(select(monster & !token & (race == BEAST | race == BEAST_WARRIOR | race == WINGED) & (free_zones($user) > 0 | on_field), 1, $user.hand | $user.monster_zone)) ];
         resolve: [ special_summon(this) ];
     }
 }

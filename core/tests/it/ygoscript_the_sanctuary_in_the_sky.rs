@@ -750,8 +750,34 @@ fn beckoning_light_under_banisher_of_the_light() {
     atk_pos(&mut d, 1, 0, BANISHER_OF_THE_LIGHT);
     d.players[0].graveyard = vec![MYSTICAL_SHINE_BALL].into();
     play(&mut d, st(0, 0), any);
-    assert_eq!(&d.players[0].hand[..], [MYSTICAL_SHINE_BALL]);
+    assert!(d.players[0].hand.is_empty(), "nothing was discarded to the GY");
     assert!(d.players[0].banished.contains(&SILVER_FANG));
+}
+
+#[test]
+fn beckoning_light_can_take_back_what_it_discarded() {
+    let mut d = third(&[MYSTICAL_SHINE_BALL]);
+    set_trap(&mut d, 0, 0, BECKONING_LIGHT);
+    d.players[0].graveyard = vec![BLUE_EYES_WHITE_DRAGON].into();
+    start(&mut d, st(0, 0), any);
+    assert_eq!(d.legal_actions().iter().filter(|a| matches!(a, Action::Pick { .. })).count(), 2);
+}
+
+#[test]
+fn burst_stream_after_a_blue_eyes_that_attacked_is_gone() {
+    for attacked in [true, false] {
+        let mut d = third(&[BURST_STREAM_OF_DESTRUCTION]);
+        atk_pos(&mut d, 0, 0, BLUE_EYES_WHITE_DRAGON);
+        atk_pos(&mut d, 0, 1, BLUE_EYES_WHITE_DRAGON);
+        atk_pos(&mut d, 1, 0, SILVER_FANG);
+        atk_pos(&mut d, 1, 1, SILVER_FANG);
+        if attacked {
+            fight(&mut d, 0, 0);
+        }
+        d.players[0].monsters[0] = None;
+        to_phase(&mut d, Phase::Main2);
+        assert_eq!(options_at(&d, CardRef::hand(0, 0)).is_empty(), attacked);
+    }
 }
 
 #[test]

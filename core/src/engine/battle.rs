@@ -207,7 +207,9 @@ impl Duel {
         };
         let Some(m) = self.players[tp].monsters[attacker].as_mut() else { return };
         m.attacked_targets.push(target_uid);
-        let card = m.tracked();
+        let (card, id) = (m.tracked(), m.card);
+        let name = self.name_key(id);
+        self.lasting.attacked.push((tp, name));
         self.bp_attacker = Some(card.uid);
         // A new battle (`limit: once_per_battle`).
         self.battles += 1;

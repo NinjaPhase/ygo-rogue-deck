@@ -368,17 +368,21 @@ impl Duel {
     /// Surgery), looked at directly (not through `continuous`, which reads
     /// Types).
     fn declared_race(&self) -> Option<usize> {
-        for p in 0..2 {
-            for f in self.players[p].spell_traps.iter().flatten().filter(|f| f.position.is_face_up() && f.negated_turn != Some(self.turn)) {
-                let Some(d) = f.declared else { continue };
-                if self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::RaceDeclared))
-                    && (d as usize) < crate::effects::RACES.len()
-                {
-                    return Some(d as usize);
-                }
-            }
-        }
-        None
+        self.last_declared(Continuous::RaceDeclared, crate::effects::RACES.len()).map(|(_, d)| d)
+    }
+
+    /// What the face-up Spell/Trap with the rule `rule` that declared last
+    /// declared (under `n`), and when; not while its activation is still
+    /// on the chain.
+    fn last_declared(&self, rule: Continuous, n: usize) -> Option<(u32, usize)> {
+        self.players
+            .iter()
+            .flat_map(|p| p.spell_traps.iter().flatten())
+            .filter(|f| f.position.is_face_up() && f.negated_turn != Some(self.turn))
+            .filter(|f| !self.chain.iter().any(|l| l.card_activation && l.is == Some(f.tracked())))
+            .filter(|f| self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == rule)))
+            .filter_map(|f| Some((f.declared_at, f.declared.filter(|&d| (d as usize) < n)? as usize)))
+            .max_by_key(|&(at, _)| at)
     }
 
     /// The Type a face-up `race_becomes(<Type>)` monster of `p`'s gives
@@ -439,16 +443,17 @@ impl Duel {
 
     /// The Attributes of the card at `r` (one, for a monster).
     pub fn attributes_of(&self, r: CardRef) -> Vec<String> {
-        // Scroll of Bewitchment: the Attribute its equip declared.
+        // Scroll of Bewitchment on it, DNA Transplant: the one that came
+        // last (rule `dna-transplant`).
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
-            for (_, eq) in self.equips_of(r) {
-                let Some(f) = self.field_card(eq).filter(|f| f.position.is_face_up()) else { continue };
-                let Some(d) = f.declared.filter(|&d| (d as usize) < crate::effects::ATTRIBUTES.len()) else { continue };
-                if !self.negated_at(eq) && self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::AttributeDeclared)) {
-                    return vec![crate::effects::ATTRIBUTES[d as usize].to_string()];
-                }
-            }
-            if let Some(d) = self.declared_attribute() {
+            let equip = |eq: CardRef| {
+                let f = self.field_card(eq).filter(|f| f.position.is_face_up())?;
+                let d = f.declared.filter(|&d| (d as usize) < crate::effects::ATTRIBUTES.len())?;
+                let gives = !self.negated_at(eq) && self.card(f.card)?.continuous().any(|c| *c == Continuous::AttributeDeclared);
+                gives.then_some((f.declared_at, d as usize))
+            };
+            let given = self.equips_of(r).into_iter().filter_map(|(_, eq)| equip(eq)).chain(self.declared_attribute());
+            if let Some((_, d)) = given.max_by_key(|&(at, _)| at) {
                 return vec![crate::effects::ATTRIBUTES[d].to_string()];
             }
             if let Some(t) = self.trap_monster_at(r) {
@@ -461,11 +466,8 @@ impl Duel {
     /// The Attribute a face-up `all_attributes_become(declared())` card
     /// declared (DNA Transplant), looked at directly, as
     /// [`Self::declared_race`].
-    fn declared_attribute(&self) -> Option<usize> {
-        self.players.iter().flat_map(|p| p.spell_traps.iter().flatten()).filter(|f| f.position.is_face_up() && f.negated_turn != Some(self.turn)).find_map(|f| {
-            let d = f.declared.filter(|&d| (d as usize) < crate::effects::ATTRIBUTES.len())?;
-            self.card(f.card)?.continuous().any(|c| *c == Continuous::AllAttributesDeclared).then_some(d as usize)
-        })
+    fn declared_attribute(&self) -> Option<(u32, usize)> {
+        self.last_declared(Continuous::AllAttributesDeclared, crate::effects::ATTRIBUTES.len())
     }
 
     /// Whether the effects of the face-up card at `r` are negated: for this

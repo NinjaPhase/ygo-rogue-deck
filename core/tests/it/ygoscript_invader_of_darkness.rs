@@ -191,6 +191,18 @@ fn manticore_of_darkness_discarded_for_the_hand_limit_still_comes_back() {
 }
 
 #[test]
+fn manticore_of_darkness_with_a_full_field_needs_a_monster_from_it() {
+    let mut d = duel(&[]);
+    for z in 0..5 {
+        atk_pos(&mut d, 0, z, SILVER_FANG);
+    }
+    d.players[0].hand = vec![MANTICORE_OF_DARKNESS, SILVER_FANG, SILVER_FANG, SILVER_FANG, SILVER_FANG, SILVER_FANG, SILVER_FANG].into();
+    next_turn(&mut d, Phase::Draw);
+    assert!(monsters(&d, 0).contains(&MANTICORE_OF_DARKNESS));
+    assert_eq!((monsters(&d, 0).len(), d.players[0].hand.len()), (5, 6), "one from the field, none from the hand");
+}
+
+#[test]
 fn stealth_bird_turns_face_down_and_burns_as_it_flips() {
     let mut d = third(&[]);
     place(&mut d, 0, 0, STEALTH_BIRD, Position::FaceDownDefense);
@@ -644,6 +656,67 @@ fn dna_transplant_changes_every_face_up_monsters_attribute() {
     }
 }
 
+/// Play DNA Transplant or Scroll of Bewitchment at `at`, declaring `name`.
+fn declaring(d: &mut Duel, at: CardRef, target: Option<CardRef>, name: &str) {
+    d.apply(Action::Activate { source: at, targets: target.into_iter().collect() }).unwrap();
+    while d.declare_options().is_none() {
+        d.apply(Action::Pass).unwrap();
+    }
+    let (_, options) = d.declare_options().unwrap();
+    let index = options.iter().position(|o| o.eq_ignore_ascii_case(name)).unwrap() as u8;
+    d.apply(Action::Declare { index }).unwrap();
+    run(d);
+}
+
+#[test]
+fn the_last_attribute_given_is_the_one_that_counts() {
+    for scroll_last in [true, false] {
+        let mut d = third(&[SCROLL_OF_BEWITCHMENT]);
+        atk_pos(&mut d, 0, 0, SILVER_FANG);
+        atk_pos(&mut d, 1, 0, SUMMONED_SKULL);
+        set_trap(&mut d, 0, 0, DNA_TRANSPLANT);
+        let scroll = |d: &mut Duel| declaring(d, CardRef::hand(0, 0), Some(m(0, 0)), "water");
+        if !scroll_last {
+            scroll(&mut d);
+        }
+        declaring(&mut d, st(0, 0), None, "fire");
+        if scroll_last {
+            scroll(&mut d);
+        }
+        let is = |r, name: &str| d.attributes_of(r)[0].eq_ignore_ascii_case(name);
+        assert!(is(m(0, 0), if scroll_last { "water" } else { "fire" }), "{scroll_last}");
+        assert!(is(m(1, 0), "fire"));
+    }
+}
+
+#[test]
+fn dna_transplant_changes_nothing_before_it_resolves() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    set_trap(&mut d, 0, 0, DNA_TRANSPLANT);
+    set_trap(&mut d, 1, 0, MYSTICAL_SPACE_TYPHOON);
+    d.apply(Action::Activate { source: st(0, 0), targets: vec![] }).unwrap();
+    let (_, options) = d.declare_options().unwrap();
+    let index = options.iter().position(|o| o.eq_ignore_ascii_case("fire")).unwrap() as u8;
+    d.apply(Action::Declare { index }).unwrap();
+    assert!(!d.chain().is_empty(), "the opponent may answer");
+    assert!(!d.attributes_of(m(0, 0))[0].eq_ignore_ascii_case("fire"));
+}
+
+#[test]
+fn a_second_dna_transplant_takes_over() {
+    for first in [0, 1] {
+        let mut d = third(&[]);
+        atk_pos(&mut d, 0, 0, SILVER_FANG);
+        for z in 0..2 {
+            set_trap(&mut d, 0, z, DNA_TRANSPLANT);
+        }
+        declaring(&mut d, st(0, first), None, "fire");
+        declaring(&mut d, st(0, 1 - first), None, "wind");
+        assert!(d.attributes_of(m(0, 0))[0].eq_ignore_ascii_case("wind"));
+    }
+}
+
 #[test]
 fn robbin_zombie_mills_for_battle_damage() {
     let mut d = third(&[]);
@@ -670,3 +743,5 @@ fn trap_jammer_only_in_the_battle_phase() {
 const MIRROR_FORCE: CardId = 44095762;
 const DARK_COFFIN: CardId = 1804528;
 const BANISHER_OF_THE_LIGHT: CardId = 61528025; // fairy light l3 100/2000
+const SCROLL_OF_BEWITCHMENT: CardId = 10352095;
+const MYSTICAL_SPACE_TYPHOON: CardId = 5318639;

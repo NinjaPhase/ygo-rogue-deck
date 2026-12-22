@@ -17,6 +17,7 @@ impl Duel {
         self.grave_log.clear();
         let turn = self.turn;
         self.lasting.fell.clear();
+        self.lasting.attacked.clear();
         self.lasting.end_seen.clear();
         self.lasting.unsummoned.clear();
         self.lasting.no_spells.retain(|&(_, until)| until >= turn);

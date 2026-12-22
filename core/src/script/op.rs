@@ -916,6 +916,12 @@ pub mod calls {
         // calculated (Two Thousand Needles).
         ("attacker_atk", "", 'i'),
         ("defender_def", "", 'i'),
+        // A monster of that name declared an attack this turn while they
+        // controlled it, wherever it is now (Burst Stream of Destruction).
+        ("has_attacked", "pk", 'b'),
+        // How many cards of the last `discard` went to a GY, not elsewhere
+        // (Beckoning Light under Banisher of the Light).
+        ("discarded_to_graveyard", "", 'i'),
     ];
 
     /// Actions: some wait for a player's answer.

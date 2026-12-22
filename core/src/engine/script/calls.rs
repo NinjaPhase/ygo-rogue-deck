@@ -361,6 +361,12 @@ impl Duel {
                 let ps = as_players(st.stack.pop());
                 Value::Int(self.fell(env).and_then(|f| f.by).is_some_and(|p| ps.contains(&p)) as i32)
             }
+            "has_attacked" => {
+                let name = self.name_key(as_int(st.stack.pop()) as CardId);
+                let ps = as_players(st.stack.pop());
+                Value::Int(self.lasting.attacked.iter().any(|(p, n)| ps.contains(p) && *n == name) as i32)
+            }
+            "discarded_to_graveyard" => Value::Int(self.lasting.discarded_to_grave as i32),
             "destroyed_after_flip" => Value::Int(self.fell(env).is_some_and(|f| f.flipped) as i32),
             "face_up_destroyed" => {
                 let ps = as_players(st.stack.pop());

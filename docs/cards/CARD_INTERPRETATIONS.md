@@ -1413,14 +1413,17 @@ Alphabetical.
 - `curse-of-darkness` - The player of a Spell Card takes 1000 damage right
   after it resolves (or its effect was negated), with no chain, from each
   Curse that was face-up both as the card was activated and then. None if the
-  activation was negated. (card text, for review)
+  activation was negated. ygopro and EDOPro do the same; an old TCG ruling
+  had the damage come right after the activation. (card text, for review)
 - `begone-knave` - Any monster that inflicts battle damage to either player
   returns to its owner's hand, its controller's own too; mandatory. Not one
-  destroyed by that battle. (card text, for review)
+  destroyed by that battle. EDOPro returns a destroyed one; the Amazoness
+  Swords Woman ruling says no. (card text, for review)
 - `dna-transplant` - The Attribute is declared as it is activated, and every
-  face-up monster on both sides is that Attribute, over an Attribute the
-  monster has or gets otherwise, except Scroll of Bewitchment's. (card text,
-  for review)
+  face-up monster on both sides is that Attribute once it has resolved. Of
+  the DNA Transplants and the Scrolls of Bewitchment on a monster, the one
+  that came last counts; DNA Surgery goes by the same rule. (EDOPro, OCG
+  ruling on Genex Ally Changer, for review)
 - `earth-chant` - Its Tributes' Levels make exactly the Ritual Monster's
   Level. The monster is picked as it resolves, among the EARTH Ritual
   Monsters that have such Tributes. (card text, for review)
@@ -1429,7 +1432,8 @@ Alphabetical.
   the Damage Step, if damage was calculated and the other monster is still on
   the field, even if this card was destroyed. Legendary Jujitsu Master and
   Two Thousand Needles only when attacked in Defense Position; the Needles
-  compare the ATK and DEF as damage was calculated. (OCG rulings, for review)
+  compare the ATK and DEF as damage was calculated. EDOPro compares the
+  Needles' figures at the end of the Damage Step. (OCG rulings, for review)
 - `dark-magician-of-chaos` - Its first effect is used in the End Phase of the
   turn it was Normal or Special Summoned (not Flip Summoned), once per turn
   by name. A monster it destroys by battle never reaches the GY. It is
@@ -1438,16 +1442,19 @@ Alphabetical.
 - `gora-turtle-of-illusion` - A Spell or Trap of the opponent's that targets
   it resolves with no effect and isn't destroyed. An Equip Spell of theirs is
   equipped to it and stays, its effects negated while Gora's aren't: Snatch
-  Steal takes no control until then. (OCG rulings, for review)
+  Steal takes no control until then. EDOPro destroys the card instead; the
+  rulings say it stays. (OCG rulings, for review)
 - `manticore-of-darkness` - Used from the GY in the End Phase of the turn it
   was sent there from anywhere, during that End Phase too (discarded for the
   hand size limit). The monster sent may be the hand's or the field's, not a
-  Token. (OCG rulings, for review)
+  Token. With no free Monster Zone it must be one from the field. (OCG
+  rulings, for review)
 - `balloon-lizard` - Its effect uses the counters it had as it was destroyed.
   The damage goes to the controller of the card whose effect destroyed it, or
   of the monster it battled; none if it had no counters. Atomic Firefly reads
   who destroyed it the same way, and does nothing if the attack flipped it
-  face-up. (OCG rulings, for review)
+  face-up. (EDOPro burns for a flipped Firefly too; the ruling says it must
+  be face-up before the attack.) (OCG rulings, for review)
 - `prickle-fairy` - "Cannot attack Insect monsters" and "cannot be attacked"
   while another Zombie, Fiend, Pyro or Plant is there (Soul-Absorbing Bone
   Tower, Goblin King, Solar Flare Dragon, Arcane Archer of the Forest) leave
@@ -1469,7 +1476,8 @@ Alphabetical.
   damage is the difference then. (OCG rulings, for review)
 - `agent-mercury` - The empty hand is looked at as the opponent's turn ends,
   while Mercury is face-up on that side; the draw is in the Standby Phase
-  right after. (card text, for review)
+  right after. EDOPro looks as the End Phase starts; the ruling says at its
+  end. (card text, for review)
 - `the-unhappy-girl` - A monster that battled her while she was in face-up
   Attack Position can't attack or be turned by its player while she stays
   there; card effects still turn it. If she is turned or leaves, it is free
@@ -1490,7 +1498,8 @@ Alphabetical.
   rulings, for review)
 - `disc-fighter` - The target must be in Defense Position with 2000 or more
   DEF once it is flipped face-up; it is destroyed before damage calculation,
-  which then doesn't happen. (OCG rulings, for review)
+  which then doesn't happen. The DEF is checked again as it resolves (Micro
+  Ray), which EDOPro doesn't do. (OCG rulings, for review)
 - `mystik-wok` - The Tribute is chosen, then which of the two effects, both
   as it is activated. An effect that would give 0 LP isn't offered. The ATK
   or DEF is the one the monster had on the field. (card text, for review)
@@ -1498,8 +1507,10 @@ Alphabetical.
   without one it changes the target's position. The target must be face-up as
   it resolves. (OCG rulings, for review)
 - `burst-stream` - No Blue-Eyes White Dragon of its player's can attack that
-  turn, those Summoned later too. An oath: a negated activation lifts it, a
-  negated effect doesn't. (OCG rulings, for review)
+  turn, those Summoned later too, and it can't be activated once one of
+  theirs has declared an attack that turn, wherever that one is now. An oath:
+  a negated activation lifts it, a negated effect doesn't. (OCG rulings, for
+  review)
 - `amplifier` - While it is on Jinzo, Jinzo's controller can activate Traps
   and theirs aren't negated by that Jinzo; another Jinzo without one still
   stops them. Nothing negates Amplifier. Leaving the field, it destroys its
@@ -1507,18 +1518,22 @@ Alphabetical.
 - `weapon-change` - The monster's current ATK and DEF change places until the
   end of the opponent's next turn, while Weapon Change is face-up; what
   changes them afterwards is added on top (Axe of Despair, Limiter Removal's
-  doubling). (OCG rulings, for review)
+  doubling). EDOPro keeps the switch when Weapon Change leaves; the OCG
+  ruling ends it. (OCG rulings, for review)
 - `light-of-judgment` - It doesn't target. Its player chooses which effect as
   it resolves, among those that can be done; The Sanctuary in the Sky is
   needed only as it is activated. (rulings, for review)
 - `beckoning-light` - It can be activated only with at least as many LIGHT
   monsters in the GY as cards in the hand, counted again as it resolves. The
-  discard is part of the effect; it counts even if the cards were banished
-  instead. (OCG rulings, for review)
+  discard is part of the effect, and only the cards that reached the GY
+  count: none banished instead. What was discarded can be taken back. EDOPro
+  discards even if the count fell short; the ruling on Disappear says nothing
+  happens. (card text, rulings, for review)
 - `backfire` - The monster must have been destroyed face-up on its player's
   side (flipped by the attack counts) and be FIRE in the GY: one that was
-  FIRE only by an Equip Card isn't. Once for monsters destroyed together.
-  (OCG rulings, for review)
+  FIRE only by an Equip Card isn't. Once for monsters destroyed together. A
+  monster of the opponent's that its player controlled counts too; EDOPro
+  leaves it out, the ruling doesn't. (OCG rulings, for review)
 - `sixth-sense` - The two numbers are declared as it resolves, then the
   opponent rolls. It needs 6 cards in the Deck, so that any roll can be
   carried out. (card text, for review)

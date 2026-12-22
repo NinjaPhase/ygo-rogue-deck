@@ -133,6 +133,10 @@ pub struct FieldCard {
     /// Surgery).
     #[serde(default)]
     pub declared: Option<u16>,
+    /// When it declared that, among the duel's declarations: the latest
+    /// Type or Attribute given is the one that counts.
+    #[serde(default)]
+    pub declared_at: u32,
     /// The LP its `lp_amount` cost paid (Bark of Dark Ruler).
     #[serde(default)]
     pub paid_lp: i32,
@@ -409,6 +413,7 @@ impl FieldCard {
             kept_until: None,
             battle_kills: Vec::new(),
             declared: None,
+            declared_at: 0,
             paid_lp: 0,
             trap_monster: None,
             halved_by: Vec::new(),
