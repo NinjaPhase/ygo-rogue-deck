@@ -19,6 +19,7 @@ card water_hazard {
     effect { label: "Activate this card."; resolve: []; }
     effect {
         label: "Once per turn: You can Special Summon 1 Level 4 or lower WATER monster from your hand. You must control no monsters to activate and to resolve this effect.";
+        from: field;
         limit: once_per_turn;
         condition: [ count(monster, $user.monster_zone) == 0 ];
         resolve: [

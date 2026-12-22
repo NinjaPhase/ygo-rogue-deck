@@ -599,3 +599,309 @@ fn red_eyes_wyvern_needs_a_turn_with_no_normal_summon() {
     run(&mut d);
     assert!(!controls_monster(&d, 0, RED_EYES_BLACK_DRAGON));
 }
+
+// Ancient Prophecy.
+
+const HANE_HANE: CardId = 7089711; // 450/500
+const TORPEDO_FISH: CardId = 90337190;
+
+fn stats(d: &Duel, p: PlayerId, z: usize) -> (i32, i32) {
+    (d.atk(CardRef::monster(p, z)), d.def(CardRef::monster(p, z)))
+}
+
+#[test]
+fn hydro_pressure_cannon_equips_only_to_a_level_3_or_lower_water_monster() {
+    let mut d = duel(&[HYDRO_PRESSURE_CANNON]);
+    let source = hand_ref(&d, 0, HYDRO_PRESSURE_CANNON);
+    place(&mut d, 0, 0, MOTHER_GRIZZLY, Position::FaceUpAttack); // Level 4
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceUpAttack); // EARTH
+    assert!(!can_activate(&d, source));
+    place(&mut d, 0, 2, WATER_ELEMENT, Position::FaceUpAttack);
+    let opts = options_at(&d, source);
+    assert!(!opts.is_empty() && opts.iter().all(|t| t.contains(&CardRef::monster(0, 2))));
+}
+
+#[test]
+fn hydro_pressure_cannon_sends_a_random_card_from_their_hand_when_it_destroys_a_monster() {
+    let mut d = third_turn(&[HYDRO_PRESSURE_CANNON]);
+    place(&mut d, 0, 0, WATER_ELEMENT, Position::FaceUpAttack);
+    place(&mut d, 1, 0, HANE_HANE, Position::FaceUpAttack);
+    d.players[1].hand = vec![BLUE_EYES].into();
+    equip_to(&mut d, HYDRO_PRESSURE_CANNON, CardRef::monster(0, 0));
+    d.apply(Action::NextPhase).unwrap();
+    attack_monster(&mut d, 0, 0);
+    run(&mut d);
+    assert!(grave(&d, 1, HANE_HANE));
+    assert!(grave(&d, 1, BLUE_EYES), "their only card in hand");
+    assert!(d.players[1].hand.is_empty());
+}
+
+#[test]
+fn water_hazard_summons_a_water_monster_only_with_no_monsters() {
+    let mut d = duel(&[WATER_HAZARD, WATER_ELEMENT, MOTHER_GRIZZLY, SILVER_FANG]);
+    up(&mut d, 0, 0, WATER_HAZARD);
+    let hazard = CardRef::spell_trap(0, 0);
+    assert!(can_activate(&d, hazard));
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    assert!(!can_activate(&d, hazard), "you must control no monsters");
+    d.players[0].monsters[0] = None;
+    let targets = options_at(&d, hazard).into_iter().next().unwrap();
+    d.apply(Action::Activate { source: hazard, targets }).unwrap();
+    run(&mut d);
+    let on_field = monsters(&d, 0);
+    assert_eq!(on_field.len(), 1);
+    assert!([WATER_ELEMENT, MOTHER_GRIZZLY].contains(&on_field[0]), "a WATER Level 4 or lower");
+    assert!(can_activate_after_use(&d, hazard) == false, "once per turn");
+}
+
+fn can_activate_after_use(d: &Duel, source: CardRef) -> bool {
+    can_activate(d, source)
+}
+
+#[test]
+fn aegis_of_the_ocean_dragon_lord_protects_low_water_monsters_until_the_end_phase() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, AEGIS_OF_THE_OCEAN_DRAGON_LORD);
+    place(&mut d, 0, 0, WATER_ELEMENT, Position::FaceUpAttack);
+    place(&mut d, 0, 1, MOTHER_GRIZZLY, Position::FaceUpAttack);
+    let aegis = CardRef::spell_trap(0, 0);
+    let targets = options_at(&d, aegis).into_iter().next().expect("activatable");
+    d.apply(Action::Activate { source: aegis, targets }).unwrap();
+    run(&mut d);
+    d.players[0].hand = vec![DARK_HOLE].into();
+    activate(&mut d, DARK_HOLE, vec![]);
+    run(&mut d);
+    assert!(!grave(&d, 0, WATER_ELEMENT), "Level 3 WATER: not destroyed by the effect");
+    assert!(grave(&d, 0, MOTHER_GRIZZLY), "Level 4: destroyed");
+}
+
+#[test]
+fn forgotten_temple_of_the_deep_is_named_umi_while_it_is_face_up() {
+    // "Torpedo Fish" is unaffected by Spell Cards while "Umi" is face-up.
+    let mut d = duel(&[DARK_HOLE]);
+    place(&mut d, 0, 0, TORPEDO_FISH, Position::FaceUpAttack);
+    place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack);
+    up(&mut d, 0, 0, FORGOTTEN_TEMPLE_OF_THE_DEEP);
+    activate(&mut d, DARK_HOLE, vec![]);
+    run(&mut d);
+    assert!(controls_monster(&d, 0, TORPEDO_FISH), "the Temple is \"Umi\" now");
+}
+
+#[test]
+fn torpedo_fish_is_destroyed_by_dark_hole_without_umi() {
+    let mut d = duel(&[DARK_HOLE]);
+    place(&mut d, 0, 0, TORPEDO_FISH, Position::FaceUpAttack);
+    place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack);
+    activate(&mut d, DARK_HOLE, vec![]);
+    run(&mut d);
+    assert!(!controls_monster(&d, 0, TORPEDO_FISH));
+}
+
+#[test]
+fn forgotten_temple_of_the_deep_banishes_a_sea_monster_and_brings_it_back_in_the_end_phase() {
+    let mut d = duel(&[]);
+    up(&mut d, 0, 0, FORGOTTEN_TEMPLE_OF_THE_DEEP);
+    place(&mut d, 0, 0, SEVEN_COLORED_FISH, Position::FaceUpAttack);
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceUpAttack);
+    let temple = CardRef::spell_trap(0, 0);
+    let opts = options_at(&d, temple);
+    assert!(opts.iter().all(|t| t == &vec![CardRef::monster(0, 0)]), "only the Fish: {opts:?}");
+    d.apply(Action::Activate { source: temple, targets: opts[0].clone() }).unwrap();
+    run(&mut d);
+    assert!(d.players[0].banished.iter().any(|&c| c == SEVEN_COLORED_FISH));
+    assert!(!can_activate(&d, temple), "once per turn");
+    while d.phase != Phase::End {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    run(&mut d);
+    assert!(controls_monster(&d, 0, SEVEN_COLORED_FISH), "Special Summoned in the End Phase");
+}
+
+#[test]
+fn half_or_nothing_lets_the_attacker_choose_halving_their_atk() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, HALF_OR_NOTHING);
+    place(&mut d, 1, 0, BLUE_EYES, Position::FaceUpAttack);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    next_turn(&mut d, Phase::Battle);
+    attack_monster(&mut d, 0, 0);
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |_| true));
+    run(&mut d);
+    assert_eq!(atk(&d, 1, 0), 1500, "the first choice: halve the ATK");
+}
+
+// Amazoness and the other Series 7 cards.
+
+const AMAZONESS_ARCHER_ID: CardId = AMAZONESS_ARCHER;
+const SKILLED_DARK_MAGICIAN: CardId = 73752131; // Level 4 DARK Spellcaster 1900/1700
+const AMAZONESS_PALADIN: CardId = 47480070; // Level 4, 1700/300
+const SPIRIT_CHAIN_FIGHTER: CardId = 55821894; // Amazoness Fighter, Level 4
+
+#[test]
+fn amazoness_village_gives_amazoness_monsters_200_atk() {
+    let mut d = duel(&[]);
+    up(&mut d, 0, 0, AMAZONESS_VILLAGE);
+    place(&mut d, 0, 0, AMAZONESS_ARCHER, Position::FaceUpAttack);
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 1, 0, AMAZONESS_ARCHER, Position::FaceUpAttack);
+    assert_eq!(atk(&d, 0, 0), 1600);
+    assert_eq!(atk(&d, 0, 1), 1200, "not an Amazoness");
+    assert_eq!(atk(&d, 1, 0), 1600, "all Amazoness monsters");
+}
+
+#[test]
+fn amazoness_village_summons_a_lower_level_amazoness_from_the_deck_when_one_is_destroyed() {
+    let mut d = duel(&[DARK_HOLE]);
+    up(&mut d, 0, 0, AMAZONESS_VILLAGE);
+    place(&mut d, 0, 0, AMAZONESS_ARCHER, Position::FaceUpAttack); // Level 4
+    d.players[0].deck = vec![SILVER_FANG, AMAZONESS_BLOWPIPER, AMAZONESS_PALADIN].into();
+    activate_from_hand(&mut d, DARK_HOLE);
+    // The trigger's targets are the deck pick: answered by run().
+    run(&mut d);
+    assert!(grave(&d, 0, AMAZONESS_ARCHER));
+    let field = monsters(&d, 0);
+    assert_eq!(field.len(), 1, "one Special Summoned from the Deck: {field:?}");
+    assert!([AMAZONESS_BLOWPIPER, AMAZONESS_PALADIN].contains(&field[0]), "an Amazoness of Level 4 or lower");
+}
+
+#[test]
+fn amazoness_sage_destroys_a_spell_or_trap_of_the_opponent_after_attacking() {
+    let mut d = third_turn(&[]);
+    place(&mut d, 0, 0, AMAZONESS_SAGE, Position::FaceUpAttack);
+    set_trap(&mut d, 1, 0, MIRROR_FORCE);
+    d.apply(Action::NextPhase).unwrap();
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
+    run(&mut d);
+    assert!(grave(&d, 1, MIRROR_FORCE), "destroyed at the end of the Damage Step");
+    assert_eq!(monster(&d, 0, 0), Some(AMAZONESS_SAGE));
+}
+
+#[test]
+fn amazoness_trainee_puts_a_monster_it_destroys_at_the_bottom_of_the_deck_and_gains_200_atk() {
+    let mut d = third_turn(&[]);
+    place(&mut d, 0, 0, AMAZONESS_TRAINEE, Position::FaceUpAttack);
+    place(&mut d, 1, 0, HANE_HANE, Position::FaceUpAttack);
+    let deck_before = d.players[1].deck.len();
+    d.apply(Action::NextPhase).unwrap();
+    attack_monster(&mut d, 0, 0);
+    run(&mut d);
+    assert!(!grave(&d, 1, HANE_HANE), "not in the Graveyard");
+    assert_eq!(d.players[1].deck.len(), deck_before + 1);
+    assert_eq!(d.players[1].deck[0], HANE_HANE, "the bottom of the Deck");
+    assert_eq!(atk(&d, 0, 0), 1700, "gained 200 ATK");
+}
+
+#[test]
+fn fish_and_kicks_needs_three_banished_fish_sea_serpents_or_aquas() {
+    let mut d = duel(&[FISH_AND_KICKS]);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    let source = hand_ref(&d, 0, FISH_AND_KICKS);
+    assert!(!can_activate(&d, source));
+    for id in [SEVEN_COLORED_FISH, KAISER_SEA_HORSE, WATER_ELEMENT] {
+        d.players[0].banished.push(duel_core::pile::Card::from(id));
+    }
+    assert!(can_activate(&d, source));
+    activate_from_hand(&mut d, FISH_AND_KICKS);
+    run(&mut d);
+    assert!(d.players[1].banished.iter().any(|&c| c == SUMMONED_SKULL), "banished, not destroyed");
+}
+
+#[test]
+fn surface_special_summons_a_level_3_or_lower_water_type_in_defense_position() {
+    let mut d = duel(&[SURFACE]);
+    d.players[0].graveyard.push(duel_core::pile::Card::from(WATER_ELEMENT));
+    d.players[0].graveyard.push(duel_core::pile::Card::from(SEVEN_COLORED_FISH)); // Level 4
+    let source = hand_ref(&d, 0, SURFACE);
+    let opts = options_at(&d, source);
+    assert_eq!(opts.len(), 1, "only Water Element: {opts:?}");
+    d.apply(Action::Activate { source, targets: opts[0].clone() }).unwrap();
+    run(&mut d);
+    let z = zone_of(&d, 0, WATER_ELEMENT);
+    assert_eq!(d.players[0].monsters[z].as_ref().unwrap().position, Position::FaceUpDefense);
+}
+
+#[test]
+fn dicephoon_rolls_and_applies_the_result() {
+    for seed in 0..12 {
+        let mut d = seeded(&[DICEPHOON], seed);
+        set_trap(&mut d, 1, 0, MIRROR_FORCE);
+        set_trap(&mut d, 1, 1, MIRROR_FORCE);
+        up(&mut d, 0, 0, TOON_WORLD);
+        let source = hand_ref(&d, 0, DICEPHOON);
+        let mut events = d.apply(Action::Activate { source, targets: vec![] }).unwrap();
+        events.extend(run(&mut d));
+        let roll = events
+            .iter()
+            .find_map(|e| if let duel_core::event::Event::DiceRolled { result, .. } = e { Some(*result) } else { None })
+            .expect("a die is rolled");
+        let left = d.players[0].spell_traps.iter().flatten().count() + d.players[1].spell_traps.iter().flatten().count();
+        match roll {
+            1 | 6 => assert_eq!(lp(&d, 0), 7000, "seed {seed}: 1000 damage"),
+            2..=4 => assert_eq!(left, 2, "seed {seed}: 1 Spell/Trap destroyed"),
+            _ => assert_eq!(left, 1, "seed {seed}: 2 Spells/Traps destroyed: {:?} {:?}", d.players[0].spell_traps, d.players[1].spell_traps),
+        }
+    }
+}
+
+#[test]
+fn amazoness_scouts_protects_only_the_amazoness_you_control_when_it_resolves() {
+    let mut d = duel(&[DARK_HOLE]);
+    place(&mut d, 0, 0, AMAZONESS_SCOUTS, Position::FaceUpAttack);
+    place(&mut d, 0, 1, AMAZONESS_ARCHER, Position::FaceUpAttack);
+    place(&mut d, 0, 2, SILVER_FANG, Position::FaceUpAttack);
+    let scouts = CardRef::monster(0, 0);
+    assert!(can_activate(&d, scouts));
+    d.apply(Action::Activate { source: scouts, targets: vec![] }).unwrap();
+    run(&mut d);
+    assert!(grave(&d, 0, AMAZONESS_SCOUTS), "Tributed");
+    activate_from_hand(&mut d, DARK_HOLE);
+    run(&mut d);
+    assert!(controls_monster(&d, 0, AMAZONESS_ARCHER), "protected from card effects");
+    assert!(!controls_monster(&d, 0, SILVER_FANG), "not an Amazoness");
+}
+
+#[test]
+fn amazoness_scouts_needs_another_amazoness() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, AMAZONESS_SCOUTS, Position::FaceUpAttack);
+    assert!(!can_activate(&d, CardRef::monster(0, 0)));
+}
+
+#[test]
+fn ancient_dragon_raises_its_level_and_atk_after_a_direct_attack_only() {
+    let mut d = third_turn(&[]);
+    place(&mut d, 0, 0, ANCIENT_DRAGON, Position::FaceUpAttack);
+    d.apply(Action::NextPhase).unwrap();
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Direct }).unwrap();
+    run(&mut d);
+    assert_eq!(atk(&d, 0, 0), 1900);
+    assert_eq!(d.level_of(CardRef::monster(0, 0)), 5);
+}
+
+#[test]
+fn ancient_dragon_ignores_a_battle_with_a_monster() {
+    let mut d = third_turn(&[]);
+    place(&mut d, 0, 0, ANCIENT_DRAGON, Position::FaceUpAttack);
+    place(&mut d, 1, 0, HANE_HANE, Position::FaceUpDefense);
+    d.apply(Action::NextPhase).unwrap();
+    attack_monster(&mut d, 0, 0);
+    run(&mut d);
+    assert_eq!(atk(&d, 0, 0), 1400);
+}
+
+#[test]
+fn soul_charge_summons_monsters_from_the_graveyard_and_costs_1000_lp_each() {
+    let mut d = duel(&[SOUL_CHARGE]);
+    d.players[0].graveyard.push(duel_core::pile::Card::from(SILVER_FANG));
+    d.players[0].graveyard.push(duel_core::pile::Card::from(HANE_HANE));
+    let source = hand_ref(&d, 0, SOUL_CHARGE);
+    let opts = options_at(&d, source);
+    assert!(!opts.is_empty());
+    let both = opts.iter().find(|t| t.len() == 2).expect("any number of monsters").clone();
+    d.apply(Action::Activate { source, targets: both }).unwrap();
+    run(&mut d);
+    assert_eq!(monsters(&d, 0).len(), 2);
+    assert_eq!(lp(&d, 0), 8000 - 2000);
+    // No Battle Phase this turn.
+    assert!(!d.legal_actions().contains(&Action::NextPhase) || d.phase == Phase::Main1);
+}

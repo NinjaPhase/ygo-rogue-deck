@@ -22,7 +22,7 @@ card amazoness_trainee {
     }
     effect {
         label: "If this card destroys an opponent's monster by battle: It gains 200 ATK.";
-        condition: [ when(destroys_by_battle(this)) ];
+        condition: [ when(defeats(this)) ];
         resolve: [ boost(all(face_up, this), 200, 0, until = face_up) ];
     }
 }
