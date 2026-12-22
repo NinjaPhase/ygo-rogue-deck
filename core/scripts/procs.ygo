@@ -60,3 +60,32 @@ template toon effect {
         attack_cost(this, 500)
     ];
 }
+
+// Union Monsters: "Once per turn, you can either: Target 1 <host> you
+// control; equip this card to that target, OR: Unequip this card and Special
+// Summon it." Two effects sharing the turn's one use. The first ones add
+// `union_free` to the host: "1 monster can only be equipped with 1 Union".
+template union(host) effect {
+    prompt: "Equip it to a monster you control";
+    limit: once_per_turn_as_union;
+    condition: [ free_spell_trap_zones($user) > 0 ];
+    resolve: [
+        target(face_up & other & host, 1, $user.monster_zone, 1),
+        union_equip(this, all(face_up & host, $target.1))
+    ];
+}
+
+template union_return effect {
+    from: union;
+    prompt: "Unequip it and Special Summon it";
+    limit: once_per_turn_as_union;
+    resolve: [ special_summon(this) ];
+}
+
+// The older ones come back in Attack Position.
+template union_return_attack effect {
+    from: union;
+    prompt: "Unequip it and Special Summon it in Attack Position";
+    limit: once_per_turn_as_union;
+    resolve: [ special_summon(this, position = attack) ];
+}

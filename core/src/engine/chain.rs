@@ -30,6 +30,19 @@ impl Duel {
             self.take_damage(me, 2000, false, ev);
         }
         let Some((effect, eff)) = self.usable_effect(source, id) else { return };
+        // A Union Monster as an Equip Card: which effect, if it has more
+        // than one to use.
+        if eff.from_union {
+            let effects = self.union_effects(source, id);
+            if effects.len() > 1 {
+                let labels = effects.iter().map(|&i| self.card(id).and_then(|c| c.effects[i].ask.clone()).unwrap_or_default()).collect();
+                let values = (0..effects.len() as u16).collect();
+                self.lasting.effect_choice = Some((source, effects));
+                self.declaring = Some((me, id, DeclareKind::Option, labels, values));
+                return;
+            }
+        }
+        let once_as_union = eff.once_as_union;
         let trigger = eff.trigger;
         let field_effect = eff.field_effect;
         let once = eff.once_while_face_up;
@@ -107,6 +120,9 @@ impl Duel {
         }
         // `limit: once_per_turn` (Time Wizard): this copy, this turn.
         let turn = self.turn;
+        if once_as_union && let Some(f) = self.field_card_mut(at) {
+            f.union_used = Some(turn);
+        }
         if per_copy && let Some(f) = self.field_card_mut(at) {
             f.used_turn.push((effect as u16, turn));
         }
@@ -137,6 +153,7 @@ impl Duel {
     /// then its cost is paid and the opponent may answer.
     pub(super) fn after_activation(&mut self, ev: &mut Vec<Event>) {
         let li = self.chain.len() - 1;
+        self.note_face_up_targets();
         let (me, id) = (self.chain[li].player, self.chain[li].card);
         if let Some((options, count)) = self.opp_target_options(li) {
             let name = self.card(id).map(|c| c.name.clone()).unwrap_or_default();
@@ -413,6 +430,11 @@ impl Duel {
         {
             f.used_turn.push((c.effect as u16, turn));
         }
+        if eff.as_ref().is_some_and(|e| e.once_as_union)
+            && let Some(f) = self.field_card_mut(c.source)
+        {
+            f.union_used = Some(turn);
+        }
         // `limit: once_while_face_up` (Ameba).
         if eff.as_ref().is_some_and(|e| e.once_while_face_up)
             && let Some(f) = self.field_card_mut(c.source)
@@ -435,6 +457,7 @@ impl Duel {
             effect: c.effect,
             left: Vec::new(),
         });
+        self.note_face_up_targets();
         // Its cost (Blast Juggler Tributes itself).
         let before = self.left_atk.len();
         self.script_pay(self.chain.len() - 1, ev);
@@ -457,6 +480,7 @@ impl Duel {
                 return;
             }
             self.after_resolving(&link, &eff, ev);
+            self.destroy_targeted(self.chain.len(), ev);
             if self.take_forced() {
                 return;
             }
@@ -481,6 +505,7 @@ impl Duel {
             let draw_used = link.trigger == Trigger::NormalDraw && self.normal_draw_used.replace(self.turn) == Some(self.turn);
             if link.negated || negated || draw_used || self.targeting_negated(&link, ev) {
                 self.after_resolving(&link, &eff, ev);
+                self.destroy_targeted(self.chain.len(), ev);
                 continue;
             }
             // Mystical Refpanel: to the other player, `$user` and `$opp`
@@ -498,6 +523,7 @@ impl Duel {
                 return;
             }
             self.after_resolving(&link, &eff, ev);
+            self.destroy_targeted(self.chain.len(), ev);
             // Bait Doll's Trap: its player chooses its targets now.
             if self.take_forced() {
                 return;
@@ -506,6 +532,9 @@ impl Duel {
         self.chain_cause = None;
         self.spared.clear();
         self.to_other_player.clear();
+        self.lasting.diverted.clear();
+        self.lasting.unactivated.clear();
+        self.lasting.face_up_targets.clear();
         // A Fake Trap with nothing to be destroyed for goes now.
         for d in std::mem::take(&mut self.decoys) {
             if self.is(d.at, d.is) {
@@ -569,6 +598,7 @@ impl Duel {
             effect: c.effect,
             left: Vec::new(),
         });
+        self.note_face_up_targets();
         let before = self.left_atk.len();
         self.script_pay(self.chain.len() - 1, ev);
         self.keep_cost_left(before);
@@ -604,6 +634,7 @@ impl Duel {
     /// `player` Normal Summons (or Sets) the monster in their hand at
     /// `hand_idx`, Tributing the monsters in `tributes` (zones).
     pub(super) fn normal_summon(&mut self, tp: PlayerId, hand_idx: usize, tributes: &[usize], set: bool, counts: bool, ev: &mut Vec<Event>) {
+        self.lasting.batch += 1;
         let before = self.spawned.len();
         // Skull Knight #2: the Tributed monsters of the player's own, in
         // the GY, for the trigger once the monster is placed.
@@ -639,6 +670,7 @@ impl Duel {
         // effects, with the monster as the event's card (Skull Knight #2),
         // once the summon has succeeded, as the Tributes' other triggers.
         let before = self.spawned.len();
+        self.lasting.tribute_summoned = if tributes.is_empty() { None } else { self.tracked(CardRef::monster(tp, zone)) };
         for (at, id) in tributed_own {
             if let Some(id) = id {
                 self.spawn_trigger_for(tp, at, id, Trigger::TributedForSummon, Some(CardRef::monster(tp, zone)));
@@ -654,6 +686,7 @@ impl Duel {
         if counts {
             self.players[tp].normal_summoned_this_turn = true;
         }
+        self.note_normal_summon(tp);
         // A Normal Summon (a Set isn't a Summon) counts for Dark Magic
         // Curtain.
         if !set || face_up_set {
@@ -739,7 +772,9 @@ impl Duel {
             SummonKind::Flip => crate::script::op::summon::FLIP,
             SummonKind::Special => crate::script::op::summon::SPECIAL,
         };
+        let tribute = |d: &Self, r| kind == SummonKind::Normal && d.lasting.tribute_summoned.is_some() && d.tracked(r) == d.lasting.tribute_summoned;
         for &(r, card) in &group {
+            let bit = if tribute(self, r) { bit | crate::script::op::summon::TRIBUTE } else { bit };
             if kind == SummonKind::Flip {
                 self.spawn_trigger(r, card, Trigger::Flip, None);
             }

@@ -14,6 +14,8 @@ use crate::script::load::{CardScript, EffectScript, Instr, decode};
 use crate::script::op::{Op, TARGET_UP_TO, who};
 use rand::seq::SliceRandom;
 
+mod calls;
+
 /// Zone codes (`op::ZONES`): the GY and the Monster Zone.
 const GRAVE_ZONE: u16 = 2;
 /// A boost's `until` for one that lasts till the Battle Phase ends (Spirit
@@ -59,6 +61,21 @@ pub(super) struct VmState {
     rolled: i32,
 }
 
+/// Whether the resolution of `e` banishes the targets in `slot`
+/// (`banish($target.1)`).
+fn banishes_target(s: &CardScript, e: &EffectScript, slot: u16) -> bool {
+    let mut pos = e.resolution as usize;
+    let mut loaded = false;
+    while let Ok(i) = decode(&s.bytes, &mut pos) {
+        match i.op {
+            Op::Ret => return false,
+            Op::Banish if loaded => return true,
+            _ => loaded = i.op == Op::LoadTarget && i.args[0].int() as u16 == slot,
+        }
+    }
+    false
+}
+
 /// What the code is run for.
 #[derive(Debug, Clone, Copy)]
 struct Env {
@@ -70,6 +87,9 @@ struct Env {
     /// The card the enclosing predicate tests (`outer`: Insect Imitation's
     /// Tribute, in the filter of its Deck's monsters).
     outer: Option<CardRef>,
+    /// Working out what a cost would take (`cost_frees_zone`): a monster
+    /// with no room yet still counts as `summonable`.
+    costing: bool,
 }
 
 enum Step {
@@ -193,7 +213,11 @@ impl Duel {
             }),
             1 => Value::Int(if on_field { self.def(r) } else { data.map_or(0, |c| c.def) }),
             // A Tribute's, gone (Insect Imitation).
-            2 => Value::Int(if self.card_at(r).is_some() { self.level_of(r) as i32 } else { data.map_or(0, |c| c.level as i32) }),
+            2 => Value::Int(match self.left_atk.iter().rev().find(|l| l.at == r && self.card_at(r).is_none()) {
+                Some(l) if r.loc == Location::Monster => l.level as i32,
+                _ if self.card_at(r).is_some() => self.level_of(r) as i32,
+                _ => data.map_or(0, |c| c.level as i32),
+            }),
             3 => index(&RACES, self.races_of(r)),
             4 => index(&ALL_ATTRIBUTES, self.attributes_of(r)),
             // Its name: alternate arts are one card (`Idents::name_code`).
@@ -225,7 +249,8 @@ impl Duel {
             0 => face_up,
             1 => self.field_card(r).is_some() && !face_up,
             2 => hat || trap_monster || data.is_some_and(|c| c.is_monster()),
-            3 => !hat && data.is_some_and(|c| c.kind == CardKind::Spell),
+            // A Union Monster equipped as one is an Equip Spell Card.
+            3 => !hat && data.is_some_and(|c| c.kind == CardKind::Spell) || self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.union != 0),
             4 => !hat && data.is_some_and(|c| c.kind == CardKind::Trap),
             5 => data.is_some_and(|c| {
                 // A Fusion Monster only if it was properly summoned first;
@@ -235,6 +260,7 @@ impl Duel {
                 let needs_proper = c.needs_proper() || self.special_only(c.id);
                 c.is_monster()
                     && !c.is_token()
+                    && !self.placing_banned(env, r)
                     && (!needs_proper || by_this || self.players[r.player].grave_proper.contains(&c.id) && r.loc == Location::Grave)
                     && self.summon_conditions_allow(env.me, r)
             }),
@@ -287,7 +313,7 @@ impl Duel {
                 self.todo.iter().chain(&self.spawned).any(|t| match t {
                     Todo::DamageEnd { destroyed, .. } => destroyed.iter().flatten().any(|&(at, card)| at == r && card == f.card),
                     _ => false,
-                })
+                }) || self.lasting.dying.contains(&(r, f.card))
             }),
             18 => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Field)),
             // An Equip Spell, or any card equipped to a monster.
@@ -295,7 +321,7 @@ impl Duel {
                 data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip))
                     || self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.equipped_to.is_some() && !f.tie.link)
             }
-            _ => false,
+            _ => self.vm_is_more(r, test, env),
         }
     }
 
@@ -346,7 +372,7 @@ impl Duel {
     /// counts, for `me` (`boost(this, ..., per = <n>)`); 0 if it can't.
     pub(super) fn script_count(&self, me: PlayerId, this: CardRef, addr: u16) -> i32 {
         let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return 0 };
-        let env = Env { me, this: Some(this), event: None, it: None, outer: None };
+        let env = Env { me, this: Some(this), event: None, it: None, outer: None, costing: false };
         match self.vm_eval(&s.bytes, addr as usize, &env) {
             Ok(Some(Value::Int(n))) => n,
             _ => 0,
@@ -357,7 +383,7 @@ impl Duel {
     /// effect's filter), on the card at `it`.
     pub(super) fn script_pred_on(&self, this: CardRef, addr: u16, it: CardRef) -> bool {
         let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return false };
-        let env = Env { me: this.player, this: Some(this), event: None, it: Some(it), outer: None };
+        let env = Env { me: this.player, this: Some(this), event: None, it: Some(it), outer: None, costing: false };
         self.vm_pred(&s.bytes, addr as usize, &env).unwrap_or(false)
     }
 
@@ -365,7 +391,7 @@ impl Duel {
     /// Ha Des: the killer tested, the monster it destroyed the event).
     pub(super) fn script_pred_ev(&self, this: CardRef, addr: u16, it: CardRef, event: CardRef) -> bool {
         let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return false };
-        let env = Env { me: this.player, this: Some(this), event: Some(event), it: Some(it), outer: None };
+        let env = Env { me: this.player, this: Some(this), event: Some(event), it: Some(it), outer: None, costing: false };
         self.vm_pred(&s.bytes, addr as usize, &env).unwrap_or(false)
     }
 
@@ -418,6 +444,7 @@ impl Duel {
         };
         match i.op {
             Op::Ret => return Ok(Step::Ret(st.stack.pop())),
+            Op::Query => self.vm_query(arg(0) as usize, st, env)?,
             Op::PushInt | Op::PushInt32 => st.stack.push(Value::Int(arg(0) as i32)),
             Op::PushNeg => st.stack.push(Value::Int(-(arg(0) as i32))),
             Op::Player => {
@@ -435,7 +462,8 @@ impl Duel {
                 let mut out: Vec<(PlayerId, u16)> = Vec::new();
                 for (p, z) in zs {
                     // Kycoo the Ghost Destroyer: no GY to banish from.
-                    if z == GRAVE_ZONE && !self.grave_field_locks.contains(&(env.me, self.turn)) && self.grave_banish_banned(env.me) {
+                    // Necrovalley: nor from one it holds for.
+                    if z == GRAVE_ZONE && !self.grave_field_locks.contains(&(env.me, self.turn)) && (self.grave_banish_banned(env.me) || self.grave_locked(p)) {
                         continue;
                     }
                     let z = if z == GRAVE_ZONE && self.grave_field_locks.contains(&(env.me, self.turn)) { (env.me, MONSTER_ZONE_CODE) } else { (p, z) };
@@ -929,6 +957,8 @@ impl Duel {
                     let gone = left.is_some() || r.loc == Location::Monster && self.field_card(r).is_none();
                     total += match left {
                         Some(l) if prop == 0 && (l.face_up || !face_up_only) => l.atk,
+                        // The Level it had there (Metamorphosis).
+                        Some(l) if prop == 2 => i32::from(l.level),
                         // As printed, whatever it was on the field
                         // (Ring of Destruction's `original_atk`).
                         Some(_) if prop == 7 || prop == 8 => match self.vm_prop(r, prop) {
@@ -1115,6 +1145,8 @@ impl Duel {
             | Op::FaceDownSafe
             | Op::ExtraAttack
             | Op::LaterThisTurn
+            | Op::Act
+            | Op::TurnRule
             | Op::AsTrapMonster => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
@@ -1137,7 +1169,7 @@ impl Duel {
     ) -> bool {
         let Some(id) = this.and_then(|r| self.card_at(r)) else { return true };
         let Some((s, i)) = self.script_of(eff, id) else { return true };
-        let env = Env { me, this, event: trigger_card, it: None, outer: None };
+        let env = Env { me, this, event: trigger_card, it: None, outer: None, costing: false };
         s.effects[i].conditions.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false))
     }
 
@@ -1183,6 +1215,10 @@ impl Duel {
                         // A target, or a cost's pick (Tribute to the
                         // Doomed's discard): chosen as it activates.
                         Op::Target | Op::Select => {
+                            // Spell Shield Type-8: none may be picked now.
+                            let may_skip = i.op == Op::Select
+                                && i.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0
+                                && take(&mut st).is_some_and(|v| v.truthy());
                             // A set of counts: exactly one of them (Skull
                             // Lair: a Level on the field).
                             let (count, sizes, cands) = match (take(&mut st), take(&mut st)) {
@@ -1198,7 +1234,7 @@ impl Duel {
                             let flags = i.args[if i.op == Op::Target { 1 } else { 0 }].int() as u16;
                             // `up_to`: the last pick, so the picks left are all its;
                             // `optional`, from none.
-                            let optional = i.op == Op::Target && flags & crate::script::op::TARGET_OPTIONAL != 0;
+                            let optional = may_skip || i.op == Op::Target && flags & crate::script::op::TARGET_OPTIONAL != 0;
                             let up_to = flags & TARGET_UP_TO != 0 || optional;
                             let min = if optional { 0 } else if up_to { 1.min(count) } else if let Some(&s) = sizes.first() { s } else { count };
                             let count = if (up_to || !sizes.is_empty()) && picks.len() > used { (picks.len() - used).min(count) } else { count };
@@ -1216,6 +1252,17 @@ impl Duel {
                                 // Lord of D.: cards that can't be targeted
                                 // (a cost's pick doesn't target).
                                 let cands: Vec<CardRef> = if i.op == Op::Target { cands.into_iter().filter(|&c| !self.untargetable(c)).collect() } else { cands };
+                                // Soul Release: no card to banish from a GY
+                                // nothing can be banished from (Kycoo the
+                                // Ghost Destroyer, Necrovalley).
+                                let cands: Vec<CardRef> = if i.op == Op::Target
+                                    && (self.grave_banish_banned(env.me) || self.grave_locked(0) || self.grave_locked(1))
+                                    && banishes_target(s, e, i.args[0].int() as u16)
+                                {
+                                    cands.into_iter().filter(|c| c.loc != Location::Grave || !self.grave_banish_banned(env.me) && !self.grave_locked(c.player)).collect()
+                                } else {
+                                    cands
+                                };
                                 // Soul Demolition: the opponent chooses it as
                                 // the card is activated.
                                 let by_opp = i.op == Op::Target && flags & crate::script::op::TARGET_BY_OPP != 0 && picks.len() <= used;
@@ -1321,10 +1368,22 @@ impl Duel {
                 if i.op == Op::Banish && self.grave_banish_banned(env.me) {
                     acted.retain(|r| r.loc != Location::Grave);
                 }
+                // Necrovalley.
+                if i.op == Op::Banish {
+                    acted.retain(|r| r.loc != Location::Grave || !self.grave_locked(r.player));
+                }
                 st.stack.push(Value::Cards(Vec::new()));
                 acted
             }
+            Op::Act => {
+                Self::plan_act(i.args[0].int() as usize, st);
+                Vec::new()
+            }
+            Op::TurnRule => Vec::new(),
             Op::Select | Op::Random | Op::Target => {
+                if i.op == Op::Select && i.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0 {
+                    take(st);
+                }
                 take(st);
                 take(st);
                 if i.op != Op::Target {
@@ -1542,7 +1601,7 @@ impl Duel {
         let Some(link) = self.chain.iter().rev().find(|l| l.source == at && self.link_in_place(l)) else { return Vec::new() };
         let Some(eff) = self.link_effect(link) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, link.card) else { return Vec::new() };
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
+        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
@@ -1573,6 +1632,9 @@ impl Duel {
                 }
                 // Any of them could be picked.
                 Op::Select | Op::Random => {
+                    if i.op == Op::Select && i.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0 {
+                        st.stack.pop();
+                    }
                     st.stack.pop();
                     let c = st.stack.pop().unwrap_or(Value::Cards(Vec::new()));
                     st.stack.push(c);
@@ -1605,12 +1667,23 @@ impl Duel {
     /// monsters off the field (a fixed card, not a pick): Magical
     /// Labyrinth's `tribute(this.equipped)`.
     fn cost_frees_zone(&self, code: &[u8], start: usize, env: &Env) -> bool {
+        let env = &Env { costing: true, ..*env };
         let mut st = VmState { pc: start, ..Default::default() };
         for _ in 0..256 {
             match self.vm_step(code, &mut st, env) {
                 Ok(Step::Next) => {}
                 Ok(Step::Action(i)) if matches!(i.op, Op::Tribute | Op::SendToGraveyard | Op::Banish | Op::Destroy) => {
                     return matches!(st.stack.last(), Some(Value::Cards(c)) if c.iter().any(|r| r.loc == Location::Monster && r.player == env.me && self.field_card(*r).is_some()));
+                }
+                // One of these (Metamorphosis).
+                Ok(Step::Action(i)) if i.op == Op::Select => {
+                    let mut pos = i.at;
+                    let _ = decode(code, &mut pos);
+                    st.pc = pos;
+                    if i.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0 {
+                        st.stack.pop();
+                    }
+                    st.stack.pop();
                 }
                 _ => return false,
             }
@@ -1691,7 +1764,7 @@ impl Duel {
                 })
                 .ok_or_else(|| format!("{name} has no equip target"))?;
             let (s, i) = self.script_of(eff, id).ok_or_else(|| format!("{name} has no script"))?;
-            let env = Env { me: at.player, this: Some(at), event: None, it: None, outer: None };
+            let env = Env { me: at.player, this: Some(at), event: None, it: None, outer: None, costing: false };
             // Checked against its candidates: a wrong target is refused.
             let mut st = match self.script_plan(&s, &s.effects[i], &env, at, &[to], false) {
                 Plan::Done(st) => st,
@@ -1769,7 +1842,7 @@ impl Duel {
         let Some(id) = self.card_at(source) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, id) else { return Vec::new() };
         let e = &s.effects[i];
-        let env = Env { me, this: Some(source), event: trigger_card, it: None, outer: None };
+        let env = Env { me, this: Some(source), event: trigger_card, it: None, outer: None, costing: false };
         // What it must find to do anything (rule `requirements`).
         if !e.requires.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
             return Vec::new();
@@ -1796,13 +1869,15 @@ impl Duel {
         }
         // Tokens (Multiply): not while they can't be summoned.
         if let Some(t) = e.tokens
-            && (self.special_locked(me, id) || self.summon_banned(me, t))
+            && (self.special_locked(me, id) || self.summon_banned(me, t) || !self.has_room(me, 0))
         {
             return Vec::new();
         }
         if e.category & (REVIVE | CONTROL) != 0
             && !zone_freed
-            && self.players[me].free_monster_zone().is_none()
+            && !e.no_zone_needed
+            && !eff.to_opponent
+            && (if e.category & REVIVE != 0 { !self.has_room(me, 0) } else { self.players[me].free_monster_zone().is_none() })
             && !e.activation.is_some_and(|a| self.cost_frees_zone(&s.bytes, a as usize, &env))
         {
             return Vec::new();
@@ -1834,8 +1909,18 @@ impl Duel {
         // A summon procedure needs a Monster Zone for the monster: with
         // none free, a Tribute from the field must make it (Valkyrion the
         // Magna Warrior may Tribute from the hand too).
-        if eff.trigger == Trigger::Procedure && self.players[me].free_monster_zone().is_none() {
+        if eff.trigger == Trigger::Procedure && !eff.to_opponent && self.players[me].free_monster_zone().is_none() {
             out.retain(|t| t.iter().any(|r| r.loc == Location::Monster));
+        }
+        // Kaiser Colosseum, Rivalry of Warlords: once those are gone.
+        if eff.trigger == Trigger::Procedure {
+            let to = if eff.to_opponent { opponent(me) } else { me };
+            out.retain(|t| !self.cannot_place(to, id, true, t));
+        }
+        // Metalsilver Armor: not one monster but its own.
+        if !out.iter().all(Vec::is_empty) {
+            let costs = self.script_cost_picks(eff, id);
+            out.retain(|t| !matches!(t.get(costs.min(t.len())..), Some([r]) if self.cannot_target_one(me, *r)));
         }
         out
     }
@@ -1869,10 +1954,11 @@ impl Duel {
                 }
                 Op::Select => {
                     let up_to = ins.args[0].int() as u16 & TARGET_UP_TO != 0;
+                    let none_too = ins.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0;
                     out.push(Choice {
                         name: format!("cost{}", out.len() + 1),
-                        min: if up_to { 1 } else { last as usize },
-                        max: up_to.then_some(last as usize),
+                        min: if none_too { 0 } else if up_to { 1 } else { last as usize },
+                        max: (up_to || none_too).then_some(last as usize),
                         prompt: select_prompt(&s.bytes, ins.at, last as usize, up_to),
                         select: ins.args[0].int() as u16 & crate::script::op::TARGET_SELECT != 0,
                     });
@@ -1914,7 +2000,7 @@ impl Duel {
     pub(super) fn script_cost_picks(&self, eff: &EffectDecl, id: CardId) -> usize {
         let costs: Vec<Choice> = self.script_choices(eff, id).into_iter().filter(|c| c.name.starts_with("cost")).collect();
         // A count from a set (Skull Lair): every pick is the cost's.
-        if costs.iter().any(|c| c.max == Some(usize::MAX)) {
+        if costs.iter().any(|c| c.max == Some(usize::MAX) || c.min == 0) {
             return usize::MAX;
         }
         costs.iter().map(|c| c.min).sum()
@@ -1928,7 +2014,7 @@ impl Duel {
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
         let start = s.effects[i].activation?;
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
+        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
         let mut st = VmState { pc: start as usize, ..Default::default() };
         loop {
             let mut pos = st.pc;
@@ -1952,7 +2038,7 @@ impl Duel {
         let link = self.chain.get(li)?;
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
+        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
         let picks: Vec<CardRef> = link.targets.iter().map(|t| t.0).collect();
         match self.script_plan_as(&s, &s.effects[i], &env, link.source, &picks, false, true) {
             Plan::Choice(cands, min, _, _) if min > 0 => Some((cands, min)),
@@ -1972,7 +2058,7 @@ impl Duel {
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
         let start = s.effects[i].activation?;
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
+        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
         let mut st = VmState { pc: start as usize, ..Default::default() };
         loop {
             match self.vm_step(&s.bytes, &mut st, &env).ok()? {
@@ -1981,6 +2067,13 @@ impl Duel {
                     let (kind, all): (DeclareKind, &[&str]) = match ins.args[0].int() as u16 {
                         declare::RACE => (DeclareKind::Race, &crate::effects::RACES),
                         declare::ATTRIBUTE => (DeclareKind::Attribute, &crate::effects::ATTRIBUTES),
+                        // Poison of the Old Man: which of its effects.
+                        declare::OPTION => {
+                            let crate::script::load::Arg::Str(q) = &ins.args[1] else { return None };
+                            let labels: Vec<String> = q.split('|').map(str::to_string).collect();
+                            let n = labels.len() as u16;
+                            return Some((DeclareKind::Option, labels, (0..n).collect()));
+                        }
                         _ => return None,
                     };
                     return Some((kind, all.iter().map(|s| s.to_string()).collect(), (0..all.len() as u16).collect()));
@@ -1995,7 +2088,7 @@ impl Duel {
         let Some(eff) = self.link_effect(&link).cloned() else { return };
         let Some((s, i)) = self.script_of(&eff, link.card) else { return };
         let Some(start) = s.effects[i].activation else { return };
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
+        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = VmState { pc: start as usize, ..Default::default() };
         let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
@@ -2014,6 +2107,9 @@ impl Duel {
                     let mut pos = i.at;
                     let _ = decode(&s.bytes, &mut pos);
                     st.pc = pos;
+                    if i.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0 {
+                        st.stack.pop();
+                    }
                     let count = match st.stack.pop() {
                         Some(Value::Int(n)) => n.max(0) as usize,
                         // Skull Lair: one of a set of counts, the rest of
@@ -2041,7 +2137,12 @@ impl Duel {
     /// stopped for the player's answer.
     pub(super) fn script_resolve(&mut self, link: &Link, eff: &EffectDecl, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, i)) = self.script_of(eff, link.card) else { return true };
-        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
+        // Necrovalley: an effect that would move a card in a GY is negated.
+        if link.trigger != Trigger::Procedure && self.grave_lock_negates(link, eff) {
+            ev.push(Event::Negated { player: link.player, card: link.card, by: None });
+            return true;
+        }
+        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None, costing: false };
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
@@ -2068,7 +2169,7 @@ impl Duel {
     /// `vm_suspended`).
     pub(super) fn script_run(&mut self, link: &Link, eff: &EffectDecl, mut st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, _)) = self.script_of(eff, link.card) else { return true };
-        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
+        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None, costing: false };
         let before = self.effect_player.replace(link.player);
         loop {
             if self.is_over() {
@@ -2127,16 +2228,30 @@ impl Duel {
     /// any one, they would be short).
     /// `p` must Tribute one of Soul Exchange's monsters when they can.
     pub(super) fn ritual_fine(&self, p: PlayerId, set: &[CardRef], level: i32) -> bool {
+        self.ritual_fine_for(p, set, level, self.lasting.ritual)
+    }
+
+    /// [`Self::ritual_fine`] for the Ritual Monster `ritual`.
+    fn ritual_fine_for(&self, p: PlayerId, set: &[CardRef], level: i32, ritual: Option<CardId>) -> bool {
         let lv = |r: &CardRef| self.level_of(*r) as i32;
         let total: i32 = set.iter().map(lv).sum();
         let extras = self.ritual_extras(p);
+        // Kaiser Colosseum, Rivalry of Warlords.
+        if ritual.is_some_and(|id| self.cannot_place(p, id, true, set)) {
+            return false;
+        }
         !set.is_empty() && total >= level && set.iter().all(|r| total - lv(r) < level) && (extras.is_empty() || set.iter().any(|r| extras.contains(r)))
     }
 
     /// Whether `picked` (among `cands`) can grow into a Ritual Summon's
     /// Tributes for Level `level` (see [`Duel::ritual_fine`]).
     pub(super) fn ritual_completes(&self, p: PlayerId, cands: &[CardRef], picked: &[CardRef], level: i32) -> bool {
-        let fine = |set: &[CardRef]| self.ritual_fine(p, set, level);
+        self.ritual_completes_for(p, cands, picked, level, self.lasting.ritual)
+    }
+
+    /// [`Self::ritual_completes`] for the Ritual Monster `ritual`.
+    fn ritual_completes_for(&self, p: PlayerId, cands: &[CardRef], picked: &[CardRef], level: i32, ritual: Option<CardId>) -> bool {
+        let fine = |set: &[CardRef]| self.ritual_fine_for(p, set, level, ritual);
         let rest: Vec<CardRef> = cands.iter().copied().filter(|r| !picked.contains(r)).collect();
         // Few enough monsters to try every way.
         let n = rest.len().min(16);
@@ -2171,7 +2286,7 @@ impl Duel {
         let Some(level) = self.card(code).map(|c| c.level as i32) else { return false };
         (0..self.players[p].hand.len()).map(|k| CardRef::hand(p, k)).filter(|&r| self.card_at(r) == Some(code)).any(|r| {
             let cands = self.ritual_tributes(p, r);
-            self.ritual_completes(p, &cands, &[], level)
+            self.ritual_completes_for(p, &cands, &[], level, Some(code))
         })
     }
 
@@ -2188,7 +2303,7 @@ impl Duel {
                     continue;
                 }
                 let Some(s) = self.card_at(r).and_then(|id| self.db.script_arc(id)) else { continue };
-                let env = Env { me: p, this: Some(r), event: None, it: None, outer: None };
+                let env = Env { me: p, this: Some(r), event: None, it: None, outer: None, costing: false };
                 if s.effects.iter().filter_map(|e| e.win).any(|a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
                     self.finish(DuelResult::Win { winner: p, reason: WinReason::CardEffect }, ev);
                     return;
@@ -2198,7 +2313,7 @@ impl Duel {
                 let r = CardRef::hand(p, k);
                 let Some(id) = self.card_at(r) else { continue };
                 let Some(s) = self.db.script_arc(id) else { continue };
-                let env = Env { me: p, this: Some(r), event: None, it: None, outer: None };
+                let env = Env { me: p, this: Some(r), event: None, it: None, outer: None, costing: false };
                 if s.effects.iter().filter_map(|e| e.win).any(|a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
                     self.finish(DuelResult::Win { winner: p, reason: WinReason::CardEffect }, ev);
                     return;
@@ -2230,6 +2345,12 @@ impl Duel {
         if self.prohibitions() && self.prohibited_at(r) {
             return None;
         }
+        // Kaiser Colosseum, Gravekeeper's Chief, Rivalry of Warlords.
+        if self.card_at(r).is_some_and(|c| self.card(c).is_some_and(|c| c.is_monster()) && self.cannot_place(p, c, position.is_face_up(), &[])) {
+            return None;
+        }
+        // A Union Monster that was an Equip Card.
+        let union_used = self.field_card(r).filter(|_| r.loc == Location::SpellTrap).and_then(|f| f.union_used);
         let owner = self.owner_of(r);
         let (moved, proper) = self.take(r, ev)?;
         let card = moved.id;
@@ -2251,9 +2372,10 @@ impl Duel {
         let trap_monster = self.trap_monster_next.take().filter(|_| self.card(card).is_some_and(|c| c.kind == CardKind::Trap));
         if let Some(m) = self.players[p].monsters[zone].as_mut() {
             m.trap_monster = trap_monster;
+            m.union_used = union_used;
             m.special = true;
             m.summoned_by = Some(by);
-            m.proper = proper || fusion;
+            m.proper = proper || fusion || procedure;
             // Another player's card (Parasite Paracide drawn by the
             // opponent, a monster revived from their GY): still theirs.
             if owner != p {
@@ -2299,6 +2421,7 @@ impl Duel {
     /// left the Deck).
     fn vm_action(&mut self, code: &[u8], i: Instr, st: &mut VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         self.pile_taken.clear();
+        self.lasting.batch += 1;
         let done = self.vm_act(code, i, st, ctx, ev);
         self.opp_milled.clear();
         for r in std::mem::take(&mut self.pile_taken) {
@@ -2340,8 +2463,15 @@ impl Duel {
                 let by_opp = i.args[0].int() as u16 & crate::script::op::SELECT_BY_OPP != 0;
                 let picker = if by_opp { opponent(me) } else { me };
                 let always = always || by_opp;
+                if i.args[0].int() as u16 & crate::script::op::SELECT_OPTIONAL != 0 {
+                    pop();
+                }
                 let count = int(pop()).max(0) as usize;
                 let mut cands = cards(pop());
+                // Necrovalley: not from the GY while there are others.
+                if cands.iter().any(|r| r.loc != Location::Grave) {
+                    cands.retain(|r| r.loc != Location::Grave || !self.grave_locked(r.player));
+                }
                 // Soul Exchange: Tributing, the picker must take the
                 // opponent's monsters it lets them, as many as it can.
                 if i.args[0].int() as u16 & crate::script::op::SELECT_TRIBUTE != 0 {
@@ -2426,7 +2556,9 @@ impl Duel {
                 // their places.
                 let (mut piles, field): (Vec<CardRef>, Vec<CardRef>) = what.into_iter().partition(|r| matches!(r.loc, Location::Hand | Location::Deck));
                 piles.sort_by_key(|r| std::cmp::Reverse(r.idx));
+                self.lasting.destroying = field.clone();
                 let done = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| self.destroy_as(r, false, banish, ev)).collect();
+                self.lasting.destroying.clear();
                 st.stack.push(Value::Cards(done));
             }
             Op::SendToGraveyard => {
@@ -2447,6 +2579,9 @@ impl Duel {
                 let raw = i.args[0].int() as u16;
                 // The Shallow Grave: each to its owner's field.
                 let to_owner = raw & crate::script::op::SUMMON_TO_OWNER != 0;
+                // Lava Golem: to the opponent's field.
+                let user = me;
+                let me = if ctx.procedure && self.card(ctx.card).is_some_and(|c| c.effects.iter().any(|e| e.to_opponent)) { opponent(me) } else { me };
                 // Time Machine: where and how it was when battle destroyed it.
                 let as_before = raw & crate::script::op::SUMMON_AS_BEFORE != 0;
                 let position = raw & !(crate::script::op::SUMMON_TO_OWNER | crate::script::op::SUMMON_AS_BEFORE);
@@ -2510,7 +2645,7 @@ impl Duel {
                     && let to = if to_owner { self.owner_of(next) } else { me }
                     && self.players[to].free_monster_zone().is_some()
                 {
-                    self.choosing_position = Some((to, ctx.card, monster));
+                    self.choosing_position = Some((if me == user { to } else { user }, ctx.card, monster));
                     self.choosing_set = or_set;
                     st.stack.push(Value::Cards(what));
                     st.pc = i.at;
@@ -2627,6 +2762,7 @@ impl Duel {
                     return true;
                 };
                 let cands = self.ritual_tributes(me, monster);
+                self.lasting.ritual = Some(code);
                 // The player picks the Tributes, all of them, then Done.
                 if !ctx.pick_done {
                     ctx.positions.clear();
@@ -2702,7 +2838,7 @@ impl Duel {
                 let banish = i.op == Op::FusionSummonBanish;
                 let picks = slot_get(&st.targets, 0);
                 let Some((&fusion, materials)) = picks.split_first() else { return true };
-                let want = self.db.script(self.card_at(fusion).unwrap_or_default()).map(|s| s.materials.len()).unwrap_or(0);
+                let want = self.fusion_material_count(self.card_at(fusion).unwrap_or_default());
                 if fusion.loc != Location::Extra || materials.len() != want || want == 0 {
                     return true;
                 }
@@ -2787,6 +2923,8 @@ impl Duel {
                 if self.grave_banish_banned(me) {
                     what.retain(|r| r.loc != Location::Grave);
                 }
+                // Necrovalley.
+                what.retain(|r| r.loc != Location::Grave || !self.grave_locked(r.player));
                 for (r, moved, _, owner) in self.take_all(&what, ev) {
                     let card = moved.id;
                     if self.card(card).is_some_and(|c| c.is_token()) {
@@ -3196,15 +3334,17 @@ impl Duel {
                 for p in ps {
                     if i.op == Op::GainLp {
                         self.change_lp(p, amount, false, ev);
-                    } else {
+                    } else if let Some(p) = self.damage_to(p, ctx.link) {
+                        self.lasting.damage_by = Some(ctx.card);
                         self.take_damage(p, amount, false, ev);
+                        self.lasting.damage_by = None;
                     }
                 }
             }
             // From a GY or the Deck to the owner's hand.
             Op::AddToHand => {
                 let mut done = Vec::new();
-                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Grave | Location::Deck)).collect();
+                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Grave | Location::Deck | Location::Banished)).collect();
                 for (r, moved, _, _) in self.take_all(&from, ev) {
                     let card = moved.id;
                     let before = self.players[r.player].hand.len();
@@ -3284,7 +3424,8 @@ impl Duel {
             // Monsters Tributed (a cost), from the field or the hand
             // (Valkyrion the Magna Warrior).
             Op::Tribute => {
-                let from: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Monster | Location::Hand)).collect();
+                let from: Vec<CardRef> =
+                    cards(pop()).into_iter().filter(|&r| matches!(r.loc, Location::Monster | Location::Hand) || self.field_card(r).is_some_and(|f| f.union != 0)).collect();
                 // Mask of Restrict, there as it resolves: nothing is
                 // Tributed.
                 let from = if self.no_tributes() { Vec::new() } else { from };
@@ -3460,7 +3601,7 @@ impl Duel {
                 } else {
                     self.turn
                 };
-                let env = Env { me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
+                let env = Env { me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None, costing: false };
                 for r in targets {
                     let atk = self.vm_int_on(code, i.args[0].int() as usize, &env, r, st);
                     let def = self.vm_int_on(code, i.args[1].int() as usize, &env, r, st);
@@ -3472,7 +3613,7 @@ impl Duel {
             Op::BoostTurn | Op::BoostScaled => {
                 let scaled = i.op == Op::BoostScaled;
                 let turn = self.turn;
-                let env = Env { me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
+                let env = Env { me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None, costing: false };
                 for r in cards(pop()) {
                     let atk = self.vm_int_on(code, i.args[0].int() as usize, &env, r, st);
                     let def = self.vm_int_on(code, i.args[1].int() as usize, &env, r, st);
@@ -3894,13 +4035,30 @@ impl Duel {
                 let position = if flags & 0xFF == crate::script::op::position::DEFENSE { Position::FaceUpDefense } else { Position::FaceUpAttack };
                 let n = int(pop()).max(0) as usize;
                 let mut done = Vec::new();
-                if self.special_locked(me, ctx.card) || self.summon_banned(me, token) {
+                if self.special_locked(me, ctx.card) || self.summon_banned(me, token) || self.cannot_place(me, token, true, &[]) {
                     st.stack.push(Value::Cards(done));
                     return true;
+                }
+                // Cobra Jar: its player chooses each Token's position first.
+                let choose = flags & 0xFF == crate::script::op::position::TOKEN_CHOICE;
+                if choose && ctx.positions.len() < n.min(self.players[me].free_monster_zones()) {
+                    self.choosing_position = Some((me, ctx.card, token));
+                    self.choosing_set = false;
+                    st.stack.push(Value::Int(n as i32));
+                    st.pc = i.at;
+                    return false;
                 }
                 // All at the same time: one summon.
                 let spawned_from = self.spawned.len();
                 for _ in 0..n {
+                    if !self.has_room(me, 0) {
+                        break;
+                    }
+                    let position = match choose && !ctx.positions.is_empty() {
+                        true if ctx.positions.remove(0) => Position::FaceUpDefense,
+                        true => Position::FaceUpAttack,
+                        false => position,
+                    };
                     let card = crate::pile::Card::fresh(token);
                     let Some(zone) = self.place_monster(me, card, position) else { break };
                     if let Some(m) = self.players[me].monsters[zone].as_mut() {
@@ -4171,9 +4329,15 @@ impl Duel {
                 let mut done = Vec::new();
                 for r in cards(pop()).into_iter().filter(|&r| !self.unnegatable_at(r)).collect::<Vec<_>>() {
                     let Some(id) = self.card_at(r) else { continue };
-                    if let Some(l) = self.chain.iter_mut().rev().find(|l| l.source == r && l.card == id && l.card_activation && !l.negated) {
+                    // A monster effect's activation too (Gravekeeper's
+                    // Watcher).
+                    let monster_effect = self.card(id).is_some_and(|c| c.is_monster());
+                    if let Some(l) = self.chain.iter_mut().rev().find(|l| l.source == r && l.card == id && (l.card_activation || r.loc == Location::Monster || monster_effect) && !l.negated) {
                         l.negated = true;
                         let p = l.player;
+                        if let Some(li) = self.chain.iter().rposition(|l| l.source == r && l.card == id) {
+                            self.lasting.unactivated.push(li);
+                        }
                         ev.push(Event::Negated { player: p, card: id, by: Some(ctx.card) });
                         done.push(r);
                         // Its oath, paid as it was activated, goes with it
@@ -4267,6 +4431,13 @@ impl Duel {
                         self.spared.push(Spared { player, link });
                     }
                 }
+            }
+            Op::Act => return self.vm_call(i.args[0].int() as usize, i.at, st, ctx, ev),
+            // For the rest of the turn (Charm of Shabti).
+            Op::TurnRule => {
+                let rule = lasting::TurnRule { kind: i.args[0].int() as u16, player: me, card: ctx.card, pred: i.args[1].int() as u16, turn: self.turn };
+                self.lasting.rules.retain(|t| t.turn == rule.turn);
+                self.lasting.rules.push(rule);
             }
             // Targets are chosen at activation (rule `target-means-target`).
             _ => {}

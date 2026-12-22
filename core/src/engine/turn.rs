@@ -85,6 +85,11 @@ impl Duel {
                 }
             }
             Phase::Standby => {
+                for r in self.field_refs(tp).into_iter().collect::<Vec<_>>() {
+                    if let Some(f) = self.field_card_mut(r).filter(|f| f.position.is_face_up()) {
+                        f.own_standbys += 1;
+                    }
+                }
                 self.timed_returns(tp, ev);
                 self.count_standby_phase(tp);
                 self.phase_triggers(tp, Trigger::Standby);
@@ -294,12 +299,12 @@ impl Duel {
     }
 
     /// `player`'s hand size limit.
-    pub fn hand_limit_of(&self, _player: PlayerId) -> Option<usize> {
+    pub fn hand_limit_of(&self, player: PlayerId) -> Option<usize> {
         // Infinite Cards: no limit for anyone.
         if self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoHandLimit) {
             return None;
         }
-        Some(HAND_LIMIT)
+        Some(self.lasting.hand_limit[player].unwrap_or(HAND_LIMIT))
     }
 
     /// The turn is ending: a player over their hand size limit chooses the

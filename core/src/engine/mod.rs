@@ -43,6 +43,7 @@ pub use util::*;
 
 // Queries: what the duel looks like and what may be done.
 mod stats;
+mod lasting;
 mod marks;
 pub use marks::{Marks, Timer};
 mod legal;
@@ -328,6 +329,8 @@ pub struct Duel {
     /// Damage for cards sent to a GY, dealt at the next state check
     /// (Skull Invitation): (the owner, the damage).
     grave_damage: Vec<(PlayerId, i32)>,
+    /// What effects leave behind past their card (`lasting.rs`).
+    lasting: lasting::Lasting,
 }
 
 impl Duel {
@@ -454,6 +457,7 @@ impl Duel {
             skip_turns: Vec::new(),
             pile_taken: Vec::new(),
             grave_damage: Vec::new(),
+            lasting: lasting::Lasting::default(),
         };
         for p in 0..2 {
             duel.players[p].extra = Pile::from_cards(dealt(p, &duel.cfg.extra[p], duel.decks[p].len()));
@@ -771,6 +775,14 @@ impl Duel {
                 c.max = Some(most);
             }
         }
+        // A cost that may be nothing (Spell Shield Type-8), but not now.
+        if let [c] = out.as_mut_slice()
+            && c.min == 0
+            && c.name.starts_with("cost")
+            && !self.legal_actions().iter().any(|a| matches!(a, Action::Activate { source: s, targets } if *s == source && targets.is_empty()))
+        {
+            c.min = 1;
+        }
         out
     }
 
@@ -953,7 +965,9 @@ impl Duel {
             return Action::DeclareName { card: best.or(names.first().copied()).unwrap_or(0) };
         }
         if *kind == DeclareKind::Option {
-            return Action::Declare { index: 0 };
+            // Reasoning: the Level most monsters have.
+            let index = if options.len() == 12 && options[0] == "Level 1" { 3 } else { 0 };
+            return Action::Declare { index };
         }
         // Ground Collapse: the opponent's zones first.
         if *kind == DeclareKind::Zone {

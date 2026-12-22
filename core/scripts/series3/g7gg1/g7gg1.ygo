@@ -1,0 +1,10 @@
+// The promo of the "Duel Monsters 7" game guide (G7GG1, 2002-07-04).
+
+card spell_of_pain {
+    effect {
+        label: "When your opponent activates a card or effect that would inflict effect damage to you: Your opponent takes the effect damage from that card or effect, instead.";
+        speed: quick;
+        condition: [ when(activated($opp)), would_damage($user) ];
+        resolve: [ reflect_effect_damage($user) ];
+    }
+}

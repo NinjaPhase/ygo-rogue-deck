@@ -36,6 +36,14 @@ pub struct EffectDef {
     pub unnegatable: bool,
     /// `either_player: true;` (Fusion Gate).
     pub either_player: bool,
+    /// `damage_step: true;` (Gravekeeper's Watcher).
+    pub damage_step: bool,
+    /// `to_opponent: true;` on a `summon { ... }` (Lava Golem).
+    pub to_opponent: bool,
+    /// `ignores_graveyard_lock: true;` (Rite of Spirit).
+    pub ignores_graveyard_lock: bool,
+    /// `needs_zone: false;` (Relieve Monster).
+    pub no_zone_needed: bool,
     pub prompt: Option<String>,
     pub speed: Option<(String, Pos)>,
     pub cost: Vec<Expr>,

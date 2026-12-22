@@ -197,7 +197,7 @@ impl Fields<'_> {
                 Location::FieldZone => p.field_zone.as_ref().map(|f| (f.card, f.position.is_face_up())),
                 Location::Hand => p.hand.get(r.idx).map(|&c| (c, false)),
                 Location::Grave => p.graveyard.get(r.idx).map(|&c| (c, true)),
-                Location::Banished => p.banished.get(r.idx).map(|&c| (c, true)),
+                Location::Banished => p.banished.get(r.idx).map(|&c| (c, !self.after.banished_face_down(r))),
                 Location::Deck => p.deck.get(r.idx).map(|&c| (c, false)),
                 Location::Extra => p.extra.get(r.idx).map(|&c| (c, false)),
             }
@@ -499,6 +499,7 @@ impl Battle {
                 }
                 plain(v)
             }
+            Event::BanishedFaceDown { player } => plain(vec![who(player), t(" banished a card face-down")]),
             Event::FieldActivated { .. } => None,
             Event::Placed { player, card: c } => plain(vec![who(player), t(" placed "), card(c), t(" face-up")]),
             Event::HandRevealed { player, cards } => {

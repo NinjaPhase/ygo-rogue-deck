@@ -871,10 +871,15 @@ impl Battle {
                 .collect();
             return Some((self.selection_title(), cards));
         }
-        let v = self.viewer?;
+        let v = self.viewer.filter(|v| v.loc != Location::Grave || !self.duel.grave_hidden(v.player))?;
         let pile = self.pile(v);
         // Newest first.
-        let cards = (0..pile.len()).rev().map(|i| (CardRef::new(v.player, v.loc, i), pile[i], false, false)).collect();
+        let cards = (0..pile.len())
+            .rev()
+            .map(|i| (CardRef::new(v.player, v.loc, i), pile[i]))
+            .filter(|&(r, _)| v.loc != Location::Banished || self.banished_seen(r).is_some())
+            .map(|(r, c)| (r, c, false, false))
+            .collect();
         Some((self.pile_title(v.player, v.loc), cards))
     }
 }

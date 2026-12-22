@@ -1,0 +1,108 @@
+{
+  "name": "The New Ruler vs The New Ruler",
+  "desc": "A turn-1 duel, both players on 40 cards, one each, shuffled: The New Ruler's Main Deck cards but Charm of Shabti, Question, Reversal Quiz, Narrow Pass, Non Aggression Area, Disturbance Strategy, Card Shuffle, Master Kyonshee, Kabazauls, Inpachi, D. Tribe, Red-Eyes Black Dragon, Dark Snake Syndrome, Metamorphosis and Dark Designator. Reaper on the Nightmare in each Extra Deck; nothing in these Decks fuses it (the set has no Polymerization). You go first, Main Phase 1, 5 cards each.",
+  "seed": 2206,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Nightmare Wheel",
+        "Gravekeeper's Watcher",
+        "Raigeki Break",
+        "Nightmare Horse",
+        "Dark Room of Nightmare"
+      ],
+      "deck": [
+        "Hieroglyph Lithograph",
+        "Lava Golem",
+        "Winged Sage Falcos",
+        "A Man with Wdjat",
+        "Gravekeeper's Spear Soldier",
+        "Different Dimension Capsule",
+        "Curse of Aging",
+        "Newdoria",
+        "Necrovalley",
+        "Gravekeeper's Vassal",
+        "Mystical Knight of Jackal",
+        "Rope of Life",
+        "Gravekeeper's Assailant",
+        "Trap of Board Eraser",
+        "Reasoning",
+        "A Cat of Ill Omen",
+        "Barrel Behind the Door",
+        "Spirit Reaper",
+        "Gravekeeper's Spy",
+        "Buster Rancher",
+        "Gravekeeper's Cannonholder",
+        "Yomi Ship",
+        "Byser Shock",
+        "Royal Tribute",
+        "Rite of Spirit",
+        "Banner of Courage",
+        "Gravekeeper's Curse",
+        "Dark Jeroid",
+        "Helpoemer",
+        "Cobra Jar",
+        "Gravekeeper's Guard",
+        "Gravekeeper's Chief",
+        "An Owl of Luck",
+        "Coffin Seller",
+        "Terraforming"
+      ],
+      "extra": [
+        "Reaper on the Nightmare"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Terraforming",
+        "Gravekeeper's Watcher",
+        "Raigeki Break",
+        "Barrel Behind the Door",
+        "Coffin Seller"
+      ],
+      "deck": [
+        "Curse of Aging",
+        "Nightmare Horse",
+        "Gravekeeper's Spy",
+        "Necrovalley",
+        "A Cat of Ill Omen",
+        "Gravekeeper's Vassal",
+        "Spirit Reaper",
+        "Helpoemer",
+        "Buster Rancher",
+        "Dark Room of Nightmare",
+        "Gravekeeper's Cannonholder",
+        "Banner of Courage",
+        "Trap of Board Eraser",
+        "Winged Sage Falcos",
+        "Mystical Knight of Jackal",
+        "Different Dimension Capsule",
+        "Byser Shock",
+        "Lava Golem",
+        "Nightmare Wheel",
+        "A Man with Wdjat",
+        "Newdoria",
+        "Gravekeeper's Spear Soldier",
+        "Cobra Jar",
+        "Hieroglyph Lithograph",
+        "Royal Tribute",
+        "Gravekeeper's Assailant",
+        "Rope of Life",
+        "Reasoning",
+        "An Owl of Luck",
+        "Gravekeeper's Chief",
+        "Rite of Spirit",
+        "Dark Jeroid",
+        "Gravekeeper's Guard",
+        "Yomi Ship",
+        "Gravekeeper's Curse"
+      ],
+      "extra": [
+        "Reaper on the Nightmare"
+      ]
+    }
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "name": "Advent of Union effect cards",
+  "desc": "Turn 3, your Main Phase 1. Union Monsters: activate Y-Dragon Head to equip it to X-Head Cannon (+400/+400, destroyed instead of it), and click it in the Spell & Trap Zone in a later turn to Special Summon it. Click your Extra Deck with X, Y and Z on the field: XY-Dragon Cannon, XZ-Tank Cannon, YZ-Tank Dragon and XYZ-Dragon Cannon come out by banishing their parts, no Polymerization. Union Rider takes their Z-Metal Tank. Your Frontline Base Special Summons a Union Monster from your hand once per turn; the Set Formation Union equips or unequips one. Pairs: Dark Blade with Pitch-Dark Dragon (piercing) or Kiryu (+900, Tribute it to attack directly), Decayed Commander with Zombie Tiger, Giant Orc with Second Goblin, Vampiric Orchis with Des Dendle, Freezing Beast with Burning Beast; Combination Attack frees one in battle. White Dragon Ritual with Battle Ox makes Paladin of White Dragon, which brings Blue-Eyes White Dragon. Tribute Doll brings Mystical Knight of Jackal. Roulette Barrel rolls twice and you choose; Ante compares Levels; Poison of the Old Man asks which effect as it is activated. Kaiser Colosseum and Rivalry of Warlords limit what each player controls. People Running About, Oppressed People and United Resistance together let the Set Huge Revolution clear their hand and field. Traps in your hand need Setting first.",
+  "seed": 2207,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Z-Metal Tank",
+        "Kiryu",
+        "Pitch-Dark Dragon",
+        "Dark Blade",
+        "Decayed Commander",
+        "Zombie Tiger",
+        "Giant Orc",
+        "Second Goblin",
+        "Vampiric Orchis",
+        "Des Dendle",
+        "Burning Beast",
+        "Freezing Beast",
+        "D.D. Crazy Beast",
+        "Spell Canceller",
+        "Neko Mane King",
+        "Helping Robo for Combat",
+        "Great Phantom Thief",
+        "Roulette Barrel",
+        "Paladin of White Dragon",
+        "White Dragon Ritual",
+        "Blue-Eyes White Dragon",
+        "Battle Ox",
+        "Demotion",
+        "Combination Attack",
+        "Kaiser Colosseum",
+        "Autonomous Action Unit",
+        "Poison of the Old Man",
+        "Ante",
+        "Dark Core",
+        "Raregold Armor",
+        "Metalsilver Armor",
+        "Kishido Spirit",
+        "Tribute Doll",
+        "Mystical Knight of Jackal",
+        "Wave-Motion Cannon",
+        "Thunder of Ruler",
+        "Spell Shield Type-8",
+        "Meteorain",
+        "Pineapple Blast",
+        "Physical Double",
+        "Rivalry of Warlords",
+        "Adhesion Trap Hole",
+        "People Running About",
+        "Oppressed People",
+        "United Resistance"
+      ],
+      "deck": [
+        "Z-Metal Tank",
+        "Y-Dragon Head",
+        "Silver Fang",
+        "Dark Blade",
+        "Silver Fang",
+        "Kiryu",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "XY-Dragon Cannon",
+        "XYZ-Dragon Cannon",
+        "XZ-Tank Cannon",
+        "YZ-Tank Dragon"
+      ],
+      "grave": [
+        "Silver Fang",
+        "Dark Blade"
+      ],
+      "monsters": [
+        {
+          "card": "X-Head Cannon",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Y-Dragon Head",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Union Rider",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Dimension Jar",
+          "pos": "set",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Frontline Base",
+          "zone": 0,
+          "up": true
+        },
+        {
+          "card": "Formation Union",
+          "zone": 1
+        },
+        {
+          "card": "Secret Barrel",
+          "zone": 2
+        },
+        {
+          "card": "Huge Revolution",
+          "zone": 3
+        }
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Axe of Despair"
+      ],
+      "deck": [
+        "Dark Hole",
+        "Silver Fang",
+        "Monster Reborn",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Summoned Skull",
+        "Silver Fang",
+        "Battle Ox",
+        "Pot of Greed"
+      ],
+      "monsters": [
+        {
+          "card": "Z-Metal Tank",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Giant Soldier of Stone",
+          "pos": "def",
+          "zone": 1
+        },
+        {
+          "card": "Man-Eater Bug",
+          "pos": "set",
+          "zone": 2
+        },
+        {
+          "card": "Battle Ox",
+          "pos": "atk",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Banner of Courage",
+          "zone": 0,
+          "up": true
+        },
+        {
+          "card": "Trap Hole",
+          "zone": 1
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,493 @@
+//! What effects leave behind that outlives their card, and the rules face-up
+//! cards put on both players' fields and GYs (Necrovalley, Kaiser Colosseum,
+//! Rivalry of Warlords).
+
+use super::*;
+use crate::script::op::rule;
+
+/// A Type a player's monsters are for a turn (D. Tribe).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct TurnRace {
+    pub(super) player: PlayerId,
+    /// An index in `effects::RACES`.
+    pub(super) race: usize,
+    pub(super) turn: u32,
+    /// The DNA Surgeries face-up then: one that came after goes first.
+    pub(super) seen: Vec<Tracked>,
+}
+
+/// A rule for the rest of a turn (`this_turn(...)`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct TurnRule {
+    /// `op::rule::*`.
+    pub(super) kind: u16,
+    pub(super) player: PlayerId,
+    pub(super) card: CardId,
+    /// Its filter in the card's script.
+    pub(super) pred: u16,
+    pub(super) turn: u32,
+}
+
+/// The state behind this file's rules, each entry with the turn it is for.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Lasting {
+    /// A player's own hand size limit (Hieroglyph Lithograph).
+    pub(super) hand_limit: [Option<usize>; 2],
+    pub(super) races: Vec<TurnRace>,
+    pub(super) rules: Vec<TurnRule>,
+    /// No Normal Summon or Set (Lava Golem).
+    pub(super) no_normal: Vec<(PlayerId, u32)>,
+    /// No Normal Summon, Set or Special Summon (Non Aggression Area).
+    pub(super) no_summons: Vec<(PlayerId, u32)>,
+    /// Who Normal Summoned or Set, and when.
+    pub(super) normal_summons: Vec<(PlayerId, u32)>,
+    /// The turn that goes to its End Phase (Neko Mane King).
+    pub(super) to_end_phase: Option<u32>,
+    /// Monsters that can attack directly that turn (Kiryu).
+    pub(super) direct: Vec<(Tracked, u32)>,
+    /// The damage a chain link would deal a player: to the other player
+    /// (Barrel Behind the Door), or none (Trap of Board Eraser).
+    pub(super) diverted: Vec<(usize, PlayerId, bool)>,
+    /// The chain link resolving deals damage as this card.
+    pub(super) damage_by: Option<CardId>,
+    /// Banished face-down, with the card that keeps it (Different Dimension
+    /// Capsule).
+    pub(super) set_aside: Vec<(Tracked, Uid)>,
+    pub(super) declared_name: Option<CardId>,
+    /// `declare_name` is asking: Monster Cards only, or any.
+    pub(super) declaring_name: Option<bool>,
+    pub(super) declared_number: i32,
+    /// In a GY because battle destroyed them (Helpoemer), and whether in
+    /// Attack Position (Winged Sage Falcos).
+    pub(super) died_in_battle: Vec<(Tracked, bool)>,
+    /// Destroyed by battle, the Damage Step ending now.
+    pub(super) dying: Vec<(CardRef, CardId)>,
+    /// The monster last Tribute Summoned (Gravekeeper's Chief).
+    pub(super) tribute_summoned: Option<Tracked>,
+    /// The monster whose direct attack last dealt battle damage.
+    pub(super) direct_hit: Option<Tracked>,
+    /// Buster Ranchers whose ATK their monster has for this damage
+    /// calculation.
+    pub(super) calc_boosted: Vec<(Tracked, i32)>,
+    /// The effects a card with more than one offers its player now (a Union
+    /// Monster that is an Equip Card).
+    pub(super) effect_choice: Option<(CardRef, Vec<usize>)>,
+    /// Cards sent to the GY by one step are one batch (Coffin Seller).
+    pub(super) batch: u32,
+    pub(super) batches: Vec<(Tracked, u32)>,
+    /// The cards one effect is destroying: none of them is destroyed
+    /// instead of another.
+    pub(super) destroying: Vec<CardRef>,
+    /// The monsters face-up as a chain link targeted them (Spirit Reaper).
+    pub(super) face_up_targets: Vec<(usize, Tracked)>,
+    /// Links whose activation was negated.
+    pub(super) unactivated: Vec<usize>,
+    /// Each player's Normal Summons and Sets under each Narrow Pass.
+    pub(super) narrow: Vec<(Tracked, [u8; 2])>,
+    /// Gravekeeper's Chiefs seen face-up: a newcomer goes.
+    pub(super) chiefs: Vec<Tracked>,
+    /// The Type each player keeps under Rivalry of Warlords.
+    pub(super) kept_type: [Option<String>; 2],
+    /// This player is choosing it.
+    pub(super) choosing_type: Option<PlayerId>,
+    /// The Ritual Monster whose Tributes are being picked.
+    pub(super) ritual: Option<CardId>,
+}
+
+impl Duel {
+    /// Whether some `this_turn(...)` rule of `kind` holds for the monster at
+    /// `r` now.
+    pub(super) fn turn_rule(&self, kind: u16, r: CardRef) -> bool {
+        self.lasting.rules.iter().any(|t| t.kind == kind && t.turn == self.turn && self.turn_pred(t.player, t.card, t.pred, r))
+    }
+
+    /// `p`'s GY is under Necrovalley: nothing in it is banished or moved,
+    /// unless a card of theirs leaves it unaffected (Gravekeeper's Chief).
+    pub(super) fn grave_locked(&self, p: PlayerId) -> bool {
+        !self.live_rules(rule::GRAVEYARD_LOCKED).is_empty() && !self.live_rules(rule::GRAVEYARD_UNAFFECTED).iter().any(|&(at, _)| at.player == p)
+    }
+
+    /// The most monsters `p` can have by placing one (Kaiser Colosseum).
+    fn monster_limit(&self, p: PlayerId) -> Option<usize> {
+        let theirs = self.players[opponent(p)].monsters.iter().flatten().count();
+        (theirs > 0 && self.live_rules(rule::OPPONENT_MONSTER_LIMIT).iter().any(|&(at, _)| at.player == opponent(p))).then_some(theirs)
+    }
+
+    /// `p` could place a monster once `freed` of their monsters are gone:
+    /// a zone for it, and no more than Kaiser Colosseum lets them have.
+    pub(super) fn has_room(&self, p: PlayerId, freed: usize) -> bool {
+        let have = self.players[p].monsters.iter().flatten().count().saturating_sub(freed);
+        (freed > 0 || self.players[p].free_monster_zone().is_some()) && self.monster_limit(p).is_none_or(|n| have < n)
+    }
+
+    /// `p` can't place the monster `id` on their field (face-up or not),
+    /// once the cards at `freed` are gone: Kaiser Colosseum, a second
+    /// Gravekeeper's Chief, another Type under Rivalry of Warlords.
+    pub(super) fn cannot_place(&self, p: PlayerId, id: CardId, face_up: bool, freed: &[CardRef]) -> bool {
+        let races: Vec<String> = self.card(id).and_then(|c| c.race.clone()).into_iter().collect();
+        self.cannot_place_as(p, id, &races, face_up, freed)
+    }
+
+    /// [`Self::cannot_place`] of a monster with these Types.
+    pub(super) fn cannot_place_as(&self, p: PlayerId, id: CardId, races: &[String], face_up: bool, freed: &[CardRef]) -> bool {
+        let mine = |r: &&CardRef| r.player == p && r.loc == Location::Monster;
+        if let Some(limit) = self.monster_limit(p)
+            && self.players[p].monsters.iter().flatten().count().saturating_sub(freed.iter().filter(mine).count()) >= limit
+        {
+            return true;
+        }
+        face_up && self.cannot_be_face_up(p, id, races, freed)
+    }
+
+    /// `p` can't have the monster `id` face-up, with these Types, besides
+    /// their face-up monsters but those at `freed`: a second Gravekeeper's
+    /// Chief, or another Type under Rivalry of Warlords. For a Flip Summon
+    /// too, which Kaiser Colosseum allows.
+    pub(super) fn cannot_be_face_up(&self, p: PlayerId, id: CardId, races: &[String], freed: &[CardRef]) -> bool {
+        let up: Vec<CardRef> = (0..MONSTER_ZONES)
+            .map(|z| CardRef::monster(p, z))
+            .filter(|r| !freed.contains(r) && self.field_card(*r).is_some_and(|f| f.position.is_face_up()))
+            .collect();
+        if self.has_rule(id, rule::CONTROL_ONLY_ONE) && up.iter().any(|&r| self.card_at(r).is_some_and(|c| self.name_key(c) == self.name_key(id)) && !self.negated_at(r)) {
+            return true;
+        }
+        // Prohibited by a Type of theirs still there.
+        !self.live_rules(rule::ONE_TYPE_EACH).is_empty() && up.iter().any(|&r| !self.races_of(r).iter().any(|t| races.iter().any(|x| x.eq_ignore_ascii_case(t))))
+    }
+
+    /// The card `id` has a rule of `kind`.
+    pub(super) fn has_rule(&self, id: CardId, kind: u16) -> bool {
+        self.card(id).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| matches!(c, Continuous::Rule { kind: k, .. } if *k == kind)))
+    }
+
+    /// `p` can't Normal Summon or Set now: this turn (Lava Golem, Non
+    /// Aggression Area), or they used up a Narrow Pass's two.
+    pub(super) fn normal_summons_banned(&self, p: PlayerId) -> bool {
+        self.lasting.no_normal.contains(&(p, self.turn))
+            || self.lasting.no_summons.contains(&(p, self.turn))
+            || self.live_rules(rule::TWO_NORMAL_SUMMONS).iter().any(|&(at, _)| {
+                self.tracked(at).is_some_and(|t| self.lasting.narrow.iter().any(|(n, used)| *n == t && used[p] >= 2))
+            })
+    }
+
+    /// `p` Normal Summoned or Set a monster.
+    pub(super) fn note_normal_summon(&mut self, p: PlayerId) {
+        self.lasting.normal_summons.retain(|&(_, t)| t == self.turn);
+        self.lasting.normal_summons.push((p, self.turn));
+        for (at, _) in self.live_rules(rule::TWO_NORMAL_SUMMONS) {
+            let Some(t) = self.tracked(at) else { continue };
+            match self.lasting.narrow.iter_mut().find(|(n, _)| *n == t) {
+                Some((_, used)) => used[p] = used[p].saturating_add(1),
+                None => {
+                    let mut used = [0; 2];
+                    used[p] = 1;
+                    self.lasting.narrow.push((t, used));
+                }
+            }
+        }
+    }
+
+    /// The face-up cards that make every monster a declared Type (DNA
+    /// Surgery).
+    pub(super) fn race_declarers(&self) -> Vec<Tracked> {
+        self.players
+            .iter()
+            .flat_map(|p| p.spell_traps.iter().flatten())
+            .filter(|f| {
+                f.position.is_face_up() && f.declared.is_some() && self.card(f.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::RaceDeclared))
+            })
+            .map(FieldCard::tracked)
+            .collect()
+    }
+
+    /// The Type `p`'s face-up monsters are this turn (D. Tribe), unless a
+    /// DNA Surgery came after it.
+    pub(super) fn turn_race(&self, p: PlayerId) -> Option<usize> {
+        let r = self.lasting.races.iter().rev().find(|r| r.player == p && r.turn == self.turn)?;
+        (self.race_declarers().iter().all(|t| r.seen.contains(t))).then_some(r.race)
+    }
+
+    /// Who takes the effect damage the link at `link` deals `p`: `None`,
+    /// nobody (Trap of Board Eraser).
+    pub(super) fn damage_to(&self, p: PlayerId, link: Option<usize>) -> Option<PlayerId> {
+        match self.lasting.diverted.iter().find(|&&(l, q, _)| Some(l) == link && q == p) {
+            Some(&(_, _, true)) => Some(opponent(p)),
+            Some(_) => None,
+            None => Some(p),
+        }
+    }
+
+    /// `p` took effect damage: the face-up cards that answer it (Dark Room
+    /// of Nightmare), but not from a card of their own name.
+    pub(super) fn effect_damage_taken(&mut self, p: PlayerId) {
+        let by = self.lasting.damage_by.map(|id| self.name_key(id));
+        for (at, id, whose) in self.watchers(Trigger::EffectDamage) {
+            if whose.contains(&p) && by.as_ref() != Some(&self.name_key(id)) {
+                self.spawn_trigger(at, id, Trigger::EffectDamage, None);
+            }
+        }
+    }
+
+    /// A monster went to `owner`'s GY: the face-up cards that answer it
+    /// (Coffin Seller), once for those sent together.
+    pub(super) fn monster_to_grave(&mut self, owner: PlayerId, at: CardRef) {
+        for (seller, id, whose) in self.watchers(Trigger::MonstersToGrave) {
+            let Some(t) = self.tracked(seller).filter(|_| whose.contains(&owner)) else { continue };
+            let batch = (t, self.lasting.batch);
+            if !self.lasting.batches.contains(&batch) {
+                self.lasting.batches.retain(|(_, b)| *b == self.lasting.batch);
+                self.lasting.batches.push(batch);
+                self.spawn_trigger(seller, id, Trigger::MonstersToGrave, Some(at));
+            }
+        }
+    }
+
+    /// The face-up Spells and Traps with a `trigger` effect, whose own
+    /// activation isn't still on the chain: where, the card, and whose
+    /// events it answers.
+    fn watchers(&self, trigger: Trigger) -> Vec<(CardRef, CardId, Vec<PlayerId>)> {
+        let mut out = Vec::new();
+        for p in [self.turn_player, opponent(self.turn_player)] {
+            for at in (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)) {
+                let Some(f) = self.field_card(at).filter(|f| f.position.is_face_up()) else { continue };
+                let Some(e) = self.card(f.card).and_then(|c| c.effects.iter().find(|e| e.trigger == trigger)) else { continue };
+                if !self.chain.iter().any(|l| l.source == at && l.card_activation) {
+                    out.push((at, f.card, players_for(e.whose, p).to_vec()));
+                }
+            }
+        }
+        out
+    }
+
+    /// The last link's targets that are face-up monsters on the field now
+    /// (Spirit Reaper).
+    pub(super) fn note_face_up_targets(&mut self) {
+        let Some(l) = self.chain.last() else { return };
+        let costs = self.link_effect(l).map_or(0, |e| self.script_cost_picks(e, l.card)).min(l.targets.len());
+        let up: Vec<Tracked> = l.targets[costs..]
+            .iter()
+            .filter(|(r, _, _)| r.loc == Location::Monster && self.field_card(*r).is_some_and(|f| f.position.is_face_up()))
+            .map(|&(_, _, t)| t)
+            .collect();
+        let li = self.chain.len() - 1;
+        self.lasting.face_up_targets.retain(|&(k, _)| k != li);
+        self.lasting.face_up_targets.extend(up.into_iter().map(|t| (li, t)));
+    }
+
+    /// The link that was at `li` resolved: the face-up monsters it targeted
+    /// that can't stand it are destroyed (Spirit Reaper), and those a card
+    /// keeps targeting (Call of the Haunted). In damage calculation, at the
+    /// end of the Damage Step.
+    pub(super) fn destroy_targeted(&mut self, li: usize, ev: &mut Vec<Event>) {
+        let mut hit: Vec<Tracked> = Vec::new();
+        self.lasting.face_up_targets.retain(|&(k, t)| {
+            if k == li {
+                hit.push(t);
+            }
+            k != li
+        });
+        let unactivated = self.lasting.unactivated.contains(&li);
+        self.lasting.unactivated.retain(|&k| k != li);
+        if unactivated {
+            hit.clear();
+        }
+        let rules = self.live_rules(rule::DESTROYED_WHEN_TARGETED);
+        if rules.is_empty() {
+            return;
+        }
+        for f in self.players.iter().flat_map(|p| p.spell_traps.iter().flatten()) {
+            if f.position.is_face_up() && (f.tie.bound_leaves || f.tie.bound_destroyed) {
+                hit.extend(f.equipped_to);
+            }
+        }
+        for t in hit {
+            let Some(r) = self.find(t).filter(|&r| r.loc == Location::Monster && self.field_card(r).is_some_and(|f| f.position.is_face_up())) else { continue };
+            if !rules.iter().any(|&(at, pred)| self.script_pred_on(at, pred, r)) {
+                continue;
+            }
+            if self.in_damage_calc {
+                self.doomed_at_damage_end.push(t);
+            } else {
+                self.destroy(r, false, ev);
+            }
+        }
+    }
+
+    /// The Union Monster equipped to the monster at `r` that is destroyed
+    /// instead of it.
+    pub(super) fn union_shield(&self, r: CardRef, battle: bool) -> Option<CardRef> {
+        self.unions_on(r).into_iter().find(|&at| {
+            let own = self.field_card(at).is_some_and(|f| f.union == crate::state::UNION_OWN && f.position.is_face_up());
+            let id = self.card_at(at).unwrap_or_default();
+            own && !self.negated_at(at)
+                && !self.lasting.destroying.contains(&at)
+                && (self.has_rule(id, rule::DESTROYED_INSTEAD) || battle && self.has_rule(id, rule::DESTROYED_INSTEAD_IN_BATTLE))
+        })
+    }
+
+    /// The battle damage the monster at `by` deals its opponent `to` is
+    /// effect damage (Gravekeeper's Vassal).
+    pub(super) fn damage_as_effect(&self, by: CardRef, to: PlayerId) -> bool {
+        by.player != to && self.live_rules(rule::BATTLE_DAMAGE_AS_EFFECT).iter().any(|&(at, pred)| self.script_pred_on(at, pred, by))
+    }
+
+    /// `me`'s effect with the one target `r` can't be used: a card of the
+    /// opponent's lets it target only another monster (Metalsilver Armor).
+    pub(super) fn cannot_target_one(&self, me: PlayerId, r: CardRef) -> bool {
+        let monster = r.loc == Location::Monster || r.loc == Location::Grave && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster());
+        monster && self.live_rules(rule::OPPONENT_CANNOT_TARGET_ONE).iter().any(|&(at, pred)| at.player != me && self.script_pred_on(at, pred, r))
+    }
+
+    /// A card banished face-down: only its owner knows it.
+    pub fn banished_face_down(&self, r: CardRef) -> bool {
+        r.loc == Location::Banished && self.tracked(r).is_some_and(|t| self.lasting.set_aside.iter().any(|&(s, _)| s == t))
+    }
+
+    /// `p`'s GY can't be looked at now: their opponent is naming the
+    /// monster at the bottom of it (Question).
+    pub fn grave_hidden(&self, p: PlayerId) -> bool {
+        use crate::script::op::{Op, calls};
+        let Some((who, card, DeclareKind::Name, _, _)) = &self.declaring else { return false };
+        if *who == p {
+            return false;
+        }
+        let bottom = calls::QUERIES.iter().position(|q| q.0 == "bottom_monster");
+        self.db.script(*card).is_some_and(|s| {
+            s.effects.iter().any(|e| {
+                let mut pos = e.resolution as usize;
+                std::iter::from_fn(|| crate::script::load::decode(&s.bytes, &mut pos).ok())
+                    .take_while(|i| i.op != Op::Ret)
+                    .any(|i| i.op == Op::Query && Some(i.args[0].int() as usize) == bottom)
+            })
+        })
+    }
+
+    /// Whether the duel waits for a player's answer.
+    fn awaiting(&self) -> bool {
+        self.window.is_some()
+            || self.choosing.is_some()
+            || self.picking.is_some()
+            || self.replaying.is_some()
+            || self.choosing_position.is_some()
+            || self.choosing_player.is_some()
+            || self.choosing_summon.is_some()
+            || self.calling_coin.is_some()
+            || self.asking.is_some()
+            || self.declaring.is_some()
+    }
+
+    /// The rules on which monsters a player may control: a second
+    /// Gravekeeper's Chief is destroyed, and under Rivalry of Warlords the
+    /// monsters of other Types go to the GY.
+    pub(super) fn check_monster_rules(&mut self, ev: &mut Vec<Event>) {
+        if self.is_over() {
+            return;
+        }
+        let mut now = Vec::new();
+        for p in 0..2 {
+            let ones: Vec<CardRef> = self.live_rules(rule::CONTROL_ONLY_ONE).into_iter().map(|(at, _)| at).filter(|r| r.player == p && r.loc == Location::Monster).collect();
+            let mut kept: Vec<(String, CardRef)> = Vec::new();
+            // Those there before first: a newcomer goes.
+            let (old, new): (Vec<CardRef>, Vec<CardRef>) = ones.into_iter().partition(|&r| self.tracked(r).is_some_and(|t| self.lasting.chiefs.contains(&t)));
+            for r in old.into_iter().chain(new) {
+                let key = self.card_at(r).map(|id| self.name_key(id)).unwrap_or_default();
+                if kept.iter().any(|(k, _)| *k == key) {
+                    self.destroy(r, false, ev);
+                } else {
+                    kept.push((key, r));
+                    now.extend(self.tracked(r));
+                }
+            }
+        }
+        self.lasting.chiefs = now;
+        if self.live_rules(rule::ONE_TYPE_EACH).is_empty() {
+            self.lasting.kept_type = [None, None];
+            return;
+        }
+        if self.awaiting() || !self.chain.is_empty() {
+            return;
+        }
+        for p in [self.turn_player, opponent(self.turn_player)] {
+            let up = self.face_up_monsters(p);
+            let mut types: Vec<String> = up.iter().flat_map(|&r| self.races_of(r)).collect();
+            types.sort();
+            types.dedup();
+            if types.len() < 2 {
+                self.lasting.kept_type[p] = types.pop();
+                continue;
+            }
+            match self.lasting.kept_type[p].clone().filter(|t| types.contains(t)) {
+                Some(t) => self.keep_type(p, &t, ev),
+                // Their choice: a monster of the Type they keep.
+                None => {
+                    self.lasting.choosing_type = Some(p);
+                    let source = self.live_rules(rule::ONE_TYPE_EACH).first().and_then(|&(at, _)| self.card_at(at)).unwrap_or_default();
+                    self.picking = Some(Picking {
+                        player: p,
+                        card: source,
+                        prompt: "Choose a monster of the Type to keep".into(),
+                        good: true,
+                        shown: false,
+                        options: up,
+                        min: 1,
+                        max: 1,
+                        hand_limit: false,
+                        picked: Vec::new(),
+                        ordered: false,
+                        ritual: None,
+                        sum_exact: false,
+                        attack: None,
+                    });
+                    return;
+                }
+            }
+        }
+    }
+
+    fn face_up_monsters(&self, p: PlayerId) -> Vec<CardRef> {
+        (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).filter(|&r| self.field_card(r).is_some_and(|f| f.position.is_face_up())).collect()
+    }
+
+    /// `p` picked the monster at `r` for the Type they keep.
+    pub(super) fn type_picked(&mut self, p: PlayerId, r: CardRef, ev: &mut Vec<Event>) {
+        if let Some(t) = self.races_of(r).into_iter().next() {
+            self.keep_type(p, &t, ev);
+            self.lasting.kept_type[p] = Some(t);
+        }
+    }
+
+    /// `p`'s face-up monsters of other Types go to the GY together.
+    fn keep_type(&mut self, p: PlayerId, keep: &str, ev: &mut Vec<Event>) {
+        let go: Vec<CardRef> = self.face_up_monsters(p).into_iter().filter(|&r| !self.races_of(r).iter().any(|t| t.eq_ignore_ascii_case(keep))).collect();
+        self.lasting.batch += 1;
+        for (r, moved, proper, owner) in self.take_all(&go, ev) {
+            self.put_in_grave(owner, moved, proper);
+            ev.push(Event::SentToGrave { player: r.player, card: moved.id });
+        }
+    }
+
+    /// The turn goes to its End Phase now (Neko Mane King): what battle
+    /// was under way is over. Whether it did.
+    pub(super) fn skip_to_end_phase(&mut self, ev: &mut Vec<Event>) -> bool {
+        if self.lasting.to_end_phase != Some(self.turn) || !self.chain.is_empty() {
+            return false;
+        }
+        if self.phase == Phase::End {
+            self.lasting.to_end_phase = None;
+            return false;
+        }
+        // What already happened is dealt with first; the fight isn't.
+        self.todo.retain(|t| !matches!(t, Todo::DamageStart { .. } | Todo::DamageFlip { .. } | Todo::DamageCalc { .. } | Todo::DamageFaceDown { .. } | Todo::Window { .. }));
+        if !self.todo.is_empty() {
+            return false;
+        }
+        self.lasting.to_end_phase = None;
+        self.end_battle_step();
+        if self.phase == Phase::Battle {
+            ev.push(Event::BattlePhaseEnded { player: self.turn_player });
+        }
+        self.enter_phase(Phase::End, ev);
+        self.flush_spawned();
+        true
+    }
+}

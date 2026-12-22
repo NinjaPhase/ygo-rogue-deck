@@ -61,6 +61,16 @@ pub struct EffectScript {
     pub smart_opponent: bool,
     pub unnegatable: bool,
     pub either_player: bool,
+    /// `damage_step: true;`.
+    pub damage_step: bool,
+    /// `to_opponent: true;`.
+    pub to_opponent: bool,
+    /// `ignores_graveyard_lock: true;`.
+    pub ignores_graveyard_lock: bool,
+    /// `needs_zone: false;`.
+    pub no_zone_needed: bool,
+    /// `damage_calculation_boost(...)`: ATK, DEF, the filter's address.
+    pub calc_boosts: Vec<(i32, i32, u16)>,
     pub prompt: Option<String>,
     /// 0: not given.
     pub speed: u16,
@@ -182,6 +192,11 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             (Op::SmartOpponent, Some(e)) => e.smart_opponent = true,
             (Op::Unnegatable, Some(e)) => e.unnegatable = true,
             (Op::EitherPlayer, Some(e)) => e.either_player = true,
+            (Op::DamageStepToo, Some(e)) => e.damage_step = true,
+            (Op::ToOpponent, Some(e)) => e.to_opponent = true,
+            (Op::NoZoneNeeded, Some(e)) => e.no_zone_needed = true,
+            (Op::IgnoresGraveyardLock, Some(e)) => e.ignores_graveyard_lock = true,
+            (Op::CalcBoost, Some(e)) => e.calc_boosts.push((i.args[0].int() as i32, i.args[1].int() as i32, a(2))),
             (Op::Prompt, Some(e)) => e.prompt = Some(match &i.args[0] {
                 Arg::Str(s) => s.clone(),
                 _ => unreachable!(),
@@ -354,7 +369,21 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, 0, _]) if ev == event::ATTACK_DECLARED => Trigger::Declares,
             Some([ev, _, to]) if ev == event::POSITION_CHANGED && to == super::op::position::ATTACK => Trigger::ChangedToAttack,
             Some([ev, _, _]) if ev == event::POSITION_CHANGED => Trigger::ChangedToDefense,
-            Some([ev, w, _]) if ev == event::ACTIVATED && w == who::OPP => Trigger::OpponentActivates,
+            Some([ev, w, _]) if ev == event::ACTIVATED => {
+                d.whose = controller(w);
+                Trigger::OpponentActivates
+            }
+            Some([ev, _, _]) if ev == event::EQUIPPED_DESTROYS => Trigger::EquippedDestroys,
+            Some([ev, _, _]) if ev == event::EQUIPPED_DAMAGE => Trigger::EquippedDamage,
+            Some([ev, _, _]) if ev == event::ATTACKS_FACE_DOWN => Trigger::AttacksFaceDown,
+            Some([ev, w, _]) if ev == event::EFFECT_DAMAGE => {
+                d.whose = controller(w);
+                Trigger::EffectDamage
+            }
+            Some([ev, w, _]) if ev == event::MONSTERS_TO_GRAVEYARD => {
+                d.whose = controller(w);
+                Trigger::MonstersToGrave
+            }
             Some([ev, w, _]) if ev == event::WOULD_BE_SUMMONED => {
                 d.whose = controller(w);
                 Trigger::WouldSummon
@@ -432,6 +461,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                     || !e.attack_bans.is_empty()
                     || !e.boost_ifs.is_empty()
                     || !e.boost_if_pers.is_empty()
+                    || !e.calc_boosts.is_empty()
                     || !e.rules.is_empty())
                 && e.activation.is_none()
                 && script_is_empty(script, e.resolution) =>
@@ -467,6 +497,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                     race: races.into_iter().next().unwrap_or_default(),
                     defense: x as u16 != position::ATTACK,
                 },
+                continuous::EQUIPPED_LEVEL => Continuous::EquippedLevel { by: x },
                 continuous::DIRECT_ATTACK => Continuous::DirectAttack,
                 continuous::ATTACK_IN_DEFENSE => Continuous::AttackInDefense,
                 continuous::ATTACK_HALF_TARGET => Continuous::EquippedAttackHalfTarget,
@@ -517,6 +548,15 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         }
         d.from_hand = e.from == Some(0);
         d.from_deck = e.from == Some(1);
+        d.from_extra = e.from == Some(super::op::FROM_EXTRA);
+        d.from_union = e.from == Some(super::op::FROM_UNION);
+        d.damage_step_too = e.damage_step;
+        d.to_opponent = e.to_opponent;
+        d.ignores_graveyard_lock = e.ignores_graveyard_lock;
+        d.once_as_union = e.limit == limit::ONCE_PER_TURN_AS_UNION;
+        for &(atk, def, pred) in &e.calc_boosts {
+            d.continuous.push(Continuous::CalcBoost { atk, def, pred });
+        }
         if let Some([s, w]) = e.during {
             d.during = Some(During { damage_calculation: s == step::DAMAGE_CALCULATION, whose: controller(w) });
         }

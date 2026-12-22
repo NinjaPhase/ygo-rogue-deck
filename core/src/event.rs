@@ -70,6 +70,8 @@ pub enum Event {
     /// A card was banished from a Graveyard.
     /// `by`: the player whose effect banished it.
     Banished { player: PlayerId, card: CardId, #[serde(default)] by: PlayerId },
+    /// `player`'s card was banished face-down: which one isn't said.
+    BanishedFaceDown { player: PlayerId },
     /// A Field Spell was activated into `player`'s field zone.
     FieldActivated { player: PlayerId, card: CardId },
     /// `battle`: battle damage (else effect damage, a cost or a gain).

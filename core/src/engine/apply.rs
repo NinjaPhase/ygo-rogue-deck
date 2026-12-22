@@ -112,6 +112,13 @@ impl Duel {
                     self.resolve_chain(ev);
                 }
             }
+            // Rivalry of Warlords: the Type to keep.
+            Action::Pick { card } if self.lasting.choosing_type.is_some() => {
+                self.picking = None;
+                if let Some(p) = self.lasting.choosing_type.take() {
+                    self.type_picked(p, card, ev);
+                }
+            }
             // An "up to" pick stops here (The Cheerful Coffin).
             Action::Pass if self.picking.is_some() => {
                 self.picking = None;
@@ -187,6 +194,20 @@ impl Duel {
             }
             // Bark of Dark Ruler's LP, declared as it is activated: its cost
             // is paid now.
+            // The effect of a Union Monster that is an Equip Card: its
+            // player said which, and chooses its targets if it has any.
+            Action::Declare { index } if self.lasting.effect_choice.is_some() => {
+                let (Some((player, card, _, _, _)), Some((source, effects))) = (self.declaring.take(), self.lasting.effect_choice.take()) else { return };
+                let effect = effects.get(index as usize).copied().unwrap_or_default();
+                let Some(eff) = self.card(card).and_then(|c| c.effects.get(effect)).cloned() else { return };
+                let pending = Pending { player, source, card, trigger: eff.trigger, trigger_card: None, is: self.tracked(source), trigger_id: None, effect };
+                let options = self.target_options(&eff, player, source, None);
+                if options.iter().all(Vec::is_empty) {
+                    self.start_pending(pending, &[], ev);
+                } else {
+                    self.choosing = Some(pending);
+                }
+            }
             Action::Declare { index } if self.cost_declare_link.is_some() => {
                 self.cost_declare_link = None;
                 if let Some((player, card, _, options, values)) = self.declaring.take() {
@@ -221,6 +242,15 @@ impl Duel {
                 if let Some((player, card, _, _, _)) = self.declaring.take() {
                     let label = self.card(named).map(|c| c.name.clone()).unwrap_or_default();
                     ev.push(Event::Declared { player, card, label });
+                    // `declare_name` only keeps the name (Dark Designator).
+                    if self.lasting.declaring_name.take().is_some() {
+                        self.lasting.declared_name = Some(named);
+                        if let Some((_, ctx)) = self.vm_suspended.as_mut() {
+                            ctx.declared.push(0);
+                        }
+                        self.resolve_chain(ev);
+                        return;
+                    }
                     let key = self.name_key(named);
                     for p in 0..2 {
                         for r in self.field_refs(p) {
@@ -293,6 +323,7 @@ impl Duel {
     /// (Dragon Capture Jar) are in it.
     fn check_state(&mut self, ev: &mut Vec<Event>) {
         self.sync_locks();
+        self.check_monster_rules(ev);
         // Banished instead of sent to the GY (Banisher of the Light).
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });
@@ -380,6 +411,9 @@ impl Duel {
                 self.todo.push_back(Todo::Window { responder: opponent(tp), cause });
                 continue;
             }
+            if self.skip_to_end_phase(ev) {
+                continue;
+            }
             let Some(t) = self.todo.pop_front() else {
                 // The Battle Phase ended by an effect (The Unhappy Maiden):
                 // on to Main Phase 2 once the chain is done.
@@ -418,6 +452,14 @@ impl Duel {
                     self.choosing = Some(c);
                 }
                 Todo::DamageStart { attacker, card, target, defender } => self.start_damage_step(attacker, card, target, defender, ev),
+                // After what answered the attack on a face-down monster.
+                Todo::DamageFaceDown { attacker, card, target, defender } => {
+                    if self.attack_stands(attacker, card, target, defender) {
+                        self.damage_step_on(attacker, card, target, defender, ev);
+                    } else {
+                        self.end_battle_step();
+                    }
+                }
                 Todo::DamageFlip { attacker, card, target, defender, flipped } => {
                     if self.attack_stands(attacker, card, target, defender) {
                         self.open_damage_calc(attacker, card, target, defender, flipped);
@@ -454,14 +496,17 @@ impl Duel {
                 }
                 Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),
                 Todo::DamageEnd { destroyed, by, attacker } => {
+                    self.lasting.batch += 1;
                     // Time Machine answers only one monster destroyed.
                     let alone = destroyed.iter().flatten().count() == 1;
                     // Lesser Fiend: banished instead, decided for both
                     // before either goes (each destroyed by the other).
+                    self.lasting.dying = destroyed.iter().flatten().copied().collect();
                     let banishers = self.live_rules(crate::script::op::rule::BANISH_BATTLE_DESTROYED);
                     let banish: [bool; 2] = std::array::from_fn(|k| {
                         by[k].is_some_and(|(at, killer)| self.card_at(at) == Some(killer) && banishers.iter().any(|&(src, pred)| self.script_pred_on(src, pred, at)))
                     });
+                    self.lasting.dying.clear();
                     for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {
                         if self.card_at(r) != Some(card) {
                             continue;
@@ -469,6 +514,11 @@ impl Duel {
                         // Relinquished: the monster equipped to it instead.
                         if let Some(eq) = self.battle_substitute(r) {
                             self.destroy(eq, false, ev);
+                            continue;
+                        }
+                        // Its Union Monster (Pitch-Dark Dragon).
+                        if let Some(union) = self.union_shield(r, true) {
+                            self.destroy(union, false, ev);
                             continue;
                         }
                         let owner = self.owner_of(r);
@@ -532,6 +582,7 @@ impl Duel {
                             // field (Zombyra the Dark).
                             let gy = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
                             self.spawn_trigger(at, killer, Trigger::BattleDestroying, Some(gy));
+                            self.equip_triggers(at, Trigger::EquippedDestroys, Some(gy));
                         }
                     }
                     // Destruction Punch's attacker.

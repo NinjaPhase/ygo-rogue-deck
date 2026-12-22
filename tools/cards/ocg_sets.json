@@ -57,5 +57,14 @@
   {"code": "G5V2", "name": "Yu-Gi-Oh! Duel Monsters 5: Expert 1 Second Volume promotional card", "released": "2001-08-08", "kind": "promo"},
   {"code": "TDM2", "name": "Yu-Gi-Oh! True Duel Monsters 2: Succeeded Memories promotional cards", "released": "2001-09-06", "kind": "promo"},
   {"code": "TDM2GG", "name": "Yu-Gi-Oh! True Duel Monsters II: Succeeded Memories Game Guide promotional card", "released": "2001-09-06", "kind": "promo"},
-  {"code": "OSC", "name": "Struggle of Chaos", "released": "2001-09-20"}
+  {"code": "OSC", "name": "Struggle of Chaos", "released": "2001-09-20"},
+  {"code": "O301", "name": "The New Ruler", "released": "2002-05-16"},
+  {"code": "VJ0207", "name": "V Jump July 2002 promotional card", "released": "2002-05-21", "kind": "promo"},
+  {"code": "OLE4Y", "name": "Limited Edition 4: Yugi Pack", "released": "2002-05-28", "kind": "promo"},
+  {"code": "OLE4M", "name": "Limited Edition 4: Marik Pack", "released": "2002-05-28", "kind": "promo"},
+  {"code": "ODL1", "name": "Duelist Legacy Volume.1", "released": "2002-06-20"},
+  {"code": "G7", "name": "Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend promotional cards", "released": "2002-07-04", "kind": "promo"},
+  {"code": "G7PRE", "name": "Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend pre-order promotional card", "released": "2002-07-04", "kind": "promo"},
+  {"code": "G7GG1", "name": "Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 1 promotional card", "released": "2002-07-04", "kind": "promo"},
+  {"code": "O302", "name": "Advent of Union", "released": "2002-07-18"}
 ]

@@ -1,0 +1,571 @@
+//! The functions `Op::Query` and `Op::Act` name (`op::calls`), the tests
+//! that came with them, and what an activated link would do when it
+//! resolves (`would_discard`, `would_damage`, Necrovalley).
+
+use super::*;
+use crate::script::op::{SELECT_OPTIONAL, calls};
+
+/// What a link's resolution does, run without doing it.
+#[derive(Debug, Clone, Copy, Default)]
+struct Trace {
+    /// Who discards.
+    discards: [bool; 2],
+    /// Who takes effect damage.
+    damages: [bool; 2],
+    /// It moves a card in a GY `graveyard_locked` holds for.
+    grave: bool,
+}
+
+/// The ways a link's resolution is traced: every answer, coin and die
+/// result shows up in some of them.
+const TRACES: i32 = 8;
+
+fn as_cards(v: Option<Value>) -> Vec<CardRef> {
+    match v {
+        Some(Value::Cards(c)) => c,
+        _ => Vec::new(),
+    }
+}
+
+fn as_int(v: Option<Value>) -> i32 {
+    match v {
+        Some(Value::Int(n)) => n,
+        _ => 0,
+    }
+}
+
+fn as_players(v: Option<Value>) -> Vec<PlayerId> {
+    match v {
+        Some(Value::Players(p)) => p,
+        _ => Vec::new(),
+    }
+}
+
+impl Duel {
+    /// Run the resolution of `link` without doing anything: way `k` of
+    /// [`TRACES`] answers each question, coin and die its own way.
+    fn trace_link(&self, link: &Link, k: i32) -> Trace {
+        let mut out = Trace::default();
+        let Some(eff) = self.link_effect(link) else { return out };
+        let Some((s, i)) = self.script_of(eff, link.card) else { return out };
+        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
+        let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
+        let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
+            Plan::Done(st) => st,
+            _ => VmState::default(),
+        };
+        self.follow_targets(link, &mut st);
+        st.stack.clear();
+        st.pc = s.effects[i].resolution as usize;
+        let mut drew = [false; 2];
+        // A bound on the steps (the code has no loops; this is a guard).
+        for _ in 0..10_000 {
+            let i = match self.vm_step(&s.bytes, &mut st, &env) {
+                Ok(Step::Next) => continue,
+                Ok(Step::Action(i)) => i,
+                _ => break,
+            };
+            let mut pos = i.at;
+            let _ = decode(&s.bytes, &mut pos);
+            st.pc = pos;
+            let locked = |c: &[CardRef]| c.iter().any(|r| r.loc == Location::Grave && self.grave_locked(r.player));
+            match i.op {
+                Op::Damage => {
+                    let n = as_int(st.stack.pop());
+                    for p in as_players(st.stack.pop()) {
+                        out.damages[p] |= n > 0;
+                    }
+                }
+                Op::Discard => {
+                    let c = as_cards(st.stack.pop());
+                    for r in c.iter().filter(|r| r.loc == Location::Hand) {
+                        out.discards[r.player] = true;
+                    }
+                    // From cards it draws first (Graceful Charity with an
+                    // empty hand).
+                    if c.is_empty() {
+                        for p in 0..2 {
+                            out.discards[p] |= drew[p];
+                        }
+                    }
+                    st.stack.push(Value::Cards(c));
+                }
+                Op::Draw => {
+                    let n = as_int(st.stack.pop());
+                    for p in as_players(st.stack.pop()) {
+                        drew[p] |= n > 0;
+                    }
+                    st.stack.push(Value::Cards(Vec::new()));
+                }
+                // As many as it takes, not from a locked GY while there are
+                // others.
+                Op::Select | Op::Random => {
+                    if i.op == Op::Select && i.args[0].int() as u16 & SELECT_OPTIONAL != 0 {
+                        st.stack.pop();
+                    }
+                    let n = as_int(st.stack.pop()).max(0) as usize;
+                    let mut c = as_cards(st.stack.pop());
+                    c.sort_by_key(|r| locked(std::slice::from_ref(r)));
+                    c.truncate(n);
+                    st.stack.push(Value::Cards(c));
+                }
+                Op::Destroy | Op::SendToGraveyard | Op::Tribute | Op::ReturnToHand => {
+                    let c = as_cards(st.stack.pop());
+                    st.stack.push(Value::Cards(c));
+                }
+                Op::SpecialSummon | Op::AddToHand | Op::ToDeck | Op::ToDeckTop | Op::ToOppDeck | Op::Borrow | Op::PlaceFaceUp | Op::Banish | Op::SetCard | Op::SummonAsMonsters => {
+                    let c = as_cards(st.stack.pop());
+                    out.grave |= locked(&c);
+                    st.stack.push(Value::Cards(c));
+                }
+                Op::ToDeckBottom | Op::SummonAtStandby => out.grave |= locked(&as_cards(st.stack.pop())),
+                Op::BanishUntil => {
+                    st.stack.pop();
+                    st.stack.pop();
+                    let c = as_cards(st.stack.pop());
+                    out.grave |= locked(&c);
+                    st.stack.push(Value::Cards(c));
+                }
+                Op::EquipMonster => {
+                    for _ in 0..3 {
+                        st.stack.pop();
+                    }
+                    let c = as_cards(st.stack.pop());
+                    out.grave |= locked(&c);
+                    st.stack.push(Value::Cards(c));
+                }
+                Op::Ask | Op::AskOpp => st.stack.push(Value::Int(k & 1)),
+                Op::CallCoin => st.stack.push(Value::Int(k >> 1 & 1)),
+                Op::TossCoins => {
+                    let n = as_int(st.stack.pop());
+                    st.stack.push(Value::Int(if k >> 1 & 1 == 1 { n } else { 0 }));
+                }
+                Op::RollDie => {
+                    st.rolled = k % 6 + 1;
+                    st.stack.push(Value::Int(st.rolled));
+                }
+                Op::ChoosePlayer => st.stack.push(Value::Players(vec![if k & 1 == 1 { env.me } else { opponent(env.me) }])),
+                Op::Declare if i.args[0].int() as u16 == crate::script::op::declare::OPTION => {
+                    let n = match &i.args[1] {
+                        crate::script::load::Arg::Str(q) => q.split('|').count() as i32,
+                        _ => 1,
+                    };
+                    st.stack.push(Value::Int(k % n.max(1)));
+                }
+                _ => {
+                    self.plan_skip(&i, &mut st, &env);
+                }
+            }
+        }
+        out
+    }
+
+    /// The link the card at `event` has on the chain.
+    fn link_answered(&self, event: Option<CardRef>) -> Option<&Link> {
+        let at = event?;
+        self.chain.iter().rev().find(|l| l.source == at && self.link_in_place(l))
+    }
+
+    /// Whether the resolution of `link` is negated by `graveyard_locked`
+    /// (Necrovalley): it would move a card in a GY it holds for.
+    pub(in crate::engine) fn grave_lock_negates(&self, link: &Link, eff: &EffectDecl) -> bool {
+        !eff.ignores_graveyard_lock && (self.grave_locked(0) || self.grave_locked(1)) && (0..TRACES).any(|k| self.trace_link(link, k).grave)
+    }
+
+    /// Whether the card at `this`'s `this_turn(...)` filter at `addr` (of
+    /// the script of `card`, used by `me`) holds for the card at `it`.
+    pub(in crate::engine) fn turn_pred(&self, me: PlayerId, card: CardId, addr: u16, it: CardRef) -> bool {
+        let Some(s) = self.db.script(card) else { return false };
+        let env = Env { me, this: None, event: None, it: Some(it), outer: None, costing: false };
+        self.vm_pred(&s.bytes, addr as usize, &env).unwrap_or(false)
+    }
+
+    /// The monster at `r` can't be placed on `env.me`'s field now (Kaiser
+    /// Colosseum, Gravekeeper's Chief, Rivalry of Warlords), and the card
+    /// asking has no cost that could make room for it.
+    pub(super) fn placing_banned(&self, env: &Env, r: CardRef) -> bool {
+        !env.costing
+            && r.loc != Location::Monster
+            && self.card_at(r).is_some_and(|id| self.cannot_place(env.me, id, true, &[]))
+            && !env.this.and_then(|t| self.card_at(t)).and_then(|id| self.db.script(id)).is_some_and(|s| {
+                s.effects.iter().filter_map(|e| e.activation).any(|a| self.cost_frees_zone(&s.bytes, a as usize, env))
+            })
+    }
+
+    /// The tests of `op::TESTS` from `union` on.
+    pub(super) fn vm_is_more(&self, r: CardRef, test: u16, env: &Env) -> bool {
+        let data = self.card_seen(r).and_then(|id| self.card(id));
+        match test {
+            34 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Union)),
+            35 => self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.union == crate::state::UNION_OWN && f.equipped_to.is_some()),
+            36 => env.this.is_some_and(|t| self.field_card(t).is_some_and(|f| !f.tie.link) && self.equipped_monster(t) == Some(r)),
+            37 => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.iter().any(|&(d, _)| d == t)),
+            38 => data.is_some_and(|c| c.is_monster() && c.can_normal_summon()) && self.card_at(r).is_some_and(|id| !self.special_only(id)),
+            39 => {
+                use crate::script::op::summon_rule::{FUSION_ONLY, MATERIALS_ONLY};
+                r.loc == Location::Extra
+                    && data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Fusion))
+                    && self.card_at(r).is_some_and(|id| {
+                        !self.special_only(id) && self.summon_rule(id, FUSION_ONLY).is_none() && self.summon_rule(id, MATERIALS_ONLY).is_none() && !self.cannot_place(env.me, id, true, &[])
+                    })
+            }
+            40 => r.loc == Location::Monster && self.unions_on(r).is_empty(),
+            41 => {
+                r.loc == Location::Monster
+                    && self.has_room(r.player, 0)
+                    && self.unions_on(r).into_iter().any(|u| {
+                        self.vm_is_more(u, 35, env) && self.card_at(u).is_some_and(|id| !self.special_locked(self.owner_of(u), id) && !self.cannot_place(self.owner_of(u), id, true, &[]))
+                    })
+            }
+            42 => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.contains(&(t, true))),
+            43 => {
+                data.is_some_and(|c| c.subtypes.contains(&Subtype::Union))
+                    && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up())
+                    && !self.union_hosts(r).is_empty()
+            }
+            _ => false,
+        }
+    }
+
+    /// The Union Monsters equipped to the monster at `r` as Unions.
+    pub(in crate::engine) fn unions_on(&self, r: CardRef) -> Vec<CardRef> {
+        self.equips_of(r).into_iter().map(|(_, at)| at).filter(|&at| self.field_card(at).is_some_and(|f| f.union != 0)).collect()
+    }
+
+    /// The monsters the Union Monster at `r` (in a Monster Zone) could be
+    /// equipped to: what its own effect could target.
+    fn union_hosts(&self, r: CardRef) -> Vec<CardRef> {
+        let Some(card) = self.card_at(r).and_then(|id| self.card(id)).filter(|_| r.loc == Location::Monster) else { return Vec::new() };
+        let Some(eff) = card.effects.iter().find(|e| e.once_as_union && !e.from_union) else { return Vec::new() };
+        if !self.script_conditions_hold(eff, r.player, Some(r), None) {
+            return Vec::new();
+        }
+        let mut out: Vec<CardRef> = self.script_target_options(eff, r.player, r, None).into_iter().filter_map(|t| t.first().copied()).collect();
+        out.dedup();
+        out
+    }
+
+    /// `Op::Query`: the value `calls::QUERIES[k]` names.
+    pub(super) fn vm_query(&self, k: usize, st: &mut VmState, env: &Env) -> Result<(), String> {
+        let (name, _, _) = calls::QUERIES.get(k).ok_or("no such query")?;
+        let this = env.this.and_then(|t| self.field_card(t));
+        // The card as it was before its cost took it away (Wave-Motion
+        // Cannon).
+        let left = env.this.filter(|_| this.is_none()).and_then(|t| self.left_atk.iter().rev().find(|l| l.at == t));
+        let v = match *name {
+            "would_discard" | "would_damage" => {
+                let ps = as_players(st.stack.pop());
+                let surely = self.link_answered(env.event).is_some_and(|l| {
+                    (0..TRACES).all(|k| {
+                        let t = self.trace_link(l, k);
+                        let hit = if *name == "would_discard" { t.discards } else { t.damages };
+                        ps.iter().any(|&p| hit[p])
+                    })
+                });
+                Value::Int(surely as i32)
+            }
+            "standby_phases" => Value::Int(this.map(|f| f.own_standbys).or(left.map(|l| l.standbys)).unwrap_or(0) as i32),
+            "doubled" => {
+                let times = as_int(st.stack.pop()).clamp(0, 24);
+                let n = as_int(st.stack.pop());
+                Value::Int(n.saturating_mul(1 << times))
+            }
+            "normal_summoned" => Value::Int(as_players(st.stack.pop()).iter().any(|&p| self.lasting.normal_summons.contains(&(p, self.turn))) as i32),
+            "declared_name" => Value::Int(self.lasting.declared_name.map_or(-1, |id| self.db.alt_art(id) as i32)),
+            "declared_number" => Value::Int(self.lasting.declared_number),
+            "excavate_summonable" => {
+                let mut out = Vec::new();
+                for p in as_players(st.stack.pop()) {
+                    for i in (0..self.players[p].deck.len()).rev() {
+                        let r = CardRef::new(p, Location::Deck, i);
+                        out.push(r);
+                        if self.vm_is_more(r, 38, env) {
+                            break;
+                        }
+                    }
+                }
+                Value::Cards(out)
+            }
+            "banished_by_this" => Value::Cards(
+                this.and_then(|f| self.lasting.set_aside.iter().find(|(_, by)| *by == f.uid)).and_then(|&(t, _)| self.find(t)).filter(|r| r.loc == Location::Banished).into_iter().collect(),
+            ),
+            "battle_phase_over" => Value::Int(matches!(self.phase, Phase::Main2 | Phase::End) as i32),
+            "targets_one_monster" => {
+                let one = self.link_answered(env.event).is_some_and(|l| {
+                    let costs = self.link_effect(l).map_or(0, |e| self.script_cost_picks(e, l.card)).min(l.targets.len());
+                    let now: Vec<CardRef> = l.targets[costs..].iter().filter_map(|&(_, _, t)| self.find(t)).collect();
+                    l.targets.len() - costs == 1 && matches!(now.as_slice(), [r] if r.loc == Location::Monster)
+                });
+                Value::Int(one as i32)
+            }
+            "bottom_monster" => {
+                let ps = as_players(st.stack.pop());
+                let at = |p: PlayerId| {
+                    (0..self.players[p].graveyard.len()).map(move |i| CardRef::grave(p, i)).find(|&r| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster()))
+                };
+                Value::Cards(ps.into_iter().filter_map(at).collect())
+            }
+            "unions_on" => Value::Cards(as_cards(st.stack.pop()).into_iter().flat_map(|r| self.unions_on(r)).collect()),
+            "union_hosts" => Value::Cards(as_cards(st.stack.pop()).into_iter().flat_map(|r| self.union_hosts(r)).collect()),
+            "host_before" => {
+                let host = this.and_then(|f| f.equipped_to).or(left.and_then(|l| l.host));
+                Value::Cards(host.and_then(|t| self.find(t)).filter(|r| r.loc == Location::Monster).into_iter().collect())
+            }
+            "hit_directly" => Value::Int((env.this.and_then(|t| self.tracked(t)).is_some_and(|t| self.lasting.direct_hit == Some(t))) as i32),
+            "equipped_atk" => {
+                let own = env.this.and_then(|t| self.tracked(t)).map_or(0, |t| self.lasting.calc_boosted.iter().filter(|(c, _)| *c == t).map(|(_, a)| a).sum());
+                Value::Int(env.this.and_then(|t| self.equipped_monster(t)).map_or(0, |m| self.atk(m)) - own)
+            }
+            "can_special_summon" => {
+                let card = env.this.and_then(|t| self.card_at(t)).unwrap_or_default();
+                Value::Int(as_players(st.stack.pop()).iter().all(|&p| !self.special_locked(p, card)) as i32)
+            }
+            "sent_by_effect_of" => {
+                let ps = as_players(st.stack.pop());
+                let now = env.this.filter(|t| t.loc == Location::Grave).and_then(|t| self.tracked(t));
+                let log = now.and_then(|t| self.grave_log.iter().rev().find(|l| l.card == t));
+                Value::Int(log.is_some_and(|l| l.by.is_some_and(|p| ps.contains(&p)) && l.from_monsters_of.is_none_or(|p| p == l.owner)) as i32)
+            }
+            other => return Err(format!("query `{other}`")),
+        };
+        st.stack.push(v);
+        Ok(())
+    }
+
+    /// `Op::Act` while planning: its operands off the stack, its result
+    /// (nothing yet) on it.
+    pub(super) fn plan_act(k: usize, st: &mut VmState) {
+        let Some((_, takes, gives)) = calls::ACTS.get(k) else { return };
+        for _ in 0..takes.len() {
+            st.stack.pop();
+        }
+        match gives {
+            'c' => st.stack.push(Value::Cards(Vec::new())),
+            'i' => st.stack.push(Value::Int(1)),
+            _ => {}
+        }
+    }
+
+    /// `Op::Act` (at `at` in the code): do what `calls::ACTS[k]` names.
+    /// `false`: it waits for a player's answer.
+    pub(super) fn vm_call(&mut self, k: usize, at: usize, st: &mut VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
+        let Some(&(name, _, _)) = calls::ACTS.get(k) else { return true };
+        let (me, turn) = (ctx.me, self.turn);
+        let face_up = |d: &Self, r: CardRef| r.loc == Location::Monster && d.field_card(r).is_some_and(|m| m.position.is_face_up());
+        match name {
+            "swap_lp" => {
+                let lp = [self.players[0].lp, self.players[1].lp];
+                for p in 0..2 {
+                    let delta = lp[1 - p] - lp[p];
+                    if delta != 0 {
+                        self.players[p].lp = lp[1 - p];
+                        ev.push(Event::LpChanged { player: p, delta, lp: lp[1 - p], battle: false });
+                    }
+                }
+            }
+            "reflect_effect_damage" | "no_effect_damage" => {
+                let ps = as_players(st.stack.pop());
+                if let Some(link) = ctx.trigger_card.and_then(|t| self.chain.iter().rposition(|l| l.source == t)) {
+                    for p in ps {
+                        self.lasting.diverted.push((link, p, name == "reflect_effect_damage"));
+                    }
+                }
+            }
+            "hand_limit" => {
+                let n = as_int(st.stack.pop()).max(0) as usize;
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.hand_limit[p] = Some(n);
+                }
+            }
+            "race_this_turn" => {
+                let race = as_int(st.stack.pop()).max(0) as usize;
+                let seen = self.race_declarers();
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.races.retain(|r| r.player != p);
+                    self.lasting.races.push(crate::engine::lasting::TurnRace { player: p, race, turn, seen: seen.clone() });
+                }
+            }
+            "no_normal_summons" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.no_normal.push((p, turn));
+                }
+            }
+            "no_summons_next_turn" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.no_summons.push((p, if self.turn_player == p { turn + 2 } else { turn + 1 }));
+                }
+            }
+            "go_to_end_phase" => self.lasting.to_end_phase = Some(turn),
+            "cannot_attack_this_turn" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
+                        m.no_attack_turn = Some(turn);
+                    }
+                }
+            }
+            "attack_directly_this_turn" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(t) = self.tracked(r).filter(|_| r.loc == Location::Monster) {
+                        self.lasting.direct.push((t, turn));
+                    }
+                }
+            }
+            "halve_original_atk" => {
+                for r in as_cards(st.stack.pop()) {
+                    if face_up(self, r)
+                        && let Some(m) = self.field_card_mut(r)
+                    {
+                        m.orig_halved = m.orig_halved.saturating_add(1);
+                    }
+                }
+            }
+            "banish_face_down" => {
+                let by = ctx.this.and_then(|t| self.field_card(t)).map(|f| f.uid).unwrap_or_default();
+                let decks: Vec<CardRef> = as_cards(st.stack.pop());
+                for (r, moved, _, owner) in self.take_all(&decks, ev) {
+                    self.not_to_grave(moved.id);
+                    self.players[owner].banished.push(moved);
+                    if let Some(t) = self.players[owner].banished.cards().last().map(|c| c.tracked()) {
+                        self.lasting.set_aside.push((t, by));
+                    }
+                    ev.push(Event::BanishedFaceDown { player: r.player });
+                }
+            }
+            "union_equip" | "equip_captive" => {
+                let host = as_cards(st.stack.pop()).first().copied();
+                let what = as_cards(st.stack.pop()).first().copied();
+                let how = if name == "union_equip" { crate::state::UNION_OWN } else { crate::state::UNION_CAPTIVE };
+                if let Some(what) = what {
+                    self.union_equip(what, host, how, me, ev);
+                }
+            }
+            "summon_copy_token" => {
+                let of = as_cards(st.stack.pop()).first().copied();
+                let token = as_int(st.stack.pop()) as CardId;
+                let mut done = Vec::new();
+                if let Some(of) = of.filter(|&r| face_up(self, r))
+                    && self.players[me].free_monster_zone().is_some()
+                    && !self.special_locked(me, ctx.card)
+                    && !self.summon_banned(me, token)
+                    && !self.cannot_place_as(me, token, &self.races_of(of), true, &[])
+                {
+                    // Its player chooses the position.
+                    if ctx.positions.is_empty() {
+                        self.choosing_position = Some((me, ctx.card, token));
+                        self.choosing_set = false;
+                        st.stack.push(Value::Int(token as i32));
+                        st.stack.push(Value::Cards(vec![of]));
+                        st.pc = at;
+                        return false;
+                    }
+                    let position = if ctx.positions.remove(0) { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                    let index = |list: &[&str], v: Vec<String>| v.first().and_then(|x| list.iter().position(|y| y.eq_ignore_ascii_case(x))).unwrap_or(0) as u8;
+                    let as_monster = crate::state::TrapMonster {
+                        race: index(&RACES, self.races_of(of)),
+                        attribute: index(&ALL_ATTRIBUTES, self.attributes_of(of)),
+                        level: self.level_of(of),
+                        atk: self.atk(of),
+                        def: self.def(of),
+                    };
+                    if let Some(zone) = self.place_monster(me, crate::pile::Card::fresh(token), position) {
+                        if let Some(m) = self.players[me].monsters[zone].as_mut() {
+                            m.special = true;
+                            m.summoned_by = Some(ctx.card);
+                            m.proper = true;
+                            m.trap_monster = Some(as_monster);
+                        }
+                        self.players[me].summoned_this_turn = true;
+                        ev.push(Event::SpecialSummon { player: me, card: token, zone });
+                        let r = CardRef::monster(me, zone);
+                        self.spawned.push(Todo::SummonDone { r, card: token, kind: SummonKind::Special });
+                        done.push(r);
+                    }
+                }
+                st.stack.push(Value::Cards(done));
+            }
+            "roll_and_choose" => {
+                let n = as_int(st.stack.pop()).clamp(1, 6) as usize;
+                if ctx.declared.is_empty() {
+                    let rolls: Vec<u8> = (0..n).map(|_| rand::Rng::gen_range(&mut self.rng, 1..=6u8)).collect();
+                    for &result in &rolls {
+                        ev.push(Event::DiceRolled { player: me, result });
+                    }
+                    let mut results: Vec<u16> = rolls.into_iter().map(u16::from).collect();
+                    results.dedup();
+                    self.declaring = Some((me, ctx.card, DeclareKind::Option, results.iter().map(|r| r.to_string()).collect(), results));
+                    st.stack.push(Value::Int(n as i32));
+                    st.pc = at;
+                    return false;
+                }
+                st.rolled = i32::from(ctx.declared.remove(0));
+                st.stack.push(Value::Int(st.rolled));
+            }
+            "declare_name" => {
+                let monsters = as_int(st.stack.pop());
+                let who = as_players(st.stack.pop());
+                if ctx.declared.is_empty() {
+                    self.lasting.declared_name = None;
+                    self.lasting.declaring_name = Some(monsters != 0);
+                    self.declaring = Some((who.first().copied().unwrap_or(me), ctx.card, DeclareKind::Name, Vec::new(), Vec::new()));
+                    st.stack.push(Value::Players(who));
+                    st.stack.push(Value::Int(monsters));
+                    st.pc = at;
+                    return false;
+                }
+                ctx.declared.remove(0);
+            }
+            "declare_number" => {
+                let to = as_int(st.stack.pop());
+                let from = as_int(st.stack.pop());
+                let who = as_players(st.stack.pop());
+                if ctx.declared.is_empty() {
+                    let values: Vec<u16> = (from..=to).map(|n| n as u16).collect();
+                    let labels = values.iter().map(|n| format!("Level {n}")).collect();
+                    self.declaring = Some((who.first().copied().unwrap_or(me), ctx.card, DeclareKind::Option, labels, values));
+                    st.stack.push(Value::Players(who));
+                    st.stack.push(Value::Int(from));
+                    st.stack.push(Value::Int(to));
+                    st.pc = at;
+                    return false;
+                }
+                self.lasting.declared_number = i32::from(ctx.declared.remove(0));
+            }
+            _ => debug_assert!(false, "act `{name}`"),
+        }
+        true
+    }
+
+    /// The Union Monster at `what` goes to a Spell & Trap Zone of `me`'s,
+    /// equipped to the monster at `host` (`how`: by its own effect, or as
+    /// Union Rider's). A host gone, or no zone for it: it goes to the GY.
+    fn union_equip(&mut self, what: CardRef, host: Option<CardRef>, how: u8, me: PlayerId, ev: &mut Vec<Event>) {
+        if what.loc != Location::Monster || self.field_card(what).is_none() {
+            return;
+        }
+        let used = self.field_card(what).and_then(|f| f.union_used);
+        let host_is = host.filter(|&h| h != what && h.loc == Location::Monster && self.field_card(h).is_some_and(|m| m.position.is_face_up())).and_then(|h| self.tracked(h));
+        let (Some(host_is), Some(zone)) = (host_is, self.players[me].free_spell_trap_zone()) else {
+            self.send_to_grave(what, ev);
+            return;
+        };
+        let owner = self.owner_of(what);
+        let Some((moved, _)) = self.take(what, ev) else { return };
+        let card = moved.id;
+        self.not_to_grave(card);
+        if let Some(i) = self.leaving_monsters.iter().position(|&(c, _)| c == card) {
+            self.leaving_monsters.remove(i);
+        }
+        let mut f = FieldCard::placed(moved, Position::FaceUpAttack, self.turn);
+        f.owner = (owner != me).then_some(owner);
+        f.equipped_to = Some(host_is);
+        f.union = how;
+        f.union_used = used;
+        self.players[me].spell_traps[zone] = Some(f);
+        let Some(to) = self.find(host_is) else { return };
+        ev.push(Event::Equip { player: me, card, to });
+        if let Some(m) = self.card_at(to) {
+            self.spawn_trigger(to, m, Trigger::Equipped, Some(CardRef::spell_trap(me, zone)));
+            self.happenings.push(Happening::Equipped { at: to, card: m });
+        }
+    }
+}

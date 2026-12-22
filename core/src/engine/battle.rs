@@ -273,6 +273,27 @@ impl Duel {
             self.end_battle_step();
             return;
         }
+        // Paladin of White Dragon: its effect first, while the monster is
+        // face-down.
+        if let AttackTarget::Monster(zone) = target
+            && let a = CardRef::monster(tp, attacker)
+            && let d = CardRef::monster(op, zone)
+            && self.field_card(d).is_some_and(|m| m.position == Position::FaceDownDefense)
+            && let Some(id) = self.card_at(a)
+            && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AttacksFaceDown))
+        {
+            self.spawn_trigger(a, id, Trigger::AttacksFaceDown, Some(d));
+            self.spawned.push(Todo::DamageFaceDown { attacker, card, target, defender });
+            return;
+        }
+        self.damage_step_on(attacker, card, target, defender, ev);
+    }
+
+    /// The Damage Step goes on: the face-down target is flipped, then
+    /// damage calculation's window opens.
+    pub(super) fn damage_step_on(&mut self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, ev: &mut Vec<Event>) {
+        let tp = self.turn_player;
+        let op = opponent(tp);
         // Kiseitai: attacked face-down, it becomes an Equip Card on the
         // attacker; no damage calculation.
         if let AttackTarget::Monster(zone) = target
@@ -315,6 +336,29 @@ impl Duel {
         let mut fighters = vec![CardRef::monster(tp, attacker)];
         if let AttackTarget::Monster(z) = target {
             fighters.push(CardRef::monster(op, z));
+        }
+        // Buster Rancher: for this damage calculation, by what it battles.
+        if let [x, y] = fighters[..] {
+            for (r, other) in [(x, y), (y, x)] {
+                let boosts: Vec<(CardRef, i32, i32)> = self
+                    .equips_of(r)
+                    .into_iter()
+                    .filter(|&(_, eq)| !self.negated_at(eq) && !self.spell_immune(r))
+                    .flat_map(|(id, eq)| {
+                        let effects = self.card(id).map(|c| c.effects.clone()).unwrap_or_default();
+                        effects.into_iter().flat_map(|e| e.continuous).map(move |c| (eq, c)).collect::<Vec<_>>()
+                    })
+                    .filter_map(|(eq, c)| match c {
+                        Continuous::CalcBoost { atk, def, pred } if self.script_pred_on(eq, pred, other) => Some((eq, atk, def)),
+                        _ => None,
+                    })
+                    .collect();
+                if let Some(m) = self.field_card_mut(r).filter(|m| m.position.is_face_up()) {
+                    m.boosts.extend(boosts.iter().map(|&(_, a, d)| (a, d, super::script::DAMAGE_CALC_BOOST)));
+                    let given: Vec<(Tracked, i32)> = boosts.iter().filter_map(|&(eq, a, _)| Some((self.tracked(eq)?, a))).collect();
+                    self.lasting.calc_boosted.extend(given);
+                }
+            }
         }
         for r in fighters {
             if let Some(c) = self.field_card(r).filter(|m| m.position.is_face_up()).map(|m| m.card) {
@@ -384,8 +428,12 @@ impl Duel {
                 }
             }
             for (to, d) in outcome.damage.into_iter().enumerate() {
-                if let Some((_, n)) = d {
-                    self.take_damage(to, n, true, ev);
+                if let Some((source, n)) = d {
+                    // Gravekeeper's Vassal's is effect damage.
+                    let as_effect = self.damage_as_effect(source, to);
+                    self.lasting.damage_by = self.card_at(source).filter(|_| as_effect);
+                    self.take_damage(to, n, !as_effect, ev);
+                    self.lasting.damage_by = None;
                     // Relinquished: its controller's battle damage from its
                     // battles is dealt to the opponent too.
                     let mine = [Some((a_ref, card)), d_battler].into_iter().flatten().find(|(r, _)| r.player == to);
@@ -402,9 +450,12 @@ impl Duel {
             for (to, d) in outcome.damage.into_iter().enumerate() {
                 if let Some((by, _)) = d
                     && by.player != to
+                    && !self.damage_as_effect(by, to)
                     && let Some(c) = self.card_at(by)
                 {
+                    self.lasting.direct_hit = self.tracked(by).filter(|_| self.attack_target_ref().is_none());
                     self.spawn_trigger(by, c, Trigger::BattleDamage, None);
+                    self.equip_triggers(by, Trigger::EquippedDamage, Some(by));
                     for z in 0..SPELL_TRAP_ZONES {
                         let at = CardRef::spell_trap(by.player, z);
                         if let Some(f) = self.field_card(at).filter(|f| f.position.is_face_up()) {
@@ -471,12 +522,23 @@ impl Duel {
         self.end_battle_step();
     }
 
+    /// The cards equipped to the monster at `r` whose `trigger` effect this
+    /// starts; a Union Monster's only if its own effect equipped it.
+    pub(super) fn equip_triggers(&mut self, r: CardRef, trigger: Trigger, card: Option<CardRef>) {
+        for (id, at) in self.equips_of(r) {
+            if self.card(id).is_some_and(|c| !c.is_monster()) || self.field_card(at).is_some_and(|f| f.union == crate::state::UNION_OWN) {
+                self.spawn_trigger(at, id, trigger, card);
+            }
+        }
+    }
+
     /// The attack is over.
     pub(super) fn end_battle_step(&mut self) {
         self.attack = None;
         self.attack_on_own = false;
         self.in_damage_calc = false;
         self.no_battle_damage = [false; 2];
+        self.lasting.calc_boosted.clear();
         // ATK set for damage calculation only (Sanga of the Thunder).
         for p in &mut self.players {
             for m in p.monsters.iter_mut().flatten() {
@@ -498,7 +560,8 @@ impl Duel {
         let mut out = BattleOutcome::default();
         let zone = match target {
             AttackTarget::Direct => {
-                if atk > 0 && !self.no_battle_damage[op] && !self.spared_attacks(op) && !self.no_damage_turn.contains(&(op, self.turn)) && !self.damage_spared(op) {
+                let kept = !self.no_battle_damage[op] && !self.spared_attacks(op) && !self.no_damage_turn.contains(&(op, self.turn)) || self.damage_as_effect(a_ref, op);
+                if atk > 0 && kept && !self.damage_spared(op) {
                     out.damage[op] = Some((a_ref, atk));
                 }
                 return Some(out);
@@ -520,8 +583,11 @@ impl Duel {
                 }
                 Ordering::Equal => {
                     // Both are destroyed (unless both have 0 ATK).
-                    out.destroy_attacker = atk > 0;
-                    out.destroy_defender = atk > 0;
+                    // Not Kishido Spirit's side.
+                    let spared = self.live_rules(crate::script::op::rule::SURVIVES_EQUAL_ATK);
+                    let stays = |r: CardRef| spared.iter().any(|&(at, pred)| self.script_pred_on(at, pred, r));
+                    out.destroy_attacker = atk > 0 && !stays(a_ref);
+                    out.destroy_defender = atk > 0 && !stays(d_ref);
                 }
             }
         } else {
@@ -540,8 +606,10 @@ impl Duel {
         }
         // No battle damage for them from this battle (Kuriboh).
         // Waboku: no battle damage for them this turn.
+        // Effect damage (Gravekeeper's Vassal) isn't stopped by them.
+        let as_effect: [bool; 2] = std::array::from_fn(|p| out.damage[p].is_some_and(|(by, _)| self.damage_as_effect(by, p)));
         for p in 0..2 {
-            if self.no_battle_damage[p] || self.no_damage_turn.contains(&(p, self.turn)) || self.damage_spared(p) {
+            if !as_effect[p] && (self.no_battle_damage[p] || self.no_damage_turn.contains(&(p, self.turn))) || self.damage_spared(p) {
                 out.damage[p] = None;
             }
         }
@@ -550,20 +618,23 @@ impl Duel {
         // Phase).
         // Waboku: none of their monsters this turn.
         let shielded = |r: CardRef| self.battle_proof_turn.contains(&(r.player, self.turn));
-        if self.battle_proof(a_ref) || shielded(a_ref) {
+        // Five-Headed Dragon: by a monster of those Attributes.
+        let against = self.live_rules(crate::script::op::rule::BATTLE_PROOF_AGAINST);
+        let proof = |r: CardRef, other: CardRef| against.iter().any(|&(at, pred)| at == r && self.script_pred_on(at, pred, other));
+        if self.battle_proof(a_ref) || shielded(a_ref) || proof(a_ref, d_ref) {
             out.destroy_attacker = false;
         }
-        if self.battle_proof(d_ref) || shielded(d_ref) {
+        if self.battle_proof(d_ref) || shielded(d_ref) || proof(d_ref, a_ref) {
             out.destroy_defender = false;
         }
         for r in [a_ref, d_ref] {
-            if self.no_damage_from_battle(r) {
+            if self.no_damage_from_battle(r) && !as_effect[r.player] {
                 out.damage[r.player] = None;
             }
         }
         // Tornado Wall: its controller takes none from the opponent's
         // attacking monsters.
-        if op != tp && self.spared_attacks(op) {
+        if op != tp && self.spared_attacks(op) && !as_effect[op] {
             out.damage[op] = None;
         }
         Some(out)

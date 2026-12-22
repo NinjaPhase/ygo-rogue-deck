@@ -512,12 +512,15 @@ impl Builder<'_> {
                 self.card(AnimKey::Field(grave_ref(p), top), place, t.card(top), cover);
             }
             // Banished: the same, in the slot above the GY.
+            // The face-down ones (Different Dimension Capsule) show their
+            // back.
+            let hidden = |c: CardId| (0..pl.banished.len()).any(|i| pl.banished[i] == c && duel.banished_face_down(CardRef::new(p, Location::Banished, i)));
             let (top, under) = pile_top(&pl.banished, &view.fx.banish_pending[p]);
             if let Some(under) = under {
-                self.still_card(layout::field_placement(p, layout::banished_zone(p), false, false, 0.0), t.card(under), cover);
+                self.still_card(layout::field_placement(p, layout::banished_zone(p), false, hidden(under), 0.0), t.card(under), cover);
             }
             if let Some(top) = top {
-                let place = layout::field_placement(p, layout::banished_zone(p), false, false, 0.0);
+                let place = layout::field_placement(p, layout::banished_zone(p), false, hidden(top), 0.0);
                 self.card(AnimKey::Field(banished_ref(p), top), place, t.card(top), cover);
             }
             if let Some(f) = &pl.field_zone {

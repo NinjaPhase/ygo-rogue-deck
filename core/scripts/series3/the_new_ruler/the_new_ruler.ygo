@@ -1,0 +1,600 @@
+// The New Ruler (OCG, 2002-05-16): 52 cards with effects, among them the
+// "Gravekeeper's" monsters and "Necrovalley".
+
+// Monsters.
+
+card dark_jeroid {
+    effect {
+        label: "If this card is Summoned: Target 1 face-up monster on the field; it loses 800 ATK.";
+        condition: [ when(summoned(this, NORMAL | FLIP | SPECIAL)) ];
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            boost(all(face_up, $target.1), -800, 0, until = face_up)
+        ];
+    }
+}
+
+card newdoria {
+    effect {
+        label: "If this card is destroyed by battle and sent to the GY: Target 1 monster on the field; destroy that target.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ target(monster, 1, ($user | $opp).monster_zone, 1), destroy($target.1) ];
+    }
+}
+
+card helpoemer {
+    summon_condition: not_from_graveyard;
+    effect {
+        label: "Cannot be Special Summoned from the GY. At the end of your opponent's Battle Phase, if this card is in the GY because it was destroyed by battle: Make your opponent discard 1 random card. This card must be in the GY to activate and to resolve this effect.";
+        from: graveyard;
+        // Each of its controller's opponent's Battle Phases, while it is
+        // there (rule `helpoemer`).
+        condition: [ during($opp.battle_phase_end), count(died_in_battle, this) > 0 ];
+        resolve: [ count(died_in_battle, this) > 0, discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card gravekeepers_spy {
+    effect {
+        label: "FLIP: Special Summon 1 \"Gravekeeper's\" monster with 1500 or less ATK from your Deck.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ special_summon(select(monster & archetype("Gravekeeper's") & atk <= 1500 & summonable, 1, $user.deck, select = true)) ];
+    }
+}
+
+card gravekeepers_curse {
+    effect {
+        label: "If this card is Summoned: Inflict 500 damage to your opponent.";
+        condition: [ when(summoned(this, NORMAL | FLIP | SPECIAL)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card gravekeepers_guard {
+    effect {
+        label: "FLIP: Target 1 monster your opponent controls; return that target to the hand.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ target(monster, 1, $opp.monster_zone, 1), return_to_hand($target.1) ];
+    }
+}
+
+card gravekeepers_spear_soldier {
+    effect {
+        label: "If this card attacks a Defense Position monster, inflict piercing Battle Damage to your opponent.";
+        continuous: [ piercing(this) ];
+    }
+}
+
+card gravekeepers_vassal {
+    effect {
+        label: "Any battle damage this card inflicts to your opponent is treated as effect damage instead.";
+        continuous: [ battle_damage_as_effect(this_card) ];
+    }
+}
+
+card gravekeepers_watcher {
+    effect {
+        label: "During either player's turn, when your opponent activates a Spell/Trap Card or monster effect that could make them discard when it resolves: You can send this card from your hand to the Graveyard; negate the activation, and if you do, destroy it.";
+        from: hand;
+        speed: quick;
+        damage_step: true;
+        // A Spell/Trap Card or a monster effect, not the effect of a card
+        // already face-up (rule `gravekeepers-watcher`).
+        condition: [ when(activated($opp)), count(monster | !(continuous | field | equip_card), $event.card) > 0, would_discard($opp) ];
+        cost: [ send_to_graveyard(this) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card gravekeepers_chief {
+    lists: { necrovalley: mention };
+    effect {
+        label: "You can only control 1 face-up \"Gravekeeper's Chief\". Your GY is unaffected by \"Necrovalley\". When this card is Tribute Summoned: You can target 1 \"Gravekeeper's\" monster in your GY; Special Summon that target.";
+        continuous: [ control_only_one(this_card), graveyard_unaffected(this_card) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(summoned(this, TRIBUTE)) ];
+        optional: true;
+        prompt: "Special Summon 1 \"Gravekeeper's\" monster from your GY?";
+        resolve: [
+            target(monster & archetype("Gravekeeper's") & summonable, 1, $user.graveyard, 1),
+            special_summon($target.1)
+        ];
+    }
+}
+
+card gravekeepers_cannonholder {
+    effect {
+        label: "You can Tribute 1 \"Gravekeeper's\" monster, except \"Gravekeeper's Cannonholder\"; inflict 700 damage to your opponent.";
+        cost: [ tribute(select(face_up & archetype("Gravekeeper's") & name != gravekeepers_cannonholder, 1, $user.monster_zone)) ];
+        resolve: [ damage($opp, 700) ];
+    }
+}
+
+card gravekeepers_assailant {
+    lists: { necrovalley: mention };
+    effect {
+        label: "When this card declares an attack while \"Necrovalley\" is on the field: You can target 1 face-up monster your opponent controls; change that target's battle position.";
+        condition: [ when(attack_declared(this)), on_field(name == necrovalley) ];
+        optional: true;
+        prompt: "Change the battle position of 1 face-up monster your opponent controls?";
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            change_position(all(face_up, $target.1), position = other)
+        ];
+    }
+}
+
+card a_man_with_wdjat {
+    effect {
+        label: "When you Normal Summon this card, and during each of your Standby Phases, select 1 Set card on your opponent's side of the field. Pick it up and look at it, then return it to its original position.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        resolve: [ select(face_down, 1, $opp.field, 1), look($out.1) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase) ];
+        resolve: [ select(face_down, 1, $opp.field, 1), look($out.1) ];
+    }
+}
+
+card mystical_knight_of_jackal {
+    effect {
+        label: "When this card destroys 1 monster on your opponent's side of the field and sends it to your opponent's Graveyard as a result of battle, you can then return the card to the top of your opponent's Deck.";
+        // The opponent's own monster, in their GY.
+        condition: [ when(destroys_by_battle(this)), count(monster & !owned, $event.card) > 0 ];
+        optional: true;
+        prompt: "Return the destroyed monster to the top of your opponent's Deck?";
+        ignores_graveyard_lock: true;
+        resolve: [ to_deck_top($event.card) ];
+    }
+}
+
+card a_cat_of_ill_omen {
+    lists: { necrovalley: mention };
+    effect {
+        label: "FLIP: Choose 1 Trap from your Deck and place it on top of your Deck, or, if \"Necrovalley\" is on the field, you can add that Trap to your hand instead.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            select(trap, 1, $user.deck, 1, select = true),
+            reveal($out.1),
+            if(on_field(name == necrovalley), [
+                if(ask("Add it to your hand instead of placing it on top of your Deck?"), [ add_to_hand($out.1) ], [ to_deck_top($out.1) ])
+            ], [ to_deck_top($out.1) ])
+        ];
+    }
+}
+
+card yomi_ship {
+    effect {
+        label: "If this card is destroyed by battle and sent to the GY: Destroy the monster that destroyed this card.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ destroy(all(on_field, $event.card)) ];
+    }
+}
+
+card winged_sage_falcos {
+    effect {
+        label: "When this card destroys an opponent's face-up Attack Position monster by battle and sends it to their Graveyard: You can place that monster on top of their Deck.";
+        condition: [ when(destroys_by_battle(this)), count(monster & !owned & died_in_attack_position, $event.card) > 0 ];
+        optional: true;
+        prompt: "Place the destroyed monster on top of your opponent's Deck?";
+        resolve: [ to_deck_top($event.card) ];
+    }
+}
+
+card an_owl_of_luck {
+    lists: { necrovalley: mention };
+    effect {
+        label: "FLIP: Select 1 Field Spell Card from your Deck and place it on top of your Deck. If \"Necrovalley\" is on the field, you can add the selected Field Spell Card to your hand instead.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            select(spell & field, 1, $user.deck, 1, select = true),
+            reveal($out.1),
+            if(on_field(name == necrovalley), [
+                if(ask("Add it to your hand instead of placing it on top of your Deck?"), [ add_to_hand($out.1) ], [ to_deck_top($out.1) ])
+            ], [ to_deck_top($out.1) ])
+        ];
+    }
+}
+
+card charm_of_shabti {
+    effect {
+        label: "During either player's turn: You can discard this card; until the End Phase, \"Gravekeeper's\" monsters you control cannot be destroyed by battle.";
+        from: hand;
+        speed: quick;
+        damage_step: true;
+        cost: [ discard(this) ];
+        resolve: [ this_turn(cannot_be_destroyed_by_battle(face_up & controlled & archetype("Gravekeeper's"))) ];
+    }
+}
+
+card cobra_jar {
+    lists: { poisonous_snake_token: special_summon };
+    effect {
+        label: "FLIP: Special Summon 1 \"Poisonous Snake Token\" (Reptile-Type/EARTH/3 Stars/ATK 1200/DEF 1200). When the \"Poisonous Snake Token\" is destroyed as a result of battle, inflict 500 points of damage to your opponent's Life Points.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ summon_tokens(poisonous_snake_token, 1, position = choose) ];
+    }
+}
+
+card poisonous_snake_token {
+    effect {
+        // Done at once, for the player who summoned it (rule `cobra-jar`).
+        label: "Special Summoned with the effect of \"Cobra Jar\". When this Token is destroyed by battle, inflict 500 damage to your opponent.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card spirit_reaper {
+    effect {
+        label: "Cannot be destroyed by battle. After resolving a card effect that targets this face-up card, destroy this card. When this card inflicts battle damage to your opponent by a direct attack: Discard 1 random card from their hand.";
+        continuous: [ cannot_be_destroyed_by_battle(this_card), destroyed_when_targeted(this_card) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(battle_damage(this, $opp)), hit_directly() ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card nightmare_horse {
+    effect {
+        label: "This card can attack your opponent's Life Points directly even if there is a monster on your opponent's side of the field.";
+        continuous: [ direct_attack(this) ];
+    }
+}
+
+card lava_golem {
+    summon_condition: special_only;
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) to your opponent's field by Tributing 2 monsters they control. You cannot Normal Summon/Set the turn you Special Summon this card. Once per turn, during your Standby Phase: Take 1000 damage.";
+        to_opponent: true;
+        condition: [ !normal_summoned($user) ];
+        cost: [ tribute(select(monster, 2, $opp.monster_zone)), no_normal_summons($user) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase) ];
+        resolve: [ damage($user, 1000) ];
+    }
+}
+
+card byser_shock {
+    effect {
+        label: "If this card is Summoned: Return all Set cards on the field to the hand.";
+        condition: [ when(summoned(this, NORMAL | FLIP | SPECIAL)) ];
+        resolve: [ return_to_hand(all(face_down, ($user | $opp).field)) ];
+    }
+}
+
+// Fusion Monster.
+
+card reaper_on_the_nightmare {
+    materials: [spirit_reaper, nightmare_horse];
+    effect {
+        label: "This card is not destroyed as a result of battle. Destroy this card when it is targeted by the effect of a Spell, Trap, or Effect Monster. This card can attack your opponent's Life Points directly even if there is a monster on your opponent's side of the field. If this card successfully attacks your opponent's Life Points directly, your opponent discards 1 card randomly from his/her hand.";
+        continuous: [ cannot_be_destroyed_by_battle(this_card), destroyed_when_targeted(this_card), direct_attack(this) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(battle_damage(this, $opp)), hit_directly() ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+// Spells.
+
+card dark_designator {
+    effect {
+        label: "Declare 1 Monster Card name. If the declared card is in your opponent's Deck, add 1 of that card to your opponent's hand.";
+        condition: [ count(card, $opp.deck) > 0 ];
+        resolve: [
+            declare_name($user, 1),
+            select(monster & name == declared_name(), 1, $opp.deck, 1, by = $opp),
+            reveal($out.1),
+            add_to_hand($out.1)
+        ];
+    }
+}
+
+card card_shuffle {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Pay 300 Life Points to use this card's effect. Shuffle either your or your opponent's Deck. You can only use this effect during your turn, once per turn.";
+        from: field;
+        limit: once_per_turn;
+        cost: [ pay_lp($user, 300) ];
+        resolve: [ shuffle_deck(choose_player()) ];
+    }
+}
+
+card reasoning {
+    effect {
+        label: "Your opponent declares a monster Level from 1 to 12. Excavate cards from the top of your Deck until you excavate a monster that can be Normal Summoned/Set, then, if that monster is the same Level as the one declared by your opponent, send all excavated cards to the GY. If not, Special Summon the excavated monster, also send the remaining cards to the GY.";
+        condition: [ count(normal_summonable, $user.deck) > 0, free_zones($user) > 0, can_special_summon($user) ];
+        resolve: [
+            // Nothing is excavated while no monster can be Special
+            // Summoned (rule `reasoning`).
+            can_special_summon($user),
+            declare_number($opp, 1, 12),
+            keep(excavate_summonable($user), 1),
+            reveal($out.1),
+            if(count(normal_summonable, $out.1) == 0, [ shuffle_deck($user) ], [
+                if(count(normal_summonable & level == declared_number(), $out.1) > 0, [ send_to_graveyard($out.1) ], [
+                    keep(all(normal_summonable, $out.1), 2),
+                    send_to_graveyard(all(!normal_summonable, $out.1)),
+                    if(count(summonable, $out.2) > 0 & free_zones($user) > 0, [ special_summon($out.2) ], [ send_to_graveyard($out.2) ])
+                ])
+            ])
+        ];
+    }
+}
+
+card dark_room_of_nightmare {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Each time your opponent takes damage from a card effect, except \"Dark Room of Nightmare\", inflict 300 damage to your opponent.";
+        condition: [ when(took_effect_damage($opp)) ];
+        resolve: [ damage($opp, 300) ];
+    }
+}
+
+card different_dimension_capsule {
+    effect {
+        label: "Select 1 card from your Deck and remove it from play face-down. During your 2nd Standby Phase after activation, destroy this card and add the removed card to your hand.";
+        resolve: [ banish_face_down(select(card, 1, $user.deck, select = true)) ];
+        continuous: [ stays_on_field(this_card) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), standby_phases() == 2 ];
+        resolve: [
+            keep(banished_by_this(), 1),
+            destroy(this, 2),
+            count(card, $out.2) > 0,
+            add_to_hand($out.1)
+        ];
+    }
+}
+
+card necrovalley {
+    effect {
+        label: "All \"Gravekeeper's\" monsters gain 500 ATK and DEF. Cards in the Graveyard cannot be banished. Negate any card effect that would move a card in the Graveyard to a different place. Negate any card effect that changes Types or Attributes in the Graveyard.";
+        continuous: [ boost(archetype("Gravekeeper's"), 500, 500), graveyard_locked(this_card) ];
+    }
+}
+
+card buster_rancher {
+    effect {
+        label: "Only a monster with an ATK of 1000 points or less can be equipped with this card. During damage calculation, increase the ATK of the monster equipped with this card by 2500 points if the opponent's monster that battles it is in Attack Position and its ATK is 2500 or more, OR if the opponent's monster that battles it is in Defense Position and its DEF is 2500 or more.";
+        resolve: [
+            target(face_up & atk <= 1000, 1, ($user | $opp).monster_zone, 1),
+            equip(all(face_up & atk <= 1000, $target.1), 0, 0)
+        ];
+        // Its own 2500 doesn't count (rule `buster-rancher`).
+        continuous: [
+            damage_calculation_boost(equipped, 2500, 0, against = (attack_position & atk >= 2500) | (defense_position & def >= 2500)),
+            destroy_unless(equipped_atk() <= 1000)
+        ];
+    }
+}
+
+card hieroglyph_lithograph {
+    effect {
+        label: "Pay 1000 Life Points. During the current Duel, your hand size limit becomes 7.";
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ hand_limit($user, 7) ];
+    }
+}
+
+card dark_snake_syndrome {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During each of your Standby Phases: Inflict damage to both players. This damage begins at 200 and is doubled during each of your following Standby Phases.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [ damage($user | $opp, doubled(200, standby_phases() - 1)) ];
+    }
+}
+
+card terraforming {
+    effect {
+        label: "Add 1 Field Spell from your Deck to your hand.";
+        resolve: [ add_to_hand(select(spell & field, 1, $user.deck, select = true)) ];
+    }
+}
+
+card banner_of_courage {
+    effect {
+        label: "All monsters you control gain 200 ATK during your Battle Phase only.";
+        continuous: [ boost(controlled, 200, 0, while = battle_phase($user)) ];
+    }
+}
+
+card metamorphosis {
+    effect {
+        label: "Tribute 1 monster. Special Summon 1 Fusion Monster from your Extra Deck with the same Level as the Tributed monster.";
+        // The Level it had on the field (rule `metamorphosis`).
+        cost: [ tribute(select(monster & count(extra_summonable & level == outer.level, $user.extra_deck) > 0, 1, $user.monster_zone), 1) ];
+        resolve: [ special_summon(select(extra_summonable & level == sum(level, $out.1), 1, $user.extra_deck, select = true)) ];
+    }
+}
+
+card royal_tribute {
+    lists: { necrovalley: mention };
+    effect {
+        label: "If you control \"Necrovalley\": Both players discard any monsters in their hands.";
+        condition: [ on_field(name == necrovalley, $user) ];
+        resolve: [
+            reveal(all(card, ($user | $opp).hand)),
+            discard(all(monster, ($user | $opp).hand))
+        ];
+    }
+}
+
+card reversal_quiz {
+    effect {
+        label: "Send all cards in your hand and on your side of the field to the Graveyard. Call the type of card (Spell, Trap, or Monster) on top of your Deck. If you call it right, exchange your current Life Points with your opponent's current ones.";
+        condition: [ count(card & !this_card, $user.hand | $user.field) > 0, count(card, $user.deck) > 0 ];
+        cost: [ send_to_graveyard(all(card & !this_card, $user.hand | $user.field)) ];
+        resolve: [
+            count(card, $user.deck) > 0,
+            declare("Monster", "Spell", "Trap"),
+            keep(top_of_deck($user, 1), 1),
+            reveal($out.1),
+            if((declared() == 0 & count(monster, $out.1) > 0) | (declared() == 1 & count(spell, $out.1) > 0) | (declared() == 2 & count(trap, $out.1) > 0), [ swap_lp() ])
+        ];
+    }
+}
+
+card question {
+    effect {
+        label: "When activating this card, your opponent cannot check cards in the Graveyard. Your opponent calls the name of the first monster found at the bottom of your Graveyard. If he/she calls it right, the monster is removed from play. If he/she calls it wrong, the monster is Special Summoned to your side of the field.";
+        condition: [ count(card, bottom_monster($user)) > 0 ];
+        resolve: [
+            count(card, bottom_monster($user)) > 0,
+            declare_name($opp, 1),
+            keep(bottom_monster($user), 1),
+            reveal($out.1),
+            if(count(name == declared_name(), $out.1) > 0, [ banish($out.1) ], [ special_summon(all(summonable, $out.1)) ])
+        ];
+    }
+}
+
+// Traps.
+
+card coffin_seller {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Each time a monster(s) is sent to your opponent's GY: Inflict 300 damage to your opponent.";
+        condition: [ when(monsters_sent_to_graveyard($opp)) ];
+        resolve: [ damage($opp, 300) ];
+    }
+}
+
+card curse_of_aging {
+    effect {
+        label: "Discard 1 card from your hand. Decrease the ATK and DEF of all monsters on your opponent's side of the field by 500 points until the end of the turn this card is activated.";
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ boost(all(face_up, $opp.monster_zone), -500, -500, until = end_of_turn) ];
+    }
+}
+
+card barrel_behind_the_door {
+    effect {
+        label: "Activate only when a card's effect that would inflict damage to you is activated. Your opponent takes the damage instead.";
+        damage_step: true;
+        condition: [ when(activated($user | $opp)), count(monster | !(continuous | field | equip_card), $event.card) > 0, would_damage($user) ];
+        resolve: [ reflect_effect_damage($user) ];
+    }
+}
+
+card raigeki_break {
+    effect {
+        label: "Discard 1 card, then target 1 card on the field; destroy it.";
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ target(card, 1, ($user | $opp).field, 1), destroy($target.1) ];
+    }
+}
+
+card narrow_pass {
+    effect {
+        label: "This card can only be activated when both players have 2 monsters or less on their respective sides of the field. Both players can only Normal Summon up to 2 additional monsters on their sides of the field.";
+        condition: [ count(monster, $user.monster_zone) <= 2, count(monster, $opp.monster_zone) <= 2 ];
+        continuous: [ two_normal_summons_each(this_card) ];
+    }
+}
+
+card disturbance_strategy {
+    effect {
+        label: "Your opponent shuffles their entire hand into the Deck, then draws the same number of cards.";
+        resolve: [ to_deck(all(card, $opp.hand), 1), draw($opp, count($out.1)) ];
+    }
+}
+
+card trap_of_board_eraser {
+    effect {
+        label: "You can only activate this card when an effect that inflicts damage to your Life Points is activated (except Battle Damage). Negate the Effect Damage you receive and your opponent then selects 1 card from his/her hand and discards it.";
+        damage_step: true;
+        condition: [
+            when(activated($user | $opp)),
+            count(monster | !(continuous | field | equip_card), $event.card) > 0,
+            would_damage($user),
+            count(card, $opp.hand) > 0
+        ];
+        resolve: [ no_effect_damage($user), discard(select(card, 1, $opp.hand, by = $opp)) ];
+    }
+}
+
+card rite_of_spirit {
+    lists: { necrovalley: mention };
+    effect {
+        label: "Target 1 \"Gravekeeper's\" monster in your GY; Special Summon that target. This card's activation and effect are unaffected by \"Necrovalley\".";
+        ignores_graveyard_lock: true;
+        resolve: [
+            target(monster & archetype("Gravekeeper's") & summonable, 1, $user.graveyard, 1),
+            special_summon($target.1)
+        ];
+    }
+}
+
+card non_aggression_area {
+    effect {
+        label: "You can only activate this card during your Standby Phase. Discard 1 card from your hand. Your opponent cannot Normal Summon, Set and/or Special Summon during his/her next turn.";
+        speed: quick;
+        condition: [ during($user.standby_phase) ];
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ no_summons_next_turn($opp) ];
+    }
+}
+
+card d_tribe {
+    effect {
+        label: "All monsters on your side of the field are treated as Dragon-Type until the End Phase of this turn.";
+        resolve: [ race_this_turn($user, DRAGON) ];
+    }
+}
+
+card rope_of_life {
+    effect {
+        label: "When a monster(s) is destroyed by battle and sent to your GY: Discard your entire hand (min.1), then target 1 of those monsters; Special Summon it, and if you do, it gains 800 ATK.";
+        condition: [ when(sent_to_graveyard($user)), count(monster & died_in_battle, $event.card) > 0, count(card, $user.hand) > 0 ];
+        cost: [ discard(all(card, $user.hand)) ];
+        resolve: [
+            target(all(monster & died_in_battle & summonable, $event.card), 1),
+            keep(special_summon($target.1), 1),
+            count(card, $out.1) > 0,
+            boost(all(face_up, $out.1), 800, 0, until = face_up)
+        ];
+    }
+}
+
+card nightmare_wheel {
+    effect {
+        label: "Activate this card by targeting 1 monster your opponent controls; it cannot attack or change its battle position. When it leaves the field, destroy this card. Once per turn, during your Standby Phase: Inflict 500 damage to your opponent. That monster must be on the field to activate and to resolve this effect.";
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            link($target.1, destroyed_with = leaves)
+        ];
+        continuous: [ cannot_attack(linked), lock_position(linked) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), count(on_field, this.linked) > 0 ];
+        resolve: [ count(on_field, this.linked) > 0, damage($opp, 500) ];
+    }
+}

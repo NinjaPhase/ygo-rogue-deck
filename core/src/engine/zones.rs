@@ -25,9 +25,10 @@ impl Duel {
                 // Turtle's): face-up, or its ATK if Set.
                 let face_up = self.field_card(r).is_some_and(|m| m.position.is_face_up());
                 let atk = if face_up { self.atk(r) } else { self.base_atk(r) };
+                let level = self.level_of(r);
                 let ended = self.ended_with(r);
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
-                self.left_atk.push(Left { at: r, card: m.card, atk, face_up, marked: m.marked });
+                self.left_atk.push(Left { host: m.equipped_to, level, standbys: m.own_standbys, at: r, card: m.card, atk, face_up, marked: m.marked });
                 if m.marked {
                     self.marked_left.push(m.uid);
                 }
@@ -51,7 +52,7 @@ impl Duel {
             Location::SpellTrap | Location::FieldZone => {
                 let ended = self.ended_with(r);
                 let s = if r.loc == Location::SpellTrap { self.players[p].spell_traps.get_mut(r.idx)?.take() } else { self.players[p].field_zone.take() }?;
-                self.left_atk.push(Left { at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
+                self.left_atk.push(Left { host: s.equipped_to, level: 0, standbys: s.own_standbys, at: r, card: s.card, atk: 0, face_up: s.position.is_face_up(), marked: s.marked });
                 if s.marked {
                     self.marked_left.push(s.uid);
                 }
@@ -171,6 +172,9 @@ impl Duel {
         // For the Traps that answer it (Michizure, Gust).
         let destroyed_by = self.destroying.flatten().filter(|_| from_field);
         self.happenings.push(Happening::ToGrave { at, card, from_field, destroyed_by });
+        if is_monster {
+            self.monster_to_grave(owner, at);
+        }
     }
 
     /// `p` takes `n` damage (battle or effect): Traps answer it (Numinous
@@ -185,6 +189,9 @@ impl Duel {
             self.last_battle_damage[p] = n;
         }
         self.happenings.push(Happening::Damage { player: p, direct });
+        if !battle {
+            self.effect_damage_taken(p);
+        }
     }
 
     /// `p` takes no damage at all now (Crush Card Virus).
@@ -226,11 +233,20 @@ impl Duel {
     /// Destruction).
     pub(super) fn destroy_as(&mut self, r: CardRef, battle: bool, banish: bool, ev: &mut Vec<Event>) -> bool {
         let owner = self.owner_of(r);
+        // Its Union Monster is destroyed instead (Y-Dragon Head).
+        if !battle
+            && r.loc == Location::Monster
+            && let Some(union) = self.union_shield(r, false)
+        {
+            self.destroy_as(union, false, banish, ev);
+            return false;
+        }
         // A monster's linked Spells/Traps (Spellbinding Circle) and an
         // equip's bound monster (Premature Burial) are destroyed with it.
         let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
         let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|_| self.equipped_monster(r));
         let face_up = self.field_card(r).is_some_and(|f| f.position.is_face_up());
+        let attack_position = self.field_card(r).is_some_and(|f| f.position == Position::FaceUpAttack);
         // Whose card effect destroyed it (Dark Necrofear); by battle, the
         // Damage Step's end records the monster's controller.
         let destroyed_by = if battle { None } else { self.effect_player };
@@ -268,9 +284,19 @@ impl Duel {
         if let Some(m) = bound {
             self.destroy(m, false, ev);
         }
+        // A Token destroyed by battle: it goes nowhere, so its effect is
+        // done at once, for the player who summoned it (Poisonous Snake
+        // Token).
+        if battle
+            && let Some(effect) = self.card(card).filter(|c| c.is_token()).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::DestroyedByBattle))
+        {
+            self.spawned.push(Todo::RunLater(Later { player: owner, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true }));
+        }
         // Destroyed by battle, in the GY (The Unhappy Maiden).
         if battle && self.players[owner].graveyard.last() == Some(&card) {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
+            let is = self.tracked(at);
+            self.lasting.died_in_battle.extend(is.map(|t| (t, attack_position)));
             let killer = self.battle_killer;
             self.spawn_trigger(at, card, Trigger::DestroyedByBattle, killer);
         }
@@ -352,6 +378,7 @@ impl Duel {
                 .collect();
             for n in burns {
                 self.change_lp(opponent(p), -n, false, ev);
+                self.effect_damage_taken(opponent(p));
             }
         }
     }
@@ -528,7 +555,7 @@ impl Duel {
         // Those due together come back together: one summon.
         let spawned_from = self.spawned.len();
         for t in due {
-            if let Some(i) = self.players[t.owner].graveyard.find(t.is) {
+            if let Some(i) = self.players[t.owner].graveyard.find(t.is).filter(|_| !self.grave_locked(t.owner)) {
                 self.vm_special_summon(p, CardRef::grave(t.owner, i), t.position, false, t.card, false, ev);
             }
         }

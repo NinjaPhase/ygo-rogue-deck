@@ -993,6 +993,8 @@ impl Fx {
                     ),
                     None => Cue::sound(Sfx::Destroyed),
                 },
+                // From the Deck, seen by no one: only the sound.
+                Event::BanishedFaceDown { .. } => Cue::sound(Sfx::Set),
                 // Like EDOPro's MSG_TOSS_COIN popup: every result at once.
                 Event::CoinToss { results, .. } => Cue::new(
                     CueKind::Coin { results: results.clone() },

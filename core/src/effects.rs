@@ -81,6 +81,21 @@ pub struct EffectDecl {
     /// `either_player: true;`: the turn player uses it, whoever controls
     /// the card (Fusion Gate).
     pub either_player: bool,
+    /// `from: extra_deck;`: a summon procedure from the Extra Deck
+    /// (XY-Dragon Cannon).
+    pub from_extra: bool,
+    /// `from: union;`: a Union Monster's effect as an Equip Card.
+    pub from_union: bool,
+    /// `damage_step: true;`: in damage calculation's window too.
+    pub damage_step_too: bool,
+    /// `to_opponent: true;`: the procedure summons to the opponent's field
+    /// (Lava Golem).
+    pub to_opponent: bool,
+    /// `limit: once_per_turn_as_union;`.
+    pub once_as_union: bool,
+    /// `ignores_graveyard_lock: true;`: Necrovalley doesn't negate it (Rite
+    /// of Spirit).
+    pub ignores_graveyard_lock: bool,
 }
 
 /// `during(phase(<whose>, <step>))`: when an effect can be used.
@@ -145,6 +160,22 @@ pub enum Trigger {
     /// Zombyra the Dark), as that monster reaches the GY. The destroyed
     /// monster is the trigger's card.
     BattleDestroying,
+    /// The monster this card equips destroyed a monster by battle
+    /// (`destroys_by_battle(equipped)`: Zombie Tiger), which is the
+    /// trigger's card.
+    EquippedDestroys,
+    /// The monster this card equips inflicted battle damage to its
+    /// controller's opponent (`battle_damage(equipped, $opp)`).
+    EquippedDamage,
+    /// `took_effect_damage(who)` (Dark Room of Nightmare).
+    EffectDamage,
+    /// It attacks a face-down monster: at the start of the Damage Step
+    /// (`attacks_face_down(this)`: Paladin of White Dragon). The attacked
+    /// monster is the trigger's card.
+    AttacksFaceDown,
+    /// Monsters were sent to a GY together (`monsters_sent_to_graveyard`:
+    /// Coffin Seller).
+    MonstersToGrave,
     /// The end of the Damage Step of this monster's attack, if damage
     /// calculation was performed and it is still on the field
     /// (`damage_step_end(this)`: Spear Dragon).
@@ -393,6 +424,12 @@ pub enum Continuous {
     /// `race_becomes(declared())`: face-up monsters are the Type this card
     /// declared (DNA Surgery).
     RaceDeclared,
+    /// `level(equipped, by)`: added to the equipped monster's Level
+    /// (Demotion).
+    EquippedLevel { by: i32 },
+    /// `damage_calculation_boost(equipped, atk, def, against = <filter>)`
+    /// (Buster Rancher).
+    CalcBoost { atk: i32, def: i32, pred: u16 },
     /// `megamorph(equipped)` (Megamorph).
     EquippedLpScaledAtk,
     /// `grave_damage(n)`: each card sent to a GY deals its owner n damage

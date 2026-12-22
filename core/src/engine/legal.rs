@@ -69,6 +69,10 @@ impl Duel {
             .filter(|&id| id < crate::SIGIL_ID_BASE)
             .filter(|&id| self.card(id).is_some_and(|c| !c.is_token()))
             .collect();
+        // Dark Designator: Monster Cards.
+        if self.lasting.declaring_name == Some(true) {
+            out.retain(|&id| self.card(id).is_some_and(|c| c.is_monster()));
+        }
         out.sort_unstable();
         out.retain(|&id| seen.insert(self.name_key(id)));
         out
@@ -191,7 +195,11 @@ impl Duel {
                     }
                     if m.position == Position::FaceDownDefense {
                         // Dark Magic Curtain, Jam Breeding Machine.
-                        if !self.summon_locked(tp, 0) && !self.summon_banned(tp, m.card) {
+                        // Gravekeeper's Chief: not a second one.
+                        // Rivalry of Warlords: nor one of another Type.
+                        let races: Vec<String> = self.card(m.card).and_then(|c| c.race.clone()).into_iter().collect();
+                        let second = self.cannot_be_face_up(tp, m.card, &races, &[r]);
+                        if !self.summon_locked(tp, 0) && !self.summon_banned(tp, m.card) && !second {
                             out.push(Action::FlipSummon { zone });
                         }
                     } else if !m.attacked_this_turn {
@@ -229,6 +237,9 @@ impl Duel {
     /// `p`'s Normal Summons and Sets of the monsters in their hand, with
     /// each way to Tribute for them.
     pub(super) fn summon_actions(&self, p: PlayerId, out: &mut Vec<Action>) {
+        if self.normal_summons_banned(p) {
+            return;
+        }
         for (hand_idx, &id) in self.players[p].hand.iter().enumerate() {
             let Some(card) = self.card(id) else { continue };
             if !card.can_normal_summon() || self.special_only(id) {
@@ -246,16 +257,20 @@ impl Duel {
                 && self.players[p].free_monster_zone().is_some()
                 && !self.summon_locked(p, 0)
                 && !self.summon_banned(p, id)
+                && !self.cannot_place(p, id, true, &[])
             {
                 out.push(Action::NormalSummon { hand_idx, tributes: Vec::new() });
             }
             for tributes in self.tribute_options(p, card.tributes_required()) {
                 // Dark Magic Curtain, Jam Breeding Machine: no Summons,
                 // but a Normal Set.
-                if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok {
+                let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
+                if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
                     out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
                 }
-                out.push(Action::SetMonster { hand_idx, tributes });
+                if !self.cannot_place(p, id, self.no_sets(), &gone) {
+                    out.push(Action::SetMonster { hand_idx, tributes });
+                }
             }
         }
     }
@@ -412,10 +427,23 @@ impl Duel {
     /// player acts freely): the first of the card's effects that fits it
     /// (Solemn Judgment's answers a summon, or else an activation).
     pub(super) fn usable_effect_in(&self, source: CardRef, id: CardId, cause: Option<WindowCause>) -> Option<(usize, &EffectDecl)> {
-        let card = self.card(id)?;
+        self.usable_effects_in(source, id, cause).next()
+    }
+
+    /// The effects a Union Monster that is an Equip Card offers now, each
+    /// with a way to use it: its player says which when there are more
+    /// (Kiryu, Second Goblin).
+    pub(super) fn union_effects(&self, source: CardRef, id: CardId) -> Vec<usize> {
+        self.usable_effects_in(source, id, None).map(|(i, _)| i).collect()
+    }
+
+    /// Every effect of the card that fits, in its order.
+    fn usable_effects_in(&self, source: CardRef, id: CardId, cause: Option<WindowCause>) -> Box<dyn Iterator<Item = (usize, &EffectDecl)> + '_> {
+        let none = || -> Box<dyn Iterator<Item = (usize, &EffectDecl)>> { Box::new(std::iter::empty()) };
+        let Some(card) = self.card(id) else { return none() };
         // Only a Counter Trap answers a Counter Trap (Spell Speed 3).
         if cause.is_some() && self.chain.last().is_some_and(|l| self.is_counter_trap(l.card)) && !self.is_counter_trap(id) {
-            return None;
+            return none();
         }
         // Fusion Gate: the turn player's, whoever controls it.
         let either = is_field(source.loc) && card.effects.iter().any(|e| e.either_player);
@@ -427,16 +455,26 @@ impl Duel {
         // Its effects are negated (Jinzo's Traps), or it can't be
         // activated (Jinzo).
         if self.negated_at(source) || self.activation_banned(source) {
-            return None;
+            return none();
         }
         // A Spell/Trap as a monster (Magical Hats), face-down too.
         if self.field_card(source).is_some_and(|f| f.hat) {
-            return None;
+            return none();
         }
         // Cold Wave: no Spell/Trap Card is activated (their effects on the
         // field still are).
         let spell_trap = card.kind != CardKind::Monster;
-        card.effects.iter().enumerate().find(|(i, e)| {
+        // A Union Monster that is an Equip Card by its own effect has its
+        // `from: union;` effects, and only those.
+        let as_equip = !spell_trap && source.loc == Location::SpellTrap;
+        let as_union = as_equip && self.field_card(source).is_some_and(|f| f.union == crate::state::UNION_OWN);
+        Box::new(card.effects.iter().enumerate().filter(move |(i, e)| {
+            if if as_equip { !as_union || !e.from_union } else { e.from_union } {
+                return false;
+            }
+            if e.once_as_union && self.field_card(source).is_some_and(|f| f.union_used == Some(self.turn)) {
+                return false;
+            }
             // Used already while face-up (`limit: once_while_face_up`).
             if e.once_while_face_up && self.field_card(source).is_some_and(|f| f.used_once.contains(&(*i as u16))) {
                 return false;
@@ -471,8 +509,10 @@ impl Duel {
             {
                 return false;
             }
-            self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p) && self.fits(e, p, source, cause).is_some()
-        })
+            self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p)
+                && self.fits(e, p, source, cause).is_some()
+                && (!as_union || !self.target_options(e, p, source, None).is_empty())
+        }))
     }
 
     /// `p` can't Normal, Flip or Special Summon this turn, but for a
@@ -491,7 +531,7 @@ impl Duel {
     /// `p` can't Special Summon now: no Summons at all, or a face-up card
     /// bans Special Summons (Jowgen the Spiritualist).
     pub(super) fn special_locked(&self, p: PlayerId, by: CardId) -> bool {
-        self.summon_locked(p, by) || self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSpecialSummons)
+        self.summon_locked(p, by) || self.lasting.no_summons.contains(&(p, self.turn)) || self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSpecialSummons)
     }
 
     /// `p` can't activate or Set Spell/Trap Cards now (Cold Wave).
@@ -512,7 +552,7 @@ impl Duel {
         // those only then.
         let in_calc = matches!(cause, Some(WindowCause::DamageCalc { .. }))
             || cause == Some(WindowCause::Chain) && matches!(self.chain_cause, Some(WindowCause::DamageCalc { .. }));
-        if in_calc != eff.during.is_some_and(|d| d.damage_calculation) {
+        if in_calc != eff.during.is_some_and(|d| d.damage_calculation) && !(in_calc && eff.damage_step_too) {
             return None;
         }
         let answers = matches!(
@@ -547,7 +587,7 @@ impl Duel {
             },
             // The opponent's link just activated (Anti Raigeki).
             (WindowCause::Chain, Trigger::OpponentActivates) => match self.chain.last() {
-                Some(l) if l.player != p => Some(Some(l.source)),
+                Some(l) if players_for(eff.whose, p).contains(&l.player) => Some(Some(l.source)),
                 _ => None,
             },
             // What just happened (Numinous Healer, Michizure).
@@ -647,8 +687,8 @@ impl Duel {
             // A Quick-Play Spell answering what just happened (Sebek's
             // Blessing; `shells` refuses one without `speed: quick;`):
             // from the hand in your turn, or Set.
-            (CardKind::Spell, Location::Hand, Trigger::Happened) => p == self.turn_player,
-            (CardKind::Spell, Location::SpellTrap, Trigger::Happened) => face_down && (set_before || p == self.turn_player),
+            (CardKind::Spell, Location::Hand, Trigger::Happened | Trigger::OpponentActivates) => p == self.turn_player,
+            (CardKind::Spell, Location::SpellTrap, Trigger::Happened | Trigger::OpponentActivates) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.
             (
                 CardKind::Trap,
@@ -664,13 +704,20 @@ impl Duel {
                 face_down && set_before
             }
             (CardKind::Monster, Location::Monster, Trigger::Ignition) => own_main && !face_down && !e.from_hand,
+            // `from: union;` (`usable_effects_in` checked it is one).
+            (CardKind::Monster, Location::SpellTrap, Trigger::Ignition) => own_main && !face_down && e.from_union,
+            // An effect answering another, from the hand (Gravekeeper's
+            // Watcher).
+            (CardKind::Monster, Location::Hand, Trigger::OpponentActivates) => e.from_hand,
+            // From the Extra Deck (XY-Dragon Cannon).
+            (CardKind::Monster, Location::Extra, Trigger::Procedure) => e.from_extra && own_main && p == self.turn_player && !self.special_locked(p, 0),
             // `from: field;`: a face-up Spell/Trap's effect (Type Zero
             // Magic Crusher).
             (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::Ignition) => own_main && !face_down,
             // `from: hand;` (Cocoon of Evolution).
             (CardKind::Monster, Location::Hand, Trigger::Ignition) => own_main && e.from_hand,
             // Its summon procedure (Larvae Moth), as a Normal Summon would be.
-            (CardKind::Monster, Location::Hand, Trigger::Procedure) => !e.from_deck && own_main && p == self.turn_player && !self.special_locked(p, 0),
+            (CardKind::Monster, Location::Hand, Trigger::Procedure) => !e.from_deck && !e.from_extra && own_main && p == self.turn_player && !self.special_locked(p, 0),
             // From the Deck (Metalzoa).
             (CardKind::Monster, Location::Deck, Trigger::Procedure) => e.from_deck && own_main && p == self.turn_player && !self.special_locked(p, 0),
             (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down && !e.from_hand,
@@ -709,6 +756,16 @@ impl Duel {
                 if !seen.contains(&id) && self.card(id).is_some_and(|d| d.effects.iter().any(|e| e.from_deck)) {
                     seen.push(id);
                     sources.push(CardRef::new(p, Location::Deck, i));
+                }
+            }
+        }
+        // And from the Extra Deck (XY-Dragon Cannon).
+        if cause.is_none() {
+            let mut seen = Vec::new();
+            for (i, &id) in pl.extra.iter().enumerate() {
+                if !seen.contains(&id) && self.card(id).is_some_and(|d| d.effects.iter().any(|e| e.from_extra)) {
+                    seen.push(id);
+                    sources.push(CardRef::extra(p, i));
                 }
             }
         }
@@ -844,6 +901,14 @@ impl Duel {
     /// Polymerization's choices: a Fusion Monster in `p`'s Extra Deck, then
     /// its Fusion Materials (one card for each it names) from their hand
     /// or field.
+    /// How many Fusion Materials the Fusion Monster `id` takes.
+    pub(super) fn fusion_material_count(&self, id: CardId) -> usize {
+        match self.summon_rule(id, crate::script::op::summon_rule::MATERIAL_TYPE) {
+            Some(n) => (n >> 8) as usize,
+            None => self.db.script(id).map_or(0, |s| s.materials.len()),
+        }
+    }
+
     pub(super) fn fusion_options(&self, p: PlayerId) -> Vec<Vec<CardRef>> {
         let pl = &self.players[p];
         // Prohibition: a declared name is no Fusion Material, and its Fusion
@@ -857,6 +922,26 @@ impl Duel {
         let mut out = Vec::new();
         for (i, &fusion) in pl.extra.iter().enumerate() {
             if banned && self.prohibited_name(fusion) {
+                continue;
+            }
+            if self.special_only(fusion) {
+                continue;
+            }
+            // Five-Headed Dragon: monsters of a Type, no substitute.
+            if let Some(n) = self.summon_rule(fusion, crate::script::op::summon_rule::MATERIAL_TYPE) {
+                let race = crate::effects::RACES.get((n & 0xFF) as usize).copied().unwrap_or_default();
+                let of: Vec<CardRef> = pool.iter().copied().filter(|&r| self.races_of(r).iter().any(|x| x.eq_ignore_ascii_case(race))).collect();
+                for set in combinations(&of, (n >> 8) as usize) {
+                    if !self.has_room(p, set.iter().filter(|r| r.loc == Location::Monster).count()) || self.cannot_place(p, fusion, true, &set) {
+                        continue;
+                    }
+                    let mut targets = vec![CardRef::extra(p, i)];
+                    targets.extend(set);
+                    out.push(targets);
+                    if out.len() >= MAX_OPTIONS {
+                        return out;
+                    }
+                }
                 continue;
             }
             let Some(materials) = self.db.script(fusion).map(|s| s.materials.clone()).filter(|m| !m.is_empty()) else { continue };
@@ -902,6 +987,9 @@ impl Duel {
                 // The Fusion Monster needs a zone: a material on the field
                 // frees one.
                 if pl.free_monster_zone().is_none() && !set.iter().any(|r| r.loc == Location::Monster) {
+                    continue;
+                }
+                if self.cannot_place(p, fusion, true, &set) {
                     continue;
                 }
                 let mut targets = vec![CardRef::extra(p, i)];

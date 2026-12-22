@@ -189,6 +189,9 @@ impl Parser<'_> {
                 "summon_condition" => {
                     self.expect(Tok::Colon, "`:`")?;
                     card.summon_condition.push(self.expr()?);
+                    while self.eat(&Tok::Comma) {
+                        card.summon_condition.push(self.expr()?);
+                    }
                     self.expect(Tok::Semi, "`;`")?;
                 }
                 "effect" => card.effects.push(self.effect()?),
@@ -271,6 +274,22 @@ impl Parser<'_> {
                             self.i -= 1;
                             return self.err("expected `true` or `false`");
                         }
+                    }
+                }
+                "damage_step" | "to_opponent" | "ignores_graveyard_lock" | "needs_zone" => {
+                    let on = match self.ident("`true` or `false`")?.as_str() {
+                        "true" => true,
+                        "false" => false,
+                        _ => {
+                            self.i -= 1;
+                            return self.err("expected `true` or `false`");
+                        }
+                    };
+                    match field.as_str() {
+                        "damage_step" => e.damage_step = on,
+                        "to_opponent" => e.to_opponent = on,
+                        "needs_zone" => e.no_zone_needed = !on,
+                        _ => e.ignores_graveyard_lock = on,
                     }
                 }
                 "cannot_be_negated" => {

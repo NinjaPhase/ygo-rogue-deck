@@ -1,0 +1,180 @@
+{
+  "name": "The New Ruler effect cards and the promos after it",
+  "desc": "Turn 3, your Main Phase 1, with your Necrovalley face-up: Gravekeeper's +500/+500, and nothing in either GY is banished or moved (Monster Reborn does nothing; your Set Rite of Spirit still works; Gravekeeper's Chief frees your own GY, and revives a Gravekeeper's when Tribute Summoned). Flip Gravekeeper's Spy (a 1500 ATK or less from the Deck), Gravekeeper's Guard (returns a monster) and Cobra Jar (a Token that burns 500). Royal Tribute discards every monster in both hands. King's Knight with your Queen's Knight brings Jack's Knight. Lava Golem Tributes 2 of their monsters onto their field. Spirit Reaper and Nightmare Horse with Polymerization make Reaper on the Nightmare; Metamorphosis on a Level 5 makes Flame Swordsman. Buster Rancher on a 1000 ATK or less gains 2500 against 2500 or more; Viser Des takes 3 Standby Phases. Dark Designator, Question, Reasoning and Reversal Quiz ask someone to declare. Different Dimension Capsule banishes a card face-down and gives it to you 2 Standby Phases later. In their turn: Gravekeeper's Watcher against Graceful Charity, Charm of Shabti in battle, and Set Barrel Behind the Door, Trap of Board Eraser or Spell of Pain against Ookazi. Traps in your hand need Setting first. Promos: Blade Knight, King's Knight, Relieve Monster, Hidden Soldiers, Viser Des, Spell Shattering Arrow, Spell of Pain, Five-Headed Dragon and Dragon Master Knight (in your Extra Deck: 5 Dragons, or Black Luster Soldier and Blue-Eyes Ultimate Dragon, which aren't here).",
+  "seed": 2205,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Dark Jeroid",
+        "Newdoria",
+        "Helpoemer",
+        "Gravekeeper's Chief",
+        "Gravekeeper's Vassal",
+        "Gravekeeper's Watcher",
+        "Gravekeeper's Cannonholder",
+        "Gravekeeper's Assailant",
+        "Gravekeeper's Spear Soldier",
+        "Gravekeeper's Curse",
+        "A Man with Wdjat",
+        "Mystical Knight of Jackal",
+        "Yomi Ship",
+        "Winged Sage Falcos",
+        "Charm of Shabti",
+        "Spirit Reaper",
+        "Nightmare Horse",
+        "Lava Golem",
+        "Byser Shock",
+        "Blade Knight",
+        "King's Knight",
+        "Viser Des",
+        "Dark Designator",
+        "Card Shuffle",
+        "Reasoning",
+        "Dark Room of Nightmare",
+        "Different Dimension Capsule",
+        "Buster Rancher",
+        "Hieroglyph Lithograph",
+        "Dark Snake Syndrome",
+        "Terraforming",
+        "Banner of Courage",
+        "Metamorphosis",
+        "Royal Tribute",
+        "Reversal Quiz",
+        "Question",
+        "Spell Shattering Arrow",
+        "Spell of Pain",
+        "Polymerization",
+        "Monster Reborn",
+        "Coffin Seller",
+        "Curse of Aging",
+        "Barrel Behind the Door",
+        "Narrow Pass",
+        "Disturbance Strategy",
+        "Trap of Board Eraser",
+        "Non Aggression Area",
+        "D. Tribe",
+        "Rope of Life",
+        "Relieve Monster",
+        "Hidden Soldiers",
+        "A Cat of Ill Omen",
+        "An Owl of Luck"
+      ],
+      "deck": [
+        "Gravekeeper's Spy",
+        "Gravekeeper's Curse",
+        "Jack's Knight",
+        "Necrovalley",
+        "Trap Hole",
+        "Umi",
+        "Summoned Skull",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "Reaper on the Nightmare",
+        "Five-Headed Dragon",
+        "Flame Swordsman",
+        "Dragon Master Knight"
+      ],
+      "grave": [
+        "Summoned Skull",
+        "Gravekeeper's Curse",
+        "Pot of Greed"
+      ],
+      "monsters": [
+        {
+          "card": "Gravekeeper's Spy",
+          "pos": "set",
+          "zone": 0
+        },
+        {
+          "card": "Gravekeeper's Guard",
+          "pos": "set",
+          "zone": 1
+        },
+        {
+          "card": "Cobra Jar",
+          "pos": "set",
+          "zone": 2
+        },
+        {
+          "card": "Queen's Knight",
+          "pos": "atk",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Rite of Spirit",
+          "zone": 0
+        },
+        {
+          "card": "Raigeki Break",
+          "zone": 1
+        },
+        {
+          "card": "Nightmare Wheel",
+          "zone": 2
+        }
+      ],
+      "field": "Necrovalley"
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Graceful Charity",
+        "Battle Ox"
+      ],
+      "deck": [
+        "Ookazi",
+        "Silver Fang",
+        "Morphing Jar",
+        "Silver Fang",
+        "Summoned Skull",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Silver Fang",
+        "Blue-Eyes White Dragon"
+      ],
+      "monsters": [
+        {
+          "card": "Summoned Skull",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Battle Ox",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Man-Eater Bug",
+          "pos": "set",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Trap Hole",
+          "zone": 0
+        },
+        {
+          "card": "Banner of Courage",
+          "zone": 1,
+          "up": true
+        }
+      ]
+    }
+  }
+}

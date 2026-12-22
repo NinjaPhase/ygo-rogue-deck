@@ -1,0 +1,607 @@
+// Advent of Union (OCG, 2002-07-18): 49 cards with effects, the first Union
+// Monsters among them.
+
+// Union Monsters, and the monsters they go with. A bonus "while equipped by
+// this effect" is counted only while the card is equipped as a Union, not by
+// Union Rider (`union_equipped`).
+
+card y_dragon_head {
+    lists: { x_head_cannon: mention };
+    effect union(name == x_head_cannon) { label: "Once per turn, you can either: Target 1 \"X-Head Cannon\" you control; equip this card to that target, OR: Unequip this card and Special Summon it. A monster equipped with this card gains 400 ATK/DEF, also if the equipped monster would be destroyed by battle or card effect, destroy this card instead."; }
+    effect union_return { label: same; }
+    effect {
+        label: same;
+        continuous: [ boost(equipped, 400, 400, per = count(union_equipped, this)), destroyed_instead(this_card) ];
+    }
+}
+
+card z_metal_tank {
+    lists: { x_head_cannon: mention, y_dragon_head: mention };
+    effect union(name == x_head_cannon | name == y_dragon_head) { label: "Once per turn, you can either: Target 1 \"X-Head Cannon\" or \"Y-Dragon Head\" you control; equip this card to that target, OR: Unequip this card and Special Summon it. A monster equipped with this card gains 600 ATK/DEF, also if the equipped monster would be destroyed by battle or card effect, destroy this card instead."; }
+    effect union_return { label: same; }
+    effect {
+        label: same;
+        continuous: [ boost(equipped, 600, 600, per = count(union_equipped, this)), destroyed_instead(this_card) ];
+    }
+}
+
+card pitch_dark_dragon {
+    lists: { dark_blade: mention };
+    effect union(name == dark_blade & union_free) { label: "Once per turn, during your Main Phase, if you control this card on the field, you can equip it to your \"Dark Blade\" as an Equip Spell Card, OR unequip the Union equipment and Special Summon this card in face-up Attack Position. While equipped to a monster by this card's effect, increase the ATK/DEF of the equipped monster by 400 points. When it attacks with an ATK that is higher than the DEF of a Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points. (1 monster can only be equipped with 1 Union Monster at a time. If the equipped monster is destroyed as a result of battle, destroy this card instead.)"; }
+    effect union_return_attack { label: same; }
+    effect {
+        label: same;
+        continuous: [
+            boost(equipped, 400, 400, per = count(union_equipped, this)),
+            piercing(equipped_by_this & count(union_equipped, this) > 0),
+            destroyed_instead_in_battle(this_card)
+        ];
+    }
+}
+
+card kiryu {
+    lists: { dark_blade: mention };
+    effect union(name == dark_blade & union_free) { label: "Once per turn, during your Main Phase, if you control this card on the field, you can equip it to your \"Dark Blade\" as an Equip Spell Card, OR unequip the Union equipment and Special Summon this card in face-up Attack Position. While equipped to a monster by this card's effect, increase the ATK/DEF of the equipped monster by 900 points, and you can Tribute this card to allow the equipped monster to attack your opponent's Life Points directly this turn. (1 monster can only be equipped with 1 Union Monster at a time. If the equipped monster is destroyed as a result of battle, destroy this card instead.)"; }
+    effect union_return_attack { label: same; }
+    effect {
+        label: same;
+        from: union;
+        prompt: "Tribute it: the equipped monster can attack directly this turn";
+        condition: [ !had_battle_phase($user) ];
+        cost: [ tribute(this) ];
+        resolve: [ attack_directly_this_turn(all(face_up, host_before())) ];
+    }
+    effect {
+        label: same;
+        continuous: [ boost(equipped, 900, 900, per = count(union_equipped, this)), destroyed_instead_in_battle(this_card) ];
+    }
+}
+
+card decayed_commander {
+    lists: { zombie_tiger: special_summon };
+    effect {
+        label: "When this card is Normal Summoned: You can Special Summon 1 \"Zombie Tiger\" from your hand. If this card inflicts battle damage to your opponent by a direct attack: Discard 1 random card from their hand.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        optional: true;
+        prompt: "Special Summon 1 \"Zombie Tiger\" from your hand?";
+        resolve: [ special_summon(select(name == zombie_tiger & summonable, 1, $user.hand)) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(battle_damage(this, $opp)), hit_directly() ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card zombie_tiger {
+    lists: { decayed_commander: mention };
+    effect union(name == decayed_commander & union_free) { label: "Once per turn, you can either: Target 1 \"Decayed Commander\" you control; equip this card to that target, OR: Unequip this card and Special Summon it in Attack Position. While equipped by this effect, the equipped monster gains 500 ATK/DEF. If the equipped monster destroys an opponent's monster by battle: Discard 1 random card from their hand. (A monster can only be equipped with 1 Union monster at a time. If the equipped monster would be destroyed by battle, destroy this card instead.)"; }
+    effect union_return_attack { label: same; }
+    effect {
+        label: same;
+        condition: [ when(destroys_by_battle(equipped)) ];
+        resolve: [ discard(random(card, 1, $opp.hand)) ];
+    }
+    effect {
+        label: same;
+        continuous: [ boost(equipped, 500, 500, per = count(union_equipped, this)), destroyed_instead_in_battle(this_card) ];
+    }
+}
+
+card giant_orc {
+    effect {
+        label: "If this card attacks, it is changed to Defense Position at the end of the Battle Phase. You cannot change this battle position until the end of your next turn.";
+        condition: [ during($user.battle_phase_end), count(attacked, this) > 0 ];
+        resolve: [ change_position(this, position = defense), keep_position(this, until = end_of_next_turn) ];
+    }
+}
+
+card second_goblin {
+    lists: { giant_orc: mention };
+    effect union(name == giant_orc & union_free) { label: "Once per turn, during your Main Phase, if you control this monster on the field, you can equip it to your \"Giant Orc\" as an Equip Spell Card, OR unequip the Union equipment and Special Summon this card in face-up Attack Position. While equipped to a monster by this card's effect, you can change the equipped monster's battle position once per turn. (1 monster can only be equipped with 1 Union Monster at a time. If the equipped monster is destroyed as a result of battle, destroy this card instead.)"; }
+    effect union_return_attack { label: same; }
+    effect {
+        label: same;
+        from: union;
+        prompt: "Change the equipped monster's battle position";
+        limit: once_per_turn;
+        resolve: [ change_position(all(face_up, this.equipped), position = other) ];
+    }
+    effect {
+        label: same;
+        continuous: [ destroyed_instead_in_battle(this_card) ];
+    }
+}
+
+card vampiric_orchis {
+    lists: { des_dendle: special_summon };
+    effect {
+        label: "When this card is Normal Summoned: You can Special Summon 1 \"Des Dendle\" from your hand.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        optional: true;
+        prompt: "Special Summon 1 \"Des Dendle\" from your hand?";
+        resolve: [ special_summon(select(name == des_dendle & summonable, 1, $user.hand)) ];
+    }
+}
+
+card des_dendle {
+    lists: { vampiric_orchis: mention, wicked_plant_token: special_summon };
+    effect union(name == vampiric_orchis & union_free) { label: "Once per turn, during your Main Phase, if you control this monster on the field, you can equip it to your \"Vampiric Orchis\" as an Equip Spell Card, OR unequip the Union equipment and Special Summon this card in face-up Attack Position. While equipped to a monster by this card's effect, each time the equipped monster destroys 1 of your opponent's monsters, Special Summon 1 \"Wicked Plant Token\" (Plant-Type/EARTH/Level 1/ATK 800/DEF 800). (1 monster can only be equipped with 1 Union Monster at a time. If the equipped monster is destroyed as a result of battle, destroy this card instead.)"; }
+    effect union_return_attack { label: same; }
+    effect {
+        label: same;
+        condition: [ when(destroys_by_battle(equipped)) ];
+        resolve: [ summon_tokens(wicked_plant_token, 1, position = choose) ];
+    }
+    effect {
+        label: same;
+        continuous: [ destroyed_instead_in_battle(this_card) ];
+    }
+}
+
+card burning_beast {
+    lists: { freezing_beast: mention };
+    effect union(name == freezing_beast & union_free) { label: "Once per turn, during your Main Phase, if you control this monster on the field, you can equip it to your \"Freezing Beast\" as an Equip Spell Card, OR unequip the Union equipment and Special Summon this card in face-up Attack Position. While equipped to a monster by this card's effect, each time the equipped monster inflicts Battle Damage to your opponent, destroy 1 face-up Spell or Trap Card on the field. (1 monster can only be equipped with 1 Union Monster at a time. If the equipped monster is destroyed as a result of battle, destroy this card instead.)"; }
+    effect union_return_attack { label: same; }
+    effect {
+        label: same;
+        // One of its controller's own too (rule `burning-and-freezing-beast`).
+        condition: [ when(battle_damage(equipped, $opp)) ];
+        resolve: [ target(face_up & (spell | trap), 1, ($user | $opp).field, 1), destroy(all(face_up, $target.1)) ];
+    }
+    effect {
+        label: same;
+        continuous: [ destroyed_instead_in_battle(this_card) ];
+    }
+}
+
+card freezing_beast {
+    lists: { burning_beast: mention };
+    effect union(name == burning_beast & union_free) { label: "Once per turn, during your Main Phase, if you control this monster on the field, you can equip it to your \"Burning Beast\" as an Equip Spell Card, OR unequip the Union equipment and Special Summon this card in face-up Attack Position. While equipped to a monster by this card's effect, each time the equipped monster inflicts Battle Damage to your opponent, destroy 1 face-down Spell or Trap Card on the field. (1 monster can only be equipped with 1 Union Monster at a time. If the equipped monster is destroyed as a result of battle, destroy this card instead.)"; }
+    effect union_return_attack { label: same; }
+    effect {
+        label: same;
+        condition: [ when(battle_damage(equipped, $opp)) ];
+        resolve: [ target(face_down & (spell | trap), 1, ($user | $opp).spell_trap_zone | ($user | $opp).field_zone, 1), destroy(all(face_down, $target.1)) ];
+    }
+    effect {
+        label: same;
+        continuous: [ destroyed_instead_in_battle(this_card) ];
+    }
+}
+
+card union_rider {
+    effect {
+        label: "You can take control of up to 1 Union Monster that is currently a monster on your opponent's side of the field, and equip it to this card. The Union Monster that is equipped to this card cannot be changed back to a monster using its own effect.";
+        condition: [ count(union_free, this) > 0, free_spell_trap_zones($user) > 0 ];
+        resolve: [
+            target(face_up & union, 1, $opp.monster_zone, 1),
+            if(count(face_up, this) > 0, [ equip_captive(all(face_up & union, $target.1), this) ])
+        ];
+    }
+}
+
+// Other monsters.
+
+card d_d_crazy_beast {
+    effect {
+        label: "A monster that this card destroys as a result of battle is removed from play.";
+        // Not if it was destroyed too (rule `dd-crazy-beast`).
+        continuous: [ banish_battle_destroyed(this_card & !battle_destroyed) ];
+    }
+}
+
+card spell_canceller {
+    effect {
+        label: "Spell Cards, and their effects on the field, cannot be activated. Negate all Spell effects on the field.";
+        continuous: [ cannot_activate(spell), negate(spell) ];
+    }
+}
+
+card neko_mane_king {
+    effect {
+        label: "During your opponent's turn, when this card in your possession is sent to your Graveyard by an opponent's card effect: It becomes the End Phase of this turn.";
+        condition: [ when(sent_to_graveyard(this)), sent_by_effect_of($opp), turn_of($opp) ];
+        resolve: [ go_to_end_phase() ];
+    }
+}
+
+card helping_robo_for_combat {
+    effect {
+        label: "If this card destroys an opponent's monster by battle: Draw 1 card, then return 1 card from your hand to the bottom of the Deck.";
+        condition: [ when(destroys_by_battle(this)) ];
+        resolve: [ draw($user, 1), to_deck_bottom(select(card, 1, $user.hand)) ];
+    }
+}
+
+card dimension_jar {
+    effect {
+        label: "FLIP: Both players can remove from play up to 3 monsters from their opponent's Graveyard.";
+        condition: [ when(flipped(this)) ];
+        // The turn player picks first; both players' go together (rule
+        // `dimension-jar`).
+        resolve: [
+            if(turn_of($user), [
+                if(count(monster, banish_source($opp.graveyard)) > 0, [
+                    if(ask("Banish up to 3 monsters from your opponent's GY?"), [ select(monster, 3, banish_source($opp.graveyard), 1, up_to = true) ])
+                ]),
+                if(count(monster, $user.graveyard) > 0, [
+                    if(ask("Banish up to 3 monsters from your opponent's GY?", by = $opp), [ select(monster, 3, $user.graveyard, 2, up_to = true, by = $opp) ])
+                ])
+            ], [
+                if(count(monster, $user.graveyard) > 0, [
+                    if(ask("Banish up to 3 monsters from your opponent's GY?", by = $opp), [ select(monster, 3, $user.graveyard, 2, up_to = true, by = $opp) ])
+                ]),
+                if(count(monster, banish_source($opp.graveyard)) > 0, [
+                    if(ask("Banish up to 3 monsters from your opponent's GY?"), [ select(monster, 3, banish_source($opp.graveyard), 1, up_to = true) ])
+                ])
+            ]),
+            banish($out.1 | $out.2)
+        ];
+    }
+}
+
+card great_phantom_thief {
+    effect {
+        label: "If this card inflicts battle damage to your opponent: Declare 1 card name; look at your opponent's hand, and if you do, discard all cards with that name in their hand.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [
+            declare_name($user, 0),
+            look(all(card, $opp.hand)),
+            discard(all(name == declared_name(), $opp.hand))
+        ];
+    }
+}
+
+card roulette_barrel {
+    effect {
+        label: "Once per turn: You can roll a six-sided die twice, choose 1 result, and destroy 1 monster on the field whose Level is equal to that result.";
+        limit: once_per_turn;
+        resolve: [
+            roll_and_choose(2),
+            destroy(select(face_up & level == rolled(), 1, ($user | $opp).monster_zone))
+        ];
+    }
+}
+
+card paladin_of_white_dragon {
+    lists: { white_dragon_ritual: mention, blue_eyes_white_dragon: special_summon };
+    summon_condition: special_only(by = white_dragon_ritual);
+    effect {
+        label: "You can Ritual Summon this card with \"White Dragon Ritual\". At the start of the Damage Step, if this card attacks a face-down Defense Position monster: Destroy that face-down monster. You can Tribute this card; Special Summon 1 \"Blue-Eyes White Dragon\" from your hand or Deck, but \"Blue-Eyes White Dragons\" cannot attack for the rest of this turn.";
+        condition: [ when(attacks_face_down(this)) ];
+        resolve: [ destroy(all(face_down, $event.card)) ];
+    }
+    effect {
+        label: same;
+        cost: [ tribute(this) ];
+        resolve: [
+            special_summon(select(name == blue_eyes_white_dragon & summonable, 1, $user.hand | $user.deck, select = true)),
+            this_turn(cannot_attack(name == blue_eyes_white_dragon))
+        ];
+    }
+}
+
+// Spells.
+
+card white_dragon_ritual {
+    lists: { paladin_of_white_dragon: special_summon };
+    effect {
+        label: "This card is used to Ritual Summon \"Paladin of White Dragon\". You must also Tribute monsters from your hand or field whose total Levels equal 4 or more.";
+        resolve: [ ritual_summon(paladin_of_white_dragon) ];
+    }
+}
+
+card frontline_base {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Once per turn: You can Special Summon 1 Level 4 or lower Union monster from your hand.";
+        from: field;
+        limit: once_per_turn;
+        resolve: [ special_summon(select(union & level <= 4 & summonable, 1, $user.hand)) ];
+    }
+}
+
+card demotion {
+    effect {
+        label: "Downgrade the monster equipped with this card by 2 Levels.";
+        resolve: [ equip_spell(0, 0) ];
+        continuous: [ level(equipped, -2) ];
+    }
+}
+
+card combination_attack {
+    effect {
+        label: "During a Battle Phase, you can use this effect on 1 monster that has attacked this turn and is equipped with a Union Monster. Change the Union Monster back to a monster in face-up Attack or Defense Position. Also, the monster that was equipped with the Union Monster may attack again this turn.";
+        speed: quick;
+        needs_zone: false;
+        condition: [ battle_phase() ];
+        resolve: [
+            target(face_up & attacked & carries_union, 1, ($user | $opp).monster_zone, 1),
+            special_summon(all(union_equipped, unions_on(all(face_up, $target.1))), to = owner),
+            extra_attack(all(face_up, $target.1))
+        ];
+    }
+}
+
+card kaiser_colosseum {
+    effect {
+        label: "If there is 1 or more monster(s) on the field of the controller of this card, his/her opponent cannot place a monster on the field if his/her number of monsters would exceed the number of monsters that are on the field of this card's controller. The cards that are already on the field before this card's activation are unaffected by this effect.";
+        continuous: [ opponent_monster_limit(this_card) ];
+    }
+}
+
+card autonomous_action_unit {
+    effect {
+        label: "Pay 1500 Life Points, then target 1 monster in your opponent's Graveyard; Special Summon that target to your side of the field in face-up Attack Position, and equip it with this card. When this card leaves the field, destroy the equipped monster.";
+        cost: [ pay_lp($user, 1500) ];
+        resolve: [
+            target(monster & summonable, 1, $opp.graveyard, 1),
+            equip(special_summon($target.1, position = attack), 0, 0, destroy_when = leaves)
+        ];
+    }
+}
+
+card poison_of_the_old_man {
+    effect {
+        label: "Activate 1 of these effects; ● Gain 1200 LP. ● Inflict 800 damage to your opponent.";
+        speed: quick;
+        // Chosen as it is activated.
+        cost: [ declare("Gain 1200 LP", "Inflict 800 damage to your opponent") ];
+        resolve: [ if(declared() == 0, [ gain_lp($user, 1200) ], [ damage($opp, 800) ]) ];
+    }
+}
+
+card ante {
+    effect {
+        label: "Each Player reveals 1 card from their hand. If one card is higher Level than the other, the card with the lower Level is sent to the Graveyard, and the player who revealed it takes 1000 damage. (Non-Monster Cards are treated as Level 0.)";
+        condition: [ count(card & !this_card, $user.hand) > 0, count(card, $opp.hand) > 0 ];
+        // A Spell or Trap is Level 0; the same Levels do nothing.
+        resolve: [
+            count(card, $user.hand) > 0,
+            count(card, $opp.hand) > 0,
+            select(card, 1, $user.hand, 1),
+            select(card, 1, $opp.hand, 2, by = $opp),
+            reveal($out.1 | $out.2),
+            if(sum(level, $out.1) > sum(level, $out.2), [ send_to_graveyard($out.2), damage($opp, 1000) ], [
+                if(sum(level, $out.2) > sum(level, $out.1), [ send_to_graveyard($out.1), damage($user, 1000) ])
+            ])
+        ];
+    }
+}
+
+card dark_core {
+    effect {
+        label: "Discard 1 card, then target 1 face-up monster on the field; banish that target.";
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ target(face_up, 1, ($user | $opp).monster_zone, 1), banish(all(face_up, $target.1)) ];
+    }
+}
+
+card raregold_armor {
+    effect {
+        label: "As long as you control the monster equipped with this card, your opponent cannot attack other monsters other than the equipped monster.";
+        resolve: [ equip_spell(0, 0) ];
+        continuous: [ opponent_cannot_attack(controlled & !equipped_by_this & count(controlled, this.equipped) > 0) ];
+    }
+}
+
+card metalsilver_armor {
+    effect {
+        label: "As long as you control the monster equipped with this card, your opponent cannot use the effect of a Spell, Trap, or Effect Monster that targets 1 monster, except the equipped monster.";
+        resolve: [ equip_spell(0, 0) ];
+        // A monster in a GY too (Premature Burial).
+        continuous: [ opponent_cannot_target_one(!equipped_by_this & count(controlled, this.equipped) > 0) ];
+    }
+}
+
+card kishido_spirit {
+    effect {
+        label: "Monsters on your side of the field cannot be destroyed in a battle if the monsters' ATK are equal.";
+        continuous: [ survives_equal_atk(controlled) ];
+    }
+}
+
+card tribute_doll {
+    effect {
+        label: "Tribute 1 monster; Special Summon 1 Level 7 monster from your hand that can be Normal Summoned/Set. It cannot attack this turn.";
+        cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
+        resolve: [ cannot_attack_this_turn(special_summon(select(normal_summonable & level == 7 & summonable, 1, $user.hand))) ];
+    }
+}
+
+card wave_motion_cannon {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During your Main Phase: You can send this face-up card to the GY; inflict 1000 damage to your opponent for each of your Standby Phases that have passed since this card was activated.";
+        from: field;
+        condition: [ standby_phases() > 0 ];
+        cost: [ send_to_graveyard(this) ];
+        resolve: [ damage($opp, 1000 * standby_phases()) ];
+    }
+}
+
+// Traps.
+
+card huge_revolution {
+    lists: { people_running_about: mention, oppressed_people: mention, united_resistance: mention };
+    effect {
+        label: "This card can only be activated during your Main Phase when \"People Running About\", \"Oppressed People\", and \"United Resistance\" are face-up on your side of the field. Send all cards in your opponent's hand to the Graveyard and destroy all cards your opponent controls on the field.";
+        condition: [
+            main_phase($user),
+            on_field(name == people_running_about, $user),
+            on_field(name == oppressed_people, $user),
+            on_field(name == united_resistance, $user),
+            count(card, $opp.hand | $opp.field) > 0
+        ];
+        resolve: [ send_to_graveyard(all(card, $opp.hand)), destroy(all(card, $opp.field)) ];
+    }
+}
+
+card thunder_of_ruler {
+    effect {
+        label: "During your opponent's Standby Phase: You can activate this card; there is no Battle Phase this turn.";
+        speed: quick;
+        condition: [ during($opp.standby_phase) ];
+        resolve: [ no_battle_phase($opp) ];
+    }
+}
+
+card spell_shield_type_8 {
+    effect {
+        label: "Activate 1 of these effects. ● When a Spell Card is activated that targets exactly 1 monster on the field: Negate the activation, and if you do, destroy it. ● When a Spell Card is activated: Send 1 Spell Card from your hand to the Graveyard; negate the activation, and if you do, destroy it.";
+        condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];
+        // None sent: the first effect, against exactly 1 monster targeted.
+        cost: [ send_to_graveyard(select(spell, 1, $user.hand, optional_if = targets_one_monster())) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card meteorain {
+    effect {
+        label: "During this turn, when your monsters attack with an ATK that is higher than the DEF of your opponent's Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points.";
+        condition: [ turn_of($user), !battle_phase_over() ];
+        resolve: [ this_turn(piercing(controlled)) ];
+    }
+}
+
+card pineapple_blast {
+    effect {
+        label: "When you Normal Summon a monster, if your opponent controls more monsters than you do: Destroy your opponent's monsters so that your opponent controls the same number of monsters as you (your opponent chooses which of their monsters are destroyed).";
+        condition: [ when(summoned($user, NORMAL)), count(monster, $opp.monster_zone) > count(monster, $user.monster_zone) ];
+        resolve: [
+            count(monster, $opp.monster_zone) > count(monster, $user.monster_zone),
+            destroy(select(monster, count(monster, $opp.monster_zone) - count(monster, $user.monster_zone), $opp.monster_zone, by = $opp))
+        ];
+    }
+}
+
+card secret_barrel {
+    effect {
+        label: "Inflict 200 damage to your opponent for each card in their hand and for each card they control.";
+        resolve: [ damage($opp, 200 * count(card, $opp.hand | $opp.field)) ];
+    }
+}
+
+card physical_double {
+    lists: { mirage_token: special_summon };
+    effect {
+        label: "During your opponent's turn: Target 1 face-up monster your opponent controls; Special Summon 1 \"Mirage Token\" with the same Level, Type, Attribute, ATK, and DEF as that target. Destroy this Token during the End Phase.";
+        condition: [ turn_of($opp) ];
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            destroy_at(summon_copy_token(mirage_token, $target.1), end_of_turn)
+        ];
+    }
+}
+
+card rivalry_of_warlords {
+    effect {
+        label: "Each player can only control 1 Type of monster. Send all other face-up monsters they control to the GY.";
+        continuous: [ one_type_each(this_card) ];
+    }
+}
+
+card formation_union {
+    effect {
+        label: "Select and activate 1 of the following effects: ● Equip 1 Union Monster on your side of the field to an appropriate monster on your side of the field as an Equip Spell Card. ● Unequip 1 of your equipped Union Monsters and Special Summon it to your side of the field in face-up Attack Position.";
+        needs_zone: false;
+        // The target says which effect: a Union Monster to equip, or an
+        // equipped one to Special Summon.
+        resolve: [
+            target((can_equip_as_union & count(free_spell_trap_zones($user) > 0 & card, this) > 0) | (union_equipped & free_zones($user) > 0 & summonable), 1, $user.monster_zone | $user.spell_trap_zone, 1),
+            if(count(union_equipped, $target.1) > 0, [ special_summon($target.1, position = attack) ], [
+                union_equip($target.1, select(card, 1, union_hosts($target.1)))
+            ])
+        ];
+    }
+}
+
+card adhesion_trap_hole {
+    effect {
+        label: "When your opponent Summons a monster(s): Halve that monster(s)'s original ATK.";
+        condition: [ when(summoned($opp, NORMAL | FLIP | SPECIAL)), count(face_up, $event.card) > 0 ];
+        resolve: [ halve_original_atk(all(face_up, $event.cards)) ];
+    }
+}
+
+// Fusion Monsters, summoned by banishing the cards they name.
+
+card xy_dragon_cannon {
+    lists: { x_head_cannon: material, y_dragon_head: material };
+    summon_condition: special_only, not_from_graveyard;
+    summon {
+        label: "Must first be Special Summoned (from your Extra Deck) by banishing the above cards you control. (You do not use \"Polymerization\".) Cannot be Special Summoned from the Graveyard. You can discard 1 card, then target 1 face-up Spell/Trap Card your opponent controls; destroy that target.";
+        from: extra_deck;
+        cost: [
+            banish(select(face_up & name == x_head_cannon, 1, $user.monster_zone)),
+            banish(select(face_up & name == y_dragon_head, 1, $user.field))
+        ];
+    }
+    effect {
+        label: same;
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ target(face_up & (spell | trap), 1, $opp.field, 1), destroy(all(face_up & !controlled, $target.1)) ];
+    }
+}
+
+card xyz_dragon_cannon {
+    lists: { x_head_cannon: material, y_dragon_head: material, z_metal_tank: material };
+    summon_condition: special_only, not_from_graveyard;
+    summon {
+        label: "Must first be Special Summoned (from your Extra Deck) by banishing the above cards you control. (You do not use \"Polymerization\".) Cannot be Special Summoned from the GY. You can discard 1 card, then target 1 card your opponent controls; destroy that target.";
+        from: extra_deck;
+        cost: [
+            banish(select(face_up & name == x_head_cannon, 1, $user.monster_zone)),
+            banish(select(face_up & name == y_dragon_head, 1, $user.field)),
+            banish(select(face_up & name == z_metal_tank, 1, $user.field))
+        ];
+    }
+    effect {
+        label: same;
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ target(card, 1, $opp.field, 1), destroy(all(!controlled, $target.1)) ];
+    }
+}
+
+card xz_tank_cannon {
+    lists: { x_head_cannon: material, z_metal_tank: material };
+    summon_condition: special_only, not_from_graveyard;
+    summon {
+        label: "Must first be Special Summoned (from your Extra Deck) by banishing the above cards you control. (You do not use \"Polymerization\".) Cannot be Special Summoned from the Graveyard. You can discard 1 card, then target 1 face-down Spell/Trap Card your opponent controls; destroy that target.";
+        from: extra_deck;
+        cost: [
+            banish(select(face_up & name == x_head_cannon, 1, $user.monster_zone)),
+            banish(select(face_up & name == z_metal_tank, 1, $user.field))
+        ];
+    }
+    effect {
+        label: same;
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ target(face_down & (spell | trap), 1, $opp.spell_trap_zone | $opp.field_zone, 1), destroy(all(face_down & !controlled, $target.1)) ];
+    }
+}
+
+card yz_tank_dragon {
+    lists: { y_dragon_head: material, z_metal_tank: material };
+    summon_condition: special_only, not_from_graveyard;
+    summon {
+        label: "Must first be Special Summoned (from your Extra Deck) by banishing the above cards you control. (You do not use \"Polymerization\".) Cannot be Special Summoned from the Graveyard. You can discard 1 card, then target 1 face-down monster your opponent controls; destroy that target.";
+        from: extra_deck;
+        cost: [
+            banish(select(face_up & name == y_dragon_head, 1, $user.field)),
+            banish(select(face_up & name == z_metal_tank, 1, $user.field))
+        ];
+    }
+    effect {
+        label: same;
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ target(face_down & monster, 1, $opp.monster_zone, 1), destroy(all(face_down & !controlled, $target.1)) ];
+    }
+}

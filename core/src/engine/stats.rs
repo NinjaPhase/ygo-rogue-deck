@@ -84,6 +84,11 @@ impl Duel {
             .filter(|f| f.position.is_face_up())
             .find_map(|f| f.script_original)
             .map_or(base, |o| o[k_orig]);
+        // Adhesion Trap Hole.
+        let base = match self.field_card(r) {
+            Some(m) if k_orig == 0 => (0..m.orig_halved).fold(base, |b, _| (b + 1) / 2),
+            _ => base,
+        };
         // Hourglass of Courage: halved (rounded up) until the End Phase of
         // its controller's next turn, doubled after.
         let base = match self.field_card(r).and_then(|m| m.halved_until) {
@@ -275,16 +280,33 @@ impl Duel {
 
     /// The Level of the card at `r`.
     pub fn level_of(&self, r: CardRef) -> u8 {
-        if let Some(t) = self.trap_monster_at(r) {
-            return t.level;
+        let level = match self.trap_monster_at(r) {
+            Some(t) => t.level,
+            None => self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.level),
+        };
+        if level == 0 || r.loc != Location::Monster || !self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            return level;
         }
-        self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.level)
+        // Demotion, each of them; never below 1.
+        let by: i32 = self
+            .equips_of(r)
+            .into_iter()
+            .filter(|&(_, eq)| !self.spell_immune(r) && !self.negated_at(eq))
+            .filter_map(|(id, _)| self.card(id))
+            .flat_map(|c| c.effects.iter().flat_map(|e| &e.continuous))
+            .filter_map(|c| if let Continuous::EquippedLevel { by } = c { Some(*by) } else { None })
+            .sum();
+        (i32::from(level) + by).max(1) as u8
     }
 
     /// The Types of the card at `r` (one, for a monster): a face-up monster
     /// on the field is the Type a face-up DNA Surgery declared.
     pub fn races_of(&self, r: CardRef) -> Vec<String> {
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            // D. Tribe: this turn.
+            if let Some(t) = self.turn_race(r.player) {
+                return vec![crate::effects::RACES[t].to_string()];
+            }
             // Parasite Paracide: its controller's monsters.
             if let Some(t) = self.side_race(r.player) {
                 return vec![crate::effects::RACES[t].to_string()];
@@ -350,7 +372,7 @@ impl Duel {
         self.own_rule(r, |c| match c {
             Continuous::BattleProof { pred } => Some(*pred),
             _ => None,
-        })
+        }) || self.turn_rule(crate::script::op::rule::BATTLE_PROOF, r)
     }
 
     /// Lord of D.: the card at `r`, on the field, can't be targeted by card
@@ -565,6 +587,7 @@ impl Duel {
 
     pub fn attacks_directly(&self, r: CardRef) -> bool {
         self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
+            || self.tracked(r).is_some_and(|t| self.lasting.direct.contains(&(t, self.turn)))
             || self.own_rule(r, |c| match c {
                 Continuous::DirectAttackIf { pred } => Some(*pred),
                 _ => None,
@@ -582,6 +605,10 @@ impl Duel {
     /// The monster at `r` can't attack: a `cannot_attack(<filter>)` holds
     /// for it (Gravity Bind, Insect Barrier, Messenger of Peace).
     pub(super) fn attack_banned(&self, r: CardRef) -> bool {
+        // Blue-Eyes White Dragon after Paladin of White Dragon.
+        if self.turn_rule(crate::script::op::rule::CANNOT_ATTACK, r) {
+            return true;
+        }
         self.continuous().into_iter().any(|(p, at, c)| match c {
             Continuous::CannotAttackIf { who, pred } => players_for(who, p).contains(&r.player) && self.script_pred_on(at, pred, r),
             _ => false,
@@ -591,6 +618,10 @@ impl Duel {
     /// The monster at `r`'s attacks pierce: its own `piercing(this)` (Mad
     /// Sword Beast) or its equip card's (Fairy Meteor Crush).
     pub(super) fn pierces(&self, r: CardRef) -> bool {
+        // Meteorain.
+        if self.turn_rule(crate::script::op::rule::PIERCING_IF, r) {
+            return true;
+        }
         self.continuous().into_iter().any(|(_, at, c)| match c {
             Continuous::Piercing => at == r,
             Continuous::EquippedPiercing => self.is_equipped_to(at, r),

@@ -1,0 +1,9 @@
+// The pre-order promo of "Duel Monsters 7" (G7PRE, 2002-07-04).
+
+card five_headed_dragon {
+    summon_condition: fusion_only, material_type(DRAGON, 5);
+    effect {
+        label: "Must be Fusion Summoned. Cannot be destroyed by battle with a DARK, EARTH, WATER, FIRE, or WIND monster.";
+        continuous: [ cannot_be_destroyed_by_battle_with(attribute == DARK | attribute == EARTH | attribute == WATER | attribute == FIRE | attribute == WIND) ];
+    }
+}

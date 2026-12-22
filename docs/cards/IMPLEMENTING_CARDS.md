@@ -387,6 +387,15 @@ the reading behind it in CARD_INTERPRETATIONS.md.
 | Field state | `core/src/state.rs` | `FieldCard` fields. They're serialised in saves, so add `#[serde(default)]` |
 | Duel-wide timed state | `core/src/engine/mod.rs` | A `Duel` field for an effect on a player for some turns, tied to no card on the field (Cold Wave's `no_spell_traps`, Mesmeric Control's `position_locks`): set by the VM action, read where the rule is checked (`legal.rs`, `stats.rs`) |
 
+**A value or an action for one card** needs no opcode of its own: add it
+to `op::calls::QUERIES` (a value: changes nothing) or `ACTS` (an action;
+return `false` to wait for an answer) with its operands, then to
+`vm_query` or `vm_call` in `core/src/engine/script/calls.rs`, and its name
+to `FUNCTIONS` in `compile.rs`. State that outlives the card goes in
+`Lasting` (`core/src/engine/lasting.rs`), with the turn it is for. A
+yes/no rule of a face-up card is a number in `op::rule` and its name in
+`op::rule::NAMED`, read with `live_rules(kind)`.
+
 **Where a lasting effect lives.** While a face-up card stays: a
 `continuous:` effect (`Continuous` in `effects.rs`, or a filter rule).
 On particular cards for a while: a `FieldCard` field (`kept_until`,

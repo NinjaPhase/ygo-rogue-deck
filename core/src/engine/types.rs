@@ -263,6 +263,12 @@ pub struct Link {
 /// whether it was face-up, and whether it was marked (`mark`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Left {
+    /// The monster it was equipped to or linked with (Kiryu).
+    pub host: Option<Tracked>,
+    /// The Level it had there (Metamorphosis).
+    pub level: u8,
+    /// [`FieldCard::own_standbys`] (Wave-Motion Cannon).
+    pub standbys: u32,
     pub at: CardRef,
     pub card: CardId,
     pub atk: i32,
@@ -374,6 +380,7 @@ pub(super) enum Todo {
     DamageFlip { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, flipped: Option<Tracked> },
     /// Damage calculation (`flipped`: the target was flipped face-up at
     /// the start of the damage step).
+    DamageFaceDown { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked> },
     DamageCalc { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, flipped: Option<Tracked> },
     /// The end of the Damage Step: the monsters destroyed by battle (where
     /// they are, which card) go to the GY, after the effects that

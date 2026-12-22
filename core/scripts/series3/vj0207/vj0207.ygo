@@ -1,0 +1,11 @@
+// V Jump's 2002-07 promo (VJ0207, 2002-05-21).
+
+card blade_knight {
+    effect {
+        label: "Gains 400 ATK while you have 1 or less cards in your hand. If you control no other monsters, the effects of Flip monsters destroyed by battle with this card are negated.";
+        continuous: [
+            boost(this_card, 400, 0, while = count(card, $user.hand) <= 1),
+            negate_battle_destroyed(this_card & count(flip, $event.card) > 0 & count(monster & other, $user.monster_zone) == 0)
+        ];
+    }
+}

@@ -1018,6 +1018,172 @@ Alphabetical.
 - `amazoness-chain-master` - Its trigger needs the opponent to have a
   card in hand: the user looks at the hand and takes 1 monster from it, if
   there is one. (OCG ruling, for review)
+- `necrovalley` - While it is face-up no card is banished from a GY (an
+  effect that only does that can't be activated; one that targets cards in
+  several places doesn't offer the GY's), and an effect that would move a
+  card in a GY is activated and then negated: Monster Reborn, Sinister
+  Serpent, Premature Burial. Whether it "would" is worked out as it
+  resolves, from what it is about to do; an effect that can use another
+  place instead (hand, Deck, field) uses that and isn't negated. A card
+  that names an exception isn't touched: Rite of Spirit, and Mystical
+  Knight of Jackal's return to the Deck. Costs aren't effects. (OCG
+  rulings, for review)
+- `gravekeepers-chief` - Its controller's GY is unaffected by any
+  Necrovalley, for effects of either player. A second face-up "Gravekeeper's Chief" can't be Summoned; one turned
+  face-up otherwise is destroyed, the one there first stays. Its second
+  effect needs a Tribute Summon, not a Set. (OCG rulings, for review)
+- `gravekeepers-watcher` - It answers a Spell/Trap Card or a monster's
+  effect whose resolution would surely make the opponent discard, but not
+  the effect of a Continuous, Field or Equip card. (OCG rulings, for
+  review)
+- `would-damage` - "Would inflict damage" (Barrel Behind the Door, Trap of
+  Board Eraser, Spell of Pain) and "would discard" (Gravekeeper's Watcher)
+  hold when every way the answered link could resolve does it, whatever is
+  asked, tossed or rolled. The two Traps don't answer the effect of a
+  Continuous, Field or Equip card; Spell of Pain, whose text says "a card
+  or effect", does. Only the damage to the user is changed: with Barrel
+  Behind the Door the opponent takes both halves of Tremendous Fire.
+  (OCG rulings, for review)
+- `helpoemer` - At the end of each Battle Phase of its controller's
+  opponent while it is in the GY because battle destroyed it. No Battle
+  Phase, no effect. Several Helpoemers each discard 1. It is never Special
+  Summoned from the GY, however it got there. (OCG rulings, for review)
+- `gravekeepers-vassal` - Its battle damage is effect damage: Dark Room of
+  Nightmare answers it, and what stops or answers battle damage doesn't.
+  (card text, for review)
+- `gravekeepers-assailant` - Its trigger is its attack declaration, with a
+  face-up Necrovalley on either side. (card text, for review)
+- `charm-of-shabti` - It protects whatever "Gravekeeper's" monsters its
+  user controls until the end of the turn, those that come later too;
+  battle damage is still dealt. (card text, for review)
+- `cobra-jar` - The Token's player chooses its position. When battle
+  destroys the Token, the 500 damage goes at once, with no chain, to the
+  opponent of the player who controlled it. (card text, for review)
+- `spirit-reaper` - A face-up Spirit Reaper that was targeted is destroyed
+  once that effect has resolved, if still face-up; not if the activation
+  was negated. A card that keeps targeting it (an Equip Spell, Call of the
+  Haunted) destroys it too. In damage calculation it goes at the end of the
+  Damage Step. Its discard needs a direct attack. (OCG rulings, for
+  review)
+- `lava-golem` - It Tributes any 2 monsters the opponent controls,
+  face-down too, and needs a zone there once they are gone. Its summoner
+  can't have Normal Summoned or Set that turn and can't after. The 1000
+  damage is to its controller. (card text, for review)
+- `reasoning` - Level 1 to 12 is declared by the opponent, then cards are
+  excavated down to the first monster that can be Normal Summoned or Set.
+  Nothing is excavated if its player can't Special Summon then. A monster
+  that can't be Special Summoned goes to the GY with the rest. (OCG
+  rulings, for review)
+- `dark-room` - Each time the opponent takes effect damage, from either
+  player's card, a link of 300; never from a Dark Room of Nightmare, its
+  own or another. (OCG rulings, for review)
+- `different-dimension-capsule` - The card is banished face-down: only its
+  owner may look at it. The Capsule stays on the field, counts its
+  controller's Standby Phases from the next one, and in the 2nd is
+  destroyed; only if that destroys it does the card go to the hand. Gone
+  earlier, the card stays banished. (OCG rulings, for review)
+- `buster-rancher` - The 2500 is for damage calculation only and doesn't
+  count for its own "more than 1000 ATK". (OCG rulings, for review)
+- `dark-snake-syndrome` - 200, 400, 800, ... by how many of its
+  controller's Standby Phases it has been face-up for, its effects negated
+  or not. (for review)
+- `metamorphosis` - The Level is the one the monster had on the field. It
+  isn't a Fusion Summon: a Fusion Monster that must be Fusion Summoned or
+  has its own procedure isn't offered. It works with a full field. (OCG
+  rulings, for review)
+- `question` - The opponent can't look at that GY while they name the
+  monster nearest its bottom; any Monster Card's name may be declared.
+  (card text, for review)
+- `reversal-quiz` - It needs another card in the hand or on the field to
+  send, and a card in the Deck. The LP swap is neither damage nor a gain.
+  (for review)
+- `coffin-seller` - Once for the monsters sent to the opponent's GY at the
+  same time, from anywhere, for a cost too. (OCG rulings, for review)
+- `narrow-pass` - Each player's Normal Summons and Sets while it is
+  face-up are counted, 2 each, whatever becomes of the monsters. Flip and
+  Special Summons aren't. (official rulings, for review)
+- `d-tribe` - The user's face-up monsters, those that arrive later that
+  turn too. Of D. Tribe and DNA Surgery the later one holds. (for review)
+- `rope-of-life` - It answers a monster of its user's destroyed by battle
+  going to their GY; the whole hand, at least 1 card, is the cost. (card
+  text, for review)
+- `nightmare-wheel` - It is destroyed when its monster leaves the field.
+  The damage is in its controller's Standby Phases. (OCG rulings, for
+  review)
+- `viser-des` - Its target is destroyed in its controller's 3rd Standby
+  Phase after the summon, counted for Viser Des, if both are still there;
+  Viser Des isn't destroyed by battle while its target is. (OCG rulings,
+  for review)
+- `union-monsters` - "Once per turn, you can either" is one use for both
+  halves, on the monster and as the Equip Card. Equipped by its own effect
+  it is an Equip Spell on the field and gives its bonus; it is destroyed
+  instead of its monster (the older ones in battle only; destroyed at the same time
+  as it, it replaces nothing). The first ones go only on a monster with no
+  Union Monster on it. If the monster is gone as the effect resolves, the
+  Union Monster goes to the GY. (OCG rulings, for review)
+- `union-rider` - A Union Monster it takes is an Equip Card with none of
+  its own effects: no bonus, no unequipping, no protection. One at a time.
+  It stays its owner's. (OCG rulings, for review)
+- `union-fusions` - XY-Dragon Cannon and its kind are summoned from the
+  Extra Deck by banishing their materials face-up from their player's
+  field, no Fusion Spell and no substitute. A material that is an Equip
+  Card counts (Y-Dragon Head on X-Head Cannon). They are never Special
+  Summoned from the GY. (OCG rulings, for review)
+- `kiryu` - Tributed from the Spell & Trap Zone, before the Battle Phase;
+  the monster it equipped can then attack directly this turn. (OCG
+  rulings, for review)
+- `formation-union` - Its one target says which effect it is: a face-up
+  Union Monster to equip (to what its own effect could target, chosen as it
+  resolves), or an equipped one to Special Summon in Attack Position. It
+  doesn't use up the Union Monster's own turn. (for review)
+- `combination-attack` - Its target is a monster that attacked and has a
+  Union Monster equipped by its own effect; it needs no free zone beyond
+  the one for that Union Monster. (card text, for review)
+- `burning-and-freezing-beast` - Their trigger may target a card of its
+  own controller's too. (card text, for review)
+- `dd-crazy-beast` - It banishes the monster it destroys, not when it is
+  destroyed in the same battle. (official ruling, for review)
+- `neko-mane-king` - During the opponent's turn, sent from its owner's
+  possession to the GY by the opponent's card effect: once the chain has
+  resolved, the game moves to the End Phase, whose effects still happen.
+  (official rulings, for review)
+- `dimension-jar` - Each player, the turn player first, chooses up to 3
+  monsters in the other's GY, or none; all are banished together. (for
+  review)
+- `roulette-barrel` - Its player keeps one of the two results, one no
+  monster matches too; if any face-up monster has that Level, 1 is
+  destroyed, itself possibly. (official rulings, for review)
+- `demotion` - A Level never goes below 1. (official ruling, for review)
+- `ante` - A Spell or Trap counts as Level 0. Equal Levels: both cards go
+  back to the hand. The loser's card goes to the GY and they take 1000. (OCG rulings, for review)
+- `kaiser-colosseum` - The opponent can't place a monster (Summon or Set)
+  that would leave them more than its controller has; Tributes are counted
+  as gone. Flip Summons and taking control are allowed, monsters already
+  there stay, and it does nothing while its controller has no monster.
+  (OCG rulings, for review)
+- `rivalry-of-warlords` - Each player with face-up monsters of several
+  Types picks a monster of the Type to keep; the others go to the GY (not
+  destroyed). Then a monster of another Type can't be Summoned or Flip
+  Summoned face-up; it can be Set, and one that is turned face-up or taken
+  goes to the GY. (rulings, for review)
+- `metalsilver-and-raregold` - They protect their controller's other
+  monsters only while they equip a monster that player controls. Raregold
+  Armor: attacks can go only to that monster. Metalsilver Armor: an
+  opponent's effect that targets exactly 1 monster, on the field or in a
+  GY, can target only that one. (OCG rulings, for review)
+- `spell-shield-type-8` - With exactly 1 monster targeted, sending a Spell
+  is the player's choice: with none sent it is the first effect. Against
+  any other Spell a Spell must be sent. (card text, for review)
+- `adhesion-trap-hole` - The original ATK is halved while the monster stays
+  face-up; Equip Spells and the like are added after. (for review)
+- `physical-double` - The Token copies the target's Type, Attribute, Level,
+  ATK and DEF as they are at that moment. (card text, for review)
+- `wave-motion-cannon` - It counts its controller's Standby Phases since it
+  was activated, its effects negated or not. (OCG rulings, for review)
+- `meteorain` - It is activated in its user's own turn, up to the Battle
+  Phase, and holds for monsters that arrive later that turn. (for review)
+- `pineapple-blast` - Checked again as it resolves; the opponent chooses
+  which of their monsters go. (for review)
 - `coins` - `call_coin()` asks Heads or Tails as it resolves and is true if
   right; `toss_coins(n)` is the number of Heads. (for review, was D98,
   D116)

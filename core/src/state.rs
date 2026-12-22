@@ -242,7 +242,26 @@ pub struct FieldCard {
     /// The attacks it declared this turn (Hayabusa Knight has two).
     #[serde(default)]
     pub attacks_this_turn: u8,
+    /// How a Union Monster is equipped: [`UNION_OWN`], [`UNION_CAPTIVE`], or
+    /// 0 for any other card.
+    #[serde(default)]
+    pub union: u8,
+    /// The turn a Union Monster last equipped or unequipped itself, kept as
+    /// it goes from zone to zone.
+    #[serde(default)]
+    pub union_used: Option<u32>,
+    /// Its controller's Standby Phases it has been face-up for.
+    #[serde(default)]
+    pub own_standbys: u32,
+    /// How many times its original ATK was halved (Adhesion Trap Hole).
+    #[serde(default)]
+    pub orig_halved: u8,
 }
+
+/// [`FieldCard::union`]: equipped by its own effect.
+pub const UNION_OWN: u8 = 1;
+/// [`FieldCard::union`]: equipped by another card's (Union Rider).
+pub const UNION_CAPTIVE: u8 = 2;
 
 /// A Trap Card Special Summoned as a monster (Embodiment of Apophis): the
 /// monster it is, a Normal Monster with these (Type and Attribute as
@@ -348,6 +367,10 @@ impl FieldCard {
             halved_until: None,
             tie: Tie::default(),
             attacks_this_turn: 0,
+            union: 0,
+            union_used: None,
+            own_standbys: 0,
+            orig_halved: 0,
         }
     }
 
@@ -364,6 +387,7 @@ impl FieldCard {
     pub fn renew(&mut self) {
         self.life += 1;
         self.counters = 0;
+        self.orig_halved = 0;
         self.boosts.clear();
     }
 }

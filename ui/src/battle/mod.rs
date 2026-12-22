@@ -573,6 +573,12 @@ impl Battle {
         })
     }
 
+    /// The banished card at `r` as the human may see it: the opponent's
+    /// banished face-down stays unknown (Different Dimension Capsule).
+    pub fn banished_seen(&self, r: CardRef) -> Option<CardId> {
+        self.duel.card_at(r).filter(|_| r.player == HUMAN || !self.duel.banished_face_down(r))
+    }
+
     /// The card id the human may look at in a slot, if any.
     pub fn visible_card(&self, r: CardRef) -> Option<CardId> {
         let d = &self.duel;
@@ -582,8 +588,13 @@ impl Battle {
                 let f = d.field_card(r)?;
                 (f.position.is_face_up() || r.player == HUMAN).then_some(f.card)
             }
+            // Not while naming the monster at its bottom (Question).
+            Location::Grave if d.grave_hidden(r.player) => None,
             Location::Grave => d.players[r.player].graveyard.last().copied(),
-            Location::Banished => d.players[r.player].banished.last().copied(),
+            Location::Banished => {
+                let i = d.players[r.player].banished.len().checked_sub(1)?;
+                self.banished_seen(CardRef::new(r.player, Location::Banished, i))
+            }
             Location::Deck | Location::Extra => None,
         }
     }
@@ -651,6 +662,7 @@ impl Battle {
         // A Graveyard or banished pile: show its cards.
         if let Some(r) = r
             && matches!(r.loc, Location::Grave | Location::Banished)
+            && !(r.loc == Location::Grave && self.duel.grave_hidden(r.player))
             && !self.pile(r).is_empty()
         {
             self.viewer = Some(CardRef::new(r.player, r.loc, 0));
