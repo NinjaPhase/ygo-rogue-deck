@@ -2503,6 +2503,31 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   materials they pick; applying it with none from the GY would only banish
   them). Not under Necrovalley. (OCG rulings, ygopro's c58199906, for
   review)
+- `lucky-chance` - Its effect is activated (not optional) in chain to a
+  monster effect that tosses exactly 1 coin, right on top of it, whoever's,
+  in the Damage Step too, once per Chain per copy, while it is face-up then.
+  Activated in chain to such an effect, the card itself may call the toss
+  too (its player is asked as it resolves). Either way it calls as it
+  resolves, and only if the link right below is still that effect (a 2nd
+  Lucky Chance on top of the 1st calls nothing, as ygopro's c96012004); if
+  the coin then matches, its player draws 1 right after that effect
+  resolves, wherever Lucky Chance is by then. A coin tossed again (Second
+  Coin Toss) keeps the call. (OCG rulings, for review)
+- `ms-judge` - Before each effect of the opponent's resolves, activated
+  while Ms. Judge was face-up and still face-up as it is about to resolve,
+  its controller tosses 2 coins, with no chain, and 2 Heads negate that
+  effect. Once per turn per player, spent on the toss whatever it shows. An
+  activation negated already isn't tossed for. (ygopro's c86767655, for
+  review)
+- `proton-blast` - Face-up as an activated effect that tosses coins
+  (Spells, Traps and monsters, either player's) is activated, and still
+  face-up after it resolves: right then, with no chain, it applies by the
+  Heads that effect tossed (all its coins, tossed again ones as they ended):
+  1+ 500 damage, 2+ its user destroys 1 card the opponent controls (picked,
+  not targeted), 3+ they look at the opponent's hand and discard 1 of it.
+  Once per turn per copy, spent only when it applies. Its GY effect answers
+  the activation of an effect that tosses 2 or more coins, either player's;
+  every coin of that effect is Heads. (ygopro's c49511705, for review)
 - `gemini-monsters` - A Gemini monster (Gigaplant) is a Normal Monster
   while face-up on the field or in the GY: `normal` holds and `effect`
   doesn't, and its effects don't apply. In the hand and Deck, and face-down,

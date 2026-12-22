@@ -83,6 +83,8 @@ pub struct EffectScript {
     pub category: u16,
     pub activation: Option<u16>,
     pub resolution: u16,
+    /// How many coins it tosses (`Op::Coins`): Lucky Chance, Proton Blast.
+    pub coins: u16,
     /// Its resolution changes a player's LP (a player is its target).
     pub player_target: bool,
     /// It affects 1 player (rule `affects-one-player`): its resolution
@@ -214,6 +216,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             (Op::Condition, Some(e)) => e.conditions.push(a(0)),
             (Op::Requires, Some(e)) => e.requires.push(a(0)),
             (Op::Category, Some(e)) => e.category |= a(0),
+            (Op::Coins, Some(e)) => e.coins = a(0),
             (Op::Lasts, Some(e)) => e.lasts = Some([a(0), a(1)]),
             (Op::Continuous, Some(e)) => {
                 let n = |k: usize| match i.args[k] {
@@ -621,6 +624,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::NO_TRIBUTE_SUMMON => Continuous::NoTributeSummon,
                 continuous::NO_EXTRA_DECK_SUMMONS => Continuous::NoExtraDeckSummons,
                 continuous::GEMINI => Continuous::Gemini,
+                continuous::JUDGES_OPPONENT_EFFECTS => Continuous::JudgesOpponentEffects,
+                continuous::AFTER_COIN_EFFECTS => Continuous::AfterCoinEffects,
+                continuous::CALLS_ONE_COIN_MONSTER_EFFECTS => Continuous::CallsOneCoinMonsterEffects,
                 continuous::INDESTRUCTIBLE_ONCE_PER_TURN => Continuous::IndestructibleOncePerTurn,
                 continuous::NO_GRAVE_BANISH => Continuous::NoGraveBanish { who: controller(w) },
                 continuous::NO_HAND_LIMIT => Continuous::NoHandLimit,

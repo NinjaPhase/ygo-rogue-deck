@@ -91,6 +91,27 @@ pub(super) struct Lasting {
     pub(super) counter_negated: Option<(PlayerId, Tracked, u8, bool)>,
     /// (player, turn): a Cybernetic Fusion Support of theirs not used yet.
     pub(super) fusion_support: Vec<(PlayerId, u32)>,
+    /// The coins the effect of each chain link (by its place) tossed, this
+    /// chain (Lucky Chance, Proton Blast).
+    pub(super) coin_log: Vec<(usize, Vec<bool>)>,
+    /// Lucky Chance's calls: (chain link, its player, Heads, the card).
+    pub(super) lucky: Vec<(usize, PlayerId, bool, Tracked)>,
+    /// The chain links whose coins are all Heads (Proton Blast).
+    pub(super) all_heads: Vec<usize>,
+    /// (player, turn): their Ms. Judge was used that turn.
+    pub(super) judged: Vec<(PlayerId, u32)>,
+    /// (card, turn): that Proton Blast was used that turn.
+    pub(super) coin_aftermath: Vec<(crate::pile::Uid, u32)>,
+    /// What `coin_heads()` and `judged_card()` read, as those effects
+    /// resolve.
+    pub(super) coin_heads: i32,
+    pub(super) judged_card: Option<CardRef>,
+    /// Ms. Judge and Proton Blast, face-up as the chain link (by its
+    /// place) was activated: (link, the card).
+    pub(super) judges: Vec<(usize, Tracked)>,
+    pub(super) coin_watch: Vec<(usize, Tracked)>,
+    /// Lucky Chance cards whose effect was activated this chain.
+    pub(super) lucky_used: Vec<crate::pile::Uid>,
     /// Of those, the ones flipped face-up at some time while on the field
     /// (Batteryman Micro-Cell).
     pub(super) died_flipped: Vec<Tracked>,

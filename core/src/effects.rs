@@ -593,6 +593,15 @@ pub enum Continuous {
     /// A Gemini monster: a Normal Monster face-up on the field or in the
     /// GY, its other effects off, until it is Gemini Summoned (Gigaplant).
     Gemini,
+    /// Its `from: later;` effect resolves before each effect of the
+    /// opponent's activated while it was face-up (Ms. Judge).
+    JudgesOpponentEffects,
+    /// Its `from: later;` effect resolves after each effect that tossed
+    /// coins, activated while it was face-up (Proton Blast).
+    AfterCoinEffects,
+    /// Its `from: later;` effect is activated in chain to each monster
+    /// effect that tosses 1 coin, once per chain (Lucky Chance).
+    CallsOneCoinMonsterEffects,
     /// Once per turn it isn't destroyed by a card effect (The Seal of
     /// Orichalcos).
     IndestructibleOncePerTurn,

@@ -53,3 +53,29 @@ card tour_of_doom {
         resolve: [ if(toss_coins(1) == 1, [ no_normal_or_flip_summons($opp) ], [ no_normal_or_flip_summons_next_turn($user) ]) ];
     }
 }
+
+// Rogue Mode's later cards (Duke Devlin). The activation in chain to a
+// monster effect that tosses 1 coin may call it at once; face-up, its
+// effect is activated in chain to each such effect, once per chain
+// (rule `lucky-chance`). The draw is its last `from: later;` effect.
+card lucky_chance {
+    effect {
+        label: "Once per Chain, if a monster effect is activated that tosses a coin once: Call heads or tails. If your call matches the coin toss for that monster effect, draw 1 card immediately after that effect resolves.";
+        continuous: [ calls_one_coin_monster_effects() ];
+        resolve: [
+            if(count(card, one_coin_monster_below()) > 0, [
+                if(ask("Call the coin toss of that monster effect?"), [ lucky_call(one_coin_monster_below(), declare("Heads", "Tails")) ])
+            ])
+        ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ if(count(card, one_coin_monster_below()) > 0, [ lucky_call(one_coin_monster_below(), declare("Heads", "Tails")) ]) ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ draw($user, 1) ];
+    }
+}

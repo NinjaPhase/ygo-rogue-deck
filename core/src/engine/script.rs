@@ -216,7 +216,7 @@ fn select_prompt(code: &[u8], at: usize, count: usize, up_to: bool) -> String {
 
 impl Duel {
     /// The script of the card at `source`, and the effect `eff` runs.
-    fn script_of(&self, eff: &EffectDecl, id: CardId) -> Option<(Arc<CardScript>, usize)> {
+    pub(super) fn script_of(&self, eff: &EffectDecl, id: CardId) -> Option<(Arc<CardScript>, usize)> {
         let sr = eff.script;
         let s = self.db.script_arc(id)?;
         (usize::from(sr.effect) < s.effects.len()).then_some((s, sr.effect as usize))
@@ -2949,6 +2949,19 @@ impl Duel {
     /// player controlling a face-up one, who hasn't used it this turn or
     /// said no to this toss, is asked whether to toss them all again
     /// (the turn player first); `false` while one is asked.
+    /// The coins the effect of chain link `link` tossed, final: all Heads
+    /// if Proton Blast said so; kept for Lucky Chance and Proton Blast.
+    fn coin_results(&mut self, link: Option<usize>, results: &mut [bool]) {
+        let Some(k) = link else { return };
+        if self.lasting.all_heads.contains(&k) {
+            results.iter_mut().for_each(|h| *h = true);
+        }
+        match self.lasting.coin_log.iter_mut().find(|(l, _)| *l == k) {
+            Some((_, log)) => log.extend_from_slice(results),
+            None => self.lasting.coin_log.push((k, results.to_vec())),
+        }
+    }
+
     fn coin_redo(&mut self, me: PlayerId, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let turn = self.turn;
         let Some(t) = ctx.tossed.as_mut() else { return true };
@@ -3521,7 +3534,8 @@ impl Duel {
                     st.pc = i.at;
                     return false;
                 }
-                let t = ctx.tossed.take().unwrap_or_default();
+                let mut t = ctx.tossed.take().unwrap_or_default();
+                self.coin_results(ctx.link, &mut t.results);
                 st.stack.push(Value::Int((t.results.first().copied() == t.called) as i32));
             }
             // A Ritual Summon (Black Luster Ritual): the Ritual Monster from
@@ -4522,7 +4536,8 @@ impl Duel {
                     st.pc = i.at;
                     return false;
                 }
-                let results = ctx.tossed.take().map(|t| t.results).unwrap_or_default();
+                let mut results = ctx.tossed.take().map(|t| t.results).unwrap_or_default();
+                self.coin_results(ctx.link, &mut results);
                 st.stack.push(Value::Int(results.iter().filter(|&&h| h).count() as i32));
             }
             // A six-sided die (Skull Dice): `rolled()` reads it after.

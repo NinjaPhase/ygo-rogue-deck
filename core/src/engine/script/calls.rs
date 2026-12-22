@@ -404,6 +404,23 @@ impl Duel {
                 Value::Int(left as i32)
             }
             "special_summoned" => Value::Int(as_players(st.stack.pop()).iter().any(|&p| self.lasting.special_summons.contains(&(p, self.turn))) as i32),
+            "link_coins" => {
+                let cards = as_cards(st.stack.pop());
+                let n = cards.iter().filter_map(|&r| self.chain.iter().rev().find(|l| l.source == r)).map(|l| self.link_coins(l)).max().unwrap_or(0);
+                Value::Int(n as i32)
+            }
+            // As this card's effect resolves, the link right below is the
+            // last on the chain.
+            "one_coin_monster_below" => Value::Cards(
+                self.chain
+                    .last()
+                    .filter(|l| self.card(l.card).is_some_and(|c| c.is_monster()) && !l.card_activation && self.link_coins(l) == 1)
+                    .map(|l| l.source)
+                    .into_iter()
+                    .collect(),
+            ),
+            "coin_heads" => Value::Int(self.lasting.coin_heads),
+            "judged_card" => Value::Cards(self.lasting.judged_card.into_iter().collect()),
             "can_gemini_summon" => Value::Int(as_cards(st.stack.pop()).iter().any(|&r| self.can_gemini_summon(r)) as i32),
             "counter_negated_types" => {
                 let ps = as_players(st.stack.pop());
@@ -821,6 +838,23 @@ impl Duel {
             "fusion_support" => {
                 for p in as_players(st.stack.pop()) {
                     self.lasting.fusion_support.push((p, turn));
+                }
+            }
+            // Lucky Chance: 0 Heads, 1 Tails.
+            "lucky_call" => {
+                let call = as_int(st.stack.pop());
+                let card = ctx.this.and_then(|s| self.tracked(s)).unwrap_or_default();
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(k) = self.chain.iter().rposition(|l| l.source == r) {
+                        self.lasting.lucky.push((k, me, call == 0, card));
+                    }
+                }
+            }
+            "all_heads" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(k) = self.chain.iter().rposition(|l| l.source == r) {
+                        self.lasting.all_heads.push(k);
+                    }
                 }
             }
             // Van'Dalgyon the Dark Dragon Lord: one copy uses it.

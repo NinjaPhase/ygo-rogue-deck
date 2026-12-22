@@ -847,6 +847,11 @@ ops! {
     /// The `cost:` starts (1) or ends (0): its picks see monsters a Spell's
     /// effects don't (Level Up! sends Horus the Black Flame Dragon LV6).
     Paying = 0x170, "paying", [Smart];
+
+    // Rogue Mode's later cards (0x180 on).
+    /// How many coins the effect tosses (`toss_coins(n)`, each
+    /// `call_coin()`): Lucky Chance, Proton Blast answer them.
+    Coins = 0x180, "coins", [Smart];
 }
 
 /// The functions of `Op::Query` and `Op::Act`, by their number: the name,
@@ -1016,6 +1021,19 @@ pub mod calls {
         // Normal Monster on the field, their Normal Summon unused and
         // allowed (Gigaplant).
         ("can_gemini_summon", "c", 'b'),
+        // How many coins the effect of the chain link of that card tosses
+        // (Lucky Chance, Proton Blast).
+        ("link_coins", "c", 'i'),
+        // The card of the chain link right below this one as it resolves,
+        // if it is a monster effect that tosses 1 coin (Lucky Chance's
+        // activation in answer to it).
+        ("one_coin_monster_below", "", 'c'),
+        // How many Heads the effect `after_coin_effects` answers tossed
+        // (Proton Blast).
+        ("coin_heads", "", 'i'),
+        // The card of the effect `judges_opponent_effects` is about to let
+        // resolve (Ms. Judge).
+        ("judged_card", "", 'c'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1308,6 +1326,13 @@ pub mod calls {
         // can take monsters from their GY as materials, all its materials
         // then banished (Cybernetic Fusion Support).
         ("fusion_support", "p", 'n'),
+        // The player's call for the 1 coin the effect of the chain link of
+        // that card tosses: right, they draw 1 once that effect has
+        // resolved (Lucky Chance). The number: 0 Heads, 1 Tails.
+        ("lucky_call", "ci", 'n'),
+        // Every coin the effect of the chain link of that card tosses is
+        // Heads (Proton Blast).
+        ("all_heads", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -2020,6 +2045,19 @@ pub mod continuous {
     /// face-up on the field or in the GY, its other effects applying only
     /// once it is Gemini Summoned (`gemini_summon(this)`).
     pub const GEMINI: u16 = 173;
+    /// `judges_opponent_effects()`: before each effect of the opponent's
+    /// activated while this card was face-up resolves, its `from: later;`
+    /// effect resolves first, with no chain (Ms. Judge).
+    pub const JUDGES_OPPONENT_EFFECTS: u16 = 174;
+    /// `after_coin_effects()`: right after an effect that tossed coins,
+    /// activated while this card was face-up, resolves, its `from: later;`
+    /// effect resolves, with no chain; `coin_heads()` is how many Heads
+    /// (Proton Blast).
+    pub const AFTER_COIN_EFFECTS: u16 = 175;
+    /// `calls_one_coin_monster_effects()`: when a monster effect that
+    /// tosses 1 coin is activated, its `from: later;` effect is activated
+    /// in chain to it, once per chain, Damage Step too (Lucky Chance).
+    pub const CALLS_ONE_COIN_MONSTER_EFFECTS: u16 = 176;
     // Flaming Eternity and the late 2004 promos (145 to 159).
     /// `attacks_per_equip(this)`: it can attack once more each Battle Phase
     /// for each Equip Card equipped to it (Armed Samurai - Ben Kei).

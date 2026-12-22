@@ -580,6 +580,10 @@ needs `speed: quick;`, or it would be a trigger of the face-up card
 | `targets_one_monster()` | The link this card answers targets exactly 1 card, a monster on the field (Spell Shield Type-8) |
 | `normal_summoned(players)` | They Normal Summoned or Set a monster this turn (Lava Golem) |
 | `counter_negated_types(players)` | What the last Counter Trap of theirs that negated an opponent's activation negated: 1 a Spell Card, 2 a Trap Card, 4 a monster effect, added up; 0 once `claim_counter_negation(players)` took it (Van'Dalgyon the Dark Dragon Lord, rule `van-dalgyon`) |
+| `link_coins(cards)` | How many coins the effect of that card's chain link tosses: each `toss_coins(n)` and `call_coin()` in its resolution (Proton Blast: `link_coins($event.card) >= 2`) |
+| `one_coin_monster_below()` | As this card's effect resolves, the card of the chain link right below it, if that is a monster effect that tosses 1 coin; else nothing (Lucky Chance) |
+| `coin_heads()` | In an `after_coin_effects` card's `from: later;` effect: how many Heads the effect it answers tossed (Proton Blast) |
+| `judged_card()` | In a `judges_opponent_effects` card's `from: later;` effect: the card of the chain link about to resolve (Ms. Judge: `negate_effect(judged_card())`) |
 | `can_summon_untributed(players, n)` | `normal_summon_untributed(players, n)` would have a monster to summon (Mausoleum of the Emperor) |
 | `can_special_summon(players)` | They could Special Summon a monster now (Reasoning) |
 | `hit_directly()` | This monster's last battle damage was a direct attack's (Spirit Reaper) |
@@ -668,6 +672,8 @@ most take an optional last `out` slot that keeps what they took.
 | `no_normal_or_flip_summons(players)` | They can't Normal Summon or Flip Summon for the rest of the turn; Normal Sets and Special Summons still (Tour of Doom) |
 | `no_normal_or_flip_summons_next_turn(players)` | The same, in each one's next turn (Tour of Doom) |
 | `fusion_support(players)` | Once this turn, their Fusion Summon of a Machine Fusion Monster may take monsters from their GY as materials (not under Necrovalley); one that does uses it, and all its materials are banished (Cybernetic Fusion Support, rule `cybernetic-fusion-support`) |
+| `lucky_call(cards, call)` | The player's call for the 1 coin the effect of that card's chain link tosses, 0 Heads, 1 Tails: if it is right, this card's last `from: later;` effect resolves right after that effect, wherever the card is then (Lucky Chance: `lucky_call(one_coin_monster_below(), declare("Heads", "Tails"))`) |
+| `all_heads(cards)` | Every coin the effect of that card's chain link tosses is Heads (Proton Blast) |
 | `claim_counter_negation(players)` | Only this card uses what their Counter Trap negated: `counter_negated_types` is 0 after (Van'Dalgyon the Dark Dragon Lord: one copy) |
 | `normal_summon_untributed(players, n)` | Once the effect has resolved, they Normal Summon (not Set) a monster from their hand that needs `n` Tributes, without Tributing, as their Normal Summon for the turn (Mausoleum of the Emperor) |
 | `no_summons_next_turn(players)` | They can't Normal Summon, Set or Special Summon in their next turn (Non Aggression Area) |
@@ -1019,6 +1025,9 @@ face-up monster on the field (both sides unless a player is given). A
 | `summon_without_tributes_alone()` | It can be Normal Summoned (not Set) without Tributing while it is the only card in its owner's hand (Swift Gaia the Fierce Knight) |
 | `summon_without_tributes()` | It can be Normal Summoned (not Set) without Tributing; `summoned_without_tributes` tells it was (Mist Archfiend) |
 | `no_extra_deck_summons()` | Its controller can't Special Summon from the Extra Deck, Fusion Summons included (The Seal of Orichalcos) |
+| `calls_one_coin_monster_effects()` | When a monster effect that tosses 1 coin is activated, this face-up card's first `from: later;` effect is activated in chain to it, once per chain per copy, in the Damage Step too, before the opponent can answer (Lucky Chance, rule `lucky-chance`) |
+| `judges_opponent_effects()` | Before each effect of the opponent's activated while this card was face-up resolves, if it is still face-up, its `from: later;` effect resolves first, with no chain, once per turn per player (Ms. Judge, rule `ms-judge`) |
+| `after_coin_effects()` | Right after an activated effect that tossed coins, activated while this card was face-up, resolves, if it is still face-up, its `from: later;` effect resolves, with no chain, once per turn per copy; `coin_heads()` is how many Heads (Proton Blast, rule `proton-blast`) |
 | `gemini()` | A Gemini monster: a Normal Monster (`normal`, not `effect`) face-up on the field or in the GY, its other effects off, until `gemini_summon(this)` (Gigaplant, rule `gemini-monsters`) |
 | `indestructible_once_per_turn()` | The first card effect each turn that would destroy it doesn't (The Seal of Orichalcos) |
 | `leave_together(filter)` | This card and its controller's face-up cards it holds for are one group: once any leaves the field, the rest are sent to the GY (Destiny Board and the Spirit Messages) |

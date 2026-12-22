@@ -465,3 +465,228 @@ fn cybernetic_fusion_support_is_for_machines_only_and_once() {
     play(&mut d, at, any);
     assert!(options_at(&d, hand_ref(&d, 0, POLYMERIZATION)).is_empty(), "used up");
 }
+
+const LUCKY_CHANCE: CardId = 96012004;
+const MS_JUDGE: CardId = 86767655;
+const PROTON_BLAST: CardId = 49511705;
+const WIZARD: CardId = 71625222; // Time Wizard: 1 called coin
+const BARREL: CardId = 81480460; // Barrel Dragon: 3 coins
+
+/// Player 0's Main Phase 1 of turn 1, Decks of Silver Fang, no hands,
+/// coins from `seed`.
+fn coin_duel(seed: u64) -> Duel {
+    let cfg = DuelConfig { seed, ..DuelConfig::default() };
+    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], cfg).unwrap();
+    d.players[0].hand.clear();
+    d.players[1].hand.clear();
+    while d.phase != Phase::Main1 {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    d
+}
+
+fn face_up_trap(d: &mut Duel, p: PlayerId, z: usize, id: CardId) {
+    d.players[p].spell_traps[z] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
+}
+
+/// Answer everything till the chain is done: Heads, the first declaration,
+/// yes, the first pick.
+fn settle(d: &mut Duel) -> Vec<Event> {
+    let mut ev = Vec::new();
+    for _ in 0..200 {
+        let a = match d.prompt().kind {
+            PromptKind::Idle => break,
+            PromptKind::Window { .. } => Action::Pass,
+            PromptKind::CallCoin { .. } => Action::CallCoin { heads: true },
+            PromptKind::Declare { .. } => Action::Declare { index: 0 },
+            PromptKind::Ask { .. } => Action::Answer { yes: true },
+            _ => {
+                let actions = d.legal_actions();
+                actions.iter().find(|a| !matches!(a, Action::Pass)).or(actions.first()).cloned().expect("an answer")
+            }
+        };
+        ev.extend(d.apply(a).unwrap());
+    }
+    ev
+}
+
+fn tosses(ev: &[Event]) -> Vec<Vec<bool>> {
+    ev.iter()
+        .filter_map(|e| match e {
+            Event::CoinToss { results, .. } => Some(results.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn activated(ev: &[Event], id: CardId) -> bool {
+    ev.iter().any(|e| matches!(e, Event::Activate { card, .. } if *card == id))
+}
+
+#[test]
+fn lucky_chance_draws_after_its_right_call() {
+    let mut seen = [false; 2];
+    for seed in 0..32 {
+        let mut d = coin_duel(seed);
+        face_up_trap(&mut d, 0, 0, LUCKY_CHANCE);
+        atk_pos(&mut d, 0, 0, WIZARD);
+        let mut ev = d.apply(Action::Activate { source: m(0, 0), targets: vec![] }).unwrap();
+        assert!(activated(&ev, LUCKY_CHANCE), "its effect is activated in chain");
+        ev.extend(settle(&mut d));
+        let t = tosses(&ev);
+        assert_eq!(t.len(), 1, "{t:?}");
+        // Heads called for Lucky Chance (the first declaration).
+        let right = t[0][0];
+        assert_eq!(d.players[0].hand.len(), right as usize, "seed {seed}: {t:?}");
+        seen[right as usize] = true;
+    }
+    assert_eq!(seen, [true, true]);
+}
+
+#[test]
+fn lucky_chance_not_for_three_coins_or_twice_a_chain() {
+    let mut d = coin_duel(1);
+    face_up_trap(&mut d, 0, 0, LUCKY_CHANCE);
+    atk_pos(&mut d, 0, 0, BARREL);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    let ev = d.apply(Action::Activate { source: m(0, 0), targets: vec![m(1, 0)] }).unwrap();
+    assert!(!activated(&ev, LUCKY_CHANCE), "Barrel Dragon tosses 3");
+    settle(&mut d);
+    assert!(d.players[0].hand.is_empty());
+}
+
+#[test]
+fn lucky_chance_activated_in_chain_may_call() {
+    let mut seen = [false; 2];
+    for seed in 0..32 {
+        let mut d = coin_duel(seed);
+        d.players[0].spell_traps[0] = Some(FieldCard::new(LUCKY_CHANCE, Position::FaceDownDefense, 0));
+        atk_pos(&mut d, 0, 0, WIZARD);
+        d.apply(Action::Activate { source: m(0, 0), targets: vec![] }).unwrap();
+        answer_with(&mut d, st(0, 0));
+        let ev = settle(&mut d);
+        let t = tosses(&ev);
+        let right = t[0][0];
+        assert_eq!(d.players[0].hand.len(), right as usize, "seed {seed}");
+        seen[right as usize] = true;
+    }
+    assert_eq!(seen, [true, true]);
+}
+
+#[test]
+fn ms_judge_negates_on_two_heads_once_a_turn() {
+    let mut seen = [false; 2];
+    for seed in 0..32 {
+        let mut d = coin_duel(seed);
+        atk_pos(&mut d, 1, 0, MS_JUDGE);
+        d.players[0].hand = vec![POT_OF_GREED, POT_OF_GREED].into();
+        let mut ev = d.apply(Action::Activate { source: hand0(), targets: vec![] }).unwrap();
+        ev.extend(settle(&mut d));
+        let t = tosses(&ev);
+        assert_eq!(t.len(), 1, "2 coins before Pot of Greed resolves");
+        assert_eq!(t[0].len(), 2);
+        let negated = t[0] == [true, true];
+        // 1 Pot of Greed left, and 2 drawn unless negated.
+        assert_eq!(d.players[0].hand.len(), 1 + if negated { 0 } else { 2 }, "seed {seed}");
+        seen[negated as usize] = true;
+        let at = hand_ref(&d, 0, POT_OF_GREED);
+        let mut ev = d.apply(Action::Activate { source: at, targets: vec![] }).unwrap();
+        ev.extend(settle(&mut d));
+        assert!(tosses(&ev).is_empty(), "once per turn");
+    }
+    assert_eq!(seen, [true, true]);
+}
+
+#[test]
+fn ms_judge_leaves_its_own_players_effects() {
+    let mut d = coin_duel(0);
+    atk_pos(&mut d, 0, 1, MS_JUDGE);
+    d.players[0].hand = vec![POT_OF_GREED].into();
+    let mut ev = d.apply(Action::Activate { source: hand0(), targets: vec![] }).unwrap();
+    ev.extend(settle(&mut d));
+    assert!(tosses(&ev).is_empty());
+    assert_eq!(d.players[0].hand.len(), 2);
+}
+
+#[test]
+fn proton_blast_applies_its_heads_after_the_coin_effect() {
+    let mut seen = [false; 4];
+    for seed in 0..48 {
+        let mut d = coin_duel(seed);
+        face_up_trap(&mut d, 0, 0, PROTON_BLAST);
+        atk_pos(&mut d, 0, 0, BARREL);
+        atk_pos(&mut d, 1, 0, SILVER_FANG);
+        atk_pos(&mut d, 1, 1, SILVER_FANG);
+        d.players[1].hand = vec![SILVER_FANG].into();
+        let mut ev = d.apply(Action::Activate { source: m(0, 0), targets: vec![m(1, 0)] }).unwrap();
+        ev.extend(settle(&mut d));
+        let t = tosses(&ev);
+        assert_eq!(t.len(), 1);
+        let heads = t[0].iter().filter(|&&h| h).count();
+        seen[heads] = true;
+        assert_eq!(lp(&d)[1], if heads >= 1 { 7500 } else { 8000 }, "seed {seed}: {t:?}");
+        // Barrel Dragon's target, then Proton Blast's pick.
+        let left = (0..5).filter(|&z| monster(&d, 1, z).is_some()).count();
+        assert_eq!(left, match heads { 0 | 1 => 2, _ => 0 }, "seed {seed}");
+        assert_eq!(d.players[1].hand.len(), (heads < 3) as usize, "seed {seed}");
+    }
+    assert!(seen[1] && seen[2] && seen[3], "{seen:?}");
+}
+
+#[test]
+fn proton_blast_once_a_turn() {
+    let mut d = coin_duel(3);
+    face_up_trap(&mut d, 0, 0, PROTON_BLAST);
+    atk_pos(&mut d, 0, 0, BARREL);
+    atk_pos(&mut d, 0, 1, BARREL);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    let mut hits = 0;
+    for z in 0..2 {
+        let before = lp(&d)[1];
+        let ev = d.apply(Action::Activate { source: m(0, z), targets: vec![m(1, 0)] }).unwrap();
+        let mut ev = ev;
+        ev.extend(settle(&mut d));
+        let heads = tosses(&ev)[0].iter().filter(|&&h| h).count();
+        if heads > 0 {
+            hits += 1;
+            if hits == 2 {
+                assert_eq!(lp(&d)[1], before, "used this turn");
+            }
+        }
+        // A new target if the first was destroyed.
+        if monster(&d, 1, 0).is_none() {
+            atk_pos(&mut d, 1, 0, SILVER_FANG);
+        }
+    }
+    assert!(lp(&d)[1] >= 7500);
+}
+
+#[test]
+fn proton_blast_from_the_graveyard_makes_every_coin_heads() {
+    for seed in 0..8 {
+        let mut d = coin_duel(seed);
+        d.players[0].graveyard = vec![PROTON_BLAST].into();
+        atk_pos(&mut d, 0, 0, BARREL);
+        atk_pos(&mut d, 1, 0, SILVER_FANG);
+        d.apply(Action::Activate { source: m(0, 0), targets: vec![m(1, 0)] }).unwrap();
+        answer_with(&mut d, CardRef::new(0, Location::Grave, 0));
+        let ev = settle(&mut d);
+        assert!(banished(&d, 0).contains(&PROTON_BLAST));
+        assert!(monster(&d, 1, 0).is_none(), "seed {seed}: {:?}", tosses(&ev));
+    }
+}
+
+#[test]
+fn proton_blast_graveyard_effect_needs_two_coins() {
+    let mut d = coin_duel(0);
+    d.players[0].graveyard = vec![PROTON_BLAST].into();
+    atk_pos(&mut d, 0, 0, WIZARD);
+    d.apply(Action::Activate { source: m(0, 0), targets: vec![] }).unwrap();
+    for _ in 0..4 {
+        if !matches!(d.prompt().kind, PromptKind::Window { .. }) {
+            break;
+        }
+        assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if source.loc == Location::Grave)));
+        d.apply(Action::Pass).unwrap();
+    }
+}

@@ -764,6 +764,12 @@ impl Duel {
             && self.live_rules(crate::script::op::rule::EXTRA_TRIBUTE_SUMMON).iter().any(|&(at, pred)| at.player == p && self.script_pred_on(at, pred, CardRef::hand(p, hand_idx)))
     }
 
+    /// How many coins the effect of `l` tosses (Lucky Chance, Proton
+    /// Blast).
+    pub(super) fn link_coins(&self, l: &Link) -> u16 {
+        self.link_effect(l).and_then(|e| self.script_of(e, l.card)).map_or(0, |(s, i)| s.effects[i].coins)
+    }
+
     /// `p` has a Cybernetic Fusion Support's GY materials to use this
     /// turn.
     pub(super) fn fusion_support_open(&self, p: PlayerId) -> bool {
@@ -966,6 +972,8 @@ impl Duel {
     #[allow(clippy::too_many_arguments)]
     fn usable_now(&self, kind: CardKind, loc: Location, e: &EffectDecl, own_main: bool, face_down: bool, set_before: bool, p: PlayerId) -> bool {
         match (kind, loc, e.trigger) {
+            // From the GY, answering an activation (Proton Blast).
+            (_, Location::Grave, Trigger::OpponentActivates) => e.from_grave,
             // A Spell from the hand or Set: Normal ones in your Main Phase,
             // Quick-Play ones in your turn (Set: in either, from the next turn).
             // Only in that Standby Phase (Curse of Fiend).
@@ -1078,6 +1086,13 @@ impl Duel {
             sources.extend(theirs.filter(|&r| {
                 self.field_card(r).is_some_and(|f| f.position.is_face_up())
                     && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.either_player && e.during.is_none()))
+            }));
+        }
+        // A card's effect from the GY answering an activation (Proton
+        // Blast): only in a window.
+        if cause.is_some() {
+            sources.extend((0..pl.graveyard.len()).map(|i| CardRef::new(p, Location::Grave, i)).filter(|&r| {
+                self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.from_grave && e.trigger == Trigger::OpponentActivates))
             }));
         }
         // A summon procedure from the Deck (Metalzoa): one copy of each
