@@ -33,6 +33,9 @@ const YU_JO_FRIENDSHIP: CardId = 81332143;
 const UNITY: CardId = 14731897;
 const DIFFERENT_DIMENSION_DRAGON: CardId = 50939127;
 const GYAKU_GIRE_PANDA: CardId = 9817927;
+const GUARDIAN_ELMA: CardId = 74367458; // 1300/1200
+const BUTTERFLY_DAGGER_ELMA: CardId = 69243953;
+const GUARDIAN_GRARL: CardId = 47150851;
 
 const VORSE_RAIDER: CardId = 14898066; // 1900/1200
 const LUSTER_DRAGON: CardId = 11091375; // 1900/1600
@@ -276,4 +279,26 @@ fn unity_sets_def_to_the_original_defs() {
     activate(&mut d, UNITY, vec![CardRef::monster(0, 0)]);
     run(&mut d);
     assert_eq!(d.def(CardRef::monster(0, 0)), 3450);
+}
+
+#[test]
+fn guardian_elma_equips_an_equip_spell_from_the_graveyard() {
+    let mut d = duel(&[GUARDIAN_ELMA]);
+    up(&mut d, 0, 0, BUTTERFLY_DAGGER_ELMA);
+    d.players[0].graveyard.push(BLACK_PENDANT.into());
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    let z = zone_of(&d, 0, GUARDIAN_ELMA);
+    assert_eq!(atk(&d, 0, z), 1800);
+    let s = st_zone(&d, 0, BLACK_PENDANT);
+    assert_eq!(d.players[0].spell_traps[s].as_ref().unwrap().equipped_to.is_some(), true);
+    assert!(!in_grave(&d, 0, BLACK_PENDANT));
+}
+
+#[test]
+fn a_guardian_can_be_set_but_not_summoned_without_its_equip_spell() {
+    let d = duel(&[GUARDIAN_ELMA]);
+    let acts = d.legal_actions();
+    assert!(acts.iter().any(|a| matches!(a, Action::SetMonster { hand_idx: 0, .. })));
+    assert!(!acts.iter().any(|a| matches!(a, Action::NormalSummon { hand_idx: 0, .. })));
 }

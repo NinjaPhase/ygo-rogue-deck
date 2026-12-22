@@ -530,7 +530,7 @@ impl Duel {
             self.spell_resolved(&link, ev);
             self.after_resolving(&link, &eff, ev);
             self.destroy_targeted(self.chain.len(), ev);
-            if self.take_forced() {
+            if self.take_forced() || self.take_copied() {
                 return;
             }
         } else {
@@ -574,11 +574,17 @@ impl Duel {
             self.spell_resolved(&link, ev);
             self.after_resolving(&link, &eff, ev);
             self.destroy_targeted(self.chain.len(), ev);
-            // Bait Doll's Trap: its player chooses its targets now.
-            if self.take_forced() {
+            // Bait Doll's Trap: its player chooses its targets now. Double
+            // Spell's copied Spell: likewise.
+            if self.take_forced() || self.take_copied() {
                 return;
             }
         }
+        self.chain_done(ev);
+    }
+
+    /// The chain has resolved: what lasted only while it did ends.
+    fn chain_done(&mut self, ev: &mut Vec<Event>) {
         self.chain_cause = None;
         self.spared.clear();
         self.to_other_player.clear();
@@ -623,6 +629,47 @@ impl Duel {
         self.choosing = Some(c);
         self.forcing = true;
         true
+    }
+
+    /// Double Spell's copied Spell, where it was put: its user chooses its
+    /// targets now (`choosing`, with no Pass).
+    fn take_copied(&mut self) -> bool {
+        let Some(c) = self.copied.take() else { return false };
+        let Some(source) = c.is.and_then(|t| self.find(t)) else { return false };
+        if self.card_at(source) != Some(c.card) {
+            return false;
+        }
+        self.choosing = Some(Pending { source, ..c });
+        self.copying = true;
+        true
+    }
+
+    /// The copied Spell resolves, as Double Spell's resolution: its cost,
+    /// then its effect with `targets`, with no chain (rule `double-spell`).
+    /// Then the chain goes on.
+    pub(super) fn resolve_copied(&mut self, c: Pending, targets: &[CardRef], ev: &mut Vec<Event>) {
+        self.resolve_unchained(c.player, c.source, c.card, c.effect, c.trigger, targets, false, ev);
+        // Waiting for an answer: the chain goes on once it is given.
+        if self.vm_suspended.is_some() {
+            return;
+        }
+        // An Equip Spell that equipped nothing goes to the GY.
+        if let Some(at) = c.is.and_then(|t| self.find(t)).filter(|r| r.loc == Location::SpellTrap)
+            && self.field_card(at).is_some_and(|f| f.equipped_to.is_none())
+            && self.card(c.card).is_some_and(|d| d.subtypes.contains(&Subtype::Equip))
+        {
+            self.send_to_grave(at, ev);
+        }
+        self.chain_goes_on(ev);
+    }
+
+    /// The rest of the chain resolves, or it is done.
+    pub(super) fn chain_goes_on(&mut self, ev: &mut Vec<Event>) {
+        if self.chain.is_empty() {
+            self.chain_done(ev);
+        } else {
+            self.resolve_chain(ev);
+        }
     }
 
     /// The effect a Set Trap at `r` would be activated with now, were it

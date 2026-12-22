@@ -1,5 +1,5 @@
-// Power of the Guardian (OCG, 2002-11-21): 48 cards with effects, the
-// Guardians and their Equip Spells. Guardian Elma is left unimplemented.
+// Power of the Guardian (OCG, 2002-11-21): 49 cards with effects, the
+// Guardians and their Equip Spells.
 
 // The Guardians (rule `guardian-summons`): "Cannot be Summoned unless you
 // control a face-up ..." holds for Normal Summons, Sets, Flip Summons and
@@ -49,6 +49,18 @@ card guardian_kayest {
 }
 
 // Its Tributes: the cards in the GY they went to (rule `tribute-memory`).
+card guardian_elma {
+    lists: { butterfly_dagger_elma: mention };
+    summon_condition: control_face_up(butterfly_dagger_elma);
+    effect {
+        label: "Cannot be Summoned unless you control a face-up \"Butterfly Dagger - Elma\". When this card is Normal or Special Summoned: You can target 1 appropriate Equip Spell Card in your Graveyard; equip that target to this card.";
+        condition: [ when(summoned(this, NORMAL | SPECIAL)), free_spell_trap_zones($user) > 0 ];
+        optional: true;
+        prompt: "Equip an Equip Spell from your GY to \"Guardian Elma\"?";
+        resolve: [ target(spell & equips_this, 1, $user.graveyard, 1), equip_from_graveyard($target.1, this) ];
+    }
+}
+
 card guardian_tryce {
     lists: { twin_swords_of_flashing_light_tryce: mention };
     summon_condition: control_face_up(twin_swords_of_flashing_light_tryce);
@@ -89,9 +101,11 @@ card reflect_bounder {
     effect {
         label: "Before damage calculation, if this card is being attacked by an opponent's monster, and was in Attack Position at the start of the Damage Step: Inflict damage to your opponent equal to the attacking monster's ATK. If you do, after damage calculation: Destroy this card.";
         condition: [ when(damage_calculation(this)), count(being_attacked & attack_position, this) > 0 ];
+        // Rule `reflect-bounder`: destroyed only if the damage was dealt.
         resolve: [
+            remember(lp($opp)),
             damage($opp, sum(atk, all(attacking, $opp.monster_zone))),
-            mark(this)
+            if(lp($opp) < declared(), [ mark(this) ])
         ];
     }
     effect {

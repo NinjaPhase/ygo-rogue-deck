@@ -460,6 +460,18 @@ impl Duel {
                     ev.push(Event::BanishedFaceDown { player: r.player });
                 }
             }
+            "equip_from_graveyard" => {
+                let host = as_cards(st.stack.pop()).first().copied();
+                let what = as_cards(st.stack.pop()).first().copied();
+                if let (Some(what), Some(host)) = (what, host) {
+                    self.equip_from_grave(what, host, me, ev);
+                }
+            }
+            "copy_spell" => {
+                if let Some(r) = as_cards(st.stack.pop()).first().copied() {
+                    self.copy_spell(r, me, ev);
+                }
+            }
             "union_equip" | "equip_captive" => {
                 let host = as_cards(st.stack.pop()).first().copied();
                 let what = as_cards(st.stack.pop()).first().copied();
@@ -709,5 +721,69 @@ impl Duel {
             self.happenings.push(Happening::Equipped { at: to, card: m });
             self.equip_news(me, card, false);
         }
+    }
+}
+
+impl Duel {
+    /// Guardian Elma: the Equip Spell at `what` (in a GY) goes face-up to
+    /// `me`'s field and equips the monster at `host`, as its own resolution
+    /// would, without being activated. Nothing if it no longer fits or
+    /// there is no zone.
+    pub(super) fn equip_from_grave(&mut self, what: CardRef, host: CardRef, me: PlayerId, ev: &mut Vec<Event>) {
+        if what.loc != Location::Grave || !self.equip_fits(what, host, me) {
+            return;
+        }
+        let Some(zone) = self.players[me].free_spell_trap_zone() else { return };
+        let host_is = self.tracked(host);
+        let owner = what.player;
+        let Some((moved, _)) = self.take(what, ev) else { return };
+        let card = moved.id;
+        let mut f = FieldCard::placed(moved, Position::FaceUpAttack, self.turn);
+        f.owner = (owner != me).then_some(owner);
+        self.players[me].spell_traps[zone] = Some(f);
+        ev.push(Event::Placed { player: me, card });
+        let at = CardRef::spell_trap(me, zone);
+        let host = host_is.and_then(|t| self.find(t));
+        if host.is_none_or(|h| self.equip_by_resolution(at, h, false, ev).is_err()) && self.card_at(at) == Some(card) {
+            self.send_to_grave(at, ev);
+        }
+    }
+
+    /// Double Spell: the Spell at `r` (in the opponent's GY) is used by
+    /// `me`. One that stays on the field (Equip, Continuous, Field) goes
+    /// face-up to `me`'s field first; nothing if it has no zone. Its
+    /// effect waits for this link to finish (`copied`).
+    pub(super) fn copy_spell(&mut self, r: CardRef, me: PlayerId, ev: &mut Vec<Event>) {
+        use crate::card::Subtype;
+        let Some(id) = self.card_at(r).filter(|_| r.loc == Location::Grave) else { return };
+        let Some(effect) = self.activation_effect(id) else { return };
+        let Some(data) = self.card(id) else { return };
+        let stays = data.subtypes.iter().any(|s| matches!(s, Subtype::Equip | Subtype::Continuous));
+        let field = data.subtypes.contains(&Subtype::Field);
+        let trigger = data.effects[effect].trigger;
+        let owner = r.player;
+        let source = if stays {
+            let Some(zone) = self.players[me].free_spell_trap_zone() else { return };
+            let Some((moved, _)) = self.take(r, ev) else { return };
+            let mut f = FieldCard::placed(moved, Position::FaceUpAttack, self.turn);
+            f.owner = (owner != me).then_some(owner);
+            self.players[me].spell_traps[zone] = Some(f);
+            ev.push(Event::Placed { player: me, card: id });
+            CardRef::spell_trap(me, zone)
+        } else if field {
+            let Some((moved, _)) = self.take(r, ev) else { return };
+            if self.players[me].field_zone.is_some() {
+                self.send_to_grave(CardRef::field_zone(me), ev);
+            }
+            let mut f = FieldCard::placed(moved, Position::FaceUpAttack, self.turn);
+            f.owner = (owner != me).then_some(owner);
+            self.players[me].field_zone = Some(f);
+            ev.push(Event::FieldActivated { player: me, card: id });
+            CardRef::field_zone(me)
+        } else {
+            r
+        };
+        let is = self.tracked(source);
+        self.copied = Some(Pending { player: me, source, card: id, trigger, trigger_card: None, is, trigger_id: None, effect });
     }
 }

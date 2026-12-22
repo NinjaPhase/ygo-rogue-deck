@@ -1,6 +1,6 @@
 {
   "name": "Power of the Guardian effect cards and the promos before it",
-  "desc": "Turn 3, your Main Phase 1. Your Equip Spells summon the Guardians (each needs its own face-up). Morale Boost is up: +1000 each time an Equip Spell is equipped, 1000 damage when one leaves. Tribute Vorse Raider and Luster Dragon for Maju Garzett (ATK 3800). Twin Swords of Flashing Light - Tryce gives a second attack; Rod of the Mind's Eye makes battle damage 1000. Cost Down (discard) makes your hand 2 Levels lower this turn. Dark Hole your Blue-Eyes, then A Deal with Dark Ruler for Berserk Dragon. Different Dimension Gate banishes a monster on each side until it's destroyed. Your Set Ojama Trio, Interdimensional Matter Transporter, Metal Reflect Slime and Staunch Defender. Fiend's Sanctuary's Token costs 1000 each Standby Phase. Yu-Jo Friendship (show Unity to force it) shares LP. Their Thousand Needles, Kaiser Glider and Different Dimension Dragon wait; Confiscation on their Despair from the Dark summons it.",
+  "desc": "Turn 3, your Main Phase 1. Your Equip Spells summon the Guardians (each needs its own face-up); Guardian Elma equips an Equip Spell from your GY (Black Pendant) as it is Summoned. Morale Boost is up: +1000 each time an Equip Spell is equipped, 1000 damage when one leaves. Tribute Vorse Raider and Luster Dragon for Maju Garzett (ATK 3800). Twin Swords of Flashing Light - Tryce gives a second attack; Rod of the Mind's Eye makes battle damage 1000. Cost Down (discard) makes your hand 2 Levels lower this turn. Dark Hole your Blue-Eyes, then A Deal with Dark Ruler for Berserk Dragon. Different Dimension Gate banishes a monster on each side until it's destroyed. Your Set Ojama Trio, Interdimensional Matter Transporter, Metal Reflect Slime and Staunch Defender. Fiend's Sanctuary's Token costs 1000 each Standby Phase. Yu-Jo Friendship (show Unity to force it) shares LP. Their Thousand Needles, Kaiser Glider and Different Dimension Dragon wait; Confiscation on their Despair from the Dark summons it.",
   "seed": 303,
   "board": {
     "turn": 3,
@@ -26,6 +26,7 @@
         "Rod of Silence - Kay'est",
         "Butterfly Dagger - Elma",
         "Guardian Ceal",
+        "Guardian Elma",
         "Guardian Grarl",
         "Guardian Baou",
         "Guardian Kay'est",
@@ -66,6 +67,7 @@
       ],
       "grave": [
         "Butterfly Dagger - Elma",
+        "Black Pendant",
         "Exodia the Forbidden One",
         "Right Arm of the Forbidden One",
         "Left Arm of the Forbidden One",
@@ -137,6 +139,11 @@
           "card": "Different Dimension Dragon",
           "pos": "atk",
           "zone": 2
+        },
+        {
+          "card": "Cat's Ear Tribe",
+          "pos": "atk",
+          "zone": 3
         }
       ],
       "spell_traps": []

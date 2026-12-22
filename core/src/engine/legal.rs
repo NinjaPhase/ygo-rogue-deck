@@ -165,7 +165,7 @@ impl Duel {
                 .map(|targets| Action::Activate { source: c.source, targets })
                 .collect();
             // Bait Doll's Trap is activated: no Pass.
-            if (eff.optional && !self.forcing) || out.is_empty() {
+            if (eff.optional && !self.forcing && !self.copying) || out.is_empty() {
                 out.push(Action::Pass);
             }
             return out;

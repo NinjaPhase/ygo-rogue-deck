@@ -1,6 +1,6 @@
 {
   "name": "Champion of Black Magic effect cards and the promos before it",
-  "desc": "Turn 3, your Main Phase 1. Royal Magical Library and Breaker take a Spell Counter as each Spell resolves; Mega Ton Magical Cannon needs 10 on your field. Activate your Set Pitch-Black Power Stone (3 counters) and move one a turn. Flip Magical Merchant (excavates to a Spell/Trap). Magical Scientist pays 1000 for Flame Swordsman from the Extra Deck (back at the End Phase). Diffusion Wave-Motion on Dark Magician: it must attack each of their monsters, nothing else may attack. Cat's Ear Tribe and Continuous Destruction Punch on their side against your attacks; their Set My Body as a Shield answers your Dark Hole. Skill Drain (pay 1000) negates face-up monsters. Armor Exe needs a Spell Counter each Standby Phase.",
+  "desc": "Turn 3, your Main Phase 1. Double Spell (discard a Spell) uses Black Pendant or Monster Reborn from their GY. Royal Magical Library and Breaker take a Spell Counter as each Spell resolves; Mega Ton Magical Cannon needs 10 on your field. Activate your Set Pitch-Black Power Stone (3 counters) and move one a turn. Flip Magical Merchant (excavates to a Spell/Trap). Magical Scientist pays 1000 for Flame Swordsman from the Extra Deck (back at the End Phase). Diffusion Wave-Motion on Dark Magician: it must attack each of their monsters, nothing else may attack. Cat's Ear Tribe and Continuous Destruction Punch on their side against your attacks; their Set My Body as a Shield answers your Dark Hole. Skill Drain (pay 1000) negates face-up monsters. Armor Exe needs a Spell Counter each Standby Phase.",
   "seed": 303,
   "board": {
     "turn": 3,
@@ -11,6 +11,7 @@
       "hand": [
         "Pot of Greed",
         "Dark Hole",
+        "Double Spell",
         "Diffusion Wave-Motion",
         "Mega Ton Magical Cannon",
         "Skill Drain",
@@ -100,6 +101,10 @@
       "lp": 8000,
       "hand": [
         "Pot of Greed"
+      ],
+      "grave": [
+        "Black Pendant",
+        "Monster Reborn"
       ],
       "monsters": [
         {

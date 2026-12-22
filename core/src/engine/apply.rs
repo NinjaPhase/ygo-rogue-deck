@@ -99,6 +99,16 @@ impl Duel {
             Action::SetSpellTrap { hand_idx } => {
                 self.set_spell_trap(tp, hand_idx, ev);
             }
+            Action::Activate { source: _, targets } if self.choosing.is_some() && self.copying => {
+                let c = self.choosing.take().expect("checked");
+                self.copying = false;
+                self.resolve_copied(c, &targets, ev);
+            }
+            Action::Pass if self.choosing.is_some() && self.copying => {
+                self.choosing = None;
+                self.copying = false;
+                self.chain_goes_on(ev);
+            }
             Action::Activate { source: _, targets } if self.choosing.is_some() => {
                 let c = self.choosing.take().expect("checked");
                 // Bait Doll's Trap.

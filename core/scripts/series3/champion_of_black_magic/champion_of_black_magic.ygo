@@ -1,6 +1,5 @@
-// Champion of Black Magic (OCG, 2002-09-19): 48 cards with effects, the
-// first Spell Counters (rule `spell-counters`) and the Amazonesses. Double
-// Spell is left unimplemented.
+// Champion of Black Magic (OCG, 2002-09-19): 49 cards with effects, the
+// first Spell Counters (rule `spell-counters`) and the Amazonesses.
 
 // Amazonesses.
 
@@ -238,7 +237,10 @@ card magical_merchant {
         resolve: [
             reveal(excavate_spell_trap($user), 1),
             send_to_graveyard(all(monster, $out.1)),
-            add_to_hand(all(spell | trap, $out.1))
+            add_to_hand(all(spell | trap, $out.1)),
+            // Rule `magical-merchant`: with no Spell/Trap, the whole Deck
+            // is excavated, then shuffled.
+            if(count(card, $out.1) == 0 & count(card, $user.deck) > 0, [ reveal(all(card, $user.deck)), shuffle_deck($user) ])
         ];
     }
 }
@@ -434,6 +436,15 @@ card pitch_black_power_stone {
     }
 }
 
+// Rule `double-spell`.
+card double_spell {
+    effect {
+        label: "Discard 1 Spell Card, then target 1 Spell Card in your opponent's Graveyard; place that target in the appropriate Zone on your side of the field, and as this card's effect resolution, follow its card text as if you had used it yourself.";
+        cost: [ discard(select(spell, 1, $user.hand)) ];
+        resolve: [ target(spell & copyable, 1, $opp.graveyard, 1), copy_spell($target.1) ];
+    }
+}
+
 // Traps.
 
 card amazoness_archers {
@@ -466,6 +477,8 @@ card dramatic_rescue {
 card exhausting_spell {
     effect {
         label: "Remove all Spell Counters on the field.";
+        // Rule `requirements`: it needs a Spell Counter to remove.
+        condition: [ sum(spell_counters, face_up, ($user | $opp).field) > 0 ];
         resolve: [ clear_spell_counters(all(face_up, ($user | $opp).field)) ];
     }
 }
@@ -514,6 +527,8 @@ card anti_spell {
 card the_spell_absorbing_life {
     effect {
         label: "Flip all face-down Defense Position Monster Cards on the field face-up. Flip Effects are not activated at this time. Increase your Life Points by 400 points for each Effect Monster Card on the field.";
+        // As in ygopro: it needs a monster on the field.
+        condition: [ count(card, ($user | $opp).monster_zone) > 0 ];
         resolve: [
             flip(all(face_down, ($user | $opp).monster_zone), flip_effects = false),
             gain_lp($user, 400 * count(face_up & effect, ($user | $opp).monster_zone))

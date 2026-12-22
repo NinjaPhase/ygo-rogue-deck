@@ -992,6 +992,13 @@ pub mod calls {
         // The monsters now in their hands are n Levels lower (not below 1)
         // for the rest of the turn, there and once Summoned (Cost Down).
         ("lower_hand_levels_this_turn", "pi", 'n'),
+        // Double Spell: that Spell in the opponent's GY goes to the user's
+        // field if it stays there, and once this link has resolved, its
+        // user uses its effect with no chain.
+        ("copy_spell", "c", 'n'),
+        // Guardian Elma: that Equip Spell from a GY is equipped to the
+        // monster, as its own resolution would (not activated).
+        ("equip_from_graveyard", "cc", 'n'),
         // Those cards can't be activated this turn (Fairy of the Spring).
         ("no_activation_this_turn", "c", 'n'),
         // Banish those monsters, kept for this card to return them
@@ -2051,6 +2058,13 @@ tests! {
     // On the field, it attacked or was attacked this turn, with damage
     // calculated (Mirage Knight).
     BATTLED_THIS_TURN = "battled_this_turn",
+    // A Spell whose card activation the effect's user could make now (its
+    // conditions and targets), with a free zone if it stays on the field,
+    // not one of this card's name (Double Spell, rule `double-spell`).
+    COPYABLE = "copyable",
+    // An Equip Spell Card that could be equipped to this monster now: its
+    // own equip target would take it (Guardian Elma).
+    EQUIPS_THIS = "equips_this",
     // A Normal Monster, Normal Spell or Normal Trap (Dark Balter the
     // Terrible's "Normal Spell Card").
     NORMAL = "normal",

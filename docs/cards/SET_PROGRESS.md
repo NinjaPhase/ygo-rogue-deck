@@ -8,8 +8,8 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2002-08-22** | Duelist Legacy Volume.2 (ODL2) | none | 0 | Champion of Black Magic (O303), 2002-09-19 (53/54 playable) |
-| **TCG** | **2003-07-18** | Pharaonic Guardian (PGD) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | Magician's Force (MFC), 2003-10-10 (107/108 playable) |
+| **OCG** | **2002-11-21** | Power of the Guardian (O304) | none | 0 | Duelist Legacy Volume.3, 2002-12-12 (135/136 playable) |
+| **TCG** | **2003-10-10** | Magician's Force (MFC) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | Dark Crisis (DCR), 2003-12-01 (58/106 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -19,18 +19,16 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ## OCG
 
-### Missing up to 2002-08-22
+### Missing up to 2002-11-21
 
 Nothing.
 
 Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
 
-### Next after 2002-08-22
+### Next after 2002-11-21
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2002-09-19 | Champion of Black Magic (O303) | 53/54 | 1 |
-| 2002-11-21 | Power of the Guardian (O304) | 53/54 | 1 |
 | 2002-12-04 | Yu-Gi-Oh! Volume 31 promotional card | 0/1 | 1 |
 | 2002-12-12 | Duelist Legacy Volume.3 | 135/136 | 1 |
 | 2003-02-20 | Threat of the Dark Demon World | 5/53 | 48 |
@@ -41,10 +39,12 @@ Boosters and decks with every card playable, but not in `cards.db` as sets: Boos
 | 2003-04-08 | Limited Edition 5 | 4/10 | 6 |
 | 2003-04-17 | Yu-Gi-Oh! Duel Monsters International: Worldwide Edition Game Guide promotional card | 0/1 | 1 |
 | 2003-04-24 | Controller of Chaos | 5/57 | 52 |
+| 2003-04-24 | Duelist Legacy Volume.5 | 135/136 | 1 |
+| 2003-05-22 | Structure Deck: Yugi Volume 2 | 55/56 | 1 |
 
 ## TCG
 
-### Missing up to 2003-07-18
+### Missing up to 2003-10-10
 
 | Released | Set | Playable | Cards needing a script (first OCG set) |
 |---|---|---|---|
@@ -53,12 +53,11 @@ Boosters and decks with every card playable, but not in `cards.db` as sets: Boos
 
 No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BPT), 2002-10-04; Starter Deck: Joey Deluxe Edition, 2003-04.
 
-### Next after 2003-07-18
+### Next after 2003-10-10
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
-| 2003-10-10 | Magician's Force (MFC) | 107/108 | 1 from Champion of Black Magic (O303) |
-| 2003-12-01 | Dark Crisis (DCR) | 57/106 | 48 from Threat of the Dark Demon World, 1 from Power of the Guardian (O304) |
+| 2003-12-01 | Dark Crisis (DCR) | 58/106 | 48 from Threat of the Dark Demon World |
 
 ## Sources
 

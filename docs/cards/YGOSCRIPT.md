@@ -26,8 +26,7 @@ Jump, Structure Deck: Yugi, Joey, Kaiba and Pegasus, Expert 1 and Expert 2
 First and Second Volume, Weekly Shōnen Jump, True Duel Monsters II and its
 guide book, The Valuable Book 4, Limited Edition 4, Duel Monsters 7 and its
 guide book, Champion of Black Magic, Duel Monsters 7 Gekkou-ban, The
-Valuable Book 5, the Yu-Gi-Oh! Duel Monsters card book). Double Spell and
-Guardian Elma aren't scripted.
+Valuable Book 5, the Yu-Gi-Oh! Duel Monsters card book).
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
 
@@ -263,6 +262,8 @@ A filter is a test on one card, written with tests, properties and
 | `normal_summonable` | A monster that can be Normal Summoned or Set (Tribute Doll, Reasoning) |
 | `extra_summonable` | A Fusion Monster an effect that isn't a Fusion Summon may Special Summon from the Extra Deck (Metamorphosis): not one with `special_only`, `fusion_only` or `materials_only` |
 | `battled_this_turn` | It attacked or was attacked this turn, and battled (Mirage Knight's End Phase banish) |
+| `equips_this` | An Equip Spell whose own equip target would take this monster now (Guardian Elma: `target(spell & equips_this, 1, $user.graveyard, 1)`) |
+| `copyable` | A Spell whose card activation the effect's user could make now (conditions, targets, cost), with a free Spell & Trap Zone if it stays on the field (2 while this card is in the hand), and not of this card's name (Double Spell, rule `double-spell`) |
 | `spell_counter_room > 0` | A number filter: how many more Spell Counters it can hold (Pitch-Black Power Stone's target) |
 
 **Properties:** `atk`, `def`, `level`, `race` (Type), `attribute`, `name`,
@@ -622,6 +623,8 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `take_control(cards, until = your_end_phase)` | Until the End Phase of the user's next turn (Electromagnetic Bagworm) |
 | `give_control(cards)` | To the opponent, for good |
 | `switch_control(a, b)` | Invader of the Throne |
+| `equip_from_graveyard(card, monster)` | That Equip Spell (in a GY) goes face-up to the user's field and is equipped to the monster by its own equip resolution, not activated. No zone, or it no longer fits: nothing; it equips nothing: it goes to the GY (Guardian Elma, rule `guardian-elma`) |
+| `copy_spell(card)` | Double Spell: that Spell in the opponent's GY is used by the effect's user. An Equip, Continuous or Field Spell goes face-up to their field first. Once the link resolving now is done, they choose its targets and pay its cost, and it resolves with no chain (rule `double-spell`) |
 | `union_equip(card, monster)` | That Union Monster is equipped to that monster as by its own effect. The monster gone, or no zone: it goes to the GY. The templates `union(host)` and `union_return` do both halves |
 | `equip_captive(card, monster)` | The same by another card's effect: the Union Monster gets none of its own effects (Union Rider) |
 | `unions_on(cards)`, `union_hosts(cards)` | Cards: the Union Monsters equipped to them; the monsters a Union Monster could be equipped to now |

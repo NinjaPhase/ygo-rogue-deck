@@ -78,6 +78,11 @@ pub struct Duel {
     /// `choosing` is that forced activation: no Pass, and it resolves
     /// with no response.
     forcing: bool,
+    /// Double Spell's copied Spell: its user chooses its targets once the
+    /// link resolving now is done, and it resolves with no chain.
+    copied: Option<Pending>,
+    /// `choosing` is that copied Spell: no Pass, resolved unchained.
+    copying: bool,
     todo: VecDeque<Todo>,
     /// Things caused while resolving, run before what was already waiting.
     spawned: Vec<Todo>,
@@ -417,6 +422,8 @@ impl Duel {
             choosing: None,
             forced: None,
             forcing: false,
+            copied: None,
+            copying: false,
             todo: VecDeque::new(),
             spawned: Vec::new(),
             stop_always: [false; 2],

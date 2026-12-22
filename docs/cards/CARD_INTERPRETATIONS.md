@@ -1405,22 +1405,23 @@ Alphabetical.
   its monster is still face-up there as it resolves. Effects that activate
   elsewhere (Sangan in the GY) aren't touched. (OCG rulings, for review)
 - `spell-counters` - A card with `spell_counters(...)` takes 1 as each
-  Spell (either player's, a Spell Card or not) resolves while it is face-up,
-  up to its maximum. A negated monster loses its counters; a negated face-up
+  Spell Card's activation (either player's; not a Spell's other effects)
+  resolves, if it was face-up on the field as that card was activated and
+  still is, up to its maximum (as ygopro's `aux.chainreg`). A negated monster loses its counters; a negated face-up
   Spell/Trap keeps them (Pitch-Black Power Stone under Royal Decree).
   Counters go when the card leaves the field or is turned face-down. (OCG
   rulings, for review)
 - `pitch-black-power-stone` - Its 3 Spell Counters go on as it is
   activated (in the cost), so it can't be chained to with 0. Moving a
-  counter is its own once-per-turn Quick Effect, in its controller's turn;
-  the text's "you can move 1 as you activate it" is left out. (card text,
-  for review)
+  counter is its own once-per-turn Quick Effect, in its controller's turn.
+  Moving one as the card is activated (old ygopro duel modes only) isn't
+  done: EDOPro's current rules don't either. (card text, for review)
 - `armor-exe` - In each Standby Phase, with no chain, its player removes 1
   Spell Counter from a face-up card they control or Armor Exe is destroyed;
   with counters they may still choose to let it go. (card text, for review)
 - `magical-merchant` - Cards are excavated from the top until a Spell or
-  Trap; with none in the Deck, the whole Deck is excavated and nothing is
-  added or sent. Excavated monsters go to the GY, the Spell/Trap to the
+  Trap; with none in the Deck, the whole Deck is excavated (shown), then
+  shuffled, and nothing is added or sent (as ygopro). Excavated monsters go to the GY, the Spell/Trap to the
   hand. (OCG rulings, for review)
 - `cats-ear-tribe` - Only in the opponent's turn: an opponent's monster
   that battles it has original ATK 200 from the start of the Damage Step to
@@ -1457,9 +1458,11 @@ Alphabetical.
   goes to the GY. A Set monster banished this way comes back face-down.
   (OCG rulings, for review)
 - `guardian-summons` - "Cannot be Summoned unless you control a face-up
-  <card>" holds for Normal and Flip Summons, Sets and Special Summons, and
-  isn't an effect: negating the Guardian doesn't lift it. The Equip Spell
-  can be on either player's monster. (OCG rulings, for review)
+  <card>" holds for Normal, Flip and Special Summons, not for a Set
+  (召喚・反転召喚・特殊召喚, as ygopro): a Set Guardian can still be flipped
+  face-up by an attack or an effect. It isn't an effect: negating the
+  Guardian doesn't lift it. You must control the Equip Spell; it can be
+  equipped to either player's monster. (OCG rulings, for review)
 - `tribute-memory` - A monster remembers the monsters Tributed for its
   Tribute Summon while it stays face-up on the field and once it is in the
   GY: Maju Garzett's ATK is the sum of their printed ATK (0 if it wasn't
@@ -1505,7 +1508,8 @@ Alphabetical.
 - `reflect-bounder` - At the start of damage calculation, if it is attacked
   while in Attack Position, its controller's opponent takes damage equal to
   the attacker's ATK; after damage calculation it is destroyed, if still on
-  the field. (card text, for review)
+  the field and only if that damage was dealt (its LP went down; as
+  ygopro). (card text, for review)
 - `metal-reflect-slime` - It is a Trap Monster that is an Effect Monster
   (rule `trap-monsters`), Special Summoned in Defense Position, and it
   can't attack. (card text, for review)
@@ -1520,6 +1524,27 @@ Alphabetical.
   resolves, until the end of the turn. (card text, for review)
 - `fairy-of-the-spring` - The Equip Spell added can't be activated this
   turn, wherever it goes. (card text, for review)
+- `puppet-master` - Its effect needs 2 free Monster Zones to be activated
+  (as ygopro). If only 1 is left as it resolves and both targets can come,
+  its player chooses which one is Special Summoned. (card text, for review)
+- `double-spell` - Its user discards 1 other Spell as the cost and targets
+  1 Spell in the opponent's GY whose card activation they could make now
+  (its conditions and targets), not another "Double Spell". An Equip or
+  Continuous Spell needs a free Spell & Trap Zone besides Double Spell's
+  own. As it resolves, an Equip, Continuous or Field Spell goes face-up to
+  its user's field (with no zone left, nothing happens); the user then
+  chooses that Spell's targets and pays its cost, and it resolves at once
+  with no chain, as part of Double Spell's resolution (as ygopro and
+  EDOPro, which run its cost too). An Equip Spell that equips nothing goes
+  to the GY. Spells activated only in answer to an event (a Counter-like
+  Quick-Play) can't be copied: there is no event to answer. (card text,
+  for review)
+- `guardian-elma` - When it is Normal or Special Summoned (not Flip
+  Summoned), its player can target 1 Equip Spell in their GY that could be
+  equipped to it, with a free Spell & Trap Zone; it is equipped without
+  being activated, and its own equip resolution applies (its ATK/DEF
+  change, its other effects). If Elma is gone as it resolves, nothing is
+  equipped. (EDOPro, for review)
 
 ## 12. Language design
 

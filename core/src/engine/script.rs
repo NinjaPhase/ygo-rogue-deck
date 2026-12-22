@@ -334,6 +334,8 @@ impl Duel {
             // Special Summoned, face-down too (Jowgen the Spiritualist).
             card_test::SPECIAL_SUMMONED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special),
             card_test::TOKEN => data.is_some_and(|c| c.is_token()),
+            card_test::COPYABLE => self.copyable(r, env),
+            card_test::EQUIPS_THIS => env.this.is_some_and(|t| self.equip_fits(r, t, env.me)),
             card_test::BATTLED_THIS_TURN => r.loc == Location::Monster && self.field_card(r).is_some_and(|f| f.battled_turn == Some(self.turn)),
             card_test::SPIRIT => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Spirit)),
             card_test::EQUIPPED => env.this.is_some_and(|t| self.is_equipped_to(t, r)),
@@ -1910,6 +1912,55 @@ impl Duel {
         out
     }
 
+    /// The effect of the card `id` that is its activation as a card: a
+    /// free-chain one, used from the hand or Set (Double Spell's copy).
+    pub(super) fn activation_effect(&self, id: CardId) -> Option<usize> {
+        self.card(id)?.effects.iter().position(|e| matches!(e.trigger, Trigger::Activate | Trigger::Quick) && !e.field_effect && !e.from_grave && !e.from_hand && !e.from_deck)
+    }
+
+    /// Whether the Equip Spell at `at` (anywhere: Guardian Elma's in the
+    /// GY) could be equipped to the monster at `to` by `me`: its own equip
+    /// target would take it.
+    pub(super) fn equip_fits(&self, at: CardRef, to: CardRef, me: PlayerId) -> bool {
+        if to.loc != Location::Monster || !self.field_card(to).is_some_and(|f| f.position.is_face_up()) {
+            return false;
+        }
+        let Some(id) = self.card_at(at) else { return false };
+        let Some(card) = self.card(id).filter(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip)) else { return false };
+        let Some(eff) = card.effects.iter().find(|e| {
+            let ch = self.script_choices(e, id);
+            ch.len() == 1 && ch[0].name.starts_with("target")
+        }) else {
+            return false;
+        };
+        let Some((s, i)) = self.script_of(eff, id) else { return false };
+        let env = Env::of(me, Some(at), None);
+        matches!(self.script_plan(&s, &s.effects[i], &env, at, &[to], false), Plan::Done(_))
+    }
+
+    /// Whether Double Spell (`env.this`) could copy the Spell at `r`: its
+    /// card activation could be made by `env.me` now, it isn't a Double
+    /// Spell, and one that stays on the field has a zone (beside Double
+    /// Spell's own, from the hand).
+    fn copyable(&self, r: CardRef, env: &Env) -> bool {
+        let Some(id) = self.card_at(r) else { return false };
+        let Some(c) = self.card(id).filter(|c| c.kind == CardKind::Spell) else { return false };
+        if env.this.and_then(|t| self.card_at(t)) == Some(id) {
+            return false;
+        }
+        let Some(e) = self.activation_effect(id) else { return false };
+        use crate::card::Subtype;
+        if c.subtypes.iter().any(|s| matches!(s, Subtype::Equip | Subtype::Continuous)) {
+            let free = self.players[env.me].spell_traps.iter().filter(|z| z.is_none()).count();
+            let need = if env.this.is_some_and(|t| t.loc == Location::Hand) { 2 } else { 1 };
+            if free < need {
+                return false;
+            }
+        }
+        let eff = c.effects[e].clone();
+        !self.target_options(&eff, env.me, r, None).is_empty()
+    }
+
     /// Set up the face-up card at `at` as equipped to (or linked with) the
     /// monster at `to`, as its own resolution would leave it: an Equip
     /// Spell's resolution runs with `to` as its target (its ATK/DEF, Snatch
@@ -1919,10 +1970,24 @@ impl Duel {
     pub fn attach_equip(&mut self, at: CardRef, to: CardRef) -> Result<(), String> {
         let id = self.card_at(at).ok_or("no card there")?;
         let name = self.card(id).map(|c| c.name.clone()).unwrap_or_default();
-        let target = self.card_at(to).and_then(|m| self.card(m)).map(|c| c.name.clone()).unwrap_or_default();
         let equip_spell = self.card(id).is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip));
         let effects = self.card(id).map(|c| c.effects.clone()).unwrap_or_default();
         if equip_spell {
+            return self.equip_by_resolution(at, to, true, &mut Vec::new());
+        }
+        self.attach_link(at, to, &name, &effects)
+    }
+
+    /// The face-up Equip Spell at `at` equips the monster at `to` as its
+    /// own resolution would, with `to` its target: `quiet` (a seed), with
+    /// no events and nothing triggered; else as a card's effect would
+    /// (Guardian Elma). `Err`: `to` isn't a correct target for it.
+    pub(super) fn equip_by_resolution(&mut self, at: CardRef, to: CardRef, quiet: bool, out: &mut Vec<Event>) -> Result<(), String> {
+        let id = self.card_at(at).ok_or("no card there")?;
+        let name = self.card(id).map(|c| c.name.clone()).unwrap_or_default();
+        let target = self.card_at(to).and_then(|m| self.card(m)).map(|c| c.name.clone()).unwrap_or_default();
+        let effects = self.card(id).map(|c| c.effects.clone()).unwrap_or_default();
+        {
             let eff = effects
                 .iter()
                 .find(|e| {
@@ -1956,18 +2021,28 @@ impl Duel {
                 }
             }
             self.effect_player = before;
-            self.spawned.truncate(spawned);
-            self.happenings.truncate(happenings);
+            if quiet {
+                self.spawned.truncate(spawned);
+                self.happenings.truncate(happenings);
+            } else {
+                out.extend(ev);
+            }
             self.picking = None;
-            return match self.field_card(at).and_then(|f| f.equipped_to) {
+            match self.field_card(at).and_then(|f| f.equipped_to) {
                 Some(_) => Ok(()),
                 None => Err(format!("{name} didn't equip to {target}")),
-            };
+            }
         }
+    }
+
+    /// A card that links (Call of the Haunted, Spellbinding Circle) set up
+    /// on the monster at `to` with its link's ties (a seed).
+    fn attach_link(&mut self, at: CardRef, to: CardRef, name: &str, effects: &[EffectDecl]) -> Result<(), String> {
+        let id = self.card_at(at).ok_or("no card there")?;
         // A link (Call of the Haunted, Spellbinding Circle): the ties its
         // `link(...)` gives.
         let mut flags = None;
-        for eff in &effects {
+        for eff in effects {
             let Some((s, i)) = self.script_of(eff, id) else { continue };
             let mut pos = s.effects[i].resolution as usize;
             while let Ok(ins) = decode(&s.bytes, &mut pos) {
