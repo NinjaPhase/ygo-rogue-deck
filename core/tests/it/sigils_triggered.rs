@@ -88,7 +88,7 @@ fn enter(d: &mut Duel, to: Phase) {
 }
 
 /// `src`: scripts for sigils that exist, in place of theirs.
-fn scripted(mine: &[&str], theirs: &[&str], src: &str) -> Duel {
+pub fn scripted(mine: &[&str], theirs: &[&str], src: &str) -> Duel {
     use duel_core::script::{self, Idents};
     let (data, mut db) = (rogue_data(), db());
     let all = script::compile_all(&[("s.ygo".to_string(), src.to_string())], &Idents::from_db(&db), &data.script_ids()).unwrap_or_else(|e| panic!("{e:?}"));

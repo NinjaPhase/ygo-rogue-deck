@@ -82,6 +82,13 @@ impl CardRef {
     }
 }
 
+/// What a monster copied from another card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Copied {
+    pub name: CardId,
+    pub level: u8,
+}
+
 /// A card that is on the field. Spells/traps use `FaceDownDefense` for "set"
 /// and `FaceUpAttack` for "face-up".
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -120,6 +127,21 @@ pub struct FieldCard {
     /// (Twin-Headed Behemoth's 1000).
     #[serde(default)]
     pub base_stats: Option<[i32; 2]>,
+    /// The monster it copied, while it is face-up (Perfect Adaptation; its
+    /// ATK and DEF are `base_stats`).
+    #[serde(default)]
+    pub copied: Option<Copied>,
+    /// The name it has this turn (Mimicry).
+    #[serde(default)]
+    pub name_turn: Option<(CardId, u32)>,
+    /// The cards it is treated as too, each in one turn (Tainted Goddess'
+    /// Blessing).
+    #[serde(default)]
+    pub treated_as: Vec<(CardId, u32)>,
+    /// Unaffected by other cards' effects till the end of this turn
+    /// (Blue-Eyes Radiance).
+    #[serde(default)]
+    pub unaffected_until: Option<u32>,
     /// Counters each removed instead of it being destroyed by another
     /// card's effect (Magic Reflector).
     #[serde(default)]
@@ -447,6 +469,10 @@ impl FieldCard {
             dealt_damage: None,
             flipped_turn: None,
             base_stats: None,
+            copied: None,
+            name_turn: None,
+            treated_as: Vec::new(),
+            unaffected_until: None,
             shields: 0,
             negated_turn: None,
             kept_until: None,
@@ -526,6 +552,10 @@ impl FieldCard {
         self.condemned = None;
         self.dealt_damage = None;
         self.base_stats = None;
+        self.copied = None;
+        self.name_turn = None;
+        self.treated_as.clear();
+        self.unaffected_until = None;
         self.shields = 0;
         self.pinned.clear();
         self.desert.clear();

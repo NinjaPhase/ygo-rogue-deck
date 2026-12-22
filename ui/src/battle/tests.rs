@@ -752,3 +752,99 @@ fn a_leading_optional_cost_is_asked_before_the_target() {
         assert_eq!(b.duel.players[HUMAN].monsters.iter().flatten().count(), 2);
     }
 }
+
+// ------------------------------------------------------------------ sigils the human activates
+
+/// [`scripted_battle`] in Main Phase 1, the human with those sigils, both
+/// fields and hands bare.
+fn sigil_battle(ids: &[&str], hand: &[CardId], extra: &[CardId]) -> Battle {
+    let mut db = CardDb::load(format!("{ROOT}/assets/data/cards/cards.db")).unwrap();
+    db.load_scripts_from(format!("{ROOT}/assets/data/cards")).unwrap();
+    let data = duel_core::rogue::RogueData::load(format!("{ROOT}/assets/data/rogue")).unwrap();
+    let mine: Vec<_> = ids.iter().map(|id| data.sigil(id).unwrap().duel_card(&db).unwrap()).collect();
+    let decks = [db.random_deck(40, 3, 5), db.random_deck(40, 3, 6)];
+    let cfg = DuelConfig { seed: 5, first_player: HUMAN, sigils: [mine, Vec::new()], ..Default::default() };
+    let (duel, events) = Duel::new(db, decks, cfg).unwrap();
+    let ai = RuleAgent::load(format!("{ROOT}/assets/data/ai/2004.json")).unwrap();
+    let mut b = Battle::new(duel, events, ai, "Opponent".into());
+    b.fx = Fx::instant([8000, 8000]);
+    b.sigils = b.duel.players[HUMAN]
+        .sigils
+        .iter()
+        .map(|c| SigilBadge { card: c.id, owner: HUMAN, name: String::new(), icon: Default::default(), text: String::new(), curse: false })
+        .collect();
+    to_main1(&mut b);
+    bare(&mut b, hand);
+    b.duel.players[HUMAN].extra = extra.to_vec().into();
+    b.forget_legal();
+    b
+}
+
+/// What the card list offers to pick now.
+fn listed(b: &Battle) -> Vec<CardRef> {
+    b.card_list().map(|(_, cards)| cards.into_iter().filter(|c| c.2).map(|c| c.0).collect()).unwrap_or_default()
+}
+
+#[test]
+fn the_sigils_button_lists_what_can_be_used_and_fusion_time_picks_its_materials_on_the_field() {
+    const FLAME_SWORDSMAN: CardId = 45231177;
+    const FLAME_MANIPULATOR: CardId = 34460851;
+    const MASAKI: CardId = 44287299;
+    const CELTIC: CardId = 91152256;
+    let mut b = sigil_battle(&["black_chaos_rite", "fusion_time"], &[], &[FLAME_SWORDSMAN]);
+    assert!(b.usable_sigils().is_none() && !b.open_sigils(), "neither can be used");
+    put(&mut b, HUMAN, 0, FLAME_MANIPULATOR);
+    put(&mut b, HUMAN, 1, CELTIC);
+    put(&mut b, HUMAN, 2, MASAKI);
+    assert!(b.open_sigils());
+    assert_eq!(listed(&b), [CardRef::sigil(HUMAN, 1)]);
+    // B: nothing used.
+    b.cancel();
+    assert!(b.selection.is_none() && b.usable_sigils().is_some());
+    b.open_sigils();
+    b.click(Some(CardRef::sigil(HUMAN, 1)));
+    // The Fusion Monster, in the grid (the only one: asked all the same).
+    assert!(b.pick_grid().is_some());
+    b.apply(Action::Pick { card: CardRef::extra(HUMAN, 0) });
+    b.tick();
+    let zone = |z| CardRef::monster(HUMAN, z);
+    let mut open = b.selectable();
+    open.sort_by_key(|r| r.idx);
+    assert_eq!(open, [zone(0), zone(2)], "only its materials");
+    b.click(Some(zone(2)));
+    assert!(!b.selectable().contains(&zone(1)));
+    b.click(Some(zone(0)));
+    drive(&mut b, |b| b.duel.prompt().kind == PromptKind::Idle);
+    assert_eq!(b.duel.players[HUMAN].monsters.iter().flatten().filter(|m| m.card == FLAME_SWORDSMAN).count(), 1);
+    assert_eq!(b.duel.players[HUMAN].graveyard.len(), 2);
+}
+
+#[test]
+fn a_sigils_cost_is_picked_on_the_field() {
+    const DARK_MAGICIAN: CardId = 46986414;
+    const DMOC: CardId = 40737112;
+    let mut b = sigil_battle(&["black_chaos_rite"], &[DMOC], &[]);
+    put(&mut b, HUMAN, 0, DARK_MAGICIAN);
+    put(&mut b, HUMAN, 1, DARK_MAGICIAN);
+    b.open_sigils();
+    b.click(Some(CardRef::sigil(HUMAN, 0)));
+    assert_eq!(b.selectable().len(), 2);
+    b.click(Some(CardRef::monster(HUMAN, 1)));
+    assert!(b.duel.players[HUMAN].monsters[1].is_none(), "Tributed");
+}
+
+#[test]
+fn a_spirit_that_may_stay_asks_whether_it_returns() {
+    const SUSA: CardId = 40473581;
+    for stays in [true, false] {
+        let mut b = sigil_battle(&["good_spirits"], &[SUSA], &[]);
+        b.apply(Action::NormalSummon { hand_idx: 0, tributes: Vec::new() });
+        drive(&mut b, |b| b.window_prompt().is_some_and(|w| w.title.contains("Return")));
+        let w = b.window_prompt().unwrap();
+        assert_eq!(w.title, "Return this card to the hand?");
+        b.run(w.options[stays as usize].1.clone());
+        drive(&mut b, |b| b.duel.turn == 2);
+        assert_eq!(b.duel.players[HUMAN].monsters.iter().flatten().count(), stays as usize);
+        assert_eq!(b.duel.players[HUMAN].hand.contains(&SUSA), !stays);
+    }
+}

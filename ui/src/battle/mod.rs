@@ -31,9 +31,10 @@ pub const AI_SEAT: PlayerId = 1 - HUMAN;
 /// picked, and whether it already is.
 pub type ListCard = (CardRef, CardId, bool, bool);
 
-/// Piles that are picked from a card list rather than on the field.
+/// What is picked from a card list rather than on the field: a pile's
+/// cards, and sigils.
 pub fn off_field(r: CardRef) -> bool {
-    matches!(r.loc, Location::Grave | Location::Extra | Location::Banished | Location::Deck)
+    matches!(r.loc, Location::Grave | Location::Extra | Location::Banished | Location::Deck | Location::Sigil)
 }
 
 /// A sigil or curse with duel effects (either player's), as the duel

@@ -70,11 +70,17 @@ impl Duel {
     }
 
     /// The effect `effect` of the sigil at `source` is used up: this turn
-    /// (`once_per_turn`) or this Duel (`once_per_duel`), by this copy.
+    /// (`once_per_turn`, `twice_per_turn`) or this Duel (`once_per_duel`),
+    /// by this copy.
     pub(super) fn sigil_used(&self, source: CardRef, effect: usize) -> bool {
         let Some(e) = self.card_at(source).and_then(|id| self.card(id)).and_then(|c| c.effects.get(effect)) else { return false };
         let Some(uid) = self.tracked(source).map(|t| t.uid) else { return false };
-        (e.once_per_turn || e.once_per_duel) && self.lasting.sigils.uses.iter().any(|&(u, k, turn)| u == uid && k == effect && (e.once_per_duel || turn == self.turn))
+        let most = match () {
+            _ if e.once_per_turn || e.once_per_duel => 1,
+            _ if e.twice_per_turn => 2,
+            _ => return false,
+        };
+        self.lasting.sigils.uses.iter().filter(|&&(u, k, turn)| u == uid && k == effect && (e.once_per_duel || turn == self.turn)).count() >= most
     }
 
     pub(super) fn use_sigil(&mut self, source: CardRef, effect: usize) {
@@ -208,7 +214,8 @@ impl Duel {
 
     /// The monster at `r` is about to leave its Monster Zone.
     pub(super) fn sigils_hear_leaving(&mut self, r: CardRef) {
-        let found = self.sigils_answering(event::MONSTER_LEFT_FIELD, r.player, 0, Some(r), News::default());
+        // Which monster it was (Oblivion Fusion Destruction).
+        let found = self.sigils_answering(event::MONSTER_LEFT_FIELD, r.player, 0, Some(r), News::by(self.tracked(r)));
         if let Some(uid) = self.tracked(r).map(|t| t.uid).filter(|_| !found.is_empty()) {
             self.lasting.sigils.left.push((uid, found));
         }

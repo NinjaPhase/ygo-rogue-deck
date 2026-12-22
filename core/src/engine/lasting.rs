@@ -467,7 +467,7 @@ impl Duel {
     /// Whether some `this_turn(...)` rule of `kind` holds for the monster at
     /// `r` now.
     pub(super) fn turn_rule(&self, kind: u16, r: CardRef) -> bool {
-        self.lasting.rules.iter().any(|t| t.kind == kind && t.turn == self.turn && self.turn_pred(t.player, t.card, t.pred, r))
+        !self.unaffected(r) && self.lasting.rules.iter().any(|t| t.kind == kind && t.turn == self.turn && self.turn_pred(t.player, t.card, t.pred, r))
     }
 
     /// `p`'s GY is under Necrovalley: nothing in it is banished or moved,
@@ -737,12 +737,12 @@ impl Duel {
             || self.live_rules(rule::OPPONENT_NO_ACTIVATION).into_iter().any(|(at, pred)| at.player != p && self.script_pred_on(at, pred, r))
     }
 
-    /// The effects a monster in a Monster Zone offers its player as they
+    /// The effects a monster in a Monster Zone (or a sigil) offers its player as they
     /// act freely, when it has more than one to start by hand: those with a
     /// way to use them (Orca Mega-Fortress of Darkness). `None`: it has not.
     pub(super) fn ignition_choice(&self, source: CardRef, id: CardId) -> Option<Vec<usize>> {
         let ignition = |e: &EffectDecl| e.trigger == Trigger::Ignition && !e.from_union;
-        if source.loc != Location::Monster || self.window.is_some() || !self.chain.is_empty() || self.card(id)?.effects.iter().filter(|e| ignition(e)).count() < 2 {
+        if !matches!(source.loc, Location::Monster | Location::Sigil) || self.window.is_some() || !self.chain.is_empty() || self.card(id)?.effects.iter().filter(|e| ignition(e)).count() < 2 {
             return None;
         }
         let usable = self.union_effects(source, id);
@@ -972,6 +972,7 @@ impl Duel {
                         sum_exact: false,
                         attack: None,
                         distinct: false,
+                        fusion: None,
                     });
                     return;
                 }

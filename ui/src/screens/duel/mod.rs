@@ -57,6 +57,7 @@ impl AppView {
         let chain_badge = prompt::chain_badge(b, w);
         let menu = menus::command_menu(b, w, h, &self.paths.glyphs, cx);
         let menu_button = menus::menu_button(bottom, cx);
+        let sigils_button = menus::sigils_button(b, bottom, &self.paths.glyphs, cx);
         #[cfg(feature = "seed")]
         let seeds = (b.pause == Some(screens::settings::PausePane::Seeds)).then(|| self.seed_list_pane(cx));
         #[cfg(not(feature = "seed"))]
@@ -90,6 +91,7 @@ impl AppView {
             .children(chain_badge)
             .children(menu)
             .children(b.result_text().is_none().then_some(menu_button))
+            .children(sigils_button)
             .children(list)
             .children(pick_grid)
             .children(result)

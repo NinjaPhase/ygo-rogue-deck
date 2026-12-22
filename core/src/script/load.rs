@@ -677,6 +677,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;
         d.once_per_turn = e.limit == limit::ONCE_PER_TURN;
         d.once_per_duel = e.limit == limit::ONCE_PER_DUEL;
+        d.twice_per_turn = e.limit == limit::TWICE_PER_TURN;
         d.optional = e.optional;
         d.smart_opponent = e.smart_opponent;
         d.unnegatable = e.unnegatable;

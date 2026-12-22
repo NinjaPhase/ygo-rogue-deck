@@ -165,7 +165,7 @@ impl Duel {
                 .map(|targets| Action::Activate { source: c.source, targets })
                 .collect();
             // Bait Doll's Trap is activated: no Pass.
-            if (eff.optional && !self.forcing && !self.copying) || out.is_empty() {
+            if ((eff.optional || self.may_stay(&c)) && !self.forcing && !self.copying) || out.is_empty() {
                 out.push(Action::Pass);
             }
             return out;
@@ -192,7 +192,7 @@ impl Duel {
                 for (zone, m) in me.monsters.iter().enumerate() {
                     let Some(m) = m else { continue };
                     let r = CardRef::monster(tp, zone);
-                    if m.placed_turn >= self.turn || m.position_changed_this_turn || self.locked(r).is_some() || self.position_kept(r) {
+                    if m.placed_turn >= self.turn && !self.sigil_rule(rule::CHANGES_POSITION_AT_ONCE, r) || m.position_changed_this_turn || self.locked(r).is_some() || self.position_kept(r) {
                         continue;
                     }
                     if m.position == Position::FaceDownDefense {
@@ -603,7 +603,7 @@ impl Duel {
         }
         // Cold Wave: no Spell/Trap Card is activated (their effects on the
         // field still are).
-        let spell_trap = card.kind != CardKind::Monster;
+        let spell_trap = matches!(card.kind, CardKind::Spell | CardKind::Trap);
         // A Union Monster that is an Equip Card by its own effect has its
         // `from: union;` effects, and only those.
         let as_equip = !spell_trap && source.loc == Location::SpellTrap;
@@ -891,6 +891,9 @@ impl Duel {
             (CardKind::Monster, Location::Hand, Trigger::Procedure) => !e.from_deck && !e.from_extra && own_main && p == self.turn_player && !self.special_locked(p, 0),
             // From the Deck (Metalzoa).
             (CardKind::Monster, Location::Deck, Trigger::Procedure) => e.from_deck && own_main && p == self.turn_player && !self.special_locked(p, 0),
+            // A sigil or curse: in your Main Phase, or a Quick Effect.
+            (CardKind::Sigil, Location::Sigil, Trigger::Ignition) => own_main,
+            (CardKind::Sigil, Location::Sigil, Trigger::Quick) => true,
             (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down && !e.from_hand,
             // Answering a card's activation: face-up, or face-down too with
             // `from: face_down;` (Big Shield Gardna).
@@ -911,6 +914,7 @@ impl Duel {
         sources.extend((0..SPELL_TRAP_ZONES).filter(|&z| pl.spell_traps[z].is_some()).map(|z| CardRef::spell_trap(p, z)));
         sources.extend(pl.field_zone.iter().map(|_| CardRef::field_zone(p)));
         sources.extend((0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)));
+        sources.extend((0..pl.sigils.len()).map(|i| CardRef::sigil(p, i)));
         // The opponent's face-up cards whose effect both players use, in
         // any window (Royal Oppression).
         {
@@ -1103,7 +1107,8 @@ impl Duel {
     /// with; empty when it can't be.
     pub(super) fn target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
         // A sigil's were checked as the event happened.
-        if eff.trigger != Trigger::Event && !self.script_conditions_hold(eff, me, Some(source), trigger_card) {
+        let free_ritual = self.card_at(source).is_some_and(|id| self.ritual_spell_free(me, id));
+        if eff.trigger != Trigger::Event && !free_ritual && !self.script_conditions_hold(eff, me, Some(source), trigger_card) {
             return Vec::new();
         }
         if self.is_sigil(source) && self.sigil_used(source, eff.script.effect as usize) {
@@ -1199,7 +1204,7 @@ impl Duel {
                             .filter_map(|r| {
                                 let id = self.card_at(r)?;
                                 // Either art of a card with two (Dark Magician).
-                                if self.db.alt_art(id) == self.db.alt_art(want) {
+                                if self.names_of(r).contains(&self.db.alt_art(want)) {
                                     Some((r, false))
                                 } else if !substituted && !materials_only && self.db.script(id).is_some_and(|s| s.substitute) {
                                     Some((r, true))

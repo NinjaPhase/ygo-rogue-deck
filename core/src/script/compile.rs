@@ -190,7 +190,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 "once_per_duel_by_name" => op::limit::ONCE_PER_DUEL_BY_NAME,
                 "once_per_battle" => op::limit::ONCE_PER_BATTLE,
                 "once_per_duel" if cx.rogue => op::limit::ONCE_PER_DUEL,
-                _ if cx.rogue && l != "once_per_turn" => return Err(err(pos, format!("a sigil's or curse's `limit:` is `once_per_turn` or `once_per_duel`, each copy its own, not `{l}`"))),
+                "twice_per_turn" if cx.rogue => op::limit::TWICE_PER_TURN,
+                _ if cx.rogue && l != "once_per_turn" => return Err(err(pos, format!("a sigil's or curse's `limit:` is `once_per_turn`, `twice_per_turn` or `once_per_duel`, each copy its own, not `{l}`"))),
                 // One use a turn between the card's effects that have it.
                 "once_per_turn_as_union" | "once_per_turn_shared" => op::limit::ONCE_PER_TURN_AS_UNION,
                 _ => return Err(err(pos, format!("`limit:` is `once_while_face_up`, `once_per_turn`, `once_per_turn_by_name`, `once_per_chain`, `once_per_duel_by_name`, `once_per_battle` or `once_per_turn_as_union`, not `{l}`"))),
@@ -644,6 +645,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
+    "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
+    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field",
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
     "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "opponent_draws_only_in_draw_phase", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "opponent_cannot_target", "no_battle_damage_while", "counts_effect_draws", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
@@ -3612,6 +3615,18 @@ impl Cx<'_> {
                 }
                 let known: Vec<&str> = op::rule::THIS_TURN.iter().map(|(n, _)| *n).collect();
                 self.err(&e.pos, format!("`this_turn` takes one of {} with a filter: this_turn(piercing(controlled))", known.join(", ")))
+            }
+            // Dragon Blood Fusion: the filter's Fusion Monster, then the card.
+            "lists_as_material" => {
+                self.arity(e, name, args, &[1], "a card: select(fusion & lists_as_material($out.1), 1, $user.extra_deck)")?;
+                if !pred {
+                    return self.err(&e.pos, "`lists_as_material` is a card's: use it in a filter, select(fusion & lists_as_material($out.1), 1, $user.extra_deck)");
+                }
+                self.op(Op::It);
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(Op::Query);
+                put_smart(&mut self.out, op::calls::query("lists_as_material"));
+                Ok(Ty::Bool)
             }
             // Level Up!: the filter's card, then the listing cards.
             "listed_by" => {

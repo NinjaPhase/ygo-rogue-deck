@@ -1,0 +1,32 @@
+{
+  "name": "Sigils you activate: Fusion Time, Black Chaos Rite, Mimicry, Living Monolith",
+  "desc": "Press Sigils (RB). Fusion Time: Flame Manipulator + Masaki make Flame Swordsman, no chain. Black Chaos Rite: Tribute Dark Magician for the Dark Magician of Chaos in your hand. Mimicry: Worm Drake becomes Summoned Skull (in their GY) this turn. Living Monolith: turn a monster face-down, twice. Silent Rite: Tribute for Black Luster Soldier.",
+  "seed": 7,
+  "round": 2,
+  "character": "yami_yugi",
+  "lp": 6000,
+  "sigils": ["fusion_time", "black_chaos_rite", "mimicry", "living_monolith", "silent_rite"],
+  "curses": [],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": ["Dark Magician of Chaos", "Black Luster Soldier", "Celtic Guardian"],
+      "extra": ["Flame Swordsman"],
+      "monsters": [
+        { "card": "Flame Manipulator", "pos": "atk" },
+        { "card": "Masaki the Legendary Swordsman", "pos": "atk" },
+        { "card": 46986414, "pos": "atk" },
+        { "card": "Worm Drake", "pos": "atk" }
+      ]
+    },
+    "them": {
+      "hand": ["Blue-Eyes White Dragon"],
+      "grave": ["Summoned Skull"],
+      "monsters": [{ "card": "Battle Ox", "pos": "atk" }]
+    }
+  }
+}

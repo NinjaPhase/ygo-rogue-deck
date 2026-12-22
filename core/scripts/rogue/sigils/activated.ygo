@@ -1,0 +1,172 @@
+// Sigils you activate yourself in your Main Phase. `maintenance: true` on
+// one is a Summon you perform, with no chain (rule `sigils-without-a-chain`).
+
+sigil black_chaos_rite {
+    effect {
+        label: "Once per Duel: You can Tribute 1 \"Dark Magician\" you control; Special Summon 1 \"Dark Magician of Chaos\" from your hand or Deck, ignoring its Summoning conditions.";
+        limit: once_per_duel;
+        cost: [ tribute(select(name == dark_magician, 1, $user.monster_zone)) ];
+        resolve: [ select(name == dark_magician_of_chaos & free_summonable, 1, $user.hand | $user.deck, 1), special_summon($out.1, ignore_conditions = true) ];
+    }
+}
+
+sigil herald_of_heaven {
+    effect {
+        label: "Once per Duel, while \"The Sanctuary in the Sky\" is face-up on the field: You can Tribute 1 Fairy monster; Special Summon 1 Level 7 or higher Fairy monster from your hand or Deck, ignoring its Summoning conditions.";
+        condition: [ on_field(name == the_sanctuary_in_the_sky) ];
+        limit: once_per_duel;
+        cost: [ tribute(select(monster & race == FAIRY, 1, $user.monster_zone)) ];
+        resolve: [
+            select(monster & race == FAIRY & level >= 7 & free_summonable, 1, $user.hand | $user.deck, 1),
+            special_summon($out.1, ignore_conditions = true)
+        ];
+    }
+}
+
+sigil dragon_lords_decree {
+    effect {
+        label: "Once per Duel: You can discard 2 Dragon monsters; Special Summon 1 Level 7 or higher Dragon monster from your hand.";
+        limit: once_per_duel;
+        cost: [ discard(select(monster & race == DRAGON, 2, $user.hand)) ];
+        resolve: [ select(monster & race == DRAGON & level >= 7 & summonable, 1, $user.hand, 1), special_summon($out.1) ];
+    }
+}
+
+sigil blue_eyes_radiance {
+    effect {
+        label: "Once per turn: You can send 3 \"Blue-Eyes White Dragon\" from your hand and/or face-up field to the GY; Special Summon 1 \"Blue-Eyes Shining Dragon\" from your hand or Deck, ignoring its Summoning conditions. It is unaffected by other card effects until the end of your opponent's next turn.";
+        limit: once_per_turn;
+        cost: [ send_to_graveyard(select(name == blue_eyes_white_dragon & !face_down, 3, $user.hand | $user.monster_zone)) ];
+        resolve: [
+            select(name == blue_eyes_shining_dragon & free_summonable, 1, $user.hand | $user.deck, 1),
+            unaffected_until_opponents_turn_ends(special_summon($out.1, ignore_conditions = true))
+        ];
+    }
+}
+
+sigil dragon_blood_fusion {
+    effect {
+        label: "Once per turn: You can banish 1 \"Blue-Eyes\" or \"Red-Eyes\" monster you control; Special Summon 1 Fusion Monster from your Extra Deck that lists the banished monster as Fusion Material, ignoring its Summoning conditions.";
+        limit: once_per_turn;
+        cost: [ banish(select(face_up & (archetype("Blue-Eyes") | archetype("Red-Eyes")) & material_of_your_fusion, 1, $user.monster_zone), 1) ];
+        resolve: [ special_summon(select(fusion & lists_as_material($out.1) & free_summonable, 1, $user.extra_deck, select = true), ignore_conditions = true) ];
+    }
+}
+
+sigil guardians_call {
+    effect {
+        label: "Once per turn: You can Special Summon 1 \"Guardian\" monster from your hand while you control a face-up Equip Spell that lists its name.";
+        maintenance: true;
+        limit: once_per_turn;
+        resolve: [ select(monster & archetype("Guardian") & its_card_is_face_up & summonable, 1, $user.hand, 1), special_summon($out.1) ];
+    }
+}
+
+sigil fusion_time {
+    effect {
+        label: "You can Fusion Summon 1 Fusion Monster from your Extra Deck, using monsters you control as Fusion Material, without \"Polymerization\".";
+        maintenance: true;
+        condition: [ can_fusion_summon(all(monster, $user.monster_zone)) ];
+        resolve: [ fusion_summon_with(all(monster, $user.monster_zone)) ];
+    }
+}
+
+sigil soul_fusion {
+    effect {
+        label: "Once per Duel: You can Fusion Summon 1 Fusion Monster from your Extra Deck by banishing its Fusion Materials from your GY. It cannot attack the turn it is Summoned.";
+        maintenance: true;
+        limit: once_per_duel;
+        condition: [ can_fusion_summon(all(monster, $user.graveyard)) ];
+        resolve: [ fusion_summon_banishing(all(monster, $user.graveyard), 1), cannot_attack_this_turn($out.1) ];
+    }
+}
+
+sigil silent_rite {
+    effect {
+        label: "Once per turn: You can Ritual Summon 1 Ritual Monster from your hand without a Ritual Spell Card, by Tributing monsters from your hand or field whose total Levels equal or exceed its Level.";
+        maintenance: true;
+        limit: once_per_turn;
+        condition: [ can_ritual_summon(all(monster, $user.hand)) ];
+        resolve: [ ritual_summon_from(all(monster, $user.hand)) ];
+    }
+}
+
+sigil spiritual_retribution {
+    effect {
+        label: "Once per Duel: You can Tribute Summon 1 Spirit monster from your hand by banishing monsters from your GY as the Tributes.";
+        maintenance: true;
+        limit: once_per_duel;
+        condition: [ can_summon_spirit() ];
+        resolve: [ tribute_summon_spirit() ];
+    }
+}
+
+sigil tainted_goddess_blessing {
+    effect {
+        label: "Once per turn, during your Main Phase: You can reveal 1 Fusion Monster in your Extra Deck that lists 2 Fusion Materials by name, then target 2 face-up monsters you control; until the end of this turn, they are treated as the Fusion Materials listed on the revealed monster.";
+        limit: once_per_turn;
+        cost: [ select(two_named_materials, 1, $user.extra_deck, 1), reveal($out.1) ];
+        // The first is the first Fusion Material it lists.
+        resolve: [
+            target(monster & face_up, 1, $user.monster_zone, 1),
+            target(monster & face_up, 1, all(monster, $user.monster_zone) - $target.1, 2),
+            treat_as_materials($out.1, $target.1, $target.2)
+        ];
+    }
+}
+
+sigil mimicry {
+    effect {
+        label: "Once per turn: You can target 1 face-up Reptile monster you control and 1 monster in either GY; until the end of this turn, the Reptile's name and original ATK/DEF become the same as that monster's.";
+        limit: once_per_turn;
+        resolve: [
+            target(face_up & race == REPTILE, 1, $user.monster_zone, 1),
+            target(monster, 1, ($user | $opp).graveyard, 2),
+            copy_monster_this_turn($target.1, $target.2)
+        ];
+    }
+}
+
+sigil jin_trio {
+    effect {
+        label: "● 1 or more: When one of them attacks an opponent's monster, that monster's ATK becomes 0 in the Damage Step, until the End Phase.";
+        continuous: [ attacked_monster_loses_atk(controlled & (name == sanga_of_the_thunder | name == kazejin | name == suijin)) ];
+    }
+    // Each of them has the effect, once per turn: its player says whose is used.
+    effect {
+        label: "● 2 or more: Once per turn, during your opponent's turn, when your opponent activates a monster effect or a Spell Card: You can negate that effect, then return that card to the hand.";
+        optional: true;
+        prompt: "Negate that effect and return the card to the hand?";
+        condition: [
+            when(activated($opp)),
+            turn_of($opp),
+            count(monster, $event.card) > 0,
+            (count(face_up & name == sanga_of_the_thunder, $user.monster_zone) > 0 & count(face_up & name == kazejin, $user.monster_zone) > 0) | (count(face_up & name == sanga_of_the_thunder, $user.monster_zone) > 0 & count(face_up & name == suijin, $user.monster_zone) > 0) | (count(face_up & name == kazejin, $user.monster_zone) > 0 & count(face_up & name == suijin, $user.monster_zone) > 0)
+        ];
+        cost: [ use_gift(select(face_up & gift_unused & (name == sanga_of_the_thunder | name == kazejin | name == suijin), 1, $user.monster_zone)) ];
+        resolve: [ negate_effect($event.card), return_to_hand($event.card) ];
+    }
+    effect {
+        label: "● 2 or more: Once per turn, during your opponent's turn, when your opponent activates a monster effect or a Spell Card: You can negate that effect, then return that card to the hand.";
+        optional: true;
+        prompt: "Negate that effect and return the card to the hand?";
+        condition: [
+            when(card_activated($opp)),
+            turn_of($opp),
+            count(spell, $event.card) > 0,
+            (count(face_up & name == sanga_of_the_thunder, $user.monster_zone) > 0 & count(face_up & name == kazejin, $user.monster_zone) > 0) | (count(face_up & name == sanga_of_the_thunder, $user.monster_zone) > 0 & count(face_up & name == suijin, $user.monster_zone) > 0) | (count(face_up & name == kazejin, $user.monster_zone) > 0 & count(face_up & name == suijin, $user.monster_zone) > 0)
+        ];
+        cost: [ use_gift(select(face_up & gift_unused & (name == sanga_of_the_thunder | name == kazejin | name == suijin), 1, $user.monster_zone)) ];
+        resolve: [ negate_effect($event.card), return_to_hand($event.card) ];
+    }
+    effect {
+        label: "● 3: Once per turn: You can Special Summon \"Gate Guardian\" from your Deck, ignoring its Summoning conditions.";
+        limit: once_per_turn;
+        condition: [
+            count(face_up & name == sanga_of_the_thunder, $user.monster_zone) > 0,
+            count(face_up & name == kazejin, $user.monster_zone) > 0,
+            count(face_up & name == suijin, $user.monster_zone) > 0
+        ];
+        resolve: [ select(name == gate_guardian & free_summonable, 1, $user.deck, 1), special_summon($out.1, ignore_conditions = true) ];
+    }
+}

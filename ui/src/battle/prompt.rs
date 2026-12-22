@@ -194,6 +194,15 @@ const ACTIVATE_Q: &str = "Activate the effect of a card?";
 impl Battle {
     /// "Activate the effect of a card?" (`title` ends with it).
     fn activate_or(&self, title: String, chain: Vec<ChainLink>, acts: Vec<Action>, no: Action) -> WindowPrompt {
+        // One sigil's effect (it isn't on the field to click), or whether a
+        // Spirit monster returns: Yes is enough to say which card.
+        let mut sources = acts.iter().filter_map(super::action_subject);
+        let first = sources.next().filter(|r| r.loc == Location::Sigil || self.duel.choosing_to_stay());
+        if let Some(source) = first.filter(|r| sources.all(|s| s == *r))
+            && let Some(yes) = super::activation(source, acts.clone(), self.always_select(source), self.duel.window_card())
+        {
+            return WindowPrompt { stacked: true, ..WindowPrompt::new(title, chain, vec![("Yes".into(), yes), ("No".into(), Then::Apply(no))]) };
+        }
         WindowPrompt::activate_or(title, chain, acts, no)
     }
 
@@ -293,7 +302,8 @@ impl Battle {
                 return None;
             }
             let acts: Vec<Action> = legal.into_iter().filter(|a| matches!(a, Action::Activate { .. })).collect();
-            let mut w = self.activate_or(ACTIVATE_Q.into(), Vec::new(), acts, Action::Pass);
+            let q = if self.duel.choosing_to_stay() { "Return this card to the hand?" } else { ACTIVATE_Q };
+            let mut w = self.activate_or(q.into(), Vec::new(), acts, Action::Pass);
             if w.source.is_none()
                 && let Some(id) = self.duel.choosing_card().map(|(id, _)| id).or_else(|| self.duel.card_at(source))
             {

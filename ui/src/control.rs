@@ -19,6 +19,8 @@
 //! {"cmd":"shot","path":"out/x.png"}       a PNG of the window, once still
 //!                                         ("settle":false: right away)
 //! {"cmd":"end_duel","won":true}           end the duel on screen
+//! {"cmd":"seed","path":"seeds/x.json"}   open a seed's duel (docs/SEEDS.md;
+//!                                         with the `seed` feature too)
 //! {"cmd":"quit"}
 //! ```
 //!
@@ -395,6 +397,22 @@ async fn serve(window: AnyWindowHandle, view: Entity<AppView>, rx: Receiver<Cmd>
                 let won = cmd.get("won").and_then(Value::as_bool).unwrap_or(true);
                 match view.update(cx, |v, cx| v.control_end_duel(won, cx)) {
                     Ok(()) => {
+                        let still = idle(window, &view, IDLE_DEFAULT, cx).await;
+                        Ok(json!({ "still": still, "state": state(&view, cx) }))
+                    }
+                    Err(e) => Err(e),
+                }
+            }
+            #[cfg(feature = "seed")]
+            "seed" => {
+                let path = PathBuf::from(cmd.get("path").and_then(Value::as_str).unwrap_or_default());
+                let read = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()));
+                match read.and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string())) {
+                    Ok(seed) => {
+                        view.update(cx, |v, cx| {
+                            v.seed_path = Some(path);
+                            v.start_seed(&seed, cx)
+                        });
                         let still = idle(window, &view, IDLE_DEFAULT, cx).await;
                         Ok(json!({ "still": still, "state": state(&view, cx) }))
                     }

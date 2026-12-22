@@ -1,0 +1,117 @@
+// Fusion sigils you activate yourself in your Main Phase. `maintenance:
+// true` on an effect is a Summon you perform, with no chain (rule
+// `sigils-without-a-chain`).
+
+sigil spirit_sanctuary {
+    effect {
+        label: "Spirit monsters you control gain 500 ATK.";
+        continuous: [ boost(spirit & controlled, 500, 0) ];
+    }
+    effect {
+        label: "Spirit monsters you control may stay on the field during the End Phase.";
+        continuous: [ may_stay_on_field(spirit & controlled) ];
+    }
+    effect {
+        label: "You can Tribute Summon Spirit monsters by banishing monsters from your GY in place of Tributes.";
+        maintenance: true;
+        condition: [ can_summon_spirit() ];
+        resolve: [ tribute_summon_spirit() ];
+    }
+    effect {
+        label: "Whenever a monster returns from the field to your hand, gain 500 LP.";
+        condition: [ when(monster_returned_to_hand($user)) ];
+        resolve: [ gain_lp($user, 500) ];
+    }
+}
+
+sigil living_monolith {
+    effect {
+        label: "Rock monsters you control gain 600 ATK/DEF.";
+        continuous: [ boost(race == ROCK & controlled, 600, 600) ];
+    }
+    effect {
+        label: "Rock monsters you control can change their battle positions the turn they are Summoned or Set.";
+        continuous: [ can_change_position_at_once(race == ROCK & controlled) ];
+    }
+    effect {
+        label: "Twice per turn, during your Main Phase: You can change 1 face-up monster you control to face-down Defense Position.";
+        limit: twice_per_turn;
+        condition: [ count(monster & face_up & !token, $user.monster_zone) > 0 ];
+        resolve: [ change_position(select(monster & face_up & !token, 1, $user.monster_zone), position = set) ];
+    }
+}
+
+sigil perfect_adaptation {
+    effect {
+        label: "Reptile monsters you control gain 600 ATK.";
+        continuous: [ boost(race == REPTILE & controlled, 600, 0) ];
+    }
+    effect {
+        label: "Reptile monsters you control are also treated as every Type and Attribute.";
+        continuous: [ every_type_and_attribute(race == REPTILE & controlled) ];
+    }
+    effect {
+        label: "Once per turn: You can target 1 monster in either GY; the names, Levels and original ATK/DEF of all face-up Reptile monsters you control become that monster's, while they stay face-up.";
+        limit: once_per_turn;
+        condition: [ count(face_up & race == REPTILE, $user.monster_zone) > 0 ];
+        resolve: [ target(monster, 1, ($user | $opp).graveyard, 1), copy_monster(all(face_up & race == REPTILE, $user.monster_zone), $target.1) ];
+    }
+}
+
+sigil maelstrom {
+    effect {
+        label: "WATER monsters you control gain 400 ATK/DEF.";
+        continuous: [ boost(attribute == WATER & controlled, 400, 400) ];
+    }
+    effect {
+        label: "Each time a WATER monster you control is destroyed by battle, return the monster that destroyed it to the hand.";
+        condition: [ when(monster_destroyed($user, by = battle)), count(attribute == WATER, $event.card) > 0, count(monster, $event.by) > 0 ];
+        resolve: [ return_to_hand($event.by) ];
+    }
+    effect {
+        label: "Once per turn, during your Main Phase, if you control 3 or more face-up WATER monsters: You can target 1 card your opponent controls; return it to the hand.";
+        limit: once_per_turn;
+        condition: [ count(face_up & attribute == WATER, $user.monster_zone) >= 3 ];
+        resolve: [ target(card, 1, $opp.field, 1), return_to_hand($target.1) ];
+    }
+}
+
+sigil oblivion_fusion_destruction {
+    effect {
+        label: "Once per Duel: You can Fusion Summon 1 Fusion Monster from your Extra Deck by banishing its Fusion Materials from your Deck.";
+        prompt: "Banish Fusion Materials from your Deck";
+        maintenance: true;
+        limit: once_per_duel;
+        condition: [ can_fusion_summon(all(monster, $user.deck)) ];
+        resolve: [ fusion_summon_banishing(all(monster, $user.deck), 1), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Once per Duel: You can Fusion Summon 1 Fusion Monster from your Extra Deck by banishing its Fusion Materials from your GY.";
+        prompt: "Banish Fusion Materials from your GY";
+        maintenance: true;
+        limit: once_per_duel;
+        condition: [ can_fusion_summon(all(monster, $user.graveyard)) ];
+        resolve: [ fusion_summon_banishing(all(monster, $user.graveyard), 1) ];
+    }
+    effect {
+        label: "Each time a Fusion Summoned monster you control leaves the field: Special Summon the Fusion Materials used for its Fusion Summon from your GY or banishment, if possible.";
+        condition: [ when(monster_left_field($user)), count(fusion_summoned, $event.card) > 0 ];
+        resolve: [
+            select(summonable, free_zones($user), materials_of_the_one_that_left(), 1),
+            special_summon($out.1)
+        ];
+    }
+}
+
+sigil unbound_rite {
+    effect {
+        label: "You can Ritual Summon 1 Ritual Monster from your hand or Extra Deck without a Ritual Spell Card, by Tributing monsters from your hand or field whose total Levels equal or exceed its Level.";
+        maintenance: true;
+        condition: [ can_ritual_summon(all(monster, $user.hand | $user.extra_deck)) ];
+        resolve: [ ritual_summon_from(all(monster, $user.hand | $user.extra_deck)) ];
+    }
+    effect {
+        label: "Ritual Spell Cards you activate can Ritual Summon any Ritual Monster from your hand, Deck or Extra Deck, without Tributing.";
+        continuous: [ ritual_spells_need_no_tributes(card) ];
+    }
+}

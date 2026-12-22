@@ -1084,6 +1084,7 @@ CARD_INTERPRETATIONS.md first: it is **not a card**.
 | `destroyed.ygo` | answer a monster being destroyed, or leaving the field |
 | `cards.ygo` | answer cards that move or are activated: drawn, sent to the GY, returned to the hand |
 | `lp.ygo` | answer LP: paid, gained, or lost to an effect |
+| `activated.ygo` | you activate yourself, in your Main Phase |
 
 A sigil with a boost and a trigger goes with its trigger. A new kind of
 effect gets a new group file with a first line saying what it holds; `ygoc`
@@ -1145,8 +1146,8 @@ curse frailty {
   `can_attack_directly(face_up & controlled)`. One that protects "this
   monster" on a card protects every monster the filter holds for.
 - **Effects that trigger** work as described below.
-- **Not yet:** effects the player activates themselves, choices made in the
-  run, the start of the Duel, the opening hand and hand size. They compile,
+- **Effects you activate** work as described at the end of this section.
+- **Not yet:** choices made in the run, the start of the Duel, the opening hand and hand size. They compile,
   but nothing in the Duel starts them: don't script a sigil that needs one,
   or the game would offer it with that part missing (rule `no-shortcuts`).
 - **What the run does** (coins, the shop, starting LP, turn order) stays in
@@ -1192,7 +1193,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 - The player whose event it is may be `$user`, `$opp` or `$user | $opp`.
 - **"You can":** `optional: true;` with a `prompt:`. Without it the effect is
   mandatory.
-- **`limit: once_per_turn`** or **`once_per_duel`**, for each copy (rule
+- **`limit: once_per_turn`**, **`twice_per_turn`** or **`once_per_duel`**, for each copy (rule
   `sigil-copies-have-their-own-uses`). "Each time" has none.
 - **`maintenance: true`**: no chain. Only for those listed in the rule
   `sigils-without-a-chain`.
@@ -1200,6 +1201,71 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
   resolves.
 - Test one with `common::sigil_duel` and `run`, which uses every trigger
   (`core/tests/it/sigils_triggered.rs`).
+
+### Effects you activate
+
+```
+sigil dragon_blood_fusion {
+    effect {
+        label: "Once per turn: You can banish 1 ...; Special Summon 1 ...";
+        limit: once_per_turn;
+        cost: [ banish(select(face_up & archetype("Blue-Eyes") & material_of_your_fusion, 1, $user.monster_zone), 1) ];
+        resolve: [ special_summon(select(fusion & lists_as_material($out.1) & free_summonable, 1, $user.extra_deck, select = true), ignore_conditions = true) ];
+    }
+}
+```
+
+An effect with no `when(...)` or `during(...)` is one its player starts in
+their own Main Phase, from the Duel screen's Sigils button (RB). With
+`speed: quick;` it can also answer a chain, in either turn.
+
+- **What comes before the ";" is the `cost:`**, paid as it is activated.
+- **It must never be offered when it can't finish.** A top-level
+  `select(...)` in `resolve:` is required to have its cards; a nested one
+  (`special_summon(select(...))`) isn't, so name what it needs in the cost's
+  filter or a `condition:`. A cost that would use up the only card to Special
+  Summon, or leave no zone for it, is refused by itself (Dragon Lord's
+  Decree, Blue-Eyes Radiance).
+- **No chain:** `maintenance: true;`, only for the rule
+  `sigils-without-a-chain`.
+- **Two effects to activate:** each needs a `prompt:`, its name in the menu
+  that asks which (Oblivion Fusion Destruction).
+- **"Ignoring its Summoning conditions"** is `ignore_conditions = true`, with
+  `free_summonable` in the filter in place of `summonable`.
+
+| Call | What it does |
+|---|---|
+| `can_fusion_summon(cards)` | A Fusion Monster can be Fusion Summoned with some of them. The `condition:` of the two below |
+| `fusion_summon_with(cards[, out])` | The player picks the Fusion Monster, then its materials among the cards, sent to the GY (Fusion Time) |
+| `fusion_summon_banishing(cards[, out])` | The same, banishing them (Soul Fusion) |
+| `can_ritual_summon(cards)`, `ritual_summon_from(cards[, out])` | One of those Ritual Monsters, Tributing from the hand and field (Silent Rite) |
+| `can_summon_spirit()`, `tribute_summon_spirit()` | Tribute Summon a Spirit monster from the hand, banishing monsters from the GY as its Tributes. It is the turn's Normal Summon (Spirit Sanctuary) |
+| `materials_of_the_one_that_left()` | After `when(monster_left_field(...))`: its Fusion Materials now in the user's GY or banished (Oblivion Fusion Destruction) |
+| `unaffected_until_opponents_turn_ends(cards)` | Other cards' effects don't affect those monsters till the opponent's next turn ends (Blue-Eyes Radiance) |
+| `treat_as_materials(fusion, a, b)` | This turn `a` is also treated as the first material the Fusion Monster lists, `b` as the second (Tainted Goddess' Blessing) |
+| `copy_monster_this_turn(cards, of)` | Their name and original ATK/DEF become that card's this turn (Mimicry) |
+| `copy_monster(cards, of)` | And their Level, while they stay face-up (Perfect Adaptation) |
+| `use_gift(cards)` | Those monsters used the effect the sigil gives each of them this turn (Jin Trio) |
+
+| Filter word | Holds for |
+|---|---|
+| `lists_as_material(cards)` | A Fusion Monster that lists one of those cards |
+| `material_of_your_fusion` | A card some Fusion Monster in your Extra Deck lists, that you could Special Summon |
+| `two_named_materials` | A Fusion Monster with exactly 2 materials, named |
+| `its_card_is_face_up` | A monster Summoned only while you control the card its text names, and you do (Guardian's Call) |
+| `gift_unused` | A monster that hasn't used its `use_gift` this turn |
+| `fusion_summoned` | A Fusion Summoned monster on the field |
+
+| Lasting rule | While you have the sigil |
+|---|---|
+| `every_type_and_attribute(filter)` | Those face-up monsters are every Type and Attribute (Perfect Adaptation) |
+| `attacked_monster_loses_atk(filter)` | An opponent's monster they attack has 0 ATK from the Damage Step to the End Phase (Jin Trio) |
+| `can_change_position_at_once(filter)` | They can change position, or be Flip Summoned, the turn they came (Living Monolith) |
+| `ritual_spells_need_no_tributes(card)` | Your Ritual Spells can Ritual Summon any Ritual Monster from your hand, Deck or Extra Deck with no Tributes; asked, when Tributing is possible too (Unbound Rite) |
+| `may_stay_on_field(filter)` | You are asked whether each Spirit monster returns to the hand (Good Spirits) |
+
+Test one as in `core/tests/it/sigils_activated.rs`: `start` uses the sigil,
+`finish` answers its picks in order.
 
 Once compiled, a sigil or curse with a script is offered in the game
 (`RogueData::gate`), and a fusion is made once the fusion itself has one.

@@ -261,6 +261,9 @@ impl AppView {
                         if !(b.human_to_act() && !b.phase_choices().iter().any(|r| r.enabled)) {
                             v.push((PadButton::X, "Phases"));
                         }
+                        if b.usable_sigils().is_some() {
+                            v.push((PadButton::Rb, "Use a sigil"));
+                        }
                         v.push((PadButton::A, "Hold: full chain"));
                         if b.window_prompt().is_some_and(|w| w.no_index().is_some()) {
                             v.push((PadButton::B, "No"));

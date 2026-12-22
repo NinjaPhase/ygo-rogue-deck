@@ -988,6 +988,24 @@ pub mod calls {
         // cards' `lists:` give (Level Up!: "listed in the sent monster's
         // text"). Compiled with the filter's card first.
         ("listed_by", "cc", 'b'),
+        // A sigil's from here on. The user can Fusion Summon a Fusion
+        // Monster with some of those cards (Fusion Time).
+        ("can_fusion_summon", "c", 'b'),
+        // They can Ritual Summon one of those cards, Tributing from their
+        // hand and field (Silent Rite).
+        ("can_ritual_summon", "c", 'b'),
+        // They can Tribute Summon a Spirit monster from their hand by
+        // banishing monsters from their GY as its Tributes, as this turn's
+        // Normal Summon (Spirit Sanctuary).
+        ("can_summon_spirit", "", 'b'),
+        // `lists_as_material(card)`, in a filter: the Fusion Monster lists
+        // that card as a Fusion Material (Dragon Blood Fusion). Compiled
+        // with the filter's card first.
+        ("lists_as_material", "cc", 'b'),
+        // The Fusion Materials of the Fusion Summoned monster that just left
+        // the field, now in the user's GY or banished (Oblivion Fusion
+        // Destruction).
+        ("materials_of_the_one_that_left", "", 'c'),
         // The activation that opened this window only draws cards: it does
         // nothing but draw, however it resolves (Muko).
         ("only_draws", "", 'b'),
@@ -1199,6 +1217,36 @@ pub mod calls {
         // Each player takes n for each card a card's effect drew them while
         // this card was face-up this turn, at the same time (Greed).
         ("greed_damage", "i", 'n'),
+        // A sigil's from here on. Fusion Summon: the player picks the
+        // Fusion Monster, then its Fusion Materials among those cards, sent
+        // to the GY (Fusion Time) ...
+        ("fusion_summon_with", "c", 'c'),
+        // ... or banished (Soul Fusion).
+        ("fusion_summon_banishing", "c", 'c'),
+        // Ritual Summon one of those cards: the player picks it, its
+        // Tributes from their hand and field, and its position (Silent
+        // Rite).
+        ("ritual_summon_from", "c", 'c'),
+        // Tribute Summon a Spirit monster from the hand: the player picks
+        // it and the monsters in their GY banished as its Tributes (Spirit
+        // Sanctuary).
+        ("tribute_summon_spirit", "", 'n'),
+        // Those monsters are unaffected by other cards' effects till the
+        // end of the opponent's next turn (Blue-Eyes Radiance).
+        ("unaffected_until_opponents_turn_ends", "c", 'n'),
+        // Till the end of this turn, the second card's monster is also
+        // treated as the first Fusion Material the first card lists, the
+        // third's as the second (Tainted Goddess' Blessing).
+        ("treat_as_materials", "ccc", 'n'),
+        // Those monsters' name and original ATK/DEF become the second
+        // card's till the end of this turn (Mimicry).
+        ("copy_monster_this_turn", "cc", 'n'),
+        // ... and their Level, while they stay face-up (Perfect
+        // Adaptation).
+        ("copy_monster", "cc", 'n'),
+        // Those monsters used the effect the sigil gives each of them this
+        // turn (Jin Trio; the filter `gift_unused`).
+        ("use_gift", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1639,6 +1687,25 @@ pub mod rule {
     /// `counts_effect_draws(this_card)`: while it is face-up, it counts the
     /// cards each player draws by card effects this turn (Greed).
     pub const COUNTS_EFFECT_DRAWS: u16 = 143;
+    /// `every_type_and_attribute(<filter>)`: a sigil's; face-up monsters it
+    /// holds for are every Type and Attribute (Perfect Adaptation).
+    pub const EVERY_TYPE_AND_ATTRIBUTE: u16 = 144;
+    /// `attacked_monster_loses_atk(<filter>)`: a sigil's; the ATK of an
+    /// opponent's monster attacked by a monster it holds for becomes 0 in
+    /// the Damage Step, till the End Phase (Jin Trio).
+    pub const ATTACKED_LOSES_ATK: u16 = 145;
+    /// `can_change_position_at_once(<filter>)`: a sigil's; monsters it
+    /// holds for can change their position (and be Flip Summoned) the turn
+    /// they came (Living Monolith).
+    pub const CHANGES_POSITION_AT_ONCE: u16 = 146;
+    /// `ritual_spells_need_no_tributes(this_card)`: a sigil's; Ritual Spell
+    /// Cards its player activates can Ritual Summon any Ritual Monster from
+    /// their hand, Deck or Extra Deck with no Tributes (Unbound Rite).
+    pub const FREE_RITUAL_SPELLS: u16 = 147;
+    /// `may_stay_on_field(<filter>)`: a sigil's; the controller of a Spirit
+    /// monster it holds for says whether it returns to the hand in the End
+    /// Phase (Spirit Sanctuary).
+    pub const MAY_STAY_ON_FIELD: u16 = 148;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1737,6 +1804,11 @@ pub mod rule {
         ("opponent_cannot_target", OPPONENT_UNTARGETABLE),
         ("no_battle_damage_while", NO_BATTLE_DAMAGE_WHILE),
         ("counts_effect_draws", COUNTS_EFFECT_DRAWS),
+        ("every_type_and_attribute", EVERY_TYPE_AND_ATTRIBUTE),
+        ("attacked_monster_loses_atk", ATTACKED_LOSES_ATK),
+        ("can_change_position_at_once", CHANGES_POSITION_AT_ONCE),
+        ("ritual_spells_need_no_tributes", FREE_RITUAL_SPELLS),
+        ("may_stay_on_field", MAY_STAY_ON_FIELD),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -2065,6 +2137,8 @@ pub mod limit {
     /// `once_per_duel`: a sigil's, each copy its own (rule
     /// `sigil-copies-have-their-own-uses`).
     pub const ONCE_PER_DUEL: u16 = 7;
+    /// `twice_per_turn`: a sigil's, each copy its own (Living Monolith).
+    pub const TWICE_PER_TURN: u16 = 8;
     /// `once_per_turn_as_union`: a Union Monster's equip and unequip, one
     /// of them each turn, on the monster and as an Equip Card.
     pub const ONCE_PER_TURN_AS_UNION: u16 = 60;
@@ -2627,6 +2701,20 @@ tests! {
     // It could be Special Summoned now ignoring its Summoning conditions
     // (Level Up!): `summonable` without them.
     FREE_SUMMONABLE = "free_summonable",
+    // A Fusion Monster that lists exactly 2 Fusion Materials by name
+    // (Tainted Goddess' Blessing).
+    TWO_NAMED_MATERIALS = "two_named_materials",
+    // A Fusion Monster in the effect's user's Extra Deck lists it as a
+    // Fusion Material (Dragon Blood Fusion).
+    MATERIAL_OF_YOUR_FUSION = "material_of_your_fusion",
+    // Its text says it is Summoned only while its summoner controls a card
+    // it names, and they do (Guardian's Call).
+    ITS_CARD_IS_FACE_UP = "its_card_is_face_up",
+    // A monster on the field that hasn't used the effect a sigil gives it
+    // this turn (Jin Trio).
+    GIFT_UNUSED = "gift_unused",
+    // A Fusion Summoned monster on the field.
+    FUSION_SUMMONED = "fusion_summoned",
 }
 
 /// What a `lists:` entry lists a card for.

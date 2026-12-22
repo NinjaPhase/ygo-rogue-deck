@@ -241,7 +241,7 @@
     "atk": 600,
     "def": 600,
     "fusion": ["granite_heart", "restless_stone", "jar_of_echoes"],
-    "effect_text": "Rock monsters you control gain 600 ATK/DEF, and can change their battle positions the turn they are Summoned or Set. Twice per turn, during your Main Phase: You can change 1 face-up monster you control to face-down Defense Position.",
+    "effect_text": "Rock monsters you control can change their battle positions the turn they are Summoned or Set. Twice per turn, during your Main Phase: You can change 1 face-up monster you control to face-down Defense Position.",
     "effects": [
       {"trigger": {"on": "passive"}, "statics": [{"static": "fresh_position_change", "filter": {"zone": ["monster"], "controller": "you", "race": "rock"}, "unlimited": true}]},
       {"ask": "Change a face-up monster you control to face-down Defense Position?", "trigger": {"on": "ignition"}, "times_per_turn": 2, "condition": [{"if": "count", "filter": {"zone": ["monster"], "controller": "you", "owner": "you", "kind": "monster", "face_up": true, "subtype_not": "token"}, "min": 1}], "operation": [{"op": "pick", "name": "m", "filter": {"zone": ["monster"], "controller": "you", "owner": "you", "kind": "monster", "face_up": true, "subtype_not": "token"}, "prompt": "Choose a monster to change to face-down Defense Position", "good": true}, {"op": "set_face_down", "what": {"select": "chosen", "name": "m"}}]}
@@ -269,7 +269,7 @@
     "races": ["reptile"],
     "atk": 600,
     "fusion": ["mimicry", "cold_blood"],
-    "effect_text": "Reptile monsters you control gain 600 ATK, and are also treated as every Type and Attribute. Once per turn: You can target 1 monster in either GY; the names, Levels and original ATK/DEF of all face-up Reptile monsters you control become that monster's, while they stay face-up.",
+    "effect_text": "Reptile monsters you control are also treated as every Type and Attribute. Once per turn: You can target 1 monster in either GY; the names, Levels and original ATK/DEF of all face-up Reptile monsters you control become that monster's, while they stay face-up.",
     "effects": [
       {"trigger": {"on": "passive"}, "statics": [{"static": "all_types_and_attributes", "filter": {"zone": ["monster"], "controller": "you", "race": "reptile", "face_up": true}}]},
       {"ask": "Give your Reptile monsters the name, Level and ATK/DEF of a monster in a GY?", "trigger": {"on": "ignition"}, "once_per_turn_by_name": true, "condition": [{"if": "count", "filter": {"zone": ["monster"], "controller": "you", "race": "reptile", "face_up": true}, "min": 1}], "choose": [{"name": "gy", "filter": {"zone": ["grave"], "kind": "monster"}, "prompt": "Target a monster in either GY to copy"}], "operation": [{"op": "copy_name_and_stats", "what": {"select": "all", "filter": {"zone": ["monster"], "controller": "you", "race": "reptile", "face_up": true}}, "of": {"select": "chosen", "name": "gy"}, "level": true, "forever": true}]}

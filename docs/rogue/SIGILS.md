@@ -22,12 +22,16 @@ Sigil text follows Problem-Solving Card Text, and says "LP", never "Life Points"
   a file for each kind of effect), in YGOScript
   ([YGOSCRIPT.md](../cards/YGOSCRIPT.md), section 9b), compiled to
   `assets/data/cards/sigils.dat`. Their old JSON effects (`effects`,
-  `start`) stay in the sigil files as data. 118 are scripted:
-  boosts (plain, counted, conditional), triggered effects, some rules; `ygoc --check sigils` lists what is left. One whose duel half has
+  `start`) stay in the sigil files as data. 138 are scripted:
+  boosts (plain, counted, conditional), triggered effects, effects you
+  activate, some rules; `ygoc --check sigils` lists what is left. One whose duel half has
   no script is never offered (`RogueData::gate`).
 - **In the Duel:** `apply_curses` puts the scripted ones in force in
   `DuelConfig::sigils`, less those Relic Seal seals, and each is in its
   holder's `Player::sigils` (`Location::Sigil`), which is no zone of cards.
+- **Using one:** while a sigil can be used, the Duel screen has a Sigils
+  button above Menu (RB on a controller, W on the keyboard). It lists those
+  sigils to pick from (`Battle::open_sigils`).
 
 ## Fusions
 

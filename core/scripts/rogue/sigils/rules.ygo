@@ -1,0 +1,8 @@
+// Sigils that only change a rule while you have them.
+
+sigil good_spirits {
+    effect {
+        label: "Spirit monsters you control do not have to return to the hand during the End Phase. You choose for each one.";
+        continuous: [ may_stay_on_field(spirit & controlled) ];
+    }
+}

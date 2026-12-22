@@ -2253,6 +2253,31 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
     Level Up Chain, Grandmaster's Scroll.
   - Not doubled: Stand Tall, Reversed Remedy, The Third Gate (one count) and
     Sword and Shield (two would switch back).
+- `sigils-in-your-main-phase` - A sigil effect you activate is used in your
+  own Main Phase, when nothing is on the chain, unless its text says
+  otherwise. Its cost ("You can Tribute 1 ...;") is paid even if the effect
+  is then stopped, and that uses it up.
+- `unaffected-by-cards-not-sigils` - Blue-Eyes Radiance's Shining Dragon is
+  unaffected by every other card's effects, its player's too: destruction,
+  removal, ATK changes, position. It can still be targeted, Tributed, used as
+  a material and beaten in battle. Sigils and curses still affect it (rule
+  `sigils-are-not-cards`). "Your opponent's next turn" ends with that turn's
+  End Phase.
+- `treated-as-is-in-addition` - Tainted Goddess' Blessing: the two monsters
+  keep their own names too, and the first one chosen is the first material
+  listed. It lasts the turn, for any Fusion Summon.
+- `copied-while-face-up` - Perfect Adaptation's copy (name, Level, original
+  ATK/DEF) ends if the monster is turned face-down or leaves; Mimicry's ends
+  with the turn. Only what the text lists is copied: no effects, Type or
+  Attribute. Boosts go on top.
+- `oblivion-gives-back-what-it-can` - Oblivion Fusion Destruction returns the
+  leaving Fusion Monster's own materials, however it was Fusion Summoned, from
+  your GY or banishment. With too few zones you pick which.
+- `jin-trio-each-has-the-negate` - The negate is an effect each of "Sanga of
+  the Thunder", "Kazejin" and "Suijin" gains, so it is once per turn for each
+  one you control, and you pick whose is used. As upstream. (for review)
+- `maelstrom-once-per-turn` - Maelstrom returns 1 card once per turn, as its
+  text says. Upstream gives each WATER monster its own use. (for review)
 - `fused-sigils-replace-their-pieces` - A fusion's pieces are used up, so in
   the Duel only the fusion's own text and limits exist: it shares no "once
   per" use with a piece, and has a piece's effect only if its text says so.

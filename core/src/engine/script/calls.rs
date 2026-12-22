@@ -31,6 +31,10 @@ fn as_cards(v: Option<Value>) -> Vec<CardRef> {
     }
 }
 
+/// `FieldCard::used_turn`'s mark for the effect a sigil gives a monster (Jin
+/// Trio), whose own effects are numbered from 0.
+const GIFT: u16 = u16::MAX;
+
 fn as_int(v: Option<Value>) -> i32 {
     match v {
         Some(Value::Int(n)) => n,
@@ -303,6 +307,14 @@ impl Duel {
             }
             // Level Up!: no Summoning condition, no proper summon needed.
             card_test::FREE_SUMMONABLE => data.is_some_and(|c| c.is_monster() && !c.is_token()) && !self.placing_banned(env, r),
+            card_test::TWO_NAMED_MATERIALS => self.two_named_materials(r),
+            card_test::MATERIAL_OF_YOUR_FUSION => (0..self.players[env.me].extra.len()).any(|i| {
+                let fusion = CardRef::extra(env.me, i);
+                self.lists_as_material(fusion, r) && self.card_at(fusion).is_some_and(|id| !self.cannot_place(env.me, id, true, &[r]) && !self.summon_banned(env.me, id) && !(self.prohibitions() && self.prohibited_name(id)))
+            }),
+            card_test::ITS_CARD_IS_FACE_UP => self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::CONTROL_FACE_UP).is_some() && !self.needs_face_up_card(env.me, id)),
+            card_test::GIFT_UNUSED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.used_turn.contains(&(GIFT, self.turn))),
+            card_test::FUSION_SUMMONED => self.fusion_summoned(r),
             _ => false,
         }
     }
@@ -363,6 +375,21 @@ impl Duel {
                 let uid = this.map(|f| f.uid);
                 Value::Int(self.lasting.effect_draws.iter().filter(|d| Some(d.0) == uid && d.2 == self.turn).map(|d| d.3 as i32).sum())
             }
+            "can_fusion_summon" => {
+                let pool = as_cards(st.stack.pop());
+                Value::Int(self.can_fusion_summon(env.me, &pool) as i32)
+            }
+            "can_ritual_summon" => {
+                let from = as_cards(st.stack.pop());
+                Value::Int(self.can_ritual_summon(env.me, &from) as i32)
+            }
+            "can_summon_spirit" => Value::Int(self.can_summon_spirit(env.me) as i32),
+            "lists_as_material" => {
+                let of = as_cards(st.stack.pop());
+                let fusion = as_cards(st.stack.pop());
+                Value::Int(fusion.first().is_some_and(|&f| of.iter().any(|&r| self.lists_as_material(f, r))) as i32)
+            }
+            "materials_of_the_one_that_left" => Value::Cards(self.left_materials(env.me, env.news.by)),
             "listed_by" => {
                 let by = as_cards(st.stack.pop());
                 let it = as_cards(st.stack.pop());
@@ -548,6 +575,56 @@ impl Duel {
         let (me, turn) = (ctx.me, self.turn);
         let face_up = |d: &Self, r: CardRef| r.loc == Location::Monster && d.field_card(r).is_some_and(|m| m.position.is_face_up());
         match name {
+            "fusion_summon_with" | "fusion_summon_banishing" | "ritual_summon_from" => {
+                let from = as_cards(st.stack.pop());
+                let done = match name {
+                    "ritual_summon_from" => self.ritual_from(&from, ctx, ev),
+                    _ => self.fuse_from(&from, name == "fusion_summon_banishing", ctx, ev),
+                };
+                match done {
+                    Some(done) => st.stack.push(Value::Cards(done)),
+                    None => {
+                        st.stack.push(Value::Cards(from));
+                        st.pc = at;
+                        return false;
+                    }
+                }
+            }
+            "tribute_summon_spirit" => {
+                if !self.spirit_from_hand(ctx, ev) {
+                    st.pc = at;
+                    return false;
+                }
+            }
+            "unaffected_until_opponents_turn_ends" => {
+                let until = if self.turn_player == me { turn + 1 } else { turn + 2 };
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.unaffected_until = Some(until);
+                    }
+                }
+            }
+            "treat_as_materials" => {
+                let b = as_cards(st.stack.pop()).first().copied();
+                let a = as_cards(st.stack.pop()).first().copied();
+                if let Some(&fusion) = as_cards(st.stack.pop()).first() {
+                    self.treat_as_materials(fusion, [a, b]);
+                }
+            }
+            "copy_monster_this_turn" | "copy_monster" => {
+                let of = as_cards(st.stack.pop());
+                let onto = as_cards(st.stack.pop());
+                if let Some(&of) = of.first() {
+                    self.copy_monster(&onto, of, name == "copy_monster_this_turn");
+                }
+            }
+            "use_gift" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
+                        m.used_turn.push((GIFT, turn));
+                    }
+                }
+            }
             "dora_of_fate" => {
                 if let Some(&r) = as_cards(st.stack.pop()).first().filter(|&&r| face_up(self, r)) {
                     let level = self.level_of(r) as i32;

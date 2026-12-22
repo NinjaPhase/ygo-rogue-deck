@@ -661,6 +661,8 @@ impl AppView {
                 self.audio.play(Sfx::Button);
                 cx.notify();
             }
+            // The sigils the human can use now, in a list.
+            PadEvent::Press(PadButton::Rb) if self.battle_mut().is_some_and(|b| b.open_sigils()) => cx.notify(),
             PadEvent::Press(PadButton::Lb | PadButton::Rb) if self.battle_mut().is_some_and(|b| !b.list_sides().is_empty()) => {
                 // Picking from both players' piles (Monster Reborn): LB / RB
                 // the other side's cards.

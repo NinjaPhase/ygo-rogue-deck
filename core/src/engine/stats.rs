@@ -361,8 +361,11 @@ impl Duel {
 
     /// The Level of the card at `r`.
     pub fn level_of(&self, r: CardRef) -> u8 {
+        // Perfect Adaptation: the Level it copied.
+        let copied = self.field_card(r).filter(|f| r.loc == Location::Monster && f.position.is_face_up()).and_then(|f| f.copied);
         let level = match self.trap_monster_at(r) {
             Some(t) => t.level,
+            None if copied.is_some() => copied.map_or(0, |c| c.level),
             None => self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.level),
         };
         // A Legendary Ocean, Demotion: in the hand, or face-up on the field.
@@ -390,6 +393,10 @@ impl Duel {
     /// on the field is the Type a face-up DNA Surgery declared.
     pub fn races_of(&self, r: CardRef) -> Vec<String> {
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            // Perfect Adaptation.
+            if self.every_type(r) {
+                return crate::effects::RACES.iter().map(|x| x.to_string()).collect();
+            }
             // D. Tribe: this turn.
             if let Some(t) = self.turn_race(r.player) {
                 return vec![crate::effects::RACES[t].to_string()];
@@ -398,7 +405,7 @@ impl Duel {
             if let Some(t) = self.side_race(r.player) {
                 return vec![crate::effects::RACES[t].to_string()];
             }
-            if let Some(d) = self.declared_race() {
+            if let Some(d) = self.declared_race().filter(|_| !self.unaffected(r)) {
                 return vec![crate::effects::RACES[d].to_string()];
             }
             if let Some(t) = self.trap_monster_at(r) {
@@ -456,7 +463,7 @@ impl Duel {
     /// The card at `by` is a Spell, whose effects leave the monster at `r`
     /// alone (not Non-Spellcasting Area's own).
     fn immune_to(&self, r: CardRef, by: CardRef) -> bool {
-        self.card_at(by).and_then(|id| self.card(id)).is_some_and(|c| c.kind == crate::card::CardKind::Spell)
+        self.unaffected_by(r, by) || self.card_at(by).and_then(|id| self.card(id)).is_some_and(|c| c.kind == crate::card::CardKind::Spell)
             && (self.own_rule(r, rule::SPELL_IMMUNE)
                 || self.live_rules(rule::UNAFFECTED_BY_OTHER_SPELLS).into_iter().any(|(at, pred)| at != by && self.script_pred_on(at, pred, r))
                 || !self.rules(rule::OPPONENT_SPELL_IMMUNE).is_empty() && self.live_rules(rule::OPPONENT_SPELL_IMMUNE).iter().any(|&(at, pred)| at.player != by.player && self.script_pred_on(at, pred, r)))
@@ -533,6 +540,9 @@ impl Duel {
         // Scroll of Bewitchment on it, DNA Transplant: the one that came
         // last (rule `dna-transplant`).
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            if self.every_type(r) {
+                return crate::effects::ATTRIBUTES.iter().map(|x| x.to_string()).collect();
+            }
             let equip = |eq: CardRef| {
                 let f = self.field_card(eq).filter(|f| f.position.is_face_up())?;
                 let d = f.declared.filter(|&d| (d as usize) < crate::effects::ATTRIBUTES.len())?;
@@ -540,7 +550,7 @@ impl Duel {
                 gives.then_some((f.declared_at, d as usize))
             };
             let given = self.equips_of(r).into_iter().filter_map(|(_, eq)| equip(eq)).chain(self.declared_attribute());
-            if let Some((_, d)) = given.max_by_key(|&(at, _)| at) {
+            if let Some((_, d)) = given.max_by_key(|&(at, _)| at).filter(|_| !self.unaffected(r)) {
                 return vec![crate::effects::ATTRIBUTES[d].to_string()];
             }
             if let Some(t) = self.trap_monster_at(r) {
@@ -606,6 +616,10 @@ impl Duel {
     /// loop).
     fn negated_by(&self, r: CardRef, negators: &[(CardRef, u16)], depth: u8) -> bool {
         let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { return false };
+        // Blue-Eyes Radiance: no card's effect touches it.
+        if self.unaffected(r) {
+            return false;
+        }
         // A Spell/Trap as a monster (Magical Hats): no effects.
         if f.hat {
             return true;
@@ -653,9 +667,10 @@ impl Duel {
             })
     }
 
-    /// A rule of `kind` of a face-up card holds for the card at `r`.
+    /// A rule of `kind` of a face-up card holds for the card at `r`, which
+    /// that card's effects affect.
     pub(super) fn rule_holds(&self, kind: u16, r: CardRef) -> bool {
-        self.live_rules(kind).into_iter().any(|(at, pred)| self.script_pred_on(at, pred, r))
+        self.live_rules(kind).into_iter().any(|(at, pred)| !self.unaffected_by(r, at) && self.script_pred_on(at, pred, r))
     }
 
     /// [`Self::rules`] of the cards whose effects aren't negated.
@@ -677,7 +692,7 @@ impl Duel {
     /// The lasting effects of `p`'s sigils, then curses: no card negates
     /// them (rule `only-sigils-negate-sigils`; Relic Seal's are not in the
     /// Duel at all).
-    fn sigil_effects(&self, p: PlayerId) -> impl Iterator<Item = (CardRef, &Continuous)> {
+    pub(super) fn sigil_effects(&self, p: PlayerId) -> impl Iterator<Item = (CardRef, &Continuous)> {
         let of = move |(i, s): (usize, &Card)| self.card(s.id).into_iter().flat_map(CardData::continuous).map(move |c| (CardRef::sigil(p, i), c));
         self.players[p].sigils.iter().enumerate().flat_map(of)
     }
@@ -875,7 +890,7 @@ impl Duel {
             return true;
         }
         self.continuous().into_iter().any(|(p, at, c)| match c {
-            Continuous::CannotAttackIf { who, pred } => players_for(who, p).contains(&r.player) && self.script_pred_on(at, pred, r),
+            Continuous::CannotAttackIf { who, pred } => !self.unaffected_by(r, at) && players_for(who, p).contains(&r.player) && self.script_pred_on(at, pred, r),
             _ => false,
         })
     }
@@ -891,7 +906,7 @@ impl Duel {
             Continuous::Piercing => at == r,
             Continuous::EquippedPiercing => self.is_equipped_to(at, r),
             // Dragon's Rage.
-            Continuous::Rule { kind: rule::PIERCING_IF, pred } => self.script_pred_on(at, pred, r),
+            Continuous::Rule { kind: rule::PIERCING_IF, pred } => !self.unaffected_by(r, at) && self.script_pred_on(at, pred, r),
             _ => false,
         })
     }
@@ -972,7 +987,7 @@ impl Duel {
     }
 
     pub(super) fn rule_on(&self, kind: u16, r: CardRef) -> bool {
-        self.live_rules(kind).into_iter().any(|(at, pred)| self.script_pred_on(at, pred, r))
+        self.live_rules(kind).into_iter().any(|(at, pred)| !self.unaffected_by(r, at) && self.script_pred_on(at, pred, r))
     }
 
     /// Who picks the attack target of the monster at `r`, if not its

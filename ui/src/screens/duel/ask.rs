@@ -372,6 +372,29 @@ pub(super) fn tile_body(id: impl Into<ElementId>, w: f32, path: Option<ImageSour
         .children(badge)
 }
 
+/// A sigil's tile in a card list, a card's size: its icon and its name.
+pub(super) fn sigil_tile(id: impl Into<ElementId>, w: f32, s: &SigilBadge, badge: Option<Div>) -> Stateful<Div> {
+    div()
+        .id(id)
+        .relative()
+        .flex_none()
+        .w(px(w))
+        .h(px(w * CARD_RATIO))
+        .cursor_pointer()
+        .border_1()
+        .border_color(theme::cya(0.25))
+        .bg(theme::ca(theme::BG, 0.92))
+        .p(px(6.0))
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(6.0))
+        .child(sigil_art(s, w * 0.6))
+        .child(div().w_full().text_center().text_size(px(12.0)).line_height(px(14.0)).text_color(theme::fg()).child(s.name.clone()))
+        .children(badge)
+}
+
 /// A sigil's or curse's art, `size` square: the sigil's icon in a cyan
 /// frame, or a curse's skull on blood red (it has no card picture).
 pub(crate) fn sigil_art(s: &SigilBadge, size: f32) -> Div {

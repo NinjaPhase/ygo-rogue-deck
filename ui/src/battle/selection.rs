@@ -191,9 +191,10 @@ impl Battle {
         // Every card the effect offers, those picked already included (to
         // pick them back).
         if let SelKind::HandPick { .. } | SelKind::FieldPick { .. } = sel.kind {
-            // A Ritual Summon's Tributes: those that still leave a way to
+            // A Ritual Summon's Tributes, a Fusion Summon's materials:
+            // those that still leave a way to
             // finish, and the ones picked (to take back).
-            if self.duel.pick_ritual().is_some() {
+            if self.duel.pick_narrows() {
                 let mut out = sel.picked.clone();
                 out.extend(self.duel.pick_allowed(&sel.picked));
                 return out;

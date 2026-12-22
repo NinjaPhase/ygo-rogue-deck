@@ -214,6 +214,12 @@ impl Duel {
                     let name = self.card_at(card).map(|id| self.name_key(id));
                     p.options.retain(|&r| r == card || self.card_at(r).map(|id| self.name_key(id)) != name);
                 }
+                // The next Fusion Material: one the others can go with.
+                if let Some(id) = p.fusion {
+                    p.picked.push(card);
+                    let pool = p.options.clone();
+                    p.options.retain(|&r| r == card || self.fusion_completes(p.player, id, &pool, &[&p.picked[..], &[r]].concat()));
+                }
                 // More to pick: ask again.
                 if p.take(card) {
                     self.picking = Some(p);

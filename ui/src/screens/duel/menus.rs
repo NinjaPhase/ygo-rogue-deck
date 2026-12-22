@@ -155,6 +155,24 @@ pub(super) fn menu_button(bottom: f32, cx: &mut Context<AppView>) -> Div {
     ))
 }
 
+/// The sigils that can be used now, over the pause menu's button (RB on a
+/// controller); nothing while there are none.
+pub(super) fn sigils_button(b: &Battle, bottom: f32, glyphs: &Path, cx: &mut Context<AppView>) -> Option<Div> {
+    b.usable_sigils()?;
+    let glyph = nav::glyph(glyphs, cx.global::<PadNav>(), PadButton::Rb);
+    Some(div().absolute().right_3().bottom(px(bottom + 48.0)).occlude().child(nav::button(
+        Target::new("sigils-open"),
+        Btn::new("sigils-open").icon("auto_awesome").label("Sigils").small().child(glyph),
+        false,
+        cx,
+        |this, _, _| {
+            if let Some(b) = this.battle_mut() {
+                b.open_sigils();
+            }
+        },
+    )))
+}
+
 /// "Surrender?", once asked.
 pub(super) fn surrender_modal(b: &Battle, cx: &mut Context<AppView>) -> Option<Div> {
     b.confirm_surrender.then(|| {

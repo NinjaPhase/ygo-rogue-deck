@@ -479,6 +479,17 @@ impl Link {
     }
 }
 
+/// The Tributes of a Normal Summon or Set, already paid.
+pub(super) struct TributesPaid {
+    pub(super) count: usize,
+    /// Those in the GY: who controlled each, where it is, its card.
+    pub(super) own: Vec<(PlayerId, CardRef, Option<CardId>)>,
+    /// Each one's card in the GY and printed ATK.
+    pub(super) mats: Vec<(Option<Tracked>, i32)>,
+    /// Their original ATK.
+    pub(super) atks: Vec<i32>,
+}
+
 /// A pick waiting on a player (see `PromptKind::Pick`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Picking {
@@ -515,6 +526,10 @@ pub(super) struct Picking {
     pub(super) attack: Option<(usize, AttackTarget)>,
     /// No two cards of the same name (Mustering of the Dark Scorpions).
     pub(super) distinct: bool,
+    /// The Fusion Materials of this Fusion Monster, picked one at a time:
+    /// only cards that still leave a way to have them all; `picked` holds
+    /// the picks.
+    pub(super) fusion: Option<CardId>,
 }
 
 impl Picking {
@@ -537,6 +552,7 @@ impl Picking {
             sum_exact: false,
             attack: None,
             distinct: false,
+            fusion: None,
         }
     }
 

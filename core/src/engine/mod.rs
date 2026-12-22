@@ -61,6 +61,7 @@ mod counters;
 mod returns;
 mod restrict;
 mod sigils;
+mod sigil_uses;
 
 #[derive(Debug, Clone)]
 pub struct Duel {
@@ -263,6 +264,12 @@ pub struct Duel {
     /// The player whose activations are being listed (Royal Oppression's
     /// effect is whoever's asks).
     asking_for: std::cell::Cell<Option<PlayerId>>,
+    /// A sigil's filter is being read for "every Type and Attribute": the
+    /// Types are the monster's without it.
+    reading_types: std::cell::Cell<bool>,
+    /// The cards a sigil's cost would take, while it is asked whether it
+    /// could still do what it must: no zone has them.
+    paying_with: std::cell::RefCell<Vec<CardRef>>,
     /// Monsters whose attacks pierce, or can be direct, this turn.
     turn_grants: Vec<TurnGrant>,
     /// Players who may activate a Trap Card from the hand, each once, and in
@@ -531,6 +538,8 @@ impl Duel {
             struggle_marks: Vec::new(),
             effect_link: None,
             asking_for: std::cell::Cell::new(None),
+            reading_types: std::cell::Cell::new(false),
+            paying_with: std::cell::RefCell::new(Vec::new()),
             last_turn: None,
             name_locks: Vec::new(),
             summon_triggers: Vec::new(),
@@ -913,6 +922,17 @@ impl Duel {
                 c.max = Some(most);
             }
         }
+        // A sigil's two targets do different things (Mimicry; Tainted
+        // Goddess' Blessing, whose first is the first Fusion Material).
+        if self.is_sigil(source) {
+            let targets = out.iter_mut().filter(|c| c.name.starts_with("target") && c.prompt.is_empty());
+            let targets: Vec<&mut Choice> = targets.collect();
+            if targets.len() == 2 {
+                for (c, n) in targets.into_iter().zip(["first", "second"]) {
+                    c.prompt = format!("Choose the {n} target");
+                }
+            }
+        }
         // A cost that may be nothing (Spell Shield Type-8), but not now.
         if let [c] = out.as_mut_slice()
             && c.min == 0
@@ -1035,6 +1055,12 @@ impl Duel {
         self.picking.as_ref().and_then(|p| p.ritual)
     }
 
+    /// Whether each card picked narrows what may be picked next: a Ritual
+    /// Summon's Tributes, or a Fusion Summon's materials.
+    pub fn pick_narrows(&self) -> bool {
+        self.picking.as_ref().is_some_and(|p| p.ritual.is_some() || p.fusion.is_some())
+    }
+
     /// The cards that may be picked after `picked` (the UI's picks, before
     /// they are sent): for a Ritual Summon, only those that still leave a
     /// way to finish; otherwise every option not picked.
@@ -1049,6 +1075,10 @@ impl Duel {
                     if p.sum_exact { self.level_sum_completes(&p.options, &with, level) } else { self.ritual_completes(p.player, &p.options, &with, level) }
                 })
                 .collect(),
+            None if p.fusion.is_some() => {
+                let id = p.fusion.unwrap_or_default();
+                rest.filter(|&r| self.fusion_completes(p.player, id, &p.options, &[&p.picked[..], picked, &[r]].concat())).collect()
+            }
             None if p.distinct => {
                 let name = |r: CardRef| self.card_at(r).map(|id| self.name_key(id));
                 rest.filter(|&r| picked.iter().all(|&q| name(q) != name(r))).collect()

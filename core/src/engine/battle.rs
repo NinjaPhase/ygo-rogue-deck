@@ -403,6 +403,10 @@ impl Duel {
                 ev.push(Event::Flip { player: op, zone, card: def.card });
             }
         }
+        // Jin Trio.
+        if let AttackTarget::Monster(zone) = target {
+            self.attacked_loses_atk(CardRef::monster(tp, attacker), CardRef::monster(op, zone));
+        }
         // Disc Fighter attacks a monster in Defense Position: its effect,
         // before damage calculation.
         let a = CardRef::monster(tp, attacker);

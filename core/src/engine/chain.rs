@@ -53,6 +53,7 @@ impl Duel {
         let field_effect = eff.field_effect;
         let once = eff.once_while_face_up;
         let per_copy = eff.once_per_turn;
+        let eff_unchained = eff.maintenance;
         // The card it answers: the summoned monster, the card activated.
         let answered = self.fits(eff, me, source, self.window.map(|w| w.cause)).flatten();
         let cost_picks = self.script_cost_picks(eff, id, targets.len());
@@ -62,13 +63,19 @@ impl Duel {
             self.summon_procedure(source, id, effect, targets, ev);
             return;
         }
+        // A sigil's Summon, performed as one of your own would be (rule
+        // `sigils-without-a-chain`).
+        if self.is_sigil(source) && eff_unchained {
+            self.resolve_unchained(me, source, id, effect, trigger, targets, true, ev);
+            return;
+        }
         let cause = self.window.take().map(|w| w.cause);
         if self.chain.is_empty() {
             self.chain_cause = cause;
         }
         let turn = self.turn;
         let field = self.card(id).is_some_and(|c| c.subtypes.contains(&Subtype::Field));
-        let spell_trap = self.card(id).is_some_and(|c| c.kind != CardKind::Monster);
+        let spell_trap = self.card(id).is_some_and(|c| matches!(c.kind, CardKind::Spell | CardKind::Trap));
         // An effect of a face-up Spell/Trap, not its activation (Type
         // Zero Magic Crusher's discard).
         let card_activation = spell_trap && trigger != Trigger::Ignition && !field_effect;
@@ -539,6 +546,12 @@ impl Duel {
         if let Some(now) = c.is.and_then(|t| self.find(t)) {
             c.source = now;
         }
+        // A sigil's Summon with no chain, chosen among its effects.
+        if c.trigger == Trigger::Ignition && self.is_sigil(c.source) && self.card(c.card).and_then(|d| d.effects.get(c.effect)).is_some_and(|e| e.maintenance) {
+            self.count_use(c.player, c.source, c.card, c.effect);
+            self.resolve_pending(c, targets, true, ev);
+            return;
+        }
         // A trigger of a summon starts the chain that answers the summon:
         // the summon's own windows are this chain's (as ygopro).
         if self.chain.is_empty() {
@@ -841,9 +854,9 @@ impl Duel {
     /// `hand_idx`, Tributing the monsters in `tributes` (zones).
     pub(super) fn normal_summon(&mut self, tp: PlayerId, hand_idx: usize, tributes: &[usize], set: bool, counts: bool, ev: &mut Vec<Event>) {
         self.lasting.batch += 1;
-        let before = self.spawned.len();
         // The Tributed monsters, in the GY, and who controlled each (Zolga
         // under Soul Exchange), for the trigger once the monster is placed.
+        let before = self.spawned.len();
         let mut tributed_own = Vec::new();
         let mut mats = Vec::new();
         let atks: Vec<i32> = tributes.iter().map(|&z| self.original_atk_of(crate::action::tribute_ref(tp, z))).collect();
@@ -864,6 +877,12 @@ impl Duel {
         // has succeeded, in its window, or once it was negated.
         let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(tributed);
+        self.normal_summon_paid(tp, hand_idx, TributesPaid { count: tributes.len(), own: tributed_own, mats, atks }, set, counts, ev);
+    }
+
+    /// [`Self::normal_summon`], its Tributes gone already.
+    pub(super) fn normal_summon_paid(&mut self, tp: PlayerId, hand_idx: usize, paid: TributesPaid, set: bool, counts: bool, ev: &mut Vec<Event>) {
+        let TributesPaid { count, own: tributed_own, mats, atks } = paid;
         let moved = self.players[tp].hand.remove(hand_idx);
         let card = moved.id;
         // Light of Intervention: a Set is a Normal Summon in face-up
@@ -882,7 +901,7 @@ impl Duel {
         // effects, with the monster as the event's card (Skull Knight #2),
         // once the summon has succeeded, as the Tributes' other triggers.
         let before = self.spawned.len();
-        self.lasting.tribute_summoned = if tributes.is_empty() { None } else { self.tracked(CardRef::monster(tp, zone)) };
+        self.lasting.tribute_summoned = if count == 0 { None } else { self.tracked(CardRef::monster(tp, zone)) };
         for (whose, at, id) in tributed_own {
             if let Some(id) = id {
                 self.spawn_trigger_for(whose, at, id, Trigger::TributedForSummon, Some(CardRef::monster(tp, zone)));
@@ -891,7 +910,7 @@ impl Duel {
         let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(tributed);
         if let Some(m) = self.players[tp].monsters[zone].as_mut() {
-            m.tributes = tributes.len() as u8;
+            m.tributes = count as u8;
             m.tributed = mats;
         }
         // A Tribute Set isn't a Tribute Summon (Great Maju Garzett).

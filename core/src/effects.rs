@@ -63,6 +63,8 @@ pub struct EffectDecl {
     pub event_kinds: u16,
     /// `limit: once_per_duel;`: a sigil's, each copy its own.
     pub once_per_duel: bool,
+    /// `limit: twice_per_turn;`: a sigil's, each copy its own.
+    pub twice_per_turn: bool,
     pub event_by: Controller,
     pub from_field: bool,
     /// `from: field;` on a Spell/Trap: the effect of the face-up card, not

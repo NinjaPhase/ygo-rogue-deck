@@ -231,6 +231,29 @@ impl Battle {
         }
     }
 
+    /// The human's sigils with an effect to activate now, as they act
+    /// freely: which of them is picked in a list, then what it asks for.
+    pub fn usable_sigils(&self) -> Option<Then> {
+        if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle || self.selection.is_some() || self.menu.is_some() || self.viewer.is_some() {
+            return None;
+        }
+        let acts: Vec<Action> = self
+            .legal()
+            .into_iter()
+            .filter(|a| matches!(a, Action::Activate { source, .. } if source.player == HUMAN && source.loc == Location::Sigil))
+            .collect();
+        (!acts.is_empty()).then(|| Then::Select(Selection::new("Choose a sigil to use".into(), SelKind::Activation, acts)))
+    }
+
+    /// Open the list of them (the Sigils button, RB). Whether there was
+    /// one.
+    pub fn open_sigils(&mut self) -> bool {
+        let open = !self.phase_overlay && !self.confirm_surrender && self.pause.is_none() && self.log_view.is_none() && self.window_prompt().is_none();
+        let Some(then) = self.usable_sigils().filter(|_| open) else { return false };
+        self.run(then);
+        true
+    }
+
     /// The menu of your Extra Deck, GY or banished cards: Activate (when
     /// one of its cards can be, now: pick which, then what it asks for, such
     /// as XY-Dragon Cannon's materials or Last Will's summon), then Check
