@@ -158,10 +158,7 @@ impl Duel {
                 if let Some(l) = self.chain.get_mut(li) {
                     l.targets.push(t);
                 }
-                p.options.retain(|&r| r != card);
-                p.min = p.min.saturating_sub(1);
-                p.max = p.max.saturating_sub(1);
-                if p.max > 0 && !p.options.is_empty() {
+                if p.take(card) {
                     self.picking = Some(p);
                     return;
                 }
@@ -180,10 +177,7 @@ impl Duel {
                     return;
                 }
                 // More to pick: ask again.
-                p.options.retain(|&r| r != card);
-                p.min = p.min.saturating_sub(1);
-                p.max = p.max.saturating_sub(1);
-                if p.max > 0 && !p.options.is_empty() {
+                if p.take(card) {
                     self.picking = Some(p);
                     return;
                 }

@@ -388,6 +388,28 @@ pub(super) struct Pending {
     pub(super) effect: usize,
 }
 
+impl Link {
+    /// The link `c` makes with these targets: an effect's activation, till
+    /// `card_activation` says otherwise.
+    pub(super) fn of(c: &Pending, targets: Vec<(CardRef, CardId, Tracked)>) -> Link {
+        Link {
+            player: c.player,
+            source: c.source,
+            card: c.card,
+            trigger: c.trigger,
+            is: c.is,
+            targets,
+            trigger_card: c.trigger_card,
+            trigger_id: c.trigger_id,
+            negated: false,
+            card_activation: false,
+            effect: c.effect,
+            left: Vec::new(),
+            declared: None,
+        }
+    }
+}
+
 /// A pick waiting on a player (see `PromptKind::Pick`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Picking {
@@ -422,6 +444,37 @@ pub(super) struct Picking {
     /// The monster to Tribute for an attack, not an effect's pick (Panther
     /// Warrior): the attacker's zone and its target, attacking once picked.
     pub(super) attack: Option<(usize, AttackTarget)>,
+}
+
+impl Picking {
+    /// `player` picks `min` to `max` of `options` for `card`: a plain pick,
+    /// the other fields as their notes say when they aren't used.
+    pub(super) fn new(player: PlayerId, card: CardId, prompt: String, options: Vec<CardRef>, min: usize, max: usize) -> Picking {
+        Picking {
+            player,
+            card,
+            prompt,
+            good: false,
+            shown: false,
+            options,
+            min,
+            max,
+            hand_limit: false,
+            picked: Vec::new(),
+            ordered: false,
+            ritual: None,
+            sum_exact: false,
+            attack: None,
+        }
+    }
+
+    /// `card` was picked. Whether there is more to pick.
+    pub(super) fn take(&mut self, card: CardRef) -> bool {
+        self.options.retain(|&r| r != card);
+        self.min = self.min.saturating_sub(1);
+        self.max = self.max.saturating_sub(1);
+        self.max > 0 && !self.options.is_empty()
+    }
 }
 
 /// A card destroyed instead of its controller's Trap Cards when the chain

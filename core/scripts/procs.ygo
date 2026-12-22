@@ -90,3 +90,97 @@ template newer_toon effect {
         direct_attack_if(on_field(name == toon_world, $user) & count(toon, $opp.monster_zone) == 0)
     ];
 }
+
+// "If this card attacks, it is changed to Defense Position at the end of
+// the Battle Phase, and its battle position cannot be changed until the End
+// Phase of your next turn" (Goblin Attack Force and its Toon).
+template defense_after_attack effect {
+    condition: [ during($user.battle_phase_end), count(attacked, this) > 0 ];
+    resolve: [ change_position(this, position = defense), keep_position(this, until = end_of_next_turn) ];
+}
+
+// "If this card is destroyed by battle: The monster that destroyed it loses
+// 500 ATK and DEF" (Slate Warrior and the others of True Duel Monsters II).
+template weaken_destroyer effect {
+    condition: [ when(destroyed_by_battle(this)) ];
+    resolve: [ boost(all(face_up, $event.card), -500, -500, until = face_up) ];
+}
+
+// "FLIP: Target 1 <type> monster your opponent controls; take control of
+// that target until ..." (Shadow Tamer: `flip_take_control(FIEND,
+// end_phase)`).
+template flip_take_control(type, end) effect {
+    condition: [ when(flipped(this)) ];
+    resolve: [
+        target(face_up & race == type, 1, $opp.monster_zone, 1),
+        take_control(all(face_up & race == type, $target.1), until = end)
+    ];
+}
+
+// "All <up> monsters on the field gain 500 ATK, also all <down> monsters on
+// the field lose 400 ATK" (Hoshiningen, Bladefly).
+template attribute_shift(up, down) effect {
+    continuous: [ boost(attribute == up, 500, 0), boost(attribute == down, -400, 0) ];
+}
+
+// "Destroy all <type> monsters on the field" (Warrior Elimination). A face-down
+// monster has no Type: only face-up ones.
+template destroy_type(type) effect {
+    resolve: [ destroy(all(face_up & race == type, ($user | $opp).monster_zone)) ];
+}
+
+// "During each of your Standby Phases, pay <n> LP or destroy this card"
+// (Mirror Wall): the question names the card.
+template pay_to_keep(n, question) effect {
+    condition: [ during($user.standby_phase) ];
+    resolve: [ either(pay_lp($user, n), destroy(this), prompt = question) ];
+}
+
+// "If this card is sent from the field to the GY: Add 1 monster with 1500 or
+// less ... from your Deck to your hand, but you cannot activate cards ...
+// with that name for the rest of this turn" (Sangan, Witch of the Black
+// Forest).
+template field_searcher(filter) effect {
+    condition: [ when(sent_to_graveyard(this, from = field)) ];
+    limit: once_per_turn_by_name;
+    resolve: [
+        select(monster & filter, 1, $user.deck, 1),
+        add_to_hand($out.1),
+        cannot_activate($user, $out.1)
+    ];
+}
+
+// "Once per turn: You can target 1 monster your opponent controls; equip
+// that target to this card (max. 1)", with its ATK and DEF (Relinquished,
+// Thousand-Eyes Restrict).
+template absorb_monster effect {
+    limit: once_per_turn;
+    condition: [ count(monster, equips_of(this)) == 0 ];
+    resolve: [
+        target(monster, 1, $opp.monster_zone, 1),
+        equip_monster($target.1, this, original = true)
+    ];
+}
+
+// "Must first be Special Summoned (from your hand) by banishing <n>
+// <filter> monsters from your GY" (Dark Necrofear, Aqua Spirit). The card
+// also has `summon_condition: special_only;`.
+template banish_summon(filter, n) summon {
+    cost: [ banish(select(monster & filter, n, $user.graveyard)) ];
+}
+
+// A summon procedure's Tribute of 1 <monster> that has had <equip> on it for
+// that many of its controller's turns (Larvae Moth, Metalzoa: 0).
+proc tribute_equipped(base, equip, turns) [
+    tribute(select(face_up & name == base & turns_equipped(equip) >= turns, 1, $user.monster_zone))
+];
+
+// "Then you can Special Summon any number of <copy> from your Deck" (Giant
+// Germ, Nimble Momonga).
+proc summon_copies(copy, question, place) [
+    if(count(name == copy, $user.deck) > 0 & count(card, $user.monster_zone) < 5, [
+        if(ask(question), [
+            special_summon(select(name == copy, 2, $user.deck, up_to = true, select = true), position = place)
+        ])
+    ])
+];

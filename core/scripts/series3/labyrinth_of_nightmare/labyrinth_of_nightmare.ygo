@@ -56,9 +56,8 @@ card bazoo_the_soul_eater {
 // Rule `dark-necrofear`.
 card dark_necrofear {
     summon_condition: special_only;
-    summon {
+    summon banish_summon(race == FIEND, 3) {
         label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 3 Fiend monsters from your GY.";
-        cost: [ banish(select(monster & race == FIEND, 3, $user.graveyard)) ];
     }
     effect {
         label: "During the End Phase, if this card is in your GY because it was destroyed in your Monster Zone by an opponent's card and sent there this turn: Target 1 face-up monster your opponent controls; equip this card to that target. While this card is equipped to a monster by this effect, take control of that monster.";
@@ -77,9 +76,8 @@ card dark_necrofear {
 
 card soul_of_purity_and_light {
     summon_condition: special_only;
-    summon {
+    summon banish_summon(attribute == LIGHT, 2) {
         label: "This card cannot be Normal Summoned or Set. This card can only be Special Summoned by removing from play 2 LIGHT monsters in your Graveyard.";
-        cost: [ banish(select(monster & attribute == LIGHT, 2, $user.graveyard)) ];
     }
     effect {
         label: "All monsters your opponent controls lose 300 ATK during their Battle Phase only.";
@@ -89,9 +87,8 @@ card soul_of_purity_and_light {
 
 card spirit_of_flames {
     summon_condition: special_only;
-    summon {
+    summon banish_summon(attribute == FIRE, 1) {
         label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 FIRE monster from your GY.";
-        cost: [ banish(select(monster & attribute == FIRE, 1, $user.graveyard)) ];
     }
     effect {
         label: "Gains 300 ATK during your Battle Phase only.";
@@ -101,9 +98,8 @@ card spirit_of_flames {
 
 card aqua_spirit {
     summon_condition: special_only;
-    summon {
+    summon banish_summon(attribute == WATER, 1) {
         label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 WATER monster from your GY.";
-        cost: [ banish(select(monster & attribute == WATER, 1, $user.graveyard)) ];
     }
     effect {
         label: "Once per turn, during your opponent's Standby Phase: You can target 1 face-up monster your opponent controls; change that target's battle position, and if you do, it cannot change its battle position for the rest of this turn.";
@@ -119,9 +115,8 @@ card aqua_spirit {
 
 card the_rock_spirit {
     summon_condition: special_only;
-    summon {
+    summon banish_summon(attribute == EARTH, 1) {
         label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 EARTH monster from your GY.";
-        cost: [ banish(select(monster & attribute == EARTH, 1, $user.graveyard)) ];
     }
     effect {
         label: "Gains 300 ATK during your opponent's Battle Phase only.";
@@ -131,9 +126,8 @@ card the_rock_spirit {
 
 card garuda_the_wind_spirit {
     summon_condition: special_only;
-    summon {
+    summon banish_summon(attribute == WIND, 1) {
         label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 WIND monster from your GY.";
-        cost: [ banish(select(monster & attribute == WIND, 1, $user.graveyard)) ];
     }
     effect {
         label: "Once per turn, during your opponent's End Phase: You can target 1 face-up monster your opponent controls; change that target's battle position.";

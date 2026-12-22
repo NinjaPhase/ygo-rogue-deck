@@ -69,17 +69,14 @@ card penguin_soldier {
 // Spells.
 
 card last_day_of_witch {
-    effect {
+    effect destroy_type(SPELLCASTER) {
         label: "Destroy all face-up Spellcaster-Type monsters on the field.";
-        resolve: [ destroy(all(face_up & race == SPELLCASTER, ($user | $opp).monster_zone)) ];
     }
 }
 
 card exile_of_the_wicked {
-    effect {
+    effect destroy_type(FIEND) {
         label: "Destroy all Fiend monsters on the field.";
-        // A face-down monster has no Type: only face-up Fiends.
-        resolve: [ destroy(all(face_up & race == FIEND, ($user | $opp).monster_zone)) ];
     }
 }
 

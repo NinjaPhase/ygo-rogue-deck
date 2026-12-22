@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+use crate::common::*;
 use duel_core::action::AttackTarget;
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
@@ -33,10 +34,6 @@ pub fn duel(hand: &[CardId]) -> Duel {
     duel_with(hand, &[])
 }
 
-pub fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
 pub fn up(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     place(d, p, zone, id, Position::FaceUpAttack);
 }
@@ -49,10 +46,6 @@ pub fn set_card(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
 /// A face-up card in a Spell & Trap Zone (activated before this turn).
 pub fn face_up(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
-}
-
-pub fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
 }
 
 pub fn activate(d: &mut Duel, id: CardId, targets: Vec<CardRef>) -> Vec<Event> {

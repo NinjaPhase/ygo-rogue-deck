@@ -34,24 +34,11 @@ impl Duel {
         let trigger = eff.trigger;
         let field_effect = eff.field_effect;
         let once = eff.once_while_face_up;
-        let once_per_turn = eff.once_per_turn_by_name;
         let per_copy = eff.once_per_turn;
-        let per_duel = eff.once_per_duel_by_name;
-        let per_battle = eff.once_per_battle;
         // The card it answers: the summoned monster, the card activated.
         let answered = self.fits(eff, me, source, self.window.map(|w| w.cause)).flatten();
         let cost_picks = self.script_cost_picks(eff, id).min(targets.len());
-        if once_per_turn {
-            let key = self.name_key(id);
-            self.used_this_turn.push((me, key, effect as u16));
-        }
-        if per_duel {
-            let key = self.name_key(id);
-            self.used_this_duel.push((me, key, effect as u16));
-        }
-        if per_battle && let Some(uid) = self.tracked(source).map(|t| t.uid) {
-            self.used_this_battle.push((uid, effect as u16, self.battles));
-        }
+        self.count_use(me, source, id, effect);
         // A summon procedure (Larvae Moth): no chain.
         if trigger == Trigger::Procedure {
             self.summon_procedure(source, id, effect, targets, ev);
@@ -138,21 +125,9 @@ impl Duel {
         // Answering an activation (Anti Raigeki) or a summon: that card;
         // else what the window is about (the attacker).
         let trigger_card = answered.or_else(|| self.answering_card(cause));
-        self.chain.push(Link {
-            player: me,
-            source: at,
-            card: id,
-            is: self.tracked(at),
-            trigger,
-            targets,
-            trigger_card,
-            trigger_id: trigger_card.and_then(|r| self.tracked(r)),
-            negated: false,
-            card_activation,
-            effect,
-            left: Vec::new(),
-            declared: None,
-        });
+        let trigger_id = trigger_card.and_then(|r| self.tracked(r));
+        let c = Pending { player: me, source: at, card: id, trigger, trigger_card, is: self.tracked(at), trigger_id, effect };
+        self.chain.push(Link { card_activation, ..Link::of(&c, targets) });
         self.after_activation(ev);
     }
 
@@ -164,22 +139,7 @@ impl Duel {
         let (me, id) = (self.chain[li].player, self.chain[li].card);
         if let Some((options, count)) = self.opp_target_options(li) {
             let name = self.card(id).map(|c| c.name.clone()).unwrap_or_default();
-            self.picking = Some(Picking {
-                player: opponent(me),
-                card: id,
-                prompt: format!("Choose {count} for \"{name}\" to target"),
-                good: false,
-                shown: false,
-                min: count,
-                max: count,
-                options,
-                hand_limit: false,
-                picked: Vec::new(),
-                ordered: false,
-                ritual: None,
-                sum_exact: false,
-                attack: None,
-            });
+            self.picking = Some(Picking::new(opponent(me), id, format!("Choose {count} for \"{name}\" to target"), options, count, count));
             self.opp_target_link = Some(li);
             return;
         }
@@ -303,21 +263,8 @@ impl Duel {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn resolve_unchained(&mut self, me: PlayerId, source: CardRef, id: CardId, effect: usize, trigger: Trigger, targets: &[CardRef], procedure: bool, ev: &mut Vec<Event>) {
         let Some(eff) = self.card(id).and_then(|c| c.effects.get(effect)).cloned() else { return };
-        self.chain.push(Link {
-            player: me,
-            source,
-            card: id,
-            is: self.tracked(source),
-            trigger,
-            targets: targets.iter().map(|&t| self.target_of(t)).collect(),
-            trigger_card: None,
-            trigger_id: None,
-            negated: false,
-            card_activation: false,
-            effect,
-            left: Vec::new(),
-            declared: None,
-        });
+        let c = Pending { player: me, source, card: id, trigger, trigger_card: None, is: self.tracked(source), trigger_id: None, effect };
+        self.chain.push(Link::of(&c, targets.iter().map(|&t| self.target_of(t)).collect()));
         self.script_pay(self.chain.len() - 1, ev);
         let link = self.chain.pop().expect("pushed");
         let mut ctx = Ctx::new(me, id, Some(source));
@@ -409,6 +356,16 @@ impl Duel {
         }));
     }
 
+    /// Put the monster at `r` in position `to`, with what that triggers.
+    /// Whether it wasn't in it already.
+    pub(super) fn turn_to(&mut self, r: CardRef, to: Position, ev: &mut Vec<Event>) -> bool {
+        let Some(m) = self.field_card_mut(r).filter(|m| m.position != to) else { return false };
+        let from = std::mem::replace(&mut m.position, to);
+        ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position: to });
+        self.position_triggers(r, from, to);
+        true
+    }
+
     /// A monster's battle position changed from `from` (Crass Clown's
     /// Defense to Attack, Dream Clown's Attack to face-up Defense).
     pub(super) fn position_triggers(&mut self, r: CardRef, from: Position, to: Position) {
@@ -424,6 +381,34 @@ impl Duel {
     pub(super) fn flush_spawned(&mut self) {
         for t in self.spawned.drain(..).rev() {
             self.todo.push_front(t);
+        }
+    }
+
+    /// `c` goes on the chain with these picks: its cost's come first and
+    /// aren't targets.
+    fn push_link(&mut self, c: &Pending, targets: &[CardRef], card_activation: bool, ev: &mut Vec<Event>) {
+        let eff = self.card(c.card).and_then(|d| d.effects.get(c.effect));
+        let cost_picks = eff.map_or(0, |e| self.script_cost_picks(e, c.card)).min(targets.len());
+        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
+        let targets = targets.iter().map(|&t| self.target_of(t)).collect();
+        self.chain.push(Link { card_activation, ..Link::of(c, targets) });
+    }
+
+    /// Its limits by name (this turn, this Duel) and in this battle count
+    /// `me`'s use of the effect `effect` of the card `id` at `source`.
+    fn count_use(&mut self, me: PlayerId, source: CardRef, id: CardId, effect: usize) {
+        let Some(e) = self.card(id).and_then(|c| c.effects.get(effect)) else { return };
+        let (turn, duel, battle) = (e.once_per_turn_by_name, e.once_per_duel_by_name, e.once_per_battle);
+        if turn {
+            let key = self.name_key(id);
+            self.used_this_turn.push((me, key, effect as u16));
+        }
+        if duel {
+            let key = self.name_key(id);
+            self.used_this_duel.push((me, key, effect as u16));
+        }
+        if battle && let Some(uid) = self.tracked(source).map(|t| t.uid) {
+            self.used_this_battle.push((uid, effect as u16, self.battles));
         }
     }
 
@@ -452,17 +437,7 @@ impl Duel {
             }
         }
         let eff = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned();
-        if eff.as_ref().is_some_and(|e| e.once_per_turn_by_name) {
-            let key = self.name_key(c.card);
-            self.used_this_turn.push((c.player, key, c.effect as u16));
-        }
-        if eff.as_ref().is_some_and(|e| e.once_per_duel_by_name) {
-            let key = self.name_key(c.card);
-            self.used_this_duel.push((c.player, key, c.effect as u16));
-        }
-        if eff.as_ref().is_some_and(|e| e.once_per_battle) && let Some(uid) = self.tracked(c.source).map(|t| t.uid) {
-            self.used_this_battle.push((uid, c.effect as u16, self.battles));
-        }
+        self.count_use(c.player, c.source, c.card, c.effect);
         let turn = self.turn;
         if eff.as_ref().is_some_and(|e| e.once_per_turn)
             && let Some(f) = self.field_card_mut(c.source)
@@ -475,23 +450,7 @@ impl Duel {
         {
             f.used_once.push(c.effect as u16);
         }
-        let cost_picks = eff.map_or(0, |e| self.script_cost_picks(&e, c.card)).min(targets.len());
-        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
-        self.chain.push(Link {
-            player: c.player,
-            source: c.source,
-            card: c.card,
-            is: c.is,
-            trigger: c.trigger,
-            targets: targets.iter().map(|&t| self.target_of(t)).collect(),
-            trigger_card: c.trigger_card,
-            trigger_id: c.trigger_id,
-            negated: false,
-            card_activation: false,
-            effect: c.effect,
-            left: Vec::new(),
-            declared: None,
-        });
+        self.push_link(&c, targets, false, ev);
         // Don Zaloog: which effect, chosen as it is activated; then its cost
         // and what follows (`pay_and_offer`).
         if self.ask_cost_declare(self.chain.len() - 1) {
@@ -634,24 +593,7 @@ impl Duel {
         if let Some(f) = self.field_card_mut(c.source) {
             f.position = Position::FaceUpAttack;
         }
-        let eff = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned();
-        let cost_picks = eff.map_or(0, |e| self.script_cost_picks(&e, c.card)).min(targets.len());
-        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
-        self.chain.push(Link {
-            player: c.player,
-            source: c.source,
-            card: c.card,
-            is: c.is,
-            trigger: c.trigger,
-            targets: targets.iter().map(|&t| self.target_of(t)).collect(),
-            trigger_card: None,
-            trigger_id: None,
-            negated: false,
-            card_activation: true,
-            effect: c.effect,
-            left: Vec::new(),
-            declared: None,
-        });
+        self.push_link(&c, targets, true, ev);
         let before = self.left_atk.len();
         self.script_pay(self.chain.len() - 1, ev);
         self.keep_cost_left(before);

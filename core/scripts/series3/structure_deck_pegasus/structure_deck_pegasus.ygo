@@ -6,10 +6,8 @@ card toon_goblin_attack_force {
     effect newer_toon {
         label: "This card cannot attack the turn it is Summoned. If \"Toon World\" on the field is destroyed, destroy this card. While you control \"Toon World\" and your opponent controls no Toon Monsters, this card can attack your opponent directly.";
     }
-    effect {
+    effect defense_after_attack {
         label: "If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and its battle position cannot be changed until the End Phase of your next turn.";
-        condition: [ during($user.battle_phase_end), count(attacked, this) > 0 ];
-        resolve: [ change_position(this, position = defense), keep_position(this, until = end_of_next_turn) ];
     }
 }
 

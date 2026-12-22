@@ -252,7 +252,7 @@ impl Duel {
             let needed = self.tributes_for(CardRef::hand(p, hand_idx));
             if needed > 0
                 && self.players[p].hand.len() == 1
-                && card.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::NoTributeAlone)
+                && card.continuous().any(|c| *c == Continuous::NoTributeAlone)
                 && self.players[p].free_monster_zone().is_some()
                 && !self.summon_locked(p, 0)
                 && !self.summon_banned(p, id)
@@ -296,7 +296,7 @@ impl Duel {
         let worth = |z: usize| {
             let r = crate::action::tribute_ref(p, z);
             let double = self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| {
-                c.effects.iter().flat_map(|e| &e.continuous).any(|c| matches!(c, Continuous::Rule { kind: crate::script::op::rule::DOUBLE_TRIBUTE, pred } if self.script_pred_on(r, *pred, hand)))
+                c.continuous().any(|c| matches!(c, Continuous::Rule { kind: crate::script::op::rule::DOUBLE_TRIBUTE, pred } if self.script_pred_on(r, *pred, hand)))
             });
             if double && !self.negated_at(r) { 2 } else { 1 }
         };

@@ -1499,57 +1499,21 @@ pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_
 /// `equips`: how many Equip Cards are equipped to it (Maha Vailo).
 /// `summoned_by`: the card whose effect Special Summoned it, while it is
 /// on the field (`summoned_by == monster_reborn`: Call of Darkness).
-pub const PROPS: [&str; 10] = ["atk", "def", "level", "race", "attribute", "name", "equips", "original_atk", "original_def", "summoned_by"];
-
-/// More properties, numbered from `MORE_BASE` (Pharaonic Guardian).
 /// `tributes`: how many monsters were Tributed for its Tribute Summon;
 /// `zone`: its zone, 1 to 5 from its controller's left (its opponent's
 /// right); `defeated`: how many monsters it has destroyed by battle.
-pub const MORE_PROPS: &[&str] = &["tributes", "zone", "defeated"];
-
-/// More tests, numbered from `MORE_BASE`.
-pub const MORE_TESTS: &[&str] = &[
-    // A Toon monster.
-    "toon",
-    // The attack's target, that the attack turned face-up (Giant Axe Mummy).
-    "flipped_by_attack",
-    // A card whose turns are being counted (Pyro Clock of Destiny).
-    "counting_turns",
-    // The monster it will destroy (`destroy_at_standby`) is still on the
-    // field (Viser Des).
-    "holds_condemned",
-    // It inflicted battle damage since its controller's last Standby Phase
-    // (Mucus Yolk).
-    "dealt_battle_damage",
-    // In its owner's GY, destroyed by the opponent's effect while the owner
-    // had it, and this is the owner's first Standby Phase since (Vampire
-    // Lord).
-    "avenged_this_standby",
-    // Its link on the chain would destroy 1 Spell or Trap, and only 1
-    // (Curse of Royal).
-    "destroys_one_spell_trap",
-    // Something keeps it from attacking directly (Zombyra the Dark).
-    "cannot_attack_directly",
+pub const PROPS: [&str; 13] = [
+    "atk", "def", "level", "race", "attribute", "name", "equips", "original_atk", "original_def", "summoned_by", "tributes", "zone", "defeated",
 ];
-
-/// What the first of `MORE_PROPS` and `MORE_TESTS` is numbered.
-pub const MORE_BASE: u16 = 60;
 
 /// The number of the property `name`.
 pub fn prop(name: &str) -> Option<u16> {
-    let more = || MORE_PROPS.iter().position(|p| *p == name).map(|k| MORE_BASE + k as u16);
-    PROPS.iter().position(|p| *p == name).map(|k| k as u16).or_else(more)
+    PROPS.iter().position(|p| *p == name).map(|k| k as u16)
 }
 
 /// The number of the test `name`.
 pub fn test(name: &str) -> Option<u16> {
-    let more = || MORE_TESTS.iter().position(|p| *p == name).map(|k| MORE_BASE + k as u16);
-    TESTS.iter().position(|p| *p == name).map(|k| k as u16).or_else(more)
-}
-
-/// What a number of `Op::Prop` or `Op::Is` is called.
-pub fn name_of(first: &[&'static str], more: &[&'static str], k: usize) -> Option<&'static str> {
-    first.get(k).or_else(|| more.get(k.checked_sub(MORE_BASE as usize)?)).copied()
+    TESTS.iter().position(|p| *p == name).map(|k| k as u16)
 }
 
 /// Card tests (`face_up`).
@@ -1561,7 +1525,7 @@ pub fn name_of(first: &[&'static str], more: &[&'static str], k: usize) -> Optio
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 40] = [
+pub const TESTS: [&str; 48] = [
     "face_up",
     "face_down",
     "monster",
@@ -1643,6 +1607,27 @@ pub const TESTS: [&str; 40] = [
     // The monster this card equips or is linked to (Heart of Clear
     // Water's `cannot_be_destroyed_by_battle(equipped)`).
     "equipped",
+    // A Toon monster.
+    "toon",
+    // The attack's target, that the attack turned face-up (Giant Axe Mummy).
+    "flipped_by_attack",
+    // A card whose turns are being counted (Pyro Clock of Destiny).
+    "counting_turns",
+    // The monster it will destroy (`destroy_at_standby`) is still on the
+    // field (Viser Des).
+    "holds_condemned",
+    // It inflicted battle damage since its controller's last Standby Phase
+    // (Mucus Yolk).
+    "dealt_battle_damage",
+    // In its owner's GY, destroyed by the opponent's effect while the owner
+    // had it, and this is the owner's first Standby Phase since (Vampire
+    // Lord).
+    "avenged_this_standby",
+    // Its link on the chain would destroy 1 Spell or Trap, and only 1
+    // (Curse of Royal).
+    "destroys_one_spell_trap",
+    // Something keeps it from attacking directly (Zombyra the Dark).
+    "cannot_attack_directly",
 ];
 
 /// What a `lists:` entry lists a card for.

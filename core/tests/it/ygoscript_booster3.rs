@@ -3,11 +3,11 @@
 //! Castle Walls, Ultimate Offering and 2 Fusion Monsters). Reverse Trap needed `reverse_atk_def()` and a
 //! `boost` that is a doubling (`BoostScaled`).
 
+use crate::common::*;
 use duel_core::engine::{PromptKind, WindowCause};
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const WODAN: CardId = 42883273; // EARTH Warrior 900/1200
 const PATROL_ROBO: CardId = 76775123;
@@ -38,43 +38,12 @@ const LEGENDARY_SWORD: CardId = 61854111; // Equip, +300/+300 to a Warrior
 const LIMITER_REMOVAL: CardId = 23171610;
 const KAGEMUSHA: CardId = 15401633;
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`; player 1's hand is empty.
-fn duel(hand: &[CardId]) -> Duel {
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
 fn set_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
 }
 
 fn hand_ref(d: &Duel, id: CardId) -> CardRef {
     CardRef::hand(0, d.players[0].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
 }
 
 /// Passes windows, answers Asks yes and takes the first Pick; the events.
@@ -373,10 +342,6 @@ fn dark_artist_keeps_its_def_against_an_attacker_that_is_not_light() {
     assert_eq!(monster(&d, 0, 0), Some(DARK_ARTIST));
     // 900 ATK against 1400 DEF: the attacker's controller takes 500.
     assert_eq!(d.players[1].lp, 8000 - 500);
-}
-
-fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
 }
 
 #[test]

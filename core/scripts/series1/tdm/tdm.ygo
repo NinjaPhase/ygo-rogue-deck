@@ -22,7 +22,7 @@ card metalzoa {
     summon {
         label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your Deck) by Tributing \"Zoa\" equipped with \"Metalmorph\".";
         from: deck;
-        cost: [ tribute(select(face_up & name == zoa & turns_equipped(metalmorph) >= 0, 1, $user.monster_zone)) ];
+        cost: [ tribute_equipped(zoa, metalmorph, 0) ];
     }
 }
 
@@ -33,7 +33,7 @@ card red_eyes_black_metal_dragon {
     summon {
         label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your Deck) by Tributing \"Red-Eyes B. Dragon\" equipped with \"Metalmorph\".";
         from: deck;
-        cost: [ tribute(select(face_up & name == red_eyes_black_dragon & turns_equipped(metalmorph) >= 0, 1, $user.monster_zone)) ];
+        cost: [ tribute_equipped(red_eyes_black_dragon, metalmorph, 0) ];
     }
 }
 

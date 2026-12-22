@@ -4,11 +4,11 @@
 //! Deck (Cyber-Stein, Gale Dogra), and a face-up Trap answering the
 //! opponent's discards (Magical Thorn).
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const GODDESS_WITH_THE_THIRD_EYE: CardId = 53493204;
 const BEASTKING_OF_THE_SWAMPS: CardId = 99426834;
@@ -48,12 +48,6 @@ const DELINQUENT_DUO: CardId = 44763025;
 
 const SUBSTITUTES: [CardId; 4] = [GODDESS_WITH_THE_THIRD_EYE, BEASTKING_OF_THE_SWAMPS, VERSAGO_THE_DESTROYER, MYSTICAL_SHEEP_1];
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
 /// Player 0 in Main Phase 1 of turn 1 holding `hand` with `extra` in their
 /// Extra Deck; both Decks are Silver Fangs; player 1's hand is empty.
 fn duel_with(hand: &[CardId], extra: &[CardId]) -> Duel {
@@ -71,34 +65,12 @@ fn duel(hand: &[CardId]) -> Duel {
     duel_with(hand, &[])
 }
 
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
 fn set_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
 }
 
 fn face_up_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
-}
-
-fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
-}
-
-fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
 }
 
 fn activate(d: &mut Duel, id: CardId, targets: Vec<CardRef>) {

@@ -290,14 +290,8 @@ card thousand_eyes_restrict {
         label: "Other monsters on the field cannot change their battle positions or attack.";
         continuous: [ cannot_attack(other), cannot_change_position(other) ];
     }
-    effect {
+    effect absorb_monster {
         label: "Once per turn: You can target 1 monster your opponent controls; equip that target to this card (max. 1). This card's ATK/DEF become equal to that equipped monster's.";
-        limit: once_per_turn;
-        condition: [ count(monster, equips_of(this)) == 0 ];
-        resolve: [
-            target(monster, 1, $opp.monster_zone, 1),
-            equip_monster($target.1, this, original = true)
-        ];
     }
     effect {
         label: "If this card would be destroyed by battle, destroy that equipped monster instead.";
@@ -306,10 +300,8 @@ card thousand_eyes_restrict {
 }
 
 card goblin_attack_force {
-    effect {
+    effect defense_after_attack {
         label: "If this card attacks, it is changed to Defense Position at the end of the Battle Phase, and its battle position cannot be changed until the End Phase of your next turn.";
-        condition: [ during($user.battle_phase_end), count(attacked, this) > 0 ];
-        resolve: [ change_position(this, position = defense), keep_position(this, until = end_of_next_turn) ];
     }
 }
 

@@ -2,11 +2,11 @@
 //! FLIP effects (`when(flipped(this))`), `draw`, `return_to_hand`,
 //! `banish`, `change_position`, `defense_position`, and `up_to` targets.
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const MAN_EATER_BUG: CardId = 54652250;
 const HANE_HANE: CardId = 7089711;
@@ -32,12 +32,6 @@ const TRAP_HOLE: CardId = 4206964;
 const FINAL_FLAME: CardId = 73134081;
 const SILVER_FANG: CardId = 90357090;
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`.
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
@@ -46,10 +40,6 @@ fn duel(hand: &[CardId]) -> Duel {
         d.apply(Action::NextPhase).unwrap();
     }
     d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
 }
 
 fn hand_ref(d: &Duel, id: CardId) -> CardRef {

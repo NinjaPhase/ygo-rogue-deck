@@ -4,6 +4,7 @@
 //! Quick Effect while face-down (Big Shield Gardna) and `to_other_hand`
 //! (Exchange); Dark Sage is Time Wizard's.
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
 use duel_core::script::{self, Idents};
 use duel_core::state::FieldCard;
@@ -28,12 +29,6 @@ const SILVER_FANG: CardId = 90357090; // 1200 ATK, 800 DEF
 const BLUE_EYES: CardId = 89631139; // 3000 ATK, 2500 DEF
 const CELTIC_GUARDIAN: CardId = 91152256; // 1400 ATK, 1200 DEF
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`, the duel seeded with
 /// `seed`; both Decks are Silver Fangs; player 1's hand is empty.
 fn duel(hand: &[CardId], seed: u64) -> Duel {
@@ -52,26 +47,8 @@ fn duel_with(db: CardDb, hand: &[CardId], seed: u64) -> Duel {
     d
 }
 
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
 fn set_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
-}
-
-fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
 }
 
 /// Activate the card at `source` with no targets and pass until the chain
@@ -256,10 +233,6 @@ fn run(d: &mut Duel) -> Vec<Event> {
         events.extend(d.apply(a).unwrap());
     }
     panic!("the duel never settled");
-}
-
-fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
 }
 
 /// Time Wizard and Dark Magician (`magician`: either art) on player 0's

@@ -81,22 +81,7 @@ impl Duel {
         }
         lt.stage = LastTurnStage::Picking;
         let card = lt.card;
-        self.picking = Some(Picking {
-            player: self.turn_player,
-            card,
-            prompt: "Special Summon 1 monster from your Deck in Attack Position (\"Last Turn\")".into(),
-            good: true,
-            shown: true,
-            options,
-            min: 1,
-            max: 1,
-            hand_limit: false,
-            picked: Vec::new(),
-            ordered: false,
-            ritual: None,
-            sum_exact: false,
-            attack: None,
-        });
+        self.picking = Some(Picking { good: true, shown: true, ..Picking::new(self.turn_player, card, "Special Summon 1 monster from your Deck in Attack Position (\"Last Turn\")".into(), options, 1, 1) });
         true
     }
 

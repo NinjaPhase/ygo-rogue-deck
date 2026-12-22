@@ -11,9 +11,7 @@ card perfectly_ultimate_great_moth {
 
     summon {
         label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 1 \"Petit Moth\" on your 6th turn or later after it was equipped with \"Cocoon of Evolution\".";
-        cost: [
-            tribute(select(face_up & name == petit_moth & turns_equipped(cocoon_of_evolution) >= 6, 1, $user.monster_zone))
-        ];
+        cost: [ tribute_equipped(petit_moth, cocoon_of_evolution, 6) ];
     }
 }
 

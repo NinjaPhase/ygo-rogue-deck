@@ -2,11 +2,11 @@
 //! `core/scripts/series1/g4/g4.ygo`. Beyond Booster 6: `turn_of(...)`,
 //! `no_position_changes(...)` and `set_spells_first()`.
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const WINDSTORM_OF_ETAQUA: CardId = 59744639;
 const ANTI_SPELL_FRAGRANCE: CardId = 58921041;
@@ -20,28 +20,6 @@ const POT_OF_GREED: CardId = 55144522; // a Normal Spell
 const MYSTICAL_SPACE_TYPHOON: CardId = 5318639; // a Quick-Play Spell
 const TRAP_HOLE: CardId = 4206964;
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`; both Decks are
-/// Silver Fangs; player 1's hand is empty.
-fn duel(hand: &[CardId]) -> Duel {
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
 fn set_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
 }
@@ -52,20 +30,6 @@ fn face_up_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
 
 fn position(d: &Duel, p: PlayerId, z: usize) -> Position {
     d.players[p].monsters[z].as_ref().unwrap().position
-}
-
-fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).unwrap())
-}
-
-fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
 }
 
 /// Pass every open window, answer yes to a question, take the first of a

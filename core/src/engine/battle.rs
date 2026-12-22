@@ -64,22 +64,9 @@ impl Duel {
                 let card = self.card_at(r).unwrap_or(0);
                 let name = self.card(card).map(|c| c.name.clone()).unwrap_or_default();
                 self.choosing_attack_target = Some(attacker);
-                self.picking = Some(Picking {
-                    player: chooser,
-                    card,
-                    prompt: if direct { format!("Choose the attack target of \"{name}\" (Pass: a direct attack)") } else { format!("Choose the attack target of \"{name}\"") },
-                    good: false,
-                    shown: false,
-                    options,
-                    min: if direct { 0 } else { 1 },
-                    max: 1,
-                    hand_limit: false,
-                    picked: Vec::new(),
-                    ordered: false,
-                    ritual: None,
-                    sum_exact: false,
-                    attack: None,
-                });
+                let pass = if direct { " (Pass: a direct attack)" } else { "" };
+                let prompt = format!("Choose the attack target of \"{name}\"{pass}");
+                self.picking = Some(Picking::new(chooser, card, prompt, options, usize::from(!direct), 1));
                 return;
             }
         }
@@ -102,22 +89,7 @@ impl Duel {
         };
         let card = self.card_at(r).unwrap_or(0);
         let name = self.card(card).map(|c| c.name.clone()).unwrap_or_default();
-        self.picking = Some(Picking {
-            player: tp,
-            card,
-            prompt: format!("Tribute 1 monster for \"{name}\" to attack"),
-            good: true,
-            shown: false,
-            options,
-            min: 1,
-            max: 1,
-            hand_limit: false,
-            picked: Vec::new(),
-            ordered: false,
-            ritual: None,
-            sum_exact: false,
-            attack: Some((attacker, target)),
-        });
+        self.picking = Some(Picking { good: true, attack: Some((attacker, target)), ..Picking::new(tp, card, format!("Tribute 1 monster for \"{name}\" to attack"), options, 1, 1) });
     }
 
     /// The monster to Tribute for the attack was picked: it goes, then the
@@ -280,7 +252,7 @@ impl Duel {
     /// attacker. Whether it did.
     fn kiseitai_takes(&mut self, attacker: CardRef, at: CardRef, ev: &mut Vec<Event>) -> bool {
         let Some(m) = self.field_card(at).filter(|m| m.position == Position::FaceDownDefense) else { return false };
-        if !self.card(m.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::Parasite)) {
+        if !self.card(m.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::Parasite)) {
             return false;
         }
         let Some(zone) = self.players[at.player].free_spell_trap_zone() else { return false };

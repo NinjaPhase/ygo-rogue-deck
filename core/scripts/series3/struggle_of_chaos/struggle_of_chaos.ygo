@@ -258,24 +258,14 @@ card the_hunter_with_7_weapons {
 }
 
 card shadow_tamer {
-    effect {
+    effect flip_take_control(FIEND, end_phase) {
         label: "(This card is always treated as an \"Archfiend\" card.) FLIP: Target 1 Fiend-Type monster your opponent controls; take control of that target until the End Phase.";
-        condition: [ when(flipped(this)) ];
-        resolve: [
-            target(face_up & race == FIEND, 1, $opp.monster_zone, 1),
-            take_control(all(face_up & race == FIEND, $target.1), until = end_phase)
-        ];
     }
 }
 
 card dragon_manipulator {
-    effect {
+    effect flip_take_control(DRAGON, end_phase) {
         label: "FLIP: Take control of 1 face-up Dragon-Type monster on your opponent's side of the field until the end of the End Phase.";
-        condition: [ when(flipped(this)) ];
-        resolve: [
-            target(face_up & race == DRAGON, 1, $opp.monster_zone, 1),
-            take_control(all(face_up & race == DRAGON, $target.1), until = end_phase)
-        ];
     }
 }
 

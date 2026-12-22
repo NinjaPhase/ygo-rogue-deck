@@ -1,6 +1,7 @@
 //! Chains, response windows, lasting effects and Fusion, against the real
 //! card database.
 
+use crate::common::*;
 use duel_core::effects::Trigger;
 use duel_core::engine::{PromptKind, WindowCause};
 use duel_core::state::{FieldCard, Location};
@@ -43,10 +44,6 @@ fn duel_with(hand: &[CardId], extra: &[CardId]) -> Duel {
 
 fn duel(hand: &[CardId]) -> Duel {
     duel_with(hand, &[])
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
 }
 
 /// A card set face-down in a Spell & Trap Zone before this turn.

@@ -330,14 +330,8 @@ card painful_choice {
 
 card relinquished {
     summon_condition: special_only(by = black_illusion_ritual);
-    effect {
+    effect absorb_monster {
         label: "Once per turn: You can target 1 monster your opponent controls; equip that target to this card (max. 1). This card's ATK/DEF become equal to that equipped monster's.";
-        limit: once_per_turn;
-        condition: [ count(monster, equips_of(this)) == 0 ];
-        resolve: [
-            target(monster, 1, $opp.monster_zone, 1),
-            equip_monster($target.1, this, original = true)
-        ];
     }
     effect {
         label: "If this card would be destroyed by battle, destroy that equipped monster instead. While equipped with that monster, any battle damage you take from battles involving this card inflicts equal effect damage to your opponent.";

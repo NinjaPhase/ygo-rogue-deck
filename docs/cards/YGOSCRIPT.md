@@ -744,6 +744,12 @@ compiles as if written out.
   slots are the card's. It can't take a built-in function's name.
   - `equip_only(filter, atk, def)`: "Equip only to <filter>." Equip Spells.
   - `equip_spell(atk, def)`: an Equip Spell for any face-up monster.
+  - `tribute_equipped(base, equip, turns)`: a `summon`'s cost, Tributing
+    `base` that has had `equip` on it for that many of your turns
+    (`tribute_equipped(petit_moth, cocoon_of_evolution, 2)`: Larvae Moth;
+    0: Metalzoa).
+  - `summon_copies(name, question, position)`: "then you can Special
+    Summon any number of <name> from your Deck" (Giant Germ).
 - `template name(a) effect { ... }` (or `summon { ... }`) - a whole
   effect. The card writes `effect floater(EARTH) { label: "..."; prompt:
   "..."; }`; every field it writes replaces the template's. A template
@@ -752,6 +758,26 @@ compiles as if written out.
     <attribute> monster with 1500 or less ATK from your Deck".
   - `legendary_guardian`: the damage-calculation ATK-to-0 effect.
   - `toon_summon` (a `summon`) and `toon` (the Toon rules).
+  - `banish_summon(filter, n)` (a `summon`): "Must first be Special
+    Summoned (from your hand) by banishing n <filter> monsters from your
+    GY" (`banish_summon(attribute == WATER, 1)`: Aqua Spirit).
+  - `pay_to_keep(n, question)`: "During each of your Standby Phases, pay n
+    LP or destroy this card" (Mirror Wall).
+  - `destroy_type(type)`: "Destroy all <type> monsters on the field"
+    (Warrior Elimination).
+  - `attribute_shift(up, down)`: "All <up> monsters gain 500 ATK, also all
+    <down> monsters lose 400 ATK" (Hoshiningen).
+  - `flip_take_control(type, end)`: "FLIP: Target 1 <type> monster your
+    opponent controls; take control of that target until ..." (Shadow
+    Tamer).
+  - `weaken_destroyer`: "destroyed by battle: The monster that destroyed it
+    loses 500 ATK and DEF" (Slate Warrior).
+  - `defense_after_attack`: to Defense Position at the end of the Battle
+    Phase it attacked in, and kept there (Goblin Attack Force).
+  - `field_searcher(filter)`: "sent from the field to the GY: Add 1 monster
+    ..." with Sangan's limits (`field_searcher(atk <= 1500)`).
+  - `absorb_monster`: once per turn, equip an opponent's monster to this
+    card (Relinquished).
 
 `turn_face_down` is "Once per turn: You can change this card to face-down
 Defense Position" (rule `turn-itself-face-down`; Wandering Mummy gives it

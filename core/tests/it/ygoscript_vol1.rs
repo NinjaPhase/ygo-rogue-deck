@@ -2,6 +2,7 @@
 //! `cards.dat`, run by the engine's VM. Each card does what its JSON
 //! effect did.
 
+use crate::common::*;
 use duel_core::engine::PromptKind;
 use duel_core::script::{self, Idents};
 use duel_core::state::FieldCard;
@@ -29,12 +30,6 @@ const SEA_KING: CardId = 18710707; // aqua 800/700
 const PETIT_DRAGON: CardId = 75356564; // dragon 600/700
 const THUNDER_KID: CardId = 15510988; // thunder 700/130
 
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
 /// Player 0 in Main Phase 1 of turn 1 holding `hand`.
 fn duel(hand: &[CardId]) -> Duel {
     let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
@@ -43,10 +38,6 @@ fn duel(hand: &[CardId]) -> Duel {
         d.apply(Action::NextPhase).unwrap();
     }
     d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
 }
 
 fn hand_ref(d: &Duel, id: CardId) -> CardRef {

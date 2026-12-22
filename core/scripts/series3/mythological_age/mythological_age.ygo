@@ -508,11 +508,9 @@ card spirits_invitation {
         condition: [ when(monster_returned_to_hand($user)), count(spirit, $event.card) > 0 ];
         resolve: [ return_to_hand(select(monster, 1, $opp.monster_zone, by = $opp)) ];
     }
-    effect {
+    effect pay_to_keep(500, "Pay 500 LP to keep \"Spirit's Invitation\"?") {
         label: "Pay 500 Life Points during each of your Standby Phases. If you do not, destroy this card.";
-        condition: [ during($user.standby_phase) ];
         maintenance: true;
-        resolve: [ either(pay_lp($user, 500), destroy(this), prompt = "Pay 500 LP to keep \"Spirit's Invitation\"?") ];
     }
 }
 

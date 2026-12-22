@@ -420,22 +420,7 @@ impl Duel {
         }
         let excess = held - limit;
         let cards = if excess == 1 { "1 card".to_string() } else { format!("{excess} cards") };
-        self.picking = Some(Picking {
-            player,
-            card: 0,
-            prompt: format!("Discard {cards} to end your turn"),
-            good: false,
-            shown: false,
-            options: (0..held).map(|i| CardRef::hand(player, i)).collect(),
-            min: excess,
-            max: excess,
-            hand_limit: true,
-            picked: Vec::new(),
-            ordered: false,
-            ritual: None,
-            sum_exact: false,
-            attack: None,
-        });
+        self.picking = Some(Picking { hand_limit: true, ..Picking::new(player, 0, format!("Discard {cards} to end your turn"), (0..held).map(|i| CardRef::hand(player, i)).collect(), excess, excess) });
         true
     }
 

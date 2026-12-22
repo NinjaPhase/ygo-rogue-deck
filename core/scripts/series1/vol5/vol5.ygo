@@ -120,9 +120,7 @@ card larvae_moth {
 
     summon {
         label: "This card can only be Special Summoned by Tributing \"Petit Moth\" during your 2nd turn after \"Petit Moth\" has been equipped with \"Cocoon of Evolution\".";
-        cost: [
-            tribute(select(face_up & name == petit_moth & turns_equipped(cocoon_of_evolution) >= 2, 1, $user.monster_zone))
-        ];
+        cost: [ tribute_equipped(petit_moth, cocoon_of_evolution, 2) ];
     }
 }
 

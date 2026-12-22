@@ -4,11 +4,11 @@
 //! true)`, `summon_condition: special_only(by = ...)`, the `name` property
 //! and `special_summon(filter, count, zones)`.
 
+use crate::common::*;
 use duel_core::engine::{PromptKind, Timer};
 use duel_core::state::FieldCard;
 use duel_core::*;
 
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 const HARPIE_LADY: CardId = 76812113;
 const HARPIE_LADY_SISTERS: CardId = 12206212;
@@ -35,28 +35,6 @@ const TRAP_HOLE: CardId = 4206964;
 const MONSTER_REBORN: CardId = 83764718;
 const POLYMERIZATION: CardId = 24094653;
 const TWO_PRONGED_ATTACK: CardId = 83887306;
-
-fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`; player 1's hand is
-/// empty (no hand size limit to discard down to).
-fn duel(hand: &[CardId]) -> Duel {
-    let (mut d, _) = Duel::new(db(), [vec![SILVER_FANG; 40], vec![SILVER_FANG; 40]], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
-
-fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
 
 fn hand_ref(d: &Duel, id: CardId) -> CardRef {
     CardRef::hand(0, d.players[0].hand.iter().position(|&c| c == id).unwrap())

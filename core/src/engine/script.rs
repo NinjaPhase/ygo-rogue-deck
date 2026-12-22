@@ -75,6 +75,23 @@ struct Env {
     outer: Option<CardRef>,
 }
 
+impl Env {
+    /// The effect of the card at `this`, for `me`.
+    fn of(me: PlayerId, this: Option<CardRef>, event: Option<CardRef>) -> Env {
+        Env { me, this, event, it: None, outer: None }
+    }
+
+    /// The effect of a link on the chain.
+    fn of_link(l: &Link) -> Env {
+        Env::of(l.player, Some(l.source), l.trigger_card)
+    }
+
+    /// The effect that is resolving.
+    fn of_ctx(ctx: &Ctx) -> Env {
+        Env::of(ctx.me, ctx.this, ctx.trigger_card)
+    }
+}
+
 enum Step {
     Next,
     Ret(Option<Value>),
@@ -215,10 +232,9 @@ impl Duel {
             8 => Value::Int(data.map_or(0, |c| c.def)),
             // The card whose effect Special Summoned it (Call of Darkness).
             9 => Value::Int(if on_field { self.field_card(r).and_then(|f| f.summoned_by).map_or(0, |id| self.db.alt_art(id)) as i32 } else { 0 }),
-            // `op::MORE_PROPS`.
-            60 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.tributes as i32) } else { 0 }),
-            61 => Value::Int(if is_field(r.loc) { r.idx as i32 + 1 } else { 0 }),
-            62 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.defeated as i32) } else { 0 }),
+            10 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.tributes as i32) } else { 0 }),
+            11 => Value::Int(if is_field(r.loc) { r.idx as i32 + 1 } else { 0 }),
+            12 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.defeated as i32) } else { 0 }),
             _ => Value::Int(0),
         }
     }
@@ -325,22 +341,21 @@ impl Duel {
                 data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip))
                     || self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.equipped_to.is_some() && !f.tie.link)
             }
-            // `op::MORE_TESTS`.
-            60 => self.is_toon(r),
-            61 => self.attack_flipped.is_some_and(|t| self.is(r, t)),
-            62 => match self.field_card(r) {
+            40 => self.is_toon(r),
+            41 => self.attack_flipped.is_some_and(|t| self.is(r, t)),
+            42 => match self.field_card(r) {
                 Some(f) => f.position.is_face_up() && self.lasting_left(r).is_some(),
                 None => self.tracked(r).is_some_and(|t| r.loc == Location::Grave && self.returns.iter().any(|b| b.counter == Some(t.uid))),
             },
-            63 => self.field_card(r).and_then(|f| f.condemned).is_some_and(|c| c.by == r.player && self.find(c.target).is_some_and(|t| t.loc == Location::Monster)),
-            64 => self.field_card(r).and_then(|f| f.dealt_damage).is_some_and(|t| t < self.turn),
-            65 => {
+            43 => self.field_card(r).and_then(|f| f.condemned).is_some_and(|c| c.by == r.player && self.find(c.target).is_some_and(|t| t.loc == Location::Monster)),
+            44 => self.field_card(r).and_then(|f| f.dealt_damage).is_some_and(|t| t < self.turn),
+            45 => {
                 r.loc == Location::Grave
                     && self.phase == Phase::Standby
                     && self.tracked(r).is_some_and(|t| self.avenged.iter().any(|a| a.is == t && a.owner == self.turn_player && a.in_standby != Some(self.turn)))
             }
-            66 => self.destroys_one_spell_trap(r),
-            67 => self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::NoDirectAttack),
+            46 => self.destroys_one_spell_trap(r),
+            47 => self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::NoDirectAttack),
             _ => false,
         }
     }
@@ -1664,7 +1679,7 @@ impl Duel {
         let Some(link) = self.chain.iter().rev().find(|l| l.source == at && self.link_in_place(l)) else { return Vec::new() };
         let Some(eff) = self.link_effect(link) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, link.card) else { return Vec::new() };
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
+        let env = Env::of_link(link);
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
@@ -1837,7 +1852,7 @@ impl Duel {
                 })
                 .ok_or_else(|| format!("{name} has no equip target"))?;
             let (s, i) = self.script_of(eff, id).ok_or_else(|| format!("{name} has no script"))?;
-            let env = Env { me: at.player, this: Some(at), event: None, it: None, outer: None };
+            let env = Env::of(at.player, Some(at), None);
             // Checked against its candidates: a wrong target is refused.
             let mut st = match self.script_plan(&s, &s.effects[i], &env, at, &[to], false) {
                 Plan::Done(st) => st,
@@ -2074,7 +2089,7 @@ impl Duel {
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
         let start = s.effects[i].activation?;
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
+        let env = Env::of_link(link);
         let mut st = VmState { pc: start as usize, ..Default::default() };
         loop {
             let mut pos = st.pc;
@@ -2098,7 +2113,7 @@ impl Duel {
         let link = self.chain.get(li)?;
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
+        let env = Env::of_link(link);
         let picks: Vec<CardRef> = link.targets.iter().map(|t| t.0).collect();
         match self.script_plan_as(&s, &s.effects[i], &env, link.source, &picks, false, true) {
             Plan::Choice(cands, min, _, _) if min > 0 => Some((cands, min)),
@@ -2118,7 +2133,7 @@ impl Duel {
         let eff = self.link_effect(link)?;
         let (s, i) = self.script_of(eff, link.card)?;
         let start = s.effects[i].activation?;
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
+        let env = Env::of_link(link);
         let mut st = VmState { pc: start as usize, ..Default::default() };
         loop {
             match self.vm_step(&s.bytes, &mut st, &env).ok()? {
@@ -2149,7 +2164,7 @@ impl Duel {
         let Some(eff) = self.link_effect(&link).cloned() else { return };
         let Some((s, i)) = self.script_of(&eff, link.card) else { return };
         let Some(start) = s.effects[i].activation else { return };
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None };
+        let env = Env::of_link(&link);
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = VmState { pc: start as usize, ..Default::default() };
         let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
@@ -2204,7 +2219,7 @@ impl Duel {
     /// stopped for the player's answer.
     pub(super) fn script_resolve(&mut self, link: &Link, eff: &EffectDecl, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, i)) = self.script_of(eff, link.card) else { return true };
-        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
+        let env = Env::of_ctx(ctx);
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
@@ -2232,7 +2247,7 @@ impl Duel {
     /// `vm_suspended`).
     pub(super) fn script_run(&mut self, link: &Link, eff: &EffectDecl, mut st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, _)) = self.script_of(eff, link.card) else { return true };
-        let env = Env { me: ctx.me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None };
+        let env = Env::of_ctx(ctx);
         let before = self.effect_player.replace(link.player);
         let before_link = self.effect_link.replace((link.is, link.targets.iter().map(|&(_, _, t)| t).collect()));
         loop {
@@ -2355,7 +2370,7 @@ impl Duel {
                     continue;
                 }
                 let Some(s) = self.card_at(r).and_then(|id| self.db.script_arc(id)) else { continue };
-                let env = Env { me: p, this: Some(r), event: None, it: None, outer: None };
+                let env = Env::of(p, Some(r), None);
                 if s.effects.iter().filter_map(|e| e.win).any(|a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
                     self.finish(DuelResult::Win { winner: p, reason: WinReason::CardEffect }, ev);
                     return;
@@ -2365,7 +2380,7 @@ impl Duel {
                 let r = CardRef::hand(p, k);
                 let Some(id) = self.card_at(r) else { continue };
                 let Some(s) = self.db.script_arc(id) else { continue };
-                let env = Env { me: p, this: Some(r), event: None, it: None, outer: None };
+                let env = Env::of(p, Some(r), None);
                 if s.effects.iter().filter_map(|e| e.win).any(|a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
                     self.finish(DuelResult::Win { winner: p, reason: WinReason::CardEffect }, ev);
                     return;
@@ -2618,22 +2633,10 @@ impl Duel {
                     // The player's choice (Fissure: a tie for the lowest ATK).
                     let options: Vec<CardRef> = cands.iter().copied().filter(|c| !ctx.picked.contains(c)).collect();
                     let left = most - ctx.picked.len();
-                    self.picking = Some(Picking {
-                        player: picker,
-                        card: ctx.card,
-                        prompt: select_prompt(code, i.at, count, up_to),
-                        good: options.iter().all(|r| r.player == picker),
-                        shown: by_opp,
-                        min: if up_to { usize::from(ctx.picked.is_empty()) } else { left },
-                        max: left,
-                        options,
-                        hand_limit: false,
-                        picked: Vec::new(),
-                        ordered: false,
-                        ritual: None,
-                        sum_exact: false,
-                        attack: None,
-                    });
+                    let good = options.iter().all(|r| r.player == picker);
+                    let min = if up_to { usize::from(ctx.picked.is_empty()) } else { left };
+                    let prompt = select_prompt(code, i.at, count, up_to);
+                    self.picking = Some(Picking { good, shown: by_opp, ..Picking::new(picker, ctx.card, prompt, options, min, left) });
                     st.stack.push(Value::Cards(cands));
                     st.stack.push(Value::Int(count as i32));
                     st.pc = i.at;
@@ -2718,22 +2721,7 @@ impl Duel {
                         let name = self.card_at(r).and_then(|id| self.card(id)).map(|c| c.name.clone()).unwrap_or_default();
                         let race_name = crate::effects::RACES.get(race as usize).copied().unwrap_or_default();
                         ctx.picked.clear();
-                        self.picking = Some(Picking {
-                            player: to,
-                            card: ctx.card,
-                            prompt: format!("Choose 1 {race_name} monster to Tribute to Special Summon \"{name}\""),
-                            good: true,
-                            shown: false,
-                            min: 1,
-                            max: 1,
-                            options: cands,
-                            hand_limit: false,
-                            picked: Vec::new(),
-                            ordered: false,
-                            ritual: None,
-                            sum_exact: false,
-                            attack: None,
-                        });
+                        self.picking = Some(Picking { good: true, ..Picking::new(to, ctx.card, format!("Choose 1 {race_name} monster to Tribute to Special Summon \"{name}\""), cands, 1, 1) });
                         st.stack.push(Value::Cards(what));
                         st.pc = i.at;
                         return false;
@@ -2889,22 +2877,8 @@ impl Duel {
                 if !ctx.pick_done {
                     ctx.positions.clear();
                     let name = self.card(code).map(|c| c.name.clone()).unwrap_or_default();
-                    self.picking = Some(Picking {
-                        player: me,
-                        card: ctx.card,
-                        prompt: format!("Choose monsters to Tribute for \"{name}\" (Levels {level} or more)"),
-                        good: false,
-                        shown: false,
-                        min: 1,
-                        max: cands.len(),
-                        options: cands,
-                        hand_limit: false,
-                        picked: Vec::new(),
-                        ordered: false,
-                        ritual: Some(level),
-                        sum_exact: false,
-                        attack: None,
-                    });
+                    let most = cands.len();
+                    self.picking = Some(Picking { ritual: Some(level), ..Picking::new(me, ctx.card, format!("Choose monsters to Tribute for \"{name}\" (Levels {level} or more)"), cands, 1, most) });
                     st.stack.push(Value::Int(code as i32));
                     st.pc = i.at;
                     return false;
@@ -2975,9 +2949,7 @@ impl Duel {
                     let card = moved.id;
                     // Fusion Gate: banished.
                     if banish {
-                        self.not_to_grave(card);
-                        self.players[owner].banished.push(moved);
-                        ev.push(Event::Banished { player: r.player, card, by: me });
+                        self.put_in_banished(owner, moved, r.player, me, ev);
                         continue;
                     }
                     self.put_in_grave(owner, moved, false);
@@ -3051,14 +3023,9 @@ impl Duel {
                     what.retain(|r| r.loc != Location::Grave);
                 }
                 for (r, moved, _, owner) in self.take_all(&what, ev) {
-                    let card = moved.id;
-                    if self.card(card).is_some_and(|c| c.is_token()) {
-                        continue;
+                    if self.put_in_banished(owner, moved, r.player, me, ev) {
+                        done.push(r);
                     }
-                    self.not_to_grave(card);
-                    self.players[owner].banished.push(moved);
-                    ev.push(Event::Banished { player: r.player, card, by: me });
-                    done.push(r);
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -3273,13 +3240,10 @@ impl Duel {
                 let before: Vec<(CardRef, Option<Position>)> = what.iter().map(|&r| (r, self.field_card(r).filter(|_| r.loc == Location::Monster).map(|f| f.position))).collect();
                 for (r, moved, _, owner) in self.take_all(&what, ev) {
                     let card = moved.id;
-                    if self.card(card).is_some_and(|c| c.is_token()) {
+                    if !self.put_in_banished(owner, moved, r.player, me, ev) {
                         continue;
                     }
-                    self.not_to_grave(card);
-                    self.players[owner].banished.push(moved);
                     let is = self.players[owner].banished.cards().last().map(|c| c.tracked()).unwrap_or_default();
-                    ev.push(Event::Banished { player: r.player, card, by: me });
                     let zone = before.iter().find(|(q, _)| *q == r).and_then(|(_, p)| *p).map(|p| (r.player, r.idx, p));
                     self.returns.push(TimedReturn { card, is, owner, standby_of, left: n, counter, zone });
                     done.push(r);
@@ -3317,14 +3281,8 @@ impl Duel {
                             p => p,
                         };
                         let face_down = m.position.is_face_up() && !to.is_face_up();
-                        let from = m.position;
-                        if m.position != to
-                            && let Some(m) = self.field_card_mut(r)
-                        {
-                            m.position = to;
-                            ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position: to });
+                        if self.turn_to(r, to, ev) {
                             done.push(r);
-                            self.position_triggers(r, from, to);
                         }
                         if face_down {
                             self.turned_face_down(r, ev);
@@ -3341,14 +3299,8 @@ impl Duel {
                         continue;
                     }
                     let to = if defense { Position::FaceUpDefense } else { Position::FaceUpAttack };
-                    let from = m.position;
-                    if m.position != to
-                        && let Some(m) = self.field_card_mut(r)
-                    {
-                        m.position = to;
-                        ev.push(Event::PositionChanged { player: r.player, zone: r.idx, position: to });
+                    if self.turn_to(r, to, ev) {
                         done.push(r);
-                        self.position_triggers(r, from, to);
                     }
                 }
                 st.stack.push(Value::Cards(done));
@@ -3581,22 +3533,7 @@ impl Duel {
                     // All of them, in order: the first picked goes on top.
                     let options: Vec<CardRef> = top.iter().copied().filter(|r| !ctx.picked.contains(r)).collect();
                     let left = k - ctx.picked.len();
-                    self.picking = Some(Picking {
-                        player: p,
-                        card: ctx.card,
-                        prompt: format!("Order the top {k} cards of your Deck (1 goes on top)"),
-                        good: true,
-                        shown: false,
-                        min: left,
-                        max: left,
-                        options,
-                        hand_limit: false,
-                        picked: Vec::new(),
-                        ordered: true,
-                        ritual: None,
-                        sum_exact: false,
-                        attack: None,
-                    });
+                    self.picking = Some(Picking { good: true, ordered: true, ..Picking::new(p, ctx.card, format!("Order the top {k} cards of your Deck (1 goes on top)"), options, left, left) });
                     st.stack.push(Value::Players(ps));
                     st.stack.push(Value::Int(n as i32));
                     st.pc = i.at;
@@ -4082,22 +4019,7 @@ impl Duel {
                         st.stack.push(Value::Cards(Vec::new()));
                         return true;
                     }
-                    self.picking = Some(Picking {
-                        player: me,
-                        card: ctx.card,
-                        prompt: format!("Choose monsters whose Levels total exactly {level}"),
-                        good: false,
-                        shown: false,
-                        min: 1,
-                        max: cands.len(),
-                        options: cands.clone(),
-                        hand_limit: false,
-                        picked: Vec::new(),
-                        ordered: false,
-                        ritual: Some(level),
-                        sum_exact: true,
-                        attack: None,
-                    });
+                    self.picking = Some(Picking { ritual: Some(level), sum_exact: true, ..Picking::new(me, ctx.card, format!("Choose monsters whose Levels total exactly {level}"), cands.clone(), 1, cands.len()) });
                     st.stack.push(Value::Int(level));
                     st.stack.push(Value::Cards(cands));
                     st.pc = i.at;
@@ -4403,8 +4325,10 @@ impl Duel {
                 let done = what.into_iter().filter(|r| self.set_spell_trap(me, r.idx, ev)).collect();
                 st.stack.push(Value::Cards(done));
             }
-            // Into the owner's Deck, shuffled (The Forceful Sentry).
-            Op::ToDeck => {
+            // Into the owner's Deck, shuffled (The Forceful Sentry), or on top
+            // of it (Sword of Deep-Seated).
+            Op::ToDeck | Op::ToDeckTop => {
+                let top = i.op == Op::ToDeckTop;
                 let mut done = Vec::new();
                 let mut owners = Vec::new();
                 for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
@@ -4417,10 +4341,17 @@ impl Duel {
                         self.players[owner].extra.push(moved);
                         ev.push(Event::ReturnedToExtra { player: owner, card });
                     } else {
+                        // From the Deck (Drill Bug): the Deck is shuffled,
+                        // then it goes on top.
+                        if top && r.loc == Location::Deck {
+                            self.shuffle_deck(owner);
+                        }
                         let is = moved.tracked();
                         self.players[owner].deck.push(moved);
                         ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
-                        owners.push(owner);
+                        if !top {
+                            owners.push(owner);
+                        }
                         self.returned_to_deck(r, card, is);
                     }
                     done.push(r);
@@ -4428,33 +4359,6 @@ impl Duel {
                 owners.dedup();
                 for p in owners {
                     self.players[p].deck.shuffle(&mut self.rng);
-                }
-                st.stack.push(Value::Cards(done));
-            }
-            // On top of the owner's Deck (Sword of Deep-Seated).
-            Op::ToDeckTop => {
-                let mut done = Vec::new();
-                for (r, moved, _, owner) in self.take_all(&cards(pop()), ev) {
-                    let card = moved.id;
-                    self.not_to_grave(card);
-                    if self.card(card).is_some_and(|c| c.is_token()) {
-                        continue;
-                    }
-                    if self.card(card).is_some_and(|c| c.is_extra_deck()) {
-                        self.players[owner].extra.push(moved);
-                        ev.push(Event::ReturnedToExtra { player: owner, card });
-                    } else {
-                        // From the Deck (Drill Bug): the Deck is shuffled,
-                        // then it goes on top.
-                        if r.loc == Location::Deck {
-                            self.shuffle_deck(owner);
-                        }
-                        let is = moved.tracked();
-                        self.players[owner].deck.push(moved);
-                        ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
-                        self.returned_to_deck(r, card, is);
-                    }
-                    done.push(r);
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -4678,22 +4582,7 @@ impl Duel {
                 if ctx.picked.len() < all.len() {
                     let options: Vec<CardRef> = all.iter().copied().filter(|r| !ctx.picked.contains(r)).collect();
                     let left = options.len();
-                    self.picking = Some(Picking {
-                        player: p,
-                        card: ctx.card,
-                        prompt: "Rearrange your face-down monsters (1 goes in the first zone)".into(),
-                        good: true,
-                        shown: false,
-                        min: left,
-                        max: left,
-                        options,
-                        hand_limit: false,
-                        picked: Vec::new(),
-                        ordered: true,
-                        ritual: None,
-                        sum_exact: false,
-                        attack: None,
-                    });
+                    self.picking = Some(Picking { good: true, ordered: true, ..Picking::new(p, ctx.card, "Rearrange your face-down monsters (1 goes in the first zone)".into(), options, left, left) });
                     st.stack.push(Value::Players(ps));
                     st.pc = i.at;
                     return false;

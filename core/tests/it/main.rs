@@ -7,6 +7,7 @@ mod card_identity;
 mod chain;
 mod challenge;
 mod characters;
+mod common;
 mod curses;
 mod duel_log;
 mod effect_helpers;

@@ -8,28 +8,14 @@
 // Sent from the field to the GY: a search, once per turn.
 
 card sangan {
-    effect {
+    effect field_searcher(atk <= 1500) {
         label: "If this card is sent from the field to the GY: Add 1 monster with 1500 or less ATK from your Deck to your hand, but you cannot activate cards, or the effects of cards, with that name for the rest of this turn. You can only use this effect of \"Sangan\" once per turn.";
-        condition: [ when(sent_to_graveyard(this, from = field)) ];
-        limit: once_per_turn_by_name;
-        resolve: [
-            select(monster & atk <= 1500, 1, $user.deck, 1),
-            add_to_hand($out.1),
-            cannot_activate($user, $out.1)
-        ];
     }
 }
 
 card witch_of_the_black_forest {
-    effect {
+    effect field_searcher(def <= 1500) {
         label: "If this card is sent from the field to the GY: Add 1 monster with 1500 or less DEF from your Deck to your hand, but you cannot activate cards, or the effects of cards, with that name for the rest of this turn. You can only use this effect of \"Witch of the Black Forest\" once per turn.";
-        condition: [ when(sent_to_graveyard(this, from = field)) ];
-        limit: once_per_turn_by_name;
-        resolve: [
-            select(monster & def <= 1500, 1, $user.deck, 1),
-            add_to_hand($out.1),
-            cannot_activate($user, $out.1)
-        ];
     }
 }
 
@@ -37,44 +23,38 @@ card witch_of_the_black_forest {
 // gains 500 ATK, another's loses 400, while this card is face-up.
 
 card hoshiningen {
-    effect {
+    effect attribute_shift(LIGHT, DARK) {
         label: "All LIGHT monsters on the field gain 500 ATK, also all DARK monsters on the field lose 400 ATK.";
-        continuous: [ boost(attribute == LIGHT, 500, 0), boost(attribute == DARK, -400, 0) ];
     }
 }
 
 card witchs_apprentice {
-    effect {
+    effect attribute_shift(DARK, LIGHT) {
         label: "As long as this card remains face-up on the field, increase the ATK of all DARK monsters by 500 points and decrease the ATK of all LIGHT monsters by 400 points.";
-        continuous: [ boost(attribute == DARK, 500, 0), boost(attribute == LIGHT, -400, 0) ];
     }
 }
 
 card star_boy {
-    effect {
+    effect attribute_shift(WATER, FIRE) {
         label: "As long as this card remains face-up on the field, increase the ATK of all WATER monsters by 500 points and decrease the ATK of all FIRE monsters by 400 points.";
-        continuous: [ boost(attribute == WATER, 500, 0), boost(attribute == FIRE, -400, 0) ];
     }
 }
 
 card little_chimera {
-    effect {
+    effect attribute_shift(FIRE, WATER) {
         label: "All FIRE monsters on the field gain 500 ATK. All WATER monsters on the field lose 400 ATK.";
-        continuous: [ boost(attribute == FIRE, 500, 0), boost(attribute == WATER, -400, 0) ];
     }
 }
 
 card milus_radiant {
-    effect {
+    effect attribute_shift(EARTH, WIND) {
         label: "As long as this card remains face-up on the field, increase the ATK of all EARTH monsters by 500 points and decrease the ATK of all WIND monsters by 400 points.";
-        continuous: [ boost(attribute == EARTH, 500, 0), boost(attribute == WIND, -400, 0) ];
     }
 }
 
 card bladefly {
-    effect {
+    effect attribute_shift(WIND, EARTH) {
         label: "As long as this card remains face-up on the field, increase the ATK of all WIND monsters by 500 points and decrease the ATK of all EARTH monsters by 400 points.";
-        continuous: [ boost(attribute == WIND, 500, 0), boost(attribute == EARTH, -400, 0) ];
     }
 }
 
@@ -126,9 +106,7 @@ card great_moth {
 
     summon {
         label: "This monster cannot be Normal Summoned or Set. This card can only be Special Summoned by Tributing \"Petit Moth\" during your 4th turn after \"Petit Moth\" has been equipped with \"Cocoon of Evolution\".";
-        cost: [
-            tribute(select(face_up & name == petit_moth & turns_equipped(cocoon_of_evolution) >= 4, 1, $user.monster_zone))
-        ];
+        cost: [ tribute_equipped(petit_moth, cocoon_of_evolution, 4) ];
     }
 }
 

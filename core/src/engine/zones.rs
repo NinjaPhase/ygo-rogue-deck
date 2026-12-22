@@ -258,6 +258,19 @@ impl Duel {
         }
     }
 
+    /// Banish `moved`, that `from` had, by `by`'s effect. A Token is gone
+    /// instead: whether it was banished.
+    pub(super) fn put_in_banished(&mut self, owner: PlayerId, moved: Card, from: PlayerId, by: PlayerId, ev: &mut Vec<Event>) -> bool {
+        let card = moved.id;
+        self.not_to_grave(card);
+        if self.card(card).is_some_and(|c| c.is_token()) {
+            return false;
+        }
+        self.players[owner].banished.push(moved);
+        ev.push(Event::Banished { player: from, card, by });
+        true
+    }
+
     /// Destroy the card at `r` (by battle or by an effect): to its
     /// owner's GY.
     pub(super) fn destroy(&mut self, r: CardRef, battle: bool, ev: &mut Vec<Event>) -> bool {
@@ -298,11 +311,7 @@ impl Duel {
         let destroying = self.destroying.replace(by);
         if banish {
             ev.push(Event::Destroyed { player: r.player, card, battle });
-            self.not_to_grave(card);
-            if !self.card(card).is_some_and(|c| c.is_token()) {
-                self.players[owner].banished.push(moved);
-                ev.push(Event::Banished { player: r.player, card, by: r.player });
-            }
+            self.put_in_banished(owner, moved, r.player, r.player, ev);
         } else {
             self.put_in_grave(owner, moved, proper);
             if equipped && let Some(i) = self.players[owner].graveyard.len().checked_sub(1).filter(|&i| self.players[owner].graveyard.card(i).is_some_and(|c| c.id == card)) {

@@ -149,11 +149,7 @@ card giant_germ {
         condition: [ when(destroyed_by_battle(this)) ];
         resolve: [
             damage($opp, 500),
-            if(count(name == giant_germ, $user.deck) > 0 & count(card, $user.monster_zone) < 5, [
-                if(ask("Special Summon \"Giant Germ\" from your Deck?"), [
-                    special_summon(select(name == giant_germ, 2, $user.deck, up_to = true, select = true), position = attack)
-                ])
-            ])
+            summon_copies(giant_germ, "Special Summon \"Giant Germ\" from your Deck?", attack)
         ];
     }
 }
@@ -164,11 +160,7 @@ card nimble_momonga {
         condition: [ when(destroyed_by_battle(this)) ];
         resolve: [
             gain_lp($user, 1000),
-            if(count(name == nimble_momonga, $user.deck) > 0 & count(card, $user.monster_zone) < 5, [
-                if(ask("Special Summon \"Nimble Momonga\" from your Deck?"), [
-                    special_summon(select(name == nimble_momonga, 2, $user.deck, up_to = true, select = true), position = set)
-                ])
-            ])
+            summon_copies(nimble_momonga, "Special Summon \"Nimble Momonga\" from your Deck?", set)
         ];
     }
 }
@@ -245,10 +237,8 @@ card messenger_of_peace {
         label: "Monsters with 1500 or more ATK cannot declare an attack.";
         continuous: [ cannot_attack(atk >= 1500) ];
     }
-    effect {
+    effect pay_to_keep(100, "Pay 100 LP to keep \"Messenger of Peace\"?") {
         label: "Once per turn, during your Standby Phase, pay 100 LP or destroy this card.";
-        condition: [ during($user.standby_phase) ];
-        resolve: [ either(pay_lp($user, 100), destroy(this), prompt = "Pay 100 LP to keep \"Messenger of Peace\"?") ];
     }
 }
 
