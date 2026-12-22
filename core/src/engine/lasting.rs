@@ -110,6 +110,10 @@ pub(super) struct Lasting {
     /// place) was activated: (link, the card).
     pub(super) judges: Vec<(usize, Tracked)>,
     pub(super) coin_watch: Vec<(usize, Tracked)>,
+    /// Tiki Soul's question about monsters destroyed by battle: asked,
+    /// and the answer.
+    pub(super) tiki_asked: bool,
+    pub(super) tiki_answer: Option<bool>,
     /// Lucky Chance cards whose effect was activated this chain.
     pub(super) lucky_used: Vec<crate::pile::Uid>,
     /// Of those, the ones flipped face-up at some time while on the field

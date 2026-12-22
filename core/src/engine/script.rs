@@ -3300,6 +3300,26 @@ impl Duel {
             }
             Op::Destroy => {
                 let mut what = cards(pop());
+                // Tiki Soul: its player says whether their Trap Monsters
+                // are Set instead (rule `tiki-soul`).
+                let banish = i.args[0].int() as u16 & crate::script::op::DESTROY_BANISH != 0;
+                let to_top = i.args[0].int() as u16 & crate::script::op::DESTROY_TO_DECK_TOP != 0;
+                if !banish && !to_top
+                    && let Some((p, soul, saved)) = self.tiki_savable(&what, Some(me))
+                {
+                    if ctx.answers.is_empty() {
+                        self.asking = Some((p, soul, "Set the Trap Monsters in the Spell & Trap Zone instead?".into()));
+                        st.stack.push(Value::Cards(what));
+                        st.pc = i.at;
+                        return false;
+                    }
+                    if ctx.answers.remove(0) {
+                        what.retain(|r| !saved.contains(r));
+                        for &r in saved.iter().rev() {
+                            self.tiki_set(r, ev);
+                        }
+                    }
+                }
                 // Fake Trap: destroyed instead of its controller's Traps.
                 if let Some(k) = self.decoys.iter().position(|d| Some(d.link) == ctx.link && self.card_at(d.at) == Some(d.card)) {
                     let d = self.decoys[k];
@@ -3322,8 +3342,6 @@ impl Duel {
                 }
                 // White Hole: the monsters of a player it spares stay.
                 what.retain(|r| !(r.loc == Location::Monster && self.spared.iter().any(|s| Some(s.link) == ctx.link && s.player == r.player)));
-                let banish = i.args[0].int() as u16 & crate::script::op::DESTROY_BANISH != 0;
-                let to_top = i.args[0].int() as u16 & crate::script::op::DESTROY_TO_DECK_TOP != 0;
                 // The field's, then the hand's and Deck's (Chain
                 // Destruction), each pile's last first so the others keep
                 // their places.

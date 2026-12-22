@@ -602,6 +602,9 @@ pub enum Continuous {
     /// Its `from: later;` effect is activated in chain to each monster
     /// effect that tosses 1 coin, once per chain (Lucky Chance).
     CallsOneCoinMonsterEffects,
+    /// Its controller may Set their other Trap Monsters an opponent's card
+    /// would destroy and send to the GY instead (Tiki Soul).
+    SetsDestroyedTrapMonsters,
     /// Once per turn it isn't destroyed by a card effect (The Seal of
     /// Orichalcos).
     IndestructibleOncePerTurn,

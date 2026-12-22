@@ -627,6 +627,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::JUDGES_OPPONENT_EFFECTS => Continuous::JudgesOpponentEffects,
                 continuous::AFTER_COIN_EFFECTS => Continuous::AfterCoinEffects,
                 continuous::CALLS_ONE_COIN_MONSTER_EFFECTS => Continuous::CallsOneCoinMonsterEffects,
+                continuous::SETS_DESTROYED_TRAP_MONSTERS => Continuous::SetsDestroyedTrapMonsters,
                 continuous::INDESTRUCTIBLE_ONCE_PER_TURN => Continuous::IndestructibleOncePerTurn,
                 continuous::NO_GRAVE_BANISH => Continuous::NoGraveBanish { who: controller(w) },
                 continuous::NO_HAND_LIMIT => Continuous::NoHandLimit,

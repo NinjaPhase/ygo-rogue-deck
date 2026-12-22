@@ -2528,6 +2528,16 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   Once per turn per copy, spent only when it applies. Its GY effect answers
   the activation of an effect that tosses 2 or more coins, either player's;
   every coin of that effect is Heads. (ygopro's c49511705, for review)
+- `tiki-soul` - While it is a Trap Monster (Special Summoned by its own
+  effect: as "Magical Hats"' it has no effects), when an opponent's card
+  effect or an opponent's monster in battle would destroy its controller's
+  other face-up Trap Monsters that are still Trap Cards and their own, and
+  send them to the GY, they are asked once whether to Set them all in their
+  Spell & Trap Zone instead (with a free zone for each; else it can't).
+  Set, they are not destroyed (the battle damage still stands) and can be
+  activated from the next turn. Not Tiki Soul itself, unless a 2nd Tiki
+  Soul applies; not when the card would be banished or go elsewhere. No
+  chain. (STOR rulings, ygopro's c49514333, for review)
 - `tiki-peace` - Its Quick Effect is the Trap Monster's (Tiki Peace
   Special Summoned as an Effect Monster), once per turn by name. The
   Continuous Trap it Special Summons from the GY or banishment is a Normal

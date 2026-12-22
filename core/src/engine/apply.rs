@@ -340,6 +340,12 @@ impl Duel {
                 }
                 self.resolve_chain(ev);
             }
+            // Tiki Soul, for monsters destroyed by battle.
+            Action::Answer { yes } if self.lasting.tiki_asked => {
+                self.asking = None;
+                self.lasting.tiki_asked = false;
+                self.lasting.tiki_answer = Some(yes);
+            }
             Action::Answer { yes } => {
                 if self.asking.take().is_some()
                     && let Some((_, ctx)) = self.vm_suspended.as_mut()
@@ -607,7 +613,38 @@ impl Duel {
                     self.resolve_unchained(l.player, source, l.card, l.effect, Trigger::Later, &[], false, ev);
                 }
                 Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),
-                Todo::DamageEnd { destroyed, by, attacker, defender } => {
+                Todo::DamageEnd { mut destroyed, by, attacker, defender } => {
+                    // Tiki Soul: its player says first whether their Trap
+                    // Monsters are Set instead (rule `tiki-soul`).
+                    let dying: Vec<CardRef> = destroyed.iter().flatten().filter(|&&(r, c)| self.card_at(r) == Some(c)).map(|&(r, _)| r).collect();
+                    let killer = |r: CardRef| (0..2).find(|&k| destroyed[k].is_some_and(|(d, _)| d == r)).and_then(|k| by[k]).map(|(at, _)| at.player);
+                    let tiki = dying.iter().find_map(|&r| self.tiki_savable(&[r], killer(r)).map(|(p, soul, _)| (p, soul))).map(|(p, soul)| {
+                        let saved: Vec<CardRef> = dying.iter().copied().filter(|&r| self.tiki_savable(&[r], killer(r)).is_some_and(|(q, _, _)| q == p)).collect();
+                        (p, soul, saved)
+                    });
+                    if let Some((p, soul, saved)) = tiki.filter(|(p, _, saved)| saved.len() <= self.players[*p].spell_traps.iter().filter(|z| z.is_none()).count()) {
+                        match self.lasting.tiki_answer.take() {
+                            None => {
+                                self.lasting.tiki_asked = true;
+                                self.asking = Some((p, soul, "Set the Trap Monsters in the Spell & Trap Zone instead?".into()));
+                                self.todo.push_front(Todo::DamageEnd { destroyed, by, attacker, defender });
+                                continue;
+                            }
+                            Some(true) => {
+                                for d in destroyed.iter_mut() {
+                                    if d.is_some_and(|(r, _)| saved.contains(&r)) {
+                                        *d = None;
+                                    }
+                                }
+                                let mut saved = saved;
+                                saved.sort_by_key(|r| std::cmp::Reverse(r.idx));
+                                for r in saved {
+                                    self.tiki_set(r, ev);
+                                }
+                            }
+                            Some(false) => {}
+                        }
+                    }
                     self.lasting.batch += 1;
                     // Time Machine answers only one monster destroyed.
                     let alone = destroyed.iter().flatten().count() == 1;

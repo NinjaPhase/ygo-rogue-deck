@@ -2061,6 +2061,10 @@ pub mod continuous {
     /// tosses 1 coin is activated, its `from: later;` effect is activated
     /// in chain to it, once per chain, Damage Step too (Lucky Chance).
     pub const CALLS_ONE_COIN_MONSTER_EFFECTS: u16 = 176;
+    /// `sets_destroyed_trap_monsters()`: while it is a Trap Monster, its
+    /// controller may Set their other Trap Monsters an opponent's card
+    /// would destroy and send to the GY instead (Tiki Soul).
+    pub const SETS_DESTROYED_TRAP_MONSTERS: u16 = 177;
     // Flaming Eternity and the late 2004 promos (145 to 159).
     /// `attacks_per_equip(this)`: it can attack once more each Battle Phase
     /// for each Equip Card equipped to it (Armed Samurai - Ben Kei).

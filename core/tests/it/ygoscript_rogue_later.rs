@@ -758,3 +758,74 @@ fn a_continuous_trap_summoned_by_tiki_peace_has_no_effects() {
     d.players[0].graveyard = vec![ROYAL_DECREE].into();
     assert!(d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == m(0, 0))));
 }
+
+const TIKI_SOUL: CardId = 49514333;
+const TIKI_CURSE: CardId = 3129635;
+const RAIGEKI_: CardId = 12580477;
+
+/// A Trap Card Special Summoned by its own effect as an Effect Monster.
+fn trap_monster(d: &mut Duel, p: PlayerId, z: usize, id: CardId, atk: i32, def: i32) {
+    let mut f = FieldCard::new(id, Position::FaceUpAttack, 0);
+    f.trap_monster = Some(duel_core::state::TrapMonster { race: 0, attribute: 0, level: 4, atk, def, effect: true, not_trap: false, name: 0 });
+    d.players[p].monsters[z] = Some(f);
+}
+
+fn set_traps(d: &Duel, p: PlayerId) -> Vec<CardId> {
+    d.players[p].spell_traps.iter().flatten().filter(|f| !f.position.is_face_up()).map(|f| f.card).collect()
+}
+
+#[test]
+fn tiki_soul_sets_a_trap_monster_an_opponents_effect_destroys() {
+    for yes in [true, false] {
+        let mut d = coin_duel(0);
+        trap_monster(&mut d, 1, 0, TIKI_SOUL, 1000, 1800);
+        trap_monster(&mut d, 1, 1, TIKI_CURSE, 1800, 1000);
+        d.players[0].hand = vec![RAIGEKI_].into();
+        d.apply(Action::Activate { source: hand0(), targets: vec![] }).unwrap();
+        while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+            d.apply(Action::Pass).unwrap();
+        }
+        assert_eq!(d.prompt().player, 1, "{:?}", d.prompt());
+        assert!(matches!(d.prompt().kind, PromptKind::Ask { card: TIKI_SOUL }), "{:?}", d.prompt());
+        d.apply(Action::Answer { yes }).unwrap();
+        settle(&mut d);
+        assert!(in_grave(&d, 1, TIKI_SOUL), "not itself");
+        assert_eq!(set_traps(&d, 1), if yes { vec![TIKI_CURSE] } else { vec![] });
+        assert_eq!(in_grave(&d, 1, TIKI_CURSE), !yes);
+    }
+}
+
+#[test]
+fn tiki_soul_sets_a_trap_monster_destroyed_by_battle() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, BLUE_EYES_WHITE_DRAGON);
+    trap_monster(&mut d, 1, 0, TIKI_CURSE, 1800, 1000);
+    trap_monster(&mut d, 1, 1, TIKI_SOUL, 1000, 1800);
+    // Yes, when asked.
+    fight(&mut d, 0, 0);
+    assert_eq!(set_traps(&d, 1), vec![TIKI_CURSE]);
+    assert!(!in_grave(&d, 1, TIKI_CURSE));
+    assert_eq!(lp(&d)[1], 8000 - 1200, "the battle damage stands");
+}
+
+#[test]
+fn tiki_soul_not_for_its_own_players_cards_or_itself() {
+    // Its own player's Raigeki: nothing asked.
+    let mut d = coin_duel(0);
+    trap_monster(&mut d, 0, 0, TIKI_SOUL, 1000, 1800);
+    trap_monster(&mut d, 0, 1, TIKI_CURSE, 1800, 1000);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    d.players[0].hand = vec![RAIGEKI_].into();
+    d.apply(Action::Activate { source: hand0(), targets: vec![] }).unwrap();
+    settle(&mut d);
+    assert!(in_grave(&d, 1, SILVER_FANG));
+    assert!(monster(&d, 0, 1).is_some());
+    // Alone, it doesn't save itself.
+    let mut d = coin_duel(0);
+    trap_monster(&mut d, 1, 0, TIKI_SOUL, 1000, 1800);
+    d.players[0].hand = vec![RAIGEKI_].into();
+    d.apply(Action::Activate { source: hand0(), targets: vec![] }).unwrap();
+    let ev = settle(&mut d);
+    let _ = ev;
+    assert!(in_grave(&d, 1, TIKI_SOUL));
+}
