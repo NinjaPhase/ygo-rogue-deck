@@ -367,6 +367,47 @@ fn the_first_sarcophagus_places_the_others_and_summons_the_spirit_of_the_pharaoh
     assert!(in_grave(&d, 0, THE_FIRST_SARCOPHAGUS) && in_grave(&d, 0, THE_SECOND_SARCOPHAGUS) && in_grave(&d, 0, THE_THIRD_SARCOPHAGUS));
 }
 
+/// The Spirit, Special Summoned by The First Sarcophagus, brings back up
+/// to 4 Level 2 or lower Zombie Normal Monsters from the GY.
+#[test]
+fn spirit_of_the_pharaoh_brings_back_zombie_normals() {
+    const SKULL_SERVANT: CardId = 32274490;
+    const DRAGON_ZOMBIE: CardId = 66672569;
+    let mut d = duel(&[]);
+    d.players[0].hand = vec![THE_SECOND_SARCOPHAGUS].into();
+    d.players[0].deck = vec![SILVER_FANG, THE_THIRD_SARCOPHAGUS, SPIRIT_OF_THE_PHARAOH].into();
+    d.players[0].graveyard = vec![SKULL_SERVANT, DRAGON_ZOMBIE, SKULL_SERVANT].into();
+    up_st(&mut d, 0, 0, THE_FIRST_SARCOPHAGUS);
+    for _ in 0..2 {
+        next_turn(&mut d, Phase::Main1);
+        to_phase(&mut d, Phase::End);
+        run(&mut d);
+        next_turn(&mut d, Phase::Main1);
+    }
+    next_turn(&mut d, Phase::Main1);
+    while d.phase != Phase::End {
+        run(&mut d);
+        d.apply(Action::NextPhase).unwrap();
+    }
+    // The First Sarcophagus summons the Spirit; its trigger waits.
+    assert!(use_trigger(&mut d));
+    assert_eq!(monsters(&d, 0), [SPIRIT_OF_THE_PHARAOH]);
+    let spirit = CardRef::monster(0, 2);
+    assert_eq!(d.prompt().kind, PromptKind::ChooseTargets { source: spirit }, "{:?}", d.prompt());
+    let opts = options_at(&d, spirit);
+    // Level 2 or lower only: not Dragon Zombie (Level 3); up to both Skull Servants.
+    let skulls = [CardRef::grave(0, 0), CardRef::grave(0, 2)];
+    assert!(opts.iter().all(|o| !o.contains(&CardRef::grave(0, 1))), "{opts:?}");
+    assert!(opts.iter().any(|o| o.len() == 2 && skulls.iter().all(|r| o.contains(r))), "{opts:?}");
+    d.apply(Action::Activate { source: spirit, targets: skulls.to_vec() }).unwrap();
+    run(&mut d);
+    let mut on = monsters(&d, 0);
+    on.sort();
+    let mut want = vec![SPIRIT_OF_THE_PHARAOH, SKULL_SERVANT, SKULL_SERVANT];
+    want.sort();
+    assert_eq!(on, want);
+}
+
 #[test]
 fn if_1_sarcophagus_leaves_they_all_go_to_the_graveyard() {
     let mut d = duel(&[]);

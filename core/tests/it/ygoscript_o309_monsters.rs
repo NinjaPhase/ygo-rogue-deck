@@ -458,7 +458,7 @@ fn king_of_the_swamp_adds_polymerization_when_discarded() {
     assert!(in_grave(&d, 0, KING_OF_THE_SWAMP));
     assert_eq!(d.players[0].hand.iter().copied().collect::<Vec<_>>(), vec![POLYMERIZATION]);
     // No Polymerization: it can't be activated.
-    let mut d = duel(&[KING_OF_THE_SWAMP]);
+    let d = duel(&[KING_OF_THE_SWAMP]);
     let source = hand_ref(&d, 0, KING_OF_THE_SWAMP);
     assert!(options_at(&d, source).is_empty());
 }
