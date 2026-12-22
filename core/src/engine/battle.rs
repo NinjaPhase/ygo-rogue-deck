@@ -741,6 +741,7 @@ impl Duel {
         self.attack_on_own = false;
         self.in_damage_calc = false;
         self.no_battle_damage = [false; 2];
+        self.double_damage = [false; 2];
         self.lasting.calc_boosted.clear();
         // ATK set for damage calculation only (Sanga of the Thunder).
         for p in &mut self.players {
@@ -794,7 +795,7 @@ impl Duel {
         for p in 0..2 {
             if let Some((src, n)) = out.damage[p]
                 && src.player != p
-                && doublers.iter().any(|&(at, pred)| self.script_pred_on(at, pred, src))
+                && (self.double_damage[p] || doublers.iter().any(|&(at, pred)| self.script_pred_on(at, pred, src)))
             {
                 out.damage[p] = Some((src, n * 2));
             }

@@ -20,3 +20,22 @@ card owners_seal {
         resolve: [ return_control_to_owners(all(monster, ($user | $opp).monster_zone)) ];
     }
 }
+
+// Rule `vampires-curse`: its payment is the trigger's cost; the summon in the
+// Standby Phase starts no chain; the 500 ATK is the Special Summoned monster's
+// own trigger, only for the summon by its own effect.
+card vampires_curse {
+    effect {
+        label: "When this card is destroyed by battle and sent to the GY: You can pay 500 LP; Special Summon it during the Standby Phase of the next turn. If you do: It gains 500 ATK.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        optional: true;
+        prompt: "Pay 500 LP to Special Summon \"Vampire's Curse\" during the next Standby Phase?";
+        cost: [ pay_lp($user, 500) ];
+        resolve: [ special_summon_at_standby(this, next_turn = true) ];
+    }
+    effect {
+        label: "If you do: It gains 500 ATK.";
+        condition: [ when(summoned(this, SPECIAL)), count(summoned_by == vampires_curse, this) > 0 ];
+        resolve: [ count(face_up, this) > 0, boost(this, 500, 0, until = face_up) ];
+    }
+}

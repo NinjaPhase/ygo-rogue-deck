@@ -656,6 +656,10 @@ impl Duel {
     /// Protector of the Sanctuary: `p` can't draw now, outside the Draw
     /// Phase, while the opponent controls one.
     pub(super) fn draw_barred(&self, p: PlayerId) -> bool {
+        // Penalty Game!: their next Draw Phase.
+        if self.phase == Phase::Draw && self.turn_player == p && self.draw_locks[p].is_some_and(|t| t < self.turn) {
+            return true;
+        }
         self.phase != Phase::Draw && self.live_rules(rule::OPPONENT_DRAWS_IN_DRAW_PHASE).iter().any(|&(at, _)| at.player != p)
     }
 

@@ -343,6 +343,22 @@ card the_big_march_of_animals {
     }
 }
 
+// The first effect is continuous; the draw is a trigger on its own (OCG
+// rulings: two copies don't double the damage, both draw).
+card spiral_spear_strike {
+    lists: { gaia_the_fierce_knight: mention, swift_gaia_the_fierce_knight: mention, gaia_the_dragon_champion: mention };
+    effect {
+        label: "If \"Gaia The Fierce Knight\", \"Swift Gaia the Fierce Knight\", or \"Gaia the Dragon Champion\" you control attacks a Defense Position monster, inflict piercing battle damage to your opponent.";
+        resolve: [];
+        continuous: [ piercing(face_up & controlled & (name == gaia_the_fierce_knight | name == swift_gaia_the_fierce_knight | name == gaia_the_dragon_champion)) ];
+    }
+    effect {
+        label: "If \"Gaia the Dragon Champion\" inflicts battle damage with this effect: Draw 2 cards, then discard 1 card.";
+        condition: [ when(battle_damage($user.monster_zone, $opp)), count(name == gaia_the_dragon_champion, $event.card) > 0, pierced() ];
+        resolve: [ draw($user, 2), discard(select(card, 1, $user.hand)) ];
+    }
+}
+
 // Traps.
 
 card assault_on_ghq {
@@ -419,6 +435,46 @@ card elemental_burst {
             tribute(select(monster & attribute == EARTH, 1, $user.monster_zone))
         ];
         resolve: [ destroy(all(card, $opp.field)) ];
+    }
+}
+
+// Rule `penalty-game`.
+card penalty_game {
+    effect {
+        label: "When your opponent has 4 cards in their hand: Activate 1 of these effects. ● Your opponent cannot draw during their next Draw Phase. ● Your opponent cannot activate Spell/Trap Cards this turn.";
+        condition: [ count(card, $opp.hand) == 4 ];
+        cost: [
+            choose_effect(
+                "Your opponent cannot draw during their next Draw Phase", true,
+                "Your opponent cannot activate Spell/Trap Cards this turn", true
+            )
+        ];
+        resolve: [
+            if(declared() == 0, [ no_draw_next_draw_phase($opp) ], [ no_spell_trap_activations($opp) ])
+        ];
+    }
+}
+
+// The attack's new target is chosen as it resolves (rule `call-of-the-earthbound`).
+card call_of_the_earthbound {
+    effect {
+        label: "When an opponent's monster declares an attack: You choose the target of the attack.";
+        condition: [ when(attack_declared($opp)), count(monster, all(monster, $user.monster_zone) & attack_options()) > 0 ];
+        resolve: [ redirect_attack(select(monster, 1, all(monster, $user.monster_zone) & attack_options(), select = true)) ];
+    }
+}
+
+// Rule `cross-counter`: Destruction Punch's timing and its attacking monster.
+card cross_counter {
+    effect {
+        label: "If the DEF of an attacked Defense Position monster is higher than the ATK of your opponent's attacking monster, the Battle Damage inflicted to your opponent is doubled. Destroy the attacking monster after damage calculation.";
+        condition: [
+            during($opp.damage_calculation),
+            count(defense_position & being_attacked, $user.monster_zone) > 0,
+            count(attacking, $opp.monster_zone) > 0,
+            max(atk, attacking, $opp.monster_zone) < max(def, being_attacked, $user.monster_zone)
+        ];
+        resolve: [ double_battle_damage_to($opp), destroy_at_damage_step_end(all(attacking, $opp.monster_zone)) ];
     }
 }
 

@@ -981,6 +981,10 @@ pub mod calls {
         // A card's effect drew cards while this card was face-up this
         // turn: how many, for both players (Greed).
         ("effect_draws_counted", "", 'i'),
+        // Flaming Eternity and the late 2004 promos: appended here.
+        // The battle just fought: its attacker's ATK was higher than the DEF
+        // of the Defense Position monster it attacked (Spiral Spear Strike).
+        ("pierced", "", 'b'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1190,6 +1194,12 @@ pub mod calls {
         // Control of each of those monsters goes back to its owner, face-up
         // or face-down, once (Owner's Seal).
         ("return_control_to_owners", "c", 'n'),
+        // Those players can't draw during their next Draw Phase (Penalty
+        // Game!).
+        ("no_draw_next_draw_phase", "p", 'n'),
+        // The battle damage those players take in this battle is doubled
+        // (Cross Counter).
+        ("double_battle_damage_to", "p", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.

@@ -4473,11 +4473,13 @@ impl Duel {
             }
             // Back from the GY at the user's next Standby Phase (Revival Jam).
             Op::SummonAtStandby => {
-                let position = if i.args[0].int() == 1 { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                let position = if i.args[0].int() & 1 == 1 { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                // The next turn's, whoever's (Vampire's Curse), or the user's.
+                let standby_of = if i.args[0].int() & 2 != 0 { opponent(self.turn_player) } else { me };
                 for r in cards(pop()).into_iter().filter(|r| r.loc == Location::Grave) {
                     if let Some(t) = self.tracked(r) {
                         let card = self.card_at(r).unwrap_or_default();
-                        self.timed_summons.push(TimedSummon { card, is: t, owner: r.player, standby_of: me, position });
+                        self.timed_summons.push(TimedSummon { card, is: t, owner: r.player, standby_of, position });
                     }
                 }
             }

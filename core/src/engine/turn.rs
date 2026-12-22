@@ -58,6 +58,10 @@ impl Duel {
                 m.dealt_direct_damage = m.dealt_direct_damage.filter(|&t| t >= turn);
             }
         }
+        // Penalty Game!: that Draw Phase is over.
+        if self.phase == Phase::Draw && phase != Phase::Draw && self.draw_locks[tp].is_some_and(|t| t < self.turn) {
+            self.draw_locks[tp] = None;
+        }
         // Reckless Greed.
         if phase == Phase::Draw && self.skip_draws[tp] > 0 {
             self.skip_draws[tp] -= 1;

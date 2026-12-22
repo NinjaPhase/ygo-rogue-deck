@@ -525,6 +525,7 @@ impl Duel {
                 let uid = env.this.and_then(|t| self.tracked(t)).map(|t| t.uid);
                 Value::Int(self.lasting.fought.is_some_and(|f| Some(f.defender) == uid && f.in_defense) as i32)
             }
+            "pierced" => Value::Int(self.lasting.fought.is_some_and(|f| f.in_defense && f.atk > f.def) as i32),
             "attacker_atk" => Value::Int(self.lasting.fought.map_or(0, |f| f.atk)),
             "defender_def" => Value::Int(self.lasting.fought.map_or(0, |f| f.def)),
             other => return Err(format!("query `{other}`")),
@@ -829,6 +830,16 @@ impl Duel {
                     return false;
                 }
                 self.lasting.declared_number = i32::from(ctx.declared.remove(0));
+            }
+            "double_battle_damage_to" => {
+                for p in as_players(st.stack.pop()) {
+                    self.double_damage[p] = true;
+                }
+            }
+            "no_draw_next_draw_phase" => {
+                for p in as_players(st.stack.pop()) {
+                    self.draw_locks[p] = Some(turn);
+                }
             }
             "return_control_to_owners" => {
                 for r in as_cards(st.stack.pop()) {

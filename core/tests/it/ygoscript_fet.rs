@@ -815,3 +815,181 @@ fn elemental_burst_tributes_four_attributes_and_destroys_their_field() {
 }
 
 pub const WATER_MONSTER: CardId = 218704;
+
+pub const PENALTY_GAME: CardId = 967928;
+pub const CALL_OF_THE_EARTHBOUND: CardId = 65743242;
+
+#[test]
+fn penalty_game_needs_exactly_4_cards_in_their_hand() {
+    for n in [3usize, 5] {
+        let mut d = duel(&[]);
+        set_trap(&mut d, 0, 0, PENALTY_GAME);
+        d.players[1].hand = vec![SILVER_FANG; n].into();
+        assert!(options_at(&d, st(0, 0)).is_empty(), "{n} cards");
+    }
+}
+
+fn penalty_game_with(choice: u8) -> Duel {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, PENALTY_GAME);
+    d.players[1].hand = vec![POT_OF_GREED, SILVER_FANG, SILVER_FANG, SILVER_FANG].into();
+    start(&mut d, st(0, 0), any);
+    while matches!(d.prompt().kind, duel_core::engine::PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    d.apply(Action::Declare { index: choice }).unwrap();
+    run(&mut d);
+    d
+}
+
+#[test]
+fn penalty_game_can_stop_their_next_draw() {
+    let mut d = penalty_game_with(0);
+    assert!(in_grave(&d, 0, PENALTY_GAME));
+    let (hand, deck) = (d.players[1].hand.len(), d.players[1].deck.len());
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[1].hand.len(), hand, "no draw");
+    assert_eq!(d.players[1].deck.len(), deck);
+    // Only that one Draw Phase.
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.players[1].hand.len(), hand + 1);
+}
+
+#[test]
+fn penalty_game_can_stop_their_spell_and_trap_activations_this_turn() {
+    let mut d = penalty_game_with(1);
+    assert!(in_grave(&d, 0, PENALTY_GAME));
+    assert!(options_at(&d, CardRef::hand(1, 0)).is_empty());
+    d.players[1].hand = vec![POT_OF_GREED].into();
+    next_turn(&mut d, Phase::Main1);
+    assert!(!options_at(&d, CardRef::hand(1, 0)).is_empty(), "their next turn is free");
+}
+
+#[test]
+fn call_of_the_earthbound_lets_you_choose_the_attacked_monster() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, BIG_KOALA);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    set_trap(&mut d, 0, 0, CALL_OF_THE_EARTHBOUND);
+    atk_pos(&mut d, 1, 0, SANGAN);
+    next_turn(&mut d, Phase::Main1);
+    to_phase(&mut d, Phase::Battle);
+    // Their Sangan attacks the Silver Fang; the Koala is the first pick.
+    attack_monster(&mut d, 0, 1);
+    assert!(respond(&mut d, st(0, 0), any));
+    run(&mut d);
+    assert!(in_grave(&d, 1, SANGAN), "it fought the Big Koala");
+    assert_eq!(monsters(&d, 0).len(), 2);
+}
+
+pub const VAMPIRES_CURSE: CardId = 34294855;
+
+#[test]
+fn vampires_curse_returns_in_the_next_turns_standby_phase_with_500_more_atk() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, VAMPIRES_CURSE);
+    atk_pos(&mut d, 1, 0, BIG_KOALA);
+    fight(&mut d, 0, 0);
+    use_trigger(&mut d);
+    run(&mut d);
+    assert!(in_grave(&d, 0, VAMPIRES_CURSE));
+    assert_eq!(lp(&d)[0], 8000 - 500 - 700, "500 paid, 700 battle damage");
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(d.turn_player, 1);
+    assert_eq!(monsters(&d, 0), vec![VAMPIRES_CURSE], "in the next turn's Standby Phase, their turn's too");
+    assert_eq!(atk(&d, 0, zone_of(&d, 0, VAMPIRES_CURSE)), 2500);
+}
+
+#[test]
+fn vampires_curse_does_not_return_when_it_cannot_be_paid_for_or_is_destroyed_by_a_card() {
+    let mut d = duel(&[DARK_HOLE]);
+    atk_pos(&mut d, 0, 0, VAMPIRES_CURSE);
+    play(&mut d, hand0(), any);
+    next_turn(&mut d, Phase::Main1);
+    assert!(monsters(&d, 0).is_empty());
+}
+
+pub const CROSS_COUNTER: CardId = 37083210;
+
+fn attack_and_use(d: &mut Duel, source: CardRef) -> bool {
+    for _ in 0..10 {
+        if !options_at(d, source).is_empty() {
+            let targets = options_at(d, source).remove(0);
+            d.apply(Action::Activate { source, targets }).unwrap();
+            run(d);
+            return true;
+        }
+        if !matches!(d.prompt().kind, duel_core::engine::PromptKind::Window { .. }) {
+            return false;
+        }
+        d.apply(Action::Pass).unwrap();
+    }
+    false
+}
+
+#[test]
+fn cross_counter_doubles_the_reflected_damage_and_destroys_the_attacker() {
+    let mut d = duel(&[]);
+    def_up(&mut d, 0, 0, BIG_KOALA);
+    set_trap(&mut d, 0, 0, CROSS_COUNTER);
+    atk_pos(&mut d, 1, 0, SANGAN);
+    next_turn(&mut d, Phase::Main1);
+    to_phase(&mut d, Phase::Battle);
+    d.players[1].monsters[0].as_mut().unwrap().placed_turn = 0;
+    d.apply(Action::Attack { attacker: 0, target: duel_core::action::AttackTarget::Monster(0) }).unwrap();
+    assert!(attack_and_use(&mut d, st(0, 0)));
+    run(&mut d);
+    assert_eq!(lp(&d)[1], 8000 - 2 * (2000 - 1000));
+    assert!(in_grave(&d, 1, SANGAN));
+    assert!(in_grave(&d, 0, CROSS_COUNTER));
+}
+
+#[test]
+fn cross_counter_is_for_a_defense_monster_with_more_def_than_the_attackers_atk() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, BIG_KOALA);
+    set_trap(&mut d, 0, 0, CROSS_COUNTER);
+    atk_pos(&mut d, 1, 0, SANGAN);
+    next_turn(&mut d, Phase::Main1);
+    to_phase(&mut d, Phase::Battle);
+    d.players[1].monsters[0].as_mut().unwrap().placed_turn = 0;
+    d.apply(Action::Attack { attacker: 0, target: duel_core::action::AttackTarget::Monster(0) }).unwrap();
+    assert!(!attack_and_use(&mut d, st(0, 0)), "Attack Position: no");
+}
+
+pub const SPIRAL_SPEAR_STRIKE: CardId = 49328340;
+pub const GAIA_THE_FIERCE_KNIGHT: CardId = 6368038;
+pub const GAIA_THE_DRAGON_CHAMPION: CardId = 66889139;
+
+#[test]
+fn spiral_spear_strike_pierces_for_the_gaias_and_draws_for_the_dragon_champion() {
+    let mut d = third(&[SPIRAL_SPEAR_STRIKE]);
+    play(&mut d, hand0(), any);
+    atk_pos(&mut d, 0, 0, GAIA_THE_DRAGON_CHAMPION);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    def_up(&mut d, 1, 0, BIG_KOALA);
+    d.players[0].hand = vec![SANGAN].into();
+    fight(&mut d, 0, 0);
+    assert_eq!(lp(&d)[1], 8000 - 600);
+    assert_eq!(d.players[0].hand.len(), 2, "drew 2, discarded 1: 1 + 1");
+    // Another monster doesn't pierce.
+    let mut d = third(&[SPIRAL_SPEAR_STRIKE]);
+    play(&mut d, hand0(), any);
+    atk_pos(&mut d, 0, 0, BIG_KOALA);
+    def_up(&mut d, 1, 0, SANGAN);
+    fight(&mut d, 0, 0);
+    assert_eq!(lp(&d)[1], 8000);
+}
+
+#[test]
+fn spiral_spear_strike_pierces_for_gaia_the_fierce_knight_without_a_draw() {
+    let mut d = third(&[SPIRAL_SPEAR_STRIKE]);
+    play(&mut d, hand0(), any);
+    atk_pos(&mut d, 0, 0, GAIA_THE_FIERCE_KNIGHT);
+    def_up(&mut d, 1, 0, SANGAN);
+    d.players[0].hand.clear();
+    fight(&mut d, 0, 0);
+    assert_eq!(lp(&d)[1], 8000 - 1700);
+    assert!(d.players[0].hand.is_empty());
+}

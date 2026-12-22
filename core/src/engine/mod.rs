@@ -270,6 +270,12 @@ pub struct Duel {
     set_shields: Vec<SetShield>,
     /// The Draw Phases each player still skips (Reckless Greed).
     skip_draws: [u32; 2],
+    /// The turn each player was told they can't draw in their next Draw
+    /// Phase (Penalty Game!).
+    draw_locks: [Option<u32>; 2],
+    /// The player whose battle damage is doubled in this battle (Cross
+    /// Counter): the other player's monster inflicts it.
+    double_damage: [bool; 2],
     /// Vampire Lord's.
     avenged: Vec<Avenged>,
     /// Monsters sent from the field to the GY by a Continuous Spell Card's
@@ -509,6 +515,8 @@ impl Duel {
             hand_traps: Vec::new(),
             set_shields: Vec::new(),
             skip_draws: [0; 2],
+            draw_locks: [None; 2],
+            double_damage: [false; 2],
             avenged: Vec::new(),
             spell_sent: Vec::new(),
             effect_destroyed: Vec::new(),

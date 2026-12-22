@@ -609,7 +609,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
-    "return_control_to_owners",
+    "pierced", "return_control_to_owners", "no_draw_next_draw_phase", "double_battle_damage_to",
     "attacks_per_equip",
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
@@ -2062,6 +2062,8 @@ impl Cx<'_> {
         // `summon_tokens`: they can be Tributed for a Tribute Summon.
         let mut tribute_summon = true;
         let mut to_opponent = false;
+        // `special_summon_at_standby(..., next_turn = true)`: the Standby Phase of the next turn, whoever's it is (Vampire's Curse).
+        let mut next_turn_standby = false;
         let flag = |v: &Expr| match &v.kind {
             ExprKind::Ident(b) if b == "true" || b == "false" => Some(b == "true"),
             _ => None,
@@ -2076,6 +2078,7 @@ impl Cx<'_> {
                         _ => op::position::SET,
                     };
                 }
+                ("special_summon_at_standby", "next_turn", ExprKind::Ident(b)) if b == "true" => next_turn_standby = true,
                 ("roll_die", "again", ExprKind::Int(n)) if (1..=6).contains(n) => roll_again = Some(*n as u16),
                 // Sixth Sense.
                 ("roll_die", "by", ExprKind::Var(p)) if p == "opp" => by_opp = true,
@@ -3425,7 +3428,7 @@ impl Cx<'_> {
                 self.arity(e, name, args, &[1], "the cards: special_summon_at_standby(this, position = defense)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 self.op(Op::SummonAtStandby);
-                put_smart(&mut self.out, if position == op::position::DEFENSE { 1 } else { 0 });
+                put_smart(&mut self.out, u16::from(position == op::position::DEFENSE) + 2 * u16::from(next_turn_standby));
                 Ok(Ty::Unit)
             }
             "mark" | "unmark" => {
