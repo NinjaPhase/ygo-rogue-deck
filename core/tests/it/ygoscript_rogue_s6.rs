@@ -455,3 +455,147 @@ fn dna_checkup_has_the_opponent_declare_two_attributes() {
     }
     assert_eq!(declared, 2, "two Attributes");
 }
+
+#[test]
+fn the_world_tree_gets_a_flower_counter_for_each_face_up_plant_destroyed() {
+    let mut d = duel(&[DARK_HOLE]);
+    up(&mut d, 0, 0, THE_WORLD_TREE);
+    place(&mut d, 0, 0, WOODLAND_SPRITE, Position::FaceUpAttack);
+    place(&mut d, 0, 1, WOODLAND_SPRITE, Position::FaceDownDefense);
+    place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack);
+    activate_from_hand(&mut d, DARK_HOLE);
+    run(&mut d);
+    let counters = d.players[0].spell_traps[0].as_ref().unwrap().counters;
+    assert_eq!(counters, 1, "once for the Plants destroyed together; the face-down one wasn't face-up");
+}
+
+/// Use the Tree's effect that asks for `n` counters: the Tree says which
+/// (the order of its effects), then the target is picked.
+fn tree_effect(d: &mut Duel, index: u8, target: Option<CardRef>) {
+    d.apply(Action::Activate { source: CardRef::spell_trap(0, 0), targets: vec![] }).unwrap();
+    d.apply(Action::Declare { index }).unwrap();
+    if let PromptKind::ChooseTargets { source } = d.prompt().kind {
+        let targets = options_at(d, source).into_iter().find(|t| target.is_none_or(|x| t.contains(&x))).expect("a target");
+        d.apply(Action::Activate { source, targets }).unwrap();
+    }
+    run(d);
+}
+
+#[test]
+fn the_world_tree_with_two_counters_offers_the_one_and_two_counter_effects() {
+    let mut d = duel(&[]);
+    up(&mut d, 0, 0, THE_WORLD_TREE);
+    place(&mut d, 0, 0, WOODLAND_SPRITE, Position::FaceUpAttack);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    let tree = CardRef::spell_trap(0, 0);
+    assert!(!can_activate(&d, tree), "no counters");
+    d.players[0].spell_traps[0].as_mut().unwrap().counters = 2;
+    d.apply(Action::Activate { source: tree, targets: vec![] }).unwrap();
+    assert_eq!(d.legal_actions(), vec![Action::Declare { index: 0 }, Action::Declare { index: 1 }], "the 3 Counter effect has no Plant in the GY");
+}
+
+#[test]
+fn the_world_tree_two_counters_destroy_a_card() {
+    let mut d = duel(&[]);
+    up(&mut d, 0, 0, THE_WORLD_TREE);
+    place(&mut d, 0, 0, WOODLAND_SPRITE, Position::FaceUpAttack);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    d.players[0].spell_traps[0].as_mut().unwrap().counters = 2;
+    tree_effect(&mut d, 1, Some(CardRef::monster(1, 0)));
+    assert!(grave(&d, 1, SUMMONED_SKULL));
+    assert_eq!(d.players[0].spell_traps[0].as_ref().unwrap().counters, 0, "2 counters removed");
+}
+
+#[test]
+fn the_world_tree_one_counter_gives_a_plant_400_atk_and_def() {
+    let mut d = duel(&[]);
+    up(&mut d, 0, 0, THE_WORLD_TREE);
+    place(&mut d, 0, 0, WOODLAND_SPRITE, Position::FaceUpAttack);
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    d.players[0].spell_traps[0].as_mut().unwrap().counters = 1;
+    tree_effect_one(&mut d);
+    assert_eq!(atk(&d, 0, 0), 900 + 400);
+    assert_eq!(d.players[0].spell_traps[0].as_ref().unwrap().counters, 0);
+}
+
+fn tree_effect_one(d: &mut Duel) {
+    // With 1 counter only the first effect is usable: no choice to make.
+    let source = CardRef::spell_trap(0, 0);
+    let targets = options_at(d, source).into_iter().next().expect("it can be used");
+    d.apply(Action::Activate { source, targets }).unwrap();
+    run(d);
+}
+
+#[test]
+fn the_world_tree_three_counters_special_summon_a_plant_from_the_graveyard() {
+    let mut d = duel(&[]);
+    up(&mut d, 0, 0, THE_WORLD_TREE);
+    d.players[0].graveyard.push(duel_core::pile::Card::from(MYSTIC_TOMATO));
+    d.players[0].spell_traps[0].as_mut().unwrap().counters = 3;
+    tree_effect_last(&mut d);
+    assert!(controls_monster(&d, 0, MYSTIC_TOMATO));
+    assert_eq!(d.players[0].spell_traps[0].as_ref().unwrap().counters, 0);
+}
+
+fn tree_effect_last(d: &mut Duel) {
+    // The only effect usable: no question, its target is in the GY.
+    let source = CardRef::spell_trap(0, 0);
+    let targets = options_at(d, source).into_iter().next().expect("it can be used");
+    assert_eq!(targets[0].loc, Location::Grave);
+    d.apply(Action::Activate { source, targets }).unwrap();
+    run(d);
+}
+
+#[test]
+fn lonefire_blossom_tributes_a_plant_to_special_summon_a_plant_from_the_deck() {
+    let mut d = duel(&[]);
+    place(&mut d, 0, 0, LONEFIRE_BLOSSOM, Position::FaceUpAttack);
+    d.players[0].deck = vec![SILVER_FANG, MYSTIC_TOMATO].into();
+    let source = CardRef::monster(0, 0);
+    assert!(can_activate(&d, source));
+    let targets = options_at(&d, source).into_iter().next().unwrap();
+    d.apply(Action::Activate { source, targets }).unwrap();
+    run(&mut d);
+    assert!(controls_monster(&d, 0, MYSTIC_TOMATO));
+    assert!(grave(&d, 0, LONEFIRE_BLOSSOM), "Tributed itself");
+}
+
+#[test]
+fn rose_witch_counts_as_two_tributes_for_a_plant() {
+    let mut d = duel(&[BLUE_EYES]);
+    // A Level 7 or higher monster needs 2 Tributes.
+    place(&mut d, 0, 0, ROSE_WITCH, Position::FaceUpAttack);
+    let idx = d.players[0].hand.iter().position(|&c| c == BLUE_EYES).unwrap();
+    let one = d.legal_actions().into_iter().any(|a| matches!(&a, Action::NormalSummon { hand_idx, tributes } if *hand_idx == idx && tributes == &vec![0]));
+    assert!(!one, "Blue-Eyes isn't a Plant");
+    let mut d = duel(&[DARK_MAGICIAN]);
+    place(&mut d, 0, 0, ROSE_WITCH, Position::FaceUpAttack);
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { tributes, .. } if tributes == &vec![0])));
+}
+
+#[test]
+fn red_eyes_wyvern_summons_a_red_eyes_monster_from_the_graveyard_in_the_end_phase() {
+    let mut d = duel(&[]);
+    d.players[0].graveyard.push(duel_core::pile::Card::from(RED_EYES_WYVERN));
+    d.players[0].graveyard.push(duel_core::pile::Card::from(RED_EYES_BLACK_DRAGON));
+    while d.phase != Phase::End {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    run(&mut d);
+    assert!(controls_monster(&d, 0, RED_EYES_BLACK_DRAGON), "{:?}", d.legal_actions());
+    assert!(d.players[0].banished.iter().any(|&c| c == RED_EYES_WYVERN), "banished as the cost");
+}
+
+#[test]
+fn red_eyes_wyvern_needs_a_turn_with_no_normal_summon() {
+    let mut d = duel(&[SILVER_FANG]);
+    d.players[0].graveyard.push(duel_core::pile::Card::from(RED_EYES_WYVERN));
+    d.players[0].graveyard.push(duel_core::pile::Card::from(RED_EYES_BLACK_DRAGON));
+    normal_summon(&mut d, SILVER_FANG);
+    run(&mut d);
+    while d.phase != Phase::End {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    run(&mut d);
+    assert!(!controls_monster(&d, 0, RED_EYES_BLACK_DRAGON));
+}

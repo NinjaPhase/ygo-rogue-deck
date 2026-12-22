@@ -809,7 +809,7 @@ impl Duel {
     /// way to use them (Orca Mega-Fortress of Darkness). `None`: it has not.
     pub(super) fn ignition_choice(&self, source: CardRef, id: CardId) -> Option<Vec<usize>> {
         let ignition = |e: &EffectDecl| e.trigger == Trigger::Ignition && !e.from_union;
-        if source.loc != Location::Monster || self.window.is_some() || !self.chain.is_empty() || self.card(id)?.effects.iter().filter(|e| ignition(e)).count() < 2 {
+        if !matches!(source.loc, Location::Monster | Location::SpellTrap | Location::FieldZone) || self.window.is_some() || !self.chain.is_empty() || self.card(id)?.effects.iter().filter(|e| ignition(e)).count() < 2 {
             return None;
         }
         let usable = self.union_effects(source, id);
