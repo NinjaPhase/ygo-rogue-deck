@@ -130,6 +130,12 @@ impl Duel {
         r.loc != Location::Monster || self.lasting.no_tribute.is_empty() || !self.tracked(r).is_some_and(|t| self.lasting.no_tribute.contains(&t))
     }
 
+    /// [`Self::can_be_tributed`], and a Tribute Summon or Set may use it
+    /// (not Fox Fire's, face-up).
+    pub(super) fn can_be_tributed_for_summon(&self, r: CardRef) -> bool {
+        self.can_be_tributed(r) && !self.own_rule(r, rule::NO_TRIBUTE_SUMMON)
+    }
+
     /// The turn player has a face-up monster that must attack (Berserk
     /// Gorilla): they enter their Battle Phase if they can.
     pub(super) fn must_enter_battle(&self, p: PlayerId) -> bool {
@@ -198,7 +204,8 @@ impl Duel {
         self.note_group(EventKind::Destroyed, owner, t);
         let batch = self.lasting.batch;
         for p in [self.turn_player, opponent(self.turn_player)] {
-            for r in (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)).chain([CardRef::field_zone(p)]) {
+            // A face-up monster answers too (Firebird, Maji-Gire Panda).
+            for r in (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)).chain([CardRef::field_zone(p)]).chain((0..MONSTER_ZONES).map(|z| CardRef::monster(p, z))) {
                 let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
                 let (id, is) = (f.card, f.tracked());
                 if self.chain.iter().any(|l| l.source == r && l.card_activation) {
@@ -223,6 +230,43 @@ impl Duel {
                     self.lasting.answered.retain(|&(_, _, b)| b == batch);
                     self.lasting.answered.push(key);
                     self.spawn_effect(user, r, id, k, Some(at));
+                }
+            }
+        }
+        // A Trigger Effect of a monster in the hand or Deck (Theinen the
+        // Great Sphinx): only when no chain still waits below the effect that
+        // destroyed them (it misses the timing), one copy for the event.
+        if self.chain.is_empty() {
+            for p in [self.turn_player, opponent(self.turn_player)] {
+                for (loc, n) in [(Location::Hand, self.players[p].hand.len()), (Location::Deck, self.players[p].deck.len())] {
+                    for i in 0..n {
+                        let r = CardRef::new(p, loc, i);
+                        let (Some(id), Some(is)) = (self.card_at(r), self.tracked(r)) else { continue };
+                        let due: Vec<(usize, EffectDecl)> = self
+                            .card(id)
+                            .map(|c| {
+                                c.effects
+                                    .iter()
+                                    .cloned()
+                                    .enumerate()
+                                    .filter(|(_, e)| e.trigger == Trigger::MonsterDestroyed && if loc == Location::Hand { e.from_hand } else { e.from_deck })
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        for (k, e) in due {
+                            let key = (is, k * 2 + p, batch);
+                            if !players_for(e.whose, p).contains(&controller) || self.lasting.answered.contains(&key) {
+                                continue;
+                            }
+                            if !self.script_conditions_hold(&e, p, Some(r), Some(at)) {
+                                continue;
+                            }
+                            self.lasting.answered.retain(|&(_, _, b)| b == batch);
+                            self.lasting.answered.push(key);
+                            self.spawn_effect(p, r, id, k, Some(at));
+                            return;
+                        }
+                    }
                 }
             }
         }
@@ -286,7 +330,8 @@ impl Duel {
         // Where the Spell is now.
         let gone = |d: &Self| link.is.and_then(|t| d.find(t).or_else(|| (0..2).find_map(|p| d.players[p].graveyard.find_uid(t.uid).map(|i| CardRef::grave(p, i)))));
         for p in [self.turn_player, opponent(self.turn_player)] {
-            for at in (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)) {
+            // A face-up Spell or Trap answers too (Spell Absorption).
+            for at in (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))) {
                 let Some(id) = self.field_card(at).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
                 if !self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::SpellResolved)) {
                     continue;

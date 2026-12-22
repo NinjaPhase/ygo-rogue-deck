@@ -1,0 +1,16 @@
+// Master Guide promotional cards (MG1): cards with effects.
+
+// A Trap Monster (rule `trap-monsters`). Its damage: "Summoned this way", by
+// its own effect (not as a Magical Hats', rule `zoma-the-spirit`), the ATK
+// of the monster that destroyed it.
+card zoma_the_spirit {
+    effect {
+        label: "Special Summon this card in Defense Position as an Effect Monster (Zombie/DARK/Level 4/ATK 1800/DEF 500). (This card is also still a Trap.) If this card Summoned this way is destroyed by battle: Inflict damage to your opponent equal to the ATK of the monster that destroyed it.";
+        resolve: [ as_trap_monster(ZOMBIE, DARK, 4, 1800, 500, effect = true), special_summon(this, position = defense) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(destroyed_by_battle(this)), count(summoned_by == zoma_the_spirit, this) > 0 ];
+        resolve: [ damage($opp, $event.card.atk) ];
+    }
+}

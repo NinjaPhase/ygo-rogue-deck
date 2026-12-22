@@ -269,6 +269,7 @@ impl Duel {
                         self.vm_is_more(u, card_test::UNION_EQUIPPED, env) && self.card_at(u).is_some_and(|id| !self.special_locked(self.owner_of(u), id) && !self.cannot_place(self.owner_of(u), id, true, &[]))
                     })
             }
+            card_test::DIED_FACE_UP => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_face_up.contains(&t)),
             card_test::DIED_IN_ATTACK_POSITION => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.contains(&(t, true))),
             card_test::CAN_EQUIP_AS_UNION => {
                 data.is_some_and(|c| c.subtypes.contains(&Subtype::Union))
@@ -302,6 +303,12 @@ impl Duel {
                 self.phase == Phase::Battle && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up() && f.attacks_this_turn < 2)
             }
             // Level Up!: no Summoning condition, no proper summon needed.
+            card_test::EFFECT_DESTROYED_THIS_STANDBY => {
+                r.loc == Location::Grave
+                    && self.phase == Phase::Standby
+                    && self.tracked(r).is_some_and(|t| self.effect_destroyed.iter().any(|a| a.is == t && a.owner == self.turn_player && a.in_standby != Some(self.turn)))
+            }
+            card_test::DEALT_DIRECT_DAMAGE => self.field_card(r).and_then(|f| f.dealt_direct_damage).is_some_and(|t| t < self.turn),
             card_test::FREE_SUMMONABLE => data.is_some_and(|c| c.is_monster() && !c.is_token()) && !self.placing_banned(env, r),
             _ => false,
         }
@@ -370,6 +377,14 @@ impl Duel {
                 let listed = it.first().and_then(|&r| self.card_seen(r)).and_then(name).is_some_and(|n| {
                     by.iter().filter_map(|&r| self.card_seen(r)).filter_map(|id| self.db.script(id)).any(|s| s.lists.iter().any(|&(c, _)| name(c as CardId).as_ref() == Some(&n)))
                 });
+                Value::Int(listed as i32)
+            }
+            "material_listed_on" => {
+                let on = as_cards(st.stack.pop());
+                let it = as_cards(st.stack.pop());
+                let key = |id: CardId| self.card(id).map(|c| c.name.clone());
+                let n = it.first().and_then(|&r| self.card_seen(r)).and_then(key);
+                let listed = n.is_some_and(|n| on.iter().filter_map(|&r| self.card_seen(r)).filter_map(|id| self.db.script(id)).any(|s| s.materials.iter().any(|&c| key(c as CardId).as_ref() == Some(&n))));
                 Value::Int(listed as i32)
             }
             "declared_second" => Value::Int(this.and_then(|f| f.declared_second).map_or(-1, i32::from)),
@@ -519,6 +534,7 @@ impl Duel {
                 let uid = env.this.and_then(|t| self.tracked(t)).map(|t| t.uid);
                 Value::Int(self.lasting.fought.is_some_and(|f| Some(f.defender) == uid && f.in_defense) as i32)
             }
+            "pierced" => Value::Int(self.lasting.fought.is_some_and(|f| f.in_defense && f.atk > f.def) as i32),
             "attacker_atk" => Value::Int(self.lasting.fought.map_or(0, |f| f.atk)),
             "defender_def" => Value::Int(self.lasting.fought.map_or(0, |f| f.def)),
             other => return Err(format!("query `{other}`")),
@@ -586,6 +602,55 @@ impl Duel {
                 for p in as_players(st.stack.pop()) {
                     self.lasting.races.retain(|r| r.player != p);
                     self.lasting.races.push(crate::engine::lasting::TurnRace { player: p, race, turn, seen: seen.clone() });
+                }
+            }
+            "no_effect_damage_this_turn" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.no_effect_damage.push((p, turn));
+                }
+            }
+            // Serial Spell: the Normal Spell the chain link below it is the
+            // activation of is copied, its effect used by `me` once this
+            // resolution is done, with targets chosen anew and no cost.
+            "copy_chained_spell" => {
+                let me = as_players(st.stack.pop()).first().copied().unwrap_or(ctx.me);
+                if let Some((source, card, effect)) = self.chain.last().map(|l| (l.source, l.card, l.effect)) {
+                    let trigger = self.card(card).and_then(|c| c.effects.get(effect)).map(|e| e.trigger);
+                    if let (Some(trigger), Some(is)) = (trigger, self.tracked(source)) {
+                        self.copied = Some(Pending { player: me, source, card, trigger, trigger_card: None, is: Some(is), trigger_id: None, effect });
+                        self.serial_copy = true;
+                    }
+                }
+            }
+            "lock_activation" => {
+                let by = ctx.this.and_then(|t| self.tracked(t));
+                for r in as_cards(st.stack.pop()) {
+                    if let (Some(by), Some(t)) = (by, self.tracked(r)) {
+                        self.lasting.locked_activation.push((t, by));
+                    }
+                }
+            }
+            "atk_by_name_this_turn" => {
+                let n = as_int(st.stack.pop());
+                let name = self.name_key(as_int(st.stack.pop()) as CardId);
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.name_atk.push((p, name.clone(), turn, n));
+                }
+            }
+            "no_attacks_next_turn" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.no_attacks.push((p, if self.turn_player == p { turn + 2 } else { turn + 1 }));
+                }
+            }
+            "cannot_attack_turns" => {
+                let n = as_int(st.stack.pop()).max(0) as u32;
+                let tp = self.turn_player;
+                for r in as_cards(st.stack.pop()) {
+                    // Their controller's turns: this one if it is theirs.
+                    let first = if r.player == tp { turn } else { turn + 1 };
+                    if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
+                        m.no_attack_turns.extend((0..n).map(|k| first + 2 * k));
+                    }
                 }
             }
             "no_normal_summons" => {
@@ -683,13 +748,16 @@ impl Duel {
                     self.lasting.no_activations.push((p, turn, ctx.card));
                 }
             }
-            "no_monster_effects" | "no_spell_trap_activations" | "no_spell_trap_sets" | "negate_spell_traps_this_turn" | "negate_monsters_this_turn" | "redo_dice_this_turn" => {
+            "no_monster_effects" | "no_spell_trap_activations" | "no_spell_trap_sets" | "negate_spell_traps_this_turn" | "negate_monsters_this_turn" | "redo_dice_this_turn" | "no_trap_cards"
+            | "negate_traps_this_turn" => {
                 let ps = as_players(st.stack.pop());
                 let list = match name {
                     "no_monster_effects" => &mut self.lasting.no_monster_effects,
                     "no_spell_trap_activations" => &mut self.lasting.no_spell_trap_use,
                     "no_spell_trap_sets" => &mut self.lasting.no_spell_trap_sets,
                     "negate_spell_traps_this_turn" => &mut self.lasting.negated_spell_traps,
+                    "no_trap_cards" => &mut self.lasting.no_trap_cards,
+                    "negate_traps_this_turn" => &mut self.lasting.negated_traps,
                     "negate_monsters_this_turn" => &mut self.lasting.negated_monsters,
                     _ => {
                         self.lasting.redo_card = ctx.card;
@@ -823,6 +891,31 @@ impl Duel {
                     return false;
                 }
                 self.lasting.declared_number = i32::from(ctx.declared.remove(0));
+            }
+            "union_attack" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) {
+                        let entry = (f.uid, r.player, self.turn, None);
+                        self.union_attacks.push(entry);
+                    }
+                }
+            }
+            "double_battle_damage_to" => {
+                for p in as_players(st.stack.pop()) {
+                    self.double_damage[p] = true;
+                }
+            }
+            "no_draw_next_draw_phase" => {
+                for p in as_players(st.stack.pop()) {
+                    self.draw_locks[p] = Some(turn);
+                }
+            }
+            "return_control_to_owners" => {
+                for r in as_cards(st.stack.pop()) {
+                    if r.loc == Location::Monster {
+                        self.return_control(r, ev);
+                    }
+                }
             }
             "add_spell_counters" | "remove_spell_counters" => {
                 let n = as_int(st.stack.pop()).max(0) as u32;

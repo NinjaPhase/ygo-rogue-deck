@@ -8,8 +8,8 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2004-02-26** | Pharaoh's Inheritance (O309) | none | 0 | Rise of Destiny, 2004-08-05 (4/60 playable) |
-| **TCG** | **2004-10-01** | Soul of the Duelist (SOD) | 2004-07-25, Yu-Gi-Oh! World Championship 2004 prize cards (WCS) | 14 | Rise of Destiny (RDS), 2004-12-01 (4/60 playable) |
+| **OCG** | **2004-02-26** | Pharaoh's Inheritance (O309) | none | 0 | Rise of Destiny, 2004-08-05 (59/60 playable) |
+| **TCG** | **2004-12-01** | Rise of Destiny (RDS) | 2004-07-25, Yu-Gi-Oh! World Championship 2004 prize cards (WCS) | 52 | - |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -37,36 +37,31 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 200
 |---|---|---|---|
 | 2004-05-27 | Soul of the Duelist: Vendor Edition | 34/35 | 1 |
 | 2004-07-25 | Yu-Gi-Oh! World Championship 2004 prize cards | 0/2 | 2 |
-| 2004-07-29 | Yu-Gi-Oh! Capsule Monster Coliseum promotional cards (OCMC) | 0/3 | 3 |
-| 2004-07-29 | Yu-Gi-Oh! Capsule Monster Coliseum promotional cards (OCMC) | 0/3 | 0 |
-| 2004-08-05 | Rise of Destiny | 4/60 | 56 |
-| 2004-08-05 | Rise of Destiny: Vendor Edition | 4/35 | 0 |
-| 2004-08-05 | Premium Pack 7 (OPP7) | 0/8 | 8 |
-| 2004-08-21 | V Jump October 2004 promotional card (VJ0410) | 0/1 | 1 |
-| 2004-08-25 | The Valuable Book 7 promotional cards (VB7) | 0/2 | 2 |
-| 2004-09-28 | Master Guide promotional cards (MG1) | 0/2 | 2 |
-| 2004-10-21 | Limited Edition 7 (OLE7) | 0/4 | 4 |
-| 2004-11-03 | Yu-Gi-Oh! The Movie preview distribution card (OMOV) | 0/1 | 1 |
+| 2004-08-05 | Rise of Destiny | 59/60 | 1 |
+| 2004-11-25 | Flaming Eternity | 57/60 | 3 |
+| 2004-11-25 | Flaming Eternity: Vendor Edition | 34/35 | 0 |
+| 2004-12-09 | Structure Deck: Dragon's Roar (OSD1) | 27/28 | 1 |
+| 2004-12-09 | Structure Deck: Zombie Madness (OSD2) | 27/28 | 1 |
+| 2004-12-18 | Premium Pack 8 (PP8) [GX] | 0/1 | 1 |
+| 2004-12-30 | Yu-Gi-Oh! Duel Monsters International 2 promotional cards (DI2) | 0/3 | 3 |
+| 2005-01-20 | Structure Deck: Blaze of Destruction (OSD3) | 30/31 | 1 |
+| 2005-01-20 | Structure Deck: Fury from the Deep (OSD4) | 31/32 | 1 |
 
 ## TCG
 
-### Missing up to 2004-10-01
+### Missing up to 2004-12-01
 
 | Released | Set | Playable | Cards needing a script (first OCG set) |
 |---|---|---|---|
 | 2004-07-25 | Yu-Gi-Oh! World Championship 2004 prize cards (WCS) | 0/2 | Ulevo (Yu-Gi-Oh! World Championship 2004 prize cards, 2004-07-25); Meteo the Matchless (Yu-Gi-Oh! World Championship 2004 prize cards, 2004-07-25) |
-| 2004-08-01 | Exclusive Pack (EP1) | 0/8 | Theinen the Great Sphinx (Premium Pack 7 (OPP7), 2004-08-05); Andro Sphinx (Premium Pack 7 (OPP7), 2004-08-05); Sphinx Teleia (Premium Pack 7 (OPP7), 2004-08-05); Rare Metal Dragon (Premium Pack 7 (OPP7), 2004-08-05); Peten the Dark Clown (Premium Pack 7 (OPP7), 2004-08-05); Familiar Knight (Premium Pack 7 (OPP7), 2004-08-05); Inferno Tempest (Premium Pack 7 (OPP7), 2004-08-05); Return from the Different Dimension (Premium Pack 7 (OPP7), 2004-08-05) |
-| 2004-08-13 | Movie Pack (MOV) | 0/4 | Blue-Eyes Shining Dragon (The Valuable Book 7 promotional cards (VB7), 2004-08-25); Sorcerer of Dark Magic (V Jump October 2004 promotional card (VJ0410), 2004-08-21); Watapon (Yu-Gi-Oh! The Movie preview distribution card (OMOV), 2004-11-03); Pyramid of Light (The Valuable Book 7 promotional cards (VB7), 2004-08-25) |
+| 2004-10-12 | Dark Beginning 1 (DB1) | 250/300 | DB1 (no OCG print by 2005); DB2 (no OCG print by 2005); DB3 (no OCG print by 2005); DB4 (no OCG print by 2005); DB5 (no OCG print by 2005); DB6 (no OCG print by 2005); DB7 (no OCG print by 2005); DB8 (no OCG print by 2005); DB9 (no OCG print by 2005); DB10 (no OCG print by 2005); DB11 (no OCG print by 2005); DB12 (no OCG print by 2005); DB13 (no OCG print by 2005); DB14 (no OCG print by 2005); DB15 (no OCG print by 2005); DB16 (no OCG print by 2005); DB17 (no OCG print by 2005); DB18 (no OCG print by 2005); DB19 (no OCG print by 2005); DB20 (no OCG print by 2005); DB21 (no OCG print by 2005); DB22 (no OCG print by 2005); DB23 (no OCG print by 2005); DB24 (no OCG print by 2005); DB25 (no OCG print by 2005); DB26 (no OCG print by 2005); DB27 (no OCG print by 2005); DB28 (no OCG print by 2005); DB29 (no OCG print by 2005); DB30 (no OCG print by 2005); DB31 (no OCG print by 2005); DB32 (no OCG print by 2005); DB33 (no OCG print by 2005); DB34 (no OCG print by 2005); DB35 (no OCG print by 2005); DB36 (no OCG print by 2005); DB37 (no OCG print by 2005); DB38 (no OCG print by 2005); DB39 (no OCG print by 2005); DB40 (no OCG print by 2005); DB41 (no OCG print by 2005); DB42 (no OCG print by 2005); DB43 (no OCG print by 2005); DB44 (no OCG print by 2005); DB45 (no OCG print by 2005); DB46 (no OCG print by 2005); DB47 (no OCG print by 2005); DB48 (no OCG print by 2005); DB49 (no OCG print by 2005); DB50 (no OCG print by 2005) |
 
 No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BPT), 2002-10-04; Starter Deck: Joey Deluxe Edition, 2003-04.
 
-### Next after 2004-10-01
+### Next after 2004-12-01
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
-| 2004-10-12 | Dark Beginning 1 (DB1) | 250/300 | 50 with no OCG print by 2005 |
-| 2004-11-26 | Yu-Gi-Oh! Capsule Monster Coliseum promotional cards (CMC) | 0/3 | 3 from Yu-Gi-Oh! Capsule Monster Coliseum promotional cards (OCMC) |
-| 2004-12-01 | Rise of Destiny (RDS) | 4/60 | 55 from Rise of Destiny, 1 with no OCG print by 2005 |
 | 2005-01-01 | Structure Deck: Dragon's Roar (SD1) | 27/28 | 1 from Structure Deck: Dragon's Roar (OSD1) |
 | 2005-01-01 | Structure Deck: Zombie Madness (SD2) | 27/28 | 1 from Structure Deck: Zombie Madness (OSD2) |
 

@@ -12,6 +12,39 @@ impl Duel {
     }
 
     /// Whether `p`'s monsters may attack at all.
+    /// Union Attack: at the start of the Battle Phase each monster picked
+    /// adds up the ATK of the other face-up Attack Position monsters.
+    pub(super) fn union_attack_totals(&mut self) {
+        for k in 0..self.union_attacks.len() {
+            let (uid, p, turn, _) = self.union_attacks[k];
+            if turn != self.turn {
+                continue;
+            }
+            let total: i32 = (0..MONSTER_ZONES)
+                .map(|z| CardRef::monster(p, z))
+                .filter(|&r| self.field_card(r).is_some_and(|f| f.uid != uid && f.position == Position::FaceUpAttack))
+                .map(|r| self.atk(r))
+                .sum();
+            self.union_attacks[k].3 = Some(total);
+        }
+    }
+
+    /// Union Attack: the ATK its monster has gained this Battle Phase.
+    pub(super) fn union_attack_bonus(&self, r: CardRef) -> i32 {
+        if self.phase != Phase::Battle {
+            return 0;
+        }
+        let Some(uid) = self.field_card(r).map(|f| f.uid) else { return 0 };
+        self.union_attacks.iter().filter(|u| u.0 == uid && u.1 == r.player && u.2 == self.turn).filter_map(|u| u.3).sum()
+    }
+
+    /// Union Attack: the monster at `r` can't attack (another face-up
+    /// Attack Position monster of the one it was used on).
+    fn union_attack_bars(&self, r: CardRef) -> bool {
+        let Some(f) = self.field_card(r).filter(|f| f.position == Position::FaceUpAttack) else { return false };
+        self.union_attacks.iter().any(|u| u.1 == r.player && u.2 == self.turn && u.0 != f.uid)
+    }
+
     pub fn can_attack(&self, p: PlayerId) -> bool {
         !self.attacks_barred(p)
     }
@@ -24,6 +57,7 @@ impl Duel {
             && r.player == self.turn_player
             && self.in_attacking_position(r)
             && self.field_card(r).is_some_and(|m| m.no_attack_turn != Some(self.turn)
+                && !m.no_attack_turns.contains(&self.turn)
                 && if self.attacks_all(r) {
                     // Asura Priest: once at each monster, not after a
                     // direct attack (attack_targets leaves out the rest).
@@ -36,6 +70,7 @@ impl Duel {
             && self.battle_ended != Some(self.turn)
             && !self.attack_barred_by_equip(r)
             && !self.attack_banned(r)
+            && !self.union_attack_bars(r)
             // Silent Doom's monster.
             && !self.tracked(r).is_some_and(|t| self.lasting.no_attack.contains(&t))
             // The LP its attack costs (Dark Elf).
@@ -607,8 +642,12 @@ impl Duel {
                     self.lasting.direct_hit = self.tracked(by).filter(|_| self.attack_target_ref().is_none());
                     self.equip_triggers(by, Trigger::EquippedDamage, Some(by));
                     let turn = self.turn;
+                    let direct = self.attack_target_ref().is_none();
                     if let Some(f) = self.field_card_mut(by) {
                         f.dealt_damage = Some(turn);
+                        if direct {
+                            f.dealt_direct_damage = Some(turn);
+                        }
                     }
                     self.spawn_trigger(by, c, Trigger::BattleDamage, None);
                     // The Secret of the Bandit's monster.
@@ -737,6 +776,7 @@ impl Duel {
         self.attack_on_own = false;
         self.in_damage_calc = false;
         self.no_battle_damage = [false; 2];
+        self.double_damage = [false; 2];
         self.lasting.calc_boosted.clear();
         // ATK set for damage calculation only (Sanga of the Thunder).
         for p in &mut self.players {
@@ -785,12 +825,21 @@ impl Duel {
                 out.damage[p] = Some((src, n));
             }
         }
+        // Union Attack: its monster inflicts no battle damage.
+        for p in 0..2 {
+            if let Some((src, _)) = out.damage[p]
+                && src.player != p
+                && self.field_card(src).is_some_and(|f| self.union_attacks.iter().any(|u| u.0 == f.uid && u.1 == src.player && u.2 == self.turn))
+            {
+                out.damage[p] = None;
+            }
+        }
         // Stone Statue of the Aztecs, Piranha Army.
         let doublers = self.live_rules(rule::DOUBLE_BATTLE_DAMAGE);
         for p in 0..2 {
             if let Some((src, n)) = out.damage[p]
                 && src.player != p
-                && doublers.iter().any(|&(at, pred)| self.script_pred_on(at, pred, src))
+                && (self.double_damage[p] || doublers.iter().any(|&(at, pred)| self.script_pred_on(at, pred, src)))
             {
                 out.damage[p] = Some((src, n * 2));
             }

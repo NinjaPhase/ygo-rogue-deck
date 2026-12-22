@@ -82,6 +82,9 @@ pub struct Duel {
     /// Double Spell's copied Spell: its user chooses its targets once the
     /// link resolving now is done, and it resolves with no chain.
     copied: Option<Pending>,
+    /// Serial Spell: the Spell being copied resolves with no cost, its
+    /// conditions not checked (rule `serial-spell`).
+    serial_copy: bool,
     /// `choosing` is that copied Spell: no Pass, resolved unchained.
     copying: bool,
     todo: VecDeque<Todo>,
@@ -270,12 +273,25 @@ pub struct Duel {
     set_shields: Vec<SetShield>,
     /// The Draw Phases each player still skips (Reckless Greed).
     skip_draws: [u32; 2],
+    /// The turn each player was told they can't draw in their next Draw
+    /// Phase (Penalty Game!).
+    draw_locks: [Option<u32>; 2],
+    /// The player whose battle damage is doubled in this battle (Cross
+    /// Counter): the other player's monster inflicts it.
+    double_damage: [bool; 2],
+    /// Union Attack: the monster (uid), its controller, the turn, and the
+    /// ATK it gained at the start of that turn's Battle Phase.
+    union_attacks: Vec<(crate::pile::Uid, PlayerId, u32, Option<i32>)>,
     /// Vampire Lord's.
     avenged: Vec<Avenged>,
     /// Monsters sent from the field to the GY by a Continuous Spell Card's
     /// effect, till their owner's next Standby Phase is over (Malice Doll
     /// of Demise).
     spell_sent: Vec<Avenged>,
+    /// Monsters destroyed by a card effect, from anywhere, and sent to the
+    /// GY, till their owner's next Standby Phase is over (Sacred Phoenix of
+    /// Nephthys).
+    effect_destroyed: Vec<Avenged>,
     /// Continuous Destruction Punch's attackers to destroy at the end of
     /// the Damage Step, with the card whose effect it is.
     punched: Vec<(Tracked, CardId, PlayerId)>,
@@ -333,6 +349,9 @@ pub struct Duel {
     /// The monster destroyed by battle that `destroy_as` is moving is
     /// shuffled into its owner's Deck, not sent to the GY (Grave Protector).
     pub(super) battle_shuffle: bool,
+    /// The monster `destroy_as` is moving goes on top of its owner's Deck, not
+    /// to the GY (Mystic Swordsman LV6).
+    pub(super) destroy_to_top: bool,
     /// GY monsters whose Tribute to be Special Summoned was just paid
     /// (Tyrant Dragon), for the summon under way.
     pub(super) grave_tribute_paid: Vec<CardRef>,
@@ -440,6 +459,7 @@ impl Duel {
             forced: None,
             forcing: false,
             copied: None,
+            serial_copy: false,
             copying: false,
             todo: VecDeque::new(),
             spawned: Vec::new(),
@@ -505,8 +525,12 @@ impl Duel {
             hand_traps: Vec::new(),
             set_shields: Vec::new(),
             skip_draws: [0; 2],
+            draw_locks: [None; 2],
+            double_damage: [false; 2],
+            union_attacks: Vec::new(),
             avenged: Vec::new(),
             spell_sent: Vec::new(),
+            effect_destroyed: Vec::new(),
             punched: Vec::new(),
             deck_face_up: Vec::new(),
             drawn_face_up: Vec::new(),
@@ -535,6 +559,7 @@ impl Duel {
             battle_negated: Vec::new(),
             battle_killer: None,
             battle_shuffle: false,
+            destroy_to_top: false,
             grave_tribute_paid: Vec::new(),
             lp_amount_answer: None,
             lp_amount_link: None,

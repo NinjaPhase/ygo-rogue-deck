@@ -1203,6 +1203,7 @@ impl Duel {
             | Op::ChangePosition
             | Op::FusionSummon
             | Op::FusionSummonBanish
+            | Op::FusionSummonTributed
             | Op::ChoosePlayer
             | Op::AddToHand
             | Op::DestroyAt
@@ -1601,7 +1602,7 @@ impl Duel {
                 take(st);
                 Vec::new()
             }
-            Op::FusionSummon | Op::FusionSummonBanish | Op::FaceDownSafe | Op::AsTrapMonster | Op::StruggleEnd => Vec::new(),
+            Op::FusionSummon | Op::FusionSummonBanish | Op::FusionSummonTributed | Op::FaceDownSafe | Op::AsTrapMonster | Op::StruggleEnd => Vec::new(),
             Op::LaterDraw | Op::RegisterBattleDamage | Op::AddShield | Op::LastTurn => {
                 take(st);
                 Vec::new()
@@ -2170,6 +2171,7 @@ impl Duel {
             control: flags & EQUIP_CONTROL != 0,
             bound_leaves: flags & EQUIP_BOUND_LEAVES != 0,
             bound_destroyed: flags & EQUIP_BOUND_DESTROYED != 0,
+            banish_bound: false,
             ends_with: flags & crate::script::op::LINK_ENDS_WITH != 0,
         };
         Ok(())
@@ -2366,6 +2368,10 @@ impl Duel {
                 }
                 _ => {}
             }
+        }
+        // Serial Spell's copy pays no cost: it picks no cards for one.
+        if self.serial_copy {
+            out.retain(|c| !c.name.starts_with("cost"));
         }
         out
     }
@@ -2571,6 +2577,12 @@ impl Duel {
         // Array of Revealing Light: what was declared as it was activated.
         ctx.declared = std::mem::take(&mut self.cost_declared);
         let mut used = 0;
+        // A Fusion effect's picks (the Fusion Monster, its materials): a
+        // cost reads them (The Light - Hex-Sealed Fusion Tributes them).
+        if eff.is_fusion() {
+            slot_set(&mut st.targets, 0, picks.clone());
+            slot_set(&mut st.targets, 1, picks.clone());
+        }
         let before = self.effect_player.replace(link.player);
         loop {
             let Ok(step) = self.vm_step(&s.bytes, &mut st, &env) else { break };
@@ -3247,13 +3259,20 @@ impl Duel {
                 // White Hole: the monsters of a player it spares stay.
                 what.retain(|r| !(r.loc == Location::Monster && self.spared.iter().any(|s| Some(s.link) == ctx.link && s.player == r.player)));
                 let banish = i.args[0].int() as u16 & crate::script::op::DESTROY_BANISH != 0;
+                let to_top = i.args[0].int() as u16 & crate::script::op::DESTROY_TO_DECK_TOP != 0;
                 // The field's, then the hand's and Deck's (Chain
                 // Destruction), each pile's last first so the others keep
                 // their places.
                 let (mut piles, field): (Vec<CardRef>, Vec<CardRef>) = what.into_iter().partition(|r| matches!(r.loc, Location::Hand | Location::Deck));
                 piles.sort_by_key(|r| std::cmp::Reverse(r.idx));
                 self.lasting.destroying = field.clone();
-                let done = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| self.destroy_as(r, false, banish, ev)).collect();
+                let done = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| {
+                    self.destroy_to_top = to_top;
+                    let done = self.destroy_as(r, false, banish, ev);
+                    self.destroy_to_top = false;
+                    done
+                })
+                    .collect();
                 self.lasting.destroying.clear();
                 st.stack.push(Value::Cards(done));
             }
@@ -3552,6 +3571,19 @@ impl Duel {
             // The effect's targets as picked: the Fusion Monster, then its
             // materials (slot 0, see `script_resolve`). Nothing if any is
             // gone.
+            // The materials were Tributed as the cost: only the Special
+            // Summon, which is no Fusion Summon (The Light - Hex-Sealed Fusion).
+            Op::FusionSummonTributed => {
+                let picks = slot_get(&st.targets, 0);
+                let Some(&fusion) = picks.first() else { return true };
+                if fusion.loc != Location::Extra || self.card_at(fusion).is_none_or(|id| self.db.script(id).is_none_or(|s| s.materials.is_empty())) {
+                    return true;
+                }
+                if self.prohibitions() && self.prohibited_at(fusion) {
+                    return true;
+                }
+                self.vm_special_summon(me, fusion, Position::FaceUpAttack, false, ctx.card, false, ev);
+            }
             Op::FusionSummon | Op::FusionSummonBanish => {
                 let banish = i.op == Op::FusionSummonBanish;
                 let picks = slot_get(&st.targets, 0);
@@ -3614,6 +3646,13 @@ impl Duel {
                     }
                     let n = self.players[p].hand.len().saturating_sub(before);
                     drawn.extend((before..self.players[p].hand.len()).map(|k| CardRef::hand(p, k)));
+                    // Watapon: drawn by a card effect.
+                    for k in before..self.players[p].hand.len() {
+                        let at = CardRef::hand(p, k);
+                        if let Some(id) = self.card_at(at).filter(|&id| self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AddedFromDeck))) {
+                            self.spawn_trigger(at, id, Trigger::AddedFromDeck, None);
+                        }
+                    }
                     // Greed counts them while it is face-up.
                     if n > 0 {
                         let turn = self.turn;
@@ -3949,7 +3988,10 @@ impl Duel {
                         continue;
                     }
                     if to_pos == crate::script::op::position::SET || to_pos == crate::script::op::position::OTHER {
+                        // A Token has no face-down side: Defense (Swords of Concealing Light).
+                        let token = self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_token());
                         let to = match m.position {
+                            _ if to_pos == crate::script::op::position::SET && token => Position::FaceUpDefense,
                             _ if to_pos == crate::script::op::position::SET => Position::FaceDownDefense,
                             Position::FaceUpAttack => Position::FaceUpDefense,
                             Position::FaceUpDefense => Position::FaceUpAttack,
@@ -4066,6 +4108,7 @@ impl Duel {
                     control: flags & EQUIP_CONTROL != 0,
                     bound_leaves: flags & EQUIP_BOUND_LEAVES != 0,
                     bound_destroyed: flags & EQUIP_BOUND_DESTROYED != 0,
+                    banish_bound: flags & crate::script::op::EQUIP_BANISH_BOUND != 0,
                     ends_with,
                 };
                 let card = f.card;
@@ -4112,6 +4155,10 @@ impl Duel {
                     // (Sangan's `cannot_activate($user, $out.1)` after
                     // `add_to_hand($out.1)` locks the card added).
                     let now = if self.players[r.player].hand.len() > before { CardRef::hand(r.player, before) } else { r };
+                    // Its own effect on being added from the Deck (Watapon).
+                    if r.loc == Location::Deck && now.loc == Location::Hand && self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AddedFromDeck)) {
+                        self.spawn_trigger(now, card, Trigger::AddedFromDeck, None);
+                    }
                     for (_, slot) in st.outs.iter_mut().chain(st.targets.iter_mut()) {
                         for x in slot.iter_mut().filter(|x| **x == r) {
                             *x = now;
@@ -4473,11 +4520,13 @@ impl Duel {
             }
             // Back from the GY at the user's next Standby Phase (Revival Jam).
             Op::SummonAtStandby => {
-                let position = if i.args[0].int() == 1 { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                let position = if i.args[0].int() & 1 == 1 { Position::FaceUpDefense } else { Position::FaceUpAttack };
+                // The next turn's, whoever's (Vampire's Curse), or the user's.
+                let standby_of = if i.args[0].int() & 2 != 0 { opponent(self.turn_player) } else { me };
                 for r in cards(pop()).into_iter().filter(|r| r.loc == Location::Grave) {
                     if let Some(t) = self.tracked(r) {
                         let card = self.card_at(r).unwrap_or_default();
-                        self.timed_summons.push(TimedSummon { card, is: t, owner: r.player, standby_of: me, position });
+                        self.timed_summons.push(TimedSummon { card, is: t, owner: r.player, standby_of, position });
                     }
                 }
             }

@@ -46,15 +46,26 @@ impl Duel {
         let tp = self.turn_player;
         if phase == Phase::Battle {
             self.bp_attacker = None;
+            self.union_attack_totals();
+        }
+        if phase == Phase::End || phase == Phase::Main2 {
+            let turn = self.turn;
+            self.union_attacks.retain(|u| u.2 >= turn);
         }
         // Vampire Lord, Mucus Yolk: this Standby Phase was the one.
         if self.phase == Phase::Standby && phase != Phase::Standby {
             let turn = self.turn;
             self.avenged.retain(|a| a.owner != tp || a.in_standby == Some(turn));
             self.spell_sent.retain(|a| a.owner != tp || a.in_standby == Some(turn));
+            self.effect_destroyed.retain(|a| a.owner != tp || a.in_standby == Some(turn));
             for m in self.players[tp].monsters.iter_mut().flatten() {
                 m.dealt_damage = m.dealt_damage.filter(|&t| t >= turn);
+                m.dealt_direct_damage = m.dealt_direct_damage.filter(|&t| t >= turn);
             }
+        }
+        // Penalty Game!: that Draw Phase is over.
+        if self.phase == Phase::Draw && phase != Phase::Draw && self.draw_locks[tp].is_some_and(|t| t < self.turn) {
+            self.draw_locks[tp] = None;
         }
         // Reckless Greed.
         if phase == Phase::Draw && self.skip_draws[tp] > 0 {

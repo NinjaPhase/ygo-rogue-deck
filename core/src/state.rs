@@ -190,6 +190,9 @@ pub struct FieldCard {
     /// It can't attack during this turn (Electric Lizard).
     #[serde(default)]
     pub no_attack_turn: Option<u32>,
+    /// It can't attack in these turns (Harpie Lady 3).
+    #[serde(default)]
+    pub no_attack_turns: Vec<u32>,
     /// Its owner, when another player controls it (Change of Heart).
     #[serde(default)]
     pub owner: Option<PlayerId>,
@@ -290,6 +293,9 @@ pub struct FieldCard {
     /// opponent, until its controller's Standby Phase is over (Mucus Yolk).
     #[serde(default)]
     pub dealt_damage: Option<u32>,
+    /// The same, by a direct attack (Silent Swordsman LV5).
+    #[serde(default)]
+    pub dealt_direct_damage: Option<u32>,
     /// The attacks it declared this turn (Hayabusa Knight has two).
     #[serde(default)]
     pub attacks_this_turn: u8,
@@ -392,6 +398,10 @@ pub struct Tie {
     pub bound_leaves: bool,
     /// ... or when this card is destroyed (Premature Burial).
     pub bound_destroyed: bool,
+    /// ... or banished when this card is destroyed (Fulfillment of the
+    /// Contract, Re-Fusion).
+    #[serde(default)]
+    pub banish_bound: bool,
     /// This card is destroyed when the card it is linked to leaves the
     /// field, which may be any face-up card (Mask of Dispel's Spell).
     #[serde(default)]
@@ -439,6 +449,7 @@ impl FieldCard {
             defeated: 0,
             condemned: None,
             dealt_damage: None,
+            dealt_direct_damage: None,
             flipped_turn: None,
             base_stats: None,
             shields: 0,
@@ -462,6 +473,7 @@ impl FieldCard {
             script_original: None,
             doom: None,
             no_attack_turn: None,
+            no_attack_turns: Vec::new(),
             owner: None,
             control_until: None,
             calc_atk: None,
@@ -519,6 +531,7 @@ impl FieldCard {
         self.defeated = 0;
         self.condemned = None;
         self.dealt_damage = None;
+        self.dealt_direct_damage = None;
         self.base_stats = None;
         self.shields = 0;
         self.pinned.clear();

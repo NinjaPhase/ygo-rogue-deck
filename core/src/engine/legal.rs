@@ -298,6 +298,22 @@ impl Duel {
             {
                 out.push(Action::NormalSummon { hand_idx, tributes: Vec::new() });
             }
+            // Fusilier Dragon, Behemoth the King of All Animals: with fewer
+            // Tributes, Summoned or Set.
+            if let Some(n) = card.continuous().find_map(|c| match c {
+                Continuous::FewerTributes { n, .. } if (*n as usize) < needed => Some(*n as usize),
+                _ => None,
+            }) {
+                for tributes in self.tribute_options(p, n) {
+                    let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
+                    if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
+                        out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
+                    }
+                    if !self.cannot_place(p, id, self.no_sets(), &gone) {
+                        out.push(Action::SetMonster { hand_idx, tributes });
+                    }
+                }
+            }
             for tributes in self.tribute_options(p, needed) {
                 // Dark Magic Curtain, Jam Breeding Machine: no Summons,
                 // but a Normal Set.
@@ -463,7 +479,7 @@ impl Duel {
             .filter(|&r| {
                 let face_down = self.field_card(r).is_some_and(|f| !f.position.is_face_up());
                 let races = if face_down { self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect() } else { self.races_of(r) };
-                self.field_card(r).is_some() && self.can_be_tributed(r) && races.iter().any(|x| x.eq_ignore_ascii_case(want))
+                self.field_card(r).is_some() && self.can_be_tributed_for_summon(r) && races.iter().any(|x| x.eq_ignore_ascii_case(want))
             })
             .collect()
     }
@@ -484,7 +500,7 @@ impl Duel {
             return vec![];
         }
         let mut can: Vec<usize> = (0..MONSTER_ZONES)
-            .filter(|&z| me.monsters[z].as_ref().is_some_and(|m| !self.untributable.contains(&m.uid)) && self.can_be_tributed(CardRef::monster(p, z)))
+            .filter(|&z| me.monsters[z].as_ref().is_some_and(|m| !self.untributable.contains(&m.uid)) && self.can_be_tributed_for_summon(CardRef::monster(p, z)))
             .collect();
         let extras: Vec<usize> = self.tributable_extras(p).into_iter().map(|r| r.idx + MONSTER_ZONES).collect();
         let must = n.min(extras.len());
@@ -634,7 +650,11 @@ impl Duel {
             if e.trigger == Trigger::Quick && e.during.is_some_and(|d| !self.during_holds(d, p)) {
                 return false;
             }
-            if spell_trap && e.trigger != Trigger::Ignition && !e.field_effect && (self.spell_traps_locked(p) || self.activation_banned_for(p, source, card.kind == CardKind::Spell)) {
+            if spell_trap
+                && e.trigger != Trigger::Ignition
+                && !e.field_effect
+                && (self.spell_traps_locked(p) || self.activation_banned_for(p, source, card.kind == CardKind::Spell) || card.kind == CardKind::Trap && self.traps_locked(p, cause))
+            {
                 return false;
             }
             // Anti-Spell Fragrance: a Spell Card is activated only Set, and
@@ -802,7 +822,7 @@ impl Duel {
                 {
                     Some(at)
                 }
-                (Happening::Set { at, card }, event::SET) | (Happening::Equipped { at, card }, event::EQUIPPED)
+                (Happening::Set { at, card }, event::SET) | (Happening::Equipped { at, card }, event::EQUIPPED) | (Happening::ToDefense { at, card }, event::MONSTER_TO_DEFENSE)
                     if whose.contains(&at.player) && self.card_at(at) == Some(card) =>
                 {
                     Some(at)
@@ -1102,6 +1122,10 @@ impl Duel {
     /// Every target list `eff` (of the card at `source`) can be activated
     /// with; empty when it can't be.
     pub(super) fn target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
+        // Serial Spell's copy: its Spell's conditions aren't looked at again.
+        if self.serial_copy {
+            return self.script_target_options(eff, me, source, trigger_card);
+        }
         if !self.script_conditions_hold(eff, me, Some(source), trigger_card) {
             return Vec::new();
         }
@@ -1126,7 +1150,9 @@ impl Duel {
             }
         }
         if eff.is_fusion() {
-            return self.fusion_options(me);
+            // From a monster on the field (The Light - Hex-Sealed Fusion):
+            // Tribute materials on the field, this card among them.
+            return if source.loc == Location::Monster { self.hex_fusion_options(me, source) } else { self.fusion_options(me) };
         }
         self.script_target_options(eff, me, source, trigger_card)
     }
@@ -1143,13 +1169,30 @@ impl Duel {
     }
 
     pub(super) fn fusion_options(&self, p: PlayerId) -> Vec<Vec<CardRef>> {
+        self.fusion_options_with(p, None)
+    }
+
+    /// The Hex-Sealed Fusions' choices: a Fusion Monster of its Attribute
+    /// that a Fusion Summon isn't the only way to summon, and Fusion
+    /// Materials on the field that include the card at `hex` (rule
+    /// `hex-sealed-fusion`).
+    pub(super) fn hex_fusion_options(&self, p: PlayerId, hex: CardRef) -> Vec<Vec<CardRef>> {
+        if self.field_card(hex).is_none_or(|f| !f.position.is_face_up()) {
+            return Vec::new();
+        }
+        self.fusion_options_with(p, Some(hex))
+    }
+
+    fn fusion_options_with(&self, p: PlayerId, hex: Option<CardRef>) -> Vec<Vec<CardRef>> {
         let pl = &self.players[p];
+        let hex_attribute = hex.and_then(|h| self.card_at(h)).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone());
         // Prohibition: a declared name is no Fusion Material, and its Fusion
         // Monster can't be summoned.
         let banned = self.prohibitions();
         let pool: Vec<CardRef> = (0..pl.hand.len())
             .map(|i| CardRef::hand(p, i))
             .chain((0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)))
+            .filter(|&r| hex.is_none() || r.loc == Location::Monster)
             .filter(|&r| !(banned && self.prohibited_at(r)))
             .collect();
         let mut out = Vec::new();
@@ -1159,6 +1202,13 @@ impl Duel {
             }
             if self.special_only(fusion) {
                 continue;
+            }
+            if hex.is_some() {
+                use crate::script::op::summon_rule::{FUSION_ONLY, FUSION_SUMMON_ONLY, MATERIAL_TYPE, NO_SPECIAL_SUMMON, OWN_PROCEDURE_ONLY};
+                let attribute_ok = self.card(fusion).is_some_and(|c| c.attribute.is_some() && c.attribute == hex_attribute);
+                if !attribute_ok || [FUSION_ONLY, FUSION_SUMMON_ONLY, MATERIAL_TYPE, NO_SPECIAL_SUMMON, OWN_PROCEDURE_ONLY].iter().any(|&r| self.summon_rule(fusion, r).is_some()) {
+                    continue;
+                }
             }
             // Five-Headed Dragon: monsters of a Type, no substitute.
             if let Some(n) = self.summon_rule(fusion, crate::script::op::summon_rule::MATERIAL_TYPE) {
@@ -1217,6 +1267,9 @@ impl Duel {
             for (mut set, _) in sets {
                 // Each set of cards once, in any order.
                 set.sort_by_key(|r| (r.loc as u8, r.idx));
+                if hex.is_some_and(|h| !set.contains(&h)) {
+                    continue;
+                }
                 // The Fusion Monster needs a zone: a material on the field
                 // frees one.
                 if pl.free_monster_zone().is_none() && !set.iter().any(|r| r.loc == Location::Monster) {

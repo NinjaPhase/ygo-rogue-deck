@@ -333,6 +333,10 @@ impl Duel {
         if n <= 0 || self.is_over() || self.damage_spared(p) {
             return;
         }
+        // Pikeru's Circle of Enchantment.
+        if !battle && self.lasting.no_effect_damage.contains(&(p, self.turn)) {
+            return;
+        }
         // Hallowed Life Barrier: none from the opponent's cards (a battle's
         // is always from the opponent's monster).
         if (battle || self.effect_player == Some(opponent(p))) && self.opponent_damage_spared(p) {
@@ -410,6 +414,9 @@ impl Duel {
             return false;
         }
         let shuffle = std::mem::take(&mut self.battle_shuffle) && battle && !banish;
+        // Mystic Swordsman LV6: a monster its destroyer doesn't own goes on top
+        // of its owner's Deck.
+        let to_top = std::mem::take(&mut self.destroy_to_top) && !banish && !battle && self.effect_player.is_some_and(|p| p != self.owner_of(r));
         // An Equip Card destroyed while equipped (Smoke Grenade of the
         // Thief): its trigger in the GY.
         let equipped = !battle && r.loc == Location::SpellTrap && self.field_card(r).is_some_and(|f| f.equipped_to.is_some() && !f.tie.link);
@@ -431,7 +438,9 @@ impl Duel {
         // A monster's linked Spells/Traps (Spellbinding Circle) and an
         // equip's bound monster (Premature Burial) are destroyed with it.
         let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
-        let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|_| self.equipped_monster(r));
+        let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed || f.tie.banish_bound).and_then(|_| self.equipped_monster(r));
+        // Banished instead (Fulfillment of the Contract, Re-Fusion).
+        let banish_bound = self.field_card(r).is_some_and(|f| f.tie.banish_bound);
         let face_up = self.field_card(r).is_some_and(|f| f.position.is_face_up());
         let attack_position = self.field_card(r).is_some_and(|f| f.position == Position::FaceUpAttack);
         // Whose card effect destroyed it (Dark Necrofear); by battle, the
@@ -448,7 +457,18 @@ impl Duel {
             flipped: battle && self.attack_flipped == Some(f.tracked()),
             summoned_by: f.summoned_by,
         });
+        // Necklace of Command: its Equip Cards go to the GY with it.
+        let equips: Vec<CardId> = if r.loc == Location::Monster { self.equips_of(r).into_iter().map(|(id, _)| id).collect() } else { Vec::new() };
         let Some((moved, proper)) = self.take(r, ev) else { return false };
+        for id in equips {
+            let found = (0..2).find_map(|p| (0..self.players[p].graveyard.len()).rev().find(|&i| self.players[p].graveyard.card(i).is_some_and(|c| c.id == id)).map(|i| (p, i)));
+            if let Some((p, i)) = found {
+                if battle {
+                    self.spawn_trigger_for(r.player, CardRef::grave(p, i), id, Trigger::EquippedDiedByBattle, None);
+                }
+                self.spawn_trigger_for(r.player, CardRef::grave(p, i), id, Trigger::EquippedDied, None);
+            }
+        }
         self.lasting.fell.extend(fell);
         let card = moved.id;
         if face_up && is_field(r.loc) {
@@ -460,7 +480,7 @@ impl Duel {
         if banish {
             ev.push(Event::Destroyed { player: r.player, card, battle });
             self.put_in_banished(owner, moved, r.player, r.player, ev);
-        } else if shuffle {
+        } else if shuffle || to_top {
             // Grave Protector: shuffled into the Deck (an Extra Deck monster
             // goes back to the Extra Deck, a Token is gone), not sent to the GY.
             ev.push(Event::Destroyed { player: r.player, card, battle });
@@ -476,7 +496,9 @@ impl Duel {
                     let is = moved.tracked();
                     self.players[owner].deck.push(moved);
                     ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
-                    self.shuffle_deck(owner);
+                    if shuffle {
+                        self.shuffle_deck(owner);
+                    }
                     self.returned_to_deck(r, card, is);
                 }
             }
@@ -500,7 +522,15 @@ impl Duel {
             self.destroy(l, false, ev);
         }
         if let Some(m) = bound {
-            self.destroy(m, false, ev);
+            if banish_bound {
+                // Not a card effect: no chain, no "destroyed".
+                let (owner, by) = (self.owner_of(m), self.effect_player.unwrap_or(m.player));
+                if let Some((moved, _)) = self.take(m, ev) {
+                    self.put_in_banished(owner, moved, m.player, by, ev);
+                }
+            } else {
+                self.destroy(m, false, ev);
+            }
         }
         // A Token destroyed by battle: it goes nowhere, so its effect is
         // done at once, for the player who summoned it (Poisonous Snake
@@ -520,6 +550,9 @@ impl Duel {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
             let is = self.tracked(at);
             self.lasting.died_in_battle.extend(is.map(|t| (t, attack_position)));
+            if face_up && !self.attack_flipped.is_some_and(|f| Some(f) == me) {
+                self.lasting.died_face_up.extend(is);
+            }
             let killer = self.battle_killer;
             self.spawn_trigger(at, card, Trigger::DestroyedByBattle, killer);
         }
@@ -539,11 +572,23 @@ impl Duel {
             let in_standby = (self.phase == Phase::Standby && self.turn_player == owner).then_some(self.turn);
             self.avenged.push(Avenged { is: c.tracked(), owner, in_standby, face_up: face_up && r.loc == Location::Monster });
         }
+        // Sacred Phoenix of Nephthys: destroyed by a card effect, from
+        // anywhere (its owner's Standby Phase after this).
+        if let Some(c) = in_grave
+            && !battle
+            && self.card(card).is_some_and(|c| c.is_monster())
+        {
+            let in_standby = (self.phase == Phase::Standby && self.turn_player == owner).then_some(self.turn);
+            self.effect_destroyed.push(Avenged { is: c.tracked(), owner, in_standby, face_up });
+        }
         // Destroyed from anywhere (Granadora), and a monster on the field
         // (Desrook Archfiend, Pandemonium, Cloning).
         if let Some(c) = in_grave {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
             self.spawn_trigger(at, card, Trigger::DestroyedToGrave, None);
+            if !battle && r.loc == Location::Monster {
+                self.spawn_trigger(at, card, Trigger::DestroyedToGraveByEffect, None);
+            }
             if r.loc == Location::Monster {
                 self.note_monster_destroyed(at, r.player, battle);
                 if let Some(was) = me {
@@ -836,7 +881,7 @@ impl Duel {
         let spawned_from = self.spawned.len();
         for t in due {
             if let Some(i) = self.players[t.owner].graveyard.find(t.is).filter(|_| !self.grave_locked(t.owner)) {
-                self.vm_special_summon(p, CardRef::grave(t.owner, i), t.position, false, t.card, false, ev);
+                self.vm_special_summon(t.owner, CardRef::grave(t.owner, i), t.position, false, t.card, false, ev);
             }
         }
         self.group_summons(spawned_from);

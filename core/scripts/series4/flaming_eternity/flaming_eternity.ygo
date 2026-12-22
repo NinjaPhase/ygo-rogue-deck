@@ -1,0 +1,658 @@
+// Flaming Eternity (OCG 2004-11-25; FET): 56 cards with effects. Labels are
+// the cards' current text, "LP" for "Life Points".
+
+// Monsters.
+
+card behemoth_the_king_of_all_animals {
+    effect {
+        label: "You can Normal Summon/Set this card with 1 Tribute, but its original ATK becomes 2000.";
+        continuous: [ fewer_tributes(1, original_atk = 2000) ];
+    }
+    effect {
+        label: "When this card is Tribute Summoned: You can target Beast monsters in your GY equal to the number of monsters Tributed; return them to the hand.";
+        condition: [ when(summoned(this, TRIBUTE)), count(race == BEAST, $user.graveyard) >= this.tributes ];
+        optional: true;
+        prompt: "Return Beast monsters from your Graveyard to your hand?";
+        resolve: [ target(monster & race == BEAST, this.tributes, $user.graveyard, 1), add_to_hand($target.1) ];
+    }
+}
+
+card blade_rabbit {
+    effect {
+        label: "When this card is changed from Attack Position to face-up Defense Position, destroy 1 monster on your opponent's side of the field.";
+        condition: [ when(position_changed(this, to = defense)), count(monster, $opp.monster_zone) > 0 ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+card abare_ushioni {
+    effect {
+        label: "Once per turn, you can toss a coin and call it. If you call it right, inflict 1000 damage to your opponent. If you call it wrong, you take 1000 damage.";
+        limit: once_per_turn;
+        resolve: [ if(call_coin(), [ damage($opp, 1000) ], [ damage($user, 1000) ]) ];
+    }
+}
+
+card big_tusked_mammoth {
+    effect {
+        label: "Monsters your opponent controls cannot attack the turn they are Summoned.";
+        continuous: [ cannot_attack(!controlled & (summoned_this_turn | special_summoned_this_turn)) ];
+    }
+}
+
+// Its DEF change targets (OCG rulings: a face-down monster can't be
+// chosen).
+card catnipped_kitty {
+    effect {
+        label: "This card cannot be attacked if there is another Beast-Type monster on your side of the field.";
+        continuous: [ cannot_be_attacked(count(face_up & race == BEAST & !this_card, $user.monster_zone) > 0) ];
+    }
+    effect {
+        label: "Once per turn, you can make the DEF of 1 monster on your opponent's side of the field 0 until the end of this turn.";
+        limit: once_per_turn;
+        resolve: [ target(face_up, 1, $opp.monster_zone, 1), set_def_this_turn(all(face_up, $target.1), 0) ];
+    }
+}
+
+card chiron_the_mage {
+    effect {
+        label: "Once per turn: You can discard 1 Spell Card, then target 1 Spell/Trap Card your opponent controls; destroy that target.";
+        limit: once_per_turn;
+        cost: [ discard(select(spell, 1, $user.hand)) ];
+        resolve: [ target(spell | trap, 1, $opp.field, 1), destroy($target.1) ];
+    }
+}
+
+card element_doom {
+    effect {
+        label: "This monster gets the following effect(s) while there is a monster(s) with the following Attribute(s) on the field: ● EARTH: Negate the effect of an Effect Monster that this card destroyed by battle. ● WIND: If this card destroyed your opponent's monster by battle, it can attack once again in a row.";
+        continuous: [ negate_battle_destroyed(this_card & count(face_up & attribute == EARTH, ($user | $opp).monster_zone) > 0) ];
+    }
+    effect {
+        label: "● WIND: If this card destroyed your opponent's monster by battle, it can attack once again in a row.";
+        condition: [ when(destroys_by_battle(this)), count(face_up & attribute == WIND, ($user | $opp).monster_zone) > 0, count(chain_attackable, this) > 0 ];
+        optional: true;
+        prompt: "Attack again with \"Element Doom\"?";
+        resolve: [ attack_again(this) ];
+    }
+}
+
+card element_valkyrie {
+    effect {
+        label: "(This card is not treated as a \"Valkyrie\" card.) This monster gets the following effect(s) while there is a monster(s) with the following Attribute(s) on the field: ● FIRE: This card gains 500 ATK. ● WATER: Control of this card cannot switch.";
+        continuous: [
+            boost(this, 500, 0, while = count(face_up & attribute == FIRE, ($user | $opp).monster_zone) > 0),
+            control_cannot_switch(this_card & count(face_up & attribute == WATER, ($user | $opp).monster_zone) > 0)
+        ];
+    }
+}
+
+card flame_ruler {
+    effect {
+        label: "This card can be treated as 2 Tributes for the Tribute Summon of a FIRE monster.";
+        continuous: [ double_tribute(attribute == FIRE) ];
+    }
+}
+
+card whirlwind_prodigy {
+    effect {
+        label: "This card can be treated as 2 Tributes for the Tribute Summon of a WIND monster.";
+        continuous: [ double_tribute(attribute == WIND) ];
+    }
+}
+
+// The Equip Card can be a Trap too (Kunai with Chain); once for those
+// equipped together; its controller picks (OCG rulings).
+card gearfried_the_swordmaster {
+    summon_condition: special_only(by = release_restraint);
+    lists: { release_restraint: mention };
+    effect {
+        label: "Cannot be Normal Summoned/Set. Must be Special Summoned with \"Release Restraint\". Each time an Equip Card(s) is equipped to this card: Target 1 monster your opponent controls; destroy that target.";
+        condition: [ when(equipped(this)) ];
+        resolve: [ target(monster, 1, $opp.monster_zone, 1), destroy($target.1) ];
+    }
+}
+
+card golem_sentry {
+    effect turn_face_down {
+        label: "Once per turn: You can change this card to face-down Defense Position. When this card is Flip Summoned: Target 1 monster your opponent controls; return that target to the hand.";
+    }
+    effect {
+        label: same;
+        condition: [ when(summoned(this, FLIP)) ];
+        resolve: [ target(monster, 1, $opp.monster_zone, 1), return_to_hand($target.1) ];
+    }
+}
+
+// A Set card on the field, either side's; it must still be Set as this
+// resolves (OCG rulings).
+card granmarg_the_rock_monarch {
+    effect {
+        label: "If this card is Tribute Summoned: Target 1 Set card on the field; destroy that target.";
+        condition: [ when(summoned(this, TRIBUTE)) ];
+        resolve: [ target(face_down, 1, ($user | $opp).field, 1), destroy(all(face_down, $target.1)) ];
+    }
+}
+
+// Its cost frees the zones its summon needs.
+card hand_of_nephthys {
+    lists: { sacred_phoenix_of_nephthys: special_summon };
+    effect {
+        label: "You can Tribute this card and 1 other monster; Special Summon 1 \"Sacred Phoenix of Nephthys\" from your hand or Deck.";
+        needs_zone: false;
+        cost: [ tribute(this), tribute(select(monster & other, 1, $user.monster_zone)) ];
+        resolve: [ special_summon(select(name == sacred_phoenix_of_nephthys & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card hyena {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard: You can Special Summon any number of \"Hyenas\" from your Deck.";
+        condition: [ when(destroyed_by_battle(this)), count(name == hyena & summonable, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Special Summon any number of \"Hyena\" from your Deck?";
+        resolve: [ special_summon(select(name == hyena & summonable, count(name == hyena, $user.deck), $user.deck, up_to = true, select = true)) ];
+    }
+}
+
+// After damage calculation: at the end of the Damage Step, with the monster
+// still on the field (OCG rulings: "if your opponent's monster is destroyed
+// during damage calculation, you cannot apply it").
+card kangaroo_champ {
+    effect {
+        label: "A monster that battles with this card is changed to Defense Position after damage calculation.";
+        condition: [ when(damage_step_end_battled(this)), count(attack_position, $event.card) > 0 ];
+        resolve: [ change_position(all(on_field & attack_position, $event.card), position = defense) ];
+    }
+}
+
+card shadowslayer {
+    effect {
+        label: "If all monsters your opponent controls are in Defense Position, this card can attack your opponent directly.";
+        continuous: [ direct_attack_if(count(monster, $opp.monster_zone) > 0 & count(defense_position, $opp.monster_zone) == count(monster, $opp.monster_zone)) ];
+    }
+}
+
+// The Special Summon needs the Tribute's zone and one more: the cost frees
+// one (rule `rescue-cat`).
+card rescue_cat {
+    effect {
+        label: "You can send this card to the GY; Special Summon 2 Level 3 or lower Beast monsters from your Deck, but their effects are negated, also they are destroyed during the End Phase. You can only use this effect of \"Rescue Cat\" once per turn.";
+        limit: once_per_turn_by_name;
+        needs_zone: false;
+        condition: [ free_zones($user) > 0 ];
+        cost: [ send_to_graveyard(this) ];
+        resolve: [
+            keep(special_summon(select(monster & race == BEAST & level <= 3 & summonable, 2, $user.deck, select = true)), 1),
+            negate(all(face_up, $out.1), until = end_of_turn),
+            destroy_at($out.1, end_of_turn)
+        ];
+    }
+}
+
+// "Special Summoned by the effect of \"Ultimate Insect LV3\"" is kept while
+// it stays on the field (rule `summoned-by`); the level-up as LV1's.
+card ultimate_insect_lv5 {
+    lists: { ultimate_insect_lv3: mention, ultimate_insect_lv7: special_summon };
+    effect {
+        label: "If this card was Special Summoned by the effect of \"Ultimate Insect LV3\", while it remains on the field all of your opponent's monsters lose 500 ATK. During your Standby Phase, by sending this face-up card to the Graveyard, Special Summon 1 \"Ultimate Insect LV7\" from your hand or Deck. (You cannot activate this effect the turn this card is Normal Summoned, Special Summoned, or flipped face-up.)";
+        continuous: [ boost(!controlled, -500, 0, while = count(face_up & summoned_by == ultimate_insect_lv3, this) > 0) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), count(summoned_or_flipped_this_turn | special_summoned_this_turn, this) == 0 ];
+        optional: true;
+        prompt: "Send \"Ultimate Insect LV5\" to the GY to Special Summon \"Ultimate Insect LV7\" from your hand or Deck?";
+        cost: [ send_to_graveyard(all(face_up, this)) ];
+        resolve: [ special_summon(select(name == ultimate_insect_lv7 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card mecha_dog_marron {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard, inflict 1000 damage to both players.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ damage($user | $opp, 1000) ];
+    }
+    effect {
+        label: "When this card on the field is destroyed and sent to the Graveyard except by battle, inflict 1000 damage to your opponent.";
+        condition: [ when(destroyed_to_graveyard(this, by = effect)) ];
+        resolve: [ damage($opp, 1000) ];
+    }
+}
+
+// Ben Kei's extra attacks are those of its equips, counted as it attacks.
+card armed_samurai_ben_kei {
+    effect {
+        label: "For each Equip Card equipped to this card, it gains 1 additional attack during each Battle Phase.";
+        continuous: [ attacks_per_equip(this) ];
+    }
+}
+
+card firebird {
+    effect {
+        label: "Each time a Winged Beast-Type monster(s) on your side of the field is destroyed, this card gains 500 ATK.";
+        condition: [ when(destroyed_to_graveyard($user)), count(race == WINGED, face_up_destroyed($user)) > 0 ];
+        resolve: [ boost(this, 500, 0, until = face_up) ];
+    }
+}
+
+card maji_gire_panda {
+    effect {
+        label: "Each time a Beast-Type monster(s) on the field is destroyed, this card gains 500 ATK.";
+        condition: [ when(destroyed_to_graveyard($user | $opp)), count(race == BEAST, face_up_destroyed($user | $opp)) > 0 ];
+        resolve: [ boost(this, 500, 0, until = face_up) ];
+    }
+}
+
+// Its Special Summon: the one of its own effect, from the GY, in the owner's
+// next Standby Phase after a card effect destroyed it (rule
+// `sacred-phoenix-of-nephthys`).
+card sacred_phoenix_of_nephthys {
+    effect {
+        label: "Once per turn, during your next Standby Phase after this card was destroyed by card effect and sent to the GY: Special Summon this card from the GY. If you do: Destroy all Spells and Traps on the field.";
+        from: graveyard;
+        limit: once_per_turn;
+        condition: [ during($user.standby_phase), count(effect_destroyed_this_standby, this) > 0 ];
+        resolve: [
+            keep(special_summon(this), 1),
+            count(card, $out.1) > 0,
+            destroy(all(spell | trap, ($user | $opp).field))
+        ];
+    }
+}
+
+// Rule `silent-swordsman-lv5`.
+card silent_swordsman_lv5 {
+    lists: { silent_swordsman_lv7: special_summon };
+    effect {
+        label: "Unaffected by your opponent's Spell effects. During your next Standby Phase after this card inflicts battle damage to your opponent by a direct attack: You can send this face-up card to the Graveyard; Special Summon 1 \"Silent Swordsman LV7\" from your hand or Deck.";
+        continuous: [ unaffected_by_opponents_spells(this_card) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), count(dealt_direct_damage, this) > 0 ];
+        optional: true;
+        prompt: "Send \"Silent Swordsman LV5\" to the GY to Special Summon \"Silent Swordsman LV7\" from your hand or Deck?";
+        cost: [ send_to_graveyard(all(face_up, this)) ];
+        resolve: [ special_summon(select(name == silent_swordsman_lv7 & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+// Rule `brain-jacker`: its flip equips it as a card; the 500 LP are its own
+// effect, from the Spell and Trap Zone, no chain.
+card brain_jacker {
+    effect {
+        label: "FLIP: Equip this card to a monster on your opponent's side of the field and treat it as an Equip Card. Take control of the equipped monster. Your opponent gains 500 LP during each of their Standby Phases.";
+        condition: [ when(turned_face_up(this)) ];
+        resolve: [ equip_monster(this, select(monster, 1, $opp.monster_zone, select = true), 0, 0, control = true) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($opp.standby_phase), count(equip_card, this) > 0 ];
+        resolve: [ gain_lp($opp, 500) ];
+    }
+}
+
+// Spells.
+
+card forced_ceasefire {
+    effect {
+        label: "Discard 1 card from your hand. No Trap Cards can be activated until the end of this turn.";
+        cost: [ discard(select(card & !this_card, 1, $user.hand), 1) ];
+        resolve: [ no_trap_cards($user | $opp) ];
+    }
+}
+
+card a_feather_of_the_phoenix {
+    effect {
+        label: "Discard 1 card, then target 1 card in your GY; return that target to the top of your Deck.";
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ target(card, 1, $user.graveyard, 1), to_deck_top($target.1) ];
+    }
+}
+
+card lightning_vortex {
+    effect {
+        label: "Discard 1 card; destroy all face-up monsters your opponent controls.";
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ destroy(all(face_up, $opp.monster_zone)) ];
+    }
+}
+
+card meteor_of_destruction {
+    effect {
+        label: "If your opponent's LP are higher than 3000: Inflict 1000 damage to your opponent.";
+        condition: [ lp($opp) > 3000 ];
+        resolve: [ damage($opp, 1000) ];
+    }
+}
+
+card poison_fangs {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Each time a Beast-Type monster inflicts Battle Damage to your opponent, inflict 500 damage to your opponent.";
+        condition: [ when(battle_damage($user.monster_zone, $opp)), count(face_up & race == BEAST, $event.card) > 0 ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card release_restraint {
+    lists: { gearfried_the_iron_knight: mention, gearfried_the_swordmaster: special_summon };
+    effect {
+        label: "Tribute 1 \"Gearfried the Iron Knight\"; Special Summon 1 \"Gearfried the Swordmaster\" from your hand or Deck.";
+        needs_zone: false;
+        cost: [ tribute(select(name == gearfried_the_iron_knight, 1, $user.monster_zone)) ];
+        resolve: [ special_summon(select(name == gearfried_the_swordmaster & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card spell_absorption {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Each time a Spell Card is activated, gain 500 LP immediately after it resolves.";
+        condition: [ when(spell_resolved($user | $opp)), count(!this_card, $event.card) > 0 ];
+        resolve: [ gain_lp(this.controller, 500) ];
+    }
+}
+
+// The count is taken as it resolves and the boost isn't recounted (OCG
+// rulings).
+card the_big_march_of_animals {
+    effect {
+        label: "All face-up Beast monsters you control gain 200 ATK for each Beast monster you control, until the end of this turn.";
+        speed: quick;
+        resolve: [ boost(all(face_up & race == BEAST, $user.monster_zone), 200 * count(face_up & race == BEAST, $user.monster_zone), 0, until = end_of_turn) ];
+    }
+}
+
+// The first effect is continuous; the draw is a trigger on its own (OCG
+// rulings: two copies don't double the damage, both draw).
+card spiral_spear_strike {
+    lists: { gaia_the_fierce_knight: mention, swift_gaia_the_fierce_knight: mention, gaia_the_dragon_champion: mention };
+    effect {
+        label: "If \"Gaia The Fierce Knight\", \"Swift Gaia the Fierce Knight\", or \"Gaia the Dragon Champion\" you control attacks a Defense Position monster, inflict piercing battle damage to your opponent.";
+        resolve: [];
+        continuous: [ piercing(face_up & controlled & (name == gaia_the_fierce_knight | name == swift_gaia_the_fierce_knight | name == gaia_the_dragon_champion)) ];
+    }
+    effect {
+        label: "If \"Gaia the Dragon Champion\" inflicts battle damage with this effect: Draw 2 cards, then discard 1 card.";
+        condition: [ when(battle_damage($user.monster_zone, $opp)), count(name == gaia_the_dragon_champion, $event.card) > 0, pierced() ];
+        resolve: [ draw($user, 2), discard(select(card, 1, $user.hand)) ];
+    }
+}
+
+// Rule `swords-of-concealing-light`: the destruction in the 2nd Standby Phase
+// is not an effect (no chain), like the position lock.
+card swords_of_concealing_light {
+    effect {
+        label: "When this card is activated: If your opponent controls a face-up monster, flip all monsters they control to face-down Defense Position.";
+        resolve: [ count(face_up, $opp.monster_zone) > 0, change_position(all(monster, $opp.monster_zone), position = set) ];
+        continuous: [ cannot_change_position(!controlled), destroy_unless(standby_phases() < 2) ];
+    }
+}
+
+// The target must have been properly Summoned (`summonable`, rule
+// `fulfillment-of-the-contract`).
+card fulfillment_of_the_contract {
+    effect {
+        label: "Activate this card by paying 800 LP, then target 1 Ritual Monster in your GY; Special Summon it and equip it with this card. When this card is destroyed, banish the equipped monster.";
+        cost: [ pay_lp($user, 800) ];
+        resolve: [
+            target(monster & ritual & summonable, 1, $user.graveyard, 1),
+            equip(special_summon($target.1, position = attack), 0, 0, banish_when = destroyed)
+        ];
+    }
+}
+
+card re_fusion {
+    effect {
+        label: "Activate this card by paying 800 LP, then target 1 Fusion Monster in your GY; Special Summon it and equip it with this card. When this card is destroyed, banish the equipped monster.";
+        cost: [ pay_lp($user, 800) ];
+        resolve: [
+            target(monster & fusion & summonable, 1, $user.graveyard, 1),
+            equip(special_summon($target.1, position = attack), 0, 0, banish_when = destroyed)
+        ];
+    }
+}
+
+// Rule `centrifugal-field`: the Fusion Monster's owner uses it, once for
+// those destroyed together, from the GY (like Pandemonium).
+card centrifugal_field {
+    effect {
+        label: "When a Fusion Monster(s) is destroyed by a card effect and sent to the GY: Its owner targets 1 Fusion Material Monster in their GY that is listed on that Fusion Monster; that player Special Summons that target.";
+        condition: [
+            when(destroyed_to_graveyard($user | $opp, by = effect)), count(fusion, $event.card) > 0,
+            count(monster & summonable & material_listed_on($event.card), $user.graveyard) > 0
+        ];
+        resolve: [
+            target(monster & summonable & material_listed_on($event.card), 1, $user.graveyard, 1),
+            special_summon($target.1)
+        ];
+    }
+}
+
+// Rule `hex-sealed-fusion` (for review): the Tribute is the cost; the summon
+// is no Fusion Summon, so the monster can't be revived and its Fusion Summon
+// effects don't apply.
+card the_light_hex_sealed_fusion {
+    substitute: fusion_material;
+    effect {
+        label: "You can Tribute Fusion Material Monsters on the field, including this face-up card; Special Summon 1 corresponding LIGHT Fusion Monster from your Extra Deck.";
+        from: field;
+        cost: [ tribute($target.1) ];
+        resolve: [ fusion_summon(tributed = true) ];
+    }
+}
+
+// Rule `hex-sealed-fusion` (for review): the Tribute is the cost; the summon
+// is no Fusion Summon, so the monster can't be revived and its Fusion Summon
+// effects don't apply.
+card the_dark_hex_sealed_fusion {
+    substitute: fusion_material;
+    effect {
+        label: "You can Tribute Fusion Material Monsters on the field, including this face-up card; Special Summon 1 corresponding DARK Fusion Monster from your Extra Deck.";
+        from: field;
+        cost: [ tribute($target.1) ];
+        resolve: [ fusion_summon(tributed = true) ];
+    }
+}
+
+// Rule `hex-sealed-fusion` (for review): the Tribute is the cost; the summon
+// is no Fusion Summon, so the monster can't be revived and its Fusion Summon
+// effects don't apply.
+card the_earth_hex_sealed_fusion {
+    substitute: fusion_material;
+    effect {
+        label: "You can Tribute Fusion Material Monsters on the field, including this face-up card; Special Summon 1 corresponding EARTH Fusion Monster from your Extra Deck.";
+        from: field;
+        cost: [ tribute($target.1) ];
+        resolve: [ fusion_summon(tributed = true) ];
+    }
+}
+
+// Rule `watapon`: any Deck-to-hand by a card effect, a draw included; not the
+// Draw Phase draw.
+card watapon {
+    effect {
+        label: "If this card is added from your Deck to your hand by a card effect: You can Special Summon this card.";
+        condition: [ when(added_from_deck(this)) ];
+        optional: true;
+        prompt: "Special Summon Watapon?";
+        resolve: [ special_summon(this) ];
+    }
+}
+
+// Rule `union-attack` (for review): the total is worked out at the start of
+// the Battle Phase, with no chain; it is not activatable in Main Phase 2.
+card union_attack {
+    effect {
+        label: "Target 1 face-up monster you control; add up the total ATK of all other face-up Attack Position monsters you currently control, then during the Battle Phase of this turn only, the monster gains that much ATK, but cannot inflict battle damage to your opponent, also other face-up Attack Position monsters cannot attack.";
+        condition: [ main_phase_1(), count(face_up & monster, $user.monster_zone) > 0 ];
+        resolve: [
+            target(face_up & monster, 1, $user.monster_zone, 1),
+            union_attack($target.1)
+        ];
+    }
+}
+
+// Traps.
+
+card assault_on_ghq {
+    effect {
+        label: "Target 1 monster you control; destroy it, then send 2 cards from the top of your opponent's Deck to the GY.";
+        condition: [ count(card, $opp.deck) >= 2 ];
+        resolve: [
+            target(monster, 1, $user.monster_zone, 1),
+            destroy($target.1, 1),
+            count(card, $out.1) > 0,
+            send_to_graveyard(top_of_deck($opp, 2))
+        ];
+    }
+}
+
+// The same monster may come back; no card in hand is needed (OCG rulings).
+card beast_soul_swap {
+    effect {
+        label: "Target 1 Beast-Type monster you control; return it to the hand, and if you do, Special Summon 1 Beast-Type monster from your hand with the same Level as the monster that was returned to the hand.";
+        needs_zone: false;
+        resolve: [
+            target(face_up & race == BEAST, 1, $user.monster_zone, 1),
+            return_to_hand(all(face_up & race == BEAST, $target.1), 1),
+            count(card, $out.1) > 0,
+            special_summon(select(monster & race == BEAST & level == $out.1.level & summonable, 1, $user.hand))
+        ];
+    }
+}
+
+card d_d_dynamite {
+    effect {
+        label: "Inflict 300 damage to your opponent for each of their removed from play cards.";
+        condition: [ count(card, $opp.banished) > 0 ];
+        resolve: [ damage($opp, 300 * count(card, $opp.banished)) ];
+    }
+}
+
+card phoenix_wing_wind_blast {
+    effect {
+        label: "Discard 1 card, then target 1 card your opponent controls; place that target on the top of the Deck.";
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ target(card, 1, $opp.field, 1), to_deck_top($target.1) ];
+    }
+}
+
+card threatening_roar {
+    effect {
+        label: "Your opponent cannot declare an attack this turn.";
+        condition: [ turn_of($opp) ];
+        resolve: [ this_turn(cannot_attack(!controlled)) ];
+    }
+}
+
+// Drawing and returning aren't one step: the hand may be empty as it is
+// activated (OCG rulings), and the count is of its resolution.
+card good_goblin_housekeeping {
+    effect {
+        label: "Draw cards equal to the number of \"Good Goblin Housekeeping\" cards in your Graveyard +1, then select 1 card from your hand and return it to the bottom of your Deck.";
+        resolve: [
+            draw($user, count(name == good_goblin_housekeeping, $user.graveyard) + 1),
+            to_deck_bottom(select(card, 1, $user.hand))
+        ];
+    }
+}
+
+// The 4 Tributes are a cost, face-down ones too.
+card elemental_burst {
+    effect {
+        label: "Tribute 1 each of WIND, WATER, FIRE, and EARTH monsters to activate this card. Destroy all cards on your opponent's side of the field.";
+        cost: [
+            tribute(select(monster & attribute == WIND, 1, $user.monster_zone)),
+            tribute(select(monster & attribute == WATER, 1, $user.monster_zone)),
+            tribute(select(monster & attribute == FIRE, 1, $user.monster_zone)),
+            tribute(select(monster & attribute == EARTH, 1, $user.monster_zone))
+        ];
+        resolve: [ destroy(all(card, $opp.field)) ];
+    }
+}
+
+// Rule `penalty-game`.
+card penalty_game {
+    effect {
+        label: "When your opponent has 4 cards in their hand: Activate 1 of these effects. ● Your opponent cannot draw during their next Draw Phase. ● Your opponent cannot activate Spell/Trap Cards this turn.";
+        condition: [ count(card, $opp.hand) == 4 ];
+        cost: [
+            choose_effect(
+                "Your opponent cannot draw during their next Draw Phase", true,
+                "Your opponent cannot activate Spell/Trap Cards this turn", true
+            )
+        ];
+        resolve: [
+            if(declared() == 0, [ no_draw_next_draw_phase($opp) ], [ no_spell_trap_activations($opp) ])
+        ];
+    }
+}
+
+// The attack's new target is chosen as it resolves (rule `call-of-the-earthbound`).
+card call_of_the_earthbound {
+    effect {
+        label: "When an opponent's monster declares an attack: You choose the target of the attack.";
+        condition: [ when(attack_declared($opp)), count(monster, all(monster, $user.monster_zone) & attack_options()) > 0 ];
+        resolve: [ redirect_attack(select(monster, 1, all(monster, $user.monster_zone) & attack_options(), select = true)) ];
+    }
+}
+
+// Rule `cross-counter`: Destruction Punch's timing and its attacking monster.
+card cross_counter {
+    effect {
+        label: "If the DEF of an attacked Defense Position monster is higher than the ATK of your opponent's attacking monster, the Battle Damage inflicted to your opponent is doubled. Destroy the attacking monster after damage calculation.";
+        condition: [
+            during($opp.damage_calculation),
+            count(defense_position & being_attacked, $user.monster_zone) > 0,
+            count(attacking, $opp.monster_zone) > 0,
+            max(atk, attacking, $opp.monster_zone) < max(def, being_attacked, $user.monster_zone)
+        ];
+        resolve: [ double_battle_damage_to($opp), destroy_at_damage_step_end(all(attacking, $opp.monster_zone)) ];
+    }
+}
+
+// Fusion Monsters.
+
+card king_dragun {
+    materials: [lord_of_d, divine_dragon_ragnarok];
+    effect {
+        label: "\"Lord of D.\" + \"Divine Dragon Ragnarok\" Your opponent cannot target Dragon monsters with card effects. Once per turn: You can Special Summon 1 Dragon monster from your hand.";
+        continuous: [ opponent_cannot_target(monster & face_up & race == DRAGON) ];
+    }
+    effect {
+        label: same;
+        limit: once_per_turn;
+        condition: [ count(monster & race == DRAGON & summonable, $user.hand) > 0 ];
+        resolve: [ special_summon(select(monster & race == DRAGON & summonable, 1, $user.hand)) ];
+    }
+}
+
+// The heads are the toss's; as many monsters as the heads, or all of them.
+card gatling_dragon {
+    materials: [barrel_dragon, blowback_dragon];
+    effect {
+        label: "\"Barrel Dragon\" + \"Blowback Dragon\" Once per turn: You can toss a coin 3 times and destroy as many monsters on the field as possible, but not more than the number of heads.";
+        limit: once_per_turn;
+        resolve: [
+            remember(toss_coins(3)),
+            if(declared() > 0, [
+                if(count(monster, ($user | $opp).monster_zone) > declared(),
+                    [ destroy(select(monster, declared(), ($user | $opp).monster_zone)) ],
+                    [ destroy(all(monster, ($user | $opp).monster_zone)) ])
+            ])
+        ];
+    }
+}
