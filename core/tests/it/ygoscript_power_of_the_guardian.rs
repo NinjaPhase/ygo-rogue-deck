@@ -35,7 +35,9 @@ const DIFFERENT_DIMENSION_DRAGON: CardId = 50939127;
 const GYAKU_GIRE_PANDA: CardId = 9817927;
 const GUARDIAN_ELMA: CardId = 74367458; // 1300/1200
 const BUTTERFLY_DAGGER_ELMA: CardId = 69243953;
-const GUARDIAN_GRARL: CardId = 47150851;
+const ARSENAL_ROBBER: CardId = 55348096;
+const X_HEAD_CANNON: CardId = 62651957;
+const Y_DRAGON_HEAD: CardId = 65622692;
 
 const VORSE_RAIDER: CardId = 14898066; // 1900/1200
 const LUSTER_DRAGON: CardId = 11091375; // 1900/1600
@@ -301,4 +303,30 @@ fn a_guardian_can_be_set_but_not_summoned_without_its_equip_spell() {
     let acts = d.legal_actions();
     assert!(acts.iter().any(|a| matches!(a, Action::SetMonster { hand_idx: 0, .. })));
     assert!(!acts.iter().any(|a| matches!(a, Action::NormalSummon { hand_idx: 0, .. })));
+}
+
+#[test]
+fn arsenal_robber_needs_only_a_deck() {
+    // Their Deck holds no Equip Spell: it can still be activated, and does nothing.
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, ARSENAL_ROBBER);
+    let deck = d.players[1].deck.len();
+    activate_set(&mut d, CardRef::spell_trap(0, 0));
+    run(&mut d);
+    assert!(in_grave(&d, 0, ARSENAL_ROBBER));
+    assert_eq!(d.players[1].deck.len(), deck);
+    assert!(d.players[1].graveyard.is_empty());
+}
+
+#[test]
+fn morale_boost_counts_a_union_monster() {
+    let mut d = third_turn(&[]);
+    up(&mut d, 0, 0, MORALE_BOOST);
+    place(&mut d, 0, 0, X_HEAD_CANNON, Position::FaceUpAttack);
+    place(&mut d, 0, 1, Y_DRAGON_HEAD, Position::FaceUpAttack);
+    let targets = options_at(&d, CardRef::monster(0, 1)).into_iter().find(|t| t == &[CardRef::monster(0, 0)]).expect("it can equip");
+    d.apply(Action::Activate { source: CardRef::monster(0, 1), targets }).unwrap();
+    run(&mut d);
+    assert!(d.players[0].spell_traps.iter().flatten().any(|f| f.card == Y_DRAGON_HEAD));
+    assert_eq!(d.players[0].lp, 9000);
 }

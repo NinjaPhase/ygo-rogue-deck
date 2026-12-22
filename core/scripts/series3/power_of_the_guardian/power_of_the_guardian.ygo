@@ -498,7 +498,11 @@ card ojama_token {
 card arsenal_robber {
     effect {
         label: "Your opponent selects 1 Equip Spell Card from his/her Deck and sends it to the Graveyard.";
-        resolve: [ send_to_graveyard(select(spell & equip_card, 1, $opp.deck, by = $opp, select = true)) ];
+        // Rule `arsenal-robber`: it needs only a card in their Deck.
+        condition: [ count(card, $opp.deck) > 0 ];
+        resolve: [
+            if(count(spell & equip_card, $opp.deck) > 0, [ send_to_graveyard(select(spell & equip_card, 1, $opp.deck, by = $opp, select = true)) ])
+        ];
     }
 }
 

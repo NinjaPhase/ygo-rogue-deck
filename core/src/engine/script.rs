@@ -2684,10 +2684,9 @@ impl Duel {
     /// (`left`: one that was equipped left the field): the face-up cards
     /// watching for it trigger, once for cards that do so at the same time
     /// (Morale Boost).
-    pub(super) fn equip_news(&mut self, player: PlayerId, equip: CardId, left: bool) {
-        if self.card(equip).is_none_or(|c| c.kind != CardKind::Spell) {
-            return;
-        }
+    /// Any Equip Card counts, as in ygopro (Union Monsters and monsters
+    /// equipped by an effect too; rule `morale-boost`).
+    pub(super) fn equip_news(&mut self, player: PlayerId, _equip: CardId, left: bool) {
         let trigger = if left { Trigger::EquipCardLeft } else { Trigger::EquipCardEquipped };
         for p in 0..2 {
             let refs: Vec<CardRef> = (0..MONSTER_ZONES)

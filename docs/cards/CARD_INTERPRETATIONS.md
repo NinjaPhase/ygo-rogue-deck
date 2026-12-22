@@ -1480,9 +1480,9 @@ Alphabetical.
   effects" where one mode targets: its player either targets (that mode)
   or declines the target (the other mode), as it activates. (card text,
   for review)
-- `morale-boost` - Only Equip Spell Cards count, as the text says (not
-  Union Monsters or Equip Traps). Each equipping gives that card's
-  controller 1000 LP. Equip Spells that were equipped and leave the field
+- `morale-boost` - Any Equip Card counts, as in ygopro: Equip Spells,
+  Union Monsters and monsters equipped by an effect. (user) Each
+  equipping gives that card's controller 1000 LP. Equip Spells that were equipped and leave the field
   at the same time deal 1000 to each controller once. A Set Equip Spell
   leaving does nothing. Its triggers are mandatory. (card text, for review)
 - `cost-down` - The monsters in its user's hand as it resolves are 2 Levels
@@ -1524,6 +1524,10 @@ Alphabetical.
   resolves, until the end of the turn. (card text, for review)
 - `fairy-of-the-spring` - The Equip Spell added can't be activated this
   turn, wherever it goes. (card text, for review)
+- `arsenal-robber` - It can be activated while the opponent has a card in
+  their Deck, Equip Spell or not, as in ygopro: the activation reveals
+  nothing. With no Equip Spell there, nothing happens. An exception to
+  `requirements`. (user)
 - `puppet-master` - Its effect needs 2 free Monster Zones to be activated
   (as ygopro). If only 1 is left as it resolves and both targets can come,
   its player chooses which one is Special Summoned. (card text, for review)
