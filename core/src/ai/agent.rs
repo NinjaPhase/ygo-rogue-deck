@@ -125,7 +125,7 @@ impl RuleAgent {
 
         // 2. The rules, for the cards we don't.
         let kit = &self.kit;
-        let claimed = |a: &Action| exec.is_some_and(|e| e.claims(a)) || v.source_id(a).is_some_and(|id| kit.get(id).is_some());
+        let claimed = |a: &Action| exec.is_some_and(|e| e.claims(a)) || v.plays(a).is_some_and(|id| kit.get(id).is_some());
         let open: Vec<Action> = legal.iter().filter(|a| !claimed(a) && !waste::pointless(duel, v.me, a)).cloned().collect();
         if let Some(a) = rules::choose(&self.rules.rules, duel, v.me, &open, trace.as_deref_mut()) {
             return a;

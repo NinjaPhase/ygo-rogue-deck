@@ -41,8 +41,8 @@ fn save_for_a_bigger(v: &View, now: CardRef) -> bool {
 
 /// The activation aimed at `r`, or the only one there is when it aims by
 /// itself.
-fn at(acts: &[&Action], r: CardRef) -> Option<Action> {
-    targeting(acts, r).or_else(|| acts.iter().find(|a| targets(a).is_empty()).map(|a| (*a).clone()))
+fn at(v: &View, acts: &[&Action], r: CardRef) -> Option<Action> {
+    targeting(v, acts, r).or_else(|| acts.iter().find(|a| targets(a).is_empty()).map(|a| (*a).clone()))
 }
 
 fn mirror_force(v: &View, acts: &[&Action]) -> Verdict {
@@ -75,7 +75,7 @@ fn destroy_attacker(v: &View, acts: &[&Action]) -> Verdict {
     match attacker(v) {
         Err(why) => Verdict::hold(why),
         Ok(r) if save_for_a_bigger(v, r) => Verdict::hold("a later attack is the lethal one"),
-        Ok(r) => Verdict::some(at(acts, r), 100, format!("destroy {}", v.name(r)), "can't target the attacker"),
+        Ok(r) => Verdict::some(at(v, acts, r), 100, format!("destroy {}", v.name(r)), "can't target the attacker"),
     }
 }
 
@@ -94,7 +94,7 @@ fn magic_cylinder(v: &View, acts: &[&Action]) -> Verdict {
     };
     let atk = v.atk(r).max(0);
     if atk >= v.their_lp() {
-        return Verdict::some(at(acts, r), 199, format!("{atk} damage wins"), "can't target the attacker");
+        return Verdict::some(at(v, acts, r), 199, format!("{atk} damage wins"), "can't target the attacker");
     }
     if save_for_a_bigger(v, r) {
         return Verdict::hold("a later attack is the lethal one");
@@ -108,7 +108,7 @@ fn magic_cylinder(v: &View, acts: &[&Action]) -> Verdict {
     if atk == 0 {
         return Verdict::hold("no damage to turn back");
     }
-    Verdict::some(at(acts, r), 100 + (atk / 100).min(70), format!("{atk} damage back"), "can't target the attacker")
+    Verdict::some(at(v, acts, r), 100 + (atk / 100).min(70), format!("{atk} damage back"), "can't target the attacker")
 }
 
 fn draining_shield(v: &View, acts: &[&Action]) -> Verdict {
@@ -116,7 +116,7 @@ fn draining_shield(v: &View, acts: &[&Action]) -> Verdict {
         Err(why) => Verdict::hold(why),
         Ok(r) if save_for_a_bigger(v, r) => Verdict::hold("a later attack is the lethal one"),
         Ok(_) if !v.attack_hurts() => Verdict::hold("the attack does little"),
-        Ok(r) => Verdict::some(at(acts, r), 92, format!("stop {} and gain its ATK", v.name(r)), "can't target the attacker"),
+        Ok(r) => Verdict::some(at(v, acts, r), 92, format!("stop {} and gain its ATK", v.name(r)), "can't target the attacker"),
     }
 }
 
@@ -131,7 +131,7 @@ fn enchanted_javelin(v: &View, acts: &[&Action]) -> Verdict {
     if atk <= 0 {
         return Verdict::hold("no ATK to gain");
     }
-    let best = best_by(acts, |t| Some(t.first().map_or(0, |&r| v.atk(r)))).map(|(a, _)| a);
+    let best = best_by(v, acts, |t| Some(t.first().map_or(0, |&r| v.atk(r)))).map(|(a, _)| a);
     Verdict::some(best, 90, format!("gain {atk} LP"), "no target")
 }
 
@@ -140,7 +140,7 @@ fn negate_attack(v: &View, acts: &[&Action]) -> Verdict {
         Err(why) => Verdict::hold(why),
         // It ends the Battle Phase: all their attacks count.
         Ok(_) if !v.attack_hurts() && v.incoming_damage(None, None) < v.my_lp().min(1000) => Verdict::hold("the attack does little"),
-        Ok(r) => Verdict::some(at(acts, r), 88, "stop their attacks", "can't target the attacker"),
+        Ok(r) => Verdict::some(at(v, acts, r), 88, "stop their attacks", "can't target the attacker"),
     }
 }
 

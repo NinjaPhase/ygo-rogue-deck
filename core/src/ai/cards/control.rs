@@ -19,7 +19,7 @@ pub const ALL: &[Behaviour] = &[
 
 fn take_best_enemy(v: &View, acts: &[&Action], score: i32) -> Verdict {
     let Some(t) = v.monsters(v.op).into_iter().max_by_key(|&r| v.threat(r)) else { return Verdict::hold("no monsters") };
-    Verdict::some(targeting(acts, t), score, format!("take {}", v.name(t)), "can't target their best")
+    Verdict::some(targeting(v, acts, t), score, format!("take {}", v.name(t)), "can't target their best")
 }
 
 fn change_of_heart(v: &View, acts: &[&Action]) -> Verdict {
@@ -38,14 +38,14 @@ fn book_of_moon(v: &View, acts: &[&Action]) -> Verdict {
         && v.face_up(defender)
         && v.atk(b.attacker) >= v.atk(defender)
     {
-        return Verdict::some(targeting(acts, b.attacker), SCORE, "save our monster", "can't target the attacker");
+        return Verdict::some(targeting(v, acts, b.attacker), SCORE, "save our monster", "can't target the attacker");
     }
     let best = v.monsters(v.op).into_iter().filter(|&r| v.face_up(r)).max_by_key(|&r| v.threat(r));
     let Some(t) = best else { return Verdict::hold("no face-up monster of theirs") };
     if v.threat(t) < v.t.n("book_of_moon_threat", 3400) {
         return Verdict::hold("no threat worth it");
     }
-    Verdict::some(targeting(acts, t), SCORE, format!("flip {}", v.name(t)), "can't target it")
+    Verdict::some(targeting(v, acts, t), SCORE, format!("flip {}", v.name(t)), "can't target it")
 }
 
 /// Their attacker to Defense Position, which stops its attack; in our turn a
@@ -55,13 +55,13 @@ fn enemy_controller(v: &View, acts: &[&Action]) -> Verdict {
         if v.already_answered(b.attacker) || !v.attack_hurts() {
             return Verdict::hold("the attack does little");
         }
-        return Verdict::some(targeting(acts, b.attacker), 96, format!("stop {}", v.name(b.attacker)), "can't target the attacker");
+        return Verdict::some(targeting(v, acts, b.attacker), 96, format!("stop {}", v.name(b.attacker)), "can't target the attacker");
     }
     if !v.our_turn() || v.phase() != Phase::Main1 {
         return Verdict::hold("saved for an attack");
     }
     let best = v.attackers_left(v.me).into_iter().map(|r| v.atk(r)).max().unwrap_or(0);
-    let opened = best_single(acts, |r| {
+    let opened = best_single(v, acts, |r| {
         let theirs = r.player == v.op && r.loc == Location::Monster && v.face_up(r);
         let turned = if v.is_attack(r) { v.def(r) } else { v.atk(r) };
         (theirs && best > turned && best <= v.power(r)).then(|| v.threat(r))

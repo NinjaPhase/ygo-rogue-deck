@@ -35,13 +35,13 @@ fn trap_hole(v: &View, acts: &[&Action]) -> Verdict {
     if v.already_answered(r) {
         return Verdict::hold("the monster is dealt with");
     }
-    let a = targeting(acts, r).or_else(|| acts.iter().find(|a| targets(a).is_empty()).map(|a| (*a).clone()));
+    let a = targeting(v, acts, r).or_else(|| acts.iter().find(|a| targets(a).is_empty()).map(|a| (*a).clone()));
     Verdict::some(a, 100, format!("destroy {}", v.name(r)), "can't target it")
 }
 
 /// Their Set monster: never one of ours.
 fn acid_trap_hole(v: &View, acts: &[&Action]) -> Verdict {
-    let best = best_single(acts, |r| {
+    let best = best_single(v, acts, |r| {
         (r.player == v.op && r.loc == Location::Monster && !v.already_answered(r)).then(|| v.threat(r))
     });
     Verdict::some(best.map(|(_, a, _)| a), 75, "flip and destroy their Set monster", "only our own to target")

@@ -42,12 +42,12 @@ fn black_luster_soldier(v: &View, acts: &[&Action]) -> Verdict {
     if !problem && power < v.atk(*source) {
         return Verdict::hold("it can attack instead");
     }
-    Verdict::some(targeting(acts, target), SCORE, format!("banish {}", v.name(target)), "can't target it")
+    Verdict::some(targeting(v, acts, target), SCORE, format!("banish {}", v.name(target)), "can't target it")
 }
 
 fn breaker(v: &View, acts: &[&Action]) -> Verdict {
     let Some(t) = v.spells(v.op).into_iter().max_by_key(|&r| v.spell_threat(r)) else { return Verdict::hold("nothing to destroy") };
-    Verdict::some(targeting(acts, t), 128, format!("destroy {}", v.name(t)), "can't target it")
+    Verdict::some(targeting(v, acts, t), 128, format!("destroy {}", v.name(t)), "can't target it")
 }
 
 fn dd_warrior_lady(v: &View, acts: &[&Action]) -> Verdict {
@@ -75,13 +75,13 @@ fn sinister_serpent(_: &View, acts: &[&Action]) -> Verdict {
 fn tsukuyomi(v: &View, acts: &[&Action]) -> Verdict {
     const SCORE: i32 = 118;
     let faith = v.monsters(v.me).into_iter().find(|&r| v.face_up(r) && v.id_at(r) == Some(ids::MAGICIAN_OF_FAITH));
-    if let Some(a) = faith.and_then(|r| targeting(acts, r)) {
+    if let Some(a) = faith.and_then(|r| targeting(v, acts, r)) {
         return Verdict::play(a, SCORE, "reuse Magician of Faith");
     }
     let Some(t) = v.monsters(v.op).into_iter().filter(|&r| v.face_up(r)).max_by_key(|&r| v.threat(r)) else {
         return Verdict::hold("no face-up monster of theirs");
     };
-    Verdict::some(targeting(acts, t), SCORE, format!("flip down {}", v.name(t)), "can't target it")
+    Verdict::some(targeting(v, acts, t), SCORE, format!("flip down {}", v.name(t)), "can't target it")
 }
 
 /// Its own body is part of the price.

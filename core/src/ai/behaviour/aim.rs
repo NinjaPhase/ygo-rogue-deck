@@ -15,31 +15,45 @@ pub fn targets(a: &Action) -> &[CardRef] {
     }
 }
 
-/// The activation whose targets score highest (`None`: none scores).
-pub fn best_by(acts: &[&Action], f: impl Fn(&[CardRef]) -> Option<i32>) -> Option<(Action, i32)> {
-    acts.iter().filter_map(|a| f(targets(a)).map(|s| ((*a).clone(), s))).max_by_key(|(_, s)| *s)
+/// What `a` is aimed at: its targets but for the card it discards from our
+/// hand, which is listed with them.
+fn aims(v: &View, a: &Action) -> Vec<CardRef> {
+    targets(a).iter().copied().filter(|r| !(r.player == v.me && r.loc == Location::Hand)).collect()
+}
+
+/// What the cards `a` discards from our hand are worth to us.
+fn discard_cost(v: &View, a: &Action) -> i32 {
+    let hand = targets(a).iter().filter(|r| r.player == v.me && r.loc == Location::Hand);
+    hand.filter_map(|&r| v.id_at(r)).map(|id| if v.is_monster(id) { v.value_of_id(id, false) } else { v.search_score(id) }).sum()
+}
+
+/// The activation whose targets score highest (`None`: none scores), the
+/// cheapest discard of those.
+pub fn best_by(v: &View, acts: &[&Action], f: impl Fn(&[CardRef]) -> Option<i32>) -> Option<(Action, i32)> {
+    let scored = acts.iter().filter_map(|a| f(&aims(v, a)).map(|s| (*a, s)));
+    scored.max_by_key(|(a, s)| (*s, -discard_cost(v, a))).map(|(a, s)| (a.clone(), s))
 }
 
 /// The activation with exactly one target, the one that scores highest.
-pub fn best_single(acts: &[&Action], f: impl Fn(CardRef) -> Option<i32>) -> Option<(CardRef, Action, i32)> {
-    let (a, s) = best_by(acts, |t| if let &[r] = t { f(r) } else { None })?;
-    Some((*targets(&a).first()?, a, s))
+pub fn best_single(v: &View, acts: &[&Action], f: impl Fn(CardRef) -> Option<i32>) -> Option<(CardRef, Action, i32)> {
+    let (a, s) = best_by(v, acts, |t| if let &[r] = t { f(r) } else { None })?;
+    Some((*aims(v, &a).first()?, a, s))
 }
 
 /// The activation targeting exactly `r`.
-pub fn targeting(acts: &[&Action], r: CardRef) -> Option<Action> {
-    acts.iter().find(|a| targets(a) == [r]).map(|a| (*a).clone())
+pub fn targeting(v: &View, acts: &[&Action], r: CardRef) -> Option<Action> {
+    best_by(v, acts, |t| (t == [r]).then_some(0)).map(|(a, _)| a)
 }
 
 /// Their monster worth most among the targets.
 pub fn best_enemy(v: &View, acts: &[&Action]) -> Option<(CardRef, Action, i32)> {
-    best_single(acts, |r| (r.player == v.op && r.loc == Location::Monster).then(|| v.threat(r)))
+    best_single(v, acts, |r| (r.player == v.op && r.loc == Location::Monster).then(|| v.threat(r)))
 }
 
 /// The best monster to revive (`MonsterValue` of the GY card), from our own
 /// GY only with `own_only`.
 pub fn best_revive(v: &View, acts: &[&Action], own_only: bool) -> Option<(Action, i32)> {
-    best_by(acts, |t| {
+    best_by(v, acts, |t| {
         let &[r] = t else { return None };
         if r.loc != Location::Grave || (own_only && r.player != v.me) {
             return None;
@@ -76,7 +90,7 @@ pub fn target_choice(v: &View, acts: &[&Action]) -> Choice {
     if acts.iter().any(|a| score(targets(a)).is_none() && !targets(a).is_empty()) {
         return None;
     }
-    best_by(acts, score).map(|(a, s)| (a, format!("best targets (score {s})")))
+    best_by(v, acts, score).map(|(a, s)| (a, format!("best targets (score {s})")))
 }
 
 /// The activation that takes the opponent's monster we most want gone, and
@@ -84,8 +98,8 @@ pub fn target_choice(v: &View, acts: &[&Action]) -> Choice {
 pub fn best_removal(v: &View, acts: &[&Action]) -> Option<(CardRef, Action, i32)> {
     let theirs = |t: &[CardRef]| t.iter().copied().find(|r| r.player == v.op && r.loc == Location::Monster);
     let ours = |t: &[CardRef]| t.iter().any(|r| r.player == v.me && r.loc == Location::Monster);
-    let (a, s) = best_by(acts, |t| if ours(t) { None } else { theirs(t).and_then(|r| removal_worth(v, r)) })?;
-    Some((theirs(targets(&a))?, a, s))
+    let (a, s) = best_by(v, acts, |t| if ours(t) { None } else { theirs(t).and_then(|r| removal_worth(v, r)) })?;
+    Some((theirs(&aims(v, &a))?, a, s))
 }
 
 /// What destroying their monster at `r` is worth: its threat, and a lot more

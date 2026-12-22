@@ -1,6 +1,7 @@
 {
   "_extends": "basic.json",
   "executor": "classic2004",
+  "behaviours": ["classic2004", "rogue_duelist"],
   "tables": {
     "names": {
       "72989439": "Black Luster Soldier - Envoy of the Beginning",

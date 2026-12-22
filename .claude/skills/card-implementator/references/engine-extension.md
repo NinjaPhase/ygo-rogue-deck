@@ -207,7 +207,7 @@ opponent's 2nd turn after this" means.
   at resolution. `ChoosePosition` and `ChoosePlayer` have their own
   modals. `SummonOrSet` (`normal_summon_or_set`, Ultimate Offering) has no modal: it
   reuses the hand's Summon / Set menu and Tribute pick of an ordinary Normal Summon (the
-  UI's `selectable` and card menus allow it), and the AI answers it in `ai/mod.rs`
+  UI's `selectable` and card menus allow it), and the AI answers it in `ai/agent.rs`
   (`windbot::effect_summon`).
 - **The UI waits for animations** (`fx.busy()`) before opening the
   human's next prompt, so animations play before the modal.
@@ -221,8 +221,11 @@ opponent's 2nd turn after this" means.
 effects by `category` (`op::category::*`, set in `compile.rs`
 `categories()`). Give a new action a category if the AI should treat it
 like an existing kind of effect, or add one and map it in
-`ai/mod.rs` (`EffectKind` → `cat::`). Effects with no category are still
+`ai/rules/mod.rs` (`EffectKind` → `cat::`). Effects with no category are still
 legal; the AI just doesn't seek them out.
+
+A card whose timing or target the rules get wrong gets a behaviour of its
+own in `core/src/ai/cards/`: see `docs/AI.md`.
 
 ## 7. Before you finish
 

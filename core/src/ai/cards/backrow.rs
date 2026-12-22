@@ -34,7 +34,7 @@ fn mystical_space_typhoon(v: &View, acts: &[&Action]) -> Verdict {
     let mut spells = v.spells(v.op).into_iter().filter(|&r| !v.leaves_after_resolving(r));
     let pick = if v.our_turn() { spells.find(|&r| !v.face_up(r)) } else { spells.find(|&r| lasting(v, r)) };
     let Some(r) = pick else { return Verdict::hold("nothing worth destroying now") };
-    Verdict::some(targeting(acts, r), 170, format!("destroy {}", v.name(r)), "can't target it")
+    Verdict::some(targeting(v, acts, r), 170, format!("destroy {}", v.name(r)), "can't target it")
 }
 
 fn feather_duster(v: &View, acts: &[&Action]) -> Verdict {
@@ -64,7 +64,7 @@ fn heavy_storm(v: &View, acts: &[&Action]) -> Verdict {
 /// The best Spell/Trap of theirs that isn't leaving by itself, of those
 /// `ok` allows.
 fn best_of_theirs(v: &View, acts: &[&Action], ok: impl Fn(CardRef) -> bool) -> Choice {
-    let best = best_single(acts, |r| {
+    let best = best_single(v, acts, |r| {
         let theirs = r.player == v.op && r.loc != Location::Monster;
         (theirs && !v.leaves_after_resolving(r) && !v.already_answered(r) && ok(r)).then(|| v.spell_threat(r))
     });

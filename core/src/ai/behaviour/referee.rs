@@ -27,7 +27,7 @@ pub struct Opinion {
 pub fn judge(kit: &Kit, view: &View, legal: &[Action]) -> (Option<(Action, String)>, Vec<Opinion>) {
     let mut by_card: BTreeMap<CardId, Vec<&Action>> = BTreeMap::new();
     for a in legal {
-        if let Some(id) = view.source_id(a)
+        if let Some(id) = view.plays(a)
             && kit.get(id).is_some()
         {
             by_card.entry(id).or_default().push(a);

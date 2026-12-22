@@ -129,6 +129,14 @@ impl<'a> View<'a> {
         }
     }
 
+    /// The card whose behaviour decides on `a`. Not a monster activated from
+    /// our hand: that Special Summons it (Black Luster Soldier, Chaos
+    /// Sorcerer), and a behaviour only knows its effect on the field.
+    pub fn plays(&self, a: &Action) -> Option<CardId> {
+        let Action::Activate { source, .. } = a else { return None };
+        self.source_id(a).filter(|&id| !(source.loc == Location::Hand && self.is_monster(id)))
+    }
+
     pub fn hand(&self) -> &'a [CardId] {
         &self.duel.players[self.me].hand
     }

@@ -64,7 +64,7 @@ fn ring_of_destruction(v: &View, acts: &[&Action]) -> Verdict {
     if !(wins || emergency || high) {
         return Verdict::hold("nothing big enough");
     }
-    Verdict::some(targeting(acts, target), 185, format!("destroy {}", v.name(target)), "can't target it")
+    Verdict::some(targeting(v, acts, target), 185, format!("destroy {}", v.name(target)), "can't target it")
 }
 
 /// A removal card's score for a target worth `worth`, if that is at least
@@ -151,7 +151,7 @@ fn raigeki_break(v: &View, acts: &[&Action]) -> Verdict {
     if v.attack_hurts()
         && let Some(b) = v.their_attack()
         && !v.already_answered(b.attacker)
-        && let Some(a) = targeting(acts, b.attacker)
+        && let Some(a) = targeting(v, acts, b.attacker)
     {
         return Verdict::play(a, 98, format!("destroy {}", v.name(b.attacker)));
     }
@@ -164,7 +164,7 @@ fn compulsory_evacuation(v: &View, acts: &[&Action]) -> Verdict {
     if v.attack_hurts()
         && let Some(b) = v.their_attack()
         && !v.already_answered(b.attacker)
-        && let Some(a) = targeting(acts, b.attacker)
+        && let Some(a) = targeting(v, acts, b.attacker)
     {
         return Verdict::play(a, 97, format!("return {}", v.name(b.attacker)));
     }

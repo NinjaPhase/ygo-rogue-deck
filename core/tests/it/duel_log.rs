@@ -42,7 +42,7 @@ fn logged_with(db: &CardDb, seed: u64, mut a: RuleAgent, text: &str) -> (Duel, V
 #[test]
 fn tracing_never_changes_the_choice() {
     let db = db();
-    let (agent, _) = rules();
+    let (mut agent, _) = rules();
     let mut decisions = 0;
     for seed in 0..40 {
         let mut d = duel(&db, seed);
