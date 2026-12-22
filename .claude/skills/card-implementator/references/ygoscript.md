@@ -730,12 +730,16 @@ curse frailty {
   first_standby_phase()`. If it can't be used then, it is lost.
 - **"Instead of conducting your normal draw"**: `when(normal_draw($user))`,
   `optional: true` and `cost: [ give_up_normal_draw() ]` (Destiny Draw).
+- An event that takes a monster off the field (`monster_destroyed`...) is checked
+  while it is still there: don't test `free_zones($user) > 0`, its zone counts
+  as taken.
+- `level_four_in_hand(owned & <filter>)`: those monsters are Level 4 in the
+  hand (Shadow of Anubis); Tributes follow.
 - `can_attack_when_summoned(<filter>)`: those monsters attack the turn they
   are Summoned though their own effect says they can't (Toon Kingdom).
 - **Not yet:** weighted coins and dice. Don't script a sigil that needs one,
   or the game would offer it with that part missing (rule `no-shortcuts`).
-- **A sigil about a card with no script** (Pyramid of Lightning: "Pyramid of
-  Light") waits for that card: nobody can own it, so it would do nothing.
+- **A sigil about a card with no script** waits for that card: nobody can own it, so it would do nothing.
 - **What the run does** (coins, the shop, starting LP, turn order) stays in
   the sigil's JSON (`run`, `start_lp`...), not in the script.
 
@@ -764,6 +768,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `when(battle_damage($user.monster_zone, $opp))` | the monster that dealt it | the damage |
 | `when(attack_declared($user))` | the attacker | its target (none: a direct attack) |
 | `when(monster_destroyed($user[, by = battle \| effect]))`: Tokens too | the monster | by battle, the one that destroyed it |
+| `when(monster_destroyed($user, by = effect, together = true))`: once for the monsters destroyed together; the filter `other_name_than_destroyed` leaves out all their names (Grandmaster's Scroll) | the first of them | |
 | `when(destroyed_to_graveyard($user))`: a monster of theirs, to their GY | the monster | as above |
 | `when(monster_left_field($user))` | the monster, if it isn't in the hand or Deck | |
 | `when(sent_to_graveyard($user, by = $opp))`: a monster, by the opponent's card effect | the monster | |

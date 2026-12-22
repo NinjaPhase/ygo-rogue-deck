@@ -1904,6 +1904,9 @@ pub mod rule {
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
     pub const ATTACKS_WHEN_SUMMONED: u16 = 248;
+    /// `level_four_in_hand(<filter>)`: a sigil's; monsters in the hand it
+    /// holds for are Level 4 (Shadow of Anubis).
+    pub const LEVEL_FOUR_IN_HAND: u16 = 249;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
     pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing"];
@@ -2063,6 +2066,7 @@ pub mod rule {
         ("may_stay_on_field", MAY_STAY_ON_FIELD),
         ("field_spell_types", FIELD_SPELL_TYPES),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
+        ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("additional_normal_summon", ADDITIONAL_NORMAL_SUMMON),
         ("normal_summon_without_tributing", NO_TRIBUTES_FOR),
         ("cannot_be_tributed_for_summon", NO_TRIBUTE_SUMMON),
@@ -2576,6 +2580,9 @@ pub mod event {
     /// monster that player controls was destroyed, a Token too, wherever it
     /// went. Kinds: 1 by battle, 2 by an effect, 3 either.
     pub const MONSTER_DESTROYED: u16 = 80;
+    /// Added to its kinds (battle 1, effect 2): once for the monsters
+    /// destroyed together.
+    pub const TOGETHER: u16 = 0x4000;
     /// A sigil's `monster_left_field(<whose>)`: a monster that player
     /// controls left the field, in any way.
     pub const MONSTER_LEFT_FIELD: u16 = 81;
@@ -3149,6 +3156,9 @@ tests! {
     ADDABLE = "addable",
     // The card its player chose as they gained the sigil (Set It Up).
     CHOSEN_CARD = "chosen_card",
+    // It has none of the names of the monsters destroyed together with
+    // `$event.card`, which their player controlled (Grandmaster's Scroll).
+    OTHER_NAME_THAN_DESTROYED = "other_name_than_destroyed",
     // In its owner's GY, destroyed by a card effect from anywhere, and this
     // is the owner's first Standby Phase since (Sacred Phoenix of Nephthys).
     EFFECT_DESTROYED_THIS_STANDBY = "effect_destroyed_this_standby",

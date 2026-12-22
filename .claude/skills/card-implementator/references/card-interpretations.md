@@ -791,5 +791,11 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   Drawing, Summoning from the Deck and adding from the GY still work.
 - `mulligan-any-number` - "Any number" is 1 or more; for none, decline the
   effect. As many are drawn as were returned.
+- `ninjas-destroyed-together` - Grandmaster's Scroll Summons once for all the
+  Ninjas one effect destroys, and the new one has none of their names. As
+  upstream. (for review)
+- `sphinx-cards` - "Sphinx" cards are those with Sphinx in their name,
+  Criosphinx and Hieracosphinx too. "Mentions "Sphinx" in its text": Pyramid
+  of Light and Exxod, Master of The Guard. As upstream. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

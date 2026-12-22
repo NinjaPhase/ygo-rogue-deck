@@ -384,6 +384,7 @@ impl Duel {
             // Monster (Gigaplant).
             card_test::EFFECT => trap_effect || data.is_some_and(|c| c.is_monster() && (c.subtypes.contains(&crate::card::Subtype::Effect) || self.is_gemini(c.id))) && !self.gemini_normal(r),
             card_test::THIS_CARD => env.this == Some(r),
+            card_test::OTHER_NAME_THAN_DESTROYED => self.other_name_than_destroyed(r, env.me, env.news.batch),
             card_test::FLIP => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Flip)),
             card_test::OWNED => data.is_some() && self.owner_of(r) == env.me,
             // Normal or Flip Summoned this turn (Infinite Dismissal).

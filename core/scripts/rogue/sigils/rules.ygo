@@ -34,3 +34,10 @@ sigil sealed_fate {
         continuous: [ cannot_be_targeted(face_up & (name == destiny_board | archetype("Spirit Message")) & controlled) ];
     }
 }
+
+sigil shadow_of_anubis {
+    effect {
+        label: "While you control \"Andro Sphinx\" or \"Sphinx Teleia\", \"Sphinx\" monsters in your hand become Level 4.";
+        continuous: [ level_four_in_hand(owned & (archetype("Sphinx") | name == criosphinx | name == hieracosphinx) & count(face_up & (name == andro_sphinx | name == sphinx_teleia), $user.monster_zone) > 0) ];
+    }
+}

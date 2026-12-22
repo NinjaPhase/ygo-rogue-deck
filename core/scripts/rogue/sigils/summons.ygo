@@ -40,3 +40,18 @@ sigil field_of_attraction {
         resolve: [ add_to_hand(select(monster & archetype("Magnet Warrior") & name != $event.card.name | name == valkyrion_the_magna_warrior, 1, $user.deck, select = true)) ];
     }
 }
+
+sigil bond_of_egypt {
+    effect {
+        label: "If you Normal or Tribute Summon a \"Sphinx\" monster: Add 1 \"Sphinx\" card, or 1 card that mentions \"Sphinx\" in its text, from your Deck to your hand.";
+        condition: [
+            when(summoned($user, NORMAL)),
+            count(face_up & (archetype("Sphinx") | name == criosphinx | name == hieracosphinx), $event.card) > 0,
+            count((archetype("Sphinx") | name == criosphinx | name == hieracosphinx | name == pyramid_of_light | name == exxod_master_of_the_guard) & addable, $user.deck) > 0
+        ];
+        resolve: [
+            add_to_hand(select((archetype("Sphinx") | name == criosphinx | name == hieracosphinx | name == pyramid_of_light | name == exxod_master_of_the_guard) & addable, 1, $user.deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+}

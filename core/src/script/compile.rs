@@ -666,7 +666,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
-    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen", "opening_hand", "hand_limit_change", "extra_normal_draw", "only_draws_from_deck", "can_attack_when_summoned", "first_standby_phase", "give_up_normal_draw", "shuffle_in_from_outside", "add_guardian_and_its_card", "activate_field_spell",
+    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen", "opening_hand", "hand_limit_change", "extra_normal_draw", "only_draws_from_deck", "can_attack_when_summoned", "level_four_in_hand", "first_standby_phase", "give_up_normal_draw", "shuffle_in_from_outside", "add_guardian_and_its_card", "activate_field_spell",
     "lower_of", "cannot_be_tributed_this_turn", "pierced", "material_listed_on", "return_control_to_owners", "no_draw_next_draw_phase", "double_battle_damage_to", "union_attack",
     "attacks_per_equip",
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
@@ -1515,6 +1515,10 @@ impl Cx<'_> {
                 Some("battle") => (op::event::MONSTER_DESTROYED, whose, 1),
                 Some("effect") => (op::event::MONSTER_DESTROYED, whose, 2),
                 _ => return self.err(&ev.pos, "`monster_destroyed` takes whose monster, and `by = battle` or `by = effect`: monster_destroyed($user, by = battle)"),
+            },
+            ("monster_destroyed", 3) => match (named(1, "by").and_then(word).as_deref(), named(2, "together").and_then(word).as_deref()) {
+                (Some("effect"), Some("true")) => (op::event::MONSTER_DESTROYED, whose, 2 | op::event::TOGETHER),
+                _ => return self.err(&ev.pos, "once for monsters destroyed together: monster_destroyed($user, by = effect, together = true)"),
             },
             // 2: by an effect of the opponent's card.
             ("sent_to_graveyard", 2) if whose.is_some() && named(1, "by").is_some() => match named(1, "by").and_then(word).as_deref() {

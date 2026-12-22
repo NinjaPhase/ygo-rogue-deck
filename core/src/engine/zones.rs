@@ -562,7 +562,8 @@ impl Duel {
         // What sigils answer, as the monster was on the field.
         let (heard, heard_grave) = if r.loc == Location::Monster {
             use crate::script::op::event;
-            let news = News::by(self.battle_killer.filter(|_| battle).and_then(|k| self.tracked(k)));
+            let news = News { batch: self.lasting.batch, ..News::by(self.battle_killer.filter(|_| battle).and_then(|k| self.tracked(k))) };
+            self.note_destroyed_names(r);
             let grave = if owner == r.player { self.sigils_answering(event::DESTROYED_TO_GRAVEYARD, r.player, u16::from(!battle), Some(r), news) } else { Vec::new() };
             (self.sigils_answering(event::MONSTER_DESTROYED, r.player, if battle { 1 } else { 2 }, Some(r), news), grave)
         } else {

@@ -387,6 +387,8 @@ impl Duel {
         };
         // Ancient Dragon: the Levels it gained on the field.
         let level = level.saturating_add(self.field_card(r).filter(|_| r.loc == Location::Monster).map_or(0, |m| m.level_up));
+        // Shadow of Anubis: "Sphinx" monsters in the hand.
+        let level = if r.loc == Location::Hand && level > 0 && self.sigil_rule(rule::LEVEL_FOUR_IN_HAND, r) { 4 } else { level };
         // A Legendary Ocean, Demotion: in the hand, or face-up on the field.
         let applies = r.loc == Location::Hand || r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up());
         if level == 0 || !applies {

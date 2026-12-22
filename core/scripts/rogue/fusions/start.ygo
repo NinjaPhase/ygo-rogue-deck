@@ -115,7 +115,6 @@ sigil my_pride_and_soul {
         condition: [
             when(monster_destroyed($user)),
             count(archetype("Blue-Eyes"), $event.card) > 0,
-            free_zones($user) > 0,
             count(monster & attribute == LIGHT & race == DRAGON & free_summonable, $user.hand | $user.deck | $user.extra_deck) > 0
         ];
         limit: once_per_turn;
@@ -228,5 +227,58 @@ sigil ultimate_gate_combination {
         condition: [ count(face_up & (name == gate_guardian | name == sanga_of_the_thunder | name == kazejin | name == suijin), $user.monster_zone) > 0 ];
         limit: once_per_turn;
         resolve: [ select(name == gate_guardian & free_summonable, 1, $user.deck, 1), special_summon($out.1, ignore_conditions = true) ];
+    }
+}
+
+sigil chimera_sphinx {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Pyramid of Light\" in your Deck: Place it face-up in your Spell & Trap Zone.";
+        condition: [
+            during(($user | $opp).standby_phase),
+            free_spell_trap_zones($user) > 0,
+            count(name == pyramid_of_light, $user.deck) > 0
+        ];
+        limit: once_per_duel;
+        resolve: [ place_face_up(random(name == pyramid_of_light, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "\"Pyramid of Light\" you control cannot be destroyed by card effects.";
+        continuous: [ cannot_be_destroyed_by_effects(face_up & name == pyramid_of_light & controlled) ];
+    }
+    effect {
+        label: "If you Normal or Tribute Summon a \"Sphinx\" monster: Special Summon 1 \"Sphinx\" monster, or 1 monster that mentions \"Sphinx\" in its text, from your Deck, ignoring its Summoning conditions.";
+        condition: [
+            when(summoned($user, NORMAL)),
+            count(face_up & (archetype("Sphinx") | name == criosphinx | name == hieracosphinx), $event.card) > 0,
+            free_zones($user) > 0,
+            count(monster & (archetype("Sphinx") | name == criosphinx | name == hieracosphinx | name == exxod_master_of_the_guard) & free_summonable, $user.deck) > 0
+        ];
+        resolve: [ special_summon(select(monster & (archetype("Sphinx") | name == criosphinx | name == hieracosphinx | name == exxod_master_of_the_guard) & free_summonable, 1, $user.deck, select = true), ignore_conditions = true), shuffle_deck($user) ];
+    }
+    effect {
+        label: "\"Sphinx\" monsters in your hand become Level 4.";
+        continuous: [ level_four_in_hand(owned & (archetype("Sphinx") | name == criosphinx | name == hieracosphinx)) ];
+    }
+}
+
+sigil grandmasters_scroll {
+    effect {
+        label: "\"Ninja\" monsters you control gain 500 ATK/DEF.";
+        continuous: [ boost(archetype("Ninja") & controlled, 500, 500) ];
+    }
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Ninjitsu Art of Transformation\" in your Deck: Add it to your hand. (This applies to all Grandmaster's Scroll sigils.)";
+        condition: [ during(($user | $opp).standby_phase), count(name == ninjitsu_art_of_transformation & addable, $user.deck) > 0 ];
+        limit: once_per_duel_by_name;
+        resolve: [ add_to_hand(random(name == ninjitsu_art_of_transformation & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "If a \"Ninja\" monster you control is destroyed by a card effect: Special Summon 1 \"Ninja\" monster with a different name from your hand or GY in face-down Defense Position.";
+        condition: [
+            when(monster_destroyed($user, by = effect, together = true)),
+            count(archetype("Ninja"), $event.card) > 0,
+            count(monster & archetype("Ninja") & summonable & name != $event.card.name, $user.hand | $user.graveyard) > 0
+        ];
+        resolve: [ special_summon(select(monster & archetype("Ninja") & summonable & other_name_than_destroyed, 1, $user.hand | $user.graveyard), position = set) ];
     }
 }

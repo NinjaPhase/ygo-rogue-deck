@@ -19,6 +19,7 @@ const AXE_OF_DESPAIR: CardId = 40619825;
 const HARPIE_LADY: CardId = 76812113;
 const UMI: CardId = 22702055;
 const TOON_WORLD: CardId = 15259703;
+const PYRAMID_OF_LIGHT: CardId = 53569894;
 const FINAL_COUNTDOWN: CardId = 95308449;
 const HORUS_LV4: CardId = 75830094;
 const LEVEL_UP: CardId = 25290459;
@@ -703,5 +704,141 @@ fn a_boards_cards_cant_be_targeted() {
         up(&mut d, 1, 1, INFINITE_CARDS);
         d.players[0].hand = vec![MST].into();
         assert_eq!(options_at(&d, hand_ref(&d, 0, MST)), [vec![CardRef::spell_trap(1, 1)]], "{id}");
+    }
+}
+
+// ------------------------------------------ Sphinxes, Ninjas, full fields
+
+const ANDRO_SPHINX: CardId = 15013468;
+const GUARDIAN_SPHINX: CardId = 40659562; // L5
+const CRIOSPHINX: CardId = 18654201; // L6
+const EXXOD: CardId = 55737443;
+const STRIKE_NINJA: CardId = 41006930;
+const LADY_NINJA_YAE: CardId = 82005435;
+const ARMED_NINJA: CardId = 9076207;
+const TRANSFORMATION: CardId = 70861343;
+const DARK_HOLE: CardId = 53129443;
+
+fn field_spell(d: &mut Duel, id: CardId) {
+    d.players[0].hand = vec![id].into();
+}
+
+#[test]
+fn pyramid_of_light_is_placed_and_chimera_sphinxs_cant_be_destroyed() {
+    for (id, stays) in [("pyramid_of_lightning", false), ("chimera_sphinx", true)] {
+        let mut d = with_deck(&[id], &[PYRAMID_OF_LIGHT]);
+        to_phase(&mut d, Phase::Main1);
+        assert_eq!(spells(&d, 0), [PYRAMID_OF_LIGHT], "{id}");
+        let zone = d.players[0].spell_traps.iter().position(|s| s.is_some()).unwrap();
+        field_spell(&mut d, MST);
+        activate(&mut d, MST, vec![CardRef::spell_trap(0, zone)]);
+        run(&mut d);
+        assert_eq!(spells(&d, 0).contains(&PYRAMID_OF_LIGHT), stays, "{id}");
+        // Only from the Deck.
+        let mut d = with_deck(&[id], &[]);
+        to_phase(&mut d, Phase::Main1);
+        assert!(spells(&d, 0).is_empty());
+    }
+}
+
+#[test]
+fn sphinxes_in_the_hand_are_level_4() {
+    let free = |d: &Duel| d.legal_actions().iter().filter(|a| matches!(a, Action::NormalSummon { tributes, .. } if tributes.is_empty())).count();
+    for (id, andro, want) in [("chimera_sphinx", false, 4), ("shadow_of_anubis", false, 6), ("shadow_of_anubis", true, 4)] {
+        let mut d = sigil_duel(&[id], &[]);
+        d.players[0].hand = vec![CRIOSPHINX, SUMMONED_SKULL].into();
+        if andro {
+            place(&mut d, 0, 4, ANDRO_SPHINX, ATT);
+        }
+        place(&mut d, 0, 0, CRIOSPHINX, ATT);
+        assert_eq!(d.level_of(CardRef::hand(0, 0)), want, "{id}");
+        assert_eq!((d.level_of(CardRef::hand(0, 1)), d.level_of(CardRef::monster(0, 0))), (6, 6));
+        assert_eq!(free(&d), usize::from(want == 4), "{id}: with no Tribute");
+    }
+    let mut d = sigil_duel(&[], &["chimera_sphinx"]);
+    d.players[0].hand = vec![CRIOSPHINX].into();
+    assert_eq!(d.level_of(CardRef::hand(0, 0)), 6, "the opponent's sigil");
+}
+
+#[test]
+fn a_sphinx_brings_another_one_or_its_card() {
+    let mut d = sigil_duel(&["chimera_sphinx"], &[]);
+    d.players[0].hand = vec![GUARDIAN_SPHINX].into();
+    put_in_deck(&mut d, 0, &[ANDRO_SPHINX, EXXOD, CELTIC, PYRAMID_OF_LIGHT]);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    to_trigger(&mut d, Phase::Main1);
+    use_it(&mut d);
+    assert_eq!(picks(&d).len(), 2);
+    pick(&mut d, EXXOD);
+    run(&mut d);
+    let mut have = monsters(&d, 0);
+    have.sort();
+    assert_eq!(have, [GUARDIAN_SPHINX, EXXOD], "whatever its conditions");
+
+    let mut d = sigil_duel(&["bond_of_egypt"], &[]);
+    d.players[0].hand = vec![GUARDIAN_SPHINX].into();
+    place(&mut d, 0, 0, CELTIC, ATT);
+    put_in_deck(&mut d, 0, &[ANDRO_SPHINX, EXXOD, CELTIC, PYRAMID_OF_LIGHT]);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0] }).unwrap();
+    to_trigger(&mut d, Phase::Main1);
+    use_it(&mut d);
+    assert_eq!(picks(&d).len(), 3);
+    pick(&mut d, PYRAMID_OF_LIGHT);
+    assert_eq!(hand(&d, 0), [PYRAMID_OF_LIGHT]);
+}
+
+#[test]
+fn grandmasters_scroll_answers_ninjas_destroyed_together_once() {
+    // The two names destroyed are both left out.
+    let mut d = sigil_duel(&["grandmasters_scroll"], &[]);
+    place(&mut d, 0, 0, STRIKE_NINJA, ATT);
+    place(&mut d, 0, 1, LADY_NINJA_YAE, ATT);
+    assert_eq!(stats(&d, 0, 0).0, 2200);
+    d.players[0].hand = vec![DARK_HOLE, STRIKE_NINJA, LADY_NINJA_YAE, ARMED_NINJA, ARMED_NINJA].into();
+    activate(&mut d, DARK_HOLE, vec![]);
+    to_trigger(&mut d, Phase::Main1);
+    use_it(&mut d);
+    assert!(picks(&d).iter().all(|&r| d.card_at(r) == Some(ARMED_NINJA)) && picks(&d).len() == 2);
+    pick(&mut d, ARMED_NINJA);
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), [ARMED_NINJA], "one Summon");
+    assert_eq!(d.players[0].monsters.iter().flatten().next().unwrap().position, Position::FaceDownDefense);
+    // Only those names: nothing.
+    let mut d = sigil_duel(&["grandmasters_scroll"], &[]);
+    place(&mut d, 0, 0, STRIKE_NINJA, ATT);
+    place(&mut d, 0, 1, LADY_NINJA_YAE, ATT);
+    d.players[0].hand = vec![DARK_HOLE, STRIKE_NINJA].into();
+    activate(&mut d, DARK_HOLE, vec![]);
+    run(&mut d);
+    assert!(monsters(&d, 0).is_empty());
+    // Not by battle.
+    let mut d = sigil_duel(&["grandmasters_scroll"], &[]);
+    place(&mut d, 0, 0, STRIKE_NINJA, ATT);
+    place(&mut d, 1, 0, BEWD, ATT);
+    d.players[0].hand = vec![ARMED_NINJA].into();
+    to_phase(&mut d, Phase::Battle);
+    attack_monster(&mut d, 0, 0);
+    run(&mut d);
+    assert!(monsters(&d, 0).is_empty());
+    // Its Trap Card.
+    let mut d = with_deck(&["grandmasters_scroll", "grandmasters_scroll"], &[TRANSFORMATION, TRANSFORMATION]);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(count(&d, 0, TRANSFORMATION), 1);
+}
+
+#[test]
+fn a_destroyed_monsters_zone_is_free_for_the_one_that_answers() {
+    // The field was full.
+    for (id, dead, next) in [("my_pride_and_soul", BEWD, BEWD), ("grandmasters_scroll", STRIKE_NINJA, ARMED_NINJA)] {
+        let mut d = sigil_duel(&[], &[id]);
+        for z in 1..5 {
+            place(&mut d, 1, z, SUMMONED_SKULL, ATT);
+        }
+        place(&mut d, 1, 0, dead, ATT);
+        d.players[1].hand = vec![next].into();
+        d.players[0].hand = vec![TRIBUTE_TO_THE_DOOMED, SILVER_FANG].into();
+        activate(&mut d, TRIBUTE_TO_THE_DOOMED, vec![CardRef::monster(1, 0)]);
+        run(&mut d);
+        assert_eq!(monster(&d, 1, 0), Some(next), "{id}");
     }
 }

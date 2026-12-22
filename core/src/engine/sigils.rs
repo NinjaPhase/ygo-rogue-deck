@@ -12,15 +12,18 @@ use crate::script::op::{event, summon};
 pub struct News {
     pub(super) by: Option<Tracked>,
     pub(super) amount: i32,
+    /// The step that destroyed the monster (`lasting.batch`): those of one
+    /// step were destroyed together.
+    pub(super) batch: u32,
 }
 
 impl News {
     pub(super) fn by(by: Option<Tracked>) -> News {
-        News { by, amount: 0 }
+        News { by, ..News::default() }
     }
 
     pub(super) fn amount(amount: i32) -> News {
-        News { by: None, amount }
+        News { amount, ..News::default() }
     }
 }
 
@@ -40,6 +43,8 @@ pub(super) struct SigilState {
     /// `answering` till they all did.
     answers: Vec<Pending>,
     pub(super) answering: bool,
+    /// The names of the monsters destroyed, in which step and whose.
+    pub(super) destroyed: Vec<(u32, PlayerId, CardId)>,
     /// The links already heard.
     heard: usize,
     /// The effects a player picks the next one of for the chain: their
@@ -153,7 +158,8 @@ impl Duel {
                     }
                     let fits = match event {
                         // Any of these kinds.
-                        event::SUMMONED | event::MONSTER_DESTROYED => e.event_kinds & kinds != 0,
+                        event::SUMMONED => e.event_kinds & kinds != 0,
+                        event::MONSTER_DESTROYED => e.event_kinds & kinds & !event::TOGETHER != 0,
                         // Not from Healing Echo or Vampire's Feast: they
                         // would answer each other forever.
                         event::LP_GAINED => e.event_kinds == 0 || !self.echo_resolving(),
@@ -203,7 +209,32 @@ impl Duel {
                 (c.trigger_card, c.trigger_id) = (at, id);
             }
         }
+        // `together = true`: once for the monsters one step destroyed.
+        found.retain(|t| {
+            let (Todo::Effect(c) | Todo::Unchained(c)) = t else { return true };
+            let together = self.card(c.card).and_then(|d| d.effects.get(c.effect)).is_some_and(|e| e.event == event::MONSTER_DESTROYED && e.event_kinds & event::TOGETHER != 0);
+            !together || !self.spawned.iter().any(|s| matches!(s, Todo::Effect(w) | Todo::Unchained(w) if w.is == c.is && w.effect == c.effect && w.news.batch == c.news.batch))
+        });
         self.sigils_trigger(found);
+    }
+
+    /// The monster at `r` is about to be destroyed: the names it goes by,
+    /// for `other_name_than_destroyed`.
+    pub(super) fn note_destroyed_names(&mut self, r: CardRef) {
+        if self.players.iter().all(|p| p.sigils.is_empty()) {
+            return;
+        }
+        let batch = self.lasting.batch;
+        let mut names = self.names_of(r);
+        names.extend(self.card_at(r).map(|id| self.db.alt_art(id)));
+        self.lasting.sigils.destroyed.extend(names.into_iter().map(|n| (batch, r.player, n)));
+    }
+
+    /// The card at `r` has none of the names of `p`'s monsters destroyed in
+    /// the step `batch`.
+    pub(super) fn other_name_than_destroyed(&self, r: CardRef, p: PlayerId, batch: u32) -> bool {
+        let names = self.names_of(r);
+        !self.lasting.sigils.destroyed.iter().any(|&(b, q, n)| b == batch && q == p && names.contains(&n))
     }
 
     /// `event` happened: the sigils that answer it trigger.

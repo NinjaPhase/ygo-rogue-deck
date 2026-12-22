@@ -102,7 +102,7 @@ fn every_plain_boost_sigil_gives_what_its_data_says() {
         }
         assert!(gains > 0 || !s.names.is_empty() || ["level_bonus", "divine_might", "spirit_sanctuary", "toon_kingdom"].contains(&s.id.as_str()), "{} raised nothing", s.id);
     }
-    assert_eq!(n, 59);
+    assert_eq!(n, 60);
 }
 
 /// A script's label is the sigil's or curse's text (or the part of it that

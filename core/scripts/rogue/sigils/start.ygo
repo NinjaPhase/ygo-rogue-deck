@@ -106,3 +106,16 @@ sigil parasite_infestation {
         resolve: [ shuffle_in_from_outside(parasite_paracide, $opp) ];
     }
 }
+
+sigil pyramid_of_lightning {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Pyramid of Light\" in your Deck: Place it face-up in your Spell & Trap Zone.";
+        condition: [
+            during(($user | $opp).standby_phase),
+            free_spell_trap_zones($user) > 0,
+            count(name == pyramid_of_light, $user.deck) > 0
+        ];
+        limit: once_per_duel;
+        resolve: [ place_face_up(random(name == pyramid_of_light, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
