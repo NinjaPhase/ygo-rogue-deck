@@ -320,6 +320,9 @@ pub struct Duel {
     /// While a monster destroyed by battle goes: the monster that
     /// destroyed it, its `destroyed_by_battle` effect's `$event.card`.
     pub(super) battle_killer: Option<CardRef>,
+    /// The monster destroyed by battle that `destroy_as` is moving is
+    /// shuffled into its owner's Deck, not sent to the GY (Grave Protector).
+    pub(super) battle_shuffle: bool,
     /// GY monsters whose Tribute to be Special Summoned was just paid
     /// (Tyrant Dragon), for the summon under way.
     pub(super) grave_tribute_paid: Vec<CardRef>,
@@ -518,6 +521,7 @@ impl Duel {
             face_down_safe: Vec::new(),
             battle_negated: Vec::new(),
             battle_killer: None,
+            battle_shuffle: false,
             grave_tribute_paid: Vec::new(),
             lp_amount_answer: None,
             lp_amount_link: None,

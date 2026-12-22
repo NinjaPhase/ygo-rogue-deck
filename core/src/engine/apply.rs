@@ -623,7 +623,11 @@ impl Duel {
                         // that destroyed it (Slate Warrior).
                         self.battle_killer = by[k].map(|(at, _)| at);
                         let uid = self.field_card(r).map(|f| f.uid);
+                        // Grave Protector: shuffled into its owner's Deck, unless
+                        // banished (or a Banisher is out) instead.
+                        self.battle_shuffle = !banish[k] && self.banisher().is_none() && self.rule_on(rule::SHUFFLE_BATTLE_DESTROYED, r);
                         self.destroy_as(r, true, banish[k], ev);
+                        self.battle_shuffle = false;
                         self.battle_killer = None;
                         if let (Some(killer), Some(uid)) = (killers[k], uid) {
                             defeats.push((killer, owner, uid));

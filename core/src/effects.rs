@@ -254,6 +254,11 @@ pub enum Trigger {
     /// Sent from its owner's hand or Deck to the GY by an effect of the
     /// opponent's (Despair from the Dark).
     HandOrDeckByOpp,
+    /// Sent from its owner's hand to the GY by an effect of the opponent's
+    /// (Elephant Statue of Blessing, Regenerating Mummy).
+    HandByOpp,
+    /// Sent from its owner's hand to the GY, by anything (Night Assailant).
+    HandToGrave,
     /// An Equip Card of whose was equipped to a monster (Morale Boost).
     EquipCardEquipped,
     /// An Equip Card of whose that was equipped left the field (Morale

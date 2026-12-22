@@ -396,8 +396,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 d.whose = controller(w);
                 d.not_by_battle = by_effect == 1;
                 // A Quick Effect from the hand answers it in the window it
-                // opens (Desrook Archfiend); a face-up card triggers.
-                if e.speed >= 2 {
+                // opens (Desrook Archfiend), as a Set Trap does (Soul Rope);
+                // a face-up card triggers.
+                if e.speed >= 2 || card.kind == CardKind::Trap && e.from.is_none() {
                     d.event = ev;
                     Trigger::Happened
                 } else {
@@ -417,6 +418,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
             Some([ev, _, 2]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MilledByOpp,
             Some([ev, _, 4]) if ev == event::SENT_TO_GRAVEYARD => Trigger::HandOrDeckByOpp,
+            Some([ev, _, 5]) if ev == event::SENT_TO_GRAVEYARD => Trigger::HandByOpp,
+            Some([ev, _, 6]) if ev == event::SENT_TO_GRAVEYARD => Trigger::HandToGrave,
             Some([ev, _, 3]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MonsterZoneToGrave,
             Some([ev, _, _]) if ev == event::TURNED_FACE_UP => Trigger::TurnedFaceUp,
             Some([ev, _, _]) if ev == event::DEFEATS => Trigger::Defeats,

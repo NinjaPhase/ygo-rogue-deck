@@ -142,6 +142,11 @@ impl Duel {
             Some(_) => base * 2,
             None => base,
         };
+        // Shrink: halved (rounded up) till the end of the turn, over the rest.
+        let base = match self.field_card(r).and_then(|m| m.shrunk) {
+            Some((n, t)) if k_orig == 0 && t == self.turn => (0..n).fold(base, |b, _| (b + 1) / 2),
+            _ => base,
+        };
         // Megamorph: doubled while its controller has less LP, halved
         // while more.
         let immune = |at: CardRef| self.immune_to(r, at);
@@ -570,6 +575,10 @@ impl Duel {
     /// Fiend: its effects are negated, on the field and in the GY, till it
     /// leaves the GY (rule `negated-in-the-graveyard`).
     pub(super) fn battle_negated_at(&self, r: CardRef) -> bool {
+        // The End of Anubis: nothing activates in a GY.
+        if r.loc == Location::Grave && !self.live_rules(rule::NEGATE_GRAVE).is_empty() {
+            return true;
+        }
         !self.battle_negated.is_empty() && self.tracked(r).is_some_and(|t| self.battle_negated.contains(&t))
     }
 

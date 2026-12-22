@@ -417,6 +417,10 @@ impl Duel {
                 Value::Int(self.lasting.low_losses.iter().filter(|&&(p, t)| t == self.turn && ps.contains(&p)).count() as i32)
             }
             "destroyed_after_flip" => Value::Int(self.fell(env).is_some_and(|f| f.flipped) as i32),
+            "event_destroyed_after_flip" => {
+                let uid = env.event.and_then(|e| self.tracked(e)).map(|t| t.uid);
+                Value::Int(uid.is_some_and(|u| self.lasting.fell.iter().rev().find(|f| f.uid == u).is_some_and(|f| f.flipped)) as i32)
+            }
             "face_up_destroyed" => {
                 let ps = as_players(st.stack.pop());
                 // Those sent together with the event's card.
@@ -530,6 +534,16 @@ impl Duel {
                         && let Some(m) = self.field_card_mut(r)
                     {
                         m.orig_halved = m.orig_halved.saturating_add(1);
+                    }
+                }
+            }
+            "halve_original_atk_this_turn" => {
+                for r in as_cards(st.stack.pop()) {
+                    if face_up(self, r)
+                        && let Some(m) = self.field_card_mut(r)
+                    {
+                        let n = m.shrunk.filter(|&(_, t)| t == turn).map_or(0, |(n, _)| n);
+                        m.shrunk = Some((n.saturating_add(1), turn));
                     }
                 }
             }

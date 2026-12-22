@@ -936,6 +936,9 @@ pub mod calls {
         // The attack that destroyed this card found it face-down (Atomic
         // Firefly).
         ("destroyed_after_flip", "", 'b'),
+        // The event's card (the monster this one destroyed, in the GY) was
+        // found face-down by the attack that destroyed it (Legacy Hunter).
+        ("event_destroyed_after_flip", "", 'b'),
         // The cards sent to a GY together, now there, that were destroyed
         // face-up on their side of the field (Backfire).
         ("face_up_destroyed", "p", 'c'),
@@ -1000,6 +1003,9 @@ pub mod calls {
         // Their original ATK is halved while they stay face-up (Adhesion
         // Trap Hole).
         ("halve_original_atk", "c", 'n'),
+        // Their original ATK is halved till the end of the turn, after every
+        // other change to it (Shrink).
+        ("halve_original_atk_this_turn", "c", 'n'),
         // Banished face-down, kept for this card (Different Dimension
         // Capsule).
         ("banish_face_down", "c", 'n'),
@@ -1528,17 +1534,33 @@ pub mod rule {
     /// attack or change its position while it stays in Attack Position (The
     /// Unhappy Girl).
     pub const PINS_BATTLED: u16 = 131;
+    /// `no_direct_attacks(<filter>)`: the monsters it holds for can't
+    /// attack directly, even by their own effects (Marshmallon Glasses:
+    /// `!controlled & ...`).
+    pub const NO_DIRECT_ATTACKS: u16 = 132;
+    /// `no_damage_from_battles_with(<filter>)`: its controller takes no
+    /// battle damage from a battle involving a monster it holds for, on
+    /// either side (Emissary of the Oasis).
+    pub const NO_DAMAGE_INVOLVING: u16 = 133;
+    /// `shuffle_battle_destroyed(<filter>)`: a monster it holds for that is
+    /// destroyed by battle is shuffled into its owner's Deck instead of going
+    /// to the GY (Grave Protector: `!this_card`).
+    pub const SHUFFLE_BATTLE_DESTROYED: u16 = 134;
+    /// `negate_graveyard_effects(this_card)`: effects of Spell, Trap and
+    /// Monster Cards that target a card in a GY, or that activate in a GY,
+    /// are negated (The End of Anubis).
+    pub const NEGATE_GRAVE: u16 = 135;
     /// `to_defense_position(<filter>)`: a face-up Attack Position monster it
     /// holds for is changed to Defense Position whenever rules are checked
     /// (Level Limit - Area B: `level >= 4`).
-    pub const TO_DEFENSE_POSITION: u16 = 132;
+    pub const TO_DEFENSE_POSITION: u16 = 136;
     /// `spell_economics(this_card)`: its controller pays no LP to activate
     /// Spell Cards (Spell Economics).
-    pub const SPELL_ECONOMICS: u16 = 133;
+    pub const SPELL_ECONOMICS: u16 = 137;
     /// `pins_flipped_monsters(this_card)`: a monster flipped face-up while
     /// this card was face-up on the field can't change its battle position
     /// by its controller, while this card stays (Judgment of the Desert).
-    pub const PINS_FLIPPED: u16 = 134;
+    pub const PINS_FLIPPED: u16 = 138;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1626,6 +1648,10 @@ pub mod rule {
         ("spares_controllers_traps", SPARES_CONTROLLERS_TRAPS),
         ("never_negated", NEVER_NEGATED),
         ("pins_battled_monsters", PINS_BATTLED),
+        ("no_direct_attacks", NO_DIRECT_ATTACKS),
+        ("no_damage_from_battles_with", NO_DAMAGE_INVOLVING),
+        ("shuffle_battle_destroyed", SHUFFLE_BATTLE_DESTROYED),
+        ("negate_graveyard_effects", NEGATE_GRAVE),
         ("to_defense_position", TO_DEFENSE_POSITION),
         ("spell_economics", SPELL_ECONOMICS),
         ("pins_flipped_monsters", PINS_FLIPPED),

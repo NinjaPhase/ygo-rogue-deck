@@ -2887,7 +2887,7 @@ impl Duel {
     /// The card `card` (`is`) went from `from` to its owner's Deck: face-up
     /// from the field, its `returned_to_deck(this)` trigger activates
     /// there (Serpentine Princess).
-    fn returned_to_deck(&mut self, from: CardRef, card: CardId, is: Tracked) {
+    pub(super) fn returned_to_deck(&mut self, from: CardRef, card: CardId, is: Tracked) {
         let face_up = from.loc == Location::Monster && self.left_atk.iter().rev().find(|l| l.at == from && l.card == card).is_some_and(|l| l.face_up);
         if !face_up {
             return;

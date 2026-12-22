@@ -192,7 +192,7 @@ impl Duel {
     /// hand (Desrook Archfiend).
     pub(super) fn note_monster_destroyed(&mut self, at: CardRef, controller: PlayerId, battle: bool) {
         let (Some(t), Some(card)) = (self.tracked(at), self.card_at(at)) else { return };
-        self.happenings.push(Happening::MonsterDestroyed { at, card, controller });
+        self.happenings.push(Happening::MonsterDestroyed { at, card, controller, battle, damage_step: self.lasting.in_damage_step });
         // Those destroyed together, by whose GY they are in.
         let owner = at.player;
         self.note_group(EventKind::Destroyed, owner, t);

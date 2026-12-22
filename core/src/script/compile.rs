@@ -593,13 +593,13 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 pub const FUNCTIONS: &[&str] = &[
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
-    "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
-    "counters_when_destroyed", "destroyed_by_card_of", "destroyed_after_flip", "face_up_destroyed", "equips_that_fit", "attacked_in_defense", "attacker_atk", "has_attacked", "discarded_to_graveyard",
+    "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
+    "counters_when_destroyed", "destroyed_by_card_of", "destroyed_after_flip", "event_destroyed_after_flip", "face_up_destroyed", "equips_that_fit", "attacked_in_defense", "attacker_atk", "has_attacked", "discarded_to_graveyard",
     "defender_def", "equip_from_graveyard", "no_spell_cards", "lp_become_zero", "set_def_this_turn", "switch_stats_while_face_up",
     "would_discard", "would_damage", "standby_phases", "doubled", "normal_summoned", "declared_name", "declared_number", "excavate_summonable",
     "banished_by_this", "battle_phase_over", "targets_one_monster", "bottom_monster", "unions_on", "linked_to", "union_hosts", "swap_lp", "reflect_effect_damage",
     "no_effect_damage", "hand_limit", "race_this_turn", "no_normal_summons", "no_summons_next_turn", "go_to_end_phase", "cannot_attack_this_turn",
-    "halve_original_atk", "banish_face_down", "union_equip", "summon_copy_token", "roll_and_choose", "declare_name", "declare_number", "equip_captive",
+    "halve_original_atk", "halve_original_atk_this_turn", "no_direct_attacks", "banish_face_down", "union_equip", "summon_copy_token", "roll_and_choose", "declare_name", "declare_number", "equip_captive",
     "attack_directly_this_turn", "host_before", "hit_directly", "equipped_atk", "can_special_summon", "sent_by_effect_of", "stays_on_field", "this_turn", "destroyed_when_targeted", "battle_damage_as_effect", "control_only_one", "graveyard_unaffected",
     "graveyard_locked", "opponent_monster_limit", "one_type_each", "two_normal_summons_each", "survives_equal_atk", "cannot_be_destroyed_by_battle_with",
     "opponent_cannot_target_one", "destroyed_instead_in_battle", "destroyed_instead", "damage_calculation_boost", "level", "material_type",
@@ -1667,6 +1667,12 @@ impl Cx<'_> {
                     {
                         0
                     }
+                    // Night Assailant: from its owner's hand.
+                    [Expr { kind: ExprKind::Ident(t), .. }, Expr { kind: ExprKind::Named(n, from), .. }]
+                        if t == "this" && n == "from" && matches!(&from.kind, ExprKind::Ident(f) if f == "hand") =>
+                    {
+                        6
+                    }
                     // Makyura the Destructor: from a Monster Zone.
                     [Expr { kind: ExprKind::Ident(t), .. }, Expr { kind: ExprKind::Named(n, from), .. }]
                         if t == "this" && n == "from" && matches!(&from.kind, ExprKind::Ident(f) if f == "monster_zone") =>
@@ -1694,6 +1700,17 @@ impl Cx<'_> {
                             && matches!(&by.kind, ExprKind::Var(p) if p == "opp") =>
                     {
                         4
+                    }
+                    // Elephant Statue of Blessing: from its owner's hand, by
+                    // an effect of the opponent's.
+                    [Expr { kind: ExprKind::Ident(t), .. }, Expr { kind: ExprKind::Named(n, from), .. }, Expr { kind: ExprKind::Named(b, by), .. }]
+                        if t == "this"
+                            && n == "from"
+                            && matches!(&from.kind, ExprKind::Ident(f) if f == "hand")
+                            && b == "by"
+                            && matches!(&by.kind, ExprKind::Var(p) if p == "opp") =>
+                    {
+                        5
                     }
                     _ => return self.err(&ev.pos, usage),
                 };

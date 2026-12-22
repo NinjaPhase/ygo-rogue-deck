@@ -1,0 +1,224 @@
+// Pharaoh's Inheritance (OCG, 2004-05-01; O309): the monsters with effects.
+// The Spells and Traps are in pharaohs_inheritance_spells_traps.ygo. Labels
+// are the cards' database text (never reprinted with PSCT), "LP" for "Life
+// Points". "Normal Monster" is `monster & !effect & !ritual & !fusion` (a
+// Ritual or Fusion Monster without an effect isn't one).
+//
+// Left unimplemented: Protector of the Sanctuary (cards that would make
+// the opponent draw can't be activated: no way to say that yet).
+
+// Monsters.
+
+card spirit_of_the_pharaoh {
+    summon_condition: special_only(by = the_first_sarcophagus);
+    lists: { the_first_sarcophagus: mention };
+    effect {
+        label: "When this card is Special Summoned, you can Special Summon up to 4 Level 2 or lower Zombie-Type Normal Monsters from your Graveyard.";
+        condition: [ when(summoned(this, SPECIAL)) ];
+        optional: true;
+        prompt: "Special Summon up to 4 Level 2 or lower Zombie-Type Normal Monsters from your Graveyard?";
+        resolve: [
+            target(monster & !effect & !ritual & !fusion & race == ZOMBIE & level <= 2 & summonable, free_zones($user), $user.graveyard, 1, up_to = true),
+            special_summon($target.1)
+        ];
+    }
+}
+
+card theban_nightmare {
+    effect {
+        label: "Gains 1500 ATK while you have no cards in your hand nor in your Spell & Trap Zones.";
+        continuous: [ boost(this, 1500, 0, while = count(card, $user.hand) == 0 & count(card, $user.spell_trap_zone) == 0 & count(trap, $user.monster_zone) == 0) ];
+    }
+}
+
+card aswan_apparition {
+    effect {
+        label: "If this card inflicts Battle Damage to your opponent's LP, you can return 1 Trap Card from your Graveyard to the top of your Deck.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        optional: true;
+        prompt: "Return 1 Trap Card from your Graveyard to the top of your Deck?";
+        resolve: [ target(trap, 1, $user.graveyard, 1), to_deck_top($target.1) ];
+    }
+}
+
+card nubian_guard {
+    effect {
+        label: "If this card inflicts Battle Damage to your opponent's LP, you can return 1 Continuous Spell Card from your Graveyard to the top of your Deck.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        optional: true;
+        prompt: "Return 1 Continuous Spell Card from your Graveyard to the top of your Deck?";
+        resolve: [ target(spell & continuous, 1, $user.graveyard, 1), to_deck_top($target.1) ];
+    }
+}
+
+card legacy_hunter {
+    effect {
+        label: "When this card attacks a face-down Defense Position monster and destroys it and sends it to the Graveyard as a result of battle, your opponent returns 1 random card from their hand to their Deck. Their Deck is then shuffled.";
+        condition: [ when(destroys_by_battle(this)), event_destroyed_after_flip() ];
+        resolve: [ to_deck(random(card, 1, $opp.hand)) ];
+    }
+}
+
+card desertapir {
+    effect {
+        label: "FLIP: Flip 1 face-up monster on the field into face-down Defense Position. You cannot select \"Desertapir\".";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            select(face_up & name != desertapir, 1, ($user | $opp).monster_zone, 1),
+            change_position($out.1, position = set)
+        ];
+    }
+}
+
+card sand_gambler {
+    effect {
+        label: "Toss a coin 3 times. If all 3 results are Heads, destroy all monsters on your opponent's side of the field. If all 3 results are Tails, destroy all monsters on your side of the field. You can only activate this effect once per turn, during your Main Phase.";
+        limit: once_per_turn;
+        resolve: [
+            remember(toss_coins(3)),
+            if(declared() == 3, [ destroy(all(monster, $opp.monster_zone)) ]),
+            if(declared() == 0, [ destroy(all(monster, $user.monster_zone)) ])
+        ];
+    }
+}
+
+card 3_hump_lacooda {
+    effect {
+        label: "If there are 3 face-up \"3-Hump Lacooda\" cards on your side of the field, Tribute 2 of them to draw 3 cards.";
+        condition: [ count(face_up & name == 3_hump_lacooda, $user.monster_zone) >= 3 ];
+        cost: [ tribute(select(face_up & name == 3_hump_lacooda, 2, $user.monster_zone), 1) ];
+        resolve: [ draw($user, 3) ];
+    }
+}
+
+card ghost_knight_of_jackal {
+    effect {
+        label: "You can Special Summon an opponent's monster that is destroyed and sent to the Graveyard by this card as a result of battle to your side of the field in face-up Defense Position.";
+        condition: [ when(destroys_by_battle(this)), count(monster & !owned & summonable, $event.card) > 0 ];
+        optional: true;
+        prompt: "Special Summon the destroyed monster to your side of the field in face-up Defense Position?";
+        resolve: [ special_summon($event.card, position = defense) ];
+    }
+}
+
+card absorbing_kid_from_the_sky {
+    effect {
+        label: "When this card destroys a monster and sends it to the Graveyard as a result of battle, increase your LP by the Level of the destroyed monster x 300 points.";
+        condition: [ when(destroys_by_battle(this)) ];
+        resolve: [ gain_lp($user, $event.card.level * 300) ];
+    }
+}
+
+card elephant_statue_of_blessing {
+    effect {
+        label: "When this card is sent from your hand to your Graveyard by an opponent's card effect: You gain 2000 LP.";
+        condition: [ when(sent_to_graveyard(this, from = hand, by = $opp)) ];
+        resolve: [ gain_lp($user, 2000) ];
+    }
+}
+
+card elephant_statue_of_disaster {
+    effect {
+        label: "When this card is sent from your hand to your Graveyard by an opponent's card effect: Inflict 2000 damage to your opponent.";
+        condition: [ when(sent_to_graveyard(this, from = hand, by = $opp)) ];
+        resolve: [ damage($opp, 2000) ];
+    }
+}
+
+card spirit_caller {
+    effect {
+        label: "FLIP: You can Special Summon 1 Level 3 or lower Normal Monster from your Graveyard to your side of the field.";
+        condition: [ when(flipped(this)) ];
+        optional: true;
+        prompt: "Special Summon 1 Level 3 or lower Normal Monster from your Graveyard?";
+        resolve: [ special_summon(monster & !effect & !ritual & !fusion & level <= 3 & summonable, 1, $user.graveyard) ];
+    }
+}
+
+card emissary_of_the_afterlife {
+    effect {
+        label: "When this card is sent from the field to the Graveyard: Each player adds 1 Level 3 or lower Normal Monster from their Deck to their hand.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        resolve: [
+            if(count(monster & !effect & !ritual & !fusion & level <= 3, $user.deck) > 0, [
+                add_to_hand(select(monster & !effect & !ritual & !fusion & level <= 3, 1, $user.deck, select = true))
+            ]),
+            if(count(monster & !effect & !ritual & !fusion & level <= 3, $opp.deck) > 0, [
+                add_to_hand(select(monster & !effect & !ritual & !fusion & level <= 3, 1, $opp.deck, by = $opp, select = true))
+            ])
+        ];
+    }
+}
+
+card grave_protector {
+    effect {
+        label: "Any monster destroyed by battle is shuffled into the Deck instead of going to the Graveyard.";
+        continuous: [ shuffle_battle_destroyed(!this_card) ];
+    }
+}
+
+card double_coston {
+    effect {
+        label: "This card can be treated as 2 Tributes for the Tribute Summon of a DARK monster.";
+        continuous: [ double_tribute(attribute == DARK) ];
+    }
+}
+
+card regenerating_mummy {
+    effect {
+        label: "When this card is sent from your hand to your Graveyard by an opponent's card effect: Return this card to the hand.";
+        condition: [ when(sent_to_graveyard(this, from = hand, by = $opp)) ];
+        resolve: [ add_to_hand(this) ];
+    }
+}
+
+card night_assailant {
+    effect {
+        label: "FLIP: Target 1 monster your opponent controls; destroy that target.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ target(monster, 1, $opp.monster_zone, 1), destroy($target.1) ];
+    }
+    effect {
+        label: "When this card is sent from the hand to the Graveyard: Target 1 Flip Effect Monster in your Graveyard, except this card; return that target to the hand.";
+        condition: [ when(sent_to_graveyard(this, from = hand)) ];
+        resolve: [ target(flip & !this_card, 1, $user.graveyard, 1), add_to_hand($target.1) ];
+    }
+}
+
+card man_thro_tro {
+    effect {
+        label: "By Tributing 1 Normal Monster (except a Token) on your side of the field, inflict 800 points of damage to your opponent's LP.";
+        cost: [ tribute(select(face_up & monster & !effect & !ritual & !fusion & !token, 1, $user.monster_zone)) ];
+        resolve: [ damage($opp, 800) ];
+    }
+}
+
+card king_of_the_swamp {
+    substitute: fusion_material;
+    lists: { polymerization: mention };
+    effect {
+        label: "You can discard this card to the Graveyard; add 1 \"Polymerization\" from your Deck to your hand.";
+        from: hand;
+        condition: [ count(name == polymerization, $user.deck) > 0 ];
+        cost: [ discard(this) ];
+        resolve: [ add_to_hand(select(name == polymerization, 1, $user.deck, select = true)) ];
+    }
+}
+
+card emissary_of_the_oasis {
+    effect {
+        label: "While a face-up Level 3 or lower Normal Monster is on your side of the field, your opponent cannot select this card as an attack target.";
+        continuous: [ cannot_be_attacked(count(face_up & monster & !effect & !ritual & !fusion & level <= 3, $user.monster_zone) > 0) ];
+    }
+    effect {
+        label: "While this card is face-up on your side of the field, any Battle Damage to the controller of this card from battle involving a Level 3 or lower Normal Monster becomes 0.";
+        continuous: [ no_damage_from_battles_with(face_up & monster & !effect & !ritual & !fusion & level <= 3) ];
+    }
+}
+
+card the_end_of_anubis {
+    effect {
+        label: "While this card is face-up on the field, all effects of Spell, Trap, and Monster Cards that target a card(s) in the Graveyard or that activate in the Graveyard are negated.";
+        continuous: [ negate_graveyard_effects(this_card) ];
+    }
+}

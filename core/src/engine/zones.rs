@@ -59,6 +59,18 @@ impl Duel {
     }
 
     pub(super) fn take(&mut self, r: CardRef, ev: &mut Vec<Event>) -> Option<(Card, bool)> {
+        let taken = self.take_from(r, ev);
+        // Night Assailant: a card taken from a hand, on its way to the GY.
+        if let Some((moved, _)) = &taken {
+            self.lasting.from_hand.retain(|&u| u != moved.uid);
+            if r.loc == Location::Hand {
+                self.lasting.from_hand.push(moved.uid);
+            }
+        }
+        taken
+    }
+
+    fn take_from(&mut self, r: CardRef, ev: &mut Vec<Event>) -> Option<(Card, bool)> {
         let p = r.player;
         match r.loc {
             Location::Monster => {
@@ -254,6 +266,10 @@ impl Duel {
             self.spawn_trigger(at, card, Trigger::MonsterZoneToGrave, None);
         }
         self.spawn_trigger(at, card, Trigger::SentToGrave, None);
+        if let Some(i) = self.lasting.from_hand.iter().position(|&u| u == moved.uid) {
+            self.lasting.from_hand.remove(i);
+            self.spawn_trigger(at, card, Trigger::HandToGrave, None);
+        }
         if let Some(i) = self.opp_milled.iter().position(|&c| c == card) {
             self.opp_milled.remove(i);
             self.spawn_trigger(at, card, Trigger::MilledByOpp, None);
@@ -261,6 +277,7 @@ impl Duel {
         } else if let Some(i) = self.lasting.opp_from_hand.iter().position(|&c| c == card) {
             self.lasting.opp_from_hand.remove(i);
             self.spawn_trigger(at, card, Trigger::HandOrDeckByOpp, None);
+            self.spawn_trigger(at, card, Trigger::HandByOpp, None);
         }
         // For the Traps that answer it (Michizure, Gust).
         let destroyed_by = self.destroying.flatten().filter(|_| from_field);
@@ -379,6 +396,7 @@ impl Duel {
         if !battle && self.spared_destruction(r) {
             return false;
         }
+        let shuffle = std::mem::take(&mut self.battle_shuffle) && battle && !banish;
         // An Equip Card destroyed while equipped (Smoke Grenade of the
         // Thief): its trigger in the GY.
         let equipped = !battle && r.loc == Location::SpellTrap && self.field_card(r).is_some_and(|f| f.equipped_to.is_some() && !f.tie.link);
@@ -428,6 +446,26 @@ impl Duel {
         if banish {
             ev.push(Event::Destroyed { player: r.player, card, battle });
             self.put_in_banished(owner, moved, r.player, r.player, ev);
+        } else if shuffle {
+            // Grave Protector: shuffled into the Deck (an Extra Deck monster
+            // goes back to the Extra Deck, a Token is gone), not sent to the GY.
+            ev.push(Event::Destroyed { player: r.player, card, battle });
+            if !self.banished_leaving(owner, moved) {
+                self.not_to_grave(card);
+                if let Some(i) = self.leaving_monsters.iter().position(|&(c, _)| c == card) {
+                    self.leaving_monsters.remove(i);
+                }
+                if self.card(card).is_some_and(|c| c.is_extra_deck()) {
+                    self.players[owner].extra.push(moved);
+                    ev.push(Event::ReturnedToExtra { player: owner, card });
+                } else if !self.card(card).is_some_and(|c| c.is_token()) {
+                    let is = moved.tracked();
+                    self.players[owner].deck.push(moved);
+                    ev.push(Event::ReturnedToDeck { player: owner, card, bottom: false });
+                    self.shuffle_deck(owner);
+                    self.returned_to_deck(r, card, is);
+                }
+            }
         } else {
             self.put_in_grave(owner, moved, proper);
             if equipped && let Some(i) = self.players[owner].graveyard.len().checked_sub(1).filter(|&i| self.players[owner].graveyard.card(i).is_some_and(|c| c.id == card)) {

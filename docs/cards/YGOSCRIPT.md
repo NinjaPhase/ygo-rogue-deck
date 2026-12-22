@@ -31,7 +31,10 @@ guide book, Champion of Black Magic, Duel Monsters 7 Gekkou-ban, The
 Valuable Book 5, the Yu-Gi-Oh! Duel Monsters card book). Also Pharaonic
 Guardian, Invader of Darkness (2003-07-17) and The Sanctuary in the Sky
 (2003-11-20), with The Valuable Book 6 and what is new in Structure Deck:
-Yugi and Joey Volume 2, and Pharaoh's Inheritance's Spells and Traps (but Sword of the Soul-Eater).
+Yugi and Joey Volume 2, and the promos and decks after it up to World Ranking
+Promos: Series 4 (2004-05-01): Structure Deck: Kaiba Volume 2, Premium Pack
+6, Expert 3 and its guide, Limited Edition 6, V Jump June 2004; also Pharaoh's
+Inheritance's Spells and Traps (but Sword of the Soul-Eater).
 A card named by digits only ("7") is written `card 7 { ... }` and `name == 7`.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
@@ -450,6 +453,7 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `damage_step_end_battled(this)` | The end of the Damage Step of its battle, if damage was calculated and the other monster, `$event.card`, is still on the field, wherever this card is by then (Hyper Hammerhead, rule `damage-step-end-battled`) |
 | `attacks_defense_position(this)` | It attacks a monster in Defense Position, `$event.card`, flipped face-up already: before damage calculation (Disc Fighter) |
 | `sent_to_graveyard(this, from = monster_zone)` | Only from a Monster Zone (Makyura the Destructor) |
+| `sent_to_graveyard(this, from = hand)` | From its owner's hand, by any means: discard, cost, hand limit (Night Assailant). With `by = $opp`: by an effect of the opponent's (Elephant Statue of Blessing, Regenerating Mummy) |
 | `destroyed_while_equipped(this)` | This Equip Card was destroyed by a card effect while equipped; it triggers in the GY (Smoke Grenade of the Thief, Blast with Chain) |
 | `monster_returned_to_hand(who)` | Monsters owned by `who` went from the field to the hand, by anything: once each time; `$event.card` is the first of them the effect's conditions hold for (Spring of Rebirth, Spirit's Invitation) |
 | `drawn(this)` | This card was drawn (Parasite Paracide) |
@@ -472,7 +476,7 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `equip_card_left_field(who)` | An Equip Spell Card of `who`'s that was equipped left the field, face-up; once for those leaving at the same time (Morale Boost) |
 | `sent_to_graveyard(this, from = hand_or_deck, by = $opp)` | This card went from its owner's hand or Deck to the GY by an effect of the opponent's (Despair from the Dark) |
 | `cards_banished()` | Cards were banished, either player's: once for those banished together; `cards_banished_count()` is how many, face-down ones too, Tokens not (Soul Absorption) |
-| `destroyed_to_graveyard(players)`, `(..., by = effect)` | Those players' monsters were destroyed and sent to the GY, by battle or effect; `by = effect`: by an effect only. Once for each player's destroyed together, that player using it when both are named; `$event.cards` is all of them (Pandemonium). With `from: hand; speed: quick; damage_step: true;` it is answered in its window (Desrook Archfiend) |
+| `destroyed_to_graveyard(players)`, `(..., by = effect)` | Those players' monsters were destroyed and sent to the GY, by battle or effect; `by = effect`: by an effect only. Once for each player's destroyed together, that player using it when both are named; `$event.cards` is all of them (Pandemonium). With `from: hand; speed: quick; damage_step: true;` it is answered in its window (Desrook Archfiend). On a Trap, the Set Trap answers it in the window after, not for a destruction in the Damage Step (Soul Rope) |
 | `spell_resolved($user \| $opp)` | A Spell Card finished resolving, its activation not negated. The player who activated it uses the effect: they are its `$user` (Spirit of the Pot of Greed) |
 | `spell_counted(this)` | `counts_spells` just put a counter on this card (Tower of Babel) |
 | `damage_step_end_attacked(this)` | The end of the Damage Step in which this monster was attacked, both still there; `$event.card` is the attacker (Des Kangaroo) |
@@ -522,6 +526,7 @@ needs `speed: quick;`, or it would be a trigger of the face-up card
 | `counters_when_destroyed()` | A number: the counters this card had as it was destroyed this turn (Balloon Lizard) |
 | `destroyed_by_card_of(player)` | A card of theirs destroyed this card this turn: the effect's, or the monster it battled (Balloon Lizard, Atomic Firefly) |
 | `destroyed_after_flip()` | The attack that destroyed this card had found it face-down (Atomic Firefly) |
+| `event_destroyed_after_flip()` | The event's card, a monster this one destroyed by battle (`destroys_by_battle(this)`), had been found face-down by that attack (Legacy Hunter) |
 | `attacked_in_defense()` | In the battle just fought this card was the target, in Defense Position (Legendary Jujitsu Master) |
 | `attacker_atk()`, `defender_def()` | Numbers: the attacker's ATK and its target's DEF as damage was last calculated (Two Thousand Needles) |
 | `has_attacked(player, card_name)` | A monster of that name declared an attack this turn while they controlled it, wherever it is now (Burst Stream of Destruction) |
@@ -655,6 +660,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `destroy_at(cards, end_phases(n, who))`, `destroy_at(cards, end_of_turn)` | A countdown |
 | `cannot_attack_this_turn(cards)` | They can't attack for the rest of the turn (Tribute Doll) |
 | `halve_original_atk(cards)` | Their original ATK is halved while they stay face-up: boosts come after (Adhesion Trap Hole) |
+| `halve_original_atk_this_turn(cards)` | Their original ATK is halved (rounded up) till the end of the turn, after every other change to it; boosts come after (Shrink, rule `shrink`) |
 | `race_this_turn(players, RACE)` | Their face-up monsters are that Type until the End Phase, newcomers too (D. Tribe) |
 | `this_turn(rule(filter))` | `cannot_be_destroyed_by_battle`, `piercing` or `cannot_attack` holds for the rest of the turn for whatever monster the filter holds for then, whatever becomes of this card (Charm of Shabti, Meteorain, Paladin of White Dragon) |
 | `swap_original_atk(a, b)` | The two face-up monsters' original ATK change places till the end of the turn (Amazoness Spellcaster) |
@@ -854,6 +860,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `banish_battle_destroyed(filter)` | A monster a monster it holds for destroys by battle is banished instead of going to the GY (Lesser Fiend) |
 | `negate_spells_targeting(filter)`, `negate_traps_targeting(filter)` | A Spell (Trap) effect that targets a card it holds for is negated, and its card destroyed; a Continuous card or Equip that stays on it (a `link` or a bound card) is destroyed as soon as rules are checked (Freed the Matchless General, Tyrant Dragon, rule `negate-targeting-effects`) |
 | `opponent_cannot_attack(filter)` | The opponent's monsters can't attack a monster it holds for (Marauding Captain: `face_up & race == WARRIOR & controlled & !this_card`) |
+| `no_direct_attacks(filter)` | A monster it holds for can't attack directly, even by its own effect; one that can only attack directly attacks as any other (Marshmallon Glasses: `!controlled & count(face_up & name == marshmallon, $user.monster_zone) > 0`) |
 | `second_attack_if_monster(filter)` | A monster it holds for can attack twice each Battle Phase while the opponent controls a monster: never a direct attack with the second (Tyrant Dragon) |
 | `monster_grave_damage(n)` | Each time a monster is sent from a Monster Zone to a GY, its owner takes `n` (Fatal Abacus) |
 | `no_spirit_return(filter)` | Spirits it holds for don't return to the hand in the End Phase (Spiritual Energy Settle Machine: `spirit`) |
@@ -954,6 +961,9 @@ face-up monster on the field (both sides unless a player is given). A
 | `unaffected_by_opponents_spells(filter)` | Metallizing Parasite - Lunatite |
 | `tributed_atk_doubled(this_card)` | It gains twice the original ATK of the monster Tributed for its Tribute Summon (Great Maju Garzett) |
 | `wins_the_match(this_card)` | The Duel won by its direct attack wins the Match (Victory Dragon) |
+| `no_damage_from_battles_with(filter)` | Its controller takes no battle damage from a battle involving a monster the filter holds for, on either side; the other player takes theirs (Emissary of the Oasis: `face_up & monster & !effect & !ritual & !fusion & level <= 3`) |
+| `shuffle_battle_destroyed(filter)` | A monster destroyed by battle that the filter holds for is shuffled into its owner's Deck instead of going to the GY (Grave Protector: `!this_card`); a banish by battle or Banisher of the Light wins |
+| `negate_graveyard_effects(this_card)` | Effects that target a card in a GY are negated as they resolve, and effects that activate in a GY don't start (The End of Anubis) |
 
 ---
 
