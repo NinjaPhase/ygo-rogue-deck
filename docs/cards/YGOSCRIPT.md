@@ -38,9 +38,11 @@ Pharaoh's Inheritance, Soul of the Duelist (SOD) and Card of Sanctity
 (EP104), Rise of Destiny (RDS), Premium Pack 7 (OPP7), the Capsule Monster
 Coliseum promos (OCMC);
 Flaming Eternity (FET, 2004-11-25) and the late 2004 promos (V Jump October
-2004, The Valuable Book 7, Master Guide, Limited Edition 7), 60 of their 63
-effect cards (not Blast Magician, Pole Position and Deck Devastation Virus;
-rule `fet-unscripted`).
+2004, The Valuable Book 7, Master Guide, Limited Edition 7), all 63 effect
+cards; and the later cards Rogue Mode uses (the Lost Millennium, Elemental
+Energy, Cybernetic Revolution, the Wicked Gods and the rest of `inv/D1`:
+55 of 66 cards, rules in "Later cards Rogue Mode uses: Series 3 to 5"; the
+rest wait for engine features, rule `later-cards-unscripted`).
 A card named by digits only ("7") is written `card 7 { ... }` and `name == 7`.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
@@ -145,6 +147,7 @@ card fissure {
 | (none) | A card whose text starts `(This card's name is always treated as "X".)` goes by the name X, in the duel and in deck building (it shares X's copy limit), and keeps its own effects (A Legendary Ocean is "Umi"; Cyber Harpie Lady is "Harpie Lady"); the card database maps the name (rule `always-treated-as`). It needs no script for that; `lists: { harpie_lady: mention };` alone marks it scripted. |
 | `summon_condition: no_revival;` | Special Summoned only its own way, from wherever: never brought back, even once properly summoned (Chaos Emperor Dragon, Dark Magician Knight) |
 | `summon_condition: must_tribute(3, DRAGON);` | It can only be Tribute Summoned with that many Tributes of that Type (Victory Dragon) |
+| `summon_condition: must_tribute(3, monster);` | The same with any monsters as the Tributes; with `no_special_summon` for The Wicked Gods (rule `wicked-gods`) |
 | `summon_condition: set_only;` | It can't be Normal Summoned, only Normal Set (Mystic Swordsman LV4) |
 | `summon_condition: no_summon_without_archfiend;` | It can't be Normal or Flip Summoned (it can be Set) while its player controls no face-up "Archfiend" monster (Terrorking Archfiend) |
 
@@ -168,7 +171,7 @@ card fissure {
 | `from: union;` | A Union Monster's effect while it is an Equip Card by its own effect, used from the Spell & Trap Zone in its controller's Main Phase (rule `union-monsters`). With two of them (Kiryu), the player is asked which, by their `prompt:`s |
 | `from: granted;` | An effect the card's own resolution gives its player with `grant_this_turn()`: they may use it once for the rest of that turn, in their own turn while they act freely (not during an attack), from wherever the card is then (its GY, as a rule), with no chain (Last Will, rule `last-will`). Its `condition:` is checked when it is used. |
 | `from: registered;` | The effect `register_battle_damage(monster)` arms for the rest of the turn: each time that monster inflicts battle damage to the user's opponent, it is used from wherever this card is then, as a trigger (The Secret of the Bandit, rule `secret-of-the-bandit`) |
-| `from: later;` | An effect the card's own resolution schedules with `at_end_phase(players)` (or `at_draw_phase(players)`: at the start of that player's next Draw Phase, before the draw, dropped if that Draw Phase is skipped, Maharaghi and Hino-Kagu-Tsuchi): it resolves at the start of that player's next End Phase (not this turn's), mandatory, with no chain, wherever the card is by then (Sinister Serpent's banish, rule `sinister-serpent`). It has no `condition:`; `$user` is the player who used the first effect |
+| `from: later;` | An effect the card's own resolution schedules with `at_end_phase(players)` (or `at_draw_phase(players)`: at the start of that player's next Draw Phase, before the draw, dropped if that Draw Phase is skipped, Maharaghi and Hino-Kagu-Tsuchi): it resolves at the start of that player's next End Phase (not this turn's), mandatory, with no chain, wherever the card is by then (Sinister Serpent's banish, rule `sinister-serpent`). It has no `condition:`; `$user` is the player who used the first effect. A monster that schedules its own `from: later;` effect is found where it was when it resolves (`this`), after the End Phase triggers set off with it (Fiendish Engine Omega, rule `fiendish-engine-omega`) |
 | `from: face_down;` | A monster's effect it can use while face-down too (Big Shield Gardna). Without it, a monster answering an activation (`when(card_activated(...))`) does so only face-up. Add `count(face_down, this) > 0` when it is face-down *only*. |
 | `limit: once_per_turn;` | "Once per turn:", each copy on its own. |
 | `limit: once_per_turn_by_name;` | "You can only use this effect of X once per turn", all copies. |
@@ -466,14 +469,14 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `turned_face_up(this)` | This card was turned face-up by a Flip Summon, an attack (it triggers after damage calculation) or a card effect; no FLIP effect (Royal Keeper) |
 | `defeats(this)` | It destroyed a monster by battle, wherever that monster went, and even if both were destroyed (Timeater, Mystical Beast of Serket). `destroys_by_battle(this)` needs the monster in the GY |
 | `attacks_face_down(this)` | The start of the Damage Step of its attack on a face-down monster, `$event.card`, before that is flipped (Sasuke Samurai, Paladin of White Dragon) |
-| `destroyed_while_set(this)` | This card was destroyed face-down on the field and sent to the GY (Statue of the Wicked, rule `destroyed-while-set`) |
+| `destroyed_while_set(this)` | This card was destroyed face-down on the field and sent to the GY (Statue of the Wicked, rule `destroyed-while-set`). A face-down monster destroyed and sent to the GY counts too (Sand Moth, rule `destroyed-while-set`) |
 | `damage_step_end_flipped(this)` | The end of the Damage Step of an attack that found this card face-down, if damage was calculated and it is still on the field; `$event.card` the attacker (Giant Axe Mummy) |
 | `damage_step_end_battled(this)` | The end of the Damage Step of its battle, if damage was calculated and the other monster, `$event.card`, is still on the field, wherever this card is by then (Hyper Hammerhead, rule `damage-step-end-battled`) |
 | `attacks_defense_position(this)` | It attacks a monster in Defense Position, `$event.card`, flipped face-up already: before damage calculation (Disc Fighter) |
 | `sent_to_graveyard(this, from = monster_zone)` | Only from a Monster Zone (Makyura the Destructor) |
 | `sent_to_graveyard(this, from = hand)` | From its owner's hand, by any means: discard, cost, hand limit (Night Assailant). With `by = $opp`: by an effect of the opponent's (Elephant Statue of Blessing, Regenerating Mummy) |
 | `destroyed_while_equipped(this)` | This Equip Card was destroyed by a card effect while equipped; it triggers in the GY (Smoke Grenade of the Thief, Blast with Chain) |
-| `monster_returned_to_hand(who)` | Monsters owned by `who` went from the field to the hand, by anything: once each time; `$event.card` is the first of them the effect's conditions hold for (Spring of Rebirth, Spirit's Invitation) |
+| `monster_returned_to_hand(who)` | Monsters owned by `who` went from the field to the hand, by anything: once each time; `$event.card` is the first of them the effect's conditions hold for (Spring of Rebirth, Spirit's Invitation). A card may have one such effect for each side: all of them run (Criosphinx, rule `criosphinx`) |
 | `drawn(this)` | This card was drawn (Parasite Paracide) |
 | `discarded(this, by = $opp)` | This card was discarded by the opponent's effect (Electric Snake) |
 | `damage_step_end(this)` | At the end of the Damage Step in which it attacked or was attacked, if it is still on the field (Spear Dragon) |
@@ -510,6 +513,7 @@ holds: `count(monster, $event.card) > 0`.
 | Form | Meaning |
 |---|---|
 | `during($user.standby_phase)` | A trigger as `$user`'s Standby Phase starts (also `end_phase`, `battle_phase_end`). `($user \| $opp).standby_phase`: each player's |
+| `during($user.draw_phase)` | A trigger as `$user`'s Draw Phase starts, before the normal draw: a card that draws one more (Cyber Archfiend, rule `cyber-archfiend`) |
 | `during($opp.damage_calculation)` with `speed: quick;` | Usable only in damage calculation of that player's turn (Sanga) |
 | `during(phase($user, standby_phase))` | The same as `$user.standby_phase` |
 
@@ -640,8 +644,10 @@ most take an optional last `out` slot that keeps what they took.
 | `no_normal_summons(players)` | They can't Normal Summon or Set for the rest of the turn (Lava Golem) |
 | `no_summons_next_turn(players)` | They can't Normal Summon, Set or Special Summon in their next turn (Non Aggression Area) |
 | `summon_tokens(..., to_opponent = true)` | The Tokens go to the opponent's field (Ojama Trio: `summon_tokens(ojama_token, 3, position = defense, tribute_summon = false, to_opponent = true)`) |
+| `summon_tokens(..., tribute_summon = not_this_turn)` | The Tokens can't be Tributed for a Tribute Summon the turn they are Special Summoned, but can after (Dandylion, rule `dandylion-tokens`) |
 | `as_trap_monster(RACE, ATTR, level, atk, def, effect = true)` | The Trap Monster is an Effect Monster, not a Normal Monster (Metal Reflect Slime) |
 | `lower_hand_levels_this_turn(players, n)` | The monsters in their hands now are `n` Levels lower (not below 1) for the rest of the turn, there and once Summoned (Cost Down) |
+| `set_level_this_turn(cards, n)` | The Level of those cards in the hand or face-up on the field is `n` (1 to 12) until the end of the turn, and so are the Tributes needed; a Cost Down before it is dropped (Level Conversion Lab) |
 | `ritual_summon(filter, exact = true)` | The Tributes' Levels equal the Ritual Monster's exactly; the player picks which monster the filter allows (Contract with the Abyss, Earth Chant: `ritual_summon(attribute == EARTH, exact = true)`, with `ritual_ready`) |
 | `summon_original_token(token, card)` | A Token with that monster's original Type, Attribute, Level, ATK and DEF (Cloning) |
 | `destroyed_along_with(tokens, card)` | When that card is destroyed, so are they (Cloning) |
@@ -786,6 +792,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `second_battle_phase()` | Weather Report |
 | `skip_next(players, draw_phase \| standby_phase \| battle_phase \| turn)` | |
 | `no_spell_traps(players)` | Cold Wave |
+| `watch_draws(players, atk, turns)` | Until the end of their `turns`-th turn from now (this turn counts if it is theirs), each card those players draw is shown to this card's user, and a monster of `atk` or less is destroyed as it is drawn (Deck Devastation Virus, rule `deck-devastation-virus`) |
 | `no_spell_cards(players)` | They can't activate Spell Cards until the end of the next turn (Sonic Jammer) |
 | `no_position_changes(players)` | Their controllers can't change battle positions or Flip Summon during those players' next turn; card effects still can (Mesmeric Control) |
 | `lock_zones(n)` | The player picks n empty Main Monster Zones (Ground Collapse) |
@@ -816,6 +823,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `no_activation_this_turn(cards)` | Those cards can't be activated this turn, wherever they go (Fairy of the Spring; do it before moving them) |
 | `no_activations(player)` | In `cost:`: they can activate nothing else this turn (Chaos Emperor Dragon) |
 | `no_monster_effects(player)`, `no_spell_trap_activations(players)`, `no_spell_trap_sets(player)` | They can't do that for the rest of this turn (Judgment of the Pharaoh, Sasuke Samurai #2) |
+| `no_spell_trap_activations_for(players, n)` | They can't activate Spell or Trap Cards from now to the end of their `n`-th turn (this turn too, if it is theirs; Setting is not stopped): The Wicked Avatar `no_spell_trap_activations_for($opp, 2)` |
 | `negate_spell_traps_this_turn(player)` | Their Spells and Traps on the field are negated for the rest of this turn, later ones too (Judgment of the Pharaoh) |
 | `negate_monsters_this_turn(player)` | Their monsters on the field are negated for the rest of this turn, later ones too, and their monster effects already on the chain (Judgment of the Pharaoh) |
 | `cannot_attack_while_face_up(cards)` | They can't attack while they stay face-up on the field (Silent Doom) |
@@ -832,6 +840,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `choose_player()` | A player |
 | `declare(race)`, `declare(attribute)`, `declare(card_name)`, `declare("ATK", "DEF")` | The player declares; the card keeps it as `declared()`. `pick = 2, by = $opp`: declare 2, the opponent picks 1 (Earthshaker) |
 | `declare(level, max = n)` | As it resolves, the player declares a Level among the face-up monsters' Levels up to `n`; `declared()` is that Level. Not in a `cost:` (its picks are made before anything is declared): use `levels_of` there |
+| `declare(count, max = n)` | In a `cost:`, the player declares a number from 1 to `n` (`max = this.spell_counters`), the numbers a target still allows when the effect also has `target(...)`; `declared()` is that number in the cost and in the resolution (Blast Magician: `cost: [ declare(count, max = this.spell_counters), remove_spell_counters(this, declared()) ];`, rule `blast-magician-counters`) |
 | `declare("A", "B", "C", by = $opp)` | The opponent declares 1 of the options, as it resolves; `declared()` is which, from 0 (Ordeal of a Traveler) |
 | `choose_effect("A", condition, "B", condition)` | In `cost:`: the player chooses 1 of 2 effects as they activate it, each offered only while its condition holds; `declared()` is which (0 or 1) (Don Zaloog, Pyramid Energy). An effect that targets does so once it is chosen: `target(filter, count(declared() == 0, this), zones, 1)`, and it isn't offered with nothing to target (Dark Scorpion - Gorg the Strong) |
 | `roll_die(again = 6)` | Rolled again while it shows that number (Needle Wall). A pick by `rolled()` is not needed beforehand (rule `requirements`) |
@@ -893,6 +902,9 @@ face-up monster on the field (both sides unless a player is given). A
 | `fewer_tributes(n)`, `fewer_tributes(n, original_atk = a)` | This monster can also be Normal Summoned/Set with `n` Tributes; with fewer than its Level needs its original ATK and DEF are halved, or ATK becomes `a` (Fusilier Dragon: `fewer_tributes(0)`; Behemoth the King of All Animals: `fewer_tributes(1, original_atk = 2000)`) |
 | `trap_activation_damage(n)` | Each Trap Card activation deals `n` damage to its player right after it resolves (Chain Burst) |
 | `cannot_be_tributed_for_summon(filter)` | Those cards cannot be Tributed for a Tribute Summon/Set (Fox Fire) |
+| `cannot_be_tributed(this_card)` | While it is face-up it can't be Tributed at all: for a Tribute Summon or Set, a cost or an effect (Summoner Monk, rule `summoner-monk`) |
+| `takes_no_effect_damage(this_card)` | While it is face-up, its controller takes no effect damage (Des Wombat, rule `des-wombat`) |
+| `halves_other_monsters(this_card)` | While it is face-up the ATK and DEF of every other monster on the field are halved, rounded up, once everything else is worked out (The Wicked Dreadroot, rule `wicked-gods`) |
 | `no_traps_on_normal_summon(filter)` | When one of these is Normal Summoned, no Trap Card can be activated in response to it or anything chained to it (Eagle Eye, Tactical Espionage Expert, Invasion of Flames, Creeping Doom Manta) |
 | `negate_first_spell_targeting(filter)` | The first Spell that targets one of these is negated (once per card; Rare Metalmorph: `equipped`) |
 | `cannot_be_attacked(condition)`, `unaffected_by_spells(condition)` | Deepsea Warrior, The Legendary Fisherman |
@@ -1254,8 +1266,8 @@ leave the card unimplemented and say why. Never approximate (rule
 - Several called coins.
 - An Equip Spell being destroyed when its monster stops matching it.
 - `target(...)` prompt text of its own (the UI says "Choose a target").
-- `during(...)` knows the Standby Phase, End Phase, end of the Battle
-  Phase and damage calculation only.
+- `during(...)` knows the Draw Phase, Standby Phase, End Phase, end of the
+  Battle Phase and damage calculation only.
 - `limit:` has no hard once-per-turn shared by different effects.
 - `ritual_summon` takes Levels equal or more, or exactly the Level, with
   Tributes from the hand or field and the monster from the hand. No other

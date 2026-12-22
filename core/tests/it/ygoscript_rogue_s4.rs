@@ -717,9 +717,13 @@ fn raiza_puts_a_card_on_top_of_the_deck_when_tribute_summoned() {
     let mut d = duel(&[RAIZA_THE_STORM_MONARCH]);
     atk_pos(&mut d, 0, 0, SILVER_FANG);
     atk_pos(&mut d, 1, 0, BLUE_EYES_WHITE_DRAGON);
-    summon(&mut d, vec![0]);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0] }).unwrap();
+    let PromptKind::ChooseTargets { source } = d.prompt().kind else { panic!("{:?}", d.prompt()) };
+    let targets = options_at(&d, source).into_iter().find(|t| t.contains(&m(1, 0))).unwrap();
+    d.apply(Action::Activate { source, targets }).unwrap();
     run(&mut d);
-    assert_eq!(d.players[0].deck.len() + d.players[1].deck.len(), 80 - 10 + 1 - 0, "{}", d.players[0].deck.len());
+    assert!(monster(&d, 1, 0).is_none());
+    assert_eq!(d.players[1].deck.iter().last(), Some(&BLUE_EYES_WHITE_DRAGON), "on top of their Deck, not shuffled");
 }
 
 #[test]
@@ -738,12 +742,30 @@ fn caius_banishes_a_card_and_burns_for_a_dark_monster() {
 }
 
 #[test]
-fn gambler_of_legend_applies_the_coin_toss_once_per_turn() {
-    let mut d = duel(&[SILVER_FANG]);
-    atk_pos(&mut d, 0, 0, GAMBLER_OF_LEGEND);
-    atk_pos(&mut d, 1, 0, SILVER_FANG);
-    play(&mut d, m(0, 0), any);
-    assert!(options_at(&d, m(0, 0)).is_empty(), "once per turn");
+fn gambler_of_legend_applies_the_effect_of_its_3_coins_once_per_turn() {
+    // What each result did, over many tosses: 3 Heads destroy their
+    // monsters, 2 Heads discard 1 of their hand, 1 Head destroys 1 of the
+    // user's cards (Gambler or its neighbour), 3 Tails discard the hand.
+    let mut seen = [false; 4];
+    for seed in 0..60u64 {
+        let mut d = seeded(&[SILVER_FANG, MYSTIC_TOMATO], seed);
+        atk_pos(&mut d, 0, 0, GAMBLER_OF_LEGEND);
+        atk_pos(&mut d, 0, 1, SILVER_FANG);
+        atk_pos(&mut d, 1, 0, SILVER_FANG);
+        d.players[1].hand = vec![SINISTER_SERPENT, MYSTIC_TOMATO].into();
+        play(&mut d, m(0, 0), any);
+        assert!(options_at(&d, m(0, 0)).is_empty() || !monster(&d, 0, 0).is_some_and(|c| c == GAMBLER_OF_LEGEND), "once per turn");
+        if monster(&d, 1, 0).is_none() {
+            seen[0] = true;
+        } else if d.players[1].hand.len() == 1 {
+            seen[1] = true;
+        } else if d.players[0].hand.is_empty() {
+            seen[2] = true;
+        } else if monsters(&d, 0).len() == 1 {
+            seen[3] = true;
+        }
+    }
+    assert!(seen.iter().all(|&s| s), "{seen:?}");
 }
 
 #[test]
@@ -1047,4 +1069,23 @@ fn megarock_dragon_banishes_rocks_from_the_graveyard_for_700_atk_and_def_each() 
     assert_eq!(d.def(m(0, z)), 1400);
     assert_eq!(d.players[0].banished.len(), 2);
     assert_eq!(d.players[0].graveyard.len(), 1);
+}
+
+// Every scripted card of the list has its effects.
+
+#[test]
+fn every_card_has_its_effects() {
+    let db = db();
+    for id in [
+        SUMMONER_MONK, MALEVOLENT_CATASTROPHE, GAMBLER_OF_LEGEND, MEDUSA_WORM, PREPARE_TO_STRIKE_BACK, WARRIOR_LADY_OF_THE_WASTELAND,
+        DES_WOMBAT, CAIUS_THE_SHADOW_MONARCH, JURASSIC_WORLD, DANDYLION, CRIOSPHINX, BATTERYMAN_C, ULTIMATE_INSECT_LV7, BOTANICAL_LION,
+        BLAST_MAGICIAN, THE_WICKED_AVATAR, HYDROGEDDON, ELECTRIC_VIRUS, CANYON, DAMAGE_CONDENSER, THE_SELECTION, DECK_DEVASTATION_VIRUS,
+        CUP_OF_ACE, FIRE_DARTS, MOAI_INTERCEPTOR_CANNONS, ARCHFIEND_GENERAL, THE_PATHS_OF_DESTINY, BATTERYMAN_D, EXXOD_MASTER_OF_THE_GUARD,
+        THE_WICKED_ERASER, OXYGEDDON, SHIFTING_SHADOWS, CYBER_ARCHFIEND, BATTERY_CHARGER, THE_WICKED_DREADROOT, BATTERYMAN_AA,
+        GANDORA_THE_DRAGON_OF_DESTRUCTION, MEGAROCK_DRAGON, SILENT_MAGICIAN_LV8, RAIZA_THE_STORM_MONARCH, POLE_POSITION, SAND_MOTH,
+        SILENT_MAGICIAN_LV4, GUARDIAN_STATUE, DOOMCALIBER_KNIGHT, DESTROYERSAURUS, HIERACOSPHINX, FIENDISH_ENGINE_OMEGA, BATTERYMAN_CHARGER,
+        SNIPE_HUNTER, LEVEL_CONVERSION_LAB, MAGICAL_MALLET, BRAIN_CONTROL, GREAT_SPIRIT, MAGICAL_STONE_EXCAVATION,
+    ] {
+        assert!(!db.get(id).unwrap().effects.is_empty(), "{id}");
+    }
 }
