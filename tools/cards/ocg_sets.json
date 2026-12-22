@@ -115,5 +115,12 @@
   {"code": "O309", "name": "Pharaoh's Inheritance", "released": "2004-02-26"},
   {"code": "OLE6", "name": "Limited Edition 6", "released": "2004-03-09", "kind": "promo"},
   {"code": "VJ0406", "name": "V Jump June 2004 promotional card", "released": "2004-04-21", "kind": "promo"},
-  {"code": "PC4", "name": "World Ranking Promos: Series 4", "released": "2004-05-01", "kind": "promo"}
+  {"code": "PC4", "name": "World Ranking Promos: Series 4", "released": "2004-05-01", "kind": "promo"},
+  {"code": "OCMC", "name": "Yu-Gi-Oh! Capsule Monster Coliseum promotional cards", "released": "2004-07-29", "kind": "promo"},
+  {"code": "OPP7", "name": "Premium Pack 7", "released": "2004-08-05"},
+  {"code": "VJ0410", "name": "V Jump October 2004 promotional card", "released": "2004-08-21", "kind": "promo"},
+  {"code": "VB7", "name": "The Valuable Book 7 promotional cards", "released": "2004-08-25", "kind": "promo"},
+  {"code": "MG1", "name": "Master Guide promotional cards", "released": "2004-09-28", "kind": "promo"},
+  {"code": "OLE7", "name": "Limited Edition 7", "released": "2004-10-21", "kind": "promo"},
+  {"code": "OMOV", "name": "Yu-Gi-Oh! The Movie preview distribution card", "released": "2004-11-03", "kind": "promo"}
 ]
