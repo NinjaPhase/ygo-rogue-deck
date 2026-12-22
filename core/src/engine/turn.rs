@@ -14,6 +14,8 @@ impl Duel {
         self.happenings.clear();
         self.happenings_open = 0;
         self.grave_log.clear();
+        self.turn_grants.clear();
+        self.hand_traps.clear();
         for p in &mut self.players {
             p.normal_summoned_this_turn = false;
             p.summoned_this_turn = false;
@@ -32,6 +34,21 @@ impl Duel {
         let tp = self.turn_player;
         if phase == Phase::Battle {
             self.bp_attacker = None;
+        }
+        // Vampire Lord, Mucus Yolk: this Standby Phase was the one.
+        if self.phase == Phase::Standby && phase != Phase::Standby {
+            let turn = self.turn;
+            self.avenged.retain(|a| a.owner != tp || a.in_standby == Some(turn));
+            for m in self.players[tp].monsters.iter_mut().flatten() {
+                m.dealt_damage = m.dealt_damage.filter(|&t| t >= turn);
+            }
+        }
+        // Reckless Greed.
+        if phase == Phase::Draw && self.skip_draws[tp] > 0 {
+            self.skip_draws[tp] -= 1;
+            if !self.skips.contains(&(tp, phase)) {
+                self.skips.push((tp, phase));
+            }
         }
         // Skipped (Time Seal, Solomon's Lawbook): on to the next.
         if let Some(i) = self.skips.iter().position(|&s| s == (tp, phase))
@@ -87,6 +104,7 @@ impl Duel {
             Phase::Standby => {
                 self.timed_returns(tp, ev);
                 self.count_standby_phase(tp);
+                self.standby_destroys(tp, ev);
                 self.phase_triggers(tp, Trigger::Standby);
             }
             Phase::End => {
@@ -141,13 +159,11 @@ impl Duel {
             for r in refs {
                 let Some(m) = self.field_card(r).filter(|m| m.position.is_face_up()) else { continue };
                 let card = m.card;
-                let fires = self
-                    .card(card)
-                    .and_then(|c| c.effects.iter().find(|e| e.trigger == trigger))
-                    .and_then(|e| e.during)
-                    .is_some_and(|d| players_for(d.whose, p).contains(&tp));
-                if fires {
-                    self.spawn_trigger(r, card, trigger, None);
+                let fires = |e: &EffectDecl| e.trigger == trigger && !e.from_grave && e.during.is_some_and(|d| players_for(d.whose, p).contains(&tp));
+                let Some(c) = self.card(card) else { continue };
+                let due: Vec<usize> = c.effects.iter().enumerate().filter(|(_, e)| fires(e)).map(|(k, _)| k).collect();
+                for effect in due {
+                    self.spawn_effect(p, r, card, effect, None);
                 }
             }
             // The GY's, for the cards that say so (Darklord Marie).
@@ -161,6 +177,32 @@ impl Duel {
                 if fires {
                     self.spawn_trigger(CardRef::grave(p, i), card, trigger, None);
                 }
+            }
+        }
+    }
+
+    /// What goes in `tp`'s Standby Phase with no chain: Viser Des' monster
+    /// in the third, Bottomless Shifting Sand.
+    fn standby_destroys(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        for z in 0..MONSTER_ZONES {
+            let at = CardRef::monster(tp, z);
+            let Some(c) = self.field_card(at).and_then(|f| f.condemned).filter(|c| c.by == tp) else { continue };
+            let target = self.find(c.target).filter(|r| r.loc == Location::Monster);
+            let left = c.left.saturating_sub(1);
+            if let Some(f) = self.field_card_mut(at) {
+                f.condemned = (target.is_some() && left > 0).then_some(crate::state::Condemned { left, ..c });
+            }
+            if let Some(r) = target.filter(|_| left == 0) {
+                let before = self.effect_player.replace(tp);
+                self.destroy(r, false, ev);
+                self.effect_player = before;
+            }
+        }
+        for (at, pred) in self.live_rules(crate::script::op::rule::DESTROY_IN_STANDBY) {
+            if at.player == tp && self.script_pred_on(at, pred, at) {
+                let before = self.effect_player.replace(tp);
+                self.destroy(at, false, ev);
+                self.effect_player = before;
             }
         }
     }
@@ -186,6 +228,9 @@ impl Duel {
     /// their controller's End Phases (Cocoon of Evolution), and monsters
     /// taken until the End Phase go back (Change of Heart).
     fn count_end_phase(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        // Timidity ends as this End Phase starts.
+        let now = self.turn;
+        self.set_shields.retain(|s| s.until != tp || s.in_end == Some(now));
         // Each Equip Card counts its monster's controller's End Phases,
         // anew once the monster or its controller changes (Ekibyo
         // Drakmord).
@@ -255,6 +300,11 @@ impl Duel {
             Some(moved) => {
                 let card = moved.id;
                 self.players[player].hand.push(moved);
+                // Pharaoh's Treasure.
+                if let Some(k) = self.deck_face_up.iter().position(|&u| u == moved.uid) {
+                    self.deck_face_up.remove(k);
+                    self.drawn_face_up.push(moved.uid);
+                }
                 ev.push(Event::Draw { player, card });
                 // Its own effect on being drawn (Parasite Paracide).
                 if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Drawn)) {

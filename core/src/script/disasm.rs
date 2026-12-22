@@ -21,8 +21,8 @@ pub fn disasm(dat: &DatFile, code: u32, idents: &Idents) -> Result<String, Strin
             args.push(match a {
                 Arg::Int(n) => match (i.op, k) {
                     (Op::Zone, 0) => op::ZONES.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
-                    (Op::Prop | Op::Min | Op::Max, 0) => op::PROPS.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
-                    (Op::Is, 0) => op::TESTS.get(*n as usize).map_or(n.to_string(), |z| z.to_string()),
+                    (Op::Prop | Op::Min | Op::Max, 0) => op::name_of(&op::PROPS, op::MORE_PROPS, *n as usize).map_or(n.to_string(), |z| z.to_string()),
+                    (Op::Is, 0) => op::name_of(&op::TESTS, op::MORE_TESTS, *n as usize).map_or(n.to_string(), |z| z.to_string()),
                     (Op::Lasts, 1) | (Op::Continuous, 1) => ["", "$user", "$opp", "$user | $opp"].get(*n as usize).filter(|z| !z.is_empty()).map_or(n.to_string(), |z| z.to_string()),
                     (Op::Continuous, 0) => match *n as u16 {
                         op::continuous::CANNOT_ATTACK => "cannot_attack".into(),

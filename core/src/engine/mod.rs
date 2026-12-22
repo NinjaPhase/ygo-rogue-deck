@@ -222,6 +222,27 @@ pub struct Duel {
     /// The effects used this turn that can be once a turn (`limit:
     /// once_per_turn`): their player, card name and effect.
     used_this_turn: Vec<(PlayerId, String, u16)>,
+    /// The `limit: once_per_duel_by_name` effects used (Exchange of the
+    /// Spirit).
+    used_this_duel: Vec<(PlayerId, String, u16)>,
+    /// Monsters whose attacks pierce, or can be direct, this turn.
+    turn_grants: Vec<TurnGrant>,
+    /// Players who may activate a Trap Card from the hand, each once, and in
+    /// which turn (Makyura the Destructor).
+    hand_traps: Vec<(PlayerId, u32)>,
+    /// Timidity's.
+    set_shields: Vec<SetShield>,
+    /// The Draw Phases each player still skips (Reckless Greed).
+    skip_draws: [u32; 2],
+    /// Vampire Lord's.
+    avenged: Vec<Avenged>,
+    /// Cards face-up in a Deck, and those drawn face-up, still in the hand
+    /// (Pharaoh's Treasure).
+    deck_face_up: Vec<crate::pile::Uid>,
+    drawn_face_up: Vec<crate::pile::Uid>,
+    /// The attack's target, turned face-up by the attack (Giant Axe Mummy,
+    /// 8-Claws Scorpion).
+    attack_flipped: Option<Tracked>,
     /// Card names a player can't activate (cards or effects) for the rest
     /// of the turn (Sangan's search).
     name_locks: Vec<(PlayerId, String)>,
@@ -417,6 +438,15 @@ impl Duel {
             decoys: Vec::new(),
             spared: Vec::new(),
             used_this_turn: Vec::new(),
+            used_this_duel: Vec::new(),
+            turn_grants: Vec::new(),
+            hand_traps: Vec::new(),
+            set_shields: Vec::new(),
+            skip_draws: [0; 2],
+            avenged: Vec::new(),
+            deck_face_up: Vec::new(),
+            drawn_face_up: Vec::new(),
+            attack_flipped: None,
             name_locks: Vec::new(),
             summon_triggers: Vec::new(),
             summon_group: Vec::new(),

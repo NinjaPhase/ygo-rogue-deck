@@ -83,6 +83,8 @@ impl Duel {
                     return None;
                 }
                 let card = pile.remove(r.idx);
+                self.deck_face_up.retain(|&u| u != card.uid);
+                self.drawn_face_up.retain(|&u| u != card.uid);
                 // A mark kept in the GY ends once the card leaves it.
                 if r.loc == Location::Grave {
                     self.marked_left.retain(|&u| u != card.uid);
@@ -163,6 +165,9 @@ impl Duel {
         if from_field {
             self.spawn_trigger(at, card, Trigger::LeftFieldToGrave, None);
         }
+        if from_monsters_of.is_some() {
+            self.spawn_trigger(at, card, Trigger::MonsterZoneToGrave, None);
+        }
         self.spawn_trigger(at, card, Trigger::SentToGrave, None);
         if let Some(i) = self.opp_milled.iter().position(|&c| c == card) {
             self.opp_milled.remove(i);
@@ -226,6 +231,11 @@ impl Duel {
     /// Destruction).
     pub(super) fn destroy_as(&mut self, r: CardRef, battle: bool, banish: bool, ev: &mut Vec<Event>) -> bool {
         let owner = self.owner_of(r);
+        let set_card = matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.field_card(r).is_some_and(|f| !f.position.is_face_up());
+        // Timidity.
+        if set_card && !self.set_shields.is_empty() {
+            return false;
+        }
         // A monster's linked Spells/Traps (Spellbinding Circle) and an
         // equip's bound monster (Premature Burial) are destroyed with it.
         let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
@@ -273,6 +283,22 @@ impl Duel {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
             let killer = self.battle_killer;
             self.spawn_trigger(at, card, Trigger::DestroyedByBattle, killer);
+        }
+        let in_grave = self.players[owner].graveyard.cards().last().copied().filter(|c| c.uid == moved.uid);
+        // Statue of the Wicked: destroyed face-down on the field.
+        if set_card && in_grave.is_some() {
+            let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
+            self.spawn_trigger(at, card, Trigger::DestroyedWhileSet, None);
+        }
+        // Vampire Lord: while its owner had it, by the opponent's effect.
+        if let Some(c) = in_grave
+            && !battle
+            && r.player == owner
+            && destroyed_by == Some(opponent(owner))
+            && self.card(card).is_some_and(|c| c.is_monster())
+        {
+            let in_standby = (self.phase == Phase::Standby && self.turn_player == owner).then_some(self.turn);
+            self.avenged.push(Avenged { is: c.tracked(), owner, in_standby });
         }
         // Destroyed by anything on the field (Chimera the Flying Mythical
         // Beast): its effect starts in the GY, or where it was banished.
@@ -491,10 +517,24 @@ impl Duel {
         }
         // Now a new card (rule `targets-are-cards`), where it is now
         // (Snatch Steal letting go moved it).
-        if let Some(now) = me.and_then(|t| self.find(t))
+        if let Some(was) = me
+            && let Some(now) = self.find(was)
             && let Some(f) = self.field_card_mut(now)
         {
             f.renew();
+            // Attacked, it still is: the same monster, face-down now (Book
+            // of Moon; no replay).
+            let is = f.tracked();
+            for t in self.attack_field.iter_mut().filter(|t| **t == was) {
+                *t = is;
+            }
+            for t in self.todo.iter_mut().chain(self.spawned.iter_mut()) {
+                if let Todo::DamageStart { defender, .. } = t
+                    && *defender == Some(was)
+                {
+                    *defender = Some(is);
+                }
+            }
         }
     }
 
@@ -545,6 +585,11 @@ impl Duel {
             due.push(*t);
             false
         });
+        self.give_back(due, ev);
+    }
+
+    /// The banished cards of `due` come back: their time is up.
+    pub(super) fn give_back(&mut self, due: Vec<TimedReturn>, ev: &mut Vec<Event>) {
         for t in due {
             if let Some((q, z, _)) = t.zone {
                 self.players[q].locked &= !(1 << z);

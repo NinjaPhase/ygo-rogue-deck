@@ -140,6 +140,9 @@ pub struct TimedReturn {
     pub standby_of: PlayerId,
     /// Standby Phases left; back at the one that makes it 0.
     pub left: u32,
+    /// The card that counts them, when it is more than one (Lightforce
+    /// Sword, for Pyro Clock of Destiny).
+    pub counter: Option<crate::pile::Uid>,
     /// A monster's zone and position (its zone is kept free); `None`: to
     /// its owner's hand.
     pub zone: Option<(PlayerId, usize, Position)>,
@@ -256,6 +259,45 @@ pub struct Link {
     /// ATK it had there face-up (Catapult Turtle's Tributed monster, for
     /// `sum(atk, $out.1)` as it resolves).
     pub left: Vec<Left>,
+    /// Which effect was chosen as it was activated (`choose_effect`: Don
+    /// Zaloog).
+    pub declared: Option<u16>,
+}
+
+/// In `used_this_turn`, the number of the Trap Card a `trap_same_turn()`
+/// card let its player activate (Temple of the Kings).
+pub(super) const SAME_TURN_TRAP: u16 = u16::MAX;
+
+/// What a monster may do for the rest of a turn (`piercing_this_turn`,
+/// `direct_attack_this_turn`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct TurnGrant {
+    pub(super) is: Tracked,
+    pub(super) turn: u32,
+    /// Attack directly, while its ATK is no more than this (0: any); else
+    /// its attacks pierce.
+    pub(super) direct: Option<i32>,
+}
+
+/// A monster an effect of its owner's opponent destroyed while the owner had
+/// it, now in the GY: till the owner's next Standby Phase is over (Vampire
+/// Lord).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Avenged {
+    pub(super) is: Tracked,
+    pub(super) owner: PlayerId,
+    /// Destroyed in this turn's Standby Phase of the owner: the next one
+    /// counts.
+    pub(super) in_standby: Option<u32>,
+}
+
+/// Timidity: Set Spells and Traps aren't destroyed until the next End Phase
+/// of `until`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct SetShield {
+    pub(super) until: PlayerId,
+    /// Resolved in that player's End Phase: not till this one ends.
+    pub(super) in_end: Option<u32>,
 }
 
 /// A card taken off the field during this step: where it was, which card,
@@ -368,6 +410,10 @@ pub(super) enum Todo {
     Effect(Pending),
     /// Start of the damage step of a declared attack.
     DamageStart { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked> },
+    /// The Damage Step goes on after the attacker's `attacks_face_down`
+    /// effect (Sasuke Samurai): the target is flipped, if it is still
+    /// attacked.
+    DamageFaceDown { attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked> },
     /// The Damage Step goes on after the `attacked_face_down` effect of
     /// the target the attack flipped (Blast Sphere, Ancient Lamp): damage
     /// calculation, if the attack still stands.

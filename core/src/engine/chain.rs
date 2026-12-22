@@ -35,12 +35,17 @@ impl Duel {
         let once = eff.once_while_face_up;
         let once_per_turn = eff.once_per_turn_by_name;
         let per_copy = eff.once_per_turn;
+        let per_duel = eff.once_per_duel_by_name;
         // The card it answers: the summoned monster, the card activated.
         let answered = self.fits(eff, me, source, self.window.map(|w| w.cause)).flatten();
         let cost_picks = self.script_cost_picks(eff, id).min(targets.len());
         if once_per_turn {
             let key = self.name_key(id);
             self.used_this_turn.push((me, key, effect as u16));
+        }
+        if per_duel {
+            let key = self.name_key(id);
+            self.used_this_duel.push((me, key, effect as u16));
         }
         // A summon procedure (Larvae Moth): no chain.
         if trigger == Trigger::Procedure {
@@ -57,6 +62,19 @@ impl Duel {
         // An effect of a face-up Spell/Trap, not its activation (Type
         // Zero Magic Crusher's discard).
         let card_activation = spell_trap && trigger != Trigger::Ignition && !field_effect;
+        // Temple of the Kings, Makyura the Destructor: the one Trap Card
+        // they allow is used, even if it is negated.
+        if card_activation && self.card(id).is_some_and(|c| c.kind == CardKind::Trap) {
+            if source.loc == Location::Hand {
+                if let Some(k) = self.hand_traps.iter().position(|&(p, t)| p == me && t == turn) {
+                    self.hand_traps.remove(k);
+                }
+            } else if self.field_card(source).is_some_and(|f| f.placed_turn >= turn)
+                && let Some(key) = self.same_turn_trap(me)
+            {
+                self.used_this_turn.push((me, key, SAME_TURN_TRAP));
+            }
+        }
         // The targets as they are before the card leaves the hand: a card
         // later in the same hand moves up one place.
         let targets: Vec<(CardRef, CardId, Tracked)> = targets
@@ -128,6 +146,7 @@ impl Duel {
             card_activation,
             effect,
             left: Vec::new(),
+            declared: None,
         });
         self.after_activation(ev);
     }
@@ -160,11 +179,7 @@ impl Duel {
             return;
         }
         // Array of Revealing Light: the Type, declared as it is activated.
-        if self.cost_declared.is_none()
-            && let Some((kind, labels, values)) = self.cost_declare_options(li)
-        {
-            self.cost_declare_link = Some(li);
-            self.declaring = Some((me, id, kind, labels, values));
+        if self.ask_cost_declare(li) {
             return;
         }
         if let Some(options) = self.lp_amount_options(li).filter(|o| !o.is_empty()) {
@@ -174,6 +189,20 @@ impl Duel {
             return;
         }
         self.pay_and_offer(ev);
+    }
+
+    /// The player declares what the cost of the link at `li` asks for
+    /// (Array of Revealing Light's Type, Don Zaloog's effect): whether they
+    /// are asked.
+    fn ask_cost_declare(&mut self, li: usize) -> bool {
+        if self.cost_declared.is_some() {
+            return false;
+        }
+        let Some((kind, labels, values)) = self.cost_declare_options(li) else { return false };
+        let (me, id) = (self.chain[li].player, self.chain[li].card);
+        self.cost_declare_link = Some(li);
+        self.declaring = Some((me, id, kind, labels, values));
+        true
     }
 
     /// The last link's cost is paid, then its player's opponent may answer.
@@ -188,6 +217,13 @@ impl Duel {
             f.paid_lp = n;
         }
         self.keep_cost_left(before);
+        // A trigger, with others to go on the same chain (Don Zaloog).
+        if self.building {
+            if matches!(self.todo.front(), Some(Todo::Effect(_))) {
+                return;
+            }
+            self.building = false;
+        }
         self.offer(opponent(me), WindowCause::Chain, false, ev);
     }
 
@@ -275,6 +311,7 @@ impl Duel {
             card_activation: false,
             effect,
             left: Vec::new(),
+            declared: None,
         });
         self.script_pay(self.chain.len() - 1, ev);
         let link = self.chain.pop().expect("pushed");
@@ -331,6 +368,13 @@ impl Duel {
     /// (`limit: once_while_face_up`).
     pub(super) fn spawn_trigger_for(&mut self, player: PlayerId, r: CardRef, card: CardId, trigger: Trigger, trigger_card: Option<CardRef>) {
         let Some(effect) = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == trigger)) else { return };
+        self.spawn_effect(player, r, card, effect, trigger_card);
+    }
+
+    /// [`Self::spawn_trigger_for`] of the card's effect `effect` (Mirage of
+    /// Nightmare has one for each player's Standby Phase).
+    pub(super) fn spawn_effect(&mut self, player: PlayerId, r: CardRef, card: CardId, effect: usize, trigger_card: Option<CardRef>) {
+        let Some(trigger) = self.card(card).and_then(|c| c.effects.get(effect)).map(|e| e.trigger) else { return };
         // A face-up card whose effects are negated (Solemn Wishes under
         // Jinzo).
         if is_field(r.loc) && self.negated_at(r) {
@@ -407,6 +451,10 @@ impl Duel {
             let key = self.name_key(c.card);
             self.used_this_turn.push((c.player, key, c.effect as u16));
         }
+        if eff.as_ref().is_some_and(|e| e.once_per_duel_by_name) {
+            let key = self.name_key(c.card);
+            self.used_this_duel.push((c.player, key, c.effect as u16));
+        }
         let turn = self.turn;
         if eff.as_ref().is_some_and(|e| e.once_per_turn)
             && let Some(f) = self.field_card_mut(c.source)
@@ -434,7 +482,14 @@ impl Duel {
             card_activation: false,
             effect: c.effect,
             left: Vec::new(),
+            declared: None,
         });
+        // Don Zaloog: which effect, chosen as it is activated; then its cost
+        // and what follows (`pay_and_offer`).
+        if self.ask_cost_declare(self.chain.len() - 1) {
+            self.building = true;
+            return;
+        }
         // Its cost (Blast Juggler Tributes itself).
         let before = self.left_atk.len();
         self.script_pay(self.chain.len() - 1, ev);
@@ -456,6 +511,7 @@ impl Duel {
             if !self.script_run(&link, &eff, st, &mut ctx, ev) {
                 return;
             }
+            self.spell_resolved(&link, ev);
             self.after_resolving(&link, &eff, ev);
             if self.take_forced() {
                 return;
@@ -497,6 +553,7 @@ impl Duel {
             if !self.script_resolve(&link, &eff, &mut ctx, ev) {
                 return;
             }
+            self.spell_resolved(&link, ev);
             self.after_resolving(&link, &eff, ev);
             // Bait Doll's Trap: its player chooses its targets now.
             if self.take_forced() {
@@ -510,6 +567,23 @@ impl Duel {
         for d in std::mem::take(&mut self.decoys) {
             if self.is(d.at, d.is) {
                 self.send_to_grave(d.at, ev);
+            }
+        }
+    }
+
+    /// A Normal or Quick-Play Spell Card resolved: Des Volstgalph gains its
+    /// ATK, with no chain.
+    fn spell_resolved(&mut self, link: &Link, _ev: &mut Vec<Event>) {
+        let other = |s: &Subtype| matches!(s, Subtype::Continuous | Subtype::Equip | Subtype::Field | Subtype::Ritual);
+        if !link.card_activation || !self.card(link.card).is_some_and(|c| c.kind == CardKind::Spell && !c.subtypes.iter().any(other)) {
+            return;
+        }
+        let turn = self.turn;
+        for (_, at, c) in self.continuous() {
+            if let Continuous::GainsPerSpell { atk } = c
+                && let Some(m) = self.field_card_mut(at)
+            {
+                m.boosts.push((atk, 0, turn));
             }
         }
     }
@@ -568,6 +642,7 @@ impl Duel {
             card_activation: true,
             effect: c.effect,
             left: Vec::new(),
+            declared: None,
         });
         let before = self.left_atk.len();
         self.script_pay(self.chain.len() - 1, ev);
@@ -646,6 +721,9 @@ impl Duel {
         }
         let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(tributed);
+        if let Some(m) = self.players[tp].monsters[zone].as_mut() {
+            m.tributes = tributes.len() as u8;
+        }
         if !set && let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.summoned_normally = Some(self.turn);
         }
@@ -742,7 +820,12 @@ impl Duel {
         for &(r, card) in &group {
             if kind == SummonKind::Flip {
                 self.spawn_trigger(r, card, Trigger::Flip, None);
+                self.spawn_trigger(r, card, Trigger::TurnedFaceUp, None);
             }
+            // A Tribute Summon is a Normal Summon too (Gilford the
+            // Lightning).
+            let tributed = kind == SummonKind::Normal && self.field_card(r).is_some_and(|m| m.tributes > 0);
+            let bit = if tributed { bit | crate::script::op::summon::TRIBUTE } else { bit };
             // "When this card is Normal or Flip Summoned" (Senju): each
             // monster for itself.
             if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Summoned && e.summon_kinds & bit != 0)) {
@@ -759,7 +842,7 @@ impl Duel {
                 let Some(m) = self.field_card(at).filter(|m| m.position.is_face_up()) else { continue };
                 let id = m.card;
                 let Some(e) = self.card(id).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::MonsterSummoned)) else { continue };
-                if e.special_summon.is_some_and(|s| s != special) {
+                if e.special_summon.is_some_and(|s| s != special) || e.summon_kinds != 0 && e.summon_kinds & bit == 0 {
                     continue;
                 }
                 let whose = players_for(e.whose, p);

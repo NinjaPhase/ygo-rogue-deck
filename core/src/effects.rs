@@ -42,6 +42,9 @@ pub struct EffectDecl {
     /// `limit: once_per_turn_by_name;`: once a turn for its player, by the
     /// card's name (Sangan).
     pub once_per_turn_by_name: bool,
+    /// `limit: once_per_duel_by_name;`: once a duel for its player, by the
+    /// card's name (Exchange of the Spirit).
+    pub once_per_duel_by_name: bool,
     /// `limit: once_per_turn;`: once a turn, each copy on the field ("Once
     /// per turn:": Time Wizard).
     pub once_per_turn: bool,
@@ -264,6 +267,26 @@ pub enum Trigger {
     ChangedToDefense,
     /// This monster declared an attack (Jirai Gumo).
     Declares,
+    /// This monster was turned face-up, by a Flip Summon, an attack (after
+    /// damage calculation) or a card effect (Royal Keeper).
+    TurnedFaceUp,
+    /// It destroyed a monster by battle, wherever that monster went and
+    /// even if both were destroyed (Timeater, Mystical Beast of Serket). The
+    /// trigger's card is where that monster is now.
+    Defeats,
+    /// The start of the Damage Step of its attack on a face-down monster,
+    /// not flipped yet (Sasuke Samurai). The trigger's card is that monster.
+    AttacksFaceDown,
+    /// The end of the Damage Step of an attack on this monster while it was
+    /// face-down, if damage was calculated and it is still on the field
+    /// (Giant Axe Mummy). The trigger's card is the attacker.
+    DamageStepEndFlipped,
+    /// This card was destroyed while face-down on the field and sent to the
+    /// GY (Statue of the Wicked): it activates there.
+    DestroyedWhileSet,
+    /// This card was sent from a Monster Zone to the GY (Makyura the
+    /// Destructor).
+    MonsterZoneToGrave,
     /// After damage calculation, the monster this card equips battled a
     /// monster (Sword of Dragon's Soul). The trigger's card is that
     /// monster.
@@ -449,6 +472,20 @@ pub enum Continuous {
     /// Tributing while it is the only card in the hand (Swift Gaia the
     /// Fierce Knight).
     NoTributeAlone,
+    /// `gains_per_spell(this, n)`: ATK till the end of the turn each time a
+    /// Normal or Quick-Play Spell Card resolves (Des Volstgalph).
+    GainsPerSpell { atk: i32 },
+    /// `field_treated_as(umi)`: while no Field Spell is face-up, the field
+    /// is treated as that card (Maiden of the Aqua).
+    FieldTreatedAs { card: u32 },
+    /// `trap_same_turn()`: 1 Trap Card a turn can be activated the turn it
+    /// was Set (Temple of the Kings).
+    TrapSameTurn,
+    /// `destroyed_with(toon_world)`: destroyed when that card on the field
+    /// is (Toon Gemini Elf).
+    DestroyedWith { card: u32 },
+    /// The numbers of `original_stats_while` (Arsenal Bug).
+    OriginalStats { atk: i32, def: i32 },
     /// `no_hand_limit()`: no player has a hand size limit (Infinite
     /// Cards).
     NoHandLimit,

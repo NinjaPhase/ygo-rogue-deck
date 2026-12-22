@@ -367,6 +367,12 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // (Sangan).
             Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
             Some([ev, _, 2]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MilledByOpp,
+            Some([ev, _, 3]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MonsterZoneToGrave,
+            Some([ev, _, _]) if ev == event::TURNED_FACE_UP => Trigger::TurnedFaceUp,
+            Some([ev, _, _]) if ev == event::DEFEATS => Trigger::Defeats,
+            Some([ev, _, _]) if ev == event::ATTACKS_FACE_DOWN => Trigger::AttacksFaceDown,
+            Some([ev, _, _]) if ev == event::DESTROYED_WHILE_SET => Trigger::DestroyedWhileSet,
+            Some([ev, _, _]) if ev == event::DAMAGE_STEP_END_FLIPPED => Trigger::DamageStepEndFlipped,
             Some([ev, _, _]) if ev == event::DRAWN => Trigger::Drawn,
             // A Trap's activation answers it (a happening); afterwards,
             // face-up, each discard.
@@ -512,6 +518,11 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                     // The same bits, read as Attributes.
                     attributes: crate::effects::ATTRIBUTES.iter().enumerate().filter(|(k, _)| r >> k & 1 == 1).map(|(_, a)| a.to_string()).collect(),
                 },
+                continuous::GAINS_PER_SPELL => Continuous::GainsPerSpell { atk: x },
+                continuous::FIELD_TREATED_AS => Continuous::FieldTreatedAs { card: x as u32 },
+                continuous::TRAP_SAME_TURN => Continuous::TrapSameTurn,
+                continuous::DESTROYED_WITH => Continuous::DestroyedWith { card: x as u32 },
+                continuous::ORIGINAL_STATS => Continuous::OriginalStats { atk: x, def: y },
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
@@ -558,6 +569,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
         d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;
         d.once_per_turn = e.limit == limit::ONCE_PER_TURN;
+        d.once_per_duel_by_name = e.limit == limit::ONCE_PER_DUEL_BY_NAME;
         d.optional = e.optional;
         d.smart_opponent = e.smart_opponent;
         d.unnegatable = e.unnegatable;

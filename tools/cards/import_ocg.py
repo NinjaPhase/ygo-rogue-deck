@@ -82,6 +82,10 @@ def card_list(name: str) -> list[tuple[str, str, str | None]]:
                 continue
             parts = [p.strip() for p in line.split(";")]
             number = parts.pop(0) if len(parts) > 1 and NUMBER.match(parts[0]) else None
+            # No number in a numbered list: a ticket card that can't be used in
+            # a Duel (Structure Deck: Pegasus's "Duelist Kingdom").
+            if not parts[0]:
+                continue
             if parts[0] in seen:
                 continue
             seen.add(parts[0])

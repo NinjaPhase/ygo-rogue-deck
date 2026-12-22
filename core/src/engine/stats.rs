@@ -75,6 +75,11 @@ impl Duel {
         if let Some(s) = self.field_card(r).and_then(|m| m.final_stats).filter(|_| !self.negated_at(r)) {
             return s[k].max(0);
         }
+        // Arsenal Bug, alone.
+        let base = match self.original_stats(r) {
+            Some(s) => s[k_orig],
+            None => base,
+        };
         // An equip that sets its original ATK/DEF (Cocoon of Evolution).
         let base = self
             .equips_of(r)
@@ -207,6 +212,20 @@ impl Duel {
             return (0..n).fold(total, |a, _| (a + 1) / 2);
         }
         total
+    }
+
+    /// The original ATK and DEF the monster at `r` gives itself while its
+    /// condition holds (`original_stats_while`: Arsenal Bug).
+    fn original_stats(&self, r: CardRef) -> Option<[i32; 2]> {
+        let numbers = self.card_at(r).and_then(|id| self.card(id))?.effects.iter().flat_map(|e| &e.continuous).find_map(|c| match c {
+            Continuous::OriginalStats { atk, def } => Some([*atk, *def]),
+            _ => None,
+        })?;
+        self.own_rule(r, |c| match c {
+            Continuous::Rule { kind: crate::script::op::rule::ORIGINAL_STATS_WHILE, pred } => Some(*pred),
+            _ => None,
+        })
+        .then_some(numbers)
     }
 
     /// `p`'s face-up Mirror Walls (`halve_attackers()`), not negated.
@@ -547,6 +566,44 @@ impl Duel {
         })
     }
 
+    /// The face-up monster at `r` is destroyed when that card is
+    /// (`destroyed_with(toon_world)`: Toon Gemini Elf).
+    pub(super) fn goes_with(&self, r: CardRef) -> Option<CardId> {
+        let m = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up())?;
+        if self.negated_at(r) {
+            return None;
+        }
+        self.card(m.card)?.effects.iter().flat_map(|e| &e.continuous).find_map(|c| match c {
+            Continuous::DestroyedWith { card } => Some(*card),
+            _ => None,
+        })
+    }
+
+    /// The card the field is treated as (Maiden of the Aqua's "Umi"), while
+    /// no Field Spell is face-up on either side.
+    pub(super) fn field_treated_as(&self) -> Option<CardId> {
+        if self.players.iter().any(|p| p.field_zone.as_ref().is_some_and(|f| f.position.is_face_up())) {
+            return None;
+        }
+        (0..2).flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z))).find_map(|r| {
+            let m = self.field_card(r).filter(|m| m.position.is_face_up())?;
+            let card = self.card(m.card)?.effects.iter().flat_map(|e| &e.continuous).find_map(|c| match c {
+                Continuous::FieldTreatedAs { card } => Some(*card),
+                _ => None,
+            })?;
+            (!self.negated_at(r)).then_some(card)
+        })
+    }
+
+    /// What the monster at `r` may do this turn: pierce, or attack directly
+    /// (Exarion Universe, Secret Pass to the Treasures).
+    fn turn_grant(&self, r: CardRef, direct: bool) -> bool {
+        !self.turn_grants.is_empty()
+            && self.tracked(r).is_some_and(|t| {
+                self.turn_grants.iter().any(|g| g.is == t && g.turn == self.turn && g.direct.is_some() == direct && g.direct.is_none_or(|most| most == 0 || self.atk(r) <= most))
+            })
+    }
+
     /// A face-up Toon monster at `r` (what a Toon must attack).
     pub(super) fn is_toon(&self, r: CardRef) -> bool {
         self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Toon))
@@ -564,7 +621,8 @@ impl Duel {
     }
 
     pub fn attacks_directly(&self, r: CardRef) -> bool {
-        self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
+        self.turn_grant(r, true)
+            || self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
             || self.own_rule(r, |c| match c {
                 Continuous::DirectAttackIf { pred } => Some(*pred),
                 _ => None,
@@ -591,7 +649,7 @@ impl Duel {
     /// The monster at `r`'s attacks pierce: its own `piercing(this)` (Mad
     /// Sword Beast) or its equip card's (Fairy Meteor Crush).
     pub(super) fn pierces(&self, r: CardRef) -> bool {
-        self.continuous().into_iter().any(|(_, at, c)| match c {
+        self.turn_grant(r, false) || self.continuous().into_iter().any(|(_, at, c)| match c {
             Continuous::Piercing => at == r,
             Continuous::EquippedPiercing => self.is_equipped_to(at, r),
             // Dragon's Rage.

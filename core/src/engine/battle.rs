@@ -259,7 +259,6 @@ impl Duel {
     /// calculation's window opens.
     pub(super) fn start_damage_step(&mut self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
-        let op = opponent(tp);
         let still = self.field_card(CardRef::monster(tp, attacker)).is_some_and(|m| m.tracked() == card) && self.in_attacking_position(CardRef::monster(tp, attacker));
         if still && (self.opponent_monsters() != self.attack_field || !self.attack_stands(attacker, card, target, defender)) {
             if self.attack_targets(attacker).is_empty() {
@@ -273,6 +272,28 @@ impl Duel {
             self.end_battle_step();
             return;
         }
+        // Sasuke Samurai: as the Damage Step starts, before the monster it
+        // attacks is flipped.
+        let a = CardRef::monster(tp, attacker);
+        if let AttackTarget::Monster(zone) = target
+            && let d = CardRef::monster(self.defender_side(tp), zone)
+            && self.field_card(d).is_some_and(|m| !m.position.is_face_up())
+            && let Some(id) = self.card_at(a)
+            && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AttacksFaceDown))
+        {
+            self.spawn_trigger(a, id, Trigger::AttacksFaceDown, Some(d));
+            self.spawned.push(Todo::DamageFaceDown { attacker, card, target, defender });
+            return;
+        }
+        self.flip_attacked(attacker, card, target, defender, ev);
+    }
+
+    /// The Damage Step goes on: a face-down target is flipped, and damage
+    /// calculation's window opens.
+    pub(super) fn flip_attacked(&mut self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, ev: &mut Vec<Event>) {
+        let tp = self.turn_player;
+        let op = opponent(tp);
+        self.attack_flipped = None;
         // Kiseitai: attacked face-down, it becomes an Equip Card on the
         // attacker; no damage calculation.
         if let AttackTarget::Monster(zone) = target
@@ -286,7 +307,9 @@ impl Duel {
             let def = self.players[op].monsters[zone].as_mut().expect("the attack stands");
             if def.position == Position::FaceDownDefense {
                 def.position = Position::FaceUpDefense;
+                def.flipped_turn = Some(self.turn);
                 flipped = Some(def.tracked());
+                self.attack_flipped = flipped;
                 ev.push(Event::Flip { player: op, zone, card: def.card });
             }
         }
@@ -404,6 +427,10 @@ impl Duel {
                     && by.player != to
                     && let Some(c) = self.card_at(by)
                 {
+                    let turn = self.turn;
+                    if let Some(f) = self.field_card_mut(by) {
+                        f.dealt_damage = Some(turn);
+                    }
                     self.spawn_trigger(by, c, Trigger::BattleDamage, None);
                     for z in 0..SPELL_TRAP_ZONES {
                         let at = CardRef::spell_trap(by.player, z);
@@ -446,6 +473,7 @@ impl Duel {
                 && let Some(card) = self.card_at(at)
             {
                 self.spawn_trigger(at, card, Trigger::Flip, None);
+                self.spawn_trigger(at, card, Trigger::TurnedFaceUp, None);
             }
         }
         // The monster attacked: its `when(attacked(this))` effect, from the
