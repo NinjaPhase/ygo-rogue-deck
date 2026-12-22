@@ -39,6 +39,9 @@ pub struct EffectDecl {
     pub during: Option<During>,
     /// `limit: once_while_face_up;` (Sanga of the Thunder).
     pub once_while_face_up: bool,
+    /// `when(attack_declared($user | $opp))`: an attack by either player's
+    /// monster (Attack Guidance Armor).
+    pub any_attacker: bool,
     /// `limit: once_per_turn_by_name;`: once a turn for its player, by the
     /// card's name (Sangan).
     pub once_per_turn_by_name: bool,
@@ -285,6 +288,9 @@ pub enum Trigger {
     /// This Equip Card was destroyed by a card effect while equipped: it
     /// activates in the GY (Smoke Grenade of the Thief).
     DestroyedWhileEquipped,
+    /// This card was banished, from anywhere: it activates in the banished
+    /// zone (Giant Rex).
+    BanishedSelf,
     /// The monster this Equip Card equipped, its controller's, was returned
     /// to the hand and this card went to the GY with it: it activates there
     /// (Orb of Yasaka).

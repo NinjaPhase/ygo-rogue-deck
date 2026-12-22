@@ -992,6 +992,9 @@ pub mod calls {
         // Its name is one of the Fusion Materials written on those cards
         // (Centrifugal Field). Compiled with the filter's card first.
         ("material_listed_on", "cc", 'b'),
+        // Rogue Mode's later cards: appended here.
+        // They Special Summoned a monster this turn (Card of Demise).
+        ("special_summoned", "p", 'b'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1234,6 +1237,15 @@ pub mod calls {
         // inflicts no battle damage; those others can't attack (Union
         // Attack).
         ("union_attack", "c", 'n'),
+        // Rogue Mode's later cards: appended here.
+        // They can't Special Summon for the rest of the turn (Card of Demise).
+        ("no_special_summons_this_turn", "p", 'n'),
+        // The face-up monsters gain 1 Level, for as long as they stay on the
+        // field (Ancient Dragon).
+        ("raise_level", "c", 'n'),
+        // They take no damage, battle or effect, for the rest of the turn
+        // (Card of Demise).
+        ("no_damage_this_turn", "p", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1698,6 +1710,14 @@ pub mod rule {
     /// be destroyed by battle leaves this card (an Equip Card on it) to be
     /// destroyed in its place (Mirror of Yata: `equipped`).
     pub const EQUIP_DESTROYED_INSTEAD: u16 = 222;
+    /// `this_turn(cannot_be_targeted_by_monster_effects(<filter>))`: the
+    /// monsters it holds for can't be targeted by monster effects, of either
+    /// player, this turn (Amazoness Scouts).
+    pub const UNTARGETABLE_BY_MONSTERS: u16 = 223;
+    /// Added to a `this_turn(...)` rule's number: it holds only for the
+    /// cards the filter held for as it resolved (`this_turn(<rule>(<filter>),
+    /// current)`: Amazoness Scouts), not those that come later.
+    pub const THIS_TURN_CURRENT: u16 = 0x1000;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1805,7 +1825,7 @@ pub mod rule {
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
-        &[("cannot_be_destroyed_by_battle", BATTLE_PROOF), ("piercing", PIERCING_IF), ("cannot_attack", CANNOT_ATTACK), ("cannot_be_destroyed_by_effects", EFFECT_DESTROY_PROOF)];
+        &[("cannot_be_destroyed_by_battle", BATTLE_PROOF), ("piercing", PIERCING_IF), ("cannot_attack", CANNOT_ATTACK), ("cannot_be_destroyed_by_effects", EFFECT_DESTROY_PROOF), ("cannot_be_targeted_by_monster_effects", UNTARGETABLE_BY_MONSTERS)];
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -2355,6 +2375,9 @@ pub mod event {
     /// equipped, its controller's, was returned to the hand and this card
     /// was sent to the GY with it; it activates in the GY (Orb of Yasaka).
     pub const EQUIPPED_RETURNED: u16 = 186;
+    /// `banished(this)`: this card was banished, from anywhere; it
+    /// activates there, in the banished zone (Giant Rex).
+    pub const BANISHED_SELF: u16 = 187;
     /// `monster_returned_to_hand(<whose>)`: monsters on the field returned
     /// to their owner's hand, `whose` the owners; a trigger of a face-up
     /// card, once each time (Spring of Rebirth). `$event.card` is the

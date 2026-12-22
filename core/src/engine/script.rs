@@ -1435,7 +1435,12 @@ impl Duel {
                                 let cands: Vec<CardRef> = self.script_targetable(source, cands).into_iter().filter(|&c| !gone.contains(&c) && (!tribute || self.can_be_tributed(c))).collect();
                                 // Lord of D.: cards that can't be targeted
                                 // (a cost's pick doesn't target).
-                                let cands: Vec<CardRef> = if i.op == Op::Target { cands.into_iter().filter(|&c| !self.untargetable_by(c, env.me)).collect() } else { cands };
+                                let by_monster = self.card_at(source).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster());
+                                let cands: Vec<CardRef> = if i.op == Op::Target {
+                                    cands.into_iter().filter(|&c| !self.untargetable_by(c, env.me) && !(by_monster && self.turn_rule(rule::UNTARGETABLE_BY_MONSTERS, c))).collect()
+                                } else {
+                                    cands
+                                };
                                 // Mataza the Zapper: no target for what
                                 // only takes control.
                                 let takes = i.op == Op::Target && e.category & crate::script::op::category::CONTROL != 0 && !e.no_zone_needed;
@@ -3101,6 +3106,8 @@ impl Duel {
             self.happenings.push(Happening::Set { at: r, card });
         }
         self.players[p].summoned_this_turn = true;
+        self.lasting.special_summons.retain(|&(_, t)| t == self.turn);
+        self.lasting.special_summons.push((p, self.turn));
         self.spawned.push(if procedure { Todo::WouldSummon { r, card, kind: SummonKind::Special } } else { Todo::SummonDone { r, card, kind: SummonKind::Special } });
         Some(zone)
     }
@@ -4410,6 +4417,8 @@ impl Duel {
                     BATTLE_PHASE_BOOST
                 } else if mode == 3 {
                     DAMAGE_CALC_BOOST
+                } else if mode == 4 {
+                    self.turn + 1
                 } else if self.turn_player == me {
                     self.turn + 1
                 } else {
@@ -5314,7 +5323,17 @@ impl Duel {
             Op::Act => return self.vm_call(i.args[0].int() as usize, i.at, st, ctx, ev),
             // For the rest of the turn (Charm of Shabti).
             Op::TurnRule => {
-                let rule = lasting::TurnRule { kind: i.args[0].int() as u16, player: me, card: ctx.card, pred: i.args[1].int() as u16, turn: self.turn, oath: ctx.paying };
+                let raw = i.args[0].int() as u16;
+                let pred = i.args[1].int() as u16;
+                // Amazoness Scouts: the monsters it holds for now.
+                let only = (raw & crate::script::op::rule::THIS_TURN_CURRENT != 0).then(|| {
+                    (0..2)
+                        .flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)))
+                        .filter(|&r| self.field_card(r).is_some() && self.turn_pred(me, ctx.card, pred, r))
+                        .filter_map(|r| self.tracked(r))
+                        .collect()
+                });
+                let rule = lasting::TurnRule { kind: raw & !crate::script::op::rule::THIS_TURN_CURRENT, player: me, card: ctx.card, pred, turn: self.turn, oath: ctx.paying, only };
                 self.lasting.rules.retain(|t| t.turn == rule.turn);
                 self.lasting.rules.push(rule);
             }

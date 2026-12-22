@@ -45,6 +45,24 @@ card tytannial_princess_of_camellias {
 
 // Traps.
 
+card plant_food_chain {
+    effect {
+        label: "Target 1 Plant-Type monster you control; equip this card to that target. It gains 500 ATK.";
+        resolve: [ equip_only(face_up & race == PLANT & controlled, 500, 0) ];
+        continuous: [ destroy_unless(count(face_up & race == PLANT, this.equipped) > 0) ];
+    }
+    effect {
+        label: "If this card is destroyed by a card effect while equipped: You can target 1 Plant-Type monster in your Graveyard; Special Summon that target.";
+        condition: [ when(destroyed_while_equipped(this)), count(monster & race == PLANT & summonable, $user.graveyard) > 0 ];
+        optional: true;
+        prompt: "Target 1 Plant-Type monster in your Graveyard to Special Summon?";
+        resolve: [
+            target(monster & race == PLANT & summonable, 1, $user.graveyard, 1),
+            special_summon($target.1)
+        ];
+    }
+}
+
 card dna_checkup {
     effect {
         label: "Select 1 face-down monster you control. Your opponent declares 2 Attributes. Reveal the selected monster. If its Attribute is one of the declared Attributes, your opponent draws 2 cards. If not, you draw 2 cards.";

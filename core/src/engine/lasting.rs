@@ -17,7 +17,7 @@ pub(super) struct TurnRace {
 }
 
 /// A rule for the rest of a turn (`this_turn(...)`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct TurnRule {
     /// `op::rule::*`.
     pub(super) kind: u16,
@@ -28,6 +28,8 @@ pub(super) struct TurnRule {
     pub(super) turn: u32,
     /// Part of a cost: gone if that activation is negated.
     pub(super) oath: bool,
+    /// Only these cards, those it held for as it resolved (Amazoness Scouts).
+    pub(super) only: Option<Vec<Tracked>>,
 }
 
 /// The state behind this file's rules, each entry with the turn it is for.
@@ -43,6 +45,10 @@ pub(super) struct Lasting {
     pub(super) no_summons: Vec<(PlayerId, u32)>,
     /// Who Normal Summoned or Set, and when.
     pub(super) normal_summons: Vec<(PlayerId, u32)>,
+    /// Who Special Summoned, and when (Card of Demise).
+    pub(super) special_summons: Vec<(PlayerId, u32)>,
+    /// No Special Summon for the rest of the turn (Card of Demise).
+    pub(super) no_special: Vec<(PlayerId, u32)>,
     /// The turn that goes to its End Phase (Neko Mane King).
     pub(super) to_end_phase: Option<u32>,
     /// The damage a chain link would deal a player: to the other player
@@ -489,7 +495,9 @@ impl Duel {
     /// Whether some `this_turn(...)` rule of `kind` holds for the monster at
     /// `r` now.
     pub(super) fn turn_rule(&self, kind: u16, r: CardRef) -> bool {
-        self.lasting.rules.iter().any(|t| t.kind == kind && t.turn == self.turn && self.turn_pred(t.player, t.card, t.pred, r))
+        self.lasting.rules.iter().any(|t| {
+            t.kind == kind && t.turn == self.turn && t.only.as_ref().is_none_or(|v| self.tracked(r).is_some_and(|x| v.contains(&x))) && self.turn_pred(t.player, t.card, t.pred, r)
+        })
     }
 
     /// `p`'s GY is under Necrovalley: nothing in it is banished or moved,

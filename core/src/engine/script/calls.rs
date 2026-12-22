@@ -394,6 +394,7 @@ impl Duel {
                 let n = as_int(st.stack.pop());
                 Value::Int(n.saturating_mul(1 << times))
             }
+            "special_summoned" => Value::Int(as_players(st.stack.pop()).iter().any(|&p| self.lasting.special_summons.contains(&(p, self.turn))) as i32),
             "normal_summoned" => Value::Int(as_players(st.stack.pop()).iter().any(|&p| self.lasting.normal_summons.contains(&(p, self.turn))) as i32),
             "declared_name" => Value::Int(self.lasting.declared_name.map_or(-1, |id| self.db.alt_art(id) as i32)),
             "declared_number" => Value::Int(self.lasting.declared_number),
@@ -651,6 +652,23 @@ impl Duel {
                     if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
                         m.no_attack_turns.extend((0..n).map(|k| first + 2 * k));
                     }
+                }
+            }
+            "raise_level" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.level_up = m.level_up.saturating_add(1);
+                    }
+                }
+            }
+            "no_special_summons_this_turn" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.no_special.push((p, turn));
+                }
+            }
+            "no_damage_this_turn" => {
+                for p in as_players(st.stack.pop()) {
+                    self.no_damage_until.push((p, turn));
                 }
             }
             "no_normal_summons" => {

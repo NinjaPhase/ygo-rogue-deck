@@ -246,6 +246,9 @@ pub struct FieldCard {
     /// def, until = end_of_turn)`: Rush Recklessly).
     #[serde(default)]
     pub turn_boost: Option<(i32, i32, u32)>,
+    /// Levels it has gained on the field (`raise_level`: Ancient Dragon).
+    #[serde(default)]
+    pub level_up: u8,
     /// ATK and DEF it gains past this turn: till the end of that turn
     /// (Bazoo the Soul-Eater), or while it stays face-up on the field
     /// (`u32::MAX`: Zombyra the Dark). Turned face-down, they end.
@@ -489,6 +492,7 @@ impl FieldCard {
             counters: 0,
             spell_counters: 0,
             turn_boost: None,
+            level_up: 0,
             boosts: Vec::new(),
             host: None,
             host_turns: 0,

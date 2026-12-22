@@ -1,0 +1,42 @@
+// Collector's Pack: Duelist of Destiny Version (OCG 2015-?; CPD2): the cards
+// with effects Rogue Mode uses. Labels are the cards' current text.
+
+card toon_mask {
+    effect {
+        label: "If you control \"Toon World\": Target 1 face-up monster your opponent controls; Special Summon 1 Toon monster from your hand or Deck, whose Level is less than or equal to the Level/Rank of that monster, ignoring its Summoning conditions.";
+        condition: [ on_field(name == toon_world, $user), free_zones($user) > 0 ];
+        resolve: [
+            target(face_up & monster & count(toon & level <= outer.level & free_summonable, $user.hand | $user.deck) > 0, 1, $opp.monster_zone, 1),
+            count(face_up, $target.1) > 0,
+            special_summon(select(toon & level <= $target.1.level & free_summonable, 1, $user.hand | $user.deck, select = true), ignore_conditions = true)
+        ];
+    }
+}
+
+card toon_briefcase {
+    effect {
+        label: "When your opponent Summons a monster(s) while you control a Toon monster: Shuffle that monster(s) into the Deck.";
+        condition: [ when(summoned($opp, NORMAL | FLIP | SPECIAL)), count(face_up & toon, $user.monster_zone) > 0, count(monster, $event.cards) > 0 ];
+        resolve: [ to_deck(all(monster, $event.cards)) ];
+    }
+}
+
+card roulette_spider {
+    effect {
+        label: "When an opponent's monster declares an attack: Roll a six-sided die and apply the result. 1: Halve your LP. 2: Make that attack a direct attack. 3: Choose 1 monster you control, change the attack target to it, and perform damage calculation. 4: Choose 1 other monster your opponent controls, change the attack target to it, and perform damage calculation. 5: Negate the attack, and if you do, inflict damage to your opponent equal to that monster's ATK. 6: Destroy that opponent's monster.";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [
+            roll_die(),
+            if(rolled() == 1, [ lose_lp($user, lp($user) / 2) ]),
+            if(rolled() == 2, [ make_direct_attack() ]),
+            if(rolled() == 3 & count(monster, all(monster, $user.monster_zone) & attack_options()) > 0, [
+                redirect_attack(select(monster, 1, all(monster, $user.monster_zone) & attack_options(), select = true))
+            ]),
+            if(rolled() == 4 & count(monster & !attacking, $opp.monster_zone) > 0, [
+                battle_own_monster(select(monster & !attacking, 1, $opp.monster_zone, select = true))
+            ]),
+            if(rolled() == 5, [ damage($opp, sum(atk, all(attacking, $opp.monster_zone), face_up = true)), negate_attack() ]),
+            if(rolled() == 6, [ destroy(all(attacking, $opp.monster_zone)) ])
+        ];
+    }
+}

@@ -370,6 +370,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 Trigger::OpponentAttackFaceUp
             }
             Some([ev, w, _]) if ev == event::ATTACK_DECLARED && w == who::OPP => Trigger::OpponentAttack,
+            Some([ev, w, _]) if ev == event::ATTACK_DECLARED && w == who::USER | who::OPP => {
+                d.any_attacker = true;
+                Trigger::OpponentAttack
+            }
             Some([ev, 0, _]) if ev == event::ATTACK_DECLARED => Trigger::Declares,
             Some([ev, _, to]) if ev == event::POSITION_CHANGED && to == super::op::position::ATTACK => Trigger::ChangedToAttack,
             Some([ev, _, _]) if ev == event::POSITION_CHANGED => Trigger::ChangedToDefense,
@@ -442,6 +446,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, 0, _]) if ev == event::LEFT_FIELD => Trigger::LeftField,
             Some([ev, 0, _]) if ev == event::DESTROYED_WHILE_EQUIPPED => Trigger::DestroyedWhileEquipped,
             Some([ev, 0, _]) if ev == event::EQUIPPED_RETURNED => Trigger::EquippedReturned,
+            Some([ev, 0, _]) if ev == event::BANISHED_SELF => Trigger::BanishedSelf,
             Some([ev, 0, _]) if ev == event::EQUIPPED_DIED_BY_BATTLE => Trigger::EquippedDiedByBattle,
             Some([ev, 0, _]) if ev == event::EQUIPPED_DIED => Trigger::EquippedDied,
             Some([ev, w, _]) if ev == event::MONSTER_RETURNED => {
