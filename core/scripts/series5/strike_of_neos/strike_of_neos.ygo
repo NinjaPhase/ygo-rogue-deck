@@ -1,0 +1,14 @@
+// Strike of Neos (OCG 2006): 1 card with an effect not scripted before.
+
+card electric_virus {
+    effect {
+        label: "You can discard this card to the GY, then target 1 Machine or Dragon monster your opponent controls; take control of that target until the End Phase.";
+        from: hand;
+        condition: [ count(face_up & (race == MACHINE | race == DRAGON), $opp.monster_zone) > 0 ];
+        cost: [ discard(this) ];
+        resolve: [
+            target(face_up & (race == MACHINE | race == DRAGON), 1, $opp.monster_zone, 1),
+            take_control($target.1, until = end_phase)
+        ];
+    }
+}

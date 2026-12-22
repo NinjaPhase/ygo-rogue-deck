@@ -1240,6 +1240,19 @@ pub mod calls {
         // Those monsters can't be Tributed for the rest of this turn, even if
         // control of them changes (Mind Control).
         ("cannot_be_tributed_this_turn", "c", 'n'),
+        // Later cards Rogue Mode uses (series 3 to 5): appended here.
+        // The cards those players draw until the end of their `turns`th turn
+        // from now (this one counting first if it is theirs) are looked at by
+        // the user, and the monsters among them with that ATK or less are
+        // destroyed: players, ATK, turns (Deck Devastation Virus).
+        ("watch_draws", "pii", 'n'),
+        // The Level of those cards in the hand or face-up on the field is
+        // that number until the end of the turn (Level Conversion Lab).
+        ("set_level_this_turn", "ci", 'n'),
+        // `no_spell_trap_activations_for(players, n)`: those players can't
+        // activate Spell or Trap Cards from now to the end of their n-th
+        // turn (this turn too, if it is theirs): The Wicked Avatar.
+        ("no_spell_trap_activations_for", "pi", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1281,7 +1294,10 @@ pub mod summon_rule {
     /// `must_tribute(3, DRAGON)`: Tribute Summoned or Set only by Tributing
     /// that many monsters of the Type (Victory Dragon). The Type's index,
     /// the count from bit 8 up.
+    /// `must_tribute(3, monster)`: any monsters, the Type byte 0xFF (The
+    /// Wicked Gods).
     pub const MUST_TRIBUTE: u16 = 65;
+    pub const ANY_MONSTER: u32 = 0xFF;
     /// `can_tribute(3, monster | spell_trap)`: it may be Tribute Summoned
     /// (not Set) by Tributing that many, while the opponent controls a
     /// monster (`EXTRA_FOR_MONSTERS`) or a Spell or Trap (Gilford the
@@ -1320,6 +1336,10 @@ pub mod declare {
     /// A Level of a face-up monster on the field, up to a maximum taken
     /// from the stack (Skull Lair: `declare(level, max = n)`).
     pub const LEVEL: u16 = 5;
+    /// A number from 1 up to a maximum taken from the stack, the targets
+    /// chosen for the card allowing it (Blast Magician: `declare(count, max =
+    /// this.spell_counters)`; `declared()` is the number).
+    pub const COUNT: u16 = 6;
     /// OR'd in: the player declares 2, and the opponent picks 1 of them
     /// (Earthshaker: `declare(attribute, pick = 2, by = $opp)`).
     pub const PAIR_BY_OPP: u16 = 0x10;
@@ -1692,6 +1712,17 @@ pub mod rule {
     /// targets a monster the filter holds for is negated, once for each card
     /// with the rule (Rare Metalmorph).
     pub const NEGATE_FIRST_SPELL_TARGETING: u16 = 152;
+    /// `cannot_be_tributed(this_card)`: it can't be Tributed at all, for a
+    /// Tribute Summon or Set, a cost or an effect, while it is face-up
+    /// (Summoner Monk).
+    pub const CANNOT_BE_TRIBUTED: u16 = 200;
+    /// `takes_no_effect_damage(this_card)`: while it is face-up, its
+    /// controller takes no effect damage (Des Wombat).
+    pub const NO_EFFECT_DAMAGE_WHILE: u16 = 201;
+    /// `halves_other_monsters(this_card)`: while it is face-up, the ATK and
+    /// DEF of every other monster on the field are halved (rounded up) once
+    /// the rest of their stats are worked out (The Wicked Dreadroot).
+    pub const HALVES_OTHER_MONSTERS: u16 = 202;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1793,6 +1824,9 @@ pub mod rule {
         ("cannot_be_tributed_for_summon", NO_TRIBUTE_SUMMON),
         ("no_traps_on_normal_summon", NO_TRAPS_ON_SUMMON),
         ("negate_first_spell_targeting", NEGATE_FIRST_SPELL_TARGETING),
+        ("cannot_be_tributed", CANNOT_BE_TRIBUTED),
+        ("takes_no_effect_damage", NO_EFFECT_DAMAGE_WHILE),
+        ("halves_other_monsters", HALVES_OTHER_MONSTERS),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -2097,11 +2131,15 @@ pub mod step {
     pub const END_PHASE: u16 = 3;
     /// A trigger at the end of that player's Battle Phase (Vampire Baby).
     pub const BATTLE_PHASE_END: u16 = 4;
-    pub const NAMES: [(&str, u16); 4] = [
+    /// A trigger as that player's Draw Phase starts, before the normal
+    /// draw (Cyber Archfiend).
+    pub const DRAW_PHASE: u16 = 5;
+    pub const NAMES: [(&str, u16); 5] = [
         ("standby_phase", STANDBY_PHASE),
         ("damage_calculation", DAMAGE_CALCULATION),
         ("end_phase", END_PHASE),
         ("battle_phase_end", BATTLE_PHASE_END),
+        ("draw_phase", DRAW_PHASE),
     ];
 }
 
@@ -2163,6 +2201,9 @@ pub const TARGET_OPTIONAL: u16 = 16;
 pub const TARGET_BY_OPP: u16 = 32;
 /// `summon_tokens(..., tribute_summon = false)` (Multiply).
 pub const TOKENS_NO_TRIBUTE_SUMMON: u16 = 0x100;
+/// `summon_tokens(..., tribute_summon = not_this_turn)`: they can't be
+/// Tributed for a Tribute Summon during the turn they are summoned (Dandylion).
+pub const TOKENS_NO_TRIBUTE_SUMMON_THIS_TURN: u16 = 0x400;
 /// `summon_tokens(..., to_opponent = true)`: to the opponent's field (Ojama
 /// Trio).
 pub const TOKENS_TO_OPPONENT: u16 = 0x200;

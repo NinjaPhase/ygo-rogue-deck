@@ -1,0 +1,22 @@
+// Light of Destruction (OCG 2006): cards with effects not scripted before.
+
+card cup_of_ace {
+    effect {
+        label: "Toss a coin and apply this effect. ● Heads: Draw 2 cards. ● Tails: Your opponent draws 2 cards.";
+        resolve: [ if(toss_coins(1) == 1, [ draw($user, 2) ], [ draw($opp, 2) ]) ];
+    }
+}
+
+card batteryman_charger {
+    effect {
+        label: "When this card is Normal Summoned, you can Special Summon 1 \"Batteryman\" monster, except \"Batteryman Charger\", from your hand or Deck.";
+        condition: [ when(summoned(this, NORMAL)), count(archetype("Batteryman") & monster & name != batteryman_charger, $user.hand | $user.deck) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 \"Batteryman\" monster from your hand or Deck?";
+        resolve: [ special_summon(select(archetype("Batteryman") & monster & name != batteryman_charger, 1, $user.hand | $user.deck, select = true)) ];
+    }
+    effect {
+        label: "This card gains 300 ATK and DEF for each Thunder-Type monster you control.";
+        continuous: [ boost(this, 300, 300, per = count(face_up & race == THUNDER, $user.monster_zone)) ];
+    }
+}

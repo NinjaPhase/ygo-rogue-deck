@@ -755,6 +755,15 @@ impl Duel {
                 let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
                 self.lasting.no_attack.extend(t);
             }
+            // Deck Devastation Virus: the opponent's draws, for 3 of their turns.
+            "watch_draws" => {
+                let turns = as_int(st.stack.pop()).max(1) as u32;
+                let atk = as_int(st.stack.pop());
+                for p in as_players(st.stack.pop()) {
+                    let until = if self.turn_player == p { turn + 2 * (turns - 1) } else { turn + 2 * turns - 1 };
+                    self.deck_viruses.push((p, me, atk, until));
+                }
+            }
             "no_activations" => {
                 for p in as_players(st.stack.pop()) {
                     self.lasting.no_activations.push((p, turn, ctx.card));
@@ -1093,6 +1102,32 @@ impl Duel {
                     if delta != 0 {
                         self.players[p].lp = half;
                         ev.push(Event::LpChanged { player: p, delta, lp: half, battle: false });
+                    }
+                }
+            }
+            // The Wicked Avatar: no Spell or Trap Card activations for those
+            // players until the end of their n-th turn from now.
+            "no_spell_trap_activations_for" => {
+                let n = as_int(st.stack.pop());
+                for p in as_players(st.stack.pop()) {
+                    let mut left = n;
+                    let mut t = turn;
+                    while left > 0 {
+                        self.lasting.no_spell_trap_use.push((p, t));
+                        if (t - turn) % 2 == 0 && p == self.turn_player || (t - turn) % 2 == 1 && p != self.turn_player {
+                            left -= 1;
+                        }
+                        t += 1;
+                    }
+                }
+            }
+            // Level Conversion Lab: the Level of those cards is `n` this turn.
+            "set_level_this_turn" => {
+                let n = as_int(st.stack.pop()).clamp(1, 12) as u8;
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(t) = self.tracked(r) {
+                        self.lasting.level_down.retain(|&(u, turn_of, _)| !(u == t.uid && turn_of == turn));
+                        self.lasting.level_set.push((t.uid, turn, n));
                     }
                 }
             }

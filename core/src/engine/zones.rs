@@ -337,6 +337,10 @@ impl Duel {
         if !battle && self.lasting.no_effect_damage.contains(&(p, self.turn)) {
             return;
         }
+        // Des Wombat: while it is face-up on its controller's field.
+        if !battle && self.live_rules(rule::NO_EFFECT_DAMAGE_WHILE).iter().any(|&(at, _)| at.player == p) {
+            return;
+        }
         // Hallowed Life Barrier: none from the opponent's cards (a battle's
         // is always from the opponent's monster).
         if (battle || self.effect_player == Some(opponent(p))) && self.opponent_damage_spared(p) {
@@ -431,6 +435,8 @@ impl Duel {
             return false;
         }
         let set_card = matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.field_card(r).is_some_and(|f| !f.position.is_face_up());
+        // A face-down monster too, for `destroyed_while_set` (Sand Moth).
+        let face_down_card = set_card || (r.loc == Location::Monster && self.field_card(r).is_some_and(|f| !f.position.is_face_up()));
         // Timidity.
         if set_card && !self.set_shields.is_empty() {
             return false;
@@ -538,12 +544,12 @@ impl Duel {
         if battle
             && let Some(effect) = self.card(card).filter(|c| c.is_token()).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::DestroyedByBattle))
         {
-            self.spawned.push(Todo::RunLater(Later { player: owner, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false }));
+            self.spawned.push(Todo::RunLater(Later { player: owner, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false, at: None }));
         }
         // A Token destroyed by anything (Ojama Token): the same, for the
         // player who controlled it.
         if let Some(effect) = self.card(card).filter(|c| c.is_token()).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Destroyed)) {
-            self.spawned.push(Todo::RunLater(Later { player: r.player, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false }));
+            self.spawned.push(Todo::RunLater(Later { player: r.player, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false, at: None }));
         }
         // Destroyed by battle, in the GY (The Unhappy Maiden).
         if battle && self.players[owner].graveyard.last() == Some(&card) {
@@ -558,7 +564,7 @@ impl Duel {
         }
         let in_grave = self.players[owner].graveyard.cards().last().copied().filter(|c| c.uid == moved.uid);
         // Statue of the Wicked: destroyed face-down on the field.
-        if set_card && in_grave.is_some() {
+        if face_down_card && in_grave.is_some() {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
             self.spawn_trigger(at, card, Trigger::DestroyedWhileSet, None);
         }

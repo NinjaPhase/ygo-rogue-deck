@@ -143,6 +143,9 @@ pub(super) struct Lasting {
     /// Cards made that many Levels lower in that turn, in the hand and once
     /// Summoned (Cost Down).
     pub(super) level_down: Vec<(crate::pile::Uid, u32, i32)>,
+    /// Cards whose Level is a number for the turn (Level Conversion Lab):
+    /// (the card, the turn, its Level).
+    pub(super) level_set: Vec<(crate::pile::Uid, u32, u8)>,
     /// Cards leaving their owner's hand by an effect of the opponent's, on
     /// their way to the GY (Despair from the Dark).
     pub(super) opp_from_hand: Vec<CardId>,

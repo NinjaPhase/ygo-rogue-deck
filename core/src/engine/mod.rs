@@ -395,6 +395,12 @@ pub struct Duel {
     /// Monsters that can't be Tributed for a Tribute Summon (Multiply's
     /// Kuriboh Tokens).
     untributable: Vec<crate::pile::Uid>,
+    /// Monsters that can't be Tributed for a Tribute Summon in the turn
+    /// (second) they were summoned (Dandylion's Fluff Tokens).
+    untributable_turn: Vec<(crate::pile::Uid, u32)>,
+    /// Deck Devastation Virus: whose draws are watched, by whom, the ATK
+    /// that destroys a monster drawn, and the last turn it lasts.
+    deck_viruses: Vec<(PlayerId, PlayerId, i32, u32)>,
     /// Monsters just Special Summoned from a GY, till their summon is
     /// done: (the monster, whose GY, whether a chain still had links to
     /// resolve, so an optional "when" missed its timing).
@@ -576,6 +582,8 @@ impl Duel {
             tribute_as_own: Vec::new(),
             no_battle_phase: Vec::new(),
             untributable: Vec::new(),
+            untributable_turn: Vec::new(),
+            deck_viruses: Vec::new(),
             from_grave: Vec::new(),
             battle_atk: Vec::new(),
             reversed_turn: None,

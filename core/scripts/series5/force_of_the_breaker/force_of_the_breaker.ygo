@@ -1,0 +1,33 @@
+// Force of the Breaker (OCG 2006): 3 cards with effects not scripted before.
+
+card archfiend_general {
+    effect {
+        label: "You can discard this card to the GY; add 1 \"Pandemonium\" from your Deck to your hand.";
+        from: hand;
+        condition: [ count(name == pandemonium, $user.deck) > 0 ];
+        cost: [ discard(this) ];
+        resolve: [ add_to_hand(select(name == pandemonium, 1, $user.deck, select = true)) ];
+    }
+    effect {
+        label: "If \"Pandemonium\" is not on the field, destroy this card.";
+        continuous: [ destroy_unless(on_field(name == pandemonium, $user | $opp)) ];
+    }
+}
+
+card raiza_the_storm_monarch {
+    effect {
+        label: "If this card is Tribute Summoned: Target 1 card on the field; place that target on the top of the Deck.";
+        condition: [ when(summoned(this, TRIBUTE)) ];
+        resolve: [ target(card, 1, ($user | $opp).field, 1), to_deck_top($target.1) ];
+    }
+}
+
+card destroyersaurus {
+    effect {
+        label: "You can discard this card to the GY; add 1 \"Jurassic World\" from your Deck to your hand.";
+        from: hand;
+        condition: [ count(name == jurassic_world, $user.deck) > 0 ];
+        cost: [ discard(this) ];
+        resolve: [ add_to_hand(select(name == jurassic_world, 1, $user.deck, select = true)) ];
+    }
+}

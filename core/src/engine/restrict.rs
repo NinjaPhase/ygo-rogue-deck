@@ -130,6 +130,9 @@ impl Duel {
         if r.loc != Location::Monster {
             return true;
         }
+        if self.own_rule(r, rule::CANNOT_BE_TRIBUTED) {
+            return false;
+        }
         let Some(t) = self.tracked(r) else { return true };
         !self.lasting.no_tribute.contains(&t) && !self.lasting.no_tribute_turn.iter().any(|&(k, turn)| k == t && turn == self.turn)
     }

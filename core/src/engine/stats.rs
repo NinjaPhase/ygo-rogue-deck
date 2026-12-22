@@ -265,7 +265,11 @@ impl Duel {
             }
             _ => 0,
         };
-        let total = (base + sign * (equips + field + half_target + mirage) + scaled + switched).max(0);
+        // A "?" ATK or DEF is nothing until its card says what it is
+        // (Megarock Dragon, The Wicked Eraser).
+        let total = (base.max(0) + sign * (equips + field + half_target + mirage) + scaled + switched).max(0);
+        // The Wicked Dreadroot: every monster but it, last of all.
+        let total = self.live_rules(rule::HALVES_OTHER_MONSTERS).into_iter().filter(|&(at, _)| at != r).fold(total, |a, _| (a + 1) / 2);
         // Dark Artist: attacked by a monster of those Attributes, its DEF
         // is halved (rounded up) in damage calculation.
         if k == 1
@@ -377,6 +381,9 @@ impl Duel {
         if level == 0 || !applies {
             return level;
         }
+        // Level Conversion Lab: this turn the Level is what it rolled (a
+        // later Cost Down lowers that).
+        let level = self.tracked(r).and_then(|t| self.lasting.level_set.iter().rev().find(|&&(u, turn, _)| u == t.uid && turn == self.turn)).map_or(level, |&(_, _, n)| n);
         let lower = self.live_rules(rule::LOWER_LEVEL).into_iter().filter(|&(at, pred)| !self.immune_to(r, at) && self.script_pred_on(at, pred, r)).count();
         // Cost Down: this turn.
         let cost_down: i32 = self.tracked(r).map_or(0, |t| self.lasting.level_down.iter().filter(|&&(u, turn, _)| u == t.uid && turn == self.turn).map(|&(_, _, n)| n).sum());
@@ -386,6 +393,10 @@ impl Duel {
     /// The Tributes the monster in the hand at `r` needs to be Normal
     /// Summoned or Set, by its Level now (A Legendary Ocean).
     pub(super) fn tributes_for(&self, r: CardRef) -> usize {
+        // Victory Dragon, the Wicked Gods: that many, whatever the Level.
+        if let Some(n) = self.card_at(r).and_then(|id| self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE)) {
+            return (n >> 8) as usize;
+        }
         match self.level_of(r) {
             0..=4 => 0,
             5 | 6 => 1,

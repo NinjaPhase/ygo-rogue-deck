@@ -1,0 +1,11 @@
+// Power of the Duelist (OCG 2005): 1 card with an effect not scripted before.
+
+card the_paths_of_destiny {
+    effect {
+        label: "Both players toss a coin once. If a player's result is Heads, they gain 2000 LP, and if their result is Tails, they take 2000 damage.";
+        resolve: [
+            if(toss_coins(1) == 1, [ gain_lp($user, 2000) ], [ damage($user, 2000) ]),
+            if(toss_coins(1) == 1, [ gain_lp($opp, 2000) ], [ damage($opp, 2000) ])
+        ];
+    }
+}

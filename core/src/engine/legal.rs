@@ -270,10 +270,11 @@ impl Duel {
             let summon_ok = summon_ok && self.summon_rule(id, crate::script::op::summon_rule::SET_ONLY).is_none();
             // Victory Dragon: 3 Dragons, Set or Summoned.
             if let Some(n) = self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE) {
-                let dragons = self.grave_summon_tributes(p, n & 0xFF);
+                let any = n & 0xFF == crate::script::op::summon_rule::ANY_MONSTER;
+                let dragons = if any { Vec::new() } else { self.grave_summon_tributes(p, n & 0xFF) };
                 for tributes in self.tribute_options(p, (n >> 8) as usize) {
                     let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
-                    if !gone.iter().all(|r| dragons.contains(r)) {
+                    if !any && !gone.iter().all(|r| dragons.contains(r)) {
                         continue;
                     }
                     if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
@@ -500,7 +501,7 @@ impl Duel {
             return vec![];
         }
         let mut can: Vec<usize> = (0..MONSTER_ZONES)
-            .filter(|&z| me.monsters[z].as_ref().is_some_and(|m| !self.untributable.contains(&m.uid)) && self.can_be_tributed_for_summon(CardRef::monster(p, z)))
+            .filter(|&z| me.monsters[z].as_ref().is_some_and(|m| !self.untributable.contains(&m.uid) && !self.untributable_turn.iter().any(|&(u, t)| u == m.uid && t == self.turn)) && self.can_be_tributed_for_summon(CardRef::monster(p, z)))
             .collect();
         let extras: Vec<usize> = self.tributable_extras(p).into_iter().map(|r| r.idx + MONSTER_ZONES).collect();
         let must = n.min(extras.len());
@@ -915,6 +916,9 @@ impl Duel {
             // Answering a card's activation: face-up, or face-down too with
             // `from: face_down;` (Big Shield Gardna).
             (CardKind::Monster, Location::Monster, Trigger::CardActivated) => !e.from_hand && (!face_down || e.face_down_too),
+            // A face-up monster's effect answering an activation (Doomcaliber
+            // Knight).
+            (CardKind::Monster, Location::Monster, Trigger::OpponentActivates) => !e.from_hand && !face_down,
             // A Quick Effect from the hand (Kuriboh).
             (CardKind::Monster, Location::Hand, Trigger::Quick) => e.from_hand,
             // One answering what just happened (Desrook Archfiend).

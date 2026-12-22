@@ -1,0 +1,15 @@
+// Gladiator's Assault (OCG 2006): 1 card with an effect not scripted before.
+
+card gambler_of_legend {
+    effect {
+        label: "Once per turn, you can toss a coin 3 times and apply the appropriate effect: ● 3 Heads: Destroy all monsters your opponent controls. ● 2 Heads: Discard 1 random card from your opponent's hand. ● 1 Head: Destroy 1 card you control. ● 3 Tails: Discard your entire hand.";
+        limit: once_per_turn;
+        resolve: [
+            remember(toss_coins(3)),
+            if(declared() == 3, [ destroy(all(monster, $opp.monster_zone)) ]),
+            if(declared() == 2, [ discard(random(card, 1, $opp.hand)) ]),
+            if(declared() == 1, [ destroy(select(card, 1, $user.field)) ]),
+            if(declared() == 0, [ discard(all(card, $user.hand)) ])
+        ];
+    }
+}

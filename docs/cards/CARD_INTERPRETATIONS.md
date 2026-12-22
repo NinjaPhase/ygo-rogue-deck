@@ -2318,18 +2318,111 @@ Alphabetical.
   once, with no chain, from the ATK then; the other face-up Attack Position
   monsters can't attack for the whole turn, including ones that arrive later.
   It can't be activated in Main Phase 2. (for review)
-- `fet-unscripted` - Three stay without a script. Blast Magician: its cost
-  removes any number of Spell Counters chosen as it is activated, and the
-  target's ATK limit depends on that number; the planning of an activation
-  can't ask for a number chosen in the cost (tried, and the removal step
-  after the declaration never ran: left rather than made unsound). Pole
-  Position: the infinite loop it can start (it destroys itself without a
-  monster being destroyed) has no ruling in the engine's loop handling.
-  Deck Devastation Virus: it needs the opponent's draws watched for 3 of
-  their turns and "their 3rd turn after this card resolves" doesn't say if
-  the turn it resolves in counts; also the order against effects that draw
-  and discard (Graceful Charity), and the face-down ATK. Ultimate Insect LV3
-  and Silent Swordsman LV7 are the other agents'. (for review)
+- `blast-magician-counters` - The Spell Counters it removes are its cost,
+  as many as the player says (1 or more, up to the counters on it), and the
+  ATK a target may have is that number x 700. The target is picked first,
+  then the number, among the numbers that still reach it; the player decides
+  both. (user)
+- `deck-devastation-virus` - "Until the end of their 3rd turn after this
+  card resolves": if the Trap is activated in the opponent's own turn that
+  turn counts as the 1st (as Crush Card Virus); in the activator's turn it
+  is their next 3 turns. The monsters in their hand and on their field with
+  1500 or less ATK, face-down ones by their printed ATK, are destroyed as
+  it resolves, and each monster they draw with 1500 or less ATK is looked at
+  and destroyed as it is drawn, whatever draws it. Its cost is Tributing 1
+  DARK monster with 2000 or more ATK, picked by its player. (user)
+- `pole-position` - It is as ygopro has it (c73578229): Pole Position
+  protects the highest-ATK monster on the field from other Spell effects,
+  and when it leaves the field the highest-ATK monsters are destroyed. A
+  loop (a destroyed monster that brings it back) ends as the engine ends
+  any repeating effect. (user)
+
+### Later cards Rogue Mode uses: Series 3 to 5
+
+Cards from sets after the first GX Booster that Rogue Mode's duelists use,
+and the cards they were made to support (`inv/D1`). They are scripted as
+any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
+
+- `later-cards-rogue-uses` - The Lost Millennium cards, the later promotional
+  cards and the later Booster cards Rogue Mode's packs use are scripted, not
+  locked as GX, and kept in the file of their set. Labels are the card's
+  current text with "LP" for "Life Points". (user)
+- `criosphinx` - Each player whose monster was returned from the field to
+  their hand selects and sends 1 card from their hand to the GY, once for
+  each: Criosphinx has one effect for its controller's side and one for the
+  opponent's, so both are asked when both returned a monster together. The
+  engine now runs every `monster_returned_to_hand` effect of a card, not the
+  first. (for review)
+- `batteryman-boosts` - "Gains 1000 ATK for each Batteryman AA you control"
+  counts the copies in Attack Position when all are in Attack Position, and
+  the ones in Defense Position (for DEF) when all are in Defense Position:
+  with both, none. Batteryman C gives each of your Machines 500 ATK for each
+  one the same way. (card text, for review)
+- `prepare-to-strike-back-caller` - The coin is called by the Trap's
+  controller ("toss a coin and call it", "if you call it right"), as the
+  card text says; ygopro has the opponent call it. (for review)
+- `summoner-monk` - "Cannot be Tributed" is a rule on the face-up card: it
+  can't be Tributed for a Tribute Summon or Set, for a cost or by an effect.
+  The monster its effect Special Summons can't attack that turn. (card
+  text, for review)
+- `des-wombat` - "Cannot take effect damage" holds while it is face-up, for
+  its controller (not just for itself). (card text, for review)
+- `dandylion-tokens` - "These Tokens cannot be Tributed for a Tribute Summon
+  during the turn they are Special Summoned": they can be Tributed for other
+  things that turn; it is a mark on those two Tokens for that turn. (card
+  text, for review)
+- `destroyed-while-set` - "Face-down Defense Position card destroyed and sent
+  to the GY" (Sand Moth) works for a monster as it does for a Spell/Trap: a
+  face-down monster destroyed by battle or effect. Sand Moth is face-up when
+  an attack flips it, so that does not trigger it. Its original ATK/DEF
+  become 2000 and 1000 (its printed DEF and ATK). (card text, for review)
+- `gandora-banish` - The cards Gandora destroys are banished instead of
+  going to the GY, and it gains 300 for each destroyed; with none it gains
+  nothing. It is sent to the GY in the End Phase of the turn it was Normal
+  or Flip Summoned. (card text, for review)
+- `fiendish-engine-omega` - Its boost and its destruction in the End Phase
+  are the one effect (a `from: later;` effect about itself, the monster
+  found where it was), and the "Engine Token" of its other effect is
+  still made in that End Phase before it is destroyed, as ygopro's two
+  forced triggers are. (ygopro, for review)
+- `doomcaliber-knight` - It can answer any monster effect's activation, its
+  own side's too, as the text says "a monster effect". (card text, for
+  review)
+- `megarock-dragon` - The number of Rock monsters banished is the player's
+  choice (1 or more of those in their GY) and its original ATK and DEF are
+  that number x 700 from then on. (card text, for review)
+- `level-conversion-lab` - It shows the monster, rolls a die: on a 1 the
+  monster goes to the GY, otherwise its Level is the roll until the end of
+  the turn, in the hand and on the field, and Tributes are needed for that
+  Level. A Cost Down used after on it lowers that. The player picks the
+  monster. (card text, for review)
+- `exxod` - It is Special Summoned only by Tributing 1 "sphinx" monster (a
+  monster with "sphinx" in its name, "Sphinx Teleia" and the Theinen too);
+  the player picks it; it can't be Normal Summoned or Set. (card text, for
+  review)
+- `cyber-archfiend` - "At the beginning of your Draw Phase, if you have no
+  cards in your hand, draw 1 more": checked as the Draw Phase begins, before
+  the normal draw. Its End Phase destruction counts the cards in hand then.
+  (card text, for review)
+- `silent-magician-standby` - The level-up works at any of its controller's
+  Standby Phases when it has 5 Spell Counters (the 5th can only have been
+  placed in an earlier phase). The player may decline. LV8 is Special
+  Summoned only by LV4. (card text, level-up-triggers, for review)
+- `wicked-gods` - They are Normal Summoned or Set only by Tributing exactly
+  3 monsters, and never Special Summoned. Their "?" ATK/DEF count as 0 plus
+  what the card says. The Wicked Dreadroot halves (rounded up) the ATK and
+  DEF of every other monster on the field after everything else, The Wicked
+  Eraser and The Wicked Avatar included. The Wicked Avatar is 100 above the
+  highest ATK of the other face-up monsters on the field, any The Wicked
+  Avatar excepted; its lock covers the rest of the turn it is summoned in
+  and their next 2 turns. The Wicked Eraser's effect "destroy all cards on
+  the field" is mandatory, and its "you can destroy this card" a Main Phase
+  ignition effect. (card text, ygopro, for review)
+- `later-cards-unscripted` - Left without a script, with the reason in the
+  report: Arcana Knight Joker, Van'Dalgyon the Dark Dragon Lord, Mist
+  Archfiend, Cybernetic Zone, Gigaplant, Batteryman Micro-Cell, Tour of
+  Doom, Gold Sarcophagus, Trap of Darkness, Mausoleum of the Emperor and
+  Lucky Chance each need an engine feature not built yet. (for review)
 
 ### The Structure Decks of late 2004 and their promos
 

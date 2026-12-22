@@ -1732,7 +1732,17 @@ impl Duel {
             Op::ReverseAtkDef => Vec::new(),
             // Planning: the first (Skull Lair's lowest Level).
             Op::Declare => {
-                if i.args[0].int() as u16 & !(crate::script::op::declare::PAIR_BY_OPP | crate::script::op::declare::SECOND) == crate::script::op::declare::LEVEL {
+                // Blast Magician: planning as if the most were declared (or
+                // what was, once it is), so a target is chosen for it.
+                if i.args[0].int() as u16 & !(crate::script::op::declare::PAIR_BY_OPP | crate::script::op::declare::SECOND) == crate::script::op::declare::COUNT {
+                    let max = match take(st) {
+                        Some(Value::Int(n)) => n,
+                        _ => 0,
+                    };
+                    let n = st.declared.unwrap_or(max);
+                    st.declared = Some(n);
+                    st.stack.push(Value::Int(n));
+                } else if i.args[0].int() as u16 & !(crate::script::op::declare::PAIR_BY_OPP | crate::script::op::declare::SECOND) == crate::script::op::declare::LEVEL {
                     let max = match take(st) {
                         Some(Value::Int(n)) => n,
                         _ => 0,
@@ -2484,6 +2494,20 @@ impl Duel {
                     st.pc = pos;
                     st.stack.push(Value::Int(0));
                 }
+                // Blast Magician: how many, as many as leave the targets it
+                // picked allowed (the planner checks each number).
+                Step::Action(ins) if ins.op == Op::Declare && ins.args[0].int() as u16 == declare::COUNT => {
+                    let max = match st.stack.last() {
+                        Some(Value::Int(n)) => *n,
+                        _ => return None,
+                    };
+                    let picks: Vec<CardRef> = link.targets.iter().map(|t| t.0).collect();
+                    let values: Vec<u16> = (1..=max.max(0) as u16)
+                        .filter(|&k| matches!(self.script_plan(&s, &s.effects[i], &Env { declared: Some(k), ..env }, link.source, &picks, false), Plan::Done(_)))
+                        .collect();
+                    let labels = values.iter().map(|k| k.to_string()).collect();
+                    return (!values.is_empty()).then_some((DeclareKind::Option, labels, values));
+                }
                 Step::Action(ins) if ins.op == Op::Declare => {
                     let raw = ins.args[0].int() as u16;
                     let any = raw & declare::ANY != 0;
@@ -2722,7 +2746,7 @@ impl Duel {
     /// `vm_suspended`).
     pub(super) fn script_run(&mut self, link: &Link, eff: &EffectDecl, mut st: VmState, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let Some((s, _)) = self.script_of(eff, link.card) else { return true };
-        let env = Env::of_ctx(ctx);
+        let mut env = Env::of_ctx(ctx);
         let before = self.effect_player.replace(link.player);
         let before_link = self.effect_link.replace((link.is, link.targets.iter().map(|&(_, _, t)| t).collect()));
         let before_card = self.lasting.effect_card.replace(link.card);
@@ -2749,6 +2773,8 @@ impl Duel {
                         self.chain.push(link.clone());
                         return false;
                     }
+                    // A summon procedure's card is now the monster.
+                    env.this = ctx.this;
                 }
             }
         }
@@ -2956,11 +2982,15 @@ impl Duel {
                 .collect();
             for at in refs {
                 let Some(card) = self.field_card(at).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
-                let Some(eff) = self.card(card).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::MonsterReturned)).cloned() else { continue };
-                let whose = players_for(eff.whose, p);
-                let first = returned.iter().copied().find(|&r| whose.contains(&r.player) && self.script_conditions_hold(&eff, p, Some(at), Some(r)));
-                if let Some(r) = first {
-                    self.spawn_trigger(at, card, Trigger::MonsterReturned, Some(r));
+                // Each of its effects for it (Criosphinx has one for each
+                // player's monsters).
+                let effects: Vec<(usize, EffectDecl)> = self.card(card).map(|c| c.effects.iter().cloned().enumerate().filter(|(_, e)| e.trigger == Trigger::MonsterReturned).collect()).unwrap_or_default();
+                for (k, eff) in effects {
+                    let whose = players_for(eff.whose, p);
+                    let first = returned.iter().copied().find(|&r| whose.contains(&r.player) && self.script_conditions_hold(&eff, p, Some(at), Some(r)));
+                    if let Some(r) = first.filter(|_| !(matches!(at.loc, Location::SpellTrap | Location::FieldZone) && self.unresolved(at))) {
+                        self.spawn_effect(p, at, card, k, Some(r));
+                    }
                 }
             }
         }
@@ -4331,7 +4361,7 @@ impl Duel {
                     declare::ATTRIBUTE => (DeclareKind::Attribute, crate::effects::ATTRIBUTES.iter().map(|s| s.to_string()).collect()),
                     // Any name: `Action::DeclareName` keeps it on this card.
                     declare::CARD_NAME => (DeclareKind::Name, Vec::new()),
-                    declare::LEVEL => (DeclareKind::Option, Vec::new()),
+                    declare::LEVEL | declare::COUNT => (DeclareKind::Option, Vec::new()),
                     _ => {
                         let labels = match &i.args[1] {
                             crate::script::load::Arg::Str(q) => q.split('|').map(str::to_string).collect(),
@@ -4346,12 +4376,13 @@ impl Duel {
                 let n = ctx.declared.len();
                 // Skull Lair: the Levels of face-up monsters on the field,
                 // up to `max`; the value is the Level.
-                let max = (kind == declare::LEVEL).then(|| int(pop()));
+                let max = (kind == declare::LEVEL || kind == declare::COUNT).then(|| int(pop()));
                 if let Some(max) = max
                     && n < need
                 {
-                    let levels = self.levels_on_field(max);
-                    let options = levels.iter().map(|l| format!("Level {l}")).collect();
+                    // Blast Magician: 1 up to the most it can remove.
+                    let levels = if kind == declare::COUNT { (1..=max.max(0) as u16).collect() } else { self.levels_on_field(max) };
+                    let options = levels.iter().map(|l| if kind == declare::COUNT { l.to_string() } else { format!("Level {l}") }).collect();
                     self.declaring = Some((me, ctx.card, k, options, levels));
                     st.stack.push(Value::Int(max));
                     st.pc = i.at;
@@ -4700,7 +4731,7 @@ impl Duel {
                 {
                     let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
                     for whose in ps {
-                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false, draw: true });
+                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false, draw: true, at: None });
                     }
                 }
             }
@@ -4761,7 +4792,7 @@ impl Duel {
                     && let Some(effect) = self.card(ctx.card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Later))
                 {
                     let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
-                    let later = Later { player: me, turn: self.turn, whose: self.turn_player, card: ctx.card, owner, effect, same_turn: true, draw: false };
+                    let later = Later { player: me, turn: self.turn, whose: self.turn_player, card: ctx.card, owner, effect, same_turn: true, draw: false, at: ctx.this.filter(|r| r.loc == Location::Monster) };
                     if self.phase == Phase::End {
                         self.spawned.push(Todo::RunLater(later));
                     } else {
@@ -4795,7 +4826,7 @@ impl Duel {
                 {
                     let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
                     for whose in ps {
-                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false, draw: false });
+                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false, draw: false, at: None });
                     }
                 }
             }
@@ -4939,6 +4970,11 @@ impl Duel {
                         && let Some(uid) = self.field_card(r).map(|m| m.uid)
                     {
                         self.untributable.push(uid);
+                    }
+                    if flags & crate::script::op::TOKENS_NO_TRIBUTE_SUMMON_THIS_TURN != 0
+                        && let Some(uid) = self.field_card(r).map(|m| m.uid)
+                    {
+                        self.untributable_turn.push((uid, self.turn));
                     }
                     done.push(r);
                 }
