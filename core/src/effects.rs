@@ -600,6 +600,9 @@ pub enum Continuous {
     /// `field_treated_as(umi)`: while no Field Spell is face-up, the field
     /// is treated as that card (Maiden of the Aqua).
     FieldTreatedAs { card: u32 },
+    /// `name_becomes(umi)`: while face-up on the field, this card's name is
+    /// that card's (Forgotten Temple of the Deep).
+    NameBecomes { card: u32 },
     /// `trap_same_turn()`: 1 Trap Card a turn can be activated the turn it
     /// was Set (Temple of the Kings).
     TrapSameTurn,

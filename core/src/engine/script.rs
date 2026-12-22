@@ -279,7 +279,7 @@ impl Duel {
             3 => index(&crate::effects::ALL_RACES, self.races_of(r)),
             4 => index(&ALL_ATTRIBUTES, self.attributes_of(r)),
             // Its name: alternate arts are one card (`Idents::name_code`).
-            5 => Value::Int(self.card_seen(r).map_or(0, |id| self.db.alt_art(id)) as i32),
+            5 => Value::Int(self.name_on_field(r).or_else(|| self.card_seen(r).map(|id| self.db.alt_art(id))).unwrap_or(0) as i32),
             // Equip Cards equipped to it (Maha Vailo).
             6 => Value::Int(if on_field { self.equips_of(r).len() as i32 } else { 0 }),
             // As printed (Karate Man doubles it).

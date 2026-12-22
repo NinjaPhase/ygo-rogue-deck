@@ -1,6 +1,23 @@
 // Collector's Pack: Duelist of Destiny Version (OCG 2015-?; CPD2): the cards
 // with effects Rogue Mode uses. Labels are the cards' current text.
 
+card comic_hand {
+    lists: { toon_world: mention };
+    effect {
+        label: "If you control \"Toon World\", equip to an opponent's monster. Take control of it. It is treated as a Toon monster. If your opponent controls no Toon monsters, it can attack your opponent directly. If \"Toon World\" is not on the field, destroy this card.";
+        condition: [ on_field(name == toon_world, $user) ];
+        continuous: [
+            treated_as_toon(equipped),
+            can_attack_directly(equipped & count(face_up & toon, $opp.monster_zone) == 0),
+            destroy_unless(on_field(name == toon_world))
+        ];
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            equip($target.1, 0, 0, control = true)
+        ];
+    }
+}
+
 card toon_mask {
     effect {
         label: "If you control \"Toon World\": Target 1 face-up monster your opponent controls; Special Summon 1 Toon monster from your hand or Deck, whose Level is less than or equal to the Level/Rank of that monster, ignoring its Summoning conditions.";

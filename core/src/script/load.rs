@@ -624,6 +624,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 },
                 continuous::GAINS_PER_SPELL => Continuous::GainsPerSpell { atk: x },
                 continuous::FIELD_TREATED_AS => Continuous::FieldTreatedAs { card: x as u32 },
+                continuous::NAME_BECOMES => Continuous::NameBecomes { card: x as u32 },
                 continuous::TRAP_SAME_TURN => Continuous::TrapSameTurn,
                 continuous::DESTROYED_WITH => Continuous::DestroyedWith { card: x as u32 },
                 continuous::ORIGINAL_STATS => Continuous::OriginalStats { atk: x, def: y },

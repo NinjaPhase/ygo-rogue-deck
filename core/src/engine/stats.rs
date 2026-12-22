@@ -795,6 +795,20 @@ impl Duel {
         self.card(m.card)?.continuous().find_map(want)
     }
 
+    /// The name a face-up card on the field has by its own effect
+    /// (`name_becomes(umi)`: Forgotten Temple of the Deep), unless negated.
+    pub(super) fn name_on_field(&self, r: CardRef) -> Option<CardId> {
+        let f = self.field_card(r).filter(|f| matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone) && f.position.is_face_up())?;
+        if self.negated_at(r) {
+            return None;
+        }
+        let card = self.card(f.card)?.continuous().find_map(|c| match c {
+            Continuous::NameBecomes { card } => Some(*card as CardId),
+            _ => None,
+        })?;
+        Some(self.db.alt_art(card))
+    }
+
     /// The face-up Toon at `r`: the card it needs (Toon World).
     pub(super) fn toon_world_of(&self, r: CardRef) -> Option<CardId> {
         self.own_lasting(r, |c| match c {
@@ -837,7 +851,8 @@ impl Duel {
 
     /// A face-up Toon monster at `r` (what a Toon must attack).
     pub(super) fn is_toon(&self, r: CardRef) -> bool {
-        self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Toon))
+        self.field_card(r).is_some_and(|m| m.position.is_face_up())
+            && (self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Toon)) || self.rule_holds(rule::TREATED_AS_TOON, r))
     }
 
     /// Whether the monster at `r` is in a position to attack: Attack

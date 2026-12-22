@@ -656,7 +656,7 @@ pub const FUNCTIONS: &[&str] = &[
     "no_tributes", "summon_without_tributes_alone", "fewer_tributes", "negate_first_spell_targeting", "cannot_be_tributed_for_summon", "no_traps_on_normal_summon", "leave_together", "place_face_up", "no_grave_banish", "keep", "collect_equips", "change_attacker", "destroy_at_damage_step_end", "controller_turns_equipped", "destroyed_by_opponent", "no_special_summons", "no_direct_attack", "one_attacker", "no_hand_limit", "gain_damage", "attribute_becomes", "no_summons_except", "summoned_from_graveyard", "negate_battle_destroyed", "negate_spells_targeting", "negate_traps_targeting", "banish_battle_destroyed", "opponent_cannot_attack", "second_attack_if_monster", "monster_grave_damage", "paid_lp", "half_lp_paid_last_turn", "level_sum_possible", "select_level_sum", "face_down_cannot_be_attacked", "battle_step", "extra_attack", "discarded_or_tributed", "at_end_phase_this_turn", "normal_draw", "as_trap_monster", "damage_calculation",
     "piercing_this_turn", "direct_attack_this_turn", "swap_deck_and_graveyard", "trap_from_hand_this_turn", "destroy_at_standby", "rearrange_face_down",
     "roll_off", "remember", "make_direct_attack", "protect_set_spell_traps", "advance_turn_count", "skip_draw_phases", "to_deck_face_up", "can_battle", "choose_effect",
-    "double_tribute", "destroy_in_standby", "original_stats_while", "gains_per_spell", "field_treated_as", "destroyed_with", "trap_same_turn", "can_tribute",
+    "double_tribute", "destroy_in_standby", "original_stats_while", "gains_per_spell", "field_treated_as", "name_becomes", "destroyed_with", "trap_same_turn", "can_tribute",
     "turned_face_up", "defeats", "attacks_face_down", "destroyed_while_set", "damage_step_end_flipped", "treated_as",
     "add_counter", "counters", "spell_counters", "atk_becomes", "battle_damage_becomes", "last_turn", "monster_returned_to_hand", "copy_spell", "equip_from_graveyard", "equip_card_equipped", "equip_card_left_field", "targets_chosen", "excavate_spell_trap", "highest_level_sent_to_graveyard", "kept_by_this", "tribute_materials", "add_spell_counters", "remove_spell_counters", "remove_field_spell_counters", "clear_spell_counters", "must_attack_this_turn", "must_attack_only", "attack_all_this_turn", "only_attacker_this_turn", "swap_original_atk", "set_def_this_turn", "share_lp", "lower_hand_levels_this_turn", "no_activation_this_turn", "banish_kept", "banish_until_end_phase", "return_to_field", "to_extra_deck_at_end_phase", "cannot_attack_directly", "negate_destroyed_this_turn", "negate_effects", "cannot_be_destroyed_by_spell_traps", "cannot_be_destroyed_by_untargeted_spell_traps", "negate_monster_effects_targeting_only", "control_cannot_switch", "control_returns_to_owners", "to_attack_position", "battle_damage_to_opponent", "destroy_weaker_attackers", "gains_battler_original_atk", "unaffected_by_other_spells", "battlers_original_atk_200", "control_face_up", "fusion_summon_only", "at_draw_phase", "set_base_stats", "register_battle_damage", "add_shield", "destroy_battled_at_battle_end", "battle_damage_amount", "main_phase_1", "redo_coin_toss", "deck_top_revealed", "gains_become_damage", "no_spirit_return", "choose_attack_targets", "direct_attack_only", "halve_battle_damage", "attack_all", "cannot_be_destroyed_by_targeting", "cannot_be_destroyed_by_effects", "lower_level", "copy_linked_stats", "fusion_materials", "damage_step", "shuffle_deck", "to_deck_bottom", "keep_counters_while", "position_changed", "only_attacked", "attack_tribute",
     "direct_damage", "last_battle_damage", "destroy_at_battle_end", "negate_attack", "direct_attack_if", "to_other_hand",
@@ -1073,12 +1073,16 @@ impl Cx<'_> {
                 Ok((op::continuous::SPELL_COUNTERS, 0, 0, max, per))
             }
             // Maiden of the Aqua; the Toons that go with Toon World.
-            ("field_treated_as" | "destroyed_with", [Expr { kind: ExprKind::Ident(name), pos }]) => {
+            ("field_treated_as" | "destroyed_with" | "name_becomes", [Expr { kind: ExprKind::Ident(name), pos }]) => {
                 let code = self.idents.name_code(name).or_else(|m| self.err(pos, m))?;
-                let kind = if f == "destroyed_with" { op::continuous::DESTROYED_WITH } else { op::continuous::FIELD_TREATED_AS };
+                let kind = match f.as_str() {
+                    "destroyed_with" => op::continuous::DESTROYED_WITH,
+                    "name_becomes" => op::continuous::NAME_BECOMES,
+                    _ => op::continuous::FIELD_TREATED_AS,
+                };
                 Ok((kind, 0, 0, code as i32, 0))
             }
-            ("field_treated_as" | "destroyed_with", _) => self.err(&e.pos, format!("`{f}` takes a card: field_treated_as(umi), destroyed_with(toon_world)")),
+            ("field_treated_as" | "destroyed_with" | "name_becomes", _) => self.err(&e.pos, format!("`{f}` takes a card: field_treated_as(umi), destroyed_with(toon_world), name_becomes(umi)")),
             // Temple of the Kings.
             ("trap_same_turn", []) => Ok((op::continuous::TRAP_SAME_TURN, 0, 0, 0, 0)),
             ("trap_same_turn", _) => self.err(&e.pos, "`trap_same_turn` takes nothing: trap_same_turn()"),

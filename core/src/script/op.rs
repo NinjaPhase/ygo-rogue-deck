@@ -1714,6 +1714,9 @@ pub mod rule {
     /// monsters it holds for can't be targeted by monster effects, of either
     /// player, this turn (Amazoness Scouts).
     pub const UNTARGETABLE_BY_MONSTERS: u16 = 223;
+    /// `treated_as_toon(<filter>)`: the monsters it holds for are treated as
+    /// Toon monsters (Comic Hand: `equipped`).
+    pub const TREATED_AS_TOON: u16 = 224;
     /// Added to a `this_turn(...)` rule's number: it holds only for the
     /// cards the filter held for as it resolved (`this_turn(<rule>(<filter>),
     /// current)`: Amazoness Scouts), not those that come later.
@@ -1822,6 +1825,7 @@ pub mod rule {
         ("bottom_battle_destroyed", BOTTOM_BATTLE_DESTROYED),
         ("optional_spirit_return", OPTIONAL_SPIRIT_RETURN),
         ("equip_destroyed_instead", EQUIP_DESTROYED_INSTEAD),
+        ("treated_as_toon", TREATED_AS_TOON),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -1924,6 +1928,9 @@ pub mod continuous {
     /// `field_treated_as(umi)`: the field is treated as that card while no
     /// Field Spell is face-up (Maiden of the Aqua).
     pub const FIELD_TREATED_AS: u16 = 61;
+    /// `name_becomes(umi)`: while this card is face-up on the field, its name
+    /// is that card's (Forgotten Temple of the Deep).
+    pub const NAME_BECOMES: u16 = 185;
     /// `trap_same_turn()`: its controller can activate 1 Trap Card each turn
     /// the turn it was Set (Temple of the Kings).
     pub const TRAP_SAME_TURN: u16 = 62;
