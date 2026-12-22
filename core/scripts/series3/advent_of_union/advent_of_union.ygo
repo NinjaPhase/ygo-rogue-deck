@@ -432,6 +432,7 @@ card thunder_of_ruler {
 card spell_shield_type_8 {
     effect {
         label: "Activate 1 of these effects. ● When a Spell Card is activated that targets exactly 1 monster on the field: Negate the activation, and if you do, destroy it. ● When a Spell Card is activated: Send 1 Spell Card from your hand to the Graveyard; negate the activation, and if you do, destroy it.";
+        smart: opponent;
         condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];
         // None sent: the first effect, against exactly 1 monster targeted.
         cost: [ send_to_graveyard(select(spell, 1, $user.hand, optional_if = targets_one_monster())) ];

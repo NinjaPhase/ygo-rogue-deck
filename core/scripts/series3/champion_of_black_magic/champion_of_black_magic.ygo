@@ -518,6 +518,7 @@ card disarmament {
 card anti_spell {
     effect {
         label: "Remove 2 Spell Counters on your side of the field to negate the activation of a Spell Card and destroy it.";
+        smart: opponent;
         condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0, sum(spell_counters, face_up, $user.field) >= 2 ];
         cost: [ remove_field_spell_counters($user, 2) ];
         resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
@@ -559,6 +560,7 @@ card dark_paladin {
     materials: [dark_magician, buster_blader];
     effect {
         label: "\"Dark Magician\" + \"Buster Blader\" Must be Fusion Summoned. When a Spell Card is activated (Quick Effect): You can discard 1 card; negate the activation, and if you do, destroy it. This card must be face-up on the field to activate and to resolve this effect. Gains 500 ATK for each Dragon monster on the field and in the GYs.";
+        smart: opponent;
         speed: quick;
         damage_step: true;
         condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];

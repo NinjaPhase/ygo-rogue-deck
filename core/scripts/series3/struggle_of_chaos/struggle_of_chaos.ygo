@@ -391,6 +391,7 @@ card troop_dragon {
 card the_dragons_bead {
     effect {
         label: "Discard 1 card from your hand. Negate the effect of a Trap Card that targets 1 face-up Dragon-Type monster and destroy the Trap Card.";
+        smart: opponent;
         condition: [ when(card_activated($user | $opp)), count(trap, $event.card) > 0, count(face_up & race == DRAGON & on_field, targets_of($event.card)) > 0 ];
         cost: [ discard(select(card, 1, $user.hand)) ];
         resolve: [ negate_effect($event.card, 1), destroy($out.1) ];
@@ -401,6 +402,7 @@ card the_dragons_bead {
     }
     effect {
         label: same;
+        smart: opponent;
         from: field;
         condition: [ when(card_activated($user | $opp)), count(trap, $event.card) > 0, count(face_up & race == DRAGON & on_field, targets_of($event.card)) > 0 ];
         cost: [ discard(select(card, 1, $user.hand)) ];
@@ -483,6 +485,7 @@ card dark_balter_the_terrible {
     summon_condition: materials_only;
     effect {
         label: "\"Possessed Dark Soul\" + \"Frontier Wiseman\" A Fusion Summon of this monster can only be conducted with the above Fusion Material Monsters. When a Normal Spell Card is activated, negate the effect by paying 1000 Life Points. The effect of an Effect Monster that this monster destroys as a result of battle is negated.";
+        smart: opponent;
         speed: quick;
         condition: [ when(card_activated($user | $opp)), count(spell & normal, $event.card) > 0 ];
         cost: [ pay_lp($user, 1000) ];
@@ -499,6 +502,7 @@ card ryu_senshi {
     summon_condition: materials_only;
     effect {
         label: "\"Warrior Dai Grepher\" + \"Spirit Ryu\" A Fusion Summon of this card can only be done with the above Fusion Materials. When a Normal Trap Card is activated (Quick Effect): You can pay 1000 LP; negate that effect. This card must be face-up on the field to activate and to resolve this effect. Negate the effects of any Spell Card that targets this card and destroy it.";
+        smart: opponent;
         speed: quick;
         condition: [ when(card_activated($user | $opp)), count(trap & normal, $event.card) > 0 ];
         cost: [ pay_lp($user, 1000) ];

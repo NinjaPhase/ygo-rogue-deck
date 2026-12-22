@@ -267,6 +267,7 @@ card royal_command {
 card riryoku_field {
     effect {
         label: "When a Spell Card that targets exactly 1 monster on the field (and no other cards) is activated: Negate the activation, and if you do, destroy it.";
+        smart: opponent;
         condition: [
             when(card_activated($user | $opp)), count(spell, $event.card) > 0,
             count(targets_of($event.card)) == 1, count(monster, targets_of($event.card, ($user | $opp).monster_zone)) == 1

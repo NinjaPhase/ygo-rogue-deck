@@ -1028,14 +1028,33 @@ impl Duel {
     /// opponent;`, Mystical Space Typhoon) doesn't count unless it can
     /// target one of them.
     pub(super) fn wants_window(&self, p: PlayerId, cause: WindowCause) -> bool {
-        self.stop_always[p] || self.responses(p, cause).iter().any(|a| !self.smart_idle(p, a))
+        self.stop_always[p] || self.responses(p, cause).iter().any(|a| !self.smart_idle(p, a, Some(cause)))
     }
 
     /// Whether `a` is an activation of a `smart: opponent;` effect that
-    /// targets none of the opponent's cards.
-    fn smart_idle(&self, p: PlayerId, a: &Action) -> bool {
+    /// targets none of the opponent's cards. One with no targets (Magic
+    /// Jammer, Solemn Judgment) is idle unless the card the window answers
+    /// is the opponent's: the link just activated, or the monster summoned.
+    fn smart_idle(&self, p: PlayerId, a: &Action, cause: Option<WindowCause>) -> bool {
         let Action::Activate { source, targets } = a else { return false };
-        self.smart_opponent_at(*source) && !targets.iter().any(|t| t.player != p)
+        let Some(id) = self.card_at(*source) else { return false };
+        let Some((_, e)) = self.usable_effect_in(*source, id, cause.or(self.window.map(|w| w.cause))).filter(|(_, e)| e.smart_opponent) else { return false };
+        // A cost's picks (Magic Jammer's discard) aren't targets.
+        let targets = &targets[self.script_cost_picks(e, id, targets.len()).min(targets.len())..];
+        if targets.is_empty() {
+            return self.answered_player(cause) != Some(opponent(p));
+        }
+        !targets.iter().any(|t| t.player != p)
+    }
+
+    /// Whose card a window opened for `cause` answers: the last link's
+    /// activator, or the controller of the monster summoned.
+    fn answered_player(&self, cause: Option<WindowCause>) -> Option<PlayerId> {
+        match cause? {
+            WindowCause::Chain => self.chain.last().map(|l| l.player),
+            WindowCause::Summon(r) | WindowCause::WouldSummon(r) => Some(r.player),
+            _ => None,
+        }
     }
 
     /// Whether the effect the card at `source` would use now is `smart:
@@ -1052,13 +1071,14 @@ impl Duel {
         if self.stop_always[p] {
             return acts;
         }
-        let in_window = self.window.is_some();
+        let cause = self.window.map(|w| w.cause);
+        let in_window = cause.is_some();
         let keeps = |a: &Action| -> bool {
             let Action::Activate { source, .. } = a else { return true };
-            if !self.smart_idle(p, a) {
+            if !self.smart_idle(p, a, cause) {
                 return true;
             }
-            let any_opp = acts.iter().any(|b| matches!(b, Action::Activate { source: s, .. } if s == source) && !self.smart_idle(p, b));
+            let any_opp = acts.iter().any(|b| matches!(b, Action::Activate { source: s, .. } if s == source) && !self.smart_idle(p, b, cause));
             !in_window && !any_opp
         };
         acts.iter().filter(|a| keeps(a)).cloned().collect()

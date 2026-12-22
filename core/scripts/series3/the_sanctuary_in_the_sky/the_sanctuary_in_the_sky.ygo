@@ -482,6 +482,7 @@ card draining_shield {
 card armor_break {
     effect {
         label: "Negate the activation of an Equip Spell Card and destroy it.";
+        smart: opponent;
         condition: [ when(card_activated($user | $opp)), count(spell & equip_card, $event.card) > 0 ];
         resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
     }

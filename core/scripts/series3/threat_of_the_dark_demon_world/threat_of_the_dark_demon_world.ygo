@@ -512,6 +512,7 @@ card dice_re_roll {
 card spell_vanishing {
     effect {
         label: "Discard 2 cards from your hand. Negate the activation of a Spell Card and destroy it. Also, look at your opponent's hand and Deck and if you find any Spell Cards of the same name as the destroyed Spell Card, send all of them to the Graveyard.";
+        smart: opponent;
         condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];
         cost: [ discard(select(card, 2, $user.hand)) ];
         resolve: [

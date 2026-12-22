@@ -438,6 +438,7 @@ card pyramid_energy {
 card tutan_mask {
     effect {
         label: "When a Spell/Trap Card is activated that targets exactly 1 Zombie monster on the field (and no other cards): Negate the activation, and if you do, destroy it.";
+        smart: opponent;
         condition: [
             when(card_activated($user | $opp)),
             count(targets_of($event.card)) == 1,
@@ -485,6 +486,7 @@ card bottomless_shifting_sand {
 card curse_of_royal {
     effect {
         label: "Negate the activation and the effect of a Spell or Trap Card that includes the effect of destroying 1 Spell or Trap Card and destroy it.";
+        smart: opponent;
         condition: [ when(card_activated($user | $opp)), count(destroys_one_spell_trap, $event.card) > 0 ];
         resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
     }

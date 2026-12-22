@@ -446,6 +446,7 @@ card royal_oppression {
     }
     effect {
         label: "Either player can pay 800 Life Points to negate the Special Summon of a monster(s) and destroy those cards.";
+        smart: opponent;
         from: field;
         both_players: true;
         condition: [ when(would_be_summoned($user | $opp)), count(special_summoned, $event.card) > 0 ];
@@ -454,6 +455,7 @@ card royal_oppression {
     }
     effect {
         label: "Either player can pay 800 Life Points to negate an effect that Special Summons a monster(s), and destroy that card.";
+        smart: opponent;
         from: field;
         both_players: true;
         condition: [ when(activated($user | $opp)), count(summons_monsters, $event.card) > 0 ];

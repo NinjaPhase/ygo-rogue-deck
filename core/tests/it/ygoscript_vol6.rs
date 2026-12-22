@@ -279,6 +279,40 @@ fn magic_jammer_discards_to_negate_a_spell() {
     assert!(d.players[0].graveyard.contains(&POT_OF_GREED));
 }
 
+/// Smart Activation (rule `smart-activation`): Magic Jammer stops its
+/// player for the opponent's Spell, not their own; FULL CHAIN offers it
+/// for their own too.
+#[test]
+fn magic_jammer_stops_only_for_the_opponents_spell() {
+    let mut d = duel(&[POT_OF_GREED, SUMMONED_SKULL]);
+    set_trap(&mut d, 0, 0, MAGIC_JAMMER);
+    activate(&mut d, POT_OF_GREED, vec![]);
+    assert!(!matches!(d.prompt().kind, PromptKind::Window { .. }), "{:?}", d.prompt());
+    assert_eq!(d.players[0].graveyard.last(), Some(&POT_OF_GREED));
+    // FULL CHAIN: offered against its own Spell.
+    let mut d = duel(&[POT_OF_GREED, SUMMONED_SKULL]);
+    set_trap(&mut d, 0, 0, MAGIC_JAMMER);
+    d.set_full_chain(0, true);
+    activate(&mut d, POT_OF_GREED, vec![]);
+    pass_until(&mut d, 0);
+    assert!(!options_at(&d, CardRef::spell_trap(0, 0)).is_empty());
+    // The opponent's Spell: it stops.
+    let mut d = duel(&[POT_OF_GREED]);
+    set_trap(&mut d, 1, 0, MAGIC_JAMMER);
+    d.players[1].hand = vec![SUMMONED_SKULL].into();
+    activate(&mut d, POT_OF_GREED, vec![]);
+    assert_eq!(d.prompt().player, 1);
+    assert!(matches!(d.prompt().kind, PromptKind::Window { .. }));
+}
+
+/// Pass windows till `p` is asked.
+fn pass_until(d: &mut Duel, p: PlayerId) {
+    while d.prompt().player != p && matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
+    assert!(matches!(d.prompt().kind, PromptKind::Window { .. }) && d.prompt().player == p, "{:?}", d.prompt());
+}
+
 #[test]
 fn magic_jammer_needs_a_card_to_discard_and_a_spell() {
     let mut d = duel(&[POT_OF_GREED]);

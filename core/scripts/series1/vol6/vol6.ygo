@@ -117,12 +117,14 @@ card great_moth {
 card solemn_judgment {
     effect {
         label: "When a monster(s) would be Summoned, OR a Spell/Trap Card is activated: Pay half your LP; negate the Summon or activation, and if you do, destroy that card.";
+        smart: opponent;
         condition: [ when(would_be_summoned($user | $opp)) ];
         cost: [ pay_lp($user, half) ];
         resolve: [ negate_summon($event.card, 1), destroy($out.1) ];
     }
     effect {
         label: same;
+        smart: opponent;
         condition: [ when(card_activated($user | $opp)) ];
         cost: [ pay_lp($user, half) ];
         resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
@@ -132,6 +134,7 @@ card solemn_judgment {
 card horn_of_heaven {
     effect {
         label: "When a monster(s) would be Summoned: Tribute 1 monster; negate the Summon, and if you do, destroy that monster(s).";
+        smart: opponent;
         condition: [ when(would_be_summoned($user | $opp)) ];
         cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
         resolve: [ negate_summon($event.card, 1), destroy($out.1) ];
@@ -141,6 +144,7 @@ card horn_of_heaven {
 card magic_jammer {
     effect {
         label: "When a Spell Card is activated: Discard 1 card; negate the activation, and if you do, destroy it.";
+        smart: opponent;
         condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];
         cost: [ discard(select(card, 1, $user.hand)) ];
         resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
@@ -150,6 +154,7 @@ card magic_jammer {
 card seven_tools_of_the_bandit {
     effect {
         label: "When a Trap Card is activated: Pay 1000 LP; negate the activation, and if you do, destroy it.";
+        smart: opponent;
         condition: [ when(card_activated($user | $opp)), count(trap, $event.card) > 0 ];
         cost: [ pay_lp($user, 1000) ];
         resolve: [ negate_activation($event.card, 1), destroy($out.1) ];

@@ -220,7 +220,10 @@ PSCT punctuation says where each part of the text goes.
   stops only when there is something to activate, and a card marked
   `smart: opponent;` (Mystical Space Typhoon) counts only when it can
   target an opponent's card, offering only those; FULL CHAIN offers its
-  user's own cards too. An effect whose only possible target is the
+  user's own cards too. A `smart: opponent;` effect with no targets (Magic
+  Jammer, Solemn Judgment: every negator that answers either player's card
+  or summon) counts only when what the window answers is the opponent's:
+  the link just activated, or the monster being summoned. An effect whose only possible target is the
   monster the window answers (Trap Hole's summoned monster, Magic
   Cylinder's attacker) needs no pick: activating it chose it. (user)
 - `no-condition-is-ignition` - An effect with no `condition:` and no
