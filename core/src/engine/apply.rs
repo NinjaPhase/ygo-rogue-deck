@@ -411,6 +411,18 @@ impl Duel {
         self.check_monster_rules(ev);
         self.check_field_limit();
         self.check_lasting(ev);
+        // The Winged Dragon of Ra's gain: gone once its effects are negated.
+        for p in 0..2 {
+            for z in 0..5 {
+                let r = CardRef::monster(p, z);
+                let kept = self.field_card(r).is_some_and(|m| m.boosts.iter().any(|&(_, _, t)| t == super::script::UNTIL_NEGATED_BOOST));
+                if kept && self.negated_at(r) {
+                    if let Some(m) = self.field_card_mut(r) {
+                        m.boosts.retain(|&(_, _, t)| t != super::script::UNTIL_NEGATED_BOOST);
+                    }
+                }
+            }
+        }
         // Banished instead of sent to the GY (Banisher of the Light).
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });

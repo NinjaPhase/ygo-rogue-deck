@@ -2255,7 +2255,7 @@ impl Cx<'_> {
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to`, `select` and `by = $opp`)")),
                 ("swap_atk_def" | "boost" | "keep_position" | "negate", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
                 // Bazoo the Soul-Eater; Zombyra the Dark.
-                ("boost", "until", ExprKind::Ident(u)) if u == "end_of_opponents_turn" || u == "face_up" || u == "battle_phase_end" || u == "damage_calculation" || u == "end_of_next_turn" => until = Some(u.clone()),
+                ("boost", "until", ExprKind::Ident(u)) if u == "end_of_opponents_turn" || u == "face_up" || u == "battle_phase_end" || u == "damage_calculation" || u == "end_of_next_turn" || u == "negated" => until = Some(u.clone()),
                 // Goblin Attack Force: till the End Phase of your next turn.
                 ("keep_position", "until", ExprKind::Ident(u)) if u == "end_of_next_turn" => until = Some(u.clone()),
                 ("negate", _, _) => return self.err(&a.pos, "`negate` as a step takes `until = end_of_turn`"),
@@ -3330,6 +3330,9 @@ impl Cx<'_> {
                         "damage_calculation" => 3,
                         // Juragedo: through the turn after this one.
                         "end_of_next_turn" => 4,
+                        // While face-up, gone for good once its own effects
+                        // are negated (The Winged Dragon of Ra).
+                        "negated" => 5,
                         _ => 0,
                     });
                     self.want(&args[0], pred, &[Ty::Cards])?;

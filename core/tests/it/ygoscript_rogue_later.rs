@@ -1041,3 +1041,29 @@ fn trap_of_darkness_does_nothing_if_its_trap_left_the_graveyard() {
     assert_eq!(d.players[0].hand.len(), 0, "no draw");
     assert_eq!(lp(&d)[0], 2000);
 }
+
+const SKILL_DRAIN: CardId = 82732705;
+const SILENT_SWORDSMAN_LV7_: CardId = 37267041;
+
+#[test]
+fn ras_gain_is_gone_for_good_once_its_effects_are_negated() {
+    let mut d = god_duel(RA);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0, 1, 2] }).unwrap();
+    settle(&mut d);
+    let z = god_at(&d, RA).expect("summoned");
+    assert_eq!(d.atk(m(0, z)), 7900);
+    face_up_trap(&mut d, 0, 1, SKILL_DRAIN);
+    settle(&mut d);
+    d.apply(Action::NextPhase).unwrap();
+    d.players[0].spell_traps[1] = None;
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!((d.atk(m(0, z)), d.def(m(0, z))), (0, 0));
+}
+
+#[test]
+fn silent_swordsman_lv7_cant_be_brought_back_from_the_graveyard() {
+    let mut d = coin_duel(0);
+    d.players[0].graveyard = vec![SILENT_SWORDSMAN_LV7_, SILVER_FANG].into();
+    d.players[0].hand = vec![REBORN].into();
+    assert_eq!(options_at(&d, hand0()), vec![vec![CardRef::new(0, Location::Grave, 1)]]);
+}

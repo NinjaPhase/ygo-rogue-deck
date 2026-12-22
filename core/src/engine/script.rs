@@ -24,6 +24,9 @@ pub(super) const BATTLE_PHASE_BOOST: u32 = u32::MAX - 1;
 /// A boost's `until` for one during this damage calculation only (Cipher
 /// Soldier): added after anything that sets the ATK, taken off after it.
 pub(super) const DAMAGE_CALC_BOOST: u32 = u32::MAX - 2;
+/// A boost's `until` for one kept while the card is face-up, and lost for
+/// good once the card's effects are negated (The Winged Dragon of Ra).
+pub(super) const UNTIL_NEGATED_BOOST: u32 = u32::MAX - 3;
 const MONSTER_ZONE_CODE: u16 = 4;
 
 /// A value on the VM's stack.
@@ -4510,6 +4513,8 @@ impl Duel {
                     DAMAGE_CALC_BOOST
                 } else if mode == 4 {
                     self.turn + 1
+                } else if mode == 5 {
+                    UNTIL_NEGATED_BOOST
                 } else if self.turn_player == me {
                     self.turn + 1
                 } else {

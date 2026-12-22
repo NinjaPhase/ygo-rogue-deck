@@ -733,6 +733,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `no_damage_this_turn(player)` | They take no damage of any kind for the rest of this turn (Card of Demise); the LP loss of `lose_lp` is no damage |
 | `raise_level(cards)` | Each face-up monster's Level goes up by 1 for as long as it is face-up on the field (Ancient Dragon) |
 | `boost(cards, atk, def, until = end_of_next_turn)` | Till the end of the turn after this one (Juragedo) |
+| `boost(cards, atk, def, until = negated)` | While it stays face-up on the field, and lost for good once the card's effects are negated (The Winged Dragon of Ra) |
 | `swap_original_atk(a, b)` | The two face-up monsters' original ATK change places till the end of the turn (Amazoness Spellcaster) |
 | `set_def_this_turn(cards, n)` | Their DEF becomes `n` till the end of the turn (Unity) |
 | `add_spell_counters(cards, n)`, `remove_spell_counters(cards, n)` | Spell Counters on face-up cards that can hold them (`spell_counters(...)`, rule `spell-counters`); adding stops at their maximum. Also in a `cost:` (Pitch-Black Power Stone) |

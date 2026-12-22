@@ -2064,8 +2064,8 @@ Alphabetical.
   unaffected by Spells, can be sent) that lists an "LV" monster in its text
   that is in the hand or Deck and could be Special Summoned; that monster is
   Special Summoned ignoring its Summoning conditions, and is then properly
-  summoned (Horus LV8 can come back with Monster Reborn). (card text, OCG
-  rulings, for review)
+  summoned (which matters only for those that can be revived: Horus LV8 and
+  Silent Swordsman LV7 never can). (card text, OCG rulings, for review)
 - `inferno-fire-blast` - Its "Red-Eyes Black Dragon cannot attack the turn
   you activate this card" is an oath on its player's Red-Eyes Black Dragons,
   kept even if Inferno Fire Blast is negated; it can't be activated after one
@@ -2502,7 +2502,8 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   monster effect that tosses exactly 1 coin, right on top of it, whoever's,
   in the Damage Step too, once per Chain per copy, while it is face-up then.
   Activated in chain to such an effect, the card itself may call the toss
-  too (its player is asked as it resolves). Either way it calls as it
+  too (its player is asked as it resolves; "Once per Chain" is the current
+  text, which ygopro and EDOPro script without). Either way it calls as it
   resolves, and only if the link right below is still that effect (a 2nd
   Lucky Chance on top of the 1st calls nothing, as ygopro's c96012004); if
   the coin then matches, its player draws 1 right after that effect
@@ -2512,8 +2513,9 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   while Ms. Judge was face-up and still face-up as it is about to resolve,
   its controller tosses 2 coins, with no chain, and 2 Heads negate that
   effect. Once per turn per player, spent on the toss whatever it shows. An
-  activation negated already isn't tossed for. (ygopro's c86767655, for
-  review)
+  activation negated already isn't tossed for; one that can't be negated
+  is tossed for all the same (as ygopro; EDOPro skips it). (ygopro's
+  c86767655, for review)
 - `proton-blast` - Face-up as an activated effect that tosses coins
   (Spells, Traps and monsters, either player's) is activated, and still
   face-up after it resolves: right then, with no chain, it applies by the
@@ -2522,7 +2524,10 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   not targeted), 3+ they look at the opponent's hand and discard 1 of it.
   Once per turn per copy, spent only when it applies. Its GY effect answers
   the activation of an effect that tosses 2 or more coins, either player's;
-  every coin of that effect is Heads. (ygopro's c49511705, for review)
+  every coin of that effect is Heads. ygopro and EDOPro spend the once per
+  turn on the first coin effect activated, even with no Heads; the text
+  ("immediately after it resolves, apply") is followed instead. (ygopro's
+  c49511705, for review)
 - `trap-of-darkness` - Its activation targets a Normal Trap in its
   player's GY (not another Trap of Darkness) whose activation would be legal
   now, its conditions and what it answers included, but not its cost or its
@@ -2531,7 +2536,9 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   (Burst Breath's Tributed monster, `$out`, a declaration) can't be chosen
   (OCG Q&A). As it resolves, if that Trap is still in the GY, its effect
   applies as Trap of Darkness's, then it is banished; if it left the GY,
-  nothing applies (OCG Q&A, D.D. Crow). Not in the Damage Step. Under
+  nothing applies (OCG Q&A, D.D. Crow). "This card" in that Trap's effect
+  is Trap of Darkness (its effect "becomes" the Trap's; ygopro and EDOPro
+  likewise). Not in the Damage Step. Under
   Necrovalley it is negated (it would banish from the GY), and it can't be
   activated while cards in the GY can't be banished. (ygopro's c79766336,
   for review)
@@ -2546,7 +2553,8 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   takes nothing else. "Once per turn, during the End Phase, if this card was
   Special Summoned" is a mandatory trigger while it is face-up then (not
   face-down), and it is sent to the GY even if it was turned face-down in
-  answer (OCG ruling). Obelisk: its Tributes are a cost, itself allowed; it
+  answer (OCG ruling, kept over ygopro and EDOPro, which check it is still
+  face-up). Obelisk: its Tributes are a cost, itself allowed; it
   can't be activated once it has declared an attack this turn, and it can't
   declare one after. Slifer: its ATK/DEF go up by 1000 for each card in its
   controller's hand; its trigger, for the monsters summoned in face-up
@@ -2554,7 +2562,8 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   2000 ATK from each still face-up as it resolves (while it stays face-up)
   and destroys those that had more than 0 and now have 0 (OCG rulings).
   Ra: "?" ATK/DEF are 0; it pays all but 100 LP (with more than 100) and
-  keeps the amount as ATK/DEF while face-up; it can't be Special Summoned
+  keeps the amount as ATK/DEF while face-up, lost for good once its effects
+  are negated (`until = negated`, as ygopro and EDOPro); it can't be Special Summoned
   at all. (ygopro's c10000000, c10000020, c10000010, for review)
 - `tiki-soul` - While it is a Trap Monster (Special Summoned by its own
   effect: as "Magical Hats"' it has no effects), when an opponent's card
@@ -2565,7 +2574,10 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   Set, they are not destroyed (the battle damage still stands) and can be
   activated from the next turn. Not Tiki Soul itself, unless a 2nd Tiki
   Soul applies; not when the card would be banished or go elsewhere. No
-  chain. (STOR rulings, ygopro's c49514333, for review)
+  chain. ygopro and EDOPro check only the original type and the owner, so
+  they save a Continuous Trap Tiki Peace summoned; the text ("another Trap
+  Card you control", and Tiki Peace's "NOT treated as a Trap") is followed
+  instead. (STOR rulings, ygopro's c49514333, for review)
 - `tiki-peace` - Its Quick Effect is the Trap Monster's (Tiki Peace
   Special Summoned as an Effect Monster), once per turn by name. The
   Continuous Trap it Special Summons from the GY or banishment is a Normal
@@ -2625,9 +2637,9 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   (`own_procedure_only`). (OCG rulings, ygopro, for review)
 - `silent-swordsman-lv7` - "Must be Special Summoned by Silent Swordsman LV5,
   and cannot be Special Summoned by other ways" is `special_only(by =
-  silent_swordsman_lv5)`: LV5 and Level Up! summon it; once properly
-  summoned it can be brought back from the GY (the Level Modulation ruling
-  says it can't be before that), unlike Horus LV8's `no_revival`. "Negate
+  silent_swordsman_lv5), no_revival`: LV5 and Level Up! summon it, and
+  nothing brings it back from the GY, properly summoned or not, as Horus
+  LV8 (same wording; ygopro and EDOPro script both so). "Negate
   all Spell effects on the field" is Imperial Order's `negate(spell)`, both
   players' Spells; the activation stands. (OCG rulings, for review)
 - `mind-control` - The target may be face-down. "Cannot declare an attack or
