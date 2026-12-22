@@ -200,6 +200,11 @@ pub enum Trigger {
     /// sent together: a face-up monster's own trigger
     /// (`monsters_left_field`: Gigantic Cephalotus).
     MonstersLeftField,
+    /// Another Trap Card that is a monster battled an opponent's monster,
+    /// after damage calculation: a face-up monster's own trigger
+    /// (`trap_monster_battled`: Tiki Curse). The trigger's card is the
+    /// opponent's monster.
+    TrapMonsterBattled,
     /// The end of the Damage Step in which this monster was attacked, still
     /// on the field (Des Kangaroo).
     DamageStepEndAttacked,

@@ -395,6 +395,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 d.whose = controller(w);
                 Trigger::MonstersLeftField
             }
+            Some([ev, w, _]) if ev == event::TRAP_MONSTER_BATTLED => {
+                d.whose = controller(w);
+                Trigger::TrapMonsterBattled
+            }
             Some([ev, _, _]) if ev == event::CARDS_BANISHED => Trigger::CardsBanished,
             Some([ev, _, _]) if ev == event::DAMAGE_STEP_END_ATTACKED => Trigger::DamageStepEndAttacked,
             Some([ev, _, _]) if ev == event::SPELL_RESOLVED => Trigger::SpellResolved,

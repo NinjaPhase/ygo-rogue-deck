@@ -780,6 +780,11 @@ impl Duel {
                             if let Some(id) = self.card_at(at) {
                                 self.spawn_trigger_for(player, at, id, Trigger::DamageStepEndBattled, Some(other));
                             }
+                            // A Trap Card that is a monster: the face-up
+                            // monsters beside it answer (Tiki Curse).
+                            if at.loc == Location::Monster && self.trap_monster_at(at).is_some() {
+                                self.trap_monster_battled(at, other);
+                            }
                         }
                     }
                 }

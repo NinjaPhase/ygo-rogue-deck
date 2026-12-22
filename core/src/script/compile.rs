@@ -628,7 +628,7 @@ pub const FUNCTIONS: &[&str] = &[
     "attack_directly_this_turn", "host_before", "hit_directly", "equipped_atk", "can_special_summon", "sent_by_effect_of", "stays_on_field", "this_turn", "destroyed_when_targeted", "battle_damage_as_effect", "control_only_one", "graveyard_unaffected",
     "graveyard_locked", "opponent_monster_limit", "one_type_each", "two_normal_summons_each", "survives_equal_atk", "cannot_be_destroyed_by_battle_with",
     "opponent_cannot_target_one", "destroyed_instead_in_battle", "destroyed_instead", "damage_calculation_boost", "level", "material_type",
-    "took_effect_damage", "monsters_sent_to_graveyard", "monsters_left_field", "cards_banished", "spell_resolved", "destroyed_to_graveyard", "equipped_returned_to_hand", "banished", "spell_counted", "damage_step_end_attacked", "must_tribute",
+    "took_effect_damage", "monsters_sent_to_graveyard", "monsters_left_field", "trap_monster_battled", "cards_banished", "spell_resolved", "destroyed_to_graveyard", "equipped_returned_to_hand", "banished", "spell_counted", "damage_step_end_attacked", "must_tribute",
     "battle_damage_dealt", "has_activated", "counted_spell_of", "cards_banished_count", "draw_phase", "remove_counters", "cannot_be_tributed",
     "cannot_attack_while_face_up", "no_activations", "no_monster_effects", "no_spell_trap_activations", "no_spell_trap_sets",
     "negate_spell_traps_this_turn", "no_trap_cards", "monster_to_defense", "equipped_destroyed_by_battle", "equipped_destroyed", "negate_traps_this_turn", "cannot_attack_turns", "no_attacks_next_turn", "atk_by_name_this_turn", "no_effect_damage_this_turn", "lock_activation", "copy_chained_spell", "negate_monsters_this_turn", "forbid_names", "final_countdown", "redo_dice_this_turn", "direct_damage_becomes",
@@ -1361,7 +1361,7 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 0);
                 Ok(())
             }
-            "took_effect_damage" | "monsters_sent_to_graveyard" | "monsters_left_field" => {
+            "took_effect_damage" | "monsters_sent_to_graveyard" | "monsters_left_field" | "trap_monster_battled" => {
                 let who = match ev_args.as_slice() {
                     [w] => who_mask(w),
                     _ => None,
@@ -1373,6 +1373,7 @@ impl Cx<'_> {
                     match name.as_str() {
                         "took_effect_damage" => op::event::EFFECT_DAMAGE,
                         "monsters_left_field" => op::event::MONSTERS_LEFT_FIELD,
+                        "trap_monster_battled" => op::event::TRAP_MONSTER_BATTLED,
                         _ => op::event::MONSTERS_TO_GRAVEYARD,
                     },
                 );

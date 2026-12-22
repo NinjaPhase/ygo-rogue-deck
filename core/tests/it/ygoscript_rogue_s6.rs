@@ -1306,3 +1306,56 @@ fn swamp_mirrorer_needs_a_free_monster_zone() {
     }
     assert!(!can_activate(&d, CardRef::spell_trap(0, 0)));
 }
+
+// Tiki Curse.
+
+const TIKI_CURSE: CardId = 3129635;
+
+fn summon_trap(d: &mut Duel, zone: usize) {
+    let source = CardRef::spell_trap(0, zone);
+    let opts = options_at(d, source);
+    d.apply(Action::Activate { source, targets: opts[0].clone() }).unwrap();
+    pass_windows(d);
+}
+
+#[test]
+fn tiki_curse_special_summons_itself_as_a_rock_dark_effect_monster() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, TIKI_CURSE);
+    summon_trap(&mut d, 0);
+    let z = zone_of(&d, 0, TIKI_CURSE);
+    let r = CardRef::monster(0, z);
+    assert_eq!(stats(&d, 0, z), (1800, 1000));
+    assert_eq!(d.level_of(r), 4);
+    assert_eq!(d.races_of(r), vec!["rock".to_string()]);
+    assert_eq!(d.attributes_of(r), vec!["dark".to_string()]);
+}
+
+#[test]
+fn tiki_curse_destroys_the_monster_another_trap_monster_battled() {
+    let mut d = third_turn(&[]);
+    set_trap(&mut d, 0, 0, TIKI_CURSE);
+    set_trap(&mut d, 0, 1, SWAMP_MIRRORER);
+    place(&mut d, 1, 0, BLUE_EYES, Position::FaceUpDefense);
+    summon_trap(&mut d, 0);
+    summon_trap(&mut d, 1);
+    d.apply(Action::NextPhase).unwrap();
+    let z = zone_of(&d, 0, SWAMP_MIRRORER);
+    attack_monster(&mut d, z, 0);
+    run(&mut d);
+    assert!(grave(&d, 1, BLUE_EYES), "destroyed after damage calculation by Tiki Curse");
+    assert!(controls_monster(&d, 0, TIKI_CURSE));
+}
+
+#[test]
+fn tiki_curse_does_not_answer_its_own_battle() {
+    let mut d = third_turn(&[]);
+    set_trap(&mut d, 0, 0, TIKI_CURSE);
+    place(&mut d, 1, 0, BLUE_EYES, Position::FaceUpDefense);
+    summon_trap(&mut d, 0);
+    d.apply(Action::NextPhase).unwrap();
+    let z = zone_of(&d, 0, TIKI_CURSE);
+    attack_monster(&mut d, z, 0);
+    run(&mut d);
+    assert!(controls_monster(&d, 1, BLUE_EYES), "another Trap Card is needed");
+}

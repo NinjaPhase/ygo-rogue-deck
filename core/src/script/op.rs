@@ -2421,6 +2421,12 @@ pub mod event {
     /// holds for, sent together; a face-up monster's trigger (Gigantic
     /// Cephalotus). `$event.card` is it in the GY.
     pub const MONSTERS_LEFT_FIELD: u16 = 185;
+    /// `trap_monster_battled(<whose>)`: after damage calculation, another
+    /// Trap Card that is a monster, controlled by `whose` of this card's
+    /// controller, battled an opponent's monster that is still on the
+    /// field; a face-up monster's trigger (Tiki Curse). `$event.card` is
+    /// that opponent's monster.
+    pub const TRAP_MONSTER_BATTLED: u16 = 188;
     /// `cards_banished()`: cards were banished, from anywhere: once for
     /// those banished together (Soul Absorption).
     pub const CARDS_BANISHED: u16 = 74;
