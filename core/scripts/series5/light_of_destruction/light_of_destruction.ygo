@@ -20,3 +20,36 @@ card batteryman_charger {
         continuous: [ boost(this, 300, 300, per = count(face_up & race == THUNDER, $user.monster_zone)) ];
     }
 }
+
+// The draw needs it to have been flipped face-up while on the field, by any
+// means (ygopro's c56839613: a flag set by any flip, kept when it is turned
+// face-down again; flipped by Ceasefire it still draws, rule
+// `batteryman-micro-cell`).
+card batteryman_micro_cell {
+    effect {
+        label: "FLIP: Special Summon 1 Level 4 or lower \"Batteryman\" monster from your Deck, except \"Batteryman Micro-Cell\".";
+        condition: [ when(flipped(this)) ];
+        resolve: [ special_summon(select(archetype("Batteryman") & monster & level <= 4 & name != batteryman_micro_cell, 1, $user.deck, select = true)) ];
+    }
+    effect {
+        label: "After this card has been flipped face-up, when it is destroyed by battle and sent to the Graveyard, draw 1 card.";
+        condition: [ when(destroyed_by_battle(this)), count(died_flipped, this) > 0 ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+// A chain link in each of the opponent's Standby Phases (OCG ruling).
+// "Until the End Phase" reads "until the end of the turn" (OCG, 2014);
+// "Normal Summon" is not a Normal Set, and Special Summons are not stopped
+// (ygopro's c62784717).
+card tour_of_doom {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During your opponent's Standby Phase, toss a coin: ● Heads: Your opponent cannot Normal or Flip Summon until the End Phase. ● Tails: You cannot Normal or Flip Summon during your next turn.";
+        condition: [ during($opp.standby_phase) ];
+        resolve: [ if(toss_coins(1) == 1, [ no_normal_or_flip_summons($opp) ], [ no_normal_or_flip_summons_next_turn($user) ]) ];
+    }
+}

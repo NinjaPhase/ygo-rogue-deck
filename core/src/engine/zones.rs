@@ -478,6 +478,9 @@ impl Duel {
         let banish_bound = self.field_card(r).is_some_and(|f| f.tie.banish_bound);
         let face_up = self.field_card(r).is_some_and(|f| f.position.is_face_up());
         let attack_position = self.field_card(r).is_some_and(|f| f.position == Position::FaceUpAttack);
+        // It had been flipped face-up since it came to the field, by any
+        // means (Batteryman Micro-Cell).
+        let was_flipped = self.field_card(r).is_some_and(|f| f.flipped_turn.is_some());
         // Whose card effect destroyed it (Dark Necrofear); by battle, the
         // Damage Step's end records the monster's controller.
         let destroyed_by = if battle { None } else { self.effect_player };
@@ -592,6 +595,9 @@ impl Duel {
             self.lasting.died_in_battle.extend(is.map(|t| (t, attack_position)));
             if face_up && !self.attack_flipped.is_some_and(|f| Some(f) == me) {
                 self.lasting.died_face_up.extend(is);
+            }
+            if was_flipped {
+                self.lasting.died_flipped.extend(is);
             }
             let killer = self.battle_killer;
             self.spawn_trigger(at, card, Trigger::DestroyedByBattle, killer);

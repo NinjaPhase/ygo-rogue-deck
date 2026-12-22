@@ -584,6 +584,9 @@ pub enum Continuous {
     /// Tributing while it is the only card in the hand (Swift Gaia the
     /// Fierce Knight).
     NoTributeAlone,
+    /// It can be Normal Summoned (not Set) without Tributing (Mist
+    /// Archfiend).
+    NoTributeSummon,
     /// `fewer_tributes(n[, original_atk = a])`: Normal Summoned or Set with
     /// `n` Tributes; with fewer than its Level needs its original ATK
     /// becomes `atk` (0: its original ATK and DEF are halved) while it is

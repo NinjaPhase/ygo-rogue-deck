@@ -879,6 +879,9 @@ impl Duel {
                 })
             })
         };
+        // Normal Summoned (not Set) without the Tributes its Level needs
+        // (Mist Archfiend, Swift Gaia the Fierce Knight).
+        let untributed = !set && tributes.is_empty() && self.tributes_for(CardRef::hand(tp, hand_idx)) > 0;
         let moved = self.players[tp].hand.remove(hand_idx);
         let card = moved.id;
         // Light of Intervention: a Set is a Normal Summon in face-up
@@ -893,6 +896,9 @@ impl Duel {
             Position::FaceUpAttack
         };
         let Some(zone) = self.place_monster(tp, moved, position) else { return };
+        if untributed && let Some(t) = self.tracked(CardRef::monster(tp, zone)) {
+            self.lasting.untributed_summons.push(t);
+        }
         if let Some(stats) = reduced
             && let Some(m) = self.players[tp].monsters[zone].as_mut()
         {

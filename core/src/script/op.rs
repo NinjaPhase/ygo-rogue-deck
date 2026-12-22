@@ -1270,6 +1270,15 @@ pub mod calls {
         // They take no damage, battle or effect, for the rest of the turn
         // (Card of Demise).
         ("no_damage_this_turn", "p", 'n'),
+        // They can't Normal Summon or Flip Summon for the rest of the turn;
+        // they can still Normal Set and Special Summon (Tour of Doom).
+        ("no_normal_or_flip_summons", "p", 'n'),
+        // The same, in each one's next turn (Tour of Doom).
+        ("no_normal_or_flip_summons_next_turn", "p", 'n'),
+        // As `banish_until_end_phase`; as each comes back its ATK is doubled
+        // (what it gains later isn't) and it is destroyed in its
+        // controller's next Standby Phase, no chain (Cybernetic Zone).
+        ("banish_until_end_phase_doubled", "c", 'c'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1962,6 +1971,10 @@ pub mod position {
 
 /// The lasting effects `continuous:` names.
 pub mod continuous {
+    // Later cards Rogue Mode uses (170 to 184).
+    /// `summon_without_tributes()`: it can be Normal Summoned (not Set)
+    /// without Tributing (Mist Archfiend).
+    pub const NO_TRIBUTE_SUMMON: u16 = 170;
     // Flaming Eternity and the late 2004 promos (145 to 159).
     /// `attacks_per_equip(this)`: it can attack once more each Battle Phase
     /// for each Equip Card equipped to it (Armed Samurai - Ben Kei).
@@ -2796,6 +2809,12 @@ tests! {
     // It inflicted battle damage by a direct attack since its controller's
     // last Standby Phase (Silent Swordsman LV5).
     DEALT_DIRECT_DAMAGE = "dealt_direct_damage",
+    // In a GY, destroyed by battle, and it had been flipped face-up while on
+    // the field, by any means (Batteryman Micro-Cell).
+    DIED_FLIPPED = "died_flipped",
+    // On the field, Normal Summoned (not Set) without the Tributes its Level
+    // needs (Mist Archfiend).
+    SUMMONED_WITHOUT_TRIBUTES = "summoned_without_tributes",
 }
 
 /// What a `lists:` entry lists a card for.

@@ -296,6 +296,7 @@ A filter is a test on one card, written with tests, properties and
 | `can_equip_as_union` | A face-up Union Monster its own effect could equip to something now (Formation Union) |
 | `died_in_battle`, `died_in_attack_position` | In a GY because battle destroyed it (Helpoemer); and it was in Attack Position (Winged Sage Falcos) |
 | `died_face_up` | In a GY after being destroyed face-up on the field (Fox Fire: face-up when it was destroyed by battle) |
+| `died_flipped` | In a GY after being destroyed by battle, and it had been flipped face-up while on the field, by an attack, a Flip Summon or an effect, even if it was turned face-down again (Batteryman Micro-Cell) |
 | `normal_summonable` | A monster that can be Normal Summoned or Set (Tribute Doll, Reasoning) |
 | `extra_summonable` | A Fusion Monster an effect that isn't a Fusion Summon may Special Summon from the Extra Deck (Metamorphosis): not one with `special_only`, `fusion_only` or `materials_only` |
 | `battled_this_turn` | It attacked or was attacked this turn, and battled (Mirage Knight's End Phase banish) |

@@ -19,13 +19,16 @@ pub(super) struct Kept {
     pub(super) position: Position,
     /// Back by itself at the start of this turn's End Phase.
     pub(super) end_of: Option<u32>,
+    /// Back with its ATK doubled, and destroyed in its controller's next
+    /// Standby Phase (Cybernetic Zone).
+    pub(super) doubled: bool,
 }
 
 impl Duel {
     /// Banish the monsters at `cards`, each kept to go back to its field
     /// as it is now: for the card `by`, or at the start of this turn's End
     /// Phase. The cards banished.
-    pub(super) fn banish_kept(&mut self, cards: &[CardRef], by: Option<Uid>, till_end_phase: bool, me: PlayerId, ev: &mut Vec<Event>) -> Vec<CardRef> {
+    pub(super) fn banish_kept(&mut self, cards: &[CardRef], by: Option<Uid>, till_end_phase: bool, doubled: bool, me: PlayerId, ev: &mut Vec<Event>) -> Vec<CardRef> {
         let on_field: Vec<(CardRef, Position)> = cards.iter().filter_map(|&r| self.field_card(r).filter(|_| r.loc == Location::Monster).map(|f| (r, f.position))).collect();
         let refs: Vec<CardRef> = on_field.iter().map(|&(r, _)| r).collect();
         let mut done = Vec::new();
@@ -35,7 +38,7 @@ impl Duel {
                 && let Some(t) = self.players[owner].banished.cards().last().map(|c| c.tracked())
             {
                 let end_of = till_end_phase.then_some(self.turn);
-                self.lasting.kept.push(Kept { card: t, by, controller: r.player, position, end_of });
+                self.lasting.kept.push(Kept { card: t, by, controller: r.player, position, end_of, doubled });
                 done.push(r);
             }
         }
@@ -70,6 +73,19 @@ impl Duel {
                     }
                 }
                 ev.push(Event::SpecialSummon { player: k.controller, card, zone });
+                // Cybernetic Zone: its ATK as it comes back is doubled (what
+                // it gains later isn't), for as long as it stays face-up;
+                // destroyed in its controller's next Standby Phase, no chain.
+                let at = CardRef::monster(k.controller, zone);
+                if k.doubled {
+                    let atk = self.atk(at);
+                    if let Some(m) = self.players[k.controller].monsters[zone].as_mut().filter(|m| m.position.is_face_up()) {
+                        m.boosts.push((atk, 0, u32::MAX));
+                    }
+                    if let Some(t) = self.tracked(at) {
+                        self.lasting.doomed.push((t, k.controller, self.turn));
+                    }
+                }
             }
         }
     }

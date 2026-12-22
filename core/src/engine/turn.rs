@@ -317,6 +317,16 @@ impl Duel {
                 self.effect_player = before;
             }
         }
+        let turn = self.turn;
+        let (due, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.lasting.doomed).into_iter().partition(|&(_, p, t)| p == tp && turn > t);
+        self.lasting.doomed = rest;
+        for (t, _, _) in due {
+            if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
+                let before = self.effect_player.replace(tp);
+                self.destroy(r, false, ev);
+                self.effect_player = before;
+            }
+        }
         for (at, pred) in self.live_rules(rule::DESTROY_IN_STANDBY) {
             if at.player == tp && self.script_pred_on(at, pred, at) {
                 let before = self.effect_player.replace(tp);

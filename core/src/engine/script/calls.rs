@@ -270,6 +270,8 @@ impl Duel {
                     })
             }
             card_test::DIED_FACE_UP => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_face_up.contains(&t)),
+            card_test::SUMMONED_WITHOUT_TRIBUTES => r.loc == Location::Monster && self.tracked(r).is_some_and(|t| self.lasting.untributed_summons.contains(&t)),
+            card_test::DIED_FLIPPED => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_flipped.contains(&t)),
             card_test::DIED_IN_ATTACK_POSITION => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.contains(&(t, true))),
             card_test::CAN_EQUIP_AS_UNION => {
                 data.is_some_and(|c| c.subtypes.contains(&Subtype::Union))
@@ -780,6 +782,13 @@ impl Duel {
                 let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
                 self.lasting.no_attack.extend(t);
             }
+            // Tour of Doom: this turn; or in each player's next turn.
+            "no_normal_or_flip_summons" | "no_normal_or_flip_summons_next_turn" => {
+                for p in as_players(st.stack.pop()) {
+                    let when = if name == "no_normal_or_flip_summons" { turn } else if self.turn_player == p { turn + 2 } else { turn + 1 };
+                    self.lasting.no_normal_flip.push((p, when));
+                }
+            }
             // Deck Devastation Virus: the opponent's draws, for 3 of their turns.
             "watch_draws" => {
                 let turns = as_int(st.stack.pop()).max(1) as u32;
@@ -1171,10 +1180,10 @@ impl Duel {
                     }
                 }
             }
-            "banish_kept" | "banish_until_end_phase" => {
+            "banish_kept" | "banish_until_end_phase" | "banish_until_end_phase_doubled" => {
                 let what = as_cards(st.stack.pop());
                 let by = ctx.this.and_then(|t| self.tracked(t)).map(|t| t.uid).filter(|_| name == "banish_kept");
-                let done = self.banish_kept(&what, by, name == "banish_until_end_phase", me, ev);
+                let done = self.banish_kept(&what, by, name != "banish_kept", name == "banish_until_end_phase_doubled", me, ev);
                 st.stack.push(Value::Cards(done));
             }
             "return_to_field" => {

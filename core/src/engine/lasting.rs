@@ -69,6 +69,19 @@ pub(super) struct Lasting {
     /// Of those, the ones face-up at the start of the Damage Step they were
     /// destroyed in (Fox Fire).
     pub(super) died_face_up: Vec<Tracked>,
+    /// Normal Summoned without the Tributes their Level needs (Mist
+    /// Archfiend: `summoned_without_tributes`).
+    pub(super) untributed_summons: Vec<Tracked>,
+    /// (player, turn): they can't Normal Summon or Flip Summon in that turn,
+    /// Normal Set and Special Summon still (Tour of Doom).
+    pub(super) no_normal_flip: Vec<(PlayerId, u32)>,
+    /// (monster, player, turn): destroyed in that player's first Standby
+    /// Phase after that turn, no chain, if it is still on the field
+    /// (Cybernetic Zone).
+    pub(super) doomed: Vec<(Tracked, PlayerId, u32)>,
+    /// Of those, the ones flipped face-up at some time while on the field
+    /// (Batteryman Micro-Cell).
+    pub(super) died_flipped: Vec<Tracked>,
     /// Destroyed by battle, the Damage Step ending now.
     pub(super) dying: Vec<(CardRef, CardId)>,
     /// The monster last Tribute Summoned (Gravekeeper's Chief).

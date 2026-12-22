@@ -201,7 +201,7 @@ impl Duel {
                         // Rivalry of Warlords: nor one of another Type.
                         let races: Vec<String> = self.card(m.card).and_then(|c| c.race.clone()).into_iter().collect();
                         let second = self.cannot_be_face_up(tp, m.card, &races, &[r]);
-                        if !self.summon_locked(tp, 0) && !self.summon_banned(tp, m.card) && !second && self.archfiend_there(tp, m.card) {
+                        if !self.normal_locked(tp) && !self.summon_banned(tp, m.card) && !second && self.archfiend_there(tp, m.card) {
                             out.push(Action::FlipSummon { zone });
                         }
                     } else if !m.attacked_this_turn {
@@ -277,7 +277,7 @@ impl Duel {
                     if !any && !gone.iter().all(|r| dragons.contains(r)) {
                         continue;
                     }
-                    if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
+                    if !self.normal_locked(p) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
                         out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
                     }
                     if !self.cannot_place(p, id, self.no_sets(), &gone) {
@@ -287,13 +287,13 @@ impl Duel {
                 continue;
             }
             // Swift Gaia the Fierce Knight: the only card in the hand, a
-            // Normal Summon (not a Set) without Tributing too.
+            // Normal Summon (not a Set) without Tributing too; Mist
+            // Archfiend: always.
             let needed = self.tributes_for(CardRef::hand(p, hand_idx));
             if needed > 0
-                && self.players[p].hand.len() == 1
-                && card.continuous().any(|c| *c == Continuous::NoTributeAlone)
+                && card.continuous().any(|c| (*c == Continuous::NoTributeAlone && self.players[p].hand.len() == 1) || *c == Continuous::NoTributeSummon)
                 && self.players[p].free_monster_zone().is_some()
-                && !self.summon_locked(p, 0)
+                && !self.normal_locked(p)
                 && !self.summon_banned(p, id)
                 && !self.cannot_place(p, id, true, &[])
             {
@@ -307,7 +307,7 @@ impl Duel {
             }) {
                 for tributes in self.tribute_options(p, n) {
                     let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
-                    if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
+                    if !self.normal_locked(p) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
                         out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
                     }
                     if !self.cannot_place(p, id, self.no_sets(), &gone) {
@@ -319,7 +319,7 @@ impl Duel {
                 // Dark Magic Curtain, Jam Breeding Machine: no Summons,
                 // but a Normal Set.
                 let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
-                if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
+                if !self.normal_locked(p) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
                     out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
                 }
                 if !self.cannot_place(p, id, self.no_sets(), &gone) {
@@ -328,7 +328,7 @@ impl Duel {
             }
             // Kaiser Sea Horse as 2 of its Tributes.
             for tributes in self.double_tributes(p, hand_idx, card.tributes_required()) {
-                if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok {
+                if !self.normal_locked(p) && !self.summon_banned(p, id) && summon_ok {
                     out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
                 }
                 out.push(Action::SetMonster { hand_idx, tributes });
@@ -336,7 +336,7 @@ impl Duel {
             // Gilford the Lightning: with 3 Tributes, a Summon only.
             if let Some(n) = self.extra_tributes(p, id)
                 && summon_ok
-                && !self.summon_locked(p, 0)
+                && !self.normal_locked(p)
                 && !self.summon_banned(p, id)
             {
                 out.extend(self.tribute_options(p, n).into_iter().map(|tributes| Action::NormalSummon { hand_idx, tributes }));
@@ -685,6 +685,12 @@ impl Duel {
         self.summon_locks.iter().any(|&(q, turn, card)| q == p && turn == self.turn && card != by)
             // The Last Warrior from Another Planet: no Summons, Sets still.
             || self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSummons)
+    }
+
+    /// `p` can't Normal Summon or Flip Summon now (Normal Sets still can):
+    /// no Summons at all, or Tour of Doom's lock for this turn.
+    pub(super) fn normal_locked(&self, p: PlayerId) -> bool {
+        self.summon_locked(p, 0) || self.lasting.no_normal_flip.contains(&(p, self.turn))
     }
 
     /// `p` can't banish cards from either GY (Kycoo the Ghost Destroyer).
