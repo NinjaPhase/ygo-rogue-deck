@@ -105,5 +105,15 @@
   {"code": "O307", "name": "Invader of Darkness", "released": "2003-07-17"},
   {"code": "SJ2", "name": "Structure Deck: Joey Volume 2", "released": "2003-08-07", "kind": "deck"},
   {"code": "VB6", "name": "The Valuable Book 6 promotional cards", "released": "2003-09-19", "kind": "promo"},
-  {"code": "O308", "name": "The Sanctuary in the Sky", "released": "2003-11-20"}
+  {"code": "O308", "name": "The Sanctuary in the Sky", "released": "2003-11-20"},
+  {"code": "PC3", "name": "World Ranking Promos: Series 3", "released": "2003-12-01", "kind": "promo"},
+  {"code": "SK2", "name": "Structure Deck: Kaiba Volume 2", "released": "2003-12-11", "kind": "deck"},
+  {"code": "JF04", "name": "Jump Festa 2004 promotional cards", "released": "2003-12-20", "kind": "promo"},
+  {"code": "PP6", "name": "Premium Pack 6", "released": "2003-12-20"},
+  {"code": "EX3", "name": "Yu-Gi-Oh! Duel Monsters Expert 3 promotional cards", "released": "2004-02-05", "kind": "promo"},
+  {"code": "EX3GG", "name": "Yu-Gi-Oh! Duel Monsters Expert 3 Game Guide promotional card", "released": "2004-02-05", "kind": "promo"},
+  {"code": "O309", "name": "Pharaoh's Inheritance", "released": "2004-02-26"},
+  {"code": "OLE6", "name": "Limited Edition 6", "released": "2004-03-09", "kind": "promo"},
+  {"code": "VJ0406", "name": "V Jump June 2004 promotional card", "released": "2004-04-21", "kind": "promo"},
+  {"code": "PC4", "name": "World Ranking Promos: Series 4", "released": "2004-05-01", "kind": "promo"}
 ]

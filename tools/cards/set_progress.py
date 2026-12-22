@@ -42,6 +42,8 @@ NOT_PLAYED = {
 # Rule, FAQ and tip cards have a section of their own in a set's list.
 NOT_CARDS = re.compile(r"\b(rules?|faq|combo|introduction)\b", re.I)
 NOT_PLAYED_PRINT = re.compile(r" \((Normal|original)\)$")
+# Old names Yugipedia's lists still use for a card cards.db has under its current one.
+RENAMED = {"Marie the Fallen One": "Darklord Marie", "After Genocide": "After the Struggle"}
 
 
 # --- Fetching ---------------------------------------------------------------------
@@ -148,6 +150,7 @@ def rate(sets: list[dict]) -> None:
         for c in s["cards"]:
             if c in NOT_PLAYED or NOT_PLAYED_PRINT.search(c):
                 continue
+            c = RENAMED.get(c, c)
             plain = re.sub(r" \([^)]*\)$", "", c)
             k = key(c) if key(c) in cards else key(plain)
             s["played"].append(k)

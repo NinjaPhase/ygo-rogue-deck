@@ -8,8 +8,8 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2003-11-20** | The Sanctuary in the Sky (O308) | 2002-12-12, Duelist Legacy Volume.3 (ODL3) | 2 | - |
-| **TCG** | **2003-12-01** | Dark Crisis (DCR) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | - |
+| **OCG** | **2003-11-20** | The Sanctuary in the Sky (O308) | none | 0 | Pharaoh's Inheritance (O309), 2004-02-26 (7/57 playable) |
+| **TCG** | **2004-03-01** | Invasion of Chaos (IOC) | none | 0 | - |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -21,12 +21,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ### Missing up to 2003-11-20
 
-Each card is listed once, under the first set it was printed in.
-
-| Released | Set | Playable | Cards needing a script |
-|---|---|---|---|
-| 2002-12-12 | Duelist Legacy Volume.3 (ODL3) | 135/136 | Marie the Fallen One |
-| 2003-04-24 | Duelist Legacy Volume.5 (ODL5) | 135/136 | After Genocide |
+Nothing.
 
 Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
 
@@ -36,29 +31,32 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 200
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2003-12-11 | Structure Deck: Kaiba Volume 2 | 56/57 | 1 |
-| 2003-12-20 | Premium Pack 6 | 0/6 | 6 |
+| 2003-12-11 | Structure Deck: Kaiba Volume 2 (SK2) | 56/57 | 1 |
+| 2003-12-20 | Premium Pack 6 (PP6) | 0/6 | 6 |
+| 2004-02-05 | Yu-Gi-Oh! Duel Monsters Expert 3 promotional cards (EX3) | 0/3 | 3 |
+| 2004-02-05 | Yu-Gi-Oh! Duel Monsters Expert 3 Game Guide promotional card (EX3GG) | 0/1 | 1 |
+| 2004-02-26 | Pharaoh's Inheritance (O309) | 7/57 | 50 |
+| 2004-02-26 | Pharaoh's Inheritance: Vendor Edition | 3/37 | 0 |
+| 2004-03-09 | Limited Edition 6 (OLE6) | 0/5 | 5 |
+| 2004-04-21 | V Jump June 2004 promotional card (VJ0406) | 0/1 | 1 |
 
 ## TCG
 
-### Missing up to 2003-12-01
+### Missing up to 2004-03-01
 
-| Released | Set | Playable | Cards needing a script (first OCG set) |
-|---|---|---|---|
-| 2003-03-01 | Labyrinth of Nightmare (LON) | 104/105 | Marie the Fallen One (Duelist Legacy Volume.3 (ODL3), 2002-12-12) |
-| 2003-06-06 | Legacy of Darkness (LOD) | 100/101 | After Genocide (Duelist Legacy Volume.5 (ODL5), 2003-04-24) |
+Nothing.
 
 No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BPT), 2002-10-04; Starter Deck: Joey Deluxe Edition, 2003-04.
 
-### Next after 2003-12-01
+### Next after 2004-03-01
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
 
 ## Sources
 
-Sets, dates and card lists up to 2003-12-31: Yugipedia's
+Sets, dates and card lists up to 2004-05-01: Yugipedia's
 [Set chronology](https://yugipedia.com/wiki/Set_chronology) and set lists, saved in
-`tools/cards/set_chronology.json` (fetched 2026-12-21; `--fetch` refreshes it, `--until` goes further).
+`tools/cards/set_chronology.json` (fetched 2026-12-22; `--fetch` refreshes it, `--until` goes further).
 [Yu-Gi-Oh! Card Guide](https://www.yugiohcardguide.com/yugioh-sets-by-date.html) is a second list of TCG
 dates; it is not read by the script.
