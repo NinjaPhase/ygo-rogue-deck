@@ -69,3 +69,24 @@ template spirit_return effect {
     condition: [ during(($user | $opp).end_phase), count(face_up & summoned_or_flipped_this_turn & !kept_on_field, this) > 0 ];
     resolve: [ return_to_hand(all(face_up & !kept_on_field, this)) ];
 }
+
+// "Once per turn: You can change this card to face-down Defense Position"
+// (Pharaonic Guardian): an effect of its own, in its controller's Main
+// Phase. It can be used again next turn, though the monster was turned
+// face-down (rule `turn-itself-face-down`).
+template turn_face_down effect {
+    limit: once_per_turn;
+    condition: [ count(face_up, this) > 0 ];
+    resolve: [ change_position(all(face_up, this), position = set) ];
+}
+
+// The Toons of Structure Deck: Pegasus: Normal Summoned with or without
+// "Toon World", but destroyed with it; a direct attack only while their
+// controller has it and the opponent has no Toon (rule `newer-toons`).
+template newer_toon effect {
+    continuous: [
+        destroyed_with(toon_world),
+        cannot_attack(this_card & (summoned_this_turn | special_summoned_this_turn)),
+        direct_attack_if(on_field(name == toon_world, $user) & count(toon, $opp.monster_zone) == 0)
+    ];
+}

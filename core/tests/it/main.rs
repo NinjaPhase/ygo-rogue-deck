@@ -50,6 +50,7 @@ mod ygoscript_duel_polish;
 mod ygoscript_labyrinth_of_nightmare;
 mod ygoscript_struggle_of_chaos;
 mod ygoscript_mythological_age;
+mod ygoscript_pharaonic_guardian;
 mod ygoscript_working_date;
 mod ygoscript_series3;
 mod ygoscript_starter_box;

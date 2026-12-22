@@ -601,7 +601,7 @@ fn known_on_use(e: &Expr) -> bool {
     match &e.kind {
         ExprKind::Var(v) => v == "target" || v == "out",
         ExprKind::Field(b, _) | ExprKind::Not(b) => known_on_use(b),
-        ExprKind::Call(f, args) => f == "declared" || args.iter().any(known_on_use),
+        ExprKind::Call(f, args) => matches!(f.as_str(), "declared" | "rolled") || args.iter().any(known_on_use),
         ExprKind::Binary(_, a, b) => known_on_use(a) || known_on_use(b),
         _ => false,
     }

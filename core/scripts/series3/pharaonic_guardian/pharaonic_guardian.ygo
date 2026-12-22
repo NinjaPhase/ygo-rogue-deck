@@ -1,0 +1,593 @@
+// Pharaonic Guardian (OCG, 2002-03-21; OPH): 49 new cards with effects. Its
+// monsters turn themselves face-down (`turn_face_down` in procs.ygo) to be
+// Flip Summoned again.
+
+// Monsters.
+
+card fushioh_richie {
+    summon_condition: special_only(by = great_dezard);
+    lists: { great_dezard: mention };
+    effect turn_face_down {
+        label: "This card cannot be Normal Summoned or Set. This card can only be Special Summoned from your hand or your Deck by Tributing 1 \"Great Dezard\" that has fulfilled the condition. You can flip this card into face-down Defense Position once per turn during your Main Phase.";
+    }
+    effect {
+        label: "As long as this monster remains face-up on the field, negate the activation and effects of all Spell and Trap Cards that target this card and destroy them.";
+        continuous: [ negate_spells_targeting(this_card), negate_traps_targeting(this_card) ];
+    }
+    effect {
+        label: "When this card is flipped face-up, you can Special Summon 1 Zombie-Type monster from your Graveyard.";
+        condition: [ when(turned_face_up(this)) ];
+        optional: true;
+        prompt: "Special Summon 1 Zombie monster from your GY?";
+        resolve: [
+            target(race == ZOMBIE & summonable, 1, $user.graveyard, 1),
+            special_summon($target.1)
+        ];
+    }
+}
+
+card king_tiger_wanghu {
+    effect {
+        label: "When a monster(s) with 1400 or less ATK is Normal Summoned or Special Summoned: Destroy those monsters with 1400 or less ATK. This card must be face-up on the field to activate and to resolve this effect.";
+        condition: [
+            when(summoned($user | $opp, NORMAL | SPECIAL)),
+            count(face_up & atk <= 1400, $event.card) > 0
+        ];
+        resolve: [
+            count(face_up & on_field, this) > 0,
+            destroy(all(face_up & on_field & atk <= 1400, $event.cards))
+        ];
+    }
+}
+
+card birdface {
+    lists: { harpie_lady: mention };
+    effect {
+        label: "When this card is destroyed by battle and sent to the GY: You can add 1 \"Harpie Lady\" from your Deck to your hand.";
+        condition: [ when(destroyed_by_battle(this)), count(name == harpie_lady, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Add 1 \"Harpie Lady\" from your Deck to your hand?";
+        resolve: [ add_to_hand(select(name == harpie_lady, 1, $user.deck, select = true)) ];
+    }
+}
+
+card kryuel {
+    effect {
+        label: "When this card is sent to the Graveyard as a result of battle, toss a coin and call it. If you call it right, destroy 1 monster on your opponent's side of the field.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            if(call_coin(), [ destroy($target.1) ])
+        ];
+    }
+}
+
+card arsenal_bug {
+    effect {
+        label: "If you control no other Insect-Type monsters, this card's ATK and DEF become 1000.";
+        continuous: [ original_stats_while(1000, 1000, count(face_up & race == INSECT & other, $user.monster_zone) == 0) ];
+    }
+}
+
+card maiden_of_the_aqua {
+    lists: { umi: mention };
+    effect {
+        label: "As long as this card remains face-up on the field, the field is treated as \"Umi\" (however there is no increasing or decreasing of ATK/DEF due to \"Umi\"'s effect). If there is an active Field Spell Card on the field, this effect is not applied.";
+        continuous: [ field_treated_as(umi) ];
+    }
+}
+
+card jowls_of_dark_demise {
+    effect {
+        label: "FLIP: Take control of 1 monster on your opponent's side of the field until the end of the turn that this card's effect is activated. When the controlled monster attacks, it can attack your opponent's LP directly.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            take_control($target.1, 1, until = end_phase),
+            direct_attack_this_turn($out.1)
+        ];
+    }
+}
+
+card timeater {
+    effect {
+        label: "If this card destroys an opponent's monster by battle: Your opponent skips their next Main Phase 1.";
+        condition: [ when(defeats(this)) ];
+        resolve: [ skip_next($opp, main_phase_1) ];
+    }
+}
+
+card mucus_yolk {
+    effect {
+        label: "This card can attack your opponent's LP directly.";
+        continuous: [ direct_attack(this) ];
+    }
+    effect {
+        label: "Each time this card inflicts Battle Damage to your opponent's LP, increase the ATK of this card by 1000 points during your next Standby Phase. The ATK increase lasts as long as this card remains face-up on the field.";
+        condition: [ during($user.standby_phase), count(dealt_battle_damage, this) > 0 ];
+        resolve: [ boost(this, 1000, 0, until = face_up) ];
+    }
+}
+
+card servant_of_catabolism {
+    effect {
+        label: "This monster may attack your opponent's LP directly.";
+        continuous: [ direct_attack(this) ];
+    }
+}
+
+// Rule `three-tributes`.
+card moisture_creature {
+    summon_condition: can_tribute(3, spell_trap);
+    effect {
+        label: "If you Tribute Summon this monster by Tributing 3 monsters on the field, destroy all Spell and Trap Cards on your opponent's side of the field.";
+        condition: [ when(summoned(this, TRIBUTE)), this.tributes == 3 ];
+        resolve: [ destroy(all(card, $opp.spell_trap_zone | $opp.field_zone)) ];
+    }
+}
+
+card gora_turtle {
+    effect {
+        label: "As long as this card remains face-up on the field, monsters with an ATK equal to 1900 or more cannot declare an attack.";
+        continuous: [ cannot_attack(atk >= 1900) ];
+    }
+}
+
+card sasuke_samurai {
+    effect {
+        label: "At the start of the Damage Step, if this card attacks a face-down Defense Position monster: Destroy that face-down monster.";
+        condition: [ when(attacks_face_down(this)) ];
+        resolve: [ destroy(all(face_down, $event.card)) ];
+    }
+}
+
+card poison_mummy {
+    effect {
+        label: "FLIP: Inflict 500 damage to your opponent.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+card dark_dust_spirit {
+    summon_condition: no_special_summon;
+    effect spirit_return {
+        label: "Cannot be Special Summoned. During the End Phase of the turn this card is Normal Summoned or flipped face-up: Return it to the hand.";
+    }
+    effect {
+        label: "When this card is Normal Summoned or flipped face-up: Destroy all other face-up monsters on the field.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        resolve: [ destroy(all(face_up & other, ($user | $opp).monster_zone)) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(turned_face_up(this)) ];
+        resolve: [ destroy(all(face_up & other, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card royal_keeper {
+    effect turn_face_down {
+        label: "Once per turn, you can flip this card into face-down Defense Position.";
+    }
+    effect {
+        label: "When this card is flipped face-up, it gains 300 ATK and DEF until the end of the turn. (If attacked, this effect resolves after damage calculation.)";
+        condition: [ when(turned_face_up(this)) ];
+        resolve: [ boost(this, 300, 300, until = end_of_turn) ];
+    }
+}
+
+// Rule `wandering-mummy`.
+card wandering_mummy {
+    effect turn_face_down {
+        label: "You can flip this card into face-down Defense Position once per turn during your Main Phase. After you use this effect, rearrange the face-down Defense Position monsters in your Main Monster Zones, then return them in face-down Defense Position.";
+        resolve: [
+            change_position(all(face_up, this), position = set),
+            count(face_down, this) > 0,
+            rearrange_face_down($user)
+        ];
+    }
+}
+
+// Rule `great-dezard`.
+card great_dezard {
+    lists: { fushioh_richie: special_summon };
+    effect {
+        label: "When this monster destroys the following number of monsters as a result of battle, the following effects are activated in order: One: As long as this card remains face-up on the field, negate the activation and effects of all Spell and Trap Cards that target this card and destroy them.";
+        continuous: [ negate_spells_targeting(this_card & defeated >= 1), negate_traps_targeting(this_card & defeated >= 1) ];
+    }
+    effect {
+        label: "Two: You can Special Summon 1 \"Fushioh Richie\" from your hand or your Deck by Tributing this card during your Main Phase.";
+        condition: [ this.defeated >= 2 ];
+        cost: [ tribute(this) ];
+        resolve: [ special_summon(select(name == fushioh_richie, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card swarm_of_scarabs {
+    effect turn_face_down {
+        label: "Once per turn: You can change this card to face-down Defense Position.";
+    }
+    effect {
+        label: "When this card is Flip Summoned: Target 1 monster your opponent controls; destroy that target.";
+        condition: [ when(summoned(this, FLIP)) ];
+        resolve: [ target(monster, 1, $opp.monster_zone, 1), destroy($target.1) ];
+    }
+}
+
+card swarm_of_locusts {
+    effect turn_face_down {
+        label: "Once per turn: You can change this card to face-down Defense Position.";
+    }
+    effect {
+        label: "When this card is Flip Summoned: Target 1 Spell/Trap Card your opponent controls; destroy that target.";
+        condition: [ when(summoned(this, FLIP)) ];
+        resolve: [ target(spell | trap, 1, $opp.field, 1), destroy($target.1) ];
+    }
+}
+
+// Rule `giant-axe-mummy`.
+card giant_axe_mummy {
+    effect turn_face_down {
+        label: "You can flip this card into face-down Defense Position once per turn during your Main Phase.";
+    }
+    effect {
+        label: "If the ATK of a monster on your opponent's side of the field that attacks this card in face-down Defense Position is lower than the DEF of this monster, the attacking monster is destroyed.";
+        condition: [ when(damage_step_end_flipped(this)), $event.card.atk < this.def ];
+        resolve: [ destroy(all(on_field, $event.card)) ];
+    }
+}
+
+card 8_claws_scorpion {
+    effect turn_face_down {
+        label: "Once per turn, you can flip this card into face-down Defense Position.";
+    }
+    effect {
+        label: "When this card attacks an opponent's face-down Defense Position monster, this card's ATK becomes 2400 during damage calculation only.";
+        condition: [
+            when(damage_calculation(this)),
+            count(attacking, this) > 0,
+            count(flipped_by_attack, $opp.monster_zone) > 0
+        ];
+        resolve: [ set_atk(this, 2400, until = damage_calculation) ];
+    }
+}
+
+card guardian_sphinx {
+    effect turn_face_down {
+        label: "Once per turn: You can change this card to face-down Defense Position.";
+    }
+    effect {
+        label: "When this card is Flip Summoned: Return all monsters your opponent controls to the hand.";
+        condition: [ when(summoned(this, FLIP)) ];
+        resolve: [ return_to_hand(all(monster, $opp.monster_zone)) ];
+    }
+}
+
+card pyramid_turtle {
+    effect {
+        label: "When this card is destroyed by battle and sent to the GY: You can Special Summon 1 Zombie monster with 2000 or less DEF from your Deck.";
+        condition: [
+            when(destroyed_by_battle(this)),
+            count(race == ZOMBIE & def <= 2000 & summonable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 Zombie monster with 2000 or less DEF from your Deck?";
+        resolve: [ special_summon(select(race == ZOMBIE & def <= 2000 & summonable, 1, $user.deck, select = true)) ];
+    }
+}
+
+card dice_jar {
+    effect {
+        label: "FLIP: Both players roll a six-sided die. The player with the lower result takes damage equal to their opponent's roll x 500. However, if the winner rolled a 6, the loser takes 6000 damage. If the rolls are the same, both players roll again.";
+        condition: [ when(flipped(this)) ];
+        // 6 makes 6000: 3000, and 3000 more.
+        resolve: [ damage(roll_off(), rolled() * 500 + rolled() / 6 * 3000) ];
+    }
+}
+
+card dark_scorpion_burglars {
+    effect {
+        label: "When this card inflicts Battle Damage to your opponent: Your opponent sends 1 Spell Card from their Deck to the Graveyard.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        resolve: [ send_to_graveyard(select(spell, 1, $opp.deck, by = $opp, select = true)) ];
+    }
+}
+
+card don_zaloog {
+    effect {
+        label: "When this card inflicts battle damage to your opponent: You can activate 1 of these effects; discard 1 random card from their hand, or send the top 2 cards of their Deck to the GY.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        optional: true;
+        prompt: "Activate 1 of \"Don Zaloog\"'s effects?";
+        cost: [
+            choose_effect(
+                "Discard 1 random card from their hand", count(card, $opp.hand) > 0,
+                "Send the top 2 cards of their Deck to the GY", count(card, $opp.deck) >= 2
+            )
+        ];
+        resolve: [
+            if(declared() == 0, [ discard(random(card, 1, $opp.hand)) ], [ send_to_graveyard(top_of_deck($opp, 2)) ])
+        ];
+    }
+}
+
+card des_lacooda {
+    effect turn_face_down {
+        label: "Once per turn: You can change this card to face-down Defense Position.";
+    }
+    effect {
+        label: "When this card is Flip Summoned: Draw 1 card.";
+        condition: [ when(summoned(this, FLIP)) ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+card cobraman_sakuzy {
+    effect turn_face_down {
+        label: "You can flip this card into face-down Defense Position once per turn during your Main Phase.";
+    }
+    effect {
+        label: "When this card is flipped face-up, look at all Set Spell and Trap Cards on your opponent's side of the field and then return them to their original position.";
+        condition: [ when(turned_face_up(this)) ];
+        resolve: [ look(all(face_down, $opp.spell_trap_zone | $opp.field_zone)) ];
+    }
+}
+
+// Spells.
+
+card book_of_life {
+    effect {
+        label: "Target 1 Zombie monster in your GY and 1 monster in your opponent's GY; Special Summon the first target, also banish the second target.";
+        resolve: [
+            target(race == ZOMBIE & summonable, 1, $user.graveyard, 1),
+            target(monster, 1, banish_source($opp.graveyard), 2),
+            special_summon($target.1),
+            banish($target.2)
+        ];
+    }
+}
+
+card book_of_taiyou {
+    effect {
+        label: "Flip 1 face-down monster on the field into face-up Attack Position.";
+        resolve: [
+            target(face_down, 1, ($user | $opp).monster_zone, 1),
+            change_position(all(face_down, $target.1), position = attack)
+        ];
+    }
+}
+
+card book_of_moon {
+    effect {
+        label: "Target 1 face-up monster on the field; change that target to face-down Defense Position.";
+        speed: quick;
+        resolve: [
+            target(face_up & !token, 1, ($user | $opp).monster_zone, 1),
+            change_position(all(face_up, $target.1), position = set)
+        ];
+    }
+}
+
+// Rule `mirage-of-nightmare`.
+card mirage_of_nightmare {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "Once per turn, during your opponent's Standby Phase: Draw cards until you have 4 cards in your hand. If you do, during your next Standby Phase after that: Randomly discard the same number of cards you drew (or your entire hand, if you do not have enough cards).";
+        condition: [ during($opp.standby_phase), count(card, $user.hand) < 4 ];
+        resolve: [
+            draw($user, 4 - count(card, $user.hand), 1),
+            remember(count(card, $out.1))
+        ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), declared() > 0 ];
+        resolve: [
+            discard(random(card, declared(), $user.hand)),
+            remember(0)
+        ];
+    }
+}
+
+card secret_pass_to_the_treasures {
+    effect {
+        label: "Select 1 face-up monster with an ATK equal to 1000 points or less on your side of the field. During the turn this card is activated, the selected monster can attack your opponent's LP directly.";
+        condition: [ can_battle($user) ];
+        resolve: [
+            target(face_up & atk <= 1000, 1, $user.monster_zone, 1),
+            direct_attack_this_turn($target.1, 1000)
+        ];
+    }
+}
+
+card call_of_the_mummy {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "Once per turn: You can Special Summon 1 Zombie monster from your hand. You must control no monsters to activate and to resolve this effect.";
+        from: field;
+        limit: once_per_turn;
+        condition: [ count(monster, $user.monster_zone) == 0 ];
+        resolve: [
+            count(monster, $user.monster_zone) == 0,
+            special_summon(select(race == ZOMBIE & summonable, 1, $user.hand))
+        ];
+    }
+}
+
+// Rule `timidity`.
+card timidity {
+    effect {
+        label: "Neither player can destroy Set Spell and Trap Cards on the field until your opponent's next End Phase.";
+        resolve: [ protect_set_spell_traps() ];
+    }
+}
+
+card pyramid_energy {
+    effect {
+        label: "You can select and activate 1 of the following effects: Increase the ATK of all face-up monsters on your side of the field by 200 points until the End Phase of the turn this card is activated, or increase the DEF of all face-up monsters on your side of the field by 500 points until the End Phase of the turn this card is activated.";
+        speed: quick;
+        condition: [ count(face_up, $user.monster_zone) > 0 ];
+        cost: [ choose_effect("Your monsters gain 200 ATK", true, "Your monsters gain 500 DEF", true) ];
+        resolve: [
+            if(declared() == 0,
+                [ boost(all(face_up, $user.monster_zone), 200, 0, until = end_of_turn) ],
+                [ boost(all(face_up, $user.monster_zone), 0, 500, until = end_of_turn) ])
+        ];
+    }
+}
+
+// Traps.
+
+card tutan_mask {
+    effect {
+        label: "When a Spell/Trap Card is activated that targets exactly 1 Zombie monster on the field (and no other cards): Negate the activation, and if you do, destroy it.";
+        condition: [
+            when(card_activated($user | $opp)),
+            count(targets_of($event.card)) == 1,
+            count(face_up & race == ZOMBIE, targets_of($event.card) & ($user | $opp).monster_zone) == 1
+        ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+// Rule `ordeal-of-a-traveler`.
+card ordeal_of_a_traveler {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "When an opponent's monster declares an attack: Your opponent chooses 1 random card in your hand and calls the type of the card (Monster, Spell, or Trap), and if they call it wrong, return the attacking monster to the hand.";
+        from: field;
+        limit: once_per_chain;
+        condition: [ when(attack_declared($opp)), count(card, $user.hand) > 0 ];
+        optional: true;
+        prompt: "Have your opponent call the type of a random card in your hand?";
+        resolve: [
+            keep(random(card, 1, $user.hand), 1),
+            count(card, $out.1) > 0,
+            declare("Monster", "Spell", "Trap", by = $opp),
+            reveal($out.1),
+            if((declared() == 0 & count(monster, $out.1) == 0) | (declared() == 1 & count(spell, $out.1) == 0) | (declared() == 2 & count(trap, $out.1) == 0),
+                [ return_to_hand(all(on_field, $event.card)) ])
+        ];
+    }
+}
+
+card bottomless_shifting_sand {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "At the end of your opponent's turn, destroy the face-up monster(s) with the highest ATK on the field.";
+        condition: [ during($opp.end_phase) ];
+        resolve: [ destroy(all(face_up & atk == max(atk, face_up, ($user | $opp).monster_zone), ($user | $opp).monster_zone)) ];
+    }
+    effect {
+        label: "During your own Standby Phase, if you have 4 or less cards in your hand, this card is destroyed.";
+        continuous: [ destroy_in_standby(count(card, $user.hand) <= 4) ];
+    }
+}
+
+// Rule `curse-of-royal`.
+card curse_of_royal {
+    effect {
+        label: "Negate the activation and the effect of a Spell or Trap Card that includes the effect of destroying 1 Spell or Trap Card and destroy it.";
+        condition: [ when(card_activated($user | $opp)), count(destroys_one_spell_trap, $event.card) > 0 ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card needle_ceiling {
+    effect {
+        label: "When there are 4 or more monsters on the field: Destroy all face-up monsters.";
+        condition: [ count(monster, ($user | $opp).monster_zone) >= 4 ];
+        resolve: [ destroy(all(face_up, ($user | $opp).monster_zone)) ];
+    }
+}
+
+// Rule `destroyed-while-set`.
+card statue_of_the_wicked {
+    lists: { wicked_token: special_summon };
+    effect {
+        label: "When this face-down card is destroyed and sent to the Graveyard, Special Summon 1 \"Wicked Token\" (Fiend-Type/DARK/Level 4/ATK 1000/DEF 1000) on your side of the field.";
+        condition: [ when(destroyed_while_set(this)) ];
+        resolve: [
+            free_zones($user) > 0,
+            if(ask("Summon the Token in Attack Position? (No: Defense Position)"),
+                [ summon_tokens(wicked_token, 1, position = attack) ],
+                [ summon_tokens(wicked_token, 1, position = defense) ])
+        ];
+    }
+}
+
+card dark_coffin {
+    effect {
+        label: "When this face-down card is destroyed and sent to the Graveyard, your opponent selects and executes 1 of the following effects: Discard 1 random card in their hand, or select 1 monster on their side of the field and destroy it.";
+        condition: [ when(destroyed_while_set(this)) ];
+        resolve: [
+            if(count(card, $opp.hand) > 0 & count(monster, $opp.monster_zone) > 0,
+                [
+                    if(ask("Discard 1 random card? (No: destroy 1 monster you control)", by = $opp),
+                        [ discard(random(card, 1, $opp.hand)) ],
+                        [ destroy(select(monster, 1, $opp.monster_zone, by = $opp)) ])
+                ],
+                [
+                    if(count(card, $opp.hand) > 0,
+                        [ discard(random(card, 1, $opp.hand)) ],
+                        [ destroy(select(monster, 1, $opp.monster_zone, by = $opp)) ])
+                ])
+        ];
+    }
+}
+
+// Rule `needle-wall`.
+card needle_wall {
+    effect { label: "Activate this card."; resolve: []; }
+    effect {
+        label: "Once per turn, during your Standby Phase: Roll a six-sided die. Treat your opponent's Main Monster Zones as numbers 1-5, counting from your right, and destroy the monster that is in the same Main Monster Zone as the result. If the result is 6, roll again.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [ roll_die(again = 6), destroy(all(zone == rolled(), $opp.monster_zone)) ];
+    }
+}
+
+card trap_dustshoot {
+    effect {
+        label: "Activate only if your opponent has 4 or more cards in their hand. Look at your opponent's hand, select 1 Monster Card in it, and return that card to its owner's Deck.";
+        condition: [ count(card, $opp.hand) >= 4 ];
+        resolve: [ look(all(card, $opp.hand)), to_deck(select(monster, 1, $opp.hand)) ];
+    }
+}
+
+// Rule `pyro-clock-of-destiny`.
+card pyro_clock_of_destiny {
+    effect {
+        label: "Move the turn count forward by 1 turn. The turn in which this card is activated continues as normal.";
+        condition: [ count(counting_turns, ($user | $opp).spell_trap_zone | ($user | $opp).graveyard) > 0 ];
+        resolve: [ advance_turn_count(select(counting_turns, 1, ($user | $opp).spell_trap_zone | ($user | $opp).graveyard)) ];
+    }
+}
+
+// Rule `reckless-greed`.
+card reckless_greed {
+    effect {
+        label: "Draw 2 cards and skip your next 2 Draw Phases.";
+        resolve: [ draw($user, 2), skip_draw_phases($user, 2) ];
+    }
+}
+
+// Rule `pharaohs-treasure`.
+card pharaohs_treasure {
+    effect {
+        label: "Shuffle this card face-up into your Deck.";
+        resolve: [ to_deck_face_up(this) ];
+    }
+    effect {
+        label: "If you draw this face-up card that was added to the Deck by this effect: Send it to the GY, then target 1 card in your GY, except this card; add that target to your hand.";
+        condition: [ when(drawn(this)), count(face_up, this) > 0 ];
+        // With no card in the GY, no target (2n / (n + 1) is 1, or 0 for
+        // none): it still goes there.
+        resolve: [
+            target(card, 2 * count(card, $user.graveyard) / (count(card, $user.graveyard) + 1), $user.graveyard, 1),
+            send_to_graveyard(this, 1),
+            count($out.1) > 0,
+            add_to_hand($target.1)
+        ];
+    }
+}

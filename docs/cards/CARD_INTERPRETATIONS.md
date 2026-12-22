@@ -1127,6 +1127,96 @@ Alphabetical.
   Deck: not a Fusion Summon, so the summoned monster is not properly
   summoned. Not usable the turn it was Special Summoned. (card text, for
   review)
+- `turn-itself-face-down` - "Once per turn: You can change this card to
+  face-down Defense Position" is an Ignition Effect. The use is remembered
+  while the monster is face-down, so it can't be used twice in a turn.
+  "When this card is Flip Summoned" needs a Flip Summon; "when it is
+  flipped/turned face-up" also takes an attack (after damage calculation)
+  or an effect, and is not a FLIP effect. (OCG rulings, for review)
+- `newer-toons` - Toon Goblin Attack Force, Toon Cannon Soldier, Toon
+  Gemini Elf and Toon Masked Sorcerer can be Normal Summoned without Toon
+  World, can't attack the turn they are Summoned, attack directly only
+  while their controller has Toon World and the opponent has no Toon
+  monster, and pay no LP to attack. They are destroyed when Toon World on
+  the field is destroyed. Toon Dark Magician Girl is Special Summoned by a
+  Tribute, with Toon World, pays no LP and can attack at once. (card text,
+  for review)
+- `three-tributes` - Gilford the Lightning and Moisture Creature are
+  Normal Summoned with 3 Tributes (not Set) only while the opponent
+  controls a monster, or a Spell or Trap; else with 2 as usual, with no
+  effect. The destruction is mandatory and doesn't target. Kaiser Sea
+  Horse counted as 2 is still 1 monster Tributed. (OCG rulings, for
+  review)
+- `temple-of-the-kings` - Its controller can activate 1 Trap a turn the
+  turn it was Set, counted once for all copies; the Trap is used up even if
+  negated. Not while Temple's own activation is still on the chain. The
+  monster its other effect summons isn't properly summoned; a monster only
+  its own procedure summons can't be picked. (card text, for review)
+- `exchange-of-the-spirit` - The 15 cards in each GY are needed only as it
+  is activated. The Decks and GYs trade places: nothing is "sent to the
+  GY", so nothing triggers; Fusion Monsters go to the Extra Deck, and the
+  card itself goes to the new GY. Once per Duel. (OCG rulings, for review)
+- `vampire-lord` - The declaration is mandatory; the opponent picks the
+  card. It comes back in its owner's next Standby Phase (not one already
+  under way) if an opponent's card effect destroyed it while its owner had
+  it, on the field, in the hand or in the Deck, and it went to the GY; that
+  is mandatory too. (OCG rulings, for review)
+- `viser-des` - The target is mandatory and can be face-down. It is
+  destroyed in the user's third Standby Phase, with no chain. It ends if
+  either monster leaves the field or Viser Des changes control. (OCG
+  rulings, for review)
+- `toon-defense` - It can't be used when the attacking monster can't
+  attack directly. Once per chain. (card text, for review)
+- `wandering-mummy` - Its player puts all their face-down Defense Position
+  monsters back in the zones they were in, in any order. Not a change of
+  battle position for the others. (card text, for review)
+- `great-dezard` - It counts the monsters it destroyed by battle, Tokens
+  too, while it is face-up on the field; the count is lost when it leaves
+  or is turned face-down. Its negation, and Fushioh Richie's, is mandatory
+  and destroys the Spell or Trap that targets it. (OCG rulings, for review)
+- `giant-axe-mummy` - "When it is attacked while face-down": at the end of
+  the Damage Step the attacker is destroyed if its ATK is lower than Giant
+  Axe Mummy's DEF. (OCG rulings, for review)
+- `mirage-of-nightmare` - Each copy remembers how many cards it drew and
+  discards that many at random in its controller's next Standby Phase, or
+  the whole hand if there are fewer. If it left the field, there is no
+  discard. (OCG rulings, for review)
+- `timidity` - Neither player's Set Spells and Traps can be destroyed until
+  the opponent's next End Phase, those Set later too. (card text, for
+  review)
+- `ordeal-of-a-traveler` - Optional, once per chain, only with a card in
+  hand; it targets nothing. The opponent declares Monster, Spell or Trap
+  before the card is shown. (card text, for review)
+- `curse-of-royal` - It answers a Spell or Trap Card that would destroy
+  exactly 1 Spell or Trap as it resolves (Mystical Space Typhoon, Dust
+  Tornado, Magic Jammer), not one that destroys several or a number not
+  known (Heavy Storm, Harpie's Feather Duster). (OCG rulings, for review)
+- `destroyed-while-set` - Statue of the Wicked and Dark Coffin trigger
+  when destroyed face-down and sent to the GY, by either player's card, the
+  Damage Step too. The Statue's Token goes in the position its player
+  chooses. (OCG rulings, for review)
+- `needle-wall` - The roll is mandatory, even with no monster to destroy.
+  Zone 1 is the opponent's zone on the user's right. (card text, for
+  review)
+- `pyro-clock-of-destiny` - It picks 1 card whose turns are being counted,
+  either player's, and adds a turn to it: Swords of Revealing Light and the
+  other cards that last some turns, and Lightforce Sword in the GY. With
+  none it can't be activated. Counts of Standby Phases on a monster (Viser
+  Des) are not turns. (card text, for review)
+- `reckless-greed` - A second copy used before the next Draw Phase skips
+  the same 2 Draw Phases, not 2 more. (OCG rulings, for review)
+- `pharaohs-treasure` - It goes face-up into its controller's Deck. Drawn
+  while face-up, its effect is mandatory: 1 card in the GY is targeted as
+  it activates, the Treasure goes to the GY, and the target to the hand;
+  with an empty GY it still goes there. If shuffled back or drawn from a
+  Deck it entered face-down, it does nothing. (OCG rulings, for review)
+- `gains-per-spell` - Des Volstgalph gains 200 ATK as each Normal or
+  Quick-Play Spell resolves, either player's, with no chain. Its 500 damage
+  needs the monster in the GY and Des Volstgalph still there. (OCG rulings,
+  for review)
+- `choose-as-it-activates` - "Activate 1 of these effects": the choice is
+  made on activation, among those that can be done then (Don Zaloog,
+  Pyramid Energy). (OCG rulings, for review)
 
 ## 12. Language design
 

@@ -1,0 +1,207 @@
+{
+  "name": "Pharaonic Guardian effect cards",
+  "seed": 2203,
+  "desc": "Turn 3, your Main Phase 1. On your field: Great Dezard (after 1 battle kill it negates what targets it, after 2 it Tributes itself for Fushioh Richie, in your Deck), Set Guardian Sphinx (Flip Summon: their monsters go back to the hand; then turn it face-down again once per turn), Temple of the Kings with Serket in hand (Set a Trap and use it this turn, 1 a turn; send both for any monster from your Deck), Call of the Mummy (only with no monsters), Mirage of Nightmare (draws to 4 in their Standby Phase, discards in yours), and Set Statue of the Wicked (destroy it with Mystical Space Typhoon). In your hand: the Flip Summon mummies and swarms, Dice Jar and Jowls (Set them), Sasuke Samurai (their face-down monster), Don Zaloog and Dark Scorpion Burglars, Kaiser Sea Horse (1 Tribute for Gilford or Moisture Creature with a second monster; 3 Tributes set off their effects), Exarion Universe (their Defense monster), Viser Des (Normal Summon: their monster goes in your third Standby Phase), Toon World and the newer Toons, the Books, Timidity before a Heavy Storm, Pyro Clock with Swords of Revealing Light, Reckless Greed, Pharaoh's Treasure (Set it; drawn face-up later it gets a card back), Exchange of the Spirit (15 cards in each GY). Traps in your hand need Setting first.",
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "King Tiger Wanghu",
+        "Birdface",
+        "Kryuel",
+        "Arsenal Bug",
+        "Maiden of the Aqua",
+        "Jowls of Dark Demise",
+        "Timeater",
+        "Mucus Yolk",
+        "Servant of Catabolism",
+        "Moisture Creature",
+        "Gora Turtle",
+        "Sasuke Samurai",
+        "Poison Mummy",
+        "Dark Dust Spirit",
+        "Royal Keeper",
+        "Wandering Mummy",
+        "Swarm of Scarabs",
+        "Swarm of Locusts",
+        "Giant Axe Mummy",
+        "8-Claws Scorpion",
+        "Pyramid Turtle",
+        "Dice Jar",
+        "Dark Scorpion Burglars",
+        "Don Zaloog",
+        "Des Lacooda",
+        "Cobraman Sakuzy",
+        "Book of Life",
+        "Book of Taiyou",
+        "Book of Moon",
+        "Secret Pass to the Treasures",
+        "Timidity",
+        "Pyramid Energy",
+        "Tutan Mask",
+        "Bottomless Shifting Sand",
+        "Ordeal of a Traveler",
+        "Curse of Royal",
+        "Needle Ceiling",
+        "Dark Coffin",
+        "Needle Wall",
+        "Trap Dustshoot",
+        "Pyro Clock of Destiny",
+        "Reckless Greed",
+        "Pharaoh's Treasure",
+        "Gilford the Lightning",
+        "Exarion Universe",
+        "Des Volstgalph",
+        "Toon Dark Magician Girl",
+        "Makyura the Destructor",
+        "Exchange of the Spirit",
+        "Mystical Beast of Serket",
+        "Kaiser Sea Horse",
+        "Vampire Lord",
+        "Viser Des",
+        "Legendary Fiend",
+        "Toon World",
+        "Toon Goblin Attack Force",
+        "Toon Cannon Soldier",
+        "Toon Gemini Elf",
+        "Toon Masked Sorcerer",
+        "Toon Table of Contents",
+        "Toon Defense",
+        "Mystical Space Typhoon",
+        "Heavy Storm",
+        "Swords of Revealing Light",
+        "Tribute to the Doomed"
+      ],
+      "deck": [
+        "Silver Fang",
+        "Fushioh Richie",
+        "Harpie Lady",
+        "Skull Servant",
+        "Manga Ryu-Ran",
+        "Blue-Eyes White Dragon",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Dark Magician",
+        "Skull Servant",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "monsters": [
+        {
+          "card": "Great Dezard",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Guardian Sphinx",
+          "pos": "set",
+          "zone": 1
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Temple of the Kings",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "Mirage of Nightmare",
+          "up": true,
+          "zone": 1
+        },
+        {
+          "card": "Call of the Mummy",
+          "up": true,
+          "zone": 2
+        },
+        {
+          "card": "Statue of the Wicked",
+          "zone": 3
+        }
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Battle Ox",
+        "Ookazi",
+        "Silver Fang"
+      ],
+      "deck": [
+        "Dark Hole",
+        "Waboku",
+        "Silver Fang",
+        "Monster Reborn",
+        "Silver Fang",
+        "Ookazi",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "grave": [
+        "Summoned Skull",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "monsters": [
+        {
+          "card": "Battle Ox",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Mystical Elf",
+          "pos": "def",
+          "zone": 1
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "set",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Waboku",
+          "zone": 0
+        },
+        {
+          "card": "Book of Moon",
+          "zone": 1
+        }
+      ]
+    }
+  }
+}

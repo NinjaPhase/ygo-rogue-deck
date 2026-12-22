@@ -80,27 +80,35 @@ impl Battle {
                 })
                 .cloned()
                 .collect();
-            let Some(first) = group.first() else { continue };
-            let n = match first {
+            let tributes = |a: &Action| match a {
                 Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. } => tributes.len(),
                 _ => 0,
             };
-            let what = "monster(s)";
-            let then = if n == 0 {
-                Then::Apply(first.clone())
-            } else {
-                Then::Select(Selection::new(
-                    format!("Choose {n} {what} to tribute for {}", name(r)),
-                    SelKind::Tributes(n),
-                    group,
-                ))
-            };
-            items.push(MenuItem {
-                label: label.into(),
-                then,
-            });
+            // One command per number of Tributes (Gilford the Lightning
+            // with 2 or 3, a LIGHT monster with Kaiser Sea Horse or two
+            // others).
+            let mut counts: Vec<usize> = group.iter().map(tributes).collect();
+            counts.sort_unstable();
+            counts.dedup();
+            for &n in &counts {
+                let ways: Vec<Action> = group.iter().filter(|a| tributes(a) == n).cloned().collect();
+                let then = if n == 0 {
+                    Then::Apply(ways[0].clone())
+                } else {
+                    Then::Select(Selection::new(
+                        format!("Choose {n} monster(s) to tribute for {}", name(r)),
+                        SelKind::Tributes(n),
+                        ways,
+                    ))
+                };
+                let label = match n {
+                    _ if counts.len() == 1 => label.into(),
+                    1 => format!("{label} (1 Tribute)"),
+                    n => format!("{label} ({n} Tributes)"),
+                };
+                items.push(MenuItem { label, then });
+            }
         }
-
 
         for a in &mine {
             match a {

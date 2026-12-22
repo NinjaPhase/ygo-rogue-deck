@@ -8,7 +8,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2001-09-20** | Struggle of Chaos (OSC) | none | 0 | Mythological Age (OMA), 2001-11-29 (51/52 playable) |
+| **OCG** | **2002-03-21** | Pharaonic Guardian (OPH) | 2001-11-29, Mythological Age (OMA) | 1 | The New Ruler, 2002-05-16 (4/56 playable) |
 | **TCG** | **2002-10-20** | Pharaoh's Servant (PSV) | none | 0 | Labyrinth of Nightmare (LON), 2003-03-01 (104/105 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
@@ -19,28 +19,32 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ## OCG
 
-### Missing up to 2001-09-20
+### Missing up to 2002-03-21
 
-Nothing.
+Each card is listed once, under the first set it was printed in.
+
+| Released | Set | Playable | Cards needing a script |
+|---|---|---|---|
+| 2001-11-29 | Mythological Age (OMA) | 51/52 | Last Turn |
 
 Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
 
-### Next after 2001-09-20
+### Next after 2002-03-21
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2001-11-29 | Mythological Age (OMA) | 51/52 | 1 |
-| 2001-12-20 | Yu-Gi-Oh! Duel Monsters 6: Expert 2 promotional cards | 0/3 | 3 |
-| 2001-12-20 | Yu-Gi-Oh! Duel Monsters 6: Expert 2 pre-order promotional card | 0/1 | 1 |
-| 2001-12-20 | Yu-Gi-Oh! Duel Monsters 6: Expert 2 First Volume promotional card | 0/1 | 1 |
-| 2001-12-21 | V Jump February 2002 promotional card | 0/1 | 1 |
-| 2001-12-28 | Weekly Shōnen Jump 2002, Issue 4–5 promotional card | 0/1 | 1 |
-| 2002-01-22 | Yu-Gi-Oh! Duel Monsters 6: Expert 2 Second Volume promotional card | 0/1 | 1 |
-| 2002-01-24 | Structure Deck: Kaiba | 46/48 | 2 |
-| 2002-01-25 | The Valuable Book 4 promotional cards | 0/2 | 2 |
-| 2002-03-21 | Structure Deck: Pegasus | 49/55 | 6 |
-| 2002-03-21 | Pharaonic Guardian | 4/53 | 49 |
 | 2002-05-16 | The New Ruler | 4/56 | 52 |
+| 2002-05-21 | V Jump July 2002 promotional card | 0/1 | 1 |
+| 2002-05-28 | Limited Edition 4: Yugi Pack | 2/3 | 1 |
+| 2002-05-28 | Limited Edition 4: Marik Pack | 1/3 | 2 |
+| 2002-07-04 | Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend promotional cards | 1/3 | 2 |
+| 2002-07-04 | Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend pre-order promotional card | 0/1 | 1 |
+| 2002-07-04 | Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 1 promotional card | 0/1 | 1 |
+| 2002-07-18 | Advent of Union | 6/55 | 49 |
+| 2002-08-06 | Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 2 promotional card | 0/1 | 1 |
+| 2002-09-19 | Champion of Black Magic | 5/54 | 49 |
+| 2002-10-04 | The Valuable Book 5 promotional cards | 1/3 | 2 |
+| 2002-11-01 | Yu-Gi-Oh! Character Guidebook: The Gospel of Truth promotional cards | 0/2 | 2 |
 
 ## TCG
 
@@ -55,12 +59,12 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
 | 2003-03-01 | Labyrinth of Nightmare (LON) | 104/105 | 1 from Duelist Legacy Volume.3 |
-| 2003-06-06 | Legacy of Darkness (LOD) | 99/101 | 1 from Duelist Legacy Volume.5, 1 from Mythological Age (OMA) |
-| 2003-07-18 | Pharaonic Guardian (PGD) | 7/108 | 52 from The New Ruler, 49 from Pharaonic Guardian |
+| 2003-06-06 | Legacy of Darkness (LOD) | 99/101 | 1 from OCG sets we've passed, 1 from Duelist Legacy Volume.5 |
+| 2003-07-18 | Pharaonic Guardian (PGD) | 56/108 | 52 from The New Ruler |
 | 2003-09-01 | Collectible Tins 2003 (BPT) | 5/6 | 1 from Advent of Union |
 | 2003-10-10 | Magician's Force (MFC) | 10/108 | 49 from Advent of Union, 49 from Champion of Black Magic |
 | 2003-10-28 | Duel Master's Guide promotional cards (DMG) | 0/1 | 1 from Champion of Black Magic |
-| 2003-12-01 | Dark Crisis (DCR) | 7/106 | 50 from Power of the Guardian, 48 from Threat of the Dark Demon World, 1 from Structure Deck: Kaiba |
+| 2003-12-01 | Dark Crisis (DCR) | 8/106 | 50 from Power of the Guardian, 48 from Threat of the Dark Demon World |
 
 ## Sources
 

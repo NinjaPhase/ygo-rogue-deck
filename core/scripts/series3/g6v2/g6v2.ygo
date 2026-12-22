@@ -1,0 +1,18 @@
+// Yu-Gi-Oh! Duel Monsters 6: Expert 2 Second Volume promotional card (OCG,
+// 2002-01-22).
+
+card mystical_beast_of_serket {
+    lists: { temple_of_the_kings: mention };
+    effect {
+        label: "If you do not control \"Temple of the Kings\", destroy this card. Banish any monster destroyed by battle with this card.";
+        continuous: [
+            destroy_unless(on_field(name == temple_of_the_kings, $user)),
+            banish_battle_destroyed(this_card)
+        ];
+    }
+    effect {
+        label: "If this card destroys a monster by battle: It gains 500 ATK.";
+        condition: [ when(defeats(this)), count(on_field, this) > 0 ];
+        resolve: [ boost(this, 500, 0, until = face_up) ];
+    }
+}
