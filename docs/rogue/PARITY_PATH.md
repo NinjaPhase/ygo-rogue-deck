@@ -17,7 +17,7 @@ YGOScript (not built yet) before it works; *run* ones work already.
 
 ## Now
 
-- Unscripted cards: 877.
+- Unscripted cards: 876.
 - Loadouts whose cards are all scripted: 0 of 66.
 - Ready opponent decks by tier: T0 7, T1 9, T2 2, T3 3.
 
@@ -52,9 +52,8 @@ Opponent decks this opens: 9; ready by tier: T0 7, T1 15, T2 4, T3 4.
 
 ### 2. Marik Ishtar: Egyptian Gods
 
-2 cards (388 in all). Sets, earliest first:
+1 cards (387 in all). Sets, earliest first:
 
-- 2001-11-29 Mythological Age: 1
 - 2010-01-01 JUMP10 (TCG): 1
 
 Loadouts ready (cards):
@@ -66,7 +65,7 @@ Opponent decks this opens: 0; ready by tier: T0 7, T1 15, T2 4, T3 4.
 
 ### 3. Maximillion Pegasus: Toon Creator
 
-160 cards (548 in all). Sets, earliest first:
+160 cards (547 in all). Sets, earliest first:
 
 - 2001-12-20 Yu-Gi-Oh! Duel Monsters 6: Expert 2 promotional cards: 3
 - 2002-03-21 Pharaonic Guardian (Japanese): 49
@@ -86,7 +85,7 @@ Opponent decks this opens: 33; ready by tier: T0 7, T1 21, T2 16, T3 14, T4 5.
 
 ### 4. Maximillion Pegasus: Restricting Eye
 
-49 cards (597 in all). Sets, earliest first:
+49 cards (596 in all). Sets, earliest first:
 
 - 2002-07-18 Advent of Union: 49
 
@@ -99,7 +98,7 @@ Opponent decks this opens: 11; ready by tier: T0 7, T1 26, T2 18, T3 16, T4 7.
 
 ### 5. Tea Gardner: Healing Flames
 
-15 cards (612 in all). Sets, earliest first:
+15 cards (611 in all). Sets, earliest first:
 
 - 2002-11-01 Yu-Gi-Oh! Character Guidebook: The Gospel of Truth promotional cards: 2
 - 2004-08-13 MOV (TCG): 4
@@ -118,7 +117,7 @@ Opponent decks this opens: 2; ready by tier: T0 7, T1 27, T2 19, T3 16, T4 7.
 
 ### 6. Arkana: Crimson Magic
 
-59 cards (671 in all). Sets, earliest first:
+59 cards (670 in all). Sets, earliest first:
 
 - 2003-03-20 Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction pre-order promotional card: 1
 - 2003-03-20 Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction promotional cards: 3
@@ -136,7 +135,7 @@ Opponent decks this opens: 20; ready by tier: T0 7, T1 32, T2 24, T3 20, T4 13.
 
 ### 7. PaniK: Dark Illusions
 
-10 cards (681 in all). Sets, earliest first:
+10 cards (680 in all). Sets, earliest first:
 
 - 2002-01-24 Structure Deck: Kaiba: 2
 - 2005-08-17 CRV (TCG): 4
@@ -151,7 +150,7 @@ Opponent decks this opens: 3; ready by tier: T0 7, T1 32, T2 25, T3 21, T4 14.
 
 ### 8. Yami Marik: Eternal Flames
 
-21 cards (702 in all). Sets, earliest first:
+21 cards (701 in all). Sets, earliest first:
 
 - 2002-10-04 The Valuable Book 5 promotional cards: 2
 - 2005-01-01 SD2 (TCG): 1
@@ -173,7 +172,7 @@ Opponent decks this opens: 26; ready by tier: T0 7, T1 32, T2 38, T3 29, T4 19.
 
 ### 9. Lumis and Umbra: Masked Ritual
 
-11 cards (713 in all). Sets, earliest first:
+11 cards (712 in all). Sets, earliest first:
 
 - 2002-05-28 Limited Edition 4: Marik Pack: 2
 - 2008-09-02 TDGS (TCG): 9
@@ -187,7 +186,7 @@ Opponent decks this opens: 5; ready by tier: T0 7, T1 34, T2 40, T3 30, T4 19.
 
 ### 10. Anubis: Patient Sphinx
 
-18 cards (731 in all). Sets, earliest first:
+18 cards (730 in all). Sets, earliest first:
 
 - 2004-07-25 EP1 (TCG): 8
 - 2005-02-15 WC5 (TCG): 3
@@ -207,7 +206,7 @@ Opponent decks this opens: 10; ready by tier: T0 7, T1 37, T2 45, T3 32, T4 19.
 
 ### 11. Yugi Muto: Silent Resolve
 
-17 cards (748 in all). Sets, earliest first:
+17 cards (747 in all). Sets, earliest first:
 
 - 2002-05-28 Limited Edition 4: Yugi Pack: 1
 - 2003-12-20 Premium Pack 6: 6
@@ -226,7 +225,7 @@ Opponent decks this opens: 4; ready by tier: T0 7, T1 38, T2 46, T3 33, T4 20.
 
 ### 12. Yugi Muto: Blinding Blades
 
-1 cards (749 in all). Sets, earliest first:
+1 cards (748 in all). Sets, earliest first:
 
 - 2001-12-21 V Jump February 2002 promotional card: 1
 
@@ -239,7 +238,7 @@ Opponent decks this opens: 0; ready by tier: T0 7, T1 38, T2 46, T3 33, T4 20.
 
 ### 13. Ishizu Ishtar: Future's Will
 
-16 cards (765 in all). Sets, earliest first:
+16 cards (764 in all). Sets, earliest first:
 
 - 2001-12-28 Weekly Shōnen Jump 2002, Issue 4–5 promotional card: 1
 - 2003-08-07 Structure Deck: Joey Volume 2: 1
@@ -259,7 +258,7 @@ Opponent decks this opens: 6; ready by tier: T0 7, T1 38, T2 50, T3 35, T4 20.
 
 ### 14. Weevil Underwood: Swarming Hive
 
-11 cards (776 in all). Sets, earliest first:
+11 cards (775 in all). Sets, earliest first:
 
 - 2005-11-16 EEN (TCG): 2
 - 2008-11-18 CSOC (TCG): 7
@@ -275,7 +274,7 @@ Opponent decks this opens: 4; ready by tier: T0 7, T1 38, T2 51, T3 37, T4 21.
 
 ### 15. Weevil Underwood: Overgrown Garden
 
-6 cards (782 in all). Sets, earliest first:
+6 cards (781 in all). Sets, earliest first:
 
 - 2004-10-26 DBT (TCG): 3
 - 2006-10-20 SD09D (TCG): 1
@@ -291,7 +290,7 @@ Opponent decks this opens: 2; ready by tier: T0 7, T1 38, T2 51, T3 39, T4 21.
 
 ### 16. Arkana: Arcane Reservoir
 
-50 cards (832 in all). Sets, earliest first:
+50 cards (831 in all). Sets, earliest first:
 
 - 2002-11-21 Power of the Guardian: 50
 
@@ -314,7 +313,7 @@ Opponent decks this opens: 32; ready by tier: T0 7, T1 41, T2 55, T3 53, T4 32.
 
 ### 17. Mai Valentine: Amazoness Commander
 
-1 cards (833 in all). Sets, earliest first:
+1 cards (832 in all). Sets, earliest first:
 
 - 2005-10-28 SD5 (TCG): 1
 
@@ -333,7 +332,7 @@ Opponent decks this opens: 3; ready by tier: T0 7, T1 42, T2 56, T3 54, T4 32.
 
 ### 18. Noah Kaiba: Ark Genesis
 
-1 cards (834 in all). Sets, earliest first:
+1 cards (833 in all). Sets, earliest first:
 
 - 2008-02-01 JUMP08B (TCG): 1
 
@@ -348,7 +347,7 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 42, T2 57, T3 54, T4 32.
 
 ### 19. Bonz: Rising Undead
 
-2 cards (836 in all). Sets, earliest first:
+2 cards (835 in all). Sets, earliest first:
 
 - 2003-03-20 Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 1 promotional card: 1
 - 2003-03-20 Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 2 promotional card: 1
@@ -362,7 +361,7 @@ Opponent decks this opens: 5; ready by tier: T0 7, T1 44, T2 59, T3 55, T4 32.
 
 ### 20. Bonz: Restless Crypt
 
-1 cards (837 in all). Sets, earliest first:
+1 cards (836 in all). Sets, earliest first:
 
 - 2002-05-21 V Jump July 2002 promotional card: 1
 
@@ -375,7 +374,7 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 44, T2 59, T3 55, T4 33.
 
 ### 21. Rafael: Master of Arms
 
-1 cards (838 in all). Sets, earliest first:
+1 cards (837 in all). Sets, earliest first:
 
 - 2012-09-27 LC03 (TCG): 1
 
@@ -390,7 +389,7 @@ Opponent decks this opens: 2; ready by tier: T0 7, T1 44, T2 60, T3 56, T4 33.
 
 ### 22. Dartz: Banished Legion
 
-1 cards (839 in all). Sets, earliest first:
+1 cards (838 in all). Sets, earliest first:
 
 - 2012-05-08 GAOV (TCG): 1
 
@@ -405,7 +404,7 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 45, T2 60, T3 56, T4 33.
 
 ### 23. Rebecca Hawkins: Dragon Heiress
 
-1 cards (840 in all). Sets, earliest first:
+1 cards (839 in all). Sets, earliest first:
 
 - 2001-12-20 Yu-Gi-Oh! Duel Monsters 6: Expert 2 pre-order promotional card: 1
 
@@ -420,7 +419,7 @@ Opponent decks this opens: 0; ready by tier: T0 7, T1 45, T2 60, T3 56, T4 33.
 
 ### 24. Mokuba Kaiba: Dragon Hatchlings
 
-2 cards (842 in all). Sets, earliest first:
+2 cards (841 in all). Sets, earliest first:
 
 - 2003-12-11 Structure Deck: Kaiba Volume 2: 1
 - 2006-05-17 EOJ (TCG): 1
@@ -436,7 +435,7 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 45, T2 60, T3 57, T4 33.
 
 ### 25. Odion: Living Traps
 
-2 cards (844 in all). Sets, earliest first:
+2 cards (843 in all). Sets, earliest first:
 
 - 2001-12-20 Yu-Gi-Oh! Duel Monsters 6: Expert 2 First Volume promotional card: 1
 - 2002-01-22 Yu-Gi-Oh! Duel Monsters 6: Expert 2 Second Volume promotional card: 1
@@ -452,7 +451,7 @@ Opponent decks this opens: 3; ready by tier: T0 7, T1 46, T2 61, T3 58, T4 33.
 
 ### 26. Solomon Muto: Old-School Army
 
-2 cards (846 in all). Sets, earliest first:
+2 cards (845 in all). Sets, earliest first:
 
 - 2006-11-15 CDIP (TCG): 1
 - 2007-11-14 GLAS (TCG): 1
@@ -468,7 +467,7 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 46, T2 61, T3 59, T4 33.
 
 ### 27. Yami Bakura: Darkness Necromancer
 
-2 cards (848 in all). Sets, earliest first:
+2 cards (847 in all). Sets, earliest first:
 
 - 2002-08-06 Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 2 promotional card: 1
 - 2008-03-08 SJCS08 (TCG): 1
@@ -484,7 +483,7 @@ Opponent decks this opens: 1; ready by tier: T0 7, T1 46, T2 62, T3 59, T4 33.
 
 ### 28. Seto Kaiba: Blue-Eyes Supremacy
 
-3 cards (851 in all). Sets, earliest first:
+3 cards (850 in all). Sets, earliest first:
 
 - 2002-07-04 Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend pre-order promotional card: 1
 - 2002-07-04 Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend promotional cards: 2
@@ -500,7 +499,7 @@ Opponent decks this opens: 2; ready by tier: T0 7, T1 47, T2 62, T3 60, T4 33.
 
 ### 29. Mako Tsunami: Legends of the Sea
 
-4 cards (855 in all). Sets, earliest first:
+4 cards (854 in all). Sets, earliest first:
 
 - 2005-05-09 SD4 (TCG): 1
 - 2010-02-12 ABPF (TCG): 1
@@ -517,7 +516,7 @@ Opponent decks this opens: 3; ready by tier: T0 7, T1 47, T2 62, T3 63, T4 33.
 
 ### 30. Rex Raptor: Jurassic Stampede
 
-1 cards (856 in all). Sets, earliest first:
+1 cards (855 in all). Sets, earliest first:
 
 - 2005-01-01 SD1 (TCG): 1
 
@@ -530,7 +529,7 @@ Opponent decks this opens: 0; ready by tier: T0 7, T1 47, T2 62, T3 63, T4 33.
 
 ### 31. Joey Wheeler: Armed Duelist
 
-4 cards (860 in all). Sets, earliest first:
+4 cards (859 in all). Sets, earliest first:
 
 - 2003-09-19 The Valuable Book 6 promotional cards: 3
 - 2008-11-28 GX06 (TCG): 1
@@ -546,7 +545,7 @@ Opponent decks this opens: 2; ready by tier: T0 7, T1 48, T2 63, T3 63, T4 33.
 
 ### 32. Bandit Keith: Lucky Metal
 
-3 cards (863 in all). Sets, earliest first:
+3 cards (862 in all). Sets, earliest first:
 
 - 2015-05-14 CROS (TCG): 1
 - 2018-02-22 LED2 (TCG): 1
@@ -561,7 +560,7 @@ Opponent decks this opens: 0; ready by tier: T0 7, T1 48, T2 63, T3 63, T4 33.
 
 ### 33. Bandit Keith: Fiendish Engine
 
-1 cards (864 in all). Sets, earliest first:
+1 cards (863 in all). Sets, earliest first:
 
 - 2002-12-04 Yu-Gi-Oh! Volume 31 promotional card: 1
 
@@ -574,7 +573,7 @@ Opponent decks this opens: 2; ready by tier: T0 7, T1 49, T2 64, T3 63, T4 33.
 
 ### 34. Espa Roba: Power Grid
 
-7 cards (871 in all). Sets, earliest first:
+7 cards (870 in all). Sets, earliest first:
 
 - 2008-05-13 LODT (TCG): 7
 
@@ -595,7 +594,7 @@ Opponent decks this opens: 8; ready by tier: T0 7, T1 52, T2 67, T3 63, T4 35.
 
 ### 35. Yami Yugi: Fusion Master
 
-1 cards (872 in all). Sets, earliest first:
+1 cards (871 in all). Sets, earliest first:
 
 - 2009-03-31 SDSC (TCG): 1
 
@@ -610,7 +609,7 @@ Opponent decks this opens: 3; ready by tier: T0 7, T1 54, T2 67, T3 64, T4 35.
 
 ### 36. Paradox Brothers: Guardians Labyrinth
 
-2 cards (874 in all). Sets, earliest first:
+2 cards (873 in all). Sets, earliest first:
 
 - 2006-08-16 POTD (TCG): 2
 
@@ -625,7 +624,7 @@ Opponent decks this opens: 2; ready by tier: T0 7, T1 54, T2 68, T3 65, T4 35.
 
 ### 37. Duke Devlin: Dark Scorpion Gang
 
-3 cards (877 in all). Sets, earliest first:
+3 cards (876 in all). Sets, earliest first:
 
 - 2009-03-03 CRMS (TCG): 1
 - 2012-01-20 ORCS (TCG): 1

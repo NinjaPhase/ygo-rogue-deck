@@ -8,7 +8,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2002-03-21** | Pharaonic Guardian (OPH) | 2001-11-29, Mythological Age (OMA) | 1 | The New Ruler, 2002-05-16 (4/56 playable) |
+| **OCG** | **2002-03-21** | Pharaonic Guardian (OPH) | none | 0 | The New Ruler, 2002-05-16 (4/56 playable) |
 | **TCG** | **2002-10-20** | Pharaoh's Servant (PSV) | none | 0 | Labyrinth of Nightmare (LON), 2003-03-01 (104/105 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
@@ -21,11 +21,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ### Missing up to 2002-03-21
 
-Each card is listed once, under the first set it was printed in.
-
-| Released | Set | Playable | Cards needing a script |
-|---|---|---|---|
-| 2001-11-29 | Mythological Age (OMA) | 51/52 | Last Turn |
+Nothing.
 
 Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
 
@@ -59,7 +55,7 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
 | 2003-03-01 | Labyrinth of Nightmare (LON) | 104/105 | 1 from Duelist Legacy Volume.3 |
-| 2003-06-06 | Legacy of Darkness (LOD) | 99/101 | 1 from OCG sets we've passed, 1 from Duelist Legacy Volume.5 |
+| 2003-06-06 | Legacy of Darkness (LOD) | 100/101 | 1 from Duelist Legacy Volume.5 |
 | 2003-07-18 | Pharaonic Guardian (PGD) | 56/108 | 52 from The New Ruler |
 | 2003-09-01 | Collectible Tins 2003 (BPT) | 5/6 | 1 from Advent of Union |
 | 2003-10-10 | Magician's Force (MFC) | 10/108 | 49 from Advent of Union, 49 from Champion of Black Magic |

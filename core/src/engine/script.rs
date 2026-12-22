@@ -1207,6 +1207,7 @@ impl Duel {
             | Op::LaterDraw
             | Op::RegisterBattleDamage
             | Op::StruggleEnd
+            | Op::LastTurn
             | Op::AddShield => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
@@ -1437,7 +1438,7 @@ impl Duel {
                 Vec::new()
             }
             Op::FusionSummon | Op::FusionSummonBanish | Op::FaceDownSafe | Op::AsTrapMonster | Op::StruggleEnd => Vec::new(),
-            Op::LaterDraw | Op::RegisterBattleDamage | Op::AddShield => {
+            Op::LaterDraw | Op::RegisterBattleDamage | Op::AddShield | Op::LastTurn => {
                 take(st);
                 Vec::new()
             }
@@ -4023,6 +4024,22 @@ impl Duel {
                 }
             }
             Op::StruggleEnd => self.struggles.push((self.turn, me)),
+            // Last Turn: the rest comes once the duel is open again.
+            Op::LastTurn => {
+                let kept = cards(pop()).into_iter().find_map(|r| self.tracked(r));
+                self.last_turn = Some(LastTurn {
+                    player: me,
+                    card: ctx.card,
+                    turn: self.turn,
+                    kept,
+                    summoned: None,
+                    stage: LastTurnStage::Summon,
+                    back_to: self.phase,
+                    saved: Vec::new(),
+                    battle_ended: None,
+                    bp_attacker: None,
+                });
+            }
             Op::AddShield => {
                 for r in cards(pop()) {
                     if let Some(f) = self.field_card_mut(r).filter(|f| f.position.is_face_up()) {

@@ -212,6 +212,11 @@ impl Duel {
                     }
                 }
             }
+            // Last Turn's Battle Phase: its two monsters only.
+            Phase::Battle if self.in_last_turn_battle() => {
+                out.push(Action::NextPhase);
+                out.extend(self.last_turn_attacks());
+            }
             Phase::Battle => {
                 out.push(Action::NextPhase);
                 for zone in 0..MONSTER_ZONES {

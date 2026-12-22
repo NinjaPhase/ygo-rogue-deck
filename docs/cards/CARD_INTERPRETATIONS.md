@@ -1122,6 +1122,26 @@ Alphabetical.
 - `drop-off` - Drop Off answers only the opponent's normal draw in their
   Draw Phase, and discards the card drawn if it is still in the hand.
   (card text, for review)
+- `last-turn` - Last Turn's resolution only keeps the monster its player
+  selects (not a target) and sends every other card on the field and in
+  both hands to the GY. Once its chain is done and the duel is open again
+  (what the sending set off resolved first), the turn player picks 1
+  monster from their Deck that could be Normal Summoned or Set (no Ritual,
+  Special-Summon-only or Spirit monster) and Special Summons it face-up in
+  Attack Position, the Deck then shuffled; none to summon, nothing more
+  happens until the End Phase. Then a Battle Phase of its own starts, in
+  the middle of the phase (even the Draw Phase or the End Phase): the
+  monster summoned attacks the monster kept, if both are still on their
+  sides and a Battle Phase is allowed; only those two can battle (it
+  attacks again only if it can attack twice), no battle damage is taken
+  in it, and its End Step ends with it as any Battle Phase's. The phase
+  it interrupted goes on after, and the turn's own Battle Phase is
+  unaffected: monsters attack in it as if that battle hadn't happened.
+  At the End Phase, once triggers there have resolved and the duel is
+  open, the player who alone controls a monster wins; otherwise the duel
+  is a draw. Activated only in the opponent's turn at 1000 LP or less,
+  not in the Damage Step, with a monster to keep. (previously official
+  rulings, TCG text for the battle damage, for review)
 - `super-robo` - Super Robolady/Roboyarou's effect returns it to the
   Extra Deck as the cost and Special Summons the other from the Extra
   Deck: not a Fusion Summon, so the summoned monster is not properly

@@ -577,7 +577,7 @@ pub const FUNCTIONS: &[&str] = &[
     "roll_off", "remember", "make_direct_attack", "protect_set_spell_traps", "advance_turn_count", "skip_draw_phases", "to_deck_face_up", "can_battle", "choose_effect",
     "double_tribute", "destroy_in_standby", "original_stats_while", "gains_per_spell", "field_treated_as", "destroyed_with", "trap_same_turn", "can_tribute",
     "turned_face_up", "defeats", "attacks_face_down", "destroyed_while_set", "damage_step_end_flipped", "treated_as",
-    "add_counter", "counters", "monster_returned_to_hand", "at_draw_phase", "set_base_stats", "register_battle_damage", "add_shield", "destroy_battled_at_battle_end", "battle_damage_amount", "main_phase_1", "redo_coin_toss", "deck_top_revealed", "gains_become_damage", "no_spirit_return", "choose_attack_targets", "direct_attack_only", "halve_battle_damage", "attack_all", "cannot_be_destroyed_by_targeting", "cannot_be_destroyed_by_effects", "lower_level", "copy_linked_stats", "fusion_materials", "damage_step", "shuffle_deck", "to_deck_bottom", "keep_counters_while", "position_changed", "only_attacked", "attack_tribute",
+    "add_counter", "counters", "last_turn", "monster_returned_to_hand", "at_draw_phase", "set_base_stats", "register_battle_damage", "add_shield", "destroy_battled_at_battle_end", "battle_damage_amount", "main_phase_1", "redo_coin_toss", "deck_top_revealed", "gains_become_damage", "no_spirit_return", "choose_attack_targets", "direct_attack_only", "halve_battle_damage", "attack_all", "cannot_be_destroyed_by_targeting", "cannot_be_destroyed_by_effects", "lower_level", "copy_linked_stats", "fusion_materials", "damage_step", "shuffle_deck", "to_deck_bottom", "keep_counters_while", "position_changed", "only_attacked", "attack_tribute",
     "direct_damage", "last_battle_damage", "destroy_at_battle_end", "negate_attack", "direct_attack_if", "to_other_hand",
     "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "set_spells_first", "shuffle_zones",
     "skip_next", "special_only", "special_summon", "special_summon_at_standby", "standby_phases_equipped",
@@ -2924,10 +2924,14 @@ impl Cx<'_> {
                 self.op(Op::SetBaseStats);
                 Ok(Ty::Unit)
             }
-            "register_battle_damage" | "add_shield" => {
-                self.arity(e, name, args, &[1], "cards: register_battle_damage($target.1); add_shield($target.1)")?;
+            "register_battle_damage" | "add_shield" | "last_turn" => {
+                self.arity(e, name, args, &[1], "cards: register_battle_damage($target.1); add_shield($target.1); last_turn($out.1)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
-                self.op(if name == "add_shield" { Op::AddShield } else { Op::RegisterBattleDamage });
+                self.op(match name {
+                    "add_shield" => Op::AddShield,
+                    "last_turn" => Op::LastTurn,
+                    _ => Op::RegisterBattleDamage,
+                });
                 Ok(Ty::Unit)
             }
             "destroy_battled_at_battle_end" => {

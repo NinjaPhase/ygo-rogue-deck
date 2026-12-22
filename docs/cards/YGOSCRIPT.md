@@ -24,7 +24,7 @@ Bible; `docs/cards/SERIES2_PORT.md`), and every OCG set up to and including
 Pharaonic Guardian (2002-03-21), with the promos and decks before it (V
 Jump, Structure Deck: Yugi, Joey, Kaiba and Pegasus, Expert 1 and Expert 2
 First and Second Volume, Weekly Shōnen Jump, True Duel Monsters II and its
-guide book, The Valuable Book 4), all but Last Turn.
+guide book, The Valuable Book 4).
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
 
@@ -587,6 +587,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `register_battle_damage(cards)` | Arms the card's `from: registered;` effect on that monster for the rest of the turn (The Secret of the Bandit); the same card and monster again add nothing |
 | `destroy_battled_at_battle_end()` | At the end of this turn's Battle Phase, every monster still on the field that was involved in damage calculation this turn after this resolved is destroyed by the user's effect (After the Struggle, rule `after-the-struggle`) |
 | `set_base_stats(cards, atk, def)` | Their original ATK and DEF become these while they stay on the field (Twin-Headed Behemoth: `set_base_stats(special_summon(this), 1000, 1000)`) |
+| `last_turn(kept)` | What Last Turn sets up once its chain is done: the turn player Special Summons 1 monster from their Deck (one that could be Normal Summoned) in Attack Position, a Battle Phase of its own in the middle of the current phase where it attacks the monster kept, for no battle damage, then the End Phase's decision (`keep(select(monster, 1, $user.monster_zone), 1), send_to_graveyard(... - $out.1), last_turn($out.1)`, rule `last-turn`) |
 | `add_shield(cards)` | A counter on each: the next time it would be destroyed by another card's effect, the counter goes instead (Magic Reflector, rule `magic-reflector`) |
 | `piercing_this_turn(cards)` | Their attacks pierce till the end of the turn (Exarion Universe) |
 | `direct_attack_this_turn(cards[, max])` | They can attack directly till the end of the turn, while their ATK is no more than `max` (Jowls of Dark Demise, Secret Pass to the Treasures: 1000) |
@@ -917,7 +918,6 @@ leave the card unimplemented and say why. Never approximate (rule
 - Negating a monster effect's activation (only a chain link's effect, a
   Spell/Trap Card's activation, or a summon).
 - Several called coins.
-- A Battle Phase in the middle of another phase (Last Turn).
 - An Equip Spell being destroyed when its monster stops matching it.
 - `target(...)` prompt text of its own (the UI says "Choose a target").
 - `during(...)` knows the Standby Phase, End Phase, end of the Battle

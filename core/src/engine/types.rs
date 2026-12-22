@@ -193,6 +193,40 @@ pub struct Later {
     pub draw: bool,
 }
 
+/// Last Turn, resolved this turn: what it still does (rule `last-turn`).
+#[derive(Debug, Clone)]
+pub struct LastTurn {
+    /// Who activated it.
+    pub player: PlayerId,
+    pub card: CardId,
+    pub turn: u32,
+    /// The monster its player kept.
+    pub kept: Option<Tracked>,
+    /// The monster the turn player summoned for it.
+    pub summoned: Option<Tracked>,
+    pub stage: LastTurnStage,
+    /// While its Battle Phase is under way: the phase it interrupted, and
+    /// the turn's own attacks, Battle Phase end and attacker as they were.
+    pub back_to: Phase,
+    pub saved: Vec<(Uid, u8, bool, Vec<Option<u32>>)>,
+    pub battle_ended: Option<u32>,
+    pub bp_attacker: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LastTurnStage {
+    /// The turn player is to summon from their Deck.
+    Summon,
+    /// They are picking it.
+    Picking,
+    /// Its Battle Phase is to start.
+    Battle,
+    /// Its Battle Phase is under way.
+    InBattle,
+    /// The End Phase decides the duel.
+    Check,
+}
+
 /// A `from: registered;` effect waiting for its monster's battle damage
 /// this turn (The Secret of the Bandit).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

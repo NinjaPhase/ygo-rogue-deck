@@ -70,6 +70,17 @@ impl Duel {
         }
         // The Battle Phase ends (Vampire Baby, Goblin Attack Force).
         if self.phase == Phase::Battle && phase != Phase::Battle {
+            self.leave_battle_phase(tp, ev);
+        }
+        self.phase = phase;
+        self.phase_acted = false;
+        ev.push(Event::PhaseChanged { player: tp, phase });
+        self.entered_phase(tp, phase, ev);
+    }
+
+    /// The Battle Phase's End Step: what ends with it.
+    pub(super) fn leave_battle_phase(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        {
             // After the Struggle: the monsters that battled.
             let turn = self.turn;
             if let Some(&(_, by)) = self.struggles.iter().find(|&&(t, _)| t == turn) {
@@ -111,9 +122,10 @@ impl Duel {
                 }
             }
         }
-        self.phase = phase;
-        self.phase_acted = false;
-        ev.push(Event::PhaseChanged { player: tp, phase });
+    }
+
+    /// What starts with `phase`, entered.
+    fn entered_phase(&mut self, tp: PlayerId, phase: Phase, ev: &mut Vec<Event>) {
         match phase {
             // The first player skips their first draw.
             // Freed the Matchless General may replace it.

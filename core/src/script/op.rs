@@ -755,6 +755,10 @@ ops! {
     /// `maintenance: true;`: a phase effect that applies with no chain, as
     /// a card's upkeep (Spirit's Invitation's 500 LP).
     Maintenance = 0xF8, "maintenance", [];
+    /// `last_turn(kept)`: what Last Turn sets up after it resolves: the
+    /// turn player's summon from the Deck, the battle with the monster
+    /// kept, the End Phase's decision (rule `last-turn`).
+    LastTurn = 0xF9, "last_turn", [];
 
     // Pharaonic Guardian and the promos before it (0x130 on).
     /// Monsters: their attacks pierce till the end of the turn (Exarion
