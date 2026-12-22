@@ -56,6 +56,8 @@ mod battle;
 mod zones;
 mod script;
 mod last_turn;
+mod counters;
+mod returns;
 
 #[derive(Debug, Clone)]
 pub struct Duel {
@@ -378,6 +380,11 @@ pub struct Duel {
     grave_damage: Vec<(PlayerId, i32)>,
     /// What effects leave behind past their card (`lasting.rs`).
     lasting: lasting::Lasting,
+    /// The link whose cost removes Spell Counters from its player's field,
+    /// and the cards picked so far, one for each counter (Mega Ton Magical
+    /// Cannon).
+    pub(super) counter_cost_link: Option<usize>,
+    pub(super) counter_picks: Vec<CardRef>,
 }
 
 impl Duel {
@@ -524,6 +531,8 @@ impl Duel {
             pile_taken: Vec::new(),
             grave_damage: Vec::new(),
             lasting: lasting::Lasting::default(),
+            counter_cost_link: None,
+            counter_picks: Vec::new(),
         };
         for p in 0..2 {
             duel.players[p].extra = Pile::from_cards(dealt(p, &duel.cfg.extra[p], duel.decks[p].len()));

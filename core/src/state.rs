@@ -224,6 +224,9 @@ pub struct FieldCard {
     /// (`add_counter(this)`: Castle of Dark Illusions' Standby Phases).
     #[serde(default)]
     pub counters: u32,
+    /// Spell Counters on it (rule `spell-counters`).
+    #[serde(default)]
+    pub spell_counters: u32,
     /// ATK and DEF it gains till the end of that turn (`boost(cards, atk,
     /// def, until = end_of_turn)`: Rush Recklessly).
     #[serde(default)]
@@ -255,6 +258,15 @@ pub struct FieldCard {
     /// Lightning's 3).
     #[serde(default)]
     pub tributes: u8,
+    /// The monsters Tributed for its Tribute Summon or Set: each as the
+    /// card in the GY it went to (none if it went elsewhere), and its
+    /// printed ATK (Maju Garzett, Guardian Tryce).
+    #[serde(default)]
+    pub tributed: Vec<(Option<crate::pile::Tracked>, i32)>,
+    /// The turn it last attacked or was attacked, with damage calculated
+    /// (Mirage Knight).
+    #[serde(default)]
+    pub battled_turn: Option<u32>,
     /// How many monsters it has destroyed by battle while face-up (Great
     /// Dezard).
     #[serde(default)]
@@ -313,6 +325,9 @@ pub struct TrapMonster {
     pub level: u8,
     pub atk: i32,
     pub def: i32,
+    /// An Effect Monster, not a Normal one (Metal Reflect Slime).
+    #[serde(default)]
+    pub effect: bool,
 }
 
 /// What a card attached to a monster (`equipped_to`) is to it.
@@ -370,6 +385,8 @@ impl FieldCard {
             summoned_turn: None,
             summoned_normally: None,
             tributes: 0,
+            tributed: Vec::new(),
+            battled_turn: None,
             defeated: 0,
             condemned: None,
             dealt_damage: None,
@@ -406,6 +423,7 @@ impl FieldCard {
             standbys: 0,
             marked: false,
             counters: 0,
+            spell_counters: 0,
             turn_boost: None,
             boosts: Vec::new(),
             host: None,
@@ -435,6 +453,7 @@ impl FieldCard {
     pub fn renew(&mut self) {
         self.life += 1;
         self.counters = 0;
+        self.spell_counters = 0;
         self.orig_halved = 0;
         self.boosts.clear();
         self.defeated = 0;

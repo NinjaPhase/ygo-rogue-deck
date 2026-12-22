@@ -29,6 +29,12 @@ impl Duel {
         if targets.contains(&me) && self.rule_on(rule::TARGETED_DESTROY_PROOF, r) {
             return true;
         }
+        // Exodia Necross: no Spell/Trap effect; Different Dimension Dragon:
+        // none that doesn't target it.
+        let spell_trap = self.lasting.effect_card.and_then(|id| self.card(id)).is_some_and(|c| matches!(c.kind, CardKind::Spell | CardKind::Trap));
+        if spell_trap && (self.rule_on(rule::SPELL_TRAP_DESTROY_PROOF, r) || !targets.contains(&me) && self.rule_on(rule::UNTARGETED_SPELL_TRAP_DESTROY_PROOF, r)) {
+            return true;
+        }
         if source != Some(me)
             && let Some(f) = self.field_card_mut(r).filter(|f| f.shields > 0)
         {
@@ -70,6 +76,12 @@ impl Duel {
                 }
                 self.leaving_field.push(m.card);
                 self.leaving_monsters.push((m.card, p));
+                // Guardian Tryce, in the GY: its Tributes.
+                if !m.tributed.is_empty() {
+                    let gone = crate::pile::Tracked { uid: m.uid, life: m.life + 1 };
+                    self.lasting.tribute_mats.retain(|(t, _)| t.uid != m.uid);
+                    self.lasting.tribute_mats.push((gone, m.tributed.clone()));
+                }
                 for (_, eq) in equips {
                     self.send_to_grave(eq, ev);
                 }
@@ -97,6 +109,11 @@ impl Duel {
                 }
                 // Sent from the field to the GY (Black Pendant, Gust).
                 self.leaving_field.push(s.card);
+                // An Equip Card that was equipped (Morale Boost); not a
+                // link (Call of the Haunted).
+                if s.equipped_to.is_some() && !s.tie.link && s.position.is_face_up() {
+                    self.equip_news(p, s.card, true);
+                }
                 if let Some(m) = s.equipped_to.and_then(|t| self.find(t)) {
                     if s.tie.ends_with {
                         // Mask of Dispel leaving lets its Spell be.
@@ -131,6 +148,9 @@ impl Duel {
                 }
                 // Penguin Knight: from its owner's Deck by the opponent's
                 // effect.
+                if r.loc == Location::Hand && self.effect_player.is_some_and(|e| e != p) {
+                    self.lasting.opp_from_hand.push(card.id);
+                }
                 if r.loc == Location::Deck && self.effect_player.is_some_and(|e| e != p) {
                     self.opp_milled.push(card.id);
                 }
@@ -212,6 +232,10 @@ impl Duel {
         if let Some(i) = self.opp_milled.iter().position(|&c| c == card) {
             self.opp_milled.remove(i);
             self.spawn_trigger(at, card, Trigger::MilledByOpp, None);
+            self.spawn_trigger(at, card, Trigger::HandOrDeckByOpp, None);
+        } else if let Some(i) = self.lasting.opp_from_hand.iter().position(|&c| c == card) {
+            self.lasting.opp_from_hand.remove(i);
+            self.spawn_trigger(at, card, Trigger::HandOrDeckByOpp, None);
         }
         // For the Traps that answer it (Michizure, Gust).
         let destroyed_by = self.destroying.flatten().filter(|_| from_field);
@@ -359,6 +383,11 @@ impl Duel {
         {
             self.spawned.push(Todo::RunLater(Later { player: owner, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false }));
         }
+        // A Token destroyed by anything (Ojama Token): the same, for the
+        // player who controlled it.
+        if let Some(effect) = self.card(card).filter(|c| c.is_token()).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Destroyed)) {
+            self.spawned.push(Todo::RunLater(Later { player: r.player, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false }));
+        }
         // Destroyed by battle, in the GY (The Unhappy Maiden).
         if battle && self.players[owner].graveyard.last() == Some(&card) {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
@@ -490,6 +519,10 @@ impl Duel {
     /// End Phase it goes back (`None`: it is going back now).
     pub(super) fn move_control(&mut self, r: CardRef, p: PlayerId, until: Option<u32>, ev: &mut Vec<Event>) -> Option<CardRef> {
         if r.loc != Location::Monster || r.player == p {
+            return None;
+        }
+        // Blindly Loyal Goblin.
+        if self.rule_on(rule::CONTROL_LOCKED, r) {
             return None;
         }
         let zone = self.players[p].free_monster_zone()?;

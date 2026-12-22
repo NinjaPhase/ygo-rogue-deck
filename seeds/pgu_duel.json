@@ -1,0 +1,110 @@
+{
+  "name": "Power of the Guardian vs Power of the Guardian",
+  "desc": "A turn-1 duel, both players on 40 cards, up to two of each, shuffled: Power of the Guardian's Main Deck cards but Guardian Elma (unscripted). Dark Flare Knight in each Extra Deck. You go first, Main Phase 1, 5 cards each.",
+  "seed": 304,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Little-Winguard",
+        "Contract with Exodia",
+        "Wicked-Breaking Flamberge - Baou",
+        "Gravity Axe - Grarl",
+        "Fairy of the Spring"
+      ],
+      "deck": [
+        "Blindly Loyal Goblin",
+        "Fear from the Dark",
+        "Precious Cards from Beyond",
+        "Reflect Bounder",
+        "Shooting Star Bow - Ceal",
+        "Wicked-Breaking Flamberge - Baou",
+        "Guardian Tryce",
+        "Really Eternal Rest",
+        "Dark Scorpion - Chick the Yellow",
+        "Cyber Raider",
+        "Contract with Exodia",
+        "Battle Footballer",
+        "Staunch Defender",
+        "Despair from the Dark",
+        "Exodia Necross",
+        "Shinato's Ark",
+        "A Deal with Dark Ruler",
+        "Berserk Dragon",
+        "Different Dimension Dragon",
+        "Mirage Knight",
+        "Rod of the Mind's Eye",
+        "Staunch Defender",
+        "Precious Cards from Beyond",
+        "D.D. Warrior Lady",
+        "Interdimensional Matter Transporter",
+        "Different Dimension Gate",
+        "Acrobat Monkey",
+        "Cyber Raider",
+        "Shinato, King of a Higher Plane",
+        "Nin-Ken Dog",
+        "Skill Drain",
+        "Nin-Ken Dog",
+        "Shooting Star Bow - Ceal",
+        "Reflect Bounder",
+        "Gyaku-Gire Panda"
+      ],
+      "extra": [
+        "Dark Flare Knight"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Guardian Ceal",
+        "Interdimensional Matter Transporter",
+        "Cost Down",
+        "Shinato's Ark",
+        "Kaiser Glider"
+      ],
+      "deck": [
+        "Arsenal Robber",
+        "Berserk Dragon",
+        "Battle Footballer",
+        "Guardian Baou",
+        "Gyaku-Gire Panda",
+        "Reflect Bounder",
+        "Cyber Raider",
+        "Skill Drain",
+        "Wicked-Breaking Flamberge - Baou",
+        "Ojama Trio",
+        "Different Dimension Dragon",
+        "Gyaku-Gire Panda",
+        "Thousand Needles",
+        "Guardian Tryce",
+        "Nin-Ken Dog",
+        "Arsenal Summoner",
+        "Ojama Trio",
+        "A Deal with Dark Ruler",
+        "Des Feral Imp",
+        "Shinato, King of a Higher Plane",
+        "Interdimensional Matter Transporter",
+        "Token Thanksgiving",
+        "Arsenal Robber",
+        "Acrobat Monkey",
+        "Little-Winguard",
+        "Non-Spellcasting Area",
+        "Staunch Defender",
+        "Des Feral Imp",
+        "Wicked-Breaking Flamberge - Baou",
+        "D.D. Warrior Lady",
+        "Little-Winguard",
+        "Guardian Kay'est",
+        "Different Dimension Gate",
+        "Black Luster Soldier",
+        "Rod of Silence - Kay'est"
+      ],
+      "extra": [
+        "Dark Flare Knight"
+      ]
+    }
+  }
+}

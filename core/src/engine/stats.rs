@@ -69,6 +69,18 @@ impl Duel {
         let base = if k_orig == 0 { self.base_atk(r) } else { self.base_def(r) };
         // Become its original ATK/DEF (Twin-Headed Behemoth).
         let base = self.field_card(r).and_then(|m| m.base_stats).map_or(base, |b| b[k_orig]);
+        // Switched this turn (Amazoness Spellcaster).
+        let base = match self.tracked(r).and_then(|t| self.lasting.turn_base_atk.iter().rev().find(|&&(u, turn, _)| u == t && turn == self.turn)) {
+            Some(&(_, _, n)) if k_orig == 0 => n,
+            _ => base,
+        };
+        // Cat's Ear Tribe: the original ATK of the opponent's monster
+        // battling it in that monster's turn, in the Damage Step.
+        let base = if k == 0 && self.cats_ear_battler(r) { 200 } else { base };
+        // Set till the end of this turn (Unity).
+        if let Some(&(_, _, n)) = self.tracked(r).filter(|_| k == 1).and_then(|t| self.lasting.turn_def.iter().rev().find(|&&(u, turn, _)| u == t && turn == self.turn)) {
+            return n.max(0);
+        }
         // Set for this damage calculation, whatever else applies.
         if let Some(n) = self.field_card(r).and_then(|m| m.calc_atk).filter(|_| k == 0) {
             return n.max(0);
@@ -130,6 +142,14 @@ impl Duel {
                     Ordering::Equal => base,
                 }
             }
+            None => base,
+        };
+        // Maju Garzett: its ATK becomes a number, over its original ATK.
+        let base = match self.own_lasting(r, |c| match *c {
+            Continuous::AtkBecomes { per } if k == 0 => Some(per),
+            _ => None,
+        }) {
+            Some(per) => self.script_count(r.player, r, per),
             None => base,
         };
         let spell_card = |at: CardRef| self.card_at(at).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Spell);
@@ -204,7 +224,20 @@ impl Duel {
             }
             _ => 0,
         };
-        let total = (base + sign * (equips + field + half_target) + scaled).max(0);
+        // Mirage Knight: the original ATK of the opponent's monster it
+        // battles, in damage calculation only.
+        let mirage: i32 = match self.attacking() {
+            Some((a, AttackTarget::Monster(z))) if k == 0 && self.in_damage_calc => {
+                let d = CardRef::monster(self.defender_side(a.player), z);
+                let other = if a == r { Some(d) } else if d == r { Some(a) } else { None };
+                match other {
+                    Some(o) if o.player != r.player && self.field_card(o).is_some() && self.rule_on(rule::GAINS_BATTLER_ORIGINAL_ATK, r) => self.original_atk_now(o),
+                    _ => 0,
+                }
+            }
+            _ => 0,
+        };
+        let total = (base + sign * (equips + field + half_target + mirage) + scaled).max(0);
         // Dark Artist: attacked by a monster of those Attributes, its DEF
         // is halved (rounded up) in damage calculation.
         if k == 1
@@ -317,7 +350,9 @@ impl Duel {
             return level;
         }
         let lower = self.live_rules(rule::LOWER_LEVEL).into_iter().filter(|&(at, pred)| !self.immune_to(r, at) && self.script_pred_on(at, pred, r)).count();
-        level.saturating_sub(lower as u8).max(1)
+        // Cost Down: this turn.
+        let cost_down: i32 = self.tracked(r).map_or(0, |t| self.lasting.level_down.iter().filter(|&&(u, turn, _)| u == t.uid && turn == self.turn).map(|&(_, _, n)| n).sum());
+        (level as i32 - lower as i32 - cost_down).max(1) as u8
     }
 
     /// The Tributes the monster in the hand at `r` needs to be Normal
@@ -383,13 +418,15 @@ impl Duel {
     /// The monster at `r` is unaffected by Spell effects now (Deepsea
     /// Warrior, The Legendary Fisherman: while "Umi" is face-up).
     pub fn spell_immune(&self, r: CardRef) -> bool {
-        self.own_rule(r, rule::SPELL_IMMUNE)
+        self.own_rule(r, rule::SPELL_IMMUNE) || self.rule_on(rule::UNAFFECTED_BY_OTHER_SPELLS, r)
     }
 
     /// The card at `by` is a Spell, whose effects leave the monster at `r`
-    /// alone.
+    /// alone (not Non-Spellcasting Area's own).
     fn immune_to(&self, r: CardRef, by: CardRef) -> bool {
-        self.card_at(by).and_then(|id| self.card(id)).is_some_and(|c| c.kind == crate::card::CardKind::Spell) && self.spell_immune(r)
+        self.card_at(by).and_then(|id| self.card(id)).is_some_and(|c| c.kind == crate::card::CardKind::Spell)
+            && (self.own_rule(r, rule::SPELL_IMMUNE)
+                || self.live_rules(rule::UNAFFECTED_BY_OTHER_SPELLS).into_iter().any(|(at, pred)| at != by && self.script_pred_on(at, pred, r)))
     }
 
     /// The monster at `r` can't be attacked now (The Legendary Fisherman).
@@ -447,7 +484,32 @@ impl Duel {
     /// turn (Mystic Probe), or by a face-up card's `negate(<filter>)`
     /// (Jinzo's Traps) that isn't negated itself.
     pub fn negated_at(&self, r: CardRef) -> bool {
-        self.battle_negated_at(r) || self.negated_by(r, &self.rules(rule::NEGATE), 2)
+        self.battle_negated_at(r) || self.negated_by(r, &self.negators(), 2)
+    }
+
+    /// Every face-up card's `negate(<filter>)` and `negate_effects(<filter>)`
+    /// rule.
+    fn negators(&self) -> Vec<(CardRef, u16)> {
+        let mut all = self.rules(rule::NEGATE);
+        all.extend(self.rules(rule::NEGATE_EFFECTS));
+        all
+    }
+
+    /// [`Self::negated_at`], but not by a `negate_effects(<filter>)` rule
+    /// (Skill Drain): the card's effects can't even be activated, and its
+    /// upkeep isn't paid (rule `skill-drain`).
+    pub fn activation_negated_at(&self, r: CardRef) -> bool {
+        if self.rules(rule::NEGATE_EFFECTS).is_empty() {
+            return self.negated_at(r);
+        }
+        let hard = self.rules(rule::NEGATE);
+        let all = self.negators();
+        let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { return self.battle_negated_at(r) };
+        if self.battle_negated_at(r) || f.negated_turn == Some(self.turn) || f.hat {
+            return true;
+        }
+        // A hard negator that isn't itself negated by anything.
+        hard.iter().any(|&(at, pred)| at != r && self.script_pred_on(at, pred, r) && !self.negated_by(at, &all, 1))
     }
 
     /// The card at `r` was destroyed by battle with Dark Ruler Ha Des's
@@ -551,7 +613,7 @@ impl Duel {
     /// effects aren't negated: (its controller, where it is, the effect).
     pub(super) fn continuous(&self) -> Vec<(PlayerId, CardRef, Continuous)> {
         let _s = crate::prof::span("duel.continuous");
-        let negators = self.rules(rule::NEGATE);
+        let negators = self.negators();
         let mut out = Vec::new();
         for p in 0..2 {
             let pl = &self.players[p];
@@ -725,6 +787,28 @@ impl Duel {
     }
 
     /// A live `<rule>(<filter>)` of `kind` holds for the card at `r`.
+    /// The original ATK of the monster at `r` now: as printed, or as an
+    /// effect made it (Twin-Headed Behemoth, Amazoness Spellcaster).
+    pub(super) fn original_atk_now(&self, r: CardRef) -> i32 {
+        let base = self.field_card(r).and_then(|m| m.base_stats).map_or(self.base_atk(r), |b| b[0]);
+        match self.tracked(r).and_then(|t| self.lasting.turn_base_atk.iter().rev().find(|&&(u, turn, _)| u == t && turn == self.turn)) {
+            Some(&(_, _, n)) => n,
+            None => base,
+        }
+    }
+
+    /// The monster at `r` attacks, in its controller's turn and the Damage
+    /// Step, a face-up monster with `battlers_original_atk_200` (Cat's Ear
+    /// Tribe).
+    fn cats_ear_battler(&self, r: CardRef) -> bool {
+        if !self.lasting.in_damage_step {
+            return false;
+        }
+        let Some((a, AttackTarget::Monster(z))) = self.attacking() else { return false };
+        let d = CardRef::monster(self.defender_side(a.player), z);
+        a == r && r.player == self.turn_player && d.player != r.player && self.field_card(d).is_some_and(|f| f.position.is_face_up()) && self.rule_on(rule::BATTLERS_ORIGINAL_ATK_200, d)
+    }
+
     pub(super) fn rule_on(&self, kind: u16, r: CardRef) -> bool {
         self.live_rules(kind).into_iter().any(|(at, pred)| self.script_pred_on(at, pred, r))
     }
@@ -747,6 +831,12 @@ impl Duel {
                 Continuous::Attacks { n } if at == r => Some(n),
                 _ => None,
             })
+            .chain(self.equips_of(r).into_iter().filter(|&(_, at)| !self.negated_at(at)).filter_map(|(id, _)| {
+                self.card(id).and_then(|c| c.continuous().find_map(|c| match *c {
+                    Continuous::EquippedAttacks { n } => Some(n),
+                    _ => None,
+                }))
+            }))
             .max()
             .unwrap_or(1)
             // Gray Wing: twice this turn. Tyrant Dragon: twice while the

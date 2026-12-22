@@ -24,7 +24,7 @@ impl Duel {
             && r.player == self.turn_player
             && self.in_attacking_position(r)
             && self.field_card(r).is_some_and(|m| m.no_attack_turn != Some(self.turn)
-                && if self.rule_on(rule::ATTACK_ALL, r) {
+                && if self.attacks_all(r) {
                     // Asura Priest: once at each monster, not after a
                     // direct attack (attack_targets leaves out the rest).
                     !m.attacked_targets.contains(&None)
@@ -32,6 +32,7 @@ impl Duel {
                     i32::from(m.attacks_this_turn) < self.attacks_allowed(r)
                 })
             && self.can_attack(r.player)
+            && !self.not_the_only_attacker(r)
             && self.battle_ended != Some(self.turn)
             && !self.attack_barred_by_equip(r)
             && !self.attack_banned(r)
@@ -100,8 +101,17 @@ impl Duel {
         self.attack_on(attacker, target, ev);
     }
 
-    /// What the turn player's monster in zone `z` can attack.
+    /// What the turn player's monster in zone `z` can attack: under
+    /// Staunch Defender, its monster only.
     pub(super) fn attack_targets(&self, attacker: usize) -> Vec<AttackTarget> {
+        let all = self.attack_targets_any(attacker);
+        match self.attack_only_target() {
+            Some(z) => all.into_iter().filter(|t| *t == AttackTarget::Monster(z)).collect(),
+            None => all,
+        }
+    }
+
+    fn attack_targets_any(&self, attacker: usize) -> Vec<AttackTarget> {
         let op = opponent(self.turn_player);
         // The Legendary Fisherman can't be attacked; alone, it lets them
         // attack directly.
@@ -127,7 +137,7 @@ impl Duel {
         }
         // Asura Priest: each monster once; directly only before it attacked
         // a monster (or in the replay of an attack whose target left).
-        let asura = self.rule_on(rule::ATTACK_ALL, a);
+        let asura = self.attacks_all(a);
         let attacked: Vec<u32> = if asura { self.field_card(a).map(|m| m.attacked_targets.iter().flatten().copied().collect()).unwrap_or_default() } else { Vec::new() };
         let open_asura = |z: &usize| !asura || self.players[op].monsters[*z].as_ref().is_none_or(|m| !attacked.contains(&m.uid));
         let direct_ok = !asura || attacked.is_empty() || self.replaying == Some(attacker);
@@ -157,7 +167,8 @@ impl Duel {
             return out;
         }
         // Zombyra the Dark can't attack directly.
-        let no_direct = self.continuous().into_iter().any(|(_, at, c)| at == a && c == Continuous::NoDirectAttack);
+        let no_direct = self.continuous().into_iter().any(|(_, at, c)| at == a && c == Continuous::NoDirectAttack)
+            || self.tracked(a).is_some_and(|t| self.lasting.no_direct.contains(&t));
         if (targets.is_empty() || self.attacks_directly(a)) && !no_direct && direct_ok {
             out.push(AttackTarget::Direct);
         }
@@ -269,6 +280,7 @@ impl Duel {
         if let Some(a) = self.card_at(attacker) {
             self.happenings.push(Happening::Equipped { at: attacker, card: a });
         }
+        self.equip_news(at.player, card, false);
         true
     }
 
@@ -302,6 +314,7 @@ impl Duel {
     /// changed, else the face-down target is flipped and damage
     /// calculation's window opens.
     pub(super) fn start_damage_step(&mut self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, ev: &mut Vec<Event>) {
+        self.lasting.in_damage_step = true;
         let tp = self.turn_player;
         let still = self.field_card(CardRef::monster(tp, attacker)).is_some_and(|m| m.tracked() == card) && self.in_attacking_position(CardRef::monster(tp, attacker));
         if still && (self.opponent_monsters() != self.attack_field || !self.attack_stands(attacker, card, target, defender)) {
@@ -450,6 +463,31 @@ impl Duel {
                 self.struggle_marks.push(d);
             }
         }
+        // Mirage Knight: both monsters battled this turn.
+        if fought {
+            let turn = self.turn;
+            let d_ref = match target {
+                AttackTarget::Monster(z) if defender.is_some() => Some(CardRef::monster(op, z)),
+                _ => None,
+            };
+            for r in std::iter::once(CardRef::monster(tp, attacker)).chain(d_ref) {
+                if let Some(f) = self.field_card_mut(r) {
+                    f.battled_turn = Some(turn);
+                }
+            }
+        }
+        // Continuous Destruction Punch: an attacked Defense Position
+        // monster with more DEF than the attacker's ATK has it destroyed at
+        // the end of the Damage Step, with no chain.
+        if fought
+            && let AttackTarget::Monster(z) = target
+            && defender.is_some()
+        {
+            let (a_ref, d_ref) = (CardRef::monster(tp, attacker), CardRef::monster(op, z));
+            if self.field_card(d_ref).is_some_and(|f| !f.position.is_attack()) && self.def(d_ref) > self.atk(a_ref) && self.rule_on(rule::DESTROY_WEAKER_ATTACKERS, d_ref) {
+                self.doomed_at_damage_end.push(a_is);
+            }
+        }
         if fought
             && let Some(outcome) = self.battle_outcome()
         {
@@ -472,9 +510,10 @@ impl Duel {
             // of its Fiends has its effects negated from now on, on the
             // field (its FLIP effect) and then in the GY.
             let negaters = self.live_rules(rule::NEGATE_BATTLE_DESTROYED);
+            let negating = |d: &Self, killer: CardRef| d.tracked(killer).is_some_and(|t| d.lasting.negating_attacker.contains(&(t, d.turn)));
             for k in 0..2 {
                 if let (Some((r, _)), Some((killer, _))) = (destroyed[k], by[k])
-                    && negaters.iter().any(|&(src, pred)| self.script_pred_ev(src, pred, killer, r))
+                    && (negaters.iter().any(|&(src, pred)| self.script_pred_ev(src, pred, killer, r)) || negating(self, killer))
                     && let Some(t) = self.tracked(r)
                 {
                     self.battle_negated.push(t);
@@ -605,6 +644,7 @@ impl Duel {
 
     /// The attack is over.
     pub(super) fn end_battle_step(&mut self) {
+        self.lasting.in_damage_step = false;
         self.attack = None;
         self.attack_on_own = false;
         self.in_damage_calc = false;
@@ -631,6 +671,21 @@ impl Duel {
                 && halvers.iter().any(|&(at, pred)| self.script_pred_on(at, pred, src))
             {
                 out.damage[p] = Some((src, (n + 1) / 2));
+            }
+        }
+        // Rod of the Mind's Eye: the damage its monster inflicts on the
+        // opponent becomes that number.
+        for p in 0..2 {
+            if let Some((src, _)) = out.damage[p]
+                && src.player != p
+                && let Some(n) = self.equips_of(src).into_iter().filter(|&(_, at)| !self.negated_at(at)).find_map(|(id, _)| {
+                    self.card(id).and_then(|c| c.continuous().find_map(|c| match *c {
+                        Continuous::EquippedBattleDamage { n } => Some(n),
+                        _ => None,
+                    }))
+                })
+            {
+                out.damage[p] = Some((src, n));
             }
         }
         Some(out)
@@ -689,6 +744,22 @@ impl Duel {
                 }
                 Ordering::Less => out.damage[tp] = Some((d_ref, d_def - atk)),
                 Ordering::Equal => {}
+            }
+        }
+        // Amazoness Swords Woman: the damage its controller would take from
+        // its battles goes to the opponent instead, before anything that
+        // stops it (rule `battle-damage-redirect`).
+        let redirect = self.live_rules(rule::BATTLE_DAMAGE_TO_OPPONENT);
+        for r in [a_ref, d_ref] {
+            let p = r.player;
+            if redirect.iter().any(|&(at, pred)| at == r && self.script_pred_on(at, pred, r))
+                && let Some(d) = out.damage[p].take()
+            {
+                let o = opponent(p);
+                out.damage[o] = Some(match out.damage[o] {
+                    Some((src, n)) => (src, n + d.1),
+                    None => d,
+                });
             }
         }
         // No battle damage for them from this battle (Kuriboh).

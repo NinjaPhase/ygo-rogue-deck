@@ -154,6 +154,7 @@ impl Duel {
     pub(super) fn after_activation(&mut self, ev: &mut Vec<Event>) {
         let li = self.chain.len() - 1;
         self.note_face_up_targets();
+        self.note_spell_watchers();
         let (me, id) = (self.chain[li].player, self.chain[li].card);
         if let Some((options, count)) = self.opp_target_options(li) {
             let name = self.card(id).map(|c| c.name.clone()).unwrap_or_default();
@@ -169,6 +170,10 @@ impl Duel {
             self.lp_amount_link = Some(li);
             let labels = options.iter().map(|a| format!("{a} LP")).collect();
             self.declaring = Some((me, id, DeclareKind::Option, labels, options.iter().map(|&a| a as u16).collect()));
+            return;
+        }
+        // Mega Ton Magical Cannon: which Spell Counters its cost removes.
+        if self.ask_counter_cost(li) {
             return;
         }
         self.pay_and_offer(ev);
@@ -225,6 +230,12 @@ impl Duel {
         let kind = match self.card(link.card).map(|c| c.kind) {
             Some(CardKind::Spell) => rule::NEGATE_SPELLS_TARGETING,
             Some(CardKind::Trap) => rule::NEGATE_TRAPS_TARGETING,
+            // Chaos Command Magician: a monster effect whose only target
+            // is it (rule `negate-targeting-only`).
+            Some(CardKind::Monster) => {
+                let [(_, _, t)] = link.targets.as_slice() else { return false };
+                return self.find(*t).filter(|r| is_field(r.loc)).is_some_and(|r| self.rule_on(rule::NEGATE_MONSTERS_TARGETING_ONE, r));
+            }
             _ => return false,
         };
         let rules = self.live_rules(kind);
@@ -347,7 +358,7 @@ impl Duel {
         let Some(trigger) = self.card(card).and_then(|c| c.effects.get(effect)).map(|e| e.trigger) else { return };
         // A face-up card whose effects are negated (Solemn Wishes under
         // Jinzo).
-        if is_field(r.loc) && self.negated_at(r) {
+        if is_field(r.loc) && self.activation_negated_at(r) {
             return;
         }
         // Destroyed by battle with Dark Ruler Ha Des's Fiend, in the GY.
@@ -411,6 +422,20 @@ impl Duel {
         let targets = targets.iter().map(|&t| self.target_of(t)).collect();
         self.chain.push(Link { card_activation, ..Link::of(c, targets) });
         self.note_face_up_targets();
+        self.note_spell_watchers();
+    }
+
+    /// The last link is a Spell Card's activation: the cards that will gain
+    /// a Spell Counter as it resolves are those face-up now.
+    fn note_spell_watchers(&mut self) {
+        let Some(l) = self.chain.last() else { return };
+        if !l.card_activation || !l.spell_watchers.is_empty() || !self.card(l.card).is_some_and(|c| c.kind == CardKind::Spell) {
+            return;
+        }
+        let w = self.spell_counter_watchers();
+        if let Some(l) = self.chain.last_mut() {
+            l.spell_watchers = w;
+        }
     }
 
     /// Its limits by name (this turn, this Duel) and in this battle count
@@ -571,6 +596,9 @@ impl Duel {
     /// A Normal or Quick-Play Spell Card resolved: Des Volstgalph gains its
     /// ATK, with no chain.
     fn spell_resolved(&mut self, link: &Link, _ev: &mut Vec<Event>) {
+        if link.card_activation {
+            self.spell_counters_on_resolve(link);
+        }
         let other = |s: &Subtype| matches!(s, Subtype::Continuous | Subtype::Equip | Subtype::Field | Subtype::Ritual);
         if !link.card_activation || !self.card(link.card).is_some_and(|c| c.kind == CardKind::Spell && !c.subtypes.iter().any(other)) {
             return;
@@ -603,7 +631,7 @@ impl Duel {
     pub(super) fn forceable(&self, r: CardRef, id: CardId) -> Option<usize> {
         let p = r.player;
         let f = self.field_card(r)?;
-        if f.placed_turn >= self.turn || self.negated_at(r) || self.activation_banned(r) || self.spell_traps_locked(p) {
+        if f.placed_turn >= self.turn || self.activation_negated_at(r) || self.activation_banned(r) || self.spell_traps_locked(p) {
             return None;
         }
         let card = self.card(id)?;
@@ -664,12 +692,17 @@ impl Duel {
         // Skull Knight #2: the Tributed monsters of the player's own, in
         // the GY, for the trigger once the monster is placed.
         let mut tributed_own = Vec::new();
+        let mut mats = Vec::new();
         for &z in tributes {
             // Its own monster, or the opponent's (Soul Exchange).
             let r = crate::action::tribute_ref(tp, z);
             let owner = self.owner_of(r);
             let id = self.card_at(r);
-            if !self.tribute_cards(&[r], ev).is_empty() && r.player == tp && self.players[owner].graveyard.last().copied() == id {
+            let printed = id.and_then(|c| self.card(c)).map_or(0, |c| c.atk.max(0));
+            let gone = !self.tribute_cards(&[r], ev).is_empty();
+            let in_grave = gone && self.players[owner].graveyard.last().copied() == id;
+            mats.push((self.players[owner].graveyard.cards().last().filter(|_| in_grave).map(|c| c.tracked()), printed));
+            if in_grave && r.player == tp {
                 tributed_own.push((CardRef::grave(owner, self.players[owner].graveyard.len() - 1), id));
             }
         }
@@ -705,6 +738,7 @@ impl Duel {
         self.summon_triggers.extend(tributed);
         if let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.tributes = tributes.len() as u8;
+            m.tributed = mats;
         }
         if !set && let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.summoned_normally = Some(self.turn);

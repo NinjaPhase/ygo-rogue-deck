@@ -21,11 +21,13 @@ Premium Pack 1 and 2), Booster 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
 promos), and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
 Bible; `docs/cards/SERIES2_PORT.md`), and every OCG set up to and including
-Advent of Union (2002-07-18), with the promos and decks before it (V
+Power of the Guardian (2002-11-21), with the promos and decks before it (V
 Jump, Structure Deck: Yugi, Joey, Kaiba and Pegasus, Expert 1 and Expert 2
 First and Second Volume, Weekly Shōnen Jump, True Duel Monsters II and its
 guide book, The Valuable Book 4, Limited Edition 4, Duel Monsters 7 and its
-guide book).
+guide book, Champion of Black Magic, Duel Monsters 7 Gekkou-ban, The
+Valuable Book 5, the Yu-Gi-Oh! Duel Monsters card book). Double Spell and
+Guardian Elma aren't scripted.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
 
@@ -120,6 +122,8 @@ card fissure {
 | `summon_condition: materials_only;` | A Fusion Monster summoned only with its own `materials:`: no substitute (Dark Balter the Terrible, Ryu Senshi, Fiend Skull Dragon) |
 | `summon_condition: fusion_only;` | It must be Fusion Summoned; nothing else summons it before that (Five-Headed Dragon) |
 | `summon_condition: material_type(DRAGON, 5);` | A Fusion Monster made with that many monsters of a Type, no substitute (Five-Headed Dragon). Instead of `materials:` |
+| `summon_condition: control_face_up(card);` | It can't be Summoned in any way, Set included, unless its controller controls that card face-up (the Guardians: `control_face_up(gravity_axe_grarl)`; rule `guardian-summons`). Not an effect: Skill Drain doesn't stop it |
+| `summon_condition: fusion_summon_only;` | It must be Fusion Summoned: no other Special Summon, and a Fusion Summon only by a Fusion Spell (Dark Paladin) |
 | `materials: [a, b];` | A Fusion Monster's Fusion Materials, one card each (repeat a name for 2 copies). Either art of a card with two ids (Dark Magician) is the material. |
 | `substitute: fusion_material;` | It may stand in for any 1 Fusion Material (Goddess with the Third Eye). |
 | `lists: { card: action, ... };` | The cards the text names and what it does with them: `lists: { armed_dragon_lv5: special_summon };`. |
@@ -258,6 +262,8 @@ A filter is a test on one card, written with tests, properties and
 | `died_in_battle`, `died_in_attack_position` | In a GY because battle destroyed it (Helpoemer); and it was in Attack Position (Winged Sage Falcos) |
 | `normal_summonable` | A monster that can be Normal Summoned or Set (Tribute Doll, Reasoning) |
 | `extra_summonable` | A Fusion Monster an effect that isn't a Fusion Summon may Special Summon from the Extra Deck (Metamorphosis): not one with `special_only`, `fusion_only` or `materials_only` |
+| `battled_this_turn` | It attacked or was attacked this turn, and battled (Mirage Knight's End Phase banish) |
+| `spell_counter_room > 0` | A number filter: how many more Spell Counters it can hold (Pitch-Black Power Stone's target) |
 
 **Properties:** `atk`, `def`, `level`, `race` (Type), `attribute`, `name`,
 `equips` (how many cards equip it), `original_atk`, `original_def`,
@@ -296,7 +302,9 @@ makes 0). `lp(player)` is a player's LP. Summon kinds for `summoned`:
 `NORMAL`, `FLIP`, `SPECIAL`, `TRIBUTE`, joined with `|`.
 
 Also a card's `tributes` (how many monsters were Tributed for its Tribute
-Summon), `defeated` (how many monsters it destroyed by battle while face-up
+Summon), `tributes_atk` (the printed ATK of those Tributes, added up; 0 if
+it wasn't Tribute Summoned: Maju Garzett), `spell_counters` (how many Spell
+Counters it has), `spell_counter_room` (how many more it can take), `defeated` (how many monsters it destroyed by battle while face-up
 here: Great Dezard) and `zone` (1 to 5 from its controller's left, its
 opponent's right: Needle Wall).
 
@@ -332,6 +340,9 @@ as it was there, and `original_atk`/`original_def`. Its other stats read
 | `random(filter, n, zones)` | `n` at random (the duel's RNG) | White Magical Hat: `discard(random(card, 1, $opp.hand))` |
 | `top_of_deck(players, n)` | The top `n` of their Decks | |
 | `excavate(player, n)` | Their Deck from the top down to the n-th monster | Morphing Jar #2 |
+| `excavate_spell_trap(player)` | Their Deck from the top down to the first Spell/Trap, moved nowhere; nothing if the Deck has none. Reveal it, then move the parts (`all(monster, $out.1)`, `all(spell \| trap, $out.1)`) | Magical Merchant |
+| `tribute_materials()` | The monsters Tributed for this card's Tribute Summon, in the GY they went to (rule `tribute-memory`) | Guardian Tryce |
+| `kept_by_this()` | The cards this card's `banish_kept` holds, still banished | Different Dimension Gate |
 | `equips_of(card)` | The cards equipped to it | |
 | `equipped_to(cards)` | The monsters those Equip Cards are on | |
 | `destroyed_by_battle(card)` | What it destroyed by battle this turn, still in a GY | Sword Hunter |
@@ -352,6 +363,8 @@ as it was there, and `original_atk`/`original_def`. Its other stats read
 | `sum(prop, cards)`, `sum(prop, filter, zones)` | The total. `face_up = true`: a Set monster counts 0 |
 | `free_zones()`, `free_zones(players)` | Empty usable Main Monster Zones |
 | `lp(player)` | LP |
+| `targets_chosen()` | How many cards the effect's targets picked: 0 when an `optional` target was declined (Dark Scorpion modes) |
+| `highest_level_sent_to_graveyard(players)` | The highest printed Level among monsters that went from their Monster Zones to a GY this turn; 0 if none (A Deal with Dark Ruler: `>= 8`) |
 
 ---
 
@@ -425,6 +438,9 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `took_effect_damage(who)` | They took damage from a card effect, not from a card of this card's name (Dark Room of Nightmare, rule `dark-room`) |
 | `monsters_sent_to_graveyard(who)` | Monsters went to their GY, from anywhere: once for those sent together (Coffin Seller, rule `coffin-seller`) |
 | `activated($user \| $opp)` | Either player's link was just activated (Barrel Behind the Door) |
+| `equip_card_equipped(who)` | An Equip Spell Card of `who`'s was equipped to a monster; a trigger of a face-up card, once for those equipped at the same time (Morale Boost; rule `morale-boost`) |
+| `equip_card_left_field(who)` | An Equip Spell Card of `who`'s that was equipped left the field, face-up; once for those leaving at the same time (Morale Boost) |
+| `sent_to_graveyard(this, from = hand_or_deck, by = $opp)` | This card went from its owner's hand or Deck to the GY by an effect of the opponent's (Despair from the Dark) |
 
 Put any narrowing in the rest of the condition, not in the event:
 `condition: [ when(summoned($opp, NORMAL | FLIP)), $event.card.atk >= 1000 ];`.
@@ -520,6 +536,10 @@ most take an optional last `out` slot that keeps what they took.
 | `banish_face_down(cards)` | From the Deck, known only to its owner, kept for this card: `banished_by_this()` is it, while this card is on the field (Different Dimension Capsule) |
 | `excavate_summonable(player)` | Cards, moved nowhere: the top of the Deck down to the first monster that can be Normal Summoned or Set (Reasoning) |
 | `bottom_monster(player)` | A card: the monster nearest the bottom of their GY (Question). While the opponent declares a name in an effect that uses it, they can't look at that GY |
+| `banish_kept(cards[, out])` | Banished face-up; this card keeps them, with their controller and position, for `return_to_field(kept_by_this())` (Different Dimension Gate; rule `returned-to-the-field`) |
+| `banish_until_end_phase(cards[, out])` | Banished; each returns to its controller's field in the position it had, in this turn's End Phase, not as a Summon (Interdimensional Matter Transporter) |
+| `return_to_field(cards)` | Kept cards back to the field they left, in their position, not as a Summon; with no free zone, to the GY |
+| `to_extra_deck_at_end_phase(cards)` | Those monsters go back to the Extra Deck in this turn's End Phase (Magical Scientist) |
 
 ### Summoning
 
@@ -542,6 +562,9 @@ most take an optional last `out` slot that keeps what they took.
 | `summon_copy_token(token, card)` | A Token with that face-up monster's Type, Attribute, Level, ATK and DEF as they are now; its player chooses the position; the result is the Token (Physical Double) |
 | `no_normal_summons(players)` | They can't Normal Summon or Set for the rest of the turn (Lava Golem) |
 | `no_summons_next_turn(players)` | They can't Normal Summon, Set or Special Summon in their next turn (Non Aggression Area) |
+| `summon_tokens(..., to_opponent = true)` | The Tokens go to the opponent's field (Ojama Trio: `summon_tokens(ojama_token, 3, position = defense, tribute_summon = false, to_opponent = true)`) |
+| `as_trap_monster(RACE, ATTR, level, atk, def, effect = true)` | The Trap Monster is an Effect Monster, not a Normal Monster (Metal Reflect Slime) |
+| `lower_hand_levels_this_turn(players, n)` | The monsters in their hands now are `n` Levels lower (not below 1) for the rest of the turn, there and once Summoned (Cost Down) |
 
 A summon anywhere in an effect makes it need a free Monster Zone.
 
@@ -557,6 +580,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `paid_lp()` | A number: what this card paid with `lp_amount` (Bark of Dark Ruler: `boost(..., 0 - paid_lp(), 0 - paid_lp())`) |
 | `swap_lp()` | Both players' LP change places: neither damage nor a gain (Reversal Quiz) |
 | `reflect_effect_damage(player)`, `no_effect_damage(player)` | The damage the answered link would deal them goes to the other player; or none of it is dealt (Barrel Behind the Door, Trap of Board Eraser) |
+| `share_lp()` | Both players' LP become half their total (rounded down) (Yu-Jo Friendship) |
 
 ### Stats and positions
 
@@ -577,6 +601,11 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `halve_original_atk(cards)` | Their original ATK is halved while they stay face-up: boosts come after (Adhesion Trap Hole) |
 | `race_this_turn(players, RACE)` | Their face-up monsters are that Type until the End Phase, newcomers too (D. Tribe) |
 | `this_turn(rule(filter))` | `cannot_be_destroyed_by_battle`, `piercing` or `cannot_attack` holds for the rest of the turn for whatever monster the filter holds for then, whatever becomes of this card (Charm of Shabti, Meteorain, Paladin of White Dragon) |
+| `swap_original_atk(a, b)` | The two face-up monsters' original ATK change places till the end of the turn (Amazoness Spellcaster) |
+| `set_def_this_turn(cards, n)` | Their DEF becomes `n` till the end of the turn (Unity) |
+| `add_spell_counters(cards, n)`, `remove_spell_counters(cards, n)` | Spell Counters on face-up cards that can hold them (`spell_counters(...)`, rule `spell-counters`); adding stops at their maximum. Also in a `cost:` (Pitch-Black Power Stone) |
+| `remove_field_spell_counters(player, n)` | Removes `n` from among their face-up cards; they pick which (Mega Ton Magical Cannon) |
+| `clear_spell_counters(cards)` | Removes all of them (Exhausting Spell) |
 
 ### Equips, links, control
 
@@ -663,6 +692,13 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `lock_zones(n)` | The player picks n empty Main Monster Zones (Ground Collapse) |
 | `go_to_end_phase()` | Once the chain has resolved, the turn goes on to its End Phase (Neko Mane King) |
 | `hand_limit(players, n)` | Their hand size limit for the rest of the duel (Hieroglyph Lithograph) |
+| `must_attack_this_turn(cards)` | They must attack this turn if they can: the Battle Phase can't end first (Diffusion Wave-Motion; rule `must-attack`) |
+| `must_attack_only(cards)` | This turn the opponent can attack only those monsters, and must attack with all theirs that can (Staunch Defender) |
+| `attack_all_this_turn(cards)` | They can attack each of the opponent's monsters once this turn |
+| `only_attacker_this_turn(cards)` | No other monster of their controller's can attack this turn |
+| `negate_destroyed_this_turn(cards)` | This turn, effects of monsters they destroy by battle can't activate and are negated |
+| `cannot_attack_directly(cards)` | They can't attack directly while on the field (Magical Scientist) |
+| `no_activation_this_turn(cards)` | Those cards can't be activated this turn, wherever they go (Fairy of the Spring; do it before moving them) |
 
 ### Choices and chance
 
@@ -799,6 +835,21 @@ face-up monster on the field (both sides unless a player is given). A
 | `opponent_cannot_target_one(filter)` | The opponent can't use an effect that targets just 1 monster on a monster it holds for (Metalsilver Armor) |
 | `stays_on_field(this_card)` | A Normal Spell/Trap that stays on the field once it resolved (Different Dimension Capsule) |
 | `damage_calculation_boost(equipped, atk, def, against = filter)` | For the damage calculation against a monster the filter holds for (Buster Rancher) |
+| `spell_counters(max)`, `spell_counters(max, per_spell = false)` | It can hold Spell Counters, up to `max` (no max: `spell_counters(per_spell = false)`); with `per_spell` left in, it takes 1 as each Spell resolves (Royal Magical Library). Rule `spell-counters` |
+| `negate_effects(filter)` | Face-up monsters it holds for have their effects negated on the field, but can still activate them (Skill Drain; rule `skill-drain`) |
+| `atk_becomes(this, n)` | Its ATK becomes `n`, before boosts (Maju Garzett: `atk_becomes(this, this.tributes_atk)`) |
+| `attacks(equipped, n)` | The monster it equips can attack `n` times each Battle Phase (Twin Swords of Flashing Light - Tryce) |
+| `unaffected_by_other_spells(filter)` | Monsters it holds for are unaffected by Spell effects but this card's (Non-Spellcasting Area: `face_up & monster & !effect`) |
+| `battle_damage_becomes(equipped, n)` | Battle damage the monster it equips inflicts to the opponent becomes `n` (Rod of the Mind's Eye) |
+| `battle_damage_to_opponent(filter)` | Battle damage its controller would take from battles involving it goes to the opponent instead (Metal Fiend Token; rule `battle-damage-redirect`) |
+| `battlers_original_atk_200(this_card)` | During the opponent's turn, an opponent's monster battling it has original ATK 200 in the Damage Step (Cat's Ear Tribe; rule `cats-ear-tribe`) |
+| `destroy_weaker_attackers(filter)` | A Defense Position monster it holds for whose DEF is higher than its attacker's ATK destroys the attacker at the end of the Damage Step (Continuous Destruction Punch) |
+| `gains_battler_original_atk(this_card)` | In damage calculation only, it gains the original ATK of the opponent's monster it battles (Mirage Knight) |
+| `cannot_be_destroyed_by_spell_traps(filter)`, `cannot_be_destroyed_by_untargeted_spell_traps(filter)` | Not destroyed by Spell/Trap effects (that don't target it) (Exodia Necross; Different Dimension Dragon) |
+| `negate_monster_effects_targeting_only(filter)` | A monster effect that targets only this card is negated (Chaos Command Magician; rule `negate-targeting-only`) |
+| `control_cannot_switch(filter)` | Control of it can't change (Blindly Loyal Goblin) |
+| `control_returns_to_owners(filter)` | Monsters it holds for are controlled by their owners (Remove Brainwashing) |
+| `to_attack_position(filter)` | Face-up monsters it holds for are put in Attack Position (Final Attack Orders) |
 
 ---
 

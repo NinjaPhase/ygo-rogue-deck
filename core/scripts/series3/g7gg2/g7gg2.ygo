@@ -1,0 +1,16 @@
+// The Duel Monsters 7: Duelcity Densetsu Gekkou-ban promotional card (OCG,
+// 2002-08-06): 1 card with an effect.
+
+card puppet_master {
+    effect {
+        label: "When this card is Tribute Summoned: You can pay 2000 LP, then target 2 Fiend monsters in your GY; Special Summon those targets, but they cannot attack this turn.";
+        condition: [ when(summoned(this, TRIBUTE)) ];
+        optional: true;
+        prompt: "Pay 2000 LP to Special Summon 2 Fiend monsters from your GY?";
+        cost: [ pay_lp($user, 2000) ];
+        resolve: [
+            target(monster & race == FIEND & summonable, 2, $user.graveyard, 1),
+            cannot_attack_this_turn(special_summon($target.1))
+        ];
+    }
+}

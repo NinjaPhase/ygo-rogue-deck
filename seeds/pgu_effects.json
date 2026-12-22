@@ -1,0 +1,145 @@
+{
+  "name": "Power of the Guardian effect cards and the promos before it",
+  "desc": "Turn 3, your Main Phase 1. Your Equip Spells summon the Guardians (each needs its own face-up). Morale Boost is up: +1000 each time an Equip Spell is equipped, 1000 damage when one leaves. Tribute Vorse Raider and Luster Dragon for Maju Garzett (ATK 3800). Twin Swords of Flashing Light - Tryce gives a second attack; Rod of the Mind's Eye makes battle damage 1000. Cost Down (discard) makes your hand 2 Levels lower this turn. Dark Hole your Blue-Eyes, then A Deal with Dark Ruler for Berserk Dragon. Different Dimension Gate banishes a monster on each side until it's destroyed. Your Set Ojama Trio, Interdimensional Matter Transporter, Metal Reflect Slime and Staunch Defender. Fiend's Sanctuary's Token costs 1000 each Standby Phase. Yu-Jo Friendship (show Unity to force it) shares LP. Their Thousand Needles, Kaiser Glider and Different Dimension Dragon wait; Confiscation on their Despair from the Dark summons it.",
+  "seed": 303,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Maju Garzett",
+        "Twin Swords of Flashing Light - Tryce",
+        "Rod of the Mind's Eye",
+        "Cost Down",
+        "Dark Hole",
+        "A Deal with Dark Ruler",
+        "Different Dimension Gate",
+        "Fiend's Sanctuary",
+        "Yu-Jo Friendship",
+        "Unity",
+        "Confiscation",
+        "Shooting Star Bow - Ceal",
+        "Gravity Axe - Grarl",
+        "Wicked-Breaking Flamberge - Baou",
+        "Rod of Silence - Kay'est",
+        "Butterfly Dagger - Elma",
+        "Guardian Ceal",
+        "Guardian Grarl",
+        "Guardian Baou",
+        "Guardian Kay'est",
+        "Guardian Tryce",
+        "Summoned Skull",
+        "Puppet Master",
+        "Token Thanksgiving",
+        "Non-Spellcasting Area",
+        "Fairy of the Spring",
+        "Precious Cards from Beyond",
+        "Final Attack Orders",
+        "Arsenal Robber",
+        "Skill Drain",
+        "Really Eternal Rest",
+        "Contract with Exodia",
+        "Shinato's Ark",
+        "Gyaku-Gire Panda",
+        "Blindly Loyal Goblin",
+        "Dark Scorpion - Chick the Yellow",
+        "D.D. Warrior Lady",
+        "Reflect Bounder",
+        "Cyber Raider",
+        "Little-Winguard",
+        "Arsenal Summoner"
+      ],
+      "deck": [
+        "Guardian Ceal",
+        "Silver Fang",
+        "Berserk Dragon",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "Dark Flare Knight"
+      ],
+      "grave": [
+        "Butterfly Dagger - Elma",
+        "Exodia the Forbidden One",
+        "Right Arm of the Forbidden One",
+        "Left Arm of the Forbidden One",
+        "Right Leg of the Forbidden One"
+      ],
+      "monsters": [
+        {
+          "card": "Vorse Raider",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Luster Dragon",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Blue-Eyes White Dragon",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Des Feral Imp",
+          "pos": "set",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Morale Boost",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "Ojama Trio",
+          "zone": 1
+        },
+        {
+          "card": "Interdimensional Matter Transporter",
+          "zone": 2
+        },
+        {
+          "card": "Metal Reflect Slime",
+          "zone": 3
+        },
+        {
+          "card": "Staunch Defender",
+          "zone": 4
+        }
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Despair from the Dark"
+      ],
+      "monsters": [
+        {
+          "card": "Thousand Needles",
+          "pos": "def",
+          "zone": 0
+        },
+        {
+          "card": "Kaiser Glider",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Different Dimension Dragon",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": []
+    }
+  }
+}

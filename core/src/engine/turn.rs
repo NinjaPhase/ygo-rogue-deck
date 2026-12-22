@@ -159,6 +159,8 @@ impl Duel {
             }
             Phase::End => {
                 self.count_end_phase(tp, ev);
+                // Interdimensional Matter Transporter, Magical Scientist.
+                self.end_phase_returns(ev);
                 // Effects scheduled for this End Phase (Sinister Serpent).
                 let turn = self.turn;
                 let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| !l.draw && if l.same_turn { l.turn == turn } else { l.whose == tp && turn > l.turn });
@@ -216,7 +218,7 @@ impl Duel {
                     // A card's upkeep (Spirit's Invitation's 500 LP): no
                     // chain.
                     if upkeep {
-                        if !self.negated_at(r) {
+                        if !self.activation_negated_at(r) {
                             let is = self.tracked(r);
                             self.spawned.push(Todo::Unchained(Pending { player: p, source: r, card, trigger, trigger_card: None, is, trigger_id: None, effect }));
                         }

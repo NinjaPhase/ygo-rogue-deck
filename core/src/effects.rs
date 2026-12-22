@@ -228,6 +228,14 @@ pub enum Trigger {
     /// This card was sent from its owner's Deck to the GY by an effect of
     /// the opponent's (Penguin Knight).
     MilledByOpp,
+    /// Sent from its owner's hand or Deck to the GY by an effect of the
+    /// opponent's (Despair from the Dark).
+    HandOrDeckByOpp,
+    /// An Equip Card of whose was equipped to a monster (Morale Boost).
+    EquipCardEquipped,
+    /// An Equip Card of whose that was equipped left the field (Morale
+    /// Boost).
+    EquipCardLeft,
     /// This card was drawn (Parasite Paracide).
     Drawn,
     /// This card, face-up on the field, was returned to the Deck: it
@@ -496,6 +504,19 @@ pub enum Continuous {
     /// `gains_per_spell(this, n)`: ATK till the end of the turn each time a
     /// Normal or Quick-Play Spell Card resolves (Des Volstgalph).
     GainsPerSpell { atk: i32 },
+    /// `spell_counters(max)`: it can hold Spell Counters, no more than
+    /// `max` (0: no limit), and with `per_spell` gains 1 as each Spell Card
+    /// activated while it was face-up resolves (Royal Magical Library; rule
+    /// `spell-counters`).
+    SpellCounters { max: u32, per_spell: bool },
+    /// `atk_becomes(this, <number>)`: its ATK becomes the number, counted
+    /// as it is read, over its original ATK; boosts still apply (Maju
+    /// Garzett).
+    AtkBecomes { per: u16 },
+    /// `battle_damage_becomes(equipped, n)` (Rod of the Mind's Eye).
+    EquippedBattleDamage { n: i32 },
+    /// `attacks(equipped, n)` (Twin Swords of Flashing Light - Tryce).
+    EquippedAttacks { n: i32 },
     /// `field_treated_as(umi)`: while no Field Spell is face-up, the field
     /// is treated as that card (Maiden of the Aqua).
     FieldTreatedAs { card: u32 },

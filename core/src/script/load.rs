@@ -399,6 +399,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // (Sangan).
             Some([ev, _, 1]) if ev == event::SENT_TO_GRAVEYARD => Trigger::SentToGrave,
             Some([ev, _, 2]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MilledByOpp,
+            Some([ev, _, 4]) if ev == event::SENT_TO_GRAVEYARD => Trigger::HandOrDeckByOpp,
             Some([ev, _, 3]) if ev == event::SENT_TO_GRAVEYARD => Trigger::MonsterZoneToGrave,
             Some([ev, _, _]) if ev == event::TURNED_FACE_UP => Trigger::TurnedFaceUp,
             Some([ev, _, _]) if ev == event::DEFEATS => Trigger::Defeats,
@@ -412,6 +413,14 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, w, _]) if ev == event::MONSTER_RETURNED => {
                 d.whose = controller(w);
                 Trigger::MonsterReturned
+            }
+            Some([ev, w, _]) if ev == event::EQUIP_CARD_EQUIPPED => {
+                d.whose = controller(w);
+                Trigger::EquipCardEquipped
+            }
+            Some([ev, w, _]) if ev == event::EQUIP_CARD_LEFT => {
+                d.whose = controller(w);
+                Trigger::EquipCardLeft
             }
             // A Trap's activation answers it (a happening); afterwards,
             // face-up, each discard.
@@ -572,6 +581,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::TRAP_SAME_TURN => Continuous::TrapSameTurn,
                 continuous::DESTROYED_WITH => Continuous::DestroyedWith { card: x as u32 },
                 continuous::ORIGINAL_STATS => Continuous::OriginalStats { atk: x, def: y },
+                continuous::ATTACKS_EQUIPPED => Continuous::EquippedAttacks { n: x },
+                continuous::BATTLE_DAMAGE_BECOMES => Continuous::EquippedBattleDamage { n: x },
+                continuous::SPELL_COUNTERS => Continuous::SpellCounters { max: x.max(0) as u32, per_spell: y != 0 },
                 k => return Err(format!("{}: unknown lasting effect {k}", card.name)),
             });
         }
@@ -590,7 +602,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             d.during = Some(During { damage_calculation: s == step::DAMAGE_CALCULATION, whose: controller(w) });
         }
         for &(atk, def, per) in &e.gains {
-            d.continuous.push(Continuous::Gains { atk, def, per });
+            d.continuous.push(if atk == i32::MIN { Continuous::AtkBecomes { per } } else { Continuous::Gains { atk, def, per } });
         }
         for &(atk, def, per) in &e.equip_gains {
             d.continuous.push(Continuous::EquippedGains { atk, def, per });

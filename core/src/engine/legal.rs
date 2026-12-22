@@ -227,7 +227,11 @@ impl Duel {
                 out.extend(self.last_turn_attacks());
             }
             Phase::Battle => {
-                out.push(Action::NextPhase);
+                // A monster that must attack and can (Amazoness Archers):
+                // the Battle Phase goes on.
+                if !self.forced_attack_pending() {
+                    out.push(Action::NextPhase);
+                }
                 for zone in 0..MONSTER_ZONES {
                     if self.may_attack(CardRef::monster(tp, zone)) {
                         let targets = self.attack_targets(zone);
@@ -395,8 +399,12 @@ impl Duel {
     /// for `p` to Tribute (rule `summon-conditions`).
     pub(super) fn summon_conditions_allow(&self, p: PlayerId, r: CardRef) -> bool {
         let Some(id) = self.card_at(r) else { return false };
-        // A Spirit: never.
-        if self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some() {
+        // A Spirit: never. Dark Paladin: only by a Fusion Summon. A Guardian:
+        // only while its summoner controls its card.
+        if self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some()
+            || self.summon_rule(id, crate::script::op::summon_rule::FUSION_SUMMON_ONLY).is_some()
+            || self.needs_face_up_card(p, id)
+        {
             return false;
         }
         if r.loc != Location::Grave {
@@ -484,7 +492,17 @@ impl Duel {
     /// `p` can't Summon `card` now: a face-up card of theirs allows only
     /// another card (Jam Breeding Machine's `no_summons_except`).
     pub(super) fn summon_banned(&self, p: PlayerId, card: CardId) -> bool {
-        self.continuous().iter().any(|(q, _, c)| *q == p && matches!(c, Continuous::SummonsOnly { card: only } if *only != card))
+        self.needs_face_up_card(p, card) || self.continuous().iter().any(|(q, _, c)| *q == p && matches!(c, Continuous::SummonsOnly { card: only } if *only != card))
+    }
+
+    /// A Guardian (`control_face_up(...)`): `p` doesn't control a face-up
+    /// card of the name it needs to be Summoned (rule `guardian-summons`).
+    pub(super) fn needs_face_up_card(&self, p: PlayerId, card: CardId) -> bool {
+        let Some(need) = self.summon_rule(card, crate::script::op::summon_rule::CONTROL_FACE_UP) else { return false };
+        let key = self.name_key(need);
+        let pl = &self.players[p];
+        let up = pl.monsters.iter().chain(pl.spell_traps.iter()).chain(std::iter::once(&pl.field_zone)).flatten().filter(|f| f.position.is_face_up());
+        !up.into_iter().any(|f| self.name_key(f.card) == key)
     }
 
     /// The one card a face-up card of `p`'s lets them summon (Jam Breeding
@@ -543,7 +561,7 @@ impl Duel {
         });
         // Its effects are negated (Jinzo's Traps), or it can't be
         // activated (Jinzo).
-        if self.negated_at(source) || self.activation_banned(source) {
+        if self.activation_negated_at(source) || self.activation_banned(source) {
             return none();
         }
         // A Spell/Trap as a monster (Magical Hats), face-down too.
@@ -779,9 +797,10 @@ impl Duel {
             (CardKind::Spell, Location::SpellTrap, Trigger::Quick) => face_down && (set_before || p == self.turn_player),
             // A Quick-Play Spell answering what just happened (Sebek's
             // Blessing; `shells` refuses one without `speed: quick;`):
-            // from the hand in your turn, or Set.
-            (CardKind::Spell, Location::Hand, Trigger::Happened | Trigger::OpponentActivates) => p == self.turn_player,
-            (CardKind::Spell, Location::SpellTrap, Trigger::Happened | Trigger::OpponentActivates) => face_down && (set_before || p == self.turn_player),
+            // from the hand in your turn, or Set. Also a Spell/Trap Card's
+            // activation (My Body as a Shield).
+            (CardKind::Spell, Location::Hand, Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated) => p == self.turn_player,
+            (CardKind::Spell, Location::SpellTrap, Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated) => face_down && (set_before || p == self.turn_player),
             // A Trap: Set, from the turn after.
             (
                 CardKind::Trap,
@@ -1012,6 +1031,10 @@ impl Duel {
                 return Vec::new();
             }
             if self.name_locks.contains(&(me, self.name_key(id))) {
+                return Vec::new();
+            }
+            // Fairy of the Spring's Equip Spell, this turn.
+            if self.tracked(source).is_some_and(|t| self.lasting.no_activation.iter().any(|&(u, turn)| u.uid == t.uid && turn == self.turn)) {
                 return Vec::new();
             }
         }

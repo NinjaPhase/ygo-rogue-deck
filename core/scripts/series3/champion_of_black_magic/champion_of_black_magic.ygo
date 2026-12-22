@@ -1,0 +1,557 @@
+// Champion of Black Magic (OCG, 2002-09-19): 48 cards with effects, the
+// first Spell Counters (rule `spell-counters`) and the Amazonesses. Double
+// Spell is left unimplemented.
+
+// Amazonesses.
+
+card amazoness_paladin {
+    effect {
+        label: "Gains 100 ATK for each \"Amazoness\" monster you control.";
+        continuous: [ boost(this, 100, 0, per = count(face_up & archetype("Amazoness"), $user.monster_zone)) ];
+    }
+}
+
+card amazoness_fighter {
+    effect {
+        label: "You take no battle damage from attacks involving this card.";
+        continuous: [ no_damage_from_battle(true) ];
+    }
+}
+
+// Rule `battle-damage-redirect`.
+card amazoness_swords_woman {
+    effect {
+        label: "Your opponent takes any battle damage you would have taken from battles involving this card instead.";
+        continuous: [ battle_damage_to_opponent(this_card) ];
+    }
+}
+
+card amazoness_blowpiper {
+    effect {
+        label: "Select 1 face-up monster your opponent controls during each of your Standby Phases. It loses 500 ATK until the end of this turn.";
+        condition: [ during($user.standby_phase) ];
+        limit: once_per_turn;
+        resolve: [ target(face_up, 1, $opp.monster_zone, 1), boost(all(face_up, $target.1), -500, 0, until = end_of_turn) ];
+    }
+}
+
+card amazoness_tiger {
+    effect {
+        label: "You can only control 1 \"Amazoness Tiger\". Gains 400 ATK for each \"Amazoness\" monster you control. Your opponent's monsters cannot attack \"Amazoness\" monsters, except this one.";
+        continuous: [
+            control_only_one(this_card),
+            boost(this, 400, 0, per = count(face_up & archetype("Amazoness"), $user.monster_zone)),
+            opponent_cannot_attack(face_up & archetype("Amazoness") & controlled & !this_card)
+        ];
+    }
+}
+
+// Spellcasters and Spell Counters (rule `spell-counters`).
+
+card skilled_white_magician {
+    lists: { buster_blader: special_summon };
+    effect {
+        label: "Each time a Spell Card is activated, place 1 Spell Counter on this card when that Spell resolves (max. 3). You can Tribute this card with 3 Spell Counters on it; Special Summon 1 \"Buster Blader\" from your hand, Deck, or GY.";
+        continuous: [ spell_counters(3) ];
+    }
+    effect {
+        label: same;
+        condition: [ this.spell_counters >= 3 ];
+        cost: [ tribute(this) ];
+        resolve: [ special_summon(select(name == buster_blader, 1, $user.hand | $user.deck | $user.graveyard, select = true)) ];
+    }
+}
+
+card skilled_dark_magician {
+    lists: { dark_magician: special_summon };
+    effect {
+        label: "Each time a Spell Card is activated, place 1 Spell Counter on this card when that Spell resolves (max. 3). You can Tribute this card with 3 Spell Counters on it; Special Summon 1 \"Dark Magician\" from your hand, Deck, or GY.";
+        continuous: [ spell_counters(3) ];
+    }
+    effect {
+        label: same;
+        condition: [ this.spell_counters >= 3 ];
+        cost: [ tribute(this) ];
+        resolve: [ special_summon(select(name == dark_magician, 1, $user.hand | $user.deck | $user.graveyard, select = true)) ];
+    }
+}
+
+card apprentice_magician {
+    effect {
+        label: "If this card is Summoned: Target 1 face-up card on the field that you can place a Spell Counter on; place 1 Spell Counter on that target. When this card is destroyed by battle: You can Special Summon 1 Level 2 or lower Spellcaster monster from your Deck in face-down Defense Position.";
+        condition: [ when(summoned(this, NORMAL | FLIP | SPECIAL)) ];
+        resolve: [ target(face_up & spell_counter_room > 0, 1, ($user | $opp).field, 1), add_spell_counters($target.1, 1) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(destroyed_by_battle(this)) ];
+        optional: true;
+        prompt: "Special Summon 1 Level 2 or lower Spellcaster monster from your Deck in face-down Defense Position?";
+        resolve: [ special_summon(select(monster & level <= 2 & race == SPELLCASTER, 1, $user.deck, select = true), position = set) ];
+    }
+}
+
+card old_vindictive_magician {
+    effect {
+        label: "FLIP: Target 1 monster your opponent controls; destroy that target.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ target(monster, 1, $opp.monster_zone, 1), destroy($target.1) ];
+    }
+}
+
+// Rule `negate-targeting-only`.
+card chaos_command_magician {
+    effect {
+        label: "Negate any monster effects that target this 1 card.";
+        continuous: [ negate_monster_effects_targeting_only(this_card) ];
+    }
+}
+
+card magical_marionette {
+    effect {
+        label: "Each time a Spell Card is activated, place 1 Spell Counter on this card when that Spell Card resolves. Gains 200 ATK for each Spell Counter on it. You can remove 2 Spell Counters from this card, then target 1 monster on the field; destroy it.";
+        continuous: [ spell_counters(), boost(this, 200, 0, per = this.spell_counters) ];
+    }
+    effect {
+        label: same;
+        condition: [ this.spell_counters >= 2 ];
+        cost: [ remove_spell_counters(this, 2) ];
+        resolve: [ target(monster, 1, ($user | $opp).monster_zone, 1), destroy($target.1) ];
+    }
+}
+
+card pixie_knight {
+    effect {
+        label: "When this card is sent to the Graveyard as a result of battle, your opponent selects 1 Spell Card from your Graveyard, and places that card on the top of your Deck.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ to_deck_top(select(spell, 1, $user.graveyard, by = $opp)) ];
+    }
+}
+
+card breaker_the_magical_warrior {
+    effect {
+        label: "If this card is Normal Summoned: Place 1 Spell Counter on it (max. 1). Gains 300 ATK for each Spell Counter on it. You can remove 1 Spell Counter from this card, then target 1 Spell/Trap on the field; destroy that target.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        resolve: [ add_spell_counters(this, 1) ];
+    }
+    effect {
+        label: same;
+        continuous: [ spell_counters(1, per_spell = false), boost(this, 300, 0, per = this.spell_counters) ];
+    }
+    effect {
+        label: same;
+        condition: [ this.spell_counters >= 1 ];
+        cost: [ remove_spell_counters(this, 1) ];
+        resolve: [ target(spell | trap, 1, ($user | $opp).field, 1), destroy($target.1) ];
+    }
+}
+
+card magical_plant_mandragola {
+    effect {
+        label: "FLIP: Place 1 Spell Counter on each face-up card on the field that you can place a Spell Counter on.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ add_spell_counters(all(face_up & spell_counter_room > 0, ($user | $opp).field), 1) ];
+    }
+}
+
+// Rule `returned-to-the-field`: back to the Extra Deck at the start of the
+// End Phase, with no chain.
+card magical_scientist {
+    effect {
+        label: "You can pay 1000 LP; Special Summon 1 Level 6 or lower Fusion Monster from your Extra Deck, but it cannot attack directly, also return it to the Extra Deck during the End Phase.";
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [
+            keep(special_summon(select(fusion & level <= 6 & extra_summonable, 1, $user.extra_deck, select = true)), 1),
+            cannot_attack_directly($out.1),
+            to_extra_deck_at_end_phase($out.1)
+        ];
+    }
+}
+
+card royal_magical_library {
+    effect {
+        label: "Each time a Spell Card is activated, place 1 Spell Counter on this card when that Spell resolves (max. 3). You can remove 3 Spell Counters from this card; draw 1 card.";
+        continuous: [ spell_counters(3) ];
+    }
+    effect {
+        label: same;
+        condition: [ this.spell_counters >= 3 ];
+        cost: [ remove_spell_counters(this, 3) ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+// Rule `armor-exe`: its player may choose not to remove one.
+card armor_exe {
+    effect {
+        label: "This card cannot attack in the same turn it is Normal Summoned, Flip Summoned, or Special Summoned. During each of your and your opponent's Standby Phases, remove 1 Spell Counter on your side of the field. If you do not, destroy this card.";
+        continuous: [ cannot_attack(this_card & (summoned_this_turn | special_summoned_this_turn)) ];
+    }
+    effect {
+        label: same;
+        condition: [ during(($user | $opp).standby_phase) ];
+        maintenance: true;
+        resolve: [
+            if(sum(spell_counters, face_up, $user.field) > 0 & ask("Remove 1 Spell Counter from your side of the field? (No: destroy \"Armor Exe\")"),
+                [ remove_spell_counters(select(face_up & spell_counters > 0, 1, $user.field), 1) ],
+                [ destroy(this) ])
+        ];
+    }
+}
+
+card tribe_infecting_virus {
+    effect {
+        label: "Discard 1 card, then declare 1 Monster Type; destroy all monsters on the field with the declared Type.";
+        cost: [ discard(select(card, 1, $user.hand)), declare(race) ];
+        resolve: [ destroy(all(face_up & race == declared(), ($user | $opp).monster_zone)) ];
+    }
+}
+
+card des_koala {
+    effect {
+        label: "FLIP: Inflict 400 damage to your opponent for each card in their hand.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ damage($opp, 400 * count(card, $opp.hand)) ];
+    }
+}
+
+// Its two modes: the target says which (`targets_chosen()`).
+card dark_scorpion_cliff_the_trap_remover {
+    effect {
+        label: "When this card inflicts battle damage to your opponent: You can activate 1 of these effects. ● Target 1 Spell/Trap on the field; destroy that target. ● Send the top 2 cards of their Deck to the GY.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        optional: true;
+        prompt: "Activate 1 of \"Dark Scorpion - Cliff the Trap Remover\"'s effects?";
+        resolve: [
+            target(spell | trap, 1, ($user | $opp).field, 1, optional = "Target 1 Spell/Trap on the field to destroy? (No: send the top 2 cards of their Deck to the GY)"),
+            if(targets_chosen() > 0, [ destroy($target.1) ], [ send_to_graveyard(top_of_deck($opp, 2)) ])
+        ];
+    }
+}
+
+// Rule `magical-merchant`: the cards above the Spell/Trap go to the GY
+// first, then it goes to the hand: the same moment.
+card magical_merchant {
+    effect {
+        label: "FLIP: Excavate cards from the top of your Deck until you excavate a Spell/Trap, then add that card to your hand, also send the remaining cards to the GY.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            reveal(excavate_spell_trap($user), 1),
+            send_to_graveyard(all(monster, $out.1)),
+            add_to_hand(all(spell | trap, $out.1))
+        ];
+    }
+}
+
+card koitsu {
+    lists: { aitsu: mention };
+    effect union(name == aitsu & union_free) { label: "Once per turn, during your Main Phase, if you control this card on the field, you can equip it to your \"Aitsu\" as an Equip Spell Card, OR unequip the Union equipment and Special Summon this card in face-up Attack Position. While equipped to a monster by this card's effect, increase the ATK of the equipped monster by 3000 points. When it attacks with an ATK that is higher than the DEF of a Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points. (1 monster can only be equipped with 1 Union Monster at a time. If the equipped monster is destroyed as a result of battle, destroy this card instead.)"; }
+    effect union_return_attack { label: same; }
+    effect {
+        label: same;
+        continuous: [
+            boost(equipped, 3000, 0, per = count(union_equipped, this)),
+            piercing(equipped & count(union_equipped, this) > 0),
+            destroyed_instead_in_battle(this_card)
+        ];
+    }
+}
+
+// Rule `cats-ear-tribe`.
+card cats_ear_tribe {
+    effect {
+        label: "The original ATK of your opponent's monster(s) that battles with this card during his/her turn becomes 200 points during the Damage Step.";
+        continuous: [ battlers_original_atk_200(this_card) ];
+    }
+}
+
+card ultimate_obedient_fiend {
+    effect {
+        label: "This card can only attack if this card is the only card on your side of the field and if you also have no cards in your hand. The effects of Effect Monsters that this card destroys are negated.";
+        continuous: [
+            cannot_attack(this_card & (count(card, $user.field) > 1 | count(card, $user.hand) > 0)),
+            negate_battle_destroyed(this_card)
+        ];
+    }
+}
+
+card dark_cat_with_white_tail {
+    effect {
+        label: "FLIP: Return 2 Monster Cards on your opponent's side of the field and 1 Monster Card on your side of the field to their owners' hands.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(monster, 2, $opp.monster_zone, 1),
+            target(monster, 1, $user.monster_zone, 2),
+            return_to_hand($target.1),
+            return_to_hand($target.2)
+        ];
+    }
+}
+
+// Spells.
+
+card amazoness_spellcaster {
+    effect {
+        label: "Target 1 \"Amazoness\" monster you control and 1 face-up monster your opponent controls; switch the original ATK of those targets until the end of this turn.";
+        resolve: [
+            target(face_up & archetype("Amazoness"), 1, $user.monster_zone, 1),
+            target(face_up, 1, $opp.monster_zone, 2),
+            swap_original_atk(all(face_up & archetype("Amazoness") & controlled, $target.1), all(face_up & !controlled, $target.2))
+        ];
+    }
+}
+
+// Rule `continuous-destruction-punch`: checked at damage calculation, no
+// chain.
+card continuous_destruction_punch {
+    effect {
+        label: "If the DEF of the attacked Defense Position monster on your side of the field is higher than the ATK of the attacking monster on your opponent's side of the field, destroy the attacking monster. Damage calculation is applied normally.";
+        continuous: [ destroy_weaker_attackers(controlled & defense_position) ];
+    }
+}
+
+card big_bang_shot {
+    effect {
+        label: "The equipped monster gains 400 ATK. If the equipped monster attacks a Defense Position monster, inflict piercing battle damage to your opponent. When this card leaves the field, banish the equipped monster.";
+        resolve: [ equip_spell(400, 0) ];
+        continuous: [ piercing(equipped) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(left_field(this)) ];
+        resolve: [ banish(host_before()) ];
+    }
+}
+
+card gather_your_mind {
+    effect {
+        label: "Add 1 \"Gather Your Mind\" card from your Deck to your hand. Your Deck is then shuffled. You can only use 1 \"Gather Your Mind\" per turn.";
+        limit: once_per_turn_by_name;
+        resolve: [ add_to_hand(select(name == gather_your_mind, 1, $user.deck, select = true)) ];
+    }
+}
+
+card mass_driver {
+    effect { label: "Tribute 1 monster on your side of the field to inflict 400 points of damage to your opponent's Life Points."; resolve: []; }
+    effect {
+        label: same;
+        from: field;
+        cost: [ tribute(select(monster, 1, $user.monster_zone)) ];
+        resolve: [ damage($opp, 400) ];
+    }
+}
+
+card senri_eye {
+    effect { label: "Once per turn, during each of your Standby Phases, you can pay 100 Life Points to look at 1 card on the top of your opponent's Deck and return it to its original position. Your opponent cannot look at the card."; resolve: []; }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), count(card, $opp.deck) > 0 ];
+        optional: true;
+        prompt: "Pay 100 LP to look at the top card of your opponent's Deck?";
+        limit: once_per_turn;
+        cost: [ pay_lp($user, 100) ];
+        resolve: [ look(top_of_deck($opp, 1)) ];
+    }
+}
+
+card emblem_of_dragon_destroyer {
+    lists: { buster_blader: mention };
+    effect {
+        label: "Add 1 \"Buster Blader\" from your Deck or GY to your hand.";
+        resolve: [ add_to_hand(select(name == buster_blader, 1, $user.deck | $user.graveyard, select = true)) ];
+    }
+}
+
+card jar_robber {
+    lists: { pot_of_greed: mention };
+    effect {
+        label: "You can only activate this card when \"Pot of Greed\" is activated. Negate the effect of the \"Pot of Greed\" and draw 1 card from your Deck.";
+        speed: quick;
+        condition: [ when(card_activated($user | $opp)), count(name == pot_of_greed, $event.card) > 0 ];
+        resolve: [ negate_effect($event.card), draw($user, 1) ];
+    }
+}
+
+// Rule `my-body-as-a-shield`: a Spell/Trap Card's activation, or a monster
+// effect's, that would destroy a monster on the field.
+card my_body_as_a_shield {
+    effect {
+        label: "When your opponent activates a Spell/Trap Card or monster effect that would destroy a monster(s) on the field: Pay 1500 LP; negate the activation, and if you do, destroy it.";
+        speed: quick;
+        damage_step: true;
+        condition: [ when(card_activated($opp)), count(monster & on_field, $event.destroys) > 0 ];
+        cost: [ pay_lp($user, 1500) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+    effect {
+        label: same;
+        speed: quick;
+        damage_step: true;
+        condition: [ when(activated($opp)), count(monster, $event.card) > 0, count(monster & on_field, $event.destroys) > 0 ];
+        cost: [ pay_lp($user, 1500) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card spellbook_organization {
+    effect {
+        label: "Look at the top 3 cards of your Deck, then return them to the top of the Deck in any order.";
+        speed: quick;
+        condition: [ count(card, $user.deck) >= 3 ];
+        resolve: [ reorder_deck_top($user, 3) ];
+    }
+}
+
+card mega_ton_magical_cannon {
+    effect {
+        label: "Remove 10 Spell Counters from your field; destroy all cards your opponent controls.";
+        condition: [ sum(spell_counters, face_up, $user.field) >= 10 ];
+        cost: [ remove_field_spell_counters($user, 10) ];
+        resolve: [ destroy(all(card, $opp.field)) ];
+    }
+}
+
+// Rule `pitch-black-power-stone`: its 3 counters go on as it is activated.
+card pitch_black_power_stone {
+    effect {
+        label: "Activate this card by placing 3 Spell Counters on it. Once per turn, during your turn: You can target 1 other face-up card on the field that you can place a Spell Counter on; remove 1 Spell Counter from this card, and if you do, place 1 Spell Counter on that target. When the last Spell Counter(s) is removed from this card, destroy it.";
+        cost: [ add_spell_counters(this, 3) ];
+        resolve: [];
+        continuous: [ spell_counters(per_spell = false), destroy_unless(this.spell_counters > 0) ];
+    }
+    effect {
+        label: same;
+        from: field;
+        speed: quick;
+        limit: once_per_turn;
+        condition: [ turn_of($user), this.spell_counters > 0 ];
+        resolve: [
+            target(face_up & other & spell_counter_room > 0, 1, ($user | $opp).field, 1),
+            this.spell_counters > 0,
+            remove_spell_counters(this, 1),
+            add_spell_counters($target.1, 1)
+        ];
+    }
+}
+
+// Traps.
+
+card amazoness_archers {
+    effect {
+        label: "When an opponent's monster declares an attack, while you control an \"Amazoness\" monster: Change all monsters your opponent currently controls to face-up Attack Position (Flip effects are not activated), they lose 500 ATK, also they must attack this turn, if able.";
+        condition: [ when(attack_declared($opp)), on_field(archetype("Amazoness") & monster, $user) ];
+        resolve: [
+            change_position(all(monster, $opp.monster_zone), position = attack, flip_effects = false),
+            boost(all(face_up, $opp.monster_zone), -500, 0, until = face_up),
+            must_attack_this_turn(all(face_up, $opp.monster_zone))
+        ];
+    }
+}
+
+// The other monster is picked before the Amazoness goes back: the hand's
+// cards keep their places as it is added.
+card dramatic_rescue {
+    effect {
+        label: "When a card is activated that targets an \"Amazoness\" monster on the field: Return that targeted monster to the hand, and if you do, Special Summon 1 other monster from your hand.";
+        condition: [ when(activated($user | $opp)), count(face_up & archetype("Amazoness") & on_field, targets_of($event.card)) > 0 ];
+        resolve: [
+            select(monster & summonable, 1, $user.hand, 2),
+            return_to_hand(select(face_up & archetype("Amazoness"), 1, targets_of($event.card) & ($user | $opp).monster_zone), 1),
+            count(card, $out.1) > 0,
+            special_summon($out.2)
+        ];
+    }
+}
+
+card exhausting_spell {
+    effect {
+        label: "Remove all Spell Counters on the field.";
+        resolve: [ clear_spell_counters(all(face_up, ($user | $opp).field)) ];
+    }
+}
+
+card hidden_spellbook {
+    effect {
+        label: "During your turn: Target 2 Spell Cards in your Graveyard; shuffle those targets into the Deck.";
+        condition: [ turn_of($user) ];
+        resolve: [ target(spell, 2, $user.graveyard, 1), to_deck($target.1) ];
+    }
+}
+
+card miracle_restoring {
+    lists: { dark_magician: special_summon, buster_blader: special_summon };
+    effect {
+        label: "Remove 2 Spell Counters from your field, then target 1 \"Dark Magician\" or \"Buster Blader\" in your GY; Special Summon that target.";
+        condition: [ sum(spell_counters, face_up, $user.field) >= 2 ];
+        cost: [ remove_field_spell_counters($user, 2) ];
+        resolve: [ target(summonable & (name == dark_magician | name == buster_blader), 1, $user.graveyard, 1), special_summon($target.1) ];
+    }
+}
+
+card remove_brainwashing {
+    effect {
+        label: "The control of all monsters on the field returns to the owners.";
+        continuous: [ control_returns_to_owners(monster) ];
+    }
+}
+
+card disarmament {
+    effect {
+        label: "Destroy all Equip Cards on the field.";
+        resolve: [ destroy(all(equip_card, ($user | $opp).spell_trap_zone)) ];
+    }
+}
+
+card anti_spell {
+    effect {
+        label: "Remove 2 Spell Counters on your side of the field to negate the activation of a Spell Card and destroy it.";
+        condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0, sum(spell_counters, face_up, $user.field) >= 2 ];
+        cost: [ remove_field_spell_counters($user, 2) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card the_spell_absorbing_life {
+    effect {
+        label: "Flip all face-down Defense Position Monster Cards on the field face-up. Flip Effects are not activated at this time. Increase your Life Points by 400 points for each Effect Monster Card on the field.";
+        resolve: [
+            flip(all(face_down, ($user | $opp).monster_zone), flip_effects = false),
+            gain_lp($user, 400 * count(face_up & effect, ($user | $opp).monster_zone))
+        ];
+    }
+}
+
+// Rule `diffusion-wave-motion`.
+card diffusion_wave_motion {
+    effect {
+        label: "(This card is not treated as a \"Fusion\" card.) If your opponent controls a monster: Pay 1000 LP, then target 1 Level 7 or higher Spellcaster monster you control; this turn, it must attack all monsters your opponent controls once each, also other monsters you control cannot attack. The effects of monsters destroyed by these attacks cannot activate and are negated.";
+        condition: [ count(monster, $opp.monster_zone) > 0 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [
+            target(face_up & level >= 7 & race == SPELLCASTER, 1, $user.monster_zone, 1),
+            only_attacker_this_turn($target.1),
+            attack_all_this_turn($target.1),
+            must_attack_this_turn($target.1),
+            negate_destroyed_this_turn($target.1)
+        ];
+    }
+}
+
+// Fusion Monsters.
+
+card dark_paladin {
+    summon_condition: fusion_summon_only;
+    materials: [dark_magician, buster_blader];
+    effect {
+        label: "\"Dark Magician\" + \"Buster Blader\" Must be Fusion Summoned. When a Spell Card is activated (Quick Effect): You can discard 1 card; negate the activation, and if you do, destroy it. This card must be face-up on the field to activate and to resolve this effect. Gains 500 ATK for each Dragon monster on the field and in the GYs.";
+        speed: quick;
+        damage_step: true;
+        condition: [ when(card_activated($user | $opp)), count(spell, $event.card) > 0 ];
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ count(face_up & on_field, this) > 0, negate_activation($event.card, 1), destroy($out.1) ];
+    }
+    effect {
+        label: same;
+        continuous: [ boost(this, 500, 0, per = count(face_up & race == DRAGON, ($user | $opp).monster_zone) + count(monster & race == DRAGON, ($user | $opp).graveyard)) ];
+    }
+}

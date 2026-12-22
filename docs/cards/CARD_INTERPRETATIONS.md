@@ -1399,6 +1399,127 @@ Alphabetical.
 - `choose-as-it-activates` - "Activate 1 of these effects": the choice is
   made on activation, among those that can be done then (Don Zaloog,
   Pyramid Energy). (OCG rulings, for review)
+- `skill-drain` - Skill Drain's `negate_effects` negates face-up monsters'
+  effects on the field, continuous ones included, but doesn't stop their
+  activation: an effect activated on the field resolves with no effect if
+  its monster is still face-up there as it resolves. Effects that activate
+  elsewhere (Sangan in the GY) aren't touched. (OCG rulings, for review)
+- `spell-counters` - A card with `spell_counters(...)` takes 1 as each
+  Spell (either player's, a Spell Card or not) resolves while it is face-up,
+  up to its maximum. A negated monster loses its counters; a negated face-up
+  Spell/Trap keeps them (Pitch-Black Power Stone under Royal Decree).
+  Counters go when the card leaves the field or is turned face-down. (OCG
+  rulings, for review)
+- `pitch-black-power-stone` - Its 3 Spell Counters go on as it is
+  activated (in the cost), so it can't be chained to with 0. Moving a
+  counter is its own once-per-turn Quick Effect, in its controller's turn;
+  the text's "you can move 1 as you activate it" is left out. (card text,
+  for review)
+- `armor-exe` - In each Standby Phase, with no chain, its player removes 1
+  Spell Counter from a face-up card they control or Armor Exe is destroyed;
+  with counters they may still choose to let it go. (card text, for review)
+- `magical-merchant` - Cards are excavated from the top until a Spell or
+  Trap; with none in the Deck, the whole Deck is excavated and nothing is
+  added or sent. Excavated monsters go to the GY, the Spell/Trap to the
+  hand. (OCG rulings, for review)
+- `cats-ear-tribe` - Only in the opponent's turn: an opponent's monster
+  that battles it has original ATK 200 from the start of the Damage Step to
+  the end of damage calculation; boosts still apply on top. (OCG rulings,
+  for review)
+- `continuous-destruction-punch` - When a Defense Position monster of its
+  controller's with DEF higher than the attacker's ATK is attacked, the
+  attacker is destroyed at the end of the Damage Step, after damage
+  calculation, with no chain. (card text, for review)
+- `my-body-as-a-shield` - It answers the opponent's Spell/Trap Card or
+  monster effect whose link would destroy at least one monster on the
+  field; the activation is negated and the card destroyed. A Set
+  Quick-Play Spell, like a Set Trap, can answer a Spell/Trap Card's
+  activation from the turn after it was Set. (card text, for review)
+- `diffusion-wave-motion` - Its target must attack each of the opponent's
+  monsters it can (the Battle Phase can't end before), no other monster of
+  its controller's can attack, and monsters it destroys this turn have
+  their effects negated and can't activate them. (card text, for review)
+- `must-attack` - A monster that "must attack" keeps the Battle Phase from
+  ending while it can still declare an attack; it isn't forced to attack
+  if no attack is possible (Staunch Defender's target gone, the monster
+  can't attack). (OCG rulings, for review)
+- `negate-targeting-only` - Chaos Command Magician negates a monster effect
+  whose link targets only this card (a single target); the effect resolves
+  with no effect, and the monster isn't destroyed. (card text, for review)
+- `battle-damage-redirect` - Battle damage a `battle_damage_to_opponent`
+  card's controller would take from its battles goes to the opponent; this
+  applies before the "becomes 0"/halving rules, which then apply to the
+  opponent's damage. (OCG rulings, for review)
+- `returned-to-the-field` - A monster banished "until" something (Different
+  Dimension Gate, Interdimensional Matter Transporter) comes back to the
+  field of the player who controlled it, in the position it had, and is
+  not Summoned (no summon triggers, no Summon limits). With no free zone it
+  goes to the GY. A Set monster banished this way comes back face-down.
+  (OCG rulings, for review)
+- `guardian-summons` - "Cannot be Summoned unless you control a face-up
+  <card>" holds for Normal and Flip Summons, Sets and Special Summons, and
+  isn't an effect: negating the Guardian doesn't lift it. The Equip Spell
+  can be on either player's monster. (OCG rulings, for review)
+- `tribute-memory` - A monster remembers the monsters Tributed for its
+  Tribute Summon while it stays face-up on the field and once it is in the
+  GY: Maju Garzett's ATK is the sum of their printed ATK (0 if it wasn't
+  Tribute Summoned, a Token's printed ATK counting), and Guardian Tryce
+  brings back the one that is still in the GY when Tryce is destroyed and
+  sent there. (OCG rulings, for review)
+- `mirage-knight` - It gains the battled monster's original ATK in damage
+  calculation only; in the End Phase of a turn it battled (attacked or was
+  attacked and damage was calculated), it is banished, a trigger. (card
+  text, for review)
+- `thousand-needles` - After damage calculation, if it was in Defense
+  Position and its DEF was higher than the attacker's ATK, the attacker is
+  destroyed at the end of the Damage Step. (card text, for review)
+- `dark-scorpion-modes` - A Dark Scorpion with "activate 1 of these
+  effects" where one mode targets: its player either targets (that mode)
+  or declines the target (the other mode), as it activates. (card text,
+  for review)
+- `morale-boost` - Only Equip Spell Cards count, as the text says (not
+  Union Monsters or Equip Traps). Each equipping gives that card's
+  controller 1000 LP. Equip Spells that were equipped and leave the field
+  at the same time deal 1000 to each controller once. A Set Equip Spell
+  leaving does nothing. Its triggers are mandatory. (card text, for review)
+- `cost-down` - The monsters in its user's hand as it resolves are 2 Levels
+  lower (not below 1) for the rest of the turn, in the hand and once
+  Summoned; cards added to the hand later aren't. (OCG rulings, for review)
+- `a-deal-with-dark-ruler` - It can be activated if a Level 8 or higher
+  monster (its printed Level) went from its user's Monster Zone to a GY
+  this turn, by any means. (OCG rulings, for review)
+- `non-spellcasting-area` - Face-up non-Effect Monsters, both players', are
+  unaffected by Spell effects except Non-Spellcasting Area's own; Effect
+  Monsters and face-down monsters are affected. (card text, for review)
+- `precious-cards-from-beyond` - A Tribute Summon or Tribute Set with 2 or
+  more Tributes draws 2. (OCG rulings, for review)
+- `ojama-trio` - The 3 Tokens go to the opponent's field in Defense
+  Position, so it needs 3 free zones there. Destroyed by anything, a Token
+  deals 300 to its controller at once, with no chain (rule `cobra-jar`;
+  any Token's `when(destroyed(this))` works so). They can't be
+  Tributed for a Tribute Summon. (card text, for review)
+- `despair-from-the-dark` - Despair from the Dark and Fear from the Dark
+  Special Summon themselves when sent from their owner's hand or Deck to
+  the GY by an effect of the opponent's (discarded by Confiscation,
+  milled), not by a cost. (OCG rulings, for review)
+- `reflect-bounder` - At the start of damage calculation, if it is attacked
+  while in Attack Position, its controller's opponent takes damage equal to
+  the attacker's ATK; after damage calculation it is destroyed, if still on
+  the field. (card text, for review)
+- `metal-reflect-slime` - It is a Trap Monster that is an Effect Monster
+  (rule `trap-monsters`), Special Summoned in Defense Position, and it
+  can't attack. (card text, for review)
+- `metal-fiend-token` - The Token's 1000 LP in its controller's Standby
+  Phase is maintenance, with no chain; declined, the Token is destroyed.
+  (card text, for review)
+- `yu-jo-friendship` - The opponent answers yes or no; if its user reveals
+  Unity from the hand, they must accept and aren't asked. Each player's LP
+  become half the total, rounded down. (card text, for review)
+- `unity` - The target's DEF becomes the combined original DEF of all
+  face-up monsters its user controls (the target included) as it
+  resolves, until the end of the turn. (card text, for review)
+- `fairy-of-the-spring` - The Equip Spell added can't be activated this
+  turn, wherever it goes. (card text, for review)
 
 ## 12. Language design
 

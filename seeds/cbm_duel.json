@@ -1,0 +1,110 @@
+{
+  "name": "Champion of Black Magic vs Champion of Black Magic",
+  "desc": "A turn-1 duel, both players on 40 cards, up to two of each, shuffled: Champion of Black Magic's Main Deck cards but Double Spell (unscripted). Dark Paladin in each Extra Deck. You go first, Main Phase 1, 5 cards each.",
+  "seed": 303,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Breaker the Magical Warrior",
+        "Skilled White Magician",
+        "Aitsu",
+        "Magical Scientist",
+        "Old Vindictive Magician"
+      ],
+      "deck": [
+        "Koitsu",
+        "Dark Cat with White Tail",
+        "Exhausting Spell",
+        "Dark Scorpion - Cliff the Trap Remover",
+        "Magical Marionette",
+        "Amazoness Blowpiper",
+        "Old Vindictive Magician",
+        "Jar Robber",
+        "Magical Scientist",
+        "Tribe-Infecting Virus",
+        "Royal Magical Library",
+        "Breaker the Magical Warrior",
+        "Dramatic Rescue",
+        "Amazoness Swords Woman",
+        "The Spell Absorbing Life",
+        "Senri Eye",
+        "Disarmament",
+        "Spellbook Organization",
+        "Luster Dragon",
+        "Koitsu",
+        "The Spell Absorbing Life",
+        "Tribe-Infecting Virus",
+        "Senri Eye",
+        "Hidden Spellbook",
+        "Luster Dragon",
+        "Diffusion Wave-Motion",
+        "Big Bang Shot",
+        "Continuous Destruction Punch",
+        "Mass Driver",
+        "Sonic Duck",
+        "Anti-Spell",
+        "Mega Ton Magical Cannon",
+        "Amazoness Fighter",
+        "Miracle Restoring",
+        "Jar Robber"
+      ],
+      "extra": [
+        "Dark Paladin"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Magical Merchant",
+        "Dramatic Rescue",
+        "Des Koala",
+        "Remove Brainwashing",
+        "Koitsu"
+      ],
+      "deck": [
+        "Sonic Duck",
+        "Cat's Ear Tribe",
+        "Apprentice Magician",
+        "Continuous Destruction Punch",
+        "Senri Eye",
+        "Cat's Ear Tribe",
+        "Amazoness Blowpiper",
+        "Apprentice Magician",
+        "Dark Cat with White Tail",
+        "The Spell Absorbing Life",
+        "Amazoness Spellcaster",
+        "Dark Cat with White Tail",
+        "Anti-Spell",
+        "Miracle Restoring",
+        "Big Bang Shot",
+        "Magical Scientist",
+        "Pitch-Black Power Stone",
+        "Jar Robber",
+        "Mass Driver",
+        "Amazoness Swords Woman",
+        "Old Vindictive Magician",
+        "Chaos Command Magician",
+        "Great Angus",
+        "Anti-Spell",
+        "Disarmament",
+        "Mega Ton Magical Cannon",
+        "Spellbook Organization",
+        "Amazoness Fighter",
+        "Royal Magical Library",
+        "Des Koala",
+        "Aitsu",
+        "Senri Eye",
+        "Dark Scorpion - Cliff the Trap Remover",
+        "Disarmament",
+        "Armor Exe"
+      ],
+      "extra": [
+        "Dark Paladin"
+      ]
+    }
+  }
+}

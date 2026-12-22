@@ -31,7 +31,16 @@ impl Duel {
             return Marks::default();
         }
         let doom = self.field_card(r).and_then(|f| f.doom).map(|d| Timer { left: d.left, of: d.of });
-        Marks { timer: self.lasting_left(r), doom, ..Marks::default() }
+        let f = self.field_card(r);
+        let held = f.map_or(0, |f| f.spell_counters);
+        // Spell Counters: on a card that can hold them, or still on one
+        // (a negated Spell/Trap keeps them).
+        let spell = match self.spell_counter_kind(r) {
+            Some((max, _)) => Some((held, (max > 0).then_some(max))),
+            None => (held > 0).then_some((held, None)),
+        };
+        let other = f.map(|f| f.counters).filter(|&n| n > 0);
+        Marks { timer: self.lasting_left(r), doom, spell, other }
     }
 
     /// Turns left of the lasting Spell/Trap at `r` (`effects::Lasts`).

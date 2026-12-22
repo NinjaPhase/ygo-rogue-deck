@@ -259,6 +259,9 @@ impl Duel {
             10 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.tributes as i32) } else { 0 }),
             11 => Value::Int(if is_field(r.loc) { r.idx as i32 + 1 } else { 0 }),
             12 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.defeated as i32) } else { 0 }),
+            13 => Value::Int(if is_field(r.loc) { self.field_card(r).map_or(0, |f| f.spell_counters as i32) } else { 0 }),
+            14 => Value::Int(if is_field(r.loc) { self.spell_counter_room(r).min(99) as i32 } else { 0 }),
+            15 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.tributed.iter().map(|&(_, a)| a).sum()) } else { 0 }),
             _ => Value::Int(0),
         }
     }
@@ -282,6 +285,7 @@ impl Duel {
         // still can be.
         let hat = !face_up && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.hat);
         let trap_monster = self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.trap_monster.is_some());
+        let trap_effect = self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.trap_monster.is_some_and(|t| t.effect));
         match test {
             card_test::FACE_UP => face_up,
             card_test::FACE_DOWN => self.field_card(r).is_some() && !face_up,
@@ -310,7 +314,7 @@ impl Duel {
             card_test::BEING_ATTACKED => self.attack_target_ref() == Some(r),
             card_test::ATTACKING => self.attacking().is_some_and(|(a, _)| a == r),
             card_test::RITUAL => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Ritual)),
-            card_test::EFFECT => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Effect)),
+            card_test::EFFECT => trap_effect || data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Effect)),
             card_test::THIS_CARD => env.this == Some(r),
             card_test::FLIP => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Flip)),
             card_test::OWNED => data.is_some() && self.owner_of(r) == env.me,
@@ -330,6 +334,7 @@ impl Duel {
             // Special Summoned, face-down too (Jowgen the Spiritualist).
             card_test::SPECIAL_SUMMONED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special),
             card_test::TOKEN => data.is_some_and(|c| c.is_token()),
+            card_test::BATTLED_THIS_TURN => r.loc == Location::Monster && self.field_card(r).is_some_and(|f| f.battled_turn == Some(self.turn)),
             card_test::SPIRIT => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Spirit)),
             card_test::EQUIPPED => env.this.is_some_and(|t| self.is_equipped_to(t, r)),
             card_test::SUMMONED_OR_FLIPPED_THIS_TURN => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && (f.summoned_normally == Some(self.turn) || f.flipped_turn == Some(self.turn))),
@@ -340,7 +345,7 @@ impl Duel {
                 self.chain.iter().rev().find(|l| l.source == r && l.card == id).and_then(|l| self.link_effect(l)).is_some_and(|e| e.script.category & crate::script::op::category::REVIVE != 0)
             }),
             // A Normal Monster, or a Spell/Trap with no other kind.
-            card_test::NORMAL => trap_monster || data.is_some_and(|c| {
+            card_test::NORMAL => trap_monster && !trap_effect || !trap_monster && data.is_some_and(|c| {
                 use crate::card::Subtype as S;
                 if c.is_monster() {
                     c.subtypes.contains(&S::Normal)
@@ -402,6 +407,7 @@ impl Duel {
         ev.push(Event::Equip { player: r.player, card, to: m });
         self.spawn_trigger(m, id, Trigger::Equipped, Some(r));
         self.happenings.push(Happening::Equipped { at: m, card: id });
+        self.equip_news(r.player, card, false);
         if tie.control && m.player != r.player {
             self.move_control(m, r.player, None, ev);
         }
@@ -2252,6 +2258,36 @@ impl Duel {
         }
     }
 
+    /// What the cost of the link at `li` removes as its first step
+    /// (`remove_field_spell_counters(players, n)`: Mega Ton Magical Cannon):
+    /// whose field and how many.
+    pub(super) fn counter_cost(&self, li: usize) -> Option<(PlayerId, u32)> {
+        let link = self.chain.get(li)?;
+        let eff = self.link_effect(link)?;
+        let (s, i) = self.script_of(eff, link.card)?;
+        let start = s.effects[i].activation?;
+        let env = Env::of_link(link);
+        let mut st = VmState { pc: start as usize, ..Default::default() };
+        let k = crate::script::op::calls::ACTS.iter().position(|c| c.0 == "remove_field_spell_counters")?;
+        loop {
+            match self.vm_step(&s.bytes, &mut st, &env).ok()? {
+                Step::Next => {}
+                Step::Action(ins) if ins.op == Op::Act && ins.args[0].int() as usize == k => {
+                    let n = match st.stack.last() {
+                        Some(Value::Int(n)) => (*n).max(0) as u32,
+                        _ => return None,
+                    };
+                    let ps = match st.stack.iter().rev().nth(1) {
+                        Some(Value::Players(ps)) => ps.clone(),
+                        _ => return None,
+                    };
+                    return Some((ps.first().copied().unwrap_or(link.player), n));
+                }
+                _ => return None,
+            }
+        }
+    }
+
     pub(super) fn script_pay(&mut self, li: usize, ev: &mut Vec<Event>) {
         let Some(link) = self.chain.get(li).cloned() else { return };
         let Some(eff) = self.link_effect(&link).cloned() else { return };
@@ -2351,6 +2387,7 @@ impl Duel {
         let env = Env::of_ctx(ctx);
         let before = self.effect_player.replace(link.player);
         let before_link = self.effect_link.replace((link.is, link.targets.iter().map(|&(_, _, t)| t).collect()));
+        let before_card = self.lasting.effect_card.replace(link.card);
         loop {
             if self.is_over() {
                 break;
@@ -2369,6 +2406,7 @@ impl Duel {
                     if !self.vm_action(&s.bytes, i, &mut st, ctx, ev) {
                         self.effect_player = before;
                         self.effect_link = before_link;
+                        self.lasting.effect_card = before_card;
                         self.vm_suspended = Some((st, ctx.clone()));
                         self.chain.push(link.clone());
                         return false;
@@ -2378,6 +2416,7 @@ impl Duel {
         }
         self.effect_player = before;
         self.effect_link = before_link;
+        self.lasting.effect_card = before_card;
         true
     }
 
@@ -2566,6 +2605,36 @@ impl Duel {
         }
     }
 
+    /// The Equip Spell Card `equip` of `player`'s was equipped to a monster
+    /// (`left`: one that was equipped left the field): the face-up cards
+    /// watching for it trigger, once for cards that do so at the same time
+    /// (Morale Boost).
+    pub(super) fn equip_news(&mut self, player: PlayerId, equip: CardId, left: bool) {
+        if self.card(equip).is_none_or(|c| c.kind != CardKind::Spell) {
+            return;
+        }
+        let trigger = if left { Trigger::EquipCardLeft } else { Trigger::EquipCardEquipped };
+        for p in 0..2 {
+            let refs: Vec<CardRef> = (0..MONSTER_ZONES)
+                .map(|z| CardRef::monster(p, z))
+                .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
+                .chain(std::iter::once(CardRef::field_zone(p)))
+                .collect();
+            for at in refs {
+                let Some(card) = self.field_card(at).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
+                let Some(c) = self.card(card) else { continue };
+                let effects: Vec<usize> = c.effects.iter().enumerate().filter(|(_, e)| e.trigger == trigger && players_for(e.whose, p).contains(&player)).map(|(i, _)| i).collect();
+                for effect in effects {
+                    let is = self.tracked(at);
+                    if self.spawned.iter().any(|t| matches!(t, Todo::Effect(x) if x.is == is && x.effect == effect)) {
+                        continue;
+                    }
+                    self.spawn_effect(p, at, card, effect, None);
+                }
+            }
+        }
+    }
+
     /// The card `card` (`is`) went from `from` to its owner's Deck: face-up
     /// from the field, its `returned_to_deck(this)` trigger activates
     /// there (Serpentine Princess).
@@ -2580,8 +2649,12 @@ impl Duel {
 
     pub(super) fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<usize> {
         self.players[p].free_monster_zone()?;
-        // A Spirit can't be Special Summoned.
-        if self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some()) {
+        // A Spirit can't be Special Summoned; Dark Paladin only by a Fusion
+        // Summon.
+        if self.card_at(r).is_some_and(|id| {
+            self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some()
+                || !fusion && self.summon_rule(id, crate::script::op::summon_rule::FUSION_SUMMON_ONLY).is_some()
+        }) {
             return None;
         }
         // Dark Ruler Ha Des: not from the GY; Tyrant Dragon: only with its
@@ -2684,6 +2757,7 @@ impl Duel {
         self.lasting.batch += 1;
         let done = self.vm_act(code, i, st, ctx, ev);
         self.opp_milled.clear();
+        self.lasting.opp_from_hand.clear();
         for r in std::mem::take(&mut self.pile_taken) {
             for (_, refs) in st.outs.iter_mut().chain(st.targets.iter_mut()) {
                 // Gone from there (Cyber Jar's revealed cards, once
@@ -3538,6 +3612,7 @@ impl Duel {
                 if !link && target.loc == Location::Monster && let Some(m) = self.card_at(target) {
                     self.spawn_trigger(target, m, Trigger::Equipped, Some(this));
                     self.happenings.push(Happening::Equipped { at: target, card: m });
+                    self.equip_news(this.player, card, false);
                 }
                 // Snatch Steal: its monster is the player's while it is on it.
                 if flags & EQUIP_CONTROL != 0 && target.player != this.player {
@@ -4127,7 +4202,7 @@ impl Duel {
             }
             Op::AsTrapMonster => {
                 let a = |k: usize| i.args[k].int();
-                self.trap_monster_next = Some(crate::state::TrapMonster { race: a(0) as u8, attribute: a(1) as u8, level: a(2) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32 });
+                self.trap_monster_next = Some(crate::state::TrapMonster { race: a(0) as u8, attribute: a(1) as u8, level: (a(2) & 0xFF) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32, effect: a(2) & 0x100 != 0 });
             }
             Op::ExtraAttack => {
                 for r in cards(pop()) {
@@ -4290,7 +4365,9 @@ impl Duel {
                 let position = if flags & 0xFF == crate::script::op::position::DEFENSE { Position::FaceUpDefense } else { Position::FaceUpAttack };
                 let n = int(pop()).max(0) as usize;
                 let mut done = Vec::new();
-                if self.special_locked(me, ctx.card) || self.summon_banned(me, token) || self.cannot_place(me, token, true, &[]) {
+                // Ojama Trio: to the opponent's field.
+                let to = if flags & crate::script::op::TOKENS_TO_OPPONENT != 0 { opponent(me) } else { me };
+                if self.special_locked(me, ctx.card) || self.summon_banned(me, token) || self.cannot_place(to, token, true, &[]) {
                     st.stack.push(Value::Cards(done));
                     return true;
                 }
@@ -4306,7 +4383,7 @@ impl Duel {
                 // All at the same time: one summon.
                 let spawned_from = self.spawned.len();
                 for _ in 0..n {
-                    if !self.has_room(me, 0) {
+                    if !self.has_room(to, 0) {
                         break;
                     }
                     let position = match choose && !ctx.positions.is_empty() {
@@ -4314,7 +4391,7 @@ impl Duel {
                         true => Position::FaceUpAttack,
                         false => position,
                     };
-                    let Some(r) = self.summon_token(me, token, position, ctx.card, ev) else { break };
+                    let Some(r) = self.summon_token(to, token, position, ctx.card, ev) else { break };
                     if flags & crate::script::op::TOKENS_NO_TRIBUTE_SUMMON != 0
                         && let Some(uid) = self.field_card(r).map(|m| m.uid)
                     {
@@ -4441,6 +4518,7 @@ impl Duel {
                         if let Some(m) = self.card_at(to) {
                             self.spawn_trigger(to, m, Trigger::Equipped, Some(CardRef::spell_trap(me, zone)));
                             self.happenings.push(Happening::Equipped { at: to, card: m });
+                            self.equip_news(me, card, false);
                         }
                         done.push(r);
                     }

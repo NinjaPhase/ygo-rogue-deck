@@ -313,6 +313,40 @@ impl Duel {
                 let host = this.and_then(|f| f.equipped_to).or(left.and_then(|l| l.host));
                 Value::Cards(host.and_then(|t| self.find(t)).filter(|r| r.loc == Location::Monster).into_iter().collect())
             }
+            "targets_chosen" => Value::Int(self.effect_link.as_ref().map_or(0, |(_, t)| t.len() as i32)),
+            "excavate_spell_trap" => {
+                let mut out = Vec::new();
+                for p in as_players(st.stack.pop()) {
+                    let mut seen = Vec::new();
+                    for i in (0..self.players[p].deck.len()).rev() {
+                        let r = CardRef::new(p, Location::Deck, i);
+                        seen.push(r);
+                        if self.card_at(r).and_then(|c| self.card(c)).is_some_and(|c| matches!(c.kind, CardKind::Spell | CardKind::Trap)) {
+                            out.extend(seen);
+                            break;
+                        }
+                    }
+                }
+                Value::Cards(out)
+            }
+            "highest_level_sent_to_graveyard" => {
+                let ps = as_players(st.stack.pop());
+                let turn = self.turn;
+                let level = self
+                    .grave_log
+                    .iter()
+                    .filter(|l| l.turn == turn && l.from_monsters_of.is_some_and(|p| ps.contains(&p)))
+                    .filter_map(|l| self.find(l.card).and_then(|r| self.card_at(r)).and_then(|id| self.card(id)).map(|c| c.level as i32))
+                    .max()
+                    .unwrap_or(0);
+                Value::Int(level)
+            }
+            "kept_by_this" => Value::Cards(env.this.and_then(|t| self.tracked(t)).map(|t| self.kept_by(t.uid)).unwrap_or_default()),
+            "tribute_materials" => {
+                let me = env.this.and_then(|t| self.tracked(t));
+                let mats = me.and_then(|t| self.lasting.tribute_mats.iter().find(|(m, _)| *m == t)).map(|(_, v)| v.clone()).unwrap_or_default();
+                Value::Cards(mats.into_iter().filter_map(|(t, _)| t.and_then(|t| self.find(t))).filter(|r| r.loc == Location::Grave).collect())
+            }
             "hit_directly" => Value::Int((env.this.and_then(|t| self.tracked(t)).is_some_and(|t| self.lasting.direct_hit == Some(t))) as i32),
             "equipped_atk" => {
                 let own = env.this.and_then(|t| self.tracked(t)).map_or(0, |t| self.lasting.calc_boosted.iter().filter(|(c, _)| *c == t).map(|(_, a)| a).sum());
@@ -461,6 +495,7 @@ impl Duel {
                         level: self.level_of(of),
                         atk: self.atk(of),
                         def: self.def(of),
+                        effect: false,
                     };
                     if let Some(r) = self.summon_token(me, token, position, ctx.card, ev) {
                         if let Some(m) = self.field_card_mut(r) {
@@ -518,6 +553,108 @@ impl Duel {
                 }
                 self.lasting.declared_number = i32::from(ctx.declared.remove(0));
             }
+            "add_spell_counters" | "remove_spell_counters" => {
+                let n = as_int(st.stack.pop()).max(0) as u32;
+                for r in as_cards(st.stack.pop()) {
+                    if name == "add_spell_counters" {
+                        self.add_spell_counters(r, n);
+                    } else if let Some(f) = self.field_card_mut(r) {
+                        f.spell_counters = f.spell_counters.saturating_sub(n);
+                    }
+                }
+            }
+            "remove_field_spell_counters" => {
+                let n = as_int(st.stack.pop()).max(0) as u32;
+                let p = as_players(st.stack.pop()).first().copied().unwrap_or(me);
+                self.remove_field_spell_counters(p, n);
+            }
+            "must_attack_this_turn" | "attack_all_this_turn" | "only_attacker_this_turn" | "negate_destroyed_this_turn" => {
+                for r in as_cards(st.stack.pop()) {
+                    let Some(t) = self.tracked(r).filter(|_| r.loc == Location::Monster) else { continue };
+                    match name {
+                        "must_attack_this_turn" => self.lasting.must_attack.push((t, turn)),
+                        "attack_all_this_turn" => self.lasting.attack_all_turn.push((t, turn)),
+                        "only_attacker_this_turn" => self.lasting.only_attacker.push((r.player, t, turn)),
+                        _ => self.lasting.negating_attacker.push((t, turn)),
+                    }
+                }
+            }
+            "must_attack_only" => {
+                if let Some(t) = as_cards(st.stack.pop()).into_iter().find(|r| r.loc == Location::Monster).and_then(|r| self.tracked(r)) {
+                    self.lasting.attack_only = Some((opponent(me), t, turn));
+                }
+            }
+            "swap_original_atk" => {
+                let b = as_cards(st.stack.pop());
+                let a = as_cards(st.stack.pop());
+                if let (Some(&a), Some(&b)) = (a.first(), b.first())
+                    && let (Some(ta), Some(tb)) = (self.tracked(a).filter(|_| a.loc == Location::Monster), self.tracked(b).filter(|_| b.loc == Location::Monster))
+                {
+                    let (oa, ob) = (self.original_atk_now(a), self.original_atk_now(b));
+                    self.lasting.turn_base_atk.push((ta, turn, ob));
+                    self.lasting.turn_base_atk.push((tb, turn, oa));
+                }
+            }
+            "set_def_this_turn" => {
+                let n = as_int(st.stack.pop());
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(t) = self.tracked(r).filter(|_| r.loc == Location::Monster) {
+                        self.lasting.turn_def.push((t, turn, n));
+                    }
+                }
+            }
+            "share_lp" => {
+                let half = (self.players[0].lp + self.players[1].lp) / 2;
+                for p in 0..2 {
+                    let delta = half - self.players[p].lp;
+                    if delta != 0 {
+                        self.players[p].lp = half;
+                        ev.push(Event::LpChanged { player: p, delta, lp: half, battle: false });
+                    }
+                }
+            }
+            "lower_hand_levels_this_turn" => {
+                let n = as_int(st.stack.pop());
+                for p in as_players(st.stack.pop()) {
+                    for c in self.players[p].hand.cards().to_vec() {
+                        self.lasting.level_down.push((c.uid, turn, n));
+                    }
+                }
+            }
+            "no_activation_this_turn" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(t) = self.tracked(r) {
+                        self.lasting.no_activation.push((t, turn));
+                    }
+                }
+            }
+            "banish_kept" | "banish_until_end_phase" => {
+                let what = as_cards(st.stack.pop());
+                let by = ctx.this.and_then(|t| self.tracked(t)).map(|t| t.uid).filter(|_| name == "banish_kept");
+                let done = self.banish_kept(&what, by, name == "banish_until_end_phase", me, ev);
+                st.stack.push(Value::Cards(done));
+            }
+            "return_to_field" => {
+                let what = as_cards(st.stack.pop());
+                self.return_kept(&what, ev);
+            }
+            "to_extra_deck_at_end_phase" | "cannot_attack_directly" => {
+                for r in as_cards(st.stack.pop()) {
+                    let Some(t) = self.tracked(r).filter(|_| r.loc == Location::Monster) else { continue };
+                    if name == "cannot_attack_directly" {
+                        self.lasting.no_direct.push(t);
+                    } else {
+                        self.lasting.to_extra_at_end.push((t, turn));
+                    }
+                }
+            }
+            "clear_spell_counters" => {
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(f) = self.field_card_mut(r) {
+                        f.spell_counters = 0;
+                    }
+                }
+            }
             _ => debug_assert!(false, "act `{name}`"),
         }
         true
@@ -570,6 +707,7 @@ impl Duel {
         if let Some(m) = self.card_at(to) {
             self.spawn_trigger(to, m, Trigger::Equipped, Some(CardRef::spell_trap(me, zone)));
             self.happenings.push(Happening::Equipped { at: to, card: m });
+            self.equip_news(me, card, false);
         }
     }
 }

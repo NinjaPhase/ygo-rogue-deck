@@ -877,6 +877,24 @@ pub mod calls {
         // The monster this card is equipped to, or was before its cost took
         // it away (Kiryu).
         ("host_before", "", 'c'),
+        // How many cards the resolving effect targeted as it was activated,
+        // gone or not: which of its modes was chosen (Dark Scorpion - Cliff
+        // the Trap Remover: 0, the Deck mode).
+        ("targets_chosen", "", 'i'),
+        // Their Deck from the top down to the first Spell or Trap, or none
+        // if it has none (Magical Merchant).
+        ("excavate_spell_trap", "p", 'c'),
+        // The highest Level among the monsters that went from their
+        // Monster Zones to a GY this turn, as printed (A Deal with Dark
+        // Ruler: 8 or more).
+        ("highest_level_sent_to_graveyard", "p", 'i'),
+        // The monsters this card banished with `banish_kept`, still banished
+        // (Different Dimension Gate, from the GY too).
+        ("kept_by_this", "", 'c'),
+        // The monsters Tributed for this card's Tribute Summon, still the
+        // cards in the GY they went to, once it left the field (Guardian
+        // Tryce).
+        ("tribute_materials", "", 'c'),
         // Its last battle damage was a direct attack's (Spirit Reaper).
         ("hit_directly", "", 'b'),
         // The ATK of the monster this card equips, but for this card's own
@@ -939,6 +957,62 @@ pub mod calls {
         // As `union_equip`, by the effect of another card: the Union
         // Monster gets none of its own effects (Union Rider).
         ("equip_captive", "cc", 'n'),
+        // Place that many Spell Counters on each of those cards, as many as
+        // each can hold (Apprentice Magician, Magical Plant Mandragola).
+        ("add_spell_counters", "ci", 'n'),
+        // Remove that many Spell Counters from each of those cards (Royal
+        // Magical Library's cost).
+        ("remove_spell_counters", "ci", 'n'),
+        // Remove that many Spell Counters from their field, its player
+        // choosing from which cards as the card is activated: a cost, the
+        // first step of one (Mega Ton Magical Cannon).
+        ("remove_field_spell_counters", "pi", 'n'),
+        // Every Spell Counter on those cards (Exhausting Spell).
+        ("clear_spell_counters", "c", 'n'),
+        // Those monsters must attack this turn, if able (Amazoness
+        // Archers; rule `must-attack`).
+        ("must_attack_this_turn", "c", 'n'),
+        // This turn the opponent's monsters must all attack, and only that
+        // monster while it is on the field (Staunch Defender).
+        ("must_attack_only", "c", 'n'),
+        // Those monsters can attack each of the opponent's monsters once
+        // this turn (Diffusion Wave-Motion).
+        ("attack_all_this_turn", "c", 'n'),
+        // Their controller's other monsters can't attack this turn
+        // (Diffusion Wave-Motion).
+        ("only_attacker_this_turn", "c", 'n'),
+        // Those two monsters' original ATK switch till the end of the turn
+        // (Amazoness Spellcaster).
+        ("swap_original_atk", "cc", 'n'),
+        // Their DEF becomes the number till the end of the turn (Unity).
+        ("set_def_this_turn", "ci", 'n'),
+        // Each player's LP become half both players' LP added up (Yu-Jo
+        // Friendship): neither damage nor a gain.
+        ("share_lp", "", 'n'),
+        // The monsters now in their hands are n Levels lower (not below 1)
+        // for the rest of the turn, there and once Summoned (Cost Down).
+        ("lower_hand_levels_this_turn", "pi", 'n'),
+        // Those cards can't be activated this turn (Fairy of the Spring).
+        ("no_activation_this_turn", "c", 'n'),
+        // Banish those monsters, kept for this card to return them
+        // (Different Dimension Gate).
+        ("banish_kept", "c", 'c'),
+        // Banish those monsters till the start of this turn's End Phase,
+        // when they go back to the field (Interdimensional Matter
+        // Transporter).
+        ("banish_until_end_phase", "c", 'c'),
+        // Those kept monsters go back to the field they left, in the
+        // position they had (Different Dimension Gate).
+        ("return_to_field", "c", 'n'),
+        // Those monsters go back to the Extra Deck at the start of this
+        // turn's End Phase, with no chain (Magical Scientist).
+        ("to_extra_deck_at_end_phase", "c", 'n'),
+        // Those monsters can't attack directly while they stay on the
+        // field (Magical Scientist's).
+        ("cannot_attack_directly", "c", 'n'),
+        // The monsters they destroy by battle this turn have their effects
+        // negated, and can't activate them (Diffusion Wave-Motion).
+        ("negate_destroyed_this_turn", "c", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -980,6 +1054,14 @@ pub mod summon_rule {
     /// the Type, no substitute (Five-Headed Dragon). The number is the
     /// Type's index, the count from bit 8 up.
     pub const MATERIAL_TYPE: u16 = 62;
+    /// `control_face_up(butterfly_dagger_elma)`: it can't be Normal, Flip or
+    /// Special Summoned unless its summoner controls a face-up card of that
+    /// name; it can still be Set (the Guardians of Power of the Guardian,
+    /// rule `guardian-summons`). The number is the card's code.
+    pub const CONTROL_FACE_UP: u16 = 63;
+    /// `fusion_summon_only`: it must be Fusion Summoned, and can never be
+    /// Special Summoned otherwise, not even after (Dark Paladin).
+    pub const FUSION_SUMMON_ONLY: u16 = 64;
 }
 
 /// `Op::Declare`'s kinds.
@@ -1176,6 +1258,57 @@ pub mod rule {
     /// `stays_on_field(this_card)`: a Normal Spell/Trap that stays on the
     /// field after it resolves (Different Dimension Capsule).
     pub const STAYS_ON_FIELD: u16 = 84;
+    /// `negate_effects(<filter>)`: the effects of the face-up cards it holds
+    /// for are negated while they are face-up on the field, but can still
+    /// be activated: a link of theirs is negated as it resolves if its
+    /// card is still face-up on the field, and their upkeep is still paid
+    /// (Skill Drain: `monster & effect`, rule `skill-drain`).
+    pub const NEGATE_EFFECTS: u16 = 85;
+    /// `cannot_be_destroyed_by_spell_traps(<filter>)`: not destroyed by the
+    /// effects of Spell or Trap Cards (Exodia Necross: `this_card`).
+    pub const SPELL_TRAP_DESTROY_PROOF: u16 = 86;
+    /// `cannot_be_destroyed_by_untargeted_spell_traps(<filter>)`: not
+    /// destroyed by a Spell or Trap effect that doesn't target it
+    /// (Different Dimension Dragon: `this_card`).
+    pub const UNTARGETED_SPELL_TRAP_DESTROY_PROOF: u16 = 87;
+    /// `negate_monster_effects_targeting_only(<filter>)`: a monster effect
+    /// whose only target is a card it holds for is negated as it resolves
+    /// (Chaos Command Magician: `this_card`).
+    pub const NEGATE_MONSTERS_TARGETING_ONE: u16 = 88;
+    /// `control_cannot_switch(<filter>)`: control of a monster it holds for
+    /// can't change (Blindly Loyal Goblin: `this_card`).
+    pub const CONTROL_LOCKED: u16 = 89;
+    /// `control_returns_to_owners(<filter>)`: a monster it holds for goes
+    /// back to its owner's control whenever rules are checked (Remove
+    /// Brainwashing: `monster`).
+    pub const CONTROL_TO_OWNER: u16 = 90;
+    /// `to_attack_position(<filter>)`: a face-up monster it holds for is
+    /// changed to Attack Position whenever rules are checked (Final Attack
+    /// Orders: `face_up`).
+    pub const TO_ATTACK_POSITION: u16 = 91;
+    /// `battle_damage_to_opponent(<filter>)`: the battle damage its
+    /// controller would take from battles involving a monster it holds for
+    /// is taken by the opponent instead (Amazoness Swords Woman:
+    /// `this_card`).
+    pub const BATTLE_DAMAGE_TO_OPPONENT: u16 = 92;
+    /// `battlers_original_atk_200(<filter>)`: an opponent's monster that
+    /// attacks a monster it holds for, in that opponent's turn, has 200
+    /// original ATK during the Damage Step (Cat's Ear Tribe: `this_card`).
+    pub const BATTLERS_ORIGINAL_ATK_200: u16 = 93;
+    /// `destroy_weaker_attackers(<filter>)`: an opponent's monster that
+    /// attacks a Defense Position monster it holds for whose DEF is higher
+    /// than its ATK at damage calculation is destroyed at the end of the
+    /// Damage Step, with no chain (Continuous Destruction Punch:
+    /// `controlled`).
+    pub const DESTROY_WEAKER_ATTACKERS: u16 = 94;
+    /// `gains_battler_original_atk(<filter>)`: a monster it holds for gains
+    /// the original ATK of the opponent's monster it battles, during damage
+    /// calculation only (Mirage Knight: `this_card`).
+    pub const GAINS_BATTLER_ORIGINAL_ATK: u16 = 95;
+    /// `unaffected_by_other_spells(<filter>)`: a monster it holds for is
+    /// unaffected by Spell effects, but this card's (Non-Spellcasting Area:
+    /// `face_up & !effect`).
+    pub const UNAFFECTED_BY_OTHER_SPELLS: u16 = 96;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1227,6 +1360,18 @@ pub mod rule {
         ("destroyed_instead_in_battle", DESTROYED_INSTEAD_IN_BATTLE),
         ("destroyed_instead", DESTROYED_INSTEAD),
         ("stays_on_field", STAYS_ON_FIELD),
+        ("negate_effects", NEGATE_EFFECTS),
+        ("cannot_be_destroyed_by_spell_traps", SPELL_TRAP_DESTROY_PROOF),
+        ("cannot_be_destroyed_by_untargeted_spell_traps", UNTARGETED_SPELL_TRAP_DESTROY_PROOF),
+        ("negate_monster_effects_targeting_only", NEGATE_MONSTERS_TARGETING_ONE),
+        ("control_cannot_switch", CONTROL_LOCKED),
+        ("control_returns_to_owners", CONTROL_TO_OWNER),
+        ("to_attack_position", TO_ATTACK_POSITION),
+        ("battle_damage_to_opponent", BATTLE_DAMAGE_TO_OPPONENT),
+        ("battlers_original_atk_200", BATTLERS_ORIGINAL_ATK_200),
+        ("destroy_weaker_attackers", DESTROY_WEAKER_ATTACKERS),
+        ("gains_battler_original_atk", GAINS_BATTLER_ORIGINAL_ATK),
+        ("unaffected_by_other_spells", UNAFFECTED_BY_OTHER_SPELLS),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -1322,6 +1467,16 @@ pub mod continuous {
     pub const DESTROYED_WITH: u16 = 63;
     /// The numbers of `original_stats_while` (`rule::ORIGINAL_STATS_WHILE`).
     pub const ORIGINAL_STATS: u16 = 64;
+    /// `spell_counters(max)`, `spell_counters(max, per_spell = false)`: it
+    /// can hold Spell Counters (rule `spell-counters`).
+    pub const SPELL_COUNTERS: u16 = 65;
+    /// `battle_damage_becomes(equipped, 1000)`: the battle damage its
+    /// monster inflicts on its controller's opponent becomes that number
+    /// (Rod of the Mind's Eye).
+    pub const BATTLE_DAMAGE_BECOMES: u16 = 66;
+    /// `attacks(equipped, 2)`: the monster it equips can attack that many
+    /// times each Battle Phase (Twin Swords of Flashing Light - Tryce).
+    pub const ATTACKS_EQUIPPED: u16 = 67;
     /// `cannot_attack(<who>)`: their monsters can't declare an attack.
     pub const CANNOT_ATTACK: u16 = 1;
     /// `boost(race == A | race == B, <atk>, <def>)`: face-up monsters of
@@ -1552,6 +1707,9 @@ pub const TARGET_OPTIONAL: u16 = 16;
 pub const TARGET_BY_OPP: u16 = 32;
 /// `summon_tokens(..., tribute_summon = false)` (Multiply).
 pub const TOKENS_NO_TRIBUTE_SUMMON: u16 = 0x100;
+/// `summon_tokens(..., to_opponent = true)`: to the opponent's field (Ojama
+/// Trio).
+pub const TOKENS_TO_OPPONENT: u16 = 0x200;
 /// The zone index `$user.monster_zone` has in `tribute(...)`: the player's
 /// monsters, and the opponent's they may Tribute as their own (Soul
 /// Exchange). Past `ZONES`.
@@ -1709,6 +1867,14 @@ pub mod event {
     /// card, once each time (Spring of Rebirth). `$event.card` is the
     /// first of them its conditions hold for (Spirit's Invitation).
     pub const MONSTER_RETURNED: u16 = 36;
+    /// `equip_card_equipped(<whose>)`: an Equip Card of theirs was
+    /// equipped to a monster; a trigger of a face-up card, once each time
+    /// (Morale Boost).
+    pub const EQUIP_CARD_EQUIPPED: u16 = 37;
+    /// `equip_card_left_field(<whose>)`: an Equip Card of theirs that was
+    /// equipped left the field; once for those leaving at the same time
+    /// (Morale Boost).
+    pub const EQUIP_CARD_LEFT: u16 = 38;
     /// `destroys_by_battle(equipped)`: the monster this card equips
     /// destroyed one by battle; `$event.card` is it in the GY (Zombie
     /// Tiger).
@@ -1776,8 +1942,14 @@ pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_
 /// `tributes`: how many monsters were Tributed for its Tribute Summon;
 /// `zone`: its zone, 1 to 5 from its controller's left (its opponent's
 /// right); `defeated`: how many monsters it has destroyed by battle.
-pub const PROPS: [&str; 13] = [
+/// `spell_counters`: the Spell Counters on it; `spell_counter_room`: how many
+/// more it can be given now (a large number: no limit; 0: it can't hold
+/// them).
+/// `tributes_atk`: the printed ATK of the monsters Tributed for its Tribute
+/// Summon, added up (Maju Garzett).
+pub const PROPS: [&str; 16] = [
     "atk", "def", "level", "race", "attribute", "name", "equips", "original_atk", "original_def", "summoned_by", "tributes", "zone", "defeated",
+    "spell_counters", "spell_counter_room", "tributes_atk",
 ];
 
 /// The number of the property `name`.
@@ -1876,6 +2048,9 @@ tests! {
     SPECIAL_SUMMONED = "special_summoned",
     // A Token (Virus Cannon's "except Tokens").
     TOKEN = "token",
+    // On the field, it attacked or was attacked this turn, with damage
+    // calculated (Mirage Knight).
+    BATTLED_THIS_TURN = "battled_this_turn",
     // A Normal Monster, Normal Spell or Normal Trap (Dark Balter the
     // Terrible's "Normal Spell Card").
     NORMAL = "normal",

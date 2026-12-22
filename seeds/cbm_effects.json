@@ -1,0 +1,134 @@
+{
+  "name": "Champion of Black Magic effect cards and the promos before it",
+  "desc": "Turn 3, your Main Phase 1. Royal Magical Library and Breaker take a Spell Counter as each Spell resolves; Mega Ton Magical Cannon needs 10 on your field. Activate your Set Pitch-Black Power Stone (3 counters) and move one a turn. Flip Magical Merchant (excavates to a Spell/Trap). Magical Scientist pays 1000 for Flame Swordsman from the Extra Deck (back at the End Phase). Diffusion Wave-Motion on Dark Magician: it must attack each of their monsters, nothing else may attack. Cat's Ear Tribe and Continuous Destruction Punch on their side against your attacks; their Set My Body as a Shield answers your Dark Hole. Skill Drain (pay 1000) negates face-up monsters. Armor Exe needs a Spell Counter each Standby Phase.",
+  "seed": 303,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed",
+        "Dark Hole",
+        "Diffusion Wave-Motion",
+        "Mega Ton Magical Cannon",
+        "Skill Drain",
+        "Big Bang Shot",
+        "Senri Eye",
+        "Spellbook Organization",
+        "Gather Your Mind",
+        "Jar Robber",
+        "Amazoness Archers",
+        "Dramatic Rescue",
+        "Anti-Spell",
+        "Disarmament",
+        "Hidden Spellbook",
+        "Miracle Restoring",
+        "Remove Brainwashing",
+        "Exhausting Spell",
+        "The Spell Absorbing Life",
+        "Armor Exe",
+        "Mass Driver",
+        "Koitsu",
+        "Amazoness Tiger",
+        "Amazoness Paladin",
+        "Amazoness Spellcaster",
+        "Old Vindictive Magician",
+        "Magical Marionette",
+        "Apprentice Magician",
+        "Tribe-Infecting Virus",
+        "Des Koala",
+        "Dark Cat with White Tail",
+        "Ultimate Obedient Fiend",
+        "Chaos Command Magician",
+        "Emblem of Dragon Destroyer"
+      ],
+      "deck": [
+        "Skilled Dark Magician",
+        "Silver Fang",
+        "Mystical Space Typhoon",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Buster Blader",
+        "Silver Fang"
+      ],
+      "extra": [
+        "Flame Swordsman",
+        "Dark Paladin"
+      ],
+      "grave": [
+        "Dark Magician",
+        "Polymerization",
+        "Blue-Eyes White Dragon"
+      ],
+      "monsters": [
+        {
+          "card": "Dark Magician",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Royal Magical Library",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Magical Merchant",
+          "pos": "set",
+          "zone": 2
+        },
+        {
+          "card": "Magical Scientist",
+          "pos": "atk",
+          "zone": 3
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Pitch-Black Power Stone",
+          "zone": 0
+        },
+        {
+          "card": "Amazoness Archers",
+          "zone": 1
+        }
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Pot of Greed"
+      ],
+      "monsters": [
+        {
+          "card": "Cat's Ear Tribe",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Mystical Elf",
+          "pos": "def",
+          "zone": 1
+        },
+        {
+          "card": "Dark Scorpion - Cliff the Trap Remover",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Continuous Destruction Punch",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "My Body as a Shield",
+          "zone": 1
+        }
+      ]
+    }
+  }
+}

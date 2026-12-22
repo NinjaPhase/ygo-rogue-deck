@@ -315,6 +315,9 @@ pub struct Link {
     /// Which effect was chosen as it was activated (`choose_effect`: Don
     /// Zaloog).
     pub declared: Option<u16>,
+    /// A Spell Card's activation: the cards face-up as it was activated
+    /// that gain a Spell Counter as it resolves (rule `spell-counters`).
+    pub spell_watchers: Vec<Tracked>,
 }
 
 /// In `used_this_turn`, the number of the Trap Card a `trap_same_turn()`
@@ -412,6 +415,7 @@ impl Link {
             effect: c.effect,
             left: Vec::new(),
             declared: None,
+            spell_watchers: Vec::new(),
         }
     }
 }

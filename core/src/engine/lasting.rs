@@ -90,6 +90,95 @@ pub(super) struct Lasting {
     pub(super) choosing_type: Option<PlayerId>,
     /// The Ritual Monster whose Tributes are being picked.
     pub(super) ritual: Option<CardId>,
+    /// A Tribute Summoned monster that left the field (as the card it
+    /// became, one move on) and its Tributes (`FieldCard::tributed`):
+    /// Guardian Tryce's `tribute_materials()`.
+    pub(super) tribute_mats: Vec<(Tracked, Vec<(Option<Tracked>, i32)>)>,
+    /// Monsters that must attack in that turn, if able (Amazoness
+    /// Archers, Diffusion Wave-Motion).
+    pub(super) must_attack: Vec<(Tracked, u32)>,
+    /// A player's monsters must all attack in that turn's Battle Phase, and
+    /// only that monster while it is on the field (Staunch Defender).
+    pub(super) attack_only: Option<(PlayerId, Tracked, u32)>,
+    /// Monsters that can attack each of the opponent's monsters once in
+    /// that turn (Diffusion Wave-Motion).
+    pub(super) attack_all_turn: Vec<(Tracked, u32)>,
+    /// The only monster of its controller's that can attack in that turn
+    /// (Diffusion Wave-Motion): (the player, the monster, the turn).
+    pub(super) only_attacker: Vec<(PlayerId, Tracked, u32)>,
+    /// Monsters whose battles in that turn negate the monsters they
+    /// destroy, and keep their effects from activating (Diffusion
+    /// Wave-Motion).
+    pub(super) negating_attacker: Vec<(Tracked, u32)>,
+    /// Banished monsters that go back to the field (`returns.rs`).
+    pub(super) kept: Vec<super::returns::Kept>,
+    /// Monsters that go back to the Extra Deck in that turn's End Phase
+    /// (Magical Scientist).
+    pub(super) to_extra_at_end: Vec<(Tracked, u32)>,
+    /// Monsters that can't attack directly while they stay (Magical
+    /// Scientist's).
+    pub(super) no_direct: Vec<Tracked>,
+    /// The card whose effect is resolving (Exodia Necross: a Spell's or
+    /// Trap's).
+    pub(super) effect_card: Option<CardId>,
+    /// Original ATK set till the end of that turn (Amazoness Spellcaster).
+    pub(super) turn_base_atk: Vec<(Tracked, u32, i32)>,
+    /// DEF set till the end of that turn (Unity).
+    pub(super) turn_def: Vec<(Tracked, u32, i32)>,
+    /// Cards that can't be activated in that turn (Fairy of the Spring's
+    /// Equip Spell).
+    pub(super) no_activation: Vec<(Tracked, u32)>,
+    /// From the start of a Damage Step to its damage calculation (Cat's
+    /// Ear Tribe).
+    pub(super) in_damage_step: bool,
+    /// Cards made that many Levels lower in that turn, in the hand and once
+    /// Summoned (Cost Down).
+    pub(super) level_down: Vec<(crate::pile::Uid, u32, i32)>,
+    /// Cards leaving their owner's hand by an effect of the opponent's, on
+    /// their way to the GY (Despair from the Dark).
+    pub(super) opp_from_hand: Vec<CardId>,
+}
+
+impl Duel {
+    /// The monster at `r` must attack now, if able (rule `must-attack`).
+    pub(super) fn must_attack(&self, r: CardRef) -> bool {
+        let Some(t) = self.tracked(r).filter(|_| r.loc == Location::Monster) else { return false };
+        self.lasting.must_attack.contains(&(t, self.turn))
+            || self.lasting.attack_only.is_some_and(|(p, _, turn)| p == r.player && turn == self.turn && self.field_card(r).is_some_and(|f| f.position.is_face_up()))
+    }
+
+    /// The turn player has a monster that must attack and can: the Battle
+    /// Phase can't end yet.
+    pub(super) fn forced_attack_pending(&self) -> bool {
+        let tp = self.turn_player;
+        (0..MONSTER_ZONES).any(|z| {
+            let r = CardRef::monster(tp, z);
+            self.must_attack(r) && self.may_attack(r) && !self.attack_targets(z).is_empty()
+        })
+    }
+
+    /// The monster at `r` can attack each of the opponent's monsters once
+    /// this turn (Asura Priest's rule, or Diffusion Wave-Motion's).
+    pub(super) fn attacks_all(&self, r: CardRef) -> bool {
+        self.rule_on(rule::ATTACK_ALL, r) || self.tracked(r).is_some_and(|t| self.lasting.attack_all_turn.contains(&(t, self.turn)))
+    }
+
+    /// Another monster of its controller's is the only one that can attack
+    /// this turn (Diffusion Wave-Motion).
+    pub(super) fn not_the_only_attacker(&self, r: CardRef) -> bool {
+        let t = self.tracked(r);
+        self.lasting.only_attacker.iter().any(|&(p, only, turn)| p == r.player && turn == self.turn && Some(only) != t)
+    }
+
+    /// Staunch Defender's monster, while it is on the field: the only
+    /// attack target the turn player's monsters have.
+    pub(super) fn attack_only_target(&self) -> Option<usize> {
+        let (p, t, turn) = self.lasting.attack_only?;
+        if p != self.turn_player || turn != self.turn {
+            return None;
+        }
+        self.find(t).filter(|r| r.loc == Location::Monster && r.player != p).map(|r| r.idx)
+    }
 }
 
 impl Duel {

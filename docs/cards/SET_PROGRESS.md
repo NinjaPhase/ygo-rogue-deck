@@ -8,8 +8,8 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2002-07-18** | Advent of Union (O302) | none | 0 | Champion of Black Magic, 2002-09-19 (5/54 playable) |
-| **TCG** | **2003-07-18** | Pharaonic Guardian (PGD) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | Magician's Force (MFC), 2003-10-10 (59/108 playable) |
+| **OCG** | **2002-08-22** | Duelist Legacy Volume.2 (ODL2) | none | 0 | Champion of Black Magic (O303), 2002-09-19 (53/54 playable) |
+| **TCG** | **2003-07-18** | Pharaonic Guardian (PGD) | 2003-03-01, Labyrinth of Nightmare (LON) | 2 | Magician's Force (MFC), 2003-10-10 (107/108 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -19,21 +19,18 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ## OCG
 
-### Missing up to 2002-07-18
+### Missing up to 2002-08-22
 
 Nothing.
 
 Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
 
-### Next after 2002-07-18
+### Next after 2002-08-22
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2002-08-06 | Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 2 promotional card | 0/1 | 1 |
-| 2002-09-19 | Champion of Black Magic | 5/54 | 49 |
-| 2002-10-04 | The Valuable Book 5 promotional cards | 1/3 | 2 |
-| 2002-11-01 | Yu-Gi-Oh! Character Guidebook: The Gospel of Truth promotional cards | 0/2 | 2 |
-| 2002-11-21 | Power of the Guardian | 4/54 | 50 |
+| 2002-09-19 | Champion of Black Magic (O303) | 53/54 | 1 |
+| 2002-11-21 | Power of the Guardian (O304) | 53/54 | 1 |
 | 2002-12-04 | Yu-Gi-Oh! Volume 31 promotional card | 0/1 | 1 |
 | 2002-12-12 | Duelist Legacy Volume.3 | 135/136 | 1 |
 | 2003-02-20 | Threat of the Dark Demon World | 5/53 | 48 |
@@ -41,6 +38,9 @@ Boosters and decks with every card playable, but not in `cards.db` as sets: Boos
 | 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction pre-order promotional card | 0/1 | 1 |
 | 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 1 promotional card | 0/1 | 1 |
 | 2003-03-20 | Yu-Gi-Oh! Duel Monsters 8: Reshef of Destruction Game Guide 2 promotional card | 0/1 | 1 |
+| 2003-04-08 | Limited Edition 5 | 4/10 | 6 |
+| 2003-04-17 | Yu-Gi-Oh! Duel Monsters International: Worldwide Edition Game Guide promotional card | 0/1 | 1 |
+| 2003-04-24 | Controller of Chaos | 5/57 | 52 |
 
 ## TCG
 
@@ -57,9 +57,8 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
-| 2003-10-10 | Magician's Force (MFC) | 59/108 | 49 from Champion of Black Magic |
-| 2003-10-28 | Duel Master's Guide promotional cards (DMG) | 0/1 | 1 from Champion of Black Magic |
-| 2003-12-01 | Dark Crisis (DCR) | 8/106 | 50 from Power of the Guardian, 48 from Threat of the Dark Demon World |
+| 2003-10-10 | Magician's Force (MFC) | 107/108 | 1 from Champion of Black Magic (O303) |
+| 2003-12-01 | Dark Crisis (DCR) | 57/106 | 48 from Threat of the Dark Demon World, 1 from Power of the Guardian (O304) |
 
 ## Sources
 

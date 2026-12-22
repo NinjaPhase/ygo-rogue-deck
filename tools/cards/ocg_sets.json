@@ -79,5 +79,12 @@
   {"code": "G7", "name": "Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend promotional cards", "released": "2002-07-04", "kind": "promo"},
   {"code": "G7PRE", "name": "Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend pre-order promotional card", "released": "2002-07-04", "kind": "promo"},
   {"code": "G7GG1", "name": "Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 1 promotional card", "released": "2002-07-04", "kind": "promo"},
-  {"code": "O302", "name": "Advent of Union", "released": "2002-07-18"}
+  {"code": "O302", "name": "Advent of Union", "released": "2002-07-18"},
+  {"code": "G7GG2", "name": "Yu-Gi-Oh! Duel Monsters 7: The Duelcity Legend Game Guide 2 promotional card", "released": "2002-08-06", "kind": "promo"},
+  {"code": "ODL2", "name": "Duelist Legacy Volume.2", "released": "2002-08-22"},
+  {"code": "O303", "name": "Champion of Black Magic", "released": "2002-09-19"},
+  {"code": "VB5", "name": "The Valuable Book 5 promotional cards", "released": "2002-10-04", "kind": "promo"},
+  {"code": "PC1", "name": "World Ranking Promos: Series 1", "released": "2002-11-01", "kind": "promo"},
+  {"code": "YCB", "name": "Yu-Gi-Oh! Character Guidebook: The Gospel of Truth promotional cards", "released": "2002-11-01", "kind": "promo"},
+  {"code": "O304", "name": "Power of the Guardian", "released": "2002-11-21"}
 ]

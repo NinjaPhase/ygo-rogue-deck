@@ -157,6 +157,14 @@ impl Duel {
                 let (attacker, target) = self.picking.take().and_then(|p| p.attack).expect("checked");
                 self.attack_tribute_pick(attacker, target, card, ev);
             }
+            // Mega Ton Magical Cannon: a card to remove a Spell Counter
+            // from, for its cost.
+            Action::Pick { card } if self.counter_cost_link.is_some() => {
+                self.picking = None;
+                self.counter_cost_link = None;
+                self.counter_picks.push(card);
+                self.after_activation(ev);
+            }
             // Soul Demolition: the opponent's target, chosen as it is
             // activated.
             Action::Pick { card } if self.opp_target_link.is_some() => {
@@ -689,12 +697,33 @@ impl Duel {
     /// whether any was. Counters kept only while something holds go first.
     fn rule_destroys(&mut self, ev: &mut Vec<Event>) -> bool {
         self.rule_drops_counters();
+        self.drop_spell_counters();
         let toons = self.toon_destroys(ev);
         let names = self.kotodama(ev);
         let sent = self.rule_sends(ev);
         let unheld = self.rule_unheld(ev);
         let together = self.leave_together(ev);
+        self.rule_positions_and_control(ev);
         toons || names || sent || unheld || together
+    }
+
+    /// Final Attack Orders: face-up monsters it holds for change to Attack
+    /// Position. Remove Brainwashing: monsters it holds for go back to
+    /// their owners. Not a chain (rule `rules-applied-at-once`).
+    fn rule_positions_and_control(&mut self, ev: &mut Vec<Event>) {
+        let monsters = |d: &Self| -> Vec<CardRef> { (0..2).flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z))).filter(|&r| d.field_card(r).is_some()).collect() };
+        for r in monsters(self) {
+            if self.field_card(r).is_some_and(|f| f.position == Position::FaceUpDefense) && self.rule_on(rule::TO_ATTACK_POSITION, r) {
+                self.turn_to(r, Position::FaceUpAttack, ev);
+            }
+        }
+        for r in monsters(self) {
+            if let Some(owner) = self.field_card(r).and_then(|f| f.owner).filter(|&o| o != r.player)
+                && self.rule_on(rule::CONTROL_TO_OWNER, r)
+            {
+                self.move_control(r, owner, None, ev);
+            }
+        }
     }
 
     /// `leave_together(<filter>)` (Destiny Board): each face-up card with
