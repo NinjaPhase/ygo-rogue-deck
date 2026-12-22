@@ -1,0 +1,79 @@
+// Yu-Gi-Oh! Duel Monsters II: Dark Duel Stories promotional cards (G2,
+// July 1999): 9 cards with effects. Labels are the cards' current text.
+
+// Monsters.
+
+// Its summon procedure, from the hand: as Great Moth's, from the 6th turn
+// (rule `perfectly-ultimate-great-moth`).
+card perfectly_ultimate_great_moth {
+    lists: { petit_moth: mention, cocoon_of_evolution: mention };
+    summon_condition: special_only;
+
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by Tributing 1 \"Petit Moth\" on your 6th turn or later after it was equipped with \"Cocoon of Evolution\".";
+        cost: [
+            tribute(select(face_up & name == petit_moth & turns_equipped(cocoon_of_evolution) >= 6, 1, $user.monster_zone))
+        ];
+    }
+}
+
+// Equip Spells.
+
+card insect_armor_with_laser_cannon {
+    effect {
+        label: "Equip only to an Insect monster. It gains 700 ATK.";
+        resolve: [ equip_only(race == INSECT, 700, 0) ];
+    }
+}
+
+// "Harpie Lady" is also any card treated as it (Cyber Harpie Lady).
+card cyber_shield {
+    lists: { harpie_lady: mention, harpie_lady_sisters: mention };
+    effect {
+        label: "Equip only to \"Harpie Lady\" or \"Harpie Lady Sisters\". It gains 500 ATK.";
+        resolve: [ equip_only(name == harpie_lady | name == harpie_lady_sisters, 500, 0) ];
+    }
+}
+
+card salamandra {
+    effect {
+        label: "Equip only to a FIRE monster. It gains 700 ATK.";
+        resolve: [ equip_only(attribute == FIRE, 700, 0) ];
+    }
+}
+
+card shine_palace {
+    effect {
+        label: "Equip only to a LIGHT monster. It gains 700 ATK.";
+        resolve: [ equip_only(attribute == LIGHT, 700, 0) ];
+    }
+}
+
+// Spells.
+
+// Not a target; all at once; the Field Zone too.
+card harpies_feather_duster {
+    effect {
+        label: "Destroy all Spells and Traps your opponent controls.";
+        resolve: [ destroy(all(spell | trap, $opp.field)) ];
+    }
+}
+
+// Traps.
+
+// Either side's face-down Defense Position monster. Flipped by an effect,
+// so its FLIP effect starts whatever happens next. Gone face-up before it
+// resolves, nothing happens (ygopro's c41356845).
+card acid_trap_hole {
+    effect {
+        label: "Target 1 face-down Defense Position monster on the field; flip it face-up, then destroy it if its DEF is 2000 or less, or return it face-down if its DEF is more than 2000.";
+        resolve: [
+            target(face_down & defense_position, 1, ($user | $opp).monster_zone, 1),
+            count(face_down, $target.1) > 0,
+            flip($target.1),
+            if(count(def <= 2000, $target.1) > 0,
+                [ destroy($target.1) ],
+                [ change_position($target.1, position = set) ])
+        ];
+    }
+}

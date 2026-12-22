@@ -1,0 +1,86 @@
+// Yu-Gi-Oh! Duel Monsters III: Tri-Holy God Advent promotional cards (DM3,
+// July 2000): 6 cards with effects. Labels are the cards' current text.
+
+// Monsters.
+
+// A trigger in the GY at its owner's Standby Phase, optional, once per
+// turn by name. The banish is scheduled first, so it holds even if this
+// card has left the GY; then, at the start of the opponent's next End
+// Phase, its user banishes 1 "Sinister Serpent" of their pick from their
+// GY, no chain (rule `sinister-serpent`).
+card sinister_serpent {
+    effect {
+        label: "During your Standby Phase, if this card is in your GY: You can return it to your hand, also banish 1 \"Sinister Serpent\" from your GY during your opponent's next End Phase. You can only use this effect of \"Sinister Serpent\" once per turn.";
+        from: graveyard;
+        condition: [ during($user.standby_phase) ];
+        optional: true;
+        prompt: "Return \"Sinister Serpent\" to your hand?";
+        limit: once_per_turn_by_name;
+        resolve: [ at_end_phase($opp), add_to_hand(this) ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ banish(select(name == sinister_serpent, 1, $user.graveyard)) ];
+    }
+}
+
+// Each face-up Insect on either field, itself included. Its attack
+// Tributes 1 other monster (ygopro's c91512835). In either player's End
+// Phase, once, a Token if it destroyed a monster by battle that turn and
+// is still on the field (rule `insect-queen`).
+card insect_queen {
+    lists: { insect_monster_token: special_summon };
+    effect {
+        label: "Gains 200 ATK for each Insect monster on the field. Cannot declare an attack unless you Tribute 1 monster. Once per turn, during the End Phase, if this card destroyed an opponent's monster by battle this turn: Special Summon 1 \"Insect Monster Token\" (Insect/EARTH/Level 1/ATK 100/DEF 100) in Attack Position.";
+        continuous: [
+            boost(this, 200, 0, per = count(face_up & race == INSECT, ($user | $opp).monster_zone)),
+            attack_tribute(this)
+        ];
+    }
+    effect {
+        label: same;
+        condition: [ during(($user | $opp).end_phase), count(destroyed_by_it, this) > 0 ];
+        limit: once_per_turn;
+        resolve: [ summon_tokens(insect_monster_token, 1, position = attack) ];
+    }
+}
+
+// Traps.
+
+// The opponent's Attack Position monster with the highest ATK, the
+// user's pick if tied; activated at the declaration, it resolves even if
+// the attack is negated.
+card widespread_ruin {
+    effect {
+        label: "When an opponent's monster declares an attack: Destroy the 1 Attack Position monster your opponent controls with the highest ATK (your choice, if tied).";
+        condition: [ when(attack_declared($opp)) ];
+        resolve: [
+            select(attack_position & atk == max(atk, attack_position, $opp.monster_zone), 1, $opp.monster_zone, 1),
+            destroy($out.1)
+        ];
+    }
+}
+
+// A Continuous Trap holding a rule: a Level 2 or lower monster Flip
+// Summoned while it is face-up is destroyed at once, no chain, its FLIP
+// and other effects not started; one Flip Summoned as it is activated
+// stays (rule `goblin-fan`).
+card goblin_fan {
+    effect {
+        label: "When a Level 2 or lower monster is Flip Summoned, destroy it. Its effects do not activate at that time.";
+        continuous: [ destroy_flip_summoned(face_up & level <= 2) ];
+    }
+}
+
+// Ritual Spell and its Ritual Monster.
+
+card garma_sword_oath {
+    lists: { garma_sword: special_summon };
+    effect {
+        label: "This card is used to Ritual Summon \"Garma Sword\". You must also Tribute monsters whose total Levels equal 7 or more from the field or your hand.";
+        resolve: [ ritual_summon(garma_sword) ];
+    }
+}
+
+card garma_sword { summon_condition: special_only(by = garma_sword_oath); }

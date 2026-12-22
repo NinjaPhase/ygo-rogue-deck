@@ -168,6 +168,18 @@ pub struct Grant {
     pub effect: usize,
 }
 
+/// A card's `from: later;` effect scheduled by `at_end_phase(<player>)`:
+/// it resolves at the start of `whose` first End Phase after `turn`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Later {
+    pub player: PlayerId,
+    pub turn: u32,
+    pub whose: PlayerId,
+    pub card: CardId,
+    pub owner: PlayerId,
+    pub effect: usize,
+}
+
 /// A card that went to a GY this turn, and why (`destroyed_in_battle`,
 /// `sent_by_opponent`): Lady Panther, Fairy Guardian.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -363,6 +375,8 @@ pub(super) enum Todo {
     /// trigger of each card watching summons.
     /// At most one to each Monster Zone of both players.
     SummonGroup { group: [Option<(CardRef, CardId)>; 10], kind: SummonKind },
+    /// A card's `from: later;` effect, due now (Sinister Serpent).
+    RunLater(Later),
     /// The chain is done: `player` Normal Summons or Sets 1 monster for the
     /// effect of `card` (`normal_summon_or_set`).
     EffectSummon { player: PlayerId, card: CardId },

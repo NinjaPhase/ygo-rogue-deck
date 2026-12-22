@@ -1,0 +1,18 @@
+// The Valuable Book 2 promotional cards (VB2, April 2000): the card of it
+// with an effect. Labels are the cards' current text.
+
+// Either side's monster, face-down too; while this card is face-up.
+card dark_eyes_illusionist {
+    effect {
+        label: "FLIP: Target 1 monster on the field; it cannot attack while this card is face-up on the field.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(monster, 1, ($user | $opp).monster_zone, 1),
+            link($target.1)
+        ];
+    }
+    effect {
+        label: same;
+        continuous: [ cannot_attack(linked) ];
+    }
+}

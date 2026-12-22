@@ -168,7 +168,7 @@ impl Duel {
     /// negated, Larvae Moth), or an effect granted for the turn (Last
     /// Will).
     #[allow(clippy::too_many_arguments)]
-    fn resolve_unchained(&mut self, me: PlayerId, source: CardRef, id: CardId, effect: usize, trigger: Trigger, targets: &[CardRef], procedure: bool, ev: &mut Vec<Event>) {
+    pub(super) fn resolve_unchained(&mut self, me: PlayerId, source: CardRef, id: CardId, effect: usize, trigger: Trigger, targets: &[CardRef], procedure: bool, ev: &mut Vec<Event>) {
         let Some(eff) = self.card(id).and_then(|c| c.effects.get(effect)).cloned() else { return };
         self.chain.push(Link {
             player: me,

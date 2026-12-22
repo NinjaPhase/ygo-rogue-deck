@@ -1,0 +1,66 @@
+// Limited Edition 3 (OLE3, April 2001): 6 cards with effects. Labels are
+// the cards' current text.
+
+// Monsters.
+
+// Summoned any way; mandatory. As it resolves both must still be face-up;
+// the numbers are final, kept while it stays face-up and lost for good if
+// it is negated (ygopro's c26376390, rule `copycat`).
+card copycat {
+    effect {
+        label: "If this card is Summoned: Target 1 face-up monster your opponent controls; this card's ATK/DEF become equal to that monster's original ATK/DEF.";
+        condition: [ when(summoned(this, NORMAL | FLIP | SPECIAL)) ];
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            count(face_up, this) > 0,
+            count(face_up, $target.1) > 0,
+            set_stats(this, $target.1.original_atk, $target.1.original_def)
+        ];
+    }
+}
+
+// Spells.
+
+// "Summoned Skull" or a Thunder monster, face-up in the user's Monster
+// Zone; every monster of the opponent's, face-down too, with DEF up to its
+// ATK as it resolves; not a target. An oath like Soul Exchange's: not in
+// Main Phase 2 (rule `makiu`).
+card makiu_the_magical_mist {
+    lists: { summoned_skull: mention };
+    effect {
+        label: "Target 1 \"Summoned Skull\", or 1 Thunder monster, in your Monster Zone; destroy all monsters your opponent controls with DEF less than or equal to the ATK of that monster. You cannot conduct your Battle Phase the turn you activate this card.";
+        condition: [ !had_battle_phase($user) ];
+        cost: [ no_battle_phase($user) ];
+        resolve: [
+            target(face_up & (name == summoned_skull | race == THUNDER), 1, $user.monster_zone, 1),
+            destroy(all(monster & def <= $target.1.atk, $opp.monster_zone))
+        ];
+    }
+}
+
+// Only with 4 free Monster Zones and nothing Summoned this turn; the Sheep
+// are the card's own summon (rule `scapegoat`).
+card scapegoat {
+    lists: { sheep_token: special_summon };
+    effect {
+        label: "Special Summon 4 \"Sheep Tokens\" (Beast/EARTH/Level 1/ATK 0/DEF 0) in Defense Position. They cannot be Tributed for a Tribute Summon. You cannot Summon other monsters the turn you activate this card (but you can Normal Set).";
+        speed: quick;
+        condition: [ !has_summoned($user), free_zones($user) >= 4 ];
+        cost: [ no_summons($user) ];
+        resolve: [ summon_tokens(sheep_token, 4, position = defense, tribute_summon = false) ];
+    }
+}
+
+// Traps.
+
+// A Continuous Trap tied to the target; destroyed when it leaves the field.
+card shadow_spell {
+    effect {
+        label: "Activate this card by targeting 1 face-up monster your opponent controls; it loses 700 ATK, also it cannot attack or change its battle position. When it leaves the field, destroy this card.";
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            link($target.1, destroy_when = leaves)
+        ];
+        continuous: [ boost(linked, -700, 0), cannot_attack(linked), lock_position(linked) ];
+    }
+}

@@ -119,6 +119,8 @@ pub struct Duel {
     pub(super) grave_log: Vec<GraveLog>,
     /// Effects granted for the rest of a turn, not used yet (Last Will).
     pub(super) grants: Vec<Grant>,
+    /// Effects scheduled for an End Phase to come (Sinister Serpent).
+    pub(super) laters: Vec<Later>,
     /// Players who take no battle damage this turn, by turn (Waboku).
     pub(super) no_damage_turn: Vec<(PlayerId, u32)>,
     /// Players whose monsters can't be destroyed by battle this turn
@@ -306,6 +308,7 @@ impl Duel {
             returns: Vec::new(),
             grave_log: Vec::new(),
             grants: Vec::new(),
+            laters: Vec::new(),
             no_damage_turn: Vec::new(),
             battle_proof_turn: Vec::new(),
             leaving_monsters: Vec::new(),

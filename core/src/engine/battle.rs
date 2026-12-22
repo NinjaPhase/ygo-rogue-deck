@@ -21,7 +21,8 @@ impl Duel {
         self.turn > 1
             && self.phase == Phase::Battle
             && r.player == self.turn_player
-            && self.field_card(r).is_some_and(|m| m.position.is_attack() && i32::from(m.attacks_this_turn) < self.attacks_allowed(r) && m.no_attack_turn != Some(self.turn))
+            && self.in_attacking_position(r)
+            && self.field_card(r).is_some_and(|m| i32::from(m.attacks_this_turn) < self.attacks_allowed(r) && m.no_attack_turn != Some(self.turn))
             && self.can_attack(r.player)
             && self.battle_ended != Some(self.turn)
             && !self.attack_barred_by_equip(r)
@@ -212,7 +213,7 @@ impl Duel {
     fn attack_stands(&self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>) -> bool {
         let tp = self.turn_player;
         let a = CardRef::monster(tp, attacker);
-        self.field_card(a).is_some_and(|m| m.tracked() == card && m.position.is_attack())
+        self.field_card(a).is_some_and(|m| m.tracked() == card) && self.in_attacking_position(a)
             && match target {
                 AttackTarget::Direct => true,
                 AttackTarget::Monster(z) => self.players[opponent(tp)].monsters[z].as_ref().map(FieldCard::tracked) == defender,
@@ -225,7 +226,7 @@ impl Duel {
     pub(super) fn start_damage_step(&mut self, attacker: usize, card: Tracked, target: AttackTarget, defender: Option<Tracked>, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
         let op = opponent(tp);
-        let still = self.field_card(CardRef::monster(tp, attacker)).is_some_and(|m| m.tracked() == card && m.position.is_attack());
+        let still = self.field_card(CardRef::monster(tp, attacker)).is_some_and(|m| m.tracked() == card) && self.in_attacking_position(CardRef::monster(tp, attacker));
         if still && (self.opponent_monsters() != self.attack_field || !self.attack_stands(attacker, card, target, defender)) {
             if self.attack_targets(attacker).is_empty() {
                 self.end_battle_step();
@@ -411,7 +412,8 @@ impl Duel {
     pub(super) fn battle_outcome(&self) -> Option<BattleOutcome> {
         let (a_ref, target) = self.attacking()?;
         let (tp, op) = (a_ref.player, opponent(a_ref.player));
-        if !self.field_card(a_ref)?.position.is_attack() {
+        self.field_card(a_ref)?;
+        if !self.in_attacking_position(a_ref) {
             return None;
         }
         let atk = self.atk(a_ref);

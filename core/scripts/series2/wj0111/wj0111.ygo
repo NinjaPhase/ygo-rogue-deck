@@ -1,0 +1,18 @@
+// Weekly Shonen Jump 2001, Issue 11 promotional card (WJ0111, February
+// 2001): Archfiend of Gilfer. Labels are the card's current text.
+
+// From anywhere to the GY, optional; either side's face-up monster. It
+// becomes an Equip Card in its user's Spell & Trap Zone (none free: it
+// stays in the GY); the ATK loss lasts while it stays equipped.
+card archfiend_of_gilfer {
+    effect {
+        label: "When this card is sent to the GY: You can target 1 face-up monster on the field; equip this card to that target. That monster loses 500 ATK while equipped with this card.";
+        condition: [ when(sent_to_graveyard(this)) ];
+        optional: true;
+        prompt: "Equip \"Archfiend of Gilfer\" to a face-up monster?";
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            equip_monster(this, $target.1, -500, 0)
+        ];
+    }
+}

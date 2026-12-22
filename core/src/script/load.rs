@@ -369,6 +369,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, w, _]) => return Err(format!("{}: the engine has no trigger for event {ev} by {w} yet", card.name)),
             None if e.procedure => Trigger::Procedure,
             None if e.from == Some(super::op::FROM_GRANTED) => Trigger::Granted,
+            None if e.from == Some(super::op::FROM_LATER) => Trigger::Later,
             // ... a Quick Effect of it (`speed: quick;`: Ultimate Offering).
             None if e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster && e.speed >= 2 => Trigger::Quick,
             // A face-up Spell/Trap's effect there (`from: field;`).
@@ -428,6 +429,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                     defense: x as u16 != position::ATTACK,
                 },
                 continuous::DIRECT_ATTACK => Continuous::DirectAttack,
+                continuous::ATTACK_IN_DEFENSE => Continuous::AttackInDefense,
                 continuous::CANNOT_ATTACK_EQUIPPED => Continuous::EquippedCannotAttack,
                 continuous::ONLY_ATTACKED_EQUIPPED => Continuous::OnlyAttackedEquipped,
                 continuous::ATTACK_TRIBUTE => Continuous::AttackTribute,
@@ -499,6 +501,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 super::op::rule::NO_DAMAGE_FROM_ATTACKS => Continuous::NoDamageFromAttacks { pred },
                 super::op::rule::DESTROY_UNLESS => Continuous::DestroyUnless { pred },
                 super::op::rule::UNTARGETABLE => Continuous::Untargetable { pred },
+                super::op::rule::DESTROY_FLIP_SUMMONED => Continuous::DestroyFlipSummoned { pred },
                 _ => Continuous::NoPositionChange { pred },
             });
         }

@@ -353,7 +353,15 @@ impl Duel {
                         self.choosing_summon = None;
                     }
                 }
-                Todo::SummonDone { r, card, kind } => self.summon_done(vec![(r, card)], kind),
+                Todo::SummonDone { r, card, kind } => {
+                    self.flip_summon_fans(&[(r, card)], kind, ev);
+                    self.summon_done(vec![(r, card)], kind)
+                }
+                // Its source is the card's GY, for what it looks at there.
+                Todo::RunLater(l) => {
+                    let source = CardRef::grave(l.owner, self.players[l.owner].graveyard.len().saturating_sub(1));
+                    self.resolve_unchained(l.player, source, l.card, l.effect, Trigger::Later, &[], false, ev);
+                }
                 Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),
                 Todo::DamageEnd { destroyed, by } => {
                     for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {
@@ -366,6 +374,15 @@ impl Duel {
                             continue;
                         }
                         let owner = self.owner_of(r);
+                        // The monster that destroyed it (Insect Queen).
+                        if let Some((at, killer)) = by[k]
+                            && self.card_at(at) == Some(killer)
+                        {
+                            let turn = self.turn;
+                            if let Some(f) = self.field_card_mut(at) {
+                                f.battle_win_turn = Some(turn);
+                            }
+                        }
                         self.destroy(r, true, ev);
                         // In the GY: the monster that destroyed it remembers
                         // it (Vampire Baby, Sword Hunter).
@@ -416,6 +433,26 @@ impl Duel {
         let sent = self.rule_sends(ev);
         let unheld = self.rule_unheld(ev);
         toons || names || sent || unheld
+    }
+
+    /// Goblin Fan: a monster `destroy_flip_summoned(<filter>)` holds for is
+    /// destroyed as its Flip Summon succeeds, by that card's controller,
+    /// before its own effects can start (no chain).
+    fn flip_summon_fans(&mut self, group: &[(CardRef, CardId)], kind: SummonKind, ev: &mut Vec<Event>) {
+        if kind != SummonKind::Flip {
+            return;
+        }
+        let fans = self.rules(crate::script::op::rule::DESTROY_FLIP_SUMMONED);
+        let doomed: Vec<(CardRef, PlayerId)> = group
+            .iter()
+            .filter(|&&(r, card)| self.card_at(r) == Some(card))
+            .filter_map(|&(r, _)| fans.iter().find(|&&(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r)).map(|&(at, _)| (r, at.player)))
+            .collect();
+        for (r, by) in doomed {
+            let was = self.effect_player.replace(by);
+            self.destroy(r, false, ev);
+            self.effect_player = was;
+        }
     }
 
     /// A face-up card's `destroy_unless(<condition>)` that doesn't hold

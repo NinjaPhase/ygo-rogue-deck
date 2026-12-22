@@ -183,6 +183,14 @@ pub struct FieldCard {
     /// Its ATK till the end of that turn (Goddess of Whim's): ATK, turn.
     #[serde(default)]
     pub turn_atk: Option<(i32, u32)>,
+    /// Its final ATK and DEF while it stays face-up (Copycat's
+    /// `set_stats`); lost for good when it is negated.
+    #[serde(default)]
+    pub final_stats: Option<[i32; 2]>,
+    /// The last turn it destroyed a monster by battle, whatever became of
+    /// it (Insect Queen).
+    #[serde(default)]
+    pub battle_win_turn: Option<u32>,
     /// Its original ATK and DEF are switched in that turn (Shield & Sword).
     #[serde(default)]
     pub swapped_turn: Option<u32>,
@@ -294,6 +302,8 @@ impl FieldCard {
             equip_turns: 0,
             used_turn: Vec::new(),
             turn_atk: None,
+            final_stats: None,
+            battle_win_turn: None,
             swapped_turn: None,
             standbys: 0,
             marked: false,

@@ -50,6 +50,10 @@ impl Duel {
         if let Some((n, _)) = self.field_card(r).and_then(|m| m.turn_atk).filter(|&(_, t)| k == 0 && t == self.turn) {
             return n.max(0);
         }
+        // Its final ATK/DEF (Copycat), while it isn't negated.
+        if let Some(s) = self.field_card(r).and_then(|m| m.final_stats).filter(|_| !self.negated_at(r)) {
+            return s[k].max(0);
+        }
         // An equip that sets its original ATK/DEF (Cocoon of Evolution).
         let base = self
             .equips_of(r)
@@ -384,6 +388,7 @@ impl Duel {
                         Continuous::NoDamageFromAttacks { pred } if kind == crate::script::op::rule::NO_DAMAGE_FROM_ATTACKS => out.push((r, pred)),
                         Continuous::DestroyUnless { pred } if kind == crate::script::op::rule::DESTROY_UNLESS => out.push((r, pred)),
                         Continuous::Untargetable { pred } if kind == crate::script::op::rule::UNTARGETABLE => out.push((r, pred)),
+                        Continuous::DestroyFlipSummoned { pred } if kind == crate::script::op::rule::DESTROY_FLIP_SUMMONED => out.push((r, pred)),
                         _ => {}
                     }
                 }
@@ -482,6 +487,17 @@ impl Duel {
     /// A face-up Toon monster at `r` (what a Toon must attack).
     pub(super) fn is_toon(&self, r: CardRef) -> bool {
         self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Toon))
+    }
+
+    /// Whether the monster at `r` is in a position to attack: Attack
+    /// Position, or face-up Defense Position with `attack_in_defense`
+    /// (Total Defense Shogun).
+    pub fn in_attacking_position(&self, r: CardRef) -> bool {
+        self.field_card(r).is_some_and(|m| {
+            m.position.is_attack()
+                || m.position == Position::FaceUpDefense
+                    && self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::AttackInDefense)
+        })
     }
 
     pub fn attacks_directly(&self, r: CardRef) -> bool {

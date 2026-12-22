@@ -603,6 +603,12 @@ ops! {
     /// Players: their monsters can't be destroyed by battle for the rest of
     /// the turn (Waboku).
     BattleProofTurn = 0xC9, "battle_proof_turn", [];
+    /// Cards, ATK, DEF: face-up monsters' final ATK and DEF, for as long as
+    /// they stay face-up on the field and aren't negated (Copycat).
+    SetStats = 0xCA, "set_stats", [];
+    /// Players: the card's `from: later;` effect resolves at the start of
+    /// that player's next End Phase, no chain (Sinister Serpent).
+    Later = 0xCB, "at_end_phase", [];
 }
 
 /// `Op::Declare`'s kinds.
@@ -662,6 +668,10 @@ pub mod rule {
     /// `cannot_be_targeted(<filter>)`: the cards on the field it holds for
     /// can't be targeted by card effects (Lord of D.).
     pub const UNTARGETABLE: u16 = 13;
+    /// `destroy_flip_summoned(<filter>)`: a monster it holds for is
+    /// destroyed as its Flip Summon succeeds, its effects not started
+    /// (Goblin Fan).
+    pub const DESTROY_FLIP_SUMMONED: u16 = 14;
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -837,6 +847,9 @@ pub mod continuous {
     /// `no_summons_except(<card>)`: its controller summons that card only
     /// (Jam Breeding Machine).
     pub const SUMMONS_ONLY: u16 = 37;
+    /// `attack_in_defense(this)`: it can attack while in face-up Defense
+    /// Position, with its ATK (Total Defense Shogun).
+    pub const ATTACK_IN_DEFENSE: u16 = 38;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -1026,6 +1039,9 @@ pub const FROM_GRAVE: u16 = 102;
 /// `from: granted;`: the effect `grant_this_turn()` gives its player for
 /// the rest of the turn (Last Will).
 pub const FROM_GRANTED: u16 = 103;
+/// `from: later;`: the effect `at_end_phase(<player>)` schedules (Sinister
+/// Serpent).
+pub const FROM_LATER: u16 = 104;
 
 pub const ZONES: [&str; 8] = ["hand", "deck", "graveyard", "banished", "monster_zone", "spell_trap_zone", "field_zone", "extra_deck"];
 
@@ -1046,7 +1062,7 @@ pub const PROPS: [&str; 10] = ["atk", "def", "level", "race", "attribute", "name
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 27] = [
+pub const TESTS: [&str; 28] = [
     "face_up",
     "face_down",
     "monster",
@@ -1094,6 +1110,8 @@ pub const TESTS: [&str; 27] = [
     // Destroyed by the battle just fought, on its way to the GY at the
     // end of the Damage Step (Wall of Illusion doesn't return it).
     "battle_destroyed",
+    // It destroyed a monster by battle this turn (Insect Queen).
+    "destroyed_by_it",
 ];
 
 /// What a `lists:` entry lists a card for.

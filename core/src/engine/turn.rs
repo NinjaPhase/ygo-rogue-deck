@@ -78,6 +78,11 @@ impl Duel {
             }
             Phase::End => {
                 self.count_end_phase(tp, ev);
+                // Effects scheduled for this End Phase (Sinister Serpent).
+                let turn = self.turn;
+                let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| l.whose == tp && turn > l.turn);
+                self.laters = rest;
+                self.spawned.extend(due.into_iter().map(Todo::RunLater));
                 self.phase_triggers(tp, Trigger::EndPhase);
             }
             _ => {}

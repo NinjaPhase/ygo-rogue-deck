@@ -246,6 +246,7 @@ impl Duel {
             23 => !self.equip_targets(r).is_empty(),
             24 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Fusion)),
             25 => self.field_card(r).is_some(),
+            27 => self.field_card(r).is_some_and(|f| f.battle_win_turn == Some(self.turn)),
             // Destroyed by the battle just fought: it goes to the GY at the
             // end of the Damage Step (Wall of Illusion's attacker).
             26 => self.field_card(r).is_some_and(|f| {
@@ -892,12 +893,14 @@ impl Duel {
             | Op::DestroyInstead
             | Op::NoSummons
             | Op::Grant
+            | Op::Later
             | Op::NoBattleDamageTurn
             | Op::BattleProofTurn
             | Op::SummonTokens
             | Op::TributeAsOwn
             | Op::NoBattlePhase
             | Op::SetAtkBattle
+            | Op::SetStats
             | Op::NotDestroyedByAnswered => {
                 st.pc = i.at;
                 return Ok(Step::Action(i));
@@ -1134,6 +1137,12 @@ impl Duel {
             }
             Op::BoostTurn | Op::BoostScaled => {
                 take(st);
+                Vec::new()
+            }
+            Op::SetStats => {
+                for _ in 0..3 {
+                    take(st);
+                }
                 Vec::new()
             }
             Op::ReverseAtkDef => Vec::new(),
@@ -2815,6 +2824,15 @@ impl Duel {
                 }
             }
             // Its ATK during this damage calculation (Sanga of the Thunder).
+            Op::SetStats => {
+                let def = int(pop());
+                let atk = int(pop());
+                for r in cards(pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.final_stats = Some([atk, def]);
+                    }
+                }
+            }
             Op::SetAtk => {
                 let n = int(pop());
                 for r in cards(pop()) {
@@ -3043,6 +3061,8 @@ impl Duel {
                 for r in cards(pop()) {
                     if let Some(f) = self.field_card_mut(r).filter(|f| f.position.is_face_up()) {
                         f.negated_turn = Some(turn);
+                        // Copycat's stats go for good (ygopro's RESET_DISABLE).
+                        f.final_stats = None;
                     }
                 }
             }
@@ -3050,6 +3070,16 @@ impl Duel {
             // whose effect this is, they may still Special Summon.
             // Last Will: its `from: granted;` effect is the user's for the
             // rest of the turn, once.
+            Op::Later => {
+                if let Some(Value::Players(ps)) = pop()
+                    && let Some(effect) = self.card(ctx.card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Later))
+                {
+                    let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
+                    for whose in ps {
+                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect });
+                    }
+                }
+            }
             Op::Grant => {
                 if let Some(effect) = self.card(ctx.card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Granted))
                     && let Some(t) = ctx.this.and_then(|r| self.tracked(r))
@@ -3191,14 +3221,16 @@ impl Duel {
                     for (r, moved, _, owner) in self.take_all(&from, ev) {
                         let card = moved.id;
                         self.not_to_grave(card);
-                        // No zone: to its owner's GY.
-                        let Some(zone) = self.players[to.player].free_spell_trap_zone() else {
+                        // In its user's Spell & Trap Zone, whoever's the
+                        // monster is (Archfiend of Gilfer). No zone: to its
+                        // owner's GY.
+                        let Some(zone) = self.players[me].free_spell_trap_zone() else {
                             self.put_in_grave(owner, moved, false);
                             ev.push(Event::SentToGrave { player: owner, card });
                             continue;
                         };
                         let mut f = FieldCard::placed(moved, Position::FaceUpAttack, self.turn);
-                        f.owner = (owner != to.player).then_some(owner);
+                        f.owner = (owner != me).then_some(owner);
                         f.equipped_to = self.tracked(to);
                         if original {
                             let c = self.card(card);
@@ -3206,10 +3238,10 @@ impl Duel {
                         } else {
                             f.script_equip = [atk, def];
                         }
-                        self.players[to.player].spell_traps[zone] = Some(f);
-                        ev.push(Event::Equip { player: to.player, card, to });
+                        self.players[me].spell_traps[zone] = Some(f);
+                        ev.push(Event::Equip { player: me, card, to });
                         if let Some(m) = self.card_at(to) {
-                            self.spawn_trigger(to, m, Trigger::Equipped, Some(CardRef::spell_trap(to.player, zone)));
+                            self.spawn_trigger(to, m, Trigger::Equipped, Some(CardRef::spell_trap(me, zone)));
                             self.happenings.push(Happening::Equipped { at: to, card: m });
                         }
                         done.push(r);

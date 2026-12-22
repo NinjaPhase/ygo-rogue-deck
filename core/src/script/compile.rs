@@ -97,6 +97,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
     }
     // The header: each effect's fields, with its blocks' addresses to fill.
     let mut blocks: Vec<(usize, Block)> = Vec::new();
+    // `per = 1`, for an equipped or linked monster's plain boost.
+    let once = Expr { kind: ExprKind::Int(1), pos: card.pos.clone() };
     for eff in &card.effects {
         if let Some((pos, slot)) = unpicked_equip(eff) {
             return Err(err(&pos, format!("an Equip Card's or a link's monster is the player's pick: its `target` from a Deck needs `select = true` (`$target.{slot}`)")));
@@ -150,7 +152,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 "face_down" => op::FROM_FACE_DOWN,
                 "graveyard" => op::FROM_GRAVE,
                 "granted" => op::FROM_GRANTED,
-                _ => return Err(err(pos, format!("`from:` is `hand`, `field`, `face_down`, `graveyard` or `granted`, not `{z}`"))),
+                "later" => op::FROM_LATER,
+                _ => return Err(err(pos, format!("`from:` is `hand`, `field`, `face_down`, `graveyard`, `granted` or `later`, not `{z}`"))),
             };
             cx.op(Op::From);
             put_smart(&mut cx.out, n);
@@ -221,18 +224,21 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             if let ExprKind::Call(f, args) = &c.kind
                 && f == "boost"
                 && let Some(ExprKind::Ident(t)) = args.first().map(|a| &a.kind)
-                && (t == "this" || t == "equipped")
+                && (t == "this" || attached(t))
             {
-                let equipped = t == "equipped";
+                let equipped = attached(t);
                 let usage = if equipped {
                     "`boost(equipped, <atk>, <def>, per = <number>)`: the monster this card equips gains that much for each (Germ Infection: boost(equipped, -300, 0, per = standby_phases_equipped()))"
                 } else {
                     "`boost(this, <atk>, <def>, per = <number>)`: this card gains that much for each (Shadow Ghoul: boost(this, 100, 0, per = count(monster, $user.graveyard)))"
                 };
+                // An equipped or linked monster's plain boost counts once
+                // (Shadow Spell: boost(linked, -700, 0)).
                 let per = args.iter().find_map(|a| match &a.kind {
                     ExprKind::Named(n, v) if n == "per" => Some(v.as_ref()),
                     _ => None,
                 });
+                let per = if equipped { Some(per.unwrap_or(&once)) } else { per };
                 let pos = positional(args);
                 let (Some(per), [_, atk, def]) = (per, pos.as_slice()) else { return cx.err(&c.pos, usage) };
                 let num = |x: &Expr| match &x.kind {
@@ -304,7 +310,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             // `cannot_activate(<filter>)` (Jinzo): rules on the cards the
             // filter holds for.
             if let ExprKind::Call(f, args) = &c.kind
-                && (f == "negate" || f == "cannot_activate" || f == "send_to_graveyard" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked" || f == "keep_counters_while" || f == "direct_attack_if" || f == "cannot_be_destroyed_by_battle" || f == "no_damage_from_battle" || f == "no_damage_from_attacks" || f == "destroy_unless" || f == "cannot_be_targeted")
+                && (f == "negate" || f == "cannot_activate" || f == "send_to_graveyard" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked" || f == "keep_counters_while" || f == "direct_attack_if" || f == "cannot_be_destroyed_by_battle" || f == "no_damage_from_battle" || f == "no_damage_from_attacks" || f == "destroy_unless" || f == "cannot_be_targeted" || f == "destroy_flip_summoned")
             {
                 let [which] = args.as_slice() else { return cx.err(&c.pos, format!("`{f}` takes a filter: {f}(trap)")) };
                 cx.op(Op::Rule);
@@ -323,6 +329,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                         "no_damage_from_attacks" => op::rule::NO_DAMAGE_FROM_ATTACKS,
                         "destroy_unless" => op::rule::DESTROY_UNLESS,
                         "cannot_be_targeted" => op::rule::UNTARGETABLE,
+                        "destroy_flip_summoned" => op::rule::DESTROY_FLIP_SUMMONED,
                         _ => op::rule::NO_POSITION_CHANGE,
                     },
                 );
@@ -479,7 +486,7 @@ pub const FUNCTIONS: &[&str] = &[
     "parasite", "pay_lp", "phase", "piercing", "race_becomes", "random", "redirect_attack",
     "reflect_battle_damage", "reorder_deck_top", "reset_discarded", "retarget", "return_to_hand",
     "returned_to_hand", "reveal", "reveal_hand", "reverse_atk_def", "ritual_summon", "second_battle_phase", "select",
-    "main_phase", "can_normal_summon", "normal_summon_or_set", "roll_die", "rolled", "no_summons", "has_summoned", "cannot_be_destroyed_by_battle", "no_damage_from_battle", "cannot_be_targeted", "grant_this_turn", "monster_sent_to_graveyard",
+    "main_phase", "can_normal_summon", "normal_summon_or_set", "roll_die", "rolled", "no_summons", "has_summoned", "cannot_be_destroyed_by_battle", "no_damage_from_battle", "cannot_be_targeted", "grant_this_turn", "monster_sent_to_graveyard", "set_stats", "attack_in_defense", "destroy_flip_summoned", "at_end_phase",
     "summon_tokens", "tribute_as_own", "no_battle_phase", "had_battle_phase", "no_damage_from_attacks", "destroy_unless",
     "no_tributes", "no_hand_limit", "gain_damage", "attribute_becomes", "no_summons_except", "summoned_from_graveyard",
     "add_counter", "counters", "damage_step", "shuffle_deck", "to_deck_bottom", "keep_counters_while", "position_changed", "only_attacked", "attack_tribute",
@@ -890,6 +897,9 @@ impl Cx<'_> {
             }
             ("lock_position", _) => self.err(&e.pos, "`lock_position` takes a race and a position: lock_position(race == DRAGON, defense)"),
             ("direct_attack", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "this" => Ok((op::continuous::DIRECT_ATTACK, 0, 0, 0, 0)),
+            // Total Defense Shogun.
+            ("attack_in_defense", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "this" => Ok((op::continuous::ATTACK_IN_DEFENSE, 0, 0, 0, 0)),
+            ("attack_in_defense", _) => self.err(&e.pos, "`attack_in_defense` takes `this`: attack_in_defense(this)"),
             ("piercing", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "this" => Ok((op::continuous::PIERCING, 0, 0, 0, 0)),
             ("piercing", [Expr { kind: ExprKind::Ident(t), .. }]) if attached(t) => Ok((op::continuous::PIERCING_EQUIPPED, 0, 0, 0, 0)),
             ("piercing", _) => self.err(&e.pos, "`piercing` takes `this` or `equipped`: piercing(this)"),
@@ -2229,6 +2239,15 @@ impl Cx<'_> {
                 self.op(Op::ReorderDeckTop);
                 Ok(Ty::Unit)
             }
+            // Copycat: final ATK and DEF, while it stays face-up.
+            "set_stats" => {
+                self.arity(e, name, args, &[3], "monsters, an ATK and a DEF: set_stats(this, $target.1.original_atk, $target.1.original_def)")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.want(&args[1], pred, &[Ty::Int])?;
+                self.want(&args[2], pred, &[Ty::Int])?;
+                self.op(Op::SetStats);
+                Ok(Ty::Unit)
+            }
             "set_atk" => {
                 self.arity(e, name, args, &[2], "monsters and an ATK: set_atk($target.1, 0, until = damage_calculation)")?;
                 if until.is_none() {
@@ -2351,6 +2370,13 @@ impl Cx<'_> {
                 Ok(Ty::Unit)
             }
             // Last Will.
+            // Sinister Serpent: its `from: later;` effect, then.
+            "at_end_phase" => {
+                self.arity(e, name, args, &[1], "a player: at_end_phase($opp) (the card's `from: later;` effect resolves at the start of their next End Phase)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::Later);
+                Ok(Ty::Unit)
+            }
             "grant_this_turn" => {
                 self.arity(e, name, args, &[0], "nothing: grant_this_turn() (the card's `from: granted;` effect)")?;
                 self.op(Op::Grant);

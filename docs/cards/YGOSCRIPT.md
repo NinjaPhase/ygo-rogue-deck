@@ -20,7 +20,9 @@ language can say, that one says what a card's text means.
 Premium Pack 1 and 2), Booster 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
 promos), and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
-Bible; `docs/cards/SERIES2_PORT.md`).
+Bible; `docs/cards/SERIES2_PORT.md`), and every OCG set up to the working
+date of 2001-04-19 except the 9 cards `docs/cards/SET_PROGRESS.md` lists
+as still missing.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
 
@@ -124,6 +126,7 @@ card fissure {
 | `from: field;` | A face-up Spell/Trap's own effect, used in your Main Phase, not its activation (Type Zero Magic Crusher). With `when(attack_declared($opp))`, a trigger of the face-up card at each of the opponent's attack declarations (Fairy Box, Jam Defender). |
 | `from: graveyard;` | A `during(...)` effect that works from the GY (Darklord Marie). |
 | `from: granted;` | An effect the card's own resolution gives its player with `grant_this_turn()`: they may use it once for the rest of that turn, in their own turn while they act freely (not during an attack), from wherever the card is then (its GY, as a rule), with no chain (Last Will, rule `last-will`). Its `condition:` is checked when it is used. |
+| `from: later;` | An effect the card's own resolution schedules with `at_end_phase(players)`: it resolves at the start of that player's next End Phase (not this turn's), mandatory, with no chain, wherever the card is by then (Sinister Serpent's banish, rule `sinister-serpent`). It has no `condition:`; `$user` is the player who used the first effect |
 | `from: face_down;` | A monster's effect it can use while face-down too (Big Shield Gardna). Without it, a monster answering an activation (`when(card_activated(...))`) does so only face-up. Add `count(face_down, this) > 0` when it is face-down *only*. |
 | `limit: once_per_turn;` | "Once per turn:", each copy on its own. |
 | `limit: once_per_turn_by_name;` | "You can only use this effect of X once per turn", all copies. |
@@ -199,6 +202,7 @@ A filter is a test on one card, written with tests, properties and
 | `special_summoned_this_turn` | Special Summoned this turn |
 | `can_move_equip` | An Equip Card that could go on another monster now (Tailor of the Fickle) |
 | `on_field` | On the field, either side (`face_up` also holds for cards in a GY) |
+| `destroyed_by_it` | This monster destroyed a monster by battle this turn, whatever became of that monster (Insect Queen: `count(destroyed_by_it, this) > 0`) |
 | `battle_destroyed` | Destroyed by the battle just fought, still on the field until the end of the Damage Step (Wall of Illusion: `all(on_field & !battle_destroyed, $event.card)`) |
 
 **Properties:** `atk`, `def`, `level`, `race` (Type), `attribute`, `name`,
@@ -430,6 +434,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `boost(cards, atk, def, until = end_of_turn)` | Worked out for each card (`boost(all(...), atk, 0, ...)` doubles each) |
 | `set_atk(cards, n, until = damage_calculation \| end_of_turn \| battle_phase_end)` | Its ATK becomes `n` |
 | `swap_atk_def(cards, until = end_of_turn)` | Original ATK and DEF switched |
+| `set_stats(cards, atk, def)` | Face-up monsters' ATK and DEF become those numbers while they stay face-up on the field, over every other change; negating the card that did it ends it (Copycat: `set_stats(this, $target.1.original_atk, $target.1.original_def)`, rule `copycat`) |
 | `change_position(cards, position = attack \| defense \| set \| other)` | `flip_effects = false`: no FLIP effect |
 | `flip(cards)` | Face-up; FLIP effects start (`flip_effects = false`: they don't) |
 | `keep_position(cards, until = end_of_turn \| end_of_next_turn)` | Its controller can't change it |
@@ -443,7 +448,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `equip(monster, atk, def)` | An Equip Spell. `original = true`: the numbers become its original ATK/DEF. `control = true`: the monster is yours while it is on it (Snatch Steal). `destroy_when = leaves \| destroyed` |
 | `link(monster)` | A card tied to a monster without equipping it (Call of the Haunted: `link(special_summon($target.1, position = attack), destroy_when = leaves)`) |
 | `link(card, destroyed_with = leaves)` | Tied to any face-up card (a Spell: Mask of Dispel); this card is destroyed when that one leaves the field, and leaving itself frees nothing. `this.linked` is the card |
-| `equip_monster(cards, this, atk, def)` | Monsters equipped to this as cards (Sword Hunter); `original = true` (Relinquished) |
+| `equip_monster(cards, monster, atk, def)` | Cards from the field or GY equipped to a face-up monster as Equip Cards, in the effect's player's Spell & Trap Zones whoever controls the monster (none free: to the GY). Sword Hunter: `equip_monster(destroyed_by_battle(this), this, 200, 0)`; Archfiend of Gilfer equips itself to either side's monster: `equip_monster(this, $target.1, -500, 0)`; `original = true` (Relinquished) |
 | `move_equip(equip, monster)` | Tailor of the Fickle |
 | `take_control(cards, until = end_phase)` | Change of Heart |
 | `give_control(cards)` | To the opponent, for good |
@@ -477,6 +482,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `no_battle_damage(player)` | For this battle (Kuriboh) |
 | `no_battle_damage(players, until = end_of_turn)` | They take no battle damage for the rest of the turn (Waboku) |
 | `cannot_be_destroyed_by_battle(players, until = end_of_turn)` | Their monsters, those summoned later too, can't be destroyed by battle for the rest of the turn (Waboku). As a lasting effect with a condition it is a rule (section 8) |
+| `at_end_phase(players)` | The card's `from: later;` effect resolves at the start of that player's next End Phase, not this turn's (Sinister Serpent: `at_end_phase($opp)`). Scheduled as this step runs, so put it before any step that could stop the resolution |
 | `grant_this_turn()` | The card's `from: granted;` effect becomes its user's for the rest of the turn (Last Will) |
 | `end_battle_phase()` | |
 | `no_battle_phase(players)` | They can't conduct their Battle Phase this turn. In `cost:`, an oath: a negated activation lifts it, a negated effect doesn't (Soul Exchange) |
@@ -533,11 +539,15 @@ face-up monster on the field (both sides unless a player is given). A
 | `boost(this, atk, def, per = n)` | For each counted, recounted as stats are read (Shadow Ghoul: `per = count(monster, $user.graveyard)`); a condition counts 1 |
 | `boost(filter, atk, def, while = condition)` | The boost while the condition holds, rechecked as stats are read (Pumpking: `while = on_field(name == castle_of_dark_illusions)`). Not with `per =` |
 | `boost(equipped, atk, def, per = n)` | An Equip Spell's; `standby_phases_equipped()` (Germ Infection) |
+| `boost(linked, atk, def)` | A Trap `link`ed to a monster (Shadow Spell: `boost(linked, -700, 0)`) |
 | `cannot_attack(who)`, `cannot_attack(filter[, who])`, `cannot_attack(equipped \| linked)` | |
 | `cannot_be_attacked(condition)`, `unaffected_by_spells(condition)` | Deepsea Warrior, The Legendary Fisherman |
 | `cannot_change_position(filter)` | Thousand-Eyes Restrict |
 | `lock_position(race == DRAGON, defense)`, `lock_position(equipped \| linked)` | Dragon Capture Jar, Spellbinding Circle |
 | `direct_attack(this)` | It can attack directly |
+| `attack_in_defense(this)` | It can attack while in face-up Defense Position, with its ATK, and stays in Defense Position (Total Defense Shogun, rule `total-defense-shogun`) |
+| `attack_tribute(this)` | It declares an attack only by Tributing 1 other monster its controller controls (Panther Warrior, Insect Queen) |
+| `destroy_flip_summoned(filter)` | A monster it holds for is destroyed as its Flip Summon succeeds, by this card's controller, before its own effects (FLIP or "when Flip Summoned") start; no chain (Goblin Fan: `face_up & level <= 2`, rule `goblin-fan`) |
 | `piercing(this \| equipped)` | |
 | `attacks(this, n)` | Attacks a turn (Hayabusa Knight) |
 | `attack_cost(this \| who, n)`, `attack_cost(who, deck = n)` | LP (or top Deck cards) to declare an attack |

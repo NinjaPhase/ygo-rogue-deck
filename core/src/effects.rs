@@ -177,6 +177,10 @@ pub enum Trigger {
     /// player for the rest of the turn (`grant_this_turn()`), used once
     /// from wherever the card is now, with no chain (Last Will).
     Granted,
+    /// `from: later;`: an effect its card's resolution schedules with
+    /// `at_end_phase(<player>)`: it resolves at the start of that player's
+    /// next End Phase, mandatory, with no chain (Sinister Serpent).
+    Later,
     /// A face-up Spell/Trap's "when an opponent's monster declares an
     /// attack" (`from: field;`: Fairy Box, Jam Defender), a trigger; the
     /// trigger card is the attacker.
@@ -255,6 +259,9 @@ pub enum Continuous {
     LockPosition { race: String, defense: bool },
     /// `direct_attack(this)`: this monster can attack directly.
     DirectAttack,
+    /// `attack_in_defense(this)`: it can attack while in face-up Defense
+    /// Position, applying its ATK (Total Defense Shogun).
+    AttackInDefense,
     /// `boost(attribute == A | attribute == B, atk, def)`: every face-up
     /// monster of these Attributes (on either field) gains (or loses) ATK
     /// and DEF (Hoshiningen).
@@ -364,6 +371,9 @@ pub enum Continuous {
     /// `cannot_be_targeted(<filter>)`: neither player can target the cards
     /// on the field it holds for with card effects (Lord of D.'s Dragons).
     Untargetable { pred: u16 },
+    /// `destroy_flip_summoned(<filter>)`: a monster it holds for is
+    /// destroyed as its Flip Summon succeeds (Goblin Fan).
+    DestroyFlipSummoned { pred: u16 },
     /// `destroy_unless(<condition>)`: face-up, it is destroyed whenever
     /// rules are checked and the condition doesn't hold (Tornado Wall
     /// without "Umi").

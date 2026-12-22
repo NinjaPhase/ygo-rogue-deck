@@ -681,6 +681,55 @@ Alphabetical.
   !battle_destroyed, $event.card)`): Wall of Illusion in Attack Position
   destroying it leaves it destroyed; Wall of Illusion destroyed by it
   still returns it. (rulings)
+- `archfiend-of-gilfer` - Sent to the GY from anywhere, optional. It
+  targets a face-up monster on either side and becomes an Equip Card in
+  its user's Spell & Trap Zone (none free: it stays in the GY); the 500
+  ATK loss lasts while it stays equipped. (for review)
+- `copycat` - Summoned any way, mandatory; it targets a face-up monster
+  of the opponent's. As it resolves, both must still be face-up. Its ATK
+  and DEF become the target's original ATK and DEF and override every
+  other change while it stays face-up; negating Copycat ends that for
+  good. (for review, ygopro c26376390)
+- `goblin-fan` - A rule while it is face-up, with no chain: a Level 2 or
+  lower monster Flip Summoned is destroyed at once by Goblin Fan's
+  controller, before its FLIP and "when Flip Summoned" effects start (so
+  they never do). A monster Flip Summoned as Goblin Fan is activated stays
+  on the field. (for review)
+- `insect-queen` - It counts every face-up Insect on the field, itself
+  included. To declare an attack it Tributes 1 other monster its
+  controller controls (`attack_tribute`, as Panther Warrior; ygopro
+  c91512835). In either player's End Phase, once, if it destroyed a
+  monster by battle that turn and is still on the field: 1 Insect Monster
+  Token, mandatory. (for review)
+- `makiu` - It targets a face-up "Summoned Skull" or Thunder monster in
+  the user's Monster Zone and destroys every monster of the opponent's,
+  face-down too, whose DEF is at most that monster's ATK as it resolves.
+  Not activated after the user's Battle Phase; activating it gives up
+  their Battle Phase, an oath as Soul Exchange's (rule `soul-exchange`).
+  (for review)
+- `perfectly-ultimate-great-moth` - Its summon procedure from the hand
+  Tributes a face-up "Petit Moth" that has been equipped with "Cocoon of
+  Evolution" for 6 or more of its controller's turns, counted as Great
+  Moth's 4. (for review)
+- `scapegoat` - A Quick-Play: only with 4 free Monster Zones and nothing
+  Summoned by its user that turn. Activating it stops the user Summoning
+  for the rest of the turn (Normal Sets are still allowed); the Sheep
+  Tokens are its own summon and can't be Tributed for a Tribute Summon.
+  (for review)
+- `shadow-spell` - A Continuous Trap linked to a face-up monster of the
+  opponent's: while it is linked, that monster loses 700 ATK and can't
+  attack or change its battle position; this card is destroyed when the
+  monster leaves the field. (for review)
+- `sinister-serpent` - A trigger in the GY in its owner's Standby Phase,
+  optional, once per turn by name. The banish is scheduled first, so it
+  happens even if the return fails. At the start of the opponent's next
+  End Phase, its user banishes 1 "Sinister Serpent" of their pick from
+  their GY, with no chain; if there is none, nothing happens. (for
+  review, ygopro c8131171)
+- `total-defense-shogun` - Normal or Flip Summoned in Attack Position, it
+  changes to Defense Position (mandatory, no target); Special Summoned,
+  it doesn't. In face-up Defense Position it can attack, with its ATK for
+  damage calculation, and it stays in Defense Position. (for review)
 - `coins` - `call_coin()` asks Heads or Tails as it resolves and is true if
   right; `toss_coins(n)` is the number of Heads. (for review, was D98,
   D116)

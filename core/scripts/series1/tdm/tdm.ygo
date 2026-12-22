@@ -1,0 +1,14 @@
+// Yu-Gi-Oh! True Duel Monsters: Sealed Memories promotional cards (TDM,
+// December 1999): 4 cards with effects. Labels are the cards' current text.
+
+// Monsters.
+
+// Each face-up "Harpie Lady" on either field, Cyber Harpie Lady included;
+// not "Harpie Lady Sisters".
+card harpies_pet_dragon {
+    lists: { harpie_lady: mention };
+    effect {
+        label: "Gains 300 ATK/DEF for each \"Harpie Lady\" on the field.";
+        continuous: [ boost(this, 300, 300, per = count(face_up & name == harpie_lady, ($user | $opp).monster_zone)) ];
+    }
+}
