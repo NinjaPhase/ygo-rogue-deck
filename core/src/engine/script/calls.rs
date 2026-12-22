@@ -269,6 +269,7 @@ impl Duel {
                         self.vm_is_more(u, card_test::UNION_EQUIPPED, env) && self.card_at(u).is_some_and(|id| !self.special_locked(self.owner_of(u), id) && !self.cannot_place(self.owner_of(u), id, true, &[]))
                     })
             }
+            card_test::DIED_FACE_UP => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_face_up.contains(&t)),
             card_test::DIED_IN_ATTACK_POSITION => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.contains(&(t, true))),
             card_test::CAN_EQUIP_AS_UNION => {
                 data.is_some_and(|c| c.subtypes.contains(&Subtype::Union))
@@ -588,6 +589,42 @@ impl Duel {
                     self.lasting.races.push(crate::engine::lasting::TurnRace { player: p, race, turn, seen: seen.clone() });
                 }
             }
+            "no_effect_damage_this_turn" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.no_effect_damage.push((p, turn));
+                }
+            }
+            "lock_activation" => {
+                let by = ctx.this.and_then(|t| self.tracked(t));
+                for r in as_cards(st.stack.pop()) {
+                    if let (Some(by), Some(t)) = (by, self.tracked(r)) {
+                        self.lasting.locked_activation.push((t, by));
+                    }
+                }
+            }
+            "atk_by_name_this_turn" => {
+                let n = as_int(st.stack.pop());
+                let name = self.name_key(as_int(st.stack.pop()) as CardId);
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.name_atk.push((p, name.clone(), turn, n));
+                }
+            }
+            "no_attacks_next_turn" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.no_attacks.push((p, if self.turn_player == p { turn + 2 } else { turn + 1 }));
+                }
+            }
+            "cannot_attack_turns" => {
+                let n = as_int(st.stack.pop()).max(0) as u32;
+                let tp = self.turn_player;
+                for r in as_cards(st.stack.pop()) {
+                    // Their controller's turns: this one if it is theirs.
+                    let first = if r.player == tp { turn } else { turn + 1 };
+                    if let Some(m) = self.field_card_mut(r).filter(|_| r.loc == Location::Monster) {
+                        m.no_attack_turns.extend((0..n).map(|k| first + 2 * k));
+                    }
+                }
+            }
             "no_normal_summons" => {
                 for p in as_players(st.stack.pop()) {
                     self.lasting.no_normal.push((p, turn));
@@ -683,13 +720,16 @@ impl Duel {
                     self.lasting.no_activations.push((p, turn, ctx.card));
                 }
             }
-            "no_monster_effects" | "no_spell_trap_activations" | "no_spell_trap_sets" | "negate_spell_traps_this_turn" | "negate_monsters_this_turn" | "redo_dice_this_turn" => {
+            "no_monster_effects" | "no_spell_trap_activations" | "no_spell_trap_sets" | "negate_spell_traps_this_turn" | "negate_monsters_this_turn" | "redo_dice_this_turn" | "no_trap_cards"
+            | "negate_traps_this_turn" => {
                 let ps = as_players(st.stack.pop());
                 let list = match name {
                     "no_monster_effects" => &mut self.lasting.no_monster_effects,
                     "no_spell_trap_activations" => &mut self.lasting.no_spell_trap_use,
                     "no_spell_trap_sets" => &mut self.lasting.no_spell_trap_sets,
                     "negate_spell_traps_this_turn" => &mut self.lasting.negated_spell_traps,
+                    "no_trap_cards" => &mut self.lasting.no_trap_cards,
+                    "negate_traps_this_turn" => &mut self.lasting.negated_traps,
                     "negate_monsters_this_turn" => &mut self.lasting.negated_monsters,
                     _ => {
                         self.lasting.redo_card = ctx.card;

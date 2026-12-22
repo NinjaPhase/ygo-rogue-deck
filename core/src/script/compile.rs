@@ -611,7 +611,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 pub const FUNCTIONS: &[&str] = &[
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
-    "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "opponent_draws_only_in_draw_phase", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "opponent_cannot_target", "no_battle_damage_while", "counts_effect_draws", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
+    "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "opponent_draws_only_in_draw_phase", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "no_damage_from_battles_with", "shuffle_battle_destroyed", "negate_graveyard_effects", "opponent_cannot_target", "no_battle_damage_while", "counts_effect_draws", "spell_activation_damage", "trap_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
     "counters_when_destroyed", "destroyed_by_card_of", "destroyed_after_flip", "event_destroyed_after_flip", "face_up_destroyed", "equips_that_fit", "attacked_in_defense", "attacker_atk", "has_attacked", "discarded_to_graveyard",
     "defender_def", "equip_from_graveyard", "no_spell_cards", "lp_become_zero", "set_def_this_turn", "switch_stats_while_face_up",
     "would_discard", "would_damage", "standby_phases", "doubled", "normal_summoned", "declared_name", "declared_number", "excavate_summonable",
@@ -624,7 +624,7 @@ pub const FUNCTIONS: &[&str] = &[
     "took_effect_damage", "monsters_sent_to_graveyard", "cards_banished", "spell_resolved", "destroyed_to_graveyard", "spell_counted", "damage_step_end_attacked", "must_tribute",
     "battle_damage_dealt", "has_activated", "counted_spell_of", "cards_banished_count", "draw_phase", "remove_counters", "cannot_be_tributed",
     "cannot_attack_while_face_up", "no_activations", "no_monster_effects", "no_spell_trap_activations", "no_spell_trap_sets",
-    "negate_spell_traps_this_turn", "negate_monsters_this_turn", "forbid_names", "final_countdown", "redo_dice_this_turn", "direct_damage_becomes",
+    "negate_spell_traps_this_turn", "no_trap_cards", "monster_to_defense", "equipped_destroyed_by_battle", "equipped_destroyed", "negate_traps_this_turn", "cannot_attack_turns", "no_attacks_next_turn", "atk_by_name_this_turn", "no_effect_damage_this_turn", "lock_activation", "negate_monsters_this_turn", "forbid_names", "final_countdown", "redo_dice_this_turn", "direct_damage_becomes",
     "destroyed_along_with", "summon_original_token", "cannot_be_destroyed_by_opponents_effects", "unaffected_by_opponents_spells", "must_attack",
     "no_battle_phases", "five_cards_each", "no_discard_costs", "counts_spells", "negated_on_a_roll_of_3", "negated_on_a_roll_of_2_5",
     "negated_on_a_roll_of_1_3_6", "counters_go_after_attack", "tributed_atk_doubled", "wins_the_match",
@@ -646,7 +646,7 @@ pub const FUNCTIONS: &[&str] = &[
     "returned_to_hand", "reveal", "reveal_hand", "reverse_atk_def", "ritual_summon", "second_battle_phase", "select",
     "main_phase", "can_normal_summon", "normal_summon_or_set", "roll_die", "rolled", "no_summons", "has_summoned", "cannot_be_destroyed_by_battle", "no_damage_from_battle", "cannot_be_targeted", "grant_this_turn", "monster_sent_to_graveyard", "set_stats", "attack_in_defense", "attack_half_target", "no_damage", "hand_revealed", "free_spell_trap_zones", "attacked_face_down", "destroys_by_battle", "apply_to_other_player", "battle_own_monster", "destroy_flip_summoned", "at_end_phase",
     "summon_tokens", "tribute_as_own", "no_battle_phase", "had_battle_phase", "no_damage_from_attacks", "destroy_unless",
-    "no_tributes", "summon_without_tributes_alone", "leave_together", "place_face_up", "no_grave_banish", "keep", "collect_equips", "change_attacker", "destroy_at_damage_step_end", "controller_turns_equipped", "destroyed_by_opponent", "no_special_summons", "no_direct_attack", "one_attacker", "no_hand_limit", "gain_damage", "attribute_becomes", "no_summons_except", "summoned_from_graveyard", "negate_battle_destroyed", "negate_spells_targeting", "negate_traps_targeting", "banish_battle_destroyed", "opponent_cannot_attack", "second_attack_if_monster", "monster_grave_damage", "paid_lp", "half_lp_paid_last_turn", "level_sum_possible", "select_level_sum", "face_down_cannot_be_attacked", "battle_step", "extra_attack", "discarded_or_tributed", "at_end_phase_this_turn", "normal_draw", "as_trap_monster", "damage_calculation",
+    "no_tributes", "summon_without_tributes_alone", "fewer_tributes", "negate_first_spell_targeting", "cannot_be_tributed_for_summon", "no_traps_on_normal_summon", "leave_together", "place_face_up", "no_grave_banish", "keep", "collect_equips", "change_attacker", "destroy_at_damage_step_end", "controller_turns_equipped", "destroyed_by_opponent", "no_special_summons", "no_direct_attack", "one_attacker", "no_hand_limit", "gain_damage", "attribute_becomes", "no_summons_except", "summoned_from_graveyard", "negate_battle_destroyed", "negate_spells_targeting", "negate_traps_targeting", "banish_battle_destroyed", "opponent_cannot_attack", "second_attack_if_monster", "monster_grave_damage", "paid_lp", "half_lp_paid_last_turn", "level_sum_possible", "select_level_sum", "face_down_cannot_be_attacked", "battle_step", "extra_attack", "discarded_or_tributed", "at_end_phase_this_turn", "normal_draw", "as_trap_monster", "damage_calculation",
     "piercing_this_turn", "direct_attack_this_turn", "swap_deck_and_graveyard", "trap_from_hand_this_turn", "destroy_at_standby", "rearrange_face_down",
     "roll_off", "remember", "make_direct_attack", "protect_set_spell_traps", "advance_turn_count", "skip_draw_phases", "to_deck_face_up", "can_battle", "choose_effect",
     "double_tribute", "destroy_in_standby", "original_stats_while", "gains_per_spell", "field_treated_as", "destroyed_with", "trap_same_turn", "can_tribute",
@@ -1209,6 +1209,10 @@ impl Cx<'_> {
                 _ => self.err(&n.pos, "the damage for each monster, like 500"),
             },
             // Curse of Darkness.
+            ("trap_activation_damage", [n]) => match &n.kind {
+                ExprKind::Int(n) if *n > 0 => Ok((op::continuous::TRAP_ACTIVATION_DAMAGE, 0, 0, *n as i32, 0)),
+                _ => self.err(&n.pos, "the damage each Trap Card's player takes, like 1000"),
+            },
             ("spell_activation_damage", [n]) => match &n.kind {
                 ExprKind::Int(n) if *n > 0 => Ok((op::continuous::SPELL_ACTIVATION_DAMAGE, 0, 0, *n as i32, 0)),
                 _ => self.err(&n.pos, "the damage for each Spell Card, like 1000"),
@@ -1232,6 +1236,13 @@ impl Cx<'_> {
             ("no_direct_attack", _) => self.err(&e.pos, "`no_direct_attack` takes `this`: no_direct_attack(this)"),
             ("one_attacker", []) => Ok((op::continuous::ONE_ATTACKER, 0, 0, 0, 0)),
             ("summon_without_tributes_alone", []) => Ok((op::continuous::NO_TRIBUTE_ALONE, 0, 0, 0, 0)),
+            // Fusilier Dragon, Behemoth the King of All Animals.
+            ("fewer_tributes", [Expr { kind: ExprKind::Int(n), .. }]) if (0..=2).contains(n) => Ok((op::continuous::FEWER_TRIBUTES, 0, 0, *n as i32, 0)),
+            ("fewer_tributes", [Expr { kind: ExprKind::Int(n), .. }, Expr { kind: ExprKind::Named(k, v), .. }]) if (0..=2).contains(n) && k == "original_atk" => match &v.kind {
+                ExprKind::Int(a) if *a > 0 => Ok((op::continuous::FEWER_TRIBUTES, 0, 0, *n as i32, *a as i32)),
+                _ => self.err(&v.pos, "the original ATK it gets, like 2000"),
+            },
+            ("fewer_tributes", _) => self.err(&e.pos, "`fewer_tributes` takes the Tributes and maybe the original ATK: fewer_tributes(0) halves its original ATK and DEF, fewer_tributes(1, original_atk = 2000)"),
             ("no_grave_banish", [who]) if who_mask(who).is_some() => Ok((op::continuous::NO_GRAVE_BANISH, who_mask(who).expect("checked"), 0, 0, 0)),
             ("no_grave_banish", _) => self.err(&e.pos, "`no_grave_banish` takes whose: no_grave_banish($opp)"),
             // Infinite Cards.
@@ -1414,7 +1425,7 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 0);
                 Ok(())
             }
-            "flipped" | "attacked" | "attacked_face_down" | "attacked_monster" | "battled" | "destroyed_by_battle" | "destroys_by_battle" | "damage_step_end" | "tributed_for_summon" | "normal_draw" | "damage_calculation" | "turned_face_up" | "defeats" | "attacks_face_down" | "destroyed_while_set" | "damage_step_end_flipped" | "returned_to_deck" | "left_field" | "destroyed_while_equipped" | "spell_counted" | "damage_step_end_attacked" | "damage_step_end_battled" | "attacks_defense_position" | "attacks_face_up_defense" | "becomes_face_up" => {
+            "flipped" | "attacked" | "attacked_face_down" | "attacked_monster" | "battled" | "destroyed_by_battle" | "equipped_destroyed_by_battle" | "equipped_destroyed" | "destroys_by_battle" | "damage_step_end" | "tributed_for_summon" | "normal_draw" | "damage_calculation" | "turned_face_up" | "defeats" | "attacks_face_down" | "destroyed_while_set" | "damage_step_end_flipped" | "returned_to_deck" | "left_field" | "destroyed_while_equipped" | "spell_counted" | "damage_step_end_attacked" | "damage_step_end_battled" | "attacks_defense_position" | "attacks_face_up_defense" | "becomes_face_up" => {
                 if !matches!(ev_args.as_slice(), [Expr { kind: ExprKind::Ident(t), .. }] if t == "this") {
                     return self.err(&ev.pos, format!("`{name}` takes `this`: when({name}(this))"));
                 }
@@ -1442,6 +1453,8 @@ impl Cx<'_> {
                     "returned_to_deck" => op::event::RETURNED_TO_DECK,
                     "left_field" => op::event::LEFT_FIELD,
                     "destroyed_while_equipped" => op::event::DESTROYED_WHILE_EQUIPPED,
+                    "equipped_destroyed_by_battle" => op::event::EQUIPPED_DIED_BY_BATTLE,
+                    "equipped_destroyed" => op::event::EQUIPPED_DIED,
                     "spell_counted" => op::event::SPELL_COUNTED,
                     "damage_step_end_attacked" => op::event::DAMAGE_STEP_END_ATTACKED,
                     _ => op::event::DESTROYED_BY_BATTLE,
@@ -1639,7 +1652,7 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 0);
                 Ok(())
             }
-            "took_damage" | "set" | "drew" | "summoned_from_graveyard" => {
+            "took_damage" | "set" | "drew" | "summoned_from_graveyard" | "monster_to_defense" => {
                 let [who] = ev_args.as_slice() else { return self.err(&ev.pos, format!("`{name}` takes whose: {name}($user)")) };
                 let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
                 self.op(Op::Trigger);
@@ -1647,6 +1660,7 @@ impl Cx<'_> {
                     "took_damage" => op::event::TOOK_DAMAGE,
                     "set" => op::event::SET,
                     "summoned_from_graveyard" => op::event::SUMMONED_FROM_GRAVE,
+                    "monster_to_defense" => op::event::MONSTER_TO_DEFENSE,
                     _ => op::event::DREW,
                 });
                 put_smart(&mut self.out, who);
@@ -2040,6 +2054,7 @@ impl Cx<'_> {
         // `equip`/`link`: `control`, `destroy_when`.
         let mut tie = 0;
         let mut banish = false;
+        let mut to_top = false;
         let mut flip_effects = true;
         let mut by_opp = false;
         let mut monster_original = false;
@@ -2146,7 +2161,8 @@ impl Cx<'_> {
                 ("flip", "flip_effects", _) => flip_effects = flag(v).map_or_else(|| self.err(&v.pos, "`flip_effects` is `true` or `false`"), Ok)?,
                 ("flip", _, _) => return self.err(&a.pos, format!("`flip` has no option `{n}` (it has `flip_effects`)")),
                 ("destroy", "banish", _) => banish = flag(v).map_or_else(|| self.err(&v.pos, "`banish` is `true` or `false`"), Ok)?,
-                ("destroy", _, _) => return self.err(&a.pos, format!("`destroy` has no option `{n}` (it has `banish`)")),
+                ("destroy", "to_deck_top", _) => to_top = flag(v).map_or_else(|| self.err(&v.pos, "`to_deck_top` is `true` or `false`"), Ok)?,
+                ("destroy", _, _) => return self.err(&a.pos, format!("`destroy` has no option `{n}` (it has `banish` and `to_deck_top`)")),
                 ("equip_monster", "original", _) => monster_original = flag(v).map_or_else(|| self.err(&v.pos, "`original` is `true` or `false`"), Ok)?,
                 ("equip_monster", "control", _) => monster_control = flag(v).map_or_else(|| self.err(&v.pos, "`control` is `true` or `false`"), Ok)?,
                 ("equip", "original", _) => original = flag(v).map_or_else(|| self.err(&v.pos, "`original` is `true` or `false`"), Ok)?,
@@ -2261,7 +2277,7 @@ impl Cx<'_> {
                 self.want(&args[0], pred, &[Ty::Cards])?;
                 if name == "destroy" {
                     self.op(Op::Destroy);
-                    put_smart(&mut self.out, if banish { op::DESTROY_BANISH } else { 0 });
+                    put_smart(&mut self.out, if banish { op::DESTROY_BANISH } else { 0 } | if to_top { op::DESTROY_TO_DECK_TOP } else { 0 });
                 } else {
                     self.op(Op::SendToGraveyard);
                 }

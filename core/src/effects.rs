@@ -275,6 +275,13 @@ pub enum Trigger {
     /// This Equip Card was destroyed by a card effect while equipped: it
     /// activates in the GY (Smoke Grenade of the Thief).
     DestroyedWhileEquipped,
+    /// The monster this Equip Card equipped was destroyed by battle and this
+    /// card went to the GY with it: it activates there (Necklace of Command).
+    EquippedDiedByBattle,
+    /// The monster this Equip Card equipped was destroyed, by battle or an
+    /// effect, and this card went to the GY with it: it activates there
+    /// (Flint).
+    EquippedDied,
     /// Face-up, monsters of `whose` (their owner) on the field were
     /// returned to the hand: once each time (Spring of Rebirth).
     MonsterReturned,
@@ -546,6 +553,11 @@ pub enum Continuous {
     /// Tributing while it is the only card in the hand (Swift Gaia the
     /// Fierce Knight).
     NoTributeAlone,
+    /// `fewer_tributes(n[, original_atk = a])`: Normal Summoned or Set with
+    /// `n` Tributes; with fewer than its Level needs its original ATK
+    /// becomes `atk` (0: its original ATK and DEF are halved) while it is
+    /// face-up (Fusilier Dragon, Behemoth the King of All Animals).
+    FewerTributes { n: u8, atk: i32 },
     /// `gains_per_spell(this, n)`: ATK till the end of the turn each time a
     /// Normal or Quick-Play Spell Card resolves (Des Volstgalph).
     GainsPerSpell { atk: i32 },
@@ -589,6 +601,9 @@ pub enum Continuous {
     /// `spell_activation_damage(n)`: a Spell Card's player takes n after it
     /// resolves (Curse of Darkness).
     SpellActivationDamage { n: i32 },
+    /// `trap_activation_damage(n)`: a Trap Card's player takes n after it
+    /// resolves (Chain Burst).
+    TrapActivationDamage { n: i32 },
     /// `all_attributes_become(declared())`: every face-up monster is the
     /// Attribute this card declared (DNA Transplant).
     AllAttributesDeclared,

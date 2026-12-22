@@ -1,0 +1,35 @@
+// Three Flaming Eternity cards (FET) scripted with Rise of Destiny's batch:
+// 3 cards with effects. The lead moves them into the Flaming Eternity file.
+
+card behemoth_the_king_of_all_animals {
+    effect {
+        label: "You can Normal Summon/Set this card with 1 Tribute, but its original ATK becomes 2000.";
+        continuous: [ fewer_tributes(1, original_atk = 2000) ];
+    }
+    effect {
+        label: "When this card is Tribute Summoned: You can target Beast monsters in your GY equal to the number of monsters Tributed; return them to the hand.";
+        condition: [ when(summoned(this, TRIBUTE)), count(race == BEAST, $user.graveyard) >= this.tributes ];
+        optional: true;
+        prompt: "Return Beast monsters from your Graveyard to your hand?";
+        resolve: [ target(monster & race == BEAST, this.tributes, $user.graveyard, 1), add_to_hand($target.1) ];
+    }
+}
+
+card blade_rabbit {
+    effect {
+        label: "When this card is changed from Attack Position to face-up Defense Position, destroy 1 monster on your opponent's side of the field.";
+        condition: [ when(position_changed(this, to = defense)), count(monster, $opp.monster_zone) > 0 ];
+        resolve: [
+            target(monster, 1, $opp.monster_zone, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+card forced_ceasefire {
+    effect {
+        label: "Discard 1 card from your hand. No Trap Cards can be activated until the end of this turn.";
+        cost: [ discard(select(card & !this_card, 1, $user.hand), 1) ];
+        resolve: [ no_trap_cards($user | $opp) ];
+    }
+}

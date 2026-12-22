@@ -96,6 +96,13 @@ impl Duel {
         {
             return n.max(0);
         }
+        // Mokey Mokey Smackdown: every one of that name its player controls.
+        if k == 0 && !self.lasting.name_atk.is_empty() {
+            let key = self.card_at(r).map(|id| self.name_key(id));
+            if let Some(&(_, _, _, n)) = self.lasting.name_atk.iter().rev().find(|(p, name, t, _)| *p == r.player && *t == self.turn && Some(name) == key.as_ref()) {
+                return n.max(0);
+            }
+        }
         // Set till the end of this turn (Goddess of Whim).
         if let Some((n, _)) = self.field_card(r).and_then(|m| m.turn_atk).filter(|&(_, t)| k == 0 && t == self.turn) {
             return n.max(0);
@@ -614,6 +621,10 @@ impl Duel {
         if matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.lasting.negated_spell_traps.contains(&(r.player, self.turn)) {
             return true;
         }
+        // Triangle Ecstasy Spark: their Traps.
+        if matches!(r.loc, Location::SpellTrap | Location::FieldZone) && !self.lasting.negated_traps.is_empty() && self.lasting.negated_traps.contains(&(r.player, self.turn)) && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.kind == crate::card::CardKind::Trap) {
+            return true;
+        }
         if r.loc == Location::Monster && self.lasting.negated_monsters.contains(&(r.player, self.turn)) {
             return true;
         }
@@ -1001,7 +1012,8 @@ impl Duel {
 
     /// `p`'s monsters can't attack (`cannot_attack`).
     pub(super) fn attacks_barred(&self, p: PlayerId) -> bool {
-        self.continuous().into_iter().any(|(owner, _, c)| matches!(c, Continuous::CannotAttack { who } if players_for(who, owner).contains(&p)))
+        self.lasting.no_attacks.contains(&(p, self.turn))
+            || self.continuous().into_iter().any(|(owner, _, c)| matches!(c, Continuous::CannotAttack { who } if players_for(who, owner).contains(&p)))
     }
 
     /// The position the monster at `r` is locked in (`lock_position`):

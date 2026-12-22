@@ -130,6 +130,12 @@ impl Duel {
         r.loc != Location::Monster || self.lasting.no_tribute.is_empty() || !self.tracked(r).is_some_and(|t| self.lasting.no_tribute.contains(&t))
     }
 
+    /// [`Self::can_be_tributed`], and a Tribute Summon or Set may use it
+    /// (not Fox Fire's, face-up).
+    pub(super) fn can_be_tributed_for_summon(&self, r: CardRef) -> bool {
+        self.can_be_tributed(r) && !self.own_rule(r, rule::NO_TRIBUTE_SUMMON)
+    }
+
     /// The turn player has a face-up monster that must attack (Berserk
     /// Gorilla): they enter their Battle Phase if they can.
     pub(super) fn must_enter_battle(&self, p: PlayerId) -> bool {

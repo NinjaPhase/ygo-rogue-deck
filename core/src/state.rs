@@ -190,6 +190,9 @@ pub struct FieldCard {
     /// It can't attack during this turn (Electric Lizard).
     #[serde(default)]
     pub no_attack_turn: Option<u32>,
+    /// It can't attack in these turns (Harpie Lady 3).
+    #[serde(default)]
+    pub no_attack_turns: Vec<u32>,
     /// Its owner, when another player controls it (Change of Heart).
     #[serde(default)]
     pub owner: Option<PlayerId>,
@@ -462,6 +465,7 @@ impl FieldCard {
             script_original: None,
             doom: None,
             no_attack_turn: None,
+            no_attack_turns: Vec::new(),
             owner: None,
             control_until: None,
             calc_atk: None,

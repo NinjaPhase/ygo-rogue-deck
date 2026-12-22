@@ -88,6 +88,9 @@ pub enum Happening {
     /// The only monster a battle destroyed went to its owner's GY, at
     /// `at`, from `controller`'s field (Time Machine).
     BattleDestroyed { at: CardRef, card: CardId, controller: PlayerId },
+    /// The face-up Attack Position monster at `at` was changed to face-up
+    /// Defense Position (Tragedy).
+    ToDefense { at: CardRef, card: CardId },
     /// A monster of `controller`'s was destroyed on the field, by battle or
     /// an effect, and went to its owner's GY, at `at` (Desrook Archfiend);
     /// by battle or not, in the Damage Step or not (Soul Rope).

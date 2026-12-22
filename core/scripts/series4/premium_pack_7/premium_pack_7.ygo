@@ -1,0 +1,103 @@
+// Premium Pack 7 (OPP7): 7 cards with effects ("Theinen the Great Sphinx"
+// is left unscripted: see its entry in CARD_INTERPRETATIONS.md).
+
+// Monsters.
+
+card andro_sphinx {
+    lists: { pyramid_of_light: mention };
+    summon_condition: not_from_graveyard;
+    summon {
+        label: "You can pay 500 Life Points to Special Summon this card when \"Pyramid of Light\" is on the field.";
+        condition: [ on_field(name == pyramid_of_light & face_up) ];
+        cost: [ pay_lp($user, 500) ];
+    }
+    effect {
+        label: "This card cannot attack during the turn that it is Normal Summoned or Special Summoned. This card cannot be Special Summoned from the Graveyard.";
+        continuous: [ cannot_attack(this_card & normal_or_special_summoned_this_turn) ];
+    }
+    effect {
+        label: "If this card destroys a Defense Position monster as a result of battle, inflict damage to your opponent's Life Points equal to half of the ATK of the destroyed monster.";
+        condition: [ when(destroys_by_battle(this)), count(!died_in_attack_position, $event.card) > 0 ];
+        resolve: [ damage($opp, $event.card.atk / 2) ];
+    }
+}
+
+card sphinx_teleia {
+    lists: { pyramid_of_light: mention };
+    summon_condition: not_from_graveyard;
+    summon {
+        label: "You can pay 500 Life Points to Special Summon this card when \"Pyramid of Light\" is on the field.";
+        condition: [ on_field(name == pyramid_of_light & face_up) ];
+        cost: [ pay_lp($user, 500) ];
+    }
+    effect {
+        label: "This card cannot attack during the turn that it is Normal Summoned or Special Summoned. This card cannot be Special Summoned from the Graveyard.";
+        continuous: [ cannot_attack(this_card & normal_or_special_summoned_this_turn) ];
+    }
+    effect {
+        label: "If this card destroys a Defense Position monster as a result of battle, inflict damage to your opponent's Life Points equal to half of the DEF of the destroyed monster.";
+        condition: [ when(destroys_by_battle(this)), count(!died_in_attack_position, $event.card) > 0 ];
+        resolve: [ damage($opp, $event.card.def / 2) ];
+    }
+}
+
+card familiar_knight {
+    effect {
+        label: "When this card is destroyed by battle and sent to the Graveyard: Each player can Special Summon 1 Level 4 monster from their hand.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [
+            select(monster & level == 4 & summonable, 1, $user.hand, 1, up_to = true),
+            select(monster & level == 4 & summonable, 1, $opp.hand, 2, up_to = true, by = $opp),
+            special_summon($out.1 | $out.2, to = owner)
+        ];
+    }
+}
+
+card peten_the_dark_clown {
+    effect {
+        label: "When this card is sent to the GY: You can banish this card from your GY; Special Summon 1 \"Peten the Dark Clown\" from your hand or Deck.";
+        from: graveyard;
+        condition: [ when(sent_to_graveyard(this)) ];
+        optional: true;
+        prompt: "Banish \"Peten the Dark Clown\" to Special Summon 1 \"Peten the Dark Clown\" from your hand or Deck?";
+        cost: [ banish(this) ];
+        resolve: [ special_summon(select(name == peten_the_dark_clown & summonable, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card rare_metal_dragon {
+    summon_condition: special_only;
+}
+
+// Spells.
+
+card inferno_tempest {
+    effect {
+        label: "When you take 3000 or more Battle Damage from 1 attack, you can activate this card. Remove all monsters in each player's Deck and Graveyard from play.";
+        speed: quick;
+        damage_step: true;
+        condition: [ when(took_damage($user)), last_battle_damage($user) >= 3000 ];
+        resolve: [
+            banish(all(monster, ($user | $opp).deck)),
+            banish(all(monster, ($user | $opp).graveyard))
+        ];
+    }
+}
+
+// Traps.
+
+card return_from_the_different_dimension {
+    effect {
+        label: "Pay half your LP; Special Summon as many of your banished monsters as possible. During the End Phase, banish all monsters that were Special Summoned by this effect.";
+        cost: [ pay_lp($user, half) ];
+        resolve: [
+            special_summon(select(monster & summonable, free_zones($user), $user.banished, up_to = true)),
+            at_end_phase_this_turn($user)
+        ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ banish(all(summoned_by == return_from_the_different_dimension, $user.monster_zone)) ];
+    }
+}

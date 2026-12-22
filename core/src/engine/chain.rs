@@ -150,7 +150,10 @@ impl Duel {
         let c = Pending { player: me, source: at, card: id, trigger, trigger_card, is: self.tracked(at), trigger_id, effect };
         let face_up = self.face_up_for(id, card_activation);
         // Curse of Darkness counts it as it is activated.
-        let curses = if card_activation && self.card(id).is_some_and(|c| c.kind == CardKind::Spell) { self.curses() } else { Vec::new() };
+        let curses = match self.card(id).map(|c| c.kind) {
+            Some(kind @ (CardKind::Spell | CardKind::Trap)) if card_activation => self.curses(kind),
+            _ => Vec::new(),
+        };
         self.chain.push(Link { card_activation, face_up, curses, ..Link::of(&c, targets) });
         self.lasting.activated.push((me, self.turn));
         self.after_activation(ev);
@@ -273,6 +276,24 @@ impl Duel {
             }
             _ => return false,
         };
+        // Rare Metalmorph: the first Spell effect that targets its monster.
+        if kind == rule::NEGATE_SPELLS_TARGETING {
+            let firsts = self.live_rules(rule::NEGATE_FIRST_SPELL_TARGETING);
+            if !firsts.is_empty() {
+                let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len()));
+                let found = link.targets[costs.min(link.targets.len())..].iter().filter_map(|&(_, _, t)| self.find(t)).filter(|r| is_field(r.loc)).find_map(|r| {
+                    firsts
+                        .iter()
+                        .find(|&&(src, pred)| self.script_pred_on(src, pred, r) && self.tracked(src).is_some_and(|t| !self.lasting.first_negated.contains(&t)))
+                        .map(|&(src, _)| src)
+                });
+                if let Some(src) = found {
+                    self.lasting.first_negated.extend(self.tracked(src));
+                    ev.push(Event::Negated { player: link.player, card: link.card, by: None });
+                    return true;
+                }
+            }
+        }
         // Gora Turtle of Illusion: the opponent's, the card not destroyed;
         // an Equip Spell is equipped all the same, its effects negated.
         let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len()));
@@ -452,6 +473,9 @@ impl Duel {
         if !from.is_attack() && to == Position::FaceUpAttack {
             self.spawn_trigger(r, card, Trigger::ChangedToAttack, None);
         } else if from.is_attack() && to == Position::FaceUpDefense {
+            if from == Position::FaceUpAttack {
+                self.happenings.push(Happening::ToDefense { at: r, card });
+            }
             self.spawn_trigger(r, card, Trigger::ChangedToDefense, None);
         }
     }
@@ -841,6 +865,17 @@ impl Duel {
         // has succeeded, in its window, or once it was negated.
         let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(tributed);
+        // Fusilier Dragon, Behemoth the King of All Animals: with fewer
+        // Tributes than its Level needs, its original stats change.
+        let reduced = {
+            let needed = self.tributes_for(CardRef::hand(tp, hand_idx));
+            self.card_at(CardRef::hand(tp, hand_idx)).and_then(|id| self.card(id)).and_then(|c| {
+                c.continuous().find_map(|k| match k {
+                    Continuous::FewerTributes { n, atk } if (*n as usize) < needed && tributes.len() < needed => Some(if *atk > 0 { [*atk, c.def] } else { [(c.atk + 1) / 2, (c.def + 1) / 2] }),
+                    _ => None,
+                })
+            })
+        };
         let moved = self.players[tp].hand.remove(hand_idx);
         let card = moved.id;
         // Light of Intervention: a Set is a Normal Summon in face-up
@@ -855,6 +890,11 @@ impl Duel {
             Position::FaceUpAttack
         };
         let Some(zone) = self.place_monster(tp, moved, position) else { return };
+        if let Some(stats) = reduced
+            && let Some(m) = self.players[tp].monsters[zone].as_mut()
+        {
+            m.base_stats = Some(stats);
+        }
         // Tributed for this Tribute Summon or Set: their `tributed_for_summon`
         // effects, with the monster as the event's card (Skull Knight #2),
         // once the summon has succeeded, as the Tributes' other triggers.
@@ -1012,6 +1052,11 @@ impl Duel {
             }
         }
         self.summon_group = if group.len() > 1 { group.iter().map(|&(r, _)| r).collect() } else { Vec::new() };
+        // Eagle Eye: no Trap Card answers a Normal Summon of it.
+        self.lasting.summon_trap_lock = (kind == SummonKind::Normal)
+            .then(|| self.tracked(first).map(|t| (first, t)))
+            .flatten()
+            .filter(|&(r, _)| self.own_rule(r, crate::script::op::rule::NO_TRAPS_ON_SUMMON));
         self.release_summon_triggers();
         let tp = self.turn_player;
         for p in [tp, opponent(tp)] {

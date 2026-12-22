@@ -435,6 +435,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, 0, _]) if ev == event::RETURNED_TO_DECK => Trigger::ReturnedToDeck,
             Some([ev, 0, _]) if ev == event::LEFT_FIELD => Trigger::LeftField,
             Some([ev, 0, _]) if ev == event::DESTROYED_WHILE_EQUIPPED => Trigger::DestroyedWhileEquipped,
+            Some([ev, 0, _]) if ev == event::EQUIPPED_DIED_BY_BATTLE => Trigger::EquippedDiedByBattle,
+            Some([ev, 0, _]) if ev == event::EQUIPPED_DIED => Trigger::EquippedDied,
             Some([ev, w, _]) if ev == event::MONSTER_RETURNED => {
                 d.whose = controller(w);
                 Trigger::MonsterReturned
@@ -457,7 +459,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
             // A Set Trap's activation on a draw (Appropriate).
-            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD, event::DESTROYED_BY_BATTLE].contains(&ev)
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD, event::DESTROYED_BY_BATTLE, event::MONSTER_TO_DEFENSE].contains(&ev)
                 || ev == event::EQUIPPED && w != 0
                 || ev == event::DREW && card.kind == CardKind::Trap && i == 0 =>
             {
@@ -581,8 +583,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::GRAVE_DAMAGE => Continuous::GraveDamage { n: x, monsters: false },
                 continuous::MONSTER_GRAVE_DAMAGE => Continuous::GraveDamage { n: x, monsters: true },
                 continuous::SPELL_ACTIVATION_DAMAGE => Continuous::SpellActivationDamage { n: x },
+                continuous::TRAP_ACTIVATION_DAMAGE => Continuous::TrapActivationDamage { n: x },
                 continuous::ALL_ATTRIBUTES_DECLARED => Continuous::AllAttributesDeclared,
                 continuous::OPPONENT_HAND_LIMIT => Continuous::OpponentHandLimit { n: x },
+                continuous::FEWER_TRIBUTES => Continuous::FewerTributes { n: x as u8, atk: y },
                 continuous::HALVE_ATTACKERS => Continuous::HalveAttackers,
                 continuous::HAND_COST => Continuous::HandCost { n: x },
                 continuous::UNIQUE_NAMES => Continuous::UniqueNames,

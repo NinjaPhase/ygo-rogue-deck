@@ -1,0 +1,110 @@
+{
+  "name": "Rise of Destiny vs the same",
+  "desc": "A turn-1 duel, both players on 40 of Rise of Destiny, Premium Pack 7 and the Capsule Monster Coliseum promos' Main Deck cards, Dark Blade the Dragon Knight and Mokey Mokey King in each Extra Deck. Andro Sphinx, Sphinx Teleia and Theinen are left out (Pyramid of Light is not scripted). You go first, Main Phase 1, 5 cards each.",
+  "seed": 7102,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Sasuke Samurai #4",
+        "Element Magician",
+        "Mirage Dragon",
+        "Harpie Lady 3",
+        "Lighten the Load"
+      ],
+      "deck": [
+        "Mystic Swordsman LV6",
+        "Ballista of Rampart Smashing",
+        "Harpie Lady 1",
+        "The Creator",
+        "Harpie Lady 2",
+        "Homunculus the Alchemic Being",
+        "Mokey Mokey Smackdown",
+        "Malice Dispersion",
+        "Pitch-Black Warwolf",
+        "A-Team: Trap Disposal Unit",
+        "Nightmare Penguin",
+        "Perfect Machine King",
+        "Thestalos the Firestorm Monarch",
+        "Woodborg Inpachi",
+        "Heavy Mech Support Platform",
+        "Silent Swordsman LV3",
+        "Dekoichi the Battlechanted Locomotive",
+        "Eagle Eye",
+        "Raging Flame Sprite",
+        "Creeping Doom Manta",
+        "Harpie Girl",
+        "Invasion of Flames",
+        "Fox Fire",
+        "Triangle Ecstasy Spark",
+        "Ultimate Insect LV3",
+        "Element Saurus",
+        "Roc from the Valley of Haze",
+        "B.E.S. Big Core",
+        "Gaia Soul the Combustible Collective",
+        "Tactical Espionage Expert",
+        "Bokoichi the Freightening Car",
+        "The Creator Incarnate",
+        "Mighty Guard",
+        "Fusilier Dragon, the Dual-Mode Beast",
+        "Back to Square One"
+      ],
+      "extra": [
+        "Dark Blade the Dragon Knight",
+        "Mokey Mokey King"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Sasuke Samurai #4",
+        "Element Magician",
+        "Mirage Dragon",
+        "Harpie Lady 3",
+        "Lighten the Load"
+      ],
+      "deck": [
+        "Mystic Swordsman LV6",
+        "Ballista of Rampart Smashing",
+        "Harpie Lady 1",
+        "The Creator",
+        "Harpie Lady 2",
+        "Homunculus the Alchemic Being",
+        "Mokey Mokey Smackdown",
+        "Malice Dispersion",
+        "Pitch-Black Warwolf",
+        "A-Team: Trap Disposal Unit",
+        "Nightmare Penguin",
+        "Perfect Machine King",
+        "Thestalos the Firestorm Monarch",
+        "Woodborg Inpachi",
+        "Heavy Mech Support Platform",
+        "Silent Swordsman LV3",
+        "Dekoichi the Battlechanted Locomotive",
+        "Eagle Eye",
+        "Raging Flame Sprite",
+        "Creeping Doom Manta",
+        "Harpie Girl",
+        "Invasion of Flames",
+        "Fox Fire",
+        "Triangle Ecstasy Spark",
+        "Ultimate Insect LV3",
+        "Element Saurus",
+        "Roc from the Valley of Haze",
+        "B.E.S. Big Core",
+        "Gaia Soul the Combustible Collective",
+        "Tactical Espionage Expert",
+        "Bokoichi the Freightening Car",
+        "The Creator Incarnate",
+        "Mighty Guard",
+        "Fusilier Dragon, the Dual-Mode Beast",
+        "Back to Square One"
+      ],
+      "extra": [
+        "Dark Blade the Dragon Knight",
+        "Mokey Mokey King"
+      ]
+    }
+  }
+}
