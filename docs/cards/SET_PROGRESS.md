@@ -9,7 +9,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
 | **OCG** | **2004-02-26** | Pharaoh's Inheritance (O309) | none | 0 | Rise of Destiny, 2004-08-05 (4/60 playable) |
-| **TCG** | **2004-10-01** | Soul of the Duelist (SOD) | 2004-07-25, Yu-Gi-Oh! World Championship 2004 prize cards (WCS) | 11 | Rise of Destiny (RDS), 2004-12-01 (4/60 playable) |
+| **TCG** | **2004-10-01** | Soul of the Duelist (SOD) | 2004-07-25, Yu-Gi-Oh! World Championship 2004 prize cards (WCS) | 10 | Rise of Destiny (RDS), 2004-12-01 (4/60 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -38,11 +38,11 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 200
 | 2004-08-05 | Rise of Destiny | 4/60 | 56 |
 | 2004-08-05 | Rise of Destiny: Vendor Edition | 4/35 | 0 |
 | 2004-08-05 | Premium Pack 7 (OPP7) | 0/8 | 8 |
-| 2004-09-28 | Master Guide promotional cards (MG1) | 1/2 | 1 |
-| 2004-10-21 | Limited Edition 7 (OLE7) | 2/4 | 2 |
-| 2004-11-03 | Yu-Gi-Oh! The Movie preview distribution card (OMOV) | 0/1 | 1 |
-| 2004-11-25 | Flaming Eternity | 44/60 | 16 |
-| 2004-11-25 | Flaming Eternity: Vendor Edition | 27/35 | 0 |
+| 2004-11-25 | Flaming Eternity | 54/60 | 6 |
+| 2004-11-25 | Flaming Eternity: Vendor Edition | 33/35 | 0 |
+| 2004-12-09 | Structure Deck: Dragon's Roar | 27/28 | 1 |
+| 2004-12-09 | Structure Deck: Zombie Madness | 27/28 | 1 |
+| 2004-12-18 | Premium Pack 8 | 0/5 | 5 |
 
 ## TCG
 
@@ -52,7 +52,6 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 200
 |---|---|---|---|
 | 2004-07-25 | Yu-Gi-Oh! World Championship 2004 prize cards (WCS) | 0/2 | Ulevo (Yu-Gi-Oh! World Championship 2004 prize cards, 2004-07-25); Meteo the Matchless (Yu-Gi-Oh! World Championship 2004 prize cards, 2004-07-25) |
 | 2004-08-01 | Exclusive Pack (EP1) | 0/8 | Theinen the Great Sphinx (Premium Pack 7 (OPP7), 2004-08-05); Andro Sphinx (Premium Pack 7 (OPP7), 2004-08-05); Sphinx Teleia (Premium Pack 7 (OPP7), 2004-08-05); Rare Metal Dragon (Premium Pack 7 (OPP7), 2004-08-05); Peten the Dark Clown (Premium Pack 7 (OPP7), 2004-08-05); Familiar Knight (Premium Pack 7 (OPP7), 2004-08-05); Inferno Tempest (Premium Pack 7 (OPP7), 2004-08-05); Return from the Different Dimension (Premium Pack 7 (OPP7), 2004-08-05) |
-| 2004-08-13 | Movie Pack (MOV) | 3/4 | Watapon (Yu-Gi-Oh! The Movie preview distribution card (OMOV), 2004-11-03) |
 
 No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BPT), 2002-10-04; Starter Deck: Joey Deluxe Edition, 2003-04.
 

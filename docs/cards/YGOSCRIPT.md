@@ -37,12 +37,9 @@ Promos: Series 4 (2004-05-01): Structure Deck: Kaiba Volume 2, Premium Pack
 Pharaoh's Inheritance, Soul of the Duelist (SOD) and Card of Sanctity
 (EP104).
 Flaming Eternity (FET, 2004-11-25) and the late 2004 promos (V Jump October
-2004, The Valuable Book 7, Master Guide, Limited Edition 7), 46 of their 63
-effect cards (not Blast Magician, Watapon, Vampire's Curse, Union Attack,
-Penalty Game!, Pole Position, Cross Counter, Call of the Earthbound,
-Centrifugal Field, Fulfillment of the Contract, Re-Fusion, Deck Devastation
-Virus, Spiral Spear Strike, Swords of Concealing Light and the 3 Hex-Sealed
-Fusions).
+2004, The Valuable Book 7, Master Guide, Limited Edition 7), 60 of their 63
+effect cards (not Blast Magician, Pole Position and Deck Devastation Virus;
+rule `fet-unscripted`).
 A card named by digits only ("7") is written `card 7 { ... }` and `name == 7`.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
@@ -703,6 +700,15 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `take_control(cards, until = end_phase)` | Change of Heart |
 | `take_control(cards)` | For good (Possessed Dark Soul) |
 | `return_control_to_owners(cards)` | Control of those monsters goes back to their owners once (Owner's Seal: `return_control_to_owners(all(monster, ($user \| $opp).monster_zone))`) |
+| `no_draw_next_draw_phase(players)` | They can't draw in their next Draw Phase (Penalty Game!) |
+| `double_battle_damage_to(players)` | The battle damage they take in this battle is doubled (Cross Counter) |
+| `union_attack(cards)` | Each gains the ATK of the controller's other face-up Attack Position monsters from the start of the Battle Phase, inflicts no battle damage, and the others can't attack this turn (Union Attack) |
+| `special_summon_at_standby(cards, next_turn = true)` | As `special_summon_at_standby`, in the opponent's next Standby Phase, onto its owner's side (Vampire's Curse) |
+| `pierced()` | In the battle just fought the attacker's ATK was higher than the DEF of the Defense Position monster it attacked (Spiral Spear Strike) |
+| `material_listed_on(cards)` (card test) | Its name is a Fusion Material of one of those Fusion Monsters (Centrifugal Field) |
+| `equip(..., banish_when = destroyed)` | The equipped monster is banished when the equip card is destroyed (Fulfillment of the Contract, Re-Fusion) |
+| `fusion_summon(tributed = true)` | A Fusion effect from a monster on the field: its cost `tribute($target.1)` Tributes the materials the player picked, and this Special Summons the Fusion Monster, no Fusion Summon (The Light - Hex-Sealed Fusion) |
+| `when(added_from_deck(this))` | This card was added from the Deck to the hand by a card effect, drawing included; it activates in the hand (Watapon) |
 | `take_control(cards, until = your_end_phase)` | Until the End Phase of the user's next turn (Electromagnetic Bagworm) |
 | `give_control(cards)` | To the opponent, for good |
 | `switch_control(a, b)` | Invader of the Throne |

@@ -2183,16 +2183,60 @@ Alphabetical.
 - `kangaroo-champ` - A monster that battled it still on the field in Attack
   Position is changed to Defense Position after damage calculation. (OCG
   rulings, for review)
-- `fet-unscripted` - Blast Magician (its cost removes any number of counters
-  chosen as it is activated, and the target's ATK limit depends on that
-  number: the activation's planning can't ask for it yet), Watapon (a
-  trigger effect from the hand for cards added from the Deck to the hand),
-  Vampire's Curse, Union Attack, Penalty Game!, Pole Position, Cross
-  Counter, Call of the Earthbound, Centrifugal Field, Fulfillment of the
-  Contract, Re-Fusion, Deck Devastation Virus, Spiral Spear Strike, Swords
-  of Concealing Light and the 3 Hex-Sealed Fusions stay without a script:
-  each needs an engine feature of its own (listed in the report), and a
-  card isn't scripted with an approximation. (for review)
+- `penalty-game` - "Your opponent cannot draw during their next Draw Phase":
+  the lock is set when it resolves and holds in that player's next Draw Phase
+  only (also when it resolves in the opponent's own turn, the next one is
+  the following turn's). "Cannot activate Spell/Trap Cards this turn" uses
+  the existing lock. Needs exactly 4 cards in the opponent's hand when
+  activated. (for review)
+- `call-of-the-earthbound` - The new target is the user's pick among their
+  monsters that can be attacked by that attacker; the attack stays declared
+  (no replay of the attack declaration windows). (for review)
+- `vampires-curse` - Its 500 LP is a cost paid on activation; "If you do" is
+  the Special Summon at the next Standby Phase, whose 500 ATK is gained only
+  if it was summoned by this effect. It is summoned to its owner's side.
+  (for review)
+- `cross-counter` - Activated in the damage calculation of an attack by an
+  opponent's monster on the user's Defense Position monster whose DEF is
+  higher than the attacker's ATK; the battle damage the attacker's controller
+  takes is doubled, and the attacker is destroyed at the end of the Damage
+  Step (not an effect that can be answered after). (for review)
+- `swords-of-concealing-light` - Its destruction in the user's 2nd Standby
+  Phase and the position lock are not chain links; a Token can't be turned
+  face-down, so it goes to face-up Defense Position. (for review)
+- `fulfillment-of-the-contract` - Also `re-fusion`: the equipped monster is
+  banished (no chain, not "destroyed") when the equip card is destroyed; the
+  target must have been properly Summoned (Ritual or Fusion Summoned) and
+  still be in the GY. 800 LP is a cost. (for review)
+- `centrifugal-field` - The owner of the destroyed Fusion Monster uses it,
+  with the monster picked from their own GY, once however many were
+  destroyed together; "listed" is a name in the Fusion Monster's materials.
+  (for review)
+- `hex-sealed-fusion` - The Tribute is the cost, picked as the effect is
+  activated (the Fusion Monster, then the materials, this card among them);
+  the summon is no Fusion Summon (the monster can't be revived, "Fusion
+  Summoned" effects don't apply) and the Attribute is the card's own.
+  A Fusion Monster that only a Fusion Summon, or only its own procedure,
+  summons is not offered. (for review)
+- `watapon` - Any Deck-to-hand by a card effect, drawing included, not the
+  Draw Phase draw; the Special Summon is optional and asked when it happens.
+  (for review)
+- `union-attack` - The bonus is worked out at the start of the Battle Phase
+  once, with no chain, from the ATK then; the other face-up Attack Position
+  monsters can't attack for the whole turn, including ones that arrive later.
+  It can't be activated in Main Phase 2. (for review)
+- `fet-unscripted` - Three stay without a script. Blast Magician: its cost
+  removes any number of Spell Counters chosen as it is activated, and the
+  target's ATK limit depends on that number; the planning of an activation
+  can't ask for a number chosen in the cost (tried, and the removal step
+  after the declaration never ran: left rather than made unsound). Pole
+  Position: the infinite loop it can start (it destroys itself without a
+  monster being destroyed) has no ruling in the engine's loop handling.
+  Deck Devastation Virus: it needs the opponent's draws watched for 3 of
+  their turns and "their 3rd turn after this card resolves" doesn't say if
+  the turn it resolves in counts; also the order against effects that draw
+  and discard (Graceful Charity), and the face-down ATK. Ultimate Insect LV3
+  and Silent Swordsman LV7 are the other agents'. (for review)
 
 ## 12. Language design
 

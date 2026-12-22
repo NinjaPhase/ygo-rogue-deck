@@ -1,6 +1,6 @@
 {
   "name": "Flaming Eternity and the late 2004 promos effect cards",
-  "desc": "Turn 3, your Main Phase 1. Every scripted card is in your hand or on the field: Ben Kei (equip it for more attacks), Firebird, Maji-Gire Panda and Mecha-Dog Marron on the field (their Dark Hole, Raigeki and Pot of Greed are in their hand: use them in their turn); Silent Swordsman LV5 attacks directly and levels up in your next Standby Phase (Silent Swordsman LV7 has no script yet, so it is not in the Deck). Hand of Nephthys with another monster for Sacred Phoenix of Nephthys (it returns in the Standby Phase after a card effect destroys it and destroys all Spells and Traps). Release Restraint with Gearfried the Iron Knight on the field for Gearfried the Swordmaster. Rescue Cat, Hyena, Granmarg, Golem Sentry, Kangaroo Champ, Catnipped Kitty, Brain Jacker (flip it), Chiron the Mage, the Spells and Traps in the hand, Owner's Seal, Elemental Burst (needs 1 each of WIND, WATER, FIRE and EARTH to Tribute), Castle Gate, Sorcerer of Dark Magic (2 Level 6 Spellcasters to Tribute), Blue-Eyes Shining Dragon (Tribute Blue-Eyes Ultimate Dragon), Gatling Dragon and King Dragun (Extra Deck). Blast Magician, Watapon, Vampire's Curse, Union Attack, Penalty Game!, Pole Position, Cross Counter, Call of the Earthbound, Centrifugal Field, Fulfillment of the Contract, Re-Fusion, Deck Devastation Virus, Spiral Spear Strike, Swords of Concealing Light and the 3 Hex-Sealed Fusions have no script, so they are not here.",
+  "desc": "Turn 3, your Main Phase 1. Every scripted card is in your hand or on the field: Ben Kei (equip it for more attacks), Firebird, Maji-Gire Panda and Mecha-Dog Marron on the field (their Dark Hole, Raigeki and Pot of Greed are in their hand: use them in their turn); Silent Swordsman LV5 attacks directly and levels up in your next Standby Phase (Silent Swordsman LV7 has no script yet, so it is not in the Deck). Hand of Nephthys with another monster for Sacred Phoenix of Nephthys (it returns in the Standby Phase after a card effect destroys it and destroys all Spells and Traps). Release Restraint with Gearfried the Iron Knight on the field for Gearfried the Swordmaster. Rescue Cat, Hyena, Granmarg, Golem Sentry, Kangaroo Champ, Catnipped Kitty, Brain Jacker (flip it), Chiron the Mage, the Spells and Traps in the hand, Owner's Seal, Elemental Burst (needs 1 each of WIND, WATER, FIRE and EARTH to Tribute), Castle Gate, Sorcerer of Dark Magic (2 Level 6 Spellcasters to Tribute), Blue-Eyes Shining Dragon (Tribute Blue-Eyes Ultimate Dragon), Gatling Dragon and King Dragun (Extra Deck). Also: Union Attack, Spiral Spear Strike (Gaia The Fierce Knight attacks a Defense Position monster), Swords of Concealing Light, Fulfillment of the Contract (a properly Summoned Ritual Monster in the GY is needed), Re-Fusion, Centrifugal Field, Watapon (add it from the Deck: Pot of Greed), Vampire's Curse, Penalty Game!, Cross Counter, Call of the Earthbound and the 3 Hex-Sealed Fusions (with a Fusion Material on the field). Blast Magician, Pole Position and Deck Devastation Virus have no script, so they are not here.",
   "seed": 5301,
   "board": {
     "turn": 3,
@@ -43,11 +43,27 @@
         "Phoenix Wing Wind Blast",
         "Pyramid of Light",
         "Threatening Roar",
-        "Zoma the Spirit"
+        "Zoma the Spirit",
+        "Union Attack",
+        "Spiral Spear Strike",
+        "Swords of Concealing Light",
+        "Fulfillment of the Contract",
+        "Re-Fusion",
+        "Centrifugal Field",
+        "Watapon",
+        "Vampire's Curse",
+        "Penalty Game!",
+        "Cross Counter",
+        "Call of the Earthbound",
+        "The Light - Hex-Sealed Fusion",
+        "The Dark - Hex-Sealed Fusion",
+        "The Earth - Hex-Sealed Fusion",
+        "Gaia The Fierce Knight"
       ],
       "extra": [
         "Gatling Dragon",
-        "King Dragun"
+        "King Dragun",
+        "Gaia the Dragon Champion"
       ],
       "monsters": [
         "Armed Samurai - Ben Kei",
