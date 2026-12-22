@@ -26,6 +26,7 @@ mod sigils;
 mod sigils_activated;
 mod sigils_boosts;
 mod sigils_limits;
+mod sigils_traits;
 mod sigils_triggered;
 mod save;
 mod scenarios;

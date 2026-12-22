@@ -304,7 +304,7 @@ fn play_one(sh: &Shared, agents: &mut [RuleAgent; 2], g: usize) -> Result<Outcom
         seat1 = opp.name.clone();
         rogue_info = Some(log::RogueInfo { round, opponent: opp.name.clone(), boosts: Vec::new() });
     }
-    let sigils = [0, 1].map(|_| o.sigils.iter().map(|id| duel_core::SigilCard { id: id.clone(), name: id.clone() }).collect::<Vec<_>>());
+    let sigils = [0, 1].map(|_| o.sigils.iter().map(|id| duel_core::SigilCard { id: id.clone(), name: id.clone(), choice: None }).collect::<Vec<_>>());
     let cfg = DuelConfig { seed, first_player: (seed % 2) as usize, max_turns: Some(80), starting_lp, extra, sigils, ..Default::default() };
     let (mut duel, _) = Duel::new(db.clone(), decks, cfg).map_err(|e| e.to_string())?;
     let [x, y] = agents;

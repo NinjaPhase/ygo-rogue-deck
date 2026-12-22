@@ -206,7 +206,7 @@ impl Duel {
                         // Dark Magic Curtain, Jam Breeding Machine.
                         // Gravekeeper's Chief: not a second one.
                         // Rivalry of Warlords: nor one of another Type.
-                        let races: Vec<String> = self.card(m.card).and_then(|c| c.race.clone()).into_iter().collect();
+                        let races = self.races_in(tp, Location::Monster, m.card);
                         let second = self.cannot_be_face_up(tp, m.card, &races, &[r]);
                         if !self.summon_locked(tp, 0) && !self.summon_banned(tp, m.card) && !second && self.archfiend_there(tp, m.card) {
                             out.push(Action::FlipSummon { zone });
@@ -415,7 +415,7 @@ impl Duel {
     /// it needs goes (`no_summon_without_archfiend`: Terrorking Archfiend).
     fn archfiend_there(&self, p: PlayerId, id: CardId) -> bool {
         self.summon_rule(id, crate::script::op::summon_rule::NEEDS_ARCHFIEND).is_none()
-            || self.players[p].monsters.iter().flatten().any(|m| m.position.is_face_up() && self.db.is_archetype(m.card, "Archfiend"))
+            || (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).any(|r| self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.in_archetype(r, "Archfiend"))
     }
 
     /// Whether `id` can only be Special Summoned (`summon_condition:
@@ -469,8 +469,7 @@ impl Duel {
         (0..MONSTER_ZONES)
             .map(|z| CardRef::monster(p, z))
             .filter(|&r| {
-                let face_down = self.field_card(r).is_some_and(|f| !f.position.is_face_up());
-                let races = if face_down { self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect() } else { self.races_of(r) };
+                let races = self.races_of(r);
                 self.field_card(r).is_some() && self.can_be_tributed(r) && races.iter().any(|x| x.eq_ignore_ascii_case(want))
             })
             .collect()

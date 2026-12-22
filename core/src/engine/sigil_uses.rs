@@ -37,6 +37,100 @@ impl Duel {
         r.loc == Location::Monster && self.field_card(r).is_some_and(|f| f.position.is_face_up() && f.unaffected_until.is_some_and(|t| self.turn <= t))
     }
 
+    /// What sigils make `p`'s monsters in `loc`, wherever they are: their
+    /// Types, Attributes or archetypes (`kind`: `op::everywhere`), `None`
+    /// when no sigil does. All of them if one gives every one, whatever the
+    /// others say; else what was declared last as the Duel started; else
+    /// what was chosen for the run; else all that the Transplants give (rule
+    /// `sigils-that-change-what-monsters-are`).
+    pub(super) fn made(&self, p: PlayerId, loc: Location, kind: i32) -> Option<Vec<String>> {
+        use crate::script::op::everywhere as ev;
+        if self.players.iter().all(|p| p.sigils.is_empty()) {
+            return None;
+        }
+        let index: &[&str] = if kind == ev::RACE { &crate::effects::ALL_RACES } else { &crate::effects::ALL_ATTRIBUTES };
+        let mut declared: Option<(usize, u16)> = None;
+        let mut chosen = Vec::new();
+        let mut given = Vec::new();
+        for q in 0..2 {
+            for (at, c) in self.sigil_effects(q) {
+                let Continuous::Everywhere { whose, kind: k, what, main_only } = *c else { continue };
+                if k != kind || !super::util::players_for(whose, q).contains(&p) || main_only && matches!(loc, Location::Extra | Location::Banished) {
+                    continue;
+                }
+                match what {
+                    ev::EVERY => return Some(index.iter().map(|x| x.to_string()).collect()),
+                    ev::DECLARED | ev::DECLARED_SECOND => {
+                        declared = declared.max(self.sigil_declared(at, what == ev::DECLARED_SECOND));
+                    }
+                    ev::CHOSEN => chosen.extend(self.sigil_choice(at)),
+                    i => {
+                        let x = index[i as usize].to_string();
+                        if !given.contains(&x) {
+                            given.push(x);
+                        }
+                    }
+                }
+            }
+        }
+        if let Some((_, d)) = declared {
+            return index.get(d as usize).map(|x| vec![x.to_string()]);
+        }
+        [chosen, given].into_iter().find(|x| !x.is_empty())
+    }
+
+    /// [`Self::made`], for the card at `r`: only monsters.
+    pub(super) fn made_at(&self, r: CardRef, kind: i32) -> Option<Vec<String>> {
+        let monster = r.loc == Location::Monster
+            || matches!(r.loc, Location::Hand | Location::Deck | Location::Extra | Location::Grave | Location::Banished)
+                && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster());
+        if monster { self.made(r.player, r.loc, kind) } else { None }
+    }
+
+    /// The Types the monster `id` has face-up on `p`'s field (or in their
+    /// `loc`), as sigils make it.
+    pub(super) fn races_in(&self, p: PlayerId, loc: Location, id: CardId) -> Vec<String> {
+        self.made(p, loc, crate::script::op::everywhere::RACE).unwrap_or_else(|| self.card(id).and_then(|c| c.race.clone()).into_iter().collect())
+    }
+
+    /// What the player of the sigil at `at` chose as they gained it.
+    fn sigil_choice(&self, at: CardRef) -> Option<String> {
+        let n = self.card_at(at)?.checked_sub(super::SIGIL_ID_BASE)? as usize;
+        self.cfg.sigils.iter().flatten().nth(n)?.choice.clone()
+    }
+
+    /// The card at `r` is an "`archetype`" card: by its name, or its text,
+    /// or a sigil's (Name Changer: one treated as a "Harpie Lady" card is a
+    /// "Harpie" card too).
+    pub(super) fn in_archetype(&self, r: CardRef, archetype: &str) -> bool {
+        self.names_of(r).into_iter().any(|id| self.db.is_archetype(id, archetype))
+            || self.made_at(r, crate::script::op::everywhere::ARCHETYPE).is_some_and(|all| all.iter().any(|a| a.contains(archetype)))
+    }
+
+    /// The Types face-up Field Spells give ATK or DEF to, for a monster a
+    /// sigil makes those too (Cold Blood). Its filter reads the Types the
+    /// monster has without them.
+    pub(super) fn field_spell_types(&self, r: CardRef) -> Vec<String> {
+        if self.reading_types.get() || self.players.iter().all(|p| p.sigils.is_empty()) {
+            return Vec::new();
+        }
+        self.reading_types.set(true);
+        let yes = self.sigil_rule(rule::FIELD_SPELL_TYPES, r);
+        self.reading_types.set(false);
+        if !yes {
+            return Vec::new();
+        }
+        let up = self.players.iter().filter_map(|p| p.field_zone.as_ref()).filter(|f| f.position.is_face_up());
+        up.filter_map(|f| self.card(f.card))
+            .flat_map(|c| c.continuous())
+            .filter_map(|c| match c {
+                Continuous::Boost { races, atk, def } if *atk > 0 || *def > 0 => Some(races.clone()),
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    }
+
     /// A sigil of either player makes the face-up monster at `r` every Type
     /// and Attribute (Perfect Adaptation). Its filter reads the Types the
     /// monster has without it.

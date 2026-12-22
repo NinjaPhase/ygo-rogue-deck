@@ -612,6 +612,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::UNIQUE_NAMES => Continuous::UniqueNames,
                 continuous::TOON => Continuous::Toon { world: x as u32 },
                 continuous::PARASITE => Continuous::Parasite,
+                continuous::EVERYWHERE => Continuous::Everywhere { whose: controller(w), kind: r, what: x, main_only: y != 0 },
                 continuous::RACE_SIDE => Continuous::RaceSide { race: x as u16 },
                 continuous::SPELLS_SET_FIRST => Continuous::SpellsSetFirst,
                 continuous::NO_TRIBUTES => Continuous::NoTributes,

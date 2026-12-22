@@ -844,6 +844,21 @@ impl CardDb {
         self.sigils.contains_key(id)
     }
 
+    /// The archetypes scripts look for (`archetype("Harpie")`), each once.
+    pub fn script_archetypes(&self) -> std::collections::BTreeSet<String> {
+        let mut out = std::collections::BTreeSet::new();
+        for s in self.scripts.values().map(|s| &**s).chain(self.sigils.values().map(|s| &*s.script)) {
+            let mut at = 0;
+            while at < s.bytes.len() {
+                let Ok(i) = crate::script::load::decode(&s.bytes, &mut at) else { break };
+                if let (crate::script::op::Op::Archetype, Some(crate::script::load::Arg::Str(a))) = (i.op, i.args.first()) {
+                    out.insert(a.clone());
+                }
+            }
+        }
+        out
+    }
+
     /// Put the sigil or curse scripted as `key` in this database as `id`
     /// (from `SIGIL_ID_BASE`), for a Duel: `false` if it has no script.
     pub fn insert_sigil(&mut self, id: CardId, key: &str, name: &str) -> bool {

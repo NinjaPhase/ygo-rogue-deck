@@ -127,9 +127,9 @@ pub fn asks_choice(s: &SigilDef) -> bool {
     chooses(s).next().is_some()
 }
 
-/// The archetypes Name Changer offers: every name part a card effect or a
-/// sigil looks for (`name_contains`, `name_has`; sigils' `names` and
-/// counted names), so each has something in the game that checks for it
+/// The archetypes Name Changer offers: every one a script looks for
+/// (`archetype("Harpie")`), and what sigils' data does (`name_contains`,
+/// `name_has`, `names` and counted names), so each has something in the game that checks for it
 /// (upstream offers only archetypes with support). Sorted, each once.
 pub fn archetypes(db: &CardDb, data: &RogueData) -> Vec<String> {
     fn walk(v: &serde_json::Value, out: &mut Vec<String>) {
@@ -150,7 +150,9 @@ pub fn archetypes(db: &CardDb, data: &RogueData) -> Vec<String> {
     // choosing "Toon" adds the subtype (upstream's set code 0x62 and
     // TYPE_TOON).
     let mut out: Vec<String> = vec!["Toon".into()];
-    let _ = db;
+    // As the scripts spell them: the Duel looks for exactly that.
+    let scripted = db.script_archetypes();
+    out.extend(scripted.iter().cloned());
     for s in &data.sigils {
         out.extend(s.boosts().iter().flat_map(|b| b.names.iter().cloned().chain(b.count.iter().flat_map(|c| c.names.clone()))));
         for v in &s.effects {
@@ -163,12 +165,13 @@ pub fn archetypes(db: &CardDb, data: &RogueData) -> Vec<String> {
     let mut out: Vec<String> = out
         .into_iter()
         .map(|s| s.trim().to_string())
-        .filter(|s| s.chars().filter(|c| c.is_alphanumeric()).count() >= 3)
+        .filter(|s| scripted.contains(s) || s.chars().filter(|c| c.is_alphanumeric()).count() >= 3)
         .filter(|s| {
             let low = s.to_lowercase();
             monsters.iter().any(|m| m.contains(&low))
         })
         .collect();
+    // Stable: a script's spelling stays before the data's.
     out.sort_by_key(|s| s.to_lowercase());
     out.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
     out
@@ -213,6 +216,16 @@ impl RogueRun {
         let s = self.unmarked_sleeve(data).ok_or(())?;
         self.chosen.insert(s.id.clone(), Chosen::Card(card));
         Ok(())
+    }
+
+    /// The sigil `s` in a Duel (`SigilDef::duel_card`), with the Type or
+    /// the archetype chosen for it.
+    pub fn duel_card(&self, s: &SigilDef, db: &CardDb) -> Option<crate::engine::SigilCard> {
+        let choice = match self.chosen.get(&s.id) {
+            Some(Chosen::Archetype(x) | Chosen::Race(x)) => Some(x.clone()),
+            _ => None,
+        };
+        s.duel_card(db).map(|c| crate::engine::SigilCard { choice, ..c })
     }
 
     /// The answer kept for sigil `id`'s choice.

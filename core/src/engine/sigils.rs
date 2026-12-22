@@ -119,12 +119,19 @@ impl Duel {
         kept[i].1[usize::from(second)] = Some(value);
     }
 
+    /// What the sigil at `r` had declared, and which of the declarations
+    /// that was, the later the higher.
+    pub(super) fn sigil_declared(&self, r: CardRef, second: bool) -> Option<(usize, u16)> {
+        let uid = self.tracked(r)?.uid;
+        let (i, (_, kept)) = self.lasting.sigils.declared.iter().enumerate().find(|(_, (u, _))| *u == uid)?;
+        Some((i, kept[usize::from(second)]?))
+    }
+
     /// What the card at `r` keeps of its declarations (`declared()`, or
     /// `declared_second()`).
     pub(super) fn kept_declaration(&self, r: CardRef, second: bool) -> Option<u16> {
         if self.is_sigil(r) {
-            let uid = self.tracked(r)?.uid;
-            return self.lasting.sigils.declared.iter().find(|(u, _)| *u == uid)?.1[usize::from(second)];
+            return self.sigil_declared(r, second).map(|(_, d)| d);
         }
         self.field_card(r).and_then(|f| if second { f.declared_second } else { f.declared })
     }

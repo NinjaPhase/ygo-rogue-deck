@@ -2250,6 +2250,24 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   Knight when it is Summoned with no Tribute. A Knight uses Court Audience's
   additional Normal Summon before the turn's own, which stays for another
   monster. (for review)
+- `sigils-that-change-what-monsters-are` - The Transplants, Attribute
+  Mutation, DNA Rewrite, Unstable DNA, Genetic Override and Name Changer
+  change their player's monsters (by who controls them, on the field) in the
+  hand, Deck, GY and field, face-down too, and all but the Transplants in the
+  Extra Deck and banished. With several, one result: (for review)
+  - "Every Type" or "every Attribute" beats everything, a card's effect too.
+  - On the field, a card that changes it (DNA Surgery, DNA Transplant,
+    Scroll of Bewitchment) comes next: it is later than the sigils.
+  - Then what was declared last as the Duel started (Unstable DNA, the
+    opponent's Genetic Override).
+  - Then DNA Rewrite's Type, or all the Transplants' Attributes together, in
+    place of the monster's own.
+  - An archetype is added, never replaced. A "Harpie Lady" card is a "Harpie"
+    card. "Toon" also makes them Toon monsters: they are attacked like Toons,
+    but gain no Toon's effects.
+- `field-spell-types` - Cold Blood reads what is printed on the face-up Field
+  Spells of both players, negated or not: the Types they give ATK/DEF to, not
+  those they take it from. As upstream does. (for review)
 - `sigils-declare-as-the-duel-starts` - A sigil that declares a Type or an
   Attribute at the start of the Duel asks in the first turn's Draw Phase,
   after the opening hands, the turn player's sigils first. No chain, each copy

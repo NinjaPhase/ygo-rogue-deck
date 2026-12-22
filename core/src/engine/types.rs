@@ -36,6 +36,10 @@ pub struct SigilCard {
     pub id: String,
     /// Its name, as shown.
     pub name: String,
+    /// What its player chose as they gained it (`chosen()`): a Type, as in
+    /// `effects::RACES` (DNA Rewrite), or an archetype (Name Changer).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choice: Option<String>,
 }
 
 /// Sigils and curses get card ids from here up in a Duel (real card ids are

@@ -1713,6 +1713,10 @@ pub mod rule {
     /// `normal_summon_without_tributing(<filter>)`: a sigil's, with a
     /// `limit:`; monsters it holds for (Court Audience's Jack's Knight).
     pub const NO_TRIBUTES_FOR: u16 = 150;
+    /// `field_spell_types(<filter>)`: a sigil's; face-up monsters it holds
+    /// for are also each Type a face-up Field Spell gives ATK/DEF to (Cold
+    /// Blood).
+    pub const FIELD_SPELL_TYPES: u16 = 151;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
     pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing"];
@@ -1819,6 +1823,7 @@ pub mod rule {
         ("can_change_position_at_once", CHANGES_POSITION_AT_ONCE),
         ("ritual_spells_need_no_tributes", FREE_RITUAL_SPELLS),
         ("may_stay_on_field", MAY_STAY_ON_FIELD),
+        ("field_spell_types", FIELD_SPELL_TYPES),
         ("additional_normal_summon", ADDITIONAL_NORMAL_SUMMON),
         ("normal_summon_without_tributing", NO_TRIBUTES_FOR),
     ];
@@ -1905,6 +1910,12 @@ pub mod position {
 
 /// The lasting effects `continuous:` names.
 pub mod continuous {
+    /// `race_everywhere(<whose>, <what>)`, `attribute_everywhere`,
+    /// `archetype_everywhere`: a sigil's; what those players' monsters are,
+    /// wherever they are. The numbers: which of the three (`everywhere`),
+    /// what (an index, or `everywhere::DECLARED`...), and 1 when not in the
+    /// Extra Deck or banished.
+    pub const EVERYWHERE: u16 = 123;
     /// `gains_per_spell(this, n)`: it gains `n` ATK till the end of the turn
     /// each time a Normal or Quick-Play Spell Card resolves (Des
     /// Volstgalph).
@@ -2206,6 +2217,20 @@ pub const SIGIL_EVENTS: [u16; 16] = [
     event::LP_PAID,
     event::LP_GAINED,
 ];
+
+/// What `race_everywhere(...)` and the like make monsters.
+pub mod everywhere {
+    pub const RACE: i32 = 0;
+    pub const ATTRIBUTE: i32 = 1;
+    pub const ARCHETYPE: i32 = 2;
+    /// `declared()`, `declared_second()`: what the sigil had declared.
+    pub const DECLARED: i32 = -1;
+    pub const DECLARED_SECOND: i32 = -2;
+    /// `chosen()`: what its player chose as they gained the sigil.
+    pub const CHOSEN: i32 = -3;
+    /// `every`: all of them.
+    pub const EVERY: i32 = -4;
+}
 
 /// The events `when(...)` names.
 pub mod event {

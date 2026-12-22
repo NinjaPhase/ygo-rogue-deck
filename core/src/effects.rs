@@ -630,6 +630,10 @@ pub enum Continuous {
     /// `race_becomes(<Type>)`: its controller's monsters are that Type
     /// (an index in `RACES`: Parasite Paracide).
     RaceSide { race: u16 },
+    /// A sigil's `race_everywhere(...)`, `attribute_everywhere(...)` or
+    /// `archetype_everywhere(...)` (the numbers: `op::everywhere`).
+    /// `main_only`: not in the Extra Deck or banished.
+    Everywhere { whose: Controller, kind: i32, what: i32, main_only: bool },
     /// `set_spells_first()` (Anti-Spell Fragrance).
     SpellsSetFirst,
 }

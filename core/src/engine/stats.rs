@@ -390,12 +390,29 @@ impl Duel {
     }
 
     /// The Types of the card at `r` (one, for a monster): a face-up monster
-    /// on the field is the Type a face-up DNA Surgery declared.
+    /// on the field is the Type a face-up DNA Surgery declared. Sigils can
+    /// change it wherever it is, and give a monster several.
     pub fn races_of(&self, r: CardRef) -> Vec<String> {
+        let mut out = self.races_without_field_spells(r);
+        if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            for t in self.field_spell_types(r) {
+                if !out.iter().any(|x| x.eq_ignore_ascii_case(&t)) {
+                    out.push(t);
+                }
+            }
+        }
+        out
+    }
+
+    fn races_without_field_spells(&self, r: CardRef) -> Vec<String> {
+        let made = self.made_at(r, crate::script::op::everywhere::RACE);
+        if let Some(every) = made.as_ref().filter(|m| m.len() > 1) {
+            return every.clone();
+        }
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
             // Perfect Adaptation.
             if self.every_type(r) {
-                return crate::effects::RACES.iter().map(|x| x.to_string()).collect();
+                return crate::effects::ALL_RACES.iter().map(|x| x.to_string()).collect();
             }
             // D. Tribe: this turn.
             if let Some(t) = self.turn_race(r.player) {
@@ -408,11 +425,11 @@ impl Duel {
             if let Some(d) = self.declared_race().filter(|_| !self.unaffected(r)) {
                 return vec![crate::effects::RACES[d].to_string()];
             }
-            if let Some(t) = self.trap_monster_at(r) {
+            if let Some(t) = self.trap_monster_at(r).filter(|_| made.is_none()) {
                 return vec![crate::effects::RACES[t.race as usize].to_string()];
             }
         }
-        self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect()
+        made.unwrap_or_else(|| self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect())
     }
 
     /// The Type a face-up `race_becomes(declared())` card declared (DNA
@@ -537,11 +554,15 @@ impl Duel {
 
     /// The Attributes of the card at `r` (one, for a monster).
     pub fn attributes_of(&self, r: CardRef) -> Vec<String> {
+        let made = self.made_at(r, crate::script::op::everywhere::ATTRIBUTE);
+        if let Some(every) = made.as_ref().filter(|m| m.len() == crate::effects::ALL_ATTRIBUTES.len()) {
+            return every.clone();
+        }
         // Scroll of Bewitchment on it, DNA Transplant: the one that came
         // last (rule `dna-transplant`).
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
             if self.every_type(r) {
-                return crate::effects::ATTRIBUTES.iter().map(|x| x.to_string()).collect();
+                return crate::effects::ALL_ATTRIBUTES.iter().map(|x| x.to_string()).collect();
             }
             let equip = |eq: CardRef| {
                 let f = self.field_card(eq).filter(|f| f.position.is_face_up())?;
@@ -553,11 +574,11 @@ impl Duel {
             if let Some((_, d)) = given.max_by_key(|&(at, _)| at).filter(|_| !self.unaffected(r)) {
                 return vec![crate::effects::ATTRIBUTES[d].to_string()];
             }
-            if let Some(t) = self.trap_monster_at(r) {
+            if let Some(t) = self.trap_monster_at(r).filter(|_| made.is_none()) {
                 return vec![crate::effects::ATTRIBUTES[t.attribute as usize].to_string()];
             }
         }
-        self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone()).into_iter().collect()
+        made.unwrap_or_else(|| self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone()).into_iter().collect())
     }
 
     /// The Attribute a face-up `all_attributes_become(declared())` card
@@ -852,9 +873,12 @@ impl Duel {
             })
     }
 
-    /// A face-up Toon monster at `r` (what a Toon must attack).
+    /// A Toon monster at `r`, face-up if on the field (what a Toon must
+    /// attack): Name Changer's too.
     pub(super) fn is_toon(&self, r: CardRef) -> bool {
-        self.field_card(r).is_some_and(|m| m.position.is_face_up()) && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Toon))
+        (!is_field(r.loc) || self.field_card(r).is_some_and(|m| m.position.is_face_up()))
+            && (self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Toon))
+                || self.made_at(r, crate::script::op::everywhere::ARCHETYPE).is_some_and(|all| all.iter().any(|a| a == "Toon")))
     }
 
     /// Whether the monster at `r` is in a position to attack: Attack

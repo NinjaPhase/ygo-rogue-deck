@@ -995,8 +995,8 @@ impl Duel {
     /// and a Set one may be activated.
     pub(super) fn note_discard(&mut self, p: PlayerId, card: CardId, by: Option<PlayerId>) {
         // Super Rejuvenation counts the monsters discarded.
-        if let Some(c) = self.card(card).filter(|c| c.is_monster()) {
-            let races = c.race.clone().into_iter().collect();
+        if self.card(card).is_some_and(|c| c.is_monster()) {
+            let races = self.races_in(p, Location::Hand, card);
             self.discarded_tributed.push((self.turn, p, races));
         }
         self.last_discard = match self.last_discard {
@@ -1124,7 +1124,7 @@ impl Duel {
     /// The AI's declaration: for a Type, the one most of the opponent's
     /// face-up monsters have (The Regulation of Tribe); else the first.
     pub fn ai_declare(&self) -> Action {
-        let Some((p, _, kind, options, values)) = &self.declaring else { return Action::Declare { index: 0 } };
+        let Some((p, card, kind, options, values)) = &self.declaring else { return Action::Declare { index: 0 } };
         // Prohibition: the name the opponent has shown most (their GY,
         // banished and face-up cards), else their most common one.
         if *kind == DeclareKind::Name {
@@ -1159,6 +1159,15 @@ impl Duel {
         }
         // Each: the opponent's face-up monsters it hits, less their own.
         let mut score = vec![0i32; options.len()];
+        // A sigil's, for the whole Duel: what most monsters of theirs are.
+        if *card >= SIGIL_ID_BASE {
+            for c in self.players[*p].deck.iter().chain(&self.players[*p].hand).filter_map(|&id| self.card(id)) {
+                let have = if *kind == DeclareKind::Race { &c.race } else { &c.attribute };
+                if let Some(i) = have.as_ref().and_then(|h| options.iter().position(|o| o.eq_ignore_ascii_case(h))) {
+                    score[i] += 1;
+                }
+            }
+        }
         for (who, sign) in [(opponent(*p), 1), (*p, -1)] {
             for z in 0..MONSTER_ZONES {
                 let r = CardRef::monster(who, z);

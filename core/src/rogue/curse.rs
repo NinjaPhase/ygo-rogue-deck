@@ -127,7 +127,7 @@ impl CurseDef {
     pub fn duel_card(&self, db: &CardDb, amplified: bool) -> Option<SigilCard> {
         let own = Some(amplified_key(&self.id)).filter(|k| amplified && db.sigil_scripted(k));
         let id = own.unwrap_or_else(|| self.id.clone());
-        db.sigil_scripted(&id).then(|| SigilCard { id, name: self.name.clone() })
+        db.sigil_scripted(&id).then(|| SigilCard { id, name: self.name.clone(), choice: None })
     }
 }
 
@@ -342,15 +342,15 @@ pub fn mirrored<'a>(run: &RogueRun, kept: &[&'a SigilDef], amplified: bool, dull
 
 /// Relic Mirror: the `copied` sigils act for the boss (the other seat
 /// from `you`) as they would for the player (upstream's `mirror_view`):
-/// their scripts; Broken Seal's and Loaded Purse's
+/// their scripts, with what was chosen for them; Broken Seal's and Loaded Purse's
 /// copies change the player's starting LP, Glass Shard's and Wounded
 /// Merchant's the boss's.
-pub fn mirror_onto(copied: &[&SigilDef], db: &CardDb, you: PlayerId, cfg: &mut DuelConfig) {
+pub fn mirror_onto(run: &RogueRun, copied: &[&SigilDef], db: &CardDb, you: PlayerId, cfg: &mut DuelConfig) {
     let boss = 1 - you;
     if copied.is_empty() {
         return;
     }
-    cfg.sigils[boss].extend(copied.iter().filter_map(|s| s.duel_card(db)));
+    cfg.sigils[boss].extend(copied.iter().filter_map(|s| run.duel_card(s, db)));
     let mut lp = cfg.starting_lp.unwrap_or([STARTING_LP; 2]);
     let seal: i32 = copied.iter().map(|s| s.enemy_lp).sum();
     lp[you] = (lp[you] - seal).max(1);
@@ -402,7 +402,7 @@ pub fn apply_curses(
     };
 
     // The player's sigils in force: those with a script are in the Duel.
-    cfg.sigils[you].extend(run.unsealed(data, &sealed_now).into_iter().filter_map(|s| s.duel_card(db)));
+    cfg.sigils[you].extend(run.unsealed(data, &sealed_now).into_iter().filter_map(|s| run.duel_card(s, db)));
 
     // Relic Mirror: the boss gets copies of some of the player's sigils
     // in force (sealed ones have nothing to copy).
@@ -410,7 +410,7 @@ pub fn apply_curses(
         let kept: Vec<&SigilDef> = run.unsealed(data, &sealed_now);
         let dulled = copies("mercy") > 0;
         let copied = mirrored(run, &kept, amplified, dulled, run.curse_seed, run.round);
-        mirror_onto(&copied, db, you, cfg);
+        mirror_onto(run, &copied, db, you, cfg);
     }
 
     // The curses, after the sigils: each copy on its side.

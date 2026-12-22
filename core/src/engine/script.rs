@@ -1219,7 +1219,7 @@ impl Duel {
             Op::Archetype => {
                 let c = cards(pop(st)?)?;
                 let crate::script::load::Arg::Str(a) = &i.args[0] else { return Err("archetype: no name".into()) };
-                let yes = c.first().is_some_and(|&r| self.names_of(r).into_iter().any(|id| self.db.is_archetype(id, a)));
+                let yes = c.first().is_some_and(|&r| self.in_archetype(r, a));
                 st.stack.push(Value::Int(yes as i32));
             }
             Op::TurnsEquipped => {

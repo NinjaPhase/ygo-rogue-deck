@@ -493,7 +493,7 @@ impl Duel {
     /// once the cards at `freed` are gone: Kaiser Colosseum, a second
     /// Gravekeeper's Chief, another Type under Rivalry of Warlords.
     pub(super) fn cannot_place(&self, p: PlayerId, id: CardId, face_up: bool, freed: &[CardRef]) -> bool {
-        let races: Vec<String> = self.card(id).and_then(|c| c.race.clone()).into_iter().collect();
+        let races = self.races_in(p, Location::Monster, id);
         self.cannot_place_as(p, id, &races, face_up, freed)
     }
 
@@ -948,6 +948,11 @@ impl Duel {
             types.dedup();
             if types.len() < 2 {
                 self.lasting.kept_type[p] = types.pop();
+                continue;
+            }
+            // A Type they all have, of several (Genetic Override).
+            if types.iter().any(|t| up.iter().all(|&r| self.races_of(r).contains(t))) {
+                self.lasting.kept_type[p] = None;
                 continue;
             }
             match self.lasting.kept_type[p].clone().filter(|t| types.contains(t)) {

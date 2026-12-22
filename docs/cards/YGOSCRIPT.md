@@ -1142,6 +1142,17 @@ curse frailty {
 - **Conditional boosts:** `boost(controlled, 700, 0, while = count(card,
   $user.hand) == 0)`; join conditions with `&`. "You control exactly 1
   monster" counts face-down ones: `count(monster, $user.monster_zone) == 1`.
+- **What monsters are, wherever they are** (rule
+  `sigils-that-change-what-monsters-are`): `race_everywhere(<whose>, <what>)`,
+  `attribute_everywhere(...)` and `archetype_everywhere(...)`. Hand, Deck,
+  Extra Deck, GY, banished and field, face-down too; `except = extra_deck |
+  banished` leaves those two out (the Transplants). Whose: `$user`, `$opp` or
+  `$user | $opp`. What: a constant (`DRAGON`, `LIGHT`), `every`, `declared()`,
+  `declared_second()`, or `chosen()`: what the player chose as they gained the
+  sigil (its data's `choose`: DNA Rewrite, and the only one for an archetype,
+  Name Changer). Every `race`, `attribute` and `archetype(...)` filter, Fusion
+  Material and search sees it. Choosing "Toon" makes them pass `toon` too.
+  In a test, set `SigilCard::choice` (`core/tests/it/sigils_traits.rs`).
 - **Lasting rules used a number of times:** `limit:` with `continuous:`, in an
   effect of its own ("Once per turn, a Defense Position monster you control
   cannot be destroyed by battle": Gaia Plate). It holds until it is used up,
@@ -1156,7 +1167,7 @@ curse frailty {
   monster" on a card protects every monster the filter holds for.
 - **Effects that trigger** work as described below.
 - **Effects you activate** work as described at the end of this section.
-- **Not yet:** choices made in the run, effects at the start of the Duel other than a
+- **Not yet:** weighted coins and dice, effects at the start of the Duel other than a
   declaration, the opening hand and hand size. They compile,
   but nothing in the Duel starts them: don't script a sigil that needs one,
   or the game would offer it with that part missing (rule `no-shortcuts`).
@@ -1285,6 +1296,7 @@ their own Main Phase, from the Duel screen's Sigils button (RB). With
 | `ritual_spells_need_no_tributes(card)` | Your Ritual Spells can Ritual Summon any Ritual Monster from your hand, Deck or Extra Deck with no Tributes; asked, when Tributing is possible too (Unbound Rite) |
 | `additional_normal_summon(filter)` | With a `limit:`: you can Normal Summon (not Set) one of them in addition to your Normal Summon or Set. The filter sees the hand: `owned`, not `controlled` (Court Audience) |
 | `normal_summon_without_tributing(filter)` | With a `limit:`: one of them can be Normal Summoned without Tributing; Tributing is still offered, and uses nothing. `owned` too (Court Audience) |
+| `field_spell_types(filter)` | Those face-up monsters are also each Type a face-up Field Spell of either player gives ATK/DEF to (Cold Blood) |
 | `may_stay_on_field(filter)` | You are asked whether each Spirit monster returns to the hand (Good Spirits) |
 
 Test one as in `core/tests/it/sigils_activated.rs`: `start` uses the sigil,
