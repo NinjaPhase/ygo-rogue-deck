@@ -517,7 +517,9 @@ fn royal_oppression_can_be_used_by_its_controller() {
     let mut d = duel(&[MONSTER_REBORN]);
     d.players[0].graveyard = vec![BATTLE_OX].into();
     up(&mut d, 0, 0, ROYAL_OPPRESSION);
-    // The controller's own: it answers their own Monster Reborn too.
+    // The controller's own: it answers their own Monster Reborn too (with
+    // FULL CHAIN: Smart Activation offers it only against the opponent's).
+    d.set_full_chain(0, true);
     let source = hand_ref(&d, 0, MONSTER_REBORN);
     let t = options_at(&d, source).into_iter().next().unwrap();
     d.apply(Action::Activate { source, targets: t }).unwrap();

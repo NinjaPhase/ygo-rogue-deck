@@ -1267,6 +1267,8 @@ fn tutan_mask_negates_what_targets_a_zombie() {
     set_trap(&mut d, 0, 0, TUTAN_MASK);
     place(&mut d, 0, 0, SKULL_SERVANT, Position::FaceUpAttack);
     place(&mut d, 0, 1, BATTLE_OX, Position::FaceUpAttack);
+    // Against its own player's Spell: only with FULL CHAIN.
+    d.set_full_chain(0, true);
     activate(&mut d, BOOK_OF_MOON, vec![CardRef::monster(0, 0)]);
     assert!(respond(&mut d, CardRef::spell_trap(0, 0), |_| true));
     run(&mut d);
@@ -1334,6 +1336,8 @@ fn curse_of_royal_answers_one_card_destruction_only() {
         let mut d = duel(&[id]);
         set_trap(&mut d, 0, 0, CURSE_OF_ROYAL);
         set_trap(&mut d, 1, 0, WABOKU);
+        // Against its own player's Spell: only with FULL CHAIN.
+        d.set_full_chain(0, true);
         let target = if id == MST { vec![CardRef::spell_trap(1, 0)] } else { vec![] };
         activate(&mut d, id, target);
         assert_eq!(respond(&mut d, CardRef::spell_trap(0, 0), |_| true), answered);
