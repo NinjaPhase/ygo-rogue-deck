@@ -252,7 +252,7 @@ impl Duel {
             .iter()
             .flat_map(|p| p.spell_traps.iter().flatten())
             .filter(|f| {
-                f.position.is_face_up() && f.declared.is_some() && self.card(f.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::RaceDeclared))
+                f.position.is_face_up() && !self.unresolved_card(f) && f.declared.is_some() && self.card(f.card).is_some_and(|c| c.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::RaceDeclared))
             })
             .map(FieldCard::tracked)
             .collect()
@@ -412,7 +412,7 @@ impl Duel {
             for at in (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)) {
                 let Some(f) = self.field_card(at).filter(|f| f.position.is_face_up()) else { continue };
                 let Some(e) = self.card(f.card).and_then(|c| c.effects.iter().find(|e| e.trigger == trigger)) else { continue };
-                if !self.chain.iter().any(|l| l.source == at && l.card_activation) {
+                if !self.unresolved(at) {
                     out.push((at, f.card, players_for(e.whose, p).to_vec()));
                 }
             }

@@ -259,7 +259,7 @@ impl Duel {
             .map(|z| CardRef::spell_trap(p, z))
             .filter(|&w| {
                 self.field_card(w).is_some_and(|f| {
-                    f.position.is_face_up() && self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::HalveAttackers))
+                    f.position.is_face_up() && !self.unresolved_card(f) && self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == Continuous::HalveAttackers))
                 }) && !self.negated_at(w)
             })
             .collect()
@@ -379,7 +379,7 @@ impl Duel {
             .iter()
             .flat_map(|p| p.spell_traps.iter().flatten())
             .filter(|f| f.position.is_face_up() && f.negated_turn != Some(self.turn))
-            .filter(|f| !self.chain.iter().any(|l| l.card_activation && l.is == Some(f.tracked())))
+            .filter(|f| !self.unresolved_card(f))
             .filter(|f| self.card(f.card).is_some_and(|c| c.continuous().any(|c| *c == rule)))
             .filter_map(|f| Some((f.declared_at, f.declared.filter(|&d| (d as usize) < n)? as usize)))
             .max_by_key(|&(at, _)| at)
@@ -536,6 +536,17 @@ impl Duel {
         self.rules(kind).into_iter().filter(|&(at, _)| !self.negated_at(at)).collect()
     }
 
+    /// The Spell/Trap at `r` was activated and its activation hasn't
+    /// resolved: it does nothing yet (rule `continuous-from-resolution`).
+    pub(super) fn unresolved(&self, r: CardRef) -> bool {
+        !self.chain.is_empty() && self.field_card(r).is_some_and(|f| self.unresolved_card(f))
+    }
+
+    /// [`Self::unresolved`] of a card on the field.
+    pub(super) fn unresolved_card(&self, f: &FieldCard) -> bool {
+        self.chain.iter().any(|l| l.card_activation && l.is == Some(f.tracked()))
+    }
+
     /// The face-up cards with a rule of `kind` (`op::rule::*`): where each
     /// is, the predicate's address.
     pub(super) fn rules(&self, kind: u16) -> Vec<(CardRef, u16)> {
@@ -546,7 +557,7 @@ impl Duel {
                 .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
                 .chain(self.players[p].field_zone.iter().map(|_| CardRef::field_zone(p)));
             for r in refs {
-                let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up()).and_then(|f| self.card(f.card)) else { continue };
+                let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up() && !self.unresolved_card(f)).and_then(|f| self.card(f.card)) else { continue };
                 for c in card.continuous() {
                     if let Continuous::Rule { kind: k, pred } = *c
                         && k == kind
@@ -617,7 +628,7 @@ impl Duel {
                 .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
                 .chain(pl.field_zone.iter().map(|_| CardRef::field_zone(p)));
             for r in refs {
-                let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
+                let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up() && !self.unresolved_card(f)) else { continue };
                 let Some(card) = self.card(f.card) else { continue };
                 if self.negated_by(r, &negators, 2) || self.battle_negated_at(r) {
                     continue;

@@ -353,6 +353,9 @@ impl Duel {
     /// the opponent controls it). Not once used already while face-up
     /// (`limit: once_while_face_up`).
     pub(super) fn spawn_trigger_for(&mut self, player: PlayerId, r: CardRef, card: CardId, trigger: Trigger, trigger_card: Option<CardRef>) {
+        if matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.unresolved(r) {
+            return;
+        }
         let Some(effect) = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == trigger)) else { return };
         self.spawn_effect(player, r, card, effect, trigger_card);
     }

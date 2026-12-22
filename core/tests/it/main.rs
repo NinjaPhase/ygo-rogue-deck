@@ -56,6 +56,7 @@ mod ygoscript_pharaonic_guardian;
 mod ygoscript_the_new_ruler;
 mod ygoscript_invader_of_darkness;
 mod ygoscript_the_sanctuary_in_the_sky;
+mod ygoscript_unresolved;
 mod ygoscript_working_date;
 mod ygoscript_series3;
 mod ygoscript_starter_box;

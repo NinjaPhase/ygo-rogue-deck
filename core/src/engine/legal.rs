@@ -33,7 +33,7 @@ impl Duel {
         (0..2).any(|p| {
             (0..SPELL_TRAP_ZONES).any(|z| {
                 let r = CardRef::spell_trap(p, z);
-                self.field_card(r).is_some_and(|f| f.position.is_face_up() && f.named.is_some_and(|n| self.name_key(n) == key)) && !self.negated_at(r)
+                self.field_card(r).is_some_and(|f| f.position.is_face_up() && f.named.is_some_and(|n| self.name_key(n) == key)) && !self.unresolved(r) && !self.negated_at(r)
             })
         })
     }

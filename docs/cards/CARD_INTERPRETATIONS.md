@@ -290,6 +290,12 @@ PSCT punctuation says where each part of the text goes.
 - `effects-on-the-field` - `from: field;` is a face-up Spell/Trap's own
   effect used where it is, in your Main Phase (Type Zero Magic Crusher),
   not its activation. (for review, was D149)
+- `continuous-from-resolution` - A Spell or Trap that stays on the field
+  does nothing before its activation resolves: its lasting effects don't
+  apply and its triggers don't start while that activation is on the chain.
+  Mystical Space Typhoon chained to Imperial Order resolves and destroys it;
+  Imperial Order chained to a Spell negates that Spell. The engine sees to
+  it (`unresolved`), scripts need nothing. (user)
 - `continuous-trap-activation` - A Continuous Spell/Trap whose face-up
   part is only lasting effects is one effect with only `continuous:` (it
   is activated and stays: Royal Decree, Call of Darkness, Anti-Spell
