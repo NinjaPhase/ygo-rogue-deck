@@ -129,8 +129,64 @@ impl Duel {
             effect,
             left: Vec::new(),
         });
+        self.after_activation(ev);
+    }
+
+    /// The last link was just activated: the opponent chooses their target
+    /// (Soul Demolition), its player the LP to pay (Bark of Dark Ruler),
+    /// then its cost is paid and the opponent may answer.
+    pub(super) fn after_activation(&mut self, ev: &mut Vec<Event>) {
+        let li = self.chain.len() - 1;
+        let (me, id) = (self.chain[li].player, self.chain[li].card);
+        if let Some((options, count)) = self.opp_target_options(li) {
+            let name = self.card(id).map(|c| c.name.clone()).unwrap_or_default();
+            self.picking = Some(Picking {
+                player: opponent(me),
+                card: id,
+                prompt: format!("Choose {count} for \"{name}\" to target"),
+                good: false,
+                shown: false,
+                min: count,
+                max: count,
+                options,
+                hand_limit: false,
+                picked: Vec::new(),
+                ordered: false,
+                ritual: None,
+                sum_exact: false,
+                attack: None,
+            });
+            self.opp_target_link = Some(li);
+            return;
+        }
+        // Array of Revealing Light: the Type, declared as it is activated.
+        if self.cost_declared.is_none()
+            && let Some((kind, labels, values)) = self.cost_declare_options(li)
+        {
+            self.cost_declare_link = Some(li);
+            self.declaring = Some((me, id, kind, labels, values));
+            return;
+        }
+        if let Some(options) = self.lp_amount_options(li).filter(|o| !o.is_empty()) {
+            self.lp_amount_link = Some(li);
+            let labels = options.iter().map(|a| format!("{a} LP")).collect();
+            self.declaring = Some((me, id, DeclareKind::Option, labels, options.iter().map(|&a| a as u16).collect()));
+            return;
+        }
+        self.pay_and_offer(ev);
+    }
+
+    /// The last link's cost is paid, then its player's opponent may answer.
+    pub(super) fn pay_and_offer(&mut self, ev: &mut Vec<Event>) {
+        let Some(me) = self.chain.last().map(|l| l.player) else { return };
         let before = self.left_atk.len();
         self.script_pay(self.chain.len() - 1, ev);
+        if let Some(n) = self.lp_amount_answer.take()
+            && let Some(src) = self.chain.last().map(|l| l.source)
+            && let Some(f) = self.field_card_mut(src)
+        {
+            f.paid_lp = n;
+        }
         self.keep_cost_left(before);
         self.offer(opponent(me), WindowCause::Chain, false, ev);
     }
@@ -142,6 +198,37 @@ impl Duel {
     }
 
     /// Whether the link's card is still at its `source`: the card itself.
+    /// Freed the Matchless General, Tyrant Dragon: a Spell (Trap) effect
+    /// that targets a card on the field one of their rules protects is
+    /// negated as it resolves, and its card destroyed by the protecting
+    /// card's effect (no chain: rule `negate-targeting-effects`).
+    fn targeting_negated(&mut self, link: &Link, ev: &mut Vec<Event>) -> bool {
+        let kind = match self.card(link.card).map(|c| c.kind) {
+            Some(CardKind::Spell) => crate::script::op::rule::NEGATE_SPELLS_TARGETING,
+            Some(CardKind::Trap) => crate::script::op::rule::NEGATE_TRAPS_TARGETING,
+            _ => return false,
+        };
+        let rules = self.live_rules(kind);
+        if rules.is_empty() {
+            return false;
+        }
+        let Some(src) = link
+            .targets
+            .iter()
+            .filter_map(|&(_, _, t)| self.find(t))
+            .filter(|r| is_field(r.loc))
+            .find_map(|r| rules.iter().find(|&&(src, pred)| self.script_pred_on(src, pred, r)).map(|&(src, _)| src))
+        else {
+            return false;
+        };
+        if is_field(link.source.loc) && self.link_in_place(link) {
+            let before = self.effect_player.replace(src.player);
+            self.destroy(link.source, false, ev);
+            self.effect_player = before;
+        }
+        true
+    }
+
     pub(super) fn link_in_place(&self, l: &Link) -> bool {
         match l.is {
             Some(t) => self.is(l.source, t),
@@ -249,6 +336,10 @@ impl Duel {
         if is_field(r.loc) && self.negated_at(r) {
             return;
         }
+        // Destroyed by battle with Dark Ruler Ha Des's Fiend, in the GY.
+        if self.battle_negated_at(r) {
+            return;
+        }
         // Prohibition: its effects can't be used either.
         if self.prohibitions() && self.prohibited_at(r) {
             return;
@@ -290,6 +381,11 @@ impl Duel {
     /// A triggered effect starts a chain (or goes on the one being built)
     /// with these targets.
     pub(super) fn start_pending(&mut self, mut c: Pending, targets: &[CardRef], ev: &mut Vec<Event>) {
+        // Freed the Matchless General: activated, the normal draw is given
+        // up.
+        if c.trigger == Trigger::NormalDraw {
+            self.normal_draw_given_up = Some(self.turn);
+        }
         // The card itself, wherever it is now (rule `targets-are-cards`).
         if let Some(now) = c.is.and_then(|t| self.find(t)) {
             c.source = now;
@@ -381,7 +477,9 @@ impl Duel {
             // Its card's effects are negated as it resolves (a Spell under
             // Imperial Order, a Continuous Spell after Mystic Probe).
             let negated = is_field(link.source.loc) && self.link_in_place(&link) && self.negated_at(link.source);
-            if link.negated || negated {
+            // Two Freeds: only the first to resolve replaces the draw.
+            let draw_used = link.trigger == Trigger::NormalDraw && self.normal_draw_used.replace(self.turn) == Some(self.turn);
+            if link.negated || negated || draw_used || self.targeting_negated(&link, ev) {
                 self.after_resolving(&link, &eff, ev);
                 continue;
             }
@@ -481,6 +579,7 @@ impl Duel {
     /// Spell/Trap goes to the GY, an Equip Spell stays on its monster, a
     /// Continuous or Field Spell stays.
     fn after_resolving(&mut self, link: &Link, eff: &EffectDecl, ev: &mut Vec<Event>) {
+        self.trap_monster_next = None;
         if !link.card_activation || link.source.loc != Location::SpellTrap || !self.link_in_place(link) {
             return;
         }
@@ -506,13 +605,16 @@ impl Duel {
     /// `hand_idx`, Tributing the monsters in `tributes` (zones).
     pub(super) fn normal_summon(&mut self, tp: PlayerId, hand_idx: usize, tributes: &[usize], set: bool, counts: bool, ev: &mut Vec<Event>) {
         let before = self.spawned.len();
+        // Skull Knight #2: the Tributed monsters of the player's own, in
+        // the GY, for the trigger once the monster is placed.
+        let mut tributed_own = Vec::new();
         for &z in tributes {
             // Its own monster, or the opponent's (Soul Exchange).
             let r = crate::action::tribute_ref(tp, z);
             let owner = self.owner_of(r);
-            if let Some((moved, proper)) = self.take(r, ev) {
-                self.put_in_grave(owner, moved, proper);
-                ev.push(Event::Tribute { player: r.player, card: moved.id });
+            let id = self.card_at(r);
+            if !self.tribute_cards(&[r], ev).is_empty() && r.player == tp && self.players[owner].graveyard.last().copied() == id {
+                tributed_own.push((CardRef::grave(owner, self.players[owner].graveyard.len() - 1), id));
             }
         }
         // A Tributed monster's trigger (Sangan) starts once the summon
@@ -533,6 +635,17 @@ impl Duel {
             Position::FaceUpAttack
         };
         let Some(zone) = self.place_monster(tp, moved, position) else { return };
+        // Tributed for this Tribute Summon or Set: their `tributed_for_summon`
+        // effects, with the monster as the event's card (Skull Knight #2),
+        // once the summon has succeeded, as the Tributes' other triggers.
+        let before = self.spawned.len();
+        for (at, id) in tributed_own {
+            if let Some(id) = id {
+                self.spawn_trigger_for(tp, at, id, Trigger::TributedForSummon, Some(CardRef::monster(tp, zone)));
+            }
+        }
+        let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
+        self.summon_triggers.extend(tributed);
         if !set && let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.summoned_normally = Some(self.turn);
         }

@@ -31,7 +31,7 @@ impl Duel {
         if cost > 0 {
             let p = self.prompt().player;
             if self.costs_hand_lp(p, &action) {
-                self.change_lp(p, -cost, false, ev);
+                self.pay_lp_cost(p, cost, ev);
             }
         }
         match action {
@@ -133,6 +133,25 @@ impl Duel {
                 let (attacker, target) = self.picking.take().and_then(|p| p.attack).expect("checked");
                 self.attack_tribute_pick(attacker, target, card, ev);
             }
+            // Soul Demolition: the opponent's target, chosen as it is
+            // activated.
+            Action::Pick { card } if self.opp_target_link.is_some() => {
+                let mut p = self.picking.take().expect("legal");
+                let li = self.opp_target_link.expect("checked");
+                let t = self.target_of(card);
+                if let Some(l) = self.chain.get_mut(li) {
+                    l.targets.push(t);
+                }
+                p.options.retain(|&r| r != card);
+                p.min = p.min.saturating_sub(1);
+                p.max = p.max.saturating_sub(1);
+                if p.max > 0 && !p.options.is_empty() {
+                    self.picking = Some(p);
+                    return;
+                }
+                self.opp_target_link = None;
+                self.after_activation(ev);
+            }
             Action::Pick { card } => {
                 let mut p = self.picking.take().expect("legal");
                 if let Some((_, ctx)) = self.vm_suspended.as_mut() {
@@ -165,6 +184,26 @@ impl Duel {
                     ctx.players_chosen.push(if opponent { 1 - p } else { p });
                 }
                 self.resolve_chain(ev);
+            }
+            // Bark of Dark Ruler's LP, declared as it is activated: its cost
+            // is paid now.
+            Action::Declare { index } if self.cost_declare_link.is_some() => {
+                self.cost_declare_link = None;
+                if let Some((player, card, _, options, values)) = self.declaring.take() {
+                    let label = options.get(index as usize).cloned().unwrap_or_default();
+                    ev.push(Event::Declared { player, card, label });
+                    self.cost_declared = values.get(index as usize).copied();
+                }
+                self.after_activation(ev);
+            }
+            Action::Declare { index } if self.lp_amount_link.is_some() => {
+                self.lp_amount_link = None;
+                if let Some((player, card, _, options, values)) = self.declaring.take() {
+                    let label = options.get(index as usize).cloned().unwrap_or_default();
+                    ev.push(Event::Declared { player, card, label });
+                    self.lp_amount_answer = values.get(index as usize).map(|&v| v as i32);
+                }
+                self.pay_and_offer(ev);
             }
             Action::Declare { index } => {
                 if let Some((player, card, _, options, values)) = self.declaring.take() {
@@ -261,6 +300,31 @@ impl Duel {
         for (player, n) in std::mem::take(&mut self.grave_damage) {
             self.take_damage(player, n, false, ev);
         }
+        // Freed the Matchless General, Tyrant Dragon: a face-up Spell/Trap
+        // that keeps targeting the monster (Spellbinding Circle, Call of
+        // the Haunted, Premature Burial) is destroyed (rule
+        // `negate-targeting-effects`).
+        let mut doomed = Vec::new();
+        for p in 0..2 {
+            for z in 0..SPELL_TRAP_ZONES {
+                let s = CardRef::spell_trap(p, z);
+                let Some(f) = self.field_card(s).filter(|f| f.position.is_face_up() && (f.tie.link || f.tie.bound_leaves || f.tie.bound_destroyed)) else { continue };
+                let Some(m) = f.equipped_to.and_then(|t| self.find(t)).filter(|m| m.loc == Location::Monster) else { continue };
+                let kind = match self.card(f.card).map(|c| c.kind) {
+                    Some(CardKind::Spell) => crate::script::op::rule::NEGATE_SPELLS_TARGETING,
+                    Some(CardKind::Trap) => crate::script::op::rule::NEGATE_TRAPS_TARGETING,
+                    _ => continue,
+                };
+                if let Some(&(src, _)) = self.live_rules(kind).iter().find(|&&(src, pred)| self.script_pred_on(src, pred, m)) {
+                    doomed.push((s, src.player));
+                }
+            }
+        }
+        for (s, by) in doomed {
+            let before = self.effect_player.replace(by);
+            self.destroy(s, false, ev);
+            self.effect_player = before;
+        }
         for p in 0..2 {
             for zone in 0..MONSTER_ZONES {
                 let r = CardRef::monster(p, zone);
@@ -293,6 +357,7 @@ impl Duel {
                 || self.choosing_summon.is_some()
                 || self.calling_coin.is_some()
                 || self.asking.is_some()
+                || self.declaring.is_some()
             {
                 return;
             }
@@ -378,14 +443,25 @@ impl Duel {
                     self.summon_done(vec![(r, card)], kind)
                 }
                 // Its source is the card's GY, for what it looks at there.
+                Todo::NormalDraw { player } => {
+                    if self.normal_draw_given_up != Some(self.turn) {
+                        self.draw(player, ev);
+                    }
+                }
                 Todo::RunLater(l) => {
                     let source = CardRef::grave(l.owner, self.players[l.owner].graveyard.len().saturating_sub(1));
                     self.resolve_unchained(l.player, source, l.card, l.effect, Trigger::Later, &[], false, ev);
                 }
                 Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),
-                Todo::DamageEnd { destroyed, by } => {
+                Todo::DamageEnd { destroyed, by, attacker } => {
                     // Time Machine answers only one monster destroyed.
                     let alone = destroyed.iter().flatten().count() == 1;
+                    // Lesser Fiend: banished instead, decided for both
+                    // before either goes (each destroyed by the other).
+                    let banishers = self.live_rules(crate::script::op::rule::BANISH_BATTLE_DESTROYED);
+                    let banish: [bool; 2] = std::array::from_fn(|k| {
+                        by[k].is_some_and(|(at, killer)| self.card_at(at) == Some(killer) && banishers.iter().any(|&(src, pred)| self.script_pred_on(src, pred, at)))
+                    });
                     for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {
                         if self.card_at(r) != Some(card) {
                             continue;
@@ -407,7 +483,22 @@ impl Duel {
                         }
                         let was = self.field_card(r).map(|f| f.position);
                         let controller = r.player;
-                        self.destroy(r, true, ev);
+                        let negated = self.tracked(r).is_some_and(|t| self.battle_negated.contains(&t));
+                        // Its `destroyed_by_battle` effect sees the monster
+                        // that destroyed it (Slate Warrior).
+                        self.battle_killer = by[k].map(|(at, _)| at);
+                        self.destroy_as(r, true, banish[k], ev);
+                        self.battle_killer = None;
+                        // Still negated in the GY (Dark Ruler Ha Des).
+                        if negated
+                            && self.players[owner].graveyard.last() == Some(&card)
+                            && let Some(t) = self.tracked(CardRef::grave(owner, self.players[owner].graveyard.len() - 1))
+                        {
+                            self.battle_negated.push(t);
+                            // What it set off on the way there (Sangan) too.
+                            let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
+                            self.spawned.retain(|t| !matches!(t, Todo::Effect(p) if p.source == at));
+                        }
                         if self.players[owner].graveyard.last() == Some(&card)
                             && let Some(position) = was
                         {
@@ -448,6 +539,13 @@ impl Duel {
                         if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
                             self.destroy(r, false, ev);
                         }
+                    }
+                    // The attacker, still on the field (Spear Dragon).
+                    if let Some((r, t)) = attacker
+                        && self.is(r, t)
+                        && let Some(card) = self.card_at(r)
+                    {
+                        self.spawn_trigger(r, card, Trigger::DamageStepEnd, None);
                     }
                 }
             }

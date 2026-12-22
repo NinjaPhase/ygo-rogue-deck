@@ -63,6 +63,7 @@ impl Duel {
             picked: Vec::new(),
             ordered: false,
             ritual: None,
+            sum_exact: false,
             attack: Some((attacker, target)),
         });
     }
@@ -70,12 +71,7 @@ impl Duel {
     /// The monster to Tribute for the attack was picked: it goes, then the
     /// attack is declared.
     pub(super) fn attack_tribute_pick(&mut self, attacker: usize, target: AttackTarget, card: CardRef, ev: &mut Vec<Event>) {
-        let owner = self.owner_of(card);
-        if let Some((moved, proper)) = self.take(card, ev) {
-            let id = moved.id;
-            self.put_in_grave(owner, moved, proper);
-            ev.push(Event::Tribute { player: card.player, card: id });
-        }
+        self.tribute_cards(&[card], ev);
         self.attack_on(attacker, target, ev);
     }
 
@@ -99,16 +95,30 @@ impl Duel {
             return magnets.into_iter().map(AttackTarget::Monster).collect();
         }
         let mut out = Vec::new();
+        let a = CardRef::monster(self.turn_player, attacker);
+        // Monsters that can't be chosen, though they are there (no direct
+        // attack for them): Marauding Captain's Warriors, face-down ones
+        // after A Feint Plan.
+        let guards = self.live_rules(crate::script::op::rule::NO_ATTACK_TARGET);
+        let feint = self.face_down_safe.contains(&self.turn);
+        let open: Vec<usize> = targets
+            .iter()
+            .copied()
+            .filter(|&z| {
+                let r = CardRef::monster(op, z);
+                !(feint && self.field_card(r).is_some_and(|f| !f.position.is_face_up()))
+                    && !guards.iter().any(|&(at, pred)| at.player == op && self.script_pred_on(at, pred, r))
+            })
+            .collect();
         // A Toon: only the opponent's Toons if they have any, else it
         // can attack directly too.
-        let a = CardRef::monster(self.turn_player, attacker);
         if self.toon_world_of(a).is_some() {
-            let toons: Vec<usize> = targets.iter().copied().filter(|&z| self.is_toon(CardRef::monster(op, z))).collect();
+            let toons: Vec<usize> = open.iter().copied().filter(|&z| self.is_toon(CardRef::monster(op, z))).collect();
             if !toons.is_empty() {
                 return toons.into_iter().map(AttackTarget::Monster).collect();
             }
             out.push(AttackTarget::Direct);
-            out.extend(targets.into_iter().map(AttackTarget::Monster));
+            out.extend(open.into_iter().map(AttackTarget::Monster));
             return out;
         }
         // Zombyra the Dark can't attack directly.
@@ -116,7 +126,7 @@ impl Duel {
         if (targets.is_empty() || self.attacks_directly(a)) && !no_direct {
             out.push(AttackTarget::Direct);
         }
-        out.extend(targets.into_iter().map(AttackTarget::Monster));
+        out.extend(open.into_iter().map(AttackTarget::Monster));
         out
     }
 
@@ -160,7 +170,7 @@ impl Duel {
         self.bp_attacker = Some(card.uid);
         // Its cost, paid as it declares the attack (Dark Elf).
         if cost > 0 {
-            self.change_lp(tp, -cost, false, ev);
+            self.pay_lp_cost(tp, cost, ev);
         }
         for _ in 0..mill {
             let Some(top) = self.players[tp].deck.len().checked_sub(1) else { break };
@@ -188,6 +198,9 @@ impl Duel {
             }
         }
         self.spawned.push(Todo::Window { responder: opponent(tp), cause: WindowCause::Attack { attacker: r, target } });
+        // The Battle Step is the turn player's too (Spirit Ryu), if they
+        // have something to use in it.
+        self.spawned.push(Todo::Window { responder: tp, cause: WindowCause::Attack { attacker: r, target } });
         self.spawned.push(Todo::DamageStart { attacker, card, target, defender });
     }
 
@@ -298,6 +311,16 @@ impl Duel {
         let op = self.defender_side(tp);
         self.mirror_wall_marks();
         self.in_damage_calc = true;
+        // Cipher Soldier: the battling monsters' effects for it, first.
+        let mut fighters = vec![CardRef::monster(tp, attacker)];
+        if let AttackTarget::Monster(z) = target {
+            fighters.push(CardRef::monster(op, z));
+        }
+        for r in fighters {
+            if let Some(c) = self.field_card(r).filter(|m| m.position.is_face_up()).map(|m| m.card) {
+                self.spawn_trigger(r, c, Trigger::DamageCalcStart, None);
+            }
+        }
         let cause = WindowCause::DamageCalc { attacker: CardRef::monster(tp, attacker), target };
         self.spawned.push(Todo::Window { responder: tp, cause });
         self.spawned.push(Todo::Window { responder: op, cause });
@@ -347,6 +370,18 @@ impl Duel {
             {
                 destroyed[1] = Some(d);
                 by[1] = Some((a_ref, card));
+            }
+            // Dark Ruler Ha Des: the monster destroyed by battle with one
+            // of its Fiends has its effects negated from now on, on the
+            // field (its FLIP effect) and then in the GY.
+            let negaters = self.live_rules(crate::script::op::rule::NEGATE_BATTLE_DESTROYED);
+            for k in 0..2 {
+                if let (Some((r, _)), Some((killer, _))) = (destroyed[k], by[k])
+                    && negaters.iter().any(|&(src, pred)| self.script_pred_ev(src, pred, killer, r))
+                    && let Some(t) = self.tracked(r)
+                {
+                    self.battle_negated.push(t);
+                }
             }
             for (to, d) in outcome.damage.into_iter().enumerate() {
                 if let Some((_, n)) = d {
@@ -431,7 +466,8 @@ impl Duel {
                 self.spawn_trigger(at, d, Trigger::Attacked, Some(a_ref));
             }
         }
-        self.spawned.push(Todo::DamageEnd { destroyed, by });
+        let attacker = fought.then_some((a_ref, a_is));
+        self.spawned.push(Todo::DamageEnd { destroyed, by, attacker });
         self.end_battle_step();
     }
 
@@ -445,6 +481,7 @@ impl Duel {
         for p in &mut self.players {
             for m in p.monsters.iter_mut().flatten() {
                 m.calc_atk = None;
+                m.boosts.retain(|&(_, _, t)| t != super::script::DAMAGE_CALC_BOOST);
             }
         }
     }

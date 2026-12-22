@@ -1,0 +1,112 @@
+{
+  "name": "Struggle of Chaos vs Struggle of Chaos",
+  "desc": "A turn-1 duel, both players on 40 cards, one each, shuffled: Struggle of Chaos's 28 Main Deck monsters and 12 of its Spells and Traps (not Double Snare, Soul Demolition, Life Absorbing Machine, Array of Revealing Light, The Dragon's Bead, Ready for Intercepting, The A. Forces, Emergency Provisions). Dark Balter the Terrible, Ryu Senshi and Fiend Skull Dragon in each Extra Deck; nothing in these Decks fuses them (the set has no Polymerization). You go first, Main Phase 1, 5 cards each.",
+  "seed": 2110,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Twin-Headed Wolf",
+        "Throwstone Unit",
+        "Possessed Dark Soul",
+        "Stamping Destruction",
+        "Dragon Manipulator"
+      ],
+      "deck": [
+        "Dragon's Gunfire",
+        "Reinforcement of the Army",
+        "Dragon's Rage",
+        "Skull Knight #2",
+        "Tyrant Dragon",
+        "Luster Dragon #2",
+        "Bark of Dark Ruler",
+        "Spear Dragon",
+        "Fatal Abacus",
+        "The Warrior Returning Alive",
+        "Lesser Fiend",
+        "Spirit Ryu",
+        "Exiled Force",
+        "The Hunter with 7 Weapons",
+        "Lizard Soldier",
+        "Cave Dragon",
+        "A Feint Plan",
+        "Shadow Tamer",
+        "Mysterious Guard",
+        "A Wingbeat of Giant Dragon",
+        "Marauding Captain",
+        "Ryu-Kishin Clown",
+        "Winged Minion",
+        "Gray Wing",
+        "Frontier Wiseman",
+        "Freed the Matchless General",
+        "Summoned Skull",
+        "Dark Ruler Ha Des",
+        "Super Rejuvenation",
+        "The Dragon Dwelling in the Cave",
+        "The Puppet Magic of Dark Ruler",
+        "Burst Breath",
+        "Troop Dragon",
+        "Warrior Dai Grepher",
+        "Opticlops"
+      ],
+      "extra": [
+        "Dark Balter the Terrible",
+        "Ryu Senshi",
+        "Fiend Skull Dragon"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Super Rejuvenation",
+        "Spear Dragon",
+        "Tyrant Dragon",
+        "Spirit Ryu",
+        "Burst Breath"
+      ],
+      "deck": [
+        "Twin-Headed Wolf",
+        "Luster Dragon #2",
+        "Skull Knight #2",
+        "Mysterious Guard",
+        "A Wingbeat of Giant Dragon",
+        "Bark of Dark Ruler",
+        "Throwstone Unit",
+        "Winged Minion",
+        "The Puppet Magic of Dark Ruler",
+        "Exiled Force",
+        "Dark Ruler Ha Des",
+        "Ryu-Kishin Clown",
+        "Warrior Dai Grepher",
+        "A Feint Plan",
+        "Gray Wing",
+        "Summoned Skull",
+        "Dragon's Gunfire",
+        "Opticlops",
+        "Dragon's Rage",
+        "Possessed Dark Soul",
+        "Frontier Wiseman",
+        "The Hunter with 7 Weapons",
+        "Stamping Destruction",
+        "Lizard Soldier",
+        "Marauding Captain",
+        "Lesser Fiend",
+        "Fatal Abacus",
+        "Reinforcement of the Army",
+        "Dragon Manipulator",
+        "Troop Dragon",
+        "Freed the Matchless General",
+        "Cave Dragon",
+        "Shadow Tamer",
+        "The Dragon Dwelling in the Cave",
+        "The Warrior Returning Alive"
+      ],
+      "extra": [
+        "Dark Balter the Terrible",
+        "Ryu Senshi",
+        "Fiend Skull Dragon"
+      ]
+    }
+  }
+}

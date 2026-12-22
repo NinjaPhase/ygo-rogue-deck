@@ -8,7 +8,7 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2001-07-21** | Labyrinth of Nightmare (OLN) | none | 0 | Struggle of Chaos, 2001-09-20 (6/51 playable) |
+| **OCG** | **2001-09-20** | Struggle of Chaos (OSC) | none | 0 | Mythological Age, 2001-11-29 (6/52 playable) |
 | **TCG** | **2002-10-20** | Pharaoh's Servant (PSV) | none | 0 | Labyrinth of Nightmare (LON), 2003-03-01 (104/105 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
@@ -19,26 +19,28 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 ## OCG
 
-### Missing up to 2001-07-21
+### Missing up to 2001-09-20
 
 Nothing.
 
-### Next after 2001-07-21
+Boosters and decks with every card playable, but not in `cards.db` as sets: Booster Chronicle, 2001-08-30.
+
+### Next after 2001-09-20
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2001-07-31 | Weekly Shōnen Jump 2001, Issue 35 promotional card | 0/1 | 1 |
-| 2001-08-07 | Weekly Shōnen Jump 2001, Issue 36–37 promotional card | 0/1 | 1 |
-| 2001-08-08 | Yu-Gi-Oh! Duel Monsters 5: Expert 1 Second Volume promotional card | 0/1 | 1 |
-| 2001-09-06 | Yu-Gi-Oh! True Duel Monsters 2: Succeeded Memories promotional cards | 0/5 | 5 |
-| 2001-09-06 | Yu-Gi-Oh! True Duel Monsters II: Succeeded Memories Game Guide promotional card | 0/1 | 1 |
-| 2001-09-20 | Struggle of Chaos | 6/51 | 45 |
 | 2001-10-25 | Structure Deck: Joey | 47/49 | 2 |
 | 2001-11-29 | Mythological Age | 6/52 | 46 |
 | 2001-12-20 | Yu-Gi-Oh! Duel Monsters 6: Expert 2 promotional cards | 0/3 | 3 |
 | 2001-12-20 | Yu-Gi-Oh! Duel Monsters 6: Expert 2 pre-order promotional card | 0/1 | 1 |
 | 2001-12-20 | Yu-Gi-Oh! Duel Monsters 6: Expert 2 First Volume promotional card | 0/1 | 1 |
 | 2001-12-21 | V Jump February 2002 promotional card | 0/1 | 1 |
+| 2001-12-28 | Weekly Shōnen Jump 2002, Issue 4–5 promotional card | 0/1 | 1 |
+| 2002-01-22 | Yu-Gi-Oh! Duel Monsters 6: Expert 2 Second Volume promotional card | 0/1 | 1 |
+| 2002-01-24 | Structure Deck: Kaiba | 46/48 | 2 |
+| 2002-01-25 | The Valuable Book 4 promotional cards | 0/2 | 2 |
+| 2002-03-21 | Structure Deck: Pegasus | 48/55 | 6 |
+| 2002-03-21 | Pharaonic Guardian | 4/53 | 49 |
 
 ## TCG
 
@@ -53,7 +55,7 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BP
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
 | 2003-03-01 | Labyrinth of Nightmare (LON) | 104/105 | 1 from Duelist Legacy Volume.3 |
-| 2003-06-06 | Legacy of Darkness (LOD) | 10/101 | 45 from Mythological Age, 45 from Struggle of Chaos, 1 from Duelist Legacy Volume.5 |
+| 2003-06-06 | Legacy of Darkness (LOD) | 55/101 | 45 from Mythological Age, 1 from Duelist Legacy Volume.5 |
 | 2003-07-18 | Pharaonic Guardian (PGD) | 7/108 | 52 from The New Ruler, 49 from Pharaonic Guardian |
 | 2003-09-01 | Collectible Tins 2003 (BPT) | 5/6 | 1 from Advent of Union |
 | 2003-10-10 | Magician's Force (MFC) | 10/108 | 49 from Advent of Union, 49 from Champion of Black Magic |

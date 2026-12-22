@@ -135,6 +135,8 @@ pub struct CardScript {
     /// `summon_condition: special_only(by = ...)`: the cards whose effects
     /// properly summon it; it can't be Normal Summoned or Set.
     pub special_only: Vec<u32>,
+    /// Its other `summon_condition:`s: (`op::summon_rule` kind, number).
+    pub summon_rules: Vec<(u16, u32)>,
     pub effects: Vec<EffectScript>,
 }
 
@@ -161,6 +163,7 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             (Op::Material, None) => card.materials.push(i.args[0].int() as u32),
             (Op::Substitute, None) => card.substitute = true,
             (Op::SpecialOnly, None) => card.special_only.push(i.args[0].int() as u32),
+            (Op::SummonRule, None) => card.summon_rules.push((a(0), i.args[1].int() as u32)),
             (Op::EffectBegin, None) => {
                 eff = Some(EffectScript::default());
                 resolution_seen = false;
@@ -326,6 +329,10 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::ATTACKED => Trigger::Attacked,
             Some([ev, _, _]) if ev == event::ATTACKED_FACE_DOWN => Trigger::AttackedFaceDown,
             Some([ev, _, _]) if ev == event::BATTLE_DESTROYING => Trigger::BattleDestroying,
+            Some([ev, _, _]) if ev == event::DAMAGE_STEP_END => Trigger::DamageStepEnd,
+            Some([ev, _, _]) if ev == event::NORMAL_DRAW => Trigger::NormalDraw,
+            Some([ev, _, _]) if ev == event::DAMAGE_CALCULATION => Trigger::DamageCalcStart,
+            Some([ev, _, _]) if ev == event::TRIBUTED_FOR_SUMMON => Trigger::TributedForSummon,
             Some([ev, _, 1]) if ev == event::BATTLED => Trigger::EquippedBattled,
             Some([ev, _, _]) if ev == event::BATTLED => Trigger::AfterDamageCalc,
             Some([ev, _, _]) if ev == event::ATTACKED_MONSTER => Trigger::AfterAttacking,
@@ -481,7 +488,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::REFLECT_BATTLE_DAMAGE => Continuous::ReflectBattleDamage,
                 continuous::RACE_DECLARED => Continuous::RaceDeclared,
                 continuous::LP_SCALED_ATK => Continuous::EquippedLpScaledAtk,
-                continuous::GRAVE_DAMAGE => Continuous::GraveDamage { n: x },
+                continuous::GRAVE_DAMAGE => Continuous::GraveDamage { n: x, monsters: false },
+                continuous::MONSTER_GRAVE_DAMAGE => Continuous::GraveDamage { n: x, monsters: true },
                 continuous::HALVE_ATTACKERS => Continuous::HalveAttackers,
                 continuous::HAND_COST => Continuous::HandCost { n: x },
                 continuous::UNIQUE_NAMES => Continuous::UniqueNames,
@@ -543,7 +551,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 super::op::rule::UNTARGETABLE => Continuous::Untargetable { pred },
                 super::op::rule::DESTROY_FLIP_SUMMONED => Continuous::DestroyFlipSummoned { pred },
                 super::op::rule::LEAVE_TOGETHER => Continuous::LeaveTogether { pred },
-                _ => Continuous::NoPositionChange { pred },
+                super::op::rule::NO_POSITION_CHANGE => Continuous::NoPositionChange { pred },
+                kind => Continuous::Rule { kind, pred },
             });
         }
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;

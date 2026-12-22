@@ -143,13 +143,16 @@ impl Duel {
         // The card as the GY holds it (a pile renews what it takes).
         let card_now = self.players[owner].graveyard.cards().last().map_or(moved.tracked(), |c| c.tracked());
         self.grave_log.push(GraveLog { turn: self.turn, owner, card: card_now, battle: false, by: self.effect_player, from_monsters_of, destroyed_by: None });
-        // Skull Invitation: its owner takes damage (dealt once the step is
-        // done).
-        if let Some(n) = self.continuous().into_iter().find_map(|(_, _, c)| match c {
-            Continuous::GraveDamage { n } => Some(n),
-            _ => None,
-        }) {
-            self.grave_damage.push((owner, n));
+        // Skull Invitation, Fatal Abacus (a Monster Card from a Monster
+        // Zone): its owner takes damage (dealt once the step is done), from
+        // each such card.
+        let is_monster = self.card(card).is_some_and(|c| c.is_monster());
+        for (_, _, c) in self.continuous() {
+            if let Continuous::GraveDamage { n, monsters } = c
+                && (!monsters || is_monster && from_monsters_of.is_some())
+            {
+                self.grave_damage.push((owner, n));
+            }
         }
         if proper {
             self.players[owner].grave_proper.push(card);
@@ -268,7 +271,8 @@ impl Duel {
         // Destroyed by battle, in the GY (The Unhappy Maiden).
         if battle && self.players[owner].graveyard.last() == Some(&card) {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
-            self.spawn_trigger(at, card, Trigger::DestroyedByBattle, None);
+            let killer = self.battle_killer;
+            self.spawn_trigger(at, card, Trigger::DestroyedByBattle, killer);
         }
         // Destroyed by anything on the field (Chimera the Flying Mythical
         // Beast): its effect starts in the GY, or where it was banished.
@@ -285,6 +289,32 @@ impl Duel {
             }
         }
         true
+    }
+
+    /// `p` pays `n` LP as a cost: remembered by turn, each payment on its
+    /// own (Life Absorbing Machine).
+    pub(super) fn pay_lp_cost(&mut self, p: PlayerId, n: i32, ev: &mut Vec<Event>) {
+        self.change_lp(p, -n, false, ev);
+        self.lp_paid[p].push((self.turn, n));
+    }
+
+    /// Tribute the cards at `from` (from the hand or field) to their
+    /// owners' GYs: the ones Tributed. Each Tributed monster's Types are
+    /// remembered for the turn (Super Rejuvenation).
+    pub(super) fn tribute_cards(&mut self, from: &[CardRef], ev: &mut Vec<Event>) -> Vec<CardRef> {
+        let races: Vec<(CardRef, Vec<String>)> = from.iter().map(|&r| (r, self.races_of(r))).collect();
+        let mut done = Vec::new();
+        for (r, moved, proper, owner) in self.take_all(from, ev) {
+            let card = moved.id;
+            self.put_in_grave(owner, moved, proper);
+            ev.push(Event::Tribute { player: r.player, card });
+            if self.card(card).is_some_and(|c| c.is_monster()) {
+                let rs = races.iter().find(|(x, _)| *x == r).map(|(_, rs)| rs.clone()).unwrap_or_default();
+                self.discarded_tributed.push((self.turn, r.player, rs));
+            }
+            done.push(r);
+        }
+        done
     }
 
     /// Send the card at `r` to the GY, not destroyed (a resolved Normal

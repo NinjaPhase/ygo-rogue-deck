@@ -51,5 +51,11 @@
   {"code": "YU", "name": "Structure Deck: Yugi", "released": "2001-06-28", "kind": "deck"},
   {"code": "G5", "name": "Yu-Gi-Oh! Duel Monsters 5: Expert 1 promotional cards", "released": "2001-07-05", "kind": "promo"},
   {"code": "G5V1", "name": "Yu-Gi-Oh! Duel Monsters 5: Expert 1 First Volume promotional card", "released": "2001-07-05", "kind": "promo"},
-  {"code": "OLN", "name": "Labyrinth of Nightmare", "released": "2001-07-21"}
+  {"code": "OLN", "name": "Labyrinth of Nightmare", "released": "2001-07-21"},
+  {"code": "WJ0135", "name": "Weekly Shōnen Jump 2001, Issue 35 promotional card", "released": "2001-07-31", "kind": "promo"},
+  {"code": "WJ0136", "name": "Weekly Shōnen Jump 2001, Issue 36–37 promotional card", "released": "2001-08-07", "kind": "promo"},
+  {"code": "G5V2", "name": "Yu-Gi-Oh! Duel Monsters 5: Expert 1 Second Volume promotional card", "released": "2001-08-08", "kind": "promo"},
+  {"code": "TDM2", "name": "Yu-Gi-Oh! True Duel Monsters 2: Succeeded Memories promotional cards", "released": "2001-09-06", "kind": "promo"},
+  {"code": "TDM2GG", "name": "Yu-Gi-Oh! True Duel Monsters II: Succeeded Memories Game Guide promotional card", "released": "2001-09-06", "kind": "promo"},
+  {"code": "OSC", "name": "Struggle of Chaos", "released": "2001-09-20"}
 ]

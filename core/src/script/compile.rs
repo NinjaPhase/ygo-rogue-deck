@@ -95,7 +95,13 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
     if card.substitute {
         cx.op(Op::Substitute);
     }
-    if let Some(c) = &card.summon_condition {
+    for c in &card.summon_condition {
+        if let Some((kind, n)) = cx.summon_rule(c)? {
+            cx.op(Op::SummonRule);
+            put_smart(&mut cx.out, kind);
+            put_u32(&mut cx.out, n);
+            continue;
+        }
         let by = cx.special_only(c, code)?;
         cx.op(Op::SpecialOnly);
         put_u32(&mut cx.out, by);
@@ -331,7 +337,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             // `cannot_activate(<filter>)` (Jinzo): rules on the cards the
             // filter holds for.
             if let ExprKind::Call(f, args) = &c.kind
-                && (f == "negate" || f == "cannot_activate" || f == "send_to_graveyard" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked" || f == "keep_counters_while" || f == "direct_attack_if" || f == "cannot_be_destroyed_by_battle" || f == "no_damage_from_battle" || f == "no_damage_from_attacks" || f == "destroy_unless" || f == "cannot_be_targeted" || f == "destroy_flip_summoned" || f == "leave_together")
+                && (f == "negate" || f == "cannot_activate" || f == "send_to_graveyard" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked" || f == "keep_counters_while" || f == "direct_attack_if" || f == "cannot_be_destroyed_by_battle" || f == "no_damage_from_battle" || f == "no_damage_from_attacks" || f == "destroy_unless" || f == "cannot_be_targeted" || f == "destroy_flip_summoned" || f == "leave_together" || f == "negate_battle_destroyed" || f == "negate_spells_targeting" || f == "negate_traps_targeting" || f == "banish_battle_destroyed" || f == "opponent_cannot_attack" || f == "second_attack_if_monster" || (f == "piercing" && !matches!(args.as_slice(), [Expr { kind: ExprKind::Ident(_), .. }])))
             {
                 let [which] = args.as_slice() else { return cx.err(&c.pos, format!("`{f}` takes a filter: {f}(trap)")) };
                 cx.op(Op::Rule);
@@ -352,6 +358,13 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                         "cannot_be_targeted" => op::rule::UNTARGETABLE,
                         "destroy_flip_summoned" => op::rule::DESTROY_FLIP_SUMMONED,
                         "leave_together" => op::rule::LEAVE_TOGETHER,
+                        "negate_battle_destroyed" => op::rule::NEGATE_BATTLE_DESTROYED,
+                        "negate_spells_targeting" => op::rule::NEGATE_SPELLS_TARGETING,
+                        "negate_traps_targeting" => op::rule::NEGATE_TRAPS_TARGETING,
+                        "banish_battle_destroyed" => op::rule::BANISH_BATTLE_DESTROYED,
+                        "opponent_cannot_attack" => op::rule::NO_ATTACK_TARGET,
+                        "second_attack_if_monster" => op::rule::SECOND_ATTACK_IF_MONSTER,
+                        "piercing" => op::rule::PIERCING_IF,
                         _ => op::rule::NO_POSITION_CHANGE,
                     },
                 );
@@ -493,7 +506,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
     "activated", "add_to_hand", "all", "archetype", "ask", "attack_cost", "attack_declared", "attack_options",
-    "attack_target", "attacked", "attacked_monster", "attacks", "banish", "banish_instead", "battle_damage",
+    "attack_target", "attacked", "attacked_monster", "damage_step_end", "tributed_for_summon", "tribute_from_graveyard", "attacks", "banish", "banish_instead", "battle_damage",
     "battle_phase", "battle_substitute", "battled", "boost", "borrow", "call_coin",
     "cannot_activate", "cannot_attack", "cannot_attack_next_turn", "cannot_be_attacked", "cannot_be_destroyed_by_answered",
     "cannot_change_position", "cannot_set", "card_activated", "change_position", "choose_player",
@@ -501,7 +514,7 @@ pub const FUNCTIONS: &[&str] = &[
     "destroy_instead", "destroyed", "destroyed_by_battle", "direct_attack", "discard", "discarded",
     "discarded_from_hand", "draw", "drawn", "drew", "during", "end_battle_phase", "equip",
     "equip_monster", "equipped", "equipped_to", "equips_of", "excavate", "flip", "flipped",
-    "free_zones", "fusion_summon", "gain_lp", "give_control", "grave_damage", "halve_attackers",
+    "free_zones", "lp_amount", "fusion_summon", "gain_lp", "give_control", "grave_damage", "halve_attackers",
     "halve_def_against", "halve_then_double_original", "hand_cost", "if", "keep_position", "link", "lock_position", "lock_zones", "look", "lose_lp", "lp",
     "mark", "marked", "max", "megamorph", "min", "move_equip", "negate", "negate_activation",
     "negate_effect", "negate_summon", "no_battle_damage", "no_position_changes", "no_spell_traps", "other_targets",
@@ -510,7 +523,7 @@ pub const FUNCTIONS: &[&str] = &[
     "returned_to_hand", "reveal", "reveal_hand", "reverse_atk_def", "ritual_summon", "second_battle_phase", "select",
     "main_phase", "can_normal_summon", "normal_summon_or_set", "roll_die", "rolled", "no_summons", "has_summoned", "cannot_be_destroyed_by_battle", "no_damage_from_battle", "cannot_be_targeted", "grant_this_turn", "monster_sent_to_graveyard", "set_stats", "attack_in_defense", "attack_half_target", "no_damage", "hand_revealed", "free_spell_trap_zones", "attacked_face_down", "destroys_by_battle", "apply_to_other_player", "battle_own_monster", "destroy_flip_summoned", "at_end_phase",
     "summon_tokens", "tribute_as_own", "no_battle_phase", "had_battle_phase", "no_damage_from_attacks", "destroy_unless",
-    "no_tributes", "summon_without_tributes_alone", "leave_together", "place_face_up", "no_grave_banish", "keep", "collect_equips", "change_attacker", "destroy_at_damage_step_end", "controller_turns_equipped", "destroyed_by_opponent", "no_special_summons", "no_direct_attack", "one_attacker", "no_hand_limit", "gain_damage", "attribute_becomes", "no_summons_except", "summoned_from_graveyard",
+    "no_tributes", "summon_without_tributes_alone", "leave_together", "place_face_up", "no_grave_banish", "keep", "collect_equips", "change_attacker", "destroy_at_damage_step_end", "controller_turns_equipped", "destroyed_by_opponent", "no_special_summons", "no_direct_attack", "one_attacker", "no_hand_limit", "gain_damage", "attribute_becomes", "no_summons_except", "summoned_from_graveyard", "negate_battle_destroyed", "negate_spells_targeting", "negate_traps_targeting", "banish_battle_destroyed", "opponent_cannot_attack", "second_attack_if_monster", "monster_grave_damage", "paid_lp", "half_lp_paid_last_turn", "level_sum_possible", "select_level_sum", "face_down_cannot_be_attacked", "battle_step", "extra_attack", "discarded_or_tributed", "at_end_phase_this_turn", "normal_draw", "as_trap_monster", "damage_calculation",
     "add_counter", "counters", "fusion_materials", "damage_step", "shuffle_deck", "to_deck_bottom", "keep_counters_while", "position_changed", "only_attacked", "attack_tribute",
     "direct_damage", "last_battle_damage", "destroy_at_battle_end", "negate_attack", "direct_attack_if", "to_other_hand",
     "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "set_spells_first", "shuffle_zones",
@@ -990,6 +1003,11 @@ impl Cx<'_> {
                 ExprKind::Int(n) if *n > 0 => Ok((op::continuous::GRAVE_DAMAGE, 0, 0, *n as i32, 0)),
                 _ => self.err(&n.pos, "the damage for each card, like 300"),
             },
+            // Fatal Abacus.
+            ("monster_grave_damage", [n]) => match &n.kind {
+                ExprKind::Int(n) if *n > 0 => Ok((op::continuous::MONSTER_GRAVE_DAMAGE, 0, 0, *n as i32, 0)),
+                _ => self.err(&n.pos, "the damage for each monster, like 500"),
+            },
             // Relinquished.
             ("battle_substitute", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "equipped_monster" => Ok((op::continuous::BATTLE_SUBSTITUTE, 0, 0, 0, 0)),
             ("reflect_battle_damage", [Expr { kind: ExprKind::Ident(t), .. }]) if t == "this" => Ok((op::continuous::REFLECT_BATTLE_DAMAGE, 0, 0, 0, 0)),
@@ -1104,7 +1122,7 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 0);
                 Ok(())
             }
-            "flipped" | "attacked" | "attacked_face_down" | "attacked_monster" | "battled" | "destroyed_by_battle" | "destroys_by_battle" => {
+            "flipped" | "attacked" | "attacked_face_down" | "attacked_monster" | "battled" | "destroyed_by_battle" | "destroys_by_battle" | "damage_step_end" | "tributed_for_summon" | "normal_draw" | "damage_calculation" => {
                 if !matches!(ev_args.as_slice(), [Expr { kind: ExprKind::Ident(t), .. }] if t == "this") {
                     return self.err(&ev.pos, format!("`{name}` takes `this`: when({name}(this))"));
                 }
@@ -1116,6 +1134,10 @@ impl Cx<'_> {
                     "destroys_by_battle" => op::event::BATTLE_DESTROYING,
                     "attacked_monster" => op::event::ATTACKED_MONSTER,
                     "battled" => op::event::BATTLED,
+                    "damage_step_end" => op::event::DAMAGE_STEP_END,
+                    "tributed_for_summon" => op::event::TRIBUTED_FOR_SUMMON,
+                    "normal_draw" => op::event::NORMAL_DRAW,
+                    "damage_calculation" => op::event::DAMAGE_CALCULATION,
                     _ => op::event::DESTROYED_BY_BATTLE,
                 });
                 put_smart(&mut self.out, 0);
@@ -1400,10 +1422,30 @@ impl Cx<'_> {
         Ok(())
     }
 
+    /// A `summon_condition:` that isn't `special_only`: its
+    /// `op::summon_rule` kind and number.
+    fn summon_rule(&self, e: &Expr) -> Result<Option<(u16, u32)>, Error> {
+        Ok(Some(match &e.kind {
+            ExprKind::Ident(f) if f == "not_from_graveyard" => (op::summon_rule::NOT_FROM_GRAVEYARD, 0),
+            ExprKind::Ident(f) if f == "no_normal_summon_while_controlling" => (op::summon_rule::NO_NORMAL_SUMMON_WITH_MONSTER, 0),
+            ExprKind::Ident(f) if f == "materials_only" => (op::summon_rule::MATERIALS_ONLY, 0),
+            ExprKind::Call(f, args) if f == "tribute_from_graveyard" => {
+                let [Expr { kind: ExprKind::Ident(r), pos }] = args.as_slice() else {
+                    return self.err(&e.pos, "`tribute_from_graveyard` takes a Type: tribute_from_graveyard(DRAGON)");
+                };
+                match constant(r).filter(|_| r.chars().all(|c| c.is_ascii_uppercase() || c == '_')) {
+                    Some(n) if RACES.iter().any(|x| x.eq_ignore_ascii_case(&r.replace('_', "-")) || x.eq_ignore_ascii_case(&r.replace('_', " "))) => (op::summon_rule::TRIBUTE_FROM_GRAVEYARD, n as u32),
+                    _ => return self.err(pos, "a Type: DRAGON, WARRIOR, ..."),
+                }
+            }
+            _ => return Ok(None),
+        }))
+    }
+
     /// `summon_condition: special_only(by = <card>)` → the card's code;
     /// `special_only` alone: its own (its `summon { ... }` procedure).
     fn special_only(&self, e: &Expr, own: u32) -> Result<u32, Error> {
-        let usage = "`summon_condition:` takes `special_only(by = <card>)` or `special_only`";
+        let usage = "`summon_condition:` takes `special_only(by = <card>)`, `special_only`, `not_from_graveyard`, `tribute_from_graveyard(<Type>)`, `no_normal_summon_while_controlling` or `materials_only`";
         if matches!(&e.kind, ExprKind::Ident(f) if f == "special_only") {
             return Ok(own);
         }
@@ -1631,6 +1673,8 @@ impl Cx<'_> {
                 ("target", "select", _) => select = flag(v).map_or_else(|| self.err(&v.pos, "`select` is `true` or `false`"), Ok)?,
                 ("target", "optional", ExprKind::Str(q)) => optional = Some(q.clone()),
                 ("target", "optional", _) => return self.err(&v.pos, "`optional` is the question asked first: optional = \"Also equip this card?\""),
+                ("target", "by", ExprKind::Var(p)) if p == "opp" => by_opp = true,
+                ("target", "by", _) => return self.err(&v.pos, "`by` is `$opp` (the opponent chooses this target)"),
                 ("target" | "select", "up_to", _) => up_to = flag(v).map_or_else(|| self.err(&v.pos, "`up_to` is `true` or `false`"), Ok)?,
                 ("sum", "face_up", _) => face_up = flag(v).map_or_else(|| self.err(&v.pos, "`face_up` is `true` or `false`"), Ok)?,
                 ("sum", _, _) => return self.err(&a.pos, format!("`sum` has no option `{n}` (it has `face_up`)")),
@@ -1652,7 +1696,7 @@ impl Cx<'_> {
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to`, `select` and `by = $opp`)")),
                 ("swap_atk_def" | "boost" | "keep_position" | "negate", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
                 // Bazoo the Soul-Eater; Zombyra the Dark.
-                ("boost", "until", ExprKind::Ident(u)) if u == "end_of_opponents_turn" || u == "face_up" => until = Some(u.clone()),
+                ("boost", "until", ExprKind::Ident(u)) if u == "end_of_opponents_turn" || u == "face_up" || u == "battle_phase_end" || u == "damage_calculation" => until = Some(u.clone()),
                 // Goblin Attack Force: till the End Phase of your next turn.
                 ("keep_position", "until", ExprKind::Ident(u)) if u == "end_of_next_turn" => until = Some(u.clone()),
                 ("negate", _, _) => return self.err(&a.pos, "`negate` as a step takes `until = end_of_turn`"),
@@ -1664,9 +1708,9 @@ impl Cx<'_> {
                 ("no_damage", _, _) => return self.err(&a.pos, "`no_damage` takes `until = end_of_next_turn`"),
                 ("no_battle_damage" | "cannot_be_destroyed_by_battle", _, _) => return self.err(&a.pos, format!("`{name}` takes `until = end_of_turn`")),
                 ("set_atk", "until", ExprKind::Ident(u)) if u == "damage_calculation" || u == "end_of_turn" || u == "battle_phase_end" => until = Some(u.clone()),
-                ("take_control", "until", ExprKind::Ident(u)) if u == "end_phase" || u == "battle_phase_end" => until = Some(u.clone()),
+                ("take_control", "until", ExprKind::Ident(u)) if u == "end_phase" || u == "battle_phase_end" || u == "your_end_phase" => until = Some(u.clone()),
                 ("set_atk", "until", _) => return self.err(&v.pos, "`until` is `damage_calculation`, `battle_phase_end` or `end_of_turn`"),
-                ("take_control", "until", _) => return self.err(&v.pos, "`until` is `end_phase` or `battle_phase_end`"),
+                ("take_control", "until", _) => return self.err(&v.pos, "`until` is `end_phase`, `your_end_phase` or `battle_phase_end` (none: for good)"),
                 ("set_atk" | "take_control", _, _) => return self.err(&a.pos, format!("`{name}` has no option `{n}` (it has `until`)")),
                 ("target", _, _) => return self.err(&a.pos, format!("`target` has no option `{n}` (it has `select`, `up_to` and `optional`)")),
                 ("flip", "flip_effects", _) => flip_effects = flag(v).map_or_else(|| self.err(&v.pos, "`flip_effects` is `true` or `false`"), Ok)?,
@@ -1762,7 +1806,7 @@ impl Cx<'_> {
                 }
                 self.op(Op::Target);
                 put_smart(&mut self.out, n);
-                let flags = if select { op::TARGET_SELECT } else { 0 } | if up_to { op::TARGET_UP_TO } else { 0 } | if optional.is_some() { op::TARGET_OPTIONAL } else { 0 };
+                let flags = if select { op::TARGET_SELECT } else { 0 } | if up_to { op::TARGET_UP_TO } else { 0 } | if optional.is_some() { op::TARGET_OPTIONAL } else { 0 } | if by_opp { op::TARGET_BY_OPP } else { 0 };
                 put_smart(&mut self.out, flags);
                 self.targets.push(n);
                 Ok(Ty::Unit)
@@ -1903,6 +1947,84 @@ impl Cx<'_> {
                 self.want(&args[0], pred, &[Ty::Players])?;
                 self.op(Op::FreeZones);
                 put_smart(&mut self.out, 2);
+                Ok(Ty::Int)
+            }
+            // Bark of Dark Ruler: "Pay LP (in multiples of 100 points)".
+            "paid_lp" | "battle_step" => {
+                self.arity(e, name, args, &[0], "nothing")?;
+                self.op(if name == "paid_lp" { Op::PaidLp } else { Op::BattleStep });
+                Ok(if name == "paid_lp" { Ty::Int } else { Ty::Bool })
+            }
+            "face_down_cannot_be_attacked" => {
+                self.arity(e, name, args, &[0], "nothing: face_down_cannot_be_attacked() (for the rest of this turn)")?;
+                self.op(Op::FaceDownSafe);
+                Ok(Ty::Unit)
+            }
+            "half_lp_paid_last_turn" => {
+                self.arity(e, name, args, &[1], "a player: half_lp_paid_last_turn($user)")?;
+                self.want(&args[0], pred, &[Ty::Players])?;
+                self.op(Op::HalfLpPaid);
+                Ok(Ty::Int)
+            }
+            "discarded_or_tributed" => {
+                let [p, Expr { kind: ExprKind::Ident(t), pos }] = args.as_slice() else {
+                    return self.err(&e.pos, "a player and a Type: discarded_or_tributed($user, DRAGON)");
+                };
+                let Some(k) = crate::effects::RACES.iter().position(|r| r.eq_ignore_ascii_case(t)) else { return self.err(pos, "a Type, like DRAGON") };
+                self.want(p, pred, &[Ty::Players])?;
+                self.op(Op::DiscardedOrTributed);
+                put_smart(&mut self.out, k as u16);
+                Ok(Ty::Int)
+            }
+            "level_sum_possible" | "select_level_sum" => {
+                self.arity(e, name, args, &[2, 3], "a Level and cards: select_level_sum($target.1.level, $user.monster_zone)")?;
+                self.want(&args[0], pred, &[Ty::Int])?;
+                self.want(&args[1], pred, &[Ty::Cards])?;
+                if name == "level_sum_possible" {
+                    self.op(Op::LevelSumPossible);
+                    return Ok(Ty::Bool);
+                }
+                self.op(Op::SelectLevelSum);
+                if let Some(s) = args.get(2) {
+                    let n = self.slot(s)?;
+                    self.store_out(n);
+                }
+                Ok(Ty::Cards)
+            }
+            // Embodiment of Apophis: `as_trap_monster(REPTILE, EARTH, 4, 1600,
+            // 1800), special_summon(this)`.
+            "as_trap_monster" => {
+                let usage = "a Type, an Attribute, a Level, ATK and DEF: as_trap_monster(REPTILE, EARTH, 4, 1600, 1800)";
+                let [Expr { kind: ExprKind::Ident(race), .. }, Expr { kind: ExprKind::Ident(attr), .. }, Expr { kind: ExprKind::Int(level), .. }, Expr { kind: ExprKind::Int(atk), .. }, Expr { kind: ExprKind::Int(def), .. }] = args.as_slice() else {
+                    return self.err(&e.pos, usage);
+                };
+                let race_ok = RACES.iter().any(|x| x.eq_ignore_ascii_case(&race.replace('_', "-")) || x.eq_ignore_ascii_case(&race.replace('_', " ")));
+                let attr_ok = ATTRIBUTES.iter().any(|x| x.eq_ignore_ascii_case(attr));
+                let (Some(r), Some(a)) = (constant(race).filter(|_| race_ok), constant(attr).filter(|_| attr_ok)) else { return self.err(&e.pos, usage) };
+                self.op(Op::AsTrapMonster);
+                for n in [r as i64, a as i64, *level, *atk, *def] {
+                    put_smart(&mut self.out, n as u16);
+                }
+                Ok(Ty::Unit)
+            }
+            "extra_attack" => {
+                self.arity(e, name, args, &[1], "monsters: extra_attack(all(face_up, this))")?;
+                self.want(&args[0], pred, &[Ty::Cards])?;
+                self.op(Op::ExtraAttack);
+                Ok(Ty::Unit)
+            }
+            "lp_amount" => {
+                let usage = "a step and the numbers it may reach: lp_amount(100, max(atk, attacking, $opp.monster_zone))";
+                let Some((Expr { kind: ExprKind::Int(step), .. }, rest)) = args.split_first() else { return self.err(&e.pos, usage) };
+                if rest.is_empty() || *step <= 0 {
+                    return self.err(&e.pos, usage);
+                }
+                for a in rest {
+                    self.want(a, pred, &[Ty::Int])?;
+                }
+                self.op(Op::LpAmount);
+                put_smart(&mut self.out, *step as u16);
+                put_smart(&mut self.out, rest.len() as u16);
                 Ok(Ty::Int)
             }
             "free_zones" => {
@@ -2333,9 +2455,6 @@ impl Cx<'_> {
             }
             "discard" | "tribute" | "take_control" | "negate_effect" | "negate_activation" | "negate_summon" => {
                 self.arity(e, name, args, &[1, 2], "the cards and, optionally, an out slot: discard(select(card, 1, $user.hand))")?;
-                if name == "take_control" && until.is_none() {
-                    return self.err(&e.pos, "`take_control` needs `until = end_phase`");
-                }
                 self.tributing = name == "tribute";
                 let cards = self.want(&args[0], pred, &[Ty::Cards]);
                 self.tributing = false;
@@ -2344,6 +2463,8 @@ impl Cx<'_> {
                     "discard" => Op::Discard,
                     "tribute" => Op::Tribute,
                     "take_control" if until.as_deref() == Some("battle_phase_end") => Op::TakeControlBattle,
+                    "take_control" if until.as_deref() == Some("your_end_phase") => Op::TakeControlYours,
+                    "take_control" if until.is_none() => Op::TakeControlKeep,
                     "take_control" => Op::TakeControl,
                     "negate_activation" => Op::NegateActivation,
                     "negate_summon" => Op::NegateSummon,
@@ -2476,7 +2597,12 @@ impl Cx<'_> {
                     if [&args[1], &args[2]].iter().any(|a| mentions(a, "atk") || mentions(a, "def")) {
                         return self.err(&e.pos, "a lasting `boost` can't read ATK or DEF");
                     }
-                    self.int(if u == "face_up" { 1 } else { 0 });
+                    self.int(match u {
+                        "face_up" => 1,
+                        "battle_phase_end" => 2,
+                        "damage_calculation" => 3,
+                        _ => 0,
+                    });
                     self.want(&args[0], pred, &[Ty::Cards])?;
                     self.op(Op::BoostLasting);
                     self.per_card(&args[1], Ty::Int);
@@ -2579,10 +2705,10 @@ impl Cx<'_> {
             }
             // Last Will.
             // Sinister Serpent: its `from: later;` effect, then.
-            "at_end_phase" => {
-                self.arity(e, name, args, &[1], "a player: at_end_phase($opp) (the card's `from: later;` effect resolves at the start of their next End Phase)")?;
+            "at_end_phase" | "at_end_phase_this_turn" => {
+                self.arity(e, name, args, &[1], "a player: at_end_phase($opp) (the card's `from: later;` effect resolves at the start of their next End Phase); at_end_phase_this_turn($user): in this turn's")?;
                 self.want(&args[0], pred, &[Ty::Players])?;
-                self.op(Op::Later);
+                self.op(if name == "at_end_phase" { Op::Later } else { Op::LaterThisTurn });
                 Ok(Ty::Unit)
             }
             "grant_this_turn" => {

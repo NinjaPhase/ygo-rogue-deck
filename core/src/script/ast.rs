@@ -18,8 +18,9 @@ pub struct CardDef {
     /// Material of a Fusion Summon (Mystical Sheep #1).
     pub substitute: bool,
     /// `summon_condition: special_only(by = elegant_egotist);`, or
-    /// `special_only;` (only by its own `summon { ... }`).
-    pub summon_condition: Option<Expr>,
+    /// `special_only;` (only by its own `summon { ... }`), or another
+    /// condition (`not_from_graveyard`); the field may be repeated.
+    pub summon_condition: Vec<Expr>,
     pub effects: Vec<EffectDef>,
 }
 

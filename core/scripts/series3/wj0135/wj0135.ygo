@@ -1,0 +1,17 @@
+// Weekly Shōnen Jump 2001 promotional card (OCG): 1 card with an effect.
+
+card amazoness_chain_master {
+    effect {
+        label: "When this card is destroyed by battle and sent to the GY: You can pay 1500 LP; look at your opponent's hand, then add 1 monster from their hand to your hand.";
+        // Not with an empty hand (its ruling).
+        condition: [ when(destroyed_by_battle(this)), count(card, $opp.hand) > 0 ];
+        optional: true;
+        prompt: "Pay 1500 LP to look at your opponent's hand and take 1 monster from it?";
+        cost: [ pay_lp($user, 1500) ];
+        resolve: [
+            look(all(card, $opp.hand)),
+            select(monster, 1, $opp.hand, 1),
+            to_other_hand($out.1)
+        ];
+    }
+}

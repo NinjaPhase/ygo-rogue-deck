@@ -855,13 +855,17 @@ impl Battle {
                 if !(m.position.is_face_up() || p == HUMAN) {
                     continue;
                 }
-                let Some(c) = self.duel.card(m.card) else { continue };
+                if self.duel.card(m.card).is_none() {
+                    continue;
+                }
+                // Printed stats; a Trap Monster's are its own (Embodiment of
+                // Apophis).
                 out.push(crate::scene::hud::StatPlate {
                     r,
                     atk: self.duel.atk(r),
                     def: self.duel.def(r),
-                    base_atk: c.atk,
-                    base_def: c.def,
+                    base_atk: self.duel.base_atk(r),
+                    base_def: self.duel.base_def(r),
                     defense: !m.position.is_attack(),
                 });
             }

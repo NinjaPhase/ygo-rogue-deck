@@ -145,6 +145,20 @@ pub enum Trigger {
     /// Zombyra the Dark), as that monster reaches the GY. The destroyed
     /// monster is the trigger's card.
     BattleDestroying,
+    /// The end of the Damage Step of this monster's attack, if damage
+    /// calculation was performed and it is still on the field
+    /// (`damage_step_end(this)`: Spear Dragon).
+    DamageStepEnd,
+    /// Its controller, the turn player, is about to conduct their normal
+    /// draw (Freed the Matchless General): activating it gives the draw up.
+    NormalDraw,
+    /// Damage calculation of a battle it is in starts
+    /// (`damage_calculation(this)`: Cipher Soldier).
+    DamageCalcStart,
+    /// It was Tributed for its player's Tribute Summon or Set, and is in
+    /// the GY; the monster summoned is the trigger's card
+    /// (`tributed_for_summon(this)`: Skull Knight #2).
+    TributedForSummon,
     /// This card inflicted battle damage to the opponent: after damage
     /// calculation (Masked Sorcerer).
     BattleDamage,
@@ -383,7 +397,7 @@ pub enum Continuous {
     EquippedLpScaledAtk,
     /// `grave_damage(n)`: each card sent to a GY deals its owner n damage
     /// (Skull Invitation).
-    GraveDamage { n: i32 },
+    GraveDamage { n: i32, monsters: bool },
     /// `unaffected_by_spells(<condition>)` (Deepsea Warrior).
     SpellImmune { pred: u16 },
     /// `cannot_be_attacked(<condition>)` (The Legendary Fisherman).
@@ -407,6 +421,9 @@ pub enum Continuous {
     /// controller's the filter holds for leaves the field, the rest go to
     /// the GY (Destiny Board).
     LeaveTogether { pred: u16 },
+    /// A rule of `op::rule::*` kind `kind` with its predicate, for the
+    /// rules that need nothing else (`negate_battle_destroyed`, ...).
+    Rule { kind: u16, pred: u16 },
     /// `destroy_unless(<condition>)`: face-up, it is destroyed whenever
     /// rules are checked and the condition doesn't hold (Tornado Wall
     /// without "Umi").

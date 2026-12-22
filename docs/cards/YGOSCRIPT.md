@@ -21,8 +21,9 @@ Premium Pack 1 and 2), Booster 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
 promos), and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
 Bible; `docs/cards/SERIES2_PORT.md`), and every OCG set up to and including
-Labyrinth of Nightmare (2001-07-21), with the promos before it (V Jump July
-2001, Structure Deck: Yugi, Expert 1 First Volume).
+Struggle of Chaos (2001-09-20), with the promos before it (V Jump July
+2001, Structure Deck: Yugi, Expert 1 First and Second Volume, Weekly
+Shōnen Jump, True Duel Monsters II and its guide book).
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
 
@@ -106,6 +107,10 @@ card fissure {
 | `summon { from: deck; label; cost; }` | The procedure from the Deck ("Must first be Special Summoned (from your Deck) by Tributing ..."): its player uses it from the monster its cost Tributes, as the card's own summon (Metalzoa: `cost: [ tribute(select(face_up & name == zoa & turns_equipped(metalmorph) >= 0, 1, $user.monster_zone)) ];`); the Deck is shuffled after (rule `deck-summon-procedures`). |
 | `summon_condition: special_only;` | Can't be Normal Summoned or Set; only its own `summon` procedure. |
 | `summon_condition: special_only(by = card);` | Only that card's effect summons it properly (Harpie Lady Sisters `by = elegant_egotist`, a Ritual Monster `by =` its Ritual Spell). |
+| `summon_condition: not_from_graveyard;` | It can't be Special Summoned from the GY (Dark Ruler Ha Des). Several conditions: `summon_condition: special_only, not_from_graveyard;` |
+| `summon_condition: tribute_from_graveyard(DRAGON);` | It is Special Summoned from the GY only by Tributing 1 monster of that Type its summoner controls, as the summoning card resolves: the player picks which; with none the card can't summon it, and no other card in the effect is offered for it (Tyrant Dragon, rule `summon-conditions`) |
+| `summon_condition: no_normal_summon_while_controlling;` | It can't be Normal Summoned (it can be Set) while its controller controls a monster (Cave Dragon) |
+| `summon_condition: materials_only;` | A Fusion Monster summoned only with its own `materials:`: no substitute (Dark Balter the Terrible, Ryu Senshi, Fiend Skull Dragon) |
 | `materials: [a, b];` | A Fusion Monster's Fusion Materials, one card each (repeat a name for 2 copies). Either art of a card with two ids (Dark Magician) is the material. |
 | `substitute: fusion_material;` | It may stand in for any 1 Fusion Material (Goddess with the Third Eye). |
 | `lists: { card: action, ... };` | The cards the text names and what it does with them: `lists: { armed_dragon_lv5: special_summon };`. |
@@ -277,7 +282,8 @@ as it was there, and `original_atk`/`original_def`. Its other stats read
 |---|---|---|
 | `all(filter, zones)` | Every card there that matches | As it resolves. `all(spell, $target.1)` filters cards already found |
 | `select(filter, n, zones[, out])` | The player picks `n` as it resolves | `up_to = true`: 1 to `n`, Done to stop. `select = true`: shown even with one choice from a Deck. `by = $opp`: the opponent picks, seeing the cards |
-| `target(filter, n, zones, slot)` | Picked as the effect activates, into `$target.slot` | At resolution the engine checks only that it is still the same card (rule `targets-are-cards`): followed if it moved within the field, gone if it left or was turned face-down. Re-check anything else with `all(filter, $target.1)`. `select = true` (only matters from a Deck); `up_to = true` (only on the effect's last `target`); `optional = "question"` (only on the last `target`): none up to `n`, the player asked the question first, so the count can make the target a choice of modes (Kunai with Chain: `target(face_up, count(attacking & !controlled, $target.1), $user.monster_zone, 2, optional = "Also equip ...?")`, rule `kunai-with-chain`). Never inside `if` |
+| `target(filter, n, zones, slot)` | Picked as the effect activates, into `$target.slot` | At resolution the engine checks only that it is still the same card (rule `targets-are-cards`): followed if it moved within the field, gone if it left or was turned face-down. Re-check anything else with `all(filter, $target.1)`. `select = true` (only matters from a Deck); `up_to = true` (only on the effect's last `target`); `optional = "question"` (only on the last `target`): none up to `n`, the player asked the question first, so the count can make the target a choice of modes (Kunai with Chain: `target(face_up, count(attacking & !controlled, $target.1), $user.monster_zone, 2, optional = "Also equip ...?")`, rule `kunai-with-chain`). `by = $opp` (only on the last `target`): the opponent picks it once the user has activated the card and chosen the rest (Soul Demolition: `target(monster, 1, $user.graveyard, 2, by = $opp)`). Never inside `if` |
+| `select_level_sum(level, cards[, out])` | The player picks among the cards until their Levels add up to exactly `level` | Picks that can't finish a sum aren't offered; Done only at the sum (The Puppet Magic of Dark Ruler: `banish(select_level_sum(sum(level, $target.1), all(card, $user.monster_zone), 2))`; check `level_sum_possible` in the target first) |
 | `target(cards, slot)` | Target known cards (Trap Hole: `target($event.card, 1)`) | |
 | `random(filter, n, zones)` | `n` at random (the duel's RNG) | White Magical Hat: `discard(random(card, 1, $opp.hand))` |
 | `top_of_deck(players, n)` | The top `n` of their Decks | |
@@ -351,6 +357,10 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `drew(who)` | `who` drew (once for cards drawn together). `outside = draw_phase`: not the Draw Phase's own draw (Appropriate) |
 | `drawn(this)` | This card was drawn (Parasite Paracide) |
 | `discarded(this, by = $opp)` | This card was discarded by the opponent's effect (Electric Snake) |
+| `damage_step_end(this)` | At the end of the Damage Step in which it attacked or was attacked, if it is still on the field (Spear Dragon) |
+| `tributed_for_summon(this)` | It was Tributed for a Tribute Summon or Set; `$event.card` the monster summoned (Skull Knight #2: `$event.card.race == FIEND`) |
+| `normal_draw(this)` | In its controller's Draw Phase, before the normal draw, while this card is face-up on the field: using the effect gives up that draw (Freed the Matchless General, rule `freed-draw`) |
+| `damage_calculation(this)` | At the start of damage calculation, when it attacks or is attacked (The Hunter with 7 Weapons, Cipher Soldier); it resolves before either player's damage calculation window (rule `damage-calculation-boosts`) |
 | `discarded_from_hand(who)` | `who` discarded (Forced Requisition, Magical Thorn); `discarded()` is how many, `reset_discarded()` marks them answered |
 | `returned_to_hand(who, by = who)` | `who`'s cards returned to the hand by `by`'s effect (Major Riot) |
 | `control_changed(this)` | This card changed control (Ameba) |
@@ -392,6 +402,10 @@ only in that Standby Phase (Curse of Fiend).
 | `monster_sent_to_graveyard(players)` | A monster on their field went to their GY this turn, by any means (destroyed, Tributed, sent); not a Token (Last Will) |
 | `has_summoned(players)` | They Normal, Flip or Special Summoned this turn; a Set doesn't count, a negated summon does (Dark Magic Curtain) |
 | `had_battle_phase(players)` | They conducted a Battle Phase this turn: not once past Main Phase 1 (Soul Exchange: `!had_battle_phase($user)`) |
+| `battle_step()` | It is the Battle Step of an attack: after the attack is declared, before the Damage Step (Spirit Ryu). Both players get a window there |
+| `half_lp_paid_last_turn(players)` | A number: half of each LP cost they paid during their own previous turn, each rounded up, added up (Life Absorbing Machine, rule `life-absorbing-machine`) |
+| `discarded_or_tributed(players, DRAGON)` | A number: their monsters of that Type discarded from the hand or Tributed this turn, by any means (Super Rejuvenation) |
+| `level_sum_possible(level, cards)` | Some of those cards' Levels add up to exactly `level` (The Puppet Magic of Dark Ruler; as a filter's test on the card being checked, the card's own `level`) |
 
 Conditions are checked as the effect activates (an "If ...:" is not
 checked again on resolution: rule
@@ -459,6 +473,8 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `gain_lp(player, n)` | |
 | `lose_lp(player, n)` | Not damage (The Immortal of Thunder) |
 | `pay_lp(player, n)`, `pay_lp(player, half)` | A cost: it can't be activated with less (half rounds down) |
+| `pay_lp(player, lp_amount(step, a, b, ...))` | The player chooses the amount as the card is activated: a multiple of `step`, from `step` up to the first multiple at or above the highest of `a`, `b`, ..., and no more than their LP (Bark of Dark Ruler: `lp_amount(100, max(atk, ...), max(def, ...))`, rule `bark-of-dark-ruler`) |
+| `paid_lp()` | A number: what this card paid with `lp_amount` (Bark of Dark Ruler: `boost(..., 0 - paid_lp(), 0 - paid_lp())`) |
 
 ### Stats and positions
 
@@ -487,6 +503,8 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `equip_monster(cards, monster, atk, def, control = true)` | As `equip_monster`, and the user takes control of the monster while it is equipped this way (Dark Necrofear) |
 | `move_equip(equip, monster)` | Tailor of the Fickle |
 | `take_control(cards, until = end_phase)` | Change of Heart |
+| `take_control(cards)` | For good (Possessed Dark Soul) |
+| `take_control(cards, until = your_end_phase)` | Until the End Phase of the user's next turn (Electromagnetic Bagworm) |
 | `give_control(cards)` | To the opponent, for good |
 | `switch_control(a, b)` | Invader of the Throne |
 
@@ -524,6 +542,10 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `battle_own_monster(cards)` | The attack's target becomes that monster of the attacker's controller's own, and the Damage Step goes on to damage calculation with it; its battle damage is that player's (Ancient Lamp, rule `ancient-lamp`) |
 | `cannot_be_destroyed_by_battle(players, until = end_of_turn)` | Their monsters, those summoned later too, can't be destroyed by battle for the rest of the turn (Waboku). As a lasting effect with a condition it is a rule (section 8) |
 | `at_end_phase(players)` | The card's `from: later;` effect resolves at the start of that player's next End Phase, not this turn's (Sinister Serpent: `at_end_phase($opp)`). Scheduled as this step runs, so put it before any step that could stop the resolution |
+| `at_end_phase_this_turn(players)` | As `at_end_phase`, in this turn's End Phase; activated in the End Phase, once the chain has resolved (Super Rejuvenation, rule `super-rejuvenation`) |
+| `extra_attack(cards)` | Those monsters can attack twice this turn (Gray Wing) |
+| `face_down_cannot_be_attacked()` | For the rest of the turn, no face-down Defense Position monster can be attacked (A Feint Plan) |
+| `as_trap_monster(RACE, ATTR, level, atk, def)` | The next Trap Card this effect Special Summons is a Normal Monster with these stats while on the field, and still a Trap Card (Embodiment of Apophis: `as_trap_monster(REPTILE, EARTH, 4, 1600, 1800), special_summon(this)`, rule `trap-monsters`) |
 | `grant_this_turn()` | The card's `from: granted;` effect becomes its user's for the rest of the turn (Last Will) |
 | `end_battle_phase()` | |
 | `no_battle_phase(players)` | They can't conduct their Battle Phase this turn. In `cost:`, an oath: a negated activation lifts it, a negated effect doesn't (Soul Exchange) |
@@ -593,6 +615,13 @@ face-up monster on the field (both sides unless a player is given). A
 | `attack_tribute(this)` | It declares an attack only by Tributing 1 other monster its controller controls (Panther Warrior, Insect Queen) |
 | `destroy_flip_summoned(filter)` | A monster it holds for is destroyed as its Flip Summon succeeds, by this card's controller, before its own effects (FLIP or "when Flip Summoned") start; no chain (Goblin Fan: `face_up & level <= 2`, rule `goblin-fan`) |
 | `piercing(this \| equipped)` | |
+| `piercing(filter)` | Every monster it holds for (Dragon's Rage: `face_up & race == DRAGON & controlled`) |
+| `negate_battle_destroyed(filter)` | A monster destroyed by battle with a monster the filter holds for has its effects negated, on the field and in the GY (Dark Ruler Ha Des: `face_up & race == FIEND & controlled`). The filter is tested on the monster that destroyed it; `$event.card` is the destroyed monster (Twin-Headed Wolf: `this_card & count(flip, $event.card) > 0 & ...`) |
+| `banish_battle_destroyed(filter)` | A monster a monster it holds for destroys by battle is banished instead of going to the GY (Lesser Fiend) |
+| `negate_spells_targeting(filter)`, `negate_traps_targeting(filter)` | A Spell (Trap) effect that targets a card it holds for is negated, and its card destroyed; a Continuous card or Equip that stays on it (a `link` or a bound card) is destroyed as soon as rules are checked (Freed the Matchless General, Tyrant Dragon, rule `negate-targeting-effects`) |
+| `opponent_cannot_attack(filter)` | The opponent's monsters can't attack a monster it holds for (Marauding Captain: `face_up & race == WARRIOR & controlled & !this_card`) |
+| `second_attack_if_monster(filter)` | A monster it holds for can attack twice each Battle Phase while the opponent controls a monster: never a direct attack with the second (Tyrant Dragon) |
+| `monster_grave_damage(n)` | Each time a monster is sent from a Monster Zone to a GY, its owner takes `n` (Fatal Abacus) |
 | `attacks(this, n)` | Attacks a turn (Hayabusa Knight) |
 | `attack_cost(this \| who, n)`, `attack_cost(who, deck = n)` | LP (or top Deck cards) to declare an attack |
 | `negate(filter)` | Negates face-up cards (Jinzo's `trap`, Imperial Order's `spell`); never its own card |
@@ -816,4 +845,7 @@ leave the card unimplemented and say why. Never approximate (rule
   Spells using the GY or Deck.
 - `lock_position` takes one Type.
 - `$event.destroys` sees `destroy`s only.
+- `target(..., by = $opp)` (the opponent picks the target, Soul Demolition)
+  works only as an effect's last target.
+- `lp_amount` only in `pay_lp` in a `cost:`.
 - Sigils and curses have no duel effects yet.

@@ -16,17 +16,38 @@ impl Duel {
 
     /// The printed ATK of the card at `r`.
     pub fn base_atk(&self, r: CardRef) -> i32 {
+        if let Some(t) = self.trap_monster_at(r) {
+            return t.atk;
+        }
         self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.atk)
+    }
+
+    /// The monster a Trap Card in a Monster Zone is (Embodiment of Apophis).
+    pub fn trap_monster_at(&self, r: CardRef) -> Option<crate::state::TrapMonster> {
+        self.field_card(r).filter(|_| r.loc == Location::Monster).and_then(|f| f.trap_monster)
     }
 
     /// The printed DEF of the card at `r`.
     pub fn base_def(&self, r: CardRef) -> i32 {
+        if let Some(t) = self.trap_monster_at(r) {
+            return t.def;
+        }
         self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.def)
     }
 
     /// ATK (`k` 0) or DEF (1): the printed value, plus its equips' and the
     /// field's boosts while it is face-up on the field.
     fn stat(&self, r: CardRef, k: usize) -> i32 {
+        // Cipher Soldier: during this damage calculation only, on top of
+        // whatever sets the ATK (Fairy Box).
+        let calc: i32 = match self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+            Some(m) => m.boosts.iter().filter(|&&(_, _, t)| t == super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| if k == 0 { a } else { d }).sum(),
+            None => 0,
+        };
+        (self.stat_before_calc(r, k) + calc).max(0)
+    }
+
+    fn stat_before_calc(&self, r: CardRef, k: usize) -> i32 {
         let on_field = r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up());
         if !on_field {
             return if k == 0 { self.base_atk(r) } else { self.base_def(r) };
@@ -108,7 +129,7 @@ impl Duel {
         // Past this turn (Bazoo the Soul-Eater, Zombyra the Dark).
         let lasting: i32 = self
             .field_card(r)
-            .map_or(0, |m| m.boosts.iter().filter(|&&(_, _, t)| self.turn <= t).map(|&(a, d, _)| if k == 0 { a } else { d }).sum());
+            .map_or(0, |m| m.boosts.iter().filter(|&&(_, _, t)| self.turn <= t && t != super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| if k == 0 { a } else { d }).sum());
         let equips = equips + turn + lasting;
         let races = self.races_of(r);
         let attributes = self.attributes_of(r);
@@ -254,6 +275,9 @@ impl Duel {
 
     /// The Level of the card at `r`.
     pub fn level_of(&self, r: CardRef) -> u8 {
+        if let Some(t) = self.trap_monster_at(r) {
+            return t.level;
+        }
         self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.level)
     }
 
@@ -267,6 +291,9 @@ impl Duel {
             }
             if let Some(d) = self.declared_race() {
                 return vec![crate::effects::RACES[d].to_string()];
+            }
+            if let Some(t) = self.trap_monster_at(r) {
+                return vec![crate::effects::RACES[t.race as usize].to_string()];
             }
         }
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect()
@@ -362,6 +389,9 @@ impl Duel {
                     return vec![crate::effects::ATTRIBUTES[d as usize].to_string()];
                 }
             }
+            if let Some(t) = self.trap_monster_at(r) {
+                return vec![crate::effects::ATTRIBUTES[t.attribute as usize].to_string()];
+            }
         }
         self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone()).into_iter().collect()
     }
@@ -370,7 +400,14 @@ impl Duel {
     /// turn (Mystic Probe), or by a face-up card's `negate(<filter>)`
     /// (Jinzo's Traps) that isn't negated itself.
     pub fn negated_at(&self, r: CardRef) -> bool {
-        self.negated_by(r, &self.rules(crate::script::op::rule::NEGATE), 2)
+        self.battle_negated_at(r) || self.negated_by(r, &self.rules(crate::script::op::rule::NEGATE), 2)
+    }
+
+    /// The card at `r` was destroyed by battle with Dark Ruler Ha Des's
+    /// Fiend: its effects are negated, on the field and in the GY, till it
+    /// leaves the GY (rule `negated-in-the-graveyard`).
+    pub(super) fn battle_negated_at(&self, r: CardRef) -> bool {
+        !self.battle_negated.is_empty() && self.tracked(r).is_some_and(|t| self.battle_negated.contains(&t))
     }
 
     /// [`Self::negated_at`] with the face-up cards' `negate` rules found
@@ -384,6 +421,11 @@ impl Duel {
             return true;
         }
         depth > 0 && negators.iter().any(|&(at, pred)| at != r && self.script_pred_on(at, pred, r) && !self.negated_by(at, negators, depth - 1))
+    }
+
+    /// [`Self::rules`] of the cards whose effects aren't negated.
+    pub(super) fn live_rules(&self, kind: u16) -> Vec<(CardRef, u16)> {
+        self.rules(kind).into_iter().filter(|&(at, _)| !self.negated_at(at)).collect()
     }
 
     /// The face-up cards with a rule of `kind` (`op::rule::*`): where each
@@ -409,6 +451,7 @@ impl Duel {
                         Continuous::Untargetable { pred } if kind == crate::script::op::rule::UNTARGETABLE => out.push((r, pred)),
                         Continuous::DestroyFlipSummoned { pred } if kind == crate::script::op::rule::DESTROY_FLIP_SUMMONED => out.push((r, pred)),
                         Continuous::LeaveTogether { pred } if kind == crate::script::op::rule::LEAVE_TOGETHER => out.push((r, pred)),
+                        Continuous::Rule { kind: k, pred } if k == kind => out.push((r, pred)),
                         _ => {}
                     }
                 }
@@ -479,7 +522,7 @@ impl Duel {
             for r in refs {
                 let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up()) else { continue };
                 let Some(card) = self.card(f.card) else { continue };
-                if self.negated_by(r, &negators, 2) {
+                if self.negated_by(r, &negators, 2) || self.battle_negated_at(r) {
                     continue;
                 }
                 for e in &card.effects {
@@ -551,6 +594,8 @@ impl Duel {
         self.continuous().into_iter().any(|(_, at, c)| match c {
             Continuous::Piercing => at == r,
             Continuous::EquippedPiercing => self.is_equipped_to(at, r),
+            // Dragon's Rage.
+            Continuous::Rule { kind: crate::script::op::rule::PIERCING_IF, pred } => self.script_pred_on(at, pred, r),
             _ => false,
         })
     }
@@ -608,6 +653,18 @@ impl Duel {
             })
             .max()
             .unwrap_or(1)
+            // Gray Wing: twice this turn. Tyrant Dragon: twice while the
+            // opponent controls a monster.
+            .max(if self.can_attack_twice(r) { 2 } else { 1 })
+    }
+
+    fn can_attack_twice(&self, r: CardRef) -> bool {
+        let turn = self.turn;
+        if self.tracked(r).is_some_and(|t| self.extra_attacks.contains(&(t, turn))) {
+            return true;
+        }
+        self.players[opponent(r.player)].monsters.iter().any(|m| m.is_some())
+            && self.live_rules(crate::script::op::rule::SECOND_ATTACK_IF_MONSTER).iter().any(|&(src, pred)| self.script_pred_on(src, pred, r))
     }
 
     /// `p`'s monsters can't attack (`cannot_attack`).

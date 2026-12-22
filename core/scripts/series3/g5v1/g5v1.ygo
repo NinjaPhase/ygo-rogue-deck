@@ -2,7 +2,8 @@
 // 2001-07-05): 1 card with an effect.
 
 // Its second sentence is the control "Masked Beast Des Gardius" gives when
-// it equips this card (rule `mask-of-remnants`).
+// it equips this card: its `equip_monster(..., control = true)` (rule
+// `mask-of-remnants`).
 card the_mask_of_remnants {
     lists: { masked_beast_des_gardius: mention };
     effect {

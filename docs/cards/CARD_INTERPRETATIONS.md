@@ -477,6 +477,22 @@ PSCT punctuation says where each part of the text goes.
   It is destroyed only when a face-up Toon World on the field is
   destroyed, not when Toon World leaves otherwise. (for review, was D190,
   D191)
+- `summon-conditions` - A card's `summon_condition:` is checked by every
+  summon of it, by any card. `not_from_graveyard`: no card Special Summons
+  it from the GY (Dark Ruler Ha Des). `tribute_from_graveyard(DRAGON)`: a
+  card that Special Summons it from the GY also Tributes 1 Dragon its
+  summoner controls as it resolves, the player picking; with none, the
+  card can't be activated for it (Tyrant Dragon; ygopro c94568601).
+  `no_normal_summon_while_controlling`: no Normal Summon while its
+  controller controls a monster; a Set still can (Cave Dragon).
+  `materials_only`: no substitute material (Dark Balter the Terrible).
+  (card text, for review)
+- `trap-monsters` - A Trap that Special Summons itself as a monster
+  (Embodiment of Apophis) is a Normal Monster with the given Type,
+  Attribute, Level, ATK and DEF while on the field, and still a Trap Card:
+  monster effects, battle and "monster" filters see it as a monster, and
+  cards that count Traps (Emergency Provisions) see it too. Off the field
+  it is only a Trap. (official rulings, for review)
 
 ## 8. Lasting effects
 
@@ -537,6 +553,38 @@ PSCT punctuation says where each part of the text goes.
   D127, D145)
 - `ending-the-battle-phase` - `end_battle_phase()`: no more attacks that
   turn, on to Main Phase 2 once the chain is done. (for review, was D110)
+- `damage-calculation-boosts` - "During damage calculation only" stat
+  changes from a monster's own effect (The Hunter with 7 Weapons, Cipher
+  Soldier) are a trigger at the start of damage calculation, resolved
+  before either player's damage calculation window; the boost is added on
+  top of any value set for that damage calculation (Fairy Box's 0 ATK
+  becomes 1000 for The Hunter) and ends with it. (Fairy Box ruling, for
+  review)
+- `negated-in-the-graveyard` - A monster destroyed by battle with a
+  monster a `negate_battle_destroyed` rule holds for has its effects
+  negated from the moment it is destroyed: its FLIP effect doesn't
+  activate, and its GY effects (Sangan) are negated there too, as long as
+  it stays in the GY. The rule's filter is tested on the monster that
+  destroyed it (Dark Ruler Ha Des: a face-up Fiend its controller
+  controls; Twin-Headed Wolf: itself, a FLIP monster destroyed, with
+  another face-up Fiend). (OCG rulings, for review)
+- `negate-targeting-effects` - Freed the Matchless General (Spells) and
+  Tyrant Dragon (Traps): an effect of that card type that targets the
+  protected card is negated as it resolves and its card destroyed, with
+  no chain. A Continuous Spell/Trap still targeting it on the field (a
+  `link` such as Spellbinding Circle, or a card bound to it) is destroyed
+  as soon as rules are checked, even one already there when the
+  protection began; a plain Equip Spell's effect has resolved already and
+  stays. (OCG rulings, for review)
+- `tyrant-dragon-second-attack` - Tyrant Dragon's second attack exists
+  only while the opponent controls a monster, and it is never a direct
+  attack. (card text, for review)
+- `gray-wing` - "During your Main Phase 1" is a turn in which its
+  controller hasn't conducted a Battle Phase yet (`!had_battle_phase`).
+  (card text, for review)
+- `battle-step-window` - After an attack is declared, the attacking
+  player also gets a window in the Battle Step, after the opponent's, if
+  they have something to use there (Spirit Ryu). (game rule)
 
 ## 10. Moving cards and ownership
 
@@ -899,9 +947,77 @@ Alphabetical.
   resolves right after Bait Doll, which is shuffled into the Deck first. A
   Trap that can't be activated is destroyed face-down; any other card
   stays Set. (OCG rulings, ygopro c7165085, for review)
-- `mask-of-remnants` - Only its activation is scripted: it shuffles
-  itself into the Deck. Its control effect belongs to Masked Beast Des
-  Gardius, which isn't scripted yet. (card text, for review)
+- `mask-of-remnants` - Its activation shuffles itself into the Deck. Its
+  control effect is Masked Beast Des Gardius's: Des Gardius equips it from
+  the Deck (`equip_monster(..., control = true)`), and its user controls
+  the equipped monster while it is equipped. (card text, for review)
+- `des-gardius` - Its summon Tributes Grand Tiki Elder or Melchid the
+  Four-Face Beast first, then any 1 other monster. When it is sent from
+  the field to the GY, its trigger targets 1 face-up monster the opponent
+  controls and equips The Mask of Remnants from its controller's Deck to
+  it (no target: no activation; no Mask in the Deck: nothing). (card
+  text, ygopro c48948935, for review)
+- `possessed-dark-soul` - Tributed as a cost, it takes control of every
+  face-up Level 3 or lower monster the opponent controls, for good.
+  (card text, for review)
+- `skull-knight-2` - It triggers when Tributed for the Tribute Summon or
+  Set of a Fiend; the summon must succeed. A Set Fiend counts by its own
+  Type. It Special Summons 1 "Skull Knight #2" from the Deck. (OCG
+  rulings, for review)
+- `bark-of-dark-ruler` - Activated in damage calculation (its Damage Step
+  window) while a Fiend its user controls battles: the user declares an
+  amount in multiples of 100, from 100 up to the first multiple at or
+  above the higher of the opponent's battling monster's ATK and DEF, and no more than their LP, and pays it as the
+  cost; that monster loses that much ATK and DEF until the end of the
+  turn. (OCG rulings, for review)
+- `fatal-abacus` - Each monster sent from a Monster Zone to a GY costs
+  its owner 500 LP, whatever sent it. Two Fatal Abacus deal 500 each, and
+  Skull Invitation copies now add up the same way. (card text, for
+  review)
+- `life-absorbing-machine` - In its controller's Standby Phase they gain
+  half of each LP cost they paid during their own previous turn, each
+  rounded up, added together. Costs only, not damage or lost LP. (OCG
+  rulings, for review)
+- `puppet-magic` - The Puppet Magic of Dark Ruler banishes monsters its
+  user controls whose Levels add up to exactly the target's Level;
+  face-down monsters may be banished, by their Levels (an earlier
+  official ruling). (OCG rulings, for review)
+- `soul-demolition` - Its user pays 500 LP and targets 1 monster in the
+  opponent's GY; the opponent then targets 1 monster in the user's GY, as
+  the card's second target, at activation. Both are banished. It is
+  activated only while its user controls a face-up Fiend. (OCG rulings,
+  for review)
+- `double-snare` - "A card that has an effect that negates Traps" is a
+  list of names: Jinzo, Royal Decree, Tyrant Dragon, Fiend Skull Dragon,
+  The Dragon's Bead and Sorcerer of Dark Magic. (official list, for
+  review)
+- `freed-draw` - Freed the Matchless General's effect is offered in its
+  controller's Draw Phase before the normal draw; once activated, the
+  draw is given up even if the effect is negated. With two Freeds only the
+  first to resolve searches. (OCG rulings, for review)
+- `super-rejuvenation` - Activated in the End Phase, it draws as soon as
+  the chain has resolved; activated earlier, at the start of this turn's
+  End Phase. It counts Dragons discarded from the hand or Tributed this
+  turn by any means, before or after it was activated. (OCG rulings, for
+  review)
+- `emergency-provisions` - It sends any number of its user's other
+  Spell/Trap Cards on the field, including a Trap Monster (Embodiment of
+  Apophis) and a monster used as an Equip Card. (OCG rulings, for review)
+- `array-of-revealing-light` - The Type is declared as the card is
+  activated (a cost), not as it resolves. (OCG rulings, for review)
+- `stamping-destruction` - The 500 damage goes to the destroyed card's
+  controller at the time it was destroyed. (card text, for review)
+- `spear-dragon` - It changes to Defense Position at the end of the
+  Damage Step if it attacked and is still on the field. (card text, for
+  review)
+- `rigorous-reaver` - When flipped by an attack, each player discards 1
+  card of their own choice; a player with no hand discards nothing.
+  (card text, for review)
+- `virus-cannon` - The opponent chooses which Spells to send from their
+  Deck, as many as monsters were Tributed. (OCG ruling, for review)
+- `amazoness-chain-master` - Its trigger needs the opponent to have a
+  card in hand: the user looks at the hand and takes 1 monster from it, if
+  there is one. (OCG ruling, for review)
 - `coins` - `call_coin()` asks Heads or Tails as it resolves and is true if
   right; `toss_coins(n)` is the number of Heads. (for review, was D98,
   D116)

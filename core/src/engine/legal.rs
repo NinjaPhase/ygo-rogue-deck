@@ -234,6 +234,10 @@ impl Duel {
             if !card.can_normal_summon() || self.special_only(id) {
                 continue;
             }
+            // Cave Dragon: not Normal Summoned while its player controls a
+            // monster; a Set still is.
+            let summon_ok = self.summon_rule(id, crate::script::op::summon_rule::NO_NORMAL_SUMMON_WITH_MONSTER).is_none()
+                || self.players[p].monsters.iter().all(|m| m.is_none());
             // Swift Gaia the Fierce Knight: the only card in the hand, a
             // Normal Summon (not a Set) without Tributing too.
             if card.tributes_required() > 0
@@ -248,7 +252,7 @@ impl Duel {
             for tributes in self.tribute_options(p, card.tributes_required()) {
                 // Dark Magic Curtain, Jam Breeding Machine: no Summons,
                 // but a Normal Set.
-                if !self.summon_locked(p, 0) && !self.summon_banned(p, id) {
+                if !self.summon_locked(p, 0) && !self.summon_banned(p, id) && summon_ok {
                     out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
                 }
                 out.push(Action::SetMonster { hand_idx, tributes });
@@ -281,6 +285,48 @@ impl Duel {
     /// special_only(by = ...)`: Harpie Lady Sisters).
     pub(super) fn special_only(&self, id: CardId) -> bool {
         self.db.script(id).is_some_and(|s| !s.special_only.is_empty())
+    }
+
+    /// `id`'s `summon_condition:` of `op::summon_rule` kind `kind`: its
+    /// number (a Type's index).
+    pub(super) fn summon_rule(&self, id: CardId, kind: u16) -> Option<u32> {
+        self.db.script(id)?.summon_rules.iter().find(|&&(k, _)| k == kind).map(|&(_, n)| n)
+    }
+
+    /// Whether the card at `r` may be Special Summoned from where it is
+    /// by `p`, as its summon conditions go: Dark Ruler Ha Des never from
+    /// the GY; Tyrant Dragon from the GY only with a monster of the Type
+    /// for `p` to Tribute (rule `summon-conditions`).
+    pub(super) fn summon_conditions_allow(&self, p: PlayerId, r: CardRef) -> bool {
+        let Some(id) = self.card_at(r) else { return false };
+        if r.loc != Location::Grave {
+            return true;
+        }
+        if self.summon_rule(id, crate::script::op::summon_rule::NOT_FROM_GRAVEYARD).is_some() {
+            return false;
+        }
+        match self.summon_rule(id, crate::script::op::summon_rule::TRIBUTE_FROM_GRAVEYARD) {
+            Some(race) => !self.grave_summon_tributes(p, race).is_empty(),
+            None => true,
+        }
+    }
+
+    /// The monsters `p` controls that are of Type `race` (`effects::RACES`
+    /// index), face-down ones by their own Type, and can be Tributed:
+    /// Tyrant Dragon's Tribute to come from the GY.
+    pub(super) fn grave_summon_tributes(&self, p: PlayerId, race: u32) -> Vec<CardRef> {
+        if self.no_tributes() {
+            return Vec::new();
+        }
+        let want = crate::effects::RACES.get(race as usize).copied().unwrap_or_default();
+        (0..MONSTER_ZONES)
+            .map(|z| CardRef::monster(p, z))
+            .filter(|&r| {
+                let face_down = self.field_card(r).is_some_and(|f| !f.position.is_face_up());
+                let races = if face_down { self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect() } else { self.races_of(r) };
+                self.field_card(r).is_some() && races.iter().any(|x| x.eq_ignore_ascii_case(want))
+            })
+            .collect()
     }
 
     /// Every way for `p` to Tribute `n` monsters for a Tribute Summon
@@ -814,6 +860,8 @@ impl Duel {
                 continue;
             }
             let Some(materials) = self.db.script(fusion).map(|s| s.materials.clone()).filter(|m| !m.is_empty()) else { continue };
+            // Dark Balter the Terrible: its own materials only.
+            let materials_only = self.summon_rule(fusion, crate::script::op::summon_rule::MATERIALS_ONLY).is_some();
             // Each set is the cards picked so far and whether one of them
             // stands in for a material it isn't (a substitute: Mystical
             // Sheep #1). Only one may, and the rest must be the right ones.
@@ -831,7 +879,7 @@ impl Duel {
                                 // Either art of a card with two (Dark Magician).
                                 if self.db.alt_art(id) == self.db.alt_art(want) {
                                     Some((r, false))
-                                } else if !substituted && self.db.script(id).is_some_and(|s| s.substitute) {
+                                } else if !substituted && !materials_only && self.db.script(id).is_some_and(|s| s.substitute) {
                                     Some((r, true))
                                 } else {
                                     None

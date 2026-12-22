@@ -1,0 +1,67 @@
+// Yu-Gi-Oh! True Duel Monsters II: Inherited Memories promotional cards
+// (OCG): 5 cards with effects.
+
+card fairy_king_truesdale {
+    effect {
+        label: "While this card is in Defense Position, all Plant-Type monsters you control gain 500 ATK and DEF.";
+        continuous: [ boost(race == PLANT & controlled, 500, 500, while = count(face_up & defense_position, this) > 0) ];
+    }
+}
+
+// Its gain is a trigger as damage calculation starts (rule
+// `damage-calculation-boosts`).
+card cipher_soldier {
+    effect {
+        label: "If this card battles a Warrior-Type monster, during damage calculation: This card gains 2000 ATK and DEF during that damage calculation only.";
+        condition: [ when(damage_calculation(this)), count(face_up & race == WARRIOR & (attacking | being_attacked), $opp.monster_zone) > 0 ];
+        resolve: [ boost(all(face_up, this), 2000, 2000, until = damage_calculation) ];
+    }
+}
+
+// "If this card is destroyed by battle": `$event.card` is the monster
+// that destroyed it.
+card slate_warrior {
+    effect {
+        label: "FLIP: This card gains 500 ATK and DEF.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ boost(all(face_up, this), 500, 500, until = face_up) ];
+    }
+    effect {
+        label: "If this card is destroyed by battle: The monster that destroyed it loses 500 ATK and DEF.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ boost(all(face_up, $event.card), -500, -500, until = face_up) ];
+    }
+}
+
+card electromagnetic_bagworm {
+    effect {
+        label: "FLIP: Target 1 Machine-Type monster your opponent controls; take control of that target until your next End Phase.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(face_up & race == MACHINE, 1, $opp.monster_zone, 1),
+            take_control(all(face_up & race == MACHINE, $target.1), until = your_end_phase)
+        ];
+    }
+    effect {
+        label: "If this card is destroyed by battle: The monster that destroyed it loses 500 ATK and DEF.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ boost(all(face_up, $event.card), -500, -500, until = face_up) ];
+    }
+}
+
+card rigorous_reaver {
+    effect {
+        label: "FLIP: Each player discards 1 card.";
+        // Each picks their own.
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            discard(select(card, 1, $user.hand)),
+            discard(select(card, 1, $opp.hand, by = $opp))
+        ];
+    }
+    effect {
+        label: "If this card is destroyed by battle: The monster that destroyed it loses 500 ATK and DEF.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ boost(all(face_up, $event.card), -500, -500, until = face_up) ];
+    }
+}

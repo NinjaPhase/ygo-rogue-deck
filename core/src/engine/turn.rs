@@ -44,8 +44,13 @@ impl Duel {
         // The Battle Phase ends (Vampire Baby, Goblin Attack Force).
         if self.phase == Phase::Battle && phase != Phase::Battle {
             self.phase_triggers(tp, Trigger::BattleEnd);
-            // Fairy Box's ATK lasts till here.
+            // Fairy Box's ATK lasts till here, and Spirit Ryu's boost.
             self.battle_atk.clear();
+            for p in &mut self.players {
+                for m in p.monsters.iter_mut().flatten() {
+                    m.boosts.retain(|&(_, _, t)| t != super::script::BATTLE_PHASE_BOOST);
+                }
+            }
             // Sword of Dragon's Soul's Dragons.
             for t in std::mem::take(&mut self.doomed_at_battle_end) {
                 if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
@@ -73,7 +78,12 @@ impl Duel {
         ev.push(Event::PhaseChanged { player: tp, phase });
         match phase {
             // The first player skips their first draw.
-            Phase::Draw if self.turn > 1 => self.draw(tp, ev),
+            // Freed the Matchless General may replace it.
+            Phase::Draw if self.turn > 1 => {
+                if !self.normal_draw_triggers(tp) {
+                    self.draw(tp, ev);
+                }
+            }
             Phase::Standby => {
                 self.timed_returns(tp, ev);
                 self.count_standby_phase(tp);
@@ -83,7 +93,8 @@ impl Duel {
                 self.count_end_phase(tp, ev);
                 // Effects scheduled for this End Phase (Sinister Serpent).
                 let turn = self.turn;
-                let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| l.whose == tp && turn > l.turn);
+                let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| if l.same_turn { l.turn == turn } else { l.whose == tp && turn > l.turn });
+                let rest: Vec<Later> = rest.into_iter().filter(|l| !l.same_turn || l.turn > turn).collect();
                 self.laters = rest;
                 self.spawned.extend(due.into_iter().map(Todo::RunLater));
                 self.phase_triggers(tp, Trigger::EndPhase);
@@ -93,6 +104,25 @@ impl Duel {
         if matches!(phase, Phase::Draw | Phase::Standby | Phase::Battle | Phase::End) {
             self.spawned.push(Todo::Window { responder: opponent(tp), cause: WindowCause::Phase(phase) });
         }
+    }
+
+    /// `tp`'s face-up monsters whose effect may replace the normal draw
+    /// (Freed the Matchless General) wait to be activated, and the draw
+    /// after them: whether there were any.
+    fn normal_draw_triggers(&mut self, tp: PlayerId) -> bool {
+        let mut any = false;
+        for z in 0..MONSTER_ZONES {
+            let r = CardRef::monster(tp, z);
+            let Some(card) = self.field_card(r).filter(|m| m.position.is_face_up()).map(|m| m.card) else { continue };
+            if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::NormalDraw)) {
+                self.spawn_trigger(r, card, Trigger::NormalDraw, None);
+                any = true;
+            }
+        }
+        if any {
+            self.spawned.push(Todo::NormalDraw { player: tp });
+        }
+        any
     }
 
     /// The Standby Phase (`Trigger::Standby`) or End Phase
@@ -295,6 +325,7 @@ impl Duel {
             picked: Vec::new(),
             ordered: false,
             ritual: None,
+            sum_exact: false,
             attack: None,
         });
         true
@@ -322,7 +353,7 @@ impl Duel {
             let moved = self.players[player].hand.remove(r.idx);
             self.put_in_grave(player, moved, false);
             ev.push(Event::Discard { player, card: moved.id });
-            self.note_discard(player);
+            self.note_discard(player, moved.id);
         }
         self.end_turn(player, ev);
     }

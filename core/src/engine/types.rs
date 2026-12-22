@@ -181,6 +181,8 @@ pub struct Later {
     pub card: CardId,
     pub owner: PlayerId,
     pub effect: usize,
+    /// In the End Phase of `turn` itself, whoever's (Super Rejuvenation).
+    pub same_turn: bool,
 }
 
 /// A card that went to a GY this turn, and why (`destroyed_in_battle`,
@@ -319,6 +321,9 @@ pub(super) struct Picking {
     /// leave a way to finish (none more than needed) and stops with
     /// `Pass` once the Levels are made; `picked` holds the picks.
     pub(super) ritual: Option<i32>,
+    /// With `ritual`: the Levels must make exactly that number, any cards
+    /// (The Puppet Magic of Dark Ruler's banish).
+    pub(super) sum_exact: bool,
     /// The monster to Tribute for an attack, not an effect's pick (Panther
     /// Warrior): the attacker's zone and its target, attacking once picked.
     pub(super) attack: Option<(usize, AttackTarget)>,
@@ -374,7 +379,9 @@ pub(super) enum Todo {
     /// they are, which card) go to the GY, after the effects that
     /// damage calculation set off (FLIP, `attacked`) have resolved.
     /// `by[k]`: the monster that destroyed `destroyed[k]` by battle.
-    DamageEnd { destroyed: [Option<(CardRef, CardId)>; 2], by: [Option<(CardRef, CardId)>; 2] },
+    /// `attacker`: the attacking monster, if damage calculation was
+    /// performed (Spear Dragon's `damage_step_end`).
+    DamageEnd { destroyed: [Option<(CardRef, CardId)>; 2], by: [Option<(CardRef, CardId)>; 2], attacker: Option<(CardRef, Tracked)> },
     /// A monster is being summoned: each player may negate it (Solemn
     /// Judgment), then it succeeds (`SummonDone`).
     WouldSummon { r: CardRef, card: CardId, kind: SummonKind },
@@ -390,6 +397,9 @@ pub(super) enum Todo {
     /// The chain is done: `player` Normal Summons or Sets 1 monster for the
     /// effect of `card` (`normal_summon_or_set`).
     EffectSummon { player: PlayerId, card: CardId },
+    /// The turn player's normal draw, after the effects that may replace it
+    /// (Freed the Matchless General): not if one was activated.
+    NormalDraw { player: PlayerId },
 }
 
 /// How a monster is being summoned.

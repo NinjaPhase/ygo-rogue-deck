@@ -121,6 +121,12 @@ pub struct FieldCard {
     /// Surgery).
     #[serde(default)]
     pub declared: Option<u16>,
+    /// The LP its `lp_amount` cost paid (Bark of Dark Ruler).
+    #[serde(default)]
+    pub paid_lp: i32,
+    /// A Trap Card that is a monster here (Embodiment of Apophis).
+    #[serde(default)]
+    pub trap_monster: Option<TrapMonster>,
     /// The Mirror Walls it attacked while face-up (where they are): its
     /// ATK is halved while each stays.
     #[serde(default)]
@@ -238,6 +244,18 @@ pub struct FieldCard {
     pub attacks_this_turn: u8,
 }
 
+/// A Trap Card Special Summoned as a monster (Embodiment of Apophis): the
+/// monster it is, a Normal Monster with these (Type and Attribute as
+/// indices in `effects::RACES` and `effects::ATTRIBUTES`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrapMonster {
+    pub race: u8,
+    pub attribute: u8,
+    pub level: u8,
+    pub atk: i32,
+    pub def: i32,
+}
+
 /// What a card attached to a monster (`equipped_to`) is to it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tie {
@@ -296,6 +314,8 @@ impl FieldCard {
             kept_until: None,
             battle_kills: Vec::new(),
             declared: None,
+            paid_lp: 0,
+            trap_monster: None,
             halved_by: Vec::new(),
             locks: Vec::new(),
             named: None,

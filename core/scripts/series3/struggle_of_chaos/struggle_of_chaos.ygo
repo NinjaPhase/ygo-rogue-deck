@@ -1,0 +1,528 @@
+// Struggle of Chaos (OCG, 2001-09-20): 45 cards with effects, in its three
+// themes: Fiends, Warriors and Dragons.
+
+// Fiends.
+
+card dark_ruler_ha_des {
+    summon_condition: not_from_graveyard;
+    effect {
+        label: "Cannot be Special Summoned from the GY. Negate the effects of monsters destroyed by battle with Fiend monsters you control.";
+        // The monster tested is the one that destroyed; it is the Fiend.
+        continuous: [ negate_battle_destroyed(face_up & race == FIEND & controlled) ];
+    }
+}
+
+card lesser_fiend {
+    effect {
+        label: "(This card is always treated as an \"Archfiend\" card.) Banish any monster destroyed by battle with this card.";
+        continuous: [ banish_battle_destroyed(this_card) ];
+    }
+}
+
+card possessed_dark_soul {
+    effect {
+        label: "You can Tribute this face-up card; take control of all face-up Level 3 or lower monsters your opponent currently controls.";
+        cost: [ tribute(this) ];
+        // With fewer free zones than monsters, the player takes the ones
+        // they choose and the rest are destroyed (rule
+        // `possessed-dark-soul`).
+        resolve: [
+            if(count(face_up & level <= 3, $opp.monster_zone) > free_zones($user), [
+                select(face_up & level <= 3, free_zones($user), $opp.monster_zone, 1),
+                take_control($out.1),
+                destroy(all(face_up & level <= 3, $opp.monster_zone))
+            ], [
+                take_control(all(face_up & level <= 3, $opp.monster_zone))
+            ])
+        ];
+    }
+}
+
+card winged_minion {
+    effect {
+        label: "Tribute this face-up card. Select 1 face-up Fiend-Type monster on the field. Increase the ATK and DEF of the monster by 700 points as long as it remains face-up on the field.";
+        cost: [ tribute(this) ];
+        resolve: [
+            target(face_up & race == FIEND & other, 1, ($user | $opp).monster_zone, 1),
+            boost(all(face_up, $target.1), 700, 700, until = face_up)
+        ];
+    }
+}
+
+card skull_knight_2 {
+    effect {
+        label: "If you Tribute Summon a Fiend-Type monster by Tributing this monster, Special Summon 1 \"Skull Knight #2\" from your Deck. Then shuffle your Deck.";
+        // The summon succeeded (a negated one leaves nothing on the field);
+        // a Set monster's Type is its own (rule `skull-knight-2`).
+        condition: [ when(tributed_for_summon(this)), $event.card.race == FIEND, count(on_field, $event.card) > 0 ];
+        resolve: [ special_summon(select(name == skull_knight_2, 1, $user.deck, select = true)) ];
+    }
+}
+
+card ryu_kishin_clown {
+    effect {
+        label: "When this card is Summoned (including Flip Summon and Special Summon), select 1 face-up monster on the field and change its battle position.";
+        condition: [ when(summoned(this, NORMAL | FLIP | SPECIAL)) ];
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            change_position(all(face_up, $target.1), position = other)
+        ];
+    }
+}
+
+card twin_headed_wolf {
+    effect {
+        label: "While you control another Fiend monster, negate the effects of Flip monsters destroyed by battle with this card.";
+        continuous: [ negate_battle_destroyed(this_card & count(flip, $event.card) > 0 & count(face_up & race == FIEND & other, $user.monster_zone) > 0) ];
+    }
+}
+
+card bark_of_dark_ruler {
+    effect {
+        label: "If a Fiend-Type monster you control battles, during the Damage Step: Pay LP (in multiples of 100 points), then target the opponent's battling monster; that opponent's monster loses that much ATK and DEF, until the end of this turn.";
+        // The Damage Step's window is damage calculation (rule
+        // `bark-of-dark-ruler`). Never more LP than its ATK or DEF needs.
+        condition: [
+            during(($user | $opp).damage_calculation),
+            count(face_up & race == FIEND & (attacking | being_attacked), $user.monster_zone) > 0
+        ];
+        cost: [ pay_lp($user, lp_amount(100, max(atk, attacking | being_attacked, $opp.monster_zone), max(def, attacking | being_attacked, $opp.monster_zone))) ];
+        resolve: [
+            target(attacking | being_attacked, 1, $opp.monster_zone, 1),
+            boost(all(face_up, $target.1), 0 - paid_lp(), 0 - paid_lp(), until = end_of_turn)
+        ];
+    }
+}
+
+card fatal_abacus {
+    effect {
+        label: "Each time 1 monster is sent from the field to the Graveyard, inflict 500 points of damage per card to the respective card owner's Life Points.";
+        continuous: [ monster_grave_damage(500) ];
+    }
+}
+
+card life_absorbing_machine {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During your Standby Phase, gain Life Points equal to half of the total Life Points you paid during your last turn.";
+        // Half of each payment, rounded up (rule `life-absorbing-machine`).
+        condition: [ during($user.standby_phase), half_lp_paid_last_turn($user) > 0 ];
+        resolve: [ gain_lp($user, half_lp_paid_last_turn($user)) ];
+    }
+}
+
+card the_puppet_magic_of_dark_ruler {
+    effect {
+        label: "Select 1 Fiend-Type monster from your Graveyard. Remove from play monsters on your side of the field whose total Levels exactly equal the Level of the selected Fiend-Type monster. Then Special Summon the selected monster from your Graveyard.";
+        resolve: [
+            // Face-down monsters may be banished (rule `puppet-magic`).
+            target(monster & race == FIEND & summonable & level_sum_possible(level, all(card, $user.monster_zone)), 1, $user.graveyard, 1),
+            select_level_sum(sum(level, $target.1), all(card, $user.monster_zone), 2),
+            banish($out.2),
+            count(card, $out.2) > 0,
+            special_summon($target.1)
+        ];
+    }
+}
+
+card soul_demolition {
+    effect {
+        label: "You can only activate this card's effect when you have a Fiend-Type monster on your side of the field. Pay 500 Life Points to use this effect. Both players select 1 Monster Card from their opponent's Graveyard. Remove the selected cards from play.";
+        condition: [ count(face_up & race == FIEND, $user.monster_zone) > 0 ];
+        cost: [ pay_lp($user, 500) ];
+        resolve: [
+            target(monster, 1, $opp.graveyard, 1),
+            target(monster, 1, $user.graveyard, 2, by = $opp),
+            banish($target.1 | $target.2)
+        ];
+    }
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: same;
+        from: field;
+        speed: quick;
+        condition: [ count(face_up & race == FIEND, $user.monster_zone) > 0 ];
+        cost: [ pay_lp($user, 500) ];
+        resolve: [
+            target(monster, 1, $opp.graveyard, 1),
+            target(monster, 1, $user.graveyard, 2, by = $opp),
+            banish($target.1 | $target.2)
+        ];
+    }
+}
+
+card double_snare {
+    lists: { jinzo: mention, royal_decree: mention, tyrant_dragon: mention, fiend_skull_dragon: mention, the_dragons_bead: mention, sorcerer_of_dark_magic: mention };
+    effect {
+        label: "Destroy 1 face-up card on the field that has an effect that negates Trap Cards' effects.";
+        // The cards that do, by name (rule `double-snare`).
+        resolve: [
+            target(face_up & (name == jinzo | name == royal_decree | name == tyrant_dragon | name == fiend_skull_dragon | name == the_dragons_bead | name == sorcerer_of_dark_magic), 1, ($user | $opp).field, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+// Warriors.
+
+card freed_the_matchless_general {
+    effect {
+        label: "Negate any Spell effects that target this card, and if you do, destroy that Spell Card. During your Draw Phase, instead of conducting your normal draw: You can add 1 Level 4 or lower Warrior-Type monster from your Deck to your hand. This card must be face-up on the field to activate and to resolve this effect.";
+        continuous: [ negate_spells_targeting(this_card) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(normal_draw(this)) ];
+        optional: true;
+        prompt: "Add 1 Level 4 or lower Warrior-Type monster from your Deck to your hand instead of drawing?";
+        resolve: [
+            count(face_up, this) > 0,
+            add_to_hand(select(monster & race == WARRIOR & level <= 4, 1, $user.deck, select = true))
+        ];
+    }
+}
+
+card throwstone_unit {
+    effect {
+        label: "Tribute 1 Warrior-Type monster on your side of the field to destroy 1 face-up monster on the field whose DEF is equal to or less than the ATK of this card.";
+        condition: [ count(face_up & def <= this.atk, ($user | $opp).monster_zone) > 0 ];
+        cost: [ tribute(select(face_up & race == WARRIOR, 1, $user.monster_zone)) ];
+        resolve: [ destroy(select(face_up & def <= this.atk, 1, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card marauding_captain {
+    effect {
+        label: "Your opponent cannot target Warrior monsters for attacks, except this one. When this card is Normal Summoned: You can Special Summon 1 Level 4 or lower monster from your hand.";
+        continuous: [ opponent_cannot_attack(face_up & race == WARRIOR & controlled & !this_card) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(summoned(this, NORMAL)) ];
+        optional: true;
+        prompt: "Special Summon 1 Level 4 or lower monster from your hand?";
+        resolve: [ special_summon(select(monster & level <= 4 & summonable, 1, $user.hand)) ];
+    }
+}
+
+card mysterious_guard {
+    effect {
+        label: "FLIP: Target 1 face-up monster on the field, and if you control a face-up Warrior-Type monster, you can target 1 additional face-up monster on the field; return the first target to the top of the Deck, then return the additional target (if any) to the hand if you still control a face-up Warrior-Type monster.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            target(face_up, count(this_card & count(face_up & race == WARRIOR, $user.monster_zone) > 0, this), all(face_up, ($user | $opp).monster_zone) - $target.1, 2, optional = "Also target 1 more face-up monster, to return it to the hand?"),
+            to_deck_top(all(face_up, $target.1)),
+            if(count(face_up & race == WARRIOR, $user.monster_zone) > 0, [ return_to_hand(all(face_up, $target.2)) ])
+        ];
+    }
+}
+
+card frontier_wiseman {
+    effect {
+        label: "Negate any Spell effects that target a Warrior-Type monster you control, and if you do, destroy that card.";
+        continuous: [ negate_spells_targeting(face_up & race == WARRIOR & controlled) ];
+    }
+}
+
+card exiled_force {
+    effect {
+        label: "You can Tribute this card to target 1 monster on the field; destroy that target.";
+        cost: [ tribute(this) ];
+        resolve: [
+            target(monster & other, 1, ($user | $opp).monster_zone, 1),
+            destroy($target.1)
+        ];
+    }
+}
+
+card the_hunter_with_7_weapons {
+    effect {
+        label: "When this card is Normal Summoned, declare 1 Type of monster. When battling that Type of monster, increase the ATK of this card by 1000 points during Damage Calculation.";
+        condition: [ when(summoned(this, NORMAL)) ];
+        resolve: [ declare(race) ];
+    }
+    effect {
+        label: same;
+        // A trigger as damage calculation starts, against a monster of the
+        // declared Type (rule `damage-calculation-boosts`).
+        condition: [ when(damage_calculation(this)), declared() >= 0, count(face_up & race == declared() & (attacking | being_attacked), $opp.monster_zone) > 0 ];
+        resolve: [ boost(all(face_up, this), 1000, 0, until = damage_calculation) ];
+    }
+}
+
+card shadow_tamer {
+    effect {
+        label: "(This card is always treated as an \"Archfiend\" card.) FLIP: Target 1 Fiend-Type monster your opponent controls; take control of that target until the End Phase.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(face_up & race == FIEND, 1, $opp.monster_zone, 1),
+            take_control(all(face_up & race == FIEND, $target.1), until = end_phase)
+        ];
+    }
+}
+
+card dragon_manipulator {
+    effect {
+        label: "FLIP: Take control of 1 face-up Dragon-Type monster on your opponent's side of the field until the end of the End Phase.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(face_up & race == DRAGON, 1, $opp.monster_zone, 1),
+            take_control(all(face_up & race == DRAGON, $target.1), until = end_phase)
+        ];
+    }
+}
+
+card the_a_forces {
+    effect {
+        label: "All Warrior-Type monsters you control gain 200 ATK for each Warrior or Spellcaster-Type monster you control.";
+        continuous: [ boost(race == WARRIOR & controlled, 200, 0, per = count(face_up & (race == WARRIOR | race == SPELLCASTER), $user.monster_zone)) ];
+    }
+}
+
+card reinforcement_of_the_army {
+    effect {
+        label: "Add 1 Level 4 or lower Warrior monster from your Deck to your hand.";
+        resolve: [ add_to_hand(select(monster & race == WARRIOR & level <= 4, 1, $user.deck, select = true)) ];
+    }
+}
+
+card array_of_revealing_light {
+    effect {
+        label: "Declare 1 Type of monster. Any monster of the declared Type cannot declare an attack during the turn it is Normal Summoned, Flip Summoned or Special Summoned.";
+        continuous: [ cannot_attack(face_up & race == declared() & (summoned_this_turn | special_summoned_this_turn)) ];
+        cost: [ declare(race) ];
+        resolve: [];
+    }
+}
+
+card the_warrior_returning_alive {
+    effect {
+        label: "Target 1 Warrior-Type monster in your Graveyard; add that target to your hand.";
+        resolve: [
+            target(monster & race == WARRIOR, 1, $user.graveyard, 1),
+            add_to_hand($target.1)
+        ];
+    }
+}
+
+card ready_for_intercepting {
+    effect {
+        label: "Target 1 Warrior or Spellcaster monster on the field; change that target to face-down Defense Position.";
+        resolve: [
+            target(face_up & (race == WARRIOR | race == SPELLCASTER), 1, ($user | $opp).monster_zone, 1),
+            change_position(all(face_up & (race == WARRIOR | race == SPELLCASTER), $target.1), position = set)
+        ];
+    }
+}
+
+card a_feint_plan {
+    effect {
+        label: "A player cannot attack face-down monsters during this turn.";
+        resolve: [ face_down_cannot_be_attacked() ];
+    }
+}
+
+card emergency_provisions {
+    effect {
+        label: "Send any number of other Spell/Trap Cards you control to the Graveyard; gain 1000 LP for each card sent to the Graveyard this way.";
+        speed: quick;
+        // A Spell/Trap as a monster (Embodiment of Apophis) and a monster
+        // equipped as an Equip Card count (rule `emergency-provisions`).
+        cost: [ send_to_graveyard(select((spell | trap | equip_card) & !this_card, 6, $user.field, up_to = true), 1) ];
+        resolve: [ gain_lp($user, 1000 * count($out.1)) ];
+    }
+}
+
+// Dragons.
+
+card tyrant_dragon {
+    summon_condition: tribute_from_graveyard(DRAGON);
+    effect {
+        label: "During your Battle Phase, if your opponent controls a monster after this card's first attack, this card can make a second attack. Negate any Trap effects that target this card on the field, and if you do, destroy that Trap. This card cannot be Special Summoned from the GY, unless you Tribute 1 Dragon monster.";
+        continuous: [ second_attack_if_monster(this_card), negate_traps_targeting(this_card) ];
+    }
+}
+
+card spear_dragon {
+    effect {
+        label: "During battle between this attacking card and a Defense Position monster whose DEF is lower than the ATK of this card, inflict the difference as Battle Damage to your opponent. If this card attacks, it is changed to Defense Position at the end of the Damage Step.";
+        continuous: [ piercing(this) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(damage_step_end(this)) ];
+        resolve: [ change_position(all(face_up & attack_position, this), position = defense) ];
+    }
+}
+
+card spirit_ryu {
+    effect {
+        label: "During your Battle Step, if this card battles (Quick Effect): You can discard 1 Dragon monster to the GY; this card gains 1000 ATK/DEF until the end of the Battle Phase.";
+        speed: quick;
+        condition: [ turn_of($user), battle_step(), count(attacking | being_attacked, this) > 0 ];
+        cost: [ discard(select(monster & race == DRAGON, 1, $user.hand)) ];
+        resolve: [ boost(all(face_up, this), 1000, 1000, until = battle_phase_end) ];
+    }
+}
+
+card cave_dragon {
+    summon_condition: no_normal_summon_while_controlling;
+    effect {
+        label: "Cannot be Normal Summoned while you control a monster. This card cannot declare an attack unless you control another Dragon-Type monster.";
+        continuous: [ cannot_attack(this_card & count(face_up & race == DRAGON & other, $user.monster_zone) == 0) ];
+    }
+}
+
+card gray_wing {
+    effect {
+        label: "Discard 1 card from your hand during your Main Phase 1. This monster can attack twice during the Battle Phase of this turn.";
+        condition: [ !had_battle_phase($user) ];
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ extra_attack(all(face_up, this)) ];
+    }
+}
+
+card troop_dragon {
+    effect {
+        label: "If this card is destroyed by battle and sent to the GY: Special Summon 1 \"Troop Dragon\" from your Deck.";
+        condition: [ when(destroyed_by_battle(this)) ];
+        resolve: [ special_summon(select(name == troop_dragon, 1, $user.deck, select = true)) ];
+    }
+}
+
+card the_dragons_bead {
+    effect {
+        label: "Discard 1 card from your hand. Negate the effect of a Trap Card that targets 1 face-up Dragon-Type monster and destroy the Trap Card.";
+        condition: [ when(card_activated($user | $opp)), count(trap, $event.card) > 0, count(face_up & race == DRAGON & on_field, targets_of($event.card)) > 0 ];
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ negate_effect($event.card, 1), destroy($out.1) ];
+    }
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: same;
+        from: field;
+        condition: [ when(card_activated($user | $opp)), count(trap, $event.card) > 0, count(face_up & race == DRAGON & on_field, targets_of($event.card)) > 0 ];
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ negate_effect($event.card, 1), destroy($out.1) ];
+    }
+}
+
+card a_wingbeat_of_giant_dragon {
+    effect {
+        label: "Return 1 Level 5 or higher Dragon-Type monster you control to the hand, and if you do, destroy all Spell and Trap Cards on the field.";
+        resolve: [
+            return_to_hand(select(face_up & race == DRAGON & level >= 5, 1, $user.monster_zone), 1),
+            count(card, $out.1) > 0,
+            destroy(all(spell | trap, ($user | $opp).spell_trap_zone | ($user | $opp).field_zone))
+        ];
+    }
+}
+
+card dragons_gunfire {
+    effect {
+        label: "If you control a Dragon monster: Activate 1 of these effects; ● Inflict 800 damage to your opponent. ● Target 1 monster with 800 or less DEF; destroy that target.";
+        condition: [ count(face_up & race == DRAGON, $user.monster_zone) > 0 ];
+        resolve: [ damage($opp, 800) ];
+    }
+    effect {
+        label: same;
+        condition: [ count(face_up & race == DRAGON, $user.monster_zone) > 0 ];
+        resolve: [
+            target(face_up & def <= 800, 1, ($user | $opp).monster_zone, 1),
+            destroy(all(face_up & def <= 800, $target.1))
+        ];
+    }
+}
+
+card stamping_destruction {
+    effect {
+        label: "If you control a Dragon monster: Target 1 Spell/Trap on the field; destroy that target, and if you do, inflict 500 damage to its controller.";
+        condition: [ count(face_up & race == DRAGON, $user.monster_zone) > 0 ];
+        resolve: [
+            target(spell | trap, 1, ($user | $opp).spell_trap_zone | ($user | $opp).field_zone, 1),
+            destroy($target.1, 1),
+            count(card, $out.1) > 0,
+            damage($out.1.controller, 500)
+        ];
+    }
+}
+
+card super_rejuvenation {
+    effect {
+        label: "During the End Phase of the turn this card was activated, draw a number of cards equal to the combined number of Dragon monsters you discarded or Tributed from your hand or field this turn.";
+        resolve: [ at_end_phase_this_turn($user) ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ draw($user, discarded_or_tributed($user, DRAGON)) ];
+    }
+}
+
+card dragons_rage {
+    effect {
+        label: "Dragon-Type monsters you control inflict piercing Battle Damage when they attack a Defense Position monster.";
+        continuous: [ piercing(face_up & race == DRAGON & controlled) ];
+    }
+}
+
+card burst_breath {
+    effect {
+        label: "Tribute 1 Dragon-Type monster; destroy all face-up monsters on the field whose DEF is less than or equal to the ATK the Tributed monster had on the field.";
+        cost: [ tribute(select(face_up & race == DRAGON, 1, $user.monster_zone), 1) ];
+        resolve: [ destroy(all(face_up & def <= sum(atk, $out.1), ($user | $opp).monster_zone)) ];
+    }
+}
+
+// Fusion Monsters: only with their own materials.
+
+card dark_balter_the_terrible {
+    materials: [possessed_dark_soul, frontier_wiseman];
+    summon_condition: materials_only;
+    effect {
+        label: "\"Possessed Dark Soul\" + \"Frontier Wiseman\" A Fusion Summon of this monster can only be conducted with the above Fusion Material Monsters. When a Normal Spell Card is activated, negate the effect by paying 1000 Life Points. The effect of an Effect Monster that this monster destroys as a result of battle is negated.";
+        speed: quick;
+        condition: [ when(card_activated($user | $opp)), count(spell & normal, $event.card) > 0 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ negate_effect($event.card) ];
+    }
+    effect {
+        label: same;
+        continuous: [ negate_battle_destroyed(this_card) ];
+    }
+}
+
+card ryu_senshi {
+    materials: [warrior_dai_grepher, spirit_ryu];
+    summon_condition: materials_only;
+    effect {
+        label: "\"Warrior Dai Grepher\" + \"Spirit Ryu\" A Fusion Summon of this card can only be done with the above Fusion Materials. When a Normal Trap Card is activated (Quick Effect): You can pay 1000 LP; negate that effect. This card must be face-up on the field to activate and to resolve this effect. Negate the effects of any Spell Card that targets this card and destroy it.";
+        speed: quick;
+        condition: [ when(card_activated($user | $opp)), count(trap & normal, $event.card) > 0 ];
+        cost: [ pay_lp($user, 1000) ];
+        resolve: [ count(face_up & on_field, this) > 0, negate_effect($event.card) ];
+    }
+    effect {
+        label: same;
+        continuous: [ negate_spells_targeting(this_card) ];
+    }
+}
+
+card fiend_skull_dragon {
+    materials: [cave_dragon, lesser_fiend];
+    summon_condition: materials_only;
+    effect {
+        label: "\"Cave Dragon\" + \"Lesser Fiend\" (This card is always treated as an \"Archfiend\" card.) A Fusion Summon of this card can only be done with the above Fusion Material Monsters. Negate the effects of Flip Effect Monsters. Negate any Trap effects that target this card on the field, and if you do, destroy that Trap Card.";
+        continuous: [ negate(monster & flip), negate_traps_targeting(this_card) ];
+    }
+}

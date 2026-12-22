@@ -686,6 +686,66 @@ ops! {
     /// `archetype("Archfiend")` in a filter: the card is an "Archfiend"
     /// card (`CardDb::is_archetype`). Pops the card.
     Archetype = 0xE1, "archetype", [Str];
+    /// Monsters → the ones the user took control of, for good (no `until`:
+    /// Possessed Dark Soul).
+    TakeControlKeep = 0xE2, "take_control_keep", [];
+    /// Monsters → the ones the user took control of, until the user's
+    /// next End Phase: this turn's if it is the user's turn before its End
+    /// Phase (`until = your_end_phase`: Electromagnetic Bagworm).
+    TakeControlYours = 0xE3, "take_control_yours", [];
+    /// A `summon_condition:` other than `special_only`: its kind
+    /// (`summon_rule::*`) and a number for it (a Type's index).
+    SummonRule = 0xE4, "summon_rule", [Smart, Code];
+    /// `lp_amount(step, a, b, ...)` in a `cost:`: the LP amount the player
+    /// chose as the card was activated, a multiple of `step` from `step` up
+    /// to the first multiple at or above the largest of the numbers, and no
+    /// more than their LP (Bark of Dark Ruler). Pops `count` numbers.
+    LpAmount = 0xE5, "lp_amount", [Smart, Smart];
+    /// → the LP its card's `lp_amount` cost paid (Bark of Dark Ruler).
+    PaidLp = 0xE6, "paid_lp", [];
+    /// Players → half of each LP cost the first paid in their last turn,
+    /// rounded up, added together (Life Absorbing Machine).
+    HalfLpPaid = 0xE7, "half_lp_paid_last_turn", [];
+    /// Number, cards → whether some of the cards' Levels make exactly that
+    /// number (The Puppet Magic of Dark Ruler).
+    LevelSumPossible = 0xE8, "level_sum_possible", [];
+    /// Number, cards → the cards the player picks whose Levels make exactly
+    /// that number; none if no way (The Puppet Magic of Dark Ruler).
+    SelectLevelSum = 0xE9, "select_level_sum", [];
+    /// Face-down monsters can't be attacked this turn (A Feint Plan).
+    FaceDownSafe = 0xEA, "face_down_cannot_be_attacked", [];
+    /// → whether it is the Battle Step: an attack declared, not yet in the
+    /// Damage Step (Spirit Ryu).
+    BattleStep = 0xEB, "battle_step", [];
+    /// Cards → each can attack twice this turn's Battle Phase (Gray Wing).
+    ExtraAttack = 0xEC, "extra_attack", [];
+    /// Players → the monsters of that Type (an index in `RACES`) the first
+    /// discarded or Tributed this turn (Super Rejuvenation).
+    DiscardedOrTributed = 0xED, "discarded_or_tributed", [Smart];
+    /// Players: the card's `from: later;` effect resolves in this turn's
+    /// End Phase (now, if it is the End Phase): Super Rejuvenation.
+    LaterThisTurn = 0xEE, "at_end_phase_this_turn", [];
+    /// The next Trap Card this effect Special Summons is a Normal Monster
+    /// with these: Type, Attribute, Level, ATK, DEF (Embodiment of Apophis).
+    AsTrapMonster = 0xEF, "as_trap_monster", [Smart, Smart, Smart, Smart, Smart];
+}
+
+/// `Op::SummonRule`'s kinds.
+pub mod summon_rule {
+    /// `not_from_graveyard`: it can't be Special Summoned from the GY
+    /// (Dark Ruler Ha Des).
+    pub const NOT_FROM_GRAVEYARD: u16 = 1;
+    /// `tribute_from_graveyard(DRAGON)`: Special Summoning it from the GY,
+    /// the summoning player Tributes 1 monster of that Type they control
+    /// as it is summoned, or it can't be (Tyrant Dragon).
+    pub const TRIBUTE_FROM_GRAVEYARD: u16 = 2;
+    /// `no_normal_summon_while_controlling`: it can't be Normal Summoned
+    /// while its player controls a monster; it can still be Set (Cave
+    /// Dragon).
+    pub const NO_NORMAL_SUMMON_WITH_MONSTER: u16 = 3;
+    /// `materials_only`: a Fusion Summon of it uses only its listed
+    /// materials, no substitute (Dark Balter the Terrible).
+    pub const MATERIALS_ONLY: u16 = 4;
 }
 
 /// `Op::Declare`'s kinds.
@@ -757,6 +817,35 @@ pub mod rule {
     /// field, the rest are sent to the GY, with no chain (Destiny Board
     /// and the "Spirit Message" cards).
     pub const LEAVE_TOGETHER: u16 = 15;
+    /// `negate_battle_destroyed(<filter>)`: a monster destroyed by battle
+    /// that it holds for (with `$event.card` the monster that destroyed
+    /// it) has its effects negated, on the field and in the GY, until it
+    /// leaves the GY (Dark Ruler Ha Des, Twin-Headed Wolf, Dark Balter the
+    /// Terrible).
+    pub const NEGATE_BATTLE_DESTROYED: u16 = 16;
+    /// `negate_spells_targeting(<filter>)`: a Spell effect that targets a
+    /// face-up monster it holds for is negated as it resolves, and the
+    /// Spell Card destroyed (Freed the Matchless General, Frontier
+    /// Wiseman, Ryu Senshi).
+    pub const NEGATE_SPELLS_TARGETING: u16 = 17;
+    /// `negate_traps_targeting(<filter>)`: the same for Trap effects
+    /// (Tyrant Dragon, Fiend Skull Dragon).
+    pub const NEGATE_TRAPS_TARGETING: u16 = 18;
+    /// `piercing(<filter>)`: monsters it holds for inflict piercing battle
+    /// damage (Dragon's Rage: `race == DRAGON & controlled`).
+    pub const PIERCING_IF: u16 = 19;
+    /// `banish_battle_destroyed(<filter>)`: a monster destroyed by battle
+    /// with a monster it holds for is banished instead of going to the GY
+    /// (Lesser Fiend: `this_card`).
+    pub const BANISH_BATTLE_DESTROYED: u16 = 20;
+    /// `opponent_cannot_attack(<filter>)`: the controller's opponent can't
+    /// target the monsters it holds for with attacks (Marauding Captain:
+    /// `face_up & race == WARRIOR & controlled & !this_card`).
+    pub const NO_ATTACK_TARGET: u16 = 22;
+    /// `second_attack_if_monster(<filter>)`: the monsters it holds for can
+    /// attack twice each Battle Phase while the opponent controls a monster
+    /// (Tyrant Dragon).
+    pub const SECOND_ATTACK_IF_MONSTER: u16 = 23;
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -964,6 +1053,9 @@ pub mod continuous {
     /// card there, it can be Normal Summoned (not Set) without Tributing
     /// (Swift Gaia the Fierce Knight).
     pub const NO_TRIBUTE_ALONE: u16 = 45;
+    /// `monster_grave_damage(<n>)`: each Monster Card sent from a Monster
+    /// Zone to the GY deals its owner `n` (Fatal Abacus).
+    pub const MONSTER_GRAVE_DAMAGE: u16 = 46;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -1033,6 +1125,9 @@ pub const SELECT_TRIBUTE: u16 = 8;
 /// asked first (Kunai with Chain's "or both"). Only an effect's last
 /// `target` can be.
 pub const TARGET_OPTIONAL: u16 = 16;
+/// `target(..., by = $opp)`: the opponent chooses this target as the card
+/// is activated, after its player's (Soul Demolition).
+pub const TARGET_BY_OPP: u16 = 32;
 /// `summon_tokens(..., tribute_summon = false)` (Multiply).
 pub const TOKENS_NO_TRIBUTE_SUMMON: u16 = 0x100;
 /// The zone index `$user.monster_zone` has in `tribute(...)`: the player's
@@ -1142,6 +1237,22 @@ pub mod event {
     /// battle, which went to the GY, and is still on the field (Zombyra
     /// the Dark). `$event.card` is the destroyed monster.
     pub const BATTLE_DESTROYING: u16 = 28;
+    /// `damage_step_end(this)`: the end of the Damage Step of this
+    /// monster's attack, it still on the field after damage calculation
+    /// (Spear Dragon).
+    pub const DAMAGE_STEP_END: u16 = 29;
+    /// `tributed_for_summon(this)`: this monster was Tributed for its
+    /// player's Tribute Summon or Set and is in the GY; `$event.card` is
+    /// the monster summoned or Set (Skull Knight #2). Its trigger waits
+    /// for the summon to succeed.
+    pub const TRIBUTED_FOR_SUMMON: u16 = 30;
+    /// `normal_draw(this)`: its controller, the turn player, is about to
+    /// conduct their normal draw; activating it gives the draw up (Freed
+    /// the Matchless General).
+    pub const NORMAL_DRAW: u16 = 31;
+    /// `damage_calculation(this)`: damage calculation of a battle this
+    /// monster is in starts, before the players' window (Cipher Soldier).
+    pub const DAMAGE_CALCULATION: u16 = 32;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -1194,7 +1305,7 @@ pub const PROPS: [&str; 10] = ["atk", "def", "level", "race", "attribute", "name
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 32] = [
+pub const TESTS: [&str; 34] = [
     "face_up",
     "face_down",
     "monster",
@@ -1255,6 +1366,11 @@ pub const TESTS: [&str; 32] = [
     // A monster on the field that was Special Summoned, face-down too
     // (Jowgen the Spiritualist).
     "special_summoned",
+    // A Token (Virus Cannon's "except Tokens").
+    "token",
+    // A Normal Monster, Normal Spell or Normal Trap (Dark Balter the
+    // Terrible's "Normal Spell Card").
+    "normal",
 ];
 
 /// What a `lists:` entry lists a card for.

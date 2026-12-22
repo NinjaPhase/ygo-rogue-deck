@@ -32,6 +32,9 @@ pub(super) struct Ctx {
     /// A summon procedure (Larvae Moth) is resolving: its summon can be
     /// negated, as an effect's can't.
     pub(super) procedure: bool,
+    /// The GY monsters a `special_summon` already Tributed for (Tyrant
+    /// Dragon), while it waits on more answers.
+    pub(super) grave_paid: Vec<CardRef>,
 }
 
 impl Ctx {
@@ -51,6 +54,7 @@ impl Ctx {
             answers: Vec::new(),
             pick_done: false,
             procedure: false,
+            grave_paid: Vec::new(),
         }
     }
 }

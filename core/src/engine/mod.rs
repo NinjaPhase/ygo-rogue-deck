@@ -255,6 +255,46 @@ pub struct Duel {
     /// `graveyard_banish_from_field`: (player, turn) (Spirit
     /// Elimination).
     pub(crate) grave_field_locks: Vec<(PlayerId, u32)>,
+    /// Turns in which no face-down monster can be attacked (A Feint Plan).
+    pub(super) face_down_safe: Vec<u32>,
+    /// Monsters destroyed by battle whose effects are negated, as the
+    /// card on the field and as the card in the GY (Dark Ruler Ha Des):
+    /// a card that leaves the GY is a new card, no longer negated.
+    pub(super) battle_negated: Vec<Tracked>,
+    /// While a monster destroyed by battle goes: the monster that
+    /// destroyed it, its `destroyed_by_battle` effect's `$event.card`.
+    pub(super) battle_killer: Option<CardRef>,
+    /// GY monsters whose Tribute to be Special Summoned was just paid
+    /// (Tyrant Dragon), for the summon under way.
+    pub(super) grave_tribute_paid: Vec<CardRef>,
+    /// The LP amount chosen for the cost being paid (`lp_amount`: Bark of
+    /// Dark Ruler).
+    pub(super) lp_amount_answer: Option<i32>,
+    /// The link whose `lp_amount` is being chosen: its cost is paid once
+    /// the player declares it.
+    pub(super) lp_amount_link: Option<usize>,
+    /// The link whose `target(..., by = $opp)` the opponent is choosing
+    /// (Soul Demolition).
+    pub(super) opp_target_link: Option<usize>,
+    /// The turn a `normal_draw` effect was activated in (the normal draw is
+    /// given up), and the turn one resolved in (no other then).
+    pub(super) normal_draw_given_up: Option<u32>,
+    pub(super) normal_draw_used: Option<u32>,
+    /// What the next Trap Card Special Summoned is (`as_trap_monster`).
+    pub(super) trap_monster_next: Option<crate::state::TrapMonster>,
+    /// The link whose cost's `declare` is being answered, and the answer,
+    /// for its cost (Array of Revealing Light).
+    pub(super) cost_declare_link: Option<usize>,
+    pub(super) cost_declared: Option<u16>,
+    /// The LP each player paid as costs during their own turns: (the
+    /// turn, the LP), each payment (Life Absorbing Machine).
+    pub(super) lp_paid: [Vec<(u32, i32)>; 2],
+    /// Monsters discarded or Tributed: (the turn, whose hand or field it
+    /// left, its Types there) (Super Rejuvenation).
+    pub(super) discarded_tributed: Vec<(u32, PlayerId, Vec<String>)>,
+    /// Monsters that may attack once more this turn (Gray Wing): (the
+    /// monster, the turn).
+    pub(super) extra_attacks: Vec<(Tracked, u32)>,
     /// The opponent's monsters a player may, and must, Tribute as their
     /// own (Soul Exchange): (the player, the monster, that turn).
     tribute_as_own: Vec<(PlayerId, Tracked, u32)>,
@@ -388,6 +428,21 @@ impl Duel {
             position_locks: Vec::new(),
             summon_locks: Vec::new(),
             grave_field_locks: Vec::new(),
+            face_down_safe: Vec::new(),
+            battle_negated: Vec::new(),
+            battle_killer: None,
+            grave_tribute_paid: Vec::new(),
+            lp_amount_answer: None,
+            lp_amount_link: None,
+            opp_target_link: None,
+            normal_draw_given_up: None,
+            normal_draw_used: None,
+            trap_monster_next: None,
+            cost_declare_link: None,
+            cost_declared: None,
+            lp_paid: [Vec::new(), Vec::new()],
+            discarded_tributed: Vec::new(),
+            extra_attacks: Vec::new(),
             tribute_as_own: Vec::new(),
             no_battle_phase: Vec::new(),
             untributable: Vec::new(),
@@ -768,7 +823,12 @@ impl Duel {
     /// `p` discarded from the hand: Forced Requisition answers it (each
     /// face-up one counts it, its effect once for what it hasn't answered),
     /// and a Set one may be activated.
-    pub(super) fn note_discard(&mut self, p: PlayerId) {
+    pub(super) fn note_discard(&mut self, p: PlayerId, card: CardId) {
+        // Super Rejuvenation counts the monsters discarded.
+        if let Some(c) = self.card(card).filter(|c| c.is_monster()) {
+            let races = c.race.clone().into_iter().collect();
+            self.discarded_tributed.push((self.turn, p, races));
+        }
         self.last_discard = match self.last_discard {
             Some((q, n, at)) if q == p && at == self.happenings_open => Some((p, n + 1, at)),
             _ => Some((p, 1, self.happenings_open)),
@@ -829,7 +889,7 @@ impl Duel {
                 .filter(|&r| {
                     let mut with = picked.to_vec();
                     with.push(r);
-                    self.ritual_completes(p.player, &p.options, &with, level)
+                    if p.sum_exact { self.level_sum_completes(&p.options, &with, level) } else { self.ritual_completes(p.player, &p.options, &with, level) }
                 })
                 .collect(),
             None => rest.collect(),
@@ -841,6 +901,7 @@ impl Duel {
     pub fn pick_complete(&self, picked: &[CardRef]) -> bool {
         match &self.picking {
             Some(p) => match p.ritual {
+                Some(level) if p.sum_exact => self.level_sum_fine(picked, level),
                 Some(level) => self.ritual_fine(p.player, picked, level),
                 None => picked.len() >= p.min,
             },
