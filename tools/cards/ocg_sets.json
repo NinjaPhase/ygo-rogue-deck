@@ -121,6 +121,15 @@
   {"code": "VJ0410", "name": "V Jump October 2004 promotional card", "released": "2004-08-21", "kind": "promo"},
   {"code": "VB7", "name": "The Valuable Book 7 promotional cards", "released": "2004-08-25", "kind": "promo"},
   {"code": "MG1", "name": "Master Guide promotional cards", "released": "2004-09-28", "kind": "promo"},
+  {"code": "PC5", "name": "World Ranking Promos: Series 5", "released": "2004-10-01", "kind": "promo"},
   {"code": "OLE7", "name": "Limited Edition 7", "released": "2004-10-21", "kind": "promo"},
-  {"code": "OMOV", "name": "Yu-Gi-Oh! The Movie preview distribution card", "released": "2004-11-03", "kind": "promo"}
+  {"code": "OMOV", "name": "Yu-Gi-Oh! The Movie preview distribution card", "released": "2004-11-03", "kind": "promo"},
+  {"code": "OSD1", "name": "Structure Deck: Dragon's Roar", "released": "2004-12-09", "kind": "deck"},
+  {"code": "OSD2", "name": "Structure Deck: Zombie Madness", "released": "2004-12-09", "kind": "deck"},
+  {"code": "PP8", "name": "Premium Pack 8", "released": "2004-12-18", "era": "gx"},
+  {"code": "JF05", "name": "Jump Festa 2005 promotional cards", "released": "2004-12-18", "kind": "promo"},
+  {"code": "VJ0502", "name": "V Jump February 2005 promotional card", "released": "2004-12-20", "kind": "promo", "era": "gx"},
+  {"code": "DI2", "name": "Yu-Gi-Oh! Duel Monsters International 2 promotional cards", "released": "2004-12-30", "kind": "promo"},
+  {"code": "OSD3", "name": "Structure Deck: Blaze of Destruction", "released": "2005-01-20", "kind": "deck"},
+  {"code": "OSD4", "name": "Structure Deck: Fury from the Deep", "released": "2005-01-20", "kind": "deck"}
 ]

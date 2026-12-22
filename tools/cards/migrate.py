@@ -13,6 +13,8 @@ MIGRATIONS = [
     ("set_cards", "art", "TEXT"),
     ("sets", "region", "TEXT NOT NULL DEFAULT 'tcg' CHECK (region IN ('tcg', 'ocg'))"),
     ("sets", "complete", "INTEGER NOT NULL DEFAULT 1"),
+    ("sets", "era", "TEXT CHECK (era IN ('gx'))"),
+    ("cards", "era", "TEXT CHECK (era IN ('gx'))"),
 ]
 
 
