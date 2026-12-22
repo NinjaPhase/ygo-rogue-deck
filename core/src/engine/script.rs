@@ -1203,6 +1203,7 @@ impl Duel {
             | Op::ChangePosition
             | Op::FusionSummon
             | Op::FusionSummonBanish
+            | Op::FusionSummonTributed
             | Op::ChoosePlayer
             | Op::AddToHand
             | Op::DestroyAt
@@ -1601,7 +1602,7 @@ impl Duel {
                 take(st);
                 Vec::new()
             }
-            Op::FusionSummon | Op::FusionSummonBanish | Op::FaceDownSafe | Op::AsTrapMonster | Op::StruggleEnd => Vec::new(),
+            Op::FusionSummon | Op::FusionSummonBanish | Op::FusionSummonTributed | Op::FaceDownSafe | Op::AsTrapMonster | Op::StruggleEnd => Vec::new(),
             Op::LaterDraw | Op::RegisterBattleDamage | Op::AddShield | Op::LastTurn => {
                 take(st);
                 Vec::new()
@@ -2572,6 +2573,12 @@ impl Duel {
         // Array of Revealing Light: what was declared as it was activated.
         ctx.declared = std::mem::take(&mut self.cost_declared);
         let mut used = 0;
+        // A Fusion effect's picks (the Fusion Monster, its materials): a
+        // cost reads them (The Light - Hex-Sealed Fusion Tributes them).
+        if eff.is_fusion() {
+            slot_set(&mut st.targets, 0, picks.clone());
+            slot_set(&mut st.targets, 1, picks.clone());
+        }
         let before = self.effect_player.replace(link.player);
         loop {
             let Ok(step) = self.vm_step(&s.bytes, &mut st, &env) else { break };
@@ -3553,6 +3560,19 @@ impl Duel {
             // The effect's targets as picked: the Fusion Monster, then its
             // materials (slot 0, see `script_resolve`). Nothing if any is
             // gone.
+            // The materials were Tributed as the cost: only the Special
+            // Summon, which is no Fusion Summon (The Light - Hex-Sealed Fusion).
+            Op::FusionSummonTributed => {
+                let picks = slot_get(&st.targets, 0);
+                let Some(&fusion) = picks.first() else { return true };
+                if fusion.loc != Location::Extra || self.card_at(fusion).is_none_or(|id| self.db.script(id).is_none_or(|s| s.materials.is_empty())) {
+                    return true;
+                }
+                if self.prohibitions() && self.prohibited_at(fusion) {
+                    return true;
+                }
+                self.vm_special_summon(me, fusion, Position::FaceUpAttack, false, ctx.card, false, ev);
+            }
             Op::FusionSummon | Op::FusionSummonBanish => {
                 let banish = i.op == Op::FusionSummonBanish;
                 let picks = slot_get(&st.targets, 0);

@@ -501,6 +501,11 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             Block::Activation(eff) => {
                 cx.targets.clear();
                 cx.outs.clear();
+                // A Fusion effect's picks (the Fusion Monster, its materials)
+                // are `$target.1` for its cost (The Light - Hex-Sealed Fusion).
+                if eff.resolve.iter().any(|s| mentions_call(s, "fusion_summon")) {
+                    cx.targets.push(1);
+                }
                 // A cost that reads a target is paid once the targets are
                 // chosen (Sword of the Soul-Eater Tributes all but its
                 // monster); its picks can't come first then.
@@ -2178,7 +2183,7 @@ impl Cx<'_> {
                 // Contract with the Abyss: read where it is compiled.
                 ("ritual_summon", "exact", ExprKind::Ident(t)) if t == "true" => {}
                 // Fusion Gate: read where `fusion_summon` is compiled.
-                ("fusion_summon", "banish", _) => {}
+                ("fusion_summon", "banish" | "tributed", _) => {}
                 // Metal Reflect Slime: read where `as_trap_monster` is
                 // compiled.
                 ("as_trap_monster", "effect", _) => {}
@@ -2292,7 +2297,11 @@ impl Cx<'_> {
                 let banish = match all_args {
                     [] => false,
                     [Expr { kind: ExprKind::Named(n, v), .. }] if n == "banish" && matches!(&v.kind, ExprKind::Ident(b) if b == "true") => true,
-                    _ => return self.err(&e.pos, "`fusion_summon` takes nothing, or `banish = true`: its Fusion Monster and materials are the effect's targets"),
+                    [Expr { kind: ExprKind::Named(n, v), .. }] if n == "tributed" && matches!(&v.kind, ExprKind::Ident(b) if b == "true") => {
+                        self.op(Op::FusionSummonTributed);
+                        return Ok(Ty::Unit);
+                    }
+                    _ => return self.err(&e.pos, "`fusion_summon` takes nothing, `banish = true` or `tributed = true`: its Fusion Monster and materials are the effect's targets"),
                 };
                 self.op(if banish { Op::FusionSummonBanish } else { Op::FusionSummon });
                 Ok(Ty::Unit)

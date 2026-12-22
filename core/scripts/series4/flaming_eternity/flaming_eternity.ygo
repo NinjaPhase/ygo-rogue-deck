@@ -409,6 +409,45 @@ card centrifugal_field {
     }
 }
 
+// Rule `hex-sealed-fusion` (for review): the Tribute is the cost; the summon
+// is no Fusion Summon, so the monster can't be revived and its Fusion Summon
+// effects don't apply.
+card the_light_hex_sealed_fusion {
+    substitute: fusion_material;
+    effect {
+        label: "You can Tribute Fusion Material Monsters on the field, including this face-up card; Special Summon 1 corresponding LIGHT Fusion Monster from your Extra Deck.";
+        from: field;
+        cost: [ tribute($target.1) ];
+        resolve: [ fusion_summon(tributed = true) ];
+    }
+}
+
+// Rule `hex-sealed-fusion` (for review): the Tribute is the cost; the summon
+// is no Fusion Summon, so the monster can't be revived and its Fusion Summon
+// effects don't apply.
+card the_dark_hex_sealed_fusion {
+    substitute: fusion_material;
+    effect {
+        label: "You can Tribute Fusion Material Monsters on the field, including this face-up card; Special Summon 1 corresponding DARK Fusion Monster from your Extra Deck.";
+        from: field;
+        cost: [ tribute($target.1) ];
+        resolve: [ fusion_summon(tributed = true) ];
+    }
+}
+
+// Rule `hex-sealed-fusion` (for review): the Tribute is the cost; the summon
+// is no Fusion Summon, so the monster can't be revived and its Fusion Summon
+// effects don't apply.
+card the_earth_hex_sealed_fusion {
+    substitute: fusion_material;
+    effect {
+        label: "You can Tribute Fusion Material Monsters on the field, including this face-up card; Special Summon 1 corresponding EARTH Fusion Monster from your Extra Deck.";
+        from: field;
+        cost: [ tribute($target.1) ];
+        resolve: [ fusion_summon(tributed = true) ];
+    }
+}
+
 // Traps.
 
 card assault_on_ghq {

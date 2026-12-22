@@ -666,6 +666,10 @@ ops! {
     /// `fusion_summon(banish = true)`: as `fusion_summon`, the materials
     /// banished instead of sent to the GY (Fusion Gate).
     FusionSummonBanish = 0xDB, "fusion_summon_banish", [];
+    /// `fusion_summon(tributed = true)`: the effect's Fusion Monster
+    /// Special Summoned from the Extra Deck, its materials already Tributed
+    /// as the cost, no Fusion Summon (The Light - Hex-Sealed Fusion).
+    FusionSummonTributed = 0x1A0, "fusion_summon_tributed", [];
     /// `either_player: true;`: the turn player, whoever controls this
     /// face-up card, can use this effect in their Main Phase (Fusion Gate).
     EitherPlayer = 0xDC, "either_player", [];

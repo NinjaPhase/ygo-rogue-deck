@@ -1091,3 +1091,46 @@ fn centrifugal_field_does_nothing_without_a_listed_material_in_the_graveyard() {
     run(&mut d);
     assert!(monsters(&d, 1).is_empty());
 }
+
+pub const THE_DARK_HEX_SEALED_FUSION: CardId = 52101615;
+pub const THE_EARTH_HEX_SEALED_FUSION: CardId = 88696724;
+
+#[test]
+fn the_dark_hex_sealed_fusion_tributes_this_card_and_a_material_for_a_dark_fusion_monster() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, THE_DARK_HEX_SEALED_FUSION);
+    atk_pos(&mut d, 0, 1, BARREL_DRAGON);
+    atk_pos(&mut d, 0, 2, SILVER_FANG);
+    d.players[0].extra = vec![GATLING_DRAGON, 27134689].into();
+    let me = CardRef::monster(0, 0);
+    let options = options_at(&d, me);
+    assert!(!options.is_empty());
+    // Only the DARK Fusion Monster, only with this card and Barrel Dragon.
+    for o in &options {
+        assert_eq!(d.card_at(o[0]), Some(GATLING_DRAGON));
+        assert!(o.contains(&me) && o.contains(&CardRef::monster(0, 1)) && o.len() == 3, "{o:?}");
+    }
+    let targets = options.into_iter().next().unwrap();
+    d.apply(Action::Activate { source: me, targets }).unwrap();
+    run(&mut d);
+    assert!(monsters(&d, 0).contains(&GATLING_DRAGON));
+    assert!(in_grave(&d, 0, THE_DARK_HEX_SEALED_FUSION) && in_grave(&d, 0, BARREL_DRAGON), "{:?} {:?}", monsters(&d, 0), d.players[0].graveyard);
+    assert!(!d.players[0].grave_proper.contains(&GATLING_DRAGON), "not a Fusion Summon");
+}
+
+#[test]
+fn the_earth_hex_sealed_fusion_summons_only_an_earth_fusion_monster() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, THE_EARTH_HEX_SEALED_FUSION);
+    atk_pos(&mut d, 0, 1, 42129512);
+    d.players[0].extra = vec![GATLING_DRAGON, 27134689].into();
+    let options = options_at(&d, CardRef::monster(0, 0));
+    assert!(!options.is_empty());
+    assert!(options.iter().all(|o| d.card_at(o[0]) == Some(27134689)));
+    // Without a correct other material there is nothing.
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, THE_EARTH_HEX_SEALED_FUSION);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    d.players[0].extra = vec![27134689].into();
+    assert!(options_at(&d, CardRef::monster(0, 0)).is_empty());
+}

@@ -1126,7 +1126,9 @@ impl Duel {
             }
         }
         if eff.is_fusion() {
-            return self.fusion_options(me);
+            // From a monster on the field (The Light - Hex-Sealed Fusion):
+            // Tribute materials on the field, this card among them.
+            return if source.loc == Location::Monster { self.hex_fusion_options(me, source) } else { self.fusion_options(me) };
         }
         self.script_target_options(eff, me, source, trigger_card)
     }
@@ -1143,13 +1145,30 @@ impl Duel {
     }
 
     pub(super) fn fusion_options(&self, p: PlayerId) -> Vec<Vec<CardRef>> {
+        self.fusion_options_with(p, None)
+    }
+
+    /// The Hex-Sealed Fusions' choices: a Fusion Monster of its Attribute
+    /// that a Fusion Summon isn't the only way to summon, and Fusion
+    /// Materials on the field that include the card at `hex` (rule
+    /// `hex-sealed-fusion`).
+    pub(super) fn hex_fusion_options(&self, p: PlayerId, hex: CardRef) -> Vec<Vec<CardRef>> {
+        if self.field_card(hex).is_none_or(|f| !f.position.is_face_up()) {
+            return Vec::new();
+        }
+        self.fusion_options_with(p, Some(hex))
+    }
+
+    fn fusion_options_with(&self, p: PlayerId, hex: Option<CardRef>) -> Vec<Vec<CardRef>> {
         let pl = &self.players[p];
+        let hex_attribute = hex.and_then(|h| self.card_at(h)).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone());
         // Prohibition: a declared name is no Fusion Material, and its Fusion
         // Monster can't be summoned.
         let banned = self.prohibitions();
         let pool: Vec<CardRef> = (0..pl.hand.len())
             .map(|i| CardRef::hand(p, i))
             .chain((0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)))
+            .filter(|&r| hex.is_none() || r.loc == Location::Monster)
             .filter(|&r| !(banned && self.prohibited_at(r)))
             .collect();
         let mut out = Vec::new();
@@ -1159,6 +1178,13 @@ impl Duel {
             }
             if self.special_only(fusion) {
                 continue;
+            }
+            if hex.is_some() {
+                use crate::script::op::summon_rule::{FUSION_ONLY, FUSION_SUMMON_ONLY, MATERIAL_TYPE, NO_SPECIAL_SUMMON, OWN_PROCEDURE_ONLY};
+                let attribute_ok = self.card(fusion).is_some_and(|c| c.attribute.is_some() && c.attribute == hex_attribute);
+                if !attribute_ok || [FUSION_ONLY, FUSION_SUMMON_ONLY, MATERIAL_TYPE, NO_SPECIAL_SUMMON, OWN_PROCEDURE_ONLY].iter().any(|&r| self.summon_rule(fusion, r).is_some()) {
+                    continue;
+                }
             }
             // Five-Headed Dragon: monsters of a Type, no substitute.
             if let Some(n) = self.summon_rule(fusion, crate::script::op::summon_rule::MATERIAL_TYPE) {
@@ -1217,6 +1243,9 @@ impl Duel {
             for (mut set, _) in sets {
                 // Each set of cards once, in any order.
                 set.sort_by_key(|r| (r.loc as u8, r.idx));
+                if hex.is_some_and(|h| !set.contains(&h)) {
+                    continue;
+                }
                 // The Fusion Monster needs a zone: a material on the field
                 // frees one.
                 if pl.free_monster_zone().is_none() && !set.iter().any(|r| r.loc == Location::Monster) {
