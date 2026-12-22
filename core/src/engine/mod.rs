@@ -82,6 +82,9 @@ pub struct Duel {
     /// Double Spell's copied Spell: its user chooses its targets once the
     /// link resolving now is done, and it resolves with no chain.
     copied: Option<Pending>,
+    /// Serial Spell: the Spell being copied resolves with no cost, its
+    /// conditions not checked (rule `serial-spell`).
+    serial_copy: bool,
     /// `choosing` is that copied Spell: no Pass, resolved unchained.
     copying: bool,
     todo: VecDeque<Todo>,
@@ -346,6 +349,9 @@ pub struct Duel {
     /// The monster destroyed by battle that `destroy_as` is moving is
     /// shuffled into its owner's Deck, not sent to the GY (Grave Protector).
     pub(super) battle_shuffle: bool,
+    /// The monster `destroy_as` is moving goes on top of its owner's Deck, not
+    /// to the GY (Mystic Swordsman LV6).
+    pub(super) destroy_to_top: bool,
     /// GY monsters whose Tribute to be Special Summoned was just paid
     /// (Tyrant Dragon), for the summon under way.
     pub(super) grave_tribute_paid: Vec<CardRef>,
@@ -453,6 +459,7 @@ impl Duel {
             forced: None,
             forcing: false,
             copied: None,
+            serial_copy: false,
             copying: false,
             todo: VecDeque::new(),
             spawned: Vec::new(),
@@ -552,6 +559,7 @@ impl Duel {
             battle_negated: Vec::new(),
             battle_killer: None,
             battle_shuffle: false,
+            destroy_to_top: false,
             grave_tribute_paid: Vec::new(),
             lp_amount_answer: None,
             lp_amount_link: None,

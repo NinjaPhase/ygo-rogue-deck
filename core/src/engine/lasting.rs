@@ -60,6 +60,9 @@ pub(super) struct Lasting {
     /// In a GY because battle destroyed them (Helpoemer), and whether in
     /// Attack Position (Winged Sage Falcos).
     pub(super) died_in_battle: Vec<(Tracked, bool)>,
+    /// Of those, the ones face-up at the start of the Damage Step they were
+    /// destroyed in (Fox Fire).
+    pub(super) died_face_up: Vec<Tracked>,
     /// Destroyed by battle, the Damage Step ending now.
     pub(super) dying: Vec<(CardRef, CardId)>,
     /// The monster last Tribute Summoned (Gravekeeper's Chief).
@@ -165,6 +168,25 @@ pub(super) struct Lasting {
     /// Pharaoh).
     pub(super) no_spell_trap_use: Vec<(PlayerId, u32)>,
     pub(super) no_spell_trap_sets: Vec<(PlayerId, u32)>,
+    /// No Trap Cards activated by them this turn (Forced Ceasefire), and
+    /// the Traps on their field negated (Triangle Ecstasy Spark).
+    pub(super) no_trap_cards: Vec<(PlayerId, u32)>,
+    /// They can't declare an attack in that turn (Teva).
+    pub(super) no_attacks: Vec<(PlayerId, u32)>,
+    /// Their effect damage is none this turn (Pikeru's Circle of Enchantment).
+    pub(super) no_effect_damage: Vec<(PlayerId, u32)>,
+    /// Cards that can't be activated while the second, a face-up card, stays
+    /// on the field (Xing Zhen Hu).
+    pub(super) locked_activation: Vec<(Tracked, Tracked)>,
+    /// The Rare Metalmorphs that negated a Spell effect already.
+    pub(super) first_negated: Vec<Tracked>,
+    /// A player's monsters of a name have this ATK in a turn (Mokey Mokey
+    /// Smackdown).
+    pub(super) name_atk: Vec<(PlayerId, String, u32, i32)>,
+    pub(super) negated_traps: Vec<(PlayerId, u32)>,
+    /// The monster Normal Summoned last, if it holds `no_traps_on_normal_summon`:
+    /// no Trap Card is activated in answer to that summon (Eagle Eye).
+    pub(super) summon_trap_lock: Option<(CardRef, Tracked)>,
     pub(super) negated_spell_traps: Vec<(PlayerId, u32)>,
     /// Their monsters' effects negated (Judgment of the Pharaoh, as EDOPro
     /// has it: rule `judgment-of-the-pharaoh`).
@@ -304,11 +326,12 @@ impl Lasting {
         self.activated.clear();
         self.no_activations.clear();
         self.attack_oaths.clear();
-        for l in [&mut self.no_monster_effects, &mut self.no_spell_trap_use, &mut self.no_spell_trap_sets, &mut self.negated_spell_traps, &mut self.negated_monsters, &mut self.dice_redo] {
+        for l in [&mut self.no_monster_effects, &mut self.no_spell_trap_use, &mut self.no_spell_trap_sets, &mut self.negated_spell_traps, &mut self.no_trap_cards, &mut self.no_attacks, &mut self.no_effect_damage, &mut self.negated_traps, &mut self.negated_monsters, &mut self.dice_redo] {
             l.retain(|&(_, t)| t >= turn);
         }
         self.banished_turn.clear();
         self.direct_damage.clear();
+        self.name_atk.retain(|e| e.2 >= turn);
     }
 }
 
@@ -608,7 +631,7 @@ impl Duel {
             return;
         }
         for (_, at, c) in self.continuous() {
-            if let Continuous::SpellActivationDamage { n } = c
+            if let Continuous::SpellActivationDamage { n } | Continuous::TrapActivationDamage { n } = c
                 && self.tracked(at).is_some_and(|t| link.curses.contains(&t))
             {
                 self.lasting.damage_by = self.card_at(at);
@@ -620,8 +643,16 @@ impl Duel {
 
     /// The face-up cards that will damage the player of a Spell Card
     /// activated now.
-    pub(super) fn curses(&self) -> Vec<Tracked> {
-        self.continuous().into_iter().filter(|(_, _, c)| matches!(c, Continuous::SpellActivationDamage { .. })).filter_map(|(_, at, _)| self.tracked(at)).collect()
+    pub(super) fn curses(&self, kind: CardKind) -> Vec<Tracked> {
+        self.continuous()
+            .into_iter()
+            .filter(|(_, _, c)| match c {
+                Continuous::SpellActivationDamage { .. } => kind == CardKind::Spell,
+                Continuous::TrapActivationDamage { .. } => kind == CardKind::Trap,
+                _ => false,
+            })
+            .filter_map(|(_, at, _)| self.tracked(at))
+            .collect()
     }
 
     /// The monster at `r` battled a monster that holds it (The Unhappy
@@ -731,11 +762,37 @@ impl Duel {
         self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.continuous().any(|c| matches!(c, Continuous::Rule { kind: rule::NEGATE_OPPONENTS_TARGETING, .. })))
     }
 
+    /// Xing Zhen Hu: the card at `r` was selected by one that is still face-up
+    /// on the field.
+    pub(super) fn activation_locked(&self, r: CardRef) -> bool {
+        let Some(t) = self.tracked(r) else { return false };
+        self.lasting.locked_activation.iter().any(|&(locked, by)| locked == t && self.find(by).is_some_and(|b| self.field_card(b).is_some_and(|f| f.position.is_face_up()) && !self.negated_at(b)))
+    }
+
+    /// `p` can't activate a Trap Card now (not the effect of a face-up one):
+    /// Forced Ceasefire's turn, or the answer to a summon Eagle Eye made.
+    pub(super) fn traps_locked(&self, p: PlayerId, cause: Option<WindowCause>) -> bool {
+        if self.lasting.no_trap_cards.contains(&(p, self.turn)) {
+            return true;
+        }
+        let Some((r, is)) = self.lasting.summon_trap_lock else { return false };
+        let at = match cause {
+            Some(WindowCause::Summon(r)) => Some(r),
+            Some(WindowCause::Chain) => match self.chain_cause {
+                Some(WindowCause::Summon(r)) => Some(r),
+                _ => None,
+            },
+            _ => None,
+        };
+        at == Some(r) && self.tracked(r) == Some(is) && self.own_rule(r, rule::NO_TRAPS_ON_SUMMON)
+    }
+
     /// `p` can't activate a Spell or Trap at `r` for the opponent's
     /// `opponent_cannot_activate(<filter>)` (Invader of Darkness), or a
     /// Spell Card at all (Sonic Jammer).
     pub(super) fn activation_banned_for(&self, p: PlayerId, r: CardRef, spell: bool) -> bool {
         spell && self.lasting.no_spells.iter().any(|&(q, until)| q == p && self.turn <= until)
+            || self.activation_locked(r)
             || self.live_rules(rule::OPPONENT_NO_ACTIVATION).into_iter().any(|(at, pred)| at.player != p && self.script_pred_on(at, pred, r))
     }
 

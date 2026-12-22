@@ -129,30 +129,43 @@ def main_set(s: dict) -> bool:
     return "core booster" in t or (s["region"] == "ocg" and "booster pack" in t)
 
 
-def load() -> tuple[dict[str, bool], dict[str, dict[str, str]]]:
-    """Each card's name -> playable, and each region's set name -> our code."""
+def load() -> tuple[dict[str, bool], dict[str, dict[str, str]], set[str], set[str]]:
+    """Each card's name -> playable, each region's set name -> our code, the
+    GX cards (`cards.era`) and the GX sets' codes (`sets.era`)."""
     con = sqlite3.connect(f"file:{card_info.DB}?mode=ro", uri=True)
-    cards = {key(n): not u for n, u in con.execute("SELECT name, unimplemented FROM cards")}
+    era = "era" in {r[1] for r in con.execute("PRAGMA table_info(cards)")}
+    rows = con.execute(f"SELECT name, unimplemented, {'era' if era else 'NULL'} FROM cards").fetchall()
+    cards = {key(n): not u for n, u, _ in rows}
+    gx = {key(n) for n, _, e in rows if e == "gx"}
     codes: dict[str, dict[str, str]] = {"ocg": {}, "tcg": {}}
-    for code, name, region in con.execute("SELECT code, name, region FROM sets"):
+    gx_sets = set()
+    for code, name, region, e in con.execute(f"SELECT code, name, region, {'era' if era else 'NULL'} FROM sets"):
         codes[region][key(name)] = code
-    return cards, codes
+        if e == "gx":
+            gx_sets.add(code)
+    return cards, codes, gx, gx_sets
 
 
 def rate(sets: list[dict]) -> None:
-    """Fill in each set's playable cards, missing ones and our code."""
-    cards, codes = load()
+    """Fill in each set's playable cards, missing ones and our code. GX
+    cards are locked, not missing: a GX set's cards that cards.db lacks and
+    the cards marked GX are left out (rule `gx-cards-locked`)."""
+    cards, codes, gx, gx_sets = load()
     first: dict[str, dict] = {}
     seen: dict[str, set[str]] = {"ocg": set(), "tcg": set()}
     for s in sets:
         s["ours"] = codes[s["region"]].get(key(s["name"])) or codes[s["region"]].get(key(base(s["name"])))
-        s["played"], s["missing"] = [], []
+        s["gx"] = s["ours"] in gx_sets
+        s["played"], s["missing"], s["locked"] = [], [], []
         for c in s["cards"]:
             if c in NOT_PLAYED or NOT_PLAYED_PRINT.search(c):
                 continue
             c = RENAMED.get(c, c)
             plain = re.sub(r" \([^)]*\)$", "", c)
             k = key(c) if key(c) in cards else key(plain)
+            if k in gx or (s["gx"] and k not in cards):
+                s["locked"].append(plain)
+                continue
             s["played"].append(k)
             if s["region"] == "ocg":
                 first.setdefault(k, s)
@@ -176,7 +189,7 @@ def count(s: dict) -> str:
 def label(s: dict) -> str:
     # Yugipedia's OCG prefixes clash with our codes (its B1 is Booster R1).
     code = s["ours"] or (s["code"] if s["region"] == "tcg" else None)
-    return base(s["name"]) + (f" ({code})" if code else "")
+    return base(s["name"]) + (f" ({code})" if code else "") + (" [GX]" if s.get("gx") else "")
 
 
 def missing_by_set(s: dict, at: dict, until: str) -> str:
@@ -230,7 +243,12 @@ def render(data: dict) -> str:
             "  card playable. Smaller sets and promos before it can still have gaps.",
             "- **First gap**: the earliest set with a card that needs a script. Everything released before it is playable.",
             "- A Normal Monster is playable without a script. Prints that can't be used in a Duel (the original",
-            "  Egyptian God Cards, tournament prize versions, novelty cards) aren't counted."]
+            "  Egyptian God Cards, tournament prize versions, novelty cards) aren't counted.",
+            "- **[GX]**: a Yu-Gi-Oh! GX era set (`sets.era`). The game is Duel Monsters only for now: its GX",
+            "  cards are locked, never handed out, and not counted here (rule `gx-cards-locked`)."]
+    locked = [f"{label(s)}: {', '.join(s['locked'])}" for s in sets if s["locked"]]
+    if locked:
+        out += ["", f"Locked GX cards: {'; '.join(locked)}."]
     for r in by:
         w = at[r]
         out += ["", f"## {r.upper()}", "", f"### Missing up to {w['date']}", ""]

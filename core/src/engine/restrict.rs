@@ -130,6 +130,12 @@ impl Duel {
         r.loc != Location::Monster || self.lasting.no_tribute.is_empty() || !self.tracked(r).is_some_and(|t| self.lasting.no_tribute.contains(&t))
     }
 
+    /// [`Self::can_be_tributed`], and a Tribute Summon or Set may use it
+    /// (not Fox Fire's, face-up).
+    pub(super) fn can_be_tributed_for_summon(&self, r: CardRef) -> bool {
+        self.can_be_tributed(r) && !self.own_rule(r, rule::NO_TRIBUTE_SUMMON)
+    }
+
     /// The turn player has a face-up monster that must attack (Berserk
     /// Gorilla): they enter their Battle Phase if they can.
     pub(super) fn must_enter_battle(&self, p: PlayerId) -> bool {
@@ -224,6 +230,43 @@ impl Duel {
                     self.lasting.answered.retain(|&(_, _, b)| b == batch);
                     self.lasting.answered.push(key);
                     self.spawn_effect(user, r, id, k, Some(at));
+                }
+            }
+        }
+        // A Trigger Effect of a monster in the hand or Deck (Theinen the
+        // Great Sphinx): only when no chain still waits below the effect that
+        // destroyed them (it misses the timing), one copy for the event.
+        if self.chain.is_empty() {
+            for p in [self.turn_player, opponent(self.turn_player)] {
+                for (loc, n) in [(Location::Hand, self.players[p].hand.len()), (Location::Deck, self.players[p].deck.len())] {
+                    for i in 0..n {
+                        let r = CardRef::new(p, loc, i);
+                        let (Some(id), Some(is)) = (self.card_at(r), self.tracked(r)) else { continue };
+                        let due: Vec<(usize, EffectDecl)> = self
+                            .card(id)
+                            .map(|c| {
+                                c.effects
+                                    .iter()
+                                    .cloned()
+                                    .enumerate()
+                                    .filter(|(_, e)| e.trigger == Trigger::MonsterDestroyed && if loc == Location::Hand { e.from_hand } else { e.from_deck })
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        for (k, e) in due {
+                            let key = (is, k * 2 + p, batch);
+                            if !players_for(e.whose, p).contains(&controller) || self.lasting.answered.contains(&key) {
+                                continue;
+                            }
+                            if !self.script_conditions_hold(&e, p, Some(r), Some(at)) {
+                                continue;
+                            }
+                            self.lasting.answered.retain(|&(_, _, b)| b == batch);
+                            self.lasting.answered.push(key);
+                            self.spawn_effect(p, r, id, k, Some(at));
+                            return;
+                        }
+                    }
                 }
             }
         }

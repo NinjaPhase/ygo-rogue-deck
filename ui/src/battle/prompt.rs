@@ -437,6 +437,7 @@ impl Battle {
                 Some(Happening::HandDiscard { player }) => format!("{} discarded.", who(*player)),
                 Some(Happening::BattleDestroyed { card, .. }) => format!("{} was destroyed by battle.", self.card_name(*card)),
                 Some(Happening::MonsterDestroyed { card, .. }) => format!("{} was destroyed.", self.card_name(*card)),
+                Some(Happening::ToDefense { card, .. }) => format!("{} was changed to Defense Position.", self.card_name(*card)),
                 Some(Happening::Returned { player, .. }) => format!("{} monster went back to the hand.", if *player == HUMAN { "Your" } else { "Their" }),
                 None => "Respond?".into(),
             },

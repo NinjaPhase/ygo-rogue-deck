@@ -15,7 +15,10 @@ CREATE TABLE IF NOT EXISTS cards (
     -- 1: it has effects (or Fusion Materials) the game doesn't run yet (no
     -- YGOScript). Kept up to date by `ygoc` (core/examples/ygoc.rs).
     unimplemented INTEGER NOT NULL DEFAULT 0,
-    set_code  TEXT    NOT NULL               -- e.g. 'vol1'; also the assets/img subfolder
+    set_code  TEXT    NOT NULL,              -- e.g. 'vol1'; also the assets/img subfolder
+    -- 'gx': a Yu-Gi-Oh! GX era card (its own set is a GX era set). The game
+    -- is Duel Monsters only for now: it never hands one out. NULL otherwise.
+    era       TEXT CHECK (era IN ('gx'))
 );
 CREATE INDEX IF NOT EXISTS cards_by_set ON cards (set_code, kind);
 
@@ -42,7 +45,10 @@ CREATE TABLE IF NOT EXISTS sets (
     region             TEXT    NOT NULL DEFAULT 'tcg' CHECK (region IN ('tcg', 'ocg')),
     -- 0: set_cards holds only part of the set's real card list (the rest
     -- isn't imported yet).
-    complete           INTEGER NOT NULL DEFAULT 1
+    complete           INTEGER NOT NULL DEFAULT 1,
+    -- 'gx': a Yu-Gi-Oh! GX era set (Premium Pack 8, The Lost Millennium
+    -- on): listed, its own cards locked (cards.era). NULL otherwise.
+    era                TEXT CHECK (era IN ('gx'))
 );
 
 -- Which cards a set contains, and at what rarity. A card can be in many sets.

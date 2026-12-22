@@ -2369,6 +2369,10 @@ impl Duel {
                 _ => {}
             }
         }
+        // Serial Spell's copy pays no cost: it picks no cards for one.
+        if self.serial_copy {
+            out.retain(|c| !c.name.starts_with("cost"));
+        }
         out
     }
 
@@ -3255,13 +3259,20 @@ impl Duel {
                 // White Hole: the monsters of a player it spares stay.
                 what.retain(|r| !(r.loc == Location::Monster && self.spared.iter().any(|s| Some(s.link) == ctx.link && s.player == r.player)));
                 let banish = i.args[0].int() as u16 & crate::script::op::DESTROY_BANISH != 0;
+                let to_top = i.args[0].int() as u16 & crate::script::op::DESTROY_TO_DECK_TOP != 0;
                 // The field's, then the hand's and Deck's (Chain
                 // Destruction), each pile's last first so the others keep
                 // their places.
                 let (mut piles, field): (Vec<CardRef>, Vec<CardRef>) = what.into_iter().partition(|r| matches!(r.loc, Location::Hand | Location::Deck));
                 piles.sort_by_key(|r| std::cmp::Reverse(r.idx));
                 self.lasting.destroying = field.clone();
-                let done = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| self.destroy_as(r, false, banish, ev)).collect();
+                let done = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| {
+                    self.destroy_to_top = to_top;
+                    let done = self.destroy_as(r, false, banish, ev);
+                    self.destroy_to_top = false;
+                    done
+                })
+                    .collect();
                 self.lasting.destroying.clear();
                 st.stack.push(Value::Cards(done));
             }

@@ -78,6 +78,15 @@ another replaces its text: the file holds only rules in force.
   Yugipedia's Set chronology's: Series 4 starts with Soul of the Duelist
   (`series4/soul_of_the_duelist/`), and a set goes in the series of its
   OCG release. (user, was D105)
+- `gx-cards-locked` - The game is Duel Monsters only for now: Yu-Gi-Oh! GX
+  era cards are locked, never handed out (packs, picks, shops, decks), and
+  not scripted until the user unlocks them. The GX era starts with The
+  Lost Millennium (OCG, 24 February 2005); Premium Pack 8 and the V Jump
+  February 2005 card are GX sets too. A GX set is imported with
+  `"era": "gx"` (`sets.era`), and the cards it adds get `cards.era = 'gx'`
+  (`CardDb::is_gx`). Cards the old engine already had stay unlocked though
+  a GX set prints them: Overpowering Eye (Premium Pack 8, Bonz's card) and
+  The Lost Millennium's Brain Control, Batteryman AA and the rest. (user)
 - `printed-numbers-kept` - A set's card numbers come from its Yugipedia
   list (`MR-01`); never make numbers up. A number missing from `set_cards`
   is a gap in the import: report it, don't invent the card. (for review,
@@ -2127,6 +2136,90 @@ Alphabetical.
 - `spell-cost-picks` - A Spell's cost may pick a monster unaffected by
   Spells (a cost isn't an effect: Level Up! sends Horus LV6); its effects
   still can't touch it. (OCG rulings, for review)
+
+### Rise of Destiny, Premium Pack 7 and the Capsule Monster Coliseum promos
+
+- `the-creator` - "Send 1 card from your hand to the Graveyard, and if you
+  do, Special Summon that target": the hand card is sent as the effect
+  resolves, not as a cost, so it is never the target. The target is picked
+  first, and it is not summoned if no card could be sent. (card text, OCG
+  rulings, for review)
+- `thestalos-level` - The damage is worked out from the card chosen at random
+  in the hand (original Level x 100 for a Monster Card, nothing for a Spell or
+  Trap) and the card is discarded in the same resolution. (card text, for
+  review)
+- `fewer-tributes` - Fusilier Dragon (0 Tributes) and Behemoth the King of All
+  Animals (1 Tribute) offer the cheaper Normal Summon/Set as another option next
+  to the usual one; only when it is used does the original ATK/DEF halve
+  (Fusilier) or the original ATK become 2000 (Behemoth). Tributing for Behemoth
+  brings back as many Beast monsters from the GY as monsters were Tributed.
+  The "either choice when properly Tributed" case isn't offered. (card text,
+  OCG rulings, for review)
+- `no-traps-on-summon` - Eagle Eye, Tactical Espionage Expert, Invasion of
+  Flames and Creeping Doom Manta: while that Normal Summon and everything
+  chained to it goes on, no Trap Card can be activated (a face-up Continuous
+  Trap's effects other than its activation still work). Forced Ceasefire and
+  Triangle Ecstasy Spark do the same until the end of the turn. (card text, OCG
+  rulings, for review)
+- `mokey-mokey-king-leaves` - "When this face-up card leaves the field" is
+  answered as a Trigger Effect, optional, from the GY or wherever it went.
+  (card text, for review)
+- `rare-metalmorph` - The first Spell that targets the Machine is negated (its
+  effect doesn't apply and the Spell goes on as usual, it isn't destroyed); an
+  Equip Spell meant for it too. Once per Metalmorph. (card text, for review)
+- `mystic-swordsman-lv6` - It asks first, as it resolves, whether the destroyed
+  monster goes on top of the opponent's Deck; a monster not owned by its
+  controller's opponent goes to its owner's GY instead. (card text, OCG rulings,
+  for review)
+- `harpie-lady-3` - The opponent's monster that battles it cannot attack in its
+  controller's next 2 turns, counted from the turn after this one, whichever
+  turn it battled. (card text, for review)
+- `sasuke-samurai-4` - The coin is tossed at the start of the damage
+  calculation, the user calls it, and the destruction happens in that effect.
+  (card text, for review)
+- `xing-zhen-hu` - The two selected Set cards cannot be activated while Xing
+  Zhen Hu is face-up; they stay Set. (card text, for review)
+- `fox-fire` - Face-up at the start of the Damage Step is remembered
+  (`died_face_up`) when the monster is destroyed in battle; in either End Phase
+  it comes back from the GY, and cannot be Tributed for a Tribute Summon.
+  (card text, OCG rulings, for review)
+- `pikerus-circle` - No effect damage this turn for the player who activated it,
+  including damage by cards chained after it. (card text, for review)
+- `chain-burst` - Each Trap Card activated by either player deals 1000 to the
+  player who activated it right after the Trap resolves. (card text, for
+  review)
+- `andro-sphinx-teleia` - The Special Summon is a procedure (no chain). Their
+  damage is half the ATK/DEF of the Defense Position monster they destroyed, from
+  the end of the Damage Step. Theinen the Great Sphinx: rule `theinen`. (OCG
+  rulings, for review)
+- `serial-spell` - Only your own Normal Spell (not Quick-Play, Continuous,
+  Equip, Field or Ritual) activated directly below it (no chain link between);
+  the cost is discarding every other card in the hand, so it needs at least one.
+  When it resolves the Normal Spell's effect is used again by Serial Spell's
+  player with no chain: its cost is not paid again, its conditions are not looked
+  at again, and its targets are chosen anew, after the hand was discarded (so a
+  discarded monster can be the new Monster Reborn target); a target that can't
+  be found leaves nothing to do. The copy is made from the Normal Spell Card
+  still on the field: if it left the field before Serial Spell resolves the copy
+  is not made. The Serial Spell itself targets nothing and goes to the GY as a
+  Quick-Play Spell; effects that use "this card" (Bait Doll) apply to the
+  Normal Spell Card alone. Spells whose resolution needs a cost's result (Level
+  Up!, Metamorphosis) do nothing. (card text, OCG rulings, for review)
+- `theinen` - Its summon is a Trigger Effect used from the hand or Deck (two
+  effects, one each), in either player's turn, once for the pair destroyed
+  together by one effect and answered once the chain is done; if a chain link
+  still waits below the effect that destroyed them it misses the timing; one
+  copy per event. It costs 500 LP, and the +3000 ATK (another 500 LP, until the
+  end of the turn: the End Phase) is asked only as it is summoned. It can't be
+  Special Summoned any other way. (card text, OCG rulings, for review)
+- `homunculus` - The Attribute it declares replaces its own for as long as it
+  is face-up, until declared again (`attribute_becomes(declared())` on itself).
+  (card text, OCG rulings, for review)
+- `roc-from-the-valley-of-haze` - "Sent from your hand to the Graveyard"
+  includes a discard paid as a cost (Monster Reincarnation, Back to Square One,
+  Lightning Vortex); its trigger waits for the chain and finds the card again in
+  the GY if cards before it left meanwhile. (card text, OCG rulings, for
+  review)
 
 ### Flaming Eternity and the late 2004 promos
 

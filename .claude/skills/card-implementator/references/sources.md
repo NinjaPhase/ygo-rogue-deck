@@ -34,7 +34,11 @@ Japanese release date, in date order) and run
 "Set Card Lists:<name> (OCG-JP)" page through the API and adds the `sets`
 row and its `set_cards` (numbered `<CODE>-001` on), linking cards
 already in `cards.db`. Premium Pack and Premium Pack 2 (`PP1`, `PP2`) were
-added this way; mind codes already taken (the TCG's `PP01`).
+added this way; mind codes already taken (the TCG's `PP01`): an OCG set
+whose code is taken gets an `O` in front (`OLE6`, `OPP7`, `OSD1`). A
+Yu-Gi-Oh! GX era set (The Lost Millennium on, and Premium Pack 8) also
+gets `"era": "gx"`: its new cards are locked in the game and not
+scripted (rule `gx-cards-locked`).
 
 ## Querying `cards.db`
 

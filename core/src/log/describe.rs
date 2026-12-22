@@ -182,6 +182,7 @@ pub fn describe_prompt(duel: &Duel) -> String {
                             Happening::HandDiscard { player } => format!("p{player} discarded"),
                             Happening::BattleDestroyed { card, .. } => format!("{} destroyed by battle", name(duel, card)),
                             Happening::MonsterDestroyed { card, .. } => format!("{} destroyed", name(duel, card)),
+                            Happening::ToDefense { card, .. } => format!("{} changed to Defense Position", name(duel, card)),
                         })
                         .collect();
                     what.join(", ")

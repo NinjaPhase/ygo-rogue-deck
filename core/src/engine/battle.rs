@@ -57,6 +57,7 @@ impl Duel {
             && r.player == self.turn_player
             && self.in_attacking_position(r)
             && self.field_card(r).is_some_and(|m| m.no_attack_turn != Some(self.turn)
+                && !m.no_attack_turns.contains(&self.turn)
                 && if self.attacks_all(r) {
                     // Asura Priest: once at each monster, not after a
                     // direct attack (attack_targets leaves out the rest).
