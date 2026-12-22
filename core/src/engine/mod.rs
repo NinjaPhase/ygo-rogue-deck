@@ -68,6 +68,12 @@ pub struct Duel {
     window: Option<Window>,
     /// A triggered effect choosing its targets (or whether to activate).
     choosing: Option<Pending>,
+    /// Bait Doll's Trap: activated once the link resolving now is done
+    /// (`force_activate`).
+    forced: Option<Pending>,
+    /// `choosing` is that forced activation: no Pass, and it resolves
+    /// with no response.
+    forcing: bool,
     todo: VecDeque<Todo>,
     /// Things caused while resolving, run before what was already waiting.
     spawned: Vec<Todo>,
@@ -81,6 +87,15 @@ pub struct Duel {
     /// The attack's target is a monster of the attacker's controller's
     /// own (Ancient Lamp), till the attack ends.
     pub(super) attack_on_own: bool,
+    /// The monster that attacked this Battle Phase, while only one may
+    /// (The Dark Door): its uid.
+    pub(super) bp_attacker: Option<u32>,
+    /// Each Fusion Summoned monster (as it is on the field) and the
+    /// materials used for it (as they are in the GY): De-Fusion, Supply.
+    pub(super) fusion_mats: Vec<(Tracked, Vec<Tracked>)>,
+    /// The groups `leave_together` makes: their player, and the cards, the
+    /// card with the rule first (Destiny Board).
+    pub(super) together: Vec<(PlayerId, Vec<Tracked>)>,
     /// Damage calculation is underway.
     in_damage_calc: bool,
     /// The last battle damage each player took (Sebek's Blessing).
@@ -88,6 +103,9 @@ pub struct Duel {
     /// Monsters destroyed as the Battle Phase ends (Sword of Dragon's
     /// Soul).
     doomed_at_battle_end: Vec<Tracked>,
+    /// Monsters destroyed at the end of this Damage Step (Destruction
+    /// Punch).
+    pub(super) doomed_at_damage_end: Vec<Tracked>,
     /// Monsters whose control goes back as the Battle Phase ends (Magical
     /// Arm Shield).
     control_back_at_battle_end: Vec<Tracked>,
@@ -234,6 +252,9 @@ pub struct Duel {
     /// Magic Curtain): (the player, that turn, the card that may still
     /// Special Summon).
     summon_locks: Vec<(PlayerId, u32, CardId)>,
+    /// `graveyard_banish_from_field`: (player, turn) (Spirit
+    /// Elimination).
+    pub(crate) grave_field_locks: Vec<(PlayerId, u32)>,
     /// The opponent's monsters a player may, and must, Tribute as their
     /// own (Soul Exchange): (the player, the monster, that turn).
     tribute_as_own: Vec<(PlayerId, Tracked, u32)>,
@@ -297,6 +318,8 @@ impl Duel {
             chain: Vec::new(),
             window: None,
             choosing: None,
+            forced: None,
+            forcing: false,
             todo: VecDeque::new(),
             spawned: Vec::new(),
             stop_always: [false; 2],
@@ -306,9 +329,13 @@ impl Duel {
             steps: Vec::new(),
             attack: None,
             attack_on_own: false,
+            bp_attacker: None,
+            fusion_mats: Vec::new(),
+            together: Vec::new(),
             in_damage_calc: false,
             last_battle_damage: [0; 2],
             doomed_at_battle_end: Vec::new(),
+            doomed_at_damage_end: Vec::new(),
             control_back_at_battle_end: Vec::new(),
             picking: None,
             vm_suspended: None,
@@ -360,6 +387,7 @@ impl Duel {
             no_spell_traps: Vec::new(),
             position_locks: Vec::new(),
             summon_locks: Vec::new(),
+            grave_field_locks: Vec::new(),
             tribute_as_own: Vec::new(),
             no_battle_phase: Vec::new(),
             untributable: Vec::new(),
@@ -671,7 +699,24 @@ impl Duel {
             materials.max = Some(MONSTER_ZONES + self.players[source.player].hand.len());
             return vec![choice("fusion", "Choose a Fusion Monster to summon"), materials];
         }
-        self.script_choices(eff, id)
+        let mut out = self.script_choices(eff, id);
+        // A count from a set (Skull Lair): up to the most a legal choice
+        // takes.
+        if out.iter().any(|c| c.max == Some(usize::MAX)) {
+            let most = self
+                .legal_actions()
+                .into_iter()
+                .filter_map(|a| match a {
+                    Action::Activate { source: s, targets } if s == source => Some(targets.len()),
+                    _ => None,
+                })
+                .max()
+                .unwrap_or(1);
+            for c in out.iter_mut().filter(|c| c.max == Some(usize::MAX)) {
+                c.max = Some(most);
+            }
+        }
+        out
     }
 
     /// Whether the card at `source` can be Special Summoned now by its own

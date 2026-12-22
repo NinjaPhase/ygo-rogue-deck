@@ -72,6 +72,15 @@ pub struct EffectDecl {
     /// player at a window only when it can target one of them, and offers
     /// only those targets when it can (Mystical Space Typhoon).
     pub smart_opponent: bool,
+    /// `cannot_be_negated: true;`: its activation and effect can't be
+    /// negated (Spiritualism).
+    pub unnegatable: bool,
+    /// `limit: once_per_chain;`: not twice in one chain, each copy (Skull
+    /// Lair).
+    pub once_per_chain: bool,
+    /// `either_player: true;`: the turn player uses it, whoever controls
+    /// the card (Fusion Gate).
+    pub either_player: bool,
 }
 
 /// `during(phase(<whose>, <step>))`: when an effect can be used.
@@ -132,6 +141,10 @@ pub enum Trigger {
     /// Damage Step, before it is flipped (Blast Sphere). The attacker is
     /// the trigger's card.
     AttackedFaceDown,
+    /// It destroyed a monster by battle (`destroys_by_battle(this)`:
+    /// Zombyra the Dark), as that monster reaches the GY. The destroyed
+    /// monster is the trigger's card.
+    BattleDestroying,
     /// This card inflicted battle damage to the opponent: after damage
     /// calculation (Masked Sorcerer).
     BattleDamage,
@@ -390,12 +403,35 @@ pub enum Continuous {
     /// `destroy_flip_summoned(<filter>)`: a monster it holds for is
     /// destroyed as its Flip Summon succeeds (Goblin Fan).
     DestroyFlipSummoned { pred: u16 },
+    /// `leave_together(<filter>)`: when this card or a face-up card of its
+    /// controller's the filter holds for leaves the field, the rest go to
+    /// the GY (Destiny Board).
+    LeaveTogether { pred: u16 },
     /// `destroy_unless(<condition>)`: face-up, it is destroyed whenever
     /// rules are checked and the condition doesn't hold (Tornado Wall
     /// without "Umi").
     DestroyUnless { pred: u16 },
     /// `no_tributes()`: neither player can Tribute (Mask of Restrict).
     NoTributes,
+    /// `no_special_summons()`: neither player can Special Summon (Jowgen
+    /// the Spiritualist).
+    NoSpecialSummons,
+    /// `no_summons()`: neither player can Summon; Sets still can (The Last
+    /// Warrior from Another Planet).
+    NoSummons,
+    /// `no_direct_attack(this)`: it can't attack directly (Zombyra the
+    /// Dark).
+    NoDirectAttack,
+    /// `one_attacker()`: one monster attacks each Battle Phase (The Dark
+    /// Door).
+    OneAttacker,
+    /// `no_grave_banish(who)`: those players can't banish cards from either
+    /// GY (Kycoo the Ghost Destroyer).
+    NoGraveBanish { who: Controller },
+    /// `summon_without_tributes_alone()`: Normal Summoned without
+    /// Tributing while it is the only card in the hand (Swift Gaia the
+    /// Fierce Knight).
+    NoTributeAlone,
     /// `no_hand_limit()`: no player has a hand size limit (Infinite
     /// Cards).
     NoHandLimit,

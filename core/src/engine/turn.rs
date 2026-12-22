@@ -30,6 +30,9 @@ impl Duel {
     /// The turn player enters `phase`.
     pub(super) fn enter_phase(&mut self, phase: Phase, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
+        if phase == Phase::Battle {
+            self.bp_attacker = None;
+        }
         // Skipped (Time Seal, Solomon's Lawbook): on to the next.
         if let Some(i) = self.skips.iter().position(|&s| s == (tp, phase))
             && let Some(next) = phase.next()
@@ -153,6 +156,23 @@ impl Duel {
     /// their controller's End Phases (Cocoon of Evolution), and monsters
     /// taken until the End Phase go back (Change of Heart).
     fn count_end_phase(&mut self, tp: PlayerId, ev: &mut Vec<Event>) {
+        // Each Equip Card counts its monster's controller's End Phases,
+        // anew once the monster or its controller changes (Ekibyo
+        // Drakmord).
+        for p in 0..2 {
+            for z in 0..SPELL_TRAP_ZONES {
+                let at = CardRef::spell_trap(p, z);
+                let Some(t) = self.field_card(at).filter(|f| f.position.is_face_up() && !f.tie.link).and_then(|f| f.equipped_to) else { continue };
+                let Some(m) = self.find(t).filter(|m| m.loc == Location::Monster && m.player == tp) else { continue };
+                if let Some(f) = self.field_card_mut(at) {
+                    if f.host != Some((m.player, t)) {
+                        f.host = Some((m.player, t));
+                        f.host_turns = 0;
+                    }
+                    f.host_turns += 1;
+                }
+            }
+        }
         for st in self.players[tp].spell_traps.iter_mut().flatten() {
             if st.equipped_to.is_some() && st.position.is_face_up() {
                 st.equip_turns += 1;

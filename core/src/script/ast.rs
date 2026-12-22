@@ -31,6 +31,10 @@ pub struct EffectDef {
     pub optional: bool,
     /// `smart: opponent;` (Mystical Space Typhoon).
     pub smart_opponent: bool,
+    /// `cannot_be_negated: true;` (Spiritualism).
+    pub unnegatable: bool,
+    /// `either_player: true;` (Fusion Gate).
+    pub either_player: bool,
     pub prompt: Option<String>,
     pub speed: Option<(String, Pos)>,
     pub cost: Vec<Expr>,

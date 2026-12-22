@@ -210,6 +210,18 @@ pub struct FieldCard {
     /// def, until = end_of_turn)`: Rush Recklessly).
     #[serde(default)]
     pub turn_boost: Option<(i32, i32, u32)>,
+    /// ATK and DEF it gains past this turn: till the end of that turn
+    /// (Bazoo the Soul-Eater), or while it stays face-up on the field
+    /// (`u32::MAX`: Zombyra the Dark). Turned face-down, they end.
+    #[serde(default)]
+    pub boosts: Vec<(i32, i32, u32)>,
+    /// An Equip Card's monster and that monster's controller as last
+    /// counted, and how many of that controller's End Phases it has been
+    /// on it (Ekibyo Drakmord).
+    #[serde(default)]
+    pub host: Option<(PlayerId, Tracked)>,
+    #[serde(default)]
+    pub host_turns: u32,
     /// Like `turn_boost`, but worked out from its own ATK or DEF (Limiter
     /// Removal's doubling): Reverse Trap doesn't reverse it.
     #[serde(default)]
@@ -309,6 +321,9 @@ impl FieldCard {
             marked: false,
             counters: 0,
             turn_boost: None,
+            boosts: Vec::new(),
+            host: None,
+            host_turns: 0,
             turn_scaled: None,
             halved_until: None,
             tie: Tie::default(),
@@ -329,6 +344,7 @@ impl FieldCard {
     pub fn renew(&mut self) {
         self.life += 1;
         self.counters = 0;
+        self.boosts.clear();
     }
 }
 

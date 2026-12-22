@@ -1,0 +1,8 @@
+// V Jump July 2001 promotional card (OCG, 2001-05-21): 1 card with an
+// effect.
+
+// Its name is "Harpie Lady" to every card that names one: the card
+// database treats it as that card (rule `always-treated-as`).
+card cyber_harpie_lady {
+    lists: { harpie_lady: mention };
+}

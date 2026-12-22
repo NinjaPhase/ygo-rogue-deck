@@ -97,10 +97,21 @@ impl Duel {
             }
             Action::Activate { source: _, targets } if self.choosing.is_some() => {
                 let c = self.choosing.take().expect("checked");
-                self.start_pending(c, &targets, ev);
+                // Bait Doll's Trap.
+                if std::mem::take(&mut self.forcing) {
+                    self.start_forced(c, &targets, ev);
+                } else {
+                    self.start_pending(c, &targets, ev);
+                }
             }
             Action::Activate { source, targets } => self.activate(source, &targets, ev),
-            Action::Pass if self.choosing.is_some() => self.choosing = None,
+            Action::Pass if self.choosing.is_some() => {
+                self.choosing = None;
+                // Bait Doll's Trap had nothing to choose: on with the chain.
+                if std::mem::take(&mut self.forcing) {
+                    self.resolve_chain(ev);
+                }
+            }
             // An "up to" pick stops here (The Cheerful Coffin).
             Action::Pass if self.picking.is_some() => {
                 self.picking = None;
@@ -406,6 +417,16 @@ impl Duel {
                                 self.happenings.push(Happening::BattleDestroyed { at, card, controller });
                             }
                         }
+                        // Whose monster destroyed it, even one destroyed too
+                        // (Dark Necrofear).
+                        if self.players[owner].graveyard.last() == Some(&card)
+                            && let Some((at, _)) = by[k]
+                        {
+                            let uid = self.players[owner].graveyard.cards().last().map(|c| c.uid);
+                            if let Some(l) = self.grave_log.iter_mut().rev().find(|l| Some(l.card.uid) == uid) {
+                                l.destroyed_by = Some(at.player);
+                            }
+                        }
                         // In the GY: the monster that destroyed it remembers
                         // it (Vampire Baby, Sword Hunter).
                         if self.players[owner].graveyard.last() == Some(&card)
@@ -416,6 +437,16 @@ impl Duel {
                             if let Some(f) = self.field_card_mut(at) {
                                 f.battle_kills.push((turn, owner, card));
                             }
+                            // The monster that destroyed it, still on the
+                            // field (Zombyra the Dark).
+                            let gy = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
+                            self.spawn_trigger(at, killer, Trigger::BattleDestroying, Some(gy));
+                        }
+                    }
+                    // Destruction Punch's attacker.
+                    for t in std::mem::take(&mut self.doomed_at_damage_end) {
+                        if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
+                            self.destroy(r, false, ev);
                         }
                     }
                 }
@@ -454,7 +485,56 @@ impl Duel {
         let names = self.kotodama(ev);
         let sent = self.rule_sends(ev);
         let unheld = self.rule_unheld(ev);
-        toons || names || sent || unheld
+        let together = self.leave_together(ev);
+        toons || names || sent || unheld || together
+    }
+
+    /// `leave_together(<filter>)` (Destiny Board): each face-up card with
+    /// it gathers its group; a group one of whose cards left its player's
+    /// field sends the rest to the GY. Not while the card with the rule
+    /// is on the field with its effects negated.
+    fn leave_together(&mut self, ev: &mut Vec<Event>) -> bool {
+        for (at, pred) in self.rules(crate::script::op::rule::LEAVE_TOGETHER) {
+            if self.negated_at(at) {
+                continue;
+            }
+            let Some(lead) = self.tracked(at) else { continue };
+            let p = at.player;
+            let members: Vec<Tracked> = (0..SPELL_TRAP_ZONES)
+                .map(|z| CardRef::spell_trap(p, z))
+                .chain((0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)))
+                .chain(self.players[p].field_zone.iter().map(|_| CardRef::field_zone(p)))
+                .filter(|&r| r != at && self.field_card(r).is_some_and(|f| f.position.is_face_up()) && self.script_pred_on(at, pred, r))
+                .filter_map(|r| self.tracked(r))
+                .collect();
+            match self.together.iter_mut().find(|(q, g)| *q == p && g.first() == Some(&lead)) {
+                Some((_, g)) => {
+                    for m in members {
+                        if !g.contains(&m) {
+                            g.push(m);
+                        }
+                    }
+                }
+                None => self.together.push((p, std::iter::once(lead).chain(members).collect())),
+            }
+        }
+        let mut any = false;
+        for (p, g) in std::mem::take(&mut self.together) {
+            let on_field = |d: &Self, t: Tracked| d.find(t).filter(|r| is_field(r.loc) && r.player == p);
+            let lead_negated = g.first().and_then(|&t| on_field(self, t)).is_some_and(|r| self.negated_at(r));
+            if lead_negated || g.iter().all(|&t| on_field(self, t).is_some()) {
+                self.together.push((p, g));
+                continue;
+            }
+            let rest: Vec<CardRef> = g.iter().filter_map(|&t| on_field(self, t)).collect();
+            for (r, moved, proper, owner) in self.take_all(&rest, ev) {
+                let card = moved.id;
+                self.put_in_grave(owner, moved, proper);
+                ev.push(Event::SentToGrave { player: r.player, card });
+                any = true;
+            }
+        }
+        any
     }
 
     /// Goblin Fan: a monster `destroy_flip_summoned(<filter>)` holds for is

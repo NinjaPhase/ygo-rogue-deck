@@ -47,5 +47,9 @@
   {"code": "ME", "name": "Metal Raiders", "released": "2001-02-22"},
   {"code": "OLE3", "name": "Limited Edition 3", "released": "2001-04-10", "kind": "promo"},
   {"code": "SOM", "name": "Spell of Mask", "released": "2001-04-19"},
-  {"code": "G5", "name": "Yu-Gi-Oh! Duel Monsters 5: Expert 1 promotional cards", "released": "2001-07-05", "kind": "promo"}
+  {"code": "VJ0107", "name": "V Jump July 2001 promotional card", "released": "2001-05-21", "kind": "promo"},
+  {"code": "YU", "name": "Structure Deck: Yugi", "released": "2001-06-28", "kind": "deck"},
+  {"code": "G5", "name": "Yu-Gi-Oh! Duel Monsters 5: Expert 1 promotional cards", "released": "2001-07-05", "kind": "promo"},
+  {"code": "G5V1", "name": "Yu-Gi-Oh! Duel Monsters 5: Expert 1 First Volume promotional card", "released": "2001-07-05", "kind": "promo"},
+  {"code": "OLN", "name": "Labyrinth of Nightmare", "released": "2001-07-21"}
 ]

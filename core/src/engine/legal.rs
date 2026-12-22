@@ -159,7 +159,8 @@ impl Duel {
                 .into_iter()
                 .map(|targets| Action::Activate { source: c.source, targets })
                 .collect();
-            if eff.optional || out.is_empty() {
+            // Bait Doll's Trap is activated: no Pass.
+            if (eff.optional && !self.forcing) || out.is_empty() {
                 out.push(Action::Pass);
             }
             return out;
@@ -203,7 +204,11 @@ impl Duel {
                         continue;
                     }
                     if (card.subtypes.contains(&Subtype::Field) || me.free_spell_trap_zone().is_some()) && !self.spell_traps_locked(tp) {
-                        out.push(Action::SetSpellTrap { hand_idx });
+                        // The "Spirit Message" cards: only Destiny Board
+                        // places them.
+                        if !self.special_only(id) {
+                            out.push(Action::SetSpellTrap { hand_idx });
+                        }
                     }
                 }
             }
@@ -228,6 +233,17 @@ impl Duel {
             let Some(card) = self.card(id) else { continue };
             if !card.can_normal_summon() || self.special_only(id) {
                 continue;
+            }
+            // Swift Gaia the Fierce Knight: the only card in the hand, a
+            // Normal Summon (not a Set) without Tributing too.
+            if card.tributes_required() > 0
+                && self.players[p].hand.len() == 1
+                && card.effects.iter().flat_map(|e| &e.continuous).any(|c| *c == Continuous::NoTributeAlone)
+                && self.players[p].free_monster_zone().is_some()
+                && !self.summon_locked(p, 0)
+                && !self.summon_banned(p, id)
+            {
+                out.push(Action::NormalSummon { hand_idx, tributes: Vec::new() });
             }
             for tributes in self.tribute_options(p, card.tributes_required()) {
                 // Dark Magic Curtain, Jam Breeding Machine: no Summons,
@@ -355,7 +371,9 @@ impl Duel {
         if cause.is_some() && self.chain.last().is_some_and(|l| self.is_counter_trap(l.card)) && !self.is_counter_trap(id) {
             return None;
         }
-        let p = source.player;
+        // Fusion Gate: the turn player's, whoever controls it.
+        let either = is_field(source.loc) && card.effects.iter().any(|e| e.either_player);
+        let p = if either { self.turn_player } else { source.player };
         let open = self.window.is_none() && self.chain.is_empty() && self.picking.is_none();
         let own_main = open && p == self.turn_player && matches!(self.phase, Phase::Main1 | Phase::Main2);
         let face_down = self.field_card(source).is_some_and(|f| !f.position.is_face_up());
@@ -375,6 +393,10 @@ impl Duel {
         card.effects.iter().enumerate().find(|(i, e)| {
             // Used already while face-up (`limit: once_while_face_up`).
             if e.once_while_face_up && self.field_card(source).is_some_and(|f| f.used_once.contains(&(*i as u16))) {
+                return false;
+            }
+            // On the chain already from this copy (`limit: once_per_chain`).
+            if e.once_per_chain && self.chain.iter().any(|l| l.source == source && l.card == card.id && l.effect == *i) {
                 return false;
             }
             // Used this turn by this copy (`limit: once_per_turn`).
@@ -411,6 +433,19 @@ impl Duel {
     /// Special Summon by the card `by` (Dark Magic Curtain's lock).
     pub(super) fn summon_locked(&self, p: PlayerId, by: CardId) -> bool {
         self.summon_locks.iter().any(|&(q, turn, card)| q == p && turn == self.turn && card != by)
+            // The Last Warrior from Another Planet: no Summons, Sets still.
+            || self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSummons)
+    }
+
+    /// `p` can't banish cards from either GY (Kycoo the Ghost Destroyer).
+    pub(super) fn grave_banish_banned(&self, p: PlayerId) -> bool {
+        self.continuous().iter().any(|(owner, _, c)| matches!(c, Continuous::NoGraveBanish { who } if players_for(*who, *owner).contains(&p)))
+    }
+
+    /// `p` can't Special Summon now: no Summons at all, or a face-up card
+    /// bans Special Summons (Jowgen the Spiritualist).
+    pub(super) fn special_locked(&self, p: PlayerId, by: CardId) -> bool {
+        self.summon_locked(p, by) || self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSpecialSummons)
     }
 
     /// `p` can't activate or Set Spell/Trap Cards now (Cold Wave).
@@ -589,9 +624,9 @@ impl Duel {
             // `from: hand;` (Cocoon of Evolution).
             (CardKind::Monster, Location::Hand, Trigger::Ignition) => own_main && e.from_hand,
             // Its summon procedure (Larvae Moth), as a Normal Summon would be.
-            (CardKind::Monster, Location::Hand, Trigger::Procedure) => !e.from_deck && own_main && p == self.turn_player && !self.summon_locked(p, 0),
+            (CardKind::Monster, Location::Hand, Trigger::Procedure) => !e.from_deck && own_main && p == self.turn_player && !self.special_locked(p, 0),
             // From the Deck (Metalzoa).
-            (CardKind::Monster, Location::Deck, Trigger::Procedure) => e.from_deck && own_main && p == self.turn_player && !self.summon_locked(p, 0),
+            (CardKind::Monster, Location::Deck, Trigger::Procedure) => e.from_deck && own_main && p == self.turn_player && !self.special_locked(p, 0),
             (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down && !e.from_hand,
             // Answering a card's activation: face-up, or face-down too with
             // `from: face_down;` (Big Shield Gardna).
@@ -610,6 +645,16 @@ impl Duel {
         sources.extend((0..SPELL_TRAP_ZONES).filter(|&z| pl.spell_traps[z].is_some()).map(|z| CardRef::spell_trap(p, z)));
         sources.extend(pl.field_zone.iter().map(|_| CardRef::field_zone(p)));
         sources.extend((0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)));
+        // The opponent's face-up cards whose effect either player uses
+        // (Fusion Gate).
+        if cause.is_none() {
+            let q = opponent(p);
+            let theirs = (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(q, z)).chain(self.players[q].field_zone.iter().map(|_| CardRef::field_zone(q)));
+            sources.extend(theirs.filter(|&r| {
+                self.field_card(r).is_some_and(|f| f.position.is_face_up())
+                    && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.either_player))
+            }));
+        }
         // A summon procedure from the Deck (Metalzoa): one copy of each
         // name is enough, the summons alike.
         if cause.is_none() {

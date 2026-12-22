@@ -611,6 +611,9 @@ ops! {
     Later = 0xCB, "at_end_phase", [];
     /// Header: `smart: opponent;` (Mystical Space Typhoon).
     SmartOpponent = 0xCC, "smart_opponent", [];
+    /// `cannot_be_negated: true;`: the effect's activation and effect
+    /// can't be negated (Spiritualism).
+    Unnegatable = 0xD4, "cannot_be_negated", [];
     /// The question before the `target` after it, `optional = "..."`: the
     /// player may pick none (Kunai with Chain). No effect on the stack.
     TargetAsk = 0xCD, "target_ask", [Str];
@@ -629,6 +632,57 @@ ops! {
     /// controller's own, and damage calculation goes on with it (Ancient
     /// Lamp). Pushes the monster if it did.
     BattleOwn = 0xD1, "battle_own_monster", [];
+    /// Cards: the monsters used as materials for the Fusion Summon of
+    /// each Fusion Monster on the field, if every one is in the effect
+    /// user's GY; else none (De-Fusion).
+    FusionMaterials = 0xD2, "fusion_materials", [];
+    /// Int (0: till the end of the opponent's turn, 1: while it stays
+    /// face-up on the field), Cards: `boost` past this turn; the ATK and
+    /// DEF as code addresses, worked out per card (Bazoo the Soul-Eater,
+    /// Zombyra the Dark).
+    BoostLasting = 0xD3, "boost_lasting", [Addr, Addr];
+    /// Cards: the monster; every face-up Equip Card on the field goes to
+    /// it, or is destroyed if it can't (Collected Power).
+    CollectEquips = 0xD5, "collect_equips", [];
+    /// Cards: that monster of the attacker's controller's attacks instead,
+    /// the attack's target the same (Dark Spirit of the Silent).
+    ChangeAttacker = 0xD6, "change_attacker", [];
+    /// Cards: destroyed at the end of this Damage Step (Destruction
+    /// Punch).
+    DestroyAtDamageEnd = 0xD7, "destroy_at_damage_step_end", [];
+    /// Cards: an Equip Card's count of its monster's controller's End
+    /// Phases, since it went on that monster under that controller
+    /// (Ekibyo Drakmord).
+    HostTurns = 0xD8, "controller_turns_equipped", [];
+    /// Players: theirs destroyed this turn in their own Monster Zone by
+    /// their opponent's card, battle or effect, still in their GY (Dark
+    /// Necrofear).
+    DestroyedByOpponent = 0xD9, "destroyed_by_opponent", [];
+    /// Cards: Spells/Traps from the hand or Deck put face-up in the user's
+    /// Spell & Trap Zones without being activated (Destiny Board).
+    PlaceFaceUp = 0xDA, "place_face_up", [];
+    /// `fusion_summon(banish = true)`: as `fusion_summon`, the materials
+    /// banished instead of sent to the GY (Fusion Gate).
+    FusionSummonBanish = 0xDB, "fusion_summon_banish", [];
+    /// `either_player: true;`: the turn player, whoever controls this
+    /// face-up card, can use this effect in their Main Phase (Fusion Gate).
+    EitherPlayer = 0xDC, "either_player", [];
+    /// `graveyard_banish_from_field(players)`: for the rest of the turn,
+    /// when they would banish monsters from a GY, they banish monsters
+    /// they control instead (Spirit Elimination).
+    GraveBanishFromField = 0xDD, "graveyard_banish_from_field", [];
+    /// `banish_source(zones)`, and inserted for every GY zone in what
+    /// `banish(...)` takes: under `graveyard_banish_from_field`, a GY
+    /// becomes the user's Monster Zone (Spirit Elimination).
+    SwapGraveField = 0xDE, "banish_source", [];
+    /// `force_activate(cards)`: a Set card is revealed; a Trap that could
+    /// be activated now is, by its controller, resolving next with no
+    /// response; one that couldn't is destroyed; another card stays Set
+    /// (Bait Doll).
+    ForceActivate = 0xDF, "force_activate", [];
+    /// `levels_of(cards)`: their Levels, as a set: `select`'s count takes
+    /// exactly one of them (Skull Lair).
+    LevelsOf = 0xE0, "levels_of", [];
 }
 
 /// `Op::Declare`'s kinds.
@@ -638,6 +692,9 @@ pub mod declare {
     pub const OPTION: u16 = 3;
     /// Any card name (Prohibition): this card keeps it.
     pub const CARD_NAME: u16 = 4;
+    /// A Level of a face-up monster on the field, up to a maximum taken
+    /// from the stack (Skull Lair: `declare(level, max = n)`).
+    pub const LEVEL: u16 = 5;
     /// OR'd in: the player declares 2, and the opponent picks 1 of them
     /// (Earthshaker: `declare(attribute, pick = 2, by = $opp)`).
     pub const PAIR_BY_OPP: u16 = 0x10;
@@ -692,6 +749,11 @@ pub mod rule {
     /// destroyed as its Flip Summon succeeds, its effects not started
     /// (Goblin Fan).
     pub const DESTROY_FLIP_SUMMONED: u16 = 14;
+    /// `leave_together(<filter>)`: this card and the face-up cards of its
+    /// controller's it holds for are one group; when any of them leaves the
+    /// field, the rest are sent to the GY, with no chain (Destiny Board
+    /// and the "Spirit Message" cards).
+    pub const LEAVE_TOGETHER: u16 = 15;
 }
 
 /// `sum`'s flag: `face_up = true`, a card that left the field counts only
@@ -713,6 +775,9 @@ pub const FLIP_QUIET: u16 = 1;
 pub const POSITION_QUIET: u16 = 0x100;
 /// `equip_monster(..., original = true)`.
 pub const EQUIP_MONSTER_ORIGINAL: u16 = 1;
+/// `equip_monster(..., control = true)`: its user controls the monster
+/// while the card is equipped to it (Dark Necrofear).
+pub const EQUIP_MONSTER_CONTROL: u16 = 2;
 
 /// OR'd into `special_summon`'s position: to each card's owner's field
 /// (`to = owner`: The Shallow Grave).
@@ -877,6 +942,25 @@ pub mod continuous {
     /// it gains half that monster's ATK (rounded up) during damage
     /// calculation only (Metalmorph).
     pub const ATTACK_HALF_TARGET: u16 = 39;
+    /// `no_special_summons()`: neither player can Special Summon (Jowgen
+    /// the Spiritualist).
+    pub const NO_SPECIAL_SUMMONS: u16 = 40;
+    /// `no_summons()`: neither player can Normal, Flip or Special Summon;
+    /// a Normal Set still can (The Last Warrior from Another Planet).
+    pub const NO_SUMMONS: u16 = 41;
+    /// `no_direct_attack(this)`: it can't attack directly (Zombyra the
+    /// Dark).
+    pub const NO_DIRECT_ATTACK: u16 = 42;
+    /// `one_attacker()`: only 1 monster can attack each Battle Phase (The
+    /// Dark Door).
+    pub const ONE_ATTACKER: u16 = 43;
+    /// `no_grave_banish(who)`: those players can't banish cards from
+    /// either GY (Kycoo the Ghost Destroyer).
+    pub const NO_GRAVE_BANISH: u16 = 44;
+    /// `summon_without_tributes_alone()`: from the hand, if it is the only
+    /// card there, it can be Normal Summoned (not Set) without Tributing
+    /// (Swift Gaia the Fierce Knight).
+    pub const NO_TRIBUTE_ALONE: u16 = 45;
     /// `lock_position(equipped)`: the attached monster can't change its
     /// battle position (Spellbinding Circle).
     pub const LOCK_POSITION_EQUIPPED: u16 = 11;
@@ -924,6 +1008,9 @@ pub mod limit {
     /// Once per turn, each copy on the field ("Once per turn:": Time
     /// Wizard): `once_per_turn`.
     pub const ONCE_PER_TURN: u16 = 3;
+    /// Once per chain, each copy ("not twice in one chain": Skull Lair):
+    /// `once_per_chain`.
+    pub const ONCE_PER_CHAIN: u16 = 4;
 }
 
 /// `target`'s flags: `select = true`, the player picks even when there is
@@ -1048,6 +1135,10 @@ pub mod event {
     /// Step, before damage calculation (Blast Sphere, Ancient Lamp).
     /// `$event.card` is the attacker.
     pub const ATTACKED_FACE_DOWN: u16 = 27;
+    /// `destroys_by_battle(this)`: this monster destroyed a monster by
+    /// battle, which went to the GY, and is still on the field (Zombyra
+    /// the Dark). `$event.card` is the destroyed monster.
+    pub const BATTLE_DESTROYING: u16 = 28;
 }
 
 /// Which summons (`NORMAL | FLIP`), as bits.
@@ -1100,7 +1191,7 @@ pub const PROPS: [&str; 10] = ["atk", "def", "level", "race", "attribute", "name
 /// `card`: any card (Soul Release: "Target up to 5 cards").
 /// `being_attacked`: a monster the current attack targets; `attacking`:
 /// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 30] = [
+pub const TESTS: [&str; 32] = [
     "face_up",
     "face_down",
     "monster",
@@ -1156,6 +1247,11 @@ pub const TESTS: [&str; 30] = [
     // A Spell Card activated on the chain whose effect affects 1 player
     // (Mystical Refpanel, rule `affects-one-player`).
     "affects_one_player",
+    // In a GY, sent there as a material for a Fusion Summon (Supply).
+    "fusion_material",
+    // A monster on the field that was Special Summoned, face-down too
+    // (Jowgen the Spiritualist).
+    "special_summoned",
 ];
 
 /// What a `lists:` entry lists a card for.

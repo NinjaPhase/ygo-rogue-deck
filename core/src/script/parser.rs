@@ -263,6 +263,26 @@ impl Parser<'_> {
                     let p = self.pos();
                     e.speed = Some((self.ident("`quick` or `counter`")?, p));
                 }
+                "either_player" => {
+                    e.either_player = match self.ident("`true` or `false`")?.as_str() {
+                        "true" => true,
+                        "false" => false,
+                        _ => {
+                            self.i -= 1;
+                            return self.err("expected `true` or `false`");
+                        }
+                    }
+                }
+                "cannot_be_negated" => {
+                    e.unnegatable = match self.ident("`true` or `false`")?.as_str() {
+                        "true" => true,
+                        "false" => false,
+                        _ => {
+                            self.i -= 1;
+                            return self.err("expected `true` or `false`");
+                        }
+                    }
+                }
                 "condition" => e.condition = self.list()?,
                 "cost" => e.cost = self.list()?,
                 "resolve" => e.resolve = self.list()?,

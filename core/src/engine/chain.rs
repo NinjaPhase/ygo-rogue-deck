@@ -16,8 +16,10 @@ impl Duel {
             self.resolve_unchained(g.player, source, g.card, g.effect, Trigger::Granted, targets, false, ev);
             return;
         }
-        let me = source.player;
         let Some(id) = self.card_at(source) else { return };
+        // Fusion Gate: the turn player's effect, whoever controls it.
+        let either = is_field(source.loc) && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.either_player));
+        let me = if either { self.turn_player } else { source.player };
         let Some((_, first)) = self.usable_effect(source, id) else { return };
         // Graverobber's card: using it costs 2000 damage.
         if first.trigger != Trigger::Procedure
@@ -359,6 +361,9 @@ impl Duel {
                 return;
             }
             self.after_resolving(&link, &eff, ev);
+            if self.take_forced() {
+                return;
+            }
         } else {
             ev.push(Event::ChainResolving { links: self.chain.len() });
         }
@@ -395,6 +400,10 @@ impl Duel {
                 return;
             }
             self.after_resolving(&link, &eff, ev);
+            // Bait Doll's Trap: its player chooses its targets now.
+            if self.take_forced() {
+                return;
+            }
         }
         self.chain_cause = None;
         self.spared.clear();
@@ -405,6 +414,67 @@ impl Duel {
                 self.send_to_grave(d.at, ev);
             }
         }
+    }
+
+    /// Bait Doll's Trap, still Set where it was: its player activates it
+    /// now (`choosing`, with no Pass).
+    fn take_forced(&mut self) -> bool {
+        let Some(c) = self.forced.take() else { return false };
+        if self.card_at(c.source) != Some(c.card) || self.field_card(c.source).is_none_or(|f| f.position.is_face_up()) {
+            return false;
+        }
+        self.choosing = Some(c);
+        self.forcing = true;
+        true
+    }
+
+    /// The effect a Set Trap at `r` would be activated with now, were it
+    /// free to: a free-chain activation, Set before this turn, not
+    /// stopped, with targets to choose (Bait Doll).
+    pub(super) fn forceable(&self, r: CardRef, id: CardId) -> Option<usize> {
+        let p = r.player;
+        let f = self.field_card(r)?;
+        if f.placed_turn >= self.turn || self.negated_at(r) || self.activation_banned(r) || self.spell_traps_locked(p) {
+            return None;
+        }
+        let card = self.card(id)?;
+        let (i, _) = card.effects.iter().enumerate().find(|(_, e)| {
+            e.trigger == Trigger::Quick && !e.field_effect && e.during.is_none_or(|d| self.during_holds(d, p))
+        })?;
+        let eff = card.effects[i].clone();
+        if self.target_options(&eff, p, r, None).is_empty() {
+            return None;
+        }
+        Some(i)
+    }
+
+    /// Bait Doll's Trap is activated: face-up, a new link, its cost paid,
+    /// and on with the chain: no one may respond.
+    pub(super) fn start_forced(&mut self, c: Pending, targets: &[CardRef], ev: &mut Vec<Event>) {
+        if let Some(f) = self.field_card_mut(c.source) {
+            f.position = Position::FaceUpAttack;
+        }
+        let eff = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned();
+        let cost_picks = eff.map_or(0, |e| self.script_cost_picks(&e, c.card)).min(targets.len());
+        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
+        self.chain.push(Link {
+            player: c.player,
+            source: c.source,
+            card: c.card,
+            is: c.is,
+            trigger: c.trigger,
+            targets: targets.iter().map(|&t| self.target_of(t)).collect(),
+            trigger_card: None,
+            trigger_id: None,
+            negated: false,
+            card_activation: true,
+            effect: c.effect,
+            left: Vec::new(),
+        });
+        let before = self.left_atk.len();
+        self.script_pay(self.chain.len() - 1, ev);
+        self.keep_cost_left(before);
+        self.resolve_chain(ev);
     }
 
     /// A resolved Spell/Trap leaves the field unless it lasts: a Normal

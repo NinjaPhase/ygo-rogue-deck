@@ -804,6 +804,98 @@ Alphabetical.
   battle damage, either way, is that controller's; a monster can't be
   "the opponent's" there, so Tornado Wall doesn't spare it. (OCG rulings,
   ygopro c54912977, for review)
+- `always-treated-as` - A card whose text starts "(This card's name is
+  always treated as "X".)" is X for every card naming X: the database
+  makes it X's alternate art (Cyber Harpie Lady is "Harpie Lady" to
+  Harpie Lady Sisters, Elegant Egotist, Fusion Materials). (for review)
+- `swift-gaia` - Swift Gaia the Fierce Knight's tribute-free summon is a
+  Normal Summon only, never a Set, and only while it is the sole card in
+  the hand. (card text, for review)
+- `jowgen` - "Special Summoned monsters" includes face-down ones (a
+  Special Summoned monster turned face-down still is). The discard is a
+  random card from the hand, as the cost. (ygopro c41855169, for review)
+- `kycoo` - Kycoo's lock stops the opponent banishing from either GY, as
+  a cost, an effect or a summon procedure (Spirit of Flames, Dark
+  Necrofear). Its optional trigger targets up to 2 in the opponent's GY.
+  (ygopro c88240808, for review)
+- `bazoo-and-phantom` - Bazoo the Soul-Eater's gain lasts till the end of
+  the opponent's next turn, from the cards banished as its cost. Deal of
+  Phantom counts the monsters in the GY as it activates (a `keep` cost),
+  not as it resolves. (ygopro c40133511 / c69122763, for review)
+- `dark-necrofear` - "Destroyed by your opponent" is: destroyed in battle
+  with the opponent's monster, or by a card effect the opponent controls,
+  from its owner's Monster Zone, this turn. At that End Phase (either
+  player's) it targets 1 face-up monster the opponent controls and equips
+  to it; its user controls that monster while it is equipped this way.
+  (ygopro c31829185, for review)
+- `gilasaurus` - When it is Special Summoned by its own effect, its
+  opponent may Special Summon 1 monster from their own GY to their own
+  field; they decide. (card text, for review)
+- `dreamsprite` - It answers its opponent's attack on itself, face-up or
+  face-down, by moving the attack to another monster its controller
+  controls. (ygopro c8687195, for review)
+- `zombyra` - Each monster it destroys by battle takes 200 ATK from it for
+  as long as it stays face-up on the field. (card text, for review)
+- `maryokutai` - It answers a Spell Card's activation by the opponent in
+  the opponent's turn; Tributing itself is the cost. (ygopro c71466592,
+  for review)
+- `last-warrior` - When Fusion Summoned it destroys every other monster
+  on the field; while it is face-up neither player can Normal, Flip or
+  Special Summon, but Sets still can. (ygopro c86099788, for review)
+- `collected-power` - Every Equip Card on the field moves to the target;
+  one that can't legally equip it is destroyed, and if the target is gone
+  as it resolves, all of them stay where they are. (ygopro c7565547, for
+  review)
+- `dark-spirit-of-the-silent` - The other monster (Defense Position ones
+  are changed to Attack Position first) becomes the attacker and the
+  attack target stays. A monster that has already attacked this turn can
+  still be chosen. (ygopro c93599951, for review)
+- `skull-lair` - As its cost its user banishes exactly as many monsters
+  from their GY as the Level of a face-up monster on the field (the count
+  picked is the number ygopro announces), then it destroys 1 face-up
+  monster with that Level. Once per chain. (ygopro c6733059, for review)
+- `destruction-punch` - When the opponent's attacking monster has less
+  ATK than the Defense Position monster's DEF in damage calculation, it
+  is destroyed at the end of the Damage Step. (ygopro c5616412, for
+  review)
+- `destiny-board` - At each opponent End Phase, its controller places the
+  next Spirit Message (I, N, A, L in order) face-up from their hand or
+  Deck. The Board and the Messages are one group: if one leaves the
+  field, the rest are sent to the GY. Its controller wins once the Board
+  and all four Messages are face-up on their field. A Spirit Message
+  can't be activated or Set on its own. (OCG rulings, for review)
+- `de-fusion` - The Fusion Monster returns to the Extra Deck; its
+  materials are Special Summoned only if all of them are still in the GY
+  and there are enough Monster Zones, and the user decides. (OCG
+  rulings, for review)
+- `fusion-gate` - Its effect is a chain link: the turn player uses it in
+  their own Main Phase, whoever controls Fusion Gate, banishing the
+  materials from their hand or field. The Fusion Monster is properly
+  Fusion Summoned. (TCG Judge Program ruling, for review)
+- `ekibyo-drakmord` - The equipped monster can't attack. At the end of the
+  equipped monster's controller's second End Phase since it was equipped
+  (the activation turn counts if it is theirs, as ygopro), that monster is
+  destroyed and Ekibyo returns to its owner's hand. (ygopro c69954399,
+  for review)
+- `spirit-elimination` - For the rest of the turn, every banish of
+  monsters from a GY by its user (cost, effect or summon procedure) takes
+  the same number of monsters from that user's field instead, meeting the
+  same conditions (Dark Necrofear: 3 Fiends on the field). It does not
+  touch the opponent's banishing. A targeted banish (Kycoo) targets the
+  user's monsters instead. (OCG rulings, for review)
+- `spiritualism` - A card that negates (Magic Jammer) can still be
+  chained to Spiritualism; it negates nothing. (no ruling either way, for
+  review)
+- `bait-doll` - It targets 1 Set card in either player's Spell & Trap
+  Zone. A Trap that could be activated now (free-chain, Set before this
+  turn, with targets to choose, cost payable) is activated by its
+  controller, who chooses its targets; no one may chain to it and it
+  resolves right after Bait Doll, which is shuffled into the Deck first. A
+  Trap that can't be activated is destroyed face-down; any other card
+  stays Set. (OCG rulings, ygopro c7165085, for review)
+- `mask-of-remnants` - Only its activation is scripted: it shuffles
+  itself into the Deck. Its control effect belongs to Masked Beast Des
+  Gardius, which isn't scripted yet. (card text, for review)
 - `coins` - `call_coin()` asks Heads or Tails as it resolves and is true if
   right; `toss_coins(n)` is the number of Heads. (for review, was D98,
   D116)

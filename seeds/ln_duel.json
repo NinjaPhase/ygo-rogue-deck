@@ -1,0 +1,108 @@
+{
+  "name": "Labyrinth of Nightmare vs Labyrinth of Nightmare",
+  "desc": "A turn-1 duel, both players on 40 cards, one each, shuffled: Labyrinth of Nightmare's 26 Main Deck monsters and 14 of its Spells and Traps (not Riryoku Field, Graverobber's Retribution, Blind Destruction, The Emperor's Holiday, Spirit Message \"I\", Spirit Message \"N\", Spirit Message \"A\", Spirit Message \"L\", Cyclon Laser, Destiny Board (its Messages are left out too), Dragonic Attack, Vengeful Bog Spirit). The Last Warrior from Another Planet in each Extra Deck (Fusion Gate fuses it). You go first, Main Phase 1, 5 cards each.",
+  "seed": 2108,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "The Dark Door",
+        "Boneheimer",
+        "The Portrait's Secret",
+        "Miracle Dig",
+        "Supply"
+      ],
+      "deck": [
+        "Dark Magician",
+        "Spirit of Flames",
+        "Royal Command",
+        "Kycoo the Ghost Destroyer",
+        "Jowgen the Spiritualist",
+        "Dark Spirit of the Silent",
+        "Spirit Elimination",
+        "Deal of Phantom",
+        "Spiritualism",
+        "Gilasaurus",
+        "Earthbound Spirit",
+        "Maryokutai",
+        "Flame Dancer",
+        "Spherous Lady",
+        "Skull Lair",
+        "The Gross Ghost of Fled Dreams",
+        "Headless Knight",
+        "Dark Necrofear",
+        "Fusion Gate",
+        "Tornado Bird",
+        "Dreamsprite",
+        "The Earl of Demise",
+        "De-Fusion",
+        "Bait Doll",
+        "Destruction Punch",
+        "Ekibyo Drakmord",
+        "Bazoo the Soul-Eater",
+        "Collected Power",
+        "Garuda the Wind Spirit",
+        "The Rock Spirit",
+        "Soul of Purity and Light",
+        "Lightning Conger",
+        "Zombyra the Dark",
+        "Summoner of Illusions",
+        "Aqua Spirit"
+      ],
+      "extra": [
+        "The Last Warrior from Another Planet"
+      ]
+    },
+    "them": {
+      "hand": [
+        "The Rock Spirit",
+        "Collected Power",
+        "Tornado Bird",
+        "Jowgen the Spiritualist",
+        "Supply"
+      ],
+      "deck": [
+        "Skull Lair",
+        "Gilasaurus",
+        "Bait Doll",
+        "Aqua Spirit",
+        "Earthbound Spirit",
+        "Miracle Dig",
+        "Kycoo the Ghost Destroyer",
+        "Garuda the Wind Spirit",
+        "Flame Dancer",
+        "Spirit of Flames",
+        "The Portrait's Secret",
+        "Summoner of Illusions",
+        "The Dark Door",
+        "Soul of Purity and Light",
+        "Spherous Lady",
+        "Fusion Gate",
+        "Dark Spirit of the Silent",
+        "Destruction Punch",
+        "Zombyra the Dark",
+        "Bazoo the Soul-Eater",
+        "Dark Magician",
+        "Headless Knight",
+        "Dark Necrofear",
+        "Dreamsprite",
+        "Lightning Conger",
+        "Spiritualism",
+        "The Gross Ghost of Fled Dreams",
+        "Maryokutai",
+        "Ekibyo Drakmord",
+        "Boneheimer",
+        "De-Fusion",
+        "Spirit Elimination",
+        "The Earl of Demise",
+        "Royal Command",
+        "Deal of Phantom"
+      ],
+      "extra": [
+        "The Last Warrior from Another Planet"
+      ]
+    }
+  }
+}

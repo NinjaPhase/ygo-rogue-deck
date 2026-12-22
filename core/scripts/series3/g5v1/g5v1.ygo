@@ -1,0 +1,12 @@
+// Yu-Gi-Oh! Duel Monsters 5: Expert 1 First Volume promotional card (OCG,
+// 2001-07-05): 1 card with an effect.
+
+// Its second sentence is the control "Masked Beast Des Gardius" gives when
+// it equips this card (rule `mask-of-remnants`).
+card the_mask_of_remnants {
+    lists: { masked_beast_des_gardius: mention };
+    effect {
+        label: "When this card is activated: Shuffle this card from the field into the Deck. While this card is equipped to a monster by the effect of \"Masked Beast Des Gardius\", take control of that monster.";
+        resolve: [ to_deck(this) ];
+    }
+}

@@ -413,6 +413,18 @@ impl CardDb {
             *l = (*l).min(c.id);
         }
         self.alt_arts = self.cards.values().filter_map(|c| Some((c.id, lowest[c.name.as_str()])).filter(|(id, l)| id != l)).collect();
+        // A card whose name is always treated as another's is that card to
+        // "a card with that name" (Cyber Harpie Lady is "Harpie Lady").
+        let aliases: Vec<(CardId, CardId)> = self
+            .cards
+            .values()
+            .filter_map(|c| {
+                let rest = c.text.strip_prefix("(This card's name is always treated as \"")?;
+                let (name, _) = rest.split_once("\".)")?;
+                Some((c.id, *lowest.get(name)?))
+            })
+            .collect();
+        self.alt_arts.extend(aliases);
     }
 
     /// The card `id` is an alternate art of: the lowest id with its name

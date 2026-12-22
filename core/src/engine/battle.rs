@@ -33,6 +33,10 @@ impl Duel {
             && self.players[r.player].deck.len() as i32 >= self.attack_mill(r)
             // A monster to Tribute (Panther Warrior).
             && self.attack_tributes(r).is_none_or(|t| !t.is_empty())
+            // The Dark Door: the one monster that attacked this Battle
+            // Phase, if any did.
+            && !(self.bp_attacker.is_some_and(|u| self.field_card(r).is_some_and(|m| m.uid != u))
+                && self.continuous().iter().any(|(_, _, c)| *c == Continuous::OneAttacker))
     }
 
     /// The turn player declares an attack with the monster in `attacker`:
@@ -107,7 +111,9 @@ impl Duel {
             out.extend(targets.into_iter().map(AttackTarget::Monster));
             return out;
         }
-        if targets.is_empty() || self.attacks_directly(CardRef::monster(self.turn_player, attacker)) {
+        // Zombyra the Dark can't attack directly.
+        let no_direct = self.continuous().into_iter().any(|(_, at, c)| at == a && c == Continuous::NoDirectAttack);
+        if (targets.is_empty() || self.attacks_directly(a)) && !no_direct {
             out.push(AttackTarget::Direct);
         }
         out.extend(targets.into_iter().map(AttackTarget::Monster));
@@ -151,6 +157,7 @@ impl Duel {
         m.attacked_this_turn = true;
         m.attacks_this_turn = m.attacks_this_turn.saturating_add(1);
         let card = m.tracked();
+        self.bp_attacker = Some(card.uid);
         // Its cost, paid as it declares the attack (Dark Elf).
         if cost > 0 {
             self.change_lp(tp, -cost, false, ev);

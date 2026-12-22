@@ -140,7 +140,9 @@ impl Duel {
             .then(|| self.leaving_monsters.iter().position(|&(c, _)| c == card))
             .flatten()
             .map(|i| self.leaving_monsters.remove(i).1);
-        self.grave_log.push(GraveLog { turn: self.turn, owner, card: moved.tracked(), battle: false, by: self.effect_player, from_monsters_of });
+        // The card as the GY holds it (a pile renews what it takes).
+        let card_now = self.players[owner].graveyard.cards().last().map_or(moved.tracked(), |c| c.tracked());
+        self.grave_log.push(GraveLog { turn: self.turn, owner, card: card_now, battle: false, by: self.effect_player, from_monsters_of, destroyed_by: None });
         // Skull Invitation: its owner takes damage (dealt once the step is
         // done).
         if let Some(n) = self.continuous().into_iter().find_map(|(_, _, c)| match c {
@@ -226,6 +228,9 @@ impl Duel {
         let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
         let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|_| self.equipped_monster(r));
         let face_up = self.field_card(r).is_some_and(|f| f.position.is_face_up());
+        // Whose card effect destroyed it (Dark Necrofear); by battle, the
+        // Damage Step's end records the monster's controller.
+        let destroyed_by = if battle { None } else { self.effect_player };
         let Some((moved, proper)) = self.take(r, ev) else { return false };
         let card = moved.id;
         if face_up && is_field(r.loc) {
@@ -244,9 +249,12 @@ impl Duel {
         } else {
             self.put_in_grave(owner, moved, proper);
             // Destroyed by battle: not by anyone's effect.
-            if battle && let Some(l) = self.grave_log.last_mut().filter(|l| l.card == moved.tracked()) {
-                l.battle = true;
-                l.by = None;
+            if let Some(l) = self.grave_log.last_mut().filter(|l| l.card.uid == moved.uid) {
+                l.destroyed_by = destroyed_by;
+                if battle {
+                    l.battle = true;
+                    l.by = None;
+                }
             }
             ev.push(Event::Destroyed { player: r.player, card, battle });
         }

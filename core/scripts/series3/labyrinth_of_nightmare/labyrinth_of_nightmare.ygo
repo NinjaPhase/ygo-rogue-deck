@@ -1,0 +1,525 @@
+// Labyrinth of Nightmare (OCG, 2001-07-21): 43 cards with effects.
+
+// Monsters.
+
+// The discard is a cost; a face-down monster that was Special Summoned
+// still counts (rule `special-summoned-monsters`).
+card jowgen_the_spiritualist {
+    effect {
+        label: "You can discard 1 random card from your hand to the GY; destroy all Special Summoned monsters on the field.";
+        cost: [ discard(random(card, 1, $user.hand)) ];
+        resolve: [ destroy(all(special_summoned, ($user | $opp).monster_zone)) ];
+    }
+    effect {
+        label: "Neither player can Special Summon monsters.";
+        continuous: [ no_special_summons() ];
+    }
+}
+
+card kycoo_the_ghost_destroyer {
+    effect {
+        label: "When this card inflicts battle damage to your opponent: You can target up to 2 monsters in their GY; banish those targets.";
+        condition: [ when(battle_damage(this, $opp)) ];
+        optional: true;
+        prompt: "Banish up to 2 monsters in your opponent's GY with \"Kycoo the Ghost Destroyer\"?";
+        resolve: [ target(monster, 2, banish_source($opp.graveyard), 1, up_to = true), banish($target.1) ];
+    }
+    effect {
+        label: "Your opponent cannot banish cards from either GY.";
+        continuous: [ no_grave_banish($opp) ];
+    }
+}
+
+// The Tribute is at resolution, whatever is in the Extra Deck (ygopro's
+// c14644902); the Fusion Monster isn't properly summoned.
+card summoner_of_illusions {
+    effect {
+        label: "FLIP: Tribute 1 other monster, and if you do, Special Summon 1 Fusion Monster from your Extra Deck, but destroy it during the End Phase of this turn.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            tribute(select(monster & other, 1, $user.monster_zone), 1),
+            count(card, $out.1) > 0,
+            destroy_at(special_summon(select(fusion, 1, $user.extra_deck, select = true)), end_of_turn)
+        ];
+    }
+}
+
+card bazoo_the_soul_eater {
+    effect {
+        label: "Once per turn: You can banish up to 3 monsters from your GY; this card gains 300 ATK for each, until the end of your opponent's turn.";
+        limit: once_per_turn;
+        cost: [ banish(select(monster, 3, $user.graveyard, up_to = true), 1) ];
+        resolve: [ boost(all(face_up, this), 300 * count($out.1), 0, until = end_of_opponents_turn) ];
+    }
+}
+
+// Rule `dark-necrofear`.
+card dark_necrofear {
+    summon_condition: special_only;
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 3 Fiend monsters from your GY.";
+        cost: [ banish(select(monster & race == FIEND, 3, $user.graveyard)) ];
+    }
+    effect {
+        label: "During the End Phase, if this card is in your GY because it was destroyed in your Monster Zone by an opponent's card and sent there this turn: Target 1 face-up monster your opponent controls; equip this card to that target. While this card is equipped to a monster by this effect, take control of that monster.";
+        from: graveyard;
+        condition: [
+            during(($user | $opp).end_phase),
+            count(this_card, destroyed_by_opponent($user)) > 0,
+            free_spell_trap_zones($user) > 0
+        ];
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            equip_monster(this, $target.1, 0, 0, control = true)
+        ];
+    }
+}
+
+card soul_of_purity_and_light {
+    summon_condition: special_only;
+    summon {
+        label: "This card cannot be Normal Summoned or Set. This card can only be Special Summoned by removing from play 2 LIGHT monsters in your Graveyard.";
+        cost: [ banish(select(monster & attribute == LIGHT, 2, $user.graveyard)) ];
+    }
+    effect {
+        label: "All monsters your opponent controls lose 300 ATK during their Battle Phase only.";
+        continuous: [ boost(!controlled, -300, 0, while = battle_phase($opp)) ];
+    }
+}
+
+card spirit_of_flames {
+    summon_condition: special_only;
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 FIRE monster from your GY.";
+        cost: [ banish(select(monster & attribute == FIRE, 1, $user.graveyard)) ];
+    }
+    effect {
+        label: "Gains 300 ATK during your Battle Phase only.";
+        continuous: [ boost(this, 300, 0, while = battle_phase($user)) ];
+    }
+}
+
+card aqua_spirit {
+    summon_condition: special_only;
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 WATER monster from your GY.";
+        cost: [ banish(select(monster & attribute == WATER, 1, $user.graveyard)) ];
+    }
+    effect {
+        label: "Once per turn, during your opponent's Standby Phase: You can target 1 face-up monster your opponent controls; change that target's battle position, and if you do, it cannot change its battle position for the rest of this turn.";
+        speed: quick;
+        limit: once_per_turn;
+        condition: [ during($opp.standby_phase) ];
+        resolve: [
+            target(face_up, 1, $opp.monster_zone, 1),
+            keep_position(change_position($target.1, position = other), until = end_of_turn)
+        ];
+    }
+}
+
+card the_rock_spirit {
+    summon_condition: special_only;
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 EARTH monster from your GY.";
+        cost: [ banish(select(monster & attribute == EARTH, 1, $user.graveyard)) ];
+    }
+    effect {
+        label: "Gains 300 ATK during your opponent's Battle Phase only.";
+        continuous: [ boost(this, 300, 0, while = battle_phase($opp)) ];
+    }
+}
+
+card garuda_the_wind_spirit {
+    summon_condition: special_only;
+    summon {
+        label: "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) by banishing 1 WIND monster from your GY.";
+        cost: [ banish(select(monster & attribute == WIND, 1, $user.graveyard)) ];
+    }
+    effect {
+        label: "Once per turn, during your opponent's End Phase: You can target 1 face-up monster your opponent controls; change that target's battle position.";
+        speed: quick;
+        limit: once_per_turn;
+        condition: [ during($opp.end_phase) ];
+        resolve: [ target(face_up, 1, $opp.monster_zone, 1), change_position($target.1, position = other) ];
+    }
+}
+
+// Rule `gilasaurus`.
+card gilasaurus {
+    summon {
+        label: "You can Special Summon this card (from your hand).";
+        cost: [];
+    }
+    effect {
+        label: "If Summoned this way: Activate this effect; your opponent can Special Summon 1 monster from their GY.";
+        condition: [ when(summoned(this, SPECIAL)), count(summoned_by == gilasaurus, this) > 0 ];
+        resolve: [
+            if(count(monster, $opp.graveyard) > 0 & free_zones($opp) > 0 & ask("Special Summon 1 monster from your GY?", by = $opp), [
+                special_summon(select(monster, 1, $opp.graveyard, by = $opp), to = owner)
+            ])
+        ];
+    }
+}
+
+// Both targets must still be there (ygopro's c71283180).
+card tornado_bird {
+    effect {
+        label: "FLIP: Return 2 Spell or Trap Cards on the field to their owners' hands.";
+        condition: [ when(flipped(this)) ];
+        resolve: [
+            target(spell | trap, 2, ($user | $opp).field, 1),
+            count(card, $target.1) == 2,
+            return_to_hand($target.1)
+        ];
+    }
+}
+
+// Rule `dreamsprite`.
+card dreamsprite {
+    effect {
+        label: "When attacked by your opponent's monster, select another 1 of your Monster Cards and designate it as the attack's target, then calculate damage.";
+        from: face_down;
+        condition: [
+            when(attack_declared($opp)), count(being_attacked, this) > 0,
+            count(monster, all(monster & other, $user.monster_zone) & attack_options()) > 0
+        ];
+        resolve: [
+            target(monster, 1, all(monster & other, $user.monster_zone) & attack_options(), 1),
+            redirect_attack($target.1)
+        ];
+    }
+}
+
+card zombyra_the_dark {
+    effect {
+        label: "Cannot attack directly.";
+        continuous: [ no_direct_attack(this) ];
+    }
+    effect {
+        label: "If this card destroys a monster by battle: This card loses 200 ATK.";
+        condition: [ when(destroys_by_battle(this)) ];
+        resolve: [ boost(all(face_up, this), -200, 0, until = face_up) ];
+    }
+}
+
+card supply {
+    effect {
+        label: "FLIP: Return 2 Fusion-Material monsters that were sent to the Graveyard as a result of a Fusion Summon to your hand.";
+        condition: [ when(flipped(this)) ];
+        resolve: [ add_to_hand(select(monster & fusion_material, 2, $user.graveyard)) ];
+    }
+}
+
+card maryokutai {
+    effect {
+        label: "During your opponent's turn, when your opponent activates a Spell Card (Quick Effect): You can Tribute this card; negate the activation, and if you do, destroy it.";
+        speed: quick;
+        condition: [ turn_of($opp), when(card_activated($opp)), count(spell, $event.card) > 0 ];
+        cost: [ tribute(this) ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+// Fusion Monsters.
+
+card the_last_warrior_from_another_planet {
+    materials: [zombyra_the_dark, maryokutai];
+    effect {
+        label: "If this card is Special Summoned: Destroy all other monsters you control.";
+        condition: [ when(summoned(this, SPECIAL)) ];
+        resolve: [ destroy(all(monster & other, $user.monster_zone)) ];
+    }
+    effect {
+        label: "Neither player can Summon monsters.";
+        continuous: [ no_summons() ];
+    }
+}
+
+// Traps.
+
+// Rule `collected-power`.
+card collected_power {
+    effect {
+        label: "Target 1 face-up monster on the field; equip it with all Equip Cards on the field. If any of those Equip Cards is now equipped to an incorrect target, destroy that Equip Card.";
+        condition: [ count(face_up & equip_card, ($user | $opp).spell_trap_zone) > 0 ];
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            collect_equips($target.1)
+        ];
+    }
+}
+
+// Rule `dark-spirit-of-the-silent`.
+card dark_spirit_of_the_silent {
+    effect {
+        label: "Activate only when an opponent's monster declares an attack. Negate that attack, and select another face-up monster your opponent controls. That monster attacks instead. (If it is in face-up Defense Position, change it to Attack Position.)";
+        condition: [ when(attack_declared($opp)), count(face_up & !attacking, $opp.monster_zone) > 0 ];
+        resolve: [
+            target(face_up & !attacking, 1, $opp.monster_zone, 1),
+            change_position(all(face_up & defense_position, $target.1), position = attack),
+            change_attacker($target.1)
+        ];
+    }
+}
+
+card royal_command {
+    effect {
+        label: "Flip monsters' effects cannot be activated, also their effects are negated.";
+        resolve: [];
+        continuous: [ cannot_activate(monster & flip), negate(monster & flip) ];
+    }
+}
+
+card riryoku_field {
+    effect {
+        label: "When a Spell Card that targets exactly 1 monster on the field (and no other cards) is activated: Negate the activation, and if you do, destroy it.";
+        condition: [
+            when(card_activated($user | $opp)), count(spell, $event.card) > 0,
+            count(targets_of($event.card)) == 1, count(monster, targets_of($event.card, ($user | $opp).monster_zone)) == 1
+        ];
+        resolve: [ negate_activation($event.card, 1), destroy($out.1) ];
+    }
+}
+
+// Rule `skull-lair`.
+card skull_lair {
+    effect {
+        label: "Remove from play any number of Monster Cards in your Graveyard to destroy 1 face-up monster on the field whose Level is equal to the number of the cards you removed from play.";
+        resolve: [];
+    }
+    effect {
+        label: same;
+        from: field;
+        speed: quick;
+        limit: once_per_chain;
+        // As many as one face-up monster's Level, chosen by how many are
+        // picked (ygopro announces the number first).
+        cost: [ banish(select(monster, levels_of(all(face_up, ($user | $opp).monster_zone)), $user.graveyard), 1) ];
+        resolve: [ destroy(select(face_up & level == count($out.1), 1, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card graverobbers_retribution {
+    effect {
+        label: "During each of your Standby Phases, inflict 100 points of damage to your opponent's Life Points for each of your opponent's monsters that have been removed from play.";
+        resolve: [];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), count(monster, $opp.banished) > 0 ];
+        resolve: [ damage($opp, 100 * count(monster, $opp.banished)) ];
+    }
+}
+
+// Counted as it is activated (rule `deal-of-phantom`).
+card deal_of_phantom {
+    effect {
+        label: "Select 1 face-up monster on the field. Increase the selected monster's ATK by 100 points for each monster in your Graveyard during the turn this card is activated. The number of monsters is applied when this card is activated.";
+        condition: [ count(monster, $user.graveyard) > 0 ];
+        cost: [ keep(all(monster, $user.graveyard), 1) ];
+        resolve: [
+            target(face_up, 1, ($user | $opp).monster_zone, 1),
+            boost(all(face_up, $target.1), 100 * count($out.1), 0, until = end_of_turn)
+        ];
+    }
+}
+
+card destruction_punch {
+    effect {
+        label: "If the ATK of an attacking monster your opponent controls is lower than the DEF of the attacked Defense Position monster you control, destroy the attacking monster at the end of the Damage Step. (Damage calculation is applied normally.)";
+        condition: [
+            during($opp.damage_calculation),
+            count(defense_position & being_attacked, $user.monster_zone) > 0,
+            count(attacking, $opp.monster_zone) > 0,
+            max(atk, attacking, $opp.monster_zone) < max(def, being_attacked, $user.monster_zone)
+        ];
+        resolve: [ target(all(attacking, $opp.monster_zone), 1), destroy_at_damage_step_end($target.1) ];
+    }
+}
+
+card blind_destruction {
+    effect {
+        label: "Once per turn, during your Standby Phase: Roll a six-sided die. If the result is 1-5, destroy all monsters on the field with the same Level as the number rolled. If it is 6, destroy all Level 6 and higher monsters on the field.";
+        resolve: [];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase) ];
+        resolve: [
+            roll_die(),
+            if(rolled() == 6, [
+                destroy(all(face_up & level >= 6, ($user | $opp).monster_zone))
+            ], [
+                destroy(all(face_up & level == rolled(), ($user | $opp).monster_zone))
+            ])
+        ];
+    }
+}
+
+card the_emperors_holiday {
+    effect {
+        label: "Negate all Equip Card effects on the field.";
+        resolve: [];
+        continuous: [ negate(equip_card) ];
+    }
+}
+
+// Rule `destiny-board`.
+card destiny_board {
+    lists: { spirit_message_i: mention, spirit_message_n: mention, spirit_message_a: mention, spirit_message_l: mention };
+    effect {
+        label: "When this card and all 4 \"Spirit Message\" cards with different names are placed on your field, you win the Duel.";
+        resolve: [];
+        continuous: [
+            win(on_field(name == spirit_message_i, $user) & on_field(name == spirit_message_n, $user)
+                & on_field(name == spirit_message_a, $user) & on_field(name == spirit_message_l, $user)),
+            leave_together(name == spirit_message_i | name == spirit_message_n | name == spirit_message_a | name == spirit_message_l)
+        ];
+    }
+    effect {
+        label: "Once per turn, during your opponent's End Phase: Place 1 \"Spirit Message\" card from your hand or Deck in your Spell & Trap Zone face-up, in the proper order of \"I\", \"N\", \"A\", and \"L\".";
+        condition: [ during($opp.end_phase), free_spell_trap_zones($user) > 0 ];
+        resolve: [
+            place_face_up(select(
+                name == spirit_message_i & !on_field(name == spirit_message_i, $user)
+                | name == spirit_message_n & on_field(name == spirit_message_i, $user) & !on_field(name == spirit_message_n, $user)
+                | name == spirit_message_a & on_field(name == spirit_message_n, $user) & !on_field(name == spirit_message_a, $user)
+                | name == spirit_message_l & on_field(name == spirit_message_a, $user) & !on_field(name == spirit_message_l, $user),
+                1, $user.hand | $user.deck, select = true))
+        ];
+    }
+}
+
+// Spells.
+
+card spirit_message_i {
+    summon_condition: special_only(by = destiny_board);
+}
+
+card spirit_message_n {
+    summon_condition: special_only(by = destiny_board);
+}
+
+card spirit_message_a {
+    summon_condition: special_only(by = destiny_board);
+}
+
+card spirit_message_l {
+    summon_condition: special_only(by = destiny_board);
+}
+
+card the_dark_door {
+    effect {
+        label: "Only 1 monster can attack during each Battle Phase.";
+        continuous: [ one_attacker() ];
+    }
+}
+
+card spiritualism {
+    effect {
+        label: "Target 1 Spell/Trap your opponent controls; return that target to the hand. This card's activation and effect cannot be negated.";
+        cannot_be_negated: true;
+        resolve: [ target(spell | trap, 1, $opp.field, 1), return_to_hand($target.1) ];
+    }
+}
+
+card cyclon_laser {
+    effect {
+        label: "You can only equip this card to \"Gradius\". Increase the ATK of \"Gradius\" by 300 points. When the equipped \"Gradius\" attacks with an ATK that is higher than the DEF of a Defense Position monster, inflict the difference as Battle Damage to your opponent's Life Points.";
+        resolve: [ equip_only(name == gradius, 300, 0) ];
+        continuous: [ piercing(equipped) ];
+    }
+}
+
+// Rule `de-fusion`.
+card de_fusion {
+    effect {
+        label: "Target 1 Fusion Monster on the field; return that target to the Extra Deck, then, if all the materials that were used for its Fusion Summon are in your GY, you can Special Summon all of them.";
+        speed: quick;
+        resolve: [
+            target(face_up & fusion, 1, ($user | $opp).monster_zone, 1),
+            fusion_materials($target.1, 2),
+            to_deck($target.1, 1),
+            count(card, $out.1) > 0,
+            if(count($out.2) > 0 & free_zones($user) >= count($out.2) & ask("Special Summon all the materials used for its Fusion Summon?"), [
+                special_summon($out.2)
+            ])
+        ];
+    }
+}
+
+// Rule `ekibyo-drakmord`.
+card ekibyo_drakmord {
+    effect {
+        label: "The equipped monster cannot attack. Destroy the equipped monster at the end of its controller's 2nd turn after this card is activated. At that time, this card is returned to the owner's hand.";
+        resolve: [ equip_spell(0, 0) ];
+        continuous: [ cannot_attack(equipped) ];
+    }
+    effect {
+        label: same;
+        condition: [ during(($user | $opp).end_phase), controller_turns_equipped(this) >= 2 ];
+        // Its monster is kept first: destroying it would send this card
+        // to the GY before it could return.
+        resolve: [ keep(equipped_to(this), 1), return_to_hand(this), destroy($out.1) ];
+    }
+}
+
+card miracle_dig {
+    effect {
+        label: "If at least 5 of your monsters are banished: Target 3 of them; return them to the GY.";
+        condition: [ count(face_up & monster, $user.banished) >= 5 ];
+        resolve: [ target(face_up & monster, 3, $user.banished, 1), send_to_graveyard($target.1) ];
+    }
+}
+
+card dragonic_attack {
+    effect {
+        label: "This card can only be used to equip Warrior-Type monsters. The equipped monster is treated as Dragon-Type and increases the ATK and DEF of the equipped monster by 500 points.";
+        resolve: [ equip_only(race == WARRIOR, 500, 500) ];
+        continuous: [ race_becomes(DRAGON) ];
+    }
+}
+
+card vengeful_bog_spirit {
+    effect {
+        label: "Monsters cannot attack the turn they are Summoned.";
+        continuous: [ cannot_attack(summoned_this_turn | special_summoned_this_turn) ];
+    }
+}
+
+// Either player, in their own Main Phase; a chain link (rule `fusion-gate`).
+card fusion_gate {
+    effect {
+        label: "During the Main Phase: The turn player can Fusion Summon 1 Fusion Monster from their Extra Deck, by banishing Fusion Materials mentioned on it from their hand or field.";
+        resolve: [];
+    }
+    effect {
+        label: same;
+        from: field;
+        either_player: true;
+        resolve: [ fusion_summon(banish = true) ];
+    }
+}
+
+// Every banish of a monster from a GY by the user, for the rest of the
+// turn: the same number of monsters they control that meet the same
+// conditions, instead (rule `spirit-elimination`).
+card spirit_elimination {
+    effect {
+        label: "When monsters in the Graveyard are removed from play, remove monsters on your side of the field from play as substitutes. This card remains active until the end of the turn that it is activated. The substitutes remain removed from play.";
+        resolve: [ graveyard_banish_from_field($user) ];
+    }
+}
+
+// The Trap resolves right after this card, which is shuffled into the
+// Deck first (rule `bait-doll`).
+card bait_doll {
+    effect {
+        label: "Target 1 Set card in the Spell & Trap Card Zone; reveal that target, force its activation if it is a Trap Card, then negate its effect if the activation timing is incorrect, and if you do, destroy it. (If it is not a Trap Card, return it face-down.) When this card resolves, shuffle it into the Deck instead of sending it to the Graveyard.";
+        resolve: [
+            target(face_down & other, 1, ($user | $opp).spell_trap_zone, 1),
+            force_activate($target.1),
+            to_deck(this)
+        ];
+    }
+}

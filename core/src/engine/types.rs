@@ -198,6 +198,9 @@ pub struct GraveLog {
     /// From whose Monster Zone it came, if it was a monster on the field
     /// (Last Will).
     pub from_monsters_of: Option<PlayerId>,
+    /// Destroyed, by that player's card: the effect's, or the monster's
+    /// it battled (Dark Necrofear).
+    pub destroyed_by: Option<PlayerId>,
 }
 
 /// What a `declare(...)` declares.

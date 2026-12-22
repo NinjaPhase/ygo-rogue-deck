@@ -105,7 +105,11 @@ impl Duel {
             .and_then(|m| m.turn_boost)
             .filter(|&(_, _, t)| t == self.turn)
             .map_or(0, |(a, d, _)| if k == 0 { a } else { d });
-        let equips = equips + turn;
+        // Past this turn (Bazoo the Soul-Eater, Zombyra the Dark).
+        let lasting: i32 = self
+            .field_card(r)
+            .map_or(0, |m| m.boosts.iter().filter(|&&(_, _, t)| self.turn <= t).map(|&(a, d, _)| if k == 0 { a } else { d }).sum());
+        let equips = equips + turn + lasting;
         let races = self.races_of(r);
         let attributes = self.attributes_of(r);
         let field: i32 = self
@@ -404,6 +408,7 @@ impl Duel {
                         Continuous::DestroyUnless { pred } if kind == crate::script::op::rule::DESTROY_UNLESS => out.push((r, pred)),
                         Continuous::Untargetable { pred } if kind == crate::script::op::rule::UNTARGETABLE => out.push((r, pred)),
                         Continuous::DestroyFlipSummoned { pred } if kind == crate::script::op::rule::DESTROY_FLIP_SUMMONED => out.push((r, pred)),
+                        Continuous::LeaveTogether { pred } if kind == crate::script::op::rule::LEAVE_TOGETHER => out.push((r, pred)),
                         _ => {}
                     }
                 }

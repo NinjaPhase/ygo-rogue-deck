@@ -20,8 +20,9 @@ language can say, that one says what a card's text means.
 Premium Pack 1 and 2), Booster 5 and 6, G4 (the Duel Monsters 4 Yugi Deck
 promos), and all 160 effect cards of
 Series 2 (Magic Ruler, Pharaoh's Servant, Curse of Anubis, Thousand Eyes
-Bible; `docs/cards/SERIES2_PORT.md`), and every OCG set up to the working
-date of 2001-04-19.
+Bible; `docs/cards/SERIES2_PORT.md`), and every OCG set up to and including
+Labyrinth of Nightmare (2001-07-21), with the promos before it (V Jump July
+2001, Structure Deck: Yugi, Expert 1 First Volume).
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
 
@@ -108,6 +109,7 @@ card fissure {
 | `materials: [a, b];` | A Fusion Monster's Fusion Materials, one card each (repeat a name for 2 copies). Either art of a card with two ids (Dark Magician) is the material. |
 | `substitute: fusion_material;` | It may stand in for any 1 Fusion Material (Goddess with the Third Eye). |
 | `lists: { card: action, ... };` | The cards the text names and what it does with them: `lists: { armed_dragon_lv5: special_summon };`. |
+| (none) | A card whose text starts `(This card's name is always treated as "X".)` is X to every card that names X (Cyber Harpie Lady): the card database makes it X's alternate art. It needs no script for that; `lists: { harpie_lady: mention };` alone marks it scripted. |
 
 ### Effect fields
 
@@ -131,6 +133,9 @@ card fissure {
 | `limit: once_per_turn;` | "Once per turn:", each copy on its own. |
 | `limit: once_per_turn_by_name;` | "You can only use this effect of X once per turn", all copies. |
 | `limit: once_while_face_up;` | Once, then not again until it leaves the field. |
+| `limit: once_per_chain;` | Not again while a link of this effect of this copy is on the chain (Skull Lair). |
+| `cannot_be_negated: true;` | Negating effects (`negate_effect`, `negate_activation`) skip its chain link (Spiritualism). |
+| `either_player: true;` | With `from: field;`: the turn player uses it in their Main Phase, whoever controls the card (Fusion Gate). |
 | `smart: opponent;` | Smart Activation (rule `smart-activation`): the effect is meant for the opponent's cards. While FULL CHAIN isn't held it stops its player at a window only when it can target an opponent's card, and offers only those targets; acting freely with none of them, it offers its user's own (Mystical Space Typhoon) |
 
 ---
@@ -203,6 +208,8 @@ A filter is a test on one card, written with tests, properties and
 | `attacked` | Attacked this turn |
 | `summoned_this_turn` | Normal or Flip Summoned this turn |
 | `special_summoned_this_turn` | Special Summoned this turn |
+| `special_summoned` | On the field, Special Summoned (face-down too: Jowgen the Spiritualist) |
+| `fusion_material` | In the GY, sent there as a material of a Fusion Summon (Supply) |
 | `can_move_equip` | An Equip Card that could go on another monster now (Tailor of the Fickle) |
 | `on_field` | On the field, either side (`face_up` also holds for cards in a GY) |
 | `destroyed_by_it` | This monster destroyed a monster by battle this turn, whatever became of that monster (Insect Queen: `count(destroyed_by_it, this) > 0`) |
@@ -280,6 +287,9 @@ as it was there, and `original_atk`/`original_def`. Its other stats read
 | Function | Gives |
 |---|---|
 | `count(filter, zones)` | How many match |
+| `fusion_materials(cards[, out])` | The cards Fusion Summoned these monsters, as GY cards, only if every one of them is still in its owner's GY (else none) (De-Fusion) |
+| `destroyed_by_opponent(players)` | Their monsters the opponent destroyed this turn (in battle with the opponent's monster, or by the opponent's card effect), still in their GY; use `this_card` to ask about the card itself (Dark Necrofear: `count(this_card, destroyed_by_opponent($user)) > 0`) |
+| `controller_turns_equipped(this)` | How many End Phases of the equipped monster's controller there have been since it was equipped, counting the current one; resets when the monster or its controller changes (Ekibyo Drakmord) |
 | `count(cards)` | How many cards (Monster Recovery's `count($out.1)`) |
 | `min(prop, filter, zones)`, `max(...)` | The lowest/highest value (Fissure's `min(atk, face_up, $opp.monster_zone)`) |
 | `sum(prop, cards)`, `sum(prop, filter, zones)` | The total. `face_up = true`: a Set monster counts 0 |
@@ -317,6 +327,7 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `destroyed_by_battle(this)` | It was destroyed by battle (in the GY) |
 | `destroyed_by_battle(who)` | The only monster a battle destroyed, `who`'s, went to its owner's GY; `$event.card` is it there (Time Machine) |
 | `attacked_face_down(this)` | It was attacked face-down in Defense Position and the attack flipped it face-up: at the start of the Damage Step, before damage calculation; `$event.card` the attacker. If it leaves the field, there is no damage calculation (Blast Sphere, Ancient Lamp) |
+| `destroys_by_battle(this)` | It destroyed a monster by battle and is still on the field (Zombyra the Dark) |
 | `battle_damage(this, $opp)` | It inflicted battle damage |
 | `battle_damage($user.monster_zone, $opp)` | Any of your monsters did (a face-up card: Robbin' Goblin) |
 | `attack_declared($opp)` | The opponent declared an attack; `$event.card` the attacker (Mirror Force) |
@@ -395,6 +406,11 @@ most take an optional last `out` slot that keeps what they took.
 |---|---|
 | `destroy(cards[, out])` | `banish = true`: destroyed and banished ("destroy, and if you do, banish"). Works in the hand and Deck too |
 | `send_to_graveyard(cards[, out])` | Not destroyed |
+| `keep(cards, out)` | Puts the cards in an out slot and does nothing else: a "cost" that only counts (Deal of Phantom: `cost: [ keep(all(monster, $user.graveyard), 1) ];`) |
+| `place_face_up(cards)` | Hand or Deck cards go face-up into the user's Spell & Trap Zones, not activated (Destiny Board's Spirit Messages) |
+| `banish_source(zones)` | The zones, but under `graveyard_banish_from_field` a GY is the user's Monster Zone instead. Inserted by itself for every GY zone inside `banish(...)`; write it for a target banished later (Kycoo) or a count of what could be banished (Skull Lair) |
+| `graveyard_banish_from_field(players)` | For the rest of the turn, when they would banish monsters from a GY, they banish the same number of monsters they control that meet the same conditions instead (Spirit Elimination, rule `spirit-elimination`) |
+| `force_activate(cards)` | Each Set card is revealed: a Trap that could be activated now (free-chain, Set before this turn, targets to choose) is activated by its controller and resolves next with no response; one that can't is destroyed face-down; another card stays Set (Bait Doll, rule `bait-doll`) |
 | `discard(cards[, out])` | From the hand |
 | `tribute(cards[, out])` | From the Monster Zone |
 | `banish(cards[, out])` | `back = standby($opp, 4)`: back at that player's 4th Standby Phase from now (Dimensionhole, Lightforce Sword) |
@@ -414,6 +430,7 @@ most take an optional last `out` slot that keeps what they took.
 |---|---|
 | `special_summon(cards)` | Cards already chosen (`$target.1`) |
 | `special_summon(filter, n, zones)` | Picks as it resolves (Elegant Egotist) |
+| `fusion_summon(banish = true)` | As `fusion_summon()`, the materials banished instead of sent to the GY (Fusion Gate) |
 | `position = ...` | Left out: the player chooses face-up Attack or Defense. `attack`, `defense`, `set` (face-down Defense), `attack_or_set` |
 | `to = owner` | Each to its owner's field |
 | `to = before` | Each to the field it was destroyed by battle on, in the position it had then, no choice (Time Machine: `special_summon($event.card, to = before)`) |
@@ -442,6 +459,8 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 |---|---|
 | `boost(cards, atk, def, until = end_of_turn)` | Worked out for each card (`boost(all(...), atk, 0, ...)` doubles each) |
 | `set_atk(cards, n, until = damage_calculation \| end_of_turn \| battle_phase_end)` | Its ATK becomes `n` |
+| `boost(cards, atk, def, until = end_of_opponents_turn \| face_up)` | Lasting on the card: till the end of the opponent's next turn (Bazoo the Soul-Eater), or for as long as it stays face-up on the field (Zombyra the Dark) |
+| `collect_equips(card)` | Every Equip Card on the field goes onto that monster; one that can't equip it is destroyed, and all are if it is gone (Collected Power) |
 | `swap_atk_def(cards, until = end_of_turn)` | Original ATK and DEF switched |
 | `set_stats(cards, atk, def)` | Face-up monsters' ATK and DEF become those numbers while they stay face-up on the field, over every other change; negating the card that did it ends it (Copycat: `set_stats(this, $target.1.original_atk, $target.1.original_def)`, rule `copycat`) |
 | `change_position(cards, position = attack \| defense \| set \| other)` | `flip_effects = false`: no FLIP effect |
@@ -458,6 +477,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `link(monster)` | A card tied to a monster without equipping it (Call of the Haunted: `link(special_summon($target.1, position = attack), destroy_when = leaves)`) |
 | `link(card, destroyed_with = leaves)` | Tied to any face-up card (a Spell: Mask of Dispel); this card is destroyed when that one leaves the field, and leaving itself frees nothing. `this.linked` is the card |
 | `equip_monster(cards, monster, atk, def)` | Cards from the field or GY equipped to a face-up monster as Equip Cards, in the effect's player's Spell & Trap Zones whoever controls the monster (none free: to the GY). Sword Hunter: `equip_monster(destroyed_by_battle(this), this, 200, 0)`; Archfiend of Gilfer equips itself to either side's monster: `equip_monster(this, $target.1, -500, 0)`; `original = true` (Relinquished) |
+| `equip_monster(cards, monster, atk, def, control = true)` | As `equip_monster`, and the user takes control of the monster while it is equipped this way (Dark Necrofear) |
 | `move_equip(equip, monster)` | Tailor of the Fickle |
 | `take_control(cards, until = end_phase)` | Change of Heart |
 | `give_control(cards)` | To the opponent, for good |
@@ -468,6 +488,8 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | Action | Notes |
 |---|---|
 | `negate_effect(cards[, out])` | The chain links of those cards resolve to nothing |
+| `change_attacker(card)` | That monster becomes the attacker; the attack target stays (Dark Spirit of the Silent) |
+| `destroy_at_damage_step_end(cards)` | Destroyed at the end of this Damage Step (Destruction Punch) |
 | `negate_activation(cards[, out])` | A Spell/Trap Card's activation |
 | `negate_summon(cards[, out])` | The summon fails; the card stays for `destroy($out.1)` |
 | `negate(cards, until = end_of_turn)` | Face-up cards negated for the turn |
@@ -512,6 +534,8 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `either(a, b, prompt = "...")` | Do A or B (section 7) |
 | `choose_player()` | A player |
 | `declare(race)`, `declare(attribute)`, `declare(card_name)`, `declare("ATK", "DEF")` | The player declares; the card keeps it as `declared()`. `pick = 2, by = $opp`: declare 2, the opponent picks 1 (Earthshaker) |
+| `declare(level, max = n)` | As it resolves, the player declares a Level among the face-up monsters' Levels up to `n`; `declared()` is that Level. Not in a `cost:` (its picks are made before anything is declared): use `levels_of` there |
+| `levels_of(cards)` | Their Levels, as a set. As `select`'s count in a `cost:`, the player picks exactly one of those many; it must be the effect's last pick, with no `target` after it (Skull Lair: `banish(select(monster, levels_of(all(face_up, ($user \| $opp).monster_zone)), $user.graveyard), 1)`) |
 | `call_coin()` | True if the call was right |
 | `toss_coins(n)` | How many Heads |
 | `mark(cards)` | Remembered until placed on the field again; `marked(cards)` |
@@ -581,7 +605,14 @@ face-up monster on the field (both sides unless a player is given). A
 | `no_hand_limit()` | No hand size limit for either player (Infinite Cards) |
 | `gain_damage(n)` | Each time its controller gains LP, the opponent takes `n`, at once and with no chain (Fire Princess, rule `gains-burn-at-once`) |
 | `megamorph(equipped)`, `grave_damage(n)`, `halve_attackers()`, `hand_cost(n)`, `unique_names()`, `parasite()`, `toon(toon_world)`, `battle_substitute(equipped_monster)`, `reflect_battle_damage(this)` | One card each: Megamorph, Skull Invitation, Mirror Wall, Chain Energy, Kotodama, Kiseitai, the Toons, Relinquished |
-| `win(condition)` | With `from: hand;`: that player wins when it holds (Exodia) |
+| `win(condition)` | With `from: hand;`: that player wins when it holds (Exodia). On a face-up Spell/Trap, its controller wins when it holds (Destiny Board) |
+| `no_special_summons()` | Neither player can Special Summon (Jowgen the Spiritualist) |
+| `no_summons()` | Neither player can Normal, Flip or Special Summon; Sets still can (The Last Warrior from Another Planet) |
+| `no_direct_attack(this)` | It can't attack directly (Zombyra the Dark) |
+| `one_attacker()` | Each Battle Phase, only 1 monster may attack (The Dark Door) |
+| `no_grave_banish(players)` | They can't banish cards from either GY (Kycoo the Ghost Destroyer: `no_grave_banish($opp)`) |
+| `summon_without_tributes_alone()` | It can be Normal Summoned (not Set) without Tributing while it is the only card in its owner's hand (Swift Gaia the Fierce Knight) |
+| `leave_together(filter)` | This card and its controller's face-up cards it holds for are one group: once any leaves the field, the rest are sent to the GY (Destiny Board and the Spirit Messages) |
 
 ---
 
@@ -774,9 +805,8 @@ leave the card unimplemented and say why. Never approximate (rule
 - `ritual_summon` is the plain Ritual Spell (Levels equal or more,
   Tributes from the hand or field, the monster from the hand). No exact
   Levels, other Tribute places, or summons from the GY.
-- `fusion_summon()` takes no arguments: no Fusion Spells using the GY,
-  Deck or banishment.
-- `win(...)` is checked for cards in the hand only.
+- `fusion_summon()` banishes materials only with `banish = true`: no Fusion
+  Spells using the GY or Deck.
 - `lock_position` takes one Type.
 - `$event.destroys` sees `destroy`s only.
 - Sigils and curses have no duel effects yet.

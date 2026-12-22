@@ -59,6 +59,8 @@ pub struct EffectScript {
     pub optional: bool,
     /// `smart: opponent;`.
     pub smart_opponent: bool,
+    pub unnegatable: bool,
+    pub either_player: bool,
     pub prompt: Option<String>,
     /// 0: not given.
     pub speed: u16,
@@ -175,6 +177,8 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             }),
             (Op::Optional, Some(e)) => e.optional = true,
             (Op::SmartOpponent, Some(e)) => e.smart_opponent = true,
+            (Op::Unnegatable, Some(e)) => e.unnegatable = true,
+            (Op::EitherPlayer, Some(e)) => e.either_player = true,
             (Op::Prompt, Some(e)) => e.prompt = Some(match &i.args[0] {
                 Arg::Str(s) => s.clone(),
                 _ => unreachable!(),
@@ -321,6 +325,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             Some([ev, _, _]) if ev == event::FLIPPED => Trigger::Flip,
             Some([ev, _, _]) if ev == event::ATTACKED => Trigger::Attacked,
             Some([ev, _, _]) if ev == event::ATTACKED_FACE_DOWN => Trigger::AttackedFaceDown,
+            Some([ev, _, _]) if ev == event::BATTLE_DESTROYING => Trigger::BattleDestroying,
             Some([ev, _, 1]) if ev == event::BATTLED => Trigger::EquippedBattled,
             Some([ev, _, _]) if ev == event::BATTLED => Trigger::AfterDamageCalc,
             Some([ev, _, _]) if ev == event::ATTACKED_MONSTER => Trigger::AfterAttacking,
@@ -485,6 +490,12 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::RACE_SIDE => Continuous::RaceSide { race: x as u16 },
                 continuous::SPELLS_SET_FIRST => Continuous::SpellsSetFirst,
                 continuous::NO_TRIBUTES => Continuous::NoTributes,
+                continuous::NO_SPECIAL_SUMMONS => Continuous::NoSpecialSummons,
+                continuous::NO_SUMMONS => Continuous::NoSummons,
+                continuous::NO_DIRECT_ATTACK => Continuous::NoDirectAttack,
+                continuous::ONE_ATTACKER => Continuous::OneAttacker,
+                continuous::NO_TRIBUTE_ALONE => Continuous::NoTributeAlone,
+                continuous::NO_GRAVE_BANISH => Continuous::NoGraveBanish { who: controller(w) },
                 continuous::NO_HAND_LIMIT => Continuous::NoHandLimit,
                 continuous::GAIN_DAMAGE => Continuous::GainDamage { n: x },
                 continuous::ATTRIBUTE_DECLARED => Continuous::AttributeDeclared,
@@ -531,6 +542,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 super::op::rule::DESTROY_UNLESS => Continuous::DestroyUnless { pred },
                 super::op::rule::UNTARGETABLE => Continuous::Untargetable { pred },
                 super::op::rule::DESTROY_FLIP_SUMMONED => Continuous::DestroyFlipSummoned { pred },
+                super::op::rule::LEAVE_TOGETHER => Continuous::LeaveTogether { pred },
                 _ => Continuous::NoPositionChange { pred },
             });
         }
@@ -539,6 +551,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.once_per_turn = e.limit == limit::ONCE_PER_TURN;
         d.optional = e.optional;
         d.smart_opponent = e.smart_opponent;
+        d.unnegatable = e.unnegatable;
+        d.either_player = e.either_player;
+        d.once_per_chain = e.limit == limit::ONCE_PER_CHAIN;
         d.ask = e.prompt.clone();
         d.player_target = e.player_target;
         d.one_player = e.one_player;
