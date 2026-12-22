@@ -25,7 +25,6 @@ use gpui_kit::*;
 use crate::scale::px;
 
 use crate::app::AppView;
-use crate::battle::describe;
 use crate::scene::gpu::Blend;
 use crate::scene::sprites::{Pose, Sprite, glow};
 use crate::screens::pack_fx::{self as fx, Ace, Moment, PopupSound};
@@ -44,8 +43,11 @@ const GRID_TOP: f32 = 78.0;
 const GAP_X: f32 = 16.0;
 const GAP_Y: f32 = 18.0;
 const SUMMARY_CARD_W: f32 = 84.0;
-/// The summary's card info panel (left).
-const INFO_W: f32 = 220.0;
+/// The summary's card info panel: its own panel at the modal's left, as
+/// the pack viewer's and the Trunk's; its picture's width.
+const INFO_W: f32 = 300.0;
+const INFO_ART_W: f32 = 104.0;
+const INFO_GAP: f32 = 16.0;
 
 /// Dealing: the first card's start, then one after another.
 const DEAL_START: f32 = 0.1;
@@ -136,9 +138,14 @@ pub struct Opening {
     pub fast: bool,
     /// Showing the summary.
     pub done: bool,
-    /// The card shown in the summary's info panel (default: the best pull).
+    /// The card shown in the summary's info panel (default: the best pull),
+    /// and since when (its name's marquee).
     pub selected: Option<CardId>,
+    selected_since: Option<Instant>,
     pub summary_scroll: ScrollHandle,
+    /// The info panel's text and name.
+    info_text: ScrollHandle,
+    info_name: ScrollHandle,
     /// The pack on screen's timeline, made on its first frame.
     plan: Vec<Slot>,
     pub popup: Option<Popup>,
@@ -167,7 +174,10 @@ impl Opening {
             fast: false,
             done,
             selected: None,
+            selected_since: None,
             summary_scroll: ScrollHandle::new(),
+            info_text: ScrollHandle::new(),
+            info_name: ScrollHandle::new(),
             plan: Vec::new(),
             popup: None,
             flips: 0,
@@ -474,8 +484,12 @@ pub fn release_a(this: &mut AppView) {
 }
 
 fn select(this: &mut AppView, id: CardId, cx: &mut Context<AppView>) {
-    if let Some(Some(o)) = this.opening_mut() {
+    if let Some(Some(o)) = this.opening_mut()
+        && o.selected != Some(id)
+    {
         o.selected = Some(id);
+        o.selected_since = Some(Instant::now());
+        o.info_text.set_offset(point(px(0.0), px(0.0)));
     }
     cx.notify();
 }
@@ -531,6 +545,9 @@ pub fn render(
         .child(crate::widgets::cy::plate(crate::widgets::cy::CUT, crate::widgets::cy::Paint::panel()))
         .child(crate::widgets::cy::brackets(crate::theme::cy(), 6.0))
         .child(body);
+    // The summary's card: its own panel at the left.
+    let info = o.done.then(|| summary_info(o, db, img_dir)).flatten();
+    let modal = h_flex().gap(px(INFO_GAP)).items_center().children(info).child(modal);
     let held = |on: bool| move |this: &mut AppView, _: &MouseUpEvent, _: &mut Window, cx: &mut Context<AppView>| {
         if let Some(Some(o)) = this.opening_mut() {
             o.set_fast(on);
@@ -673,8 +690,9 @@ pub(crate) fn badge(text: &'static str, r: Rarity, s: f32) -> Div {
         .child(text)
 }
 
-fn summary(o: &Opening, db: &CardDb, img_dir: &Path, cx: &mut Context<AppView>) -> Div {
-    // Unique cards: count, best rarity pulled, and whether new.
+/// The cards pulled, one entry each: how many, the best rarity, whether
+/// new; the rarest first.
+fn pulled(o: &Opening, db: &CardDb) -> Vec<(CardId, u32, Rarity, bool)> {
     let mut pulled: BTreeMap<CardId, (u32, Rarity, bool)> = BTreeMap::new();
     for c in o.packs.iter().flatten() {
         let e = pulled.entry(c.id).or_insert((0, c.rarity, false));
@@ -685,43 +703,56 @@ fn summary(o: &Opening, db: &CardDb, img_dir: &Path, cx: &mut Context<AppView>) 
     let name = |id: CardId| db.get(id).map(|c| c.name.clone()).unwrap_or_default();
     let mut list: Vec<(CardId, u32, Rarity, bool)> = pulled.into_iter().map(|(id, (n, r, new))| (id, n, r, new)).collect();
     list.sort_by_key(|&(id, _, r, new)| (Reverse(r), Reverse(new), name(id)));
+    list
+}
+
+/// The summary's card info panel, beside the modal (as the pack viewer's
+/// and the Trunk's): the name, the picture with its stats, the rarity
+/// with the copies pulled, the text.
+fn summary_info(o: &Opening, db: &CardDb, img_dir: &Path) -> Option<Div> {
+    use crate::theme;
+    use crate::widgets::{card_detail, cy};
+    let list = pulled(o, db);
+    let id = o.selected.or_else(|| list.first().map(|c| c.0))?;
+    let &(_, n, r, new) = list.iter().find(|c| c.0 == id)?;
+    let card = db.get(id)?;
+    let name = card.name.clone();
+    let copies = h_flex()
+        .flex_none()
+        .gap_2()
+        .items_center()
+        .child(card_detail::rarity_tag(r, true))
+        .child(div().text_sm().text_color(theme::muted()).child(format!("×{n} pulled")))
+        .children(new.then(|| div().text_sm().text_color(rgb(theme::LIME)).font_weight(FontWeight::BOLD).child("NEW")));
+    Some(
+        v_flex()
+            .w(px(INFO_W))
+            .h(px(MODAL_H))
+            .flex_none()
+            .relative()
+            .p_5()
+            .gap(px(10.0))
+            .text_color(theme::fg())
+            .child(cy::plate(cy::CUT, cy::Paint::panel()))
+            .child(cy::brackets(theme::cy(), 6.0))
+            .child(div().w_full().min_w_0().flex_none().child(crate::widgets::marquee::marquee("summary-card-name", &o.info_name, o.selected_since, move || cy::title(&name, 18.0))))
+            .child(
+                h_flex()
+                    .flex_none()
+                    .gap(px(14.0))
+                    .items_start()
+                    .child(card_detail::framed(card_path(img_dir, id).into(), INFO_ART_W))
+                    .child(crate::widgets::card_info::stats_beside(card, None)),
+            )
+            .child(copies)
+            .child(card_detail::text_box("summary-card-text", card.text.clone(), theme::fg(), 13.0, &o.info_text)),
+    )
+}
+
+fn summary(o: &Opening, db: &CardDb, img_dir: &Path, cx: &mut Context<AppView>) -> Div {
+    let list = pulled(o, db);
     let new_count = list.iter().filter(|c| c.3).count();
     let selected = o.selected.or_else(|| list.first().map(|c| c.0));
-    let info = selected.and_then(|id| {
-        let &(_, n, r, new) = list.iter().find(|c| c.0 == id)?;
-        let card = db.get(id)?;
-        let info = describe(card);
-        let muted = hsla(0.0, 0.0, 1.0, 0.75);
-        Some(
-            v_flex()
-                .gap_2()
-                .child(
-                    crate::widgets::card_detail::card_image(card_path(img_dir, id), INFO_W - 24.0),
-                )
-                .child(crate::widgets::cy::title(&info.name, 15.0).whitespace_normal())
-                .child(
-                    h_flex()
-                        .gap_2()
-                        .text_xs()
-                        .child(div().text_color(rarity_color(r)).child(r.label()))
-                        .child(div().text_color(muted).child(format!("×{n}")))
-                        .children(new.then(|| div().text_color(rgb(crate::theme::LIME)).font_weight(FontWeight::BOLD).child("NEW"))),
-                )
-                .child(crate::widgets::card_icons::card_meta(card))
-                .child(div().font_family(crate::theme::BODY).text_sm().text_color(hsla(0.0, 0.0, 1.0, 0.9)).child(info.text)),
-        )
-    });
-    let info_panel = div()
-        .id("summary-info")
-        .w(px(INFO_W))
-        .h_full()
-        .flex_none()
-        .p_3()
-        .bg(crate::theme::cya(0.06))
-        .border_l_2()
-        .border_color(crate::theme::cya(0.4))
-        .overflow_y_scroll()
-        .children(info);
     let rare_count = o.packs.iter().flatten().filter(|c| c.rarity.is_rare_slot()).count();
 
     let tiles = list
@@ -774,7 +805,6 @@ fn summary(o: &Opening, db: &CardDb, img_dir: &Path, cx: &mut Context<AppView>) 
                 .min_h_0()
                 .items_start()
                 .gap_3()
-                .child(info_panel)
                 .child(
                     div()
                         .id("summary-grid")
