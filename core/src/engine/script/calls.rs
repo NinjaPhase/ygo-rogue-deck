@@ -1155,6 +1155,6 @@ impl Duel {
             r
         };
         let is = self.tracked(source);
-        self.copied = Some(Pending { player: me, source, card: id, trigger, trigger_card: None, is, trigger_id: None, effect });
+        self.copied = Some(Pending { player: me, source, card: id, trigger, trigger_card: None, is, trigger_id: None, effect, news: News::default(), order: 0 });
     }
 }

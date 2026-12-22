@@ -59,6 +59,10 @@ pub struct EffectDecl {
     /// effect (`destroyed(..., by = $opp)`), and from the field only
     /// (`sent_to_graveyard($user, from = field)`).
     pub event: u16,
+    /// `Trigger::Event`: the event's third number (`op::event`).
+    pub event_kinds: u16,
+    /// `limit: once_per_duel;`: a sigil's, each copy its own.
+    pub once_per_duel: bool,
     pub event_by: Controller,
     pub from_field: bool,
     /// `from: field;` on a Spell/Trap: the effect of the face-up card, not
@@ -330,6 +334,13 @@ pub enum Trigger {
     /// At the end of the Battle Phase (`during(phase($user,
     /// battle_phase_end))`: Vampire Baby, Sword Hunter).
     BattleEnd,
+    /// As the Battle Phase of `EffectDecl::during`'s player starts: a
+    /// sigil's.
+    BattleStart,
+    /// A sigil's or curse's `when(...)`: `EffectDecl::event` happened to
+    /// `EffectDecl::whose`, of `EffectDecl::event_kinds`. Its conditions
+    /// were checked as it happened (`engine/sigils.rs`).
+    Event,
     /// This card was summoned successfully, by one of the kinds in
     /// `EffectDecl::summon_kinds` (Senju of the Thousand Hands).
     Summoned,

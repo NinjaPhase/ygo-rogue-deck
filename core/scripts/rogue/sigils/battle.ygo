@@ -1,0 +1,49 @@
+// Sigils that act for a battle: a monster destroyed by battle, or battle damage.
+
+sigil dragons_claws {
+    effect {
+        label: "Each time a Dragon monster you control destroys an opponent's monster by battle, inflict 500 damage to your opponent.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(race == DRAGON, $event.by) > 0 ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+
+sigil stampede {
+    effect {
+        label: "Once per turn, if a Dinosaur monster you control destroys an opponent's monster by battle: It can make a second attack in a row.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(race == DINOSAUR & chain_attackable, $event.by) > 0 ];
+        limit: once_per_turn;
+        resolve: [ attack_again($event.by) ];
+    }
+}
+
+sigil titans_charge {
+    effect {
+        label: "Once per turn, if a Level 7 or higher monster you control destroys an opponent's monster by battle: It can attack once more this turn.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(level >= 7 & chain_attackable, $event.by) > 0 ];
+        limit: once_per_turn;
+        resolve: [ attack_again($event.by) ];
+    }
+}
+
+sigil riptide {
+    effect {
+        label: "Once per Duel, if a WATER monster you control is destroyed by battle: Return the monster that destroyed it to the hand.";
+        condition: [ when(monster_destroyed($user, by = battle)), count(face_up & attribute == WATER, $event.card) > 0, count(monster, $event.by) > 0 ];
+        limit: once_per_duel;
+        resolve: [ return_to_hand($event.by) ];
+    }
+}
+
+sigil ghost_destruction {
+    effect {
+        label: "If a monster you control inflicts battle damage to your opponent: You can target 1 monster in either GY; banish it.";
+        condition: [ when(battle_damage($user.monster_zone, $opp)) ];
+        optional: true;
+        prompt: "Banish 1 monster from either GY?";
+        resolve: [
+            target(monster, 1, ($user | $opp).graveyard, 1),
+            banish($target.1)
+        ];
+    }
+}

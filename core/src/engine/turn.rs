@@ -178,6 +178,7 @@ impl Duel {
                 self.spawned.extend(due.into_iter().map(Todo::RunLater));
                 self.phase_triggers(tp, Trigger::EndPhase);
             }
+            Phase::Battle => self.phase_triggers(tp, Trigger::BattleStart),
             _ => {}
         }
         if matches!(phase, Phase::Draw | Phase::Standby | Phase::Battle | Phase::End) {
@@ -195,6 +196,15 @@ impl Duel {
             let Some(card) = self.field_card(r).filter(|m| m.position.is_face_up()).map(|m| m.card) else { continue };
             if self.card(card).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::NormalDraw)) {
                 self.spawn_trigger(r, card, Trigger::NormalDraw, None);
+                any = true;
+            }
+        }
+        for i in 0..self.players[tp].sigils.len() {
+            let r = CardRef::sigil(tp, i);
+            let Some(card) = self.card_at(r) else { continue };
+            let at: Vec<usize> = self.card(card).map(|c| (0..c.effects.len()).filter(|&k| c.effects[k].trigger == Trigger::NormalDraw).collect()).unwrap_or_default();
+            for effect in at {
+                self.spawn_effect(tp, r, card, effect, None);
                 any = true;
             }
         }
@@ -216,10 +226,11 @@ impl Duel {
                 .map(|z| CardRef::monster(p, z))
                 .chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z)))
                 .chain(std::iter::once(CardRef::field_zone(p)))
+                .chain((0..self.players[p].sigils.len()).map(|i| CardRef::sigil(p, i)))
                 .collect();
             for r in refs {
-                let Some(m) = self.field_card(r).filter(|m| m.position.is_face_up()) else { continue };
-                let card = m.card;
+                let there = if self.is_sigil(r) { self.card_at(r) } else { self.field_card(r).filter(|m| m.position.is_face_up()).map(|m| m.card) };
+                let Some(card) = there else { continue };
                 let fires = |e: &EffectDecl| e.trigger == trigger && !e.from_grave && !e.from_banished && e.during.is_some_and(|d| players_for(d.whose, p).contains(&tp));
                 let Some(c) = self.card(card) else { continue };
                 let due: Vec<(usize, bool, bool)> = c.effects.iter().enumerate().filter(|(_, e)| fires(e)).map(|(k, e)| (k, e.maintenance, e.either_player)).collect();
@@ -230,9 +241,9 @@ impl Duel {
                     // A card's upkeep (Spirit's Invitation's 500 LP): no
                     // chain.
                     if upkeep {
-                        if !self.activation_negated_at(r) {
+                        if self.is_sigil(r) || !self.activation_negated_at(r) {
                             let is = self.tracked(r);
-                            self.spawned.push(Todo::Unchained(Pending { player: p, source: r, card, trigger, trigger_card: None, is, trigger_id: None, effect }));
+                            self.spawned.push(Todo::Unchained(Pending { player: p, source: r, card, trigger, trigger_card: None, is, trigger_id: None, effect, news: News::default(), order: 0 }));
                         }
                         continue;
                     }
@@ -437,6 +448,8 @@ impl Duel {
     /// `player` drew: face-up cards whose effect answers it (Solemn
     /// Wishes), once for cards drawn together.
     fn drew(&mut self, player: PlayerId) {
+        let in_draw_phase = self.phase == Phase::Draw && self.chain.is_empty() && self.window.is_none();
+        self.sigils_hear_draw(player, CardRef::hand(player, self.players[player].hand.len() - 1), in_draw_phase);
         for p in [self.turn_player, opponent(self.turn_player)] {
             let refs: Vec<CardRef> = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))).collect();
             for r in refs {

@@ -1,9 +1,7 @@
-// Rogue Mode's curses, by their ids in assets/data/rogue/curses.json.
-// `$user` is the player the curse is on: the cursed duelist, or the boss for
-// a curse whose `seat` is `boss`. `amplified { ... }` holds its effects from
-// Challenge level 2, in place of the others.
-
-// ATK/DEF changes.
+// Curses that only change ATK/DEF. `$user` is the player the curse is on: the
+// cursed duelist, or the boss for a curse whose `seat` is `boss`.
+// `amplified { ... }` holds its effects from Challenge level 2, in place of
+// the others.
 
 curse frailty {
     effect {

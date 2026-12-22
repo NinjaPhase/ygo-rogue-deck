@@ -68,6 +68,8 @@ struct Cx<'a> {
     /// Compiling what `banish(...)` takes: its GY zones go through
     /// `banish_source` (Spirit Elimination).
     banishing: bool,
+    /// Compiling a sigil or curse, not a card.
+    rogue: bool,
 }
 
 pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardCode, Error> {
@@ -77,7 +79,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
         BlockKind::Card => idents.code(&card.ident).map_err(|m| err(&card.pos, m))?,
         _ => 0,
     };
-    let mut cx = Cx { file, idents, out: Vec::new(), spans: Vec::new(), preds: Vec::new(), targets: Vec::new(), outs: Vec::new(), tributing: false, banishing: false };
+    let mut cx = Cx { file, idents, out: Vec::new(), spans: Vec::new(), preds: Vec::new(), targets: Vec::new(), outs: Vec::new(), tributing: false, banishing: false, rogue: card.kind != BlockKind::Card };
     cx.op(Op::Card);
     put_u32(&mut cx.out, code);
     for (name, kind, pos) in &card.lists {
@@ -185,6 +187,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 "once_per_chain" => op::limit::ONCE_PER_CHAIN,
                 "once_per_duel_by_name" => op::limit::ONCE_PER_DUEL_BY_NAME,
                 "once_per_battle" => op::limit::ONCE_PER_BATTLE,
+                "once_per_duel" if cx.rogue => op::limit::ONCE_PER_DUEL,
+                _ if cx.rogue && l != "once_per_turn" => return Err(err(pos, format!("a sigil's or curse's `limit:` is `once_per_turn` or `once_per_duel`, each copy its own, not `{l}`"))),
                 // One use a turn between the card's effects that have it.
                 "once_per_turn_as_union" | "once_per_turn_shared" => op::limit::ONCE_PER_TURN_AS_UNION,
                 _ => return Err(err(pos, format!("`limit:` is `once_while_face_up`, `once_per_turn`, `once_per_turn_by_name`, `once_per_chain`, `once_per_duel_by_name`, `once_per_battle` or `once_per_turn_as_union`, not `{l}`"))),
@@ -638,7 +642,7 @@ pub const FUNCTIONS: &[&str] = &[
     "cannot_activate", "cannot_attack", "cannot_attack_next_turn", "cannot_be_attacked", "cannot_be_destroyed_by_answered",
     "cannot_change_position", "cannot_set", "card_activated", "change_position", "choose_player",
     "control_changed", "count", "damage", "declare", "declared", "destroy", "destroy_at", "destroyed_in_battle", "sent_by_opponent",
-    "destroy_instead", "destroyed", "destroyed_by_battle", "direct_attack", "discard", "discarded",
+    "destroy_instead", "monster_destroyed", "monster_left_field", "lp_paid", "lp_gained", "destroyed", "destroyed_by_battle", "direct_attack", "discard", "discarded",
     "discarded_from_hand", "draw", "drawn", "drew", "during", "end_battle_phase", "equip",
     "equip_monster", "equipped", "equipped_to", "equips_of", "excavate", "flip", "flipped",
     "free_zones", "lp_amount", "fusion_summon", "gain_lp", "give_control", "grave_damage", "halve_attackers",
@@ -974,6 +978,8 @@ fn constant(name: &str) -> Option<i32> {
         "SPECIAL" => op::summon::SPECIAL,
         "FLIP" => op::summon::FLIP,
         "TRIBUTE" => op::summon::TRIBUTE,
+        "RITUAL" => op::summon::RITUAL,
+        "FUSION" => op::summon::FUSION,
         _ => return None,
     } as i32)
 }
@@ -1288,7 +1294,7 @@ impl Cx<'_> {
         match &e.kind {
             ExprKind::Binary(BinOp::Or, a, b) => Ok(self.races(a)? | self.races(b)?),
             ExprKind::Binary(BinOp::Eq, a, b) if matches!(&a.kind, ExprKind::Ident(n) if n == "race") => match &b.kind {
-                ExprKind::Ident(r) if constant(r).is_some() && r.chars().all(|c| c.is_ascii_uppercase() || c == '_') && !matches!(r.as_str(), "NORMAL" | "SPECIAL" | "FLIP" | "TRIBUTE") && !crate::effects::ATTRIBUTES.iter().any(|a| a.eq_ignore_ascii_case(r)) => {
+                ExprKind::Ident(r) if constant(r).is_some() && r.chars().all(|c| c.is_ascii_uppercase() || c == '_') && !matches!(r.as_str(), "NORMAL" | "SPECIAL" | "FLIP" | "TRIBUTE" | "RITUAL" | "FUSION") && !crate::effects::ATTRIBUTES.iter().any(|a| a.eq_ignore_ascii_case(r)) => {
                     Ok(1 << constant(r).expect("a race"))
                 }
                 _ => self.err(&b.pos, "a race, like `INSECT` or `BEAST_WARRIOR`"),
@@ -1299,8 +1305,79 @@ impl Cx<'_> {
 
     /// `when(summoned($opp, NORMAL | FLIP))` → the trigger header.
     fn trigger(&mut self, at: &Expr, args: &[Expr]) -> Result<(), Error> {
+        let start = self.out.len();
+        self.trigger_header(at, args)?;
+        // A sigil isn't on the field: nothing happens to it.
+        let mut pos = start;
+        if self.rogue && let Ok(i) = super::load::decode(&self.out, &mut pos) {
+            let (ev, who) = (i.args[0].int() as u16, i.args[1].int());
+            if who == 0 || !op::SIGIL_EVENTS.contains(&ev) && ev != op::event::NORMAL_DRAW {
+                return self.err(&at.pos, "a sigil or curse can't answer that: the events for it are listed in YGOSCRIPT.md, section 9b, always by whose (`drew($opp)`, never `this`)");
+            }
+        }
+        Ok(())
+    }
+
+    fn header(&mut self, event: u16, who: u16, kinds: u16) -> Result<(), Error> {
+        self.op(Op::Trigger);
+        put_smart(&mut self.out, event);
+        put_smart(&mut self.out, who);
+        put_smart(&mut self.out, kinds);
+        Ok(())
+    }
+
+    /// The events only a sigil or curse answers: `None` for another.
+    fn sigil_trigger(&mut self, ev: &Expr, name: &str, args: &[Expr]) -> Result<Option<()>, Error> {
+        let whose = args.first().and_then(who_mask);
+        let named = |i: usize, n: &str| match args.get(i).map(|a| &a.kind) {
+            Some(ExprKind::Named(k, v)) if k == n => Some(&**v),
+            _ => None,
+        };
+        let word = |v: &Expr| match &v.kind {
+            ExprKind::Ident(w) => Some(w.clone()),
+            ExprKind::Var(w) => Some(format!("${w}")),
+            _ => None,
+        };
+        let (event, who, kinds) = match (name, args.len()) {
+            ("destroys_by_battle", 1) => match &args[0].kind {
+                ExprKind::Field(p, z) if z == "monster_zone" => (op::event::BATTLE_DESTROYING, who_mask(p), 0),
+                _ => return Ok(None),
+            },
+            ("normal_draw", 1) if whose == Some(op::who::USER) => (op::event::NORMAL_DRAW, whose, 0),
+            ("monster_left_field", 1) => (op::event::MONSTER_LEFT_FIELD, whose, 0),
+            ("lp_paid", 1) => (op::event::LP_PAID, whose, 0),
+            ("lp_gained", 1) => (op::event::LP_GAINED, whose, 0),
+            ("lp_gained", 2) => match named(1, "except").and_then(word).as_deref() {
+                Some("this") => (op::event::LP_GAINED, whose, 1),
+                _ => return self.err(&ev.pos, "`lp_gained` takes whose, and `except = this` to leave out this sigil's own: lp_gained($user, except = this)"),
+            },
+            ("monster_destroyed", 1) => (op::event::MONSTER_DESTROYED, whose, 3),
+            ("monster_destroyed", 2) => match named(1, "by").and_then(word).as_deref() {
+                Some("battle") => (op::event::MONSTER_DESTROYED, whose, 1),
+                Some("effect") => (op::event::MONSTER_DESTROYED, whose, 2),
+                _ => return self.err(&ev.pos, "`monster_destroyed` takes whose monster, and `by = battle` or `by = effect`: monster_destroyed($user, by = battle)"),
+            },
+            // 2: by an effect of the opponent's card.
+            ("sent_to_graveyard", 2) if whose.is_some() && named(1, "by").is_some() => match named(1, "by").and_then(word).as_deref() {
+                Some("$opp") => (op::event::TO_GRAVEYARD, whose, 2),
+                _ => return self.err(&ev.pos, "by the opponent's card effect: sent_to_graveyard($user, by = $opp)"),
+            },
+            _ => return Ok(None),
+        };
+        let Some(who) = who else { return self.err(&ev.pos, format!("`{name}` takes whose: `$user`, `$opp` or `$user | $opp`")) };
+        if !self.rogue {
+            return self.err(&ev.pos, format!("only a sigil or curse can use `{name}` like this"));
+        }
+        self.header(event, who, kinds)?;
+        Ok(Some(()))
+    }
+
+    fn trigger_header(&mut self, at: &Expr, args: &[Expr]) -> Result<(), Error> {
         let [ev] = args else { return self.err(&at.pos, "`when` takes one event") };
         let ExprKind::Call(name, ev_args) = &ev.kind else { return self.err(&ev.pos, "expected an event, like `summoned(...)`") };
+        if self.sigil_trigger(ev, name, ev_args)?.is_some() {
+            return Ok(());
+        }
         match name.as_str() {
             "summoned" => {
                 let [who, kinds] = ev_args.as_slice() else {
@@ -1315,6 +1392,9 @@ impl Cx<'_> {
                     },
                 };
                 let kinds = self.const_int(kinds)?;
+                if !self.rogue && kinds as u16 & (op::summon::RITUAL | op::summon::FUSION) != 0 {
+                    return self.err(&ev.pos, "only a sigil or curse can use `RITUAL` and `FUSION`");
+                }
                 self.op(Op::Trigger);
                 put_smart(&mut self.out, op::event::SUMMONED);
                 put_smart(&mut self.out, who);
@@ -1499,7 +1579,8 @@ impl Cx<'_> {
                 // 0: this monster declared it (Jirai Gumo).
                 let who = match &who.kind {
                     ExprKind::Ident(t) if t == "this" => 0,
-                    _ => match who_mask(who).filter(|&w| w == op::who::OPP) {
+                    // A sigil answers either player's.
+                    _ => match who_mask(who).filter(|&w| w == op::who::OPP || self.rogue) {
                         Some(w) => w,
                         None => return self.err(&who.pos, "an attack by `$opp` or by `this` for now"),
                     },
@@ -1794,6 +1875,9 @@ impl Cx<'_> {
             let known: Vec<&str> = op::step::NAMES.iter().map(|(s, _)| *s).collect();
             return self.err(&step.pos, format!("unknown step `{name}` (known: {})", known.join(", ")));
         };
+        if n == op::step::BATTLE_PHASE_START && !self.rogue {
+            return self.err(&step.pos, "only a sigil or curse can use `battle_phase_start`");
+        }
         self.op(Op::During);
         put_smart(&mut self.out, n);
         put_smart(&mut self.out, who);
@@ -3647,7 +3731,15 @@ impl Cx<'_> {
                             self.op(Op::EventDestroys);
                             return Ok(Ty::Cards);
                         }
-                        "event" => return self.err(&e.pos, format!("`$event` has no `{f}` (it has `card`, `cards` and `destroys`)")),
+                        "event" if self.rogue && f == "by" => {
+                            self.op(Op::EventBy);
+                            return Ok(Ty::Cards);
+                        }
+                        "event" if self.rogue && f == "amount" => {
+                            self.op(Op::EventAmount);
+                            return Ok(Ty::Int);
+                        }
+                        "event" => return self.err(&e.pos, format!("`$event` has no `{f}` (it has `card`, `cards` and `destroys`; in a sigil or curse, `by` and `amount`)")),
                         _ => {}
                     }
                 }

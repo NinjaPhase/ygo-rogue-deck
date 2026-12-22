@@ -100,6 +100,8 @@ struct Env {
     /// Planning: a cost's optional pick, not made yet, is left out (Enemy
     /// Controller with nothing Tributed), and its target comes next.
     skipping: bool,
+    /// `$event.by`, `$event.amount`.
+    news: News,
 }
 
 /// How many cards the picks after `pos` (up to its `ret`) take at least.
@@ -124,17 +126,17 @@ fn picks_after(code: &[u8], mut pos: usize) -> usize {
 impl Env {
     /// The effect of the card at `this`, for `me`.
     fn of(me: PlayerId, this: Option<CardRef>, event: Option<CardRef>) -> Env {
-        Env { me, this, event, it: None, outer: None, costing: false, declared: None, skipping: false }
+        Env { me, this, event, it: None, outer: None, costing: false, declared: None, skipping: false, news: News::default() }
     }
 
     /// The effect of a link on the chain.
     fn of_link(l: &Link) -> Env {
-        Env { declared: l.declared, ..Env::of(l.player, Some(l.source), l.trigger_card) }
+        Env { declared: l.declared, news: l.news, ..Env::of(l.player, Some(l.source), l.trigger_card) }
     }
 
     /// The effect that is resolving.
     fn of_ctx(ctx: &Ctx) -> Env {
-        Env::of(ctx.me, ctx.this, ctx.trigger_card)
+        Env { news: ctx.news, ..Env::of(ctx.me, ctx.this, ctx.trigger_card) }
     }
 }
 
@@ -483,6 +485,10 @@ impl Duel {
     /// The card at `r`'s latest link on the chain can't be negated
     /// (`cannot_be_negated: true;`: Spiritualism).
     fn unnegatable_at(&self, r: CardRef) -> bool {
+        // Nor a sigil's (rule `only-sigils-negate-sigils`).
+        if self.is_sigil(r) {
+            return true;
+        }
         let Some(id) = self.card_at(r) else { return false };
         self.chain.iter().rev().find(|l| l.source == r && l.card == id).and_then(|l| self.link_effect(l)).is_some_and(|e| e.unnegatable)
     }
@@ -614,6 +620,8 @@ impl Duel {
             Op::This => st.stack.push(Value::Cards(env.this.into_iter().collect())),
             Op::EventCard => st.stack.push(Value::Cards(env.event.into_iter().collect())),
             Op::EventCards => st.stack.push(Value::Cards(env.event.map(|r| self.happened_with(r)).unwrap_or_default())),
+            Op::EventBy => st.stack.push(Value::Cards(env.news.by.and_then(|t| self.find(t)).into_iter().collect())),
+            Op::EventAmount => st.stack.push(Value::Int(env.news.amount)),
             Op::It => st.stack.push(Value::Cards(env.it.into_iter().collect())),
             Op::Outer => st.stack.push(Value::Cards(env.outer.into_iter().collect())),
             // The targets of the links of these cards (Fairy's Hand Mirror).
@@ -1340,9 +1348,15 @@ impl Duel {
         this: Option<CardRef>,
         trigger_card: Option<CardRef>,
     ) -> bool {
+        self.script_conditions_for(eff, me, this, trigger_card, News::default())
+    }
+
+    /// [`Self::script_conditions_hold`], with what else the event was (a
+    /// sigil's).
+    pub(super) fn script_conditions_for(&self, eff: &EffectDecl, me: PlayerId, this: Option<CardRef>, trigger_card: Option<CardRef>, news: News) -> bool {
         let Some(id) = this.and_then(|r| self.card_at(r)) else { return true };
         let Some((s, i)) = self.script_of(eff, id) else { return true };
-        let env = Env::of(me, this, trigger_card);
+        let env = Env { news, ..Env::of(me, this, trigger_card) };
         s.effects[i].conditions.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false))
     }
 
@@ -1435,7 +1449,7 @@ impl Duel {
                                 let cands: Vec<CardRef> = self.script_targetable(source, cands).into_iter().filter(|&c| !gone.contains(&c) && (!tribute || self.can_be_tributed(c))).collect();
                                 // Lord of D.: cards that can't be targeted
                                 // (a cost's pick doesn't target).
-                                let cands: Vec<CardRef> = if i.op == Op::Target { cands.into_iter().filter(|&c| !self.untargetable_by(c, env.me)).collect() } else { cands };
+                                let cands: Vec<CardRef> = if i.op == Op::Target && !self.is_sigil(source) { cands.into_iter().filter(|&c| !self.untargetable_by(c, env.me)).collect() } else { cands };
                                 // Mataza the Zapper: no target for what
                                 // only takes control.
                                 let takes = i.op == Op::Target && e.category & crate::script::op::category::CONTROL != 0 && !e.no_zone_needed;
@@ -2189,7 +2203,7 @@ impl Duel {
         let Some(id) = self.card_at(source) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, id) else { return Vec::new() };
         let e = &s.effects[i];
-        let env = Env::of(me, Some(source), trigger_card);
+        let env = Env { news: self.news_of(source), ..Env::of(me, Some(source), trigger_card) };
         // What it must find to do anything (rule `requirements`).
         if !e.requires.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
             return Vec::new();
@@ -2285,7 +2299,7 @@ impl Duel {
             out.retain(|t| !self.cannot_place(to, id, true, t));
         }
         // Metalsilver Armor: not one monster but its own.
-        if !out.iter().all(Vec::is_empty) {
+        if !self.is_sigil(source) && !out.iter().all(Vec::is_empty) {
             out.retain(|t| !matches!(t.get(self.script_cost_picks(eff, id, t.len())..), Some([r]) if self.cannot_target_one(me, *r)));
         }
         // Protector of the Sanctuary: not what would make a player draw who
@@ -2574,6 +2588,7 @@ impl Duel {
         ctx.declared = std::mem::take(&mut self.cost_declared);
         let mut used = 0;
         let before = self.effect_player.replace(link.player);
+        let paying = std::mem::replace(&mut self.lasting.sigils.paying, true);
         loop {
             let Ok(step) = self.vm_step(&s.bytes, &mut st, &env) else { break };
             match step {
@@ -2655,6 +2670,7 @@ impl Duel {
             }
         }
         self.effect_player = before;
+        self.lasting.sigils.paying = paying;
         if let Some(l) = self.chain.get_mut(li) {
             l.cost_outs = st.outs.into_iter().filter(|(_, refs)| refs.iter().any(|r| r.loc == Location::Grave)).collect();
         }
@@ -2667,7 +2683,7 @@ impl Duel {
         let Some((s, i)) = self.script_of(eff, link.card) else { return true };
         self.lasting.resolving = link.is.map(|t| t.uid);
         // Necrovalley: an effect that would move a card in a GY is negated.
-        if link.trigger != Trigger::Procedure && self.grave_lock_negates(link, eff) {
+        if link.trigger != Trigger::Procedure && !self.is_sigil(link.source) && self.grave_lock_negates(link, eff) {
             ev.push(Event::Negated { player: link.player, card: link.card, by: None });
             return true;
         }
@@ -2935,6 +2951,10 @@ impl Duel {
         if returned.is_empty() {
             return;
         }
+        // Each of them, for a sigil's "each time a monster is returned".
+        for &r in returned {
+            self.sigils_hear(crate::script::op::event::MONSTER_RETURNED, r.player, 0, Some(r), News::default());
+        }
         for p in 0..2 {
             let refs: Vec<CardRef> = (0..MONSTER_ZONES)
                 .map(|z| CardRef::monster(p, z))
@@ -3078,6 +3098,7 @@ impl Duel {
             }
         }
         if fusion {
+            self.lasting.sigils.how.push((moved.uid, crate::script::op::summon::FUSION));
             ev.push(Event::FusionSummon { player: p, card, zone });
         } else {
             ev.push(Event::SpecialSummon { player: p, card, zone });
@@ -3544,6 +3565,7 @@ impl Duel {
                         // all the same.
                         if let Some(m) = self.players[me].monsters[zone].as_mut() {
                             m.proper = true;
+                            self.lasting.sigils.how.push((m.uid, crate::script::op::summon::RITUAL));
                         }
                         vec![CardRef::monster(me, zone)]
                     }
@@ -4826,7 +4848,7 @@ impl Duel {
                     match self.forceable(r, id) {
                         Some(effect) => {
                             let trigger = self.card(id).and_then(|c| c.effects.get(effect)).map_or(Trigger::Quick, |e| e.trigger);
-                            self.forced = Some(Pending { player: r.player, source: r, card: id, trigger, trigger_card: None, is: self.tracked(r), trigger_id: None, effect });
+                            self.forced = Some(Pending { player: r.player, source: r, card: id, trigger, trigger_card: None, is: self.tracked(r), trigger_id: None, effect, news: News::default(), order: 0 });
                         }
                         // Its timing is wrong: destroyed face-down.
                         None => {

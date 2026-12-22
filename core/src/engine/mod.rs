@@ -39,6 +39,7 @@ mod ctx;
 mod util;
 pub use types::*;
 use ctx::{Ctx, Tossed};
+use sigils::News;
 pub use util::*;
 
 // Queries: what the duel looks like and what may be done.
@@ -59,6 +60,7 @@ mod last_turn;
 mod counters;
 mod returns;
 mod restrict;
+mod sigils;
 
 #[derive(Debug, Clone)]
 pub struct Duel {
@@ -1110,6 +1112,10 @@ impl Duel {
                 .max_by_key(|&&id| seen.iter().filter(|&&s| self.name_key(s) == self.name_key(id)).count())
                 .and_then(|&id| names.iter().copied().find(|&n| self.name_key(n) == self.name_key(id)));
             return Action::DeclareName { card: best.or(names.first().copied()).unwrap_or(0) };
+        }
+        // Its effects in the order they triggered.
+        if *kind == DeclareKind::Order {
+            return Action::Declare { index: 0 };
         }
         if *kind == DeclareKind::Option {
             // Reasoning: the Level most monsters have.

@@ -1,7 +1,7 @@
 //! The instruction set: one table of every opcode, its name and operands
 //! (rule `one-instruction-per-action`: one instruction per action). Opcodes are smart shorts; Yu-Gi-Oh's
-//! start at 0, `0x4000..=0x7FFF` is kept for Rogue (rule `rogue-opcodes`) and refused by
-//! this build's loader.
+//! start at 0, `0x4000..=0x7FFF` is for Rogue Mode's sigils and curses (rule
+//! `rogue-opcodes`) and refused in a card.
 
 /// The first opcode of the Rogue range.
 pub const ROGUE_BASE: u16 = 0x4000;
@@ -843,6 +843,13 @@ ops! {
     /// The `cost:` starts (1) or ends (0): its picks see monsters a Spell's
     /// effects don't (Level Up! sends Horus the Black Flame Dragon LV6).
     Paying = 0x170, "paying", [Smart];
+    /// `$event.by`: the card that did it (the monster that destroyed
+    /// `$event.card` by battle, the target of the declared attack), if it is
+    /// still there. Only a sigil's or curse's.
+    EventBy = 0x4000, "event_by", [];
+    /// `$event.amount`: how much LP was paid, gained or lost, or how many
+    /// cards were drawn. Only a sigil's or curse's.
+    EventAmount = 0x4001, "event_amount", [];
 }
 
 /// The functions of `Op::Query` and `Op::Act`, by their number: the name,
@@ -2007,11 +2014,14 @@ pub mod step {
     pub const END_PHASE: u16 = 3;
     /// A trigger at the end of that player's Battle Phase (Vampire Baby).
     pub const BATTLE_PHASE_END: u16 = 4;
-    pub const NAMES: [(&str, u16); 4] = [
+    /// A sigil's trigger as that player's Battle Phase starts.
+    pub const BATTLE_PHASE_START: u16 = 5;
+    pub const NAMES: [(&str, u16); 5] = [
         ("standby_phase", STANDBY_PHASE),
         ("damage_calculation", DAMAGE_CALCULATION),
         ("end_phase", END_PHASE),
         ("battle_phase_end", BATTLE_PHASE_END),
+        ("battle_phase_start", BATTLE_PHASE_START),
     ];
 }
 
@@ -2046,6 +2056,9 @@ pub mod limit {
     /// Once in each battle, each copy (Injection Fairy Lily):
     /// `once_per_battle`.
     pub const ONCE_PER_BATTLE: u16 = 6;
+    /// `once_per_duel`: a sigil's, each copy its own (rule
+    /// `sigil-copies-have-their-own-uses`).
+    pub const ONCE_PER_DUEL: u16 = 7;
     /// `once_per_turn_as_union`: a Union Monster's equip and unequip, one
     /// of them each turn, on the monster and as an Equip Card.
     pub const ONCE_PER_TURN_AS_UNION: u16 = 60;
@@ -2081,8 +2094,40 @@ pub const TOKENS_TO_OPPONENT: u16 = 0x200;
 /// Exchange). Past `ZONES`.
 pub const TRIBUTABLE_ZONE: u16 = 8;
 
+/// What a sigil or curse can answer (`Trigger::Event`), always by whose it
+/// is: `drew($opp)`, never `this`.
+pub const SIGIL_EVENTS: [u16; 15] = [
+    event::SUMMONED,
+    event::ACTIVATED,
+    event::CARD_ACTIVATED,
+    event::ATTACK_DECLARED,
+    event::BATTLE_DAMAGE,
+    event::EFFECT_DAMAGE,
+    event::DREW,
+    event::MONSTER_RETURNED,
+    event::TO_GRAVEYARD,
+    event::BATTLE_DESTROYING,
+    event::MONSTER_DESTROYED,
+    event::DESTROYED_TO_GRAVEYARD,
+    event::MONSTER_LEFT_FIELD,
+    event::LP_PAID,
+    event::LP_GAINED,
+];
+
 /// The events `when(...)` names.
 pub mod event {
+    /// A sigil's `monster_destroyed(<whose>[, by = battle | effect])`: a
+    /// monster that player controls was destroyed, a Token too, wherever it
+    /// went. Kinds: 1 by battle, 2 by an effect, 3 either.
+    pub const MONSTER_DESTROYED: u16 = 80;
+    /// A sigil's `monster_left_field(<whose>)`: a monster that player
+    /// controls left the field, in any way.
+    pub const MONSTER_LEFT_FIELD: u16 = 81;
+    /// A sigil's `lp_paid(<whose>)`: `$event.amount` is how much.
+    pub const LP_PAID: u16 = 82;
+    /// A sigil's `lp_gained(<whose>[, except = this])`: `$event.amount` is
+    /// how much. Kinds 1: not by an effect of a sigil of this name.
+    pub const LP_GAINED: u16 = 83;
     /// `turned_face_up(this)`: this card was turned face-up, by a Flip
     /// Summon, an attack (after damage calculation) or a card effect
     /// (Royal Keeper).
@@ -2299,6 +2344,11 @@ pub mod summon {
     pub const SPECIAL: u16 = 2;
     pub const FLIP: u16 = 4;
     pub const TRIBUTE: u16 = 8;
+    /// A sigil's `summoned($user, RITUAL)`: a Ritual Summon, a Special
+    /// Summon too.
+    pub const RITUAL: u16 = 16;
+    /// A Fusion Summon, a Special Summon too.
+    pub const FUSION: u16 = 32;
 }
 
 /// Players as a bit mask: `$user`, `$opp`, and `$user | $opp` for both.

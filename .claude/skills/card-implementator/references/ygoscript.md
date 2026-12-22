@@ -580,8 +580,25 @@ compiles as if written out.
 ## 9b. Sigils and curses (Rogue Mode)
 
 A Rogue Mode sigil or curse is scripted like a card, in
-`core/scripts/rogue/sigils.ygo` or `curses.ygo`. Read section 14 of
+`core/scripts/rogue/<kind>/<group>.ygo`. Read section 14 of
 CARD_INTERPRETATIONS.md first: it is **not a card**.
+
+`<kind>` is `sigils`, `fusions` (fused sigils), `cursed` (cursed sigils) or
+`curses`. `<group>` is what its main effect does:
+
+| File | Holds those that |
+|---|---|
+| `boosts.ygo` | only raise or lower ATK/DEF |
+| `phases.ygo` | act in a phase (Standby, Battle, End) |
+| `summons.ygo` | answer a Summon |
+| `battle.ygo` | act for a battle: a monster destroyed by battle, battle damage, an attack |
+| `destroyed.ygo` | answer a monster being destroyed, or leaving the field |
+| `cards.ygo` | answer cards that move or are activated: drawn, sent to the GY, returned to the hand |
+| `lp.ygo` | answer LP: paid, gained, or lost to an effect |
+
+A fused sigil with a boost and a trigger goes with its trigger. A new kind of
+effect gets a new group file with a first line saying what it holds; `ygoc`
+reads every `.ygo` file under `core/scripts`.
 
 ```
 sigil tribute_power {
@@ -621,12 +638,62 @@ curse frailty {
   `amplified` changes what it does in a Duel, not only its numbers in the run.
 - **Lasting effects (`continuous:`) work now.** Boosts and rules apply from
   the start of the Duel, and no card negates them or protects from them.
-- **Not yet:** effects that trigger or are activated, `limit:`, choices made
-  in the run, the opening hand and hand size. They compile, but nothing in
-  the Duel starts them: don't script a sigil that needs one, or the game
-  would offer it with that part missing (rule `no-shortcuts`).
+- **Effects that trigger** work as described below.
+- **Not yet:** effects the player activates themselves, choices made in the
+  run, the start of the Duel, the opening hand and hand size. They compile,
+  but nothing in the Duel starts them: don't script a sigil that needs one,
+  or the game would offer it with that part missing (rule `no-shortcuts`).
 - **What the run does** (coins, the shop, starting LP, turn order) stays in
   the sigil's JSON (`run`, `start_lp`...), not in the script.
+
+### Effects that trigger
+
+```
+sigil dragons_claws {
+    effect {
+        label: "Each time a Dragon monster you control destroys an opponent's monster by battle, inflict 500 damage to your opponent.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(race == DRAGON, $event.by) > 0 ];
+        resolve: [ damage($opp, 500) ];
+    }
+}
+```
+
+The first condition is **one** event or phase; the rest are checked as it
+happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
+
+| Condition | `$event.card` | `$event.by` / `$event.amount` |
+|---|---|---|
+| `during($user.standby_phase)`, `end_phase`, `battle_phase_start` | | |
+| `when(normal_draw($user))`: before the normal draw, which still happens | | |
+| `when(summoned($user, NORMAL \| FLIP \| SPECIAL \| TRIBUTE \| RITUAL \| FUSION))`: any of these; once for monsters summoned together | the monster | |
+| `when(destroys_by_battle($user.monster_zone))` | the monster destroyed | the one that destroyed it |
+| `when(battle_damage($user.monster_zone, $opp))` | the monster that dealt it | the damage |
+| `when(attack_declared($user))` | the attacker | its target (none: a direct attack) |
+| `when(monster_destroyed($user[, by = battle \| effect]))`: Tokens too | the monster | by battle, the one that destroyed it |
+| `when(destroyed_to_graveyard($user))`: a monster of theirs, to their GY | the monster | as above |
+| `when(monster_left_field($user))` | the monster, if it isn't in the hand or Deck | |
+| `when(sent_to_graveyard($user, by = $opp))`: a monster, by the opponent's card effect | the monster | |
+| `when(monster_returned_to_hand($user \| $opp))`: once for each monster | the monster | |
+| `when(drew($opp))`: once for cards drawn together, not the opening hand | one of them | how many |
+| `when(lp_paid($user))` | | the LP paid |
+| `when(lp_gained($user))`; `except = this`: not by a sigil of this name | | the LP gained |
+| `when(took_effect_damage($user))` | | the damage |
+| `when(activated($opp))`, `when(card_activated($opp))`: goes on that chain; only cards' activations (rule `sigils-answer-cards`) | the card | |
+
+- `$event.by` is cards (`count(race == DRAGON, $event.by) > 0`,
+  `return_to_hand($event.by)`): none if it is gone. `$event.amount` is a
+  number (`$event.amount / 2` rounds down). Only sigils and curses have them.
+- The player whose event it is may be `$user`, `$opp` or `$user | $opp`.
+- **"You can":** `optional: true;` with a `prompt:`. Without it the effect is
+  mandatory.
+- **`limit: once_per_turn`** or **`once_per_duel`**, for each copy (rule
+  `sigil-copies-have-their-own-uses`). "Each time" has none.
+- **`maintenance: true`**: no chain. Only for those listed in the rule
+  `sigils-without-a-chain`.
+- `target(...)` only when the text says "target"; else `select(...)` as it
+  resolves.
+- Test one with `common::sigil_duel` and `run`, which uses every trigger
+  (`core/tests/it/sigils_triggered.rs`).
 
 Once compiled, a sigil or curse with a script is offered in the game
 (`RogueData::gate`), and a fusion is made once the fusion itself has one.

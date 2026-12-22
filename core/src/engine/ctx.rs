@@ -10,6 +10,7 @@ pub(super) struct Ctx {
     pub(super) card: CardId,
     pub(super) this: Option<CardRef>,
     pub(super) trigger_card: Option<CardRef>,
+    pub(super) news: News,
     /// The chain index of the link resolving.
     pub(super) link: Option<usize>,
     /// The card stays on the field (equips, lasting cards).
@@ -63,6 +64,7 @@ impl Ctx {
             card,
             this,
             trigger_card: None,
+            news: News::default(),
             link: None,
             stays: false,
             picked: Vec::new(),

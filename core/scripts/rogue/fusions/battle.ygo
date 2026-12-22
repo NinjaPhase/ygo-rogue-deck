@@ -1,0 +1,13 @@
+// Fusion sigils that act for a battle: a monster destroyed by battle, or battle damage.
+
+sigil wildfire {
+    effect {
+        label: "Pyro monsters you control gain 600 ATK. FIRE monsters you control gain 200 more ATK/DEF.";
+        continuous: [ boost(race == PYRO & controlled, 600, 0), boost(attribute == FIRE & controlled, 200, 200) ];
+    }
+    effect {
+        label: "Each time a Pyro monster you control destroys an opponent's monster by battle: Inflict 1000 damage to your opponent.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(race == PYRO, $event.by) > 0 ];
+        resolve: [ damage($opp, 1000) ];
+    }
+}

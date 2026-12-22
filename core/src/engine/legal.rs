@@ -1102,7 +1102,11 @@ impl Duel {
     /// Every target list `eff` (of the card at `source`) can be activated
     /// with; empty when it can't be.
     pub(super) fn target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
-        if !self.script_conditions_hold(eff, me, Some(source), trigger_card) {
+        // A sigil's were checked as the event happened.
+        if eff.trigger != Trigger::Event && !self.script_conditions_hold(eff, me, Some(source), trigger_card) {
+            return Vec::new();
+        }
+        if self.is_sigil(source) && self.sigil_used(source, eff.script.effect as usize) {
             return Vec::new();
         }
         // Used this turn already (`limit: once_per_turn_by_name`), or its name

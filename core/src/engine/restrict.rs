@@ -334,6 +334,10 @@ impl Duel {
     /// its card destroyed. `None`: a player is asked whether to have it
     /// rolled again (Dice Re-Roll).
     pub(super) fn archfiend_roll(&mut self, link: &Link, ev: &mut Vec<Event>) -> Option<bool> {
+        // No card negates a sigil's effect.
+        if self.is_sigil(link.source) {
+            return Some(false);
+        }
         let kinds: [(u16, &[u8]); 3] = [(rule::ROLL_3, &[3]), (rule::ROLL_2_5, &[2, 5]), (rule::ROLL_1_3_6, &[1, 3, 6])];
         let costs = self.link_effect(link).map_or(0, |e| self.script_cost_picks(e, link.card, link.targets.len())).min(link.targets.len());
         let targets: Vec<CardRef> = link.targets[costs..].iter().filter_map(|&(_, _, t)| self.find(t)).filter(|r| r.loc == Location::Monster).collect();

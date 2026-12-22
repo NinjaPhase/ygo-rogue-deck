@@ -33,6 +33,7 @@ pub(super) struct TurnRule {
 /// The state behind this file's rules, each entry with the turn it is for.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Lasting {
+    pub(super) sigils: super::sigils::SigilState,
     /// A player's own hand size limit (Hieroglyph Lithograph).
     pub(super) hand_limit: [Option<usize>; 2],
     pub(super) races: Vec<TurnRace>,
@@ -418,7 +419,7 @@ impl Duel {
                 }
                 let Some(effect) = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::BecomesFaceUp)) else { continue };
                 let is = self.tracked(r);
-                self.spawned.push(Todo::Unchained(Pending { player: p, source: r, card, trigger: Trigger::BecomesFaceUp, trigger_card: None, is, trigger_id: None, effect }));
+                self.spawned.push(Todo::Unchained(Pending { player: p, source: r, card, trigger: Trigger::BecomesFaceUp, trigger_card: None, is, trigger_id: None, effect, news: News::default(), order: 0 }));
             }
         }
     }
@@ -591,7 +592,8 @@ impl Duel {
 
     /// `p` took effect damage: the face-up cards that answer it (Dark Room
     /// of Nightmare), but not from a card of their own name.
-    pub(super) fn effect_damage_taken(&mut self, p: PlayerId) {
+    pub(super) fn effect_damage_taken(&mut self, p: PlayerId, n: i32) {
+        self.sigils_hear(crate::script::op::event::EFFECT_DAMAGE, p, 0, None, News::amount(n));
         let by = self.lasting.damage_by.map(|id| self.name_key(id));
         for (at, id, whose) in self.watchers(Trigger::EffectDamage) {
             if whose.contains(&p) && by.as_ref() != Some(&self.name_key(id)) {
@@ -775,8 +777,8 @@ impl Duel {
     }
 
     /// The face-up Spells and Traps with a `trigger` effect, whose own
-    /// activation isn't still on the chain, and the sigils with one: where, the card, and whose
-    /// events it answers.
+    /// activation isn't still on the chain: where, the card, and whose
+    /// events it answers (a sigil hears them in `engine/sigils.rs`).
     pub(super) fn watchers(&self, trigger: Trigger) -> Vec<(CardRef, CardId, Vec<PlayerId>)> {
         let mut out = Vec::new();
         for p in [self.turn_player, opponent(self.turn_player)] {
@@ -785,11 +787,6 @@ impl Duel {
                 let Some(e) = self.card(f.card).and_then(|c| c.effects.iter().find(|e| e.trigger == trigger)) else { continue };
                 if !self.unresolved(at) {
                     out.push((at, f.card, players_for(e.whose, p).to_vec()));
-                }
-            }
-            for (i, s) in self.players[p].sigils.iter().enumerate() {
-                if let Some(e) = self.effect(s.id, trigger) {
-                    out.push((CardRef::sigil(p, i), s.id, players_for(e.whose, p)));
                 }
             }
         }

@@ -21,6 +21,10 @@ impl Duel {
     /// Murasame Blade by any card effect, a card with Magic Reflector's
     /// counter by another card's (the counter goes instead).
     fn spared_destruction(&mut self, r: CardRef) -> bool {
+        // No protection from a sigil (rule `sigils-are-not-cards`).
+        if self.sigil_resolving() {
+            return false;
+        }
         let Some(me) = self.tracked(r) else { return false };
         let (source, targets) = self.effect_link.clone().unwrap_or_default();
         if self.rule_on(rule::EFFECT_DESTROY_PROOF, r) {
@@ -55,7 +59,7 @@ impl Duel {
         if self.negated_at(r) {
             return;
         }
-        self.spawned.push(Todo::Unchained(Pending { player: r.player, source: r, card, trigger: Trigger::LeftField, trigger_card: None, is: Some(is), trigger_id: None, effect }));
+        self.spawned.push(Todo::Unchained(Pending { player: r.player, source: r, card, trigger: Trigger::LeftField, trigger_card: None, is: Some(is), trigger_id: None, effect, news: News::default(), order: 0 }));
     }
 
     pub(super) fn take(&mut self, r: CardRef, ev: &mut Vec<Event>) -> Option<(Card, bool)> {
@@ -83,6 +87,7 @@ impl Duel {
                 let level = self.level_of(r);
                 let ended = self.ended_with(r);
                 let def = if face_up { self.def(r) } else { self.base_def(r) };
+                self.sigils_hear_leaving(r);
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
                 if face_up {
                     self.left_field_effect(r, m.card, m.tracked());
@@ -292,6 +297,10 @@ impl Duel {
         self.happenings.push(Happening::ToGrave { at, card, from_field, destroyed_by });
         if is_monster {
             self.monster_to_grave(owner, at);
+            // 1: from the field; 2: by an effect of the opponent's card, not
+            // a cost.
+            let by_opp = self.effect_player == Some(opponent(owner)) && !self.lasting.sigils.paying && !self.sigil_resolving();
+            self.sigils_hear(crate::script::op::event::TO_GRAVEYARD, owner, u16::from(from_field) | u16::from(by_opp) << 1, Some(at), News::default());
         }
     }
 
@@ -345,7 +354,7 @@ impl Duel {
         }
         self.happenings.push(Happening::Damage { player: p, direct });
         if !battle {
-            self.effect_damage_taken(p);
+            self.effect_damage_taken(p, n);
         }
     }
 
@@ -425,7 +434,7 @@ impl Duel {
         }
         let set_card = matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.field_card(r).is_some_and(|f| !f.position.is_face_up());
         // Timidity.
-        if set_card && !self.set_shields.is_empty() {
+        if set_card && !self.set_shields.is_empty() && !self.sigil_resolving() {
             return false;
         }
         // A monster's linked Spells/Traps (Spellbinding Circle) and an
@@ -448,6 +457,15 @@ impl Duel {
             flipped: battle && self.attack_flipped == Some(f.tracked()),
             summoned_by: f.summoned_by,
         });
+        // What sigils answer, as the monster was on the field.
+        let (heard, heard_grave) = if r.loc == Location::Monster {
+            use crate::script::op::event;
+            let news = News::by(self.battle_killer.filter(|_| battle).and_then(|k| self.tracked(k)));
+            let grave = if owner == r.player { self.sigils_answering(event::DESTROYED_TO_GRAVEYARD, r.player, u16::from(!battle), Some(r), news) } else { Vec::new() };
+            (self.sigils_answering(event::MONSTER_DESTROYED, r.player, if battle { 1 } else { 2 }, Some(r), news), grave)
+        } else {
+            Default::default()
+        };
         let Some((moved, proper)) = self.take(r, ev) else { return false };
         self.lasting.fell.extend(fell);
         let card = moved.id;
@@ -551,7 +569,10 @@ impl Duel {
                 }
             }
             debug_assert_eq!(self.tracked(at).map(|t| t.uid), Some(c.uid));
+            self.sigils_trigger_at(heard_grave, Some(at));
         }
+        let now = self.gone_to(moved.uid);
+        self.sigils_trigger_at(heard, now);
         // Destroyed by anything on the field (Chimera the Flying Mythical
         // Beast): its effect starts in the GY, or where it was banished.
         if is_field(r.loc) {
@@ -574,6 +595,9 @@ impl Duel {
     pub(super) fn pay_lp_cost(&mut self, p: PlayerId, n: i32, ev: &mut Vec<Event>) {
         self.change_lp(p, -n, false, ev);
         self.lp_paid[p].push((self.turn, n));
+        if n > 0 {
+            self.sigils_hear(crate::script::op::event::LP_PAID, p, 0, None, News::amount(n));
+        }
     }
 
     /// Tribute the cards at `from` (from the hand or field) to their
@@ -625,6 +649,7 @@ impl Duel {
         // Fire Princess: each gain (at once, no chain) deals the opponent
         // damage, for each of them face-up.
         if delta > 0 {
+            self.sigils_hear(crate::script::op::event::LP_GAINED, p, 0, None, News::amount(delta));
             let burns: Vec<i32> = self
                 .continuous()
                 .into_iter()
@@ -635,7 +660,7 @@ impl Duel {
                 .collect();
             for n in burns {
                 self.change_lp(opponent(p), -n, false, ev);
-                self.effect_damage_taken(opponent(p));
+                self.effect_damage_taken(opponent(p), n);
             }
         }
     }

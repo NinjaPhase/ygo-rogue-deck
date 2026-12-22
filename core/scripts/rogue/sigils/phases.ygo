@@ -1,0 +1,157 @@
+// Sigils that act in a phase.
+
+sigil healing_spring {
+    effect {
+        label: "Once per turn, during your Standby Phase: Gain 200 LP.";
+        condition: [ during($user.standby_phase) ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 200) ];
+    }
+}
+
+sigil eternal_flame {
+    effect {
+        label: "Once per turn, during your End Phase: Inflict 200 damage to your opponent.";
+        condition: [ during($user.end_phase) ];
+        limit: once_per_turn;
+        resolve: [ damage($opp, 200) ];
+    }
+}
+
+sigil photosynthesis {
+    effect {
+        label: "Once per turn, during your Standby Phase: Gain 300 LP for each face-up Plant monster you control.";
+        condition: [ during($user.standby_phase), count(face_up & race == PLANT, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 300 * count(face_up & race == PLANT, $user.monster_zone)) ];
+    }
+}
+
+sigil desert_sunlight {
+    effect {
+        label: "Once per turn, during your Standby Phase, if you control a face-up Divine-Beast monster: Gain 1,000 LP for each face-up Divine-Beast monster you control.";
+        condition: [ during($user.standby_phase), count(face_up & race == DIVINE_BEAST, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 1000 * count(face_up & race == DIVINE_BEAST, $user.monster_zone)) ];
+    }
+}
+
+sigil patient_guardian {
+    effect {
+        label: "Once per turn, during your Standby Phase, if you control no Attack Position monsters: Gain 300 LP.";
+        condition: [ during($user.standby_phase), count(attack_position, $user.monster_zone) == 0 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 300) ];
+    }
+}
+
+sigil spring_growth {
+    effect {
+        label: "Once per turn, during your Standby Phase: Each face-up Plant monster you control gains 200 ATK while it stays face-up on the field.";
+        condition: [ during($user.standby_phase), count(face_up & race == PLANT, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [ boost(all(face_up & race == PLANT, $user.monster_zone), 200, 0, until = face_up) ];
+    }
+}
+
+sigil returning_tide {
+    effect {
+        label: "Once per turn, at the start of your Standby Phase: Return 1 Spell/Trap on the field to the hand.";
+        condition: [ during($user.standby_phase), count(spell | trap, ($user | $opp).field) > 0 ];
+        limit: once_per_turn;
+        resolve: [ return_to_hand(select(spell | trap, 1, ($user | $opp).field)) ];
+    }
+}
+
+sigil jar_of_echoes {
+    effect {
+        label: "Once per turn, during your Standby Phase: Change 1 face-up monster you control to face-down Defense Position.";
+        condition: [ during($user.standby_phase), count(face_up & !token, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [ change_position(select(face_up & !token, 1, $user.monster_zone), position = set) ];
+    }
+}
+
+sigil omni_banishment {
+    effect {
+        label: "Once per turn, during your Standby Phase: You can banish 1 card from your Deck.";
+        condition: [ during($user.standby_phase), count(card, $user.deck) > 0 ];
+        optional: true;
+        prompt: "Banish 1 card from your Deck?";
+        limit: once_per_turn;
+        resolve: [
+            banish(select(card, 1, $user.deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+sigil spell_provider {
+    effect {
+        label: "Once per turn, during your Standby Phase: You can place 1 Spell Counter on a card you control that can hold a Spell Counter.";
+        condition: [ during($user.standby_phase), count(face_up & spell_counter_room > 0, $user.field) > 0 ];
+        optional: true;
+        prompt: "Place 1 Spell Counter on a card you control?";
+        limit: once_per_turn;
+        resolve: [ add_spell_counters(select(face_up & spell_counter_room > 0, 1, $user.field), 1) ];
+    }
+}
+
+sigil the_creator {
+    effect {
+        label: "Once per turn, during your Standby Phase: Special Summon 1 monster from your GY.";
+        condition: [ during($user.standby_phase) ];
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & summonable, 1, $user.graveyard)) ];
+    }
+}
+
+sigil restless_dead {
+    effect {
+        label: "Once per turn, at the start of your opponent's Standby Phase, if you control no monsters: Special Summon 1 random Zombie monster from your GY in Defense Position.";
+        condition: [ during($opp.standby_phase), count(monster, $user.monster_zone) == 0 ];
+        limit: once_per_turn;
+        resolve: [ special_summon(random(monster & race == ZOMBIE & summonable, 1, $user.graveyard), position = defense) ];
+    }
+}
+
+sigil bottomless_draw {
+    effect {
+        label: "Once per turn, during your End Phase, if you have no cards in your hand: Draw 1 card.";
+        condition: [ during($user.end_phase), count(card, $user.hand) == 0 ];
+        limit: once_per_turn;
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil second_wind {
+    effect {
+        label: "Once per Duel, during your End Phase, if you have no cards in your hand: Draw 2 cards.";
+        condition: [ during($user.end_phase), count(card, $user.hand) == 0 ];
+        limit: once_per_duel;
+        resolve: [ draw($user, 2) ];
+    }
+}
+
+sigil typhoon {
+    effect {
+        label: "Once per turn, during your opponent's End Phase: You can destroy 1 Spell/Trap you control, and if you do, destroy 1 Spell/Trap your opponent controls.";
+        condition: [ during($opp.end_phase), count(spell | trap, $user.field) > 0, count(spell | trap, $opp.field) > 0 ];
+        optional: true;
+        prompt: "Destroy 1 Spell/Trap you control and 1 your opponent controls?";
+        limit: once_per_turn;
+        resolve: [
+            destroy(select(spell | trap, 1, $user.field), 1),
+            count($out.1) > 0,
+            destroy(select(spell | trap, 1, $opp.field))
+        ];
+    }
+}
+
+sigil disturbed_sleep {
+    effect {
+        label: "During each player's End Phase, flip all face-down Defense Position monsters to face-up Attack Position.";
+        condition: [ during(($user | $opp).end_phase), count(face_down, ($user | $opp).monster_zone) > 0 ];
+        resolve: [ change_position(all(face_down, ($user | $opp).monster_zone), position = attack) ];
+    }
+}

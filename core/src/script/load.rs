@@ -340,6 +340,16 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
     for (i, e) in script.effects.iter().enumerate() {
         let mut d = EffectDecl::default();
         d.trigger = match e.trigger {
+            // A sigil or curse, which is nowhere on the field.
+            Some([ev, w, k]) if card.kind == CardKind::Sigil && ev != event::NORMAL_DRAW => {
+                if w == 0 || !super::op::SIGIL_EVENTS.contains(&ev) {
+                    return Err(format!("{}: a sigil can't answer event {ev} by {w}", card.name));
+                }
+                d.event = ev;
+                d.event_kinds = k;
+                d.whose = controller(w);
+                Trigger::Event
+            }
             // Its own summon (Senju of the Thousand Hands), of those kinds.
             Some([ev, 0, kinds]) if ev == event::SUMMONED => {
                 d.summon_kinds = kinds;
@@ -518,6 +528,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // ... or as that End Phase starts (Mushroom Man #2).
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::END_PHASE) => Trigger::EndPhase,
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::BATTLE_PHASE_END) => Trigger::BattleEnd,
+            None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::BATTLE_PHASE_START) => Trigger::BattleStart,
             // A monster's lasting effect, with nothing to activate (Mystic
             // Lamp's direct attacks), or a sigil's.
             None if matches!(card.kind, CardKind::Monster | CardKind::Sigil)
@@ -665,6 +676,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
         d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;
         d.once_per_turn = e.limit == limit::ONCE_PER_TURN;
+        d.once_per_duel = e.limit == limit::ONCE_PER_DUEL;
         d.optional = e.optional;
         d.smart_opponent = e.smart_opponent;
         d.unnegatable = e.unnegatable;

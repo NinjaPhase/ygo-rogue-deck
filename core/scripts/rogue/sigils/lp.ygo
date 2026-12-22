@@ -1,0 +1,30 @@
+// Sigils that answer LP: paid, gained, or lost to an effect.
+
+sigil suns_judgment {
+    effect {
+        label: "Each time you pay LP, inflict damage to your opponent equal to half the LP you paid (rounded down).";
+        condition: [ when(lp_paid($user)), $event.amount >= 2 ];
+        resolve: [ damage($opp, $event.amount / 2) ];
+    }
+}
+
+sigil healing_echo {
+    effect {
+        label: "Each time you gain LP by an effect other than Healing Echo, gain 200 additional LP.";
+        condition: [ when(lp_gained($user, except = this)) ];
+        resolve: [ gain_lp($user, 200) ];
+    }
+}
+
+sigil infernal_tithe {
+    effect {
+        label: "Each time you pay LP or take effect damage, Fiend monsters you control gain 400 ATK until the end of this turn.";
+        condition: [ when(lp_paid($user)), count(face_up & race == FIEND, $user.monster_zone) > 0 ];
+        resolve: [ boost(all(face_up & race == FIEND, $user.monster_zone), 400, 0, until = end_of_turn) ];
+    }
+    effect {
+        label: same;
+        condition: [ when(took_effect_damage($user)), count(face_up & race == FIEND, $user.monster_zone) > 0 ];
+        resolve: [ boost(all(face_up & race == FIEND, $user.monster_zone), 400, 0, until = end_of_turn) ];
+    }
+}

@@ -262,6 +262,7 @@ impl Duel {
         if let Some(id) = self.card_at(r) {
             self.spawn_trigger(r, id, Trigger::Declares, None);
         }
+        self.sigils_hear(crate::script::op::event::ATTACK_DECLARED, tp, 0, Some(r), News::by(defender));
         // The defender's face-up Spells and Traps that answer it (Fairy
         // Box, Jam Defender).
         let them = opponent(tp);
@@ -582,9 +583,13 @@ impl Duel {
                 if let Some((source, n)) = d {
                     // Gravekeeper's Vassal's is effect damage.
                     let as_effect = self.damage_as_effect(source, to);
+                    let lp = self.players[to].lp;
                     self.lasting.damage_by = self.card_at(source).filter(|_| as_effect);
                     self.take_damage(to, n, !as_effect, ev);
                     self.lasting.damage_by = None;
+                    if !as_effect && source.player != to && self.players[to].lp < lp {
+                        self.sigils_hear(crate::script::op::event::BATTLE_DAMAGE, to, 0, Some(source), News::amount(n));
+                    }
                     // Relinquished: its controller's battle damage from its
                     // battles is dealt to the opponent too.
                     let mine = [Some((a_ref, card)), d_battler].into_iter().flatten().find(|(r, _)| r.player == to);
@@ -622,7 +627,7 @@ impl Duel {
                             (0..pile.len()).rev().find(|&i| pile.card(i).is_some_and(|c| c.id == g.card)).map(|i| CardRef::new(g.player, loc, i))
                         };
                         let Some(source) = g.is.and_then(|t| self.find(t)).or_else(|| owner_pile(Location::Grave)).or_else(|| owner_pile(Location::Banished)) else { continue };
-                        self.spawned.push(Todo::Effect(Pending { player: g.player, source, card: g.card, trigger: Trigger::Registered, trigger_card: Some(by), is: self.tracked(source), trigger_id: self.tracked(by), effect: g.effect }));
+                        self.spawned.push(Todo::Effect(Pending { player: g.player, source, card: g.card, trigger: Trigger::Registered, trigger_card: Some(by), is: self.tracked(source), trigger_id: self.tracked(by), effect: g.effect, news: News::default(), order: 0 }));
                     }
                     for z in 0..SPELL_TRAP_ZONES {
                         let at = CardRef::spell_trap(by.player, z);

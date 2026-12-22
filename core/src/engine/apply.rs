@@ -193,8 +193,7 @@ impl Duel {
                 self.opp_target_link = None;
                 if std::mem::take(&mut self.targets_after_cost) {
                     self.note_face_up_targets();
-                    let me = self.chain[li].player;
-                    self.offer_answer(me, ev);
+                    self.offer_answer(ev);
                     return;
                 }
                 self.after_activation(ev);
@@ -238,11 +237,16 @@ impl Duel {
             // is paid now.
             // The effect of a Union Monster that is an Equip Card: its
             // player said which, and chooses its targets if it has any.
+            // Which of their effects goes on the chain next.
+            Action::Declare { index } if self.lasting.sigils.ordering.is_some() => {
+                let options = self.lasting.sigils.ordering.take().unwrap_or_default();
+                self.ordered(options, index as usize);
+            }
             Action::Declare { index } if self.lasting.effect_choice.is_some() => {
                 let (Some((player, card, _, _, _)), Some((source, effects))) = (self.declaring.take(), self.lasting.effect_choice.take()) else { return };
                 let effect = effects.get(index as usize).copied().unwrap_or_default();
                 let Some(eff) = self.card(card).and_then(|c| c.effects.get(effect)).cloned() else { return };
-                let pending = Pending { player, source, card, trigger: eff.trigger, trigger_card: None, is: self.tracked(source), trigger_id: None, effect };
+                let pending = Pending { player, source, card, trigger: eff.trigger, trigger_card: None, is: self.tracked(source), trigger_id: None, effect, news: News::default(), order: 0 };
                 let options = self.target_options(&eff, player, source, None);
                 if options.iter().all(Vec::is_empty) {
                     self.start_pending(pending, &[], ev);
@@ -459,10 +463,16 @@ impl Duel {
             {
                 return;
             }
+            // Sigils' effects answering an activation go on the chain first.
+            if self.lasting.sigils.answering {
+                self.next_answer(ev);
+                self.flush_spawned();
+                continue;
+            }
             if self.building && !matches!(self.todo.front(), Some(Todo::Effect(_))) {
                 self.building = false;
-                if let Some(p) = self.chain.last().map(|l| l.player) {
-                    self.offer(opponent(p), WindowCause::Chain, false, ev);
+                if !self.chain.is_empty() {
+                    self.offer_chain(ev);
                     self.flush_spawned();
                     continue;
                 }
@@ -480,6 +490,10 @@ impl Duel {
             }
             if self.skip_to_end_phase(ev) {
                 continue;
+            }
+            // A chain starts with what triggered at the same time.
+            if self.chain.is_empty() && self.order_effects() {
+                return;
             }
             let Some(t) = self.todo.pop_front() else {
                 // Last Turn's next step, the duel open.
@@ -524,18 +538,13 @@ impl Duel {
                         self.window = Some(Window { responder, cause, other_passed: false });
                     }
                 }
+                // Its player activates it (even with nothing to choose: the
+                // duel screen shows the step), or passes if they may.
                 Todo::Effect(c) => {
-                    // The card must still be where it was.
-                    if self.card_at(c.source) != Some(c.card) {
+                    self.choose_if_usable(c);
+                    if self.choosing.is_none() {
                         continue;
                     }
-                    let Some(eff) = self.card(c.card).and_then(|d| d.effects.get(c.effect)).cloned() else { continue };
-                    // Its player activates it (even with nothing to choose:
-                    // the duel screen shows the step), or passes if they may.
-                    if self.use_locked(c.player, c.source, c.card, &eff) || self.target_options(&eff, c.player, c.source, c.trigger_card).is_empty() {
-                        continue;
-                    }
-                    self.choosing = Some(c);
                 }
                 Todo::DamageStart { attacker, card, target, defender } => self.start_damage_step(attacker, card, target, defender, ev),
                 Todo::DamageFlip { attacker, card, target, defender, flipped } => {
@@ -579,7 +588,16 @@ impl Duel {
                 }
                 Todo::Unchained(p) => {
                     let source = p.is.and_then(|t| self.find(t)).unwrap_or(p.source);
-                    self.resolve_unchained(p.player, source, p.card, p.effect, p.trigger, &[], false, ev);
+                    if self.is_sigil(source) {
+                        // Its own chance: its limit and, for a phase, its
+                        // conditions.
+                        let Some(eff) = self.card(p.card).and_then(|c| c.effects.get(p.effect)).cloned() else { continue };
+                        if self.sigil_used(source, p.effect) || p.trigger != Trigger::Event && !self.script_conditions_hold(&eff, p.player, Some(source), None) {
+                            continue;
+                        }
+                        self.use_sigil(source, p.effect);
+                    }
+                    self.resolve_pending(Pending { source, ..p }, &[], false, ev);
                 }
                 Todo::RunLater(l) => {
                     let source = CardRef::grave(l.owner, self.players[l.owner].graveyard.len().saturating_sub(1));
@@ -600,6 +618,10 @@ impl Duel {
                     // Who destroyed what, wherever each goes (Timeater).
                     let killers: [Option<(Tracked, CardId, PlayerId)>; 2] =
                         std::array::from_fn(|k| by[k].filter(|&(at, id)| self.card_at(at) == Some(id)).and_then(|(at, id)| Some((self.tracked(at)?, id, self.owner_of(at)))));
+                    let mut wins: [Vec<Todo>; 2] = std::array::from_fn(|k| match (destroyed[k], killers[k], by[k]) {
+                        (Some((r, _)), Some((killer, _, _)), Some((at, _))) => self.sigils_answering(crate::script::op::event::BATTLE_DESTROYING, at.player, 0, Some(r), News::by(Some(killer))),
+                        _ => Vec::new(),
+                    });
                     let mut defeats = Vec::new();
                     self.lasting.dying.clear();
                     for (k, (r, card)) in destroyed.into_iter().enumerate().filter_map(|(k, d)| d.map(|d| (k, d))) {
@@ -639,8 +661,13 @@ impl Duel {
                         let uid = self.field_card(r).map(|f| f.uid);
                         // Grave Protector: shuffled into its owner's Deck, unless
                         // banished (or a Banisher is out) instead.
+                        // Sigils that answer it, as both were on the field.
+                        let heard = std::mem::take(&mut wins[k]);
                         self.battle_shuffle = !banish[k] && self.banisher().is_none() && self.rule_on(rule::SHUFFLE_BATTLE_DESTROYED, r);
-                        self.destroy_as(r, true, banish[k], ev);
+                        if self.destroy_as(r, true, banish[k], ev) {
+                            let at = uid.and_then(|u| self.gone_to(u));
+                            self.sigils_trigger_at(heard, at);
+                        }
                         self.battle_shuffle = false;
                         self.battle_killer = None;
                         if let (Some(killer), Some(uid)) = (killers[k], uid) {

@@ -1,9 +1,4 @@
-// Rogue Mode's sigils, by their ids in assets/data/rogue/sigils. A sigil is
-// not a card (rules `sigils-...`, CARD_INTERPRETATIONS.md): it has only
-// effects. `$user` is the player holding it, and `controlled` "you control".
-// The label is the sigil's text (its part that acts in a Duel).
-
-// ATK/DEF boosts.
+// Sigils (no Fusion, not cursed) that only give ATK/DEF.
 
 sigil warrior_blade {
     effect {
@@ -226,44 +221,5 @@ sigil token_regiment {
     effect {
         label: "Tokens you control gain 750 ATK.";
         continuous: [ boost(token & controlled, 750, 0) ];
-    }
-}
-
-// Fusions.
-
-sigil chaos_orb {
-    effect {
-        label: "LIGHT and DARK monsters you control gain 400 ATK.";
-        continuous: [ boost((attribute == LIGHT | attribute == DARK) & controlled, 400, 0) ];
-    }
-}
-
-sigil masterwork_blade {
-    effect {
-        label: "Monsters you control gain 800 ATK.";
-        continuous: [ boost(controlled, 800, 0) ];
-    }
-}
-
-// Cursed sigils.
-
-sigil brittle_armor {
-    effect {
-        label: "Monsters you control gain 900 DEF. Monsters you control lose 300 ATK.";
-        continuous: [ boost(controlled, -300, 900) ];
-    }
-}
-
-sigil cracked_sword {
-    effect {
-        label: "Monsters you control gain 300 ATK. Monsters you control lose 1000 DEF.";
-        continuous: [ boost(controlled, 300, -1000) ];
-    }
-}
-
-sigil golden_grave {
-    effect {
-        label: "Monsters you control lose 400 DEF.";
-        continuous: [ boost(controlled, 0, -400) ];
     }
 }

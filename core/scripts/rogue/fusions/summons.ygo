@@ -1,0 +1,16 @@
+// Fusion sigils that answer a Summon.
+
+sigil banner_of_the_vanguard {
+    effect {
+        label: "Warrior and Beast-Warrior monsters you control gain 500 ATK.";
+        continuous: [ boost((race == WARRIOR | race == BEAST_WARRIOR) & controlled, 500, 0) ];
+    }
+    effect {
+        label: "Once per turn, when you Normal Summon a Warrior monster: You can Special Summon 1 Warrior monster from your hand.";
+        condition: [ when(summoned($user, NORMAL)), count(face_up & race == WARRIOR, $event.card) > 0 ];
+        optional: true;
+        prompt: "Special Summon 1 Warrior monster from your hand?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == WARRIOR & summonable, 1, $user.hand)) ];
+    }
+}

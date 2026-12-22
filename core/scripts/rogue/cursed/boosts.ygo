@@ -1,0 +1,22 @@
+// Cursed sigils that only change ATK/DEF.
+
+sigil brittle_armor {
+    effect {
+        label: "Monsters you control gain 900 DEF. Monsters you control lose 300 ATK.";
+        continuous: [ boost(controlled, -300, 900) ];
+    }
+}
+
+sigil cracked_sword {
+    effect {
+        label: "Monsters you control gain 300 ATK. Monsters you control lose 1000 DEF.";
+        continuous: [ boost(controlled, 300, -1000) ];
+    }
+}
+
+sigil golden_grave {
+    effect {
+        label: "Monsters you control lose 400 DEF.";
+        continuous: [ boost(controlled, 0, -400) ];
+    }
+}

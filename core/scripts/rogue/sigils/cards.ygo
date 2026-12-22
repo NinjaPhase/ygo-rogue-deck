@@ -1,0 +1,26 @@
+// Sigils that answer cards that move: drawn, sent to the GY, returned to the hand.
+
+sigil parting_gift {
+    effect {
+        label: "Once per turn, when a monster you own is sent to your GY by an opponent's card effect: Draw 1 card.";
+        condition: [ when(sent_to_graveyard($user, by = $opp)), count(monster, $event.card) > 0 ];
+        limit: once_per_turn;
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil hot_deck {
+    effect {
+        label: "Each time your opponent draws 1 or more cards, they also send that many cards from the top of their Deck to the GY.";
+        condition: [ when(drew($opp)) ];
+        resolve: [ send_to_graveyard(top_of_deck($opp, $event.amount)) ];
+    }
+}
+
+sigil crump_card {
+    effect {
+        label: "Each time a monster on the field is returned to its owner's hand, monsters you control gain 500 ATK/DEF.";
+        condition: [ when(monster_returned_to_hand($user | $opp)), count(face_up, $user.monster_zone) > 0 ];
+        resolve: [ boost(all(face_up, $user.monster_zone), 500, 500, until = face_up) ];
+    }
+}

@@ -2219,6 +2219,13 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   mandatory effects, the other player's mandatory effects, the turn player's
   optional ones, then the other player's. Each player orders their own.
   (user)
+  The player is asked only when they have two different effects that can be
+  used; copies of one go on in any order. Other effects than those that start
+  the chain wait for it to resolve.
+- `sigils-answer-cards` - "Activates a card or effect" means a card: sigils
+  don't answer each other's activations, which could go on forever. Those
+  that answer an activation go on that chain right above it, before the other
+  player may respond. (for review)
 - `sigils-are-not-cards` - A sigil is not a card: not a Spell, Trap or
   monster, never on the field, never targeted, destroyed or counted. So no
   card's protection stops a sigil's effect, not even "unaffected by card

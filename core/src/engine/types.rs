@@ -303,6 +303,9 @@ pub enum DeclareKind {
     Zone,
     /// Any card name (Prohibition): `Action::DeclareName`.
     Name,
+    /// Which of the player's effects that triggered at the same time goes on
+    /// the chain next (rule `sigil-trigger-order`): the cards' names.
+    Order,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -331,6 +334,8 @@ pub struct Link {
     /// Which card `trigger_card` was then, to find it again if it moved
     /// before the link resolves.
     pub trigger_id: Option<Tracked>,
+    /// A sigil's: what else the event was.
+    pub(super) news: News,
     /// Negated: it resolves without effect.
     pub negated: bool,
     /// The activation of a Spell/Trap Card (not a monster's effect).
@@ -439,6 +444,11 @@ pub(super) struct Pending {
     /// Which card `trigger_card` was when the trigger happened.
     pub(super) trigger_id: Option<Tracked>,
     pub(super) effect: usize,
+    /// A sigil's: what else the event was.
+    pub(super) news: News,
+    /// Its place among its player's effects that triggered with it, as they
+    /// ordered them (0: not yet).
+    pub(super) order: u8,
 }
 
 impl Link {
@@ -454,6 +464,7 @@ impl Link {
             targets,
             trigger_card: c.trigger_card,
             trigger_id: c.trigger_id,
+            news: c.news,
             negated: false,
             card_activation: false,
             effect: c.effect,

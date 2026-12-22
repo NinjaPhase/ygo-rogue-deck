@@ -1,0 +1,15 @@
+// Fusion sigils that only give ATK/DEF.
+
+sigil chaos_orb {
+    effect {
+        label: "LIGHT and DARK monsters you control gain 400 ATK.";
+        continuous: [ boost((attribute == LIGHT | attribute == DARK) & controlled, 400, 0) ];
+    }
+}
+
+sigil masterwork_blade {
+    effect {
+        label: "Monsters you control gain 800 ATK.";
+        continuous: [ boost(controlled, 800, 0) ];
+    }
+}

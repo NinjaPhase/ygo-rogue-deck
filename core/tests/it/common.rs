@@ -234,9 +234,7 @@ pub fn sigil_duel(mine: &[&str], theirs: &[&str]) -> Duel {
     let deck = vec![SILVER_FANG; 40];
     let cfg = DuelConfig { sigils: [sigil_cards(mine), sigil_cards(theirs)], ..Default::default() };
     let (mut d, _) = Duel::new(db(), [deck.clone(), deck], cfg).unwrap();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
+    to_phase(&mut d, Phase::Main1);
     d.turn = 3;
     d
 }

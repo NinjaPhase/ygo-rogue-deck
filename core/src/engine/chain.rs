@@ -147,10 +147,13 @@ impl Duel {
         // else what the window is about (the attacker).
         let trigger_card = answered.or_else(|| self.answering_card(cause));
         let trigger_id = trigger_card.and_then(|r| self.tracked(r));
-        let c = Pending { player: me, source: at, card: id, trigger, trigger_card, is: self.tracked(at), trigger_id, effect };
+        let c = Pending { player: me, source: at, card: id, trigger, trigger_card, is: self.tracked(at), trigger_id, effect, news: News::default(), order: 0 };
         let face_up = self.face_up_for(id, card_activation);
         // Curse of Darkness counts it as it is activated.
         let curses = if card_activation && self.card(id).is_some_and(|c| c.kind == CardKind::Spell) { self.curses() } else { Vec::new() };
+        if self.chain.is_empty() {
+            self.forget_links();
+        }
         self.chain.push(Link { card_activation, face_up, curses, ..Link::of(&c, targets) });
         self.lasting.activated.push((me, self.turn));
         self.after_activation(ev);
@@ -225,20 +228,20 @@ impl Duel {
             self.targets_after_cost = true;
             return;
         }
-        self.offer_answer(me, ev);
+        self.offer_answer(ev);
     }
 
-    /// The last link is `me`'s, its cost paid and its targets chosen: the
+    /// The last link's cost is paid and its targets chosen: its player's
     /// opponent may answer.
-    pub(super) fn offer_answer(&mut self, me: PlayerId, ev: &mut Vec<Event>) {
+    pub(super) fn offer_answer(&mut self, ev: &mut Vec<Event>) {
         // A trigger, with others to go on the same chain (Don Zaloog).
         if self.building {
-            if matches!(self.todo.front(), Some(Todo::Effect(_))) {
+            if !self.lasting.sigils.answering && matches!(self.todo.front(), Some(Todo::Effect(_))) {
                 return;
             }
             self.building = false;
         }
-        self.offer(opponent(me), WindowCause::Chain, false, ev);
+        self.offer_chain(ev);
     }
 
     /// A target as a link keeps it: where it is, its code, and the card
@@ -253,6 +256,10 @@ impl Duel {
     /// negated as it resolves, and its card destroyed by the protecting
     /// card's effect (no chain: rule `negate-targeting-effects`).
     fn targeting_negated(&mut self, link: &Link, ev: &mut Vec<Event>) -> bool {
+        // No card negates a sigil's (rule `only-sigils-negate-sigils`).
+        if self.is_sigil(link.source) {
+            return false;
+        }
         // The End of Anubis: an effect that targets a card in a GY is
         // negated (rule `end-of-anubis`).
         if !self.live_rules(rule::NEGATE_GRAVE).is_empty() {
@@ -338,8 +345,14 @@ impl Duel {
     /// Will).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn resolve_unchained(&mut self, me: PlayerId, source: CardRef, id: CardId, effect: usize, trigger: Trigger, targets: &[CardRef], procedure: bool, ev: &mut Vec<Event>) {
-        let Some(eff) = self.card(id).and_then(|c| c.effects.get(effect)).cloned() else { return };
-        let c = Pending { player: me, source, card: id, trigger, trigger_card: None, is: self.tracked(source), trigger_id: None, effect };
+        let c = Pending { player: me, source, card: id, trigger, trigger_card: None, is: self.tracked(source), trigger_id: None, effect, news: News::default(), order: 0 };
+        self.resolve_pending(c, targets, procedure, ev);
+    }
+
+    /// [`Self::resolve_unchained`] of `c`, with what set it off.
+    pub(super) fn resolve_pending(&mut self, c: Pending, targets: &[CardRef], procedure: bool, ev: &mut Vec<Event>) {
+        let (me, source, id) = (c.player, c.source, c.card);
+        let Some(eff) = self.card(id).and_then(|d| d.effects.get(c.effect)).cloned() else { return };
         self.chain.push(Link::of(&c, targets.iter().map(|&t| self.target_of(t)).collect()));
         self.script_pay(self.chain.len() - 1, ev);
         let link = self.chain.pop().expect("pushed");
@@ -347,6 +360,8 @@ impl Duel {
         // Its summon can be negated (Solemn Judgment), as a summon from a
         // card's effect can't.
         ctx.procedure = procedure;
+        ctx.trigger_card = c.trigger_id.map_or(c.trigger_card, |t| self.find(t));
+        ctx.news = c.news;
         // Waiting for the position, it goes back on the chain till
         // `resolve_chain` carries on.
         self.script_resolve(&link, &eff, &mut ctx, ev);
@@ -416,7 +431,7 @@ impl Duel {
             return;
         }
         // Prohibition: its effects can't be used either.
-        if self.prohibitions() && self.prohibited_at(r) {
+        if !self.is_sigil(r) && self.prohibitions() && self.prohibited_at(r) {
             return;
         }
         let once = self.card(card).is_some_and(|c| c.effects[effect].once_while_face_up);
@@ -432,6 +447,8 @@ impl Duel {
             is: self.tracked(r),
             trigger_id: trigger_card.and_then(|t| self.tracked(t)),
             effect,
+            news: News::default(),
+            order: 0,
         }));
     }
 
@@ -458,6 +475,7 @@ impl Duel {
 
     /// What was caused while resolving goes before what was waiting.
     pub(super) fn flush_spawned(&mut self) {
+        self.sigils_left_field();
         for t in self.spawned.drain(..).rev() {
             self.todo.push_front(t);
         }
@@ -495,6 +513,7 @@ impl Duel {
     fn count_use(&mut self, me: PlayerId, source: CardRef, id: CardId, effect: usize) {
         let Some(e) = self.card(id).and_then(|c| c.effects.get(effect)) else { return };
         let (turn, duel, battle) = (e.once_per_turn_by_name, e.once_per_duel_by_name, e.once_per_battle);
+        self.use_sigil(source, effect);
         if turn {
             let key = self.name_key(id);
             self.used_this_turn.push((me, key, effect as u16));
@@ -512,8 +531,8 @@ impl Duel {
     /// with these targets.
     pub(super) fn start_pending(&mut self, mut c: Pending, targets: &[CardRef], ev: &mut Vec<Event>) {
         // Freed the Matchless General: activated, the normal draw is given
-        // up.
-        if c.trigger == Trigger::NormalDraw {
+        // up. A sigil that acts before it doesn't replace it.
+        if c.trigger == Trigger::NormalDraw && !self.is_sigil(c.source) {
             self.normal_draw_given_up = Some(self.turn);
         }
         // The card itself, wherever it is now (rule `targets-are-cards`).
@@ -551,6 +570,9 @@ impl Duel {
         {
             f.used_once.push(c.effect as u16);
         }
+        if self.chain.is_empty() {
+            self.forget_links();
+        }
         self.push_link(&c, targets, false, ev);
         // Don Zaloog: which effect, chosen as it is activated; then its cost
         // and what follows (`pay_and_offer`).
@@ -562,12 +584,12 @@ impl Duel {
         let before = self.left_atk.len();
         self.script_pay(self.chain.len() - 1, ev);
         self.keep_cost_left(before);
-        if matches!(self.todo.front(), Some(Todo::Effect(_))) {
+        if !self.lasting.sigils.answering && matches!(self.todo.front(), Some(Todo::Effect(_))) {
             self.building = true;
             return;
         }
         self.building = false;
-        self.offer(opponent(c.player), WindowCause::Chain, false, ev);
+        self.offer_chain(ev);
     }
 
     /// Resolve the chain, last link first. A link that waits for a
@@ -640,6 +662,7 @@ impl Duel {
                 Some(t) => self.find(t),
                 None => link.trigger_card,
             };
+            ctx.news = link.news;
             ctx.link = Some(self.chain.len());
             if !self.script_resolve(&link, &eff, &mut ctx, ev) {
                 return;
@@ -1011,6 +1034,7 @@ impl Duel {
                 }
             }
         }
+        self.sigils_hear_summon(&group, bit);
         self.summon_group = if group.len() > 1 { group.iter().map(|&(r, _)| r).collect() } else { Vec::new() };
         self.release_summon_triggers();
         let tp = self.turn_player;

@@ -1,0 +1,48 @@
+// Curses that act in a phase.
+
+curse tax {
+    effect {
+        label: "Take 200 damage at the end of each of your turns.";
+        condition: [ during($user.end_phase) ];
+        resolve: [ damage($user, 200) ];
+    }
+    amplified {
+        effect {
+            label: "Take 500 damage at the end of each of your turns.";
+            condition: [ during($user.end_phase) ];
+            resolve: [ damage($user, 500) ];
+        }
+    }
+}
+
+curse miller {
+    effect {
+        label: "Once per Duel, during your Standby Phase, send the top 10 cards of your Deck to the GY.";
+        condition: [ during($user.standby_phase), count(card, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ send_to_graveyard(top_of_deck($user, 10)) ];
+    }
+    amplified {
+        effect {
+            label: "Once per Duel, during your Standby Phase, send the top 50% of your Deck to the GY (rounded down).";
+            condition: [ during($user.standby_phase), count(card, $user.deck) > 0 ];
+            limit: once_per_duel;
+            resolve: [ send_to_graveyard(top_of_deck($user, count(card, $user.deck) / 2)) ];
+        }
+    }
+}
+
+curse rain_of_mercy {
+    effect {
+        label: "At the start of your opponent's Standby Phase, they gain 400 LP.";
+        condition: [ during($user.standby_phase) ];
+        resolve: [ gain_lp($user, 400) ];
+    }
+    amplified {
+        effect {
+            label: "At the start of your opponent's Standby Phase, they gain 800 LP.";
+            condition: [ during($user.standby_phase) ];
+            resolve: [ gain_lp($user, 800) ];
+        }
+    }
+}

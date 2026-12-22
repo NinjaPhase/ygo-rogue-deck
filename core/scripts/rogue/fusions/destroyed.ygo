@@ -1,0 +1,13 @@
+// Fusion sigils that answer a monster being destroyed.
+
+sigil inferno_crown {
+    effect {
+        label: "FIRE monsters you control gain 400 ATK/DEF.";
+        continuous: [ boost(attribute == FIRE & controlled, 400, 400) ];
+    }
+    effect {
+        label: "Each time a FIRE monster you control is destroyed and sent to your GY: Inflict 1000 damage to your opponent.";
+        condition: [ when(destroyed_to_graveyard($user)), count(attribute == FIRE, $event.card) > 0 ];
+        resolve: [ damage($opp, 1000) ];
+    }
+}
