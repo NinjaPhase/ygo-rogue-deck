@@ -484,8 +484,12 @@ impl Duel {
 
     /// The monster at `r` isn't destroyed by battle now (Rocket Warrior in
     /// its controller's Battle Phase).
+    /// A Spell/Trap's rule names its monster (Heart of Clear Water's
+    /// equipped monster, Ninjitsu Art of Decoy's linked one).
     pub(super) fn battle_proof(&self, r: CardRef) -> bool {
-        self.own_rule(r, rule::BATTLE_PROOF) || self.turn_rule(rule::BATTLE_PROOF, r)
+        self.own_rule(r, rule::BATTLE_PROOF)
+            || self.turn_rule(rule::BATTLE_PROOF, r)
+            || self.live_rules(rule::BATTLE_PROOF).into_iter().any(|(at, pred)| at.loc != Location::Monster && self.script_pred_on(at, pred, r))
     }
 
     /// Lord of D.: the card at `r`, on the field, can't be targeted by card
@@ -494,6 +498,20 @@ impl Duel {
         is_field(r.loc)
             && self.field_card(r).is_some()
             && self.rule_holds(rule::UNTARGETABLE, r)
+    }
+
+    /// [`Self::untargetable`], or `by` is the opponent of a card that
+    /// keeps it from them (Horus' Servant).
+    pub(super) fn untargetable_by(&self, r: CardRef, by: PlayerId) -> bool {
+        self.untargetable(r)
+            || is_field(r.loc)
+                && self.field_card(r).is_some()
+                && self.live_rules(rule::OPPONENT_UNTARGETABLE).into_iter().any(|(at, pred)| at.player != by && self.script_pred_on(at, pred, r))
+    }
+
+    /// Spirit Barrier: `p` takes no battle damage now.
+    pub(super) fn barrier_spares(&self, p: PlayerId) -> bool {
+        self.live_rules(rule::NO_BATTLE_DAMAGE_WHILE).into_iter().any(|(at, pred)| at.player == p && self.script_pred_on(at, pred, at))
     }
 
     /// Battles involving the monster at `r` deal its controller no damage
@@ -597,6 +615,10 @@ impl Duel {
             return true;
         }
         if r.loc == Location::Monster && self.lasting.negated_monsters.contains(&(r.player, self.turn)) {
+            return true;
+        }
+        // Gorgon's Eye.
+        if r.loc == Location::Monster && f.position == Position::FaceUpDefense && self.lasting.defense_negated == Some(self.turn) {
             return true;
         }
         let negated = f.negated_turn == Some(self.turn)

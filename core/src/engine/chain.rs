@@ -19,7 +19,9 @@ impl Duel {
         }
         let Some(id) = self.card_at(source) else { return };
         // Fusion Gate: the turn player's effect, whoever controls it.
-        let either = is_field(source.loc) && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.either_player));
+        // (Ectoplasmer's End Phase effect is the turn player's too, but it
+        // triggers: `phase_triggers`.)
+        let either = is_field(source.loc) && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.either_player && e.during.is_none()));
         let both = is_field(source.loc) && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.both_players));
         let me = if both { self.acting_player() } else if either { self.turn_player } else { source.player };
         let Some((_, first)) = self.usable_effect(source, id) else { return };
@@ -189,12 +191,13 @@ impl Duel {
     /// (Array of Revealing Light's Type, Don Zaloog's effect): whether they
     /// are asked.
     fn ask_cost_declare(&mut self, li: usize) -> bool {
-        if self.cost_declared.is_some() {
-            return false;
-        }
-        let Some((kind, labels, values)) = self.cost_declare_options(li) else { return false };
+        let Some((kind, labels, values)) = self.cost_declare_options(li, self.cost_declared.len()) else { return false };
         let (me, id) = (self.chain[li].player, self.chain[li].card);
         self.cost_declare_link = Some(li);
+        // Mind Crush: a card name (Monster Cards' only, if it says so).
+        if kind == DeclareKind::Name {
+            self.lasting.declaring_name = Some(values.first() == Some(&1));
+        }
         self.declaring = Some((me, id, kind, labels, values));
         true
     }
@@ -660,6 +663,7 @@ impl Duel {
         self.chain_cause = None;
         self.spared.clear();
         self.to_other_player.clear();
+        self.lasting.draws_milled.clear();
         self.lasting.diverted.clear();
         self.lasting.unactivated.clear();
         self.lasting.face_up_targets.clear();
@@ -676,6 +680,10 @@ impl Duel {
     fn spell_resolved(&mut self, link: &Link, _ev: &mut Vec<Event>) {
         if link.card_activation {
             self.spell_counters_on_resolve(link);
+            if let Some(t) = link.is {
+                self.lasting.resolved_order.retain(|&u| u != t.uid);
+                self.lasting.resolved_order.push(t.uid);
+            }
         }
         if link.card_activation && self.card(link.card).is_some_and(|c| c.kind == CardKind::Spell) {
             self.count_spell(link);

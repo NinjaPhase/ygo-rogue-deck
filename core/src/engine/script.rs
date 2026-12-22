@@ -62,6 +62,8 @@ pub(super) struct VmState {
     /// What was declared, or the effect chosen, by this effect (else
     /// `declared()` is what the card keeps).
     declared: Option<i32>,
+    /// In the `cost:` (`Op::Paying`): a Spell's picks see every monster.
+    paying: bool,
 }
 
 /// Whether the resolution of `e` banishes the targets in `slot`
@@ -273,7 +275,8 @@ impl Duel {
                 _ if self.card_at(r).is_some() => self.level_of(r) as i32,
                 _ => data.map_or(0, |c| c.level as i32),
             }),
-            3 => index(&RACES, self.races_of(r)),
+            // Divine-Beast too (Abyssal Designator declares it).
+            3 => index(&crate::effects::ALL_RACES, self.races_of(r)),
             4 => index(&ALL_ATTRIBUTES, self.attributes_of(r)),
             // Its name: alternate arts are one card (`Idents::name_code`).
             5 => Value::Int(self.card_seen(r).map_or(0, |id| self.db.alt_art(id)) as i32),
@@ -283,7 +286,18 @@ impl Duel {
             7 => Value::Int(data.map_or(0, |c| c.atk)),
             8 => Value::Int(data.map_or(0, |c| c.def)),
             // The card whose effect Special Summoned it (Call of Darkness).
-            9 => Value::Int(if on_field { self.field_card(r).and_then(|f| f.summoned_by).map_or(0, |id| self.db.alt_art(id)) as i32 } else { 0 }),
+            // Destroyed this turn, in the GY: as it was on the field (Dark
+            // Mimic LV3).
+            9 => {
+                let by = if on_field {
+                    self.field_card(r).and_then(|f| f.summoned_by)
+                } else if r.loc == Location::Grave {
+                    self.tracked(r).and_then(|t| self.lasting.fell.iter().rev().find(|f| f.uid == t.uid)).and_then(|f| f.summoned_by)
+                } else {
+                    None
+                };
+                Value::Int(by.map_or(0, |id| self.db.alt_art(id)) as i32)
+            }
             10 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.tributes as i32) } else { 0 }),
             11 => Value::Int(if is_field(r.loc) { r.idx as i32 + 1 } else { 0 }),
             12 => Value::Int(if on_field { self.field_card(r).map_or(0, |f| f.defeated as i32) } else { 0 }),
@@ -511,7 +525,7 @@ impl Duel {
     /// [`Self::vm_eval`] seeing the slots of `outer` (a filter's
     /// `name == $target.1.name`: Chain Destruction).
     fn vm_eval_in(&self, code: &[u8], addr: usize, env: &Env, outer: &VmState) -> Result<Option<Value>, String> {
-        let mut st = VmState { pc: addr, stack: Vec::new(), targets: outer.targets.clone(), outs: outer.outs.clone(), rolled: outer.rolled, declared: outer.declared };
+        let mut st = VmState { pc: addr, stack: Vec::new(), targets: outer.targets.clone(), outs: outer.outs.clone(), rolled: outer.rolled, declared: outer.declared, paying: outer.paying };
         loop {
             match self.vm_step(code, &mut st, env)? {
                 Step::Next => {}
@@ -774,6 +788,7 @@ impl Duel {
                 let v = cards(pop(st)?)?;
                 slot_set(&mut st.outs, arg(0) as u16, v);
             }
+            Op::Paying => st.paying = arg(0) != 0,
             Op::Pop => {
                 pop(st)?;
             }
@@ -788,7 +803,7 @@ impl Duel {
                 // (Deepsea Warrior with "Umi").
                 let spell = env.this.and_then(|t| self.card_at(t)).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Spell);
                 for r in from {
-                    if spell && self.spell_immune_from(r, env.me) {
+                    if spell && !st.paying && self.spell_immune_from(r, env.me) {
                         continue;
                     }
                     if self.vm_eval_in(code, arg(0) as usize, &Env { it: Some(r), outer: env.it, ..*env }, st)?.is_some_and(|v| v.truthy()) {
@@ -815,7 +830,7 @@ impl Duel {
                 let spell = env.this.and_then(|t| self.card_at(t)).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Spell);
                 let mut any = false;
                 for r in from {
-                    if spell && self.spell_immune_from(r, env.me) {
+                    if spell && !st.paying && self.spell_immune_from(r, env.me) {
                         continue;
                     }
                     if self.vm_eval_in(code, arg(0) as usize, &Env { it: Some(r), outer: env.it, ..*env }, st)?.is_some_and(|v| v.truthy()) {
@@ -1418,7 +1433,7 @@ impl Duel {
                                 let cands: Vec<CardRef> = self.script_targetable(source, cands).into_iter().filter(|&c| !gone.contains(&c) && (!tribute || self.can_be_tributed(c))).collect();
                                 // Lord of D.: cards that can't be targeted
                                 // (a cost's pick doesn't target).
-                                let cands: Vec<CardRef> = if i.op == Op::Target { cands.into_iter().filter(|&c| !self.untargetable(c)).collect() } else { cands };
+                                let cands: Vec<CardRef> = if i.op == Op::Target { cands.into_iter().filter(|&c| !self.untargetable_by(c, env.me)).collect() } else { cands };
                                 // Mataza the Zapper: no target for what
                                 // only takes control.
                                 let takes = i.op == Op::Target && e.category & crate::script::op::category::CONTROL != 0 && !e.no_zone_needed;
@@ -1713,7 +1728,7 @@ impl Duel {
             Op::ReverseAtkDef => Vec::new(),
             // Planning: the first (Skull Lair's lowest Level).
             Op::Declare => {
-                if i.args[0].int() as u16 & !crate::script::op::declare::PAIR_BY_OPP == crate::script::op::declare::LEVEL {
+                if i.args[0].int() as u16 & !(crate::script::op::declare::PAIR_BY_OPP | crate::script::op::declare::SECOND) == crate::script::op::declare::LEVEL {
                     let max = match take(st) {
                         Some(Value::Int(n)) => n,
                         _ => 0,
@@ -2415,7 +2430,9 @@ impl Duel {
     /// What a `declare(race)` or `declare(attribute)` in the cost of the
     /// link at `li` offers, if its cost starts with one (Array of Revealing
     /// Light): declared as the card is activated.
-    pub(super) fn cost_declare_options(&self, li: usize) -> Option<(DeclareKind, Vec<String>, Vec<u16>)> {
+    /// `skip`: the declarations already made (Abyssal Designator's
+    /// Attribute, before its Type).
+    pub(super) fn cost_declare_options(&self, li: usize, mut skip: usize) -> Option<(DeclareKind, Vec<String>, Vec<u16>)> {
         use crate::script::op::declare;
         let link = self.chain.get(li)?;
         let eff = self.link_effect(link)?;
@@ -2451,8 +2468,19 @@ impl Duel {
                         *c = acted;
                     }
                 }
+                Step::Action(ins) if ins.op == Op::Declare && skip > 0 => {
+                    skip -= 1;
+                    let mut pos = ins.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
+                    st.stack.push(Value::Int(0));
+                }
                 Step::Action(ins) if ins.op == Op::Declare => {
-                    let (kind, all): (DeclareKind, &[&str]) = match ins.args[0].int() as u16 {
+                    let raw = ins.args[0].int() as u16;
+                    let any = raw & declare::ANY != 0;
+                    let (kind, all): (DeclareKind, &[&str]) = match raw & !(declare::SECOND | declare::ANY) {
+                        declare::RACE if any => (DeclareKind::Race, &crate::effects::ALL_RACES),
+                        declare::ATTRIBUTE if any => (DeclareKind::Attribute, &crate::effects::ALL_ATTRIBUTES),
                         declare::RACE => (DeclareKind::Race, &crate::effects::RACES),
                         declare::ATTRIBUTE => (DeclareKind::Attribute, &crate::effects::ATTRIBUTES),
                         // Poison of the Old Man: which of its effects.
@@ -2465,6 +2493,26 @@ impl Duel {
                         _ => return None,
                     };
                     return Some((kind, all.iter().map(|s| s.to_string()).collect(), (0..all.len() as u16).collect()));
+                }
+                // Mind Crush: a card name, declared as it is activated (the
+                // value: 1 for a Monster Card's).
+                Step::Action(ins) if ins.op == Op::Act && crate::script::op::calls::ACTS.get(ins.args[0].int() as usize).is_some_and(|c| c.0 == "declare_name") => {
+                    let monsters = matches!(st.stack.last(), Some(Value::Int(n)) if *n != 0);
+                    if link.declared_name.is_none() {
+                        return Some((DeclareKind::Name, Vec::new(), vec![u16::from(monsters)]));
+                    }
+                    let mut pos = ins.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
+                    st.stack.pop();
+                    st.stack.pop();
+                }
+                // Already chosen (a declaration answered it).
+                Step::Action(ins) if ins.op == Op::ChooseEffect && skip > 0 => {
+                    skip -= 1;
+                    let mut pos = ins.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
                 }
                 // Don Zaloog: the effects that can be activated.
                 Step::Action(ins) if ins.op == Op::ChooseEffect => {
@@ -2521,7 +2569,7 @@ impl Duel {
         ctx.paying = true;
         ctx.free_lp = link.card_activation && self.spell_economics_for(link.player, link.card);
         // Array of Revealing Light: what was declared as it was activated.
-        ctx.declared = self.cost_declared.take().into_iter().collect();
+        ctx.declared = std::mem::take(&mut self.cost_declared);
         let mut used = 0;
         let before = self.effect_player.replace(link.player);
         loop {
@@ -2589,6 +2637,14 @@ impl Duel {
                     st.stack.push(Value::Cards(picks[used..end].to_vec()));
                     used = end;
                 }
+                // Mind Crush: the name was declared as it was activated.
+                Step::Action(i) if i.op == Op::Act && link.declared_name.is_some() && crate::script::op::calls::ACTS.get(i.args[0].int() as usize).is_some_and(|c| c.0 == "declare_name") => {
+                    let mut pos = i.at;
+                    let _ = decode(&s.bytes, &mut pos);
+                    st.pc = pos;
+                    st.stack.pop();
+                    st.stack.pop();
+                }
                 Step::Action(i) => {
                     if !self.vm_action(&s.bytes, i, &mut st, &mut ctx, ev) {
                         break;
@@ -2597,6 +2653,9 @@ impl Duel {
             }
         }
         self.effect_player = before;
+        if let Some(l) = self.chain.get_mut(li) {
+            l.cost_outs = st.outs.into_iter().filter(|(_, refs)| refs.iter().any(|r| r.loc == Location::Grave)).collect();
+        }
     }
 
     /// Resolve a scripted link: fill its target slots from the cards
@@ -2625,11 +2684,21 @@ impl Duel {
         // `targets-are-cards`). A cost's output keeps the places its cards
         // left (Catapult Turtle's `left`).
         self.follow_targets(link, &mut st);
+        // A card its cost sent from the hand or Deck: where it went.
+        for (k, refs) in &link.cost_outs {
+            if slot_get(&st.outs, *k).iter().any(|r| matches!(r.loc, Location::Hand | Location::Deck)) {
+                slot_set(&mut st.outs, *k, refs.clone());
+            }
+        }
         st.stack.clear();
         st.pc = s.effects[i].resolution as usize;
         st.declared = link.declared.map(i32::from);
         // What its cost took off the field, as it was (Catapult Turtle).
         self.left_atk.extend(link.left.iter().copied());
+        // The name it declared as it was activated (Mind Crush).
+        if link.declared_name.is_some() {
+            self.lasting.declared_name = link.declared_name;
+        }
         self.script_run(link, eff, st, ctx, ev)
     }
 
@@ -2925,9 +2994,12 @@ impl Duel {
 
     pub(super) fn vm_special_summon(&mut self, p: PlayerId, r: CardRef, position: Position, fusion: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<usize> {
         self.players[p].free_monster_zone()?;
+        // Level Up!: as if by its own procedure, Summoning conditions
+        // ignored.
+        let free = self.free_summon;
         // A Spirit can't be Special Summoned; Dark Paladin only by a Fusion
         // Summon.
-        if self.card_at(r).is_some_and(|id| {
+        if !free && self.card_at(r).is_some_and(|id| {
             self.summon_rule(id, crate::script::op::summon_rule::NO_SPECIAL_SUMMON).is_some()
                 || !fusion && self.summon_rule(id, crate::script::op::summon_rule::FUSION_SUMMON_ONLY).is_some()
         }) {
@@ -2935,6 +3007,7 @@ impl Duel {
         }
         // Chaos Emperor Dragon: by its own summon, or the card that names it.
         if !procedure
+            && !free
             && self.card_at(r).is_some_and(|id| {
                 self.summon_rule(id, crate::script::op::summon_rule::NO_REVIVAL).is_some() && !self.db.script(id).is_some_and(|s| s.special_only.contains(&by))
             })
@@ -2942,12 +3015,13 @@ impl Duel {
             return None;
         }
         // Archlord Zerato: only by its own procedure.
-        if !procedure && self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::OWN_PROCEDURE_ONLY).is_some()) {
+        if !procedure && !free && self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::OWN_PROCEDURE_ONLY).is_some()) {
             return None;
         }
         // Dark Ruler Ha Des: not from the GY; Tyrant Dragon: only with its
         // Tribute paid.
         if r.loc == Location::Grave
+            && !free
             && let Some(id) = self.card_at(r)
             && (self.summon_rule(id, crate::script::op::summon_rule::NOT_FROM_GRAVEYARD).is_some()
                 || self.summon_rule(id, crate::script::op::summon_rule::TRIBUTE_FROM_GRAVEYARD).is_some() && !self.grave_tribute_paid.contains(&r))
@@ -2994,7 +3068,7 @@ impl Duel {
             m.special = true;
             m.revived = r.loc == Location::Grave;
             m.summoned_by = Some(by);
-            m.proper = proper || fusion || procedure;
+            m.proper = proper || fusion || procedure || free;
             // Another player's card (Parasite Paracide drawn by the
             // opponent, a monster revived from their GY): still theirs.
             if owner != p {
@@ -3193,7 +3267,15 @@ impl Duel {
                         let by = (!ctx.paying).then_some(me);
                         self.note_discard(r.player, card, by);
                     }
-                    done.push(r);
+                    // From the hand or Deck its place there means nothing
+                    // now: where it went, so `$out.1.atk` is its ATK (Armed
+                    // Dragon LV5). From the field the place is kept: the
+                    // ATK it had there.
+                    if !is_field(r.loc) && r.loc != Location::Grave && self.players[owner].graveyard.cards().last().is_some_and(|c| c.id == card) {
+                        done.push(CardRef::new(owner, Location::Grave, self.players[owner].graveyard.len() - 1));
+                    } else {
+                        done.push(r);
+                    }
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -3207,7 +3289,8 @@ impl Duel {
                 let me = if ctx.procedure && self.card(ctx.card).is_some_and(|c| c.effects.iter().any(|e| e.to_opponent)) { opponent(me) } else { me };
                 // Time Machine: where and how it was when battle destroyed it.
                 let as_before = raw & crate::script::op::SUMMON_AS_BEFORE != 0;
-                let position = raw & !(crate::script::op::SUMMON_TO_OWNER | crate::script::op::SUMMON_AS_BEFORE);
+                let free = raw & crate::script::op::SUMMON_IGNORE_CONDITIONS != 0;
+                let position = raw & !(crate::script::op::SUMMON_TO_OWNER | crate::script::op::SUMMON_AS_BEFORE | crate::script::op::SUMMON_IGNORE_CONDITIONS);
                 // Tyrant Dragon from the GY: its player Tributes 1 Dragon
                 // they control first (their pick), or it isn't summoned
                 // (rule `summon-conditions`). Before the positions, so a
@@ -3304,7 +3387,10 @@ impl Duel {
                     if ctx.grave_paid.contains(&r) {
                         self.grave_tribute_paid.push(r);
                     }
-                    if let Some(zone) = self.vm_special_summon(to, r, position, false, ctx.card, ctx.procedure, ev) {
+                    self.free_summon = free;
+                    let placed = self.vm_special_summon(to, r, position, false, ctx.card, ctx.procedure, ev);
+                    self.free_summon = false;
+                    if let Some(zone) = placed {
                         done.push(CardRef::monster(to, zone));
                         // A summon procedure's card: `this` is now the
                         // monster (Gradius' Option links it).
@@ -3512,12 +3598,36 @@ impl Duel {
                 };
                 // The cards drawn (Hiro's Shadow Scout): the end of each hand.
                 let mut drawn = Vec::new();
+                // Muko: from the Deck to the GY instead, not drawn.
+                let milled = ctx.link.is_some_and(|k| self.lasting.draws_milled.contains(&k));
                 for p in ps {
+                    if milled {
+                        for _ in 0..count {
+                            let Some(top) = self.players[p].deck.len().checked_sub(1) else { break };
+                            self.send_to_grave(CardRef::new(p, Location::Deck, top), ev);
+                        }
+                        continue;
+                    }
                     let before = self.players[p].hand.len();
                     for _ in 0..count {
                         self.draw(p, ev);
                     }
+                    let n = self.players[p].hand.len().saturating_sub(before);
                     drawn.extend((before..self.players[p].hand.len()).map(|k| CardRef::hand(p, k)));
+                    // Greed counts them while it is face-up.
+                    if n > 0 {
+                        let turn = self.turn;
+                        for (at, pred) in self.live_rules(crate::script::op::rule::COUNTS_EFFECT_DRAWS) {
+                            if self.script_pred_on(at, pred, at)
+                                && let Some(uid) = self.field_card(at).map(|f| f.uid)
+                            {
+                                match self.lasting.effect_draws.iter_mut().find(|d| d.0 == uid && d.1 == p && d.2 == turn) {
+                                    Some(d) => d.3 += n as u32,
+                                    None => self.lasting.effect_draws.push((uid, p, turn, n as u32)),
+                                }
+                            }
+                        }
+                    }
                 }
                 st.stack.push(Value::Cards(drawn));
             }
@@ -3685,26 +3795,44 @@ impl Duel {
             }
             // The player picks the zones, one at a time (Ground Collapse).
             Op::LockZones => {
-                let n = i.args[0].int() as usize;
-                let free: Vec<u16> = (0..2)
-                    .flat_map(|p| (0..MONSTER_ZONES).map(move |z| (p, z)))
+                let raw = i.args[0].int() as u16;
+                let n = (raw & 0xFF) as usize;
+                // Ojama King: the opponent's only, and the player may stop
+                // after the first.
+                let whose = raw >> 8 & 0xF;
+                let up_to = raw & 0x1000 != 0;
+                const DONE: u16 = u16::MAX;
+                let players: Vec<PlayerId> = match whose {
+                    crate::script::op::who::USER => vec![me],
+                    crate::script::op::who::OPP => vec![opponent(me)],
+                    _ => vec![0, 1],
+                };
+                let stopped = ctx.declared.contains(&DONE);
+                let free: Vec<u16> = players
+                    .iter()
+                    .flat_map(|&p| (0..MONSTER_ZONES).map(move |z| (p, z)))
                     .filter(|&(p, z)| self.players[p].monsters[z].is_none() && self.players[p].locked & (1 << z) == 0)
                     .map(|(p, z)| (p * MONSTER_ZONES + z) as u16)
                     .filter(|v| !ctx.declared.contains(v))
                     .collect();
-                if ctx.declared.len() < n && !free.is_empty() {
-                    let options = free
+                if !stopped && ctx.declared.len() < n && !free.is_empty() {
+                    let mut options: Vec<String> = free
                         .iter()
                         .map(|&v| {
                             let (p, z) = (v as usize / MONSTER_ZONES, v as usize % MONSTER_ZONES);
                             format!("{} Monster Zone {}", if p == me { "Your" } else { "Opponent's" }, z + 1)
                         })
                         .collect();
-                    self.declaring = Some((me, ctx.card, DeclareKind::Zone, options, free));
+                    let mut values = free;
+                    if up_to && !ctx.declared.is_empty() {
+                        options.push("Done".to_string());
+                        values.push(DONE);
+                    }
+                    self.declaring = Some((me, ctx.card, DeclareKind::Zone, options, values));
                     st.pc = i.at;
                     return false;
                 }
-                let picked: Vec<(PlayerId, usize)> = ctx.declared.drain(..).map(|v| (v as usize / MONSTER_ZONES, v as usize % MONSTER_ZONES)).collect();
+                let picked: Vec<(PlayerId, usize)> = ctx.declared.drain(..).filter(|&v| v != DONE).map(|v| (v as usize / MONSTER_ZONES, v as usize % MONSTER_ZONES)).collect();
                 if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
                     f.locks = picked;
                 }
@@ -4143,8 +4271,12 @@ impl Duel {
                 let raw = i.args[0].int() as u16;
                 let pair = raw & declare::PAIR_BY_OPP != 0;
                 let by_opp = raw & declare::BY_OPP != 0;
-                let kind = raw & !(declare::PAIR_BY_OPP | declare::BY_OPP);
+                let second = raw & declare::SECOND != 0;
+                let any = raw & declare::ANY != 0;
+                let kind = raw & !(declare::PAIR_BY_OPP | declare::BY_OPP | declare::SECOND | declare::ANY);
                 let (k, all): (DeclareKind, Vec<String>) = match kind {
+                    declare::RACE if any => (DeclareKind::Race, crate::effects::ALL_RACES.iter().map(|s| s.to_string()).collect()),
+                    declare::ATTRIBUTE if any => (DeclareKind::Attribute, crate::effects::ALL_ATTRIBUTES.iter().map(|s| s.to_string()).collect()),
                     declare::RACE => (DeclareKind::Race, crate::effects::RACES.iter().map(|s| s.to_string()).collect()),
                     declare::ATTRIBUTE => (DeclareKind::Attribute, crate::effects::ATTRIBUTES.iter().map(|s| s.to_string()).collect()),
                     // Any name: `Action::DeclareName` keeps it on this card.
@@ -4191,10 +4323,16 @@ impl Duel {
                 self.lasting.declares += 1;
                 let at = self.lasting.declares;
                 if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
-                    f.declared = Some(d);
-                    f.declared_at = at;
+                    if second {
+                        f.declared_second = Some(d);
+                    } else {
+                        f.declared = Some(d);
+                        f.declared_at = at;
+                    }
                 }
-                st.declared = Some(d as i32);
+                if !second {
+                    st.declared = Some(d as i32);
+                }
                 st.stack.push(Value::Int(d as i32));
             }
             Op::Ask | Op::AskOpp => {
@@ -5248,25 +5386,7 @@ impl Duel {
                 st.declared = Some(i32::from(n));
             }
             // Toon Defense.
-            Op::MakeDirect => {
-                if let Some((a, now)) = self.attacking()
-                    && now != AttackTarget::Direct
-                {
-                    if let Some(at) = self.attack.as_mut() {
-                        at.1 = AttackTarget::Direct;
-                    }
-                    for t in self.todo.iter_mut().chain(self.spawned.iter_mut()) {
-                        if let Todo::DamageStart { attacker, target, defender, .. } = t
-                            && *attacker == a.idx
-                        {
-                            *target = AttackTarget::Direct;
-                            *defender = None;
-                        }
-                    }
-                    self.attack_field = self.opponent_monsters();
-                    ev.push(Event::AttackChanged { player: a.player, attacker: a.idx, target: AttackTarget::Direct, own: false });
-                }
-            }
+            Op::MakeDirect => self.make_attack_direct(ev),
             // Timidity.
             Op::ProtectSet => {
                 let until = opponent(me);

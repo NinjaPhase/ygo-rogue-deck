@@ -8,8 +8,8 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2004-02-26** | Pharaoh's Inheritance (O309) | none | 0 | - |
-| **TCG** | **2004-03-01** | Invasion of Chaos (IOC) | none | 0 | - |
+| **OCG** | **2004-02-26** | Pharaoh's Inheritance (O309) | none | 0 | Rise of Destiny, 2004-08-05 (4/60 playable) |
+| **TCG** | **2004-10-01** | Soul of the Duelist (SOD) | 2004-07-25, Yu-Gi-Oh! World Championship 2004 prize cards (WCS) | 14 | Rise of Destiny (RDS), 2004-12-01 (4/60 playable) |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -31,23 +31,44 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 200
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
+| 2004-05-27 | Soul of the Duelist: Vendor Edition | 34/35 | 1 |
+| 2004-07-25 | Yu-Gi-Oh! World Championship 2004 prize cards | 0/2 | 2 |
+| 2004-07-29 | Yu-Gi-Oh! Capsule Monster Coliseum promotional cards | 0/3 | 3 |
+| 2004-07-29 | Yu-Gi-Oh! Capsule Monster Coliseum promotional cards | 0/3 | 0 |
+| 2004-08-05 | Rise of Destiny | 4/60 | 56 |
+| 2004-08-05 | Rise of Destiny: Vendor Edition | 4/35 | 0 |
+| 2004-08-05 | Premium Pack 7 | 0/8 | 8 |
+| 2004-08-21 | V Jump October 2004 promotional card | 0/1 | 1 |
+| 2004-08-25 | The Valuable Book 7 promotional cards | 0/2 | 2 |
+| 2004-09-28 | Master Guide promotional cards | 0/2 | 2 |
+| 2004-10-21 | Limited Edition 7 | 0/4 | 4 |
+| 2004-11-03 | Yu-Gi-Oh! The Movie preview distribution card | 0/1 | 1 |
 
 ## TCG
 
-### Missing up to 2004-03-01
+### Missing up to 2004-10-01
 
-Nothing.
+| Released | Set | Playable | Cards needing a script (first OCG set) |
+|---|---|---|---|
+| 2004-07-25 | Yu-Gi-Oh! World Championship 2004 prize cards (WCS) | 0/2 | Ulevo (Yu-Gi-Oh! World Championship 2004 prize cards, 2004-07-25); Meteo the Matchless (Yu-Gi-Oh! World Championship 2004 prize cards, 2004-07-25) |
+| 2004-08-01 | Exclusive Pack (EP1) | 0/8 | Theinen the Great Sphinx (Premium Pack 7, 2004-08-05); Andro Sphinx (Premium Pack 7, 2004-08-05); Sphinx Teleia (Premium Pack 7, 2004-08-05); Rare Metal Dragon (Premium Pack 7, 2004-08-05); Peten the Dark Clown (Premium Pack 7, 2004-08-05); Familiar Knight (Premium Pack 7, 2004-08-05); Inferno Tempest (Premium Pack 7, 2004-08-05); Return from the Different Dimension (Premium Pack 7, 2004-08-05) |
+| 2004-08-13 | Movie Pack (MOV) | 0/4 | Blue-Eyes Shining Dragon (The Valuable Book 7 promotional cards, 2004-08-25); Sorcerer of Dark Magic (V Jump October 2004 promotional card, 2004-08-21); Watapon (Yu-Gi-Oh! The Movie preview distribution card, 2004-11-03); Pyramid of Light (The Valuable Book 7 promotional cards, 2004-08-25) |
 
 No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BPT), 2002-10-04; Starter Deck: Joey Deluxe Edition, 2003-04.
 
-### Next after 2004-03-01
+### Next after 2004-10-01
 
 | Released | Set | Playable | What it waits for |
 |---|---|---|---|
+| 2004-10-12 | Dark Beginning 1 (DB1) | 250/300 | 50 with no OCG print by 2005 |
+| 2004-11-26 | Yu-Gi-Oh! Capsule Monster Coliseum promotional cards (CMC) | 0/3 | 3 from Yu-Gi-Oh! Capsule Monster Coliseum promotional cards |
+| 2004-12-01 | Rise of Destiny (RDS) | 4/60 | 55 from Rise of Destiny, 1 with no OCG print by 2005 |
+| 2005-01-01 | Structure Deck: Dragon's Roar (SD1) | 27/28 | 1 from Structure Deck: Dragon's Roar |
+| 2005-01-01 | Structure Deck: Zombie Madness (SD2) | 27/28 | 1 from Structure Deck: Zombie Madness |
 
 ## Sources
 
-Sets, dates and card lists up to 2004-05-01: Yugipedia's
+Sets, dates and card lists up to 2005-01-20: Yugipedia's
 [Set chronology](https://yugipedia.com/wiki/Set_chronology) and set lists, saved in
 `tools/cards/set_chronology.json` (fetched 2026-12-22; `--fetch` refreshes it, `--until` goes further).
 [Yu-Gi-Oh! Card Guide](https://www.yugiohcardguide.com/yugioh-sets-by-date.html) is a second list of TCG

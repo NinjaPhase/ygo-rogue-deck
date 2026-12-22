@@ -255,7 +255,7 @@ impl Duel {
                 if let Some((player, card, _, options, values)) = self.declaring.take() {
                     let label = options.get(index as usize).cloned().unwrap_or_default();
                     ev.push(Event::Declared { player, card, label });
-                    self.cost_declared = values.get(index as usize).copied();
+                    self.cost_declared.extend(values.get(index as usize).copied());
                 }
                 self.after_activation(ev);
             }
@@ -280,6 +280,19 @@ impl Duel {
             }
             // Prohibition: this card keeps the name; the cards with it on
             // the field now can still be used.
+            // Mind Crush: the name declared as it is activated.
+            Action::DeclareName { card: named } if self.cost_declare_link.is_some() => {
+                let li = self.cost_declare_link.take().unwrap_or_default();
+                self.lasting.declaring_name = None;
+                if let Some((player, card, _, _, _)) = self.declaring.take() {
+                    let label = self.card(named).map(|c| c.name.clone()).unwrap_or_default();
+                    ev.push(Event::Declared { player, card, label });
+                }
+                if let Some(l) = self.chain.get_mut(li) {
+                    l.declared_name = Some(named);
+                }
+                self.after_activation(ev);
+            }
             Action::DeclareName { card: named } => {
                 if let Some((player, card, _, _, _)) = self.declaring.take() {
                     let label = self.card(named).map(|c| c.name.clone()).unwrap_or_default();
@@ -373,6 +386,7 @@ impl Duel {
     /// The rules that hold whatever happens: monsters locked in a position
     /// (Dragon Capture Jar) are in it.
     fn check_state(&mut self, ev: &mut Vec<Event>) {
+        self.became_face_up();
         self.sync_locks();
         self.check_monster_rules(ev);
         self.check_field_limit();
@@ -693,9 +707,19 @@ impl Duel {
                         }
                     }
                     // Destruction Punch's attacker.
+                    let punched = std::mem::take(&mut self.punched);
                     for t in std::mem::take(&mut self.doomed_at_damage_end) {
                         if let Some(r) = self.find(t).filter(|r| r.loc == Location::Monster) {
+                            // Continuous Destruction Punch's: by its effect.
+                            let by = punched.iter().find(|p| p.0 == t).map(|&(_, id, p)| (id, p));
+                            let (card, player) = (self.lasting.effect_card, self.effect_player);
+                            if let Some((id, p)) = by {
+                                self.lasting.effect_card = Some(id);
+                                self.effect_player = Some(p);
+                            }
                             self.destroy(r, false, ev);
+                            self.lasting.effect_card = card;
+                            self.effect_player = player;
                         }
                     }
                     // The attacker, still on the field (Spear Dragon).
@@ -757,6 +781,17 @@ impl Duel {
         }
         for p in 0..2 {
             for f in self.players[p].spell_traps.iter().flatten().filter(|f| f.position.is_face_up()) {
+                for &(q, z) in &f.locks {
+                    locked[q] |= 1 << z;
+                }
+            }
+            // Ojama King's, while it is face-up and its effect applies.
+            for z in 0..MONSTER_ZONES {
+                let r = CardRef::monster(p, z);
+                let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up() && !f.locks.is_empty()) else { continue };
+                if self.negated_at(r) {
+                    continue;
+                }
                 for &(q, z) in &f.locks {
                     locked[q] |= 1 << z;
                 }

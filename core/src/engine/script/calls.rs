@@ -16,6 +16,8 @@ struct Trace {
     grave: bool,
     /// Who draws (Protector of the Sanctuary).
     draws: [bool; 2],
+    /// It does something other than draw (Muko).
+    other: bool,
 }
 
 /// The ways a link's resolution is traced: every answer, coin and die
@@ -85,12 +87,14 @@ impl Duel {
             let locked = |c: &[CardRef]| c.iter().any(|r| r.loc == Location::Grave && self.grave_locked(r.player));
             match i.op {
                 Op::Damage => {
+                    out.other = true;
                     let n = as_int(st.stack.pop());
                     for p in as_players(st.stack.pop()) {
                         out.damages[p] |= n > 0;
                     }
                 }
                 Op::Discard => {
+                    out.other = true;
                     let c = as_cards(st.stack.pop());
                     for r in c.iter().filter(|r| r.loc == Location::Hand) {
                         out.discards[r.player] = true;
@@ -125,18 +129,27 @@ impl Duel {
                     st.stack.push(Value::Cards(c));
                 }
                 Op::Destroy | Op::SendToGraveyard | Op::Tribute | Op::ReturnToHand => {
+                    out.other = true;
                     let c = as_cards(st.stack.pop());
                     st.stack.push(Value::Cards(c));
                 }
                 Op::SpecialSummon | Op::AddToHand | Op::ToDeck | Op::ToDeckTop | Op::ToOppDeck | Op::Borrow | Op::PlaceFaceUp | Op::Banish | Op::SetCard | Op::SummonAsMonsters => {
+                    out.other = true;
                     let c = as_cards(st.stack.pop());
                     out.grave |= locked(&c);
                     st.stack.push(Value::Cards(c));
                 }
-                Op::ToDeckBottom | Op::SummonAtStandby => out.grave |= locked(&as_cards(st.stack.pop())),
+                Op::ToDeckBottom | Op::SummonAtStandby => {
+                    out.other = true;
+                    out.grave |= locked(&as_cards(st.stack.pop()));
+                }
                 // Exchange of the Spirit: every card in both GYs.
-                Op::SwapDeckGrave => out.grave |= self.grave_locked(0) || self.grave_locked(1),
+                Op::SwapDeckGrave => {
+                    out.other = true;
+                    out.grave |= self.grave_locked(0) || self.grave_locked(1);
+                }
                 Op::BanishUntil => {
+                    out.other = true;
                     st.stack.pop();
                     st.stack.pop();
                     let c = as_cards(st.stack.pop());
@@ -144,6 +157,7 @@ impl Duel {
                     st.stack.push(Value::Cards(c));
                 }
                 Op::EquipMonster => {
+                    out.other = true;
                     for _ in 0..3 {
                         st.stack.pop();
                     }
@@ -169,7 +183,12 @@ impl Duel {
                     };
                     st.stack.push(Value::Int(k % n.max(1)));
                 }
+                // Picks and choices do nothing themselves.
+                Op::Declare | Op::Target => {
+                    self.plan_skip(&i, &mut st, &env);
+                }
                 _ => {
+                    out.other = true;
                     self.plan_skip(&i, &mut st, &env);
                 }
             }
@@ -274,6 +293,16 @@ impl Duel {
                 self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up() && f.empty_hand_end == Some((self.turn.saturating_sub(1), r.player)))
             }
             card_test::CONTROL_CAN_CHANGE => !self.control_locked(r),
+            card_test::SENT_BY_CONTINUOUS_SPELL => {
+                r.loc == Location::Grave
+                    && self.phase == Phase::Standby
+                    && self.tracked(r).is_some_and(|t| self.spell_sent.iter().any(|a| a.is == t && a.owner == self.turn_player && a.in_standby != Some(self.turn)))
+            }
+            card_test::CHAIN_ATTACKABLE => {
+                self.phase == Phase::Battle && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up() && f.attacks_this_turn < 2)
+            }
+            // Level Up!: no Summoning condition, no proper summon needed.
+            card_test::FREE_SUMMONABLE => data.is_some_and(|c| c.is_monster() && !c.is_token()) && !self.placing_banned(env, r),
             _ => false,
         }
     }
@@ -321,6 +350,29 @@ impl Duel {
                 });
                 Value::Int(surely as i32)
             }
+            "only_draws" => {
+                let only = self.link_answered(env.event).is_some_and(|l| {
+                    (0..TRACES).all(|k| {
+                        let t = self.trace_link(l, k);
+                        t.draws.contains(&true) && !t.other
+                    })
+                });
+                Value::Int(only as i32)
+            }
+            "effect_draws_counted" => {
+                let uid = this.map(|f| f.uid);
+                Value::Int(self.lasting.effect_draws.iter().filter(|d| Some(d.0) == uid && d.2 == self.turn).map(|d| d.3 as i32).sum())
+            }
+            "listed_by" => {
+                let by = as_cards(st.stack.pop());
+                let it = as_cards(st.stack.pop());
+                let name = |id: CardId| self.card(id).map(|c| c.name.clone());
+                let listed = it.first().and_then(|&r| self.card_seen(r)).and_then(name).is_some_and(|n| {
+                    by.iter().filter_map(|&r| self.card_seen(r)).filter_map(|id| self.db.script(id)).any(|s| s.lists.iter().any(|&(c, _)| name(c as CardId).as_ref() == Some(&n)))
+                });
+                Value::Int(listed as i32)
+            }
+            "declared_second" => Value::Int(this.and_then(|f| f.declared_second).map_or(-1, i32::from)),
             "standby_phases" => Value::Int(this.map(|f| f.own_standbys).or(left.map(|l| l.standbys)).unwrap_or(0) as i32),
             "doubled" => {
                 let times = as_int(st.stack.pop()).clamp(0, 24);
@@ -801,6 +853,57 @@ impl Duel {
             "must_attack_only" => {
                 if let Some(t) = as_cards(st.stack.pop()).into_iter().find(|r| r.loc == Location::Monster).and_then(|r| self.tracked(r)) {
                     self.lasting.attack_only = Some((opponent(me), t, turn));
+                    // With Absolute End, the last to resolve applies.
+                    self.lasting.direct_attacks.retain(|&(p, t)| !(p == opponent(me) && t == turn));
+                }
+            }
+            "attack_only_this_turn" => {
+                for r in as_cards(st.stack.pop()) {
+                    if r.loc == Location::Monster
+                        && let Some(t) = self.tracked(r)
+                    {
+                        self.lasting.taunts.push((opponent(r.player), t, turn));
+                    }
+                }
+            }
+            "attacks_become_direct" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.direct_attacks.push((p, turn));
+                    // With Staunch Defender, the last to resolve applies.
+                    if self.lasting.attack_only.is_some_and(|(q, _, t)| q == p && t == turn) {
+                        self.lasting.attack_only = None;
+                    }
+                    if self.attacking().is_some_and(|(a, _)| a.player == p) {
+                        self.make_attack_direct(ev);
+                    }
+                }
+            }
+            "negate_defense_position_this_turn" => self.lasting.defense_negated = Some(turn),
+            "no_damage_from_opponent_this_turn" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.no_opponent_damage.push((p, turn));
+                }
+            }
+            "draws_go_to_graveyard" => {
+                if let Some(k) = ctx.trigger_card.and_then(|t| self.chain.iter().rposition(|l| l.source == t)) {
+                    self.lasting.draws_milled.push(k);
+                }
+            }
+            "greed_damage" => {
+                let n = as_int(st.stack.pop()).max(0);
+                let uid = ctx.this.and_then(|t| self.field_card(t)).map(|f| f.uid);
+                let mut drew = [0i32; 2];
+                for d in self.lasting.effect_draws.iter().filter(|d| Some(d.0) == uid && d.2 == turn) {
+                    drew[d.1] += d.3 as i32;
+                }
+                // Both at the same time.
+                for p in 0..2 {
+                    self.take_damage(p, n * drew[p], false, ev);
+                }
+            }
+            "attack_again" => {
+                if let Some(t) = as_cards(st.stack.pop()).into_iter().find(|&r| face_up(self, r)).and_then(|r| self.tracked(r)) {
+                    self.lasting.chain_attack = Some((t, turn, self.battles));
                 }
             }
             "boost_original_this_turn" => {

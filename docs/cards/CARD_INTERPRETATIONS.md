@@ -74,7 +74,10 @@ another replaces its text: the file holds only rules in force.
 - `scripts-by-series` - One file per set, one folder per series:
   `core/scripts/<series>/<set>/<set>.ygo` (`series1/vol4/vol4.ygo`,
   `series2/magic_ruler/magic_ruler.ygo`). A promo set with no short name
-  uses its set code in lower case (`series1/g4/g4.ygo`). (user, was D105)
+  uses its set code in lower case (`series1/g4/g4.ygo`). The series are
+  Yugipedia's Set chronology's: Series 4 starts with Soul of the Duelist
+  (`series4/soul_of_the_duelist/`), and a set goes in the series of its
+  OCG release. (user, was D105)
 - `printed-numbers-kept` - A set's card numbers come from its Yugipedia
   list (`MR-01`); never make numbers up. A number missing from `set_cards`
   is a gap in the import: report it, don't invent the card. (for review,
@@ -2008,6 +2011,122 @@ Alphabetical.
   can be). It gains 1000 ATK for each monster Tributed, kept from the cost
   for the resolution; still face-up and theirs then, or the Sword goes to the
   GY. (card text, ygopro c5371656, for review)
+
+### Soul of the Duelist and Card of Sanctity
+
+- `level-up-triggers` - An "LV" monster's level-up ("During your Standby
+  Phase" / "During the End Phase, if this card destroyed a monster by battle
+  this turn") is a Trigger Effect whose cost is sending the face-up monster
+  itself; the new monster comes from the hand or Deck (`select = true`).
+  "Destroyed a monster by battle this turn" counts a battle this turn only:
+  a monster destroyed by its own effect (Mystic Swordsman LV2 against a
+  face-down monster) doesn't count, and a monster that turns face-down or
+  leaves the field forgets it. "Cannot activate this effect the turn this
+  card is Normal Summoned, Special Summoned, or flipped face-up" (Ultimate
+  Insect LV1) counts a Set monster flipped that turn too. (card text, OCG
+  rulings, ygopro, for review)
+- `dark-mimic-lv3` - Its draw is its owner's, from the GY. "Special Summoned
+  by the effect of Dark Mimic LV1": by that effect, as it last came to the
+  field face-up; if Level Up! or another card summoned it, it draws 1. (card
+  text, OCG rulings, for review)
+- `malice-doll-of-demise` - "Sent from the field to the Graveyard by the
+  effect of a Continuous Spell Card": destroyed or sent by a face-up
+  Continuous Spell's effect, Continuous Destruction Punch's included; a
+  Continuous Spell's cost (a card sent to activate it) doesn't count. It is
+  Special Summoned in its owner's next Standby Phase, a Trigger Effect from
+  the GY, not if it left the GY first. (card text, OCG rulings, for review)
+- `chain-attack` - Element Dragon's WIND effect: a Trigger Effect as the
+  battle ends, when it destroyed the opponent's monster and a face-up WIND
+  monster is on the field; it may attack once more at once (its next attack
+  is that one: it can't wait for later in the Battle Phase), at most 2
+  attacks in the turn. (card text, OCG rulings, ygopro, for review)
+- `ojama-king` - Its zones are chosen as it becomes face-up (Summoned
+  face-up, flipped), with no chain: up to 3, at least 1, of the opponent's
+  unused Main Monster Zones, at the time chosen (none free: none). Those
+  zones stay unusable while it stays face-up on the field, its controller
+  changing included; face-down or gone, they are free, and chosen again when
+  it is next face-up. (card text, ygopro c90140980, for review)
+- `abyssal-designator` - Declared as it is activated: an Attribute, then a
+  Type, DIVINE and Divine-Beast among them; then the 1000 LP is paid. As it
+  resolves the opponent picks 1 monster with both from their hand or Deck
+  (they show it); with none, nothing happens. (card text, OCG rulings, for
+  review)
+- `level-up` - Level Up! sends 1 face-up "LV" monster (a cost, so Horus LV6,
+  unaffected by Spells, can be sent) that lists an "LV" monster in its text
+  that is in the hand or Deck and could be Special Summoned; that monster is
+  Special Summoned ignoring its Summoning conditions, and is then properly
+  summoned (Horus LV8 can come back with Monster Reborn). (card text, OCG
+  rulings, for review)
+- `inferno-fire-blast` - Its "Red-Eyes Black Dragon cannot attack the turn
+  you activate this card" is an oath on its player's Red-Eyes Black Dragons,
+  kept even if Inferno Fire Blast is negated; it can't be activated after one
+  of them attacked this turn. The damage is the target's original ATK, if it
+  is still face-up as it resolves. (card text, OCG rulings, for review)
+- `turn-player-effects` - Ectoplasmer and Two-Man Cell Battle work in both
+  players' End Phases, for the turn player, whoever controls the card: the
+  turn player Tributes (Ectoplasmer, once per End Phase; none: nothing) or
+  may Special Summon (Two-Man Cell Battle). (card text, OCG rulings, for
+  review)
+- `taunt` - Taunt targets 1 of its player's monsters in the opponent's Main
+  Phase 1. While that monster is on the field, the opponent's attacks this
+  turn must target it; they may still choose not to attack, and can't attack
+  directly. Several Taunts: any of their monsters. The monster gone from the
+  field: attacks are free again. (card text, OCG rulings, ygopro, for
+  review)
+- `absolute-end` - From when it resolves, every attack of the opponent's
+  monsters this turn is a direct attack, the one under way too. If Staunch
+  Defender (or another card that fixes the attack target) resolves too, the
+  last to resolve decides. (card text, OCG rulings, for review)
+- `enervating-mist` - The opponent's hand size limit is 5 while it is
+  face-up. With Infinite Cards face-up too, the one that resolved last
+  decides; with Hieroglyph Lithograph (a limit of 7 for its own player), the
+  Mist decides for its controller's opponent. (card text, guess on
+  Lithograph; for review)
+- `greed` - While Greed is face-up, it counts each card a player draws by a
+  card effect (not the Draw Phase's draw); in the End Phase each player who
+  drew takes 500 damage per card, both at once, and the count starts again.
+  Cards drawn before it was face-up don't count. (card text, OCG rulings, for
+  review)
+- `mind-crush` - The name is declared as it is activated (ygopro), any card
+  name. As it resolves: with the card in the opponent's hand they discard
+  every copy; otherwise they show their hand and its player discards 1
+  random card. It needs a card in each hand to be activated. (card text, OCG
+  rulings, ygopro c15800838, for review)
+- `muko` - Muko answers the activation of an effect that only draws (Pot of
+  Greed; not Graceful Charity, which also discards, nor Card Destruction):
+  the cards that effect draws go to the GY instead of the hand, shown to
+  both players, and aren't drawn (Greed doesn't count them). Not in the
+  Damage Step (OCG). (card text, OCG rulings, for review)
+- `gorgons-eye` - Until the end of the turn, face-up Defense Position
+  monsters' effects are negated while they are in Defense Position (one
+  changed to Attack Position gets them back; a face-down one has none).
+  Effects already resolved aren't undone. (card text, OCG rulings, for
+  review)
+- `hallowed-life-barrier` - Discarding is its cost. For the rest of the
+  turn its player takes no damage from the opponent's cards (battle damage
+  from their monsters, effect damage from their cards' effects; their own
+  cards' still hurts), and their monsters can't be destroyed by battle.
+  (card text, OCG rulings, for review)
+- `spirit-barrier` - While Spirit Barrier is face-up and its player
+  controls a monster, they take no battle damage. (card text, for review)
+- `card-of-sanctity` - Card of Sanctity needs at least 1 other card in its
+  player's hand and 1 card on their field ("Activate only if ... at least 1
+  card in your hand and on your field", current text); its cost banishes
+  every other card in the hand and on the field, then it draws until the
+  hand has 2. (card text; question for the user: OCG and ygopro need only 1
+  card in total)
+- `nobleman-eater-bug` - Its FLIP targets exactly 2 monsters on the field
+  (itself possible); with fewer than 2 it doesn't activate; with one target
+  gone, the other is still destroyed. (OCG rulings, ygopro, for review)
+- `hade-hane` - Hade-Hane targets up to 3 monsters (rule `targets-by-ruling`:
+  the OCG text and ygopro). (OCG text, ygopro, for review)
+- `armed-dragon-cost` - Armed Dragon LV5 and LV7 send a monster from the
+  hand as a cost, and only one with ATK at least that of some face-up
+  monster the opponent controls; the ATK compared as it resolves is the
+  sent monster's ATK in the GY. (card text, ygopro, for review)
+- `spell-cost-picks` - A Spell's cost may pick a monster unaffected by
+  Spells (a cost isn't an effect: Level Up! sends Horus LV6); its effects
+  still can't touch it. (OCG rulings, for review)
 
 ## 12. Language design
 

@@ -97,6 +97,9 @@ pub struct Duel {
     /// The attack's target is a monster of the attacker's controller's
     /// own (Ancient Lamp), till the attack ends.
     pub(super) attack_on_own: bool,
+    /// The Special Summon under way ignores Summoning conditions (Level
+    /// Up!).
+    pub(super) free_summon: bool,
     /// The monster that attacked this Battle Phase, while only one may
     /// (The Dark Door): its uid.
     pub(super) bp_attacker: Option<u32>,
@@ -269,6 +272,13 @@ pub struct Duel {
     skip_draws: [u32; 2],
     /// Vampire Lord's.
     avenged: Vec<Avenged>,
+    /// Monsters sent from the field to the GY by a Continuous Spell Card's
+    /// effect, till their owner's next Standby Phase is over (Malice Doll
+    /// of Demise).
+    spell_sent: Vec<Avenged>,
+    /// Continuous Destruction Punch's attackers to destroy at the end of
+    /// the Damage Step, with the card whose effect it is.
+    punched: Vec<(Tracked, CardId, PlayerId)>,
     /// Cards face-up in a Deck, and those drawn face-up, still in the hand
     /// (Pharaoh's Treasure).
     deck_face_up: Vec<crate::pile::Uid>,
@@ -347,7 +357,7 @@ pub struct Duel {
     /// The link whose cost's `declare` is being answered, and the answer,
     /// for its cost (Array of Revealing Light).
     pub(super) cost_declare_link: Option<usize>,
-    pub(super) cost_declared: Option<u16>,
+    pub(super) cost_declared: Vec<u16>,
     /// The LP each player paid as costs during their own turns: (the
     /// turn, the LP), each payment (Life Absorbing Machine).
     pub(super) lp_paid: [Vec<(u32, i32)>; 2],
@@ -440,6 +450,7 @@ impl Duel {
             steps: Vec::new(),
             attack: None,
             attack_on_own: false,
+            free_summon: false,
             bp_attacker: None,
             fusion_mats: Vec::new(),
             together: Vec::new(),
@@ -495,6 +506,8 @@ impl Duel {
             set_shields: Vec::new(),
             skip_draws: [0; 2],
             avenged: Vec::new(),
+            spell_sent: Vec::new(),
+            punched: Vec::new(),
             deck_face_up: Vec::new(),
             drawn_face_up: Vec::new(),
             attack_flipped: None,
@@ -531,7 +544,7 @@ impl Duel {
             normal_draw_used: None,
             trap_monster_next: None,
             cost_declare_link: None,
-            cost_declared: None,
+            cost_declared: Vec::new(),
             lp_paid: [Vec::new(), Vec::new()],
             discarded_tributed: Vec::new(),
             extra_attacks: Vec::new(),

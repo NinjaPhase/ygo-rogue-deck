@@ -64,6 +64,7 @@ mod ygoscript_threat_of_the_dark_demon_world;
 mod ygoscript_invader_of_darkness;
 mod ygoscript_the_sanctuary_in_the_sky;
 mod ygoscript_o309_monsters;
+mod ygoscript_sod;
 mod ygoscript_unresolved;
 mod ygoscript_working_date;
 mod ygoscript_series3;

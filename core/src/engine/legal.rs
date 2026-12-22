@@ -266,6 +266,8 @@ impl Duel {
                 || self.players[p].monsters.iter().all(|m| m.is_none());
             // Terrorking Archfiend: with an "Archfiend" monster only.
             let summon_ok = summon_ok && self.archfiend_there(p, id);
+            // Mystic Swordsman LV4: Normal Set only.
+            let summon_ok = summon_ok && self.summon_rule(id, crate::script::op::summon_rule::SET_ONLY).is_none();
             // Victory Dragon: 3 Dragons, Set or Summoned.
             if let Some(n) = self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE) {
                 let dragons = self.grave_summon_tributes(p, n & 0xFF);
@@ -580,7 +582,7 @@ impl Duel {
             return none();
         }
         // Fusion Gate: the turn player's, whoever controls it.
-        let either = is_field(source.loc) && card.effects.iter().any(|e| e.either_player);
+        let either = is_field(source.loc) && card.effects.iter().any(|e| e.either_player && e.during.is_none());
         // Royal Oppression: the player asking.
         let both = is_field(source.loc) && card.effects.iter().any(|e| e.both_players);
         let p = if both { self.asking_for.get().unwrap_or_else(|| self.acting_player()) } else if either { self.turn_player } else { source.player };
@@ -927,7 +929,7 @@ impl Duel {
             let theirs = (0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(q, z)).chain(self.players[q].field_zone.iter().map(|_| CardRef::field_zone(q)));
             sources.extend(theirs.filter(|&r| {
                 self.field_card(r).is_some_and(|f| f.position.is_face_up())
-                    && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.either_player))
+                    && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.either_player && e.during.is_none()))
             }));
         }
         // A summon procedure from the Deck (Metalzoa): one copy of each

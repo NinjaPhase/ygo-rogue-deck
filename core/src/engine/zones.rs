@@ -241,6 +241,14 @@ impl Duel {
             .map(|i| self.leaving_monsters.remove(i).1);
         // The card as the GY holds it (a pile renews what it takes).
         let card_now = self.players[owner].graveyard.cards().last().map_or(moved.tracked(), |c| c.tracked());
+        // Malice Doll of Demise: from the field by a Continuous Spell
+        // Card's effect (not a cost: rule `malice-doll-of-demise`).
+        if from_monsters_of.is_some()
+            && self.lasting.effect_card.and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Continuous))
+        {
+            let in_standby = (self.phase == Phase::Standby && self.turn_player == owner).then_some(self.turn);
+            self.spell_sent.push(Avenged { is: card_now, owner, in_standby, face_up: true });
+        }
         self.grave_log.push(GraveLog { turn: self.turn, owner, card: card_now, battle: false, by: self.effect_player, from_monsters_of, destroyed_by: None });
         // Skull Invitation, Fatal Abacus (a Monster Card from a Monster
         // Zone): its owner takes damage (dealt once the step is done), from
@@ -323,6 +331,11 @@ impl Duel {
     /// Healer).
     pub(super) fn take_damage(&mut self, p: PlayerId, n: i32, battle: bool, ev: &mut Vec<Event>) {
         if n <= 0 || self.is_over() || self.damage_spared(p) {
+            return;
+        }
+        // Hallowed Life Barrier: none from the opponent's cards (a battle's
+        // is always from the opponent's monster).
+        if (battle || self.effect_player == Some(opponent(p))) && self.opponent_damage_spared(p) {
             return;
         }
         self.change_lp(p, -n, battle, ev);
@@ -433,6 +446,7 @@ impl Duel {
             counters: f.counters,
             by: if battle { self.battle_killer.map(|k| k.player) } else { self.effect_player },
             flipped: battle && self.attack_flipped == Some(f.tracked()),
+            summoned_by: f.summoned_by,
         });
         let Some((moved, proper)) = self.take(r, ev) else { return false };
         self.lasting.fell.extend(fell);

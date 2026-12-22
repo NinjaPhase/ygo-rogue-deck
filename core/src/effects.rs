@@ -379,6 +379,13 @@ pub enum Trigger {
     /// This monster attacks one in Defense Position: before damage
     /// calculation, after that is flipped (Disc Fighter).
     AttacksDefense,
+    /// The start of the Damage Step of its attack on a face-up Defense
+    /// Position monster (Ninja Grandmaster Sasuke). The trigger's card is
+    /// that monster.
+    AttacksFaceUpDefense,
+    /// This monster became face-up on the field; applied with no chain
+    /// (Ojama King).
+    BecomesFaceUp,
     /// Any monster inflicted battle damage to either player (Begone,
     /// Knave!). The trigger's card is the monster.
     AnyPlayerBattleDamage,
@@ -585,6 +592,9 @@ pub enum Continuous {
     /// `all_attributes_become(declared())`: every face-up monster is the
     /// Attribute this card declared (DNA Transplant).
     AllAttributesDeclared,
+    /// `opponent_hand_limit(n)`: the opponent's hand size limit is n
+    /// (Enervating Mist).
+    OpponentHandLimit { n: i32 },
     /// `halve_attackers()` (Mirror Wall).
     HalveAttackers,
     /// `halve_def_against(attribute == LIGHT)`: attacked by a monster of

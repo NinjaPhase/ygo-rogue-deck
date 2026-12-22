@@ -1,0 +1,185 @@
+{
+  "name": "Soul of the Duelist effect cards and Card of Sanctity",
+  "desc": "Turn 3, your Main Phase 1. Horus LV4 destroys their attacking Silver Fang and becomes LV6 in the End Phase (LV6 and LV8 are in your Deck; LV8 negates Spells). Armed Dragon LV5 sends a monster from your hand to destroy one with no more ATK, or Level Up! sends it for Armed Dragon LV7 from the Deck. Sasuke destroys their face-up Defense Giant Soldier of Stone; Mystic Swordsman LV2 destroys their face-down monster and becomes LV4 (Set-only from the hand). Polymerization with the 3 Ojamas makes Ojama King: pick up to 3 of their unused zones (free one first: their field is full). Black Dragon's Chick brings Red-Eyes; Inferno Fire Blast burns for it. Element Dragon with a FIRE or WIND monster, Ultimate Baseball Kid with FIRE ones, Penumbral Soldier Lady against their LIGHT Mystical Elf. Mobius (Tribute Summon) destroys their 2 Set cards. Hade-Hane, Nobleman-Eater Bug and Rafflesia Seduction: Set them, flip them next turn. Mind Wipe and Mind Crush (Set) against their 3-card hand; Cemetary Bomb (Set) for their 5-card GY; Abyssal Designator declares an Attribute and a Type (DIVINE too). Dark Factory takes 2 Normal Monsters from your GY; The Graveyard in the Fourth Dimension 2 LV monsters. Ectoplasmer, Two-Man Cell Battle, Greed and Enervating Mist work in the End Phases. In their turn: Taunt, Absolute End, Spirit Barrier, Hallowed Life Barrier, Heavy Slump and Muko (Set them first; Muko is Set already, for their Pot of Greed), Gorgon's Eye, Ninjitsu Art of Decoy on Sasuke. Card of Sanctity banishes everything else in your hand and field and draws until you have 2. Ultimate Insect LV3 and Mystic Swordsman LV6 (later sets) aren't scripted yet, so Ultimate Insect LV1 and Mystic Swordsman LV4 have nothing to level up into here.",
+  "seed": 5272,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Ultimate Insect LV1",
+        "Dark Mimic LV1",
+        "Mystic Swordsman LV4",
+        "Armed Dragon LV3",
+        "Mystic Swordsman LV2",
+        "Horus' Servant",
+        "Black Dragon's Chick",
+        "Red-Eyes Black Dragon",
+        "Malice Doll of Demise",
+        "Rafflesia Seduction",
+        "Ultimate Baseball Kid",
+        "Mobius the Frost Monarch",
+        "Element Dragon",
+        "Element Soldier",
+        "Howling Insect",
+        "Masked Dragon",
+        "Mind on Air",
+        "Unshaven Angler",
+        "The Trojan Horse",
+        "Nobleman-Eater Bug",
+        "Enraged Muka Muka",
+        "Hade-Hane",
+        "Penumbral Soldier Lady",
+        "Ojama Green",
+        "Ojama Yellow",
+        "Ojama Black",
+        "Polymerization",
+        "Dark Factory of Mass Production",
+        "Hammer Shot",
+        "Mind Wipe",
+        "Abyssal Designator",
+        "Level Up!",
+        "Inferno Fire Blast",
+        "Ectoplasmer",
+        "The Graveyard in the Fourth Dimension",
+        "Two-Man Cell Battle",
+        "Big Wave Small Wave",
+        "Fusion Weapon",
+        "Ritual Weapon",
+        "Taunt",
+        "Absolute End",
+        "Spirit Barrier",
+        "Enervating Mist",
+        "Heavy Slump",
+        "Greed",
+        "Hallowed Life Barrier",
+        "Card of Sanctity",
+        "Gemini Elf"
+      ],
+      "monsters": [
+        {
+          "card": "Horus the Black Flame Dragon LV4",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Armed Dragon LV5",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Ninja Grandmaster Sasuke",
+          "pos": "atk",
+          "zone": 2
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Ninjitsu Art of Decoy",
+          "zone": 0
+        },
+        {
+          "card": "Muko",
+          "zone": 1
+        },
+        {
+          "card": "Gorgon's Eye",
+          "zone": 2
+        },
+        {
+          "card": "Cemetary Bomb",
+          "zone": 3
+        },
+        {
+          "card": "Mind Crush",
+          "zone": 4
+        }
+      ],
+      "grave": [
+        "Celtic Guardian",
+        "Mystical Elf",
+        "Dark Mimic LV3",
+        "Armed Dragon LV3"
+      ],
+      "deck": [
+        "Horus the Black Flame Dragon LV6",
+        "Horus the Black Flame Dragon LV8",
+        "Armed Dragon LV7",
+        "Dark Mimic LV3",
+        "Basic Insect",
+        "Petit Dragon",
+        "Big Koala",
+        "Des Kangaroo",
+        "Sangan",
+        "Witch of the Black Forest",
+        "Pot of Greed",
+        "Graceful Charity",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "Ojama King",
+        "Master of Oz",
+        "Sanwitch"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Sangan",
+        "Celtic Guardian",
+        "Pot of Greed"
+      ],
+      "monsters": [
+        {
+          "card": "Giant Soldier of Stone",
+          "pos": "def",
+          "zone": 0
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "set",
+          "zone": 1
+        },
+        {
+          "card": "Blue-Eyes White Dragon",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "atk",
+          "zone": 3
+        },
+        {
+          "card": "Mystical Elf",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Trap Hole",
+          "zone": 0
+        },
+        {
+          "card": "Mystical Space Typhoon",
+          "zone": 1
+        }
+      ],
+      "grave": [
+        "Silver Fang",
+        "Dark Hole",
+        "Raigeki",
+        "Celtic Guardian",
+        "Monster Reborn"
+      ]
+    }
+  }
+}

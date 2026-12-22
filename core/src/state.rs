@@ -137,6 +137,14 @@ pub struct FieldCard {
     /// Type or Attribute given is the one that counts.
     #[serde(default)]
     pub declared_at: u32,
+    /// The second thing it declared as it was activated (Abyssal
+    /// Designator's Type, after its Attribute): `declared_second()`.
+    #[serde(default)]
+    pub declared_second: Option<u16>,
+    /// Its `becomes_face_up(this)` effect applied as it last became
+    /// face-up (Ojama King's zones): cleared while it is face-down.
+    #[serde(default)]
+    pub faced_up: bool,
     /// The LP its `lp_amount` cost paid (Bark of Dark Ruler).
     #[serde(default)]
     pub paid_lp: i32,
@@ -439,6 +447,8 @@ impl FieldCard {
             battle_kills: Vec::new(),
             declared: None,
             declared_at: 0,
+            declared_second: None,
+            faced_up: false,
             paid_lp: 0,
             trap_monster: None,
             halved_by: Vec::new(),
@@ -516,6 +526,9 @@ impl FieldCard {
         self.empty_hand_end = None;
         self.turn_def = None;
         self.switched.clear();
+        // The "LV" monsters: a monster turned face-down didn't destroy
+        // anything by battle this turn (rule `level-up-triggers`).
+        self.battle_win_turn = None;
     }
 }
 

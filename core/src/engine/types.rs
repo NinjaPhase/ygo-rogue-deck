@@ -320,6 +320,13 @@ pub struct Link {
     /// ATK it had there face-up (Catapult Turtle's Tributed monster, for
     /// `sum(atk, $out.1)` as it resolves).
     pub left: Vec<Left>,
+    /// Its cost's slots as paid, where they hold a card the cost moved
+    /// from the hand or Deck to the GY (Armed Dragon LV5's sent monster,
+    /// for `$out.1.atk` as it resolves).
+    pub cost_outs: Vec<(u16, Vec<CardRef>)>,
+    /// The card name declared as it was activated (Mind Crush), for
+    /// `declared_name()` as it resolves.
+    pub declared_name: Option<crate::CardId>,
     /// Which effect was chosen as it was activated (`choose_effect`: Don
     /// Zaloog).
     pub declared: Option<u16>,
@@ -430,6 +437,8 @@ impl Link {
             card_activation: false,
             effect: c.effect,
             left: Vec::new(),
+            cost_outs: Vec::new(),
+            declared_name: None,
             declared: None,
             spell_watchers: Vec::new(),
             face_up: Vec::new(),

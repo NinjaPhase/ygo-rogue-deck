@@ -29,7 +29,7 @@ impl Duel {
                     // direct attack (attack_targets leaves out the rest).
                     !m.attacked_targets.contains(&None)
                 } else {
-                    i32::from(m.attacks_this_turn) < self.attacks_allowed(r)
+                    i32::from(m.attacks_this_turn) < self.attacks_allowed(r) || self.chain_attack_ready(r)
                 })
             && self.can_attack(r.player)
             && !self.not_the_only_attacker(r)
@@ -107,10 +107,20 @@ impl Duel {
     /// Staunch Defender, its monster only.
     pub(super) fn attack_targets(&self, attacker: usize) -> Vec<AttackTarget> {
         let all = self.attack_targets_any(attacker);
-        match self.attack_only_target() {
+        let all = match self.attack_only_target() {
             Some(z) => all.into_iter().filter(|t| *t == AttackTarget::Monster(z)).collect(),
             None => all,
+        };
+        // Taunt: one of its monsters, if it can be attacked (a monster
+        // with Ring of Magnetism's equip comes first).
+        let taunted = self.taunted_targets();
+        let kept: Vec<AttackTarget> = all.iter().copied().filter(|t| matches!(t, AttackTarget::Monster(z) if taunted.contains(z))).collect();
+        let all = if kept.is_empty() { all } else { kept };
+        // Absolute End: whatever it would attack, the attack is direct.
+        if self.attacks_direct_now() && !all.is_empty() {
+            return vec![AttackTarget::Direct];
         }
+        all
     }
 
     fn attack_targets_any(&self, attacker: usize) -> Vec<AttackTarget> {
@@ -353,6 +363,17 @@ impl Duel {
             self.spawned.push(Todo::DamageFaceDown { attacker, card, target, defender });
             return;
         }
+        // Ninja Grandmaster Sasuke: a face-up Defense Position monster.
+        if let AttackTarget::Monster(zone) = target
+            && let d = CardRef::monster(self.defender_side(tp), zone)
+            && self.field_card(d).is_some_and(|m| m.position == Position::FaceUpDefense)
+            && let Some(id) = self.card_at(a)
+            && self.card(id).is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::AttacksFaceUpDefense))
+        {
+            self.spawn_trigger(a, id, Trigger::AttacksFaceUpDefense, Some(d));
+            self.spawned.push(Todo::DamageFaceDown { attacker, card, target, defender });
+            return;
+        }
         self.flip_attacked(attacker, card, target, defender, ev);
     }
 
@@ -511,7 +532,14 @@ impl Duel {
             && defender.is_some()
         {
             let (a_ref, d_ref) = (CardRef::monster(tp, attacker), CardRef::monster(op, z));
-            if self.field_card(d_ref).is_some_and(|f| !f.position.is_attack()) && self.def(d_ref) > self.atk(a_ref) && self.rule_on(rule::DESTROY_WEAKER_ATTACKERS, d_ref) {
+            if self.field_card(d_ref).is_some_and(|f| !f.position.is_attack())
+                && self.def(d_ref) > self.atk(a_ref)
+                && let Some((at, _)) = self.live_rules(rule::DESTROY_WEAKER_ATTACKERS).into_iter().find(|&(at, pred)| self.script_pred_on(at, pred, d_ref))
+            {
+                // Its card's effect (Malice Doll of Demise).
+                if let Some(id) = self.card_at(at) {
+                    self.punched.push((a_is, id, at.player));
+                }
                 self.doomed_at_damage_end.push(a_is);
             }
         }
@@ -782,7 +810,9 @@ impl Duel {
         let zone = match target {
             AttackTarget::Direct => {
                 let kept = !self.no_battle_damage[op] && !self.spared_attacks(op) && !self.no_damage_turn.contains(&(op, self.turn)) || self.damage_as_effect(a_ref, op);
-                if atk > 0 && kept && !self.damage_spared(op) && !self.in_last_turn_battle() {
+                // Spirit Barrier: none while its controller has a monster.
+                let kept = kept && (!self.barrier_spares(op) || self.damage_as_effect(a_ref, op));
+                if atk > 0 && kept && !self.damage_spared(op) && !self.opponent_damage_spared(op) && !self.in_last_turn_battle() {
                     out.damage[op] = Some((a_ref, atk));
                 }
                 return Some(out);
@@ -847,7 +877,11 @@ impl Duel {
         let as_effect: [bool; 2] = std::array::from_fn(|p| out.damage[p].is_some_and(|(by, _)| self.damage_as_effect(by, p)));
         for p in 0..2 {
             // Last Turn's battle: no battle damage.
-            if !as_effect[p] && (self.no_battle_damage[p] || self.no_damage_turn.contains(&(p, self.turn))) || self.damage_spared(p) || self.in_last_turn_battle() {
+            if !as_effect[p] && (self.no_battle_damage[p] || self.no_damage_turn.contains(&(p, self.turn)) || self.barrier_spares(p))
+                || self.damage_spared(p)
+                || self.opponent_damage_spared(p)
+                || self.in_last_turn_battle()
+            {
                 out.damage[p] = None;
             }
         }

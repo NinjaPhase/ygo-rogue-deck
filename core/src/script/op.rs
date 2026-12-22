@@ -200,6 +200,8 @@ ops! {
     FreeZones = 0x98, "free_zones", [Smart];
     /// The player picks n empty Main Monster Zones (either side): unusable
     /// while this card is face-up (Ground Collapse).
+    /// How many (the low byte), whose zones (`op::who` from bit 8: none
+    /// is either player's) and `up_to = true` (bit 12).
     LockZones = 0x99, "lock_zones", [Smart];
     /// Cards → put into their owner's opponent's Deck, shuffled (Parasite
     /// Paracide); still their owner's.
@@ -836,6 +838,11 @@ ops! {
     /// Levels make exactly its Level (Earth Chant).
     /// `roll_die(by = $opp)`: a die the opponent rolls (Sixth Sense).
     RollDieByOpp = 0x161, "roll_die_by_opponent", [];
+
+    // Soul of the Duelist (0x170 on).
+    /// The `cost:` starts (1) or ends (0): its picks see monsters a Spell's
+    /// effects don't (Level Up! sends Horus the Black Flame Dragon LV6).
+    Paying = 0x170, "paying", [Smart];
 }
 
 /// The functions of `Op::Query` and `Op::Act`, by their number: the name,
@@ -961,6 +968,19 @@ pub mod calls {
         // How many Level 2 or lower Normal Monsters of those players' were
         // destroyed by battle this turn (Human-Wave Tactics).
         ("low_normals_lost_in_battle", "p", 'i'),
+        // What this card declared with `declare_second` (Abyssal
+        // Designator's Type); -1 if nothing.
+        ("declared_second", "", 'i'),
+        // `listed_by(cards)`, in a filter: the card's name is one those
+        // cards' `lists:` give (Level Up!: "listed in the sent monster's
+        // text"). Compiled with the filter's card first.
+        ("listed_by", "cc", 'b'),
+        // The activation that opened this window only draws cards: it does
+        // nothing but draw, however it resolves (Muko).
+        ("only_draws", "", 'b'),
+        // A card's effect drew cards while this card was face-up this
+        // turn: how many, for both players (Greed).
+        ("effect_draws_counted", "", 'i'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1144,6 +1164,28 @@ pub mod calls {
         // Their ATK and DEF change places until the end of the opponent's
         // next turn, while this card is face-up (Weapon Change).
         ("switch_stats_while_face_up", "c", 'n'),
+        // If the opponent's monsters attack this turn, they must attack
+        // that monster, while it stays on the field; no monster must attack
+        // (Taunt).
+        ("attack_only_this_turn", "c", 'n'),
+        // Their monsters' attacks become direct attacks this turn, the one
+        // under way too (Absolute End).
+        ("attacks_become_direct", "p", 'n'),
+        // The effects of Defense Position monsters are negated for the rest
+        // of the turn (Gorgon's Eye).
+        ("negate_defense_position_this_turn", "", 'n'),
+        // They take no damage from their opponent's cards for the rest of
+        // the turn (Hallowed Life Barrier).
+        ("no_damage_from_opponent_this_turn", "p", 'n'),
+        // That monster can attack again in a row: once more, if its next
+        // attack is the next one declared (Element Dragon).
+        ("attack_again", "c", 'n'),
+        // The activation this card answers: the cards it would draw are
+        // sent from the Deck to the GY instead, not drawn (Muko).
+        ("draws_go_to_graveyard", "", 'n'),
+        // Each player takes n for each card a card's effect drew them while
+        // this card was face-up this turn, at the same time (Greed).
+        ("greed_damage", "i", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1171,6 +1213,9 @@ pub mod summon_rule {
     /// `no_special_summon`: it can't be Special Summoned at all (the
     /// Spirit monsters).
     pub const NO_SPECIAL_SUMMON: u16 = 5;
+    /// `set_only`: it can't be Normal Summoned face-up, only Normal Set
+    /// (Mystic Swordsman LV4).
+    pub const SET_ONLY: u16 = 8;
     /// `no_summon_without_archfiend`: it can't be Normal or Flip Summoned
     /// unless its player controls a face-up "Archfiend" monster; it can be
     /// Set (Terrorking Archfiend).
@@ -1226,6 +1271,12 @@ pub mod declare {
     pub const PAIR_BY_OPP: u16 = 0x10;
     /// The opponent declares it (Ordeal of a Traveler).
     pub const BY_OPP: u16 = 0x20;
+    /// `declare_second(...)`: the card keeps it apart from its first
+    /// declaration, for `declared_second()` (Abyssal Designator).
+    pub const SECOND: u16 = 0x40;
+    /// `declare(any_attribute)`, `declare(any_race)`: DIVINE and
+    /// Divine-Beast can be declared too (Abyssal Designator).
+    pub const ANY: u16 = 0x80;
 }
 
 /// `Op::Rule`'s kinds.
@@ -1565,6 +1616,16 @@ pub mod rule {
     /// opponent can't draw outside the Draw Phase, and can't activate what
     /// would surely make them draw (Protector of the Sanctuary).
     pub const OPPONENT_DRAWS_IN_DRAW_PHASE: u16 = 139;
+    /// `opponent_cannot_target(<filter>)`: its controller's opponent can't
+    /// target a card on the field it holds for with card effects (Horus'
+    /// Servant).
+    pub const OPPONENT_UNTARGETABLE: u16 = 140;
+    /// `no_battle_damage_while(this_card & ...)`: its controller takes no
+    /// battle damage while it holds for this card (Spirit Barrier).
+    pub const NO_BATTLE_DAMAGE_WHILE: u16 = 141;
+    /// `counts_effect_draws(this_card)`: while it is face-up, it counts the
+    /// cards each player draws by card effects this turn (Greed).
+    pub const COUNTS_EFFECT_DRAWS: u16 = 143;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1660,6 +1721,9 @@ pub mod rule {
         ("spell_economics", SPELL_ECONOMICS),
         ("pins_flipped_monsters", PINS_FLIPPED),
         ("opponent_draws_only_in_draw_phase", OPPONENT_DRAWS_IN_DRAW_PHASE),
+        ("opponent_cannot_target", OPPONENT_UNTARGETABLE),
+        ("no_battle_damage_while", NO_BATTLE_DAMAGE_WHILE),
+        ("counts_effect_draws", COUNTS_EFFECT_DRAWS),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -1695,6 +1759,10 @@ pub const SUMMON_TO_OWNER: u16 = 0x200;
 /// OR'd into `special_summon`'s position: `to = before`, to the field it
 /// was destroyed by battle on, in the position it had (Time Machine).
 pub const SUMMON_AS_BEFORE: u16 = 0x400;
+/// OR'd into `special_summon`'s position: `ignore_conditions = true`, its
+/// Summoning conditions are ignored, and it is properly summoned (Level
+/// Up!).
+pub const SUMMON_IGNORE_CONDITIONS: u16 = 0x800;
 
 /// `pay_lp(<player>, half)`: half their LP (rounded down).
 pub const PAY_LP_HALF: u16 = 1;
@@ -1907,6 +1975,10 @@ pub mod continuous {
     /// `all_attributes_become(declared())`: every face-up monster is the
     /// declared Attribute (DNA Transplant).
     pub const ALL_ATTRIBUTES_DECLARED: u16 = 121;
+    /// `opponent_hand_limit(n)`: its controller's opponent's hand size
+    /// limit becomes n; with Infinite Cards, the last to resolve applies
+    /// (Enervating Mist).
+    pub const OPPONENT_HAND_LIMIT: u16 = 122;
     /// `redo_coin_toss()`: once per turn, its controller may toss their
     /// coin(s) again (Second Coin Toss).
     pub const REDO_COIN_TOSS: u16 = 47;
@@ -2039,6 +2111,14 @@ pub mod event {
     /// monster attacking one in Defense Position, already flipped face-up
     /// (Disc Fighter).
     pub const ATTACKS_DEFENSE: u16 = 121;
+    /// `attacks_face_up_defense(this)`: the start of the Damage Step of
+    /// this monster's attack on a face-up Defense Position monster
+    /// (Ninja Grandmaster Sasuke).
+    pub const ATTACKS_FACE_UP_DEFENSE: u16 = 123;
+    /// `becomes_face_up(this)`: this monster became face-up on the field
+    /// (summoned face-up or flipped); its effect applies with no chain
+    /// (Ojama King's zones).
+    pub const BECOMES_FACE_UP: u16 = 124;
     /// `any_battle_damage($user | $opp)`: a monster of either player
     /// inflicted battle damage to a player (Begone, Knave!).
     pub const ANY_PLAYER_BATTLE_DAMAGE: u16 = 122;
@@ -2481,6 +2561,16 @@ tests! {
     HELD_WITH_EMPTY_HAND = "held_with_empty_hand",
     // Control of it can switch (Mataza the Zapper's can't).
     CONTROL_CAN_CHANGE = "control_can_change",
+    // In its owner's GY, sent there from the field by the effect of a
+    // Continuous Spell Card, and this is the owner's first Standby Phase
+    // since (Malice Doll of Demise).
+    SENT_BY_CONTINUOUS_SPELL = "sent_by_continuous_spell",
+    // On the field, it can attack again in a row: it hasn't declared 2
+    // attacks this turn (Element Dragon).
+    CHAIN_ATTACKABLE = "chain_attackable",
+    // It could be Special Summoned now ignoring its Summoning conditions
+    // (Level Up!): `summonable` without them.
+    FREE_SUMMONABLE = "free_summonable",
 }
 
 /// What a `lists:` entry lists a card for.

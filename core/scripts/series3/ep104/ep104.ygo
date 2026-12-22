@@ -1,0 +1,13 @@
+// Kids' WB! Duel of Destiny promotional card (TCG, 2004-05-05; EP104): 1
+// card with an effect.
+
+// The cost banishes every other card its user controls and has in hand, at
+// least 1 of each (rule `card-of-sanctity`).
+card card_of_sanctity {
+    effect {
+        label: "Banish all other cards you control and in your hand (min.1 from each); draw until you have 2 cards in your hand.";
+        condition: [ count(!this_card, $user.field) > 0, count(!this_card, $user.hand) > 0 ];
+        cost: [ banish(all(!this_card, $user.field | $user.hand)) ];
+        resolve: [ count(card, $user.hand) < 2, draw($user, 2 - count(card, $user.hand)) ];
+    }
+}

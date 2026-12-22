@@ -242,6 +242,32 @@ pub(super) struct Lasting {
     pub(super) direct_by_rule: bool,
     /// The card of the link last resolved, wherever it is now.
     pub(super) resolving: Option<Uid>,
+    /// The monsters a player's monsters must attack if they attack in that
+    /// turn, while each stays on the field (Taunt): (the attacking
+    /// player, the monster, the turn).
+    pub(super) taunts: Vec<(PlayerId, Tracked, u32)>,
+    /// A player's monsters' attacks become direct attacks in that turn
+    /// (Absolute End).
+    pub(super) direct_attacks: Vec<(PlayerId, u32)>,
+    /// A player takes no damage from the opponent's cards in that turn
+    /// (Hallowed Life Barrier).
+    pub(super) no_opponent_damage: Vec<(PlayerId, u32)>,
+    /// The effects of Defense Position monsters are negated in that turn
+    /// (Gorgon's Eye).
+    pub(super) defense_negated: Option<u32>,
+    /// The monster that can attack again in a row: the turn, and the
+    /// battle it won (the next attack declared, by any monster, ends it)
+    /// (Element Dragon).
+    pub(super) chain_attack: Option<(Tracked, u32, u32)>,
+    /// The cards whose activations resolved, in order (Enervating Mist and
+    /// Infinite Cards: the last applies).
+    pub(super) resolved_order: Vec<Uid>,
+    /// The links whose draws send the cards from the Deck to the GY
+    /// instead (Muko).
+    pub(super) draws_milled: Vec<usize>,
+    /// Cards drawn by card effects while a Greed was face-up: (that card,
+    /// the player, the turn, how many).
+    pub(super) effect_draws: Vec<(Uid, PlayerId, u32, u32)>,
 }
 
 /// Dice rolled, waiting on whether they are rolled again.
@@ -317,6 +343,86 @@ impl Duel {
         self.lasting.only_attacker.iter().any(|&(p, only, turn)| p == r.player && turn == self.turn && Some(only) != t)
     }
 
+    /// The monsters Taunt keeps the turn player's attacks to, while each is
+    /// still on the opponent's field.
+    pub(super) fn taunted_targets(&self) -> Vec<usize> {
+        let p = self.turn_player;
+        self.lasting
+            .taunts
+            .iter()
+            .filter(|&&(q, _, turn)| q == p && turn == self.turn)
+            .filter_map(|&(_, t, _)| self.find(t))
+            .filter(|r| r.loc == Location::Monster && r.player != p)
+            .map(|r| r.idx)
+            .collect()
+    }
+
+    /// Absolute End: the turn player's attacks become direct attacks.
+    pub(super) fn attacks_direct_now(&self) -> bool {
+        self.lasting.direct_attacks.contains(&(self.turn_player, self.turn))
+    }
+
+    /// The attack under way becomes a direct attack (Toon Defense, Absolute
+    /// End).
+    pub(super) fn make_attack_direct(&mut self, ev: &mut Vec<Event>) {
+        let Some((a, now)) = self.attacking() else { return };
+        if now == AttackTarget::Direct {
+            return;
+        }
+        if let Some(at) = self.attack.as_mut() {
+            at.1 = AttackTarget::Direct;
+        }
+        for t in self.todo.iter_mut().chain(self.spawned.iter_mut()) {
+            if let Todo::DamageStart { attacker, target, defender, .. } = t
+                && *attacker == a.idx
+            {
+                *target = AttackTarget::Direct;
+                *defender = None;
+            }
+        }
+        self.attack_field = self.opponent_monsters();
+        ev.push(Event::AttackChanged { player: a.player, attacker: a.idx, target: AttackTarget::Direct, own: false });
+    }
+
+    /// `p` takes no damage from the opponent's cards now (Hallowed Life
+    /// Barrier).
+    pub(super) fn opponent_damage_spared(&self, p: PlayerId) -> bool {
+        self.lasting.no_opponent_damage.contains(&(p, self.turn))
+    }
+
+    /// The monster at `r` can attack again in a row now (Element Dragon).
+    pub(super) fn chain_attack_ready(&self, r: CardRef) -> bool {
+        self.lasting.chain_attack.is_some_and(|(t, turn, battle)| turn == self.turn && battle == self.battles && self.tracked(r) == Some(t))
+    }
+
+    /// Monsters that became face-up on the field since the last look:
+    /// their `becomes_face_up(this)` effects apply, with no chain (Ojama
+    /// King's zones). A face-down one's chance comes again.
+    pub(super) fn became_face_up(&mut self) {
+        for p in 0..2 {
+            for z in 0..MONSTER_ZONES {
+                let r = CardRef::monster(p, z);
+                let Some(f) = self.field_card(r) else { continue };
+                let (face_up, seen, card) = (f.position.is_face_up(), f.faced_up, f.card);
+                if face_up == seen {
+                    continue;
+                }
+                if let Some(f) = self.field_card_mut(r) {
+                    f.faced_up = face_up;
+                    if !face_up {
+                        f.locks.clear();
+                    }
+                }
+                if !face_up || self.negated_at(r) {
+                    continue;
+                }
+                let Some(effect) = self.card(card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::BecomesFaceUp)) else { continue };
+                let is = self.tracked(r);
+                self.spawned.push(Todo::Unchained(Pending { player: p, source: r, card, trigger: Trigger::BecomesFaceUp, trigger_card: None, is, trigger_id: None, effect }));
+            }
+        }
+    }
+
     /// Staunch Defender's monster, while it is on the field: the only
     /// attack target the turn player's monsters have.
     pub(super) fn attack_only_target(&self) -> Option<usize> {
@@ -343,6 +449,8 @@ pub(super) struct Fell {
     pub(super) by: Option<PlayerId>,
     /// The attack that destroyed it found it face-down.
     pub(super) flipped: bool,
+    /// The card whose effect Special Summoned it (Dark Mimic LV3).
+    pub(super) summoned_by: Option<CardId>,
 }
 
 /// A battle between two monsters, as its damage was calculated.

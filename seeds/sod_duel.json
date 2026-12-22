@@ -1,0 +1,112 @@
+{
+  "name": "Soul of the Duelist vs the same",
+  "desc": "A turn-1 duel, both players on 40 of Soul of the Duelist's Main Deck cards, its 3 Fusion Monsters (Ojama King, Master of Oz, Sanwitch) in each Extra Deck. You go first, Main Phase 1, 5 cards each.",
+  "seed": 1004,
+  "board": {
+    "turn": 1,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [
+        "Level Up!",
+        "Horus the Black Flame Dragon LV8",
+        "Mystic Swordsman LV2",
+        "Element Dragon",
+        "Ultimate Baseball Kid"
+      ],
+      "deck": [
+        "Howling Insect",
+        "Armed Dragon LV7",
+        "Horus' Servant",
+        "Malice Doll of Demise",
+        "Mind Wipe",
+        "Mind Crush",
+        "Spirit Barrier",
+        "Abyssal Designator",
+        "Inferno Fire Blast",
+        "Unshaven Angler",
+        "The Trojan Horse",
+        "Mystic Swordsman LV4",
+        "Ultimate Insect LV1",
+        "Cemetary Bomb",
+        "Ninjitsu Art of Decoy",
+        "Taunt",
+        "Heavy Slump",
+        "Dark Mimic LV1",
+        "Enraged Muka Muka",
+        "Dark Factory of Mass Production",
+        "Gorgon's Eye",
+        "Neo Aqua Madoor",
+        "Masked Dragon",
+        "Fusion Weapon",
+        "Horus the Black Flame Dragon LV4",
+        "Hade-Hane",
+        "Enervating Mist",
+        "Rafflesia Seduction",
+        "Nobleman-Eater Bug",
+        "Charcoal Inpachi",
+        "Hallowed Life Barrier",
+        "Greed",
+        "Skull Dog Marron",
+        "Black Dragon's Chick",
+        "Ninja Grandmaster Sasuke"
+      ],
+      "extra": [
+        "Ojama King",
+        "Master of Oz",
+        "Sanwitch"
+      ]
+    },
+    "them": {
+      "hand": [
+        "Two-Man Cell Battle",
+        "Spirit Barrier",
+        "Big Wave Small Wave",
+        "Unshaven Angler",
+        "Penumbral Soldier Lady"
+      ],
+      "deck": [
+        "Skull Dog Marron",
+        "Hammer Shot",
+        "Hallowed Life Barrier",
+        "Mind Crush",
+        "Mystic Swordsman LV4",
+        "Ultimate Insect LV1",
+        "Horus' Servant",
+        "Ultimate Baseball Kid",
+        "Element Soldier",
+        "Charcoal Inpachi",
+        "Dark Mimic LV3",
+        "Black Dragon's Chick",
+        "Absolute End",
+        "Dark Mimic LV1",
+        "Rafflesia Seduction",
+        "Armed Dragon LV3",
+        "Taunt",
+        "Inferno Fire Blast",
+        "Heavy Slump",
+        "Fusion Weapon",
+        "Mystic Swordsman LV2",
+        "Greed",
+        "Masked Dragon",
+        "Neo Aqua Madoor",
+        "Ninja Grandmaster Sasuke",
+        "Ectoplasmer",
+        "Armed Dragon LV7",
+        "Abyssal Designator",
+        "Enraged Muka Muka",
+        "Nobleman-Eater Bug",
+        "The Graveyard in the Fourth Dimension",
+        "Enervating Mist",
+        "Level Up!",
+        "Mind on Air",
+        "Muko"
+      ],
+      "extra": [
+        "Ojama King",
+        "Master of Oz",
+        "Sanwitch"
+      ]
+    }
+  }
+}

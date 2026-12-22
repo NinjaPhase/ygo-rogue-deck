@@ -51,6 +51,7 @@ impl Duel {
         if self.phase == Phase::Standby && phase != Phase::Standby {
             let turn = self.turn;
             self.avenged.retain(|a| a.owner != tp || a.in_standby == Some(turn));
+            self.spell_sent.retain(|a| a.owner != tp || a.in_standby == Some(turn));
             for m in self.players[tp].monsters.iter_mut().flatten() {
                 m.dealt_damage = m.dealt_damage.filter(|&t| t >= turn);
             }
@@ -221,8 +222,8 @@ impl Duel {
                 let card = m.card;
                 let fires = |e: &EffectDecl| e.trigger == trigger && !e.from_grave && !e.from_banished && e.during.is_some_and(|d| players_for(d.whose, p).contains(&tp));
                 let Some(c) = self.card(card) else { continue };
-                let due: Vec<(usize, bool)> = c.effects.iter().enumerate().filter(|(_, e)| fires(e)).map(|(k, e)| (k, e.maintenance)).collect();
-                for (effect, upkeep) in due {
+                let due: Vec<(usize, bool, bool)> = c.effects.iter().enumerate().filter(|(_, e)| fires(e)).map(|(k, e)| (k, e.maintenance, e.either_player)).collect();
+                for (effect, upkeep, turn_players) in due {
                     if trigger == Trigger::EndPhase && !self.end_effect_due(r, effect) {
                         continue;
                     }
@@ -235,7 +236,9 @@ impl Duel {
                         }
                         continue;
                     }
-                    self.spawn_effect(p, r, card, effect, None);
+                    // Ectoplasmer: the turn player's effect, whoever controls
+                    // the card (rule `turn-player-effects`).
+                    self.spawn_effect(if turn_players { tp } else { p }, r, card, effect, None);
                 }
             }
             // The GY's, for the cards that say so (Darklord Marie).
@@ -455,9 +458,22 @@ impl Duel {
 
     /// `player`'s hand size limit.
     pub fn hand_limit_of(&self, player: PlayerId) -> Option<usize> {
-        // Infinite Cards: no limit for anyone.
-        if self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoHandLimit) {
-            return None;
+        // Infinite Cards: no limit for anyone. Enervating Mist: 5 for its
+        // controller's opponent. Both: the last to resolve.
+        let mut last: Option<(usize, Option<usize>)> = None;
+        for (_, at, c) in self.continuous() {
+            let limit = match c {
+                Continuous::NoHandLimit => None,
+                Continuous::OpponentHandLimit { n } if at.player != player => Some(n.max(0) as usize),
+                _ => continue,
+            };
+            let order = self.field_card(at).and_then(|f| self.lasting.resolved_order.iter().position(|&u| u == f.uid)).map_or(0, |i| i + 1);
+            if last.is_none_or(|(o, _)| order >= o) {
+                last = Some((order, limit));
+            }
+        }
+        if let Some((_, limit)) = last {
+            return limit;
         }
         Some(self.lasting.hand_limit[player].unwrap_or(HAND_LIMIT))
     }
