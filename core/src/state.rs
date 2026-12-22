@@ -307,6 +307,10 @@ pub struct FieldCard {
     /// Unhappy Girl): held while it stays so.
     #[serde(default)]
     pub pinned: Vec<Tracked>,
+    /// The cards with `pins_flipped_monsters` that were face-up as it was
+    /// flipped face-up (Judgment of the Desert).
+    #[serde(default)]
+    pub desert: Vec<Tracked>,
     /// The last turn that ended with it face-up and no card in the hand of
     /// its controller, not the turn player: that turn, and who (The Agent
     /// of Wisdom - Mercury).
@@ -468,6 +472,7 @@ impl FieldCard {
             attacks_this_turn: 0,
             attacked_targets: Vec::new(),
             pinned: Vec::new(),
+            desert: Vec::new(),
             empty_hand_end: None,
             revived: false,
             turn_def: None,
@@ -501,6 +506,7 @@ impl FieldCard {
         self.base_stats = None;
         self.shields = 0;
         self.pinned.clear();
+        self.desert.clear();
         self.empty_hand_end = None;
         self.turn_def = None;
         self.switched.clear();

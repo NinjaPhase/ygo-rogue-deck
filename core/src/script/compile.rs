@@ -593,7 +593,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 pub const FUNCTIONS: &[&str] = &[
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
     "banished_when_it_leaves", "negate_opponents_targeting", "can_attack_directly", "second_attack", "spares_controllers_traps", "never_negated",
-    "pins_battled_monsters", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
+    "pins_battled_monsters", "to_defense_position", "spell_economics", "pins_flipped_monsters", "dora_of_fate", "low_normals_lost_in_battle", "boost_original_this_turn", "original_def_this_turn", "spell_activation_damage", "all_attributes_become", "damage_step_end_battled", "attacks_defense_position", "any_battle_damage",
     "counters_when_destroyed", "destroyed_by_card_of", "destroyed_after_flip", "face_up_destroyed", "equips_that_fit", "attacked_in_defense", "attacker_atk", "has_attacked", "discarded_to_graveyard",
     "defender_def", "equip_from_graveyard", "no_spell_cards", "lp_become_zero", "set_def_this_turn", "switch_stats_while_face_up",
     "would_discard", "would_damage", "standby_phases", "doubled", "normal_summoned", "declared_name", "declared_number", "excavate_summonable",
@@ -1536,12 +1536,20 @@ impl Cx<'_> {
             }
             // Forced Requisition.
             "discarded_from_hand" => {
-                let [who] = ev_args.as_slice() else { return self.err(&ev.pos, "`discarded_from_hand` takes whose: discarded_from_hand($user)") };
+                let usage = "`discarded_from_hand` takes whose, and by whose card effect: discarded_from_hand($user), discarded_from_hand($user, by = $opp)";
+                let (who, by) = match ev_args.as_slice() {
+                    [who] => (who, 0),
+                    [who, Expr { kind: ExprKind::Named(n, by), .. }] => match who_mask(by).filter(|_| n == "by") {
+                        Some(by) => (who, by),
+                        None => return self.err(&ev.pos, usage),
+                    },
+                    _ => return self.err(&ev.pos, usage),
+                };
                 let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
                 self.op(Op::Trigger);
                 put_smart(&mut self.out, op::event::HAND_DISCARD);
                 put_smart(&mut self.out, who);
-                put_smart(&mut self.out, 0);
+                put_smart(&mut self.out, by);
                 Ok(())
             }
             // Morale Boost: `equip_card_equipped($user)`,

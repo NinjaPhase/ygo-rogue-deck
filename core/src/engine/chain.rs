@@ -961,6 +961,7 @@ impl Duel {
             if kind == SummonKind::Flip {
                 self.spawn_trigger(r, card, Trigger::Flip, None);
                 self.spawn_trigger(r, card, Trigger::TurnedFaceUp, None);
+                self.mark_flipped(r);
             }
             // A Tribute Summon is a Normal Summon too (Gilford the
             // Lightning).

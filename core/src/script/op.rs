@@ -955,12 +955,25 @@ pub mod calls {
         // How many cards of the last `discard` went to a GY, not elsewhere
         // (Beckoning Light under Banisher of the Light).
         ("discarded_to_graveyard", "", 'i'),
+        // How many Level 2 or lower Normal Monsters of those players' were
+        // destroyed by battle this turn (Human-Wave Tactics).
+        ("low_normals_lost_in_battle", "p", 'i'),
     ];
 
     /// Actions: some wait for a player's answer.
     pub const ACTS: &[Call] = &[
         // Both players' LP change places (Reversal Quiz).
         ("swap_lp", "", 'n'),
+        // The face-up monster selected: in the user's next turn, the first
+        // Normal Summon of a monster 1 Level lower inflicts its Level x 500
+        // damage to the opponent (Dora of Fate).
+        ("dora_of_fate", "c", 'n'),
+        // Face-up monsters' original ATK and DEF go up by these, till the
+        // end of the turn (Thousand Energy, Triangle Power).
+        ("boost_original_this_turn", "cii", 'n'),
+        // Face-up monsters' original DEF becomes this till the end of the
+        // turn (Curse of Anubis).
+        ("original_def_this_turn", "ci", 'n'),
         // The damage the answered link would deal that player is dealt to
         // the other one (Barrel Behind the Door).
         ("reflect_effect_damage", "p", 'n'),
@@ -1515,6 +1528,17 @@ pub mod rule {
     /// attack or change its position while it stays in Attack Position (The
     /// Unhappy Girl).
     pub const PINS_BATTLED: u16 = 131;
+    /// `to_defense_position(<filter>)`: a face-up Attack Position monster it
+    /// holds for is changed to Defense Position whenever rules are checked
+    /// (Level Limit - Area B: `level >= 4`).
+    pub const TO_DEFENSE_POSITION: u16 = 132;
+    /// `spell_economics(this_card)`: its controller pays no LP to activate
+    /// Spell Cards (Spell Economics).
+    pub const SPELL_ECONOMICS: u16 = 133;
+    /// `pins_flipped_monsters(this_card)`: a monster flipped face-up while
+    /// this card was face-up on the field can't change its battle position
+    /// by its controller, while this card stays (Judgment of the Desert).
+    pub const PINS_FLIPPED: u16 = 134;
     /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
     /// that needs nothing else is added here and read with `rule_holds`,
     /// `live_rules` or `own_rule`.
@@ -1602,6 +1626,9 @@ pub mod rule {
         ("spares_controllers_traps", SPARES_CONTROLLERS_TRAPS),
         ("never_negated", NEVER_NEGATED),
         ("pins_battled_monsters", PINS_BATTLED),
+        ("to_defense_position", TO_DEFENSE_POSITION),
+        ("spell_economics", SPELL_ECONOMICS),
+        ("pins_flipped_monsters", PINS_FLIPPED),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -2415,6 +2442,9 @@ tests! {
     QUICK_PLAY = "quick_play",
     // The attacking monster, its attack a direct one (Piranha Army).
     ATTACKING_DIRECTLY = "attacking_directly",
+    // The monster that last inflicted battle damage by a direct attack
+    // (Des Counterblow).
+    HIT_DIRECTLY = "hit_directly",
     // Face-up as the last turn ended, its controller, the same as now, with
     // no card in their hand (The Agent of Wisdom - Mercury).
     HELD_WITH_EMPTY_HAND = "held_with_empty_hand",

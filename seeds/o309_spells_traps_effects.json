@@ -1,0 +1,131 @@
+{
+  "name": "Pharaoh's Inheritance Spells and Traps",
+  "seed": 3091,
+  "desc": "Turn 3, your Main Phase 1. Special Hurricane (discard 1; destroys Special Summoned monsters), Order to Charge (Tribute a Normal Monster to destroy a monster), Dust Barrier, Soul Reversal (your GY has Man-Eater Bug and Morphing Jar), Spell Economics (try Enchanting Fitting Room for free), Blessings of the Nile (their Delinquent Duo makes you discard), 7 (two already face-up; activate the third to draw 3), Level Limit - Area B, Enchanting Fitting Room, The Law of the Normal (needs 5 Level 2 or lower Normal Monsters: add them), Dark Magic Attack (Dark Magician on your side), Delta Attacker (3 Silver Fangs), Thousand Energy, Triangle Power, The First Sarcophagus (the Second and Third are in your Deck; its Summon of Spirit of the Pharaoh waits for that card's script), Judgment of the Desert, Human-Wave Tactics, Curse of Anubis, Desert Sunlight, Labyrinth of Nightmare, Soul Resurrection, Order to Smash (Set Traps: Set them, then wait a turn). Their side: Des Counterblow and Dora of Fate (Set). Sword of the Soul-Eater is not scripted.",
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "Special Hurricane",
+        "Order to Charge",
+        "Dust Barrier",
+        "Soul Reversal",
+        "Spell Economics",
+        "Blessings of the Nile",
+        "Level Limit - Area B",
+        "Enchanting Fitting Room",
+        "The Law of the Normal",
+        "Dark Magic Attack",
+        "Delta Attacker",
+        "Thousand Energy",
+        "Triangle Power",
+        "The First Sarcophagus",
+        "Judgment of the Desert",
+        "Human-Wave Tactics",
+        "Curse of Anubis",
+        "Desert Sunlight",
+        "Labyrinth of Nightmare",
+        "Soul Resurrection",
+        "Order to Smash",
+        "7",
+        "Dora of Fate",
+        "Silver Fang"
+      ],
+      "monsters": [
+        {
+          "card": "Silver Fang",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "atk",
+          "zone": 1
+        },
+        {
+          "card": "Silver Fang",
+          "pos": "atk",
+          "zone": 2
+        },
+        {
+          "card": "Dark Magician",
+          "pos": "atk",
+          "zone": 3
+        },
+        {
+          "card": "Hane-Hane",
+          "pos": "atk",
+          "zone": 4
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "7",
+          "up": true,
+          "zone": 0
+        },
+        {
+          "card": "7",
+          "up": true,
+          "zone": 1
+        }
+      ],
+      "graveyard": [
+        "Man-Eater Bug",
+        "Morphing Jar",
+        "Mushroom Man",
+        "Mokey Mokey"
+      ],
+      "deck": [
+        "The Second Sarcophagus",
+        "The Third Sarcophagus",
+        "Silver Fang",
+        "Mystic Clown",
+        "Baby Dragon",
+        "Ancient Elf",
+        "Mushroom Man",
+        "Mokey Mokey",
+        "Two-Mouth Darkruler"
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [
+        "Delinquent Duo",
+        "Raigeki"
+      ],
+      "monsters": [
+        {
+          "card": "Mystic Clown",
+          "pos": "atk",
+          "zone": 0
+        },
+        {
+          "card": "Giant Soldier of Stone",
+          "pos": "atk",
+          "zone": 1
+        }
+      ],
+      "spell_traps": [
+        {
+          "card": "Des Counterblow",
+          "zone": 0
+        },
+        {
+          "card": "Dora of Fate",
+          "zone": 1
+        }
+      ],
+      "deck": [
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ]
+    }
+  }
+}

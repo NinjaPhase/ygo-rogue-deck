@@ -554,6 +554,7 @@ impl Duel {
                 }
                 Todo::SummonDone { r, card, kind } => {
                     self.flip_summon_fans(&[(r, card)], kind, ev);
+                    self.dora_summoned(&[(r, card)], kind, ev);
                     self.summon_done(vec![(r, card)], kind)
                 }
                 // Its source is the card's GY, for what it looks at there.
@@ -600,6 +601,9 @@ impl Duel {
                         if let Some(union) = self.union_shield(r, true) {
                             self.destroy(union, false, ev);
                             continue;
+                        }
+                        if self.card(card).is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Normal) && c.level <= 2) {
+                            self.lasting.low_losses.push((r.player, self.turn));
                         }
                         let owner = self.owner_of(r);
                         // The monster that destroyed it (Insect Queen).
@@ -781,6 +785,11 @@ impl Duel {
         for r in monsters(self) {
             if self.field_card(r).is_some_and(|f| f.position == Position::FaceUpDefense) && self.rule_on(rule::TO_ATTACK_POSITION, r) {
                 self.turn_to(r, Position::FaceUpAttack, ev);
+            }
+        }
+        for r in monsters(self) {
+            if self.field_card(r).is_some_and(|f| f.position == Position::FaceUpAttack) && self.rule_on(rule::TO_DEFENSE_POSITION, r) {
+                self.turn_to(r, Position::FaceUpDefense, ev);
             }
         }
         for r in monsters(self) {

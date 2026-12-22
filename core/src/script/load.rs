@@ -444,8 +444,9 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             }
             // A Trap's activation answers it (a happening); afterwards,
             // face-up, each discard.
-            Some([ev, w, _]) if ev == event::HAND_DISCARD && i > 0 => {
+            Some([ev, w, k]) if ev == event::HAND_DISCARD && i > 0 => {
                 d.whose = controller(w);
+                d.event_by = controller(k);
                 Trigger::Discards
             }
             // What a Set Trap answers once the duel is open again (Numinous

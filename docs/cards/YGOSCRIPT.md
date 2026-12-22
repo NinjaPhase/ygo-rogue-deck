@@ -31,7 +31,8 @@ guide book, Champion of Black Magic, Duel Monsters 7 Gekkou-ban, The
 Valuable Book 5, the Yu-Gi-Oh! Duel Monsters card book). Also Pharaonic
 Guardian, Invader of Darkness (2003-07-17) and The Sanctuary in the Sky
 (2003-11-20), with The Valuable Book 6 and what is new in Structure Deck:
-Yugi and Joey Volume 2.
+Yugi and Joey Volume 2, and Pharaoh's Inheritance's Spells and Traps (but Sword of the Soul-Eater).
+A card named by digits only ("7") is written `card 7 { ... }` and `name == 7`.
 The sources in `core/scripts/` are the best examples: search them for a
 card like yours.
 
@@ -287,6 +288,7 @@ A filter is a test on one card, written with tests, properties and
 | `sent_from_owners_field` | In a GY, sent there this turn from its owner's Monster Zones (Pinch Hopper) |
 | `quick_play` | A Quick-Play Spell (Invader of Darkness) |
 | `attacking_directly` | The attacker of a direct attack (Piranha Army) |
+| `hit_directly` | The monster that last inflicted battle damage by a direct attack (Des Counterblow: `count(hit_directly, $event.card)`) |
 | `held_with_empty_hand` | It was face-up as the last turn, the opponent's, ended, its controller with no cards in the hand (The Agent of Wisdom - Mercury) |
 | `control_can_change` | Its control can switch (not Mataza the Zapper or Blindly Loyal Goblin: Enemy Controller) |
 
@@ -456,7 +458,7 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `tributed_for_summon(this)` | It was Tributed for a Tribute Summon or Set, by either player; `$user` is who controlled it, `$event.card` the monster summoned (Skull Knight #2: `$event.card.race == FIEND`; Zolga: `count(face_up, $event.card) > 0`, not a Set) |
 | `normal_draw(this)` | In its controller's Draw Phase, before the normal draw, while this card is face-up on the field: using the effect gives up that draw (Freed the Matchless General, rule `freed-draw`) |
 | `damage_calculation(this)` | At the start of damage calculation, when it attacks or is attacked (The Hunter with 7 Weapons, Cipher Soldier); it resolves before either player's damage calculation window (rule `damage-calculation-boosts`) |
-| `discarded_from_hand(who)` | `who` discarded (Forced Requisition, Magical Thorn); `discarded()` is how many, `reset_discarded()` marks them answered |
+| `discarded_from_hand(who[, by = who])` | `who` discarded (Forced Requisition, Magical Thorn); `by = $opp` only for discards by the opponent's card effects, not as costs (Blessings of the Nile); `discarded()` is how many, `reset_discarded()` marks them answered |
 | `returned_to_hand(who, by = who)` | `who`'s cards returned to the hand by `by`'s effect (Major Riot) |
 | `control_changed(this)` | This card changed control (Ameba) |
 | `equipped(this)` | An Equip Card was put on this card; `$event.card` the Equip Card |
@@ -834,6 +836,12 @@ face-up monster on the field (both sides unless a player is given). A
 | `cannot_attack(who)`, `cannot_attack(filter[, who])`, `cannot_attack(equipped \| linked)` | |
 | `cannot_be_attacked(condition)`, `unaffected_by_spells(condition)` | Deepsea Warrior, The Legendary Fisherman |
 | `cannot_change_position(filter)` | Thousand-Eyes Restrict |
+| `to_defense_position(filter)` | Face-up Attack Position monsters matching are turned to Defense Position and stay (Level Limit - Area B) |
+| `spell_economics(this_card)` | Its controller pays no LP to activate Spell Cards (Spell Economics) |
+| `pins_flipped_monsters(this_card)` | Monsters flipped face-up while it is face-up can't be changed in position by their controller (Judgment of the Desert) |
+| `dora_of_fate(target)` | Records the monster's Level for its controller's next-turn Normal Summon of 1 Level lower, dealing 500 x Level (Dora of Fate) |
+| `boost_original_this_turn(filter, atk, def)`, `original_def_this_turn(filter, def)` | Change original ATK/DEF for the turn (Thousand Energy, Curse of Anubis) |
+| `low_normals_lost_in_battle(who)` | How many Level 2 or lower Normal Monsters of `who` were destroyed by battle this turn (Human-Wave Tactics) |
 | `lock_position(race == DRAGON, defense)`, `lock_position(equipped \| linked)` | Dragon Capture Jar, Spellbinding Circle |
 | `direct_attack(this)` | It can attack directly |
 | `attack_half_target(equipped)` | When its monster attacks a monster, it gains half that monster's ATK (rounded up) during damage calculation only; each copy adds its own; Reverse Trap turns it to a loss (Metalmorph, rule `metalmorph`) |

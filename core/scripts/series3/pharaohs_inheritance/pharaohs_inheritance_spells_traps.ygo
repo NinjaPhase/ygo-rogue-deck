@@ -1,0 +1,314 @@
+// Pharaoh's Inheritance (OCG, 2003-11-20): 26 of the 27 Spell and Trap cards with
+// effects (309-029 to 309-055). Its monsters are in pharaohs_inheritance.ygo.
+// Sword of the Soul-Eater is left unscripted: the number of monsters its cost Tributes is not kept for the resolution.
+// Labels are the cards' text in the database.
+
+// Spells.
+
+card special_hurricane {
+    effect {
+        label: "Discard 1 card from your hand. Destroy all Special Summoned monsters on the field.";
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [ destroy(all(monster & special_summoned, ($user | $opp).monster_zone)) ];
+    }
+}
+
+card order_to_charge {
+    effect {
+        label: "Target 1 non-Token Normal Monster you control; Tribute that Normal Monster, and if you do, destroy 1 monster your opponent controls.";
+        speed: quick;
+        resolve: [
+            target(face_up & monster & normal & !token, 1, $user.monster_zone, 1),
+            tribute($target.1, 1),
+            count(card, $out.1) > 0,
+            destroy(select(monster, 1, $opp.monster_zone))
+        ];
+    }
+}
+
+card dust_barrier {
+    effect {
+        label: "Face-up Normal Monsters on the field are unaffected by your opponent's Spell Cards. This card is destroyed during your second Standby Phase after activation.";
+        resolve: [];
+        continuous: [ unaffected_by_opponents_spells(face_up & monster & normal) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($user.standby_phase), standby_phases() == 2 ];
+        resolve: [ destroy(this) ];
+    }
+}
+
+card soul_reversal {
+    effect {
+        label: "Return 1 Flip Effect Monster from your Graveyard to the top of your Deck.";
+        speed: quick;
+        condition: [ count(flip, $user.graveyard) > 0 ];
+        resolve: [ to_deck_top(select(flip, 1, $user.graveyard)) ];
+    }
+}
+
+card spell_economics {
+    effect {
+        label: "You do not pay Life Points to activate Spell Cards.";
+        continuous: [ spell_economics(this_card) ];
+    }
+}
+
+card blessings_of_the_nile {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Each time card(s) are discarded from your hand to the Graveyard by the effect of a card controlled by your opponent, increase your Life Points by 1000 points.";
+        condition: [ when(discarded_from_hand($user, by = $opp)) ];
+        resolve: [ gain_lp($user, 1000), reset_discarded() ];
+    }
+}
+
+card 7 {
+    effect {
+        label: "When there are 3 face-up \"7\" cards on your side of the field, draw 3 cards from your Deck. Then destroy all \"7\" cards.";
+        resolve: [
+            if(count(face_up & name == 7, $user.spell_trap_zone) == 3, [
+                draw($user, 3),
+                destroy(all(name == 7, $user.field))
+            ])
+        ];
+    }
+    effect {
+        label: "When this card is sent directly from the field to your Graveyard, increase your Life Points by 700 points.";
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        resolve: [ gain_lp($user, 700) ];
+    }
+}
+
+card level_limit_area_b {
+    effect {
+        label: "Change all face-up Level 4 or higher monsters to Defense Position.";
+        continuous: [ to_defense_position(face_up & level >= 4), cannot_change_position(face_up & level >= 4) ];
+    }
+}
+
+card enchanting_fitting_room {
+    effect {
+        label: "Pay 800 LP; excavate the top 4 cards of your Deck and Special Summon all excavated Level 3 or lower Normal Monsters, also, after that, shuffle the rest back into your Deck.";
+        cost: [ pay_lp($user, 800) ];
+        resolve: [
+            reveal(top_of_deck($user, 4), 1),
+            if(free_zones($user) > 0, [
+                if(count(monster & normal & level <= 3, $out.1) > free_zones($user), [
+                    keep(select(monster & normal & level <= 3, free_zones($user), $out.1), 2),
+                    send_to_graveyard(all(monster & normal & level <= 3, $out.1) - $out.2),
+                    special_summon($out.2)
+                ], [
+                    special_summon(all(monster & normal & level <= 3, $out.1))
+                ])
+            ], [
+                send_to_graveyard(all(monster & normal & level <= 3, $out.1))
+            ]),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+card the_law_of_the_normal {
+    effect {
+        label: "You can only activate this card while there are 5 face-up Level 2 or lower Normal Monsters on your side of the field. Both players discard all cards in their hands, and destroy all cards on the field except Level 2 or lower Normal Monsters.";
+        condition: [ count(face_up & monster & normal & level <= 2, $user.monster_zone) >= 5 ];
+        resolve: [
+            discard(all(card, ($user | $opp).hand)),
+            destroy(all(!(face_up & monster & normal & level <= 2) & !this_card, ($user | $opp).field))
+        ];
+    }
+}
+
+card dark_magic_attack {
+    effect {
+        label: "If you control \"Dark Magician\": Destroy all Spells and Traps your opponent controls.";
+        condition: [ count(face_up & name == dark_magician, $user.monster_zone) > 0 ];
+        resolve: [ destroy(all(spell | trap, $opp.field)) ];
+    }
+}
+
+card delta_attacker {
+    effect {
+        label: "You can only activate this card while there are 3 Normal Monsters of the same name (except Tokens) on your side of the field. The 3 Normal Monsters of the same name can attack your opponent's Life Points directly during the turn this card is activated.";
+        condition: [ count(face_up & monster & normal & !token & count(face_up & monster & normal & !token & name == outer.name, $user.monster_zone) >= 3, $user.monster_zone) > 0 ];
+        resolve: [ direct_attack_this_turn(all(face_up & monster & normal & !token & count(face_up & monster & normal & !token & name == outer.name, $user.monster_zone) >= 3, $user.monster_zone)) ];
+    }
+}
+
+card thousand_energy {
+    effect {
+        label: "Increase the original ATK and DEF of all face-up Level 2 Normal Monsters (except Tokens) on your side of the field by 1000 points until the End Phase. Destroy all Level 2 Normal Monsters on your side of the field during the End Phase.";
+        resolve: [
+            boost_original_this_turn(all(face_up & monster & normal & !token & level == 2, $user.monster_zone), 1000, 1000),
+            at_end_phase_this_turn($user)
+        ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ destroy(all(face_up & monster & normal & level == 2, $user.monster_zone)) ];
+    }
+}
+
+card triangle_power {
+    effect {
+        label: "Increase the original ATK and DEF of all face-up Level 1 Normal Monsters (except Tokens) on your side of the field by 2000 points until the End Phase. Destroy all Level 1 Normal Monsters on your side of the field during the End Phase.";
+        resolve: [
+            boost_original_this_turn(all(face_up & monster & normal & !token & level == 1, $user.monster_zone), 2000, 2000),
+            at_end_phase_this_turn($user)
+        ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ destroy(all(face_up & monster & normal & level == 1, $user.monster_zone)) ];
+    }
+}
+
+card the_third_sarcophagus {
+    summon_condition: special_only(by = the_first_sarcophagus);
+}
+
+card the_second_sarcophagus {
+    summon_condition: special_only(by = the_first_sarcophagus);
+}
+
+// Traps.
+
+card the_first_sarcophagus {
+    lists: { the_second_sarcophagus: mention, the_third_sarcophagus: mention, spirit_of_the_pharaoh: special_summon };
+    effect {
+        label: "If 1 Sarcophagus card is removed from your side of the field, all of them on your side of the field are sent to the Graveyard.";
+        resolve: [];
+        continuous: [ leave_together(name == the_first_sarcophagus | name == the_second_sarcophagus | name == the_third_sarcophagus) ];
+    }
+    effect {
+        label: "During each of your opponent's End Phases, place 1 card face-up on your side of the field from your hand or Deck in this order: \"The Second Sarcophagus\", \"The Third Sarcophagus\".";
+        condition: [ during($opp.end_phase), free_spell_trap_zones($user) > 0, !on_field(name == the_third_sarcophagus, $user) ];
+        resolve: [
+            place_face_up(select(
+                name == the_second_sarcophagus & !on_field(name == the_second_sarcophagus, $user)
+                | name == the_third_sarcophagus & on_field(name == the_second_sarcophagus, $user) & !on_field(name == the_third_sarcophagus, $user),
+                1, $user.hand | $user.deck, select = true))
+        ];
+    }
+    effect {
+        label: "When you have all 3 Sarcophagus cards on your side of the field, send all Sarcophagus cards on your side of the field to the Graveyard to Special Summon 1 \"Spirit of the Pharaoh\" from your hand or Deck.";
+        condition: [ during($opp.end_phase), on_field(name == the_second_sarcophagus, $user), on_field(name == the_third_sarcophagus, $user) ];
+        cost: [ send_to_graveyard(all(face_up & (name == the_first_sarcophagus | name == the_second_sarcophagus | name == the_third_sarcophagus), $user.spell_trap_zone)) ];
+        resolve: [ special_summon(select(name == spirit_of_the_pharaoh, 1, $user.hand | $user.deck, select = true)) ];
+    }
+}
+
+card dora_of_fate {
+    effect {
+        label: "You can only activate this card during your opponent's turn. Select 1 face-up monster on your opponent's side of the field. When you Normal Summon a monster that is 1 Level lower than the selected monster during your next turn, inflict damage to your opponent's Life Points equal to the Level of the selected monster x 500 points.";
+        condition: [ turn_of($opp) ];
+        resolve: [
+            target(face_up & monster & level >= 2, 1, $opp.monster_zone, 1),
+            dora_of_fate($target.1)
+        ];
+    }
+}
+
+card judgment_of_the_desert {
+    effect {
+        label: "The Battle Positions of face-up monsters that are flipped face-up after activation of this card cannot be changed, except with a card effect.";
+        resolve: [];
+        continuous: [ pins_flipped_monsters(this_card) ];
+    }
+}
+
+card human_wave_tactics {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "During the End Phase of each turn, select a number of Level 2 or lower Normal Monsters from your Deck equal to the number of your Level 2 or lower Normal Monsters destroyed as a result of battle during that turn, and Special Summon them to your side of the field. The Deck is then shuffled.";
+        condition: [ during(($user | $opp).end_phase), low_normals_lost_in_battle($user) > 0 ];
+        resolve: [
+            if(count(monster & normal & level <= 2, $user.deck) >= low_normals_lost_in_battle($user) & free_zones($user) >= low_normals_lost_in_battle($user), [
+                special_summon(select(monster & normal & level <= 2, low_normals_lost_in_battle($user), $user.deck, select = true))
+            ]),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+card curse_of_anubis {
+    effect {
+        label: "Change all Effect Monsters on the field to Defense Position. Until the end of this turn, the original DEF of those monsters becomes 0, also their battle positions cannot be changed.";
+        resolve: [
+            change_position(all(face_up & monster & effect, ($user | $opp).monster_zone), position = defense),
+            original_def_this_turn(all(face_up & monster & effect, ($user | $opp).monster_zone), 0),
+            keep_position(all(face_up & monster & effect, ($user | $opp).monster_zone), until = end_of_turn)
+        ];
+    }
+}
+
+card desert_sunlight {
+    effect {
+        label: "All monsters on your side of the field are changed to face-up Defense Position.";
+        resolve: [
+            flip(all(face_down & monster, $user.monster_zone)),
+            change_position(all(face_up & monster & attack_position, $user.monster_zone), position = defense)
+        ];
+    }
+}
+
+card des_counterblow {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Destroy any monster that inflicts Battle Damage to a player's Life Points by attacking directly.";
+        condition: [ when(any_battle_damage($user | $opp)), count(hit_directly, $event.card) > 0 ];
+        resolve: [ destroy(all(on_field, $event.card)) ];
+    }
+}
+
+card labyrinth_of_nightmare {
+    effect {
+        label: "Activate this card.";
+        resolve: [];
+    }
+    effect {
+        label: "Once per turn, during each player's End Phase: Change the battle positions of all face-up monsters the turn player controls.";
+        condition: [ during($user.end_phase), count(face_up & monster, $user.monster_zone) > 0 ];
+        resolve: [ change_position(all(face_up & monster, $user.monster_zone), position = other) ];
+    }
+    effect {
+        label: same;
+        condition: [ during($opp.end_phase), count(face_up & monster, $opp.monster_zone) > 0 ];
+        resolve: [ change_position(all(face_up & monster, $opp.monster_zone), position = other) ];
+    }
+}
+
+card soul_resurrection {
+    effect {
+        label: "Activate this card by targeting 1 Normal Monster in your Graveyard; Special Summon it in Defense Position. When this card leaves the field, destroy that monster. When that monster is destroyed, destroy this card.";
+        resolve: [
+            target(monster & normal & summonable, 1, $user.graveyard, 1),
+            link(special_summon($target.1, position = defense), destroy_when = leaves)
+        ];
+    }
+}
+
+card order_to_smash {
+    effect {
+        label: "Target 1 Level 2 or lower non-Token Normal Monster you control; Tribute that Normal Monster, and if you do, destroy up to 2 Spells/Traps your opponent controls.";
+        resolve: [
+            target(face_up & monster & normal & !token & level <= 2, 1, $user.monster_zone, 1),
+            tribute($target.1, 1),
+            count(card, $out.1) > 0,
+            destroy(select(spell | trap, 2, $opp.field, up_to = true))
+        ];
+    }
+}

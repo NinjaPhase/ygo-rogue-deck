@@ -35,6 +35,9 @@ pub(super) struct Ctx {
     /// A cost is being paid: a `this_turn(...)` in it is an oath, gone if
     /// the activation is negated (Burst Stream of Destruction).
     pub(super) paying: bool,
+    /// The cost is a Spell Card's activation under Spell Economics: no LP
+    /// is paid.
+    pub(super) free_lp: bool,
     /// The GY monsters a `special_summon` already Tributed for (Tyrant
     /// Dragon), while it waits on more answers.
     pub(super) grave_paid: Vec<CardRef>,
@@ -71,6 +74,7 @@ impl Ctx {
             pick_done: false,
             procedure: false,
             paying: false,
+            free_lp: false,
             grave_paid: Vec::new(),
             tossed: None,
         }

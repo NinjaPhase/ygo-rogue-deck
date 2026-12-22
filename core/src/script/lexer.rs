@@ -123,7 +123,16 @@ pub fn lex(file: &str, src: &str) -> Result<Vec<Token>, Error> {
             // `30_000_year_white_turtle` is a name; `30000` a number.
             let w = word(i);
             let n = w.len();
-            if w.bytes().all(|b| b.is_ascii_digit()) {
+            // A card named by digits only ("7"): after `card`, or after
+            // `name ==` / `name !=`, it is a name.
+            let is_name = match out.as_slice() {
+                [.., Token { tok: Tok::Ident(k), .. }] if k == "card" => true,
+                [.., Token { tok: Tok::Ident(k), .. }, Token { tok: Tok::EqEq | Tok::Ne, .. }] if k == "name" => true,
+                _ => false,
+            };
+            if is_name {
+                (Tok::Ident(w), n)
+            } else if w.bytes().all(|b| b.is_ascii_digit()) {
                 let v = w.parse::<i64>().map_err(|_| err(tl, tc, format!("bad number `{w}`")))?;
                 (Tok::Int(v), n)
             } else {

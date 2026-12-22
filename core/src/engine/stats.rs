@@ -74,6 +74,11 @@ impl Duel {
             Some(&(_, _, n)) if k_orig == 0 => n,
             _ => base,
         };
+        // Its original DEF as an effect set it for this turn.
+        let base = match self.tracked(r).and_then(|t| self.lasting.turn_base_def.iter().rev().find(|&&(u, turn, _)| u == t && turn == self.turn)) {
+            Some(&(_, _, n)) if k_orig == 1 => n,
+            _ => base,
+        };
         // Cat's Ear Tribe: the original ATK of the opponent's monster
         // battling it in that monster's turn, in the Damage Step.
         let base = if k == 0 && self.cats_ear_battler(r) { 200 } else { base };
@@ -675,6 +680,7 @@ impl Duel {
             || self.position_locks.iter().any(|&(p, turn)| p == r.player && self.turn == turn)
             || self.rule_holds(rule::NO_POSITION_CHANGE, r)
             || self.pinned(r)
+            || self.desert_pinned(r)
     }
 
     /// The card a monster equipped to the monster at `r` as a card, if it
@@ -890,6 +896,16 @@ impl Duel {
     pub(super) fn original_atk_now(&self, r: CardRef) -> i32 {
         let base = self.field_card(r).and_then(|m| m.base_stats).map_or(self.base_atk(r), |b| b[0]);
         match self.tracked(r).and_then(|t| self.lasting.turn_base_atk.iter().rev().find(|&&(u, turn, _)| u == t && turn == self.turn)) {
+            Some(&(_, _, n)) => n,
+            None => base,
+        }
+    }
+
+    /// The original DEF of the monster at `r` now, as printed or as an effect
+    /// made it.
+    pub(super) fn original_def_now(&self, r: CardRef) -> i32 {
+        let base = self.field_card(r).and_then(|m| m.base_stats).map_or(self.base_def(r), |b| b[1]);
+        match self.tracked(r).and_then(|t| self.lasting.turn_base_def.iter().rev().find(|&&(u, turn, _)| u == t && turn == self.turn)) {
             Some(&(_, _, n)) => n,
             None => base,
         }

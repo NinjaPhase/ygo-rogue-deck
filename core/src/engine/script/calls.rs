@@ -239,6 +239,7 @@ impl Duel {
             }
             card_test::QUICK_PLAY => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&Subtype::QuickPlay)),
             card_test::ATTACKING_DIRECTLY => self.attacking() == Some((r, AttackTarget::Direct)),
+            card_test::HIT_DIRECTLY => self.tracked(r).is_some_and(|t| self.lasting.direct_hit == Some(t)),
             card_test::HELD_WITH_EMPTY_HAND => {
                 self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up() && f.empty_hand_end == Some((self.turn.saturating_sub(1), r.player)))
             }
@@ -411,6 +412,10 @@ impl Duel {
                 Value::Int(self.lasting.attacked.iter().any(|(p, n)| ps.contains(p) && *n == name) as i32)
             }
             "discarded_to_graveyard" => Value::Int(self.lasting.discarded_to_grave as i32),
+            "low_normals_lost_in_battle" => {
+                let ps = as_players(st.stack.pop());
+                Value::Int(self.lasting.low_losses.iter().filter(|&&(p, t)| t == self.turn && ps.contains(&p)).count() as i32)
+            }
             "destroyed_after_flip" => Value::Int(self.fell(env).is_some_and(|f| f.flipped) as i32),
             "face_up_destroyed" => {
                 let ps = as_players(st.stack.pop());
@@ -457,6 +462,14 @@ impl Duel {
         let (me, turn) = (ctx.me, self.turn);
         let face_up = |d: &Self, r: CardRef| r.loc == Location::Monster && d.field_card(r).is_some_and(|m| m.position.is_face_up());
         match name {
+            "dora_of_fate" => {
+                if let Some(&r) = as_cards(st.stack.pop()).first().filter(|&&r| face_up(self, r)) {
+                    let level = self.level_of(r) as i32;
+                    if level > 1 {
+                        self.lasting.dora.push((me, level, turn + 1, ctx.card));
+                    }
+                }
+            }
             "swap_lp" => {
                 let lp = [self.players[0].lp, self.players[1].lp];
                 for p in 0..2 {
@@ -744,6 +757,29 @@ impl Duel {
             "must_attack_only" => {
                 if let Some(t) = as_cards(st.stack.pop()).into_iter().find(|r| r.loc == Location::Monster).and_then(|r| self.tracked(r)) {
                     self.lasting.attack_only = Some((opponent(me), t, turn));
+                }
+            }
+            "boost_original_this_turn" => {
+                let def = as_int(st.stack.pop());
+                let atk = as_int(st.stack.pop());
+                for r in as_cards(st.stack.pop()) {
+                    if face_up(self, r)
+                        && let Some(t) = self.tracked(r)
+                    {
+                        let (a, d) = (self.original_atk_now(r), self.original_def_now(r));
+                        self.lasting.turn_base_atk.push((t, turn, (a + atk).max(0)));
+                        self.lasting.turn_base_def.push((t, turn, (d + def).max(0)));
+                    }
+                }
+            }
+            "original_def_this_turn" => {
+                let n = as_int(st.stack.pop());
+                for r in as_cards(st.stack.pop()) {
+                    if face_up(self, r)
+                        && let Some(t) = self.tracked(r)
+                    {
+                        self.lasting.turn_base_def.push((t, turn, n.max(0)));
+                    }
                 }
             }
             "swap_original_atk" => {

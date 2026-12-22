@@ -651,6 +651,7 @@ impl Duel {
             {
                 self.spawn_trigger(at, card, Trigger::Flip, None);
                 self.spawn_trigger(at, card, Trigger::TurnedFaceUp, None);
+                self.mark_flipped(at);
             }
         }
         // The monster attacked: its `when(attacked(this))` effect, from the

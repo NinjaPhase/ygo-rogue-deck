@@ -128,6 +128,9 @@ pub(super) struct Lasting {
     pub(super) turn_base_atk: Vec<(Tracked, u32, i32)>,
     /// DEF set till the end of that turn (Unity).
     pub(super) turn_def: Vec<(Tracked, u32, i32)>,
+    /// A monster's original DEF as an effect made it for a turn (Curse of
+    /// Anubis, Thousand Energy).
+    pub(super) turn_base_def: Vec<(Tracked, u32, i32)>,
     /// Cards that can't be activated in that turn (Fairy of the Spring's
     /// Equip Spell).
     pub(super) no_activation: Vec<(Tracked, u32)>,
@@ -198,6 +201,12 @@ pub(super) struct Lasting {
     /// lets them.
     pub(super) rolling: Option<Rolling>,
     pub(super) redo_card: CardId,
+    /// Dora of Fate: who, the Level selected, the turn it applies in, the
+    /// card.
+    pub(super) dora: Vec<(PlayerId, i32, u32, CardId)>,
+    /// Level 2 or lower Normal Monsters destroyed by battle: their
+    /// controller and the turn (Human-Wave Tactics).
+    pub(super) low_losses: Vec<(PlayerId, u32)>,
     /// The "Archfiend" dice already rolled for the link resolving.
     pub(super) archfiend_rolls: usize,
     /// Cards leaving the field that are banished wherever they go (Dark
@@ -514,6 +523,54 @@ impl Duel {
             .any(|g| self.field_card(g).is_some_and(|f| f.position == Position::FaceUpAttack && f.pinned.contains(&t)) && !self.negated_at(g))
     }
 
+    /// Dora of Fate: a Normal Summon, in the turn after it was used, of a
+    /// monster 1 Level lower than the one selected: damage, once.
+    pub(super) fn dora_summoned(&mut self, group: &[(CardRef, CardId)], kind: SummonKind, ev: &mut Vec<Event>) {
+        let turn = self.turn;
+        self.lasting.dora.retain(|&(_, _, t, _)| t >= turn);
+        if kind != SummonKind::Normal || self.lasting.dora.is_empty() {
+            return;
+        }
+        for &(r, _) in group {
+            let level = self.level_of(r) as i32;
+            if let Some(k) = self.lasting.dora.iter().position(|&(p, l, t, _)| p == r.player && t == turn && l - 1 == level) {
+                let (p, l, _, card) = self.lasting.dora.remove(k);
+                self.lasting.damage_by = Some(card);
+                self.take_damage(opponent(p), l * 500, false, ev);
+                self.lasting.damage_by = None;
+            }
+        }
+    }
+
+    /// Spell Economics: `p` pays no LP to activate the Spell Card `id`.
+    pub(super) fn spell_economics_for(&self, p: PlayerId, id: CardId) -> bool {
+        self.card(id).is_some_and(|c| c.kind == CardKind::Spell) && self.live_rules(rule::SPELL_ECONOMICS).iter().any(|&(at, _)| at.player == p)
+    }
+
+    /// The monster at `r` was flipped face-up: each face-up card with
+    /// `pins_flipped_monsters` on the field holds it (Judgment of the Desert).
+    pub(super) fn mark_flipped(&mut self, r: CardRef) {
+        if r.loc != Location::Monster || self.rules(rule::PINS_FLIPPED).is_empty() {
+            return;
+        }
+        let holders: Vec<Tracked> = self.live_rules(rule::PINS_FLIPPED).into_iter().filter(|&(at, _)| !self.unresolved(at)).filter_map(|(at, _)| self.tracked(at)).collect();
+        if let Some(m) = self.field_card_mut(r) {
+            for t in holders {
+                if !m.desert.contains(&t) {
+                    m.desert.push(t);
+                }
+            }
+        }
+    }
+
+    /// The face-up monster at `r` was flipped face-up under a card of
+    /// `pins_flipped_monsters` that is still on the field: its controller
+    /// can't change its position (Judgment of the Desert).
+    pub(super) fn desert_pinned(&self, r: CardRef) -> bool {
+        let Some(m) = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up() && !m.desert.is_empty()) else { return false };
+        self.live_rules(rule::PINS_FLIPPED).into_iter().any(|(at, _)| self.tracked(at).is_some_and(|t| m.desert.contains(&t)))
+    }
+
     /// Control of the monster at `r` can't switch now (Mataza the Zapper).
     pub(super) fn control_locked(&self, r: CardRef) -> bool {
         self.rule_on(rule::CONTROL_LOCKED, r)
@@ -525,6 +582,9 @@ impl Duel {
             for m in self.players[p].monsters.iter_mut().flatten() {
                 if m.position != Position::FaceUpAttack && !m.pinned.is_empty() {
                     m.pinned.clear();
+                }
+                if !m.position.is_face_up() && !m.desert.is_empty() {
+                    m.desert.clear();
                 }
             }
         }

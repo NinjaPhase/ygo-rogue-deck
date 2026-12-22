@@ -58,6 +58,7 @@ mod ygoscript_mythological_age;
 mod ygoscript_pharaonic_guardian;
 mod ygoscript_power_of_the_guardian;
 mod ygoscript_the_new_ruler;
+mod ygoscript_o309_spells_traps;
 mod ygoscript_threat_of_the_dark_demon_world;
 mod ygoscript_invader_of_darkness;
 mod ygoscript_the_sanctuary_in_the_sky;

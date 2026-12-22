@@ -937,7 +937,7 @@ impl Duel {
     /// `p` discarded from the hand: Forced Requisition answers it (each
     /// face-up one counts it, its effect once for what it hasn't answered),
     /// and a Set one may be activated.
-    pub(super) fn note_discard(&mut self, p: PlayerId, card: CardId) {
+    pub(super) fn note_discard(&mut self, p: PlayerId, card: CardId, by: Option<PlayerId>) {
         // Super Rejuvenation counts the monsters discarded.
         if let Some(c) = self.card(card).filter(|c| c.is_monster()) {
             let races = c.race.clone().into_iter().collect();
@@ -961,7 +961,14 @@ impl Duel {
                 let card = f.card;
                 let answers = self
                     .card(card)
-                    .is_some_and(|c| c.effects.iter().any(|e| e.trigger == Trigger::Discards && util::players_for(e.whose, q).contains(&p)));
+                    .is_some_and(|c| {
+                        c.effects.iter().any(|e| {
+                            e.trigger == Trigger::Discards
+                                && util::players_for(e.whose, q).contains(&p)
+                                // Blessings of the Nile: by the opponent's card effect.
+                                && (e.event_by == Controller::Any || by.is_some_and(|b| util::players_for(e.event_by, q).contains(&b)))
+                        })
+                    });
                 if !answers {
                     continue;
                 }

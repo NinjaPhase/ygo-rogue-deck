@@ -1818,6 +1818,71 @@ Alphabetical.
   opponent rolls. It needs 6 cards in the Deck, so that any roll can be
   carried out. (card text, for review)
 
+- `seven-checks-on-resolution` - "7" draws 3 and destroys its "7" cards
+  only if 3 face-up "7" are on your side as it resolves; with fewer it does
+  nothing but stay. Each "7" that goes from the field to the GY gains 700 LP
+  (the 3 destroyed at once gain 2100). (card text, ygopro, for review)
+- `normal-monster-filters-need-face-up` - A filter on "Normal Monster" or a
+  Level (Order to Charge, Order to Smash, The Law of the Normal, Delta
+  Attacker, Thousand Energy) reads face-up monsters only: a face-down
+  monster has no Type or Level. (face-down-has-no-type, for review)
+- `sarcophagus-timing` - The First Sarcophagus places the Second during the
+  opponent's first End Phase after it was activated, the Third during the
+  next one, and Summons Spirit of the Pharaoh in the one after that, when all
+  three were already on the field as that phase began; the three go to the GY
+  as its cost. If one leaves the field, the others go to the GY with it. The
+  Second and Third can't be played any other way. (card text, ygopro, for
+  review)
+- `human-wave-all-or-nothing` - Human-Wave Tactics counts the Level 2 or lower
+  Normal Monsters destroyed by battle while you controlled them this turn (any
+  turn, once). In the End Phase it Special Summons that many from the Deck
+  only if the Deck holds them and that many Monster Zones are free; otherwise
+  nothing is summoned (current OCG ruling). The Deck is shuffled after.
+  (OCG rulings, for review)
+- `enchanting-fitting-room-overflow` - Enchanting Fitting Room turns over the
+  top 4 cards. With free zones for all the Normal Monsters of Level 3 or
+  lower among them, they are all Special Summoned. With fewer free zones the
+  player chooses which are summoned and the rest go to the GY; with none they
+  all go to the GY. The Deck is shuffled after. 800 LP is its cost, and
+  Spell Economics waives it. (OCG rulings, for review)
+- `dora-of-fate` - It targets a face-up monster of Level 2 or higher (not
+  Level 1), on the opponent's turn only, no Chain can be answered by it. Its
+  Level is read as it resolves and held; the next time its controller Normal
+  Summons (or Tribute Summons) a monster of exactly 1 Level lower during the
+  next turn, the opponent takes 500 times the Level of the targeted monster.
+  Once only; it is not checked that the target is still there. (card text,
+  rulings, for review)
+- `blessings-of-the-nile` - It answers once for each discard of your cards
+  forced by an opponent's card effect; cards you discard as a cost, or by your
+  own effects, or that don't reach the GY, give nothing. Each discarded card
+  gains 1000 LP, as one answer. (card text, for review)
+- `level-limit-area-b` - Level 4 or higher face-up Attack Position monsters
+  are turned to Defense Position when it resolves and as they come out, and
+  none can change position afterwards, by their controllers. (card text, for
+  review)
+- `original-stat-boosts` - Thousand Energy, Triangle Power and Curse of
+  Anubis change the original ATK or DEF for the turn (what other boosts add
+  to). Thousand Energy and Triangle Power destroy their monster in the End
+  Phase; Curse of Anubis sets the original DEF to 0 for Effect Monsters on
+  both sides and stops them changing position that turn. (card text, for
+  review)
+- `spell-economics` - It waives LP paid to activate any Spell Card by its
+  controller (Enchanting Fitting Room, Premature Burial), not the cost of
+  Traps or monster effects; it needn't be affordable. (card text, for review)
+- `judgment-of-the-desert` - It marks each monster that is flipped face-up
+  while it is on the field (a monster already face-up isn't marked); marked
+  monsters can't have their position changed by their controller; card
+  effects can still change it. The mark ends when it is face-down again or the
+  card leaves. (card text, rulings, for review)
+- `special-hurricane-and-reversal` - Special Hurricane's discard is its cost
+  (the Spell is activated even if it destroys nothing it can see); Soul
+  Reversal picks its monster as it resolves (it doesn't target) and can't be
+  activated without a Flip Effect Monster in your GY. (card text, for review)
+- `sword-of-the-soul-eater-unscripted` - The ATK it gives depends on how many
+  Normal Monsters its cost Tributed, which the VM does not keep for the
+  resolution when the Tribute is "all except" a pick; left unscripted until it
+  does. (for review)
+
 ## 12. Language design
 
 For anyone adding syntax (see IMPLEMENTING_CARDS.md, Addendum A).

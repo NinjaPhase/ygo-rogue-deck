@@ -1479,7 +1479,10 @@ impl Duel {
                                 return Plan::Fail;
                             };
                             let half = i.args[0].int() as u16 & crate::script::op::PAY_LP_HALF != 0;
-                            if !half && who.iter().any(|&p| self.players[p].lp < n) {
+                            // Spell Economics: a Spell Card's activation costs no LP.
+                            let activation = !self.field_card(source).is_some_and(|f| f.position.is_face_up()) && matches!(source.loc, Location::Hand | Location::SpellTrap | Location::FieldZone);
+                            let free = activation && self.card_at(source).is_some_and(|id| self.spell_economics_for(env.me, id));
+                            if !half && who.iter().any(|&p| self.players[p].lp < n && !(free && p == env.me)) {
                                 return Plan::Fail;
                             }
                         }
@@ -2504,6 +2507,7 @@ impl Duel {
         let mut st = VmState { pc: start as usize, ..Default::default() };
         let mut ctx = Ctx::new(link.player, link.card, Some(link.source));
         ctx.paying = true;
+        ctx.free_lp = link.card_activation && self.spell_economics_for(link.player, link.card);
         // Array of Revealing Light: what was declared as it was activated.
         ctx.declared = self.cost_declared.take().into_iter().collect();
         let mut used = 0;
@@ -3003,6 +3007,7 @@ impl Duel {
             self.spawn_trigger(r, card, Trigger::Flip, None);
         }
         self.spawn_trigger(r, card, Trigger::TurnedFaceUp, None);
+        self.mark_flipped(r);
         self.position_triggers(r, Position::FaceDownDefense, position);
     }
 
@@ -3158,7 +3163,8 @@ impl Duel {
                     self.put_in_grave(owner, moved, proper);
                     ev.push(if r.loc == Location::Hand { Event::Discard { player: r.player, card } } else { Event::SentToGrave { player: r.player, card } });
                     if r.loc == Location::Hand {
-                        self.note_discard(r.player, card);
+                        let by = (!ctx.paying).then_some(me);
+                        self.note_discard(r.player, card, by);
                     }
                     done.push(r);
                 }
@@ -4011,7 +4017,10 @@ impl Duel {
                     self.put_in_grave(owner, moved, false);
                     self.lasting.discarded_to_grave += (self.players[owner].graveyard.len() > before) as u32;
                     ev.push(Event::Discard { player: r.player, card });
-                    self.note_discard(r.player, card);
+                    // By the effect of a card, not as a cost (Blessings of
+                    // the Nile), and into the GY.
+                    let by = (!ctx.paying && self.players[owner].graveyard.len() > before).then_some(me);
+                    self.note_discard(r.player, card, by);
                     done.push(r);
                     // By an effect of the opponent's card (Electric Snake).
                     let at = CardRef::new(owner, Location::Grave, self.players[owner].graveyard.len().saturating_sub(1));
@@ -5047,7 +5056,13 @@ impl Duel {
                     _ => Vec::new(),
                 };
                 for p in who {
-                    let n = if half { self.players[p].lp / 2 } else { n };
+                    let n = if ctx.free_lp && p == me {
+                        0
+                    } else if half {
+                        self.players[p].lp / 2
+                    } else {
+                        n
+                    };
                     if n > 0 {
                         self.pay_lp_cost(p, n, ev);
                     }

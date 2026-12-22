@@ -494,7 +494,7 @@ impl Duel {
             let moved = self.players[player].hand.remove(r.idx);
             self.put_in_grave(player, moved, false);
             ev.push(Event::Discard { player, card: moved.id });
-            self.note_discard(player, moved.id);
+            self.note_discard(player, moved.id, None);
         }
         // Manticore of Darkness among them: the End Phase goes on.
         if self.late_end_effects() {
