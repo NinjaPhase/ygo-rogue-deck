@@ -2492,6 +2492,7 @@ impl Duel {
                         }
                     }
                     self.attack_field = self.opponent_monsters();
+                    ev.push(Event::AttackChanged { player: a.player, attacker: a.idx, target, own: false });
                     done.push(new);
                 }
                 st.stack.push(Value::Cards(done));
@@ -3173,7 +3174,7 @@ impl Duel {
                             *defender = Some(id);
                         }
                     }
-                    // No `AttackChanged`: it names a zone of the opponent's.
+                    ev.push(Event::AttackChanged { player: a.player, attacker: a.idx, target, own: true });
                     done.push(new);
                 }
                 st.stack.push(Value::Cards(done));

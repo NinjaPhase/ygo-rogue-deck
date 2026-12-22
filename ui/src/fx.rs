@@ -1091,7 +1091,17 @@ impl Fx {
                     Cue::new(CueKind::Dice { player: *player, result: (*result).clamp(1, 6) }, DICE, Some(Sfx::Dice))
                 }
                 Event::AttackNegated { .. } => Cue::new(CueKind::Banner("Attack negated".into()), BANNER, Some(Sfx::Destroyed)),
-                Event::AttackChanged { .. } => continue,
+                // Redirected (Shift, Ancient Lamp): the strike again, at
+                // the new target.
+                Event::AttackChanged { player, attacker, target, own } => {
+                    let from = CardRef::monster(*player, *attacker);
+                    let to = match target {
+                        AttackTarget::Monster(z) => Some(CardRef::monster(if *own { *player } else { 1 - player }, *z)),
+                        AttackTarget::Direct => None,
+                    };
+                    self.last_attack = Some((from, to));
+                    Cue::new(CueKind::Attack { from, to }, ATTACK, Some(if to.is_some() { Sfx::Attack } else { Sfx::DirectAttack }))
+                }
             };
             self.queue.push_back(cue);
         }
@@ -1174,6 +1184,27 @@ mod tests {
         p[0].lp = lp;
         p[1].lp = lp;
         p
+    }
+
+    #[test]
+    fn a_redirected_attack_strikes_again_at_its_new_target() {
+        let before = players(8000);
+        let events = [
+            Event::Attack { player: 0, attacker: 1, target: AttackTarget::Monster(2) },
+            // Ancient Lamp: the attacker's own monster in zone 3.
+            Event::AttackChanged { player: 0, attacker: 1, target: AttackTarget::Monster(3), own: true },
+            // Shift: an opponent's monster in zone 0.
+            Event::AttackChanged { player: 0, attacker: 1, target: AttackTarget::Monster(0), own: false },
+        ];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &before);
+        let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
+        let from = CardRef::monster(0, 1);
+        assert_eq!(kinds, vec![
+            CueKind::Attack { from, to: Some(CardRef::monster(1, 2)) },
+            CueKind::Attack { from, to: Some(CardRef::monster(0, 3)) },
+            CueKind::Attack { from, to: Some(CardRef::monster(1, 0)) },
+        ]);
     }
 
     #[test]

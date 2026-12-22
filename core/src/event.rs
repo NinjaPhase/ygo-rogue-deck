@@ -101,8 +101,16 @@ pub enum Event {
     DiceRolled { player: PlayerId, result: u8 },
     /// The attack of `player`'s monster was negated.
     AttackNegated { player: PlayerId },
-    /// The current attack changed: now `attacker` (zone) attacks `target`.
-    AttackChanged { player: PlayerId, attacker: usize, target: AttackTarget },
+    /// The current attack changed: now `attacker` (zone) attacks `target`,
+    /// a zone of the opponent's, or of `player`'s own when `own` (Ancient
+    /// Lamp).
+    AttackChanged {
+        player: PlayerId,
+        attacker: usize,
+        target: AttackTarget,
+        #[serde(default)]
+        own: bool,
+    },
     /// `player` declared `label` (a Type, Attribute, card name, zone or
     /// option) for `card`'s effect.
     Declared { player: PlayerId, card: CardId, label: String },

@@ -258,6 +258,7 @@ impl DuelStats {
                     player,
                     attacker,
                     target,
+                    ..
                 } => {
                     let c = self
                         .zones

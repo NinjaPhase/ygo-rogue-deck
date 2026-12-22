@@ -459,12 +459,13 @@ impl Battle {
                     AttackTarget::Monster(z) => plain(vec![a, t(" attacks "), f.shown(CardRef::monster(opponent(*player), *z))]),
                 }
             }
-            Event::AttackChanged { player, attacker, target } => {
+            Event::AttackChanged { player, attacker, target, own } => {
                 let a = f.shown(CardRef::monster(*player, *attacker));
                 match target {
                     AttackTarget::Direct => plain(vec![a, t(" now attacks directly")]),
                     AttackTarget::Monster(z) => {
-                        plain(vec![a, t(" now attacks "), f.shown(CardRef::monster(opponent(*player), *z))])
+                        let side = if *own { *player } else { opponent(*player) };
+                        plain(vec![a, t(" now attacks "), f.shown(CardRef::monster(side, *z))])
                     }
                 }
             }

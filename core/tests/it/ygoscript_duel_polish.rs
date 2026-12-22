@@ -349,7 +349,17 @@ fn ancient_lamp_makes_the_attacker_battle_its_own_monster() {
     place(&mut d, 1, 0, ANCIENT_LAMP, Position::FaceDownDefense);
     to_phase(&mut d, Phase::Battle);
     d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
-    run(&mut d);
+    // The Lamp's trigger, then its chain resolving.
+    let mut ev = pass_windows(&mut d);
+    while let PromptKind::ChooseTargets { source } = d.prompt().kind {
+        let targets = options_at(&d, source).into_iter().next().unwrap_or_default();
+        ev.extend(d.apply(Action::Activate { source, targets }).unwrap());
+        ev.extend(pass_windows(&mut d));
+    }
+    assert!(
+        ev.contains(&Event::AttackChanged { player: 0, attacker: 0, target: AttackTarget::Monster(1), own: true }),
+        "the duel screen is told the new target: {ev:?}"
+    );
     assert_eq!(monster(&d, 0, 1), None, "Silver Fang lost to its own side's Summoned Skull");
     assert_eq!(monster(&d, 1, 0), Some(ANCIENT_LAMP));
     assert_eq!(d.players[0].lp, 8000 - 1300);
