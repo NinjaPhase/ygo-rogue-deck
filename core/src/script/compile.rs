@@ -492,7 +492,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
-    "activated", "add_to_hand", "all", "ask", "attack_cost", "attack_declared", "attack_options",
+    "activated", "add_to_hand", "all", "archetype", "ask", "attack_cost", "attack_declared", "attack_options",
     "attack_target", "attacked", "attacked_monster", "attacks", "banish", "banish_instead", "battle_damage",
     "battle_phase", "battle_substitute", "battled", "boost", "borrow", "call_coin",
     "cannot_activate", "cannot_attack", "cannot_attack_next_turn", "cannot_be_attacked", "cannot_be_destroyed_by_answered",
@@ -2698,6 +2698,17 @@ impl Cx<'_> {
             }
             "if" => self.err(&e.pos, "`if(...)` is a step of `resolve:`, on its own"),
             "win" => self.err(&e.pos, "`win(...)` goes in `continuous:`"),
+            "archetype" => {
+                self.arity(e, name, args, &[1], "the archetype's name, quoted: archetype(\"Archfiend\")")?;
+                if !pred {
+                    return self.err(&e.pos, "`archetype` is a card's: use it in a filter, count(archetype(\"Archfiend\"), $user.deck)");
+                }
+                let ExprKind::Str(a) = &args[0].kind else { return self.err(&args[0].pos, "the archetype's name, quoted: archetype(\"Archfiend\")") };
+                self.op(Op::It);
+                self.op(Op::Archetype);
+                put_str(&mut self.out, a);
+                Ok(Ty::Bool)
+            }
             "turns_equipped" => {
                 self.arity(e, name, args, &[1], "an equip card's name: turns_equipped(cocoon_of_evolution)")?;
                 if !pred {

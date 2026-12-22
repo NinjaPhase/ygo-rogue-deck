@@ -583,3 +583,42 @@ fn bait_doll_leaves_a_spell_set() {
     run(&mut d);
     assert_eq!(d.players[1].spell_traps[1].as_ref().map(|f| (f.card, f.position)), Some((MST, Position::FaceDownDefense)));
 }
+
+const POT_OF_GREED: CardId = 55144522;
+const GILFER: CardId = 50287060;
+const LESSER_FIEND: CardId = 16475472;
+const MANGA_RYU_RAN: CardId = 38369349;
+const TOON_WORLD: CardId = 15259703;
+
+#[test]
+fn an_archetype_is_in_the_name_or_always_treated_as() {
+    let db = db();
+    assert!(db.is_archetype(GILFER, "Archfiend"), "by its name");
+    assert!(db.is_archetype(LESSER_FIEND, "Archfiend"), "always treated as one");
+    assert!(db.is_archetype(AXE_OF_DESPAIR, "Archfiend"));
+    assert!(db.is_archetype(MANGA_RYU_RAN, "Toon") && db.is_archetype(TOON_WORLD, "Toon"));
+    assert!(db.is_archetype(CYBER_HARPIE, "Harpie Lady"));
+    assert!(!db.is_archetype(FERAL_IMP, "Archfiend"));
+    assert!(!db.is_archetype(LESSER_FIEND, "Toon"));
+}
+
+#[test]
+fn archetype_filters_cards() {
+    // Pot of Greed, made to need an "Archfiend" card in the hand.
+    let src = "card pot_of_greed { effect { label: \"x\"; condition: [ count(archetype(\"Archfiend\"), $user.hand) > 0 ]; resolve: [ draw($user, 2) ]; } }";
+    let mut db = db();
+    let (dat, idx) = duel_core::script::compile_sources(&[("t.ygo".into(), src.into())], &duel_core::script::Idents::from_db(&db)).unwrap();
+    db.load_scripts(dat, idx).unwrap();
+    let with = |hand: Vec<CardId>| {
+        let deck = vec![SILVER_FANG; 40];
+        let (mut d, _) = Duel::new(db.clone(), [deck.clone(), deck], DuelConfig::default()).unwrap();
+        d.players[0].hand = hand.into();
+        while d.phase != Phase::Main1 {
+            d.apply(Action::NextPhase).unwrap();
+        }
+        !options_at(&d, hand_ref(&d, 0, POT_OF_GREED)).is_empty()
+    };
+    assert!(!with(vec![POT_OF_GREED, FERAL_IMP]));
+    assert!(with(vec![POT_OF_GREED, LESSER_FIEND]), "always treated as an \"Archfiend\" card");
+    assert!(with(vec![POT_OF_GREED, GILFER]), "\"Archfiend\" in its name");
+}

@@ -222,6 +222,13 @@ A filter is a test on one card, written with tests, properties and
 
 - `name == harpie_lady` compares with a card name (`==` and `!=` only).
   `name == $target.1.name` compares with another card's.
+- `archetype("Archfiend")`: an "Archfiend" card. Its name contains the
+  quoted text (case counts: "Toon" isn't in "Platoon"), the name it is
+  always treated as does, or its text says "(This card is always treated
+  as an "Archfiend" card.)" (Lesser Fiend, Axe of Despair; rule
+  `always-treated-as`). Write the archetype as the card text quotes it:
+  `count(archetype("Toon") & monster, $user.deck)`. A face-down card
+  needs `face_up &`, as with `name`.
 - `race == FIEND`, `attribute == LIGHT`. Types: `AQUA`, `BEAST`,
   `BEAST_WARRIOR`, `DINOSAUR`, `DRAGON`, `FAIRY`, `FIEND`, `FISH`,
   `INSECT`, `MACHINE`, `PLANT`, `PYRO`, `REPTILE`, `ROCK`,
@@ -792,9 +799,6 @@ follow IMPLEMENTING_CARDS.md, Addendum A: add it to the language, or
 leave the card unimplemented and say why. Never approximate (rule
 `no-shortcuts`).
 
-- Archetypes: a filter for "X" cards, which must include the cards
-  "always treated as an "X" card" (Lesser Fiend, Axe of Despair: rule
-  `always-treated-as`).
 - Negating a monster effect's activation (only a chain link's effect, a
   Spell/Trap Card's activation, or a summon).
 - Protection from destruction by card effects (by battle:

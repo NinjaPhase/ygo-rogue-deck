@@ -683,6 +683,9 @@ ops! {
     /// `levels_of(cards)`: their Levels, as a set: `select`'s count takes
     /// exactly one of them (Skull Lair).
     LevelsOf = 0xE0, "levels_of", [];
+    /// `archetype("Archfiend")` in a filter: the card is an "Archfiend"
+    /// card (`CardDb::is_archetype`). Pops the card.
+    Archetype = 0xE1, "archetype", [Str];
 }
 
 /// `Op::Declare`'s kinds.

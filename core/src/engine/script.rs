@@ -912,6 +912,13 @@ impl Duel {
                 let n = env.this.and_then(|r| self.field_card(r)).map_or(0, |f| f.standbys as i32);
                 st.stack.push(Value::Int(n));
             }
+            // Like `name`: a face-down card's needs `face_up &`.
+            Op::Archetype => {
+                let c = cards(pop(st)?)?;
+                let crate::script::load::Arg::Str(a) = &i.args[0] else { return Err("archetype: no name".into()) };
+                let yes = c.first().and_then(|&r| self.card_seen(r)).is_some_and(|id| self.db.is_archetype(id, a));
+                st.stack.push(Value::Int(yes as i32));
+            }
             Op::TurnsEquipped => {
                 let c = cards(pop(st)?)?;
                 let code = arg(0) as CardId;

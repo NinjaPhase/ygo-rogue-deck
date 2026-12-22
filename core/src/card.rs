@@ -384,6 +384,9 @@ pub struct CardDb {
     /// always treated as another's (A Legendary Ocean: Umi). Only the
     /// name: each card keeps its own effects.
     alt_arts: HashMap<CardId, CardId>,
+    /// The archetypes a card is always treated as part of, from its text
+    /// ("(This card is always treated as an "Archfiend" card.)").
+    archetypes: HashMap<CardId, Vec<String>>,
     /// Only ready content can be acquired (see [`CardDb::gate`]).
     gated: bool,
 }
@@ -396,6 +399,7 @@ impl CardDb {
             relations: HashMap::new(),
             scripts: HashMap::new(),
             alt_arts: HashMap::new(),
+            archetypes: HashMap::new(),
             gated: false,
         };
         db.index_alt_arts();
@@ -428,6 +432,29 @@ impl CardDb {
             })
             .collect();
         self.alt_arts.extend(aliases);
+        // "(This card is always treated as an "Archfiend" card.)" and
+        // "(... as a "Phantom Beast" and "Archfiend" card.)": every name
+        // quoted in it.
+        self.archetypes = self
+            .cards
+            .values()
+            .filter_map(|c| {
+                let at = c.text.find("(This card is always treated as a")?;
+                let rest = &c.text[at..];
+                let sentence = &rest[..rest.find(".)").map_or(rest.len(), |e| e + 2)];
+                let names: Vec<String> = sentence.split('"').skip(1).step_by(2).map(str::to_string).collect();
+                (!names.is_empty()).then_some((c.id, names))
+            })
+            .collect();
+    }
+
+    /// Whether `id` is an "`archetype`" card: its name (or the name it is
+    /// always treated as) contains it, or its text says it is always
+    /// treated as one (rule `always-treated-as`). Case counts: "Toon"
+    /// cards, not "Platoon".
+    pub fn is_archetype(&self, id: CardId, archetype: &str) -> bool {
+        let named = |i: CardId| self.get(i).is_some_and(|c| c.name.contains(archetype));
+        named(id) || named(self.alt_art(id)) || self.archetypes.get(&id).is_some_and(|a| a.iter().any(|n| n == archetype))
     }
 
     /// The card whose name `id` goes by: the lowest id with its name (Dark
