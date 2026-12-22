@@ -588,7 +588,7 @@ impl Duel {
                     self.resolve_unchained(p.player, source, p.card, p.effect, p.trigger, &[], false, ev);
                 }
                 Todo::RunLater(l) => {
-                    let source = CardRef::grave(l.owner, self.players[l.owner].graveyard.len().saturating_sub(1));
+                    let source = l.at.filter(|&r| self.card_at(r) == Some(l.card)).unwrap_or_else(|| CardRef::grave(l.owner, self.players[l.owner].graveyard.len().saturating_sub(1)));
                     self.resolve_unchained(l.player, source, l.card, l.effect, Trigger::Later, &[], false, ev);
                 }
                 Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),

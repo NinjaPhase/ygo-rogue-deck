@@ -377,6 +377,9 @@ impl Duel {
         if level == 0 || !applies {
             return level;
         }
+        // Level Conversion Lab: this turn the Level is what it rolled (a
+        // later Cost Down lowers that).
+        let level = self.tracked(r).and_then(|t| self.lasting.level_set.iter().rev().find(|&&(u, turn, _)| u == t.uid && turn == self.turn)).map_or(level, |&(_, _, n)| n);
         let lower = self.live_rules(rule::LOWER_LEVEL).into_iter().filter(|&(at, pred)| !self.immune_to(r, at) && self.script_pred_on(at, pred, r)).count();
         // Cost Down: this turn.
         let cost_down: i32 = self.tracked(r).map_or(0, |t| self.lasting.level_down.iter().filter(|&&(u, turn, _)| u == t.uid && turn == self.turn).map(|&(_, _, n)| n).sum());

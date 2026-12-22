@@ -544,12 +544,12 @@ impl Duel {
         if battle
             && let Some(effect) = self.card(card).filter(|c| c.is_token()).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::DestroyedByBattle))
         {
-            self.spawned.push(Todo::RunLater(Later { player: owner, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false }));
+            self.spawned.push(Todo::RunLater(Later { player: owner, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false, at: None }));
         }
         // A Token destroyed by anything (Ojama Token): the same, for the
         // player who controlled it.
         if let Some(effect) = self.card(card).filter(|c| c.is_token()).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Destroyed)) {
-            self.spawned.push(Todo::RunLater(Later { player: r.player, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false }));
+            self.spawned.push(Todo::RunLater(Later { player: r.player, turn: self.turn, whose: self.turn_player, card, owner, effect, same_turn: true, draw: false, at: None }));
         }
         // Destroyed by battle, in the GY (The Unhappy Maiden).
         if battle && self.players[owner].graveyard.last() == Some(&card) {

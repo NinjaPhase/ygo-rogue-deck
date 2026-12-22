@@ -202,6 +202,9 @@ pub struct Later {
     /// At the start of `whose` next Draw Phase, before the draw, instead
     /// of the End Phase (Maharaghi).
     pub draw: bool,
+    /// Where the card was when it scheduled this, for a monster whose
+    /// `from: later;` effect is about itself (Fiendish Engine Omega).
+    pub at: Option<CardRef>,
 }
 
 /// Last Turn, resolved this turn: what it still does (rule `last-turn`).

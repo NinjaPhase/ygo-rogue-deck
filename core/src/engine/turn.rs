@@ -186,8 +186,12 @@ impl Duel {
                 let (due, rest): (Vec<Later>, Vec<Later>) = std::mem::take(&mut self.laters).into_iter().partition(|l| !l.draw && if l.same_turn { l.turn == turn } else { l.whose == tp && turn > l.turn });
                 let rest: Vec<Later> = rest.into_iter().filter(|l| !l.same_turn || l.turn > turn).collect();
                 self.laters = rest;
+                // A monster's effect about itself comes after the End Phase
+                // triggers that were set off with it (Fiendish Engine Omega).
+                let (own, due): (Vec<Later>, Vec<Later>) = due.into_iter().partition(|l| l.at.is_some());
                 self.spawned.extend(due.into_iter().map(Todo::RunLater));
                 self.phase_triggers(tp, Trigger::EndPhase);
+                self.spawned.extend(own.into_iter().map(Todo::RunLater));
             }
             _ => {}
         }

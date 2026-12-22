@@ -915,6 +915,9 @@ impl Duel {
             // Answering a card's activation: face-up, or face-down too with
             // `from: face_down;` (Big Shield Gardna).
             (CardKind::Monster, Location::Monster, Trigger::CardActivated) => !e.from_hand && (!face_down || e.face_down_too),
+            // A face-up monster's effect answering an activation (Doomcaliber
+            // Knight).
+            (CardKind::Monster, Location::Monster, Trigger::OpponentActivates) => !e.from_hand && !face_down,
             // A Quick Effect from the hand (Kuriboh).
             (CardKind::Monster, Location::Hand, Trigger::Quick) => e.from_hand,
             // One answering what just happened (Desrook Archfiend).

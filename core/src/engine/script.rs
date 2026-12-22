@@ -4726,7 +4726,7 @@ impl Duel {
                 {
                     let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
                     for whose in ps {
-                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false, draw: true });
+                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false, draw: true, at: None });
                     }
                 }
             }
@@ -4787,7 +4787,7 @@ impl Duel {
                     && let Some(effect) = self.card(ctx.card).and_then(|c| c.effects.iter().position(|e| e.trigger == Trigger::Later))
                 {
                     let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
-                    let later = Later { player: me, turn: self.turn, whose: self.turn_player, card: ctx.card, owner, effect, same_turn: true, draw: false };
+                    let later = Later { player: me, turn: self.turn, whose: self.turn_player, card: ctx.card, owner, effect, same_turn: true, draw: false, at: ctx.this.filter(|r| r.loc == Location::Monster) };
                     if self.phase == Phase::End {
                         self.spawned.push(Todo::RunLater(later));
                     } else {
@@ -4821,7 +4821,7 @@ impl Duel {
                 {
                     let owner = ctx.this.map(|r| self.owner_of(r)).unwrap_or(me);
                     for whose in ps {
-                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false, draw: false });
+                        self.laters.push(Later { player: me, turn: self.turn, whose, card: ctx.card, owner, effect, same_turn: false, draw: false, at: None });
                     }
                 }
             }

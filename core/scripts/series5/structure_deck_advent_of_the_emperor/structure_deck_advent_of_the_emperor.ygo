@@ -7,8 +7,9 @@ card caius_the_shadow_monarch {
         condition: [ when(summoned(this, TRIBUTE)) ];
         resolve: [
             target(card, 1, ($user | $opp).field, 1),
+            keep(all(monster & attribute == DARK, $target.1), 3),
             banish($target.1, 2),
-            if(count(monster & attribute == DARK, $out.2) > 0, [ damage($opp, 1000) ])
+            if(count($out.2) > 0 & count($out.3) > 0, [ damage($opp, 1000) ])
         ];
     }
 }

@@ -1240,6 +1240,9 @@ pub mod calls {
         // the user, and the monsters among them with that ATK or less are
         // destroyed: players, ATK, turns (Deck Devastation Virus).
         ("watch_draws", "pii", 'n'),
+        // The Level of those cards in the hand or face-up on the field is
+        // that number until the end of the turn (Level Conversion Lab).
+        ("set_level_this_turn", "ci", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.

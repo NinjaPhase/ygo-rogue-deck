@@ -1093,6 +1093,16 @@ impl Duel {
                     }
                 }
             }
+            // Level Conversion Lab: the Level of those cards is `n` this turn.
+            "set_level_this_turn" => {
+                let n = as_int(st.stack.pop()).clamp(1, 12) as u8;
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(t) = self.tracked(r) {
+                        self.lasting.level_down.retain(|&(u, turn_of, _)| !(u == t.uid && turn_of == turn));
+                        self.lasting.level_set.push((t.uid, turn, n));
+                    }
+                }
+            }
             "lower_hand_levels_this_turn" => {
                 let n = as_int(st.stack.pop());
                 for p in as_players(st.stack.pop()) {

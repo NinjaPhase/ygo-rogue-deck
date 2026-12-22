@@ -20,3 +20,16 @@ card great_spirit {
         resolve: [ swap_atk_def(select(face_up & attribute == EARTH, 1, ($user | $opp).monster_zone), until = end_of_turn) ];
     }
 }
+
+card exxod_master_of_the_guard {
+    summon_condition: special_only;
+    summon {
+        label: "This card cannot be Normal Summoned or Set. This card cannot be Special Summoned except by Tributing 1 \"sphinx\" monster.";
+        cost: [ tribute(select(archetype("sphinx") & monster, 1, $user.monster_zone)) ];
+    }
+    effect {
+        label: "Each time an EARTH monster is Flip Summoned while this card remains face-up on the field, inflict 1000 damage to your opponent.";
+        condition: [ when(summoned($user | $opp, FLIP)), count(attribute == EARTH, $event.card) > 0, count(face_up, this) > 0 ];
+        resolve: [ damage($opp, 1000) ];
+    }
+}

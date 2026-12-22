@@ -521,3 +521,353 @@ fn dandylion_summons_2_fluff_tokens_that_cannot_be_tributed_that_turn() {
     d.players[0].hand = vec![BLUE_EYES_WHITE_DRAGON].into();
     assert!(tribute_summons(&d) > 0);
 }
+
+// Level Conversion Lab.
+
+#[test]
+fn level_conversion_lab_sets_or_loses_the_selected_monster() {
+    let mut sent = 0;
+    let mut levels = std::collections::BTreeSet::new();
+    for seed in 0..40u64 {
+        let mut d = seeded(&[], seed);
+        d.players[0].hand = vec![SILVER_FANG].into();
+        set_trap(&mut d, 0, 0, LEVEL_CONVERSION_LAB);
+        play(&mut d, st(0, 0), any);
+        if in_grave(&d, 0, SILVER_FANG) {
+            sent += 1;
+        } else {
+            levels.insert(d.level_of(CardRef::hand(0, 0)));
+        }
+    }
+    assert!(sent > 0, "a 1 sends it");
+    assert!(levels.iter().all(|l| (2..=6).contains(l)), "{levels:?}");
+    assert!(levels.len() > 1, "{levels:?}");
+}
+
+#[test]
+fn level_conversion_lab_makes_a_level_3_monster_need_tributes_at_level_5() {
+    for seed in 0..60u64 {
+        let mut d = seeded(&[], seed);
+        d.players[0].hand = vec![SILVER_FANG].into();
+        set_trap(&mut d, 0, 0, LEVEL_CONVERSION_LAB);
+        play(&mut d, st(0, 0), any);
+        if d.players[0].hand.len() == 1 && d.level_of(CardRef::hand(0, 0)) >= 5 {
+            let plain = d.legal_actions().into_iter().any(|a| matches!(a, Action::NormalSummon { tributes, .. } if tributes.is_empty()));
+            assert!(!plain, "Level {} needs a Tribute", d.level_of(CardRef::hand(0, 0)));
+            return;
+        }
+    }
+    panic!("no roll of 5 or 6 in 60 seeds");
+}
+
+// Exxod, Master of The Guard.
+
+#[test]
+fn exxod_is_special_summoned_by_tributing_a_sphinx() {
+    let mut d = duel(&[EXXOD_MASTER_OF_THE_GUARD]);
+    assert!(options_at(&d, hand0()).is_empty(), "no sphinx to Tribute");
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { .. } | Action::SetMonster { .. })));
+    atk_pos(&mut d, 0, 0, HIERACOSPHINX);
+    play(&mut d, hand0(), any);
+    assert_eq!(monsters(&d, 0), vec![EXXOD_MASTER_OF_THE_GUARD]);
+    assert!(in_grave(&d, 0, HIERACOSPHINX));
+}
+
+#[test]
+fn exxod_burns_for_each_earth_monster_flip_summoned() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, EXXOD_MASTER_OF_THE_GUARD);
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceDownDefense);
+    flip(&mut d, 1);
+    assert_eq!(lp(&d)[1], 7000);
+}
+
+// The rest of the cards with plain effects.
+
+const PANDEMONIUM: CardId = 94585852;
+
+#[test]
+fn jurassic_world_and_botanical_lion_boost_what_they_name() {
+    let db = db();
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, OXYGEDDON);
+    let base = db.get(OXYGEDDON).unwrap().atk;
+    field_spell(&mut d, 0, JURASSIC_WORLD);
+    assert_eq!(atk(&d, 0, 0), base + 300, "a Dinosaur");
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    assert_eq!(atk(&d, 1, 0), 1200, "a Beast isn't");
+    let lion = db.get(BOTANICAL_LION).unwrap().atk;
+    atk_pos(&mut d, 0, 1, BOTANICAL_LION);
+    atk_pos(&mut d, 0, 2, MYSTIC_TOMATO);
+    assert_eq!(atk(&d, 0, 1), lion + 600, "itself and the Tomato");
+}
+
+#[test]
+fn great_spirit_switches_the_atk_and_def_of_an_earth_monster() {
+    let mut d = third(&[]);
+    place(&mut d, 0, 0, GREAT_SPIRIT, Position::FaceDownDefense);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    flip(&mut d, 0);
+    // The first EARTH monster on the list is Great Spirit itself: 500/1500.
+    assert_eq!(atk(&d, 0, 0), 1500);
+}
+
+#[test]
+fn cup_of_ace_draws_2_for_one_player() {
+    let mut drew = [0, 0];
+    for seed in 0..30u64 {
+        let mut d = seeded(&[CUP_OF_ACE], seed);
+        play(&mut d, hand0(), any);
+        match (d.players[0].hand.len(), d.players[1].hand.len()) {
+            (2, 0) => drew[0] += 1,
+            (0, 2) => drew[1] += 1,
+            other => panic!("{other:?}"),
+        }
+    }
+    assert!(drew[0] > 0 && drew[1] > 0, "{drew:?}");
+}
+
+#[test]
+fn the_paths_of_destiny_changes_each_players_lp_by_2000() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, THE_PATHS_OF_DESTINY);
+    play(&mut d, st(0, 0), any);
+    assert!([6000, 10000].contains(&lp(&d)[0]) && [6000, 10000].contains(&lp(&d)[1]), "{:?}", lp(&d));
+}
+
+#[test]
+fn fire_darts_needs_an_empty_hand_and_burns_300_to_1800() {
+    let mut d = duel(&[SILVER_FANG]);
+    set_trap(&mut d, 0, 0, FIRE_DARTS);
+    assert!(options_at(&d, st(0, 0)).is_empty());
+    d.players[0].hand.clear();
+    play(&mut d, st(0, 0), any);
+    let burned = 8000 - lp(&d)[1];
+    assert!((300..=1800).contains(&burned) && burned % 100 == 0, "{burned}");
+}
+
+#[test]
+fn magical_mallet_shuffles_the_hand_back_and_draws_as_many() {
+    let mut d = duel(&[MAGICAL_MALLET, SILVER_FANG, MYSTIC_TOMATO, SINISTER_SERPENT]);
+    let deck = d.players[0].deck.len();
+    start(&mut d, hand0(), any);
+    // Toggle the first card of the hand twice over (2 cards), then finish.
+    for _ in 0..2 {
+        let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();
+        d.apply(pick).unwrap();
+    }
+    while d.legal_actions().iter().any(|a| matches!(a, Action::Pass)) && d.players[0].hand.len() == 3 {
+        d.apply(Action::Pass).unwrap();
+    }
+    run(&mut d);
+    assert_eq!(d.players[0].hand.len(), 3, "2 shuffled in, 2 drawn");
+    assert_eq!(d.players[0].deck.len(), deck, "2 back, 2 drawn");
+}
+
+#[test]
+fn snipe_hunter_discards_a_card_and_destroys_the_target_unless_it_rolls_1_or_6() {
+    let (mut gone, mut kept) = (0, 0);
+    for seed in 0..40u64 {
+        let mut d = seeded(&[SILVER_FANG], seed);
+        atk_pos(&mut d, 0, 0, SNIPE_HUNTER);
+        atk_pos(&mut d, 1, 0, BLUE_EYES_WHITE_DRAGON);
+        play(&mut d, m(0, 0), |t| t.contains(&m(1, 0)));
+        assert!(in_grave(&d, 0, SILVER_FANG), "discarded as the cost");
+        if in_grave(&d, 1, BLUE_EYES_WHITE_DRAGON) { gone += 1 } else { kept += 1 }
+    }
+    assert!(gone > 0 && kept > 0, "{gone} {kept}");
+}
+
+#[test]
+fn electric_virus_takes_a_machine_or_dragon_until_the_end_phase() {
+    let mut d = duel(&[ELECTRIC_VIRUS]);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    assert!(options_at(&d, hand0()).is_empty(), "no Machine or Dragon");
+    atk_pos(&mut d, 1, 1, BLUE_EYES_WHITE_DRAGON);
+    play(&mut d, hand0(), any);
+    assert!(in_grave(&d, 0, ELECTRIC_VIRUS));
+    assert_eq!(monsters(&d, 0), vec![BLUE_EYES_WHITE_DRAGON]);
+    next_turn(&mut d, Phase::Main1);
+    assert!(monsters(&d, 1).contains(&BLUE_EYES_WHITE_DRAGON));
+}
+
+#[test]
+fn archfiend_general_and_destroyersaurus_search_from_the_hand() {
+    let mut d = duel(&[ARCHFIEND_GENERAL, DESTROYERSAURUS]);
+    d.players[0].deck = vec![JURASSIC_WORLD, PANDEMONIUM].into();
+    play(&mut d, hand0(), any);
+    assert!(d.players[0].hand.iter().any(|&c| c == PANDEMONIUM));
+    assert!(in_grave(&d, 0, ARCHFIEND_GENERAL));
+    let at = d.players[0].hand.iter().position(|&c| c == DESTROYERSAURUS).unwrap();
+    play(&mut d, CardRef::hand(0, at), any);
+    assert!(d.players[0].hand.iter().any(|&c| c == JURASSIC_WORLD));
+}
+
+#[test]
+fn archfiend_general_is_destroyed_without_pandemonium() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, ARCHFIEND_GENERAL);
+    run(&mut d);
+    next_turn(&mut d, Phase::Main1);
+    assert!(in_grave(&d, 0, ARCHFIEND_GENERAL) || monster(&d, 0, 0).is_none());
+}
+
+#[test]
+fn raiza_puts_a_card_on_top_of_the_deck_when_tribute_summoned() {
+    let mut d = duel(&[RAIZA_THE_STORM_MONARCH]);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    atk_pos(&mut d, 1, 0, BLUE_EYES_WHITE_DRAGON);
+    summon(&mut d, vec![0]);
+    run(&mut d);
+    assert_eq!(d.players[0].deck.len() + d.players[1].deck.len(), 80 - 10 + 1 - 0, "{}", d.players[0].deck.len());
+}
+
+#[test]
+fn caius_banishes_a_card_and_burns_for_a_dark_monster() {
+    let mut d = duel(&[CAIUS_THE_SHADOW_MONARCH]);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    atk_pos(&mut d, 1, 0, DARK_MAGICIAN_DDV);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0] }).unwrap();
+    let PromptKind::ChooseTargets { source } = d.prompt().kind else { panic!("{:?}", d.prompt()) };
+    let targets = options_at(&d, source).into_iter().find(|t| t.contains(&m(1, 0))).unwrap();
+    d.apply(Action::Activate { source, targets }).unwrap();
+    run(&mut d);
+    assert_eq!(lp(&d)[1], 8000 - 1000);
+    assert!(monster(&d, 1, 0).is_none());
+}
+
+#[test]
+fn gambler_of_legend_applies_the_coin_toss_once_per_turn() {
+    let mut d = duel(&[SILVER_FANG]);
+    atk_pos(&mut d, 0, 0, GAMBLER_OF_LEGEND);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    play(&mut d, m(0, 0), any);
+    assert!(options_at(&d, m(0, 0)).is_empty(), "once per turn");
+}
+
+#[test]
+fn batteryman_c_charger_and_d() {
+    let db = db();
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, BATTERYMAN_C);
+    atk_pos(&mut d, 0, 1, ANCIENT_TOOL);
+    let tool = db.get(ANCIENT_TOOL).unwrap().atk;
+    assert_eq!(atk(&d, 0, 1), tool + 500, "a Machine gains 500 for the 1 Batteryman C in Attack Position");
+    atk_pos(&mut d, 0, 2, BATTERYMAN_C);
+    assert_eq!(atk(&d, 0, 1), tool + 1000);
+    place(&mut d, 0, 3, BATTERYMAN_C, Position::FaceUpDefense);
+    assert_eq!(atk(&d, 0, 1), tool, "not all in the same position");
+}
+
+#[test]
+fn batteryman_charger_gains_for_thunder_monsters_you_control() {
+    let db = db();
+    let base = db.get(BATTERYMAN_CHARGER).unwrap().atk;
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, BATTERYMAN_CHARGER);
+    assert_eq!(atk(&d, 0, 0), base + 300, "itself");
+    atk_pos(&mut d, 0, 1, ELECTRIC_VIRUS);
+    assert_eq!(atk(&d, 0, 0), base + 600);
+}
+
+#[test]
+fn batteryman_d_protects_the_other_thunder_monsters_from_attacks() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, SILVER_FANG);
+    atk_pos(&mut d, 1, 0, BATTERYMAN_D);
+    atk_pos(&mut d, 1, 1, ELECTRIC_VIRUS);
+    atk_pos(&mut d, 1, 2, SILVER_FANG);
+    to_phase(&mut d, Phase::Battle);
+    let options = attack_options(&d, 0);
+    assert!(options.contains(&AttackTarget::Monster(0)), "Batteryman D itself");
+    assert!(!options.contains(&AttackTarget::Monster(1)), "{options:?}");
+    assert!(options.contains(&AttackTarget::Monster(2)));
+}
+
+#[test]
+fn the_selection_negates_the_summon_of_a_monster_with_a_type_on_the_field() {
+    let mut d = theirs(&[], &[SILVER_FANG]);
+    set_trap(&mut d, 0, 0, THE_SELECTION);
+    atk_pos(&mut d, 0, 0, MORPHING_JAR);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    summon(&mut d, vec![]);
+    assert!(respond(&mut d, st(0, 0), any));
+    run(&mut d);
+    assert_eq!(lp(&d)[0], 7000);
+    assert!(in_grave(&d, 1, SILVER_FANG));
+    assert_eq!(monsters(&d, 1), vec![SILVER_FANG], "only the one already there");
+}
+
+#[test]
+fn the_selection_cannot_answer_a_type_not_on_the_field() {
+    let mut d = theirs(&[], &[SILVER_FANG]);
+    set_trap(&mut d, 0, 0, THE_SELECTION);
+    atk_pos(&mut d, 0, 0, MORPHING_JAR);
+    summon(&mut d, vec![]);
+    assert!(!respond(&mut d, st(0, 0), any));
+}
+
+#[test]
+fn prepare_to_strike_back_answers_an_attack_on_a_defense_position_monster() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, PREPARE_TO_STRIKE_BACK);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpDefense);
+    atk_pos(&mut d, 1, 0, BLUE_EYES_WHITE_DRAGON);
+    play(&mut d, st(0, 0), any);
+    next_turn(&mut d, Phase::Main1);
+    to_phase(&mut d, Phase::Battle);
+    d.apply(Action::Attack { attacker: 0, target: AttackTarget::Monster(0) }).unwrap();
+    run(&mut d);
+    // Called right (Heads, here): it is in Attack Position, then battle:
+    // destroyed, 1800 damage. Wrong: 3000 - 800 = 2200 damage, then it
+    // is destroyed with no more.
+    assert!(lp(&d)[0] < 8000, "{:?}", lp(&d));
+}
+
+#[test]
+fn gandora_destroys_and_banishes_everything_and_gains_300_each() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, GANDORA_THE_DRAGON_OF_DESTRUCTION);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    set_trap(&mut d, 1, 0, DAMAGE_CONDENSER);
+    play(&mut d, m(0, 0), any);
+    assert_eq!(lp(&d)[0], 4000);
+    assert_eq!(atk(&d, 0, 0), 900, "3 cards destroyed");
+    assert!(d.players[0].graveyard.is_empty() && d.players[1].graveyard.is_empty(), "banished");
+    assert_eq!(d.players[1].banished.len(), 2);
+}
+
+#[test]
+fn doomcaliber_knight_negates_a_monster_effect_by_tributing_itself() {
+    let mut d = theirs(&[], &[]);
+    atk_pos(&mut d, 0, 0, DOOMCALIBER_KNIGHT);
+    atk_pos(&mut d, 1, 0, FIENDISH_ENGINE_OMEGA);
+    start(&mut d, m(1, 0), any);
+    assert!(respond(&mut d, m(0, 0), any));
+    run(&mut d);
+    assert!(in_grave(&d, 0, DOOMCALIBER_KNIGHT));
+    assert!(in_grave(&d, 1, FIENDISH_ENGINE_OMEGA), "the monster is destroyed");
+}
+
+#[test]
+fn fiendish_engine_omega_makes_a_token_each_end_phase_and_destroys_itself_if_boosted() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, FIENDISH_ENGINE_OMEGA);
+    let base = db().get(FIENDISH_ENGINE_OMEGA).unwrap().atk;
+    play(&mut d, m(0, 0), any);
+    assert_eq!(atk(&d, 0, 0), base + 1000);
+    next_turn(&mut d, Phase::Main1);
+    assert!(in_grave(&d, 0, FIENDISH_ENGINE_OMEGA));
+    assert!(monsters(&d, 0).contains(&82556059), "the Engine Token");
+}
+
+#[test]
+fn fiendish_engine_omega_keeps_going_when_it_is_not_boosted() {
+    let mut d = duel(&[]);
+    atk_pos(&mut d, 0, 0, FIENDISH_ENGINE_OMEGA);
+    next_turn(&mut d, Phase::Main1);
+    assert!(monster(&d, 0, 0) == Some(FIENDISH_ENGINE_OMEGA));
+    assert!(monsters(&d, 0).contains(&82556059));
+}

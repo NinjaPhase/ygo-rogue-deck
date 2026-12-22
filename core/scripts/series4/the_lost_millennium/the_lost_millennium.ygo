@@ -121,3 +121,17 @@ card des_wombat {
         continuous: [ takes_no_effect_damage(this_card) ];
     }
 }
+
+card level_conversion_lab {
+    effect {
+        label: "Select 1 monster in your hand and show it to your opponent, then roll a six-sided die. If the result is 1, send the selected monster to the Graveyard. If the result is 2-6, the Level of the selected monster becomes equal to the result until the end of this turn.";
+        condition: [ count(monster, $user.hand) > 0 ];
+        resolve: [
+            reveal(select(monster, 1, $user.hand), 1),
+            roll_die(),
+            if(rolled() == 1,
+                [ send_to_graveyard($out.1) ],
+                [ set_level_this_turn($out.1, rolled()) ])
+        ];
+    }
+}

@@ -8,14 +8,15 @@ card fire_darts {
     }
 }
 
+// Each copy gives 500, so each "Batteryman C" you control adds 500 (rule
+// `batteryman-boosts`): 1 in Attack Position, or in Defense Position when
+// all are, and none while they differ.
 card batteryman_c {
     effect {
         label: "If all \"Batteryman C\"(s) you control are in Attack Position, all Machine-Type monsters you control gain 500 ATK for each \"Batteryman C\" you control. If all \"Batteryman C\"(s) you control are in Defense Position, all Machine-Type monsters you control gain 500 DEF for each \"Batteryman C\" you control.";
         continuous: [
-            boost(face_up & race == MACHINE & controlled, 500, 0, per = count(face_up & name == batteryman_c & attack_position, $user.monster_zone)
-                / (1 + count(face_up & name == batteryman_c & attack_position, $user.monster_zone) * count(face_up & name == batteryman_c & defense_position, $user.monster_zone))),
-            boost(face_up & race == MACHINE & controlled, 0, 500, per = count(face_up & name == batteryman_c & defense_position, $user.monster_zone)
-                / (1 + count(face_up & name == batteryman_c & attack_position, $user.monster_zone) * count(face_up & name == batteryman_c & defense_position, $user.monster_zone)))
+            boost(face_up & race == MACHINE & controlled, 500, 0, per = 1 / (1 + count(face_up & name == batteryman_c & defense_position, $user.monster_zone))),
+            boost(face_up & race == MACHINE & controlled, 0, 500, per = 1 / (1 + count(face_up & name == batteryman_c & attack_position, $user.monster_zone)))
         ];
     }
 }
