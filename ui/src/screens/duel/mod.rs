@@ -37,7 +37,9 @@ impl AppView {
         // Bottom-right controls sit above the controls ribbon.
         let bottom = nav::RIBBON_H + 12.0;
         // Built in the order the controller's targets should register.
-        let scene_layer = scene::scene_layer(scene, cx);
+        // A direct attack's damage shakes the field.
+        let (sx, sy) = b.fx.shake(std::time::Instant::now());
+        let scene_layer = scene::scene_layer(scene, cx).left(px(sx)).top(px(sy));
         let detail = self.detail_panel(b, cx);
         let drawer = self.sigil_drawer(b, cx);
         let card_list = b.card_list();

@@ -21,6 +21,9 @@ const SHOWCASE: Duration = Duration::from_millis(650);
 const ACTIVATE: Duration = Duration::from_millis(900);
 const ATTACK: Duration = Duration::from_millis(700);
 const LP: Duration = Duration::from_millis(800);
+/// A direct attack's damage: the field shakes this far, this long.
+const SHAKE_PX: f32 = 14.0;
+const SHAKE_SECS: f32 = 0.45;
 /// A card flying from where it was to the graveyard.
 const TO_GRAVE: Duration = Duration::from_millis(350);
 /// A discard leaving the hand; shorter than its flight, so several
@@ -84,10 +87,13 @@ pub enum CueKind {
         /// artwork (each Sheep its own colour).
         token_from: Option<(CardId, u8)>,
     },
-    /// The attack arrow; `to` is `None` for a direct attack.
-    Attack { from: CardRef, to: Option<CardRef> },
+    /// The attack arrow; `to` is `None` for a direct attack. `strike`: the
+    /// attacker hits its target (not yet at a face-down one: it strikes
+    /// once the target has been flipped).
+    Attack { from: CardRef, to: Option<CardRef>, strike: bool },
     /// A player's LP changing.
-    Lp { player: PlayerId, from: i32, to: i32 },
+    /// `shake`: battle damage from a direct attack (the screen shakes).
+    Lp { player: PlayerId, from: i32, to: i32, shake: bool },
     /// A card leaving a field zone for the graveyard (destroyed, tributed,
     /// resolved); it stays drawn in the zone until this starts.
     ToGrave(Ghost),
@@ -459,9 +465,22 @@ impl Fx {
         })
     }
 
+    /// How far the field is thrown now, in pixels: it shakes as a direct
+    /// attack's damage lands.
+    pub fn shake(&self, now: Instant) -> (f32, f32) {
+        match self.current(now) {
+            Some((CueKind::Lp { shake: true, .. }, t)) => {
+                let secs = LP.as_secs_f32();
+                let (x, y, _) = crate::screens::pack_fx::shake(7, t * secs, SHAKE_PX, SHAKE_SECS);
+                (x, y)
+            }
+            _ => (0.0, 0.0),
+        }
+    }
+
     /// The LP to display: counts towards the new value during an LP cue.
     pub fn shown_lp(&self, p: PlayerId, now: Instant) -> i32 {
-        if let Some((CueKind::Lp { player, from, to }, t)) = self.current(now)
+        if let Some((CueKind::Lp { player, from, to, .. }, t)) = self.current(now)
             && *player == p
         {
             // EDOPro shows the change first, then counts.
@@ -690,7 +709,7 @@ impl Fx {
                     match self.last_attack {
                         Some((from, Some(to))) if to == at => {
                             self.queue.push_back(turn(before, *player, *zone, Some(Sfx::Flip)));
-                            Cue::new(CueKind::Attack { from, to: Some(to) }, ATTACK, Some(Sfx::Attack))
+                            Cue::new(CueKind::Attack { from, to: Some(to), strike: true }, ATTACK, Some(Sfx::Attack))
                         }
                         _ => turn(before, *player, *zone, Some(Sfx::Flip)),
                     }
@@ -837,6 +856,7 @@ impl Fx {
                         CueKind::Attack {
                             from: CardRef::monster(*player, *attacker),
                             to,
+                            strike: !face_down_at(before, to),
                         },
                         ATTACK,
                         Some(if to.is_some() { Sfx::Attack } else { Sfx::DirectAttack }),
@@ -857,7 +877,7 @@ impl Fx {
                         None => Cue::sound(Sfx::Destroyed),
                     }
                 }
-                Event::LpChanged { player, delta, lp, .. } => {
+                Event::LpChanged { player, delta, lp, battle } => {
                     let from = if *lp == 0 { (lp - delta).min(lp_now[*player]) } else { lp - delta };
                     lp_now[*player] = *lp;
                     Cue::new(
@@ -865,6 +885,7 @@ impl Fx {
                             player: *player,
                             from,
                             to: *lp,
+                            shake: *battle && *delta < 0 && matches!(self.last_attack, Some((_, None))),
                         },
                         LP,
                         Some(if *delta < 0 { Sfx::Damage } else { Sfx::Recover }),
@@ -1102,12 +1123,17 @@ impl Fx {
                         AttackTarget::Direct => None,
                     };
                     self.last_attack = Some((from, to));
-                    Cue::new(CueKind::Attack { from, to }, ATTACK, Some(if to.is_some() { Sfx::Attack } else { Sfx::DirectAttack }))
+                    Cue::new(CueKind::Attack { from, to, strike: !face_down_at(before, to) }, ATTACK, Some(if to.is_some() { Sfx::Attack } else { Sfx::DirectAttack }))
                 }
             };
             self.queue.push_back(cue);
         }
     }
+}
+
+/// Whether the monster at `at` was face-down in `before`.
+fn face_down_at(before: &[Player; 2], at: Option<CardRef>) -> bool {
+    at.and_then(|r| before[r.player].monsters.get(r.idx)?.as_ref()).is_some_and(|m| !m.position.is_face_up())
 }
 
 /// A monster at `player`'s `zone` turning (position change or flip),
@@ -1203,9 +1229,9 @@ mod tests {
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
         let from = CardRef::monster(0, 1);
         assert_eq!(kinds, vec![
-            CueKind::Attack { from, to: Some(CardRef::monster(1, 2)) },
-            CueKind::Attack { from, to: Some(CardRef::monster(0, 3)) },
-            CueKind::Attack { from, to: Some(CardRef::monster(1, 0)) },
+            CueKind::Attack { from, to: Some(CardRef::monster(1, 2)), strike: true },
+            CueKind::Attack { from, to: Some(CardRef::monster(0, 3)), strike: true },
+            CueKind::Attack { from, to: Some(CardRef::monster(1, 0)), strike: true },
         ]);
     }
 
@@ -1221,6 +1247,25 @@ mod tests {
     }
 
     #[test]
+    fn a_direct_attack_shakes_and_a_face_down_target_is_struck_once_flipped() {
+        let mut before = players(8000);
+        before[0].monsters[1] = Some(FieldCard::new(5, Position::FaceUpAttack, 1));
+        before[1].monsters[2] = Some(FieldCard::new(6, Position::FaceDownDefense, 1));
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&[Event::Attack { player: 0, attacker: 1, target: AttackTarget::Direct }], &before, &before);
+        fx.push_events(&[Event::LpChanged { player: 1, delta: -1000, lp: 7000, battle: true }], &before, &before);
+        fx.push_events(&[Event::LpChanged { player: 1, delta: -500, lp: 6500, battle: false }], &before, &before);
+        let shakes: Vec<bool> = fx.queue.iter().filter_map(|c| match c.kind { CueKind::Lp { shake, .. } => Some(shake), _ => None }).collect();
+        assert_eq!(shakes, [true, false], "only the direct attack's damage");
+        // At a face-down monster: the arrow first, the hit after the flip.
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&[Event::Attack { player: 0, attacker: 1, target: AttackTarget::Monster(2) }], &before, &before);
+        fx.push_events(&[Event::Flip { player: 1, zone: 2, card: 6 }], &before, &before);
+        let strikes: Vec<bool> = fx.queue.iter().filter_map(|c| match c.kind { CueKind::Attack { strike, .. } => Some(strike), _ => None }).collect();
+        assert_eq!(strikes, [false, true]);
+    }
+
+    #[test]
     fn a_final_blow_counts_down_from_the_lp_left() {
         // 1000 LP hit for 3000: the engine reports the whole hit and LP 0.
         let before = players(1000);
@@ -1230,7 +1275,7 @@ mod tests {
         let mut fx = Fx::new([1000, 1000]);
         fx.push_events(&events, &before, &after);
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
-        assert_eq!(kinds, vec![CueKind::Lp { player: 1, from: 1000, to: 0 }]);
+        assert_eq!(kinds, vec![CueKind::Lp { player: 1, from: 1000, to: 0, shake: false }]);
     }
 
     #[test]
@@ -1262,6 +1307,7 @@ mod tests {
             CueKind::Attack {
                 from: CardRef::monster(0, 1),
                 to: Some(CardRef::monster(1, 2)),
+                strike: true,
             },
             CueKind::ToGrave(Ghost {
                 card: 77,
@@ -1277,6 +1323,7 @@ mod tests {
                 player: 1,
                 from: 8000,
                 to: 7500,
+                shake: false,
             },
         ]);
 

@@ -40,7 +40,7 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
             t,
             face: show_face(b, *card),
         }),
-        CueKind::Lp { player, from, to } => Some(HudEffect::Lp {
+        CueKind::Lp { player, from, to, .. } => Some(HudEffect::Lp {
             player: *player,
             delta: to - from,
             t,
@@ -137,9 +137,9 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
         ..Default::default()
     };
     match b.fx.current(now) {
-        Some((CueKind::Attack { from, to }, t)) => {
+        Some((CueKind::Attack { from, to, strike }, t)) => {
             v.arrow = Some((*from, *to));
-            v.lunge = Some((*from, *to, t));
+            v.lunge = strike.then_some((*from, *to, t));
         }
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),

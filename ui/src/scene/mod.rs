@@ -159,20 +159,41 @@ fn arrow_ends(from: CardRef, to: Option<CardRef>) -> (Vec3, Vec3) {
     (a, b)
 }
 
-/// How far the attacker has lunged `k` (0..1) through its attack: it
-/// rises toward the target late in the attack, a fifth of the way (at most
-/// `LUNGE_MAX`) and lifted a little, then settles back.
+/// How far the attacker has lunged `k` (0..1) through its attack: once
+/// the arrow is drawn it snaps toward the target, two fifths of the way (at
+/// most `LUNGE_MAX`) and lifted a little, as if hitting it, then eases
+/// back.
 fn lunge_offset(from: CardRef, to: Option<CardRef>, k: f32) -> Vec3 {
     let (a, b) = arrow_ends(from, to);
     let d = b - a;
     let len = (d.x * d.x + d.y * d.y).sqrt().max(1e-3);
-    let reach = (len * LUNGE_SHARE).min(LUNGE_MAX) * hud::bump(k, 0.45, 0.55);
+    let reach = (len * LUNGE_SHARE).min(LUNGE_MAX) * strike(k);
     v3(d.x / len * reach, d.y / len * reach, 0.08 * reach / LUNGE_MAX.max(1e-3))
 }
 
+/// The hit's reach at `k` (0..1 through the attack): nothing till
+/// `STRIKE_AT`, full at `STRIKE_HIT` (accelerating in), back by
+/// `STRIKE_END` (slowing down).
+fn strike(k: f32) -> f32 {
+    if k < STRIKE_AT || k >= STRIKE_END {
+        0.0
+    } else if k < STRIKE_HIT {
+        let u = (k - STRIKE_AT) / (STRIKE_HIT - STRIKE_AT);
+        u * u
+    } else {
+        let u = 1.0 - (k - STRIKE_HIT) / (STRIKE_END - STRIKE_HIT);
+        u * u
+    }
+}
+
 /// The attacker's lunge: its share of the way to the target, and its most.
-const LUNGE_SHARE: f32 = 0.2;
-const LUNGE_MAX: f32 = 0.45;
+const LUNGE_SHARE: f32 = 0.4;
+const LUNGE_MAX: f32 = 0.8;
+/// The hit through the attack cue (700 ms): in over ~60 ms, back over
+/// ~200 ms.
+const STRIKE_AT: f32 = 0.5;
+const STRIKE_HIT: f32 = 0.585;
+const STRIKE_END: f32 = 0.87;
 
 /// The arrow's path at `s` (0 = attacker, 1 = target): a parabola rising
 /// to `ARROW_HEIGHT` midway, as EDOPro's `GenArrow`.
