@@ -2170,6 +2170,7 @@ impl Duel {
             control: flags & EQUIP_CONTROL != 0,
             bound_leaves: flags & EQUIP_BOUND_LEAVES != 0,
             bound_destroyed: flags & EQUIP_BOUND_DESTROYED != 0,
+            banish_bound: false,
             ends_with: flags & crate::script::op::LINK_ENDS_WITH != 0,
         };
         Ok(())
@@ -3949,7 +3950,10 @@ impl Duel {
                         continue;
                     }
                     if to_pos == crate::script::op::position::SET || to_pos == crate::script::op::position::OTHER {
+                        // A Token has no face-down side: Defense (Swords of Concealing Light).
+                        let token = self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_token());
                         let to = match m.position {
+                            _ if to_pos == crate::script::op::position::SET && token => Position::FaceUpDefense,
                             _ if to_pos == crate::script::op::position::SET => Position::FaceDownDefense,
                             Position::FaceUpAttack => Position::FaceUpDefense,
                             Position::FaceUpDefense => Position::FaceUpAttack,
@@ -4066,6 +4070,7 @@ impl Duel {
                     control: flags & EQUIP_CONTROL != 0,
                     bound_leaves: flags & EQUIP_BOUND_LEAVES != 0,
                     bound_destroyed: flags & EQUIP_BOUND_DESTROYED != 0,
+                    banish_bound: flags & crate::script::op::EQUIP_BANISH_BOUND != 0,
                     ends_with,
                 };
                 let card = f.card;

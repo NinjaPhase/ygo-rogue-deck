@@ -2167,6 +2167,8 @@ impl Cx<'_> {
                 ("equip" | "link", "destroy_when", ExprKind::Ident(w)) if w == "leaves" || w == "destroyed" => {
                     tie |= if w == "leaves" { op::EQUIP_BOUND_LEAVES } else { op::EQUIP_BOUND_DESTROYED };
                 }
+                ("equip", "banish_when", ExprKind::Ident(w)) if w == "destroyed" => tie |= op::EQUIP_BANISH_BOUND,
+                ("equip", "banish_when", _) => return self.err(&v.pos, "`banish_when` is `destroyed` (this card)"),
                 ("equip" | "link", "destroy_when", _) => return self.err(&v.pos, "`destroy_when` is `leaves` or `destroyed` (this card)"),
                 // Mask of Dispel: gone with its Spell.
                 ("link", "destroyed_with", ExprKind::Ident(w)) if w == "leaves" => tie |= op::LINK_ENDS_WITH,

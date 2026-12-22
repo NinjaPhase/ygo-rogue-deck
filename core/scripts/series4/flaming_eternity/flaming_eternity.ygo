@@ -359,6 +359,40 @@ card spiral_spear_strike {
     }
 }
 
+// Rule `swords-of-concealing-light`: the destruction in the 2nd Standby Phase
+// is not an effect (no chain), like the position lock.
+card swords_of_concealing_light {
+    effect {
+        label: "When this card is activated: If your opponent controls a face-up monster, flip all monsters they control to face-down Defense Position.";
+        resolve: [ count(face_up, $opp.monster_zone) > 0, change_position(all(monster, $opp.monster_zone), position = set) ];
+        continuous: [ cannot_change_position(!controlled), destroy_unless(standby_phases() < 2) ];
+    }
+}
+
+// The target must have been properly Summoned (`summonable`, rule
+// `fulfillment-of-the-contract`).
+card fulfillment_of_the_contract {
+    effect {
+        label: "Activate this card by paying 800 LP, then target 1 Ritual Monster in your GY; Special Summon it and equip it with this card. When this card is destroyed, banish the equipped monster.";
+        cost: [ pay_lp($user, 800) ];
+        resolve: [
+            target(monster & ritual & summonable, 1, $user.graveyard, 1),
+            equip(special_summon($target.1, position = attack), 0, 0, banish_when = destroyed)
+        ];
+    }
+}
+
+card re_fusion {
+    effect {
+        label: "Activate this card by paying 800 LP, then target 1 Fusion Monster in your GY; Special Summon it and equip it with this card. When this card is destroyed, banish the equipped monster.";
+        cost: [ pay_lp($user, 800) ];
+        resolve: [
+            target(monster & fusion & summonable, 1, $user.graveyard, 1),
+            equip(special_summon($target.1, position = attack), 0, 0, banish_when = destroyed)
+        ];
+    }
+}
+
 // Traps.
 
 card assault_on_ghq {

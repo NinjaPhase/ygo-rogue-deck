@@ -993,3 +993,74 @@ fn spiral_spear_strike_pierces_for_gaia_the_fierce_knight_without_a_draw() {
     assert_eq!(lp(&d)[1], 8000 - 1700);
     assert!(d.players[0].hand.is_empty());
 }
+
+pub const SWORDS_OF_CONCEALING_LIGHT: CardId = 12923641;
+
+#[test]
+fn swords_of_concealing_light_flips_their_monsters_and_ends_in_your_second_standby_phase() {
+    let mut d = duel(&[SWORDS_OF_CONCEALING_LIGHT]);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    place(&mut d, 1, 1, SANGAN, Position::FaceDownDefense);
+    play(&mut d, hand0(), any);
+    assert_eq!(d.players[1].monsters[0].as_ref().unwrap().position, Position::FaceDownDefense);
+    assert_eq!(d.players[1].monsters[1].as_ref().unwrap().position, Position::FaceDownDefense);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert!(d.players[0].spell_traps.iter().flatten().any(|c| c.card == SWORDS_OF_CONCEALING_LIGHT), "1st Standby Phase");
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert!(in_grave(&d, 0, SWORDS_OF_CONCEALING_LIGHT), "2nd Standby Phase");
+}
+
+#[test]
+fn swords_of_concealing_light_stops_their_position_changes_and_can_be_used_with_no_face_up_monster() {
+    let mut d = duel(&[SWORDS_OF_CONCEALING_LIGHT]);
+    place(&mut d, 1, 0, SANGAN, Position::FaceDownDefense);
+    play(&mut d, hand0(), any);
+    next_turn(&mut d, Phase::Main1);
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::ChangePosition { .. } | Action::FlipSummon { .. })));
+}
+
+#[test]
+fn swords_of_concealing_light_turns_a_token_to_defense_without_flipping_it() {
+    let mut d = duel(&[SWORDS_OF_CONCEALING_LIGHT]);
+    atk_pos(&mut d, 1, 0, SANGAN);
+    place(&mut d, 1, 1, 73915052, Position::FaceUpAttack);
+    play(&mut d, hand0(), any);
+    assert_eq!(d.players[1].monsters[1].as_ref().unwrap().position, Position::FaceUpDefense);
+}
+
+pub const RE_FUSION: CardId = 74694807;
+pub const FULFILLMENT_OF_THE_CONTRACT: CardId = 48206762;
+pub const BLACK_LUSTER_SOLDIER: CardId = 5405694;
+
+#[test]
+fn re_fusion_pays_800_for_a_properly_summoned_fusion_and_banishes_it_when_destroyed() {
+    let mut d = duel(&[RE_FUSION, HEAVY_STORM_FET]);
+    d.players[0].graveyard = vec![GATLING_DRAGON].into();
+    assert!(options_at(&d, hand0()).is_empty(), "not properly Fusion Summoned");
+    d.players[0].grave_proper = vec![GATLING_DRAGON];
+    play(&mut d, hand0(), any);
+    assert_eq!(monsters(&d, 0), vec![GATLING_DRAGON]);
+    assert_eq!(lp(&d)[0], 7200);
+    assert_eq!(d.players[0].monsters[zone_of(&d, 0, GATLING_DRAGON)].as_ref().unwrap().position, Position::FaceUpAttack);
+    let h = hand_ref(&d, 0, HEAVY_STORM_FET);
+    play(&mut d, h, any);
+    assert!(monsters(&d, 0).is_empty());
+    assert!(d.players[0].banished.cards().iter().any(|c| c.id == GATLING_DRAGON), "banished, not in the GY");
+    assert!(!in_grave(&d, 0, GATLING_DRAGON));
+}
+
+#[test]
+fn fulfillment_of_the_contract_revives_a_ritual_monster_and_banishes_it_with_the_equip() {
+    let mut d = duel(&[FULFILLMENT_OF_THE_CONTRACT, HEAVY_STORM_FET]);
+    d.players[0].graveyard = vec![BLACK_LUSTER_SOLDIER].into();
+    assert!(options_at(&d, hand0()).is_empty(), "discarded, not properly summoned");
+    d.players[0].grave_proper = vec![BLACK_LUSTER_SOLDIER];
+    play(&mut d, hand0(), any);
+    assert_eq!(monsters(&d, 0), vec![BLACK_LUSTER_SOLDIER]);
+    assert_eq!(lp(&d)[0], 7200);
+    let h = hand_ref(&d, 0, HEAVY_STORM_FET);
+    play(&mut d, h, any);
+    assert!(d.players[0].banished.cards().iter().any(|c| c.id == BLACK_LUSTER_SOLDIER));
+}

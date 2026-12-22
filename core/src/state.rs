@@ -395,6 +395,10 @@ pub struct Tie {
     pub bound_leaves: bool,
     /// ... or when this card is destroyed (Premature Burial).
     pub bound_destroyed: bool,
+    /// ... or banished when this card is destroyed (Fulfillment of the
+    /// Contract, Re-Fusion).
+    #[serde(default)]
+    pub banish_bound: bool,
     /// This card is destroyed when the card it is linked to leaves the
     /// field, which may be any face-up card (Mask of Dispel's Spell).
     #[serde(default)]

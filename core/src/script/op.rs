@@ -1801,6 +1801,9 @@ pub const EQUIP_BOUND_DESTROYED: u16 = 16;
 /// card it is linked to leaves the field (Mask of Dispel). A link with
 /// it may be to any face-up card on the field.
 pub const LINK_ENDS_WITH: u16 = 32;
+/// `banish_when = destroyed`: the monster is banished when this card is
+/// destroyed (Fulfillment of the Contract, Re-Fusion).
+pub const EQUIP_BANISH_BOUND: u16 = 64;
 
 /// `special_summon`'s `position =`.
 pub mod position {

@@ -431,7 +431,9 @@ impl Duel {
         // A monster's linked Spells/Traps (Spellbinding Circle) and an
         // equip's bound monster (Premature Burial) are destroyed with it.
         let linked: Vec<CardRef> = if r.loc == Location::Monster { self.links_of(r).into_iter().filter(|l| l.loc != Location::Monster).collect() } else { Vec::new() };
-        let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed).and_then(|_| self.equipped_monster(r));
+        let bound = self.field_card(r).filter(|f| f.tie.bound_destroyed || f.tie.banish_bound).and_then(|_| self.equipped_monster(r));
+        // Banished instead (Fulfillment of the Contract, Re-Fusion).
+        let banish_bound = self.field_card(r).is_some_and(|f| f.tie.banish_bound);
         let face_up = self.field_card(r).is_some_and(|f| f.position.is_face_up());
         let attack_position = self.field_card(r).is_some_and(|f| f.position == Position::FaceUpAttack);
         // Whose card effect destroyed it (Dark Necrofear); by battle, the
@@ -500,7 +502,15 @@ impl Duel {
             self.destroy(l, false, ev);
         }
         if let Some(m) = bound {
-            self.destroy(m, false, ev);
+            if banish_bound {
+                // Not a card effect: no chain, no "destroyed".
+                let (owner, by) = (self.owner_of(m), self.effect_player.unwrap_or(m.player));
+                if let Some((moved, _)) = self.take(m, ev) {
+                    self.put_in_banished(owner, moved, m.player, by, ev);
+                }
+            } else {
+                self.destroy(m, false, ev);
+            }
         }
         // A Token destroyed by battle: it goes nowhere, so its effect is
         // done at once, for the player who summoned it (Poisonous Snake
