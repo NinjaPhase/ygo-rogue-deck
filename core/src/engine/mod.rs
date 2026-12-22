@@ -621,6 +621,11 @@ impl Duel {
         self.window.map_or(self.turn_player, |w| w.responder)
     }
 
+    /// The cards `p` brought to the duel: Main Deck, then Extra Deck.
+    pub fn deck_list(&self, p: PlayerId) -> impl Iterator<Item = CardId> + Clone + '_ {
+        self.decks[p].iter().chain(&self.cfg.extra[p]).copied()
+    }
+
     pub fn first_player(&self) -> PlayerId {
         self.cfg.first_player
     }

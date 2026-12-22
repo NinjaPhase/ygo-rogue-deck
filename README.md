@@ -23,7 +23,8 @@ the Deck's 1280 × 800 screen and scales to bigger ones (1080p, 1440p and up). S
 Rogue Mode is a port of
 **[ygo-rogue-duelist](https://github.com/Thronior/ygo-rogue-duelist)**:
 its duelists, loadouts, boosters, shop, relics (here, sigils), curses and
-much of its balance come from there, released by its author as CC0. A big
+much of its balance come from there, and how the AI plays many of its
+cards, released by its author as CC0. A big
 thank you: this game wouldn't exist without it.
 
 Other credits (EDOPro's field layout, the controller glyphs, the card

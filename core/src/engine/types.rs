@@ -610,9 +610,9 @@ pub(super) enum SummonKind {
 
 /// What damage calculation would do as things stand.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct BattleOutcome {
-    pub(super) destroy_attacker: bool,
-    pub(super) destroy_defender: bool,
+pub(crate) struct BattleOutcome {
+    pub(crate) destroy_attacker: bool,
+    pub(crate) destroy_defender: bool,
     /// The battle damage each player would take, and the monster dealing it.
-    pub(super) damage: [Option<(CardRef, i32)>; 2],
+    pub(crate) damage: [Option<(CardRef, i32)>; 2],
 }
