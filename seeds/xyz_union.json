@@ -1,0 +1,70 @@
+{
+  "name": "XYZ Union Monsters",
+  "desc": "Turn 3, your Main Phase 1. X-Head Cannon, Y-Dragon Head and Z-Metal Tank on the field: click Y-Dragon Head or Z-Metal Tank to equip it to a monster as a Union (+400/+400 or +600/+600, destroyed in its place), and click it in the Spell & Trap Zone in a later turn to Special Summon it back. Click your Extra Deck to Special Summon XY-Dragon Cannon, XZ-Tank Cannon, YZ-Tank Dragon or XYZ-Dragon Cannon by banishing the parts from your field, no Polymerization. Then discard to use their effects on the opponent's cards: XY destroys a face-up Spell/Trap (Banner of Courage), XZ a Set card (their Trap Hole or Set monster), YZ a face-down monster, XYZ any card. Frontline Base Special Summons a Level 4 or lower Union Monster from your hand once per turn; the Set Formation Union equips one of your Unions to a monster, or unequips one. More X, Y and Z in your hand and Deck, and Silver Fangs to discard.",
+  "seed": 3105,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": [
+        "X-Head Cannon",
+        "Y-Dragon Head",
+        "Z-Metal Tank",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "deck": [
+        "Y-Dragon Head",
+        "Z-Metal Tank",
+        "X-Head Cannon",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "extra": [
+        "XY-Dragon Cannon",
+        "XZ-Tank Cannon",
+        "YZ-Tank Dragon",
+        "XYZ-Dragon Cannon",
+        "XYZ-Dragon Cannon"
+      ],
+      "monsters": [
+        { "card": "X-Head Cannon", "pos": "atk", "zone": 1 },
+        { "card": "Y-Dragon Head", "pos": "atk", "zone": 2 },
+        { "card": "Z-Metal Tank", "pos": "atk", "zone": 3 }
+      ],
+      "spell_traps": [
+        { "card": "Frontline Base", "zone": 1, "up": true },
+        { "card": "Formation Union", "zone": 2 }
+      ]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": [],
+      "deck": [
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang",
+        "Silver Fang"
+      ],
+      "monsters": [
+        { "card": "Battle Ox", "pos": "atk", "zone": 1 },
+        { "card": "Giant Soldier of Stone", "pos": "set", "zone": 2 },
+        { "card": "Summoned Skull", "pos": "atk", "zone": 3 }
+      ],
+      "spell_traps": [
+        { "card": "Banner of Courage", "zone": 1, "up": true },
+        { "card": "Trap Hole", "zone": 2 }
+      ]
+    }
+  }
+}
