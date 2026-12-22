@@ -668,7 +668,7 @@ pub const FUNCTIONS: &[&str] = &[
     "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
     "switch_control", "take_control", "takes_battle_damage", "target", "targets_of", "to_deck",
     "to_deck_top", "took_damage", "toon", "top_of_deck", "toss_coins", "tribute", "turn_of", "turn_player",
-    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned", "summon_without_tributes", "no_normal_or_flip_summons", "no_normal_or_flip_summons_next_turn", "banish_until_end_phase_doubled", "counter_negated", "counter_negated_types", "claim_counter_negation", "gemini", "gemini_summon", "can_gemini_summon", "normal_summon_untributed", "can_summon_untributed", "extra_tribute_summon", "no_extra_deck_summons", "indestructible_once_per_turn",
+    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned", "summon_without_tributes", "no_normal_or_flip_summons", "no_normal_or_flip_summons_next_turn", "banish_until_end_phase_doubled", "counter_negated", "counter_negated_types", "claim_counter_negation", "gemini", "gemini_summon", "can_gemini_summon", "fusion_support", "normal_summon_untributed", "can_summon_untributed", "extra_tribute_summon", "no_extra_deck_summons", "indestructible_once_per_turn",
 ];
 
 fn positional(args: &[Expr]) -> Vec<Expr> {

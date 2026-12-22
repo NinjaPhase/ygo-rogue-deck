@@ -3651,6 +3651,19 @@ impl Duel {
                 if self.prohibitions() && (self.prohibited_at(fusion) || materials.iter().any(|&r| self.prohibited_at(r))) {
                     return true;
                 }
+                // Cybernetic Fusion Support: a material from the GY uses it,
+                // and all are banished.
+                let support = materials.iter().any(|r| r.loc == Location::Grave);
+                if support {
+                    let turn = self.turn;
+                    match self.lasting.fusion_support.iter().position(|&e| e == (me, turn)) {
+                        Some(k) => {
+                            self.lasting.fusion_support.remove(k);
+                        }
+                        None => return true,
+                    }
+                }
+                let banish = banish || support;
                 let mut mats = Vec::new();
                 for (r, moved, _, owner) in self.take_all(materials, ev) {
                     let card = moved.id;
@@ -5312,11 +5325,15 @@ impl Duel {
                         // `activate-once-negated`).
                         let card_link = self.chain.iter().rev().find(|l| l.source == r && l.card == id).filter(|l| l.card_activation).map(|l| l.effect as u16);
                         if let Some(e) = card_link
-                            && self.card(id).and_then(|c| c.effects.get(e as usize)).is_some_and(|d| d.once_per_duel_by_name)
+                            && let Some(d) = self.card(id).and_then(|c| c.effects.get(e as usize))
                         {
+                            let (duel, turn_limit) = (d.once_per_duel_by_name, d.once_per_turn_by_name);
                             let key = self.name_key(id);
-                            if let Some(k) = self.used_this_duel.iter().rposition(|u| *u == (p, key.clone(), e)) {
+                            if duel && let Some(k) = self.used_this_duel.iter().rposition(|u| *u == (p, key.clone(), e)) {
                                 self.used_this_duel.remove(k);
+                            }
+                            if turn_limit && let Some(k) = self.used_this_turn.iter().rposition(|u| *u == (p, key.clone(), e)) {
+                                self.used_this_turn.remove(k);
                             }
                         }
                     }

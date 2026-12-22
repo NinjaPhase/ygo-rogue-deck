@@ -2493,6 +2493,16 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   and that is their Normal Summon for the turn. It is not a Tribute Summon.
   A monster that needs a set way of Tributing (the Wicked Gods, Victory
   Dragon) can't (OCG ruling). (for review)
+- `cybernetic-fusion-support` - Once it has resolved, its user's next
+  Fusion Summon of a Machine Fusion Monster this turn (Polymerization's,
+  Fusion Gate's; not a Special Summon from the Extra Deck by a card's own
+  procedure) may use monsters from their GY as materials, with any from
+  their hand or field; the Fusion Summon that takes one from the GY uses
+  it, and then every material is banished. A Fusion Summon with materials
+  from the hand and field only doesn't use it (the player chooses by the
+  materials they pick; applying it with none from the GY would only banish
+  them). Not under Necrovalley. (OCG rulings, ygopro's c58199906, for
+  review)
 - `gemini-monsters` - A Gemini monster (Gigaplant) is a Normal Monster
   while face-up on the field or in the GY: `normal` holds and `effect`
   doesn't, and its effects don't apply. In the hand and Deck, and face-down,
@@ -2516,11 +2526,12 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   order (OCG rulings); a part with nothing to target is skipped. A Special
   Summon that sends its own card to the field now keeps `this` on it.
   (OCG rulings, ygopro's c24857466, for review)
-- `activate-once-negated` - "You can only activate ... once per Duel" on a
-  Spell or Trap Card (The Seal of Orichalcos, Exchange of the Spirit): when
-  the card's activation is negated, the use isn't spent, and another copy
-  can be activated. A monster's "you can only use this effect once per
-  Duel" (Twin-Headed Behemoth) stays spent. (TCG Judge Program ruling,
+- `activate-once-negated` - "You can only activate ... once per Duel" or
+  "... 1 ... per turn" on a Spell or Trap Card (The Seal of Orichalcos,
+  Exchange of the Spirit, Cybernetic Fusion Support): when the card's
+  activation is negated, the use isn't spent, and another copy can be
+  activated. A monster's "you can only use this effect once per Duel"
+  (Twin-Headed Behemoth) stays spent. (TCG Judge Program ruling,
   ygopro's EFFECT_COUNT_CODE_OATH, for review)
 
 ### The Structure Decks of late 2004 and their promos

@@ -430,3 +430,38 @@ fn gigaplant_turned_face_down_is_a_normal_monster_again() {
     play(&mut d, hand0(), |t| t.contains(&m(0, 0)));
     assert!(!d.players[0].monsters[0].as_ref().unwrap().gemini);
 }
+
+const CYBERNETIC_FUSION_SUPPORT: CardId = 58199906;
+const STEEL_OGRE_GROTTO_1: CardId = 29172562;
+const LESSER_DRAGON: CardId = 55444629;
+
+#[test]
+fn cybernetic_fusion_support_fuses_a_machine_from_the_graveyard_banishing_the_materials() {
+    let mut d = duel(&[CYBERNETIC_FUSION_SUPPORT, POLYMERIZATION]);
+    d.players[0].extra = vec![METAL_DRAGON].into();
+    d.players[0].graveyard = vec![STEEL_OGRE_GROTTO_1, LESSER_DRAGON].into();
+    assert!(options_at(&d, hand_ref(&d, 0, POLYMERIZATION)).is_empty(), "not before it resolves");
+    let lp = d.players[0].lp;
+    let at = hand_ref(&d, 0, CYBERNETIC_FUSION_SUPPORT);
+    play(&mut d, at, any);
+    assert_eq!(d.players[0].lp, lp / 2);
+    let at = hand_ref(&d, 0, POLYMERIZATION);
+    play(&mut d, at, any);
+    assert_eq!(monsters(&d, 0), vec![METAL_DRAGON]);
+    assert!(d.players[0].graveyard.iter().all(|&c| c != STEEL_OGRE_GROTTO_1 && c != LESSER_DRAGON), "banished, not in the GY");
+    assert_eq!(d.players[0].banished.len(), 2);
+}
+
+#[test]
+fn cybernetic_fusion_support_is_for_machines_only_and_once() {
+    let mut d = duel(&[CYBERNETIC_FUSION_SUPPORT, POLYMERIZATION, POLYMERIZATION]);
+    d.players[0].extra = vec![ARCANA_KNIGHT_JOKER, METAL_DRAGON].into();
+    d.players[0].graveyard = vec![QUEENS_KNIGHT, JACKS_KNIGHT, KINGS_KNIGHT, STEEL_OGRE_GROTTO_1, LESSER_DRAGON, STEEL_OGRE_GROTTO_1, LESSER_DRAGON].into();
+    let at = hand_ref(&d, 0, CYBERNETIC_FUSION_SUPPORT);
+    play(&mut d, at, any);
+    let options = options_at(&d, hand_ref(&d, 0, POLYMERIZATION));
+    assert!(!options.is_empty() && options.iter().all(|t| t[0] == CardRef::extra(0, 1)), "the Warrior can't: {options:?}");
+    let at = hand_ref(&d, 0, POLYMERIZATION);
+    play(&mut d, at, any);
+    assert!(options_at(&d, hand_ref(&d, 0, POLYMERIZATION)).is_empty(), "used up");
+}

@@ -667,6 +667,7 @@ most take an optional last `out` slot that keeps what they took.
 | `no_normal_summons(players)` | They can't Normal Summon or Set for the rest of the turn (Lava Golem) |
 | `no_normal_or_flip_summons(players)` | They can't Normal Summon or Flip Summon for the rest of the turn; Normal Sets and Special Summons still (Tour of Doom) |
 | `no_normal_or_flip_summons_next_turn(players)` | The same, in each one's next turn (Tour of Doom) |
+| `fusion_support(players)` | Once this turn, their Fusion Summon of a Machine Fusion Monster may take monsters from their GY as materials (not under Necrovalley); one that does uses it, and all its materials are banished (Cybernetic Fusion Support, rule `cybernetic-fusion-support`) |
 | `claim_counter_negation(players)` | Only this card uses what their Counter Trap negated: `counter_negated_types` is 0 after (Van'Dalgyon the Dark Dragon Lord: one copy) |
 | `normal_summon_untributed(players, n)` | Once the effect has resolved, they Normal Summon (not Set) a monster from their hand that needs `n` Tributes, without Tributing, as their Normal Summon for the turn (Mausoleum of the Emperor) |
 | `no_summons_next_turn(players)` | They can't Normal Summon, Set or Special Summon in their next turn (Non Aggression Area) |

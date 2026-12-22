@@ -89,6 +89,8 @@ pub(super) struct Lasting {
     /// negated: (its player, the Counter Trap, card types 1 Spell 2 Trap 4
     /// monster, claimed). Van'Dalgyon the Dark Dragon Lord.
     pub(super) counter_negated: Option<(PlayerId, Tracked, u8, bool)>,
+    /// (player, turn): a Cybernetic Fusion Support of theirs not used yet.
+    pub(super) fusion_support: Vec<(PlayerId, u32)>,
     /// Of those, the ones flipped face-up at some time while on the field
     /// (Batteryman Micro-Cell).
     pub(super) died_flipped: Vec<Tracked>,

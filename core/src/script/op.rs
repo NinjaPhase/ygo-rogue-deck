@@ -1304,6 +1304,10 @@ pub mod calls {
         // again, as its player's Normal Summon, and becomes an Effect
         // Monster (Gigaplant).
         ("gemini_summon", "c", 'n'),
+        // Once this turn, their Fusion Summon of a Machine Fusion Monster
+        // can take monsters from their GY as materials, all its materials
+        // then banished (Cybernetic Fusion Support).
+        ("fusion_support", "p", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.

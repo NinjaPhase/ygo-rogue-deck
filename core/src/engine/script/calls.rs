@@ -818,6 +818,11 @@ impl Duel {
                     self.spawned.push(Todo::WouldSummon { r, card, kind: SummonKind::Normal });
                 }
             }
+            "fusion_support" => {
+                for p in as_players(st.stack.pop()) {
+                    self.lasting.fusion_support.push((p, turn));
+                }
+            }
             // Van'Dalgyon the Dark Dragon Lord: one copy uses it.
             "claim_counter_negation" => {
                 let ps = as_players(st.stack.pop());

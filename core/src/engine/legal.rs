@@ -764,6 +764,12 @@ impl Duel {
             && self.live_rules(crate::script::op::rule::EXTRA_TRIBUTE_SUMMON).iter().any(|&(at, pred)| at.player == p && self.script_pred_on(at, pred, CardRef::hand(p, hand_idx)))
     }
 
+    /// `p` has a Cybernetic Fusion Support's GY materials to use this
+    /// turn.
+    pub(super) fn fusion_support_open(&self, p: PlayerId) -> bool {
+        self.lasting.fusion_support.contains(&(p, self.turn))
+    }
+
     /// The card is a Gemini monster (`gemini()`: Gigaplant).
     pub(super) fn is_gemini(&self, id: CardId) -> bool {
         self.card(id).is_some_and(|c| c.continuous().any(|k| *k == Continuous::Gemini))
@@ -1315,14 +1321,24 @@ impl Duel {
         // Prohibition: a declared name is no Fusion Material, and its Fusion
         // Monster can't be summoned.
         let banned = self.prohibitions();
-        let pool: Vec<CardRef> = (0..pl.hand.len())
+        let base_pool: Vec<CardRef> = (0..pl.hand.len())
             .map(|i| CardRef::hand(p, i))
             .chain((0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)))
             .filter(|&r| hex.is_none() || r.loc == Location::Monster)
             .filter(|&r| !(banned && self.prohibited_at(r)))
             .collect();
+        // Cybernetic Fusion Support: monsters in the GY too, for a Machine
+        // Fusion Monster (banished; not under Necrovalley).
+        let support_pool: Vec<CardRef> = if hex.is_none() && self.fusion_support_open(p) && !self.grave_locked(p) {
+            let gy = (0..pl.graveyard.len()).map(|i| CardRef::new(p, Location::Grave, i)).filter(|&r| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster()));
+            base_pool.iter().copied().chain(gy).filter(|&r| !(banned && self.prohibited_at(r))).collect()
+        } else {
+            Vec::new()
+        };
         let mut out = Vec::new();
         for (i, &fusion) in pl.extra.iter().enumerate() {
+            let machine = self.card(fusion).and_then(|c| c.race.as_deref()).is_some_and(|r| r.eq_ignore_ascii_case("machine"));
+            let pool = if machine && !support_pool.is_empty() { &support_pool } else { &base_pool };
             if banned && self.prohibited_name(fusion) {
                 continue;
             }
