@@ -255,7 +255,11 @@ impl Duel {
                 let Some(card) = self.players[p].banished.card(i).map(|c| c.id) else { continue };
                 let at = CardRef::new(p, Location::Banished, i);
                 let Some((k, e)) = self.card(card).and_then(|c| c.effects.iter().cloned().enumerate().find(|(_, e)| e.trigger == trigger && e.from_banished)) else { continue };
-                if e.during.is_some_and(|d| players_for(d.whose, p).contains(&tp)) && !self.banished_face_down(at) && self.script_conditions_hold(&e, p, Some(at), None) {
+                if e.during.is_some_and(|d| players_for(d.whose, p).contains(&tp))
+                    && !self.banished_face_down(at)
+                    && self.script_conditions_hold(&e, p, Some(at), None)
+                    && (trigger != Trigger::EndPhase || self.end_effect_due(at, k))
+                {
                     self.spawn_effect(p, at, card, k, None);
                 }
             }
