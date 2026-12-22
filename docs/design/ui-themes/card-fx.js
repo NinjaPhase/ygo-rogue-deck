@@ -20,12 +20,12 @@
 
   // ---------------------------------------------------------------- the board
   const ID = { dm: 46986414, bewd: 89631139, skull: 70781052, jinn: 97590747, elf: 69140098, sangan: 26202165, kuriboh: 40640057, bug: 54652250, breaker: 71413901, gaia: 6368038, curse: 28279543, haunted: 97077563, champion: 66889139, bls: 5405694, lady: 7572887, faith: 31560081, sheep: 73915052, celtic: 91152256,
-    reborn: 83764718, pot: 55144522, hole: 53129443, raigeki: 12580477, mst: 5318639, mirror: 44095762, jammer: 77414722, tools: 3819470, poly: 24094653, blackRitual: 55761792, scapegoat: 73915051, axe: 40619825, umi: 22702055, yami: 59197169, heart: 4031928, compulsory: 94192409, rush: 70046172, hinotama: 46130346, keto: 84257639, fissure: 66788016, gemini: 69140098 };
+    reborn: 83764718, pot: 55144522, hole: 53129443, raigeki: 12580477, mst: 5318639, mirror: 44095762, jammer: 77414722, tools: 3819470, poly: 24094653, blackRitual: 55761792, scapegoat: 73915051, axe: 40619825, umi: 22702055, yami: 59197169, heart: 4031928, compulsory: 94192409, rush: 70046172, hinotama: 46130346, keto: 84257639, fissure: 66788016, gemini: 69140098, dark: 37120512, drak: 69954399 };
   // Monsters: ATK, DEF.
   const ST = { [ID.dm]: [2500, 2100], [ID.bewd]: [3000, 2500], [ID.skull]: [2500, 1200], [ID.jinn]: [1800, 1000], [ID.elf]: [1900, 900], [ID.sangan]: [1000, 600], [ID.kuriboh]: [300, 200], [ID.bug]: [450, 600], [ID.breaker]: [1600, 1000], [ID.gaia]: [2300, 2100], [ID.curse]: [2000, 1500], [ID.champion]: [2600, 2100], [ID.bls]: [3000, 2500], [ID.lady]: [1500, 1600], [ID.faith]: [300, 400], [ID.sheep]: [0, 0], [ID.celtic]: [1400, 1200] };
   // 'ym2': your third Monster Zone. y / o: whose; m / s: Monster, Spell & Trap;
   // g, d, f: Graveyard, Deck, Field Zone.
-  const SIDE = { yg: [318, 80], og: [-318, -80], yd: [318, 214], od: [-318, -214], yf: [-318, 80], of: [318, -80] };
+  const SIDE = { yg: [318, 80], og: [-318, -80], yd: [318, 214], od: [-318, -214], yf: [-318, 80], ye: [-318, 214], of: [318, -80] };
   function at(s) {
     const side = s[0] === 'y' ? 1 : -1, [x, y] = SIDE[s] || [(+s[2] - 2) * 106, side * (s[1] === 'm' ? 80 : 214)];
     return { x, y, side };
@@ -164,7 +164,20 @@
             activation(t - 260, 'ys1', ID.mirror, K.trap, { set: true, hold: 700, down: 900 }); for (const [s, id, p, d] of [['om1', ID.jinn, pa, 0], ['om3', ID.elf, lie('om3'), 70]]) { const u = t - 980 - d; plate(s, id, 1 - (s === 'om1' ? seg(t, 0, 80) : seg(t, 900, 980))); if (u < 0) card(img(id), p, { white: .9 * seg(u, -80, 0) }); else wreck('shatter', img(id), lie(s), u, -1, K.trap); lights(u - 320, at(s), at('og'), K.grave, { seed: 41 + d }); }
             if (mir > 0) { const A = P(-265, 6, 0), B = P(265, 6, 0), h = 150 * outC(seg(t, 420, 580)); add(() => { const gr = g.createLinearGradient(0, A[1], 0, A[1] - h); gr.addColorStop(0, rgba('#bfe8ff', .5 * mir)); gr.addColorStop(1, rgba(K.trap.a, .12 * mir)); poly([A, B, [B[0], B[1] - h], [A[0], A[1] - h]], gr); line([A, [A[0], A[1] - h], [B[0], B[1] - h], B, A], rgba('#e8f8ff', mir), 2.4); for (let i = 0; i < 7; i++) { const x = lerp(A[0], B[0], (i / 7 + t / 2600) % 1); line([[x, A[1]], [x + 34, A[1] - h]], rgba('#ffffff', .35 * mir), 5); } const [x] = P(o.x, 0); hexShield(x, A[1] - 44, t - 620, '#bfe8ff'); for (const s of ['om1', 'om3']) { const q = at(s), b = P(q.x, q.y, 14), a = env(t, 860, 900, 990, 1160), S = [x, A[1] - 46], k = outC(seg(t, 860, 980)), E = [lerp(S[0], b[0], k), lerp(S[1], b[1], k)]; line([S, E], rgba(K.trap.a, a * .6), 18); line([S, E], rgba('#ffffff', a), 6); dot(b[0], b[1], 110, K.trap.b, env(t, 960, 1000, 1010, 1240)); } }); }
           } }; };
-  const NEW = window.CARD_FX_IDEAS({ G: () => g, K, ID, BOARD, FACE, at, lie, hand, lerpPose, img, turned, stand, mid3, zoneGlow, pillar, seal, gate, land, lights, tag, frame, motes, plate, hologram, activation, onPile, num, starAt, bring, offers });
+  // A strip across the screen: the artwork, name, Level stars, ATK and DEF.
+  function cutin(t, id, name, level, [atk, def], CY) {
+      const o = outC(seg(t, 0, 200)), c = inC(seg(t, 1240, 1400)), a = o * (1 - c); if (a <= 0) return;
+      const h = 176 * o * (1 - c), y0 = 390 - h, y1 = 390 + h, im = images[`a${id}`]; g.save(); g.beginPath(); g.moveTo(0, y0 + 34); g.lineTo(1280, y0 - 34); g.lineTo(1280, y1 - 34); g.lineTo(0, y1 + 34); g.closePath(); g.clip();
+      g.fillStyle = '#031823'; g.fillRect(0, 0, 1280, 800); const w = 940 + t * .05, x = lerp(620, 380, outC(seg(t, 0, 420))) - (t - 420) * .03; g.drawImage(im, x, 390 - w * .42, w, w);
+      const gr = g.createLinearGradient(x, 0, x + 300, 0); gr.addColorStop(0, '#031823'); gr.addColorStop(1, 'rgba(3, 24, 35, 0)'); g.fillStyle = gr; g.fillRect(0, 0, x + 300, 800); g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 40; i++) { const l = 120 + rnd(91, i) * 300, q = ((rnd(91, i, 1) * 1900 - t * (1.4 + rnd(91, i, 2) * 2)) % 1900 + 1900) % 1900 - 300; g.fillStyle = rgba(i % 3 ? CY : '#ffffff', .22); g.fillRect(q, lerp(180, 600, rnd(91, i, 3)), l, 1 + rnd(91, i, 4) * 3); }
+      g.restore(); add(() => { for (const y of [y0, y1]) { line([[0, y + 34], [1280, y - 34]], rgba(CY, .4), 10); line([[0, y + 34], [1280, y - 34]], '#ffffff', 2.5); } });
+      g.save(); g.globalAlpha = seg(t, 160, 300) * (1 - c); g.translate(lerp(-40, 60, outC(seg(t, 160, 380))), 0); g.transform(1, -.053, -.1, 1, 0, 0); g.textBaseline = 'middle'; g.font = '900 42px Orbitron'; g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = 'rgba(2, 10, 16, .9)'; name.forEach((s, i) => { g.strokeText(s, 40, 372 + i * 48); g.fillStyle = i ? '#fff' : CY; g.fillText(s, 40, 372 + i * 48); });
+      g.font = '800 22px Orbitron'; g.strokeText(`ATK ${atk} / DEF ${def}`, 40, 474); g.fillStyle = '#ffd34d'; g.fillText(`ATK ${atk} / DEF ${def}`, 40, 474);
+      for (let i = 0; i < level; i++) { const u = t - 380 - i * 50, k = outBack(seg(u, 0, 160)); if (u < 0) continue; const X = 56 + i * 36, R = 15 * k * (1 + 1.6 * (1 - seg(u, 0, 160))), pts = Array.from({ length: 10 }, (_, j) => { const q = -Math.PI / 2 + j * Math.PI / 5, r = j % 2 ? R * .45 : R; return [X + Math.cos(q) * r, 324 + Math.sin(q) * r]; }); poly(pts, '#ffd34d'); add(() => dot(X, 324, 30, '#ffd34d', env(u, 0, 80, 100, 320))); } g.restore();
+  }
+  const KIT = { G: () => g, K, ID, BOARD, FACE, at, lie, hand, lerpPose, img, turned, stand, mid3, zoneGlow, pillar, seal, gate, land, lights, tag, frame, motes, plate, hologram, activation, onPile, num, starAt, bring, offers, cutin, ST };
+  const NEW = window.CARD_FX_IDEAS(KIT), PICKED = window.CARD_FX_PICKS(KIT), CHOSEN = window.CARD_FX_CHOSEN;
   const SH = window.CARD_FX_IDEAS.shared;
   const FX = {
     // ---- summons
@@ -256,17 +269,7 @@
       note: 'A cut-in for a Level 8 or higher monster, or a duelist’s ace: its artwork crosses the screen, its Level stars land in a row, then it slams down.',
       make: () => ({ own: ['ym2'], hand: 4, end: 2150, hit: 1500, shake: [[1500, 17]], flash: [[1500, .4]], sounds: [[0, 'cyber_whoosh.mp3'], [180, 'pack_roar.wav', .9], [1440, 'summon.wav'], [1500, 'pack_boom.wav', 1, .85]], dim: t => .6 * env(t, 0, 160, 1350, 1750),
         world(t) { if (t > 1360) { const hi = { ...lie('ym2'), z: 330, rx: FACE, s: 1.9 }; card(img(ID.bewd), t < 1400 ? hi : lerpPose(hi, lie('ym2'), inC(seg(t, 1400, 1500))), { white: Math.max(1 - seg(t, 1360, 1440), env(t, 1490, 1505, 1520, 1780)), glow: 1 - seg(t, 1650, 2050), color: CY }); } land(t - 1500, 'ym2', K.you, 2); if (t > 1500) add(() => starAt(P(0, 80, 8), 260 * outC(seg(t, 1500, 1580)), CY, 1 - seg(t, 1520, 1760), 4)); plate('ym2', ID.bewd, seg(t, 1750, 1900)); },
-        top(t) {
-          const o = outC(seg(t, 0, 200)), c = inC(seg(t, 1240, 1400)), a = o * (1 - c); if (a <= 0) return;
-          const h = 176 * o * (1 - c), y0 = 390 - h, y1 = 390 + h, im = images[`a${ID.bewd}`]; g.save(); g.beginPath(); g.moveTo(0, y0 + 34); g.lineTo(1280, y0 - 34); g.lineTo(1280, y1 - 34); g.lineTo(0, y1 + 34); g.closePath(); g.clip();
-          g.fillStyle = '#031823'; g.fillRect(0, 0, 1280, 800); const w = 940 + t * .05, x = lerp(620, 380, outC(seg(t, 0, 420))) - (t - 420) * .03; g.drawImage(im, x, 390 - w * .42, w, w);
-          const gr = g.createLinearGradient(x, 0, x + 300, 0); gr.addColorStop(0, '#031823'); gr.addColorStop(1, 'rgba(3, 24, 35, 0)'); g.fillStyle = gr; g.fillRect(0, 0, x + 300, 800); g.globalCompositeOperation = 'lighter';
-          for (let i = 0; i < 40; i++) { const l = 120 + rnd(91, i) * 300, q = ((rnd(91, i, 1) * 1900 - t * (1.4 + rnd(91, i, 2) * 2)) % 1900 + 1900) % 1900 - 300; g.fillStyle = rgba(i % 3 ? CY : '#ffffff', .22); g.fillRect(q, lerp(180, 600, rnd(91, i, 3)), l, 1 + rnd(91, i, 4) * 3); }
-          g.restore(); add(() => { for (const y of [y0, y1]) { line([[0, y + 34], [1280, y - 34]], rgba(CY, .4), 10); line([[0, y + 34], [1280, y - 34]], '#ffffff', 2.5); } });
-          g.save(); g.globalAlpha = seg(t, 160, 300) * (1 - c); g.translate(lerp(-40, 60, outC(seg(t, 160, 380))), 0); g.transform(1, -.053, -.1, 1, 0, 0); g.textBaseline = 'middle'; g.font = '900 42px Orbitron'; g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = 'rgba(2, 10, 16, .9)'; ['BLUE-EYES', 'WHITE DRAGON'].forEach((s, i) => { g.strokeText(s, 40, 372 + i * 48); g.fillStyle = i ? '#fff' : CY; g.fillText(s, 40, 372 + i * 48); });
-          g.font = '800 22px Orbitron'; g.strokeText('ATK 3000 / DEF 2500', 40, 474); g.fillStyle = '#ffd34d'; g.fillText('ATK 3000 / DEF 2500', 40, 474);
-          for (let i = 0; i < 8; i++) { const u = t - 380 - i * 50, k = outBack(seg(u, 0, 160)); if (u < 0) continue; const X = 56 + i * 36, R = 15 * k * (1 + 1.6 * (1 - seg(u, 0, 160))), pts = Array.from({ length: 10 }, (_, j) => { const q = -Math.PI / 2 + j * Math.PI / 5, r = j % 2 ? R * .45 : R; return [X + Math.cos(q) * r, 324 + Math.sin(q) * r]; }); poly(pts, '#ffd34d'); add(() => dot(X, 324, 30, '#ffd34d', env(u, 0, 80, 100, 320))); } g.restore();
-        } }) },
+        top: t => cutin(t, ID.bewd, ['BLUE-EYES', 'WHITE DRAGON'], 8, ST[ID.bewd], CY) }) },
     // ---- activations
     spell: { group: 'Activations', name: 'Spell', today: boom, v: { stand: 'Stand up', project: 'Projection' }, cards: [ID.pot],
       note: { stand: 'The card rises to face you over a seal, and a pulse crosses the field.',  project: 'The card stays put and throws its artwork up as a hologram, with its name.' },
@@ -443,16 +446,19 @@
         under: t => { zoneGlow('ys2', K.life, env(t, 0, 100, 700, 1100)); seal(0, 214, 80 * outC(seg(t, 0, 240)), K.life, env(t, 0, 140, 500, 800), t, 4); }, world: t => motes(t, 0, 214, K.life, env(t, 0, 160, 600, 900)),
         top(t) { const [sx, sy] = P(0, 200, 40); add(() => { for (let i = 0; i < 46; i++) { const st = 120 + rnd(26, i) * 420, k = seg(t, st, st + 460); if (k <= 0 || k >= 1) continue; const e = inOut(k), x = lerp(sx + (rnd(26, i, 1) - .5) * 80, 120 + rnd(26, i, 2) * 220, e), y = lerp(sy, 690, e) - Math.sin(e * Math.PI) * (90 + rnd(26, i, 3) * 110); dot(x, y, 12, i % 3 ? K.life.a : '#ffffff', .9); } stream((t - 560) / 1000, 0, .7, .7, k => ({ n: 2, x: 230, y: 740, jx: 300, speed: 70, dir: -Math.PI / 2, spread: .4, g: -110, size: 2.6, colors: [K.life.a, K.life.c], seed: 240 + k })); dot(230, 700, 230, K.life.a, .4 * env(t, 540, 700, 1000, 1350)); }); num('+1000', 250, 620, K.life.a, env(t, 580, 680, 1250, 1500), t - 580); } }) },
   };
-  for (const [k, ideas] of Object.entries(NEW)) { const f = FX[k]; f.ideas = ideas; f.v = { ...f.v, ...Object.fromEntries(Object.entries(ideas).map(([i, d]) => [i, d[0]])) }; }
+  for (const k of Object.keys(FX)) { const f = FX[k], ideas = { ...PICKED[k], ...NEW[k] }; f.ideas = ideas; f.v = { ...f.v, ...Object.fromEntries(Object.entries(ideas).map(([i, d]) => [i, d[0]])) }; }
+  // An idea's cases, and the ideas on show: the chosen first, or only those.
+  const casesOf = (k, v) => FX[k].ideas?.[v]?.[3] || FX[k].c || null;
+  const shown = k => [...CHOSEN[k], ...(opt.show === 'all' ? Object.keys(FX[k].v).filter(v => !CHOSEN[k].includes(v)) : [])];
   // A change to someone's LP, by their box.
   function num(s, x, y, color, a, t) { if (a <= 0) return; const z = 42 * outBack(seg(t, 0, 160)); g.save(); g.globalAlpha = a; g.translate(x, y - 14 * outC(seg(t, 0, 700))); g.transform(1, 0, -.12, 1, 0, 0); g.font = `900 ${z}px Orbitron`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(2, 8, 12, .92)'; g.strokeText(s, 0, 0); g.fillStyle = color; g.fillText(s, 0, 0); g.restore(); }
 
   // ---------------------------------------------------------------- options
-  const opt = { fx: FX[Q.get('fx')] ? Q.get('fx') : 'normal', v: Q.get('v') || '', c: Q.get('c') || '', bg: Q.get('bg') || 'dark', reduced: Q.get('reduced') || 'off', sound: Q.get('sound') || 'on', speed: '1', mode: 'once', vol: .6 };
+  const opt = { fx: FX[Q.get('fx')] ? Q.get('fx') : 'normal', v: Q.get('v') || '', c: Q.get('c') || '', show: Q.has('v') ? 'all' : 'chosen', bg: Q.get('bg') || 'dark', reduced: Q.get('reduced') || 'off', sound: Q.get('sound') || 'on', speed: '1', mode: 'once', vol: .6 };
   const freezeAt = Q.has('freeze') ? +Q.get('freeze') : null;
   const pick = (box, key, then) => { const pills = [...box.querySelectorAll('.pill')], show = () => pills.forEach(b => b.classList.toggle('on', b.dataset.v === opt[key])); pills.forEach(b => { b.onclick = () => { opt[key] = b.dataset.v; show(); then?.(); }; }); show(); };
   const again = () => build().then(play);
-  for (const key of ['bg', 'reduced']) pick($(`opt-${key}`), key, again);
+  for (const key of ['bg', 'reduced', 'show']) pick($(`opt-${key}`), key, again);
   for (const key of ['sound', 'speed', 'mode']) pick($(`opt-${key}`), key);
   $('vol').oninput = e => { opt.vol = e.target.value / 100; };
   const groups = [...new Set(Object.values(FX).map(f => f.group))];
@@ -460,9 +466,9 @@
   $('groups').onclick = e => { const b = e.target.closest('.pill'); if (b) { opt.fx = b.dataset.v; opt.v = opt.c = ''; again(); } };
   function showPick() {
     const f = FX[opt.fx]; document.querySelectorAll('#groups .pill').forEach(b => b.classList.toggle('on', b.dataset.v === opt.fx));
-    const pills = o => Object.entries(o).map(([k, n]) => `<button class="pill" data-v="${k}">${n}</button>`).join('');
-    $('opt-v').innerHTML = pills(f.v); pick($('opt-v'), 'v', again); $('case').hidden = !f.c; $('opt-c').innerHTML = f.c ? pills(f.c) : ''; pick($('opt-c'), 'c', again);
-    $('about').innerHTML = `<p><b>Today</b>${f.today}</p><p><b>${f.v[opt.v]}</b>${f.ideas?.[opt.v]?.[1] || f.note[opt.v] || f.note}</p>`;
+    const pills = o => o.map(([k, n]) => `<button class="pill" data-v="${k}">${n}</button>`).join(''), c = casesOf(opt.fx, opt.v), at0 = CHOSEN[opt.fx].indexOf(opt.v);
+    $('opt-v').innerHTML = pills(shown(opt.fx).map(v => [v, (CHOSEN[opt.fx][0] === v ? '★ ' : '') + f.v[v]])); pick($('opt-v'), 'v', again); $('case').hidden = !c; $('opt-c').innerHTML = c ? pills(Object.entries(c)) : ''; pick($('opt-c'), 'c', again);
+    $('about').innerHTML = `<p><b>Today</b>${f.today}</p><p><b>${f.v[opt.v]}</b>${at0 === 0 ? 'Chosen. ' : at0 > 0 ? 'Kept for single cards. ' : ''}${f.ideas?.[opt.v]?.[1] || f.note[opt.v] || f.note}</p>`;
   }
 
   // ---------------------------------------------------------------- one frame
@@ -488,8 +494,8 @@
   // ---------------------------------------------------------------- building a scene
   let building = 0;
   async function build() {
-    const mine = ++building; stop(); const f = FX[opt.fx]; if (!f.v[opt.v]) opt.v = Object.keys(f.v)[0]; if (!f.c?.[opt.c]) opt.c = f.c ? Object.keys(f.c)[0] : ''; showPick();
-    const idea = f.ideas?.[opt.v], s = idea ? idea[2](opt.c) : f.make(opt.v, opt.c); s.board ||= BOARD; const ids = [...new Set([...f.cards, ...(f.extra || []), ...Object.values(s.board), ...Object.values(s.handSet || {})].filter(i => i !== 'back'))];
+    const mine = ++building; stop(); const f = FX[opt.fx]; if (!shown(opt.fx).includes(opt.v)) opt.v = CHOSEN[opt.fx][0]; const cs = casesOf(opt.fx, opt.v); if (!cs?.[opt.c]) opt.c = cs ? Object.keys(cs)[0] : ''; showPick();
+    const idea = f.ideas?.[opt.v], s = idea ? idea[2](opt.c) : f.make(opt.v, opt.c); s.board ||= BOARD; const ids = [...new Set([...f.cards, ...(s.show ? [s.show] : []), ...(f.extra || []), ...Object.values(s.board), ...Object.values(s.handSet || {})].filter(i => i !== 'back'))];
     const want = [['back', `${window.TEX}/cover.png`], ...ids.map(i => [`c${i}`, `${window.CARDS}/${i}.png`]), ...[...new Set([...(s.art || []), ...[ID.pot, ID.bewd].filter(i => ids.includes(i))])].map(i => [`a${i}`, `${window.IMG}/cards_cropped/${i}.jpg`])];
     const got = await Promise.all(want.map(async ([k, u]) => [k, images[k]?.width ? images[k] : await load(u)])); if (mine !== building) return; for (const [k, i] of got) images[k] = i;
     S = s; S.rest = Object.keys(S.board).filter(k => !(S.own || []).includes(k));
@@ -510,8 +516,8 @@
   function sound([, name, gain = 1, rate = 1]) { if (opt.sound !== 'on') return; const a = new Audio(SND + name); a.preservesPitch = false; a.playbackRate = clamp(rate * Math.max(.5, +opt.speed), .25, 4); a.volume = clamp(opt.vol * gain); heard.push(a); a.play().catch(() => {}); }
   function resume() { if (!S) return; if (pos >= S.end) pos = 0; cancelAnimationFrame(raf); playing = true; last = performance.now(); due = (S.sounds || []).filter(s => s[0] >= pos).sort((a, b) => a[0] - b[0]); $('pause').textContent = 'Pause'; raf = requestAnimationFrame(tick); }
   function play() { if (freezeAt !== null || !S) return; stop(); pos = 0; resume(); }
-  // On to the next version, then the next effect.
-  function next(d = 1) { const all = Object.entries(FX).flatMap(([k, f]) => Object.keys(f.v).map(v => [k, v])), i = all.findIndex(([k, v]) => k === opt.fx && v === opt.v); [opt.fx, opt.v] = all[(i + d + all.length) % all.length]; return again(); }
+  // On to the next case, then the next idea, then the next effect.
+  function next(d = 1) { const all = Object.keys(FX).flatMap(k => shown(k).flatMap(v => Object.keys(casesOf(k, v) || { '': '' }).map(c => [k, v, c]))), i = all.findIndex(([k, v, c]) => k === opt.fx && v === opt.v && c === opt.c); [opt.fx, opt.v, opt.c] = all[(i + d + all.length) % all.length]; return again(); }
   function tick(now) {
     if (!playing) return; pos += Math.min(60, now - last) * +opt.speed; last = now; while (due.length && due[0][0] <= pos) sound(due.shift());
     if (pos >= S.end + (opt.mode === 'once' ? 0 : 500)) { if (opt.mode === 'loop') return play(); if (opt.mode === 'tour') return void next(); playing = false; seek(S.end); $('pause').textContent = 'Resume'; return; }
@@ -526,6 +532,6 @@
   function fit() { $('host').style.transform = `scale(${$('stage').clientWidth / 1280})`; } addEventListener('resize', fit); fit();
 
   // For card_fx_shoot.py.
-  window.LAB = { all: () => Object.entries(FX).map(([k, f]) => [k, f.group, f.name, f.v, f.c || { '': '' }]), set: async o => { Object.assign(opt, o); await build(); return S.end; }, seek };
+  window.LAB = { all: () => Object.entries(FX).map(([k, f]) => [k, f.group, f.name, f.v, Object.fromEntries(Object.keys(f.v).map(v => [v, casesOf(k, v) || { '': '' }])), CHOSEN[k]]), set: async o => { Object.assign(opt, { show: 'all' }, o); await build(); return S.end; }, seek };
   Promise.all(['900 20px Orbitron', '800 20px Orbitron', "12px 'Share Tech Mono'"].map(f => document.fonts.load(f))).then(build).then(() => { if (freezeAt !== null) seek(Math.min(freezeAt, S.end)); else play(); document.documentElement.dataset.ready = '1'; }).catch(e => { $('about').textContent = `Can't show the lab: ${e.message}. It needs the art (see the README) and the cards make_cards.py draws.`; });
 }());

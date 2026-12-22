@@ -12,9 +12,10 @@
 </head>
 <body class="lab cardfx">
 <h1>Card effects lab</h1>
-<p class="sub">What each thing a card does could look like on the field. Each has at least three ideas. Pick one and it plays at once, or set After it to Tour to watch them all. Attacks have their own page: <a href="battle-fx.html">Battle effects lab</a>. Keys: R replay, N / P next and previous, Space pause, ← → one frame. Click once anywhere first so the browser allows sound.</p>
+<p class="sub">What each thing a card does could look like on the field. It opens on the chosen ideas (★); set Show to All ideas for the rest. Pick one and it plays at once, or set After it to Tour to watch everything on show. Attacks have their own page: <a href="battle-fx.html">Battle effects lab</a>. Keys: R replay, N / P next and previous, Space pause, ← → one frame. Click once anywhere first so the browser allows sound.</p>
 
 <div id="groups"></div>
+<div class="bar"><span class="lab-l">Show</span><span class="seg" id="opt-show"><button class="pill" data-v="chosen">Chosen</button><button class="pill" data-v="all">All ideas</button></span></div>
 <div class="bar"><span class="lab-l">Idea</span><span class="seg" id="opt-v"></span><span class="seg" id="case"><span>Case</span><span id="opt-c"></span></span></div>
 <div class="bar"><span class="lab-l">Playback</span>
   <button class="pill go" id="play">Replay</button><button class="pill" id="pause">Pause</button><button class="pill" id="prev">‹ Previous</button><button class="pill" id="next">Next ›</button>
@@ -61,6 +62,7 @@
 
 <script src="fx-core.js"></script>
 <script src="card-fx-ideas.js"></script>
+<script src="card-fx-picks.js"></script>
 <script src="card-fx.js"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 
     python card_fx_shoot.py                  storyboard sheets for every group
     python card_fx_shoot.py -f chain -f flip only these effects
+    python card_fx_shoot.py --chosen         only the chosen ideas
     python card_fx_shoot.py --bright         on the bright field
 
 Shots: shots/card-fx/<group>-<n>.png, a row per idea and case, six frames
@@ -48,17 +49,17 @@ async def sheet(browser, limit, name, rows, bg):
         return errors
 
 
-async def run(only, bg):
+async def run(only, bg, chosen_only):
     from playwright.async_api import async_playwright
     async with async_playwright() as p:
         browser = await p.chromium.launch(args=['--allow-file-access-from-files'])
         page = await open_lab(browser, [])
         sheets = {}
-        for fx, group, name, ideas, cases in await page.evaluate('LAB.all()'):
+        for fx, group, name, ideas, cases, chosen in await page.evaluate('LAB.all()'):
             if only and fx not in only:
                 continue
-            key = 'picked' if only else re.sub(r'\W+', '-', group.lower())
-            rows = [(fx, v, c, f'{name}: {n}{", " + m if m else ""}') for v, n in ideas.items() for c, m in cases.items()]
+            key = 'picked' if only else 'chosen' if chosen_only else re.sub(r'\W+', '-', group.lower())
+            rows = [(fx, v, c, f'{name}: {n}{", " + m if m else ""}') for v, n in ideas.items() if v in chosen or not chosen_only for c, m in cases[v].items()]
             sheets.setdefault(key, []).extend(rows)
         # At most ten rows a sheet, so they can be read.
         sheets = {f'{k}-{i // 10 + 1}': r[i:i + 10] for k, r in sheets.items() for i in range(0, len(r), 10)}
@@ -73,9 +74,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-f', '--fx', action='append')
     ap.add_argument('--bright', action='store_true')
+    ap.add_argument('--chosen', action='store_true')
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    raise SystemExit(1 if asyncio.run(run(a.fx, 'bright' if a.bright else 'dark')) else 0)
+    raise SystemExit(1 if asyncio.run(run(a.fx, 'bright' if a.bright else 'dark', a.chosen)) else 0)
 
 
 if __name__ == '__main__':

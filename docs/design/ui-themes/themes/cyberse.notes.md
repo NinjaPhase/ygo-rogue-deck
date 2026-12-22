@@ -75,11 +75,36 @@ Lab: `battle-fx.html` (with `battle-fx.css`, `battle-fx.js`; storyboards via `ba
 - **Results:** target, attacker or both destroyed, DEF broken, DEF holds, a face-down target, a direct attack, the final blow; attacked by you or the opponent.
 - What the styles share, and what each needs in the game, is written under the lab's stage.
 
-## Card effects (not chosen yet)
-Lab: `card-fx.html` (`card-fx.js`; styles in `battle-fx.css`; sheets via `card_fx_shoot.py` into `shots/card-fx/`). It and the battle lab draw with `fx-core.js`. Mockups only.
+## Card effects (chosen)
+Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has the rest. Sheets via `card_fx_shoot.py` (`--chosen` for only these) into `shots/card-fx/`. It and the battle lab draw with `fx-core.js`. Mockups only: none of this is in the game yet.
 
-- **Groups:** summons, activations, breakages, Graveyard / Deck / hand, and LP: 35 effects, at least three ideas each. The first idea of each is in `card-fx.js`, the rest in `card-fx-ideas.js`. The page says what the game shows today beside each.
-- **Rituals** take their Tributes from the hand or field, never the Deck; each Ritual idea shows hand + field, hand only and field only. Fusion materials too: one from each.
+| Effect | Chosen | Effect | Chosen |
+|---|---|---|---|
+| Normal Summon | Drop | Take control | Strings |
+| Tribute Summon | Pedestal | Destroyed by an effect | Shatter |
+| Special Summon | Gate | Dark Hole | Swallow |
+| Flip Summon | Snap | Raigeki | One bolt |
+| Set | Lock on | Mirror Force | White-out |
+| Fusion Summon | Vortex | Spell / Trap destroyed | Twister (Cross cut kept for single cards) |
+| Ritual Summon | Level stars | Token leaves | Pop |
+| Tokens | Pop | Sent to the Graveyard | Sink |
+| Ace entrance | Cut-in and meteor | Discard | Flick and sink |
+| Spell | Stand up | Revived | Ankh |
+| Trap | Snap | To the hand | Spring |
+| Monster effect | Bolt | Banished | Erased |
+| Chain | Chained cards | Back to the Deck | Shuffle |
+| Negated | Stamp | Draw | Arc |
+| Targeting | Reticle | Effect damage | Fireballs |
+| Equip | Cord and mark | Gain LP | Stream |
+| Field Spell | Wave | Change position | Shield and swing |
+| ATK / DEF change | Big numbers | | |
+
+- **Files:** the choices and the four scenes made from them are in `card-fx-picks.js`; the first idea of each effect is in `card-fx.js`, the other ideas in `card-fx-ideas.js`.
+- **Ace entrance:** the card shoots up from where it was, the cut-in plays, then it lands from that side. Trail colour: cyan hand, gold Deck, violet Graveyard, purple Extra Deck. Which monsters are aces isn't decided.
+- **ATK / DEF:** only what changed is shown, each number in its own colour; with both, ATK first. Swapped values trade places; many monsters at once get smaller numbers. Every change uses these, equips included.
+- **Equip mark:** a badge on the monster for each Equip Card, with that card's artwork in it, in red if the opponent equipped it. The Equip Card wears the plain mark. Pointing at the monster shows the cords and what each gives. When the Equip Card goes, its badge breaks.
+- **Discard:** several cards share one opening of the Graveyard.
+- **Rituals** take their Tributes from the hand or field, never the Deck. Fusion materials too: one from each here.
 - **Colours:** green Spell, magenta Trap, amber monster effect, gold Tribute, purple Fusion and Special Summon, blue Ritual, violet Graveyard, white and black banished, lime gains, red losses, targets and negation.
 
 ## Duelist unlocked
