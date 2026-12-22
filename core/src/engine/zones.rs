@@ -84,10 +84,15 @@ impl Duel {
                 let level = self.level_of(r);
                 let ended = self.ended_with(r);
                 let def = if face_up { self.def(r) } else { self.base_def(r) };
-                let same_type = face_up && self.races_of(r) == self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect::<Vec<_>>();
+                let field_races = if face_up { self.races_of(r) } else { Vec::new() };
+                let same_type = face_up && field_races == self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect::<Vec<_>>();
                 let m = self.players[p].monsters.get_mut(r.idx)?.take()?;
                 if same_type {
                     self.leaving_same_type.push(m.card);
+                }
+                if face_up {
+                    self.left_races.retain(|(c, _)| *c != m.card);
+                    self.left_races.push((m.card, field_races));
                 }
                 if face_up {
                     self.left_field_effect(r, m.card, m.tracked());

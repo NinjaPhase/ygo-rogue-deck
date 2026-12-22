@@ -178,6 +178,9 @@ pub struct Duel {
     /// Face-up monsters leaving a Monster Zone now that are the Type on the
     /// field that they are in the GY (Gigantic Cephalotus).
     leaving_same_type: Vec<CardId>,
+    /// The Types face-up monsters had on the field as they went to a GY this
+    /// turn (The World Tree: "a face-up Plant-Type monster").
+    left_races: Vec<(CardId, Vec<String>)>,
     /// Equip Cards sent to the GY with their monster, which may go to the
     /// hand: the monster's uid, the Equip Card, and whose it was (Orb of
     /// Yasaka).
@@ -509,6 +512,7 @@ impl Duel {
             battle_proof_turn: Vec::new(),
             leaving_monsters: Vec::new(),
             leaving_same_type: Vec::new(),
+            left_races: Vec::new(),
             lost_equips: Vec::new(),
             timed_summons: Vec::new(),
             opp_milled: Vec::new(),

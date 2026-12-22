@@ -995,6 +995,11 @@ pub mod calls {
         // Rogue Mode's later cards: appended here.
         // They Special Summoned a monster this turn (Card of Demise).
         ("special_summoned", "p", 'b'),
+        // The card, a monster in a GY, was a face-up monster of that Type on
+        // the field as it left it this turn (The World Tree: DNA Surgery
+        // counts as the Type it declared there). Compiled with the card
+        // first, then the Type.
+        ("left_as_race", "ci", 'b'),
     ];
 
     /// Actions: some wait for a player's answer.

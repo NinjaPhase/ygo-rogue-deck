@@ -15,6 +15,7 @@ impl Duel {
         self.happenings.clear();
         self.happenings_open = 0;
         self.grave_log.clear();
+        self.left_races.clear();
         let turn = self.turn;
         self.lasting.fell.clear();
         self.lasting.attacked.clear();
