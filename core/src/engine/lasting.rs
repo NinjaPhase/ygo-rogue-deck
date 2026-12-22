@@ -79,6 +79,9 @@ pub(super) struct Lasting {
     /// Phase after that turn, no chain, if it is still on the field
     /// (Cybernetic Zone).
     pub(super) doomed: Vec<(Tracked, PlayerId, u32)>,
+    /// (card, turn): the card that wasn't destroyed by a card effect that
+    /// turn, once (The Seal of Orichalcos).
+    pub(super) spared_once: Vec<(crate::pile::Uid, u32)>,
     /// Of those, the ones flipped face-up at some time while on the field
     /// (Batteryman Micro-Cell).
     pub(super) died_flipped: Vec<Tracked>,

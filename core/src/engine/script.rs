@@ -2229,6 +2229,10 @@ impl Duel {
         if (e.category & (REVIVE | FUSION) != 0 || e.ritual.is_some()) && self.special_locked(me, id) {
             return Vec::new();
         }
+        // The Seal of Orichalcos: no Fusion Summon (from the Extra Deck).
+        if e.category & FUSION != 0 && self.extra_locked(me) {
+            return Vec::new();
+        }
         // Jam Breeding Machine: its player summons its Tokens only.
         if (e.category & (REVIVE | FUSION) != 0 || e.ritual.is_some()) && self.summons_only(me).is_some() {
             return Vec::new();
@@ -3082,6 +3086,10 @@ impl Duel {
         // Dark Magic Curtain: no other Summons this turn. Jam Breeding
         // Machine: only its Tokens.
         if self.special_locked(p, by) || self.card_at(r).is_some_and(|c| self.summon_banned(p, c)) {
+            return None;
+        }
+        // The Seal of Orichalcos: nothing from the Extra Deck.
+        if r.loc == Location::Extra && self.extra_locked(p) {
             return None;
         }
         // Prohibition: a card with its name can't be summoned.
@@ -5272,6 +5280,19 @@ impl Duel {
                         }
                         if let Some(k) = self.lasting.rules.iter().rposition(|t| t.oath && t.player == p && t.card == id && t.turn == turn) {
                             self.lasting.rules.remove(k);
+                        }
+                        // "You can only activate ... once per Duel" (The Seal
+                        // of Orichalcos, Exchange of the Spirit): a Card's
+                        // activation negated may be tried again (rule
+                        // `activate-once-negated`).
+                        let card_link = self.chain.iter().rev().find(|l| l.source == r && l.card == id).filter(|l| l.card_activation).map(|l| l.effect as u16);
+                        if let Some(e) = card_link
+                            && self.card(id).and_then(|c| c.effects.get(e as usize)).is_some_and(|d| d.once_per_duel_by_name)
+                        {
+                            let key = self.name_key(id);
+                            if let Some(k) = self.used_this_duel.iter().rposition(|u| *u == (p, key.clone(), e)) {
+                                self.used_this_duel.remove(k);
+                            }
                         }
                     }
                 }

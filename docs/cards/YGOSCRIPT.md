@@ -1011,6 +1011,8 @@ face-up monster on the field (both sides unless a player is given). A
 | `no_grave_banish(players)` | They can't banish cards from either GY (Kycoo the Ghost Destroyer: `no_grave_banish($opp)`) |
 | `summon_without_tributes_alone()` | It can be Normal Summoned (not Set) without Tributing while it is the only card in its owner's hand (Swift Gaia the Fierce Knight) |
 | `summon_without_tributes()` | It can be Normal Summoned (not Set) without Tributing; `summoned_without_tributes` tells it was (Mist Archfiend) |
+| `no_extra_deck_summons()` | Its controller can't Special Summon from the Extra Deck, Fusion Summons included (The Seal of Orichalcos) |
+| `indestructible_once_per_turn()` | The first card effect each turn that would destroy it doesn't (The Seal of Orichalcos) |
 | `leave_together(filter)` | This card and its controller's face-up cards it holds for are one group: once any leaves the field, the rest are sent to the GY (Destiny Board and the Spirit Messages) |
 | `graveyard_locked(this_card)`, `graveyard_unaffected(this_card)` | Necrovalley: nothing is banished from a GY, and an effect that would move a card in one is negated; its controller's GY is unaffected (Gravekeeper's Chief). Rule `necrovalley` |
 | `destroyed_when_targeted(filter)` | Destroyed once an effect that targeted it has resolved (Spirit Reaper) |

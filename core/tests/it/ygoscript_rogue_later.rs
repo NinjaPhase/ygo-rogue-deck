@@ -138,3 +138,100 @@ fn cybernetic_zone_needs_a_machine_fusion() {
     atk_pos(&mut d, 0, 0, SILVER_FANG);
     assert!(options_at(&d, hand0()).is_empty());
 }
+
+const BOOK_OF_MOON: CardId = 14087893;
+const POT_OF_GREED: CardId = 55144522;
+const POLYMERIZATION: CardId = 24094653;
+const QUEENS_KNIGHT: CardId = 25652259;
+const JACKS_KNIGHT: CardId = 90876561;
+const KINGS_KNIGHT: CardId = 64788463;
+const THE_SEAL_OF_ORICHALCOS: CardId = 48179391;
+
+/// Pass every window until `source` can be activated, and activate it.
+fn answer_with(d: &mut Duel, source: CardRef) {
+    for _ in 0..20 {
+        if let Some(a) = d.legal_actions().into_iter().find(|a| matches!(a, Action::Activate { source: s, .. } if *s == source)) {
+            d.apply(a).unwrap();
+            return;
+        }
+        d.apply(Action::Pass).unwrap();
+    }
+    panic!("{source:?} was never offered");
+}
+
+#[test]
+fn arcana_knight_joker_negates_a_spell_that_targets_it_by_discarding_a_spell() {
+    let mut d = duel(&[BOOK_OF_MOON, POT_OF_GREED]);
+    atk_pos(&mut d, 0, 0, ARCANA_KNIGHT_JOKER);
+    start(&mut d, hand0(), |t| t.contains(&m(0, 0)));
+    answer_with(&mut d, m(0, 0));
+    run(&mut d);
+    assert_eq!(d.players[0].monsters[0].as_ref().unwrap().position, Position::FaceUpAttack, "Book of Moon negated");
+    assert!(in_grave(&d, 0, POT_OF_GREED), "a Spell discarded for a Spell");
+}
+
+#[test]
+fn arcana_knight_joker_needs_a_card_of_the_same_type() {
+    let mut d = duel(&[BOOK_OF_MOON, SILVER_FANG]);
+    atk_pos(&mut d, 0, 0, ARCANA_KNIGHT_JOKER);
+    start(&mut d, hand0(), |t| t.contains(&m(0, 0)));
+    for _ in 0..6 {
+        assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == m(0, 0))), "only a monster to discard");
+        if !matches!(d.prompt().kind, PromptKind::Window { .. }) {
+            break;
+        }
+        d.apply(Action::Pass).unwrap();
+    }
+}
+
+fn seal(d: &mut Duel, p: PlayerId) {
+    d.players[p].field_zone = Some(FieldCard::new(THE_SEAL_OF_ORICHALCOS, Position::FaceUpAttack, 0));
+}
+
+#[test]
+fn the_seal_of_orichalcos_destroys_special_summoned_monsters_and_boosts() {
+    let mut d = duel(&[THE_SEAL_OF_ORICHALCOS]);
+    atk_pos(&mut d, 0, 0, BLUE_EYES_WHITE_DRAGON);
+    atk_pos(&mut d, 0, 1, SILVER_FANG);
+    d.players[0].monsters[1].as_mut().unwrap().special = true;
+    play(&mut d, hand0(), any);
+    assert!(in_grave(&d, 0, SILVER_FANG));
+    assert_eq!(atk(&d, 0, 0), 3500);
+}
+
+#[test]
+fn the_seal_of_orichalcos_stops_fusion_summons() {
+    for sealed in [false, true] {
+        let mut d = duel(&[POLYMERIZATION, QUEENS_KNIGHT, JACKS_KNIGHT, KINGS_KNIGHT]);
+        d.players[0].extra = vec![ARCANA_KNIGHT_JOKER].into();
+        if sealed {
+            seal(&mut d, 0);
+        }
+        assert_eq!(options_at(&d, hand0()).is_empty(), sealed);
+    }
+}
+
+#[test]
+fn the_seal_of_orichalcos_shields_the_lowest_atk_with_two_attackers() {
+    let mut d = third(&[]);
+    atk_pos(&mut d, 0, 0, BLUE_EYES_WHITE_DRAGON);
+    seal(&mut d, 1);
+    atk_pos(&mut d, 1, 0, SILVER_FANG);
+    place(&mut d, 1, 1, BLUE_EYES_WHITE_DRAGON, Position::FaceUpDefense);
+    to_phase(&mut d, Phase::Battle);
+    assert!(attack_options(&d, 0).contains(&AttackTarget::Monster(0)), "one face-up Attack Position monster");
+    atk_pos(&mut d, 1, 1, BLUE_EYES_WHITE_DRAGON);
+    let options = attack_options(&d, 0);
+    assert!(!options.contains(&AttackTarget::Monster(0)), "{options:?}");
+    assert!(options.contains(&AttackTarget::Monster(1)));
+}
+
+#[test]
+fn the_seal_of_orichalcos_survives_one_destruction_a_turn() {
+    let mut d = duel(&[MYSTICAL_SPACE_TYPHOON, MYSTICAL_SPACE_TYPHOON]);
+    seal(&mut d, 0);
+    play(&mut d, hand0(), |t| t.contains(&CardRef::field_zone(0)));
+    assert!(d.players[0].field_zone.is_some(), "the first time");
+    play(&mut d, hand0(), |t| t.contains(&CardRef::field_zone(0)));
+    assert!(d.players[0].field_zone.is_none(), "the second time this turn");
+}

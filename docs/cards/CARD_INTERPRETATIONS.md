@@ -2452,6 +2452,35 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   Summon, its ATK then doubled while it stays face-up (what it gains later
   isn't), and it is destroyed in its controller's next Standby Phase with no
   chain. (Previously Official rulings, for review)
+- `arcana-knight-joker` - Three Quick Effects, one for each card type, with
+  one use a turn between them (`once_per_turn_shared`): when a card or effect
+  that targets this face-up card is activated, its controller may discard 1
+  card of the same type (Monster, Spell or Trap) as a cost to negate that
+  effect (the card isn't destroyed). It answers its controller's own
+  activations too. Fusion Summoned only with the three named Knights, no
+  substitutes. (ygopro's c6150044, for review)
+- `window-effect-that-holds` - A card with several effects that answer the
+  same window (Arcana Knight Joker's three) offers the first whose
+  conditions hold then, not only the first that answers that kind of
+  window. (engine, for review)
+- `the-seal-of-orichalcos` - Activated even with no Special Summoned
+  monster; as it resolves, every monster its user controls that was Special
+  Summoned is destroyed. While it is face-up its user's monsters gain 500
+  ATK, and its user can't Special Summon from the Extra Deck (no Fusion
+  Summon either). "Once per turn, this card cannot be destroyed by card
+  effects": the first card effect each turn that would destroy it doesn't,
+  and that use is spent; battle never reaches it. While its user controls 2
+  or more face-up Attack Position monsters, the opponent can't attack the
+  face-up monster(s) with the lowest ATK among its user's face-up monsters:
+  every one tied for it, so with all tied none can be attacked (OCG
+  rulings). Once per Duel by name, its user's alone: the opponent's copy
+  doesn't stop it (OCG ruling). (ygopro's c48179391, for review)
+- `activate-once-negated` - "You can only activate ... once per Duel" on a
+  Spell or Trap Card (The Seal of Orichalcos, Exchange of the Spirit): when
+  the card's activation is negated, the use isn't spent, and another copy
+  can be activated. A monster's "you can only use this effect once per
+  Duel" (Twin-Headed Behemoth) stays spent. (TCG Judge Program ruling,
+  ygopro's EFFECT_COUNT_CODE_OATH, for review)
 
 ### The Structure Decks of late 2004 and their promos
 

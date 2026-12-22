@@ -1975,6 +1975,12 @@ pub mod continuous {
     /// `summon_without_tributes()`: it can be Normal Summoned (not Set)
     /// without Tributing (Mist Archfiend).
     pub const NO_TRIBUTE_SUMMON: u16 = 170;
+    /// `no_extra_deck_summons()`: its controller can't Special Summon from
+    /// the Extra Deck (The Seal of Orichalcos).
+    pub const NO_EXTRA_DECK_SUMMONS: u16 = 171;
+    /// `indestructible_once_per_turn()`: once per turn, it isn't destroyed
+    /// by a card effect (The Seal of Orichalcos).
+    pub const INDESTRUCTIBLE_ONCE_PER_TURN: u16 = 172;
     // Flaming Eternity and the late 2004 promos (145 to 159).
     /// `attacks_per_equip(this)`: it can attack once more each Battle Phase
     /// for each Equip Card equipped to it (Armed Samurai - Ben Kei).

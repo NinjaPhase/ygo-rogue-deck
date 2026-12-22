@@ -587,6 +587,12 @@ pub enum Continuous {
     /// It can be Normal Summoned (not Set) without Tributing (Mist
     /// Archfiend).
     NoTributeSummon,
+    /// Its controller can't Special Summon from the Extra Deck (The Seal of
+    /// Orichalcos).
+    NoExtraDeckSummons,
+    /// Once per turn it isn't destroyed by a card effect (The Seal of
+    /// Orichalcos).
+    IndestructibleOncePerTurn,
     /// `fewer_tributes(n[, original_atk = a])`: Normal Summoned or Set with
     /// `n` Tributes; with fewer than its Level needs its original ATK
     /// becomes `atk` (0: its original ATK and DEF are halved) while it is

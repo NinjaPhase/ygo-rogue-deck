@@ -1251,6 +1251,8 @@ impl Cx<'_> {
             ("one_attacker", []) => Ok((op::continuous::ONE_ATTACKER, 0, 0, 0, 0)),
             ("summon_without_tributes_alone", []) => Ok((op::continuous::NO_TRIBUTE_ALONE, 0, 0, 0, 0)),
             ("summon_without_tributes", []) => Ok((op::continuous::NO_TRIBUTE_SUMMON, 0, 0, 0, 0)),
+            ("no_extra_deck_summons", []) => Ok((op::continuous::NO_EXTRA_DECK_SUMMONS, 0, 0, 0, 0)),
+            ("indestructible_once_per_turn", []) => Ok((op::continuous::INDESTRUCTIBLE_ONCE_PER_TURN, 0, 0, 0, 0)),
             // Fusilier Dragon, Behemoth the King of All Animals.
             ("fewer_tributes", [Expr { kind: ExprKind::Int(n), .. }]) if (0..=2).contains(n) => Ok((op::continuous::FEWER_TRIBUTES, 0, 0, *n as i32, 0)),
             ("fewer_tributes", [Expr { kind: ExprKind::Int(n), .. }, Expr { kind: ExprKind::Named(k, v), .. }]) if (0..=2).contains(n) && k == "original_atk" => match &v.kind {

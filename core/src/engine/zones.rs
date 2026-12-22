@@ -46,6 +46,17 @@ impl Duel {
             f.shields -= 1;
             return true;
         }
+        // The Seal of Orichalcos: the first time a card effect would destroy
+        // it each turn, it isn't.
+        let turn = self.turn;
+        if let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up())
+            && self.card(f.card).is_some_and(|c| c.continuous().any(|k| *k == Continuous::IndestructibleOncePerTurn))
+            && !self.negated_at(r)
+            && !self.lasting.spared_once.contains(&(me.uid, turn))
+        {
+            self.lasting.spared_once.push((me.uid, turn));
+            return true;
+        }
         false
     }
 

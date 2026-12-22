@@ -619,6 +619,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::ONE_ATTACKER => Continuous::OneAttacker,
                 continuous::NO_TRIBUTE_ALONE => Continuous::NoTributeAlone,
                 continuous::NO_TRIBUTE_SUMMON => Continuous::NoTributeSummon,
+                continuous::NO_EXTRA_DECK_SUMMONS => Continuous::NoExtraDeckSummons,
+                continuous::INDESTRUCTIBLE_ONCE_PER_TURN => Continuous::IndestructibleOncePerTurn,
                 continuous::NO_GRAVE_BANISH => Continuous::NoGraveBanish { who: controller(w) },
                 continuous::NO_HAND_LIMIT => Continuous::NoHandLimit,
                 continuous::GAIN_DAMAGE => Continuous::GainDamage { n: x },

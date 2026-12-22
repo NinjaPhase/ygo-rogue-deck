@@ -578,9 +578,21 @@ impl Duel {
 
     /// [`Duel::usable_effect`] in a window opened for `cause` (`None`: the
     /// player acts freely): the first of the card's effects that fits it
-    /// (Solemn Judgment's answers a summon, or else an activation).
+    /// (Solemn Judgment's answers a summon, or else an activation). In a
+    /// window, of several that answer it, the first whose conditions hold
+    /// (Arcana Knight Joker: the one for a Spell when a Spell is
+    /// activated).
     pub(super) fn usable_effect_in(&self, source: CardRef, id: CardId, cause: Option<WindowCause>) -> Option<(usize, &EffectDecl)> {
-        self.usable_effects_in(source, id, cause).next()
+        let mut fitting = self.usable_effects_in(source, id, cause);
+        let first = fitting.next()?;
+        if cause.is_none() {
+            return Some(first);
+        }
+        let holds = |e: &EffectDecl| self.fits(e, source.player, source, cause).is_some_and(|ans| self.script_conditions_hold(e, source.player, Some(source), ans));
+        if holds(first.1) {
+            return Some(first);
+        }
+        Some(fitting.find(|(_, e)| holds(e)).unwrap_or(first))
     }
 
     /// The effects a Union Monster that is an Equip Card offers now, each
@@ -691,6 +703,12 @@ impl Duel {
     /// no Summons at all, or Tour of Doom's lock for this turn.
     pub(super) fn normal_locked(&self, p: PlayerId) -> bool {
         self.summon_locked(p, 0) || self.lasting.no_normal_flip.contains(&(p, self.turn))
+    }
+
+    /// `p` can't Special Summon from the Extra Deck (The Seal of
+    /// Orichalcos).
+    pub(super) fn extra_locked(&self, p: PlayerId) -> bool {
+        self.continuous().iter().any(|&(q, _, ref c)| q == p && *c == Continuous::NoExtraDeckSummons)
     }
 
     /// `p` can't banish cards from either GY (Kycoo the Ghost Destroyer).
@@ -908,7 +926,7 @@ impl Duel {
             // Watcher).
             (CardKind::Monster, Location::Hand, Trigger::OpponentActivates) => e.from_hand,
             // From the Extra Deck (XY-Dragon Cannon).
-            (CardKind::Monster, Location::Extra, Trigger::Procedure) => e.from_extra && own_main && p == self.turn_player && !self.special_locked(p, 0),
+            (CardKind::Monster, Location::Extra, Trigger::Procedure) => e.from_extra && own_main && p == self.turn_player && !self.special_locked(p, 0) && !self.extra_locked(p),
             // `from: field;`: a face-up Spell/Trap's effect (Type Zero
             // Magic Crusher).
             (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::Ignition) => own_main && !face_down,
@@ -1194,6 +1212,10 @@ impl Duel {
     }
 
     fn fusion_options_with(&self, p: PlayerId, hex: Option<CardRef>) -> Vec<Vec<CardRef>> {
+        // The Seal of Orichalcos: nothing from the Extra Deck.
+        if self.extra_locked(p) {
+            return Vec::new();
+        }
         let pl = &self.players[p];
         let hex_attribute = hex.and_then(|h| self.card_at(h)).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone());
         // Prohibition: a declared name is no Fusion Material, and its Fusion
