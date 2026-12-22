@@ -1,0 +1,8 @@
+// Enemy of Justice (OCG 2005): 1 card with an effect not scripted before.
+
+card batteryman_d {
+    effect {
+        label: "Your opponent cannot select a Thunder-Type monster you control as an attack target (except \"Batteryman D\").";
+        continuous: [ opponent_cannot_attack(face_up & race == THUNDER & controlled & name != batteryman_d) ];
+    }
+}

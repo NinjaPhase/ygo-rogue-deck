@@ -431,6 +431,8 @@ impl Duel {
             return false;
         }
         let set_card = matches!(r.loc, Location::SpellTrap | Location::FieldZone) && self.field_card(r).is_some_and(|f| !f.position.is_face_up());
+        // A face-down monster too, for `destroyed_while_set` (Sand Moth).
+        let face_down_card = set_card || (r.loc == Location::Monster && self.field_card(r).is_some_and(|f| !f.position.is_face_up()));
         // Timidity.
         if set_card && !self.set_shields.is_empty() {
             return false;
@@ -558,7 +560,7 @@ impl Duel {
         }
         let in_grave = self.players[owner].graveyard.cards().last().copied().filter(|c| c.uid == moved.uid);
         // Statue of the Wicked: destroyed face-down on the field.
-        if set_card && in_grave.is_some() {
+        if face_down_card && in_grave.is_some() {
             let at = CardRef::grave(owner, self.players[owner].graveyard.len() - 1);
             self.spawn_trigger(at, card, Trigger::DestroyedWhileSet, None);
         }

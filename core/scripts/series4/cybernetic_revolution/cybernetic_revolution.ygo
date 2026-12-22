@@ -1,0 +1,21 @@
+// Cybernetic Revolution (OCG 2005): cards with effects not scripted before.
+
+card fire_darts {
+    effect {
+        label: "Activate only while you have no cards in your hand. Roll a six-sided die 3 times, and inflict damage to your opponent equal to the sum of the die rolls × 100.";
+        condition: [ count(card, $user.hand) == 0 ];
+        resolve: [ damage($opp, (roll_die() + roll_die() + roll_die()) * 100) ];
+    }
+}
+
+card batteryman_c {
+    effect {
+        label: "If all \"Batteryman C\"(s) you control are in Attack Position, all Machine-Type monsters you control gain 500 ATK for each \"Batteryman C\" you control. If all \"Batteryman C\"(s) you control are in Defense Position, all Machine-Type monsters you control gain 500 DEF for each \"Batteryman C\" you control.";
+        continuous: [
+            boost(face_up & race == MACHINE & controlled, 500, 0, per = count(face_up & name == batteryman_c & attack_position, $user.monster_zone)
+                / (1 + count(face_up & name == batteryman_c & attack_position, $user.monster_zone) * count(face_up & name == batteryman_c & defense_position, $user.monster_zone))),
+            boost(face_up & race == MACHINE & controlled, 0, 500, per = count(face_up & name == batteryman_c & defense_position, $user.monster_zone)
+                / (1 + count(face_up & name == batteryman_c & attack_position, $user.monster_zone) * count(face_up & name == batteryman_c & defense_position, $user.monster_zone)))
+        ];
+    }
+}

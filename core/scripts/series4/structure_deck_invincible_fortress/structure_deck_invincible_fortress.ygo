@@ -1,0 +1,22 @@
+// Structure Deck: Invincible Fortress (OCG 2005): 3 cards with effects not
+// scripted before.
+
+card canyon {
+    effect {
+        label: "If a Rock-Type monster in Defense Position is attacked, double any Battle Damage to the controller of the attacking monster.";
+        continuous: [ double_battle_damage(being_attacked & race == ROCK & defense_position) ];
+    }
+}
+
+card great_spirit {
+    effect turn_face_down {
+        label: "Once per turn, during your Main Phase, you can flip this card into face-down Defense Position.";
+    }
+    effect {
+        label: "When this card is Flip Summoned, you can switch the original ATK and DEF of 1 face-up EARTH monster on the field until the end of this turn.";
+        condition: [ when(summoned(this, FLIP)), count(face_up & attribute == EARTH, ($user | $opp).monster_zone) > 0 ];
+        optional: true;
+        prompt: "Switch the original ATK and DEF of 1 face-up EARTH monster?";
+        resolve: [ swap_atk_def(select(face_up & attribute == EARTH, 1, ($user | $opp).monster_zone), until = end_of_turn) ];
+    }
+}

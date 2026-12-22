@@ -2953,11 +2953,15 @@ impl Duel {
                 .collect();
             for at in refs {
                 let Some(card) = self.field_card(at).filter(|f| f.position.is_face_up()).map(|f| f.card) else { continue };
-                let Some(eff) = self.card(card).and_then(|c| c.effects.iter().find(|e| e.trigger == Trigger::MonsterReturned)).cloned() else { continue };
-                let whose = players_for(eff.whose, p);
-                let first = returned.iter().copied().find(|&r| whose.contains(&r.player) && self.script_conditions_hold(&eff, p, Some(at), Some(r)));
-                if let Some(r) = first {
-                    self.spawn_trigger(at, card, Trigger::MonsterReturned, Some(r));
+                // Each of its effects for it (Criosphinx has one for each
+                // player's monsters).
+                let effects: Vec<(usize, EffectDecl)> = self.card(card).map(|c| c.effects.iter().cloned().enumerate().filter(|(_, e)| e.trigger == Trigger::MonsterReturned).collect()).unwrap_or_default();
+                for (k, eff) in effects {
+                    let whose = players_for(eff.whose, p);
+                    let first = returned.iter().copied().find(|&r| whose.contains(&r.player) && self.script_conditions_hold(&eff, p, Some(at), Some(r)));
+                    if let Some(r) = first.filter(|_| !(matches!(at.loc, Location::SpellTrap | Location::FieldZone) && self.unresolved(at))) {
+                        self.spawn_effect(p, at, card, k, Some(r));
+                    }
                 }
             }
         }

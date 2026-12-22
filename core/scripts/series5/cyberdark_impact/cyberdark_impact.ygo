@@ -1,0 +1,13 @@
+// Cyberdark Impact (OCG 2006): 1 card with an effect not scripted before.
+
+card snipe_hunter {
+    effect {
+        label: "You can discard 1 card, then target 1 card on the field; roll a six-sided die, and destroy that target unless you roll a 1 or 6.";
+        cost: [ discard(select(card, 1, $user.hand)) ];
+        resolve: [
+            target(card, 1, ($user | $opp).field, 1),
+            roll_die(),
+            if(rolled() > 1, [ if(rolled() < 6, [ destroy($target.1) ]) ])
+        ];
+    }
+}
