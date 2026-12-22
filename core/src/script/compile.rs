@@ -552,7 +552,7 @@ pub const FUNCTIONS: &[&str] = &[
     "main_phase", "can_normal_summon", "normal_summon_or_set", "roll_die", "rolled", "no_summons", "has_summoned", "cannot_be_destroyed_by_battle", "no_damage_from_battle", "cannot_be_targeted", "grant_this_turn", "monster_sent_to_graveyard", "set_stats", "attack_in_defense", "attack_half_target", "no_damage", "hand_revealed", "free_spell_trap_zones", "attacked_face_down", "destroys_by_battle", "apply_to_other_player", "battle_own_monster", "destroy_flip_summoned", "at_end_phase",
     "summon_tokens", "tribute_as_own", "no_battle_phase", "had_battle_phase", "no_damage_from_attacks", "destroy_unless",
     "no_tributes", "summon_without_tributes_alone", "leave_together", "place_face_up", "no_grave_banish", "keep", "collect_equips", "change_attacker", "destroy_at_damage_step_end", "controller_turns_equipped", "destroyed_by_opponent", "no_special_summons", "no_direct_attack", "one_attacker", "no_hand_limit", "gain_damage", "attribute_becomes", "no_summons_except", "summoned_from_graveyard", "negate_battle_destroyed", "negate_spells_targeting", "negate_traps_targeting", "banish_battle_destroyed", "opponent_cannot_attack", "second_attack_if_monster", "monster_grave_damage", "paid_lp", "half_lp_paid_last_turn", "level_sum_possible", "select_level_sum", "face_down_cannot_be_attacked", "battle_step", "extra_attack", "discarded_or_tributed", "at_end_phase_this_turn", "normal_draw", "as_trap_monster", "damage_calculation",
-    "add_counter", "counters", "monster_returned_to_hand", "at_draw_phase", "set_base_stats", "register_battle_damage", "add_shield", "destroy_battled_at_battle_end", "battle_damage_amount", "main_phase_1", "redo_coin_toss", "deck_top_revealed", "gains_become_damage", "no_spirit_return", "choose_attack_targets", "direct_attack_only", "halve_battle_damage", "attack_all", "cannot_be_destroyed_by_targeting", "cannot_be_destroyed_by_effects", "lower_level", "copy_linked_stats", "fusion_materials", "damage_step", "shuffle_deck", "to_deck_bottom", "keep_counters_while", "position_changed", "only_attacked", "attack_tribute",
+    "add_counter", "counters", "last_turn", "monster_returned_to_hand", "at_draw_phase", "set_base_stats", "register_battle_damage", "add_shield", "destroy_battled_at_battle_end", "battle_damage_amount", "main_phase_1", "redo_coin_toss", "deck_top_revealed", "gains_become_damage", "no_spirit_return", "choose_attack_targets", "direct_attack_only", "halve_battle_damage", "attack_all", "cannot_be_destroyed_by_targeting", "cannot_be_destroyed_by_effects", "lower_level", "copy_linked_stats", "fusion_materials", "damage_step", "shuffle_deck", "to_deck_bottom", "keep_counters_while", "position_changed", "only_attacked", "attack_tribute",
     "direct_damage", "last_battle_damage", "destroy_at_battle_end", "negate_attack", "direct_attack_if", "to_other_hand",
     "send_to_graveyard", "sent_to_graveyard", "set", "set_atk", "set_card", "set_spells_first", "shuffle_zones",
     "skip_next", "special_only", "special_summon", "special_summon_at_standby", "standby_phases_equipped",
@@ -2775,10 +2775,14 @@ impl Cx<'_> {
                 self.op(Op::SetBaseStats);
                 Ok(Ty::Unit)
             }
-            "register_battle_damage" | "add_shield" => {
-                self.arity(e, name, args, &[1], "cards: register_battle_damage($target.1); add_shield($target.1)")?;
+            "register_battle_damage" | "add_shield" | "last_turn" => {
+                self.arity(e, name, args, &[1], "cards: register_battle_damage($target.1); add_shield($target.1); last_turn($out.1)")?;
                 self.want(&args[0], pred, &[Ty::Cards])?;
-                self.op(if name == "add_shield" { Op::AddShield } else { Op::RegisterBattleDamage });
+                self.op(match name {
+                    "add_shield" => Op::AddShield,
+                    "last_turn" => Op::LastTurn,
+                    _ => Op::RegisterBattleDamage,
+                });
                 Ok(Ty::Unit)
             }
             "destroy_battled_at_battle_end" => {

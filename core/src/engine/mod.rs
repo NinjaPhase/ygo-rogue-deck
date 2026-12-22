@@ -54,6 +54,7 @@ mod chain;
 mod battle;
 mod zones;
 mod script;
+mod last_turn;
 
 #[derive(Debug, Clone)]
 pub struct Duel {
@@ -248,6 +249,8 @@ pub struct Duel {
     /// The player whose activations are being listed (Royal Oppression's
     /// effect is whoever's asks).
     asking_for: std::cell::Cell<Option<PlayerId>>,
+    /// Last Turn resolved this turn, and what it still does.
+    last_turn: Option<LastTurn>,
     /// Card names a player can't activate (cards or effects) for the rest
     /// of the turn (Sangan's search).
     name_locks: Vec<(PlayerId, String)>,
@@ -453,6 +456,7 @@ impl Duel {
             struggle_marks: Vec::new(),
             effect_link: None,
             asking_for: std::cell::Cell::new(None),
+            last_turn: None,
             name_locks: Vec::new(),
             summon_triggers: Vec::new(),
             summon_group: Vec::new(),

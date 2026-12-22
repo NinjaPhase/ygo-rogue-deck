@@ -35,6 +35,9 @@ impl Duel {
             }
         }
         match action {
+            // Last Turn's Battle Phase ends: back to the phase it
+            // interrupted.
+            Action::NextPhase if self.in_last_turn_battle() => self.last_turn_battle_end(ev),
             // Weather Report: the Battle Phase again.
             Action::NextPhase if self.phase == Phase::Battle && self.second_battle == Some((tp, self.turn)) => {
                 self.second_battle = None;
@@ -112,6 +115,8 @@ impl Duel {
                     self.resolve_chain(ev);
                 }
             }
+            // Last Turn's monster from the Deck.
+            Action::Pick { card } if self.last_turn_picking() => self.last_turn_picked(card, ev),
             // Patrician of Darkness: a direct attack, or the monster picked.
             Action::Pass if self.picking.is_some() && self.choosing_attack_target.is_some() => {
                 self.picking = None;
@@ -392,6 +397,19 @@ impl Duel {
                 continue;
             }
             let Some(t) = self.todo.pop_front() else {
+                // Last Turn's next step, the duel open.
+                if self.chain.is_empty() && self.attack.is_none() {
+                    // Its Battle Phase ended by an effect: back to where it was.
+                    if self.in_last_turn_battle() && self.battle_ended == Some(self.turn) {
+                        self.last_turn_battle_end(ev);
+                        self.flush_spawned();
+                        continue;
+                    }
+                    if self.last_turn_step(ev) {
+                        self.flush_spawned();
+                        continue;
+                    }
+                }
                 // The Battle Phase ended by an effect (The Unhappy Maiden):
                 // on to Main Phase 2 once the chain is done.
                 if self.phase == Phase::Battle && self.battle_ended == Some(self.turn) && self.chain.is_empty() && self.attack.is_none() {

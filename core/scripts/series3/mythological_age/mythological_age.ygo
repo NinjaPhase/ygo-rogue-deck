@@ -545,6 +545,20 @@ card fiend_comedian {
     }
 }
 
+// Its resolution keeps 1 monster and sends the rest; the summon, the
+// battle and the End Phase's decision come after (rule `last-turn`).
+card last_turn {
+    effect {
+        label: "This card can only be activated during your opponent's turn when your Life Points are 1000 or less. Select 1 monster on your side of the field and send all other cards on the field and in their respective owners' hands to their respective Graveyards. After that, your opponent selects and Special Summons 1 monster from their Deck in face-up Attack Position and attacks your selected monster. (Any Battle Damage from this battle is treated as 0.) The player whose monster remains alone on the field at the End Phase of this turn wins the Duel. Any other case results in a DRAW.";
+        condition: [ turn_of($opp), lp($user) <= 1000, !damage_step(), count(monster, $user.monster_zone) > 0 ];
+        resolve: [
+            keep(select(monster, 1, $user.monster_zone), 1),
+            send_to_graveyard(all(!this_card, ($user | $opp).hand | ($user | $opp).field) - $out.1),
+            last_turn($out.1)
+        ];
+    }
+}
+
 // Fusion Monsters.
 
 // Returned to the Extra Deck as the cost, the other one comes from the

@@ -93,7 +93,7 @@ impl Duel {
         self.declare_attack_on(attacker, target, ev);
     }
 
-    fn declare_attack_on(&mut self, attacker: usize, target: AttackTarget, ev: &mut Vec<Event>) {
+    pub(super) fn declare_attack_on(&mut self, attacker: usize, target: AttackTarget, ev: &mut Vec<Event>) {
         let tp = self.turn_player;
         let r = CardRef::monster(tp, attacker);
         let Some(options) = self.attack_tributes(r) else {
@@ -606,7 +606,7 @@ impl Duel {
         let mut out = BattleOutcome::default();
         let zone = match target {
             AttackTarget::Direct => {
-                if atk > 0 && !self.no_battle_damage[op] && !self.spared_attacks(op) && !self.no_damage_turn.contains(&(op, self.turn)) && !self.damage_spared(op) {
+                if atk > 0 && !self.no_battle_damage[op] && !self.spared_attacks(op) && !self.no_damage_turn.contains(&(op, self.turn)) && !self.damage_spared(op) && !self.in_last_turn_battle() {
                     out.damage[op] = Some((a_ref, atk));
                 }
                 return Some(out);
@@ -649,7 +649,8 @@ impl Duel {
         // No battle damage for them from this battle (Kuriboh).
         // Waboku: no battle damage for them this turn.
         for p in 0..2 {
-            if self.no_battle_damage[p] || self.no_damage_turn.contains(&(p, self.turn)) || self.damage_spared(p) {
+            // Last Turn's battle: no battle damage.
+            if self.no_battle_damage[p] || self.no_damage_turn.contains(&(p, self.turn)) || self.damage_spared(p) || self.in_last_turn_battle() {
                 out.damage[p] = None;
             }
         }

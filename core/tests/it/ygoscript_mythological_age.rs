@@ -59,6 +59,7 @@ const SPIRITS_INVITATION: CardId = 92394653;
 const NUTRIENT_Z: CardId = 29389368;
 const DROP_OFF: CardId = 55773067;
 const FIEND_COMEDIAN: CardId = 81172176;
+const LAST_TURN: CardId = 28566710;
 const SUPER_ROBOLADY: CardId = 75923050;
 const SUPER_ROBOYAROU: CardId = 1412158;
 const LUMINOUS_SOLDIER: CardId = 57482479; // 2100/1400
@@ -776,6 +777,85 @@ fn drop_off_discards_the_card_drawn() {
     run(&mut d);
     assert!(in_grave(&d, 1, BATTLE_OX));
     assert!(d.players[1].hand.is_empty());
+}
+
+/// Player 0 at 1000 LP keeps `kept` with Last Turn Set; player 1's turn 2
+/// starts (its Deck: Battle Ox under 2 MSTs) and Last Turn is activated in
+/// its Draw Phase and resolved, the monster picked first each time.
+fn last_turn(kept: CardId, pos: Position) -> Duel {
+    let mut d = duel(&[MST]);
+    d.players[0].lp = 1000;
+    place(&mut d, 0, 0, kept, pos);
+    place(&mut d, 0, 1, SILVER_FANG, Position::FaceUpAttack);
+    set_trap(&mut d, 0, 0, LAST_TURN);
+    d.players[1].deck = vec![BATTLE_OX, MST, MST].into();
+    d.players[1].hand = vec![MST].into();
+    place(&mut d, 1, 0, SUMMONED_SKULL, Position::FaceUpAttack);
+    while d.phase != Phase::End {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    d.apply(Action::EndTurn).unwrap();
+    assert!(respond(&mut d, CardRef::spell_trap(0, 0), |_| true), "Last Turn in their Draw Phase");
+    run(&mut d);
+    d
+}
+
+#[test]
+fn last_turn_summons_battles_without_damage_then_goes_back_to_the_phase() {
+    let d = last_turn(MYSTICAL_ELF, Position::FaceUpAttack);
+    assert_eq!(d.phase, Phase::Draw, "the Draw Phase goes on after its Battle Phase");
+    assert!(d.players[1].hand.is_empty() && in_grave(&d, 1, SUMMONED_SKULL) && in_grave(&d, 0, SILVER_FANG) && in_grave(&d, 0, MST), "the rest sent");
+    assert!(d.players[1].monsters.iter().flatten().any(|m| m.card == BATTLE_OX), "summoned from the Deck");
+    assert!(in_grave(&d, 0, MYSTICAL_ELF), "attacked and destroyed");
+    assert_eq!((d.players[0].lp, d.players[1].lp), (1000, 8000), "no battle damage");
+    assert!(d.result.is_none());
+}
+
+#[test]
+fn last_turn_monster_can_still_attack_in_the_turns_battle_phase() {
+    let mut d = last_turn(MYSTICAL_ELF, Position::FaceUpAttack);
+    to_phase(&mut d, Phase::Battle);
+    let z = d.players[1].monsters.iter().position(|m| m.as_ref().is_some_and(|m| m.card == BATTLE_OX)).unwrap();
+    assert_eq!(attack_options(&d, z), vec![AttackTarget::Direct]);
+    d.apply(Action::Attack { attacker: z, target: AttackTarget::Direct }).unwrap();
+    run(&mut d);
+    assert_eq!(d.result, Some(DuelResult::Win { winner: 1, reason: WinReason::LifePoints }));
+}
+
+#[test]
+fn last_turn_wins_for_the_player_alone_with_a_monster_at_the_end_phase() {
+    let mut d = last_turn(MYSTICAL_ELF, Position::FaceUpAttack);
+    to_phase(&mut d, Phase::End);
+    assert_eq!(d.result, Some(DuelResult::Win { winner: 1, reason: WinReason::CardEffect }));
+}
+
+#[test]
+fn last_turn_is_a_draw_when_both_monsters_remain() {
+    let mut d = last_turn(GIANT_SOLDIER, Position::FaceUpDefense);
+    assert!(d.players[0].monsters.iter().flatten().any(|m| m.card == GIANT_SOLDIER));
+    assert_eq!(d.players[1].lp, 8000, "no battle damage either way");
+    to_phase(&mut d, Phase::End);
+    assert_eq!(d.result, Some(DuelResult::Draw));
+}
+
+#[test]
+fn last_turn_needs_1000_lp_or_less_in_the_opponents_turn() {
+    let mut d = duel(&[]);
+    d.players[0].lp = 1500;
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    set_trap(&mut d, 0, 0, LAST_TURN);
+    assert!(options_at(&d, CardRef::spell_trap(0, 0)).is_empty(), "not in its own turn");
+    // Player 0 gets every window of player 1's turn: never usable above
+    // 1000 LP, usable at 1000.
+    d.set_full_chain(0, true);
+    while d.phase != Phase::End {
+        d.apply(Action::NextPhase).unwrap();
+    }
+    d.apply(Action::EndTurn).unwrap();
+    assert!(matches!(d.prompt().kind, PromptKind::Window { .. }) && d.prompt().player == 0);
+    assert!(options_at(&d, CardRef::spell_trap(0, 0)).is_empty(), "not above 1000 LP");
+    d.players[0].lp = 1000;
+    assert!(!options_at(&d, CardRef::spell_trap(0, 0)).is_empty(), "at 1000 LP");
 }
 
 // Fusion Monsters.
