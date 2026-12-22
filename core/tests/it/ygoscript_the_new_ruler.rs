@@ -8,13 +8,12 @@
 //! `declare_name` and `declare_number`. The helpers are shared with
 //! `ygoscript_advent_of_union`.
 #![allow(dead_code)]
+pub use crate::common::*;
 use duel_core::action::AttackTarget;
 use duel_core::engine::PromptKind;
 use duel_core::event::Event;
 use duel_core::state::FieldCard;
 use duel_core::*;
-
-const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards");
 
 pub const DARK_JEROID: CardId = 90980792; // fiend dark L4 1200/1500
 pub const NEWDORIA: CardId = 4335645; // fiend dark L4 1200/800
@@ -112,26 +111,8 @@ pub const THE_UNHAPPY_MAIDEN: CardId = 51275027; // spellcaster light L1 0/100
 pub const BEAUTIFUL_HEADHUNTRESS: CardId = 16899564; // warrior earth L4 1600/800
 pub const ANCIENT_TOOL: CardId = 49587396; // machine dark L5 1700/1400
 pub const IMPERIAL_ORDER: CardId = 61740673;
+pub const EXCHANGE_OF_THE_SPIRIT: CardId = 17484499;
 pub const TREMENDOUS_FIRE: CardId = 46918794;
-
-pub fn db() -> CardDb {
-    let mut db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
-    db.load_scripts_from(DIR).unwrap();
-    db
-}
-
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`; player 1's hand is
-/// empty.
-pub fn duel(hand: &[CardId]) -> Duel {
-    let deck = vec![SILVER_FANG; 40];
-    let (mut d, _) = Duel::new(db(), [deck.clone(), deck], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
 
 /// Player 1's turn 2, Main Phase 1, with these hands.
 pub fn theirs(mine: &[CardId], their: &[CardId]) -> Duel {
@@ -152,29 +133,13 @@ pub fn third(hand: &[CardId]) -> Duel {
     d
 }
 
-pub fn place(d: &mut Duel, p: PlayerId, zone: usize, id: CardId, pos: Position) {
-    d.players[p].monsters[zone] = Some(FieldCard::new(id, pos, 0));
-}
-
 /// Face-up in Attack Position.
 pub fn atk_pos(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     place(d, p, zone, id, Position::FaceUpAttack);
 }
 
-pub fn set_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
-    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
-}
-
-pub fn up_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
-    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
-}
-
 pub fn field_spell(d: &mut Duel, p: PlayerId, id: CardId) {
     d.players[p].field_zone = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
-}
-
-pub fn hand_ref(d: &Duel, p: PlayerId, id: CardId) -> CardRef {
-    CardRef::hand(p, d.players[p].hand.iter().position(|&c| c == id).expect("it is in the hand"))
 }
 
 pub fn m(p: PlayerId, z: usize) -> CardRef {
@@ -183,67 +148,6 @@ pub fn m(p: PlayerId, z: usize) -> CardRef {
 
 pub fn st(p: PlayerId, z: usize) -> CardRef {
     CardRef::spell_trap(p, z)
-}
-
-pub fn options_at(d: &Duel, source: CardRef) -> Vec<Vec<CardRef>> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Activate { source: s, targets } if s == source => Some(targets),
-            _ => None,
-        })
-        .collect()
-}
-
-/// Pass windows; a pick takes its first card, a question is answered yes,
-/// a coin is Heads. Stops at anything else.
-pub fn pass_windows(d: &mut Duel) -> Vec<Event> {
-    let mut ev = Vec::new();
-    loop {
-        match d.prompt().kind {
-            PromptKind::Window { .. } => ev.extend(d.apply(Action::Pass).unwrap()),
-            PromptKind::Pick { .. } => {
-                let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap_or(Action::Pass);
-                ev.extend(d.apply(pick).unwrap());
-            }
-            PromptKind::Ask { .. } => ev.extend(d.apply(Action::Answer { yes: true }).unwrap()),
-            PromptKind::ChoosePosition { .. } => ev.extend(d.apply(Action::ChoosePosition { defense: false }).unwrap()),
-            PromptKind::ChoosePlayer { .. } => ev.extend(d.apply(Action::ChoosePlayer { opponent: false }).unwrap()),
-            PromptKind::CallCoin { .. } => ev.extend(d.apply(Action::CallCoin { heads: true }).unwrap()),
-            PromptKind::Declare { .. } if d.declare_options().is_some_and(|(_, o)| !o.is_empty()) => ev.extend(d.apply(Action::Declare { index: 0 }).unwrap()),
-            _ => return ev,
-        }
-    }
-}
-
-/// [`pass_windows`], using every trigger with its first choice.
-pub fn run(d: &mut Duel) -> Vec<Event> {
-    let mut ev = pass_windows(d);
-    while let PromptKind::ChooseTargets { source } = d.prompt().kind {
-        let targets = options_at(d, source).into_iter().next().unwrap_or_default();
-        ev.extend(d.apply(Action::Activate { source, targets }).unwrap());
-        ev.extend(pass_windows(d));
-    }
-    ev
-}
-
-pub fn to_phase(d: &mut Duel, to: Phase) {
-    while d.phase != to {
-        run(d);
-        d.apply(Action::NextPhase).unwrap();
-    }
-    run(d);
-}
-
-/// On to the next turn's phase `to`, using every trigger on the way.
-pub fn next_turn(d: &mut Duel, to: Phase) {
-    let turn = d.turn;
-    while d.turn == turn {
-        run(d);
-        let a = if d.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
-        d.apply(a).unwrap();
-    }
-    to_phase(d, to);
 }
 
 /// Activate the card at `source` with the first targets `pick` takes, and
@@ -263,24 +167,6 @@ pub fn any(_: &[CardRef]) -> bool {
     true
 }
 
-/// Pass windows until `source` can be activated, then activate it. Whether
-/// it was.
-pub fn respond(d: &mut Duel, source: CardRef, pick: impl Fn(&[CardRef]) -> bool) -> bool {
-    for _ in 0..20 {
-        if let Some(targets) = options_at(d, source).into_iter().find(|t| pick(t)) {
-            d.apply(Action::Activate { source, targets }).unwrap();
-            return true;
-        }
-        match d.prompt().kind {
-            PromptKind::Window { .. } => {
-                d.apply(Action::Pass).unwrap();
-            }
-            _ => return false,
-        }
-    }
-    false
-}
-
 /// Pass windows until a name is asked for, and declare this one.
 pub fn name(d: &mut Duel, card: CardId) {
     while matches!(d.prompt().kind, PromptKind::Window { .. }) {
@@ -289,30 +175,8 @@ pub fn name(d: &mut Duel, card: CardId) {
     d.apply(Action::DeclareName { card }).unwrap();
 }
 
-pub fn monster(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
-    d.players[p].monsters[z].as_ref().map(|m| m.card)
-}
-
-/// The monsters a player controls.
-pub fn monsters(d: &Duel, p: PlayerId) -> Vec<CardId> {
-    d.players[p].monsters.iter().flatten().map(|m| m.card).collect()
-}
-
-/// Where a player controls this monster.
-pub fn zone_of(d: &Duel, p: PlayerId, id: CardId) -> usize {
-    d.players[p].monsters.iter().position(|m| m.as_ref().is_some_and(|m| m.card == id)).expect("they control it")
-}
-
-pub fn atk(d: &Duel, p: PlayerId, z: usize) -> i32 {
-    d.atk(m(p, z))
-}
-
 pub fn lp(d: &Duel) -> [i32; 2] {
     [d.players[0].lp, d.players[1].lp]
-}
-
-pub fn in_grave(d: &Duel, p: PlayerId, id: CardId) -> bool {
-    d.players[p].graveyard.iter().any(|&c| c == id)
 }
 
 pub fn attack(d: &mut Duel, attacker: usize, target: AttackTarget) {
@@ -415,13 +279,13 @@ fn gravekeepers_spy_and_guard() {
 fn gravekeepers_vassal_deals_effect_damage() {
     let mut d = third(&[]);
     atk_pos(&mut d, 0, 0, GRAVEKEEPERS_VASSAL);
-    up_st(&mut d, 0, 0, DARK_ROOM_OF_NIGHTMARE);
+    up(&mut d, 0, 0, DARK_ROOM_OF_NIGHTMARE);
     direct(&mut d, 0);
     assert_eq!(lp(&d), [8000, 8000 - 700 - 300], "Dark Room of Nightmare answers effect damage");
 
     let mut d = third(&[]);
     atk_pos(&mut d, 0, 0, SILVER_FANG);
-    up_st(&mut d, 0, 0, DARK_ROOM_OF_NIGHTMARE);
+    up(&mut d, 0, 0, DARK_ROOM_OF_NIGHTMARE);
     direct(&mut d, 0);
     assert_eq!(lp(&d), [8000, 6800], "not battle damage");
 }
@@ -451,6 +315,20 @@ fn gravekeepers_watcher_negates_morphing_jar() {
     run(&mut d);
     assert_eq!(d.players[1].hand.to_vec(), vec![POT_OF_GREED]);
     assert!(in_grave(&d, 1, MORPHING_JAR), "destroyed");
+}
+
+/// It would move every card in both GYs.
+#[test]
+fn necrovalley_negates_exchange_of_the_spirit() {
+    let mut d = duel(&[]);
+    set_trap(&mut d, 0, 0, EXCHANGE_OF_THE_SPIRIT);
+    field_spell(&mut d, 0, NECROVALLEY);
+    for p in 0..2 {
+        d.players[p].graveyard = vec![BATTLE_OX; 15].into();
+    }
+    play(&mut d, st(0, 0), any);
+    assert_eq!(lp(&d), [7000, 8000], "the cost is paid");
+    assert_eq!([d.players[0].graveyard.len(), d.players[1].graveyard.len()], [16, 15]);
 }
 
 #[test]
@@ -618,8 +496,8 @@ fn lava_golem_not_after_a_normal_summon() {
 fn byser_shock_returns_every_set_card() {
     let mut d = duel(&[BYSER_SHOCK]);
     atk_pos(&mut d, 0, 0, SILVER_FANG);
-    set_st(&mut d, 0, 0, TRAP_HOLE);
-    set_st(&mut d, 1, 0, TRAP_HOLE);
+    set_trap(&mut d, 0, 0, TRAP_HOLE);
+    set_trap(&mut d, 1, 0, TRAP_HOLE);
     place(&mut d, 1, 0, BATTLE_OX, Position::FaceDownDefense);
     summon(&mut d, vec![0]);
     run(&mut d);
@@ -630,7 +508,7 @@ fn byser_shock_returns_every_set_card() {
 #[test]
 fn a_man_with_wdjat_looks_at_a_set_card() {
     let mut d = duel(&[A_MAN_WITH_WDJAT]);
-    set_st(&mut d, 1, 0, TRAP_HOLE);
+    set_trap(&mut d, 1, 0, TRAP_HOLE);
     summon(&mut d, vec![]);
     run(&mut d);
     assert!(d.players[1].spell_traps[0].as_ref().is_some_and(|f| !f.position.is_face_up()), "back as it was");
@@ -651,7 +529,7 @@ fn dark_designator_gives_them_the_monster() {
 #[test]
 fn card_shuffle_once_a_turn() {
     let mut d = duel(&[]);
-    up_st(&mut d, 0, 0, CARD_SHUFFLE);
+    up(&mut d, 0, 0, CARD_SHUFFLE);
     play(&mut d, st(0, 0), any);
     assert_eq!(lp(&d), [7700, 8000]);
     assert!(options_at(&d, st(0, 0)).is_empty());
@@ -680,8 +558,8 @@ fn reasoning_summons_unless_the_level_was_named() {
 #[test]
 fn dark_room_of_nightmare_adds_300() {
     let mut d = duel(&[OOKAZI]);
-    up_st(&mut d, 0, 0, DARK_ROOM_OF_NIGHTMARE);
-    up_st(&mut d, 0, 1, DARK_ROOM_OF_NIGHTMARE);
+    up(&mut d, 0, 0, DARK_ROOM_OF_NIGHTMARE);
+    up(&mut d, 0, 1, DARK_ROOM_OF_NIGHTMARE);
     play(&mut d, CardRef::hand(0, 0), any);
     assert_eq!(lp(&d), [8000, 8000 - 800 - 600], "not each other's");
 }
@@ -719,7 +597,7 @@ fn necrovalley_negates_what_moves_a_card_in_a_graveyard() {
     assert!(options_at(&d, hand_ref(&d, 0, SOUL_RELEASE)).is_empty(), "nothing is banished from a GY");
     play(&mut d, CardRef::hand(0, 0), any);
     assert!(monsters(&d, 0).is_empty(), "Monster Reborn is negated");
-    set_st(&mut d, 0, 0, RITE_OF_SPIRIT);
+    set_trap(&mut d, 0, 0, RITE_OF_SPIRIT);
     play(&mut d, st(0, 0), any);
     let z = zone_of(&d, 0, GRAVEKEEPERS_CURSE);
     assert_eq!(atk(&d, 0, z), 1300);
@@ -762,7 +640,7 @@ fn hieroglyph_lithograph_and_banner_of_courage() {
     assert_eq!((d.hand_limit_of(0), d.hand_limit_of(1)), (Some(7), Some(6)));
 
     let mut d = third(&[]);
-    up_st(&mut d, 0, 0, BANNER_OF_COURAGE);
+    up(&mut d, 0, 0, BANNER_OF_COURAGE);
     atk_pos(&mut d, 0, 0, SILVER_FANG);
     atk_pos(&mut d, 1, 0, SILVER_FANG);
     assert_eq!(atk(&d, 0, 0), 1200);
@@ -860,7 +738,7 @@ fn terraforming_finds_a_field_spell() {
 #[test]
 fn coffin_seller_once_for_monsters_sent_together() {
     let mut d = duel(&[DARK_HOLE]);
-    up_st(&mut d, 0, 0, COFFIN_SELLER);
+    up(&mut d, 0, 0, COFFIN_SELLER);
     for z in 0..3 {
         atk_pos(&mut d, 1, z, SILVER_FANG);
     }
@@ -872,40 +750,40 @@ fn coffin_seller_once_for_monsters_sent_together() {
 #[test]
 fn curse_of_aging_and_raigeki_break_discard_a_card() {
     let mut d = duel(&[SILVER_FANG]);
-    set_st(&mut d, 0, 0, CURSE_OF_AGING);
+    set_trap(&mut d, 0, 0, CURSE_OF_AGING);
     atk_pos(&mut d, 1, 0, BATTLE_OX);
     play(&mut d, st(0, 0), any);
     assert_eq!(atk(&d, 1, 0), 1200);
     assert!(in_grave(&d, 0, SILVER_FANG));
 
     let mut d = duel(&[SILVER_FANG]);
-    set_st(&mut d, 0, 0, RAIGEKI_BREAK);
-    set_st(&mut d, 1, 0, TRAP_HOLE);
+    set_trap(&mut d, 0, 0, RAIGEKI_BREAK);
+    set_trap(&mut d, 1, 0, TRAP_HOLE);
     play(&mut d, st(0, 0), |t| t.last() == Some(&st(1, 0)));
     assert!(in_grave(&d, 1, TRAP_HOLE));
     d.players[0].hand.clear();
-    set_st(&mut d, 0, 0, RAIGEKI_BREAK);
+    set_trap(&mut d, 0, 0, RAIGEKI_BREAK);
     assert!(options_at(&d, st(0, 0)).is_empty(), "nothing to discard");
 }
 
 #[test]
 fn barrel_behind_the_door_turns_the_damage_around() {
     let mut d = theirs(&[], &[OOKAZI]);
-    set_st(&mut d, 0, 0, BARREL_BEHIND_THE_DOOR);
+    set_trap(&mut d, 0, 0, BARREL_BEHIND_THE_DOOR);
     start(&mut d, CardRef::hand(1, 0), any);
     assert!(respond(&mut d, st(0, 0), any));
     run(&mut d);
     assert_eq!(lp(&d), [8000, 7200]);
     // Tremendous Fire: 1000 to them, 500 to its user, who takes both.
     let mut d = theirs(&[], &[TREMENDOUS_FIRE]);
-    set_st(&mut d, 0, 0, BARREL_BEHIND_THE_DOOR);
+    set_trap(&mut d, 0, 0, BARREL_BEHIND_THE_DOOR);
     start(&mut d, CardRef::hand(1, 0), any);
     assert!(respond(&mut d, st(0, 0), any));
     run(&mut d);
     assert_eq!(lp(&d), [8000, 6500]);
     // Not against a card that deals none.
     let mut d = theirs(&[], &[POT_OF_GREED]);
-    set_st(&mut d, 0, 0, BARREL_BEHIND_THE_DOOR);
+    set_trap(&mut d, 0, 0, BARREL_BEHIND_THE_DOOR);
     start(&mut d, CardRef::hand(1, 0), any);
     assert!(!respond(&mut d, st(0, 0), any));
 }
@@ -917,7 +795,7 @@ fn trap_of_board_eraser_needs_a_hand_to_discard_from() {
         if hand {
             d.players[1].hand = vec![OOKAZI, POT_OF_GREED].into();
         }
-        set_st(&mut d, 0, 0, TRAP_OF_BOARD_ERASER);
+        set_trap(&mut d, 0, 0, TRAP_OF_BOARD_ERASER);
         start(&mut d, CardRef::hand(1, 0), any);
         assert_eq!(respond(&mut d, st(0, 0), any), hand);
         run(&mut d);
@@ -929,7 +807,7 @@ fn trap_of_board_eraser_needs_a_hand_to_discard_from() {
 #[test]
 fn spell_of_pain_from_the_field() {
     let mut d = theirs(&[], &[OOKAZI]);
-    set_st(&mut d, 0, 0, SPELL_OF_PAIN);
+    set_trap(&mut d, 0, 0, SPELL_OF_PAIN);
     start(&mut d, CardRef::hand(1, 0), any);
     assert!(respond(&mut d, st(0, 0), any));
     run(&mut d);
@@ -939,7 +817,7 @@ fn spell_of_pain_from_the_field() {
 #[test]
 fn narrow_pass_lets_each_summon_twice_more() {
     let mut d = duel(&[SILVER_FANG]);
-    up_st(&mut d, 0, 0, NARROW_PASS);
+    up(&mut d, 0, 0, NARROW_PASS);
     for _ in 0..2 {
         d.players[0].hand = vec![SILVER_FANG].into();
         summon(&mut d, vec![]);
@@ -957,7 +835,7 @@ fn narrow_pass_lets_each_summon_twice_more() {
 #[test]
 fn disturbance_strategy_redraws_their_hand() {
     let mut d = duel(&[]);
-    set_st(&mut d, 0, 0, DISTURBANCE_STRATEGY);
+    set_trap(&mut d, 0, 0, DISTURBANCE_STRATEGY);
     d.players[1].hand = vec![POT_OF_GREED, POT_OF_GREED].into();
     let deck = d.players[1].deck.len();
     play(&mut d, st(0, 0), any);
@@ -967,7 +845,7 @@ fn disturbance_strategy_redraws_their_hand() {
 #[test]
 fn non_aggression_area_stops_their_next_turn() {
     let mut d = theirs(&[SILVER_FANG], &[]);
-    set_st(&mut d, 0, 0, NON_AGGRESSION_AREA);
+    set_trap(&mut d, 0, 0, NON_AGGRESSION_AREA);
     assert!(options_at(&d, st(0, 0)).is_empty());
     while d.turn_player == 1 {
         let a = match d.prompt().kind {
@@ -996,7 +874,7 @@ fn non_aggression_area_stops_their_next_turn() {
 #[test]
 fn d_tribe_makes_dragons_for_the_turn() {
     let mut d = duel(&[]);
-    set_st(&mut d, 0, 0, D_TRIBE);
+    set_trap(&mut d, 0, 0, D_TRIBE);
     atk_pos(&mut d, 0, 0, SILVER_FANG);
     atk_pos(&mut d, 1, 0, SILVER_FANG);
     play(&mut d, st(0, 0), any);
@@ -1009,7 +887,7 @@ fn d_tribe_makes_dragons_for_the_turn() {
 #[test]
 fn rope_of_life_brings_a_monster_back_stronger() {
     let mut d = theirs(&[POT_OF_GREED, POT_OF_GREED], &[]);
-    set_st(&mut d, 0, 0, ROPE_OF_LIFE);
+    set_trap(&mut d, 0, 0, ROPE_OF_LIFE);
     atk_pos(&mut d, 0, 0, SILVER_FANG);
     atk_pos(&mut d, 1, 0, SUMMONED_SKULL);
     attack(&mut d, 0, AttackTarget::Monster(0));
@@ -1023,7 +901,7 @@ fn rope_of_life_brings_a_monster_back_stronger() {
 #[test]
 fn nightmare_wheel_holds_a_monster_and_burns() {
     let mut d = duel(&[]);
-    set_st(&mut d, 0, 0, NIGHTMARE_WHEEL);
+    set_trap(&mut d, 0, 0, NIGHTMARE_WHEEL);
     atk_pos(&mut d, 1, 0, SUMMONED_SKULL);
     play(&mut d, st(0, 0), any);
     next_turn(&mut d, Phase::Battle);
@@ -1062,7 +940,7 @@ fn kings_knight_brings_jacks_knight() {
 #[test]
 fn relieve_monster_with_a_full_field() {
     let mut d = theirs(&[BATTLE_OX], &[]);
-    set_st(&mut d, 0, 0, RELIEVE_MONSTER);
+    set_trap(&mut d, 0, 0, RELIEVE_MONSTER);
     for z in 0..5 {
         atk_pos(&mut d, 0, z, SILVER_FANG);
     }
@@ -1077,7 +955,7 @@ fn relieve_monster_with_a_full_field() {
 #[test]
 fn hidden_soldiers_answers_a_normal_summon() {
     let mut d = theirs(&[MYSTIC_TOMATO], &[SILVER_FANG]);
-    set_st(&mut d, 0, 0, HIDDEN_SOLDIERS);
+    set_trap(&mut d, 0, 0, HIDDEN_SOLDIERS);
     summon(&mut d, vec![]);
     assert!(respond(&mut d, st(0, 0), any));
     run(&mut d);
@@ -1107,9 +985,9 @@ fn viser_des_crushes_its_target_in_the_third_standby_phase() {
 #[test]
 fn spell_shattering_arrow_and_dragon_master_knight() {
     let mut d = duel(&[SPELL_SHATTERING_ARROW]);
-    up_st(&mut d, 1, 0, DARK_ROOM_OF_NIGHTMARE);
-    up_st(&mut d, 1, 1, BANNER_OF_COURAGE);
-    set_st(&mut d, 1, 2, POT_OF_GREED);
+    up(&mut d, 1, 0, DARK_ROOM_OF_NIGHTMARE);
+    up(&mut d, 1, 1, BANNER_OF_COURAGE);
+    set_trap(&mut d, 1, 2, POT_OF_GREED);
     play(&mut d, CardRef::hand(0, 0), any);
     assert_eq!(lp(&d), [8000, 7000]);
     assert!(d.players[1].spell_traps[2].is_some());

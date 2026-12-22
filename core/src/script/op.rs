@@ -1176,8 +1176,43 @@ pub mod rule {
     /// `stays_on_field(this_card)`: a Normal Spell/Trap that stays on the
     /// field after it resolves (Different Dimension Capsule).
     pub const STAYS_ON_FIELD: u16 = 84;
-    /// The rules from 70 up, by name.
+    /// Every rule a card writes as `<name>(<filter>)` in `continuous:`. One
+    /// that needs nothing else is added here and read with `rule_holds`,
+    /// `live_rules` or `own_rule`.
     pub const NAMED: &[(&str, u16)] = &[
+        ("negate", NEGATE),
+        ("cannot_activate", NO_ACTIVATION),
+        ("send_to_graveyard", SEND_TO_GRAVE),
+        ("unaffected_by_spells", SPELL_IMMUNE),
+        ("cannot_be_attacked", NOT_ATTACKED),
+        ("keep_counters_while", KEEP_COUNTERS),
+        ("direct_attack_if", DIRECT_ATTACK_IF),
+        ("cannot_be_destroyed_by_battle", BATTLE_PROOF),
+        ("no_damage_from_battle", NO_DAMAGE_FROM_BATTLE),
+        ("no_damage_from_attacks", NO_DAMAGE_FROM_ATTACKS),
+        ("destroy_unless", DESTROY_UNLESS),
+        ("cannot_be_targeted", UNTARGETABLE),
+        ("destroy_flip_summoned", DESTROY_FLIP_SUMMONED),
+        ("leave_together", LEAVE_TOGETHER),
+        ("negate_battle_destroyed", NEGATE_BATTLE_DESTROYED),
+        ("negate_spells_targeting", NEGATE_SPELLS_TARGETING),
+        ("negate_traps_targeting", NEGATE_TRAPS_TARGETING),
+        ("banish_battle_destroyed", BANISH_BATTLE_DESTROYED),
+        ("opponent_cannot_attack", NO_ATTACK_TARGET),
+        ("second_attack_if_monster", SECOND_ATTACK_IF_MONSTER),
+        ("piercing", PIERCING_IF),
+        ("double_tribute", DOUBLE_TRIBUTE),
+        ("destroy_in_standby", DESTROY_IN_STANDBY),
+        ("no_spirit_return", NO_SPIRIT_RETURN),
+        ("choose_attack_targets", CHOOSE_ATTACK_TARGETS),
+        ("direct_attack_only", DIRECT_ATTACK_ONLY),
+        ("halve_battle_damage", HALVE_BATTLE_DAMAGE),
+        ("attack_all", ATTACK_ALL),
+        ("cannot_be_destroyed_by_targeting", TARGETED_DESTROY_PROOF),
+        ("cannot_be_destroyed_by_effects", EFFECT_DESTROY_PROOF),
+        ("lower_level", LOWER_LEVEL),
+        ("copy_linked_stats", COPY_LINKED_STATS),
+        ("cannot_change_position", NO_POSITION_CHANGE),
         ("destroyed_when_targeted", DESTROYED_WHEN_TARGETED),
         ("battle_damage_as_effect", BATTLE_DAMAGE_AS_EFFECT),
         ("control_only_one", CONTROL_ONLY_ONE),
@@ -1755,141 +1790,155 @@ pub fn test(name: &str) -> Option<u16> {
     TESTS.iter().position(|p| *p == name).map(|k| k as u16)
 }
 
-/// Card tests (`face_up`).
-/// `summonable`: it could be Special Summoned now, by this card (not a
-/// Fusion Monster that wasn't properly summoned, nothing that "cannot be
-/// Special Summoned").
-/// `attack_position`, `defense_position`: a monster's battle position
-/// (face-down monsters are in Defense Position).
-/// `card`: any card (Soul Release: "Target up to 5 cards").
-/// `being_attacked`: a monster the current attack targets; `attacking`:
-/// the attacking monster (Sanga of the Thunder).
-pub const TESTS: [&str; 57] = [
-    "face_up",
-    "face_down",
-    "monster",
-    "spell",
-    "trap",
-    "summonable",
-    "attack_position",
-    "defense_position",
-    "card",
-    "being_attacked",
-    "attacking",
+/// `TESTS`, and each test's number in `card_test`: what the engine matches
+/// on, so a test is added in one place and its number written nowhere.
+macro_rules! tests {
+    ($($n:ident = $s:literal,)*) => {
+        #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+        enum TestNumber { $($n),* }
+        pub const TESTS: &[&str] = &[$($s),*];
+        /// The number of each of [`TESTS`].
+        pub mod card_test {
+            $(pub const $n: u16 = super::TestNumber::$n as u16;)*
+        }
+    };
+}
+
+// Card tests (`face_up`).
+// `summonable`: it could be Special Summoned now, by this card (not a
+// Fusion Monster that wasn't properly summoned, nothing that "cannot be
+// Special Summoned").
+// `attack_position`, `defense_position`: a monster's battle position
+// (face-down monsters are in Defense Position).
+// `card`: any card (Soul Release: "Target up to 5 cards").
+// `being_attacked`: a monster the current attack targets; `attacking`:
+// the attacking monster (Sanga of the Thunder).
+tests! {
+    FACE_UP = "face_up",
+    FACE_DOWN = "face_down",
+    MONSTER = "monster",
+    SPELL = "spell",
+    TRAP = "trap",
+    SUMMONABLE = "summonable",
+    ATTACK_POSITION = "attack_position",
+    DEFENSE_POSITION = "defense_position",
+    CARD = "card",
+    BEING_ATTACKED = "being_attacked",
+    ATTACKING = "attacking",
     // A Ritual Monster or Ritual Spell (Senju, Sonic Bird).
-    "ritual",
+    RITUAL = "ritual",
     // An Effect Monster (Backup Soldier's `!effect`).
-    "effect",
+    EFFECT = "effect",
     // The card whose effect this is (Giant Trunade's `!this_card`).
-    "this_card",
+    THIS_CARD = "this_card",
     // A FLIP monster (Nobleman of Crossout).
-    "flip",
+    FLIP = "flip",
     // Owned by the effect's user (Monster Recovery).
-    "owned",
+    OWNED = "owned",
     // Normal or Flip Summoned this turn (Infinite Dismissal).
-    "summoned_this_turn",
+    SUMMONED_THIS_TURN = "summoned_this_turn",
     // A Continuous Spell or Trap (Mystic Probe, Metal Detector).
-    "continuous",
+    CONTINUOUS = "continuous",
     // A Field Spell (World Suppression).
-    "field",
+    FIELD = "field",
     // An Equip Card: an Equip Spell, or a card equipped to a monster
     // (Armored Glass).
-    "equip_card",
+    EQUIP_CARD = "equip_card",
     // Attacked this turn (Goblin Attack Force).
-    "attacked",
+    ATTACKED = "attacked",
     // Not the card with the effect (Thousand-Eyes Restrict's "other
     // monsters").
-    "other",
+    OTHER = "other",
     // Special Summoned this turn (a Toon can't attack then).
-    "special_summoned_this_turn",
+    SPECIAL_SUMMONED_THIS_TURN = "special_summoned_this_turn",
     // An Equip Card with another correct target on the field (Tailor of
     // the Fickle): `other_targets` of it.
-    "can_move_equip",
+    CAN_MOVE_EQUIP = "can_move_equip",
     // A Fusion Monster (Cyber-Stein's pick from the Extra Deck).
-    "fusion",
+    FUSION = "fusion",
     // On the field, either side (Wall of Illusion's attacker still there).
-    "on_field",
+    ON_FIELD = "on_field",
     // Destroyed by the battle just fought, on its way to the GY at the
     // end of the Damage Step (Wall of Illusion doesn't return it).
-    "battle_destroyed",
+    BATTLE_DESTROYED = "battle_destroyed",
     // It destroyed a monster by battle this turn (Insect Queen).
-    "destroyed_by_it",
+    DESTROYED_BY_IT = "destroyed_by_it",
     // On the field on the effect user's side (Kunai with Chain: "a
     // face-up monster you control").
-    "controlled",
+    CONTROLLED = "controlled",
     // A Spell Card activated on the chain whose effect affects 1 player
     // (Mystical Refpanel, rule `affects-one-player`).
-    "affects_one_player",
+    AFFECTS_ONE_PLAYER = "affects_one_player",
     // In a GY, sent there as a material for a Fusion Summon (Supply).
-    "fusion_material",
+    FUSION_MATERIAL = "fusion_material",
     // A monster on the field that was Special Summoned, face-down too
     // (Jowgen the Spiritualist).
-    "special_summoned",
+    SPECIAL_SUMMONED = "special_summoned",
     // A Token (Virus Cannon's "except Tokens").
-    "token",
+    TOKEN = "token",
     // A Normal Monster, Normal Spell or Normal Trap (Dark Balter the
     // Terrible's "Normal Spell Card").
-    "normal",
+    NORMAL = "normal",
     // A Spirit monster (Fengsheng Mirror).
-    "spirit",
+    SPIRIT = "spirit",
     // On the field, Normal Summoned or flipped face-up this turn (a
     // Spirit returns to the hand).
-    "summoned_or_flipped_this_turn",
+    SUMMONED_OR_FLIPPED_THIS_TURN = "summoned_or_flipped_this_turn",
     // In the GY, destroyed on the field and sent there this turn
     // (Twin-Headed Behemoth).
-    "destroyed_this_turn",
+    DESTROYED_THIS_TURN = "destroyed_this_turn",
     // A face-up card's `no_spirit_return(<filter>)` holds for it
     // (Spiritual Energy Settle Machine).
-    "kept_on_field",
+    KEPT_ON_FIELD = "kept_on_field",
     // A card whose effect on the chain Special Summons (Royal Oppression).
-    "summons_monsters",
+    SUMMONS_MONSTERS = "summons_monsters",
     // The monster this card equips or is linked to (Heart of Clear
     // Water's `cannot_be_destroyed_by_battle(equipped)`, Raregold Armor).
-    "equipped",
+    EQUIPPED = "equipped",
     // A Toon monster.
-    "toon",
+    TOON = "toon",
     // The attack's target, that the attack turned face-up (Giant Axe Mummy).
-    "flipped_by_attack",
+    FLIPPED_BY_ATTACK = "flipped_by_attack",
     // A card whose turns are being counted (Pyro Clock of Destiny).
-    "counting_turns",
+    COUNTING_TURNS = "counting_turns",
     // The monster it will destroy (`destroy_at_standby`) is still on the
     // field (Viser Des).
-    "holds_condemned",
+    HOLDS_CONDEMNED = "holds_condemned",
     // It inflicted battle damage since its controller's last Standby Phase
     // (Mucus Yolk).
-    "dealt_battle_damage",
+    DEALT_BATTLE_DAMAGE = "dealt_battle_damage",
     // In its owner's GY, destroyed by the opponent's effect while the owner
     // had it, and this is the owner's first Standby Phase since (Vampire
     // Lord).
-    "avenged_this_standby",
+    AVENGED_THIS_STANDBY = "avenged_this_standby",
     // Its link on the chain would destroy 1 Spell or Trap, and only 1
     // (Curse of Royal).
-    "destroys_one_spell_trap",
+    DESTROYS_ONE_SPELL_TRAP = "destroys_one_spell_trap",
     // Something keeps it from attacking directly (Zombyra the Dark).
-    "cannot_attack_directly",
+    CANNOT_ATTACK_DIRECTLY = "cannot_attack_directly",
     // A Union Monster.
-    "union",
+    UNION = "union",
     // A Union Monster equipped by its own effect (Second Goblin).
-    "union_equipped",
+    UNION_EQUIPPED = "union_equipped",
     // In a GY because it was destroyed by battle (Helpoemer).
-    "died_in_battle",
+    DIED_IN_BATTLE = "died_in_battle",
     // A monster that can be Normal Summoned or Set (Tribute Doll).
-    "normal_summonable",
+    NORMAL_SUMMONABLE = "normal_summonable",
     // A Fusion Monster an effect may Special Summon from the Extra Deck
     // though it isn't a Fusion Summon (Metamorphosis).
-    "extra_summonable",
+    EXTRA_SUMMONABLE = "extra_summonable",
     // A monster with no Union Monster equipped by its own effect.
-    "union_free",
+    UNION_FREE = "union_free",
     // A monster with a Union Monster equipped by its own effect that could
     // be Special Summoned now (Combination Attack).
-    "carries_union",
+    CARRIES_UNION = "carries_union",
     // In a GY, destroyed by battle while in Attack Position (Winged Sage
     // Falcos).
-    "died_in_attack_position",
+    DIED_IN_ATTACK_POSITION = "died_in_attack_position",
     // A face-up Union Monster in a Monster Zone with a monster its own
     // effect could equip it to now (Formation Union).
-    "can_equip_as_union",
-];
+    CAN_EQUIP_AS_UNION = "can_equip_as_union",
+}
 
 /// What a `lists:` entry lists a card for.
 pub const LIST_KINDS: [&str; 3] = ["mention", "special_summon", "material"];
@@ -1924,4 +1973,28 @@ pub mod category {
     /// Steal): like `REVIVE`, it needs a free Monster Zone.
     pub const CONTROL: u16 = 16384;
     // The last: a category is a smart short (bit 15 doesn't fit).
+}
+
+#[cfg(test)]
+mod tests {
+    /// Two branches that each add an event or a rule can pick the same
+    /// number, and nothing else would say so: one card then does what the
+    /// other says.
+    #[test]
+    fn no_two_events_rules_or_limits_share_a_number() {
+        for module in ["event", "rule", "summon_rule", "continuous", "limit", "position"] {
+            let source = include_str!("op.rs").replace('\r', "");
+            let start = source.find(&format!("pub mod {module} {{")).expect(module);
+            let body = &source[start..start + source[start..].find("\n}\n").expect("its end")];
+            let mut seen: Vec<(&str, &str)> = Vec::new();
+            for line in body.lines() {
+                let Some((name, number)) = line.trim().strip_prefix("pub const ").and_then(|l| l.strip_suffix(';')).and_then(|l| l.split_once(": u16 = ")) else { continue };
+                if let Some((other, _)) = seen.iter().find(|(_, n)| *n == number) {
+                    panic!("op::{module}: {name} and {other} are both {number}");
+                }
+                seen.push((name, number));
+            }
+            assert!(seen.len() > 3, "op::{module}: read {}", seen.len());
+        }
+    }
 }

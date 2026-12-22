@@ -400,7 +400,14 @@ return `false` to wait for an answer) with its operands, then to
 to `FUNCTIONS` in `compile.rs`. State that outlives the card goes in
 `Lasting` (`core/src/engine/lasting.rs`), with the turn it is for. A
 yes/no rule of a face-up card is a number in `op::rule` and its name in
-`op::rule::NAMED`, read with `live_rules(kind)`.
+`op::rule::NAMED`: the compiler and loader need nothing more. Read it with
+`rule_holds(kind, card)` (any face-up card's), `own_rule` (the monster's
+own) or `live_rules(kind)`.
+
+**A card test** (`face_up`) is one line in `tests!` in `op.rs`; match it as
+`card_test::<NAME>` in `vm_is` or `vm_is_more`. Never write a test's number:
+it changes when another branch's tests are merged. Events, rules and limits
+have written numbers: after a merge, a test fails if two are the same.
 
 **Where a lasting effect lives.** While a face-up card stays: a
 `continuous:` effect (`Continuous` in `effects.rs`, or a filter rule).

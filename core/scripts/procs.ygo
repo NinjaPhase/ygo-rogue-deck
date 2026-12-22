@@ -213,3 +213,30 @@ template union_return_attack effect {
     limit: once_per_turn_as_union;
     resolve: [ special_summon(this, position = attack) ];
 }
+
+// What a Union Monster gives the monster it equips by its own effect, and
+// "If the equipped monster would be destroyed ..., destroy this card
+// instead": by battle or card effect (Y-Dragon Head), or by battle only (the
+// first ones: Kiryu, Zombie Tiger).
+template union_gains(atk, def) effect {
+    continuous: [ boost(equipped, atk, def, per = count(union_equipped, this)), destroyed_instead(this_card) ];
+}
+
+template union_gains_in_battle(atk, def) effect {
+    continuous: [ boost(equipped, atk, def, per = count(union_equipped, this)), destroyed_instead_in_battle(this_card) ];
+}
+
+// "If this card inflicts battle damage to your opponent by a direct attack:
+// Discard 1 random card from their hand" (Spirit Reaper, Decayed Commander).
+template direct_hit_discard effect {
+    condition: [ when(battle_damage(this, $opp)), hit_directly() ];
+    resolve: [ discard(random(card, 1, $opp.hand)) ];
+}
+
+// "At the start of the Damage Step, if this card attacks a face-down Defense
+// Position monster: Destroy that monster" (Sasuke Samurai, Paladin of White
+// Dragon).
+template destroy_attacked_face_down effect {
+    condition: [ when(attacks_face_down(this)) ];
+    resolve: [ destroy(all(face_down, $event.card)) ];
+}

@@ -233,11 +233,7 @@ card spirit_reaper {
         label: "Cannot be destroyed by battle. After resolving a card effect that targets this face-up card, destroy this card. When this card inflicts battle damage to your opponent by a direct attack: Discard 1 random card from their hand.";
         continuous: [ cannot_be_destroyed_by_battle(this_card), destroyed_when_targeted(this_card) ];
     }
-    effect {
-        label: same;
-        condition: [ when(battle_damage(this, $opp)), hit_directly() ];
-        resolve: [ discard(random(card, 1, $opp.hand)) ];
-    }
+    effect direct_hit_discard { label: same; }
 }
 
 card nightmare_horse {
@@ -278,11 +274,7 @@ card reaper_on_the_nightmare {
         label: "This card is not destroyed as a result of battle. Destroy this card when it is targeted by the effect of a Spell, Trap, or Effect Monster. This card can attack your opponent's Life Points directly even if there is a monster on your opponent's side of the field. If this card successfully attacks your opponent's Life Points directly, your opponent discards 1 card randomly from his/her hand.";
         continuous: [ cannot_be_destroyed_by_battle(this_card), destroyed_when_targeted(this_card), direct_attack(this) ];
     }
-    effect {
-        label: same;
-        condition: [ when(battle_damage(this, $opp)), hit_directly() ];
-        resolve: [ discard(random(card, 1, $opp.hand)) ];
-    }
+    effect direct_hit_discard { label: same; }
 }
 
 // Spells.

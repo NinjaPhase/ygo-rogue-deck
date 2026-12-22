@@ -1022,7 +1022,7 @@ Alphabetical.
   effect that only does that can't be activated; one that targets cards in
   several places doesn't offer the GY's), and an effect that would move a
   card in a GY is activated and then negated: Monster Reborn, Sinister
-  Serpent, Premature Burial. Whether it "would" is worked out as it
+  Serpent, Premature Burial, Exchange of the Spirit. Whether it "would" is worked out as it
   resolves, from what it is about to do; an effect that can use another
   place instead (hand, Deck, field) uses that and isn't negated. A card
   that names an exception isn't touched: Rite of Spirit, and Mystical

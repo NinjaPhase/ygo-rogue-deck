@@ -17,7 +17,6 @@
 use crate::common::*;
 use duel_core::action::AttackTarget;
 use duel_core::engine::PromptKind;
-use duel_core::event::Event;
 use duel_core::state::FieldCard;
 use duel_core::*;
 
@@ -79,105 +78,8 @@ const MYSTICAL_ELF: CardId = 15025844; // LIGHT 800/2000
 const CELTIC_GUARDIAN: CardId = 91152256; // EARTH Warrior 1400/1200
 const VILE_GERMS: CardId = 39774685;
 
-/// Player 0 in Main Phase 1 of turn 1 holding `hand`; player 1's hand is
-/// empty.
-fn duel(hand: &[CardId]) -> Duel {
-    let deck = vec![SILVER_FANG; 40];
-    let (mut d, _) = Duel::new(db(), [deck.clone(), deck], DuelConfig::default()).unwrap();
-    d.players[0].hand = hand.to_vec().into();
-    d.players[1].hand.clear();
-    while d.phase != Phase::Main1 {
-        d.apply(Action::NextPhase).unwrap();
-    }
-    d
-}
-
-fn up(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
-    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
-}
-
-/// Pass every open window; a pick takes its first card, a question is
-/// answered yes. The events.
-fn pass_windows(d: &mut Duel) -> Vec<Event> {
-    let mut ev = Vec::new();
-    loop {
-        match d.prompt().kind {
-            PromptKind::Window { .. } => ev.extend(d.apply(Action::Pass).unwrap()),
-            PromptKind::Pick { .. } => {
-                let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap_or(Action::Pass);
-                ev.extend(d.apply(pick).unwrap());
-            }
-            PromptKind::Ask { .. } => ev.extend(d.apply(Action::Answer { yes: true }).unwrap()),
-            PromptKind::ChoosePosition { .. } => ev.extend(d.apply(Action::ChoosePosition { defense: false }).unwrap()),
-            PromptKind::CallCoin { .. } => ev.extend(d.apply(Action::CallCoin { heads: true }).unwrap()),
-            PromptKind::Declare { .. } => ev.extend(d.apply(Action::Declare { index: 0 }).unwrap()),
-            _ => return ev,
-        }
-    }
-}
-
-/// Pass windows and use every trigger with its first choice.
-fn run(d: &mut Duel) {
-    pass_windows(d);
-    while let PromptKind::ChooseTargets { source } = d.prompt().kind {
-        let targets = options_at(d, source).into_iter().next().unwrap_or_default();
-        d.apply(Action::Activate { source, targets }).unwrap();
-        pass_windows(d);
-    }
-}
-
-fn to_phase(d: &mut Duel, to: Phase) {
-    while d.phase != to {
-        run(d);
-        d.apply(Action::NextPhase).unwrap();
-    }
-    run(d);
-}
-
-/// On to the next turn's phase `to`, using every trigger on the way.
-fn next_turn(d: &mut Duel, to: Phase) {
-    let turn = d.turn;
-    while d.turn == turn {
-        run(d);
-        let a = if d.phase == Phase::End { Action::EndTurn } else { Action::NextPhase };
-        d.apply(a).unwrap();
-    }
-    to_phase(d, to);
-}
-
-/// Player 0's turn 3, Main Phase 1 (so they can attack).
-fn third_turn(hand: &[CardId]) -> Duel {
-    let mut d = duel(&[]);
-    next_turn(&mut d, Phase::Main1);
-    next_turn(&mut d, Phase::Main1);
-    d.players[0].hand = hand.to_vec().into();
-    d
-}
-
-fn atk(d: &Duel, p: PlayerId, z: usize) -> i32 {
-    d.atk(CardRef::monster(p, z))
-}
-
-fn attack_monster(d: &mut Duel, attacker: usize, z: usize) {
-    d.apply(Action::Attack { attacker, target: AttackTarget::Monster(z) }).unwrap();
-}
-
-fn in_grave(d: &Duel, p: PlayerId, id: CardId) -> bool {
-    d.players[p].graveyard.iter().any(|&c| c == id)
-}
-
 fn st(d: &Duel, p: PlayerId, z: usize) -> Option<CardId> {
     d.players[p].spell_traps[z].as_ref().map(|m| m.card)
-}
-
-fn attack_options(d: &Duel, attacker: usize) -> Vec<AttackTarget> {
-    d.legal_actions()
-        .into_iter()
-        .filter_map(|a| match a {
-            Action::Attack { attacker: x, target } if x == attacker => Some(target),
-            _ => None,
-        })
-        .collect()
 }
 
 fn summon(d: &mut Duel, id: CardId) {

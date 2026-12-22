@@ -2,6 +2,7 @@
 //! counting their End Phases.
 
 use super::*;
+use crate::script::op::rule;
 
 impl Duel {
     /// `player`'s turn starts, in its Draw Phase.
@@ -256,7 +257,7 @@ impl Duel {
                 self.effect_player = before;
             }
         }
-        for (at, pred) in self.live_rules(crate::script::op::rule::DESTROY_IN_STANDBY) {
+        for (at, pred) in self.live_rules(rule::DESTROY_IN_STANDBY) {
             if at.player == tp && self.script_pred_on(at, pred, at) {
                 let before = self.effect_player.replace(tp);
                 self.destroy(at, false, ev);

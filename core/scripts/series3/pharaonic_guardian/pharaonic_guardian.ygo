@@ -134,11 +134,7 @@ card gora_turtle {
 }
 
 card sasuke_samurai {
-    effect {
-        label: "At the start of the Damage Step, if this card attacks a face-down Defense Position monster: Destroy that face-down monster.";
-        condition: [ when(attacks_face_down(this)) ];
-        resolve: [ destroy(all(face_down, $event.card)) ];
-    }
+    effect destroy_attacked_face_down { label: "At the start of the Damage Step, if this card attacks a face-down Defense Position monster: Destroy that face-down monster."; }
 }
 
 card poison_mummy {

@@ -2,6 +2,7 @@
 //! summoning.
 
 use super::*;
+use crate::script::op::rule;
 
 impl Duel {
     /// Activate the effect of the card at `source` with these targets: a
@@ -222,8 +223,8 @@ impl Duel {
     /// card's effect (no chain: rule `negate-targeting-effects`).
     fn targeting_negated(&mut self, link: &Link, ev: &mut Vec<Event>) -> bool {
         let kind = match self.card(link.card).map(|c| c.kind) {
-            Some(CardKind::Spell) => crate::script::op::rule::NEGATE_SPELLS_TARGETING,
-            Some(CardKind::Trap) => crate::script::op::rule::NEGATE_TRAPS_TARGETING,
+            Some(CardKind::Spell) => rule::NEGATE_SPELLS_TARGETING,
+            Some(CardKind::Trap) => rule::NEGATE_TRAPS_TARGETING,
             _ => return false,
         };
         let rules = self.live_rules(kind);

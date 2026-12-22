@@ -2,6 +2,7 @@
 //! Attribute, equips, and the lasting effects of face-up cards.
 
 use super::*;
+use crate::script::op::rule;
 
 impl Duel {
     /// The monster at `r`'s ATK now (its printed ATK off the field).
@@ -42,8 +43,8 @@ impl Duel {
         if r.loc == Location::Monster
             && self.field_card(r).is_some_and(|m| m.position.is_face_up())
             && let Some(g) = self.equipped_monster(r).filter(|&g| g != r && self.field_card(g).is_some_and(|m| m.position.is_face_up()))
-            && self.rule_on(crate::script::op::rule::COPY_LINKED_STATS, r)
-            && !self.rule_on(crate::script::op::rule::COPY_LINKED_STATS, g)
+            && self.rule_on(rule::COPY_LINKED_STATS, r)
+            && !self.rule_on(rule::COPY_LINKED_STATS, g)
         {
             return self.stat(g, k);
         }
@@ -237,11 +238,7 @@ impl Duel {
             Continuous::OriginalStats { atk, def } => Some([*atk, *def]),
             _ => None,
         })?;
-        self.own_rule(r, |c| match c {
-            Continuous::Rule { kind: crate::script::op::rule::ORIGINAL_STATS_WHILE, pred } => Some(*pred),
-            _ => None,
-        })
-        .then_some(numbers)
+        self.own_rule(r, rule::ORIGINAL_STATS_WHILE).then_some(numbers)
     }
 
     /// `p`'s face-up Mirror Walls (`halve_attackers()`), not negated.
@@ -319,7 +316,7 @@ impl Duel {
         if level == 0 || !applies {
             return level;
         }
-        let lower = self.live_rules(crate::script::op::rule::LOWER_LEVEL).into_iter().filter(|&(at, pred)| !self.immune_to(r, at) && self.script_pred_on(at, pred, r)).count();
+        let lower = self.live_rules(rule::LOWER_LEVEL).into_iter().filter(|&(at, pred)| !self.immune_to(r, at) && self.script_pred_on(at, pred, r)).count();
         level.saturating_sub(lower as u8).max(1)
     }
 
@@ -386,10 +383,7 @@ impl Duel {
     /// The monster at `r` is unaffected by Spell effects now (Deepsea
     /// Warrior, The Legendary Fisherman: while "Umi" is face-up).
     pub fn spell_immune(&self, r: CardRef) -> bool {
-        self.own_rule(r, |c| match c {
-            Continuous::SpellImmune { pred } => Some(*pred),
-            _ => None,
-        })
+        self.own_rule(r, rule::SPELL_IMMUNE)
     }
 
     /// The card at `by` is a Spell, whose effects leave the monster at `r`
@@ -400,19 +394,13 @@ impl Duel {
 
     /// The monster at `r` can't be attacked now (The Legendary Fisherman).
     pub fn not_attackable(&self, r: CardRef) -> bool {
-        self.own_rule(r, |c| match c {
-            Continuous::NotAttacked { pred } => Some(*pred),
-            _ => None,
-        })
+        self.own_rule(r, rule::NOT_ATTACKED)
     }
 
     /// The monster at `r` isn't destroyed by battle now (Rocket Warrior in
     /// its controller's Battle Phase).
     pub(super) fn battle_proof(&self, r: CardRef) -> bool {
-        self.own_rule(r, |c| match c {
-            Continuous::BattleProof { pred } => Some(*pred),
-            _ => None,
-        }) || self.turn_rule(crate::script::op::rule::BATTLE_PROOF, r)
+        self.own_rule(r, rule::BATTLE_PROOF) || self.turn_rule(rule::BATTLE_PROOF, r)
     }
 
     /// Lord of D.: the card at `r`, on the field, can't be targeted by card
@@ -420,24 +408,21 @@ impl Duel {
     pub(super) fn untargetable(&self, r: CardRef) -> bool {
         is_field(r.loc)
             && self.field_card(r).is_some()
-            && self.rules(crate::script::op::rule::UNTARGETABLE).into_iter().any(|(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r))
+            && self.rule_holds(rule::UNTARGETABLE, r)
     }
 
     /// Battles involving the monster at `r` deal its controller no damage
     /// now (Rocket Warrior in its controller's Battle Phase).
     pub(super) fn no_damage_from_battle(&self, r: CardRef) -> bool {
-        self.own_rule(r, |c| match c {
-            Continuous::NoDamageFromBattle { pred } => Some(*pred),
-            _ => None,
-        })
+        self.own_rule(r, rule::NO_DAMAGE_FROM_BATTLE)
     }
 
     /// A face-up monster's own rule (`unaffected_by_spells(...)`) whose
     /// condition holds.
-    fn own_rule(&self, r: CardRef, rule: impl Fn(&Continuous) -> Option<u16>) -> bool {
+    fn own_rule(&self, r: CardRef, kind: u16) -> bool {
         let Some(m) = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) else { return false };
         let Some(card) = self.card(m.card) else { return false };
-        card.continuous().filter_map(&rule).any(|pred| !self.negated_at(r) && self.script_pred_on(r, pred, r))
+        card.continuous().any(|c| matches!(*c, Continuous::Rule { kind: k, pred } if k == kind && !self.negated_at(r) && self.script_pred_on(r, pred, r)))
     }
 
     /// The Attributes of the card at `r` (one, for a monster).
@@ -462,7 +447,7 @@ impl Duel {
     /// turn (Mystic Probe), or by a face-up card's `negate(<filter>)`
     /// (Jinzo's Traps) that isn't negated itself.
     pub fn negated_at(&self, r: CardRef) -> bool {
-        self.battle_negated_at(r) || self.negated_by(r, &self.rules(crate::script::op::rule::NEGATE), 2)
+        self.battle_negated_at(r) || self.negated_by(r, &self.rules(rule::NEGATE), 2)
     }
 
     /// The card at `r` was destroyed by battle with Dark Ruler Ha Des's
@@ -485,6 +470,11 @@ impl Duel {
         depth > 0 && negators.iter().any(|&(at, pred)| at != r && self.script_pred_on(at, pred, r) && !self.negated_by(at, negators, depth - 1))
     }
 
+    /// A rule of `kind` of a face-up card holds for the card at `r`.
+    pub(super) fn rule_holds(&self, kind: u16, r: CardRef) -> bool {
+        self.live_rules(kind).into_iter().any(|(at, pred)| self.script_pred_on(at, pred, r))
+    }
+
     /// [`Self::rules`] of the cards whose effects aren't negated.
     pub(super) fn live_rules(&self, kind: u16) -> Vec<(CardRef, u16)> {
         self.rules(kind).into_iter().filter(|&(at, _)| !self.negated_at(at)).collect()
@@ -502,19 +492,10 @@ impl Duel {
             for r in refs {
                 let Some(card) = self.field_card(r).filter(|f| f.position.is_face_up()).and_then(|f| self.card(f.card)) else { continue };
                 for c in card.continuous() {
-                    match *c {
-                        Continuous::Negate { pred } if kind == crate::script::op::rule::NEGATE => out.push((r, pred)),
-                        Continuous::NoActivation { pred } if kind == crate::script::op::rule::NO_ACTIVATION => out.push((r, pred)),
-                        Continuous::SendToGrave { pred } if kind == crate::script::op::rule::SEND_TO_GRAVE => out.push((r, pred)),
-                        Continuous::KeepCounters { pred } if kind == crate::script::op::rule::KEEP_COUNTERS => out.push((r, pred)),
-                        Continuous::NoPositionChange { pred } if kind == crate::script::op::rule::NO_POSITION_CHANGE => out.push((r, pred)),
-                        Continuous::NoDamageFromAttacks { pred } if kind == crate::script::op::rule::NO_DAMAGE_FROM_ATTACKS => out.push((r, pred)),
-                        Continuous::DestroyUnless { pred } if kind == crate::script::op::rule::DESTROY_UNLESS => out.push((r, pred)),
-                        Continuous::Untargetable { pred } if kind == crate::script::op::rule::UNTARGETABLE => out.push((r, pred)),
-                        Continuous::DestroyFlipSummoned { pred } if kind == crate::script::op::rule::DESTROY_FLIP_SUMMONED => out.push((r, pred)),
-                        Continuous::LeaveTogether { pred } if kind == crate::script::op::rule::LEAVE_TOGETHER => out.push((r, pred)),
-                        Continuous::Rule { kind: k, pred } if k == kind => out.push((r, pred)),
-                        _ => {}
+                    if let Continuous::Rule { kind: k, pred } = *c
+                        && k == kind
+                    {
+                        out.push((r, pred));
                     }
                 }
             }
@@ -525,7 +506,7 @@ impl Duel {
     /// The card at `r` (and its effects) can't be activated: a face-up
     /// card's `cannot_activate(<filter>)` holds for it (Jinzo's Traps).
     pub(super) fn activation_banned(&self, r: CardRef) -> bool {
-        self.rules(crate::script::op::rule::NO_ACTIVATION).into_iter().any(|(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r))
+        self.rule_holds(rule::NO_ACTIVATION, r)
     }
 
     /// Its controller can't change the position of the monster at `r` now:
@@ -534,7 +515,7 @@ impl Duel {
     pub(super) fn position_kept(&self, r: CardRef) -> bool {
         self.field_card(r).is_some_and(|m| m.kept_until.is_some_and(|t| self.turn <= t))
             || self.position_locks.iter().any(|&(p, turn)| p == r.player && self.turn == turn)
-            || self.rules(crate::script::op::rule::NO_POSITION_CHANGE).into_iter().any(|(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r))
+            || self.rule_holds(rule::NO_POSITION_CHANGE, r)
     }
 
     /// The card a monster equipped to the monster at `r` as a card, if it
@@ -570,7 +551,7 @@ impl Duel {
     /// effects aren't negated: (its controller, where it is, the effect).
     pub(super) fn continuous(&self) -> Vec<(PlayerId, CardRef, Continuous)> {
         let _s = crate::prof::span("duel.continuous");
-        let negators = self.rules(crate::script::op::rule::NEGATE);
+        let negators = self.rules(rule::NEGATE);
         let mut out = Vec::new();
         for p in 0..2 {
             let pl = &self.players[p];
@@ -661,10 +642,7 @@ impl Duel {
     pub fn attacks_directly(&self, r: CardRef) -> bool {
         self.turn_grant(r, true)
             || self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::DirectAttack)
-            || self.own_rule(r, |c| match c {
-                Continuous::DirectAttackIf { pred } => Some(*pred),
-                _ => None,
-            })
+            || self.own_rule(r, rule::DIRECT_ATTACK_IF)
     }
 
     /// The monster at `r` can't attack: an equip card says so (Paralyzing
@@ -679,7 +657,7 @@ impl Duel {
     /// for it (Gravity Bind, Insect Barrier, Messenger of Peace).
     pub(super) fn attack_banned(&self, r: CardRef) -> bool {
         // Blue-Eyes White Dragon after Paladin of White Dragon.
-        if self.turn_rule(crate::script::op::rule::CANNOT_ATTACK, r) {
+        if self.turn_rule(rule::CANNOT_ATTACK, r) {
             return true;
         }
         self.continuous().into_iter().any(|(p, at, c)| match c {
@@ -692,14 +670,14 @@ impl Duel {
     /// Sword Beast) or its equip card's (Fairy Meteor Crush).
     pub(super) fn pierces(&self, r: CardRef) -> bool {
         // Meteorain.
-        if self.turn_rule(crate::script::op::rule::PIERCING_IF, r) {
+        if self.turn_rule(rule::PIERCING_IF, r) {
             return true;
         }
         self.turn_grant(r, false) || self.continuous().into_iter().any(|(_, at, c)| match c {
             Continuous::Piercing => at == r,
             Continuous::EquippedPiercing => self.is_equipped_to(at, r),
             // Dragon's Rage.
-            Continuous::Rule { kind: crate::script::op::rule::PIERCING_IF, pred } => self.script_pred_on(at, pred, r),
+            Continuous::Rule { kind: rule::PIERCING_IF, pred } => self.script_pred_on(at, pred, r),
             _ => false,
         })
     }
@@ -754,7 +732,7 @@ impl Duel {
     /// Who picks the attack target of the monster at `r`, if not its
     /// controller: the opponent with Patrician of Darkness.
     pub(super) fn attack_target_chooser(&self, r: CardRef) -> Option<PlayerId> {
-        self.live_rules(crate::script::op::rule::CHOOSE_ATTACK_TARGETS)
+        self.live_rules(rule::CHOOSE_ATTACK_TARGETS)
             .into_iter()
             .find(|&(at, pred)| at.player != r.player && self.script_pred_on(at, pred, r))
             .map(|(at, _)| at.player)
@@ -782,7 +760,7 @@ impl Duel {
             return true;
         }
         self.players[opponent(r.player)].monsters.iter().any(|m| m.is_some())
-            && self.live_rules(crate::script::op::rule::SECOND_ATTACK_IF_MONSTER).iter().any(|&(src, pred)| self.script_pred_on(src, pred, r))
+            && self.rule_holds(rule::SECOND_ATTACK_IF_MONSTER, r)
     }
 
     /// `p`'s monsters can't attack (`cannot_attack`).

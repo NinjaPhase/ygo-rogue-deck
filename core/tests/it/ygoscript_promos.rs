@@ -30,10 +30,6 @@ fn set_st(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceDownDefense, 0));
 }
 
-fn monsters(d: &Duel, p: PlayerId) -> Vec<CardId> {
-    d.players[p].monsters.iter().flatten().map(|m| m.card).collect()
-}
-
 fn attack_targets(d: &Duel, attacker: usize) -> Vec<AttackTarget> {
     d.legal_actions()
         .into_iter()

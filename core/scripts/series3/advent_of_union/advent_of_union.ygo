@@ -9,20 +9,14 @@ card y_dragon_head {
     lists: { x_head_cannon: mention };
     effect union(name == x_head_cannon) { label: "Once per turn, you can either: Target 1 \"X-Head Cannon\" you control; equip this card to that target, OR: Unequip this card and Special Summon it. A monster equipped with this card gains 400 ATK/DEF, also if the equipped monster would be destroyed by battle or card effect, destroy this card instead."; }
     effect union_return { label: same; }
-    effect {
-        label: same;
-        continuous: [ boost(equipped, 400, 400, per = count(union_equipped, this)), destroyed_instead(this_card) ];
-    }
+    effect union_gains(400, 400) { label: same; }
 }
 
 card z_metal_tank {
     lists: { x_head_cannon: mention, y_dragon_head: mention };
     effect union(name == x_head_cannon | name == y_dragon_head) { label: "Once per turn, you can either: Target 1 \"X-Head Cannon\" or \"Y-Dragon Head\" you control; equip this card to that target, OR: Unequip this card and Special Summon it. A monster equipped with this card gains 600 ATK/DEF, also if the equipped monster would be destroyed by battle or card effect, destroy this card instead."; }
     effect union_return { label: same; }
-    effect {
-        label: same;
-        continuous: [ boost(equipped, 600, 600, per = count(union_equipped, this)), destroyed_instead(this_card) ];
-    }
+    effect union_gains(600, 600) { label: same; }
 }
 
 card pitch_dark_dragon {
@@ -51,10 +45,7 @@ card kiryu {
         cost: [ tribute(this) ];
         resolve: [ direct_attack_this_turn(all(face_up, host_before())) ];
     }
-    effect {
-        label: same;
-        continuous: [ boost(equipped, 900, 900, per = count(union_equipped, this)), destroyed_instead_in_battle(this_card) ];
-    }
+    effect union_gains_in_battle(900, 900) { label: same; }
 }
 
 card decayed_commander {
@@ -66,11 +57,7 @@ card decayed_commander {
         prompt: "Special Summon 1 \"Zombie Tiger\" from your hand?";
         resolve: [ special_summon(select(name == zombie_tiger & summonable, 1, $user.hand)) ];
     }
-    effect {
-        label: same;
-        condition: [ when(battle_damage(this, $opp)), hit_directly() ];
-        resolve: [ discard(random(card, 1, $opp.hand)) ];
-    }
+    effect direct_hit_discard { label: same; }
 }
 
 card zombie_tiger {
@@ -82,18 +69,11 @@ card zombie_tiger {
         condition: [ when(destroys_by_battle(equipped)) ];
         resolve: [ discard(random(card, 1, $opp.hand)) ];
     }
-    effect {
-        label: same;
-        continuous: [ boost(equipped, 500, 500, per = count(union_equipped, this)), destroyed_instead_in_battle(this_card) ];
-    }
+    effect union_gains_in_battle(500, 500) { label: same; }
 }
 
 card giant_orc {
-    effect {
-        label: "If this card attacks, it is changed to Defense Position at the end of the Battle Phase. You cannot change this battle position until the end of your next turn.";
-        condition: [ during($user.battle_phase_end), count(attacked, this) > 0 ];
-        resolve: [ change_position(this, position = defense), keep_position(this, until = end_of_next_turn) ];
-    }
+    effect defense_after_attack { label: "If this card attacks, it is changed to Defense Position at the end of the Battle Phase. You cannot change this battle position until the end of your next turn."; }
 }
 
 card second_goblin {
@@ -267,11 +247,7 @@ card roulette_barrel {
 card paladin_of_white_dragon {
     lists: { white_dragon_ritual: mention, blue_eyes_white_dragon: special_summon };
     summon_condition: special_only(by = white_dragon_ritual);
-    effect {
-        label: "You can Ritual Summon this card with \"White Dragon Ritual\". At the start of the Damage Step, if this card attacks a face-down Defense Position monster: Destroy that face-down monster. You can Tribute this card; Special Summon 1 \"Blue-Eyes White Dragon\" from your hand or Deck, but \"Blue-Eyes White Dragons\" cannot attack for the rest of this turn.";
-        condition: [ when(attacks_face_down(this)) ];
-        resolve: [ destroy(all(face_down, $event.card)) ];
-    }
+    effect destroy_attacked_face_down { label: "You can Ritual Summon this card with \"White Dragon Ritual\". At the start of the Damage Step, if this card attacks a face-down Defense Position monster: Destroy that face-down monster. You can Tribute this card; Special Summon 1 \"Blue-Eyes White Dragon\" from your hand or Deck, but \"Blue-Eyes White Dragons\" cannot attack for the rest of this turn."; }
     effect {
         label: same;
         cost: [ tribute(this) ];

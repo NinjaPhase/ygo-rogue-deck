@@ -1,6 +1,7 @@
 //! Moving cards between zones, LP, and the duel's end.
 
 use super::*;
+use crate::script::op::rule;
 
 impl Duel {
     /// Take the card at `r` off where it is: (the card, properly summoned).
@@ -22,10 +23,10 @@ impl Duel {
     fn spared_destruction(&mut self, r: CardRef) -> bool {
         let Some(me) = self.tracked(r) else { return false };
         let (source, targets) = self.effect_link.clone().unwrap_or_default();
-        if self.rule_on(crate::script::op::rule::EFFECT_DESTROY_PROOF, r) {
+        if self.rule_on(rule::EFFECT_DESTROY_PROOF, r) {
             return true;
         }
-        if targets.contains(&me) && self.rule_on(crate::script::op::rule::TARGETED_DESTROY_PROOF, r) {
+        if targets.contains(&me) && self.rule_on(rule::TARGETED_DESTROY_PROOF, r) {
             return true;
         }
         if source != Some(me)

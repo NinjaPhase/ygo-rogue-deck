@@ -11,7 +11,7 @@ use std::sync::Arc;
 use super::*;
 use crate::effects::{ALL_ATTRIBUTES, RACES};
 use crate::script::load::{CardScript, EffectScript, Instr, decode};
-use crate::script::op::{Op, TARGET_UP_TO, who};
+use crate::script::op::{Op, TARGET_UP_TO, card_test, rule, who};
 use rand::seq::SliceRandom;
 
 mod calls;
@@ -265,7 +265,7 @@ impl Duel {
 
     fn vm_is(&self, r: CardRef, test: u16, env: &Env) -> bool {
         if r.loc == Location::FieldZone && r.idx == TREATED_FIELD {
-            return test == 0;
+            return test == card_test::FACE_UP;
         }
         let data = self.card_seen(r).and_then(|id| self.card(id));
         let face_up = match self.field_card(r) {
@@ -283,13 +283,13 @@ impl Duel {
         let hat = !face_up && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.hat);
         let trap_monster = self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.trap_monster.is_some());
         match test {
-            0 => face_up,
-            1 => self.field_card(r).is_some() && !face_up,
-            2 => hat || trap_monster || data.is_some_and(|c| c.is_monster()),
+            card_test::FACE_UP => face_up,
+            card_test::FACE_DOWN => self.field_card(r).is_some() && !face_up,
+            card_test::MONSTER => hat || trap_monster || data.is_some_and(|c| c.is_monster()),
             // A Union Monster equipped as one is an Equip Spell Card.
-            3 => !hat && data.is_some_and(|c| c.kind == CardKind::Spell) || self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.union != 0),
-            4 => !hat && data.is_some_and(|c| c.kind == CardKind::Trap),
-            5 => data.is_some_and(|c| {
+            card_test::SPELL => !hat && data.is_some_and(|c| c.kind == CardKind::Spell) || self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.union != 0),
+            card_test::TRAP => !hat && data.is_some_and(|c| c.kind == CardKind::Trap),
+            card_test::SUMMONABLE => data.is_some_and(|c| {
                 // A Fusion Monster only if it was properly summoned first;
                 // one only a card's effect summons, by that card (Wall
                 // Shadow by Magical Labyrinth) or once it was.
@@ -301,46 +301,46 @@ impl Duel {
                     && (!needs_proper || by_this || self.players[r.player].grave_proper.contains(&c.id) && r.loc == Location::Grave)
                     && self.summon_conditions_allow(env.me, r)
             }),
-            6 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_attack()),
-            7 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.position.is_attack()),
+            card_test::ATTACK_POSITION => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_attack()),
+            card_test::DEFENSE_POSITION => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.position.is_attack()),
             // A card, or one this step took off the field (`count(card,
             // $out.1)` after a `destroy`: Dragon Piper's "if you destroy any").
-            8 => data.is_some(),
+            card_test::CARD => data.is_some(),
             // The current attack's target, and its attacker.
-            9 => self.attack_target_ref() == Some(r),
-            10 => self.attacking().is_some_and(|(a, _)| a == r),
-            11 => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Ritual)),
-            12 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Effect)),
-            13 => env.this == Some(r),
-            14 => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Flip)),
-            15 => data.is_some() && self.owner_of(r) == env.me,
+            card_test::BEING_ATTACKED => self.attack_target_ref() == Some(r),
+            card_test::ATTACKING => self.attacking().is_some_and(|(a, _)| a == r),
+            card_test::RITUAL => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Ritual)),
+            card_test::EFFECT => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Effect)),
+            card_test::THIS_CARD => env.this == Some(r),
+            card_test::FLIP => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Flip)),
+            card_test::OWNED => data.is_some() && self.owner_of(r) == env.me,
             // Normal or Flip Summoned this turn (Infinite Dismissal).
-            16 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.summoned_normally == Some(self.turn)),
-            17 => data.is_some_and(|c| !c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Continuous)),
-            20 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.attacked_this_turn),
-            21 => env.this != Some(r),
-            22 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special && f.summoned_turn == Some(self.turn)),
-            23 => !self.equip_targets(r).is_empty(),
-            24 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Fusion)),
-            25 => self.field_card(r).is_some(),
-            27 => self.field_card(r).is_some_and(|f| f.battle_win_turn == Some(self.turn)),
+            card_test::SUMMONED_THIS_TURN => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.summoned_normally == Some(self.turn)),
+            card_test::CONTINUOUS => data.is_some_and(|c| !c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Continuous)),
+            card_test::ATTACKED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.attacked_this_turn),
+            card_test::OTHER => env.this != Some(r),
+            card_test::SPECIAL_SUMMONED_THIS_TURN => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special && f.summoned_turn == Some(self.turn)),
+            card_test::CAN_MOVE_EQUIP => !self.equip_targets(r).is_empty(),
+            card_test::FUSION => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Fusion)),
+            card_test::ON_FIELD => self.field_card(r).is_some(),
+            card_test::DESTROYED_BY_IT => self.field_card(r).is_some_and(|f| f.battle_win_turn == Some(self.turn)),
             // On the field on the effect user's side.
-            28 => self.field_card(r).is_some() && r.player == env.me,
+            card_test::CONTROLLED => self.field_card(r).is_some() && r.player == env.me,
             // Its activation on the chain affects 1 player.
             // Special Summoned, face-down too (Jowgen the Spiritualist).
-            31 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special),
-            32 => data.is_some_and(|c| c.is_token()),
-            34 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Spirit)),
-            39 => env.this.is_some_and(|t| self.is_equipped_to(t, r)),
-            35 => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && (f.summoned_normally == Some(self.turn) || f.flipped_turn == Some(self.turn))),
-            36 => r.loc == Location::Grave
+            card_test::SPECIAL_SUMMONED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special),
+            card_test::TOKEN => data.is_some_and(|c| c.is_token()),
+            card_test::SPIRIT => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Spirit)),
+            card_test::EQUIPPED => env.this.is_some_and(|t| self.is_equipped_to(t, r)),
+            card_test::SUMMONED_OR_FLIPPED_THIS_TURN => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && (f.summoned_normally == Some(self.turn) || f.flipped_turn == Some(self.turn))),
+            card_test::DESTROYED_THIS_TURN => r.loc == Location::Grave
                 && self.tracked(r).is_some_and(|t| self.grave_log.iter().rev().find(|l| l.card == t).is_some_and(|l| l.turn == self.turn && l.destroyed_by.is_some() && l.from_monsters_of.is_some())),
-            37 => self.live_rules(crate::script::op::rule::NO_SPIRIT_RETURN).iter().any(|&(at, pred)| self.script_pred_on(at, pred, r)),
-            38 => self.card_at(r).is_some_and(|id| {
+            card_test::KEPT_ON_FIELD => self.rule_holds(rule::NO_SPIRIT_RETURN, r),
+            card_test::SUMMONS_MONSTERS => self.card_at(r).is_some_and(|id| {
                 self.chain.iter().rev().find(|l| l.source == r && l.card == id).and_then(|l| self.link_effect(l)).is_some_and(|e| e.script.category & crate::script::op::category::REVIVE != 0)
             }),
             // A Normal Monster, or a Spell/Trap with no other kind.
-            33 => trap_monster || data.is_some_and(|c| {
+            card_test::NORMAL => trap_monster || data.is_some_and(|c| {
                 use crate::card::Subtype as S;
                 if c.is_monster() {
                     c.subtypes.contains(&S::Normal)
@@ -349,39 +349,39 @@ impl Duel {
                 }
             }),
             // Sent to the GY as a Fusion Material (Supply).
-            30 => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.fusion_mats.iter().any(|(_, m)| m.contains(&t))),
-            29 => self.card_at(r).is_some_and(|id| {
+            card_test::FUSION_MATERIAL => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.fusion_mats.iter().any(|(_, m)| m.contains(&t))),
+            card_test::AFFECTS_ONE_PLAYER => self.card_at(r).is_some_and(|id| {
                 self.chain.iter().rev().find(|l| l.source == r && l.card == id && l.card_activation).and_then(|l| self.link_effect(l)).is_some_and(|e| e.one_player)
             }),
             // Destroyed by the battle just fought: it goes to the GY at the
             // end of the Damage Step (Wall of Illusion's attacker).
-            26 => self.field_card(r).is_some_and(|f| {
+            card_test::BATTLE_DESTROYED => self.field_card(r).is_some_and(|f| {
                 self.todo.iter().chain(&self.spawned).any(|t| match t {
                     Todo::DamageEnd { destroyed, .. } => destroyed.iter().flatten().any(|&(at, card)| at == r && card == f.card),
                     _ => false,
                 }) || self.lasting.dying.contains(&(r, f.card))
             }),
-            18 => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Field)),
+            card_test::FIELD => data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Field)),
             // An Equip Spell, or any card equipped to a monster.
-            19 => {
+            card_test::EQUIP_CARD => {
                 data.is_some_and(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip))
                     || self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.equipped_to.is_some() && !f.tie.link)
             }
-            40 => self.is_toon(r),
-            41 => self.attack_flipped.is_some_and(|t| self.is(r, t)),
-            42 => match self.field_card(r) {
+            card_test::TOON => self.is_toon(r),
+            card_test::FLIPPED_BY_ATTACK => self.attack_flipped.is_some_and(|t| self.is(r, t)),
+            card_test::COUNTING_TURNS => match self.field_card(r) {
                 Some(f) => f.position.is_face_up() && self.lasting_left(r).is_some(),
                 None => self.tracked(r).is_some_and(|t| r.loc == Location::Grave && self.returns.iter().any(|b| b.counter == Some(t.uid))),
             },
-            43 => self.field_card(r).and_then(|f| f.condemned).is_some_and(|c| c.by == r.player && self.find(c.target).is_some_and(|t| t.loc == Location::Monster)),
-            44 => self.field_card(r).and_then(|f| f.dealt_damage).is_some_and(|t| t < self.turn),
-            45 => {
+            card_test::HOLDS_CONDEMNED => self.field_card(r).and_then(|f| f.condemned).is_some_and(|c| c.by == r.player && self.find(c.target).is_some_and(|t| t.loc == Location::Monster)),
+            card_test::DEALT_BATTLE_DAMAGE => self.field_card(r).and_then(|f| f.dealt_damage).is_some_and(|t| t < self.turn),
+            card_test::AVENGED_THIS_STANDBY => {
                 r.loc == Location::Grave
                     && self.phase == Phase::Standby
                     && self.tracked(r).is_some_and(|t| self.avenged.iter().any(|a| a.is == t && a.owner == self.turn_player && a.in_standby != Some(self.turn)))
             }
-            46 => self.destroys_one_spell_trap(r),
-            47 => self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::NoDirectAttack),
+            card_test::DESTROYS_ONE_SPELL_TRAP => self.destroys_one_spell_trap(r),
+            card_test::CANNOT_ATTACK_DIRECTLY => self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::NoDirectAttack),
             _ => self.vm_is_more(r, test, env),
         }
     }
@@ -433,7 +433,7 @@ impl Duel {
     /// counts, for `me` (`boost(this, ..., per = <n>)`); 0 if it can't.
     pub(super) fn script_count(&self, me: PlayerId, this: CardRef, addr: u16) -> i32 {
         let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return 0 };
-        let env = Env { me, this: Some(this), event: None, it: None, outer: None, costing: false };
+        let env = Env::of(me, Some(this), None);
         match self.vm_eval(&s.bytes, addr as usize, &env) {
             Ok(Some(Value::Int(n))) => n,
             _ => 0,
@@ -444,7 +444,7 @@ impl Duel {
     /// effect's filter), on the card at `it`.
     pub(super) fn script_pred_on(&self, this: CardRef, addr: u16, it: CardRef) -> bool {
         let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return false };
-        let env = Env { me: this.player, this: Some(this), event: None, it: Some(it), outer: None, costing: false };
+        let env = Env { it: Some(it), ..Env::of(this.player, Some(this), None) };
         self.vm_pred(&s.bytes, addr as usize, &env).unwrap_or(false)
     }
 
@@ -452,7 +452,7 @@ impl Duel {
     /// Ha Des: the killer tested, the monster it destroyed the event).
     pub(super) fn script_pred_ev(&self, this: CardRef, addr: u16, it: CardRef, event: CardRef) -> bool {
         let Some(s) = self.card_at(this).and_then(|id| self.db.script(id)) else { return false };
-        let env = Env { me: this.player, this: Some(this), event: Some(event), it: Some(it), outer: None, costing: false };
+        let env = Env { it: Some(it), ..Env::of(this.player, Some(this), Some(event)) };
         self.vm_pred(&s.bytes, addr as usize, &env).unwrap_or(false)
     }
 
@@ -1277,7 +1277,7 @@ impl Duel {
     ) -> bool {
         let Some(id) = this.and_then(|r| self.card_at(r)) else { return true };
         let Some((s, i)) = self.script_of(eff, id) else { return true };
-        let env = Env { me, this, event: trigger_card, it: None, outer: None, costing: false };
+        let env = Env::of(me, this, trigger_card);
         s.effects[i].conditions.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false))
     }
 
@@ -2003,7 +2003,7 @@ impl Duel {
         let Some(id) = self.card_at(source) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, id) else { return Vec::new() };
         let e = &s.effects[i];
-        let env = Env { me, this: Some(source), event: trigger_card, it: None, outer: None, costing: false };
+        let env = Env::of(me, Some(source), trigger_card);
         // What it must find to do anything (rule `requirements`).
         if !e.requires.iter().all(|&a| self.vm_pred(&s.bytes, a as usize, &env).unwrap_or(false)) {
             return Vec::new();
@@ -3804,7 +3804,7 @@ impl Duel {
                 } else {
                     self.turn
                 };
-                let env = Env { me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None, costing: false };
+                let env = Env::of_ctx(ctx);
                 for r in targets {
                     let atk = self.vm_int_on(code, i.args[0].int() as usize, &env, r, st);
                     let def = self.vm_int_on(code, i.args[1].int() as usize, &env, r, st);
@@ -3816,7 +3816,7 @@ impl Duel {
             Op::BoostTurn | Op::BoostScaled => {
                 let scaled = i.op == Op::BoostScaled;
                 let turn = self.turn;
-                let env = Env { me, this: ctx.this, event: ctx.trigger_card, it: None, outer: None, costing: false };
+                let env = Env::of_ctx(ctx);
                 for r in cards(pop()) {
                     let atk = self.vm_int_on(code, i.args[0].int() as usize, &env, r, st);
                     let def = self.vm_int_on(code, i.args[1].int() as usize, &env, r, st);
@@ -4314,20 +4314,12 @@ impl Duel {
                         true => Position::FaceUpAttack,
                         false => position,
                     };
-                    let card = crate::pile::Card::fresh(token);
-                    let Some(zone) = self.place_monster(me, card, position) else { break };
-                    if let Some(m) = self.players[me].monsters[zone].as_mut() {
-                        m.special = true;
-                        m.summoned_by = Some(ctx.card);
-                        m.proper = true;
-                        if flags & crate::script::op::TOKENS_NO_TRIBUTE_SUMMON != 0 {
-                            self.untributable.push(m.uid);
-                        }
+                    let Some(r) = self.summon_token(me, token, position, ctx.card, ev) else { break };
+                    if flags & crate::script::op::TOKENS_NO_TRIBUTE_SUMMON != 0
+                        && let Some(uid) = self.field_card(r).map(|m| m.uid)
+                    {
+                        self.untributable.push(uid);
                     }
-                    self.players[me].summoned_this_turn = true;
-                    ev.push(Event::SpecialSummon { player: me, card: token, zone });
-                    let r = CardRef::monster(me, zone);
-                    self.spawned.push(Todo::SummonDone { r, card: token, kind: SummonKind::Special });
                     done.push(r);
                 }
                 self.group_summons(spawned_from);

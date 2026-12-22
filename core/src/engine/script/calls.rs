@@ -3,7 +3,7 @@
 //! resolves (`would_discard`, `would_damage`, Necrovalley).
 
 use super::*;
-use crate::script::op::{SELECT_OPTIONAL, calls};
+use crate::script::op::{SELECT_OPTIONAL, calls, card_test};
 
 /// What a link's resolution does, run without doing it.
 #[derive(Debug, Clone, Copy, Default)]
@@ -48,7 +48,7 @@ impl Duel {
         let mut out = Trace::default();
         let Some(eff) = self.link_effect(link) else { return out };
         let Some((s, i)) = self.script_of(eff, link.card) else { return out };
-        let env = Env { me: link.player, this: Some(link.source), event: link.trigger_card, it: None, outer: None, costing: false };
+        let env = Env::of_link(link);
         let picks: Vec<CardRef> = link.targets.iter().map(|(r, _, _)| *r).collect();
         let mut st = match self.script_plan(&s, &s.effects[i], &env, link.source, &picks, true) {
             Plan::Done(st) => st,
@@ -57,6 +57,8 @@ impl Duel {
         self.follow_targets(link, &mut st);
         st.stack.clear();
         st.pc = s.effects[i].resolution as usize;
+        // What was chosen as it was activated (Don Zaloog).
+        st.declared = link.declared.map(i32::from);
         let mut drew = [false; 2];
         // A bound on the steps (the code has no loops; this is a guard).
         for _ in 0..10_000 {
@@ -119,6 +121,8 @@ impl Duel {
                     st.stack.push(Value::Cards(c));
                 }
                 Op::ToDeckBottom | Op::SummonAtStandby => out.grave |= locked(&as_cards(st.stack.pop())),
+                // Exchange of the Spirit: every card in both GYs.
+                Op::SwapDeckGrave => out.grave |= self.grave_locked(0) || self.grave_locked(1),
                 Op::BanishUntil => {
                     st.stack.pop();
                     st.stack.pop();
@@ -176,7 +180,7 @@ impl Duel {
     /// the script of `card`, used by `me`) holds for the card at `it`.
     pub(in crate::engine) fn turn_pred(&self, me: PlayerId, card: CardId, addr: u16, it: CardRef) -> bool {
         let Some(s) = self.db.script(card) else { return false };
-        let env = Env { me, this: None, event: None, it: Some(it), outer: None, costing: false };
+        let env = Env { it: Some(it), ..Env::of(me, None, None) };
         self.vm_pred(&s.bytes, addr as usize, &env).unwrap_or(false)
     }
 
@@ -196,11 +200,11 @@ impl Duel {
     pub(super) fn vm_is_more(&self, r: CardRef, test: u16, env: &Env) -> bool {
         let data = self.card_seen(r).and_then(|id| self.card(id));
         match test {
-            48 => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Union)),
-            49 => self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.union == crate::state::UNION_OWN && f.equipped_to.is_some()),
-            50 => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.iter().any(|&(d, _)| d == t)),
-            51 => data.is_some_and(|c| c.is_monster() && c.can_normal_summon()) && self.card_at(r).is_some_and(|id| !self.special_only(id)),
-            52 => {
+            card_test::UNION => data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Union)),
+            card_test::UNION_EQUIPPED => self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.union == crate::state::UNION_OWN && f.equipped_to.is_some()),
+            card_test::DIED_IN_BATTLE => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.iter().any(|&(d, _)| d == t)),
+            card_test::NORMAL_SUMMONABLE => data.is_some_and(|c| c.is_monster() && c.can_normal_summon()) && self.card_at(r).is_some_and(|id| !self.special_only(id)),
+            card_test::EXTRA_SUMMONABLE => {
                 use crate::script::op::summon_rule::{FUSION_ONLY, MATERIALS_ONLY};
                 r.loc == Location::Extra
                     && data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Fusion))
@@ -208,16 +212,16 @@ impl Duel {
                         !self.special_only(id) && self.summon_rule(id, FUSION_ONLY).is_none() && self.summon_rule(id, MATERIALS_ONLY).is_none() && !self.cannot_place(env.me, id, true, &[])
                     })
             }
-            53 => r.loc == Location::Monster && self.unions_on(r).is_empty(),
-            54 => {
+            card_test::UNION_FREE => r.loc == Location::Monster && self.unions_on(r).is_empty(),
+            card_test::CARRIES_UNION => {
                 r.loc == Location::Monster
                     && self.has_room(r.player, 0)
                     && self.unions_on(r).into_iter().any(|u| {
-                        self.vm_is_more(u, 49, env) && self.card_at(u).is_some_and(|id| !self.special_locked(self.owner_of(u), id) && !self.cannot_place(self.owner_of(u), id, true, &[]))
+                        self.vm_is_more(u, card_test::UNION_EQUIPPED, env) && self.card_at(u).is_some_and(|id| !self.special_locked(self.owner_of(u), id) && !self.cannot_place(self.owner_of(u), id, true, &[]))
                     })
             }
-            55 => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.contains(&(t, true))),
-            56 => {
+            card_test::DIED_IN_ATTACK_POSITION => r.loc == Location::Grave && self.tracked(r).is_some_and(|t| self.lasting.died_in_battle.contains(&(t, true))),
+            card_test::CAN_EQUIP_AS_UNION => {
                 data.is_some_and(|c| c.subtypes.contains(&Subtype::Union))
                     && self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.position.is_face_up())
                     && !self.union_hosts(r).is_empty()
@@ -278,7 +282,7 @@ impl Duel {
                     for i in (0..self.players[p].deck.len()).rev() {
                         let r = CardRef::new(p, Location::Deck, i);
                         out.push(r);
-                        if self.vm_is_more(r, 51, env) {
+                        if self.vm_is_more(r, card_test::NORMAL_SUMMONABLE, env) {
                             break;
                         }
                     }
@@ -458,17 +462,10 @@ impl Duel {
                         atk: self.atk(of),
                         def: self.def(of),
                     };
-                    if let Some(zone) = self.place_monster(me, crate::pile::Card::fresh(token), position) {
-                        if let Some(m) = self.players[me].monsters[zone].as_mut() {
-                            m.special = true;
-                            m.summoned_by = Some(ctx.card);
-                            m.proper = true;
+                    if let Some(r) = self.summon_token(me, token, position, ctx.card, ev) {
+                        if let Some(m) = self.field_card_mut(r) {
                             m.trap_monster = Some(as_monster);
                         }
-                        self.players[me].summoned_this_turn = true;
-                        ev.push(Event::SpecialSummon { player: me, card: token, zone });
-                        let r = CardRef::monster(me, zone);
-                        self.spawned.push(Todo::SummonDone { r, card: token, kind: SummonKind::Special });
                         done.push(r);
                     }
                 }
@@ -524,6 +521,22 @@ impl Duel {
             _ => debug_assert!(false, "act `{name}`"),
         }
         true
+    }
+
+    /// `p` Special Summons one `token` by the effect of the card `by`: where
+    /// it is, if there was a zone.
+    pub(super) fn summon_token(&mut self, p: PlayerId, token: CardId, position: Position, by: CardId, ev: &mut Vec<Event>) -> Option<CardRef> {
+        let zone = self.place_monster(p, crate::pile::Card::fresh(token), position)?;
+        let r = CardRef::monster(p, zone);
+        if let Some(m) = self.field_card_mut(r) {
+            m.special = true;
+            m.summoned_by = Some(by);
+            m.proper = true;
+        }
+        self.players[p].summoned_this_turn = true;
+        ev.push(Event::SpecialSummon { player: p, card: token, zone });
+        self.spawned.push(Todo::SummonDone { r, card: token, kind: SummonKind::Special });
+        Some(r)
     }
 
     /// The Union Monster at `what` goes to a Spell & Trap Zone of `me`'s,

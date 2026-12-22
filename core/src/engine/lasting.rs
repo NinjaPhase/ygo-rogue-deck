@@ -326,7 +326,7 @@ impl Duel {
     /// The battle damage the monster at `by` deals its opponent `to` is
     /// effect damage (Gravekeeper's Vassal).
     pub(super) fn damage_as_effect(&self, by: CardRef, to: PlayerId) -> bool {
-        by.player != to && self.live_rules(rule::BATTLE_DAMAGE_AS_EFFECT).iter().any(|&(at, pred)| self.script_pred_on(at, pred, by))
+        by.player != to && self.rule_holds(rule::BATTLE_DAMAGE_AS_EFFECT, by)
     }
 
     /// `me`'s effect with the one target `r` can't be used: a card of the

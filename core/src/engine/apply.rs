@@ -2,6 +2,7 @@
 //! someone must decide again.
 
 use super::*;
+use crate::script::op::rule;
 
 impl Duel {
     /// Apply one of [`Duel::legal_actions`]: the events it caused.
@@ -352,8 +353,8 @@ impl Duel {
                 let Some(f) = self.field_card(s).filter(|f| f.position.is_face_up() && (f.tie.link || f.tie.bound_leaves || f.tie.bound_destroyed)) else { continue };
                 let Some(m) = f.equipped_to.and_then(|t| self.find(t)).filter(|m| m.loc == Location::Monster) else { continue };
                 let kind = match self.card(f.card).map(|c| c.kind) {
-                    Some(CardKind::Spell) => crate::script::op::rule::NEGATE_SPELLS_TARGETING,
-                    Some(CardKind::Trap) => crate::script::op::rule::NEGATE_TRAPS_TARGETING,
+                    Some(CardKind::Spell) => rule::NEGATE_SPELLS_TARGETING,
+                    Some(CardKind::Trap) => rule::NEGATE_TRAPS_TARGETING,
                     _ => continue,
                 };
                 if let Some(&(src, _)) = self.live_rules(kind).iter().find(|&&(src, pred)| self.script_pred_on(src, pred, m)) {
@@ -529,7 +530,7 @@ impl Duel {
                     // Lesser Fiend: banished instead, decided for both
                     // before either goes (each destroyed by the other).
                     self.lasting.dying = destroyed.iter().flatten().copied().collect();
-                    let banishers = self.live_rules(crate::script::op::rule::BANISH_BATTLE_DESTROYED);
+                    let banishers = self.live_rules(rule::BANISH_BATTLE_DESTROYED);
                     let banish: [bool; 2] = std::array::from_fn(|k| {
                         by[k].is_some_and(|(at, killer)| self.card_at(at) == Some(killer) && banishers.iter().any(|&(src, pred)| self.script_pred_on(src, pred, at)))
                     });
@@ -701,7 +702,7 @@ impl Duel {
     /// field sends the rest to the GY. Not while the card with the rule
     /// is on the field with its effects negated.
     fn leave_together(&mut self, ev: &mut Vec<Event>) -> bool {
-        for (at, pred) in self.rules(crate::script::op::rule::LEAVE_TOGETHER) {
+        for (at, pred) in self.rules(rule::LEAVE_TOGETHER) {
             if self.negated_at(at) {
                 continue;
             }
@@ -751,7 +752,7 @@ impl Duel {
         if kind != SummonKind::Flip {
             return;
         }
-        let fans = self.rules(crate::script::op::rule::DESTROY_FLIP_SUMMONED);
+        let fans = self.rules(rule::DESTROY_FLIP_SUMMONED);
         let doomed: Vec<(CardRef, PlayerId)> = group
             .iter()
             .filter(|&&(r, card)| self.card_at(r) == Some(card))
@@ -768,7 +769,7 @@ impl Duel {
     /// (Tornado Wall without "Umi"): it is destroyed. Whether any was.
     fn rule_unheld(&mut self, ev: &mut Vec<Event>) -> bool {
         let doomed: Vec<CardRef> = self
-            .rules(crate::script::op::rule::DESTROY_UNLESS)
+            .rules(rule::DESTROY_UNLESS)
             .into_iter()
             .filter(|&(at, pred)| !self.negated_at(at) && !self.script_pred_on(at, pred, at))
             .map(|(at, _)| at)
@@ -784,7 +785,7 @@ impl Duel {
     /// "Castle of Dark Illusions"): its counters go when it doesn't hold.
     fn rule_drops_counters(&mut self) {
         let dropped: Vec<CardRef> = self
-            .rules(crate::script::op::rule::KEEP_COUNTERS)
+            .rules(rule::KEEP_COUNTERS)
             .into_iter()
             .filter(|&(at, pred)| !self.negated_at(at) && !self.script_pred_on(at, pred, at))
             .map(|(at, _)| at)
@@ -799,7 +800,7 @@ impl Duel {
     /// A face-up card's `send_to_graveyard(<filter>)` (Call of Darkness):
     /// the monsters it holds for go to the GY. Whether any did.
     fn rule_sends(&mut self, ev: &mut Vec<Event>) -> bool {
-        let rules: Vec<(CardRef, u16)> = self.rules(crate::script::op::rule::SEND_TO_GRAVE).into_iter().filter(|&(at, _)| !self.negated_at(at)).collect();
+        let rules: Vec<(CardRef, u16)> = self.rules(rule::SEND_TO_GRAVE).into_iter().filter(|&(at, _)| !self.negated_at(at)).collect();
         if rules.is_empty() {
             return false;
         }

@@ -87,10 +87,6 @@ const REINFORCEMENTS: CardId = 17814387;
 const TRAP_HOLE: CardId = 4206964;
 const MST: CardId = 5318639;
 
-fn up(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
-    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
-}
-
 fn attack(d: &Duel, p: PlayerId, z: usize) -> i32 {
     d.atk(CardRef::monster(p, z))
 }

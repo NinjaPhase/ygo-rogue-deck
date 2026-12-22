@@ -217,8 +217,8 @@ fn des_dendle_grows_a_token() {
 fn burning_and_freezing_beast_break_spells_and_traps() {
     for (host, union, hit) in [(FREEZING_BEAST, BURNING_BEAST, 0), (BURNING_BEAST, FREEZING_BEAST, 1)] {
         let mut d = with_union(host, union);
-        up_st(&mut d, 1, 0, BANNER_OF_COURAGE);
-        set_st(&mut d, 1, 1, POT_OF_GREED);
+        up(&mut d, 1, 0, BANNER_OF_COURAGE);
+        set_trap(&mut d, 1, 1, POT_OF_GREED);
         attack(&mut d, 0, AttackTarget::Direct);
         pass_windows(&mut d);
         if let PromptKind::ChooseTargets { source } = d.prompt().kind {
@@ -250,18 +250,18 @@ fn union_rider_carries_one_without_its_bonus() {
 #[test]
 fn frontline_base_and_formation_union() {
     let mut d = duel(&[Y_DRAGON_HEAD]);
-    up_st(&mut d, 0, 0, FRONTLINE_BASE);
+    up(&mut d, 0, 0, FRONTLINE_BASE);
     play(&mut d, st(0, 0), any);
     let z = zone_of(&d, 0, Y_DRAGON_HEAD);
     assert!(options_at(&d, st(0, 0)).is_empty(), "once per turn");
-    set_st(&mut d, 0, 1, FORMATION_UNION);
+    set_trap(&mut d, 0, 1, FORMATION_UNION);
     assert!(options_at(&d, st(0, 1)).is_empty(), "no \"X-Head Cannon\"");
     atk_pos(&mut d, 0, 0, X_HEAD_CANNON);
     assert_eq!(options_at(&d, st(0, 1)), vec![vec![m(0, z)]], "the Union Monster is the target");
     play(&mut d, st(0, 1), any);
     assert_eq!(atk(&d, 0, 0), 2200);
     let at = st_of(&d, Y_DRAGON_HEAD);
-    set_st(&mut d, 0, 1, FORMATION_UNION);
+    set_trap(&mut d, 0, 1, FORMATION_UNION);
     assert_eq!(options_at(&d, st(0, 1)), vec![vec![at]]);
     play(&mut d, st(0, 1), any);
     assert!(monsters(&d, 0).contains(&Y_DRAGON_HEAD));
@@ -301,7 +301,7 @@ fn dd_crazy_beast_banishes_what_it_beats() {
 #[test]
 fn spell_canceller_stops_spells() {
     let mut d = duel(&[POT_OF_GREED]);
-    up_st(&mut d, 0, 0, CARD_SHUFFLE);
+    up(&mut d, 0, 0, CARD_SHUFFLE);
     atk_pos(&mut d, 1, 0, SPELL_CANCELLER);
     assert!(options_at(&d, CardRef::hand(0, 0)).is_empty());
     assert!(options_at(&d, st(0, 0)).is_empty());
@@ -416,7 +416,7 @@ fn demotion_stacks_down_to_level_1() {
 fn kaiser_colosseum_holds_the_opponent_to_its_players_count() {
     let mut d = theirs(&[], &[SILVER_FANG, MONSTER_REBORN]);
     d.players[1].graveyard = vec![BATTLE_OX].into();
-    up_st(&mut d, 0, 0, KAISER_COLOSSEUM);
+    up(&mut d, 0, 0, KAISER_COLOSSEUM);
     let can = |d: &Duel| {
         let a = d.legal_actions();
         (a.iter().any(|a| matches!(a, Action::NormalSummon { .. })), a.iter().any(|a| matches!(a, Action::SetMonster { .. })), !options_at(d, CardRef::hand(1, 1)).is_empty())
@@ -494,7 +494,7 @@ fn metalsilver_armor_draws_every_target() {
     atk_pos(&mut d, 0, 0, SILVER_FANG);
     atk_pos(&mut d, 1, 0, SILVER_FANG);
     d.players[1].graveyard = vec![BATTLE_OX].into();
-    up_st(&mut d, 0, 0, METALSILVER_ARMOR);
+    up(&mut d, 0, 0, METALSILVER_ARMOR);
     d.attach_equip(st(0, 0), m(0, 0)).unwrap();
     assert_eq!(options_at(&d, CardRef::hand(1, 0)), vec![vec![m(0, 0)]]);
     assert!(options_at(&d, CardRef::hand(1, 1)).is_empty());
@@ -504,7 +504,7 @@ fn metalsilver_armor_draws_every_target() {
 #[test]
 fn kishido_spirit_wins_ties() {
     let mut d = third(&[]);
-    up_st(&mut d, 0, 0, KISHIDO_SPIRIT);
+    up(&mut d, 0, 0, KISHIDO_SPIRIT);
     atk_pos(&mut d, 0, 0, SILVER_FANG);
     atk_pos(&mut d, 1, 0, SILVER_FANG);
     fight(&mut d, 0, 0);
@@ -541,12 +541,12 @@ fn wave_motion_cannon_counts_its_standby_phases() {
 #[test]
 fn huge_revolution_clears_their_hand_and_field() {
     let mut d = duel(&[]);
-    set_st(&mut d, 0, 0, HUGE_REVOLUTION);
+    set_trap(&mut d, 0, 0, HUGE_REVOLUTION);
     atk_pos(&mut d, 0, 0, PEOPLE_RUNNING_ABOUT);
     atk_pos(&mut d, 0, 1, OPPRESSED_PEOPLE);
     d.players[1].hand = vec![POT_OF_GREED].into();
     atk_pos(&mut d, 1, 0, SUMMONED_SKULL);
-    set_st(&mut d, 1, 0, TRAP_HOLE);
+    set_trap(&mut d, 1, 0, TRAP_HOLE);
     assert!(options_at(&d, st(0, 0)).is_empty());
     atk_pos(&mut d, 0, 2, UNITED_RESISTANCE);
     play(&mut d, st(0, 0), any);
@@ -557,7 +557,7 @@ fn huge_revolution_clears_their_hand_and_field() {
 #[test]
 fn thunder_of_ruler_takes_their_battle_phase() {
     let mut d = duel(&[]);
-    set_st(&mut d, 0, 0, THUNDER_OF_RULER);
+    set_trap(&mut d, 0, 0, THUNDER_OF_RULER);
     atk_pos(&mut d, 1, 0, SUMMONED_SKULL);
     d.apply(Action::NextPhase).unwrap();
     d.apply(Action::EndTurn).unwrap();
@@ -578,7 +578,7 @@ fn thunder_of_ruler_takes_their_battle_phase() {
 fn spell_shield_type_8_costs_a_spell_unless_one_monster_is_targeted() {
     // Axe of Despair targets exactly 1 monster: no Spell needed.
     let mut d = theirs(&[], &[AXE_OF_DESPAIR]);
-    set_st(&mut d, 0, 0, SPELL_SHIELD_TYPE_8);
+    set_trap(&mut d, 0, 0, SPELL_SHIELD_TYPE_8);
     atk_pos(&mut d, 1, 0, SILVER_FANG);
     start(&mut d, CardRef::hand(1, 0), any);
     assert!(respond(&mut d, st(0, 0), |t| t.is_empty()));
@@ -587,7 +587,7 @@ fn spell_shield_type_8_costs_a_spell_unless_one_monster_is_targeted() {
     // Pot of Greed: with a Spell only.
     for hand in [vec![], vec![DARK_HOLE]] {
         let mut d = theirs(&hand, &[POT_OF_GREED]);
-        set_st(&mut d, 0, 0, SPELL_SHIELD_TYPE_8);
+        set_trap(&mut d, 0, 0, SPELL_SHIELD_TYPE_8);
         start(&mut d, CardRef::hand(1, 0), any);
         assert_eq!(respond(&mut d, st(0, 0), any), !hand.is_empty());
         run(&mut d);
@@ -599,7 +599,7 @@ fn spell_shield_type_8_costs_a_spell_unless_one_monster_is_targeted() {
 #[test]
 fn meteorain_pierces_for_the_turn() {
     let mut d = third(&[]);
-    set_st(&mut d, 0, 0, METEORAIN);
+    set_trap(&mut d, 0, 0, METEORAIN);
     play(&mut d, st(0, 0), any);
     atk_pos(&mut d, 0, 0, SUMMONED_SKULL);
     place(&mut d, 1, 0, GIANT_SOLDIER_OF_STONE, Position::FaceUpDefense);
@@ -610,7 +610,7 @@ fn meteorain_pierces_for_the_turn() {
 #[test]
 fn pineapple_blast_evens_the_field() {
     let mut d = duel(&[SILVER_FANG]);
-    set_st(&mut d, 0, 0, PINEAPPLE_BLAST);
+    set_trap(&mut d, 0, 0, PINEAPPLE_BLAST);
     for z in 0..3 {
         atk_pos(&mut d, 1, z, BATTLE_OX);
     }
@@ -627,7 +627,7 @@ fn pineapple_blast_evens_the_field() {
 #[test]
 fn secret_barrel_counts_hand_and_field() {
     let mut d = duel(&[]);
-    set_st(&mut d, 0, 0, SECRET_BARREL);
+    set_trap(&mut d, 0, 0, SECRET_BARREL);
     d.players[1].hand = vec![POT_OF_GREED, POT_OF_GREED].into();
     atk_pos(&mut d, 1, 0, SILVER_FANG);
     play(&mut d, st(0, 0), any);
@@ -637,7 +637,7 @@ fn secret_barrel_counts_hand_and_field() {
 #[test]
 fn physical_double_copies_the_monster_till_the_end_phase() {
     let mut d = duel(&[]);
-    set_st(&mut d, 0, 0, PHYSICAL_DOUBLE);
+    set_trap(&mut d, 0, 0, PHYSICAL_DOUBLE);
     atk_pos(&mut d, 1, 0, SUMMONED_SKULL);
     assert!(options_at(&d, st(0, 0)).is_empty(), "the opponent's turn only");
     next_turn(&mut d, Phase::Main1);
@@ -656,7 +656,7 @@ fn physical_double_copies_the_monster_till_the_end_phase() {
 #[test]
 fn rivalry_of_warlords_keeps_one_type_each() {
     let mut d = duel(&[BATTLE_OX, SILVER_FANG]);
-    set_st(&mut d, 0, 0, RIVALRY_OF_WARLORDS);
+    set_trap(&mut d, 0, 0, RIVALRY_OF_WARLORDS);
     atk_pos(&mut d, 0, 0, SILVER_FANG);
     atk_pos(&mut d, 0, 1, SUMMONED_SKULL);
     place(&mut d, 0, 4, CELTIC_GUARDIAN, Position::FaceDownDefense);
@@ -679,7 +679,7 @@ fn rivalry_of_warlords_keeps_one_type_each() {
 #[test]
 fn adhesion_trap_hole_halves_the_original_atk() {
     let mut d = theirs(&[], &[BATTLE_OX, AXE_OF_DESPAIR]);
-    set_st(&mut d, 0, 0, ADHESION_TRAP_HOLE);
+    set_trap(&mut d, 0, 0, ADHESION_TRAP_HOLE);
     summon(&mut d, vec![]);
     assert!(respond(&mut d, st(0, 0), any));
     run(&mut d);
@@ -705,7 +705,7 @@ fn the_cannons_are_summoned_by_banishing_their_parts() {
     assert_eq!(monsters(&d, 0), vec![XYZ_DRAGON_CANNON]);
     assert_eq!(d.players[0].banished.len(), 3);
     let z = zone_of(&d, 0, XYZ_DRAGON_CANNON);
-    set_st(&mut d, 1, 0, TRAP_HOLE);
+    set_trap(&mut d, 1, 0, TRAP_HOLE);
     play(&mut d, m(0, z), any);
     assert!(in_grave(&d, 1, TRAP_HOLE) && in_grave(&d, 0, SILVER_FANG));
 }
@@ -732,8 +732,8 @@ fn each_cannon_has_its_own_targets() {
         atk_pos(&mut d, 0, 0, card);
         atk_pos(&mut d, 1, 0, SILVER_FANG);
         place(&mut d, 1, 1, SILVER_FANG, Position::FaceDownDefense);
-        up_st(&mut d, 1, 0, BANNER_OF_COURAGE);
-        set_st(&mut d, 1, 1, TRAP_HOLE);
+        up(&mut d, 1, 0, BANNER_OF_COURAGE);
+        set_trap(&mut d, 1, 1, TRAP_HOLE);
         let mut hit: Vec<CardRef> = options_at(&d, m(0, 0)).iter().filter_map(|t| t.last().copied()).collect();
         hit.sort_by_key(|r| format!("{r:?}"));
         let mut want = targets;

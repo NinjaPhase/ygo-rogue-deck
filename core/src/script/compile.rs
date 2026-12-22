@@ -358,53 +358,29 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                 cx.per_card(first, Ty::Bool);
                 continue;
             }
-            // `negate(<filter>)` (Jinzo's Traps, Imperial Order's Spells) and
-            // `cannot_activate(<filter>)` (Jinzo): rules on the cards the
-            // filter holds for.
+            // Demotion: once for each Level.
             if let ExprKind::Call(f, args) = &c.kind
-                && !(f == "lower_level" && args.len() == 2)
-                && (f == "negate" || f == "cannot_activate" || f == "send_to_graveyard" || f == "cannot_change_position" || f == "unaffected_by_spells" || f == "cannot_be_attacked" || f == "keep_counters_while" || f == "direct_attack_if" || f == "cannot_be_destroyed_by_battle" || f == "no_damage_from_battle" || f == "no_damage_from_attacks" || f == "destroy_unless" || f == "cannot_be_targeted" || f == "destroy_flip_summoned" || f == "leave_together" || f == "negate_battle_destroyed" || f == "negate_spells_targeting" || f == "negate_traps_targeting" || f == "banish_battle_destroyed" || f == "opponent_cannot_attack" || f == "second_attack_if_monster" || f == "no_spirit_return" || f == "choose_attack_targets" || f == "direct_attack_only" || f == "halve_battle_damage" || f == "attack_all" || f == "cannot_be_destroyed_by_targeting" || f == "cannot_be_destroyed_by_effects" || f == "lower_level" || f == "copy_linked_stats" || f == "double_tribute" || f == "destroy_in_standby" || (f == "piercing" && !matches!(args.as_slice(), [Expr { kind: ExprKind::Ident(_), .. }])))
+                && f == "lower_level"
+                && let [which, Expr { kind: ExprKind::Int(n), .. }] = args.as_slice()
+            {
+                for _ in 0..*n {
+                    cx.op(Op::Rule);
+                    put_smart(&mut cx.out, op::rule::LOWER_LEVEL);
+                    cx.per_card(which, Ty::Bool);
+                }
+                continue;
+            }
+            // The rules on the cards a filter holds for (`op::rule::NAMED`):
+            // `negate(<filter>)` (Jinzo's Traps, Imperial Order's Spells),
+            // `cannot_activate(<filter>)`. `piercing(this)` and
+            // `piercing(equipped)` are no filter.
+            if let ExprKind::Call(f, args) = &c.kind
+                && let Some(&(_, kind)) = op::rule::NAMED.iter().find(|(n, _)| n == f)
+                && !(f == "piercing" && matches!(args.as_slice(), [Expr { kind: ExprKind::Ident(_), .. }]))
             {
                 let [which] = args.as_slice() else { return cx.err(&c.pos, format!("`{f}` takes a filter: {f}(trap)")) };
                 cx.op(Op::Rule);
-                put_smart(
-                    &mut cx.out,
-                    match f.as_str() {
-                        "negate" => op::rule::NEGATE,
-                        "cannot_activate" => op::rule::NO_ACTIVATION,
-                        "send_to_graveyard" => op::rule::SEND_TO_GRAVE,
-                        "unaffected_by_spells" => op::rule::SPELL_IMMUNE,
-                        "cannot_be_attacked" => op::rule::NOT_ATTACKED,
-                        "keep_counters_while" => op::rule::KEEP_COUNTERS,
-                        "direct_attack_if" => op::rule::DIRECT_ATTACK_IF,
-                        "cannot_be_destroyed_by_battle" => op::rule::BATTLE_PROOF,
-                        "no_damage_from_battle" => op::rule::NO_DAMAGE_FROM_BATTLE,
-                        "no_damage_from_attacks" => op::rule::NO_DAMAGE_FROM_ATTACKS,
-                        "destroy_unless" => op::rule::DESTROY_UNLESS,
-                        "cannot_be_targeted" => op::rule::UNTARGETABLE,
-                        "destroy_flip_summoned" => op::rule::DESTROY_FLIP_SUMMONED,
-                        "leave_together" => op::rule::LEAVE_TOGETHER,
-                        "negate_battle_destroyed" => op::rule::NEGATE_BATTLE_DESTROYED,
-                        "negate_spells_targeting" => op::rule::NEGATE_SPELLS_TARGETING,
-                        "negate_traps_targeting" => op::rule::NEGATE_TRAPS_TARGETING,
-                        "banish_battle_destroyed" => op::rule::BANISH_BATTLE_DESTROYED,
-                        "opponent_cannot_attack" => op::rule::NO_ATTACK_TARGET,
-                        "second_attack_if_monster" => op::rule::SECOND_ATTACK_IF_MONSTER,
-                        "piercing" => op::rule::PIERCING_IF,
-                        "double_tribute" => op::rule::DOUBLE_TRIBUTE,
-                        "destroy_in_standby" => op::rule::DESTROY_IN_STANDBY,
-                        "no_spirit_return" => op::rule::NO_SPIRIT_RETURN,
-                        "choose_attack_targets" => op::rule::CHOOSE_ATTACK_TARGETS,
-                        "direct_attack_only" => op::rule::DIRECT_ATTACK_ONLY,
-                        "halve_battle_damage" => op::rule::HALVE_BATTLE_DAMAGE,
-                        "attack_all" => op::rule::ATTACK_ALL,
-                        "cannot_be_destroyed_by_targeting" => op::rule::TARGETED_DESTROY_PROOF,
-                        "cannot_be_destroyed_by_effects" => op::rule::EFFECT_DESTROY_PROOF,
-                        "lower_level" => op::rule::LOWER_LEVEL,
-                        "copy_linked_stats" => op::rule::COPY_LINKED_STATS,
-                        _ => op::rule::NO_POSITION_CHANGE,
-                    },
-                );
+                put_smart(&mut cx.out, kind);
                 cx.per_card(which, Ty::Bool);
                 continue;
             }
@@ -449,29 +425,6 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
                     cx.out.extend_from_slice(&n.to_le_bytes());
                 }
                 cx.per_card(which, Ty::Bool);
-                continue;
-            }
-            // The rules by name (`op::rule::NAMED`): Spirit Reaper,
-            // Necrovalley.
-            if let ExprKind::Call(f, args) = &c.kind
-                && let Some(&(_, kind)) = op::rule::NAMED.iter().find(|(n, _)| n == f)
-            {
-                let [which] = args.as_slice() else { return cx.err(&c.pos, format!("`{f}` takes a filter: {f}(this_card)")) };
-                cx.op(Op::Rule);
-                put_smart(&mut cx.out, kind);
-                cx.per_card(which, Ty::Bool);
-                continue;
-            }
-            // Demotion: once for each Level.
-            if let ExprKind::Call(f, args) = &c.kind
-                && f == "lower_level"
-                && let [which, Expr { kind: ExprKind::Int(n), .. }] = args.as_slice()
-            {
-                for _ in 0..*n {
-                    cx.op(Op::Rule);
-                    put_smart(&mut cx.out, op::rule::LOWER_LEVEL);
-                    cx.per_card(which, Ty::Bool);
-                }
                 continue;
             }
             // Buster Rancher.

@@ -828,11 +828,15 @@ compiles as if written out.
   - `toon_summon` (a `summon`) and `toon` (the Toon rules).
   - `union(host)`, with `union_return` or `union_return_attack` (the older
     Union Monsters', "in Attack Position"): a Union Monster's two halves.
-    The card adds what it gives (`boost(equipped, 400, 400, per =
-    count(union_equipped, this))`: only as a Union) and `destroyed_instead(this_card)`
-    or `destroyed_instead_in_battle(this_card)`. For "1 monster can only
-    be equipped with 1 Union Monster at a time", the host is
-    `union_free & ...` (rule `union-monsters`).
+    For "1 monster can only be equipped with 1 Union Monster at a time",
+    the host is `union_free & ...` (rule `union-monsters`).
+  - `union_gains(atk, def)`, `union_gains_in_battle(atk, def)`: what it
+    gives, only as a Union, and that it is destroyed instead of its
+    monster, by anything (Y-Dragon Head) or by battle only (Kiryu).
+  - `direct_hit_discard`: "inflicts battle damage by a direct attack:
+    Discard 1 random card from their hand" (Spirit Reaper).
+  - `destroy_attacked_face_down`: "attacks a face-down Defense Position
+    monster: Destroy it" at the start of the Damage Step (Sasuke Samurai).
   - `banish_summon(filter, n)` (a `summon`): "Must first be Special
     Summoned (from your hand) by banishing n <filter> monsters from your
     GY" (`banish_summon(attribute == WATER, 1)`: Aqua Spirit).

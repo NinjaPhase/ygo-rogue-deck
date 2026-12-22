@@ -2,6 +2,7 @@
 //! can activate now, and those effects' targets.
 
 use super::*;
+use crate::script::op::rule;
 
 impl Duel {
     /// Every action the prompted player may take now.
@@ -311,7 +312,7 @@ impl Duel {
         let worth = |z: usize| {
             let r = crate::action::tribute_ref(p, z);
             let double = self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| {
-                c.continuous().any(|c| matches!(c, Continuous::Rule { kind: crate::script::op::rule::DOUBLE_TRIBUTE, pred } if self.script_pred_on(r, *pred, hand)))
+                c.continuous().any(|c| matches!(c, Continuous::Rule { kind: rule::DOUBLE_TRIBUTE, pred } if self.script_pred_on(r, *pred, hand)))
             });
             if double && !self.negated_at(r) { 2 } else { 1 }
         };

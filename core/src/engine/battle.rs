@@ -2,6 +2,7 @@
 //! calculation does.
 
 use super::*;
+use crate::script::op::rule;
 
 impl Duel {
     /// Whether the turn player has a monster that could attack now.
@@ -23,7 +24,7 @@ impl Duel {
             && r.player == self.turn_player
             && self.in_attacking_position(r)
             && self.field_card(r).is_some_and(|m| m.no_attack_turn != Some(self.turn)
-                && if self.rule_on(crate::script::op::rule::ATTACK_ALL, r) {
+                && if self.rule_on(rule::ATTACK_ALL, r) {
                     // Asura Priest: once at each monster, not after a
                     // direct attack (attack_targets leaves out the rest).
                     !m.attacked_targets.contains(&None)
@@ -121,19 +122,19 @@ impl Duel {
         let mut out = Vec::new();
         let a = CardRef::monster(self.turn_player, attacker);
         // Inaba White Rabbit: only directly.
-        if self.rule_on(crate::script::op::rule::DIRECT_ATTACK_ONLY, a) {
+        if self.rule_on(rule::DIRECT_ATTACK_ONLY, a) {
             return vec![AttackTarget::Direct];
         }
         // Asura Priest: each monster once; directly only before it attacked
         // a monster (or in the replay of an attack whose target left).
-        let asura = self.rule_on(crate::script::op::rule::ATTACK_ALL, a);
+        let asura = self.rule_on(rule::ATTACK_ALL, a);
         let attacked: Vec<u32> = if asura { self.field_card(a).map(|m| m.attacked_targets.iter().flatten().copied().collect()).unwrap_or_default() } else { Vec::new() };
         let open_asura = |z: &usize| !asura || self.players[op].monsters[*z].as_ref().is_none_or(|m| !attacked.contains(&m.uid));
         let direct_ok = !asura || attacked.is_empty() || self.replaying == Some(attacker);
         // Monsters that can't be chosen, though they are there (no direct
         // attack for them): Marauding Captain's Warriors, face-down ones
         // after A Feint Plan.
-        let guards = self.live_rules(crate::script::op::rule::NO_ATTACK_TARGET);
+        let guards = self.live_rules(rule::NO_ATTACK_TARGET);
         let feint = self.face_down_safe.contains(&self.turn);
         let open: Vec<usize> = targets
             .iter()
@@ -470,7 +471,7 @@ impl Duel {
             // Dark Ruler Ha Des: the monster destroyed by battle with one
             // of its Fiends has its effects negated from now on, on the
             // field (its FLIP effect) and then in the GY.
-            let negaters = self.live_rules(crate::script::op::rule::NEGATE_BATTLE_DESTROYED);
+            let negaters = self.live_rules(rule::NEGATE_BATTLE_DESTROYED);
             for k in 0..2 {
                 if let (Some((r, _)), Some((killer, _))) = (destroyed[k], by[k])
                     && negaters.iter().any(|&(src, pred)| self.script_pred_ev(src, pred, killer, r))
@@ -623,7 +624,7 @@ impl Duel {
         let mut out = self.battle_outcome_unhalved()?;
         // Susa Soldier: the damage it inflicts on the opponent is halved,
         // rounded up.
-        let halvers = self.live_rules(crate::script::op::rule::HALVE_BATTLE_DAMAGE);
+        let halvers = self.live_rules(rule::HALVE_BATTLE_DAMAGE);
         for p in 0..2 {
             if let Some((src, n)) = out.damage[p]
                 && src.player != p
@@ -670,7 +671,7 @@ impl Duel {
                 Ordering::Equal => {
                     // Both are destroyed (unless both have 0 ATK).
                     // Not Kishido Spirit's side.
-                    let spared = self.live_rules(crate::script::op::rule::SURVIVES_EQUAL_ATK);
+                    let spared = self.live_rules(rule::SURVIVES_EQUAL_ATK);
                     let stays = |r: CardRef| spared.iter().any(|&(at, pred)| self.script_pred_on(at, pred, r));
                     out.destroy_attacker = atk > 0 && !stays(a_ref);
                     out.destroy_defender = atk > 0 && !stays(d_ref);
@@ -706,7 +707,7 @@ impl Duel {
         // Waboku: none of their monsters this turn.
         let shielded = |r: CardRef| self.battle_proof_turn.contains(&(r.player, self.turn));
         // Five-Headed Dragon: by a monster of those Attributes.
-        let against = self.live_rules(crate::script::op::rule::BATTLE_PROOF_AGAINST);
+        let against = self.live_rules(rule::BATTLE_PROOF_AGAINST);
         let proof = |r: CardRef, other: CardRef| against.iter().any(|&(at, pred)| at == r && self.script_pred_on(at, pred, other));
         if self.battle_proof(a_ref) || shielded(a_ref) || proof(a_ref, d_ref) {
             out.destroy_attacker = false;
@@ -730,6 +731,6 @@ impl Duel {
     /// Tornado Wall: `p` takes no battle damage from the opponent's
     /// attacking monsters, direct attacks too.
     fn spared_attacks(&self, p: PlayerId) -> bool {
-        self.rules(crate::script::op::rule::NO_DAMAGE_FROM_ATTACKS).into_iter().any(|(at, pred)| at.player == p && !self.negated_at(at) && self.script_pred_on(at, pred, at))
+        self.rules(rule::NO_DAMAGE_FROM_ATTACKS).into_iter().any(|(at, pred)| at.player == p && !self.negated_at(at) && self.script_pred_on(at, pred, at))
     }
 }

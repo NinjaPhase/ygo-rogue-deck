@@ -418,12 +418,6 @@ pub enum Continuous {
     /// the number the code at `per` gives as it is now (Castle of Dark
     /// Illusions: by its counters).
     BoostIfPer { atk: i32, def: i32, pred: u16, per: u16 },
-    /// `keep_counters_while(<condition>)`: this card's counters go
-    /// whenever the rules are checked and it doesn't hold (Pumpking).
-    KeepCounters { pred: u16 },
-    /// `direct_attack_if(<condition>)`: while it holds, this monster can
-    /// attack directly (Alligator's Sword Dragon).
-    DirectAttackIf { pred: u16 },
     /// `attack_cost(<who>, lp)`: those players pay `lp` to declare an
     /// attack with any monster (Toll).
     AttackCostAll { who: Controller, lp: i32 },
@@ -439,16 +433,6 @@ pub enum Continuous {
     Piercing,
     /// `piercing(equipped)` (Fairy Meteor Crush).
     EquippedPiercing,
-    /// `negate(<filter>)`: the effects of the face-up cards the predicate
-    /// holds for are negated (Jinzo's Traps, Imperial Order's Spells).
-    Negate { pred: u16 },
-    /// `cannot_activate(<filter>)`: the cards it holds for, and their
-    /// effects, can't be activated (Jinzo's Traps).
-    NoActivation { pred: u16 },
-    /// `send_to_graveyard(<filter>)`: monsters it holds for are sent to
-    /// the GY (Call of Darkness: those Special Summoned by "Monster
-    /// Reborn").
-    SendToGrave { pred: u16 },
     /// `cannot_set()`: monsters can't be Set or turned face-down (Light
     /// of Intervention).
     NoSets,
@@ -461,9 +445,6 @@ pub enum Continuous {
     /// `reveal_hand(turn_player())`: the turn player's hand is revealed
     /// (Respect Play).
     RevealTurnHand,
-    /// `cannot_change_position(<filter>)`: their controllers can't change
-    /// the positions of the monsters it holds for (Thousand-Eyes Restrict).
-    NoPositionChange { pred: u16 },
     /// `battle_substitute(equipped_monster)` (Relinquished).
     BattleSubstitute,
     /// `reflect_battle_damage(this)` (Relinquished).
@@ -479,36 +460,9 @@ pub enum Continuous {
     /// `grave_damage(n)`: each card sent to a GY deals its owner n damage
     /// (Skull Invitation).
     GraveDamage { n: i32, monsters: bool },
-    /// `unaffected_by_spells(<condition>)` (Deepsea Warrior).
-    SpellImmune { pred: u16 },
-    /// `cannot_be_attacked(<condition>)` (The Legendary Fisherman).
-    NotAttacked { pred: u16 },
-    /// `cannot_be_destroyed_by_battle(<condition>)` (Rocket Warrior).
-    BattleProof { pred: u16 },
-    /// `no_damage_from_battle(<condition>)`: its controller takes none from
-    /// battles involving it (Rocket Warrior).
-    NoDamageFromBattle { pred: u16 },
-    /// `no_damage_from_attacks(<condition>)`: while it holds, its
-    /// controller takes no battle damage from the opponent's attacking
-    /// monsters (Tornado Wall while "Umi" is face-up).
-    NoDamageFromAttacks { pred: u16 },
-    /// `cannot_be_targeted(<filter>)`: neither player can target the cards
-    /// on the field it holds for with card effects (Lord of D.'s Dragons).
-    Untargetable { pred: u16 },
-    /// `destroy_flip_summoned(<filter>)`: a monster it holds for is
-    /// destroyed as its Flip Summon succeeds (Goblin Fan).
-    DestroyFlipSummoned { pred: u16 },
-    /// `leave_together(<filter>)`: when this card or a face-up card of its
-    /// controller's the filter holds for leaves the field, the rest go to
-    /// the GY (Destiny Board).
-    LeaveTogether { pred: u16 },
-    /// A rule of `op::rule::*` kind `kind` with its predicate, for the
-    /// rules that need nothing else (`negate_battle_destroyed`, ...).
+    /// A rule of `op::rule::*` kind `kind` with its predicate: every one that
+    /// needs nothing else (`negate(<filter>)`, `cannot_be_targeted(...)`).
     Rule { kind: u16, pred: u16 },
-    /// `destroy_unless(<condition>)`: face-up, it is destroyed whenever
-    /// rules are checked and the condition doesn't hold (Tornado Wall
-    /// without "Umi").
-    DestroyUnless { pred: u16 },
     /// `no_tributes()`: neither player can Tribute (Mask of Restrict).
     NoTributes,
     /// `no_special_summons()`: neither player can Special Summon (Jowgen

@@ -605,29 +605,11 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             d.continuous.push(Continuous::BoostIfPer { atk, def, pred, per });
         }
         for &(kind, pred) in &e.rules {
-            d.continuous.push(match kind {
-                super::op::rule::NEGATE => Continuous::Negate { pred },
-                super::op::rule::NO_ACTIVATION => Continuous::NoActivation { pred },
-                super::op::rule::SPELL_IMMUNE => Continuous::SpellImmune { pred },
-                super::op::rule::NOT_ATTACKED => Continuous::NotAttacked { pred },
-                super::op::rule::SEND_TO_GRAVE => Continuous::SendToGrave { pred },
-                super::op::rule::KEEP_COUNTERS => Continuous::KeepCounters { pred },
-                super::op::rule::DIRECT_ATTACK_IF => Continuous::DirectAttackIf { pred },
-                super::op::rule::BATTLE_PROOF => Continuous::BattleProof { pred },
-                super::op::rule::NO_DAMAGE_FROM_BATTLE => Continuous::NoDamageFromBattle { pred },
-                super::op::rule::NO_DAMAGE_FROM_ATTACKS => Continuous::NoDamageFromAttacks { pred },
-                super::op::rule::DESTROY_UNLESS => Continuous::DestroyUnless { pred },
-                super::op::rule::UNTARGETABLE => Continuous::Untargetable { pred },
-                super::op::rule::DESTROY_FLIP_SUMMONED => Continuous::DestroyFlipSummoned { pred },
-                super::op::rule::LEAVE_TOGETHER => Continuous::LeaveTogether { pred },
-                super::op::rule::NO_POSITION_CHANGE => Continuous::NoPositionChange { pred },
-                kind => Continuous::Rule { kind, pred },
-            });
+            d.continuous.push(Continuous::Rule { kind, pred });
         }
         d.once_while_face_up = e.limit == limit::ONCE_WHILE_FACE_UP;
         d.once_per_turn_by_name = e.limit == limit::ONCE_PER_TURN_BY_NAME;
         d.once_per_turn = e.limit == limit::ONCE_PER_TURN;
-        d.once_per_duel_by_name = e.limit == limit::ONCE_PER_DUEL_BY_NAME;
         d.optional = e.optional;
         d.smart_opponent = e.smart_opponent;
         d.unnegatable = e.unnegatable;

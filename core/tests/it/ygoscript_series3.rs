@@ -192,7 +192,9 @@ fn scroll_of_bewitchment_gives_its_monster_the_declared_attribute() {
     let mut d = duel(&[SCROLL_OF_BEWITCHMENT]);
     place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
     activate(&mut d, SCROLL_OF_BEWITCHMENT, vec![CardRef::monster(0, 0)]);
-    pass_windows(&mut d);
+    while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+        d.apply(Action::Pass).unwrap();
+    }
     let (_, options) = d.declare_options().expect("an Attribute to declare");
     let index = options.iter().position(|o| o.eq_ignore_ascii_case("light")).unwrap() as u8;
     d.apply(Action::Declare { index }).unwrap();

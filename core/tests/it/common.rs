@@ -2,6 +2,7 @@
 //! file that needs one of these to do something else defines its own, which
 //! hides this one there.
 #![allow(dead_code)]
+use duel_core::action::AttackTarget;
 use duel_core::engine::PromptKind;
 use duel_core::event::Event;
 use duel_core::state::FieldCard;
@@ -66,20 +67,23 @@ pub fn seeded(hand: &[CardId], seed: u64) -> Duel {
     d
 }
 
-/// Pass every open window; a pick takes its first card, a question is
-/// answered yes. The events.
+/// Pass every open window; a pick takes its first card (none: it stops
+/// there), a question is answered yes, a coin is Heads, a declaration is the
+/// first on the list. Stops at anything else. The events.
 pub fn pass_windows(d: &mut Duel) -> Vec<Event> {
     let mut ev = Vec::new();
     loop {
         match d.prompt().kind {
             PromptKind::Window { .. } => ev.extend(d.apply(Action::Pass).unwrap()),
             PromptKind::Pick { .. } => {
-                let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap();
+                let pick = d.legal_actions().into_iter().find(|a| matches!(a, Action::Pick { .. })).unwrap_or(Action::Pass);
                 ev.extend(d.apply(pick).unwrap());
             }
             PromptKind::Ask { .. } => ev.extend(d.apply(Action::Answer { yes: true }).unwrap()),
             PromptKind::ChoosePosition { .. } => ev.extend(d.apply(Action::ChoosePosition { defense: false }).unwrap()),
+            PromptKind::ChoosePlayer { .. } => ev.extend(d.apply(Action::ChoosePlayer { opponent: false }).unwrap()),
             PromptKind::CallCoin { .. } => ev.extend(d.apply(Action::CallCoin { heads: true }).unwrap()),
+            PromptKind::Declare { .. } if d.declare_options().is_some_and(|(_, o)| !o.is_empty()) => ev.extend(d.apply(Action::Declare { index: 0 }).unwrap()),
             _ => return ev,
         }
     }
@@ -94,10 +98,15 @@ pub fn use_trigger(d: &mut Duel) -> bool {
     true
 }
 
-/// Pass windows and use every trigger with its first choice.
-pub fn run(d: &mut Duel) {
-    pass_windows(d);
-    while use_trigger(d) {}
+/// Pass windows and use every trigger with its first choice. The events.
+pub fn run(d: &mut Duel) -> Vec<Event> {
+    let mut ev = pass_windows(d);
+    while let PromptKind::ChooseTargets { source } = d.prompt().kind {
+        let targets = options_at(d, source).into_iter().next().unwrap_or_default();
+        ev.extend(d.apply(Action::Activate { source, targets }).unwrap());
+        ev.extend(pass_windows(d));
+    }
+    ev
 }
 
 /// On to this turn's phase `to`, using every trigger on the way.
@@ -153,4 +162,45 @@ pub fn respond(d: &mut Duel, source: CardRef, pick: impl Fn(&[CardRef]) -> bool)
         }
     }
     false
+}
+
+/// A face-up Spell or Trap in `p`'s zone.
+pub fn up(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
+    d.players[p].spell_traps[zone] = Some(FieldCard::new(id, Position::FaceUpAttack, 0));
+}
+
+/// The monsters `p` controls.
+pub fn monsters(d: &Duel, p: PlayerId) -> Vec<CardId> {
+    d.players[p].monsters.iter().flatten().map(|m| m.card).collect()
+}
+
+/// The zone where `p` controls this monster.
+pub fn zone_of(d: &Duel, p: PlayerId, id: CardId) -> usize {
+    d.players[p].monsters.iter().position(|m| m.as_ref().is_some_and(|m| m.card == id)).expect("they control it")
+}
+
+/// The ATK of the monster in `p`'s zone `z`.
+pub fn atk(d: &Duel, p: PlayerId, z: usize) -> i32 {
+    d.atk(CardRef::monster(p, z))
+}
+
+/// A copy of the card is in `p`'s GY.
+pub fn in_grave(d: &Duel, p: PlayerId, id: CardId) -> bool {
+    d.players[p].graveyard.iter().any(|&c| c == id)
+}
+
+/// Declare an attack on the monster in the opponent's zone `z`.
+pub fn attack_monster(d: &mut Duel, attacker: usize, z: usize) {
+    d.apply(Action::Attack { attacker, target: AttackTarget::Monster(z) }).unwrap();
+}
+
+/// What the monster in the turn player's zone can attack now.
+pub fn attack_options(d: &Duel, attacker: usize) -> Vec<AttackTarget> {
+    d.legal_actions()
+        .into_iter()
+        .filter_map(|a| match a {
+            Action::Attack { attacker: x, target } if x == attacker => Some(target),
+            _ => None,
+        })
+        .collect()
 }
