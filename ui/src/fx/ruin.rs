@@ -133,6 +133,11 @@ impl Ruin {
         (0..self.cards.len()).filter(|&i| self.sigil.is_some() && struck(self.cards[i].how)).map(|i| (self.breaks(i), self.cards[i].wreck.ghost.at)).collect()
     }
 
+    /// Eye of the Typhoon's: its cloud turns over that side.
+    pub fn eye(&self) -> bool {
+        self.sigil.as_ref().is_some_and(|m| m.is(Own::Eye))
+    }
+
     pub fn any(&self, how: How) -> bool {
         self.cards.iter().any(|c| c.how == how)
     }
@@ -160,7 +165,8 @@ impl Ruin {
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
         let mut out: Vec<TimedSound> = Vec::new();
         if self.sigil.is_some() {
-            out.extend([(0.0, Sfx::Whoosh, 0.6, 1.2), (Self::FLIES + 20.0, Sfx::Whoosh, 1.0, 1.5), (Self::THROUGH, Sfx::PackClank, 0.5, 1.0)]);
+            out.extend([(0.0, Sfx::Whoosh, 0.6, 1.2), (Self::FLIES + 20.0, Sfx::Whoosh, 1.0, 1.5), (Self::THROUGH, Sfx::PackClank, 0.5, if self.eye() { 0.0 } else { 1.0 })]);
+            out.retain(|s| s.3 > 0.0);
         }
         if self.any(How::Swallow) {
             out.extend([(40.0, Sfx::PackSwell, 1.0, 1.0), (Self::COLLAPSE - 20.0, Sfx::PackBoom, 1.0, 0.7)]);
@@ -255,7 +261,7 @@ impl Fx {
             Some(RAIGEKI) if monster => How::Bolt,
             Some(MIRROR_FORCE) if monster => How::Light,
             Some(MYSTICAL_SPACE_TYPHOON) if !monster => How::Twist,
-            Some(id) if !monster && self.medals.get(&id).is_some_and(|m| m.storm) => How::Twist,
+            Some(id) if !monster && self.medals.get(&id).is_some_and(|m| m.storm || m.is(Own::Eye)) => How::Twist,
             _ if monster => How::Shatter,
             _ => How::Cut,
         };
@@ -275,7 +281,7 @@ impl Fx {
                 _ => break,
             }
         }
-        let sigil = self.at_work().filter(|m| !m.storm);
+        let sigil = self.at_work().filter(|m| !m.storm || m.is(Own::Eye));
         self.queue.push_back(Ruin { by, sigil, cards }.cue());
     }
 

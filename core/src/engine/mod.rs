@@ -465,6 +465,8 @@ pub struct Duel {
     /// Cards banished instead of going to the GY (Banisher of the Light),
     /// not yet shown: (owner, card).
     banished_instead: Vec<(PlayerId, CardId)>,
+    /// What The Third Gate counted since the last step (`Event::Counted`).
+    counted: Vec<Event>,
     /// Players whose next turn is skipped (Gamble).
     skip_turns: Vec<PlayerId>,
     /// Cards taken out of a hand, Deck, GY or banished pile by the step
@@ -659,6 +661,7 @@ impl Duel {
             reversed_turn: None,
             phase_acted: false,
             banished_instead: Vec::new(),
+            counted: Vec::new(),
             skip_turns: Vec::new(),
             pile_taken: Vec::new(),
             grave_damage: Vec::new(),

@@ -19,7 +19,7 @@ use super::math::{Vec3, v3};
 use super::textures::Textures;
 use super::layout::Placement;
 use super::{HUMAN, arrow_ends, hud, zone_rect};
-use crate::fx::{Cast, Clash, Control, Equipped, Fetch, Guard, Imprint, LinkView, Ruin, SigilCue, Stamp, StatChange, Travel, Turned, Wreck};
+use crate::fx::{Cast, Clash, Control, Count, Equipped, Eye, Fetch, Guard, Imprint, LinkView, Ruin, SigilCue, Stamp, StatChange, Travel, Turned, Wreck};
 
 pub mod ace;
 pub mod alter;
@@ -100,6 +100,8 @@ pub enum Playing {
     /// (their medals over the HUD too: [`sigil::work`]).
     Imprint(Imprint),
     Fetch(Fetch),
+    Eye(Eye),
+    Count(Count),
 }
 
 /// The battle or Summon on the field now.
@@ -126,7 +128,7 @@ impl ClashView {
             Playing::Ruin(x) => x.cards.iter().any(|c| c.wreck.ghost.at == r),
             Playing::Summon(s) => s.summon.cards.iter().any(|c| c.at == r),
             Playing::Cast(c) => c.at == r,
-            Playing::Field(_) | Playing::CutIn(_) | Playing::Sigil(_) | Playing::Fetch(_) => false,
+            Playing::Field(_) | Playing::CutIn(_) | Playing::Sigil(_) | Playing::Fetch(_) | Playing::Eye(_) | Playing::Count(_) => false,
             Playing::Stamp(s) => s.at == r,
             Playing::Guard(g) => g.on.iter().any(|s| s.at == r),
             Playing::Equip(e) => e.from == r || e.to.at == r,
@@ -314,6 +316,8 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
         Playing::Sigil(s) => d.sigil_mat(s, view.ms),
         Playing::Imprint(i) => d.imprint(i, view.ms),
         Playing::Fetch(f) => d.fetch(f, view.ms),
+        Playing::Eye(e) => d.eye(e, view.ms),
+        Playing::Count(c) => d.count(c, view.ms),
     }
     d.items
 }

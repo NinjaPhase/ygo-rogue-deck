@@ -199,23 +199,45 @@ impl Stamp {
         if self.sigil.is_some() { 140.0 } else { 0.0 }
     }
 
+    /// Solemn Relic judges it, which takes longer.
+    pub fn verdict(&self) -> bool {
+        self.sigil.as_ref().is_some_and(|m| m.is(Own::Verdict))
+    }
+
     pub fn hit(&self) -> f32 {
+        if self.verdict() {
+            return 820.0;
+        }
         Self::HIT + self.late()
     }
 
     pub fn breaks(&self) -> f32 {
+        if self.verdict() {
+            return 1350.0;
+        }
         Self::BREAK + self.late() + if self.sigil.is_some() { 20.0 } else { 0.0 }
     }
 
     pub fn dur(&self) -> Duration {
+        if self.verdict() {
+            return Duration::from_millis(2500);
+        }
         Duration::from_millis(if self.wreck.is_some() { 1680 } else { 1220 } + self.late() as u64 + if self.sigil.is_some() { 30 } else { 0 })
     }
 
     pub(super) fn jolts(&self) -> [(f32, f32); 2] {
-        [(self.hit(), 10.0), (self.breaks(), if self.wreck.is_some() { 7.0 } else { 0.0 })]
+        [(self.hit(), if self.verdict() { 13.0 } else { 10.0 }), (self.breaks(), if self.wreck.is_some() { 7.0 } else { 0.0 })]
     }
 
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
+        if self.verdict() {
+            // (The clap's hit is half a second in.)
+            let mut out = vec![(0.0, Sfx::PopIn, 0.7, 1.0), (300.0, Sfx::ThunderClap, 0.7, 0.95), (350.0, Sfx::PackRise, 0.6, 0.9), (self.hit(), Sfx::PackBoom, 1.0, 0.7), (1900.0, Sfx::RemoveCounter, 0.8, 0.7)];
+            if self.wreck.is_some() {
+                out.push((self.breaks(), Sfx::PackBoom, 0.4, 1.2));
+            }
+            return out;
+        }
         let mut out = vec![(if self.sigil.is_some() { 240.0 } else { 0.0 }, Sfx::Whoosh, 0.6, 1.0), (self.hit() - 10.0, Sfx::PackBoom, 0.7, 1.3), (self.hit() + 10.0, Sfx::PackClank, 1.0, 1.0)];
         if self.wreck.is_some() {
             out.push((self.breaks(), Sfx::Destroyed, 1.0, 1.0));
@@ -334,10 +356,13 @@ impl Fx {
             return None;
         }
         let sigil = by.and_then(|c| self.medals.get(&c)).cloned();
+        let relic = by;
         let by = by.and_then(|c| {
             let linked = self.links.iter().rev().find(|l| l.card == c && l.n != n).and_then(|l| l.at);
             linked.or_else(|| (0..2).find_map(|q| field_zone_of(&after[q], q, c, &[]).map(|(r, _)| r)))
         });
+        // Its medal turns to stone there and then.
+        self.used_up.retain(|c| Some(*c) != relic || !self.medals.get(c).is_some_and(|m| m.is(Own::Verdict)));
         let mut stamp = Stamp { card, at, defense: lies_defense(before, after, at), by, sigil, link: n, wreck: None };
         // Already in its GY (discarded for its effect): it breaks there.
         if matches!(at.loc, Location::Hand | Location::Grave) && after[player].graveyard.contains(&card) {

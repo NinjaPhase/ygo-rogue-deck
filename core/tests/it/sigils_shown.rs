@@ -227,6 +227,9 @@ fn blocks(d: &Duel, ev: &[Event]) -> Vec<String> {
                 Some(format!("{player}: {} saved{} by {}", d.card(*card).unwrap().name, if *battle { " in battle" } else { "" }, ids(&[*by])))
             }
             Event::SigilApplied { card, .. } => Some(ids(&[*card])),
+            Event::ClockStruck { player, card, strikes, stored } => Some(format!("{player}: {} strikes after {strikes}, {stored} kept", ids(&[*card]))),
+            Event::TurnedAround { player, card, gain, cost } => Some(format!("{player}: {}{} by {}", if *cost { "cost to " } else { "" }, if *gain { "gain" } else { "damage" }, ids(&[*card]))),
+            Event::Counted { player, card, by, n, of } => Some(format!("{player}: {} is {n} of {of} by {}", d.card(*card).unwrap().name, ids(&[*by]))),
             Event::LpChanged { player, delta, .. } => Some(format!("{player}: {delta}")),
             Event::Negated { card, by, .. } => Some(format!("{} negated by {}", d.card(*card).unwrap().name, ids(by.as_slice()))),
             _ => None,
@@ -341,4 +344,57 @@ fn what_a_sigil_negates_says_by_what() {
     const POT_OF_GREED: CardId = 55144522;
     assert_eq!(played(&["spells_no_more"], POT_OF_GREED, |_| {}), ["Pot of Greed negated by spells_no_more"]);
     assert_eq!(played(&["solemn_relic"], POT_OF_GREED, |_| {}), ["Pot of Greed negated by solemn_relic"]);
+}
+
+#[test]
+fn a_clock_says_how_often_it_struck_and_what_it_kept() {
+    const HINOTAMA: CardId = 46130346;
+    let mut d = sigil_duel(&[], &["doomsday_clock"]);
+    d.players[0].hand = vec![HINOTAMA].into();
+    // (It struck as the Duel began: it is the first turn's Standby Phase.)
+    let hit = plays(&mut d, HINOTAMA);
+    assert_eq!(blocks(&d, &hit), ["1: 500 to 0 by doomsday_clock"]);
+    let mut strikes = Vec::new();
+    while strikes.len() < 4 {
+        let a = d.legal_actions().into_iter().find(|a| matches!(a, Action::EndTurn)).unwrap_or_else(|| d.legal_actions()[0].clone());
+        let ev = d.apply(a).unwrap();
+        strikes.extend(blocks(&d, &ev));
+    }
+    assert_eq!(strikes[..4], ["1: doomsday_clock strikes after 1, 500 kept", "0: -900", "1: doomsday_clock strikes after 2, 0 kept", "0: -500"]);
+}
+
+#[test]
+fn lp_and_damage_turned_around_say_by_what() {
+    const HINOTAMA: CardId = 46130346;
+    const DIAN_KETO: CardId = 84257639; // gain 1000
+    let mine = |sigils: &[&str], card| {
+        let mut d = sigil_duel(sigils, &[]);
+        d.players[0].hand = vec![card].into();
+        let ev = plays(&mut d, card);
+        blocks(&d, &ev)
+    };
+    assert_eq!(mine(&["reversed_remedy"], HINOTAMA), ["1: gain by reversed_remedy", "1: 500"]);
+    assert_eq!(mine(&["reversed_remedy"], DIAN_KETO), ["0: damage by reversed_remedy", "0: -1000"]);
+    assert_eq!(mine(&["reversed_remedy", "straw_doll"], DIAN_KETO), ["0: damage by reversed_remedy", "0: -1000"]);
+    // Turned, then stopped.
+    assert_eq!(mine(&["reversed_remedy", "fire_extinguisher"], DIAN_KETO), ["0: damage by reversed_remedy", "0: 1000 to 0 by fire_extinguisher"]);
+}
+
+#[test]
+fn the_third_gate_counts_aloud() {
+    const RAIGEKI: CardId = 12580477;
+    let mut d = sigil_duel(&["the_third_gate"], &[]);
+    assert_eq!(d.grave_count(), Some((0, 3, 0)));
+    assert_eq!(sigil_duel(&[], &[]).grave_count(), None);
+    for z in 0..3 {
+        put(&mut d, 1, z, CELTIC);
+    }
+    d.players[0].hand = vec![RAIGEKI].into();
+    let ev = plays(&mut d, RAIGEKI);
+    let celtic = |n| format!("1: Celtic Guardian is {n} of 3 by the_third_gate");
+    assert_eq!(blocks(&d, &ev), [celtic(1), celtic(2), celtic(3), "0: Raigeki is 1 of 3 by the_third_gate".into()]);
+    // The third is banished, once it is counted.
+    let at = |f: &dyn Fn(&Event) -> bool| ev.iter().position(f).unwrap();
+    assert!(at(&|e| matches!(e, Event::Counted { n: 3, .. })) < at(&|e| matches!(e, Event::Banished { player: 1, card: CELTIC, .. })));
+    assert_eq!(d.grave_count(), Some((1, 3, 0)));
 }

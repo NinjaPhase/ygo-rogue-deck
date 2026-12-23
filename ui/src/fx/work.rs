@@ -19,6 +19,8 @@ pub struct Stamped {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Imprint {
     pub on: Vec<Stamped>,
+    /// What one of them shows first.
+    pub first: Option<Prelude>,
 }
 
 impl Imprint {
@@ -28,9 +30,14 @@ impl Imprint {
     pub const GAP: f32 = 110.0;
     pub const DOWN: f32 = 250.0;
 
+    /// When the stamping begins.
+    pub fn lead(&self) -> f32 {
+        self.first.as_ref().map_or(0.0, Prelude::lead)
+    }
+
     /// When the numbers of the `i`th climb: all is stamped by then.
     pub fn climbs(&self, i: usize) -> f32 {
-        i as f32 * StatChange::STEP + 240.0 + self.on[i].medals.len() as f32 * Self::GAP
+        self.lead() + i as f32 * StatChange::STEP + 240.0 + self.on[i].medals.len() as f32 * Self::GAP
     }
 
     pub fn end(&self) -> f32 {
@@ -44,9 +51,10 @@ impl Imprint {
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
         // The first one's; the rest go with it.
         let Some(s) = self.on.first() else { return Vec::new() };
-        let mut out: Vec<TimedSound> = (0..s.medals.len()).map(|n| (Self::DOWN - 10.0 + n as f32 * Self::GAP, Sfx::Select, 0.9, 1.0 + 0.12 * n as f32)).collect();
+        let mut out: Vec<TimedSound> = (0..s.medals.len()).map(|n| (self.lead() + Self::DOWN - 10.0 + n as f32 * Self::GAP, Sfx::Select, 0.9, 1.0 + 0.12 * n as f32)).collect();
         let (_, sfx, gain, rate) = s.change.sound();
         out.push((self.climbs(0), sfx, gain, rate));
+        out.extend(self.first.iter().flat_map(Prelude::sounds));
         out
     }
 
@@ -69,13 +77,19 @@ impl Fetch {
     /// The light sweeps the Deck from then to then.
     pub const SCANS: (f32, f32) = (320.0, 680.0);
 
+    /// It is no search of the Deck: a page of light out of the circle.
+    pub fn page(&self) -> bool {
+        self.medal.is(Own::Circle)
+    }
+
     /// When card `i` slides out, and when it flies.
-    pub fn slides(i: usize) -> f32 {
-        680.0 + i as f32 * 160.0
+    pub fn slides(&self, i: usize) -> f32 {
+        let first = if self.page() { 100.0 } else { 680.0 };
+        first + i as f32 * 160.0
     }
 
     pub fn flies(&self, i: usize) -> f32 {
-        Self::slides(self.cards.len() - 1) + 470.0 + i as f32 * 100.0
+        self.slides(self.cards.len() - 1) + 470.0 + i as f32 * 100.0
     }
 
     pub fn end(&self) -> f32 {
@@ -87,9 +101,9 @@ impl Fetch {
     }
 
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
-        let mut out = vec![(0.0, Sfx::Whoosh, 0.6, 1.2), (300.0, Sfx::Target, 0.6, 1.3)];
+        let mut out = if self.page() { vec![(0.0, Sfx::Reveal, 0.7, 1.0)] } else { vec![(0.0, Sfx::Whoosh, 0.6, 1.2), (300.0, Sfx::Target, 0.6, 1.3)] };
         for i in 0..self.cards.len() {
-            out.extend([(Self::slides(i) + 20.0, Sfx::PopIn, 1.0, 1.0), (self.flies(i), Sfx::Draw, 1.0, 1.0)]);
+            out.extend([(self.slides(i) + 20.0, Sfx::PopIn, 1.0, 1.0), (self.flies(i), Sfx::Draw, 1.0, 1.0)]);
         }
         out
     }
@@ -137,9 +151,11 @@ impl Fx {
             Cue { kind: CueKind::Fetch(f), dur, .. } if f.medal == medal && f.cards.iter().all(|d| d.player == player) => Some((f, dur)),
             _ => None,
         });
+        // (Held up: over the circle, not beside the Deck.)
+        let aloft = medal.is(Own::Circle);
         let drawn = |n: usize| {
             let at = CardRef::new(player, Location::Deck, n);
-            Drawn { player, card, nth, from: Some(Ghost::new(card, at, at)) }
+            Drawn { player, card, nth, from: Some(Ghost { aloft, ..Ghost::new(card, at, at) }) }
         };
         match with {
             Some((f, dur)) => {
@@ -175,7 +191,7 @@ impl Fx {
     }
 
     /// The cues for `changes`: those by cards, then those by sigils.
-    pub(super) fn stats_cues(&self, changes: Vec<StatChange>) -> Vec<Cue> {
+    pub(super) fn stats_cues(&mut self, changes: Vec<StatChange>) -> Vec<Cue> {
         let (mut on, mut rest) = (Vec::new(), Vec::new());
         for c in changes {
             match self.stamped(c) {
@@ -188,7 +204,8 @@ impl Fx {
             out.push(alter::stats_cue(rest));
         }
         if !on.is_empty() {
-            out.push(Imprint { on }.cue());
+            let first = self.prelude(&on);
+            out.push(Imprint { on, first }.cue());
         }
         out
     }
@@ -213,7 +230,8 @@ impl Fx {
         };
         let first = self.batch.min(self.queue.len());
         let i = (first..self.queue.len()).rev().find(|&i| comes(&self.queue[i])).map_or(self.queue.len(), |i| i + 1);
-        self.queue.insert(i, Imprint { on }.cue());
+        let first = self.prelude(&on);
+        self.queue.insert(i, Imprint { on, first }.cue());
         self.turn_cue = self.turn_cue.map(|t| if i <= t { t + 1 } else { t });
     }
 

@@ -13,6 +13,7 @@ use crate::scene::camera::FIELD_X;
 use crate::scene::text::{Align, Face, Font};
 
 pub mod block;
+pub mod own;
 pub mod work;
 
 const YOU: Lights = Lights { a: CYAN, b: hex(0xa9fbff), c: WHITE };
@@ -82,7 +83,7 @@ fn dim(s: &SigilCue, t: f32) -> f32 {
     match &s.show {
         SigilShow::Rise { targets, .. } if targets.is_empty() => 0.35 * env(t, 0.0, 200.0, 640.0, 900.0),
         SigilShow::Rise { .. } => 0.3 * env(t, 0.0, 200.0, 900.0, 1150.0),
-        SigilShow::Dock { .. } | SigilShow::Seep { .. } | SigilShow::Stone => 0.0,
+        SigilShow::Dock { .. } | SigilShow::Seep { .. } | SigilShow::Stone | SigilShow::Shut => 0.0,
         SigilShow::Brand { .. } => 0.5 * env(t, 0.0, 240.0, 1050.0, 1400.0),
         SigilShow::Crack { .. } => 0.5 * env(t, 0.0, 260.0, 900.0, 1300.0),
         SigilShow::Row { .. } => 0.35 * env(t, 0.0, 200.0, s.row_home(), s.end() - 150.0),
@@ -140,6 +141,7 @@ pub fn draw_medals(s: &SigilCue, t: f32, cam: &Camera, tex: &Textures, dot: TexI
         SigilShow::Row { links, more, .. } => m.row(t, links, *more),
         SigilShow::Stone => m.stone(t),
         SigilShow::RollCall => m.roll_call(t),
+        SigilShow::Shut => m.shut(t),
         SigilShow::Sealed { taken, count, every, more } => m.sealed(t, taken, *count, *every, *more),
     }
     m.d.items
@@ -208,6 +210,7 @@ impl Draw<'_> {
                 let slam = SigilCue::SLAM;
                 self.cracks(FIELD_X, HALF[1 - HUMAN] / PX, 420.0 * out_cubic(seg(t, slam, slam + 220.0)), BAD, env(t, slam, slam + 20.0, 1050.0, 1450.0));
             }
+            SigilShow::Shut => self.shuts(t),
             SigilShow::Dock { .. } | SigilShow::Seep { .. } | SigilShow::Row { .. } | SigilShow::Stone => {}
         }
     }
@@ -877,6 +880,7 @@ mod tests {
             one(SigilShow::Crack { link: 0, targets: at }, true),
             one(SigilShow::Seep { link: 2, when: 0 }, true),
             one(SigilShow::Stone, false),
+            one(SigilShow::Shut, false),
             many(SigilShow::Row { links: (1..=15).collect(), when: 0, more: 3 }, 12),
             many(SigilShow::RollCall, 24),
             many(SigilShow::Sealed { taken: vec![0, 2, 5], count: 3, every: false, more: 0 }, 7),
@@ -913,7 +917,8 @@ mod tests {
                 items.len()
             };
             assert!(seen(s.end() * 0.4) > 5, "{:?}", s.show);
-            assert_eq!(seen(s.end()), 0, "{:?} is gone by its end", s.show);
+            // (But for the shutters: they stay down.)
+            assert!(seen(s.end()) == 0 || s.show == SigilShow::Shut, "{:?} is gone by its end", s.show);
         }
     }
 }

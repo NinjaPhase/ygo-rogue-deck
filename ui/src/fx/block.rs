@@ -81,7 +81,7 @@ impl Guard {
 }
 
 impl Fx {
-    fn medal_of(&self, card: CardId, player: PlayerId) -> Medal {
+    pub(super) fn medal_of(&self, card: CardId, player: PlayerId) -> Medal {
         self.medals.get(&card).cloned().unwrap_or(Medal { owner: player, ..Medal::default() })
     }
 
@@ -90,6 +90,8 @@ impl Fx {
     pub(super) fn blocked(&mut self, player: PlayerId, [full, left]: [i32; 2], battle: bool, by: &[CardId], lp: i32) {
         let mut medals: Vec<Medal> = by.iter().map(|&c| self.medal_of(c, player)).collect();
         let more = medals.len().saturating_sub(Blocked::MOST);
+        // (Straw Doll is always seen.)
+        medals.sort_by_key(|m| !m.is(Own::Doll));
         medals.truncate(Blocked::MOST);
         let b = Blocked { player, full, left, medals, more };
         if battle

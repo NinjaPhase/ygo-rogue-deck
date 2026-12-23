@@ -23,7 +23,7 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         active: d.turn_player == p && !d.is_over(),
         avatar: if p == HUMAN { b.player_portrait.is_some() } else { b.opponent_portrait.is_some() },
         glow: match b.fx.current_ms(now) {
-            Some((CueKind::Life(l), ms)) if l.who.iter().any(|c| c.player == p) => Some((if l.burn { 0xff9a3b } else { 0x8dff3b }, clash::life::glow(l, ms))),
+            Some((CueKind::Life(l), ms)) if l.changes().any(|c| c.player == p) => Some((if l.burn { 0xff9a3b } else { 0x8dff3b }, clash::life::glow(l, p, ms))),
             _ => None,
         },
     });
@@ -126,6 +126,10 @@ fn standing(b: &Battle, clash: Option<&ClashView>, now: Instant) -> Standing {
     let drawn = |r| clash.is_some_and(|c| c.draws(r) && !c.under_badges());
     let low = |r| d.marks(r).doom.is_some();
     let mut out = Standing::default();
+    // (The count going on draws its own.)
+    if !matches!(clash, Some(ClashView { playing: Playing::Count(_), .. })) {
+        out.count = d.grave_count().map(|(n, of, _)| (b.fx.count_shown().unwrap_or(n), of));
+    }
     for r in (0..2).flat_map(|p| (0..duel_core::state::MONSTER_ZONES).map(move |z| CardRef::monster(p, z))) {
         // One that left waits to be seen leaving, with what it wore.
         let gone = ghosts.iter().find(|g| g.at == r);
@@ -234,6 +238,8 @@ fn playing(b: &Battle, now: Instant) -> Option<ClashView> {
         CueKind::Sigil(s) => Some(ClashView { playing: Playing::Sigil(s.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
         CueKind::Imprint(i) => Some(ClashView { playing: Playing::Imprint(i.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
         CueKind::Fetch(f) => Some(ClashView { playing: Playing::Fetch(f.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
+        CueKind::Eye(e) => Some(ClashView { playing: Playing::Eye(e.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
+        CueKind::Count(c) => Some(ClashView { playing: Playing::Count(c.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
         CueKind::Shuffle(who) => Some(ClashView { playing: Playing::Shuffle(*who), ms, lights: [of(0); 2], tokens: Vec::new() }),
         _ => None,
     }
@@ -253,6 +259,8 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
         field_pending: b.fx.field_pending(),
         time: b.fx.elapsed(now),
         chain: chain_view(b, now),
+        shutting: b.fx.shutting(),
+        rattle: b.fx.rattling(now),
         ..Default::default()
     };
     if let Some((CueKind::Field(f), ms)) = b.fx.current_ms(now) {
@@ -263,7 +271,7 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
     }
     match b.fx.current(now) {
         Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
-        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::CutIn(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Guard(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_) | CueKind::Travel(_) | CueKind::Shuffle(_) | CueKind::Sigil(_) | CueKind::Imprint(_) | CueKind::Fetch(_), _)) => v.clash = clash_view(b, now),
+        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::CutIn(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Guard(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_) | CueKind::Travel(_) | CueKind::Shuffle(_) | CueKind::Sigil(_) | CueKind::Imprint(_) | CueKind::Fetch(_) | CueKind::Eye(_) | CueKind::Count(_), _)) => v.clash = clash_view(b, now),
         Some((CueKind::Life(l), _)) => v.life = b.fx.current_ms(now).map(|(_, ms)| (l.clone(), ms)),
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),

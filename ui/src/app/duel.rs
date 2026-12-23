@@ -211,9 +211,9 @@ impl AppView {
         if let (Some(run), Ok(data)) = (self.save.as_ref().and_then(|s| s.rogue.as_ref()), self.rogue_data()) {
             yours = run
                 .held(&data)
-                .map(|s| Medal { icon: Some(self.paths.sigils.join(&s.icon)), name: s.name.clone(), owner: HUMAN, storm: false, curse: false, cursed: s.cursed })
+                .map(|s| Medal { icon: Some(self.paths.sigils.join(&s.icon)), name: s.name.clone(), owner: HUMAN, storm: false, own: None, curse: false, cursed: s.cursed })
                 .collect();
-            let curse = |name: &str| Medal { icon: None, name: name.into(), owner: AI_SEAT, storm: false, curse: true, cursed: false };
+            let curse = |name: &str| Medal { icon: None, name: name.into(), owner: AI_SEAT, storm: false, own: None, curse: true, cursed: false };
             theirs.retain(|m| !m.curse);
             theirs.extend(rogue::tally(&data, &run.duel_curses(&data)).into_iter().map(|(c, _)| curse(&c.name)));
             let taken = rogue::sealed_now(run, &data);
@@ -224,7 +224,8 @@ impl AppView {
             let all: Vec<_> = yours.iter().take(SigilCue::SEAL).chain(theirs.iter().take(SigilCue::ROW)).map(|m| m.icon.clone()).collect();
             r.preload_medals(&all);
         }
-        battle.fx.roll_call(yours, theirs, sealed);
+        let shut = battle.duel.players[HUMAN].spell_traps_locked != 0;
+        battle.fx.roll_call(yours, theirs, sealed, shut);
     }
 
     /// The picture of the Rogue run's current opponent, if they have one

@@ -6,7 +6,7 @@
 //! (`Life::lead`, `Ruin::path`, `fx/work.rs`).
 
 use super::*;
-use crate::fx::{Arrive, Fetch, Imprint, Life, Ruin, Stamped, Summon};
+use crate::fx::{Arrive, Fetch, Imprint, Life, LifeOwn, Ruin, Stamped, Summon};
 use crate::scene::clash::alter::Number;
 use crate::scene::clash::summon::{FACE, PINK, between, posed};
 use crate::scene::layout;
@@ -19,7 +19,9 @@ pub fn medals_in(playing: &Playing) -> Vec<Medal> {
         Playing::Ruin(r) => r.sigil.iter().cloned().collect(),
         Playing::Summon(s) => s.summon.sigil.iter().cloned().collect(),
         Playing::Fetch(f) => vec![f.medal.clone()],
-        Playing::Imprint(i) => i.on.iter().flat_map(|s| s.medals.iter().cloned()).collect(),
+        Playing::Eye(e) => vec![e.medal.clone()],
+        Playing::Count(c) => vec![c.medal.clone()],
+        Playing::Imprint(i) => i.first.iter().flat_map(|p| p.medals().iter().cloned()).chain(i.on.iter().flat_map(|s| s.medals.iter().cloned())).collect(),
         Playing::Clash(c) => c.blocked.iter().flat_map(|b| b.medals.iter().cloned()).chain(c.saved.iter().map(|s| s.medal.clone())).collect(),
         Playing::Guard(g) => g.on.iter().map(|s| s.medal.clone()).collect(),
         Playing::Stamp(s) => s.sigil.iter().cloned().collect(),
@@ -55,9 +57,18 @@ impl Over<'_, '_> {
             return Vec::new();
         }
         self.draw(medals, |m| match playing {
+            Playing::Ruin(r) if r.eye() => {
+                let end = r.dur().as_secs_f32() * 1000.0;
+                let at = m.at_the_eye(m.s.medals[0].owner, out_back(seg(ms, 120.0, 340.0)) * (1.0 - seg(ms, end - 140.0, end)), 0.0, 0.0);
+                m.name((at.0, at.1 - 66.0), env(ms, 300.0, 400.0, end - 200.0, end));
+            }
             Playing::Ruin(r) => m.strike(r, ms),
             Playing::Summon(s) if s.summon.how == Arrive::Token => m.split(&s.summon, ms),
+            Playing::Summon(s) if s.summon.how.own() => m.summons(&s.summon, ms),
             Playing::Summon(s) => m.becomes(&s.summon, ms),
+            Playing::Eye(e) => m.sees(e, ms),
+            Playing::Count(c) => m.counts(c, ms),
+            Playing::Fetch(f) if f.page() => m.paged(f, ms),
             Playing::Fetch(f) => m.scan(f, ms),
             Playing::Imprint(i) => m.stamps(i, ms),
             Playing::Clash(c) => m.clash(c, ms),
@@ -67,15 +78,19 @@ impl Over<'_, '_> {
         })
     }
 
-    /// The medal that fires, or pours.
+    /// The medal that fires, or pours, or has a way of its own.
     pub fn life(self, life: &Life, ms: f32) -> Vec<DrawItem> {
-        self.draw(life.sigil.iter().cloned().collect(), |m| m.fires(life, ms))
+        self.draw(life.medals(), |m| match &life.own {
+            Some(LifeOwn::Rebirth { sacred }) => m.reborn(life, *sacred, ms),
+            Some(own) if life.blocked.is_none() => m.own_life(life, own, ms),
+            _ => m.fires(life, ms),
+        })
     }
 
     /// The shield it lands on.
     pub fn ward(self, life: &Life, ms: f32) -> Vec<DrawItem> {
         let Some((at, b)) = life.wards() else { return Vec::new() };
-        self.draw(b.medals.clone(), |m| m.ward(b, 0, ms, at))
+        self.draw(b.medals.clone(), |m| m.ward(b, 0, life.back(), ms, at))
     }
 }
 
@@ -262,6 +277,11 @@ impl Medals<'_, '_> {
     /// Small medals down onto the corner of each card, one after another.
     fn stamps(&mut self, imp: &Imprint, ms: f32) {
         let mut n = 0;
+        if let Some(p) = &imp.first {
+            self.first(imp, p, ms);
+            n = p.medals().len();
+        }
+        let ms = ms - imp.lead();
         for (i, s) in imp.on.iter().enumerate() {
             let t = ms - i as f32 * StatChange::STEP;
             let h = 240.0 + s.medals.len() as f32 * Imprint::GAP;
@@ -287,8 +307,12 @@ impl Medals<'_, '_> {
 impl Draw<'_> {
     /// The monsters stamped: each up a little till its numbers climb.
     pub(in crate::scene::clash) fn imprint(&mut self, imp: &Imprint, ms: f32) {
+        if let Some(p) = &imp.first {
+            self.prelude(p, ms);
+        }
         for (i, s) in imp.on.iter().enumerate() {
-            let (t, h, b) = (ms - i as f32 * StatChange::STEP, imp.climbs(i) - i as f32 * StatChange::STEP, s.change.body);
+            let from = imp.lead() + i as f32 * StatChange::STEP;
+            let (t, h, b) = (ms - from, imp.climbs(i) - from, s.change.body);
             let mut p = posed(layout::field_placement(b.at.player, zone_rect(b.at).unwrap_or_else(|| layout::deck_zone(b.at.player)), b.defense, false, 0.002));
             p.p.z += 16.0 * env(t, 0.0, 160.0, h, h + 200.0) / PX;
             let c = if s.change.sum() < 0 { BAD.a } else { CYAN };
@@ -298,6 +322,9 @@ impl Draw<'_> {
 
     /// The Deck lights up; what is wanted slides out and stands to be read.
     pub(in crate::scene::clash) fn fetch(&mut self, f: &Fetch, ms: f32) {
+        if f.page() {
+            return self.page(f, ms);
+        }
         self.screen(NIGHT, 0.3 * env(ms, 0.0, 200.0, f.flies(0) + 50.0, f.end() - 60.0));
         let l = tone(&f.medal);
         for (i, d) in f.cards.iter().enumerate() {
@@ -308,7 +335,7 @@ impl Draw<'_> {
                 let c = self.px(v3(x, y, 0.05));
                 self.dot(c, 130.0, l.a, 0.7 * env(ms, 260.0, 360.0, 700.0, 1000.0));
             }
-            let slides = Fetch::slides(i);
+            let slides = f.slides(i);
             if ms < slides || ms >= f.flies(i) {
                 continue;
             }
@@ -367,7 +394,7 @@ pub(in crate::scene::clash) fn gains(imp: &Imprint, ms: f32, w: f32, h: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fx::{Blocked, Body, Drawn, Ghost, How, LpChange, Ruined, Shell};
+    use crate::fx::{Blocked, Body, Counted, Drawn, Ghost, How, LpChange, Own, Prelude, Ruined, Shell};
 
     const PLATES: [[f32; 4]; 2] = [[20.0, 660.0, 320.0, 780.0], [960.0, 20.0, 1260.0, 140.0]];
 
@@ -390,7 +417,7 @@ mod tests {
             let drawn = |n| Drawn { player: owner, card: 1, nth: 0, from: Some(Ghost::new(1, CardRef::new(owner, Location::Deck, n), at(0))) };
             let fetch = Fetch { medal: m.clone(), cards: vec![drawn(0), drawn(1)] };
             let ruin = Ruin { by: None, sigil: Some(m.clone()), cards: vec![ruined(0, How::Shatter), ruined(2, How::Cut)] };
-            let imprint = Imprint { on: vec![Stamped { change, medals: vec![m.clone(); 5], more: 2 }] };
+            let imprint = Imprint { on: vec![Stamped { change, medals: vec![m.clone(); 5], more: 2 }], first: None };
             let end = |s: &Playing| match s {
                 Playing::Summon(v) => v.summon.dur().as_secs_f32() * 1000.0,
                 Playing::Fetch(f) => f.end(),
@@ -399,6 +426,7 @@ mod tests {
                 Playing::Clash(c) => c.dur().as_secs_f32() * 1000.0,
                 Playing::Guard(_) => Guard::END,
                 Playing::Stamp(s) => s.dur().as_secs_f32() * 1000.0,
+                Playing::Eye(_) => Eye::END,
                 _ => unreachable!(),
             };
             let blocked = |left| Some(Blocked { player: owner, full: 1000, left, medals: vec![m.clone(); 3], more: 1 });
@@ -441,13 +469,63 @@ mod tests {
             for p in [summoned(Arrive::Become), summoned(Arrive::Token), Playing::Fetch(fetch), Playing::Ruin(ruin), Playing::Imprint(imprint), guard, stamp(None), stamp(Some(Wreck { ghost: Ghost::new(2, at(1), at(1)), pile: None })), fight(true, 0), fight(true, 400), fight(false, 0), fight(false, 400)] {
                 check(end(&p), &mut |o, ms| o.work(&p, ms));
             }
+            // Those with an effect of their own.
+            let of = |own| Medal { own: Some(own), ..m.clone() };
+            let by = |p: Playing, own| {
+                let m = of(own);
+                match p {
+                    Playing::Summon(mut v) => {
+                        v.summon.sigil = Some(m);
+                        Playing::Summon(v)
+                    }
+                    Playing::Ruin(r) => Playing::Ruin(Ruin { sigil: Some(m), ..r }),
+                    Playing::Stamp(s) => Playing::Stamp(Stamp { sigil: Some(m), ..s }),
+                    Playing::Clash(c) => Playing::Clash(Clash { blocked: c.blocked.map(|b| Blocked { medals: vec![m], more: 0, ..b }), ..c }),
+                    p => p,
+                }
+            };
+            let imprint = |first| {
+                let change = StatChange { body: Body { card: 1, at: at(0), defense: false }, from: [1000, 500], to: [1400, 500], worn: false };
+                Playing::Imprint(Imprint { on: vec![Stamped { change, medals: vec![m.clone()], more: 0 }], first: Some(first) })
+            };
+            let gone = Some(Wreck { ghost: Ghost::new(2, at(1), at(1)), pile: None });
+            let ruin = Ruin { by: None, sigil: None, cards: vec![ruined(0, How::Twist)] };
+            let counted = |n| Counted { player: owner, card: 1, n };
+            for p in [
+                by(summoned(Arrive::Circle), Own::Circle),
+                by(summoned(Arrive::Arch), Own::Arch),
+                by(summoned(Arrive::Hands), Own::Hands),
+                Playing::Fetch(Fetch { medal: of(Own::Circle), cards: vec![drawn(0)] }),
+                by(Playing::Ruin(ruin), Own::Eye),
+                by(stamp(None), Own::Verdict),
+                by(stamp(gone), Own::Verdict),
+                by(fight(true, 0), Own::Doll),
+                by(fight(false, 0), Own::Doll),
+                imprint(Prelude::Chaos { medals: vec![m.clone(); 3], on: vec![(at(0), true), (at(1), false)] }),
+                imprint(Prelude::Elements { medals: vec![m.clone(); 6], lit: vec![0, 3, 5] }),
+                Playing::Eye(Eye { medal: of(Own::Eye), on: vec![(at(0), 1), (at(2), 1)], seen: owner == 0 }),
+            ] {
+                check(end(&p), &mut |o, ms| o.work(&p, ms));
+            }
+            // (Its marks stay.)
+            let count = Count { medal: of(Own::Count), cards: vec![counted(2), counted(3), counted(1)], of: 3 };
+            let (last, marks) = (count.end(), Playing::Count(count));
+            check(last + 100.0, &mut |o, ms| if ms > last { Vec::new() } else { o.work(&marks, ms) });
+            for (burn, own) in [(false, LifeOwn::Rebirth { sacred: false }), (false, LifeOwn::Rebirth { sacred: true }), (true, LifeOwn::Clock { strikes: 9, stored: 500 }), (true, LifeOwn::Crown { from: at(1) }), (true, LifeOwn::Turned { by: m.clone() }), (false, LifeOwn::Turned { by: m.clone() })] {
+                let to = if burn { 7000 } else { 9000 };
+                let life = Life { burn, who: vec![LpChange { player: 1 - owner, from: 8000, to }], by: None, sigil: Some(m.clone()), blocked: None, own: Some(own) };
+                check(life.dur().as_secs_f32() * 1000.0, &mut |o, ms| o.life(&life, ms));
+            }
+            let back = LifeOwn::Reflect { back: LpChange { player: 1 - owner, from: 8000, to: 7600 } };
+            let life = Life { burn: true, who: vec![LpChange { player: owner, from: 8000, to: 7600 }], by: None, sigil: None, blocked: blocked(400), own: Some(back) };
+            check(life.dur().as_secs_f32() * 1000.0, &mut |o, ms| o.ward(&life, ms));
             for burn in [false, true] {
                 let to = if burn { 7000 } else { 9000 };
-                let life = Life { burn, who: vec![LpChange { player: 1 - owner, from: 8000, to }], by: None, sigil: Some(m.clone()), blocked: None };
+                let life = Life { burn, who: vec![LpChange { player: 1 - owner, from: 8000, to }], by: None, sigil: Some(m.clone()), blocked: None, own: None };
                 check(life.dur().as_secs_f32() * 1000.0, &mut |o, ms| o.life(&life, ms));
             }
             for left in [0, 400] {
-                let life = Life { burn: true, who: vec![LpChange { player: owner, from: 8000, to: 8000 - left }], by: None, sigil: None, blocked: blocked(left) };
+                let life = Life { burn: true, who: vec![LpChange { player: owner, from: 8000, to: 8000 - left }], by: None, sigil: None, blocked: blocked(left), own: None };
                 check(life.dur().as_secs_f32() * 1000.0, &mut |o, ms| o.ward(&life, ms));
             }
         }

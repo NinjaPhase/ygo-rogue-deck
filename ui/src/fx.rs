@@ -20,6 +20,7 @@ mod alter;
 mod block;
 mod cast;
 mod life;
+mod own;
 mod ruin;
 mod sigil;
 mod travel;
@@ -29,6 +30,7 @@ pub use alter::{Body, Control, Equipped, StatChange, Turned, Worn};
 pub use cast::{FieldTurn, Cast, CastKind, LinkView, Linked, Stamp, UNLINK};
 pub use block::{Blocked, Guard, Shell};
 pub use life::{Life, LpChange};
+pub use own::{Count, Counted, Eye, LifeOwn, Own, Prelude};
 pub use ruin::{How, Ruin, Ruined};
 pub use sigil::{Medal, SigilCue, SigilShow};
 pub use work::{Fetch, Imprint, Stamped};
@@ -156,6 +158,11 @@ pub enum CueKind {
     Stamp(Stamp),
     /// Cards a sigil keeps from an effect that would destroy them.
     Guard(Guard),
+    /// What Eye of the Typhoon shows, and The Third Gate's count.
+    Eye(Eye),
+    Count(Count),
+    /// The shutter over this closed zone shakes.
+    Rattle(CardRef),
     /// Chain link `link` resolving: it breaks off the chain.
     Unlink { link: usize },
     /// Only a sound.
@@ -333,6 +340,19 @@ pub enum Arrive {
     Token,
     /// Special Summoned by a sigil: its medal turns into it.
     Become,
+    /// By one with a way of its own: up through a magic circle (Immortal
+    /// Dark Magic), out of an arch (Fusion Gate), pushed up by bone hands
+    /// (Undying Legion).
+    Circle,
+    Arch,
+    Hands,
+}
+
+impl Arrive {
+    /// A sigil's own way: an ace comes that way too, not as a meteor.
+    pub fn own(self) -> bool {
+        matches!(self, Arrive::Circle | Arrive::Arch | Arrive::Hands)
+    }
 }
 
 /// A card arriving in its zone.
@@ -401,6 +421,9 @@ impl Summon {
             Arrive::Ritual => 1820.0,
             Arrive::Token => self.lead() + 260.0,
             Arrive::Become => 640.0,
+            Arrive::Circle => 1500.0,
+            Arrive::Arch => 1560.0,
+            Arrive::Hands => 1380.0,
         }
     }
 
@@ -418,6 +441,9 @@ impl Summon {
             Arrive::Fusion | Arrive::Ritual => 2250.0,
             Arrive::Token => self.lead() + 620.0,
             Arrive::Become => 1050.0,
+            Arrive::Circle => 2150.0,
+            Arrive::Arch => 2300.0,
+            Arrive::Hands => 2100.0,
         }
     }
 
@@ -439,6 +465,9 @@ impl Summon {
             Arrive::Revive => 780.0,
             Arrive::Ritual => 1700.0,
             Arrive::Become => 535.0,
+            Arrive::Circle => 1370.0,
+            Arrive::Arch => 1420.0,
+            Arrive::Hands => 1260.0,
             // Shown long enough, or not shown at all.
             Arrive::Flip | Arrive::Set | Arrive::Fusion | Arrive::Token => return (0.0, 0.0),
         };
@@ -492,6 +521,9 @@ impl Summon {
             Arrive::Set => &[(470.0, 3.0)],
             Arrive::Token => &[],
             Arrive::Become => &[(640.0, 5.0)],
+            Arrive::Circle => &[(1500.0, 9.0)],
+            Arrive::Arch => &[(420.0, 4.0), (1560.0, 12.0)],
+            Arrive::Hands => &[(320.0, 5.0), (700.0, 4.0), (1380.0, 7.0)],
         };
         own.to_vec()
     }
@@ -511,6 +543,9 @@ impl Summon {
             Arrive::Ritual => &[(1480.0, Sfx::PackUltra, 0.8, 1.0), (1500.0, Sfx::SpecialSummon, 1.0, 1.0), (1820.0, Sfx::PackBoom, 0.6, 1.0)],
             Arrive::Token => &[(0.0, Sfx::Token, 0.8, 1.0)],
             Arrive::Become => &[(0.0, Sfx::Whoosh, 0.7, 1.1), (380.0, Sfx::SpecialSummon, 1.0, 1.0)],
+            Arrive::Circle => &[(0.0, Sfx::PackArcane, 0.8, 1.0), (760.0, Sfx::SpecialSummon, 1.0, 1.0), (1490.0, Sfx::PackBoom, 0.6, 1.1)],
+            Arrive::Arch => &[(0.0, Sfx::PackSwell, 0.7, 1.0), (420.0, Sfx::PackClank, 0.5, 0.8), (820.0, Sfx::Fusion, 1.0, 1.0), (1550.0, Sfx::Summon, 1.0, 1.0), (1560.0, Sfx::PackBoom, 0.6, 1.0)],
+            Arrive::Hands => &[(0.0, Sfx::PackSwell, 0.6, 0.6), (320.0, Sfx::PackBoom, 0.5, 0.6), (700.0, Sfx::PackRoar, 0.4, 0.8), (900.0, Sfx::SpecialSummon, 0.9, 0.8), (1380.0, Sfx::Summon, 0.8, 1.0)],
         };
         let lead = self.lead();
         let mut out: Vec<TimedSound> = (0..self.cards.len())
@@ -711,6 +746,20 @@ pub struct Fx {
     used_up: Vec<CardId>,
     /// Counts the phases.
     phase_no: u32,
+    /// For the sigils with an effect of their own (`fx/own.rs`). What turns
+    /// the LP change told next around; how often the Clock that strikes next
+    /// did, and what it kept; what The Third Gate has just counted.
+    turned: Option<Medal>,
+    struck: Option<(i32, i32)>,
+    counting: Option<Count>,
+    /// The FIRE monsters, and where each player's were destroyed this turn.
+    fire: HashSet<CardId>,
+    fell: [Vec<CardRef>; 2],
+    /// The face-up monsters' Attributes, the orbs each player's Four
+    /// Elements has lit, and whether their Chaos Orb has closed.
+    elements: Vec<(CardRef, Element)>,
+    lit: [HashSet<usize>; 2],
+    closed: [bool; 2],
 }
 
 impl Fx {
@@ -749,6 +798,14 @@ impl Fx {
             stamps: Vec::new(),
             used_up: Vec::new(),
             phase_no: 0,
+            turned: None,
+            struck: None,
+            counting: None,
+            fire: HashSet::new(),
+            fell: Default::default(),
+            elements: Vec::new(),
+            lit: Default::default(),
+            closed: [false; 2],
         }
     }
 
@@ -805,7 +862,7 @@ impl Fx {
                     self.shown_lp[player] = to;
                 }
                 if let CueKind::Life(ref l) = cue.kind {
-                    for c in &l.who {
+                    for c in l.changes() {
                         self.shown_lp[c.player] = c.to;
                     }
                 }
@@ -856,6 +913,9 @@ impl Fx {
                 CueKind::Summon(ref s) => self.timed = s.sounds(),
                 CueKind::CutIn(_) => self.timed = Ace::cut_in_sounds(),
                 CueKind::Stamp(ref s) => self.timed = s.sounds(),
+                CueKind::Eye(_) => self.timed = Eye::sounds(),
+                CueKind::Count(ref c) => self.timed = c.sounds(),
+                CueKind::Rattle(_) => self.timed = vec![(0.0, Sfx::PackClank, 0.4, 1.5)],
                 CueKind::Guard(_) => self.timed = Shell::sounds(Guard::HIT, Guard::HIT + Shell::FALLS),
                 CueKind::Sigil(ref s) => {
                     self.timed = s.sounds();
@@ -987,12 +1047,17 @@ impl Fx {
             Some((CueKind::Travel(t), ms)) => t.pending(pile, ms),
             _ => Vec::new(),
         };
+        // Still to fall through the gate.
+        let falling = self.queue.iter().map(|c| (&c.kind, 0.0)).chain(self.current_ms(now)).flat_map(|(kind, ms)| match kind {
+            CueKind::Count(c) if pile.loc == Location::Banished => c.waiting(pile.player, ms),
+            _ => Vec::new(),
+        });
         // Up out of it, to activate.
         let out = self.active.iter().filter_map(|(c, _)| match &c.kind {
             CueKind::Cast(c) if c.at == pile => Some(c.card),
             _ => None,
         });
-        flying.map(|w| w.ghost.card).chain(going).chain(waiting).chain(out).collect()
+        flying.map(|w| w.ghost.card).chain(falling).chain(going).chain(waiting).chain(out).collect()
     }
 
     /// `p`'s graveyard cards not shown in the graveyard yet.
@@ -1098,6 +1163,7 @@ impl Fx {
             Some((CueKind::Sigil(s), ms)) => return jolted(s.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Equip(_), ms)) => return jolted([(ms - Equipped::HIT, 4.0)].into_iter()),
             Some((CueKind::Control(c), ms)) => return jolted([c.jolt()].into_iter().map(|(at, amp)| (ms - at, amp))),
+            Some((CueKind::Count(c), ms)) => return jolted(c.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Guard(_), ms)) => return jolted([(ms - Guard::HIT, 7.0)].into_iter()),
             Some((CueKind::Stamp(s), ms)) => return jolted(s.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             _ => return (0.0, 0.0),
@@ -1271,6 +1337,7 @@ impl Fx {
         self.resolved.clear();
         self.acted.clear();
         self.cut = None;
+        (self.turned, self.struck, self.counting) = (None, None, None);
         let mut ghosted: Vec<CardRef> = Vec::new();
         // Each player's LP as of the events so far: the engine stops LP at
         // 0 but reports the whole hit, so a final blow's `lp - delta` would
@@ -1354,6 +1421,18 @@ impl Fx {
             self.blame(e);
             if matches!(e, Event::TurnStart { .. } | Event::PhaseChanged { .. }) {
                 self.phase_no += 1;
+            }
+            if matches!(e, Event::TurnStart { .. }) {
+                self.fell = Default::default();
+            }
+            if let Event::Destroyed { player, card, .. } = e
+                && self.fire.contains(card)
+                && let Some((at, _)) = left_zone_of(before, after, *player, *card, &ghosted)
+            {
+                self.fell[*player].push(at);
+            }
+            if !matches!(e, Event::Counted { .. } | Event::Banished { .. }) {
+                self.count(first_cue);
             }
             let mut cue = match e {
                 Event::DuelStart { .. } => continue,
@@ -1692,6 +1771,19 @@ impl Fx {
                     self.saved(first_cue, after, *at, *card, *battle, *by);
                     continue;
                 }
+                Event::ClockStruck { strikes, stored, .. } => {
+                    self.struck = Some((*strikes, *stored));
+                    continue;
+                }
+                Event::TurnedAround { player, card, .. } => {
+                    self.turned = Some(self.medal_of(*card, *player));
+                    continue;
+                }
+                Event::Counted { player, card, by, n, of } => {
+                    let medal = self.medal_of(*by, *player);
+                    self.counting.get_or_insert(Count { medal, cards: Vec::new(), of: *of }).cards.push(Counted { player: *player, card: *card, n: *n });
+                    continue;
+                }
                 // No chain, so nothing else says which it is.
                 Event::SigilApplied { player, card } => {
                     self.sigil(*player, *card, 0, Vec::new());
@@ -1699,7 +1791,10 @@ impl Fx {
                     continue;
                 }
                 Event::SavedAtZero { player, card, lp, .. } => {
-                    self.sigil(*player, *card, 0, Vec::new());
+                    // The feather says enough.
+                    if !self.medals.get(card).and_then(|m| m.own).is_some_and(Own::reborn) {
+                        self.sigil(*player, *card, 0, Vec::new());
+                    }
                     self.used_up.push(*card);
                     self.used_up.dedup();
                     lp_now[*player] = *lp;
@@ -1756,6 +1851,8 @@ impl Fx {
                     self.resolving = *links;
                     continue;
                 }
+                // (Cards on the field looked at are told this way.)
+                Event::Revealed { player, card } if self.looked(after, *player, *card) => continue,
                 Event::Revealed { card, .. } => Cue::new(
                     CueKind::Showcase {
                         card: *card,
@@ -1801,9 +1898,19 @@ impl Fx {
                             _ => None,
                         })
                         .collect();
-                    let used = materials.into_iter().map(|(p, c)| self.claim(first_cue, before, after, p, c, &mut ghosted)).collect();
+                    let used: Vec<Wreck> = materials.into_iter().map(|(p, c)| self.claim(first_cue, before, after, p, c, &mut ghosted)).collect();
                     let by = spell.and_then(|(p, c)| spell_zone_of(&before[p], p, c));
-                    summon(Arrive::Fusion, arrival(*card, CardRef::monster(*player, *zone), false), used, by)
+                    let to = arrival(*card, CardRef::monster(*player, *zone), false);
+                    match self.at_work().filter(|m| m.is(Own::Arch) && used.is_empty()) {
+                        None => summon(Arrive::Fusion, to, used, by),
+                        gate => {
+                            let mut cue = summon(Arrive::Arch, to, used, None);
+                            if let CueKind::Summon(s) = &mut cue.kind {
+                                s.sigil = gate;
+                            }
+                            cue
+                        }
+                    }
                 }
                 Event::RitualSummon { player, card, zone } => {
                     let used = tributed(&events[..i]).into_iter().map(|(p, c)| self.claim(first_cue, before, after, p, c, &mut ghosted)).collect();
@@ -1817,8 +1924,13 @@ impl Fx {
                     if ace && to.grave.is_none() {
                         to.from = played(*card, at, false).from;
                     }
-                    let sigil = self.at_work().filter(|_| !ace);
-                    let how = if sigil.is_some() { Arrive::Become } else if to.grave.is_some() { Arrive::Revive } else { Arrive::Special };
+                    let own = |m: &Medal| match m.own? {
+                        Own::Circle => Some(Arrive::Circle),
+                        Own::Hands if to.grave.is_some() => Some(Arrive::Hands),
+                        _ => None,
+                    };
+                    let sigil = self.at_work().filter(|m| !ace || own(m).is_some());
+                    let how = if let Some(how) = sigil.as_ref().and_then(own) { how } else if sigil.is_some() { Arrive::Become } else if to.grave.is_some() { Arrive::Revive } else { Arrive::Special };
                     // Several at once: one just after another.
                     if let Some(Cue { kind: CueKind::Summon(s), dur, .. }) = self.queue.back_mut()
                         && s.how == how
@@ -1878,6 +1990,8 @@ impl Fx {
                         travel::to_pile(Ghost::new(*card, pile(*player, Location::Grave), to))
                     } else if let Some(g) = travel::from_hand_or(before, after, *player, *card, &mut discarded, to, &[Location::Deck]) {
                         travel::to_pile(g)
+                    } else if self.counted_out(*player, *card) {
+                        continue;
                     } else {
                         Cue::sound(Sfx::Banished)
                     }
@@ -2025,6 +2139,7 @@ impl Fx {
             }
             self.queue.push_back(cue);
         }
+        self.count(first_cue);
         if chain_over {
             self.stamped.clear();
         }

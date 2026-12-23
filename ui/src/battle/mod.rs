@@ -63,6 +63,7 @@ impl SigilBadge {
             // (Some work from their victim's side.)
             owner: if self.curse { AI_SEAT } else { self.owner },
             storm: self.def.as_ref().is_some_and(|d| d.id == "typhoon"),
+            own: self.def.as_ref().and_then(|d| crate::fx::Own::of(&d.id)),
             curse: self.curse,
             cursed: self.def.as_ref().is_some_and(|d| d.cursed),
         }
@@ -318,6 +319,20 @@ impl Battle {
         self.sigils = sigils;
     }
 
+    /// The face-up monsters' Attributes.
+    fn elements(&self) -> Vec<(CardRef, crate::fx::Element)> {
+        let zones = (0..2).flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)));
+        zones
+            .filter(|&r| self.duel.field_card(r).is_some_and(|f| f.position.is_face_up()))
+            .flat_map(|r| self.duel.attributes_of(r).into_iter().filter_map(move |a| Some((r, crate::fx::Element::of(&a)?))))
+            .collect()
+    }
+
+    /// Whether Narrow Gate has shut the zone `r`.
+    pub fn shut(&self, r: CardRef) -> bool {
+        matches!(r.loc, Location::Monster | Location::SpellTrap) && self.duel.players[r.player].spell_traps_locked & (1 << r.idx) != 0
+    }
+
     /// Tell the effects what the cards in `events` are, and how the sigils
     /// in them work.
     fn learn(&mut self, events: &[Event]) {
@@ -326,6 +341,11 @@ impl Battle {
                 && let Some(c) = self.duel.card(*card)
             {
                 self.fx.learn(*card, c.kind);
+            }
+            if let Event::Destroyed { card, .. } = e
+                && self.duel.card(*card).is_some_and(|c| c.attribute.as_deref() == Some("fire"))
+            {
+                self.fx.learn_fire(*card);
             }
             if let Event::Activate { card, .. } | Event::SigilApplied { card, .. } | Event::SavedAtZero { card, .. } = e
                 && let Some(does) = self.duel.sigil_use(*card)
@@ -611,6 +631,7 @@ impl Battle {
                 self.learn(&events);
                 self.fx.push_events(&events, &players_before, &self.duel.players);
                 let sigils_now = self.sigil_stats();
+                self.fx.learn_elements(self.elements());
                 self.fx.learn_boosts(new_boosts(&sigils_before, &sigils_now));
                 let arrived = self.stamped_on_arrival(&figures_before, &sigils_now);
                 let changes = self
@@ -779,6 +800,9 @@ impl Battle {
 
     /// Handle a left click on the field or hand.
     pub fn click(&mut self, r: Option<CardRef>) {
+        if let Some(r) = r.filter(|&r| self.shut(r)) {
+            self.fx.rattle(r);
+        }
         if let Some((r, id)) = r.and_then(|r| Some((r, self.visible_card(r)?))) {
             self.detail = Some(id);
             self.detail_at = Some(r);

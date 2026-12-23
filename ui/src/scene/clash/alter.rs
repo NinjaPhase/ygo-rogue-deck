@@ -82,17 +82,22 @@ pub struct Standing {
     /// Monsters under the control of one who doesn't own them: where, in
     /// Defense Position or not.
     pub borrowed: Vec<(CardRef, bool)>,
+    /// The Third Gate's count, and of how many.
+    pub count: Option<(u32, u32)>,
 }
 
 impl Standing {
     pub fn is_empty(&self) -> bool {
-        self.badges.is_empty() && self.snap.is_none() && self.wiring.is_none() && self.borrowed.is_empty()
+        self.badges.is_empty() && self.snap.is_none() && self.wiring.is_none() && self.borrowed.is_empty() && self.count.is_none()
     }
 }
 
 /// Draw items for what stands on the field, under any effect playing.
 pub fn draw_standing(s: &Standing, cam: &Camera, t: &Textures, dot: TexId, font: &mut Font) -> Vec<DrawItem> {
     let mut d = Draw { cam, t, dot, k: cam.height / 800.0, tokens: &[], items: Vec::new() };
+    if let Some((n, of)) = s.count {
+        super::sigil::own::marks(&mut d, font, n, of, f32::MAX, 0.75);
+    }
     for &(r, defense) in &s.borrowed {
         d.held_strings(lying(r, defense, false));
     }

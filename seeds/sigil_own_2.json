@@ -1,0 +1,31 @@
+{
+  "name": "One sigil each (2): Retribution Ward, Straw Doll, Phoenix Feather, Fusion Gate, Undying Legion",
+  "desc": "Activate Tremendous Fire: Retribution Ward sends 400 of your damage back. End your turn: both Blue-Eyes White Dragons attack directly: Straw Doll takes the first, and Phoenix Feather brings you back from the second. In your Standby Phase Fusion Gate's arch brings Flame Swordsman, and Undying Legion's hands push up a Zombie from your GY.",
+  "seed": 7,
+  "round": 1,
+  "character": "yami_yugi",
+  "lp": 1000,
+  "sigils": ["fusion_gate", "undying_legion", "retribution_ward", "straw_doll", "phoenix_feather"],
+  "curses": [],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": ["Tremendous Fire"],
+      "deck": ["Beaver Warrior", "Mystical Elf", "Celtic Guardian", "Giant Soldier of Stone", "Beaver Warrior", "Mystical Elf", "Celtic Guardian", "Giant Soldier of Stone"],
+      "extra": ["Flame Swordsman"],
+      "grave": ["Pumpking the King of Ghosts"]
+    },
+    "them": {
+      "hand": [],
+      "deck": ["Magic Jammer", "Magic Jammer", "Magic Jammer", "Magic Jammer", "Magic Jammer"],
+      "monsters": [
+        { "card": "Blue-Eyes White Dragon", "pos": "atk" },
+        { "card": "Blue-Eyes White Dragon", "pos": "atk" }
+      ]
+    }
+  }
+}

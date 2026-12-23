@@ -117,19 +117,40 @@ impl Duel {
 
     /// Reversed Remedy, either player's.
     fn remedy(&self) -> bool {
-        (0..2).any(|p| !self.lp_rules(lp_rule::ALL_REVERSED, p).is_empty())
+        self.remedy_at().is_some()
+    }
+
+    fn remedy_at(&self) -> Option<CardRef> {
+        (0..2).find_map(|p| self.lp_rules(lp_rule::ALL_REVERSED, p).first().map(|r| r.0))
+    }
+
+    /// `does` changes `p`'s LP the other way round, by the sigil or curse
+    /// at `by`: told before, if anything comes of it.
+    fn tell_turned(&mut self, p: PlayerId, by: Option<CardRef>, gain: bool, cost: bool, ev: &mut Vec<Event>, does: impl FnOnce(&mut Self, &mut Vec<Event>)) {
+        let told = ev.len();
+        ev.extend(by.and_then(|at| self.card_at(at)).map(|card| Event::TurnedAround { player: p, card, gain, cost }));
+        let from = ev.len();
+        does(self, ev);
+        if ev.len() == from {
+            ev.truncate(told);
+        }
     }
 
     /// Effect damage to `p` is LP they gain, and LP they would gain is
     /// damage: Reversed Remedy or Effect Reverser, not both (they cancel
     /// out).
     fn turned_around(&self, p: PlayerId) -> bool {
+        self.turned_by(p).is_some()
+    }
+
+    /// The one that does.
+    fn turned_by(&self, p: PlayerId) -> Option<CardRef> {
         if self.no_sigils() {
-            return false;
+            return None;
         }
         // Amplified, only by the cursed player's effects.
-        let reverser = self.lp_rules(lp_rule::EFFECTS_REVERSED, p).into_iter().any(|(at, by_holder, _)| by_holder == 0 || self.effect_player == Some(at.player));
-        self.remedy() != reverser
+        let reverser = self.lp_rules(lp_rule::EFFECTS_REVERSED, p).into_iter().find(|&(at, by_holder, _)| by_holder == 0 || self.effect_player == Some(at.player)).map(|r| r.0);
+        self.remedy_at().xor(reverser)
     }
 
     /// `p` can't gain LP (Zombie's Bargain).
@@ -199,11 +220,11 @@ impl Duel {
         if n <= 0 || self.is_over() {
             return;
         }
-        if self.turned_around(p) {
+        if let Some(by) = self.turned_by(p) {
             // As much LP: not LP gained by an effect, so nothing turns it
             // back and Withered Hope doesn't halve it.
             if !self.no_lp_gain(p) {
-                self.change_lp(p, n, LpCause::Other, ev);
+                self.tell_turned(p, Some(by), true, false, ev, |d, ev| d.change_lp(p, n, LpCause::Other, ev));
             }
             return;
         }
@@ -303,7 +324,13 @@ impl Duel {
         let strikes = self.clock(at).strikes;
         let stored = std::mem::take(&mut self.clock(at).stored);
         let before = (self.players[p].lp, self.lasting.sigils.saves);
+        let told = ev.len();
+        ev.extend(self.card_at(at).map(|card| Event::ClockStruck { player: at.player, card, strikes, stored }));
+        let does = ev.len();
         self.effect_damage(p, n + more * strikes + stored, ev);
+        if ev.len() == does {
+            ev.truncate(told);
+        }
         // Damage that was stopped, or was LP instead, isn't inflicted.
         if self.lost_since(p, before) {
             self.clock(at).strikes += 1;
@@ -343,8 +370,10 @@ impl Duel {
         // Bad Reaction to Simochi, Reversed Remedy: damage instead, that
         // nothing turns back into LP.
         let simochi = self.continuous().into_iter().any(|(q, _, c)| matches!(c, Continuous::GainsBecomeDamage { who } if players_for(who, q).contains(&p)));
-        if simochi || self.turned_around(p) {
-            self.fixed_effect_damage(p, n, false, ev);
+        let by = self.turned_by(p);
+        if simochi || by.is_some() {
+            // (The card's doing, if it would be anyway.)
+            self.tell_turned(p, by.filter(|_| !simochi), false, false, ev, |d, ev| d.fixed_effect_damage(p, n, false, ev));
             return;
         }
         let n = self.multiplied(Stage::Sigils, p, times::GAIN, None, n);
@@ -365,11 +394,9 @@ impl Duel {
     /// Reversed Remedy: `p` gains the LP they would pay. Whether they did
     /// (so it isn't paid).
     pub(super) fn cost_turned_around(&mut self, p: PlayerId, n: i32, ev: &mut Vec<Event>) -> bool {
-        if self.no_sigils() || !self.remedy() {
-            return false;
-        }
+        let Some(by) = self.remedy_at() else { return false };
         if !self.no_lp_gain(p) {
-            self.change_lp(p, n, LpCause::Other, ev);
+            self.tell_turned(p, Some(by), true, true, ev, |d, ev| d.change_lp(p, n, LpCause::Other, ev));
         }
         true
     }

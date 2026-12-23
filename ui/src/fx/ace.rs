@@ -19,6 +19,22 @@ pub enum Element {
 }
 use Element::*;
 
+impl Element {
+    /// cards.db's name for it.
+    pub fn of(attribute: &str) -> Option<Self> {
+        Some(match attribute {
+            "dark" => Dark,
+            "light" => Light,
+            "fire" => Fire,
+            "water" => Water,
+            "wind" => Wind,
+            "earth" => Earth,
+            "divine" => Divine,
+            _ => return None,
+        })
+    }
+}
+
 /// The monsters with an entrance, their Attribute, and where to centre the
 /// cut-in on their artwork, from its top (0) to its bottom (1). An ace should
 /// stay rare: not a Deck's usual monsters.
@@ -177,7 +193,7 @@ impl Summon {
 
     /// The ace, if a meteor brings it.
     pub fn meteor(&self) -> Option<Ace> {
-        self.ace.filter(|_| self.how != Arrive::Flip)
+        self.ace.filter(|_| self.how != Arrive::Flip && !self.how.own())
     }
 
     pub(super) fn meteor_hit(&self) -> f32 {

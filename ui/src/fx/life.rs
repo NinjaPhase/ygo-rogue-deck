@@ -27,6 +27,8 @@ pub struct Life {
     pub sigil: Option<Medal>,
     /// The damage sigils stopped or cut: `who`'s one is what is left.
     pub blocked: Option<Blocked>,
+    /// The way of its own it is told in, if it has one.
+    pub own: Option<LifeOwn>,
 }
 
 impl Life {
@@ -36,7 +38,35 @@ impl Life {
     /// from here.
     const HIT: [f32; 2] = [440.0, 370.0];
 
+    /// Every change of LP in it.
+    pub fn changes(&self) -> impl Iterator<Item = &LpChange> {
+        self.who.iter().chain(self.back())
+    }
+
+    /// What a sigil sends back of the damage.
+    pub fn back(&self) -> Option<&LpChange> {
+        if let Some(LifeOwn::Reflect { back }) = &self.own { Some(back) } else { None }
+    }
+
+    /// When what is sent back lands.
+    pub fn returns(&self) -> f32 {
+        self.wards().map_or(0.0, |w| w.0) + LifeOwn::REFLECTS
+    }
+
+    /// The medals it is told with, over the HUD (but for a shield's).
+    pub fn medals(&self) -> Vec<Medal> {
+        match &self.own {
+            Some(LifeOwn::Turned { by }) => vec![by.clone()],
+            // The feather too.
+            Some(LifeOwn::Rebirth { .. }) => self.sigil.iter().flat_map(|m| [m.clone(), m.beside("PhoenixFeather.png")]).collect(),
+            _ => self.sigil.iter().cloned().collect(),
+        }
+    }
+
     pub fn hit(&self) -> f32 {
+        if let Some(at) = self.own.as_ref().and_then(LifeOwn::hit) {
+            return at;
+        }
         if let Some((at, b)) = self.wards() {
             return at + if b.left > 0 { Blocked::FALLS } else { 0.0 };
         }
@@ -63,6 +93,9 @@ impl Life {
         if let Some((at, _)) = self.wards() {
             return vec![at];
         }
+        if let Some(at) = self.own.as_ref().and_then(LifeOwn::hit) {
+            return vec![at];
+        }
         let n = (2 + (c.from - c.to).abs() / 500).min(7);
         let gap = 120f32.min(420.0 / (n - 1) as f32);
         (0..n).map(|i| Self::HIT[1] + self.lead() + i as f32 * gap).collect()
@@ -70,7 +103,7 @@ impl Life {
 
     /// When the LP have counted off (or up).
     pub fn counted(&self) -> f32 {
-        if !self.burn || self.blocked.is_some() {
+        if !self.burn || self.blocked.is_some() || self.own.is_some() {
             return self.hit() + 460.0;
         }
         self.who.iter().filter_map(|c| self.lands(c).last().copied()).fold(0.0, f32::max) + 150.0
@@ -78,24 +111,37 @@ impl Life {
 
     pub fn dur(&self) -> Duration {
         if let Some((at, b)) = self.wards() {
-            return Duration::from_millis((at + b.after()) as u64);
+            let back = self.back().map_or(0.0, |_| self.returns() + 860.0);
+            return Duration::from_millis((at + b.after()).max(back) as u64);
+        }
+        if let Some(own) = &self.own {
+            return Duration::from_millis(own.end() as u64);
         }
         Duration::from_millis((self.counted() + if self.burn { 480.0 } else { 400.0 }) as u64)
     }
 
     /// `p`'s LP `ms` into it, if they change.
     pub fn lp(&self, p: PlayerId, ms: f32) -> Option<i32> {
+        if let Some(c) = self.back().filter(|c| c.player == p) {
+            let k = ((ms - self.returns()) / 460.0).clamp(0.0, 1.0);
+            return Some(c.from + ((c.to - c.from) as f32 * k).round() as i32);
+        }
         let c = self.who.iter().find(|c| c.player == p)?;
         let k = ((ms - self.hit()) / (self.counted() - self.hit())).clamp(0.0, 1.0);
         Some(c.from + ((c.to - c.from) as f32 * k).round() as i32)
     }
 
     pub(super) fn jolts(&self) -> Vec<(f32, f32)> {
+        if let Some((at, b)) = self.wards() {
+            let mut out = if b.left > 0 { vec![(at, 5.0), (self.hit(), 4.0)] } else { vec![(at, 7.0)] };
+            out.extend(self.back().map(|_| (self.returns(), 6.0)));
+            return out;
+        }
+        if let Some(own) = &self.own {
+            return own.jolts(self.burn);
+        }
         if !self.burn {
             return Vec::new();
-        }
-        if let Some((at, b)) = self.wards() {
-            return if b.left > 0 { vec![(at, 5.0), (self.hit(), 4.0)] } else { vec![(at, 7.0)] };
         }
         self.who
             .iter()
@@ -107,6 +153,10 @@ impl Life {
     }
 
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
+        if let Some(own) = self.own.as_ref().filter(|_| self.blocked.is_none()) {
+            return own.sounds(self.burn);
+        }
+        let back = self.back().into_iter().flat_map(|_| [(self.returns() - 400.0, Sfx::Whoosh, 1.0, 1.2), (self.returns(), Sfx::Damage, 1.0, 1.0)]);
         let out = self.sigil.iter().map(|_| (60.0, Sfx::PopIn, 0.8, 1.0));
         out.chain(if let Some((at, b)) = self.wards() {
             [(at - Self::FLIGHT, Sfx::PackFire, 0.8, 1.0)].into_iter().chain(b.sounds(at)).collect()
@@ -114,7 +164,7 @@ impl Life {
             vec![(self.lead() + 20.0, Sfx::PackFire, 0.8, 1.0), (self.hit(), Sfx::Damage, 1.0, 1.0)]
         } else {
             vec![(self.hit() - 40.0, Sfx::Recover, 1.0, 1.0)]
-        }).collect()
+        }).chain(back).collect()
     }
 
     pub(super) fn cue(self) -> Cue {
@@ -130,14 +180,19 @@ impl Fx {
         let by = self.cause.and_then(|c| c.2).filter(|at| at.loc != Location::Hand);
         let sigil = self.at_work();
         let blocked = self.cut.take_if(|b| burn && b.player == change.player);
+        let own = self.life_own(burn, sigil.as_ref()).filter(|_| blocked.is_none());
         // Its own damage done, the effect it came amid goes on. (A sigil
         // that came amid none may do more.)
         if let Some(was) = self.applied.take_if(|was| sigil.is_none() || was.is_some()) {
             self.cause = was;
         }
+        if burn && blocked.is_none() && own.is_none() && sigil.as_ref().is_some_and(|m| m.is(Own::Reflect)) && self.sent_back(change) {
+            return;
+        }
         if more
+            && own.is_none()
             && blocked.is_none()
-            && let Some(cue) = self.queue.iter_mut().rev().find(|c| matches!(&c.kind, CueKind::Life(l) if l.burn && l.by == by && l.sigil == sigil && l.blocked.is_none()))
+            && let Some(cue) = self.queue.iter_mut().rev().find(|c| matches!(&c.kind, CueKind::Life(l) if l.burn && l.by == by && l.sigil == sigil && l.blocked.is_none() && l.own.is_none()))
             && let CueKind::Life(l) = &mut cue.kind
         {
             match l.who.iter_mut().find(|c| c.player == change.player) {
@@ -147,7 +202,7 @@ impl Fx {
             cue.dur = l.dur();
             return;
         }
-        self.queue.push_back(Life { burn, who: vec![change], by, sigil, blocked }.cue());
+        self.queue.push_back(Life { burn, who: vec![change], by, sigil, blocked, own }.cue());
     }
 
     /// `life` with what follows it for the other player by the same effect.
@@ -158,6 +213,8 @@ impl Fx {
             && n.sigil == life.sigil
             && n.blocked.is_none()
             && life.blocked.is_none()
+            && n.own.is_none()
+            && life.own.is_none()
             && n.who.iter().all(|c| life.who.iter().all(|w| w.player != c.player))
         {
             life.who.extend(n.who.iter().copied());
@@ -212,7 +269,7 @@ mod tests {
     fn more_damage_more_fireballs() {
         let n = |lost| {
             let c = LpChange { player: 0, from: 8000, to: 8000 - lost };
-            Life { burn: true, who: vec![c], by: None, sigil: None, blocked: None }.lands(&c).len()
+            Life { burn: true, who: vec![c], by: None, sigil: None, blocked: None, own: None }.lands(&c).len()
         };
         assert_eq!([n(200), n(500), n(1000), n(8000)], [2, 3, 4, 7]);
     }

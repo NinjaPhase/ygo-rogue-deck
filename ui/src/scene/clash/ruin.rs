@@ -146,6 +146,10 @@ impl Draw<'_> {
                 self.badge_breaks(c, ms - at);
             }
         }
+        if r.eye() {
+            let owner = r.sigil.as_ref().map_or(HUMAN, |m| m.owner);
+            self.storm(1 - owner, ms, 40.0, 0.5 * env(ms, 0.0, 420.0, end - 120.0, end));
+        }
         if r.any(How::Swallow) {
             self.collapse(ms);
         }

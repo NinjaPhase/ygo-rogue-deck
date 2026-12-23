@@ -289,7 +289,7 @@ impl Duel {
         if self.banished_leaving(owner, moved) {
             return;
         }
-        if self.banisher().is_some() || self.banished_by_count() {
+        if self.banisher().is_some() || self.banished_by_count(owner, card) {
             self.keep_banished(owner, moved);
             self.banished_instead.push((owner, card));
             self.note_banished(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1));

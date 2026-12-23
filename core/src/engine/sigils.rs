@@ -338,10 +338,31 @@ impl Duel {
 
     /// A card would go to a GY: whether a sigil has it banished instead
     /// (The Third Gate: one count, whoever has it and however many).
-    pub(super) fn banished_by_count(&mut self) -> bool {
-        let Some(n) = (0..2).flat_map(|p| self.players_rules(p, players_rule::BANISHES_EVERY)).min() else { return false };
+    pub(super) fn banished_by_count(&mut self, player: PlayerId, card: CardId) -> bool {
+        let Some((of, at)) = self.counts_to() else { return false };
         self.lasting.sigils.to_graves += 1;
-        self.lasting.sigils.to_graves.is_multiple_of(n.max(1) as u32)
+        let n = (self.lasting.sigils.to_graves - 1) % of + 1;
+        if let Some(by) = self.card_at(at) {
+            self.counted.push(Event::Counted { player, card, by, n, of });
+        }
+        n == of
+    }
+
+    /// The Third Gate: how many cards it counts to, and where it is.
+    fn counts_to(&self) -> Option<(u32, CardRef)> {
+        let counts = |p| {
+            self.sigil_effects(p).filter_map(|(at, c)| match *c {
+                Continuous::PlayersRule { kind: players_rule::BANISHES_EVERY, n } => Some((n.max(1) as u32, at)),
+                _ => None,
+            })
+        };
+        (0..2).flat_map(counts).min_by_key(|c| c.0)
+    }
+
+    /// The Third Gate's count: how many of how many cards, and whose sigil
+    /// it is. `None`: neither player has it.
+    pub fn grave_count(&self) -> Option<(u32, u32, PlayerId)> {
+        self.counts_to().map(|(of, at)| (self.lasting.sigils.to_graves % of, of, at.player))
     }
 
     /// A sigil's `cannot_be_destroyed_by_effects` with a `limit:` keeps the

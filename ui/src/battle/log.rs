@@ -549,6 +549,17 @@ impl Battle {
                 v.push(t(")"));
                 plain(v)
             }
+            // (Said by what follows: the damage, or the card's way.)
+            Event::ClockStruck { .. } => return None,
+            Event::TurnedAround { player, card: c, gain, cost } => {
+                let what = match (gain, cost) {
+                    (true, false) => " gained LP instead of taking damage (",
+                    (true, true) => " gained LP instead of paying LP (",
+                    _ => " took damage instead of gaining LP (",
+                };
+                plain(vec![who(player), t(what), card(c), t(")")])
+            }
+            Event::Counted { player, card: c, by, n, of } => plain(vec![card(by), t(format!(" counts {n} of {of}: ")), whose(player), t(" "), card(c)]),
             Event::Saved { player, card: c, battle, by, .. } => plain(vec![whose(player), t(" "), card(c), t(if *battle { " was not destroyed by battle (" } else { " was not destroyed (" }), card(by), t(")")]),
             Event::SigilApplied { player, card: c } => plain(vec![whose(player), t(" "), card(c), t(" takes effect")]),
             Event::SavedAtZero { player, card: c, lp, .. } => plain(vec![whose(player), t(" LP became "), t(format!("{lp} instead of 0 (")), card(c), t(")")]),

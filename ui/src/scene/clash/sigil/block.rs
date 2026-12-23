@@ -5,7 +5,7 @@
 //! `fx/block.rs`.
 
 use super::*;
-use crate::fx::{Blocked, Guard, Shell, Stamp};
+use crate::fx::{Blocked, Guard, LpChange, Own, Shell, Stamp};
 use crate::scene::clash::summon::lying;
 
 const LOST: Rgb = hex(0xff3355);
@@ -20,7 +20,7 @@ pub(in crate::scene::clash) fn rock(t: f32) -> f32 {
 impl Medals<'_, '_> {
     /// A large number that pops, `t` ms after it came.
     #[allow(clippy::too_many_arguments)]
-    fn figure(&mut self, text: &str, (x, y): P2, size: f32, c: Rgb, a: f32, t: f32) {
+    pub(super) fn figure(&mut self, text: &str, (x, y): P2, size: f32, c: Rgb, a: f32, t: f32) {
         if a <= 0.003 {
             return;
         }
@@ -32,8 +32,8 @@ impl Medals<'_, '_> {
     }
 
     /// `b` landing on the shield at `h`. Its medals are those from `first`
-    /// on.
-    pub(super) fn ward(&mut self, b: &Blocked, first: usize, t: f32, h: f32) {
+    /// on. `back`: what a Retribution Ward among them sends back.
+    pub(super) fn ward(&mut self, b: &Blocked, first: usize, back: Option<&LpChange>, t: f32, h: f32) {
         let Some(m) = b.medals.first() else { return };
         let (l, p, t) = (tone(m), b.player, t - h);
         let at = self.plate(p);
@@ -62,6 +62,10 @@ impl Medals<'_, '_> {
             let crack = f32::from(m.cursed);
             self.medal(first + i, spot(i), 40.0, Look { a: seg(t, -460.0, -400.0) * gone, white: env(t, -20.0, 10.0, 20.0, 240.0), crack, ..LOOK });
         }
+        let sends = back.map(|c| (c, spot(b.medals.iter().position(|m| m.is(Own::Reflect)).unwrap_or_default())));
+        if let Some((c, at)) = sends {
+            self.sent_back(c, at, t + h, h);
+        }
         if b.more > 0 {
             self.tag(&format!("+{}", b.more), spot(b.medals.len()), l, out * gone, 14.0);
         }
@@ -77,6 +81,10 @@ impl Medals<'_, '_> {
         // (The opponent's has the screen's edge beside it.)
         let far = if p == HUMAN { 60.0 } else { 10.0 };
         let falls = (x + 120.0 + far * out_cubic(seg(t, CUT, CUT + 480.0)), y + 180.0 * in_cubic(seg(t, CUT, CUT + 530.0)));
+        let falls = sends.map_or(falls, |(_, at)| {
+            let e = in_out(seg(t, CUT, CUT + 200.0));
+            (lerp(x + 120.0, at.0, e), lerp(y, at.1, e))
+        });
         self.figure(&(b.full - b.left).to_string(), falls, 40.0, l.b, 0.9 * env(t, CUT - 10.0, CUT + 20.0, CUT + 180.0, CUT + 480.0), 200.0);
         let cut = self.on((x + 90.0, y));
         self.d.burst((t - CUT) / 1000.0, &Burst { at: cut, n: 26, speed: 280.0, dir: 0.0, spread: TAU, life: 0.6, size: 3.0, fall: 700.0, streaks: true, seed: 5 }, &[l.a, WHITE]);
@@ -143,13 +151,24 @@ impl Medals<'_, '_> {
             self.shell(first + i, at, t - crate::fx::Clash::HIT);
         }
         if let Some((b, h)) = c.blocked.as_ref().zip(c.wards()) {
-            self.ward(b, 0, t, h);
+            // (Whatever cut it before, the doll took the rest.)
+            if let Some(i) = b.medals.iter().position(|m| m.is(Own::Doll)).filter(|_| b.left == 0) {
+                // Between you and the attacker, or by your LP.
+                let k = self.d.k;
+                let at = if c.target.is_none() { struck(self.d.cam, c).0 } else { self.on(self.beside(b.player)) };
+                self.doll(b, i, (at.0 / k, at.1 / k), t, h);
+                return;
+            }
+            self.ward(b, 0, None, t, h);
         }
     }
 
     /// The medal slams onto what it negates, and a hexagon clamps round it.
     pub(super) fn clamp(&mut self, s: &Stamp, ms: f32) {
         let Some(m) = &s.sigil else { return };
+        if s.verdict() {
+            return self.judges(s, ms);
+        }
         let (l, crack, hit, from) = (tone(m), f32::from(m.cursed), s.hit(), self.plate(m.owner));
         let off = if s.wreck.is_some() { s.breaks() } else { 1060.0 };
         let a = 1.0 - seg(ms, off - 20.0, off + 60.0);

@@ -498,6 +498,7 @@ impl Duel {
                 }
             }
         }
+        ev.append(&mut self.counted);
         // Banished instead of sent to the GY (Banisher of the Light).
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });

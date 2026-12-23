@@ -93,6 +93,9 @@ impl Draw<'_> {
         if let Some(a) = s.meteor() {
             return self.meteor(v, a, ms, start);
         }
+        if s.how.own() {
+            return self.summon_own(s, ms);
+        }
         let t = s.motion(0, ms);
         // The field steps back.
         let dim = match s.how {
@@ -105,7 +108,7 @@ impl Draw<'_> {
             Arrive::Ritual => 0.60 * env(t, 80.0, 400.0, 1650.0, 2100.0),
             Arrive::Set => 0.12 * env(t, 0.0, 200.0, 560.0, 860.0),
             Arrive::Token if s.sigil.is_some() => 0.2 * env(ms, 0.0, 200.0, 700.0, 1000.0),
-            Arrive::Token => 0.0,
+            Arrive::Token | Arrive::Circle | Arrive::Arch | Arrive::Hands => 0.0,
             Arrive::Become => 0.25 * env(t, 0.0, 200.0, 600.0, 900.0),
         };
         self.screen(NIGHT, dim);
@@ -129,6 +132,8 @@ impl Draw<'_> {
                 Arrive::Special => self.gated(c, t, ms),
                 // All together, above.
                 Arrive::Revive => {}
+                // Drawn apart.
+                Arrive::Circle | Arrive::Arch | Arrive::Hands => {}
                 Arrive::Flip => {
                     self.flipped(c, t);
                     if let Some(a) = s.ace {

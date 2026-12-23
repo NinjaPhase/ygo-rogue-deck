@@ -374,6 +374,9 @@ impl Draw<'_> {
     }
 
     pub(super) fn stamp(&mut self, s: &Stamp, ms: f32) {
+        if s.verdict() {
+            return self.verdict(s, ms);
+        }
         #[allow(non_snake_case)]
         let (HIT, BREAK) = (s.hit(), s.breaks());
         let bad = s.sigil.as_ref().map_or(BAD, sigil::tone);

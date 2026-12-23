@@ -130,6 +130,17 @@ pub enum Event {
     /// Sigils or curses (`by`) made the damage `player` takes less: `left`
     /// of `full` (0: none). Told before the damage left, if any.
     DamageCut { player: PlayerId, full: i32, left: i32, battle: bool, by: Vec<CardId> },
+    /// `player`'s Doomsday Clock (`card`) strikes the opponent: how often it
+    /// already did, and how much of the damage is what it stopped since.
+    /// Told before the damage.
+    ClockStruck { player: PlayerId, card: CardId, strikes: i32, stored: i32 },
+    /// The sigil or curse `card` turns `player`'s next LP change around: to
+    /// a gain (`gain`; `cost`: LP they would have paid, else damage), or a
+    /// gain to damage.
+    TurnedAround { player: PlayerId, card: CardId, gain: bool, cost: bool },
+    /// `player`'s `card` was the `n`th of `of` cards the sigil `by` counts
+    /// on their way to a GY (The Third Gate): the last is banished.
+    Counted { player: PlayerId, card: CardId, by: CardId, n: u32, of: u32 },
     /// `player`'s `card` at `at` would have been destroyed (`battle`: by
     /// battle, else by an effect), but for their sigil or curse `by`.
     Saved { player: PlayerId, card: CardId, at: CardRef, battle: bool, by: CardId },

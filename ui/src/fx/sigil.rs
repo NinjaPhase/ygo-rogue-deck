@@ -16,6 +16,8 @@ pub struct Medal {
     pub owner: PlayerId,
     /// Typhoon: what it destroys goes in a whirlwind.
     pub storm: bool,
+    /// An effect of its own.
+    pub own: Option<Own>,
     /// A Shadow Duel's curse.
     pub curse: bool,
     /// A cursed sigil: cracked.
@@ -45,6 +47,8 @@ pub enum SigilShow {
     Stone,
     /// Both players' circle their halves as the Duel starts.
     RollCall,
+    /// Narrow Gate: shutters come down on both players' outer zones.
+    Shut,
     /// Relic Seal: the curse chains up those of `taken` (places among the
     /// medals); `count` in all, `every` one of them or not; `more`: medals
     /// left out.
@@ -65,6 +69,8 @@ impl SigilCue {
     /// Relic Seal's skull lands; the first lock closes.
     pub const SLAM: f32 = 780.0;
     const LOCK: f32 = 1420.0;
+    /// Narrow Gate's shutters hit the mat: the left ones, the right ones.
+    pub const SHUTS: [f32; 2] = [640.0, 760.0];
 
     /// How long between two medals of a row lighting up.
     pub fn row_gap(&self) -> f32 {
@@ -97,6 +103,7 @@ impl SigilCue {
             SigilShow::Dock { .. } => 620.0,
             SigilShow::Brand { .. } | SigilShow::Crack { .. } => 1500.0,
             SigilShow::Seep { .. } => 1100.0,
+            SigilShow::Shut => 1900.0,
             SigilShow::Row { .. } => self.row_home() + self.medals.len() as f32 * 40.0 + 300.0,
             SigilShow::RollCall => {
                 let most = (0..2).map(|p| self.medals.iter().filter(|m| m.owner == p).count()).max().unwrap_or(0);
@@ -110,6 +117,7 @@ impl SigilCue {
         match &self.show {
             SigilShow::Rise { .. } => vec![(300.0, 3.0)],
             SigilShow::Brand { .. } => vec![(560.0, 6.0)],
+            SigilShow::Shut => vec![(Self::SHUTS[0], 9.0), (Self::SHUTS[1], 9.0)],
             SigilShow::Crack { .. } => vec![(380.0, 11.0)],
             SigilShow::Sealed { taken, .. } => {
                 let locks = (0..taken.len()).map(|n| (self.lock(n), 5.0));
@@ -126,6 +134,7 @@ impl SigilCue {
             SigilShow::Brand { .. } => vec![(0.0, Sfx::PackArcane, 0.6, 1.2), (540.0, Sfx::Activate, 1.0, 1.0), (560.0, Sfx::PackBoom, 0.4, 1.4)],
             SigilShow::Crack { .. } => vec![(0.0, Sfx::Whoosh, 0.7, 0.7), (370.0, Sfx::PackBoom, 0.8, 0.8), (380.0, Sfx::PackClank, 0.5, 0.7)],
             SigilShow::Seep { .. } => vec![(0.0, Sfx::PackSwell, 0.5, 0.7)],
+            SigilShow::Shut => vec![(0.0, Sfx::Whoosh, 0.6, 1.0), (Self::SHUTS[0], Sfx::PackClank, 1.0, 0.7), (Self::SHUTS[1], Sfx::PackClank, 1.0, 0.75), (1000.0, Sfx::Set, 0.8, 1.0)],
             SigilShow::Row { .. } => {
                 let lit = (0..self.medals.len()).map(|i| (420.0 + i as f32 * self.row_gap(), Sfx::Select, 0.7, 1.0 + 0.08 * i.min(8) as f32));
                 [(0.0, Sfx::Whoosh, 0.7, 1.1)].into_iter().chain(lit).collect()
@@ -163,7 +172,7 @@ impl SigilCue {
         match &self.show {
             SigilShow::Rise { link, .. } | SigilShow::Dock { link, .. } | SigilShow::Brand { link } | SigilShow::Crack { link, .. } | SigilShow::Seep { link, .. } => std::slice::from_ref(link),
             SigilShow::Row { links, .. } => links,
-            SigilShow::Stone | SigilShow::RollCall | SigilShow::Sealed { .. } => &[],
+            SigilShow::Stone | SigilShow::RollCall | SigilShow::Shut | SigilShow::Sealed { .. } => &[],
         }
     }
 
@@ -260,7 +269,7 @@ impl Fx {
     /// The Duel starts, before anything else in it: both players' sigils
     /// and curses are shown. `sealed`: which of the human's Relic Seal
     /// negates (places in `yours`), and that curse.
-    pub fn roll_call(&mut self, yours: Vec<Medal>, theirs: Vec<Medal>, sealed: Option<(Vec<usize>, Medal)>) {
+    pub fn roll_call(&mut self, yours: Vec<Medal>, theirs: Vec<Medal>, sealed: Option<(Vec<usize>, Medal)>, shut: bool) {
         if self.instant {
             return;
         }
@@ -284,6 +293,7 @@ impl Fx {
             None => cues.push(SigilCue { show: SigilShow::RollCall, medals: some(yours).into_iter().chain(some(theirs)).collect() }),
         }
         cues.retain(|c| !c.medals.is_empty());
+        cues.extend(self.medals.values().find(|m| shut && m.is(Own::Shutters)).map(|m| SigilCue { show: SigilShow::Shut, medals: vec![m.clone()] }));
         for (i, c) in cues.into_iter().enumerate() {
             self.queue.insert(i, c.cue());
             self.batch += 1;
@@ -387,12 +397,12 @@ mod tests {
         let mine: Vec<Medal> = (0..40).map(|n| medal(0, n)).collect();
         let mut fx = fx(&[]);
         push(&mut fx, &[Event::TurnStart { turn: 1, player: 0 }]);
-        fx.roll_call(mine.clone(), vec![curse.clone()], None);
+        fx.roll_call(mine.clone(), vec![curse.clone()], None, false);
         assert_eq!(shows(&fx), vec![(SigilShow::RollCall, SigilCue::ROW + 1)]);
         assert!(matches!(fx.queue[1].kind, CueKind::Banner(_)));
 
         let mut fx = Fx::new([8000, 8000]);
-        fx.roll_call(mine, vec![curse.clone()], Some(((0..40).step_by(2).collect(), curse)));
+        fx.roll_call(mine, vec![curse.clone()], Some(((0..40).step_by(2).collect(), curse)), false);
         assert_eq!(shows(&fx), vec![(SigilShow::Sealed { taken: (0..18).step_by(2).collect(), count: 20, every: false, more: 22 }, 18)]);
         assert!(fx.queue[0].dur < Duration::from_secs(5), "{:?}", fx.queue[0].dur);
     }

@@ -534,16 +534,18 @@ impl Painter<'_> {
 
     /// Effect damage or LP gained: the number beside each plate it is for.
     fn life(&mut self, l: &Life, ms: f32, plates: [[f32; 4]; 2], w: f32, h: f32, pal: Pal) {
-        let (u, t) = (h / 800.0, ms - l.hit());
+        let u = h / 800.0;
         let end = l.dur().as_secs_f32() * 1000.0;
-        for c in &l.who {
+        for c in l.changes() {
+            let back = l.back() == Some(c);
+            let t = ms - if back { l.returns() } else { l.hit() };
             let (r, d) = (plates[c.player], c.to - c.from);
             let weight = (d.abs() as f32 / 3000.0).min(1.0);
             if l.burn && c.player == HUMAN && d != 0 {
                 self.hurt((0.3 + 0.4 * weight) * (t / 80.0).clamp(0.0, 1.0) * (1.0 - (t - 200.0) / 500.0).clamp(0.0, 1.0), w, h);
             }
             // (Over a sigil's shield, its numbers are too.)
-            if t <= 0.0 || l.blocked.is_some() {
+            if t <= 0.0 || l.blocked.is_some() && !back {
                 continue;
             }
             let pop = 1.0 + 0.5 * (1.0 - t / 130.0).max(0.0);

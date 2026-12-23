@@ -13,12 +13,17 @@ const EMBER: Rgb = hex(0xfff2c4);
 /// The field darkens for the lights to be seen (under the HUD).
 pub fn dim(life: &Life, ms: f32, cam: &Camera) -> DrawItem {
     let end = life.dur().as_secs_f32() * 1000.0;
-    let a = 0.35 * env(ms, 0.0, 160.0, end - 380.0, end - 40.0);
+    let own = life.own.as_ref().filter(|_| life.blocked.is_none());
+    let a = own.map_or_else(|| 0.35 * env(ms, 0.0, 160.0, end - 380.0, end - 40.0), |o| super::sigil::own::dim(o, ms));
     DrawItem::Screen { rect: [0.0, 0.0, cam.width, cam.height], uv: [0.0; 4], tex: None, tint: [0.0, 0.02, 0.05, a] }
 }
 
-/// How lit up a player's plate is by it, 0 to 1.
-pub fn glow(life: &Life, ms: f32) -> f32 {
+/// How lit up `p`'s plate is by it, 0 to 1.
+pub fn glow(life: &Life, p: usize, ms: f32) -> f32 {
+    if life.back().is_some_and(|c| c.player == p) {
+        let at = life.returns();
+        return env(ms, at - 20.0, at + 80.0, at + 460.0, at + 860.0);
+    }
     // Nothing to it if a sigil stopped all of it.
     if life.blocked.as_ref().is_some_and(|b| b.left == 0) {
         return 0.0;
@@ -118,7 +123,7 @@ impl Draw<'_> {
         }
         let on = [x0, y0 + h * 0.6, x1, y1];
         self.rising(ms, life, on, 0.45, 110.0, 3.4, &[LIFE.a, LIFE.c]);
-        self.dot(((x0 + x1) / 2.0, (y0 + y1) / 2.0), 210.0, LIFE.a, 0.3 * glow(life, ms));
+        self.dot(((x0 + x1) / 2.0, (y0 + y1) / 2.0), 210.0, LIFE.a, 0.3 * glow(life, c.player, ms));
     }
 
     /// Sparks rising off `r` from the hit on, each `lives` s at most: the
@@ -154,12 +159,12 @@ mod tests {
         let plates = [hud::human_plate(800.0, true), hud::opponent_plate(1280.0, true)];
         for burn in [true, false] {
             let d = if burn { -1000 } else { 1000 };
-            let life = Life { burn, who: (0..2).map(|player| LpChange { player, from: 4000, to: 4000 + d }).collect(), by: Some(CardRef::spell_trap(0, 2)), sigil: None, blocked: None };
+            let life = Life { burn, who: (0..2).map(|player| LpChange { player, from: 4000, to: 4000 + d }).collect(), by: Some(CardRef::spell_trap(0, 2)), sigil: None, blocked: None, own: None };
             let at = |ms| draw_life(&life, ms, &cam, &t, TexId::fake(99), plates).len();
             assert!(at(life.hit() - 40.0) > 20 && at(life.hit() + 60.0) > 20);
             assert_eq!(at(life.dur().as_secs_f32() * 1000.0 + 1.0), 0);
-            assert_eq!(glow(&life, 0.0), 0.0);
-            assert_eq!(glow(&life, life.hit() + 100.0), 1.0);
+            assert_eq!(glow(&life, life.who[0].player, 0.0), 0.0);
+            assert_eq!(glow(&life, life.who[0].player, life.hit() + 100.0), 1.0);
         }
     }
 }
