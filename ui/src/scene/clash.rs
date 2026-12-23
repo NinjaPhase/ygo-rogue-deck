@@ -21,6 +21,7 @@ use super::layout::Placement;
 use super::{HUMAN, arrow_ends, hud, zone_rect};
 use crate::fx::{Cast, Clash, Control, Equipped, LinkView, Ruin, Stamp, StatChange, Travel, Turned, Wreck};
 
+pub mod ace;
 pub mod alter;
 pub mod cast;
 pub mod life;
@@ -77,6 +78,8 @@ pub enum Playing {
     Wreck(Wreck),
     Ruin(Ruin),
     Summon(SummonView),
+    /// An ace's cut-in: drawn over everything, by [`ace::cut_in`].
+    CutIn(ace::CutIn),
     Cast(Cast),
     Field(crate::fx::FieldTurn),
     Stamp(Stamp),
@@ -113,7 +116,7 @@ impl ClashView {
             Playing::Ruin(x) => x.cards.iter().any(|c| c.wreck.ghost.at == r),
             Playing::Summon(s) => s.summon.cards.iter().any(|c| c.at == r),
             Playing::Cast(c) => c.at == r,
-            Playing::Field(_) => false,
+            Playing::Field(_) | Playing::CutIn(_) => false,
             Playing::Stamp(s) => s.at == r,
             Playing::Equip(e) => e.from == r || e.to.at == r,
             Playing::Stats(cs) => cs.iter().any(|c| c.body.at == r),
@@ -285,6 +288,7 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
         Playing::Wreck(w) => d.wreck(w, home(w.ghost.at, w.ghost.defense), view.ms, 1.0, view.lights[0]),
         Playing::Ruin(r) => d.ruin(r, view.ms),
         Playing::Summon(s) => d.summon(s, view.ms, start),
+        Playing::CutIn(_) => {}
         Playing::Cast(c) => d.cast(c, view.ms, start),
         Playing::Field(f) => d.surge(f, view.ms),
         Playing::Stamp(s) => d.stamp(s, view.ms),

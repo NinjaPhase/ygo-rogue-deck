@@ -217,6 +217,11 @@ fn playing(b: &Battle, now: Instant) -> Option<ClashView> {
             let view = SummonView { summon: s.clone(), level: level(first), used: s.used.iter().map(|w| level(w.ghost.card)).collect() };
             Some(ClashView { playing: Playing::Summon(view), ms, lights: [of(first); 2], tokens: Vec::new() })
         }
+        CueKind::CutIn(card) => {
+            let c = b.duel.card(*card)?;
+            let view = clash::ace::CutIn { card: *card, name: c.name.clone(), level: c.level, atk: c.atk, def: c.def };
+            Some(ClashView { playing: Playing::CutIn(view), ms, lights: [of(*card); 2], tokens: Vec::new() })
+        }
         CueKind::Cast(c) => Some(ClashView { playing: Playing::Cast(c.clone()), ms, lights: [of(c.card); 2], tokens: Vec::new() }),
         CueKind::Field(f) => Some(ClashView { playing: Playing::Field(*f), ms, lights: [of(f.card.unwrap_or(0)); 2], tokens: Vec::new() }),
         CueKind::Stamp(s) => Some(ClashView { playing: Playing::Stamp(*s), ms, lights: [of(s.card); 2], tokens: Vec::new() }),
@@ -254,7 +259,7 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
     }
     match b.fx.current(now) {
         Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
-        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_) | CueKind::Travel(_) | CueKind::Shuffle(_), _)) => v.clash = clash_view(b, now),
+        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::CutIn(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_) | CueKind::Travel(_) | CueKind::Shuffle(_), _)) => v.clash = clash_view(b, now),
         Some((CueKind::Life(l), _)) => v.life = b.fx.current_ms(now).map(|(_, ms)| (l.clone(), ms)),
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),

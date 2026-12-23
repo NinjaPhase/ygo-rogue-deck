@@ -30,7 +30,6 @@ window.CARD_FX_ACES = [
     [37267041, "Silent Swordsman LV7", 7, 2800, 1000, "light", "deck"],
     [72443568, "Silent Magician LV8", 8, 3500, 1000, "light", "deck"],
     [78193831, "Buster Blader", 7, 2600, 2300, "earth", "tribute"],
-    [31560081, "Magician of Faith", 1, 300, 400, "light", "flip"],
   ]],
   ["Maximillion Pegasus", [
     [53183600, "Blue-Eyes Toon Dragon", 8, 3000, 2500, "light", "hand"],
@@ -42,8 +41,6 @@ window.CARD_FX_ACES = [
   ]],
   ["Ryou Bakura", [
     [97642679, "Dark Master - Zorc", 8, 2700, 1500, "dark", "ritual", [96420087]],
-    [33508719, "Morphing Jar", 2, 700, 600, "earth", "flip"],
-    [54652250, "Man-Eater Bug", 2, 450, 600, "earth", "flip"],
   ]],
   ["Marik Ishtar", [
     [10000010, "The Winged Dragon of Ra", 10, -1, -1, "divine", "tribute!"],
@@ -69,7 +66,6 @@ window.CARD_FX_ACES = [
   ["Mako Tsunami", [
     [37721209, "Levia-Dragon - Daedalus", 7, 2600, 1500, "water", "tribute"],
     [3643300, "The Legendary Fisherman", 5, 1850, 1600, "water", "tribute"],
-    [93920745, "Penguin Soldier", 2, 750, 500, "water", "flip"],
   ]],
   ["Espa Roba", [
     [77585513, "Jinzo", 6, 2400, 1500, "dark", "tribute"],

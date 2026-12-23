@@ -15,9 +15,9 @@ const GOLD: Rgb = hex(0xffd34d);
 
 pub(super) const YOURS: Lights = Lights { a: hex(0x19f0ff), b: hex(0xa9fbff), c: WHITE };
 pub(super) const THEIRS: Lights = Lights { a: hex(0xff2bd6), b: hex(0xff9bea), c: hex(0xfff0fc) };
-const TRIBUTE: Lights = Lights { a: GOLD, b: hex(0xfff3b0), c: WHITE };
+pub(super) const TRIBUTE: Lights = Lights { a: GOLD, b: hex(0xfff3b0), c: WHITE };
 pub(super) const GATE: Lights = Lights { a: hex(0xb45cff), b: hex(0xff7ae6), c: hex(0xf6e6ff) };
-const RITUAL: Lights = Lights { a: hex(0x3f8bff), b: hex(0x9cc8ff), c: hex(0xeef6ff) };
+pub(super) const RITUAL: Lights = Lights { a: hex(0x3f8bff), b: hex(0x9cc8ff), c: hex(0xeef6ff) };
 pub(super) const FLIP: Lights = Lights { a: hex(0xffa63b), b: hex(0xffd79a), c: hex(0xfff6e6) };
 pub(super) const SPELL: Lights = Lights { a: hex(0x1fd6a0), b: hex(0x8dffdc), c: hex(0xeafff8) };
 pub(super) const PINK: Rgb = hex(0xffd0ea);
@@ -37,7 +37,7 @@ impl SummonView {
     /// shows from then on.
     pub fn settled(&self, r: CardRef, ms: f32) -> bool {
         let s = &self.summon;
-        s.cards.iter().position(|c| c.at == r).is_none_or(|i| s.motion(i, ms) >= s.hit() + 180.0)
+        s.cards.iter().position(|c| c.at == r).is_none_or(|i| s.motion(i, ms) >= s.hit() + if s.meteor().is_some() { 420.0 } else { 180.0 })
     }
 }
 
@@ -67,7 +67,7 @@ pub(super) fn between(a: Pose, b: Pose, k: f32, arc: f32) -> Pose {
 }
 
 /// Over zone `at`, `z` mockup pixels up, facing the camera.
-fn held_up(at: CardRef, z: f32, tip: f32, s: f32, face_down: bool) -> Pose {
+pub(super) fn held_up(at: CardRef, z: f32, tip: f32, s: f32, face_down: bool) -> Pose {
     let (x, y) = zone_rect(at).map_or((FIELD_X, 0.0), |z| z.center());
     // Face down, the same plane seen from behind.
     let (rx, ry) = if face_down { (-FACE * tip, PI) } else { (FACE * tip, 0.0) };
@@ -75,7 +75,7 @@ fn held_up(at: CardRef, z: f32, tip: f32, s: f32, face_down: bool) -> Pose {
 }
 
 /// Where a card used for the Summon was.
-fn was(s: &Summon, g: &crate::fx::Ghost) -> Pose {
+pub(super) fn was(s: &Summon, g: &crate::fx::Ghost) -> Pose {
     let p = g.at.player;
     match g.at.loc {
         Location::Hand => in_hand(p, g.at.idx, s.hands[p]),
@@ -90,6 +90,9 @@ pub(super) fn in_hand(p: usize, i: usize, len: usize) -> Pose {
 impl Draw<'_> {
     pub(super) fn summon(&mut self, v: &SummonView, ms: f32, start: Option<Placement>) {
         let s = &v.summon;
+        if let Some(a) = s.meteor() {
+            return self.meteor(v, a, ms, start);
+        }
         let t = s.motion(0, ms);
         // The field steps back.
         let dim = match s.how {
@@ -124,10 +127,21 @@ impl Draw<'_> {
                 Arrive::Special => self.gated(c, t, ms),
                 // All together, above.
                 Arrive::Revive => {}
-                Arrive::Flip => self.flipped(c, t),
+                Arrive::Flip => {
+                    self.flipped(c, t);
+                    if let Some(a) = s.ace {
+                        if a.cut_in {
+                            self.screen(NIGHT, super::ace::DIM * (1.0 - seg(t, 0.0, 300.0)));
+                        }
+                        let (x, y) = zone_rect(c.at).map_or((0.0, 0.0), |z| z.center());
+                        self.shock(t - 560.0, x, y, 240.0, super::ace::glow(a.element).a, 0.8, 4.0);
+                    }
+                }
                 Arrive::Set => self.locked(c, t, from),
                 Arrive::Fusion => self.vortex(s, c, t, ms),
-                Arrive::Ritual => self.stars(v, c, t, ms, from),
+                Arrive::Ritual => {
+                    self.stars(v, c, t, ms, from);
+                }
                 Arrive::Token => self.pop(c, t, i as u32),
             }
         }
@@ -235,7 +249,7 @@ impl Draw<'_> {
     }
 
     /// Cracks running out over the field.
-    fn cracks(&mut self, x: f32, y: f32, r: f32, l: Lights, a: f32) {
+    pub(super) fn cracks(&mut self, x: f32, y: f32, r: f32, l: Lights, a: f32) {
         if a <= 0.003 || r <= 0.0 {
             return;
         }
@@ -256,7 +270,7 @@ impl Draw<'_> {
         }
     }
 
-    fn lightning(&mut self, a: P2, b: P2, seed: u32, c: Rgb, al: f32) {
+    pub(super) fn lightning(&mut self, a: P2, b: P2, seed: u32, c: Rgb, al: f32) {
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let len = (dx * dx + dy * dy).sqrt().max(1.0);
         let pts: Vec<P2> = (0..=9u32)
@@ -404,6 +418,21 @@ impl Draw<'_> {
     /// Fusion: a vortex takes the materials in, and the Fusion Monster
     /// flies out of it to its zone.
     fn vortex(&mut self, s: &Summon, c: &Arrival, t: f32, ms: f32) {
+        let mid = self.whirl(s, t, ms);
+        if t > 1090.0 {
+            let show = Pose { p: mid + v3(0.0, 0.1, 0.5), rx: FACE, ry: 0.0, rz: 0.0, s: 2.0 };
+            let p = if t < 1690.0 {
+                Pose { s: 2.0 * out_back(seg(t, 1090.0, 1330.0)).max(0.03), ry: (1.0 - out_cubic(seg(t, 1090.0, 1400.0))) * -2.4, ..show }
+            } else {
+                between(show, lying(c.at, c.defense, c.face_down), in_cubic(seg(t, 1690.0, 1800.0)), 0.0)
+            };
+            self.card(self.near(c.at, c.card), p, (1.0 - seg(t, 1100.0, 1400.0)).max(env(t, 1790.0, 1805.0, 1810.0, 2000.0)), 1.0 - seg(t, 1850.0, 2200.0), GATE.a);
+        }
+        self.land(c.at, t - 1800.0, GATE, 1.5);
+    }
+
+    /// The vortex, till it bursts (at 1080); its middle.
+    pub(super) fn whirl(&mut self, s: &Summon, t: f32, ms: f32) -> Vec3 {
         let mid = v3(FIELD_X - 0.25, -0.15, 0.8);
         self.hole(mid, 120.0 * out_cubic(seg(t, 220.0, 620.0)) * (1.0 - in_cubic(seg(t, 1200.0, 1480.0))), GATE, env(t, 220.0, 420.0, 1200.0, 1480.0), ms * 1.8);
         let n = s.used.len().max(1) as f32;
@@ -429,21 +458,13 @@ impl Draw<'_> {
                 self.lightning(at, (at.0 + q.cos() * 120.0 * self.k, at.1 + q.sin() * 80.0 * self.k), step + i * 9, GATE.b, 0.8);
             }
         }
-        if t > 1090.0 {
-            let show = Pose { p: mid + v3(0.0, 0.1, 0.5), rx: FACE, ry: 0.0, rz: 0.0, s: 2.0 };
-            let p = if t < 1690.0 {
-                Pose { s: 2.0 * out_back(seg(t, 1090.0, 1330.0)).max(0.03), ry: (1.0 - out_cubic(seg(t, 1090.0, 1400.0))) * -2.4, ..show }
-            } else {
-                between(show, lying(c.at, c.defense, c.face_down), in_cubic(seg(t, 1690.0, 1800.0)), 0.0)
-            };
-            self.card(self.near(c.at, c.card), p, (1.0 - seg(t, 1100.0, 1400.0)).max(env(t, 1790.0, 1805.0, 1810.0, 2000.0)), 1.0 - seg(t, 1850.0, 2200.0), GATE.a);
-        }
-        self.land(c.at, t - 1800.0, GATE, 1.5);
+        mid
     }
 
     /// Ritual: the Tributes give up their Level stars, which fill the
     /// places over the Ritual Monster's shadow till it's real.
-    fn stars(&mut self, v: &SummonView, c: &Arrival, t: f32, ms: f32, from: Option<Pose>) {
+    /// (An ace leaves as a meteor from up there, at 1720.) Where it's held.
+    pub(super) fn stars(&mut self, v: &SummonView, c: &Arrival, t: f32, ms: f32, from: Option<Pose>) -> Pose {
         const REAL: f32 = 1480.0;
         let s = &v.summon;
         let rest = lying(c.at, c.defense, c.face_down);
@@ -455,12 +476,19 @@ impl Draw<'_> {
         let start = from.unwrap_or(Pose { s: 0.3, ..up });
         let p = if t < 1720.0 { between(start, up, in_out(seg(t, 420.0, 720.0)), 60.0) } else { between(up, rest, in_cubic(seg(t, 1720.0, 1820.0)), 0.0) };
         let white = env(t, 1470.0, 1490.0, 1500.0, 1720.0).max(env(t, 1810.0, 1825.0, 1830.0, 2000.0));
-        self.card(self.near(c.at, c.card), p, 0.0, if t < REAL { 0.5 * seg(t, 420.0, 720.0) } else { 1.0 - seg(t, 1950.0, 2250.0) }, RITUAL.a);
+        let ace = s.ace.is_some();
+        let white = if ace { white.max(in_cubic(seg(t, 1630.0, 1720.0))) } else { white };
+        let here = !ace || t < 1720.0;
+        if here {
+            self.card(self.near(c.at, c.card), p, 0.0, if t < REAL { 0.5 * seg(t, 420.0, 720.0) } else { 1.0 - seg(t, 1950.0, 2250.0) }, RITUAL.a);
+        }
         // Only its shadow, till it's paid for.
         let q = p.corners(1.0);
         let q = [q[0], q[1], q[3], q[2]].map(|v| self.px(v));
         self.poly(&q, hex(0x041232), 0.86 * seg(t, 520.0, 720.0) * (1.0 - seg(t, REAL, 1600.0)), Blend::Normal);
-        self.poly(&q, WHITE, white, Blend::Light);
+        if here {
+            self.poly(&q, WHITE, white, Blend::Light);
+        }
 
         // The Tributes, to either side of it.
         let spots: Vec<Pose> = (0..s.used.len())
@@ -509,7 +537,10 @@ impl Draw<'_> {
             self.dot(p, 18.0 + 16.0 * env(t, at + 220.0, at + 260.0, at + 270.0, at + 420.0), GOLD, lerp(0.15, 0.45, e) * seen);
             self.level_star(p, lerp(7.0, 12.0, e), GOLD, seen);
         }
-        self.land(c.at, t - 1820.0, RITUAL, 1.5);
+        if !ace {
+            self.land(c.at, t - 1820.0, RITUAL, 1.5);
+        }
+        up
     }
 
     /// The place of star `i` of `n`, over the card's top edge.
@@ -557,7 +588,7 @@ impl Draw<'_> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::fx::Ghost;
 
@@ -585,7 +616,7 @@ mod tests {
         }
     }
 
-    fn view(how: Arrive, player: usize, cards: usize) -> SummonView {
+    pub(in crate::scene::clash) fn view(how: Arrive, player: usize, cards: usize) -> SummonView {
         let ghost = |at| Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, aloft: false, to: CardRef::new(at.player, Location::Grave, 0) };
         let pile = Some(CardRef::new(player, Location::Grave, 0));
         SummonView {
@@ -597,6 +628,7 @@ mod tests {
                 used: [CardRef::monster(player, 3), CardRef::hand(player, 2), CardRef::new(player, Location::Deck, 0)].map(|at| Wreck { ghost: ghost(at), pile }).to_vec(),
                 spell: Some(CardRef::spell_trap(player, 4)),
                 hands: [5, 5],
+                ace: None,
             },
             level: 8,
             used: vec![4, 6, 1],

@@ -136,7 +136,7 @@ window.CARD_FX_PICKS = kit => {
     if (attr === 'divine') { kit.pillar(0, Y0, 90, 800, el, env(t, 0, 40, 400, 900)); add(() => { for (let i = 0; i < 6; i++) { const u = t - i * 70; if (u > 0 && u < 240) bolt([x + (rnd(7, i) - .5) * 700, -40], [x + (rnd(7, i, 1) - .5) * 260, y + (rnd(7, i, 2) - .5) * 90], i + (u / 60 | 0), i % 2 ? el.a : '#ff6a3b', 5, 1 - u / 240, 46); } }); }
   }
   // `again`: a second time in the same Duel, without the cut-in.
-  const DEFAULT = { tribute: ID.bewd, hand: 72989439, deck: 37267041, grave: 53839837, fusion: 11901678, ritual: ID.bls, flip: 54652250, again: ID.bewd };
+  const DEFAULT = { tribute: ID.bewd, hand: 72989439, deck: 37267041, grave: 53839837, fusion: 11901678, ritual: ID.bls, flip: 62121, again: ID.bewd };
   const can = (m, c) => c === 'again' || m.from === c || (!m.only && ['hand', 'deck', 'grave'].includes(c));
   // Each Summon up to where the meteor leaves: `at0` when, `src` from which
   // pose, `scene` what the board needs, and what's drawn, from its own time.

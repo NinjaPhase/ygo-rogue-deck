@@ -46,7 +46,7 @@ fn arc(a: P2, b: P2, most: f32, k: f32) -> f32 {
 
 impl Draw<'_> {
     /// A soft dot of colour, not light.
-    fn flame(&mut self, at: P2, r: f32, c: Rgb, a: f32) {
+    pub(super) fn flame(&mut self, at: P2, r: f32, c: Rgb, a: f32) {
         let n = self.items.len();
         self.dot(at, r, c, a);
         if let Some(DrawItem::Poly { blend, .. }) = self.items.get_mut(n) {

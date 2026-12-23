@@ -945,6 +945,10 @@ impl Renderer {
             let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
             let start = self.left_hand.filter(|&(to, _)| c.draws(to)).map(|(_, from)| from);
             items.extend(clash::draw(c, &cam, &self.textures, dot, start, &self.left_for_pile));
+            if let clash::Playing::CutIn(v) = &c.playing {
+                let art = self.textures.art(v.card, &mut self.gpu);
+                items.extend(clash::ace::cut_in(v, c.ms, c.lights[0], &cam, &self.textures, dot, art, &mut self.font));
+            }
         }
         if !view.fx.clash.as_ref().is_some_and(|c| matches!(c.playing, clash::Playing::Travel(_))) {
             self.left_for_pile.clear();

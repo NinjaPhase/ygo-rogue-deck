@@ -5,7 +5,7 @@
 //! The duel waits for the cues: the AI and the human act only once
 //! [`Fx::busy`] is false.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use duel_core::card::CardKind;
@@ -15,11 +15,13 @@ use duel_core::*;
 use crate::scene::HUMAN;
 use crate::sound::Sfx;
 
+mod ace;
 mod alter;
 mod cast;
 mod life;
 mod ruin;
 mod travel;
+pub use ace::{Ace, Element, face};
 pub use alter::{Body, Control, Equipped, StatChange, Turned, Worn};
 pub use cast::{FieldTurn, Cast, CastKind, LinkView, Linked, Stamp, UNLINK};
 pub use life::{Life, LpChange};
@@ -128,6 +130,8 @@ pub enum CueKind {
     Stats(Vec<StatChange>),
     /// A monster Summoned or a card Set: how it reaches its zone.
     Summon(Summon),
+    /// An ace's artwork crossing the screen, before its Summon.
+    CutIn(CardId),
     /// A monster going to another Monster Zone (Change of Heart: to the
     /// other side of the field, and back). It is drawn where it was until
     /// this starts; its new zone stays empty till then.
@@ -305,6 +309,8 @@ pub struct Summon {
     pub spell: Option<CardRef>,
     /// The size of each player's hand before.
     pub hands: [usize; 2],
+    /// An ace: a meteor brings it.
+    pub ace: Option<Ace>,
 }
 
 impl Summon {
@@ -314,6 +320,9 @@ impl Summon {
 
     /// When it lands.
     pub fn hit(&self) -> f32 {
+        if self.meteor().is_some() {
+            return self.meteor_hit();
+        }
         match self.how {
             Arrive::Normal => 470.0,
             Arrive::Tribute => Self::CRUSH,
@@ -328,6 +337,9 @@ impl Summon {
     }
 
     fn end(&self) -> f32 {
+        if self.meteor().is_some() {
+            return self.meteor_hit() + 1040.0;
+        }
         match self.how {
             Arrive::Normal => 900.0,
             Arrive::Tribute => 1650.0,
@@ -347,6 +359,10 @@ impl Summon {
 
     /// The opponent's: when it is held up, and for how long.
     fn pause(&self, i: usize) -> (f32, f32) {
+        // An ace has been seen by then.
+        if self.ace.is_some() {
+            return (0.0, 0.0);
+        }
         let at = match self.how {
             Arrive::Normal => 335.0,
             Arrive::Tribute => 715.0,
@@ -379,6 +395,9 @@ impl Summon {
 
     /// When what it used has reached its pile.
     fn used_arrives(&self) -> f32 {
+        if self.meteor().is_some() {
+            return self.meteor_used();
+        }
         match self.how {
             Arrive::Tribute => Self::CRUSH + Wreck::ARRIVES,
             Arrive::Ritual => Self::OFFERED + Wreck::ARRIVES,
@@ -388,8 +407,11 @@ impl Summon {
     }
 
     /// The jolts of the field: when, how many pixels.
-    fn jolts(&self) -> &'static [(f32, f32)] {
-        match self.how {
+    fn jolts(&self) -> Vec<(f32, f32)> {
+        if let Some(a) = self.meteor() {
+            return vec![(self.leaves(), 6.0), (self.meteor_hit(), if a.element == Element::Divine { 30.0 } else { 22.0 })];
+        }
+        let own: &[(f32, f32)] = match self.how {
             Arrive::Normal => &[(470.0, 5.0)],
             Arrive::Tribute => &[(960.0, 15.0)],
             Arrive::Special => &[(880.0, 5.0)],
@@ -399,10 +421,14 @@ impl Summon {
             Arrive::Ritual => &[(1820.0, 9.0)],
             Arrive::Set => &[(470.0, 3.0)],
             Arrive::Token => &[],
-        }
+        };
+        own.to_vec()
     }
 
     fn sounds(&self) -> Vec<TimedSound> {
+        if let Some(a) = self.meteor() {
+            return self.meteor_sounds(a);
+        }
         let one: &[TimedSound] = match self.how {
             Arrive::Normal => &[(0.0, Sfx::Whoosh, 0.6, 1.0), (440.0, Sfx::Summon, 1.0, 1.0)],
             Arrive::Tribute => &[(0.0, Sfx::Whoosh, 0.6, 1.0), (360.0, Sfx::Set, 1.0, 1.0), (900.0, Sfx::Summon, 1.0, 1.0), (960.0, Sfx::PackBoom, 0.9, 0.9)],
@@ -574,6 +600,8 @@ pub struct Fx {
     fought: Vec<(CardRef, CardId)>,
     /// What each card activated is (see [`Fx::learn`]).
     kinds: HashMap<CardId, CardKind>,
+    /// The aces that have cut in, in this Duel.
+    entered: HashSet<CardId>,
     /// The event, of those being queued, that went with the activation
     /// before it (Kuriboh's discard).
     paid: Option<usize>,
@@ -614,6 +642,7 @@ impl Fx {
             mixed: Vec::new(),
             fought: Vec::new(),
             kinds: HashMap::new(),
+            entered: HashSet::new(),
             paid: None,
             mats: Vec::new(),
             links: Vec::new(),
@@ -720,6 +749,7 @@ impl Fx {
                 CueKind::Clash(ref c) => self.timed = c.sounds(),
                 CueKind::Ruin(ref r) => self.timed = r.sounds(),
                 CueKind::Summon(ref s) => self.timed = s.sounds(),
+                CueKind::CutIn(_) => self.timed = Ace::cut_in_sounds(),
                 CueKind::Stamp(ref s) => self.timed = s.sounds(),
                 CueKind::Field(FieldTurn { card: Some(_), .. }) => self.timed = vec![(0.0, Sfx::PackSwell, 1.0, 1.0), (60.0, Sfx::Whoosh, 0.8, 0.7)],
                 CueKind::Cast(ref c) => {
@@ -938,7 +968,7 @@ impl Fx {
         let (c, ms) = match self.current_ms(now) {
             Some((CueKind::Clash(c), ms)) => (c, ms),
             Some((CueKind::Summon(s), ms)) => {
-                let all = (0..s.cards.len()).flat_map(|i| s.jolts().iter().map(move |&(at, amp)| (s.motion(i, ms) - at, amp)));
+                let all = (0..s.cards.len()).flat_map(|i| s.jolts().into_iter().map(move |(at, amp)| (s.motion(i, ms) - at, amp)));
                 return jolted(all);
             }
             Some((CueKind::Cast(c), ms)) => {
@@ -1195,7 +1225,7 @@ impl Fx {
             Arrival { from: (0..hand.len()).find(|&i| left && hand[i] == card).map(|i| (i, 0)), ..arrival(card, at, set) }
         };
         let summon = |how: Arrive, card: Arrival, used: Vec<Wreck>, spell: Option<CardRef>| {
-            let s = Summon { how, cards: vec![card], used, spell, hands };
+            let s = Summon { how, cards: vec![card], used, spell, hands, ace: None };
             Cue::new(CueKind::Summon(s.clone()), s.dur(), None)
         };
         for (i, e) in events.iter().enumerate() {
@@ -1624,11 +1654,17 @@ impl Fx {
                 }
                 Event::SpecialSummon { player, card, zone } => {
                     let at = CardRef::monster(*player, *zone);
-                    let to = Arrival { grave: travel::revived(before, after, at, *card), ..arrival(*card, at, false) };
+                    let mut to = Arrival { grave: travel::revived(before, after, at, *card), ..arrival(*card, at, false) };
+                    let ace = Ace::of(*card).is_some();
+                    if ace && to.grave.is_none() {
+                        to.from = played(*card, at, false).from;
+                    }
                     let how = if to.grave.is_some() { Arrive::Revive } else { Arrive::Special };
                     // Several at once: one just after another.
                     if let Some(Cue { kind: CueKind::Summon(s), dur, .. }) = self.queue.back_mut()
                         && s.how == how
+                        && s.ace.is_none()
+                        && !ace
                     {
                         s.cards.push(to);
                         *dur = s.dur();
@@ -1803,6 +1839,10 @@ impl Fx {
                     _ => None,
                 };
                 g.face_down |= was.is_some_and(|f| f.card == g.card && !f.position.is_face_up()) && activated.is_none_or(|(_, z)| z != g.at);
+            }
+            if let CueKind::Summon(s) = &mut cue.kind {
+                self.entrance(s, before, after);
+                cue.dur = s.dur();
             }
             // What was negated breaks up under its stamp.
             if let CueKind::ToGrave(g) = cue.kind

@@ -476,6 +476,12 @@ impl Textures {
         self.full.get(&id).copied().unwrap_or_else(|| self.card(id))
     }
 
+    /// Card `id`'s artwork alone, loaded on first use.
+    pub fn art(&mut self, id: CardId, gpu: &mut Gpu) -> Option<TexId> {
+        let path = self.img_dir.join(format!("{id}.jpg"));
+        self.file(&path, gpu)
+    }
+
     /// The picture at `path`, loaded on first use (`None`: not there).
     pub fn file(&mut self, path: &Path, gpu: &mut Gpu) -> Option<TexId> {
         if let Some(&t) = self.files.get(path) {

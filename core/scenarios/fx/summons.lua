@@ -2,13 +2,13 @@ scenario {
   name = "Summons and Sets each arrive in their own way",
   desc = "Mid-effect pictures of a Tribute Summon, a Set, a Flip Summon, a Ritual Summon (Tributes from the hand and the field) and a Special Summon.",
   p0 = {
-    hand = { "Blue-Eyes White Dragon", "Trap Hole", "Black Luster Ritual", "Black Luster Soldier", "Summoned Skull", "Monster Reborn" },
+    hand = { "Hyozanryu", "Trap Hole", "Black Luster Ritual", "Black Luster Soldier", "Summoned Skull", "Monster Reborn" },
     monsters = { { "Celtic Guardian", zone = 0 }, { "Silver Fang", zone = 1 }, { "Giant Soldier of Stone", "set", zone = 3 }, { "Sangan", zone = 4 } },
     grave = { "Gemini Elf" },
   },
 }
-summon("Blue-Eyes White Dragon", { 1, 0 })
-expect_card(mon(0, 1), "Blue-Eyes White Dragon", "in the first Tribute's zone")
+summon("Hyozanryu", { 1, 0 })
+expect_card(mon(0, 1), "Hyozanryu", "in the first Tribute's zone")
 shot("tributes stacked", { settle = false, ms = 600 })
 shot("the stack broken", { settle = false, ms = 500 })
 expect(grave(0):has "Silver Fang", "tributed")
@@ -29,6 +29,7 @@ pick(mon(0, 4))
 if prompt().kind == "Pick" then pass() end
 pass_until(0, "ChoosePosition")
 act('{"ChoosePosition":{"defense":false}}')
-shot("their Level stars", { settle = false, ms = 1100 })
+-- (An ace: its cut-in is first.)
+shot("their Level stars", { settle = false, ms = 2120 })
 expect_event { name = "RitualSummon", card = "Black Luster Soldier" }
 shot "after"
