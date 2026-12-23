@@ -899,7 +899,7 @@ impl Duel {
                 self.lasting.lucky_used.push(t.uid);
             }
             let c = Pending { player: q, source: r, card: id, trigger: Trigger::Later, trigger_card: Some(answered), is, trigger_id: self.tracked(answered), effect };
-            ev.push(Event::Activate { player: q, card: id, targets: Vec::new(), link: self.chain.len() + 1 });
+            ev.push(Event::Activate { player: q, card: id, targets: Vec::new(), link: self.chain.len() + 1, from: Some(r) });
             self.chain.push(Link::of(&c, Vec::new()));
             self.lasting.activated.push((q, self.turn));
             self.note_coin_watchers();
