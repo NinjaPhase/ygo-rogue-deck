@@ -83,6 +83,10 @@ pub struct EffectScript {
     pub category: u16,
     pub activation: Option<u16>,
     pub resolution: u16,
+    /// How many coins it tosses (`Op::Coins`): Lucky Chance, Proton Blast.
+    pub coins: u16,
+    /// Its resolution reads what its cost did (`Op::CostFeeds`).
+    pub cost_feeds: bool,
     /// Its resolution changes a player's LP (a player is its target).
     pub player_target: bool,
     /// It affects 1 player (rule `affects-one-player`): its resolution
@@ -214,6 +218,8 @@ pub fn read_card(bytes: &[u8]) -> Result<CardScript, String> {
             (Op::Condition, Some(e)) => e.conditions.push(a(0)),
             (Op::Requires, Some(e)) => e.requires.push(a(0)),
             (Op::Category, Some(e)) => e.category |= a(0),
+            (Op::Coins, Some(e)) => e.coins = a(0),
+            (Op::CostFeeds, Some(e)) => e.cost_feeds = true,
             (Op::Lasts, Some(e)) => e.lasts = Some([a(0), a(1)]),
             (Op::Continuous, Some(e)) => {
                 let n = |k: usize| match i.args[k] {
@@ -475,7 +481,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             // What a Set Trap answers once the duel is open again (Numinous
             // Healer, Michizure, Gust, Shadow of Eyes).
             // A Set Trap's activation on a draw (Appropriate).
-            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD, event::DESTROYED_BY_BATTLE, event::MONSTER_TO_DEFENSE].contains(&ev)
+            Some([ev, w, k]) if [event::TOOK_DAMAGE, event::DIRECT_DAMAGE, event::TO_GRAVEYARD, event::DESTROYED, event::SET, event::RETURNED, event::HAND_DISCARD, event::DESTROYED_BY_BATTLE, event::MONSTER_TO_DEFENSE, event::COUNTER_NEGATED].contains(&ev)
                 || ev == event::EQUIPPED && w != 0
                 || ev == event::DREW && card.kind == CardKind::Trap && i == 0 =>
             {
@@ -619,6 +625,14 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
                 continuous::ONE_ATTACKER => Continuous::OneAttacker,
                 continuous::NO_TRIBUTE_ALONE => Continuous::NoTributeAlone,
                 continuous::NO_TRIBUTE_SUMMON => Continuous::NoTributeSummon,
+                continuous::NO_EXTRA_DECK_SUMMONS => Continuous::NoExtraDeckSummons,
+                continuous::GEMINI => Continuous::Gemini,
+                continuous::JUDGES_OPPONENT_EFFECTS => Continuous::JudgesOpponentEffects,
+                continuous::AFTER_COIN_EFFECTS => Continuous::AfterCoinEffects,
+                continuous::CALLS_ONE_COIN_MONSTER_EFFECTS => Continuous::CallsOneCoinMonsterEffects,
+                continuous::SETS_DESTROYED_TRAP_MONSTERS => Continuous::SetsDestroyedTrapMonsters,
+                continuous::BORROWS_GRAVEYARD_TRAP => Continuous::BorrowsGraveyardTrap,
+                continuous::INDESTRUCTIBLE_ONCE_PER_TURN => Continuous::IndestructibleOncePerTurn,
                 continuous::NO_GRAVE_BANISH => Continuous::NoGraveBanish { who: controller(w) },
                 continuous::NO_HAND_LIMIT => Continuous::NoHandLimit,
                 continuous::GAIN_DAMAGE => Continuous::GainDamage { n: x },
@@ -689,7 +703,8 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
         d.player_target = e.player_target;
         d.one_player = e.one_player;
         d.summons = e.summons;
-        d.field_effect = e.from == Some(super::op::FROM_FIELD) && card.kind != CardKind::Monster;
+        // A monster's `procedure: true; from: field;` is its Gemini Summon.
+        d.field_effect = e.from == Some(super::op::FROM_FIELD) && (card.kind != CardKind::Monster || e.procedure);
         d.face_down_too = e.from == Some(super::op::FROM_FACE_DOWN) && card.kind == CardKind::Monster;
         d.from_grave = e.from == Some(super::op::FROM_GRAVE);
         d.script = ScriptRef { effect: i as u16, category: e.category };

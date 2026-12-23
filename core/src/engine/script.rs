@@ -24,6 +24,9 @@ pub(super) const BATTLE_PHASE_BOOST: u32 = u32::MAX - 1;
 /// A boost's `until` for one during this damage calculation only (Cipher
 /// Soldier): added after anything that sets the ATK, taken off after it.
 pub(super) const DAMAGE_CALC_BOOST: u32 = u32::MAX - 2;
+/// A boost's `until` for one kept while the card is face-up, and lost for
+/// good once the card's effects are negated (The Winged Dragon of Ra).
+pub(super) const UNTIL_NEGATED_BOOST: u32 = u32::MAX - 3;
 const MONSTER_ZONE_CODE: u16 = 4;
 
 /// A value on the VM's stack.
@@ -216,7 +219,7 @@ fn select_prompt(code: &[u8], at: usize, count: usize, up_to: bool) -> String {
 
 impl Duel {
     /// The script of the card at `source`, and the effect `eff` runs.
-    fn script_of(&self, eff: &EffectDecl, id: CardId) -> Option<(Arc<CardScript>, usize)> {
+    pub(super) fn script_of(&self, eff: &EffectDecl, id: CardId) -> Option<(Arc<CardScript>, usize)> {
         let sr = eff.script;
         let s = self.db.script_arc(id)?;
         (usize::from(sr.effect) < s.effects.len()).then_some((s, sr.effect as usize))
@@ -337,7 +340,7 @@ impl Duel {
             card_test::MONSTER => hat || trap_monster || data.is_some_and(|c| c.is_monster()),
             // A Union Monster equipped as one is an Equip Spell Card.
             card_test::SPELL => !hat && data.is_some_and(|c| c.kind == CardKind::Spell) || self.field_card(r).is_some_and(|f| r.loc == Location::SpellTrap && f.union != 0),
-            card_test::TRAP => !hat && data.is_some_and(|c| c.kind == CardKind::Trap),
+            card_test::TRAP => !hat && data.is_some_and(|c| c.kind == CardKind::Trap) && !self.not_trap_at(r),
             card_test::SUMMONABLE => data.is_some_and(|c| {
                 // A Fusion Monster only if it was properly summoned first;
                 // one only a card's effect summons, by that card (Wall
@@ -362,13 +365,15 @@ impl Duel {
             card_test::BEING_ATTACKED => self.attack_target_ref() == Some(r),
             card_test::ATTACKING => self.attacking().is_some_and(|(a, _)| a == r),
             card_test::RITUAL => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Ritual)),
-            card_test::EFFECT => trap_effect || data.is_some_and(|c| c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Effect)),
+            // A Gemini monster is an Effect Monster but where it is a Normal
+            // Monster (Gigaplant).
+            card_test::EFFECT => trap_effect || data.is_some_and(|c| c.is_monster() && (c.subtypes.contains(&crate::card::Subtype::Effect) || self.is_gemini(c.id))) && !self.gemini_normal(r),
             card_test::THIS_CARD => env.this == Some(r),
             card_test::FLIP => data.is_some_and(|c| c.subtypes.contains(&crate::card::Subtype::Flip)),
             card_test::OWNED => data.is_some() && self.owner_of(r) == env.me,
             // Normal or Flip Summoned this turn (Infinite Dismissal).
             card_test::SUMMONED_THIS_TURN => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.summoned_normally == Some(self.turn)),
-            card_test::CONTINUOUS => data.is_some_and(|c| !c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Continuous)),
+            card_test::CONTINUOUS => data.is_some_and(|c| !c.is_monster() && c.subtypes.contains(&crate::card::Subtype::Continuous)) && !self.not_trap_at(r),
             card_test::ATTACKED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.attacked_this_turn),
             card_test::OTHER => env.this != Some(r),
             card_test::SPECIAL_SUMMONED_THIS_TURN => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && f.special && f.summoned_turn == Some(self.turn)),
@@ -396,7 +401,7 @@ impl Duel {
                 self.chain.iter().rev().find(|l| l.source == r && l.card == id).and_then(|l| self.link_effect(l)).is_some_and(|e| e.script.category & crate::script::op::category::REVIVE != 0)
             }),
             // A Normal Monster, or a Spell/Trap with no other kind.
-            card_test::NORMAL => trap_monster && !trap_effect || !trap_monster && data.is_some_and(|c| {
+            card_test::NORMAL => trap_monster && !trap_effect || self.gemini_normal(r) || !trap_monster && data.is_some_and(|c| {
                 use crate::card::Subtype as S;
                 if c.is_monster() {
                     c.subtypes.contains(&S::Normal)
@@ -2229,6 +2234,10 @@ impl Duel {
         if (e.category & (REVIVE | FUSION) != 0 || e.ritual.is_some()) && self.special_locked(me, id) {
             return Vec::new();
         }
+        // The Seal of Orichalcos: no Fusion Summon (from the Extra Deck).
+        if e.category & FUSION != 0 && self.extra_locked(me) {
+            return Vec::new();
+        }
         // Jam Breeding Machine: its player summons its Tokens only.
         if (e.category & (REVIVE | FUSION) != 0 || e.ritual.is_some()) && self.summons_only(me).is_some() {
             return Vec::new();
@@ -2295,11 +2304,11 @@ impl Duel {
         // A summon procedure needs a Monster Zone for the monster: with
         // none free, a Tribute from the field must make it (Valkyrion the
         // Magna Warrior may Tribute from the hand too).
-        if eff.trigger == Trigger::Procedure && !eff.to_opponent && self.players[me].free_monster_zone().is_none() {
+        if eff.trigger == Trigger::Procedure && !eff.field_effect && !eff.to_opponent && self.players[me].free_monster_zone().is_none() {
             out.retain(|t| t.iter().any(|r| r.loc == Location::Monster));
         }
         // Kaiser Colosseum, Rivalry of Warlords: once those are gone.
-        if eff.trigger == Trigger::Procedure {
+        if eff.trigger == Trigger::Procedure && !eff.field_effect {
             let to = if eff.to_opponent { opponent(me) } else { me };
             out.retain(|t| !self.cannot_place(to, id, true, t));
         }
@@ -2943,6 +2952,19 @@ impl Duel {
     /// player controlling a face-up one, who hasn't used it this turn or
     /// said no to this toss, is asked whether to toss them all again
     /// (the turn player first); `false` while one is asked.
+    /// The coins the effect of chain link `link` tossed, final: all Heads
+    /// if Proton Blast said so; kept for Lucky Chance and Proton Blast.
+    fn coin_results(&mut self, link: Option<usize>, results: &mut [bool]) {
+        let Some(k) = link else { return };
+        if self.lasting.all_heads.contains(&k) {
+            results.iter_mut().for_each(|h| *h = true);
+        }
+        match self.lasting.coin_log.iter_mut().find(|(l, _)| *l == k) {
+            Some((_, log)) => log.extend_from_slice(results),
+            None => self.lasting.coin_log.push((k, results.to_vec())),
+        }
+    }
+
     fn coin_redo(&mut self, me: PlayerId, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
         let turn = self.turn;
         let Some(t) = ctx.tossed.as_mut() else { return true };
@@ -3082,6 +3104,10 @@ impl Duel {
         // Dark Magic Curtain: no other Summons this turn. Jam Breeding
         // Machine: only its Tokens.
         if self.special_locked(p, by) || self.card_at(r).is_some_and(|c| self.summon_banned(p, c)) {
+            return None;
+        }
+        // The Seal of Orichalcos: nothing from the Extra Deck.
+        if r.loc == Location::Extra && self.extra_locked(p) {
             return None;
         }
         // Prohibition: a card with its name can't be summoned.
@@ -3277,6 +3303,26 @@ impl Duel {
             }
             Op::Destroy => {
                 let mut what = cards(pop());
+                // Tiki Soul: its player says whether their Trap Monsters
+                // are Set instead (rule `tiki-soul`).
+                let banish = i.args[0].int() as u16 & crate::script::op::DESTROY_BANISH != 0;
+                let to_top = i.args[0].int() as u16 & crate::script::op::DESTROY_TO_DECK_TOP != 0;
+                if !banish && !to_top
+                    && let Some((p, soul, saved)) = self.tiki_savable(&what, Some(me))
+                {
+                    if ctx.answers.is_empty() {
+                        self.asking = Some((p, soul, "Set the Trap Monsters in the Spell & Trap Zone instead?".into()));
+                        st.stack.push(Value::Cards(what));
+                        st.pc = i.at;
+                        return false;
+                    }
+                    if ctx.answers.remove(0) {
+                        what.retain(|r| !saved.contains(r));
+                        for &r in saved.iter().rev() {
+                            self.tiki_set(r, ev);
+                        }
+                    }
+                }
                 // Fake Trap: destroyed instead of its controller's Traps.
                 if let Some(k) = self.decoys.iter().position(|d| Some(d.link) == ctx.link && self.card_at(d.at) == Some(d.card)) {
                     let d = self.decoys[k];
@@ -3299,8 +3345,6 @@ impl Duel {
                 }
                 // White Hole: the monsters of a player it spares stay.
                 what.retain(|r| !(r.loc == Location::Monster && self.spared.iter().any(|s| Some(s.link) == ctx.link && s.player == r.player)));
-                let banish = i.args[0].int() as u16 & crate::script::op::DESTROY_BANISH != 0;
-                let to_top = i.args[0].int() as u16 & crate::script::op::DESTROY_TO_DECK_TOP != 0;
                 // The field's, then the hand's and Deck's (Chain
                 // Destruction), each pile's last first so the others keep
                 // their places.
@@ -3453,8 +3497,10 @@ impl Duel {
                     if let Some(zone) = placed {
                         done.push(CardRef::monster(to, zone));
                         // A summon procedure's card: `this` is now the
-                        // monster (Gradius' Option links it).
-                        if ctx.procedure && ctx.this == Some(r) {
+                        // monster (Gradius' Option links it). Its own
+                        // Special Summon too (Van'Dalgyon the Dark Dragon
+                        // Lord remembers on the field).
+                        if ctx.this == Some(r) {
                             ctx.this = Some(CardRef::monster(to, zone));
                         }
                         // A summon procedure from the Deck (Metalzoa):
@@ -3509,7 +3555,8 @@ impl Duel {
                     st.pc = i.at;
                     return false;
                 }
-                let t = ctx.tossed.take().unwrap_or_default();
+                let mut t = ctx.tossed.take().unwrap_or_default();
+                self.coin_results(ctx.link, &mut t.results);
                 st.stack.push(Value::Int((t.results.first().copied() == t.called) as i32));
             }
             // A Ritual Summon (Black Luster Ritual): the Ritual Monster from
@@ -3639,6 +3686,19 @@ impl Duel {
                 if self.prohibitions() && (self.prohibited_at(fusion) || materials.iter().any(|&r| self.prohibited_at(r))) {
                     return true;
                 }
+                // Cybernetic Fusion Support: a material from the GY uses it,
+                // and all are banished.
+                let support = materials.iter().any(|r| r.loc == Location::Grave);
+                if support {
+                    let turn = self.turn;
+                    match self.lasting.fusion_support.iter().position(|&e| e == (me, turn)) {
+                        Some(k) => {
+                            self.lasting.fusion_support.remove(k);
+                        }
+                        None => return true,
+                    }
+                }
+                let banish = banish || support;
                 let mut mats = Vec::new();
                 for (r, moved, _, owner) in self.take_all(materials, ev) {
                     let card = moved.id;
@@ -4079,7 +4139,7 @@ impl Duel {
             Op::NormalSummonOrSet => {
                 if let Some(Value::Players(ps)) = pop() {
                     for p in ps {
-                        self.spawned.push(Todo::EffectSummon { player: p, card: ctx.card });
+                        self.spawned.push(Todo::EffectSummon { player: p, card: ctx.card, untributed: 0 });
                     }
                 }
             }
@@ -4454,6 +4514,8 @@ impl Duel {
                     DAMAGE_CALC_BOOST
                 } else if mode == 4 {
                     self.turn + 1
+                } else if mode == 5 {
+                    UNTIL_NEGATED_BOOST
                 } else if self.turn_player == me {
                     self.turn + 1
                 } else {
@@ -4498,7 +4560,8 @@ impl Duel {
                     st.pc = i.at;
                     return false;
                 }
-                let results = ctx.tossed.take().map(|t| t.results).unwrap_or_default();
+                let mut results = ctx.tossed.take().map(|t| t.results).unwrap_or_default();
+                self.coin_results(ctx.link, &mut results);
                 st.stack.push(Value::Int(results.iter().filter(|&&h| h).count() as i32));
             }
             // A six-sided die (Skull Dice): `rolled()` reads it after.
@@ -4793,7 +4856,8 @@ impl Duel {
                 let kept = ctx.this.and_then(|t| self.field_card(t)).map(|f| (f.declared, f.declared_second));
                 let race = if a(0) == 0xFF { kept.and_then(|k| k.0).unwrap_or(0) as usize } else { a(0) as usize };
                 let attribute = if a(1) == 0xFF { kept.and_then(|k| k.1).unwrap_or(0) as usize } else { a(1) as usize };
-                self.trap_monster_next = Some(crate::state::TrapMonster { race: race as u8, attribute: attribute as u8, level: (a(2) & 0xFF) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32, effect: a(2) & 0x100 != 0 });
+                // `trap = false`: not a Trap Card (Tiki Peace's).
+                self.trap_monster_next = Some(crate::state::TrapMonster { race: race as u8, attribute: attribute as u8, level: (a(2) & 0xFF) as u8, atk: a(3) as i16 as i32, def: a(4) as i16 as i32, effect: a(2) & 0x100 != 0, not_trap: a(2) & 0x200 != 0, name: 0 });
             }
             Op::ExtraAttack => {
                 for r in cards(pop()) {
@@ -5253,6 +5317,27 @@ impl Duel {
                         if let Some(li) = self.chain.iter().rposition(|l| l.source == r && l.card == id) {
                             self.lasting.unactivated.push(li);
                         }
+                        // An opponent's activation a Counter Trap negated
+                        // (Van'Dalgyon the Dark Dragon Lord): the last
+                        // Counter Trap's, all it negated (rule
+                        // `van-dalgyon`).
+                        if p != me
+                            && self.is_counter_trap(ctx.card)
+                            && !self.lasting.in_damage_step
+                            && let Some(counter) = ctx.this.and_then(|t| self.tracked(t))
+                        {
+                            let kind = match self.card(id).map(|c| c.kind) {
+                                Some(CardKind::Spell) => 1,
+                                Some(CardKind::Trap) => 2,
+                                _ => 4,
+                            };
+                            let types = match self.lasting.counter_negated {
+                                Some((q, c, t, false)) if q == me && c == counter => t | kind,
+                                _ => kind,
+                            };
+                            self.lasting.counter_negated = Some((me, counter, types, false));
+                            self.happenings.push(Happening::CounterNegated { player: me });
+                        }
                         ev.push(Event::Negated { player: p, card: id, by: Some(ctx.card) });
                         done.push(r);
                         // Its oath, paid as it was activated, goes with it
@@ -5277,6 +5362,23 @@ impl Duel {
                         }
                         if let Some(k) = self.lasting.rules.iter().rposition(|t| t.oath && t.player == p && t.card == id && t.turn == turn) {
                             self.lasting.rules.remove(k);
+                        }
+                        // "You can only activate ... once per Duel" (The Seal
+                        // of Orichalcos, Exchange of the Spirit): a Card's
+                        // activation negated may be tried again (rule
+                        // `activate-once-negated`).
+                        let card_link = self.chain.iter().rev().find(|l| l.source == r && l.card == id).filter(|l| l.card_activation).map(|l| l.effect as u16);
+                        if let Some(e) = card_link
+                            && let Some(d) = self.card(id).and_then(|c| c.effects.get(e as usize))
+                        {
+                            let (duel, turn_limit) = (d.once_per_duel_by_name, d.once_per_turn_by_name);
+                            let key = self.name_key(id);
+                            if duel && let Some(k) = self.used_this_duel.iter().rposition(|u| *u == (p, key.clone(), e)) {
+                                self.used_this_duel.remove(k);
+                            }
+                            if turn_limit && let Some(k) = self.used_this_turn.iter().rposition(|u| *u == (p, key.clone(), e)) {
+                                self.used_this_turn.remove(k);
+                            }
                         }
                     }
                 }

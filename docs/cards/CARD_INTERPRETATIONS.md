@@ -231,8 +231,9 @@ PSCT punctuation says where each part of the text goes.
   window and offers every legal choice. Smart Activation, the default,
   stops only when there is something to activate, and a card marked
   `smart: opponent;` (Mystical Space Typhoon) counts only when it can
-  target an opponent's card, offering only those; FULL CHAIN offers its
-  user's own cards too. A `smart: opponent;` effect with no targets (Magic
+  target an opponent's card. That only decides whether to stop and ask:
+  once the player is choosing, every legal target is offered, their own
+  cards too, in any mode. A `smart: opponent;` effect with no targets (Magic
   Jammer, Solemn Judgment: every negator that answers either player's card
   or summon) counts only when what the window answers is the opponent's:
   the link just activated, or the monster being summoned. An effect whose only possible target is the
@@ -251,9 +252,16 @@ PSCT punctuation says where each part of the text goes.
   and `tribute(...)`; every `select(...)`; `special_summon(filter, n,
   zones)`; `change_position(all(...))` when no condition step comes before
   it (Windstorm of Etaqua); and a free Monster Zone for any summon or
-  control change. Only when the cards are known before the effect is used
-  (no slot, no `declared()`). Don't write `count(...) > 0` for those; write
-  one for anything else the card needs. (user, was D18)
+  control change. Also any action on a `select(...)` (`add_to_hand(select(
+  ..., $user.deck))`: Reinforcement of the Army can't be activated with no
+  Warrior to add) when it is the resolution's first step, not a `keep`, and
+  no later step picks too (Good Goblin Housekeeping picks from a hand its
+  draw fills). Only when the cards are known before the effect is used
+  (no slot, no `declared()`), never from a `select(..., up_to = true)`, and
+  none at all when each player picks their own (a `select(..., by = $opp)`
+  with one of the user's: Rigorous Reaver's "Each player discards 1 card"
+  resolves with either hand empty). Don't write `count(...) > 0` for
+  those; write one for anything else the card needs. (user, was D18)
 - `no-requirement-from-the-unknown` - A filter that reads a slot or
   `declared()` is known only as the effect resolves: the compiler makes no
   requirement from it (Earthshaker). (for review, was D215)
@@ -1696,7 +1704,11 @@ Alphabetical.
   monster it copied is, by battle or effect; if that monster only leaves the
   field, it stays. (for review)
 - `victory-dragon` - A Duel here is the whole Match, so its direct attack that
-  wins the Duel is a win like any other. (for review)
+  wins the Duel is a win like any other. The other Match winners, Ulevo (3
+  Winged Beasts) and Meteo the Matchless (3 Beast-Warriors), are scripted
+  the same way: Tributes of that Type from their own field, Set or
+  Summoned, never Special Summoned. (EDOPro doesn't let them be Set: "must
+  be Tribute Summoned"; for review)
 - `dimension-fusion` - It can be activated while either player has a face-up
   banished monster that can be Special Summoned and a zone for it. Each
   player chooses theirs when they have more than zones; every monster is
@@ -2069,8 +2081,8 @@ Alphabetical.
   unaffected by Spells, can be sent) that lists an "LV" monster in its text
   that is in the hand or Deck and could be Special Summoned; that monster is
   Special Summoned ignoring its Summoning conditions, and is then properly
-  summoned (Horus LV8 can come back with Monster Reborn). (card text, OCG
-  rulings, for review)
+  summoned (which matters only for those that can be revived: Horus LV8 and
+  Silent Swordsman LV7 never can). (card text, OCG rulings, for review)
 - `inferno-fire-blast` - Its "Red-Eyes Black Dragon cannot attack the turn
   you activate this card" is an oath on its player's Red-Eyes Black Dragons,
   kept even if Inferno Fire Blast is negated; it can't be activated after one
@@ -2423,15 +2435,10 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   and their next 2 turns. The Wicked Eraser's effect "destroy all cards on
   the field" is mandatory, and its "you can destroy this card" a Main Phase
   ignition effect. (card text, ygopro, for review)
-- `later-cards-unscripted` - Left without a script, each needing an engine
-  feature not built yet: Arcana Knight Joker (a Quick Effect answering an
-  effect that targets it, with a discard of the same card type), Van'Dalgyon
-  the Dark Dragon Lord (summoned from the hand after its controller's
-  Counter Trap negates an activation, effects by the negated card's type),
-  Gigaplant (a Gemini monster), Trap of Darkness (copies a Normal Trap's
-  activation, its conditions and targets), Mausoleum of the Emperor (LP
-  paid instead of Tributes) and Lucky Chance (coin tosses called before a
-  monster effect resolves). (for review)
+- `later-cards-unscripted` - None left: Arcana Knight Joker, Van'Dalgyon
+  the Dark Dragon Lord, Gigaplant, Trap of Darkness, Mausoleum of the
+  Emperor and Lucky Chance were scripted once the engine had what each
+  needed (their own rules).
 - `gold-sarcophagus` - As Lightforce Sword (`banish(..., back =
   standby($user, 2))`), from the Deck, face-up: back to the hand in its
   user's 2nd Standby Phase after it resolved, if still banished. (ygopro's
@@ -2457,6 +2464,176 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   Summon, its ATK then doubled while it stays face-up (what it gains later
   isn't), and it is destroyed in its controller's next Standby Phase with no
   chain. (Previously Official rulings, for review)
+- `arcana-knight-joker` - Three Quick Effects, one for each card type, with
+  one use a turn between them (`once_per_turn_shared`): when a card or effect
+  that targets this face-up card is activated, its controller may discard 1
+  card of the same type (Monster, Spell or Trap) as a cost to negate that
+  effect (the card isn't destroyed). It answers its controller's own
+  activations too. Fusion Summoned only with the three named Knights, no
+  substitutes. (ygopro's c6150044, for review)
+- `window-effect-that-holds` - A card with several effects that answer the
+  same window (Arcana Knight Joker's three) offers the first whose
+  conditions hold then, not only the first that answers that kind of
+  window. (engine, for review)
+- `the-seal-of-orichalcos` - Activated even with no Special Summoned
+  monster; as it resolves, every monster its user controls that was Special
+  Summoned is destroyed. While it is face-up its user's monsters gain 500
+  ATK, and its user can't Special Summon from the Extra Deck (no Fusion
+  Summon either). "Once per turn, this card cannot be destroyed by card
+  effects": the first card effect each turn that would destroy it doesn't,
+  and that use is spent; battle never reaches it. While its user controls 2
+  or more face-up Attack Position monsters, the opponent can't attack the
+  face-up monster(s) with the lowest ATK among its user's face-up monsters:
+  every one tied for it, so with all tied none can be attacked (OCG
+  rulings). Once per Duel by name, its user's alone: the opponent's copy
+  doesn't stop it (OCG ruling). (ygopro's c48179391, for review)
+- `extra-tribute-summon` - Legion the Fiend Jester: while it is face-up, its
+  controller can Tribute Summon 1 Spellcaster in face-up Attack Position (not
+  Set) in addition to their Normal Summon/Set, once a turn however many
+  copies they control. A Tribute Summon of a Spellcaster while both are
+  unused counts as Legion's, so the Normal Summon/Set stays for anything
+  else (never worse for the player than the other way). Legion itself may be
+  one of the Tributes. Its second effect: sent from the field to the GY by
+  any means, its controller may add 1 Spellcaster Normal Monster from their
+  Deck or GY. (ygopro's c25280974, for review)
+- `mausoleum-of-the-emperor` - The turn player's, whoever controls it, in
+  their Main Phase. Each bullet is its own effect: pay 1000 LP for a monster
+  that needs 1 Tribute (Level 5 and 6), 2000 for one that needs 2 (Level 7+),
+  only while they have one in hand and their Normal Summon/Set is unused.
+  Once the effect has resolved they Normal Summon it face-up, not Set (the
+  current text says "Normal Summon"; older rulings and ygopro allow a Set),
+  and that is their Normal Summon for the turn. It is not a Tribute Summon.
+  A monster that needs a set way of Tributing (the Wicked Gods, Victory
+  Dragon) can't (OCG ruling). (for review)
+- `cybernetic-fusion-support` - Once it has resolved, its user's next
+  Fusion Summon of a Machine Fusion Monster this turn (Polymerization's,
+  Fusion Gate's; not a Special Summon from the Extra Deck by a card's own
+  procedure) may use monsters from their GY as materials, with any from
+  their hand or field; the Fusion Summon that takes one from the GY uses
+  it, and then every material is banished. A Fusion Summon with materials
+  from the hand and field only doesn't use it (the player chooses by the
+  materials they pick; applying it with none from the GY would only banish
+  them). Not under Necrovalley. (OCG rulings, ygopro's c58199906, for
+  review)
+- `lucky-chance` - Its effect is activated (not optional) in chain to a
+  monster effect that tosses exactly 1 coin, right on top of it, whoever's,
+  in the Damage Step too, once per Chain per copy, while it is face-up then.
+  Activated in chain to such an effect, the card itself may call the toss
+  too (its player is asked as it resolves; "Once per Chain" is the current
+  text, which ygopro and EDOPro script without). Either way it calls as it
+  resolves, and only if the link right below is still that effect (a 2nd
+  Lucky Chance on top of the 1st calls nothing, as ygopro's c96012004); if
+  the coin then matches, its player draws 1 right after that effect
+  resolves, wherever Lucky Chance is by then. A coin tossed again (Second
+  Coin Toss) keeps the call. (OCG rulings, for review)
+- `ms-judge` - Before each effect of the opponent's resolves, activated
+  while Ms. Judge was face-up and still face-up as it is about to resolve,
+  its controller tosses 2 coins, with no chain, and 2 Heads negate that
+  effect. Once per turn per player, spent on the toss whatever it shows. An
+  activation negated already isn't tossed for; one that can't be negated
+  is tossed for all the same (as ygopro; EDOPro skips it). (ygopro's
+  c86767655, for review)
+- `proton-blast` - Face-up as an activated effect that tosses coins
+  (Spells, Traps and monsters, either player's) is activated, and still
+  face-up after it resolves: right then, with no chain, it applies by the
+  Heads that effect tossed (all its coins, tossed again ones as they ended):
+  1+ 500 damage, 2+ its user destroys 1 card the opponent controls (picked,
+  not targeted), 3+ they look at the opponent's hand and discard 1 of it.
+  Once per turn per copy, spent only when it applies. Its GY effect answers
+  the activation of an effect that tosses 2 or more coins, either player's;
+  every coin of that effect is Heads. ygopro and EDOPro spend the once per
+  turn on the first coin effect activated, even with no Heads; the text
+  ("immediately after it resolves, apply") is followed instead. (ygopro's
+  c49511705, for review)
+- `trap-of-darkness` - Its activation targets a Normal Trap in its
+  player's GY (not another Trap of Darkness) whose activation would be legal
+  now, its conditions and what it answers included, but not its cost or its
+  "once per turn" limits; that Trap's targets are chosen with it, as Trap of
+  Darkness's targets. A Normal Trap whose resolution reads what its cost did
+  (Burst Breath's Tributed monster, `$out`, a declaration) can't be chosen
+  (OCG Q&A). As it resolves, if that Trap is still in the GY, its effect
+  applies as Trap of Darkness's, then it is banished; if it left the GY,
+  nothing applies (OCG Q&A, D.D. Crow). "This card" in that Trap's effect
+  is Trap of Darkness (its effect "becomes" the Trap's; ygopro and EDOPro
+  likewise). Not in the Damage Step. Under
+  Necrovalley it is negated (it would banish from the GY), and it can't be
+  activated while cards in the GY can't be banished. (ygopro's c79766336,
+  for review)
+- `egyptian-gods` - Obelisk the Tormentor, Slifer the Sky Dragon and The
+  Winged Dragon of Ra are Normal Summoned only by Tributing exactly 3
+  monsters (a summoning condition, not an effect; nothing lowers it, and
+  Mausoleum of the Emperor can't) and never Set. Their Normal Summon can't
+  be negated, and when it succeeds no card or effect can be activated: no
+  Trap Hole, no trigger on summons, and the Tributed monsters' own effects
+  that would start then don't (as ygopro's chain limit). Ra's "When this
+  card is Normal Summoned" effect alone can be, and the chain it starts
+  takes nothing else. "Once per turn, during the End Phase, if this card was
+  Special Summoned" is a mandatory trigger while it is face-up then (not
+  face-down), and it is sent to the GY even if it was turned face-down in
+  answer (OCG ruling, kept over ygopro and EDOPro, which check it is still
+  face-up). Obelisk: its Tributes are a cost, itself allowed; it
+  can't be activated once it has declared an attack this turn, and it can't
+  declare one after. Slifer: its ATK/DEF go up by 1000 for each card in its
+  controller's hand; its trigger, for the monsters summoned in face-up
+  Attack Position to the opponent's field at once (not Flip Summons), takes
+  2000 ATK from each still face-up as it resolves (while it stays face-up)
+  and destroys those that had more than 0 and now have 0 (OCG rulings).
+  Ra: "?" ATK/DEF are 0; it pays all but 100 LP (with more than 100) and
+  keeps the amount as ATK/DEF while face-up, lost for good once its effects
+  are negated (`until = negated`, as ygopro and EDOPro); it can't be Special Summoned
+  at all. (ygopro's c10000000, c10000020, c10000010, for review)
+- `tiki-soul` - While it is a Trap Monster (Special Summoned by its own
+  effect: as "Magical Hats"' it has no effects), when an opponent's card
+  effect or an opponent's monster in battle would destroy its controller's
+  other face-up Trap Monsters that are still Trap Cards and their own, and
+  send them to the GY, they are asked once whether to Set them all in their
+  Spell & Trap Zone instead (with a free zone for each; else it can't).
+  Set, they are not destroyed (the battle damage still stands) and can be
+  activated from the next turn. Not Tiki Soul itself, unless a 2nd Tiki
+  Soul applies; not when the card would be banished or go elsewhere. No
+  chain. ygopro and EDOPro check only the original type and the owner, so
+  they save a Continuous Trap Tiki Peace summoned; the text ("another Trap
+  Card you control", and Tiki Peace's "NOT treated as a Trap") is followed
+  instead. (STOR rulings, ygopro's c49514333, for review)
+- `tiki-peace` - Its Quick Effect is the Trap Monster's (Tiki Peace
+  Special Summoned as an Effect Monster), once per turn by name. The
+  Continuous Trap it Special Summons from the GY or banishment is a Normal
+  Monster (Rock/EARTH/4/1000/1000) and not a Trap Card while in the Monster
+  Zone: Trap filters and Continuous Trap filters miss it, and none of its own
+  effects apply or can be used, Royal Decree's included. Its name is "Tiki
+  Peace" while it is there, face-down too, and nothing negates that. Any
+  Trap Card that is a Normal Monster (Embodiment of Apophis) likewise has
+  no effects of its own while it is one. (ygopro's c14554127, for review)
+- `gemini-monsters` - A Gemini monster (Gigaplant) is a Normal Monster
+  while face-up on the field or in the GY: `normal` holds and `effect`
+  doesn't, and its effects don't apply. In the hand and Deck, and face-down,
+  it is an Effect Monster. While it is a face-up Normal Monster on the field
+  its controller can Gemini Summon it in their Main Phase: their Normal
+  Summon for the turn (not if it is used or they can't Normal Summon), no
+  chain, answered as a Normal Summon (Solemn Judgment). It is then an Effect
+  Monster with its effects until it leaves the field or is turned face-down.
+  The Gemini Summon is a summon, not an effect, so negating its effects
+  doesn't stop it. (game rules, for review)
+- `van-dalgyon` - Its first effect answers a Counter Trap of its
+  controller's that negated the activation of an opponent's Spell Card, Trap
+  Card or monster effect (`negate_activation`; outside the Damage Step),
+  activated from the hand once the chain has resolved, whatever link was
+  negated. With several Counter Traps in the chain the last to negate
+  counts, with every type it negated. Only one copy uses a negation, however
+  many are in the hand (Previously Official ruling). Summoned this way, its
+  second effect is mandatory and one effect: it targets 1 card the opponent
+  controls only if a Trap was negated and 1 monster in its controller's GY
+  only if a monster effect was, and resolves Spell, Trap, Monster in that
+  order (OCG rulings); a part with nothing to target is skipped. A Special
+  Summon that sends its own card to the field now keeps `this` on it.
+  (OCG rulings, ygopro's c24857466, for review)
+- `activate-once-negated` - "You can only activate ... once per Duel" or
+  "... 1 ... per turn" on a Spell or Trap Card (The Seal of Orichalcos,
+  Exchange of the Spirit, Cybernetic Fusion Support): when the card's
+  activation is negated, the use isn't spent, and another copy can be
+  activated. A monster's "you can only use this effect once per Duel"
+  (Twin-Headed Behemoth) stays spent. (TCG Judge Program ruling,
+  ygopro's EFFECT_COUNT_CODE_OATH, for review)
 
 ### The Structure Decks of late 2004 and their promos
 
@@ -2477,9 +2654,9 @@ any card is: they aren't marked as GX (user, rule `later-cards-rogue-uses`).
   (`own_procedure_only`). (OCG rulings, ygopro, for review)
 - `silent-swordsman-lv7` - "Must be Special Summoned by Silent Swordsman LV5,
   and cannot be Special Summoned by other ways" is `special_only(by =
-  silent_swordsman_lv5)`: LV5 and Level Up! summon it; once properly
-  summoned it can be brought back from the GY (the Level Modulation ruling
-  says it can't be before that), unlike Horus LV8's `no_revival`. "Negate
+  silent_swordsman_lv5), no_revival`: LV5 and Level Up! summon it, and
+  nothing brings it back from the GY, properly summoned or not, as Horus
+  LV8 (same wording; ygopro and EDOPro script both so). "Negate
   all Spell effects on the field" is Imperial Order's `negate(spell)`, both
   players' Spells; the activation stands. (OCG rulings, for review)
 - `mind-control` - The target may be face-down. "Cannot declare an attack or
@@ -2631,24 +2808,9 @@ text (PSCT); where the OCG and TCG texts differ the rule says which was used.
   after damage calculation is what it answers. A Trap monster destroyed in
   that battle doesn't set it off (the engine needs it on the field). (OCG
   rulings, for review)
-- `rogue-s6-unscripted` - Ten stay without a script, each for a reason the
-  engine can't say yet: Obelisk the Tormentor, Slifer the Sky Dragon and The
-  Winged Dragon of Ra (Normal Summon that needs exactly 3 Tributes and can't
-  be Set, its summon can't be negated and nothing can be activated in answer
-  to it, Special Summon sends it to the GY in the End Phase; Slifer's ATK from
-  the hand size and its -2000 for monsters summoned to the opponent's side;
-  Ra's LP payment and "cannot be Special Summoned"); Tiki Soul (replaces the
-  destruction of a Trap monster with Setting it: a "would be destroyed"
-  replacement that asks its controller); Tiki Peace (Special Summons another
-  Continuous Trap from the GY or banishment as a Normal Monster that is not a
-  Trap and is named "Tiki Peace" even face-down); Ms. Judge and Proton Blast
-  (hooks into other cards' coin tosses: before an effect resolves, and
-  right after it); Cybernetic Fusion Support (a once-only, this-turn
-  permission to use banished materials for a Fusion Summon); Legion the Fiend
-  Jester (an extra Tribute Summon of one Type, "in addition to your Normal
-  Summon", whose order against the ordinary Normal Summon must be the
-  player's choice); The Seal of Orichalcos (once per Duel; the lowest-ATK
-  monster can't be targeted for an attack). (for review)
+- `rogue-s6-unscripted` - None left: the Egyptian Gods, Tiki Soul, Tiki
+  Peace, Ms. Judge, Proton Blast, Cybernetic Fusion Support, Legion the
+  Fiend Jester and The Seal of Orichalcos are scripted (their own rules).
 
 ## 12. Language design
 

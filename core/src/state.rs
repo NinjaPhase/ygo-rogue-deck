@@ -224,6 +224,11 @@ pub struct FieldCard {
     /// it (Insect Queen).
     #[serde(default)]
     pub battle_win_turn: Option<u32>,
+    /// A Gemini monster Normal Summoned again on the field: an Effect
+    /// Monster with its effects, until it leaves or is turned face-down
+    /// (Gigaplant).
+    #[serde(default)]
+    pub gemini: bool,
     /// Its original ATK and DEF are switched in that turn (Shield & Sword).
     #[serde(default)]
     pub swapped_turn: Option<u32>,
@@ -390,6 +395,13 @@ pub struct TrapMonster {
     /// An Effect Monster, not a Normal one (Metal Reflect Slime).
     #[serde(default)]
     pub effect: bool,
+    /// Not a Trap Card while it is a monster (Tiki Peace's).
+    #[serde(default)]
+    pub not_trap: bool,
+    /// Its name while it is a monster, face-down too (Tiki Peace's); 0:
+    /// its own.
+    #[serde(default)]
+    pub name: u32,
 }
 
 /// What a card attached to a monster (`equipped_to`) is to it.
@@ -491,6 +503,7 @@ impl FieldCard {
             turn_atk: None,
             final_stats: None,
             battle_win_turn: None,
+            gemini: false,
             swapped_turn: None,
             standbys: 0,
             marked: false,
@@ -551,6 +564,7 @@ impl FieldCard {
         // The "LV" monsters: a monster turned face-down didn't destroy
         // anything by battle this turn (rule `level-up-triggers`).
         self.battle_win_turn = None;
+        self.gemini = false;
     }
 }
 

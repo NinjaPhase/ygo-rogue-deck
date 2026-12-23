@@ -1,0 +1,21 @@
+// Extra Pack 2012 (OCG 2012-10-13): 1 card with an effect. Labels are the
+// cards' current text, "LP" for "Life Points".
+
+// Rule `the-seal-of-orichalcos`: as it resolves, its user's Special
+// Summoned monsters are destroyed; the lowest ATK is among its user's
+// face-up monsters, every one tied for it protected (OCG rulings); "once
+// per turn" is the first card effect that would destroy it each turn.
+card the_seal_of_orichalcos {
+    effect {
+        label: "All monsters you control gain 500 ATK. Once per turn, this card cannot be destroyed by card effects. While you control 2 or more face-up Attack Position monsters, your opponent cannot target your monster(s) with the lowest ATK for an attack. If this card is activated: Destroy all Special Summoned monsters you control. You cannot Special Summon monsters from the Extra Deck. You can only activate \"The Seal of Orichalcos\" once per Duel.";
+        limit: once_per_duel_by_name;
+        // Activated with none as well: nothing to find first.
+        resolve: [ if(count(special_summoned, $user.monster_zone) > 0, [ destroy(all(special_summoned, $user.monster_zone)) ]) ];
+        continuous: [
+            boost(controlled, 500, 0),
+            indestructible_once_per_turn(),
+            opponent_cannot_attack(face_up & controlled & atk == min(atk, face_up, $user.monster_zone) & count(face_up & attack_position, $user.monster_zone) >= 2),
+            no_extra_deck_summons()
+        ];
+    }
+}

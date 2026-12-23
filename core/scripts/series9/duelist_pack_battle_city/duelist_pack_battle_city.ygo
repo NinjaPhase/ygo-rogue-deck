@@ -24,3 +24,20 @@ card juragedo {
         ];
     }
 }
+
+// Rule `extra-tribute-summon`: one more Tribute Summon a turn, of a
+// Spellcaster in face-up Attack Position, while it is face-up.
+card legion_the_fiend_jester {
+    effect {
+        label: "During your Main Phase, you can Tribute Summon 1 Spellcaster monster in face-up Attack Position, in addition to your Normal Summon/Set. (You can only gain this effect once per turn.)";
+        continuous: [ extra_tribute_summon(race == SPELLCASTER) ];
+    }
+    effect {
+        label: "If this card is sent from the field to the GY: You can add 1 Spellcaster Normal Monster from your Deck or GY to your hand. You can only use this effect of \"Legion the Fiend Jester\" once per turn.";
+        optional: true;
+        prompt: "Add 1 Spellcaster Normal Monster from your Deck or GY to your hand?";
+        limit: once_per_turn_by_name;
+        condition: [ when(sent_to_graveyard(this, from = field)) ];
+        resolve: [ add_to_hand(select(monster & normal & race == SPELLCASTER, 1, $user.deck | $user.graveyard, select = true)) ];
+    }
+}

@@ -134,7 +134,11 @@ impl Duel {
         // to Tribute for them.
         if let Some((p, _)) = self.choosing_summon {
             let mut out = Vec::new();
-            self.summon_actions(p, &mut out);
+            if self.choosing_untributed > 0 {
+                self.untributed_summon_actions(p, self.choosing_untributed as usize, &mut out);
+            } else {
+                self.summon_actions(p, &mut out);
+            }
             return out;
         }
         if self.calling_coin.is_some() {
@@ -188,6 +192,11 @@ impl Duel {
                 }
                 if !me.normal_summoned_this_turn {
                     self.summon_actions(tp, &mut out);
+                } else if self.extra_summon_open(tp) {
+                    // Legion the Fiend Jester: one more, a Tribute Summon.
+                    let mut more = Vec::new();
+                    self.summon_actions(tp, &mut more);
+                    out.extend(more.into_iter().filter(|a| matches!(a, Action::NormalSummon { hand_idx, tributes } if self.extra_summon_fits(tp, *hand_idx, tributes))));
                 }
                 for (zone, m) in me.monsters.iter().enumerate() {
                     let Some(m) = m else { continue };
@@ -255,6 +264,23 @@ impl Duel {
         if self.normal_summons_banned(p) {
             return;
         }
+        let from = out.len();
+        self.summon_actions_of(p, out);
+        // The Egyptian Gods: never Set.
+        let hand = &self.players[p].hand;
+        let mut k = from;
+        while k < out.len() {
+            if let Action::SetMonster { hand_idx, .. } = out[k]
+                && hand.get(hand_idx).is_some_and(|&id| self.summon_rule(id, crate::script::op::summon_rule::NO_SET).is_some())
+            {
+                out.remove(k);
+            } else {
+                k += 1;
+            }
+        }
+    }
+
+    fn summon_actions_of(&self, p: PlayerId, out: &mut Vec<Action>) {
         for (hand_idx, &id) in self.players[p].hand.iter().enumerate() {
             let Some(card) = self.card(id) else { continue };
             if !card.can_normal_summon() || self.special_only(id) {
@@ -578,9 +604,21 @@ impl Duel {
 
     /// [`Duel::usable_effect`] in a window opened for `cause` (`None`: the
     /// player acts freely): the first of the card's effects that fits it
-    /// (Solemn Judgment's answers a summon, or else an activation).
+    /// (Solemn Judgment's answers a summon, or else an activation). In a
+    /// window, of several that answer it, the first whose conditions hold
+    /// (Arcana Knight Joker: the one for a Spell when a Spell is
+    /// activated).
     pub(super) fn usable_effect_in(&self, source: CardRef, id: CardId, cause: Option<WindowCause>) -> Option<(usize, &EffectDecl)> {
-        self.usable_effects_in(source, id, cause).next()
+        let mut fitting = self.usable_effects_in(source, id, cause);
+        let first = fitting.next()?;
+        if cause.is_none() {
+            return Some(first);
+        }
+        let holds = |e: &EffectDecl| self.fits(e, source.player, source, cause).is_some_and(|ans| self.script_conditions_hold(e, source.player, Some(source), ans));
+        if holds(first.1) {
+            return Some(first);
+        }
+        Some(fitting.find(|(_, e)| holds(e)).unwrap_or(first))
     }
 
     /// The effects a Union Monster that is an Equip Card offers now, each
@@ -594,6 +632,11 @@ impl Duel {
     fn usable_effects_in(&self, source: CardRef, id: CardId, cause: Option<WindowCause>) -> Box<dyn Iterator<Item = (usize, &EffectDecl)> + '_> {
         let none = || -> Box<dyn Iterator<Item = (usize, &EffectDecl)>> { Box::new(std::iter::empty()) };
         let Some(card) = self.card(id) else { return none() };
+        // A Trap Card that is a Normal Monster has no effects (Tiki
+        // Peace's).
+        if self.trap_monster_at(source).is_some_and(|t| !t.effect) {
+            return none();
+        }
         // Only a Counter Trap answers a Counter Trap (Spell Speed 3).
         if cause.is_some() && self.chain.last().is_some_and(|l| self.is_counter_trap(l.card)) && !self.is_counter_trap(id) {
             return none();
@@ -609,6 +652,11 @@ impl Duel {
         let set_before = self.field_card(source).is_some_and(|f| {
             f.placed_turn < self.turn || card.kind == CardKind::Trap && source.loc == Location::SpellTrap && !f.position.is_face_up() && self.same_turn_trap(source.player).is_some()
         });
+        // A Gemini monster that is a Normal Monster: its Gemini Summon
+        // only, a summon and not an effect (Gigaplant).
+        if self.gemini_normal(source) {
+            return Box::new(card.effects.iter().enumerate().filter(move |(_, e)| e.trigger == Trigger::Procedure && e.field_effect && self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p)));
+        }
         // Its effects are negated (Jinzo's Traps), or it can't be
         // activated (Jinzo).
         if self.activation_negated_at(source) || self.activation_banned(source) {
@@ -627,6 +675,10 @@ impl Duel {
         let as_union = as_equip && self.field_card(source).is_some_and(|f| f.union == crate::state::UNION_OWN);
         Box::new(card.effects.iter().enumerate().filter(move |(i, e)| {
             if if as_equip { !as_union || !e.from_union } else { e.from_union } {
+                return false;
+            }
+            // Gemini Summoned already: no Gemini Summon (Gigaplant).
+            if e.trigger == Trigger::Procedure && e.field_effect && card.kind == CardKind::Monster {
                 return false;
             }
             if self.use_locked(p, source, card.id, e) {
@@ -691,6 +743,149 @@ impl Duel {
     /// no Summons at all, or Tour of Doom's lock for this turn.
     pub(super) fn normal_locked(&self, p: PlayerId) -> bool {
         self.summon_locked(p, 0) || self.lasting.no_normal_flip.contains(&(p, self.turn))
+    }
+
+    /// Mausoleum of the Emperor's summons for `p`: each monster in their
+    /// hand that needs exactly `n` Tributes, Normal Summoned (not Set)
+    /// without them, while their Normal Summon/Set is unused. A monster
+    /// that must be Tributed for a certain way (the Wicked Gods, Victory
+    /// Dragon) can't (rule `mausoleum-of-the-emperor`).
+    pub(super) fn untributed_summon_actions(&self, p: PlayerId, n: usize, out: &mut Vec<Action>) {
+        if self.players[p].normal_summoned_this_turn || self.normal_summons_banned(p) || self.players[p].free_monster_zone().is_none() {
+            return;
+        }
+        for (hand_idx, &id) in self.players[p].hand.iter().enumerate() {
+            let Some(card) = self.card(id) else { continue };
+            if !card.is_monster() || !card.can_normal_summon() || self.special_only(id) {
+                continue;
+            }
+            if self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE).is_some() || self.tributes_for(CardRef::hand(p, hand_idx)) != n {
+                continue;
+            }
+            let summon_ok = (self.summon_rule(id, crate::script::op::summon_rule::NO_NORMAL_SUMMON_WITH_MONSTER).is_none() || self.players[p].monsters.iter().all(|m| m.is_none()))
+                && self.archfiend_there(p, id)
+                && self.summon_rule(id, crate::script::op::summon_rule::SET_ONLY).is_none();
+            if summon_ok && !self.normal_locked(p) && !self.summon_banned(p, id) && !self.cannot_place(p, id, true, &[]) {
+                out.push(Action::NormalSummon { hand_idx, tributes: Vec::new() });
+            }
+        }
+    }
+
+    /// `p` still has the Tribute Summon a face-up `extra_tribute_summon`
+    /// of theirs gives (Legion the Fiend Jester), once a turn.
+    pub(super) fn extra_summon_open(&self, p: PlayerId) -> bool {
+        !self.lasting.extra_summoned.contains(&(p, self.turn)) && self.live_rules(crate::script::op::rule::EXTRA_TRIBUTE_SUMMON).iter().any(|&(at, _)| at.player == p)
+    }
+
+    /// The Normal Summon of `p`'s `hand_idx` with `tributes` is one their
+    /// `extra_tribute_summon` allows: a Tribute Summon of a monster its
+    /// filter holds for.
+    pub(super) fn extra_summon_fits(&self, p: PlayerId, hand_idx: usize, tributes: &[usize]) -> bool {
+        !tributes.is_empty()
+            && self.extra_summon_open(p)
+            && self.live_rules(crate::script::op::rule::EXTRA_TRIBUTE_SUMMON).iter().any(|&(at, pred)| at.player == p && self.script_pred_on(at, pred, CardRef::hand(p, hand_idx)))
+    }
+
+    /// The effect borrows a Normal Trap's from the GY (Trap of Darkness).
+    pub(super) fn borrows(&self, eff: &EffectDecl) -> bool {
+        eff.continuous.contains(&Continuous::BorrowsGraveyardTrap)
+    }
+
+    /// The effect of the Normal Trap `id` that Trap of Darkness can
+    /// borrow: its activation's, if its resolution doesn't read its cost
+    /// (rule `trap-of-darkness`).
+    pub(super) fn borrowable(&self, id: CardId) -> Option<usize> {
+        let c = self.card(id)?;
+        if c.kind != CardKind::Trap || !c.subtypes.is_empty() {
+            return None;
+        }
+        let k = c.effects.iter().position(|e| {
+            !e.field_effect
+                && !e.from_grave
+                && !e.from_hand
+                && matches!(e.trigger, Trigger::Quick | Trigger::OpponentActivates | Trigger::CardActivated | Trigger::OpponentAttack | Trigger::WouldSummon | Trigger::MonsterSummoned | Trigger::Happened)
+        })?;
+        let e = &c.effects[k];
+        if self.borrows(e) || self.script_of(e, id).is_none_or(|(s, i)| s.effects[i].cost_feeds) {
+            return None;
+        }
+        Some(k)
+    }
+
+    /// Trap of Darkness's choices: a Normal Trap in `p`'s GY whose
+    /// activation would be legal now, conditions and targets but not cost
+    /// or limits, then that Trap's targets.
+    pub(super) fn borrow_options(&self, eff: &EffectDecl, p: PlayerId, source: CardRef, cause: Option<WindowCause>) -> Vec<Vec<CardRef>> {
+        if !self.script_conditions_hold(eff, p, Some(source), None) || self.grave_banish_banned(p) {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for i in 0..self.players[p].graveyard.len() {
+            let x = CardRef::grave(p, i);
+            let Some(id) = self.card_at(x) else { continue };
+            let Some(k) = self.borrowable(id) else { continue };
+            let Some(xe) = self.card(id).map(|c| &c.effects[k]) else { continue };
+            let Some(answered) = self.fits(xe, p, x, cause) else { continue };
+            if !self.script_conditions_hold(xe, p, Some(x), answered) {
+                continue;
+            }
+            for t in self.script_target_options(xe, p, x, answered) {
+                if !t.contains(&source) {
+                    out.push(std::iter::once(x).chain(t).collect());
+                }
+            }
+        }
+        out
+    }
+
+    /// How many coins the effect of `l` tosses (Lucky Chance, Proton
+    /// Blast).
+    pub(super) fn link_coins(&self, l: &Link) -> u16 {
+        self.link_effect(l).and_then(|e| self.script_of(e, l.card)).map_or(0, |(s, i)| s.effects[i].coins)
+    }
+
+    /// `p` has a Cybernetic Fusion Support's GY materials to use this
+    /// turn.
+    pub(super) fn fusion_support_open(&self, p: PlayerId) -> bool {
+        self.lasting.fusion_support.contains(&(p, self.turn))
+    }
+
+    /// The card is a Gemini monster (`gemini()`: Gigaplant).
+    pub(super) fn is_gemini(&self, id: CardId) -> bool {
+        self.card(id).is_some_and(|c| c.continuous().any(|k| *k == Continuous::Gemini))
+    }
+
+    /// The card at `r` is a Gemini monster that is a Normal Monster now:
+    /// face-up on the field and not Gemini Summoned, or in the GY.
+    pub(super) fn gemini_normal(&self, r: CardRef) -> bool {
+        let Some(id) = self.card_at(r) else { return false };
+        if !self.is_gemini(id) {
+            return false;
+        }
+        match r.loc {
+            Location::Grave => true,
+            Location::Monster => self.field_card(r).is_some_and(|f| f.position.is_face_up() && !f.gemini),
+            _ => false,
+        }
+    }
+
+    /// The face-up Gemini monster at `r` could be Gemini Summoned now by
+    /// its controller: their Normal Summon unused and allowed.
+    pub(super) fn can_gemini_summon(&self, r: CardRef) -> bool {
+        let p = r.player;
+        let Some(id) = self.card_at(r) else { return false };
+        r.loc == Location::Monster
+            && self.gemini_normal(r)
+            && !self.players[p].normal_summoned_this_turn
+            && !self.normal_summons_banned(p)
+            && !self.normal_locked(p)
+            && !self.summon_banned(p, id)
+    }
+
+    /// `p` can't Special Summon from the Extra Deck (The Seal of
+    /// Orichalcos).
+    pub(super) fn extra_locked(&self, p: PlayerId) -> bool {
+        self.continuous().iter().any(|&(q, _, ref c)| q == p && *c == Continuous::NoExtraDeckSummons)
     }
 
     /// `p` can't banish cards from either GY (Kycoo the Ghost Destroyer).
@@ -813,6 +1008,7 @@ impl Duel {
                 (Happening::NormalDraw { at, card }, event::DREW) if eff.normal_draw_only && whose.contains(&at.player) && self.card_at(at) == Some(card) => Some(at),
                 (Happening::Returned { player, by: b }, event::RETURNED) if whose.contains(&player) && by.contains(&b) => None,
                 (Happening::HandDiscard { player }, event::HAND_DISCARD) if whose.contains(&player) => None,
+                (Happening::CounterNegated { player }, event::COUNTER_NEGATED) if whose.contains(&player) => None,
                 (Happening::BattleDestroyed { at, card, controller }, event::DESTROYED_BY_BATTLE)
                     if whose.contains(&controller) && self.card_at(at) == Some(card) =>
                 {
@@ -850,6 +1046,8 @@ impl Duel {
     #[allow(clippy::too_many_arguments)]
     fn usable_now(&self, kind: CardKind, loc: Location, e: &EffectDecl, own_main: bool, face_down: bool, set_before: bool, p: PlayerId) -> bool {
         match (kind, loc, e.trigger) {
+            // From the GY, answering an activation (Proton Blast).
+            (_, Location::Grave, Trigger::OpponentActivates) => e.from_grave,
             // A Spell from the hand or Set: Normal ones in your Main Phase,
             // Quick-Play ones in your turn (Set: in either, from the next turn).
             // Only in that Standby Phase (Curse of Fiend).
@@ -902,13 +1100,15 @@ impl Duel {
                 | Trigger::Happened,
             ) => !e.field_effect && self.hand_traps.contains(&(p, self.turn)),
             (CardKind::Monster, Location::Monster, Trigger::Ignition) => own_main && !face_down && !e.from_hand,
+            // A Gemini Summon (Gigaplant): `procedure: true; from: field;`.
+            (CardKind::Monster, Location::Monster, Trigger::Procedure) => own_main && !face_down && e.field_effect && p == self.turn_player,
             // `from: union;` (`usable_effects_in` checked it is one).
             (CardKind::Monster, Location::SpellTrap, Trigger::Ignition) => own_main && !face_down && e.from_union,
             // An effect answering another, from the hand (Gravekeeper's
             // Watcher).
             (CardKind::Monster, Location::Hand, Trigger::OpponentActivates) => e.from_hand,
             // From the Extra Deck (XY-Dragon Cannon).
-            (CardKind::Monster, Location::Extra, Trigger::Procedure) => e.from_extra && own_main && p == self.turn_player && !self.special_locked(p, 0),
+            (CardKind::Monster, Location::Extra, Trigger::Procedure) => e.from_extra && own_main && p == self.turn_player && !self.special_locked(p, 0) && !self.extra_locked(p),
             // `from: field;`: a face-up Spell/Trap's effect (Type Zero
             // Magic Crusher).
             (CardKind::Spell | CardKind::Trap, Location::SpellTrap | Location::FieldZone, Trigger::Ignition) => own_main && !face_down,
@@ -919,6 +1119,8 @@ impl Duel {
             // From the Deck (Metalzoa).
             (CardKind::Monster, Location::Deck, Trigger::Procedure) => e.from_deck && own_main && p == self.turn_player && !self.special_locked(p, 0),
             (CardKind::Monster, Location::Monster, Trigger::Quick) => !face_down && !e.from_hand,
+            // A Trap Monster's Quick Effect (Tiki Peace).
+            (CardKind::Trap, Location::Monster, Trigger::Quick) if e.field_effect => !face_down,
             // Answering a card's activation: face-up, or face-down too with
             // `from: face_down;` (Big Shield Gardna).
             (CardKind::Monster, Location::Monster, Trigger::CardActivated) => !e.from_hand && (!face_down || e.face_down_too),
@@ -962,6 +1164,13 @@ impl Duel {
                     && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.either_player && e.during.is_none()))
             }));
         }
+        // A card's effect from the GY answering an activation (Proton
+        // Blast): only in a window.
+        if cause.is_some() {
+            sources.extend((0..pl.graveyard.len()).map(|i| CardRef::new(p, Location::Grave, i)).filter(|&r| {
+                self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.effects.iter().any(|e| e.from_grave && e.trigger == Trigger::OpponentActivates))
+            }));
+        }
         // A summon procedure from the Deck (Metalzoa): one copy of each
         // name is enough, the summons alike.
         if cause.is_none() {
@@ -984,7 +1193,13 @@ impl Duel {
             }
         }
         let mut out = Vec::new();
+        // The chain The Winged Dragon of Ra's Normal Summon started: its
+        // own effects alone (rule `egyptian-gods`).
+        let own_chain = self.lasting.own_chain.filter(|&t| self.chain.first().is_some_and(|l| l.is == Some(t)));
         for source in sources {
+            if own_chain.is_some_and(|t| self.tracked(source) != Some(t)) {
+                continue;
+            }
             let Some(id) = self.card_at(source) else { continue };
             // Which of its effects its player says after (Orca).
             let several = if cause.is_none() { self.ignition_choice(source, id) } else { None };
@@ -1005,7 +1220,9 @@ impl Duel {
             if source.loc == Location::Hand && !field && needs_zone && eff.trigger != Trigger::Procedure && !self.room_for_spell_trap(p, false) {
                 continue;
             }
-            for targets in self.target_options(eff, p, source, answered) {
+            // Trap of Darkness: a Normal Trap in the GY, and its targets.
+            let options = if self.borrows(eff) { self.borrow_options(eff, p, source, cause) } else { self.target_options(eff, p, source, answered) };
+            for targets in options {
                 out.push(Action::Activate { source, targets });
             }
         }
@@ -1108,27 +1325,6 @@ impl Duel {
         self.card_at(source).and_then(|id| self.usable_effect(source, id)).is_some_and(|(_, e)| e.smart_opponent)
     }
 
-    /// Smart Activation's choices for `p`: a `smart: opponent;` card offers
-    /// only the opponent's cards as targets. With none of them, it isn't
-    /// offered in a window, and offers its user's own when they act freely.
-    /// FULL CHAIN (A held) skips this.
-    pub fn smart_choices(&self, p: PlayerId, acts: Vec<Action>) -> Vec<Action> {
-        if self.stop_always[p] {
-            return acts;
-        }
-        let cause = self.window.map(|w| w.cause);
-        let in_window = cause.is_some();
-        let keeps = |a: &Action| -> bool {
-            let Action::Activate { source, .. } = a else { return true };
-            if !self.smart_idle(p, a, cause) {
-                return true;
-            }
-            let any_opp = acts.iter().any(|b| matches!(b, Action::Activate { source: s, .. } if s == source) && !self.smart_idle(p, b, cause));
-            !in_window && !any_opp
-        };
-        acts.iter().filter(|a| keeps(a)).cloned().collect()
-    }
-
     /// Every target list `eff` (of the card at `source`) can be activated
     /// with; empty when it can't be.
     pub(super) fn target_options(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>) -> Vec<Vec<CardRef>> {
@@ -1194,19 +1390,33 @@ impl Duel {
     }
 
     fn fusion_options_with(&self, p: PlayerId, hex: Option<CardRef>) -> Vec<Vec<CardRef>> {
+        // The Seal of Orichalcos: nothing from the Extra Deck.
+        if self.extra_locked(p) {
+            return Vec::new();
+        }
         let pl = &self.players[p];
         let hex_attribute = hex.and_then(|h| self.card_at(h)).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone());
         // Prohibition: a declared name is no Fusion Material, and its Fusion
         // Monster can't be summoned.
         let banned = self.prohibitions();
-        let pool: Vec<CardRef> = (0..pl.hand.len())
+        let base_pool: Vec<CardRef> = (0..pl.hand.len())
             .map(|i| CardRef::hand(p, i))
             .chain((0..MONSTER_ZONES).filter(|&z| pl.monsters[z].is_some()).map(|z| CardRef::monster(p, z)))
             .filter(|&r| hex.is_none() || r.loc == Location::Monster)
             .filter(|&r| !(banned && self.prohibited_at(r)))
             .collect();
+        // Cybernetic Fusion Support: monsters in the GY too, for a Machine
+        // Fusion Monster (banished; not under Necrovalley).
+        let support_pool: Vec<CardRef> = if hex.is_none() && self.fusion_support_open(p) && !self.grave_locked(p) {
+            let gy = (0..pl.graveyard.len()).map(|i| CardRef::new(p, Location::Grave, i)).filter(|&r| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster()));
+            base_pool.iter().copied().chain(gy).filter(|&r| !(banned && self.prohibited_at(r))).collect()
+        } else {
+            Vec::new()
+        };
         let mut out = Vec::new();
         for (i, &fusion) in pl.extra.iter().enumerate() {
+            let machine = self.card(fusion).and_then(|c| c.race.as_deref()).is_some_and(|r| r.eq_ignore_ascii_case("machine"));
+            let pool = if machine && !support_pool.is_empty() { &support_pool } else { &base_pool };
             if banned && self.prohibited_name(fusion) {
                 continue;
             }

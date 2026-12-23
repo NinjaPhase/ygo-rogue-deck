@@ -314,9 +314,9 @@ fn silent_swordsman_lv7_is_summoned_only_by_silent_swordsman_lv5() {
     let mut d = duel(&[MONSTER_REBORN]);
     d.players[0].graveyard = vec![SILENT_SWORDSMAN_LV7_LATE].into();
     assert!(options_at(&d, hand0()).is_empty());
-    // After a proper Summon it can be brought back.
+    // Nor after a proper Summon (as ygopro and EDOPro).
     d.players[0].grave_proper.push(SILENT_SWORDSMAN_LV7_LATE);
-    assert!(!options_at(&d, hand0()).is_empty());
+    assert!(options_at(&d, hand0()).is_empty());
 }
 
 #[test]

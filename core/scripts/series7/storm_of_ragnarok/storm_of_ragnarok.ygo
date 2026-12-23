@@ -1,4 +1,4 @@
-// Storm of Ragnarok (OCG): the Trap Monster Rogue Mode's packs use.
+// Storm of Ragnarok (OCG): the Trap Monsters Rogue Mode's packs use.
 
 // A Trap Monster (rule `trap-monsters`): an Effect Monster here. Its
 // destroying works only if it Special Summoned itself, not when "Magical
@@ -13,5 +13,19 @@ card tiki_curse {
         label: "While this card is an Effect Monster, if another Trap Card that is a monster battles an opponent's monster, after damage calculation: Destroy that opponent's monster.";
         condition: [ when(trap_monster_battled($user)), count(summoned_by == tiki_curse, this) > 0 ];
         resolve: [ destroy($event.card) ];
+    }
+}
+
+// While it is a Trap Monster, its player is asked before an opponent's
+// card destroys their other Trap Monsters (rule `tiki-soul`).
+card tiki_soul {
+    effect {
+        label: "Special Summon this card as an Effect Monster (Rock/LIGHT/Level 4/ATK 1000/DEF 1800) (this card is also still a Trap).";
+        condition: [ free_zones($user) > 0 ];
+        resolve: [ as_trap_monster(ROCK, LIGHT, 4, 1000, 1800, effect = true), special_summon(this) ];
+    }
+    effect {
+        label: "While this card is an Effect Monster, if another Trap Card you control that is a monster would be destroyed by your opponent's card and sent to your GY, you can Set it in the Spell & Trap Zone instead.";
+        continuous: [ sets_destroyed_trap_monsters() ];
     }
 }

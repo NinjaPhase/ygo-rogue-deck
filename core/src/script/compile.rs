@@ -484,6 +484,14 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             cx.op(Op::Category);
             put_smart(&mut cx.out, cat);
         }
+        if !eff.cost.is_empty() && eff.resolve.iter().any(reads_cost) {
+            cx.op(Op::CostFeeds);
+        }
+        let coins: i64 = eff.resolve.iter().map(coin_count).sum();
+        if coins > 0 {
+            cx.op(Op::Coins);
+            put_smart(&mut cx.out, coins.min(255) as u16);
+        }
         if !eff.cost.is_empty() || eff.resolve.iter().any(is_target) {
             cx.op(Op::Activation);
             blocks.push((cx.addr_slot(), Block::Activation(eff)));
@@ -537,11 +545,14 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
             }
             Block::Resolution(eff) if eff.procedure => {
                 // A summon procedure Special Summons its card (the player
-                // chooses its position).
-                cx.op(Op::This);
-                cx.op(Op::SpecialSummon);
-                put_smart(&mut cx.out, op::position::CHOOSE);
-                cx.op(Op::Pop);
+                // chooses its position). From the field it is a Gemini
+                // Summon: its `resolve:` says it (Gigaplant).
+                if !eff.from.as_ref().is_some_and(|(z, _)| z == "field") {
+                    cx.op(Op::This);
+                    cx.op(Op::SpecialSummon);
+                    put_smart(&mut cx.out, op::position::CHOOSE);
+                    cx.op(Op::Pop);
+                }
                 // What happens with the summon, `this` the summoned
                 // monster (Gradius' Option's link).
                 if !eff.resolve.is_empty() {
@@ -665,7 +676,7 @@ pub const FUNCTIONS: &[&str] = &[
     "start_of_main_phase_1", "sum", "summon_as_monsters", "summoned", "swap_atk_def",
     "switch_control", "take_control", "takes_battle_damage", "target", "targets_of", "to_deck",
     "to_deck_top", "took_damage", "toon", "top_of_deck", "toss_coins", "tribute", "turn_of", "turn_player",
-    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned", "summon_without_tributes", "no_normal_or_flip_summons", "no_normal_or_flip_summons_next_turn", "banish_until_end_phase_doubled",
+    "turns_equipped", "unaffected_by_spells", "unique_names", "unmark", "when", "win", "would_be_summoned", "summon_without_tributes", "no_normal_or_flip_summons", "no_normal_or_flip_summons_next_turn", "banish_until_end_phase_doubled", "counter_negated", "counter_negated_types", "claim_counter_negation", "gemini", "gemini_summon", "can_gemini_summon", "fusion_support", "lucky_call", "all_heads", "name_next_trap_monster", "link_coins", "one_coin_monster_below", "coin_heads", "judged_card", "judges_opponent_effects", "after_coin_effects", "calls_one_coin_monster_effects", "sets_destroyed_trap_monsters", "borrows_graveyard_trap", "normal_summon_untributed", "can_summon_untributed", "extra_tribute_summon", "no_extra_deck_summons", "indestructible_once_per_turn",
 ];
 
 fn positional(args: &[Expr]) -> Vec<Expr> {
@@ -684,6 +695,63 @@ fn reads_target(e: &Expr) -> bool {
         ExprKind::Call(_, args) => args.iter().any(reads_target),
         ExprKind::Binary(_, a, b) => reads_target(a) || reads_target(b),
         _ => false,
+    }
+}
+
+/// How many coins `e` tosses: `toss_coins(n)`, `call_coin()` (Lucky
+/// Chance, Proton Blast).
+fn coin_count(e: &Expr) -> i64 {
+    match &e.kind {
+        ExprKind::Call(g, args) => {
+            let own = match (g.as_str(), args.first().map(|a| &a.kind)) {
+                ("toss_coins", Some(ExprKind::Int(n))) => *n,
+                ("call_coin", _) => 1,
+                _ => 0,
+            };
+            own + args.iter().map(coin_count).sum::<i64>()
+        }
+        ExprKind::Field(b, _) | ExprKind::Not(b) | ExprKind::Named(_, b) => coin_count(b),
+        ExprKind::Binary(_, a, b) => coin_count(a) + coin_count(b),
+        ExprKind::List(l) => l.iter().map(coin_count).sum(),
+        _ => 0,
+    }
+}
+
+/// Whether `e` reads what a cost did: `$out`, a declaration, the LP paid
+/// (Burst Breath's Tributed monster).
+fn reads_cost(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Var(v) => v == "out",
+        ExprKind::Field(b, _) | ExprKind::Not(b) | ExprKind::Named(_, b) => reads_cost(b),
+        ExprKind::Call(f, args) => matches!(f.as_str(), "declared" | "declared_name" | "declared_second" | "paid_lp") || args.iter().any(reads_cost),
+        ExprKind::Binary(_, a, b) => reads_cost(a) || reads_cost(b),
+        ExprKind::List(l) => l.iter().any(reads_cost),
+        _ => false,
+    }
+}
+
+/// The selects in `e`: (one picked by its player, one by the other: `by =`).
+fn selects_by(e: &Expr, out: &mut (bool, bool)) {
+    match &e.kind {
+        ExprKind::Call(g, args) => {
+            if g == "select" {
+                if args.iter().any(|a| matches!(&a.kind, ExprKind::Named(n, _) if n == "by")) {
+                    out.1 = true;
+                } else {
+                    out.0 = true;
+                }
+            }
+            for a in args {
+                selects_by(a, out);
+            }
+        }
+        ExprKind::Field(b, _) | ExprKind::Not(b) | ExprKind::Named(_, b) => selects_by(b, out),
+        ExprKind::Binary(_, a, b) => {
+            selects_by(a, out);
+            selects_by(b, out);
+        }
+        ExprKind::List(l) => l.iter().for_each(|x| selects_by(x, out)),
+        _ => {}
     }
 }
 
@@ -716,7 +784,16 @@ fn requirements(resolve: &[Expr]) -> Vec<Expr> {
     // A comparison step ends the resolution unless it holds: what comes
     // after it isn't needed to do anything.
     let mut after_condition = false;
-    for s in resolve {
+    // Each player picks their own (Rigorous Reaver's "Each player discards
+    // 1 card"): either may have nothing, and the other still picks.
+    let mut by = (false, false);
+    for r in resolve {
+        selects_by(r, &mut by);
+    }
+    if by.0 && by.1 {
+        return out;
+    }
+    for (i, s) in resolve.iter().enumerate() {
         let ExprKind::Call(f, args) = &s.kind else {
             after_condition |= matches!(s.kind, ExprKind::Binary(..));
             continue;
@@ -729,10 +806,23 @@ fn requirements(resolve: &[Expr]) -> Vec<Expr> {
             // `special_summon(filter, count, zones)`: picks like a select.
             "special_summon" if positional(args).len() == 3 => Some(s),
             "destroy" | "send_to_graveyard" | "discard" | "tribute" => args.first(),
+            // An action on what a select picks, as the effect's first step:
+            // Reinforcement of the Army's `add_to_hand(select(...,
+            // $user.deck))` (not Good Goblin Housekeeping's, from a hand its
+            // draw fills; not a `keep`, which only holds the picks; not when
+            // a later step picks too, each player's own: Rigorous Reaver,
+            // Spear Cretin).
+            _ if i == 0 && f != "keep" && !resolve[1..].iter().any(|r| mentions_call(r, "select")) => {
+                args.first().filter(|a| matches!(&a.kind, ExprKind::Call(g, _) if g == "select"))
+            }
             _ => None,
         };
         let Some(cards) = cards else { continue };
         if known_on_use(cards) {
+            continue;
+        }
+        // A select that may pick none needs nothing.
+        if matches!(&cards.kind, ExprKind::Call(g, a) if g == "select" && a.iter().any(|x| matches!(&x.kind, ExprKind::Named(n, v) if n == "up_to" && v.kind == ExprKind::Ident("true".into())))) {
             continue;
         }
         // From a select: that there is something to select.
@@ -1251,6 +1341,14 @@ impl Cx<'_> {
             ("one_attacker", []) => Ok((op::continuous::ONE_ATTACKER, 0, 0, 0, 0)),
             ("summon_without_tributes_alone", []) => Ok((op::continuous::NO_TRIBUTE_ALONE, 0, 0, 0, 0)),
             ("summon_without_tributes", []) => Ok((op::continuous::NO_TRIBUTE_SUMMON, 0, 0, 0, 0)),
+            ("no_extra_deck_summons", []) => Ok((op::continuous::NO_EXTRA_DECK_SUMMONS, 0, 0, 0, 0)),
+            ("indestructible_once_per_turn", []) => Ok((op::continuous::INDESTRUCTIBLE_ONCE_PER_TURN, 0, 0, 0, 0)),
+            ("gemini", []) => Ok((op::continuous::GEMINI, 0, 0, 0, 0)),
+            ("judges_opponent_effects", []) => Ok((op::continuous::JUDGES_OPPONENT_EFFECTS, 0, 0, 0, 0)),
+            ("after_coin_effects", []) => Ok((op::continuous::AFTER_COIN_EFFECTS, 0, 0, 0, 0)),
+            ("calls_one_coin_monster_effects", []) => Ok((op::continuous::CALLS_ONE_COIN_MONSTER_EFFECTS, 0, 0, 0, 0)),
+            ("sets_destroyed_trap_monsters", []) => Ok((op::continuous::SETS_DESTROYED_TRAP_MONSTERS, 0, 0, 0, 0)),
+            ("borrows_graveyard_trap", []) => Ok((op::continuous::BORROWS_GRAVEYARD_TRAP, 0, 0, 0, 0)),
             // Fusilier Dragon, Behemoth the King of All Animals.
             ("fewer_tributes", [Expr { kind: ExprKind::Int(n), .. }]) if (0..=2).contains(n) => Ok((op::continuous::FEWER_TRIBUTES, 0, 0, *n as i32, 0)),
             ("fewer_tributes", [Expr { kind: ExprKind::Int(n), .. }, Expr { kind: ExprKind::Named(k, v), .. }]) if (0..=2).contains(n) && k == "original_atk" => match &v.kind {
@@ -1691,6 +1789,15 @@ impl Cx<'_> {
                 put_smart(&mut self.out, 0);
                 Ok(())
             }
+            "counter_negated" => {
+                let [who] = ev_args.as_slice() else { return self.err(&ev.pos, "`counter_negated` takes whose Counter Trap: counter_negated($user)") };
+                let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
+                self.op(Op::Trigger);
+                put_smart(&mut self.out, op::event::COUNTER_NEGATED);
+                put_smart(&mut self.out, who);
+                put_smart(&mut self.out, 0);
+                Ok(())
+            }
             "took_damage" | "set" | "drew" | "summoned_from_graveyard" | "monster_to_defense" => {
                 let [who] = ev_args.as_slice() else { return self.err(&ev.pos, format!("`{name}` takes whose: {name}($user)")) };
                 let Some(who) = who_mask(who) else { return self.err(&who.pos, "expected `$user`, `$opp` or `$user | $opp`") };
@@ -1860,6 +1967,12 @@ impl Cx<'_> {
             ExprKind::Ident(f) if f == "no_summon_without_archfiend" => (op::summon_rule::NEEDS_ARCHFIEND, 0),
             ExprKind::Ident(f) if f == "no_revival" => (op::summon_rule::NO_REVIVAL, 0),
             ExprKind::Ident(f) if f == "set_only" => (op::summon_rule::SET_ONLY, 0),
+            ExprKind::Ident(f) if f == "no_set" => (op::summon_rule::NO_SET, 0),
+            ExprKind::Ident(f) if f == "unnegatable_summon" => (op::summon_rule::UNNEGATABLE_SUMMON, 0),
+            ExprKind::Ident(f) if f == "no_answers_on_summon" => (op::summon_rule::NO_ANSWERS_ON_SUMMON, 0),
+            ExprKind::Call(f, args) if f == "no_answers_on_summon" && matches!(args.as_slice(), [Expr { kind: ExprKind::Ident(o), .. }] if o == "own") => {
+                (op::summon_rule::NO_ANSWERS_ON_SUMMON, 1)
+            }
             // Victory Dragon.
             ExprKind::Call(f, args) if f == "must_tribute" => match args.as_slice() {
                 [Expr { kind: ExprKind::Int(n), .. }, Expr { kind: ExprKind::Ident(r), .. }] if (1..=5).contains(n) && r == "monster" => {
@@ -2189,7 +2302,7 @@ impl Cx<'_> {
                 ("select", _, _) => return self.err(&a.pos, format!("`select` has no option `{n}` (it has `up_to`, `select` and `by = $opp`)")),
                 ("swap_atk_def" | "boost" | "keep_position" | "negate", "until", ExprKind::Ident(u)) if u == "end_of_turn" => until = Some(u.clone()),
                 // Bazoo the Soul-Eater; Zombyra the Dark.
-                ("boost", "until", ExprKind::Ident(u)) if u == "end_of_opponents_turn" || u == "face_up" || u == "battle_phase_end" || u == "damage_calculation" || u == "end_of_next_turn" => until = Some(u.clone()),
+                ("boost", "until", ExprKind::Ident(u)) if u == "end_of_opponents_turn" || u == "face_up" || u == "battle_phase_end" || u == "damage_calculation" || u == "end_of_next_turn" || u == "negated" => until = Some(u.clone()),
                 // Goblin Attack Force: till the End Phase of your next turn.
                 ("keep_position", "until", ExprKind::Ident(u)) if u == "end_of_next_turn" => until = Some(u.clone()),
                 ("negate", _, _) => return self.err(&a.pos, "`negate` as a step takes `until = end_of_turn`"),
@@ -2236,7 +2349,7 @@ impl Cx<'_> {
                 ("fusion_summon", "banish" | "tributed", _) => {}
                 // Metal Reflect Slime: read where `as_trap_monster` is
                 // compiled.
-                ("as_trap_monster", "effect", _) => {}
+                ("as_trap_monster", "effect" | "trap", _) => {}
                 _ => return self.err(&a.pos, format!("`{name}` takes no named arguments")),
             }
         }
@@ -2524,6 +2637,14 @@ impl Cx<'_> {
                     Some(v) => flag(v).map_or_else(|| self.err(&v.pos, "`effect` is `true` or `false`"), Ok)?,
                     None => false,
                 };
+                // Tiki Peace's: `trap = false`, not a Trap Card.
+                let not_trap = match all_args.iter().find_map(|a| match &a.kind {
+                    ExprKind::Named(n, v) if n == "trap" => Some(v),
+                    _ => None,
+                }) {
+                    Some(v) => !flag(v).map_or_else(|| self.err(&v.pos, "`trap` is `true` or `false`"), Ok)?,
+                    None => false,
+                };
                 let pos = positional(args);
                 // Swamp Mirrorer: the Type and Attribute it declared as it
                 // was activated (`declare(any_race), declare_second(any_attribute)`
@@ -2544,7 +2665,7 @@ impl Cx<'_> {
                 let [Expr { kind: ExprKind::Ident(race), .. }, Expr { kind: ExprKind::Ident(attr), .. }, Expr { kind: ExprKind::Int(level), .. }, Expr { kind: ExprKind::Int(atk), .. }, Expr { kind: ExprKind::Int(def), .. }] = pos.as_slice() else {
                     return self.err(&e.pos, usage);
                 };
-                let level = *level | if effect { 0x100 } else { 0 };
+                let level = *level | if effect { 0x100 } else { 0 } | if not_trap { 0x200 } else { 0 };
                 let race_ok = RACES.iter().any(|x| x.eq_ignore_ascii_case(&race.replace('_', "-")) || x.eq_ignore_ascii_case(&race.replace('_', " ")));
                 let attr_ok = ATTRIBUTES.iter().any(|x| x.eq_ignore_ascii_case(attr));
                 let (Some(r), Some(a)) = (constant(race).filter(|_| race_ok), constant(attr).filter(|_| attr_ok)) else { return self.err(&e.pos, usage) };
@@ -3256,6 +3377,9 @@ impl Cx<'_> {
                         "damage_calculation" => 3,
                         // Juragedo: through the turn after this one.
                         "end_of_next_turn" => 4,
+                        // While face-up, gone for good once its own effects
+                        // are negated (The Winged Dragon of Ra).
+                        "negated" => 5,
                         _ => 0,
                     });
                     self.want(&args[0], pred, &[Ty::Cards])?;

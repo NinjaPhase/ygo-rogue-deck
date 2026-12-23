@@ -46,6 +46,17 @@ impl Duel {
             f.shields -= 1;
             return true;
         }
+        // The Seal of Orichalcos: the first time a card effect would destroy
+        // it each turn, it isn't.
+        let turn = self.turn;
+        if let Some(f) = self.field_card(r).filter(|f| f.position.is_face_up())
+            && self.card(f.card).is_some_and(|c| c.continuous().any(|k| *k == Continuous::IndestructibleOncePerTurn))
+            && !self.negated_at(r)
+            && !self.lasting.spared_once.contains(&(me.uid, turn))
+        {
+            self.lasting.spared_once.push((me.uid, turn));
+            return true;
+        }
         false
     }
 
@@ -430,6 +441,50 @@ impl Duel {
         ev.push(Event::Banished { player: from, card, by });
         self.note_banished(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1));
         true
+    }
+
+    /// Of the cards at `what`, an opponent's (`by`) card about to destroy
+    /// and send them to the GY, the Trap Monsters a Tiki Soul lets their
+    /// player Set instead, for the first player who has any: that player,
+    /// the Tiki Soul, and the cards (rule `tiki-soul`).
+    pub(super) fn tiki_savable(&self, what: &[CardRef], by: Option<PlayerId>) -> Option<(PlayerId, CardId, Vec<CardRef>)> {
+        let live = self.continuous();
+        for p in [self.turn_player, opponent(self.turn_player)] {
+            if by.is_none_or(|b| b == p) {
+                continue;
+            }
+            let souls: Vec<CardRef> = live.iter().filter(|(q, r, c)| *q == p && *c == Continuous::SetsDestroyedTrapMonsters && self.trap_monster_at(*r).is_some()).map(|&(_, r, _)| r).collect();
+            let Some(&soul) = souls.first() else { continue };
+            let saved: Vec<CardRef> = what
+                .iter()
+                .copied()
+                .filter(|&r| {
+                    r.loc == Location::Monster
+                        && r.player == p
+                        && self.owner_of(r) == p
+                        && (souls.len() > 1 || r != soul)
+                        && self.field_card(r).is_some_and(|f| f.position.is_face_up())
+                        && self.trap_monster_at(r).is_some_and(|t| !t.not_trap)
+                        && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Trap)
+                })
+                .collect();
+            let free = self.players[p].spell_traps.iter().filter(|z| z.is_none()).count();
+            if !saved.is_empty() && saved.len() <= free {
+                return Some((p, self.card_at(soul).unwrap_or_default(), saved));
+            }
+        }
+        None
+    }
+
+    /// Tiki Soul: the Trap Monster at `r` is Set in its controller's Spell
+    /// & Trap Zone instead of being destroyed.
+    pub(super) fn tiki_set(&mut self, r: CardRef, ev: &mut Vec<Event>) {
+        let p = r.player;
+        let Some(zone) = self.players[p].free_spell_trap_zone() else { return };
+        let Some((moved, _)) = self.take(r, ev) else { return };
+        let card = moved.id;
+        self.players[p].spell_traps[zone] = Some(FieldCard::placed(moved, Position::FaceDownDefense, self.turn));
+        ev.push(Event::SetSpellTrap { player: p, zone, card, field: false });
     }
 
     /// Destroy the card at `r` (by battle or by an effect): to its

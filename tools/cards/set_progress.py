@@ -40,10 +40,12 @@ NOT_PLAYED = {
     "Yu-Gi-Oh! (telephone card)", "Joey (VB3)", "Kaiba (VB3)", "Pegasus (VB3)", "Yugi (VB3)",
 }
 # Rule, FAQ and tip cards have a section of their own in a set's list.
-NOT_CARDS = re.compile(r"\b(rules?|faq|combo|introduction)\b", re.I)
+NOT_CARDS = re.compile(r"\b(rules?|faq|combo|introduction|tip cards?)\b", re.I)
 NOT_PLAYED_PRINT = re.compile(r" \((Normal|original)\)$")
 # Old names Yugipedia's lists still use for a card cards.db has under its current one.
-RENAMED = {"Marie the Fallen One": "Darklord Marie", "After Genocide": "After the Struggle"}
+# Names cards.db has from YGOPRODeck that Yugipedia's lists spell otherwise.
+RENAMED = {"Marie the Fallen One": "Darklord Marie", "After Genocide": "After the Struggle",
+           "Cemetery Bomb": "Cemetary Bomb", "Big Core": "B.E.S. Big Core"}
 
 
 # --- Fetching ---------------------------------------------------------------------

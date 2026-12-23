@@ -52,3 +52,55 @@ card summoner_monk {
         resolve: [ cannot_attack_this_turn(special_summon(select(monster & level == 4, 1, $user.deck, select = true))) ];
     }
 }
+
+// Its materials only, no substitute. One effect for each type of the card
+// activated, once per turn between them; the discard is a cost of that
+// card's type (the card activated: a Spell, a Trap, or a monster), its
+// effect negated, the card not destroyed (ygopro's c6150044, rule
+// `arcana-knight-joker`).
+card arcana_knight_joker {
+    materials: [queens_knight, jacks_knight, kings_knight];
+    effect {
+        label: "Once per turn, when a Spell/Trap Card, or monster effect, is activated that targets this face-up card on the field (Quick Effect): You can discard the same type of card (Monster, Spell, or Trap); negate the effect.";
+        speed: quick;
+        limit: once_per_turn_shared;
+        condition: [ when(activated($user | $opp)), count(this_card, targets_of($event.card)) > 0, count(monster, $event.card) > 0 ];
+        optional: true;
+        prompt: "Discard a Monster Card to negate that effect?";
+        cost: [ discard(select(monster, 1, $user.hand)) ];
+        resolve: [ negate_effect($event.card) ];
+    }
+    effect {
+        label: same;
+        speed: quick;
+        limit: once_per_turn_shared;
+        condition: [ when(activated($user | $opp)), count(this_card, targets_of($event.card)) > 0, count(spell, $event.card) > 0 ];
+        optional: true;
+        prompt: "Discard a Spell Card to negate that effect?";
+        cost: [ discard(select(spell, 1, $user.hand)) ];
+        resolve: [ negate_effect($event.card) ];
+    }
+    effect {
+        label: same;
+        speed: quick;
+        limit: once_per_turn_shared;
+        condition: [ when(activated($user | $opp)), count(this_card, targets_of($event.card)) > 0, count(trap, $event.card) > 0 ];
+        optional: true;
+        prompt: "Discard a Trap Card to negate that effect?";
+        cost: [ discard(select(trap, 1, $user.hand)) ];
+        resolve: [ negate_effect($event.card) ];
+    }
+}
+
+// Its activation targets a Normal Trap in the GY and, with it, that
+// Trap's targets; it resolves that Trap's effect, then banishes it (rule
+// `trap-of-darkness`).
+card trap_of_darkness {
+    effect {
+        label: "If your LP is 3000 or less: Pay 1000 LP, then target 1 Normal Trap in your GY, except \"Trap of Darkness\"; this card's effect becomes that target's activated effect, then banish that target.";
+        condition: [ lp($user) <= 3000 ];
+        cost: [ pay_lp($user, 1000) ];
+        continuous: [ borrows_graveyard_trap() ];
+        resolve: [];
+    }
+}

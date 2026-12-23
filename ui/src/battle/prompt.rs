@@ -439,6 +439,7 @@ impl Battle {
                 Some(Happening::MonsterDestroyed { card, .. }) => format!("{} was destroyed.", self.card_name(*card)),
                 Some(Happening::ToDefense { card, .. }) => format!("{} was changed to Defense Position.", self.card_name(*card)),
                 Some(Happening::Returned { player, .. }) => format!("{} monster went back to the hand.", if *player == HUMAN { "Your" } else { "Their" }),
+                Some(Happening::CounterNegated { player }) => format!("{} Counter Trap negated an activation.", if *player == HUMAN { "Your" } else { "Their" }),
                 None => "Respond?".into(),
             },
         };

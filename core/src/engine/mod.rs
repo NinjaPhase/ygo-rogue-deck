@@ -147,6 +147,10 @@ pub struct Duel {
     /// A `normal_summon_or_set` waits for this player to Normal Summon or
     /// Set a monster (for this card's effect).
     choosing_summon: Option<(PlayerId, CardId)>,
+    /// With `choosing_summon`: a `normal_summon_untributed` (Mausoleum of
+    /// the Emperor): a monster that needs this many Tributes, summoned
+    /// without them, as the turn's Normal Summon/Set. 0: any summon.
+    choosing_untributed: u8,
     /// A `call_coin()` waits for this player's call (for this card).
     calling_coin: Option<(PlayerId, CardId)>,
     /// An `ask(...)` waits for this player's yes or no (for this card,
@@ -512,6 +516,7 @@ impl Duel {
             choosing_position: None,
             choosing_player: None,
             choosing_summon: None,
+            choosing_untributed: 0,
             calling_coin: None,
             asking: None,
             declaring: None,

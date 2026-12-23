@@ -139,7 +139,8 @@ impl EffectDecl {
 
     /// Whether the card stays on the field after resolving.
     pub fn is_lasting(&self) -> bool {
-        !self.continuous.is_empty() || self.lasts.is_some()
+        // Trap of Darkness's marker isn't one: it goes to the GY.
+        self.continuous.iter().any(|c| *c != Continuous::BorrowsGraveyardTrap) || self.lasts.is_some()
     }
 
     /// Polymerization: a Fusion Summon, its targets the Fusion Monster and
@@ -587,6 +588,31 @@ pub enum Continuous {
     /// It can be Normal Summoned (not Set) without Tributing (Mist
     /// Archfiend).
     NoTributeSummon,
+    /// Its controller can't Special Summon from the Extra Deck (The Seal of
+    /// Orichalcos).
+    NoExtraDeckSummons,
+    /// A Gemini monster: a Normal Monster face-up on the field or in the
+    /// GY, its other effects off, until it is Gemini Summoned (Gigaplant).
+    Gemini,
+    /// Its `from: later;` effect resolves before each effect of the
+    /// opponent's activated while it was face-up (Ms. Judge).
+    JudgesOpponentEffects,
+    /// Its `from: later;` effect resolves after each effect that tossed
+    /// coins, activated while it was face-up (Proton Blast).
+    AfterCoinEffects,
+    /// Its `from: later;` effect is activated in chain to each monster
+    /// effect that tosses 1 coin, once per chain (Lucky Chance).
+    CallsOneCoinMonsterEffects,
+    /// Its controller may Set their other Trap Monsters an opponent's card
+    /// would destroy and send to the GY instead (Tiki Soul).
+    SetsDestroyedTrapMonsters,
+    /// Its activation targets a Normal Trap in its player's GY and that
+    /// Trap's targets; it resolves that Trap's effect, then its own (Trap of
+    /// Darkness).
+    BorrowsGraveyardTrap,
+    /// Once per turn it isn't destroyed by a card effect (The Seal of
+    /// Orichalcos).
+    IndestructibleOncePerTurn,
     /// `fewer_tributes(n[, original_atk = a])`: Normal Summoned or Set with
     /// `n` Tributes; with fewer than its Level needs its original ATK
     /// becomes `atk` (0: its original ATK and DEF are halved) while it is

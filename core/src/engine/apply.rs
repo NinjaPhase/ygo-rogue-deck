@@ -71,8 +71,19 @@ impl Duel {
             // asked, whoever's turn it is, not using up the turn's Normal Summon.
             Action::NormalSummon { hand_idx, ref tributes } | Action::SetMonster { hand_idx, ref tributes } => {
                 let set = matches!(action, Action::SetMonster { .. });
+                let untributed = std::mem::take(&mut self.choosing_untributed);
                 match self.choosing_summon.take() {
+                    // Mausoleum of the Emperor: the turn's Normal Summon/Set.
+                    Some((p, _)) if untributed > 0 => self.normal_summon(p, hand_idx, &[], set, true, ev),
                     Some((p, _)) => self.normal_summon(p, hand_idx, tributes, set, false, ev),
+                    // Legion the Fiend Jester: a Tribute Summon it allows
+                    // is that one, keeping the Normal Summon (rule
+                    // `extra-tribute-summon`).
+                    None if !set && self.extra_summon_fits(tp, hand_idx, tributes) => {
+                        let turn = self.turn;
+                        self.lasting.extra_summoned.push((tp, turn));
+                        self.normal_summon(tp, hand_idx, tributes, set, false, ev)
+                    }
                     None => self.normal_summon(tp, hand_idx, tributes, set, true, ev),
                 }
             }
@@ -330,6 +341,12 @@ impl Duel {
                 }
                 self.resolve_chain(ev);
             }
+            // Tiki Soul, for monsters destroyed by battle.
+            Action::Answer { yes } if self.lasting.tiki_asked => {
+                self.asking = None;
+                self.lasting.tiki_asked = false;
+                self.lasting.tiki_answer = Some(yes);
+            }
             Action::Answer { yes } => {
                 if self.asking.take().is_some()
                     && let Some((_, ctx)) = self.vm_suspended.as_mut()
@@ -395,6 +412,18 @@ impl Duel {
         self.check_monster_rules(ev);
         self.check_field_limit();
         self.check_lasting(ev);
+        // The Winged Dragon of Ra's gain: gone once its effects are negated.
+        for p in 0..2 {
+            for z in 0..5 {
+                let r = CardRef::monster(p, z);
+                let kept = self.field_card(r).is_some_and(|m| m.boosts.iter().any(|&(_, _, t)| t == super::script::UNTIL_NEGATED_BOOST));
+                if kept && self.negated_at(r) {
+                    if let Some(m) = self.field_card_mut(r) {
+                        m.boosts.retain(|&(_, _, t)| t != super::script::UNTIL_NEGATED_BOOST);
+                    }
+                }
+            }
+        }
         // Banished instead of sent to the GY (Banisher of the Light).
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });
@@ -570,10 +599,12 @@ impl Duel {
                 }
                 Todo::WouldSummon { r, card, kind } => self.would_summon(r, card, kind),
                 // Nothing to Normal Summon or Set any more: nothing happens.
-                Todo::EffectSummon { player, card } => {
+                Todo::EffectSummon { player, card, untributed } => {
                     self.choosing_summon = Some((player, card));
+                    self.choosing_untributed = untributed;
                     if self.legal_actions().is_empty() {
                         self.choosing_summon = None;
+                        self.choosing_untributed = 0;
                     }
                 }
                 Todo::SummonDone { r, card, kind } => {
@@ -596,7 +627,38 @@ impl Duel {
                     self.resolve_unchained(l.player, source, l.card, l.effect, Trigger::Later, &[], false, ev);
                 }
                 Todo::SummonGroup { group, kind } => self.summon_done(group.into_iter().flatten().collect(), kind),
-                Todo::DamageEnd { destroyed, by, attacker, defender } => {
+                Todo::DamageEnd { mut destroyed, by, attacker, defender } => {
+                    // Tiki Soul: its player says first whether their Trap
+                    // Monsters are Set instead (rule `tiki-soul`).
+                    let dying: Vec<CardRef> = destroyed.iter().flatten().filter(|&&(r, c)| self.card_at(r) == Some(c)).map(|&(r, _)| r).collect();
+                    let killer = |r: CardRef| (0..2).find(|&k| destroyed[k].is_some_and(|(d, _)| d == r)).and_then(|k| by[k]).map(|(at, _)| at.player);
+                    let tiki = dying.iter().find_map(|&r| self.tiki_savable(&[r], killer(r)).map(|(p, soul, _)| (p, soul))).map(|(p, soul)| {
+                        let saved: Vec<CardRef> = dying.iter().copied().filter(|&r| self.tiki_savable(&[r], killer(r)).is_some_and(|(q, _, _)| q == p)).collect();
+                        (p, soul, saved)
+                    });
+                    if let Some((p, soul, saved)) = tiki.filter(|(p, _, saved)| saved.len() <= self.players[*p].spell_traps.iter().filter(|z| z.is_none()).count()) {
+                        match self.lasting.tiki_answer.take() {
+                            None => {
+                                self.lasting.tiki_asked = true;
+                                self.asking = Some((p, soul, "Set the Trap Monsters in the Spell & Trap Zone instead?".into()));
+                                self.todo.push_front(Todo::DamageEnd { destroyed, by, attacker, defender });
+                                continue;
+                            }
+                            Some(true) => {
+                                for d in destroyed.iter_mut() {
+                                    if d.is_some_and(|(r, _)| saved.contains(&r)) {
+                                        *d = None;
+                                    }
+                                }
+                                let mut saved = saved;
+                                saved.sort_by_key(|r| std::cmp::Reverse(r.idx));
+                                for r in saved {
+                                    self.tiki_set(r, ev);
+                                }
+                            }
+                            Some(false) => {}
+                        }
+                    }
                     self.lasting.batch += 1;
                     // Time Machine answers only one monster destroyed.
                     let alone = destroyed.iter().flatten().count() == 1;

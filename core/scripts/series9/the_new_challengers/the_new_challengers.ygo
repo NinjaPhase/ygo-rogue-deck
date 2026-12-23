@@ -1,0 +1,16 @@
+// The New Challengers (OCG 2014-07-19; NECH): 1 card with an effect Rogue
+// Mode uses (Duke Devlin).
+
+// Face-up as the opponent's effect was activated, and still as it is
+// about to resolve: 2 coins first, with no chain (rule `ms-judge`).
+card ms_judge {
+    effect {
+        label: "If an opponent's card effect activates, before resolving that effect, toss a coin twice, and if the result is 2 Heads, negate that effect. You can only use this effect of \"Ms. Judge\" once per turn.";
+        continuous: [ judges_opponent_effects() ];
+    }
+    effect {
+        label: same;
+        from: later;
+        resolve: [ if(toss_coins(2) == 2, [ negate_effect(judged_card()) ]) ];
+    }
+}

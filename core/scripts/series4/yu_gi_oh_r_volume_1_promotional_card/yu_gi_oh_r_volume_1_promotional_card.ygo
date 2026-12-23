@@ -1,0 +1,30 @@
+// Yu-Gi-Oh! R Volume 1 promotional card (OCG 2005-04-03; JUMP-EN023): 1
+// card with an effect, one Rogue Mode uses. Labels are the cards' current
+// text.
+
+// Rule `van-dalgyon`: what the last Counter Trap of its user's negated
+// (1 Spell, 2 Trap, 4 monster effect) is remembered on the summoned card;
+// its second effect targets only for the types negated, and does each part
+// in the text's order, as one effect.
+card vandalgyon_the_dark_dragon_lord {
+    effect {
+        label: "If you negate the activation of an opponent's Spell/Trap Card(s), or opponent's monster effect(s), with a Counter Trap Card (except during the Damage Step): You can Special Summon this card from your hand.";
+        from: hand;
+        optional: true;
+        prompt: "Special Summon Van'Dalgyon the Dark Dragon Lord from your hand?";
+        condition: [ when(counter_negated($user)), counter_negated_types($user) > 0 ];
+        cost: [ remember(counter_negated_types($user)), claim_counter_negation($user) ];
+        resolve: [ keep(special_summon(this), 1), count(card, $out.1) > 0, remember(declared()) ];
+    }
+    effect {
+        label: "If Summoned this way, activate these effects and resolve in sequence, depending on the type of card(s) negated by that Counter Trap: ● Spell: Inflict 1500 damage to your opponent. ● Trap: Target 1 card your opponent controls; destroy that target. ● Monster: Target 1 monster in your Graveyard; Special Summon it.";
+        condition: [ when(summoned(this, SPECIAL)), declared() > 0 ];
+        resolve: [
+            target(card, lower_of(declared() / 2 - declared() / 4 * 2, count(card, $opp.field)), $opp.field, 1),
+            target(monster & summonable, lower_of(declared() / 4, count(monster & summonable, $user.graveyard)), $user.graveyard, 2),
+            if(declared() - declared() / 2 * 2 > 0, [ damage($opp, 1500) ]),
+            destroy($target.1),
+            special_summon($target.2)
+        ];
+    }
+}

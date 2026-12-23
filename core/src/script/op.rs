@@ -847,6 +847,14 @@ ops! {
     /// The `cost:` starts (1) or ends (0): its picks see monsters a Spell's
     /// effects don't (Level Up! sends Horus the Black Flame Dragon LV6).
     Paying = 0x170, "paying", [Smart];
+
+    // Rogue Mode's later cards (0x180 on).
+    /// How many coins the effect tosses (`toss_coins(n)`, each
+    /// `call_coin()`): Lucky Chance, Proton Blast answer them.
+    Coins = 0x180, "coins", [Smart];
+    /// Its resolution reads what its cost did (`$out`, `declared()`):
+    /// Trap of Darkness can't use it (Burst Breath).
+    CostFeeds = 0x181, "cost_feeds", [];
 }
 
 /// The functions of `Op::Query` and `Op::Act`, by their number: the name,
@@ -1003,6 +1011,32 @@ pub mod calls {
         // counts as the Type it declared there). Compiled with the card
         // first, then the Type.
         ("left_as_race", "ci", 'b'),
+        // That player could Normal Summon or Set a monster from their hand
+        // that needs that many Tributes, without them (Mausoleum of the
+        // Emperor).
+        ("can_summon_untributed", "pi", 'b'),
+        // What the last Counter Trap of that player's that negated the
+        // activation of an opponent's card or effect negated: 1 a Spell
+        // Card, 2 a Trap Card, 4 a monster effect, added up; 0 once
+        // claimed (Van'Dalgyon the Dark Dragon Lord).
+        ("counter_negated_types", "p", 'i'),
+        // Its player could Gemini Summon the face-up Gemini monster now: a
+        // Normal Monster on the field, their Normal Summon unused and
+        // allowed (Gigaplant).
+        ("can_gemini_summon", "c", 'b'),
+        // How many coins the effect of the chain link of that card tosses
+        // (Lucky Chance, Proton Blast).
+        ("link_coins", "c", 'i'),
+        // The card of the chain link right below this one as it resolves,
+        // if it is a monster effect that tosses 1 coin (Lucky Chance's
+        // activation in answer to it).
+        ("one_coin_monster_below", "", 'c'),
+        // How many Heads the effect `after_coin_effects` answers tossed
+        // (Proton Blast).
+        ("coin_heads", "", 'i'),
+        // The card of the effect `judges_opponent_effects` is about to let
+        // resolve (Ms. Judge).
+        ("judged_card", "", 'c'),
     ];
 
     /// Actions: some wait for a player's answer.
@@ -1279,6 +1313,32 @@ pub mod calls {
         // (what it gains later isn't) and it is destroyed in its
         // controller's next Standby Phase, no chain (Cybernetic Zone).
         ("banish_until_end_phase_doubled", "c", 'c'),
+        // Immediately after the effect resolves, that player Normal Summons
+        // or Sets a monster from their hand that needs that many Tributes,
+        // without Tributing, as their Normal Summon/Set (Mausoleum of the
+        // Emperor).
+        ("normal_summon_untributed", "pi", 'n'),
+        // Only one card uses what that player's Counter Trap negated
+        // (Van'Dalgyon the Dark Dragon Lord: one copy, however many).
+        ("claim_counter_negation", "p", 'n'),
+        // Gemini Summon: the face-up Gemini monster is Normal Summoned
+        // again, as its player's Normal Summon, and becomes an Effect
+        // Monster (Gigaplant).
+        ("gemini_summon", "c", 'n'),
+        // Once this turn, their Fusion Summon of a Machine Fusion Monster
+        // can take monsters from their GY as materials, all its materials
+        // then banished (Cybernetic Fusion Support).
+        ("fusion_support", "p", 'n'),
+        // The player's call for the 1 coin the effect of the chain link of
+        // that card tosses: right, they draw 1 once that effect has
+        // resolved (Lucky Chance). The number: 0 Heads, 1 Tails.
+        ("lucky_call", "ci", 'n'),
+        // Every coin the effect of the chain link of that card tosses is
+        // Heads (Proton Blast).
+        ("all_heads", "c", 'n'),
+        // The next Trap Card this effect Special Summons as a monster is
+        // named that, face-down too (Tiki Peace).
+        ("name_next_trap_monster", "k", 'n'),
     ];
 
     /// `Op::Query`'s number of `name`.
@@ -1309,6 +1369,15 @@ pub mod summon_rule {
     /// `set_only`: it can't be Normal Summoned face-up, only Normal Set
     /// (Mystic Swordsman LV4).
     pub const SET_ONLY: u16 = 8;
+    /// `no_set`: it can't be Normal Set (the Egyptian Gods).
+    pub const NO_SET: u16 = 9;
+    /// `unnegatable_summon`: its Normal Summon can't be negated (the
+    /// Egyptian Gods).
+    pub const UNNEGATABLE_SUMMON: u16 = 10;
+    /// `no_answers_on_summon`: when it is Normal Summoned, no cards or
+    /// effects can be activated; `no_answers_on_summon(own)`: but its own,
+    /// and nothing else till that chain ends (The Winged Dragon of Ra).
+    pub const NO_ANSWERS_ON_SUMMON: u16 = 11;
     /// `no_summon_without_archfiend`: it can't be Normal or Flip Summoned
     /// unless its player controls a face-up "Archfiend" monster; it can be
     /// Set (Terrorking Archfiend).
@@ -1768,6 +1837,11 @@ pub mod rule {
     /// `treated_as_toon(<filter>)`: the monsters it holds for are treated as
     /// Toon monsters (Comic Hand: `equipped`).
     pub const TREATED_AS_TOON: u16 = 224;
+    /// `extra_tribute_summon(<filter>)`: its controller can Tribute Summon
+    /// 1 monster in their hand the filter holds for, in face-up Attack
+    /// Position, in addition to their Normal Summon/Set, once a turn
+    /// however many give it (Legion the Fiend Jester).
+    pub const EXTRA_TRIBUTE_SUMMON: u16 = 225;
     /// Added to a `this_turn(...)` rule's number: it holds only for the
     /// cards the filter held for as it resolved (`this_turn(<rule>(<filter>),
     /// current)`: Amazoness Scouts), not those that come later.
@@ -1880,6 +1954,7 @@ pub mod rule {
         ("optional_spirit_return", OPTIONAL_SPIRIT_RETURN),
         ("equip_destroyed_instead", EQUIP_DESTROYED_INSTEAD),
         ("treated_as_toon", TREATED_AS_TOON),
+        ("extra_tribute_summon", EXTRA_TRIBUTE_SUMMON),
     ];
     /// What `this_turn(...)` takes.
     pub const THIS_TURN: &[(&str, u16)] =
@@ -1975,6 +2050,37 @@ pub mod continuous {
     /// `summon_without_tributes()`: it can be Normal Summoned (not Set)
     /// without Tributing (Mist Archfiend).
     pub const NO_TRIBUTE_SUMMON: u16 = 170;
+    /// `no_extra_deck_summons()`: its controller can't Special Summon from
+    /// the Extra Deck (The Seal of Orichalcos).
+    pub const NO_EXTRA_DECK_SUMMONS: u16 = 171;
+    /// `indestructible_once_per_turn()`: once per turn, it isn't destroyed
+    /// by a card effect (The Seal of Orichalcos).
+    pub const INDESTRUCTIBLE_ONCE_PER_TURN: u16 = 172;
+    /// `gemini()`: a Gemini monster (Gigaplant): a Normal Monster while
+    /// face-up on the field or in the GY, its other effects applying only
+    /// once it is Gemini Summoned (`gemini_summon(this)`).
+    pub const GEMINI: u16 = 173;
+    /// `judges_opponent_effects()`: before each effect of the opponent's
+    /// activated while this card was face-up resolves, its `from: later;`
+    /// effect resolves first, with no chain (Ms. Judge).
+    pub const JUDGES_OPPONENT_EFFECTS: u16 = 174;
+    /// `after_coin_effects()`: right after an effect that tossed coins,
+    /// activated while this card was face-up, resolves, its `from: later;`
+    /// effect resolves, with no chain; `coin_heads()` is how many Heads
+    /// (Proton Blast).
+    pub const AFTER_COIN_EFFECTS: u16 = 175;
+    /// `calls_one_coin_monster_effects()`: when a monster effect that
+    /// tosses 1 coin is activated, its `from: later;` effect is activated
+    /// in chain to it, once per chain, Damage Step too (Lucky Chance).
+    pub const CALLS_ONE_COIN_MONSTER_EFFECTS: u16 = 176;
+    /// `sets_destroyed_trap_monsters()`: while it is a Trap Monster, its
+    /// controller may Set their other Trap Monsters an opponent's card
+    /// would destroy and send to the GY instead (Tiki Soul).
+    pub const SETS_DESTROYED_TRAP_MONSTERS: u16 = 177;
+    /// `borrows_graveyard_trap()`: its activation targets a Normal Trap in
+    /// its player's GY, with that Trap's targets; it resolves that Trap's
+    /// effect, then its own (Trap of Darkness).
+    pub const BORROWS_GRAVEYARD_TRAP: u16 = 178;
     // Flaming Eternity and the late 2004 promos (145 to 159).
     /// `attacks_per_equip(this)`: it can attack once more each Battle Phase
     /// for each Equip Card equipped to it (Armed Samurai - Ben Kei).
@@ -2487,6 +2593,11 @@ pub mod event {
     /// field; a face-up monster's trigger (Tiki Curse). `$event.card` is
     /// that opponent's monster.
     pub const TRAP_MONSTER_BATTLED: u16 = 188;
+    /// `counter_negated(<whose>)`: a Counter Trap Card of `whose` negated
+    /// the activation of an opponent's card or effect; offered once the
+    /// chain has resolved, outside the Damage Step (Van'Dalgyon the Dark
+    /// Dragon Lord). `counter_negated_types(player)` says what it negated.
+    pub const COUNTER_NEGATED: u16 = 189;
     /// `cards_banished()`: cards were banished, from anywhere: once for
     /// those banished together (Soul Absorption).
     pub const CARDS_BANISHED: u16 = 74;

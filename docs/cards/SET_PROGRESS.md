@@ -8,8 +8,8 @@ were first printed in, so the OCG date leads and TCG sets fill in behind it.
 
 | | Working date | Latest main set done | First gap | Cards missing up to the working date | Next main set |
 |---|---|---|---|---|---|
-| **OCG** | **2004-02-26** | Pharaoh's Inheritance (O309) | none | 0 | Rise of Destiny, 2004-08-05 (59/60 playable) |
-| **TCG** | **2004-12-01** | Rise of Destiny (RDS) | 2004-07-25, Yu-Gi-Oh! World Championship 2004 prize cards (WCS) | 52 | - |
+| **OCG** | **2004-02-26** | Pharaoh's Inheritance (O309) | none | 0 | - |
+| **TCG** | **2004-12-01** | Rise of Destiny (RDS) | none | 0 | - |
 
 - **Working date**: the release date of the latest main booster that is in `cards.db` with every
   card playable. Smaller sets and promos before it can still have gaps.
@@ -35,18 +35,12 @@ No card list on Yugipedia, so not checked: Booster pack Collectors Tin 2003, 200
 
 | Released | Set | Playable | New cards needing a script |
 |---|---|---|---|
-| 2004-05-27 | Soul of the Duelist: Vendor Edition | 34/35 | 1 |
-| 2004-07-25 | Yu-Gi-Oh! World Championship 2004 prize cards | 0/2 | 2 |
-| 2004-08-05 | Rise of Destiny | 59/60 | 1 |
 
 ## TCG
 
 ### Missing up to 2004-12-01
 
-| Released | Set | Playable | Cards needing a script (first OCG set) |
-|---|---|---|---|
-| 2004-07-25 | Yu-Gi-Oh! World Championship 2004 prize cards (WCS) | 0/2 | Ulevo (Yu-Gi-Oh! World Championship 2004 prize cards, 2004-07-25); Meteo the Matchless (Yu-Gi-Oh! World Championship 2004 prize cards, 2004-07-25) |
-| 2004-10-12 | Dark Beginning 1 (DB1) | 250/300 | DB1 (no OCG print by 2005); DB2 (no OCG print by 2005); DB3 (no OCG print by 2005); DB4 (no OCG print by 2005); DB5 (no OCG print by 2005); DB6 (no OCG print by 2005); DB7 (no OCG print by 2005); DB8 (no OCG print by 2005); DB9 (no OCG print by 2005); DB10 (no OCG print by 2005); DB11 (no OCG print by 2005); DB12 (no OCG print by 2005); DB13 (no OCG print by 2005); DB14 (no OCG print by 2005); DB15 (no OCG print by 2005); DB16 (no OCG print by 2005); DB17 (no OCG print by 2005); DB18 (no OCG print by 2005); DB19 (no OCG print by 2005); DB20 (no OCG print by 2005); DB21 (no OCG print by 2005); DB22 (no OCG print by 2005); DB23 (no OCG print by 2005); DB24 (no OCG print by 2005); DB25 (no OCG print by 2005); DB26 (no OCG print by 2005); DB27 (no OCG print by 2005); DB28 (no OCG print by 2005); DB29 (no OCG print by 2005); DB30 (no OCG print by 2005); DB31 (no OCG print by 2005); DB32 (no OCG print by 2005); DB33 (no OCG print by 2005); DB34 (no OCG print by 2005); DB35 (no OCG print by 2005); DB36 (no OCG print by 2005); DB37 (no OCG print by 2005); DB38 (no OCG print by 2005); DB39 (no OCG print by 2005); DB40 (no OCG print by 2005); DB41 (no OCG print by 2005); DB42 (no OCG print by 2005); DB43 (no OCG print by 2005); DB44 (no OCG print by 2005); DB45 (no OCG print by 2005); DB46 (no OCG print by 2005); DB47 (no OCG print by 2005); DB48 (no OCG print by 2005); DB49 (no OCG print by 2005); DB50 (no OCG print by 2005) |
+Nothing.
 
 No card list on Yugipedia, so not checked: Booster pack Collectors Tins 2002 (BPT), 2002-10-04; Starter Deck: Joey Deluxe Edition, 2003-04.
 

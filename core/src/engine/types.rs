@@ -95,6 +95,10 @@ pub enum Happening {
     /// an effect, and went to its owner's GY, at `at` (Desrook Archfiend);
     /// by battle or not, in the Damage Step or not (Soul Rope).
     MonsterDestroyed { at: CardRef, card: CardId, controller: PlayerId, battle: bool, damage_step: bool },
+    /// A Counter Trap Card of `player`'s negated the activation of an
+    /// opponent's card or effect, outside the Damage Step (Van'Dalgyon the
+    /// Dark Dragon Lord).
+    CounterNegated { player: PlayerId },
 }
 
 /// What kind of decision the engine is waiting for.
@@ -344,6 +348,9 @@ pub struct Link {
     pub(super) face_up: Vec<Tracked>,
     /// The Curses of Darkness face-up as this Spell Card was activated.
     pub curses: Vec<Tracked>,
+    /// A Normal Trap's effect Trap of Darkness resolves as its own: Trap
+    /// of Darkness's link, to finish once this one has resolved.
+    pub(super) borrowed_by: Option<Box<Link>>,
 }
 
 /// In `used_this_turn`, the number of the Trap Card a `trap_same_turn()`
@@ -449,6 +456,7 @@ impl Link {
             spell_watchers: Vec::new(),
             face_up: Vec::new(),
             curses: Vec::new(),
+            borrowed_by: None,
         }
     }
 }
@@ -597,7 +605,7 @@ pub(super) enum Todo {
     Unchained(Pending),
     /// The chain is done: `player` Normal Summons or Sets 1 monster for the
     /// effect of `card` (`normal_summon_or_set`).
-    EffectSummon { player: PlayerId, card: CardId },
+    EffectSummon { player: PlayerId, card: CardId, untributed: u8 },
     /// The turn player's normal draw, after the effects that may replace it
     /// (Freed the Matchless General): not if one was activated.
     NormalDraw { player: PlayerId },

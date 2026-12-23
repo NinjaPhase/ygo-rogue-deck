@@ -428,12 +428,10 @@ impl Battle {
         {
             return l.clone();
         }
-        let mut l = self.duel.legal_actions();
-        // Smart Activation (the human's): Mystical Space Typhoon is for the
-        // opponent's cards unless FULL CHAIN is held.
-        if self.duel.prompt().player == HUMAN {
-            l = self.duel.smart_choices(HUMAN, l);
-        }
+        // Smart Activation only decides when to stop and ask: whatever can be
+        // chosen is offered (Mystical Space Typhoon on its user's own cards
+        // too; rule `smart-activation`).
+        let l = self.duel.legal_actions();
         *self.legal_cache.borrow_mut() = Some((steps, l.clone()));
         l
     }

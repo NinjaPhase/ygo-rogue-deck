@@ -134,6 +134,7 @@ card fissure {
 | `summon { label; condition; cost; }` | Its own Special Summon procedure from the hand ("can be Special Summoned by ..."): no chain, summoned properly (rule `summon-procedures`). `cost: [];` if it has none. |
 | `summon { from: deck; label; cost; }` | The procedure from the Deck ("Must first be Special Summoned (from your Deck) by Tributing ..."): its player uses it from the monster its cost Tributes, as the card's own summon (Metalzoa: `cost: [ tribute(select(face_up & name == zoa & turns_equipped(metalmorph) >= 0, 1, $user.monster_zone)) ];`); the Deck is shuffled after (rule `deck-summon-procedures`). |
 | `summon { from: extra_deck; label; cost; }` | The procedure from the Extra Deck, by banishing other cards from the field (XY-Dragon Cannon; rule `union-fusions`). No Fusion Summon: it needs no `materials:`. |
+| `summon { from: field; label; condition: [ can_gemini_summon(this) ]; cost: []; resolve: [ gemini_summon(this) ]; }` | A Gemini monster's Gemini Summon: no Special Summon, its controller's Normal Summon used on it face-up on the field; it can be answered as a summon, and is usable while its effects are negated (Gigaplant, rule `gemini-monsters`) |
 | `summon { to_opponent: true; ... }` | The procedure to the opponent's field: the free Monster Zone is theirs, counted once the cost is paid (Lava Golem, rule `lava-golem`) |
 | `summon_condition: special_only;` | Can't be Normal Summoned or Set; only its own `summon` procedure. |
 | `summon_condition: special_only(by = card);` | Only that card's effect summons it properly (Harpie Lady Sisters `by = elegant_egotist`, a Ritual Monster `by =` its Ritual Spell, Silent Swordsman LV7 `by = silent_swordsman_lv5`: LV5 names it even though it sent itself to the GY as its cost; rule `level-up-source`). |
@@ -156,6 +157,7 @@ card fissure {
 | `summon_condition: no_revival;` | Special Summoned only its own way, from wherever: never brought back, even once properly summoned (Chaos Emperor Dragon, Dark Magician Knight) |
 | `summon_condition: must_tribute(3, DRAGON);` | It can only be Tribute Summoned with that many Tributes of that Type (Victory Dragon) |
 | `summon_condition: must_tribute(3, monster);` | The same with any monsters as the Tributes; with `no_special_summon` for The Wicked Gods (rule `wicked-gods`) |
+| `summon_condition: no_set, unnegatable_summon, no_answers_on_summon;` | The Egyptian Gods, with `must_tribute(3, monster)`: never Normal Set; their Normal Summon can't be negated (no window for Solemn Judgment); when it succeeds nothing can be activated, the Tributed monsters' effects and triggers on summons included, and no window opens. `no_answers_on_summon(own)`: its own "When this card is Normal Summoned" effect alone, and the chain it starts takes no other card's effects (The Winged Dragon of Ra). Rule `egyptian-gods` |
 | `summon_condition: set_only;` | It can't be Normal Summoned, only Normal Set (Mystic Swordsman LV4) |
 | `summon_condition: no_summon_without_archfiend;` | It can't be Normal or Flip Summoned (it can be Set) while its player controls no face-up "Archfiend" monster (Terrorking Archfiend) |
 
@@ -195,7 +197,7 @@ card fissure {
 | `either_player: true;` | With `from: field;`: the turn player uses it in their Main Phase, whoever controls the card (Fusion Gate). On a phase trigger (`during(($user \| $opp).end_phase), turn_of($user)`): it happens in each player's phase, for the turn player, who is `$user` (Ectoplasmer, Two-Man Cell Battle; rule `turn-player-effects`) |
 | `both_players: true;` | With `from: field;`: either player uses it in any window where it fits, whoever controls the card; `$user` is the player using it and pays its cost (Royal Oppression, rule `royal-oppression`) |
 | `maintenance: true;` | With `during(...)`: the card's upkeep, applied at the start of that phase with no chain, so it can't be responded to or negated as a chain link (Spirit's Invitation's 500 LP, Spiritual Energy Settle Machine's discard; rule `maintenance-costs`) |
-| `smart: opponent;` | Smart Activation (rule `smart-activation`): the effect is meant for the opponent's cards. While FULL CHAIN isn't held it stops its player at a window only when it can target an opponent's card, and offers only those targets; acting freely with none of them, it offers its user's own (Mystical Space Typhoon). With no targets, it stops its player only when the card or summon the window answers is the opponent's (Magic Jammer, Solemn Judgment) |
+| `smart: opponent;` | Smart Activation (rule `smart-activation`): the effect is meant for the opponent's cards. While FULL CHAIN isn't held it stops its player at a window only when it can target an opponent's card (Mystical Space Typhoon). It only decides when to stop: every legal target is offered, its user's own cards too. With no targets, it stops its player only when the card or summon the window answers is the opponent's (Magic Jammer, Solemn Judgment) |
 | `from: banished;` | Used while the card is banished face-up, in a phase: `during(($user \| $opp).end_phase)` with `count(banished_this_turn, this) > 0` (D.D. Scout Plane) |
 | `limit: once_per_turn_shared;` | Once per turn between all the card's effects that say so: one used, the others can't be (Black Luster Soldier - Envoy of the Beginning) |
 
@@ -515,6 +517,7 @@ atk <= 2000, $event.cards), 1)`); for anything else `$event.cards` is
 | `destroyed_to_graveyard(players)`, `(..., by = effect)` | Those players' monsters were destroyed and sent to the GY, by battle or effect; `by = effect`: by an effect only. Once for each player's destroyed together, that player using it when both are named; `$event.cards` is all of them (Pandemonium). With `from: hand; speed: quick; damage_step: true;` it is answered in its window (Desrook Archfiend). On a Trap, the Set Trap answers it in the window after, not for a destruction in the Damage Step (Soul Rope). `destroyed_to_graveyard(this, by = effect)`: the card itself, destroyed on the field by an effect (Mecha-Dog Marron). A face-up monster on the field with a non-Quick trigger on it answers a destruction like a Spell or Trap does (Firebird: `destroyed_to_graveyard($user)`, `count(race == WINGED, face_up_destroyed($user)) > 0`; Maji-Gire Panda) |
 | `spell_resolved($user \| $opp)` | A Spell Card finished resolving, its activation not negated. The player who activated it uses the effect: they are its `$user` (Spirit of the Pot of Greed) |
 | `spell_counted(this)` | `counts_spells` just put a counter on this card (Tower of Babel) |
+| `counter_negated(who)` | A Counter Trap Card of `who`'s negated the activation of an opponent's card or effect, outside the Damage Step; offered once the chain has resolved, also from the hand (Van'Dalgyon the Dark Dragon Lord). `counter_negated_types(who)` says what it negated |
 | `damage_step_end_attacked(this)` | The end of the Damage Step in which this monster was attacked, both still there; `$event.card` is the attacker (Des Kangaroo) |
 
 Put any narrowing in the rest of the condition, not in the event:
@@ -577,6 +580,12 @@ needs `speed: quick;`, or it would be a trigger of the face-up card
 | `would_discard(players)`, `would_damage(players)` | The link this card answers would surely make one of them discard, or deal one of them effect damage, whatever is chosen or rolled as it resolves (Gravekeeper's Watcher, Barrel Behind the Door; rule `would-damage`) |
 | `targets_one_monster()` | The link this card answers targets exactly 1 card, a monster on the field (Spell Shield Type-8) |
 | `normal_summoned(players)` | They Normal Summoned or Set a monster this turn (Lava Golem) |
+| `counter_negated_types(players)` | What the last Counter Trap of theirs that negated an opponent's activation negated: 1 a Spell Card, 2 a Trap Card, 4 a monster effect, added up; 0 once `claim_counter_negation(players)` took it (Van'Dalgyon the Dark Dragon Lord, rule `van-dalgyon`) |
+| `link_coins(cards)` | How many coins the effect of that card's chain link tosses: each `toss_coins(n)` and `call_coin()` in its resolution (Proton Blast: `link_coins($event.card) >= 2`) |
+| `one_coin_monster_below()` | As this card's effect resolves, the card of the chain link right below it, if that is a monster effect that tosses 1 coin; else nothing (Lucky Chance) |
+| `coin_heads()` | In an `after_coin_effects` card's `from: later;` effect: how many Heads the effect it answers tossed (Proton Blast) |
+| `judged_card()` | In a `judges_opponent_effects` card's `from: later;` effect: the card of the chain link about to resolve (Ms. Judge: `negate_effect(judged_card())`) |
+| `can_summon_untributed(players, n)` | `normal_summon_untributed(players, n)` would have a monster to summon (Mausoleum of the Emperor) |
 | `can_special_summon(players)` | They could Special Summon a monster now (Reasoning) |
 | `hit_directly()` | This monster's last battle damage was a direct attack's (Spirit Reaper) |
 | `sent_by_effect_of(players)` | This card is in the GY because a card effect of theirs sent it there, from its owner's possession (Neko Mane King) |
@@ -663,9 +672,16 @@ most take an optional last `out` slot that keeps what they took.
 | `no_normal_summons(players)` | They can't Normal Summon or Set for the rest of the turn (Lava Golem) |
 | `no_normal_or_flip_summons(players)` | They can't Normal Summon or Flip Summon for the rest of the turn; Normal Sets and Special Summons still (Tour of Doom) |
 | `no_normal_or_flip_summons_next_turn(players)` | The same, in each one's next turn (Tour of Doom) |
+| `fusion_support(players)` | Once this turn, their Fusion Summon of a Machine Fusion Monster may take monsters from their GY as materials (not under Necrovalley); one that does uses it, and all its materials are banished (Cybernetic Fusion Support, rule `cybernetic-fusion-support`) |
+| `lucky_call(cards, call)` | The player's call for the 1 coin the effect of that card's chain link tosses, 0 Heads, 1 Tails: if it is right, this card's last `from: later;` effect resolves right after that effect, wherever the card is then (Lucky Chance: `lucky_call(one_coin_monster_below(), declare("Heads", "Tails"))`) |
+| `name_next_trap_monster(card)` | After `as_trap_monster(...)`: the Trap Card this effect Special Summons is named that while it is a monster, face-down too, whatever negates it (Tiki Peace: `name_next_trap_monster(tiki_peace)`) |
+| `all_heads(cards)` | Every coin the effect of that card's chain link tosses is Heads (Proton Blast) |
+| `claim_counter_negation(players)` | Only this card uses what their Counter Trap negated: `counter_negated_types` is 0 after (Van'Dalgyon the Dark Dragon Lord: one copy) |
+| `normal_summon_untributed(players, n)` | Once the effect has resolved, they Normal Summon (not Set) a monster from their hand that needs `n` Tributes, without Tributing, as their Normal Summon for the turn (Mausoleum of the Emperor) |
 | `no_summons_next_turn(players)` | They can't Normal Summon, Set or Special Summon in their next turn (Non Aggression Area) |
 | `summon_tokens(..., to_opponent = true)` | The Tokens go to the opponent's field (Ojama Trio: `summon_tokens(ojama_token, 3, position = defense, tribute_summon = false, to_opponent = true)`) |
 | `summon_tokens(..., tribute_summon = not_this_turn)` | The Tokens can't be Tributed for a Tribute Summon the turn they are Special Summoned, but can after (Dandylion, rule `dandylion-tokens`) |
+| `as_trap_monster(RACE, ATTR, level, atk, def, trap = false)` | The Trap Card is a Normal Monster and not a Trap Card while it is one: not `trap`, not `continuous`, its own effects don't apply (Tiki Peace's, rule `tiki-peace`). `name_next_trap_monster(card)` after it: named that, face-down too |
 | `as_trap_monster(RACE, ATTR, level, atk, def, effect = true)` | The Trap Monster is an Effect Monster, not a Normal Monster (Metal Reflect Slime) |
 | `lower_hand_levels_this_turn(players, n)` | The monsters in their hands now are `n` Levels lower (not below 1) for the rest of the turn, there and once Summoned (Cost Down) |
 | `set_level_this_turn(cards, n)` | The Level of those cards in the hand or face-up on the field is `n` (1 to 12) until the end of the turn, and so are the Tributes needed; a Cost Down before it is dropped (Level Conversion Lab) |
@@ -717,6 +733,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `no_damage_this_turn(player)` | They take no damage of any kind for the rest of this turn (Card of Demise); the LP loss of `lose_lp` is no damage |
 | `raise_level(cards)` | Each face-up monster's Level goes up by 1 for as long as it is face-up on the field (Ancient Dragon) |
 | `boost(cards, atk, def, until = end_of_next_turn)` | Till the end of the turn after this one (Juragedo) |
+| `boost(cards, atk, def, until = negated)` | While it stays face-up on the field, and lost for good once the card's effects are negated (The Winged Dragon of Ra) |
 | `swap_original_atk(a, b)` | The two face-up monsters' original ATK change places till the end of the turn (Amazoness Spellcaster) |
 | `set_def_this_turn(cards, n)` | Their DEF becomes `n` till the end of the turn (Unity) |
 | `add_spell_counters(cards, n)`, `remove_spell_counters(cards, n)` | Spell Counters on face-up cards that can hold them (`spell_counters(...)`, rule `spell-counters`); adding stops at their maximum. Also in a `cost:` (Pitch-Black Power Stone) |
@@ -1011,6 +1028,14 @@ face-up monster on the field (both sides unless a player is given). A
 | `no_grave_banish(players)` | They can't banish cards from either GY (Kycoo the Ghost Destroyer: `no_grave_banish($opp)`) |
 | `summon_without_tributes_alone()` | It can be Normal Summoned (not Set) without Tributing while it is the only card in its owner's hand (Swift Gaia the Fierce Knight) |
 | `summon_without_tributes()` | It can be Normal Summoned (not Set) without Tributing; `summoned_without_tributes` tells it was (Mist Archfiend) |
+| `no_extra_deck_summons()` | Its controller can't Special Summon from the Extra Deck, Fusion Summons included (The Seal of Orichalcos) |
+| `calls_one_coin_monster_effects()` | When a monster effect that tosses 1 coin is activated, this face-up card's first `from: later;` effect is activated in chain to it, once per chain per copy, in the Damage Step too, before the opponent can answer (Lucky Chance, rule `lucky-chance`) |
+| `judges_opponent_effects()` | Before each effect of the opponent's activated while this card was face-up resolves, if it is still face-up, its `from: later;` effect resolves first, with no chain, once per turn per player (Ms. Judge, rule `ms-judge`) |
+| `after_coin_effects()` | Right after an activated effect that tossed coins, activated while this card was face-up, resolves, if it is still face-up, its `from: later;` effect resolves, with no chain, once per turn per copy; `coin_heads()` is how many Heads (Proton Blast, rule `proton-blast`) |
+| `borrows_graveyard_trap()` | On a Trap's only effect, with an empty `resolve:`: its activation targets a Normal Trap in its player's GY, then that Trap's targets; it resolves that Trap's effect (a GY Trap whose resolution reads its cost can't be chosen), then banishes it, if it is still in the GY (Trap of Darkness, rule `trap-of-darkness`) |
+| `sets_destroyed_trap_monsters()` | While this card is a Trap Monster, when an opponent's card (an effect's `destroy`, or battle) would destroy its controller's other face-up Trap Monsters (still Traps, theirs) and send them to the GY, they are asked whether those are Set in their Spell & Trap Zone instead, all of them, given the free zones (Tiki Soul, rule `tiki-soul`) |
+| `gemini()` | A Gemini monster: a Normal Monster (`normal`, not `effect`) face-up on the field or in the GY, its other effects off, until `gemini_summon(this)` (Gigaplant, rule `gemini-monsters`) |
+| `indestructible_once_per_turn()` | The first card effect each turn that would destroy it doesn't (The Seal of Orichalcos) |
 | `leave_together(filter)` | This card and its controller's face-up cards it holds for are one group: once any leaves the field, the rest are sent to the GY (Destiny Board and the Spirit Messages) |
 | `graveyard_locked(this_card)`, `graveyard_unaffected(this_card)` | Necrovalley: nothing is banished from a GY, and an effect that would move a card in one is negated; its controller's GY is unaffected (Gravekeeper's Chief). Rule `necrovalley` |
 | `destroyed_when_targeted(filter)` | Destroyed once an effect that targeted it has resolved (Spirit Reaper) |
@@ -1069,6 +1094,7 @@ face-up monster on the field (both sides unless a player is given). A
 | `optional_spirit_return(equipped)` | The Spirit this card equips is asked, as the End Phase effect that returns it resolves, whether to return it (Mirror of Yata, rule `mirror-of-yata`) |
 | `equip_destroyed_instead(equipped)` | Destruction by battle of the equipped monster destroys this Equip Card instead (Mirror of Yata) |
 | `treated_as_toon(equipped)` | The monster is a Toon monster for `toon` tests and Toon rules (Comic Hand) |
+| `extra_tribute_summon(filter)` | Its controller can Tribute Summon 1 monster from the hand the filter holds for, face-up Attack only, in addition to their Normal Summon/Set; once a turn however many give it (Legion the Fiend Jester: `race == SPELLCASTER`; rule `extra-tribute-summon`) |
 | `name_becomes(umi)` | While face-up on the field, this card's name is that card's, for every `name ==` test (Forgotten Temple of the Deep); a name listed with `lists: { umi: mention }` |
 | `shuffle_battle_destroyed(filter)` | A monster destroyed by battle that the filter holds for is shuffled into its owner's Deck instead of going to the GY (Grave Protector: `!this_card`); a banish by battle or Banisher of the Light wins |
 | `negate_graveyard_effects(this_card)` | Effects that target a card in a GY are negated as they resolve, and effects that activate in a GY don't start (The End of Anubis) |
