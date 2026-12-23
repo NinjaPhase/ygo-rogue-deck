@@ -728,7 +728,12 @@ impl Fx {
             };
             sent.into_iter().chain(wrecks(&c.kind).into_iter().map(|w| w.ghost.card))
         });
-        flying.map(|w| w.ghost.card).chain(waiting).collect()
+        // Up out of it, to activate.
+        let out = self.active.iter().filter_map(|(c, _)| match &c.kind {
+            CueKind::Cast(c) if c.at == pile => Some(c.card),
+            _ => None,
+        });
+        flying.map(|w| w.ghost.card).chain(waiting).chain(out).collect()
     }
 
     /// `p`'s graveyard cards not shown in the graveyard yet.
@@ -1149,7 +1154,7 @@ impl Fx {
                     flipped_now.push(at);
                     turn(before, *player, *zone, Some(Sfx::Flip))
                 }
-                Event::Activate { player, card, targets, link } => {
+                Event::Activate { player, card, targets, link, from } => {
                     let p = *player;
                     spell = Some((p, *card));
                     // A sigil or curse has no zone on the field to light.
@@ -1159,7 +1164,13 @@ impl Fx {
                     let held = |pl: &Player| pl.hand.iter().filter(|&&c| c == *card).count();
                     let monster = self.kinds.get(card) == Some(&CardKind::Monster);
                     let from_hand = held(&before[p]) > held(&after[p]) && !monster;
-                    let zone = monster.then(|| Self::monster_at(before, after, p, *card)).flatten()
+                    // Up out of a pile (Sangan, in the GY), or what the
+                    // engine says of a monster's effect.
+                    let told = from.filter(|r| monster || matches!(r.loc, Location::Grave | Location::Banished)).map(|r| match r.loc {
+                        Location::Grave | Location::Banished => CardRef::new(r.player, r.loc, 0),
+                        _ => r,
+                    });
+                    let zone = told.or_else(|| monster.then(|| Self::monster_at(before, after, p, *card)).flatten())
                         .or_else(|| new_spell_zone(&before[p], &after[p], p, *card))
                         .or_else(|| from_hand.then(|| before[p].free_spell_trap_zone().map(|z| CardRef::spell_trap(p, z))).flatten())
                         .or_else(|| spell_zone_of(&after[p], p, *card))
@@ -1872,7 +1883,7 @@ mod tests {
     fn a_sigil_or_curse_activating_lights_no_zone() {
         let before = players(8000);
         let card = duel_core::SIGIL_ID_BASE + 3;
-        let events = [Event::Activate { player: 1, card, targets: vec![], link: 1 }];
+        let events = [Event::Activate { player: 1, card, targets: vec![], link: 1, from: None }];
         let mut fx = Fx::new([8000, 8000]);
         fx.push_events(&events, &before, &before);
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
@@ -1944,7 +1955,7 @@ mod tests {
         // Straight after its clash: part of it.
         assert_eq!(fx.queue.len(), 1);
         let mut fx = Fx::new([8000, 8000]);
-        fx.push_events(&[battled(Some((2, 6)), 2000, 1000), Event::Activate { player: 1, card: 9, targets: vec![], link: 1 }], &before, &before);
+        fx.push_events(&[battled(Some((2, 6)), 2000, 1000), Event::Activate { player: 1, card: 9, targets: vec![], link: 1, from: None }], &before, &before);
         fx.push_events(&[Event::Destroyed { player: 1, card: 6, battle: true }], &before, &after);
         let CueKind::Wreck(w) = &fx.queue.back().unwrap().kind else { panic!("{:?}", fx.queue) };
         assert_eq!(w.ghost.at, CardRef::monster(1, 2));
@@ -2020,6 +2031,7 @@ mod tests {
                 card: 42,
                 targets: vec![],
                 link: 1,
+                from: None,
             },
             Event::LpChanged {
                 player: 1,
@@ -2066,6 +2078,28 @@ mod tests {
         assert!(fx.ghosts().is_empty(), "drawn in the graveyard while it flies");
     }
 
+    #[test]
+    fn an_effect_in_the_graveyard_comes_up_out_of_it() {
+        // Another copy is on the field: that isn't the one.
+        let mut before = players(8000);
+        before[0].monsters[0] = up(5);
+        before[0].monsters[1] = up(5);
+        let mut after = players(8000);
+        after[0].monsters[0] = up(5);
+        after[0].graveyard.push(duel_core::pile::Card::from(5));
+        let grave = CardRef::new(0, Location::Grave, 0);
+        let mut fx = Fx::new([8000, 8000]);
+        fx.learn(5, CardKind::Monster);
+        fx.push_events(&[Event::Activate { player: 0, card: 5, targets: vec![], link: 1, from: Some(grave) }], &before, &after);
+        assert!(matches!(&fx.queue[0].kind, CueKind::Cast(c) if c.at == grave && c.kind == CastKind::Monster), "{:?}", fx.queue);
+        let t = Instant::now();
+        assert!(fx.grave_pending(0, t).is_empty(), "it lies there till then");
+        fx.update(t);
+        assert_eq!(fx.grave_pending(0, t), vec![5], "not on the pile while it is up");
+        let end = play_out(&mut fx, t);
+        assert!(fx.grave_pending(0, end).is_empty());
+    }
+
     /// Player 0's Spell 42 (zone 2), and player 1's Trap 43 (Set in zone
     /// 1) chained to it, as they are before and with the chain built.
     fn chained() -> (Fx, [Player; 2], [Player; 2]) {
@@ -2080,8 +2114,8 @@ mod tests {
         let mut fx = Fx::new([8000, 8000]);
         fx.learn(42, CardKind::Spell);
         fx.learn(43, CardKind::Trap);
-        fx.push_events(&[Event::Activate { player: 0, card: 42, targets: vec![], link: 1 }], &before, &one);
-        fx.push_events(&[Event::Activate { player: 1, card: 43, targets: vec![CardRef::spell_trap(0, 2)], link: 2 }], &one, &two);
+        fx.push_events(&[Event::Activate { player: 0, card: 42, targets: vec![], link: 1, from: None }], &before, &one);
+        fx.push_events(&[Event::Activate { player: 1, card: 43, targets: vec![CardRef::spell_trap(0, 2)], link: 2, from: None }], &one, &two);
         (fx, one, two)
     }
 
@@ -2145,7 +2179,7 @@ mod tests {
         after[0].field_zone = up(7);
         after[0].graveyard.push(duel_core::pile::Card::from(6));
         let mut fx = Fx::new([8000, 8000]);
-        let events = [Event::SentToGrave { player: 0, card: 6 }, Event::Activate { player: 0, card: 7, targets: vec![], link: 1 }];
+        let events = [Event::SentToGrave { player: 0, card: 6 }, Event::Activate { player: 0, card: 7, targets: vec![], link: 1, from: None }];
         fx.push_events(&events, &before, &after);
         assert!(fx.queue.iter().any(|c| matches!(&c.kind, CueKind::Cast(c) if c.kind == CastKind::Field)));
         assert_eq!(fx.field_pending(), vec![(0, Some(6))], "the old field till then");

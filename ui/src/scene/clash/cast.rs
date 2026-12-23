@@ -11,6 +11,8 @@ use crate::scene::camera::FIELD_X;
 
 const TRAP: Lights = Lights { a: hex(0xff3fa8), b: hex(0xff9bd2), c: hex(0xfff0f8) };
 const BAD: Lights = Lights { a: hex(0xff2d4f), b: hex(0xff9aab), c: hex(0xfff0f2) };
+/// The Graveyard's own light.
+const GRAVE: Lights = Lights { a: hex(0x8b5cff), b: hex(0xc9b0ff), c: hex(0xf0e8ff) };
 const CHAIN: Rgb = hex(0xffc34d);
 /// How far a Field Spell's wave runs, and when.
 const WAVE: (f32, f32, f32) = (1040.0 / PX, 260.0, 1250.0);
@@ -60,7 +62,13 @@ impl Draw<'_> {
         let (falls, down) = c.settles();
         let (x, y) = spot(c.at);
         self.screen(NIGHT, 0.36 * env(t, 0.0, 160.0, falls, down + 60.0));
-        if c.at.loc != Location::Hand {
+        // Out of a pile: it opens, the card climbs out, and it shuts
+        // under the card as that lies down again.
+        let pile = matches!(c.at.loc, Location::Grave | Location::Banished);
+        if pile {
+            self.hole(v3(x, y, 0.012), 82.0 * out_back(seg(t, 0.0, 220.0)) * (1.0 - in_cubic(seg(t, falls, down))), GRAVE, 1.0, t);
+            self.motes(x, y, GRAVE, env(t, 60.0, 200.0, falls, down), t);
+        } else if c.at.loc != Location::Hand {
             self.zone_glow(c.at, l, env(t, 0.0, 120.0, falls, down + 80.0), 0.0);
         }
         match c.kind {
@@ -121,6 +129,10 @@ impl Draw<'_> {
         } else {
             0.6 * env(t, 150.0, 200.0, 210.0, 420.0)
         };
+        if pile && t < falls {
+            let low = raised(c.at, 2.0, tip, 0.3);
+            p = between(low, up, out_back(seg(t, 80.0, 320.0)), 0.0);
+        }
         self.card(self.near(c.at, c.card), p, white, env(t, 0.0, 180.0, falls, down), l.a);
         if !burst {
             self.frame(p, l, env(t, 190.0, 230.0, 260.0, 560.0), 1.08 + 0.5 * out_cubic(seg(t, 190.0, 560.0)));

@@ -1,6 +1,6 @@
 {
   "name": "Activations",
-  "desc": "Every kind of activation, on your turn 3. Spell: Pot of Greed. Targeting: Mystical Space Typhoon on a Set card. Trap: Jar of Greed (Set). Monster effect with no target: Normal Summon Breaker the Magical Warrior (it bursts as it gets its counter), or Cannon Soldier. With a target: Breaker's own effect. Field Spell: Umi over your Yami. Chain and negation: the opponent has Magic Jammer Set for your Spells, Seven Tools of the Bandit answers it, and Solemn Judgment waits for what they play on their turn.",
+  "desc": "Every kind of activation, on your turn 3. Spell: Pot of Greed. Targeting: Mystical Space Typhoon on a Set card. Trap: Jar of Greed (Set). Monster effect with no target: Normal Summon Breaker the Magical Warrior (it bursts as it gets its counter), or Cannon Soldier. From the Graveyard: Tribute Sangan for Cannon Soldier, and Sangan activates there. With a target: Breaker's own effect. Field Spell: Umi over your Yami. Chain and negation: the opponent has Magic Jammer Set for your Spells, Seven Tools of the Bandit answers it, and Solemn Judgment waits for what they play on their turn.",
   "seed": 7,
   "round": 1,
   "board": {

@@ -142,7 +142,7 @@ impl Duel {
             f.used_turn.push((effect as u16, turn));
         }
         // A cost's picks (the card to discard) aren't targets.
-        ev.push(Event::Activate { player: me, card: id, targets: targets[cost_picks..].iter().map(|(r, _, _)| *r).collect(), link: self.chain.len() + 1 });
+        ev.push(Event::Activate { player: me, card: id, targets: targets[cost_picks..].iter().map(|(r, _, _)| *r).collect(), link: self.chain.len() + 1, from: Some(at) });
         // Answering an activation (Anti Raigeki) or a summon: that card;
         // else what the window is about (the attacker).
         let trigger_card = answered.or_else(|| self.answering_card(cause));
@@ -494,7 +494,8 @@ impl Duel {
     fn push_link(&mut self, c: &Pending, targets: &[CardRef], card_activation: bool, ev: &mut Vec<Event>) {
         let eff = self.card(c.card).and_then(|d| d.effects.get(c.effect));
         let cost_picks = eff.map_or(0, |e| self.script_cost_picks(e, c.card, targets.len()));
-        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
+        let from = c.is.and_then(|t| self.find(t)).unwrap_or(c.source);
+        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1, from: Some(from) });
         let targets = targets.iter().map(|&t| self.target_of(t)).collect();
         let face_up = self.face_up_for(c.card, card_activation);
         self.chain.push(Link { card_activation, face_up, ..Link::of(c, targets) });

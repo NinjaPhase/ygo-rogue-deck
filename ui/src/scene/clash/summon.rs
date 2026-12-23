@@ -175,7 +175,7 @@ impl Draw<'_> {
     }
 
     /// A hole in the field: dark, with arms turning into it.
-    fn hole(&mut self, c: Vec3, r: f32, l: Lights, a: f32, ms: f32) {
+    pub(super) fn hole(&mut self, c: Vec3, r: f32, l: Lights, a: f32, ms: f32) {
         if a <= 0.003 || r <= 1.0 {
             return;
         }

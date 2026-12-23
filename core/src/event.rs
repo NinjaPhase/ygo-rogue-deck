@@ -35,6 +35,9 @@ pub enum Event {
         targets: Vec<CardRef>,
         #[serde(default)]
         link: usize,
+        /// Where it is activated: its zone, the hand, or the GY (Sangan).
+        #[serde(default)]
+        from: Option<CardRef>,
     },
     Equip { player: PlayerId, card: CardId, to: CardRef },
     Tribute { player: PlayerId, card: CardId },

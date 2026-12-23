@@ -418,7 +418,7 @@ impl Battle {
                     plain(vec![who(player), t(" Set a card")])
                 }
             }
-            Event::Activate { player, card: c, targets, link } => {
+            Event::Activate { player, card: c, targets, link, .. } => {
                 let mut v = Vec::new();
                 if *link > 0 {
                     v.push(t(format!("Chain Link {link}: ")));
