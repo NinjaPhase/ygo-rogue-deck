@@ -190,9 +190,9 @@ pub struct Battle {
     /// badge that wasn't there yet stays hidden (a timer appears with its
     /// card, not before the card has landed).
     pub marks_before: Vec<crate::fx::FieldMarks>,
-    /// The monsters' ATK/DEF before the last action that rolled a die:
-    /// shown until the die lands.
-    pub stats_held: Vec<crate::scene::hud::StatPlate>,
+    /// What each monster was equipped with before the last action: its zone,
+    /// the card, its Equip Cards (shown till they are seen leaving).
+    pub worn_before: Vec<(CardRef, CardId, Vec<crate::fx::Worn>)>,
 }
 
 impl Battle {
@@ -239,7 +239,7 @@ impl Battle {
             stall: std::time::Duration::ZERO,
             sigils: Vec::new(),
             marks_before: Vec::new(),
-            stats_held: Vec::new(),
+            worn_before: Vec::new(),
             pick_tab: None,
             pick_order: Vec::new(),
         };
@@ -462,7 +462,8 @@ impl Battle {
         let before = source.map(|(p, ..)| self.zone_cards(p));
         let players_before = self.duel.players.clone();
         let marks_before = self.field_marks();
-        let stats_before = self.monster_stats();
+        let figures_before = self.figures();
+        let worn_before = self.worn();
         let (actor, why) = self.next_actor.take().unwrap_or((Actor::Human, None));
         let think = self.next_think.take();
         let stall = std::mem::take(&mut self.stall);
@@ -491,9 +492,18 @@ impl Battle {
                     }
                 }
                 self.fx.push_events(&events, &players_before, &self.duel.players);
-                if events.iter().any(|e| matches!(e, Event::DiceRolled { .. })) {
-                    self.stats_held = stats_before;
-                }
+                let changes = self
+                    .figures()
+                    .into_iter()
+                    .filter_map(|(body, to)| {
+                        let (_, from) = figures_before.iter().find(|(b, _)| b.at == body.at && b.card == body.card)?;
+                        // A "?" isn't a number to count from.
+                        (*from != to && from.iter().chain(&to).all(|&n| n >= 0)).then_some(crate::fx::StatChange { body, from: *from, to, worn: !self.duel.equips_of(body.at).is_empty() })
+                    })
+                    .collect();
+                let duel = &self.duel;
+                self.fx.push_stats(changes, |r| (duel.attack_barred_by_equip(r), duel.marks(r).doom.is_some()));
+                self.worn_before = worn_before;
                 self.fx.push_ticks(&marks_before, &self.field_marks());
                 self.marks_before = marks_before;
                 self.fx.mark_tokens(|c| self.duel.card(c).is_some_and(|d| d.is_token()));
@@ -859,6 +869,29 @@ impl Battle {
             }
         }
         out
+    }
+
+    /// The face-up monsters and their ATK and DEF.
+    fn figures(&self) -> Vec<(crate::fx::Body, [i32; 2])> {
+        let zones = (0..2).flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)));
+        zones
+            .filter_map(|at| {
+                let m = self.duel.field_card(at).filter(|m| m.position.is_face_up())?;
+                self.duel.card(m.card)?;
+                Some((crate::fx::Body { card: m.card, at, defense: !m.position.is_attack() }, [self.duel.atk(at), self.duel.def(at)]))
+            })
+            .collect()
+    }
+
+    /// What each monster is equipped with now (see `worn_before`).
+    fn worn(&self) -> Vec<(CardRef, CardId, Vec<crate::fx::Worn>)> {
+        let zones = (0..2).flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)));
+        zones
+            .filter_map(|r| {
+                let on: Vec<_> = self.duel.equips_of(r).into_iter().map(|(id, at)| (at, id)).collect();
+                Some((r, self.duel.card_at(r)?, on)).filter(|w| !w.2.is_empty())
+            })
+            .collect()
     }
 
     /// Monsters with their current and printed ATK/DEF, for their plates:

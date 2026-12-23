@@ -21,7 +21,6 @@ pub struct Textures {
     pub cover: TexId,
     pub cover_opponent: TexId,
     pub attack: TexId,
-    pub equip: TexId,
     /// The activation glow spun under an activated card.
     pub act: TexId,
     /// A soft-edged white disc (the activation boom).
@@ -276,7 +275,6 @@ impl Textures {
             cover,
             cover_opponent,
             attack: up("attack", None, Filter::Smooth)?,
-            equip: up("equip", None, Filter::Smooth)?,
             act: up("act", None, Filter::Smooth)?,
             disc: up_disc,
             coin,
@@ -512,7 +510,6 @@ impl Textures {
             cover: id(3),
             cover_opponent: id(4),
             attack: id(5),
-            equip: id(6),
             unknown: id(7),
             act: id(8),
             disc: id(9),

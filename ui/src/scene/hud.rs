@@ -230,8 +230,6 @@ pub enum ChipKind {
     Turn,
     SpellCounter,
     Counter,
-    /// ATK/DEF gained (lime) or lost (red), as a die lands.
-    Stats,
 }
 
 /// A field card's badges (see `docs/design/ui-themes/counters.js`): a
@@ -531,6 +529,18 @@ impl Painter<'_> {
             self.swell(&d.text, full, d, off, rgb(pal.accent, d.alpha));
             self.swell(&d.text, full, d, 0.0, if f.fresh { [1.0, 1.0, 1.0, d.alpha] } else { rgb(0xff5c78, d.alpha) });
         }
+        for n in &f.numbers {
+            self.number(n, w, h);
+        }
+        if let Some(c) = &f.count {
+            self.swell(&c.text, 22.0 * u, c, 0.0, rgb(FG, c.alpha));
+        }
+        if let Some((n, mine)) = &f.note {
+            let edge = if *mine { 0x1fd6a0 } else { RED };
+            let half = self.width_in(Face::Display, &n.text, n.size) / 2.0 + 10.0 * u;
+            self.plate([n.x - half, n.y - 12.0 * u, n.x + half, n.y + 12.0 * u], 5.0 * u, rgb(edge, n.alpha), rgb(BG, 0.94 * n.alpha));
+            self.text_in(Face::Display, &n.text, n.size, n.x, n.y, Align::Center, rgb(FG, n.alpha));
+        }
         if let Some(word) = &f.word {
             self.stamp(word, w, h);
         }
@@ -540,6 +550,40 @@ impl Painter<'_> {
                 let c = if i % 2 == 1 { pal.lead } else { RED };
                 self.rect([0.0, y, w, y + (2.0 + clash::strip(step, i, 2) * 16.0) * u], rgb(c, a * 0.3 * clash::strip(step, i, 0)));
             }
+        }
+    }
+
+    /// A large ATK or DEF: its name to the left, an arrow to the right the
+    /// way it went.
+    fn number(&mut self, n: &clash::alter::Number, w: f32, h: f32) {
+        let (f, full) = (&n.fig, 40.0 * h / 800.0);
+        let col = match n.way {
+            1 => LIME,
+            -1 => RED,
+            _ => FG,
+        };
+        let size = f.size;
+        let half = self.width_in(Face::Display, "0000", full) / 2.0 * size / full;
+        let small = size * 0.38;
+        let name_w = self.width_in(Face::Display, n.name, full) * small / full;
+        let name = Figure { x: f.x - half - size * 0.14 - name_w / 2.0, size: small, text: n.name.into(), ..f.clone() };
+        // A dark edge all round, for it to read over any card.
+        for (g, o) in [(&name, size * 0.06), (f, size * 0.08)] {
+            for i in 0..8 {
+                let (s, c) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                self.swell(&g.text, full, &Figure { y: g.y + s * o, ..g.clone() }, c * o, [0.0, 0.03, 0.05, 0.94 * f.alpha]);
+            }
+        }
+        self.swell(&name.text, full, &name, 0.0, rgb(FG, f.alpha));
+        self.swell(&f.text, full, f, 0.0, rgb(col, f.alpha));
+        if n.way != 0 {
+            let x = f.x + half + size * 0.36;
+            let tri = |g: f32| {
+                let (b, t) = ((size * 0.22 + g * 1.6), (size * 0.24 + g) * n.way as f32);
+                [(x - b, f.y + t), (x + b, f.y + t), (x, f.y - t - g * 0.6 * n.way as f32)]
+            };
+            self.poly(&tri(size * 0.08), [0.0, 0.03, 0.05, 0.94 * f.alpha], w, h);
+            self.poly(&tri(0.0), rgb(col, f.alpha), w, h);
         }
     }
 
@@ -969,8 +1013,6 @@ impl Painter<'_> {
         let size = (26.0 * k * grow).round();
         let c = match kind {
             ChipKind::Turn => crate::theme::GOLD,
-            ChipKind::Stats if delta < 0 => RED,
-            ChipKind::Stats => LIME,
             ChipKind::SpellCounter | ChipKind::Counter if delta < 0 => crate::theme::GOLD,
             ChipKind::SpellCounter | ChipKind::Counter => crate::theme::CYAN,
         };
@@ -979,7 +1021,6 @@ impl Painter<'_> {
             ChipKind::Turn => "TURN",
             ChipKind::SpellCounter => "SPELL COUNTER",
             ChipKind::Counter => "COUNTER",
-            ChipKind::Stats => "ATK/DEF",
         };
         let cx = (bx[0] + bx[2]) / 2.0;
         let cy = (bx[1] + bx[3]) / 2.0 - rise;
@@ -1398,7 +1439,7 @@ mod tests {
     }
 
     #[test]
-    fn die_lands_and_shows_its_label_as_the_stats_change() {
+    fn die_lands_then_shows_its_label() {
         const LAND: f32 = crate::fx::DICE_LAND;
         let before = die_roll(LAND - 0.02, 4);
         assert!(before.label == 0.0, "no label in the air");

@@ -131,12 +131,8 @@ pub struct FxView {
     pub field_pending: Vec<(PlayerId, Option<CardId>)>,
     /// A side's old field going (a new one was negated): what is left of it.
     pub field_fade: Option<(PlayerId, f32)>,
-    /// Monsters whose equip mark is still flying (or waits to): drawn
-    /// without it until it lands.
-    pub equip_pending: Vec<CardRef>,
-    /// The equip mark in flight: from the Equip Card's zone to its
-    /// monster, 0..1 through it.
-    pub equip_fly: Option<(CardRef, CardRef, f32)>,
+    /// What stands on the field's cards: equip badges, strings, wiring.
+    pub standing: clash::alter::Standing,
     /// Seconds into the current effect (animates the arrow and glow).
     pub time: f32,
     /// Cards whose counters or timers are changing, 0..1 through it: each
@@ -249,12 +245,6 @@ pub fn zone_rect(r: CardRef) -> Option<Rect> {
 /// The animation slot of a player's graveyard top card.
 fn grave_ref(p: PlayerId) -> CardRef {
     CardRef::new(p, Location::Grave, 0)
-}
-
-/// Where a monster's equip mark sits: its zone's corner.
-fn equip_corner(r: CardRef) -> Vec3 {
-    let rect = layout::monster_zone(r.player, r.idx);
-    v3(rect.max_x() - 0.18, rect.min_y() + 0.18, 0.03)
 }
 
 /// The animation slot of a player's banished pile's top card.
@@ -597,24 +587,7 @@ impl Builder<'_> {
                 let face = t.card_on_field(m.card, None);
                 let quad = self.card(AnimKey::Field(r, m.card), place, face, cover);
                 self.pop(view, r, quad, face);
-                if !duel.equips_of(r).is_empty() && !view.fx.equip_pending.contains(&r) {
-                    self.quad(layout::symbol_quad(equip_corner(r), 0.15), t.equip);
-                }
             }
-        }
-
-        // The equip mark flying from the Equip Card to its monster, a
-        // little bigger mid-way.
-        if let Some((from, to, k)) = view.fx.equip_fly
-            && let Some(rect) = zone_rect(from)
-        {
-            let (fx0, fy0) = rect.center();
-            let end = equip_corner(to);
-            let e = k * k * (3.0 - 2.0 * k);
-            let lift = 0.25 * (std::f32::consts::PI * e).sin();
-            let at = v3(fx0 + (end.x - fx0) * e, fy0 + (end.y - fy0) * e, 0.03 + lift);
-            let size = 0.15 + 0.12 * (std::f32::consts::PI * e).sin();
-            self.quad(layout::symbol_quad(at, size), t.equip);
         }
 
         // Cards that left the field, still shown in their zones until they
@@ -826,17 +799,6 @@ fn start_play(anim: &mut Animator, play: &Play, now: Instant) {
     anim.start_from(AnimKey::Field(to, play.card), from, PLAY, now);
 }
 
-/// Start a monster's flight from the zone it was in (where it was last
-/// drawn) to the zone `to` (Change of Heart).
-fn start_fly(anim: &mut Animator, from: &crate::fx::Ghost, to: CardRef, now: Instant) {
-    let start = anim
-        .current(AnimKey::Field(from.at, from.card), now)
-        .or_else(|| zone_rect(from.at).map(|rect| layout::field_placement(from.at.player, rect, from.defense, from.face_down, 0.0)));
-    if let Some(start) = start {
-        anim.start_from(AnimKey::Field(to, from.card), start, PLAY, now);
-    }
-}
-
 /// Where a drawn card leaves from: the top of its owner's Deck pile, face
 /// down.
 fn deck_top(p: PlayerId) -> Placement {
@@ -939,16 +901,6 @@ impl Renderer {
         start_play(&mut self.animator, play, now);
     }
 
-    /// Fly a monster from one zone to another (Change of Heart).
-    pub fn fly(&mut self, from: &crate::fx::Ghost, to: CardRef) {
-        self.fly_at(from, to, Instant::now());
-    }
-
-    /// [`Renderer::fly`] starting at `now` (a scenario's clock).
-    pub fn fly_at(&mut self, from: &crate::fx::Ghost, to: CardRef, now: Instant) {
-        start_fly(&mut self.animator, from, to, now);
-    }
-
     /// Fly a card that was just drawn from its owner's Deck into the hand.
     pub fn draw_card(&mut self, d: &crate::fx::Drawn) {
         self.draw_card_at(d, Instant::now());
@@ -1004,6 +956,11 @@ impl Renderer {
             let _s = duel_core::prof::span("scene.build");
             build(&self.textures, &mut self.animator, &cam, view, now)
         };
+        let over = view.fx.clash.as_ref().is_some_and(|c| c.under_badges());
+        if !over && !view.fx.standing.is_empty() {
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            items.extend(clash::alter::draw_standing(&view.fx.standing, &cam, &self.textures, dot, &mut self.font));
+        }
         if !view.fx.chain.is_empty() {
             let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
             items.extend(clash::draw_links(&view.fx.chain, &cam, &self.textures, dot));
@@ -1012,6 +969,10 @@ impl Renderer {
             let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
             let start = self.left_hand.filter(|&(to, _)| c.draws(to)).map(|(_, from)| from);
             items.extend(clash::draw(c, &cam, &self.textures, dot, start));
+        }
+        if over && !view.fx.standing.is_empty() {
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            items.extend(clash::alter::draw_standing(&view.fx.standing, &cam, &self.textures, dot, &mut self.font));
         }
         if let Some(hud) = &view.hud {
             let _s = duel_core::prof::span("scene.hud_draw");

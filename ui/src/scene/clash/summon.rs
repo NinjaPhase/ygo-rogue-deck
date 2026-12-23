@@ -13,8 +13,8 @@ pub(super) const FACE: f32 = -FIELD_ANGLE;
 pub(super) const NIGHT: Rgb = [0.0, 0.02, 0.05];
 const GOLD: Rgb = hex(0xffd34d);
 
-const YOURS: Lights = Lights { a: hex(0x19f0ff), b: hex(0xa9fbff), c: WHITE };
-const THEIRS: Lights = Lights { a: hex(0xff2bd6), b: hex(0xff9bea), c: hex(0xfff0fc) };
+pub(super) const YOURS: Lights = Lights { a: hex(0x19f0ff), b: hex(0xa9fbff), c: WHITE };
+pub(super) const THEIRS: Lights = Lights { a: hex(0xff2bd6), b: hex(0xff9bea), c: hex(0xfff0fc) };
 const TRIBUTE: Lights = Lights { a: GOLD, b: hex(0xfff3b0), c: WHITE };
 const GATE: Lights = Lights { a: hex(0xb45cff), b: hex(0xff7ae6), c: hex(0xf6e6ff) };
 const RITUAL: Lights = Lights { a: hex(0x3f8bff), b: hex(0x9cc8ff), c: hex(0xeef6ff) };

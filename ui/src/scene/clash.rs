@@ -3,7 +3,8 @@
 //! back and slams its target; what it destroys breaks like glass and its
 //! lights run to its pile; the damage flies out of the hit to the LP it
 //! comes off. Everything is worked out from the time alone. Summons are
-//! drawn the same way, in [`summon`], and activations in [`cast`].
+//! drawn the same way, in [`summon`], activations in [`cast`], and what
+//! changes a monster in [`alter`].
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::OnceLock;
@@ -16,8 +17,9 @@ use super::math::{Vec3, v3};
 use super::textures::Textures;
 use super::layout::Placement;
 use super::{HUMAN, arrow_ends, hud, zone_rect};
-use crate::fx::{Cast, Clash, LinkView, Stamp, Wreck};
+use crate::fx::{Cast, Clash, Control, Equipped, LinkView, Stamp, StatChange, Turned, Wreck};
 
+pub mod alter;
 pub mod cast;
 pub mod summon;
 use summon::SummonView;
@@ -71,6 +73,10 @@ pub enum Playing {
     Cast(Cast),
     Field(crate::fx::FieldTurn),
     Stamp(Stamp),
+    Equip(Equipped),
+    Stats(Vec<StatChange>),
+    Turn(Vec<Turned>),
+    Control(Control),
 }
 
 /// The battle or Summon on the field now.
@@ -93,13 +99,26 @@ impl ClashView {
             Playing::Cast(c) => c.at == r,
             Playing::Field(_) => false,
             Playing::Stamp(s) => s.at == r,
+            Playing::Equip(e) => e.from == r || e.to.at == r,
+            Playing::Stats(cs) => cs.iter().any(|c| c.body.at == r),
+            Playing::Turn(ts) => ts.iter().any(|t| t.at == r),
+            Playing::Control(c) => c.to == r,
         }
+    }
+
+    /// Whether what stands on the cards (badges, strings) goes over it: it
+    /// leaves every card in its place.
+    pub fn under_badges(&self) -> bool {
+        matches!(self.playing, Playing::Stats(_) | Playing::Turn(_))
     }
 
     /// Whether the plate of the card in zone `r` is hidden meanwhile.
     pub fn hides_plate(&self, r: CardRef) -> bool {
         match &self.playing {
             Playing::Summon(s) => !s.settled(r, self.ms),
+            // The numbers under it change with it.
+            Playing::Equip(_) | Playing::Stats(_) | Playing::Turn(_) => false,
+            Playing::Control(c) => c.to == r && self.ms < c.hit() + 130.0,
             // A card up off the zone behind stands over the monster's plate.
             Playing::Cast(Cast { at, .. }) | Playing::Stamp(Stamp { at, .. }) if at.loc == Location::SpellTrap => r.loc == Location::Monster && r.player == at.player && r.idx == at.idx,
             _ => self.draws(r),
@@ -240,6 +259,10 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
         Playing::Cast(c) => d.cast(c, view.ms, start),
         Playing::Field(f) => d.surge(f, view.ms),
         Playing::Stamp(s) => d.stamp(s, view.ms),
+        Playing::Equip(e) => d.equip(e, view.ms),
+        Playing::Stats(c) => d.stats(c, view.ms),
+        Playing::Turn(t) => d.turn(t, view.ms),
+        Playing::Control(c) => d.control(c, view.ms),
     }
     d.items
 }
@@ -656,6 +679,12 @@ pub struct Figures {
     pub tear: Option<(f32, u32)>,
     /// What was negated is stamped so.
     pub word: Option<cast::Word>,
+    /// ATK and DEF changing, large.
+    pub numbers: Vec<alter::Number>,
+    /// How many Equip Cards a badge counts.
+    pub count: Option<Figure>,
+    /// What an Equip Card does, in words, and whether it's the human's.
+    pub note: Option<(Figure, bool)>,
 }
 
 /// A number changing with every tear strip (see [`Figures::tear`]).
@@ -666,6 +695,11 @@ pub fn strip(step: u32, i: u32, n: u32) -> f32 {
 pub fn figures(view: &ClashView, w: f32, h: f32, avatars: [bool; 2]) -> Figures {
     if let Playing::Stamp(s) = &view.playing {
         return Figures { word: cast::word(s, view.ms, w, h), ..Default::default() };
+    }
+    match &view.playing {
+        Playing::Stats(c) => return alter::stats_figures(c, view.ms, w, h),
+        Playing::Equip(e) => return alter::equip_figures(e, view.ms, w, h),
+        _ => {}
     }
     let Playing::Clash(c) = &view.playing else { return Figures::default() };
     const H: f32 = Clash::HIT;

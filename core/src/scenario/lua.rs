@@ -732,7 +732,13 @@ fn execute(run: &RefCell<Run<'_>>, chunk: &str, src: &str) -> Result<(), (Option
                 (false, None) => super::ShotAt::MID_EFFECT,
             };
             r.shots += 1;
+            let over = match &opts {
+                Some(t) => t.get::<Option<Value>>("hover")?.map(|v| ref_arg(&v).map_err(err)).transpose()?,
+                None => None,
+            };
+            r.host.hover(over);
             let path = r.host.screenshot(r.shots, &name, at).map_err(err)?;
+            r.host.hover(None);
             r.log(StepKind::Shot, name, Vec::new(), path);
             Ok(())
         });

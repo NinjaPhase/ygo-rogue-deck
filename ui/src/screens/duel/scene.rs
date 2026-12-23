@@ -65,9 +65,6 @@ impl AppView {
             for d in b.fx.take_draws() {
                 r.draw_card(&d);
             }
-            for (from, to) in b.fx.take_flights() {
-                r.fly(&from, to);
-            }
         }
         let b = &**b;
         let fx_busy = b.fx.busy();

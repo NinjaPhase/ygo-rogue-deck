@@ -15,7 +15,9 @@ use duel_core::*;
 use crate::scene::HUMAN;
 use crate::sound::Sfx;
 
+mod alter;
 mod cast;
+pub use alter::{Body, Control, Equipped, StatChange, Turned, Worn};
 pub use cast::{FieldTurn, Cast, CastKind, LinkView, Linked, Stamp, UNLINK};
 use cast::{card_in, lies_defense};
 
@@ -44,19 +46,13 @@ pub const COIN_STAGGER: Duration = Duration::from_millis(250);
 const TOKEN_GONE: Duration = Duration::from_millis(600);
 /// Counters and turn timers changing: the cards pop, a chip rises.
 const TICKS: Duration = Duration::from_millis(1000);
-/// A die tumbling and settling, then its result held while the monsters'
-/// ATK/DEF change.
-const DICE: Duration = Duration::from_millis(2400);
-/// How far through the dice cue the die lands (0..1): the monsters'
-/// ATK/DEF are shown as they were until then.
-pub const DICE_LAND: f32 = 0.4;
+/// A die tumbling and settling, then its result held to be read.
+const DICE: Duration = Duration::from_millis(1800);
+/// How far through the dice cue the die lands (0..1).
+pub const DICE_LAND: f32 = 0.54;
 /// The gap between drawn cards leaving the Deck: shorter than their flight
 /// ([`crate::scene::anim::DRAW`]), so an opening hand deals out quickly.
 const DRAW: Duration = Duration::from_millis(120);
-/// A monster turning over or to another position.
-const TURN: Duration = Duration::from_millis(350);
-/// The equip mark's flight to its monster.
-const EQUIP_FLY: Duration = Duration::from_millis(500);
 /// How much longer an opponent's monster is held up before it lands: the
 /// human didn't choose it, so they need a moment to see what it is.
 const THEIRS: f32 = 280.0;
@@ -110,20 +106,21 @@ pub enum CueKind {
     /// Counters or turn timers changing on field cards, all at once: each
     /// card pops and its number rolls (see `docs/design/ui-themes/counters.js`).
     Ticks(Vec<Tick>),
-    /// A monster turning: changing battle position or flipping face-up.
-    /// Until this starts it is drawn as it was (`defense`, `face_down`),
-    /// so it turns after the activation that turned it.
-    Turn { at: CardRef, defense: bool, face_down: bool },
-    /// The equip mark flying from an Equip Card's zone to its monster,
-    /// whose own mark waits until this has played.
-    EquipFly { from: CardRef, to: CardRef },
+    /// Monsters turning: changing battle position or flipping face-up.
+    /// Until this starts they are drawn as they were, so they turn after
+    /// the activation that turned them.
+    Turn(Vec<Turned>),
+    /// An Equip Card being equipped; its monster's badge doesn't count it
+    /// until this has played.
+    Equip(Equipped),
+    /// Monsters' ATK/DEF changing; they read as before until this plays.
+    Stats(Vec<StatChange>),
     /// A monster Summoned or a card Set: how it reaches its zone.
     Summon(Summon),
-    /// A monster flying from one Monster Zone to another (Change of Heart:
-    /// to the other side of the field, and back). It is drawn where it was
-    /// (`from`) until this starts, then flies to `to`, which stays empty
-    /// till then.
-    Fly { from: Ghost, to: CardRef },
+    /// A monster going to another Monster Zone (Change of Heart: to the
+    /// other side of the field, and back). It is drawn where it was until
+    /// this starts; its new zone stays empty till then.
+    Control(Control),
     /// A card or effect being activated.
     Cast(Cast),
     /// A Field Spell taking over the field.
@@ -518,14 +515,15 @@ pub struct Fx {
     moves: Vec<Ghost>,
     /// Cards that started flying from the Deck (see [`Fx::take_draws`]).
     draws: Vec<Drawn>,
-    /// Monsters that started flying to another zone (see
-    /// [`Fx::take_flights`]).
-    flights: Vec<(Ghost, CardRef)>,
     /// Skip all timing (tests): events change LP at once and queue nothing.
     instant: bool,
     /// Where the last batch's "Your Turn" banner went in the queue: the
     /// turn's counted timers pop before it (see [`Fx::push_ticks`]).
     turn_cue: Option<usize>,
+    /// Where the last batch starts in the queue, and the cards that
+    /// resolved in it.
+    batch: usize,
+    resolved: Vec<CardId>,
     /// The cue playing's sounds still to come.
     timed: Vec<TimedSound>,
     /// Those that are due, with their gain and rate (see
@@ -558,9 +556,10 @@ impl Fx {
             sounds: Vec::new(),
             moves: Vec::new(),
             draws: Vec::new(),
-            flights: Vec::new(),
             instant: false,
             turn_cue: None,
+            batch: 0,
+            resolved: Vec::new(),
             timed: Vec::new(),
             mixed: Vec::new(),
             fought: Vec::new(),
@@ -623,7 +622,10 @@ impl Fx {
             match cue.kind {
                 CueKind::ToGrave(g) if !g.token => self.moves.push(g),
                 CueKind::Draw(d) => self.draws.push(d),
-                CueKind::Fly { from, to } => self.flights.push((from, to)),
+                CueKind::Turn(ref t) => self.timed = alter::turns_sounds(t),
+                CueKind::Equip(ref e) => self.timed = e.sounds(),
+                CueKind::Stats(ref c) => self.timed = alter::stats_sounds(c),
+                CueKind::Control(ref c) => self.timed = c.sounds(),
                 CueKind::Clash(ref c) => self.timed = c.sounds(),
                 CueKind::Summon(ref s) => self.timed = s.sounds(),
                 CueKind::Stamp(ref s) => self.timed = s.sounds(),
@@ -663,12 +665,6 @@ impl Fx {
     /// call.
     pub fn take_draws(&mut self) -> Vec<Drawn> {
         std::mem::take(&mut self.draws)
-    }
-
-    /// Monsters whose flight to another zone started since the last call:
-    /// (where it was, where it goes).
-    pub fn take_flights(&mut self) -> Vec<(Ghost, CardRef)> {
-        std::mem::take(&mut self.flights)
     }
 
     /// Cards the effects show big, now or next (showcases, Summons).
@@ -761,14 +757,16 @@ impl Fx {
     pub fn held_positions(&self) -> Vec<(CardRef, bool, bool)> {
         let mut out: Vec<(CardRef, bool, bool)> = Vec::new();
         for c in &self.queue {
-            let was = match &c.kind {
-                CueKind::Turn { at, defense, face_down } => (*at, *defense, *face_down),
-                CueKind::Summon(Summon { how: Arrive::Flip, cards, .. }) => (cards[0].at, true, true),
-                CueKind::Cast(c) if c.was_set => (c.at, false, true),
+            let held = match &c.kind {
+                CueKind::Turn(turns) => turns.iter().map(|t| (t.at, t.was.0, t.was.1)).collect(),
+                CueKind::Summon(Summon { how: Arrive::Flip, cards, .. }) => vec![(cards[0].at, true, true)],
+                CueKind::Cast(c) if c.was_set => vec![(c.at, false, true)],
                 _ => continue,
             };
-            if !out.iter().any(|(r, ..)| *r == was.0) {
-                out.push(was);
+            for was in held {
+                if !out.iter().any(|(r, ..)| *r == was.0) {
+                    out.push(was);
+                }
             }
         }
         out
@@ -778,19 +776,6 @@ impl Fx {
     /// field keeps its old look (the Field Spell there before) until then.
     pub fn field_pending(&self) -> Vec<(PlayerId, Option<CardId>)> {
         self.mats.clone()
-    }
-
-    /// Monsters whose equip mark is still on its way (or waits to be).
-    pub fn equip_pending(&self) -> Vec<CardRef> {
-        self.active
-            .iter()
-            .map(|(c, _)| c)
-            .chain(self.queue.iter())
-            .filter_map(|c| match c.kind {
-                CueKind::EquipFly { to, .. } => Some(to),
-                _ => None,
-            })
-            .collect()
     }
 
     /// Zones whose card is still to arrive (its Summon or Set waits): left
@@ -809,22 +794,12 @@ impl Fx {
                 CueKind::Cast(c) if c.from.is_some() => vec![c.at],
                 _ => Vec::new(),
             }))
-            // A monster yet to fly in (once flying, it is drawn on its way).
+            // A monster yet to come over (once it does, it is drawn on its way).
             .chain(self.queue.iter().filter_map(|c| match c.kind {
-                CueKind::Fly { to, .. } => Some(to),
+                CueKind::Control(Control { to, .. }) => Some(to),
                 _ => None,
             }))
             .collect()
-    }
-
-    /// A die still to land or just landed: how far through its cue it is
-    /// (0 while waiting in the queue; it lands at [`DICE_LAND`]). The
-    /// monsters' ATK/DEF are held as they were until it lands.
-    pub fn dice_rolling(&self, now: Instant) -> Option<f32> {
-        match self.current(now) {
-            Some((CueKind::Dice { .. }, t)) => Some(t),
-            _ => self.queue.iter().any(|c| matches!(c.kind, CueKind::Dice { .. })).then_some(0.0),
-        }
     }
 
     /// The cue playing now and how far through it is (0..1).
@@ -865,6 +840,8 @@ impl Fx {
                 let t = c.motion(ms);
                 return jolted(c.jolts().into_iter().map(|(at, amp)| (t - at, amp)));
             }
+            Some((CueKind::Equip(_), ms)) => return jolted([(ms - Equipped::HIT, 4.0)].into_iter()),
+            Some((CueKind::Control(c), ms)) => return jolted([c.jolt()].into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Stamp(s), ms)) => return jolted(s.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             _ => return (0.0, 0.0),
         };
@@ -909,7 +886,7 @@ impl Fx {
                 let one = match c.kind {
                     CueKind::ToGrave(g) => Some(g),
                     CueKind::Draw(Drawn { from: Some(g), .. }) => Some(g),
-                    CueKind::Fly { from, .. } => Some(from),
+                    CueKind::Control(Control { from, .. }) => Some(from),
                     _ => None,
                 };
                 one.into_iter().chain(wrecks(&c.kind).iter().map(|w| w.ghost).filter(|g| g.at.loc != Location::Deck))
@@ -1030,6 +1007,8 @@ impl Fx {
             return;
         }
         self.turn_cue = None;
+        self.batch = self.queue.len();
+        self.resolved.clear();
         let mut ghosted: Vec<CardRef> = Vec::new();
         // Each player's LP as of the events so far: the engine stops LP at
         // 0 but reports the whole hit, so a final blow's `lp - delta` would
@@ -1155,7 +1134,10 @@ impl Fx {
                 Event::Flip { player, zone, .. } => {
                     let at = CardRef::monster(*player, *zone);
                     flipped_now.push(at);
-                    turn(before, *player, *zone, Some(Sfx::Flip))
+                    let pos = |s: &[Player; 2]| s[*player].monsters[*zone].as_ref().map(|m| m.position);
+                    let was = pos(before).filter(|p| !p.is_face_up()).unwrap_or(Position::FaceDownDefense);
+                    self.turns(before, after, at, (!was.is_attack(), false));
+                    continue;
                 }
                 Event::Activate { player, card, targets, link, from } => {
                     let p = *player;
@@ -1340,7 +1322,16 @@ impl Fx {
                     };
                     match from {
                         Some(from) if to.loc == Location::Monster => {
-                            Cue::new(CueKind::EquipFly { from, to: *to }, EQUIP_FLY, Some(Sfx::Equip))
+                            let on = |s: &[Player; 2]| s[to.player].monsters[to.idx].as_ref().map(|m| Body { card: m.card, at: *to, defense: !m.position.is_attack() });
+                            let Some(body) = on(after).or_else(|| on(before)) else { continue };
+                            let mut others = alter::worn(before, after, *to);
+                            others.extend(self.queue.iter().skip(first_cue).filter_map(|c| match &c.kind {
+                                CueKind::Equip(e) if e.to.at == *to => Some((e.from, e.card)),
+                                _ => None,
+                            }));
+                            others.retain(|o| o.0 != from);
+                            let e = Equipped { from, card: *card, to: body, others, change: None, barred: false, low: false };
+                            Cue::new(CueKind::Equip(e.clone()), e.dur(), None)
                         }
                         _ => Cue::sound(Sfx::Equip),
                     }
@@ -1447,12 +1438,16 @@ impl Fx {
                     BANNER * 2,
                     None,
                 ),
-                Event::PositionChanged { player, zone, .. } => turn(before, *player, *zone, None),
+                Event::PositionChanged { player, zone, position } => {
+                    self.turns(before, after, CardRef::monster(*player, *zone), (!position.is_attack(), !position.is_face_up()));
+                    continue;
+                }
                 Event::FieldActivated { .. } => continue,
                 // It breaks off the chain as it resolves; one negated went
                 // with its stamp.
                 Event::ChainLink { player, card, link, negated } => {
                     spell = Some((*player, *card));
+                    self.resolved.push(*card);
                     chain_over = *link == 1;
                     let Some(k) = self.links.iter().position(|l| l.n == *link) else { continue };
                     let l = self.links.remove(k);
@@ -1628,13 +1623,12 @@ impl Fx {
                     SHOWCASE,
                     Some(Sfx::Destroyed),
                 ),
-                // Taken (Change of Heart) or given back: it flies across
-                // the field from its old zone to its new one.
+                // Taken (Change of Heart) or given back.
                 Event::ControlChanged { player, card, zone } => {
                     let to = CardRef::monster(*player, *zone);
                     let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| m.card == *card);
                     let was = field_zone_of(&before[1 - *player], 1 - *player, *card, &ghosted).filter(|(r, _)| r.loc == Location::Monster);
-                    if let (Some(_), Some((from, m))) = (landed, was) {
+                    if let (Some(now), Some((from, m))) = (landed, was) {
                         ghosted.push(from);
                         let ghost = Ghost {
                             card: *card,
@@ -1646,7 +1640,14 @@ impl Fx {
                             token_from: None,
                             to: Location::Monster,
                         };
-                        self.queue.push_back(Cue::new(CueKind::Fly { from: ghost, to }, crate::scene::anim::PLAY.dur, Some(Sfx::Summon)));
+                        let c = Control {
+                            from: ghost,
+                            to,
+                            now: (!now.position.is_attack(), !now.position.is_face_up()),
+                            home: now.owner.is_none_or(|o| o == *player),
+                            by: spell.and_then(|(p, c)| spell_zone_of(&after[p], p, c).or_else(|| spell_zone_of(&before[p], p, c))),
+                        };
+                        self.queue.push_back(Cue::new(CueKind::Control(c), c.dur(), None));
                         continue;
                     }
                     Cue::new(
@@ -1726,6 +1727,29 @@ impl Fx {
         }
     }
 
+    /// The monster at `at` turns to lie as `now` (Defense Position,
+    /// face-down); with those turned just before it, if any.
+    fn turns(&mut self, before: &[Player; 2], after: &[Player; 2], at: CardRef, now: (bool, bool)) {
+        let on = |s: &[Player; 2]| s[at.player].monsters[at.idx].as_ref().map(|m| (m.card, (!m.position.is_attack(), !m.position.is_face_up())));
+        // How the turn before this one, in the same batch, left it.
+        let left = self.queue.iter().skip(self.batch).rev().find_map(|c| match &c.kind {
+            CueKind::Turn(ts) => ts.iter().find(|t| t.at == at).map(|t| (t.card, t.now)),
+            _ => None,
+        });
+        let Some((card, was)) = left.or_else(|| on(before)).or_else(|| on(after)) else { return };
+        let turned = Turned { card, at, was, now };
+        let last = self.queue.len();
+        if last > self.batch
+            && let Some(Cue { kind: CueKind::Turn(ts), dur, .. }) = self.queue.back_mut()
+            && ts.iter().all(|t| t.at != at)
+        {
+            ts.push(turned);
+            *dur = alter::turns_dur(ts);
+            return;
+        }
+        self.queue.push_back(Cue::new(CueKind::Turn(vec![turned]), alter::turns_dur(&[turned]), None));
+    }
+
     /// `player`'s `card`, used for a Summon: its own way to its pile (among
     /// this batch's cues and flights, which start at `first`) is taken out,
     /// for the Summon to show instead.
@@ -1791,17 +1815,6 @@ fn wrecks(cue: &CueKind) -> &[Wreck] {
         CueKind::Stamp(s) => s.wreck.as_slice(),
         _ => &[],
     }
-}
-
-/// A monster at `player`'s `zone` turning (position change or flip),
-/// held as it was in `before` until the cue starts.
-fn turn(before: &[Player; 2], player: PlayerId, zone: usize, sfx: Option<Sfx>) -> Cue {
-    let pos = before[player].monsters.get(zone).and_then(|m| m.as_ref()).map_or(Position::FaceUpAttack, |m| m.position);
-    Cue::new(
-        CueKind::Turn { at: CardRef::monster(player, zone), defense: !pos.is_attack(), face_down: !pos.is_face_up() },
-        TURN,
-        sfx,
-    )
 }
 
 /// The spell/trap zone (or field zone) holding `card`, if any.
@@ -1949,7 +1962,7 @@ mod tests {
         ];
         fx.push_events(&events, &before, &before);
         assert!(matches!(fx.queue[0].kind, CueKind::Attack { .. }));
-        assert!(matches!(fx.queue[1].kind, CueKind::Turn { .. }));
+        assert!(matches!(fx.queue[1].kind, CueKind::Turn(_)));
         assert!(matches!(fx.queue[2].kind, CueKind::Clash(_)));
     }
 
@@ -2403,21 +2416,6 @@ mod tests {
         assert_eq!(fx.queue[0].dur, COIN + COIN_STAGGER * 2, "later coins start staggered");
         assert_eq!(fx.queue[1].kind, CueKind::Dice { player: 1, result: 4 });
         assert_eq!(fx.queue[1].sfx, Some(Sfx::Dice));
-    }
-
-    #[test]
-    fn a_die_holds_the_old_stats_until_it_lands() {
-        let p = players(8000);
-        let mut fx = Fx::new([8000, 8000]);
-        assert_eq!(fx.dice_rolling(Instant::now()), None);
-        fx.push_events(&[Event::DiceRolled { player: 0, result: 3 }], &p, &p);
-        assert_eq!(fx.dice_rolling(Instant::now()), Some(0.0), "queued: not landed yet");
-        let start = Instant::now();
-        fx.update(start);
-        let mid = start + crate::settings::scaled(DICE).mul_f32(DICE_LAND / 2.0);
-        assert!(fx.dice_rolling(mid).is_some_and(|t| t < DICE_LAND), "in the air");
-        let after = start + crate::settings::scaled(DICE).mul_f32((DICE_LAND + 1.0) / 2.0);
-        assert!(fx.dice_rolling(after).is_some_and(|t| t > DICE_LAND), "landed");
     }
 
     #[test]

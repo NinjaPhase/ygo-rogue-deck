@@ -165,9 +165,6 @@ impl HeadlessHost {
         for d in b.fx.take_draws() {
             self.renderer.draw_card_at(&d, now);
         }
-        for (from, to) in b.fx.take_flights() {
-            self.renderer.fly_at(&from, to, now);
-        }
         b.fx.take_sounds();
         b.fx.take_mixed();
     }
@@ -189,7 +186,7 @@ impl HeadlessHost {
         let selectable = b.selectable();
         let (canvas, moving) = self.renderer.render_at(SIZE.0, SIZE.1, &View {
             duel: &b.duel,
-            hover: None,
+            hover: b.hover,
             selectable: &selectable,
             selected: &[],
             hand_pick: false,
@@ -232,6 +229,10 @@ impl Host for HeadlessHost {
 
     fn settle(&mut self) {
         self.settle_fx();
+    }
+
+    fn hover(&mut self, r: Option<duel_core::CardRef>) {
+        self.battle().hover = r;
     }
 
     fn screenshot(&mut self, n: usize, name: &str, at: ShotAt) -> Result<Option<PathBuf>, String> {
