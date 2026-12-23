@@ -3,6 +3,7 @@
 
 pub mod anim;
 pub mod camera;
+pub mod clash;
 pub mod gpu;
 pub mod hud;
 pub mod layout;
@@ -98,9 +99,9 @@ pub struct View<'a> {
 pub struct FxView {
     /// Attacker, defender (`None`: direct attack).
     pub arrow: Option<(CardRef, Option<CardRef>)>,
-    /// The attack playing: attacker, target, 0..1 through it. The attacker
-    /// lunges a little toward its target and back.
-    pub lunge: Option<(CardRef, Option<CardRef>, f32)>,
+    /// The battle playing: its monsters are drawn by [`clash`], over the
+    /// field.
+    pub clash: Option<clash::ClashView>,
     /// A zone whose card is being activated.
     pub glow: Option<CardRef>,
     /// Cards still shown in zones they left (destroyed, or resolved
@@ -146,7 +147,7 @@ pub struct FxView {
 
 /// Where an attack arrow ends: the defender's zone, or the defending
 /// player's side for a direct attack.
-fn arrow_ends(from: CardRef, to: Option<CardRef>) -> (Vec3, Vec3) {
+pub(crate) fn arrow_ends(from: CardRef, to: Option<CardRef>) -> (Vec3, Vec3) {
     let centre = |r: CardRef| {
         let (x, y) = zone_rect(r).expect("monster zone").center();
         v3(x, y, 0.02)
@@ -158,42 +159,6 @@ fn arrow_ends(from: CardRef, to: Option<CardRef>) -> (Vec3, Vec3) {
     };
     (a, b)
 }
-
-/// How far the attacker has lunged `k` (0..1) through its attack: once
-/// the arrow is drawn it snaps toward the target, two fifths of the way (at
-/// most `LUNGE_MAX`) and lifted a little, as if hitting it, then eases
-/// back.
-fn lunge_offset(from: CardRef, to: Option<CardRef>, k: f32) -> Vec3 {
-    let (a, b) = arrow_ends(from, to);
-    let d = b - a;
-    let len = (d.x * d.x + d.y * d.y).sqrt().max(1e-3);
-    let reach = (len * LUNGE_SHARE).min(LUNGE_MAX) * strike(k);
-    v3(d.x / len * reach, d.y / len * reach, 0.08 * reach / LUNGE_MAX.max(1e-3))
-}
-
-/// The hit's reach at `k` (0..1 through the attack): nothing till
-/// `STRIKE_AT`, full at `STRIKE_HIT` (accelerating in), back by
-/// `STRIKE_END` (slowing down).
-fn strike(k: f32) -> f32 {
-    if k < STRIKE_AT || k >= STRIKE_END {
-        0.0
-    } else if k < STRIKE_HIT {
-        let u = (k - STRIKE_AT) / (STRIKE_HIT - STRIKE_AT);
-        u * u
-    } else {
-        let u = 1.0 - (k - STRIKE_HIT) / (STRIKE_END - STRIKE_HIT);
-        u * u
-    }
-}
-
-/// The attacker's lunge: its share of the way to the target, and its most.
-const LUNGE_SHARE: f32 = 0.4;
-const LUNGE_MAX: f32 = 0.8;
-/// The hit through the attack cue (700 ms): in over ~60 ms, back over
-/// ~200 ms.
-const STRIKE_AT: f32 = 0.5;
-const STRIKE_HIT: f32 = 0.585;
-const STRIKE_END: f32 = 0.87;
 
 /// The arrow's path at `s` (0 = attacker, 1 = target): a parabola rising
 /// to `ARROW_HEIGHT` midway, as EDOPro's `GenArrow`.
@@ -401,17 +366,6 @@ impl Builder<'_> {
     /// A card eased towards `target`. The cover is drawn whenever its back
     /// faces the camera, so a flip shows the face turning over. Returns the
     /// drawn quad.
-    /// [`Self::card`], drawn `offset` away from where it is placed (the
-    /// attacker's lunge), its resting place unchanged.
-    fn card_moved(&mut self, key: AnimKey, target: Placement, face: TexId, back: TexId, offset: Vec3) -> [Vec3; 4] {
-        let mut place = self.anim.place(key, target, self.now);
-        place.pos = place.pos + offset;
-        place.face_down = layout::shows_back(&place, self.cam.eye());
-        let quad = layout::card_quad(&place);
-        self.quad(quad, if place.face_down { back } else { face });
-        quad_points(quad)
-    }
-
     fn card(&mut self, key: AnimKey, target: Placement, face: TexId, back: TexId) -> [Vec3; 4] {
         let mut place = self.anim.place(key, target, self.now);
         place.face_down = layout::shows_back(&place, self.cam.eye());
@@ -562,7 +516,7 @@ impl Builder<'_> {
             for z in 0..MONSTER_ZONES {
                 let Some(m) = &pl.monsters[z] else { continue };
                 let r = CardRef::monster(p, z);
-                if view.fx.summon_pending.contains(&r) {
+                if view.fx.summon_pending.contains(&r) || view.fx.clash.as_ref().is_some_and(|c| c.draws(r)) {
                     continue;
                 }
                 let (defense, face_down) = match view.fx.held.iter().find(|(h, ..)| *h == r) {
@@ -571,10 +525,7 @@ impl Builder<'_> {
                 };
                 let place = layout::field_placement(p, layout::monster_zone(p, z), defense, face_down, 0.0);
                 let face = t.card_on_field(m.card, None);
-                let quad = match view.fx.lunge {
-                    Some((from, to, k)) if from == r => self.card_moved(AnimKey::Field(r, m.card), place, face, cover, lunge_offset(from, to, k)),
-                    _ => self.card(AnimKey::Field(r, m.card), place, face, cover),
-                };
+                let quad = self.card(AnimKey::Field(r, m.card), place, face, cover);
                 self.pop(view, r, quad, face);
                 if !duel.equips_of(r).is_empty() && !view.fx.equip_pending.contains(&r) {
                     self.quad(layout::symbol_quad(equip_corner(r), 0.15), t.equip);
@@ -603,8 +554,14 @@ impl Builder<'_> {
         let (in_grave, on_field): (Vec<&crate::fx::Ghost>, Vec<&crate::fx::Ghost>) = view.fx.ghosts.iter().partition(|g| g.at.loc == Location::Grave);
         for g in on_field.into_iter().chain(in_grave.into_iter().rev()) {
             let Some(rect) = zone_rect(g.at) else { continue };
+            if view.fx.clash.as_ref().is_some_and(|c| c.draws(g.at)) {
+                continue;
+            }
             let p = g.at.player;
-            let place = layout::field_placement(p, rect, g.defense, g.face_down, 0.0);
+            // One flipped by the attack that destroys it: face-down till
+            // its turn plays.
+            let (defense, face_down) = view.fx.held.iter().find(|(h, ..)| *h == g.at).map_or((g.defense, g.face_down), |&(_, d, f)| (d, f));
+            let place = layout::field_placement(p, rect, defense, face_down, 0.0);
             let cover = if p == HUMAN { t.cover } else { t.cover_opponent };
             self.card(AnimKey::Field(g.at, g.card), place, t.card_on_field(g.card, g.token_from), cover);
         }
@@ -965,6 +922,10 @@ impl Renderer {
             let _s = duel_core::prof::span("scene.build");
             build(&self.textures, &mut self.animator, &cam, view, now)
         };
+        if let Some(c) = &view.fx.clash {
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            items.extend(clash::draw(c, &cam, &self.textures, dot));
+        }
         if let Some(hud) = &view.hud {
             let _s = duel_core::prof::span("scene.hud_draw");
             let showcase = match &hud.effect {

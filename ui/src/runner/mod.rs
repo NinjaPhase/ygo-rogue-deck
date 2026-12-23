@@ -169,6 +169,7 @@ impl HeadlessHost {
             self.renderer.fly_at(&from, to, now);
         }
         b.fx.take_sounds();
+        b.fx.take_mixed();
     }
 
     /// Play every queued effect to its end.

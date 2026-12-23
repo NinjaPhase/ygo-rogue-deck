@@ -500,7 +500,8 @@ impl Battle {
                 plain(v)
             }
             Event::BanishedFaceDown { player } => plain(vec![who(player), t(" banished a card face-down")]),
-            Event::FieldActivated { .. } => None,
+            // The attack's line says who fought; what came of it follows.
+            Event::FieldActivated { .. } | Event::Battled { .. } => None,
             Event::Placed { player, card: c } => plain(vec![who(player), t(" placed "), card(c), t(" face-up")]),
             Event::HandRevealed { player, cards } => {
                 let mut v = vec![whose(player), t(" hand was revealed: ")];

@@ -69,7 +69,7 @@ Lab: `roulette.html` (with `roulette.css`, `roulette.js`; shots via `roulette_sh
 - In every mode, an Ultra flashes the screen, shakes the window and shows the ULTRA RARE banner.
 
 ## Battle effects (not chosen yet)
-Lab: `battle-fx.html` (with `battle-fx.css`, `battle-fx.js`; storyboards via `battle_fx_shoot.py` into `shots/battle-fx/`). Mockups only: the game still plays the arrow, the nudge and the flight to the Graveyard.
+Lab: `battle-fx.html` (with `battle-fx.css`, `battle-fx.js`; storyboards via `battle_fx_shoot.py` into `shots/battle-fx/`). **Chosen: A, Card clash**, and in the game (`ui/src/scene/clash.rs`, timed by `Clash` in `ui/src/fx.rs`; `seeds/battle_clash.json` to try it). Differences: a face-down target turns over before the clash, an attack that is answered shows the arrow first, and there is no push in on the hit.
 
 - **Styles:** A Card clash (the card slams its target), B Showdown (a cut-in with both artworks), C Elemental strike (a shot for each attribute), D Solid Vision (the artwork as a hologram), beside today's.
 - **Results:** target, attacker or both destroyed, DEF broken, DEF holds, a face-down target, a direct attack, the final blow; attacked by you or the opponent.

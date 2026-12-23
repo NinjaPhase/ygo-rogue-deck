@@ -5,6 +5,7 @@
 
 use duel_core::{CardId, CardRef, Phase, PlayerId};
 
+use super::clash::{self, ClashView, Figure, Figures};
 use super::gpu::{DrawItem, TexId};
 use super::text::{Align, Face, Font};
 use super::{HUMAN, Renderer};
@@ -258,6 +259,9 @@ pub enum HudEffect {
     /// `token_from`: a Token's summoner (`FieldCard::token_from`), for its artwork.
     Showcase { card: CardId, style: ShowStyle, token_from: Option<(CardId, u8)>, t: f32, face: Option<ShowFace> },
     Lp { player: PlayerId, delta: i32, t: f32 },
+    /// A battle: its numbers, the flash and the damage (the cards are on
+    /// the field, see [`super::clash`]).
+    Clash(Box<ClashView>),
     /// Coins flipping onto `results` (see [`crate::fx::CueKind::Coin`]).
     Coin { results: Vec<bool>, t: f32 },
     /// A die tumbling onto `result`; `mine`: the human rolled it.
@@ -475,6 +479,70 @@ impl Painter<'_> {
         let d = (size / 16.0).max(1.5);
         self.text_in(Face::Display, text, size, x + d, y + d * 0.6, align, ghost);
         self.text_in(Face::Display, text, size, x, y, align, tint);
+    }
+
+    /// `text` centred at (`x`, `y`), swelling smoothly: drawn at `full`
+    /// size and scaled, so growing doesn't fill the glyph atlas.
+    fn swell(&mut self, text: &str, full: f32, f: &Figure, dx: f32, tint: [f32; 4]) {
+        let (k, s) = (f.size / full, self.s);
+        let (cx, cy) = ((f.x + dx) * s, f.y * s);
+        let mut items = self.font.text_in(Face::Display, text, full * s, cx, cy, Align::Center, tint);
+        for i in &mut items {
+            if let DrawItem::Screen { rect, .. } = i {
+                *rect = [cx + (rect[0] - cx) * k, cy + (rect[1] - cy) * k, cx + (rect[2] - cx) * k, cy + (rect[3] - cy) * k];
+            }
+        }
+        self.items.extend(items);
+    }
+
+    /// A battle's numbers and flashes.
+    fn clash(&mut self, f: &Figures, w: f32, h: f32, pal: Pal) {
+        let u = h / 800.0;
+        for pl in &f.plates {
+            let (g, side) = (&pl.fig, if pl.mine { pal.lead } else { pal.accent });
+            let edge = if pl.lost { RED } else { side };
+            let k = g.size / 21.0;
+            let half = (self.width_in(Face::Display, &g.text, 21.0) + 50.0 * u) / 2.0 * k;
+            let r = [g.x - half, g.y - 16.0 * k, g.x + half, g.y + 16.0 * k];
+            self.plate(r, 7.0 * k, rgb(edge, g.alpha), rgb(BG, 0.92 * g.alpha));
+            let label = if pl.defense { "DEF" } else { "ATK" };
+            self.swell(label, 9.0 * u, &Figure { x: r[0] + 21.0 * k, size: 9.0 * k, ..g.clone() }, 0.0, rgb(side, g.alpha));
+            self.swell(&g.text, 21.0 * u, g, 13.0 * k, rgb(if pl.lost { RED } else { FG }, g.alpha));
+        }
+        if f.flash > 0.0 {
+            self.rect([0.0, 0.0, w, h], [1.0, 1.0, 1.0, f.flash]);
+        }
+        if f.hurt > 0.0 {
+            // Red closing in from the edges, in steps too fine to see.
+            const STEPS: usize = 24;
+            let step = 6.0 * u;
+            for i in 0..STEPS {
+                let (d, a) = (i as f32 * step, 1.0 - i as f32 / STEPS as f32);
+                let c = [1.0, 0.12, 0.24, f.hurt * 0.75 * a * a];
+                self.rect([d, d, w - d, d + step], c);
+                self.rect([d, h - d - step, w - d, h - d], c);
+                self.rect([d, d + step, d + step, h - d - step], c);
+                self.rect([w - d - step, d + step, w - d, h - d - step], c);
+            }
+        }
+        if let Some(d) = &f.damage {
+            // Glyphs drawn big enough for its size after the pop.
+            let full = 84.0 * u;
+            let off = 2.5 * u;
+            for (dx, dy) in [(-3.0, 0.0), (3.0, 0.0), (0.0, -3.0), (0.0, 3.0)] {
+                self.swell(&d.text, full, &Figure { y: d.y + dy * u, ..d.clone() }, dx * u, [0.08, 0.0, 0.03, 0.8 * d.alpha]);
+            }
+            self.swell(&d.text, full, d, -off, rgb(pal.lead, d.alpha));
+            self.swell(&d.text, full, d, off, rgb(pal.accent, d.alpha));
+            self.swell(&d.text, full, d, 0.0, if f.fresh { [1.0, 1.0, 1.0, d.alpha] } else { rgb(0xff5c78, d.alpha) });
+        }
+        if let Some((a, step)) = f.tear {
+            for i in 0..9 {
+                let y = clash::strip(step, i, 1) * h;
+                let c = if i % 2 == 1 { pal.lead } else { RED };
+                self.rect([0.0, y, w, y + (2.0 + clash::strip(step, i, 2) * 16.0) * u], rgb(c, a * 0.3 * clash::strip(step, i, 0)));
+            }
+        }
     }
 
     fn shadow_text(&mut self, text: &str, size: f32, x: f32, y: f32, align: Align, tint: [f32; 4]) {
@@ -1139,6 +1207,7 @@ pub fn build(
             let y = if *player == HUMAN { h * 470.0 / EDO_H } else { h * 160.0 / EDO_H };
             p.chroma(&text, 46.0 * k, cx, y - 20.0 * t * k, Align::Center, color, ghost);
         }
+        Some(HudEffect::Clash(c)) => p.clash(&clash::figures(c, w, h, [0, 1].map(|i| hud.players[i].avatar)), w, h, pal),
         Some(HudEffect::Fusion { t, .. }) => {
             if let Some((mats, card)) = tex.fusion {
                 p.fusion(&mats, card, *t, cx, cy, k, disc);

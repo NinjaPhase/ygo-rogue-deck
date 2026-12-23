@@ -19,11 +19,12 @@ const PHASE_BANNER: Duration = Duration::from_millis(550);
 const SHOWCASE: Duration = Duration::from_millis(650);
 /// Long enough for the activation boom's four steps and fade.
 const ACTIVATE: Duration = Duration::from_millis(900);
-const ATTACK: Duration = Duration::from_millis(700);
+/// The arrow of an attack that is answered before the battle.
+const ATTACK: Duration = Duration::from_millis(500);
 const LP: Duration = Duration::from_millis(800);
-/// A direct attack's damage: the field shakes this far, this long.
-const SHAKE_PX: f32 = 14.0;
-const SHAKE_SECS: f32 = 0.45;
+/// A monster destroyed by battle breaking up on its own, after an effect
+/// that came between it and the clash.
+const WRECK: Duration = Duration::from_millis(900);
 /// A card flying from where it was to the graveyard.
 const TO_GRAVE: Duration = Duration::from_millis(350);
 /// A discard leaving the hand; shorter than its flight, so several
@@ -87,13 +88,17 @@ pub enum CueKind {
         /// artwork (each Sheep its own colour).
         token_from: Option<(CardId, u8)>,
     },
-    /// The attack arrow; `to` is `None` for a direct attack. `strike`: the
-    /// attacker hits its target (not yet at a face-down one: it strikes
-    /// once the target has been flipped).
-    Attack { from: CardRef, to: Option<CardRef>, strike: bool },
+    /// The attack arrow; `to` is `None` for a direct attack. Only for an
+    /// attack something comes between (a response, a flip): one that goes
+    /// straight through is all in its [`CueKind::Clash`].
+    Attack { from: CardRef, to: Option<CardRef> },
+    /// A battle: the attacker slams its target, what it destroys breaks
+    /// up, and the damage comes off.
+    Clash(Clash),
+    /// A monster destroyed by battle breaking up, after its clash.
+    Wreck(Wreck),
     /// A player's LP changing.
-    /// `shake`: battle damage from a direct attack (the screen shakes).
-    Lp { player: PlayerId, from: i32, to: i32, shake: bool },
+    Lp { player: PlayerId, from: i32, to: i32 },
     /// A card leaving a field zone for the graveyard (destroyed, tributed,
     /// resolved); it stays drawn in the zone until this starts.
     ToGrave(Ghost),
@@ -126,6 +131,126 @@ pub enum CueKind {
     /// Only a sound.
     Sound,
 }
+
+/// A battle as it is shown (the mockup's Card clash, see
+/// `docs/design/ui-themes/battle-fx.js`; drawn by `scene::clash`). Its
+/// moments are in ms of motion: the picture holds for a moment at the hit
+/// (see [`Clash::motion`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Clash {
+    pub attacker: CardRef,
+    pub card: CardId,
+    pub atk: i32,
+    /// The monster attacked; `None`: a direct attack.
+    pub target: Option<(CardRef, CardId)>,
+    /// The target's ATK, or its DEF when in Defense Position.
+    pub against: i32,
+    pub defense: bool,
+    /// Destroyed by it.
+    pub dead: Vec<Wreck>,
+    /// The battle damage: whose LP, from and to what.
+    pub damage: Option<(PlayerId, i32, i32)>,
+}
+
+/// A monster destroyed by battle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Wreck {
+    pub ghost: Ghost,
+    /// The pile it goes to: its owner's Graveyard or banished pile. `None`:
+    /// neither (a Token).
+    pub pile: Option<CardRef>,
+}
+
+impl Wreck {
+    /// When its lights set off for its pile, and when they reach it (ms
+    /// after it breaks).
+    pub const LEAVES: f32 = 230.0;
+    pub const ARRIVES: f32 = Self::LEAVES + 420.0;
+}
+
+impl Clash {
+    pub const HIT: f32 = 480.0;
+    pub const KILL: f32 = 550.0;
+    /// The damage leaves the impact, reaches the LP, and has counted off.
+    pub const DAMAGE: f32 = 540.0;
+    pub const LP_AT: f32 = 1040.0;
+    pub const LP_END: f32 = 1540.0;
+
+    /// The LP it takes.
+    pub fn lost(&self) -> i32 {
+        self.damage.map_or(0, |(_, from, to)| from - to)
+    }
+
+    /// The blow that ends the duel.
+    pub fn last_blow(&self) -> bool {
+        self.damage.is_some_and(|(.., to)| to <= 0)
+    }
+
+    /// How hard it lands (0..1): more damage, more shake, bigger numbers.
+    pub fn weight(&self) -> f32 {
+        (self.lost() as f32 / 3000.0).clamp(if self.dead.is_empty() { 0.12 } else { 0.18 }, 1.0)
+    }
+
+    /// The target took the hit in Defense Position and stands.
+    pub fn held(&self) -> bool {
+        self.defense && self.target.is_some_and(|(r, _)| !self.kills(r))
+    }
+
+    /// Whether it destroys the monster at `r`.
+    pub fn kills(&self, r: CardRef) -> bool {
+        self.dead.iter().any(|w| w.ghost.at == r)
+    }
+
+    /// How long the picture holds at the hit.
+    fn stop(&self) -> f32 {
+        if self.last_blow() { 240.0 } else { 70.0 }
+    }
+
+    /// The motion `ms` after it began: held at the hit, then on.
+    pub fn motion(&self, ms: f32) -> f32 {
+        if ms < Self::HIT { ms } else { (ms - self.stop()).max(Self::HIT) }
+    }
+
+    /// When the motion's `t` is seen.
+    fn seen(&self, t: f32) -> f32 {
+        if t > Self::HIT { t + self.stop() } else { t }
+    }
+
+    pub fn dur(&self) -> Duration {
+        let end = if self.damage.is_some() { Self::LP_END + 40.0 } else { Self::HIT + 780.0 };
+        Duration::from_secs_f32(self.seen(end) / 1000.0)
+    }
+
+    /// Which way the attacker goes over the field (a unit vector).
+    pub fn dir(&self) -> (f32, f32) {
+        let (a, b) = crate::scene::arrow_ends(self.attacker, self.target.map(|t| t.0));
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let len = (dx * dx + dy * dy).sqrt().max(1e-3);
+        (dx / len, dy / len)
+    }
+
+    fn sounds(&self) -> Vec<TimedSound> {
+        let w = self.weight();
+        let mut out = vec![
+            (330.0, Sfx::Whoosh, 0.8, 1.0),
+            (Self::HIT - 40.0, if self.target.is_some() { Sfx::Attack } else { Sfx::DirectAttack }, 1.0, 1.0),
+            (Self::HIT, Sfx::PackBoom, 0.5 + 0.5 * w, 1.25 - 0.4 * w),
+        ];
+        if self.held() {
+            out.push((Self::HIT, Sfx::PackClank, 1.0, 1.0));
+        }
+        if !self.dead.is_empty() {
+            out.push((self.seen(Self::KILL), Sfx::Destroyed, 1.0, 1.0));
+        }
+        if self.damage.is_some() {
+            out.push((self.seen(Self::LP_AT), Sfx::Damage, 1.0, 1.0));
+        }
+        out
+    }
+}
+
+/// A sound within a cue: ms after it began, gain, rate.
+type TimedSound = (f32, Sfx, f32, f32);
 
 /// Which badge on a field card a number is shown in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -225,9 +350,14 @@ pub struct Fx {
     /// Where the last batch's "Your Turn" banner went in the queue: the
     /// turn's counted timers pop before it (see [`Fx::push_ticks`]).
     turn_cue: Option<usize>,
-    /// The last attack declared (attacker, target): a face-down target it
-    /// flips is shown turning over, then struck.
-    last_attack: Option<(CardRef, Option<CardRef>)>,
+    /// The cue playing's sounds still to come.
+    timed: Vec<TimedSound>,
+    /// Those that are due, with their gain and rate (see
+    /// [`Fx::take_mixed`]).
+    mixed: Vec<(Sfx, f32, f32)>,
+    /// The monsters that fought last: what "destroyed by battle" means,
+    /// with another copy of the card on the field.
+    fought: Vec<(CardRef, CardId)>,
 }
 
 impl Fx {
@@ -242,7 +372,9 @@ impl Fx {
             flights: Vec::new(),
             instant: false,
             turn_cue: None,
-            last_attack: None,
+            timed: Vec::new(),
+            mixed: Vec::new(),
+            fought: Vec::new(),
         }
     }
 
@@ -265,10 +397,21 @@ impl Fx {
     pub fn update(&mut self, now: Instant) {
         loop {
             if let Some((cue, start)) = &self.active {
-                if now.saturating_duration_since(*start) < crate::settings::scaled(cue.dur) {
+                let since = now.saturating_duration_since(*start);
+                let playing = since < crate::settings::scaled(cue.dur);
+                let ms = since.as_secs_f32() * 1000.0 / crate::settings::anim_scale();
+                let mixed = &mut self.mixed;
+                self.timed.retain(|&(at, s, gain, rate)| {
+                    let due = !playing || at <= ms;
+                    if due {
+                        mixed.push((s, gain, rate));
+                    }
+                    !due
+                });
+                if playing {
                     return;
                 }
-                if let CueKind::Lp { player, to, .. } = cue.kind {
+                if let CueKind::Lp { player, to, .. } | CueKind::Clash(Clash { damage: Some((player, _, to)), .. }) = cue.kind {
                     self.shown_lp[player] = to;
                 }
                 self.active = None;
@@ -279,6 +422,7 @@ impl Fx {
                 CueKind::ToGrave(g) if !g.token => self.moves.push(g),
                 CueKind::Draw(d) => self.draws.push(d),
                 CueKind::Fly { from, to } => self.flights.push((from, to)),
+                CueKind::Clash(ref c) => self.timed = c.sounds(),
                 _ => {}
             }
             self.active = Some((cue, now));
@@ -288,6 +432,12 @@ impl Fx {
     /// Sounds of cues that started since the last call.
     pub fn take_sounds(&mut self) -> Vec<Sfx> {
         std::mem::take(&mut self.sounds)
+    }
+
+    /// The sounds inside cues due since the last call, with their gain and
+    /// rate.
+    pub fn take_mixed(&mut self) -> Vec<(Sfx, f32, f32)> {
+        std::mem::take(&mut self.mixed)
     }
 
     /// Cards whose flight to the graveyard started since the last call,
@@ -345,28 +495,32 @@ impl Fx {
             .collect()
     }
 
-    /// `p`'s graveyard cards still waiting in their zones (not shown in the
-    /// graveyard yet).
-    pub fn grave_pending(&self, p: PlayerId) -> Vec<CardId> {
-        self.queue
-            .iter()
-            .filter_map(|c| match c.kind {
-                CueKind::ToGrave(g) if g.to == Location::Grave && g.at.player == p => Some(g.card),
+    /// Cards on their way to `pile` that haven't reached it: still in their
+    /// zones, or broken up and their lights not there yet.
+    fn pile_pending(&self, pile: CardRef, now: Instant) -> Vec<CardId> {
+        let wrecks = |c: &CueKind| -> Vec<Wreck> { wrecks(c).iter().filter(|w| w.pile == Some(pile)).copied().collect() };
+        let flying = self.current_ms(now).into_iter().flat_map(|(kind, ms)| {
+            let broke = if let CueKind::Clash(c) = kind { c.motion(ms) - Clash::KILL } else { ms };
+            wrecks(kind).into_iter().filter(move |_| broke < Wreck::ARRIVES)
+        });
+        let waiting = self.queue.iter().flat_map(|c| {
+            let sent = match c.kind {
+                CueKind::ToGrave(g) if g.to == pile.loc && g.at.player == pile.player => Some(g.card),
                 _ => None,
-            })
-            .collect()
+            };
+            sent.into_iter().chain(wrecks(&c.kind).into_iter().map(|w| w.ghost.card))
+        });
+        flying.map(|w| w.ghost.card).chain(waiting).collect()
     }
 
-    /// `p`'s banished cards still waiting in their zones (not shown on the
-    /// banished pile yet).
-    pub fn banish_pending(&self, p: PlayerId) -> Vec<CardId> {
-        self.queue
-            .iter()
-            .filter_map(|c| match c.kind {
-                CueKind::ToGrave(g) if g.to == Location::Banished && g.at.player == p => Some(g.card),
-                _ => None,
-            })
-            .collect()
+    /// `p`'s graveyard cards not shown in the graveyard yet.
+    pub fn grave_pending(&self, p: PlayerId, now: Instant) -> Vec<CardId> {
+        self.pile_pending(CardRef::new(p, Location::Grave, 0), now)
+    }
+
+    /// `p`'s banished cards not shown on the banished pile yet.
+    pub fn banish_pending(&self, p: PlayerId, now: Instant) -> Vec<CardId> {
+        self.pile_pending(CardRef::new(p, Location::Banished, 0), now)
     }
 
     /// Monsters still drawn as they were, their turn not started yet:
@@ -465,17 +619,26 @@ impl Fx {
         })
     }
 
-    /// How far the field is thrown now, in pixels: it shakes as a direct
-    /// attack's damage lands.
+    /// The cue playing now and how many ms it has played, in effect time.
+    pub fn current_ms(&self, now: Instant) -> Option<(&CueKind, f32)> {
+        self.active.as_ref().map(|(c, _)| (&c.kind, self.elapsed(now) * 1000.0))
+    }
+
+    /// How far the field is thrown now, in pixels: it shakes as an attack
+    /// hits, the harder the more damage it does.
     pub fn shake(&self, now: Instant) -> (f32, f32) {
-        match self.current(now) {
-            Some((CueKind::Lp { shake: true, .. }, t)) => {
-                let secs = LP.as_secs_f32();
-                let (x, y, _) = crate::screens::pack_fx::shake(7, t * secs, SHAKE_PX, SHAKE_SECS);
-                (x, y)
-            }
-            _ => (0.0, 0.0),
+        let Some((CueKind::Clash(c), ms)) = self.current_ms(now) else { return (0.0, 0.0) };
+        let (s, w) = (ms - Clash::HIT, c.weight());
+        let dur = 220.0 + 300.0 * w;
+        if !(0.0..dur).contains(&s) {
+            return (0.0, 0.0);
         }
+        let a = (4.0 + 17.0 * w) * (1.0 - s / dur).powf(1.6);
+        let (ux, uy) = c.dir();
+        (
+            (ux * 0.8 + (s / 9.0).sin() * 0.7) * a * (s / 17.0).cos(),
+            (uy * 0.8 + (s / 12.0).cos() * 0.7) * a * (s / 15.0).cos(),
+        )
     }
 
     /// The LP to display: counts towards the new value during an LP cue.
@@ -487,6 +650,13 @@ impl Fx {
             let k = ((t - 0.3) / 0.4).clamp(0.0, 1.0);
             return from + ((to - from) as f32 * k).round() as i32;
         }
+        if let Some((CueKind::Clash(c), ms)) = self.current_ms(now)
+            && let Some((player, from, to)) = c.damage
+            && player == p
+        {
+            let k = ((c.motion(ms) - Clash::LP_AT) / (Clash::LP_END - Clash::LP_AT)).clamp(0.0, 1.0);
+            return from + ((to - from) as f32 * k).round() as i32;
+        }
         self.shown_lp[p]
     }
 
@@ -495,11 +665,14 @@ impl Fx {
     pub fn ghosts(&self) -> Vec<Ghost> {
         self.queue
             .iter()
-            .filter_map(|c| match c.kind {
-                CueKind::ToGrave(g) => Some(g),
-                CueKind::Draw(Drawn { from: Some(g), .. }) => Some(g),
-                CueKind::Fly { from, .. } => Some(from),
-                _ => None,
+            .flat_map(|c| {
+                let one = match c.kind {
+                    CueKind::ToGrave(g) => Some(g),
+                    CueKind::Draw(Drawn { from: Some(g), .. }) => Some(g),
+                    CueKind::Fly { from, .. } => Some(from),
+                    _ => None,
+                };
+                one.into_iter().chain(wrecks(&c.kind).iter().map(|w| w.ghost))
             })
             .collect()
     }
@@ -515,6 +688,15 @@ impl Fx {
             {
                 g.token = true;
                 cue.dur = TOKEN_GONE;
+            }
+            let dead: &mut [Wreck] = match &mut cue.kind {
+                CueKind::Clash(c) => &mut c.dead,
+                CueKind::Wreck(w) => std::slice::from_mut(w),
+                _ => &mut [],
+            };
+            for w in dead.iter_mut().filter(|w| is_token(w.ghost.card)) {
+                w.ghost.token = true;
+                w.pile = None;
             }
         }
     }
@@ -655,7 +837,6 @@ impl Fx {
                 )
                 }
                 Event::PhaseChanged { phase, .. } => {
-                    self.last_attack = None;
                     Cue::new(
                     CueKind::Banner(format!("{} Phase", phase.label())),
                     PHASE_BANNER,
@@ -704,15 +885,7 @@ impl Fx {
                 Event::Flip { player, zone, .. } => {
                     let at = CardRef::monster(*player, *zone);
                     flipped_now.push(at);
-                    // Flipped by the attack: it turns over, then the
-                    // attacker strikes it, then (destroyed) it leaves.
-                    match self.last_attack {
-                        Some((from, Some(to))) if to == at => {
-                            self.queue.push_back(turn(before, *player, *zone, Some(Sfx::Flip)));
-                            Cue::new(CueKind::Attack { from, to: Some(to), strike: true }, ATTACK, Some(Sfx::Attack))
-                        }
-                        _ => turn(before, *player, *zone, Some(Sfx::Flip)),
-                    }
+                    turn(before, *player, *zone, Some(Sfx::Flip))
                 }
                 Event::Activate { player, card, .. } => {
                     let p = *player;
@@ -851,16 +1024,63 @@ impl Fx {
                         AttackTarget::Monster(z) => Some(CardRef::monster(1 - player, *z)),
                         AttackTarget::Direct => None,
                     };
-                    self.last_attack = Some((CardRef::monster(*player, *attacker), to));
-                    Cue::new(
-                        CueKind::Attack {
-                            from: CardRef::monster(*player, *attacker),
-                            to,
-                            strike: !face_down_at(before, to),
-                        },
-                        ATTACK,
-                        Some(if to.is_some() { Sfx::Attack } else { Sfx::DirectAttack }),
-                    )
+                    Cue::new(CueKind::Attack { from: CardRef::monster(*player, *attacker), to }, ATTACK, Some(Sfx::Whoosh))
+                }
+                Event::Battled { attacker, card, atk, defender, against, defense } => {
+                    // Nothing came between the attack and the battle: no
+                    // arrow, the attacker goes straight for its target.
+                    if self.queue.back().is_some_and(|c| matches!(c.kind, CueKind::Attack { from, .. } if from == *attacker)) {
+                        self.queue.pop_back();
+                    }
+                    self.fought = std::iter::once((*attacker, *card)).chain(*defender).collect();
+                    let clash = Clash {
+                        attacker: *attacker,
+                        card: *card,
+                        atk: *atk,
+                        target: *defender,
+                        against: *against,
+                        defense: *defense,
+                        dead: Vec::new(),
+                        damage: None,
+                    };
+                    Cue::new(CueKind::Clash(clash.clone()), clash.dur(), None)
+                }
+                // By battle: it breaks up where the clash left it.
+                Event::Destroyed { player, card, battle: true } => {
+                    let one = |r: CardRef| before[r.player].monsters.get(r.idx).and_then(|m| m.as_ref()).is_some_and(|m| m.card == *card);
+                    let fighter = |mine: bool| self.fought.iter().find(|&&(r, c)| c == *card && (r.player == *player) == mine && one(r) && !ghosted.contains(&r)).map(|f| f.0);
+                    let at = fighter(true)
+                        .or_else(|| fighter(false))
+                        .or_else(|| field_zone_of(&before[*player], *player, *card, &ghosted).map(|(r, _)| r));
+                    let Some(at) = at else {
+                        self.queue.push_back(Cue::sound(Sfx::Destroyed));
+                        continue;
+                    };
+                    ghosted.push(at);
+                    let Cue { kind: CueKind::ToGrave(mut ghost), .. } = leave(at, *card, None) else { unreachable!() };
+                    if flipped_now.contains(&at) {
+                        ghost.face_down = false;
+                    }
+                    // Where it went: its owner's GY (no event says so) or
+                    // banished pile; neither for a Token, or one returned.
+                    let count = |pile: &duel_core::pile::Pile| pile.iter().filter(|&&c| c == *card).count();
+                    let pile = [*player, 1 - *player].into_iter().find_map(|p| {
+                        let (was, is) = (&before[p], &after[p]);
+                        if count(&is.graveyard) > count(&was.graveyard) {
+                            Some(CardRef::new(p, Location::Grave, 0))
+                        } else {
+                            (count(&is.banished) > count(&was.banished)).then(|| CardRef::new(p, Location::Banished, 0))
+                        }
+                    });
+                    let wreck = Wreck { ghost, pile };
+                    if let Some(Cue { kind: CueKind::Clash(c), dur, .. }) = self.queue.back_mut()
+                        && (c.attacker == at || c.target.is_some_and(|t| t.0 == at))
+                    {
+                        c.dead.push(wreck);
+                        *dur = c.dur();
+                        continue;
+                    }
+                    Cue::new(CueKind::Wreck(wreck), WRECK, Some(Sfx::Destroyed))
                 }
                 Event::Destroyed { player, card, .. } => {
                     match field_zone_of(&before[*player], *player, *card, &ghosted) {
@@ -880,12 +1100,20 @@ impl Fx {
                 Event::LpChanged { player, delta, lp, battle } => {
                     let from = if *lp == 0 { (lp - delta).min(lp_now[*player]) } else { lp - delta };
                     lp_now[*player] = *lp;
+                    if *battle
+                        && *delta < 0
+                        && let Some(Cue { kind: CueKind::Clash(c), dur, .. }) = self.queue.back_mut()
+                        && c.damage.is_none()
+                    {
+                        c.damage = Some((*player, from, *lp));
+                        *dur = c.dur();
+                        continue;
+                    }
                     Cue::new(
                         CueKind::Lp {
                             player: *player,
                             from,
                             to: *lp,
-                            shake: *battle && *delta < 0 && matches!(self.last_attack, Some((_, None))),
                         },
                         LP,
                         Some(if *delta < 0 { Sfx::Damage } else { Sfx::Recover }),
@@ -1114,16 +1342,15 @@ impl Fx {
                     Cue::new(CueKind::Dice { player: *player, result: (*result).clamp(1, 6) }, DICE, Some(Sfx::Dice))
                 }
                 Event::AttackNegated { .. } => Cue::new(CueKind::Banner("Attack negated".into()), BANNER, Some(Sfx::Destroyed)),
-                // Redirected (Shift, Ancient Lamp): the strike again, at
-                // the new target.
+                // Redirected (Shift, Ancient Lamp): the arrow again, to the
+                // new target.
                 Event::AttackChanged { player, attacker, target, own } => {
                     let from = CardRef::monster(*player, *attacker);
                     let to = match target {
                         AttackTarget::Monster(z) => Some(CardRef::monster(if *own { *player } else { 1 - player }, *z)),
                         AttackTarget::Direct => None,
                     };
-                    self.last_attack = Some((from, to));
-                    Cue::new(CueKind::Attack { from, to, strike: !face_down_at(before, to) }, ATTACK, Some(if to.is_some() { Sfx::Attack } else { Sfx::DirectAttack }))
+                    Cue::new(CueKind::Attack { from, to }, ATTACK, Some(Sfx::Whoosh))
                 }
             };
             self.queue.push_back(cue);
@@ -1131,9 +1358,13 @@ impl Fx {
     }
 }
 
-/// Whether the monster at `at` was face-down in `before`.
-fn face_down_at(before: &[Player; 2], at: Option<CardRef>) -> bool {
-    at.and_then(|r| before[r.player].monsters.get(r.idx)?.as_ref()).is_some_and(|m| !m.position.is_face_up())
+/// The monsters `cue` breaks up.
+fn wrecks(cue: &CueKind) -> &[Wreck] {
+    match cue {
+        CueKind::Clash(c) => &c.dead,
+        CueKind::Wreck(w) => std::slice::from_ref(w),
+        _ => &[],
+    }
 }
 
 /// A monster at `player`'s `zone` turning (position change or flip),
@@ -1215,7 +1446,7 @@ mod tests {
     }
 
     #[test]
-    fn a_redirected_attack_strikes_again_at_its_new_target() {
+    fn a_redirected_attack_points_again_at_its_new_target() {
         let before = players(8000);
         let events = [
             Event::Attack { player: 0, attacker: 1, target: AttackTarget::Monster(2) },
@@ -1229,9 +1460,9 @@ mod tests {
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
         let from = CardRef::monster(0, 1);
         assert_eq!(kinds, vec![
-            CueKind::Attack { from, to: Some(CardRef::monster(1, 2)), strike: true },
-            CueKind::Attack { from, to: Some(CardRef::monster(0, 3)), strike: true },
-            CueKind::Attack { from, to: Some(CardRef::monster(1, 0)), strike: true },
+            CueKind::Attack { from, to: Some(CardRef::monster(1, 2)) },
+            CueKind::Attack { from, to: Some(CardRef::monster(0, 3)) },
+            CueKind::Attack { from, to: Some(CardRef::monster(1, 0)) },
         ]);
     }
 
@@ -1246,23 +1477,79 @@ mod tests {
         assert_eq!(kinds, vec![CueKind::Showcase { card, style: ShowStyle::Activate, glow: None, at: None, token_from: None }]);
     }
 
+    fn battled(target: Option<(usize, CardId)>, atk: i32, against: i32) -> Event {
+        Event::Battled {
+            attacker: CardRef::monster(0, 1),
+            card: 5,
+            atk,
+            defender: target.map(|(z, c)| (CardRef::monster(1, z), c)),
+            against,
+            defense: false,
+        }
+    }
+
     #[test]
-    fn a_direct_attack_shakes_and_a_face_down_target_is_struck_once_flipped() {
+    fn a_direct_attack_shakes_the_field_and_takes_the_lp_as_it_lands() {
+        let mut before = players(8000);
+        before[0].monsters[1] = Some(FieldCard::new(5, Position::FaceUpAttack, 1));
+        let mut fx = Fx::new([8000, 8000]);
+        let t0 = Instant::now();
+        fx.push_events(&[Event::Attack { player: 0, attacker: 1, target: AttackTarget::Direct }], &before, &before);
+        fx.push_events(&[battled(None, 1000, 0), Event::LpChanged { player: 1, delta: -1000, lp: 7000, battle: true }], &before, &before);
+        assert_eq!(fx.queue.len(), 1, "all in the clash, no arrow before it");
+        fx.update(t0);
+        assert_eq!(fx.shake(t0), (0.0, 0.0));
+        let hit = t0 + Duration::from_millis(Clash::HIT as u64 + 20);
+        fx.update(hit);
+        assert_ne!(fx.shake(hit), (0.0, 0.0));
+        assert!(fx.take_mixed().iter().any(|s| s.0 == Sfx::DirectAttack));
+        assert_eq!(fx.shown_lp(1, hit), 8000, "not before the number reaches it");
+        let end = t0 + Duration::from_secs(2);
+        fx.update(end);
+        assert_eq!(fx.shown_lp(1, end), 7000);
+        assert!(!fx.busy());
+    }
+
+    #[test]
+    fn a_face_down_target_turns_over_between_the_arrow_and_the_clash() {
         let mut before = players(8000);
         before[0].monsters[1] = Some(FieldCard::new(5, Position::FaceUpAttack, 1));
         before[1].monsters[2] = Some(FieldCard::new(6, Position::FaceDownDefense, 1));
         let mut fx = Fx::new([8000, 8000]);
-        fx.push_events(&[Event::Attack { player: 0, attacker: 1, target: AttackTarget::Direct }], &before, &before);
-        fx.push_events(&[Event::LpChanged { player: 1, delta: -1000, lp: 7000, battle: true }], &before, &before);
-        fx.push_events(&[Event::LpChanged { player: 1, delta: -500, lp: 6500, battle: false }], &before, &before);
-        let shakes: Vec<bool> = fx.queue.iter().filter_map(|c| match c.kind { CueKind::Lp { shake, .. } => Some(shake), _ => None }).collect();
-        assert_eq!(shakes, [true, false], "only the direct attack's damage");
-        // At a face-down monster: the arrow first, the hit after the flip.
+        let events = [
+            Event::Attack { player: 0, attacker: 1, target: AttackTarget::Monster(2) },
+            Event::Flip { player: 1, zone: 2, card: 6 },
+            battled(Some((2, 6)), 1000, 2000),
+        ];
+        fx.push_events(&events, &before, &before);
+        assert!(matches!(fx.queue[0].kind, CueKind::Attack { .. }));
+        assert!(matches!(fx.queue[1].kind, CueKind::Turn { .. }));
+        assert!(matches!(fx.queue[2].kind, CueKind::Clash(_)));
+    }
+
+    #[test]
+    fn a_monster_destroyed_after_an_effect_breaks_up_on_its_own() {
+        // Two copies: the one that fought, not the first on the field.
+        let mut before = players(8000);
+        for z in [0, 2] {
+            before[1].monsters[z] = Some(FieldCard::new(6, Position::FaceUpAttack, 1));
+        }
+        let mut after = before.clone();
+        after[1].graveyard.push(duel_core::pile::Card::from(6));
         let mut fx = Fx::new([8000, 8000]);
-        fx.push_events(&[Event::Attack { player: 0, attacker: 1, target: AttackTarget::Monster(2) }], &before, &before);
-        fx.push_events(&[Event::Flip { player: 1, zone: 2, card: 6 }], &before, &before);
-        let strikes: Vec<bool> = fx.queue.iter().filter_map(|c| match c.kind { CueKind::Attack { strike, .. } => Some(strike), _ => None }).collect();
-        assert_eq!(strikes, [false, true]);
+        fx.push_events(&[battled(Some((2, 6)), 2000, 1000)], &before, &before);
+        fx.push_events(&[Event::Destroyed { player: 1, card: 6, battle: true }], &before, &after);
+        // Straight after its clash: part of it.
+        assert_eq!(fx.queue.len(), 1);
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&[battled(Some((2, 6)), 2000, 1000), Event::Activate { player: 1, card: 9, targets: vec![], link: 1 }], &before, &before);
+        fx.push_events(&[Event::Destroyed { player: 1, card: 6, battle: true }], &before, &after);
+        let CueKind::Wreck(w) = &fx.queue.back().unwrap().kind else { panic!("{:?}", fx.queue) };
+        assert_eq!(w.ghost.at, CardRef::monster(1, 2));
+        assert_eq!(w.pile, Some(CardRef::new(1, Location::Grave, 0)));
+        // A Token goes to no pile.
+        fx.mark_tokens(|c| c == 6);
+        assert!(fx.queue.iter().flat_map(|c| wrecks(&c.kind)).all(|w| w.pile.is_none()));
     }
 
     #[test]
@@ -1275,80 +1562,46 @@ mod tests {
         let mut fx = Fx::new([1000, 1000]);
         fx.push_events(&events, &before, &after);
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
-        assert_eq!(kinds, vec![CueKind::Lp { player: 1, from: 1000, to: 0, shake: false }]);
+        assert_eq!(kinds, vec![CueKind::Lp { player: 1, from: 1000, to: 0 }]);
     }
 
     #[test]
-    fn battle_plays_attack_then_destroy_then_damage() {
+    fn a_battle_is_one_clash_with_what_it_destroys_and_its_damage() {
         let mut before = players(8000);
+        before[0].monsters[1] = Some(FieldCard::new(5, Position::FaceUpAttack, 1));
         before[1].monsters[2] = Some(FieldCard::new(77, Position::FaceUpAttack, 1));
         let mut after = before.clone();
         after[1].monsters[2] = None;
+        after[1].graveyard.push(duel_core::pile::Card::from(77));
         after[1].lp = 7500;
         let events = [
-            Event::Attack {
-                player: 0,
-                attacker: 1,
-                target: AttackTarget::Monster(2),
-            },
+            Event::Attack { player: 0, attacker: 1, target: AttackTarget::Monster(2) },
+            battled(Some((2, 77)), 1500, 1000),
+            Event::LpChanged { player: 1, delta: -500, lp: 7500, battle: true },
             Event::Destroyed { player: 1, card: 77, battle: true },
-            Event::SentToGrave { player: 1, card: 77 },
-            Event::LpChanged {
-                player: 1,
-                delta: -500,
-                lp: 7500,
-                battle: true,
-            },
         ];
         let mut fx = Fx::new([8000, 8000]);
         fx.push_events(&events, &before, &after);
-        let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
-        assert_eq!(kinds, vec![
-            CueKind::Attack {
-                from: CardRef::monster(0, 1),
-                to: Some(CardRef::monster(1, 2)),
-                strike: true,
-            },
-            CueKind::ToGrave(Ghost {
-                card: 77,
-                at: CardRef::monster(1, 2),
-                defense: false,
-                face_down: false,
-                nth: 0,
-                token: false,
-                token_from: None,
-                to: Location::Grave,
-            }),
-            CueKind::Lp {
-                player: 1,
-                from: 8000,
-                to: 7500,
-                shake: false,
-            },
-        ]);
-
-        // The destroyed card stays visible during the attack.
+        assert_eq!(fx.queue.len(), 1, "{:?}", fx.queue);
+        let CueKind::Clash(c) = fx.queue[0].kind.clone() else { panic!() };
+        assert_eq!(c.damage, Some((1, 8000, 7500)));
+        assert!(c.kills(CardRef::monster(1, 2)) && !c.kills(CardRef::monster(0, 1)) && !c.held());
         let t0 = Instant::now();
+        assert_eq!(fx.ghosts().len(), 1, "on the field until it starts");
+        assert_eq!(fx.grave_pending(1, t0), vec![77]);
         fx.update(t0);
-        assert_eq!(fx.take_sounds(), vec![Sfx::Attack]);
-        assert_eq!(fx.ghosts().len(), 1);
-        assert_eq!(fx.grave_pending(1), vec![77]);
-        assert!(fx.take_sounds().is_empty(), "each sound once");
-
-        // Then it flies from its zone to the graveyard.
-        let t1 = t0 + ATTACK;
-        fx.update(t1);
-        assert_eq!(fx.take_sounds(), vec![Sfx::Destroyed]);
-        assert_eq!(fx.take_moves().iter().map(|g| g.at).collect::<Vec<_>>(), vec![CardRef::monster(1, 2)]);
-        assert!(fx.ghosts().is_empty());
-
-        let t2 = t1 + TO_GRAVE;
-        fx.update(t2);
-        assert_eq!(fx.take_sounds(), vec![Sfx::Damage]);
-        assert_eq!(fx.shown_lp(1, t2), 8000, "LP shows the old value first");
-        assert_eq!(fx.shown_lp(1, t2 + LP / 2), 7750, "then counts");
-        fx.update(t2 + LP);
-        assert_eq!(fx.shown_lp(1, t2 + LP), 7500);
+        assert!(fx.ghosts().is_empty(), "the clash draws it");
+        assert_eq!(fx.grave_pending(1, t0), vec![77]);
+        let late = t0 + Duration::from_millis(1400);
+        fx.update(late);
+        assert!(fx.grave_pending(1, late).is_empty(), "its lights are there");
+        let lp = fx.shown_lp(1, late);
+        assert!(lp < 8000 && lp > 7500, "counting: {lp}");
+        let sounds: Vec<Sfx> = fx.take_mixed().into_iter().map(|s| s.0).collect();
+        assert_eq!(sounds, [Sfx::Whoosh, Sfx::Attack, Sfx::PackBoom, Sfx::Destroyed, Sfx::Damage]);
+        assert!(fx.take_mixed().is_empty(), "each sound once");
+        fx.update(t0 + c.dur());
+        assert_eq!(fx.shown_lp(1, t0 + c.dur()), 7500);
         assert!(!fx.busy());
     }
 
@@ -1401,8 +1654,8 @@ mod tests {
         // Held in the zone, not yet in the graveyard, until its move.
         let t0 = Instant::now();
         fx.update(t0);
-        assert_eq!(fx.grave_pending(0), vec![42]);
-        assert!(fx.grave_pending(1).is_empty());
+        assert_eq!(fx.grave_pending(0, t0), vec![42]);
+        assert!(fx.grave_pending(1, t0).is_empty());
         assert_eq!(fx.ghosts(), vec![held]);
         assert!(fx.take_moves().is_empty());
 
@@ -1412,7 +1665,7 @@ mod tests {
         fx.update(t1);
         assert_eq!(fx.take_moves(), vec![held]);
         assert!(fx.take_moves().is_empty(), "each move once");
-        assert!(fx.grave_pending(0).is_empty());
+        assert!(fx.grave_pending(0, t0).is_empty());
         assert!(fx.ghosts().is_empty(), "drawn in the graveyard while it flies");
     }
 
@@ -1462,7 +1715,7 @@ mod tests {
         // Discards wait behind the banner, held in the hand meanwhile.
         assert!(fx.take_moves().is_empty());
         assert_eq!(fx.hand_held(0), vec![(7, 0, 0), (7, 1, 1)], "card 8 left the hand too: the second 7 sits after the first");
-        assert_eq!(fx.grave_pending(0), vec![5, 7, 7]);
+        assert_eq!(fx.grave_pending(0, Instant::now()), vec![5, 7, 7]);
     }
 
     #[test]

@@ -536,6 +536,9 @@ impl Render for AppView {
                 for s in b.fx.take_sounds() {
                     self.audio.play(s);
                 }
+                for (s, gain, rate) in b.fx.take_mixed() {
+                    self.audio.play_with(s, rate, gain, 0.0, false);
+                }
                 // One looped track for the whole duel (picked at its start).
                 match b.duel.result {
                     Some(duel_core::DuelResult::Win { winner, .. }) if !b.fx.busy() => {

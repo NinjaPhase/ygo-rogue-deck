@@ -184,7 +184,7 @@ pub struct FxTextures {
 }
 
 impl FxTextures {
-    fn new(gpu: &mut Gpu) -> Self {
+    pub(super) fn new(gpu: &mut Gpu) -> Self {
         let mut tex = HashMap::new();
         tex.insert(Fx::Dot, gpu.upload(&dot_image(), Filter::Smooth));
         for (fx, stops) in [(Fx::Holo, HOLO), (Fx::Gold, GOLD), (Fx::Prism, PRISM)] {
@@ -195,6 +195,11 @@ impl FxTextures {
         tex.insert(Fx::Band, gpu.upload(&band_image(), Filter::Crisp));
         tex.insert(Fx::Scan, gpu.upload(&scan_image(), Filter::Crisp));
         Self { tex, grads: HashMap::new() }
+    }
+
+    /// The soft white dot of light.
+    pub(super) fn dot(&self) -> TexId {
+        self.tex[&Fx::Dot]
     }
 
     fn gradient(&mut self, gpu: &mut Gpu, grad: &Grad, w: f32, h: f32) -> TexId {

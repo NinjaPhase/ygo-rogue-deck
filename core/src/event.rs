@@ -40,6 +40,18 @@ pub enum Event {
     Tribute { player: PlayerId, card: CardId },
     Attack { player: PlayerId, attacker: usize, target: AttackTarget },
     Flip { player: PlayerId, zone: usize, card: CardId },
+    /// Damage calculation: the attack went through, and `card` in `attacker`
+    /// fought with `atk` ATK. `defender`: the monster it fought (`None`: a
+    /// direct attack), with `against` ATK, or DEF when `defense`. The damage
+    /// and what is destroyed follow.
+    Battled {
+        attacker: CardRef,
+        card: CardId,
+        atk: i32,
+        defender: Option<(CardRef, CardId)>,
+        against: i32,
+        defense: bool,
+    },
     /// `battle`: destroyed by battle (else by a card effect or rule).
     Destroyed { player: PlayerId, card: CardId, #[serde(default)] battle: bool },
     SentToGrave { player: PlayerId, card: CardId },

@@ -586,6 +586,15 @@ impl Duel {
                 (AttackTarget::Monster(z), Some(d)) => Some((CardRef::monster(op, z), d)),
                 _ => None,
             };
+            let defense = d_battler.is_some_and(|(r, _)| self.field_card(r).is_some_and(|f| !f.position.is_attack()));
+            ev.push(Event::Battled {
+                attacker: a_ref,
+                card,
+                atk: self.atk(a_ref),
+                defender: d_battler,
+                against: d_battler.map_or(0, |(r, _)| if defense { self.def(r) } else { self.atk(r) }),
+                defense,
+            });
             self.lasting.fought = d_battler.and_then(|(d_ref, _)| {
                 let f = self.field_card(d_ref)?;
                 Some(lasting::Fought { defender: f.uid, in_defense: !f.position.is_attack(), atk: self.atk(a_ref), def: self.def(d_ref) })
