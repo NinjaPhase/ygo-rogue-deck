@@ -63,7 +63,9 @@ MANIFEST = "manifest.json"
 FEATURES = ["updater"]
 
 # In the repo, and always shipped.
-DATA = ["assets/data/cards/cards.db", "assets/data/cards/cards.dat", "assets/data/cards/cards.idx", "assets/data/cards/packs", "assets/data/ai", "assets/data/rogue", "assets/data/story",
+# The whole cards folder: the database, its compiled YGOScript (cards and
+# sigils) and the duelists' boosters.
+DATA = ["assets/data/cards", "assets/data/ai", "assets/data/rogue", "assets/data/story",
         "assets/img/gamepad", "assets/img/icons"]
 # Supplied separately (not in the repo).
 ART = ["assets/img/cards_cropped", "assets/img/card_face", "assets/img/duelists", "assets/img/packs", "assets/img/sigils", "assets/img/ui",
