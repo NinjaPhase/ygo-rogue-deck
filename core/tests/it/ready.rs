@@ -123,6 +123,8 @@ fn a_duel_sigil_is_not_offered_until_scripted_and_a_run_sigil_is() {
     assert!(!ready("living_traps"));
     // A stat boost, scripted.
     assert!(ready("warrior_blade"));
+    // What they do needs the Type or archetype chosen in the run.
+    assert!(ready("dna_rewrite") && ready("name_changer"));
     // Coins, the shop: the run's.
     assert!(ready("merchant_sigil"));
     assert!(ready("toon_world"));
@@ -148,6 +150,8 @@ fn a_fusion_is_made_only_when_it_works_itself() {
         ids.iter().filter_map(|id| run.add_sigil(&data, id)).map(|f| f.result).collect::<Vec<_>>()
     };
     assert_eq!(fuse(&["light_orb", "dark_orb"]), ["chaos_orb"]);
+    // DNA Rewrite is still a piece of its fusion.
+    assert_eq!(fuse(&["dna_rewrite", "kindred_bond", "fire_transplant"]), ["unstable_dna"]);
     // Pieces of a fusion with no script yet are kept.
     let f = data.sigils.iter().find(|f| f.is_fusion() && !f.implemented && f.fusion_needed.is_none() && f.fusion.len() == 2).unwrap();
     assert!(fuse(&[&f.fusion[0], &f.fusion[1]]).is_empty(), "{}", f.id);
