@@ -850,12 +850,14 @@ impl Duel {
             return true;
         }
         let Some(xe) = self.card(id).map(|c| c.effects[k].clone()) else { return true };
+        // "This card" in that Trap's effect is Trap of Darkness (ygopro and
+        // EDOPro run it as Trap of Darkness's effect).
         let modlink = Link {
             player: tod.player,
-            source: x,
+            source: tod.source,
             card: id,
             trigger: xe.trigger,
-            is: self.tracked(x),
+            is: tod.is,
             targets: tod.targets[1..].to_vec(),
             trigger_card: tod.trigger_card,
             trigger_id: tod.trigger_id,
@@ -863,7 +865,7 @@ impl Duel {
             borrowed_by: Some(Box::new(tod.clone())),
             ..tod.clone()
         };
-        let mut xctx = Ctx::new(tod.player, id, Some(x));
+        let mut xctx = Ctx::new(tod.player, id, Some(tod.source));
         xctx.link = ctx.link;
         xctx.trigger_card = ctx.trigger_card;
         if !self.script_resolve(&modlink, &xe, &mut xctx, ev) {

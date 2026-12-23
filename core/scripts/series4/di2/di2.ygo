@@ -13,7 +13,7 @@ card kaibaman {
 // Rule `silent-swordsman-lv7`: Special Summoned only by "Silent Swordsman
 // LV5" (or Level Up!); once properly summoned it can be brought back.
 card silent_swordsman_lv7 {
-    summon_condition: special_only(by = silent_swordsman_lv5);
+    summon_condition: special_only(by = silent_swordsman_lv5), no_revival;
     lists: { silent_swordsman_lv5: mention };
     effect {
         label: "Cannot be Normal Summoned/Set. Must be Special Summoned by \"Silent Swordsman LV5\", and cannot be Special Summoned by other ways. Negate all Spell effects on the field.";

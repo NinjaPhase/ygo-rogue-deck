@@ -11,7 +11,7 @@ card the_winged_dragon_of_ra {
         optional: true;
         prompt: "Pay LP so that you have 100 left, for \"The Winged Dragon of Ra\" to gain that much ATK/DEF?";
         cost: [ remember(lp($user) - 100), pay_lp($user, lp($user) - 100) ];
-        resolve: [ boost(all(face_up, this), declared(), declared(), until = face_up) ];
+        resolve: [ boost(all(face_up, this), declared(), declared(), until = negated) ];
     }
     effect {
         label: "You can pay 1000 LP, then target 1 monster on the field; destroy that target.";

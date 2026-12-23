@@ -1041,3 +1041,80 @@ fn trap_of_darkness_does_nothing_if_its_trap_left_the_graveyard() {
     assert_eq!(d.players[0].hand.len(), 0, "no draw");
     assert_eq!(lp(&d)[0], 2000);
 }
+
+const SKILL_DRAIN: CardId = 82732705;
+const SILENT_SWORDSMAN_LV7_: CardId = 37267041;
+
+#[test]
+fn ras_gain_is_gone_for_good_once_its_effects_are_negated() {
+    let mut d = god_duel(RA);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0, 1, 2] }).unwrap();
+    settle(&mut d);
+    let z = god_at(&d, RA).expect("summoned");
+    assert_eq!(d.atk(m(0, z)), 7900);
+    face_up_trap(&mut d, 0, 1, SKILL_DRAIN);
+    settle(&mut d);
+    d.apply(Action::NextPhase).unwrap();
+    d.players[0].spell_traps[1] = None;
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!((d.atk(m(0, z)), d.def(m(0, z))), (0, 0));
+}
+
+#[test]
+fn silent_swordsman_lv7_cant_be_brought_back_from_the_graveyard() {
+    let mut d = coin_duel(0);
+    d.players[0].graveyard = vec![SILENT_SWORDSMAN_LV7_, SILVER_FANG].into();
+    d.players[0].hand = vec![REBORN].into();
+    assert_eq!(options_at(&d, hand0()), vec![vec![CardRef::new(0, Location::Grave, 1)]]);
+}
+
+const ULEVO: CardId = 501000000;
+const METEO: CardId = 501000001;
+const TAKUHEE: CardId = 3170832; // Winged Beast
+const MOUNTAIN_WARRIOR: CardId = 4931562; // Beast-Warrior
+
+#[test]
+fn the_match_winners_need_three_tributes_of_their_type_and_win_on_a_direct_kill() {
+    for (winner, kind) in [(ULEVO, TAKUHEE), (METEO, MOUNTAIN_WARRIOR)] {
+        let mut d = coin_duel(0);
+        d.players[0].hand = vec![winner].into();
+        let tribute = |d: &Duel| d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { .. }));
+        for z in 0..3 {
+            atk_pos(&mut d, 0, z, SILVER_FANG);
+        }
+        assert!(!tribute(&d), "{winner}");
+        for z in 0..3 {
+            atk_pos(&mut d, 0, z, kind);
+        }
+        assert!(tribute(&d), "{winner}");
+        d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0, 1, 2] }).unwrap();
+        settle(&mut d);
+        let z = (0..5).find(|&z| monster(&d, 0, z) == Some(winner)).expect("summoned");
+        next_turn(&mut d, Phase::Main1);
+        next_turn(&mut d, Phase::Battle);
+        d.players[1].lp = 1000;
+        d.apply(Action::Attack { attacker: z, target: AttackTarget::Direct }).unwrap();
+        settle(&mut d);
+        assert!(matches!(d.result, Some(DuelResult::Win { winner: 0, .. })), "{winner}");
+        // Never Special Summoned.
+        let mut d = coin_duel(0);
+        d.players[0].graveyard = vec![winner].into();
+        d.players[0].hand = vec![REBORN].into();
+        assert!(options_at(&d, hand0()).is_empty(), "{winner}");
+    }
+}
+
+const REINFORCEMENT_OF_THE_ARMY: CardId = 32807846;
+
+#[test]
+fn a_search_needs_something_in_the_deck_to_find() {
+    // A Deck of Silver Fangs: no Warrior to add.
+    let mut d = coin_duel(0);
+    d.players[0].hand = vec![REINFORCEMENT_OF_THE_ARMY].into();
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == hand0())));
+    // One Level 4 Warrior in it: it can.
+    d.players[0].deck = vec![DORON; 5].into();
+    assert!(d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == hand0())));
+}
+
+const DORON: CardId = 756652; // a Level 2 Warrior

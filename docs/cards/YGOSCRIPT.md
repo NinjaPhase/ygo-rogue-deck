@@ -200,7 +200,7 @@ card fissure {
 | `either_player: true;` | With `from: field;`: the turn player uses it in their Main Phase, whoever controls the card (Fusion Gate). On a phase trigger (`during(($user \| $opp).end_phase), turn_of($user)`): it happens in each player's phase, for the turn player, who is `$user` (Ectoplasmer, Two-Man Cell Battle; rule `turn-player-effects`) |
 | `both_players: true;` | With `from: field;`: either player uses it in any window where it fits, whoever controls the card; `$user` is the player using it and pays its cost (Royal Oppression, rule `royal-oppression`) |
 | `maintenance: true;` | With `during(...)`: the card's upkeep, applied at the start of that phase with no chain, so it can't be responded to or negated as a chain link (Spirit's Invitation's 500 LP, Spiritual Energy Settle Machine's discard; rule `maintenance-costs`) |
-| `smart: opponent;` | Smart Activation (rule `smart-activation`): the effect is meant for the opponent's cards. While FULL CHAIN isn't held it stops its player at a window only when it can target an opponent's card, and offers only those targets; acting freely with none of them, it offers its user's own (Mystical Space Typhoon). With no targets, it stops its player only when the card or summon the window answers is the opponent's (Magic Jammer, Solemn Judgment) |
+| `smart: opponent;` | Smart Activation (rule `smart-activation`): the effect is meant for the opponent's cards. While FULL CHAIN isn't held it stops its player at a window only when it can target an opponent's card (Mystical Space Typhoon). It only decides when to stop: every legal target is offered, its user's own cards too. With no targets, it stops its player only when the card or summon the window answers is the opponent's (Magic Jammer, Solemn Judgment) |
 | `from: banished;` | Used while the card is banished face-up, in a phase: `during(($user \| $opp).end_phase)` with `count(banished_this_turn, this) > 0` (D.D. Scout Plane) |
 | `limit: once_per_turn_shared;` | Once per turn between all the card's effects that say so: one used, the others can't be (Black Luster Soldier - Envoy of the Beginning) |
 
@@ -736,6 +736,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `no_damage_this_turn(player)` | They take no damage of any kind for the rest of this turn (Card of Demise); the LP loss of `lose_lp` is no damage |
 | `raise_level(cards)` | Each face-up monster's Level goes up by 1 for as long as it is face-up on the field (Ancient Dragon) |
 | `boost(cards, atk, def, until = end_of_next_turn)` | Till the end of the turn after this one (Juragedo) |
+| `boost(cards, atk, def, until = negated)` | While it stays face-up on the field, and lost for good once the card's effects are negated (The Winged Dragon of Ra) |
 | `swap_original_atk(a, b)` | The two face-up monsters' original ATK change places till the end of the turn (Amazoness Spellcaster) |
 | `set_def_this_turn(cards, n)` | Their DEF becomes `n` till the end of the turn (Unity) |
 | `add_spell_counters(cards, n)`, `remove_spell_counters(cards, n)` | Spell Counters on face-up cards that can hold them (`spell_counters(...)`, rule `spell-counters`); adding stops at their maximum. Also in a `cost:` (Pitch-Black Power Stone) |
