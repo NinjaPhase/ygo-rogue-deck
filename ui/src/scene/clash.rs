@@ -3,7 +3,7 @@
 //! back and slams its target; what it destroys breaks like glass and its
 //! lights run to its pile; the damage flies out of the hit to the LP it
 //! comes off. Everything is worked out from the time alone. Summons are
-//! drawn the same way, in [`summon`].
+//! drawn the same way, in [`summon`], and activations in [`cast`].
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::OnceLock;
@@ -16,8 +16,9 @@ use super::math::{Vec3, v3};
 use super::textures::Textures;
 use super::layout::Placement;
 use super::{HUMAN, arrow_ends, hud, zone_rect};
-use crate::fx::{Clash, Wreck};
+use crate::fx::{Cast, Clash, LinkView, Stamp, Wreck};
 
+pub mod cast;
 pub mod summon;
 use summon::SummonView;
 
@@ -67,6 +68,8 @@ pub enum Playing {
     Clash(Clash),
     Wreck(Wreck),
     Summon(SummonView),
+    Cast(Cast),
+    Stamp(Stamp),
 }
 
 /// The battle or Summon on the field now.
@@ -86,6 +89,8 @@ impl ClashView {
             Playing::Clash(c) => c.attacker == r || c.target.is_some_and(|t| t.0 == r),
             Playing::Wreck(w) => w.ghost.at == r,
             Playing::Summon(s) => s.summon.cards.iter().any(|c| c.at == r),
+            Playing::Cast(c) => c.at == r,
+            Playing::Stamp(s) => s.at == r,
         }
     }
 
@@ -93,6 +98,8 @@ impl ClashView {
     pub fn hides_plate(&self, r: CardRef) -> bool {
         match &self.playing {
             Playing::Summon(s) => !s.settled(r, self.ms),
+            // A card up off the zone behind stands over the monster's plate.
+            Playing::Cast(Cast { at, .. }) | Playing::Stamp(Stamp { at, .. }) if at.loc == Location::SpellTrap => r.loc == Location::Monster && r.player == at.player && r.idx == at.idx,
             _ => self.draws(r),
         }
     }
@@ -228,7 +235,16 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
         Playing::Clash(c) => d.clash(c, c.motion(view.ms), view.lights),
         Playing::Wreck(w) => d.wreck(w, home(w.ghost.at, w.ghost.defense), view.ms, 1.0, view.lights[0]),
         Playing::Summon(s) => d.summon(s, view.ms, start),
+        Playing::Cast(c) => d.cast(c, view.ms),
+        Playing::Stamp(s) => d.stamp(s, view.ms),
     }
+    d.items
+}
+
+/// Draw items for the chain waiting on the field.
+pub fn draw_links(links: &[LinkView], cam: &Camera, t: &Textures, dot: TexId) -> Vec<DrawItem> {
+    let mut d = Draw { cam, t, dot, k: cam.height / 800.0, items: Vec::new() };
+    d.links(links);
     d.items
 }
 
@@ -635,6 +651,8 @@ pub struct Figures {
     /// The last blow: the picture tears (its strength, and a number that
     /// changes as it does).
     pub tear: Option<(f32, u32)>,
+    /// What was negated is stamped so.
+    pub word: Option<cast::Word>,
 }
 
 /// A number changing with every tear strip (see [`Figures::tear`]).
@@ -643,6 +661,9 @@ pub fn strip(step: u32, i: u32, n: u32) -> f32 {
 }
 
 pub fn figures(view: &ClashView, w: f32, h: f32, avatars: [bool; 2]) -> Figures {
+    if let Playing::Stamp(s) = &view.playing {
+        return Figures { word: cast::word(s, view.ms, w, h), ..Default::default() };
+    }
     let Playing::Clash(c) = &view.playing else { return Figures::default() };
     const H: f32 = Clash::HIT;
     let cam = Camera::new(w, h);

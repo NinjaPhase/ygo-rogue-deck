@@ -76,7 +76,9 @@ Lab: `battle-fx.html` (with `battle-fx.css`, `battle-fx.js`; storyboards via `ba
 - What the styles share, and what each needs in the game, is written under the lab's stage.
 
 ## Card effects (chosen)
-Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has the rest. Sheets via `card_fx_shoot.py` (`--chosen` for only these) into `shots/card-fx/`. It and the battle lab draw with `fx-core.js`. **In the game: the eight Summons and Sets** (`ui/src/scene/clash/summon.rs`, timed by `Summon` in `ui/src/fx.rs`; `seeds/summons.json` to try them). Differences: an opponent's monster is held up 280 ms longer so it can be read, monsters Special Summoned together overlap in one cue, stars over the Ritual Monster's Level fly off past the row, a Set drops like a Normal Summon (lighter, face down) before it is locked on. A Tribute Summon lands in the zone of the first Tribute picked. A Tribute that isn't for a Tribute or Ritual Summon still slides to the Graveyard. The rest are mockups only.
+Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has the rest. Sheets via `card_fx_shoot.py` (`--chosen` for only these) into `shots/card-fx/`. It and the battle lab draw with `fx-core.js`. **In the game: the activations, and the eight Summons and Sets** (`ui/src/scene/clash/summon.rs`, timed by `Summon` in `ui/src/fx.rs`; `seeds/summons.json` to try them). Differences: an opponent's monster is held up 280 ms longer so it can be read, monsters Special Summoned together overlap in one cue, stars over the Ritual Monster's Level fly off past the row, a Set drops like a Normal Summon (lighter, face down) before it is locked on. A Tribute Summon lands in the zone of the first Tribute picked. A Tribute that isn't for a Tribute or Ritual Summon still slides to the Graveyard.
+
+**Activations in the game** (`ui/src/fx/cast.rs` times them, `ui/src/scene/clash/cast.rs` draws them; `seeds/activations.json` to try them): Spell, Trap, Monster effect, Chain, Negated, Targeting, Field Spell. An opponent's card is held 280 ms longer. A chain of one shows neither number nor chain. A negated card that leaves the field breaks under its stamp and its lights run to the Graveyard; a negated monster effect whose monster stays is only stamped. A targeted Set card stays face-down till it leaves. The old Field Spell stays till the wave of the new one passes it. Sigils and curses keep the old showcase. The rest (Equip, ATK / DEF, Change position, Take control, and what follows an effect) are mockups only.
 
 | Effect | Chosen | Effect | Chosen |
 |---|---|---|---|
@@ -91,9 +93,9 @@ Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has 
 | Ace entrance | Cut-in and meteor | Discard | Flick and sink |
 | Spell | Stand up | Revived | Ankh |
 | Trap | Snap | To the hand | Spring |
-| Monster effect | Bolt | Banished | Erased |
+| Monster effect | Bolt; Burst with no target | Banished | Erased |
 | Chain | Chained cards | Back to the Deck | Shuffle |
-| Negated | Stamp | Draw | Arc |
+| Negated | Stamp, then it breaks | Draw | Arc |
 | Targeting | Reticle | Effect damage | Fireballs |
 | Equip | Cord and badge | Gain LP | Stream |
 | Field Spell | Wave | Change position | Shield and swing |

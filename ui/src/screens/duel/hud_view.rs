@@ -3,8 +3,8 @@
 use std::time::Instant;
 
 use crate::battle::Battle;
-use crate::fx::{Badge, CueKind, DICE_LAND};
-use crate::scene::clash::summon::SummonView;
+use crate::fx::{Badge, CastKind, CueKind, DICE_LAND, LinkView};
+use crate::scene::clash::{self, summon::SummonView};
 use crate::scene::clash::{ClashView, Playing, lights};
 use crate::scene::hud::{CardBadges, ChipKind, Hud, HudEffect, PlayerHud, ShowFace, Shown, StatPlate};
 use crate::scene::{FxView, HUMAN};
@@ -51,7 +51,7 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
             delta: to - from,
             t,
         }),
-        CueKind::Clash(_) => clash_view(b, now).map(|c| HudEffect::Clash(Box::new(c))),
+        CueKind::Clash(_) | CueKind::Stamp(_) => clash_view(b, now).map(|c| HudEffect::Clash(Box::new(c))),
         CueKind::Coin { results } => Some(HudEffect::Coin { results: results.clone(), t }),
         CueKind::Dice { player, result } => Some(HudEffect::Dice { mine: *player == HUMAN, result: *result, t }),
         _ => None,
@@ -94,8 +94,18 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
             }
             out
         },
+        chain: chain_view(b, now),
         effect,
     }
+}
+
+/// The chain on the field, its targets only where they still are.
+fn chain_view(b: &Battle, now: Instant) -> Vec<LinkView> {
+    let mut links = b.fx.chain_view(now);
+    for l in &mut links {
+        l.targets.retain(|&(r, card)| b.duel.card_at(r) == Some(card));
+    }
+    links
 }
 
 /// The monsters' ATK/DEF plates: as they were before a die was rolled
@@ -141,6 +151,8 @@ fn clash_view(b: &Battle, now: Instant) -> Option<ClashView> {
             let view = SummonView { summon: s.clone(), level: level(first), used: s.used.iter().map(|w| level(w.ghost.card)).collect() };
             Some(ClashView { playing: Playing::Summon(view), ms, lights: [of(first); 2] })
         }
+        CueKind::Cast(c) => Some(ClashView { playing: Playing::Cast(c.clone()), ms, lights: [of(c.card); 2] }),
+        CueKind::Stamp(s) => Some(ClashView { playing: Playing::Stamp(*s), ms, lights: [of(s.card); 2] }),
         _ => None,
     }
 }
@@ -159,11 +171,17 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
         field_pending: b.fx.field_pending(),
         equip_pending: b.fx.equip_pending(),
         time: b.fx.elapsed(now),
+        chain: chain_view(b, now),
         ..Default::default()
     };
+    if let Some((CueKind::Cast(c), ms)) = b.fx.current_ms(now)
+        && c.kind == CastKind::Field
+    {
+        v.wave = Some((c.at.player, clash::cast::wave(c, ms)));
+    }
     match b.fx.current(now) {
         Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
-        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Summon(_), _)) => v.clash = clash_view(b, now),
+        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Summon(_) | CueKind::Cast(_) | CueKind::Stamp(_), _)) => v.clash = clash_view(b, now),
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),
         Some((CueKind::ToGrave(g), t)) if g.token => v.vanish = Some((*g, t)),

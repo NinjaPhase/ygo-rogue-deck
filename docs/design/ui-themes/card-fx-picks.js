@@ -226,7 +226,7 @@ window.CARD_FX_FACE = {
 // The chosen idea for each effect; any after it are kept for single cards.
 window.CARD_FX_CHOSEN = {
   normal: ['drop'], tribute: ['crush'], special: ['gate'], flip: ['snap'], set: ['lock'], fusion: ['vortex'], ritual: ['stars'], token: ['pop'], boss: ['ace'],
-  spell: ['stand'], trap: ['snap'], effect: ['bolt'], chain: ['links'], negate: ['stamp'], target: ['reticle'], equip: ['mark'], field: ['wave'], stats: ['both'], position: ['shield'], control: ['strings'],
+  spell: ['stand'], trap: ['snap'], effect: ['bolt'], solo: ['roar'], chain: ['links'], negate: ['stamp'], target: ['reticle'], equip: ['mark'], field: ['wave'], stats: ['both'], position: ['shield'], control: ['strings'],
   destroy: ['shatter'], hole: ['swallow'], raigeki: ['fork'], mirror: ['burst'], st: ['twister', 'cut'], tokenbreak: ['pop'],
   togy: ['sink'], discard: ['flicksink'], revive: ['ankh'], tohand: ['spring'], banish: ['erase'], todeck: ['shuffle'], draw: ['arc'], burn: ['fireballs'], heal: ['stream'],
 };

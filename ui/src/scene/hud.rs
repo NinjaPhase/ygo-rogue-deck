@@ -6,7 +6,7 @@
 use duel_core::{CardId, CardRef, Phase, PlayerId};
 
 use super::clash::{self, ClashView, Figure, Figures};
-use super::gpu::{DrawItem, TexId};
+use super::gpu::{Blend, DrawItem, TexId};
 use super::text::{Align, Face, Font};
 use super::{HUMAN, Renderer};
 use crate::fx::ShowStyle;
@@ -318,6 +318,8 @@ pub struct Hud {
     pub labels: Vec<StatPlate>,
     /// Timers and counters on field cards.
     pub badges: Vec<CardBadges>,
+    /// The links waiting on the chain: their numbers.
+    pub chain: Vec<crate::fx::LinkView>,
     pub effect: Option<HudEffect>,
 }
 
@@ -529,6 +531,9 @@ impl Painter<'_> {
             self.swell(&d.text, full, d, off, rgb(pal.accent, d.alpha));
             self.swell(&d.text, full, d, 0.0, if f.fresh { [1.0, 1.0, 1.0, d.alpha] } else { rgb(0xff5c78, d.alpha) });
         }
+        if let Some(word) = &f.word {
+            self.stamp(word, w, h);
+        }
         if let Some((a, step)) = f.tear {
             for i in 0..9 {
                 let y = clash::strip(step, i, 1) * h;
@@ -536,6 +541,52 @@ impl Painter<'_> {
                 self.rect([0.0, y, w, y + (2.0 + clash::strip(step, i, 2) * 16.0) * u], rgb(c, a * 0.3 * clash::strip(step, i, 0)));
             }
         }
+    }
+
+    /// A polygon in a `w` x `h` frame.
+    fn poly(&mut self, pts: &[(f32, f32)], tint: [f32; 4], w: f32, h: f32) {
+        self.items.push(DrawItem::Poly {
+            verts: pts.iter().map(|&(x, y)| ([x / w * 2.0 - 1.0, 1.0 - y / h * 2.0, 0.0, 1.0], [0.5; 2])).collect(),
+            tex: None,
+            tint,
+            blend: Blend::Normal,
+        });
+    }
+
+    /// NEGATED, stamped across a card at a slant.
+    fn stamp(&mut self, f: &clash::cast::Word, w: f32, h: f32) {
+        let (sin, cos) = (-0.2f32).sin_cos();
+        let at = |x: f32, y: f32| (f.x + x * cos - y * sin, f.y + x * sin + y * cos);
+        let half = f.size * 0.78;
+        let tall = half * 0.27;
+        let a = f.alpha;
+        let bx = |g: f32| [at(-half + g, -tall + g), at(half - g, -tall + g), at(half - g, tall - g), at(-half + g, tall - g)];
+        let line = half * 0.035;
+        for (g, c) in [(0.0, rgb(RED, a)), (line, rgb(0x1e0008, a)), (line * 2.2, rgb(RED, a)), (line * 2.8, rgb(0x2a0009, a))] {
+            self.poly(&bx(g), c, w, h);
+        }
+        // Drawn at one size and scaled, as it slams down through many.
+        let full = h / 800.0 * 40.0;
+        let k = half * 1.68 / self.width_in(Face::Display, "NEGATED", full).max(1.0);
+        let s = self.s;
+        for i in self.font.text_in(Face::Display, "NEGATED", full * s, 0.0, 0.0, Align::Center, rgb(0xff8c9f, a)) {
+            let DrawItem::Screen { rect: [x0, y0, x1, y1], uv: [u0, v0, u1, v1], tint, .. } = i else { continue };
+            let v = |x: f32, y: f32, u: f32, tv: f32| {
+                let (x, y) = at(x / s * k, y / s * k);
+                ([x / w * 2.0 - 1.0, 1.0 - y / h * 2.0, 0.0, 1.0], [u, tv])
+            };
+            self.items.push(DrawItem::Poly { verts: vec![v(x0, y0, u0, v0), v(x1, y0, u1, v0), v(x1, y1, u1, v1), v(x0, y1, u0, v1)], tex: None, tint, blend: Blend::Normal });
+        }
+    }
+
+    /// A chain link's number, in a hexagon.
+    fn link_badge(&mut self, b: &clash::cast::Badge, w: f32, h: f32) {
+        let hex = |r: f32| -> Vec<(f32, f32)> { (0..6).map(|i| (i as f32 / 3.0 * std::f32::consts::PI + std::f32::consts::FRAC_PI_6).sin_cos()).map(|(s, c)| (b.x + c * r, b.y + s * r)).collect() };
+        self.poly(&hex(b.r + 2.0), rgb(BG, b.alpha), w, h);
+        self.poly(&hex(b.r), rgb(0xffc34d, b.alpha), w, h);
+        self.poly(&hex(b.r * 0.84), rgb(0x171004, b.alpha), w, h);
+        let full = 17.0 * h / 800.0;
+        self.swell(&b.n.to_string(), full, &Figure { x: b.x, y: b.y, size: b.r * 1.15, alpha: b.alpha, text: String::new() }, 0.0, rgb(0xfff0cc, b.alpha));
     }
 
     fn shadow_text(&mut self, text: &str, size: f32, x: f32, y: f32, align: Align, tint: [f32; 4]) {
@@ -1016,6 +1067,10 @@ pub fn build(
         }
     }
 
+    for b in clash::cast::badges(&hud.chain, w, h) {
+        p.link_badge(&b, w, h);
+    }
+
     // A Shadow Duel: a marquee across the top, scrolling left at the
     // menus' marquee's speed.
     if hud.shadow {
@@ -1199,6 +1254,7 @@ mod tests {
             pad_focus: None,
             labels: vec![],
             badges: vec![],
+            chain: vec![],
             effect: Some(effect),
         }
     }

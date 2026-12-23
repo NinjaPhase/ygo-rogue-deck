@@ -80,10 +80,13 @@ pub enum Sfx {
     Fusion,
     /// A Token popping up (EDOPro's `SFX::TOKEN`).
     Token,
+    /// Chained on; a target picked out.
+    Chain,
+    Target,
 }
 
 impl Sfx {
-    pub const ALL: [Sfx; 43] = [
+    pub const ALL: [Sfx; 45] = [
         Sfx::Activate,
         Sfx::Set,
         Sfx::Summon,
@@ -127,6 +130,8 @@ impl Sfx {
         Sfx::RemoveCounter,
         Sfx::Fusion,
         Sfx::Token,
+        Sfx::Chain,
+        Sfx::Target,
     ];
 
     pub fn file(self) -> &'static str {
@@ -174,6 +179,8 @@ impl Sfx {
             Sfx::RemoveCounter => "removecounter.wav",
             Sfx::Fusion => "fusion.wav",
             Sfx::Token => "token.wav",
+            Sfx::Chain => "chain.wav",
+            Sfx::Target => "target.wav",
         }
     }
 }

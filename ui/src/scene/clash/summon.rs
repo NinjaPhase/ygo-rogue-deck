@@ -9,8 +9,8 @@ use crate::scene::camera::{FIELD_ANGLE, FIELD_X};
 use crate::scene::layout::{self, Placement};
 
 /// Tipped up to face the camera.
-const FACE: f32 = -FIELD_ANGLE;
-const NIGHT: Rgb = [0.0, 0.02, 0.05];
+pub(super) const FACE: f32 = -FIELD_ANGLE;
+pub(super) const NIGHT: Rgb = [0.0, 0.02, 0.05];
 const GOLD: Rgb = hex(0xffd34d);
 
 const YOURS: Lights = Lights { a: hex(0x19f0ff), b: hex(0xa9fbff), c: WHITE };
@@ -18,8 +18,8 @@ const THEIRS: Lights = Lights { a: hex(0xff2bd6), b: hex(0xff9bea), c: hex(0xfff
 const TRIBUTE: Lights = Lights { a: GOLD, b: hex(0xfff3b0), c: WHITE };
 const GATE: Lights = Lights { a: hex(0xb45cff), b: hex(0xff7ae6), c: hex(0xf6e6ff) };
 const RITUAL: Lights = Lights { a: hex(0x3f8bff), b: hex(0x9cc8ff), c: hex(0xeef6ff) };
-const FLIP: Lights = Lights { a: hex(0xffa63b), b: hex(0xffd79a), c: hex(0xfff6e6) };
-const SPELL: Lights = Lights { a: hex(0x1fd6a0), b: hex(0x8dffdc), c: hex(0xeafff8) };
+pub(super) const FLIP: Lights = Lights { a: hex(0xffa63b), b: hex(0xffd79a), c: hex(0xfff6e6) };
+pub(super) const SPELL: Lights = Lights { a: hex(0x1fd6a0), b: hex(0x8dffdc), c: hex(0xeafff8) };
 const PINK: Rgb = hex(0xffd0ea);
 
 /// A Summon and what the duel knows of it.
@@ -53,13 +53,13 @@ fn posed(p: Placement) -> Pose {
     }
 }
 
-fn lying(at: CardRef, defense: bool, face_down: bool) -> Pose {
+pub(super) fn lying(at: CardRef, defense: bool, face_down: bool) -> Pose {
     zone_rect(at).map_or(home(at, defense), |z| posed(layout::field_placement(at.player, z, defense, face_down, 0.002)))
 }
 
 /// `k` of the way from `a` to `b`, turning the short way round, `arc`
 /// mockup pixels higher midway.
-fn between(a: Pose, b: Pose, k: f32, arc: f32) -> Pose {
+pub(super) fn between(a: Pose, b: Pose, k: f32, arc: f32) -> Pose {
     let turn = |x: f32, y: f32| x + ((y - x + PI).rem_euclid(TAU) - PI) * k;
     let mut p = a.p + (b.p - a.p) * k;
     p.z += (k * PI).sin() * arc / PX;
@@ -83,7 +83,7 @@ fn was(s: &Summon, g: &crate::fx::Ghost) -> Pose {
     }
 }
 
-fn in_hand(p: usize, i: usize, len: usize) -> Pose {
+pub(super) fn in_hand(p: usize, i: usize, len: usize) -> Pose {
     posed(layout::hand_placement(p, i, len.max(i + 1), p != HUMAN, false))
 }
 
@@ -136,18 +136,18 @@ impl Draw<'_> {
 
     // ---- the pieces they share
 
-    fn screen(&mut self, c: Rgb, a: f32) {
+    pub(super) fn screen(&mut self, c: Rgb, a: f32) {
         if a > 0.003 {
             self.items.push(DrawItem::Screen { rect: [0.0, 0.0, self.cam.width, self.cam.height], uv: [0.0; 4], tex: None, tint: [c[0], c[1], c[2], a] });
         }
     }
 
     /// The full-size picture if it's drawn: these cards come close.
-    fn near(&self, r: CardRef, card: duel_core::CardId) -> (TexId, TexId) {
+    pub(super) fn near(&self, r: CardRef, card: duel_core::CardId) -> (TexId, TexId) {
         (self.t.full_or_card(card), self.face(r, card, None).1)
     }
 
-    fn zone_glow(&mut self, r: CardRef, l: Lights, a: f32, grow: f32) {
+    pub(super) fn zone_glow(&mut self, r: CardRef, l: Lights, a: f32, grow: f32) {
         let Some(z) = zone_rect(r).filter(|_| a > 0.003) else { return };
         let g = grow / PX;
         let (x0, x1, y0, y1) = (z.min_x() + 0.04 - g, z.max_x() - 0.04 + g, z.min_y() + 0.04 - g, z.max_y() - 0.04 + g);
@@ -160,7 +160,7 @@ impl Draw<'_> {
     }
 
     /// A card landing: a ring, dust, its zone lit.
-    fn land(&mut self, r: CardRef, t: f32, l: Lights, w: f32) {
+    pub(super) fn land(&mut self, r: CardRef, t: f32, l: Lights, w: f32) {
         let Some(z) = zone_rect(r).filter(|_| (0.0..=600.0).contains(&t)) else { return };
         let (x, y) = z.center();
         self.zone_glow(r, l, 1.0 - seg(t, 60.0, 420.0), 10.0 * w * seg(t, 0.0, 300.0));
@@ -198,7 +198,7 @@ impl Draw<'_> {
     }
 
     /// A seal lying on the field: two rings, a turning square, ticks.
-    fn seal(&mut self, x: f32, y: f32, r: f32, l: Lights, a: f32, ms: f32) {
+    pub(super) fn seal(&mut self, x: f32, y: f32, r: f32, l: Lights, a: f32, ms: f32) {
         if a <= 0.003 || r <= 0.0 {
             return;
         }
@@ -217,7 +217,7 @@ impl Draw<'_> {
     }
 
     /// Light rising off the field.
-    fn motes(&mut self, x: f32, y: f32, l: Lights, a: f32, ms: f32) {
+    pub(super) fn motes(&mut self, x: f32, y: f32, l: Lights, a: f32, ms: f32) {
         if a <= 0.0 {
             return;
         }
@@ -385,7 +385,7 @@ impl Draw<'_> {
     }
 
     /// A line that isn't light: seen on a pale field too.
-    fn solid(&mut self, a: P2, b: P2, w: f32, c: Rgb, alpha: f32) {
+    pub(super) fn solid(&mut self, a: P2, b: P2, w: f32, c: Rgb, alpha: f32) {
         let n = self.items.len();
         self.line(a, b, w, c, alpha);
         for i in &mut self.items[n..] {

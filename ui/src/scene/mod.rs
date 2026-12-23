@@ -127,8 +127,8 @@ pub struct FxView {
     /// face down).
     pub held: Vec<(CardRef, bool, bool)>,
     /// Players whose Field Spell is still being activated: their side of
-    /// the field keeps its old look until it has.
-    pub field_pending: Vec<PlayerId>,
+    /// the field keeps its old look (that Field Spell's) until it has.
+    pub field_pending: Vec<(PlayerId, Option<CardId>)>,
     /// Monsters whose equip mark is still flying (or waits to): drawn
     /// without it until it lands.
     pub equip_pending: Vec<CardRef>,
@@ -143,6 +143,11 @@ pub struct FxView {
     /// A Token leaving the field, 0..1 through it: it breaks up in its
     /// zone (it has no GY to fly to).
     pub vanish: Option<(crate::fx::Ghost, f32)>,
+    /// The chain waiting on the field.
+    pub chain: Vec<crate::fx::LinkView>,
+    /// A Field Spell's wave: whose, and how far it has run from their
+    /// Field Zone. Their new field shows behind it.
+    pub wave: Option<(PlayerId, f32)>,
 }
 
 /// Where an attack arrow ends: the defender's zone, or the defending
@@ -300,6 +305,29 @@ fn in_screen_quad(cam: &Camera, quad: [Vec3; 4], x: f32, y: f32) -> bool {
     true
 }
 
+/// The part of `[x0, y0, x1, y1]` within `r` of `c`, as a convex polygon.
+fn within([x0, y0, x1, y1]: [f32; 4], c: (f32, f32), r: f32) -> Vec<(f32, f32)> {
+    let mut pts: Vec<(f32, f32)> = (0..96).map(|i| (i as f32 / 48.0 * std::f32::consts::PI).sin_cos()).map(|(s, co)| (c.0 + co * r, c.1 + s * r)).collect();
+    // How far inside each side.
+    let sides: [&dyn Fn((f32, f32)) -> f32; 4] = [&|p| p.0 - x0, &|p| x1 - p.0, &|p| p.1 - y0, &|p| y1 - p.1];
+    for side in sides {
+        let mut out = Vec::new();
+        for i in 0..pts.len() {
+            let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+            let (da, db) = (side(a), side(b));
+            if da >= 0.0 {
+                out.push(a);
+            }
+            if da * db < 0.0 {
+                let k = da / (da - db);
+                out.push((a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k));
+            }
+        }
+        pts = out;
+    }
+    pts
+}
+
 /// Turns the duel state into draw items, in painter's order.
 struct Builder<'a> {
     cam: &'a Camera,
@@ -318,17 +346,25 @@ impl Builder<'_> {
     /// Spell & Trap Zones, dimmed so the zones and cards stay readable. With
     /// one on each side, each covers its owner's half.
     fn field_underlay(&mut self, view: &View) {
-        let arts: Vec<(PlayerId, CardId)> = (0..2)
-            .filter(|p| !view.fx.field_pending.contains(p))
-            .filter_map(|p| view.duel.players[p].field_zone.as_ref().filter(|f| f.position.is_face_up()).map(|f| (p, f.card)))
+        let mut arts: Vec<(PlayerId, CardId)> = (0..2)
+            .filter_map(|p| match view.fx.field_pending.iter().find(|w| w.0 == p) {
+                Some(&(_, over)) => over.map(|card| (p, card)),
+                None => view.duel.players[p].field_zone.as_ref().filter(|f| f.position.is_face_up()).map(|f| (p, f.card)),
+            })
             .collect();
         // Both players' zones: x from the leftmost to the rightmost zone,
         // y from the opponent's back row to the human's.
+        let old = arts.len();
+        // The one behind the wave last, over what was there.
+        if let Some((p, _)) = view.fx.wave {
+            arts.extend(view.duel.players[p].field_zone.as_ref().map(|f| (p, f.card)));
+        }
         let (x1, x2) = (layout::monster_zone(0, 0).min_x(), layout::monster_zone(0, MONSTER_ZONES - 1).max_x());
         let (y1, y2) = (layout::spell_zone(1, 0).min_y(), layout::spell_zone(0, 0).max_y());
         let mid = (y1 + y2) / 2.0;
-        for &(p, card) in &arts {
-            let (ya, yb) = match (arts.len(), p) {
+        for (i, &(p, card)) in arts.iter().enumerate() {
+            // Till the wave has passed the old one has the field to itself.
+            let (ya, yb) = match (if i < old { old } else { arts.len() }, p) {
                 (1, _) => (y1, y2),
                 (_, 0) => (mid, y2),
                 _ => (y1, mid),
@@ -348,6 +384,24 @@ impl Builder<'_> {
                 (u1, u2) = (u1 + cut, u2 - cut);
             }
             let z = 0.001;
+            if i >= old
+                && let Some((p, r)) = view.fx.wave
+            {
+                let (cx, cy) = layout::field_spell_zone(p).center();
+                let area = within([x1, ya, x2, yb], (cx, cy), r);
+                let k = |v: f32, a: f32, b: f32| (v - a) / (b - a);
+                let (f, cam) = (layout::FIELD, self.cam);
+                let mut lay = |tex, alpha, uv: &dyn Fn(f32, f32) -> [f32; 2]| {
+                    let verts = area.iter().map(|&(x, y)| (cam.clip(v3(x, y, z)), uv(x, y))).collect();
+                    self.items.push(DrawItem::Poly { verts, tex: Some(tex), tint: [1.0, 1.0, 1.0, alpha], blend: gpu::Blend::Normal });
+                };
+                if area.len() > 2 {
+                    // The mat first: it takes the old field away.
+                    lay(self.t.field, 1.0, &|x, y| [k(x, f.min_x(), f.max_x()), k(y, f.min_y(), f.max_y())]);
+                    lay(self.t.full_or_card(card), FIELD_UNDERLAY_ALPHA, &|x, y| [u1 + (u2 - u1) * k(x, x1, x2), v1 + (v2 - v1) * k(y, ya, yb)]);
+                }
+                continue;
+            }
             self.items.push(DrawItem::Quad {
                 corners: [
                     (v3(x1, ya, z), (u1, v1)),
@@ -513,7 +567,8 @@ impl Builder<'_> {
             }
             for z in 0..SPELL_TRAP_ZONES {
                 let Some(st) = pl.spell_traps[z].as_ref().filter(|_| !away(CardRef::spell_trap(p, z))) else { continue };
-                let face_down = !st.position.is_face_up();
+                let r = CardRef::spell_trap(p, z);
+                let face_down = view.fx.held.iter().find(|(h, ..)| *h == r).map_or(!st.position.is_face_up(), |h| h.2);
                 let place = layout::field_placement(p, layout::spell_zone(p, z), false, face_down, 0.0);
                 let quad = self.card(AnimKey::Field(CardRef::spell_trap(p, z), st.card), place, t.card(st.card), cover);
                 self.pop(view, CardRef::spell_trap(p, z), quad, t.card(st.card));
@@ -693,6 +748,11 @@ impl Builder<'_> {
             }
             let shown = keyed.len();
             for (slot, &(i, id, nth)) in keyed.iter().enumerate() {
+                // Its effect is being activated: up over the field.
+                let was = CardRef::hand(p, held.iter().find(|&&(c, _, n)| i == usize::MAX && (c, n) == (id, nth)).map_or(i, |h| h.1));
+                if view.fx.clash.as_ref().is_some_and(|c| c.draws(was)) {
+                    continue;
+                }
                 if i == usize::MAX {
                     let hidden = p != HUMAN && !duel.hand_revealed(p);
                     let target = layout::hand_placement(p, slot, shown, hidden, false);
@@ -934,6 +994,10 @@ impl Renderer {
             let _s = duel_core::prof::span("scene.build");
             build(&self.textures, &mut self.animator, &cam, view, now)
         };
+        if !view.fx.chain.is_empty() {
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            items.extend(clash::draw_links(&view.fx.chain, &cam, &self.textures, dot));
+        }
         if let Some(c) = &view.fx.clash {
             let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
             let start = self.left_hand.filter(|&(to, _)| c.draws(to)).map(|(_, from)| from);
@@ -1617,6 +1681,7 @@ mod tests {
                 hud::StatPlate { r: CardRef::monster(HUMAN, 1), atk: 1600, def: 1100, base_atk: 1600, base_def: 1400, defense: true },
             ],
             badges: vec![],
+            chain: vec![],
             effect: Some(HudEffect::Showcase {
                 card: duel.players[HUMAN].hand[0],
                 token_from: None,

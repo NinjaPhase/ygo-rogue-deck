@@ -483,6 +483,13 @@ impl Battle {
                     r.after(p, &self.duel, &events);
                     r.finish(&self.duel);
                 }
+                for e in &events {
+                    if let Event::Activate { card, .. } = e
+                        && let Some(c) = self.duel.card(*card)
+                    {
+                        self.fx.learn(*card, c.kind);
+                    }
+                }
                 self.fx.push_events(&events, &players_before, &self.duel.players);
                 if events.iter().any(|e| matches!(e, Event::DiceRolled { .. })) {
                     self.stats_held = stats_before;

@@ -5,14 +5,19 @@
 //! The duel waits for the cues: the AI and the human act only once
 //! [`Fx::busy`] is false.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
+use duel_core::card::CardKind;
 use duel_core::state::{FieldCard, Player};
 use duel_core::*;
 
 use crate::scene::HUMAN;
 use crate::sound::Sfx;
+
+mod cast;
+pub use cast::{Cast, CastKind, LinkView, Linked, Stamp, UNLINK};
+use cast::{card_in, lies_defense};
 
 const BANNER: Duration = Duration::from_millis(700);
 const PHASE_BANNER: Duration = Duration::from_millis(550);
@@ -119,6 +124,12 @@ pub enum CueKind {
     /// (`from`) until this starts, then flies to `to`, which stays empty
     /// till then.
     Fly { from: Ghost, to: CardRef },
+    /// A card or effect being activated.
+    Cast(Cast),
+    /// A card, effect or Summon negated.
+    Stamp(Stamp),
+    /// Chain link `link` resolving: it breaks off the chain.
+    Unlink { link: usize },
     /// Only a sound.
     Sound,
 }
@@ -478,6 +489,19 @@ pub struct Drawn {
     pub from: Option<Ghost>,
 }
 
+/// How far the field is thrown by jolts of (ms since, pixels).
+fn jolted(jolts: impl Iterator<Item = (f32, f32)>) -> (f32, f32) {
+    let mut out = (0.0, 0.0);
+    for (u, amp) in jolts {
+        let dur = 180.0 + amp * 16.0;
+        if amp > 0.0 && (0.0..dur).contains(&u) {
+            let a = amp * (1.0 - u / dur).powf(1.6);
+            out = (out.0 + (u / 9.0).sin() * a, out.1 + (u / 11.0).cos() * a);
+        }
+    }
+    out
+}
+
 /// How long the coin cue lasts for `n` coins.
 pub fn coin_duration(n: usize) -> Duration {
     COIN + COIN_STAGGER * n.saturating_sub(1) as u32
@@ -508,6 +532,17 @@ pub struct Fx {
     /// The monsters that fought last: what "destroyed by battle" means,
     /// with another copy of the card on the field.
     fought: Vec<(CardRef, CardId)>,
+    /// What each card activated is (see [`Fx::learn`]).
+    kinds: HashMap<CardId, CardKind>,
+    /// The chain as of the events so far, and as shown so far.
+    links: Vec<Linked>,
+    /// How many links it had as it began to resolve.
+    resolving: usize,
+    shown: Vec<Linked>,
+    /// The chain shown had two links or more.
+    chained: bool,
+    /// Cards negated in this chain, still where they were.
+    stamped: Vec<(CardRef, CardId)>,
 }
 
 impl Fx {
@@ -525,6 +560,12 @@ impl Fx {
             timed: Vec::new(),
             mixed: Vec::new(),
             fought: Vec::new(),
+            kinds: HashMap::new(),
+            links: Vec::new(),
+            resolving: 0,
+            shown: Vec::new(),
+            chained: false,
+            stamped: Vec::new(),
         }
     }
 
@@ -564,6 +605,9 @@ impl Fx {
                 if let CueKind::Lp { player, to, .. } | CueKind::Clash(Clash { damage: Some((player, _, to)), .. }) = cue.kind {
                     self.shown_lp[player] = to;
                 }
+                if let CueKind::Unlink { link } | CueKind::Stamp(Stamp { link, .. }) = cue.kind {
+                    self.shown.retain(|l| l.n != link);
+                }
                 self.active = None;
             }
             let Some(cue) = self.queue.pop_front() else { return };
@@ -574,6 +618,15 @@ impl Fx {
                 CueKind::Fly { from, to } => self.flights.push((from, to)),
                 CueKind::Clash(ref c) => self.timed = c.sounds(),
                 CueKind::Summon(ref s) => self.timed = s.sounds(),
+                CueKind::Stamp(ref s) => self.timed = s.sounds(),
+                CueKind::Cast(ref c) => {
+                    self.timed = c.sounds();
+                    if c.link <= 1 {
+                        self.shown.clear();
+                    }
+                    self.chained = c.link > 1;
+                    self.shown.push(Linked { n: c.link, player: c.at.player, card: c.card, at: Some(c.at), targets: c.targets.clone() });
+                }
                 _ => {}
             }
             self.active = Some((cue, now));
@@ -617,6 +670,8 @@ impl Fx {
             .chain(self.queue.iter())
             .flat_map(|c| match &c.kind {
                 CueKind::Showcase { card, .. } => vec![*card],
+                CueKind::Cast(c) => vec![c.card],
+                CueKind::Stamp(s) => vec![s.card],
                 CueKind::Summon(s) if s.how != Arrive::Token => s.cards.iter().filter(|c| !c.face_down).map(|c| c.card).collect(),
                 _ => Vec::new(),
             })
@@ -661,6 +716,7 @@ impl Fx {
             let there = match kind {
                 CueKind::Clash(c) => c.motion(ms) - Clash::KILL >= Wreck::ARRIVES,
                 CueKind::Summon(s) => s.motion(0, ms) >= s.used_arrives(),
+                CueKind::Stamp(_) => ms - Stamp::BREAK >= Wreck::ARRIVES,
                 _ => ms >= Wreck::ARRIVES,
             };
             wrecks(kind).into_iter().filter(move |_| !there)
@@ -685,7 +741,7 @@ impl Fx {
         self.pile_pending(CardRef::new(p, Location::Banished, 0), now)
     }
 
-    /// Monsters still drawn as they were, their turn not started yet:
+    /// Cards still drawn as they were, their turn not started yet:
     /// (zone, defense, face down). The first waiting cue for a zone wins.
     pub fn held_positions(&self) -> Vec<(CardRef, bool, bool)> {
         let mut out: Vec<(CardRef, bool, bool)> = Vec::new();
@@ -693,6 +749,7 @@ impl Fx {
             let was = match &c.kind {
                 CueKind::Turn { at, defense, face_down } => (*at, *defense, *face_down),
                 CueKind::Summon(Summon { how: Arrive::Flip, cards, .. }) => (cards[0].at, true, true),
+                CueKind::Cast(c) if c.was_set => (c.at, false, true),
                 _ => continue,
             };
             if !out.iter().any(|(r, ..)| *r == was.0) {
@@ -703,14 +760,14 @@ impl Fx {
     }
 
     /// Players whose Field Spell's activation hasn't played yet: the field
-    /// keeps its old look until it has.
-    pub fn field_pending(&self) -> Vec<PlayerId> {
+    /// keeps its old look (the Field Spell there before) until it has.
+    pub fn field_pending(&self) -> Vec<(PlayerId, Option<CardId>)> {
         self.active
             .iter()
             .map(|(c, _)| c)
             .chain(self.queue.iter())
             .filter_map(|c| match c.kind {
-                CueKind::Showcase { glow: Some(r), .. } if r.loc == Location::FieldZone => Some(r.player),
+                CueKind::Cast(Cast { at, over, .. }) if at.loc == Location::FieldZone => Some((at.player, over)),
                 _ => None,
             })
             .collect()
@@ -793,18 +850,14 @@ impl Fx {
         let (c, ms) = match self.current_ms(now) {
             Some((CueKind::Clash(c), ms)) => (c, ms),
             Some((CueKind::Summon(s), ms)) => {
-                let mut out = (0.0, 0.0);
-                for i in 0..s.cards.len() {
-                    for &(at, amp) in s.jolts() {
-                        let (u, dur) = (s.motion(i, ms) - at, 180.0 + amp * 16.0);
-                        if (0.0..dur).contains(&u) {
-                            let a = amp * (1.0 - u / dur).powf(1.6);
-                            out = (out.0 + (u / 9.0).sin() * a, out.1 + (u / 11.0).cos() * a);
-                        }
-                    }
-                }
-                return out;
+                let all = (0..s.cards.len()).flat_map(|i| s.jolts().iter().map(move |&(at, amp)| (s.motion(i, ms) - at, amp)));
+                return jolted(all);
             }
+            Some((CueKind::Cast(c), ms)) => {
+                let (at, amp) = c.jolt();
+                return jolted(std::iter::once((c.motion(ms) - at, amp)));
+            }
+            Some((CueKind::Stamp(s), ms)) => return jolted(s.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             _ => return (0.0, 0.0),
         };
         let (s, w) = (ms - Clash::HIT, c.weight());
@@ -1015,6 +1068,8 @@ impl Fx {
         let mut flipped_now: Vec<CardRef> = Vec::new();
         // The Spell resolving (or just activated), and its player.
         let mut spell: Option<(PlayerId, CardId)> = None;
+        // Its last link resolved in this batch.
+        let mut chain_over = false;
         // This batch's own cues and flights: what a Summon takes over.
         let (first_cue, first_move) = (self.queue.len(), self.moves.len());
         let hands = [before[0].hand.len(), before[1].hand.len()];
@@ -1042,7 +1097,7 @@ impl Fx {
             Cue::new(CueKind::Summon(s.clone()), s.dur(), None)
         };
         for (i, e) in events.iter().enumerate() {
-            let cue = match e {
+            let mut cue = match e {
                 Event::DuelStart { .. } => continue,
                 Event::TurnStart { player, .. } => {
                     self.turn_cue.get_or_insert(self.queue.len());
@@ -1094,7 +1149,7 @@ impl Fx {
                     flipped_now.push(at);
                     turn(before, *player, *zone, Some(Sfx::Flip))
                 }
-                Event::Activate { player, card, .. } => {
+                Event::Activate { player, card, targets, link } => {
                     let p = *player;
                     spell = Some((p, *card));
                     // A sigil or curse has no zone on the field to light.
@@ -1102,8 +1157,10 @@ impl Fx {
                     // Played from the hand (another copy may be set already:
                     // that zone isn't this one).
                     let held = |pl: &Player| pl.hand.iter().filter(|&&c| c == *card).count();
-                    let from_hand = held(&before[p]) > held(&after[p]);
-                    let zone = new_spell_zone(&before[p], &after[p], p, *card)
+                    let monster = self.kinds.get(card) == Some(&CardKind::Monster);
+                    let from_hand = held(&before[p]) > held(&after[p]) && !monster;
+                    let zone = monster.then(|| Self::monster_at(before, after, p, *card)).flatten()
+                        .or_else(|| new_spell_zone(&before[p], &after[p], p, *card))
                         .or_else(|| from_hand.then(|| before[p].free_spell_trap_zone().map(|z| CardRef::spell_trap(p, z))).flatten())
                         .or_else(|| spell_zone_of(&after[p], p, *card))
                         .or_else(|| spell_zone_of(&before[p], p, *card))
@@ -1111,17 +1168,60 @@ impl Fx {
                         .or_else(|| field_zone_of(&before[p], p, *card, &[]).map(|(r, _)| r))
                         .or_else(|| before[p].free_spell_trap_zone().map(|z| CardRef::spell_trap(p, z)))
                         .filter(|_| !sigil);
-                    activated = zone.map(|z| (*card, z));
+                    activated = zone.filter(|z| matches!(z.loc, Location::Monster | Location::SpellTrap | Location::FieldZone)).map(|z| (*card, z));
+                    let mut aimed: Vec<(CardRef, CardId)> = Vec::new();
+                    for &r in targets.iter().filter(|r| !matches!(r.loc, Location::Hand | Location::Deck | Location::Extra)) {
+                        // A pile is pointed at once.
+                        let pile = matches!(r.loc, Location::Grave | Location::Banished);
+                        if !aimed.iter().any(|&(a, _)| a == r || (pile && a.player == r.player && a.loc == r.loc)) {
+                            aimed.push((r, card_in(before, after, r)));
+                        }
+                    }
+                    if *link <= 1 {
+                        self.links.clear();
+                        self.stamped.clear();
+                    }
+                    self.links.push(Linked { n: *link, player: p, card: *card, at: zone, targets: aimed.clone() });
                     // Played from the hand: it lands in its zone first (the
                     // flight starts as the action applies), then is shown.
-                    if from_hand && zone.is_some() {
-                        self.queue.push_back(Cue::new(CueKind::Sound, crate::scene::anim::PLAY.dur, None));
+                    let ahead: Duration = self.queue.iter().map(|c| c.dur).sum();
+                    let flight = crate::scene::anim::PLAY.dur.saturating_sub(ahead);
+                    if from_hand && zone.is_some() && !flight.is_zero() {
+                        self.queue.push_back(Cue::new(CueKind::Sound, flight, None));
+                    }
+                    if let Some(at) = zone {
+                        let kind = match self.kinds.get(card) {
+                            _ if at.loc == Location::FieldZone => CastKind::Field,
+                            Some(CardKind::Trap) => CastKind::Trap,
+                            Some(CardKind::Monster) => CastKind::Monster,
+                            None if at.loc == Location::Monster => CastKind::Monster,
+                            _ => CastKind::Spell,
+                        };
+                        let was = match at.loc {
+                            Location::SpellTrap => before[p].spell_traps[at.idx].as_ref(),
+                            Location::FieldZone => before[p].field_zone.as_ref(),
+                            _ => None,
+                        };
+                        let cast = Cast {
+                            kind,
+                            card: *card,
+                            at,
+                            defense: lies_defense(before, after, at),
+                            was_set: was.is_some_and(|f| f.card == *card && !f.position.is_face_up()),
+                            hand: hands[p],
+                            targets: aimed,
+                            link: *link,
+                            over: before[p].field_zone.as_ref().filter(|f| at.loc == Location::FieldZone && f.position.is_face_up()).map(|f| f.card),
+                        };
+                        let dur = cast.dur();
+                        self.queue.push_back(Cue::new(CueKind::Cast(cast), dur, None));
+                        continue;
                     }
                     Cue::new(
                         CueKind::Showcase {
                             card: *card,
                             style: ShowStyle::Activate,
-                            glow: zone,
+                            glow: None,
                             at: None,
                             token_from: None,
                         },
@@ -1334,11 +1434,24 @@ impl Fx {
                 ),
                 Event::PositionChanged { player, zone, .. } => turn(before, *player, *zone, None),
                 Event::FieldActivated { .. } => continue,
-                Event::ChainLink { player, card, .. } => {
+                // It breaks off the chain as it resolves; one negated went
+                // with its stamp.
+                Event::ChainLink { player, card, link, .. } => {
                     spell = Some((*player, *card));
+                    chain_over = *link == 1;
+                    let Some(k) = self.links.iter().position(|l| l.n == *link) else { continue };
+                    let l = self.links.remove(k);
+                    let stamped = l.at.is_some_and(|at| self.stamped.contains(&(at, l.card)));
+                    if stamped || l.at.is_none() || !(self.resolving > 1 || !l.targets.is_empty()) {
+                        continue;
+                    }
+                    let (dur, sfx) = if self.resolving > 1 { (UNLINK, Some(Sfx::PackClank)) } else { (Duration::ZERO, None) };
+                    Cue::new(CueKind::Unlink { link: *link }, dur, sfx)
+                }
+                Event::ChainResolving { links } => {
+                    self.resolving = *links;
                     continue;
                 }
-                Event::ChainResolving { .. } => continue,
                 Event::Revealed { card, .. } => Cue::new(
                     CueKind::Showcase {
                         card: *card,
@@ -1476,6 +1589,10 @@ impl Fx {
                     BANNER,
                     None,
                 ),
+                Event::Negated { player, card, by } if *card < duel_core::SIGIL_ID_BASE => match self.stamp(before, after, *player, *card, *by) {
+                    Some(cue) => cue,
+                    None => continue,
+                },
                 Event::Negated { card, .. } => Cue::new(
                     CueKind::Showcase {
                         card: *card,
@@ -1561,7 +1678,27 @@ impl Fx {
                     Cue::new(CueKind::Attack { from, to }, ATTACK, Some(Sfx::Whoosh))
                 }
             };
+            // A Set card leaves face-down: only then is it seen.
+            if let CueKind::ToGrave(g) = &mut cue.kind {
+                let was = match g.at.loc {
+                    Location::SpellTrap => before[g.at.player].spell_traps[g.at.idx].as_ref(),
+                    Location::FieldZone => before[g.at.player].field_zone.as_ref(),
+                    _ => None,
+                };
+                g.face_down |= was.is_some_and(|f| f.card == g.card && !f.position.is_face_up()) && activated.is_none_or(|(_, z)| z != g.at);
+            }
+            // What was negated breaks up under its stamp.
+            if let CueKind::ToGrave(g) = cue.kind
+                && !matches!(e, Event::Tribute { .. } | Event::Discard { .. })
+                && let Some(broken) = self.broken(g, pile_of(before, after, g.at.player, g.card))
+            {
+                self.queue.extend(broken);
+                continue;
+            }
             self.queue.push_back(cue);
+        }
+        if chain_over {
+            self.stamped.clear();
         }
     }
 
@@ -1627,6 +1764,7 @@ fn wrecks(cue: &CueKind) -> &[Wreck] {
         CueKind::Clash(c) => &c.dead,
         CueKind::Wreck(w) => std::slice::from_ref(w),
         CueKind::Summon(s) => &s.used,
+        CueKind::Stamp(s) => s.wreck.as_slice(),
         _ => &[],
     }
 }
@@ -1895,13 +2033,8 @@ mod tests {
         fx.push_events(&events, &before, &after);
         let zone = CardRef::spell_trap(0, 2);
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
-        assert_eq!(kinds[0], CueKind::Showcase {
-            card: 42,
-            style: ShowStyle::Activate,
-            glow: Some(zone),
-            at: None,
-            token_from: None,
-        });
+        assert!(matches!(&kinds[0], CueKind::Cast(c) if (c.kind, c.card, c.at, c.was_set, c.link) == (CastKind::Spell, 42, zone, false, 1)), "{:?}", kinds[0]);
+        let lasts = fx.queue[0].dur;
         assert!(matches!(kinds[1], CueKind::Lp { .. }));
         let held = Ghost {
             card: 42,
@@ -1923,14 +2056,101 @@ mod tests {
         assert_eq!(fx.ghosts(), vec![held]);
         assert!(fx.take_moves().is_empty());
 
-        assert_eq!(fx.queue.front().map(|c| c.dur), Some(LP), "after a 900 ms activation");
-        let t1 = t0 + ACTIVATE + LP;
-        fx.update(t0 + ACTIVATE);
+        assert_eq!(fx.queue.front().map(|c| c.dur), Some(LP), "after the activation");
+        let t1 = t0 + lasts + LP;
+        fx.update(t0 + lasts);
         fx.update(t1);
         assert_eq!(fx.take_moves(), vec![held]);
         assert!(fx.take_moves().is_empty(), "each move once");
         assert!(fx.grave_pending(0, t0).is_empty());
         assert!(fx.ghosts().is_empty(), "drawn in the graveyard while it flies");
+    }
+
+    /// Player 0's Spell 42 (zone 2), and player 1's Trap 43 (Set in zone
+    /// 1) chained to it, as they are before and with the chain built.
+    fn chained() -> (Fx, [Player; 2], [Player; 2]) {
+        let mut before = players(8000);
+        before[0].hand = vec![42].into();
+        before[1].spell_traps[1] = Some(FieldCard::new(43, Position::FaceDownDefense, 1));
+        let mut one = before.clone();
+        one[0].hand = Vec::<CardId>::new().into();
+        one[0].spell_traps[2] = up(42);
+        let mut two = one.clone();
+        two[1].spell_traps[1] = up(43);
+        let mut fx = Fx::new([8000, 8000]);
+        fx.learn(42, CardKind::Spell);
+        fx.learn(43, CardKind::Trap);
+        fx.push_events(&[Event::Activate { player: 0, card: 42, targets: vec![], link: 1 }], &before, &one);
+        fx.push_events(&[Event::Activate { player: 1, card: 43, targets: vec![CardRef::spell_trap(0, 2)], link: 2 }], &one, &two);
+        (fx, one, two)
+    }
+
+    /// Plays everything queued; the time it is over.
+    fn play_out(fx: &mut Fx, mut t: Instant) -> Instant {
+        fx.update(t);
+        while fx.busy() {
+            t += Duration::from_millis(10);
+            fx.update(t);
+        }
+        t
+    }
+
+    #[test]
+    fn a_chain_shows_its_links_and_a_set_trap_lies_face_down_till_its_turn() {
+        let (mut fx, ..) = chained();
+        assert_eq!(fx.held_positions(), vec![(CardRef::spell_trap(1, 1), false, true)]);
+        let casts: Vec<_> = fx.queue.iter().filter_map(|c| if let CueKind::Cast(c) = &c.kind { Some((c.kind, c.was_set)) } else { None }).collect();
+        assert_eq!(casts, [(CastKind::Spell, false), (CastKind::Trap, true)]);
+        let t = play_out(&mut fx, Instant::now());
+        let links = fx.chain_view(t);
+        assert_eq!(links.iter().map(|l| (l.n, l.chained)).collect::<Vec<_>>(), [(1, true), (2, true)]);
+        assert!(fx.held_positions().is_empty());
+    }
+
+    #[test]
+    fn a_negated_card_is_stamped_and_breaks_on_its_way_to_the_graveyard() {
+        let (mut fx, _, two) = chained();
+        let t = play_out(&mut fx, Instant::now());
+        let mut after = two.clone();
+        after[0].spell_traps[2] = None;
+        after[1].spell_traps[1] = None;
+        after[0].graveyard.push(duel_core::pile::Card::from(42));
+        after[1].graveyard.push(duel_core::pile::Card::from(43));
+        let events = [
+            Event::ChainResolving { links: 2 },
+            Event::ChainLink { player: 1, card: 43, link: 2, negated: false },
+            Event::Negated { player: 0, card: 42, by: Some(43) },
+            Event::SentToGrave { player: 0, card: 42 },
+            Event::ChainLink { player: 0, card: 42, link: 1, negated: true },
+            Event::SentToGrave { player: 1, card: 43 },
+        ];
+        fx.push_events(&events, &two, &after);
+        let stamp = fx.queue.iter().find_map(|c| if let CueKind::Stamp(s) = &c.kind { Some(*s) } else { None }).expect("stamped");
+        assert_eq!((stamp.card, stamp.at, stamp.link), (42, CardRef::spell_trap(0, 2), 1));
+        let wreck = stamp.wreck.expect("it breaks");
+        assert_eq!((wreck.ghost.card, wreck.pile), (42, Some(CardRef::new(0, Location::Grave, 0))));
+        assert!(!fx.queue.iter().any(|c| matches!(c.kind, CueKind::ToGrave(g) if g.card == 42)), "it doesn't slide there too");
+        assert!(fx.queue.iter().any(|c| matches!(c.kind, CueKind::ToGrave(g) if g.card == 43)));
+        let end = play_out(&mut fx, t);
+        assert!(fx.chain_view(end).is_empty());
+        assert!(fx.grave_pending(0, end).is_empty());
+    }
+
+    #[test]
+    fn a_new_field_spell_waits_for_its_wave() {
+        let mut before = players(8000);
+        before[0].hand = vec![7].into();
+        before[0].field_zone = up(6);
+        let mut after = players(8000);
+        after[0].field_zone = up(7);
+        after[0].graveyard.push(duel_core::pile::Card::from(6));
+        let mut fx = Fx::new([8000, 8000]);
+        let events = [Event::SentToGrave { player: 0, card: 6 }, Event::Activate { player: 0, card: 7, targets: vec![], link: 1 }];
+        fx.push_events(&events, &before, &after);
+        assert!(fx.queue.iter().any(|c| matches!(&c.kind, CueKind::Cast(c) if c.kind == CastKind::Field)));
+        assert_eq!(fx.field_pending(), vec![(0, Some(6))], "the old field till then");
+        play_out(&mut fx, Instant::now());
+        assert!(fx.field_pending().is_empty());
     }
 
     #[test]
