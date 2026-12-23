@@ -11,7 +11,87 @@ window.SIGIL_FX_SPECIAL = kit => {
   const one = (name, key, d) => ({ group, name, today, ideas: { [key]: d } });
   const disc = (x, y, r, z = 1, a0 = 0, a1 = TAU, n = 48) => Array.from({ length: n + 1 }, (_, i) => { const q = lerp(a0, a1, i / n); return P(x + Math.cos(q) * r, y + Math.sin(q) * r, z); });
 
+  // ---- Relic Seal: the curse that shuts half of your sigils (all, amplified).
+  // The sealed look is the same in every idea: grey, two chains, a padlock.
+  const HELD = ['dragoncrest', 'Typhoon', 'LifeShield', 'PhoenixFeather', 'EternalFlame', 'chaosorb', 'SolemnRelic'];
+  const shut = c => (c === 'all' ? [0, 1, 2, 3, 4, 5, 6] : [1, 3, 4, 6]);
+  const sealCurse = c => [null, 'Relic Seal', c === 'all' ? 'Negate the effects of all of your sigils during this Duel, including their benefits and drawbacks.' : 'Negate the effects of half of your sigils (rounded up) during this Duel, including their benefits and drawbacks.', 'curse'];
+  const SEAL_CASES = { half: 'Half of them', all: 'All (amplified)' };
+  // A chain from A to B, paid out to `k`: links face on and edge on in turn.
+  function chain(A, B, k, a = 1, s = 9, sag = 0) {
+    if (k <= 0 || a <= 0) return; const g = G(), n = Math.max(2, Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) / (s * 1.45))), p = q => [lerp(A[0], B[0], q), lerp(A[1], B[1], q) + Math.sin(q * PI) * sag];
+    g.save(); g.globalAlpha = clamp(a); g.lineCap = 'round';
+    for (const odd of [0, 1]) for (let i = odd; i < n * k; i += 2) { const q = (i + .5) / n, [x, y] = p(q), [x0, y0] = p(q - .01), [x1, y1] = p(q + .01); g.save(); g.translate(x, y); g.rotate(Math.atan2(y1 - y0, x1 - x0)); g.beginPath(); if (odd) { g.moveTo(-s * .85, 0); g.lineTo(s * .85, 0); } else g.ellipse(0, 0, s, s * .58, 0, 0, TAU); for (const [c, w] of [['#12060a', .75], ['#8e97a8', .42], ['#e6ebf5', .12]]) { g.strokeStyle = c; g.lineWidth = s * w; g.stroke(); } g.restore(); }
+    g.restore();
+  }
+  function padlock(x, y, s, close, a = 1) {
+    if (a <= 0) return; const g = G(), up = (1 - close) * s * .7; g.save(); g.globalAlpha = clamp(a); g.translate(x, y); g.lineCap = 'round';
+    for (const [c, w] of [['#12060a', .52], ['#aeb7c8', .28]]) { g.strokeStyle = c; g.lineWidth = s * w; g.beginPath(); g.moveTo(-s * .5, -up); g.lineTo(-s * .5, -s * .75 - up); g.arc(0, -s * .75 - up, s * .5, PI, TAU); g.lineTo(s * .5, close < 1 ? -s * .5 - up : 0); g.stroke(); }
+    g.fillStyle = '#4a0612'; g.strokeStyle = RED; g.lineWidth = s * .14; g.beginPath(); g.roundRect(-s * .9, -s * .3, s * 1.8, s * 1.45, s * .2); g.fill(); g.stroke(); g.fillStyle = '#ffd0d6'; g.beginPath(); g.arc(0, s * .3, s * .2, 0, TAU); g.fill(); g.fillRect(-s * .08, s * .3, s * .16, s * .46); g.restore();
+  }
+  // Two chains drawn tight round the foot of a medal, and the lock: its icon
+  // stays in sight, so you can tell which sigil it was. u: ms since they arrive.
+  function bound(x, y, r, u, a = 1) { if (u <= 0) return; const k = outC(seg(u, 0, 110)); chain([x - r * 1.02, y - r * .3], [x, y + r * .72], k, a, r * .15, r * .12); chain([x + r * 1.02, y - r * .3], [x, y + r * .72], k, a, r * .15, r * .12); padlock(x, y + r * .72, r * .27 * lerp(1.8, 1, inC(seg(u, 60, 150))), seg(u, 130, 170), a * seg(u, 60, 90)); }
+  // A sigil as the curse takes it at `h`: a flash, then grey for the Duel.
+  const taken = (ic, x, y, r, t, h, o = {}) => medal(ic, x, y, r, { dull: t > h ? .6 : 0, white: env(t, h - 30, h, h + 20, h + 220), glow: 1, ...o });
+  // Red closing in from the edges of the screen.
+  const edges = a => { if (a <= 0) return; const g = G(); for (const [x0, y0, x1, y1] of [[0, 0, 260, 0], [1280, 0, 1020, 0], [0, 800, 0, 580], [0, 0, 0, 180]]) { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, `rgba(150, 0, 26, ${.36 * a})`); gr.addColorStop(1, 'rgba(150, 0, 26, 0)'); g.fillStyle = gr; g.fillRect(0, 0, 1280, 800); } };
+  // The curse's medal: out from behind the opponent's LP box, down hard at `h`.
+  const skull = (t, x, y, r, h, o = {}) => { const e = outC(seg(t, h - 480, h - 200)), d = inC(seg(t, h - 170, h)); medal(null, lerp(PLATE.opp[0], x, e), lerp(lerp(PLATE.opp[1], y - 90, e), y, d), r * (.4 + .6 * e) * (1 + .4 * e * (1 - d)), { el: BAD, a: seg(t, h - 480, h - 420), turn: Math.cos(e * TAU), crack: seg(t, h, h + 100), white: env(t, h - 10, h, h + 10, h + 180), glow: 1.2, ...o }); };
+  const inRow = i => 676 + (i - 3) * 104;
+
   return {
+    relicseal: { group: 'One curse', name: 'Relic Seal', today: 'The curse is listed before the Duel and in Duel Information, but nothing says which sigils it took: they are all still listed as if they worked.', ideas: {
+      chained: ['Chained up', 'As the Duel starts your sigils come out, lit. The skull slams down over them and a red light runs along the row, choosing. Chains shoot out of the skull into each one it takes, wrap it and lock, and its colour goes. The free ones fly home; the sealed ones hang for a moment, then the chains let go and they drop off the screen. The longest a curse gets, once a Duel.', c => {
+        const S = shut(c), gap = c === 'all' ? 115 : 190, h = i => 1420 + S.indexOf(i) * gap, last = 1420 + (S.length - 1) * gap, go = last + 820, Y = 500, K0 = [676, 232];
+        return scene(sealCurse(c), { icons: HELD, board: {}, end: go + 620, hit: 780, marks: [[780, 'curse'], [1420, 'first lock'], [last, 'last lock'], [go, 'let go']], shake: [[780, 14], ...S.map(i => [h(i), 5]), [go + 60, 6]], flash: [[780, .25]],
+          sounds: [[0, 'cyber_whoosh.mp3', .7, 1.1], [330, 'pack_swell.wav', .6, .6], [770, 'pack_boom.wav', 1, .6], ...(c === 'all' ? [] : [0, 1, 2, 3, 4].map(i => [920 + i * 80, 'cyber_select.mp3', .5, .7])), ...S.map((i, j) => [h(i) - 90, 'chain.wav', .9, .95 - j * .04]), ...S.map((i, j) => [h(i) + 130, 'pack_clank.wav', .8, .9 - j * .04]), [last + 330, 'pack_boom.wav', .6, .8], [go, 'chain.wav', .8, .6]],
+          dim: dimmed(.68, 300, 780, go, go + 500),
+          under(t) { cracks(0, -150, 420 * outC(seg(t, 780, 1000)), BAD, env(t, 780, 800, 1050, 1450), 9, 14); },
+          world(t) {
+            const run = c === 'all' ? -1 : t > 900 && t < 1330 ? Math.floor((t - 900) / 31) % 7 : -1, off = inC(seg(t, go, go + 200));
+            S.forEach(i => { const u = seg(t, h(i) - 150, h(i)); if (u > 0) chain(K0, [inRow(i), lerp(Y - 44, 232, off)], outC(u), 1 - seg(t, go + 80, go + 220), 9, 26 * (1 - seg(t, h(i), h(i) + 120))); });
+            HELD.forEach((ic, i) => {
+              const s = S.includes(i), e = outBack(seg(t, i * 40, i * 40 + 320)), home = s ? 0 : inOut(seg(t, last + 520, last + 860)), k = e * (1 - home), fall = s ? inC(seg(t, go + S.indexOf(i) * 25, go + 460 + S.indexOf(i) * 25)) : 0, jolt = s ? 12 * env(t, h(i) - 10, h(i) + 30, h(i) + 60, h(i) + 260) * Math.cos((t - h(i)) / 22) : 0;
+              const x = lerp(PLATE.you[0], inRow(i), k), y = lerp(PLATE.you[1], Y, k) + jolt + 420 * fall, r = 43 * (.3 + .7 * k), a = seg(t, i * 40, i * 40 + 60) * (1 - seg(home, .9, 1)) * (1 - seg(fall, .85, 1));
+              if (s) { taken(ic, x, y, r, t, h(i), { a }); bound(x, y, r, t - h(i), a); add(() => burst((t - h(i) - 130) / 1000, { x, y, n: 16, speed: 260, life: .4, size: 2.4, shape: 'streak', colors: ['#ffd0a0', RED], seed: 60 + i })); } else medal(ic, x, y, r, { a, glow: .6 + .6 * env(t, last + 200, last + 300, last + 500, last + 700) });
+              if (run === i) add(() => { dot(x, y, 90, RED, .9); line(loop(hex(x, y, r * 1.2)), RED, 4); });
+            });
+            skull(t, ...K0, 78, 780, { a: seg(t, 300, 360) * (1 - seg(t, go + 150, go + 420)) }); pulse(t - 780, ...K0, 100, BAD); pulse(t - 860, ...K0, 100, BAD);
+            slam(c === 'all' ? 'ALL SEALED' : `${S.length} SEALED`, 676, 372, env(t, last + 270, last + 320, go - 60, go + 60), inC(seg(t, last + 250, last + 350)));
+          },
+          top(t) { edges(env(t, 500, 800, go, go + 500)); } });
+      }, SEAL_CASES],
+      blackout: ['Blackout', 'Your sigils lock into a honeycomb, all lit. The curse hits the middle and every light goes out: the field, the sigils, everything but the skull. Then one by one the ones you keep flicker back on. The rest never do, and the locks close on them together. You wait to find out which, so it hurts the most. Amplified, one tries to come back and dies.', c => {
+        const S = shut(c), keep = [0, 1, 2, 3, 4, 5, 6].filter(i => !S.includes(i)), on = i => 1500 + keep.indexOf(i) * 260, lock = keep.length ? 1500 + keep.length * 260 + 160 : 2260, go = lock + 780, C = [676, 440];
+        const lit = (i, t) => { if (t < 700) return 1; if (S.includes(i)) return c === 'all' && i === 3 ? .8 * (rnd(t / 45 | 0, 8) > .5 ? 1 : 0) * env(t, 1560, 1600, 1840, 1960) : 0; const u = t - on(i); return u < 0 ? 0 : u < 240 ? (rnd(u / 40 | 0, i, 5) > .45 ? 1 : .15) : 1; };
+        return scene(sealCurse(c), { icons: HELD, board: {}, end: go + 480, hit: 700, marks: [[700, 'lights out'], [1500, c === 'all' ? 'one tries' : 'who is left'], [lock, 'locks']], shake: [[700, 15], [lock, 10]], flash: [[700, .5]],
+          sounds: [[0, 'cyber_whoosh.mp3', .7, 1.1], [380, 'pack_clank.wav', .5, 1.4], [690, 'pack_thunder_clap.mp3', .8, .7], [700, 'pack_boom.wav', 1, .5], ...keep.map((i, j) => [on(i), 'cyber_popin.mp3', .8, 1 + j * .1]), ...(c === 'all' ? [[1570, 'cyber_popin.mp3', .5, .8], [1920, 'removecounter.wav', .8, .6]] : []), [lock - 90, 'chain.wav', 1, .8], [lock + 130, 'pack_clank.wav', 1, .7]],
+          // Over the panels: the whole screen goes dark (the overlayer).
+          top(t) {
+            const g = G(), dark = .94 * env(t, 690, 720, 1450, lock + 100) + .6 * env(t, 1450, lock + 100, go, go + 420); g.fillStyle = `rgba(2, 0, 6, ${Math.min(.94, dark)})`; g.fillRect(0, 0, 1280, 800); edges(.8 * env(t, lock - 40, lock + 40, go, go + 400));
+            const eye = env(t, 760, 1050, lock, lock + 250); if (eye > 0) { add(() => dot(676, 180, 260, RED, .35 * eye)); medal(null, 676, 180 + 4 * Math.sin(t / 160), 120, { bare: true, el: BAD, a: eye * (.75 + .2 * Math.sin(t / 90)) }); }
+            HELD.forEach((ic, i) => {
+              const s = S.includes(i), q = (i - 1) / 6 * TAU, far = i ? lerp(330, 86, outC(seg(t, i * 25, 400))) : 0, home = s ? 0 : inOut(seg(t, go - 60, go + 280)), fall = s ? inC(seg(t, go, go + 420)) : 0, x = lerp(C[0] + Math.cos(q) * far, PLATE.you[0], home), y = lerp(C[1] + Math.sin(q) * far, PLATE.you[1], home) + 460 * fall, r = 46 * (1 - .6 * home), a = seg(t, i * 25, i * 25 + 80) * (1 - seg(home, .85, 1)) * (1 - seg(fall, .85, 1)), l = lit(i, t);
+              medal(ic, x, y, r, { a: a * (t > 700 ? .34 + .66 * seg(t, lock - 60, lock) : 1), dull: t > 700 ? (t > lock ? .6 : 1) : 0, glow: 1 }); if (l > 0 && t > 700) medal(ic, x, y, r, { a: a * l, glow: 1.2 }); if (!s) pulse(t - on(i) - 240, x, y, r, YOU);
+              if (s) { bound(x, y, r, t - lock, a); if (t > lock) add(() => burst((t - lock - 130) / 1000, { x, y, n: 12, speed: 240, life: .4, size: 2.4, shape: 'streak', colors: ['#ffd0a0', RED], seed: 80 + i })); }
+            });
+            if (t < 700) { const e = inC(seg(t, 480, 700)); if (e > 0) medal(null, lerp(PLATE.opp[0], C[0], e), lerp(PLATE.opp[1], C[1], e), lerp(40, 80, e), { el: BAD, glow: 1.4 }); } pulse(t - 700, ...C, 150, BAD); pulse(t - 780, ...C, 150, BAD);
+          } });
+      }, SEAL_CASES],
+      wax: ['Wax seals', 'The skull is the stamp. It hops along the row and comes down on each sigil it wants, leaving a blob of red wax with its face in it. Quicker and nastier-funny, less grand: a curse enjoying itself. The one idea without the chains.', c => {
+        const S = shut(c), gap = c === 'all' ? 170 : 270, h = i => 780 + S.indexOf(i) * gap, last = 780 + (S.length - 1) * gap, go = last + 620, Y = 470;
+        const wax = (x, y, r, u, seed, a) => { if (u <= 0 || a <= 0) return; const k = outBack(seg(u, 0, 130)), g = G(), blob = m => Array.from({ length: 22 }, (_, i) => { const q = i / 22 * TAU, d = r * m * k * (.84 + .16 * Math.sin(q * 3 + seed) + .08 * Math.sin(q * 5 + seed * 2)); return [x + Math.cos(q) * d, y + Math.sin(q) * d]; }); g.save(); g.globalAlpha = a; poly(blob(1.0), '#5c0512'); poly(blob(.93), '#b01228'); g.beginPath(); g.arc(x, y, r * .62 * k, 0, TAU); g.fillStyle = '#8c0c1e'; g.fill(); g.strokeStyle = '#e8485e'; g.lineWidth = 2; g.stroke(); g.restore(); medal(null, x, y, r * .72 * k, { bare: true, a, el: { ...BAD, b: '#f0707f' } }); };
+        return scene(sealCurse(c), { icons: HELD, board: {}, end: go + 480, hit: 780, marks: [[780, 'first'], [last, 'last']], shake: S.map(i => [h(i), 7]), sounds: [[0, 'cyber_whoosh.mp3', .7, 1.1], [300, 'cyber_whoosh.mp3', .7, .7], ...S.flatMap((i, j) => [[h(i) - 6, 'pack_pad.wav', 1, .9 - j * .03], [h(i), 'pack_clank.wav', .5, .7]])], dim: dimmed(.55, 200, 600, go, go + 400),
+          world(t) {
+            HELD.forEach((ic, i) => { const s = S.includes(i), e = outBack(seg(t, i * 40, i * 40 + 320)), home = s ? 0 : inOut(seg(t, go - 100, go + 240)), k = e * (1 - home), fall = s ? inC(seg(t, go, go + 420)) : 0, dip = s ? 16 * env(t, h(i) - 5, h(i) + 25, h(i) + 50, h(i) + 200) : 0, x = lerp(PLATE.you[0], inRow(i), k), y = lerp(PLATE.you[1], Y, k) + dip + 440 * fall, r = 43 * (.3 + .7 * k), a = seg(t, i * 40, i * 40 + 60) * (1 - seg(home, .9, 1)) * (1 - seg(fall, .85, 1)); if (!s) return medal(ic, x, y, r, { a }); taken(ic, x, y, r, t, h(i), { a }); wax(x + r * .3, y + r * .5, r * .62, t - h(i), i * 1.7, a); burst((t - h(i)) / 1000, { x, y, n: 14, speed: 230, life: .5, size: 5, g: 620, colors: ['#b01228', '#7a0a1a'], seed: 90 + i }); });
+            // From the opponent's LP box, hop by hop, and back.
+            const stops = [[PLATE.opp[0], PLATE.opp[1], 300], ...S.map(i => [inRow(i), Y, h(i)]), [PLATE.opp[0], PLATE.opp[1], last + 520]], n = stops.findIndex(q => t < q[2]); if (n > 0) { const A = stops[n - 1], B = stops[n], wait = n > 1 ? 55 : 0, u = seg(t, A[2] + wait, B[2]), x = lerp(A[0], B[0], inOut(u)), y = lerp(A[1], B[1], u * u) - Math.sin(u * PI) * (n === 1 ? 40 : 110), sq = n > 1 ? 1 - seg(t, A[2], A[2] + 90) : 0; medal(null, x, y, 54 * (1 + .12 * sq), { el: BAD, glow: 1.2, a: Math.min(seg(t, 300, 360), n === stops.length - 1 ? 1 - seg(u, .85, 1) : 1) }); }
+            slam(c === 'all' ? 'ALL SEALED' : `${S.length} SEALED`, 676, 336, env(t, last + 180, last + 230, go - 60, go + 60), inC(seg(t, last + 160, last + 260)));
+          } });
+      }, SEAL_CASES],
+    } },
+
     phoenix: one('Phoenix Feather', 'rebirth', ['Rebirth', 'Your LP hit 0 and everything stops: colour drains, sound cuts. One feather drifts down. Where it lands, wings of fire open across the field and your LP climb back to 1,000. The longest effect here, and the most earned: it happens once a Duel, when you had lost. Sacred Phoenix opens a second pair of wings.', c => { const S = c === 'sacred' ? 'SacredPhoenix' : 'PhoenixFeather'; return scene([S, c === 'sacred' ? 'Sacred Phoenix' : 'Phoenix Feather', 'Once per Duel, if your LP become 0, your LP become 1,000 instead and you do not lose the Duel for having 0 LP.'], { board: { ...BOARD, om1: ID.jinn }, icons: [S, 'PhoenixFeather'], lpFrom: { you: 900 }, lps: [['you', -900, 200], ['you', 1000, 2150]], end: 3500, hit: 1900, marks: [[200, '0 LP'], [900, 'feather'], [1900, 'rebirth']], shake: [[200, 14], [1900, 13]], flash: [[1900, .55]], sounds: [[190, 'directattack.wav'], [200, 'damage.wav'], [900, 'pack_arcane.wav', .5, .8], [1880, 'pack_boom.wav'], [1900, 'pack_fire.wav', 1, .8], [2150, 'gainlp.wav']], dim: t => .82 * env(t, 260, 700, 1850, 1960) + .3 * env(t, 1900, 1960, 2700, 3300),
       // Over the panels: it takes the whole screen (the overlayer).
       fly(t) {

@@ -133,6 +133,7 @@ Lab: `sigil-fx.html`; the generic effects are in `sigil-fx.js`, the sigils with 
 - **What it does ends in the effect chosen for cards:** Gate, Pop, Fireballs, Stream, Stamp, Shatter, Cross cut.
 - **Generic:** activates, curse, several at once, Duel start, targets, used up; ATK / DEF, Special Summon, Tokens, Deck to hand, destroys, damage, gain LP; damage stopped, damage cut down, negates, a monster saved.
 - **Their own:** Phoenix Feather (and Sacred Phoenix), Retribution Ward, Straw Doll, Doomsday Clock, Chaos Orb, Four Elements, Immortal Dark Magic, Reversed Remedy, The Third Gate, Narrow Gate, Fusion Gate, Inferno Crown, Eye of the Typhoon, Solemn Relic, Undying Legion.
+- **Relic Seal** (the curse that negates half of your sigils, or all when amplified), at the start of the Duel: Chained up ★, Blackout or Wax seals. A sealed sigil is grey with a chain and padlock, its icon still in sight. `curse::sealed_now` says which are sealed; they never go in the Duel, so the UI has to ask the run.
 - **Core has no event yet** for damage a sigil stopped or cut, a monster it saved, or a sigil used up. Several at once needs a phase's events gathered first.
 
 ## Duelist unlocked
