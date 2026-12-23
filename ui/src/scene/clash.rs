@@ -78,7 +78,7 @@ pub enum Playing {
     Wreck(Wreck),
     Ruin(Ruin),
     Summon(SummonView),
-    /// An ace's cut-in: drawn over everything, by [`ace::cut_in`].
+    /// An ace's cut-in: drawn on the overlayer, by [`ace::cut_in`].
     CutIn(ace::CutIn),
     Cast(Cast),
     Field(crate::fx::FieldTurn),
@@ -288,7 +288,7 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
         Playing::Wreck(w) => d.wreck(w, home(w.ghost.at, w.ghost.defense), view.ms, 1.0, view.lights[0]),
         Playing::Ruin(r) => d.ruin(r, view.ms),
         Playing::Summon(s) => d.summon(s, view.ms, start),
-        Playing::CutIn(_) => {}
+        Playing::CutIn(_) => d.screen(summon::NIGHT, ace::dim(view.ms)),
         Playing::Cast(c) => d.cast(c, view.ms, start),
         Playing::Field(f) => d.surge(f, view.ms),
         Playing::Stamp(s) => d.stamp(s, view.ms),

@@ -214,6 +214,18 @@ pub struct Play {
     pub to: CardRef,
 }
 
+/// The scene, drawn.
+pub struct Frame {
+    /// The field, its effects and the HUD: under the duel screen's panels.
+    pub field: Canvas,
+    /// The overlayer, only while something is on it: a clear frame to lay
+    /// over the panels (the card info on the left covers the field's edge),
+    /// for effects that take the whole screen.
+    pub over: Option<Canvas>,
+    /// Cards are still moving: another frame should follow.
+    pub moving: bool,
+}
+
 pub struct Renderer {
     gpu: Gpu,
     pub textures: Textures,
@@ -897,15 +909,14 @@ impl Renderer {
         self.left_for_pile.extend(left_from(&self.animator, g, now).map(|from| (*g, from)));
     }
 
-    /// Render the scene at `w` x `h` pixels. Also returns whether cards are
-    /// still moving, i.e. whether another frame should follow.
-    pub fn render(&mut self, w: usize, h: usize, view: &View) -> Result<(Canvas, bool), String> {
+    /// Render the scene at `w` x `h` pixels.
+    pub fn render(&mut self, w: usize, h: usize, view: &View) -> Result<Frame, String> {
         self.render_at(w, h, view, Instant::now())
     }
 
     /// [`Renderer::render`] as of `now` (a scenario's clock, so runs
     /// without a window don't wait for real time).
-    pub fn render_at(&mut self, w: usize, h: usize, view: &View, now: Instant) -> Result<(Canvas, bool), String> {
+    pub fn render_at(&mut self, w: usize, h: usize, view: &View, now: Instant) -> Result<Frame, String> {
         let cam = Camera::new(w as f32, h as f32);
         // Cards that came onto the field from no Deck (Tokens) were never
         // preloaded: load their art now.
@@ -932,6 +943,8 @@ impl Renderer {
             let _s = duel_core::prof::span("scene.build");
             build(&self.textures, &mut self.animator, &cam, view, now)
         };
+        // The overlayer's.
+        let mut on_top = Vec::new();
         let over = view.fx.clash.as_ref().is_some_and(|c| c.under_badges());
         if !over && !view.fx.standing.is_empty() {
             let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
@@ -947,7 +960,7 @@ impl Renderer {
             items.extend(clash::draw(c, &cam, &self.textures, dot, start, &self.left_for_pile));
             if let clash::Playing::CutIn(v) = &c.playing {
                 let art = self.textures.art(v.card, &mut self.gpu);
-                items.extend(clash::ace::cut_in(v, c.ms, c.lights[0], &cam, &self.textures, dot, art, &mut self.font));
+                on_top.extend(clash::ace::cut_in(v, c.ms, c.lights[0], &cam, &self.textures, dot, art, &mut self.font));
             }
         }
         if !view.fx.clash.as_ref().is_some_and(|c| matches!(c.playing, clash::Playing::Travel(_))) {
@@ -991,12 +1004,14 @@ impl Renderer {
         {
             let _s = duel_core::prof::span("scene.font_sync");
             self.font.sync(&mut self.gpu, &mut items);
+            self.font.sync(&mut self.gpu, &mut on_top);
         }
-        let canvas = {
-            let _s = duel_core::prof::span("scene.gpu_draw");
-            self.gpu.draw(&cam, &items)?
-        };
-        Ok((canvas, self.animator.busy(now)))
+        let _s = duel_core::prof::span("scene.gpu_draw");
+        Ok(Frame {
+            field: self.gpu.draw(&cam, &items)?,
+            over: if on_top.is_empty() { None } else { Some(self.gpu.draw_clear(&cam, &on_top)?) },
+            moving: self.animator.busy(now),
+        })
     }
 
 
@@ -1519,20 +1534,41 @@ mod tests {
         }
         let duel = sample_duel();
         let mut r = renderer(&duel);
-        let (a, busy) = r.render(1280, 800, &view(&duel)).unwrap();
+        let Frame { field: a, over, moving: busy } = r.render(1280, 800, &view(&duel)).unwrap();
+        assert!(over.is_none(), "nothing on the overlayer");
         assert_eq!((a.w, a.h, a.px.len()), (1280, 800, 1280 * 800 * 4));
         assert!(!busy, "nothing moves on the first frame");
         let pixels = a.px.as_chunks::<4>().0;
         assert!(pixels.iter().all(|p| p[3] == 255), "opaque");
         assert!(pixels.iter().any(|p| *p != pixels[0]), "not a blank frame");
-        let (b, _) = r.render(1280, 800, &view(&duel)).unwrap();
+        let b = r.render(1280, 800, &view(&duel)).unwrap().field;
         assert!(a.px == b.px, "deterministic");
 
         // Hovering a hand card starts a lift animation.
         let mut v = view(&duel);
         v.hover = Some(CardRef::hand(HUMAN, 0));
-        let (_, busy) = r.render(1280, 800, &v).unwrap();
-        assert!(busy);
+        assert!(r.render(1280, 800, &v).unwrap().moving);
+    }
+
+    /// An ace's cut-in is on the overlayer, so the card info doesn't cover it.
+    #[test]
+    fn a_cut_in_is_drawn_over_the_panels() {
+        if !art() {
+            return;
+        }
+        let duel = sample_duel();
+        let mut r = renderer(&duel);
+        let mut v = view(&duel);
+        let cut = clash::ace::CutIn { card: 46986414, name: "Dark Magician".into(), level: 7, atk: 2500, def: 2100 };
+        v.fx.clash = Some(clash::ClashView { playing: clash::Playing::CutIn(cut), ms: 700.0, lights: [clash::lights(Some("dark")); 2], tokens: Vec::new() });
+        let f = r.render(1280, 800, &v).unwrap();
+        let (mut field, over) = (f.field, f.over.expect("the cut-in"));
+        let at = |c: &Canvas, x: usize, y: usize| c.px.as_chunks::<4>().0[y * 1280 + x];
+        assert_eq!(at(&over, 20, 390)[3], 255, "the band runs to the left edge, where the card info is");
+        assert_eq!(at(&over, 640, 100)[3], 0, "clear outside the band");
+        let was = at(&field, 640, 100);
+        field.lay(&over);
+        assert_eq!((at(&field, 20, 390), at(&field, 640, 100)), (at(&over, 20, 390), was));
     }
 
     #[test]
@@ -1642,7 +1678,7 @@ mod tests {
         });
         r.render(1280, 800, &v).unwrap(); // warm-up (pipeline, targets)
         let t0 = std::time::Instant::now();
-        let (c, _) = r.render(1280, 800, &v).unwrap();
+        let c = r.render(1280, 800, &v).unwrap().field;
         eprintln!("render: {:?}", t0.elapsed());
         let mut rgba = c.px.clone();
         for p in rgba.as_chunks_mut::<4>().0 {

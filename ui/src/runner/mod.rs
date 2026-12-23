@@ -184,7 +184,7 @@ impl HeadlessHost {
         let now = self.now;
         let b = self.battle.as_ref().expect("scenario{} has set up the duel");
         let selectable = b.selectable();
-        let (canvas, moving) = self.renderer.render_at(SIZE.0, SIZE.1, &View {
+        let mut frame = self.renderer.render_at(SIZE.0, SIZE.1, &View {
             duel: &b.duel,
             hover: b.hover,
             selectable: &selectable,
@@ -198,7 +198,10 @@ impl HeadlessHost {
             hud: Some(build_hud(b, now)),
             scale: 1.0,
         }, now)?;
-        Ok((canvas.px, moving))
+        if let Some(over) = &frame.over {
+            frame.field.lay(over);
+        }
+        Ok((frame.field.px, frame.moving))
     }
 }
 

@@ -96,6 +96,19 @@ pub struct Canvas {
     pub px: Vec<u8>,
 }
 
+impl Canvas {
+    /// Lay `over` (the same size, from [`Gpu::draw_clear`]) on this opaque
+    /// frame, as gpui does on screen.
+    pub fn lay(&mut self, over: &Canvas) {
+        for (p, o) in self.px.as_chunks_mut::<4>().0.iter_mut().zip(over.px.as_chunks::<4>().0) {
+            let a = o[3] as u32;
+            for (v, &o) in p[..3].iter_mut().zip(o) {
+                *v = ((o as u32 * a + *v as u32 * (255 - a) + 127) / 255) as u8;
+            }
+        }
+    }
+}
+
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct Vertex {

@@ -90,6 +90,7 @@ impl AppView {
             .children(chain_badge)
             .children(menu)
             .children(b.result_text().is_none().then_some(menu_button))
+            .children(scene::over_layer(self.over_frame.clone()))
             .children(list)
             .children(pick_grid)
             .children(result)

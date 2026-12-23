@@ -73,16 +73,20 @@ fn within(pts: &[P2], of: &[P2]) -> Vec<P2> {
     out
 }
 
-/// Draw items for a cut-in, `ms` in, over everything on the field. `art`:
-/// the card's artwork.
+/// How dark the field is behind a cut-in, `ms` in. (Its Summon goes on from
+/// there.)
+pub(super) fn dim(ms: f32) -> f32 {
+    DIM * out_cubic(seg(ms * 1.25, 0.0, 200.0))
+}
+
+/// Draw items for a cut-in's band, `ms` in, for the overlayer
+/// (`scene::Frame::over`). `art`: the card's artwork.
 #[allow(clippy::too_many_arguments)]
 pub fn cut_in(v: &CutIn, ms: f32, l: Lights, cam: &Camera, t: &Textures, dot: TexId, art: Option<TexId>, font: &mut Font) -> Vec<DrawItem> {
     let k = cam.height / 800.0;
     let mut d = Draw { cam, t, dot, k, tokens: &[], items: Vec::new() };
     let t = ms * 1.25;
     let (o, c) = (out_cubic(seg(t, 0.0, 200.0)), in_cubic(seg(t, 1240.0, 1400.0)));
-    // (Its Summon goes on from there.)
-    d.screen(NIGHT, DIM * o);
     if o * (1.0 - c) <= 0.003 {
         return d.items;
     }
@@ -483,7 +487,7 @@ mod tests {
             let (cam, t) = (Camera::new(w, h), Textures::fake());
             let mut at = |ms| cut_in(&v, ms, glow(Element::Divine), &cam, &t, TexId::fake(9), Some(TexId::fake(8)), &mut font);
             assert!(at(600.0).len() > 100);
-            assert!(at(1120.0).iter().all(|i| matches!(i, DrawItem::Screen { .. })));
+            assert!(at(1120.0).is_empty());
         }
     }
 
