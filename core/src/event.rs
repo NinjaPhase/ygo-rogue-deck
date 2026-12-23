@@ -101,6 +101,9 @@ pub enum Event {
     BattlePhaseEnded { player: PlayerId },
     /// A die was rolled for `player`'s effect.
     DiceRolled { player: PlayerId, result: u8 },
+    /// `player`'s LP were 0 and their sigil `card` (its id: `sigil`) made
+    /// them `lp` instead (Phoenix Feather).
+    SavedAtZero { player: PlayerId, card: CardId, sigil: String, lp: i32 },
     /// The attack of `player`'s monster was negated.
     AttackNegated { player: PlayerId },
     /// The current attack changed: now `attacker` (zone) attacks `target`,

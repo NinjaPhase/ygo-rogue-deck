@@ -628,9 +628,9 @@ impl RogueRun {
         self.spent_sigils.clear();
         // Copycat Mirror chooses again before the next duel.
         self.copy_choice = None;
-        if stats.phoenix_used {
+        if !stats.saved_by.is_empty() {
             let spent: Vec<(String, String)> =
-                self.owned(data).filter(|s| s.consumed_on_save).map(|s| (s.id.clone(), s.name.clone())).collect();
+                self.held(data).filter(|s| s.consumed_on_save && stats.saved_by.contains(&s.id)).map(|s| (s.id.clone(), s.name.clone())).collect();
             self.spent_sigils = spent.iter().map(|(_, name)| name.clone()).collect();
             let ids: Vec<String> = spent.into_iter().map(|(id, _)| id).collect();
             self.sigils.retain(|id| data.sigil(id).is_none_or(|s| !ids.contains(&s.id)));
@@ -1341,7 +1341,7 @@ impl RogueRun {
                 score.lines.push(line(&s.name, format!("won at {lp} LP"), s.clutch_coins as i32));
                 score.total += s.clutch_coins;
             }
-            if s.saved_coins > 0 && stats.phoenix_used {
+            if s.saved_coins > 0 && stats.saved_by.contains(&s.id) {
                 score.lines.push(line(&s.name, "saved you".into(), s.saved_coins as i32));
                 score.total += s.saved_coins;
             }

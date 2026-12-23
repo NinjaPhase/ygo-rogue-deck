@@ -850,5 +850,34 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `demonic-pact` - The cost prevented is one "Pandemonium" spared and the
   player chose not to pay. "For an Archfiend card" is the card whose cost it
   is, not Chain Energy's or a Jammer's LP. As upstream. (for review)
+- `coin-and-die-sigils` - They apply to every coin a player tosses and every
+  die they roll, for any card or sigil: the player whose effect tosses it, in
+  Dice Jar each player for their own die, for an "Archfiend" its controller.
+  The order: Divine Gambler's player chooses the result (one for all the coins
+  or dice tossed together, asked before the toss and after a call), else it
+  is random with the weights; then each player who can have it tossed again is
+  asked, the turn player first, Let's Go Gambling before Second Coin Toss or
+  Dice Re-Roll. One tossed again is chosen or weighted again. Let's Go
+  Gambling tosses only its player's own again, one use a turn for all copies,
+  and saying no uses nothing. As upstream, but there Dice Jar's dice are all
+  the user's. (for review)
+- `graceful-and-skull-dice` - It answers the first die whose result stands
+  each turn, not one that is rolled again; of dice rolled together, the first.
+  It goes on the chain after the effect that rolled. (for review)
+- `jesters-coin` - The last toss applies to all monsters its player controls,
+  whenever they came, until their next Standby Phase tosses again. Before the
+  first toss there is no change. As upstream. (for review)
+- `phoenix-feather` - LP really become 0, then 1,000 at once: by battle,
+  effect, cost or "lose LP", and by Self-Destruct Button, where only the other
+  player then loses. The damage counts as inflicted. It isn't LP gained, so
+  nothing changes or answers it. It doesn't save from any other loss (no card
+  to draw, Exodia). With two such sigils the first one owned is used first,
+  and only the one that saved its player is used up or pays its coins. As
+  upstream. (for review)
+- `counts-across-duels` - Ritual Scar and Grand Ritual Altar share one count
+  of the Ritual Summons made while the run has either; a Ritual Summon counts
+  for the boost at once. Ominous Clock counts every turn of every Duel, both
+  players', this turn included, while the run has it. A Duel that is lost or
+  left counts nothing toward another. As upstream. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

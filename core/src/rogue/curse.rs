@@ -128,7 +128,7 @@ impl CurseDef {
     pub fn duel_card(&self, db: &CardDb, amplified: bool) -> Option<SigilCard> {
         let own = Some(amplified_key(&self.id)).filter(|k| amplified && db.sigil_scripted(k));
         let id = own.unwrap_or_else(|| self.id.clone());
-        db.sigil_scripted(&id).then(|| SigilCard { id, name: self.name.clone(), choice: None })
+        db.sigil_scripted(&id).then(|| SigilCard { id, name: self.name.clone(), choice: None, carried: 0 })
     }
 }
 

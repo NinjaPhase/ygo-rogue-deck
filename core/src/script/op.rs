@@ -890,6 +890,12 @@ pub mod calls {
         // It is the first Standby Phase of the effect's user this Duel
         // (Twin Eyes).
         ("first_standby_phase", "", 'b'),
+        // What the run counted for this sigil in earlier Duels (Ritual Scar).
+        ("carried", "", 'i'),
+        // The Ritual Summons they performed this Duel.
+        ("ritual_summons", "p", 'i'),
+        // The number of this turn, both players' counted.
+        ("turn_count", "", 'i'),
         // They can pay that much LP (always under Reversed Remedy).
         ("can_pay_lp", "pi", 'b'),
         // They paid LP for the first time this Duel just now (Solar
@@ -1926,7 +1932,7 @@ pub mod rule {
     pub const BATTLE_DAMAGE_DOUBLED_WITH: u16 = 250;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage"];
+    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2550,7 +2556,7 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 18] = [
+pub const SIGIL_EVENTS: [u16; 19] = [
     event::DUEL_START,
     event::SUMMONED,
     event::ACTIVATED,
@@ -2569,6 +2575,7 @@ pub const SIGIL_EVENTS: [u16; 18] = [
     event::LP_GAINED,
     event::LP_LOST,
     event::LP_COST_PREVENTED,
+    event::ROLLED_DIE,
 ];
 
 /// What a sigil or curse changes for its player (`continuous::PLAYERS_RULE`).
@@ -2586,6 +2593,16 @@ pub mod players_rule {
     pub const ONLY_DRAWS: i32 = 4;
     /// They can't Tribute Summon or Tribute Set (Fusion Fever).
     pub const NO_TRIBUTE_SUMMONS: i32 = 5;
+    /// The face chosen for the sigil counts as `n` faces of their coins
+    /// (Weighted Coins).
+    pub const WEIGHTED_COINS: i32 = 6;
+    /// The number chosen for the sigil counts as `n` sides of their dice
+    /// (Weighted Dice).
+    pub const WEIGHTED_DICE: i32 = 7;
+    /// They choose the results of their tosses and rolls (Divine Gambler).
+    pub const CHOOSES_RESULTS: i32 = 8;
+    /// Once per turn, they can toss or roll again (Let's Go Gambling).
+    pub const TOSSES_AGAIN: i32 = 9;
     pub const NAMES: [(&str, i32); 4] =
         [("opening_hand", OPENING_HAND), ("hand_limit", HAND_LIMIT), ("hand_limit_change", HAND_LIMIT_CHANGE), ("extra_normal_draw", EXTRA_NORMAL_DRAW)];
 }
@@ -2633,6 +2650,9 @@ pub mod lp_rule {
     pub const SPELL_COST: i32 = 7;
     pub const TRAP_COST: i32 = 8;
     pub const MONSTER_COST: i32 = 9;
+    /// `saved_at_zero($user, 1000)`: LP that become 0 become `n` instead
+    /// (Phoenix Feather).
+    pub const SAVES: i32 = 10;
 }
 
 /// What `race_everywhere(...)` and the like make monsters.
@@ -2672,6 +2692,9 @@ pub mod event {
     /// A sigil's `lp_cost_prevented(<whose>)`: "Pandemonium" spared them the
     /// LP of the monster it is about (Demonic Pact).
     pub const LP_COST_PREVENTED: u16 = 191;
+    /// A sigil's `rolled_die(<whose>)`: they rolled a die, and its result
+    /// stands (`$event.amount`: the first one's, of dice rolled together).
+    pub const ROLLED_DIE: u16 = 192;
     /// A sigil's `duel_start()`: the first turn's Draw Phase starts, the
     /// opening hands dealt. Each sigil hears it for its own player.
     pub const DUEL_START: u16 = 84;

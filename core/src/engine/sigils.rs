@@ -66,6 +66,13 @@ pub(super) struct SigilState {
     pub(super) lp_from: Option<CardRef>,
     /// How many Standby Phases each player has had this Duel.
     pub(super) standbys: [u32; 2],
+    /// The last turn each player tossed or rolled again for Let's Go
+    /// Gambling.
+    pub(super) gambled: [Option<u32>; 2],
+    /// Each player's Ritual Summons this Duel.
+    pub(super) rituals: [u32; 2],
+    /// How often a sigil kept LP that became 0 from ending the Duel.
+    pub(super) saves: u32,
 }
 
 impl Duel {

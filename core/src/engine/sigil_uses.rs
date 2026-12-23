@@ -96,8 +96,13 @@ impl Duel {
 
     /// What the player of the sigil at `at` chose as they gained it.
     pub(super) fn sigil_choice(&self, at: CardRef) -> Option<String> {
+        self.sigil_card(at)?.choice.clone()
+    }
+
+    /// The sigil at `at` as its player brought it into the Duel.
+    pub(super) fn sigil_card(&self, at: CardRef) -> Option<&SigilCard> {
         let n = self.card_at(at)?.checked_sub(super::SIGIL_ID_BASE)? as usize;
-        self.cfg.sigils.iter().flatten().nth(n)?.choice.clone()
+        self.cfg.sigils.iter().flatten().nth(n)
     }
 
     /// The card at `r` is an "`archetype`" card: by its name, or its text,
@@ -486,6 +491,7 @@ impl Duel {
         // Shown as a Ritual Summon, not a plain Special Summon.
         if let Some(e) = ev.iter_mut().rev().find(|e| matches!(e, Event::SpecialSummon { card, zone: z, .. } if *card == id && *z == zone)) {
             *e = Event::RitualSummon { player: me, card: id, zone };
+            self.lasting.sigils.rituals[me] += 1;
         }
         // By a card its text doesn't name: a Ritual Summon all the same.
         if let Some(m) = self.players[me].monsters[zone].as_mut() {

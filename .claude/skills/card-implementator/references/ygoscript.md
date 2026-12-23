@@ -670,7 +670,8 @@ curse frailty {
   sigil (its data's `choose`: DNA Rewrite, and the only one for an archetype,
   Name Changer). Every `race`, `attribute` and `archetype(...)` filter, Fusion
   Material and search sees it. Choosing "Toon" makes them pass `toon` too.
-  In a test, set `SigilCard::choice` (`core/tests/it/sigils_traits.rs`).
+  In a test, set `SigilCard::choice` (`core/tests/it/sigils_traits.rs`), and
+  `SigilCard::carried` for `carried()` (`core/tests/it/sigils_luck.rs`).
 - **Lasting rules used a number of times:** `limit:` with `continuous:`, in an
   effect of its own ("Once per turn, a Defense Position monster you control
   cannot be destroyed by battle": Gaia Plate). It holds until it is used up,
@@ -725,6 +726,29 @@ curse frailty {
   - `activation_cost(spell, 300)`, `trap` or `monster`: the LP its player pays
     to activate one, before the card's own cost. "monster" is any monster
     effect that activates.
+  - `saved_at_zero($user, 1000)` with `limit: once_per_duel`: "if your LP
+    become 0, your LP become 1,000 instead and you do not lose the Duel" (rule
+    `phoenix-feather`). The run then uses the sigil up (`consumed_on_save` in
+    its data) or pays its `saved_coins`.
+- **Coins and dice** (rule `coin-and-die-sigils`), each in a `continuous:`
+  list, for the sigil's own player. Every toss and roll goes through
+  `core/src/engine/luck.rs`, so they work on every card's:
+  - `weighted_coins(chosen(), 2)`, `weighted_dice(chosen(), 3)`: the face or
+    number they chose as they gained the sigil (the data's `choose`, `pick:
+    coin` or `die`) is that many times as likely.
+  - `tosses_again_once_per_turn()`: Let's Go Gambling.
+  - `chooses_results()`: Divine Gambler.
+- **What the run counted in earlier Duels** (rule `counts-across-duels`):
+  `carried()` is the sigil's number from before this Duel, to add to this
+  Duel's own: `ritual_summons($user)` (their Ritual Summons this Duel) or
+  `turn_count()` (this turn's number). `boost(controlled, 100, 0, per =
+  carried() + ritual_summons($user))` (Ritual Scar). Which count a sigil gets
+  is in `RogueRun::duel_card` (`core/src/rogue/choice.rs`): another sigil that
+  counts needs a line there, and its count kept in `RogueRun::record_duel`.
+- **A result kept until the next one:** `remember(n)` in a sigil's effect
+  keeps a number for its `declared()` all Duel (0 or more; -1 before the
+  first). Jester's Coin: `remember(toss_coins(1) + 1)`, then
+  `boost(controlled, 300, 300, while = declared() == 2)`.
 - **`cannot_tribute_summon()`** (`continuous:`): "You cannot Tribute Summon or
   Tribute Set monsters".
 - **For a trigger:** `first_lp_payment($user)` (this is their first LP payment
@@ -774,8 +798,8 @@ curse frailty {
   hand (Shadow of Anubis); Tributes follow.
 - `can_attack_when_summoned(<filter>)`: those monsters attack the turn they
   are Summoned though their own effect says they can't (Toon Kingdom).
-- **Not yet:** weighted coins and dice. Don't script a sigil that needs one,
-  or the game would offer it with that part missing (rule `no-shortcuts`).
+- **Something the engine can't do yet:** don't script the sigil, or the game
+  would offer it with that part missing (rule `no-shortcuts`).
 - **A sigil about a card with no script** waits for that card: nobody can own it, so it would do nothing.
 - **What the run does** (coins, the shop, starting LP, turn order) stays in
   the sigil's JSON (`run`, `start_lp`...), not in the script.
@@ -815,6 +839,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `when(lp_paid($user))` | the card it was paid for (none for Chain Energy's and the Jammers' LP) | the LP paid |
 | `when(lp_gained($user))`; `except = echoes`: not by any effect of a sigil that has this same condition (Healing Echo, Vampire's Feast) | the card whose effect gave them | the LP gained |
 | `when(lp_lost($user))`: to damage or a cost, not to "lose LP" | | the LP lost |
+| `when(rolled_die($user))`: any die of theirs, once its result stands; once for dice rolled together | | the result (the first die's) |
 | `when(lp_cost_prevented($user))`: "Pandemonium" spares them an "Archfiend" monster's LP and they don't pay | the monster | the LP |
 | `when(took_effect_damage($user))` | | the damage |
 | `when(took_effect_damage($opp, by = $user))`: "you inflict effect damage to your opponent"; `except = echoes`: not by any effect of a sigil that has this same condition (Damage Echo) | | the damage |

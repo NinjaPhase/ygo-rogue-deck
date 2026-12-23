@@ -38,7 +38,7 @@ mod types;
 mod ctx;
 mod util;
 pub use types::*;
-use ctx::{Ctx, Tossed};
+use ctx::Ctx;
 use sigils::News;
 pub use util::*;
 
@@ -59,6 +59,7 @@ mod script;
 mod last_turn;
 mod counters;
 mod returns;
+mod luck;
 mod restrict;
 mod sigils;
 mod sigil_damage;
@@ -1214,6 +1215,11 @@ impl Duel {
             return Action::Declare { index: 0 };
         }
         if *kind == DeclareKind::Option {
+            // Divine Gambler's die: 6 is the best for most cards (Heads is
+            // first, as the AI calls it).
+            if self.lasting.rolling.is_some() && options.len() == 6 {
+                return Action::Declare { index: 5 };
+            }
             // Reasoning: the Level most monsters have.
             let index = if options.len() == 12 && options[0] == "Level 1" { 3 } else { 0 };
             return Action::Declare { index };

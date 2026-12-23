@@ -258,6 +258,17 @@ impl Duel {
             // The effect of a Union Monster that is an Equip Card: its
             // player said which, and chooses its targets if it has any.
             // Which of their effects goes on the chain next.
+            // Divine Gambler.
+            Action::Declare { index } if self.lasting.rolling.is_some() => {
+                if let Some((player, card, _, options, values)) = self.declaring.take() {
+                    let label = options.get(index as usize).cloned().unwrap_or_default();
+                    ev.push(Event::Declared { player, card, label });
+                    if let Some(roll) = self.lasting.rolling.as_mut() {
+                        roll.chosen[player] = values.get(index as usize).map(|&v| v as u8);
+                    }
+                }
+                self.resolve_chain(ev);
+            }
             Action::Declare { index } if self.lasting.sigils.ordering.is_some() => {
                 let options = self.lasting.sigils.ordering.take().unwrap_or_default();
                 self.ordered(options, index as usize);
@@ -364,7 +375,7 @@ impl Duel {
                 {
                     ctx.answers.push(yes);
                 }
-                // Dice Re-Roll.
+                // Coins or dice tossed again.
                 if let Some(roll) = self.lasting.rolling.as_mut() {
                     if let Some((_, ctx)) = self.vm_suspended.as_mut() {
                         ctx.answers.pop();

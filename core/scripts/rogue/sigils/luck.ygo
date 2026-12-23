@@ -1,0 +1,30 @@
+// Sigils about coins and dice, and Phoenix Feather.
+
+sigil weighted_coins {
+    effect {
+        label: "Your coin tosses are twice as likely to land on the chosen face.";
+        continuous: [ weighted_coins(chosen(), 2) ];
+    }
+}
+
+sigil weighted_dice {
+    effect {
+        label: "Your die rolls are three times as likely to land on the chosen number.";
+        continuous: [ weighted_dice(chosen(), 3) ];
+    }
+}
+
+sigil lets_go_gambling {
+    effect {
+        label: "Once per turn, after you toss a coin or roll a die: You can toss or roll again. (This applies to all Let's Go Gambling sigils.)";
+        continuous: [ tosses_again_once_per_turn() ];
+    }
+}
+
+sigil phoenix_feather {
+    effect {
+        label: "Once per Duel, if your LP become 0, your LP become 1,000 instead and you do not lose the Duel for having 0 LP.";
+        limit: once_per_duel;
+        continuous: [ saved_at_zero($user, 1000) ];
+    }
+}

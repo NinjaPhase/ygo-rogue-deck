@@ -289,9 +289,9 @@ pub(super) struct Lasting {
     pub(super) answered: Vec<(Tracked, usize, u32)>,
     /// `picking` is the cards over Spatial Collapse's limit.
     pub(super) choosing_excess: bool,
-    /// Dice rolled that a player may have rolled again, and the card that
-    /// lets them.
-    pub(super) rolling: Option<Rolling>,
+    /// Coins or dice a player is asked about, and the card that lets them
+    /// have dice rolled again.
+    pub(super) rolling: Option<super::luck::Rolling>,
     pub(super) redo_card: CardId,
     /// Dora of Fate: who, the Level selected, the turn it applies in, the
     /// card.
@@ -357,16 +357,6 @@ pub(super) struct Lasting {
     /// Cards drawn by card effects while a Greed was face-up: (that card,
     /// the player, the turn, how many).
     pub(super) effect_draws: Vec<(Uid, PlayerId, u32, u32)>,
-}
-
-/// Dice rolled, waiting on whether they are rolled again.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Rolling {
-    pub(super) results: Vec<u8>,
-    /// Who is being asked, and what they said.
-    pub(super) asked: Option<PlayerId>,
-    pub(super) answer: Option<bool>,
-    pub(super) declined: Vec<PlayerId>,
 }
 
 /// What happened to the cards of one of [`Lasting::groups`].

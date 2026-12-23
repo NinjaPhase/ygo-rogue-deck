@@ -234,14 +234,37 @@ impl Duel {
     /// `more` for each time it already did, and what it stopped since.
     pub(super) fn clock_strikes(&mut self, at: CardRef, p: PlayerId, n: i32, more: i32, ev: &mut Vec<Event>) {
         let Clock { strikes, stored } = *self.clock(at);
-        let before = self.players[p].lp;
+        let before = (self.players[p].lp, self.lasting.sigils.saves);
         self.effect_damage(p, n + more * strikes + stored, ev);
         // Damage that was stopped, or was LP instead, isn't inflicted.
-        if self.players[p].lp < before {
+        if self.lost_since(p, before) {
             let c = self.clock(at);
             c.strikes += 1;
             c.stored = 0;
         }
+    }
+
+    /// `p` lost LP since they had `was` (their LP, `sigils.saves`): one
+    /// saved at 0 may have more now.
+    pub(super) fn lost_since(&self, p: PlayerId, was: (i32, u32)) -> bool {
+        self.players[p].lp < was.0 || self.lasting.sigils.saves != was.1
+    }
+
+    /// `p`'s LP are 0: the first of their sigils that has them become more
+    /// instead (Phoenix Feather) does, and the Duel goes on.
+    pub(super) fn saved_at_zero(&mut self, p: PlayerId, ev: &mut Vec<Event>) -> bool {
+        if self.players[p].lp > 0 {
+            return true;
+        }
+        let to = std::cell::Cell::new(0);
+        let Some(s) = self.stopper(lp_rule::SAVES, p, |n| { to.set(n); true }) else { return false };
+        self.use_stopper(s);
+        self.lasting.sigils.saves += 1;
+        let lp = to.get();
+        self.players[p].lp = lp;
+        let (card, sigil) = (self.card_at(s.0).unwrap_or_default(), self.sigil_card(s.0).map(|c| c.id.clone()).unwrap_or_default());
+        ev.push(Event::SavedAtZero { player: p, card, sigil, lp });
+        true
     }
 
     // --------------------------------------------------------------- gains

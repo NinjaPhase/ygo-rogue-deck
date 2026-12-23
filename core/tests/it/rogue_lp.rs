@@ -193,7 +193,7 @@ fn the_lp_sigils_read_as_theirs() {
     assert_eq!(text("jade_pendant"), "Heal 1,000 LP after each victory.");
     assert_eq!(text("diamond_ankh"), "Gain 2,000 LP now; healing cap becomes 10,000.");
     assert_eq!(text("broken_seal"), "Opponents start with 500 fewer LP.");
-    assert_eq!(text("phoenix_feather"), "Once per duel, if your LP would reach 0 they become 1000 instead. Consumed as soon as it saves you.");
+    assert_eq!(text("phoenix_feather"), "Once per Duel, if your LP become 0, your LP become 1,000 instead and you do not lose the Duel for having 0 LP. After this effect is applied, this sigil is consumed.");
     for id in [
         "silver_chalice", "red_medicine", "phoenix_iou", "ring_of_defense", "no_pain_no_gain",
         "life_shield", "fire_extinguisher", "desert_sunlight", "quiet_library", "healing_echo", "sanctuary_hymn",
@@ -211,7 +211,7 @@ fn a_used_phoenix_feather_leaves_the_run() {
     let data = data();
     let mut run = run_at(&data, 0, 8000, &["phoenix_feather", "jade_pendant"]);
     let mut st = ended_at(1000);
-    st.phoenix_used = true;
+    st.saved_by = vec!["phoenix_feather".into()];
     run.record_duel(true, &st, &data);
     assert_eq!(run.sigils, vec!["jade_pendant".to_string()]);
     assert_eq!(run.spent_sigils, vec!["Phoenix Feather".to_string()]);

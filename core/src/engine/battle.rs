@@ -635,13 +635,13 @@ impl Duel {
                     }
                     // Gravekeeper's Vassal's is effect damage.
                     let as_effect = self.damage_as_effect(source, to);
-                    let lp = self.players[to].lp;
+                    let was = (self.players[to].lp, self.lasting.sigils.saves);
                     self.lasting.damage_by = self.card_at(source).filter(|_| as_effect);
                     let before = std::mem::replace(&mut self.effect_player, as_effect.then_some(source.player));
                     self.take_damage(to, n, !as_effect, ev);
                     self.effect_player = before;
                     self.lasting.damage_by = None;
-                    if !as_effect && source.player != to && self.players[to].lp < lp {
+                    if !as_effect && source.player != to && self.lost_since(to, was) {
                         self.sigils_hear(crate::script::op::event::BATTLE_DAMAGE, to, 0, Some(source), News::amount(n));
                     }
                     // Relinquished: its controller's battle damage from its

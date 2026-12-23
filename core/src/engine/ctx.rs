@@ -42,19 +42,6 @@ pub(super) struct Ctx {
     /// The GY monsters a `special_summon` already Tributed for (Tyrant
     /// Dragon), while it waits on more answers.
     pub(super) grave_paid: Vec<CardRef>,
-    /// Coins tossed, waiting on whether they are tossed again (Second
-    /// Coin Toss): the results, the call (`call_coin()`), the player
-    /// asked and those who said no.
-    pub(super) tossed: Option<Tossed>,
-}
-
-/// A coin toss waiting on Second Coin Toss.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Tossed {
-    pub(super) results: Vec<bool>,
-    pub(super) called: Option<bool>,
-    pub(super) asked: Option<PlayerId>,
-    pub(super) declined: Vec<PlayerId>,
 }
 
 impl Ctx {
@@ -78,7 +65,6 @@ impl Ctx {
             paying: false,
             free_lp: false,
             grave_paid: Vec::new(),
-            tossed: None,
         }
     }
 }

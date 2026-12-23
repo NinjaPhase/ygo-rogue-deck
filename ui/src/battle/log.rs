@@ -541,6 +541,7 @@ impl Battle {
             }
             Event::DeckShuffled { player } => plain(vec![who(player), t(" shuffled the Deck")]),
             Event::BattlePhaseEnded { player } => plain(vec![whose(player), t(" Battle Phase ended")]),
+            Event::SavedAtZero { player, card: c, lp, .. } => plain(vec![whose(player), t(" LP became "), t(format!("{lp} instead of 0 (")), card(c), t(")")]),
             Event::DiceRolled { player, result } => plain(vec![who(player), t(format!(" rolled a {result}"))]),
         }
     }

@@ -2,7 +2,7 @@
 //! Emperor Dragon's oath, Sasuke Samurai #2, Spatial Collapse), and what
 //! they keep count of (cards banished together, Final Countdown).
 
-use super::lasting::{Countdown, EventKind, Rolling};
+use super::lasting::{Countdown, EventKind};
 use super::*;
 use crate::script::load::decode;
 use crate::script::op::{Op, rule};
@@ -426,43 +426,5 @@ impl Duel {
         }
         self.lasting.archfiend_rolls = 0;
         Some(false)
-    }
-
-    /// `n` dice rolled together for `me`'s effect, once no player wants them
-    /// all rolled again (Dice Re-Roll); `None` while one is asked
-    /// (`lasting.rolling`).
-    pub(super) fn rolls_kept(&mut self, me: PlayerId, n: usize, ev: &mut Vec<Event>) -> Option<Vec<u8>> {
-        let turn = self.turn;
-        let mut roll = match self.lasting.rolling.take() {
-            Some(r) => r,
-            None => Rolling { results: self.roll_dice(me, n, ev), asked: None, answer: None, declined: Vec::new() },
-        };
-        if let Some(q) = roll.asked.take() {
-            if roll.answer.take() == Some(true) {
-                if let Some(k) = self.lasting.dice_redo.iter().position(|&(p, t)| (p, t) == (q, turn)) {
-                    self.lasting.dice_redo.remove(k);
-                }
-                roll.results = self.roll_dice(me, n, ev);
-            } else {
-                roll.declined.push(q);
-            }
-        }
-        let next = [self.turn_player, opponent(self.turn_player)].into_iter().find(|q| !roll.declined.contains(q) && self.lasting.dice_redo.contains(&(*q, turn)));
-        let Some(q) = next else { return Some(roll.results) };
-        roll.asked = Some(q);
-        let shown: Vec<String> = roll.results.iter().map(|r| r.to_string()).collect();
-        self.asking = Some((q, self.lasting.redo_card, format!("The die roll is {}. Negate it and roll again?", shown.join(" and "))));
-        self.lasting.rolling = Some(roll);
-        None
-    }
-
-    fn roll_dice(&mut self, me: PlayerId, n: usize, ev: &mut Vec<Event>) -> Vec<u8> {
-        (0..n)
-            .map(|_| {
-                let result = rand::Rng::gen_range(&mut self.rng, 1..=6u8);
-                ev.push(Event::DiceRolled { player: me, result });
-                result
-            })
-            .collect()
     }
 }

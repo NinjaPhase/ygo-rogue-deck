@@ -37,9 +37,18 @@ pub struct SigilCard {
     /// Its name, as shown.
     pub name: String,
     /// What its player chose as they gained it (`chosen()`): a Type, as in
-    /// `effects::RACES` (DNA Rewrite), or an archetype (Name Changer).
+    /// `effects::RACES` (DNA Rewrite), an archetype (Name Changer), a coin's
+    /// face or a die's number (Weighted Coins, Weighted Dice).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub choice: Option<String>,
+    /// What its run counted for it in earlier Duels (`carried()`): Ritual
+    /// Summons (Ritual Scar, Grand Ritual Altar), turns (Ominous Clock).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub carried: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// Sigils and curses get card ids from here up in a Duel (real card ids are

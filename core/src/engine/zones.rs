@@ -792,7 +792,7 @@ impl Duel {
         let lp = (self.players[p].lp + delta).max(0);
         self.players[p].lp = lp;
         ev.push(Event::LpChanged { player: p, delta, lp, battle });
-        if lp == 0 {
+        if lp == 0 && !self.saved_at_zero(p, ev) {
             self.finish(DuelResult::Win { winner: opponent(p), reason: WinReason::LifePoints }, ev);
         }
         // Fire Princess: each gain (at once, no chain) deals the opponent

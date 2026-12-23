@@ -317,7 +317,7 @@ fn play_one(sh: &Shared, agents: &mut [RuleAgent; 2], g: usize) -> Result<Outcom
         d.truncate(n);
         d.extend(o.cards.iter().flat_map(|&c| [c; 3]));
     }
-    let sigils = [0, 1].map(|_| o.sigils.iter().map(|id| duel_core::SigilCard { id: id.clone(), name: id.clone(), choice: None }).collect::<Vec<_>>());
+    let sigils = [0, 1].map(|_| o.sigils.iter().map(|id| duel_core::SigilCard { id: id.clone(), name: id.clone(), choice: None, carried: 0 }).collect::<Vec<_>>());
     let cfg = DuelConfig { seed, first_player: (seed % 2) as usize, max_turns: Some(80), starting_lp, extra, sigils, ..Default::default() };
     let (mut duel, _) = Duel::new(db.clone(), decks, cfg).map_err(|e| e.to_string())?;
     let [x, y] = agents;

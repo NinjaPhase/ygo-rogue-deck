@@ -592,7 +592,7 @@ impl Fx {
     pub fn push_events(&mut self, events: &[Event], before: &[Player; 2], after: &[Player; 2]) {
         if self.instant {
             for e in events {
-                if let Event::LpChanged { player, lp, .. } = e {
+                if let Event::LpChanged { player, lp, .. } | Event::SavedAtZero { player, lp, .. } = e {
                     self.shown_lp[*player] = *lp;
                 }
             }
@@ -890,6 +890,10 @@ impl Fx {
                         LP,
                         Some(if *delta < 0 { Sfx::Damage } else { Sfx::Recover }),
                     )
+                }
+                Event::SavedAtZero { player, lp, .. } => {
+                    lp_now[*player] = *lp;
+                    Cue::new(CueKind::Lp { player: *player, from: 0, to: *lp, shake: false }, LP, Some(Sfx::Recover))
                 }
                 Event::DuelEnd { result } => Cue::new(
                     CueKind::Banner(

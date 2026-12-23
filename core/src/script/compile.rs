@@ -668,7 +668,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
-    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen", "opening_hand", "hand_limit_change", "extra_normal_draw", "only_draws_from_deck", "can_attack_when_summoned", "level_four_in_hand", "first_standby_phase", "can_pay_lp", "first_lp_payment", "declared_attack", "clock_strikes", "cost_prevented", "battle_damage_doubled_with", "battle_damage_taken", "effect_damage_taken", "damage_taken", "effect_damage_inflicted", "lp_gains", "cannot_gain_lp", "effect_damage_less", "stops_battle_damage", "stops_effect_damage", "battle_damage_becomes_effect_damage", "lp_changes_reversed", "effects_reversed", "activation_cost", "cannot_tribute_summon", "lp_lost", "lp_cost_prevented", "give_up_normal_draw", "shuffle_in_from_outside", "add_guardian_and_its_card", "activate_field_spell",
+    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen", "opening_hand", "hand_limit_change", "extra_normal_draw", "only_draws_from_deck", "can_attack_when_summoned", "level_four_in_hand", "first_standby_phase", "can_pay_lp", "first_lp_payment", "carried", "ritual_summons", "turn_count", "weighted_coins", "weighted_dice", "chooses_results", "tosses_again_once_per_turn", "saved_at_zero", "rolled_die", "declared_attack", "clock_strikes", "cost_prevented", "battle_damage_doubled_with", "battle_damage_taken", "effect_damage_taken", "damage_taken", "effect_damage_inflicted", "lp_gains", "cannot_gain_lp", "effect_damage_less", "stops_battle_damage", "stops_effect_damage", "battle_damage_becomes_effect_damage", "lp_changes_reversed", "effects_reversed", "activation_cost", "cannot_tribute_summon", "lp_lost", "lp_cost_prevented", "give_up_normal_draw", "shuffle_in_from_outside", "add_guardian_and_its_card", "activate_field_spell",
     "lower_of", "cannot_be_tributed_this_turn", "pierced", "material_listed_on", "return_control_to_owners", "no_draw_next_draw_phase", "double_battle_damage_to", "union_attack",
     "attacks_per_equip",
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
@@ -874,6 +874,7 @@ const LP_RULES: &[(&str, &str)] = &[
     ("lp_changes_reversed", "lp_changes_reversed($user | $opp)"),
     ("effects_reversed", "effects_reversed($user | $opp), with `by = $user` for only the holder's effects"),
     ("activation_cost", "activation_cost(spell, 300), or `trap` or `monster`"),
+    ("saved_at_zero", "saved_at_zero($user, 1000)"),
 ];
 
 /// Whose cards an expression reaches: (the user's, the opponent's).
@@ -1330,6 +1331,16 @@ impl Cx<'_> {
                     _ => self.err(&n.pos, format!("a number of cards: `{f}(1)`")),
                 }
             }
+            // Coins and dice: the face or number chosen for the sigil.
+            ("weighted_coins" | "weighted_dice", args) if self.rogue => match args {
+                [Expr { kind: ExprKind::Call(d, a), .. }, Expr { kind: ExprKind::Int(n), .. }] if d == "chosen" && a.is_empty() && *n > 0 => {
+                    let kind = if f == "weighted_coins" { op::players_rule::WEIGHTED_COINS } else { op::players_rule::WEIGHTED_DICE };
+                    Ok((op::continuous::PLAYERS_RULE, 0, kind, *n as i32, 0))
+                }
+                _ => self.err(&e.pos, format!("`{f}` takes `chosen()` and how many times as likely: {f}(chosen(), 2)")),
+            },
+            ("chooses_results", []) if self.rogue => Ok((op::continuous::PLAYERS_RULE, 0, op::players_rule::CHOOSES_RESULTS, 0, 0)),
+            ("tosses_again_once_per_turn", []) if self.rogue => Ok((op::continuous::PLAYERS_RULE, 0, op::players_rule::TOSSES_AGAIN, 0, 0)),
             ("cannot_tribute_summon", []) if self.rogue => Ok((op::continuous::PLAYERS_RULE, 0, op::players_rule::NO_TRIBUTE_SUMMONS, 0, 0)),
             // A sigil's or curse's: damage taken, LP gained, times a number.
             (_, args) if self.rogue && op::times::NAMES.iter().any(|(x, _)| x == f) => {
@@ -1362,6 +1373,7 @@ impl Cx<'_> {
                     ("stops_battle_damage", 1 | 2) => user.zip(named(1, "turn", "opp")).map(|(w, theirs)| (w, lp::STOPS_BATTLE, i32::from(!theirs), 0)),
                     ("stops_effect_damage", 1 | 2) => user.zip(named(1, "from", "card")).map(|(w, card)| (w, lp::STOPS_EFFECT, i32::from(!card), 0)),
                     ("battle_damage_becomes_effect_damage", 2) => who.zip(fraction(&args[1])).map(|(w, (n, d))| (w, lp::BATTLE_TO_EFFECT, n, d)),
+                    ("saved_at_zero", 2) => user.zip(lp_amount(1)).map(|(w, n)| (w, lp::SAVES, n, 0)),
                     ("lp_changes_reversed", 1) => who.map(|w| (w, lp::ALL_REVERSED, 0, 0)),
                     ("effects_reversed", 1 | 2) => who.zip(named(1, "by", "user")).map(|(w, mine)| (w, lp::EFFECTS_REVERSED, i32::from(mine), 0)),
                     ("activation_cost", 2) => lp_amount(1).and_then(|n| match &args[0].kind {
@@ -1579,6 +1591,7 @@ impl Cx<'_> {
             ("normal_draw", 1) if whose == Some(op::who::USER) => (op::event::NORMAL_DRAW, whose, 0),
             ("monster_left_field", 1) => (op::event::MONSTER_LEFT_FIELD, whose, 0),
             ("lp_paid", 1) => (op::event::LP_PAID, whose, 0),
+            ("rolled_die", 1) => (op::event::ROLLED_DIE, whose, 0),
             ("lp_lost", 1) => (op::event::LP_LOST, whose, 0),
             ("lp_cost_prevented", 1) => (op::event::LP_COST_PREVENTED, whose, 0),
             // 1: the other player's effect; 2: not one of a sigil with this

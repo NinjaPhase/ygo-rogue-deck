@@ -135,8 +135,9 @@ pub struct DuelStats {
     /// LP the player lost to their own card effects and costs (Ring of
     /// Defense), as last seen.
     pub self_lp_lost: i32,
-    /// Phoenix Feather saved the player.
-    pub phoenix_used: bool,
+    /// The player's sigils that kept them in the Duel at 0 LP, by their id
+    /// (Phoenix Feather, Sacred Phoenix).
+    pub saved_by: Vec<String>,
     /// Monsters in the player's GY, as last seen (Golden Grave).
     pub grave_monsters: u32,
     /// The player's Ritual Summons this duel (Ritual Scar).
@@ -300,6 +301,18 @@ impl DuelStats {
                     }
                 }
                 Event::Banished { by, .. } if *by == me => self.banished += 1,
+                // The blow wasn't the last one.
+                Event::SavedAtZero { player, sigil, lp, .. } => {
+                    if *player == me {
+                        self.saved_by.push(sigil.clone());
+                        self.final_blow = None;
+                        self.my_lp = Some(*lp);
+                    } else {
+                        self.overkill = 0;
+                        self.one_turn_kill = false;
+                        self.opponent_lp = *lp;
+                    }
+                }
                 Event::LpChanged {
                     player,
                     delta,

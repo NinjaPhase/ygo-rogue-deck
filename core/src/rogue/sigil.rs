@@ -274,7 +274,7 @@ impl SigilDef {
     /// It in a Duel: `None` with no script (all it does is the run's).
     /// With what was chosen for it, `RogueRun::duel_card`.
     pub fn duel_card(&self, db: &crate::card::CardDb) -> Option<crate::engine::SigilCard> {
-        db.sigil_scripted(&self.id).then(|| crate::engine::SigilCard { id: self.id.clone(), name: self.name.clone(), choice: None })
+        db.sigil_scripted(&self.id).then(|| crate::engine::SigilCard { id: self.id.clone(), name: self.name.clone(), choice: None, carried: 0 })
     }
 
     /// Whether what it does in a Duel is all there: nothing, or scripted.

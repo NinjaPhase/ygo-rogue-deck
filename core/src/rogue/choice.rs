@@ -218,15 +218,23 @@ impl RogueRun {
         Ok(())
     }
 
-    /// The sigil `s` in a Duel (`SigilDef::duel_card`), with the Type, the
-    /// archetype or the card (its number: Set It Up) chosen for it.
+    /// The sigil `s` in a Duel (`SigilDef::duel_card`), with what was
+    /// chosen for it (a Type, an archetype, a coin's face, a number, a card's
+    /// number for Set It Up) and what the run counted for it.
     pub fn duel_card(&self, s: &SigilDef, db: &CardDb) -> Option<crate::engine::SigilCard> {
         let choice = match self.chosen.get(&s.id) {
             Some(Chosen::Archetype(x) | Chosen::Race(x)) => Some(x.clone()),
+            Some(Chosen::Coin(heads)) => Some(if *heads { "Heads" } else { "Tails" }.to_string()),
+            Some(Chosen::Die(n)) => Some(n.to_string()),
             _ if s.id == super::run::SET_IT_UP => self.set_it_up.map(|c| c.to_string()),
             _ => None,
         };
-        s.duel_card(db).map(|c| crate::engine::SigilCard { choice, ..c })
+        let carried = match s.id.as_str() {
+            super::run::RITUAL_SCAR | super::run::GRAND_RITUAL_ALTAR => self.ritual_scar,
+            super::run::OMINOUS_CLOCK => self.clock_turns,
+            _ => 0,
+        };
+        s.duel_card(db).map(|c| crate::engine::SigilCard { choice, carried, ..c })
     }
 
     /// The answer kept for sigil `id`'s choice.

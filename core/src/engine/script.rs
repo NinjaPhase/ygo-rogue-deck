@@ -3044,10 +3044,6 @@ impl Duel {
     /// Special Summon the card at `r` to `p`'s field in `position`: the
     /// zone, if it was.
     #[allow(clippy::too_many_arguments)]
-    /// Second Coin Toss: whether the coins in `ctx.tossed` stand. A
-    /// player controlling a face-up one, who hasn't used it this turn or
-    /// said no to this toss, is asked whether to toss them all again
-    /// (the turn player first); `false` while one is asked.
     /// The coins the effect of chain link `link` tossed, final: all Heads
     /// if Proton Blast said so; kept for Lucky Chance and Proton Blast.
     fn coin_results(&mut self, link: Option<usize>, results: &mut [bool]) {
@@ -3059,36 +3055,6 @@ impl Duel {
             Some((_, log)) => log.extend_from_slice(results),
             None => self.lasting.coin_log.push((k, results.to_vec())),
         }
-    }
-
-    fn coin_redo(&mut self, me: PlayerId, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
-        let turn = self.turn;
-        let Some(t) = ctx.tossed.as_mut() else { return true };
-        if let Some(q) = t.asked.take() {
-            let yes = !ctx.answers.is_empty() && ctx.answers.remove(0);
-            if yes {
-                self.coin_redos.push((q, turn));
-                t.results = (0..t.results.len()).map(|_| rand::Rng::gen_bool(&mut self.rng, 0.5)).collect();
-                ev.push(Event::CoinToss { player: me, results: t.results.clone() });
-            } else {
-                t.declined.push(q);
-            }
-        }
-        let holders: Vec<(PlayerId, CardId)> = self
-            .continuous()
-            .into_iter()
-            .filter(|(_, _, c)| matches!(c, Continuous::RedoCoinToss))
-            .filter_map(|(q, r, _)| self.card_at(r).map(|id| (q, id)))
-            .collect();
-        let order = [self.turn_player, opponent(self.turn_player)];
-        let Some(t) = ctx.tossed.as_mut() else { return true };
-        let next = order.into_iter().find_map(|q| {
-            (!t.declined.contains(&q) && !self.coin_redos.contains(&(q, turn))).then(|| holders.iter().find(|h| h.0 == q).copied()).flatten()
-        });
-        let Some((q, card)) = next else { return true };
-        t.asked = Some(q);
-        self.asking = Some((q, card, "Redo the coin toss?".into()));
-        false
     }
 
     /// Monsters on the field went back to their owners' hands (now at
@@ -3663,19 +3629,13 @@ impl Duel {
                     st.pc = i.at;
                     return false;
                 }
-                if ctx.tossed.is_none() {
-                    let called = ctx.coin_calls.remove(0);
-                    let heads = rand::Rng::gen_bool(&mut self.rng, 0.5);
-                    ev.push(Event::CoinToss { player: me, results: vec![heads] });
-                    ctx.tossed = Some(Tossed { results: vec![heads], called: Some(called), ..Default::default() });
-                }
-                if !self.coin_redo(me, ctx, ev) {
+                let Some(mut results) = self.coins_kept(me, 1, ev) else {
                     st.pc = i.at;
                     return false;
-                }
-                let mut t = ctx.tossed.take().unwrap_or_default();
-                self.coin_results(ctx.link, &mut t.results);
-                st.stack.push(Value::Int((t.results.first().copied() == t.called) as i32));
+                };
+                let called = ctx.coin_calls.remove(0);
+                self.coin_results(ctx.link, &mut results);
+                st.stack.push(Value::Int((results.first() == Some(&called)) as i32));
             }
             // A Ritual Summon (Black Luster Ritual): the Ritual Monster from
             // the hand, then its Tributes picked one at a time from the hand
@@ -3780,6 +3740,7 @@ impl Duel {
                             && let Some(e) = ev.iter_mut().rev().find(|e| matches!(e, Event::SpecialSummon { card, zone: z, .. } if *card == id && *z == zone))
                         {
                             *e = Event::RitualSummon { player: me, card: id, zone };
+                            self.lasting.sigils.rituals[me] += 1;
                         }
                         // By a card its text doesn't name: a Ritual Summon
                         // all the same.
@@ -4665,17 +4626,12 @@ impl Duel {
             // Coins tossed, not called: how many came up Heads (Barrel
             // Dragon).
             Op::TossCoins => {
-                if ctx.tossed.is_none() {
-                    let n = int(pop()).clamp(0, 16) as usize;
-                    let results: Vec<bool> = (0..n).map(|_| rand::Rng::gen_bool(&mut self.rng, 0.5)).collect();
-                    ev.push(Event::CoinToss { player: me, results: results.clone() });
-                    ctx.tossed = Some(Tossed { results, ..Default::default() });
-                }
-                if !self.coin_redo(me, ctx, ev) {
+                let n = int(pop()).clamp(0, 16);
+                let Some(mut results) = self.coins_kept(me, n as usize, ev) else {
+                    st.stack.push(Value::Int(n));
                     st.pc = i.at;
                     return false;
-                }
-                let mut results = ctx.tossed.take().map(|t| t.results).unwrap_or_default();
+                };
                 self.coin_results(ctx.link, &mut results);
                 st.stack.push(Value::Int(results.iter().filter(|&&h| h).count() as i32));
             }
@@ -5690,15 +5646,13 @@ impl Duel {
                 }
             }
             Op::RollOff => {
-                let mut roll = |p: PlayerId| {
-                    let result = rand::Rng::gen_range(&mut self.rng, 1..=6u8);
-                    ev.push(Event::DiceRolled { player: p, result });
-                    result as i32
-                };
                 let (mine, theirs) = loop {
-                    let r = (roll(me), roll(opponent(me)));
-                    if r.0 != r.1 {
-                        break r;
+                    let Some(r) = self.toss(true, &[me, opponent(me)], ev) else {
+                        st.pc = i.at;
+                        return false;
+                    };
+                    if r[0] != r[1] {
+                        break (i32::from(r[0]), i32::from(r[1]));
                     }
                 };
                 st.rolled = mine.max(theirs);
@@ -5707,8 +5661,10 @@ impl Duel {
             Op::RollDieAgain => {
                 let again = i.args[0].int() as u8;
                 loop {
-                    let result = rand::Rng::gen_range(&mut self.rng, 1..=6u8);
-                    ev.push(Event::DiceRolled { player: me, result });
+                    let Some(result) = self.rolls_kept(me, 1, ev).and_then(|r| r.first().copied()) else {
+                        st.pc = i.at;
+                        return false;
+                    };
                     st.rolled = result as i32;
                     if result != again {
                         break;
@@ -5718,7 +5674,9 @@ impl Duel {
             }
             Op::Remember => {
                 let n = int(pop()).max(0) as u16;
-                if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
+                if let Some(t) = ctx.this.filter(|&t| self.is_sigil(t)) {
+                    self.sigil_declares(t, false, n);
+                } else if let Some(f) = ctx.this.and_then(|t| self.field_card_mut(t)) {
                     f.declared = Some(n);
                 }
                 // For the rest of this effect, even with the card gone

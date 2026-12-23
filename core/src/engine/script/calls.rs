@@ -428,6 +428,9 @@ impl Duel {
             "declared_second" => Value::Int(env.this.and_then(|t| self.kept_declaration(t, true)).map_or(-1, i32::from)),
             "standby_phases" => Value::Int(this.map(|f| f.own_standbys).or(left.map(|l| l.standbys)).unwrap_or(0) as i32),
             "first_standby_phase" => Value::Int((self.phase == Phase::Standby && self.turn_player == env.me && self.lasting.sigils.standbys[env.me] == 1) as i32),
+            "carried" => Value::Int(env.this.and_then(|t| self.sigil_card(t)).map_or(0, |s| s.carried as i32)),
+            "ritual_summons" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.lasting.sigils.rituals[p] as i32).sum()),
+            "turn_count" => Value::Int(self.turn as i32),
             "can_pay_lp" => {
                 let n = as_int(st.stack.pop());
                 Value::Int(as_players(st.stack.pop()).iter().all(|&p| self.can_pay_lp(p, n)) as i32)
@@ -1326,7 +1329,11 @@ impl Duel {
                     self.players[p].lp = 0;
                     ev.push(Event::LpChanged { player: p, delta, lp: 0, battle: false });
                 }
-                self.finish(DuelResult::Draw, ev);
+                match [0, 1].map(|p| self.saved_at_zero(p, ev)) {
+                    [false, false] => self.finish(DuelResult::Draw, ev),
+                    [true, true] => {}
+                    [first, _] => self.finish(DuelResult::Win { winner: usize::from(!first), reason: WinReason::LifePoints }, ev),
+                }
             }
             "set_def_this_turn" => {
                 let n = as_int(st.stack.pop());
