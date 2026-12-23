@@ -12,6 +12,7 @@ use crate::fx::{Medal, SigilCue, SigilShow};
 use crate::scene::camera::FIELD_X;
 use crate::scene::text::{Align, Face, Font};
 
+pub mod block;
 pub mod work;
 
 const YOU: Lights = Lights { a: CYAN, b: hex(0xa9fbff), c: WHITE };
@@ -55,7 +56,7 @@ struct Look {
 
 const LOOK: Look = Look { a: 1.0, turn: 1.0, white: 0.0, glow: 0.6, crack: 0.0, dull: 0.0, bare: false, el: None };
 
-fn tone(m: &Medal) -> Lights {
+pub(super) fn tone(m: &Medal) -> Lights {
     if m.curse || m.cursed { BAD } else { owner(m.owner) }
 }
 
@@ -745,13 +746,17 @@ impl Medals<'_, '_> {
     }
 
     /// Words slammed down in a box.
-    fn slam(&mut self, text: &str, (x, y): P2, a: f32, k: f32) {
+    fn slam(&mut self, text: &str, at: P2, a: f32, k: f32) {
+        self.slam_sized(text, at, a, k, 28.0);
+    }
+
+    fn slam_sized(&mut self, text: &str, (x, y): P2, a: f32, k: f32, size: f32) {
         if a <= 0.003 {
             return;
         }
         const SIZE: f32 = 28.0;
         const TURN: f32 = -0.16;
-        let z = lerp(3.2, 1.0, k);
+        let z = lerp(3.2, 1.0, k) * size / SIZE;
         let (w, h) = (self.width(text, SIZE) / 2.0 + 18.0, SIZE * 0.95);
         let (sin, cos) = TURN.sin_cos();
         let rect = |g: f32| [(-w - g, -h - g), (w + g, -h - g), (w + g, h + g), (-w - g, h + g)].map(|(u, v)| (x + (u * cos - v * sin) * z, y + (u * sin + v * cos) * z));

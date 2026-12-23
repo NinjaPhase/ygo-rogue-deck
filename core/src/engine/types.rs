@@ -713,6 +713,11 @@ pub(crate) struct BattleOutcome {
     /// The attacker, the defender would be destroyed but for a sigil's
     /// protection that has a `limit:` (Gaia Plate), which this uses.
     pub(crate) kept: [bool; 2],
+    /// They would be, but for whatever protects them.
+    pub(crate) doomed: [bool; 2],
+    /// The battle damage each player would take, had no sigil or curse cut
+    /// it.
+    pub(crate) full: [i32; 2],
     /// The battle damage each player would take, and the monster dealing it.
     pub(crate) damage: [Option<(CardRef, i32)>; 2],
     /// A sigil makes that damage effect damage (Scorching Strikes).

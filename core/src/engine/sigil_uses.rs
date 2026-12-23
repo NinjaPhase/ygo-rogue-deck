@@ -85,15 +85,20 @@ impl Duel {
     /// A sigil negates every Spell effect, or every Trap effect, that was
     /// activated, or its player's monster effects (Spells No More, Traps No
     /// More, Iron Silence): that of the link `l`.
-    pub(super) fn activations_negated(&self, l: &Link) -> bool {
+    pub(super) fn activations_negated(&self, l: &Link, ev: &mut Vec<Event>) -> bool {
         use crate::script::op::players_rule as pr;
         let kind = match self.card(l.card).map(|c| c.kind) {
-            Some(CardKind::Monster) => return l.source.loc != Location::SpellTrap && self.has_players_rule(l.player, pr::NEGATES_OWN_MONSTERS),
+            Some(CardKind::Monster) if l.source.loc == Location::SpellTrap => return false,
+            Some(CardKind::Monster) => pr::NEGATES_OWN_MONSTERS,
             Some(CardKind::Spell) => pr::NEGATES_SPELLS,
             Some(CardKind::Trap) => pr::NEGATES_TRAPS,
             _ => return false,
         };
-        (0..2).any(|p| self.has_players_rule(p, kind))
+        let whose = if kind == pr::NEGATES_OWN_MONSTERS { l.player..l.player + 1 } else { 0..2 };
+        let Some(p) = whose.into_iter().find(|&p| self.has_players_rule(p, kind)) else { return false };
+        let by = self.sigil_effects(p).find(|(_, c)| matches!(c, Continuous::PlayersRule { kind: k, .. } if *k == kind)).and_then(|(at, _)| self.card_at(at));
+        ev.push(Event::Negated { player: l.player, card: l.card, by });
+        true
     }
 
     /// `p` used one of the turn's Normal Summons or Sets: the only one, but
@@ -123,6 +128,11 @@ impl Duel {
     pub(super) fn sealed(&self, r: CardRef) -> bool {
         let until = self.field_card(r).filter(|_| r.loc == Location::Monster).and_then(|f| f.effect_proof_until);
         until.is_some_and(|t| self.turn < t || self.turn == t && matches!(self.phase, Phase::Draw | Phase::Standby))
+    }
+
+    /// The sigil it is by.
+    pub(super) fn sealed_by(&self, r: CardRef) -> Option<CardRef> {
+        self.sealed(r).then(|| self.noted_sigil(r, self.field_card(r)?.effect_proof_until?)).flatten()
     }
 
     /// The monster at `r` attacks with its DEF: from face-up Defense

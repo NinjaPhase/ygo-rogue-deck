@@ -12,8 +12,8 @@ window.FX_LAB = {
   // The first is the suggestion for the effect; any after it are suggested for
   // the cases their notes name. An effect not here: its first idea.
   // The effects the user has chosen; the rest are still suggestions.
-  picked: ['relicseal', 'ready', 'boost', 'summon', 'token', 'fetch', 'destroy', 'burn', 'heal'],
-  chosen: { activate: ['rise', 'dock', 'brand'], curse: ['crack', 'seep'], ready: ['beacon'], boost: ['imprint'], summon: ['become'], token: ['split'], fetch: ['scan'], destroy: ['strike'], burn: ['shots'], heal: ['fill'] },
+  picked: ['relicseal', 'ready', 'boost', 'summon', 'token', 'fetch', 'destroy', 'burn', 'heal', 'stop', 'cut', 'negate', 'guard'],
+  chosen: { activate: ['rise', 'dock', 'brand'], curse: ['crack', 'seep'], ready: ['beacon'], boost: ['imprint'], summon: ['become'], token: ['split'], fetch: ['scan'], destroy: ['strike'], burn: ['shots'], heal: ['fill'], stop: ['shield'], cut: ['shave'], negate: ['clamp'], guard: ['shell'] },
   make(kit) {
     const { EL, CY, RED, clamp, lerp, seg, outC, inC, inOut, outBack, env, rnd, rgba, P, images, dot, add, poly, line, burst, stream, ring, bolt, star, hexShield, tri, card, wreck } = window.FXC;
     const { G, K, ID, BOARD, FACE, at, lie, hand, lerpPose, img, turned, stand, mid3, zoneGlow, pillar, seal, gate, land, lights, tag, frame, motes, plate, num, onPile, FUSE, cracks, ST } = kit;

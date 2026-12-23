@@ -20,6 +20,9 @@ pub fn medals_in(playing: &Playing) -> Vec<Medal> {
         Playing::Summon(s) => s.summon.sigil.iter().cloned().collect(),
         Playing::Fetch(f) => vec![f.medal.clone()],
         Playing::Imprint(i) => i.on.iter().flat_map(|s| s.medals.iter().cloned()).collect(),
+        Playing::Clash(c) => c.blocked.iter().flat_map(|b| b.medals.iter().cloned()).chain(c.saved.iter().map(|s| s.medal.clone())).collect(),
+        Playing::Guard(g) => g.on.iter().map(|s| s.medal.clone()).collect(),
+        Playing::Stamp(s) => s.sigil.iter().cloned().collect(),
         _ => Vec::new(),
     }
 }
@@ -57,6 +60,9 @@ impl Over<'_, '_> {
             Playing::Summon(s) => m.becomes(&s.summon, ms),
             Playing::Fetch(f) => m.scan(f, ms),
             Playing::Imprint(i) => m.stamps(i, ms),
+            Playing::Clash(c) => m.clash(c, ms),
+            Playing::Guard(g) => m.shells(g, ms),
+            Playing::Stamp(s) => m.clamp(s, ms),
             _ => {}
         })
     }
@@ -64,6 +70,12 @@ impl Over<'_, '_> {
     /// The medal that fires, or pours.
     pub fn life(self, life: &Life, ms: f32) -> Vec<DrawItem> {
         self.draw(life.sigil.iter().cloned().collect(), |m| m.fires(life, ms))
+    }
+
+    /// The shield it lands on.
+    pub fn ward(self, life: &Life, ms: f32) -> Vec<DrawItem> {
+        let Some((at, b)) = life.wards() else { return Vec::new() };
+        self.draw(b.medals.clone(), |m| m.ward(b, 0, ms, at))
     }
 }
 
@@ -94,13 +106,13 @@ pub fn stood_up(at: CardRef) -> Placement {
 
 impl Medals<'_, '_> {
     /// A spot over the mat, in mockup pixels down the screen.
-    fn over(&self, (x, y): P2, z: f32) -> P2 {
+    pub(super) fn over(&self, (x, y): P2, z: f32) -> P2 {
         let p = self.d.px(v3(x, y, z / PX));
         (p.0 / self.d.k, p.1 / self.d.k)
     }
 
     /// Light behind a medal on its way from `a` to `b`, `e` of it done.
-    fn wake(&mut self, a: P2, b: P2, e: f32, r: f32, l: Lights) {
+    pub(super) fn wake(&mut self, a: P2, b: P2, e: f32, r: f32, l: Lights) {
         if e > 0.0 && e < 1.0 {
             for i in 1..9 {
                 let (q, i) = ((e - i as f32 * 0.05).max(0.0), i as f32);
@@ -355,7 +367,7 @@ pub(in crate::scene::clash) fn gains(imp: &Imprint, ms: f32, w: f32, h: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fx::{Body, Drawn, Ghost, How, LpChange, Ruined};
+    use crate::fx::{Blocked, Body, Drawn, Ghost, How, LpChange, Ruined, Shell};
 
     const PLATES: [[f32; 4]; 2] = [[20.0, 660.0, 320.0, 780.0], [960.0, 20.0, 1260.0, 140.0]];
 
@@ -384,8 +396,31 @@ mod tests {
                 Playing::Fetch(f) => f.end(),
                 Playing::Ruin(r) => r.dur().as_secs_f32() * 1000.0,
                 Playing::Imprint(i) => i.end(),
+                Playing::Clash(c) => c.dur().as_secs_f32() * 1000.0,
+                Playing::Guard(_) => Guard::END,
+                Playing::Stamp(s) => s.dur().as_secs_f32() * 1000.0,
                 _ => unreachable!(),
             };
+            let blocked = |left| Some(Blocked { player: owner, full: 1000, left, medals: vec![m.clone(); 3], more: 1 });
+            let shell = |at: CardRef| Shell { at, card: 1, defense: false, face_down: false, medal: m.clone() };
+            let fight = |direct: bool, left| {
+                let from = CardRef::monster(1 - owner, 0);
+                let to = CardRef::monster(owner, 1);
+                Playing::Clash(Clash {
+                    attacker: from,
+                    card: 2,
+                    atk: 2000,
+                    target: (!direct).then_some((to, 1)),
+                    against: 1000,
+                    defense: false,
+                    dead: vec![],
+                    damage: (left > 0).then_some((owner, 8000, 8000 - left)),
+                    blocked: blocked(left),
+                    saved: if direct { vec![] } else { vec![shell(from), shell(to)] },
+                })
+            };
+            let guard = Playing::Guard(Guard { on: vec![shell(CardRef::monster(owner, 0)), shell(CardRef::spell_trap(owner, 2)), shell(CardRef::new(owner, Location::FieldZone, 0))] });
+            let stamp = |wreck| Playing::Stamp(Stamp { card: 2, at: at(1), defense: false, by: None, sigil: Some(m.clone()), link: 0, wreck });
             let mut check = |end: f32, draw: &mut dyn FnMut(Over, f32) -> Vec<DrawItem>| {
                 let mut most = 0;
                 let mut ms = 0.0;
@@ -403,13 +438,17 @@ mod tests {
                 }
                 assert!(most > 5);
             };
-            for p in [summoned(Arrive::Become), summoned(Arrive::Token), Playing::Fetch(fetch), Playing::Ruin(ruin), Playing::Imprint(imprint)] {
+            for p in [summoned(Arrive::Become), summoned(Arrive::Token), Playing::Fetch(fetch), Playing::Ruin(ruin), Playing::Imprint(imprint), guard, stamp(None), stamp(Some(Wreck { ghost: Ghost::new(2, at(1), at(1)), pile: None })), fight(true, 0), fight(true, 400), fight(false, 0), fight(false, 400)] {
                 check(end(&p), &mut |o, ms| o.work(&p, ms));
             }
             for burn in [false, true] {
                 let to = if burn { 7000 } else { 9000 };
-                let life = Life { burn, who: vec![LpChange { player: 1 - owner, from: 8000, to }], by: None, sigil: Some(m.clone()) };
+                let life = Life { burn, who: vec![LpChange { player: 1 - owner, from: 8000, to }], by: None, sigil: Some(m.clone()), blocked: None };
                 check(life.dur().as_secs_f32() * 1000.0, &mut |o, ms| o.life(&life, ms));
+            }
+            for left in [0, 400] {
+                let life = Life { burn: true, who: vec![LpChange { player: owner, from: 8000, to: 8000 - left }], by: None, sigil: None, blocked: blocked(left) };
+                check(life.dur().as_secs_f32() * 1000.0, &mut |o, ms| o.ward(&life, ms));
             }
         }
     }

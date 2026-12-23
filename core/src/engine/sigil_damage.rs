@@ -32,18 +32,24 @@ pub(super) struct Clock {
     stored: i32,
 }
 
+/// `n` times all of them, rounded down once.
+fn times_all(n: i32, by: &[(CardRef, i32, i32)]) -> i32 {
+    let (num, den) = by.iter().fold((n as i128, 1i128), |(num, den), &(_, a, b)| (num * a as i128, den * b as i128));
+    (num / den) as i32
+}
+
 impl Duel {
     pub(super) fn no_sigils(&self) -> bool {
         self.players.iter().all(|p| p.sigils.is_empty())
     }
 
-    /// `n`, times every multiplier of `kind` (`op::times`) for `p`, rounded
-    /// down once. `by`: whose effect or monster deals it.
-    fn multiplied(&self, stage: Stage, p: PlayerId, kind: i32, by: Option<PlayerId>, n: i32) -> i32 {
-        let (mut num, mut den) = (n as i128, 1i128);
+    /// The multipliers of `kind` (`op::times`) for `p`: whose, and by what.
+    /// `by`: whose effect or monster deals it.
+    fn times(&self, stage: Stage, p: PlayerId, kind: i32, by: Option<PlayerId>) -> Vec<(CardRef, i32, i32)> {
+        let mut out = Vec::new();
         for q in 0..2 {
-            for (_, c) in self.sigil_effects(q) {
-                let Continuous::Times { who, kind: k, num: a, den: b } = *c else { continue };
+            for (at, c) in self.sigil_effects(q) {
+                let Continuous::Times { who, kind: k, num, den } = *c else { continue };
                 if (k & times::CURSE != 0) != (stage == Stage::Curses) || k & kind == 0 || !players_for(who, q).contains(&p) {
                     continue;
                 }
@@ -51,11 +57,31 @@ impl Duel {
                 if k & times::INFLICTED != 0 && by != Some(q) {
                     continue;
                 }
-                num *= a as i128;
-                den *= b as i128;
+                out.push((at, num, den));
             }
         }
-        (num / den) as i32
+        out
+    }
+
+    /// `n`, times every one of those, rounded down once.
+    fn multiplied(&self, stage: Stage, p: PlayerId, kind: i32, by: Option<PlayerId>, n: i32) -> i32 {
+        times_all(n, &self.times(stage, p, kind, by))
+    }
+
+    /// `n`, times those that make it more only; and the sigils, the curses
+    /// that make it less.
+    fn uncut(&self, p: PlayerId, kind: i32, by: Option<PlayerId>, n: i32) -> (i32, [Vec<CardRef>; 2]) {
+        let [(more_s, less_s), (more_c, less_c)] = [Stage::Sigils, Stage::Curses].map(|s| self.times(s, p, kind, by).into_iter().partition::<Vec<_>, _>(|&(_, a, b)| a >= b));
+        (times_all(times_all(n, &more_s), &more_c), [less_s, less_c].map(|v| v.into_iter().map(|x| x.0).collect()))
+    }
+
+    /// The damage `p` takes is `left` of `full`, by the sigils and curses
+    /// at `by`.
+    fn tell_cut(&self, p: PlayerId, full: i32, left: i32, battle: bool, by: Vec<CardRef>, ev: &mut Vec<Event>) {
+        let by: Vec<CardId> = by.into_iter().filter_map(|r| self.card_at(r)).collect();
+        if left < full && !by.is_empty() {
+            ev.push(Event::DamageCut { player: p, full, left, battle, by });
+        }
     }
 
     /// The numbers of the rules of `kind` (`op::lp_rule`) for `p`, and the
@@ -120,20 +146,43 @@ impl Duel {
         if self.no_sigils() || n <= 0 {
             return (n, false, None);
         }
-        let by = opponent(p);
         // It never is battle damage: nothing below changes it.
         if let Some(&(_, num, den)) = self.lp_rules(lp_rule::BATTLE_TO_EFFECT, p).first() {
             return ((n as i64 * num as i64 / den as i64) as i32, true, None);
         }
-        // Bedrock: once for each copy.
-        let doubled = self.live_rules(rule::BATTLE_DAMAGE_DOUBLED_WITH).into_iter().filter(|&(at, pred)| at.player == by && battlers.iter().any(|&r| self.script_pred_on(at, pred, r))).count();
-        let n = self.multiplied(Stage::Sigils, p, times::BATTLE, Some(src.player), n.saturating_mul(1 << doubled.min(16)));
+        let n = self.multiplied(Stage::Sigils, p, times::BATTLE, Some(src.player), self.doubled(p, n, battlers));
         if n > 0
             && let Some(s) = self.stopper(lp_rule::STOPS_BATTLE, p, |own| own != 0 || self.turn_player != p)
         {
             return (0, false, Some(s));
         }
         (self.multiplied(Stage::Curses, p, times::BATTLE, Some(src.player), n), false, None)
+    }
+
+    /// Bedrock: `n` twice as much, once for each copy.
+    fn doubled(&self, p: PlayerId, n: i32, battlers: &[CardRef]) -> i32 {
+        let by = opponent(p);
+        let doubled = self.live_rules(rule::BATTLE_DAMAGE_DOUBLED_WITH).into_iter().filter(|&(at, pred)| at.player == by && battlers.iter().any(|&r| self.script_pred_on(at, pred, r))).count();
+        n.saturating_mul(1 << doubled.min(16))
+    }
+
+    /// The battle damage `n` as [`Self::changed_battle_damage`] makes it, had
+    /// nothing made it less.
+    pub(super) fn uncut_battle_damage(&self, p: PlayerId, src: CardRef, n: i32, battlers: &[CardRef]) -> i32 {
+        if self.no_sigils() { n } else { self.uncut(p, times::BATTLE, Some(src.player), self.doubled(p, n, battlers)).0 }
+    }
+
+    /// The battle's damage that sigils and curses stopped or cut.
+    pub(super) fn tell_battle_cuts(&self, out: &BattleOutcome, ev: &mut Vec<Event>) {
+        for p in 0..2 {
+            let left = out.damage[p].map_or(0, |d| d.1);
+            if left >= out.full[p] {
+                continue;
+            }
+            let [sigils, curses] = self.uncut(p, times::BATTLE, None, 0).1;
+            let by = out.stopped[p].map(|s| s.0).into_iter().chain(sigils).chain(curses).collect();
+            self.tell_cut(p, out.full[p], left, true, by, ev);
+        }
     }
 
     /// A battle's damage is known: the sigils that stopped some are used.
@@ -168,19 +217,26 @@ impl Duel {
             return;
         }
         let by_sigil = sigils || self.sigil_resolving();
-        let mut reflected = 0;
+        let (mut reflected, mut ward) = (0, None);
         let mut n = n;
         if !self.no_sigils() {
+            let (full, [mut cut, curses]) = self.uncut(p, times::EFFECT, self.effect_player, n);
             n = self.multiplied(Stage::Sigils, p, times::EFFECT, self.effect_player, n);
             // Life Shield, Retribution Ward: each copy. A Ward's damage is
             // cut by no Ward.
-            for (_, less, inflicts) in self.lp_rules(lp_rule::LESS_EFFECT_DAMAGE, p) {
+            for (at, less, inflicts) in self.lp_rules(lp_rule::LESS_EFFECT_DAMAGE, p) {
                 if inflicts != 0 && self.lasting.sigils.reflecting {
                     continue;
                 }
                 let off = less.min(n);
                 n -= off;
-                reflected += if inflicts != 0 { off } else { 0 };
+                if off > 0 {
+                    cut.push(at);
+                }
+                if inflicts != 0 {
+                    reflected += off;
+                    ward = ward.or(Some(at));
+                }
             }
             // Fire Extinguisher (a card's only), Doomsday Clock (any).
             if n > 0
@@ -189,8 +245,11 @@ impl Duel {
                 self.use_stopper(s);
                 self.clock(s.0).stored += n;
                 n = 0;
+                cut.insert(0, s.0);
             }
             n = self.multiplied(Stage::Curses, p, times::EFFECT, self.effect_player, n);
+            cut.extend(curses);
+            self.tell_cut(p, full, n, false, cut, ev);
         }
         if n > 0 {
             self.change_lp(p, -n, LpCause::Burn, ev);
@@ -201,7 +260,13 @@ impl Duel {
         // Not if the rest of the damage took the last of `p`'s LP.
         if reflected > 0 && self.players[p].lp > 0 {
             let before = (self.effect_player.replace(p), std::mem::replace(&mut self.lasting.sigils.reflecting, true));
+            let told = ev.len();
+            ev.extend(ward.and_then(|at| self.card_at(at)).map(|card| Event::SigilApplied { player: p, card }));
+            let does = ev.len();
             self.fixed_or_turned(opponent(p), reflected, ev);
+            if ev.len() == does {
+                ev.truncate(told);
+            }
             (self.effect_player, self.lasting.sigils.reflecting) = before;
         }
     }

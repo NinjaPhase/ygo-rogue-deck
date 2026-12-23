@@ -539,10 +539,11 @@ impl Painter<'_> {
         for c in &l.who {
             let (r, d) = (plates[c.player], c.to - c.from);
             let weight = (d.abs() as f32 / 3000.0).min(1.0);
-            if l.burn && c.player == HUMAN {
+            if l.burn && c.player == HUMAN && d != 0 {
                 self.hurt((0.3 + 0.4 * weight) * (t / 80.0).clamp(0.0, 1.0) * (1.0 - (t - 200.0) / 500.0).clamp(0.0, 1.0), w, h);
             }
-            if t <= 0.0 {
+            // (Over a sigil's shield, its numbers are too.)
+            if t <= 0.0 || l.blocked.is_some() {
                 continue;
             }
             let pop = 1.0 + 0.5 * (1.0 - t / 130.0).max(0.0);

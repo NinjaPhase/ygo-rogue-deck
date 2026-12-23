@@ -20,7 +20,7 @@ impl Duel {
     /// Clear Water's monster by an effect that targets it, Fusion Sword
     /// Murasame Blade by any card effect, a card with Magic Reflector's
     /// counter by another card's (the counter goes instead).
-    fn spared_destruction(&mut self, r: CardRef) -> bool {
+    fn spared_destruction(&mut self, r: CardRef, ev: &mut Vec<Event>) -> bool {
         // No protection from a sigil (rule `sigils-are-not-cards`).
         if self.sigil_resolving() {
             return false;
@@ -28,7 +28,13 @@ impl Duel {
         let Some(me) = self.tracked(r) else { return false };
         let (source, targets) = self.effect_link.clone().unwrap_or_default();
         // Aegis of the Ocean Dragon Lord: for the rest of the turn.
-        if self.rule_on(rule::EFFECT_DESTROY_PROOF, r) || self.turn_rule(rule::EFFECT_DESTROY_PROOF, r) || self.sealed(r) {
+        let turn_rule = self.turn_rule(rule::EFFECT_DESTROY_PROOF, r);
+        if turn_rule || self.rule_on(rule::EFFECT_DESTROY_PROOF, r) || self.sealed(r) {
+            let rules = self.live_rules(rule::EFFECT_DESTROY_PROOF).into_iter().filter(|&(at, pred)| !self.unaffected_by(r, at) && self.script_pred_on(at, pred, r)).map(|x| x.0);
+            let by = Self::only_sigil(rules.chain(self.sealed_by(r))).filter(|_| !turn_rule);
+            if let Some(by) = by {
+                self.tell_saved(r, by, false, ev);
+            }
             return true;
         }
         if targets.contains(&me) && self.rule_on(rule::TARGETED_DESTROY_PROOF, r) {
@@ -41,12 +47,20 @@ impl Duel {
             return true;
         }
         // Pandemonium Watchbear.
-        if self.effect_player.is_some_and(|by| self.live_rules(rule::OPPONENT_EFFECT_PROOF).iter().any(|&(at, pred)| at.player != by && self.script_pred_on(at, pred, r))) {
-            return true;
-        }
-        // Invincible.
-        if spell_trap && self.effect_player.is_some_and(|by| self.opponents_sigil_rule(rule::OPPONENT_SPELL_TRAP_PROOF, r, by)) {
-            return true;
+        if let Some(p) = self.effect_player {
+            let holds = |kind: u16| -> Vec<CardRef> { self.live_rules(kind).into_iter().filter(|&(at, pred)| at.player != p && self.script_pred_on(at, pred, r)).map(|x| x.0).collect() };
+            let mut by = holds(rule::OPPONENT_EFFECT_PROOF);
+            // Invincible.
+            if by.is_empty() && spell_trap {
+                by = holds(rule::OPPONENT_SPELL_TRAP_PROOF);
+                by.retain(|at| at.loc == Location::Sigil);
+            }
+            if !by.is_empty() {
+                if let Some(by) = Self::only_sigil(by.into_iter()) {
+                    self.tell_saved(r, by, false, ev);
+                }
+                return true;
+            }
         }
         if source != Some(me)
             && let Some(f) = self.field_card_mut(r).filter(|f| f.shields > 0)
@@ -65,7 +79,18 @@ impl Duel {
             self.lasting.spared_once.push((me.uid, turn));
             return true;
         }
-        self.spared_by_limited(r)
+        let spared = self.spared_by_limited(r);
+        if spared && let Some((_, by, _)) = self.lasting.sigils.spared {
+            self.tell_saved(r, by, false, ev);
+        }
+        spared
+    }
+
+    /// The card at `r` is saved by the sigil at `by`.
+    pub(super) fn tell_saved(&self, r: CardRef, by: CardRef, battle: bool, ev: &mut Vec<Event>) {
+        if let (Some(card), Some(by)) = (self.card_at(r), self.card_at(by)) {
+            ev.push(Event::Saved { player: r.player, card, at: r, battle, by });
+        }
     }
 
     /// A face-up card left the field from `r`: its `left_field(this)`
@@ -520,7 +545,7 @@ impl Duel {
     /// (Nobleman of Crossout). From the hand or Deck too (Chain
     /// Destruction).
     pub(super) fn destroy_as(&mut self, r: CardRef, battle: bool, banish: bool, ev: &mut Vec<Event>) -> bool {
-        if !battle && self.spared_destruction(r) {
+        if !battle && self.spared_destruction(r, ev) {
             return false;
         }
         let shuffle = std::mem::take(&mut self.battle_shuffle) && battle && !banish;

@@ -746,7 +746,9 @@ impl Duel {
                 || self.lasting.negated_monsters.contains(&(link.player, self.turn)) && self.card(link.card).is_some_and(|c| c.is_monster());
             // Two Freeds: only the first to resolve replaces the draw.
             let draw_used = link.trigger == Trigger::NormalDraw && self.normal_draw_used.replace(self.turn) == Some(self.turn);
-            let mut stopped = link.negated || negated || draw_used || self.activations_negated(&link) || self.targeting_negated(&link, ev);
+            // Told whatever else negates it too.
+            let by_sigil = !link.negated && self.activations_negated(&link, ev);
+            let mut stopped = link.negated || by_sigil || negated || draw_used || self.targeting_negated(&link, ev);
             if !stopped {
                 match self.archfiend_roll(&link, ev) {
                     Some(hit) => stopped = hit,

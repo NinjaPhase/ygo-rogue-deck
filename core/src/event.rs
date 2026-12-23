@@ -127,6 +127,12 @@ pub enum Event {
     /// `player`'s LP were 0 and their sigil `card` (its id: `sigil`) made
     /// them `lp` instead (Phoenix Feather).
     SavedAtZero { player: PlayerId, card: CardId, sigil: String, lp: i32 },
+    /// Sigils or curses (`by`) made the damage `player` takes less: `left`
+    /// of `full` (0: none). Told before the damage left, if any.
+    DamageCut { player: PlayerId, full: i32, left: i32, battle: bool, by: Vec<CardId> },
+    /// `player`'s `card` at `at` would have been destroyed (`battle`: by
+    /// battle, else by an effect), but for their sigil or curse `by`.
+    Saved { player: PlayerId, card: CardId, at: CardRef, battle: bool, by: CardId },
     /// The attack of `player`'s monster was negated.
     AttackNegated { player: PlayerId },
     /// The current attack changed: now `attacker` (zone) attacks `target`,

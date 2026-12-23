@@ -606,7 +606,12 @@ impl Duel {
                 Some(lasting::Fought { defender: f.uid, in_defense: !f.position.is_attack(), atk: self.atk(a_ref), def: self.def(d_ref) })
             });
             for (k, r) in [Some(a_ref), d_battler.map(|(r, _)| r)].into_iter().enumerate() {
-                if let Some(r) = r.filter(|_| outcome.kept[k]) {
+                let Some(r) = r.filter(|_| outcome.doomed[k]) else { continue };
+                let other = [d_battler.map(|(r, _)| r), Some(a_ref)][k];
+                if let Some(by) = self.battle_saver(r, other, outcome.kept[k]) {
+                    self.tell_saved(r, by, true, ev);
+                }
+                if outcome.kept[k] {
                     self.use_sigil_rule(rule::BATTLE_PROOF, r);
                 }
             }
@@ -633,6 +638,7 @@ impl Duel {
                     self.battle_negated.push(t);
                 }
             }
+            self.tell_battle_cuts(&outcome, ev);
             self.use_stoppers(outcome.stopped);
             for (to, d) in outcome.damage.into_iter().enumerate() {
                 if let Some((source, n)) = d {
@@ -896,8 +902,10 @@ impl Duel {
             if let Some((src, n)) = out.damage[p]
                 && !self.damage_as_effect(src, p)
             {
+                let full = n;
                 let (n, burned, stopped) = self.changed_battle_damage(p, src, n, &battlers);
                 (out.burned[p], out.stopped[p]) = (burned, stopped);
+                out.full[p] = if burned { 0 } else { self.uncut_battle_damage(p, src, full, &battlers) };
                 out.damage[p] = (n > 0).then_some((src, n));
             }
         }
@@ -999,6 +1007,7 @@ impl Duel {
         // Five-Headed Dragon: by a monster of those Attributes.
         let against = self.live_rules(rule::BATTLE_PROOF_AGAINST);
         let proof = |r: CardRef, other: CardRef| against.iter().any(|&(at, pred)| at == r && self.script_pred_on(at, pred, other));
+        out.doomed = [out.destroy_attacker, out.destroy_defender];
         if self.battle_proof(a_ref) || shielded(a_ref) || proof(a_ref, d_ref) {
             out.destroy_attacker = false;
         }

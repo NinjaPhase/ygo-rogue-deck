@@ -116,6 +116,7 @@ impl Fx {
             CueKind::Ruin(r) => r.sigil.as_ref(),
             CueKind::Summon(s) => s.sigil.as_ref(),
             CueKind::Fetch(f) => Some(&f.medal),
+            CueKind::Stamp(s) => s.sigil.as_ref(),
             _ => None,
         });
         if link > 1 || next != s.medals.first() {

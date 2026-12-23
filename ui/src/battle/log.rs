@@ -543,6 +543,13 @@ impl Battle {
             }
             Event::DeckShuffled { player } => plain(vec![who(player), t(" shuffled the Deck")]),
             Event::BattlePhaseEnded { player } => plain(vec![whose(player), t(" Battle Phase ended")]),
+            Event::DamageCut { player, full, left, by, .. } => {
+                let mut v = vec![who(player), t(if *left == 0 { format!(" took none of the {full} damage (") } else { format!(" took {left} of the {full} damage (") })];
+                v.extend(by.iter().enumerate().flat_map(|(i, c)| [t(if i > 0 { ", " } else { "" }), card(c)]));
+                v.push(t(")"));
+                plain(v)
+            }
+            Event::Saved { player, card: c, battle, by, .. } => plain(vec![whose(player), t(" "), card(c), t(if *battle { " was not destroyed by battle (" } else { " was not destroyed (" }), card(by), t(")")]),
             Event::SigilApplied { player, card: c } => plain(vec![whose(player), t(" "), card(c), t(" takes effect")]),
             Event::SavedAtZero { player, card: c, lp, .. } => plain(vec![whose(player), t(" LP became "), t(format!("{lp} instead of 0 (")), card(c), t(")")]),
             Event::DiceRolled { player, result } => plain(vec![who(player), t(format!(" rolled a {result}"))]),

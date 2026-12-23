@@ -685,7 +685,8 @@ impl Duel {
         // What a sigil gives a monster, for its info: how deep in the stack
         // the monsters are, and till when.
         let given = match name {
-            "piercing_while_face_up" | "battle_proof_while_face_up" => Some((0, u32::MAX)),
+            "piercing_while_face_up" => Some((0, u32::MAX)),
+            "battle_proof_while_face_up" => Some((0, crate::state::BATTLE_PROOF_NOTE)),
             "cannot_attack_this_turn" => Some((0, turn)),
             "effect_proof_until_standby_phase_ends" => Some((0, self.standby_after(me))),
             "unaffected_until_opponents_turn_ends" => Some((0, if self.turn_player == me { turn + 1 } else { turn + 2 })),

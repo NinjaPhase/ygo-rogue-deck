@@ -224,7 +224,8 @@ fn playing(b: &Battle, now: Instant) -> Option<ClashView> {
         }
         CueKind::Cast(c) => Some(ClashView { playing: Playing::Cast(c.clone()), ms, lights: [of(c.card); 2], tokens: Vec::new() }),
         CueKind::Field(f) => Some(ClashView { playing: Playing::Field(*f), ms, lights: [of(f.card.unwrap_or(0)); 2], tokens: Vec::new() }),
-        CueKind::Stamp(s) => Some(ClashView { playing: Playing::Stamp(*s), ms, lights: [of(s.card); 2], tokens: Vec::new() }),
+        CueKind::Stamp(s) => Some(ClashView { playing: Playing::Stamp(s.clone()), ms, lights: [of(s.card); 2], tokens: Vec::new() }),
+        CueKind::Guard(g) => Some(ClashView { playing: Playing::Guard(g.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
         CueKind::Equip(e) => Some(ClashView { playing: Playing::Equip(e.clone()), ms, lights: [of(e.card); 2], tokens: Vec::new() }),
         CueKind::Stats(c) => Some(ClashView { playing: Playing::Stats(c.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
         CueKind::Turn(t) => Some(ClashView { playing: Playing::Turn(t.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
@@ -262,7 +263,7 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
     }
     match b.fx.current(now) {
         Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
-        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::CutIn(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_) | CueKind::Travel(_) | CueKind::Shuffle(_) | CueKind::Sigil(_) | CueKind::Imprint(_) | CueKind::Fetch(_), _)) => v.clash = clash_view(b, now),
+        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::CutIn(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Guard(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_) | CueKind::Travel(_) | CueKind::Shuffle(_) | CueKind::Sigil(_) | CueKind::Imprint(_) | CueKind::Fetch(_), _)) => v.clash = clash_view(b, now),
         Some((CueKind::Life(l), _)) => v.life = b.fx.current_ms(now).map(|(_, ms)| (l.clone(), ms)),
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),

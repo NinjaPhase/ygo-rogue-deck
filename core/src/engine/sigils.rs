@@ -110,7 +110,7 @@ pub(super) struct SigilState {
     to_graves: u32,
     /// The limited effect that kept a card from being destroyed, in which
     /// step: it keeps the others destroyed together with it too.
-    spared: Option<(u32, CardRef, usize)>,
+    pub(super) spared: Option<(u32, CardRef, usize)>,
     /// A Normal Summon waits for the position its player chooses, and what
     /// they chose (Anime Rule #1).
     pub(super) positioned: Option<Action>,

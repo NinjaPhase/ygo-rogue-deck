@@ -81,6 +81,12 @@ impl Duel {
         }
     }
 
+    /// The sigil that gave the monster at `r` something till `until`.
+    pub(super) fn noted_sigil(&self, r: CardRef, until: u32) -> Option<CardRef> {
+        let &(by, _) = self.field_card(r)?.by_sigils.iter().find(|n| n.1 == until)?;
+        (0..2).flat_map(|p| (0..self.players[p].sigils.len()).map(move |i| CardRef::sigil(p, i))).find(|&at| self.card_at(at) == Some(by))
+    }
+
     /// The sigils and curses, of both players, that change the face-up
     /// monster at `r` now: what it is (ATK, DEF, Level, Type, Attribute,
     /// name), what it can do and what can be done to it. Each one's card,

@@ -670,6 +670,9 @@ impl FieldCard {
 pub const GIFT_PIERCING: u8 = 1;
 /// `FieldCard::gifts`: it can't be destroyed by battle.
 pub const GIFT_BATTLE_PROOF: u8 = 2;
+/// Till when a sigil's [`GIFT_BATTLE_PROOF`] is noted in
+/// `FieldCard::by_sigils`: for good, and told from its other gifts.
+pub const BATTLE_PROOF_NOTE: u32 = u32::MAX - 16;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Player {

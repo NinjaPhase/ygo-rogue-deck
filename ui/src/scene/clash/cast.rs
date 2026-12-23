@@ -61,14 +61,14 @@ pub fn wave(ms: f32) -> f32 {
 }
 
 /// Where the stamp is, `ms` in: its card in the air, tilted by the blow.
-fn stamped(s: &Stamp, ms: f32) -> Pose {
+pub(super) fn stamped(s: &Stamp, ms: f32) -> Pose {
     let mine = s.at.player == HUMAN;
     let (rest, up) = (lying(s.at, s.defense, false), raised(s.at, 80.0, 1.0, if mine { 1.7 } else { 2.0 }));
-    let k = out_back(seg(ms, 0.0, 240.0)) * if s.wreck.is_some() { 1.0 } else { 1.0 - in_out(seg(ms, 920.0, 1120.0)) };
+    let k = out_back(seg(ms, 0.0, 240.0)) * if s.wreck.is_some() { 1.0 } else { 1.0 - in_out(seg(ms, 920.0 + s.late(), 1120.0 + s.late())) };
     let mut p = between(rest, up, k, 0.0);
-    let hit = out_cubic(seg(ms, Stamp::HIT, Stamp::HIT + 80.0));
+    let hit = out_cubic(seg(ms, s.hit(), s.hit() + 80.0));
     p.rz -= 0.09 * hit * k.min(1.0);
-    p.p.z -= 16.0 / PX * env(ms, Stamp::HIT, Stamp::HIT + 30.0, Stamp::HIT + 40.0, Stamp::HIT + 200.0);
+    p.p.z -= 16.0 / PX * env(ms, s.hit(), s.hit() + 30.0, s.hit() + 40.0, s.hit() + 200.0);
     p
 }
 
@@ -374,8 +374,10 @@ impl Draw<'_> {
     }
 
     pub(super) fn stamp(&mut self, s: &Stamp, ms: f32) {
-        const HIT: f32 = Stamp::HIT;
-        let off = if s.wreck.is_some() { Stamp::BREAK } else { 920.0 };
+        #[allow(non_snake_case)]
+        let (HIT, BREAK) = (s.hit(), s.breaks());
+        let bad = s.sigil.as_ref().map_or(BAD, sigil::tone);
+        let off = if s.wreck.is_some() { BREAK } else { 920.0 + s.late() };
         self.screen(NIGHT, 0.45 * env(ms, 0.0, 160.0, off, off + 380.0));
         if let Some(by) = s.by {
             self.zone_glow(by, EFFECT, env(ms, 120.0, 260.0, 560.0, 860.0), 0.0);
@@ -383,24 +385,24 @@ impl Draw<'_> {
         let p = stamped(s, ms);
         let at = self.px(p.p);
         match &s.wreck {
-            Some(w) if ms >= Stamp::BREAK => {
+            Some(w) if ms >= BREAK => {
                 let dir = if s.at.player == HUMAN { 1.0 } else { -1.0 };
-                self.wreck(w, p, ms - Stamp::BREAK, dir, BAD);
-                self.star(at, 210.0 * out_cubic(seg(ms, Stamp::BREAK, Stamp::BREAK + 90.0)), BAD.a, 1.0 - seg(ms, Stamp::BREAK + 40.0, Stamp::BREAK + 240.0));
-                self.screen(WHITE, 0.22 * (1.0 - seg(ms, Stamp::BREAK, Stamp::BREAK + 160.0)));
+                self.wreck(w, p, ms - BREAK, dir, bad);
+                self.star(at, 210.0 * out_cubic(seg(ms, BREAK, BREAK + 90.0)), bad.a, 1.0 - seg(ms, BREAK + 40.0, BREAK + 240.0));
+                self.screen(WHITE, 0.22 * (1.0 - seg(ms, BREAK, BREAK + 160.0)));
             }
             wreck => {
                 let white = (0.7 * env(ms, HIT - 5.0, HIT, HIT + 10.0, HIT + 160.0)).max(if wreck.is_some() { 0.8 * seg(ms, off - 50.0, off) } else { 0.0 });
                 self.card(self.near(s.at, s.card), p, 0.0, 0.8 * env(ms, 0.0, 200.0, HIT, HIT + 60.0), WHITE);
                 // Gone dull under the stamp.
                 let [q0, q1, q2, q3] = p.corners(1.0).map(|v| self.px(v));
-                let dull = 0.55 * seg(ms, HIT, HIT + 120.0) * if wreck.is_some() { 1.0 } else { 1.0 - seg(ms, 920.0, 1120.0) };
+                let dull = 0.55 * seg(ms, HIT, HIT + 120.0) * if wreck.is_some() { 1.0 } else { 1.0 - seg(ms, off, off + 200.0) };
                 self.poly(&[q0, q1, q3, q2], hex(0x10141e), dull, Blend::Normal);
                 self.light_quad(p.corners(1.0), WHITE, white);
             }
         }
         let sparks = Burst { at, n: 44, speed: 520.0, dir: 0.0, spread: TAU, life: 0.45, size: 2.6, fall: 0.0, streaks: true, seed: 4 };
-        self.burst((ms - HIT) / 1000.0, &sparks, &[BAD.a, BAD.b]);
+        self.burst((ms - HIT) / 1000.0, &sparks, &[bad.a, bad.b]);
     }
 
     /// What waits on the chain: each link chained to the one before, and
@@ -496,13 +498,17 @@ pub struct Word {
 }
 
 pub(super) fn word(s: &Stamp, ms: f32, w: f32, h: f32) -> Option<Word> {
+    // A medal's is over the HUD with it.
+    if s.sigil.is_some() {
+        return None;
+    }
     let cam = Camera::new(w, h);
     let p = stamped(s, ms);
     let (l, r) = (cam.project(p.at(0.0, 0.5)), cam.project(p.at(1.0, 0.5)));
-    let off = if s.wreck.is_some() { Stamp::BREAK } else { 900.0 };
+    let off = if s.wreck.is_some() { s.breaks() } else { 900.0 };
     let alpha = env(ms, 300.0, 360.0, off, off + 70.0);
     // It slams down on the card, and flies apart with it.
-    let slam = lerp(3.4, 1.0, in_cubic(seg(ms, 300.0, Stamp::HIT))) * (1.0 + 0.4 * seg(ms, off, off + 70.0));
+    let slam = lerp(3.4, 1.0, in_cubic(seg(ms, 300.0, s.hit()))) * (1.0 + 0.4 * seg(ms, off, off + 70.0));
     let c = cam.project(p.p);
     (alpha > 0.0).then_some(Word { x: c.x, y: c.y, size: (r.x - l.x).abs() * slam, alpha })
 }
@@ -602,8 +608,8 @@ mod tests {
     fn a_negated_card_breaks_under_its_stamp_or_goes_back_down() {
         for at in [CardRef::spell_trap(1, 2), CardRef::monster(0, 0), CardRef::hand(1, 0)] {
             let ghost = Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, aloft: false, to: CardRef::new(at.player, Location::Grave, 0) };
-            let kept = Stamp { card: 2, at, defense: false, by: Some(CardRef::spell_trap(0, 0)), link: 1, wreck: None };
-            let broken = Stamp { wreck: Some(Wreck { ghost, pile: Some(CardRef::new(at.player, Location::Grave, 0)) }), ..kept };
+            let kept = Stamp { card: 2, at, defense: false, by: Some(CardRef::spell_trap(0, 0)), sigil: None, link: 1, wreck: None };
+            let broken = Stamp { wreck: Some(Wreck { ghost, pile: Some(CardRef::new(at.player, Location::Grave, 0)) }), ..kept.clone() };
             for (s, left) in [(kept, 1), (broken, 0)] {
                 let end = s.dur().as_secs_f32() * 1000.0;
                 for i in 0..=40 {

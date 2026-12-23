@@ -1013,6 +1013,12 @@ impl Renderer {
                     items.extend(over.life(life, *ms));
                 }
                 items.extend(clash::life::draw_life(life, *ms, &cam, &self.textures, dot, plates));
+                if let Some(b) = &life.blocked {
+                    let icons: Vec<_> = b.medals.iter().map(|m| m.icon.clone()).collect();
+                    let icons = self.textures.medals(&icons, &mut self.gpu);
+                    let over = clash::sigil::work::Over { cam: &cam, tex: &self.textures, dot, icons: &icons, plates, font: &mut self.font };
+                    items.extend(over.ward(life, *ms));
+                }
             }
         }
         // Sigils' medals come out of the LP plates.
@@ -1716,7 +1722,35 @@ mod tests {
             let end = f.end();
             Shown::Clash(Playing::Fetch(f), end)
         };
-        let life = |player: usize, by: i32, m: Medal| Shown::Life(Life { burn: by < 0, who: vec![LpChange { player, from: 8000, to: 8000 + by }], by: None, sigil: Some(m) });
+        let life = |player: usize, by: i32, m: Medal| Shown::Life(Life { burn: by < 0, who: vec![LpChange { player, from: 8000, to: 8000 + by }], by: None, sigil: Some(m), blocked: None });
+        use crate::fx::{Blocked, Clash, Guard, Shell, Stamp};
+        let curse_of = |owner| Medal { owner, ..curse.clone() };
+        let blocked = |player, full, left, medals: Vec<Medal>| Some(Blocked { player, full, left, medals, more: 0 });
+        let block = |player: usize, full, left, medals| Shown::Life(Life { burn: true, who: vec![LpChange { player, from: 8000, to: 8000 - left }], by: Some(CardRef::spell_trap(1 - player, 2)), sigil: None, blocked: blocked(player, full, left, medals) });
+        let shell = |at: CardRef| Shell { at, card: duel.card_at(at).unwrap_or(card), defense: duel.field_card(at).is_some_and(|f| at.loc == Location::Monster && !f.position.is_attack()), face_down: false, medal: medal(1, at.player) };
+        let fight = |from: CardRef, to: Option<CardRef>, b: Option<(usize, i32, i32)>, saved: &[CardRef]| {
+            let c = Clash {
+                attacker: from,
+                card: duel.card_at(from).unwrap(),
+                atk: 1900,
+                target: to.map(|r| (r, duel.card_at(r).unwrap())),
+                against: 900,
+                defense: to.is_some_and(|r| shell(r).defense),
+                dead: vec![],
+                damage: b.filter(|b| b.2 > 0).map(|(p, _, left)| (p, 8000, 8000 - left)),
+                blocked: b.and_then(|(p, full, left)| blocked(p, full, left, vec![medal(1, p)])),
+                saved: saved.iter().map(|&r| shell(r)).collect(),
+            };
+            let end = c.dur().as_secs_f32() * 1000.0;
+            Shown::Clash(Playing::Clash(c), end)
+        };
+        let guard = |on: Vec<CardRef>| Shown::Clash(Playing::Guard(Guard { on: on.into_iter().map(shell).collect() }), Guard::END);
+        let clamp = |at: CardRef, breaks: bool, m: Medal| {
+            let ghost = Ghost::new(card, at, CardRef::new(at.player, Location::Grave, 0));
+            let s = Stamp { card, at, defense: false, by: None, sigil: Some(m), link: 0, wreck: breaks.then_some(Wreck { ghost, pile: Some(ghost.to) }) };
+            let end = s.dur().as_secs_f32() * 1000.0;
+            Shown::Clash(Playing::Stamp(s), end)
+        };
         let works = [
             ("imprint", imprint(vec![stamped(mine[0], 3, [800, 600])])),
             ("imprint_many", imprint(mine.iter().map(|&r| stamped(r, 1, [400, 0])).chain(theirs.iter().map(|&r| stamped(r, 2, [-300, 0]))).collect())),
@@ -1731,6 +1765,20 @@ mod tests {
             ("fires_theirs", life(HUMAN, -200, medal(2, 1 - HUMAN))),
             ("pours", life(HUMAN, 200, medal(4, HUMAN))),
             ("pours_theirs", life(1 - HUMAN, 400, curse.clone())),
+            ("stop", block(HUMAN, 500, 0, vec![medal(7, HUMAN)])),
+            ("stop_theirs", block(1 - HUMAN, 500, 0, vec![medal(7, 1 - HUMAN)])),
+            ("cut", block(HUMAN, 800, 400, vec![medal(7, HUMAN)])),
+            ("cut_theirs", block(1 - HUMAN, 1000, 250, vec![curse_of(HUMAN), medal(7, 1 - HUMAN), medal(1, 1 - HUMAN)])),
+            ("stop_direct", fight(theirs[0], None, Some((HUMAN, 1900, 0)), &[])),
+            ("stop_direct_theirs", fight(mine[0], None, Some((1 - HUMAN, 1900, 0)), &[])),
+            ("cut_battle", fight(theirs[0], Some(mine[0]), Some((HUMAN, 1000, 500)), &[])),
+            ("shell", fight(theirs[0], Some(mine[0]), None, &[mine[0]])),
+            ("shell_theirs", fight(mine[0], Some(theirs[0]), None, &[theirs[0]])),
+            ("shell_attacker", fight(mine[0], Some(theirs[0]), None, &[mine[0]])),
+            ("guard", guard(mine.iter().chain(&theirs).copied().chain([CardRef::spell_trap(1 - HUMAN, 2)]).collect())),
+            ("clamp", clamp(CardRef::spell_trap(1 - HUMAN, 2), true, medal(8, HUMAN))),
+            ("clamp_theirs", clamp(CardRef::spell_trap(HUMAN, 1), true, medal(0, 1 - HUMAN))),
+            ("clamp_stays", clamp(mine[0], false, medal(0, 1 - HUMAN))),
         ];
         let all = all.into_iter().map(|(n, cue)| {
             let end = cue.end();

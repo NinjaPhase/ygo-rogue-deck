@@ -175,13 +175,15 @@ impl FieldTurn {
 
 /// A card, effect or Summon negated: stamped, then (if it leaves the field
 /// for it) broken, its lights running to its pile.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Stamp {
     pub card: CardId,
     pub at: CardRef,
     pub defense: bool,
     /// The zone of what negated it.
     pub by: Option<CardRef>,
+    /// The sigil or curse that did: its medal clamps it, a little later.
+    pub sigil: Option<Medal>,
     /// Its chain link (0: none).
     pub link: usize,
     /// It breaks. `None`: it stays where it is.
@@ -189,21 +191,34 @@ pub struct Stamp {
 }
 
 impl Stamp {
-    pub const HIT: f32 = 420.0;
-    pub const BREAK: f32 = 900.0;
+    const HIT: f32 = 420.0;
+    const BREAK: f32 = 900.0;
+
+    /// How much later a medal is.
+    pub fn late(&self) -> f32 {
+        if self.sigil.is_some() { 140.0 } else { 0.0 }
+    }
+
+    pub fn hit(&self) -> f32 {
+        Self::HIT + self.late()
+    }
+
+    pub fn breaks(&self) -> f32 {
+        Self::BREAK + self.late() + if self.sigil.is_some() { 20.0 } else { 0.0 }
+    }
 
     pub fn dur(&self) -> Duration {
-        Duration::from_millis(if self.wreck.is_some() { 1680 } else { 1220 })
+        Duration::from_millis(if self.wreck.is_some() { 1680 } else { 1220 } + self.late() as u64 + if self.sigil.is_some() { 30 } else { 0 })
     }
 
     pub(super) fn jolts(&self) -> [(f32, f32); 2] {
-        [(Self::HIT, 10.0), (Self::BREAK, if self.wreck.is_some() { 7.0 } else { 0.0 })]
+        [(self.hit(), 10.0), (self.breaks(), if self.wreck.is_some() { 7.0 } else { 0.0 })]
     }
 
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
-        let mut out = vec![(0.0, Sfx::Whoosh, 0.6, 1.0), (Self::HIT - 10.0, Sfx::PackBoom, 0.7, 1.3), (Self::HIT + 10.0, Sfx::PackClank, 1.0, 1.0)];
+        let mut out = vec![(if self.sigil.is_some() { 240.0 } else { 0.0 }, Sfx::Whoosh, 0.6, 1.0), (self.hit() - 10.0, Sfx::PackBoom, 0.7, 1.3), (self.hit() + 10.0, Sfx::PackClank, 1.0, 1.0)];
         if self.wreck.is_some() {
-            out.push((Self::BREAK, Sfx::Destroyed, 1.0, 1.0));
+            out.push((self.breaks(), Sfx::Destroyed, 1.0, 1.0));
         }
         out
     }
@@ -318,11 +333,12 @@ impl Fx {
         if self.stamped.contains(&(at, card)) {
             return None;
         }
+        let sigil = by.and_then(|c| self.medals.get(&c)).cloned();
         let by = by.and_then(|c| {
             let linked = self.links.iter().rev().find(|l| l.card == c && l.n != n).and_then(|l| l.at);
             linked.or_else(|| (0..2).find_map(|q| field_zone_of(&after[q], q, c, &[]).map(|(r, _)| r)))
         });
-        let mut stamp = Stamp { card, at, defense: lies_defense(before, after, at), by, link: n, wreck: None };
+        let mut stamp = Stamp { card, at, defense: lies_defense(before, after, at), by, sigil, link: n, wreck: None };
         // Already in its GY (discarded for its effect): it breaks there.
         if matches!(at.loc, Location::Hand | Location::Grave) && after[player].graveyard.contains(&card) {
             let grave = CardRef::new(player, Location::Grave, 0);
@@ -332,7 +348,8 @@ impl Fx {
         } else {
             self.stamped.push((at, card));
         }
-        Some(Cue::new(CueKind::Stamp(stamp), stamp.dur(), None))
+        let dur = stamp.dur();
+        Some(Cue::new(CueKind::Stamp(stamp), dur, None))
     }
 
     /// `ghost` leaves the field after being negated: its stamp breaks it,

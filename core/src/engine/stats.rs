@@ -685,6 +685,36 @@ impl Duel {
             || self.live_rules(rule::BATTLE_PROOF).into_iter().any(|(at, pred)| at.loc != Location::Monster && self.script_pred_on(at, pred, r))
     }
 
+    /// The sigil that keeps the monster at `r` from being destroyed by its
+    /// battle with `other`, if no card does. `limited`: it is one with a
+    /// `limit:`.
+    pub(super) fn battle_saver(&self, r: CardRef, other: Option<CardRef>, limited: bool) -> Option<CardRef> {
+        if limited {
+            return self.sigil_rule_at(rule::BATTLE_PROOF, r).map(|s| s.0);
+        }
+        let gift = self.has_gift(r, crate::state::GIFT_BATTLE_PROOF).then(|| self.noted_sigil(r, crate::state::BATTLE_PROOF_NOTE)).flatten();
+        let by_card = self.own_rule(r, rule::BATTLE_PROOF)
+            || self.turn_rule(rule::BATTLE_PROOF, r)
+            || self.battle_proof_turn.contains(&(r.player, self.turn))
+            || other.is_some_and(|o| self.live_rules(rule::BATTLE_PROOF_AGAINST).iter().any(|&(at, pred)| at == r && self.script_pred_on(at, pred, o)));
+        let rules = self.live_rules(rule::BATTLE_PROOF);
+        let holds = rules.into_iter().filter(|&(at, pred)| at.loc != Location::Monster && self.script_pred_on(at, pred, r));
+        Self::only_sigil(gift.into_iter().chain(holds.map(|x| x.0))).filter(|_| !by_card)
+    }
+
+    /// The first of `rules`' sources, if all of them are sigils: what a card
+    /// does too isn't a sigil's doing.
+    pub(super) fn only_sigil(rules: impl Iterator<Item = CardRef>) -> Option<CardRef> {
+        let mut first = None;
+        for at in rules {
+            if at.loc != Location::Sigil {
+                return None;
+            }
+            first = first.or(Some(at));
+        }
+        first
+    }
+
     /// An effect gave the monster at `r` that while it stays face-up.
     fn has_gift(&self, r: CardRef, gift: u8) -> bool {
         self.field_card(r).is_some_and(|m| m.position.is_face_up() && m.gifts & gift != 0)

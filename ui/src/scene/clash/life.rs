@@ -19,6 +19,10 @@ pub fn dim(life: &Life, ms: f32, cam: &Camera) -> DrawItem {
 
 /// How lit up a player's plate is by it, 0 to 1.
 pub fn glow(life: &Life, ms: f32) -> f32 {
+    // Nothing to it if a sigil stopped all of it.
+    if life.blocked.as_ref().is_some_and(|b| b.left == 0) {
+        return 0.0;
+    }
     let end = life.dur().as_secs_f32() * 1000.0;
     env(ms, life.hit() - 20.0, life.hit() + 80.0, life.counted(), end)
 }
@@ -77,6 +81,10 @@ impl Draw<'_> {
                         self.dot(p, 24.0 * tail, if j < 2 { EMBER } else { FIRE[1] }, 0.8 * tail);
                     }
                 }
+            }
+            // On a sigil's shield: that one has its own.
+            if life.blocked.is_some() {
+                return;
             }
             let u = ms - at;
             self.burst(u / 1000.0, &Burst { at: to, n: 34, speed: 360.0, dir: 0.0, spread: TAU, life: 0.6, size: 4.5, fall: -200.0, streaks: false, seed: 30 + i as u32 }, &FIRE);
@@ -146,7 +154,7 @@ mod tests {
         let plates = [hud::human_plate(800.0, true), hud::opponent_plate(1280.0, true)];
         for burn in [true, false] {
             let d = if burn { -1000 } else { 1000 };
-            let life = Life { burn, who: (0..2).map(|player| LpChange { player, from: 4000, to: 4000 + d }).collect(), by: Some(CardRef::spell_trap(0, 2)), sigil: None };
+            let life = Life { burn, who: (0..2).map(|player| LpChange { player, from: 4000, to: 4000 + d }).collect(), by: Some(CardRef::spell_trap(0, 2)), sigil: None, blocked: None };
             let at = |ms| draw_life(&life, ms, &cam, &t, TexId::fake(99), plates).len();
             assert!(at(life.hit() - 40.0) > 20 && at(life.hit() + 60.0) > 20);
             assert_eq!(at(life.dur().as_secs_f32() * 1000.0 + 1.0), 0);

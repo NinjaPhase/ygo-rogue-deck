@@ -9,6 +9,7 @@ const CELTIC: CardId = 91152256; // EARTH warrior L4
 const SKULL: CardId = 70781052; // DARK fiend L6
 const SILVER_FANG: CardId = 90357090;
 const DARK_MAGICIAN: CardId = 46986414;
+const KURIBOH: CardId = 40640057;
 
 fn put(d: &mut Duel, p: PlayerId, zone: usize, id: CardId) {
     place(d, p, zone, id, Position::FaceUpAttack);
@@ -212,4 +213,132 @@ fn a_seeds_cards_are_not_mistaken_for_its_sigils() {
     to_phase(&mut d, Phase::End);
     run(&mut d);
     assert_eq!(d.sigil_use(d.players[0].sigils[1].id), Some(SigilUse { manner: SigilManner::Once, spent: true }));
+}
+
+/// What sigils and curses did to damage and what they saved in `ev`, by
+/// name.
+fn blocks(d: &Duel, ev: &[Event]) -> Vec<String> {
+    let ids = |by: &[CardId]| named(d, by.to_vec()).join(", ");
+    ev.iter()
+        .filter_map(|e| match e {
+            Event::DamageCut { player, full, left, battle, by } => Some(format!("{player}: {full} to {left}{} by {}", if *battle { " in battle" } else { "" }, ids(by))),
+            Event::Saved { player, card, at, battle, by } => {
+                assert_eq!((d.card_at(*at), at.player), (Some(*card), *player), "it is still there");
+                Some(format!("{player}: {} saved{} by {}", d.card(*card).unwrap().name, if *battle { " in battle" } else { "" }, ids(&[*by])))
+            }
+            Event::SigilApplied { card, .. } => Some(ids(&[*card])),
+            Event::LpChanged { player, delta, .. } => Some(format!("{player}: {delta}")),
+            Event::Negated { card, by, .. } => Some(format!("{} negated by {}", d.card(*card).unwrap().name, ids(by.as_slice()))),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Player 0 plays `card`: all that happens.
+fn plays(d: &mut Duel, card: CardId) -> Vec<Event> {
+    let source = CardRef::hand(0, d.players[0].hand.iter().position(|&c| c == card).unwrap());
+    let targets = options_at(d, source).swap_remove(0);
+    let mut ev = d.apply(Action::Activate { source, targets }).unwrap();
+    ev.extend(run(d));
+    ev
+}
+
+/// Player 0 plays `card`, against `theirs`.
+fn played(theirs: &[&str], card: CardId, set: impl FnOnce(&mut Duel)) -> Vec<String> {
+    let mut d = sigil_duel(&[], theirs);
+    d.players[0].hand = vec![card].into();
+    d.players[1].hand.clear();
+    set(&mut d);
+    let ev = plays(&mut d, card);
+    blocks(&d, &ev)
+}
+
+#[test]
+fn effect_damage_stopped_or_cut_says_by_what() {
+    const HINOTAMA: CardId = 46130346; // 500 damage
+    let hit = |theirs: &[&str]| played(theirs, HINOTAMA, |_| {});
+    assert_eq!(hit(&[]), ["1: -500"]);
+    assert_eq!(hit(&["life_shield"]), ["1: 500 to 100 by life_shield", "1: -100"]);
+    assert_eq!(hit(&["life_shield", "life_shield"]), ["1: 500 to 0 by life_shield, life_shield"]);
+    assert_eq!(hit(&["fire_extinguisher"]), ["1: 500 to 0 by fire_extinguisher"]);
+    assert_eq!(hit(&["fire_extinguisher", "life_shield"]), ["1: 500 to 0 by fire_extinguisher, life_shield"]);
+    // The Ward's own damage is the Ward's.
+    assert_eq!(hit(&["retribution_ward"]), ["1: 500 to 100 by retribution_ward", "1: -100", "retribution_ward", "0: -400"]);
+}
+
+#[test]
+fn a_curse_that_cuts_damage_says_so_and_more_damage_is_not_cut() {
+    const HINOTAMA: CardId = 46130346;
+    let hit = |mine: &[&str]| {
+        let mut d = sigil_duel(mine, &[]);
+        d.players[0].hand = vec![HINOTAMA].into();
+        let ev = plays(&mut d, HINOTAMA);
+        blocks(&d, &ev)
+    };
+    assert_eq!(hit(&["fireproof_vest"]), ["1: 500 to 250 by fireproof_vest", "1: -250"]);
+    assert_eq!(hit(&["fireproof_vest+"]), ["1: 500 to 0 by fireproof_vest+"]);
+}
+
+/// Player 0's `a` attacks player 1's `b`, or directly.
+fn fought(mine: &[&str], theirs: &[&str], a: CardId, b: Option<(CardId, Position)>) -> Vec<String> {
+    let mut d = sigil_duel(mine, theirs);
+    d.players[1].hand.clear();
+    put(&mut d, 0, 0, a);
+    let target = match b {
+        Some((b, pos)) => {
+            place(&mut d, 1, 0, b, pos);
+            AttackTarget::Monster(0)
+        }
+        None => AttackTarget::Direct,
+    };
+    to_phase(&mut d, Phase::Battle);
+    let mut ev = d.apply(Action::Attack { attacker: 0, target }).unwrap();
+    ev.extend(run(&mut d));
+    blocks(&d, &ev)
+}
+
+#[test]
+fn battle_damage_stopped_or_cut_says_by_what() {
+    let att = Position::FaceUpAttack;
+    assert_eq!(fought(&[], &["straw_doll"], SKULL, None), ["1: 2500 to 0 in battle by straw_doll"]);
+    assert_eq!(fought(&[], &["straw_doll"], SKULL, Some((CELTIC, att))), ["1: 1100 to 0 in battle by straw_doll"]);
+    assert_eq!(fought(&["mercy"], &[], SKULL, None), ["1: 2500 to 1250 in battle by mercy", "1: -1250"]);
+    // More damage first: that is what was cut.
+    assert_eq!(fought(&["mercy", "battle_proficiency"], &[], SKULL, None), ["1: 3750 to 1875 in battle by mercy", "1: -1875"]);
+    assert_eq!(fought(&["battle_proficiency"], &[], SKULL, None), ["1: -3750"]);
+}
+
+#[test]
+fn a_monster_a_sigil_saves_from_battle_says_by_what() {
+    let def = Position::FaceUpDefense;
+    assert_eq!(fought(&[], &["gaia_plate"], SKULL, Some((SILVER_FANG, def))), ["1: Silver Fang saved in battle by gaia_plate"]);
+    assert!(fought(&[], &["gaia_plate"], SILVER_FANG, Some((SILVER_FANG, def))).iter().all(|b| !b.contains("saved")), "not beaten");
+    // With no limit, and not when a card does.
+    assert_eq!(fought(&[], &["gaias_bulwark"], SKULL, None), ["1: -2500"]);
+    let small = fought(&[], &["giant_killers_cradle"], SKULL, Some((KURIBOH, def)));
+    assert_eq!(small, ["1: Kuriboh saved in battle by giant_killers_cradle"]);
+    const FISHERMAN_LIKE: CardId = 31305911; // Marshmallon: its own effect
+    assert!(fought(&[], &["giant_killers_cradle"], SKULL, Some((FISHERMAN_LIKE, def))).iter().all(|b| !b.contains("saved")));
+}
+
+#[test]
+fn a_card_a_sigil_saves_from_an_effect_says_by_what() {
+    const DARK_HOLE: CardId = 53129443;
+    let hole = |theirs: &[&str]| {
+        played(theirs, DARK_HOLE, |d| {
+            put(d, 1, 0, CELTIC);
+            put(d, 1, 1, SILVER_FANG);
+        })
+    };
+    assert_eq!(hole(&[]), [] as [String; 0]);
+    assert_eq!(hole(&["commoners_crown"]), ["1: Celtic Guardian saved by commoners_crown", "1: Silver Fang saved by commoners_crown"]);
+    assert_eq!(hole(&["tenacity_of_the_weak"]), ["1: Silver Fang saved by tenacity_of_the_weak"]);
+    assert_eq!(hole(&["invincible"]).len(), 2);
+}
+
+#[test]
+fn what_a_sigil_negates_says_by_what() {
+    const POT_OF_GREED: CardId = 55144522;
+    assert_eq!(played(&["spells_no_more"], POT_OF_GREED, |_| {}), ["Pot of Greed negated by spells_no_more"]);
+    assert_eq!(played(&["solemn_relic"], POT_OF_GREED, |_| {}), ["Pot of Greed negated by solemn_relic"]);
 }

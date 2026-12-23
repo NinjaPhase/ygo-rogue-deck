@@ -19,7 +19,7 @@ use super::math::{Vec3, v3};
 use super::textures::Textures;
 use super::layout::Placement;
 use super::{HUMAN, arrow_ends, hud, zone_rect};
-use crate::fx::{Cast, Clash, Control, Equipped, Fetch, Imprint, LinkView, Ruin, SigilCue, Stamp, StatChange, Travel, Turned, Wreck};
+use crate::fx::{Cast, Clash, Control, Equipped, Fetch, Guard, Imprint, LinkView, Ruin, SigilCue, Stamp, StatChange, Travel, Turned, Wreck};
 
 pub mod ace;
 pub mod alter;
@@ -84,6 +84,8 @@ pub enum Playing {
     Cast(Cast),
     Field(crate::fx::FieldTurn),
     Stamp(Stamp),
+    /// Cards a sigil keeps (their shells over the HUD: [`sigil::work`]).
+    Guard(Guard),
     Equip(Equipped),
     Stats(Vec<StatChange>),
     Turn(Vec<Turned>),
@@ -126,6 +128,7 @@ impl ClashView {
             Playing::Cast(c) => c.at == r,
             Playing::Field(_) | Playing::CutIn(_) | Playing::Sigil(_) | Playing::Fetch(_) => false,
             Playing::Stamp(s) => s.at == r,
+            Playing::Guard(g) => g.on.iter().any(|s| s.at == r),
             Playing::Equip(e) => e.from == r || e.to.at == r,
             Playing::Stats(cs) => cs.iter().any(|c| c.body.at == r),
             Playing::Imprint(i) => i.on.iter().any(|s| s.change.body.at == r),
@@ -147,7 +150,7 @@ impl ClashView {
     /// Whether what stands on the cards (badges, strings) goes over it: it
     /// leaves every card in its place, or a badge stays till its card goes.
     pub fn under_badges(&self) -> bool {
-        matches!(self.playing, Playing::Stats(_) | Playing::Imprint(_) | Playing::Turn(_) | Playing::Ruin(_))
+        matches!(self.playing, Playing::Guard(_) | Playing::Stats(_) | Playing::Imprint(_) | Playing::Turn(_) | Playing::Ruin(_))
     }
 
     /// Whether the plate of the card in zone `r` is hidden meanwhile.
@@ -155,7 +158,7 @@ impl ClashView {
         match &self.playing {
             Playing::Summon(s) => !s.settled(r, self.ms),
             // The numbers under it change with it.
-            Playing::Equip(_) | Playing::Stats(_) | Playing::Imprint(_) | Playing::Turn(_) => false,
+            Playing::Equip(_) | Playing::Guard(_) | Playing::Stats(_) | Playing::Imprint(_) | Playing::Turn(_) => false,
             Playing::Control(c) => c.to == r && self.ms < c.hit() + 130.0,
             // A card up off the zone behind stands over the monster's plate.
             Playing::Cast(Cast { at, .. }) | Playing::Stamp(Stamp { at, .. }) if at.loc == Location::SpellTrap => r.loc == Location::Monster && r.player == at.player && r.idx == at.idx,
@@ -301,6 +304,7 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
         Playing::Cast(c) => d.cast(c, view.ms, start),
         Playing::Field(f) => d.surge(f, view.ms),
         Playing::Stamp(s) => d.stamp(s, view.ms),
+        Playing::Guard(g) => d.guard(g, view.ms),
         Playing::Equip(e) => d.equip(e, view.ms),
         Playing::Stats(c) => d.stats(c, view.ms),
         Playing::Turn(t) => d.turn(t, view.ms),
@@ -329,13 +333,22 @@ fn home(r: CardRef, defense: bool) -> Pose {
     Pose { p: v3(x, y, 0.012), rx: 0.0, ry: 0.0, rz: side + turn, s: 1.0 }
 }
 
+/// Where the attacker is, and what it goes for: the opponent's LP box, if a
+/// sigil's shield is over it.
+pub(crate) fn ends(c: &Clash) -> (Vec3, Vec3) {
+    let (a, b) = arrow_ends(c.attacker, c.target.map(|t| t.0));
+    let Some(w) = c.blocked.as_ref().filter(|_| c.target.is_none()) else { return (a, b) };
+    let side = if w.player == HUMAN { 1.0 } else { -1.0 };
+    (a, v3(super::camera::FIELD_X - 330.0 / PX * side, 270.0 / PX * side, b.z))
+}
+
 /// The attacker `t` ms into the battle.
 fn attacker(c: &Clash, t: f32) -> Pose {
     let rest = home(c.attacker, false);
     let (ux, uy) = c.dir();
     let (hx, hy) = {
         // Edge to edge with a monster; a player is reached.
-        let (_, to) = arrow_ends(c.attacker, c.target.map(|t| t.0));
+        let (_, to) = ends(c);
         let reach = if c.target.is_some() { 62.0 / PX } else { 0.3 };
         (to.x - ux * reach, to.y - uy * reach)
     };
@@ -636,7 +649,7 @@ impl Draw<'_> {
             // Knocked back: for good, or springing back into place.
             let u = t - H;
             let kick = if c.kills(r) { 26.0 * seg(t, H, KILL) } else if u > 0.0 { 20.0 * (-u / 90.0).exp() * (u / 28.0).cos() } else { 0.0 };
-            p.p = p.p + v3(ux * kick / PX, uy * kick / PX, 0.0);
+            p.p = p.p + if c.shell(r).is_some() { v3(sigil::block::rock(u.max(0.0)), 0.0, 0.0) } else { v3(ux * kick / PX, uy * kick / PX, 0.0) };
             match dead(r).filter(|_| t >= KILL) {
                 Some(w) => self.wreck(w, p, t - KILL, uy.signum(), tl),
                 None => {
@@ -672,7 +685,7 @@ impl Draw<'_> {
 
         let (at, floor) = struck(self.cam, c);
         self.impact(c, t - H, at, floor, al);
-        if c.held() {
+        if c.held() && c.target.is_some_and(|(r, _)| c.shell(r).is_none()) {
             self.hex_shield(at, t - H, CYAN);
         }
     }
@@ -681,7 +694,7 @@ impl Draw<'_> {
 /// Where the hit lands: on screen, and on the field.
 fn struck(cam: &Camera, c: &Clash) -> (P2, (f32, f32)) {
     let (ux, uy) = c.dir();
-    let (_, to) = arrow_ends(c.attacker, c.target.map(|t| t.0));
+    let (_, to) = ends(c);
     let reach = if c.target.is_some() { 31.0 / PX } else { 0.0 };
     let s = cam.project(v3(to.x - ux * reach, to.y - uy * reach, 26.0 / PX));
     ((s.x, s.y), (to.x, to.y))
@@ -779,17 +792,19 @@ pub fn figures(view: &ClashView, w: f32, h: f32, avatars: [bool; 2]) -> Figures 
     if since >= 0.0 {
         out.flash = most * (1.0 - seg(since, 0.0, over));
     }
-    let Some((player, ..)) = c.damage else { return out };
-    if player == HUMAN {
-        out.hurt = env(t, H, H + 60.0, H + 160.0, H + 700.0) * (0.35 + 0.5 * weight);
+    let Some(player) = c.victim() else { return out };
+    if player == HUMAN && c.lost() > 0 {
+        let at = c.wards().map_or(H, |_| c.lp_at());
+        out.hurt = env(t, at, at + 60.0, at + 160.0, at + 700.0) * (0.35 + 0.5 * weight);
     }
     if c.last_blow() {
-        let a = env(t, Clash::LP_AT - 60.0, Clash::LP_AT, Clash::LP_AT + 200.0, Clash::LP_AT + 420.0);
+        let a = env(t, c.lp_at() - 60.0, c.lp_at(), c.lp_at() + 200.0, c.lp_at() + 420.0);
         out.tear = (a > 0.0).then_some((a, (t / 40.0) as u32));
     }
     // The damage: struck out of the hit, flown to the LP it comes off.
     let (u, fly) = (t - Clash::DAMAGE, Clash::LP_AT - Clash::DAMAGE);
-    if (0.0..=fly + 80.0).contains(&u) {
+    // (A direct attack lands on a sigil's shield itself.)
+    if (0.0..=fly + 80.0).contains(&u) && c.wards() != Some(H) {
         // Out of the target, or (its own attack failed) the attacker.
         let from = if player == c.attacker.player { cam.project(attacker(c, H).p) } else {
             let ((x, y), _) = struck(&cam, c);
@@ -802,7 +817,7 @@ pub fn figures(view: &ClashView, w: f32, h: f32, avatars: [bool; 2]) -> Figures 
             y: lerp(from.y - 34.0 * k * out_cubic(seg(u, 0.0, 200.0)), (to[1] + to[3]) / 2.0, e),
             size: lerp(40.0, 82.0, weight) * k * out_back(seg(u, 0.0, 150.0)) * (1.0 - 0.55 * e),
             alpha: 1.0 - seg(u, fly, fly + 80.0),
-            text: format!("-{}", c.lost()),
+            text: format!("-{}", c.struck_for()),
         });
         out.fresh = u < 90.0;
     }
@@ -829,6 +844,8 @@ mod tests {
                 defense,
                 dead: dead.iter().map(wreck).collect(),
                 damage,
+                blocked: None,
+                saved: Vec::new(),
             }),
             ms: 0.0,
             lights: [lights(Some("dark")), lights(Some("fire"))],

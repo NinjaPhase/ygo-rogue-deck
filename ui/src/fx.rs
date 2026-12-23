@@ -17,6 +17,7 @@ use crate::sound::Sfx;
 
 mod ace;
 mod alter;
+mod block;
 mod cast;
 mod life;
 mod ruin;
@@ -26,6 +27,7 @@ mod work;
 pub use ace::{Ace, Element, face};
 pub use alter::{Body, Control, Equipped, StatChange, Turned, Worn};
 pub use cast::{FieldTurn, Cast, CastKind, LinkView, Linked, Stamp, UNLINK};
+pub use block::{Blocked, Guard, Shell};
 pub use life::{Life, LpChange};
 pub use ruin::{How, Ruin, Ruined};
 pub use sigil::{Medal, SigilCue, SigilShow};
@@ -152,6 +154,8 @@ pub enum CueKind {
     Field(FieldTurn),
     /// A card, effect or Summon negated.
     Stamp(Stamp),
+    /// Cards a sigil keeps from an effect that would destroy them.
+    Guard(Guard),
     /// Chain link `link` resolving: it breaks off the chain.
     Unlink { link: usize },
     /// Only a sound.
@@ -176,6 +180,10 @@ pub struct Clash {
     pub dead: Vec<Wreck>,
     /// The battle damage: whose LP, from and to what.
     pub damage: Option<(PlayerId, i32, i32)>,
+    /// The battle damage sigils stopped or cut (`damage`: what is left).
+    pub blocked: Option<Blocked>,
+    /// The fighters a sigil keeps from being destroyed.
+    pub saved: Vec<Shell>,
 }
 
 /// A monster destroyed by battle.
@@ -207,6 +215,32 @@ impl Clash {
         self.damage.map_or(0, |(_, from, to)| from - to)
     }
 
+    /// The damage as it is struck: before a sigil cuts it.
+    pub fn struck_for(&self) -> i32 {
+        self.blocked.as_ref().map_or(self.lost(), |b| b.full)
+    }
+
+    /// Whose LP it is for.
+    pub fn victim(&self) -> Option<PlayerId> {
+        self.blocked.as_ref().map(|b| b.player).or(self.damage.map(|d| d.0))
+    }
+
+    /// When (in motion) the damage lands on a sigil's shield, if it does: a
+    /// direct attack does itself.
+    pub fn wards(&self) -> Option<f32> {
+        self.blocked.as_ref().map(|_| if self.target.is_some() { Self::LP_AT } else { Self::HIT })
+    }
+
+    /// When (in motion) the LP begin to count off.
+    pub fn lp_at(&self) -> f32 {
+        self.wards().map_or(Self::LP_AT, |w| w + Blocked::FALLS)
+    }
+
+    /// The shell round the fighter at `r`.
+    pub fn shell(&self, r: CardRef) -> Option<&Shell> {
+        self.saved.iter().find(|s| s.at == r)
+    }
+
     /// The blow that ends the duel.
     pub fn last_blow(&self) -> bool {
         self.damage.is_some_and(|(.., to)| to <= 0)
@@ -214,7 +248,7 @@ impl Clash {
 
     /// How hard it lands (0..1): more damage, more shake, bigger numbers.
     pub fn weight(&self) -> f32 {
-        (self.lost() as f32 / 3000.0).clamp(if self.dead.is_empty() { 0.12 } else { 0.18 }, 1.0)
+        (self.struck_for() as f32 / 3000.0).clamp(if self.dead.is_empty() { 0.12 } else { 0.18 }, 1.0)
     }
 
     /// The target took the hit in Defense Position and stands.
@@ -243,13 +277,16 @@ impl Clash {
     }
 
     pub fn dur(&self) -> Duration {
-        let end = if self.damage.is_some() { Self::LP_END + 40.0 } else { Self::HIT + 780.0 };
+        let lp = self.damage.map_or(0.0, |_| self.lp_at() + Self::LP_END - Self::LP_AT + 40.0);
+        let ward = self.wards().zip(self.blocked.as_ref()).map_or(0.0, |(at, b)| at + b.after());
+        let shell = if self.saved.is_empty() { 0.0 } else { Self::HIT + Shell::OVER };
+        let end = [Self::HIT + 780.0, lp, ward, shell].into_iter().fold(0.0, f32::max);
         Duration::from_secs_f32(self.seen(end) / 1000.0)
     }
 
     /// Which way the attacker goes over the field (a unit vector).
     pub fn dir(&self) -> (f32, f32) {
-        let (a, b) = crate::scene::arrow_ends(self.attacker, self.target.map(|t| t.0));
+        let (a, b) = crate::scene::clash::ends(self);
         let (dx, dy) = (b.x - a.x, b.y - a.y);
         let len = (dx * dx + dy * dy).sqrt().max(1e-3);
         (dx / len, dy / len)
@@ -268,8 +305,13 @@ impl Clash {
         if !self.dead.is_empty() {
             out.push((self.seen(Self::KILL), Sfx::Destroyed, 1.0, 1.0));
         }
-        if self.damage.is_some() {
-            out.push((self.seen(Self::LP_AT), Sfx::Damage, 1.0, 1.0));
+        match self.wards().zip(self.blocked.as_ref()) {
+            Some((at, b)) => out.extend(b.sounds(self.seen(at))),
+            None if self.damage.is_some() => out.push((self.seen(Self::LP_AT), Sfx::Damage, 1.0, 1.0)),
+            None => {}
+        }
+        if !self.saved.is_empty() {
+            out.extend(Shell::sounds(Self::HIT, self.seen(Self::HIT + Shell::FALLS)));
         }
         out
     }
@@ -655,6 +697,8 @@ pub struct Fx {
     /// What was, before a card's effect applied with no chain: it is again
     /// after that one's damage.
     applied: Option<Option<ruin::Cause>>,
+    /// What sigils cut of the effect damage told next.
+    cut: Option<Blocked>,
     /// How the Duel's sigils and curses look (see [`Fx::know_sigils`]), and
     /// what each did last.
     medals: HashMap<CardId, Medal>,
@@ -698,6 +742,7 @@ impl Fx {
             stamped: Vec::new(),
             cause: None,
             applied: None,
+            cut: None,
             medals: HashMap::new(),
             sigil_uses: HashMap::new(),
             acted: Vec::new(),
@@ -811,6 +856,7 @@ impl Fx {
                 CueKind::Summon(ref s) => self.timed = s.sounds(),
                 CueKind::CutIn(_) => self.timed = Ace::cut_in_sounds(),
                 CueKind::Stamp(ref s) => self.timed = s.sounds(),
+                CueKind::Guard(_) => self.timed = Shell::sounds(Guard::HIT, Guard::HIT + Shell::FALLS),
                 CueKind::Sigil(ref s) => {
                     self.timed = s.sounds();
                     for &link in s.links() {
@@ -925,7 +971,7 @@ impl Fx {
             let there = match kind {
                 CueKind::Clash(c) => c.motion(ms) - Clash::KILL >= Wreck::ARRIVES,
                 CueKind::Summon(s) => s.motion(0, ms) >= s.used_arrives(),
-                CueKind::Stamp(_) => ms - Stamp::BREAK >= Wreck::ARRIVES,
+                CueKind::Stamp(s) => ms - s.breaks() >= Wreck::ARRIVES,
                 _ => ms >= Wreck::ARRIVES,
             };
             if there { Vec::new() } else { wrecks(kind) }
@@ -1052,6 +1098,7 @@ impl Fx {
             Some((CueKind::Sigil(s), ms)) => return jolted(s.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Equip(_), ms)) => return jolted([(ms - Equipped::HIT, 4.0)].into_iter()),
             Some((CueKind::Control(c), ms)) => return jolted([c.jolt()].into_iter().map(|(at, amp)| (ms - at, amp))),
+            Some((CueKind::Guard(_), ms)) => return jolted([(ms - Guard::HIT, 7.0)].into_iter()),
             Some((CueKind::Stamp(s), ms)) => return jolted(s.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             _ => return (0.0, 0.0),
         };
@@ -1086,7 +1133,7 @@ impl Fx {
             && let Some((player, from, to)) = c.damage
             && player == p
         {
-            let k = ((c.motion(ms) - Clash::LP_AT) / (Clash::LP_END - Clash::LP_AT)).clamp(0.0, 1.0);
+            let k = ((c.motion(ms) - c.lp_at()) / (Clash::LP_END - Clash::LP_AT)).clamp(0.0, 1.0);
             return from + ((to - from) as f32 * k).round() as i32;
         }
         self.shown_lp[p]
@@ -1223,6 +1270,7 @@ impl Fx {
         self.batch = self.queue.len();
         self.resolved.clear();
         self.acted.clear();
+        self.cut = None;
         let mut ghosted: Vec<CardRef> = Vec::new();
         // Each player's LP as of the events so far: the engine stops LP at
         // 0 but reports the whole hit, so a final blow's `lp - delta` would
@@ -1553,6 +1601,8 @@ impl Fx {
                         defense: *defense,
                         dead: Vec::new(),
                         damage: None,
+                        blocked: None,
+                        saved: Vec::new(),
                     };
                     Cue::new(CueKind::Clash(clash.clone()), clash.dur(), None)
                 }
@@ -1633,6 +1683,14 @@ impl Fx {
                         LP,
                         Some(Sfx::Damage),
                     )
+                }
+                Event::DamageCut { player, full, left, battle, by } => {
+                    self.blocked(*player, [*full, *left], *battle, by, lp_now[*player]);
+                    continue;
+                }
+                Event::Saved { card, at, battle, by, .. } => {
+                    self.saved(first_cue, after, *at, *card, *battle, *by);
+                    continue;
                 }
                 // No chain, so nothing else says which it is.
                 Event::SigilApplied { player, card } => {
@@ -2504,7 +2562,7 @@ mod tests {
             Event::SentToGrave { player: 1, card: 43 },
         ];
         fx.push_events(&events, &two, &after);
-        let stamp = fx.queue.iter().find_map(|c| if let CueKind::Stamp(s) = &c.kind { Some(*s) } else { None }).expect("stamped");
+        let stamp = fx.queue.iter().find_map(|c| if let CueKind::Stamp(s) = &c.kind { Some(s.clone()) } else { None }).expect("stamped");
         assert_eq!((stamp.card, stamp.at, stamp.link), (42, CardRef::spell_trap(0, 2), 1));
         let wreck = stamp.wreck.expect("it breaks");
         assert_eq!((wreck.ghost.card, wreck.pile), (42, Some(CardRef::new(0, Location::Grave, 0))));
