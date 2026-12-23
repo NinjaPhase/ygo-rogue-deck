@@ -44,7 +44,8 @@ impl AppView {
         let drawer = self.sigil_drawer(b, cx);
         let card_list = b.card_list();
         // A new pick (or another tab of it) starts at the top.
-        let grid = b.pick_grid();
+        // (It waits for the effects before it: they would play behind it.)
+        let grid = b.pick_grid().filter(|_| !b.fx.busy());
         let shown = grid.as_ref().map(|g| format!("{}|{:?}", g.title, g.tab));
         if shown != self.pick_shown {
             self.pick_scroll.set_offset(point(px(0.0), px(0.0)));

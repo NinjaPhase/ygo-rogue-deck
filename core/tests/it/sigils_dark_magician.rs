@@ -190,3 +190,33 @@ fn the_seed_sells_the_piece_that_completes_the_fusion() {
     assert_eq!(fused.result, "immortal_dark_magic");
     assert_eq!(run.sigils, ["immortal_dark_magic"]);
 }
+
+/// Its "if" doesn't miss the timing: a "Dark Magician" The Creator brings
+/// back with another sigil's effect still to resolve after it.
+#[test]
+fn magicians_bond_answers_a_summon_in_the_middle_of_a_chain() {
+    for sigils in [&["the_creator", "magicians_bond"][..], &["healing_spring", "the_creator", "magicians_bond"], &["healing_spring", "moth_brood", "the_creator", "magicians_bond"], &["warrior_blade", "earth_orb", "vanguard_call", "eternal_flame", "eye_of_the_typhoon", "healing_spring", "moth_brood", "the_creator", "magicians_bond"]] {
+        let mut d = sigil_duel(sigils, &[]);
+        d.players[0].hand.clear();
+        d.players[1].hand.clear();
+        deck(&mut d, &[GIANT_RAT, GIANT_RAT, GIANT_RAT, DM_GIRL, GIANT_RAT]);
+        d.players[0].graveyard = vec![DARK_MAGICIAN].into();
+        place(&mut d, 0, 4, 89091579, ATT); // Basic Insect, for Moth Brood
+        let start = d.turn;
+        for _ in 0..200 {
+            if d.turn == start + 2 && d.phase == Phase::Main1 {
+                break;
+            }
+            let legal = d.legal_actions();
+            let a = match d.prompt().kind {
+                PromptKind::Window { .. } if use_trigger(&mut d) => continue,
+                PromptKind::Ask { .. } => Action::Answer { yes: true },
+                PromptKind::ChoosePosition { .. } => Action::ChoosePosition { defense: false },
+                PromptKind::ChooseTargets { .. } | PromptKind::Pick { .. } => legal.iter().find(|a| !matches!(a, Action::Pass)).unwrap().clone(),
+                _ => legal.iter().find(|a| matches!(a, Action::Pass)).unwrap_or(&legal[0]).clone(),
+            };
+            d.apply(a).unwrap();
+        }
+        assert!(d.players[0].hand.contains(&DM_GIRL), "{sigils:?} {:?}", d.players[0].hand);
+    }
+}
