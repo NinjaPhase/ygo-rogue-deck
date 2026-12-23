@@ -202,7 +202,7 @@ impl Duel {
                         event::LP_GAINED => e.event_kinds == 0 || !self.echo_resolving(),
                         event::BATTLE_DAMAGE => true,
                         // All it asks for.
-                        _ => e.event_kinds & !kinds == 0,
+                        _ => e.event_kinds & !event::TOGETHER & !kinds == 0,
                     };
                     if !fits || self.sigil_used(source, effect) || !self.script_conditions_for(e, p, Some(source), card, news) {
                         continue;
@@ -250,7 +250,7 @@ impl Duel {
         found.retain(|t| {
             let (Todo::Effect(c) | Todo::Unchained(c)) = t else { return true };
             let (is, effect, news) = (c.is, c.effect, c.news);
-            let together = self.card(c.card).and_then(|d| d.effects.get(c.effect)).is_some_and(|e| e.event == event::MONSTER_DESTROYED && e.event_kinds & event::TOGETHER != 0);
+            let together = self.card(c.card).and_then(|d| d.effects.get(c.effect)).is_some_and(|e| matches!(e.event, event::MONSTER_DESTROYED | event::DESTROYED_TO_GRAVEYARD) && e.event_kinds & event::TOGETHER != 0);
             if !together {
                 return true;
             }

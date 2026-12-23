@@ -113,8 +113,12 @@ another replaces its text: the file holds only rules in force.
   `cards.db`. It plays as if it had no effect, and seeds can't hold it.
   (for review, was D66)
 - `sigils-are-scripts-too` - A sigil or curse does in a Duel what its
-  YGOScript says (`sigil` and `curse` blocks), and nothing without one. Its
-  old JSON stays as data. (for review, was D67)
+  YGOScript says (`sigil` and `curse` blocks), and nothing without one: so one
+  that needs a script and has none is never offered, given or fused. What it
+  does in the run (coins, the shop, starting LP) is its JSON's. Its old JSON
+  Duel effects stay as data, and do nothing. Text and behaviour follow
+  ygo-rogue-duelist's current code. (user for upstream; the rest for review,
+  was D67)
 
 ## 2. Reading the card text
 
@@ -1040,5 +1044,13 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   is random and says so. It triggers once for monsters Summoned at the same
   time, for all of them it is about. "Once per turn" and "once per Duel" are
   each copy's own. As upstream. (user)
+- `dark-magician-sigils` - Magician's Bond, Immortal Dark Magic. A "Dark
+  Magician" monster is one with that in its name; a card that mentions it has
+  "Dark Magician" in quotes in its text, so Dark Magician itself doesn't.
+  Magician's Bond adds either, Immortal Dark Magic only one that mentions it.
+  Immortal Dark Magic's Normal Summon effect does the half it can when it can't
+  do both, and has no limit; its other effect isn't optional, and is once for
+  monsters destroyed together, whether by battle or an effect. As upstream.
+  (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

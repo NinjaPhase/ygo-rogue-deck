@@ -1624,6 +1624,7 @@ impl Cx<'_> {
                 (Some("$user"), Some("true")) if whose == Some(op::who::OPP) => (op::event::MONSTER_DESTROYED, whose, 4 | op::event::TOGETHER),
                 _ => return self.err(&ev.pos, "once for monsters destroyed together: monster_destroyed($user, by = effect, together = true)"),
             },
+            ("destroyed_to_graveyard", 2) if named(1, "together").and_then(word).as_deref() == Some("true") => (op::event::DESTROYED_TO_GRAVEYARD, whose, op::event::TOGETHER),
             // 2: by an effect of the opponent's card.
             ("sent_to_graveyard", 2) if whose.is_some() && named(1, "by").is_some() => match named(1, "by").and_then(word).as_deref() {
                 Some("$opp") => (op::event::TO_GRAVEYARD, whose, 2),

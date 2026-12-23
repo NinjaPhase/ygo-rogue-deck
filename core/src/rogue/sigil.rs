@@ -85,7 +85,7 @@ pub struct SigilDef {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fusion_required: Vec<String>,
     /// What it did in a duel beyond stats, as the old JSON effects: kept as
-    /// data, not run (duels run only YGOScript; sigils have none yet).
+    /// data, not run (duels run only YGOScript).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<serde_json::Value>,
     /// What it did as each duel started, as old JSON: kept, not run.

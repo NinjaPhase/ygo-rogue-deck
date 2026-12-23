@@ -10,6 +10,7 @@ The three card docs go together:
 | Doc | What it is |
 |---|---|
 | `docs/cards/IMPLEMENTING_CARDS.md` | The workflow: list a set, script it, compile, test, seed, commit |
+| `docs/cards/IMPLEMENTING_SIGILS.md` | The same for Rogue Mode's sigils and curses |
 | `docs/cards/YGOSCRIPT.md` | This file: every field and function, with examples |
 | `docs/cards/CARD_INTERPRETATIONS.md` | What card text means, and the rulings, as keyed rules (`pick-by-default`) |
 
@@ -1175,7 +1176,8 @@ label: "..."; }` (the "Archfiend" monsters' LP each Standby Phase, with what
 
 A Rogue Mode sigil or curse is scripted like a card, in
 `core/scripts/rogue/<kind>/<group>.ygo`. Read section 14 of
-CARD_INTERPRETATIONS.md first: it is **not a card**.
+CARD_INTERPRETATIONS.md first: it is **not a card**. The steps from picking one
+to finishing it are in [IMPLEMENTING_SIGILS.md](IMPLEMENTING_SIGILS.md).
 
 `<kind>` is `sigils`, `fusions` (fused sigils), `cursed` (cursed sigils) or
 `curses`. `<group>` is what its main effect does:
@@ -1452,7 +1454,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `when(monster_destroyed($user[, by = battle \| effect]))`: Tokens too | the monster | by battle, the one that destroyed it / its ATK as it was destroyed |
 | `when(monster_destroyed($user, by = effect, together = true))`: once for the monsters destroyed together; the filter `other_name_than_destroyed` leaves out all their names (Grandmaster's Scroll) | the first of them | |
 | `when(monster_destroyed($opp, by = $user, together = true))`: "you destroy an opponent's monster by card effect", once for those destroyed together (Anime Rule #2) | the first of them | / their ATK, added up |
-| `when(destroyed_to_graveyard($user))`: a monster of theirs, to their GY | the monster | as above |
+| `when(destroyed_to_graveyard($user))`: a monster of theirs, to their GY; `together = true`: once for those destroyed together (Immortal Dark Magic) | the monster (the first that meets the conditions) | as above |
 | `when(monster_flipped($user))` | the monster flipped face-up, by a Flip Summon, an attack or an effect | |
 | `when(monster_left_field($user))` | the monster, if it isn't in the hand or Deck | |
 | `when(sent_to_graveyard($user))`: a monster, to their GY from anywhere; `by = $opp`: by the opponent's card effect | the monster | |
@@ -1576,6 +1578,318 @@ In a test, `common::sigil_duel(&["dark_orb"], &["frailty+"])` starts a Duel
 with those on each side (`core/tests/it/sigils.rs`).
 
 ---
+
+### Recipes: common sigil shapes
+
+Each is a sigil or curse of the game, whole. Copy the nearest, then look up in
+this section what your text says differently.
+
+| The text says | Write |
+|---|---|
+| "monsters you control" | `controlled` in a lasting effect, `$user.monster_zone` elsewhere |
+| "Dark Magician" monster (a name in quotes, no "named") | `monster & archetype("Dark Magician")`; one card by its whole name, `name == dark_magician` |
+| "Once per turn:", "Once per Duel:" | `limit: once_per_turn;`, `limit: once_per_duel;` |
+| "(This applies to all ... sigils.)" | `once_per_turn_by_name`, `once_per_duel_by_name` |
+| "Each time ...", "If ...:" , "When ...:" | the event in `condition:`; no `limit:` unless the text has one |
+| "You can" | `optional: true;` and `prompt: "...?";` (not for an effect you activate) |
+| "target" | `target(...)`; without the word, `select(...)` |
+| "from your Deck" | `select = true` in the `select(...)`, then `shuffle_deck($user)`; at random, `random(...)` |
+| before the ";" | `cost:` |
+| "ignoring its Summoning conditions" | `free_summonable`, `ignore_conditions = true` |
+| "(rounded down)" | nothing: dividing does it. "(rounded up)": `(n + 1) / 2` |
+| "(max. 500)" | `max = 500` |
+
+**ATK/DEF for each of something, with a maximum** (`sigils/counted.ygo`)
+
+```
+sigil prismatic_menagerie {
+    effect {
+        label: "Monsters you control gain 100 ATK for each different Type among face-up monsters you control (max. 500).";
+        continuous: [ boost(controlled, 100, 0, per = different(race, face_up, $user.monster_zone), max = 500) ];
+    }
+}
+```
+
+`per =` counts. Leave `max =` out when the text gives none.
+
+**ATK/DEF while something is true** (`sigils/conditional.ygo`)
+
+```
+sigil last_word {
+    effect {
+        label: "While you have no cards in your hand, monsters you control gain 700 ATK.";
+        continuous: [ boost(controlled, 700, 0, while = count(card, $user.hand) == 0) ];
+    }
+}
+```
+
+`while =`. A second boost with other terms is a second `boost(...)` in the same list.
+
+**A lasting rule, a number of times a turn** (`sigils/rules.ygo`)
+
+```
+sigil restless_stone {
+    effect {
+        label: "Once per turn, a Rock monster you control can change its battle position the turn it was Summoned or Set. (This applies to all Restless Stone sigils.)";
+        limit: once_per_turn_by_name;
+        continuous: [ can_change_position_at_once(race == ROCK & controlled) ];
+    }
+}
+```
+
+"(This applies to all ... sigils.)" is `_by_name`. A rule with no number of times has no `limit:`.
+
+**Something in a phase, once per turn** (`sigils/phases.ygo`)
+
+```
+sigil photosynthesis {
+    effect {
+        label: "Once per turn, during your Standby Phase: Gain 300 LP for each face-up Plant monster you control.";
+        condition: [ during($user.standby_phase), count(face_up & race == PLANT, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 300 * count(face_up & race == PLANT, $user.monster_zone)) ];
+    }
+}
+```
+
+What must be true to use it goes after the `during(...)`.
+
+**"Each time ..."** (`fusions/destroyed.ygo`)
+
+```
+sigil inferno_crown {
+    effect {
+        label: "FIRE monsters you control gain 400 ATK/DEF.";
+        continuous: [ boost(attribute == FIRE & controlled, 400, 400) ];
+    }
+    effect {
+        label: "Each time a FIRE monster you control is destroyed and sent to your GY: Inflict 1000 damage to your opponent.";
+        condition: [ when(destroyed_to_graveyard($user)), count(attribute == FIRE, $event.card) > 0 ];
+        resolve: [ damage($opp, 1000) ];
+    }
+}
+```
+
+The first condition is the event, the next what it must have happened to. No `limit:`, and no `optional:` because the text has no "You can".
+
+**"Once per turn, when you Summon ...: You can target ..."** (`sigils/summons.ygo`)
+
+```
+sigil tailwind {
+    effect {
+        label: "Once per turn, when you Normal or Flip Summon a WIND monster: You can target 1 Spell/Trap your opponent controls; return it to the hand.";
+        condition: [ when(summoned($user, NORMAL | FLIP)), count(face_up & attribute == WIND, $event.card) > 0 ];
+        optional: true;
+        prompt: "Return 1 Spell/Trap your opponent controls to the hand?";
+        limit: once_per_turn;
+        resolve: [
+            target(spell | trap, 1, $opp.field, 1),
+            return_to_hand($target.1)
+        ];
+    }
+}
+```
+
+"You can" is `optional: true;` with a `prompt:`; "target" is `target(...)`.
+
+**Add a card from the Deck, or one that mentions a name** (`sigils/summons.ygo`)
+
+```
+sigil magicians_bond {
+    effect {
+        label: "Once per turn, if you Normal or Special Summon a \"Dark Magician\" monster: You can add 1 \"Dark Magician\" monster or card that mentions it from your Deck to your hand.";
+        condition: [
+            when(summoned($user, NORMAL | SPECIAL)),
+            count(archetype("Dark Magician"), $event.card) > 0,
+            count((monster & archetype("Dark Magician") | (name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl | name == dark_magic_attack | name == dark_magic_curtain | name == dedication_through_light_and_darkness | name == knights_title | name == magic_formula | name == sages_stone | name == thousand_knives | name == miracle_restoring)) & addable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Add 1 \"Dark Magician\" monster, or 1 card that mentions it, from your Deck to your hand?";
+        limit: once_per_turn;
+        resolve: [
+            add_to_hand(select((monster & archetype("Dark Magician") | (name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl | name == dark_magic_attack | name == dark_magic_curtain | name == dedication_through_light_and_darkness | name == knights_title | name == magic_formula | name == sages_stone | name == thousand_knives | name == miracle_restoring)) & addable, 1, $user.deck, select = true)),
+            shuffle_deck($user)
+        ];
+    }
+}
+```
+
+A card that "mentions" a name has it in quotes in its text. List those cards by name (search `cards.db`; compare with upstream's list) and add a test that finds one missing (`core/tests/it/sigils_dark_magician.rs`). The same filter goes in the condition, so it is never asked with nothing to add.
+
+**Special Summon from the Deck for a monster lost** (`fusions/destroyed.ygo`)
+
+```
+sigil storm_conduit {
+    effect {
+        label: "Thunder monsters you control gain 600 ATK. Thunder monsters you control gain 300 more ATK for each other face-up Thunder monster on the field.";
+        continuous: [
+            boost(race == THUNDER & controlled, 600, 0),
+            boost(race == THUNDER & controlled, 300, 0, per = count(face_up & race == THUNDER, ($user | $opp).monster_zone) - 1)
+        ];
+    }
+    effect {
+        label: "Once per turn, when a Thunder monster you control leaves the field: Special Summon 1 Thunder monster from your Deck.";
+        condition: [ when(monster_left_field($user)), count(race == THUNDER, $event.card) > 0 ];
+        limit: once_per_turn;
+        resolve: [ special_summon(select(monster & race == THUNDER & summonable, 1, $user.deck, select = true)) ];
+    }
+}
+```
+
+`summonable` in the filter; with "ignoring its Summoning conditions", `free_summonable` and `ignore_conditions = true`. For monsters destroyed together that count once: `together = true` in the event (Immortal Dark Magic).
+
+**Two things, each done if it can be** (`fusions/summons.ygo`)
+
+```
+sigil immortal_dark_magic {
+    effect {
+        label: "Spellcaster and \"Dark Magician\" monsters you control gain 600 ATK.";
+        continuous: [ boost((race == SPELLCASTER | archetype("Dark Magician")) & controlled, 600, 0) ];
+    }
+    // It does what it can: with no zone, or none of them in the Deck, the
+    // other half still happens.
+    effect {
+        label: "When you Normal Summon a Spellcaster monster: You can Special Summon 1 \"Dark Magician\" monster from your Deck, and add 1 card that mentions \"Dark Magician\" from your Deck to your hand.";
+        condition: [
+            when(summoned($user, NORMAL)),
+            count(face_up & race == SPELLCASTER, $event.card) > 0,
+            free_zones($user) > 0 & count(monster & archetype("Dark Magician") & summonable, $user.deck) > 0 | count((name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl | name == dark_magic_attack | name == dark_magic_curtain | name == dedication_through_light_and_darkness | name == knights_title | name == magic_formula | name == sages_stone | name == thousand_knives | name == miracle_restoring) & addable, $user.deck) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 \"Dark Magician\" monster and add 1 card that mentions it, from your Deck?";
+        resolve: [
+            if(free_zones($user) > 0 & count(monster & archetype("Dark Magician") & summonable, $user.deck) > 0, [
+                special_summon(select(monster & archetype("Dark Magician") & summonable, 1, $user.deck, select = true))
+            ]),
+            if(count((name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl | name == dark_magic_attack | name == dark_magic_curtain | name == dedication_through_light_and_darkness | name == knights_title | name == magic_formula | name == sages_stone | name == thousand_knives | name == miracle_restoring) & addable, $user.deck) > 0, [
+                add_to_hand(select((name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl | name == dark_magic_attack | name == dark_magic_curtain | name == dedication_through_light_and_darkness | name == knights_title | name == magic_formula | name == sages_stone | name == thousand_knives | name == miracle_restoring) & addable, 1, $user.deck, select = true))
+            ]),
+            shuffle_deck($user)
+        ];
+    }
+    effect {
+        label: "When a \"Dark Magician\" monster you control is destroyed and sent to the GY: Special Summon 1 monster that mentions \"Dark Magician\" from your Deck or Extra Deck, ignoring its Summoning conditions.";
+        condition: [
+            when(destroyed_to_graveyard($user, together = true)),
+            count(archetype("Dark Magician"), $event.card) > 0,
+            count((name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl) & free_summonable, $user.deck | $user.extra_deck) > 0
+        ];
+        resolve: [
+            special_summon(select((name == dark_flare_knight | name == dark_magician_girl | name == dark_paladin | name == dark_sage | name == skilled_dark_magician | name == toon_dark_magician_girl) & free_summonable, 1, $user.deck | $user.extra_deck, select = true), ignore_conditions = true),
+            shuffle_deck($user)
+        ];
+    }
+}
+```
+
+Each half is in an `if(...)`, and the condition holds when either can be done.
+
+**A card brought in as the Duel starts** (`sigils/start.ygo`)
+
+```
+sigil final_hour {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Final Countdown\" in your Deck: Add it to your hand.";
+        condition: [ during(($user | $opp).standby_phase), count(name == final_countdown & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(name == final_countdown & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+```
+
+See "A card brought in as the Duel starts" above for the rest.
+
+**An effect you activate, with a cost** (`sigils/activated.ygo`)
+
+```
+sigil dragon_blood_fusion {
+    effect {
+        label: "Once per turn: You can banish 1 \"Blue-Eyes\" or \"Red-Eyes\" monster you control; Special Summon 1 Fusion Monster from your Extra Deck that lists the banished monster as Fusion Material, ignoring its Summoning conditions.";
+        limit: once_per_turn;
+        cost: [ banish(select(face_up & (archetype("Blue-Eyes") | archetype("Red-Eyes")) & material_of_your_fusion, 1, $user.monster_zone), 1) ];
+        resolve: [ special_summon(select(fusion & lists_as_material($out.1) & free_summonable, 1, $user.extra_deck, select = true), ignore_conditions = true) ];
+    }
+}
+```
+
+No `when(...)`: it is used from the Sigils button. The cost's filter names what the resolution will need.
+
+**Damage changed** (`cursed/damage.ygo`)
+
+```
+sigil duelists_wager {
+    effect {
+        label: "Battle damage you inflict is increased by 50%.";
+        continuous: [ battle_damage_taken($opp, 3 / 2) ];
+    }
+    effect {
+        label: "Battle damage you take is increased by 50%.";
+        continuous: [ battle_damage_taken($user, 3 / 2) ];
+    }
+}
+```
+
+A cursed sigil: its boon and its curse are two effects, each with its own part of the text.
+
+**A Type or Attribute declared as the Duel starts** (`fusions/traits.ygo`)
+
+```
+sigil unstable_dna {
+    effect {
+        label: "At the start of each Duel, declare 1 Type and 1 Attribute.";
+        maintenance: true;
+        condition: [ when(duel_start()) ];
+        resolve: [ declare(race), declare_second(attribute) ];
+    }
+    effect {
+        label: "All monsters of both players, wherever they are, become that Type and Attribute.";
+        continuous: [ race_everywhere($user | $opp, declared()), attribute_everywhere($user | $opp, declared_second()) ];
+    }
+    effect {
+        label: "Monsters you control gain 100 ATK for each face-up monster on the field with that Type and Attribute.";
+        continuous: [ boost(controlled, 100, 0, per = count(face_up & race == declared() & attribute == declared_second(), ($user | $opp).monster_zone)) ];
+    }
+}
+```
+
+The other effects read `declared()` and `declared_second()`.
+
+**A Token with the stats of another card** (`sigils/tokens.ygo`)
+
+```
+sigil moth_brood {
+    effect {
+        label: "Once per turn, during your Standby Phase, if you control a face-up Insect monster: Special Summon 1 \"Moth Token\" with the same Level and Type as the face-up Insect monster you control with the highest ATK, and half its ATK/DEF (rounded up).";
+        condition: [ during($user.standby_phase), count(face_up & race == INSECT, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [
+            select(face_up & race == INSECT & atk == max(atk, face_up & race == INSECT, $user.monster_zone), 1, $user.monster_zone, 1),
+            summon_tokens(moth_token, 1, position = choose, atk = ($out.1.atk + 1) / 2, def = ($out.1.def + 1) / 2, level = $out.1.level, race = $out.1)
+        ];
+    }
+}
+```
+
+See "Tokens" below.
+
+**A curse, with its amplified version** (`curses/damage.ygo`)
+
+```
+curse mercy {
+    effect {
+        label: "Your outgoing battle damage is halved.";
+        continuous: [ battle_damage_taken($opp, 1 / 2) ];
+    }
+    amplified {
+        effect {
+            label: "Your outgoing battle damage is reduced to one third.";
+            continuous: [ battle_damage_taken($opp, 1 / 3) ];
+        }
+    }
+}
+```
+
+`amplified` holds every effect of that version, not only what changes.
 
 ### Tokens
 
@@ -1801,4 +2115,3 @@ leave the card unimplemented and say why. Never approximate (rule
 - `target(..., by = $opp)` (the opponent picks the target, Soul Demolition)
   works only as an effect's last target.
 - `lp_amount` only in `pay_lp` in a `cost:`.
-- Sigils and curses have lasting effects only (section 9b).

@@ -29,6 +29,8 @@ mod sigils_activated;
 mod sigils_boosts;
 mod sigils_chaos;
 mod sigils_damage;
+mod sigils_docs;
+mod sigils_dark_magician;
 mod sigils_luck;
 mod sigils_limits;
 mod sigils_shown;
