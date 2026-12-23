@@ -62,12 +62,16 @@ MANIFEST = "manifest.json"
 # Always on in a release: the game updates itself.
 FEATURES = ["updater"]
 
-# In the repo, and always shipped.
-# The whole cards folder: the database, its compiled YGOScript (cards and
-# sigils) and the duelists' boosters.
-DATA = ["assets/data/cards", "assets/data/ai", "assets/data/rogue", "assets/data/story",
-        "assets/img/gamepad", "assets/img/icons"]
-# Supplied separately (not in the repo).
+# What the game is made of: everything it reads from `assets/` is in one of
+# these (a test, `ui/src/paths.rs`'s `the_release_ships_every_asset_the_game_reads`,
+# fails if not), and the Steam Deck deploy stages these same paths
+# (`--list`). In the repo, and always shipped: all of `assets/data` (the
+# card database and its compiled YGOScript for cards and sigils, the
+# duelists' boosters, the AI, Rogue and Story Mode), so a new file there
+# ships without a change here.
+DATA = ["assets/data", "assets/img/gamepad", "assets/img/icons"]
+# Supplied separately (not in the repo). `assets/fonts` is built into the
+# game; `assets/img/cards` (the uncropped art) isn't read.
 ART = ["assets/img/cards_cropped", "assets/img/card_face", "assets/img/duelists", "assets/img/packs", "assets/img/sigils", "assets/img/ui",
        "assets/sound", "assets/textures"]
 # Build settings passed on to WSL when they're set in Windows' environment.
@@ -281,8 +285,17 @@ def main() -> int:
     ap.add_argument("--features", help="more features, besides updater")
     ap.add_argument("--previous", help="the release to patch from (default: the highest version below this one)")
     ap.add_argument("--linux-only", action="store_true", help=argparse.SUPPRESS)  # the WSL half
+    ap.add_argument("--list", choices=["data", "art", "all"], help="print the paths shipped (data, art or both), one a line, and stop")
+    ap.add_argument("--run-sh", action="store_true", help="print the Linux launcher (run.sh) and stop")
     args = ap.parse_args()
     out = args.out.resolve()
+
+    if args.list:
+        print("\n".join({"data": DATA, "art": ART, "all": DATA + ART}[args.list]))
+        return 0
+    if args.run_sh:
+        sys.stdout.write(RUN_SH)
+        return 0
 
     if args.linux_only:
         exe = build(args.features)

@@ -131,3 +131,57 @@ pub fn card_path(img_dir: &Path, id: CardId) -> ImageSource {
 pub fn card_art_path(img_dir: &Path, id: CardId, art: Option<&str>) -> ImageSource {
     crate::faces::source(img_dir, id, art).unwrap_or_else(|| unknown_card().into())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    /// The paths in `tools/release.py`'s list `name = [...]`.
+    fn release_list(script: &str, name: &str) -> Vec<String> {
+        let start = script.find(&format!("\n{name} = [")).unwrap_or_else(|| panic!("no {name} in release.py")) + name.len() + 5;
+        let end = start + script[start..].find(']').unwrap();
+        script[start..end].split(',').map(|p| p.trim().trim_matches('"').to_string()).filter(|p| !p.is_empty()).collect()
+    }
+
+    /// Every `"assets/..."` the game's code names, with the file it is in.
+    fn named_assets(dir: &Path, out: &mut Vec<(String, String)>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = e.path();
+            if path.is_dir() {
+                named_assets(&path, out);
+            } else if path.extension().is_some_and(|x| x == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                for (i, _) in text.match_indices("\"assets/") {
+                    let lit = &text[i + 1..];
+                    let lit = &lit[..lit.find('"').unwrap()];
+                    out.push((lit.to_string(), path.display().to_string()));
+                }
+            }
+        }
+    }
+
+    /// What the release ships (and the Steam Deck deploy stages) is
+    /// `tools/release.py`'s DATA and ART: every asset the game reads must
+    /// be in one of them, or a release (or the Deck) plays without it.
+    #[test]
+    fn the_release_ships_every_asset_the_game_reads() {
+        let root = Path::new(super::ROOT);
+        let script = std::fs::read_to_string(root.join("tools/release.py")).unwrap();
+        let shipped: Vec<String> = [release_list(&script, "DATA"), release_list(&script, "ART")].concat();
+        assert!(shipped.iter().any(|p| p == "assets/data"), "all of assets/data ships: {shipped:?}");
+        let mut named = Vec::new();
+        for src in ["ui/src", "core/src", "card_face/src"] {
+            named_assets(&root.join(src), &mut named);
+        }
+        // Asset folders only (a test's made-up `assets/a.txt` isn't one);
+        // the fonts are built into the game.
+        let kinds = ["data", "img", "sound", "textures"];
+        let missing: Vec<_> = named
+            .iter()
+            .filter(|(lit, _)| kinds.iter().any(|k| lit.starts_with(&format!("assets/{k}/")) || lit == &format!("assets/{k}")))
+            .filter(|(lit, _)| !shipped.iter().any(|s| lit == s || lit.starts_with(&format!("{s}/"))))
+            .collect();
+        assert!(missing.is_empty(), "read by the game but not shipped by tools/release.py (add them to DATA or ART): {missing:?}");
+        assert!(named.iter().any(|(lit, _)| lit == "assets/data/story"), "the scan finds the game's assets");
+    }
+}
