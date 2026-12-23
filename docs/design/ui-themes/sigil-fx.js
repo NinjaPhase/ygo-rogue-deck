@@ -203,7 +203,9 @@ window.FX_LAB = {
 
     // ------------------------------------------------------------ one sigil each
     const special = window.SIGIL_FX_SPECIAL({ ...kit, X, mix, YOU, OPP, BAD, GOLD, PLATE, DOCK, MID, LP, NUM, pt, still, dimmed, hex, loop, medal, pulse, flatHex, trace, flatIcon, link, lock, call, ball, pour, slam, ward, scene });
-    const all = { ...generic, ...special };
+    // What waits to be used, rather than what happens.
+    const ready = window.SIGIL_FX_READY({ ...kit, X, YOU, PLATE, medal, pulse, flatHex, flatIcon, scene });
+    const all = { ...generic, ...special, ...ready };
     // Any scene can use any of these cards.
     const cards = [...Object.values(X), ID.dm, ID.bewd, ID.jinn, ID.elf, ID.celtic, ID.sheep, ID.sangan, ID.bug, ID.breaker, ID.champion, ID.hole, ID.mirror, ID.hinotama, ID.keto];
     for (const k of Object.keys(all)) all[k].cards = cards;

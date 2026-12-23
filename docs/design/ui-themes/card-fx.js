@@ -523,7 +523,7 @@
     // The battle mockup with an empty field: the cards on it are drawn here.
     const keep = D.battle, none = [null, null, null, null, null], h = [ID.skull, ID.hinotama, ID.celtic, 17358176, ID.bewd]; if (S.handCard) h[list(S.hand)[0]] = S.handCard; Object.entries(S.handSet || {}).forEach(([k, i]) => { h[k] = i; }); if (opt.fx === 'set') h[2] = ID.mirror;
     D.battle = { ...keep, handFocus: -1, actions: [], damage: 0, phase: 'M1', hand: h, oppMon: none, oppST: none, youMon: none, youST: none, ribbon: [['a', 'Select'], ['y', 'Log']] };
-    const host = $('host'); host.innerHTML = SCREENS.battle(); D.battle = keep; host.classList.toggle('bright', opt.bg === 'bright');
+    const host = $('host'); host.innerHTML = SCREENS.battle(); D.battle = keep; host.classList.toggle('bright', opt.bg === 'bright'); host.classList.toggle('short-info', !!S.shortInfo);
     const scr = host.querySelector('.scr'), info = scr.querySelector('.detail'); info.innerHTML = S.sigil ? `<h2>${S.sigil[1]}</h2><div class="fx-sigil ${S.sigil[3] || ''}">${S.sigil[0] ? `<img src="${window.IMG}/sigils/${S.sigil[0]}.png" alt="">` : '<span class="ico">skull</span>'}</div><p>${S.sigil[2]}</p>` : `<h2>${f.name}</h2><img class="fx-card" src="${window.CARDS}/${S.show || f.cards[0]}.png" alt="">`;
     dpr = Math.min(2, Math.max(1, (window.devicePixelRatio || 1) * $('stage').clientWidth / 1280)); [W, T] = ['fx-world', 'fx-top'].map(id => { const e = mk(1280 * dpr, 800 * dpr); e.id = id; e.className = 'fxc'; scr.append(e); return e.getContext('2d'); });
     els = { wrap: scr.querySelector('.field-wrap'), bg: scr.querySelector('.arena-bg'), hand: [...scr.querySelectorAll('.hand .h')] }; for (const who of ['you', 'opp']) { const b = scr.querySelector(`.hud-${who}`); els[who] = { lp: b.querySelector('.lp'), bar: b.querySelector('.lpbar i') }; }
@@ -541,7 +541,8 @@
   function next(d = 1) { const all = Object.keys(FX).flatMap(k => shown(k).flatMap(v => Object.keys(casesOf(k, v) || { '': '' }).map(c => [k, v, c]))), i = all.findIndex(([k, v, c]) => k === opt.fx && v === opt.v && c === opt.c); opt.a = ''; [opt.fx, opt.v, opt.c] = all[(i + d + all.length) % all.length]; return again(); }
   function tick(now) {
     if (!playing) return; pos += Math.min(60, now - last) * +opt.speed; last = now; while (due.length && due[0][0] <= pos) sound(due.shift());
-    if (pos >= S.end + (opt.mode === 'once' ? 0 : 500)) { if (opt.mode === 'loop') return play(); if (opt.mode === 'tour') return void next(); playing = false; seek(S.end); $('pause').textContent = 'Resume'; return; }
+    // Something that stays (S.stays: from when): on and on, with no seam.
+    if (S.stays !== undefined && opt.mode !== 'tour' && pos >= S.end) { while (pos >= S.end) pos -= S.end - S.stays; } else if (pos >= S.end + (opt.mode === 'once' ? 0 : 500)) { if (opt.mode === 'loop') return play(); if (opt.mode === 'tour') return void next(); playing = false; seek(S.end); $('pause').textContent = 'Resume'; return; }
     const p = pos; seek(Math.min(p, S.end)); pos = p; raf = requestAnimationFrame(tick);
   }
   $('play').onclick = play; $('pause').onclick = () => (playing ? stop() : resume()); $('prev').onclick = () => next(-1); $('next').onclick = () => next();

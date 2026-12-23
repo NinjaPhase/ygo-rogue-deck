@@ -43,6 +43,8 @@
 #host .fx-sigil::before { content: ''; grid-area: 1 / 1; width: 182px; height: 202px; background: #04161f; clip-path: inherit; }
 #host .fx-sigil > * { grid-area: 1 / 1; z-index: 1; width: 132px; height: 132px; object-fit: contain; }
 #host .fx-sigil .ico { font-size: 120px; line-height: 132px; text-align: center; color: #ff4567; }
+/* The info panel as tall as the game's, clear of the Extra Deck. */
+#host.short-info .detail { height: 404px; bottom: auto; overflow: hidden; }
 #host .fx-sigil.opp { background: #ff2bd6; }
 #host .fx-sigil.curse, #host .fx-sigil.cursed { background: #ff4567; }
 .sigilfx #host .detail p { margin: 0 18px; font-size: 13px; line-height: 1.4; color: #c9f4fb; }
