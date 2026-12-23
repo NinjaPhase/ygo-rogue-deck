@@ -69,6 +69,7 @@ pub enum Playing {
     Wreck(Wreck),
     Summon(SummonView),
     Cast(Cast),
+    Field(crate::fx::FieldTurn),
     Stamp(Stamp),
 }
 
@@ -90,6 +91,7 @@ impl ClashView {
             Playing::Wreck(w) => w.ghost.at == r,
             Playing::Summon(s) => s.summon.cards.iter().any(|c| c.at == r),
             Playing::Cast(c) => c.at == r,
+            Playing::Field(_) => false,
             Playing::Stamp(s) => s.at == r,
         }
     }
@@ -235,7 +237,8 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
         Playing::Clash(c) => d.clash(c, c.motion(view.ms), view.lights),
         Playing::Wreck(w) => d.wreck(w, home(w.ghost.at, w.ghost.defense), view.ms, 1.0, view.lights[0]),
         Playing::Summon(s) => d.summon(s, view.ms, start),
-        Playing::Cast(c) => d.cast(c, view.ms),
+        Playing::Cast(c) => d.cast(c, view.ms, start),
+        Playing::Field(f) => d.surge(f, view.ms),
         Playing::Stamp(s) => d.stamp(s, view.ms),
     }
     d.items

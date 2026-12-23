@@ -42,7 +42,7 @@ impl SummonView {
 }
 
 /// A card's pose where `Placement` puts it.
-fn posed(p: Placement) -> Pose {
+pub(super) fn posed(p: Placement) -> Pose {
     let over = p.rot.y.abs() > 1.5;
     Pose {
         p: p.pos,

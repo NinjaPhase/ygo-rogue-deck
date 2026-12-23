@@ -4,18 +4,19 @@
 //! magenta for a Trap, amber for a monster's effect, red for what is
 //! targeted or negated.
 
-use super::summon::{FACE, FLIP as EFFECT, NIGHT, SPELL, between, in_hand, lying};
+use super::summon::{FACE, FLIP as EFFECT, NIGHT, SPELL, between, in_hand, lying, posed};
 use super::*;
-use crate::fx::{Cast, CastKind, LinkView, Stamp};
+use crate::fx::{Cast, CastKind, FieldTurn, LinkView, Stamp};
 use crate::scene::camera::FIELD_X;
+use crate::scene::layout;
 
 const TRAP: Lights = Lights { a: hex(0xff3fa8), b: hex(0xff9bd2), c: hex(0xfff0f8) };
 const BAD: Lights = Lights { a: hex(0xff2d4f), b: hex(0xff9aab), c: hex(0xfff0f2) };
 /// The Graveyard's own light.
 const GRAVE: Lights = Lights { a: hex(0x8b5cff), b: hex(0xc9b0ff), c: hex(0xf0e8ff) };
 const CHAIN: Rgb = hex(0xffc34d);
-/// How far a Field Spell's wave runs, and when.
-const WAVE: (f32, f32, f32) = (1040.0 / PX, 260.0, 1250.0);
+/// How far a Field Spell's wave runs.
+const WAVE: f32 = 1040.0 / PX;
 /// The field, for what runs over all of it.
 const REACH: f32 = 620.0;
 
@@ -39,9 +40,9 @@ fn raised(r: CardRef, z: f32, tip: f32, s: f32) -> Pose {
     Pose { p: v3(x, y, z / PX), rx: FACE * tip, ry: 0.0, rz: 0.0, s }
 }
 
-/// How far `cast`'s wave has run, `ms` in (a Field Spell's).
-pub fn wave(cast: &Cast, ms: f32) -> f32 {
-    WAVE.0 * out_cubic(seg(cast.motion(ms), WAVE.1, WAVE.2)).powf(1.3)
+/// How far a Field Spell's wave has run, `ms` in.
+pub fn wave(ms: f32) -> f32 {
+    WAVE * seg(ms, FieldTurn::RUNS.0, FieldTurn::RUNS.1).powf(1.2)
 }
 
 /// Where the stamp is, `ms` in: its card in the air, tilted by the blow.
@@ -57,7 +58,7 @@ fn stamped(s: &Stamp, ms: f32) -> Pose {
 }
 
 impl Draw<'_> {
-    pub(super) fn cast(&mut self, c: &Cast, ms: f32) {
+    pub(super) fn cast(&mut self, c: &Cast, ms: f32, start: Option<Placement>) {
         let (t, l) = (c.motion(ms), tone(c.kind));
         let (falls, down) = c.settles();
         let (x, y) = spot(c.at);
@@ -76,12 +77,8 @@ impl Draw<'_> {
                 let a = env(t, 0.0, 120.0, falls, down);
                 self.sigil(x, y, 100.0 * out_back(seg(t, 0.0, 260.0)), l, a, t, 3);
                 self.motes(x, y, l, env(t, 120.0, 260.0, falls, down), t);
-                if c.kind == CastKind::Spell {
-                    for d in [200.0, 320.0] {
-                        self.pulse(x, y, REACH, t - d, 640.0, l.a, 4.0, 0.8);
-                    }
-                } else {
-                    self.surge(c, ms, l);
+                for d in [200.0, 320.0] {
+                    self.pulse(x, y, REACH, t - d, 640.0, l.a, 4.0, 0.8);
                 }
             }
             CastKind::Trap => {
@@ -113,12 +110,19 @@ impl Draw<'_> {
             CastKind::Monster => (66.0, 1.0, 1.65),
             _ => (74.0, 1.0, if mine { 1.55 } else { 1.9 }),
         };
-        let up = raised(c.at, z, tip, s);
+        // It draws up just before it drops.
+        let lift = if c.drops() { 44.0 * in_out(seg(t, falls - 150.0, falls)) } else { 0.0 };
+        let up = raised(c.at, z + lift, tip, s);
         let rest = |face_down| match c.at.loc {
             Location::Hand => in_hand(c.at.player, c.at.idx, c.hand),
             _ => lying(c.at, c.defense, face_down),
         };
-        let mut p = if t < falls { between(rest(c.was_set), up, out_back(seg(t, 0.0, 200.0)), 0.0) } else { between(up, rest(false), in_out(seg(t, falls, down)), 0.0) };
+        let mut p = if t < falls { between(rest(c.was_set), up, out_back(seg(t, 0.0, 200.0)), 0.0) } else { between(up, rest(false), if c.drops() { in_cubic(seg(t, falls, down)) } else { in_out(seg(t, falls, down)) }, 0.0) };
+        // From the hand: straight up over its zone, as a Summon goes.
+        if let Some((i, _)) = c.from.filter(|_| t < falls) {
+            let hand = start.map_or_else(|| in_hand(c.at.player, i, c.hand), posed);
+            p = between(hand, up, out_cubic(seg(t, 0.0, 260.0)), 30.0);
+        }
         if c.was_set && t < falls {
             // It has turned over before it stops.
             p.ry = PI * (1.0 - in_out(seg(t, 0.0, 190.0)));
@@ -140,6 +144,10 @@ impl Draw<'_> {
         let from = self.px(p.p);
         if burst && t > Cast::BURST {
             self.star(from, 190.0 * out_cubic(seg(t, Cast::BURST, Cast::BURST + 100.0)), l.a, 1.0 - seg(t, Cast::BURST + 50.0, Cast::BURST + 260.0));
+        }
+
+        if c.drops() {
+            self.land(c.at, t - down, l, 1.0);
         }
 
         for &(r, _) in &c.targets {
@@ -306,24 +314,48 @@ impl Draw<'_> {
         }
     }
 
-    /// The front of a Field Spell's wave, spray off it as it runs.
-    fn surge(&mut self, c: &Cast, ms: f32, l: Lights) {
-        let (x, y) = spot(c.at);
-        let (t, r) = (c.motion(ms), wave(c, ms) * PX);
-        let a = env(t, WAVE.1, WAVE.1 + 80.0, WAVE.2 - 420.0, WAVE.2);
-        self.ring(x, y, r, l.c, 2.6, a);
-        for i in 1..6 {
-            self.ring(x, y, r - i as f32 * 9.0, l.a, 2.0, 0.6 * a * (1.0 - i as f32 / 6.0));
+    /// A Field Spell taking over: a wave runs out of its zone over the
+    /// field, foam on its crest and spray off it. The new field is behind
+    /// it (see `Builder::field_underlay`).
+    pub(super) fn surge(&mut self, f: &FieldTurn, ms: f32) {
+        if f.card.is_none() {
+            return;
         }
-        for i in 0..70u32 {
+        let (at, l) = (CardRef::field_zone(f.player), SPELL);
+        let ((x, y), r) = (spot(at), wave(ms));
+        self.zone_glow(at, l, env(ms, 0.0, 80.0, 500.0, 900.0), 8.0 * seg(ms, 0.0, 300.0));
+        self.sigil(x, y, 100.0 * out_back(seg(ms, 0.0, 200.0)), l, env(ms, 0.0, 80.0, 500.0, 800.0), ms, 3);
+        let (x1, x2) = (layout::monster_zone(0, 0).min_x(), layout::monster_zone(0, 4).max_x());
+        let (y1, y2) = (layout::spell_zone(1, 0).min_y(), layout::spell_zone(0, 0).max_y());
+        let on_field = |p: Vec3| (x1..=x2).contains(&p.x) && (y1..=y2).contains(&p.y);
+        let on = |q: f32, r: f32, z: f32| v3(x + q.cos() * r, y + q.sin() * r, z / PX);
+        const N: usize = 180;
+        let a = env(ms, FieldTurn::RUNS.0, FieldTurn::RUNS.0 + 60.0, FieldTurn::RUNS.1 - 40.0, FieldTurn::RUNS.1 + 60.0);
+        // How high the crest is there: it rolls as it runs.
+        let high = |q: f32| 34.0 + 9.0 * (q * 9.0 + ms / 90.0).sin() + 5.0 * (q * 23.0 - ms / 60.0).sin();
+        for i in 0..N {
+            let (q0, q1) = (i as f32 / N as f32 * TAU, (i + 1) as f32 / N as f32 * TAU);
+            if !on_field(on((q0 + q1) / 2.0, r, 0.0)) {
+                continue;
+            }
+            // The water under the crest, leaning forward.
+            let side = |q: f32, back: f32, up: f32| self.px(on(q, (r - back / PX).max(0.0), up * high(q)));
+            let wall = [side(q0, 0.0, 1.0), side(q1, 0.0, 1.0), side(q1, 34.0, 0.0), side(q0, 34.0, 0.0)];
+            let foot = [side(q0, 0.0, 1.0), side(q1, 0.0, 1.0), side(q1, 8.0, 0.0), side(q0, 8.0, 0.0)];
+            let foam: Vec<(P2, P2)> = [(0.0, 1.0), (24.0, 0.3), (52.0, 0.0), (84.0, 0.0)].map(|(b, u)| (side(q0, b, u), side(q1, b, u))).to_vec();
+            self.poly(&wall, hex(0x0f8f86), 0.55 * a, Blend::Normal);
+            self.poly(&foot, l.a, 0.45 * a, Blend::Normal);
+            for (k, (p, e)) in foam.into_iter().enumerate() {
+                let k = k as f32;
+                self.solid(p, e, 5.5 - 1.3 * k, WHITE, a * (0.95 - 0.25 * k));
+            }
+        }
+        for i in 0..90u32 {
             let q = rnd(61, i, 0) * TAU;
-            let k = (t / 380.0 + rnd(61, i, 1)).fract();
-            let d = (r - 40.0 * k * rnd(61, i, 2)).max(0.0) / PX;
-            let (px, py) = (x + q.cos() * d, y + q.sin() * d);
-            // Only over the field.
-            if (1.3..7.2).contains(&px) && py.abs() < 2.6 {
-                let at = self.px(v3(px, py, 70.0 * (k * PI).sin() * rnd(61, i, 3) / PX));
-                self.dot(at, 9.0, if i % 3 == 0 { l.c } else { l.a }, a * (1.0 - k));
+            let k = (ms / 420.0 + rnd(61, i, 1)).fract();
+            let p = on(q, (r - 50.0 / PX * k * rnd(61, i, 2)).max(0.0), 26.0 + 80.0 * (k * PI).sin() * rnd(61, i, 3));
+            if on_field(p) {
+                self.dot(self.px(p), 11.0, if i % 3 == 0 { l.a } else { WHITE }, a * (1.0 - k));
             }
         }
     }
@@ -480,7 +512,7 @@ mod tests {
                 (CastKind::Field, CardRef::field_zone(player)),
             ] {
                 for targets in [vec![], vec![(CardRef::monster(foe, 1), 5), (CardRef::new(foe, Location::Grave, 0), 6)]] {
-                    out.push(Cast { kind, card: 1, at, defense: false, was_set: kind == CastKind::Trap, hand: 5, targets, link: 1, over: None });
+                    out.push(Cast { kind, card: 1, at, defense: false, was_set: kind == CastKind::Trap, hand: 5, targets, link: 1, from: None });
                 }
             }
         }
@@ -511,9 +543,9 @@ mod tests {
         for c in casts() {
             let end = c.dur().as_secs_f32() * 1000.0;
             for i in 0..=40 {
-                drawn(|d| d.cast(&c, end * i as f32 / 40.0));
+                drawn(|d| d.cast(&c, end * i as f32 / 40.0, None));
             }
-            let last = cards(&drawn(|d| d.cast(&c, end)));
+            let last = cards(&drawn(|d| d.cast(&c, end, None)));
             assert_eq!(last.len(), 1, "{c:?}");
             if let Some(z) = zone_rect(c.at) {
                 let (x, y) = z.center();
@@ -525,13 +557,15 @@ mod tests {
     #[test]
     fn a_wave_covers_the_whole_field_by_its_end() {
         for p in [0, 1] {
-            let c = Cast { kind: CastKind::Field, card: 1, at: CardRef::field_zone(p), defense: false, was_set: false, hand: 5, targets: vec![], link: 1, over: None };
-            assert_eq!(wave(&c, 0.0), 0.0);
-            let (r, (x, y)) = (wave(&c, c.dur().as_secs_f32() * 1000.0), spot(c.at));
+            assert_eq!(wave(0.0), 0.0);
+            let (r, (x, y)) = (wave(FieldTurn::RUNS.1), spot(CardRef::field_zone(p)));
             for q in 0..2 {
                 for z in [layout_corner(q, 0), layout_corner(q, 4)] {
                     assert!(((z.0 - x).powi(2) + (z.1 - y).powi(2)).sqrt() < r);
                 }
+            }
+            for i in 0..=30 {
+                drawn(|d| d.surge(&FieldTurn { player: p, card: Some(1) }, i as f32 * 40.0));
             }
         }
     }

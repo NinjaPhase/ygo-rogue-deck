@@ -129,6 +129,8 @@ pub struct FxView {
     /// Players whose Field Spell is still being activated: their side of
     /// the field keeps its old look (that Field Spell's) until it has.
     pub field_pending: Vec<(PlayerId, Option<CardId>)>,
+    /// A side's old field going (a new one was negated): what is left of it.
+    pub field_fade: Option<(PlayerId, f32)>,
     /// Monsters whose equip mark is still flying (or waits to): drawn
     /// without it until it lands.
     pub equip_pending: Vec<CardRef>,
@@ -328,6 +330,23 @@ fn within([x0, y0, x1, y1]: [f32; 4], c: (f32, f32), r: f32) -> Vec<(f32, f32)> 
     pts
 }
 
+/// The rest of that rectangle, outside the circle (whose centre is to the
+/// left or right of it), in thin slices.
+fn beyond([x0, y0, x1, y1]: [f32; 4], c: (f32, f32), r: f32) -> Vec<Vec<(f32, f32)>> {
+    const N: usize = 64;
+    // How far the circle reaches across at `y`.
+    let edge = |y: f32| {
+        let w = (r * r - (y - c.1).powi(2)).max(0.0).sqrt();
+        if c.0 < x0 { (c.0 + w).clamp(x0, x1) } else { (c.0 - w).clamp(x0, x1) }
+    };
+    let far = if c.0 < x0 { x1 } else { x0 };
+    (0..N)
+        .map(|i| [i, i + 1].map(|k| y0 + (y1 - y0) * k as f32 / N as f32))
+        .map(|[a, b]| vec![(edge(a), a), (far, a), (far, b), (edge(b), b)])
+        .filter(|q| q[0].0 != far || q[3].0 != far)
+        .collect()
+}
+
 /// Turns the duel state into draw items, in painter's order.
 struct Builder<'a> {
     cam: &'a Camera,
@@ -346,25 +365,22 @@ impl Builder<'_> {
     /// Spell & Trap Zones, dimmed so the zones and cards stay readable. With
     /// one on each side, each covers its owner's half.
     fn field_underlay(&mut self, view: &View) {
-        let mut arts: Vec<(PlayerId, CardId)> = (0..2)
-            .filter_map(|p| match view.fx.field_pending.iter().find(|w| w.0 == p) {
-                Some(&(_, over)) => over.map(|card| (p, card)),
-                None => view.duel.players[p].field_zone.as_ref().filter(|f| f.position.is_face_up()).map(|f| (p, f.card)),
-            })
-            .collect();
+        let now = |p: PlayerId| view.duel.players[p].field_zone.as_ref().filter(|f| f.position.is_face_up()).map(|f| (p, f.card));
+        let was = |p: PlayerId| match view.fx.field_pending.iter().find(|w| w.0 == p) {
+            Some(&(_, over)) => over.map(|card| (p, card)),
+            None => now(p),
+        };
+        let old: Vec<(PlayerId, CardId)> = (0..2).filter_map(was).collect();
+        // Behind the wave, the whole field is as it will be.
+        let new: Vec<(PlayerId, CardId)> = view.fx.wave.map_or_else(Vec::new, |(w, _)| (0..2).filter_map(|p| if p == w { now(p) } else { was(p) }).collect());
         // Both players' zones: x from the leftmost to the rightmost zone,
         // y from the opponent's back row to the human's.
-        let old = arts.len();
-        // The one behind the wave last, over what was there.
-        if let Some((p, _)) = view.fx.wave {
-            arts.extend(view.duel.players[p].field_zone.as_ref().map(|f| (p, f.card)));
-        }
         let (x1, x2) = (layout::monster_zone(0, 0).min_x(), layout::monster_zone(0, MONSTER_ZONES - 1).max_x());
         let (y1, y2) = (layout::spell_zone(1, 0).min_y(), layout::spell_zone(0, 0).max_y());
         let mid = (y1 + y2) / 2.0;
-        for (i, &(p, card)) in arts.iter().enumerate() {
-            // Till the wave has passed the old one has the field to itself.
-            let (ya, yb) = match (if i < old { old } else { arts.len() }, p) {
+        let each = old.iter().map(|&a| (a, old.len(), false)).chain(new.iter().map(|&a| (a, new.len(), true)));
+        for ((p, card), sides, behind) in each {
+            let (ya, yb) = match (sides, p) {
                 (1, _) => (y1, y2),
                 (_, 0) => (mid, y2),
                 _ => (y1, mid),
@@ -384,21 +400,15 @@ impl Builder<'_> {
                 (u1, u2) = (u1 + cut, u2 - cut);
             }
             let z = 0.001;
-            if i >= old
-                && let Some((p, r)) = view.fx.wave
-            {
-                let (cx, cy) = layout::field_spell_zone(p).center();
-                let area = within([x1, ya, x2, yb], (cx, cy), r);
-                let k = |v: f32, a: f32, b: f32| (v - a) / (b - a);
-                let (f, cam) = (layout::FIELD, self.cam);
-                let mut lay = |tex, alpha, uv: &dyn Fn(f32, f32) -> [f32; 2]| {
-                    let verts = area.iter().map(|&(x, y)| (cam.clip(v3(x, y, z)), uv(x, y))).collect();
-                    self.items.push(DrawItem::Poly { verts, tex: Some(tex), tint: [1.0, 1.0, 1.0, alpha], blend: gpu::Blend::Normal });
-                };
-                if area.len() > 2 {
-                    // The mat first: it takes the old field away.
-                    lay(self.t.field, 1.0, &|x, y| [k(x, f.min_x(), f.max_x()), k(y, f.min_y(), f.max_y())]);
-                    lay(self.t.full_or_card(card), FIELD_UNDERLAY_ALPHA, &|x, y| [u1 + (u2 - u1) * k(x, x1, x2), v1 + (v2 - v1) * k(y, ya, yb)]);
+            if let Some((p, r)) = view.fx.wave {
+                let c = layout::field_spell_zone(p).center();
+                let area = [x1, ya, x2, yb];
+                let parts = if behind { vec![within(area, c, r)] } else { beyond(area, c, r) };
+                let (cam, tex) = (self.cam, self.t.full_or_card(card));
+                let at = |v: f32, a: f32, b: f32| (v - a) / (b - a);
+                for part in parts.into_iter().filter(|q| q.len() > 2) {
+                    let verts = part.iter().map(|&(x, y)| (cam.clip(v3(x, y, z)), [u1 + (u2 - u1) * at(x, x1, x2), v1 + (v2 - v1) * at(y, ya, yb)])).collect();
+                    self.items.push(DrawItem::Poly { verts, tex: Some(tex), tint: [1.0, 1.0, 1.0, FIELD_UNDERLAY_ALPHA], blend: gpu::Blend::Normal });
                 }
                 continue;
             }
@@ -410,7 +420,7 @@ impl Builder<'_> {
                     (v3(x2, yb, z), (u2, v2)),
                 ],
                 tex: self.t.full_or_card(card),
-                alpha: FIELD_UNDERLAY_ALPHA,
+                alpha: FIELD_UNDERLAY_ALPHA * view.fx.field_fade.filter(|f| f.0 == p).map_or(1.0, |f| f.1),
             });
         }
     }

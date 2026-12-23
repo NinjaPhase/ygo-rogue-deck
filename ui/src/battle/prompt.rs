@@ -404,7 +404,7 @@ impl Battle {
         let title = match cause {
             WindowCause::Summon(r) => format!("{} summoned {}.", who(r.player), shown(r)),
             // Before it succeeds: only a Counter Trap that negates a summon.
-            WindowCause::WouldSummon(r) => format!("{} is summoning {}.", who(r.player), shown(r)),
+            WindowCause::WouldSummon(r) => format!("{} {} summoning {}.", who(r.player), if r.player == HUMAN { "are" } else { "is" }, shown(r)),
             WindowCause::Attack { attacker, target } => match target {
                 AttackTarget::Direct => format!("{} attacks directly.", shown(attacker)),
                 AttackTarget::Monster(z) => {
@@ -449,7 +449,15 @@ impl Battle {
             // Stopping at every window (A held): nothing to do here.
             return Some(WindowPrompt::new(title, chain, vec![("OK".into(), Then::Apply(Action::Pass))]));
         }
-        Some(self.activate_or(format!("{title} {ACTIVATE_Q}"), chain, acts, Action::Pass))
+        // You know what you just did yourself: only the question.
+        let own = match cause {
+            WindowCause::Summon(r) | WindowCause::WouldSummon(r) => r.player == HUMAN,
+            WindowCause::Attack { attacker, .. } => attacker.player == HUMAN,
+            WindowCause::Chain => d.chain().last().is_some_and(|l| l.player == HUMAN),
+            _ => false,
+        };
+        let title = if own { ACTIVATE_Q.to_string() } else { format!("{title} {ACTIVATE_Q}") };
+        Some(self.activate_or(title, chain, acts, Action::Pass))
     }
 
     /// Hold A / B: stop at every window, or pass them all; None: as usual.

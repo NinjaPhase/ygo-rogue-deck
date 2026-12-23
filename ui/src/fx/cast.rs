@@ -12,7 +12,7 @@ pub enum CastKind {
     Trap,
     /// A monster's effect.
     Monster,
-    /// A Field Spell: the field changes behind a wave.
+    /// A Field Spell: the field changes as it resolves ([`FieldTurn`]).
     Field,
 }
 
@@ -32,8 +32,9 @@ pub struct Cast {
     pub targets: Vec<(CardRef, CardId)>,
     /// Its chain link, from 1.
     pub link: usize,
-    /// The Field Spell it replaces.
-    pub over: Option<CardId>,
+    /// The hand slot it leaves, and how many copies of it came earlier in
+    /// that hand. `None`: it was there already.
+    pub from: Option<(usize, usize)>,
 }
 
 impl Cast {
@@ -50,20 +51,26 @@ impl Cast {
         if self.kind == CastKind::Monster { Self::BOLT } else { 740.0 }
     }
 
+    /// Whether it ends dropped into its zone, as a Summon does (not back
+    /// into the hand or a pile).
+    pub fn drops(&self) -> bool {
+        matches!(self.at.loc, Location::Monster | Location::SpellTrap | Location::FieldZone)
+    }
+
     /// From when to when it goes back down.
     pub fn settles(&self) -> (f32, f32) {
         match (self.kind, self.targets.is_empty()) {
-            (CastKind::Field, _) => (1150.0, 1380.0),
-            (_, false) => (self.lock() + 160.0, self.lock() + 360.0),
-            (CastKind::Trap, _) => (520.0, 720.0),
-            (CastKind::Monster, _) => (600.0, 800.0),
-            (CastKind::Spell, _) => (560.0, 780.0),
+            _ if !self.drops() => (600.0, 800.0),
+            (_, false) => (self.lock() + 200.0, self.lock() + 310.0),
+            (CastKind::Trap, _) => (560.0, 670.0),
+            (CastKind::Monster, _) => (640.0, 750.0),
+            (CastKind::Spell | CastKind::Field, _) => (620.0, 730.0),
         }
     }
 
     fn end(&self) -> f32 {
-        // The pulses run on a little after it is down.
-        self.settles().1 + if matches!(self.kind, CastKind::Spell | CastKind::Monster) { 180.0 } else { 120.0 }
+        // The dust settles, or the pulses run on a little.
+        self.settles().1 + if self.drops() { 380.0 } else { 180.0 }
     }
 
     fn pause(&self) -> f32 {
@@ -82,23 +89,23 @@ impl Cast {
         Duration::from_secs_f32(self.seen(self.end()) / 1000.0)
     }
 
-    pub(super) fn jolt(&self) -> (f32, f32) {
-        match self.kind {
+    pub(super) fn jolts(&self) -> [(f32, f32); 2] {
+        let shown = match self.kind {
             CastKind::Spell | CastKind::Field => (210.0, 3.0),
             CastKind::Trap => (150.0, 8.0),
             CastKind::Monster if self.targets.is_empty() => (Self::BURST, 6.0),
             CastKind::Monster => (Self::BOLT, 5.0),
-        }
+        };
+        [shown, (self.settles().1, if self.drops() { 5.0 } else { 0.0 })]
     }
 
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
         // Each link higher than the one before.
         let up = 1.0 + 0.08 * (self.link.clamp(1, 7) - 1) as f32;
         let mut out = match self.kind {
-            CastKind::Spell => vec![(0.0, Sfx::Activate, 1.0, up)],
+            CastKind::Spell | CastKind::Field => vec![(0.0, Sfx::Activate, 1.0, up)],
             CastKind::Trap => vec![(0.0, Sfx::Flip2, 0.9, 1.0), (120.0, Sfx::Activate, 1.0, 1.12 * up)],
             CastKind::Monster => vec![(0.0, Sfx::Activate, 1.0, up)],
-            CastKind::Field => vec![(0.0, Sfx::Activate, 1.0, up), (240.0, Sfx::PackSwell, 0.9, 1.0)],
         };
         if self.kind == CastKind::Monster && self.targets.is_empty() {
             out.push((self.seen(Self::BURST - 10.0), Sfx::PackBoom, 0.45, 1.5));
@@ -109,10 +116,35 @@ impl Cast {
             }
             out.push((self.seen(self.lock() - 20.0), Sfx::Target, 1.0, 1.0));
         }
+        if self.drops() {
+            out.push((self.seen(self.settles().1 - 30.0), Sfx::Summon, 0.9, 1.0));
+        }
         if self.link > 1 {
             out.push((self.seen(self.settles().0), Sfx::Chain, 0.9, 1.0));
         }
         out
+    }
+}
+
+/// A Field Spell's activation resolved: the field changes behind a wave.
+/// Negated (or gone) instead: the old field only goes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FieldTurn {
+    pub player: PlayerId,
+    /// `None`: no new field.
+    pub card: Option<CardId>,
+}
+
+impl FieldTurn {
+    /// When the wave starts, and is past the farthest corner.
+    pub const RUNS: (f32, f32) = (80.0, 1080.0);
+
+    pub(super) fn dur(&self, over: bool) -> Duration {
+        Duration::from_millis(match self.card {
+            Some(_) => 1200,
+            None if over => 320,
+            None => 0,
+        })
     }
 }
 

@@ -152,6 +152,7 @@ fn clash_view(b: &Battle, now: Instant) -> Option<ClashView> {
             Some(ClashView { playing: Playing::Summon(view), ms, lights: [of(first); 2] })
         }
         CueKind::Cast(c) => Some(ClashView { playing: Playing::Cast(c.clone()), ms, lights: [of(c.card); 2] }),
+        CueKind::Field(f) => Some(ClashView { playing: Playing::Field(*f), ms, lights: [of(f.card.unwrap_or(0)); 2] }),
         CueKind::Stamp(s) => Some(ClashView { playing: Playing::Stamp(*s), ms, lights: [of(s.card); 2] }),
         _ => None,
     }
@@ -174,14 +175,15 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
         chain: chain_view(b, now),
         ..Default::default()
     };
-    if let Some((CueKind::Cast(c), ms)) = b.fx.current_ms(now)
-        && c.kind == CastKind::Field
-    {
-        v.wave = Some((c.at.player, clash::cast::wave(c, ms)));
+    if let Some((CueKind::Field(f), ms)) = b.fx.current_ms(now) {
+        match f.card {
+            Some(_) => v.wave = Some((f.player, clash::cast::wave(ms))),
+            None => v.field_fade = Some((f.player, 1.0 - (ms / 300.0).min(1.0))),
+        }
     }
     match b.fx.current(now) {
         Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
-        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Summon(_) | CueKind::Cast(_) | CueKind::Stamp(_), _)) => v.clash = clash_view(b, now),
+        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Summon(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Field(_), _)) => v.clash = clash_view(b, now),
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),
         Some((CueKind::ToGrave(g), t)) if g.token => v.vanish = Some((*g, t)),
