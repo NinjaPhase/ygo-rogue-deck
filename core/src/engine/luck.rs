@@ -27,9 +27,9 @@ pub(super) struct Rolling {
 /// What lets a player have them tossed or rolled again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Again {
-    /// Let's Go Gambling: the player's own.
+    /// Let's Go Gambling: those the player's own effect tossed.
     Sigil,
-    /// Second Coin Toss, Dice Re-Roll: all of them.
+    /// Second Coin Toss, Dice Re-Roll: anyone's.
     Card,
 }
 
@@ -78,7 +78,9 @@ impl Duel {
         Some(self.toss(false, &vec![me; n], ev)?.into_iter().map(|c| c == 1).collect())
     }
 
-    /// Coins or dice (`die`) tossed together, one by each player of `by`:
+    /// Coins or dice (`die`) tossed together by an effect of the first player
+    /// of `by`, one for each of them (Dice Jar: the other's too). Only that
+    /// player's sigils choose them, toss them again or answer them. It gives
     /// how they landed, once no player wants them tossed again. `None` while
     /// one must answer (`lasting.rolling`): the same call goes on from there.
     pub(super) fn toss(&mut self, die: bool, by: &[PlayerId], ev: &mut Vec<Event>) -> Option<Vec<u8>> {
@@ -96,18 +98,14 @@ impl Duel {
                         }
                     }
                 }
-                for (r, p) in t.results.iter_mut().zip(&t.by) {
-                    if again == Again::Card || *p == q {
-                        *r = None;
-                    }
-                }
+                t.results.fill(None);
             } else {
                 t.declined.push((q, again));
             }
         }
         // Divine Gambler: what theirs show, the same on all of them.
         for q in order {
-            let waits = t.chosen[q].is_none() && t.by.iter().zip(&t.results).any(|(&p, r)| p == q && r.is_none());
+            let waits = t.by.first() == Some(&q) && t.chosen[q].is_none() && t.results.contains(&None);
             if let Some((at, _)) = self.luck_rule(q, players_rule::CHOOSES_RESULTS).filter(|_| waits) {
                 let (labels, values) = if die { ((1..=6).map(|n: u16| n.to_string()).collect(), (1..=6).collect()) } else { (vec!["Heads".to_string(), "Tails".to_string()], vec![1, 0]) };
                 self.declaring = Some((q, self.card_at(at).unwrap_or_default(), DeclareKind::Option, labels, values));
@@ -123,6 +121,9 @@ impl Duel {
             let p = t.by[i];
             let result = match t.chosen[p] {
                 Some(n) => n,
+                // The other player's in a Dice Jar whose user chooses: just
+                // random.
+                None if die && t.chosen.iter().any(|c| c.is_some()) => rand::Rng::gen_range(&mut self.rng, 1..=6u8),
                 None if die => self.roll_die(p),
                 None => self.toss_coin(p),
             };
@@ -155,14 +156,10 @@ impl Duel {
                 return None;
             }
         }
-        // It stands: Graceful & Skull Dice hears of a player's dice, once
-        // for those rolled together, by the first.
-        if die {
-            for q in order {
-                if let Some(k) = t.by.iter().position(|&p| p == q) {
-                    self.sigils_hear(event::ROLLED_DIE, q, 0, None, News::amount(i32::from(results[k])));
-                }
-            }
+        // It stands: Graceful & Skull Dice hears of it, once for those
+        // rolled together, by the first.
+        if die && let (Some(&q), Some(&n)) = (t.by.first(), results.first()) {
+            self.sigils_hear(event::ROLLED_DIE, q, 0, None, News::amount(i32::from(n)));
         }
         Some(results)
     }
@@ -171,7 +168,7 @@ impl Duel {
     fn tosses_again(&self, q: PlayerId, again: Again, t: &Rolling) -> Option<CardId> {
         let turn = self.turn;
         match again {
-            Again::Sigil if t.by.contains(&q) && self.lasting.sigils.gambled[q] != Some(turn) => self.luck_rule(q, players_rule::TOSSES_AGAIN).and_then(|(at, _)| self.card_at(at)),
+            Again::Sigil if t.by.first() == Some(&q) && self.lasting.sigils.gambled[q] != Some(turn) => self.luck_rule(q, players_rule::TOSSES_AGAIN).and_then(|(at, _)| self.card_at(at)),
             Again::Card if t.die => self.lasting.dice_redo.contains(&(q, turn)).then_some(self.lasting.redo_card),
             Again::Card if !self.coin_redos.contains(&(q, turn)) => {
                 self.continuous().into_iter().find(|(p, _, c)| *p == q && matches!(c, Continuous::RedoCoinToss)).and_then(|(_, r, _)| self.card_at(r))

@@ -4,6 +4,15 @@
 use super::*;
 use crate::script::op::rule;
 
+/// What sigils give a Trap Monster, and its `own`.
+fn with_own(made: Option<Vec<String>>, own: &str) -> Vec<String> {
+    let mut all = made.unwrap_or_default();
+    if !all.iter().any(|x| x.eq_ignore_ascii_case(own)) {
+        all.push(own.to_string());
+    }
+    all
+}
+
 impl Duel {
     /// The monster at `r`'s ATK now (its printed ATK off the field).
     pub fn atk(&self, r: CardRef) -> i32 {
@@ -423,7 +432,10 @@ impl Duel {
     pub fn races_of(&self, r: CardRef) -> Vec<String> {
         let mut out = self.races_without_field_spells(r);
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
-            for t in self.field_spell_types(r) {
+            // Cold Blood adds to the monster's own Types only: what replaces
+            // them came later.
+            let own = self.replaced_race(r).is_none() && self.made_at(r, crate::script::op::everywhere::RACE).is_none();
+            for t in if own { self.field_spell_types(r) } else { Vec::new() } {
                 if !out.iter().any(|x| x.eq_ignore_ascii_case(&t)) {
                     out.push(t);
                 }
@@ -433,31 +445,33 @@ impl Duel {
     }
 
     fn races_without_field_spells(&self, r: CardRef) -> Vec<String> {
-        let made = self.made_at(r, crate::script::op::everywhere::RACE);
-        if let Some(every) = made.as_ref().filter(|m| m.len() > 1) {
-            return every.clone();
+        // A card on the field came after the sigils.
+        if let Some(t) = self.replaced_race(r) {
+            return vec![crate::effects::RACES[t].to_string()];
         }
+        let made = self.made_at(r, crate::script::op::everywhere::RACE);
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            // A Trap Monster's own is added to what sigils give.
+            if let Some(t) = self.trap_monster_at(r) {
+                return with_own(made, crate::effects::ALL_RACES[t.race as usize]);
+            }
             // Perfect Adaptation.
-            if self.every_type(r) {
+            if made.is_none() && self.every_type(r) {
                 return crate::effects::ALL_RACES.iter().map(|x| x.to_string()).collect();
-            }
-            // D. Tribe: this turn.
-            if let Some(t) = self.turn_race(r.player) {
-                return vec![crate::effects::RACES[t].to_string()];
-            }
-            // Parasite Paracide: its controller's monsters.
-            if let Some(t) = self.side_race(r.player) {
-                return vec![crate::effects::RACES[t].to_string()];
-            }
-            if let Some(d) = self.declared_race().filter(|_| !self.unaffected(r)) {
-                return vec![crate::effects::RACES[d].to_string()];
-            }
-            if let Some(t) = self.trap_monster_at(r).filter(|_| made.is_none()) {
-                return vec![crate::effects::ALL_RACES[t.race as usize].to_string()];
             }
         }
         made.unwrap_or_else(|| self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect())
+    }
+
+    /// The Type a card's effect replaces those of the face-up monster at `r`
+    /// with, if one does.
+    fn replaced_race(&self, r: CardRef) -> Option<usize> {
+        if r.loc != Location::Monster || !self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            return None;
+        }
+        // D. Tribe: this turn. Parasite Paracide: its controller's monsters.
+        // DNA Surgery.
+        self.turn_race(r.player).or_else(|| self.side_race(r.player)).or_else(|| self.declared_race().filter(|_| !self.unaffected(r)))
     }
 
     /// The Type a face-up `race_becomes(declared())` card declared (DNA
@@ -583,15 +597,9 @@ impl Duel {
     /// The Attributes of the card at `r` (one, for a monster).
     pub fn attributes_of(&self, r: CardRef) -> Vec<String> {
         let made = self.made_at(r, crate::script::op::everywhere::ATTRIBUTE);
-        if let Some(every) = made.as_ref().filter(|m| m.len() == crate::effects::ALL_ATTRIBUTES.len()) {
-            return every.clone();
-        }
         // Scroll of Bewitchment on it, DNA Transplant: the one that came
         // last (rule `dna-transplant`).
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
-            if self.every_type(r) {
-                return crate::effects::ALL_ATTRIBUTES.iter().map(|x| x.to_string()).collect();
-            }
             let equip = |eq: CardRef| {
                 let f = self.field_card(eq).filter(|f| f.position.is_face_up())?;
                 let d = f.declared.filter(|&d| (d as usize) < crate::effects::ATTRIBUTES.len())?;
@@ -605,8 +613,12 @@ impl Duel {
             if let Some((_, d)) = given.max_by_key(|&(at, _)| at).filter(|_| !self.unaffected(r)) {
                 return vec![crate::effects::ATTRIBUTES[d].to_string()];
             }
-            if let Some(t) = self.trap_monster_at(r).filter(|_| made.is_none()) {
-                return vec![crate::effects::ALL_ATTRIBUTES[t.attribute as usize].to_string()];
+            if let Some(t) = self.trap_monster_at(r) {
+                return with_own(made, crate::effects::ALL_ATTRIBUTES[t.attribute as usize]);
+            }
+            // Perfect Adaptation.
+            if made.is_none() && self.every_type(r) {
+                return crate::effects::ALL_ATTRIBUTES.iter().map(|x| x.to_string()).collect();
             }
         }
         made.unwrap_or_else(|| self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.attribute.clone()).into_iter().collect())

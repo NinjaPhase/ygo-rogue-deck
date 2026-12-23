@@ -24,6 +24,7 @@ const WASTELAND: CardId = 23424603;
 const UMI: CardId = 22702055;
 const TERRORKING: CardId = 35975813;
 const EMBRYONIC_BEAST: CardId = 64154377;
+const APOPHIS: CardId = 28649820; // Trap Monster: EARTH reptile L4 1600/1800
 
 const ATT: Position = Position::FaceUpAttack;
 const SET: Position = Position::FaceDownDefense;
@@ -40,6 +41,11 @@ fn everywhere(d: &mut Duel, p: PlayerId, id: CardId) -> Vec<CardRef> {
     place(d, p, 1, id, SET);
     let at = |loc| CardRef { player: p, loc, idx: 0 };
     vec![at(Location::Monster), CardRef::monster(p, 1), at(Location::Hand), at(Location::Deck), at(Location::Grave), at(Location::Extra), at(Location::Banished)]
+}
+
+/// All but the face-down one of [`everywhere`], which no sigil changes.
+fn face_up(at: Vec<CardRef>) -> Vec<CardRef> {
+    at.into_iter().filter(|&r| r != CardRef::monster(r.player, 1)).collect()
 }
 
 fn sorted(mut v: Vec<String>) -> Vec<String> {
@@ -78,8 +84,9 @@ fn a_transplant_reaches_the_hand_deck_gy_and_field_only() {
     let mut d = sigil_duel(&["dark_transplant"], &[]);
     let at = everywhere(&mut d, 0, SILVER_FANG);
     let have: Vec<Vec<String>> = at.iter().map(|&r| d.attributes_of(r)).collect();
-    assert_eq!(have[..5], vec![vec!["dark".to_string()]; 5]);
-    assert_eq!(have[5..], vec![vec!["earth".to_string()]; 2], "not the Extra Deck or banished");
+    // Not the face-down one on the field, the Extra Deck or banished.
+    let have: Vec<&str> = have.iter().map(|a| a[0].as_str()).collect();
+    assert_eq!(have, ["dark", "earth", "dark", "dark", "dark", "earth", "earth"]);
     for r in everywhere(&mut d, 1, SILVER_FANG) {
         assert_eq!(d.attributes_of(r), ["earth"], "the opponent's at {r:?}");
     }
@@ -98,9 +105,13 @@ fn transplants_add_up_and_the_orbs_see_them() {
 }
 
 #[test]
-fn attribute_mutation_gives_every_one_everywhere_whatever_else_there_is() {
-    let mut d = sigil_duel(&["dark_transplant", "attribute_mutation"], &[]);
-    for r in everywhere(&mut d, 0, SILVER_FANG) {
+fn attribute_mutation_gives_every_one_everywhere_unless_a_transplant_replaces_them() {
+    let mut d = sigil_duel(&["attribute_mutation", "dark_transplant"], &[]);
+    let at = everywhere(&mut d, 0, SILVER_FANG);
+    let have: Vec<usize> = at.iter().map(|&r| d.attributes_of(r).len()).collect();
+    assert_eq!(have, [1, 1, 1, 1, 1, 7, 7], "the second is face-down; a Transplant doesn't reach the Extra Deck or banished");
+    let mut d = sigil_duel(&["attribute_mutation"], &[]);
+    for r in face_up(everywhere(&mut d, 0, SILVER_FANG)) {
         assert_eq!(sorted(d.attributes_of(r)), ["dark", "divine", "earth", "fire", "light", "water", "wind"], "{r:?}");
         assert_eq!(d.races_of(r), ["beast"]);
     }
@@ -108,15 +119,27 @@ fn attribute_mutation_gives_every_one_everywhere_whatever_else_there_is() {
 
 #[test]
 fn a_card_on_the_field_changes_what_a_transplant_gave() {
-    for (sigil, want) in [("dark_transplant", 1), ("attribute_mutation", 7)] {
+    for sigil in ["dark_transplant", "attribute_mutation"] {
         let mut d = sigil_duel(&[sigil], &[]);
         place(&mut d, 0, 0, SILVER_FANG, ATT);
         up(&mut d, 1, 0, DNA_TRANSPLANT);
         let wind = duel_core::effects::ATTRIBUTES.iter().position(|a| *a == "wind").unwrap();
         d.players[1].spell_traps[0].as_mut().unwrap().declared = Some(wind as u16);
-        let have = d.attributes_of(CardRef::monster(0, 0));
-        assert_eq!(have.len(), want);
-        assert!(have.contains(&"wind".to_string()));
+        assert_eq!(d.attributes_of(CardRef::monster(0, 0)), ["wind"]);
+    }
+}
+
+#[test]
+fn a_trap_monsters_own_type_and_attribute_are_added() {
+    for (sigils, choice, want) in [(&["dark_transplant"][..], None, (vec!["reptile"], vec!["dark", "earth"])), (&["dna_rewrite"], Some("dragon"), (vec!["dragon", "reptile"], vec!["earth"]))] {
+        let mut cards = sigil_cards(sigils);
+        cards[0].choice = choice.map(String::from);
+        let mut d = start([cards, Vec::new()], &[]);
+        set_trap(&mut d, 0, 0, APOPHIS);
+        d.apply(Action::Activate { source: CardRef::spell_trap(0, 0), targets: vec![] }).unwrap();
+        run(&mut d);
+        let r = CardRef::monster(0, zone_of(&d, 0, APOPHIS));
+        assert_eq!((sorted(d.races_of(r)), sorted(d.attributes_of(r))), (want.0.iter().map(|x| x.to_string()).collect(), want.1.iter().map(|x| x.to_string()).collect()));
     }
 }
 
@@ -125,7 +148,7 @@ fn a_card_on_the_field_changes_what_a_transplant_gave() {
 #[test]
 fn dna_rewrite_changes_every_monster_of_its_player_everywhere() {
     let mut d = chosen(&["dna_rewrite"], "dna_rewrite", "dragon");
-    for r in everywhere(&mut d, 0, SILVER_FANG) {
+    for r in face_up(everywhere(&mut d, 0, SILVER_FANG)) {
         assert_eq!(d.races_of(r), ["dragon"], "{r:?}");
         assert_eq!(d.attributes_of(r), ["earth"]);
     }
@@ -207,6 +230,11 @@ fn cold_blood_reads_the_field_spells_types() {
     field(&mut d, 0, UMI);
     let have = d.races_of(CardRef::monster(0, 0));
     assert!(have.contains(&"fish".to_string()) && have.contains(&"zombie".to_string()) && !have.contains(&"machine".to_string()), "{have:?}");
+    // Replaced Types get none, but a Reptile it is.
+    let mut d = chosen(&["cold_blood", "dna_rewrite"], "dna_rewrite", "reptile");
+    place(&mut d, 0, 0, GRAPPLER, ATT);
+    field(&mut d, 0, WASTELAND);
+    assert_eq!((stats(&d, 0, 0), d.races_of(CardRef::monster(0, 0))), ((1600, 1500), vec!["reptile".to_string()]));
 }
 
 // ----------------------------------------------- declared for the Duel
@@ -221,7 +249,7 @@ fn unstable_dna_changes_both_players_monsters_everywhere() {
     declare(&mut d, 0, "Fire");
     to_phase(&mut d, Phase::Main1);
     for p in 0..2 {
-        for r in everywhere(&mut d, p, SILVER_FANG) {
+        for r in face_up(everywhere(&mut d, p, SILVER_FANG)) {
             assert_eq!((d.races_of(r), d.attributes_of(r)), (vec!["dragon".to_string()], vec!["fire".to_string()]), "{r:?}");
         }
     }
@@ -235,10 +263,10 @@ fn genetic_override_gives_every_one_and_the_opponent_one() {
     declare(&mut d, 0, "Plant");
     declare(&mut d, 0, "Divine");
     to_phase(&mut d, Phase::Main1);
-    for r in everywhere(&mut d, 0, SILVER_FANG) {
+    for r in face_up(everywhere(&mut d, 0, SILVER_FANG)) {
         assert_eq!((d.races_of(r).len(), d.attributes_of(r).len()), (21, 7), "{r:?}");
     }
-    for r in everywhere(&mut d, 1, SILVER_FANG) {
+    for r in face_up(everywhere(&mut d, 1, SILVER_FANG)) {
         assert_eq!((d.races_of(r), d.attributes_of(r)), (vec!["plant".to_string()], vec!["divine".to_string()]), "{r:?}");
     }
     // Every monster on the field counts, face-down ones too.
@@ -246,7 +274,7 @@ fn genetic_override_gives_every_one_and_the_opponent_one() {
 }
 
 #[test]
-fn of_two_declarations_the_last_one_counts_and_every_beats_them() {
+fn of_two_declarations_the_last_one_counts_and_they_beat_every() {
     // The first player declares first.
     let mut d = start([sigil_cards(&["unstable_dna"]), sigil_cards(&["unstable_dna"])], &[]);
     for (who, race, attribute) in [(0, "Dragon", "Fire"), (1, "Zombie", "Dark")] {
@@ -262,7 +290,7 @@ fn of_two_declarations_the_last_one_counts_and_every_beats_them() {
     declare(&mut d, 1, "Dark");
     to_phase(&mut d, Phase::Main1);
     place(&mut d, 0, 0, SILVER_FANG, ATT);
-    assert_eq!((d.races_of(CardRef::monster(0, 0)), d.attributes_of(CardRef::monster(0, 0)).len()), (vec!["zombie".to_string()], 7));
+    assert_eq!((d.races_of(CardRef::monster(0, 0)), d.attributes_of(CardRef::monster(0, 0))), (vec!["zombie".to_string()], vec!["dark".to_string()]));
 }
 
 // ----------------------------------------------------------- archetypes

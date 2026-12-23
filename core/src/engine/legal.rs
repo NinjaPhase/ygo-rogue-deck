@@ -297,6 +297,11 @@ impl Duel {
             if !card.can_normal_summon() || self.special_only(id) {
                 continue;
             }
+            // Fusion Fever: none whose Level needs a Tribute, even one that
+            // can be Summoned without.
+            if self.no_tribute_summons(p) && self.tributes_for(CardRef::hand(p, hand_idx)) > 0 {
+                continue;
+            }
             // Cave Dragon: not Normal Summoned while its player controls a
             // monster; a Set still is.
             let summon_ok = self.summon_rule(id, crate::script::op::summon_rule::NO_NORMAL_SUMMON_WITH_MONSTER).is_none()
@@ -763,7 +768,7 @@ impl Duel {
     /// that must be Tributed for a certain way (the Wicked Gods, Victory
     /// Dragon) can't (rule `mausoleum-of-the-emperor`).
     pub(super) fn untributed_summon_actions(&self, p: PlayerId, n: usize, out: &mut Vec<Action>) {
-        if self.players[p].normal_summoned_this_turn || self.normal_summons_banned(p) || self.players[p].free_monster_zone().is_none() {
+        if self.players[p].normal_summoned_this_turn || self.normal_summons_banned(p) || self.no_tribute_summons(p) || self.players[p].free_monster_zone().is_none() {
             return;
         }
         for (hand_idx, &id) in self.players[p].hand.iter().enumerate() {

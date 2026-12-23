@@ -158,13 +158,18 @@ fn lets_go_gambling_and_second_coin_toss_each_offer_a_called_coin_again() {
 }
 
 #[test]
-fn in_dice_jar_only_the_players_own_die_is_rolled_again() {
+fn in_dice_jar_lets_go_gambling_rolls_both_dice_again_for_its_user() {
+    // Not for the opponent's Dice Jar.
+    let mut d = duel_with(&[], &["lets_go_gambling"], &[]);
+    place(&mut d, 0, 0, DICE_JAR, DOWN);
+    assert_eq!(act(&mut d, Action::FlipSummon { zone: 0 }, yes).1, Vec::<PlayerId>::new());
+
     let mut d = duel_with(&["lets_go_gambling"], &[], &[]);
     place(&mut d, 0, 0, DICE_JAR, DOWN);
     let mut first = true;
     let (ev, _) = act(&mut d, Action::FlipSummon { zone: 0 }, |_| Action::Answer { yes: std::mem::take(&mut first) });
     let rolled = dice(&ev);
-    assert_eq!(rolled.iter().map(|r| r.0).take(3).collect::<Vec<_>>(), [0, 1, 0]);
+    assert_eq!(rolled.iter().map(|r| r.0).take(4).collect::<Vec<_>>(), [0, 1, 0, 1]);
     let lost = 8000 - d.players[0].lp.min(d.players[1].lp);
     assert!(lost > 0, "someone lost the roll");
 }
@@ -209,18 +214,17 @@ fn divine_gambler_chooses_dice_and_coins() {
 }
 
 #[test]
-fn divine_gambler_in_dice_jar_chooses_only_its_players_die() {
-    for turn_player_has_it in [true, false] {
-        let (a, b): (&[&str], &[&str]) = if turn_player_has_it { (&["divine_gambler"], &[]) } else { (&[], &["divine_gambler"]) };
-        let me = usize::from(!turn_player_has_it);
-        let mut d = duel_with(a, b, &[]);
-        place(&mut d, 0, 0, DICE_JAR, DOWN);
-        let (ev, asked) = act(&mut d, Action::FlipSummon { zone: 0 }, |_| Action::Declare { index: 5 });
-        assert!(asked.iter().all(|&p| p == me) && !asked.is_empty());
-        assert!(dice(&ev).iter().filter(|r| r.0 == me).all(|r| r.1 == 6));
-        assert_eq!(d.players[me].lp, 8000, "a 6 never loses");
-        assert_eq!(d.players[1 - me].lp, 2000);
-    }
+fn divine_gambler_in_dice_jar_chooses_its_users_own_die() {
+    let mut d = duel_with(&["divine_gambler"], &[], &[]);
+    place(&mut d, 0, 0, DICE_JAR, DOWN);
+    let (ev, asked) = act(&mut d, Action::FlipSummon { zone: 0 }, |_| Action::Declare { index: 5 });
+    assert!(asked.iter().all(|&p| p == 0) && !asked.is_empty());
+    assert!(dice(&ev).iter().filter(|r| r.0 == 0).all(|r| r.1 == 6));
+    assert_eq!((d.players[0].lp, d.players[1].lp), (8000, 2000), "a 6 never loses");
+    // The opponent's Dice Jar: they aren't asked about their die.
+    let mut d = duel_with(&[], &["divine_gambler"], &[]);
+    place(&mut d, 0, 0, DICE_JAR, DOWN);
+    assert_eq!(act(&mut d, Action::FlipSummon { zone: 0 }, yes).1, Vec::<PlayerId>::new());
 }
 
 #[test]
@@ -326,6 +330,12 @@ fn graceful_and_skull_dice_reads_the_die_that_stands() {
         let hit = |n: u8| if n == 6 { 6000 } else { i32::from(n) * 500 };
         let lost = if a < b { hit(b) } else { 0 };
         assert_eq!(d.players[0].lp, 20000 - lost + i32::from(rolled[0].1) * 100, "{rolled:?}");
+        // The die rolled for the opponent's Dice Jar isn't one you roll.
+        let mut d = with(vec![], sigil_cards(&["graceful_skull_dice"]), &[], seed);
+        d.players[1].lp = 20000;
+        place(&mut d, 0, 0, DICE_JAR, DOWN);
+        act(&mut d, Action::FlipSummon { zone: 0 }, yes);
+        assert!(d.players[1].lp <= 20000 && (20000 - d.players[1].lp) % 500 == 0);
     }
 }
 

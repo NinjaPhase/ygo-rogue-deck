@@ -1256,7 +1256,7 @@ curse frailty {
 - **What monsters are, wherever they are** (rule
   `sigils-that-change-what-monsters-are`): `race_everywhere(<whose>, <what>)`,
   `attribute_everywhere(...)` and `archetype_everywhere(...)`. Hand, Deck,
-  Extra Deck, GY, banished and field, face-down too; `except = extra_deck |
+  Extra Deck, GY, banished and face-up on the field; `except = extra_deck |
   banished` leaves those two out (the Transplants). Whose: `$user`, `$opp` or
   `$user | $opp`. What: a constant (`DRAGON`, `LIGHT`), `every`, `declared()`,
   `declared_second()`, or `chosen()`: what the player chose as they gained the
@@ -1343,7 +1343,8 @@ curse frailty {
   first). Jester's Coin: `remember(toss_coins(1) + 1)`, then
   `boost(controlled, 300, 300, while = declared() == 2)`.
 - **`cannot_tribute_summon()`** (`continuous:`): "You cannot Tribute Summon or
-  Tribute Set monsters".
+  Tribute Set monsters": no Normal Summon or Set of a monster whose Level needs a
+  Tribute, in any way (rule `fusion-fever`).
 - **For a trigger:** `first_lp_payment($user)` (this is their first LP payment
   of the Duel), `declared_attack($user)` (they declared an attack this turn),
   `can_pay_lp($user, 500)` (write this, never `lp($user) >= 500`, before a
@@ -1432,7 +1433,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `when(lp_paid($user))` | the card it was paid for (none for Chain Energy's and the Jammers' LP) | the LP paid |
 | `when(lp_gained($user))`; `except = echoes`: not by any effect of a sigil that has this same condition (Healing Echo, Vampire's Feast) | the card whose effect gave them | the LP gained |
 | `when(lp_lost($user))`: to damage or a cost, not to "lose LP" | | the LP lost |
-| `when(rolled_die($user))`: any die of theirs, once its result stands; once for dice rolled together | | the result (the first die's) |
+| `when(rolled_die($user))`: any die an effect of theirs rolls, once its result stands; once for dice rolled together | | the result (the first die's) |
 | `when(lp_cost_prevented($user))`: "Pandemonium" spares them an "Archfiend" monster's LP and they don't pay | the monster | the LP |
 | `when(took_effect_damage($user))` | | the damage |
 | `when(took_effect_damage($opp, by = $user))`: "you inflict effect damage to your opponent"; `except = echoes`: not by any effect of a sigil that has this same condition (Damage Echo) | | the damage |

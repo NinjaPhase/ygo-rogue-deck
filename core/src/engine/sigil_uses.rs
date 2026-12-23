@@ -40,9 +40,9 @@ impl Duel {
 
     /// What sigils make `p`'s monsters in `loc`, wherever they are: their
     /// Types, Attributes or archetypes (`kind`: `op::everywhere`), `None`
-    /// when no sigil does. All of them if one gives every one, whatever the
-    /// others say; else what was declared last as the Duel started; else
-    /// what was chosen for the run; else all that the Transplants give (rule
+    /// when no sigil does. What was declared last as the Duel started; else
+    /// what was chosen for the run; else all that the Transplants give; else
+    /// every one, if a sigil gives them (rule
     /// `sigils-that-change-what-monsters-are`).
     pub(super) fn made(&self, p: PlayerId, loc: Location, kind: i32) -> Option<Vec<String>> {
         use crate::script::op::everywhere as ev;
@@ -53,6 +53,7 @@ impl Duel {
         let mut declared: Option<(usize, u16)> = None;
         let mut chosen = Vec::new();
         let mut given = Vec::new();
+        let mut every = Vec::new();
         for q in 0..2 {
             for (at, c) in self.sigil_effects(q) {
                 let Continuous::Everywhere { whose, kind: k, what, main_only } = *c else { continue };
@@ -60,7 +61,7 @@ impl Duel {
                     continue;
                 }
                 match what {
-                    ev::EVERY => return Some(index.iter().map(|x| x.to_string()).collect()),
+                    ev::EVERY => every = index.iter().map(|x| x.to_string()).collect(),
                     ev::DECLARED | ev::DECLARED_SECOND => {
                         declared = declared.max(self.sigil_declared(at, what == ev::DECLARED_SECOND));
                     }
@@ -77,12 +78,13 @@ impl Duel {
         if let Some((_, d)) = declared {
             return index.get(d as usize).map(|x| vec![x.to_string()]);
         }
-        [chosen, given].into_iter().find(|x| !x.is_empty())
+        [chosen, given, every].into_iter().find(|x| !x.is_empty())
     }
 
-    /// [`Self::made`], for the card at `r`: only monsters.
+    /// [`Self::made`], for the card at `r`: only monsters, and not the
+    /// face-down ones on the field.
     pub(super) fn made_at(&self, r: CardRef, kind: i32) -> Option<Vec<String>> {
-        let monster = r.loc == Location::Monster
+        let monster = r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up())
             || matches!(r.loc, Location::Hand | Location::Deck | Location::Extra | Location::Grave | Location::Banished)
                 && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster());
         if monster { self.made(r.player, r.loc, kind) } else { None }

@@ -198,7 +198,8 @@ impl Duel {
             self.effect_damage_taken(p, n);
             self.lp_lost(p, n);
         }
-        if reflected > 0 {
+        // Not if the rest of the damage took the last of `p`'s LP.
+        if reflected > 0 && self.players[p].lp > 0 {
             let before = (self.effect_player.replace(p), std::mem::replace(&mut self.lasting.sigils.reflecting, true));
             self.fixed_or_turned(opponent(p), reflected, ev);
             (self.effect_player, self.lasting.sigils.reflecting) = before;
@@ -233,14 +234,14 @@ impl Duel {
     /// `clock_strikes(p, n, more)`: the sigil at `at` deals `p` `n` damage,
     /// `more` for each time it already did, and what it stopped since.
     pub(super) fn clock_strikes(&mut self, at: CardRef, p: PlayerId, n: i32, more: i32, ev: &mut Vec<Event>) {
-        let Clock { strikes, stored } = *self.clock(at);
+        // What it stored is spent, even on a strike that is stopped.
+        let strikes = self.clock(at).strikes;
+        let stored = std::mem::take(&mut self.clock(at).stored);
         let before = (self.players[p].lp, self.lasting.sigils.saves);
         self.effect_damage(p, n + more * strikes + stored, ev);
         // Damage that was stopped, or was LP instead, isn't inflicted.
         if self.lost_since(p, before) {
-            let c = self.clock(at);
-            c.strikes += 1;
-            c.stored = 0;
+            self.clock(at).strikes += 1;
         }
     }
 

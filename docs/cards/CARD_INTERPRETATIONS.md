@@ -2905,33 +2905,37 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   Restless Stone when the monster came this turn, Court Audience's Jack's
   Knight when it is Summoned with no Tribute. A Knight uses Court Audience's
   additional Normal Summon before the turn's own, which stays for another
-  monster. (for review)
+  monster (upstream asks which to use; the answer changes nothing). (user)
 - `sigils-that-change-what-monsters-are` - The Transplants, Attribute
   Mutation, DNA Rewrite, Unstable DNA, Genetic Override and Name Changer
   change their player's monsters (by who controls them, on the field) in the
-  hand, Deck, GY and field, face-down too, and all but the Transplants in the
-  Extra Deck and banished. With several, one result: (for review)
-  - "Every Type" or "every Attribute" beats everything, a card's effect too.
-  - On the field, a card that changes it (DNA Surgery, DNA Transplant,
-    Scroll of Bewitchment) comes next: it is later than the sigils.
-  - Then what was declared last as the Duel started (Unstable DNA, the
-    opponent's Genetic Override).
-  - Then DNA Rewrite's Type, or all the Transplants' Attributes together, in
-    place of the monster's own.
-  - An archetype is added, never replaced. A "Harpie Lady" card is a "Harpie"
-    card. "Toon" also makes them Toon monsters: they are attacked like Toons,
-    but gain no Toon's effects.
+  hand, Deck, GY and face-up on the field, and all but the Transplants in the
+  Extra Deck and banished. A face-down monster on the field is what is printed
+  on it. What comes later replaces what came before, in this order: (user)
+  1. What is printed. "Every Type" or "every Attribute" (Attribute Mutation,
+     Genetic Override, Perfect Adaptation) and Cold Blood's Types add to it.
+  2. DNA Rewrite's Type, and all the Transplants' Attributes together: with
+     Attribute Mutation too, only the Transplants' are left.
+  3. What was declared last as the Duel started (Unstable DNA, the opponent's
+     Genetic Override).
+  4. A card on the field, on face-up monsters (DNA Surgery, DNA Transplant,
+     Scroll of Bewitchment). A Trap Monster's own Type and Attribute are added
+     instead.
+
+  An archetype is added, never replaced. A "Harpie Lady" card is a "Harpie"
+  card. "Toon" also makes them Toon monsters: they are attacked like Toons,
+  but gain no Toon's effects.
 - `field-spell-types` - Cold Blood reads what is printed on the face-up Field
   Spells of both players, negated or not: the Types they give ATK/DEF to, not
-  those they take it from. As upstream does. (for review)
+  those they take it from. As upstream does. (user)
 - `sigils-declare-as-the-duel-starts` - A sigil that declares a Type or an
   Attribute at the start of the Duel asks in the first turn's Draw Phase,
   after the opening hands, the turn player's sigils first. No chain, each copy
-  its own declaration, kept all Duel. As upstream does. (for review)
+  its own declaration, kept all Duel. As upstream does. (user)
 - `sigil-copies-that-share` - The exceptions: these apply once however many
   copies there are. Their text says so right after the effect, as "(This
   applies to all Stand Tall sigils.)"; write that note for any new one. (user)
-  The list is read from upstream's code and the old engine. (for review)
+  The list is read from upstream's code and the old engine. (user)
   - One use between the copies: Restless Stone, Let's Go Gambling, Court
     Audience (both effects), Harpie Lady Sisters' Nest (the protection).
   - Spent together on the same activation: Solemn Relic, Royal Guard.
@@ -2970,8 +2974,8 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `fused-sigils-replace-their-pieces` - A fusion's pieces are used up, so in
   the Duel only the fusion's own text and limits exist: it shares no "once
   per" use with a piece, and has a piece's effect only if its text says so.
-  As upstream (ygo-rogue-duelist `relic_fusions.py`, `fuse`). (for review)
-- `order-of-the-start-of-the-duel` - The order is: (for review)
+  As upstream (ygo-rogue-duelist `relic_fusions.py`, `fuse`). (user)
+- `order-of-the-start-of-the-duel` - The order is: (user)
   1. Each player draws their opening hand: 5, and what their sigils and
      curses add or take away, all added together (at least 0).
   2. The first turn's Draw Phase: effects "at the start of the Duel", the turn
@@ -2985,23 +2989,22 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   Phase with that card in the Deck (and a free zone, if it is placed). With
   none it is skipped and the use is kept for a later one; no card is made up.
   It is mandatory. A card named or taken "at random" isn't chosen by the
-  player; the Deck is then shuffled. As upstream. (for review)
+  player; the Deck is then shuffled. As upstream. (user)
 - `placed-is-not-activated` - A card a sigil places face-up isn't activated:
   no cost, no "when activated" effect, nothing can negate its activation.
   Heavenly Court's Field Spell **is** activated, on a chain of its own right
-  after the sigil's effect; if it can't be activated it is only placed. (for
-  review)
+  after the sigil's effect; if it can't be activated it is only placed. (user)
 - `sigil-hand-size-limit` - In this order: a limit a card on the field sets
   (Enervating Mist: 5) or the 6 of the rules; sigils' "Your hand size limit
   is N", when no card sets one: the lowest N below 6, plus what each N above
   6 adds to 6 (3 and 8 together: 5); then every "increased by" and "reduced
-  by"; at least 0. "No limit" (Infinite Cards) beats them all. (for review)
+  by"; at least 0. "No limit" (Infinite Cards) beats them all. (user)
 - `extra-normal-draw` - "Draw 1 additional card for your normal draw" doesn't
   add up between copies or sigils: the highest counts (2 cards). Only the
-  normal draw, not effects that draw. As upstream. (for review)
+  normal draw, not effects that draw. As upstream. (user)
 - `one-replacement-for-the-normal-draw` - Only one effect replaces a normal
   draw: once it is given up, Destiny Draw or Freed the Matchless General
-  can't be used for it too. (for review)
+  can't be used for it too. (user)
 - `only-draws-from-the-deck` - Mulligan's Offer: an effect that would add a
   card from its player's Deck to the hand adds nothing, the sigils' own too.
   Drawing, Summoning from the Deck and adding from the GY still work.
@@ -3009,10 +3012,10 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   effect. As many are drawn as were returned.
 - `ninjas-destroyed-together` - Grandmaster's Scroll Summons once for all the
   Ninjas one effect destroys, and the new one has none of their names. As
-  upstream. (for review)
+  upstream. (user)
 - `sphinx-cards` - "Sphinx" cards are those with Sphinx in their name,
   Criosphinx and Hieracosphinx too. "Mentions "Sphinx" in its text": Pyramid
-  of Light and Exxod, Master of The Guard. As upstream. (for review)
+  of Light and Exxod, Master of The Guard. As upstream. (user)
 - `order-of-damage-changes` - Damage is changed in this order.
   Effect damage: (1) turned into LP (`reversed-remedy-and-effect-reverser`);
   (2) stopped by a card (Des Wombat, Hallowed Life Barrier); (3) the sigils'
@@ -3022,78 +3025,85 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   curses' multipliers, rounded down once. Battle damage: (1) all that cards do
   to it; (2) made effect damage (`scorching-strikes`); (3) the sigils'
   multipliers; (4) Straw Doll; (5) the curses'. Only then is damage taken, and
-  only damage above 0 sets anything off. As upstream. (for review)
+  only damage above 0 sets anything off. As upstream. (user)
 - `scorching-strikes` - The opponent's battle damage is effect damage from the
   start: nothing that changes or answers battle damage applies, everything for
   effect damage does. It is halved once whatever the copies, and is never
   turned into LP. Damage a card makes effect damage already (Gravekeeper's
-  Vassal) is not touched. As upstream. (for review)
+  Vassal) is not touched. As upstream. (user)
 - `damage-echo-and-scorched-hourglass` - Neither answers damage from any effect
   of the other, nor of another copy, the Hourglass's own Standby Phase damage
   included: they would set each other off forever. For the same reason Dark
-  Room of Nightmare doesn't answer them; they do answer Dark Room. (for review)
-- `retribution-ward` - What a Ward takes off is inflicted at once, with no
-  chain, and is never reduced by a Ward. (for review)
+  Room of Nightmare doesn't answer them; they do answer Dark Room. (user)
+- `retribution-ward` - What a Ward takes off is inflicted right after, with no
+  chain, and is never reduced by a Ward. If the rest of the damage takes its
+  player's last LP, they lose first and nothing is inflicted. As upstream.
+  (user)
 - `fire-extinguisher` - Only damage from a card's effect; a sigil's or curse's
   doesn't use it up. As its text says.
 - `doomsday-clock` - It stops the first effect damage each turn, a sigil's
-  too. What it stopped is added to its next damage, and kept until damage is
-  really inflicted: a strike that is stopped or turned into LP doesn't raise
-  it either. Each copy counts its own. (for review)
+  too. What it stopped is added to its next strike only, and is spent by it
+  even if that strike is stopped or turned into LP; such a strike doesn't
+  raise it either. Each copy counts its own. As upstream. (user)
 - `order-of-lp-gains` - A player who can't gain LP gains none, and it isn't
   turned into anything (Zombie's Bargain). Else a gain turned into damage
   (Bad Reaction to Simochi, Reversed Remedy, Effect Reverser) is effect damage
   from there on, never turned back. Else the sigils' multipliers, then the
-  curses' (Withered Hope), each rounded down once. As upstream. (for review)
+  curses' (Withered Hope), each rounded down once. As upstream. (user)
 - `reversed-remedy-and-effect-reverser` - Several Reversed Remedies are one;
   one with an Effect Reverser cancel out. The LP gained is the damage before
   anything changed it, and Withered Hope doesn't halve it (Zombie's Bargain
-  does stop it). As upstream. (for review)
+  does stop it). As upstream. (user)
 - `order-of-lp-costs` - Each Jammer and Trapbound Idol is a payment of its own
   ("each time you pay LP" answers each), made as the card or effect is
   activated and before its own cost. Without the LP for all of it together it
   can't be activated; a mandatory monster effect then does nothing. A
   monster's upkeep and summon procedures aren't activated, so they cost
-  nothing more. Spell Economics doesn't waive them. As upstream. (for review)
+  nothing more. Spell Economics doesn't waive them. As upstream. (user)
 - `reversed-remedy-costs` - LP costs can always be paid, whatever the
   player's LP, and are LP gained instead: nothing is paid, so nothing answers
-  it. Effect Reverser leaves costs alone. As upstream. (for review)
+  it. Effect Reverser leaves costs alone. As upstream. (user)
 - `losing-lp` - "Each time you lose LP" (Heartstrings) is damage and LP costs,
-  not an effect that says "lose LP". As upstream. (for review)
-- `fusion-fever` - No Normal Summon or Set that Tributes, nor any effect that
-  Tribute Summons. Without Tributes (a Level 4, or by an effect) is allowed,
-  and so is Tributing for a Ritual Summon or a cost. (for review)
+  not an effect that says "lose LP". As upstream. (user)
+- `fusion-fever` - A monster whose Level needs a Tribute (Level 5 or higher)
+  can't be Normal Summoned or Set at all, even by a way without Tributes
+  (Jack's Knight with Court Audience, Swift Gaia, Mausoleum of the Emperor) or
+  by an effect. Level 4 or lower ones can, and Tributing for a Ritual Summon
+  or a cost is allowed. As upstream. (user)
 - `demonic-pact` - The cost prevented is one "Pandemonium" spared and the
   player chose not to pay. "For an Archfiend card" is the card whose cost it
-  is, not Chain Energy's or a Jammer's LP. As upstream. (for review)
-- `coin-and-die-sigils` - They apply to every coin a player tosses and every
-  die they roll, for any card or sigil: the player whose effect tosses it, in
-  Dice Jar each player for their own die, for an "Archfiend" its controller.
-  The order: Divine Gambler's player chooses the result (one for all the coins
-  or dice tossed together, asked before the toss and after a call), else it
-  is random with the weights; then each player who can have it tossed again is
-  asked, the turn player first, Let's Go Gambling before Second Coin Toss or
-  Dice Re-Roll. One tossed again is chosen or weighted again. Let's Go
-  Gambling tosses only its player's own again, one use a turn for all copies,
-  and saying no uses nothing. As upstream, but there Dice Jar's dice are all
-  the user's. (for review)
-- `graceful-and-skull-dice` - It answers the first die whose result stands
-  each turn, not one that is rolled again; of dice rolled together, the first.
-  It goes on the chain after the effect that rolled. (for review)
+  is, not Chain Energy's or a Jammer's LP. As upstream. (user)
+- `coin-and-die-sigils` - They are for coins and dice tossed by an effect of
+  their player's, any card's or sigil's: an "Archfiend"'s die is its
+  controller's, and both of Dice Jar's dice are its user's. The order: Divine
+  Gambler's player chooses the result (one for all the coins or dice tossed
+  together, asked before the toss and after a call), else it is random with
+  the weights; then each player who can have it tossed again is asked, the
+  turn player first, Let's Go Gambling before Second Coin Toss or Dice
+  Re-Roll. One tossed again is chosen or weighted again. Let's Go Gambling is
+  one use a turn for all copies, and saying no uses nothing. In Dice Jar it
+  rolls both dice again; Divine Gambler chooses only its user's own die, and
+  the other is just random; Weighted Dice weighs each player's own die. As
+  upstream. (user)
+- `graceful-and-skull-dice` - It answers the first die of its player's effects
+  whose result stands each turn, not one that is rolled again; of dice rolled
+  together, the first (in their own Dice Jar their die, and nothing in the
+  opponent's). As upstream, but it goes on the chain after the effect that
+  rolled (rule `sigil-effects-use-the-chain`). (user)
 - `jesters-coin` - The last toss applies to all monsters its player controls,
   whenever they came, until their next Standby Phase tosses again. Before the
-  first toss there is no change. As upstream. (for review)
+  first toss there is no change. As upstream. (user)
 - `phoenix-feather` - LP really become 0, then 1,000 at once: by battle,
   effect, cost or "lose LP", and by Self-Destruct Button, where only the other
   player then loses. The damage counts as inflicted. It isn't LP gained, so
   nothing changes or answers it. It doesn't save from any other loss (no card
   to draw, Exodia). With two such sigils the first one owned is used first,
   and only the one that saved its player is used up or pays its coins. As
-  upstream. (for review)
+  upstream. (user)
 - `counts-across-duels` - Ritual Scar and Grand Ritual Altar share one count
   of the Ritual Summons made while the run has either; a Ritual Summon counts
   for the boost at once. Ominous Clock counts every turn of every Duel, both
   players', this turn included, while the run has it. A Duel that is lost or
-  left counts nothing toward another. As upstream. (for review)
+  left counts nothing toward another. As upstream. (user)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

@@ -30,6 +30,8 @@ const FIRE_PRINCESS: CardId = 64752646;
 const SANGAN: CardId = 26202165;
 const MAN_EATER_BUG: CardId = 54652250;
 const TRAP_HOLE: CardId = 4206964;
+const DES_WOMBAT: CardId = 9637706; // no effect damage for its controller
+const JACK: CardId = 90876561; // L5, a Knight
 
 const ATT: Position = Position::FaceUpAttack;
 const DEF: Position = Position::FaceUpDefense;
@@ -238,6 +240,11 @@ fn retribution_ward_inflicts_what_it_takes_off() {
     assert_eq!(play(&["life_shield"], &["retribution_ward"], HINOTAMA), (0, -100));
     // Nothing the holder pays back when no damage would be taken.
     assert_eq!(play(&["reversed_remedy"], &["retribution_ward"], HINOTAMA), (0, 500));
+    // What is left takes the last LP: it is lost before the Ward inflicts.
+    let mut d = duel_with(&[], &["retribution_ward"], &[HINOTAMA]);
+    (d.players[0].lp, d.players[1].lp) = (300, 100);
+    plays(&mut d, HINOTAMA);
+    assert_eq!((d.players[0].lp, d.result), (300, Some(DuelResult::Win { winner: 0, reason: WinReason::LifePoints })));
 }
 
 #[test]
@@ -259,6 +266,15 @@ fn doomsday_clock_strikes_harder_and_with_what_it_stopped() {
     assert_eq!(change(&mut d, |d| next_turn(d, Phase::Main1)), (-900, 0));
     next_turn(&mut d, Phase::Main1);
     assert_eq!(change(&mut d, |d| next_turn(d, Phase::Main1)), (-500, 0), "only the next one");
+    // A strike that is stopped spends what was stored, and isn't counted.
+    let mut d = duel_with(&[], &["doomsday_clock"], &[HINOTAMA]);
+    assert_eq!(plays(&mut d, HINOTAMA), (0, 0));
+    place(&mut d, 0, 0, DES_WOMBAT, DEF);
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(change(&mut d, |d| next_turn(d, Phase::Main1)), (0, 0));
+    d.players[0].monsters[0] = None;
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(change(&mut d, |d| next_turn(d, Phase::Main1)), (-400, 0));
 }
 
 // --------------------------------------------------------------- LP gains
@@ -557,4 +573,9 @@ fn hollow_chalice_and_fusion_fever() {
     };
     assert_eq!(tributes(&[]), (true, true));
     assert_eq!(tributes(&["fusion_fever"]), (false, true));
+    // Nor one of a Level that needs Tributes with none.
+    for (mine, may) in [(&["court_audience"][..], true), (&["court_audience", "fusion_fever"], false)] {
+        let d = duel_with(mine, &[], &[JACK]);
+        assert_eq!(d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { .. })), may, "{mine:?}");
+    }
 }
