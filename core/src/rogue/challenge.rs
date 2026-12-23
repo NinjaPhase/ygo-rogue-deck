@@ -207,6 +207,7 @@ pub fn apply_challenge(run: &super::RogueRun, data: &super::RogueData, db: &crat
     let own = crate::script::file::opponents_key(&sigil.id);
     let id = if db.sigil_scripted(&own) { own } else { sigil.id.clone() };
     if db.sigil_scripted(&id) {
-        cfg.sigils[1 - you].push(crate::engine::SigilCard { id, name: sigil.name.clone(), choice: None, carried: 0, script: None });
+        cfg.sigils[1 - you].push(crate::engine::SigilCard { id, name: sigil.name.clone(), choice: None, carried: 0, place: 0, script: None });
+        data.place_sigils(cfg);
     }
 }

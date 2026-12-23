@@ -645,7 +645,7 @@ impl Duel {
 
     /// A chain is about to start with the effects that wait first: they go
     /// on it in the official order (rule `sigil-trigger-order`). Whether a
-    /// player must say which of theirs is next.
+    /// player must say which of their cards' is next.
     pub(super) fn order_effects(&mut self) -> bool {
         let n = self.todo.iter().take_while(|t| matches!(t, Todo::Effect(_))).count();
         let run: Vec<Pending> = self.todo.iter().take(n).filter_map(|t| if let Todo::Effect(c) = t { Some(*c) } else { None }).collect();
@@ -657,8 +657,10 @@ impl Duel {
     }
 
     /// `run` in order: the turn player's mandatory effects, the other
-    /// player's, the turn player's optional ones, the other player's; each
-    /// player's own as they pick (`Pending::order`), asked one at a time.
+    /// player's, the turn player's optional ones, the other player's. Each
+    /// player's sigils and curses come first, in a fixed order nobody is
+    /// asked about: the lists' (`SigilCard::place`), then the zone's. Then
+    /// their cards, as they pick (`Pending::order`), asked one at a time.
     fn in_order(&mut self, mut run: Vec<Pending>) -> (Vec<Pending>, bool) {
         if run.len() < 2 || run.iter().all(|c| c.order != 0) {
             return (run, false);
@@ -667,8 +669,11 @@ impl Duel {
             let optional = d.card(c.card).and_then(|x| x.effects.get(c.effect)).is_some_and(|e| e.optional);
             (optional, c.player != d.turn_player)
         };
-        let key = |c: &Pending| if c.order == 0 { u8::MAX } else { c.order };
-        let mut keyed: Vec<_> = run.iter().map(|c| ((class(self, c), key(c)), *c)).collect();
+        let key = |d: &Self, c: &Pending| match d.sigil_card(c.source) {
+            Some(s) => (false, s.place, c.source.idx, c.effect),
+            None => (true, if c.order == 0 { u8::MAX.into() } else { c.order.into() }, 0, 0),
+        };
+        let mut keyed: Vec<_> = run.iter().map(|c| ((class(self, c), key(self, c)), *c)).collect();
         keyed.sort_by_key(|(k, _)| *k);
         run = keyed.iter().map(|(_, c)| *c).collect();
         let classes: Vec<(bool, bool)> = keyed.into_iter().map(|((k, _), _)| k).collect();
@@ -676,13 +681,13 @@ impl Duel {
             if k > 0 && classes[k] == classes[k - 1] {
                 continue;
             }
-            // Its different effects still to order (copies of one are the
-            // same to order).
+            // Its cards' different effects still to order (copies of one are
+            // the same to order).
             let mut options: Vec<usize> = Vec::new();
             for i in (0..run.len()).filter(|&i| classes[i] == classes[k]) {
                 let c = run[i];
                 let same = |j: &usize| run[*j].effect == c.effect && self.name_key(run[*j].card) == self.name_key(c.card);
-                if c.order == 0 && !options.iter().any(same) && self.effect_usable(c) {
+                if c.order == 0 && !self.is_sigil(c.source) && !options.iter().any(same) && self.effect_usable(c) {
                     options.push(i);
                 }
             }

@@ -1,6 +1,6 @@
 {
   "name": "Sigils on the Duel screen: a monster's list, faces, the log",
-  "desc": "Select on Flame Manipulator, Battle Ox (the opponent's, under Empowered Rival) or Silver Fang (in hand) opens the sigils and curses changing it. Fusion Time, from the Sigils button, Fusion Summons Flame Swordsman with no chain: its face shows and the Duel Log lists it. Y opens Duel Information, with both players' sigils and curses.",
+  "desc": "Select on Flame Manipulator, Battle Ox (the opponent's, under Empowered Rival) or Silver Fang (in hand) opens the sigils and curses changing it. Fusion Time, from the Extra Deck's Sigil button, Fusion Summons Flame Swordsman with no chain: its face shows and the Duel Log lists it. Y opens Duel Information, with both players' sigils and curses.",
   "seed": 7,
   "round": 2,
   "character": "yami_yugi",

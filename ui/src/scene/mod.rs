@@ -1638,10 +1638,11 @@ mod tests {
             icon: Some(format!("{ROOT}/assets/img/sigils/{}.png", names[i % 12]).into()),
             name: names[i % 12].into(),
             owner,
+            storm: false,
             curse: false,
             cursed: i % 12 == 8,
         };
-        let curse = Medal { icon: None, name: "Shadow Toll".into(), owner: 1, curse: true, cursed: false };
+        let curse = Medal { icon: None, name: "Shadow Toll".into(), owner: 1, storm: false, curse: true, cursed: false };
         let to = vec![CardRef::spell_trap(1, 2), CardRef::monster(1, 0)];
         let many = |n: usize, owner: usize| (0..n).map(|i| medal(i, owner)).collect::<Vec<_>>();
         let sealed = |taken: Vec<usize>, n: usize, every, more| SigilCue { show: SigilShow::Sealed { count: taken.len(), taken, every, more }, medals: many(n, 0) };

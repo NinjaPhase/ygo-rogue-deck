@@ -211,9 +211,9 @@ impl AppView {
         if let (Some(run), Ok(data)) = (self.save.as_ref().and_then(|s| s.rogue.as_ref()), self.rogue_data()) {
             yours = run
                 .held(&data)
-                .map(|s| Medal { icon: Some(self.paths.sigils.join(&s.icon)), name: s.name.clone(), owner: HUMAN, curse: false, cursed: s.cursed })
+                .map(|s| Medal { icon: Some(self.paths.sigils.join(&s.icon)), name: s.name.clone(), owner: HUMAN, storm: false, curse: false, cursed: s.cursed })
                 .collect();
-            let curse = |name: &str| Medal { icon: None, name: name.into(), owner: AI_SEAT, curse: true, cursed: false };
+            let curse = |name: &str| Medal { icon: None, name: name.into(), owner: AI_SEAT, storm: false, curse: true, cursed: false };
             theirs.retain(|m| !m.curse);
             theirs.extend(rogue::tally(&data, &run.duel_curses(&data)).into_iter().map(|(c, _)| curse(&c.name)));
             let taken = rogue::sealed_now(run, &data);

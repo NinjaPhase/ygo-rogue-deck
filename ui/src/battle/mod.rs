@@ -62,6 +62,7 @@ impl SigilBadge {
             name: self.name.clone(),
             // (Some work from their victim's side.)
             owner: if self.curse { AI_SEAT } else { self.owner },
+            storm: self.def.as_ref().is_some_and(|d| d.id == "typhoon"),
             curse: self.curse,
             cursed: self.def.as_ref().is_some_and(|d| d.cursed),
         }
@@ -210,6 +211,8 @@ pub struct Battle {
     /// An ordered pick's cards so far (Big Eye), first first: numbered in
     /// the grid, sent once Done is pressed.
     pub pick_order: Vec<CardRef>,
+    /// The sigil or curse that asks the human something now.
+    asking_sigil: Option<CardId>,
     /// The field's marks before the last action: while its effects play, a
     /// badge that wasn't there yet stays hidden (a timer appears with its
     /// card, not before the card has landed).
@@ -273,6 +276,7 @@ impl Battle {
             worn_before: Vec::new(),
             pick_tab: None,
             pick_order: Vec::new(),
+            asking_sigil: None,
         };
         b.set_sigils(sigils);
         let players = b.duel.players.clone();
@@ -389,6 +393,7 @@ impl Battle {
         if self.scripted {
             return true;
         }
+        self.show_asking_sigil();
         // The human's own effect must pick a card and only one can be: it is
         // picked for them, no window (Elegant Egotist with one Harpie).
         if let Some(card) = self.only_pick() {
@@ -467,12 +472,36 @@ impl Battle {
         !self.duel.is_over()
     }
 
+    /// A sigil or curse asking the human something (to use its effect, a
+    /// choice as it resolves) goes in the info panel as it asks: its effect
+    /// is read there. Pointing at a card shows that instead, as ever.
+    fn show_asking_sigil(&mut self) {
+        let prompt = self.duel.prompt();
+        let card = match prompt.kind {
+            // (One that must be used, with nothing to pick, asks nothing.)
+            PromptKind::ChooseTargets { .. } if matches!(self.legal().as_slice(), [Action::Activate { targets, .. }] if targets.is_empty()) => None,
+            PromptKind::ChooseTargets { .. } => self.duel.choosing_card().map(|(id, _)| id),
+            PromptKind::Pick { card } | PromptKind::Ask { card } | PromptKind::Declare { card } => Some(card),
+            _ => None,
+        };
+        let asking = card.filter(|&id| prompt.player == HUMAN && self.sigil_badge(id).is_some());
+        if asking != self.asking_sigil {
+            self.asking_sigil = asking;
+            if asking.is_some() {
+                self.detail = asking;
+                self.detail_at = None;
+                self.version += 1;
+            }
+        }
+    }
+
     /// The one card the human's own resolving effect can pick from a Deck,
     /// when it must pick (not "up to"): nothing to choose, so it isn't
     /// asked. A card on the board (or in a hand or GY) is always the
-    /// player's to pick, even alone.
+    /// player's to pick, even alone; so is the monster a sigil Summons from
+    /// the Extra Deck ([`Battle::pick_held`]).
     fn only_pick(&self) -> Option<CardRef> {
-        if self.scripted || self.selection.is_some() {
+        if self.scripted || self.selection.is_some() || self.pick_held() {
             return None;
         }
         let prompt = self.duel.prompt();

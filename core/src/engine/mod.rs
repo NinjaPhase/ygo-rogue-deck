@@ -857,6 +857,19 @@ impl Duel {
         self.choosing.map(|c| (c.card, c.trigger == Trigger::Flip))
     }
 
+    /// What the triggered effect being chosen asks its player ("You can":
+    /// `prompt` in its script), if its script says.
+    pub fn choosing_prompt(&self) -> Option<&str> {
+        let c = self.choosing?;
+        self.db.script(c.card)?.effects.get(c.effect)?.prompt.as_deref()
+    }
+
+    /// The id in the game's data of the sigil or curse whose card is `card`.
+    pub fn sigil_id(&self, card: CardId) -> Option<&str> {
+        let n = card.checked_sub(SIGIL_ID_BASE)? as usize;
+        self.cfg.sigils.iter().flatten().nth(n).map(|s| s.id.as_str())
+    }
+
     pub fn card(&self, id: CardId) -> Option<&CardData> {
         self.db.get(id)
     }

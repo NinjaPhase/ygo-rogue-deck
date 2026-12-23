@@ -356,8 +356,9 @@ impl Battle {
                     self.selection = Some(sel);
                     return;
                 }
-                // "Up to" some number waits for Done.
-                let done = sel.picked.len() == max && matches!(sel.kind, SelKind::FieldPick { min, .. } if min == max);
+                // "Up to" some number waits for Done; so do Fusion
+                // Materials.
+                let done = !self.duel.pick_narrows() && sel.picked.len() == max && matches!(sel.kind, SelKind::FieldPick { min, .. } if min == max);
                 self.selection = Some(sel);
                 if done {
                     self.finish();

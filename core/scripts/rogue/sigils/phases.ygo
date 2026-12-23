@@ -138,7 +138,7 @@ sigil typhoon {
         label: "Once per turn, during your opponent's End Phase: You can destroy 1 Spell/Trap you control, and if you do, destroy 1 Spell/Trap your opponent controls.";
         condition: [ during($opp.end_phase), count(spell | trap, $user.field) > 0, count(spell | trap, $opp.field) > 0 ];
         optional: true;
-        prompt: "Destroy 1 Spell/Trap you control and 1 your opponent controls?";
+        prompt: "Would you like to destroy your Spell/Trap Card?";
         limit: once_per_turn;
         resolve: [
             destroy(select(spell | trap, 1, $user.field), 1),

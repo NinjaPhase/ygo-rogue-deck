@@ -275,7 +275,7 @@ impl SigilDef {
     /// Pure Chaos with nothing rolled).
     /// With what was chosen for it, `RogueRun::duel_card`.
     pub fn duel_card(&self, db: &crate::card::CardDb) -> Option<crate::engine::SigilCard> {
-        (self.script.is_some() || db.sigil_scripted(&self.id)).then(|| crate::engine::SigilCard { id: self.id.clone(), name: self.name.clone(), choice: None, carried: 0, script: self.script.clone() })
+        (self.script.is_some() || db.sigil_scripted(&self.id)).then(|| crate::engine::SigilCard { id: self.id.clone(), name: self.name.clone(), choice: None, carried: 0, place: 0, script: self.script.clone() })
     }
 
     /// Whether what it does in a Duel is all there: nothing, or scripted.

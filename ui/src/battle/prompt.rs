@@ -253,7 +253,7 @@ impl Battle {
                 DeclareKind::Race => "Declare 1 Type",
                 DeclareKind::Attribute => "Declare 1 Attribute",
                 DeclareKind::Option => "Choose 1",
-                DeclareKind::Order => "Which effect goes on the chain next?",
+                DeclareKind::Order => "Which card's effect goes on the chain next?",
                 DeclareKind::Zone => "Choose 1 Main Monster Zone",
                 DeclareKind::Name => "Declare 1 card name",
             };
@@ -305,7 +305,9 @@ impl Battle {
                 return None;
             }
             let acts: Vec<Action> = legal.into_iter().filter(|a| matches!(a, Action::Activate { .. })).collect();
-            let q = if self.duel.choosing_to_stay() { "Return this card to the hand?" } else { ACTIVATE_Q };
+            // A sigil says what it does: its own question.
+            let own = self.duel.choosing_prompt().filter(|_| source.loc == Location::Sigil);
+            let q = if self.duel.choosing_to_stay() { "Return this card to the hand?" } else { own.unwrap_or(ACTIVATE_Q) };
             let mut w = self.activate_or(q.into(), Vec::new(), acts, Action::Pass);
             if w.source.is_none()
                 && let Some(id) = self.duel.choosing_card().map(|(id, _)| id).or_else(|| self.duel.card_at(source))

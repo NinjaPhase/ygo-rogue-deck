@@ -1053,7 +1053,9 @@ sigil dragon_blood_fusion {
 ```
 
 An effect with no `when(...)` or `during(...)` is one its player starts in
-their own Main Phase, from the Duel screen's Sigils button (RB). With
+their own Main Phase, from the Duel screen's Sigils button (RB), or the
+Extra Deck's Sigil button (`EXTRA_DECK_SIGILS` in
+`ui/src/battle/commands.rs`). With
 `speed: quick;` it can also answer a chain, in either turn.
 
 - **What comes before the ";" is the `cost:`**, paid as it is activated.

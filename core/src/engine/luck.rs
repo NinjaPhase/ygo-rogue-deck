@@ -188,7 +188,7 @@ mod tests {
     /// player 1 holding `theirs`).
     fn tossed(die: bool, id: &str, choice: &str, theirs: bool) -> Vec<u8> {
         let db = CardDb::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/cards/cards.db")).unwrap();
-        let s = vec![SigilCard { id: id.into(), name: id.into(), choice: Some(choice.into()), carried: 0, script: None }];
+        let s = vec![SigilCard { id: id.into(), name: id.into(), choice: Some(choice.into()), carried: 0, place: 0, script: None }];
         let sigils = if theirs { [Vec::new(), s] } else { [s, Vec::new()] };
         let deck = vec![90357090; 40];
         let (mut d, _) = Duel::new(db, [deck.clone(), deck], DuelConfig { sigils, ..Default::default() }).unwrap();

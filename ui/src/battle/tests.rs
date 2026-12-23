@@ -565,6 +565,7 @@ fn a_long_pick_from_two_places_has_tabs() {
         tab: None,
         can_pass: false,
         ordered: false,
+        held: false,
         order: Vec::new(),
         needed: 1,
     };
@@ -786,26 +787,44 @@ fn listed(b: &Battle) -> Vec<CardRef> {
 }
 
 #[test]
-fn the_sigils_button_lists_what_can_be_used_and_fusion_time_picks_its_materials_on_the_field() {
+fn fusion_time_is_on_the_extra_deck_and_waits_for_done_at_each_pick() {
     const FLAME_SWORDSMAN: CardId = 45231177;
     const FLAME_MANIPULATOR: CardId = 34460851;
     const MASAKI: CardId = 44287299;
     const CELTIC: CardId = 91152256;
     let mut b = sigil_battle(&["black_chaos_rite", "fusion_time"], &[], &[FLAME_SWORDSMAN]);
-    assert!(b.usable_sigils().is_none() && !b.open_sigils(), "neither can be used");
+    let extra = Some(CardRef::extra(HUMAN, 0));
+    let buttons = |b: &Battle| b.menu.as_ref().map(|m| m.items.iter().map(|i| i.label.clone()).collect::<Vec<_>>()).unwrap_or_default();
+    b.click(extra);
+    assert_eq!(buttons(&b), ["Check"], "it can't be used");
+    b.cancel();
     put(&mut b, HUMAN, 0, FLAME_MANIPULATOR);
     put(&mut b, HUMAN, 1, CELTIC);
     put(&mut b, HUMAN, 2, MASAKI);
-    assert!(b.open_sigils());
-    assert_eq!(listed(&b), [CardRef::sigil(HUMAN, 1)]);
+    // Not in the Sigils list: on the Extra Deck.
+    assert!(b.usable_sigils().is_none() && !b.open_sigils());
+    b.click(extra);
+    assert_eq!(buttons(&b), ["Sigil", "Check"]);
     // B: nothing used.
     b.cancel();
-    assert!(b.selection.is_none() && b.usable_sigils().is_some());
-    b.open_sigils();
-    b.click(Some(CardRef::sigil(HUMAN, 1)));
-    // The Fusion Monster, in the grid (the only one: asked all the same).
-    assert!(b.pick_grid().is_some());
-    b.apply(Action::Pick { card: CardRef::extra(HUMAN, 0) });
+    b.click(extra);
+    b.choose_menu(0);
+    // The Fusion Monster, in the grid: the only one, and asked all the
+    // same. It is marked, taken back, marked again, then Done.
+    for _ in 0..5 {
+        b.tick();
+    }
+    let marked = |b: &Battle| b.pick_grid().expect("still asked").order;
+    assert!(b.pick_grid().unwrap().held && marked(&b).is_empty());
+    b.finish_pick_order();
+    assert!(b.pick_grid().is_some(), "nothing marked");
+    let card = CardRef::extra(HUMAN, 0);
+    for want in [vec![card], vec![], vec![card]] {
+        b.toggle_pick_order(card);
+        assert_eq!(marked(&b), want);
+    }
+    b.finish_pick_order();
+    assert!(b.pick_grid().is_none());
     b.tick();
     let zone = |z| CardRef::monster(HUMAN, z);
     let mut open = b.selectable();
@@ -814,6 +833,9 @@ fn the_sigils_button_lists_what_can_be_used_and_fusion_time_picks_its_materials_
     b.click(Some(zone(2)));
     assert!(!b.selectable().contains(&zone(1)));
     b.click(Some(zone(0)));
+    // Both picked: they wait for Done.
+    assert!(b.can_finish() && b.selection.as_ref().is_some_and(|s| s.picked.len() == 2));
+    b.done();
     drive(&mut b, |b| b.duel.prompt().kind == PromptKind::Idle);
     assert_eq!(b.duel.players[HUMAN].monsters.iter().flatten().filter(|m| m.card == FLAME_SWORDSMAN).count(), 1);
     assert_eq!(b.duel.players[HUMAN].graveyard.len(), 2);
@@ -826,11 +848,34 @@ fn a_sigils_cost_is_picked_on_the_field() {
     let mut b = sigil_battle(&["black_chaos_rite"], &[DMOC], &[]);
     put(&mut b, HUMAN, 0, DARK_MAGICIAN);
     put(&mut b, HUMAN, 1, DARK_MAGICIAN);
+    assert!(b.open_sigils());
+    assert_eq!(listed(&b), [CardRef::sigil(HUMAN, 0)]);
+    b.cancel();
+    assert!(b.selection.is_none() && b.usable_sigils().is_some());
     b.open_sigils();
     b.click(Some(CardRef::sigil(HUMAN, 0)));
     assert_eq!(b.selectable().len(), 2);
     b.click(Some(CardRef::monster(HUMAN, 1)));
     assert!(b.duel.players[HUMAN].monsters[1].is_none(), "Tributed");
+}
+
+#[test]
+fn a_sigil_asks_its_own_question_with_its_effect_in_the_info_panel() {
+    const TRAP_HOLE: CardId = 4206964;
+    let mut b = sigil_battle(&["typhoon"], &[], &[]);
+    for p in [HUMAN, AI_SEAT] {
+        b.duel.players[p].spell_traps[0] = Some(duel_core::state::FieldCard::new(TRAP_HOLE, Position::FaceDownDefense, 0));
+    }
+    b.forget_legal();
+    drive(&mut b, |b| b.window_prompt().is_some_and(|w| w.title.contains("destroy")));
+    assert_eq!(b.window_prompt().unwrap().title, "Would you like to destroy your Spell/Trap Card?");
+    b.tick();
+    let typhoon = b.duel.card_at(CardRef::sigil(HUMAN, 0));
+    assert_eq!(b.detail, typhoon);
+    // Pointing at a card shows it, till the next question.
+    b.set_hover(Some(CardRef::spell_trap(HUMAN, 0)));
+    b.tick();
+    assert_eq!(b.detail, Some(TRAP_HOLE));
 }
 
 #[test]
@@ -885,20 +930,19 @@ fn a_token_pointed_at_keeps_its_own_artwork() {
 }
 
 #[test]
-fn sigils_ordered_in_one_phase_go_on_the_chain_together() {
+fn sigils_of_one_phase_go_on_the_chain_together_unasked() {
     let mut b = sigil_battle(&["eternal_flame", "bottomless_draw", "eternal_flame"], &[], &[]);
     bare(&mut b, &[]);
     let shown = |b: &Battle| b.duel.chain().len();
     b.apply(b.phase_action(Phase::End).unwrap());
     for _ in 0..20 {
-        if matches!(b.duel.prompt().kind, PromptKind::Declare { .. }) {
-            assert_eq!(shown(&b), 0, "ordered first");
-            b.apply(Action::Declare { index: 0 });
-        } else if b.duel.turn_player != HUMAN {
+        assert!(!matches!(b.duel.prompt().kind, PromptKind::Declare { .. }), "nobody is asked for an order");
+        if b.duel.turn_player != HUMAN {
             break;
         } else {
             b.tick();
             assert!(b.duel.turn_player != HUMAN || shown(&b) == 0, "one tick puts them all on");
+            assert!(b.detail.is_none_or(|id| b.sigil_badge(id).is_none()), "nothing asked: the info panel is left alone");
         }
     }
     assert_eq!(b.duel.players[AI_SEAT].lp, 8000 - 400);

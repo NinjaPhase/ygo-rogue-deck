@@ -658,6 +658,19 @@ impl RogueData {
             .unwrap_or_default()
     }
 
+    /// Give the sigils and curses of a duel about to start their places
+    /// (`SigilCard::place`): the curses' list, then the sigils'. The last on
+    /// a chain resolves first, so a player's sigils work before what a curse
+    /// does to them.
+    pub fn place_sigils(&self, cfg: &mut crate::engine::DuelConfig) {
+        for s in cfg.sigils.iter_mut().flatten() {
+            let id = s.id.trim_end_matches(['+', '@']);
+            let curse = self.curses.iter().position(|c| c.id == id);
+            let at = curse.or_else(|| self.sigils.iter().position(|d| d.id == id).map(|i| self.curses.len() + i));
+            s.place = at.map_or(0, |i| i as u32 + 1);
+        }
+    }
+
     /// The ids `sigil` and `curse` blocks of YGOScript may name.
     pub fn script_ids(&self) -> crate::script::SigilIds {
         crate::script::SigilIds {

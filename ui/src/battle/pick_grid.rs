@@ -42,7 +42,10 @@ pub struct PickGrid {
     /// The order matters (Big Eye): clicking numbers the cards 1, 2, 3...
     /// and Done sends them.
     pub ordered: bool,
-    /// An ordered pick's cards so far, first first.
+    /// One card is marked by a click (another takes its place), and Done
+    /// sends it (see [`Battle::pick_held`]).
+    pub held: bool,
+    /// An ordered pick's cards so far, first first; a held one's card.
     pub order: Vec<CardRef>,
     /// How many cards it takes.
     pub needed: usize,
@@ -112,6 +115,20 @@ pub fn place_tag(l: Location) -> &'static str {
 }
 
 impl Battle {
+    /// The pick asked for now is one a sigil makes from the human's Extra
+    /// Deck (Fusion Time's Fusion Monster): it is always shown, even with
+    /// one card, and waits for Done.
+    pub fn pick_held(&self) -> bool {
+        let prompt = self.duel.prompt();
+        let PromptKind::Pick { card } = prompt.kind else { return false };
+        let options = self.duel.pick_options();
+        prompt.player == HUMAN
+            && self.duel.sigil_id(card).is_some()
+            && self.duel.pick_progress().is_some_and(|p| (p.min, p.max) == (1, 1))
+            && !options.is_empty()
+            && options.iter().all(|r| r.player == HUMAN && r.loc == Location::Extra)
+    }
+
     /// The grid the human picks from, if the engine is asking them to pick
     /// from piles whose cards they can see (anything else stays a hand
     /// pick, or a window prompt's list).
@@ -134,7 +151,7 @@ impl Battle {
         }
         // Copies in one place share a cell (not when ordering them: each
         // gets its own number, in the order they are now).
-        let ordered = self.duel.pick_ordered();
+        let (ordered, held) = (self.duel.pick_ordered(), self.pick_held());
         let mut cells: Vec<PickCell> = Vec::new();
         for r in options.iter().copied() {
             let Some(id) = self.duel.card_at(r) else { continue };
@@ -171,7 +188,8 @@ impl Battle {
             can_pass: self.legal().contains(&Action::Pass),
             places,
             ordered,
-            order: if ordered { self.pick_order.iter().copied().filter(|r| options.contains(r)).collect() } else { Vec::new() },
+            held,
+            order: if ordered || held { self.pick_order.iter().copied().filter(|r| options.contains(r)).collect() } else { Vec::new() },
             needed: self.duel.pick_progress().map_or(0, |p| p.max),
         };
         if grid.tabs() {
@@ -181,19 +199,23 @@ impl Battle {
     }
 
     /// An ordered pick's card clicked: numbered next, or (numbered
-    /// already) taken back, those after it moving down one.
+    /// already) taken back, those after it moving down one. A held pick's:
+    /// marked in place of the one before, or taken back.
     pub fn toggle_pick_order(&mut self, r: CardRef) {
         let options = self.duel.pick_options();
         self.pick_order.retain(|o| options.contains(o));
         if let Some(i) = self.pick_order.iter().position(|&o| o == r) {
             self.pick_order.remove(i);
+        } else if self.pick_held() {
+            self.pick_order = vec![r];
         } else if self.pick_order.len() < self.duel.pick_progress().map_or(0, |p| p.max) {
             self.pick_order.push(r);
         }
         self.version += 1;
     }
 
-    /// An ordered pick's Done: its cards, in order, once all are numbered.
+    /// An ordered (or held) pick's Done: its cards, in order, once all are
+    /// numbered.
     pub fn finish_pick_order(&mut self) {
         let options = self.duel.pick_options();
         let order: Vec<CardRef> = self.pick_order.iter().copied().filter(|r| options.contains(r)).collect();

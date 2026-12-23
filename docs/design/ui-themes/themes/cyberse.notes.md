@@ -97,7 +97,7 @@ Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has 
 | Special Summon | Gate | Dark Hole | Swallow |
 | Flip Summon | Snap | Raigeki | One bolt |
 | Set | Lock on | Mirror Force | White-out |
-| Fusion Summon | Vortex | Spell / Trap destroyed | Cross cut (Twister for Mystical Space Typhoon only) |
+| Fusion Summon | Vortex | Spell / Trap destroyed | Cross cut (Twister for Mystical Space Typhoon and the sigil Typhoon only) |
 | Ritual Summon | Level stars | Token leaves | Pop |
 | Tokens | Pop | Sent to the Graveyard | Sink |
 | Ace entrance | Cut-in and meteor | Discard | Flick and sink |
@@ -135,6 +135,7 @@ Lab: `sigil-fx.html`; the generic effects are in `sigil-fx.js`, the sigils with 
 - **Their own:** Phoenix Feather (and Sacred Phoenix), Retribution Ward, Straw Doll, Doomsday Clock, Chaos Orb, Four Elements, Immortal Dark Magic, Reversed Remedy, The Third Gate, Narrow Gate, Fusion Gate, Inferno Crown, Eye of the Typhoon, Solemn Relic, Undying Legion.
 - **Relic Seal** (the curse that negates half of your sigils, or all when amplified), at the start of the Duel: **Chained up, chosen 2026-12-23** (over Blackout and Wax seals). A sealed sigil is grey with a chain and padlock, its icon still in sight. `curse::sealed_now` says which are sealed; they never go in the Duel, so the UI has to ask the run.
 - **In the game (2026-12-23):** the whole Activations group and Chained up. What plays: `ui/src/fx/sigil.rs` (`SigilShow`); how it is drawn: `ui/src/scene/clash/sigil.rs`; how a sigil last worked and whether it is used up: `Duel::sigil_use`. Dock is for what happens in a phase, Brand for once per Duel, Rise for the rest; a curse seeps in from the edges in a phase and cracks otherwise. Three or more of a player's in one phase line up, numbered when they are a chain. Used up: turns to stone after the chain. Duel Information greys a sealed or used-up sigil and says which. Seeds: `seeds/sigil_activations.json`, `seeds/relic_seal.json`. A sigil that is negated still has the old big card.
+- **In play (2026-12-23, the user's):** nobody is asked to order sigils on a chain (rule `sigil-trigger-order`). A sigil asks its own question (`prompt:` in its script), and goes in the info panel as it asks: its name, its icon in a hexagon as the lab has it, its effect in the text box. The Extra Deck's menu has Sigil for those that Summon from it (`EXTRA_DECK_SIGILS`); Fusion Time is there only, not in the Sigils list (RB). Its Fusion Monster is marked in the pick grid, then Done, even alone; its materials wait for Done too.
 - **Core has no event yet** for damage a sigil stopped or cut, or a monster it saved.
 
 ## Duelist unlocked

@@ -2,7 +2,6 @@
 //! they answer, their limits, the chain, and the order they go on it in.
 //! Ported from the old engine's tests where it had them.
 
-use duel_core::engine::DeclareKind;
 use duel_core::*;
 
 use crate::common::*;
@@ -577,24 +576,43 @@ fn a_sigils_effect_starts_a_chain_that_can_be_answered() {
 }
 
 #[test]
-fn the_player_orders_their_own_effects() {
-    let mut d = duel_with(&["eternal_flame", "blood_crown"], &["disturbed_sleep"], &[]);
-    place(&mut d, 0, 0, CELTIC, Position::FaceDownDefense);
-    enter(&mut d, Phase::End);
-    let (kind, options) = d.declare_options().map(|(k, o)| (k, o.to_vec())).expect("asked for the order");
-    assert_eq!(kind, DeclareKind::Order);
-    assert_eq!(options, ["Eternal Flame", "Blood Crown"]);
-    assert_eq!(d.prompt().player, 0);
-    d.apply(Action::Declare { index: 1 }).unwrap();
-    // The turn player's in the order picked, then the other player's.
-    let mut order = Vec::new();
-    while let PromptKind::ChooseTargets { source } = d.prompt().kind {
-        order.push(source);
-        d.apply(Action::Activate { source, targets: vec![] }).unwrap();
-    }
-    assert_eq!(order, [CardRef::sigil(0, 1), CardRef::sigil(0, 0), CardRef::sigil(1, 0)]);
-    run(&mut d);
-    assert_eq!(d.players[1].lp, 7800);
+fn sigils_go_on_the_chain_in_the_lists_order_unasked() {
+    let order = |places: [u32; 2]| {
+        let mut mine = sigil_cards(&["eternal_flame", "blood_crown"]);
+        for (s, n) in mine.iter_mut().zip(places) {
+            s.place = n;
+        }
+        let mut d = sigil_duel_of([mine, sigil_cards(&["disturbed_sleep"])]);
+        d.players[0].hand.clear();
+        d.players[1].hand.clear();
+        place(&mut d, 0, 0, CELTIC, Position::FaceDownDefense);
+        enter(&mut d, Phase::End);
+        let mut order = Vec::new();
+        while let PromptKind::ChooseTargets { source } = d.prompt().kind {
+            order.push(source);
+            d.apply(Action::Activate { source, targets: vec![] }).unwrap();
+        }
+        run(&mut d);
+        assert_eq!(d.players[1].lp, 7800);
+        order
+    };
+    // The turn player's, then the other player's; no question.
+    let [flame, crown, sleep] = [CardRef::sigil(0, 0), CardRef::sigil(0, 1), CardRef::sigil(1, 0)];
+    assert_eq!(order([9, 4]), [crown, flame, sleep]);
+    assert_eq!(order([4, 9]), [flame, crown, sleep]);
+    // Not in the lists: as they stand in the zone.
+    assert_eq!(order([0, 0]), [flame, crown, sleep]);
+}
+
+#[test]
+fn the_lists_put_curses_before_sigils() {
+    let data = rogue_data();
+    let (last_curse, second) = (data.curses.last().unwrap().id.clone(), data.sigils[1].id.clone());
+    let named = |id: &str| SigilCard { id: id.into(), ..Default::default() };
+    let mut cfg = DuelConfig { sigils: [vec![named(&second), named(&format!("{last_curse}+")), named("made_up")], vec![named(&format!("{second}@"))]], ..Default::default() };
+    data.place_sigils(&mut cfg);
+    let n = data.curses.len() as u32;
+    assert_eq!(cfg.sigils.map(|l| l.iter().map(|s| s.place).collect::<Vec<_>>()), [vec![n + 2, n, 0], vec![n + 2]]);
 }
 
 #[test]

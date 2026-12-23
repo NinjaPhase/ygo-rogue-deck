@@ -318,7 +318,7 @@ fn nothing_targets_or_counts_a_sigil() {
 
 #[test]
 fn a_sigil_with_no_script_is_refused() {
-    let sigils = [vec![SigilCard { id: "nonsense".into(), name: "Nonsense".into(), choice: None, carried: 0, script: None }], Vec::new()];
+    let sigils = [vec![SigilCard { id: "nonsense".into(), name: "Nonsense".into(), choice: None, carried: 0, place: 0, script: None }], Vec::new()];
     let r = Duel::new(db(), [vec![CELTIC; 40], vec![CELTIC; 40]], DuelConfig { sigils, ..Default::default() });
     assert!(matches!(r, Err(DuelError::UnknownSigil(id)) if id == "nonsense"));
 }

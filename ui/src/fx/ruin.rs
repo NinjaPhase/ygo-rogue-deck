@@ -23,8 +23,8 @@ pub enum How {
     Light,
     /// A Spell or Trap: two slashes, and it falls apart.
     Cut,
-    /// A Spell or Trap, by Mystical Space Typhoon only: torn up in a
-    /// whirlwind.
+    /// A Spell or Trap, by Mystical Space Typhoon or the sigil Typhoon
+    /// only: torn up in a whirlwind.
     Twist,
     /// A Token: it pops, and goes nowhere.
     Pop,
@@ -162,7 +162,8 @@ impl Ruin {
             match c.how {
                 How::Shatter => out.push((at - 60.0, Sfx::PackBoom, 0.6 * gain, 1.2)),
                 How::Cut => out.extend([(at - 150.0, Sfx::Whoosh, 0.9 * gain, 1.4), (at - 70.0, Sfx::Whoosh, 0.9 * gain, 1.6)]),
-                How::Twist => out.push((40.0, Sfx::Whoosh, 1.0, 0.6)),
+                // One wind, however many it takes.
+                How::Twist if self.cards[..i].iter().all(|x| x.how != How::Twist) => out.push((40.0, Sfx::Whoosh, 1.0, 0.6)),
                 How::Pop => out.push((at - 20.0, Sfx::Token, gain, 1.3)),
                 _ => {}
             }
@@ -231,6 +232,7 @@ impl Fx {
             Some(RAIGEKI) if monster => How::Bolt,
             Some(MIRROR_FORCE) if monster => How::Light,
             Some(MYSTICAL_SPACE_TYPHOON) if !monster => How::Twist,
+            Some(id) if !monster && self.medals.get(&id).is_some_and(|m| m.storm) => How::Twist,
             _ if monster => How::Shatter,
             _ => How::Cut,
         };
@@ -318,6 +320,9 @@ fn followers(at: CardRef, equips: Vec<Wreck>) -> Vec<Ruined> {
 mod tests {
     use super::*;
 
+    /// The sigil.
+    const TYPHOON: CardId = duel_core::SIGIL_ID_BASE + 3;
+
     fn me(z: usize) -> CardRef {
         CardRef::monster(0, z)
     }
@@ -343,6 +348,7 @@ mod tests {
             p.graveyard.push(card.into());
         }
         let mut fx = Fx::new([8000, 8000]);
+        fx.know_sigils([(TYPHOON, crate::fx::Medal { storm: true, ..Default::default() })]);
         fx.push_events(&events, &before, &after);
         (fx, before)
     }
@@ -362,7 +368,11 @@ mod tests {
             let [r] = &ruins(&fx)[..] else { panic!("one cue for all: {:?}", fx.queue) };
             assert_eq!(hows(r), [how; 2], "{by}");
         }
-        for (by, how) in [(MYSTICAL_SPACE_TYPHOON, How::Twist), (1234, How::Cut), (RAIGEKI, How::Cut)] {
+        // The sigil's: yours and theirs, in one wind.
+        let r = &ruins(&destroyed(TYPHOON, &[(0, 60), (1, 63)]).0)[0];
+        assert_eq!(hows(r), [How::Twist; 2]);
+        assert_eq!(r.sounds().iter().filter(|s| s.1 == Sfx::Whoosh).count(), 1);
+        for (by, how) in [(MYSTICAL_SPACE_TYPHOON, How::Twist), (TYPHOON + 1, How::Cut), (1234, How::Cut), (RAIGEKI, How::Cut)] {
             assert_eq!(hows(&ruins(&destroyed(by, &[(1, 63)]).0)[0]), [how], "{by}");
         }
     }

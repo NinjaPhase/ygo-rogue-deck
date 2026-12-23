@@ -52,6 +52,14 @@ pub struct Menu {
     pub items: Vec<MenuItem>,
 }
 
+/// Sigils that Summon from the Extra Deck, or reveal a card in it: its menu
+/// has a "Sigil" button for them.
+const EXTRA_DECK_SIGILS: &[&str] = &["fusion_time", "soul_fusion", "oblivion_fusion_destruction", "dragon_blood_fusion", "tainted_goddess_blessing"];
+
+/// Sigils with a button where they belong that the Sigils list (RB) leaves
+/// out.
+const MOVED: &[&str] = &["fusion_time"];
+
 impl Battle {
     /// The commands the human can give for the card/zone `r`.
     pub(crate) fn commands_for(&self, r: CardRef) -> Vec<MenuItem> {
@@ -231,17 +239,31 @@ impl Battle {
         }
     }
 
-    /// The human's sigils with an effect to activate now, as they act
-    /// freely: which of them is picked in a list, then what it asks for.
-    pub fn usable_sigils(&self) -> Option<Then> {
-        if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle || self.selection.is_some() || self.menu.is_some() || self.viewer.is_some() {
-            return None;
+    /// The human's sigils' effects they can activate now, as they act
+    /// freely.
+    fn sigil_acts(&self) -> Vec<Action> {
+        if !self.human_to_act() || self.duel.prompt().kind != PromptKind::Idle {
+            return Vec::new();
         }
-        let acts: Vec<Action> = self
-            .legal()
+        self.legal()
             .into_iter()
             .filter(|a| matches!(a, Action::Activate { source, .. } if source.player == HUMAN && source.loc == Location::Sigil))
-            .collect();
+            .collect()
+    }
+
+    /// Whether `a` is an effect of one of the sigils `ids`.
+    fn sigil_in(&self, a: &Action, ids: &[&str]) -> bool {
+        matches!(a, Action::Activate { source, .. } if self.duel.card_at(*source).and_then(|c| self.duel.sigil_id(c)).is_some_and(|id| ids.contains(&id)))
+    }
+
+    /// The human's sigils with an effect to activate now, but for those
+    /// used from elsewhere ([`MOVED`]): which of them is picked in a list,
+    /// then what it asks for.
+    pub fn usable_sigils(&self) -> Option<Then> {
+        if self.selection.is_some() || self.menu.is_some() || self.viewer.is_some() {
+            return None;
+        }
+        let acts: Vec<Action> = self.sigil_acts().into_iter().filter(|a| !self.sigil_in(a, MOVED)).collect();
         (!acts.is_empty()).then(|| Then::Select(Selection::new("Choose a sigil to use".into(), SelKind::Activation, acts)))
     }
 
@@ -256,8 +278,9 @@ impl Battle {
 
     /// The menu of your Extra Deck, GY or banished cards: Activate (when
     /// one of its cards can be, now: pick which, then what it asks for, such
-    /// as XY-Dragon Cannon's materials or Last Will's summon), then Check
-    /// (list its cards).
+    /// as XY-Dragon Cannon's materials or Last Will's summon), Sigil (the
+    /// Extra Deck's, when one of [`EXTRA_DECK_SIGILS`] can be used: at once
+    /// when it is the only one), then Check (list its cards).
     pub(crate) fn pile_menu(&self, loc: Location) -> Vec<MenuItem> {
         let pile = CardRef::new(HUMAN, loc, 0);
         let mut items = Vec::new();
@@ -274,6 +297,16 @@ impl Battle {
                 });
             }
         }
+        if loc == Location::Extra {
+            let acts: Vec<Action> = self.sigil_acts().into_iter().filter(|a| self.sigil_in(a, EXTRA_DECK_SIGILS)).collect();
+            let mut sources = acts.iter().filter_map(super::action_subject);
+            let only = sources.next().filter(|r| sources.all(|s| s == *r));
+            let then = match only {
+                Some(r) => super::activation(r, acts, self.always_select(r), None),
+                None => (!acts.is_empty()).then(|| Then::Select(Selection::new("Choose a sigil to use".into(), SelKind::Activation, acts))),
+            };
+            items.extend(then.map(|then| MenuItem { label: "Sigil".into(), then }));
+        }
         items.push(MenuItem { label: "Check".into(), then: Then::Check(pile) });
         items
     }
@@ -286,7 +319,7 @@ impl Battle {
         let deck = CardRef::new(HUMAN, Location::Deck, 0);
         if m.at.player == HUMAN && matches!(m.at.loc, Location::Extra | Location::Grave | Location::Banished) {
             let items = self.pile_menu(m.at.loc);
-            if items.len() != m.items.len() {
+            if !items.iter().map(|i| &i.label).eq(m.items.iter().map(|i| &i.label)) {
                 self.menu = Some(Menu { at: m.at, items });
                 self.version += 1;
             }

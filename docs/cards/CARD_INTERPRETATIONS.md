@@ -2915,9 +2915,14 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `sigil-trigger-order` - Effects that trigger at the same time, sigils' and
   cards' alike, go on the chain in the official order: the turn player's
   mandatory effects, the other player's mandatory effects, the turn player's
-  optional ones, then the other player's. Each player orders their own.
-  (user)
-  The player is asked only when they have two different effects that can be
+  optional ones, then the other player's. Nobody is asked to order sigils or
+  curses: a player's go on in a fixed order, the curses first and then the
+  sigils, each as `curses.json` and `sigils/*.json` list them
+  (`SigilCard::place`; for those in no list, their order in the sigil zone).
+  (user) The last on resolves first, so a player's sigils work before what a
+  curse does to them. (for review)
+  Their cards' effects go on after their sigils'. The player is asked for an
+  order only when two different cards of theirs have effects that can be
   used; copies of one go on in any order. Other effects than those that start
   the chain wait for it to resolve.
 - `sigils-answer-cards` - "Activates a card or effect" means a card: sigils

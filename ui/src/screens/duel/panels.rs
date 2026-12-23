@@ -33,24 +33,15 @@ impl AppView {
         // A sigil or curse (either player's): its face, whose it is, its
         // name and effect.
         if let Some(s) = b.detail.and_then(|id| b.sigil_badge(id)) {
-            let (icon, kind, color) = if s.curse { ("skull", "CURSE", theme::c(theme::BLOOD)) } else { ("auto_awesome", "SIGIL", theme::cy()) };
-            let owner = b.sigil_owner(s);
-            let theirs = s.owner != crate::scene::HUMAN;
-            let label = v_flex()
-                .gap_1()
-                .min_w_0()
-                .child(h_flex().gap_1().items_center().text_color(color).child(cy::ico(icon, 20.0)).child(cy::spaced(kind, 12.0, 0.16)))
-                .child(if theirs {
-                    cy::tag(&owner, theme::ca(0xa3123a, 1.0), white())
-                } else {
-                    div().text_sm().text_color(theme::muted()).child(owner)
-                });
+            // Whose, on its foot, when it isn't yours.
+            let theirs = (s.owner != crate::scene::HUMAN).then(|| cy::tag(&b.sigil_owner(s), theme::ca(0xa3123a, 1.0), white()));
             return Some(detail_frame(
                 self.view_size.1,
                 v_flex()
-                    .gap_2()
-                    .child(h_flex().gap_3().items_center().child(super::ask::sigil_art(s, 96.0)).child(label))
-                    .child(marquee("detail-name", &self.detail_name_scroll, self.detail_since, || cy::title(&s.name, 18.0)))
+                    .size_full()
+                    .gap(px(10.0))
+                    .child(marquee("detail-name", &self.detail_name_scroll, self.detail_since, || cy::title(&s.name, 18.0)).flex_none())
+                    .child(sigil_medal(s).children(theirs.map(|t| div().absolute().bottom_0().left_0().right_0().flex().justify_center().child(t))))
                     .child(card_detail::text_box("detail-text", s.text.clone(), theme::fg(), 15.0, &self.detail_scroll)),
             ));
         }
@@ -368,6 +359,35 @@ fn art_badges(x: &hud::CardBadges) -> Div {
 
 fn detail_height(h: f32) -> f32 {
     DETAIL_H.min(h - hud::PLATE_H - nav::RIBBON_H - 12.0 - 3.0 * hud::EDGE).max(200.0)
+}
+
+/// How tall the info panel's sigil is.
+const MEDAL_H: f32 = 190.0;
+
+/// A sigil's or curse's face in the info panel: its icon (or a skull) in a
+/// hexagon, the shape it has as it works. Magenta the opponent's, red a
+/// curse or a cursed sigil.
+fn sigil_medal(s: &SigilBadge) -> Div {
+    let medal = s.medal();
+    let edge = if s.curse || medal.cursed {
+        theme::c(theme::BLOOD)
+    } else if s.owner != crate::scene::HUMAN {
+        theme::mg()
+    } else {
+        theme::cy()
+    };
+    let face = if s.curse {
+        cy::ico("skull", MEDAL_H * 0.55).text_color(edge).into_any_element()
+    } else {
+        img(s.icon.clone()).size(px(MEDAL_H * 0.62)).object_fit(ObjectFit::Contain).into_any_element()
+    };
+    div()
+        .relative()
+        .flex_none()
+        .w_full()
+        .h(px(MEDAL_H))
+        .child(cy::hex(edge.into(), theme::ca(0x04161f, 1.0).into(), 4.0))
+        .child(div().absolute().inset_0().flex().items_center().justify_center().child(face))
 }
 
 /// The info panel's chamfered box at the top left, holding `content`.

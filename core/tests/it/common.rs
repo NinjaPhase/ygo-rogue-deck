@@ -231,8 +231,12 @@ pub fn sigil_cards(ids: &[&str]) -> Vec<SigilCard> {
 /// [`duel`] in turn 3, each player with those sigils and curses (see
 /// [`sigil_cards`]).
 pub fn sigil_duel(mine: &[&str], theirs: &[&str]) -> Duel {
+    sigil_duel_of([sigil_cards(mine), sigil_cards(theirs)])
+}
+
+pub fn sigil_duel_of(sigils: [Vec<SigilCard>; 2]) -> Duel {
     let deck = vec![SILVER_FANG; 40];
-    let cfg = DuelConfig { sigils: [sigil_cards(mine), sigil_cards(theirs)], ..Default::default() };
+    let cfg = DuelConfig { sigils, ..Default::default() };
     let (mut d, _) = Duel::new(db(), [deck.clone(), deck], cfg).unwrap();
     to_phase(&mut d, Phase::Main1);
     d.turn = 3;

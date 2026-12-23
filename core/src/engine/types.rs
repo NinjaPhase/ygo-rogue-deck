@@ -45,6 +45,12 @@ pub struct SigilCard {
     /// Summons (Ritual Scar, Grand Ritual Altar), turns (Ominous Clock).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub carried: u32,
+    /// Its place in the game's lists, curses first, from 1 (see
+    /// `rogue::RogueData::place_sigils`): the order its effects go on a
+    /// chain in, beside others that triggered with them (rule
+    /// `sigil-trigger-order`). 0: not in the lists.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub place: u32,
     /// Its script, for one written in the run (Pure Chaos): the YGOScript
     /// source, compiled as the Duel starts. `None`: `sigils.dat`'s.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -340,8 +346,8 @@ pub enum DeclareKind {
     Zone,
     /// Any card name (Prohibition): `Action::DeclareName`.
     Name,
-    /// Which of the player's effects that triggered at the same time goes on
-    /// the chain next (rule `sigil-trigger-order`): the cards' names.
+    /// Which of the player's cards' effects that triggered at the same time
+    /// goes on the chain next (never a sigil's: rule `sigil-trigger-order`): the cards' names.
     Order,
 }
 
@@ -486,8 +492,8 @@ pub(super) struct Pending {
     pub(super) effect: usize,
     /// A sigil's: what else the event was.
     pub(super) news: News,
-    /// Its place among its player's effects that triggered with it, as they
-    /// ordered them (0: not yet).
+    /// Its place among its player's cards' effects that triggered with it, as
+    /// they ordered them (0: not yet).
     pub(super) order: u8,
 }
 

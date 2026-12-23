@@ -40,6 +40,8 @@ fn command_icon(label: &str) -> Option<&'static str> {
         "sync"
     } else if l.contains("surrender") {
         "flag"
+    } else if l == "sigil" {
+        "auto_awesome"
     } else if l == "check" {
         "visibility"
     } else {

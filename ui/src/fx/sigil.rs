@@ -14,6 +14,8 @@ pub struct Medal {
     pub icon: Option<PathBuf>,
     pub name: String,
     pub owner: PlayerId,
+    /// Typhoon: what it destroys goes in a whirlwind.
+    pub storm: bool,
     /// A Shadow Duel's curse.
     pub curse: bool,
     /// A cursed sigil: cracked.
