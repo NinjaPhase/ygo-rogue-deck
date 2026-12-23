@@ -60,6 +60,15 @@ fn same_change(bare: &Is, alone: &Is, now: &Is) -> bool {
         || at(&bare.6, &alone.6, &now.6)
 }
 
+/// What sigils do to a monster's ATK and DEF ([`Duel::sigil_stats`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SigilStats {
+    /// What they would be with no sigils.
+    pub without: [i32; 2],
+    /// What each makes of them.
+    pub by: Vec<(CardId, [i32; 2])>,
+}
+
 impl Duel {
     /// The effect of the sigil or curse `by` gave the monster at `r`
     /// something, till `until` (as `FieldCard::boosts`).
@@ -147,6 +156,35 @@ impl Duel {
             _ => false,
         };
         (0..2).flat_map(|p| self.sigil_effects(p).filter(move |&(at, c)| holds(p, at, c)).filter_map(|(at, _)| self.card_at(at))).collect()
+    }
+
+    /// The sigils that count in the ATK and DEF of the face-up monster at
+    /// `r` now, with what each makes of them, and what they would be with
+    /// no sigils. `None`: none does.
+    pub fn sigil_stats(&mut self, r: CardRef) -> Option<SigilStats> {
+        if r.loc != Location::Monster || self.no_sigils() || !self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
+            return None;
+        }
+        let mut ids = self.sigils_boosting(r);
+        ids.extend(self.sigils_with_rules(r, &[rule::DOUBLE_GAINS, rule::ORIGINAL_STATS_SWAPPED]));
+        let ids = self.in_zone_order(r.player, ids);
+        if ids.is_empty() {
+            return None;
+        }
+        let all = [self.players[0].sigils.clone(), self.players[1].sigils.clone()];
+        let now = [self.atk(r), self.def(r)];
+        let mut by = Vec::new();
+        for id in ids {
+            self.keep_sigils(&all, |c| c != id);
+            let does = [now[0] - self.atk(r), now[1] - self.def(r)];
+            if does != [0, 0] {
+                by.push((id, does));
+            }
+        }
+        self.keep_sigils(&all, |_| false);
+        let without = [self.atk(r), self.def(r)];
+        self.keep_sigils(&all, |_| true);
+        (!by.is_empty()).then_some(SigilStats { without, by })
     }
 
     /// The sigils that make the monster at `r` what it is: it is different

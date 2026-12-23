@@ -40,6 +40,7 @@ mod util;
 pub use types::*;
 use ctx::Ctx;
 use sigils::News;
+pub use sigil_marks::SigilStats;
 pub use sigils::{SigilManner, SigilUse};
 
 /// Why LP change: battle damage, effect damage, or anything else (a gain,

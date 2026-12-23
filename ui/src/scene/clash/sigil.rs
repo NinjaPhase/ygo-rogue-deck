@@ -12,6 +12,8 @@ use crate::fx::{Medal, SigilCue, SigilShow};
 use crate::scene::camera::FIELD_X;
 use crate::scene::text::{Align, Face, Font};
 
+pub mod work;
+
 const YOU: Lights = Lights { a: CYAN, b: hex(0xa9fbff), c: WHITE };
 const OPP: Lights = Lights { a: hex(0xff2bd6), b: hex(0xffa0ec), c: WHITE };
 const BAD: Lights = Lights { a: hex(0xff2347), b: hex(0xff9aab), c: hex(0xfff0f2) };
@@ -47,12 +49,19 @@ struct Look {
     dull: f32,
     /// Its icon alone.
     bare: bool,
+    /// Its lights, if not its owner's.
+    el: Option<Lights>,
 }
 
-const LOOK: Look = Look { a: 1.0, turn: 1.0, white: 0.0, glow: 0.6, crack: 0.0, dull: 0.0, bare: false };
+const LOOK: Look = Look { a: 1.0, turn: 1.0, white: 0.0, glow: 0.6, crack: 0.0, dull: 0.0, bare: false, el: None };
 
 fn tone(m: &Medal) -> Lights {
     if m.curse || m.cursed { BAD } else { owner(m.owner) }
+}
+
+/// The spot beside `p`'s LP plate, `plate`.
+fn beside([x0, y0, x1, y1]: [f32; 4], p: usize) -> P2 {
+    if p == HUMAN { (x1.max(340.0) + 10.0, y0 - 56.0) } else { (x0 - 60.0, y1 + 32.0) }
 }
 
 fn owner(p: duel_core::PlayerId) -> Lights {
@@ -288,7 +297,7 @@ impl Medals<'_, '_> {
     }
 
     fn piece(&mut self, m: &Medal, icon: Option<Icon>, (x, y): P2, r: f32, o: Look) {
-        let (a, l, sx) = (o.a, tone(m), o.turn.abs().max(0.04));
+        let (a, l, sx) = (o.a, o.el.unwrap_or_else(|| tone(m)), o.turn.abs().max(0.04));
         if a <= 0.01 || r < 1.0 {
             return;
         }
@@ -375,8 +384,7 @@ impl Medals<'_, '_> {
     }
 
     fn beside(&self, p: usize) -> P2 {
-        let [x0, y0, x1, y1] = self.plates[p];
-        if p == HUMAN { (x1.max(340.0) + 10.0, y0 - 56.0) } else { (x0 - 60.0, y1 + 32.0) }
+        beside(self.plates[p], p)
     }
 
     /// The usual way one shows: from its owner's plate, a full turn on the

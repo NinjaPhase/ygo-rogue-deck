@@ -222,6 +222,32 @@ pub struct Battle {
     pub worn_before: Vec<(CardRef, CardId, Vec<crate::fx::Worn>)>,
 }
 
+/// A monster sigils change the ATK or DEF of, and what they make of them.
+type Boosted = (CardRef, CardId, duel_core::SigilStats);
+
+/// The sigils that count for more or less than they did, for each monster
+/// nothing else changed. (A monster new there: all of its.)
+fn new_boosts(before: &[Boosted], now: &[Boosted]) -> Vec<(CardRef, Vec<CardId>)> {
+    let changed = |r: CardRef, card: CardId| {
+        let find = |of: &[Boosted]| of.iter().find(|b| b.0 == r && b.1 == card).map(|b| b.2.clone());
+        let (was, is) = (find(before), find(now));
+        if let (Some(a), Some(b)) = (&was, &is)
+            && a.without != b.without
+        {
+            return Vec::new();
+        }
+        let of = |s: &Option<duel_core::SigilStats>| s.as_ref().map(|s| s.by.clone()).unwrap_or_default();
+        let (was, is) = (of(&was), of(&is));
+        let mut out: Vec<CardId> = is.iter().filter(|x| !was.contains(x)).map(|x| x.0).collect();
+        out.extend(was.iter().map(|x| x.0).filter(|id| !is.iter().any(|x| x.0 == *id)));
+        out
+    };
+    let mut at: Vec<(CardRef, CardId)> = now.iter().chain(before).map(|b| (b.0, b.1)).collect();
+    at.sort_by_key(|&(r, c)| (r.player, r.idx, c));
+    at.dedup();
+    at.into_iter().map(|(r, c)| (r, changed(r, c))).filter(|c| !c.1.is_empty()).collect()
+}
+
 impl Battle {
     pub fn new(duel: Duel, events: Vec<Event>, ai: RuleAgent, opponent_name: String) -> Self {
         Self::with_sigils(duel, events, ai, opponent_name, Vec::new())
@@ -560,6 +586,7 @@ impl Battle {
         let players_before = self.duel.players.clone();
         let marks_before = self.field_marks();
         let figures_before = self.figures();
+        let sigils_before = self.sigil_stats();
         let worn_before = self.worn();
         let (actor, why) = self.next_actor.take().unwrap_or((Actor::Human, None));
         let think = self.next_think.take();
@@ -583,6 +610,9 @@ impl Battle {
                 }
                 self.learn(&events);
                 self.fx.push_events(&events, &players_before, &self.duel.players);
+                let sigils_now = self.sigil_stats();
+                self.fx.learn_boosts(new_boosts(&sigils_before, &sigils_now));
+                let arrived = self.stamped_on_arrival(&figures_before, &sigils_now);
                 let changes = self
                     .figures()
                     .into_iter()
@@ -594,6 +624,7 @@ impl Battle {
                     .collect();
                 let duel = &self.duel;
                 self.fx.push_stats(changes, |r| (duel.attack_barred_by_equip(r), duel.marks(r).doom.is_some()));
+                self.fx.push_arrived(arrived);
                 self.worn_before = worn_before;
                 self.fx.push_ticks(&marks_before, &self.field_marks());
                 self.marks_before = marks_before;
@@ -999,6 +1030,23 @@ impl Battle {
                 Some((crate::fx::Body { card: m.card, at, defense: !m.position.is_attack() }, [self.duel.atk(at), self.duel.def(at)]))
             })
             .collect()
+    }
+
+    /// What sigils make of the ATK and DEF of the face-up monsters now.
+    fn sigil_stats(&mut self) -> Vec<Boosted> {
+        let zones = (0..2).flat_map(|p| (0..MONSTER_ZONES).map(move |z| CardRef::monster(p, z)));
+        zones.filter_map(|r| Some((r, self.duel.card_at(r)?, self.duel.sigil_stats(r)?))).collect()
+    }
+
+    /// The monsters sigils change that weren't there face-up before: from
+    /// what they would be with no sigils.
+    fn stamped_on_arrival(&self, before: &[(crate::fx::Body, [i32; 2])], sigils: &[Boosted]) -> Vec<crate::fx::StatChange> {
+        let new = self.figures().into_iter().filter(|(body, _)| !before.iter().any(|(b, _)| b.at == body.at && b.card == body.card));
+        new.filter_map(|(body, to)| {
+            let from = sigils.iter().find(|s| s.0 == body.at)?.2.without;
+            (from != to && from.iter().chain(&to).all(|&n| n >= 0)).then_some(crate::fx::StatChange { body, from, to, worn: !self.duel.equips_of(body.at).is_empty() })
+        })
+        .collect()
     }
 
     /// What each monster is equipped with now (see `worn_before`).

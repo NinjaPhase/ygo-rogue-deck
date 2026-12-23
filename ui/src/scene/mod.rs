@@ -800,6 +800,7 @@ fn start_draw(anim: &mut Animator, d: &crate::fx::Drawn, now: Instant) {
     let key = AnimKey::Hand(d.player, d.card, d.nth);
     let (from, motion) = match d.from {
         None => (deck_top(d.player), anim::DRAW),
+        Some(g) if g.at.loc == Location::Deck => (clash::sigil::work::stood_up(g.at), anim::DRAW),
         Some(g) if matches!(g.at.loc, Location::Grave | Location::Banished) => (over_pile(g.at), anim::FLOAT),
         Some(g) => {
             let mut from = zone_rect(g.at).map_or_else(|| deck_top(d.player), |rect| layout::field_placement(g.at.player, rect, g.defense, g.face_down, 0.0));
@@ -1006,18 +1007,31 @@ impl Renderer {
             if let Some((life, ms)) = &view.fx.life {
                 let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
                 let plates = hud::plates(hud, w as f32 / s, h as f32 / s).map(|r| r.map(|v| v * s));
+                if let Some(m) = &life.sigil {
+                    let icons = self.textures.medals(std::slice::from_ref(&m.icon), &mut self.gpu);
+                    let over = clash::sigil::work::Over { cam: &cam, tex: &self.textures, dot, icons: &icons, plates, font: &mut self.font };
+                    items.extend(over.life(life, *ms));
+                }
                 items.extend(clash::life::draw_life(life, *ms, &cam, &self.textures, dot, plates));
             }
         }
         // Sigils' medals come out of the LP plates.
-        if let Some(clash::ClashView { playing: clash::Playing::Sigil(cue), ms, .. }) = &view.fx.clash {
+        let medals = match &view.fx.clash {
+            Some(clash::ClashView { playing: clash::Playing::Sigil(cue), .. }) => cue.medals.clone(),
+            Some(c) => clash::sigil::work::medals_in(&c.playing),
+            None => Vec::new(),
+        };
+        if let Some(clash::ClashView { playing, ms, .. }) = view.fx.clash.as_ref().filter(|_| !medals.is_empty()) {
             let s = view.scale.max(0.1);
             let (lw, lh) = (w as f32 / s, h as f32 / s);
             let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
             let plates = view.hud.as_ref().map_or([hud::human_plate(lh, true), hud::opponent_plate(lw, true)], |hud| hud::plates(hud, lw, lh)).map(|r| r.map(|v| v * s));
-            let icons: Vec<_> = cue.medals.iter().map(|m| m.icon.clone()).collect();
+            let icons: Vec<_> = medals.iter().map(|m| m.icon.clone()).collect();
             let icons = self.textures.medals(&icons, &mut self.gpu);
-            items.extend(clash::sigil::draw_medals(cue, *ms, &cam, &self.textures, dot, &icons, plates, &mut self.font));
+            items.extend(match playing {
+                clash::Playing::Sigil(cue) => clash::sigil::draw_medals(cue, *ms, &cam, &self.textures, dot, &icons, plates, &mut self.font),
+                p => clash::sigil::work::Over { cam: &cam, tex: &self.textures, dot, icons: &icons, plates, font: &mut self.font }.work(p, *ms),
+            });
         }
         {
             let _s = duel_core::prof::span("scene.font_sync");
@@ -1659,20 +1673,91 @@ mod tests {
             ("row", SigilCue { show: SigilShow::Row { links: (1..=5).collect(), when: 0, more: 0 }, medals: many(5, 0) }),
             ("row_full", SigilCue { show: SigilShow::Row { links: (1..=16).collect(), when: 0, more: 4 }, medals: many(12, 0) }),
             ("stone", one(SigilShow::Stone, medal(6, 0))),
-            ("roll_call", SigilCue { show: SigilShow::RollCall, medals: many(7, 0).into_iter().chain(many(3, 1)).chain([curse]).collect() }),
+            ("roll_call", SigilCue { show: SigilShow::RollCall, medals: many(7, 0).into_iter().chain(many(3, 1)).chain([curse.clone()]).collect() }),
             ("sealed", sealed(vec![1, 3, 4, 6], 7, false, 0)),
             ("sealed_all", sealed((0..18).collect(), 18, true, 22)),
         ];
         let duel = sample_duel();
         let mut r = renderer(&duel);
-        for (name, cue) in all.into_iter().filter(|(n, _)| only.as_ref().is_none_or(|o| o == n)) {
-            let times = at.clone().unwrap_or_else(|| (1..=9).map(|i| cue.end() * i as f32 / 10.0).collect());
+        // What they do: the cards' own effects with a medal in them.
+        use crate::fx::{Arrival, Arrive, Body, Drawn, Fetch, Ghost, How, Imprint, Life, LpChange, Ruin, Ruined, Stamped, StatChange, Summon, Wreck};
+        use clash::Playing;
+        enum Shown {
+            Clash(Playing, f32),
+            Life(Life),
+        }
+        let at_monster = |p: usize| (0..5).map(|z| CardRef::monster(p, z)).filter(|&r| duel.card_at(r).is_some()).collect::<Vec<_>>();
+        let (mine, theirs) = (at_monster(HUMAN), at_monster(1 - HUMAN));
+        let card = duel.card_at(mine[0]).unwrap();
+        let stamped = |r: CardRef, n: usize, by: [i32; 2]| Stamped { change: StatChange { body: Body { card: duel.card_at(r).unwrap(), at: r, defense: !duel.field_card(r).unwrap().position.is_attack() }, from: [1400, 1200], to: [1400 + by[0], 1200 + by[1]], worn: false }, medals: many(n, r.player), more: 0 };
+        let imprint = |on: Vec<Stamped>| {
+            let i = Imprint { on };
+            let end = i.end();
+            Shown::Clash(Playing::Imprint(i), end)
+        };
+        let summon = |how, p: usize, zones: &[usize], m: Medal| {
+            let cards = zones.iter().map(|&z| Arrival { card, at: CardRef::monster(p, z), defense: how == Arrive::Token, face_down: false, from: None, grave: None }).collect();
+            let summon = Summon { how, cards, used: vec![], spell: None, hands: [5, 5], ace: None, sigil: Some(m) };
+            let end = summon.dur().as_secs_f32() * 1000.0;
+            Shown::Clash(Playing::Summon(clash::summon::SummonView { summon, level: 4, used: vec![] }), end)
+        };
+        let ruin = |rs: Vec<(CardRef, How)>, m: Medal| {
+            let cards = rs.into_iter().map(|(at, how)| {
+                let ghost = Ghost::new(duel.card_at(at).unwrap_or(card), at, CardRef::new(at.player, Location::Grave, 0));
+                Ruined { wreck: Wreck { ghost, pile: Some(ghost.to) }, how, worn: vec![] }
+            });
+            let r = Ruin { by: None, sigil: Some(m), cards: cards.collect() };
+            let end = r.dur().as_secs_f32() * 1000.0;
+            Shown::Clash(Playing::Ruin(r), end)
+        };
+        let fetch = |p: usize, n: usize| {
+            let row = |i| CardRef::new(p, Location::Deck, i);
+            let f = Fetch { medal: medal(10, p), cards: (0..n).map(|i| Drawn { player: p, card, nth: 0, from: Some(Ghost::new(card, row(i), row(i))) }).collect() };
+            let end = f.end();
+            Shown::Clash(Playing::Fetch(f), end)
+        };
+        let life = |player: usize, by: i32, m: Medal| Shown::Life(Life { burn: by < 0, who: vec![LpChange { player, from: 8000, to: 8000 + by }], by: None, sigil: Some(m) });
+        let works = [
+            ("imprint", imprint(vec![stamped(mine[0], 3, [800, 600])])),
+            ("imprint_many", imprint(mine.iter().map(|&r| stamped(r, 1, [400, 0])).chain(theirs.iter().map(|&r| stamped(r, 2, [-300, 0]))).collect())),
+            ("become", summon(Arrive::Become, HUMAN, &[4], medal(9, HUMAN))),
+            ("become_theirs", summon(Arrive::Become, 1 - HUMAN, &[4], medal(9, 1 - HUMAN))),
+            ("split", summon(Arrive::Token, HUMAN, &[0, 3, 4], medal(5, HUMAN))),
+            ("strike", ruin(vec![(theirs[0], How::Shatter)], medal(1, HUMAN))),
+            ("strike_all", ruin(theirs.iter().map(|&r| (r, How::Shatter)).chain([(CardRef::spell_trap(1 - HUMAN, 2), How::Cut)]).collect(), medal(1, HUMAN))),
+            ("scan", fetch(HUMAN, 1)),
+            ("scan_theirs", fetch(1 - HUMAN, 2)),
+            ("fires", life(1 - HUMAN, -1000, medal(2, HUMAN))),
+            ("fires_theirs", life(HUMAN, -200, medal(2, 1 - HUMAN))),
+            ("pours", life(HUMAN, 200, medal(4, HUMAN))),
+            ("pours_theirs", life(1 - HUMAN, 400, curse.clone())),
+        ];
+        let all = all.into_iter().map(|(n, cue)| {
+            let end = cue.end();
+            (n, Shown::Clash(Playing::Sigil(cue), end))
+        });
+        for (name, cue) in all.chain(works).filter(|(n, _)| only.as_ref().is_none_or(|o| o == n)) {
+            let end = match &cue {
+                Shown::Clash(_, end) => *end,
+                Shown::Life(l) => l.dur().as_secs_f32() * 1000.0,
+            };
+            let times = at.clone().unwrap_or_else(|| (1..=9).map(|i| end * i as f32 / 10.0).collect());
             let mut sheet = image::RgbaImage::new(if at.is_some() { 1280 } else { 1920 }, if at.is_some() { 800 * times.len() as u32 } else { 1200 });
             for (i, ms) in times.into_iter().enumerate() {
                 let mut v = view(&duel);
                 let player = |p: usize| hud::PlayerHud { name: if p == HUMAN { "You" } else { "Opponent" }.into(), lp: 8000, start_lp: 8000, active: p == HUMAN, avatar: true, glow: None };
                 v.hud = Some(Hud { players: [player(0), player(1)], center: "Turn 3".into(), turn: 3, over: false, shadow: false, clock: 0.0, phase: duel_core::Phase::Main1, enabled: vec![], hover: None, pad_focus: None, labels: vec![], badges: vec![], chain: vec![], effect: None });
-                v.fx.clash = Some(clash::ClashView { playing: clash::Playing::Sigil(cue.clone()), ms, lights: [clash::lights(None); 2], tokens: Vec::new() });
+                match &cue {
+                    Shown::Clash(p, _) => {
+                        let c = clash::ClashView { playing: p.clone(), ms, lights: [clash::lights(None); 2], tokens: Vec::new() };
+                        v.hud.as_mut().unwrap().effect = Some(HudEffect::Clash(Box::new(c.clone())));
+                        v.fx.clash = Some(c);
+                    }
+                    Shown::Life(l) => {
+                        v.hud.as_mut().unwrap().effect = Some(HudEffect::Life(l.clone(), ms));
+                        v.fx.life = Some((l.clone(), ms));
+                    }
+                }
                 let f = r.render(1280, 800, &v).unwrap();
                 let mut c = f.field;
                 if let Some(o) = &f.over {

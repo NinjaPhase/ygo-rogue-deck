@@ -537,7 +537,7 @@ mod tests {
             for p in [0, 1] {
                 for down in [false, true] {
                     let zone = |z| if matches!(how, How::Cut | How::Twist | How::Follow(_)) { CardRef::spell_trap(p, z) } else { CardRef::monster(p, z) };
-                    let r = Ruin { by: Some((9, CastKind::Trap, Some(CardRef::spell_trap(1 - p, 4)))), cards: vec![ruined(how, zone(1), down), ruined(how, zone(3), false)] };
+                    let r = Ruin { by: Some((9, CastKind::Trap, Some(CardRef::spell_trap(1 - p, 4)))), sigil: None, cards: vec![ruined(how, zone(1), down), ruined(how, zone(3), false)] };
                     let end = r.dur().as_secs_f32() * 1000.0;
                     let drawn = |ms: f32| {
                         let mut d = Draw { cam: &cam, t: &t, dot: TexId::fake(99), k: 1.0, tokens: &[], items: Vec::new() };

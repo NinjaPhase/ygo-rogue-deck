@@ -47,6 +47,8 @@ pub type Cause = (CardId, CastKind, Option<CardRef>);
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ruin {
     pub by: Option<Cause>,
+    /// The sigil or curse that does it: its medal flies through them.
+    pub sigil: Option<Medal>,
     pub cards: Vec<Ruined>,
 }
 
@@ -60,6 +62,10 @@ impl Ruin {
     /// The Trap's light bursts out, and reaches the first.
     pub const SHINES: f32 = 180.0;
     pub const REACHES: f32 = 380.0;
+    /// A sigil's medal draws back, flies, and goes through the first.
+    pub const DRAWS: f32 = 380.0;
+    pub const FLIES: f32 = 540.0;
+    pub const THROUGH: f32 = 700.0;
 
     /// From its start to its breaking, for those that go one by one.
     pub fn lead(how: How) -> f32 {
@@ -92,6 +98,11 @@ impl Ruin {
         });
         let after = after.fold(0.0, f32::max);
         match c.how {
+            // One after another, whatever they are.
+            how if self.sigil.is_some() && struck(how) => {
+                let of = |c: &[Ruined]| c.iter().filter(|x| struck(x.how)).count() as f32;
+                Self::THROUGH + of(&self.cards[..i]) * 110f32.min(500.0 / of(&self.cards))
+            }
             How::Swallow => Self::COLLAPSE,
             How::Bolt => Self::FORKED,
             How::Light => Self::REACHES + step(60.0),
@@ -115,6 +126,11 @@ impl Ruin {
     pub fn dur(&self) -> Duration {
         let end = |i: usize| self.breaks(i) + if self.cards[i].how == How::Pop { 450.0 } else { 780.0 };
         Duration::from_secs_f32((0..self.cards.len()).map(end).fold(0.0, f32::max) / 1000.0)
+    }
+
+    /// The cards a sigil's medal goes through, in turn: when, and where.
+    pub fn path(&self) -> Vec<(f32, CardRef)> {
+        (0..self.cards.len()).filter(|&i| self.sigil.is_some() && struck(self.cards[i].how)).map(|i| (self.breaks(i), self.cards[i].wreck.ghost.at)).collect()
     }
 
     pub fn any(&self, how: How) -> bool {
@@ -143,6 +159,9 @@ impl Ruin {
 
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
         let mut out: Vec<TimedSound> = Vec::new();
+        if self.sigil.is_some() {
+            out.extend([(0.0, Sfx::Whoosh, 0.6, 1.2), (Self::FLIES + 20.0, Sfx::Whoosh, 1.0, 1.5), (Self::THROUGH, Sfx::PackClank, 0.5, 1.0)]);
+        }
         if self.any(How::Swallow) {
             out.extend([(40.0, Sfx::PackSwell, 1.0, 1.0), (Self::COLLAPSE - 20.0, Sfx::PackBoom, 1.0, 0.7)]);
         }
@@ -199,7 +218,11 @@ impl Fx {
         if let Event::Applies { .. } = e {
             self.applied.get_or_insert(self.cause);
         }
+        if let Event::SigilApplied { .. } = e {
+            self.applied.get_or_insert(self.cause);
+        }
         self.cause = match e {
+            Event::SigilApplied { card, .. } => Some((*card, CastKind::Spell, None)),
             Event::Applies { card, at, .. } => {
                 let at = cast::seen(*at);
                 Some((*card, kind(self, card, Some(at)), Some(at)))
@@ -218,7 +241,7 @@ impl Fx {
             | Event::Summon { .. } => None,
             _ => return,
         };
-        if !matches!(e, Event::Applies { .. }) {
+        if !matches!(e, Event::Applies { .. } | Event::SigilApplied { .. }) {
             self.applied = None;
         }
     }
@@ -252,13 +275,14 @@ impl Fx {
                 _ => break,
             }
         }
-        self.queue.push_back(Ruin { by, cards }.cue());
+        let sigil = self.at_work().filter(|m| !m.storm);
+        self.queue.push_back(Ruin { by, sigil, cards }.cue());
     }
 
     /// The Equip Cards that went with a monster destroyed by battle.
     pub(super) fn follow(&mut self, at: CardRef, equips: Vec<Wreck>) {
         if !equips.is_empty() {
-            self.queue.push_back(Ruin { by: None, cards: followers(at, equips) }.cue());
+            self.queue.push_back(Ruin { by: None, sigil: None, cards: followers(at, equips) }.cue());
         }
     }
 
@@ -297,7 +321,7 @@ impl Fx {
             && is_token(g.card)
         {
             g.token = true;
-            *cue = Ruin { by: None, cards: vec![Ruined { wreck: Wreck { ghost: g, pile: None }, how: How::Pop, worn: Vec::new() }] }.cue();
+            *cue = Ruin { by: None, sigil: None, cards: vec![Ruined { wreck: Wreck { ghost: g, pile: None }, how: How::Pop, worn: Vec::new() }] }.cue();
         }
         if let CueKind::Ruin(r) = &mut cue.kind {
             for c in r.cards.iter_mut().filter(|c| is_token(c.wreck.ghost.card)) {
@@ -310,6 +334,11 @@ impl Fx {
             cue.dur = r.dur();
         }
     }
+}
+
+/// What a sigil's medal can go through.
+fn struck(how: How) -> bool {
+    matches!(how, How::Shatter | How::Cut | How::Pop)
 }
 
 fn followers(at: CardRef, equips: Vec<Wreck>) -> Vec<Ruined> {

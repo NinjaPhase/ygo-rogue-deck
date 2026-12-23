@@ -19,7 +19,7 @@ use super::math::{Vec3, v3};
 use super::textures::Textures;
 use super::layout::Placement;
 use super::{HUMAN, arrow_ends, hud, zone_rect};
-use crate::fx::{Cast, Clash, Control, Equipped, LinkView, Ruin, SigilCue, Stamp, StatChange, Travel, Turned, Wreck};
+use crate::fx::{Cast, Clash, Control, Equipped, Fetch, Imprint, LinkView, Ruin, SigilCue, Stamp, StatChange, Travel, Turned, Wreck};
 
 pub mod ace;
 pub mod alter;
@@ -94,6 +94,10 @@ pub enum Playing {
     /// Sigils at work: here what they do on the mat, their medals over the
     /// HUD ([`sigil::draw_medals`]).
     Sigil(SigilCue),
+    /// Monsters stamped by sigils, and cards a sigil finds in the Deck
+    /// (their medals over the HUD too: [`sigil::work`]).
+    Imprint(Imprint),
+    Fetch(Fetch),
 }
 
 /// The battle or Summon on the field now.
@@ -120,10 +124,11 @@ impl ClashView {
             Playing::Ruin(x) => x.cards.iter().any(|c| c.wreck.ghost.at == r),
             Playing::Summon(s) => s.summon.cards.iter().any(|c| c.at == r),
             Playing::Cast(c) => c.at == r,
-            Playing::Field(_) | Playing::CutIn(_) | Playing::Sigil(_) => false,
+            Playing::Field(_) | Playing::CutIn(_) | Playing::Sigil(_) | Playing::Fetch(_) => false,
             Playing::Stamp(s) => s.at == r,
             Playing::Equip(e) => e.from == r || e.to.at == r,
             Playing::Stats(cs) => cs.iter().any(|c| c.body.at == r),
+            Playing::Imprint(i) => i.on.iter().any(|s| s.change.body.at == r),
             Playing::Turn(ts) => ts.iter().any(|t| t.at == r),
             Playing::Control(c) => c.to == r,
             // (A hand or a pile has other cards.)
@@ -142,7 +147,7 @@ impl ClashView {
     /// Whether what stands on the cards (badges, strings) goes over it: it
     /// leaves every card in its place, or a badge stays till its card goes.
     pub fn under_badges(&self) -> bool {
-        matches!(self.playing, Playing::Stats(_) | Playing::Turn(_) | Playing::Ruin(_))
+        matches!(self.playing, Playing::Stats(_) | Playing::Imprint(_) | Playing::Turn(_) | Playing::Ruin(_))
     }
 
     /// Whether the plate of the card in zone `r` is hidden meanwhile.
@@ -150,7 +155,7 @@ impl ClashView {
         match &self.playing {
             Playing::Summon(s) => !s.settled(r, self.ms),
             // The numbers under it change with it.
-            Playing::Equip(_) | Playing::Stats(_) | Playing::Turn(_) => false,
+            Playing::Equip(_) | Playing::Stats(_) | Playing::Imprint(_) | Playing::Turn(_) => false,
             Playing::Control(c) => c.to == r && self.ms < c.hit() + 130.0,
             // A card up off the zone behind stands over the monster's plate.
             Playing::Cast(Cast { at, .. }) | Playing::Stamp(Stamp { at, .. }) if at.loc == Location::SpellTrap => r.loc == Location::Monster && r.player == at.player && r.idx == at.idx,
@@ -303,6 +308,8 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
         Playing::Travel(t) => d.travel(t, view.ms, left),
         Playing::Shuffle(who) => d.shuffle(*who, view.ms),
         Playing::Sigil(s) => d.sigil_mat(s, view.ms),
+        Playing::Imprint(i) => d.imprint(i, view.ms),
+        Playing::Fetch(f) => d.fetch(f, view.ms),
     }
     d.items
 }
@@ -735,6 +742,7 @@ pub fn figures(view: &ClashView, w: f32, h: f32, avatars: [bool; 2]) -> Figures 
     }
     match &view.playing {
         Playing::Stats(c) => return alter::stats_figures(c, view.ms, w, h),
+        Playing::Imprint(i) => return Figures { numbers: sigil::work::gains(i, view.ms, w, h), ..Default::default() },
         Playing::Equip(e) => return alter::equip_figures(e, view.ms, w, h),
         _ => {}
     }

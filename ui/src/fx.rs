@@ -22,12 +22,14 @@ mod life;
 mod ruin;
 mod sigil;
 mod travel;
+mod work;
 pub use ace::{Ace, Element, face};
 pub use alter::{Body, Control, Equipped, StatChange, Turned, Worn};
 pub use cast::{FieldTurn, Cast, CastKind, LinkView, Linked, Stamp, UNLINK};
 pub use life::{Life, LpChange};
 pub use ruin::{How, Ruin, Ruined};
 pub use sigil::{Medal, SigilCue, SigilShow};
+pub use work::{Fetch, Imprint, Stamped};
 #[cfg(test)]
 pub use travel::SHUFFLE;
 pub use travel::{Travel, Traveller, Way, shown_waiting};
@@ -132,6 +134,10 @@ pub enum CueKind {
     Equip(Equipped),
     /// Monsters' ATK/DEF changing; they read as before until this plays.
     Stats(Vec<StatChange>),
+    /// The same, by sigils: they stamp the monster.
+    Imprint(Imprint),
+    /// Cards a sigil takes from the Deck to the hand.
+    Fetch(Fetch),
     /// A monster Summoned or a card Set: how it reaches its zone.
     Summon(Summon),
     /// An ace's artwork crossing the screen, before its Summon.
@@ -283,6 +289,8 @@ pub enum Arrive {
     Fusion,
     Ritual,
     Token,
+    /// Special Summoned by a sigil: its medal turns into it.
+    Become,
 }
 
 /// A card arriving in its zone.
@@ -315,12 +323,25 @@ pub struct Summon {
     pub hands: [usize; 2],
     /// An ace: a meteor brings it.
     pub ace: Option<Ace>,
+    /// The sigil that Summons it: its medal becomes it, or breaks into
+    /// Tokens.
+    pub sigil: Option<Medal>,
 }
 
 impl Summon {
     /// When the Tributes break under the monster; a Ritual's go.
     pub const CRUSH: f32 = 960.0;
     pub const OFFERED: f32 = 1440.0;
+    /// A sigil's medal breaks into Tokens, and the first light lands.
+    pub const SPLITS: f32 = 380.0;
+    pub const LUMPS: f32 = 680.0;
+    /// Its medal is the monster from here.
+    pub const TURNS: f32 = 440.0;
+
+    /// How long before the first Token pops.
+    pub fn lead(&self) -> f32 {
+        if self.how == Arrive::Token && self.sigil.is_some() { Self::LUMPS } else { 0.0 }
+    }
 
     /// When it lands.
     pub fn hit(&self) -> f32 {
@@ -336,7 +357,8 @@ impl Summon {
             Arrive::Set => 470.0,
             Arrive::Fusion => 1800.0,
             Arrive::Ritual => 1820.0,
-            Arrive::Token => 260.0,
+            Arrive::Token => self.lead() + 260.0,
+            Arrive::Become => 640.0,
         }
     }
 
@@ -352,7 +374,8 @@ impl Summon {
             Arrive::Flip => 1000.0,
             Arrive::Set => 900.0,
             Arrive::Fusion | Arrive::Ritual => 2250.0,
-            Arrive::Token => 620.0,
+            Arrive::Token => self.lead() + 620.0,
+            Arrive::Become => 1050.0,
         }
     }
 
@@ -373,6 +396,7 @@ impl Summon {
             Arrive::Special => 700.0,
             Arrive::Revive => 780.0,
             Arrive::Ritual => 1700.0,
+            Arrive::Become => 535.0,
             // Shown long enough, or not shown at all.
             Arrive::Flip | Arrive::Set | Arrive::Fusion | Arrive::Token => return (0.0, 0.0),
         };
@@ -425,6 +449,7 @@ impl Summon {
             Arrive::Ritual => &[(1820.0, 9.0)],
             Arrive::Set => &[(470.0, 3.0)],
             Arrive::Token => &[],
+            Arrive::Become => &[(640.0, 5.0)],
         };
         own.to_vec()
     }
@@ -443,14 +468,19 @@ impl Summon {
             Arrive::Fusion => &[(260.0, Sfx::Fusion, 1.0, 1.0), (1080.0, Sfx::PackBoom, 0.8, 1.0), (1760.0, Sfx::SpecialSummon, 0.8, 1.0)],
             Arrive::Ritual => &[(1480.0, Sfx::PackUltra, 0.8, 1.0), (1500.0, Sfx::SpecialSummon, 1.0, 1.0), (1820.0, Sfx::PackBoom, 0.6, 1.0)],
             Arrive::Token => &[(0.0, Sfx::Token, 0.8, 1.0)],
+            Arrive::Become => &[(0.0, Sfx::Whoosh, 0.7, 1.1), (380.0, Sfx::SpecialSummon, 1.0, 1.0)],
         };
+        let lead = self.lead();
         let mut out: Vec<TimedSound> = (0..self.cards.len())
             .flat_map(|i| {
                 // Several at once: each a little higher, the rest quieter.
                 let (gain, rate) = if i == 0 { (1.0, 1.0) } else { (0.6, 1.0 + 0.08 * (i % 5) as f32) };
-                one.iter().map(move |&(at, s, g, r)| (self.seen(i, at), s, g * gain, r * rate))
+                one.iter().map(move |&(at, s, g, r)| (self.seen(i, lead + at), s, g * gain, r * rate))
             })
             .collect();
+        if lead > 0.0 {
+            out.extend([(0.0, Sfx::Whoosh, 0.6, 1.2), (Self::SPLITS - 10.0, Sfx::PopIn, 1.0, 1.0)]);
+        }
         if self.how == Arrive::Ritual {
             // Each star taking its place.
             out.extend((0..8).map(|i| (760.0 + i as f32 * 85.0, Sfx::Select, 0.5, 1.0 + 0.07 * i as f32)));
@@ -629,6 +659,10 @@ pub struct Fx {
     /// what each did last.
     medals: HashMap<CardId, Medal>,
     sigil_uses: HashMap<CardId, SigilUse>,
+    /// Those at work in the last batch, and which count in each monster's
+    /// ATK/DEF change (see [`Fx::learn_boosts`]).
+    acted: Vec<CardId>,
+    stamps: Vec<(CardRef, Vec<CardId>)>,
     /// Sigils used up in the chain so far.
     used_up: Vec<CardId>,
     /// Counts the phases.
@@ -666,6 +700,8 @@ impl Fx {
             applied: None,
             medals: HashMap::new(),
             sigil_uses: HashMap::new(),
+            acted: Vec::new(),
+            stamps: Vec::new(),
             used_up: Vec::new(),
             phase_no: 0,
         }
@@ -737,6 +773,9 @@ impl Fx {
                 self.active = None;
             }
             let Some(cue) = self.queue.pop_front() else { return };
+            if self.shows_itself(&cue) {
+                continue;
+            }
             let cue = match cue.kind {
                 CueKind::Life(l) => self.both(l),
                 _ => self.together(cue),
@@ -761,6 +800,11 @@ impl Fx {
                 CueKind::Turn(ref t) => self.timed = alter::turns_sounds(t),
                 CueKind::Equip(ref e) => self.timed = e.sounds(),
                 CueKind::Stats(ref c) => self.timed = alter::stats_sounds(c),
+                CueKind::Imprint(ref i) => self.timed = i.sounds(),
+                CueKind::Fetch(ref f) => {
+                    self.timed = f.sounds();
+                    self.launches = f.leave();
+                }
                 CueKind::Control(ref c) => self.timed = c.sounds(),
                 CueKind::Clash(ref c) => self.timed = c.sounds(),
                 CueKind::Ruin(ref r) => self.timed = r.sounds(),
@@ -828,6 +872,7 @@ impl Fx {
                 CueKind::Showcase { card, .. } => vec![*card],
                 CueKind::Cast(c) => vec![c.card],
                 CueKind::Stamp(s) => vec![s.card],
+                CueKind::Fetch(f) => f.cards.iter().map(|d| d.card).collect(),
                 CueKind::Summon(s) if s.how != Arrive::Token => s.cards.iter().filter(|c| !c.face_down).map(|c| c.card).collect(),
                 _ => Vec::new(),
             })
@@ -863,6 +908,7 @@ impl Fx {
                 CueKind::Draw(d) if d.player == p => Some((d.card, d.nth)),
                 _ => None,
             })
+            .chain(self.queue.iter().filter_map(|c| if let CueKind::Fetch(f) = &c.kind { Some(f) } else { None }).flat_map(|f| &f.cards).filter(|d| d.player == p).map(|d| (d.card, d.nth)))
             .chain(self.launches.iter().filter(|(_, d)| d.player == p).map(|(_, d)| (d.card, d.nth)))
             .collect()
     }
@@ -1074,7 +1120,7 @@ impl Fx {
     pub fn mark_tokens(&mut self, is_token: impl Fn(CardId) -> bool) {
         for cue in &mut self.queue {
             if let CueKind::Summon(s) = &mut cue.kind
-                && s.how == Arrive::Special
+                && matches!(s.how, Arrive::Special | Arrive::Become)
                 && s.cards.iter().all(|c| is_token(c.card))
             {
                 s.how = Arrive::Token;
@@ -1176,6 +1222,7 @@ impl Fx {
         self.turn_cue = None;
         self.batch = self.queue.len();
         self.resolved.clear();
+        self.acted.clear();
         let mut ghosted: Vec<CardRef> = Vec::new();
         // Each player's LP as of the events so far: the engine stops LP at
         // 0 but reports the whole hit, so a final blow's `lp - delta` would
@@ -1252,7 +1299,7 @@ impl Fx {
             Arrival { from: (0..hand.len()).find(|&i| left && hand[i] == card).map(|i| (i, 0)), ..arrival(card, at, set) }
         };
         let summon = |how: Arrive, card: Arrival, used: Vec<Wreck>, spell: Option<CardRef>| {
-            let s = Summon { how, cards: vec![card], used, spell, hands, ace: None };
+            let s = Summon { how, cards: vec![card], used, spell, hands, ace: None, sigil: None };
             Cue::new(CueKind::Summon(s.clone()), s.dur(), None)
         };
         for (i, e) in events.iter().enumerate() {
@@ -1590,6 +1637,7 @@ impl Fx {
                 // No chain, so nothing else says which it is.
                 Event::SigilApplied { player, card } => {
                     self.sigil(*player, *card, 0, Vec::new());
+                    self.acted.push(*card);
                     continue;
                 }
                 Event::SavedAtZero { player, card, lp, .. } => {
@@ -1597,7 +1645,9 @@ impl Fx {
                     self.used_up.push(*card);
                     self.used_up.dedup();
                     lp_now[*player] = *lp;
+                    let was = self.cause.replace((*card, CastKind::Spell, None));
                     self.life(false, LpChange { player: *player, from: 0, to: *lp }, false);
+                    self.cause = was;
                     continue;
                 }
                 Event::DuelEnd { result } => Cue::new(
@@ -1622,6 +1672,9 @@ impl Fx {
                 Event::ChainLink { player, card, link, negated } => {
                     spell = Some((*player, *card));
                     self.resolved.push(*card);
+                    if *card >= duel_core::SIGIL_ID_BASE {
+                        self.acted.push(*card);
+                    }
                     chain_over = *link == 1;
                     let Some(k) = self.links.iter().position(|l| l.n == *link) else { continue };
                     let l = self.links.remove(k);
@@ -1706,10 +1759,12 @@ impl Fx {
                     if ace && to.grave.is_none() {
                         to.from = played(*card, at, false).from;
                     }
-                    let how = if to.grave.is_some() { Arrive::Revive } else { Arrive::Special };
+                    let sigil = self.at_work().filter(|_| !ace);
+                    let how = if sigil.is_some() { Arrive::Become } else if to.grave.is_some() { Arrive::Revive } else { Arrive::Special };
                     // Several at once: one just after another.
                     if let Some(Cue { kind: CueKind::Summon(s), dur, .. }) = self.queue.back_mut()
                         && s.how == how
+                        && s.sigil == sigil
                         && s.ace.is_none()
                         && !ace
                     {
@@ -1717,7 +1772,11 @@ impl Fx {
                         *dur = s.dur();
                         continue;
                     }
-                    summon(how, to, Vec::new(), None)
+                    let mut cue = summon(how, to, Vec::new(), None);
+                    if let CueKind::Summon(s) = &mut cue.kind {
+                        s.sigil = sigil;
+                    }
+                    cue
                 }
                 // Off the field into the hand: it flies from its zone to its
                 // slot there, like a draw from the Deck.
@@ -1856,6 +1915,7 @@ impl Fx {
                     let from = [(p, Location::Grave), (1 - p, Location::Grave), (p, Location::Banished)].into_iter().find_map(|(q, loc)| travel::left(before, after, q, *card, loc));
                     match from {
                         Some(at) => Cue::new(CueKind::Draw(Drawn { player: p, card: *card, nth, from: Some(Ghost::new(*card, at, at)) }), TO_GRAVE, None),
+                        None if travel::left(before, after, p, *card, Location::Deck).is_some() && self.fetch(p, *card, nth) => continue,
                         None if travel::left(before, after, p, *card, Location::Deck).is_some() => Cue::new(CueKind::Draw(Drawn { player: p, card: *card, nth, from: None }), DRAW, Some(Sfx::Draw)),
                         None => Cue::sound(Sfx::Draw),
                     }

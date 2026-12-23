@@ -116,6 +116,28 @@ fn a_gain_from_a_trigger_is_listed_while_it_lasts() {
     assert!(on(&mut d, CardRef::monster(0, other)).is_empty());
 }
 
+/// What each makes of a monster's ATK and DEF, and what they'd be without.
+#[test]
+fn each_sigils_part_of_the_atk_and_def() {
+    let mut d = sigil_duel(&["warrior_blade", "dark_orb", "frailty"], &[]);
+    put(&mut d, 0, 0, CELTIC);
+    put(&mut d, 0, 1, SKULL);
+    let r = CardRef::monster(0, 0);
+    let s = d.sigil_stats(r).unwrap();
+    assert_eq!(named(&d, s.by.iter().map(|b| b.0).collect()), ["warrior_blade", "frailty"]);
+    assert_eq!(s.without, [1400, 1200]);
+    let all = s.by.iter().fold(s.without, |[a, b], (_, x)| [a + x[0], b + x[1]]);
+    assert_eq!(all, [d.atk(r), d.def(r)]);
+    assert_ne!(all, s.without);
+    // Asking changes nothing.
+    assert_eq!(d.sigil_stats(r), Some(s));
+    // None there, or none that does.
+    assert_eq!(d.sigil_stats(CardRef::monster(1, 0)), None);
+    let mut none = sigil_duel(&["dark_orb"], &[]);
+    put(&mut none, 0, 0, CELTIC);
+    assert_eq!(none.sigil_stats(r), None);
+}
+
 /// A card in the hand: as if it were played now.
 #[test]
 fn a_card_in_the_hand_lists_what_would_change_it() {

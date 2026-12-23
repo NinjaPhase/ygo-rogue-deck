@@ -23,6 +23,8 @@ pub struct Life {
     /// The card that does it, where it lies. `None`: none does, or it is
     /// nowhere to be seen.
     pub by: Option<CardRef>,
+    /// The sigil or curse that does: its medal fires, or pours.
+    pub sigil: Option<Medal>,
 }
 
 impl Life {
@@ -33,15 +35,24 @@ impl Life {
     const HIT: [f32; 2] = [440.0, 370.0];
 
     pub fn hit(&self) -> f32 {
-        Self::HIT[self.burn as usize]
+        Self::HIT[self.burn as usize] + self.lead()
+    }
+
+    /// How much later all of it comes: a sigil's medal is out first.
+    pub fn lead(&self) -> f32 {
+        match self.sigil {
+            Some(_) if self.burn => 250.0,
+            Some(_) => 110.0,
+            None => 0.0,
+        }
     }
 
     /// When each of the fireballs for `c` lands: the more damage, the more
     /// of them.
-    pub fn lands(c: &LpChange) -> Vec<f32> {
+    pub fn lands(&self, c: &LpChange) -> Vec<f32> {
         let n = (2 + (c.from - c.to).abs() / 500).min(7);
         let gap = 120f32.min(420.0 / (n - 1) as f32);
-        (0..n).map(|i| Self::HIT[1] + i as f32 * gap).collect()
+        (0..n).map(|i| Self::HIT[1] + self.lead() + i as f32 * gap).collect()
     }
 
     /// When the LP have counted off (or up).
@@ -49,7 +60,7 @@ impl Life {
         if !self.burn {
             return self.hit() + 460.0;
         }
-        self.who.iter().filter_map(|c| Self::lands(c).last().copied()).fold(0.0, f32::max) + 150.0
+        self.who.iter().filter_map(|c| self.lands(c).last().copied()).fold(0.0, f32::max) + 150.0
     }
 
     pub fn dur(&self) -> Duration {
@@ -71,17 +82,18 @@ impl Life {
             .iter()
             .flat_map(|c| {
                 let amp = 4.0 + 6.0 * ((c.from - c.to) as f32 / 2000.0).min(1.0);
-                Self::lands(c).into_iter().map(move |at| (at, amp))
+                self.lands(c).into_iter().map(move |at| (at, amp))
             })
             .collect()
     }
 
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
-        if self.burn {
-            vec![(20.0, Sfx::PackFire, 0.8, 1.0), (self.hit(), Sfx::Damage, 1.0, 1.0)]
+        let out = self.sigil.iter().map(|_| (60.0, Sfx::PopIn, 0.8, 1.0));
+        out.chain(if self.burn {
+            vec![(self.lead() + 20.0, Sfx::PackFire, 0.8, 1.0), (self.hit(), Sfx::Damage, 1.0, 1.0)]
         } else {
             vec![(self.hit() - 40.0, Sfx::Recover, 1.0, 1.0)]
-        }
+        }).collect()
     }
 
     pub(super) fn cue(self) -> Cue {
@@ -95,12 +107,14 @@ impl Fx {
     /// it, and adds to that.
     pub(super) fn life(&mut self, burn: bool, change: LpChange, more: bool) {
         let by = self.cause.and_then(|c| c.2).filter(|at| at.loc != Location::Hand);
-        // Its own damage done, the effect it came amid goes on.
-        if let Some(was) = self.applied.take() {
+        let sigil = self.at_work();
+        // Its own damage done, the effect it came amid goes on. (A sigil
+        // that came amid none may do more.)
+        if let Some(was) = self.applied.take_if(|was| sigil.is_none() || was.is_some()) {
             self.cause = was;
         }
         if more
-            && let Some(cue) = self.queue.iter_mut().rev().find(|c| matches!(&c.kind, CueKind::Life(l) if l.burn && l.by == by))
+            && let Some(cue) = self.queue.iter_mut().rev().find(|c| matches!(&c.kind, CueKind::Life(l) if l.burn && l.by == by && l.sigil == sigil))
             && let CueKind::Life(l) = &mut cue.kind
         {
             match l.who.iter_mut().find(|c| c.player == change.player) {
@@ -110,7 +124,7 @@ impl Fx {
             cue.dur = l.dur();
             return;
         }
-        self.queue.push_back(Life { burn, who: vec![change], by }.cue());
+        self.queue.push_back(Life { burn, who: vec![change], by, sigil }.cue());
     }
 
     /// `life` with what follows it for the other player by the same effect.
@@ -118,6 +132,7 @@ impl Fx {
         while let Some(Cue { kind: CueKind::Life(n), .. }) = self.queue.front()
             && n.burn == life.burn
             && n.by == life.by
+            && n.sigil == life.sigil
             && n.who.iter().all(|c| life.who.iter().all(|w| w.player != c.player))
         {
             life.who.extend(n.who.iter().copied());
@@ -170,7 +185,10 @@ mod tests {
 
     #[test]
     fn more_damage_more_fireballs() {
-        let n = |lost| Life::lands(&LpChange { player: 0, from: 8000, to: 8000 - lost }).len();
+        let n = |lost| {
+            let c = LpChange { player: 0, from: 8000, to: 8000 - lost };
+            Life { burn: true, who: vec![c], by: None, sigil: None }.lands(&c).len()
+        };
         assert_eq!([n(200), n(500), n(1000), n(8000)], [2, 3, 4, 7]);
     }
 

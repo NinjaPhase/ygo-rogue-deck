@@ -69,7 +69,7 @@ impl StatChange {
         self.dirs().iter().sum::<i32>().signum()
     }
 
-    fn sound(&self) -> TimedSound {
+    pub(super) fn sound(&self) -> TimedSound {
         match self.sum() {
             _ if self.swaps() => (60.0, Sfx::Whoosh, 0.6, 1.0),
             n if n >= 0 => (60.0, Sfx::PackRise, 0.6, 1.6),
@@ -246,7 +246,9 @@ impl Fx {
         }
         let clash = (first..self.queue.len()).find(|&i| matches!(self.queue[i].kind, CueKind::Clash(_)));
         if let Some(i) = self.turn_cue.filter(|&i| i <= self.queue.len()) {
-            self.queue.insert(i, stats_cue(changes));
+            for cue in self.stats_cues(changes).into_iter().rev() {
+                self.queue.insert(i, cue);
+            }
             return;
         }
         let fought = clash.and_then(|i| if let CueKind::Clash(c) = &self.queue[i].kind { Some((i, c.clone())) } else { None });
@@ -263,7 +265,9 @@ impl Fx {
             let (before, after): (Vec<_>, Vec<_>) = changes.into_iter().partition(counted);
             changes = after;
             if !before.is_empty() {
-                self.queue.insert(i, stats_cue(before));
+                for cue in self.stats_cues(before).into_iter().rev() {
+                    self.queue.insert(i, cue);
+                }
             }
             if changes.is_empty() {
                 return;
@@ -275,7 +279,9 @@ impl Fx {
         {
             i -= 1;
         }
-        self.queue.insert(i, stats_cue(changes));
+        for cue in self.stats_cues(changes).into_iter().rev() {
+            self.queue.insert(i, cue);
+        }
     }
 
     /// What `card` at `at` shows as its ATK/DEF while a change to them
@@ -292,7 +298,16 @@ impl Fx {
         if let Some((c, starts)) = self.current_ms(now).and_then(|(k, ms)| of(k).map(|(c, at)| (c, ms - at))) {
             return Some(c.read(starts));
         }
-        self.queue.iter().find_map(|c| of(&c.kind)).map(|(c, _)| c.from)
+        if let Some(now) = self.stamping(at, card, now) {
+            return Some(now);
+        }
+        self.queue
+            .iter()
+            .find_map(|c| match &c.kind {
+                CueKind::Imprint(i) => i.of(at, card).map(|(_, s)| s.change),
+                k => of(k).map(|c| c.0),
+            })
+            .map(|c| c.from)
     }
 
     /// Equip Cards whose mark hasn't reached its monster.

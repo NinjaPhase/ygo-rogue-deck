@@ -27,8 +27,8 @@ pub fn glow(life: &Life, ms: f32) -> f32 {
 pub fn draw_life(life: &Life, ms: f32, cam: &Camera, t: &Textures, dot: TexId, plates: [[f32; 4]; 2]) -> Vec<DrawItem> {
     let mut d = Draw { cam, t, dot, k: cam.height / 800.0, tokens: &[], items: Vec::new() };
     let at = life.by.and_then(zone_rect).map_or(v3(FIELD_X, 0.0, 0.3), |z| v3(z.center().0, z.center().1, 0.3));
-    let from = d.px(at);
-    if life.by.is_some() {
+    let from = super::sigil::work::muzzle(life, plates, d.k).unwrap_or_else(|| d.px(at));
+    if life.by.is_some() && life.sigil.is_none() {
         let c = if life.burn { FIRE[0] } else { LIFE.a };
         d.dot(from, 120.0, c, 0.7 * env(ms, 0.0, 120.0, life.hit(), life.hit() + 260.0));
     }
@@ -56,7 +56,7 @@ impl Draw<'_> {
 
     fn fireballs(&mut self, life: &Life, c: &LpChange, ms: f32, from: P2, [x0, y0, x1, y1]: [f32; 4]) {
         let (w, y, k) = (x1 - x0, (y0 + y1) / 2.0, self.k);
-        let lands = Life::lands(c);
+        let lands = life.lands(c);
         let n = lands.len() as f32;
         for (i, &at) in lands.iter().enumerate() {
             // Not one after the other along the plate.
@@ -93,13 +93,14 @@ impl Draw<'_> {
         let n = (24 + (c.to - c.from) / 40).clamp(30, 90) as u32;
         for i in 0..n {
             let r = |n| rnd(26, i, n);
-            let starts = r(0) * 420.0;
+            let starts = life.lead() + r(0) * 420.0;
             let fly = seg(ms, starts, starts + 460.0);
             if fly <= 0.0 || fly >= 1.0 {
                 continue;
             }
             let (a, b) = ((from.0 + (r(1) - 0.5) * 80.0 * k, from.1), (x0 + w * (0.08 + 0.84 * r(2)), y0 + h * (0.3 + 0.4 * r(4))));
-            let high = arc(a, b, 90.0 + 110.0 * r(3), k);
+            // A medal pours it straight in.
+            let high = if life.sigil.is_some() { 14.0 * r(3) * k } else { arc(a, b, 90.0 + 110.0 * r(3), k) };
             // A short tail, so it reads as running light.
             for j in 0..4 {
                 let e = in_out((fly - j as f32 * 0.03).max(0.0));
@@ -145,7 +146,7 @@ mod tests {
         let plates = [hud::human_plate(800.0, true), hud::opponent_plate(1280.0, true)];
         for burn in [true, false] {
             let d = if burn { -1000 } else { 1000 };
-            let life = Life { burn, who: (0..2).map(|player| LpChange { player, from: 4000, to: 4000 + d }).collect(), by: Some(CardRef::spell_trap(0, 2)) };
+            let life = Life { burn, who: (0..2).map(|player| LpChange { player, from: 4000, to: 4000 + d }).collect(), by: Some(CardRef::spell_trap(0, 2)), sigil: None };
             let at = |ms| draw_life(&life, ms, &cam, &t, TexId::fake(99), plates).len();
             assert!(at(life.hit() - 40.0) > 20 && at(life.hit() + 60.0) > 20);
             assert_eq!(at(life.dur().as_secs_f32() * 1000.0 + 1.0), 0);
