@@ -1103,3 +1103,18 @@ fn the_match_winners_need_three_tributes_of_their_type_and_win_on_a_direct_kill(
         assert!(options_at(&d, hand0()).is_empty(), "{winner}");
     }
 }
+
+const REINFORCEMENT_OF_THE_ARMY: CardId = 32807846;
+
+#[test]
+fn a_search_needs_something_in_the_deck_to_find() {
+    // A Deck of Silver Fangs: no Warrior to add.
+    let mut d = coin_duel(0);
+    d.players[0].hand = vec![REINFORCEMENT_OF_THE_ARMY].into();
+    assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == hand0())));
+    // One Level 4 Warrior in it: it can.
+    d.players[0].deck = vec![DORON; 5].into();
+    assert!(d.legal_actions().iter().any(|a| matches!(a, Action::Activate { source, .. } if *source == hand0())));
+}
+
+const DORON: CardId = 756652; // a Level 2 Warrior

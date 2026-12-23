@@ -251,9 +251,16 @@ PSCT punctuation says where each part of the text goes.
   and `tribute(...)`; every `select(...)`; `special_summon(filter, n,
   zones)`; `change_position(all(...))` when no condition step comes before
   it (Windstorm of Etaqua); and a free Monster Zone for any summon or
-  control change. Only when the cards are known before the effect is used
-  (no slot, no `declared()`). Don't write `count(...) > 0` for those; write
-  one for anything else the card needs. (user, was D18)
+  control change. Also any action on a `select(...)` (`add_to_hand(select(
+  ..., $user.deck))`: Reinforcement of the Army can't be activated with no
+  Warrior to add) when it is the resolution's first step, not a `keep`, and
+  no later step picks too (Good Goblin Housekeeping picks from a hand its
+  draw fills). Only when the cards are known before the effect is used
+  (no slot, no `declared()`), never from a `select(..., up_to = true)`, and
+  none at all when each player picks their own (a `select(..., by = $opp)`
+  with one of the user's: Rigorous Reaver's "Each player discards 1 card"
+  resolves with either hand empty). Don't write `count(...) > 0` for
+  those; write one for anything else the card needs. (user, was D18)
 - `no-requirement-from-the-unknown` - A filter that reads a slot or
   `declared()` is known only as the effect resolves: the compiler makes no
   requirement from it (Earthshaker). (for review, was D215)

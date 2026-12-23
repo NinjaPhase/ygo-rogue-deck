@@ -730,6 +730,31 @@ fn reads_cost(e: &Expr) -> bool {
     }
 }
 
+/// The selects in `e`: (one picked by its player, one by the other: `by =`).
+fn selects_by(e: &Expr, out: &mut (bool, bool)) {
+    match &e.kind {
+        ExprKind::Call(g, args) => {
+            if g == "select" {
+                if args.iter().any(|a| matches!(&a.kind, ExprKind::Named(n, _) if n == "by")) {
+                    out.1 = true;
+                } else {
+                    out.0 = true;
+                }
+            }
+            for a in args {
+                selects_by(a, out);
+            }
+        }
+        ExprKind::Field(b, _) | ExprKind::Not(b) | ExprKind::Named(_, b) => selects_by(b, out),
+        ExprKind::Binary(_, a, b) => {
+            selects_by(a, out);
+            selects_by(b, out);
+        }
+        ExprKind::List(l) => l.iter().for_each(|x| selects_by(x, out)),
+        _ => {}
+    }
+}
+
 /// Whether `e` calls `f` anywhere.
 fn mentions_call(e: &Expr, f: &str) -> bool {
     match &e.kind {
@@ -759,7 +784,16 @@ fn requirements(resolve: &[Expr]) -> Vec<Expr> {
     // A comparison step ends the resolution unless it holds: what comes
     // after it isn't needed to do anything.
     let mut after_condition = false;
-    for s in resolve {
+    // Each player picks their own (Rigorous Reaver's "Each player discards
+    // 1 card"): either may have nothing, and the other still picks.
+    let mut by = (false, false);
+    for r in resolve {
+        selects_by(r, &mut by);
+    }
+    if by.0 && by.1 {
+        return out;
+    }
+    for (i, s) in resolve.iter().enumerate() {
         let ExprKind::Call(f, args) = &s.kind else {
             after_condition |= matches!(s.kind, ExprKind::Binary(..));
             continue;
@@ -772,10 +806,23 @@ fn requirements(resolve: &[Expr]) -> Vec<Expr> {
             // `special_summon(filter, count, zones)`: picks like a select.
             "special_summon" if positional(args).len() == 3 => Some(s),
             "destroy" | "send_to_graveyard" | "discard" | "tribute" => args.first(),
+            // An action on what a select picks, as the effect's first step:
+            // Reinforcement of the Army's `add_to_hand(select(...,
+            // $user.deck))` (not Good Goblin Housekeeping's, from a hand its
+            // draw fills; not a `keep`, which only holds the picks; not when
+            // a later step picks too, each player's own: Rigorous Reaver,
+            // Spear Cretin).
+            _ if i == 0 && f != "keep" && !resolve[1..].iter().any(|r| mentions_call(r, "select")) => {
+                args.first().filter(|a| matches!(&a.kind, ExprKind::Call(g, _) if g == "select"))
+            }
             _ => None,
         };
         let Some(cards) = cards else { continue };
         if known_on_use(cards) {
+            continue;
+        }
+        // A select that may pick none needs nothing.
+        if matches!(&cards.kind, ExprKind::Call(g, a) if g == "select" && a.iter().any(|x| matches!(&x.kind, ExprKind::Named(n, v) if n == "up_to" && v.kind == ExprKind::Ident("true".into())))) {
             continue;
         }
         // From a select: that there is something to select.
