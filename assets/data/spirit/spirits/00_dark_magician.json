@@ -1,0 +1,31 @@
+{
+  "id": "dark_magician",
+  "name": "Dark Magician",
+  "portrait": "",
+  "status": "playable",
+  "spirit": {
+    "card": 46986414,
+    "focus": "Spellcaster monsters",
+    "races": [
+      "spellcaster"
+    ],
+    "passive": "violet_arcanist",
+    "holds_counters": true
+  },
+  "loadouts": [
+    {
+      "name": "Dark Magician",
+      "packs": [
+        "ARKANA",
+        "ARKANA",
+        "MFC",
+        "MFC"
+      ],
+      "staples": [
+        46986414,
+        73752131,
+        2314238
+      ]
+    }
+  ]
+}

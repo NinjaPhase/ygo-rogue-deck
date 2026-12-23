@@ -1,0 +1,651 @@
+//! Spirit Mode in a Duel (`core/scripts/spirit`): the Duel Spirit's Spell
+//! Counters, its passive, each group at each Rank, the sigils and the buffs.
+
+use duel_core::*;
+
+use crate::common::*;
+
+const DM: CardId = 46986414; // DARK spellcaster L7 2500/2100
+const SKILLED: CardId = 73752131; // DARK spellcaster L4 1900/1700
+const CELTIC: CardId = 91152256; // EARTH warrior L4 1400/1200
+const FANG: CardId = 90357090; // EARTH beast L3 1200/800
+const BLUE_EYES: CardId = 89631139;
+const RELINQUISHED: CardId = 64631466; // spellcaster ritual L1
+const RITE: CardId = 41426869; // Black Illusion Ritual
+const POT: CardId = 55144522;
+const DARK_HOLE: CardId = 53129443;
+const RAIGEKI: CardId = 12580477;
+const AXE: CardId = 40619825; // Axe of Despair, +1000
+const SWORD: CardId = 61854111; // Legendary Sword, Warriors +300/+300
+const LIBRARY: CardId = 70791313; // Royal Magical Library: removes 3 counters
+const CANNON: CardId = 32062913; // Mega Ton Magical Cannon: removes 10
+const JAMMER: CardId = 77414722;
+const JAR: CardId = 83968380;
+
+const ATT: Position = Position::FaceUpAttack;
+const SET: Position = Position::FaceDownDefense;
+const PASSIVE: &str = "violet_arcanist";
+
+/// What `ids` are in a Duel: `arcana:2` is Arcana at Rank II.
+fn cards(ids: &[&str]) -> (Vec<SigilCard>, Vec<String>) {
+    let (data, db) = (spirit_data(), db());
+    let mut groups = Vec::new();
+    let of = |id: &&str| {
+        let (id, rank) = id.split_once(':').map_or((*id, 0), |(a, n)| (a, n.parse().unwrap()));
+        if rank > 0 {
+            groups.push(id.to_string());
+        }
+        SigilCard { carried: rank, ..data.sigil(id).unwrap().duel_card(&db).unwrap_or_else(|| panic!("{id} has no script")) }
+    };
+    let list = ids.iter().map(of).collect();
+    (list, groups)
+}
+
+fn dark_magician(groups: Vec<String>) -> DuelSpirit {
+    DuelSpirit { card: DM, races: vec!["spellcaster".into()], groups }
+}
+
+/// The start of a Duel player 0 plays as Dark Magician with `ids`, both
+/// Decks `deck`.
+fn new_duel(ids: &[&str], deck: &[CardId]) -> Duel {
+    let (mine, groups) = cards(ids);
+    let mut main = vec![FANG; 40 - deck.len()];
+    main.extend(deck);
+    let cfg = DuelConfig { sigils: [mine, Vec::new()], spirits: [Some(dark_magician(groups)), None], ..Default::default() };
+    Duel::new(db(), [main.clone(), main], cfg).unwrap().0
+}
+
+/// Player 0's Main Phase 1 in turn 3, holding `hand`.
+fn spirit(ids: &[&str], hand: &[CardId]) -> Duel {
+    let mut d = new_duel(ids, &[]);
+    to_phase(&mut d, Phase::Main1);
+    d.turn = 3;
+    d.players[0].hand = hand.to_vec().into();
+    d.players[1].hand.clear();
+    d
+}
+
+/// Player 0 activates the card in their hand, and it all resolves.
+fn cast(d: &mut Duel, id: CardId) {
+    activate(d, id, vec![]);
+    run(d);
+}
+
+fn sigil(i: usize) -> CardRef {
+    CardRef::sigil(0, i)
+}
+
+fn usable(d: &Duel, i: usize) -> bool {
+    !options_at(d, sigil(i)).is_empty()
+}
+
+fn use_sigil(d: &mut Duel, i: usize) {
+    let targets = options_at(d, sigil(i)).into_iter().next().expect("it can be used");
+    d.apply(Action::Activate { source: sigil(i), targets }).unwrap();
+}
+
+/// Everything resolves; each question is answered `yes`, each pick takes
+/// its first card.
+fn answering(d: &mut Duel, yes: bool) -> Vec<Event> {
+    let mut ev = Vec::new();
+    loop {
+        let a = match d.prompt().kind {
+            PromptKind::Ask { .. } => Action::Answer { yes },
+            PromptKind::Window { .. } => Action::Pass,
+            PromptKind::Pick { .. } | PromptKind::ChooseTargets { .. } => d.legal_actions().remove(0),
+            _ => return ev,
+        };
+        ev.extend(d.apply(a).unwrap());
+    }
+}
+
+/// `n` counters on player 0's Spirit, by its passive, one a turn's worth at
+/// a time.
+fn counters(d: &mut Duel, n: usize) {
+    let hand = d.players[0].hand.clone();
+    for _ in 0..n {
+        d.players[0].hand = vec![RAIGEKI].into();
+        place(d, 1, 4, FANG, ATT);
+        cast(d, RAIGEKI);
+        d.turn += 2;
+    }
+    d.players[0].hand = hand;
+    d.players[0].graveyard.clear();
+}
+
+fn deck_has(d: &mut Duel, ids: &[CardId]) {
+    for &c in ids {
+        d.players[0].deck.push(duel_core::pile::Card::from(c));
+    }
+}
+
+// ------------------------------------------------- the Spirit and its passive
+
+#[test]
+fn the_passive_counts_the_first_spell_of_each_turn_up_to_three() {
+    let mut d = spirit(&[PASSIVE], &[POT, POT]);
+    cast(&mut d, POT);
+    assert_eq!(d.spirit_counters(0), 1);
+    cast(&mut d, POT);
+    assert_eq!(d.spirit_counters(0), 1, "the second this turn");
+    d.turn += 2;
+    counters(&mut d, 4);
+    assert_eq!((d.spirit_counters(0), d.spirit_counter_max(0)), (3, 3));
+    assert_eq!(d.spirit_counters(1), 0);
+}
+
+#[test]
+fn the_passive_trades_three_counters_for_a_spell_once_per_turn() {
+    let mut d = spirit(&[PASSIVE], &[]);
+    counters(&mut d, 2);
+    d.players[0].graveyard = vec![POT, FANG].into();
+    assert!(!usable(&d, 0), "2 counters");
+    counters(&mut d, 1);
+    assert!(!usable(&d, 0), "no Spell in the GY");
+    d.players[0].graveyard = vec![POT, FANG].into();
+    use_sigil(&mut d, 0);
+    assert_eq!(d.spirit_counters(0), 0, "removed as its cost");
+    run(&mut d);
+    assert_eq!(d.players[0].hand.to_vec(), vec![POT]);
+    assert!(!usable(&d, 0));
+}
+
+#[test]
+fn a_negated_spell_was_still_the_first_but_never_resolves() {
+    let mut d = spirit(&[PASSIVE, "spellbook:2"], &[POT, POT]);
+    set_trap(&mut d, 1, 2, JAMMER);
+    d.players[1].hand = vec![FANG].into();
+    activate(&mut d, POT, vec![]);
+    // The passive's counter, which no chain waits for.
+    while let PromptKind::ChooseTargets { source } = d.prompt().kind {
+        d.apply(Action::Activate { source, targets: vec![] }).unwrap();
+    }
+    assert!(respond(&mut d, CardRef::spell_trap(1, 2), |_| true));
+    run(&mut d);
+    assert_eq!(d.spirit_counters(0), 1);
+    assert_eq!(d.players[0].hand.len(), 1, "no draw");
+    cast(&mut d, POT);
+    assert_eq!((d.spirit_counters(0), d.players[0].hand.len()), (1, 2), "the second Spell is no first");
+}
+
+// ------------------------------------------------------------------ Arcana
+
+#[test]
+fn arcana_counts_every_spell_and_makes_spellcasters_stronger() {
+    let mut d = spirit(&["arcana:1"], &[POT, POT, POT, POT]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    place(&mut d, 1, 0, SKILLED, ATT);
+    cast(&mut d, POT);
+    assert_eq!((d.spirit_counters(0), atk(&d, 0, 0), atk(&d, 0, 1), atk(&d, 1, 0)), (1, 2000, 1200, 1900));
+    for _ in 0..3 {
+        cast(&mut d, POT);
+    }
+    assert_eq!((d.spirit_counters(0), atk(&d, 0, 0)), (3, 2200));
+    assert!(!usable(&d, 0), "Rank I has no other effect");
+}
+
+#[test]
+fn arcana_and_the_passive_each_count_the_first_spell() {
+    let mut d = spirit(&["arcana:1", PASSIVE], &[POT, POT]);
+    cast(&mut d, POT);
+    assert_eq!(d.spirit_counters(0), 2);
+}
+
+#[test]
+fn arcana_two_holds_six_and_draws_for_three() {
+    let mut d = spirit(&["arcana:2"], &[]);
+    assert_eq!(d.spirit_counter_max(0), 6);
+    counters(&mut d, 7);
+    assert_eq!(d.spirit_counters(0), 6);
+    place(&mut d, 1, 0, FANG, ATT);
+    use_sigil(&mut d, 0);
+    run(&mut d);
+    assert_eq!((d.spirit_counters(0), d.players[0].hand.len()), (3, 1));
+    assert!(d.players[1].monsters[0].is_some(), "Rank II can't destroy");
+    assert!(!usable(&d, 0), "once per turn");
+}
+
+#[test]
+fn arcana_three_destroys_a_card_or_draws() {
+    for destroy in [true, false] {
+        let mut d = spirit(&["arcana:3"], &[]);
+        counters(&mut d, 3);
+        place(&mut d, 1, 0, BLUE_EYES, ATT);
+        d.players[1].monsters[4] = None;
+        use_sigil(&mut d, 0);
+        answering(&mut d, destroy);
+        assert_eq!(d.players[1].monsters[0].is_none(), destroy);
+        assert_eq!(d.players[0].hand.len(), usize::from(!destroy));
+    }
+}
+
+#[test]
+fn counters_over_a_fallen_maximum_stay() {
+    let mut d = spirit(&["arcana:1", "true_form"], &[]);
+    place(&mut d, 0, 0, DM, ATT);
+    assert_eq!(d.ranks(0), vec![("arcana".to_string(), 2)]);
+    counters(&mut d, 5);
+    d.players[0].monsters[0] = None;
+    assert_eq!((d.spirit_counters(0), d.spirit_counter_max(0)), (5, 3));
+    counters(&mut d, 1);
+    assert_eq!(d.spirit_counters(0), 5, "none can be added");
+}
+
+// ------------------------------------------------------------------ Armory
+
+#[test]
+fn armory_strengthens_equipped_warriors_and_focus_monsters() {
+    let mut d = spirit(&["armory:1"], &[AXE]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    assert_eq!(atk(&d, 0, 0), 1900);
+    activate(&mut d, AXE, vec![CardRef::monster(0, 0)]);
+    run(&mut d);
+    assert_eq!(atk(&d, 0, 0), 1900 + 1000 + 300);
+    assert_eq!(atk(&d, 0, 1), 1200);
+}
+
+#[test]
+fn armory_two_takes_an_equip_spell_back_in_your_end_phase() {
+    for (rank, back) in [("armory:1", false), ("armory:2", true)] {
+        let mut d = spirit(&[rank], &[]);
+        d.players[0].graveyard = vec![AXE, POT].into();
+        to_phase(&mut d, Phase::End);
+        assert_eq!(d.players[0].hand.contains(&AXE), back, "{rank}");
+        assert!(!d.players[0].hand.contains(&POT));
+    }
+}
+
+#[test]
+fn armory_three_equips_from_the_deck() {
+    let mut d = spirit(&["armory:3"], &[]);
+    deck_has(&mut d, &[SWORD, POT]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    assert!(!usable(&d, 0), "Legendary Sword only fits a Warrior");
+    place(&mut d, 0, 1, FANG, ATT);
+    assert!(!usable(&d, 0));
+    place(&mut d, 0, 2, CELTIC, SET);
+    assert!(!usable(&d, 0), "face-down");
+    place(&mut d, 0, 2, CELTIC, ATT);
+    use_sigil(&mut d, 0);
+    run(&mut d);
+    assert_eq!(atk(&d, 0, 2), 1400 + 300 + 300);
+    assert_eq!(d.players[0].spell_traps.iter().flatten().count(), 1);
+    assert!(!usable(&d, 0));
+    // With no free zone it can't.
+    let mut d = spirit(&["armory:3"], &[]);
+    deck_has(&mut d, &[AXE]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    assert!(usable(&d, 0));
+    for z in 0..5 {
+        set_trap(&mut d, 0, z, JAR);
+    }
+    assert!(!usable(&d, 0));
+}
+
+// --------------------------------------------------------------- Spellbook
+
+#[test]
+fn spellbook_strengthens_focus_monsters_this_turn() {
+    let mut d = spirit(&["spellbook:1"], &[POT, POT]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    cast(&mut d, POT);
+    cast(&mut d, POT);
+    assert_eq!((atk(&d, 0, 0), atk(&d, 0, 1)), (2200, 1200));
+    assert_eq!(d.players[0].hand.len(), 4, "Rank I draws nothing");
+    next_turn(&mut d, Phase::Main1);
+    assert_eq!(atk(&d, 0, 0), 1900);
+}
+
+#[test]
+fn spellbook_two_draws_after_the_first_spell_resolved() {
+    let mut d = spirit(&["spellbook:2"], &[POT, POT]);
+    cast(&mut d, POT);
+    assert_eq!(d.players[0].hand.len(), 1 + 2 + 1);
+    cast(&mut d, POT);
+    assert_eq!(d.players[0].hand.len(), 3 + 2, "only the first");
+}
+
+#[test]
+fn spellbook_three_sets_that_spell() {
+    for yes in [true, false] {
+        let mut d = spirit(&["spellbook:3"], &[POT]);
+        activate(&mut d, POT, vec![]);
+        answering(&mut d, yes);
+        let set: Vec<CardId> = d.players[0].spell_traps.iter().flatten().map(|c| c.card).collect();
+        assert_eq!(set, if yes { vec![POT] } else { vec![] });
+        assert_eq!(in_grave(&d, 0, POT), !yes);
+        assert_eq!(d.players[0].hand.len(), 3, "Rank II's draw too");
+    }
+}
+
+#[test]
+fn spellbook_three_asks_nothing_of_a_spell_that_stays() {
+    let mut d = spirit(&["spellbook:3"], &[AXE]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    activate(&mut d, AXE, vec![CardRef::monster(0, 0)]);
+    answering(&mut d, true);
+    assert_eq!(atk(&d, 0, 0), 1900 + 1000 + 300);
+    assert_eq!(d.players[0].spell_traps.iter().flatten().count(), 1);
+}
+
+// ------------------------------------------------------- Reflection Mirror
+
+/// Player 1 destroys player 0's `victim` with Dark Hole.
+fn dark_hole(d: &mut Duel, victim: CardId) {
+    place(d, 0, 0, victim, ATT);
+    next_turn(d, Phase::Main1);
+    d.players[1].hand = vec![DARK_HOLE].into();
+    let source = CardRef::hand(1, 0);
+    let targets = options_at(d, source).remove(0);
+    d.apply(Action::Activate { source, targets }).unwrap();
+}
+
+#[test]
+fn reflection_mirror_destroys_as_its_rank_says() {
+    for (rank, spells, monsters_left) in [("reflection_mirror:1", 1, 1), ("reflection_mirror:2", 0, 1), ("reflection_mirror:3", 1, 0)] {
+        let mut d = spirit(&[rank], &[]);
+        set_trap(&mut d, 1, 0, JAR);
+        set_trap(&mut d, 1, 1, JAR);
+        dark_hole(&mut d, SKILLED);
+        while matches!(d.prompt().kind, PromptKind::Window { .. }) {
+            d.apply(Action::Pass).unwrap();
+        }
+        assert!(matches!(d.prompt().kind, PromptKind::ChooseTargets { .. }), "{rank}: {:?}", d.prompt());
+        place(&mut d, 1, 0, FANG, ATT);
+        run(&mut d);
+        assert_eq!(d.players[1].spell_traps.iter().flatten().count(), spells, "{rank}");
+        assert_eq!(monsters(&d, 1).len(), monsters_left, "{rank}");
+    }
+}
+
+#[test]
+fn reflection_mirror_isnt_offered_with_nothing_to_destroy() {
+    let mut d = spirit(&["reflection_mirror:3"], &[]);
+    dark_hole(&mut d, SKILLED);
+    pass_windows(&mut d);
+    assert!(!matches!(d.prompt().kind, PromptKind::ChooseTargets { .. }), "{:?}", d.prompt().kind);
+}
+
+#[test]
+fn reflection_mirror_answers_only_focus_monsters() {
+    let mut d = spirit(&["reflection_mirror:3"], &[]);
+    set_trap(&mut d, 1, 0, JAR);
+    dark_hole(&mut d, FANG);
+    run(&mut d);
+    assert_eq!(d.players[1].spell_traps.iter().flatten().count(), 1);
+}
+
+// ------------------------------------------------------------------ sigils
+
+#[test]
+fn violet_staff_and_runed_blade() {
+    let mut d = spirit(&["violet_staff", "runed_blade"], &[AXE]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    place(&mut d, 0, 1, FANG, ATT);
+    assert_eq!((stats(&d, 0, 0), stats(&d, 0, 1)), ((2100, 1900), (1200, 800)));
+    activate(&mut d, AXE, vec![CardRef::monster(0, 1)]);
+    run(&mut d);
+    assert_eq!(stats(&d, 0, 1), (1200 + 1000 + 300, 800));
+}
+
+#[test]
+fn the_sigils_that_add_a_card_as_the_duel_starts() {
+    for (id, card) in [("endless_inkwell", POT), ("chalk_circle", RITE), ("quartermasters_crate", AXE)] {
+        let held = |ids: &[&str]| {
+            let mut d = new_duel(ids, &[card; 12]);
+            run(&mut d);
+            d.players[0].hand.iter().filter(|&&c| c == card).count()
+        };
+        assert_eq!(held(&[id]), held(&[]) + 1, "{id}");
+        let mut d = new_duel(&[id], &[]);
+        run(&mut d);
+        assert_eq!(d.players[0].hand.iter().filter(|&&c| c != FANG).count(), 0, "{id}: none in the Deck");
+    }
+}
+
+#[test]
+fn mana_prism_answers_each_removal_wherever_the_counters_were() {
+    let mut d = spirit(&[PASSIVE, "mana_prism"], &[]);
+    counters(&mut d, 3);
+    d.players[0].graveyard = vec![POT].into();
+    let lp = d.players[1].lp;
+    use_sigil(&mut d, 0);
+    run(&mut d);
+    assert_eq!(d.players[1].lp, lp - 300, "once for the three");
+    assert_eq!(d.players[0].hand.to_vec(), vec![POT]);
+    // Royal Magical Library's own cost.
+    place(&mut d, 0, 0, LIBRARY, Position::FaceUpDefense);
+    d.players[0].monsters[0].as_mut().unwrap().spell_counters = 3;
+    let source = CardRef::monster(0, 0);
+    d.apply(Action::Activate { source, targets: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[1].lp, lp - 600);
+}
+
+#[test]
+fn cards_cant_remove_the_spirits_counters() {
+    let mut d = spirit(&["arcana:2", "mana_prism"], &[CANNON]);
+    counters(&mut d, 6);
+    let source = hand_ref(&d, 0, CANNON);
+    assert!(options_at(&d, source).is_empty());
+}
+
+#[test]
+fn cracked_orb_answers_your_spellcasters_only() {
+    for (victim, dealt) in [(SKILLED, 300), (FANG, 0)] {
+        let mut d = spirit(&["cracked_orb"], &[]);
+        let lp = d.players[1].lp;
+        dark_hole(&mut d, victim);
+        run(&mut d);
+        assert_eq!(d.players[1].lp, lp - dealt);
+    }
+    // Not one discarded, nor the opponent's.
+    let mut d = spirit(&["cracked_orb"], &[RAIGEKI]);
+    place(&mut d, 1, 0, SKILLED, ATT);
+    let lp = d.players[1].lp;
+    cast(&mut d, RAIGEKI);
+    assert_eq!(d.players[1].lp, lp);
+}
+
+#[test]
+fn ritual_bell_draws_once_per_turn() {
+    let mut d = spirit(&["ritual_bell"], &[]);
+    for drawn in [1, 0] {
+        d.players[0].monsters = Default::default();
+        d.players[0].hand = vec![RITE, RELINQUISHED, FANG].into();
+        cast(&mut d, RITE);
+        assert_eq!((monsters(&d, 0), d.players[0].hand.len()), (vec![RELINQUISHED], drawn));
+    }
+}
+
+#[test]
+fn runesmiths_hammer_and_whetstone() {
+    let mut d = spirit(&["runesmiths_hammer", "whetstone"], &[AXE, POT]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    let lp = [d.players[0].lp, d.players[1].lp];
+    activate(&mut d, AXE, vec![CardRef::monster(0, 0)]);
+    run(&mut d);
+    cast(&mut d, POT);
+    assert_eq!([d.players[0].lp, d.players[1].lp], [lp[0] + 300, lp[1]]);
+    // The equipped monster goes: so does the Axe.
+    next_turn(&mut d, Phase::Main1);
+    d.players[1].hand = vec![DARK_HOLE].into();
+    let source = CardRef::hand(1, 0);
+    d.apply(Action::Activate { source, targets: vec![] }).unwrap();
+    run(&mut d);
+    assert!(in_grave(&d, 0, AXE));
+    assert_eq!(d.players[1].lp, lp[1] - 300);
+}
+
+// ------------------------------------------------------------------- buffs
+
+#[test]
+fn true_form_raises_every_rank_while_you_control_dark_magician() {
+    let mut d = spirit(&["arcana:1", "armory:3", "true_form", "shared_strength"], &[]);
+    assert_eq!(d.ranks(0), vec![("arcana".into(), 1), ("armory".into(), 3)]);
+    place(&mut d, 0, 0, DM, SET);
+    assert_eq!(d.ranks(0)[0].1, 1, "face-down");
+    place(&mut d, 0, 0, DM, ATT);
+    assert_eq!(d.ranks(0), vec![("arcana".into(), 2), ("armory".into(), 3)]);
+    assert_eq!(atk(&d, 0, 0), 2500 + 200 * 5, "Shared Strength counts them");
+    place(&mut d, 1, 0, DM, ATT);
+    d.players[0].monsters[0] = None;
+    assert_eq!(d.ranks(0)[0].1, 1, "the opponent's doesn't count");
+}
+
+#[test]
+fn quick_recall_removes_two() {
+    let mut d = spirit(&[PASSIVE, "quick_recall"], &[]);
+    counters(&mut d, 2);
+    d.players[0].graveyard = vec![POT].into();
+    use_sigil(&mut d, 0);
+    run(&mut d);
+    assert_eq!((d.spirit_counters(0), d.players[0].hand.len()), (0, 1));
+}
+
+#[test]
+fn knife_storm_counts_each_card_a_group_destroys() {
+    let mut d = spirit(&["reflection_mirror:2", "knife_storm"], &[]);
+    set_trap(&mut d, 1, 0, JAR);
+    set_trap(&mut d, 1, 1, JAR);
+    let lp = d.players[1].lp;
+    dark_hole(&mut d, SKILLED);
+    run(&mut d);
+    assert_eq!(d.players[1].lp, lp - 800);
+    // Not what a card of yours destroys.
+    let mut d = spirit(&["arcana:3", "knife_storm"], &[RAIGEKI]);
+    place(&mut d, 1, 0, FANG, ATT);
+    let lp = d.players[1].lp;
+    cast(&mut d, RAIGEKI);
+    assert_eq!(d.players[1].lp, lp);
+}
+
+#[test]
+fn masters_lesson_teaches_low_level_spellcasters() {
+    let mut d = spirit(&[PASSIVE, "masters_lesson"], &[]);
+    counters(&mut d, 3);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    place(&mut d, 0, 1, DM, ATT);
+    assert_eq!((atk(&d, 0, 0), atk(&d, 0, 1)), (2200, 2500));
+}
+
+#[test]
+fn manifest_summons_the_spirit_once_per_duel() {
+    let mut d = spirit(&["manifest"], &[]);
+    assert!(!usable(&d, 0), "none anywhere");
+    deck_has(&mut d, &[DM]);
+    d.players[0].graveyard = vec![DM].into();
+    use_sigil(&mut d, 0);
+    pass_windows(&mut d);
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), vec![DM]);
+    next_turn(&mut d, Phase::Main1);
+    next_turn(&mut d, Phase::Main1);
+    assert!(!usable(&d, 0));
+}
+
+#[test]
+fn stand_together_strengthens_the_others() {
+    let mut d = spirit(&["stand_together"], &[]);
+    place(&mut d, 0, 0, SKILLED, ATT);
+    assert_eq!(atk(&d, 0, 0), 1900);
+    place(&mut d, 0, 1, DM, ATT);
+    place(&mut d, 0, 2, FANG, ATT);
+    assert_eq!((atk(&d, 0, 0), atk(&d, 0, 1), atk(&d, 0, 2)), (2400, 2500, 1200));
+    place(&mut d, 0, 3, DM, ATT);
+    assert_eq!((atk(&d, 0, 1), atk(&d, 0, 3)), (3000, 3000), "each is the other's");
+}
+
+#[test]
+fn unbroken_saves_the_spirits_monster_once_per_turn() {
+    let mut d = spirit(&["unbroken"], &[DARK_HOLE, DARK_HOLE]);
+    place(&mut d, 0, 0, DM, ATT);
+    place(&mut d, 0, 1, SKILLED, ATT);
+    cast(&mut d, DARK_HOLE);
+    assert_eq!(monsters(&d, 0), vec![DM]);
+    cast(&mut d, DARK_HOLE);
+    assert!(monsters(&d, 0).is_empty());
+    // By battle too.
+    let mut d = spirit(&["unbroken"], &[]);
+    place(&mut d, 0, 0, DM, ATT);
+    place(&mut d, 1, 0, BLUE_EYES, ATT);
+    to_phase(&mut d, Phase::Battle);
+    attack_monster(&mut d, 0, 0);
+    run(&mut d);
+    assert_eq!(monsters(&d, 0), vec![DM]);
+}
+
+#[test]
+fn loyal_return_and_keen_focus() {
+    let mut d = spirit(&["loyal_return", "keen_focus"], &[SKILLED, CELTIC]);
+    d.players[0].graveyard = vec![DM, SKILLED].into();
+    let lp = d.players[0].lp;
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[0].lp, lp + 500);
+    to_phase(&mut d, Phase::End);
+    assert!(d.players[0].hand.contains(&DM) && !d.players[0].hand.contains(&SKILLED));
+    // Not a Warrior.
+    let mut d = spirit(&["keen_focus"], &[CELTIC]);
+    d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![] }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[0].lp, lp);
+}
+
+#[test]
+fn always_ready_and_lifeline() {
+    let mut plain = new_duel(&[], &[]);
+    let mut d = new_duel(&["always_ready"], &[]);
+    run(&mut plain);
+    run(&mut d);
+    assert_eq!(d.players[0].hand.len(), plain.players[0].hand.len() + 1);
+    let mut d = spirit(&["lifeline"], &[]);
+    d.players[0].lp = 200;
+    place(&mut d, 1, 0, BLUE_EYES, ATT);
+    next_turn(&mut d, Phase::Battle);
+    d.apply(Action::Attack { attacker: 0, target: action::AttackTarget::Direct }).unwrap();
+    run(&mut d);
+    assert_eq!(d.players[0].lp, 100);
+}
+
+// ------------------------------------------------------------------ chains
+
+/// Every effect's label and source, by its sigil.
+fn effects() -> Vec<(String, String, String)> {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/spirit");
+    let mut out = Vec::new();
+    for (_, text) in script::read_sources(std::path::Path::new(dir)).unwrap() {
+        for block in text.split("\nsigil ").skip(1) {
+            let id = block.split_whitespace().next().unwrap().to_string();
+            for e in block.split("    effect {").skip(1) {
+                let label = e.split("label: \"").nth(1).unwrap().split("\";").next().unwrap().replace("\\\"", "\"");
+                out.push((id.clone(), label, e.to_string()));
+            }
+        }
+    }
+    out
+}
+
+/// Only a colon, a semicolon or "Once per turn/Duel, you can" starts a chain.
+#[test]
+fn what_starts_a_chain_follows_the_wording() {
+    let all = effects();
+    assert!(all.len() >= 34, "{}", all.len());
+    for (id, label, src) in all {
+        let once = label.starts_with("Once per turn, ") || label.starts_with("Once per Duel, ");
+        let chains = label.contains([':', ';']) || once && label.contains("you can ");
+        assert_eq!(!src.contains("continuous: [") && !src.contains("maintenance: true"), chains, "{id}: {label}");
+    }
+}
+
+#[test]
+fn labels_are_the_text() {
+    let data = spirit_data();
+    for (id, label, _) in effects() {
+        let s = data.sigil(&id).unwrap_or_else(|| panic!("{id}"));
+        assert!(s.text().contains(&label) || s.ranks.iter().any(|r| r.contains(&label)), "{id}: {label}");
+    }
+}

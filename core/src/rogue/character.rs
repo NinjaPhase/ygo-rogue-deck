@@ -117,9 +117,31 @@ pub struct CharacterDef {
     /// (it may not be a sigil yet).
     #[serde(default)]
     pub relic_hint: Option<String>,
+    /// Spirit Mode: the Duel Spirit they are, not a duelist.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spirit: Option<SpiritDef>,
     /// Work left on this duelist (shown in `docs/ROADMAP.md`, not the game).
     #[serde(default)]
     pub todo: Vec<String>,
+}
+
+/// A Duel Spirit (Spirit Mode; `docs/spirit/SPIRIT_MODE.md`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpiritDef {
+    /// The monster it is.
+    pub card: CardId,
+    /// Its focus, in words: "Spellcaster monsters" (for one not in the game
+    /// yet, a Type or a group).
+    pub focus: String,
+    /// The Types of its focus monsters.
+    #[serde(default)]
+    pub races: Vec<String>,
+    /// The id of its passive.
+    #[serde(default)]
+    pub passive: String,
+    /// Its passive places Spell Counters on it.
+    #[serde(default)]
+    pub holds_counters: bool,
 }
 
 impl CharacterDef {

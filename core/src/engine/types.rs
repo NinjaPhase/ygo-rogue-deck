@@ -20,6 +20,27 @@ pub struct DuelConfig {
     /// curses.
     #[serde(default, skip_serializing_if = "no_sigils")]
     pub sigils: [Vec<SigilCard>; 2],
+    /// Each player's Duel Spirit (Spirit Mode), if they play as one.
+    #[serde(default, skip_serializing_if = "no_spirits")]
+    pub spirits: [Option<DuelSpirit>; 2],
+}
+
+/// The Duel Spirit a player plays as: off the field, it holds Spell
+/// Counters. What it does (its passive, its groups, its buffs) is in
+/// `DuelConfig::sigils`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuelSpirit {
+    /// Its card: a monster with that name has "your Duel Spirit's name".
+    pub card: CardId,
+    /// The Types of its focus monsters.
+    pub races: Vec<String>,
+    /// The ids among its player's sigils that are groups, whose
+    /// `SigilCard::carried` is their Rank.
+    pub groups: Vec<String>,
+}
+
+fn no_spirits(s: &[Option<DuelSpirit>; 2]) -> bool {
+    s.iter().all(Option::is_none)
 }
 
 fn no_sigils(s: &[Vec<SigilCard>; 2]) -> bool {

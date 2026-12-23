@@ -65,7 +65,7 @@ fn activate(d: &mut Duel, id: CardId, targets: Vec<CardRef>) -> Vec<Event> {
 fn the_compiled_files_are_up_to_date() {
     let db = CardDb::load(format!("{DIR}/cards.db")).unwrap();
     let sources = script::read_sources(std::path::Path::new(SCRIPTS)).unwrap();
-    let ids = crate::common::rogue_data().script_ids();
+    let ids = crate::common::script_ids();
     let all = script::compile_all(&sources, &Idents::from_db(&db), &ids).unwrap_or_else(|e| panic!("{e:?}"));
     let ((dat, idx), (sigil_dat, sigil_idx)) = (all.cards, all.sigils);
     let committed = |n: &str| std::fs::read(format!("{DIR}/{n}")).unwrap();

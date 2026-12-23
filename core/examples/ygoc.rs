@@ -27,6 +27,8 @@
 //! script. A card listed twice, or a name no card has, is flagged.
 //! `--check sigils` and `--check curses` list Rogue Mode's: what each does
 //! in a Duel is scripted already, still needs a script, or is nothing.
+//! `--check spirit` lists Spirit Mode's (`assets/data/spirit`, beside
+//! `--rogue`'s folder), whose scripts go in the same `sigils.dat`.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -124,6 +126,20 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // Spirit Mode's, beside it.
+    let spirit = rogue.with_file_name("spirit");
+    let spirit_data = match RogueData::load_spirit(&rogue, &spirit) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("ygoc: {}: {e}", spirit.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let ids = data.script_ids_with(&spirit_data);
+    if check.as_deref() == Some("spirit") {
+        check_sigils("sigils", &spirit_data, &sources);
+        return ExitCode::SUCCESS;
+    }
     if let Some(kind @ ("sigils" | "curses")) = check.as_deref() {
         check_sigils(kind, &data, &sources);
         return ExitCode::SUCCESS;
@@ -137,7 +153,7 @@ fn main() -> ExitCode {
             }
         };
     }
-    let compiled = match script::compile_all(&sources, &idents, &data.script_ids()) {
+    let compiled = match script::compile_all(&sources, &idents, &ids) {
         Ok(files) => files,
         Err(errors) => {
             for e in &errors {
@@ -170,7 +186,7 @@ fn main() -> ExitCode {
     println!("ygoc: {} card(s) unimplemented (no script)", missing.len());
     println!(
         "ygoc: {} sigil(s) and {} curse(s) → {} ({} bytes)",
-        data.sigils.iter().filter(|s| db.sigil_scripted(&s.id)).count(),
+        data.sigils.iter().chain(&spirit_data.sigils).filter(|s| db.sigil_scripted(&s.id)).count(),
         data.curses.iter().filter(|c| db.sigil_scripted(&c.id)).count(),
         out.join("sigils.dat").display(),
         sigil_dat.len()

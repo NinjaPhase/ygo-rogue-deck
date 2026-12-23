@@ -2135,6 +2135,9 @@ impl Duel {
         if at.loc == Location::Grave && (self.grave_locked(at.player) || !self.room_for_spell_trap(me, false)) {
             return false;
         }
+        if at.loc == Location::Deck && !self.room_for_spell_trap(me, false) {
+            return false;
+        }
         let Some(id) = self.card_at(at) else { return false };
         let Some(card) = self.card(id).filter(|c| c.kind == CardKind::Spell && c.subtypes.contains(&crate::card::Subtype::Equip)) else { return false };
         let Some(eff) = card.effects.iter().find(|e| {
@@ -2936,6 +2939,7 @@ impl Duel {
         let name = crate::script::op::calls::ACTS.get(i.args[0].int() as usize).map(|a| a.0);
         match (name, st.stack.as_slice()) {
             (Some("remove_counters"), [.., Value::Cards(c), Value::Int(n)]) => !c.is_empty() && c.iter().all(|&r| self.field_card(r).is_some_and(|f| f.counters as i32 >= *n)),
+            (Some("needs"), [.., Value::Cards(c)]) => !c.is_empty(),
             _ => true,
         }
     }
@@ -3371,7 +3375,7 @@ impl Duel {
                 let (mut piles, field): (Vec<CardRef>, Vec<CardRef>) = what.into_iter().partition(|r| matches!(r.loc, Location::Hand | Location::Deck));
                 piles.sort_by_key(|r| std::cmp::Reverse(r.idx));
                 self.lasting.destroying = field.clone();
-                let done = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| {
+                let done: Vec<CardRef> = field.into_iter().filter(|r| is_field(r.loc)).chain(piles).filter(|&r| {
                     self.destroy_to_top = to_top;
                     let done = self.destroy_as(r, false, banish, ev);
                     self.destroy_to_top = false;
@@ -3379,6 +3383,7 @@ impl Duel {
                 })
                     .collect();
                 self.lasting.destroying.clear();
+                self.group_destroyed(ctx.card, done.len());
                 st.stack.push(Value::Cards(done));
             }
             Op::SendToGraveyard => {
@@ -5172,10 +5177,10 @@ impl Duel {
                     }
                 }
             }
-            // Set from the user's hand (Dust Tornado) or Deck (Pure Chaos),
-            // the last first so the others keep their places.
+            // Set from the user's hand (Dust Tornado), Deck (Pure Chaos) or
+            // GY (Spellbook), the last first so the others keep their places.
             Op::SetCard => {
-                let mut what: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Hand | Location::Deck) && r.player == me && !self.spell_trap_sets_locked(me)).collect();
+                let mut what: Vec<CardRef> = cards(pop()).into_iter().filter(|r| (matches!(r.loc, Location::Hand | Location::Deck) || r.loc == Location::Grave && !self.grave_locked(me)) && r.player == me && !self.spell_trap_sets_locked(me)).collect();
                 what.sort_by_key(|r| std::cmp::Reverse(r.idx));
                 let mut done = Vec::new();
                 for r in what {
@@ -5183,6 +5188,18 @@ impl Duel {
                         if self.set_spell_trap(me, r.idx, ev) {
                             done.push(r);
                         }
+                        continue;
+                    }
+                    // A Field Spell from the GY goes to the Field Zone, the
+                    // one there to the GY.
+                    if r.loc == Location::Grave && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.subtypes.contains(&Subtype::Field)) {
+                        let Some((moved, _)) = self.take(r, ev) else { continue };
+                        if self.players[me].field_zone.is_some() {
+                            self.send_to_grave(CardRef::field_zone(me), ev);
+                        }
+                        ev.push(Event::SetSpellTrap { player: me, zone: 0, card: moved.id, field: true });
+                        self.players[me].field_zone = Some(FieldCard::placed(moved, Position::FaceDownDefense, self.turn));
+                        done.push(CardRef::field_zone(me));
                         continue;
                     }
                     let (Some(zone), Some(card)) = (self.players[me].free_spell_trap_zone(), self.card_at(r)) else { continue };

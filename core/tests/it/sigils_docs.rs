@@ -87,7 +87,7 @@ fn every_word_sigils_use_is_documented() {
 
 #[test]
 fn every_documented_sigil_compiles() {
-    let (data, db) = (rogue_data(), db());
+    let db = db();
     let doc = section("docs/cards/YGOSCRIPT.md");
     let mut n = 0;
     for block in doc.split("```").skip(1).step_by(2) {
@@ -98,7 +98,7 @@ fn every_documented_sigil_compiles() {
             continue;
         }
         n += 1;
-        if let Err(e) = script::compile_all(&[("doc.ygo".to_string(), text.clone())], &Idents::from_db(&db), &data.script_ids()) {
+        if let Err(e) = script::compile_all(&[("doc.ygo".to_string(), text.clone())], &Idents::from_db(&db), &crate::common::script_ids()) {
             panic!("{e:?}\n{text}");
         }
     }

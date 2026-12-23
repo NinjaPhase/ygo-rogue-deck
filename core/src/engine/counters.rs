@@ -141,10 +141,12 @@ impl Duel {
             debug_assert!(left.len() == 1 || left.iter().map(|&(_, k)| k).sum::<u32>() == n - picks.len() as u32, "a Spell Counter cost with a choice not asked");
             picks.push(r);
         }
+        let removed = picks.len() as u32;
         for r in picks {
             if let Some(f) = self.field_card_mut(r) {
                 f.spell_counters = f.spell_counters.saturating_sub(1);
             }
         }
+        self.counters_removed(p, removed);
     }
 }

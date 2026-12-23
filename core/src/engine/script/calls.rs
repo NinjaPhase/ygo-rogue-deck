@@ -344,6 +344,8 @@ impl Duel {
             }
             card_test::NEGATABLE => !self.unnegatable_at(r),
             card_test::FUSION_SUMMONED => self.fusion_summoned(r),
+            card_test::FOCUS => self.is_focus(r, env.me),
+            card_test::SPIRIT_MONSTER => self.has_spirits_name(r, env.me),
             _ => false,
         }
     }
@@ -452,6 +454,20 @@ impl Duel {
             "battle_damage_this_turn" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.lasting.sigils.battle_damage[p]).filter(|d| d.0 == self.turn).map(|d| d.1).sum()),
             "first_standby_phase" => Value::Int((self.phase == Phase::Standby && self.turn_player == env.me && self.lasting.sigils.standbys[env.me] == 1) as i32),
             "carried" => Value::Int(env.this.and_then(|t| self.sigil_card(t)).map_or(0, |s| s.carried as i32)),
+            "spirit_counters" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.spirit_counters(p) as i32).sum()),
+            "rank" => Value::Int(env.this.map_or(0, |t| self.rank_at(t) as i32)),
+            "total_ranks" => Value::Int(as_players(st.stack.pop()).iter().flat_map(|&p| self.ranks(p)).map(|(_, n)| n as i32).sum()),
+            "passive_removes_fewer_by" => Value::Int(self.passive_removes_fewer(env.me)),
+            "equips_one_of" => {
+                let hosts = as_cards(st.stack.pop());
+                let it = as_cards(st.stack.pop());
+                Value::Int(it.first().is_some_and(|&e| hosts.iter().any(|&h| self.equip_fits(e, h, env.me))) as i32)
+            }
+            "can_be_equipped_with" => {
+                let equips = as_cards(st.stack.pop());
+                let it = as_cards(st.stack.pop());
+                Value::Int(it.first().is_some_and(|&h| equips.iter().any(|&e| self.equip_fits(e, h, env.me))) as i32)
+            }
             "ritual_summons" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.lasting.sigils.rituals[p] as i32).sum()),
             "turn_count" => Value::Int(self.turn as i32),
             "turn_of" => Value::Int(as_players(st.stack.pop()).contains(&self.turn_player) as i32),
@@ -826,7 +842,7 @@ impl Duel {
                     ctx.pick_done = false;
                     left.remove(0);
                     if let Some(host) = std::mem::take(&mut ctx.picked).first().copied() {
-                        self.equip_from_grave(spell, host, me, ev);
+                        self.equip_from_pile(spell, host, me, ev);
                         // It left the GY: those after it move up.
                         for r in left.iter_mut().filter(|r| r.player == spell.player && r.idx > spell.idx) {
                             r.idx -= 1;
@@ -1062,11 +1078,22 @@ impl Duel {
                     self.note_banished(CardRef::new(owner, Location::Banished, self.players[owner].banished.len() - 1));
                 }
             }
-            "equip_from_graveyard" => {
+            "equip_from_graveyard" | "equip_from_deck" => {
                 let host = as_cards(st.stack.pop()).first().copied();
                 let what = as_cards(st.stack.pop()).first().copied();
-                if let (Some(what), Some(host)) = (what, host) {
-                    self.equip_from_grave(what, host, me, ev);
+                let from = if name == "equip_from_deck" { Location::Deck } else { Location::Grave };
+                if let (Some(what), Some(host)) = (what.filter(|w| w.loc == from), host) {
+                    self.equip_from_pile(what, host, me, ev);
+                }
+            }
+            // Checked as it was activated (`act_payable`).
+            "needs" => {
+                st.stack.pop();
+            }
+            "add_spirit_counters" | "remove_spirit_counters" => {
+                let n = as_int(st.stack.pop()).max(0) as u32;
+                for p in as_players(st.stack.pop()) {
+                    if name == "add_spirit_counters" { self.add_spirit_counters(p, n) } else { self.remove_spirit_counters(p, n) }
                 }
             }
             "copy_spell" => {
@@ -1376,13 +1403,16 @@ impl Duel {
             }
             "add_spell_counters" | "remove_spell_counters" => {
                 let n = as_int(st.stack.pop()).max(0) as u32;
+                let mut removed = 0;
                 for r in as_cards(st.stack.pop()) {
                     if name == "add_spell_counters" {
                         self.add_spell_counters(r, n);
                     } else if let Some(f) = self.field_card_mut(r) {
+                        removed += n.min(f.spell_counters);
                         f.spell_counters = f.spell_counters.saturating_sub(n);
                     }
                 }
+                self.counters_removed(me, removed);
             }
             "remove_field_spell_counters" => {
                 let n = as_int(st.stack.pop()).max(0) as u32;
@@ -1612,11 +1642,13 @@ impl Duel {
                 }
             }
             "clear_spell_counters" => {
+                let mut removed = 0;
                 for r in as_cards(st.stack.pop()) {
                     if let Some(f) = self.field_card_mut(r) {
-                        f.spell_counters = 0;
+                        removed += std::mem::take(&mut f.spell_counters);
                     }
                 }
+                self.counters_removed(me, removed);
             }
             _ => debug_assert!(false, "act `{name}`"),
         }
@@ -1689,8 +1721,8 @@ impl Duel {
     /// `me`'s field and equips the monster at `host`, as its own resolution
     /// would, without being activated. Nothing if it no longer fits or
     /// there is no zone.
-    pub(super) fn equip_from_grave(&mut self, what: CardRef, host: CardRef, me: PlayerId, ev: &mut Vec<Event>) {
-        if what.loc != Location::Grave || !self.equip_fits(what, host, me) {
+    pub(super) fn equip_from_pile(&mut self, what: CardRef, host: CardRef, me: PlayerId, ev: &mut Vec<Event>) {
+        if !matches!(what.loc, Location::Grave | Location::Deck) || !self.equip_fits(what, host, me) {
             return;
         }
         let Some(zone) = self.players[me].free_spell_trap_zone() else { return };

@@ -1,0 +1,86 @@
+// Spirit Mode's sigils (assets/data/spirit/sigils.json). What has no colon,
+// semicolon or "Once per turn, you can" starts no chain: `maintenance: true`
+// (rule `sigils-without-a-chain`).
+
+sigil violet_staff {
+    effect {
+        label: "Spellcaster monsters you control gain 200 ATK/DEF.";
+        continuous: [ boost(race == SPELLCASTER & controlled, 200, 200) ];
+    }
+}
+
+sigil endless_inkwell {
+    effect {
+        label: "At the start of the Duel: Add 1 random Spell Card from your Deck to your hand.";
+        condition: [ when(duel_start()), count(spell & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(random(spell & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil mana_prism {
+    effect {
+        label: "Each time you remove 1 or more Spell Counters, inflict 300 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(spell_counters_removed($user)) ];
+        resolve: [ damage($opp, 300) ];
+    }
+}
+
+sigil cracked_orb {
+    effect {
+        label: "Each time a Spellcaster monster you control is sent to the GY, inflict 300 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(field_monster_sent_to_graveyard($user)), count(race == SPELLCASTER, $event.card) > 0 ];
+        resolve: [ damage($opp, 300) ];
+    }
+}
+
+sigil chalk_circle {
+    effect {
+        label: "At the start of the Duel: Add 1 random Ritual Spell Card from your Deck to your hand.";
+        condition: [ when(duel_start()), count(spell & ritual & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(random(spell & ritual & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil ritual_bell {
+    effect {
+        label: "Once per turn, if you Ritual Summon a monster: Draw 1 card.";
+        condition: [ when(summoned($user, RITUAL)) ];
+        limit: once_per_turn;
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil runesmiths_hammer {
+    effect {
+        label: "Each time you activate an Equip Spell Card, gain 300 LP.";
+        maintenance: true;
+        condition: [ when(card_activated($user)), count(spell & equip_card, $event.card) > 0 ];
+        resolve: [ gain_lp($user, 300) ];
+    }
+}
+
+sigil runed_blade {
+    effect {
+        label: "Monsters you control that are equipped with an Equip Card gain 300 ATK.";
+        continuous: [ boost(equips > 0 & controlled, 300, 0) ];
+    }
+}
+
+sigil quartermasters_crate {
+    effect {
+        label: "At the start of the Duel: Add 1 random Equip Spell Card from your Deck to your hand.";
+        condition: [ when(duel_start()), count(spell & equip_card & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(random(spell & equip_card & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+}
+
+sigil whetstone {
+    effect {
+        label: "Each time an Equip Card you control is sent to the GY, inflict 300 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(equip_card_sent_to_graveyard($user)) ];
+        resolve: [ damage($opp, 300) ];
+    }
+}

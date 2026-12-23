@@ -215,6 +215,55 @@ pub struct SigilDef {
     /// What it does outside the duel (coins, the shop, the card pool...).
     #[serde(default)]
     pub run: Vec<super::RunEffect>,
+    /// Spirit Mode (`docs/spirit/SPIRIT_MODE.md`): what it is there.
+    #[serde(default, skip_serializing_if = "SigilKind::is_sigil")]
+    pub kind: SigilKind,
+    /// The groups a sigil belongs to (ids).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<String>,
+    /// A group's effect at each Rank, I first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ranks: Vec<String>,
+    /// A buff's or passive's Duel Spirit (`None`: any Spirit's buff).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spirit: Option<String>,
+    /// More sigil slots (Wider Circuit).
+    #[serde(default, skip_serializing_if = "no_slots")]
+    pub slots: usize,
+    /// A buff offered only once this many Shadow Duels are won.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub after_bosses: u32,
+    /// The symbol its icon is drawn with, and its colour
+    /// (`tools/spirit/make_icons.py`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub glyph: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub color: String,
+}
+
+/// What a [`SigilDef`] of Spirit Mode is: only sigils are sold and go in
+/// slots, the rest act for the run's Duel Spirit.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SigilKind {
+    #[default]
+    Sigil,
+    /// Active while enough sigils of it are in slots.
+    Group,
+    /// A Duel Spirit's own effect.
+    Passive,
+    /// Gained after a won Shadow Duel.
+    Buff,
+}
+
+impl SigilKind {
+    pub fn is_sigil(&self) -> bool {
+        *self == SigilKind::Sigil
+    }
+}
+
+fn no_slots(n: &usize) -> bool {
+    *n == 0
 }
 
 fn yes() -> bool {

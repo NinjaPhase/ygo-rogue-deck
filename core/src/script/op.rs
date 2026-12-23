@@ -907,6 +907,19 @@ pub mod calls {
         ("battle_damage_this_turn", "p", 'i'),
         // What the run counted for this sigil in earlier Duels (Ritual Scar).
         ("carried", "", 'i'),
+        // Spirit Mode: the Spell Counters on their Duel Spirit.
+        ("spirit_counters", "p", 'i'),
+        // The Rank now of the group whose effect this is.
+        ("rank", "", 'i'),
+        // The Ranks of their active groups, added up (Shared Strength).
+        ("total_ranks", "p", 'i'),
+        // How many Spell Counters fewer their Duel Spirit's passive removes
+        // (Quick Recall).
+        ("passive_removes_fewer_by", "", 'i'),
+        // In a filter: an Equip Spell that fits one of those monsters; a
+        // monster one of those Equip Spells fits (Armory).
+        ("equips_one_of", "cc", 'b'),
+        ("can_be_equipped_with", "cc", 'b'),
         // The Ritual Summons they performed this Duel.
         ("ritual_summons", "p", 'i'),
         // The number of this turn, both players' counted.
@@ -1179,6 +1192,16 @@ pub mod calls {
         // choosing from which cards as the card is activated: a cost, the
         // first step of one (Mega Ton Magical Cannon).
         ("remove_field_spell_counters", "pi", 'n'),
+        // Place that many Spell Counters on their Duel Spirit, as many as it
+        // can hold, or remove them from it (Spirit Mode).
+        ("add_spirit_counters", "pi", 'n'),
+        ("remove_spirit_counters", "pi", 'n'),
+        // That Equip Spell in the Deck is equipped to that monster, as
+        // `equip_from_graveyard` (Armory).
+        ("equip_from_deck", "cc", 'n'),
+        // In `cost:`: nothing is paid, but with none of those cards the
+        // effect isn't offered (Reflection Mirror's "up to 2").
+        ("needs", "c", 'n'),
         // Every Spell Counter on those cards (Exhausting Spell).
         ("clear_spell_counters", "c", 'n'),
         // Those monsters must attack this turn, if able (Amazoness
@@ -2035,6 +2058,14 @@ pub mod rule {
     /// for that the effect of another "Gadget" monster would add to the
     /// hand is Special Summoned, if it can be (Gadget Call).
     pub const SUMMONED_NOT_ADDED: u16 = 266;
+    /// `raises_ranks(<filter>)`: a sigil's; while a monster on the field it
+    /// holds for is there, its player's active groups are 1 Rank higher, no
+    /// more than III (True Form).
+    pub const RAISES_RANKS: u16 = 267;
+    /// `spirit_holds_six_counters(<condition>)`: a sigil's; the most Spell
+    /// Counters its player's Duel Spirit holds is 6 while it is true
+    /// (Arcana).
+    pub const SPIRIT_HOLDS_SIX: u16 = 268;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2220,6 +2251,8 @@ pub mod rule {
         ("can_tribute_spell_traps_for", SPELL_TRAP_TRIBUTES),
         ("returns_to_hand_after_resolving", BACK_AFTER_RESOLVING),
         ("summons_gadgets_instead", SUMMONED_NOT_ADDED),
+        ("raises_ranks", RAISES_RANKS),
+        ("spirit_holds_six_counters", SPIRIT_HOLDS_SIX),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
@@ -2691,7 +2724,13 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 21] = [
+pub const SIGIL_EVENTS: [u16; 27] = [
+    event::SPELL_COUNTERS_REMOVED,
+    event::FIRST_SPELL_ACTIVATED,
+    event::FIRST_SPELL_RESOLVED,
+    event::FIELD_MONSTER_TO_GRAVEYARD,
+    event::EQUIP_CARD_TO_GRAVEYARD,
+    event::DESTROYED_BY_GROUP,
     event::TURNED_FACE_UP,
     event::DUEL_START,
     event::SUMMONED,
@@ -2807,8 +2846,12 @@ pub mod players_rule {
     /// Neither player can use the leftmost and rightmost Monster Zones and
     /// Spell & Trap Zones (Narrow Gate).
     pub const OUTER_ZONES_CLOSED: i32 = 33;
+    /// Their Duel Spirit's passive effect removes `n` Spell Counters fewer
+    /// (Quick Recall).
+    pub const PASSIVE_REMOVES_FEWER: i32 = 34;
     /// Those written `name(n)`.
-    pub const NAMES: [(&str, i32); 8] = [
+    pub const NAMES: [(&str, i32); 9] = [
+        ("passive_removes_fewer", PASSIVE_REMOVES_FEWER),
         ("opening_hands_are", OPENING_HANDS_ARE),
         ("banishes_every", BANISHES_EVERY),
         ("normal_summons_per_turn", NORMAL_SUMMONS),
@@ -2936,6 +2979,25 @@ pub mod event {
     /// monster that player controlled, with Equip Spells on it, left the
     /// field, all of them gone now; 1: it was destroyed.
     pub const EQUIPS_LOST: u16 = 193;
+    /// A sigil's `spell_counters_removed(<whose>)`: that player removed Spell
+    /// Counters, from their Duel Spirit or cards on the field;
+    /// `$event.amount` is how many at once (Mana Prism).
+    pub const SPELL_COUNTERS_REMOVED: u16 = 194;
+    /// A sigil's `first_spell_activated(<whose>)`: that player activated
+    /// their first Spell Card this turn, `$event.card`.
+    pub const FIRST_SPELL_ACTIVATED: u16 = 195;
+    /// A sigil's `first_spell_resolved(<whose>)`: it resolved;
+    /// `$event.card` is where it is once the chain is done.
+    pub const FIRST_SPELL_RESOLVED: u16 = 196;
+    /// A sigil's `field_monster_sent_to_graveyard(<whose>)`: a monster that
+    /// player controlled went from the field to a GY, `$event.card` there.
+    pub const FIELD_MONSTER_TO_GRAVEYARD: u16 = 197;
+    /// A sigil's `equip_card_sent_to_graveyard(<whose>)`: a card that player
+    /// controlled, equipped to a monster, went to a GY (Whetstone).
+    pub const EQUIP_CARD_TO_GRAVEYARD: u16 = 198;
+    /// A sigil's `destroyed_by_group_effect(<whose>)`: an effect of one of
+    /// that player's groups destroyed a card, once for each (Knife Storm).
+    pub const DESTROYED_BY_GROUP: u16 = 199;
     /// A sigil's `duel_start()`: the first turn's Draw Phase starts, the
     /// opening hands dealt. Each sigil hears it for its own player.
     pub const DUEL_START: u16 = 84;
@@ -3530,6 +3592,10 @@ tests! {
     // On the field as a monster, a Trap Card that Special Summoned itself
     // (Living Traps).
     TRAP_MONSTER = "trap_monster",
+    // Of the Types of its player's Duel Spirit's focus (Spirit Mode).
+    FOCUS = "focus",
+    // With the name of its player's Duel Spirit (Manifest).
+    SPIRIT_MONSTER = "spirit_monster",
 }
 
 /// What a `lists:` entry lists a card for.

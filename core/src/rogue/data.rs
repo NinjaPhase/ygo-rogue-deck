@@ -409,6 +409,71 @@ impl RogueData {
         Ok(data)
     }
 
+    /// Spirit Mode's data: its sigils, groups, buffs, passives and Spirits
+    /// from `spirit`, all the rest (rounds, opponents, curses, the shop and
+    /// packs) as Rogue Mode has it in `rogue`.
+    pub fn load_spirit(rogue: impl AsRef<Path>, spirit: impl AsRef<Path>) -> Result<Self, DuelError> {
+        let from = Self::load(rogue)?;
+        let dir = spirit.as_ref();
+        fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, DuelError> {
+            let text = std::fs::read_to_string(path).map_err(|e| bad(format!("{}: {e}", path.display())))?;
+            serde_json::from_str(&text).map_err(|e| bad(format!("{}: {e}", path.display())))
+        }
+        let mut sigils: Vec<SigilDef> = Vec::new();
+        for f in ["sigils.json", "groups.json", "passives.json", "buffs.json"] {
+            sigils.extend(read::<Vec<SigilDef>>(&dir.join(f))?);
+        }
+        // One script file holds both modes' sigils, by id.
+        if let Some(s) = sigils.iter().find(|s| from.sigil(&s.id).is_some() || from.curse(&s.id).is_some()) {
+            return Err(bad(format!("spirit: {:?} is a sigil or curse of Rogue Mode too", s.id)));
+        }
+        let kind = |id: &str| sigils.iter().find(|s| s.id == id).map(|s| s.kind);
+        if let Some((s, g)) = sigils.iter().flat_map(|s| s.groups.iter().map(move |g| (s, g))).find(|(_, g)| kind(g) != Some(super::SigilKind::Group)) {
+            return Err(bad(format!("{}: {g:?} is not a group", s.id)));
+        }
+        let mut spirits: Vec<CharacterDef> = Vec::new();
+        for f in json_files(&dir.join("spirits"))? {
+            spirits.push(read(&f)?);
+        }
+        spirits.extend(read::<Vec<CharacterDef>>(&dir.join("soon.json"))?);
+        for c in &spirits {
+            let Some(s) = &c.spirit else { return Err(bad(format!("{}: not a Duel Spirit", c.id))) };
+            if c.status == super::CharacterStatus::Playable && kind(&s.passive) != Some(super::SigilKind::Passive) {
+                return Err(bad(format!("{}: {:?} is not a passive", c.id, s.passive)));
+            }
+        }
+        if let Some(b) = sigils.iter().find(|s| s.spirit.as_ref().is_some_and(|id| !spirits.iter().any(|c| &c.id == id))) {
+            return Err(bad(format!("{}: unknown Spirit", b.id)));
+        }
+        // Rogue's sigils are not here: nothing suits them.
+        let categories = from.categories.into_iter().map(|c| CategoryDef { sigils: SigilTiers::default(), ..c }).collect();
+        // What Relic Seal and Relic Mirror do to groups isn't ruled yet.
+        let mut curses = from.curses;
+        curses.retain(|c| c.id != "relic_seal" && c.id != "relic_mirror");
+        for c in &mut curses {
+            c.clashes.retain(|x| x != "relic_seal" && x != "relic_mirror");
+        }
+        let weights = WeightsDef { dampen: from.weights.dampen, card_sets: from.weights.card_sets, ..WeightsDef::default() };
+        let mut data = Self::new(sigils, from.rounds, from.opponents)?
+            .with_categories(CategoriesFile { retired: from.retired_categories, categories })?
+            .with_characters(spirits)?
+            .with_curses(curses, from.junk)?
+            .with_weights(weights)?;
+        data.shop = from.shop;
+        data.packs = from.packs;
+        data.tokens = from.tokens;
+        data.token_names = from.token_names;
+        Ok(data)
+    }
+
+    /// The ids both modes' `sigil` and `curse` blocks may name: this set's
+    /// and `other`'s.
+    pub fn script_ids_with(&self, other: &Self) -> crate::script::SigilIds {
+        let mut ids = self.script_ids();
+        ids.sigils.extend(other.sigils.iter().map(|s| s.id.clone()));
+        ids
+    }
+
     /// Add the offer weighting tables: every sigil they name must exist.
     pub fn with_weights(mut self, weights: WeightsDef) -> Result<Self, DuelError> {
         let named = weights
@@ -467,7 +532,7 @@ impl RogueData {
                 return Err(bad(format!("{}: playable, but has no loadout", c.id)));
             }
             for l in &c.loadouts {
-                if !(l.one_booster() && l.relic.is_empty()) && self.sigil(&l.relic).is_none() {
+                if !((l.one_booster() || c.spirit.is_some()) && l.relic.is_empty()) && self.sigil(&l.relic).is_none() {
                     return Err(bad(format!("{}: relic {:?} is not a sigil", c.id, l.relic)));
                 }
                 if let Some(s) = l.booster_relics.values().flatten().find(|s| self.sigil(s).is_none()) {
@@ -793,7 +858,7 @@ impl RogueData {
         self.sigils
             .iter()
             .filter(|s| {
-                s.implemented && !s.is_fusion() && !owned.contains(&s.id.as_str()) && !self.absorbed(&owned, &s.id)
+                s.implemented && s.kind.is_sigil() && !s.is_fusion() && !owned.contains(&s.id.as_str()) && !self.absorbed(&owned, &s.id)
             })
             .map(|s| s.id.clone())
             .collect()

@@ -73,6 +73,8 @@ mod returns;
 mod luck;
 mod restrict;
 mod sigils;
+mod spirit;
+pub use spirit::TOP_RANK;
 mod sigil_damage;
 mod sigil_rituals;
 mod sigil_start;

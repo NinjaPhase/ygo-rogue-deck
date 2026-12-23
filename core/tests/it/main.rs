@@ -44,6 +44,7 @@ mod sigils_curses;
 mod sigils_tokens;
 mod sigils_traits;
 mod sigils_triggered;
+mod spirit_effects;
 mod save;
 mod scenarios;
 mod spoils;

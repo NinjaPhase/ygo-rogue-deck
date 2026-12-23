@@ -1,0 +1,18 @@
+// The Duel Spirits' passives (assets/data/spirit/passives.json).
+
+// Dark Magician's. Quick Recall makes the cost 2.
+sigil violet_arcanist {
+    effect {
+        label: "Your first Spell Card activated per turn places 1 Spell Counter on your Duel Spirit.";
+        maintenance: true;
+        condition: [ when(first_spell_activated($user)) ];
+        resolve: [ add_spirit_counters($user, 1) ];
+    }
+    effect {
+        label: "Once per turn, you can remove 3 Spell Counters from your Duel Spirit; add 1 Spell Card from your GY to your hand.";
+        limit: once_per_turn;
+        condition: [ spirit_counters($user) >= 3 - passive_removes_fewer_by(), count(spell & addable, $user.graveyard) > 0 ];
+        cost: [ remove_spirit_counters($user, 3 - passive_removes_fewer_by()) ];
+        resolve: [ add_to_hand(select(spell & addable, 1, $user.graveyard)) ];
+    }
+}

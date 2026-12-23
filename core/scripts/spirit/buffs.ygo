@@ -1,0 +1,109 @@
+// The buffs a Duel Spirit gains after a Shadow Duel
+// (assets/data/spirit/buffs.json). Wider Circuit is the run's: no script.
+
+// Any Spirit's.
+
+sigil manifest {
+    effect {
+        label: "Once per Duel, you can Special Summon 1 monster with your Duel Spirit's name from your hand, Deck, or GY, ignoring its Summoning conditions.";
+        limit: once_per_duel;
+        resolve: [
+            select(spirit_monster & free_summonable, 1, $user.hand | $user.deck | $user.graveyard, 1),
+            special_summon($out.1, ignore_conditions = true)
+        ];
+    }
+}
+
+// "Other": with two of them, each is the other's.
+sigil stand_together {
+    effect {
+        label: "While you control a monster with your Duel Spirit's name, other focus monsters you control gain 500 ATK.";
+        continuous: [ boost(focus & controlled, 500, 0, while = count(face_up & spirit_monster, $user.monster_zone) > count(spirit_monster, outer)) ];
+    }
+}
+
+sigil shared_strength {
+    effect {
+        label: "Monsters you control with your Duel Spirit's name gain 200 ATK x the total Ranks of your active groups.";
+        continuous: [ boost(spirit_monster & controlled, 200, 0, per = total_ranks($user)) ];
+    }
+}
+
+sigil unbroken {
+    effect {
+        label: "The first time per turn a monster you control with your Duel Spirit's name would be destroyed, that monster is not destroyed.";
+        limit: once_per_turn;
+        continuous: [
+            cannot_be_destroyed_by_battle(face_up & spirit_monster & controlled),
+            cannot_be_destroyed_by_effects(face_up & spirit_monster & controlled)
+        ];
+    }
+}
+
+sigil loyal_return {
+    effect {
+        label: "Once per turn, during your End Phase, you can add 1 monster with your Duel Spirit's name from your GY to your hand.";
+        condition: [ during($user.end_phase), count(spirit_monster & addable, $user.graveyard) > 0 ];
+        optional: true;
+        prompt: "Add your Duel Spirit's monster from your GY to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(spirit_monster & addable, 1, $user.graveyard)) ];
+    }
+}
+
+sigil always_ready {
+    effect {
+        label: "At the start of the Duel: Draw 1 card.";
+        condition: [ when(duel_start()) ];
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil lifeline {
+    effect {
+        label: "Once per Duel, if your LP would become 0, your LP become 100 instead.";
+        limit: once_per_duel;
+        continuous: [ saved_at_zero($user, 100) ];
+    }
+}
+
+sigil keen_focus {
+    effect {
+        label: "Once per turn, if you Summon a focus monster: Gain 500 LP.";
+        condition: [ when(summoned($user, NORMAL | FLIP | SPECIAL | TRIBUTE | RITUAL | FUSION)), count(focus, $event.card) > 0 ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, 500) ];
+    }
+}
+
+// Dark Magician's own.
+
+sigil true_form {
+    effect {
+        label: "While you control \"Dark Magician\", each of your active groups is 1 Rank higher (max. Rank III).";
+        continuous: [ raises_ranks(face_up & name == dark_magician & controlled) ];
+    }
+}
+
+sigil quick_recall {
+    effect {
+        label: "Your Duel Spirit's passive effect removes 2 Spell Counters instead of 3.";
+        continuous: [ passive_removes_fewer(1) ];
+    }
+}
+
+sigil knife_storm {
+    effect {
+        label: "Each time a card is destroyed by your group effects, inflict 400 damage to your opponent.";
+        maintenance: true;
+        condition: [ when(destroyed_by_group_effect($user)) ];
+        resolve: [ damage($opp, 400) ];
+    }
+}
+
+sigil masters_lesson {
+    effect {
+        label: "Level 4 or lower Spellcaster monsters you control gain 100 ATK for each Spell Counter on your Duel Spirit.";
+        continuous: [ boost(level <= 4 & race == SPELLCASTER & controlled, 100, 0, per = spirit_counters($user)) ];
+    }
+}

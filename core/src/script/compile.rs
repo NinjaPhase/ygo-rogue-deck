@@ -667,6 +667,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// Every function name the compiler knows (steps, conditions, triggers and
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
+    "needs", "spirit_counters", "rank", "total_ranks", "passive_removes_fewer", "passive_removes_fewer_by", "add_spirit_counters", "remove_spirit_counters", "equips_one_of", "can_be_equipped_with", "equip_from_deck",
+    "spell_counters_removed", "first_spell_activated", "first_spell_resolved", "field_monster_sent_to_graveyard", "equip_card_sent_to_graveyard", "destroyed_by_group_effect", "raises_ranks", "spirit_holds_six_counters",
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
     "attack_in_defense_with_def", "summon_or_set_without_tributing", "unaffected_by_opponents_monsters", "one_more_attack", "must_conduct_battle_phase", "negates_own_monster_effects", "normal_summons_per_turn", "lists_name_of", "add_copy_from_outside", "effect_proof_until_standby_phase_ends",
     "set_spells_act_in_opponents_turn", "set_spells_act_as_quick_play", "must_set_spells_first", "closes_outer_zones", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead",
@@ -1370,12 +1372,12 @@ impl Cx<'_> {
             },
             // A sigil's: its player's opening hand, hand size limit, normal
             // draw.
-            ("opening_hands_are" | "banishes_every" | "opening_hand" | "hand_limit" | "hand_limit_change" | "extra_normal_draw" | "more_tributes" | "normal_summons_per_turn", [n]) if self.rogue => {
+            ("opening_hands_are" | "banishes_every" | "opening_hand" | "hand_limit" | "hand_limit_change" | "extra_normal_draw" | "more_tributes" | "normal_summons_per_turn" | "passive_removes_fewer", [n]) if self.rogue => {
                 let kind = op::players_rule::NAMES.iter().find(|(x, _)| x == f).expect("named").1;
                 let least = match kind {
                     op::players_rule::HAND_LIMIT | op::players_rule::OPENING_HANDS_ARE => 0,
                     op::players_rule::BANISHES_EVERY => 2,
-                    op::players_rule::EXTRA_NORMAL_DRAW | op::players_rule::MORE_TRIBUTES | op::players_rule::NORMAL_SUMMONS => 1,
+                    op::players_rule::EXTRA_NORMAL_DRAW | op::players_rule::MORE_TRIBUTES | op::players_rule::PASSIVE_REMOVES_FEWER | op::players_rule::NORMAL_SUMMONS => 1,
                     _ => i64::from(i16::MIN),
                 };
                 match &n.kind {
@@ -1651,6 +1653,12 @@ impl Cx<'_> {
                 _ => return self.err(&ev.pos, "whose monster, and `by = destroyed` if only when it was destroyed: equip_spells_lost($user, by = destroyed)"),
             },
             ("lp_paid", 1) => (op::event::LP_PAID, whose, 0),
+            ("spell_counters_removed", 1) => (op::event::SPELL_COUNTERS_REMOVED, whose, 0),
+            ("first_spell_activated", 1) => (op::event::FIRST_SPELL_ACTIVATED, whose, 0),
+            ("first_spell_resolved", 1) => (op::event::FIRST_SPELL_RESOLVED, whose, 0),
+            ("field_monster_sent_to_graveyard", 1) => (op::event::FIELD_MONSTER_TO_GRAVEYARD, whose, 0),
+            ("equip_card_sent_to_graveyard", 1) => (op::event::EQUIP_CARD_TO_GRAVEYARD, whose, 0),
+            ("destroyed_by_group_effect", 1) => (op::event::DESTROYED_BY_GROUP, whose, 0),
             ("monster_flipped", 1) => (op::event::TURNED_FACE_UP, whose, 0),
             ("rolled_die", 1) => (op::event::ROLLED_DIE, whose, 0),
             ("lp_lost", 1) => (op::event::LP_LOST, whose, 0),
@@ -4040,10 +4048,10 @@ impl Cx<'_> {
                 Ok(Ty::Bool)
             }
             // Level Up!: the filter's card, then the listing cards.
-            "listed_by" | "material_listed_on" | "lists_name_of" => {
-                self.arity(e, name, args, &[1], "cards whose `lists:` or `materials:` name it: listed_by($out.1), material_listed_on($event.card)")?;
+            "listed_by" | "material_listed_on" | "lists_name_of" | "equips_one_of" | "can_be_equipped_with" => {
+                self.arity(e, name, args, &[1], "cards whose `lists:` or `materials:` name it, or that it equips: listed_by($out.1), material_listed_on($event.card)")?;
                 if !pred {
-                    return self.err(&e.pos, "`listed_by` is a card's: use it in a filter, select(monster & listed_by($out.1), 1, $user.deck)");
+                    return self.err(&e.pos, format!("`{name}` is a card's: use it in a filter, select(monster & listed_by($out.1), 1, $user.deck)"));
                 }
                 self.op(Op::It);
                 self.want(&args[0], pred, &[Ty::Cards])?;

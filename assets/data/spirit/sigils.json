@@ -1,0 +1,12 @@
+[
+  {"id": "violet_staff", "name": "Violet Staff", "icon": "magicianstaff.png", "price": 70, "groups": ["arcana", "reflection_mirror"], "effect_text": "Spellcaster monsters you control gain 200 ATK/DEF."},
+  {"id": "endless_inkwell", "name": "Endless Inkwell", "icon": "GrimoireOfGreed.png", "price": 90, "groups": ["arcana", "spellbook"], "effect_text": "At the start of the Duel: Add 1 random Spell Card from your Deck to your hand."},
+  {"id": "mana_prism", "name": "Mana Prism", "icon": "StarsAligned.png", "price": 80, "groups": ["arcana", "spellbook"], "effect_text": "Each time you remove 1 or more Spell Counters, inflict 300 damage to your opponent."},
+  {"id": "cracked_orb", "name": "Cracked Orb", "icon": "darkorb.png", "price": 70, "groups": ["arcana", "reflection_mirror"], "effect_text": "Each time a Spellcaster monster you control is sent to the GY, inflict 300 damage to your opponent."},
+  {"id": "chalk_circle", "name": "Chalk Circle", "icon": "RitualArchive.png", "price": 70, "groups": ["arcana", "spellbook"], "effect_text": "At the start of the Duel: Add 1 random Ritual Spell Card from your Deck to your hand."},
+  {"id": "ritual_bell", "name": "Ritual Bell", "icon": "SilentRite.png", "price": 80, "groups": ["arcana", "reflection_mirror"], "effect_text": "Once per turn, if you Ritual Summon a monster: Draw 1 card."},
+  {"id": "runesmiths_hammer", "name": "Runesmith's Hammer", "icon": "UltimateArmory.png", "price": 70, "groups": ["arcana", "armory"], "effect_text": "Each time you activate an Equip Spell Card, gain 300 LP."},
+  {"id": "runed_blade", "name": "Runed Blade", "icon": "InheritedBlade.png", "price": 85, "groups": ["armory", "spellbook"], "effect_text": "Monsters you control that are equipped with an Equip Card gain 300 ATK."},
+  {"id": "quartermasters_crate", "name": "Quartermaster's Crate", "icon": "ArmoryAid.png", "price": 90, "groups": ["armory", "spellbook"], "effect_text": "At the start of the Duel: Add 1 random Equip Spell Card from your Deck to your hand."},
+  {"id": "whetstone", "name": "Whetstone", "icon": "MasterworkBlade.png", "price": 70, "groups": ["armory", "reflection_mirror"], "effect_text": "Each time an Equip Card you control is sent to the GY, inflict 300 damage to your opponent."}
+]

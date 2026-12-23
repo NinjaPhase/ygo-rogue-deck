@@ -1,0 +1,96 @@
+// The groups of Spirit Mode's sigils (assets/data/spirit/groups.json). One is
+// in a Duel while it is active; `rank()` is its Rank now, 1 to 3.
+
+sigil arcana {
+    effect {
+        label: "Each time you activate a Spell Card, place 1 Spell Counter on your Duel Spirit (max. 3).";
+        maintenance: true;
+        condition: [ when(card_activated($user)), count(spell, $event.card) > 0 ];
+        resolve: [ add_spirit_counters($user, 1) ];
+    }
+    effect {
+        label: "Spellcaster and focus monsters you control gain 100 ATK for each Spell Counter on your Duel Spirit.";
+        continuous: [ boost((race == SPELLCASTER | focus) & controlled, 100, 0, per = spirit_counters($user)) ];
+    }
+    effect {
+        label: "The maximum number of Spell Counters on your Duel Spirit becomes 6.";
+        continuous: [ spirit_holds_six_counters(rank() >= 2) ];
+    }
+    // At Rank III its player picks which as it resolves.
+    effect {
+        label: "Once per turn, you can remove 3 Spell Counters from your Duel Spirit; draw 1 card.";
+        limit: once_per_turn;
+        condition: [ rank() >= 2, spirit_counters($user) >= 3 ];
+        cost: [ remove_spirit_counters($user, 3) ];
+        resolve: [
+            if(rank() >= 3 & count(card, ($user | $opp).field) > 0, [
+                if(ask("Destroy 1 card on the field instead of drawing 1 card?"), [ destroy(select(card, 1, ($user | $opp).field)) ], [ draw($user, 1) ])
+            ], [ draw($user, 1) ])
+        ];
+    }
+}
+
+sigil armory {
+    effect {
+        label: "Warrior and focus monsters you control that are equipped with an Equip Card gain 300 ATK.";
+        continuous: [ boost((race == WARRIOR | focus) & equips > 0 & controlled, 300, 0) ];
+    }
+    effect {
+        label: "Once per turn, during your End Phase, you can add 1 Equip Spell Card from your GY to your hand.";
+        condition: [ during($user.end_phase), rank() >= 2, count(spell & equip_card & addable, $user.graveyard) > 0 ];
+        optional: true;
+        prompt: "Add 1 Equip Spell Card from your GY to your hand?";
+        limit: once_per_turn;
+        resolve: [ add_to_hand(select(spell & equip_card & addable, 1, $user.graveyard)) ];
+    }
+    effect {
+        label: "Once per turn, you can equip 1 Equip Spell Card from your Deck to 1 Warrior or focus monster you control.";
+        limit: once_per_turn;
+        condition: [ rank() >= 3, count(spell & equip_card & equips_one_of(all(face_up & (race == WARRIOR | focus), $user.monster_zone)), $user.deck) > 0 ];
+        resolve: [
+            select(spell & equip_card & equips_one_of(all(face_up & (race == WARRIOR | focus), $user.monster_zone)), 1, $user.deck, 1, select = true),
+            select(face_up & (race == WARRIOR | focus) & can_be_equipped_with($out.1), 1, $user.monster_zone, 2),
+            equip_from_deck($out.1, $out.2),
+            shuffle_deck($user)
+        ];
+    }
+}
+
+sigil spellbook {
+    effect {
+        label: "Your first Spell Card activated per turn gives focus monsters you control 300 ATK until the end of this turn.";
+        maintenance: true;
+        condition: [ when(first_spell_activated($user)) ];
+        resolve: [ boost(all(face_up & focus, $user.monster_zone), 300, 0, until = end_of_turn) ];
+    }
+    effect {
+        label: "After your first Spell Card activated per turn resolves, draw 1 card.";
+        maintenance: true;
+        condition: [ when(first_spell_resolved($user)), rank() >= 2 ];
+        resolve: [ draw($user, 1) ];
+    }
+    effect {
+        label: "After your first Spell Card activated per turn resolves, you can Set that Spell Card from your GY to your field.";
+        maintenance: true;
+        condition: [
+            when(first_spell_resolved($user)),
+            rank() >= 3,
+            count(spell & owned, $event.card) > 0,
+            count(field, $event.card) > 0 | free_spell_trap_zones($user) > 0
+        ];
+        resolve: [ if(ask("Set that Spell Card from your GY to your field?"), [ set_card($event.card) ]) ];
+    }
+}
+
+sigil reflection_mirror {
+    // The Rank as it resolves says how many, and of what.
+    effect {
+        label: "Once per turn, if a focus monster you control is sent to the GY: You can destroy 1 Spell/Trap Card on the field.";
+        condition: [ when(field_monster_sent_to_graveyard($user)), count(focus, $event.card) > 0 ];
+        optional: true;
+        prompt: "Destroy cards on the field with Reflection Mirror?";
+        limit: once_per_turn;
+        cost: [ needs(all(spell | trap | rank() >= 3, ($user | $opp).field)) ];
+        resolve: [ destroy(select(spell | trap | rank() >= 3, lower_of(rank(), 2), ($user | $opp).field, up_to = true)) ];
+    }
+}

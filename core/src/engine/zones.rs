@@ -105,6 +105,10 @@ impl Duel {
 
     pub(super) fn take(&mut self, r: CardRef, ev: &mut Vec<Event>) -> Option<(Card, bool)> {
         let taken = self.take_from(r, ev);
+        // An Equip Card on its way somewhere: only this step's.
+        if let Some((moved, _)) = &taken {
+            self.lasting.sigils.leaving_equips.retain(|&(u, _)| u != moved.uid || is_field(r.loc));
+        }
         // Night Assailant: a card taken from a hand, on its way to the GY.
         if let Some((moved, _)) = &taken {
             self.lasting.from_hand.retain(|&u| u != moved.uid);
@@ -200,6 +204,10 @@ impl Duel {
                 // link (Call of the Haunted).
                 if s.equipped_to.is_some() && !s.tie.link && s.position.is_face_up() {
                     self.equip_news(p, s.card, true);
+                    if !self.no_sigils() {
+                        self.lasting.sigils.leaving_equips.retain(|&(u, _)| u != s.uid);
+                        self.lasting.sigils.leaving_equips.push((s.uid, p));
+                    }
                 }
                 if let Some(m) = s.equipped_to.and_then(|t| self.find(t)) {
                     if s.tie.ends_with && !s.tie.bound_leaves {
@@ -359,6 +367,14 @@ impl Duel {
             // a cost.
             let by_opp = self.effect_player == Some(opponent(owner)) && !self.lasting.sigils.paying && !self.sigil_resolving();
             self.sigils_hear(crate::script::op::event::TO_GRAVEYARD, owner, u16::from(from_field) | u16::from(by_opp) << 1, Some(at), News::default());
+            // Whoever controlled it, whosever GY it is.
+            if let Some(p) = from_monsters_of {
+                self.sigils_hear(crate::script::op::event::FIELD_MONSTER_TO_GRAVEYARD, p, 0, Some(at), News::default());
+            }
+        }
+        if let Some(i) = self.lasting.sigils.leaving_equips.iter().position(|&(u, _)| u == moved.uid) {
+            let (_, p) = self.lasting.sigils.leaving_equips.remove(i);
+            self.sigils_hear(crate::script::op::event::EQUIP_CARD_TO_GRAVEYARD, p, 0, Some(at), News::default());
         }
         if from_monsters_of.is_some()
             && let Some(i) = self.leaving_same_type.iter().position(|&c| c == card)

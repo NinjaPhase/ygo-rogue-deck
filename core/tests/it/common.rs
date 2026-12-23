@@ -213,6 +213,19 @@ pub fn rogue_data() -> duel_core::rogue::RogueData {
     DATA.get_or_init(|| RogueData::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data/rogue")).unwrap()).clone()
 }
 
+/// Spirit Mode's data.
+pub fn spirit_data() -> duel_core::rogue::RogueData {
+    use duel_core::rogue::RogueData;
+    const DATA_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/data");
+    static DATA: OnceLock<RogueData> = OnceLock::new();
+    DATA.get_or_init(|| RogueData::load_spirit(format!("{DATA_DIR}/rogue"), format!("{DATA_DIR}/spirit")).unwrap()).clone()
+}
+
+/// The ids scripts may name: both modes'.
+pub fn script_ids() -> duel_core::script::SigilIds {
+    rogue_data().script_ids_with(&spirit_data())
+}
+
 /// The sigils and curses `ids`, as a Duel takes them (`DuelConfig::sigils`),
 /// in that order: `frailty+` for a curse's amplified version. One with no
 /// script fails the test.

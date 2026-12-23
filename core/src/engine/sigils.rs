@@ -126,6 +126,12 @@ pub(super) struct SigilState {
     equips_heard: usize,
     /// The names each player can't activate cards or effects of any more.
     name_locks: Vec<(PlayerId, String)>,
+    /// The Spell Counters on each player's Duel Spirit.
+    pub(super) spirit_counters: [u32; 2],
+    /// The first Spell Card each player activated, in which turn.
+    pub(super) first_spells: [Option<(u32, Option<Tracked>)>; 2],
+    /// The Equip Cards on their way from the field, and who controlled each.
+    pub(super) leaving_equips: Vec<(crate::pile::Uid, PlayerId)>,
     /// How often a sigil kept LP that became 0 from ending the Duel.
     pub(super) saves: u32,
 }
@@ -589,6 +595,9 @@ impl Duel {
             found.extend(self.sigils_answering(event::ACTIVATED, player, 0, Some(source), News::default()));
             if card {
                 found.extend(self.sigils_answering(event::CARD_ACTIVATED, player, 0, Some(source), News::default()));
+            }
+            if self.first_spell(li) {
+                found.extend(self.sigils_answering(event::FIRST_SPELL_ACTIVATED, player, 0, Some(source), News::default()));
             }
         }
         self.lasting.sigils.heard = self.chain.len();
