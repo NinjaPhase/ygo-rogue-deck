@@ -1,0 +1,32 @@
+{
+  "name": "How sigils and curses are shown working",
+  "desc": "Yours show in the roll call as the Duel opens. End Phase with no hand: Second Wind (once per Duel) is drawn on the mat, then turns to stone; Eternal Flame docks beside your LP; Tax's skull creeps in from the edges. Your opponent's End Phase: Typhoon. Your next Standby Phase: Healing Spring, Photosynthesis, Spring Growth and Patient Guardian line up, numbered as you ordered them. Fusion Time (Sigils, RB) swings out. Duel Information lists Second Wind as used up.",
+  "seed": 7,
+  "round": 2,
+  "character": "yami_yugi",
+  "lp": 6000,
+  "sigils": ["healing_spring", "photosynthesis", "spring_growth", "patient_guardian", "eternal_flame", "second_wind", "typhoon", "fusion_time"],
+  "curses": ["tax", "time_limit"],
+  "opponent": "seto_kaiba",
+  "opponent_deck": 0,
+  "board": {
+    "turn": 3,
+    "active": "you",
+    "phase": "main1",
+    "you": {
+      "hand": [],
+      "extra": ["Flame Swordsman"],
+      "monsters": [
+        { "card": "Flame Manipulator", "pos": "def" },
+        { "card": "Masaki the Legendary Swordsman", "pos": "def" },
+        { "card": "Firegrass", "pos": "def" }
+      ],
+      "spell_traps": [{ "card": "Trap Hole" }]
+    },
+    "them": {
+      "hand": [],
+      "monsters": [{ "card": "Mystical Elf", "pos": "def" }],
+      "spell_traps": [{ "card": "Swords of Revealing Light" }]
+    }
+  }
+}

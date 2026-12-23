@@ -883,3 +883,24 @@ fn a_token_pointed_at_keeps_its_own_artwork() {
     b.duel.players[HUMAN].monsters[1] = None;
     assert_eq!(b.detail_token(), Some((73915051, 1)));
 }
+
+#[test]
+fn sigils_ordered_in_one_phase_go_on_the_chain_together() {
+    let mut b = sigil_battle(&["eternal_flame", "bottomless_draw", "eternal_flame"], &[], &[]);
+    bare(&mut b, &[]);
+    let shown = |b: &Battle| b.duel.chain().len();
+    b.apply(b.phase_action(Phase::End).unwrap());
+    for _ in 0..20 {
+        if matches!(b.duel.prompt().kind, PromptKind::Declare { .. }) {
+            assert_eq!(shown(&b), 0, "ordered first");
+            b.apply(Action::Declare { index: 0 });
+        } else if b.duel.turn_player != HUMAN {
+            break;
+        } else {
+            b.tick();
+            assert!(b.duel.turn_player != HUMAN || shown(&b) == 0, "one tick puts them all on");
+        }
+    }
+    assert_eq!(b.duel.players[AI_SEAT].lp, 8000 - 400);
+    assert_eq!(b.duel.players[HUMAN].hand.len(), 1);
+}

@@ -30,7 +30,7 @@ pub(super) fn tone(kind: CastKind) -> Lights {
 
 /// The spot on the field for the card at `r`: a hand's is before its
 /// player.
-fn spot(r: CardRef) -> P2 {
+pub(super) fn spot(r: CardRef) -> P2 {
     zone_rect(r).map_or((FIELD_X, if r.player == HUMAN { 1.3 } else { -1.3 }), |z| z.center())
 }
 

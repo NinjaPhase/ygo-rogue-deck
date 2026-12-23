@@ -273,7 +273,13 @@ fn sigil_badge(sigils: &[(SigilBadge, String)], open: bool, glyphs: &Path, cx: &
 /// its effect (a cursed one's boon and curse), a lime edge (red if cursed).
 /// `theirs`: whose, when it isn't the human's.
 pub(super) fn drawer_row(dir: &Path, s: &SigilDef, text: &str, theirs: Option<String>) -> Div {
-    let edge = if s.cursed { theme::c(theme::BLOOD) } else { theme::c(theme::LIME) };
+    sigil_row(dir, s, text, theirs, None)
+}
+
+/// [`drawer_row`], and `off`: why the sigil does nothing (more) in this
+/// Duel. It is grey then, as its medal went.
+pub(super) fn sigil_row(dir: &Path, s: &SigilDef, text: &str, theirs: Option<String>, off: Option<&str>) -> Div {
+    let edge = if off.is_some() { theme::muted() } else if s.cursed { theme::c(theme::BLOOD) } else { theme::c(theme::LIME) };
     let effect = match s.parts() {
         Some((boon, curse)) => crate::screens::rogue::cursed_parts(boon, curse, 12.0).into_any_element(),
         None => div().w_full().text_size(px(12.0)).line_height(px(16.0)).text_color(theme::muted()).child(text.to_string()).into_any_element(),
@@ -296,7 +302,7 @@ pub(super) fn drawer_row(dir: &Path, s: &SigilDef, text: &str, theirs: Option<St
                 .border_1()
                 .border_color(if s.cursed { theme::ca(theme::BLOOD, 0.6) } else { theme::cya(0.38) })
                 .bg(theme::ca(0x041c28, 0.85))
-                .child(crate::screens::rogue::sigil_icon(dir, s, 34.0)),
+                .child(crate::screens::rogue::sigil_icon(dir, s, 34.0).grayscale(off.is_some()).opacity(if off.is_some() { 0.55 } else { 1.0 })),
         )
         .child(
             v_flex()
@@ -311,7 +317,8 @@ pub(super) fn drawer_row(dir: &Path, s: &SigilDef, text: &str, theirs: Option<St
                         .children(s.cursed.then(|| cy::ico("skull", 14.0).text_color(theme::c(theme::BLOOD)))),
                 )
                 .children(theirs.map(|w| h_flex().child(cy::tag(&w, theme::ca(0xa3123a, 1.0), white()))))
-                .child(effect),
+                .children(off.map(|why| h_flex().child(cy::tag(why, theme::ca(theme::BLOOD, 0.35), theme::fg()).child(cy::ico("lock", 12.0)))))
+                .child(div().w_full().when(off.is_some(), |d| d.opacity(0.5)).child(effect)),
         )
 }
 

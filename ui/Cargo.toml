@@ -7,7 +7,7 @@ edition.workspace = true
 duel_core = { path = "../core" }
 card_face = { path = "../card_face" }
 gpui-kit = "1"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 wgpu = "31"
 pollster = "1"
 bytemuck = { version = "1", features = ["derive"] }

@@ -153,3 +153,41 @@ fn an_effect_with_no_chain_says_it_applies() {
     let applied: Vec<_> = ev.iter().filter(|e| matches!(e, Event::SigilApplied { .. })).collect();
     assert_eq!(applied, [&Event::SigilApplied { player: 1, card }]);
 }
+
+/// How the duel screen shows each: every turn, once per Duel, or in answer
+/// to something; and what is used up.
+#[test]
+fn a_sigil_says_how_it_last_worked() {
+    let used = |d: &Duel, p: usize, i: usize| d.sigil_use(d.players[p].sigils[i].id);
+    let mut d = sigil_duel(&["healing_spring", "phoenix_feather"], &[]);
+    assert_eq!(used(&d, 0, 1), None, "not yet");
+    to_phase(&mut d, Phase::End);
+    run(&mut d);
+    // Their turn, then the Standby Phase of ours.
+    while used(&d, 0, 0).is_none() {
+        to_phase(&mut d, Phase::End);
+        run(&mut d);
+    }
+    assert_eq!(used(&d, 0, 0), Some(SigilUse { manner: SigilManner::Routine, spent: false }));
+    // Once per Duel, and it has no other effect.
+    let mut d = sigil_duel(&["second_wind"], &[]);
+    d.players[0].hand.clear();
+    to_phase(&mut d, Phase::End);
+    run(&mut d);
+    assert_eq!(used(&d, 0, 0), Some(SigilUse { manner: SigilManner::Once, spent: true }));
+}
+
+/// A seed's board is laid over a Duel whose sigils stay: no card on it is
+/// taken for one of them (a sigil's use was once counted as a Deck card's).
+#[test]
+fn a_seeds_cards_are_not_mistaken_for_its_sigils() {
+    use duel_core::scenario::setup::{Setup, build_with};
+    let mine = ["eternal_flame", "second_wind", "healing_spring"];
+    let cfg = DuelConfig { sigils: [sigil_cards(&mine), vec![]], ..Default::default() };
+    let mut setup = Setup { turn: 3, ..Default::default() };
+    setup.players[0].deck = Some(vec![SILVER_FANG; 40]);
+    let mut d = build_with(db(), &setup, cfg).unwrap();
+    to_phase(&mut d, Phase::End);
+    run(&mut d);
+    assert_eq!(d.sigil_use(d.players[0].sigils[1].id), Some(SigilUse { manner: SigilManner::Once, spent: true }));
+}

@@ -230,6 +230,7 @@ fn playing(b: &Battle, now: Instant) -> Option<ClashView> {
         CueKind::Turn(t) => Some(ClashView { playing: Playing::Turn(t.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
         CueKind::Control(c) => Some(ClashView { playing: Playing::Control(*c), ms, lights: [of(c.from.card); 2], tokens: Vec::new() }),
         CueKind::Travel(t) => Some(ClashView { playing: Playing::Travel(t.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
+        CueKind::Sigil(s) => Some(ClashView { playing: Playing::Sigil(s.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
         CueKind::Shuffle(who) => Some(ClashView { playing: Playing::Shuffle(*who), ms, lights: [of(0); 2], tokens: Vec::new() }),
         _ => None,
     }
@@ -259,7 +260,7 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
     }
     match b.fx.current(now) {
         Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
-        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::CutIn(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_) | CueKind::Travel(_) | CueKind::Shuffle(_), _)) => v.clash = clash_view(b, now),
+        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::CutIn(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_) | CueKind::Travel(_) | CueKind::Shuffle(_) | CueKind::Sigil(_), _)) => v.clash = clash_view(b, now),
         Some((CueKind::Life(l), _)) => v.life = b.fx.current_ms(now).map(|(_, ms)| (l.clone(), ms)),
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),

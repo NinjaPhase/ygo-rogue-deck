@@ -5,8 +5,8 @@
 //! comes off. Everything is worked out from the time alone. Summons are
 //! drawn the same way, in [`summon`], activations in [`cast`], what
 //! changes a monster in [`alter`], what an effect destroys in [`ruin`], cards on their
-//! way between the field, the hands and the piles in [`travel`], and
-//! effect damage and gained LP in [`life`].
+//! way between the field, the hands and the piles in [`travel`],
+//! effect damage and gained LP in [`life`], and sigils in [`sigil`].
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::OnceLock;
@@ -19,13 +19,14 @@ use super::math::{Vec3, v3};
 use super::textures::Textures;
 use super::layout::Placement;
 use super::{HUMAN, arrow_ends, hud, zone_rect};
-use crate::fx::{Cast, Clash, Control, Equipped, LinkView, Ruin, Stamp, StatChange, Travel, Turned, Wreck};
+use crate::fx::{Cast, Clash, Control, Equipped, LinkView, Ruin, SigilCue, Stamp, StatChange, Travel, Turned, Wreck};
 
 pub mod ace;
 pub mod alter;
 pub mod cast;
 pub mod life;
 mod ruin;
+pub mod sigil;
 pub mod summon;
 mod travel;
 pub use travel::draw_flights;
@@ -90,6 +91,9 @@ pub enum Playing {
     Travel(Travel),
     /// Whose Decks are shuffled.
     Shuffle([bool; 2]),
+    /// Sigils at work: here what they do on the mat, their medals over the
+    /// HUD ([`sigil::draw_medals`]).
+    Sigil(SigilCue),
 }
 
 /// The battle or Summon on the field now.
@@ -116,7 +120,7 @@ impl ClashView {
             Playing::Ruin(x) => x.cards.iter().any(|c| c.wreck.ghost.at == r),
             Playing::Summon(s) => s.summon.cards.iter().any(|c| c.at == r),
             Playing::Cast(c) => c.at == r,
-            Playing::Field(_) | Playing::CutIn(_) => false,
+            Playing::Field(_) | Playing::CutIn(_) | Playing::Sigil(_) => false,
             Playing::Stamp(s) => s.at == r,
             Playing::Equip(e) => e.from == r || e.to.at == r,
             Playing::Stats(cs) => cs.iter().any(|c| c.body.at == r),
@@ -298,6 +302,7 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
         Playing::Control(c) => d.control(c, view.ms),
         Playing::Travel(t) => d.travel(t, view.ms, left),
         Playing::Shuffle(who) => d.shuffle(*who, view.ms),
+        Playing::Sigil(s) => d.sigil_mat(s, view.ms),
     }
     d.items
 }

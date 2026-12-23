@@ -54,6 +54,20 @@ pub struct SigilBadge {
     pub def: Option<duel_core::rogue::SigilDef>,
 }
 
+impl SigilBadge {
+    /// How it looks as it works.
+    pub fn medal(&self) -> crate::fx::Medal {
+        crate::fx::Medal {
+            icon: self.def.as_ref().map(|_| self.icon.clone()),
+            name: self.name.clone(),
+            // (Some work from their victim's side.)
+            owner: if self.curse { AI_SEAT } else { self.owner },
+            curse: self.curse,
+            cursed: self.def.as_ref().is_some_and(|d| d.cursed),
+        }
+    }
+}
+
 /// The duel information screen's tabs (LB / RB).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LogTab {
@@ -207,6 +221,11 @@ pub struct Battle {
 
 impl Battle {
     pub fn new(duel: Duel, events: Vec<Event>, ai: RuleAgent, opponent_name: String) -> Self {
+        Self::with_sigils(duel, events, ai, opponent_name, Vec::new())
+    }
+
+    /// [`Battle::new`], its players having these sigils and curses.
+    pub fn with_sigils(duel: Duel, events: Vec<Event>, ai: RuleAgent, opponent_name: String, sigils: Vec<SigilBadge>) -> Self {
         let lp = [0, 1].map(|p| duel.players[p].lp);
         let stats = DuelStats::new(lp[AI_SEAT]);
         let mut b = Self {
@@ -255,10 +274,35 @@ impl Battle {
             pick_tab: None,
             pick_order: Vec::new(),
         };
+        b.set_sigils(sigils);
         let players = b.duel.players.clone();
+        b.learn(&events);
         b.fx.push_events(&events, &players, &players);
         b.record_step(None, vec![Seg::Text("Duel start".into())], &events, &players);
         b
+    }
+
+    /// The sigils and curses of both players, the human's first.
+    pub fn set_sigils(&mut self, sigils: Vec<SigilBadge>) {
+        self.fx.know_sigils(sigils.iter().map(|s| (s.card, s.medal())));
+        self.sigils = sigils;
+    }
+
+    /// Tell the effects what the cards in `events` are, and how the sigils
+    /// in them work.
+    fn learn(&mut self, events: &[Event]) {
+        for e in events {
+            if let Event::Activate { card, .. } | Event::Applies { card, .. } = e
+                && let Some(c) = self.duel.card(*card)
+            {
+                self.fx.learn(*card, c.kind);
+            }
+            if let Event::Activate { card, .. } | Event::SigilApplied { card, .. } | Event::SavedAtZero { card, .. } = e
+                && let Some(does) = self.duel.sigil_use(*card)
+            {
+                self.fx.learn_sigil(*card, does);
+            }
+        }
     }
 
     /// Rebuild a duel left mid-way: its log and reward stats as they were,
@@ -369,7 +413,21 @@ impl Battle {
             if let [a @ Action::Activate { targets, .. }] = legal.as_slice()
                 && targets.is_empty()
             {
+                let mut steps = self.duel.step_count();
                 self.apply(a.clone());
+                // Sigils ordered one after another go on the chain together,
+                // for their medals to line up.
+                while source.loc == Location::Sigil
+                    && self.duel.step_count() > steps
+                    && !self.duel.is_over()
+                    && let Prompt { player: HUMAN, kind: PromptKind::ChooseTargets { source }, .. } = self.duel.prompt()
+                    && source.loc == Location::Sigil
+                    && let [a @ Action::Activate { targets, .. }] = self.legal().as_slice()
+                    && targets.is_empty()
+                {
+                    steps = self.duel.step_count();
+                    self.apply(a.clone());
+                }
                 return true;
             }
             self.selection = Some(Selection { forced: true, ..Selection::targets(source, legal) });
@@ -494,13 +552,7 @@ impl Battle {
                     r.after(p, &self.duel, &events);
                     r.finish(&self.duel);
                 }
-                for e in &events {
-                    if let Event::Activate { card, .. } | Event::Applies { card, .. } = e
-                        && let Some(c) = self.duel.card(*card)
-                    {
-                        self.fx.learn(*card, c.kind);
-                    }
-                }
+                self.learn(&events);
                 self.fx.push_events(&events, &players_before, &self.duel.players);
                 let changes = self
                     .figures()
@@ -652,6 +704,11 @@ impl Battle {
     /// The badge of the sigil or curse whose card is `id` (either player's).
     pub fn sigil_badge(&self, id: CardId) -> Option<&SigilBadge> {
         self.sigils.iter().find(|s| s.card == id)
+    }
+
+    /// Whether the sigil `s` is used up: it does nothing more in this Duel.
+    pub fn sigil_spent(&self, s: &SigilBadge) -> bool {
+        self.duel.sigil_use(s.card).is_some_and(|u| u.spent)
     }
 
     /// Whose a sigil or curse is, as its face says: "Yours", or the

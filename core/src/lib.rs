@@ -28,7 +28,7 @@ pub mod update;
 pub use action::{Action, AttackTarget};
 pub use ai::{Agent, Decision, ExecutorKind, PassAgent, RuleAgent};
 pub use card::{CardData, CardDb, CardId, CardSet, DeckFile, DeckList, Link, PackOdds, Rarity, Region, Relation};
-pub use engine::{Duel, DuelConfig, SigilCard, Marks, Timer, PickProgress, Prompt, PromptKind, SIGIL_ID_BASE};
+pub use engine::{Duel, DuelConfig, SigilCard, Marks, Timer, PickProgress, Prompt, PromptKind, SIGIL_ID_BASE, SigilManner, SigilUse};
 pub use event::Event;
 pub use phase::Phase;
 pub use save::{Mode, SaveData, SaveStore, SlotInfo, StartKind};

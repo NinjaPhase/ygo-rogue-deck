@@ -9,7 +9,9 @@
 //! ```text
 //! {"cmd":"state"}                         what's on screen (see below)
 //! {"cmd":"press","button":"a"}            a, b, x, y, start, select, lb, rb
-//!                                         ("hold_ms":600: held that long)
+//!                                         ("hold_ms":600: held that long;
+//!                                         "settle":false: answers right away,
+//!                                         for shots of what follows)
 //! {"cmd":"nav","dir":"down","times":2}    up, down, left, right
 //! {"cmd":"focus","target":"Rogue Mode"}   highlight a target by its id
 //!                                         ("press":"a" also presses it)
@@ -344,6 +346,12 @@ async fn serve(window: AnyWindowHandle, view: Entity<AppView>, rx: Receiver<Cmd>
                         let _ = input(window, &view, vec![PadEvent::Press(b)], cx).await;
                         sleep(cx, Duration::from_millis(ms)).await;
                         input(window, &view, vec![PadEvent::Release(b)], cx).await
+                    }
+                    None if cmd.get("settle").and_then(Value::as_bool) == Some(false) => {
+                        let pressed = [PadEvent::Press(b), PadEvent::Release(b)]
+                            .into_iter()
+                            .try_for_each(|ev| cx.update_window(window, |_, w, cx| view.update(cx, |v, cx| v.control_pad(ev, w, cx))));
+                        pressed.map(|()| json!({ "state": state(&view, cx) })).map_err(|e| e.to_string())
                     }
                     None => {
                         let evs = (0..times).flat_map(|_| [PadEvent::Press(b), PadEvent::Release(b)]).collect();

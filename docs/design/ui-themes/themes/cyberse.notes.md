@@ -125,7 +125,7 @@ Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has 
 - **Rituals** take their Tributes from the hand or field, never the Deck. Fusion materials too: one from each here.
 - **Colours:** green Spell, magenta Trap, amber monster effect, gold Tribute, purple Fusion and Special Summon, blue Ritual, violet Graveyard, white and black banished, lime gains, red losses, targets and negation.
 
-## Sigil effects (not chosen yet)
+## Sigil effects (activations in the game; the rest not chosen yet)
 Lab: `sigil-fx.html`; the generic effects are in `sigil-fx.js`, the sigils with their own in `sigil-fx-special.js`. It runs on `card-fx.js` (`window.FX_LAB`) with the same field, cards and colours. ★ is a suggestion, not a choice, except Relic Seal's. Sheets: `python card_fx_shoot.py --sigils` into `shots/sigil-fx/`.
 
 - **A sigil never looks like a card:** a hexagonal medal with its icon, out from behind its owner's LP box and back. Cyan rim yours, magenta the opponent's, red and cracked a cursed sigil, red with a skull a curse.
@@ -134,7 +134,8 @@ Lab: `sigil-fx.html`; the generic effects are in `sigil-fx.js`, the sigils with 
 - **Generic:** activates, curse, several at once, Duel start, targets, used up; ATK / DEF, Special Summon, Tokens, Deck to hand, destroys, damage, gain LP; damage stopped, damage cut down, negates, a monster saved.
 - **Their own:** Phoenix Feather (and Sacred Phoenix), Retribution Ward, Straw Doll, Doomsday Clock, Chaos Orb, Four Elements, Immortal Dark Magic, Reversed Remedy, The Third Gate, Narrow Gate, Fusion Gate, Inferno Crown, Eye of the Typhoon, Solemn Relic, Undying Legion.
 - **Relic Seal** (the curse that negates half of your sigils, or all when amplified), at the start of the Duel: **Chained up, chosen 2026-12-23** (over Blackout and Wax seals). A sealed sigil is grey with a chain and padlock, its icon still in sight. `curse::sealed_now` says which are sealed; they never go in the Duel, so the UI has to ask the run.
-- **Core has no event yet** for damage a sigil stopped or cut, a monster it saved, or a sigil used up. Several at once needs a phase's events gathered first.
+- **In the game (2026-12-23):** the whole Activations group and Chained up. What plays: `ui/src/fx/sigil.rs` (`SigilShow`); how it is drawn: `ui/src/scene/clash/sigil.rs`; how a sigil last worked and whether it is used up: `Duel::sigil_use`. Dock is for what happens in a phase, Brand for once per Duel, Rise for the rest; a curse seeps in from the edges in a phase and cracks otherwise. Three or more of a player's in one phase line up, numbered when they are a chain. Used up: turns to stone after the chain. Duel Information greys a sealed or used-up sigil and says which. Seeds: `seeds/sigil_activations.json`, `seeds/relic_seal.json`. A sigil that is negated still has the old big card.
+- **Core has no event yet** for damage a sigil stopped or cut, or a monster it saved.
 
 ## Duelist unlocked
 Mockups: `unlock`, `unlock-feat`, `unlock-two` (unlock.js / unlock.css).

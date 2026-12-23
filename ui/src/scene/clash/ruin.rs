@@ -86,8 +86,10 @@ impl Draw<'_> {
         // Across the soft dot's middle, side to side.
         for q in sides.windows(2) {
             let at = [q[0][0], q[1][0], q[1][1], q[0][1]];
+            // (A solid one is all mid-texture: see `Font::sync`.)
+            let across = if s.soft { [0.0, 0.0, 1.0, 1.0] } else { [0.5; 4] };
             self.items.push(DrawItem::Poly {
-                verts: at.iter().zip([0.0, 0.0, 1.0, 1.0]).map(|(p, u)| (self.cam.clip_screen(p.0, p.1), [u, 0.5])).collect(),
+                verts: at.iter().zip(across).map(|(p, u)| (self.cam.clip_screen(p.0, p.1), [u, 0.5])).collect(),
                 tex: s.soft.then_some(self.dot),
                 tint: [s.c[0], s.c[1], s.c[2], s.a],
                 blend: s.blend,

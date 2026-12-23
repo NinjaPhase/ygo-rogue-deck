@@ -20,12 +20,14 @@ mod alter;
 mod cast;
 mod life;
 mod ruin;
+mod sigil;
 mod travel;
 pub use ace::{Ace, Element, face};
 pub use alter::{Body, Control, Equipped, StatChange, Turned, Worn};
 pub use cast::{FieldTurn, Cast, CastKind, LinkView, Linked, Stamp, UNLINK};
 pub use life::{Life, LpChange};
 pub use ruin::{How, Ruin, Ruined};
+pub use sigil::{Medal, SigilCue, SigilShow};
 #[cfg(test)]
 pub use travel::SHUFFLE;
 pub use travel::{Travel, Traveller, Way, shown_waiting};
@@ -73,6 +75,8 @@ pub enum ShowStyle {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum CueKind {
+    /// Sigils or curses at work.
+    Sigil(SigilCue),
     /// Text sliding across the field: a new turn or phase, the result.
     Banner(String),
     /// A card shown big; `glow` is the zone that lights up (activations).
@@ -621,6 +625,14 @@ pub struct Fx {
     /// What was, before a card's effect applied with no chain: it is again
     /// after that one's damage.
     applied: Option<Option<ruin::Cause>>,
+    /// How the Duel's sigils and curses look (see [`Fx::know_sigils`]), and
+    /// what each did last.
+    medals: HashMap<CardId, Medal>,
+    sigil_uses: HashMap<CardId, SigilUse>,
+    /// Sigils used up in the chain so far.
+    used_up: Vec<CardId>,
+    /// Counts the phases.
+    phase_no: u32,
 }
 
 impl Fx {
@@ -652,6 +664,10 @@ impl Fx {
             stamped: Vec::new(),
             cause: None,
             applied: None,
+            medals: HashMap::new(),
+            sigil_uses: HashMap::new(),
+            used_up: Vec::new(),
+            phase_no: 0,
         }
     }
 
@@ -751,6 +767,16 @@ impl Fx {
                 CueKind::Summon(ref s) => self.timed = s.sounds(),
                 CueKind::CutIn(_) => self.timed = Ace::cut_in_sounds(),
                 CueKind::Stamp(ref s) => self.timed = s.sounds(),
+                CueKind::Sigil(ref s) => {
+                    self.timed = s.sounds();
+                    for &link in s.links() {
+                        match link {
+                            0 => {}
+                            1 => self.shown.clear(),
+                            _ => self.chained = true,
+                        }
+                    }
+                }
                 CueKind::Field(FieldTurn { card: Some(_), .. }) => self.timed = vec![(0.0, Sfx::PackSwell, 1.0, 1.0), (60.0, Sfx::Whoosh, 0.8, 0.7)],
                 CueKind::Cast(ref c) => {
                     self.timed = c.sounds();
@@ -977,6 +1003,7 @@ impl Fx {
             }
             Some((CueKind::Ruin(r), ms)) => return jolted(r.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Life(l), ms)) => return jolted(l.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
+            Some((CueKind::Sigil(s), ms)) => return jolted(s.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Equip(_), ms)) => return jolted([(ms - Equipped::HIT, 4.0)].into_iter()),
             Some((CueKind::Control(c), ms)) => return jolted([c.jolt()].into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Stamp(s), ms)) => return jolted(s.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
@@ -1230,6 +1257,9 @@ impl Fx {
         };
         for (i, e) in events.iter().enumerate() {
             self.blame(e);
+            if matches!(e, Event::TurnStart { .. } | Event::PhaseChanged { .. }) {
+                self.phase_no += 1;
+            }
             let mut cue = match e {
                 Event::DuelStart { .. } => continue,
                 Event::TurnStart { player, .. } => {
@@ -1374,6 +1404,10 @@ impl Fx {
                         let dur = cast.dur();
                         self.queue.push_back(Cue::new(CueKind::Cast(cast), dur, None));
                         self.queue.extend(spent.map(travel::to_pile));
+                        continue;
+                    }
+                    if sigil {
+                        self.sigil(p, *card, *link, aimed.into_iter().map(|t| t.0).collect());
                         continue;
                     }
                     Cue::new(
@@ -1554,9 +1588,14 @@ impl Fx {
                     )
                 }
                 // No chain, so nothing else says which it is.
-                Event::SigilApplied { card, .. } => sigil_shown(*card),
+                Event::SigilApplied { player, card } => {
+                    self.sigil(*player, *card, 0, Vec::new());
+                    continue;
+                }
                 Event::SavedAtZero { player, card, lp, .. } => {
-                    self.queue.push_back(sigil_shown(*card));
+                    self.sigil(*player, *card, 0, Vec::new());
+                    self.used_up.push(*card);
+                    self.used_up.dedup();
                     lp_now[*player] = *lp;
                     self.life(false, LpChange { player: *player, from: 0, to: *lp }, false);
                     continue;
@@ -1871,6 +1910,8 @@ impl Fx {
         if chain_over {
             self.stamped.clear();
         }
+        // (Nor once the Duel is over.)
+        self.sigils_done(!self.links.is_empty() || events.iter().any(|e| matches!(e, Event::DuelEnd { .. })));
     }
 
     /// The monster at `at` turns to lie as `now` (Defense Position,
@@ -1935,11 +1976,6 @@ fn tributed(events: &[Event]) -> Vec<(PlayerId, CardId)> {
         .collect();
     out.reverse();
     out
-}
-
-/// A sigil's or curse's face, shown big as its effect starts.
-fn sigil_shown(card: duel_core::CardId) -> Cue {
-    Cue::new(CueKind::Showcase { card, style: ShowStyle::Activate, glow: None, at: None, token_from: None }, ACTIVATE, Some(Sfx::Activate))
 }
 
 /// The pile `card` went to: its owner's GY or banished pile (`player`'s
@@ -2111,7 +2147,8 @@ mod tests {
         let mut fx = Fx::new([8000, 8000]);
         fx.push_events(&events, &before, &before);
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
-        assert_eq!(kinds, vec![CueKind::Showcase { card, style: ShowStyle::Activate, glow: None, at: None, token_from: None }]);
+        let medal = Medal { owner: 1, ..Medal::default() };
+        assert_eq!(kinds, vec![CueKind::Sigil(SigilCue { show: SigilShow::Rise { link: 1, targets: vec![] }, medals: vec![medal] })]);
     }
 
     fn battled(target: Option<(usize, CardId)>, atk: i32, against: i32) -> Event {

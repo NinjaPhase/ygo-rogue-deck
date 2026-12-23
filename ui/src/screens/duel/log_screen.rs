@@ -265,13 +265,19 @@ impl AppView {
             if held.is_empty() {
                 return list.child(empty("No sigils yet."));
             }
-            return list.children(held.into_iter().map(|s| super::panels::drawer_row(dir, s, &run.sigil_text(data, None, s), None)));
+            let sealed = rogue::sealed_now(run, data);
+            return list.children(held.into_iter().enumerate().map(|(i, s)| {
+                let text = run.sigil_text(data, None, s);
+                let used = || b.sigils.iter().any(|x| x.owner == HUMAN && x.def.as_ref().is_some_and(|d| d.id == s.id) && b.sigil_spent(x));
+                let off = if sealed.contains(&i) { Some("Sealed by Relic Seal") } else { used().then_some("Used up") };
+                super::panels::sigil_row(dir, s, &text, None, off)
+            }));
         }
         let mine: Vec<_> = b.sigils.iter().filter(|s| s.owner == HUMAN).collect();
         if mine.is_empty() {
             return list.child(empty("No sigils in this duel."));
         }
-        list.children(mine.into_iter().map(|s| sigil_row(dir, s)))
+        list.children(mine.into_iter().map(|s| sigil_row(dir, s, b.sigil_spent(s))))
     }
 
     /// The opponent's curses (a Shadow Duel's), and any sigils of theirs in
@@ -293,7 +299,7 @@ impl AppView {
         // Sigils in the opponent's sigil zone: a sigil of theirs, or a
         // curse's duel card when the curses aren't listed above.
         for s in b.sigils.iter().filter(|s| s.owner == AI_SEAT && !(s.curse && tallied)) {
-            list = list.child(sigil_row(&self.paths.sigils, s));
+            list = list.child(sigil_row(&self.paths.sigils, s, b.sigil_spent(s)));
             any = true;
         }
         if !any {
@@ -493,10 +499,11 @@ fn line_row(b: &Battle, l: &LogLine) -> Div {
         )
 }
 
-/// A sigil or curse in the duel, in the information tab.
-fn sigil_row(dir: &std::path::Path, s: &crate::battle::SigilBadge) -> Div {
+/// A sigil or curse in the duel, in the information tab. `spent`: it does
+/// nothing more in this Duel.
+fn sigil_row(dir: &std::path::Path, s: &crate::battle::SigilBadge, spent: bool) -> Div {
     match &s.def {
-        Some(def) => super::panels::drawer_row(dir, def, &s.text, None),
+        Some(def) => super::panels::sigil_row(dir, def, &s.text, None, spent.then_some("Used up")),
         None => badge_row(&s.name, &s.text, s.curse, None),
     }
 }

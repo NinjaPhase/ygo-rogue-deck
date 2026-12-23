@@ -155,8 +155,9 @@ fn lay_out(duel: &mut Duel, setup: &Setup) -> Result<(), String> {
             pl.lp = lp;
         }
         // Each card is its own (rule `targets-are-cards`): dealt to this
-        // player, numbered in the order the seed lays them out.
-        let mut serial = 0;
+        // player, numbered in the order the seed lays them out, after the
+        // sigils (they stay, and were numbered as the Duel started).
+        let mut serial = pl.sigils.iter().filter(|c| c.dealt_to() == Some(p)).map(|c| (c.uid & 0xff_ffff) as usize + 1).max().unwrap_or(0);
         let mut deal = |id: CardId| {
             serial += 1;
             Card::dealt(p, serial - 1, id)

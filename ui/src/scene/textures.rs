@@ -9,11 +9,14 @@ use gpui_kit::ImageSource;
 use image::RgbaImage;
 use image::imageops::FilterType;
 
+use super::clash::sigil::Icon;
 use super::gpu::{Filter, Gpu, TexId};
 
 /// Card faces are drawn this wide for 3D sampling (full size for showing a
 /// card big).
 const CARD_TEX_WIDTH: u32 = 240;
+/// Sigils' icons on their medals, at most this wide.
+const MEDAL_TEX: u32 = 256;
 
 pub struct Textures {
     pub bg: TexId,
@@ -45,6 +48,8 @@ pub struct Textures {
     asked: std::collections::HashSet<(CardId, bool)>,
     jobs: Option<Sender<(CardId, bool)>>,
     drawn: (Sender<Drawn>, Receiver<Drawn>),
+    /// Sigils' icons (see [`Textures::medals`]).
+    icons: HashMap<PathBuf, Option<Icon>>,
     /// Pictures loaded by path (a sigil's icon on its face), `None` if missing.
     files: HashMap<PathBuf, Option<TexId>>,
     img_dir: PathBuf,
@@ -94,7 +99,12 @@ fn load_stem(dir: &Path, stem: &str, max_w: Option<u32>) -> Result<RgbaImage, St
 }
 
 fn load_file(path: &Path, max_w: Option<u32>) -> Result<RgbaImage, String> {
-    let img = image::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // By what it is, not its name: some sigils' icons are WebP named .png.
+    let img = image::ImageReader::open(path)
+        .and_then(|r| r.with_guessed_format())
+        .map_err(|e| e.to_string())
+        .and_then(|r| r.decode().map_err(|e| e.to_string()))
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let img = match max_w {
         Some(w) if img.width() > w => {
             let h = (img.height() as f32 * w as f32 / img.width() as f32).round() as u32;
@@ -289,6 +299,7 @@ impl Textures {
             jobs: None,
             drawn: std::sync::mpsc::channel(),
             files: HashMap::new(),
+            icons: HashMap::new(),
             img_dir: img_dir.to_path_buf(),
         })
     }
@@ -492,6 +503,41 @@ impl Textures {
         t
     }
 
+    /// Sigils' icons (their files) as their medals show them, loaded on
+    /// first use, several at once: in colour, and in grey for one used up
+    /// or sealed. `None`: not there.
+    pub fn medals(&mut self, paths: &[Option<PathBuf>], gpu: &mut Gpu) -> Vec<Option<Icon>> {
+        let mut todo: Vec<&PathBuf> = paths.iter().flatten().filter(|p| !self.icons.contains_key(*p)).collect();
+        todo.sort_unstable();
+        todo.dedup();
+        if !todo.is_empty() {
+            let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(todo.len());
+            let load = |p: &PathBuf| {
+                let color = load_file(p, Some(MEDAL_TEX)).ok()?;
+                let mut grey = color.clone();
+                for q in grey.pixels_mut() {
+                    let [r, g, b, _] = q.0;
+                    let l = ((r as u32 * 54 + g as u32 * 183 + b as u32 * 19) >> 8) as u8;
+                    q.0[..3].fill(l);
+                }
+                Some([color, grey].map(|i| (super::gpu::mip_chain(&i), i)))
+            };
+            let drawn: Vec<_> = std::thread::scope(|s| {
+                let jobs: Vec<_> = todo.chunks(todo.len().div_ceil(threads)).map(|c| s.spawn(move || c.iter().map(|p| load(p)).collect::<Vec<_>>())).collect();
+                jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
+            });
+            for (path, imgs) in todo.into_iter().zip(drawn) {
+                let icon = imgs.map(|imgs| {
+                    let aspect = imgs[0].1.width() as f32 / imgs[0].1.height().max(1) as f32;
+                    let [color, grey] = imgs.map(|(mips, i)| gpu.upload_mipped(&i, &mips));
+                    Icon { color, grey, aspect }
+                });
+                self.icons.insert(path.clone(), icon);
+            }
+        }
+        paths.iter().map(|p| self.icons.get(p.as_ref()?).copied().flatten()).collect()
+    }
+
     pub fn card(&self, id: CardId) -> TexId {
         self.cards.get(&id).copied().unwrap_or(self.unknown)
     }
@@ -530,6 +576,7 @@ impl Textures {
             jobs: None,
             drawn: std::sync::mpsc::channel(),
             files: HashMap::new(),
+            icons: HashMap::new(),
             img_dir: PathBuf::new(),
         }
     }

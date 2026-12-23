@@ -52,7 +52,7 @@ fn two(name: &str) -> [String; 2] {
 
 /// What of the convex `pts` is inside the convex `of` (its corners clockwise
 /// on the screen).
-fn within(pts: &[P2], of: &[P2]) -> Vec<P2> {
+pub(super) fn within(pts: &[P2], of: &[P2]) -> Vec<P2> {
     let mut out = pts.to_vec();
     for i in 0..of.len() {
         let (a, b) = (of[i], of[(i + 1) % of.len()]);

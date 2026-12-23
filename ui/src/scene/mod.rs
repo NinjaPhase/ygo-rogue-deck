@@ -876,6 +876,11 @@ impl Renderer {
         self.textures.preload(ids, &mut self.gpu);
     }
 
+    /// Load sigils' icons.
+    pub fn preload_medals(&mut self, icons: &[Option<std::path::PathBuf>]) {
+        self.textures.medals(icons, &mut self.gpu);
+    }
+
     /// Fly a card that was just played from its spot in the hand to where
     /// it landed. Call before the next render.
     pub fn play(&mut self, play: &Play) {
@@ -962,6 +967,9 @@ impl Renderer {
                 let art = self.textures.art(v.card, &mut self.gpu);
                 on_top.extend(clash::ace::cut_in(v, c.ms, c.lights[0], &cam, &self.textures, dot, art, &mut self.font));
             }
+            if let clash::Playing::Sigil(s) = &c.playing {
+                on_top.extend(clash::sigil::edges(s, c.ms, &cam, &self.textures, dot));
+            }
         }
         if !view.fx.clash.as_ref().is_some_and(|c| matches!(c.playing, clash::Playing::Travel(_))) {
             self.left_for_pile.clear();
@@ -1000,6 +1008,16 @@ impl Renderer {
                 let plates = hud::plates(hud, w as f32 / s, h as f32 / s).map(|r| r.map(|v| v * s));
                 items.extend(clash::life::draw_life(life, *ms, &cam, &self.textures, dot, plates));
             }
+        }
+        // Sigils' medals come out of the LP plates.
+        if let Some(clash::ClashView { playing: clash::Playing::Sigil(cue), ms, .. }) = &view.fx.clash {
+            let s = view.scale.max(0.1);
+            let (lw, lh) = (w as f32 / s, h as f32 / s);
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            let plates = view.hud.as_ref().map_or([hud::human_plate(lh, true), hud::opponent_plate(lw, true)], |hud| hud::plates(hud, lw, lh)).map(|r| r.map(|v| v * s));
+            let icons: Vec<_> = cue.medals.iter().map(|m| m.icon.clone()).collect();
+            let icons = self.textures.medals(&icons, &mut self.gpu);
+            items.extend(clash::sigil::draw_medals(cue, *ms, &cam, &self.textures, dot, &icons, plates, &mut self.font));
         }
         {
             let _s = duel_core::prof::span("scene.font_sync");
@@ -1604,6 +1622,74 @@ mod tests {
         assert_eq!(anim.place(k, target, t0).pos, from.pos, "starts in the hand");
         assert!(anim.busy(t0 + anim::DURATION), "still flying");
         assert_eq!(anim.place(k, target, t0 + PLAY.dur), target, "lands in the zone");
+    }
+
+    /// Writes how each kind of sigil effect looks to `$SIGIL_OUT/<kind>.png`,
+    /// a few moments of each on one sheet. `$SIGIL_AT`: only these ms, whole
+    /// frames; `$SIGIL_ONLY`: only this kind.
+    #[test]
+    fn render_sigils() {
+        use crate::fx::{Medal, SigilCue, SigilShow};
+        let Ok(out) = std::env::var("SIGIL_OUT") else { return };
+        let only = std::env::var("SIGIL_ONLY").ok();
+        let at: Option<Vec<f32>> = std::env::var("SIGIL_AT").ok().map(|s| s.split(',').filter_map(|n| n.parse().ok()).collect());
+        let names = ["Typhoon", "DragonCrest", "EternalFlame", "PhoenixFeather", "HealingSpring", "MothBrood", "FinalHour", "LifeShield", "SolemnRelic", "Photosynthesis", "SpellProvider", "JarOfEchoes"];
+        let medal = |i: usize, owner: usize| Medal {
+            icon: Some(format!("{ROOT}/assets/img/sigils/{}.png", names[i % 12]).into()),
+            name: names[i % 12].into(),
+            owner,
+            curse: false,
+            cursed: i % 12 == 8,
+        };
+        let curse = Medal { icon: None, name: "Shadow Toll".into(), owner: 1, curse: true, cursed: false };
+        let to = vec![CardRef::spell_trap(1, 2), CardRef::monster(1, 0)];
+        let many = |n: usize, owner: usize| (0..n).map(|i| medal(i, owner)).collect::<Vec<_>>();
+        let sealed = |taken: Vec<usize>, n: usize, every, more| SigilCue { show: SigilShow::Sealed { count: taken.len(), taken, every, more }, medals: many(n, 0) };
+        let one = |show, m: Medal| SigilCue { show, medals: vec![m] };
+        let all = [
+            ("rise", one(SigilShow::Rise { link: 2, targets: vec![] }, medal(0, 0))),
+            ("rise_theirs", one(SigilShow::Rise { link: 0, targets: vec![] }, medal(8, 1))),
+            ("link", one(SigilShow::Rise { link: 0, targets: to }, medal(0, 0))),
+            ("dock", one(SigilShow::Dock { link: 0, when: 0 }, medal(4, 0))),
+            ("dock_theirs", one(SigilShow::Dock { link: 0, when: 0 }, medal(4, 1))),
+            ("brand", one(SigilShow::Brand { link: 0 }, medal(6, 0))),
+            ("crack", one(SigilShow::Crack { link: 0, targets: vec![] }, curse.clone())),
+            ("seep", one(SigilShow::Seep { link: 0, when: 0 }, curse.clone())),
+            ("row", SigilCue { show: SigilShow::Row { links: (1..=5).collect(), when: 0, more: 0 }, medals: many(5, 0) }),
+            ("row_full", SigilCue { show: SigilShow::Row { links: (1..=16).collect(), when: 0, more: 4 }, medals: many(12, 0) }),
+            ("stone", one(SigilShow::Stone, medal(6, 0))),
+            ("roll_call", SigilCue { show: SigilShow::RollCall, medals: many(7, 0).into_iter().chain(many(3, 1)).chain([curse]).collect() }),
+            ("sealed", sealed(vec![1, 3, 4, 6], 7, false, 0)),
+            ("sealed_all", sealed((0..18).collect(), 18, true, 22)),
+        ];
+        let duel = sample_duel();
+        let mut r = renderer(&duel);
+        for (name, cue) in all.into_iter().filter(|(n, _)| only.as_ref().is_none_or(|o| o == n)) {
+            let times = at.clone().unwrap_or_else(|| (1..=9).map(|i| cue.end() * i as f32 / 10.0).collect());
+            let mut sheet = image::RgbaImage::new(if at.is_some() { 1280 } else { 1920 }, if at.is_some() { 800 * times.len() as u32 } else { 1200 });
+            for (i, ms) in times.into_iter().enumerate() {
+                let mut v = view(&duel);
+                let player = |p: usize| hud::PlayerHud { name: if p == HUMAN { "You" } else { "Opponent" }.into(), lp: 8000, start_lp: 8000, active: p == HUMAN, avatar: true, glow: None };
+                v.hud = Some(Hud { players: [player(0), player(1)], center: "Turn 3".into(), turn: 3, over: false, shadow: false, clock: 0.0, phase: duel_core::Phase::Main1, enabled: vec![], hover: None, pad_focus: None, labels: vec![], badges: vec![], chain: vec![], effect: None });
+                v.fx.clash = Some(clash::ClashView { playing: clash::Playing::Sigil(cue.clone()), ms, lights: [clash::lights(None); 2], tokens: Vec::new() });
+                let f = r.render(1280, 800, &v).unwrap();
+                let mut c = f.field;
+                if let Some(o) = &f.over {
+                    c.lay(o);
+                }
+                for p in c.px.as_chunks_mut::<4>().0 {
+                    p.swap(0, 2);
+                }
+                let img = image::RgbaImage::from_raw(1280, 800, c.px).unwrap();
+                if at.is_some() {
+                    image::imageops::replace(&mut sheet, &img, 0, 800 * i as i64);
+                } else {
+                    let small = image::imageops::thumbnail(&img, 640, 400);
+                    image::imageops::replace(&mut sheet, &small, 640 * (i as i64 % 3), 400 * (i as i64 / 3));
+                }
+            }
+            sheet.save(format!("{out}/{name}.png")).unwrap();
+        }
     }
 
     /// Writes a frame to `$SCENE_OUT` (e.g. for checking the layout by eye).

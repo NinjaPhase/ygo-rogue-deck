@@ -10,6 +10,7 @@ use gpui_kit::*;
 use crate::scale::px;
 
 use crate::battle::{AI_SEAT, Battle};
+use crate::fx::{Medal, SigilCue};
 use crate::paths;
 use crate::scene::{HUMAN, Renderer};
 use crate::screens::vs_intro::{VsInfo, VsIntro};
@@ -199,6 +200,31 @@ impl AppView {
                 })
             })
             .collect()
+    }
+
+    /// `battle` is new: it opens with both players' sigils and curses. A
+    /// run's are all shown, with an effect in Duels or not.
+    fn roll_call(&mut self, battle: &mut Battle) {
+        let of = |p| battle.sigils.iter().filter(|s| s.owner == p).map(|s| s.medal()).collect::<Vec<Medal>>();
+        let (mut yours, mut theirs) = (of(HUMAN), of(AI_SEAT));
+        let mut sealed = None;
+        if let (Some(run), Ok(data)) = (self.save.as_ref().and_then(|s| s.rogue.as_ref()), self.rogue_data()) {
+            yours = run
+                .held(&data)
+                .map(|s| Medal { icon: Some(self.paths.sigils.join(&s.icon)), name: s.name.clone(), owner: HUMAN, curse: false, cursed: s.cursed })
+                .collect();
+            let curse = |name: &str| Medal { icon: None, name: name.into(), owner: AI_SEAT, curse: true, cursed: false };
+            theirs.retain(|m| !m.curse);
+            theirs.extend(rogue::tally(&data, &run.duel_curses(&data)).into_iter().map(|(c, _)| curse(&c.name)));
+            let taken = rogue::sealed_now(run, &data);
+            sealed = data.curse("relic_seal").map(|c| (taken, curse(&c.name)));
+        }
+        // Seen in the first moments: loaded now.
+        if let Some(r) = &mut self.renderer {
+            let all: Vec<_> = yours.iter().take(SigilCue::SEAL).chain(theirs.iter().take(SigilCue::ROW)).map(|m| m.icon.clone()).collect();
+            r.preload_medals(&all);
+        }
+        battle.fx.roll_call(yours, theirs, sealed);
     }
 
     /// The picture of the Rogue run's current opponent, if they have one
@@ -391,7 +417,8 @@ impl AppView {
         let mut battle = Battle::resume(db, saved, ai)?;
         battle.opponent_portrait = self.run_portrait();
         self.set_character(&mut battle);
-        battle.sigils = self.sigil_badges(&battle.duel);
+        let sigils = self.sigil_badges(&battle.duel);
+        battle.set_sigils(sigils);
         self.start_log(&mut battle, saved.duel_id.clone(), &ai_path);
         Ok(battle)
     }
@@ -491,9 +518,10 @@ impl AppView {
             r.preload(crate::runner::all_cards(&duel));
         }
         self.reward = None;
-        let mut battle = Battle::new(duel, events, ai, opponent_name);
+        let sigils = self.sigil_badges(&duel);
+        let mut battle = Battle::with_sigils(duel, events, ai, opponent_name, sigils);
         battle.seeded = self.seeded;
-        battle.sigils = self.sigil_badges(&battle.duel);
+        self.roll_call(&mut battle);
         battle.opponent_portrait = self.run_portrait();
         self.set_character(&mut battle);
         self.start_log(&mut battle, None, &ai_path);

@@ -31,6 +31,26 @@ impl News {
     }
 }
 
+/// How a sigil or curse works, as it last did ([`Duel::sigil_use`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SigilManner {
+    /// When something happens, or its player says so.
+    #[default]
+    Answer,
+    /// As a phase starts, turn after turn, or as the Duel does.
+    Routine,
+    /// Once per Duel.
+    Once,
+}
+
+/// What a sigil or curse last did, for showing it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SigilUse {
+    pub manner: SigilManner,
+    /// It does nothing more in this Duel.
+    pub spent: bool,
+}
+
 /// What the engine keeps for them.
 #[derive(Debug, Clone, Default)]
 pub(super) struct SigilState {
@@ -163,6 +183,25 @@ impl Duel {
             _ => return false,
         };
         self.lasting.sigils.uses.iter().filter(|&&(u, k, turn)| u == uid && k == effect && (e.once_per_duel || turn == self.turn)).count() >= most
+    }
+
+    /// How the sigil or curse `card` (its id in this Duel) worked when it
+    /// last did. `None`: it hasn't.
+    pub fn sigil_use(&self, card: CardId) -> Option<SigilUse> {
+        let source = (0..2).find_map(|p| (0..self.players[p].sigils.len()).map(|i| CardRef::sigil(p, i)).find(|&r| self.card_at(r) == Some(card)))?;
+        let uid = self.tracked(source)?.uid;
+        let &(_, last, _) = self.lasting.sigils.uses.iter().rev().find(|u| u.0 == uid)?;
+        let effects = &self.card(card)?.effects;
+        let once = |e: &EffectDecl| e.once_per_duel || e.once_per_duel_by_name;
+        let e = effects.get(last)?;
+        let manner = match e.trigger {
+            _ if once(e) => SigilManner::Once,
+            Trigger::Standby | Trigger::DrawPhase | Trigger::NormalDraw | Trigger::EndPhase => SigilManner::Routine,
+            Trigger::Event if e.event == event::DUEL_START => SigilManner::Routine,
+            _ => SigilManner::Answer,
+        };
+        let spent = effects.iter().enumerate().all(|(k, e)| once(e) && e.continuous.is_empty() && self.sigil_used(source, k));
+        Some(SigilUse { manner, spent })
     }
 
     pub(super) fn use_sigil(&mut self, source: CardRef, effect: usize) {
