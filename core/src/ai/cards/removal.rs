@@ -2,7 +2,7 @@
 //! attack.
 
 use crate::action::Action;
-use crate::state::CardRef;
+use crate::state::{CardRef, PlayerId};
 
 use super::super::behaviour::aim::{LETHAL, best_removal, best_enemy, removal_worth, targeting, use_or_lose};
 use super::super::behaviour::{Behaviour, Set, Verdict};
@@ -26,8 +26,8 @@ pub const ALL: &[Behaviour] = &[
 
 fn raigeki(v: &View, acts: &[&Action]) -> Verdict {
     const SCORE: i32 = 155;
-    match v.monsters(v.op)[..] {
-        [] => Verdict::hold("no monsters"),
+    match destroyed(v, acts, v.op)[..] {
+        [] => Verdict::hold("no monsters it would destroy"),
         [r] => {
             let threat = v.threat(r) >= v.t.n("raigeki_threat", 3200) || v.one_enemy_better(false);
             Verdict::when(threat, acts, SCORE, format!("{} is a threat", v.name(r)), "one monster, no threat")
@@ -36,17 +36,24 @@ fn raigeki(v: &View, acts: &[&Action]) -> Verdict {
     }
 }
 
+/// `p`'s monsters that the card destroys if it destroys them all.
+fn destroyed(v: &View, acts: &[&Action], p: PlayerId) -> Vec<CardRef> {
+    v.monsters(p).into_iter().filter(|&r| v.destroys(acts, r)).collect()
+}
+
 fn dark_hole(v: &View, acts: &[&Action]) -> Verdict {
     const SCORE: i32 = 150;
-    if v.monsters(v.op).is_empty() {
-        return Verdict::hold("no monsters");
+    let gone = destroyed(v, acts, v.op);
+    if gone.is_empty() {
+        return Verdict::hold("no monsters it would destroy");
     }
-    let (theirs, ours) = (v.board_value(v.op), v.board_value(v.me));
+    let worth = |m: &[CardRef]| m.iter().map(|&r| v.monster_value(r)).sum::<i32>();
+    let (theirs, ours) = (worth(&gone), worth(&destroyed(v, acts, v.me)));
     if theirs > ours + v.t.n("dark_hole_margin", 1800) {
         return Verdict::first(acts, SCORE, format!("behind: {theirs} vs {ours}"));
     }
     let big = v.t.n("dark_hole_threat", 4200);
-    let threat = v.monsters(v.op).iter().any(|&r| v.threat(r) >= big) && theirs >= ours;
+    let threat = gone.iter().any(|&r| v.threat(r) >= big) && theirs >= ours;
     Verdict::when(threat, acts, SCORE, "an overwhelming threat", "not worth our board")
 }
 
@@ -55,7 +62,7 @@ fn ring_of_destruction(v: &View, acts: &[&Action]) -> Verdict {
     let target = v
         .monsters(v.op)
         .into_iter()
-        .filter(|&r| v.face_up(r) && v.atk(r) > 0 && v.atk(r) < my_lp && v.atk(r) <= op_lp)
+        .filter(|&r| v.face_up(r) && v.atk(r) > 0 && v.atk(r) < my_lp && v.atk(r) <= op_lp && v.destroys(acts, r))
         .max_by_key(|&r| v.atk(r));
     let Some(target) = target else { return Verdict::hold("no monster we'd survive") };
     let wins = v.atk(target) >= op_lp;
@@ -80,6 +87,9 @@ fn trade(worth: i32, least: i32, score: i32) -> Option<i32> {
 /// A card that takes the monster at `victim` with nothing to choose.
 fn takes(v: &View, acts: &[&Action], victim: Option<CardRef>, least: i32, score: i32) -> Verdict {
     let Some(r) = victim else { return Verdict::hold("nothing of theirs to destroy") };
+    if !v.destroys(acts, r) {
+        return Verdict::hold(format!("{} isn't destroyed by it", v.name(r)));
+    }
     match removal_worth(v, r).and_then(|w| trade(w, least, score)) {
         Some(s) => Verdict::first(acts, s, format!("destroy {}", v.name(r))),
         None => Verdict::hold(format!("{} isn't worth it", v.name(r))),
@@ -88,7 +98,7 @@ fn takes(v: &View, acts: &[&Action], victim: Option<CardRef>, least: i32, score:
 
 /// A card that targets: the monster of theirs we most want gone.
 fn aimed(v: &View, acts: &[&Action], least: i32, score: i32) -> Verdict {
-    let Some((r, a, worth)) = best_removal(v, acts) else { return Verdict::hold("nothing of theirs worth destroying") };
+    let Some((r, a, worth)) = best_removal(v, acts, |r| v.destroys(acts, r)) else { return Verdict::hold("nothing of theirs worth destroying") };
     match trade(worth, least, score) {
         Some(s) => Verdict::play(a, s, format!("destroy {}", v.name(r))),
         None => Verdict::hold(format!("{} isn't worth it", v.name(r))),
@@ -144,13 +154,14 @@ fn nobleman_of_crossout(v: &View, acts: &[&Action]) -> Verdict {
 /// It costs a card: for an attack that hurts, or a real threat.
 fn raigeki_break(v: &View, acts: &[&Action]) -> Verdict {
     if use_or_lose(v, acts)
-        && let Some((r, a, _)) = best_removal(v, acts)
+        && let Some((r, a, _)) = best_removal(v, acts, |r| v.destroys(acts, r))
     {
         return Verdict::play(a, 95, format!("about to be destroyed: take {}", v.name(r)));
     }
     if v.attack_hurts()
         && let Some(b) = v.their_attack()
         && !v.already_answered(b.attacker)
+        && v.destroys(acts, b.attacker)
         && let Some(a) = targeting(v, acts, b.attacker)
     {
         return Verdict::play(a, 98, format!("destroy {}", v.name(b.attacker)));
@@ -168,7 +179,7 @@ fn compulsory_evacuation(v: &View, acts: &[&Action]) -> Verdict {
     {
         return Verdict::play(a, 97, format!("return {}", v.name(b.attacker)));
     }
-    let Some((r, a, worth)) = best_removal(v, acts) else { return Verdict::hold("nothing of theirs worth returning") };
+    let Some((r, a, worth)) = best_removal(v, acts, |_| true) else { return Verdict::hold("nothing of theirs worth returning") };
     if worth >= LETHAL {
         return Verdict::play(a, 182, "clears the way to win");
     }

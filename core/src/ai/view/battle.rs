@@ -3,7 +3,7 @@
 //! and `planDamage`.
 
 use crate::CardId;
-use crate::action::AttackTarget;
+use crate::action::{Action, AttackTarget};
 use crate::engine::{PromptKind, WindowCause};
 use crate::phase::Phase;
 use crate::state::{CardRef, PlayerId};
@@ -29,6 +29,15 @@ pub struct Hit {
     pub kills_theirs: bool,
 }
 
+/// What an attack of ours would do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Clash {
+    pub kills_ours: bool,
+    pub kills_theirs: bool,
+    pub we_take: i32,
+    pub we_deal: i32,
+}
+
 /// Their cards that take every Spell/Trap of ours.
 const SWEEPERS: &[CardId] = &[ids::HEAVY_STORM, ids::HARPIES_FEATHER_DUSTER, ids::GIANT_TRUNADE, ids::DARK_MAGIC_ATTACK];
 
@@ -44,6 +53,35 @@ impl View<'_> {
             }
             _ => None,
         }
+    }
+
+    /// What `attacker`'s attack on `target` (`None`: a direct one) would do:
+    /// the engine's damage calculation, so protections, piercing and what
+    /// sigils and curses change count. `None` for a monster we can't see.
+    pub fn clash(&self, attacker: CardRef, target: Option<CardRef>) -> Option<Clash> {
+        if target.is_some_and(|d| self.known(d).is_none()) {
+            return None;
+        }
+        let o = self.duel.attack_outcome(attacker, target.map_or(AttackTarget::Direct, |d| AttackTarget::Monster(d.idx)))?;
+        let damage = |p: PlayerId| o.damage[p].map_or(0, |(_, n)| n);
+        Some(Clash { kills_ours: o.destroy_attacker, kills_theirs: o.destroy_defender, we_take: damage(self.me), we_deal: damage(self.op) })
+    }
+
+    /// Their monster at `r` (or ours) isn't destroyed by battle.
+    pub fn stands(&self, r: CardRef) -> bool {
+        self.known(r).is_some() && self.face_up(r) && self.duel.stands_in_battle(r)
+    }
+
+    /// The card `acts` activates would destroy the monster at `r`: nothing
+    /// protects it from that. One we can't see, we take to be destroyed.
+    pub fn destroys(&self, acts: &[&Action], r: CardRef) -> bool {
+        let Some(id) = acts.first().and_then(|a| self.source_id(a)) else { return true };
+        self.known(r).is_none() || !self.face_up(r) || !self.duel.survives_effect(r, self.me, id)
+    }
+
+    /// Battle damage of `n` from the monster at `src`, as `p` would take it.
+    fn felt(&self, p: PlayerId, src: Option<CardRef>, n: i32) -> i32 {
+        src.map_or(n, |r| self.duel.damage_felt(p, r, n))
     }
 
     /// The battle of an attack of theirs.
@@ -78,59 +116,74 @@ impl View<'_> {
         if let Some(b) = self.their_attack().filter(|b| Some(b.attacker) != without) {
             let atk = self.atk(b.attacker).max(0);
             match b.defender {
-                None => damage += atk,
+                None => damage += self.felt(self.me, Some(b.attacker), atk),
                 Some(d) if atk > self.power(d) => {
                     if self.is_attack(d) {
-                        damage += atk - self.power(d);
+                        damage += self.felt(self.me, Some(b.attacker), atk - self.power(d));
                     }
-                    walls.retain(|(r, ..)| *r != d);
+                    if !self.stands(d) {
+                        walls.retain(|(r, ..)| *r != d);
+                    }
                 }
                 Some(_) => {}
             }
         }
+        let mut strikers: Vec<(i32, CardRef)> =
+            self.attackers_left(self.op).into_iter().filter(|r| Some(*r) != without).map(|r| (self.atk(r).max(0), r)).collect();
+        strikers.sort_by_key(|s| s.0);
+        // One that isn't destroyed stands between us and every attack: they
+        // only do damage through a monster in Attack Position.
+        if walls.iter().any(|w| self.stands(w.0)) {
+            let weakest = walls.iter().filter(|w| w.2).map(|w| w.1).min();
+            let through = |&(s, r): &(i32, CardRef)| {
+                if self.duel.attacks_directly(r) { self.felt(self.me, Some(r), s) } else { weakest.map_or(0, |v| self.felt(self.me, Some(r), (s - v).max(0))) }
+            };
+            return damage + strikers.iter().map(through).sum::<i32>();
+        }
         let mut walls: Vec<(i32, bool)> = walls.into_iter().map(|(_, v, a)| (v, a)).chain(extra.map(|v| (v, true))).collect();
         walls.sort_by_key(|w| std::cmp::Reverse(w.0));
-        let mut strikers: Vec<i32> =
-            self.attackers_left(self.op).into_iter().filter(|r| Some(*r) != without).map(|r| self.atk(r).max(0)).collect();
-        strikers.sort_unstable();
         // Each wall takes the weakest striker that beats it.
         for (v, attack) in walls {
-            let Some(i) = strikers.iter().position(|s| *s > v) else { return damage };
+            let Some(i) = strikers.iter().position(|s| s.0 > v) else { return damage };
             if attack {
-                damage += strikers[i] - v;
+                damage += self.felt(self.me, Some(strikers[i].1), strikers[i].0 - v);
             }
             strikers.remove(i);
         }
-        damage + strikers.iter().sum::<i32>()
+        damage + strikers.iter().map(|&(s, r)| self.felt(self.me, Some(r), s)).sum::<i32>()
     }
 
     /// The damage our attackers can do this turn: each of their monsters is
     /// taken by the weakest attacker that beats it and the rest attack
-    /// directly. 0 when one can't be cleared in battle, or we can't attack.
+    /// directly. When one can't be cleared in battle, only what those that can
+    /// attack directly do. 0 when we can't attack.
     /// `without`: monsters of theirs gone first; `extra`: ATK of attackers
     /// we'd add.
     pub fn planned_damage(&self, without: &[CardRef], extra: &[i32]) -> i32 {
         if !self.our_turn() || self.duel.turn < 2 || !matches!(self.phase(), Phase::Draw | Phase::Standby | Phase::Main1 | Phase::Battle) {
             return 0;
         }
-        let mut ours: Vec<i32> =
-            self.attackers_left(self.me).into_iter().map(|r| self.atk(r).max(0)).chain(extra.iter().copied()).collect();
-        ours.sort_unstable();
+        let left = self.attackers_left(self.me);
+        let hit = |src: Option<CardRef>, n: i32| self.felt(self.op, src, n);
+        let past: i32 = left.iter().filter(|&&r| self.duel.attacks_directly(r)).map(|&r| hit(Some(r), self.atk(r).max(0))).sum();
+        let mut ours: Vec<(i32, Option<CardRef>)> =
+            left.into_iter().map(|r| (self.atk(r).max(0), Some(r))).chain(extra.iter().map(|&n| (n, None))).collect();
+        ours.sort_by_key(|s| s.0);
         let mut walls: Vec<CardRef> = self.monsters(self.op).into_iter().filter(|r| !without.contains(r)).collect();
         walls.sort_by_key(|&r| std::cmp::Reverse(self.power(r)));
         let mut damage = 0;
         for r in walls {
             // One we can't see could be anything.
-            if self.known(r).is_none() {
-                return 0;
+            if self.known(r).is_none() || self.stands(r) {
+                return past;
             }
-            let Some(i) = ours.iter().position(|a| *a > self.power(r)) else { return 0 };
+            let Some(i) = ours.iter().position(|a| a.0 > self.power(r)) else { return past };
             if self.is_attack(r) {
-                damage += ours[i] - self.power(r);
+                damage += hit(ours[i].1, ours[i].0 - self.power(r));
             }
             ours.remove(i);
         }
-        damage + ours.iter().sum::<i32>()
+        past.max(damage + ours.iter().map(|&(n, r)| hit(r, n)).sum::<i32>())
     }
 
     /// Whether taking `without` off their field (and adding `extra`

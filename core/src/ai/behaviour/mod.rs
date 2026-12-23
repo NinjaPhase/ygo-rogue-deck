@@ -41,6 +41,8 @@ pub enum Set {
     Classic2004,
     /// The card rules of Thronior/ygo-rogue-duelist's `smart_policy.js`.
     RogueDuelist,
+    /// Its own sigils' effects ([`super::sigils`]).
+    Sigils,
 }
 
 /// When to activate a card.

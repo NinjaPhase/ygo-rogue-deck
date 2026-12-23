@@ -9,10 +9,12 @@ use super::super::tables::BonusIf;
 use super::View;
 
 impl View<'_> {
-    /// Classic's `MonsterValue` of a card by id (in a GY or hand).
+    /// Classic's `MonsterValue` of a card by id (in a GY or hand): as our
+    /// monster.
     pub fn value_of_id(&self, id: CardId, face_down: bool) -> i32 {
         let Some(c) = self.card(id) else { return 0 };
-        value(c.atk, c.def, self.t.priority(id), c.subtypes.contains(&Subtype::Effect), face_down)
+        let (atk, def) = if c.is_monster() { self.played(id) } else { (c.atk, c.def) };
+        value(atk, def, self.t.priority(id), c.subtypes.contains(&Subtype::Effect), face_down)
     }
 
     /// `MonsterValue` of a card anywhere: current stats on the field.
@@ -98,7 +100,7 @@ impl View<'_> {
 
     pub fn bonus_holds(&self, cond: BonusIf, card: &CardData) -> bool {
         match cond {
-            BonusIf::Behind => self.enemy_best_stat() > card.atk.max(0),
+            BonusIf::Behind => self.enemy_best_stat() > self.played(card.id).0.max(0),
             BonusIf::OpponentHasSpells => !self.spells(self.op).is_empty(),
             BonusIf::OpponentHasMonsters => !self.monsters(self.op).is_empty(),
             BonusIf::OpponentHasDefender => self.monsters(self.op).iter().any(|&r| !self.is_attack(r)),

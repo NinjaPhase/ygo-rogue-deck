@@ -25,6 +25,7 @@ pub mod cards;
 pub mod config;
 pub mod general;
 pub mod rules;
+pub mod sigils;
 pub mod tables;
 pub mod trace;
 pub mod view;

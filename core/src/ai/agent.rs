@@ -146,7 +146,7 @@ impl RuleAgent {
 
 /// The prompts with one sensible answer whatever the deck: what kind it
 /// was, the answer, and why.
-fn answer(duel: &Duel, v: &View, legal: &[Action]) -> Option<(&'static str, Action, Option<String>)> {
+pub(super) fn answer(duel: &Duel, v: &View, legal: &[Action]) -> Option<(&'static str, Action, Option<String>)> {
     Some(match duel.prompt().kind {
         // Heads (either is as good).
         PromptKind::CallCoin { .. } => ("call_coin", Action::CallCoin { heads: true }, None),
@@ -160,7 +160,8 @@ fn answer(duel: &Duel, v: &View, legal: &[Action]) -> Option<(&'static str, Acti
         // Defense when it defends better than it attacks.
         PromptKind::ChoosePosition { monster, .. } => {
             // ... where it can be (Shield Breaker).
-            let defense = duel.card(monster).is_some_and(|c| c.def > c.atk) && legal.contains(&Action::ChoosePosition { defense: true });
+            let (atk, def) = v.played(monster);
+            let defense = def > atk && legal.contains(&Action::ChoosePosition { defense: true });
             ("choose_position", Action::ChoosePosition { defense }, None)
         }
         // An effect's Normal Summon or Set (Ultimate Offering): as in the

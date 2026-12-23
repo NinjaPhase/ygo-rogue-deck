@@ -20,6 +20,7 @@ use crate::action::Action;
 use crate::state::{CardRef, Location};
 
 use super::super::behaviour::aim::Choice;
+use super::super::sigils;
 use super::super::view::View;
 use super::windbot;
 
@@ -34,6 +35,9 @@ pub fn pick(v: &View, legal: &[Action]) -> Choice {
     let cards: Vec<CardRef> = legal.iter().filter_map(|a| if let Action::Pick { card } = a { Some(*card) } else { None }).collect();
     if cards.iter().any(|r| r.loc == Location::Hand && r.player != v.me && !v.their_hand_shown()) {
         return None;
+    }
+    if let Some(card) = sigils::pick(v, &cards) {
+        return Some((Action::Pick { card }, format!("for the sigil: {}", v.name(card))));
     }
     let value = |r: CardRef| -> i32 {
         if r.player == v.op && matches!(r.loc, Location::Monster | Location::SpellTrap | Location::FieldZone) {
@@ -64,9 +68,9 @@ pub fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
     let hand = v.hand();
     let card = |id: CardId| v.card(id);
     let set_it = |id: CardId| {
-        card(id).is_some_and(|c| {
+        card(id).is_some_and(|_| {
             v.t.always_set.contains(&id)
-                || (v.t.set_when_outclassed.contains(&id) && v.all_enemy_better_than(c.atk, true))
+                || (v.t.set_when_outclassed.contains(&id) && v.all_enemy_better_than(v.played(id).0, true))
                 || windbot::prefers_set(v, id)
         })
     };
@@ -75,10 +79,8 @@ pub fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
     // monster that would attack is scored by ATK; one we'd Set keeps DEF.
     let score = |id: CardId| {
         let s = v.summon_score(id);
-        match card(id) {
-            Some(c) if c.level <= 4 && !set_it(id) && c.def > c.atk => s - (c.def - c.atk.max(0)),
-            _ => s,
-        }
+        let (atk, def) = v.played(id);
+        if card(id).is_some_and(|c| c.level <= 4) && !set_it(id) && def > atk { s - (def - atk.max(0)) } else { s }
     };
     // The best Level 4 or lower monster we can summon now, by
     // NormalSummonScore (the C# looks at the whole hand: a monster that
@@ -86,8 +88,9 @@ pub fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
     let able = windbot::summonable(legal);
     let top_low = able
         .iter()
+        .filter(|&&i| v.no_tributes(i))
         .filter_map(|&i| hand.get(i).copied())
-        .filter(|&id| card(id).is_some_and(|c| c.is_monster() && c.level <= 4))
+        .filter(|&id| card(id).is_some_and(|c| c.is_monster()))
         .max_by_key(|&id| score(id));
     let mut best: Option<(i32, usize, CardId)> = None;
     for i in able {
@@ -96,17 +99,17 @@ pub fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
         if !c.is_monster() || v.t.never_summon.contains(&id) {
             continue;
         }
-        let ok = if c.level <= 4 {
+        let ok = if v.no_tributes(i) {
             top_low == Some(id)
         } else {
             let mine = score(id);
             let beaten = hand.iter().enumerate().any(|(j, &o)| {
                 j != i && o != id
-                    && card(o).is_some_and(|oc| oc.is_monster() && oc.level > 4)
+                    && card(o).is_some_and(|oc| oc.is_monster()) && !v.no_tributes(j)
                     && !v.t.never_summon.contains(&o)
                     && score(o) > mine
             });
-            !beaten && windbot::monster_summon_ok(v, id)
+            !beaten && windbot::monster_summon_ok(v, i, id)
         };
         if ok && best.is_none_or(|(s, ..)| score(id) > s) {
             best = Some((score(id), i, id));

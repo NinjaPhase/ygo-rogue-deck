@@ -14,17 +14,20 @@ use super::super::view::View;
 
 /// `DefaultMonsterSummon`: Level 4 or lower, or enough of our monsters
 /// weaker than it to tribute (and no face-up copy of it already).
-pub fn monster_summon_ok(v: &View, id: CardId) -> bool {
-    let Some(c) = v.card(id) else { return false };
-    if c.level <= 4 {
+pub fn monster_summon_ok(v: &View, i: usize, id: CardId) -> bool {
+    if v.card(id).is_none() {
+        return false;
+    }
+    if v.no_tributes(i) {
         return true;
     }
     let unique = !v.monsters(v.me).iter().any(|&r| v.face_up(r) && v.id_at(r) == Some(id));
     if !unique {
         return false;
     }
-    let needed = (c.level as i32 - 4 + 1) / 2;
-    let weaker = v.monsters(v.me).iter().filter(|&&r| v.power(r) < c.atk).count() as i32;
+    let needed = (v.hand_level(i) - 4 + 1) / 2;
+    let atk = v.played(id).0;
+    let weaker = v.monsters(v.me).iter().filter(|&&r| v.power(r) < atk).count() as i32;
     weaker >= needed
 }
 
@@ -53,10 +56,11 @@ pub fn prefers_set(v: &View, id: CardId) -> bool {
     if c.level > 4 {
         return false;
     }
-    if c.atk == 0 {
+    let atk = v.played(id).0;
+    if atk == 0 {
         return true;
     }
-    let atk = c.atk + boost_available(v, c);
+    let atk = atk + boost_available(v, c);
     if !v.monsters(v.me).iter().any(|&r| v.face_up(r)) && v.all_enemy_better_than(atk, true) {
         return true;
     }
@@ -67,7 +71,8 @@ pub fn prefers_set(v: &View, id: CardId) -> bool {
 }
 
 /// The most ATK `c` could gain once summoned: the best helpful equip in
-/// our hand, plus Field Spells on the field (not yet in its printed ATK).
+/// our hand, plus Field Spells on the field (not yet in its printed ATK; with
+/// sigils in the duel [`View::played`] has counted them).
 fn boost_available(v: &View, c: &crate::card::CardData) -> i32 {
     use crate::effects::Continuous;
     let race_ok = |races: &[String]| races.iter().any(|r| c.race.as_deref().is_some_and(|cr| cr.eq_ignore_ascii_case(r)));
@@ -78,6 +83,9 @@ fn boost_available(v: &View, c: &crate::card::CardData) -> i32 {
         .map(|_| 300)
         .max()
         .unwrap_or(0);
+    if v.has_sigils() {
+        return equip;
+    }
     let active: i32 = v
         .field_spells()
         .into_iter()
@@ -148,7 +156,7 @@ pub fn effect_summon(v: &View, legal: &[Action]) -> Choice {
         let cost = |a: &Action| match a {
             Action::NormalSummon { hand_idx, tributes } | Action::SetMonster { hand_idx, tributes } => {
                 let hand = v.hand();
-                let power = hand.get(*hand_idx).and_then(|&id| v.card(id)).map_or(0, |c| c.atk);
+                let power = hand.get(*hand_idx).map_or(0, |&id| v.played(id).0);
                 (tributes.iter().map(|&z| v.monster_value(crate::action::tribute_ref(v.me, z))).sum::<i32>(), -power)
             }
             _ => (0, 0),
@@ -166,9 +174,9 @@ fn summon_or_set(v: &View, legal: &[Action]) -> Choice {
     let hand = v.hand();
     let mut cands: Vec<(usize, CardId)> =
         summonable(legal).into_iter().filter_map(|i| hand.get(i).map(|&id| (i, id))).collect();
-    cands.sort_by_key(|&(i, id)| (-v.card(id).map_or(0, |c| c.atk), i));
+    cands.sort_by_key(|&(i, id)| (-v.played(id).0, i));
     let (i, id) =
-        cands.into_iter().find(|&(_, id)| monster_summon_ok(v, id))?;
+        cands.into_iter().find(|&(i, id)| monster_summon_ok(v, i, id))?;
     let set = prefers_set(v, id);
     let name = v.card(id).map_or(String::new(), |c| c.name.clone());
     let why = if ambush(v, id) {
@@ -234,21 +242,47 @@ pub fn spell_set(v: &View, legal: &[Action]) -> Choice {
 /// `OnSelectAttackTarget` for `attacker`, against `defenders` (strongest
 /// first): the first one it beats; equal power only for the last attacker
 /// into an Attack Position monster; else a direct attack if it can.
+///
+/// Not WindBot's: who beats whom is what damage calculation would do
+/// ([`View::clash`]), so a monster that can't be destroyed by battle isn't
+/// attacked for nothing, but is for the damage if there is some. A direct
+/// attack that wins comes first.
 fn attack_target(v: &View, legal: &[Action], attacker: usize, last: bool, defenders: &[CardRef]) -> Choice {
-    let atk = v.atk(CardRef::monster(v.me, attacker));
+    let me = CardRef::monster(v.me, attacker);
+    let atk = v.atk(me);
+    let direct = Action::Attack { attacker, target: AttackTarget::Direct };
+    let can_direct = legal.contains(&direct);
+    if can_direct && v.clash(me, None).is_some_and(|c| c.we_deal >= v.their_lp()) {
+        return Some((direct, format!("direct attack for {atk} wins")));
+    }
+    let mut chip: Option<(i32, Action)> = None;
     for &d in defenders {
         let p = v.power(d);
         let a = Action::Attack { attacker, target: AttackTarget::Monster(d.idx) };
         if !legal.contains(&a) {
             continue;
         }
-        if atk > p || (atk >= p && last && v.is_attack(d)) {
+        let good = match v.clash(me, Some(d)) {
+            Some(c) if c.we_take >= v.my_lp() => false,
+            Some(c) if c.we_deal >= v.their_lp() => true,
+            Some(c) => {
+                if !c.kills_theirs && !c.kills_ours && c.we_take == 0 && c.we_deal > chip.as_ref().map_or(0, |(n, _)| *n) {
+                    chip = Some((c.we_deal, a.clone()));
+                }
+                c.kills_theirs && (!c.kills_ours || last && v.is_attack(d))
+            }
+            // One we can't see.
+            None => atk > p,
+        };
+        if good {
             let what = if v.known(d).is_some() { p.to_string() } else { format!("face-down ({p})") };
             return Some((a, format!("{atk} ATK beats {what}")));
         }
     }
-    let direct = Action::Attack { attacker, target: AttackTarget::Direct };
-    legal.contains(&direct).then(|| (direct, format!("direct attack for {atk}")))
+    if can_direct {
+        return Some((direct, format!("direct attack for {atk}")));
+    }
+    chip.map(|(n, a)| (a, format!("{n} damage, though it isn't destroyed")))
 }
 
 /// `OnSelectBattleCmd`: strongest attackers first; with no defenders, the

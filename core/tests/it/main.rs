@@ -4,6 +4,7 @@
 
 mod ai_behaviours;
 mod ai_executor;
+mod ai_sigils;
 mod card_identity;
 mod chain;
 mod challenge;

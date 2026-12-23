@@ -86,7 +86,7 @@ fn tsukuyomi(v: &View, acts: &[&Action]) -> Verdict {
 
 /// Its own body is part of the price.
 fn exiled_force(v: &View, acts: &[&Action]) -> Verdict {
-    let Some((r, a, worth)) = best_removal(v, acts) else { return Verdict::hold("nothing of theirs worth destroying") };
+    let Some((r, a, worth)) = best_removal(v, acts, |r| v.destroys(acts, r)) else { return Verdict::hold("nothing of theirs worth destroying") };
     Verdict::when(worth >= 1700, &[&a], 104, format!("destroy {}", v.name(r)), "it would cost us more")
 }
 

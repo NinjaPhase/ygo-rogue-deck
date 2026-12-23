@@ -50,9 +50,9 @@ fn mirror_force(v: &View, acts: &[&Action]) -> Verdict {
     if v.our_turn() {
         return Verdict::hold("our turn");
     }
-    let attackers: Vec<CardRef> = v.monsters(v.op).into_iter().filter(|&r| v.face_up(r) && v.is_attack(r)).collect();
+    let attackers: Vec<CardRef> = v.monsters(v.op).into_iter().filter(|&r| v.face_up(r) && v.is_attack(r) && v.destroys(acts, r)).collect();
     if attackers.is_empty() {
-        return Verdict::hold("nothing in Attack Position");
+        return Verdict::hold("nothing in Attack Position it would destroy");
     }
     let total: i32 = attackers.iter().map(|&r| v.atk(r).max(0)).sum();
     let threat: i32 = attackers.iter().map(|&r| v.threat(r)).sum();
@@ -75,6 +75,7 @@ fn destroy_attacker(v: &View, acts: &[&Action]) -> Verdict {
     match attacker(v) {
         Err(why) => Verdict::hold(why),
         Ok(r) if save_for_a_bigger(v, r) => Verdict::hold("a later attack is the lethal one"),
+        Ok(r) if !v.destroys(acts, r) => Verdict::hold("the attacker isn't destroyed by it"),
         Ok(r) => Verdict::some(at(v, acts, r), 100, format!("destroy {}", v.name(r)), "can't target the attacker"),
     }
 }

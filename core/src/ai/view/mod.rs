@@ -9,11 +9,16 @@
 //! - [`value`]: what cards are worth (WindBot's `AIUtil` and Classic2004's
 //!   scores)
 //! - [`battle`]: attacks, and the damage still to come this turn
+//! - [`ahead`]: what the board would be after an activation
 
+mod ahead;
 mod battle;
 mod value;
 
 pub use battle::{Battle, Hit};
+
+use std::cell::RefCell;
+use std::collections::HashMap;
 
 use crate::CardId;
 use crate::action::Action;
@@ -30,6 +35,8 @@ pub struct View<'a> {
     pub me: PlayerId,
     pub op: PlayerId,
     pub t: &'a AiTables,
+    /// What monsters would have on our field, once asked.
+    played: RefCell<HashMap<CardId, (i32, i32)>>,
 }
 
 /// An activation on the chain, as both players see it.
@@ -44,8 +51,12 @@ pub struct Link {
 
 impl<'a> View<'a> {
     pub fn new(duel: &'a Duel, t: &'a AiTables) -> Self {
-        let me = duel.prompt().player;
-        Self { duel, me, op: opponent(me), t }
+        Self::of(duel, duel.prompt().player, t)
+    }
+
+    /// The duel as `me` sees it, whoever is to act.
+    fn of(duel: &'a Duel, me: PlayerId, t: &'a AiTables) -> Self {
+        Self { duel, me, op: opponent(me), t, played: RefCell::default() }
     }
 
     // -------------------------------------------------------- the duel
@@ -111,6 +122,32 @@ impl<'a> View<'a> {
     /// A card's printed data.
     pub fn card(&self, id: CardId) -> Option<&'a CardData> {
         self.duel.card(id)
+    }
+
+    /// The ATK and DEF the monster `id` would have on our field, face-up:
+    /// with what sigils and curses (and Field Spells, if there are any) do.
+    pub fn played(&self, id: CardId) -> (i32, i32) {
+        *self.played.borrow_mut().entry(id).or_insert_with(|| self.duel.stats_if_played(self.me, id))
+    }
+
+    /// The monster in our hand at `i` is Normal Summoned with no Tributes.
+    pub fn no_tributes(&self, i: usize) -> bool {
+        self.duel.needs_no_tributes(CardRef::hand(self.me, i))
+    }
+
+    /// Its Level in our hand now.
+    pub fn hand_level(&self, i: usize) -> i32 {
+        self.duel.level_of(CardRef::hand(self.me, i)).into()
+    }
+
+    /// Whether a sigil or curse is in the duel.
+    pub fn has_sigils(&self) -> bool {
+        self.duel.sigil_list().next().is_some()
+    }
+
+    /// The sigil asking for the pick waiting.
+    pub fn asking_sigil(&self) -> Option<&'a str> {
+        self.duel.sigil_name(self.duel.pick_card()?)
     }
 
     pub fn is_monster(&self, id: CardId) -> bool {

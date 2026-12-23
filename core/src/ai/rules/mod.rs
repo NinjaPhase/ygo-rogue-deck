@@ -190,7 +190,7 @@ fn cond_name(c: Cond) -> String {
 /// The numbers a condition looked at, for a trace.
 fn cond_why(duel: &Duel, me: PlayerId, c: Cond, a: &Action) -> String {
     let op = opponent(me);
-    let card_atk = subject(duel, me, a).and_then(|id| duel.card(id)).map(|c| c.atk).unwrap_or(0);
+    let card_atk = subject_atk(duel, me, a);
     let strongest = || opponent_strongest(duel, me).map_or("none face-up".to_string(), |s| s.to_string());
     let refs = |t: &[CardRef]| t.iter().map(|r| format!("p{}", r.player)).collect::<Vec<_>>().join(", ");
     match c {
@@ -241,6 +241,11 @@ fn subject(duel: &Duel, me: PlayerId, a: &Action) -> Option<CardId> {
         Action::Activate { source, .. } => duel.card_at(*source),
         _ => None,
     }
+}
+
+/// The ATK of the monster an action is about, as it would be on our field.
+fn subject_atk(duel: &Duel, me: PlayerId, a: &Action) -> i32 {
+    subject(duel, me, a).map_or(0, |id| duel.stats_if_played(me, id).0)
 }
 
 fn matches_rule(duel: &Duel, me: PlayerId, rule: &Rule, a: &Action) -> bool {
@@ -327,10 +332,7 @@ fn opponent_strongest(duel: &Duel, me: PlayerId) -> Option<i32> {
 
 fn cond_holds(duel: &Duel, me: PlayerId, c: Cond, a: &Action) -> bool {
     let op = opponent(me);
-    let card_atk = subject(duel, me, a)
-        .and_then(|id| duel.card(id))
-        .map(|c| c.atk)
-        .unwrap_or(0);
+    let card_atk = subject_atk(duel, me, a);
     match c {
         Cond::Always => true,
         Cond::OpponentMoreMonsters => {

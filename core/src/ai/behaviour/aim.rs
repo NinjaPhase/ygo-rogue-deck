@@ -94,11 +94,12 @@ pub fn target_choice(v: &View, acts: &[&Action]) -> Choice {
 }
 
 /// The activation that takes the opponent's monster we most want gone, and
-/// how much that is worth (see [`removal_worth`]).
-pub fn best_removal(v: &View, acts: &[&Action]) -> Option<(CardRef, Action, i32)> {
+/// how much that is worth (see [`removal_worth`]). `works`: whether it takes
+/// the monster there (one may be protected from it).
+pub fn best_removal(v: &View, acts: &[&Action], works: impl Fn(CardRef) -> bool) -> Option<(CardRef, Action, i32)> {
     let theirs = |t: &[CardRef]| t.iter().copied().find(|r| r.player == v.op && r.loc == Location::Monster);
     let ours = |t: &[CardRef]| t.iter().any(|r| r.player == v.me && r.loc == Location::Monster);
-    let (a, s) = best_by(v, acts, |t| if ours(t) { None } else { theirs(t).and_then(|r| removal_worth(v, r)) })?;
+    let (a, s) = best_by(v, acts, |t| if ours(t) { None } else { theirs(t).filter(|&r| works(r)).and_then(|r| removal_worth(v, r)) })?;
     Some((theirs(&aims(v, &a))?, a, s))
 }
 

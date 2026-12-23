@@ -35,6 +35,9 @@ fn trap_hole(v: &View, acts: &[&Action]) -> Verdict {
     if v.already_answered(r) {
         return Verdict::hold("the monster is dealt with");
     }
+    if !v.destroys(acts, r) {
+        return Verdict::hold("it isn't destroyed by it");
+    }
     let a = targeting(v, acts, r).or_else(|| acts.iter().find(|a| targets(a).is_empty()).map(|a| (*a).clone()));
     Verdict::some(a, 100, format!("destroy {}", v.name(r)), "can't target it")
 }

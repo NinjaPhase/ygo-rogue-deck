@@ -64,12 +64,14 @@ mod restrict;
 mod sigils;
 mod sigil_damage;
 mod sigil_start;
+mod foresee;
 mod sigil_marks;
 mod sigil_uses;
 
 #[derive(Debug, Clone)]
 pub struct Duel {
-    db: CardDb,
+    /// Shared: a copy of the Duel (the AI trying something) is cheap.
+    db: std::sync::Arc<CardDb>,
     cfg: DuelConfig,
     pub players: [Player; 2],
     pub turn: u32,
@@ -500,7 +502,7 @@ impl Duel {
         d0.shuffle(&mut rng);
         d1.shuffle(&mut rng);
         let mut duel = Duel {
-            db,
+            db: std::sync::Arc::new(db),
             players: [Player::with_deck(d0), Player::with_deck(d1)],
             turn: 0,
             turn_player: cfg.first_player,
@@ -1175,6 +1177,11 @@ impl Duel {
 
     /// What the pick asks, and whether the cards picked are the picker's
     /// own (good for them).
+    /// The card whose effect asks for the pick waiting.
+    pub(crate) fn pick_card(&self) -> Option<CardId> {
+        self.picking.as_ref().map(|p| p.card)
+    }
+
     pub fn pick_prompt(&self) -> Option<(&str, bool)> {
         self.picking.as_ref().map(|p| (p.prompt.as_str(), p.good))
     }

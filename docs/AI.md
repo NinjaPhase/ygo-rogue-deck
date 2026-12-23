@@ -30,7 +30,8 @@ If nothing is worth doing it passes or moves to the next phase.
 | `behaviour/referee.rs` | takes the highest score |
 | `behaviour/aim.rs` | choosing targets, and what a removal is worth |
 | `cards/` | the behaviours, a file per family; `ids.rs` has the passcodes |
-| `view/` | `View`: what the AI may see, what it is worth (`value.rs`), battles (`battle.rs`) |
+| `sigils.rs` | how it uses its own sigils' effects |
+| `view/` | `View`: what the AI may see, what it is worth (`value.rs`), battles (`battle.rs`), trying an effect out (`ahead.rs`) |
 | `general/` | summons, Sets, positions, attacks, picks |
 | `rules/` | the AI file's rules; `waste.rs` stops pointless activations |
 | `config.rs`, `tables.rs` | the AI file |
@@ -96,6 +97,42 @@ rules.
 
 A card has one behaviour. Without one it is played by the rules, which is fine
 for most cards: write one when the rules get its timing or target wrong.
+
+## Sigils and curses
+
+An opponent can have sigils too (Relic Mirror, Challenge Level 5). Most need
+nothing here, because the AI asks the engine instead of reading a card's
+printed numbers:
+
+| Question | Ask |
+|---|---|
+| The ATK/DEF a monster in the hand would have on our field | `v.played(id)`, never `c.atk` |
+| Whether it needs Tributes | `v.no_tributes(i)`, never `c.level` |
+| What an attack would do: who is destroyed, the damage | `v.clash(attacker, target)` |
+| Whether a monster is destroyed by battle at all | `v.stands(r)` |
+| Whether the card activated would destroy a monster | `v.destroys(acts, r)` |
+
+These are worked out in `core/src/engine/foresee.rs` by the duel's own rules,
+on a copy of the duel where something must change first. A new rule for sigils
+counts there once the engine follows it.
+
+An effect the AI activates itself (Jin Trio, Maelstrom) is judged by
+`sigils.rs`. By default it is tried out: `v.gain(action)` plays it on a copy of
+the duel, with the opponent answering nothing, and says how much better off we'd
+be in ATK on the board (a card counts 700, 5 LP count 1). It is used from
+`thresholds.sigil_gain` (200) up.
+
+Add a line to `KNOWN`, by the sigil's id, only when that can't tell what the
+effect is worth: it pays off later (Living Monolith), only in an attack
+(Mimicry), or only with another effect (Tainted Goddess' Blessing). If its
+effect has a pick where the most valuable card is the wrong one, add it to
+`pick` too. Tests go in `core/tests/it/ai_sigils.rs`.
+
+The set is `sigils` in an AI file's `behaviours`. To see it play with some:
+
+```sh
+cargo run --release -p duel_core --example selfplay -- --games 200 --swap --no-log --sigils jin_trio,maelstrom
+```
 
 ## Measuring
 
