@@ -476,7 +476,7 @@
     const f = FX[opt.fx]; document.querySelectorAll('#groups .pill').forEach(b => b.classList.toggle('on', b.dataset.v === opt.fx));
     const pills = o => o.map(([k, n]) => `<button class="pill" data-v="${k}">${n}</button>`).join(''), c = casesOf(opt.fx, opt.v), at0 = CHOSEN[opt.fx].indexOf(opt.v);
     $('opt-v').innerHTML = pills(shown(opt.fx).map(v => [v, (CHOSEN[opt.fx][0] === v ? '★ ' : '') + f.v[v]])); pick($('opt-v'), 'v', again); $('case').hidden = !c; $('opt-c').innerHTML = c ? pills(Object.entries(c)) : ''; pick($('opt-c'), 'c', again); $('who').hidden = !f.ideas?.[opt.v]?.[4];
-    $('about').innerHTML = `<p><b>Today</b>${f.today}</p><p><b>${f.v[opt.v]}</b>${at0 === 0 ? `${LAB2?.word || 'Chosen'}. ` : at0 > 0 ? (LAB2 ? 'Suggested too. ' : 'Kept for single cards. ') : ''}${f.ideas?.[opt.v]?.[1] || f.note[opt.v] || f.note}</p>`;
+    $('about').innerHTML = `<p><b>Today</b>${f.today}</p><p><b>${f.v[opt.v]}</b>${at0 === 0 ? `${LAB2?.picked?.includes(opt.fx) ? 'Chosen' : LAB2?.word || 'Chosen'}. ` : at0 > 0 ? (LAB2 ? 'Suggested too. ' : 'Kept for single cards. ') : ''}${f.ideas?.[opt.v]?.[1] || f.note[opt.v] || f.note}</p>`;
   }
 
   // ---------------------------------------------------------------- one frame

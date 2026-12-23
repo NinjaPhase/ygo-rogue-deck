@@ -11,6 +11,8 @@ window.FX_LAB = {
   word: 'Suggested',
   // The first is the suggestion for the effect; any after it are suggested for
   // the cases their notes name. An effect not here: its first idea.
+  // The effects the user has chosen; the rest are still suggestions.
+  picked: ['relicseal'],
   chosen: { activate: ['rise', 'dock', 'brand'], curse: ['crack', 'seep'], boost: ['imprint', 'sweep'] },
   make(kit) {
     const { EL, CY, RED, clamp, lerp, seg, outC, inC, inOut, outBack, env, rnd, rgba, P, images, dot, add, poly, line, burst, stream, ring, bolt, star, hexShield, tri, card, wreck } = window.FXC;
