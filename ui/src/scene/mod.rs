@@ -3,6 +3,7 @@
 
 pub mod anim;
 pub mod camera;
+pub mod clash;
 pub mod gpu;
 pub mod hud;
 pub mod layout;
@@ -98,9 +99,11 @@ pub struct View<'a> {
 pub struct FxView {
     /// Attacker, defender (`None`: direct attack).
     pub arrow: Option<(CardRef, Option<CardRef>)>,
-    /// The attack playing: attacker, target, 0..1 through it. The attacker
-    /// lunges a little toward its target and back.
-    pub lunge: Option<(CardRef, Option<CardRef>, f32)>,
+    /// The battle or Summon playing: its cards are drawn by [`clash`],
+    /// over the field.
+    pub clash: Option<clash::ClashView>,
+    /// Effect damage or LP gained playing, and ms into it.
+    pub life: Option<(crate::fx::Life, f32)>,
     /// A zone whose card is being activated.
     pub glow: Option<CardRef>,
     /// Cards still shown in zones they left (destroyed, or resolved
@@ -116,37 +119,37 @@ pub struct FxView {
     /// Per player, discarded cards still drawn in the hand till their
     /// discard plays, as `(card, hand index before, nth)`.
     pub hand_held: [Vec<(CardId, usize, usize)>; 2],
-    /// Cards about to be shown big (queued showcases, fusions): their
+    /// Cards about to be shown big (showcases, Summons): their
     /// full-size faces are drawn ahead.
     pub upcoming: Vec<CardId>,
-    /// Monster zones whose Special Summon is still being shown: left empty
-    /// until it has played (it lands after).
+    /// Zones whose card is still to arrive: left empty until its Summon or
+    /// Set plays.
     pub summon_pending: Vec<CardRef>,
     /// Monsters drawn as they were until their turn plays: (zone, defense,
     /// face down).
     pub held: Vec<(CardRef, bool, bool)>,
     /// Players whose Field Spell is still being activated: their side of
-    /// the field keeps its old look until it has.
-    pub field_pending: Vec<PlayerId>,
-    /// Monsters whose equip mark is still flying (or waits to): drawn
-    /// without it until it lands.
-    pub equip_pending: Vec<CardRef>,
-    /// The equip mark in flight: from the Equip Card's zone to its
-    /// monster, 0..1 through it.
-    pub equip_fly: Option<(CardRef, CardRef, f32)>,
+    /// the field keeps its old look (that Field Spell's) until it has.
+    pub field_pending: Vec<(PlayerId, Option<CardId>)>,
+    /// A side's old field going (a new one was negated): what is left of it.
+    pub field_fade: Option<(PlayerId, f32)>,
+    /// What stands on the field's cards: equip badges, strings, wiring.
+    pub standing: clash::alter::Standing,
     /// Seconds into the current effect (animates the arrow and glow).
     pub time: f32,
     /// Cards whose counters or timers are changing, 0..1 through it: each
     /// pops (a bigger copy over it, a white flash).
     pub pops: Vec<(CardRef, f32)>,
-    /// A Token leaving the field, 0..1 through it: it breaks up in its
-    /// zone (it has no GY to fly to).
-    pub vanish: Option<(crate::fx::Ghost, f32)>,
+    /// The chain waiting on the field.
+    pub chain: Vec<crate::fx::LinkView>,
+    /// A Field Spell's wave: whose, and how far it has run from their
+    /// Field Zone. Their new field shows behind it.
+    pub wave: Option<(PlayerId, f32)>,
 }
 
 /// Where an attack arrow ends: the defender's zone, or the defending
 /// player's side for a direct attack.
-fn arrow_ends(from: CardRef, to: Option<CardRef>) -> (Vec3, Vec3) {
+pub(crate) fn arrow_ends(from: CardRef, to: Option<CardRef>) -> (Vec3, Vec3) {
     let centre = |r: CardRef| {
         let (x, y) = zone_rect(r).expect("monster zone").center();
         v3(x, y, 0.02)
@@ -158,42 +161,6 @@ fn arrow_ends(from: CardRef, to: Option<CardRef>) -> (Vec3, Vec3) {
     };
     (a, b)
 }
-
-/// How far the attacker has lunged `k` (0..1) through its attack: once
-/// the arrow is drawn it snaps toward the target, two fifths of the way (at
-/// most `LUNGE_MAX`) and lifted a little, as if hitting it, then eases
-/// back.
-fn lunge_offset(from: CardRef, to: Option<CardRef>, k: f32) -> Vec3 {
-    let (a, b) = arrow_ends(from, to);
-    let d = b - a;
-    let len = (d.x * d.x + d.y * d.y).sqrt().max(1e-3);
-    let reach = (len * LUNGE_SHARE).min(LUNGE_MAX) * strike(k);
-    v3(d.x / len * reach, d.y / len * reach, 0.08 * reach / LUNGE_MAX.max(1e-3))
-}
-
-/// The hit's reach at `k` (0..1 through the attack): nothing till
-/// `STRIKE_AT`, full at `STRIKE_HIT` (accelerating in), back by
-/// `STRIKE_END` (slowing down).
-fn strike(k: f32) -> f32 {
-    if k < STRIKE_AT || k >= STRIKE_END {
-        0.0
-    } else if k < STRIKE_HIT {
-        let u = (k - STRIKE_AT) / (STRIKE_HIT - STRIKE_AT);
-        u * u
-    } else {
-        let u = 1.0 - (k - STRIKE_HIT) / (STRIKE_END - STRIKE_HIT);
-        u * u
-    }
-}
-
-/// The attacker's lunge: its share of the way to the target, and its most.
-const LUNGE_SHARE: f32 = 0.4;
-const LUNGE_MAX: f32 = 0.8;
-/// The hit through the attack cue (700 ms): in over ~60 ms, back over
-/// ~200 ms.
-const STRIKE_AT: f32 = 0.5;
-const STRIKE_HIT: f32 = 0.585;
-const STRIKE_END: f32 = 0.87;
 
 /// The arrow's path at `s` (0 = attacker, 1 = target): a parabola rising
 /// to `ARROW_HEIGHT` midway, as EDOPro's `GenArrow`.
@@ -247,6 +214,18 @@ pub struct Play {
     pub to: CardRef,
 }
 
+/// The scene, drawn.
+pub struct Frame {
+    /// The field, its effects and the HUD: under the duel screen's panels.
+    pub field: Canvas,
+    /// The overlayer, only while something is on it: a clear frame to lay
+    /// over the panels (the card info on the left covers the field's edge),
+    /// for effects that take the whole screen.
+    pub over: Option<Canvas>,
+    /// Cards are still moving: another frame should follow.
+    pub moving: bool,
+}
+
 pub struct Renderer {
     gpu: Gpu,
     pub textures: Textures,
@@ -254,6 +233,12 @@ pub struct Renderer {
     font: Font,
     /// The sprite layer's generated textures (see `sprites`).
     fx: Option<sprites::FxTextures>,
+    /// The card last played from a hand: where it went, and where it was
+    /// drawn in the hand (its Summon or Set starts there).
+    left_hand: Option<(CardRef, Placement)>,
+    /// The cards of the [`crate::fx::Travel`] playing that left a hand, and
+    /// where they were drawn there.
+    left_for_pile: Vec<(crate::fx::Ghost, Placement)>,
 }
 
 /// The field rectangle of a zone reference, if it has one.
@@ -274,12 +259,6 @@ pub fn zone_rect(r: CardRef) -> Option<Rect> {
 /// The animation slot of a player's graveyard top card.
 fn grave_ref(p: PlayerId) -> CardRef {
     CardRef::new(p, Location::Grave, 0)
-}
-
-/// Where a monster's equip mark sits: its zone's corner.
-fn equip_corner(r: CardRef) -> Vec3 {
-    let rect = layout::monster_zone(r.player, r.idx);
-    v3(rect.max_x() - 0.18, rect.min_y() + 0.18, 0.03)
 }
 
 /// The animation slot of a player's banished pile's top card.
@@ -332,6 +311,46 @@ fn in_screen_quad(cam: &Camera, quad: [Vec3; 4], x: f32, y: f32) -> bool {
     true
 }
 
+/// The part of `[x0, y0, x1, y1]` within `r` of `c`, as a convex polygon.
+fn within([x0, y0, x1, y1]: [f32; 4], c: (f32, f32), r: f32) -> Vec<(f32, f32)> {
+    let mut pts: Vec<(f32, f32)> = (0..96).map(|i| (i as f32 / 48.0 * std::f32::consts::PI).sin_cos()).map(|(s, co)| (c.0 + co * r, c.1 + s * r)).collect();
+    // How far inside each side.
+    let sides: [&dyn Fn((f32, f32)) -> f32; 4] = [&|p| p.0 - x0, &|p| x1 - p.0, &|p| p.1 - y0, &|p| y1 - p.1];
+    for side in sides {
+        let mut out = Vec::new();
+        for i in 0..pts.len() {
+            let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+            let (da, db) = (side(a), side(b));
+            if da >= 0.0 {
+                out.push(a);
+            }
+            if da * db < 0.0 {
+                let k = da / (da - db);
+                out.push((a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k));
+            }
+        }
+        pts = out;
+    }
+    pts
+}
+
+/// The rest of that rectangle, outside the circle (whose centre is to the
+/// left or right of it), in thin slices.
+fn beyond([x0, y0, x1, y1]: [f32; 4], c: (f32, f32), r: f32) -> Vec<Vec<(f32, f32)>> {
+    const N: usize = 64;
+    // How far the circle reaches across at `y`.
+    let edge = |y: f32| {
+        let w = (r * r - (y - c.1).powi(2)).max(0.0).sqrt();
+        if c.0 < x0 { (c.0 + w).clamp(x0, x1) } else { (c.0 - w).clamp(x0, x1) }
+    };
+    let far = if c.0 < x0 { x1 } else { x0 };
+    (0..N)
+        .map(|i| [i, i + 1].map(|k| y0 + (y1 - y0) * k as f32 / N as f32))
+        .map(|[a, b]| vec![(edge(a), a), (far, a), (far, b), (edge(b), b)])
+        .filter(|q| q[0].0 != far || q[3].0 != far)
+        .collect()
+}
+
 /// Turns the duel state into draw items, in painter's order.
 struct Builder<'a> {
     cam: &'a Camera,
@@ -350,17 +369,22 @@ impl Builder<'_> {
     /// Spell & Trap Zones, dimmed so the zones and cards stay readable. With
     /// one on each side, each covers its owner's half.
     fn field_underlay(&mut self, view: &View) {
-        let arts: Vec<(PlayerId, CardId)> = (0..2)
-            .filter(|p| !view.fx.field_pending.contains(p))
-            .filter_map(|p| view.duel.players[p].field_zone.as_ref().filter(|f| f.position.is_face_up()).map(|f| (p, f.card)))
-            .collect();
+        let now = |p: PlayerId| view.duel.players[p].field_zone.as_ref().filter(|f| f.position.is_face_up()).map(|f| (p, f.card));
+        let was = |p: PlayerId| match view.fx.field_pending.iter().find(|w| w.0 == p) {
+            Some(&(_, over)) => over.map(|card| (p, card)),
+            None => now(p),
+        };
+        let old: Vec<(PlayerId, CardId)> = (0..2).filter_map(was).collect();
+        // Behind the wave, the whole field is as it will be.
+        let new: Vec<(PlayerId, CardId)> = view.fx.wave.map_or_else(Vec::new, |(w, _)| (0..2).filter_map(|p| if p == w { now(p) } else { was(p) }).collect());
         // Both players' zones: x from the leftmost to the rightmost zone,
         // y from the opponent's back row to the human's.
         let (x1, x2) = (layout::monster_zone(0, 0).min_x(), layout::monster_zone(0, MONSTER_ZONES - 1).max_x());
         let (y1, y2) = (layout::spell_zone(1, 0).min_y(), layout::spell_zone(0, 0).max_y());
         let mid = (y1 + y2) / 2.0;
-        for &(p, card) in &arts {
-            let (ya, yb) = match (arts.len(), p) {
+        let each = old.iter().map(|&a| (a, old.len(), false)).chain(new.iter().map(|&a| (a, new.len(), true)));
+        for ((p, card), sides, behind) in each {
+            let (ya, yb) = match (sides, p) {
                 (1, _) => (y1, y2),
                 (_, 0) => (mid, y2),
                 _ => (y1, mid),
@@ -380,6 +404,18 @@ impl Builder<'_> {
                 (u1, u2) = (u1 + cut, u2 - cut);
             }
             let z = 0.001;
+            if let Some((p, r)) = view.fx.wave {
+                let c = layout::field_spell_zone(p).center();
+                let area = [x1, ya, x2, yb];
+                let parts = if behind { vec![within(area, c, r)] } else { beyond(area, c, r) };
+                let (cam, tex) = (self.cam, self.t.full_or_card(card));
+                let at = |v: f32, a: f32, b: f32| (v - a) / (b - a);
+                for part in parts.into_iter().filter(|q| q.len() > 2) {
+                    let verts = part.iter().map(|&(x, y)| (cam.clip(v3(x, y, z)), [u1 + (u2 - u1) * at(x, x1, x2), v1 + (v2 - v1) * at(y, ya, yb)])).collect();
+                    self.items.push(DrawItem::Poly { verts, tex: Some(tex), tint: [1.0, 1.0, 1.0, FIELD_UNDERLAY_ALPHA], blend: gpu::Blend::Normal });
+                }
+                continue;
+            }
             self.items.push(DrawItem::Quad {
                 corners: [
                     (v3(x1, ya, z), (u1, v1)),
@@ -388,7 +424,7 @@ impl Builder<'_> {
                     (v3(x2, yb, z), (u2, v2)),
                 ],
                 tex: self.t.full_or_card(card),
-                alpha: FIELD_UNDERLAY_ALPHA,
+                alpha: FIELD_UNDERLAY_ALPHA * view.fx.field_fade.filter(|f| f.0 == p).map_or(1.0, |f| f.1),
             });
         }
     }
@@ -401,17 +437,6 @@ impl Builder<'_> {
     /// A card eased towards `target`. The cover is drawn whenever its back
     /// faces the camera, so a flip shows the face turning over. Returns the
     /// drawn quad.
-    /// [`Self::card`], drawn `offset` away from where it is placed (the
-    /// attacker's lunge), its resting place unchanged.
-    fn card_moved(&mut self, key: AnimKey, target: Placement, face: TexId, back: TexId, offset: Vec3) -> [Vec3; 4] {
-        let mut place = self.anim.place(key, target, self.now);
-        place.pos = place.pos + offset;
-        place.face_down = layout::shows_back(&place, self.cam.eye());
-        let quad = layout::card_quad(&place);
-        self.quad(quad, if place.face_down { back } else { face });
-        quad_points(quad)
-    }
-
     fn card(&mut self, key: AnimKey, target: Placement, face: TexId, back: TexId) -> [Vec3; 4] {
         let mut place = self.anim.place(key, target, self.now);
         place.face_down = layout::shows_back(&place, self.cam.eye());
@@ -506,6 +531,8 @@ impl Builder<'_> {
             }
         }
 
+        // Drawn by the effect playing, or not there till its own plays.
+        let away = |r: CardRef| view.fx.summon_pending.contains(&r) || view.fx.clash.as_ref().is_some_and(|c| c.draws(r));
         for p in 0..2 {
             let pl = &duel.players[p];
             let cover = if p == HUMAN { t.cover } else { t.cover_opponent };
@@ -547,14 +574,15 @@ impl Builder<'_> {
                 let place = layout::field_placement(p, layout::banished_zone(p), false, hidden(top), 0.0);
                 self.card(AnimKey::Field(banished_ref(p), top), place, t.card(top), cover);
             }
-            if let Some(f) = &pl.field_zone {
+            if let Some(f) = pl.field_zone.as_ref().filter(|_| !away(CardRef::field_zone(p))) {
                 // A Set Field Spell is face-down.
                 let place = layout::field_placement(p, layout::field_spell_zone(p), false, !f.position.is_face_up(), 0.0);
                 self.card(AnimKey::Field(CardRef::field_zone(p), f.card), place, t.card(f.card), cover);
             }
             for z in 0..SPELL_TRAP_ZONES {
-                let Some(st) = &pl.spell_traps[z] else { continue };
-                let face_down = !st.position.is_face_up();
+                let Some(st) = pl.spell_traps[z].as_ref().filter(|_| !away(CardRef::spell_trap(p, z))) else { continue };
+                let r = CardRef::spell_trap(p, z);
+                let face_down = view.fx.held.iter().find(|(h, ..)| *h == r).map_or(!st.position.is_face_up(), |h| h.2);
                 let place = layout::field_placement(p, layout::spell_zone(p, z), false, face_down, 0.0);
                 let quad = self.card(AnimKey::Field(CardRef::spell_trap(p, z), st.card), place, t.card(st.card), cover);
                 self.pop(view, CardRef::spell_trap(p, z), quad, t.card(st.card));
@@ -562,7 +590,7 @@ impl Builder<'_> {
             for z in 0..MONSTER_ZONES {
                 let Some(m) = &pl.monsters[z] else { continue };
                 let r = CardRef::monster(p, z);
-                if view.fx.summon_pending.contains(&r) {
+                if away(r) {
                     continue;
                 }
                 let (defense, face_down) = match view.fx.held.iter().find(|(h, ..)| *h == r) {
@@ -570,30 +598,10 @@ impl Builder<'_> {
                     None => (!m.position.is_attack(), !m.position.is_face_up()),
                 };
                 let place = layout::field_placement(p, layout::monster_zone(p, z), defense, face_down, 0.0);
-                let face = t.card_on_field(m.card, None);
-                let quad = match view.fx.lunge {
-                    Some((from, to, k)) if from == r => self.card_moved(AnimKey::Field(r, m.card), place, face, cover, lunge_offset(from, to, k)),
-                    _ => self.card(AnimKey::Field(r, m.card), place, face, cover),
-                };
+                let face = t.card_on_field(m.card, m.token_from);
+                let quad = self.card(AnimKey::Field(r, m.card), place, face, cover);
                 self.pop(view, r, quad, face);
-                if !duel.equips_of(r).is_empty() && !view.fx.equip_pending.contains(&r) {
-                    self.quad(layout::symbol_quad(equip_corner(r), 0.15), t.equip);
-                }
             }
-        }
-
-        // The equip mark flying from the Equip Card to its monster, a
-        // little bigger mid-way.
-        if let Some((from, to, k)) = view.fx.equip_fly
-            && let Some(rect) = zone_rect(from)
-        {
-            let (fx0, fy0) = rect.center();
-            let end = equip_corner(to);
-            let e = k * k * (3.0 - 2.0 * k);
-            let lift = 0.25 * (std::f32::consts::PI * e).sin();
-            let at = v3(fx0 + (end.x - fx0) * e, fy0 + (end.y - fy0) * e, 0.03 + lift);
-            let size = 0.15 + 0.12 * (std::f32::consts::PI * e).sin();
-            self.quad(layout::symbol_quad(at, size), t.equip);
         }
 
         // Cards that left the field, still shown in their zones until they
@@ -603,40 +611,16 @@ impl Builder<'_> {
         let (in_grave, on_field): (Vec<&crate::fx::Ghost>, Vec<&crate::fx::Ghost>) = view.fx.ghosts.iter().partition(|g| g.at.loc == Location::Grave);
         for g in on_field.into_iter().chain(in_grave.into_iter().rev()) {
             let Some(rect) = zone_rect(g.at) else { continue };
+            if view.fx.clash.as_ref().is_some_and(|c| c.draws(g.at)) {
+                continue;
+            }
             let p = g.at.player;
-            let place = layout::field_placement(p, rect, g.defense, g.face_down, 0.0);
+            // One flipped by the attack that destroys it: face-down till
+            // its turn plays.
+            let (defense, face_down) = view.fx.held.iter().find(|(h, ..)| *h == g.at).map_or((g.defense, g.face_down), |&(_, d, f)| (d, f));
+            let place = layout::field_placement(p, rect, defense, face_down, 0.0);
             let cover = if p == HUMAN { t.cover } else { t.cover_opponent };
             self.card(AnimKey::Field(g.at, g.card), place, t.card_on_field(g.card, g.token_from), cover);
-        }
-
-        // A Token leaving: brightening, swelling and fading where it stood,
-        // shards flying out.
-        if let Some((g, k)) = view.fx.vanish
-            && let Some(rect) = zone_rect(g.at)
-        {
-            let place = layout::field_placement(g.at.player, rect, g.defense, false, 0.0);
-            let quad = layout::card_quad(&place);
-            let (cx, cy) = rect.center();
-            let grow = 1.0 + 0.15 * (k / 0.4).min(1.0);
-            let alpha = 1.0 - (k / 0.45).min(1.0);
-            let corners = quad.map(|(v, uv)| (v3(cx + (v.x - cx) * grow, cy + (v.y - cy) * grow, v.z + 0.02), uv));
-            if alpha > 0.0 {
-                self.items.push(DrawItem::Quad { corners, tex: t.card_on_field(g.card, g.token_from), alpha });
-                let flash = (255.0 * 0.8 * hud::bump(k, 0.0, 0.4)) as u8;
-                self.items.push(DrawItem::Fill { corners: quad_points(corners), rgba: [255, 255, 255, flash] });
-            }
-            let shards = (1.0 - ((k - 0.1) / 0.5).clamp(0.0, 1.0)) * ((k - 0.05) / 0.1).clamp(0.0, 1.0);
-            if shards > 0.0 {
-                for i in 0..10 {
-                    let ang = i as f32 * 2.399 + 0.4;
-                    let dist = 0.15 + 0.8 * k * (0.6 + 0.4 * ((i * 7 % 5) as f32 / 4.0));
-                    let (sx, sy) = (cx + ang.cos() * dist, cy + ang.sin() * dist);
-                    let hs = 0.035 + 0.015 * (i % 3) as f32;
-                    let rgba = if i % 3 == 0 { [255, 255, 255, (230.0 * shards) as u8] } else { [255, 43, 214, (230.0 * shards) as u8] };
-                    let c = [v3(sx - hs, sy - hs, 0.06), v3(sx + hs, sy - hs, 0.06), v3(sx - hs, sy + hs, 0.06), v3(sx + hs, sy + hs, 0.06)];
-                    self.items.push(DrawItem::Fill { corners: c, rgba });
-                }
-            }
         }
 
         // The activated card's highlight (EDOPro `is_highlighting`).
@@ -731,6 +715,11 @@ impl Builder<'_> {
             }
             let shown = keyed.len();
             for (slot, &(i, id, nth)) in keyed.iter().enumerate() {
+                // Its effect is being activated: up over the field.
+                let was = CardRef::hand(p, held.iter().find(|&&(c, _, n)| i == usize::MAX && (c, n) == (id, nth)).map_or(i, |h| h.1));
+                if view.fx.clash.as_ref().is_some_and(|c| c.lifts(was, i == usize::MAX)) {
+                    continue;
+                }
                 if i == usize::MAX {
                     let hidden = p != HUMAN && !duel.hand_revealed(p);
                     let target = layout::hand_placement(p, slot, shown, hidden, false);
@@ -776,28 +765,22 @@ impl Builder<'_> {
     }
 }
 
+/// Where `play`'s card was last drawn in the hand.
+fn play_start(anim: &Animator, play: &Play, now: Instant) -> Placement {
+    let p = play.player;
+    anim.current(AnimKey::Hand(p, play.card, play.nth), now)
+        .unwrap_or_else(|| layout::hand_placement(p, play.hand_idx, play.hand_len, p != HUMAN, false))
+}
+
 /// Start `play`'s flight from where its card was last drawn in the hand.
 fn start_play(anim: &mut Animator, play: &Play, now: Instant) {
     let p = play.player;
-    let from = anim
-        .current(AnimKey::Hand(p, play.card, play.nth), now)
-        .unwrap_or_else(|| layout::hand_placement(p, play.hand_idx, play.hand_len, p != HUMAN, false));
+    let from = play_start(anim, play, now);
     let to = match play.to.loc {
         Location::Grave => grave_ref(p),
         _ => play.to,
     };
     anim.start_from(AnimKey::Field(to, play.card), from, PLAY, now);
-}
-
-/// Start a monster's flight from the zone it was in (where it was last
-/// drawn) to the zone `to` (Change of Heart).
-fn start_fly(anim: &mut Animator, from: &crate::fx::Ghost, to: CardRef, now: Instant) {
-    let start = anim
-        .current(AnimKey::Field(from.at, from.card), now)
-        .or_else(|| zone_rect(from.at).map(|rect| layout::field_placement(from.at.player, rect, from.defense, from.face_down, 0.0)));
-    if let Some(start) = start {
-        anim.start_from(AnimKey::Field(to, from.card), start, PLAY, now);
-    }
 }
 
 /// Where a drawn card leaves from: the top of its owner's Deck pile, face
@@ -815,29 +798,31 @@ fn deck_top(p: PlayerId) -> Placement {
 /// sliding over in step.
 fn start_draw(anim: &mut Animator, d: &crate::fx::Drawn, now: Instant) {
     let key = AnimKey::Hand(d.player, d.card, d.nth);
-    anim.shift_hand(d.player, key, anim::HAND_SHIFT);
-    let from = d.from.and_then(|g| {
-        anim.current(AnimKey::Field(g.at, g.card), now)
-            .or_else(|| zone_rect(g.at).map(|rect| layout::field_placement(g.at.player, rect, g.defense, g.face_down, 0.0)))
-    });
-    anim.start_from(key, from.unwrap_or_else(|| deck_top(d.player)), anim::DRAW, now);
+    let (from, motion) = match d.from {
+        None => (deck_top(d.player), anim::DRAW),
+        Some(g) if matches!(g.at.loc, Location::Grave | Location::Banished) => (over_pile(g.at), anim::FLOAT),
+        Some(g) => {
+            let mut from = zone_rect(g.at).map_or_else(|| deck_top(d.player), |rect| layout::field_placement(g.at.player, rect, g.defense, g.face_down, 0.0));
+            // Spinning as it goes.
+            from.roll += 2.0 * std::f32::consts::TAU;
+            (from, anim::THROWN)
+        }
+    };
+    anim.shift_hand(d.player, key, anim::hand_shift(motion));
+    anim.start_from(key, from, motion, now);
 }
 
-/// Start a card's flight from where it was last drawn (a field zone or a
-/// hand slot) to its owner's graveyard.
-fn start_to_grave(anim: &mut Animator, g: &crate::fx::Ghost, now: Instant) {
+/// Where a card raised out of `pile` waits before it flies to the hand:
+/// over it, facing the camera.
+fn over_pile(pile: CardRef) -> Placement {
+    let (x, y) = zone_rect(pile).map_or((0.0, 0.0), |z| z.center());
+    Placement { pos: v3(x, y, 0.95), rot: v3(-camera::FIELD_ANGLE, 0.0, 0.0), roll: 0.0, face_down: false }
+}
+
+/// Where a card leaving a hand was last drawn there.
+fn left_from(anim: &Animator, g: &crate::fx::Ghost, now: Instant) -> Option<Placement> {
     let p = g.at.player;
-    let start = if g.at.loc == Location::Hand {
-        anim.current(AnimKey::Hand(p, g.card, g.nth), now)
-            .or_else(|| Some(layout::hand_placement(p, g.at.idx, g.at.idx + 1, p != HUMAN, false)))
-    } else {
-        anim.current(AnimKey::Field(g.at, g.card), now)
-            .or_else(|| zone_rect(g.at).map(|rect| layout::field_placement(p, rect, g.defense, g.face_down, 0.0)))
-    };
-    let pile = if g.to == Location::Banished { banished_ref(p) } else { grave_ref(p) };
-    if let Some(start) = start {
-        anim.start_from(AnimKey::Field(pile, g.card), start, PLAY, now);
-    }
+    (g.at.loc == Location::Hand).then(|| anim.current(AnimKey::Hand(p, g.card, g.nth), now).unwrap_or_else(|| layout::hand_placement(p, g.at.idx, g.at.idx + 1, p != HUMAN, false)))
 }
 
 /// A pile's top card to draw: the last one that has arrived (cards in
@@ -881,6 +866,8 @@ impl Renderer {
             animator: Animator::default(),
             font,
             fx: None,
+            left_hand: None,
+            left_for_pile: Vec::new(),
         })
     }
 
@@ -897,17 +884,8 @@ impl Renderer {
 
     /// [`Renderer::play`] starting at `now` (a scenario's clock).
     pub fn play_at(&mut self, play: &Play, now: Instant) {
+        self.left_hand = Some((play.to, play_start(&self.animator, play, now)));
         start_play(&mut self.animator, play, now);
-    }
-
-    /// Fly a monster from one zone to another (Change of Heart).
-    pub fn fly(&mut self, from: &crate::fx::Ghost, to: CardRef) {
-        self.fly_at(from, to, Instant::now());
-    }
-
-    /// [`Renderer::fly`] starting at `now` (a scenario's clock).
-    pub fn fly_at(&mut self, from: &crate::fx::Ghost, to: CardRef, now: Instant) {
-        start_fly(&mut self.animator, from, to, now);
     }
 
     /// Fly a card that was just drawn from its owner's Deck into the hand.
@@ -920,25 +898,25 @@ impl Renderer {
         start_draw(&mut self.animator, d, now);
     }
 
-    /// Fly a card from the field zone `from` to its owner's graveyard.
-    pub fn send_to_grave(&mut self, g: &crate::fx::Ghost) {
-        self.send_to_grave_at(g, Instant::now());
+    /// A card is leaving for a pile: from a hand, it does so from where it
+    /// was last drawn. Call before the next render.
+    pub fn send_to_pile(&mut self, g: &crate::fx::Ghost) {
+        self.send_to_pile_at(g, Instant::now());
     }
 
-    /// [`Renderer::send_to_grave`] starting at `now`.
-    pub fn send_to_grave_at(&mut self, g: &crate::fx::Ghost, now: Instant) {
-        start_to_grave(&mut self.animator, g, now);
+    /// [`Renderer::send_to_pile`] starting at `now`.
+    pub fn send_to_pile_at(&mut self, g: &crate::fx::Ghost, now: Instant) {
+        self.left_for_pile.extend(left_from(&self.animator, g, now).map(|from| (*g, from)));
     }
 
-    /// Render the scene at `w` x `h` pixels. Also returns whether cards are
-    /// still moving, i.e. whether another frame should follow.
-    pub fn render(&mut self, w: usize, h: usize, view: &View) -> Result<(Canvas, bool), String> {
+    /// Render the scene at `w` x `h` pixels.
+    pub fn render(&mut self, w: usize, h: usize, view: &View) -> Result<Frame, String> {
         self.render_at(w, h, view, Instant::now())
     }
 
     /// [`Renderer::render`] as of `now` (a scenario's clock, so runs
     /// without a window don't wait for real time).
-    pub fn render_at(&mut self, w: usize, h: usize, view: &View, now: Instant) -> Result<(Canvas, bool), String> {
+    pub fn render_at(&mut self, w: usize, h: usize, view: &View, now: Instant) -> Result<Frame, String> {
         let cam = Camera::new(w as f32, h as f32);
         // Cards that came onto the field from no Deck (Tokens) were never
         // preloaded: load their art now.
@@ -965,6 +943,42 @@ impl Renderer {
             let _s = duel_core::prof::span("scene.build");
             build(&self.textures, &mut self.animator, &cam, view, now)
         };
+        // The overlayer's.
+        let mut on_top = Vec::new();
+        let over = view.fx.clash.as_ref().is_some_and(|c| c.under_badges());
+        if !over && !view.fx.standing.is_empty() {
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            items.extend(clash::alter::draw_standing(&view.fx.standing, &cam, &self.textures, dot, &mut self.font));
+        }
+        if !view.fx.chain.is_empty() {
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            items.extend(clash::draw_links(&view.fx.chain, &cam, &self.textures, dot));
+        }
+        if let Some(c) = &view.fx.clash {
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            let start = self.left_hand.filter(|&(to, _)| c.draws(to)).map(|(_, from)| from);
+            items.extend(clash::draw(c, &cam, &self.textures, dot, start, &self.left_for_pile));
+            if let clash::Playing::CutIn(v) = &c.playing {
+                let art = self.textures.art(v.card, &mut self.gpu);
+                on_top.extend(clash::ace::cut_in(v, c.ms, c.lights[0], &cam, &self.textures, dot, art, &mut self.font));
+            }
+        }
+        if !view.fx.clash.as_ref().is_some_and(|c| matches!(c.playing, clash::Playing::Travel(_))) {
+            self.left_for_pile.clear();
+        }
+        // Cards flying to a hand, in their light.
+        let flights = self.animator.flights(now);
+        if !flights.is_empty() {
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            items.extend(clash::draw_flights(&flights, &cam, &self.textures, dot));
+        }
+        if over && !view.fx.standing.is_empty() {
+            let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+            items.extend(clash::alter::draw_standing(&view.fx.standing, &cam, &self.textures, dot, &mut self.font));
+        }
+        if let Some((life, ms)) = &view.fx.life {
+            items.push(clash::life::dim(life, *ms, &cam));
+        }
         if let Some(hud) = &view.hud {
             let _s = duel_core::prof::span("scene.hud_draw");
             let showcase = match &hud.effect {
@@ -978,29 +992,26 @@ impl Renderer {
                 disc: self.textures.disc,
                 coin: self.textures.coin,
                 die: self.textures.die,
-                fusion: match &hud.effect {
-                    Some(HudEffect::Fusion { materials, card, .. }) => {
-                        let mut mats = [None; 3];
-                        for (slot, &m) in mats.iter_mut().zip(materials) {
-                            *slot = Some(self.textures.full_soon(m, &mut self.gpu));
-                        }
-                        Some((mats, self.textures.full_soon(*card, &mut self.gpu)))
-                    }
-                    _ => None,
-                },
             };
             let _b = duel_core::prof::span("scene.hud_build");
             items.extend(hud::build(hud, w as f32 / s, h as f32 / s, s, &mut self.font, showcase, &tex));
+            if let Some((life, ms)) = &view.fx.life {
+                let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+                let plates = hud::plates(hud, w as f32 / s, h as f32 / s).map(|r| r.map(|v| v * s));
+                items.extend(clash::life::draw_life(life, *ms, &cam, &self.textures, dot, plates));
+            }
         }
         {
             let _s = duel_core::prof::span("scene.font_sync");
             self.font.sync(&mut self.gpu, &mut items);
+            self.font.sync(&mut self.gpu, &mut on_top);
         }
-        let canvas = {
-            let _s = duel_core::prof::span("scene.gpu_draw");
-            self.gpu.draw(&cam, &items)?
-        };
-        Ok((canvas, self.animator.busy(now)))
+        let _s = duel_core::prof::span("scene.gpu_draw");
+        Ok(Frame {
+            field: self.gpu.draw(&cam, &items)?,
+            over: if on_top.is_empty() { None } else { Some(self.gpu.draw_clear(&cam, &on_top)?) },
+            moving: self.animator.busy(now),
+        })
     }
 
 
@@ -1319,8 +1330,8 @@ mod tests {
                 face_down: false,
                 nth: 0,
                 token: false,
-                token_from: None,
-                to: Location::Grave,
+                token_from: None, aloft: false,
+                to: grave_ref(HUMAN),
             }],
             time: 0.2,
             ..Default::default()
@@ -1395,8 +1406,8 @@ mod tests {
             face_down: false,
             nth: 0,
             token: false,
-            token_from: None,
-            to: Location::Grave,
+            token_from: None, aloft: false,
+            to: grave_ref(HUMAN),
         };
         v.fx.ghosts = vec![ghost];
         let mut anim = Animator::default();
@@ -1408,31 +1419,12 @@ mod tests {
         assert!(anim.current(AnimKey::Field(zone, 502), now).is_some(), "it is held in its zone");
         assert!(items.iter().all(|i| !matches!(i, DrawItem::Quad { alpha, .. } if *alpha < 1.0)));
 
-        // Its move starts from the zone and ends on the graveyard.
-        let later = now + std::time::Duration::from_millis(1);
-        start_to_grave(&mut anim, &ghost, later);
-        v.fx = FxView::default();
-        let from = anim.current(AnimKey::Field(grave_ref(HUMAN), 502), later).unwrap();
-        build(&t, &mut anim, &cam, &v, later);
-        let at = anim.current(AnimKey::Field(grave_ref(HUMAN), 502), later + PLAY.dur).unwrap();
-        assert_eq!(from, layout::field_placement(HUMAN, layout::spell_zone(HUMAN, 1), false, false, 0.0));
-        assert_eq!(at, layout::field_placement(HUMAN, layout::grave_zone(HUMAN), false, false, 0.0));
-
-        // A discard flies from where it was drawn in the hand.
+        // A discard leaves from where it was drawn in the hand.
         let hand_card = duel.players[HUMAN].hand[0];
-        let hand_at = anim.current(AnimKey::Hand(HUMAN, hand_card, 0), later).unwrap();
-        let discard = crate::fx::Ghost {
-            card: hand_card,
-            at: CardRef::hand(HUMAN, 0),
-            defense: false,
-            face_down: false,
-            nth: 0,
-            token: false,
-            token_from: None,
-            to: Location::Grave,
-        };
-        start_to_grave(&mut anim, &discard, later);
-        assert_eq!(anim.current(AnimKey::Field(grave_ref(HUMAN), hand_card), later), Some(hand_at));
+        let hand_at = anim.current(AnimKey::Hand(HUMAN, hand_card, 0), now).unwrap();
+        let discard = crate::fx::Ghost::new(hand_card, CardRef::hand(HUMAN, 0), grave_ref(HUMAN));
+        assert_eq!(left_from(&anim, &discard, now), Some(hand_at));
+        assert_eq!(left_from(&anim, &ghost, now), None);
 
         assert_eq!(pile_top(&[1, 2, 1], &[1]), (Some(2), Some(1)), "only one copy is on its way");
         assert_eq!(pile_top(&[1], &[1]), (None, None));
@@ -1542,20 +1534,41 @@ mod tests {
         }
         let duel = sample_duel();
         let mut r = renderer(&duel);
-        let (a, busy) = r.render(1280, 800, &view(&duel)).unwrap();
+        let Frame { field: a, over, moving: busy } = r.render(1280, 800, &view(&duel)).unwrap();
+        assert!(over.is_none(), "nothing on the overlayer");
         assert_eq!((a.w, a.h, a.px.len()), (1280, 800, 1280 * 800 * 4));
         assert!(!busy, "nothing moves on the first frame");
         let pixels = a.px.as_chunks::<4>().0;
         assert!(pixels.iter().all(|p| p[3] == 255), "opaque");
         assert!(pixels.iter().any(|p| *p != pixels[0]), "not a blank frame");
-        let (b, _) = r.render(1280, 800, &view(&duel)).unwrap();
+        let b = r.render(1280, 800, &view(&duel)).unwrap().field;
         assert!(a.px == b.px, "deterministic");
 
         // Hovering a hand card starts a lift animation.
         let mut v = view(&duel);
         v.hover = Some(CardRef::hand(HUMAN, 0));
-        let (_, busy) = r.render(1280, 800, &v).unwrap();
-        assert!(busy);
+        assert!(r.render(1280, 800, &v).unwrap().moving);
+    }
+
+    /// An ace's cut-in is on the overlayer, so the card info doesn't cover it.
+    #[test]
+    fn a_cut_in_is_drawn_over_the_panels() {
+        if !art() {
+            return;
+        }
+        let duel = sample_duel();
+        let mut r = renderer(&duel);
+        let mut v = view(&duel);
+        let cut = clash::ace::CutIn { card: 46986414, name: "Dark Magician".into(), level: 7, atk: 2500, def: 2100 };
+        v.fx.clash = Some(clash::ClashView { playing: clash::Playing::CutIn(cut), ms: 700.0, lights: [clash::lights(Some("dark")); 2], tokens: Vec::new() });
+        let f = r.render(1280, 800, &v).unwrap();
+        let (mut field, over) = (f.field, f.over.expect("the cut-in"));
+        let at = |c: &Canvas, x: usize, y: usize| c.px.as_chunks::<4>().0[y * 1280 + x];
+        assert_eq!(at(&over, 20, 390)[3], 255, "the band runs to the left edge, where the card info is");
+        assert_eq!(at(&over, 640, 100)[3], 0, "clear outside the band");
+        let was = at(&field, 640, 100);
+        field.lay(&over);
+        assert_eq!((at(&field, 20, 390), at(&field, 640, 100)), (at(&over, 20, 390), was));
     }
 
     #[test]
@@ -1636,6 +1649,7 @@ mod tests {
             start_lp: 8000,
             active: duel.turn_player == p,
             avatar: false,
+            glow: None,
         };
         v.hud = Some(Hud {
             players: [player(0), player(1)],
@@ -1653,6 +1667,7 @@ mod tests {
                 hud::StatPlate { r: CardRef::monster(HUMAN, 1), atk: 1600, def: 1100, base_atk: 1600, base_def: 1400, defense: true },
             ],
             badges: vec![],
+            chain: vec![],
             effect: Some(HudEffect::Showcase {
                 card: duel.players[HUMAN].hand[0],
                 token_from: None,
@@ -1663,7 +1678,7 @@ mod tests {
         });
         r.render(1280, 800, &v).unwrap(); // warm-up (pipeline, targets)
         let t0 = std::time::Instant::now();
-        let (c, _) = r.render(1280, 800, &v).unwrap();
+        let c = r.render(1280, 800, &v).unwrap().field;
         eprintln!("render: {:?}", t0.elapsed());
         let mut rgba = c.px.clone();
         for p in rgba.as_chunks_mut::<4>().0 {

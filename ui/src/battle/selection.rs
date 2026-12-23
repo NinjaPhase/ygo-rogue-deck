@@ -376,7 +376,11 @@ impl Battle {
                     }
                     _ => false,
                 });
-                if let Some(a) = found {
+                if let Some(mut a) = found {
+                    // In the order picked: it goes to the first one's zone.
+                    if let Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. } = &mut a {
+                        tributes.sort_by_key(|&z| picked.iter().position(|&p| p == tribute_ref(z)));
+                    }
                     self.apply(a);
                 }
             }

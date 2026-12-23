@@ -381,18 +381,15 @@ fn resolve(duel: &Duel, kind: &str, args: &[Value]) -> Result<Action, String> {
     let tribute_list = |i: usize| -> Result<Option<Vec<usize>>, String> {
         match arg(i) {
             Value::Nil => Ok(None),
-            v => {
-                let mut t = list(&v, "tributes", |v| usize_arg(v, "tribute zone"))?;
-                t.sort_unstable();
-                Ok(Some(t))
-            }
+            v => list(&v, "tributes", |v| usize_arg(v, "tribute zone")).map(Some),
         }
     };
     let same_tributes = |want: &Option<Vec<usize>>, got: &[usize]| {
         want.as_ref().is_none_or(|w| {
-            let mut g = got.to_vec();
+            let (mut w, mut g) = (w.clone(), got.to_vec());
+            w.sort_unstable();
             g.sort_unstable();
-            *w == g
+            w == g
         })
     };
     let action = match kind {
@@ -407,6 +404,13 @@ fn resolve(duel: &Duel, kind: &str, args: &[Value]) -> Result<Action, String> {
                     hand_is(*hand_idx, id) && same_tributes(&want, tributes)
                 }
                 _ => false,
+            })
+            .map(|mut a| {
+                // In the order given: the first gives its zone.
+                if let (Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. }, Some(w)) = (&mut a, want) {
+                    *tributes = w;
+                }
+                a
             })
         }
         "set_spell" => {
@@ -728,7 +732,13 @@ fn execute(run: &RefCell<Run<'_>>, chunk: &str, src: &str) -> Result<(), (Option
                 (false, None) => super::ShotAt::MID_EFFECT,
             };
             r.shots += 1;
+            let over = match &opts {
+                Some(t) => t.get::<Option<Value>>("hover")?.map(|v| ref_arg(&v).map_err(err)).transpose()?,
+                None => None,
+            };
+            r.host.hover(over);
             let path = r.host.screenshot(r.shots, &name, at).map_err(err)?;
+            r.host.hover(None);
             r.log(StepKind::Shot, name, Vec::new(), path);
             Ok(())
         });

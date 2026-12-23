@@ -3843,6 +3843,7 @@ impl Duel {
                 decks.dedup();
                 for p in decks {
                     self.players[p].deck.shuffle(&mut self.rng);
+                    ev.push(Event::DeckShuffled { player: p });
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -4352,7 +4353,7 @@ impl Duel {
                 let amount = int(pop());
                 let Some(Value::Players(ps)) = pop() else { return true };
                 for p in ps {
-                    self.change_lp(p, -amount, false, ev);
+                    self.change_lp(p, -amount, LpCause::Other, ev);
                 }
             }
             // The player answers (`Action::Answer` resumes here).
@@ -5005,10 +5006,13 @@ impl Duel {
                         false => position,
                     };
                     let Some(r) = self.summon_token(to, token, position, ctx.card, ev) else { break };
-                    if let Some(m) = self.field_card_mut(r).filter(|_| given != TokenNext::default()) {
-                        m.base_stats = given.stats;
-                        m.traits.push(crate::state::Traits { at, ..given.traits });
-                        m.leave_damage = given.leave_damage;
+                    if let Some(m) = self.field_card_mut(r) {
+                        m.token_from = Some((ctx.card, done.len() as u8));
+                        if given != TokenNext::default() {
+                            m.base_stats = given.stats;
+                            m.traits.push(crate::state::Traits { at, ..given.traits });
+                            m.leave_damage = given.leave_damage;
+                        }
                     }
                     if flags & crate::script::op::TOKENS_NO_TRIBUTE_SUMMON != 0
                         && let Some(uid) = self.field_card(r).map(|m| m.uid)
@@ -5229,6 +5233,7 @@ impl Duel {
                 owners.dedup();
                 for p in owners {
                     self.players[p].deck.shuffle(&mut self.rng);
+                    ev.push(Event::DeckShuffled { player: p });
                 }
                 st.stack.push(Value::Cards(done));
             }
@@ -5646,6 +5651,7 @@ impl Duel {
                     self.deck_face_up.push(moved.uid);
                     ev.push(Event::ReturnedToDeck { player: r.player, card: moved.id, bottom: false });
                     self.shuffle_deck(r.player);
+                    ev.push(Event::DeckShuffled { player: r.player });
                 }
             }
             // Targets are chosen at activation (rule `target-means-target`).

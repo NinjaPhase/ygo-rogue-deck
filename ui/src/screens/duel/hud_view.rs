@@ -3,10 +3,14 @@
 use std::time::Instant;
 
 use crate::battle::Battle;
-use crate::fx::{Badge, CueKind, DICE_LAND};
+use crate::fx::{Badge, CueKind, LinkView};
+use crate::scene::clash::{self, summon::SummonView};
+use crate::scene::clash::alter::{Snap, Standing, Wiring};
+use crate::scene::clash::{ClashView, Playing, lights};
 use crate::scene::hud::{CardBadges, ChipKind, Hud, HudEffect, PlayerHud, ShowFace, Shown, StatPlate};
 use crate::scene::{FxView, HUMAN};
 use crate::theme;
+use duel_core::{CardRef, Location};
 
 /// What the in-frame HUD shows now. Its phase track only shows where the
 /// duel is (nothing in it is clickable: the phase overlay changes phase).
@@ -18,6 +22,10 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         start_lp: if p == HUMAN { duel_core::state::STARTING_LP } else { b.stats.opponent_start_lp },
         active: d.turn_player == p && !d.is_over(),
         avatar: if p == HUMAN { b.player_portrait.is_some() } else { b.opponent_portrait.is_some() },
+        glow: match b.fx.current_ms(now) {
+            Some((CueKind::Life(l), ms)) if l.who.iter().any(|c| c.player == p) => Some((if l.burn { 0xff9a3b } else { 0x8dff3b }, clash::life::glow(l, ms))),
+            _ => None,
+        },
     });
     let center = b.result_text().unwrap_or_else(|| {
         let mut s = format!(
@@ -31,6 +39,10 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         }
         s
     });
+    let clash = clash_view(b, now);
+    // The fighters' plates and badges go while they fight (the clash shows
+    // its own numbers), a Summoned monster's till it has landed.
+    let away = |r| clash.as_ref().is_some_and(|c| c.hides_plate(r));
     let effect = b.fx.current(now).and_then(|(kind, t)| match kind {
         CueKind::Banner(text) => Some(HudEffect::Banner { text: text.clone(), t }),
         CueKind::Showcase { card, style, token_from, .. } => Some(HudEffect::Showcase {
@@ -45,8 +57,9 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
             delta: to - from,
             t,
         }),
+        CueKind::Life(l) => b.fx.current_ms(now).map(|(_, ms)| HudEffect::Life(l.clone(), ms)),
+        CueKind::Clash(_) | CueKind::Stamp(_) | CueKind::Equip(_) | CueKind::Stats(_) => clash_view(b, now).map(|c| HudEffect::Clash(Box::new(c))),
         CueKind::Coin { results } => Some(HudEffect::Coin { results: results.clone(), t }),
-        CueKind::Fusion { materials, card, .. } => Some(HudEffect::Fusion { materials: materials.clone(), card: *card, t }),
         CueKind::Dice { player, result } => Some(HudEffect::Dice { mine: *player == HUMAN, result: *result, t }),
         _ => None,
     });
@@ -54,7 +67,8 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         players,
         center,
         turn: d.turn,
-        over: d.is_over(),
+        // Not before the blow that ends it has been shown.
+        over: d.is_over() && !b.fx.busy(),
         shadow: theme::shadow(),
         // Only a Shadow Duel's marquee moves with it (it's in the frame's
         // cache key: another duel's frame stays cached).
@@ -63,90 +77,195 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         enabled: Vec::new(),
         hover: None,
         pad_focus: None,
-        // Not over a summoned monster still being shown (it lands after).
+        // Not over a zone whose monster is still to arrive.
         labels: {
             let pending = b.fx.summon_pending();
-            stat_plates(b, now).into_iter().filter(|l| !pending.contains(&l.r)).collect()
+            stat_plates(b, now).into_iter().filter(|l| !pending.contains(&l.r) && !away(l.r)).collect()
         },
         badges: {
             let pending = b.fx.summon_pending();
-            let mut out: Vec<CardBadges> = badges(b, now).into_iter().filter(|c| !pending.contains(&c.r)).collect();
-            for (r, delta, t) in dice_chips(b, now) {
-                match out.iter_mut().find(|c| c.r == r) {
-                    Some(c) => c.chip = Some((delta, ChipKind::Stats, t)),
-                    None => out.push(CardBadges {
-                        r,
-                        defense: d.field_card(r).is_some_and(|f| !f.position.is_attack()),
-                        timer: None,
-                        doom: None,
-                        counter: None,
-                        spell: false,
-                        chip: Some((delta, ChipKind::Stats, t)),
-                    }),
-                }
-            }
-            out
+            badges(b, now).into_iter().filter(|c| !pending.contains(&c.r) && !away(c.r)).collect()
         },
+        chain: chain_view(b, now),
         effect,
     }
 }
 
-/// The monsters' ATK/DEF plates: as they were before a die was rolled
-/// until it lands (Skull Dice's loss shows once the result does).
+/// The chain on the field, its targets only where they still are.
+fn chain_view(b: &Battle, now: Instant) -> Vec<LinkView> {
+    let mut links = b.fx.chain_view(now);
+    for l in &mut links {
+        l.targets.retain(|&(r, card)| b.duel.card_at(r) == Some(card));
+    }
+    links
+}
+
+/// The monsters' ATK/DEF plates: as they were until a change to them (or
+/// their turn) plays, and counting while it does.
 fn stat_plates(b: &Battle, now: Instant) -> Vec<StatPlate> {
+    let held = b.fx.held_positions();
     let mut plates = b.monster_stats();
-    if b.fx.dice_rolling(now).is_some_and(|t| t < DICE_LAND) {
-        for p in &mut plates {
-            if let Some(was) = b.stats_held.iter().find(|h| h.r == p.r) {
-                (p.atk, p.def) = (was.atk, was.def);
-            }
+    for p in &mut plates {
+        if let Some([atk, def]) = b.duel.card_at(p.r).and_then(|c| b.fx.shown_stats(p.r, c, now)) {
+            (p.atk, p.def) = (atk, def);
+        }
+        if let Some(&(_, defense, _)) = held.iter().find(|h| h.0 == p.r) {
+            p.defense = defense;
         }
     }
     plates
 }
 
-/// Once a die lands, a chip rising over each monster whose ATK/DEF it
-/// changed: where, by how much, 0..1 through the rest of the roll.
-fn dice_chips(b: &Battle, now: Instant) -> Vec<(duel_core::CardRef, i32, f32)> {
-    let Some(t) = b.fx.dice_rolling(now).filter(|&t| t >= DICE_LAND) else { return Vec::new() };
-    let t = (t - DICE_LAND) / (1.0 - DICE_LAND);
-    b.monster_stats()
-        .into_iter()
-        .filter_map(|p| {
-            let was = b.stats_held.iter().find(|h| h.r == p.r)?;
-            let delta = if p.atk != was.atk { p.atk - was.atk } else { p.def - was.def };
-            (delta != 0).then_some((p.r, delta, t))
-        })
-        .collect()
+/// The equip badges, the strings on borrowed monsters, and (nothing
+/// playing) the wiring of what's pointed at.
+fn standing(b: &Battle, clash: Option<&ClashView>, now: Instant) -> Standing {
+    let d = &b.duel;
+    let (mut ghosts, waiting, coming, leaving) = (b.fx.ghosts(), b.fx.equips_pending(), b.fx.summon_pending(), b.fx.leaving(now));
+    // Being destroyed, but not broken yet.
+    ghosts.extend(leaving.iter().filter(|l| l.1 < 0.0).map(|l| l.0));
+    let drawn = |r| clash.is_some_and(|c| c.draws(r) && !c.under_badges());
+    let low = |r| d.marks(r).doom.is_some();
+    let mut out = Standing::default();
+    for r in (0..2).flat_map(|p| (0..duel_core::state::MONSTER_ZONES).map(move |z| CardRef::monster(p, z))) {
+        // One that left waits to be seen leaving, with what it wore.
+        let gone = ghosts.iter().find(|g| g.at == r);
+        let Some(card) = gone.map(|g| g.card).or_else(|| d.card_at(r).filter(|_| !coming.contains(&r))) else { continue };
+        let was = b.worn_before.iter().find(|w| w.0 == r && w.1 == card).map_or(&[][..], |w| &w.2);
+        let mut equips: Vec<crate::fx::Worn> = if gone.is_some() { Vec::new() } else { d.equips_of(r).into_iter().map(|(id, at)| (at, id)).filter(|e| !waiting.contains(&e.0)).collect() };
+        equips.extend(was.iter().filter(|w| (gone.is_some() || ghosts.iter().any(|g| g.at == w.0 && g.card == w.1)) && !equips.contains(w)).copied().collect::<Vec<_>>());
+        if gone.is_none()
+            && let Some(&(g, ms)) = leaving.iter().find(|(g, ms)| (0.0..360.0).contains(ms) && was.contains(&(g.at, g.card)) && !equips.contains(&(g.at, g.card)))
+        {
+            out.snap = Some(Snap { from: g.at, to: r, ms });
+        }
+        if drawn(r) {
+            continue;
+        }
+        if !equips.is_empty() {
+            equips.sort_by_key(|e| (e.0.player, e.0.idx));
+            out.badges.push(clash::alter::Badge { at: r, low: low(r), equips });
+        }
+        if gone.is_none() && let Some(f) = d.field_card(r).filter(|f| f.owner.is_some_and(|o| o != r.player)) {
+            out.borrowed.push((r, !f.position.is_attack()));
+        }
+    }
+    if !b.fx.busy() && let Some(h) = b.hover {
+        let equips = |r| d.equips_of(r).into_iter().map(|(_, at)| at).collect::<Vec<_>>();
+        let (at, equips) = match h.loc {
+            Location::Monster => (h, equips(h)),
+            // An Equip Card: only it.
+            _ => match (0..2).flat_map(|p| (0..duel_core::state::MONSTER_ZONES).map(move |z| CardRef::monster(p, z))).find(|&m| equips(m).contains(&h)) {
+                Some(m) => (m, vec![h]),
+                None => return out,
+            },
+        };
+        if let Some(f) = d.field_card(at).filter(|_| !equips.is_empty()) {
+            let total = if equips.len() > 1 { gives(d, at, &equips) } else { String::new() };
+            out.wiring = Some(Wiring {
+                at,
+                defense: !f.position.is_attack(),
+                low: low(at),
+                equips: equips.iter().map(|&e| (e, gives(d, at, &[e]))).collect(),
+                total,
+            });
+        }
+    }
+    out
+}
+
+/// What `equips` do to the monster at `r`, in short: what its ATK and DEF
+/// would lose without them, or that it can't attack.
+fn gives(d: &duel_core::Duel, r: CardRef, equips: &[CardRef]) -> String {
+    let mut without = d.clone();
+    for e in equips {
+        if let Some(f) = &mut without.players[e.player].spell_traps[e.idx] {
+            f.equipped_to = None;
+        }
+    }
+    let (atk, def) = (d.atk(r) - without.atk(r), d.def(r) - without.def(r));
+    let num = |n: i32| if n < 0 { format!("\u{2212}{}", -n) } else { format!("+{n}") };
+    match (atk, def) {
+        (0, 0) if d.attack_barred_by_equip(r) && !without.attack_barred_by_equip(r) => "NO ATTACK".into(),
+        (0, 0) => String::new(),
+        (a, 0) => num(a),
+        (0, x) => format!("DEF {}", num(x)),
+        (a, x) => format!("{} / {}", num(a), num(x)),
+    }
+}
+
+/// The battle or Summon playing now, with each fighter's lights by its
+/// attribute.
+fn clash_view(b: &Battle, now: Instant) -> Option<ClashView> {
+    let mut view = playing(b, now)?;
+    let on_field = (0..2).flat_map(|p| b.duel.players[p].monsters.iter().enumerate().filter_map(move |(z, m)| Some((CardRef::monster(p, z), m.as_ref()?))));
+    view.tokens = on_field.filter_map(|(r, m)| Some((r, m.card, m.token_from?))).collect();
+    // Those still to go in what plays next.
+    view.tokens.extend(b.fx.ghosts().iter().filter_map(|g| Some((g.at, g.card, g.token_from?))));
+    Some(view)
+}
+
+fn playing(b: &Battle, now: Instant) -> Option<ClashView> {
+    let of = |card| lights(b.duel.card(card).and_then(|c| c.attribute.as_deref()));
+    let (kind, ms) = b.fx.current_ms(now)?;
+    match kind {
+        CueKind::Clash(c) => Some(ClashView { playing: Playing::Clash(c.clone()), ms, lights: [of(c.card), of(c.target.map_or(c.card, |t| t.1))], tokens: Vec::new() }),
+        CueKind::Wreck(w) => Some(ClashView { playing: Playing::Wreck(*w), ms, lights: [of(w.ghost.card); 2], tokens: Vec::new() }),
+        CueKind::Ruin(r) => Some(ClashView { playing: Playing::Ruin(r.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
+        CueKind::Summon(s) => {
+            let level = |card| b.duel.card(card).map_or(1, |c| c.level.max(1));
+            let first = s.cards.first()?.card;
+            let view = SummonView { summon: s.clone(), level: level(first), used: s.used.iter().map(|w| level(w.ghost.card)).collect() };
+            Some(ClashView { playing: Playing::Summon(view), ms, lights: [of(first); 2], tokens: Vec::new() })
+        }
+        CueKind::CutIn(card) => {
+            let c = b.duel.card(*card)?;
+            let view = clash::ace::CutIn { card: *card, name: c.name.clone(), level: c.level, atk: c.atk, def: c.def };
+            Some(ClashView { playing: Playing::CutIn(view), ms, lights: [of(*card); 2], tokens: Vec::new() })
+        }
+        CueKind::Cast(c) => Some(ClashView { playing: Playing::Cast(c.clone()), ms, lights: [of(c.card); 2], tokens: Vec::new() }),
+        CueKind::Field(f) => Some(ClashView { playing: Playing::Field(*f), ms, lights: [of(f.card.unwrap_or(0)); 2], tokens: Vec::new() }),
+        CueKind::Stamp(s) => Some(ClashView { playing: Playing::Stamp(*s), ms, lights: [of(s.card); 2], tokens: Vec::new() }),
+        CueKind::Equip(e) => Some(ClashView { playing: Playing::Equip(e.clone()), ms, lights: [of(e.card); 2], tokens: Vec::new() }),
+        CueKind::Stats(c) => Some(ClashView { playing: Playing::Stats(c.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
+        CueKind::Turn(t) => Some(ClashView { playing: Playing::Turn(t.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
+        CueKind::Control(c) => Some(ClashView { playing: Playing::Control(*c), ms, lights: [of(c.from.card); 2], tokens: Vec::new() }),
+        CueKind::Travel(t) => Some(ClashView { playing: Playing::Travel(t.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
+        CueKind::Shuffle(who) => Some(ClashView { playing: Playing::Shuffle(*who), ms, lights: [of(0); 2], tokens: Vec::new() }),
+        _ => None,
+    }
 }
 
 /// The field part of the effect playing now, for the 3D scene.
 pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
     let mut v = FxView {
         ghosts: b.fx.ghosts(),
-        grave_pending: [0, 1].map(|p| b.fx.grave_pending(p)),
-        banish_pending: [0, 1].map(|p| b.fx.banish_pending(p)),
+        grave_pending: [0, 1].map(|p| b.fx.grave_pending(p, now)),
+        banish_pending: [0, 1].map(|p| b.fx.banish_pending(p, now)),
         draw_pending: [0, 1].map(|p| b.fx.draw_pending(p)),
         hand_held: [0, 1].map(|p| b.fx.hand_held(p)),
         upcoming: b.fx.upcoming(),
         summon_pending: b.fx.summon_pending(),
         held: b.fx.held_positions(),
         field_pending: b.fx.field_pending(),
-        equip_pending: b.fx.equip_pending(),
         time: b.fx.elapsed(now),
+        chain: chain_view(b, now),
         ..Default::default()
     };
-    match b.fx.current(now) {
-        Some((CueKind::Attack { from, to, strike }, t)) => {
-            v.arrow = Some((*from, *to));
-            v.lunge = strike.then_some((*from, *to, t));
+    if let Some((CueKind::Field(f), ms)) = b.fx.current_ms(now) {
+        match f.card {
+            Some(_) => v.wave = Some((f.player, clash::cast::wave(ms))),
+            None => v.field_fade = Some((f.player, 1.0 - (ms / 300.0).min(1.0))),
         }
+    }
+    match b.fx.current(now) {
+        Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
+        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::CutIn(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_) | CueKind::Travel(_) | CueKind::Shuffle(_), _)) => v.clash = clash_view(b, now),
+        Some((CueKind::Life(l), _)) => v.life = b.fx.current_ms(now).map(|(_, ms)| (l.clone(), ms)),
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),
-        Some((CueKind::ToGrave(g), t)) if g.token => v.vanish = Some((*g, t)),
-        Some((CueKind::EquipFly { from, to }, t)) => v.equip_fly = Some((*from, *to, t)),
         _ => {}
     }
+    v.standing = standing(b, v.clash.as_ref(), now);
     v
 }
 

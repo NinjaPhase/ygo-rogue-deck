@@ -1,0 +1,21 @@
+{
+  "name": "Activated from the hand",
+  "desc": "On your turn 3. Every Spell activates straight from the hand, over its zone, then drops into it. Thunder Dragon is discarded for its effect: it activates out of the hand and goes on to the Graveyard. Kuriboh: end your turn, let the opponent's Summoned Skull attack, and discard it in damage calculation.",
+  "seed": 7,
+  "round": 1,
+  "board": {
+    "turn": 3, "active": "you", "phase": "main1",
+    "you": {
+      "lp": 6000,
+      "hand": ["Pot of Greed", "Mystical Space Typhoon", "Rush Recklessly", "Black Pendant", "Thunder Dragon", "Kuriboh", "Yami", "Dian Keto the Cure Master"],
+      "monsters": [{ "card": "Mystical Elf", "zone": 1 }],
+      "spell_traps": []
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Fissure", "Pot of Greed"],
+      "monsters": [{ "card": "Summoned Skull", "zone": 1 }],
+      "spell_traps": [{ "card": "Trap Hole", "zone": 3 }]
+    }
+  }
+}

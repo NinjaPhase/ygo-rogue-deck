@@ -772,7 +772,7 @@ impl Duel {
         }
         let waiting: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(waiting);
-        let paid = TributesPaid { count: n, own: Vec::new(), mats: printed.iter().map(|&a| (None, a)).collect(), atks: printed };
+        let paid = TributesPaid { count: n, onto: None, own: Vec::new(), mats: printed.iter().map(|&a| (None, a)).collect(), atks: printed };
         self.normal_summon_paid(me, spirit.idx, paid, false, true, ev);
         true
     }

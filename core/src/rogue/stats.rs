@@ -318,6 +318,7 @@ impl DuelStats {
                     delta,
                     lp,
                     battle,
+                    ..
                 } if *player == me => {
                     if *delta < 0 {
                         self.took_damage = true;

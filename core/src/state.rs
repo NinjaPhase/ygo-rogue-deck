@@ -427,6 +427,10 @@ pub struct FieldCard {
     /// Its ATK and DEF switched by those cards (Weapon Change).
     #[serde(default)]
     pub switched: Vec<Switched>,
+    /// A Token: the card that summoned it, and which of those it summoned
+    /// together this is (from 0): its artwork (each Sheep its colour).
+    #[serde(default)]
+    pub token_from: Option<(CardId, u8)>,
 }
 
 /// A monster's ATK and DEF changed places by the effect of `by`, while that
@@ -534,6 +538,7 @@ impl FieldCard {
             proper: false,
             summoned_turn: None,
             summoned_normally: None,
+            token_from: None,
             tributes: 0,
             tributed: Vec::new(),
             battled_turn: None,
@@ -712,13 +717,18 @@ impl Player {
         }
     }
 
+    /// Main Monster Zone `z` is empty (and can be used).
+    pub fn monster_zone_free(&self, z: usize) -> bool {
+        self.monsters[z].is_none() && self.locked & (1 << z) == 0
+    }
+
     pub fn free_monster_zone(&self) -> Option<usize> {
-        ZONE_FILL_ORDER.into_iter().find(|&z| self.monsters[z].is_none() && self.locked & (1 << z) == 0)
+        ZONE_FILL_ORDER.into_iter().find(|&z| self.monster_zone_free(z))
     }
 
     /// Main Monster Zones that are empty (and can be used).
     pub fn free_monster_zones(&self) -> usize {
-        (0..MONSTER_ZONES).filter(|&z| self.monsters[z].is_none() && self.locked & (1 << z) == 0).count()
+        (0..MONSTER_ZONES).filter(|&z| self.monster_zone_free(z)).count()
     }
 
     pub fn free_spell_trap_zone(&self) -> Option<usize> {

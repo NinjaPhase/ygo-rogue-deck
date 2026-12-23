@@ -592,6 +592,15 @@ impl Duel {
                 (AttackTarget::Monster(z), Some(d)) => Some((CardRef::monster(op, z), d)),
                 _ => None,
             };
+            let defense = d_battler.is_some_and(|(r, _)| self.field_card(r).is_some_and(|f| !f.position.is_attack()));
+            ev.push(Event::Battled {
+                attacker: a_ref,
+                card,
+                atk: self.atk(a_ref),
+                defender: d_battler,
+                against: d_battler.map_or(0, |(r, _)| if defense { self.def(r) } else { self.atk(r) }),
+                defense,
+            });
             self.lasting.fought = d_battler.and_then(|(d_ref, _)| {
                 let f = self.field_card(d_ref)?;
                 Some(lasting::Fought { defender: f.uid, in_defense: !f.position.is_attack(), atk: self.atk(a_ref), def: self.def(d_ref) })
@@ -638,9 +647,13 @@ impl Duel {
                     let as_effect = self.damage_as_effect(source, to);
                     let was = (self.players[to].lp, self.lasting.sigils.saves);
                     self.lasting.damage_by = self.card_at(source).filter(|_| as_effect);
-                    let before = std::mem::replace(&mut self.effect_player, as_effect.then_some(source.player));
-                    self.take_damage(to, n, !as_effect, ev);
-                    self.effect_player = before;
+                    if as_effect {
+                        self.applied_damage(Some(source), source.player, to, n, ev);
+                    } else {
+                        let before = self.effect_player.take();
+                        self.take_damage(to, n, true, ev);
+                        self.effect_player = before;
+                    }
                     self.lasting.damage_by = None;
                     if !as_effect && source.player != to && self.lost_since(to, was) {
                         self.sigils_hear(crate::script::op::event::BATTLE_DAMAGE, to, 0, Some(source), News::amount(n));
@@ -651,9 +664,7 @@ impl Duel {
                     if let Some((r, _)) = mine
                         && self.monster_equip(r, |c| matches!(c, Continuous::ReflectBattleDamage)).is_some()
                     {
-                        let before = self.effect_player.replace(to);
-                        self.take_damage(opponent(to), n, false, ev);
-                        self.effect_player = before;
+                        self.applied_damage(Some(r), to, opponent(to), n, ev);
                     }
                 }
             }

@@ -84,7 +84,7 @@ When it matches none, the script stops with its line and the legal actions.
 
 | | |
 |---|---|
-| `summon(name, {tribute zones})` | Normal Summon |
+| `summon(name, {tribute zones})` | Normal Summon, to the first Tribute's zone |
 | `set(name, {tribute zones})` | Normal Set |
 | `set_spell(name)` | Set a Spell/Trap |
 | `activate(name_or_ref, {targets})` | from hand or field; targets optional |
@@ -129,5 +129,6 @@ When it matches none, the script stops with its line and the legal actions.
 
 `shot(name)` waits for effects and cards to stop moving first;
 `shot(name, { settle = false })` takes it mid-effect, 300 ms after the
-last step or picture (`ms = 100` for another wait). A failing script
+last step or picture (`ms = 100` for another wait);
+`hover = mon(0, 1)` points at a card. A failing script
 always gets a last picture. The engine-only run takes none.

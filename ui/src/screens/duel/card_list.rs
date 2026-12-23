@@ -87,7 +87,7 @@ pub(super) fn card_list_layer(ask: &Ask, title: String, cards: Vec<ListCard>, sc
         });
         let body = match b.sigil_badge(id) {
             Some(s) => ask::sigil_tile(("pick-card", i), TILE, s, badge),
-            None => ask::tile_body(("pick-card", i), TILE, ask.card_path(Some(id)), state, badge),
+            None => ask::tile_body(("pick-card", i), TILE, ask.card_at(r, id), state, badge),
         };
         // Pointing at a card shows it in the info panel, as the highlight does.
         let target = Target::new(("pick-card", i)).layer(2).primary_if(i == first).scroll(scroll).focus_on_hover().on_focus(move |this, _, _| {

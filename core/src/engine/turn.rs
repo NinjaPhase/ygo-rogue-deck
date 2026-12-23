@@ -335,7 +335,7 @@ impl Duel {
             }
             if let Some(r) = target.filter(|_| left == 0) {
                 let before = self.effect_player.replace(tp);
-                self.destroy(r, false, ev);
+                self.applied_destroy(Some(at), r, ev);
                 self.effect_player = before;
             }
         }

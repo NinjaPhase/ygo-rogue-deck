@@ -154,7 +154,7 @@ impl Duel {
             // As much LP: not LP gained by an effect, so nothing turns it
             // back and Withered Hope doesn't halve it.
             if !self.no_lp_gain(p) {
-                self.change_lp(p, n, false, ev);
+                self.change_lp(p, n, LpCause::Other, ev);
             }
             return;
         }
@@ -193,7 +193,7 @@ impl Duel {
             n = self.multiplied(Stage::Curses, p, times::EFFECT, self.effect_player, n);
         }
         if n > 0 {
-            self.change_lp(p, -n, false, ev);
+            self.change_lp(p, -n, LpCause::Burn, ev);
             self.happenings.push(Happening::Damage { player: p, direct: false });
             self.effect_damage_taken(p, n);
             self.lp_lost(p, n);
@@ -285,7 +285,7 @@ impl Duel {
         let n = self.multiplied(Stage::Sigils, p, times::GAIN, None, n);
         let n = self.multiplied(Stage::Curses, p, times::GAIN, None, n);
         let was = std::mem::replace(&mut self.lasting.sigils.lp_from, from);
-        self.change_lp(p, n, false, ev);
+        self.change_lp(p, n, LpCause::Other, ev);
         self.lasting.sigils.lp_from = was;
     }
 
@@ -304,7 +304,7 @@ impl Duel {
             return false;
         }
         if !self.no_lp_gain(p) {
-            self.change_lp(p, n, false, ev);
+            self.change_lp(p, n, LpCause::Other, ev);
         }
         true
     }

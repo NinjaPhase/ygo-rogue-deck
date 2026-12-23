@@ -83,7 +83,7 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
         .enumerate()
         .map(|(i, c)| {
             let (r, id, count) = (c.card, c.id, c.count);
-            let path = renderer.map(|rd| rd.textures.card_path(id));
+            let path = ask.card_at(r, id);
             let count_badge = (count > 1).then(|| {
                 div()
                     .absolute()

@@ -78,10 +78,18 @@ pub enum Sfx {
     /// A Fusion Summon: the materials swirling together, then the burst
     /// (made by `tools/sounds/fusion.py`).
     Fusion,
+    /// A Token popping up (EDOPro's `SFX::TOKEN`).
+    Token,
+    /// Chained on; a target picked out.
+    Chain,
+    Target,
+    Banished,
+    CardDrop,
+    Shuffle,
 }
 
 impl Sfx {
-    pub const ALL: [Sfx; 42] = [
+    pub const ALL: [Sfx; 48] = [
         Sfx::Activate,
         Sfx::Set,
         Sfx::Summon,
@@ -124,6 +132,12 @@ impl Sfx {
         Sfx::AddCounter,
         Sfx::RemoveCounter,
         Sfx::Fusion,
+        Sfx::Token,
+        Sfx::Chain,
+        Sfx::Target,
+        Sfx::Banished,
+        Sfx::CardDrop,
+        Sfx::Shuffle,
     ];
 
     pub fn file(self) -> &'static str {
@@ -170,6 +184,12 @@ impl Sfx {
             Sfx::AddCounter => "addcounter.wav",
             Sfx::RemoveCounter => "removecounter.wav",
             Sfx::Fusion => "fusion.wav",
+            Sfx::Token => "token.wav",
+            Sfx::Chain => "chain.wav",
+            Sfx::Target => "target.wav",
+            Sfx::Banished => "banished.wav",
+            Sfx::CardDrop => "carddrop.wav",
+            Sfx::Shuffle => "shuffle.wav",
         }
     }
 }

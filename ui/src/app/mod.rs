@@ -174,6 +174,8 @@ pub struct AppView {
     pub(crate) detail_since: Option<Instant>,
     pub(crate) renderer: Option<Renderer>,
     pub(crate) frame: Option<(FrameKey, Arc<RenderImage>)>,
+    /// The duel's overlayer, drawn with that frame (see `scene::Frame::over`).
+    pub(crate) over_frame: Option<Arc<RenderImage>>,
     /// The last frame had cards in motion: draw again next frame.
     pub(crate) animating: bool,
     /// Logical window size used for the last frame (for mouse picking).
@@ -302,6 +304,7 @@ impl AppView {
             toasts: Vec::new(),
             renderer: None,
             frame: None,
+            over_frame: None,
             animating: false,
             view_size: (1.0, 1.0),
             _ticker: None,
@@ -535,6 +538,9 @@ impl Render for AppView {
                 b.fx.update(now);
                 for s in b.fx.take_sounds() {
                     self.audio.play(s);
+                }
+                for (s, gain, rate) in b.fx.take_mixed() {
+                    self.audio.play_with(s, rate, gain, 0.0, false);
                 }
                 // One looped track for the whole duel (picked at its start).
                 match b.duel.result {

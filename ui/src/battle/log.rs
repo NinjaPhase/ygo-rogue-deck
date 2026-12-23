@@ -419,7 +419,8 @@ impl Battle {
                     plain(vec![who(player), t(" Set a card")])
                 }
             }
-            Event::Activate { player, card: c, targets, link } => {
+            Event::Applies { player, card: c, .. } => plain(vec![whose(player), t(" "), card(c), t("'s effect applied")]),
+            Event::Activate { player, card: c, targets, link, .. } => {
                 let mut v = Vec::new();
                 if *link > 0 {
                     v.push(t(format!("Chain Link {link}: ")));
@@ -477,7 +478,7 @@ impl Battle {
             }
             Event::SentToGrave { player, card: c } => plain(vec![whose(player), t(" "), card(c), t(" went to the GY")]),
             Event::Discard { player, card: c } => plain(vec![who(player), t(" discarded "), card(c)]),
-            Event::LpChanged { player, delta, lp, battle } => {
+            Event::LpChanged { player, delta, lp, battle, .. } => {
                 let (verb, tone) = match (*delta < 0, *battle) {
                     (true, true) => ("took", Tone::Bad),
                     (true, false) => ("lost", Tone::Bad),
@@ -501,7 +502,8 @@ impl Battle {
                 plain(v)
             }
             Event::BanishedFaceDown { player } => plain(vec![who(player), t(" banished a card face-down")]),
-            Event::FieldActivated { .. } => None,
+            // The attack's line says who fought; what came of it follows.
+            Event::FieldActivated { .. } | Event::Battled { .. } => None,
             Event::Placed { player, card: c } => plain(vec![who(player), t(" placed "), card(c), t(" face-up")]),
             Event::HandRevealed { player, cards } => {
                 let mut v = vec![whose(player), t(" hand was revealed: ")];

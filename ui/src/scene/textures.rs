@@ -21,7 +21,6 @@ pub struct Textures {
     pub cover: TexId,
     pub cover_opponent: TexId,
     pub attack: TexId,
-    pub equip: TexId,
     /// The activation glow spun under an activated card.
     pub act: TexId,
     /// A soft-edged white disc (the activation boom).
@@ -276,7 +275,6 @@ impl Textures {
             cover,
             cover_opponent,
             attack: up("attack", None, Filter::Smooth)?,
-            equip: up("equip", None, Filter::Smooth)?,
             act: up("act", None, Filter::Smooth)?,
             disc: up_disc,
             coin,
@@ -478,6 +476,12 @@ impl Textures {
         self.full.get(&id).copied().unwrap_or_else(|| self.card(id))
     }
 
+    /// Card `id`'s artwork alone, loaded on first use.
+    pub fn art(&mut self, id: CardId, gpu: &mut Gpu) -> Option<TexId> {
+        let path = self.img_dir.join(format!("{id}.jpg"));
+        self.file(&path, gpu)
+    }
+
     /// The picture at `path`, loaded on first use (`None`: not there).
     pub fn file(&mut self, path: &Path, gpu: &mut Gpu) -> Option<TexId> {
         if let Some(&t) = self.files.get(path) {
@@ -512,7 +516,6 @@ impl Textures {
             cover: id(3),
             cover_opponent: id(4),
             attack: id(5),
-            equip: id(6),
             unknown: id(7),
             act: id(8),
             disc: id(9),

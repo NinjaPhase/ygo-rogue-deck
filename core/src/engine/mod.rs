@@ -40,6 +40,15 @@ mod util;
 pub use types::*;
 use ctx::Ctx;
 use sigils::News;
+
+/// Why LP change: battle damage, effect damage, or anything else (a gain,
+/// LP paid or lost).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LpCause {
+    Battle,
+    Burn,
+    Other,
+}
 pub use util::*;
 
 // Queries: what the duel looks like and what may be done.
@@ -462,7 +471,7 @@ pub struct Duel {
     pile_taken: Vec<CardRef>,
     /// Damage for cards sent to a GY, dealt at the next state check
     /// (Skull Invitation): (the owner, the damage).
-    grave_damage: Vec<(PlayerId, i32, PlayerId)>,
+    grave_damage: Vec<(PlayerId, i32, PlayerId, Option<Tracked>)>,
     /// What effects leave behind past their card (`lasting.rs`).
     lasting: lasting::Lasting,
     /// The link whose cost removes Spell Counters from its player's field,

@@ -14,7 +14,7 @@ pub use crate::log::describe::{describe_action, describe_event, event_table};
 pub use lua::run_file;
 pub use setup::{PlacedMonster, PlacedSpell, Setup, Side, build, build_with};
 
-use crate::{Action, Duel, Event, PlayerId};
+use crate::{Action, CardRef, Duel, Event, PlayerId};
 
 /// What a scenario says about itself.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -53,6 +53,8 @@ pub trait Host {
     fn apply(&mut self, a: Action) -> Result<Vec<Event>, String>;
     /// Let animations and effects on screen finish.
     fn settle(&mut self) {}
+    /// Point at the card at `r`, for the next picture.
+    fn hover(&mut self, _r: Option<CardRef>) {}
     /// Save a picture called `name` (the `n`th of the scenario), taken
     /// `at`. Returns where it went; `None` if this host takes no pictures.
     fn screenshot(&mut self, _n: usize, _name: &str, _at: ShotAt) -> Result<Option<PathBuf>, String> {

@@ -152,7 +152,7 @@ impl Duel {
             f.used_turn.push((effect as u16, turn));
         }
         // A cost's picks (the card to discard) aren't targets.
-        ev.push(Event::Activate { player: me, card: id, targets: targets[cost_picks..].iter().map(|(r, _, _)| *r).collect(), link: self.chain.len() + 1 });
+        ev.push(Event::Activate { player: me, card: id, targets: targets[cost_picks..].iter().map(|(r, _, _)| *r).collect(), link: self.chain.len() + 1, from: Some(at) });
         // Answering an activation (Anti Raigeki) or a summon: that card;
         // else what the window is about (the attacker).
         let trigger_card = answered.or_else(|| self.answering_card(cause));
@@ -403,6 +403,14 @@ impl Duel {
     pub(super) fn resolve_pending(&mut self, c: Pending, targets: &[CardRef], procedure: bool, ev: &mut Vec<Event>) {
         let (me, source, id) = (c.player, c.source, c.card);
         let Some(eff) = self.card(id).and_then(|d| d.effects.get(c.effect)).cloned() else { return };
+        // Shown, unless it turns out to do nothing. A summon procedure and a
+        // card's upkeep aren't effects used; a sigil's says so itself
+        // (`Event::SigilApplied`).
+        let told = ev.len();
+        if !procedure && c.trigger != Trigger::Procedure && !eff.maintenance && source.loc != Location::Sigil && let Some(at) = self.seen_at(Some(source), id, me) {
+            ev.push(Event::Applies { player: me, card: id, at });
+        }
+        let does = ev.len();
         self.chain.push(Link::of(&c, targets.iter().map(|&t| self.target_of(t)).collect()));
         if !self.serial_copy {
             self.script_pay(self.chain.len() - 1, ev);
@@ -417,6 +425,10 @@ impl Duel {
         // Waiting for the position, it goes back on the chain till
         // `resolve_chain` carries on.
         self.script_resolve(&link, &eff, &mut ctx, ev);
+        // (Waiting for an answer, it has more to do.)
+        if ev.len() == does && self.vm_suspended.is_none() {
+            ev.truncate(told);
+        }
     }
 
     /// The monster a window (or the chain started in it) is about: the one
@@ -546,7 +558,8 @@ impl Duel {
     fn push_link(&mut self, c: &Pending, targets: &[CardRef], card_activation: bool, ev: &mut Vec<Event>) {
         let eff = self.card(c.card).and_then(|d| d.effects.get(c.effect));
         let cost_picks = eff.map_or(0, |e| self.script_cost_picks(e, c.card, targets.len()));
-        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1 });
+        let from = c.is.and_then(|t| self.find(t)).unwrap_or(c.source);
+        ev.push(Event::Activate { player: c.player, card: c.card, targets: targets[cost_picks..].to_vec(), link: self.chain.len() + 1, from: Some(from) });
         let targets = targets.iter().map(|&t| self.target_of(t)).collect();
         let face_up = self.face_up_for(c.card, card_activation);
         self.chain.push(Link { card_activation, face_up, ..Link::of(c, targets) });
@@ -813,7 +826,7 @@ impl Duel {
 
     /// A Spell Card resolved: the cards that count them. A Normal or
     /// Quick-Play one: Des Volstgalph gains its ATK, with no chain.
-    fn spell_resolved(&mut self, link: &Link, _ev: &mut Vec<Event>) {
+    fn spell_resolved(&mut self, link: &Link, ev: &mut Vec<Event>) {
         if link.card_activation {
             self.spell_counters_on_resolve(link);
             if let Some(t) = link.is {
@@ -834,6 +847,7 @@ impl Duel {
                 && let Some(m) = self.field_card_mut(at)
             {
                 m.boosts.push((atk, 0, turn));
+                self.applies(at, ev);
             }
         }
     }
@@ -940,7 +954,7 @@ impl Duel {
                 self.lasting.lucky_used.push(t.uid);
             }
             let c = Pending { player: q, source: r, card: id, trigger: Trigger::Later, trigger_card: Some(answered), is, trigger_id: self.tracked(answered), effect, news: News::default(), order: 0 };
-            ev.push(Event::Activate { player: q, card: id, targets: Vec::new(), link: self.chain.len() + 1 });
+            ev.push(Event::Activate { player: q, card: id, targets: Vec::new(), link: self.chain.len() + 1, from: Some(r) });
             self.chain.push(Link::of(&c, Vec::new()));
             self.lasting.activated.push((q, self.turn));
             self.note_coin_watchers();
@@ -1160,12 +1174,13 @@ impl Duel {
         // has succeeded, in its window, or once it was negated.
         let tributed: Vec<Todo> = self.spawned.drain(before..).collect();
         self.summon_triggers.extend(tributed);
-        self.normal_summon_paid(tp, hand_idx, TributesPaid { count: tributes.len(), own: tributed_own, mats, atks }, set, counts, ev);
+        let onto = tributes.iter().copied().find(|&z| z < MONSTER_ZONES);
+        self.normal_summon_paid(tp, hand_idx, TributesPaid { count: tributes.len(), onto, own: tributed_own, mats, atks }, set, counts, ev);
     }
 
     /// [`Self::normal_summon`], its Tributes gone already.
     pub(super) fn normal_summon_paid(&mut self, tp: PlayerId, hand_idx: usize, paid: TributesPaid, set: bool, counts: bool, ev: &mut Vec<Event>) {
-        let TributesPaid { count, own: tributed_own, mats, atks } = paid;
+        let TributesPaid { count, onto, own: tributed_own, mats, atks } = paid;
         // Court Audience: Jack's Knight without Tributing, and one of the
         // Knights in addition to the turn's Normal Summon (which is left).
         let in_hand = CardRef::hand(tp, hand_idx);
@@ -1202,7 +1217,9 @@ impl Duel {
         } else {
             Position::FaceUpAttack
         };
-        let Some(zone) = self.place_monster(tp, moved, position) else { return };
+        // Onto the first Tribute's zone (one of its own: Soul Exchange's is
+        // the opponent's).
+        let Some(zone) = self.place_monster_in(tp, moved, position, onto) else { return };
         if untributed && let Some(t) = self.tracked(CardRef::monster(tp, zone)) {
             self.lasting.untributed_summons.push(t);
         }

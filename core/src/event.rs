@@ -35,11 +35,30 @@ pub enum Event {
         targets: Vec<CardRef>,
         #[serde(default)]
         link: usize,
+        /// Where it is activated: its zone, the hand, or the GY (Sangan).
+        #[serde(default)]
+        from: Option<CardRef>,
     },
+    /// The effect of `player`'s `card`, at `at`, applies now with no
+    /// activation and no chain (Fire Princess, Skull Invitation): what it
+    /// does comes next. Only to show it: it counts as no activation.
+    Applies { player: PlayerId, card: CardId, at: CardRef },
     Equip { player: PlayerId, card: CardId, to: CardRef },
     Tribute { player: PlayerId, card: CardId },
     Attack { player: PlayerId, attacker: usize, target: AttackTarget },
     Flip { player: PlayerId, zone: usize, card: CardId },
+    /// Damage calculation: the attack went through, and `card` in `attacker`
+    /// fought with `atk` ATK. `defender`: the monster it fought (`None`: a
+    /// direct attack), with `against` ATK, or DEF when `defense`. The damage
+    /// and what is destroyed follow.
+    Battled {
+        attacker: CardRef,
+        card: CardId,
+        atk: i32,
+        defender: Option<(CardRef, CardId)>,
+        against: i32,
+        defense: bool,
+    },
     /// `battle`: destroyed by battle (else by a card effect or rule).
     Destroyed { player: PlayerId, card: CardId, #[serde(default)] battle: bool },
     SentToGrave { player: PlayerId, card: CardId },
@@ -74,8 +93,9 @@ pub enum Event {
     BanishedFaceDown { player: PlayerId },
     /// A Field Spell was activated into `player`'s field zone.
     FieldActivated { player: PlayerId, card: CardId },
-    /// `battle`: battle damage (else effect damage, a cost or a gain).
-    LpChanged { player: PlayerId, delta: i32, lp: i32, #[serde(default)] battle: bool },
+    /// `battle`: battle damage. `burn`: effect damage. Neither: a gain, or
+    /// LP paid or lost.
+    LpChanged { player: PlayerId, delta: i32, lp: i32, #[serde(default)] battle: bool, #[serde(default)] burn: bool },
     /// `player` called a coin toss (heads or tails), like ygopro's
     /// `HINT_OPSELECTED` after `Duel.AnnounceCoin`.
     CoinCalled { player: PlayerId, heads: bool },

@@ -1,0 +1,22 @@
+{
+  "name": "Summons",
+  "desc": "Every way a monster arrives, on your turn 3. Ultimate Offering is face-up: activate it (500 LP) for each further Normal Summon or Set. Normal: La Jinn. Set: Giant Soldier of Stone, or any Spell/Trap. Tribute: Blue-Eyes White Dragon (2 Tributes). Flip: Man-Eater Bug. Fusion: Polymerization with Gaia The Fierce Knight on the field and Curse of Dragon in the hand. Ritual: Black Luster Ritual, with Sangan on the field and Summoned Skull in the hand. Special: Monster Reborn on Dark Magician. Tokens: Ojama Trio (Set) puts three on their side. End the turn to see the opponent Summon.",
+  "seed": 7,
+  "round": 1,
+  "board": {
+    "turn": 3, "active": "you", "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["La Jinn the Mystical Genie of the Lamp", "Giant Soldier of Stone", "Blue-Eyes White Dragon", "Polymerization", "Curse of Dragon", "Black Luster Ritual", "Black Luster Soldier", "Summoned Skull", "Monster Reborn"],
+      "monsters": [{ "card": "Gaia The Fierce Knight", "zone": 0 }, { "card": "Sangan", "zone": 1 }, { "card": "Man-Eater Bug", "pos": "set", "zone": 2 }],
+      "spell_traps": [{ "card": "Ultimate Offering", "up": true, "zone": 0 }, { "card": "Ojama Trio", "zone": 4 }],
+      "grave": [46986414],
+      "extra": ["Gaia the Dragon Champion"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Vorse Raider", "Summoned Skull", "Monster Reborn"],
+      "monsters": [{ "card": "Mystical Elf", "pos": "set", "zone": 2 }]
+    }
+  }
+}

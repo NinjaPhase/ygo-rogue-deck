@@ -59,6 +59,9 @@ pub(super) struct Lasting {
     pub(super) damage_by: Option<CardId>,
     /// Fire Princess's damage for LP gained is being dealt.
     pub(super) burning: bool,
+    /// The card whose effect deals the damage about to be dealt with no
+    /// chain: told (`Event::Applies`) if it is.
+    pub(super) applying: Option<CardRef>,
     /// Banished face-down, with the card that keeps it (Different Dimension
     /// Capsule).
     pub(super) set_aside: Vec<(Tracked, Uid)>,
@@ -711,9 +714,7 @@ impl Duel {
                 && self.tracked(at).is_some_and(|t| link.curses.contains(&t))
             {
                 self.lasting.damage_by = self.card_at(at);
-                let before = self.effect_player.replace(at.player);
-                self.take_damage(link.player, n, false, ev);
-                self.effect_player = before;
+                self.applied_damage(Some(at), at.player, link.player, n, ev);
                 self.lasting.damage_by = None;
             }
         }
@@ -756,9 +757,7 @@ impl Duel {
             if let Some(k) = self.lasting.dora.iter().position(|&(p, l, t, _)| p == r.player && t == turn && l - 1 == level) {
                 let (p, l, _, card) = self.lasting.dora.remove(k);
                 self.lasting.damage_by = Some(card);
-                let before = self.effect_player.replace(p);
-                self.take_damage(opponent(p), l * 500, false, ev);
-                self.effect_player = before;
+                self.applied_damage(self.seen_at(None, card, p), p, opponent(p), l * 500, ev);
                 self.lasting.damage_by = None;
             }
         }

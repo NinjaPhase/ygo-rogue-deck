@@ -523,6 +523,8 @@ impl Link {
 /// The Tributes of a Normal Summon or Set, already paid.
 pub(super) struct TributesPaid {
     pub(super) count: usize,
+    /// The zone of the first of its own monsters Tributed, where it goes.
+    pub(super) onto: Option<usize>,
     /// Those in the GY: who controlled each, where it is, its card.
     pub(super) own: Vec<(PlayerId, CardRef, Option<CardId>)>,
     /// Each one's card in the GY and printed ATK.

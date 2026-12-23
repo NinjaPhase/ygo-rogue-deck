@@ -36,6 +36,8 @@ pub enum Blend {
     Normal,
     /// Adds light: foils, glows and sparks brighten what they cover.
     Light,
+    /// Turns what it covers into its negative, in its own colour.
+    Negative,
 }
 
 /// A texture uploaded to the GPU.
@@ -94,6 +96,19 @@ pub struct Canvas {
     pub px: Vec<u8>,
 }
 
+impl Canvas {
+    /// Lay `over` (the same size, from [`Gpu::draw_clear`]) on this opaque
+    /// frame, as gpui does on screen.
+    pub fn lay(&mut self, over: &Canvas) {
+        for (p, o) in self.px.as_chunks_mut::<4>().0.iter_mut().zip(over.px.as_chunks::<4>().0) {
+            let a = o[3] as u32;
+            for (v, &o) in p[..3].iter_mut().zip(o) {
+                *v = ((o as u32 * a + *v as u32 * (255 - a) + 127) / 255) as u8;
+            }
+        }
+    }
+}
+
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct Vertex {
@@ -135,6 +150,8 @@ pub struct Gpu {
     pipeline: wgpu::RenderPipeline,
     /// [`Blend::Light`]'s pipeline.
     light: wgpu::RenderPipeline,
+    /// [`Blend::Negative`]'s pipeline.
+    negative: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     smooth: wgpu::Sampler,
     crisp: wgpu::Sampler,
@@ -393,6 +410,14 @@ impl Gpu {
             },
             alpha: over,
         });
+        let negative = make_pipeline(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::OneMinusDst,
+                dst_factor: wgpu::BlendFactor::Zero,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: over,
+        });
         let crisp = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("crisp"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -420,6 +445,7 @@ impl Gpu {
             queue,
             pipeline,
             light,
+            negative,
             wrap,
             layout,
             smooth,
@@ -635,6 +661,7 @@ impl Gpu {
                 pass.set_pipeline(match b.blend {
                     Blend::Normal => &self.pipeline,
                     Blend::Light => &self.light,
+                    Blend::Negative => &self.negative,
                 });
                 pass.set_bind_group(0, &self.textures[b.tex.0 as usize].bind_group, &[]);
                 pass.draw(b.verts.clone(), 0..1);

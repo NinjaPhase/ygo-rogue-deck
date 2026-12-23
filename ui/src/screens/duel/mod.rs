@@ -37,7 +37,7 @@ impl AppView {
         // Bottom-right controls sit above the controls ribbon.
         let bottom = nav::RIBBON_H + 12.0;
         // Built in the order the controller's targets should register.
-        // A direct attack's damage shakes the field.
+        // An attack shakes the field as it hits.
         let (sx, sy) = b.fx.shake(std::time::Instant::now());
         let scene_layer = scene::scene_layer(scene, cx).left(px(sx)).top(px(sy));
         let detail = self.detail_panel(b, cx);
@@ -92,6 +92,7 @@ impl AppView {
             .children(menu)
             .children(b.result_text().is_none().then_some(menu_button))
             .children(sigils_button)
+            .children(scene::over_layer(self.over_frame.clone()))
             .children(list)
             .children(pick_grid)
             .children(result)

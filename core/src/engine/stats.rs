@@ -1111,7 +1111,7 @@ impl Duel {
 
     /// The monster at `r` can't attack: an equip card says so (Paralyzing
     /// Potion's `cannot_attack(equipped)`).
-    pub(super) fn attack_barred_by_equip(&self, r: CardRef) -> bool {
+    pub fn attack_barred_by_equip(&self, r: CardRef) -> bool {
         self.continuous()
             .into_iter()
             .any(|(_, at, c)| c == Continuous::EquippedCannotAttack && self.is_equipped_to(at, r))

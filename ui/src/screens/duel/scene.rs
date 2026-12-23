@@ -11,6 +11,7 @@ use crate::scale::px;
 use crate::app::FrameKey;
 use crate::app::{AppView, Screen};
 use crate::battle::{Battle, PhaseChoice, SelKind};
+use crate::scene::gpu::Canvas;
 use crate::scene::{Renderer, View};
 use crate::sound::Sfx;
 use crate::widgets::nav::{self, PadNav, Target};
@@ -60,13 +61,10 @@ impl AppView {
         b.fx.update(now);
         if let Some(r) = self.renderer.as_mut() {
             for g in b.fx.take_moves() {
-                r.send_to_grave(&g);
+                r.send_to_pile(&g);
             }
             for d in b.fx.take_draws() {
                 r.draw_card(&d);
-            }
-            for (from, to) in b.fx.take_flights() {
-                r.fly(&from, to);
             }
         }
         let b = &**b;
@@ -110,7 +108,7 @@ impl AppView {
             scale,
         });
         drop(draw);
-        let (canvas, animating) = match rendered {
+        let frame = match rendered {
             Ok(r) => r,
             Err(e) => {
                 eprintln!("scene render failed: {e}");
@@ -118,15 +116,18 @@ impl AppView {
                 return self.frame.as_ref().map(|(_, img)| img.clone());
             }
         };
-        self.animating = animating || fx_busy || pulse.is_some();
+        self.animating = frame.moving || fx_busy || pulse.is_some();
         // The Shadow Duel marquee scrolls on (while the window is in front),
         // without counting as the scene moving.
         if self.animating || (crate::theme::shadow() && window.is_window_active()) {
             window.request_animation_frame();
         }
         let _s = duel_core::prof::span("scene.to_image");
-        let buf = image::RgbaImage::from_raw(canvas.w as u32, canvas.h as u32, canvas.px)?;
-        let img = Arc::new(RenderImage::new(vec![image::Frame::new(buf)]));
+        let picture = |c: Canvas| Some(Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::from_raw(c.w as u32, c.h as u32, c.px)?)])));
+        if let Some(old) = std::mem::replace(&mut self.over_frame, frame.over.and_then(picture)) {
+            let _ = window.drop_image(old);
+        }
+        let img = picture(frame.field)?;
         if let Some((_, old)) = self.frame.replace((key, img.clone())) {
             let _ = window.drop_image(old);
         }
@@ -183,6 +184,12 @@ impl AppView {
             });
         }
     }
+}
+
+/// The overlayer: effects that take the whole screen, over the panels but
+/// under anything that asks or opens. The mouse goes through it.
+pub(super) fn over_layer(over: Option<Arc<RenderImage>>) -> Option<Div> {
+    over.map(|o| div().absolute().top_0().left_0().size_full().child(img(ImageSource::Render(o)).size_full()))
 }
 
 /// The scene's frame, taking the mouse: hover, click, and right-click

@@ -192,6 +192,12 @@ impl Font {
             {
                 *tex = Some(id);
             }
+            // Slanted text (a solid polygon's corners are all mid-texture).
+            if let DrawItem::Poly { tex: tex @ None, verts, .. } = item
+                && verts.iter().any(|(_, uv)| *uv != [0.5; 2])
+            {
+                *tex = Some(id);
+            }
         }
     }
 }

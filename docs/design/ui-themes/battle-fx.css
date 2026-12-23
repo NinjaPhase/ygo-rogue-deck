@@ -1,0 +1,39 @@
+/* Battle effects lab (battle-fx.html). The page's chrome is the pack lab's
+   (packs.css) and the duel is the battle mockup (screens.js); this is only
+   what the effects add. */
+#host { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; transform-origin: 0 0; }
+/* The duel is already under way: no entrances, nothing being chosen. */
+#host .enter { animation: none; }
+#host :is(.actions, .dmg) { display: none; }
+#host .fxc { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; pointer-events: none; }
+/* Over the field, under the HUD and hands. */
+#fx-world { z-index: 6; }
+/* Over everything: the cut-in, damage numbers, flashes. */
+#fx-top { z-index: 60; }
+/* Stands in for the game's pale playmats, where glows are hard to see. */
+#host.bright .arena-bg { background: linear-gradient(180deg, #8fa9b0, #c4d3d6 45%, #aabcc2); }
+#host.bright .arena-bg::after { opacity: .5; }
+#host.bright .zone::after { background: rgba(225, 235, 240, .8); }
+
+.tl { display: flex; align-items: center; gap: 10px; max-width: 1280px; margin: 10px 0 0; font: 12px 'Share Tech Mono', monospace; color: #7fe9f5; }
+.tl .track { position: relative; flex: 1; height: 26px; }
+.tl input { position: absolute; inset: 0; width: 100%; margin: 0; accent-color: #19f0ff; }
+.tl .mark { position: absolute; top: -9px; font-size: 11px; color: #ff2bd6; translate: -50% 0; pointer-events: none; white-space: nowrap; }
+.tl .mark::after { content: ''; display: block; width: 1px; height: 18px; margin: 0 auto; background: #ff2bd6; opacity: .7; }
+#time { width: 118px; text-align: right; white-space: nowrap; }
+.lab table { border-collapse: collapse; margin-top: 4px; }
+.lab td, .lab th { text-align: left; padding: 3px 12px 3px 0; border-bottom: 1px solid #2a2a36; vertical-align: top; }
+.lab th { color: #8b8b99; font-weight: 600; }
+
+/* Card effects lab (card-fx.html). */
+.cardfx #groups .bar { align-items: flex-start; }
+.cardfx .bar .lab-l { width: 150px; padding-top: 7px; }
+.cardfx .fxs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.cardfx .sub a { color: #19f0ff; }
+#about { max-width: 1280px; min-height: 44px; margin: 4px 0 10px; color: #c8c8d4; }
+#about b { display: inline-block; min-width: 56px; margin-right: 10px; color: #19f0ff; font: 700 12px 'Outfit', sans-serif; text-transform: uppercase; letter-spacing: .1em; }
+#host .fx-card { display: block; width: 224px; margin: 12px auto 0; }
+.cardfx #host .detail h2 { font-size: 17px; line-height: 1.25; white-space: normal; overflow: visible; }
+#case[hidden], #who[hidden] { display: none; }
+#who select { font: 600 13px 'Inter', sans-serif; color: #e8e8ee; background: #1a1a20; border: 1px solid #2c2c35; border-radius: 8px; padding: 6px 8px; }
+#opt-c { display: contents; }

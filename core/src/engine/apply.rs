@@ -11,7 +11,8 @@ impl Duel {
         if self.is_over() {
             return Err(DuelError::DuelOver);
         }
-        if !self.legal_actions().contains(&action) {
+        let legal = self.legal_actions();
+        if !legal.contains(&action) && !legal.contains(&crate::action::with_sorted_tributes(&action)) {
             return Err(DuelError::IllegalAction(action));
         }
         self.steps.push(Step::Act(action.clone()));
@@ -501,10 +502,9 @@ impl Duel {
         for (player, card) in std::mem::take(&mut self.banished_instead) {
             ev.push(Event::Banished { player, card, by: player });
         }
-        for (player, n, by) in std::mem::take(&mut self.grave_damage) {
-            let before = self.effect_player.replace(by);
-            self.take_damage(player, n, false, ev);
-            self.effect_player = before;
+        for (player, n, by, at) in std::mem::take(&mut self.grave_damage) {
+            let at = at.and_then(|t| self.find(t)).filter(|r| self.field_card(*r).is_some());
+            self.applied_damage(at, by, player, n, ev);
         }
         // Freed the Matchless General, Tyrant Dragon: a face-up Spell/Trap
         // that keeps targeting the monster (Spellbinding Circle, Call of
@@ -909,7 +909,8 @@ impl Duel {
                                 self.lasting.effect_card = Some(id);
                                 self.effect_player = Some(p);
                             }
-                            self.destroy(r, false, ev);
+                            let at = by.and_then(|(id, p)| self.seen_at(None, id, p));
+                            self.applied_destroy(at, r, ev);
                             self.lasting.effect_card = card;
                             self.effect_player = player;
                         }
@@ -1096,14 +1097,14 @@ impl Duel {
             return;
         }
         let fans = self.rules(rule::DESTROY_FLIP_SUMMONED);
-        let doomed: Vec<(CardRef, PlayerId)> = group
+        let doomed: Vec<(CardRef, CardRef)> = group
             .iter()
             .filter(|&&(r, card)| self.card_at(r) == Some(card))
-            .filter_map(|&(r, _)| fans.iter().find(|&&(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r)).map(|&(at, _)| (r, at.player)))
+            .filter_map(|&(r, _)| fans.iter().find(|&&(at, pred)| !self.negated_at(at) && self.script_pred_on(at, pred, r)).map(|&(at, _)| (r, at)))
             .collect();
         for (r, by) in doomed {
-            let was = self.effect_player.replace(by);
-            self.destroy(r, false, ev);
+            let was = self.effect_player.replace(by.player);
+            self.applied_destroy(Some(by), r, ev);
             self.effect_player = was;
         }
     }

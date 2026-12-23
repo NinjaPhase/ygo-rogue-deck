@@ -129,7 +129,7 @@ impl Duel {
                 }
                 // Ojamagic's Token.
                 if m.leave_damage > 0 {
-                    self.grave_damage.push((p, m.leave_damage, p));
+                    self.grave_damage.push((p, m.leave_damage, p, None));
                 }
                 self.leaving_field.push(m.card);
                 self.leaving_monsters.push((m.card, p));
@@ -292,11 +292,11 @@ impl Duel {
         // Zone): its owner takes damage (dealt once the step is done), from
         // each such card.
         let is_monster = self.card(card).is_some_and(|c| c.is_monster());
-        for (by, _, c) in self.continuous() {
+        for (by, at, c) in self.continuous() {
             if let Continuous::GraveDamage { n, monsters } = c
                 && (!monsters || is_monster && from_monsters_of.is_some())
             {
-                self.grave_damage.push((owner, n, by));
+                self.grave_damage.push((owner, n, by, self.tracked(at)));
             }
         }
         if proper {
@@ -389,7 +389,7 @@ impl Duel {
         if self.opponent_damage_spared(p) {
             return;
         }
-        self.change_lp(p, -n, true, ev);
+        self.change_lp(p, -n, LpCause::Battle, ev);
         self.last_battle_damage[p] = n;
         let turn = self.turn;
         let sum = &mut self.lasting.sigils.battle_damage[p];
@@ -757,7 +757,7 @@ impl Duel {
         if n > 0 && self.cost_turned_around(p, n, ev) {
             return;
         }
-        self.change_lp(p, -n, false, ev);
+        self.change_lp(p, -n, LpCause::Other, ev);
         self.lp_paid[p].push((self.turn, n));
         if n > 0 {
             self.sigils_hear(crate::script::op::event::LP_PAID, p, 0, card, News::amount(n));
@@ -795,14 +795,60 @@ impl Duel {
         }
     }
 
+    /// Tell that the effect of the card at `at` applies now, with no chain.
+    pub(super) fn applies(&self, at: CardRef, ev: &mut Vec<Event>) {
+        if let Some(card) = self.card_at(at).filter(|_| at.loc != Location::Sigil) {
+            ev.push(Event::Applies { player: at.player, card, at });
+        }
+    }
+
+    /// Where `p`'s `card` can be seen: at `at` if it is still there, else on
+    /// their field, else in a GY.
+    pub(super) fn seen_at(&self, at: Option<CardRef>, card: CardId, p: PlayerId) -> Option<CardRef> {
+        let field = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))).chain([CardRef::field_zone(p)]);
+        let up = |r: &CardRef| self.field_card(*r).is_some_and(|f| f.card == card && f.position.is_face_up());
+        let grave = |q: PlayerId| self.players[q].graveyard.iter().rposition(|&c| c == card).map(|i| CardRef::grave(q, i));
+        at.filter(|&r| self.card_at(r) == Some(card))
+            .or_else(|| field.into_iter().find(up))
+            .or_else(|| grave(p))
+            .or_else(|| grave(opponent(p)))
+    }
+
+    /// `p` takes `n` effect damage from the card at `at`, `by`'s
+    /// effect, with no chain.
+    pub(super) fn applied_damage(&mut self, at: Option<CardRef>, by: PlayerId, p: PlayerId, n: i32, ev: &mut Vec<Event>) {
+        self.lasting.applying = at;
+        let before = self.effect_player.replace(by);
+        self.take_damage(p, n, false, ev);
+        self.effect_player = before;
+        self.lasting.applying = None;
+    }
+
+    /// The card at `by` destroys the one at `r`, with no chain.
+    pub(super) fn applied_destroy(&mut self, by: Option<CardRef>, r: CardRef, ev: &mut Vec<Event>) {
+        let told = ev.len();
+        if let Some(by) = by {
+            self.applies(by, ev);
+        }
+        let does = ev.len();
+        self.destroy(r, false, ev);
+        if ev.len() == does {
+            ev.truncate(told);
+        }
+    }
+
     /// Change `p`'s LP by `delta`; at 0 they lose.
-    pub(super) fn change_lp(&mut self, p: PlayerId, delta: i32, battle: bool, ev: &mut Vec<Event>) {
+    pub(super) fn change_lp(&mut self, p: PlayerId, delta: i32, cause: LpCause, ev: &mut Vec<Event>) {
+        let applying = self.lasting.applying.take();
         if delta == 0 || self.is_over() {
             return;
         }
         let lp = (self.players[p].lp + delta).max(0);
         self.players[p].lp = lp;
-        ev.push(Event::LpChanged { player: p, delta, lp, battle });
+        if let Some(at) = applying {
+            self.applies(at, ev);
+        }
+        ev.push(Event::LpChanged { player: p, delta, lp, battle: cause == LpCause::Battle, burn: cause == LpCause::Burn });
         if lp == 0 && !self.saved_at_zero(p, ev) {
             self.finish(DuelResult::Win { winner: opponent(p), reason: WinReason::LifePoints }, ev);
         }
@@ -815,18 +861,19 @@ impl Duel {
             if std::mem::replace(&mut self.lasting.burning, true) {
                 return;
             }
-            let burns: Vec<(i32, Option<CardId>)> = self
+            let burns: Vec<(CardRef, i32)> = self
                 .continuous()
                 .into_iter()
                 .filter_map(|(q, at, c)| match c {
-                    Continuous::GainDamage { n } if q == p => Some((n, self.card_at(at))),
+                    Continuous::GainDamage { n } if q == p => Some((at, n)),
                     _ => None,
                 })
                 .collect();
-            for (n, by) in burns {
-                let before = (self.effect_player.replace(p), std::mem::replace(&mut self.lasting.effect_card, by));
-                self.take_damage(opponent(p), n, false, ev);
-                (self.effect_player, self.lasting.effect_card) = before;
+            for (at, n) in burns {
+                let card = self.card_at(at);
+                let was = std::mem::replace(&mut self.lasting.effect_card, card);
+                self.applied_damage(Some(at), p, opponent(p), n, ev);
+                self.lasting.effect_card = was;
             }
             self.lasting.burning = false;
         }
@@ -1009,7 +1056,13 @@ impl Duel {
     /// Place `card` in `p`'s free Monster Zone, face-up in `position`: a
     /// summon. The zone, or `None` when there is none.
     pub(super) fn place_monster(&mut self, p: PlayerId, moved: Card, position: Position) -> Option<usize> {
-        let zone = self.players[p].free_monster_zone()?;
+        self.place_monster_in(p, moved, position, None)
+    }
+
+    /// As [`Self::place_monster`], in zone `want` if it is free.
+    pub(super) fn place_monster_in(&mut self, p: PlayerId, moved: Card, position: Position, want: Option<usize>) -> Option<usize> {
+        let pl = &self.players[p];
+        let zone = want.filter(|&z| pl.monster_zone_free(z)).or_else(|| pl.free_monster_zone())?;
         let mut m = FieldCard::placed(moved, position, self.turn);
         m.summoned_turn = Some(self.turn);
         // A new card on the field: no mark from before.
