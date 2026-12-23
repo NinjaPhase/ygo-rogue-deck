@@ -1,11 +1,12 @@
-"""Screenshot the card effects lab (card-fx.html) with headless Chrome.
+"""Screenshot the card or sigil effects lab (card-fx.html) with headless Chrome.
 
     python card_fx_shoot.py                  storyboard sheets for every group
     python card_fx_shoot.py -f chain -f flip only these effects
     python card_fx_shoot.py --chosen         only the chosen ideas
     python card_fx_shoot.py --bright         on the bright field
+    python card_fx_shoot.py --sigils         the sigil effects lab (sigil-fx.html)
 
-Shots: shots/card-fx/<group>-<n>.png, a row per idea and case, six frames
+Shots: <group>-<n>.png in shots/card-fx/ (or shots/sigil-fx/), a row per idea and case, six frames
 spread evenly over it.
 """
 import argparse
@@ -17,14 +18,14 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / 'shots' / 'card-fx'
+LAB = 'card-fx'  # the page, and the folder in shots/
 W, H, N = 512, 320, 6
 
 
 async def open_lab(browser, errors):
     page = await browser.new_page(viewport={'width': 688, 'height': 1300})
     page.on('pageerror', lambda e: errors.append(str(e)))
-    await page.goto((HERE / 'card-fx.html').as_uri() + '?sound=off&freeze=0')
+    await page.goto((HERE / f'{LAB}.html').as_uri() + '?sound=off&freeze=0')
     await page.wait_for_selector('html[data-ready]', state='attached', timeout=20000)
     return page
 
@@ -43,7 +44,7 @@ async def sheet(browser, limit, name, rows, bg):
                 s = Image.open(io.BytesIO(await page.locator('#stage').screenshot(type='jpeg', quality=92))).resize((W, H))
                 d.text((i * W + 6, r * (H + 24) + 3), f'{label} · {ms:.0f} ms' if i == 0 else f'{ms:.0f} ms', fill='#e8e8ee', font=font)
                 img.paste(s, (i * W, r * (H + 24) + 24))
-        img.save(OUT / f'{name}.png')
+        img.save(HERE / 'shots' / LAB / f'{name}.png')
         await page.close()
         print(name, *errors, sep='\n  ' if errors else '')
         return errors
@@ -75,8 +76,12 @@ def main():
     ap.add_argument('-f', '--fx', action='append')
     ap.add_argument('--bright', action='store_true')
     ap.add_argument('--chosen', action='store_true')
+    ap.add_argument('--sigils', action='store_true')
     a = ap.parse_args()
-    OUT.mkdir(parents=True, exist_ok=True)
+    if a.sigils:
+        global LAB
+        LAB = 'sigil-fx'
+    (HERE / 'shots' / LAB).mkdir(parents=True, exist_ok=True)
     raise SystemExit(1 if asyncio.run(run(a.fx, 'bright' if a.bright else 'dark', a.chosen)) else 0)
 
 

@@ -178,7 +178,10 @@
       for (let i = 0; i < level; i++) { const u = t - 380 - i * 50, k = outBack(seg(u, 0, 160)); if (u < 0) continue; const X = 56 + i * 36, R = 15 * k * (1 + 1.6 * (1 - seg(u, 0, 160))), pts = Array.from({ length: 10 }, (_, j) => { const q = -Math.PI / 2 + j * Math.PI / 5, r = j % 2 ? R * .45 : R; return [X + Math.cos(q) * r, 324 + Math.sin(q) * r]; }); poly(pts, '#ffd34d'); add(() => dot(X, 324, 30, '#ffd34d', env(u, 0, 80, 100, 320))); } g.restore();
   }
   const KIT = { G: () => g, K, ID, BOARD, FACE, at, lie, hand, lerpPose, img, turned, stand, mid3, zoneGlow, pillar, seal, gate, land, lights, tag, frame, motes, plate, hologram, activation, onPile, num, starAt, bring, offers, cutin, ST };
-  const NEW = window.CARD_FX_IDEAS(KIT), PICKED = window.CARD_FX_PICKS(KIT), CHOSEN = window.CARD_FX_CHOSEN;
+  // The sigil effects lab (sigil-fx.html) is this page with its own effects:
+  // { make(kit), chosen, word (what a first idea is) }.
+  const LAB2 = window.FX_LAB;
+  const NEW = window.CARD_FX_IDEAS(KIT), PICKED = window.CARD_FX_PICKS(KIT), CHOSEN = LAB2?.chosen || window.CARD_FX_CHOSEN;
   const SH = window.CARD_FX_IDEAS.shared;
   const FX = {
     // ---- summons
@@ -449,6 +452,7 @@
         top(t) { const [sx, sy] = P(0, 200, 40); add(() => { for (let i = 0; i < 46; i++) { const st = 120 + rnd(26, i) * 420, k = seg(t, st, st + 460); if (k <= 0 || k >= 1) continue; const e = inOut(k), x = lerp(sx + (rnd(26, i, 1) - .5) * 80, 120 + rnd(26, i, 2) * 220, e), y = lerp(sy, 690, e) - Math.sin(e * Math.PI) * (90 + rnd(26, i, 3) * 110); dot(x, y, 12, i % 3 ? K.life.a : '#ffffff', .9); } stream((t - 560) / 1000, 0, .7, .7, k => ({ n: 2, x: 230, y: 740, jx: 300, speed: 70, dir: -Math.PI / 2, spread: .4, g: -110, size: 2.6, colors: [K.life.a, K.life.c], seed: 240 + k })); dot(230, 700, 230, K.life.a, .4 * env(t, 540, 700, 1000, 1350)); }); num('+1000', 250, 620, K.life.a, env(t, 580, 680, 1250, 1500), t - 580); } }) },
   };
   for (const k of Object.keys(FX)) { const f = FX[k], ideas = { ...PICKED[k], ...NEW[k] }; f.ideas = ideas; f.v = { ...f.v, ...Object.fromEntries(Object.entries(ideas).map(([i, d]) => [i, d[0]])) }; }
+  if (LAB2) { for (const k of Object.keys(FX)) delete FX[k]; for (const [k, f] of Object.entries(LAB2.make({ ...KIT, flat, FUSE: SH.FUSE, cracks: SH.cracks }))) FX[k] = { ...f, cards: f.cards || [], v: Object.fromEntries(Object.entries(f.ideas).map(([i, d]) => [i, d[0]])) }; }
   // An idea's cases, and the ideas on show: the chosen first, or only those.
   const casesOf = (k, v) => FX[k].ideas?.[v]?.[3] || FX[k].c || null;
   const shown = k => [...CHOSEN[k], ...(opt.show === 'all' ? Object.keys(FX[k].v).filter(v => !CHOSEN[k].includes(v)) : [])];
@@ -456,7 +460,7 @@
   function num(s, x, y, color, a, t) { if (a <= 0) return; const z = 42 * outBack(seg(t, 0, 160)); g.save(); g.globalAlpha = a; g.translate(x, y - 14 * outC(seg(t, 0, 700))); g.transform(1, 0, -.12, 1, 0, 0); g.font = `900 ${z}px Orbitron`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(2, 8, 12, .92)'; g.strokeText(s, 0, 0); g.fillStyle = color; g.fillText(s, 0, 0); g.restore(); }
 
   // ---------------------------------------------------------------- options
-  const opt = { fx: FX[Q.get('fx')] ? Q.get('fx') : 'normal', v: Q.get('v') || '', c: Q.get('c') || '', a: Q.get('a') || '', show: Q.has('v') ? 'all' : 'chosen', bg: Q.get('bg') || 'dark', reduced: Q.get('reduced') || 'off', sound: Q.get('sound') || 'on', speed: '1', mode: 'once', vol: .6 };
+  const opt = { fx: FX[Q.get('fx')] ? Q.get('fx') : Object.keys(FX)[0], v: Q.get('v') || '', c: Q.get('c') || '', a: Q.get('a') || '', show: Q.has('v') || LAB2 ? 'all' : 'chosen', bg: Q.get('bg') || 'dark', reduced: Q.get('reduced') || 'off', sound: Q.get('sound') || 'on', speed: '1', mode: 'once', vol: .6 };
   const freezeAt = Q.has('freeze') ? +Q.get('freeze') : null;
   const pick = (box, key, then) => { const pills = [...box.querySelectorAll('.pill')], show = () => pills.forEach(b => b.classList.toggle('on', b.dataset.v === opt[key])); pills.forEach(b => { b.onclick = () => { opt[key] = b.dataset.v; show(); then?.(); }; }); show(); };
   const again = () => build().then(play);
@@ -472,7 +476,7 @@
     const f = FX[opt.fx]; document.querySelectorAll('#groups .pill').forEach(b => b.classList.toggle('on', b.dataset.v === opt.fx));
     const pills = o => o.map(([k, n]) => `<button class="pill" data-v="${k}">${n}</button>`).join(''), c = casesOf(opt.fx, opt.v), at0 = CHOSEN[opt.fx].indexOf(opt.v);
     $('opt-v').innerHTML = pills(shown(opt.fx).map(v => [v, (CHOSEN[opt.fx][0] === v ? '★ ' : '') + f.v[v]])); pick($('opt-v'), 'v', again); $('case').hidden = !c; $('opt-c').innerHTML = c ? pills(Object.entries(c)) : ''; pick($('opt-c'), 'c', again); $('who').hidden = !f.ideas?.[opt.v]?.[4];
-    $('about').innerHTML = `<p><b>Today</b>${f.today}</p><p><b>${f.v[opt.v]}</b>${at0 === 0 ? 'Chosen. ' : at0 > 0 ? 'Kept for single cards. ' : ''}${f.ideas?.[opt.v]?.[1] || f.note[opt.v] || f.note}</p>`;
+    $('about').innerHTML = `<p><b>Today</b>${f.today}</p><p><b>${f.v[opt.v]}</b>${at0 === 0 ? `${LAB2?.word || 'Chosen'}. ` : at0 > 0 ? (LAB2 ? 'Suggested too. ' : 'Kept for single cards. ') : ''}${f.ideas?.[opt.v]?.[1] || f.note[opt.v] || f.note}</p>`;
   }
 
   // ---------------------------------------------------------------- one frame
@@ -492,7 +496,17 @@
     for (const [at0, a] of S.flash || []) { const s = t - at0; if (s >= 0 && s < 180) add(() => { T.fillStyle = `rgba(255, 255, 255, ${a * (calm ? .2 : 1) * (1 - s / 180)})`; T.fillRect(0, 0, 1280, 800); }); }
     // A played card has left the hand; a drawn one isn't there yet.
     list(S.hand).forEach((k, i) => { const late = list(S.handLate)[i], hu = list(S.handUntil), until = hu[Math.min(i, hu.length - 1)] ?? 0; els.hand[k].style.visibility = t < until || t >= (late ?? Infinity) ? '' : 'hidden'; });
+    if (S.lps) steps(t);
     if (S.lp) { const [who, d, at0] = S.lp, k = outC(seg(t, at0, at0 + 650)), from = D.battle[who].lp, now = from + d * k, e = els[who], col = k > 0 && k < 1 ? (d > 0 ? K.life.a : RED) : ''; e.lp.textContent = fmt(now); e.lp.style.color = col; e.bar.style.setProperty('--pct', `${now / D.battle[who].max * 100}%`); e.bar.style.background = d > 0 && t > at0 && t < at0 + 900 ? K.life.a : ''; }
+  }
+
+  // LP changing more than once: lps is [who, change, when] in order, and lpFrom
+  // what they start at.
+  function steps(t) {
+    for (const who of ['you', 'opp']) {
+      let v = S.lpFrom?.[who] ?? D.battle[who].lp, dir = 0; for (const [w, d, at0] of S.lps) if (w === who) { const k = outC(seg(t, at0, at0 + 500)); v += d * k; if (k > 0 && k < 1) dir = d; }
+      const e = els[who]; e.lp.textContent = fmt(v); e.lp.style.color = dir ? (dir > 0 ? K.life.a : RED) : ''; e.bar.style.setProperty('--pct', `${v / D.battle[who].max * 100}%`); e.bar.style.background = dir > 0 ? K.life.a : '';
+    }
   }
 
   // ---------------------------------------------------------------- building a scene
@@ -502,7 +516,7 @@
     // The chosen monster, unless it can't come from there.
     const [, , , , who, can] = FX[opt.fx].ideas?.[opt.v] || []; if (!who?.[opt.a] || !can(who[opt.a], opt.c)) opt.a = ''; showPick();
     const idea = f.ideas?.[opt.v], s = idea ? idea[2](opt.c, opt.a) : f.make(opt.v, opt.c); s.board ||= BOARD; const ids = [...new Set([...f.cards, ...(s.show ? [s.show] : []), ...(f.extra || []), ...Object.values(s.board), ...Object.values(s.handSet || {})].filter(i => i !== 'back'))];
-    const want = [['back', `${window.TEX}/cover.png`], ...ids.map(i => [`c${i}`, `${window.CARDS}/${i}.png`]), ...[...new Set([...(s.art || []), ...[ID.pot, ID.bewd].filter(i => ids.includes(i))])].map(i => [`a${i}`, `${window.IMG}/cards_cropped/${i}.jpg`])];
+    const want = [['back', `${window.TEX}/cover.png`], ...ids.map(i => [`c${i}`, `${window.CARDS}/${i}.png`]), ...[...new Set([...(s.art || []), ...[ID.pot, ID.bewd].filter(i => ids.includes(i))])].map(i => [`a${i}`, `${window.IMG}/cards_cropped/${i}.jpg`]), ...(s.icons || []).map(i => [`s_${i}`, `${window.IMG}/sigils/${i}.png`])];
     const got = await Promise.all(want.map(async ([k, u]) => [k, images[k]?.width ? images[k] : await load(u)])); if (mine !== building) return; for (const [k, i] of got) images[k] = i;
     if (!$('who').hidden) $('opt-a').value = opt.a || s.show;
     S = s; S.rest = Object.keys(S.board).filter(k => !(S.own || []).includes(k));
@@ -510,7 +524,7 @@
     const keep = D.battle, none = [null, null, null, null, null], h = [ID.skull, ID.hinotama, ID.celtic, 17358176, ID.bewd]; if (S.handCard) h[list(S.hand)[0]] = S.handCard; Object.entries(S.handSet || {}).forEach(([k, i]) => { h[k] = i; }); if (opt.fx === 'set') h[2] = ID.mirror;
     D.battle = { ...keep, handFocus: -1, actions: [], damage: 0, phase: 'M1', hand: h, oppMon: none, oppST: none, youMon: none, youST: none, ribbon: [['a', 'Select'], ['y', 'Log']] };
     const host = $('host'); host.innerHTML = SCREENS.battle(); D.battle = keep; host.classList.toggle('bright', opt.bg === 'bright');
-    const scr = host.querySelector('.scr'), info = scr.querySelector('.detail'); info.innerHTML = `<h2>${f.name}</h2><img class="fx-card" src="${window.CARDS}/${S.show || f.cards[0]}.png" alt="">`;
+    const scr = host.querySelector('.scr'), info = scr.querySelector('.detail'); info.innerHTML = S.sigil ? `<h2>${S.sigil[1]}</h2><div class="fx-sigil ${S.sigil[3] || ''}">${S.sigil[0] ? `<img src="${window.IMG}/sigils/${S.sigil[0]}.png" alt="">` : '<span class="ico">skull</span>'}</div><p>${S.sigil[2]}</p>` : `<h2>${f.name}</h2><img class="fx-card" src="${window.CARDS}/${S.show || f.cards[0]}.png" alt="">`;
     dpr = Math.min(2, Math.max(1, (window.devicePixelRatio || 1) * $('stage').clientWidth / 1280)); [W, T] = ['fx-world', 'fx-top'].map(id => { const e = mk(1280 * dpr, 800 * dpr); e.id = id; e.className = 'fxc'; scr.append(e); return e.getContext('2d'); });
     els = { wrap: scr.querySelector('.field-wrap'), bg: scr.querySelector('.arena-bg'), hand: [...scr.querySelectorAll('.hand .h')] }; for (const who of ['you', 'opp']) { const b = scr.querySelector(`.hud-${who}`); els[who] = { lp: b.querySelector('.lp'), bar: b.querySelector('.lpbar i') }; }
     $('seek').max = S.end; $('marks').innerHTML = (S.marks || [[S.hit, `key ${S.hit}`]]).map(([t, n]) => `<span class="mark" style="left:${t / S.end * 100}%">${n}</span>`).join(''); seek(0);

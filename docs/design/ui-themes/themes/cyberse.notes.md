@@ -125,6 +125,16 @@ Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has 
 - **Rituals** take their Tributes from the hand or field, never the Deck. Fusion materials too: one from each here.
 - **Colours:** green Spell, magenta Trap, amber monster effect, gold Tribute, purple Fusion and Special Summon, blue Ritual, violet Graveyard, white and black banished, lime gains, red losses, targets and negation.
 
+## Sigil effects (not chosen yet)
+Lab: `sigil-fx.html`; the generic effects are in `sigil-fx.js`, the sigils with their own in `sigil-fx-special.js`. It runs on `card-fx.js` (`window.FX_LAB`) with the same field, cards and colours. ★ is a suggestion, not a choice. Sheets: `python card_fx_shoot.py --sigils` into `shots/sigil-fx/`.
+
+- **A sigil never looks like a card:** a hexagonal medal with its icon, out from behind its owner's LP box and back. Cyan rim yours, magenta the opponent's, red and cracked a cursed sigil, red with a skull a curse.
+- **Three sizes:** Dock (half a second, beside the LP box, for every turn), Rise (a second, over the owner's side), Brand (on the mat, once per Duel).
+- **What it does ends in the effect chosen for cards:** Gate, Pop, Fireballs, Stream, Stamp, Shatter, Cross cut.
+- **Generic:** activates, curse, several at once, Duel start, targets, used up; ATK / DEF, Special Summon, Tokens, Deck to hand, destroys, damage, gain LP; damage stopped, damage cut down, negates, a monster saved.
+- **Their own:** Phoenix Feather (and Sacred Phoenix), Retribution Ward, Straw Doll, Doomsday Clock, Chaos Orb, Four Elements, Immortal Dark Magic, Reversed Remedy, The Third Gate, Narrow Gate, Fusion Gate, Inferno Crown, Eye of the Typhoon, Solemn Relic, Undying Legion.
+- **Core has no event yet** for damage a sigil stopped or cut, a monster it saved, or a sigil used up. Several at once needs a phase's events gathered first.
+
 ## Duelist unlocked
 Mockups: `unlock`, `unlock-feat`, `unlock-two` (unlock.js / unlock.css).
 

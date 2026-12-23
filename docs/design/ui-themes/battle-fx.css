@@ -37,3 +37,12 @@
 #case[hidden], #who[hidden] { display: none; }
 #who select { font: 600 13px 'Inter', sans-serif; color: #e8e8ee; background: #1a1a20; border: 1px solid #2c2c35; border-radius: 8px; padding: 6px 8px; }
 #opt-c { display: contents; }
+
+/* Sigil effects lab (sigil-fx.html): the sigil in the card info. */
+#host .fx-sigil { width: 190px; height: 210px; margin: 14px auto 12px; display: grid; grid-template: 100% / 100%; place-items: center; background: #19f0ff; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+#host .fx-sigil::before { content: ''; grid-area: 1 / 1; width: 182px; height: 202px; background: #04161f; clip-path: inherit; }
+#host .fx-sigil > * { grid-area: 1 / 1; z-index: 1; width: 132px; height: 132px; object-fit: contain; }
+#host .fx-sigil .ico { font-size: 120px; line-height: 132px; text-align: center; color: #ff4567; }
+#host .fx-sigil.opp { background: #ff2bd6; }
+#host .fx-sigil.curse, #host .fx-sigil.cursed { background: #ff4567; }
+.sigilfx #host .detail p { margin: 0 18px; font-size: 13px; line-height: 1.4; color: #c9f4fb; }

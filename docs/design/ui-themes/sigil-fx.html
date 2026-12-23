@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duel Simulator · Sigil effects lab</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="themes/cyberse.css">
+<link rel="stylesheet" href="packs.css">
+<link rel="stylesheet" href="battle-fx.css">
+<script src="data.js"></script>
+<script src="screens.js"></script>
+</head>
+<body class="lab cardfx sigilfx">
+<h1>Sigil effects lab</h1>
+<p class="sub">How sigils and curses could look now that every card has its own effects. ★ marks the suggestion for each; nothing is chosen yet. Pick one and it plays at once, or set After it to Tour to watch them all. The effects these sit beside are in the <a href="card-fx.html">Card effects lab</a>. Keys: R replay, N / P next and previous, Space pause, ← → one frame. Click once anywhere for sound.</p>
+
+<div id="groups"></div>
+<div class="bar"><span class="lab-l">Show</span><span class="seg" id="opt-show"><button class="pill" data-v="chosen">Suggested</button><button class="pill" data-v="all">All ideas</button></span></div>
+<div class="bar"><span class="lab-l">Idea</span><span class="seg" id="opt-v"></span><span class="seg" id="case"><span>Case</span><span id="opt-c"></span></span><span class="seg" id="who"><span>Monster</span><select id="opt-a"></select></span></div>
+<div class="bar"><span class="lab-l">Playback</span>
+  <button class="pill go" id="play">Replay</button><button class="pill" id="pause">Pause</button><button class="pill" id="prev">‹ Previous</button><button class="pill" id="next">Next ›</button>
+  <span class="seg" id="opt-speed"><span>Speed</span><button class="pill" data-v="0.25">¼×</button><button class="pill" data-v="0.5">½×</button><button class="pill" data-v="1">1×</button><button class="pill" data-v="2">2×</button></span>
+  <span class="seg" id="opt-mode"><span>After it</span><button class="pill" data-v="once">Stop</button><button class="pill" data-v="loop">Loop</button><button class="pill" data-v="tour">Tour</button></span>
+  <span class="seg" id="opt-bg"><span>Field</span><button class="pill" data-v="dark">Dark</button><button class="pill" data-v="bright">Bright</button></span>
+  <span class="seg" id="opt-reduced"><span>Reduced motion</span><button class="pill" data-v="off">Off</button><button class="pill" data-v="on">On</button></span>
+  <span class="seg" id="opt-sound"><span>Sound</span><button class="pill" data-v="on">On</button><button class="pill" data-v="off">Off</button></span>
+  <input type="range" id="vol" min="0" max="100" value="60" title="Volume">
+</div>
+<div id="about"></div>
+
+<div class="stage" id="stage"><div class="theme-cyberse" id="host"></div></div>
+<div class="tl"><div class="track"><span id="marks"></span><input type="range" id="seek" min="0" max="1000" step="1" value="0" title="Time"></div><span id="time"></span></div>
+
+<div class="notes">
+  <div>
+    <h3>A sigil never looks like a card</h3>
+    <ul>
+      <li>It is a <b>hexagonal medal</b> with its own icon, the shape sigils already have in the shop and the hub.</li>
+      <li><b style="color:#19f0ff">Cyan</b> rim: yours. <b style="color:#ff2bd6">Magenta</b>: the opponent’s. <b style="color:#ff4567">Red, cracked</b>: a cursed sigil. <b style="color:#ff4567">Red with a skull</b>: a curse.</li>
+      <li>It comes from <b>its owner’s LP box</b> and goes back there, so you know whose it is before you can read it.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Three sizes</h3>
+    <ul>
+      <li><b>Dock</b>, half a second: what happens every turn. Never covers or dims the field.</li>
+      <li><b>Rise</b>, one second: what you chose to use, or what changes the field.</li>
+      <li><b>Brand</b> and the sigils with their own effect: once a Duel, or the reward for a fusion.</li>
+      <li>What the sigil does still ends in the effect you chose for cards: Gate, Fireballs, Stream, Stamp, Shatter, Cross cut.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Bringing it into the game</h3>
+    <ul>
+      <li>Core already sends <code>SigilApplied</code> and <code>SavedAtZero</code>. The medal replaces <code>sigil_shown</code> in <code>fx.rs</code>; one new textured hexagon does for every sigil.</li>
+      <li>Nothing says yet that a sigil <b>stopped or cut damage</b>, <b>saved a monster</b>, or was <b>used up</b>. Those need events of their own, with the sigil and the amount.</li>
+      <li><b>Several at once</b> needs the events of one phase gathered before they are shown.</li>
+      <li>54 sigil icons have no transparency. Inside a hexagon that doesn’t show; on the mat (Brand) it would.</li>
+    </ul>
+  </div>
+</div>
+
+<script src="fx-core.js"></script>
+<script src="card-fx-ideas.js"></script>
+<script src="card-fx-aces.js"></script>
+<script src="card-fx-picks.js"></script>
+<script src="sigil-fx-special.js"></script>
+<script src="sigil-fx.js"></script>
+<script src="card-fx.js"></script>
+</body>
+</html>
