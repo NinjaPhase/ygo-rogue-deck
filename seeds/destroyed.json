@@ -1,0 +1,21 @@
+{
+  "name": "Destroyed by effects",
+  "desc": "Each way a card is destroyed, on your turn 3. One monster: equip Axe of Despair to the opponent's Summoned Skull, then Smashing Ground (choose it): it shatters, its badge splits and the Equip Card goes after it. Spell/Trap: Mystical Space Typhoon (Twister, only for this card), Dust Tornado and Heavy Storm (Cross cut). Raigeki: one bolt for all their monsters. Dark Hole: every monster swallowed, your Tokens too (Scapegoat is Set). Attack to walk into Mirror Force.",
+  "seed": 7,
+  "round": 1,
+  "board": {
+    "turn": 3, "active": "you", "phase": "main1",
+    "you": {
+      "lp": 8000,
+      "hand": ["Smashing Ground", "Mystical Space Typhoon", "Heavy Storm", "Raigeki", "Dark Hole", "Axe of Despair"],
+      "monsters": [{ "card": "Celtic Guardian", "zone": 1 }],
+      "spell_traps": [{ "card": "Dust Tornado", "zone": 0 }, { "card": "Scapegoat", "zone": 1 }]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Raigeki", "Fissure", "Mystical Space Typhoon"],
+      "monsters": [{ "card": "Vorse Raider", "zone": 1 }, { "card": "Summoned Skull", "zone": 3 }, { "card": "Man-Eater Bug", "pos": "set", "zone": 4 }],
+      "spell_traps": [{ "card": "Mirror Force", "zone": 1 }, { "card": "Jar of Greed", "zone": 2 }, { "card": "Negate Attack", "zone": 3 }]
+    }
+  }
+}

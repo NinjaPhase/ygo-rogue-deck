@@ -138,9 +138,6 @@ pub struct FxView {
     /// Cards whose counters or timers are changing, 0..1 through it: each
     /// pops (a bigger copy over it, a white flash).
     pub pops: Vec<(CardRef, f32)>,
-    /// A Token leaving the field, 0..1 through it: it breaks up in its
-    /// zone (it has no GY to fly to).
-    pub vanish: Option<(crate::fx::Ghost, f32)>,
     /// The chain waiting on the field.
     pub chain: Vec<crate::fx::LinkView>,
     /// A Field Spell's wave: whose, and how far it has run from their
@@ -607,36 +604,6 @@ impl Builder<'_> {
             let place = layout::field_placement(p, rect, defense, face_down, 0.0);
             let cover = if p == HUMAN { t.cover } else { t.cover_opponent };
             self.card(AnimKey::Field(g.at, g.card), place, t.card_on_field(g.card, g.token_from), cover);
-        }
-
-        // A Token leaving: brightening, swelling and fading where it stood,
-        // shards flying out.
-        if let Some((g, k)) = view.fx.vanish
-            && let Some(rect) = zone_rect(g.at)
-        {
-            let place = layout::field_placement(g.at.player, rect, g.defense, false, 0.0);
-            let quad = layout::card_quad(&place);
-            let (cx, cy) = rect.center();
-            let grow = 1.0 + 0.15 * (k / 0.4).min(1.0);
-            let alpha = 1.0 - (k / 0.45).min(1.0);
-            let corners = quad.map(|(v, uv)| (v3(cx + (v.x - cx) * grow, cy + (v.y - cy) * grow, v.z + 0.02), uv));
-            if alpha > 0.0 {
-                self.items.push(DrawItem::Quad { corners, tex: t.card_on_field(g.card, g.token_from), alpha });
-                let flash = (255.0 * 0.8 * hud::bump(k, 0.0, 0.4)) as u8;
-                self.items.push(DrawItem::Fill { corners: quad_points(corners), rgba: [255, 255, 255, flash] });
-            }
-            let shards = (1.0 - ((k - 0.1) / 0.5).clamp(0.0, 1.0)) * ((k - 0.05) / 0.1).clamp(0.0, 1.0);
-            if shards > 0.0 {
-                for i in 0..10 {
-                    let ang = i as f32 * 2.399 + 0.4;
-                    let dist = 0.15 + 0.8 * k * (0.6 + 0.4 * ((i * 7 % 5) as f32 / 4.0));
-                    let (sx, sy) = (cx + ang.cos() * dist, cy + ang.sin() * dist);
-                    let hs = 0.035 + 0.015 * (i % 3) as f32;
-                    let rgba = if i % 3 == 0 { [255, 255, 255, (230.0 * shards) as u8] } else { [255, 43, 214, (230.0 * shards) as u8] };
-                    let c = [v3(sx - hs, sy - hs, 0.06), v3(sx + hs, sy - hs, 0.06), v3(sx - hs, sy + hs, 0.06), v3(sx + hs, sy + hs, 0.06)];
-                    self.items.push(DrawItem::Fill { corners: c, rgba });
-                }
-            }
         }
 
         // The activated card's highlight (EDOPro `is_highlighting`).

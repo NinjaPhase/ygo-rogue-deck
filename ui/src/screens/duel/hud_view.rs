@@ -115,7 +115,9 @@ fn stat_plates(b: &Battle, now: Instant) -> Vec<StatPlate> {
 /// playing) the wiring of what's pointed at.
 fn standing(b: &Battle, clash: Option<&ClashView>, now: Instant) -> Standing {
     let d = &b.duel;
-    let (ghosts, waiting, coming) = (b.fx.ghosts(), b.fx.equips_pending(), b.fx.summon_pending());
+    let (mut ghosts, waiting, coming, leaving) = (b.fx.ghosts(), b.fx.equips_pending(), b.fx.summon_pending(), b.fx.leaving(now));
+    // Being destroyed, but not broken yet.
+    ghosts.extend(leaving.iter().filter(|l| l.1 < 0.0).map(|l| l.0));
     let drawn = |r| clash.is_some_and(|c| c.draws(r) && !c.under_badges());
     let low = |r| d.marks(r).doom.is_some();
     let mut out = Standing::default();
@@ -127,9 +129,7 @@ fn standing(b: &Battle, clash: Option<&ClashView>, now: Instant) -> Standing {
         let mut equips: Vec<crate::fx::Worn> = if gone.is_some() { Vec::new() } else { d.equips_of(r).into_iter().map(|(id, at)| (at, id)).filter(|e| !waiting.contains(&e.0)).collect() };
         equips.extend(was.iter().filter(|w| (gone.is_some() || ghosts.iter().any(|g| g.at == w.0 && g.card == w.1)) && !equips.contains(w)).copied().collect::<Vec<_>>());
         if gone.is_none()
-            && let Some((CueKind::ToGrave(g), ms)) = b.fx.current_ms(now)
-            && was.contains(&(g.at, g.card))
-            && !equips.contains(&(g.at, g.card))
+            && let Some(&(g, ms)) = leaving.iter().find(|(g, ms)| (0.0..360.0).contains(ms) && was.contains(&(g.at, g.card)) && !equips.contains(&(g.at, g.card)))
         {
             out.snap = Some(Snap { from: g.at, to: r, ms });
         }
@@ -196,6 +196,7 @@ fn clash_view(b: &Battle, now: Instant) -> Option<ClashView> {
     match kind {
         CueKind::Clash(c) => Some(ClashView { playing: Playing::Clash(c.clone()), ms, lights: [of(c.card), of(c.target.map_or(c.card, |t| t.1))] }),
         CueKind::Wreck(w) => Some(ClashView { playing: Playing::Wreck(*w), ms, lights: [of(w.ghost.card); 2] }),
+        CueKind::Ruin(r) => Some(ClashView { playing: Playing::Ruin(r.clone()), ms, lights: [of(0); 2] }),
         CueKind::Summon(s) => {
             let level = |card| b.duel.card(card).map_or(1, |c| c.level.max(1));
             let first = s.cards.first()?.card;
@@ -237,10 +238,9 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
     }
     match b.fx.current(now) {
         Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
-        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Summon(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_), _)) => v.clash = clash_view(b, now),
+        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_), _)) => v.clash = clash_view(b, now),
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),
-        Some((CueKind::ToGrave(g), t)) if g.token => v.vanish = Some((*g, t)),
         _ => {}
     }
     v.standing = standing(b, v.clash.as_ref(), now);

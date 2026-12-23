@@ -3,8 +3,8 @@
 //! back and slams its target; what it destroys breaks like glass and its
 //! lights run to its pile; the damage flies out of the hit to the LP it
 //! comes off. Everything is worked out from the time alone. Summons are
-//! drawn the same way, in [`summon`], activations in [`cast`], and what
-//! changes a monster in [`alter`].
+//! drawn the same way, in [`summon`], activations in [`cast`], what
+//! changes a monster in [`alter`], and what an effect destroys in [`ruin`].
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::OnceLock;
@@ -17,10 +17,11 @@ use super::math::{Vec3, v3};
 use super::textures::Textures;
 use super::layout::Placement;
 use super::{HUMAN, arrow_ends, hud, zone_rect};
-use crate::fx::{Cast, Clash, Control, Equipped, LinkView, Stamp, StatChange, Turned, Wreck};
+use crate::fx::{Cast, Clash, Control, Equipped, LinkView, Ruin, Stamp, StatChange, Turned, Wreck};
 
 pub mod alter;
 pub mod cast;
+mod ruin;
 pub mod summon;
 use summon::SummonView;
 
@@ -69,6 +70,7 @@ pub fn lights(attribute: Option<&str>) -> Lights {
 pub enum Playing {
     Clash(Clash),
     Wreck(Wreck),
+    Ruin(Ruin),
     Summon(SummonView),
     Cast(Cast),
     Field(crate::fx::FieldTurn),
@@ -95,6 +97,7 @@ impl ClashView {
         match &self.playing {
             Playing::Clash(c) => c.attacker == r || c.target.is_some_and(|t| t.0 == r),
             Playing::Wreck(w) => w.ghost.at == r,
+            Playing::Ruin(x) => x.cards.iter().any(|c| c.wreck.ghost.at == r),
             Playing::Summon(s) => s.summon.cards.iter().any(|c| c.at == r),
             Playing::Cast(c) => c.at == r,
             Playing::Field(_) => false,
@@ -107,9 +110,9 @@ impl ClashView {
     }
 
     /// Whether what stands on the cards (badges, strings) goes over it: it
-    /// leaves every card in its place.
+    /// leaves every card in its place, or a badge stays till its card goes.
     pub fn under_badges(&self) -> bool {
-        matches!(self.playing, Playing::Stats(_) | Playing::Turn(_))
+        matches!(self.playing, Playing::Stats(_) | Playing::Turn(_) | Playing::Ruin(_))
     }
 
     /// Whether the plate of the card in zone `r` is hidden meanwhile.
@@ -255,6 +258,7 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
     match &view.playing {
         Playing::Clash(c) => d.clash(c, c.motion(view.ms), view.lights),
         Playing::Wreck(w) => d.wreck(w, home(w.ghost.at, w.ghost.defense), view.ms, 1.0, view.lights[0]),
+        Playing::Ruin(r) => d.ruin(r, view.ms),
         Playing::Summon(s) => d.summon(s, view.ms, start),
         Playing::Cast(c) => d.cast(c, view.ms, start),
         Playing::Field(f) => d.surge(f, view.ms),
@@ -371,9 +375,8 @@ impl Draw<'_> {
         }
         let r = r / PX;
         let pts: Vec<P2> = (0..=48).map(|i| (i as f32 / 24.0 * PI).sin_cos()).map(|(s, co)| self.px(v3(x + co * r, y + s * r, 0.03))).collect();
-        for p in pts.windows(2) {
-            self.line(p[0], p[1], w * 3.0, c, a * 0.35);
-            self.line(p[0], p[1], w, c, a);
+        for (w, a) in [(w * 3.0, a * 0.35), (w, a)] {
+            self.stroke(&ruin::Stroke { pts: &pts, w: &|_| w, c, a, soft: false, blend: Blend::Light });
         }
     }
 
@@ -527,6 +530,20 @@ impl Draw<'_> {
         self.ring(gx, gy, 20.0 + 40.0 * seg(u, 380.0, 560.0), l.a, 2.0, env(u, 340.0, 420.0, 420.0, 560.0));
     }
 
+    /// A piece of a card, its middle at `p`; its corners on screen.
+    fn piece(&mut self, face: TexId, pts: &[P2], p: Pose, a: f32) -> Vec<P2> {
+        let n = pts.len() as f32;
+        let (cu, cv) = (pts.iter().map(|q| q.0).sum::<f32>() / n, pts.iter().map(|q| q.1).sum::<f32>() / n);
+        let world: Vec<Vec3> = pts.iter().map(|&(u, v)| p.at(u - cu + 0.5, v - cv + 0.5)).collect();
+        self.items.push(DrawItem::Poly {
+            verts: world.iter().zip(pts).map(|(&v, &(u, tv))| (self.cam.clip(v), [u, tv])).collect(),
+            tex: Some(face),
+            tint: [1.0, 1.0, 1.0, a],
+            blend: Blend::Normal,
+        });
+        world.into_iter().map(|v| self.px(v)).collect()
+    }
+
     fn pieces(&mut self, w: &Wreck, p: Pose, t: f32, dir: f32, l: Lights) {
         let s = t / 1000.0;
         let (face, _) = self.face(w.ghost.at, w.ghost.card, w.ghost.token_from);
@@ -549,26 +566,9 @@ impl Draw<'_> {
                 p.p.y + oy + (oy * 3.0 + dir * 190.0 / PX * (0.4 + r(1))) * e,
                 (p.p.z + (330.0 * (0.4 + r(2)) * s - 520.0 * s * s) / PX).max(0.02),
             );
-            let (sr, cr) = ((r(3) - 0.5) * 14.0 * s).sin_cos();
-            let (sp, cp) = ((r(4) - 0.5) * 14.0 * s).sin_cos();
-            let (sn, cn) = (p.rz + (r(5) - 0.5) * 9.0 * s).sin_cos();
-            let world: Vec<Vec3> = pts
-                .iter()
-                .map(|&(u, v)| {
-                    let (x, y) = ((u - cu) * CARD_W * p.s, (v - cv) * CARD_H * p.s);
-                    let (x, y) = (x * cn - y * sn, x * sn + y * cn);
-                    let (y, z) = (y * cr, y * sr);
-                    at + v3(x * cp + z * sp, y, z * cp - x * sp)
-                })
-                .collect();
-            self.items.push(DrawItem::Poly {
-                verts: world.iter().zip(pts).map(|(&v, &(u, tv))| (self.cam.clip(v), [u, tv])).collect(),
-                tex: Some(face),
-                tint: [1.0, 1.0, 1.0, a],
-                blend: Blend::Normal,
-            });
+            let turned = Pose { p: at, rx: (r(3) - 0.5) * 14.0 * s, ry: (r(4) - 0.5) * 14.0 * s, rz: p.rz + (r(5) - 0.5) * 9.0 * s, s: p.s };
+            let on = self.piece(face, pts, turned, a);
             let edge = 0.55 * (1.0 - seg(t, 100.0, 500.0));
-            let on: Vec<P2> = world.iter().map(|&v| self.px(v)).collect();
             for j in 0..on.len() {
                 self.line(on[j], on[(j + 1) % on.len()], 1.0, l.c, edge);
             }

@@ -16,11 +16,11 @@ const GOLD: Rgb = hex(0xffd34d);
 pub(super) const YOURS: Lights = Lights { a: hex(0x19f0ff), b: hex(0xa9fbff), c: WHITE };
 pub(super) const THEIRS: Lights = Lights { a: hex(0xff2bd6), b: hex(0xff9bea), c: hex(0xfff0fc) };
 const TRIBUTE: Lights = Lights { a: GOLD, b: hex(0xfff3b0), c: WHITE };
-const GATE: Lights = Lights { a: hex(0xb45cff), b: hex(0xff7ae6), c: hex(0xf6e6ff) };
+pub(super) const GATE: Lights = Lights { a: hex(0xb45cff), b: hex(0xff7ae6), c: hex(0xf6e6ff) };
 const RITUAL: Lights = Lights { a: hex(0x3f8bff), b: hex(0x9cc8ff), c: hex(0xeef6ff) };
 pub(super) const FLIP: Lights = Lights { a: hex(0xffa63b), b: hex(0xffd79a), c: hex(0xfff6e6) };
 pub(super) const SPELL: Lights = Lights { a: hex(0x1fd6a0), b: hex(0x8dffdc), c: hex(0xeafff8) };
-const PINK: Rgb = hex(0xffd0ea);
+pub(super) const PINK: Rgb = hex(0xffd0ea);
 
 /// A Summon and what the duel knows of it.
 #[derive(Debug, Clone, PartialEq)]
@@ -512,7 +512,7 @@ impl Draw<'_> {
     }
 
     /// Its card going up in motes of light, which run to its pile.
-    fn rise(&mut self, w: &Wreck, p: Pose, t: f32, l: Lights) {
+    pub(super) fn rise(&mut self, w: &Wreck, p: Pose, t: f32, l: Lights) {
         const NX: u32 = 8;
         const NY: u32 = 12;
         let (face, _) = self.face(w.ghost.at, w.ghost.card, None);

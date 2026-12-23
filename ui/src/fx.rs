@@ -17,8 +17,10 @@ use crate::sound::Sfx;
 
 mod alter;
 mod cast;
+mod ruin;
 pub use alter::{Body, Control, Equipped, StatChange, Turned, Worn};
 pub use cast::{FieldTurn, Cast, CastKind, LinkView, Linked, Stamp, UNLINK};
+pub use ruin::{How, Ruin, Ruined};
 use cast::{card_in, lies_defense};
 
 const BANNER: Duration = Duration::from_millis(700);
@@ -41,9 +43,6 @@ const DISCARD: Duration = Duration::from_millis(250);
 /// after the one before.
 pub const COIN: Duration = Duration::from_millis(1600);
 pub const COIN_STAGGER: Duration = Duration::from_millis(250);
-/// A Token leaving the field: it breaks up where it stood (it has no GY
-/// to fly to).
-const TOKEN_GONE: Duration = Duration::from_millis(600);
 /// Counters and turn timers changing: the cards pop, a chip rises.
 const TICKS: Duration = Duration::from_millis(1000);
 /// A die tumbling and settling, then its result held to be read.
@@ -91,6 +90,8 @@ pub enum CueKind {
     Clash(Clash),
     /// A monster destroyed by battle breaking up, after its clash.
     Wreck(Wreck),
+    /// Everything a card effect destroys.
+    Ruin(Ruin),
     /// A player's LP changing.
     Lp { player: PlayerId, from: i32, to: i32 },
     /// A card leaving a field zone for the graveyard (destroyed, tributed,
@@ -545,6 +546,8 @@ pub struct Fx {
     chained: bool,
     /// Cards negated in this chain, still where they were.
     stamped: Vec<(CardRef, CardId)>,
+    /// The effect resolving, as of the events so far.
+    cause: Option<ruin::Cause>,
 }
 
 impl Fx {
@@ -570,6 +573,7 @@ impl Fx {
             shown: Vec::new(),
             chained: false,
             stamped: Vec::new(),
+            cause: None,
         }
     }
 
@@ -627,6 +631,7 @@ impl Fx {
                 CueKind::Stats(ref c) => self.timed = alter::stats_sounds(c),
                 CueKind::Control(ref c) => self.timed = c.sounds(),
                 CueKind::Clash(ref c) => self.timed = c.sounds(),
+                CueKind::Ruin(ref r) => self.timed = r.sounds(),
                 CueKind::Summon(ref s) => self.timed = s.sounds(),
                 CueKind::Stamp(ref s) => self.timed = s.sounds(),
                 CueKind::Field(FieldTurn { card: Some(_), .. }) => self.timed = vec![(0.0, Sfx::PackSwell, 1.0, 1.0), (60.0, Sfx::Whoosh, 0.8, 0.7)],
@@ -696,7 +701,7 @@ impl Fx {
                     CueKind::Cast(c) if c.at.player == p => c.from.map(|(i, nth)| (c.card, i, nth)).into_iter().collect(),
                     _ => Vec::new(),
                 };
-                let used = wrecks(&c.kind).iter().map(|w| w.ghost).filter(|g| g.at.loc == Location::Hand && g.at.player == p);
+                let used = wrecks(&c.kind).into_iter().map(|w| w.ghost).filter(|g| g.at.loc == Location::Hand && g.at.player == p);
                 own.into_iter().chain(used.map(|g| (g.card, g.at.idx, g.nth)))
             })
             .collect()
@@ -717,15 +722,19 @@ impl Fx {
     /// Cards on their way to `pile` that haven't reached it: still in their
     /// zones, or broken up and their lights not there yet.
     fn pile_pending(&self, pile: CardRef, now: Instant) -> Vec<CardId> {
-        let wrecks = |c: &CueKind| -> Vec<Wreck> { wrecks(c).iter().filter(|w| w.pile == Some(pile)).copied().collect() };
+        let wrecks = |c: &CueKind| -> Vec<Wreck> { wrecks(c).into_iter().filter(|w| w.pile == Some(pile)).collect() };
         let flying = self.current_ms(now).into_iter().flat_map(|(kind, ms)| {
+            // Each in its own time.
+            if let CueKind::Ruin(r) = kind {
+                return (0..r.cards.len()).filter(|&i| ms - r.breaks(i) < Wreck::ARRIVES).map(|i| r.cards[i].wreck).filter(|w| w.pile == Some(pile)).collect();
+            }
             let there = match kind {
                 CueKind::Clash(c) => c.motion(ms) - Clash::KILL >= Wreck::ARRIVES,
                 CueKind::Summon(s) => s.motion(0, ms) >= s.used_arrives(),
                 CueKind::Stamp(_) => ms - Stamp::BREAK >= Wreck::ARRIVES,
                 _ => ms >= Wreck::ARRIVES,
             };
-            wrecks(kind).into_iter().filter(move |_| !there)
+            if there { Vec::new() } else { wrecks(kind) }
         });
         let waiting = self.queue.iter().flat_map(|c| {
             let sent = match c.kind {
@@ -840,6 +849,7 @@ impl Fx {
                 let t = c.motion(ms);
                 return jolted(c.jolts().into_iter().map(|(at, amp)| (t - at, amp)));
             }
+            Some((CueKind::Ruin(r), ms)) => return jolted(r.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Equip(_), ms)) => return jolted([(ms - Equipped::HIT, 4.0)].into_iter()),
             Some((CueKind::Control(c), ms)) => return jolted([c.jolt()].into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Stamp(s), ms)) => return jolted(s.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
@@ -889,13 +899,13 @@ impl Fx {
                     CueKind::Control(Control { from, .. }) => Some(from),
                     _ => None,
                 };
-                one.into_iter().chain(wrecks(&c.kind).iter().map(|w| w.ghost).filter(|g| g.at.loc != Location::Deck))
+                one.into_iter().chain(wrecks(&c.kind).into_iter().map(|w| w.ghost).filter(|g| g.at.loc != Location::Deck))
             })
             .collect()
     }
 
-    /// Mark the queued cards leaving for the GY that are Tokens: they break
-    /// up in their zones instead (and take a little longer doing it). Tokens
+    /// Mark the queued cards leaving for the GY that are Tokens: they pop
+    /// in their zones instead. Tokens
     /// Summoned pop up, all of them together.
     pub fn mark_tokens(&mut self, is_token: impl Fn(CardId) -> bool) {
         for cue in &mut self.queue {
@@ -906,14 +916,7 @@ impl Fx {
                 s.how = Arrive::Token;
                 cue.dur = s.dur();
             }
-            if let CueKind::ToGrave(g) = &mut cue.kind
-                && g.at.loc != Location::Hand
-                && !g.token
-                && is_token(g.card)
-            {
-                g.token = true;
-                cue.dur = TOKEN_GONE;
-            }
+            Self::pop_tokens(cue, &is_token);
             let dead: &mut [Wreck] = match &mut cue.kind {
                 CueKind::Clash(c) => &mut c.dead,
                 CueKind::Wreck(w) => std::slice::from_mut(w),
@@ -1084,6 +1087,7 @@ impl Fx {
             Cue::new(CueKind::Summon(s.clone()), s.dur(), None)
         };
         for (i, e) in events.iter().enumerate() {
+            self.blame(e);
             let mut cue = match e {
                 Event::DuelStart { .. } => continue,
                 Event::TurnStart { player, .. } => {
@@ -1380,20 +1384,25 @@ impl Fx {
                     }
                     let pile = pile_of(before, after, *player, *card);
                     let wreck = Wreck { ghost, pile };
-                    if let Some(Cue { kind: CueKind::Clash(c), dur, .. }) = self.queue.back_mut()
+                    // What it wore goes after it.
+                    let equips = self.unworn(first_cue, before, after, at);
+                    let clash = self.queue.iter_mut().rev().find(|c| !matches!(c.kind, CueKind::ToGrave(_) | CueKind::Ruin(_) | CueKind::Sound));
+                    if let Some(Cue { kind: CueKind::Clash(c), dur, .. }) = clash
                         && (c.attacker == at || c.target.is_some_and(|t| t.0 == at))
                     {
                         c.dead.push(wreck);
                         *dur = c.dur();
-                        continue;
+                    } else {
+                        self.queue.push_back(Cue::new(CueKind::Wreck(wreck), WRECK, Some(Sfx::Destroyed)));
                     }
-                    Cue::new(CueKind::Wreck(wreck), WRECK, Some(Sfx::Destroyed))
+                    self.follow(at, equips);
+                    continue;
                 }
                 Event::Destroyed { player, card, .. } => {
                     match field_zone_of(&before[*player], *player, *card, &ghosted) {
                         Some((at, _)) => {
                             ghosted.push(at);
-                            let mut cue = leave(at, *card, Some(Sfx::Destroyed));
+                            let mut cue = leave(at, *card, None);
                             if flipped_now.contains(&at)
                                 && let CueKind::ToGrave(g) = &mut cue.kind
                             {
@@ -1720,6 +1729,11 @@ impl Fx {
                 self.queue.extend(broken);
                 continue;
             }
+            if let (CueKind::ToGrave(g), Event::Destroyed { player, .. }) = (&cue.kind, e) {
+                let (worn, equips) = (alter::worn(before, before, g.at), self.unworn(first_cue, before, after, g.at));
+                self.ruin(first_cue, *g, pile_of(before, after, *player, g.card), worn, equips);
+                continue;
+            }
             self.queue.push_back(cue);
         }
         if chain_over {
@@ -1807,13 +1821,14 @@ fn pile_of(before: &[Player; 2], after: &[Player; 2], player: PlayerId, card: Ca
 }
 
 /// The monsters `cue` breaks up or uses.
-fn wrecks(cue: &CueKind) -> &[Wreck] {
+fn wrecks(cue: &CueKind) -> Vec<Wreck> {
     match cue {
-        CueKind::Clash(c) => &c.dead,
-        CueKind::Wreck(w) => std::slice::from_ref(w),
-        CueKind::Summon(s) => &s.used,
-        CueKind::Stamp(s) => s.wreck.as_slice(),
-        _ => &[],
+        CueKind::Clash(c) => c.dead.clone(),
+        CueKind::Wreck(w) => vec![*w],
+        CueKind::Ruin(r) => r.cards.iter().map(|c| c.wreck).collect(),
+        CueKind::Summon(s) => s.used.clone(),
+        CueKind::Stamp(s) => s.wreck.into_iter().collect(),
+        _ => Vec::new(),
     }
 }
 
@@ -2241,7 +2256,7 @@ mod tests {
         let mut fx = Fx::new([8000, 8000]);
         fx.push_events(&events, &before, &after);
         assert!(matches!(fx.queue[0].kind, CueKind::ToGrave(g) if g.card == 6 && g.at == CardRef::spell_trap(0, 3)));
-        assert!(matches!(fx.queue[1].kind, CueKind::ToGrave(g) if g.card == 5 && g.at == CardRef::monster(0, 0)));
+        assert!(matches!(&fx.queue[1].kind, CueKind::Ruin(r) if r.cards[0].wreck.ghost.card == 5 && r.cards[0].wreck.ghost.at == CardRef::monster(0, 0)));
     }
 
     #[test]
@@ -2510,8 +2525,13 @@ mod tests {
         let mut fx = Fx::new([8000, 8000]);
         fx.push_events(&events, &before, &after);
         fx.mark_tokens(|c| c == 73915052);
-        let tokens: Vec<_> = fx.queue.iter().filter_map(|c| match c.kind { CueKind::ToGrave(g) => Some(g.token), _ => None }).collect();
-        assert_eq!(tokens, vec![true, false]);
+        let CueKind::Ruin(r) = fx.queue[0].kind.clone() else { panic!() };
+        assert_eq!(r.cards.iter().map(|c| c.how).collect::<Vec<_>>(), [How::Pop, How::Shatter]);
+        assert!(r.cards[0].wreck.pile.is_none());
+        // Tributed, it pops too.
+        fx.push_events(&[Event::Tribute { player: 0, card: 73915052 }, Event::Tribute { player: 0, card: 5 }], &before, &after);
+        fx.mark_tokens(|c| c == 73915052);
+        assert!(matches!(&fx.queue[1].kind, CueKind::Ruin(r) if r.cards[0].how == How::Pop));
         let t0 = Instant::now();
         let mut moved = Vec::new();
         for i in 0..6 {

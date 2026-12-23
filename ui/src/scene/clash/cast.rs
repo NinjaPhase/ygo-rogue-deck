@@ -10,17 +10,17 @@ use crate::fx::{Cast, CastKind, FieldTurn, LinkView, Stamp};
 use crate::scene::camera::FIELD_X;
 use crate::scene::layout;
 
-const TRAP: Lights = Lights { a: hex(0xff3fa8), b: hex(0xff9bd2), c: hex(0xfff0f8) };
-const BAD: Lights = Lights { a: hex(0xff2d4f), b: hex(0xff9aab), c: hex(0xfff0f2) };
+pub(super) const TRAP: Lights = Lights { a: hex(0xff3fa8), b: hex(0xff9bd2), c: hex(0xfff0f8) };
+pub(super) const BAD: Lights = Lights { a: hex(0xff2d4f), b: hex(0xff9aab), c: hex(0xfff0f2) };
 /// The Graveyard's own light.
-const GRAVE: Lights = Lights { a: hex(0x8b5cff), b: hex(0xc9b0ff), c: hex(0xf0e8ff) };
+pub(super) const GRAVE: Lights = Lights { a: hex(0x8b5cff), b: hex(0xc9b0ff), c: hex(0xf0e8ff) };
 const CHAIN: Rgb = hex(0xffc34d);
 /// How far a Field Spell's wave runs.
 const WAVE: f32 = 1040.0 / PX;
 /// The field, for what runs over all of it.
 const REACH: f32 = 620.0;
 
-fn tone(kind: CastKind) -> Lights {
+pub(super) fn tone(kind: CastKind) -> Lights {
     match kind {
         CastKind::Spell | CastKind::Field => SPELL,
         CastKind::Trap => TRAP,

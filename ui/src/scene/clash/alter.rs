@@ -20,7 +20,7 @@ const DOWN: Rgb = hex(0xff2d4f);
 /// and height there.
 const ART: (f32, f32, f32, f32) = (0.5, 0.45, 0.36, 0.25);
 
-fn side(r: CardRef) -> Lights {
+pub(super) fn side(r: CardRef) -> Lights {
     if r.player == HUMAN { MINE } else { FOES }
 }
 
@@ -34,7 +34,7 @@ fn way(n: i32) -> Rgb {
 }
 
 /// Where a monster's equip badge sits: its card's top right corner.
-fn badge_at(r: CardRef, low: bool) -> Vec3 {
+pub(super) fn badge_at(r: CardRef, low: bool) -> Vec3 {
     let (x, y) = zone_rect(r).map_or((0.0, 0.0), |z| z.center());
     v3(x + 47.0 / PX, y - if low { 14.0 } else { 44.0 } / PX, 6.0 / PX)
 }
@@ -135,7 +135,7 @@ fn single(equips: &[crate::fx::Worn]) -> Option<(duel_core::CardId, f32)> {
     if let [e] = equips { Some((e.1, 1.0)) } else { None }
 }
 
-fn badge_r(n: usize) -> f32 {
+pub(super) fn badge_r(n: usize) -> f32 {
     if n > 1 { 20.0 } else { 17.0 }
 }
 
@@ -170,7 +170,7 @@ impl Draw<'_> {
 
     /// Part of a ring on the screen, round `c`.
     #[allow(clippy::too_many_arguments)]
-    fn arc(&mut self, c: P2, r: f32, q0: f32, q1: f32, w: f32, col: Rgb, a: f32) {
+    pub(super) fn arc(&mut self, c: P2, r: f32, q0: f32, q1: f32, w: f32, col: Rgb, a: f32) {
         let n = ((q1 - q0).abs() * 6.0).ceil().max(2.0) as usize;
         let on = |i: usize| {
             let (s, co) = lerp(q0, q1, i as f32 / n as f32).sin_cos();
@@ -297,7 +297,7 @@ impl Draw<'_> {
     }
 
     /// A lit line round a card.
-    fn around(&mut self, p: Pose, l: Lights, a: f32) {
+    pub(super) fn around(&mut self, p: Pose, l: Lights, a: f32) {
         let [q0, q1, q2, q3] = p.corners(1.05).map(|v| self.px(v));
         self.wire(&[q0, q1, q3, q2, q0], l, a);
     }
