@@ -408,6 +408,8 @@ impl Duel {
                 let pool = as_cards(st.stack.pop());
                 Value::Int(self.can_fusion_summon(env.me, &pool) as i32)
             }
+            "ritual_sources" => Value::Cards(self.ritual_sources(env.me)),
+            "can_fusion_summon_without_materials" => Value::Int(!self.bare_fusions(env.me).is_empty() as i32),
             "can_ritual_summon" => {
                 let from = as_cards(st.stack.pop());
                 Value::Int(self.can_ritual_summon(env.me, &from) as i32)
@@ -713,6 +715,12 @@ impl Duel {
                         st.pc = at;
                         return false;
                     }
+                }
+            }
+            "fusion_summon_without_materials" => {
+                if !self.fuse_bare(ctx, ev) {
+                    st.pc = at;
+                    return false;
                 }
             }
             "tribute_summon_spirit" => {

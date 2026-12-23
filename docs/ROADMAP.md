@@ -9,9 +9,8 @@ Only YGOScript runs in a duel ([cards/YGOSCRIPT.md](cards/YGOSCRIPT.md)).
 Every other card with an effect is `unimplemented` in `cards.db` (`ygoc`
 keeps the column up to date) and plays without its effect until it has a
 script. Their old JSON effects stay in the `effects` column as data.
-Sigils, sigil fusions and curses lost their duel effects too (stat boosts,
-start-of-duel cards, opening hand and hand size changes); their JSON stays
-in the sigil and curse files until they are written in YGOScript.
+Every sigil, sigil fusion and curse has its duel effect in YGOScript again
+(`core/scripts/rogue/`, [cards/IMPLEMENTING_SIGILS.md](cards/IMPLEMENTING_SIGILS.md)).
 
 Until then the game hands out only what works (`CardDb::gate`,
 `RogueData::gate`; `DUEL_UNGATED=1` shows everything, to play-test): no pack
@@ -22,11 +21,8 @@ Construction" otherwise). Rogue Mode stays Under Construction until one
 loadout is ready. **The order to script sets in, duelist by duelist, is
 [rogue/PARITY_PATH.md](rogue/PARITY_PATH.md)** (`python tools/rogue/parity_path.py`).
 
-- **Sigils in YGOScript:** a `sigil` block in the compiler, `DuelConfig`
-  carrying each player's sigils, the VM running their lasting effects,
-  triggers and start-of-duel steps; then `SigilDef::duel_half` counts a
-  scripted sigil as working. Needed before the first loadout with a duel
-  relic (PARITY_PATH marks each relic and favored sigil *duel* or *run*).
+- **Closed zones on the field:** the zones Narrow Gate, Ground Collapse and
+  Ojama King close look like any empty zone.
 
 ## Play-test by hand
 

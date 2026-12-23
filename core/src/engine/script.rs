@@ -797,7 +797,7 @@ impl Duel {
                 };
                 // 2: Spell & Trap Zones (`free_spell_trap_zones`).
                 let n: usize = if i.args[0].int() == 2 {
-                    ps.iter().map(|&p| self.players[p].spell_traps.iter().filter(|z| z.is_none()).count()).sum()
+                    ps.iter().map(|&p| self.players[p].free_spell_trap_zones()).sum()
                 } else {
                     // A Spell/Trap still in the hand will take a place too
                     // (Spatial Collapse).
@@ -2161,7 +2161,7 @@ impl Duel {
         let Some(e) = self.activation_effect(id) else { return false };
         use crate::card::Subtype;
         if c.subtypes.iter().any(|s| matches!(s, Subtype::Equip | Subtype::Continuous)) {
-            let free = self.players[env.me].spell_traps.iter().filter(|z| z.is_none()).count();
+            let free = self.players[env.me].free_spell_trap_zones();
             let need = if env.this.is_some_and(|t| t.loc == Location::Hand) { 2 } else { 1 };
             if free < need {
                 return false;
@@ -2912,70 +2912,6 @@ impl Duel {
         true
     }
 
-    /// The monsters `p` could Tribute for the Ritual Monster at `monster`
-    /// (in the hand): their other monsters in the hand and on the field
-    /// with a Level.
-    pub(super) fn ritual_tributes(&self, p: PlayerId, monster: CardRef) -> Vec<CardRef> {
-        let hand = (0..self.players[p].hand.len()).map(|k| CardRef::hand(p, k)).filter(|&r| r != monster);
-        let field = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).filter(|&r| self.field_card(r).is_some());
-        // Soul Exchange's face-up monsters (a face-down one's Level isn't
-        // known); none under Mask of Restrict.
-        let extras = self.ritual_extras(p);
-        if self.no_tributes() {
-            return Vec::new();
-        }
-        hand.chain(field)
-            .chain(extras)
-            .filter(|&r| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster() && !c.is_token()) && self.level_of(r) > 0 && self.can_be_tributed(r))
-            .collect()
-    }
-
-    /// The opponent's face-up monsters `p` may Tribute for a Ritual Summon
-    /// as their own (Soul Exchange).
-    fn ritual_extras(&self, p: PlayerId) -> Vec<CardRef> {
-        self.tributable_extras(p).into_iter().filter(|&r| self.field_card(r).is_some_and(|m| m.position.is_face_up())).collect()
-    }
-
-    /// Whether `set` is a Ritual Summon's Tributes for Level `level`: their
-    /// Levels make `level` or more, and none is more than needed (without
-    /// any one, they would be short).
-    /// `p` must Tribute one of Soul Exchange's monsters when they can.
-    pub(super) fn ritual_fine(&self, p: PlayerId, set: &[CardRef], level: i32) -> bool {
-        self.ritual_fine_for(p, set, level, self.lasting.ritual, self.lasting.ritual_exact)
-    }
-
-    /// [`Self::ritual_fine`] for the Ritual Monster `ritual`.
-    /// `exact`: their Levels make exactly `level` (Earth Chant).
-    fn ritual_fine_for(&self, p: PlayerId, set: &[CardRef], level: i32, ritual: Option<CardId>, exact: bool) -> bool {
-        let lv = |r: &CardRef| self.level_of(*r) as i32;
-        let total: i32 = set.iter().map(lv).sum();
-        let extras = self.ritual_extras(p);
-        // Kaiser Colosseum, Rivalry of Warlords.
-        if ritual.is_some_and(|id| self.cannot_place(p, id, true, set)) {
-            return false;
-        }
-        !set.is_empty() && total >= level && (!exact || total == level) && set.iter().all(|r| total - lv(r) < level) && (extras.is_empty() || set.iter().any(|r| extras.contains(r)))
-    }
-
-    /// Whether `picked` (among `cands`) can grow into a Ritual Summon's
-    /// Tributes for Level `level` (see [`Duel::ritual_fine`]).
-    pub(super) fn ritual_completes(&self, p: PlayerId, cands: &[CardRef], picked: &[CardRef], level: i32) -> bool {
-        self.ritual_completes_for(p, cands, picked, level, self.lasting.ritual, self.lasting.ritual_exact)
-    }
-
-    /// [`Self::ritual_completes`] for the Ritual Monster `ritual`.
-    pub(super) fn ritual_completes_for(&self, p: PlayerId, cands: &[CardRef], picked: &[CardRef], level: i32, ritual: Option<CardId>, exact: bool) -> bool {
-        let fine = |set: &[CardRef]| self.ritual_fine_for(p, set, level, ritual, exact);
-        let rest: Vec<CardRef> = cands.iter().copied().filter(|r| !picked.contains(r)).collect();
-        // Few enough monsters to try every way.
-        let n = rest.len().min(16);
-        (0u32..1 << n).any(|mask| {
-            let mut set = picked.to_vec();
-            set.extend((0..n).filter(|k| mask >> k & 1 == 1).map(|k| rest[k]));
-            fine(&set)
-        })
-    }
-
     /// Some cards whose Levels make exactly `level` (The Puppet Magic of
     /// Dark Ruler).
     pub(super) fn level_sum_fine(&self, set: &[CardRef], level: i32) -> bool {
@@ -2992,28 +2928,6 @@ impl Duel {
             set.extend((0..n).filter(|k| mask >> k & 1 == 1).map(|k| rest[k]));
             self.level_sum_fine(&set, level)
         })
-    }
-
-    /// Whether `p` can Ritual Summon the monster `code` now: it is in their
-    /// hand, with Tributes for it.
-    pub(super) fn ritual_possible(&self, p: PlayerId, code: CardId) -> bool {
-        let Some(level) = self.card(code).map(|c| c.level as i32) else { return false };
-        (0..self.players[p].hand.len()).map(|k| CardRef::hand(p, k)).filter(|&r| self.card_at(r) == Some(code)).any(|r| {
-            let cands = self.ritual_tributes(p, r);
-            self.ritual_completes_for(p, &cands, &[], level, Some(code), false)
-        })
-    }
-
-    /// The Ritual Monster at `r`, in its player's hand, can be Ritual
-    /// Summoned by Tributing exactly its Level (Contract with the Abyss).
-    pub(super) fn ritual_ready(&self, p: PlayerId, r: CardRef) -> bool {
-        let Some(c) = self.card_at(r).and_then(|id| self.card(id)) else { return false };
-        r.loc == Location::Hand
-            && r.player == p
-            && c.is_monster()
-            && c.subtypes.contains(&Subtype::Ritual)
-            && !self.summon_banned(p, c.id)
-            && self.ritual_completes_for(p, &self.ritual_tributes(p, r), &[], c.level as i32, Some(c.id), true)
     }
 
     /// An action of a cost can be paid now, its operands on the stack:
@@ -3659,122 +3573,31 @@ impl Duel {
                 self.coin_results(ctx.link, &mut results);
                 st.stack.push(Value::Int((results.first() == Some(&called)) as i32));
             }
-            // A Ritual Summon (Black Luster Ritual): the Ritual Monster from
-            // the hand, then its Tributes picked one at a time from the hand
-            // and field till their Levels are enough (none more than needed).
-            // A Ritual Monster given, picked in the hand: exactly its Level
-            // (Contract with the Abyss, Earth Chant).
+            // A Ritual Summon (Black Luster Ritual): the Ritual Monster, then
+            // its Tributes. A Ritual Monster given, picked already: exactly
+            // its Level (Contract with the Abyss, Earth Chant).
             Op::RitualSummon => {
                 let what = pop();
+                let exact = matches!(what, Some(Value::Cards(_)));
+                let from = match &what {
+                    Some(Value::Cards(c)) => c.clone(),
+                    v => self.rituals_named(me, int(v.clone()) as CardId),
+                };
                 // Unbound Rite: any Ritual Monster, with no Tributes; or as
                 // usual, when it can be.
-                let usual = match &what {
-                    Some(Value::Cards(c)) => !c.is_empty(),
-                    v => self.ritual_possible(me, int(v.clone()) as CardId),
+                let done = match self.free_ritual(!from.is_empty(), ctx, ev) {
+                    Ok(done) => Some(done),
+                    Err(false) => None,
+                    Err(true) => self.ritual_by_spell(&from, exact, ctx, ev),
                 };
-                match self.free_ritual(usual, ctx, ev) {
-                    Ok(done) => {
-                        st.stack.push(Value::Cards(done));
-                        return true;
-                    }
-                    Err(false) => {
+                match done {
+                    Some(done) => st.stack.push(Value::Cards(done)),
+                    None => {
                         st.stack.extend(what);
                         st.pc = i.at;
                         return false;
                     }
-                    Err(true) => {}
                 }
-                let given = match &what {
-                    Some(Value::Cards(c)) => match c.first().copied().filter(|r| r.loc == Location::Hand && r.player == me) {
-                        Some(r) => Some(r),
-                        None => {
-                            st.stack.push(Value::Cards(Vec::new()));
-                            return true;
-                        }
-                    },
-                    _ => None,
-                };
-                let exact = given.is_some();
-                let code = match given {
-                    Some(r) => self.card_at(r).unwrap_or_default(),
-                    None => int(what.clone()) as CardId,
-                };
-                let Some(level) = self.card(code).map(|c| c.level as i32) else {
-                    st.stack.push(Value::Cards(Vec::new()));
-                    return true;
-                };
-                self.lasting.ritual = Some(code);
-                self.lasting.ritual_exact = exact;
-                let Some(monster) = (0..self.players[me].hand.len())
-                    .map(|k| CardRef::hand(me, k))
-                    .filter(|r| given.is_none_or(|g| g == *r))
-                    .find(|&r| self.card_at(r) == Some(code) && !self.ritual_tributes(me, r).is_empty() && self.ritual_completes(me, &self.ritual_tributes(me, r), &[], level))
-                else {
-                    st.stack.push(Value::Cards(Vec::new()));
-                    return true;
-                };
-                let cands = self.ritual_tributes(me, monster);
-                // The player picks the Tributes, all of them, then Done.
-                if !ctx.pick_done {
-                    ctx.positions.clear();
-                    let name = self.card(code).map(|c| c.name.clone()).unwrap_or_default();
-                    let most = cands.len();
-                    let total = if exact { format!("Levels exactly {level}") } else { format!("Levels {level} or more") };
-                    self.picking = Some(Picking { ritual: Some(level), ..Picking::new(me, ctx.card, format!("Choose monsters to Tribute for \"{name}\" ({total})"), cands, 1, most) });
-                    st.stack.extend(what);
-                    st.pc = i.at;
-                    return false;
-                }
-                let picked: Vec<CardRef> = ctx.picked.iter().copied().filter(|r| cands.contains(r)).collect();
-                if !self.ritual_fine(me, &picked, level) {
-                    ctx.pick_done = false;
-                    ctx.picked.clear();
-                    st.stack.push(Value::Cards(Vec::new()));
-                    return true;
-                }
-                // Then its position, face-up Attack or Defense
-                // (`Action::ChoosePosition` resumes here, the picks kept).
-                if ctx.positions.is_empty() {
-                    self.choosing_position = Some((me, ctx.card, code));
-                    st.stack.extend(what);
-                    st.pc = i.at;
-                    return false;
-                }
-                let position = if ctx.positions.remove(0) { Position::FaceUpDefense } else { Position::FaceUpAttack };
-                ctx.pick_done = false;
-                ctx.picked.clear();
-                // The Tributes go first (the hand's from the last, so the
-                // others keep their places), then the monster comes out.
-                let mut gone = picked;
-                gone.sort_by_key(|r| (r.loc == Location::Hand, std::cmp::Reverse(r.idx)));
-                let monster_id = self.card_at(monster);
-                for r in gone {
-                    self.tribute_cards(&[r], ev);
-                }
-                let Some(at) = (0..self.players[me].hand.len()).map(|k| CardRef::hand(me, k)).find(|&r| self.card_at(r) == monster_id) else {
-                    st.stack.push(Value::Cards(Vec::new()));
-                    return true;
-                };
-                let done = match self.vm_special_summon(me, at, position, false, ctx.card, false, ev) {
-                    Some(zone) => {
-                        // Shown as a Ritual Summon, not a plain Special Summon.
-                        if let Some(id) = monster_id
-                            && let Some(e) = ev.iter_mut().rev().find(|e| matches!(e, Event::SpecialSummon { card, zone: z, .. } if *card == id && *z == zone))
-                        {
-                            *e = Event::RitualSummon { player: me, card: id, zone };
-                            self.lasting.sigils.rituals[me] += 1;
-                        }
-                        // By a card its text doesn't name: a Ritual Summon
-                        // all the same.
-                        if let Some(m) = self.players[me].monsters[zone].as_mut() {
-                            m.proper = true;
-                            self.lasting.sigils.how.push((m.uid, crate::script::op::summon::RITUAL));
-                        }
-                        vec![CardRef::monster(me, zone)]
-                    }
-                    None => Vec::new(),
-                };
-                st.stack.push(Value::Cards(done));
             }
             // The effect's targets as picked: the Fusion Monster, then its
             // materials (slot 0, see `script_resolve`). Nothing if any is
@@ -4342,10 +4165,31 @@ impl Duel {
             // From a GY or the Deck to the owner's hand.
             Op::AddToHand => {
                 let mut done = Vec::new();
-                let from: Vec<CardRef> = cards(pop())
-                    .into_iter()
+                let all = cards(pop());
+                let from: Vec<CardRef> = all
+                    .iter()
+                    .copied()
                     .filter(|r| matches!(r.loc, Location::Grave | Location::Deck | Location::Banished) && !self.cannot_add(*r))
                     .collect();
+                // Gadget Call: Special Summoned instead.
+                let from = match self.summoned_not_added(&from, ctx, ev) {
+                    Ok(None) => from,
+                    Ok(Some((was, now))) => {
+                        for (_, slot) in st.outs.iter_mut().chain(st.targets.iter_mut()) {
+                            for x in slot.iter_mut().filter(|x| **x == was) {
+                                *x = now;
+                            }
+                        }
+                        done.push(now);
+                        from.into_iter().filter(|&r| r != was).collect()
+                    }
+                    // Its position is being asked.
+                    Err(()) => {
+                        st.stack.push(Value::Cards(all));
+                        st.pc = i.at;
+                        return false;
+                    }
+                };
                 for (r, moved, _, _) in self.take_all(&from, ev) {
                     let card = moved.id;
                     let before = self.players[r.player].hand.len();

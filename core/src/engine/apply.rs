@@ -736,7 +736,7 @@ impl Duel {
                         let saved: Vec<CardRef> = dying.iter().copied().filter(|&r| self.tiki_savable(&[r], killer(r)).is_some_and(|(q, _, _)| q == p)).collect();
                         (p, soul, saved)
                     });
-                    if let Some((p, soul, saved)) = tiki.filter(|(p, _, saved)| saved.len() <= self.players[*p].spell_traps.iter().filter(|z| z.is_none()).count()) {
+                    if let Some((p, soul, saved)) = tiki.filter(|(p, _, saved)| saved.len() <= self.players[*p].free_spell_trap_zones()) {
                         match self.lasting.tiki_answer.take() {
                             None => {
                                 self.lasting.tiki_asked = true;
@@ -994,8 +994,11 @@ impl Duel {
                 }
             }
         }
+        // Narrow Gate: the first and the last, both players'.
+        let closed: u8 = if (0..2).any(|p| self.has_players_rule(p, crate::script::op::players_rule::OUTER_ZONES_CLOSED)) { 1 | 1 << (MONSTER_ZONES - 1) } else { 0 };
         for p in 0..2 {
-            self.players[p].locked = locked[p];
+            self.players[p].locked = locked[p] | closed;
+            self.players[p].spell_traps_locked = closed;
         }
     }
 

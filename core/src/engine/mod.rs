@@ -63,6 +63,7 @@ mod luck;
 mod restrict;
 mod sigils;
 mod sigil_damage;
+mod sigil_rituals;
 mod sigil_start;
 mod foresee;
 mod sigil_marks;
@@ -663,6 +664,8 @@ impl Duel {
             }
         }
         let mut ev = vec![Event::DuelStart { first_player: duel.cfg.first_player }];
+        duel.rituals_to_extra();
+        duel.sync_locks();
         for p in [duel.cfg.first_player, opponent(duel.cfg.first_player)] {
             for _ in 0..duel.opening_hand(p) {
                 duel.draw(p, &mut ev);

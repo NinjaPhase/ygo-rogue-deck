@@ -696,7 +696,7 @@ impl Duel {
             if !self.coin_aftermath(self.chain.len(), ev) {
                 return;
             }
-            self.after_resolving(&link, &eff, ev);
+            self.after_resolving(&link, &eff, false, ev);
             self.answer_spell_resolved(&link);
             self.spell_curses(&link, ev);
             self.destroy_targeted(self.chain.len(), ev);
@@ -745,7 +745,7 @@ impl Duel {
             }
             self.lasting.resolving_event = link.trigger_id;
             if stopped {
-                self.after_resolving(&link, &eff, ev);
+                self.after_resolving(&link, &eff, true, ev);
                 self.answer_spell_resolved(&link);
                 self.spell_curses(&link, ev);
                 self.destroy_targeted(self.chain.len(), ev);
@@ -774,7 +774,7 @@ impl Duel {
             if !self.coin_aftermath(self.chain.len(), ev) {
                 return;
             }
-            self.after_resolving(&link, &eff, ev);
+            self.after_resolving(&link, &eff, false, ev);
             self.answer_spell_resolved(&link);
             self.spell_curses(&link, ev);
             self.destroy_targeted(self.chain.len(), ev);
@@ -1101,7 +1101,7 @@ impl Duel {
     /// A resolved Spell/Trap leaves the field unless it lasts: a Normal
     /// Spell/Trap goes to the GY, an Equip Spell stays on its monster, a
     /// Continuous or Field Spell stays.
-    fn after_resolving(&mut self, link: &Link, eff: &EffectDecl, ev: &mut Vec<Event>) {
+    fn after_resolving(&mut self, link: &Link, eff: &EffectDecl, stopped: bool, ev: &mut Vec<Event>) {
         self.trap_monster_next = None;
         self.token_next = None;
         if !link.card_activation || link.source.loc != Location::SpellTrap || !self.link_in_place(link) {
@@ -1122,6 +1122,10 @@ impl Duel {
         if eff.is_lasting() || continuous {
             return;
         }
+        // Spell Ambush: one negated, or its effect, doesn't resolve.
+        if !stopped && self.back_after_resolving(link.player, link.source, ev) {
+            return;
+        }
         self.send_to_grave(link.source, ev);
     }
 
@@ -1134,6 +1138,10 @@ impl Duel {
         let before = self.spawned.len();
         let mut tributed_own = Vec::new();
         let mut mats = Vec::new();
+        // Illusionary Tribute, used by a Spell or Trap Tributed.
+        if tributes.iter().any(|&z| z >= crate::action::SPELL_TRAP_TRIBUTE) {
+            self.use_sigil_rule(rule::SPELL_TRAP_TRIBUTES, CardRef::hand(tp, hand_idx));
+        }
         let atks: Vec<i32> = tributes.iter().map(|&z| self.original_atk_of(crate::action::tribute_ref(tp, z))).collect();
         for &z in tributes {
             // Its own monster, or the opponent's (Soul Exchange).

@@ -1342,6 +1342,47 @@ curse frailty {
   - `can_normal_summon_in_defense()`: as they Normal Summon, its player is
     asked face-up Attack or Defense Position, before any Tribute (rule
     `normal-summon-in-defense`; Anime Rule #1).
+  - `can_tribute_spell_traps_for(<filter>)` with a `limit:`: for the Tribute
+    Summon or Set of a monster in the hand it holds for (`owned`), the Spells
+    and Traps its player controls can be Tributed as monsters are. The use goes
+    only when one is (rule `illusionary-tribute`). In an action's `tributes`
+    they are numbers from `action::SPELL_TRAP_TRIBUTE` on
+    (`action::tribute_ref`).
+- **Ritual Summons** (rule `ritual-sigils`; `core/src/engine/sigil_rituals.rs`):
+  - `ritual_spells_reach_deck()`: Ritual Spell Cards they activate find their
+    monster in the Deck too (Ritual Archive).
+  - `ritual_summons_can_banish_from_graveyard()`: monsters in their GY count as
+    material, and are banished (Corpse Ritual).
+  - `rituals_wait_in_extra_deck()`: the Ritual Monsters in their Main Deck go to
+    the Extra Deck before the opening hands and at the start of every Draw
+    Phase; their Ritual Spell Cards find them there, and then the material from
+    the hand or GY is banished (Thousand-Hand Rite).
+  - A script asking what a Ritual Spell could Summon uses `ritual_sources()`:
+    the hand, and the Deck and Extra Deck those sigils add
+    (`count(monster & ritual, ritual_sources()) > 0`: Earth Chant). Never write
+    `$user.hand` there.
+- **Fusion Summons** (rule `fusion-gate-sigil`): `any_monster_is_any_material()`:
+  any monster as any material, as many as the Fusion Monster lists.
+  `can_fusion_summon_without_materials()` (a condition) and
+  `fusion_summon_without_materials()` (an act): they pick a Fusion Monster in
+  their Extra Deck and it is Fusion Summoned with none (Fusion Gate).
+- **Set Spells** (rule `set-spells-as-quick-play`):
+  - `set_spells_act_in_opponents_turn()`: in the opponent's turn, even the one
+    they were Set in (Spell Ambush).
+  - `set_spells_act_as_quick_play()`: in either player's turn, from the turn
+    after. `must_set_spells_first()`: no Spell Card from the hand, nor the turn
+    it was Set (Spell Sanctuary).
+  - `returns_to_hand_after_resolving(<filter>)` with a `limit:`: one they
+    activated in the opponent's turn goes to the hand as it resolved, where it
+    would go to the GY (Spell Ambush).
+- `summons_gadgets_instead(<filter>)` with a `limit:`: the one monster it holds
+  for that the effect of a "Gadget" monster would add to the hand is Special
+  Summoned; its player picks the position (rule `gadget-call`). Put `owned &
+  summonable` in the filter.
+- `closes_outer_zones()`: neither player can use the first and last Monster
+  Zones and Spell & Trap Zones (rule `narrow-gate`). Engine code that counts free
+  zones uses `Player::free_monster_zones()` and `free_spell_trap_zones()`, never
+  the empty ones.
 - **ATK/DEF changes** (rules `almighty-and-stand-tall`, `field-amplifier`):
   - `atk_def_cannot_be_reduced(<filter>)`: they lose none, and the opponent's
     effects don't set, halve or switch them (Almighty).

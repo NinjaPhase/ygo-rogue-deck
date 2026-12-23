@@ -1171,5 +1171,35 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   only to a face-up monster it could be equipped to, with a free Spell & Trap
   Zone. Several: each goes where you choose, or stays. Declining keeps
   Inherited Blade's use for the turn. (for review)
+- `ritual-sigils` - Ritual Archive: the Ritual Monster may come from the Deck
+  (shuffled after). Corpse Ritual: material from the GY is banished, from the
+  hand or field Tributed, in any mix; also for a sigil's Ritual Summon (Silent
+  Rite, Unbound Rite). Thousand-Hand Rite: Ritual Monsters are moved to the
+  Extra Deck before the opening hands and at every Draw Phase, so one shuffled
+  back is only in the Deck till then; a Ritual Spell's material from the hand
+  or GY is then banished, from the field still Tributed. A Ritual Monster in
+  the hand is Summoned the usual way. Its 2 cards are for each time, not each
+  monster of one time. (as upstream, for review)
+- `fusion-gate-sigil` - Any monster counts as any material, but as many are
+  needed as the Fusion Monster lists; also for one that takes only the named
+  materials. The Standby Phase's Summon isn't optional, needs an empty field
+  (a face-down monster counts) and can't bring one that can only be Summoned
+  by its own procedure. It is a Fusion Summon with no materials: De-Fusion
+  returns the monster and Summons nothing. (as upstream, for review)
+- `illusionary-tribute` - Any Spells/Traps you control, face-up, Set or in the
+  Field Zone, mixed with monsters. One Tribute Summon or Set, however many of
+  them it takes, uses it up; one with monsters only doesn't. Each is worth 1
+  Tribute. (as upstream)
+- `gadget-call` - Not optional. The effect must add exactly 1 "Gadget" monster
+  other than itself, from the Deck or GY; you choose the position. With no free
+  zone, or if it can't be Special Summoned, it is added to the hand and the use
+  is kept. The Summoned one's own search then follows. (as upstream)
+- `set-spells-as-quick-play` - Such a Spell can answer an activation or a Summon
+  as a Quick-Play one could, whatever its kind. Spell Sanctuary holds for Field
+  and Quick-Play Spells too; effects of face-up Spells aren't activations of the
+  card. Spell Ambush takes back only one that resolved: negated, or staying on
+  the field (Equip, Continuous, Field), it isn't. (as upstream, for review)
+- `narrow-gate` - The leftmost and rightmost zones of both players, whoever has
+  it; copies close no more. Field Zones are open. (as upstream)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

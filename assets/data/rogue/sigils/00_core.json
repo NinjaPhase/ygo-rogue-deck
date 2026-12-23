@@ -346,14 +346,14 @@
     ] },
   { "id": "spell_ambush", "name": "Spell Ambush", "icon": "SpellAmbush.png", "price": 300,
     "fusion": ["spell_sanctuary", "returning_tide"],
-    "effect_text": "You can activate Set Spell Cards during your opponent's turn, including the turn they were Set. Once per turn, when a Set Spell Card you activated during your opponent's turn resolves and would be sent to the GY: Return it to your hand instead. Once per turn, at the start of your Standby Phase: You can return 1 Spell/Trap Card your opponent controls to the hand.",
+    "effect_text": "During your opponent's turn, you can activate Set Spell Cards as if they were Quick-Play Spell Cards, even the turn they were Set. Once per turn, when a Set Spell Card you activated during your opponent's turn resolves and would be sent to the GY: Return it to your hand instead. Once per turn, at the start of your Standby Phase: You can return 1 Spell/Trap Card your opponent controls to the hand.",
     "effects": [
       {"trigger": {"on": "passive"}, "statics": [{"static": "spell_ambush"}]},
       {"ask": "Return a Spell/Trap Card your opponent controls to the hand?", "trigger": {"on": "standby"}, "optional": true, "condition": [{"if": "count", "filter": {"zone": ["spell_trap", "field"], "controller": "opponent", "kind_not": "monster"}, "min": 1}], "operation": [{"op": "pick", "name": "st", "filter": {"zone": ["spell_trap", "field"], "controller": "opponent", "kind_not": "monster"}, "prompt": "Choose a Spell/Trap Card to return to the hand"}, {"op": "return_to_hand", "what": {"select": "chosen", "name": "st"}}]}
     ] },
   { "id": "thousand_hand_rite", "name": "Thousand-Hand Rite", "icon": "ThousandHandRite.png", "price": 340,
     "fusion": ["ritual_dagger", "ten_thousand_hands", "corpse_ritual", "ritual_incense"], "run": [{"do": "fused_stock", "of": "ritual_dagger"}],
-    "effect_text": "Ritual Monsters in your Main Deck are placed in your Extra Deck instead. At the start of the Duel: Special Summon 1 random Ritual Monster from your Extra Deck, ignoring its Summoning conditions. You can Ritual Summon Ritual Monsters from your Extra Deck with Ritual Spell Cards in your hand, by banishing monsters from your hand or GY whose total Levels equal or exceed its Level instead of Tributing them. Each time a Ritual Monster is Special Summoned to your field: Draw 2 cards.",
+    "effect_text": "At the start of the Duel and of each Draw Phase, place all Ritual Monsters in your Main Deck in your Extra Deck. You can Ritual Summon them from there with Ritual Spell Cards, by Tributing monsters you control and/or banishing monsters from your hand or GY whose total Levels equal or exceed its Level. At the start of the Duel: Special Summon 1 random Ritual Monster from your Extra Deck, ignoring its Summoning conditions. Each time a Ritual Monster is Special Summoned to your field: Draw 2 cards.",
     "effects": [
       {"trigger": {"on": "passive"}, "statics": [{"static": "rituals_in_extra"}]},
       {"trigger": {"on": "duel_start"}, "condition": [{"if": "free_zones", "min": 1}], "operation": [{"op": "special_summon", "what": {"select": "random", "filter": {"zone": ["extra"], "controller": "you", "kind": "monster", "subtype": "ritual"}}}]},

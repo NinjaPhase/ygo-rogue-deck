@@ -329,7 +329,7 @@ card earth_chant {
     effect {
         label: "This card can be used to Ritual Summon any EARTH Ritual Monster. You must also Tribute monsters from your hand or field whose total Levels exactly equal the Level of the Ritual Monster you Ritual Summon.";
         needs_zone: false;
-        condition: [ count(ritual_ready & attribute == EARTH, $user.hand) > 0 ];
+        condition: [ count(ritual_ready & attribute == EARTH, ritual_sources()) > 0 ];
         resolve: [ ritual_summon(attribute == EARTH, exact = true) ];
     }
 }

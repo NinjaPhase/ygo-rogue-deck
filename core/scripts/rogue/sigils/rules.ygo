@@ -153,3 +153,36 @@ sigil the_third_gate {
         continuous: [ banishes_every(3) ];
     }
 }
+
+sigil ritual_archive {
+    effect {
+        label: "Ritual Spell Cards you activate can Ritual Summon their Ritual Monster from your Deck, as well as from your hand.";
+        continuous: [ ritual_spells_reach_deck() ];
+    }
+}
+
+sigil corpse_ritual {
+    effect {
+        label: "When you Ritual Summon, you can banish monsters from your GY as material instead of Tributing them from your hand or field.";
+        continuous: [ ritual_summons_can_banish_from_graveyard() ];
+    }
+}
+
+sigil illusionary_tribute {
+    // Used by a Tribute Summon or Set that Tributes one; for monsters only,
+    // it isn't.
+    effect {
+        label: "Once per Duel, you can Tribute Spells/Traps you control for a Tribute Summon or Set, in place of monsters.";
+        limit: once_per_duel;
+        continuous: [ can_tribute_spell_traps_for(monster & owned) ];
+    }
+}
+
+sigil gadget_call {
+    // Not optional; added to the hand if it can't be summoned.
+    effect {
+        label: "Once per turn, when a \"Gadget\" monster's effect would add another \"Gadget\" monster to your hand, Special Summon it instead, if you can.";
+        limit: once_per_turn;
+        continuous: [ summons_gadgets_instead(monster & archetype("Gadget") & owned & summonable) ];
+    }
+}

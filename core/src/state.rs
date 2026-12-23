@@ -693,6 +693,9 @@ pub struct Player {
     /// till it is back (Dimensionhole).
     #[serde(default)]
     pub locked: u8,
+    /// Spell & Trap Zones that can't be used (Narrow Gate).
+    #[serde(default)]
+    pub spell_traps_locked: u8,
 }
 
 impl Player {
@@ -719,7 +722,12 @@ impl Player {
     }
 
     pub fn free_spell_trap_zone(&self) -> Option<usize> {
-        ZONE_FILL_ORDER.into_iter().find(|&z| self.spell_traps[z].is_none())
+        ZONE_FILL_ORDER.into_iter().find(|&z| self.spell_traps[z].is_none() && self.spell_traps_locked & (1 << z) == 0)
+    }
+
+    /// Spell & Trap Zones that are empty (and can be used).
+    pub fn free_spell_trap_zones(&self) -> usize {
+        (0..SPELL_TRAP_ZONES).filter(|&z| self.spell_traps[z].is_none() && self.spell_traps_locked & (1 << z) == 0).count()
     }
 
     pub fn monster_count(&self) -> usize {

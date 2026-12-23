@@ -491,7 +491,7 @@ impl Duel {
                         && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Trap)
                 })
                 .collect();
-            let free = self.players[p].spell_traps.iter().filter(|z| z.is_none()).count();
+            let free = self.players[p].free_spell_trap_zones();
             if !saved.is_empty() && saved.len() <= free {
                 return Some((p, self.card_at(soul).unwrap_or_default(), saved));
             }

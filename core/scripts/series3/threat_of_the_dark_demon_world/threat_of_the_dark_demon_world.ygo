@@ -327,7 +327,7 @@ card contract_with_the_abyss {
     effect {
         label: "This card can be used to Ritual Summon any DARK Ritual Monster. You must also Tribute monsters from your hand or field whose total Levels exactly equal the Level of the Ritual Monster you Ritual Summon.";
         needs_zone: false;
-        condition: [ count(ritual_ready & attribute == DARK, $user.hand) > 0 ];
+        condition: [ count(ritual_ready & attribute == DARK, ritual_sources()) > 0 ];
         resolve: [ ritual_summon(attribute == DARK, exact = true) ];
     }
 }

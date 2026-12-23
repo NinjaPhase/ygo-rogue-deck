@@ -116,6 +116,10 @@ fn an_opponent_deck_with_an_unscripted_card_is_never_met() {
 fn a_duel_sigil_is_not_offered_until_scripted_and_a_run_sigil_is() {
     let db = all_scripted();
     let mut data = data();
+    // Every one is scripted: two that act as if they weren't.
+    for id in ["ritual_archive", "corpse_ritual"] {
+        data.sigils.iter_mut().find(|s| s.id == id).unwrap().implemented = false;
+    }
     data.gate(&db);
     let ready = |id: &str| data.sigil(id).unwrap().implemented;
     // Effects, a start-of-duel card: no script yet.
@@ -152,9 +156,11 @@ fn a_fusion_is_made_only_when_it_works_itself() {
     assert_eq!(fuse(&["light_orb", "dark_orb"]), ["chaos_orb"]);
     // DNA Rewrite is still a piece of its fusion.
     assert_eq!(fuse(&["dna_rewrite", "kindred_bond", "fire_transplant"]), ["unstable_dna"]);
-    // Pieces of a fusion with no script yet are kept.
-    let f = data.sigils.iter().find(|f| f.is_fusion() && !f.implemented && f.fusion_needed.is_none() && f.fusion.len() == 2).unwrap();
-    assert!(fuse(&[&f.fusion[0], &f.fusion[1]]).is_empty(), "{}", f.id);
+    // Pieces of a fusion with no script yet are kept (all have one now).
+    data.sigils.iter_mut().find(|f| f.id == "chaos_orb").unwrap().implemented = false;
+    let mut run = RogueRun::new(&data, 1);
+    run.sigils.clear();
+    assert!(["light_orb", "dark_orb"].iter().all(|id| run.add_sigil(&data, id).is_none()));
 }
 
 #[test]

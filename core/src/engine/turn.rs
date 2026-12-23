@@ -149,6 +149,11 @@ impl Duel {
 
     /// What starts with `phase`, entered.
     fn entered_phase(&mut self, tp: PlayerId, phase: Phase, ev: &mut Vec<Event>) {
+        if phase == Phase::Draw {
+            // Thousand-Hand Rite: those that came back to the Deck.
+            let back = self.rituals_to_extra();
+            ev.extend(back.into_iter().map(|(player, card)| Event::ReturnedToExtra { player, card }));
+        }
         match phase {
             // The opening hands are dealt: the Duel starts.
             Phase::Draw if self.turn == 1 => self.sigils_start_duel(),

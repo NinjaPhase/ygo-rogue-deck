@@ -91,3 +91,22 @@ sigil berserkers_pact {
         continuous: [ must_attack(controlled), must_conduct_battle_phase() ];
     }
 }
+
+sigil narrow_gate {
+    // Both players', at once: the rule closes them for each.
+    effect {
+        label: "Your opponent cannot use their leftmost and rightmost Main Monster Zones and Spell & Trap Zones.";
+        continuous: [ closes_outer_zones() ];
+    }
+}
+
+sigil spell_sanctuary {
+    effect {
+        label: "You can activate Set Spell Cards during either player's turn, as if they were Quick-Play Spell Cards.";
+        continuous: [ set_spells_act_as_quick_play() ];
+    }
+    effect {
+        label: "You cannot activate Spell Cards unless they are Set first. You cannot activate a Set Spell Card the turn it was Set.";
+        continuous: [ must_set_spells_first() ];
+    }
+}

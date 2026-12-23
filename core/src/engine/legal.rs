@@ -332,7 +332,7 @@ impl Duel {
                 let any = n & 0xFF == crate::script::op::summon_rule::ANY_MONSTER;
                 let needed = self.tributes_for(CardRef::hand(p, hand_idx));
                 let dragons = if any { Vec::new() } else { self.grave_summon_tributes(p, n & 0xFF) };
-                for tributes in self.tribute_options(p, needed) {
+                for tributes in self.tribute_options(p, CardRef::hand(p, hand_idx), needed) {
                     let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
                     if !any && !gone.iter().all(|r| dragons.contains(r)) {
                         continue;
@@ -368,7 +368,7 @@ impl Duel {
                 _ => None,
             }) {
                 let n = self.with_more_tributes(p, n);
-                for tributes in self.tribute_options(p, n) {
+                for tributes in self.tribute_options(p, CardRef::hand(p, hand_idx), n) {
                     let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
                     if !self.normal_locked(p) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
                         out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
@@ -378,7 +378,7 @@ impl Duel {
                     }
                 }
             }
-            for tributes in self.tribute_options(p, needed) {
+            for tributes in self.tribute_options(p, CardRef::hand(p, hand_idx), needed) {
                 // Dark Magic Curtain, Jam Breeding Machine: no Summons,
                 // but a Normal Set.
                 let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
@@ -403,7 +403,7 @@ impl Duel {
                 && !self.summon_banned(p, id)
             {
                 let n = self.with_more_tributes(p, n);
-                out.extend(self.tribute_options(p, n).into_iter().map(|tributes| Action::NormalSummon { hand_idx, tributes }));
+                out.extend(self.tribute_options(p, CardRef::hand(p, hand_idx), n).into_iter().map(|tributes| Action::NormalSummon { hand_idx, tributes }));
             }
         }
     }
@@ -427,7 +427,7 @@ impl Duel {
             return Vec::new();
         }
         (1..n)
-            .flat_map(|k| self.tribute_options(p, k))
+            .flat_map(|k| self.tribute_options(p, hand, k))
             .filter(|c| {
                 let total: usize = c.iter().map(|&z| worth(z)).sum();
                 total >= n && c.iter().all(|&z| total - worth(z) < n)
@@ -554,7 +554,7 @@ impl Duel {
     /// (Soul Exchange) count, and as many of them as `n` takes must be
     /// Tributed; a monster that can't be Tributed for a Tribute Summon
     /// (Multiply's Kuriboh Tokens) doesn't. None under Mask of Restrict.
-    pub(super) fn tribute_options(&self, p: PlayerId, n: usize) -> Vec<Vec<usize>> {
+    pub(super) fn tribute_options(&self, p: PlayerId, hand: CardRef, n: usize) -> Vec<Vec<usize>> {
         let me = &self.players[p];
         let free = me.free_monster_zone().is_some();
         if n == 0 {
@@ -569,6 +569,11 @@ impl Duel {
         let extras: Vec<usize> = self.tributable_extras(p).into_iter().map(|r| r.idx + MONSTER_ZONES).collect();
         let must = n.min(extras.len());
         can.extend(&extras);
+        // Illusionary Tribute: Spells and Traps too.
+        if self.sigil_rule(rule::SPELL_TRAP_TRIBUTES, hand) {
+            let of = |k: &usize| self.card_at(crate::action::tribute_ref(p, *k)).is_some();
+            can.extend((0..=SPELL_TRAP_ZONES).map(|k| crate::action::SPELL_TRAP_TRIBUTE + k).filter(of));
+        }
         combinations(&can, n)
             .into_iter()
             .filter(|c| c.iter().filter(|&&z| z >= MONSTER_ZONES).count() >= must && (free || c.iter().any(|&z| z < MONSTER_ZONES)))
@@ -762,7 +767,19 @@ impl Duel {
             {
                 return false;
             }
-            self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p)
+            // Spell Sanctuary: the same, for its player's cards.
+            let of_card = card.kind == CardKind::Spell && !e.field_effect && e.trigger != Trigger::Ignition;
+            if of_card
+                && !(source.loc != Location::Hand && face_down && self.field_card(source).is_some_and(|f| f.placed_turn < self.turn))
+                && self.has_players_rule(p, crate::script::op::players_rule::SPELLS_SET_FIRST)
+            {
+                return false;
+            }
+            let quick = of_card
+                && matches!(e.trigger, Trigger::Activate | Trigger::Quick | Trigger::Happened | Trigger::OpponentActivates | Trigger::CardActivated | Trigger::OpponentAttack)
+                && !(e.trigger == Trigger::Activate && e.during.is_some())
+                && self.quick_spell(p, source);
+            (quick || self.usable_now(card.kind, source.loc, e, own_main, face_down, set_before, p))
                 && self.fits(e, p, source, cause).is_some()
                 && (!as_union || !self.target_options(e, p, source, None).is_empty())
         }))
@@ -987,6 +1004,8 @@ impl Duel {
             (WindowCause::WouldSummon(_), _) => None,
             // A window takes Spell Speed 2, and what answers its cause.
             (_, Trigger::Quick) => Some(None),
+            // A Spell a sigil makes as quick (Spell Ambush).
+            (_, Trigger::Activate) if self.quick_spell(p, source) => Some(None),
             (WindowCause::Summon(r), Trigger::MonsterSummoned) => self.answers_summon(r, summoned, eff, p, source),
             (WindowCause::Chain, Trigger::MonsterSummoned) => match self.chain_cause {
                 Some(WindowCause::Summon(r)) => self.answers_summon(r, summoned, eff, p, source),
@@ -1491,6 +1510,46 @@ impl Duel {
                 if !attribute_ok || [FUSION_ONLY, FUSION_SUMMON_ONLY, MATERIAL_TYPE, NO_SPECIAL_SUMMON, OWN_PROCEDURE_ONLY].iter().any(|&r| self.summon_rule(fusion, r).is_some()) {
                     continue;
                 }
+            }
+            // Fusion Gate: any monsters, as many as it takes. What the
+            // field allows depends only on which leave it.
+            if hex.is_none() && self.any_material(p) {
+                let n = self.fusion_material_count(fusion);
+                if n == 0 || pl.extra[..i].contains(&fusion) {
+                    continue;
+                }
+                let mut seen: Vec<CardId> = Vec::new();
+                let any: Vec<CardRef> = pool.iter().copied().filter(|&r| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster())).filter(|&r| {
+                    // Copies in the hand are alike: no more than it takes.
+                    let id = self.card_at(r).unwrap_or_default();
+                    seen.push(id);
+                    r.loc == Location::Monster || seen.iter().filter(|&&c| c == id).count() <= n
+                }).collect();
+                let mut fields: Vec<(Vec<CardRef>, bool)> = Vec::new();
+                let mut listed: std::collections::HashSet<(Vec<CardRef>, Vec<CardId>)> = std::collections::HashSet::new();
+                for set in combinations(&any, n) {
+                    let (field, rest): (Vec<CardRef>, Vec<CardRef>) = set.iter().copied().partition(|r| r.loc == Location::Monster);
+                    let fits = match fields.iter().find(|(f, _)| *f == field) {
+                        Some(&(_, ok)) => ok,
+                        None => {
+                            let ok = self.has_room(p, field.len()) && !self.cannot_place(p, fusion, true, &field);
+                            fields.push((field.clone(), ok));
+                            ok
+                        }
+                    };
+                    let mut ids: Vec<CardId> = rest.iter().filter_map(|&r| self.card_at(r)).collect();
+                    ids.sort_unstable();
+                    // Not twice with copies from the hand; from the GY they
+                    // are banished, so where each is matters.
+                    let alike = rest.iter().all(|r| r.loc == Location::Hand);
+                    if fits && (!alike || listed.insert((field, ids))) {
+                        out.push([vec![CardRef::extra(p, i)], set].concat());
+                    }
+                    if out.len() >= 10 * MAX_OPTIONS {
+                        return out;
+                    }
+                }
+                continue;
             }
             // Five-Headed Dragon: monsters of a Type, no substitute.
             if let Some(n) = self.summon_rule(fusion, crate::script::op::summon_rule::MATERIAL_TYPE) {

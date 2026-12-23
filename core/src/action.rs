@@ -5,11 +5,19 @@ use crate::state::{CardRef, PlayerId};
 /// The card a Normal Summon or Set by `p` tributes as `z` (see
 /// `Action::NormalSummon`): their monster in zone `z`, or from
 /// `MONSTER_ZONES` on, the opponent's in zone `z - MONSTER_ZONES` (one
-/// they may Tribute as their own: Soul Exchange).
+/// they may Tribute as their own: Soul Exchange), or from
+/// `SPELL_TRAP_TRIBUTE` on, their Spell or Trap (Illusionary Tribute), the
+/// last the one in their Field Zone.
 pub fn tribute_ref(p: PlayerId, z: usize) -> CardRef {
-    use crate::state::MONSTER_ZONES;
+    use crate::state::{MONSTER_ZONES, SPELL_TRAP_ZONES};
+    if let Some(k) = z.checked_sub(SPELL_TRAP_TRIBUTE) {
+        return if k >= SPELL_TRAP_ZONES { CardRef::field_zone(p) } else { CardRef::spell_trap(p, k) };
+    }
     if z >= MONSTER_ZONES { CardRef::monster(1 - p, z - MONSTER_ZONES) } else { CardRef::monster(p, z) }
 }
+
+/// Where a Tribute's number (see [`tribute_ref`]) is a Spell or Trap.
+pub const SPELL_TRAP_TRIBUTE: usize = 2 * crate::state::MONSTER_ZONES;
 
 /// What an attacking monster targets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

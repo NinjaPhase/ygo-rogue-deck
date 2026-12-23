@@ -342,8 +342,68 @@ impl Duel {
     }
 
     /// `p` can't Special Summon by a sigil now.
-    fn summons_shut(&self, p: PlayerId) -> bool {
+    pub(super) fn summons_shut(&self, p: PlayerId) -> bool {
         self.special_locked(p, 0) || self.summons_only(p).is_some()
+    }
+
+    // ------------------------------------------------------------- Spells
+
+    /// The Set Spell Card at `r` can be activated as a Quick-Play one could:
+    /// in the opponent's turn (Spell Ambush), or in either from the turn
+    /// after it was Set (Spell Sanctuary).
+    pub(super) fn quick_spell(&self, p: PlayerId, r: CardRef) -> bool {
+        use crate::script::op::players_rule as pr;
+        r.player == p
+            && matches!(r.loc, Location::SpellTrap | Location::FieldZone)
+            && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.kind == CardKind::Spell)
+            && self.field_card(r).is_some_and(|f| {
+                !f.position.is_face_up() && (self.turn_player != p && self.has_players_rule(p, pr::SETS_ACT_IN_THEIR_TURN) || f.placed_turn < self.turn && self.has_players_rule(p, pr::SETS_ARE_QUICK))
+            })
+    }
+
+    /// The Spell Card at `r`, resolved, that `p` activated goes to its
+    /// owner's hand, not to the GY, by `p`'s sigil (Spell Ambush).
+    pub(super) fn back_after_resolving(&mut self, p: PlayerId, r: CardRef, ev: &mut Vec<Event>) -> bool {
+        if self.turn_player == p || r.player != p || self.card_at(r).and_then(|id| self.card(id)).is_none_or(|c| c.kind != CardKind::Spell) || !self.use_sigil_rule(rule::BACK_AFTER_RESOLVING, r) {
+            return false;
+        }
+        let owner = self.owner_of(r);
+        if let Some((moved, _)) = self.take(r, ev) {
+            let card = moved.id;
+            if self.put_in_hand(owner, moved, ev) {
+                ev.push(Event::ReturnedToHand { player: p, card });
+            }
+        }
+        true
+    }
+
+    /// The effect of a "Gadget" monster would add `cards` to the hand, one
+    /// of them alone another "Gadget" monster a sigil Special Summons
+    /// instead (Gadget Call): where it was and where it is now. `Err`: its
+    /// position is being asked.
+    pub(super) fn summoned_not_added(&mut self, cards: &[CardRef], ctx: &mut Ctx, ev: &mut Vec<Event>) -> Result<Option<(CardRef, CardRef)>, ()> {
+        if !self.card(ctx.card).is_some_and(|c| c.is_monster()) || !self.db.is_archetype(ctx.card, "Gadget") {
+            return Ok(None);
+        }
+        let itself = ctx.this.and_then(|t| self.tracked(t)).map(|t| t.uid);
+        let which: Vec<CardRef> = cards.iter().copied().filter(|&r| self.tracked(r).map(|t| t.uid) != itself && self.sigil_rule(rule::SUMMONED_NOT_ADDED, r)).collect();
+        let &[r] = which.as_slice() else { return Ok(None) };
+        let p = r.player;
+        if self.special_locked(p, ctx.card) || self.summons_only(p).is_some() || !self.has_room(p, 0) || self.placing_banned_for(p, r) {
+            return Ok(None);
+        }
+        if ctx.positions.is_empty() {
+            self.choosing_position = Some((p, ctx.card, self.card_at(r).unwrap_or_default()));
+            return Err(());
+        }
+        let position = if ctx.positions.remove(0) { Position::FaceUpDefense } else { Position::FaceUpAttack };
+        self.use_sigil_rule(rule::SUMMONED_NOT_ADDED, r);
+        let zone = self.vm_special_summon(p, r, position, false, ctx.card, false, ev);
+        Ok(zone.map(|z| (r, CardRef::monster(p, z))))
+    }
+
+    fn placing_banned_for(&self, p: PlayerId, r: CardRef) -> bool {
+        self.card_at(r).is_none_or(|id| self.cannot_place(p, id, true, &[]) || self.summon_banned(p, id))
     }
 
     // ------------------------------------------------------------- Fusion
@@ -364,6 +424,10 @@ impl Duel {
             return false;
         }
         let rest: Vec<CardRef> = pool.iter().copied().filter(|r| !picked.contains(r)).collect();
+        if self.any_material(p) {
+            // Any monsters, as many as it takes.
+            return picked.len() + rest.len() >= n && (settled || combinations(&rest, n - picked.len()).into_iter().any(|more| fits(&[picked, &more].concat())));
+        }
         if let Some(k) = self.summon_rule(fusion, summon_rule::MATERIAL_TYPE) {
             let race = crate::effects::RACES.get((k & 0xFF) as usize).copied().unwrap_or_default();
             let of = |r: &CardRef| self.races_of(*r).iter().any(|x| x.eq_ignore_ascii_case(race));
@@ -377,6 +441,12 @@ impl Duel {
         let own_only = self.summon_rule(fusion, summon_rule::MATERIALS_ONLY).is_some();
         let mut set = Vec::new();
         self.match_materials(&wants, picked, &rest, own_only, &mut set, &|set| settled || fits(set))
+    }
+
+    /// Any monster is any Fusion Material for `p`'s Fusion Summons (Fusion
+    /// Gate).
+    pub(super) fn any_material(&self, p: PlayerId) -> bool {
+        self.has_players_rule(p, crate::script::op::players_rule::ANY_MATERIAL)
     }
 
     /// Match the materials `wants` from the `set`'s length on, each with a
@@ -422,7 +492,7 @@ impl Duel {
             .copied()
             .filter(|&r| !(r.loc == Location::Grave && shut) && !(banned && self.prohibited_at(r)) && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster()))
             .collect();
-        if self.summons_shut(p) {
+        if self.summons_shut(p) || self.extra_locked(p) {
             return (pool, Vec::new());
         }
         let extra = (0..self.players[p].extra.len()).map(|i| CardRef::extra(p, i));
@@ -522,77 +592,6 @@ impl Duel {
         r.loc == Location::Monster && self.tracked(r).is_some_and(|t| self.fusion_mats.iter().any(|(f, _)| *f == t))
     }
 
-    // ------------------------------------------------------------- Ritual
-
-    fn ritual_monster(&self, p: PlayerId, r: CardRef) -> bool {
-        r.player == p
-            && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster() && c.subtypes.contains(&Subtype::Ritual) && !self.summon_banned(p, c.id))
-            && !(self.prohibitions() && self.prohibited_at(r))
-    }
-
-    /// The Ritual Monsters of `from` that `p` has Tributes for.
-    fn rituals_from(&self, p: PlayerId, from: &[CardRef]) -> Vec<CardRef> {
-        if self.summons_shut(p) {
-            return Vec::new();
-        }
-        let ready = |&r: &CardRef| {
-            self.ritual_monster(p, r)
-                && self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| self.ritual_completes_for(p, &self.ritual_tributes(p, r), &[], c.level as i32, Some(c.id), false))
-        };
-        from.iter().copied().filter(ready).collect()
-    }
-
-    /// `can_ritual_summon(<cards>)`.
-    pub(super) fn can_ritual_summon(&self, p: PlayerId, from: &[CardRef]) -> bool {
-        !self.rituals_from(p, from).is_empty()
-    }
-
-    /// `ritual_summon_from(<cards>)`: the player picks a Ritual Monster
-    /// among the cards, its Tributes from their hand and field, then its
-    /// position. The monster, or `None` while they are asked.
-    pub(super) fn ritual_from(&mut self, from: &[CardRef], ctx: &mut Ctx, ev: &mut Vec<Event>) -> Option<Vec<CardRef>> {
-        let me = ctx.me;
-        let Some(&monster) = ctx.picked.first() else {
-            let options = self.rituals_from(me, from);
-            if options.is_empty() {
-                return Some(Vec::new());
-            }
-            ctx.positions.clear();
-            self.picking = Some(Picking { good: true, ..Picking::new(me, ctx.card, "Choose a Ritual Monster to Ritual Summon".into(), options, 1, 1) });
-            return None;
-        };
-        let id = self.card_at(monster).unwrap_or_default();
-        let (name, level) = self.card(id).map(|c| (c.name.clone(), c.level as i32)).unwrap_or_default();
-        self.lasting.ritual = Some(id);
-        self.lasting.ritual_exact = false;
-        if !ctx.pick_done {
-            let cands = self.ritual_tributes(me, monster);
-            let most = cands.len();
-            let prompt = format!("Choose monsters to Tribute for \"{name}\" (Levels {level} or more)");
-            self.picking = Some(Picking { ritual: Some(level), ..Picking::new(me, ctx.card, prompt, cands, 1, most) });
-            return None;
-        }
-        if ctx.positions.is_empty() {
-            self.choosing_position = Some((me, ctx.card, id));
-            return None;
-        }
-        let defense = ctx.positions.remove(0);
-        let mut gone: Vec<CardRef> = ctx.picked[1..].to_vec();
-        ctx.picked.clear();
-        ctx.pick_done = false;
-        if !self.ritual_fine(me, &gone, level) {
-            return Some(Vec::new());
-        }
-        let is = self.tracked(monster);
-        // The hand's from the last, so the others keep their places.
-        gone.sort_by_key(|r| (r.loc == Location::Hand, std::cmp::Reverse(r.idx)));
-        for r in gone {
-            self.tribute_cards(&[r], ev);
-        }
-        let at = is.and_then(|t| self.find(t));
-        Some(at.and_then(|at| self.ritual_out(me, at, defense, ctx.card, ctx.procedure, ev)).into_iter().collect())
-    }
-
     /// The Ritual Monster at `at` is Ritual Summoned, its Tributes gone.
     pub(super) fn ritual_out(&mut self, me: PlayerId, at: CardRef, defense: bool, by: CardId, procedure: bool, ev: &mut Vec<Event>) -> Option<CardRef> {
         let id = self.card_at(at)?;
@@ -669,6 +668,40 @@ impl Duel {
         ctx.pick_done = false;
         ctx.answers.clear();
         Ok(self.ritual_out(me, monster, defense, ctx.card, false, ev).into_iter().collect())
+    }
+
+    // ------------------------------------------------- Fusion, no materials
+
+    /// The Fusion Monsters in `p`'s Extra Deck they could Fusion Summon now
+    /// with no materials (Fusion Gate): none that is only Summoned its own
+    /// way (XYZ-Dragon Cannon).
+    pub(super) fn bare_fusions(&self, p: PlayerId) -> Vec<CardRef> {
+        if self.summons_shut(p) || self.extra_locked(p) || !self.has_room(p, 0) {
+            return Vec::new();
+        }
+        let banned = self.prohibitions();
+        (0..self.players[p].extra.len())
+            .map(|i| CardRef::extra(p, i))
+            .filter(|&r| {
+                self.card_at(r).is_some_and(|id| self.card(id).is_some_and(|c| c.is_extra_deck()) && !(banned && self.prohibited_name(id)) && !self.special_only(id) && !self.summon_banned(p, id) && !self.cannot_place(p, id, true, &[]))
+            })
+            .collect()
+    }
+
+    /// `fusion_summon_without_materials()`. `false` while they are asked.
+    pub(super) fn fuse_bare(&mut self, ctx: &mut Ctx, ev: &mut Vec<Event>) -> bool {
+        let options = self.bare_fusions(ctx.me);
+        if options.is_empty() {
+            return true;
+        }
+        let Some(&fusion) = ctx.picked.first() else {
+            self.picking = Some(Picking { good: true, ..Picking::new(ctx.me, ctx.card, "Choose a Fusion Monster to Fusion Summon".into(), options, 1, 1) });
+            return false;
+        };
+        ctx.picked.clear();
+        ctx.pick_done = false;
+        self.fuse(ctx.me, fusion, &[], false, ctx.card, ctx.procedure, ev);
+        true
     }
 
     // ------------------------------------------------------------- Spirits

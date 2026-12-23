@@ -895,6 +895,13 @@ pub mod calls {
         ("lost_equips", "", 'c'),
         // The card `remember_fallen` kept this turn, still in the GY.
         ("fallen", "", 'c'),
+        // The cards a Ritual Spell Card its player activates finds its
+        // Ritual Monster among: their hand, and what their sigils add
+        // (Ritual Archive, Thousand-Hand Rite).
+        ("ritual_sources", "", 'c'),
+        // They could Fusion Summon some monster from their Extra Deck with
+        // no materials (Fusion Gate).
+        ("can_fusion_summon_without_materials", "", 'b'),
         // The battle damage they took this turn, all of it (Labyrinth
         // Bastion).
         ("battle_damage_this_turn", "p", 'i'),
@@ -1314,6 +1321,9 @@ pub mod calls {
         ("fusion_summon_with", "c", 'c'),
         // ... or banished (Soul Fusion).
         ("fusion_summon_banishing", "c", 'c'),
+        // The player picks a Fusion Monster in their Extra Deck and Fusion
+        // Summons it with no materials (Fusion Gate).
+        ("fusion_summon_without_materials", "", 'n'),
         // Ritual Summon one of those cards: the player picks it, its
         // Tributes from their hand and field, and its position (Silent
         // Rite).
@@ -2012,6 +2022,19 @@ pub mod rule {
     /// `atk_def_losses_halved(<filter>)`: a sigil's; the ATK and DEF they
     /// lose, all added up, are halved, whatever the copies (Stand Tall).
     pub const HALF_STAT_LOSS: u16 = 263;
+    /// `can_tribute_spell_traps_for(<filter>)`: a sigil's; for the Tribute
+    /// Summon or Set of a monster in the hand it holds for, Spells and Traps
+    /// can be Tributed as monsters are (Illusionary Tribute). With a limit,
+    /// used when one is.
+    pub const SPELL_TRAP_TRIBUTES: u16 = 264;
+    /// `returns_to_hand_after_resolving(<filter>)`: a sigil's; a Spell Card
+    /// its player activated during their opponent's turn goes to the hand,
+    /// not the GY, once it resolved (Spell Ambush).
+    pub const BACK_AFTER_RESOLVING: u16 = 265;
+    /// `summons_gadgets_instead(<filter>)`: a sigil's; a monster it holds
+    /// for that the effect of another "Gadget" monster would add to the
+    /// hand is Special Summoned, if it can be (Gadget Call).
+    pub const SUMMONED_NOT_ADDED: u16 = 266;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2025,7 +2048,7 @@ pub mod rule {
     pub const BATTLE_DAMAGE_DOUBLED_WITH: u16 = 250;
     /// The rules a sigil's `limit:` can count the uses of. The others hold
     /// all the time.
-    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero"];
+    pub const LIMITED: &[&str] = &["cannot_be_destroyed_by_battle", "cannot_be_destroyed_by_effects", "can_change_position_at_once", "additional_normal_summon", "normal_summon_without_tributing", "stops_battle_damage", "stops_effect_damage", "saved_at_zero", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead"];
     /// `cannot_be_tributed_for_summon(this_card)`: it can't be Tributed for a
     /// Tribute Summon or Set while face-up (Fox Fire).
     pub const NO_TRIBUTE_SUMMON: u16 = 150;
@@ -2194,6 +2217,9 @@ pub mod rule {
         ("one_more_attack", ONE_MORE_ATTACK),
         ("atk_def_cannot_be_reduced", NO_STAT_LOSS),
         ("atk_def_losses_halved", HALF_STAT_LOSS),
+        ("can_tribute_spell_traps_for", SPELL_TRAP_TRIBUTES),
+        ("returns_to_hand_after_resolving", BACK_AFTER_RESOLVING),
+        ("summons_gadgets_instead", SUMMONED_NOT_ADDED),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
@@ -2757,6 +2783,30 @@ pub mod players_rule {
     /// The ATK and DEF their face-up Field Spell adds count once more for
     /// each copy (Field Amplifier).
     pub const DOUBLE_FIELD: i32 = 25;
+    /// The Ritual Spell Cards they activate can Ritual Summon from their
+    /// Deck too (Ritual Archive) ...
+    pub const RITUALS_FROM_DECK: i32 = 26;
+    /// ... or from their Extra Deck, banishing monsters from their hand and
+    /// GY, where the Ritual Monsters of their Deck go (Thousand-Hand Rite).
+    pub const RITUALS_IN_EXTRA: i32 = 27;
+    /// For their Ritual Summons they can also banish monsters from their GY
+    /// (Corpse Ritual).
+    pub const RITUAL_GRAVE: i32 = 28;
+    /// Any monster is any Fusion Material for their Fusion Summons (Fusion
+    /// Gate).
+    pub const ANY_MATERIAL: i32 = 29;
+    /// During the opponent's turn their Set Spell Cards can be activated, as
+    /// Quick-Play ones, even the turn they were Set (Spell Ambush).
+    pub const SETS_ACT_IN_THEIR_TURN: i32 = 30;
+    /// Their Set Spell Cards can be activated as Quick-Play ones, from the
+    /// turn after (Spell Sanctuary).
+    pub const SETS_ARE_QUICK: i32 = 31;
+    /// They activate Spell Cards only Set, from the turn after (Spell
+    /// Sanctuary).
+    pub const SPELLS_SET_FIRST: i32 = 32;
+    /// Neither player can use the leftmost and rightmost Monster Zones and
+    /// Spell & Trap Zones (Narrow Gate).
+    pub const OUTER_ZONES_CLOSED: i32 = 33;
     /// Those written `name(n)`.
     pub const NAMES: [(&str, i32); 8] = [
         ("opening_hands_are", OPENING_HANDS_ARE),
@@ -2769,7 +2819,15 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 13] = [
+    pub const PLAIN: [(&str, i32); 21] = [
+        ("set_spells_act_in_opponents_turn", SETS_ACT_IN_THEIR_TURN),
+        ("set_spells_act_as_quick_play", SETS_ARE_QUICK),
+        ("must_set_spells_first", SPELLS_SET_FIRST),
+        ("closes_outer_zones", OUTER_ZONES_CLOSED),
+        ("ritual_spells_reach_deck", RITUALS_FROM_DECK),
+        ("rituals_wait_in_extra_deck", RITUALS_IN_EXTRA),
+        ("ritual_summons_can_banish_from_graveyard", RITUAL_GRAVE),
+        ("any_monster_is_any_material", ANY_MATERIAL),
         ("can_normal_summon_in_defense", NORMAL_IN_DEFENSE),
         ("doubles_field_spell_gains", DOUBLE_FIELD),
         ("must_conduct_battle_phase", MUST_BATTLE),

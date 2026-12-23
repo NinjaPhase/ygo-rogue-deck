@@ -669,6 +669,8 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 pub const FUNCTIONS: &[&str] = &[
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
     "attack_in_defense_with_def", "summon_or_set_without_tributing", "unaffected_by_opponents_monsters", "one_more_attack", "must_conduct_battle_phase", "negates_own_monster_effects", "normal_summons_per_turn", "lists_name_of", "add_copy_from_outside", "effect_proof_until_standby_phase_ends",
+    "set_spells_act_in_opponents_turn", "set_spells_act_as_quick_play", "must_set_spells_first", "closes_outer_zones", "can_tribute_spell_traps_for", "returns_to_hand_after_resolving", "summons_gadgets_instead",
+    "ritual_spells_reach_deck", "rituals_wait_in_extra_deck", "ritual_summons_can_banish_from_graveyard", "any_monster_is_any_material", "ritual_sources", "can_fusion_summon_without_materials", "fusion_summon_without_materials",
     "atk_def_cannot_be_reduced", "atk_def_losses_halved", "opening_hands_are", "banishes_every", "can_normal_summon_in_defense", "doubles_field_spell_gains", "summon_copy_from_outside", "remember_fallen", "lock_names", "lost_equips", "carry_equips", "equip_spells_lost", "fallen", "battle_damage_this_turn",
     "treat_as_materials", "copy_monster_this_turn", "copy_monster", "become_monster_this_turn", "gains_doubled", "original_stats_swapped", "one_less_tribute", "unaffected_by_spell_traps", "unaffected_by_opponents_spell_traps", "cannot_be_targeted_by_opponents_spell_traps", "cannot_be_destroyed_by_opponents_spell_traps", "negates_activated_spells", "negates_activated_traps", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen", "opening_hand", "hand_limit_change", "extra_normal_draw", "only_draws_from_deck", "can_attack_when_summoned", "level_four_in_hand", "first_standby_phase", "can_pay_lp", "first_lp_payment", "carried", "ritual_summons", "turn_count", "turn_of", "weighted_coins", "weighted_dice", "chooses_results", "tosses_again_once_per_turn", "saved_at_zero", "rolled_die", "declared_attack", "clock_strikes", "cost_prevented", "battle_damage_doubled_with", "battle_damage_taken", "effect_damage_taken", "damage_taken", "effect_damage_inflicted", "lp_gains", "cannot_gain_lp", "effect_damage_less", "stops_battle_damage", "stops_effect_damage", "battle_damage_becomes_effect_damage", "lp_changes_reversed", "effects_reversed", "activation_cost", "cannot_tribute_summon", "cannot_tribute_to_summon", "more_tributes", "cannot_set_monsters", "cannot_summon_in_defense", "cannot_special_summon", "only_normal_draws", "cannot_add_from_deck", "final_countdown_after", "lp_lost", "lp_cost_prevented", "give_up_normal_draw", "shuffle_in_from_outside", "add_guardian_and_its_card", "activate_field_spell",
     "lower_of", "cannot_be_tributed_this_turn", "pierced", "material_listed_on", "return_control_to_owners", "no_draw_next_draw_phase", "double_battle_damage_to", "union_attack",
@@ -3736,13 +3738,12 @@ impl Cx<'_> {
             }
             // Any Ritual Monster the filter holds for, the Levels Tributed
             // exactly its own (Contract with the Abyss, Earth Chant): picked in
-            // the hand.
+            // the hand, or where a sigil lets Ritual Spells reach.
             "ritual_summon" if all_args.len() == 2 => {
                 self.arity(e, name, args, &[1], "a filter: ritual_summon(attribute == DARK, exact = true)")?;
                 let pos = &e.pos;
                 let ident = |s: &str| Expr { kind: ExprKind::Ident(s.into()), pos: pos.clone() };
-                let hand = Expr { kind: ExprKind::Field(Box::new(Expr { kind: ExprKind::Var("user".into()), pos: pos.clone() }), "hand".into()), pos: pos.clone() };
-                self.cards_in(&hand)?;
+                self.cards_in(&Expr { kind: ExprKind::Call("ritual_sources".into(), Vec::new()), pos: pos.clone() })?;
                 self.filter(&Expr { kind: ExprKind::Binary(BinOp::And, Box::new(ident("ritual_ready")), Box::new(args[0].clone())), pos: pos.clone() })?;
                 self.int(1);
                 self.op(Op::Select);

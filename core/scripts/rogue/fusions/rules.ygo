@@ -110,3 +110,56 @@ sigil gaias_bulwark {
         resolve: [ change_position(select(monster & defense_position, 1, $opp.monster_zone), position = attack) ];
     }
 }
+
+sigil spell_ambush {
+    effect {
+        label: "During your opponent's turn, you can activate Set Spell Cards as if they were Quick-Play Spell Cards, even the turn they were Set.";
+        continuous: [ set_spells_act_in_opponents_turn() ];
+    }
+    effect {
+        label: "Once per turn, when a Set Spell Card you activated during your opponent's turn resolves and would be sent to the GY: Return it to your hand instead.";
+        limit: once_per_turn;
+        continuous: [ returns_to_hand_after_resolving(spell & controlled) ];
+    }
+    effect {
+        label: "Once per turn, at the start of your Standby Phase: You can return 1 Spell/Trap Card your opponent controls to the hand.";
+        condition: [ during($user.standby_phase), count(spell | trap, $opp.field) > 0 ];
+        optional: true;
+        prompt: "Return 1 Spell/Trap Card your opponent controls to the hand?";
+        limit: once_per_turn;
+        resolve: [ return_to_hand(select(spell | trap, 1, $opp.field)) ];
+    }
+}
+
+sigil fusion_gate {
+    effect {
+        label: "Fusion Monsters you control gain 500 ATK.";
+        continuous: [ boost(fusion & controlled, 500, 0) ];
+    }
+    effect {
+        label: "Any monster can be used as any Fusion Material for your Fusion Summons.";
+        continuous: [ any_monster_is_any_material() ];
+    }
+    effect {
+        label: "During your Standby Phase, if you control no monsters: Special Summon 1 Fusion Monster from your Extra Deck (this is treated as a Fusion Summon).";
+        condition: [ during($user.standby_phase), count(controlled, $user.monster_zone) == 0, can_fusion_summon_without_materials() ];
+        resolve: [ fusion_summon_without_materials() ];
+    }
+}
+
+sigil thousand_hand_rite {
+    effect {
+        label: "At the start of the Duel and of each Draw Phase, place all Ritual Monsters in your Main Deck in your Extra Deck. You can Ritual Summon them from there with Ritual Spell Cards, by Tributing monsters you control and/or banishing monsters from your hand or GY whose total Levels equal or exceed its Level.";
+        continuous: [ rituals_wait_in_extra_deck() ];
+    }
+    effect {
+        label: "At the start of the Duel: Special Summon 1 random Ritual Monster from your Extra Deck, ignoring its Summoning conditions.";
+        condition: [ when(duel_start()), free_zones($user) > 0, count(monster & ritual & free_summonable, $user.extra_deck) > 0 ];
+        resolve: [ special_summon(random(monster & ritual & free_summonable, 1, $user.extra_deck), ignore_conditions = true) ];
+    }
+    effect {
+        label: "Each time a Ritual Monster is Special Summoned to your field: Draw 2 cards.";
+        condition: [ when(summoned($user, SPECIAL | RITUAL)), count(monster & ritual, $event.cards) > 0 ];
+        resolve: [ draw($user, 2) ];
+    }
+}
