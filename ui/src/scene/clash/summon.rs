@@ -586,7 +586,7 @@ mod tests {
     }
 
     fn view(how: Arrive, player: usize, cards: usize) -> SummonView {
-        let ghost = |at| Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: CardRef::new(at.player, Location::Grave, 0) };
+        let ghost = |at| Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, aloft: false, to: CardRef::new(at.player, Location::Grave, 0) };
         let pile = Some(CardRef::new(player, Location::Grave, 0));
         SummonView {
             summon: Summon {

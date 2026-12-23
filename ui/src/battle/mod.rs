@@ -493,6 +493,9 @@ impl Battle {
                         && let Some(c) = self.duel.card(*card)
                     {
                         self.fx.learn(*card, c.kind);
+                        if c.subtypes.contains(&duel_core::card::Subtype::QuickPlay) {
+                            self.fx.learn_quick(*card);
+                        }
                     }
                 }
                 self.fx.push_events(&events, &players_before, &self.duel.players);

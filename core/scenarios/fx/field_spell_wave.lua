@@ -8,7 +8,7 @@ scenario {
 }
 full_chain(1, true)
 activate("Umi")
-shot("rises", { settle = false, ms = 620 })
+shot("rises", { settle = false, ms = 1140 })
 shot("drops", { settle = false, ms = 520 })
 shot "activated, still Yami"
 pass()
@@ -18,7 +18,7 @@ shot "Umi"
 activate("Forest")
 pass_until(1, "Window")
 activate("Magic Jammer", { hand_ref(1, 0) })
-shot("jammed", { settle = false, ms = 2600 })
+shot("jammed", { settle = false, ms = 3120 })
 pass_until(0, "Idle")
 shot "no field"
 expect(grave(0):has("Forest"), "Forest is in the Graveyard")

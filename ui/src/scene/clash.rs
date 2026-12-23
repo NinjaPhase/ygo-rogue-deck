@@ -125,6 +125,13 @@ impl ClashView {
         }
     }
 
+    /// Whether the card in the hand slot `r` is drawn here. `gone`: it has
+    /// left the hand, and only its place is kept. (One discarded for its own
+    /// effect isn't the card in that slot now.)
+    pub fn lifts(&self, r: CardRef, gone: bool) -> bool {
+        self.draws(r) && (gone || !matches!(&self.playing, Playing::Cast(c) if c.spent))
+    }
+
     /// Whether what stands on the cards (badges, strings) goes over it: it
     /// leaves every card in its place, or a badge stays till its card goes.
     pub fn under_badges(&self) -> bool {
@@ -792,7 +799,7 @@ mod tests {
 
     fn clash(from: CardRef, target: Option<CardRef>, defense: bool, dead: &[CardRef], damage: Option<(usize, i32, i32)>) -> ClashView {
         let wreck = |&at: &CardRef| Wreck {
-            ghost: Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: CardRef::new(at.player, Location::Grave, 0) },
+            ghost: Ghost { card: 2, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, aloft: false, to: CardRef::new(at.player, Location::Grave, 0) },
             pile: Some(CardRef::new(at.player, Location::Grave, 0)),
         };
         ClashView {

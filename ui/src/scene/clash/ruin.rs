@@ -516,7 +516,7 @@ mod tests {
     use crate::fx::{CastKind, Ghost};
 
     fn ruined(how: How, at: CardRef, face_down: bool) -> Ruined {
-        let ghost = Ghost { card: 2, at, defense: false, face_down, nth: 0, token: how == How::Pop, token_from: None, to: CardRef::new(at.player, Location::Grave, 0) };
+        let ghost = Ghost { card: 2, at, defense: false, face_down, nth: 0, token: how == How::Pop, token_from: None, aloft: false, to: CardRef::new(at.player, Location::Grave, 0) };
         let pile = (how != How::Pop).then(|| CardRef::new(at.player, Location::Grave, 0));
         Ruined { wreck: Wreck { ghost, pile }, how, worn: vec![(CardRef::spell_trap(1 - at.player, 0), 3), (CardRef::spell_trap(at.player, 0), 4)] }
     }

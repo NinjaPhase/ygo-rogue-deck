@@ -5,7 +5,7 @@
 //! The duel waits for the cues: the AI and the human act only once
 //! [`Fx::busy`] is false.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use duel_core::card::CardKind;
@@ -495,12 +495,15 @@ pub struct Ghost {
     /// The pile it goes to: its owner's GY, banished pile, Deck or Extra
     /// Deck (or the zone it moves to).
     pub to: CardRef,
+    /// From the hand, but held up over the field: its effect was just
+    /// activated ([`Cast::spent`]).
+    pub aloft: bool,
 }
 
 impl Ghost {
     /// `card` face-up at `at`, going to `to`.
     pub fn new(card: CardId, at: CardRef, to: CardRef) -> Self {
-        Self { card, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, to }
+        Self { card, at, defense: false, face_down: false, nth: 0, token: false, token_from: None, to, aloft: false }
     }
 }
 
@@ -571,6 +574,11 @@ pub struct Fx {
     fought: Vec<(CardRef, CardId)>,
     /// What each card activated is (see [`Fx::learn`]).
     kinds: HashMap<CardId, CardKind>,
+    /// The Quick-Play Spells among them.
+    quick: HashSet<CardId>,
+    /// The event, of those being queued, that went with the activation
+    /// before it (Kuriboh's discard).
+    paid: Option<usize>,
     /// See [`Fx::field_pending`].
     mats: Vec<(PlayerId, Option<CardId>)>,
     /// The chain as of the events so far, and as shown so far.
@@ -608,6 +616,8 @@ impl Fx {
             mixed: Vec::new(),
             fought: Vec::new(),
             kinds: HashMap::new(),
+            quick: HashSet::new(),
+            paid: None,
             mats: Vec::new(),
             links: Vec::new(),
             resolving: 0,
@@ -1140,7 +1150,7 @@ impl Fx {
                     face_down: !pos.is_face_up() && at.loc == Location::Monster,
                     nth: 0,
                     token: false,
-                    token_from: fc.and_then(|f| f.token_from),
+                    token_from: fc.and_then(|f| f.token_from), aloft: false,
                     to,
                 }),
                 TO_GRAVE,
@@ -1165,6 +1175,7 @@ impl Fx {
         let mut chain_over = false;
         // This batch's own cues: what a Summon takes over.
         let first_cue = self.queue.len();
+        self.paid = None;
         let hands = [before[0].hand.len(), before[1].hand.len()];
         // `card` arriving at `at`, `set` face-down (as it lies there now,
         // unless it's gone again).
@@ -1257,7 +1268,7 @@ impl Fx {
                         None if at.loc == Location::Monster => CastKind::Monster,
                         _ => CastKind::Spell,
                     };
-                    let cast = Cast { kind, card: *card, at, defense: lies_defense(before, after, at), was_set: false, hand: hands[at.player], targets: Vec::new(), link: 0, from: None };
+                    let cast = Cast { kind, card: *card, at, defense: lies_defense(before, after, at), was_set: false, hand: hands[at.player], targets: Vec::new(), link: 0, from: None, placed: false, spent: false };
                     let dur = cast.dur();
                     Cue::new(CueKind::Cast(cast), dur, None)
                 }
@@ -1317,6 +1328,10 @@ impl Fx {
                             Location::FieldZone => before[p].field_zone.as_ref(),
                             _ => None,
                         };
+                        // Its effect in the hand, and it is what was discarded for it.
+                        let spent = if kind == CastKind::Monster && at.loc == Location::Hand { self.spent(first_cue, events, i, before, after, p, *card, &mut discarded) } else { None };
+                        let at = spent.map_or(at, |g| g.at);
+                        let from = played(*card, at, false).from.filter(|_| from_hand);
                         let cast = Cast {
                             kind,
                             card: *card,
@@ -1326,11 +1341,13 @@ impl Fx {
                             hand: hands[p],
                             targets: aimed,
                             link: *link,
-                            // Straight up out of the hand, then dropped.
-                            from: played(*card, at, false).from.filter(|_| from_hand),
+                            from,
+                            placed: from.is_some() && !self.quick.contains(card),
+                            spent: spent.is_some(),
                         };
                         let dur = cast.dur();
                         self.queue.push_back(Cue::new(CueKind::Cast(cast), dur, None));
+                        self.queue.extend(spent.map(travel::to_pile));
                         continue;
                     }
                     Cue::new(
@@ -1378,6 +1395,7 @@ impl Fx {
                 // Discards wait their turn (a cost's discard after the
                 // activation it pays for), the card held in the hand till
                 // it flies (see `Fx::hand_held`).
+                Event::Discard { .. } if self.paid == Some(i) => continue,
                 Event::Discard { player, card } => {
                     let to = pile_of(before, after, *player, *card).unwrap_or(pile(*player, Location::Grave));
                     let Some(ghost) = travel::in_hand(before, after, *player, *card, &mut discarded, to, false) else { continue };
@@ -1725,7 +1743,7 @@ impl Fx {
                             face_down: !m.position.is_face_up(),
                             nth: 0,
                             token: false,
-                            token_from: m.token_from,
+                            token_from: m.token_from, aloft: false,
                             to,
                         };
                         let c = Control {
@@ -1854,7 +1872,7 @@ impl Fx {
                 face_down: !pos.is_face_up(),
                 nth: 0,
                 token: false,
-                token_from,
+                token_from, aloft: false,
                 to: pile(player, Location::Grave),
             }
         };
@@ -2214,7 +2232,7 @@ mod tests {
             face_down: false,
             nth: 0,
             token: false,
-            token_from: None,
+            token_from: None, aloft: false,
             to: pile(0, Location::Grave),
         };
         assert_eq!(kinds[2], CueKind::ToGrave(held));
@@ -2237,6 +2255,42 @@ mod tests {
         assert_eq!(fx.grave_pending(0, t1), vec![42]);
         let closes = t1 + Duration::from_millis(700);
         assert!(fx.grave_pending(0, closes).is_empty(), "shown as the graveyard closes over it");
+    }
+
+    #[test]
+    fn a_card_discarded_for_its_own_effect_goes_from_where_it_activates() {
+        let mut before = players(8000);
+        before[0].hand = vec![7, 5, 5].into();
+        let mut after = players(8000);
+        after[0].hand = vec![7, 5].into();
+        after[0].graveyard.push(duel_core::pile::Card::from(5));
+        let activate = Event::Activate { player: 0, card: 5, targets: vec![], link: 1, from: Some(CardRef::hand(0, 1)) };
+        let discard = Event::Discard { player: 0, card: 5 };
+        for events in [[activate.clone(), discard.clone()], [discard, activate]] {
+            let mut fx = Fx::new([8000, 8000]);
+            fx.learn(5, CardKind::Monster);
+            fx.push_events(&events, &before, &after);
+            let CueKind::Cast(c) = &fx.queue[0].kind else { panic!("{:?}", fx.queue) };
+            assert!(c.spent && c.at == CardRef::hand(0, 1));
+            assert!(matches!(fx.queue[1].kind, CueKind::ToGrave(g) if g.aloft && g.at == c.at), "{:?}", fx.queue);
+            assert_eq!(fx.queue.len(), 2, "it goes once");
+        }
+    }
+
+    #[test]
+    fn only_a_quick_play_spell_activates_straight_from_the_hand() {
+        for quick in [false, true] {
+            let mut before = players(8000);
+            before[0].hand = vec![42].into();
+            let after = players(8000);
+            let mut fx = Fx::new([8000, 8000]);
+            fx.learn(42, CardKind::Spell);
+            if quick {
+                fx.learn_quick(42);
+            }
+            fx.push_events(&[Event::Activate { player: 0, card: 42, targets: vec![], link: 1, from: Some(CardRef::hand(0, 0)) }], &before, &after);
+            assert!(matches!(&fx.queue[0].kind, CueKind::Cast(c) if c.from == Some((0, 0)) && c.placed != quick), "{:?}", fx.queue);
+        }
     }
 
     #[test]
@@ -2403,7 +2457,7 @@ mod tests {
             face_down: true,
             nth: 0,
             token: false,
-            token_from: None,
+            token_from: None, aloft: false,
             to: pile(0, Location::Grave),
         }));
         // Discards wait behind the banner, held in the hand meanwhile.

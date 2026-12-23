@@ -35,6 +35,12 @@ pub struct Cast {
     /// The hand slot it leaves, and how many copies of it came earlier in
     /// that hand. `None`: it was there already.
     pub from: Option<(usize, usize)>,
+    /// Leaving the hand, it is put in its zone before it activates there
+    /// (a Quick-Play Spell activates straight from the hand).
+    pub placed: bool,
+    /// Discarded from the hand for its own effect (Kuriboh): it stays up,
+    /// and goes to its pile from there.
+    pub spent: bool,
 }
 
 /// Where a card is shown: any card of a pile is its top one.
@@ -63,6 +69,11 @@ impl Cast {
     pub const BOLT: f32 = 640.0;
     /// With no target, it bursts out over the whole field instead.
     pub const BURST: f32 = 440.0;
+    /// Put in its zone first, as a Summon is: it falls, lands, and after a
+    /// beat activates there (ms after it starts).
+    pub const FALLS: f32 = 290.0;
+    pub const LANDS: f32 = 380.0;
+    const PLACED: f32 = 520.0;
     /// The opponent's is held here, to be read.
     const READ: f32 = 330.0;
 
@@ -80,6 +91,8 @@ impl Cast {
     /// From when to when it goes back down.
     pub fn settles(&self) -> (f32, f32) {
         match (self.kind, self.targets.is_empty()) {
+            (_, true) if self.spent => (560.0, 700.0),
+            (_, false) if self.spent => (self.lock() + 80.0, self.lock() + 220.0),
             _ if !self.drops() => (600.0, 800.0),
             (_, false) => (self.lock() + 200.0, self.lock() + 310.0),
             (CastKind::Trap, _) => (560.0, 670.0),
@@ -90,43 +103,54 @@ impl Cast {
 
     fn end(&self) -> f32 {
         // The dust settles, or the pulses run on a little.
-        self.settles().1 + if self.drops() { 380.0 } else { 180.0 }
+        self.settles().1 + if self.spent { 0.0 } else if self.drops() { 380.0 } else { 180.0 }
     }
 
     fn pause(&self) -> f32 {
         if self.at.player == HUMAN { 0.0 } else { THEIRS }
     }
 
+    /// How long it takes to be put in its zone.
+    pub fn placing(&self) -> f32 {
+        if self.placed { Self::PLACED } else { 0.0 }
+    }
+
+    /// Ms into its activation (negative: still being put in its zone).
     pub fn motion(&self, ms: f32) -> f32 {
+        let ms = ms - self.placing();
         if ms < Self::READ { ms } else { (ms - self.pause()).max(Self::READ) }
     }
 
     fn seen(&self, t: f32) -> f32 {
-        if t > Self::READ { t + self.pause() } else { t }
+        self.placing() + if t > Self::READ { t + self.pause() } else { t }
     }
 
     pub fn dur(&self) -> Duration {
         Duration::from_secs_f32(self.seen(self.end()) / 1000.0)
     }
 
-    pub(super) fn jolts(&self) -> [(f32, f32); 2] {
+    pub(super) fn jolts(&self) -> [(f32, f32); 3] {
         let shown = match self.kind {
             CastKind::Spell | CastKind::Field => (210.0, 3.0),
             CastKind::Trap => (150.0, 8.0),
             CastKind::Monster if self.targets.is_empty() => (Self::BURST, 6.0),
             CastKind::Monster => (Self::BOLT, 5.0),
         };
-        [shown, (self.settles().1, if self.drops() { 5.0 } else { 0.0 })]
+        [(Self::LANDS - self.placing(), if self.placed { 4.0 } else { 0.0 }), shown, (self.settles().1, if self.drops() { 5.0 } else { 0.0 })]
     }
 
     pub(super) fn sounds(&self) -> Vec<TimedSound> {
         // Each link higher than the one before.
         let up = 1.0 + 0.08 * (self.link.clamp(1, 7) - 1) as f32;
+        let at = self.placing();
         let mut out = match self.kind {
-            CastKind::Spell | CastKind::Field => vec![(0.0, Sfx::Activate, 1.0, up)],
-            CastKind::Trap => vec![(0.0, Sfx::Flip2, 0.9, 1.0), (120.0, Sfx::Activate, 1.0, 1.12 * up)],
-            CastKind::Monster => vec![(0.0, Sfx::Activate, 1.0, up)],
+            CastKind::Spell | CastKind::Field => vec![(at, Sfx::Activate, 1.0, up)],
+            CastKind::Trap => vec![(at, Sfx::Flip2, 0.9, 1.0), (at + 120.0, Sfx::Activate, 1.0, 1.12 * up)],
+            CastKind::Monster => vec![(at, Sfx::Activate, 1.0, up)],
         };
+        if self.placed {
+            out.extend([(0.0, Sfx::Whoosh, 0.5, 1.0), (Self::LANDS - 30.0, Sfx::Set, 1.0, 1.0)]);
+        }
         if self.kind == CastKind::Monster && self.targets.is_empty() {
             out.push((self.seen(Self::BURST - 10.0), Sfx::PackBoom, 0.45, 1.5));
         }
@@ -238,6 +262,27 @@ impl Fx {
         self.kinds.insert(card, kind);
     }
 
+    /// `card` is a Quick-Play Spell.
+    pub fn learn_quick(&mut self, card: CardId) {
+        self.quick.insert(card);
+    }
+
+    /// `card`, whose effect `p` activated in the hand, if it was discarded
+    /// for that: its way to its pile, from where the activation leaves it.
+    /// (Its cost is paid before `events[i]`, the activation, or just after.)
+    pub(super) fn spent(&mut self, first: usize, events: &[Event], i: usize, before: &[Player; 2], after: &[Player; 2], p: PlayerId, card: CardId, used: &mut Vec<CardRef>) -> Option<Ghost> {
+        let is = |e: &Event| matches!(e, Event::Discard { player, card: c } if *player == p && *c == card);
+        let link = |e: &&Event| !matches!(e, Event::Activate { .. } | Event::ChainResolving { .. });
+        if let Some(n) = (first..self.queue.len()).rev().find(|&n| matches!(self.queue[n].kind, CueKind::ToGrave(g) if g.card == card && g.at.loc == Location::Hand && g.at.player == p && !g.aloft)).filter(|_| events[..i].iter().rev().take_while(link).any(is)) {
+            let Some(Cue { kind: CueKind::ToGrave(g), .. }) = self.queue.remove(n) else { return None };
+            return Some(Ghost { aloft: true, ..g });
+        }
+        let n = i + 1 + events[i + 1..].iter().take_while(link).position(is)?;
+        self.paid = Some(n);
+        let to = pile_of(before, after, p, card).unwrap_or(pile(p, Location::Grave));
+        travel::in_hand(before, after, p, card, used, to, false).map(|g| Ghost { aloft: true, ..g })
+    }
+
     /// The chain on the field now: activated and shown, not yet resolved.
     pub fn chain_view(&self, now: Instant) -> Vec<LinkView> {
         let playing = self.current_ms(now);
@@ -306,7 +351,7 @@ impl Fx {
         if matches!(at.loc, Location::Hand | Location::Grave) && after[player].graveyard.contains(&card) {
             let grave = CardRef::new(player, Location::Grave, 0);
             stamp.at = grave;
-            let ghost = Ghost { card, at: grave, defense: false, face_down: false, nth: 0, token: false, token_from: None, to: grave };
+            let ghost = Ghost { card, at: grave, defense: false, face_down: false, nth: 0, token: false, token_from: None, aloft: false, to: grave };
             stamp.wreck = Some(Wreck { ghost, pile: Some(grave) });
         } else {
             self.stamped.push((at, card));

@@ -705,7 +705,7 @@ impl Builder<'_> {
             for (slot, &(i, id, nth)) in keyed.iter().enumerate() {
                 // Its effect is being activated: up over the field.
                 let was = CardRef::hand(p, held.iter().find(|&&(c, _, n)| i == usize::MAX && (c, n) == (id, nth)).map_or(i, |h| h.1));
-                if view.fx.clash.as_ref().is_some_and(|c| c.draws(was)) {
+                if view.fx.clash.as_ref().is_some_and(|c| c.lifts(was, i == usize::MAX)) {
                     continue;
                 }
                 if i == usize::MAX {
@@ -1311,7 +1311,7 @@ mod tests {
                 face_down: false,
                 nth: 0,
                 token: false,
-                token_from: None,
+                token_from: None, aloft: false,
                 to: grave_ref(HUMAN),
             }],
             time: 0.2,
@@ -1387,7 +1387,7 @@ mod tests {
             face_down: false,
             nth: 0,
             token: false,
-            token_from: None,
+            token_from: None, aloft: false,
             to: grave_ref(HUMAN),
         };
         v.fx.ghosts = vec![ghost];

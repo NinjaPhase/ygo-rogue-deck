@@ -26,6 +26,7 @@ fn over(pile: CardRef, z: f32, turn: f32, s: f32) -> Pose {
 /// Where a card was before it left.
 fn was(g: &Ghost, left: &[(Ghost, Placement)]) -> Pose {
     match g.at.loc {
+        Location::Hand if g.aloft => super::cast::aloft(g.at),
         Location::Hand => left.iter().rev().find(|l| l.0 == *g).map_or_else(|| in_hand(g.at.player, g.at.idx, g.at.idx + 1), |l| posed(l.1)),
         // The top of the Deck, face-down.
         Location::Deck | Location::Extra => lying(g.at, false, true),
