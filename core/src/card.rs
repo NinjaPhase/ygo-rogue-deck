@@ -420,6 +420,9 @@ pub struct CardDb {
     /// Rogue Mode's sigils and curses with a script (`load_sigils`), by id
     /// (`script::file::amplified_key` for a curse's amplified version).
     sigils: HashMap<String, std::sync::Arc<SigilScript>>,
+    /// The Tokens only sigils Summon (`rogue/tokens.json`): cards of a Duel
+    /// with sigils, of nothing else.
+    sigil_tokens: Vec<CardData>,
     /// The card whose name each card goes by, when not its own id: an
     /// alternate art's lowest id with its name, and a card whose name is
     /// always treated as another's (A Legendary Ocean: Umi). Only the
@@ -442,6 +445,7 @@ impl CardDb {
             relations: HashMap::new(),
             scripts: HashMap::new(),
             sigils: HashMap::new(),
+            sigil_tokens: Vec::new(),
             alt_arts: HashMap::new(),
             archetypes: HashMap::new(),
             gated: false,
@@ -886,6 +890,9 @@ impl CardDb {
         let Some(s) = self.sigils.get(key).cloned() else { return false };
         self.scripts.insert(id, s.script.clone());
         self.cards.insert(id, CardData { effects: s.effects.clone(), ..CardData::sigil(id, name) });
+        for t in std::mem::take(&mut self.sigil_tokens) {
+            self.cards.insert(t.id, t);
+        }
         true
     }
 
@@ -902,6 +909,8 @@ impl CardDb {
         }
         if dir.join("sigils.dat").exists() {
             self.load_sigils(read("sigils.dat")?, read("sigils.idx")?)?;
+            // Beside the cards: `cards/`, `rogue/`.
+            self.sigil_tokens = crate::rogue::custom_tokens(dir.join("../rogue")).map_err(|e| e.to_string())?;
         }
         Ok(())
     }

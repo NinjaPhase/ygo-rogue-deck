@@ -1,0 +1,89 @@
+// Fusion sigils that Special Summon Tokens (see ../sigils/tokens.ygo).
+
+sigil scapegoat_pasture {
+    // Plain Tokens: none of Scapegoat's restrictions.
+    effect {
+        label: "During your opponent's Standby Phase: Special Summon 1 \"Sheep Token\" (Beast/EARTH/Level 1/ATK 0/DEF 0) in Defense Position.";
+        condition: [ during($opp.standby_phase) ];
+        resolve: [ summon_tokens(sheep_token, 1, position = defense) ];
+    }
+    effect {
+        label: "Once per turn, during your Standby Phase, if you control a face-up Token: Select 1 face-up monster on the field; until the End Phase, all face-up Tokens you control become its Type, Level, Attribute and name, and their original ATK/DEF become its original ATK/DEF.";
+        condition: [ during($user.standby_phase), count(face_up & token, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [
+            select(face_up, 1, ($user | $opp).monster_zone, 1),
+            become_monster_this_turn(all(face_up & token, $user.monster_zone), $out.1)
+        ];
+    }
+}
+
+sigil insect_swarm {
+    effect {
+        label: "Insect monsters you control gain 800 ATK/DEF.";
+        continuous: [ boost(race == INSECT & controlled, 800, 800) ];
+    }
+    effect {
+        label: "Once per turn, during your Standby Phase, if you control a face-up Insect monster: Special Summon 1 \"Moth Token\" (Insect/EARTH/Level 3) whose ATK/DEF are equal to the combined ATK/DEF of all face-up Insect monsters you control.";
+        condition: [ during($user.standby_phase), count(face_up & race == INSECT, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [
+            count(face_up & race == INSECT, $user.monster_zone) > 0,
+            summon_tokens(moth_token, 1, position = choose, atk = sum(atk, face_up & race == INSECT, $user.monster_zone), def = sum(def, face_up & race == INSECT, $user.monster_zone))
+        ];
+    }
+}
+
+sigil eternal_garden {
+    effect {
+        label: "Plant monsters you control gain 800 ATK.";
+        continuous: [ boost(race == PLANT & controlled, 800, 0) ];
+    }
+    // The LP are gained with no free Monster Zone too.
+    effect {
+        label: "Each time a face-up non-Token Plant monster you control is destroyed: Gain LP equal to the ATK it had on the field, then Special Summon 1 \"Dandelion Token\" (Plant/EARTH/Level 3/ATK 1000/DEF 1000).";
+        condition: [ when(monster_destroyed($user)), count(face_up & !token & race == PLANT, $event.card) > 0 ];
+        resolve: [
+            gain_lp($user, $event.amount),
+            if(free_zones($user) > 0, [ summon_tokens(dandelion_token, 1, position = choose) ])
+        ];
+    }
+}
+
+sigil machine_kings_coating {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Metalmorph\" in your Deck: Add it to your hand. (This applies to all Machine King's Coating sigils.)";
+        condition: [ during(($user | $opp).standby_phase), count(name == metalmorph & addable, $user.deck) > 0 ];
+        limit: once_per_duel_by_name;
+        resolve: [ add_to_hand(random(name == metalmorph & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Machine monsters you control gain 600 ATK.";
+        continuous: [ boost(race == MACHINE & controlled, 600, 0) ];
+    }
+    effect {
+        label: "Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" (Machine) in Attack Position, with that monster's Level, Attribute and original ATK/DEF.";
+        condition: [ during($user.end_phase) ];
+        optional: true;
+        prompt: "Special Summon 1 \"Clone Token\" with the original ATK/DEF of a Machine monster you control?";
+        limit: once_per_turn;
+        resolve: [
+            target(face_up & race == MACHINE, 1, $user.monster_zone, 1),
+            count(face_up & race == MACHINE, $target.1) > 0,
+            summon_tokens(clone_token, 1, position = attack, atk = $target.1.original_atk, def = $target.1.original_def, level = $target.1.level, attribute = $target.1)
+        ];
+    }
+    effect {
+        label: "Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.";
+        condition: [
+            when(destroys_by_battle($user.monster_zone)),
+            count(race == MACHINE, $event.by) > 0,
+            free_zones($user) > 0,
+            count((name == zoa | name == metalzoa | name == red_eyes_black_metal_dragon) & free_summonable, $user.hand | $user.deck) > 0
+        ];
+        resolve: [
+            special_summon(select((name == zoa | name == metalzoa | name == red_eyes_black_metal_dragon) & free_summonable, 1, $user.hand | $user.deck, select = true), ignore_conditions = true),
+            shuffle_deck($user)
+        ];
+    }
+}

@@ -14,7 +14,7 @@ impl Duel {
     /// The names of the card at `r`, as alternate arts are one card: its
     /// own, or the one it copied (Mimicry, Perfect Adaptation), and those
     /// it is treated as too this turn (Tainted Goddess' Blessing).
-    pub(super) fn names_of(&self, r: CardRef) -> Vec<CardId> {
+    pub fn names_of(&self, r: CardRef) -> Vec<CardId> {
         // Tiki Peace's name, or the one its own effect gives it.
         let Some(id) = self.name_on_field(r).or_else(|| self.card_seen(r).map(|id| self.db.alt_art(id))) else { return Vec::new() };
         let mut out = vec![id];
@@ -669,12 +669,42 @@ impl Duel {
                 self.lasting.turn_base_def.push((t, turn, def));
             } else {
                 m.copied = Some(copied);
+                // The Level it copied replaces one it was given.
+                m.traits.iter_mut().for_each(|t| t.level = None);
                 // What it copied this turn is over.
                 m.name_turn = None;
                 m.base_stats = Some([atk, def]);
                 self.lasting.turn_base_atk.retain(|&(u, _, _)| u != t);
                 self.lasting.turn_base_def.retain(|&(u, _, _)| u != t);
             }
+        }
+    }
+
+    /// `become_monster_this_turn(<monsters>, <face-up monster>)`: this turn
+    /// they have its name, Types, Attributes and Level, and its original ATK
+    /// and DEF, all as they are now (Scapegoat Pasture).
+    pub(super) fn become_monster_this_turn(&mut self, onto: &[CardRef], of: CardRef) {
+        if of.loc != Location::Monster || !self.field_card(of).is_some_and(|m| m.position.is_face_up()) {
+            return;
+        }
+        let Some(&name) = self.names_of(of).first() else { return };
+        let turn = self.turn;
+        self.lasting.declares += 1;
+        let traits = crate::state::Traits {
+            level: Some(self.level_of(of)).filter(|&n| n > 0),
+            races: Some(super::stats::bits_of(&crate::effects::ALL_RACES, &self.races_of(of))),
+            attributes: Some(super::stats::bits_of(&crate::effects::ALL_ATTRIBUTES, &self.attributes_of(of)) as u8),
+            until: Some(turn),
+            at: self.lasting.declares,
+        };
+        let (atk, def) = (self.original_atk_now(of).max(0), self.original_def_now(of).max(0));
+        for &r in onto {
+            let Some(t) = self.tracked(r) else { continue };
+            let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) else { continue };
+            m.name_turn = Some((name, turn));
+            m.traits.push(traits);
+            self.lasting.turn_base_atk.push((t, turn, atk));
+            self.lasting.turn_base_def.push((t, turn, def));
         }
     }
 

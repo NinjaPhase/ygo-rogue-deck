@@ -1085,6 +1085,7 @@ impl Duel {
     /// Continuous or Field Spell stays.
     fn after_resolving(&mut self, link: &Link, eff: &EffectDecl, ev: &mut Vec<Event>) {
         self.trap_monster_next = None;
+        self.token_next = None;
         if !link.card_activation || link.source.loc != Location::SpellTrap || !self.link_in_place(link) {
             return;
         }

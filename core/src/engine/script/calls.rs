@@ -695,6 +695,36 @@ impl Duel {
                     self.treat_as_materials(fusion, [a, b]);
                 }
             }
+            // `summon_tokens(..., atk = n, def = n, level = n, race = card,
+            // attribute = card)`: before it.
+            "next_token_stats" => {
+                let def = as_int(st.stack.pop()).max(0);
+                let atk = as_int(st.stack.pop()).max(0);
+                self.token_next.get_or_insert_default().stats = Some([atk, def]);
+            }
+            "next_token_level" => {
+                let n = as_int(st.stack.pop()).clamp(1, 12) as u8;
+                self.token_next.get_or_insert_default().traits.level = Some(n);
+            }
+            "next_token_race" => {
+                if let Some(&of) = as_cards(st.stack.pop()).first() {
+                    let bits = crate::engine::stats::bits_of(&crate::effects::ALL_RACES, &self.races_of(of));
+                    self.token_next.get_or_insert_default().traits.races = Some(bits);
+                }
+            }
+            "next_token_attribute" => {
+                if let Some(&of) = as_cards(st.stack.pop()).first() {
+                    let bits = crate::engine::stats::bits_of(&crate::effects::ALL_ATTRIBUTES, &self.attributes_of(of));
+                    self.token_next.get_or_insert_default().traits.attributes = Some(bits as u8);
+                }
+            }
+            "become_monster_this_turn" => {
+                let of = as_cards(st.stack.pop());
+                let onto = as_cards(st.stack.pop());
+                if let Some(&of) = of.first() {
+                    self.become_monster_this_turn(&onto, of);
+                }
+            }
             "copy_monster_this_turn" | "copy_monster" => {
                 let of = as_cards(st.stack.pop());
                 let onto = as_cards(st.stack.pop());

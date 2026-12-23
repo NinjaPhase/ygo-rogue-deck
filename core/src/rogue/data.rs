@@ -260,6 +260,8 @@ pub struct RogueData {
     /// How a run opens and prices packs (`packs.json`; missing: as in
     /// free play, at [`super::PACK_PRICE`]).
     pub packs: super::PackRules,
+    /// Upstream's own Tokens, only for sigils (`tokens.json`).
+    pub tokens: Vec<CardData>,
 }
 
 /// The shop singles' tables (`shop.json`, from ygo-rogue-duelist's shop;
@@ -377,13 +379,6 @@ impl RogueData {
             true => serde_json::from_str(&read("packs.json")?).map_err(|e| bad(format!("packs.json: {e}")))?,
             false => super::PackRules::default(),
         };
-        // Custom Tokens (upstream's own, not real cards): each sigil
-        // carries those its `token` operations summon.
-        let tokens = custom_tokens(dir)?;
-        for s in &mut sigils {
-            let used = token_ids(&serde_json::Value::Array(s.effects.clone()));
-            s.tokens = tokens.iter().filter(|t| used.contains(&t.id)).cloned().collect();
-        }
         let mut data = Self::new(sigils, rounds, opponents)?
             .with_categories(categories)?
             .with_characters(characters)?
@@ -391,6 +386,7 @@ impl RogueData {
             .with_weights(weights)?;
         data.shop = shop;
         data.packs = packs;
+        data.tokens = custom_tokens(dir)?;
         Ok(data)
     }
 
@@ -604,6 +600,7 @@ impl RogueData {
             weight_index: WeightIndex::default(),
             shop: ShopDef::default(),
             packs: super::PackRules::default(),
+            tokens: Vec::new(),
         }
         .indexed())
     }
@@ -646,6 +643,7 @@ impl RogueData {
         crate::script::SigilIds {
             sigils: self.sigils.iter().map(|s| s.id.clone()).collect(),
             curses: self.curses.iter().map(|c| c.id.clone()).collect(),
+            tokens: self.tokens.iter().map(|t| (t.id, t.name.clone())).collect(),
         }
     }
 
@@ -789,24 +787,4 @@ impl RogueData {
                         && !f.fusion_required.iter().all(|r| owned.contains(&r.as_str())))
             })
     }
-}
-
-
-/// The ids of the cards the `token` operations in `v` (effects as JSON)
-/// summon.
-pub fn token_ids(v: &serde_json::Value) -> Vec<CardId> {
-    let mut out = Vec::new();
-    match v {
-        serde_json::Value::Object(m) => {
-            if m.get("op").and_then(|o| o.as_str()) == Some("token")
-                && let Some(id) = m.get("id").and_then(|i| i.as_u64())
-            {
-                out.push(id as CardId);
-            }
-            m.values().for_each(|x| out.extend(token_ids(x)));
-        }
-        serde_json::Value::Array(a) => a.iter().for_each(|x| out.extend(token_ids(x))),
-        _ => {}
-    }
-    out
 }

@@ -52,11 +52,11 @@ Sigil text follows Problem-Solving Card Text, and says "LP", never "Life Points"
   slot of its own. The exception is Oblivion Fusion Destruction, which keeps
   Fusion Chamber's slot as well as the weight, as upstream does.
 - **Custom Tokens:** upstream has Tokens that the card database lacks (Moth
-  Token, Dandelion Token). They live in `assets/data/rogue/tokens.json`,
-  with their artwork in `assets/img/cards_cropped/`, never in cards.db. A sigil that
-  summons one carries it (`SigilCard.tokens`) into the Duel's card list.
-  Everywhere else the real Tokens are used: Sheep (Scapegoat Pasture, `plain`:
-  without the Sheep Token's own restrictions), Lamb and Clone.
+  Token, Dandelion Token, the Machine Clone Token). They live in `assets/data/rogue/tokens.json`,
+  with their artwork in `assets/img/cards_cropped/`, never in cards.db. A
+  sigil's script names one like a card (`moth_token`), and every Duel with a sigil or
+  curse knows them all. Everywhere else the real Tokens are used: Sheep
+  (Scapegoat Pasture, without Scapegoat's restrictions) and Lamb.
 
 ## Differences from upstream
 

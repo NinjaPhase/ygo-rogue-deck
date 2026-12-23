@@ -91,10 +91,6 @@ pub struct SigilDef {
     /// What it did as each duel started, as old JSON: kept, not run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub start: Vec<serde_json::Value>,
-    /// The custom Tokens its effects summon (from `tokens.json`, filled in
-    /// by [`super::RogueData::load`]).
-    #[serde(skip)]
-    pub tokens: Vec<CardData>,
     /// Those effects in words, after the stat sentences.
     #[serde(default)]
     pub effect_text: Option<String>,

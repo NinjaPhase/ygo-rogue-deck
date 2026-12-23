@@ -912,6 +912,7 @@ their own Main Phase, from the Duel screen's Sigils button (RB). With
 | `treat_as_materials(fusion, a, b)` | This turn `a` is also treated as the first material the Fusion Monster lists, `b` as the second (Tainted Goddess' Blessing) |
 | `copy_monster_this_turn(cards, of)` | Their name and original ATK/DEF become that card's this turn (Mimicry) |
 | `copy_monster(cards, of)` | And their Level, while they stay face-up (Perfect Adaptation) |
+| `become_monster_this_turn(cards, of)` | Those face-up monsters become the face-up monster `of`'s name, Types, Attributes and Level, and their original ATK/DEF its original ones, this turn (Scapegoat Pasture) |
 | `use_gift(cards)` | Those monsters used the effect the sigil gives each of them this turn (Jin Trio) |
 
 | Filter word | Holds for |
@@ -933,6 +934,7 @@ their own Main Phase, from the Duel screen's Sigils button (RB). With
 | `ritual_spells_need_no_tributes(card)` | Your Ritual Spells can Ritual Summon any Ritual Monster from your hand, Deck or Extra Deck with no Tributes; asked, when Tributing is possible too (Unbound Rite) |
 | `additional_normal_summon(filter)` | With a `limit:`: you can Normal Summon (not Set) one of them in addition to your Normal Summon or Set. The filter sees the hand: `owned`, not `controlled` (Court Audience) |
 | `normal_summon_without_tributing(filter)` | With a `limit:`: one of them can be Normal Summoned without Tributing; Tributing is still offered, and uses nothing. `owned` too (Court Audience) |
+| `gains_doubled(filter)` | Those monsters gain twice the ATK and DEF from any card or sigil; losses count once (Token Resonance) |
 | `field_spell_types(filter)` | Those face-up monsters are also each Type a face-up Field Spell of either player gives ATK/DEF to (Cold Blood) |
 | `may_stay_on_field(filter)` | You are asked whether each Spirit monster returns to the hand (Good Spirits) |
 
@@ -952,6 +954,33 @@ In a test, `common::sigil_duel(&["dark_orb"], &["frailty+"])` starts a Duel
 with those on each side (`core/tests/it/sigils.rs`).
 
 ---
+
+### Tokens
+
+```
+summon_tokens(clone_token, 1, position = attack,
+    atk = $target.1.atk / 2, def = $target.1.def / 2,
+    level = $target.1.level, attribute = $target.1)
+```
+
+- In a sigil or curse a Token of `assets/data/rogue/tokens.json` is named like
+  a card: `moth_token`, `dandelion_token`, `clone_token` (the Machine one; in
+  a card's script `clone_token` is Cloning's). They are never in `cards.db`:
+  only a Duel with a sigil or curse knows them. Their art is
+  `assets/img/cards_cropped/<id>.jpg`. A new one: add it there, with the id
+  upstream's `data/custom-tokens.json` has. Real Tokens (`sheep_token`,
+  `lamb_token`) stay the real cards.
+- What the Token is given, in a sigil or curse only: `atk = n` and `def = n`
+  (both or neither: its original ATK/DEF), `level = n` (at least 1),
+  `race = cards` and `attribute = cards` (those of the first card, as they are
+  now). What is left out is as printed (rule `given-tokens`).
+- Dividing rounds down; for "rounded up" write `(n + 1) / 2`.
+- `summon_tokens` at the top level of `resolve:` keeps the effect from
+  starting without a free Monster Zone. When something comes before it that
+  should happen anyway, put it in `if(free_zones($user) > 0, [ ... ])`
+  (Eternal Garden's LP).
+- Examples: `core/scripts/rogue/sigils/tokens.ygo` and `fusions/tokens.ygo`;
+  tests: `core/tests/it/sigils_tokens.rs`.
 
 ## 10. Recipes: common card shapes
 

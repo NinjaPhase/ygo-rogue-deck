@@ -55,6 +55,14 @@ fn is_zero(n: &u32) -> bool {
 /// under 10^8), one for each copy.
 pub const SIGIL_ID_BASE: CardId = 1_000_000_000;
 
+/// Tokens about to be Summoned (`summon_tokens(..., atk =, level =, race =)`):
+/// their original ATK and DEF, and the rest, when not as printed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TokenNext {
+    pub stats: Option<[i32; 2]>,
+    pub traits: crate::state::Traits,
+}
+
 /// One thing done to a duel, kept so the duel can be rebuilt (a quick-save).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

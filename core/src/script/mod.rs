@@ -55,7 +55,7 @@ pub fn card_ident(name: &str) -> String {
 }
 
 /// Every card's `card_ident`, for compiling (rule `card-names`: idents become codes).
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Idents {
     by_ident: HashMap<String, Vec<CardId>>,
     by_code: HashMap<CardId, String>,
@@ -80,6 +80,16 @@ impl Idents {
         ids.sort_unstable();
         self.by_code.insert(id, ident);
         self.names.insert(id, name.to_string());
+    }
+
+    /// These, with `tokens`' names standing for them alone.
+    fn with_tokens(&self, tokens: &[(CardId, String)]) -> Self {
+        let mut me = self.clone();
+        for (id, name) in tokens {
+            me.by_ident.remove(&card_ident(name));
+            me.add(*id, name);
+        }
+        me
     }
 
     /// The card `ident` names; an error says why not.
@@ -112,6 +122,9 @@ impl Idents {
 pub struct SigilIds {
     pub sigils: HashSet<String>,
     pub curses: HashSet<String>,
+    /// The Tokens of `tokens.json`: (id, name). In a sigil or curse a name
+    /// is theirs before a card's ("Clone Token").
+    pub tokens: Vec<(CardId, String)>,
 }
 
 /// A `.dat` file and its `.idx`.
@@ -140,6 +153,7 @@ pub fn compile_all(sources: &[(String, String)], idents: &Idents, ids: &SigilIds
 /// `ids`: `None` leaves the sigils and curses out.
 fn compile_blocks(sources: &[(String, String)], idents: &Idents, ids: Option<&SigilIds>) -> Result<Compiled, Vec<Error>> {
     let mut errors = Vec::new();
+    let with_tokens = ids.map(|ids| idents.with_tokens(&ids.tokens));
     let mut sigils: Vec<(String, compile::CardCode, u16)> = Vec::new();
     let mut seen_sigils: HashMap<String, (String, u32)> = HashMap::new();
     // Each pair of files lists the sources it came from: a file of sigils
@@ -180,7 +194,7 @@ fn compile_blocks(sources: &[(String, String)], idents: &Idents, ids: Option<&Si
             // The amplified version is an entry of its own.
             let amplified = d.amplified.clone().map(|effects| (file::amplified_key(&d.ident), CardDef { effects, amplified: None, ..d.clone() }));
             for (key, def) in std::iter::once((d.ident.clone(), d.clone())).chain(amplified) {
-                match shared.expand(name, &def).and_then(|def| compile::compile_card(name, &def, idents)) {
+                match shared.expand(name, &def).and_then(|def| compile::compile_card(name, &def, with_tokens.as_ref().unwrap_or(idents))) {
                     Ok(c) => sigils.push((key, c, fi as u16)),
                     Err(e) => errors.push(e),
                 }
@@ -338,7 +352,7 @@ mod tests {
     }
 
     fn sigil_ids() -> SigilIds {
-        SigilIds { sigils: ["dark_orb", "light_orb"].map(String::from).into(), curses: ["frailty"].map(String::from).into() }
+        SigilIds { sigils: ["dark_orb", "light_orb"].map(String::from).into(), curses: ["frailty"].map(String::from).into(), tokens: Vec::new() }
     }
 
     fn compile_sigils(src: &str) -> Result<file::SigilFile, Vec<Error>> {

@@ -219,7 +219,7 @@
     "races": ["plant"],
     "atk": 800,
     "fusion": ["photosynthesis", "spring_growth", "pollinator"],
-    "effect_text": "Plant monsters you control gain 800 ATK. Each time a face-up Plant monster you control is destroyed: Gain LP equal to the ATK it had on the field, then Special Summon 1 \"Dandelion Token\" (Plant/EARTH/Level 3/ATK 1000/DEF 1000).",
+    "effect_text": "Plant monsters you control gain 800 ATK. Each time a face-up non-Token Plant monster you control is destroyed: Gain LP equal to the ATK it had on the field, then Special Summon 1 \"Dandelion Token\" (Plant/EARTH/Level 3/ATK 1000/DEF 1000).",
     "effects": [
       {"trigger": {"on": "whenever", "event": "monster_destroyed_face_up", "who": "you"}, "condition": [{"if": "trigger_left", "filter": {"race": "plant"}}], "operation": [{"op": "recover", "to": "you", "amount": {"left_atk": true}}, {"op": "token", "id": 190000058}]}
     ] },
@@ -231,7 +231,7 @@
     "atk": 600,
     "fusion": ["ancient_gear", "machine_duplication", "metal_coating"],
     "start": [{"op": "to_hand", "filter": {"ids": [68540058]}, "create": 68540058}],
-    "effect_text": "Add 1 \"Metalmorph\" to your starting hand. (This applies to all Machine King's Coating sigils.) Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" in Attack Position, with that monster's Level, Attribute and original ATK/DEF, and it is a Machine monster. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.",
+    "effect_text": "Once per Duel, during either player's Standby Phase, if you have \"Metalmorph\" in your Deck: Add it to your hand. (This applies to all Machine King's Coating sigils.) Machine monsters you control gain 600 ATK. Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" (Machine) in Attack Position, with that monster's Level, Attribute and original ATK/DEF. Each time a Machine monster you control destroys an opponent's monster by battle: Special Summon 1 monster that mentions \"Metalmorph\" from your hand or Deck, ignoring its Summoning conditions.",
     "effects": [
       {"ask": "Special Summon a \"Clone Token\" copy of a Machine monster you control?", "trigger": {"on": "end_phase"}, "optional": true, "condition": [{"if": "your_turn"}, {"if": "free_zones", "min": 1}], "choose": [{"name": "m", "filter": {"zone": ["monster"], "controller": "you", "race": "machine", "face_up": true}, "prompt": "Target a face-up Machine monster you control"}], "operation": [{"op": "token", "id": 86871615, "copy": {"select": "chosen", "name": "m"}, "original": true, "race": "machine"}]},
       {"trigger": {"on": "monster_destroys_by_battle"}, "condition": [{"if": "trigger_card", "filter": {"controller": "you", "kind": "monster", "race": "machine"}}, {"if": "free_zones", "min": 1}, {"if": "count", "filter": {"zone": ["hand", "deck"], "controller": "you", "ids": [24311372, 50705071, 64335804]}, "min": 1}], "operation": [{"op": "pick", "name": "m", "filter": {"zone": ["hand", "deck"], "controller": "you", "ids": [24311372, 50705071, 64335804]}, "prompt": "Choose a monster that mentions \"Metalmorph\" to Special Summon", "good": true}, {"op": "special_summon", "what": {"select": "chosen", "name": "m"}}, {"op": "shuffle_deck"}]}

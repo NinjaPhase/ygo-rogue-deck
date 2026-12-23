@@ -405,6 +405,8 @@ pub struct Duel {
     pub(super) normal_draw_used: Option<u32>,
     /// What the next Trap Card Special Summoned is (`as_trap_monster`).
     pub(super) trap_monster_next: Option<crate::state::TrapMonster>,
+    /// What the Tokens an effect Summons next are given.
+    pub(super) token_next: Option<TokenNext>,
     /// The link whose cost's `declare` is being answered, and the answer,
     /// for its cost (Array of Revealing Light).
     pub(super) cost_declare_link: Option<usize>,
@@ -624,6 +626,7 @@ impl Duel {
             normal_draw_given_up: None,
             normal_draw_used: None,
             trap_monster_next: None,
+            token_next: None,
             cost_declare_link: None,
             cost_declared: Vec::new(),
             lp_paid: [Vec::new(), Vec::new()],

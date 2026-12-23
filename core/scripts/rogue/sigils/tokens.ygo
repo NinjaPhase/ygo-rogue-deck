@@ -1,0 +1,54 @@
+// Sigils that Special Summon Tokens. The Tokens that are no real cards ("Moth
+// Token", "Dandelion Token" and the Machine "Clone Token") are in
+// assets/data/rogue/tokens.json.
+
+sigil moth_brood {
+    effect {
+        label: "Once per turn, during your Standby Phase, if you control a face-up Insect monster: Special Summon 1 \"Moth Token\" with the same Level and Type as the face-up Insect monster you control with the highest ATK, and half its ATK/DEF (rounded up).";
+        condition: [ during($user.standby_phase), count(face_up & race == INSECT, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [
+            select(face_up & race == INSECT & atk == max(atk, face_up & race == INSECT, $user.monster_zone), 1, $user.monster_zone, 1),
+            summon_tokens(moth_token, 1, position = choose, atk = ($out.1.atk + 1) / 2, def = ($out.1.def + 1) / 2, level = $out.1.level, race = $out.1)
+        ];
+    }
+}
+
+sigil pollinator {
+    effect {
+        label: "Once per turn, during your End Phase, if you control a face-up Plant monster: Special Summon 1 \"Moth Token\" (Insect/EARTH/Level 1/ATK 300/DEF 300) in Defense Position.";
+        condition: [ during($user.end_phase), count(face_up & race == PLANT, $user.monster_zone) > 0 ];
+        limit: once_per_turn;
+        resolve: [ summon_tokens(moth_token, 1, position = defense, atk = 300, def = 300, level = 1) ];
+    }
+}
+
+sigil machine_duplication {
+    effect {
+        label: "Once per turn, during your End Phase: You can target 1 face-up Machine monster you control; Special Summon 1 \"Clone Token\" (Machine) in Attack Position, with that monster's Level and Attribute, and half its ATK/DEF (rounded down).";
+        condition: [ during($user.end_phase) ];
+        optional: true;
+        prompt: "Special Summon 1 \"Clone Token\" with half the ATK/DEF of a Machine monster you control?";
+        limit: once_per_turn;
+        resolve: [
+            target(face_up & race == MACHINE, 1, $user.monster_zone, 1),
+            count(face_up & race == MACHINE, $target.1) > 0,
+            summon_tokens(clone_token, 1, position = attack, atk = $target.1.atk / 2, def = $target.1.def / 2, level = $target.1.level, attribute = $target.1)
+        ];
+    }
+}
+
+sigil token_defender {
+    effect {
+        label: "During your End Phase, if you control no monsters: Special Summon 1 \"Lamb Token\" (Beast/EARTH/Level 1/ATK 0/DEF 0) in Defense Position.";
+        condition: [ during($user.end_phase), count(card, $user.monster_zone) == 0 ];
+        resolve: [ summon_tokens(lamb_token, 1, position = defense) ];
+    }
+}
+
+sigil token_resonance {
+    effect {
+        label: "Tokens you control gain double the ATK and DEF from any card or sigil.";
+        continuous: [ gains_doubled(token & controlled) ];
+    }
+}

@@ -4620,6 +4620,10 @@ impl Duel {
                             _ => (0, 0),
                         };
                         *slot = Some((a + atk, d + def, turn));
+                        if !scaled {
+                            let (a, d) = m.turn_gains.filter(|&(_, _, t)| t == turn).map_or((0, 0), |(a, d, _)| (a, d));
+                            m.turn_gains = Some((a + atk.max(0), d + def.max(0), turn));
+                        }
                     }
                 }
             }
@@ -5099,7 +5103,11 @@ impl Duel {
                 let mut done = Vec::new();
                 // Ojama Trio: to the opponent's field.
                 let to = if flags & crate::script::op::TOKENS_TO_OPPONENT != 0 { opponent(me) } else { me };
-                if self.special_locked(me, ctx.card) || self.summon_banned(me, token) || self.cannot_place(to, token, true, &[]) {
+                // What a sigil gives them (`atk =`, `race =`...).
+                let given = self.token_next.unwrap_or_default();
+                let races = given.traits.races.map_or_else(|| self.races_in(to, Location::Monster, token), |b| super::stats::names_in(&crate::effects::ALL_RACES, b));
+                if self.special_locked(me, ctx.card) || self.summon_banned(me, token) || self.cannot_place_as(to, token, &races, true, &[]) {
+                    self.token_next = None;
                     st.stack.push(Value::Cards(done));
                     return true;
                 }
@@ -5114,6 +5122,9 @@ impl Duel {
                 }
                 // All at the same time: one summon.
                 let spawned_from = self.spawned.len();
+                self.token_next = None;
+                self.lasting.declares += 1;
+                let at = self.lasting.declares;
                 for _ in 0..n {
                     if !self.has_room(to, 0) {
                         break;
@@ -5124,6 +5135,10 @@ impl Duel {
                         false => position,
                     };
                     let Some(r) = self.summon_token(to, token, position, ctx.card, ev) else { break };
+                    if let Some(m) = self.field_card_mut(r).filter(|_| given != TokenNext::default()) {
+                        m.base_stats = given.stats;
+                        m.traits.push(crate::state::Traits { at, ..given.traits });
+                    }
                     if flags & crate::script::op::TOKENS_NO_TRIBUTE_SUMMON != 0
                         && let Some(uid) = self.field_card(r).map(|m| m.uid)
                     {

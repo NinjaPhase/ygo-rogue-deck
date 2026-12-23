@@ -4,6 +4,16 @@
 use super::*;
 use crate::script::op::rule;
 
+/// The names in `list` whose bit is set.
+pub(super) fn names_in(list: &[&str], bits: u32) -> Vec<String> {
+    list.iter().enumerate().filter(|(i, _)| bits >> i & 1 != 0).map(|(_, x)| x.to_string()).collect()
+}
+
+/// The bits of `names` in `list`.
+pub(super) fn bits_of(list: &[&str], names: &[String]) -> u32 {
+    list.iter().enumerate().filter(|(_, x)| names.iter().any(|n| n.eq_ignore_ascii_case(x))).fold(0, |b, (i, _)| b | 1 << i)
+}
+
 /// What sigils give a Trap Monster, and its `own`.
 fn with_own(made: Option<Vec<String>>, own: &str) -> Vec<String> {
     let mut all = made.unwrap_or_default();
@@ -66,7 +76,7 @@ impl Duel {
         // Cipher Soldier: during this damage calculation only, on top of
         // whatever sets the ATK (Fairy Box).
         let calc: i32 = match self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
-            Some(m) => m.boosts.iter().filter(|&&(_, _, t)| t == super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| if k == 0 { a } else { d }).sum(),
+            Some(m) => m.boosts.iter().filter(|&&(_, _, t)| t == super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| self.gained(r, if k == 0 { a } else { d })).sum(),
             None => 0,
         };
         (self.stat_before_calc(r, k) + calc).max(0)
@@ -196,6 +206,9 @@ impl Duel {
             Some(per) => self.script_count(r.player, r, per),
             None => base,
         };
+        // Token Resonance: each gain, again for each copy.
+        let times = 1 + self.double_gains(r);
+        let more = |n: i32| if n > 0 { n * times } else { n };
         let equips: i32 = self
             .equips_of(r)
             .into_iter()
@@ -203,7 +216,7 @@ impl Duel {
             .filter(|&(_, eq)| !self.negated_at(eq))
             .filter_map(|(_, eq)| self.field_card(eq))
             .filter(|f| f.position.is_face_up())
-            .map(|f| f.script_equip[k])
+            .map(|f| more(f.script_equip[k]))
             .sum();
         // Gained till the end of this turn (Rush Recklessly).
         let turn: i32 = self
@@ -211,11 +224,12 @@ impl Duel {
             .and_then(|m| m.turn_boost)
             .filter(|&(_, _, t)| t == self.turn)
             .map_or(0, |(a, d, _)| if k == 0 { a } else { d });
+        let turn = turn + (times - 1) * self.field_card(r).and_then(|m| m.turn_gains).filter(|&(_, _, t)| t == self.turn).map_or(0, |(a, d, _)| if k == 0 { a } else { d });
         // Past this turn (Bazoo the Soul-Eater, Zombyra the Dark).
         let lasting: i32 = self
             .field_card(r)
-            .map_or(0, |m| m.boosts.iter().filter(|&&(_, _, t)| self.turn <= t && t != super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| if k == 0 { a } else { d }).sum());
-        let equips = equips + turn + lasting + if k == 0 { self.tributed_atk(r) + self.union_attack_bonus(r) } else { 0 };
+            .map_or(0, |m| m.boosts.iter().filter(|&&(_, _, t)| self.turn <= t && t != super::script::DAMAGE_CALC_BOOST).map(|&(a, d, _)| more(if k == 0 { a } else { d })).sum());
+        let equips = equips + turn + lasting + if k == 0 { more(self.tributed_atk(r)) + more(self.union_attack_bonus(r)) } else { 0 };
         let races = self.races_of(r);
         let attributes = self.attributes_of(r);
         let field: i32 = self
@@ -242,6 +256,7 @@ impl Duel {
                 }
                 _ => None,
             })
+            .map(more)
             .sum();
         // Reverse Trap: what adds or subtracts is reversed till the end of
         // the turn, the End Phase included (ygopro's `RESET_PHASE+PHASE_END`);
@@ -282,7 +297,7 @@ impl Duel {
         };
         // A "?" ATK or DEF is nothing until its card says what it is
         // (Megarock Dragon, The Wicked Eraser).
-        let total = (base.max(0) + sign * (equips + field + half_target + mirage) + scaled + switched).max(0);
+        let total = (base.max(0) + sign * (equips + field + more(half_target) + more(mirage)) + scaled + switched).max(0);
         // The Wicked Dreadroot: every monster but it, last of all.
         let total = self.live_rules(rule::HALVES_OTHER_MONSTERS).into_iter().filter(|&(at, _)| at != r).fold(total, |a, _| (a + 1) / 2);
         // Dark Artist: attacked by a monster of those Attributes, its DEF
@@ -394,6 +409,7 @@ impl Duel {
             None if copied.is_some() => copied.map_or(0, |c| c.level),
             None => self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.level),
         };
+        let level = self.given(r, |t| t.level).map_or(level, |(_, n)| n);
         // Ancient Dragon: the Levels it gained on the field.
         let level = level.saturating_add(self.field_card(r).filter(|_| r.loc == Location::Monster).map_or(0, |m| m.level_up));
         // Shadow of Anubis: "Sphinx" monsters in the hand.
@@ -446,14 +462,15 @@ impl Duel {
 
     fn races_without_field_spells(&self, r: CardRef) -> Vec<String> {
         // A card on the field came after the sigils.
-        if let Some(t) = self.replaced_race(r) {
-            return vec![crate::effects::RACES[t].to_string()];
+        if let Some(all) = self.replaced_race(r) {
+            return all;
         }
         let made = self.made_at(r, crate::script::op::everywhere::RACE);
         if r.loc == Location::Monster && self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
-            // A Trap Monster's own is added to what sigils give.
+            // A Trap Monster's own is added to what sigils give; a copying
+            // Token's replaces it.
             if let Some(t) = self.trap_monster_at(r) {
-                return with_own(made, crate::effects::ALL_RACES[t.race as usize]);
+                return with_own(made.filter(|_| !self.is_token_at(r)), crate::effects::ALL_RACES[t.race as usize]);
             }
             // Perfect Adaptation.
             if made.is_none() && self.every_type(r) {
@@ -463,22 +480,53 @@ impl Duel {
         made.unwrap_or_else(|| self.card_at(r).and_then(|id| self.card(id)).and_then(|c| c.race.clone()).into_iter().collect())
     }
 
-    /// The Type a card's effect replaces those of the face-up monster at `r`
+    /// The Types an effect replaces those of the face-up monster at `r`
     /// with, if one does.
-    fn replaced_race(&self, r: CardRef) -> Option<usize> {
+    fn replaced_race(&self, r: CardRef) -> Option<Vec<String>> {
         if r.loc != Location::Monster || !self.field_card(r).is_some_and(|m| m.position.is_face_up()) {
             return None;
         }
         // D. Tribe: this turn. Parasite Paracide: its controller's monsters.
         // DNA Surgery.
-        self.turn_race(r.player).or_else(|| self.side_race(r.player)).or_else(|| self.declared_race().filter(|_| !self.unaffected(r)))
+        if let Some(t) = self.turn_race(r.player).or_else(|| self.side_race(r.player)) {
+            return Some(vec![crate::effects::RACES[t].to_string()]);
+        }
+        let declared = self.declared_race().filter(|_| !self.unaffected(r)).map(|(at, d)| (at, vec![crate::effects::RACES[d].to_string()]));
+        let given = self.given(r, |t| t.races).map(|(at, m)| (at, names_in(&crate::effects::ALL_RACES, m)));
+        declared.into_iter().chain(given).max_by_key(|&(at, _)| at).map(|(_, all)| all)
+    }
+
+    fn is_token_at(&self, r: CardRef) -> bool {
+        self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_token())
+    }
+
+    /// The last of what the face-up monster at `r` was given now
+    /// (`FieldCard::traits`) that has `of`, and when.
+    fn given<T>(&self, r: CardRef, of: impl Fn(&crate::state::Traits) -> Option<T>) -> Option<(u32, T)> {
+        let m = self.field_card(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up())?;
+        m.traits.iter().rev().filter(|t| t.until.is_none_or(|turn| turn == self.turn)).find_map(|t| Some((t.at, of(t)?)))
+    }
+
+    /// How many sigils double what the monster at `r` gains (Token
+    /// Resonance).
+    fn double_gains(&self, r: CardRef) -> i32 {
+        if self.no_sigils() {
+            return 0;
+        }
+        let holds = |at: CardRef, c: &Continuous| matches!(*c, Continuous::Rule { kind: rule::DOUBLE_GAINS, pred } if self.script_pred_on(at, pred, r));
+        (0..2).flat_map(|p| self.sigil_effects(p)).filter(|&(at, c)| holds(at, c)).count() as i32
+    }
+
+    /// `n` ATK or DEF, as the monster at `r` gains it.
+    fn gained(&self, r: CardRef, n: i32) -> i32 {
+        if n > 0 { n * (1 + self.double_gains(r)) } else { n }
     }
 
     /// The Type a face-up `race_becomes(declared())` card declared (DNA
     /// Surgery), looked at directly (not through `continuous`, which reads
     /// Types).
-    fn declared_race(&self) -> Option<usize> {
-        self.last_declared(Continuous::RaceDeclared, crate::effects::RACES.len()).map(|(_, d)| d)
+    fn declared_race(&self) -> Option<(u32, usize)> {
+        self.last_declared(Continuous::RaceDeclared, crate::effects::RACES.len())
     }
 
     /// What the face-up Spell/Trap with the rule `rule` that declared last
@@ -610,11 +658,13 @@ impl Duel {
             // is face-up.
             let own = equip(r);
             let given = self.equips_of(r).into_iter().filter_map(|(_, eq)| equip(eq)).chain(own).chain(self.declared_attribute());
-            if let Some((_, d)) = given.max_by_key(|&(at, _)| at).filter(|_| !self.unaffected(r)) {
-                return vec![crate::effects::ATTRIBUTES[d].to_string()];
+            let given = given.max_by_key(|&(at, _)| at).filter(|_| !self.unaffected(r)).map(|(at, d)| (at, vec![crate::effects::ATTRIBUTES[d].to_string()]));
+            let own = self.given(r, |t| t.attributes).map(|(at, m)| (at, names_in(&crate::effects::ALL_ATTRIBUTES, m.into())));
+            if let Some((_, all)) = given.into_iter().chain(own).max_by_key(|&(at, _)| at) {
+                return all;
             }
             if let Some(t) = self.trap_monster_at(r) {
-                return with_own(made, crate::effects::ALL_ATTRIBUTES[t.attribute as usize]);
+                return with_own(made.filter(|_| !self.is_token_at(r)), crate::effects::ALL_ATTRIBUTES[t.attribute as usize]);
             }
             // Perfect Adaptation.
             if made.is_none() && self.every_type(r) {

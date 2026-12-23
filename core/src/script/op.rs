@@ -1316,6 +1316,15 @@ pub mod calls {
         // ... and their Level, while they stay face-up (Perfect
         // Adaptation).
         ("copy_monster", "cc", 'n'),
+        // Those monsters' name, Types, Attributes, Level and original
+        // ATK/DEF become the face-up second one's this turn (Scapegoat
+        // Pasture).
+        ("become_monster_this_turn", "cc", 'n'),
+        // What the next `summon_tokens` gives its Tokens (its options).
+        ("next_token_stats", "ii", 'n'),
+        ("next_token_level", "i", 'n'),
+        ("next_token_race", "c", 'n'),
+        ("next_token_attribute", "c", 'n'),
         // Those monsters used the effect the sigil gives each of them this
         // turn (Jin Trio; the filter `gift_unused`).
         ("use_gift", "c", 'n'),
@@ -1919,6 +1928,9 @@ pub mod rule {
     /// for are also each Type a face-up Field Spell gives ATK/DEF to (Cold
     /// Blood).
     pub const FIELD_SPELL_TYPES: u16 = 247;
+    /// `gains_doubled(<filter>)`: a sigil's; monsters it holds for gain
+    /// twice the ATK and DEF from any card or sigil (Token Resonance).
+    pub const DOUBLE_GAINS: u16 = 251;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2088,6 +2100,7 @@ pub mod rule {
         ("ritual_spells_need_no_tributes", FREE_RITUAL_SPELLS),
         ("may_stay_on_field", MAY_STAY_ON_FIELD),
         ("field_spell_types", FIELD_SPELL_TYPES),
+        ("gains_doubled", DOUBLE_GAINS),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),

@@ -89,6 +89,23 @@ pub struct Copied {
     pub level: u8,
 }
 
+/// Level, Types and Attributes a face-up monster was given: a Token by the
+/// sigil that Summoned it, or Tokens that copy a monster (Scapegoat Pasture).
+/// What isn't given stays as it is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Traits {
+    pub level: Option<u8>,
+    /// A bit for each of `effects::ALL_RACES`.
+    pub races: Option<u32>,
+    /// A bit for each of `effects::ALL_ATTRIBUTES`.
+    pub attributes: Option<u8>,
+    /// Till the end of that turn; `None`: while it is face-up.
+    pub until: Option<u32>,
+    /// When, by the count of `FieldCard::declared_at`: the last of these
+    /// and of what cards declare counts.
+    pub at: u32,
+}
+
 /// A card that is on the field. Spells/traps use `FaceDownDefense` for "set"
 /// and `FaceUpAttack` for "face-up".
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -131,6 +148,9 @@ pub struct FieldCard {
     /// ATK and DEF are `base_stats`).
     #[serde(default)]
     pub copied: Option<Copied>,
+    /// What it was given, in order.
+    #[serde(default)]
+    pub traits: Vec<Traits>,
     /// The name it has this turn (Mimicry).
     #[serde(default)]
     pub name_turn: Option<(CardId, u32)>,
@@ -279,6 +299,10 @@ pub struct FieldCard {
     /// def, until = end_of_turn)`: Rush Recklessly).
     #[serde(default)]
     pub turn_boost: Option<(i32, i32, u32)>,
+    /// What of `turn_boost` were gains, without the losses (Token
+    /// Resonance doubles them).
+    #[serde(default)]
+    pub turn_gains: Option<(i32, i32, u32)>,
     /// Levels it has gained on the field (`raise_level`: Ancient Dragon).
     #[serde(default)]
     pub level_up: u8,
@@ -496,6 +520,7 @@ impl FieldCard {
             flipped_turn: None,
             base_stats: None,
             copied: None,
+            traits: Vec::new(),
             name_turn: None,
             treated_as: Vec::new(),
             unaffected_until: None,
@@ -537,6 +562,7 @@ impl FieldCard {
             counters: 0,
             spell_counters: 0,
             turn_boost: None,
+            turn_gains: None,
             level_up: 0,
             boosts: Vec::new(),
             host: None,
@@ -583,6 +609,7 @@ impl FieldCard {
         self.dealt_direct_damage = None;
         self.base_stats = None;
         self.copied = None;
+        self.traits.clear();
         self.name_turn = None;
         self.treated_as.clear();
         self.unaffected_until = None;

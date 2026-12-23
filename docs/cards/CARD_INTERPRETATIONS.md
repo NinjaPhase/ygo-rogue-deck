@@ -3105,5 +3105,33 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   for the boost at once. Ominous Clock counts every turn of every Duel, both
   players', this turn included, while the run has it. A Duel that is lost or
   left counts nothing toward another. As upstream. (user)
+- `given-tokens` - The ATK/DEF a sigil gives its Token are its original
+  ATK/DEF, read from the field as the effect resolves; what changes ATK/DEF
+  then adds to them. The Level, Type and Attribute it is given replace the
+  printed ones and those a sigil gives its player's monsters (Attribute
+  Transplants, DNA Rewrite), but a Type or Attribute declared later by a card
+  (DNA Surgery) replaces them. They stay while the Token is face-up. A Token
+  that copies a monster by a card (Cloning, Physical Double) is the same. As
+  upstream. (user)
+- `clone-token` - Machine Duplication and Machine King's Coating make their
+  own "Clone Token", always a Machine; Cloning's is another. Level 1 when the
+  monster has no Level. As upstream. (user)
+- `moth-brood` - The Insect with the highest ATK is known without asking; if
+  several share it, their player picks one. Half its ATK/DEF is rounded up,
+  Machine Duplication's half is rounded down. The Token is EARTH. As upstream,
+  which takes the first of a tie. (user)
+- `eternal-garden` - Each face-up Plant destroyed, by battle or effect, gives
+  its own LP and Token; a face-down one gives nothing, and neither does a
+  Token (else the Dandelion Token would replace itself for ever). The LP are
+  gained even with no free Monster Zone. As upstream. (user)
+- `scapegoat-pasture` - Its Sheep Tokens have none of Scapegoat's
+  restrictions: they can be Tributed for a Tribute Summon and change position.
+  In its player's Standby Phase they must pick a monster if they control a
+  face-up Token; it may be one of the Tokens. A Token Summoned later that turn
+  isn't changed. As upstream. (user)
+- `token-resonance` - Each gain counts again: Equip Cards, Field Spells, other
+  sigils, this turn's and lasting gains. Losses, "becomes" and doubled ATK
+  (Limiter Removal) count once. Two copies give the gains three times, not
+  four. As upstream. (user)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)
