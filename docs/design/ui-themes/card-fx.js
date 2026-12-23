@@ -20,7 +20,7 @@
 
   // ---------------------------------------------------------------- the board
   const ID = { dm: 46986414, bewd: 89631139, skull: 70781052, jinn: 97590747, elf: 69140098, sangan: 26202165, kuriboh: 40640057, bug: 54652250, breaker: 71413901, gaia: 6368038, curse: 28279543, haunted: 97077563, champion: 66889139, bls: 5405694, lady: 7572887, faith: 31560081, sheep: 73915052, celtic: 91152256,
-    reborn: 83764718, pot: 55144522, hole: 53129443, raigeki: 12580477, mst: 5318639, mirror: 44095762, jammer: 77414722, tools: 3819470, poly: 24094653, blackRitual: 55761792, scapegoat: 73915051, axe: 40619825, umi: 22702055, yami: 59197169, heart: 4031928, compulsory: 94192409, rush: 70046172, hinotama: 46130346, keto: 84257639, fissure: 66788016, gemini: 69140098, dark: 37120512, drak: 69954399 };
+    reborn: 83764718, pot: 55144522, hole: 53129443, raigeki: 12580477, mst: 5318639, mirror: 44095762, jammer: 77414722, tools: 3819470, poly: 24094653, blackRitual: 55761792, scapegoat: 73915051, axe: 40619825, umi: 22702055, yami: 59197169, heart: 4031928, compulsory: 94192409, rush: 70046172, hinotama: 46130346, keto: 84257639, fissure: 66788016, gemini: 69140098, dark: 37120512, drak: 69954399, nuzzler: 99597615, pendant: 65169794, unicorn: 64047146, potion: 50152549, brutal: 82432018, accursed: 56948373, bow: 95638658 };
   // Monsters: ATK, DEF.
   const ST = { [ID.dm]: [2500, 2100], [ID.bewd]: [3000, 2500], [ID.skull]: [2500, 1200], [ID.jinn]: [1800, 1000], [ID.elf]: [1900, 900], [ID.sangan]: [1000, 600], [ID.kuriboh]: [300, 200], [ID.bug]: [450, 600], [ID.breaker]: [1600, 1000], [ID.gaia]: [2300, 2100], [ID.curse]: [2000, 1500], [ID.champion]: [2600, 2100], [ID.bls]: [3000, 2500], [ID.lady]: [1500, 1600], [ID.faith]: [300, 400], [ID.sheep]: [0, 0], [ID.celtic]: [1400, 1200] };
   // 'ym2': your third Monster Zone. y / o: whose; m / s: Monster, Spell & Trap;
@@ -120,7 +120,7 @@
     if (a <= 0) return;
     const q = at(s), [x, y] = P(q.x, q.y + 64, 1), w = 41;
     g.save(); g.globalAlpha = a; g.fillStyle = 'rgba(2, 14, 20, .92)'; g.fillRect(x - w, y - 8, w * 2, 16); g.strokeStyle = color || (q.side > 0 ? 'rgba(25, 240, 255, .45)' : 'rgba(255, 43, 214, .5)'); g.lineWidth = 1; g.strokeRect(x - w, y - 8, w * 2, 16);
-    g.font = "12px 'Share Tech Mono'"; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = color || '#e6fbff'; g.fillText(`${Math.round(atk)}/${Math.round(def)}`, x, y + 1); g.restore();
+    g.font = "12px 'Share Tech Mono'"; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = color || '#e6fbff'; g.fillText([atk, def].map(v => (v < 0 ? '?' : Math.round(v))).join('/'), x, y + 1); g.restore();
   }
   // The card's artwork as a soft-edged hologram.
   const holo = {};
@@ -165,15 +165,16 @@
             if (mir > 0) { const A = P(-265, 6, 0), B = P(265, 6, 0), h = 150 * outC(seg(t, 420, 580)); add(() => { const gr = g.createLinearGradient(0, A[1], 0, A[1] - h); gr.addColorStop(0, rgba('#bfe8ff', .5 * mir)); gr.addColorStop(1, rgba(K.trap.a, .12 * mir)); poly([A, B, [B[0], B[1] - h], [A[0], A[1] - h]], gr); line([A, [A[0], A[1] - h], [B[0], B[1] - h], B, A], rgba('#e8f8ff', mir), 2.4); for (let i = 0; i < 7; i++) { const x = lerp(A[0], B[0], (i / 7 + t / 2600) % 1); line([[x, A[1]], [x + 34, A[1] - h]], rgba('#ffffff', .35 * mir), 5); } const [x] = P(o.x, 0); hexShield(x, A[1] - 44, t - 620, '#bfe8ff'); for (const s of ['om1', 'om3']) { const q = at(s), b = P(q.x, q.y, 14), a = env(t, 860, 900, 990, 1160), S = [x, A[1] - 46], k = outC(seg(t, 860, 980)), E = [lerp(S[0], b[0], k), lerp(S[1], b[1], k)]; line([S, E], rgba(K.trap.a, a * .6), 18); line([S, E], rgba('#ffffff', a), 6); dot(b[0], b[1], 110, K.trap.b, env(t, 960, 1000, 1010, 1240)); } }); }
           } }; };
   // A strip across the screen: the artwork, name, Level stars, ATK and DEF.
-  function cutin(t, id, name, level, [atk, def], CY) {
+  function cutin(t, id, name, level, [atk, def], CY, face = .42) {
+    const say = v => (v < 0 ? '?' : v), size = Math.min(42, 640 / (.86 * Math.max(...name.map(s => s.length))));
       const o = outC(seg(t, 0, 200)), c = inC(seg(t, 1240, 1400)), a = o * (1 - c); if (a <= 0) return;
       const h = 176 * o * (1 - c), y0 = 390 - h, y1 = 390 + h, im = images[`a${id}`]; g.save(); g.beginPath(); g.moveTo(0, y0 + 34); g.lineTo(1280, y0 - 34); g.lineTo(1280, y1 - 34); g.lineTo(0, y1 + 34); g.closePath(); g.clip();
-      g.fillStyle = '#031823'; g.fillRect(0, 0, 1280, 800); const w = 940 + t * .05, x = lerp(620, 380, outC(seg(t, 0, 420))) - (t - 420) * .03; g.drawImage(im, x, 390 - w * .42, w, w);
+      g.fillStyle = '#031823'; g.fillRect(0, 0, 1280, 800); const w = 940 + t * .05, x = lerp(620, 380, outC(seg(t, 0, 420))) - (t - 420) * .03; g.drawImage(im, x, clamp(390 - w * face, 566 - w, 214), w, w);
       const gr = g.createLinearGradient(x, 0, x + 300, 0); gr.addColorStop(0, '#031823'); gr.addColorStop(1, 'rgba(3, 24, 35, 0)'); g.fillStyle = gr; g.fillRect(0, 0, x + 300, 800); g.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 40; i++) { const l = 120 + rnd(91, i) * 300, q = ((rnd(91, i, 1) * 1900 - t * (1.4 + rnd(91, i, 2) * 2)) % 1900 + 1900) % 1900 - 300; g.fillStyle = rgba(i % 3 ? CY : '#ffffff', .22); g.fillRect(q, lerp(180, 600, rnd(91, i, 3)), l, 1 + rnd(91, i, 4) * 3); }
       g.restore(); add(() => { for (const y of [y0, y1]) { line([[0, y + 34], [1280, y - 34]], rgba(CY, .4), 10); line([[0, y + 34], [1280, y - 34]], '#ffffff', 2.5); } });
-      g.save(); g.globalAlpha = seg(t, 160, 300) * (1 - c); g.translate(lerp(-40, 60, outC(seg(t, 160, 380))), 0); g.transform(1, -.053, -.1, 1, 0, 0); g.textBaseline = 'middle'; g.font = '900 42px Orbitron'; g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = 'rgba(2, 10, 16, .9)'; name.forEach((s, i) => { g.strokeText(s, 40, 372 + i * 48); g.fillStyle = i ? '#fff' : CY; g.fillText(s, 40, 372 + i * 48); });
-      g.font = '800 22px Orbitron'; g.strokeText(`ATK ${atk} / DEF ${def}`, 40, 474); g.fillStyle = '#ffd34d'; g.fillText(`ATK ${atk} / DEF ${def}`, 40, 474);
+      g.save(); g.globalAlpha = seg(t, 160, 300) * (1 - c); g.translate(lerp(-40, 60, outC(seg(t, 160, 380))), 0); g.transform(1, -.053, -.1, 1, 0, 0); g.textBaseline = 'middle'; g.font = `900 ${size}px Orbitron`; g.lineWidth = 8; g.lineJoin = 'round'; g.strokeStyle = 'rgba(2, 10, 16, .9)'; name.forEach((s, i) => { g.strokeText(s, 40, 372 + i * 48); g.fillStyle = i ? '#fff' : CY; g.fillText(s, 40, 372 + i * 48); });
+      g.font = '800 22px Orbitron'; g.strokeText(`ATK ${say(atk)} / DEF ${say(def)}`, 40, 474); g.fillStyle = '#ffd34d'; g.fillText(`ATK ${say(atk)} / DEF ${say(def)}`, 40, 474);
       for (let i = 0; i < level; i++) { const u = t - 380 - i * 50, k = outBack(seg(u, 0, 160)); if (u < 0) continue; const X = 56 + i * 36, R = 15 * k * (1 + 1.6 * (1 - seg(u, 0, 160))), pts = Array.from({ length: 10 }, (_, j) => { const q = -Math.PI / 2 + j * Math.PI / 5, r = j % 2 ? R * .45 : R; return [X + Math.cos(q) * r, 324 + Math.sin(q) * r]; }); poly(pts, '#ffd34d'); add(() => dot(X, 324, 30, '#ffd34d', env(u, 0, 80, 100, 320))); } g.restore();
   }
   const KIT = { G: () => g, K, ID, BOARD, FACE, at, lie, hand, lerpPose, img, turned, stand, mid3, zoneGlow, pillar, seal, gate, land, lights, tag, frame, motes, plate, hologram, activation, onPile, num, starAt, bring, offers, cutin, ST };
@@ -454,7 +455,7 @@
   function num(s, x, y, color, a, t) { if (a <= 0) return; const z = 42 * outBack(seg(t, 0, 160)); g.save(); g.globalAlpha = a; g.translate(x, y - 14 * outC(seg(t, 0, 700))); g.transform(1, 0, -.12, 1, 0, 0); g.font = `900 ${z}px Orbitron`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(2, 8, 12, .92)'; g.strokeText(s, 0, 0); g.fillStyle = color; g.fillText(s, 0, 0); g.restore(); }
 
   // ---------------------------------------------------------------- options
-  const opt = { fx: FX[Q.get('fx')] ? Q.get('fx') : 'normal', v: Q.get('v') || '', c: Q.get('c') || '', show: Q.has('v') ? 'all' : 'chosen', bg: Q.get('bg') || 'dark', reduced: Q.get('reduced') || 'off', sound: Q.get('sound') || 'on', speed: '1', mode: 'once', vol: .6 };
+  const opt = { fx: FX[Q.get('fx')] ? Q.get('fx') : 'normal', v: Q.get('v') || '', c: Q.get('c') || '', a: Q.get('a') || '', show: Q.has('v') ? 'all' : 'chosen', bg: Q.get('bg') || 'dark', reduced: Q.get('reduced') || 'off', sound: Q.get('sound') || 'on', speed: '1', mode: 'once', vol: .6 };
   const freezeAt = Q.has('freeze') ? +Q.get('freeze') : null;
   const pick = (box, key, then) => { const pills = [...box.querySelectorAll('.pill')], show = () => pills.forEach(b => b.classList.toggle('on', b.dataset.v === opt[key])); pills.forEach(b => { b.onclick = () => { opt[key] = b.dataset.v; show(); then?.(); }; }); show(); };
   const again = () => build().then(play);
@@ -463,11 +464,13 @@
   $('vol').oninput = e => { opt.vol = e.target.value / 100; };
   const groups = [...new Set(Object.values(FX).map(f => f.group))];
   $('groups').innerHTML = groups.map(n => `<div class="bar"><span class="lab-l">${n}</span><span class="fxs">${Object.entries(FX).filter(([, f]) => f.group === n).map(([k, f]) => `<button class="pill" data-v="${k}">${f.name}</button>`).join('')}</span></div>`).join('');
-  $('groups').onclick = e => { const b = e.target.closest('.pill'); if (b) { opt.fx = b.dataset.v; opt.v = opt.c = ''; again(); } };
+  $('groups').onclick = e => { const b = e.target.closest('.pill'); if (b) { opt.fx = b.dataset.v; opt.v = opt.c = opt.a = ''; again(); } };
+  $('opt-a').innerHTML = window.CARD_FX_ACES.map(([who, l]) => `<optgroup label="${who}">${l.map(m => `<option value="${m[0]}">${m[1]}</option>`).join('')}</optgroup>`).join('');
+  $('opt-a').onchange = e => { opt.a = e.target.value; opt.c = FX[opt.fx].ideas[opt.v][4][opt.a].from; again(); };
   function showPick() {
     const f = FX[opt.fx]; document.querySelectorAll('#groups .pill').forEach(b => b.classList.toggle('on', b.dataset.v === opt.fx));
     const pills = o => o.map(([k, n]) => `<button class="pill" data-v="${k}">${n}</button>`).join(''), c = casesOf(opt.fx, opt.v), at0 = CHOSEN[opt.fx].indexOf(opt.v);
-    $('opt-v').innerHTML = pills(shown(opt.fx).map(v => [v, (CHOSEN[opt.fx][0] === v ? '★ ' : '') + f.v[v]])); pick($('opt-v'), 'v', again); $('case').hidden = !c; $('opt-c').innerHTML = c ? pills(Object.entries(c)) : ''; pick($('opt-c'), 'c', again);
+    $('opt-v').innerHTML = pills(shown(opt.fx).map(v => [v, (CHOSEN[opt.fx][0] === v ? '★ ' : '') + f.v[v]])); pick($('opt-v'), 'v', again); $('case').hidden = !c; $('opt-c').innerHTML = c ? pills(Object.entries(c)) : ''; pick($('opt-c'), 'c', again); $('who').hidden = !f.ideas?.[opt.v]?.[4];
     $('about').innerHTML = `<p><b>Today</b>${f.today}</p><p><b>${f.v[opt.v]}</b>${at0 === 0 ? 'Chosen. ' : at0 > 0 ? 'Kept for single cards. ' : ''}${f.ideas?.[opt.v]?.[1] || f.note[opt.v] || f.note}</p>`;
   }
 
@@ -494,10 +497,13 @@
   // ---------------------------------------------------------------- building a scene
   let building = 0;
   async function build() {
-    const mine = ++building; stop(); const f = FX[opt.fx]; if (!shown(opt.fx).includes(opt.v)) opt.v = CHOSEN[opt.fx][0]; const cs = casesOf(opt.fx, opt.v); if (!cs?.[opt.c]) opt.c = cs ? Object.keys(cs)[0] : ''; showPick();
-    const idea = f.ideas?.[opt.v], s = idea ? idea[2](opt.c) : f.make(opt.v, opt.c); s.board ||= BOARD; const ids = [...new Set([...f.cards, ...(s.show ? [s.show] : []), ...(f.extra || []), ...Object.values(s.board), ...Object.values(s.handSet || {})].filter(i => i !== 'back'))];
+    const mine = ++building; stop(); const f = FX[opt.fx]; if (!shown(opt.fx).includes(opt.v)) opt.v = CHOSEN[opt.fx][0]; const cs = casesOf(opt.fx, opt.v); if (!cs?.[opt.c]) opt.c = cs ? Object.keys(cs)[0] : '';
+    // The chosen monster, unless it can't come from there.
+    const [, , , , who, can] = FX[opt.fx].ideas?.[opt.v] || []; if (!who?.[opt.a] || !can(who[opt.a], opt.c)) opt.a = ''; showPick();
+    const idea = f.ideas?.[opt.v], s = idea ? idea[2](opt.c, opt.a) : f.make(opt.v, opt.c); s.board ||= BOARD; const ids = [...new Set([...f.cards, ...(s.show ? [s.show] : []), ...(f.extra || []), ...Object.values(s.board), ...Object.values(s.handSet || {})].filter(i => i !== 'back'))];
     const want = [['back', `${window.TEX}/cover.png`], ...ids.map(i => [`c${i}`, `${window.CARDS}/${i}.png`]), ...[...new Set([...(s.art || []), ...[ID.pot, ID.bewd].filter(i => ids.includes(i))])].map(i => [`a${i}`, `${window.IMG}/cards_cropped/${i}.jpg`])];
     const got = await Promise.all(want.map(async ([k, u]) => [k, images[k]?.width ? images[k] : await load(u)])); if (mine !== building) return; for (const [k, i] of got) images[k] = i;
+    if (!$('who').hidden) $('opt-a').value = opt.a || s.show;
     S = s; S.rest = Object.keys(S.board).filter(k => !(S.own || []).includes(k));
     // The battle mockup with an empty field: the cards on it are drawn here.
     const keep = D.battle, none = [null, null, null, null, null], h = [ID.skull, ID.hinotama, ID.celtic, 17358176, ID.bewd]; if (S.handCard) h[list(S.hand)[0]] = S.handCard; Object.entries(S.handSet || {}).forEach(([k, i]) => { h[k] = i; }); if (opt.fx === 'set') h[2] = ID.mirror;
@@ -517,7 +523,7 @@
   function resume() { if (!S) return; if (pos >= S.end) pos = 0; cancelAnimationFrame(raf); playing = true; last = performance.now(); due = (S.sounds || []).filter(s => s[0] >= pos).sort((a, b) => a[0] - b[0]); $('pause').textContent = 'Pause'; raf = requestAnimationFrame(tick); }
   function play() { if (freezeAt !== null || !S) return; stop(); pos = 0; resume(); }
   // On to the next case, then the next idea, then the next effect.
-  function next(d = 1) { const all = Object.keys(FX).flatMap(k => shown(k).flatMap(v => Object.keys(casesOf(k, v) || { '': '' }).map(c => [k, v, c]))), i = all.findIndex(([k, v, c]) => k === opt.fx && v === opt.v && c === opt.c); [opt.fx, opt.v, opt.c] = all[(i + d + all.length) % all.length]; return again(); }
+  function next(d = 1) { const all = Object.keys(FX).flatMap(k => shown(k).flatMap(v => Object.keys(casesOf(k, v) || { '': '' }).map(c => [k, v, c]))), i = all.findIndex(([k, v, c]) => k === opt.fx && v === opt.v && c === opt.c); opt.a = ''; [opt.fx, opt.v, opt.c] = all[(i + d + all.length) % all.length]; return again(); }
   function tick(now) {
     if (!playing) return; pos += Math.min(60, now - last) * +opt.speed; last = now; while (due.length && due[0][0] <= pos) sound(due.shift());
     if (pos >= S.end + (opt.mode === 'once' ? 0 : 500)) { if (opt.mode === 'loop') return play(); if (opt.mode === 'tour') return void next(); playing = false; seek(S.end); $('pause').textContent = 'Resume'; return; }
@@ -532,6 +538,6 @@
   function fit() { $('host').style.transform = `scale(${$('stage').clientWidth / 1280})`; } addEventListener('resize', fit); fit();
 
   // For card_fx_shoot.py.
-  window.LAB = { all: () => Object.entries(FX).map(([k, f]) => [k, f.group, f.name, f.v, Object.fromEntries(Object.keys(f.v).map(v => [v, casesOf(k, v) || { '': '' }])), CHOSEN[k]]), set: async o => { Object.assign(opt, { show: 'all' }, o); await build(); return S.end; }, seek };
+  window.LAB = { all: () => Object.entries(FX).map(([k, f]) => [k, f.group, f.name, f.v, Object.fromEntries(Object.keys(f.v).map(v => [v, casesOf(k, v) || { '': '' }])), CHOSEN[k]]), set: async o => { Object.assign(opt, { show: 'all', a: '' }, o); await build(); return S.end; }, seek };
   Promise.all(['900 20px Orbitron', '800 20px Orbitron', "12px 'Share Tech Mono'"].map(f => document.fonts.load(f))).then(build).then(() => { if (freezeAt !== null) seek(Math.min(freezeAt, S.end)); else play(); document.documentElement.dataset.ready = '1'; }).catch(e => { $('about').textContent = `Can't show the lab: ${e.message}. It needs the art (see the README) and the cards make_cards.py draws.`; });
 }());

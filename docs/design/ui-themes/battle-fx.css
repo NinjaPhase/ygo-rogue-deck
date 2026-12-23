@@ -34,5 +34,6 @@
 #about b { display: inline-block; min-width: 56px; margin-right: 10px; color: #19f0ff; font: 700 12px 'Outfit', sans-serif; text-transform: uppercase; letter-spacing: .1em; }
 #host .fx-card { display: block; width: 224px; margin: 12px auto 0; }
 .cardfx #host .detail h2 { font-size: 17px; line-height: 1.25; white-space: normal; overflow: visible; }
-#case[hidden] { display: none; }
+#case[hidden], #who[hidden] { display: none; }
+#who select { font: 600 13px 'Inter', sans-serif; color: #e8e8ee; background: #1a1a20; border: 1px solid #2c2c35; border-radius: 8px; padding: 6px 8px; }
 #opt-c { display: contents; }

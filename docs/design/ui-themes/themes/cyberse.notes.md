@@ -95,14 +95,18 @@ Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has 
 | Chain | Chained cards | Back to the Deck | Shuffle |
 | Negated | Stamp | Draw | Arc |
 | Targeting | Reticle | Effect damage | Fireballs |
-| Equip | Cord and mark | Gain LP | Stream |
+| Equip | Cord and badge | Gain LP | Stream |
 | Field Spell | Wave | Change position | Shield and swing |
 | ATK / DEF change | Big numbers | | |
 
-- **Files:** the choices and the four scenes made from them are in `card-fx-picks.js`; the first idea of each effect is in `card-fx.js`, the other ideas in `card-fx-ideas.js`.
-- **Ace entrance:** the card shoots up from where it was, the cut-in plays, then it lands from that side. Trail colour: cyan hand, gold Deck, violet Graveyard, purple Extra Deck. Which monsters are aces isn't decided.
+- **Files:** the choices and the four scenes made from them are in `card-fx-picks.js`, the aces in `card-fx-aces.js`; the first idea of each effect is in `card-fx.js`, the other ideas in `card-fx-ideas.js`.
+- **Ace entrance:** the cut-in first (about a second), then the monster's own kind of Summon, then a meteor out of that, landing in its zone by its attribute (fire, water, wind, earth, light, dark, and lightning for the gods).
+  - Tribute: the Tributes stack in the zone (one for Levels 5 and 6, two above, three for a god), the meteor leaves the stack and comes back down on it. Lava Golem does it with the opponent's monsters, on their field.
+  - Special: the gate opens where the monster comes from (hand, Deck or Graveyard). Fusion: out of the vortex, with its real materials. Ritual: out of the Ritual Monster's card once its stars are full. Flip: only the cut-in and the flip.
+  - The same monster again in that Duel skips the cut-in.
+  - Who: `card-fx-aces.js`, by duelist and deck, from their loadouts and opponent decks. Not the usual monsters of a deck: an ace should stay rare.
 - **ATK / DEF:** only what changed is shown, each number in its own colour; with both, ATK first. Swapped values trade places; many monsters at once get smaller numbers. Every change uses these, equips included.
-- **Equip mark:** a badge on the monster for each Equip Card, with that card's artwork in it, in red if the opponent equipped it. The Equip Card wears the plain mark. Pointing at the monster shows the cords and what each gives. When the Equip Card goes, its badge breaks.
+- **Equips:** one badge a monster, however many it has. One Equip Card: its artwork. More: the count, in a ring with a piece for each, green for yours down the left, red for the opponent's down the right. Equip Cards carry no mark at rest. Pointing at the monster wires it to every Equip Card, with what each does and the total. One lost: its piece breaks off and the count drops. Monster gone: the badge breaks and all its Equip Cards go together.
 - **Discard:** several cards share one opening of the Graveyard.
 - **Rituals** take their Tributes from the hand or field, never the Deck. Fusion materials too: one from each here.
 - **Colours:** green Spell, magenta Trap, amber monster effect, gold Tribute, purple Fusion and Special Summon, blue Ritual, violet Graveyard, white and black banished, lime gains, red losses, targets and negation.

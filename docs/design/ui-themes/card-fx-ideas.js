@@ -292,6 +292,6 @@ window.CARD_FX_IDEAS = kit => {
     },
   };
   // The first Ritual and Fusion ideas are in card-fx.js and share these.
-  window.CARD_FX_IDEAS.shared = { cracks, wave, rite, riteSpell, FUSE, fuseSpell };
+  window.CARD_FX_IDEAS.shared = { cracks, wave, star5, rite, riteSpell, FUSE, fuseSpell };
   return { ...summons, ...activations, ...breakages, ...moves, ...lp };
 };
