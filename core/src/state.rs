@@ -588,13 +588,18 @@ impl Player {
         }
     }
 
+    /// Main Monster Zone `z` is empty (and can be used).
+    pub fn monster_zone_free(&self, z: usize) -> bool {
+        self.monsters[z].is_none() && self.locked & (1 << z) == 0
+    }
+
     pub fn free_monster_zone(&self) -> Option<usize> {
-        ZONE_FILL_ORDER.into_iter().find(|&z| self.monsters[z].is_none() && self.locked & (1 << z) == 0)
+        ZONE_FILL_ORDER.into_iter().find(|&z| self.monster_zone_free(z))
     }
 
     /// Main Monster Zones that are empty (and can be used).
     pub fn free_monster_zones(&self) -> usize {
-        (0..MONSTER_ZONES).filter(|&z| self.monsters[z].is_none() && self.locked & (1 << z) == 0).count()
+        (0..MONSTER_ZONES).filter(|&z| self.monster_zone_free(z)).count()
     }
 
     pub fn free_spell_trap_zone(&self) -> Option<usize> {

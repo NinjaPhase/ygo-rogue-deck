@@ -895,7 +895,10 @@ impl Duel {
         } else {
             Position::FaceUpAttack
         };
-        let Some(zone) = self.place_monster(tp, moved, position) else { return };
+        // Onto the first Tribute's zone (one of its own: Soul Exchange's is
+        // the opponent's).
+        let onto = tributes.iter().copied().find(|&z| z < MONSTER_ZONES);
+        let Some(zone) = self.place_monster_in(tp, moved, position, onto) else { return };
         if untributed && let Some(t) = self.tracked(CardRef::monster(tp, zone)) {
             self.lasting.untributed_summons.push(t);
         }

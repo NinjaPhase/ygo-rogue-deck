@@ -99,7 +99,8 @@ impl Draw<'_> {
             Arrive::Flip => 0.20 * env(t, 0.0, 200.0, 620.0, 940.0),
             Arrive::Fusion => 0.55 * env(t, 100.0, 400.0, 1500.0, 1950.0),
             Arrive::Ritual => 0.60 * env(t, 80.0, 400.0, 1650.0, 2100.0),
-            Arrive::Set | Arrive::Token => 0.0,
+            Arrive::Set => 0.12 * env(t, 0.0, 200.0, 560.0, 860.0),
+            Arrive::Token => 0.0,
         };
         self.screen(NIGHT, dim);
         if let Some(r) = s.spell {
@@ -351,20 +352,20 @@ impl Draw<'_> {
         self.land(c.at, t - 560.0, FLIP, 1.0);
     }
 
-    /// Set: quiet. It lies down face down, brackets close on it, and a scan
-    /// line locks it.
+    /// Set: a lighter Drop. It turns over on its way up, hangs, and lands
+    /// face down; brackets close on it, and a scan line locks it.
     fn locked(&mut self, c: &Arrival, t: f32, from: Option<Pose>) {
+        const HIT: f32 = 470.0;
         let rest = lying(c.at, c.defense, c.face_down);
-        let p = from.map_or(rest, |f| {
-            // It turns over early, on its way down.
-            let mut p = between(f, rest, in_out(seg(t, 0.0, 330.0)), 50.0);
-            p.ry = lerp(f.ry, rest.ry, in_out(seg(t, 40.0, 260.0)));
-            p
-        });
-        self.card(self.face(c.at, c.card, None), p, 0.0, 0.0, CYAN);
+        let up = held_up(c.at, 120.0, 0.8, 1.35, c.face_down);
+        let from = from.unwrap_or(Pose { s: 0.4, ..up });
+        let p = if t < 370.0 { between(from, up, out_cubic(seg(t, 0.0, 300.0)), 30.0) } else { between(up, rest, in_cubic(seg(t, 370.0, HIT)), 0.0) };
         let l = if c.at.player == HUMAN { YOURS } else { THEIRS };
-        let a = env(t, 260.0, 340.0, 500.0, 740.0);
-        let [q0, q1, q2, q3] = rest.corners(1.5 - 0.36 * out_cubic(seg(t, 260.0, 460.0)));
+        self.zone_glow(c.at, l, 0.6 * env(t, 60.0, 260.0, 440.0, 480.0), 0.0);
+        self.card(self.face(c.at, c.card, None), p, 0.0, 0.4 * env(t, 100.0, 300.0, 420.0, 600.0), l.a);
+        self.land(c.at, t - HIT, l, 0.7);
+        let a = env(t, HIT, 540.0, 700.0, 880.0);
+        let [q0, q1, q2, q3] = rest.corners(1.5 - 0.36 * out_cubic(seg(t, HIT, 640.0)));
         let o = [q0, q1, q3, q2].map(|v| self.px(v));
         for i in 0..4 {
             let m = o[i];
@@ -374,8 +375,8 @@ impl Draw<'_> {
                 self.solid(m, e, 2.4, l.a, a);
             }
         }
-        if t > 420.0 && t < 640.0 {
-            let k = seg(t, 420.0, 640.0);
+        if t > 600.0 && t < 820.0 {
+            let k = seg(t, 600.0, 820.0);
             let (u, v) = (rest.at(0.0, k), rest.at(1.0, k));
             let (u, v) = (self.px(u), self.px(v));
             self.line(u, v, 7.0, l.a, 0.4);

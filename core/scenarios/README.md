@@ -84,7 +84,7 @@ When it matches none, the script stops with its line and the legal actions.
 
 | | |
 |---|---|
-| `summon(name, {tribute zones})` | Normal Summon |
+| `summon(name, {tribute zones})` | Normal Summon, to the first Tribute's zone |
 | `set(name, {tribute zones})` | Normal Set |
 | `set_spell(name)` | Set a Spell/Trap |
 | `activate(name_or_ref, {targets})` | from hand or field; targets optional |

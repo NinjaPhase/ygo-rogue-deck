@@ -11,7 +11,8 @@ impl Duel {
         if self.is_over() {
             return Err(DuelError::DuelOver);
         }
-        if !self.legal_actions().contains(&action) {
+        let legal = self.legal_actions();
+        if !legal.contains(&action) && !legal.contains(&crate::action::with_sorted_tributes(&action)) {
             return Err(DuelError::IllegalAction(action));
         }
         self.steps.push(Step::Act(action.clone()));

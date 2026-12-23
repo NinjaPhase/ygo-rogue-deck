@@ -294,7 +294,7 @@ impl Summon {
             Arrive::Tribute => Self::CRUSH,
             Arrive::Special => 880.0,
             Arrive::Flip => 560.0,
-            Arrive::Set => 330.0,
+            Arrive::Set => 470.0,
             Arrive::Fusion => 1800.0,
             Arrive::Ritual => 1820.0,
             Arrive::Token => 260.0,
@@ -307,7 +307,7 @@ impl Summon {
             Arrive::Tribute => 1650.0,
             Arrive::Special => 1250.0,
             Arrive::Flip => 1000.0,
-            Arrive::Set => 760.0,
+            Arrive::Set => 900.0,
             Arrive::Fusion | Arrive::Ritual => 2250.0,
             Arrive::Token => 620.0,
         }
@@ -368,7 +368,8 @@ impl Summon {
             Arrive::Flip => &[(560.0, 5.0)],
             Arrive::Fusion => &[(1080.0, 9.0), (1800.0, 9.0)],
             Arrive::Ritual => &[(1820.0, 9.0)],
-            Arrive::Set | Arrive::Token => &[],
+            Arrive::Set => &[(470.0, 3.0)],
+            Arrive::Token => &[],
         }
     }
 
@@ -378,7 +379,7 @@ impl Summon {
             Arrive::Tribute => &[(0.0, Sfx::Whoosh, 0.6, 1.0), (360.0, Sfx::Set, 1.0, 1.0), (900.0, Sfx::Summon, 1.0, 1.0), (960.0, Sfx::PackBoom, 0.9, 0.9)],
             Arrive::Special => &[(0.0, Sfx::Whoosh, 0.8, 0.8), (260.0, Sfx::SpecialSummon, 1.0, 1.0)],
             Arrive::Flip => &[(300.0, Sfx::Flip, 1.0, 1.0), (540.0, Sfx::Summon, 0.7, 1.0)],
-            Arrive::Set => &[(260.0, Sfx::Set, 1.0, 1.0)],
+            Arrive::Set => &[(0.0, Sfx::Whoosh, 0.5, 1.0), (440.0, Sfx::Set, 1.0, 1.0)],
             Arrive::Fusion => &[(260.0, Sfx::Fusion, 1.0, 1.0), (1080.0, Sfx::PackBoom, 0.8, 1.0), (1760.0, Sfx::SpecialSummon, 0.8, 1.0)],
             Arrive::Ritual => &[(1480.0, Sfx::PackUltra, 0.8, 1.0), (1500.0, Sfx::SpecialSummon, 1.0, 1.0), (1820.0, Sfx::PackBoom, 0.6, 1.0)],
             Arrive::Token => &[(0.0, Sfx::Token, 0.8, 1.0)],

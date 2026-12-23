@@ -7,7 +7,8 @@ scenario {
     grave = { "Gemini Elf" },
   },
 }
-summon("Blue-Eyes White Dragon", { 0, 1 })
+summon("Blue-Eyes White Dragon", { 1, 0 })
+expect_card(mon(0, 1), "Blue-Eyes White Dragon", "in the first Tribute's zone")
 shot("tributes stacked", { settle = false, ms = 600 })
 shot("the stack broken", { settle = false, ms = 500 })
 expect(grave(0):has "Silver Fang", "tributed")

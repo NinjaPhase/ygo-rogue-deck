@@ -11,6 +11,16 @@ pub fn tribute_ref(p: PlayerId, z: usize) -> CardRef {
     if z >= MONSTER_ZONES { CardRef::monster(1 - p, z - MONSTER_ZONES) } else { CardRef::monster(p, z) }
 }
 
+/// `action` with its Tributes in the order legal actions list them: any
+/// order is legal, and the first decides the zone the monster goes to.
+pub(crate) fn with_sorted_tributes(action: &Action) -> Action {
+    let mut a = action.clone();
+    if let Action::NormalSummon { tributes, .. } | Action::SetMonster { tributes, .. } = &mut a {
+        tributes.sort_unstable();
+    }
+    a
+}
+
 /// What an attacking monster targets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AttackTarget {

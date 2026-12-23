@@ -509,6 +509,11 @@ PSCT punctuation says where each part of the text goes.
   controller controls a monster; a Set still can (Cave Dragon).
   `materials_only`: no substitute material (Dark Balter the Terrible).
   (card text, for review)
+- `tribute-zone` - A Tribute Summoned or Set monster goes to the Monster
+  Zone of the first monster Tributed for it, in the order the player picks
+  them. An opponent's monster (Soul Exchange) has no zone to give: the next
+  Tribute's, or else the first free zone. `NormalSummon { tributes }` is
+  legal in any order. (user)
 - `trap-monsters` - A Trap that Special Summons itself as a monster
   (Embodiment of Apophis) is a Normal Monster with the given Type,
   Attribute, Level, ATK and DEF while on the field, and still a Trap Card:

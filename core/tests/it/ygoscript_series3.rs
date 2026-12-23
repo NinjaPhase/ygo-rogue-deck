@@ -93,6 +93,30 @@ fn soul_exchange_makes_the_opponents_monster_the_tribute_and_ends_the_battle_pha
 }
 
 #[test]
+fn a_tribute_summon_lands_in_the_first_tributes_zone() {
+    let blue_eyes = 89631139;
+    for (tributes, want) in [(vec![3, 0], 3), (vec![0, 3], 0)] {
+        for set in [false, true] {
+            let mut d = duel(&[blue_eyes]);
+            place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+            place(&mut d, 0, 3, KURIBOH, Position::FaceUpAttack);
+            let hand_idx = hand_ref(&d, 0, blue_eyes).idx;
+            let tributes = tributes.clone();
+            d.apply(if set { Action::SetMonster { hand_idx, tributes } } else { Action::NormalSummon { hand_idx, tributes } }).unwrap();
+            pass_windows(&mut d);
+            assert_eq!(monster(&d, 0, want), Some(blue_eyes));
+            assert_eq!(d.players[0].monster_count(), 1);
+        }
+    }
+    // The same monster twice is still no two Tributes.
+    let mut d = duel(&[blue_eyes]);
+    place(&mut d, 0, 0, SILVER_FANG, Position::FaceUpAttack);
+    place(&mut d, 0, 3, KURIBOH, Position::FaceUpAttack);
+    let hand_idx = hand_ref(&d, 0, blue_eyes).idx;
+    assert!(d.apply(Action::NormalSummon { hand_idx, tributes: vec![3, 3] }).is_err());
+}
+
+#[test]
 fn soul_exchange_cannot_be_activated_past_main_phase_1() {
     let mut d = duel(&[]);
     next_turn(&mut d, Phase::Main1);

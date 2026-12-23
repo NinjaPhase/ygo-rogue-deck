@@ -908,7 +908,13 @@ impl Duel {
     /// Place `card` in `p`'s free Monster Zone, face-up in `position`: a
     /// summon. The zone, or `None` when there is none.
     pub(super) fn place_monster(&mut self, p: PlayerId, moved: Card, position: Position) -> Option<usize> {
-        let zone = self.players[p].free_monster_zone()?;
+        self.place_monster_in(p, moved, position, None)
+    }
+
+    /// As [`Self::place_monster`], in zone `want` if it is free.
+    pub(super) fn place_monster_in(&mut self, p: PlayerId, moved: Card, position: Position, want: Option<usize>) -> Option<usize> {
+        let pl = &self.players[p];
+        let zone = want.filter(|&z| pl.monster_zone_free(z)).or_else(|| pl.free_monster_zone())?;
         let mut m = FieldCard::placed(moved, position, self.turn);
         m.summoned_turn = Some(self.turn);
         // A new card on the field: no mark from before.
