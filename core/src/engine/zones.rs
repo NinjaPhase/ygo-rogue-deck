@@ -268,11 +268,11 @@ impl Duel {
         // Zone): its owner takes damage (dealt once the step is done), from
         // each such card.
         let is_monster = self.card(card).is_some_and(|c| c.is_monster());
-        for (_, _, c) in self.continuous() {
+        for (_, by, c) in self.continuous() {
             if let Continuous::GraveDamage { n, monsters } = c
                 && (!monsters || is_monster && from_monsters_of.is_some())
             {
-                self.grave_damage.push((owner, n));
+                self.grave_damage.push((owner, n, self.tracked(by)));
             }
         }
         if proper {
@@ -697,8 +697,48 @@ impl Duel {
         }
     }
 
+    /// Tell that the effect of the card at `at` applies now, with no chain.
+    pub(super) fn applies(&self, at: CardRef, ev: &mut Vec<Event>) {
+        if let Some(card) = self.card_at(at) {
+            ev.push(Event::Applies { player: at.player, card, at });
+        }
+    }
+
+    /// Where `p`'s `card` can be seen: at `at` if it is still there, else on
+    /// their field, else in a GY.
+    pub(super) fn seen_at(&self, at: Option<CardRef>, card: CardId, p: PlayerId) -> Option<CardRef> {
+        let field = (0..MONSTER_ZONES).map(|z| CardRef::monster(p, z)).chain((0..SPELL_TRAP_ZONES).map(|z| CardRef::spell_trap(p, z))).chain([CardRef::field_zone(p)]);
+        let up = |r: &CardRef| self.field_card(*r).is_some_and(|f| f.card == card && f.position.is_face_up());
+        let grave = |q: PlayerId| self.players[q].graveyard.iter().rposition(|&c| c == card).map(|i| CardRef::grave(q, i));
+        at.filter(|&r| self.card_at(r) == Some(card))
+            .or_else(|| field.into_iter().find(up))
+            .or_else(|| grave(p))
+            .or_else(|| grave(opponent(p)))
+    }
+
+    /// `p` takes `n` effect damage from the card at `at`, with no chain.
+    pub(super) fn applied_damage(&mut self, at: Option<CardRef>, p: PlayerId, n: i32, ev: &mut Vec<Event>) {
+        self.lasting.applying = at;
+        self.take_damage(p, n, false, ev);
+        self.lasting.applying = None;
+    }
+
+    /// The card at `by` destroys the one at `r`, with no chain.
+    pub(super) fn applied_destroy(&mut self, by: Option<CardRef>, r: CardRef, ev: &mut Vec<Event>) {
+        let told = ev.len();
+        if let Some(by) = by {
+            self.applies(by, ev);
+        }
+        let does = ev.len();
+        self.destroy(r, false, ev);
+        if ev.len() == does {
+            ev.truncate(told);
+        }
+    }
+
     /// Change `p`'s LP by `delta`; at 0 they lose.
     pub(super) fn change_lp(&mut self, p: PlayerId, delta: i32, cause: LpCause, ev: &mut Vec<Event>) {
+        let applying = self.lasting.applying.take();
         if delta == 0 || self.is_over() {
             return;
         }
@@ -709,6 +749,9 @@ impl Duel {
         }
         let lp = (self.players[p].lp + delta).max(0);
         self.players[p].lp = lp;
+        if let Some(at) = applying {
+            self.applies(at, ev);
+        }
         ev.push(Event::LpChanged { player: p, delta, lp, battle: cause == LpCause::Battle, burn: cause == LpCause::Burn });
         if lp == 0 {
             self.finish(DuelResult::Win { winner: opponent(p), reason: WinReason::LifePoints }, ev);
@@ -716,15 +759,16 @@ impl Duel {
         // Fire Princess: each gain (at once, no chain) deals the opponent
         // damage, for each of them face-up.
         if delta > 0 {
-            let burns: Vec<i32> = self
+            let burns: Vec<(CardRef, i32)> = self
                 .continuous()
                 .into_iter()
-                .filter_map(|(q, _, c)| match c {
-                    Continuous::GainDamage { n } if q == p => Some(n),
+                .filter_map(|(q, at, c)| match c {
+                    Continuous::GainDamage { n } if q == p => Some((at, n)),
                     _ => None,
                 })
                 .collect();
-            for n in burns {
+            for (at, n) in burns {
+                self.lasting.applying = Some(at);
                 self.change_lp(opponent(p), -n, LpCause::Burn, ev);
                 self.effect_damage_taken(opponent(p));
             }

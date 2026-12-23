@@ -39,6 +39,10 @@ pub enum Event {
         #[serde(default)]
         from: Option<CardRef>,
     },
+    /// The effect of `player`'s `card`, at `at`, applies now with no
+    /// activation and no chain (Fire Princess, Skull Invitation): what it
+    /// does comes next. Only to show it: it counts as no activation.
+    Applies { player: PlayerId, card: CardId, at: CardRef },
     Equip { player: PlayerId, card: CardId, to: CardRef },
     Tribute { player: PlayerId, card: CardId },
     Attack { player: PlayerId, attacker: usize, target: AttackTarget },

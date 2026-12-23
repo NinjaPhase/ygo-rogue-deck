@@ -446,7 +446,7 @@ pub struct Duel {
     pile_taken: Vec<CardRef>,
     /// Damage for cards sent to a GY, dealt at the next state check
     /// (Skull Invitation): (the owner, the damage).
-    grave_damage: Vec<(PlayerId, i32)>,
+    grave_damage: Vec<(PlayerId, i32, Option<Tracked>)>,
     /// What effects leave behind past their card (`lasting.rs`).
     lasting: lasting::Lasting,
     /// The link whose cost removes Spell Counters from its player's field,

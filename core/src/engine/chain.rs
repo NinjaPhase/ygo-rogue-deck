@@ -360,6 +360,13 @@ impl Duel {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn resolve_unchained(&mut self, me: PlayerId, source: CardRef, id: CardId, effect: usize, trigger: Trigger, targets: &[CardRef], procedure: bool, ev: &mut Vec<Event>) {
         let Some(eff) = self.card(id).and_then(|c| c.effects.get(effect)).cloned() else { return };
+        // Shown, unless it turns out to do nothing. A summon procedure and a
+        // card's upkeep aren't effects used.
+        let told = ev.len();
+        if !procedure && trigger != Trigger::Procedure && !eff.maintenance && let Some(at) = self.seen_at(Some(source), id, me) {
+            ev.push(Event::Applies { player: me, card: id, at });
+        }
+        let does = ev.len();
         let c = Pending { player: me, source, card: id, trigger, trigger_card: None, is: self.tracked(source), trigger_id: None, effect };
         self.chain.push(Link::of(&c, targets.iter().map(|&t| self.target_of(t)).collect()));
         if !self.serial_copy {
@@ -373,6 +380,10 @@ impl Duel {
         // Waiting for the position, it goes back on the chain till
         // `resolve_chain` carries on.
         self.script_resolve(&link, &eff, &mut ctx, ev);
+        // (Waiting for an answer, it has more to do.)
+        if ev.len() == does && self.vm_suspended.is_none() {
+            ev.truncate(told);
+        }
     }
 
     /// The monster a window (or the chain started in it) is about: the one
@@ -704,7 +715,7 @@ impl Duel {
 
     /// A Spell Card resolved: the cards that count them. A Normal or
     /// Quick-Play one: Des Volstgalph gains its ATK, with no chain.
-    fn spell_resolved(&mut self, link: &Link, _ev: &mut Vec<Event>) {
+    fn spell_resolved(&mut self, link: &Link, ev: &mut Vec<Event>) {
         if link.card_activation {
             self.spell_counters_on_resolve(link);
             if let Some(t) = link.is {
@@ -725,6 +736,7 @@ impl Duel {
                 && let Some(m) = self.field_card_mut(at)
             {
                 m.boosts.push((atk, 0, turn));
+                self.applies(at, ev);
             }
         }
     }

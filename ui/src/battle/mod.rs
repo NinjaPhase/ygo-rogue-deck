@@ -489,7 +489,7 @@ impl Battle {
                     r.finish(&self.duel);
                 }
                 for e in &events {
-                    if let Event::Activate { card, .. } = e
+                    if let Event::Activate { card, .. } | Event::Applies { card, .. } = e
                         && let Some(c) = self.duel.card(*card)
                     {
                         self.fx.learn(*card, c.kind);

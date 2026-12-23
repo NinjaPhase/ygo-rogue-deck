@@ -195,7 +195,14 @@ impl Fx {
             _ if at.is_some_and(|r| r.loc == Location::Monster) => CastKind::Monster,
             _ => CastKind::Spell,
         };
+        if let Event::Applies { .. } = e {
+            self.applied.get_or_insert(self.cause);
+        }
         self.cause = match e {
+            Event::Applies { card, at, .. } => {
+                let at = cast::seen(*at);
+                Some((*card, kind(self, card, Some(at)), Some(at)))
+            }
             Event::ChainLink { card, link, negated: false, .. } => {
                 let at = self.links.iter().find(|l| l.n == *link).and_then(|l| l.at);
                 Some((*card, kind(self, card, at), at))
@@ -210,6 +217,9 @@ impl Fx {
             | Event::Summon { .. } => None,
             _ => return,
         };
+        if !matches!(e, Event::Applies { .. }) {
+            self.applied = None;
+        }
     }
 
     /// `ghost` is destroyed by an effect (or a rule), and its Equip Cards

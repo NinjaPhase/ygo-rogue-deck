@@ -5,8 +5,6 @@
 
 use super::*;
 
-const FIRE_PRINCESS: CardId = 64752646;
-
 /// One player's LP, from and to what.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LpChange {
@@ -93,18 +91,26 @@ impl Life {
 }
 
 impl Fx {
-    /// The effect's `change`, after the events `so_far`.
-    pub(super) fn life(&self, burn: bool, change: LpChange, so_far: &[Event], after: &[Player; 2]) -> Cue {
-        // Fire Princess answers a gain by its player, not whatever gave it.
-        let other = 1 - change.player;
-        let answers = burn
-            && so_far.iter().rev().find(|e| !matches!(e, Event::LpChanged { burn: true, .. })).is_some_and(|e| matches!(e, Event::LpChanged { player, delta, .. } if *player == other && *delta > 0));
-        let princess = || after[other].monsters.iter().position(|m| m.as_ref().is_some_and(|m| m.card == FIRE_PRINCESS && m.position.is_face_up()));
-        let by = match answers.then(princess).flatten() {
-            Some(z) => Some(CardRef::monster(other, z)),
-            None => self.cause.and_then(|c| c.2).filter(|at| at.loc != Location::Hand),
-        };
-        Life { burn, who: vec![change], by }.cue()
+    /// The effect does `change`. `more`: it goes on from the damage before
+    /// it, and adds to that.
+    pub(super) fn life(&mut self, burn: bool, change: LpChange, more: bool) {
+        let by = self.cause.and_then(|c| c.2).filter(|at| at.loc != Location::Hand);
+        // Its own damage done, the effect it came amid goes on.
+        if let Some(was) = self.applied.take() {
+            self.cause = was;
+        }
+        if more
+            && let Some(cue) = self.queue.iter_mut().rev().find(|c| matches!(&c.kind, CueKind::Life(l) if l.burn && l.by == by))
+            && let CueKind::Life(l) = &mut cue.kind
+        {
+            match l.who.iter_mut().find(|c| c.player == change.player) {
+                Some(c) => c.to = change.to,
+                None => l.who.push(change),
+            }
+            cue.dur = l.dur();
+            return;
+        }
+        self.queue.push_back(Life { burn, who: vec![change], by }.cue());
     }
 
     /// `life` with what follows it for the other player by the same effect.
@@ -168,12 +174,54 @@ mod tests {
         assert_eq!([n(200), n(500), n(1000), n(8000)], [2, 3, 4, 7]);
     }
 
+    fn applies(at: CardRef) -> Event {
+        Event::Applies { player: at.player, card: 9, at }
+    }
+
+    fn shown(fx: &Fx) -> Vec<(Option<CardRef>, usize)> {
+        fx.queue
+            .iter()
+            .filter_map(|c| match &c.kind {
+                CueKind::Cast(c) => Some((Some(c.at), 0)),
+                CueKind::Life(l) => Some((l.by, l.who.len())),
+                _ => None,
+            })
+            .collect()
+    }
+
     #[test]
-    fn fire_princess_throws_her_own() {
-        let mut after = players();
-        after[0].monsters[3] = Some(FieldCard::new(FIRE_PRINCESS, Position::FaceUpAttack, 1));
-        let fx = cues(&[lp(0, 1000, false), lp(1, -500, true)], &after);
-        let by: Vec<_> = fx.queue.iter().filter_map(|c| if let CueKind::Life(l) = &c.kind { Some(l.by) } else { None }).collect();
-        assert_eq!(by, vec![None, Some(CardRef::monster(0, 3))]);
+    fn what_applies_with_no_chain_is_shown_activating_first() {
+        let her = CardRef::monster(0, 3);
+        // Twice: she answers each gain. Then the gain's own card burns.
+        let fx = cues(&[lp(0, 1000, false), applies(her), lp(1, -500, true), lp(0, 1000, false), applies(her), lp(1, -500, true), lp(1, -300, true)], &players());
+        let her = Some(her);
+        assert_eq!(shown(&fx), vec![(None, 1), (her, 0), (her, 1), (None, 1), (her, 0), (her, 1), (None, 1)]);
+    }
+
+    #[test]
+    fn damage_for_each_of_many_cards_is_shown_once() {
+        let it = CardRef::spell_trap(0, 1);
+        let burn = |player, lp| Event::LpChanged { player, delta: -300, lp, battle: false, burn: true };
+        let fx = cues(&[applies(it), burn(1, 7700), applies(it), burn(1, 7400), applies(it), burn(0, 7700)], &players());
+        assert_eq!(shown(&fx), vec![(Some(it), 0), (Some(it), 2)]);
+        let CueKind::Life(l) = &fx.queue[1].kind else { panic!() };
+        assert_eq!(l.who[0], LpChange { player: 1, from: 8000, to: 7400 });
+    }
+
+    #[test]
+    fn what_applies_amid_a_chain_leaves_the_chain_as_it_was() {
+        let mut fx = Fx::new([8000, 8000]);
+        let mut now = Instant::now();
+        let on = |link, z| Event::Activate { player: 0, card: 5 + link as CardId, targets: vec![], link, from: Some(CardRef::spell_trap(0, z)) };
+        let mut field = players();
+        for z in 0..2 {
+            field[0].spell_traps[z] = Some(FieldCard::new(6 + z as CardId, Position::FaceUpAttack, 1));
+        }
+        fx.push_events(&[on(1, 0), on(2, 1), applies(CardRef::monster(0, 3))], &field, &field);
+        for _ in 0..40 {
+            fx.update(now);
+            now += Duration::from_millis(500);
+        }
+        assert_eq!(fx.chain_view(now).iter().map(|l| l.n).collect::<Vec<_>>(), vec![1, 2]);
     }
 }

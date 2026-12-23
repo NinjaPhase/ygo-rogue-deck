@@ -584,6 +584,9 @@ pub struct Fx {
     stamped: Vec<(CardRef, CardId)>,
     /// The effect resolving, as of the events so far.
     cause: Option<ruin::Cause>,
+    /// What was, before a card's effect applied with no chain: it is again
+    /// after that one's damage.
+    applied: Option<Option<ruin::Cause>>,
 }
 
 impl Fx {
@@ -612,6 +615,7 @@ impl Fx {
             chained: false,
             stamped: Vec::new(),
             cause: None,
+            applied: None,
         }
     }
 
@@ -713,11 +717,14 @@ impl Fx {
                 CueKind::Field(FieldTurn { card: Some(_), .. }) => self.timed = vec![(0.0, Sfx::PackSwell, 1.0, 1.0), (60.0, Sfx::Whoosh, 0.8, 0.7)],
                 CueKind::Cast(ref c) => {
                     self.timed = c.sounds();
-                    if c.link <= 1 {
+                    if c.link == 1 {
                         self.shown.clear();
                     }
-                    self.chained = c.link > 1;
-                    self.shown.push(Linked { n: c.link, player: c.at.player, card: c.card, at: Some(c.at), targets: c.targets.clone() });
+                    // (No link: the chain is as it was.)
+                    if c.link > 0 {
+                        self.chained = c.link > 1;
+                        self.shown.push(Linked { n: c.link, player: c.at.player, card: c.card, at: Some(c.at), targets: c.targets.clone() });
+                    }
                 }
                 _ => {}
             }
@@ -1150,6 +1157,8 @@ impl Fx {
         // Monsters turned face-up earlier in this batch (a face-down monster
         // flipped by an attack): they leave the field face-up.
         let mut flipped_now: Vec<CardRef> = Vec::new();
+        // Those Flip Summoned in it: in Attack Position too.
+        let mut stood_up: Vec<CardRef> = Vec::new();
         // The Spell resolving (or just activated), and its player.
         let mut spell: Option<(PlayerId, CardId)> = None;
         // Its last link resolved in this batch.
@@ -1224,7 +1233,10 @@ impl Fx {
                     let at = if *field { CardRef::field_zone(*player) } else { CardRef::spell_trap(*player, *zone) };
                     summon(Arrive::Set, played(*card, at, true), Vec::new(), None)
                 }
-                Event::FlipSummon { player, zone, card } => summon(Arrive::Flip, arrival(*card, CardRef::monster(*player, *zone), false), Vec::new(), None),
+                Event::FlipSummon { player, zone, card } => {
+                    stood_up.push(CardRef::monster(*player, *zone));
+                    summon(Arrive::Flip, arrival(*card, CardRef::monster(*player, *zone), false), Vec::new(), None)
+                }
                 Event::Flip { player, zone, .. } => {
                     let at = CardRef::monster(*player, *zone);
                     flipped_now.push(at);
@@ -1232,6 +1244,22 @@ impl Fx {
                     let was = pos(before).filter(|p| !p.is_face_up()).unwrap_or(Position::FaceDownDefense);
                     self.turns(before, after, at, (!was.is_attack(), false));
                     continue;
+                }
+                // With no activation, it is shown as one all the same.
+                Event::Applies { card, at, .. } => {
+                    if cast::goes_on(&events[..=i]) {
+                        continue;
+                    }
+                    let at = cast::seen(*at);
+                    let kind = match self.kinds.get(card) {
+                        Some(CardKind::Trap) => CastKind::Trap,
+                        Some(CardKind::Monster) => CastKind::Monster,
+                        None if at.loc == Location::Monster => CastKind::Monster,
+                        _ => CastKind::Spell,
+                    };
+                    let cast = Cast { kind, card: *card, at, defense: lies_defense(before, after, at), was_set: false, hand: hands[at.player], targets: Vec::new(), link: 0, from: None };
+                    let dur = cast.dur();
+                    Cue::new(CueKind::Cast(cast), dur, None)
                 }
                 Event::Activate { player, card, targets, link, from } => {
                     let p = *player;
@@ -1245,10 +1273,7 @@ impl Fx {
                     let from_hand = held(&before[p]) > held(&after[p]) && !monster;
                     // Up out of a pile (Sangan, in the GY), or what the
                     // engine says of a monster's effect.
-                    let told = from.filter(|r| monster || matches!(r.loc, Location::Grave | Location::Banished)).map(|r| match r.loc {
-                        Location::Grave | Location::Banished => CardRef::new(r.player, r.loc, 0),
-                        _ => r,
-                    });
+                    let told = from.filter(|r| monster || matches!(r.loc, Location::Grave | Location::Banished)).map(cast::seen);
                     let zone = told.or_else(|| monster.then(|| Self::monster_at(before, after, p, *card)).flatten())
                         .or_else(|| new_spell_zone(&before[p], &after[p], p, *card))
                         .or_else(|| from_hand.then(|| before[p].free_spell_trap_zone().map(|z| CardRef::spell_trap(p, z))).flatten())
@@ -1448,6 +1473,11 @@ impl Fx {
                             {
                                 g.face_down = false;
                             }
+                            if stood_up.contains(&at)
+                                && let CueKind::ToGrave(g) = &mut cue.kind
+                            {
+                                (g.face_down, g.defense) = (false, false);
+                            }
                             cue
                         }
                         None => Cue::sound(Sfx::Destroyed),
@@ -1466,7 +1496,7 @@ impl Fx {
                         continue;
                     }
                     if *burn || *delta > 0 {
-                        self.queue.push_back(self.life(*burn, LpChange { player: *player, from, to: *lp }, &events[..i], after));
+                        self.life(*burn, LpChange { player: *player, from, to: *lp }, cast::goes_on(&events[..i]));
                         continue;
                     }
                     Cue::new(
@@ -2482,6 +2512,19 @@ mod tests {
         assert_eq!(summons(&fx)[0].how, Arrive::Flip);
         assert_eq!(fx.held_positions(), vec![(CardRef::monster(0, 2), true, true)]);
         assert!(fx.summon_pending().is_empty());
+    }
+
+    #[test]
+    fn destroyed_as_it_is_flip_summoned_it_breaks_face_up_in_attack_position() {
+        let mut before = players(8000);
+        before[0].monsters[2] = Some(FieldCard::new(9, Position::FaceDownDefense, 1));
+        let mut after = players(8000);
+        after[0].graveyard.push(duel_core::pile::Card::from(9));
+        let mut fx = Fx::new([8000, 8000]);
+        let events = [Event::FlipSummon { player: 0, card: 9, zone: 2 }, Event::Applies { player: 1, card: 5, at: CardRef::spell_trap(1, 0) }, Event::Destroyed { player: 0, card: 9, battle: false }, Event::SentToGrave { player: 0, card: 9 }];
+        fx.push_events(&events, &before, &after);
+        let ruined = fx.queue.iter().find_map(|c| if let CueKind::Ruin(r) = &c.kind { Some(r.cards[0].wreck.ghost) } else { None }).expect("destroyed");
+        assert!(!ruined.face_down && !ruined.defense);
     }
 
     #[test]

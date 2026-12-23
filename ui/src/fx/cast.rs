@@ -30,11 +30,31 @@ pub struct Cast {
     pub hand: usize,
     /// What it targets, where that can be pointed at.
     pub targets: Vec<(CardRef, CardId)>,
-    /// Its chain link, from 1.
+    /// Its chain link, from 1. 0: it starts none, its effect only applies.
     pub link: usize,
     /// The hand slot it leaves, and how many copies of it came earlier in
     /// that hand. `None`: it was there already.
     pub from: Option<(usize, usize)>,
+}
+
+/// Where a card is shown: any card of a pile is its top one.
+pub(super) fn seen(r: CardRef) -> CardRef {
+    match r.loc {
+        Location::Grave | Location::Banished => CardRef::new(r.player, r.loc, 0),
+        _ => r,
+    }
+}
+
+/// Whether the last of `events`, a card's effect applying, goes on from
+/// before: only damage since then (Skull Invitation, for each card sent to
+/// the GY).
+pub(super) fn goes_on(events: &[Event]) -> bool {
+    let Some((Event::Applies { card, at, .. }, before)) = events.split_last() else { return false };
+    before
+        .iter()
+        .rev()
+        .take_while(|e| matches!(e, Event::Applies { .. } | Event::LpChanged { burn: true, .. }))
+        .any(|e| matches!(e, Event::Applies { card: c, at: a, .. } if c == card && a == at))
 }
 
 impl Cast {

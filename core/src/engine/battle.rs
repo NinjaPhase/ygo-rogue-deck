@@ -627,7 +627,11 @@ impl Duel {
                     // Gravekeeper's Vassal's is effect damage.
                     let as_effect = self.damage_as_effect(source, to);
                     self.lasting.damage_by = self.card_at(source).filter(|_| as_effect);
-                    self.take_damage(to, n, !as_effect, ev);
+                    if as_effect {
+                        self.applied_damage(Some(source), to, n, ev);
+                    } else {
+                        self.take_damage(to, n, true, ev);
+                    }
                     self.lasting.damage_by = None;
                     // Relinquished: its controller's battle damage from its
                     // battles is dealt to the opponent too.
@@ -635,7 +639,7 @@ impl Duel {
                     if let Some((r, _)) = mine
                         && self.monster_equip(r, |c| matches!(c, Continuous::ReflectBattleDamage)).is_some()
                     {
-                        self.take_damage(opponent(to), n, false, ev);
+                        self.applied_damage(Some(r), opponent(to), n, ev);
                     }
                 }
             }

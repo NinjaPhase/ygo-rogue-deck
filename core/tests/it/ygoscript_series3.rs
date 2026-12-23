@@ -174,10 +174,13 @@ fn fire_princess_burns_the_opponent_each_time_her_player_gains_lp() {
     let mut d = duel(&[RED_MEDICINE]);
     place(&mut d, 0, 0, FIRE_PRINCESS, Position::FaceUpAttack);
     let (mine, theirs) = (d.players[0].lp, d.players[1].lp);
-    activate(&mut d, RED_MEDICINE, vec![]);
-    pass_windows(&mut d);
+    let mut ev = d.apply(Action::Activate { source: hand_ref(&d, 0, RED_MEDICINE), targets: vec![] }).unwrap();
+    ev.extend(pass_windows(&mut d));
     assert_eq!(d.players[0].lp, mine + 500);
     assert_eq!(d.players[1].lp, theirs - 500);
+    // Told just before the damage, to be shown.
+    let told = ev.iter().position(|e| *e == Event::Applies { player: 0, card: FIRE_PRINCESS, at: CardRef::monster(0, 0) }).expect("told");
+    assert!(matches!(ev[told + 1], Event::LpChanged { player: 1, delta: -500, burn: true, .. }), "{ev:?}");
 }
 
 #[test]

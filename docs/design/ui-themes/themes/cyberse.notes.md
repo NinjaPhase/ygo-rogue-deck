@@ -86,6 +86,8 @@ Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has 
 
 **Cards on their way in the game** (`ui/src/fx/travel.rs` times them, `ui/src/scene/clash/travel.rs` draws them; `seeds/travel.json` to try them): Sink, Flick and sink, Ankh, Spring, Erased, Shuffle and Arc. Cards that go one after another share one cue, and one opening of the Graveyard for each player. The Graveyard shows what it took as it closes. Sink is also for cards sent from the Deck (they turn over on the way), and the ankh stands over whichever Graveyard the monster comes from. A card from a Graveyard to the hand comes up out of it first; a searched card is drawn like any other. What was Set goes back to the hand face-down. The Deck shuffles whenever the engine says so (`Event::DeckShuffled`).
 
+**Effects with no activation in the game**: what applies with no chain (Fire Princess, Skull Invitation, Goblin Fan, Des Volstgalph, what a card does later) is shown activating first all the same; the engine tells it with `Event::Applies`. Damage for each of many cards is shown once, added up. Not shown: a card's upkeep, a card destroying itself by its own condition, and what is simply true while a card is face-up (boosts, locks).
+
 **LP in the game** (`ui/src/fx/life.rs` times them, `ui/src/scene/clash/life.rs` draws them over the HUD; `seeds/life.json` to try them): Fireballs for effect damage, Stream for gained LP, both from the card to the plate the LP are on, which burns or glows green as it counts. The more damage, the more fireballs (2 to 7). One effect on both players plays once for both. LP paid or lost otherwise stay a plain number: the engine says which is damage (`Event::LpChanged`'s `burn`).
 
 | Effect | Chosen | Effect | Chosen |

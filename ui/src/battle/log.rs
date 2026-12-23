@@ -418,6 +418,7 @@ impl Battle {
                     plain(vec![who(player), t(" Set a card")])
                 }
             }
+            Event::Applies { player, card: c, .. } => plain(vec![whose(player), t(" "), card(c), t("'s effect applied")]),
             Event::Activate { player, card: c, targets, link, .. } => {
                 let mut v = Vec::new();
                 if *link > 0 {
