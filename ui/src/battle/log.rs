@@ -476,7 +476,7 @@ impl Battle {
             }
             Event::SentToGrave { player, card: c } => plain(vec![whose(player), t(" "), card(c), t(" went to the GY")]),
             Event::Discard { player, card: c } => plain(vec![who(player), t(" discarded "), card(c)]),
-            Event::LpChanged { player, delta, lp, battle } => {
+            Event::LpChanged { player, delta, lp, battle, .. } => {
                 let (verb, tone) = match (*delta < 0, *battle) {
                     (true, true) => ("took", Tone::Bad),
                     (true, false) => ("lost", Tone::Bad),

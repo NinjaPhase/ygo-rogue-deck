@@ -4,8 +4,9 @@
 //! lights run to its pile; the damage flies out of the hit to the LP it
 //! comes off. Everything is worked out from the time alone. Summons are
 //! drawn the same way, in [`summon`], activations in [`cast`], what
-//! changes a monster in [`alter`], what an effect destroys in [`ruin`], and cards on their way
-//! between the field, the hands and the piles in [`travel`].
+//! changes a monster in [`alter`], what an effect destroys in [`ruin`], cards on their
+//! way between the field, the hands and the piles in [`travel`], and
+//! effect damage and gained LP in [`life`].
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::OnceLock;
@@ -22,6 +23,7 @@ use crate::fx::{Cast, Clash, Control, Equipped, LinkView, Ruin, Stamp, StatChang
 
 pub mod alter;
 pub mod cast;
+pub mod life;
 mod ruin;
 pub mod summon;
 mod travel;

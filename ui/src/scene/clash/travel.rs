@@ -15,7 +15,7 @@ use crate::scene::{layout, over_pile};
 /// The dark in the Graveyard.
 const DEPTH: Rgb = hex(0x160a33);
 const BANISH: Lights = Lights { a: hex(0x9fd8ff), b: WHITE, c: WHITE };
-const LIFE: Lights = Lights { a: hex(0x8dff3b), b: hex(0xd6ffb0), c: hex(0xf8ffee) };
+pub(super) const LIFE: Lights = Lights { a: hex(0x8dff3b), b: hex(0xd6ffb0), c: hex(0xf8ffee) };
 
 /// Over `pile`, `z` mockup pixels up, lying as its cards do.
 fn over(pile: CardRef, z: f32, turn: f32, s: f32) -> Pose {

@@ -17,10 +17,12 @@ use crate::sound::Sfx;
 
 mod alter;
 mod cast;
+mod life;
 mod ruin;
 mod travel;
 pub use alter::{Body, Control, Equipped, StatChange, Turned, Worn};
 pub use cast::{FieldTurn, Cast, CastKind, LinkView, Linked, Stamp, UNLINK};
+pub use life::{Life, LpChange};
 pub use ruin::{How, Ruin, Ruined};
 #[cfg(test)]
 pub use travel::SHUFFLE;
@@ -93,8 +95,10 @@ pub enum CueKind {
     Wreck(Wreck),
     /// Everything a card effect destroys.
     Ruin(Ruin),
-    /// A player's LP changing.
+    /// A player's LP paid or lost (not damage).
     Lp { player: PlayerId, from: i32, to: i32 },
+    /// Effect damage, or LP gained.
+    Life(Life),
     /// A card going to a pile (its owner's GY, banished pile or Deck); it
     /// stays drawn where it was until this starts. Those in a row go
     /// together, as one [`CueKind::Travel`].
@@ -663,6 +667,11 @@ impl Fx {
                 if let CueKind::Lp { player, to, .. } | CueKind::Clash(Clash { damage: Some((player, _, to)), .. }) = cue.kind {
                     self.shown_lp[player] = to;
                 }
+                if let CueKind::Life(ref l) = cue.kind {
+                    for c in &l.who {
+                        self.shown_lp[c.player] = c.to;
+                    }
+                }
                 if let CueKind::Unlink { link } | CueKind::Stamp(Stamp { link, .. }) = cue.kind {
                     self.shown.retain(|l| l.n != link);
                 }
@@ -672,7 +681,10 @@ impl Fx {
                 self.active = None;
             }
             let Some(cue) = self.queue.pop_front() else { return };
-            let cue = self.together(cue);
+            let cue = match cue.kind {
+                CueKind::Life(l) => self.both(l),
+                _ => self.together(cue),
+            };
             self.sounds.extend(cue.sfx);
             match cue.kind {
                 CueKind::Travel(ref t) => {
@@ -687,6 +699,7 @@ impl Fx {
                         at > 0.0
                     });
                 }
+                CueKind::Life(ref l) => self.timed = l.sounds(),
                 CueKind::Shuffle(_) => self.timed = travel::shuffle_sounds(),
                 CueKind::Draw(d) => self.draws.push(d),
                 CueKind::Turn(ref t) => self.timed = alter::turns_sounds(t),
@@ -919,6 +932,7 @@ impl Fx {
                 return jolted(c.jolts().into_iter().map(|(at, amp)| (t - at, amp)));
             }
             Some((CueKind::Ruin(r), ms)) => return jolted(r.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
+            Some((CueKind::Life(l), ms)) => return jolted(l.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Equip(_), ms)) => return jolted([(ms - Equipped::HIT, 4.0)].into_iter()),
             Some((CueKind::Control(c), ms)) => return jolted([c.jolt()].into_iter().map(|(at, amp)| (ms - at, amp))),
             Some((CueKind::Stamp(s), ms)) => return jolted(s.jolts().into_iter().map(|(at, amp)| (ms - at, amp))),
@@ -945,6 +959,11 @@ impl Fx {
             // EDOPro shows the change first, then counts.
             let k = ((t - 0.3) / 0.4).clamp(0.0, 1.0);
             return from + ((to - from) as f32 * k).round() as i32;
+        }
+        if let Some((CueKind::Life(l), ms)) = self.current_ms(now)
+            && let Some(lp) = l.lp(p, ms)
+        {
+            return lp;
         }
         if let Some((CueKind::Clash(c), ms)) = self.current_ms(now)
             && let Some((player, from, to)) = c.damage
@@ -1434,7 +1453,7 @@ impl Fx {
                         None => Cue::sound(Sfx::Destroyed),
                     }
                 }
-                Event::LpChanged { player, delta, lp, battle } => {
+                Event::LpChanged { player, delta, lp, battle, burn } => {
                     let from = if *lp == 0 { (lp - delta).min(lp_now[*player]) } else { lp - delta };
                     lp_now[*player] = *lp;
                     if *battle
@@ -1446,6 +1465,10 @@ impl Fx {
                         *dur = c.dur();
                         continue;
                     }
+                    if *burn || *delta > 0 {
+                        self.queue.push_back(self.life(*burn, LpChange { player: *player, from, to: *lp }, &events[..i], after));
+                        continue;
+                    }
                     Cue::new(
                         CueKind::Lp {
                             player: *player,
@@ -1453,7 +1476,7 @@ impl Fx {
                             to: *lp,
                         },
                         LP,
-                        Some(if *delta < 0 { Sfx::Damage } else { Sfx::Recover }),
+                        Some(Sfx::Damage),
                     )
                 }
                 Event::DuelEnd { result } => Cue::new(
@@ -2012,7 +2035,7 @@ mod tests {
         let mut fx = Fx::new([8000, 8000]);
         let t0 = Instant::now();
         fx.push_events(&[Event::Attack { player: 0, attacker: 1, target: AttackTarget::Direct }], &before, &before);
-        fx.push_events(&[battled(None, 1000, 0), Event::LpChanged { player: 1, delta: -1000, lp: 7000, battle: true }], &before, &before);
+        fx.push_events(&[battled(None, 1000, 0), Event::LpChanged { player: 1, delta: -1000, lp: 7000, battle: true, burn: false }], &before, &before);
         assert_eq!(fx.queue.len(), 1, "all in the clash, no arrow before it");
         fx.update(t0);
         assert_eq!(fx.shake(t0), (0.0, 0.0));
@@ -2075,7 +2098,7 @@ mod tests {
         let before = players(1000);
         let mut after = before.clone();
         after[1].lp = 0;
-        let events = [Event::LpChanged { player: 1, delta: -3000, lp: 0, battle: true }];
+        let events = [Event::LpChanged { player: 1, delta: -3000, lp: 0, battle: true, burn: false }];
         let mut fx = Fx::new([1000, 1000]);
         fx.push_events(&events, &before, &after);
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
@@ -2094,7 +2117,7 @@ mod tests {
         let events = [
             Event::Attack { player: 0, attacker: 1, target: AttackTarget::Monster(2) },
             battled(Some((2, 77)), 1500, 1000),
-            Event::LpChanged { player: 1, delta: -500, lp: 7500, battle: true },
+            Event::LpChanged { player: 1, delta: -500, lp: 7500, battle: true, burn: false },
             Event::Destroyed { player: 1, card: 77, battle: true },
         ];
         let mut fx = Fx::new([8000, 8000]);
@@ -2141,7 +2164,8 @@ mod tests {
                 player: 1,
                 delta: -500,
                 lp: 7500,
-                battle: true,
+                battle: false,
+                burn: true,
             },
             Event::SentToGrave { player: 0, card: 42 },
         ];
@@ -2151,7 +2175,8 @@ mod tests {
         let kinds: Vec<_> = fx.queue.iter().map(|c| c.kind.clone()).collect();
         assert!(matches!(&kinds[0], CueKind::Cast(c) if (c.kind, c.card, c.at, c.was_set, c.link) == (CastKind::Spell, 42, zone, false, 1)), "{:?}", kinds[0]);
         let lasts = fx.queue[0].dur;
-        assert!(matches!(kinds[1], CueKind::Lp { .. }));
+        assert!(matches!(kinds[1], CueKind::Life(_)));
+        let burns = fx.queue[1].dur;
         let held = Ghost {
             card: 42,
             at: zone,
@@ -2172,8 +2197,8 @@ mod tests {
         assert_eq!(fx.ghosts(), vec![held]);
         assert!(fx.take_moves().is_empty());
 
-        assert_eq!(fx.queue.front().map(|c| c.dur), Some(LP), "after the activation");
-        let t1 = t0 + lasts + LP;
+        assert_eq!(fx.queue.front().map(|c| c.dur), Some(burns), "after the activation");
+        let t1 = t0 + lasts + burns;
         fx.update(t0 + lasts);
         fx.update(t1);
         assert_eq!(fx.take_moves(), vec![held]);

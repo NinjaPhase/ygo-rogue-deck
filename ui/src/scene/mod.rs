@@ -102,6 +102,8 @@ pub struct FxView {
     /// The battle or Summon playing: its cards are drawn by [`clash`],
     /// over the field.
     pub clash: Option<clash::ClashView>,
+    /// Effect damage or LP gained playing, and ms into it.
+    pub life: Option<(crate::fx::Life, f32)>,
     /// A zone whose card is being activated.
     pub glow: Option<CardRef>,
     /// Cards still shown in zones they left (destroyed, or resolved
@@ -957,6 +959,9 @@ impl Renderer {
             let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
             items.extend(clash::alter::draw_standing(&view.fx.standing, &cam, &self.textures, dot, &mut self.font));
         }
+        if let Some((life, ms)) = &view.fx.life {
+            items.push(clash::life::dim(life, *ms, &cam));
+        }
         if let Some(hud) = &view.hud {
             let _s = duel_core::prof::span("scene.hud_draw");
             let showcase = match &hud.effect {
@@ -973,6 +978,11 @@ impl Renderer {
             };
             let _b = duel_core::prof::span("scene.hud_build");
             items.extend(hud::build(hud, w as f32 / s, h as f32 / s, s, &mut self.font, showcase, &tex));
+            if let Some((life, ms)) = &view.fx.life {
+                let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
+                let plates = hud::plates(hud, w as f32 / s, h as f32 / s).map(|r| r.map(|v| v * s));
+                items.extend(clash::life::draw_life(life, *ms, &cam, &self.textures, dot, plates));
+            }
         }
         {
             let _s = duel_core::prof::span("scene.font_sync");
@@ -1599,6 +1609,7 @@ mod tests {
             start_lp: 8000,
             active: duel.turn_player == p,
             avatar: false,
+            glow: None,
         };
         v.hud = Some(Hud {
             players: [player(0), player(1)],

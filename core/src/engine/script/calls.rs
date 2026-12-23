@@ -593,7 +593,7 @@ impl Duel {
                     let delta = lp[1 - p] - lp[p];
                     if delta != 0 {
                         self.players[p].lp = lp[1 - p];
-                        ev.push(Event::LpChanged { player: p, delta, lp: lp[1 - p], battle: false });
+                        ev.push(Event::LpChanged { player: p, delta, lp: lp[1 - p], battle: false, burn: false });
                     }
                 }
             }
@@ -1097,7 +1097,7 @@ impl Duel {
                 for p in 0..2 {
                     let delta = -self.players[p].lp;
                     self.players[p].lp = 0;
-                    ev.push(Event::LpChanged { player: p, delta, lp: 0, battle: false });
+                    ev.push(Event::LpChanged { player: p, delta, lp: 0, battle: false, burn: false });
                 }
                 self.finish(DuelResult::Draw, ev);
             }
@@ -1135,7 +1135,7 @@ impl Duel {
                     let delta = half - self.players[p].lp;
                     if delta != 0 {
                         self.players[p].lp = half;
-                        ev.push(Event::LpChanged { player: p, delta, lp: half, battle: false });
+                        ev.push(Event::LpChanged { player: p, delta, lp: half, battle: false, burn: false });
                     }
                 }
             }

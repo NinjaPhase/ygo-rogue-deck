@@ -4176,7 +4176,7 @@ impl Duel {
                 let Some(Value::Players(ps)) = pop() else { return true };
                 for p in ps {
                     if i.op == Op::GainLp {
-                        self.change_lp(p, amount, false, ev);
+                        self.change_lp(p, amount, LpCause::Other, ev);
                     } else if let Some(p) = self.damage_to(p, ctx.link) {
                         self.lasting.damage_by = Some(ctx.card);
                         self.take_damage(p, amount, false, ev);
@@ -4350,7 +4350,7 @@ impl Duel {
                 let amount = int(pop());
                 let Some(Value::Players(ps)) = pop() else { return true };
                 for p in ps {
-                    self.change_lp(p, -amount, false, ev);
+                    self.change_lp(p, -amount, LpCause::Other, ev);
                 }
             }
             // The player answers (`Action::Answer` resumes here).

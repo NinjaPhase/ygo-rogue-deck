@@ -1,0 +1,21 @@
+{
+  "name": "Effect damage and LP",
+  "desc": "Fireballs and Stream, on your turn 3. Hinotama: 500 damage, three fireballs from the card to the opponent's LP; the more damage, the more fireballs. Dian Keto the Cure Master: green light runs into your LP, then your Fire Princess throws fireballs of her own. Tremendous Fire: both players burn at once. Premature Burial: LP paid are only a number. Soul of the Pure: a smaller gain. The opponent's Set Ring of Destruction may answer: you both take the damage.",
+  "seed": 7,
+  "round": 1,
+  "board": {
+    "turn": 3, "active": "you", "phase": "main1",
+    "you": {
+      "lp": 5000,
+      "hand": ["Hinotama", "Dian Keto the Cure Master", "Tremendous Fire", "Soul of the Pure", "Premature Burial", "Ookazi"],
+      "monsters": [{ "card": "Fire Princess", "zone": 1 }],
+      "grave": ["Summoned Skull"]
+    },
+    "them": {
+      "lp": 8000,
+      "hand": ["Fissure", "Kuriboh"],
+      "monsters": [{ "card": "Vorse Raider", "zone": 1 }],
+      "spell_traps": [{ "card": "Ring of Destruction", "zone": 3 }]
+    }
+  }
+}

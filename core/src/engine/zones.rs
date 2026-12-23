@@ -366,7 +366,7 @@ impl Duel {
         if (battle || self.effect_player == Some(opponent(p))) && self.opponent_damage_spared(p) {
             return;
         }
-        self.change_lp(p, -n, battle, ev);
+        self.change_lp(p, -n, if battle { LpCause::Battle } else { LpCause::Burn }, ev);
         let direct = battle && self.attacking().is_some_and(|(_, t)| t == AttackTarget::Direct);
         if battle {
             self.last_battle_damage[p] = n;
@@ -663,7 +663,7 @@ impl Duel {
     /// `p` pays `n` LP as a cost: remembered by turn, each payment on its
     /// own (Life Absorbing Machine).
     pub(super) fn pay_lp_cost(&mut self, p: PlayerId, n: i32, ev: &mut Vec<Event>) {
-        self.change_lp(p, -n, false, ev);
+        self.change_lp(p, -n, LpCause::Other, ev);
         self.lp_paid[p].push((self.turn, n));
     }
 
@@ -698,18 +698,18 @@ impl Duel {
     }
 
     /// Change `p`'s LP by `delta`; at 0 they lose.
-    pub(super) fn change_lp(&mut self, p: PlayerId, delta: i32, battle: bool, ev: &mut Vec<Event>) {
+    pub(super) fn change_lp(&mut self, p: PlayerId, delta: i32, cause: LpCause, ev: &mut Vec<Event>) {
         if delta == 0 || self.is_over() {
             return;
         }
         // Bad Reaction to Simochi: a gain is damage instead.
-        if delta > 0 && !battle && self.continuous().into_iter().any(|(q, _, c)| matches!(c, Continuous::GainsBecomeDamage { who } if players_for(who, q).contains(&p))) {
+        if delta > 0 && self.continuous().into_iter().any(|(q, _, c)| matches!(c, Continuous::GainsBecomeDamage { who } if players_for(who, q).contains(&p))) {
             self.take_damage(p, delta, false, ev);
             return;
         }
         let lp = (self.players[p].lp + delta).max(0);
         self.players[p].lp = lp;
-        ev.push(Event::LpChanged { player: p, delta, lp, battle });
+        ev.push(Event::LpChanged { player: p, delta, lp, battle: cause == LpCause::Battle, burn: cause == LpCause::Burn });
         if lp == 0 {
             self.finish(DuelResult::Win { winner: opponent(p), reason: WinReason::LifePoints }, ev);
         }
@@ -725,7 +725,7 @@ impl Duel {
                 })
                 .collect();
             for n in burns {
-                self.change_lp(opponent(p), -n, false, ev);
+                self.change_lp(opponent(p), -n, LpCause::Burn, ev);
                 self.effect_damage_taken(opponent(p));
             }
         }

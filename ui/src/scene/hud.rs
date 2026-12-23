@@ -9,7 +9,7 @@ use super::clash::{self, ClashView, Figure, Figures};
 use super::gpu::{Blend, DrawItem, TexId};
 use super::text::{Align, Face, Font};
 use super::{HUMAN, Renderer};
-use crate::fx::ShowStyle;
+use crate::fx::{Life, ShowStyle};
 use crate::theme::{BG, DEEP, FG, LIME, ON_LIT, RED};
 use crate::util::grouped;
 
@@ -198,6 +198,9 @@ pub struct PlayerHud {
     pub active: bool,
     /// A portrait box beside the plate (gpui draws it).
     pub avatar: bool,
+    /// Its LP alight (effect damage) or filling (a gain): the colour, and
+    /// how much of it.
+    pub glow: Option<(u32, f32)>,
 }
 
 /// A monster's ATK/DEF, drawn on a plate the card's width under it.
@@ -256,7 +259,10 @@ pub enum HudEffect {
     /// (it has no card picture).
     /// `token_from`: a Token's summoner (`FieldCard::token_from`), for its artwork.
     Showcase { card: CardId, style: ShowStyle, token_from: Option<(CardId, u8)>, t: f32, face: Option<ShowFace> },
+    /// LP paid or lost.
     Lp { player: PlayerId, delta: i32, t: f32 },
+    /// Effect damage or LP gained, and ms into it (see [`super::clash::life`]).
+    Life(Life, f32),
     /// A battle: its numbers, the flash and the damage (the cards are on
     /// the field, see [`super::clash`]).
     Clash(Box<ClashView>),
@@ -321,6 +327,9 @@ pub struct Hud {
     pub effect: Option<HudEffect>,
 }
 
+/// A damage number's red.
+const HURT: u32 = 0xff5c78;
+
 /// The opponent's name plate (top right, its portrait, if any, to the
 /// right of it).
 pub fn opponent_plate(w: f32, avatar: bool) -> [f32; 4] {
@@ -334,6 +343,11 @@ pub fn human_plate(h: f32, avatar: bool) -> [f32; 4] {
     let x0 = EDGE + if avatar { AVATAR + AVATAR_GAP } else { 0.0 };
     let y1 = h - crate::widgets::nav::RIBBON_H - 12.0;
     [x0, y1 - PLATE_H, x0 + PLATE_W, y1]
+}
+
+/// Both players' plates, by player.
+pub fn plates(hud: &Hud, w: f32, h: f32) -> [[f32; 4]; 2] {
+    std::array::from_fn(|p| if p == HUMAN { human_plate(h, hud.players[p].avatar) } else { opponent_plate(w, hud.players[p].avatar) })
 }
 
 /// The duel track's whole width: TURN n, the phase plates, End Turn.
@@ -488,6 +502,63 @@ impl Painter<'_> {
         self.items.extend(items);
     }
 
+    /// Red closing in from the edges, in steps too fine to see.
+    fn hurt(&mut self, hurt: f32, w: f32, h: f32) {
+        if hurt <= 0.0 {
+            return;
+        }
+        const STEPS: usize = 24;
+        let step = 6.0 * h / 800.0;
+        for i in 0..STEPS {
+            let (d, a) = (i as f32 * step, 1.0 - i as f32 / STEPS as f32);
+            let c = [1.0, 0.12, 0.24, hurt * 0.75 * a * a];
+            self.rect([d, d, w - d, d + step], c);
+            self.rect([d, h - d - step, w - d, h - d], c);
+            self.rect([d, d + step, d + step, h - d - step], c);
+            self.rect([w - d - step, d + step, w - d, h - d - step], c);
+        }
+    }
+
+    /// A big number, `d`, its colours split.
+    fn big(&mut self, d: &Figure, color: u32, u: f32, pal: Pal) {
+        // Glyphs drawn big enough for its size after the pop.
+        let full = 84.0 * u;
+        let off = 2.5 * u;
+        for (dx, dy) in [(-3.0, 0.0), (3.0, 0.0), (0.0, -3.0), (0.0, 3.0)] {
+            self.swell(&d.text, full, &Figure { y: d.y + dy * u, ..d.clone() }, dx * u, [0.08, 0.0, 0.03, 0.8 * d.alpha]);
+        }
+        self.swell(&d.text, full, d, -off, rgb(pal.lead, d.alpha));
+        self.swell(&d.text, full, d, off, rgb(pal.accent, d.alpha));
+        self.swell(&d.text, full, d, 0.0, rgb(color, d.alpha));
+    }
+
+    /// Effect damage or LP gained: the number beside each plate it is for.
+    fn life(&mut self, l: &Life, ms: f32, plates: [[f32; 4]; 2], w: f32, h: f32, pal: Pal) {
+        let (u, t) = (h / 800.0, ms - l.hit());
+        let end = l.dur().as_secs_f32() * 1000.0;
+        for c in &l.who {
+            let (r, d) = (plates[c.player], c.to - c.from);
+            let weight = (d.abs() as f32 / 3000.0).min(1.0);
+            if l.burn && c.player == HUMAN {
+                self.hurt((0.3 + 0.4 * weight) * (t / 80.0).clamp(0.0, 1.0) * (1.0 - (t - 200.0) / 500.0).clamp(0.0, 1.0), w, h);
+            }
+            if t <= 0.0 {
+                continue;
+            }
+            let pop = 1.0 + 0.5 * (1.0 - t / 130.0).max(0.0);
+            let size = (38.0 + 22.0 * weight) * u * pop;
+            let fig = Figure {
+                x: (r[0] + r[2]) / 2.0,
+                // Theirs under the plate, yours over it.
+                y: if c.player == HUMAN { r[1] - 40.0 * u } else { r[3] + 40.0 * u },
+                size,
+                alpha: (t / 60.0).min(1.0) * ((end - ms) / 220.0).clamp(0.0, 1.0),
+                text: format!("{}{}", if l.burn { "-" } else { "+" }, d.abs()),
+            };
+            self.big(&fig, if l.burn { HURT } else { LIME }, u, pal);
+        }
+    }
+
     /// A battle's numbers and flashes.
     fn clash(&mut self, f: &Figures, w: f32, h: f32, pal: Pal) {
         let u = h / 800.0;
@@ -505,29 +576,9 @@ impl Painter<'_> {
         if f.flash > 0.0 {
             self.rect([0.0, 0.0, w, h], [1.0, 1.0, 1.0, f.flash]);
         }
-        if f.hurt > 0.0 {
-            // Red closing in from the edges, in steps too fine to see.
-            const STEPS: usize = 24;
-            let step = 6.0 * u;
-            for i in 0..STEPS {
-                let (d, a) = (i as f32 * step, 1.0 - i as f32 / STEPS as f32);
-                let c = [1.0, 0.12, 0.24, f.hurt * 0.75 * a * a];
-                self.rect([d, d, w - d, d + step], c);
-                self.rect([d, h - d - step, w - d, h - d], c);
-                self.rect([d, d + step, d + step, h - d - step], c);
-                self.rect([w - d - step, d + step, w - d, h - d - step], c);
-            }
-        }
+        self.hurt(f.hurt, w, h);
         if let Some(d) = &f.damage {
-            // Glyphs drawn big enough for its size after the pop.
-            let full = 84.0 * u;
-            let off = 2.5 * u;
-            for (dx, dy) in [(-3.0, 0.0), (3.0, 0.0), (0.0, -3.0), (0.0, 3.0)] {
-                self.swell(&d.text, full, &Figure { y: d.y + dy * u, ..d.clone() }, dx * u, [0.08, 0.0, 0.03, 0.8 * d.alpha]);
-            }
-            self.swell(&d.text, full, d, -off, rgb(pal.lead, d.alpha));
-            self.swell(&d.text, full, d, off, rgb(pal.accent, d.alpha));
-            self.swell(&d.text, full, d, 0.0, if f.fresh { [1.0, 1.0, 1.0, d.alpha] } else { rgb(0xff5c78, d.alpha) });
+            self.big(d, if f.fresh { 0xffffff } else { HURT }, u, pal);
         }
         for n in &f.numbers {
             self.number(n, w, h);
@@ -870,24 +921,31 @@ impl Painter<'_> {
         // empty from the left, so it drains towards its portrait).
         let frac = (p.lp as f32 / p.start_lp.max(1) as f32).clamp(0.0, 1.0);
         let lit = (frac * SEGMENTS as f32).ceil() as usize;
+        let lit_by = |c: [f32; 4]| match p.glow {
+            Some((g, k)) => {
+                let g = rgb(g, c[3]);
+                std::array::from_fn(|i| c[i] + (g[i] - c[i]) * k)
+            }
+            None => c,
+        };
         let (by, bw) = (y + 30.0, rx - lx);
         let seg = bw / SEGMENTS as f32;
         for i in 0..SEGMENTS {
             let on = if right { i >= SEGMENTS - lit } else { i < lit };
             let sx = lx + i as f32 * seg;
-            let tint = if on { rgb(color, 0.95) } else { rgb(color, 0.14) };
+            let tint = if on { lit_by(rgb(color, 0.95)) } else { rgb(color, 0.14) };
             self.rect([sx, by, sx + seg - 2.0, by + 7.0], tint);
         }
         let lp = grouped(p.lp);
         let ly = y + 58.0;
         let lw = self.width_in(Face::Display, &lp, 30.0);
         if right {
-            self.text_in(Face::Display, &lp, 30.0, rx, ly, Align::Right, rgb(FG, 1.0));
+            self.text_in(Face::Display, &lp, 30.0, rx, ly, Align::Right, lit_by(rgb(FG, 1.0)));
             self.text_in(Face::Mono, "LP", 13.0, rx - lw - 8.0, ly + 5.0, Align::Right, pal.muted);
         } else {
             let lpw = self.width_in(Face::Mono, "LP", 13.0);
             self.text_in(Face::Mono, "LP", 13.0, lx, ly + 5.0, Align::Left, pal.muted);
-            self.text_in(Face::Display, &lp, 30.0, lx + lpw + 8.0, ly, Align::Left, rgb(FG, 1.0));
+            self.text_in(Face::Display, &lp, 30.0, lx + lpw + 8.0, ly, Align::Left, lit_by(rgb(FG, 1.0)));
         }
     }
 
@@ -1246,15 +1304,12 @@ pub fn build(
         }
         Some(HudEffect::Lp { player, delta, t }) => {
             let alpha = if *t > 0.7 { (1.0 - t) / 0.3 } else { 1.0 };
-            let (text, color, ghost) = if *delta < 0 {
-                (format!("-{}", grouped(-delta)), rgb(pal.accent, alpha), rgb(pal.lead, 0.7 * alpha))
-            } else {
-                (format!("+{}", grouped(*delta)), rgb(LIME, alpha), rgb(pal.lead, 0.6 * alpha))
-            };
+            let text = format!("-{}", grouped(-delta));
             // Over the losing player's half, as EDOPro.
             let y = if *player == HUMAN { h * 470.0 / EDO_H } else { h * 160.0 / EDO_H };
-            p.chroma(&text, 46.0 * k, cx, y - 20.0 * t * k, Align::Center, color, ghost);
+            p.chroma(&text, 46.0 * k, cx, y - 20.0 * t * k, Align::Center, rgb(pal.accent, alpha), rgb(pal.lead, 0.7 * alpha));
         }
+        Some(HudEffect::Life(l, ms)) => p.life(l, *ms, plates(hud, w, h), w, h, pal),
         Some(HudEffect::Clash(c)) => p.clash(&clash::figures(c, w, h, [0, 1].map(|i| hud.players[i].avatar)), w, h, pal),
         Some(HudEffect::Coin { results, t }) => p.coins(results, *t, cx, cy, k, tex),
         Some(HudEffect::Dice { mine, result, t }) => p.die(*mine, *result, *t, cx, cy, k, tex, pal),
@@ -1283,6 +1338,7 @@ mod tests {
                 start_lp: 8000,
                 active: false,
                 avatar: false,
+                glow: None,
             }),
             center: String::new(),
             turn: 1,

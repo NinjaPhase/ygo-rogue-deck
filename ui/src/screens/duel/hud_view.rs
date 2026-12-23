@@ -22,6 +22,10 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         start_lp: if p == HUMAN { duel_core::state::STARTING_LP } else { b.stats.opponent_start_lp },
         active: d.turn_player == p && !d.is_over(),
         avatar: if p == HUMAN { b.player_portrait.is_some() } else { b.opponent_portrait.is_some() },
+        glow: match b.fx.current_ms(now) {
+            Some((CueKind::Life(l), ms)) if l.who.iter().any(|c| c.player == p) => Some((if l.burn { 0xff9a3b } else { 0x8dff3b }, clash::life::glow(l, ms))),
+            _ => None,
+        },
     });
     let center = b.result_text().unwrap_or_else(|| {
         let mut s = format!(
@@ -53,6 +57,7 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
             delta: to - from,
             t,
         }),
+        CueKind::Life(l) => b.fx.current_ms(now).map(|(_, ms)| HudEffect::Life(l.clone(), ms)),
         CueKind::Clash(_) | CueKind::Stamp(_) | CueKind::Equip(_) | CueKind::Stats(_) => clash_view(b, now).map(|c| HudEffect::Clash(Box::new(c))),
         CueKind::Coin { results } => Some(HudEffect::Coin { results: results.clone(), t }),
         CueKind::Dice { player, result } => Some(HudEffect::Dice { mine: *player == HUMAN, result: *result, t }),
@@ -250,6 +255,7 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
     match b.fx.current(now) {
         Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
         Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Ruin(_) | CueKind::Summon(_) | CueKind::Cast(_) | CueKind::Stamp(_) | CueKind::Field(_) | CueKind::Equip(_) | CueKind::Stats(_) | CueKind::Turn(_) | CueKind::Control(_) | CueKind::Travel(_) | CueKind::Shuffle(_), _)) => v.clash = clash_view(b, now),
+        Some((CueKind::Life(l), _)) => v.life = b.fx.current_ms(now).map(|(_, ms)| (l.clone(), ms)),
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),
         _ => {}

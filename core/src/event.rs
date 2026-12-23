@@ -89,8 +89,9 @@ pub enum Event {
     BanishedFaceDown { player: PlayerId },
     /// A Field Spell was activated into `player`'s field zone.
     FieldActivated { player: PlayerId, card: CardId },
-    /// `battle`: battle damage (else effect damage, a cost or a gain).
-    LpChanged { player: PlayerId, delta: i32, lp: i32, #[serde(default)] battle: bool },
+    /// `battle`: battle damage. `burn`: effect damage. Neither: a gain, or
+    /// LP paid or lost.
+    LpChanged { player: PlayerId, delta: i32, lp: i32, #[serde(default)] battle: bool, #[serde(default)] burn: bool },
     /// `player` called a coin toss (heads or tails), like ygopro's
     /// `HINT_OPSELECTED` after `Duel.AnnounceCoin`.
     CoinCalled { player: PlayerId, heads: bool },
