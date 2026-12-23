@@ -3006,7 +3006,8 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   draw: once it is given up, Destiny Draw or Freed the Matchless General
   can't be used for it too. (user)
 - `only-draws-from-the-deck` - Mulligan's Offer: an effect that would add a
-  card from its player's Deck to the hand adds nothing, the sigils' own too.
+  card from its player's Deck to the hand can't be activated, or adds nothing
+  if it must be, the sigils' own too.
   Drawing, Summoning from the Deck and adding from the GY still work.
 - `mulligan-any-number` - "Any number" is 1 or more; for none, decline the
   effect. As many are drawn as were returned.
@@ -3133,5 +3134,46 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   sigils, this turn's and lasting gains. Losses, "becomes" and doubled ATK
   (Limiter Removal) count once. Two copies give the gains three times, not
   four. As upstream. (user)
+- `reversed-might` - The ATK and DEF each face-up monster started with are
+  swapped, a Token's and a Trap Monster's too. What a card later makes its
+  original ATK/DEF stays as that card says, and gains come on top. Shield &
+  Sword swaps them back for its turn. Face-down monsters keep theirs. As
+  upstream. (user)
+- `shield-breaker` - Only the Normal Set is stopped: a Special Summon in
+  face-down Defense Position, or a card that turns a monster face-down, still
+  works. Amplified, its player can't activate an effect that Special Summons
+  only in Defense Position or lets the monster be face-down, on either field
+  (Scapegoat, Ojama Trio, Spear Cretin, Cyber Jar, Magical Hats); one where
+  they choose Attack or Defense Position can only be Attack. That is
+  upstream's list of cards, and Dandylion, which its text covers but the list
+  leaves out. A sigil's own Summon in Defense Position doesn't happen. (user)
+- `time-limit` - It starts as the boss's first turn starts, with no chain and
+  no cost: turn 1 if they go first, else turn 2, in the Standby Phase if the
+  Draw Phase is skipped. That turn is the 1st; they win at the end of the 20th,
+  or the 15th amplified. A Final Countdown they activate themselves later
+  starts no second count. As upstream. (user)
+- `tribute-payment` - Each copy adds 1 Tribute to a Tribute Summon or Tribute
+  Set, a monster's own ways included (the Gods' 3, Behemoth's 1). A monster
+  that needs none, or is Summoned without Tributing, and Tributes that are a
+  cost or for a Ritual Summon don't change. A monster worth 2 Tributes (Kaiser
+  Sea Horse) still is. Mausoleum of the Emperor asks for the LP of the usual
+  number. Amplified, none can be done, but Summoning without Tributing still
+  can. As upstream. (user)
+- `ashen-droll` - From when the Duel has started: the opening hand and what
+  sigils add as it starts are untouched. An effect that would add a card that
+  can't be added isn't activated, unless it must be (Sangan), and then adds
+  nothing; so for Mulligan's Offer. Amplified, the GY and banished cards are
+  closed too, but cards still return from the field to the hand; the only draw
+  is the normal one, 1 card whatever adds to it. As upstream. (user)
+- `ojamagic` - The Tokens come with no chain, as many as there is room for.
+  Each deals its controller 500 (amplified 1,000) once, whatever the number of
+  copies, each time it leaves the field: destroyed, Tributed, returned or
+  banished. A change of control doesn't count, and the new controller takes the
+  damage later. They are upstream's own "Ojama Token", without the 300 of
+  Ojama Trio's. As upstream. (user)
+- `opponents-sigil` - From Challenge level 5 every opponent has the sigil of
+  the Type most of their monsters are, and it gives those monsters only ATK:
+  300, Demonic Sword's 200 to all, Divine Might's 1,000. It is a sigil as any
+  other, after the copies Relic Mirror gives them. As upstream. (user)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

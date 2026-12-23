@@ -874,7 +874,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `cannot_be_tributed(cards)` | They can't be Tributed while they stay as they are (Archfiend's Roar) |
 | `cannot_be_tributed_this_turn(cards)` | They can't be Tributed for the rest of this turn, whoever controls them (Mind Control: `take_control($target.1, 1, until = end_phase), cannot_attack_this_turn($out.1), cannot_be_tributed_this_turn($out.1)`) |
 | `direct_damage_becomes(cards, n)` | The battle damage of their direct attacks this turn is n (Dark Scorpion Combination) |
-| `final_countdown(player)` | That player wins at the end of the 20th turn from this one, it counting as the 1st; `Duel::countdowns` for the UI (Final Countdown) |
+| `final_countdown(player)` | That player wins at the end of the 20th turn from this one, it counting as the 1st; `Duel::countdowns` for the UI (Final Countdown). `final_countdown_after(player, n)`: of the `n`th (Time Limit). Nothing if one is under way for them |
 
 ### Choices and chance
 
@@ -1237,6 +1237,12 @@ curse frailty {
 - **`amplified { ... }`** (curses only) holds every effect it has from
   Challenge level 2, in place of the others. Needed when the data's
   `amplified` changes what it does in a Duel, not only its numbers in the run.
+- **`opponents { ... }`** (sigils only), written the same way, holds what the
+  sigil does for the opponent who has it from Challenge level 5
+  (`TYPE_SIGILS`, `core/src/rogue/challenge.rs`), when that isn't what it does
+  for the player: Dragon Crest gives them 300 ATK, not 400 ATK/DEF. Its number
+  is also in `OPPONENT_ATK` there, for the screens. In `sigils.idx` it is
+  `dragon_crest@`.
 - **Lasting effects (`continuous:`) work now.** Boosts and rules apply from
   the start of the Duel, and no card negates them or protects from them.
 - **Counted boosts:** `boost(controlled, 100, 0, per = <number>)`. In
@@ -1290,7 +1296,27 @@ curse frailty {
     more; `hand_limit_change(-2)`: 2 fewer.
   - `extra_normal_draw(1)`: "Draw 1 additional card for your normal draw".
   - `only_draws_from_deck()`: "You cannot add cards from your Deck to your
-    hand except by drawing them".
+    hand except by drawing them". `cannot_add_from_deck()`: the same once the
+    Duel has started, so what sigils do as it starts isn't stopped (Ashen
+    Droll); `only_normal_draws()`: no card is added to the hand from anywhere
+    but the field, and the only draw is the normal one, 1 card (rule
+    `ashen-droll`).
+- **What its player can Summon or Set** (`continuous:`; rules
+  `shield-breaker`, `tribute-payment`):
+  - `cannot_special_summon()`: "You cannot Special Summon". For both players:
+    `no_special_summons()`.
+  - `cannot_set_monsters()`: no Normal Set. `cannot_summon_in_defense()`: no
+    Special Summon in Defense Position either, and no effect that would do one
+    is activated. The engine finds those effects by their scripts
+    (`position = defense`, `set` or `attack_or_set`), so a new card needs
+    nothing.
+  - `more_tributes(1)`: each Tribute Summon and Tribute Set takes that many
+    more. `cannot_tribute_to_summon()`: none can be done; a monster Summoned
+    without Tributing still can (`cannot_tribute_summon()`, below, stops that
+    too).
+- `original_stats_swapped(<filter>)` (`continuous:`): the original ATK and DEF
+  of those face-up monsters are each other's (rule `reversed-might`). The
+  filter can't test ATK or DEF.
 - **Damage and LP** (rules `order-of-damage-changes`, `order-of-lp-gains`,
   `order-of-lp-costs`), each in a `continuous:` list. The engine puts them in
   order (`core/src/engine/sigil_damage.rs`): a script only says what it does,
@@ -1334,7 +1360,7 @@ curse frailty {
 - **What the run counted in earlier Duels** (rule `counts-across-duels`):
   `carried()` is the sigil's number from before this Duel, to add to this
   Duel's own: `ritual_summons($user)` (their Ritual Summons this Duel) or
-  `turn_count()` (this turn's number). `boost(controlled, 100, 0, per =
+  `turn_count()` (this turn's number; `turn_of($user)`: it is their turn). `boost(controlled, 100, 0, per =
   carried() + ritual_summons($user))` (Ritual Scar). Which count a sigil gets
   is in `RogueRun::duel_card` (`core/src/rogue/choice.rs`): another sigil that
   counts needs a line there, and its count kept in `RogueRun::record_duel`.
@@ -1567,6 +1593,10 @@ summon_tokens(clone_token, 1, position = attack,
   (both or neither: its original ATK/DEF), `level = n` (at least 1),
   `race = cards` and `attribute = cards` (those of the first card, as they are
   now). What is left out is as printed (rule `given-tokens`).
+  `leave_damage = 500`: its controller takes that much each time it leaves the
+  field, however it does (Ojamagic).
+- Two Tokens in `tokens.json` with one name each need a `script` there, the
+  name scripts use: `"script": "Ojamagic Token"` is `ojamagic_token`.
 - Dividing rounds down; for "rounded up" write `(n + 1) / 2`.
 - `summon_tokens` at the top level of `resolve:` keeps the effect from
   starting without a free Monster Zone. When something comes before it that

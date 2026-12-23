@@ -8,7 +8,7 @@ use crate::script::load::decode;
 use crate::script::op::{Op, rule};
 
 /// The turns of a Final Countdown.
-const COUNTDOWN_TURNS: u32 = 20;
+pub(super) const COUNTDOWN_TURNS: u32 = 20;
 /// The cards each player can have on the field under Spatial Collapse.
 const FIELD_LIMIT: usize = 5;
 
@@ -355,7 +355,7 @@ impl Duel {
     }
 
     /// A turn ends: each Final Countdown is a turn further, and its player
-    /// wins after the 20th; both players' at once, a draw. Whether the Duel
+    /// wins after the last (the 20th); both players' at once, a draw. Whether the Duel
     /// ended.
     pub(super) fn countdowns_pass(&mut self, ev: &mut Vec<Event>) -> bool {
         self.count_down(|_| true, ev)
@@ -365,7 +365,7 @@ impl Duel {
     pub(super) fn count_down(&mut self, which: impl Fn(&Countdown) -> bool, ev: &mut Vec<Event>) -> bool {
         let mut won: Vec<PlayerId> = Vec::new();
         for c in self.lasting.countdowns.iter_mut().filter(|c| which(c)) {
-            if c.turns >= COUNTDOWN_TURNS {
+            if c.turns >= c.of {
                 won.push(c.player);
             }
             c.turns += 1;
@@ -380,9 +380,10 @@ impl Duel {
         true
     }
 
-    /// The turn each Final Countdown is on, by whose it is, for the UI.
-    pub fn countdowns(&self) -> Vec<(PlayerId, u32)> {
-        self.lasting.countdowns.iter().map(|c| (c.player, c.turns)).collect()
+    /// The turn each Final Countdown is on and the one it ends with, by
+    /// whose it is, for the UI.
+    pub fn countdowns(&self) -> Vec<(PlayerId, u32, u32)> {
+        self.lasting.countdowns.iter().map(|c| (c.player, c.turns, c.of)).collect()
     }
 
     /// The die an "Archfiend" monster has rolled as the opponent's effect

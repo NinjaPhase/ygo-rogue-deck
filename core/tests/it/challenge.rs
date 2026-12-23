@@ -237,8 +237,81 @@ fn level_5_opponents_get_their_types_sigil() {
     assert_eq!(opponent_sigil(&db, &data, &deck_of(SILVER_FANG)).unwrap().id, "beast_fang");
     let empty = OpponentDeck { main: Vec::new(), ..deck_of(BLUE_EYES) };
     assert_eq!(opponent_sigil(&db, &data, &empty).unwrap().id, "demonic_sword");
-    let b = opponent_boost(s);
-    assert_eq!((b.races.clone(), b.atk, b.def), (vec!["dragon".to_string()], s.atk, 0), "ATK only");
+    let b = opponent_version(s);
+    assert_eq!((b.races.clone(), b.atk, b.def), (vec!["dragon".to_string()], 300, 0), "300 ATK only, not 400/400");
+}
+
+/// The opponent's side of a level's duel against `deck` of the monster `id`.
+fn against(id: CardId, level: u8) -> Vec<duel_core::engine::SigilCard> {
+    let mut data = data();
+    let db = db();
+    let mut run = RogueRun::new(&data, 3);
+    run.stage = Stage::Ready;
+    run.offers.clear();
+    run.normalize(Some(&data));
+    run.challenge = level;
+    let foe = run.opponent(&data).id.clone();
+    for d in &mut data.opponents.iter_mut().find(|o| o.id == foe).unwrap().decks {
+        d.main = deck_of(id).main;
+        d.extra.clear();
+    }
+    let mut cfg = DuelConfig::default();
+    apply_challenge(&run, &data, &db, 0, &mut cfg);
+    assert!(cfg.sigils[0].is_empty());
+    cfg.sigils[1].clone()
+}
+
+#[test]
+fn the_level_5_sigil_is_in_the_duel_on_the_opponents_side() {
+    assert!(against(BLUE_EYES, 4).is_empty(), "from level 5");
+    // Each sigil an opponent can have, on a monster of its Type: the ATK
+    // shown on the path, no DEF.
+    let (db, data) = (db(), data());
+    let db = &db;
+    for (monster, sigil) in [(BLUE_EYES, "dragon_crest"), (SILVER_FANG, "beast_fang"), (CELTIC, "warrior_blade"), (46986414, "magician_staff")] {
+        let theirs = against(monster, 5);
+        assert_eq!(theirs.len(), 1, "{sigil}");
+        assert_eq!(theirs[0].name, data.sigil(sigil).unwrap().name);
+        let cfg = DuelConfig { sigils: [Vec::new(), theirs], ..Default::default() };
+        let deck = vec![SILVER_FANG; 40];
+        let (mut d, _) = Duel::new(db.clone(), [deck.clone(), deck], cfg).unwrap();
+        crate::common::place(&mut d, 0, 0, monster, Position::FaceUpAttack);
+        crate::common::place(&mut d, 1, 0, monster, Position::FaceUpAttack);
+        let c = db.get(monster).unwrap();
+        let atk = opponent_version(data.sigil(sigil).unwrap()).atk;
+        assert_eq!(atk, 300);
+        assert_eq!(crate::common::stats(&d, 1, 0), (c.atk + atk, c.def), "{sigil}");
+        assert_eq!(crate::common::stats(&d, 0, 0), (c.atk, c.def), "{sigil}");
+    }
+}
+
+#[test]
+fn every_opponents_sigil_gives_what_the_path_says() {
+    let (db, data) = (db(), data());
+    // Each Type's, from a deck of monsters of that Type.
+    let mut seen = std::collections::HashSet::new();
+    for id in db.ids() {
+        let Some(c) = db.get(id).filter(|c| c.is_monster() && !c.unimplemented) else { continue };
+        if !seen.insert(c.race.clone()) {
+            continue;
+        }
+        let s = opponent_sigil(&db, &data, &OpponentDeck { main: vec![DeckEntry { id, count: 3, name: String::new() }], ..deck_of(id) }).unwrap();
+        let key = duel_core::script::file::opponents_key(&s.id);
+        let own = if db.sigil_scripted(&key) { key } else { s.id.clone() };
+        assert!(db.sigil_scripted(&own), "{own}");
+        let card = duel_core::engine::SigilCard { id: own.clone(), name: s.name.clone(), choice: None, carried: 0 };
+        let cfg = DuelConfig { sigils: [Vec::new(), vec![card]], ..Default::default() };
+        let deck = vec![SILVER_FANG; 40];
+        let (mut d, _) = Duel::new(db.clone(), [deck.clone(), deck], cfg).unwrap();
+        crate::common::place(&mut d, 1, 0, SILVER_FANG, Position::FaceUpAttack);
+        crate::common::place(&mut d, 1, 1, id, Position::FaceUpAttack);
+        let (a, b) = (crate::common::stats(&d, 1, 1), opponent_version(s));
+        let mut plain = d.clone();
+        plain.players[1].sigils.clear();
+        let base = crate::common::stats(&plain, 1, 1);
+        assert_eq!((a.0 - base.0, a.1 - base.1), (b.atk, 0), "{own} on {}", c.name);
+    }
+    assert!(seen.len() > 15);
 }
 
 // --- Level 6 -------------------------------------------------------------

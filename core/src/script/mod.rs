@@ -191,9 +191,10 @@ fn compile_blocks(sources: &[(String, String)], idents: &Idents, ids: Option<&Si
                 errors.push(err(format!("`{}` is already scripted at {f}:{l}", d.ident)));
                 continue;
             }
-            // The amplified version is an entry of its own.
+            // The amplified (or the opponents') version is an entry of its own.
             let amplified = d.amplified.clone().map(|effects| (file::amplified_key(&d.ident), CardDef { effects, amplified: None, ..d.clone() }));
-            for (key, def) in std::iter::once((d.ident.clone(), d.clone())).chain(amplified) {
+            let opponents = d.opponents.clone().map(|effects| (file::opponents_key(&d.ident), CardDef { effects, opponents: None, ..d.clone() }));
+            for (key, def) in std::iter::once((d.ident.clone(), d.clone())).chain(amplified).chain(opponents) {
                 match shared.expand(name, &def).and_then(|def| compile::compile_card(name, &def, with_tokens.as_ref().unwrap_or(idents))) {
                     Ok(c) => sigils.push((key, c, fi as u16)),
                     Err(e) => errors.push(e),

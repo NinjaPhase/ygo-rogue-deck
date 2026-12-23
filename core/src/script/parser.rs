@@ -145,7 +145,7 @@ impl Parser<'_> {
         }
         let ident = self.ident("a card name")?;
         self.expect(Tok::LBrace, "`{`")?;
-        let mut card = CardDef { kind: BlockKind::Card, amplified: None, ident, pos, lists: Vec::new(), materials: Vec::new(), substitute: false, summon_condition: Vec::new(), effects: Vec::new() };
+        let mut card = CardDef { kind: BlockKind::Card, amplified: None, opponents: None, ident, pos, lists: Vec::new(), materials: Vec::new(), substitute: false, summon_condition: Vec::new(), effects: Vec::new() };
         while !self.eat(&Tok::RBrace) {
             let field = self.ident("`lists:`, `materials:`, `substitute:`, `summon_condition:`, `effect` or `summon`")?;
             match field.as_str() {
@@ -218,34 +218,44 @@ impl Parser<'_> {
         let curse = self.ident("`sigil` or `curse`")? == "curse";
         let (kind, what) = if curse { (BlockKind::Curse, "curse") } else { (BlockKind::Sigil, "sigil") };
         let ident = self.ident(&format!("the {what}'s id"))?;
-        let mut out = CardDef { kind, amplified: None, ident, pos, lists: Vec::new(), materials: Vec::new(), substitute: false, summon_condition: Vec::new(), effects: Vec::new() };
+        let mut out = CardDef { kind, amplified: None, opponents: None, ident, pos, lists: Vec::new(), materials: Vec::new(), substitute: false, summon_condition: Vec::new(), effects: Vec::new() };
         self.expect(Tok::LBrace, "`{`")?;
         while !self.eat(&Tok::RBrace) {
             match self.ident("`effect`")?.as_str() {
                 "effect" => out.effects.push(self.effect()?),
                 "amplified" if curse && out.amplified.is_none() => {
-                    self.expect(Tok::LBrace, "`{`")?;
-                    let mut effects = Vec::new();
-                    while !self.eat(&Tok::RBrace) {
-                        if self.ident("`effect`")? != "effect" {
-                            self.i -= 1;
-                            return self.err("`amplified` holds the curse's effects from Challenge level 2: `effect { ... }`");
-                        }
-                        effects.push(self.effect()?);
-                    }
-                    out.amplified = Some(effects);
+                    out.amplified = Some(self.version("`amplified` holds the curse's effects from Challenge level 2: `effect { ... }`")?);
+                }
+                "opponents" if !curse && out.opponents.is_none() => {
+                    out.opponents = Some(self.version("`opponents` holds the effects of the sigil an opponent has from Challenge level 5: `effect { ... }`")?);
                 }
                 field => {
                     self.i -= 1;
                     return self.err(match field {
                         "amplified" if curse => "`amplified` is written twice".to_string(),
                         "amplified" => "only a curse has an `amplified` version".to_string(),
+                        "opponents" if curse => "only a sigil has an `opponents` version".to_string(),
+                        "opponents" => "`opponents` is written twice".to_string(),
                         _ => format!("a {what} is not a card: it has only `effect` blocks, not `{field}`"),
                     });
                 }
             }
         }
         Ok(out)
+    }
+
+    /// The `{ effect { ... } ... }` of an `amplified` or `opponents` block.
+    fn version(&mut self, holds: &str) -> Result<Vec<EffectDef>, Error> {
+        self.expect(Tok::LBrace, "`{`")?;
+        let mut effects = Vec::new();
+        while !self.eat(&Tok::RBrace) {
+            if self.ident("`effect`")? != "effect" {
+                self.i -= 1;
+                return self.err(holds);
+            }
+            effects.push(self.effect()?);
+        }
+        Ok(effects)
     }
 
     fn effect(&mut self) -> Result<EffectDef, Error> {

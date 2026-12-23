@@ -26,8 +26,8 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
             if d.turn_player == HUMAN { "Your turn" } else { "Opponent's turn" }
         );
         // Final Countdown: the furthest on, and whose it is.
-        if let Some((p, n)) = d.countdowns().into_iter().max_by_key(|&(_, n)| n) {
-            s += &format!(" \u{B7} {} countdown {n}/20", if p == HUMAN { "Your" } else { "Their" });
+        if let Some((p, n, of)) = d.countdowns().into_iter().min_by_key(|&(_, n, of)| of - n) {
+            s += &format!(" \u{B7} {} countdown {n}/{of}", if p == HUMAN { "Your" } else { "Their" });
         }
         s
     });

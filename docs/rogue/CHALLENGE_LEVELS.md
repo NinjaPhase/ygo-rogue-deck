@@ -29,8 +29,10 @@ are our sigils.
 
 The opponent gets the combat sigil of the most common Type among the monsters
 of their Deck (Main and Extra; each copy counts; a tie goes to the first seen).
-It gives only the sigil's ATK to monsters of its Types, as upstream's
-`opponent_script` does. It applies in every duel. The path and Shadow Duel
+It gives only ATK to monsters of its Types, as upstream's `opponent_script`
+does: 300, or `OPPONENT_ATK`'s number (`challenge.rs`). Where that isn't what
+the sigil gives the player, its script has an `opponents` version (rule
+`opponents-sigil`). It applies in every duel. The path and Shadow Duel
 cards show it.
 
 | Type | Sigil |

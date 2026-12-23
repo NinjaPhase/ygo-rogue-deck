@@ -23,6 +23,9 @@ pub struct CardDef {
     /// A curse's `amplified { effect { ... } }`: its effects from Challenge
     /// level 2, in place of the others.
     pub amplified: Option<Vec<EffectDef>>,
+    /// A sigil's `opponents { effect { ... } }`: its effects as the one an
+    /// opponent has from Challenge level 5, where they differ.
+    pub opponents: Option<Vec<EffectDef>>,
     pub ident: String,
     pub pos: Pos,
     /// `lists: { armed_dragon_lv5: special_summon };`

@@ -123,6 +123,10 @@ impl Duel {
                 if m.marked {
                     self.marked_left.push(m.uid);
                 }
+                // Ojamagic's Token.
+                if m.leave_damage > 0 {
+                    self.grave_damage.push((p, m.leave_damage, p));
+                }
                 self.leaving_field.push(m.card);
                 self.leaving_monsters.push((m.card, p));
                 // Guardian Tryce, in the GY: its Tributes.
@@ -1063,6 +1067,8 @@ impl Duel {
                     ev.push(Event::SpecialSummon { player: q, card: t.card, zone: z });
                 }
                 Some(_) => {}
+                // Ashen Droll, amplified: it stays banished.
+                None if self.only_normal_draws(t.owner) => {}
                 None => {
                     let moved = self.players[t.owner].banished.remove(i);
                     if self.put_in_hand(t.owner, moved, ev) {

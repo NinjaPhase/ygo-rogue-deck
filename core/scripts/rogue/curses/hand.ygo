@@ -25,3 +25,16 @@ curse hand_limiter {
         }
     }
 }
+
+curse ashen_droll {
+    effect {
+        label: "You cannot add cards from your Deck to your hand, except by drawing them.";
+        continuous: [ cannot_add_from_deck() ];
+    }
+    amplified {
+        effect {
+            label: "You cannot add cards to your hand, except by drawing them, and you cannot draw cards, except for your normal draw (1 card) in your Draw Phase.";
+            continuous: [ only_normal_draws() ];
+        }
+    }
+}

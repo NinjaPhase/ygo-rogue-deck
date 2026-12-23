@@ -48,18 +48,56 @@ impl Duel {
     /// `p`'s normal draw: 1 card, and the most any of their sigils adds.
     pub(super) fn normal_draw(&mut self, p: PlayerId, ev: &mut Vec<Event>) {
         let more = self.players_rules(p, players_rule::EXTRA_NORMAL_DRAW).into_iter().max().unwrap_or(0);
+        // Ashen Droll, amplified: 1 card, whatever says more.
+        let more = if self.only_normal_draws(p) { 0 } else { more };
+        self.lasting.normal_draw = true;
         for _ in 0..1 + more {
             if self.is_over() {
-                return;
+                break;
             }
             self.draw(p, ev);
         }
+        self.lasting.normal_draw = false;
+    }
+
+    /// `p` draws only their normal draw and adds nothing to their hand
+    /// (Ashen Droll, amplified). What sigils do as the Duel starts, in the
+    /// first turn's Draw Phase, came before it.
+    pub(super) fn only_normal_draws(&self, p: PlayerId) -> bool {
+        self.duel_started() && self.has_players_rule(p, players_rule::ONLY_NORMAL_DRAWS)
+    }
+
+    /// What the sigils do as the Duel starts, in the first turn's Draw
+    /// Phase, is over.
+    fn duel_started(&self) -> bool {
+        self.turn > 1 || self.phase != Phase::Draw
+    }
+
+    /// The card at `r`, in a pile, can't be added to its owner's hand.
+    pub(super) fn cannot_add(&self, r: CardRef) -> bool {
+        r.loc == Location::Deck && self.only_draws(r.player) || self.only_normal_draws(r.player)
+    }
+
+    pub(super) fn has_players_rule(&self, p: PlayerId, kind: i32) -> bool {
+        !self.players_rules(p, kind).is_empty()
+    }
+
+    /// How many more Tributes each of `p`'s Tribute Summons and Tribute Sets
+    /// takes (Tribute Payment, each copy).
+    pub(super) fn more_tributes(&self, p: PlayerId) -> usize {
+        self.players_rules(p, players_rule::MORE_TRIBUTES).into_iter().sum::<i32>().max(0) as usize
     }
 
     /// Cards of `p`'s Deck go to their hand only by being drawn (Mulligan's
-    /// Offer).
+    /// Offer; Ashen Droll, once the Duel has started).
     pub(super) fn only_draws(&self, p: PlayerId) -> bool {
-        !self.players_rules(p, players_rule::ONLY_DRAWS).is_empty()
+        self.has_players_rule(p, players_rule::ONLY_DRAWS) || self.duel_started() && self.has_players_rule(p, players_rule::NO_ADDING_FROM_DECK)
+    }
+
+    /// `p` can't Tribute monsters to Normal Summon or Set (Fusion Fever;
+    /// Tribute Payment, amplified).
+    pub(super) fn no_tributing(&self, p: PlayerId) -> bool {
+        self.no_tribute_summons(p) || self.has_players_rule(p, players_rule::NO_TRIBUTING)
     }
 
     /// `p` can't Tribute Summon or Tribute Set (Fusion Fever).

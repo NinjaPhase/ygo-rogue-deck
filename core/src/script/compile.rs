@@ -668,7 +668,7 @@ pub fn compile_card(file: &str, card: &CardDef, idents: &Idents) -> Result<CardC
 /// `continuous:` effects): a proc can't take one of them.
 pub const FUNCTIONS: &[&str] = &[
     "can_fusion_summon", "can_ritual_summon", "can_summon_spirit", "lists_as_material", "materials_of_the_one_that_left", "fusion_summon_with", "fusion_summon_banishing", "ritual_summon_from", "tribute_summon_spirit", "unaffected_until_opponents_turn_ends",
-    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "become_monster_this_turn", "gains_doubled", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen", "opening_hand", "hand_limit_change", "extra_normal_draw", "only_draws_from_deck", "can_attack_when_summoned", "level_four_in_hand", "first_standby_phase", "can_pay_lp", "first_lp_payment", "carried", "ritual_summons", "turn_count", "weighted_coins", "weighted_dice", "chooses_results", "tosses_again_once_per_turn", "saved_at_zero", "rolled_die", "declared_attack", "clock_strikes", "cost_prevented", "battle_damage_doubled_with", "battle_damage_taken", "effect_damage_taken", "damage_taken", "effect_damage_inflicted", "lp_gains", "cannot_gain_lp", "effect_damage_less", "stops_battle_damage", "stops_effect_damage", "battle_damage_becomes_effect_damage", "lp_changes_reversed", "effects_reversed", "activation_cost", "cannot_tribute_summon", "lp_lost", "lp_cost_prevented", "give_up_normal_draw", "shuffle_in_from_outside", "add_guardian_and_its_card", "activate_field_spell",
+    "treat_as_materials", "copy_monster_this_turn", "copy_monster", "become_monster_this_turn", "gains_doubled", "original_stats_swapped", "use_gift", "every_type_and_attribute", "attacked_monster_loses_atk", "can_change_position_at_once", "ritual_spells_need_no_tributes", "may_stay_on_field", "additional_normal_summon", "normal_summon_without_tributing", "duel_start", "race_everywhere", "attribute_everywhere", "archetype_everywhere", "field_spell_types", "chosen", "opening_hand", "hand_limit_change", "extra_normal_draw", "only_draws_from_deck", "can_attack_when_summoned", "level_four_in_hand", "first_standby_phase", "can_pay_lp", "first_lp_payment", "carried", "ritual_summons", "turn_count", "turn_of", "weighted_coins", "weighted_dice", "chooses_results", "tosses_again_once_per_turn", "saved_at_zero", "rolled_die", "declared_attack", "clock_strikes", "cost_prevented", "battle_damage_doubled_with", "battle_damage_taken", "effect_damage_taken", "damage_taken", "effect_damage_inflicted", "lp_gains", "cannot_gain_lp", "effect_damage_less", "stops_battle_damage", "stops_effect_damage", "battle_damage_becomes_effect_damage", "lp_changes_reversed", "effects_reversed", "activation_cost", "cannot_tribute_summon", "cannot_tribute_to_summon", "more_tributes", "cannot_set_monsters", "cannot_summon_in_defense", "cannot_special_summon", "only_normal_draws", "cannot_add_from_deck", "final_countdown_after", "lp_lost", "lp_cost_prevented", "give_up_normal_draw", "shuffle_in_from_outside", "add_guardian_and_its_card", "activate_field_spell",
     "lower_of", "cannot_be_tributed_this_turn", "pierced", "material_listed_on", "return_control_to_owners", "no_draw_next_draw_phase", "double_battle_damage_to", "union_attack",
     "attacks_per_equip",
     "double_battle_damage", "no_battle_damage_to_controller", "opponent_cannot_activate", "kept_in_attack_position", "control_cannot_change",
@@ -1319,16 +1319,16 @@ impl Cx<'_> {
             },
             // A sigil's: its player's opening hand, hand size limit, normal
             // draw.
-            ("opening_hand" | "hand_limit" | "hand_limit_change" | "extra_normal_draw", [n]) if self.rogue => {
+            ("opening_hand" | "hand_limit" | "hand_limit_change" | "extra_normal_draw" | "more_tributes", [n]) if self.rogue => {
                 let kind = op::players_rule::NAMES.iter().find(|(x, _)| x == f).expect("named").1;
                 let least = match kind {
                     op::players_rule::HAND_LIMIT => 0,
-                    op::players_rule::EXTRA_NORMAL_DRAW => 1,
+                    op::players_rule::EXTRA_NORMAL_DRAW | op::players_rule::MORE_TRIBUTES => 1,
                     _ => i64::from(i16::MIN),
                 };
                 match &n.kind {
                     ExprKind::Int(n) if *n >= least => Ok((op::continuous::PLAYERS_RULE, 0, kind, *n as i32, 0)),
-                    _ => self.err(&n.pos, format!("a number of cards: `{f}(1)`")),
+                    _ => self.err(&n.pos, format!("a number (of cards): `{f}(1)`")),
                 }
             }
             // Coins and dice: the face or number chosen for the sigil.
@@ -1341,7 +1341,10 @@ impl Cx<'_> {
             },
             ("chooses_results", []) if self.rogue => Ok((op::continuous::PLAYERS_RULE, 0, op::players_rule::CHOOSES_RESULTS, 0, 0)),
             ("tosses_again_once_per_turn", []) if self.rogue => Ok((op::continuous::PLAYERS_RULE, 0, op::players_rule::TOSSES_AGAIN, 0, 0)),
-            ("cannot_tribute_summon", []) if self.rogue => Ok((op::continuous::PLAYERS_RULE, 0, op::players_rule::NO_TRIBUTE_SUMMONS, 0, 0)),
+            (_, []) if self.rogue && op::players_rule::PLAIN.iter().any(|(x, _)| x == f) => {
+                let kind = op::players_rule::PLAIN.iter().find(|(x, _)| x == f).expect("named").1;
+                Ok((op::continuous::PLAYERS_RULE, 0, kind, 0, 0))
+            }
             // A sigil's or curse's: damage taken, LP gained, times a number.
             (_, args) if self.rogue && op::times::NAMES.iter().any(|(x, _)| x == f) => {
                 let kind = op::times::NAMES.iter().find(|(x, _)| x == f).expect("named").1 | if self.curse { op::times::CURSE } else { 0 };
@@ -2452,7 +2455,7 @@ impl Cx<'_> {
         // `summon_tokens`: they can be Tributed for a Tribute Summon.
         let mut tribute_summon = true;
         let mut to_opponent = false;
-        // A sigil's: `atk`, `def`, `level`, `race` and `attribute`.
+        // A sigil's: `atk`, `def`, `level`, `race`, `attribute`, `leave_damage`.
         let mut given: Vec<(&str, &Expr)> = Vec::new();
         // `summon_tokens(..., tribute_summon = not_this_turn)`: they can't be Tributed for a Tribute Summon the turn they are summoned (Dandylion).
         let mut not_this_turn = false;
@@ -2485,8 +2488,8 @@ impl Cx<'_> {
                 ("summon_tokens", "tribute_summon", ExprKind::Ident(p)) if p == "not_this_turn" => not_this_turn = true,
                 ("summon_tokens", "tribute_summon", _) => tribute_summon = flag(v).map_or_else(|| self.err(&v.pos, "`tribute_summon` is `true` or `false`"), Ok)?,
                 ("summon_tokens", "to_opponent", _) => to_opponent = flag(v).map_or_else(|| self.err(&v.pos, "`to_opponent` is `true` or `false`"), Ok)?,
-                ("summon_tokens", "atk" | "def" | "level" | "race" | "attribute", _) if self.rogue => given.push((n.as_str(), v.as_ref())),
-                ("summon_tokens", _, _) => return self.err(&a.pos, format!("`summon_tokens` has no option `{n}` (it has `position = attack | defense | choose`, `tribute_summon = false` and `to_opponent = true`; in a sigil also `atk` and `def`, `level`, and `race` and `attribute`, those of a card)")),
+                ("summon_tokens", "atk" | "def" | "level" | "race" | "attribute" | "leave_damage", _) if self.rogue => given.push((n.as_str(), v.as_ref())),
+                ("summon_tokens", _, _) => return self.err(&a.pos, format!("`summon_tokens` has no option `{n}` (it has `position = attack | defense | choose`, `tribute_summon = false` and `to_opponent = true`; in a sigil also `atk` and `def`, `level`, `race` and `attribute`, those of a card, and `leave_damage`)")),
                 ("change_position", "position", ExprKind::Ident(p)) if p == "other" => position = op::position::OTHER,
                 // Spear Cretin, Cyber Jar.
                 ("special_summon", "position", ExprKind::Ident(p)) if p == "attack_or_set" => position = op::position::ATTACK_OR_SET,
@@ -3315,7 +3318,7 @@ impl Cx<'_> {
                     (None, None) => {}
                     _ => return self.err(&e.pos, "give the Tokens both `atk` and `def`"),
                 }
-                for (what, f) in [("level", "next_token_level"), ("race", "next_token_race"), ("attribute", "next_token_attribute")] {
+                for (what, f) in [("level", "next_token_level"), ("race", "next_token_race"), ("attribute", "next_token_attribute"), ("leave_damage", "next_token_leave_damage")] {
                     if let Some(v) = value(what) {
                         self.call(e, f, &[v], pred)?;
                     }

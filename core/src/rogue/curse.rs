@@ -344,7 +344,7 @@ pub fn mirrored<'a>(run: &RogueRun, kept: &[&'a SigilDef], amplified: bool, dull
 /// Relic Mirror: the `copied` sigils act for the boss (the other seat
 /// from `you`) as they would for the player (upstream's `mirror_view`):
 /// their scripts, with what was chosen for them; Broken Seal's and Loaded Purse's
-/// copies change the player's starting LP, Glass Shard's and Wounded
+/// copies change the player's starting LP (the purse's later: see [`purse_lp`]), Glass Shard's and Wounded
 /// Merchant's the boss's.
 pub fn mirror_onto(run: &RogueRun, copied: &[&SigilDef], db: &CardDb, you: PlayerId, cfg: &mut DuelConfig) {
     let boss = 1 - you;
@@ -353,7 +353,9 @@ pub fn mirror_onto(run: &RogueRun, copied: &[&SigilDef], db: &CardDb, you: Playe
     }
     cfg.sigils[boss].extend(copied.iter().filter_map(|s| run.duel_card(s, db)));
     let mut lp = cfg.starting_lp.unwrap_or([STARTING_LP; 2]);
-    let seal: i32 = copied.iter().map(|s| s.enemy_lp).sum();
+    // Loaded Purse's (a negative `enemy_lp`) come after Withering Soul
+    // (`apply_curses`).
+    let seal: i32 = copied.iter().map(|s| s.enemy_lp.max(0)).sum();
     lp[you] = (lp[you] - seal).max(1);
     if let Some(glass) = copied.iter().find_map(|s| s.start_lp) {
         lp[boss] = glass;
@@ -361,6 +363,11 @@ pub fn mirror_onto(run: &RogueRun, copied: &[&SigilDef], db: &CardDb, you: Playe
     let merchant: i32 = copied.iter().map(|s| s.start_lp_less).sum();
     lp[boss] = (lp[boss] - merchant).max(1);
     cfg.starting_lp = Some(lp);
+}
+
+/// The LP the boss's copies of Loaded Purse give the player.
+fn purse_lp(copied: &[&SigilDef]) -> i32 {
+    copied.iter().map(|s| (-s.enemy_lp).max(0)).sum()
 }
 
 /// The held sigils (by index) Relic Seal seals in the next duel, if it is
@@ -407,11 +414,13 @@ pub fn apply_curses(
 
     // Relic Mirror: the boss gets copies of some of the player's sigils
     // in force (sealed ones have nothing to copy).
+    let mut purse = 0;
     if copies("relic_mirror") > 0 {
         let kept: Vec<&SigilDef> = run.unsealed(data, &sealed_now);
         let dulled = copies("mercy") > 0;
         let copied = mirrored(run, &kept, amplified, dulled, run.curse_seed, run.round);
         mirror_onto(run, &copied, db, you, cfg);
+        purse = purse_lp(&copied);
     }
 
     // The curses, after the sigils: each copy on its side.
@@ -427,6 +436,11 @@ pub fn apply_curses(
         let (per, floor) = if amplified { (DRAIN_LP_AMPLIFIED, DRAIN_FLOOR_AMPLIFIED) } else { (DRAIN_LP, DRAIN_FLOOR) };
         let mut lp = cfg.starting_lp.unwrap_or([STARTING_LP; 2]);
         lp[you] = (lp[you] - per * drain).max(lp[you].min(floor));
+        cfg.starting_lp = Some(lp);
+    }
+    if purse > 0 {
+        let mut lp = cfg.starting_lp.unwrap_or([STARTING_LP; 2]);
+        lp[you] += purse;
         cfg.starting_lp = Some(lp);
     }
     let junk = copies("junk");

@@ -159,7 +159,8 @@ fn answer(duel: &Duel, v: &View, legal: &[Action]) -> Option<(&'static str, Acti
         PromptKind::ChoosePlayer { .. } => ("choose_player", Action::ChoosePlayer { opponent: false }, None),
         // Defense when it defends better than it attacks.
         PromptKind::ChoosePosition { monster, .. } => {
-            let defense = duel.card(monster).is_some_and(|c| c.def > c.atk);
+            // ... where it can be (Shield Breaker).
+            let defense = duel.card(monster).is_some_and(|c| c.def > c.atk) && legal.contains(&Action::ChoosePosition { defense: true });
             ("choose_position", Action::ChoosePosition { defense }, None)
         }
         // An effect's Normal Summon or Set (Ultimate Offering): as in the

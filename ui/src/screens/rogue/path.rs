@@ -196,7 +196,7 @@ pub(crate) fn challenge_lines(run: &RogueRun, db: &CardDb, data: &RogueData, off
     if run.challenge >= rogue::OPPONENT_SIGIL_LEVEL
         && let Some(s) = run.offered(data, offer).and_then(|(_, deck)| rogue::opponent_sigil(db, data, deck))
     {
-        out.push(line("auto_awesome", theme::mg(), format!("Holds {} (+{} ATK)", s.name, s.atk)));
+        out.push(line("auto_awesome", theme::mg(), format!("Holds {} (+{} ATK)", s.name, rogue::opponent_version(s).atk)));
     }
     if let Some(c) = run.path_curses.get(offer).and_then(|c| c.first()).and_then(|id| data.curse(id)) {
         out.push(line("skull", theme::ca(theme::BLOOD, 0.95), format!("{} · kept all run", c.name)));

@@ -180,16 +180,33 @@ pub fn opponent_sigil<'a>(db: &crate::card::CardDb, data: &'a super::RogueData, 
     data.sigil(id)
 }
 
-/// The boost the opponent's sigil gives: its Types and ATK only, as
-/// upstream's `opponent_script`.
-pub fn opponent_boost(sigil: &super::SigilDef) -> super::StatBoost {
-    super::StatBoost { races: sigil.races.clone(), atk: sigil.atk, ..Default::default() }
+/// The sigils that give an opponent another ATK than the player (upstream's
+/// `opponent_script` reads the relic's `amount`).
+const OPPONENT_ATK: &[(&str, i32)] = &[("dragon_crest", 300), ("demonic_sword", 200)];
+
+/// `sigil` as an opponent has it: ATK for monsters of its Types, and nothing
+/// else it does for the player (upstream's `opponent_script`). Its script is
+/// the sigil's `opponents` version, or its own when that is the same.
+pub fn opponent_version(sigil: &super::SigilDef) -> super::SigilDef {
+    super::SigilDef {
+        atk: OPPONENT_ATK.iter().find(|(id, _)| *id == sigil.id).map_or(sigil.atk, |&(_, n)| n),
+        def: 0,
+        names: Vec::new(),
+        extra: Vec::new(),
+        ..sigil.clone()
+    }
 }
 
 /// The run's Challenge level on a duel about to start (after the curses):
 /// level 5's sigil for the opponent (seat `1 - you`).
 pub fn apply_challenge(run: &super::RogueRun, data: &super::RogueData, db: &crate::card::CardDb, you: crate::state::PlayerId, cfg: &mut crate::engine::DuelConfig) {
-    // Its stat boost was the duel engine's; the duel runs only card
-    // scripts now.
-    let _ = (run, data, db, you, cfg);
+    if run.challenge < OPPONENT_SIGIL_LEVEL {
+        return;
+    }
+    let Some(sigil) = opponent_sigil(db, data, run.foe(data).1) else { return };
+    let own = crate::script::file::opponents_key(&sigil.id);
+    let id = if db.sigil_scripted(&own) { own } else { sigil.id.clone() };
+    if db.sigil_scripted(&id) {
+        cfg.sigils[1 - you].push(crate::engine::SigilCard { id, name: sigil.name.clone(), choice: None, carried: 0 });
+    }
 }

@@ -262,6 +262,8 @@ pub struct RogueData {
     pub packs: super::PackRules,
     /// Upstream's own Tokens, only for sigils (`tokens.json`).
     pub tokens: Vec<CardData>,
+    /// The names scripts call them by.
+    token_names: Vec<(CardId, String)>,
 }
 
 /// The shop singles' tables (`shop.json`, from ygo-rogue-duelist's shop;
@@ -305,6 +307,20 @@ fn json_files(dir: &Path) -> Result<Vec<std::path::PathBuf>, DuelError> {
 /// Upstream's custom Tokens (`dir/tokens.json`; none if it's missing):
 /// cards the card database lacks, summoned by sigils.
 pub fn custom_tokens(dir: impl AsRef<Path>) -> Result<Vec<CardData>, DuelError> {
+    Ok(tokens_file(dir)?.into_iter().map(|t| t.card).collect())
+}
+
+/// An entry of `tokens.json`. `script`: the name scripts call it by, when
+/// its own is another Token's too ("Ojamagic Token" for an "Ojama Token").
+#[derive(Deserialize)]
+pub(crate) struct TokenEntry {
+    #[serde(flatten)]
+    pub card: CardData,
+    #[serde(default)]
+    pub script: Option<String>,
+}
+
+pub(crate) fn tokens_file(dir: impl AsRef<Path>) -> Result<Vec<TokenEntry>, DuelError> {
     let path = dir.as_ref().join("tokens.json");
     if !path.is_file() {
         return Ok(Vec::new());
@@ -386,7 +402,10 @@ impl RogueData {
             .with_weights(weights)?;
         data.shop = shop;
         data.packs = packs;
-        data.tokens = custom_tokens(dir)?;
+        for t in tokens_file(dir)? {
+            data.token_names.push((t.card.id, t.script.unwrap_or_else(|| t.card.name.clone())));
+            data.tokens.push(t.card);
+        }
         Ok(data)
     }
 
@@ -601,6 +620,7 @@ impl RogueData {
             shop: ShopDef::default(),
             packs: super::PackRules::default(),
             tokens: Vec::new(),
+            token_names: Vec::new(),
         }
         .indexed())
     }
@@ -643,7 +663,7 @@ impl RogueData {
         crate::script::SigilIds {
             sigils: self.sigils.iter().map(|s| s.id.clone()).collect(),
             curses: self.curses.iter().map(|c| c.id.clone()).collect(),
-            tokens: self.tokens.iter().map(|t| (t.id, t.name.clone())).collect(),
+            tokens: self.token_names.clone(),
         }
     }
 

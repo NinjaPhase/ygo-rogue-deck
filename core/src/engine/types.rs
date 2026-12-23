@@ -61,6 +61,8 @@ pub const SIGIL_ID_BASE: CardId = 1_000_000_000;
 pub struct TokenNext {
     pub stats: Option<[i32; 2]>,
     pub traits: crate::state::Traits,
+    /// Damage to its controller as it leaves the field (Ojamagic).
+    pub leave_damage: i32,
 }
 
 /// One thing done to a duel, kept so the duel can be rebuilt (a quick-save).

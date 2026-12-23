@@ -570,7 +570,7 @@ impl Duel {
     fn spirits_for_grave(&self, p: PlayerId) -> (Vec<CardRef>, Vec<CardRef>) {
         let pl = &self.players[p];
         let grave: Vec<CardRef> = (0..pl.graveyard.len()).map(|i| CardRef::grave(p, i)).filter(|&r| self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_monster())).collect();
-        if pl.normal_summoned_this_turn || self.normal_summons_banned(p) || self.no_tribute_summons(p) || self.summon_locked(p, 0) || self.grave_shut(p) || pl.free_monster_zone().is_none() {
+        if pl.normal_summoned_this_turn || self.normal_summons_banned(p) || self.no_tributing(p) || self.summon_locked(p, 0) || self.grave_shut(p) || pl.free_monster_zone().is_none() {
             return (Vec::new(), grave);
         }
         let mut acts = Vec::new();

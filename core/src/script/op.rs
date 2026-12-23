@@ -896,6 +896,8 @@ pub mod calls {
         ("ritual_summons", "p", 'i'),
         // The number of this turn, both players' counted.
         ("turn_count", "", 'i'),
+        // It is one of those players' turns.
+        ("turn_of", "p", 'b'),
         // They can pay that much LP (always under Reversed Remedy).
         ("can_pay_lp", "pi", 'b'),
         // They paid LP for the first time this Duel just now (Solar
@@ -1247,6 +1249,7 @@ pub mod calls {
         // They win at the end of the 20th turn, this one the 1st (Final
         // Countdown).
         ("final_countdown", "p", 'n'),
+        ("final_countdown_after", "pi", 'n'),
         // Once this turn, they may have a die roll, either player's, rolled
         // again (Dice Re-Roll).
         ("redo_dice_this_turn", "p", 'n'),
@@ -1325,6 +1328,7 @@ pub mod calls {
         ("next_token_level", "i", 'n'),
         ("next_token_race", "c", 'n'),
         ("next_token_attribute", "c", 'n'),
+        ("next_token_leave_damage", "i", 'n'),
         // Those monsters used the effect the sigil gives each of them this
         // turn (Jin Trio; the filter `gift_unused`).
         ("use_gift", "c", 'n'),
@@ -1931,6 +1935,10 @@ pub mod rule {
     /// `gains_doubled(<filter>)`: a sigil's; monsters it holds for gain
     /// twice the ATK and DEF from any card or sigil (Token Resonance).
     pub const DOUBLE_GAINS: u16 = 251;
+    /// `original_stats_swapped(<filter>)`: a curse's; the original ATK and
+    /// DEF of face-up monsters it holds for are each other's (Reversed
+    /// Might).
+    pub const ORIGINAL_STATS_SWAPPED: u16 = 252;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2101,6 +2109,7 @@ pub mod rule {
         ("may_stay_on_field", MAY_STAY_ON_FIELD),
         ("field_spell_types", FIELD_SPELL_TYPES),
         ("gains_doubled", DOUBLE_GAINS),
+        ("original_stats_swapped", ORIGINAL_STATS_SWAPPED),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
@@ -2616,8 +2625,44 @@ pub mod players_rule {
     pub const CHOOSES_RESULTS: i32 = 8;
     /// Once per turn, they can toss or roll again (Let's Go Gambling).
     pub const TOSSES_AGAIN: i32 = 9;
-    pub const NAMES: [(&str, i32); 4] =
-        [("opening_hand", OPENING_HAND), ("hand_limit", HAND_LIMIT), ("hand_limit_change", HAND_LIMIT_CHANGE), ("extra_normal_draw", EXTRA_NORMAL_DRAW)];
+    /// `n` more Tributes for each Tribute Summon or Tribute Set (Tribute
+    /// Payment).
+    pub const MORE_TRIBUTES: i32 = 10;
+    /// They can't Tribute monsters to Normal Summon or Set (Tribute
+    /// Payment, amplified): unlike `NO_TRIBUTE_SUMMONS`, what is Summoned
+    /// without Tributing still can be.
+    pub const NO_TRIBUTING: i32 = 11;
+    /// They can't Normal Set monsters (Shield Breaker).
+    pub const NO_MONSTER_SETS: i32 = 12;
+    /// They can't Summon in Defense Position, nor activate effects that
+    /// would (Shield Breaker, amplified).
+    pub const NO_DEFENSE_SUMMONS: i32 = 13;
+    /// They can't Special Summon (No Specials Allowed, amplified).
+    pub const NO_SPECIAL_SUMMONS: i32 = 14;
+    /// They draw only their normal draw, 1 card, and add no other card to
+    /// their hand (Ashen Droll, amplified).
+    pub const ONLY_NORMAL_DRAWS: i32 = 15;
+    /// Once the Duel has started, no card of the Deck is added to the hand
+    /// (Ashen Droll).
+    pub const NO_ADDING_FROM_DECK: i32 = 16;
+    /// Those written `name(n)`.
+    pub const NAMES: [(&str, i32); 5] = [
+        ("opening_hand", OPENING_HAND),
+        ("hand_limit", HAND_LIMIT),
+        ("hand_limit_change", HAND_LIMIT_CHANGE),
+        ("extra_normal_draw", EXTRA_NORMAL_DRAW),
+        ("more_tributes", MORE_TRIBUTES),
+    ];
+    /// Those written `name()`.
+    pub const PLAIN: [(&str, i32); 7] = [
+        ("cannot_tribute_summon", NO_TRIBUTE_SUMMONS),
+        ("cannot_tribute_to_summon", NO_TRIBUTING),
+        ("cannot_set_monsters", NO_MONSTER_SETS),
+        ("cannot_summon_in_defense", NO_DEFENSE_SUMMONS),
+        ("cannot_special_summon", NO_SPECIAL_SUMMONS),
+        ("only_normal_draws", ONLY_NORMAL_DRAWS),
+        ("cannot_add_from_deck", NO_ADDING_FROM_DECK),
+    ];
 }
 
 /// What a sigil's or curse's multiplier is for (`continuous::TIMES`).

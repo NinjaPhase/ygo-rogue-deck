@@ -135,7 +135,7 @@ fn a_duel_sigil_is_not_offered_until_scripted_and_a_run_sigil_is() {
     assert!(data.curses.iter().filter(|c| c.implemented).all(|c| c.works_in_duel(&db)));
     let drawn = |id: &str| data.curse(id).unwrap().implemented;
     assert!(drawn("frailty") && drawn("drain") && drawn("tax"));
-    assert!(!drawn("shield_breaker") && !drawn("ojamagic"));
+    assert!(data.curses.iter().all(|c| c.implemented), "every curse is scripted");
 }
 
 #[test]

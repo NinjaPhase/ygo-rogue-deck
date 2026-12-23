@@ -46,3 +46,53 @@ curse rain_of_mercy {
         }
     }
 }
+
+// Rule `time-limit`: as the boss's first turn starts, the Duel's first turn or
+// not; in the Standby Phase if its Draw Phase is skipped. A countdown under way
+// is not started again.
+curse time_limit {
+    effect {
+        label: "At the start of your opponent's first turn, they apply the effect of \"Final Countdown\" without paying its cost: after 20 turns have passed (counting that turn as the 1st turn), they win the Duel.";
+        condition: [ when(duel_start()), turn_of($user) ];
+        maintenance: true;
+        limit: once_per_duel;
+        resolve: [ final_countdown_after($user, 20) ];
+    }
+    effect {
+        label: "At the start of your opponent's first turn, they apply the effect of \"Final Countdown\" without paying its cost: after 20 turns have passed (counting that turn as the 1st turn), they win the Duel.";
+        condition: [ during($user.draw_phase) ];
+        maintenance: true;
+        limit: once_per_duel;
+        resolve: [ final_countdown_after($user, 20) ];
+    }
+    effect {
+        label: "At the start of your opponent's first turn, they apply the effect of \"Final Countdown\" without paying its cost: after 20 turns have passed (counting that turn as the 1st turn), they win the Duel.";
+        condition: [ during($user.standby_phase) ];
+        maintenance: true;
+        limit: once_per_duel;
+        resolve: [ final_countdown_after($user, 20) ];
+    }
+    amplified {
+        effect {
+            label: "At the start of your opponent's first turn, they apply the effect of \"Final Countdown\" without paying its cost: after 15 turns have passed (counting that turn as the 1st turn), they win the Duel.";
+            condition: [ when(duel_start()), turn_of($user) ];
+            maintenance: true;
+            limit: once_per_duel;
+            resolve: [ final_countdown_after($user, 15) ];
+        }
+        effect {
+            label: "At the start of your opponent's first turn, they apply the effect of \"Final Countdown\" without paying its cost: after 15 turns have passed (counting that turn as the 1st turn), they win the Duel.";
+            condition: [ during($user.draw_phase) ];
+            maintenance: true;
+            limit: once_per_duel;
+            resolve: [ final_countdown_after($user, 15) ];
+        }
+        effect {
+            label: "At the start of your opponent's first turn, they apply the effect of \"Final Countdown\" without paying its cost: after 15 turns have passed (counting that turn as the 1st turn), they win the Duel.";
+            condition: [ during($user.standby_phase) ];
+            maintenance: true;
+            limit: once_per_duel;
+            resolve: [ final_countdown_after($user, 15) ];
+        }
+    }
+}

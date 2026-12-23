@@ -12,6 +12,12 @@ sigil dragon_crest {
         label: "Dragon monsters you control gain 400 ATK/DEF.";
         continuous: [ boost(race == DRAGON & controlled, 400, 400) ];
     }
+    opponents {
+        effect {
+            label: "Dragon monsters you control gain 300 ATK.";
+            continuous: [ boost(race == DRAGON & controlled, 300, 0) ];
+        }
+    }
 }
 
 sigil wildwood_charm {
@@ -67,6 +73,12 @@ sigil demonic_sword {
     effect {
         label: "Monsters you control gain 100 ATK.";
         continuous: [ boost(controlled, 100, 0) ];
+    }
+    opponents {
+        effect {
+            label: "Monsters you control gain 200 ATK.";
+            continuous: [ boost(controlled, 200, 0) ];
+        }
     }
 }
 
@@ -231,5 +243,11 @@ sigil magician_staff {
             boost((race == SPELLCASTER | archetype("Dark Magician")) & controlled, 300, 0),
             boost(archetype("Dark Magician") & controlled, 300, 0)
         ];
+    }
+    opponents {
+        effect {
+            label: "Spellcaster monsters you control gain 300 ATK.";
+            continuous: [ boost(race == SPELLCASTER & controlled, 300, 0) ];
+        }
     }
 }

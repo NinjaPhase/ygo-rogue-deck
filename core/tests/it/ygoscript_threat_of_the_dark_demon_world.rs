@@ -657,12 +657,12 @@ fn final_countdown_wins_after_twenty_turns() {
     activate(&mut d, FINAL_COUNTDOWN, vec![]);
     pass_windows(&mut d);
     assert_eq!(d.players[0].lp, 6000);
-    assert_eq!(d.countdowns(), [(0, 1)]);
+    assert_eq!(d.countdowns(), [(0, 1, 20)]);
     while d.turn < 20 {
         d.players[d.turn_player].hand.clear();
         next_turn(&mut d, Phase::Main1);
     }
-    assert_eq!(d.countdowns(), [(0, 20)]);
+    assert_eq!(d.countdowns(), [(0, 20, 20)]);
     assert!(d.result.is_none());
     d.players[d.turn_player].hand.clear();
     to_phase(&mut d, Phase::End);
@@ -680,7 +680,7 @@ fn pyro_clock_advances_the_countdown() {
     let targets = options_at(&d, source).into_iter().next().expect("it counts turns");
     d.apply(Action::Activate { source, targets }).unwrap();
     pass_windows(&mut d);
-    assert_eq!(d.countdowns(), [(0, 2)]);
+    assert_eq!(d.countdowns(), [(0, 2, 20)]);
 }
 
 #[test]

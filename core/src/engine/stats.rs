@@ -37,9 +37,27 @@ impl Duel {
     /// The printed ATK of the card at `r`.
     pub fn base_atk(&self, r: CardRef) -> i32 {
         if let Some(t) = self.trap_monster_at(r) {
-            return t.atk;
+            return if self.stats_swapped(r) { t.def } else { t.atk };
         }
-        self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.atk)
+        let (a, d) = self.card_at(r).and_then(|id| self.card(id)).map_or((0, 0), |c| (c.atk, c.def));
+        if self.stats_swapped(r) { d } else { a }
+    }
+
+    /// Reversed Might: the ATK and DEF the face-up monster at `r` started
+    /// with are swapped; what a card makes them later isn't.
+    fn stats_swapped(&self, r: CardRef) -> bool {
+        r.loc == Location::Monster
+            && self.players.iter().any(|p| !p.sigils.is_empty())
+            && self.field_card(r).is_some_and(|m| m.position.is_face_up())
+            && self.rule_on(rule::ORIGINAL_STATS_SWAPPED, r)
+    }
+
+    /// The original ATK and DEF the monster at `r` was given: a Token's are
+    /// those it started with, so Reversed Might swaps them.
+    fn given_stats(&self, r: CardRef) -> Option<[i32; 2]> {
+        let [a, d] = self.field_card(r)?.base_stats?;
+        let token = self.card_at(r).and_then(|id| self.card(id)).is_some_and(|c| c.is_token());
+        Some(if token && self.stats_swapped(r) { [d, a] } else { [a, d] })
     }
 
     /// The monster a Trap Card in a Monster Zone is (Embodiment of Apophis).
@@ -56,9 +74,10 @@ impl Duel {
     /// The printed DEF of the card at `r`.
     pub fn base_def(&self, r: CardRef) -> i32 {
         if let Some(t) = self.trap_monster_at(r) {
-            return t.def;
+            return if self.stats_swapped(r) { t.atk } else { t.def };
         }
-        self.card_at(r).and_then(|id| self.card(id)).map_or(0, |c| c.def)
+        let (a, d) = self.card_at(r).and_then(|id| self.card(id)).map_or((0, 0), |c| (c.atk, c.def));
+        if self.stats_swapped(r) { a } else { d }
     }
 
     /// ATK (`k` 0) or DEF (1): the printed value, plus its equips' and the
@@ -93,7 +112,7 @@ impl Duel {
         let k_orig = if swapped { 1 - k } else { k };
         let base = if k_orig == 0 { self.base_atk(r) } else { self.base_def(r) };
         // Become its original ATK/DEF (Twin-Headed Behemoth).
-        let base = self.field_card(r).and_then(|m| m.base_stats).map_or(base, |b| b[k_orig]);
+        let base = self.given_stats(r).map_or(base, |b| b[k_orig]);
         // Switched this turn (Amazoness Spellcaster).
         let base = match self.tracked(r).and_then(|t| self.lasting.turn_base_atk.iter().rev().find(|&&(u, turn, _)| u == t && turn == self.turn)) {
             Some(&(_, _, n)) if k_orig == 0 => n,
@@ -429,8 +448,20 @@ impl Duel {
     }
 
     /// The Tributes the monster in the hand at `r` needs to be Normal
-    /// Summoned or Set, by its Level now (A Legendary Ocean).
+    /// Summoned or Set, by its Level now (A Legendary Ocean), and the
+    /// additional ones its player must Tribute (Tribute Payment).
     pub(super) fn tributes_for(&self, r: CardRef) -> usize {
+        self.with_more_tributes(r.player, self.usual_tributes(r))
+    }
+
+    /// `n` Tributes, and Tribute Payment's for `p`: none for a monster that
+    /// needs none.
+    pub(super) fn with_more_tributes(&self, p: PlayerId, n: usize) -> usize {
+        if n == 0 { 0 } else { n + self.more_tributes(p) }
+    }
+
+    /// [`Self::tributes_for`] without Tribute Payment's.
+    pub(super) fn usual_tributes(&self, r: CardRef) -> usize {
         // Victory Dragon, the Wicked Gods: that many, whatever the Level.
         if let Some(n) = self.card_at(r).and_then(|id| self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE)) {
             return (n >> 8) as usize;
@@ -578,7 +609,7 @@ impl Duel {
 
     /// The original ATK of the monster at `r`, face-up or not.
     pub(super) fn original_atk_of(&self, r: CardRef) -> i32 {
-        self.original_stats(r).or(self.field_card(r).and_then(|m| m.base_stats)).map_or_else(|| self.base_atk(r), |s| s[0]).max(0)
+        self.original_stats(r).or(self.given_stats(r)).map_or_else(|| self.base_atk(r), |s| s[0]).max(0)
     }
 
     /// What Great Maju Garzett at `r` gains: twice the original ATK of the
@@ -1110,7 +1141,7 @@ impl Duel {
     /// The original ATK of the monster at `r` now: as printed, or as an
     /// effect made it (Twin-Headed Behemoth, Amazoness Spellcaster).
     pub(super) fn original_atk_now(&self, r: CardRef) -> i32 {
-        let base = self.field_card(r).and_then(|m| m.base_stats).map_or(self.base_atk(r), |b| b[0]);
+        let base = self.given_stats(r).map_or(self.base_atk(r), |b| b[0]);
         match self.tracked(r).and_then(|t| self.lasting.turn_base_atk.iter().rev().find(|&&(u, turn, _)| u == t && turn == self.turn)) {
             Some(&(_, _, n)) => n,
             None => base,
@@ -1120,7 +1151,7 @@ impl Duel {
     /// The original DEF of the monster at `r` now, as printed or as an effect
     /// made it.
     pub(super) fn original_def_now(&self, r: CardRef) -> i32 {
-        let base = self.field_card(r).and_then(|m| m.base_stats).map_or(self.base_def(r), |b| b[1]);
+        let base = self.given_stats(r).map_or(self.base_def(r), |b| b[1]);
         match self.tracked(r).and_then(|t| self.lasting.turn_base_def.iter().rev().find(|&&(u, turn, _)| u == t && turn == self.turn)) {
             Some(&(_, _, n)) => n,
             None => base,

@@ -280,6 +280,10 @@ pub struct FieldCard {
     /// Its original ATK and DEF are switched in that turn (Shield & Sword).
     #[serde(default)]
     pub swapped_turn: Option<u32>,
+    /// A Token's: the damage its controller takes as it leaves the field
+    /// (Ojamagic).
+    #[serde(default)]
+    pub leave_damage: i32,
     /// An equip card: the Standby Phases of its monster's controller it
     /// has been on it (Germ Infection).
     #[serde(default)]
@@ -557,6 +561,7 @@ impl FieldCard {
             battle_win_turn: None,
             gemini: false,
             swapped_turn: None,
+            leave_damage: 0,
             standbys: 0,
             marked: false,
             counters: 0,

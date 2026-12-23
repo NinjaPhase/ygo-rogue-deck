@@ -83,6 +83,12 @@ pub fn amplified_key(id: &str) -> String {
     format!("{id}+")
 }
 
+/// The key of sigil `id`'s opponents' version (Challenge level 5 on) in
+/// `sigils.idx`, for those with one.
+pub fn opponents_key(id: &str) -> String {
+    format!("{id}@")
+}
+
 fn idx_header(version: [u8; 3], keys: u8, count: usize) -> Vec<u8> {
     let mut idx = Vec::new();
     idx.extend_from_slice(IDX_MAGIC);

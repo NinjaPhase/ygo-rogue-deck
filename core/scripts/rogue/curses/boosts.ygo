@@ -54,3 +54,16 @@ curse brittle {
         }
     }
 }
+
+curse mirror_stats {
+    effect {
+        label: "Swap the original ATK and DEF of all monsters.";
+        continuous: [ original_stats_swapped(card) ];
+    }
+    amplified {
+        effect {
+            label: "Swap the original ATK and DEF of only your monsters.";
+            continuous: [ original_stats_swapped(controlled) ];
+        }
+    }
+}

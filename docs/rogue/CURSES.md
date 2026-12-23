@@ -11,9 +11,9 @@ level 2 they are amplified, and from level 6 they persist; see
 - Data: `assets/data/rogue/curses.json`. It lists all 28 curses in upstream's
   order. The draw goes through them in that order.
 - What each does in a Duel: `core/scripts/rogue/curses/`
-  ([YGOSCRIPT.md](../cards/YGOSCRIPT.md), section 9b). The 4 stat curses, Tax,
-  Miller and Rain of Mercy are scripted (`ygoc --check curses` lists the rest); one whose duel half has no
-  script is never drawn (`RogueData::gate`).
+  ([YGOSCRIPT.md](../cards/YGOSCRIPT.md), section 9b). Every curse that
+  does something in a Duel is scripted, its amplified version too (`ygoc
+  --check curses`); one that wasn't would never be drawn (`RogueData::gate`).
 - Code: `core/src/rogue/curse.rs`. It holds the draw and `apply_curses`,
   which puts the curses on a duel's config. The run keeps the rolled curses in
   `RogueRun::curses` / `curse_seed` (`core/src/rogue/run.rs`).
@@ -90,17 +90,19 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
 
 ### How each works here
 
-- **Cracked Blade, Empty Scabbard, Brittle Guard and Empowered Rival** add a
-  `StatBoost` with no condition to that side's `DuelConfig.boosts`, one per
-  copy (the `atk`/`def` of the curse's entry).
-- **Shadow Toll, Miller, No Specials Allowed, Rain of Mercy and Time Limit**
-  are cards in a sigil zone (`effects` in the entry): the player's, or the
-  boss's when `seat` is `boss`. Shadow Toll and Rain of Mercy get one card
-  per copy.
-  - A sigil card's statics hold for the whole duel (`raw_statics`).
-  - Time Limit is Final Countdown's `win_after_turns 20` on a
-    once-per-duel boss Standby trigger.
-- **Withering Soul** sets `starting_lp`.
+- Each curse with a script is put in the Duel like a sigil, on its `seat`'s
+  side (the player's, or the boss's), once per copy. The JSON's `effects` are
+  the old engine's and aren't run.
+- **Cracked Blade, Empty Scabbard, Brittle Guard and Empowered Rival** are
+  `boost(controlled, ...)` (`curses/boosts.ygo`).
+- **Shadow Toll, Miller and Rain of Mercy** trigger in a phase
+  (`curses/phases.ygo`).
+- **No Specials Allowed** is `no_special_summons()`; amplified,
+  `cannot_special_summon()`, only its player.
+- **Time Limit** is `final_countdown_after($user, 20)` (amplified 15) as the
+  boss's first turn starts (rule `time-limit`).
+- **Withering Soul** sets `starting_lp`. The LP the boss's copy of Loaded Purse
+  gives the player (Relic Mirror) come after it.
 - **Thin Ranks** is `opening_hand(-2)` in its script (amplified −3).
 - **Hand Limiter** is `hand_limit_change(-2)` in its script (amplified −3).
 - **Relic Seal** leaves the sealed sigils out of the player's boosts and sigil
@@ -118,8 +120,8 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
 - **Withered Hope** is `lp_gains($user, 1 / 2)` (amplified ×0): only LP gained
   by an effect, not LP from reversed effect damage or Reversed Remedy's costs
   (rule `order-of-lp-gains`).
-- **Reversed Might** is `swap_base_stats` (Sword and Shield's); amplified,
-  `swap_base_stats_of` the player's own monsters.
+- **Reversed Might** is `original_stats_swapped(card)`; amplified,
+  `original_stats_swapped(controlled)` (rule `reversed-might`).
 - **The Jammers** are `activation_cost(spell | trap | monster, 300)`
   (amplified 600), added to Trapbound Idol's Spell cost (rule
   `order-of-lp-costs`).
@@ -127,15 +129,8 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
   `effects_reversed($opp, by = $user)`: only what the player does to the boss.
   With Reversed Remedy the two cancel out (rule
   `reversed-remedy-and-effect-reverser`).
-- **Shield Breaker** is `no_monster_set` (Berserker's Pact's, upstream's
-  `EFFECT_CANNOT_MSET`). Amplified, also `defense_summon_ban` with
-  upstream's `DEFENSE_SUMMON_EFFECTS` list: the player can't activate those
-  cards' effects that Special Summon (Scapegoat, Cyber Jar, the Trap
-  Monsters...), and none of their Special Summons in Defense Position
-  happen (`special_summon` in Defense or face-down, `token` with `defense`,
-  `trap_monster`, `summon_equip`); face-down by choice (Spear Cretin) is
-  face-up Attack instead. Summons that could go either way are already in
-  Attack Position here.
+- **Shield Breaker** is `cannot_set_monsters()`; amplified, also
+  `cannot_summon_in_defense()` (rule `shield-breaker`).
 - **Relic Mirror**: `apply_curses` gives the boss copies of some of the
   player's sigils in force, after Relic Seal (`curse::mirrored`, then
   `curse::mirror_onto`, upstream's `mirror_view`). Base: 2 different ones;
@@ -146,26 +141,18 @@ From LVL 2, Withered Hope and Fireproof Vest are non-stackable too
   choices (DNA Rewrite's Type, Weighted Coins), the hand size limit and the
   opening hand. Broken Seal's and Loaded Purse's copies change the
   player's starting LP; Glass Shard's and Wounded Merchant's the boss's.
-- **Tribute Payment** is an `extra_tributes` static: each Tribute Summon or
-  Tribute Set option that needs Tributes needs that many more
-  (`hand_summon_actions`, Spiritual Retribution's GY Tributes). Double
-  Coston still counts as 2 towards them (Summoned Skull: Coston alone).
-  Amplified, `no_tribute_summon` (Fusion Fever's).
-- **Ashen Droll** is `no_deck_to_hand` (Mulligan's Offer's). Amplified:
-  `no_add_to_hand` (no `add_to_hand` or `add_copy_to_hand` effect reaches
-  the player's hand) and `only_normal_draw`: no draws by effects, and the
-  normal draw is 1 whatever Starving Library adds.
-- **Ojamagic** is a player curse card with a `no_chain` Standby trigger
-  that makes 1 Ojama Token (29843092) in Defense Position per copy, as many
-  as fit. The `token` op's `leave_damage` marks it (`FieldCard.leave_damage`):
-  when it leaves the field for any reason (`Duel::take`), its controller
-  takes 500 effect damage, and the Token's own 300 on destruction is
-  skipped. Amplified, the card has a `token` start op instead
-  (`StartOp::Token`): 2 Tokens per copy after the opening hands, 1000
-  damage each.
+- **Tribute Payment** is `more_tributes(1)`; amplified,
+  `cannot_tribute_to_summon()` (rule `tribute-payment`).
+- **Ashen Droll** is `cannot_add_from_deck()`; amplified,
+  `only_normal_draws()` (rule `ashen-droll`).
+- **Ojamagic** Special Summons its own Tokens (190000060 and 190000061 in
+  `tokens.json`) with `leave_damage` (rule `ojamagic`).
 
 ## Future work
 
+- **Blindfold** (`blindfold`) is a curse upstream added since: the opponent's
+  monsters are shown face-down (half of them, or all amplified) until they
+  attack or use an effect. It changes only what is shown.
 - **Challenge Levels** are built ([CHALLENGE_LEVELS.md](CHALLENGE_LEVELS.md)):
   amplified curses from LVL 2, persistent ones at LVL 6. LVL −1 / easy
   mode (no curses) is not ported.

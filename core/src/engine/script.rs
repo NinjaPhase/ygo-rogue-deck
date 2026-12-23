@@ -1642,7 +1642,7 @@ impl Duel {
                 }
                 // Mulligan's Offer: nothing from the Deck.
                 if i.op == Op::AddToHand {
-                    acted.retain(|r| r.loc != Location::Deck || !self.only_draws(r.player));
+                    acted.retain(|&r| is_field(r.loc) || !self.cannot_add(r));
                 }
                 // Kycoo the Ghost Destroyer: nothing from a GY.
                 if i.op == Op::Banish && self.grave_banish_banned(env.me) {
@@ -2283,6 +2283,11 @@ impl Duel {
         let Some(id) = self.card_at(source) else { return Vec::new() };
         let Some((s, i)) = self.script_of(eff, id) else { return Vec::new() };
         let e = &s.effects[i];
+        // Shield Breaker, amplified: no effect that would Summon a monster in
+        // Defense Position is activated.
+        if e.defense_summon && !self.is_sigil(source) && self.no_defense_summons(me) {
+            return Vec::new();
+        }
         let env = Env { news: self.news_of(source), ..Env::of(me, Some(source), trigger_card) };
         // What it must find to do anything (rule `requirements`).
         let free_ritual = self.ritual_spell_free(me, id);
@@ -3170,6 +3175,10 @@ impl Duel {
         // Dark Magic Curtain: no other Summons this turn. Jam Breeding
         // Machine: only its Tokens.
         if self.special_locked(p, by) || self.card_at(r).is_some_and(|c| self.summon_banned(p, c)) {
+            return None;
+        }
+        // Shield Breaker, amplified.
+        if !position.is_attack() && self.no_defense_summons(p) {
             return None;
         }
         // The Seal of Orichalcos: nothing from the Extra Deck.
@@ -4322,7 +4331,7 @@ impl Duel {
                 let mut done = Vec::new();
                 let from: Vec<CardRef> = cards(pop())
                     .into_iter()
-                    .filter(|r| matches!(r.loc, Location::Grave | Location::Deck | Location::Banished) && !(r.loc == Location::Deck && self.only_draws(r.player)))
+                    .filter(|r| matches!(r.loc, Location::Grave | Location::Deck | Location::Banished) && !self.cannot_add(*r))
                     .collect();
                 for (r, moved, _, _) in self.take_all(&from, ev) {
                     let card = moved.id;
@@ -5106,7 +5115,7 @@ impl Duel {
                 // What a sigil gives them (`atk =`, `race =`...).
                 let given = self.token_next.unwrap_or_default();
                 let races = given.traits.races.map_or_else(|| self.races_in(to, Location::Monster, token), |b| super::stats::names_in(&crate::effects::ALL_RACES, b));
-                if self.special_locked(me, ctx.card) || self.summon_banned(me, token) || self.cannot_place_as(to, token, &races, true, &[]) {
+                if self.special_locked(me, ctx.card) || self.summon_banned(me, token) || self.cannot_place_as(to, token, &races, true, &[]) || position == Position::FaceUpDefense && self.no_defense_summons(me) {
                     self.token_next = None;
                     st.stack.push(Value::Cards(done));
                     return true;
@@ -5138,6 +5147,7 @@ impl Duel {
                     if let Some(m) = self.field_card_mut(r).filter(|_| given != TokenNext::default()) {
                         m.base_stats = given.stats;
                         m.traits.push(crate::state::Traits { at, ..given.traits });
+                        m.leave_damage = given.leave_damage;
                     }
                     if flags & crate::script::op::TOKENS_NO_TRIBUTE_SUMMON != 0
                         && let Some(uid) = self.field_card(r).map(|m| m.uid)

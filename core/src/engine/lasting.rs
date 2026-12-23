@@ -275,6 +275,8 @@ pub(super) struct Lasting {
     pub(super) dice_redo: Vec<(PlayerId, u32)>,
     /// Final Countdowns: whose, the card, and the turns passed.
     pub(super) countdowns: Vec<Countdown>,
+    /// The normal draw is being done.
+    pub(super) normal_draw: bool,
     /// Tokens destroyed with another monster (Cloning).
     pub(super) along_with: Vec<(Tracked, Tracked)>,
     /// Whose Spell Card each card last got a counter for (Tower of Babel).
@@ -374,6 +376,9 @@ pub(super) struct Countdown {
     /// The card, in the GY as a rule (Pyro Clock of Destiny finds it).
     pub(super) uid: crate::pile::Uid,
     pub(super) turns: u32,
+    /// The turn at whose end its player wins: the 20th (Time Limit,
+    /// amplified: the 15th).
+    pub(super) of: u32,
 }
 
 impl Lasting {
@@ -758,6 +763,10 @@ impl Duel {
     pub(super) fn draw_barred(&self, p: PlayerId) -> bool {
         // Penalty Game!: their next Draw Phase.
         if self.phase == Phase::Draw && self.turn_player == p && self.draw_locks[p].is_some_and(|t| t < self.turn) {
+            return true;
+        }
+        // Ashen Droll, amplified: the normal draw only.
+        if self.only_normal_draws(p) && !self.lasting.normal_draw {
             return true;
         }
         self.phase != Phase::Draw && self.live_rules(rule::OPPONENT_DRAWS_IN_DRAW_PHASE).iter().any(|&(at, _)| at.player != p)

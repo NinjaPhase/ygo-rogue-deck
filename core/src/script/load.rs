@@ -60,6 +60,9 @@ pub struct EffectScript {
     pub either_player: bool,
     pub both_players: bool,
     pub maintenance: bool,
+    /// It Special Summons, and only in Defense Position, or in a way that
+    /// lets it be face-down (Scapegoat, Spear Cretin, Cyber Jar).
+    pub defense_summon: bool,
     /// `damage_step: true;`.
     pub damage_step: bool,
     /// `to_opponent: true;`.
@@ -300,6 +303,8 @@ fn read_entry(bytes: &[u8], rogue: bool) -> Result<CardScript, String> {
         let mut pos = e.resolution as usize;
         let mut players = 0u16;
         let mut acts_on_player = false;
+        let mut attack_too = false;
+        use super::op::position as place;
         while let Ok(i) = decode(bytes, &mut pos) {
             match i.op {
                 Op::Ret => break,
@@ -310,9 +315,16 @@ fn read_entry(bytes: &[u8], rogue: bool) -> Result<CardScript, String> {
                 Op::Discard => acts_on_player = true,
                 Op::Player => players |= i.args[0].int() as u16,
                 Op::NormalSummonOrSet => e.summons = true,
+                Op::SpecialSummon | Op::SummonTokens => {
+                    let at = i.args[usize::from(i.op == Op::SummonTokens)].int() as u16 & 0xFF;
+                    if matches!(at, place::DEFENSE | place::SET | place::ATTACK_OR_SET) { e.defense_summon = true } else { attack_too = true }
+                }
+                Op::SummonAsMonsters => e.defense_summon = true,
+                Op::SummonAtStandby if i.args[0].int() & 1 == 1 => e.defense_summon = true,
                 _ => {}
             }
         }
+        e.defense_summon &= !attack_too;
         let mut targets = false;
         if let Some(a) = e.activation {
             let mut pos = a as usize;

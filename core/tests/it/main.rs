@@ -30,6 +30,7 @@ mod sigils_damage;
 mod sigils_luck;
 mod sigils_limits;
 mod sigils_start;
+mod sigils_curses;
 mod sigils_tokens;
 mod sigils_traits;
 mod sigils_triggered;

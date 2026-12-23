@@ -285,8 +285,11 @@ impl Battle {
         if let PromptKind::ChoosePosition { card, monster } = self.duel.prompt().kind {
             // Spear Cretin, Cyber Jar: face-up Attack or face-down Defense.
             let defense = if self.duel.choosing_set() { "Face-down Defense Position" } else { "Defense Position" };
+            // Shield Breaker leaves only Attack Position.
+            let legal = self.legal();
             let options = [("Attack Position", false), (defense, true)]
                 .into_iter()
+                .filter(|&(_, defense)| legal.contains(&Action::ChoosePosition { defense }))
                 .map(|(label, defense)| (label.to_string(), Then::Apply(Action::ChoosePosition { defense })))
                 .collect();
             return Some(

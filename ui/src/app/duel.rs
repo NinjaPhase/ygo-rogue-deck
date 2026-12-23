@@ -181,16 +181,17 @@ impl AppView {
             .flat_map(|p| duel.players[p].sigils.iter().zip(&cfg.sigils[p]).map(move |(c, s)| (p, c.id, s)))
             .filter_map(|(owner, card, s)| {
                 let c = duel.card(card)?;
-                let def = data.as_deref().and_then(|d| d.sigil(&s.id));
+                // An opponent's from Challenge level 5 can give something else.
+                let def = data.as_deref().and_then(|d| d.sigil(s.id.trim_end_matches('@'))).map(|d| if s.id.ends_with('@') { rogue::opponent_version(d) } else { d.clone() });
                 let amplified = s.id.ends_with('+');
                 let level = if amplified { rogue::AMPLIFIED_LEVEL } else { 0 };
                 let hex = data.as_deref().and_then(|d| d.curse(s.id.trim_end_matches('+'))).filter(|_| def.is_none());
-                let text = def.map(|s| s.text()).or_else(|| hex.map(|x| x.at(level).text.clone())).unwrap_or_default();
+                let text = def.as_ref().map(|s| s.text()).or_else(|| hex.map(|x| x.at(level).text.clone())).unwrap_or_default();
                 Some(crate::battle::SigilBadge {
                     card,
                     owner,
                     name: c.name.clone(),
-                    icon: self.paths.sigils.join(def.map_or("", |s| s.icon.as_str())),
+                    icon: self.paths.sigils.join(def.as_ref().map_or("", |s| s.icon.as_str())),
                     text,
                     curse: hex.is_some(),
                 })

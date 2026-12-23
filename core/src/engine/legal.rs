@@ -158,7 +158,10 @@ impl Duel {
         if self.asking.is_some() {
             return vec![Action::Answer { yes: true }, Action::Answer { yes: false }];
         }
-        if self.choosing_position.is_some() {
+        if let Some((p, ..)) = self.choosing_position {
+            if self.no_defense_summons(p) {
+                return vec![Action::ChoosePosition { defense: false }];
+            }
             return vec![Action::ChoosePosition { defense: false }, Action::ChoosePosition { defense: true }];
         }
         if let Some(attacker) = self.replaying {
@@ -277,6 +280,14 @@ impl Duel {
         }
         let from = out.len();
         self.summon_actions_of(p, out);
+        // Shield Breaker: no monster of theirs is Set.
+        if self.no_monster_sets(p) {
+            let mut k = 0;
+            out.retain(|a| {
+                k += 1;
+                k <= from || !matches!(a, Action::SetMonster { .. })
+            });
+        }
         // The Egyptian Gods: never Set.
         let hand = &self.players[p].hand;
         let mut k = from;
@@ -313,8 +324,9 @@ impl Duel {
             // Victory Dragon: 3 Dragons, Set or Summoned.
             if let Some(n) = self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE) {
                 let any = n & 0xFF == crate::script::op::summon_rule::ANY_MONSTER;
+                let needed = self.tributes_for(CardRef::hand(p, hand_idx));
                 let dragons = if any { Vec::new() } else { self.grave_summon_tributes(p, n & 0xFF) };
-                for tributes in self.tribute_options(p, (n >> 8) as usize) {
+                for tributes in self.tribute_options(p, needed) {
                     let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
                     if !any && !gone.iter().all(|r| dragons.contains(r)) {
                         continue;
@@ -349,6 +361,7 @@ impl Duel {
                 Continuous::FewerTributes { n, .. } if (*n as usize) < needed => Some(*n as usize),
                 _ => None,
             }) {
+                let n = self.with_more_tributes(p, n);
                 for tributes in self.tribute_options(p, n) {
                     let gone: Vec<CardRef> = tributes.iter().map(|&z| crate::action::tribute_ref(p, z)).collect();
                     if !self.normal_locked(p) && !self.summon_banned(p, id) && summon_ok && !self.cannot_place(p, id, true, &gone) {
@@ -371,7 +384,7 @@ impl Duel {
                 }
             }
             // Kaiser Sea Horse as 2 of its Tributes.
-            for tributes in self.double_tributes(p, hand_idx, card.tributes_required()) {
+            for tributes in self.double_tributes(p, hand_idx, needed) {
                 if !self.normal_locked(p) && !self.summon_banned(p, id) && summon_ok {
                     out.push(Action::NormalSummon { hand_idx, tributes: tributes.clone() });
                 }
@@ -383,6 +396,7 @@ impl Duel {
                 && !self.normal_locked(p)
                 && !self.summon_banned(p, id)
             {
+                let n = self.with_more_tributes(p, n);
                 out.extend(self.tribute_options(p, n).into_iter().map(|tributes| Action::NormalSummon { hand_idx, tributes }));
             }
         }
@@ -392,7 +406,7 @@ impl Duel {
     /// hand at `hand_idx`, one or more of them counting as 2
     /// (`double_tribute`: Kaiser Sea Horse). Every one of them is needed.
     fn double_tributes(&self, p: PlayerId, hand_idx: usize, n: usize) -> Vec<Vec<usize>> {
-        if n < 2 || self.no_tribute_summons(p) {
+        if n < 2 || self.no_tributing(p) {
             return Vec::new();
         }
         let hand = CardRef::hand(p, hand_idx);
@@ -540,7 +554,7 @@ impl Duel {
         if n == 0 {
             return if free { vec![vec![]] } else { vec![] };
         }
-        if self.no_tributes() || self.no_tribute_summons(p) {
+        if self.no_tributes() || self.no_tributing(p) {
             return vec![];
         }
         let mut can: Vec<usize> = (0..MONSTER_ZONES)
@@ -776,7 +790,7 @@ impl Duel {
             if !card.is_monster() || !card.can_normal_summon() || self.special_only(id) {
                 continue;
             }
-            if self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE).is_some() || self.tributes_for(CardRef::hand(p, hand_idx)) != n {
+            if self.summon_rule(id, crate::script::op::summon_rule::MUST_TRIBUTE).is_some() || self.usual_tributes(CardRef::hand(p, hand_idx)) != n {
                 continue;
             }
             let summon_ok = (self.summon_rule(id, crate::script::op::summon_rule::NO_NORMAL_SUMMON_WITH_MONSTER).is_none() || self.players[p].monsters.iter().all(|m| m.is_none()))
@@ -913,7 +927,18 @@ impl Duel {
     /// `p` can't Special Summon now: no Summons at all, or a face-up card
     /// bans Special Summons (Jowgen the Spiritualist).
     pub(super) fn special_locked(&self, p: PlayerId, by: CardId) -> bool {
-        self.summon_locked(p, by) || self.lasting.no_summons.contains(&(p, self.turn)) || self.lasting.no_special.contains(&(p, self.turn)) || self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSpecialSummons)
+        self.summon_locked(p, by) || self.lasting.no_summons.contains(&(p, self.turn)) || self.lasting.no_special.contains(&(p, self.turn)) || self.has_players_rule(p, crate::script::op::players_rule::NO_SPECIAL_SUMMONS) || self.continuous().iter().any(|(_, _, c)| *c == Continuous::NoSpecialSummons)
+    }
+
+    /// `p` can't Normal Set monsters (Shield Breaker).
+    pub(super) fn no_monster_sets(&self, p: PlayerId) -> bool {
+        self.has_players_rule(p, crate::script::op::players_rule::NO_MONSTER_SETS)
+    }
+
+    /// `p` can't Summon in Defense Position (Shield Breaker, amplified):
+    /// where they choose, it is Attack Position.
+    pub(super) fn no_defense_summons(&self, p: PlayerId) -> bool {
+        self.has_players_rule(p, crate::script::op::players_rule::NO_DEFENSE_SUMMONS)
     }
 
     /// `p` can't activate or Set Spell/Trap Cards now (Cold Wave).

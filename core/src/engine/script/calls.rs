@@ -16,6 +16,9 @@ struct Trace {
     grave: bool,
     /// Who draws (Protector of the Sanctuary).
     draws: [bool; 2],
+    /// It adds a card to a hand that can't be added to it (Mulligan's
+    /// Offer, Ashen Droll).
+    barred_add: bool,
     /// It does something other than draw (Muko).
     other: bool,
 }
@@ -128,7 +131,7 @@ impl Duel {
                     }
                     let n = as_int(st.stack.pop()).max(0) as usize;
                     let mut c = as_cards(st.stack.pop());
-                    c.sort_by_key(|r| locked(std::slice::from_ref(r)));
+                    c.sort_by_key(|&r| (locked(&[r]), !is_field(r.loc) && self.cannot_add(r)));
                     c.truncate(n);
                     st.stack.push(Value::Cards(c));
                 }
@@ -141,6 +144,7 @@ impl Duel {
                     out.other = true;
                     let c = as_cards(st.stack.pop());
                     out.grave |= locked(&c);
+                    out.barred_add |= i.op == Op::AddToHand && c.iter().any(|&r| !is_field(r.loc) && self.cannot_add(r));
                     st.stack.push(Value::Cards(c));
                 }
                 Op::ToDeckBottom | Op::SummonAtStandby => {
@@ -208,10 +212,12 @@ impl Duel {
 
     /// Whether effect `eff` of the card at `source`, activated by `me`
     /// with `picks` as its targets, surely makes a player draw who can't
-    /// draw now (Protector of the Sanctuary): then it can't be activated.
+    /// draw now (Protector of the Sanctuary), or adds a card to a hand that
+    /// can't be: then it can't be activated.
     pub(in crate::engine) fn activation_draw_barred(&self, eff: &EffectDecl, me: PlayerId, source: CardRef, trigger_card: Option<CardRef>, picks: &[CardRef]) -> bool {
         let barred = [self.draw_barred(0), self.draw_barred(1)];
-        if !barred.contains(&true) {
+        let adding = (0..2).any(|p| self.only_draws(p) || self.only_normal_draws(p));
+        if !barred.contains(&true) && !adding {
             return false;
         }
         let Some(id) = self.card_at(source) else { return false };
@@ -219,7 +225,7 @@ impl Duel {
         let env = Env::of(me, Some(source), trigger_card);
         (0..TRACES).all(|k| {
             let t = self.trace_run(&s, i, &env, source, picks, None, k);
-            (0..2).any(|p| barred[p] && t.draws[p])
+            t.barred_add || (0..2).any(|p| barred[p] && t.draws[p])
         })
     }
 
@@ -325,7 +331,7 @@ impl Duel {
             card_test::GIFT_UNUSED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.used_turn.contains(&(GIFT, self.turn))),
             card_test::COUNTER_TRAP => data.is_some_and(|c| c.kind == CardKind::Trap && c.subtypes.contains(&Subtype::Counter)),
             card_test::ADDABLE => {
-                data.is_some_and(|c| !c.is_token() && !c.is_extra_deck()) && matches!(r.loc, Location::Deck | Location::Grave | Location::Banished) && !(r.loc == Location::Deck && self.only_draws(r.player))
+                data.is_some_and(|c| !c.is_token() && !c.is_extra_deck()) && matches!(r.loc, Location::Deck | Location::Grave | Location::Banished) && !self.cannot_add(r)
             }
             card_test::CHOSEN_CARD => {
                 let chosen = env.this.and_then(|t| self.sigil_choice(t)).and_then(|c| c.parse::<CardId>().ok());
@@ -431,6 +437,7 @@ impl Duel {
             "carried" => Value::Int(env.this.and_then(|t| self.sigil_card(t)).map_or(0, |s| s.carried as i32)),
             "ritual_summons" => Value::Int(as_players(st.stack.pop()).iter().map(|&p| self.lasting.sigils.rituals[p] as i32).sum()),
             "turn_count" => Value::Int(self.turn as i32),
+            "turn_of" => Value::Int(as_players(st.stack.pop()).contains(&self.turn_player) as i32),
             "can_pay_lp" => {
                 let n = as_int(st.stack.pop());
                 Value::Int(as_players(st.stack.pop()).iter().all(|&p| self.can_pay_lp(p, n)) as i32)
@@ -701,6 +708,10 @@ impl Duel {
                 let def = as_int(st.stack.pop()).max(0);
                 let atk = as_int(st.stack.pop()).max(0);
                 self.token_next.get_or_insert_default().stats = Some([atk, def]);
+            }
+            "next_token_leave_damage" => {
+                let n = as_int(st.stack.pop()).max(0);
+                self.token_next.get_or_insert_default().leave_damage = n;
             }
             "next_token_level" => {
                 let n = as_int(st.stack.pop()).clamp(1, 12) as u8;
@@ -1085,11 +1096,12 @@ impl Duel {
                     self.lasting.forbidden_names.extend(names.iter().map(|n| (p, n.clone())));
                 }
             }
-            "final_countdown" => {
+            "final_countdown" | "final_countdown_after" => {
+                let of = if name == "final_countdown" { crate::engine::restrict::COUNTDOWN_TURNS } else { as_int(st.stack.pop()).max(1) as u32 };
                 let uid = ctx.this.and_then(|t| self.tracked(t)).map(|t| t.uid).unwrap_or_default();
                 for p in as_players(st.stack.pop()) {
                     if !self.lasting.countdowns.iter().any(|c| c.player == p) {
-                        self.lasting.countdowns.push(crate::engine::lasting::Countdown { player: p, uid, turns: 1 });
+                        self.lasting.countdowns.push(crate::engine::lasting::Countdown { player: p, uid, turns: 1, of });
                     }
                 }
             }
