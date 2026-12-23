@@ -222,5 +222,8 @@ fn scapegoat_summons_4_sheep_and_no_more_summons() {
     activate(&mut d, SCAPEGOAT, vec![]);
     pass_windows(&mut d);
     assert_eq!(d.players[0].monsters.iter().flatten().filter(|m| m.card == SHEEP_TOKEN).count(), 4);
+    let mut from: Vec<_> = d.players[0].monsters.iter().flatten().map(|m| m.token_from).collect();
+    from.sort_unstable();
+    assert_eq!(from, (0..4).map(|n| Some((SCAPEGOAT, n))).collect::<Vec<_>>(), "one of each colour");
     assert!(!d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { .. } | Action::SetMonster { .. })));
 }

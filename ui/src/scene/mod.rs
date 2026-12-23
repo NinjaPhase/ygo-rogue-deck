@@ -581,7 +581,7 @@ impl Builder<'_> {
                     None => (!m.position.is_attack(), !m.position.is_face_up()),
                 };
                 let place = layout::field_placement(p, layout::monster_zone(p, z), defense, face_down, 0.0);
-                let face = t.card_on_field(m.card, None);
+                let face = t.card_on_field(m.card, m.token_from);
                 let quad = self.card(AnimKey::Field(r, m.card), place, face, cover);
                 self.pop(view, r, quad, face);
             }

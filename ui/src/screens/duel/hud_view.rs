@@ -191,25 +191,34 @@ fn gives(d: &duel_core::Duel, r: CardRef, equips: &[CardRef]) -> String {
 /// The battle or Summon playing now, with each fighter's lights by its
 /// attribute.
 fn clash_view(b: &Battle, now: Instant) -> Option<ClashView> {
+    let mut view = playing(b, now)?;
+    let on_field = (0..2).flat_map(|p| b.duel.players[p].monsters.iter().enumerate().filter_map(move |(z, m)| Some((CardRef::monster(p, z), m.as_ref()?))));
+    view.tokens = on_field.filter_map(|(r, m)| Some((r, m.card, m.token_from?))).collect();
+    // Those still to go in what plays next.
+    view.tokens.extend(b.fx.ghosts().iter().filter_map(|g| Some((g.at, g.card, g.token_from?))));
+    Some(view)
+}
+
+fn playing(b: &Battle, now: Instant) -> Option<ClashView> {
     let of = |card| lights(b.duel.card(card).and_then(|c| c.attribute.as_deref()));
     let (kind, ms) = b.fx.current_ms(now)?;
     match kind {
-        CueKind::Clash(c) => Some(ClashView { playing: Playing::Clash(c.clone()), ms, lights: [of(c.card), of(c.target.map_or(c.card, |t| t.1))] }),
-        CueKind::Wreck(w) => Some(ClashView { playing: Playing::Wreck(*w), ms, lights: [of(w.ghost.card); 2] }),
-        CueKind::Ruin(r) => Some(ClashView { playing: Playing::Ruin(r.clone()), ms, lights: [of(0); 2] }),
+        CueKind::Clash(c) => Some(ClashView { playing: Playing::Clash(c.clone()), ms, lights: [of(c.card), of(c.target.map_or(c.card, |t| t.1))], tokens: Vec::new() }),
+        CueKind::Wreck(w) => Some(ClashView { playing: Playing::Wreck(*w), ms, lights: [of(w.ghost.card); 2], tokens: Vec::new() }),
+        CueKind::Ruin(r) => Some(ClashView { playing: Playing::Ruin(r.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
         CueKind::Summon(s) => {
             let level = |card| b.duel.card(card).map_or(1, |c| c.level.max(1));
             let first = s.cards.first()?.card;
             let view = SummonView { summon: s.clone(), level: level(first), used: s.used.iter().map(|w| level(w.ghost.card)).collect() };
-            Some(ClashView { playing: Playing::Summon(view), ms, lights: [of(first); 2] })
+            Some(ClashView { playing: Playing::Summon(view), ms, lights: [of(first); 2], tokens: Vec::new() })
         }
-        CueKind::Cast(c) => Some(ClashView { playing: Playing::Cast(c.clone()), ms, lights: [of(c.card); 2] }),
-        CueKind::Field(f) => Some(ClashView { playing: Playing::Field(*f), ms, lights: [of(f.card.unwrap_or(0)); 2] }),
-        CueKind::Stamp(s) => Some(ClashView { playing: Playing::Stamp(*s), ms, lights: [of(s.card); 2] }),
-        CueKind::Equip(e) => Some(ClashView { playing: Playing::Equip(e.clone()), ms, lights: [of(e.card); 2] }),
-        CueKind::Stats(c) => Some(ClashView { playing: Playing::Stats(c.clone()), ms, lights: [of(0); 2] }),
-        CueKind::Turn(t) => Some(ClashView { playing: Playing::Turn(t.clone()), ms, lights: [of(0); 2] }),
-        CueKind::Control(c) => Some(ClashView { playing: Playing::Control(*c), ms, lights: [of(c.from.card); 2] }),
+        CueKind::Cast(c) => Some(ClashView { playing: Playing::Cast(c.clone()), ms, lights: [of(c.card); 2], tokens: Vec::new() }),
+        CueKind::Field(f) => Some(ClashView { playing: Playing::Field(*f), ms, lights: [of(f.card.unwrap_or(0)); 2], tokens: Vec::new() }),
+        CueKind::Stamp(s) => Some(ClashView { playing: Playing::Stamp(*s), ms, lights: [of(s.card); 2], tokens: Vec::new() }),
+        CueKind::Equip(e) => Some(ClashView { playing: Playing::Equip(e.clone()), ms, lights: [of(e.card); 2], tokens: Vec::new() }),
+        CueKind::Stats(c) => Some(ClashView { playing: Playing::Stats(c.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
+        CueKind::Turn(t) => Some(ClashView { playing: Playing::Turn(t.clone()), ms, lights: [of(0); 2], tokens: Vec::new() }),
+        CueKind::Control(c) => Some(ClashView { playing: Playing::Control(*c), ms, lights: [of(c.from.card); 2], tokens: Vec::new() }),
         _ => None,
     }
 }

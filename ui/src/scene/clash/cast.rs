@@ -521,7 +521,7 @@ mod tests {
 
     fn drawn(f: impl FnOnce(&mut Draw)) -> Vec<DrawItem> {
         let (cam, t) = (Camera::new(1280.0, 800.0), Textures::fake());
-        let mut d = Draw { cam: &cam, t: &t, dot: TexId::fake(99), k: 1.0, items: Vec::new() };
+        let mut d = Draw { cam: &cam, t: &t, dot: TexId::fake(99), k: 1.0, tokens: &[], items: Vec::new() };
         f(&mut d);
         for i in &d.items {
             if let DrawItem::Poly { verts, tint, .. } = i {

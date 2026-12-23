@@ -107,6 +107,9 @@ pub struct Battle {
     pub detail: Option<CardId>,
     /// Where the detail card was picked from (to show its field ATK).
     pub detail_at: Option<CardRef>,
+    /// The Token last pointed at, its zone and `FieldCard::token_from`: it
+    /// keeps its artwork in the info panel once it is gone.
+    detail_token: Option<(CardRef, CardId, (CardId, u8))>,
     pub menu: Option<Menu>,
     pub selection: Option<Selection>,
     /// The duel information screen (Y) is open.
@@ -207,6 +210,7 @@ impl Battle {
             hover: None,
             detail: None,
             detail_at: None,
+            detail_token: None,
             menu: None,
             selection: None,
             log_view: None,
@@ -614,6 +618,17 @@ impl Battle {
         }
     }
 
+    /// What summoned the Token `id` at `r`, for its artwork.
+    pub fn token_from(&self, r: CardRef, id: CardId) -> Option<(CardId, u8)> {
+        self.duel.field_card(r).filter(|f| f.card == id)?.token_from
+    }
+
+    /// The same, for the Token the info panel shows.
+    pub fn detail_token(&self) -> Option<(CardId, u8)> {
+        let (r, id) = (self.detail_at?, self.detail?);
+        self.token_from(r, id).or_else(|| self.detail_token.filter(|t| (t.0, t.1) == (r, id)).map(|t| t.2))
+    }
+
     /// Update hover; returns whether anything visible changed.
     pub fn set_hover(&mut self, r: Option<CardRef>) -> bool {
         if self.hover == r {
@@ -623,6 +638,7 @@ impl Battle {
         if let Some((r, id)) = r.and_then(|r| Some((r, self.visible_card(r)?))) {
             self.detail = Some(id);
             self.detail_at = Some(r);
+            self.detail_token = self.token_from(r, id).map(|t| (r, id, t));
         }
         true
     }
@@ -643,6 +659,7 @@ impl Battle {
         if let Some((r, id)) = r.and_then(|r| Some((r, self.visible_card(r)?))) {
             self.detail = Some(id);
             self.detail_at = Some(r);
+            self.detail_token = self.token_from(r, id).map(|t| (r, id, t));
         }
         if let Some(sel) = self.selection.take() {
             self.pick(sel, r);

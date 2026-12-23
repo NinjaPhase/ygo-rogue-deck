@@ -92,7 +92,7 @@ impl Standing {
 
 /// Draw items for what stands on the field, under any effect playing.
 pub fn draw_standing(s: &Standing, cam: &Camera, t: &Textures, dot: TexId, font: &mut Font) -> Vec<DrawItem> {
-    let mut d = Draw { cam, t, dot, k: cam.height / 800.0, items: Vec::new() };
+    let mut d = Draw { cam, t, dot, k: cam.height / 800.0, tokens: &[], items: Vec::new() };
     for &(r, defense) in &s.borrowed {
         d.held_strings(lying(r, defense, false));
     }
@@ -426,7 +426,7 @@ impl Draw<'_> {
         // It swings as it hangs.
         p.rz += 0.08 * (t / 90.0).sin() * env(t, lifts.0 + 60.0, lifts.1, drops.0 - 60.0, drops.0 + 90.0);
         let col = if over > 0.5 { taker.a } else { STRING.a };
-        self.card(self.face(c.to, c.from.card, None), p, 0.0, env(t, lifts.0, lifts.1, hit, hit + 300.0), col);
+        self.card(self.face(c.to, c.from.card, c.from.token_from), p, 0.0, env(t, lifts.0, lifts.1, hit, hit + 300.0), col);
         if c.home {
             // They let go of it, and are drawn up.
             self.strings(p, 1.0 - in_cubic(seg(t, 0.0, 260.0)), 1.0 - seg(t, 120.0, 260.0));
@@ -572,7 +572,7 @@ mod tests {
 
     fn drawn(f: impl FnOnce(&mut Draw)) -> Vec<DrawItem> {
         let (cam, t) = (Camera::new(1280.0, 800.0), Textures::fake());
-        let mut d = Draw { cam: &cam, t: &t, dot: TexId::fake(99), k: 1.0, items: Vec::new() };
+        let mut d = Draw { cam: &cam, t: &t, dot: TexId::fake(99), k: 1.0, tokens: &[], items: Vec::new() };
         f(&mut d);
         for i in &d.items {
             if let DrawItem::Poly { verts, tint, .. } = i {

@@ -85,7 +85,7 @@ pub(super) fn card_list_layer(ask: &Ask, title: String, cards: Vec<ListCard>, sc
                 .text_color(theme::fg())
                 .child(format!("×{count}"))
         });
-        let body = ask::tile_body(("pick-card", i), TILE, ask.card_path(Some(id)), state, badge);
+        let body = ask::tile_body(("pick-card", i), TILE, ask.card_at(r, id), state, badge);
         // Pointing at a card shows it in the info panel, as the highlight does.
         let target = Target::new(("pick-card", i)).layer(2).primary_if(i == first).scroll(scroll).focus_on_hover().on_focus(move |this, _, _| {
             if let Some(b) = this.battle_mut() {

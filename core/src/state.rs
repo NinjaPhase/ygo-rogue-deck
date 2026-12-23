@@ -346,6 +346,10 @@ pub struct FieldCard {
     /// Its ATK and DEF switched by those cards (Weapon Change).
     #[serde(default)]
     pub switched: Vec<Switched>,
+    /// A Token: the card that summoned it, and which of those it summoned
+    /// together this is (from 0): its artwork (each Sheep its colour).
+    #[serde(default)]
+    pub token_from: Option<(CardId, u8)>,
 }
 
 /// A monster's ATK and DEF changed places by the effect of `by`, while that
@@ -446,6 +450,7 @@ impl FieldCard {
             proper: false,
             summoned_turn: None,
             summoned_normally: None,
+            token_from: None,
             tributes: 0,
             tributed: Vec::new(),
             battled_turn: None,

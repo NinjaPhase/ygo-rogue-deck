@@ -306,7 +306,7 @@ impl Draw<'_> {
             let stack = Pose { p: v3(x, y, (10.0 + k * 9.0) / PX), rz: if mine { 0.0 } else { PI } + if i % 2 == 1 { 0.12 } else { -0.1 }, ..lying(c.at, false, false) };
             let p = between(was(s, &w.ghost), stack, in_out(seg(t, k * 90.0, 360.0 + k * 90.0)), 60.0);
             if t < HIT {
-                self.card(self.face(w.ghost.at, w.ghost.card, None), p, 0.5 * seg(t, 700.0, HIT), seg(t, 420.0, 800.0), TRIBUTE.a);
+                self.card(self.face(w.ghost.at, w.ghost.card, w.ghost.token_from), p, 0.5 * seg(t, 700.0, HIT), seg(t, 420.0, 800.0), TRIBUTE.a);
             } else {
                 broken.push((w, p, if i % 2 == 1 { 1.0 } else { -1.0 }));
             }
@@ -409,7 +409,7 @@ impl Draw<'_> {
             let k = out_cubic(seg(t, 180.0, 460.0));
             let mut p = between(was(s, &w.ghost), orbit, k, 0.0);
             p.rz += in_cubic(e) * 5.0;
-            self.card(self.face(w.ghost.at, w.ghost.card, None), p, seg(t, 700.0, 1050.0) * 0.9, k, GATE.a);
+            self.card(self.face(w.ghost.at, w.ghost.card, w.ghost.token_from), p, seg(t, 700.0, 1050.0) * 0.9, k, GATE.a);
         }
         let at = self.px(mid);
         let core = env(t, 500.0, 1080.0, 1100.0, 1500.0);
@@ -467,7 +467,7 @@ impl Draw<'_> {
         for (w, &spot) in s.used.iter().zip(&spots) {
             if t < Summon::OFFERED {
                 let p = between(was(s, &w.ghost), spot, in_out(seg(t, 160.0, 520.0)), 60.0);
-                self.card(self.face(w.ghost.at, w.ghost.card, None), p, 0.75 * seg(t, 700.0, Summon::OFFERED), seg(t, 400.0, 700.0), RITUAL.a);
+                self.card(self.face(w.ghost.at, w.ghost.card, w.ghost.token_from), p, 0.75 * seg(t, 700.0, Summon::OFFERED), seg(t, 400.0, 700.0), RITUAL.a);
             } else {
                 self.rise(w, spot, t - Summon::OFFERED, RITUAL);
             }
@@ -515,7 +515,7 @@ impl Draw<'_> {
     pub(super) fn rise(&mut self, w: &Wreck, p: Pose, t: f32, l: Lights) {
         const NX: u32 = 8;
         const NY: u32 = 12;
-        let (face, _) = self.face(w.ghost.at, w.ghost.card, None);
+        let (face, _) = self.face(w.ghost.at, w.ghost.card, w.ghost.token_from);
         for i in 0..NX * NY {
             let (cu, cv) = (((i % NX) as f32 + 0.5) / NX as f32, ((i / NX) as f32 + 0.5) / NY as f32);
             let from = rnd(23, i, 0) * 170.0 + (1.0 - cv) * 170.0;
@@ -609,7 +609,7 @@ mod tests {
                 let mut ms = 0.0;
                 let mut last = Vec::new();
                 while ms < end + 25.0 {
-                    let mut d = Draw { cam: &cam, t: &t, dot: TexId::fake(99), k: 1.0, items: Vec::new() };
+                    let mut d = Draw { cam: &cam, t: &t, dot: TexId::fake(99), k: 1.0, tokens: &[], items: Vec::new() };
                     d.summon(&v, ms, None);
                     for i in &d.items {
                         if let DrawItem::Poly { verts, tint, .. } = i {

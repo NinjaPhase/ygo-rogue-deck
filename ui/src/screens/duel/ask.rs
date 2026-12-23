@@ -11,7 +11,7 @@ use crate::scale::px;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 
-use duel_core::CardId;
+use duel_core::{CardId, CardRef};
 
 use crate::app::AppView;
 use crate::battle::{Battle, Head, PromptHead, SigilBadge};
@@ -41,6 +41,11 @@ impl Ask<'_> {
             Some(id) => self.renderer.map(|r| r.textures.card_path(id)),
             None => Some(self.paths.cover().into()),
         }
+    }
+
+    /// The picture of card `id` at `r`: a Token's own artwork.
+    pub fn card_at(&self, r: CardRef, id: CardId) -> Option<ImageSource> {
+        self.renderer.map(|x| x.textures.card_path_on_field(id, self.b.token_from(r, id)))
     }
 
     pub fn glyphs(&self) -> &Path {

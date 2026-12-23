@@ -4982,6 +4982,9 @@ impl Duel {
                         false => position,
                     };
                     let Some(r) = self.summon_token(to, token, position, ctx.card, ev) else { break };
+                    if let Some(m) = self.field_card_mut(r) {
+                        m.token_from = Some((ctx.card, done.len() as u8));
+                    }
                     if flags & crate::script::op::TOKENS_NO_TRIBUTE_SUMMON != 0
                         && let Some(uid) = self.field_card(r).map(|m| m.uid)
                     {

@@ -770,3 +770,20 @@ fn a_tribute_summon_goes_to_the_zone_of_the_first_tribute_picked() {
     assert_eq!(b.duel.card_at(CardRef::monster(HUMAN, 4)), Some(BLUE_EYES));
     assert_eq!(b.duel.players[HUMAN].monster_count(), 1);
 }
+
+/// The info panel shows each Sheep Token in its colour, even once it's gone.
+#[test]
+fn a_token_pointed_at_keeps_its_own_artwork() {
+    let mut b = battle(1);
+    for z in 0..2 {
+        let mut t = duel_core::state::FieldCard::new(73915052, Position::FaceUpDefense, 1);
+        t.token_from = Some((73915051, z as u8));
+        b.duel.players[HUMAN].monsters[z] = Some(t);
+    }
+    for z in [1, 0, 1] {
+        b.set_hover(Some(CardRef::monster(HUMAN, z)));
+        assert_eq!(b.detail_token(), Some((73915051, z as u8)));
+    }
+    b.duel.players[HUMAN].monsters[1] = None;
+    assert_eq!(b.detail_token(), Some((73915051, 1)));
+}

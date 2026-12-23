@@ -1040,7 +1040,7 @@ impl Fx {
                     face_down: !pos.is_face_up() && at.loc == Location::Monster,
                     nth: 0,
                     token: false,
-                    token_from: None,
+                    token_from: fc.and_then(|f| f.token_from),
                     to,
                 }),
                 TO_GRAVE,
@@ -1051,7 +1051,7 @@ impl Fx {
         // Where `card` was on the field before, on either side (a card
         // goes to its owner's hand or pile, whoever controlled it).
         let on_field = |card: CardId, ghosted: &[CardRef]| {
-            (0..2).find_map(|q| field_zone_of(&before[q], q, card, ghosted)).map(|(r, _)| r)
+            (0..2).find_map(|q| left_zone_of(before, after, q, card, ghosted)).map(|(r, _)| r)
         };
         // Monsters turned face-up earlier in this batch (a face-down monster
         // flipped by an attack): they leave the field face-up.
@@ -1233,7 +1233,7 @@ impl Fx {
                 Event::SentToGrave { player, card } => {
                     let from = match activated {
                         Some((c, z)) if c == *card && z.player == *player && !ghosted.contains(&z) => Some(z),
-                        _ => field_zone_of(&before[*player], *player, *card, &ghosted)
+                        _ => left_zone_of(before, after, *player, *card, &ghosted)
                             .map(|(r, _)| r)
                             .filter(|r| matches!(r.loc, Location::SpellTrap | Location::FieldZone)),
                     };
@@ -1263,7 +1263,7 @@ impl Fx {
                     leave(from, *card, None)
                 }
                 Event::Tribute { player, card } => {
-                    let Some((at, _)) = field_zone_of(&before[*player], *player, *card, &ghosted) else {
+                    let Some((at, _)) = left_zone_of(before, after, *player, *card, &ghosted) else {
                         // Tributed from the hand (Valkyrion the Magna
                         // Warrior): it flies like a discard.
                         let hand = &before[*player].hand;
@@ -1372,7 +1372,7 @@ impl Fx {
                     let fighter = |mine: bool| self.fought.iter().find(|&&(r, c)| c == *card && (r.player == *player) == mine && one(r) && !ghosted.contains(&r)).map(|f| f.0);
                     let at = fighter(true)
                         .or_else(|| fighter(false))
-                        .or_else(|| field_zone_of(&before[*player], *player, *card, &ghosted).map(|(r, _)| r));
+                        .or_else(|| left_zone_of(before, after, *player, *card, &ghosted).map(|(r, _)| r));
                     let Some(at) = at else {
                         self.queue.push_back(Cue::sound(Sfx::Destroyed));
                         continue;
@@ -1399,7 +1399,7 @@ impl Fx {
                     continue;
                 }
                 Event::Destroyed { player, card, .. } => {
-                    match field_zone_of(&before[*player], *player, *card, &ghosted) {
+                    match left_zone_of(before, after, *player, *card, &ghosted) {
                         Some((at, _)) => {
                             ghosted.push(at);
                             let mut cue = leave(at, *card, None);
@@ -1636,7 +1636,9 @@ impl Fx {
                 Event::ControlChanged { player, card, zone } => {
                     let to = CardRef::monster(*player, *zone);
                     let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| m.card == *card);
-                    let was = field_zone_of(&before[1 - *player], 1 - *player, *card, &ghosted).filter(|(r, _)| r.loc == Location::Monster);
+                    // That very one, of several alike.
+                    let same = before[1 - *player].monsters.iter().enumerate().find_map(|(z, m)| m.as_ref().filter(|m| landed.is_some_and(|l| l.uid == m.uid)).map(|m| (CardRef::monster(1 - *player, z), m)));
+                    let was = same.or_else(|| left_zone_of(before, after, 1 - *player, *card, &ghosted)).filter(|(r, _)| r.loc == Location::Monster);
                     if let (Some(now), Some((from, m))) = (landed, was) {
                         ghosted.push(from);
                         let ghost = Ghost {
@@ -1646,7 +1648,7 @@ impl Fx {
                             face_down: !m.position.is_face_up(),
                             nth: 0,
                             token: false,
-                            token_from: None,
+                            token_from: m.token_from,
                             to: Location::Monster,
                         };
                         let c = Control {
@@ -1774,7 +1776,8 @@ impl Fx {
         } else if let Some(i) = (first.1..self.moves.len()).find(|&i| self.moves[i].card == card) {
             self.moves.remove(i)
         } else {
-            let on_field = [player, 1 - player].into_iter().find_map(|q| field_zone_of(&before[q], q, card, ghosted));
+            let on_field = [player, 1 - player].into_iter().find_map(|q| left_zone_of(before, after, q, card, ghosted));
+            let token_from = on_field.and_then(|(_, f)| f.token_from);
             // Neither: from the Deck.
             let (at, pos) = on_field.map_or((CardRef::new(player, Location::Deck, 0), Position::FaceUpAttack), |(r, f)| (r, f.position));
             ghosted.push(at);
@@ -1785,7 +1788,7 @@ impl Fx {
                 face_down: !pos.is_face_up(),
                 nth: 0,
                 token: false,
-                token_from: None,
+                token_from,
                 to: Location::Grave,
             }
         };
@@ -1877,6 +1880,20 @@ fn new_spell_zone(before: &Player, after: &Player, p: PlayerId, card: CardId) ->
     Some(CardRef::spell_trap(p, z))
 }
 
+/// The zone `p`'s `card` left between `before` and `after`: of several
+/// copies, the one that is gone (events name the card, not which of them).
+fn left_zone_of<'a>(before: &'a [Player; 2], after: &[Player; 2], p: PlayerId, card: CardId, used: &[CardRef]) -> Option<(CardRef, &'a FieldCard)> {
+    let on = |pl: &Player, uid| pl.monsters.iter().chain(&pl.spell_traps).chain([&pl.field_zone]).flatten().any(|f| f.uid == uid);
+    let mut skip = used.to_vec();
+    while let Some((r, f)) = field_zone_of(&before[p], p, card, &skip) {
+        if !after.iter().any(|pl| on(pl, f.uid)) {
+            return Some((r, f));
+        }
+        skip.push(r);
+    }
+    field_zone_of(&before[p], p, card, used)
+}
+
 /// The field zone holding `card` (monsters first), skipping zones in `used`.
 fn field_zone_of<'a>(pl: &'a Player, p: PlayerId, card: CardId, used: &[CardRef]) -> Option<(CardRef, &'a FieldCard)> {
     let monsters = pl.monsters.iter().enumerate().map(|(z, m)| (CardRef::monster(p, z), m));
@@ -1897,6 +1914,32 @@ mod tests {
         p[0].lp = lp;
         p[1].lp = lp;
         p
+    }
+
+    #[test]
+    fn of_several_alike_the_one_that_left_goes() {
+        let token = |n: u8| {
+            let mut t = FieldCard::new(9, Position::FaceUpDefense, 1);
+            t.token_from = Some((73915051, n));
+            Some(t)
+        };
+        let mut before = players(8000);
+        before[0].monsters[..3].clone_from_slice(&[token(0), token(1), token(2)]);
+        for z in 0..3 {
+            let mut after = before.clone();
+            after[0].monsters[z] = None;
+            for e in [Event::Tribute { player: 0, card: 9 }, Event::Destroyed { player: 0, card: 9, battle: false }, Event::Destroyed { player: 0, card: 9, battle: true }] {
+                let mut fx = Fx::new([8000, 8000]);
+                fx.push_events(std::slice::from_ref(&e), &before, &after);
+                let g = fx.ghosts()[0];
+                assert_eq!((g.at, g.token_from), (CardRef::monster(0, z), Some((73915051, z as u8))), "{e:?}");
+            }
+            // Taken by the opponent.
+            after[1].monsters[4] = before[0].monsters[z].clone();
+            let mut fx = Fx::new([8000, 8000]);
+            fx.push_events(&[Event::ControlChanged { player: 1, card: 9, zone: 4 }], &before, &after);
+            assert!(matches!(fx.queue[0].kind, CueKind::Control(c) if c.from.at == CardRef::monster(0, z)));
+        }
     }
 
     #[test]

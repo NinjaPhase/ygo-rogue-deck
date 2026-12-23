@@ -396,7 +396,7 @@ impl Draw<'_> {
         let high = if w.ghost.face_down { 48.0 } else { 30.0 };
         let p = Self::lifted(c, high * out_cubic(seg(t, 20.0, 220.0)), in_out(seg(t, 40.0, 240.0)));
         if t < HIT {
-            self.card(self.face(w.ghost.at, w.ghost.card, None), p, 0.8 * seg(t, 340.0, HIT), 0.0, WHITE);
+            self.card(self.face(w.ghost.at, w.ghost.card, w.ghost.token_from), p, 0.8 * seg(t, 340.0, HIT), 0.0, WHITE);
         } else {
             self.sliced(w, p, t - HIT, Self::away(c));
         }
@@ -446,7 +446,7 @@ impl Draw<'_> {
         };
         winds(self, true);
         if t < HIT {
-            self.card(self.face(w.ghost.at, w.ghost.card, None), p, 0.0, 0.6 * a, wind.a);
+            self.card(self.face(w.ghost.at, w.ghost.card, w.ghost.token_from), p, 0.0, 0.6 * a, wind.a);
         } else {
             self.sliced(w, p, t - HIT, Self::away(c));
         }
@@ -482,7 +482,7 @@ impl Draw<'_> {
             self.rise(w, p, t, GRAVE);
             return;
         }
-        self.card(self.face(w.ghost.at, w.ghost.card, None), p, 0.0, 0.0, WHITE);
+        self.card(self.face(w.ghost.at, w.ghost.card, w.ghost.token_from), p, 0.0, 0.0, WHITE);
         let [q0, q1, q2, q3] = p.corners(1.0).map(|v| self.px(v));
         self.poly(&[q0, q1, q3, q2], hex(0x3c3c46), 0.4 * seg(t, -300.0, -100.0), Blend::Normal);
         self.light_quad(p.corners(1.0), WHITE, 0.8 * seg(t, -110.0, 0.0));
@@ -538,7 +538,7 @@ mod tests {
                     let r = Ruin { by: Some((9, CastKind::Trap, Some(CardRef::spell_trap(1 - p, 4)))), cards: vec![ruined(how, zone(1), down), ruined(how, zone(3), false)] };
                     let end = r.dur().as_secs_f32() * 1000.0;
                     let drawn = |ms: f32| {
-                        let mut d = Draw { cam: &cam, t: &t, dot: TexId::fake(99), k: 1.0, items: Vec::new() };
+                        let mut d = Draw { cam: &cam, t: &t, dot: TexId::fake(99), k: 1.0, tokens: &[], items: Vec::new() };
                         d.ruin(&r, ms);
                         d.items
                     };

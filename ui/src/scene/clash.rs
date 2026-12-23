@@ -89,7 +89,12 @@ pub struct ClashView {
     pub ms: f32,
     /// The attacker's lights, the target's.
     pub lights: [Lights; 2],
+    /// The Tokens on the field, and what summoned each: their artwork.
+    pub tokens: Vec<TokenAt>,
 }
+
+/// A Token's zone, its card, and `FieldCard::token_from`.
+pub type TokenAt = (CardRef, duel_core::CardId, (duel_core::CardId, u8));
 
 impl ClashView {
     /// Whether the card in zone `r` is drawn here, not by the field.
@@ -248,13 +253,14 @@ struct Draw<'a> {
     dot: TexId,
     /// Screen pixels to one of the mockup's.
     k: f32,
+    tokens: &'a [TokenAt],
     items: Vec<DrawItem>,
 }
 
 /// Draw items for `view`, over the field and the hands. `start`: where the
 /// card Summoned or Set was in the hand, as last drawn.
 pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Option<Placement>) -> Vec<DrawItem> {
-    let mut d = Draw { cam, t, dot, k: cam.height / 800.0, items: Vec::new() };
+    let mut d = Draw { cam, t, dot, k: cam.height / 800.0, tokens: &view.tokens, items: Vec::new() };
     match &view.playing {
         Playing::Clash(c) => d.clash(c, c.motion(view.ms), view.lights),
         Playing::Wreck(w) => d.wreck(w, home(w.ghost.at, w.ghost.defense), view.ms, 1.0, view.lights[0]),
@@ -273,7 +279,7 @@ pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Opt
 
 /// Draw items for the chain waiting on the field.
 pub fn draw_links(links: &[LinkView], cam: &Camera, t: &Textures, dot: TexId) -> Vec<DrawItem> {
-    let mut d = Draw { cam, t, dot, k: cam.height / 800.0, items: Vec::new() };
+    let mut d = Draw { cam, t, dot, k: cam.height / 800.0, tokens: &[], items: Vec::new() };
     d.links(links);
     d.items
 }
@@ -473,6 +479,7 @@ impl Draw<'_> {
     }
 
     fn face(&self, r: CardRef, card: duel_core::CardId, token_from: Option<(duel_core::CardId, u8)>) -> (TexId, TexId) {
+        let token_from = token_from.or_else(|| self.tokens.iter().find(|t| (t.0, t.1) == (r, card)).map(|t| t.2));
         (self.t.card_on_field(card, token_from), if r.player == HUMAN { self.t.cover } else { self.t.cover_opponent })
     }
 
@@ -787,6 +794,7 @@ mod tests {
             }),
             ms: 0.0,
             lights: [lights(Some("dark")), lights(Some("fire"))],
+            tokens: Vec::new(),
         }
     }
 
