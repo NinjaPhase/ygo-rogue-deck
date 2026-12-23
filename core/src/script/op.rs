@@ -1223,6 +1223,11 @@ pub mod calls {
         // Those monsters can't attack while they stay face-up on the field
         // (Silent Doom).
         ("cannot_attack_while_face_up", "c", 'n'),
+        // Those face-up monsters inflict piercing battle damage, or can't be
+        // destroyed by battle, while they stay face-up on the field (Pure
+        // Chaos).
+        ("piercing_while_face_up", "c", 'n'),
+        ("battle_proof_while_face_up", "c", 'n'),
         // They can't activate any other card or effect for the rest of the
         // turn. In `cost:`, an oath (Chaos Emperor Dragon).
         ("no_activations", "p", 'n'),
@@ -2492,8 +2497,11 @@ pub mod step {
     pub const DRAW_PHASE: u16 = 5;
     /// A sigil's trigger as that player's Battle Phase starts.
     pub const BATTLE_PHASE_START: u16 = 6;
-    pub const NAMES: [(&str, u16); 6] = [
+    /// A sigil's trigger as that player's Main Phase 1 starts.
+    pub const MAIN_PHASE_1_START: u16 = 7;
+    pub const NAMES: [(&str, u16); 7] = [
         ("standby_phase", STANDBY_PHASE),
+        ("main_phase_1_start", MAIN_PHASE_1_START),
         ("damage_calculation", DAMAGE_CALCULATION),
         ("end_phase", END_PHASE),
         ("battle_phase_end", BATTLE_PHASE_END),
@@ -2578,7 +2586,8 @@ pub const TRIBUTABLE_ZONE: u16 = 8;
 
 /// What a sigil or curse can answer (`Trigger::Event`), always by whose it
 /// is: `drew($opp)`, never `this`.
-pub const SIGIL_EVENTS: [u16; 19] = [
+pub const SIGIL_EVENTS: [u16; 20] = [
+    event::TURNED_FACE_UP,
     event::DUEL_START,
     event::SUMMONED,
     event::ACTIVATED,

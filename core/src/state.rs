@@ -284,6 +284,10 @@ pub struct FieldCard {
     /// (Ojamagic).
     #[serde(default)]
     pub leave_damage: i32,
+    /// What an effect gave it while it stays face-up ([`GIFT_PIERCING`],
+    /// [`GIFT_BATTLE_PROOF`]: Pure Chaos). Turned face-down, it is gone.
+    #[serde(default)]
+    pub gifts: u8,
     /// An equip card: the Standby Phases of its monster's controller it
     /// has been on it (Germ Infection).
     #[serde(default)]
@@ -562,6 +566,7 @@ impl FieldCard {
             gemini: false,
             swapped_turn: None,
             leave_damage: 0,
+            gifts: 0,
             standbys: 0,
             marked: false,
             counters: 0,
@@ -628,8 +633,14 @@ impl FieldCard {
         // anything by battle this turn (rule `level-up-triggers`).
         self.battle_win_turn = None;
         self.gemini = false;
+        self.gifts = 0;
     }
 }
+
+/// `FieldCard::gifts`: it inflicts piercing battle damage.
+pub const GIFT_PIERCING: u8 = 1;
+/// `FieldCard::gifts`: it can't be destroyed by battle.
+pub const GIFT_BATTLE_PROOF: u8 = 2;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Player {

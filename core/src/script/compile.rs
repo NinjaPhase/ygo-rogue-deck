@@ -685,7 +685,7 @@ pub const FUNCTIONS: &[&str] = &[
     "opponent_cannot_target_one", "destroyed_instead_in_battle", "destroyed_instead", "damage_calculation_boost", "level", "material_type",
     "took_effect_damage", "monsters_sent_to_graveyard", "monsters_left_field", "trap_monster_battled", "cards_banished", "spell_resolved", "destroyed_to_graveyard", "equipped_returned_to_hand", "banished", "spell_counted", "damage_step_end_attacked", "must_tribute",
     "battle_damage_dealt", "has_activated", "counted_spell_of", "cards_banished_count", "draw_phase", "remove_counters", "cannot_be_tributed",
-    "cannot_attack_while_face_up", "no_activations", "no_monster_effects", "no_spell_trap_activations", "no_spell_trap_sets",
+    "cannot_attack_while_face_up", "piercing_while_face_up", "battle_proof_while_face_up", "monster_flipped", "no_activations", "no_monster_effects", "no_spell_trap_activations", "no_spell_trap_sets",
     "negate_spell_traps_this_turn", "no_trap_cards", "monster_to_defense", "equipped_destroyed_by_battle", "equipped_destroyed", "negate_traps_this_turn", "cannot_attack_turns", "no_attacks_next_turn", "atk_by_name_this_turn", "no_effect_damage_this_turn", "lock_activation", "copy_chained_spell", "negate_monsters_this_turn", "forbid_names", "final_countdown", "redo_dice_this_turn", "direct_damage_becomes",
     "destroyed_along_with", "summon_original_token", "cannot_be_destroyed_by_opponents_effects", "unaffected_by_opponents_spells", "must_attack",
     "no_battle_phases", "five_cards_each", "no_discard_costs", "counts_spells", "negated_on_a_roll_of_3", "negated_on_a_roll_of_2_5",
@@ -1594,6 +1594,7 @@ impl Cx<'_> {
             ("normal_draw", 1) if whose == Some(op::who::USER) => (op::event::NORMAL_DRAW, whose, 0),
             ("monster_left_field", 1) => (op::event::MONSTER_LEFT_FIELD, whose, 0),
             ("lp_paid", 1) => (op::event::LP_PAID, whose, 0),
+            ("monster_flipped", 1) => (op::event::TURNED_FACE_UP, whose, 0),
             ("rolled_die", 1) => (op::event::ROLLED_DIE, whose, 0),
             ("lp_lost", 1) => (op::event::LP_LOST, whose, 0),
             ("lp_cost_prevented", 1) => (op::event::LP_COST_PREVENTED, whose, 0),
@@ -2176,8 +2177,8 @@ impl Cx<'_> {
             let known: Vec<&str> = op::step::NAMES.iter().map(|(s, _)| *s).collect();
             return self.err(&step.pos, format!("unknown step `{name}` (known: {})", known.join(", ")));
         };
-        if n == op::step::BATTLE_PHASE_START && !self.rogue {
-            return self.err(&step.pos, "only a sigil or curse can use `battle_phase_start`");
+        if (n == op::step::BATTLE_PHASE_START || n == op::step::MAIN_PHASE_1_START) && !self.rogue {
+            return self.err(&step.pos, format!("only a sigil or curse can use `{name}`"));
         }
         self.op(Op::During);
         put_smart(&mut self.out, n);

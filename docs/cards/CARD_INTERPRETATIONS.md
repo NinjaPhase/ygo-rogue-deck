@@ -3175,5 +3175,17 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   the Type most of their monsters are, and it gives those monsters only ATK:
   300, Demonic Sword's 200 to all, Divine Might's 1,000. It is a sigil as any
   other, after the copies Relic Mirror gives them. As upstream. (user)
+- `pure-chaos` - Pure Chaos's effect is rolled for the run's Deck, from 31
+  templates (`core/src/rogue/pure_chaos.rs`). Each writes its YGOScript as it
+  is rolled. The script is kept in the run's save and in the Duel's record,
+  and compiled as the Duel starts; its label is its text. It is rolled again
+  after each won duel, and before one if no card of the Deck is one it is
+  about any more, if a Transplant took the Attribute it is about, or if its
+  script doesn't compile (a save from before scripts). A card it adds from the
+  Deck to the hand is the player's choice, unless every one is the same card.
+  What it Sets or Special Summons from the Deck, and the Spell it gets back,
+  is random and says so. It triggers once for monsters Summoned at the same
+  time, for all of them it is about. "Once per turn" and "once per Duel" are
+  each copy's own. As upstream. (user)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

@@ -118,7 +118,7 @@ class World:
             s.get("effects") or s.get("start") or s.get("atk") or s.get("def") or s.get("extra")
             or s.get("opening_less") or s.get("hand_limit") is not None or s.get("hand_limit_less")
             or s.get("consumed_on_save")
-            or any(r.get("do") == "pure_chaos" or (r.get("do") == "choose" and r.get("weight", 0) > 0) for r in run)
+            or any(r.get("do") == "choose" and r.get("weight", 0) > 0 for r in run)
         )
 
     def brought(self, sid: str) -> set[int]:

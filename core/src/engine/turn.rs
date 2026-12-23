@@ -18,6 +18,7 @@ impl Duel {
         self.left_races.clear();
         let turn = self.turn;
         self.lasting.fell.clear();
+        self.lasting.sigils.summons.clear();
         self.lasting.attacked.clear();
         self.lasting.end_seen.clear();
         self.lasting.unsummoned.clear();
@@ -202,6 +203,7 @@ impl Duel {
                 self.spawned.extend(own.into_iter().map(Todo::RunLater));
             }
             Phase::Battle => self.phase_triggers(tp, Trigger::BattleStart),
+            Phase::Main1 => self.phase_triggers(tp, Trigger::MainStart),
             _ => {}
         }
         if matches!(phase, Phase::Draw | Phase::Standby | Phase::Battle | Phase::End) {

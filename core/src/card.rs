@@ -888,12 +888,37 @@ impl CardDb {
     /// (from `SIGIL_ID_BASE`), for a Duel: `false` if it has no script.
     pub fn insert_sigil(&mut self, id: CardId, key: &str, name: &str) -> bool {
         let Some(s) = self.sigils.get(key).cloned() else { return false };
+        self.put_sigil(id, &s, name);
+        true
+    }
+
+    /// [`Self::insert_sigil`] for one whose script is the YGOScript source
+    /// `src` (Pure Chaos's rolled effect).
+    pub fn insert_sigil_source(&mut self, id: CardId, src: &str, name: &str) -> Result<(), String> {
+        let s = self.compile_sigil(src, name)?;
+        self.put_sigil(id, &s, name);
+        Ok(())
+    }
+
+    /// Whether the sigil source `src` compiles with these cards; an error
+    /// says why not.
+    pub fn check_sigil_source(&self, src: &str) -> Result<(), String> {
+        self.compile_sigil(src, "sigil").map(|_| ())
+    }
+
+    fn compile_sigil(&self, src: &str, name: &str) -> Result<SigilScript, String> {
+        let bytes = crate::script::compile_sigil(src, &crate::script::Idents::from_db(self)).map_err(|e| e.to_string())?;
+        let script = crate::script::load::read_sigil(&bytes)?;
+        let effects = crate::script::load::shells(&CardData::sigil(0, name), &script)?;
+        Ok(SigilScript { script: std::sync::Arc::new(script), effects })
+    }
+
+    fn put_sigil(&mut self, id: CardId, s: &SigilScript, name: &str) {
         self.scripts.insert(id, s.script.clone());
         self.cards.insert(id, CardData { effects: s.effects.clone(), ..CardData::sigil(id, name) });
         for t in std::mem::take(&mut self.sigil_tokens) {
             self.cards.insert(t.id, t);
         }
-        true
     }
 
     /// [`Self::load_scripts`] and [`Self::load_sigils`] from the `.dat` and

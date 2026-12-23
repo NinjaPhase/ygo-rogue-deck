@@ -45,6 +45,10 @@ pub struct SigilCard {
     /// Summons (Ritual Scar, Grand Ritual Altar), turns (Ominous Clock).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub carried: u32,
+    /// Its script, for one written in the run (Pure Chaos): the YGOScript
+    /// source, compiled as the Duel starts. `None`: `sigils.dat`'s.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script: Option<String>,
 }
 
 fn is_zero(n: &u32) -> bool {

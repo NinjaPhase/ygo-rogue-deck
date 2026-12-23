@@ -565,6 +565,7 @@ pub fn shells(card: &crate::card::CardData, script: &CardScript) -> Result<Vec<c
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::END_PHASE) => Trigger::EndPhase,
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::BATTLE_PHASE_END) => Trigger::BattleEnd,
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::BATTLE_PHASE_START) => Trigger::BattleStart,
+            None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::MAIN_PHASE_1_START) => Trigger::MainStart,
             None if e.speed < 2 && e.during.is_some_and(|[s, _]| s == step::DRAW_PHASE) => Trigger::DrawPhase,
             // A monster's lasting effect, with nothing to activate (Mystic
             // Lamp's direct attacks), or a sigil's.

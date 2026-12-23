@@ -186,7 +186,8 @@ impl AppView {
                 let amplified = s.id.ends_with('+');
                 let level = if amplified { rogue::AMPLIFIED_LEVEL } else { 0 };
                 let hex = data.as_deref().and_then(|d| d.curse(s.id.trim_end_matches('+'))).filter(|_| def.is_none());
-                let text = def.as_ref().map(|s| s.text()).or_else(|| hex.map(|x| x.at(level).text.clone())).unwrap_or_default();
+                let rolled = s.script.as_ref().and_then(|_| duel.sigil_label(card));
+                let text = rolled.or_else(|| def.as_ref().map(|s| s.text())).or_else(|| hex.map(|x| x.at(level).text.clone())).unwrap_or_default();
                 Some(crate::battle::SigilBadge {
                     card,
                     owner,

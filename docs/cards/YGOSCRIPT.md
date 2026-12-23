@@ -636,7 +636,7 @@ most take an optional last `out` slot that keeps what they took.
 | `draw(player, n[, out])` | |
 | `reveal(cards[, out])` | Shows them |
 | `reorder_deck_top(player, n)` | The player orders the top `n` (Big Eye) |
-| `set_card(cards)` | Sets Spells/Traps from the hand (Dust Tornado) |
+| `set_card(cards)` | Sets Spells/Traps from the hand (Dust Tornado), or from the Deck (Pure Chaos; not a Field Spell; shuffle after) |
 | `borrow(cards)` | The opponent's GY cards to this player's hand till the end of the turn (Graverobber) |
 | `banish_face_down(cards)` | From the Deck, known only to its owner, kept for this card: `banished_by_this()` is it, while this card is on the field (Different Dimension Capsule) |
 | `excavate_summonable(player)` | Cards, moved nowhere: the top of the Deck down to the first monster that can be Normal Summoned or Set (Reasoning) |
@@ -870,6 +870,7 @@ A summon anywhere in an effect makes it need a free Monster Zone.
 | `no_spell_trap_activations_for(players, n)` | They can't activate Spell or Trap Cards from now to the end of their `n`-th turn (this turn too, if it is theirs; Setting is not stopped): The Wicked Avatar `no_spell_trap_activations_for($opp, 2)` |
 | `negate_spell_traps_this_turn(player)` | Their Spells and Traps on the field are negated for the rest of this turn, later ones too (Judgment of the Pharaoh) |
 | `negate_monsters_this_turn(player)` | Their monsters on the field are negated for the rest of this turn, later ones too, and their monster effects already on the chain (Judgment of the Pharaoh) |
+| `piercing_while_face_up(cards)`, `battle_proof_while_face_up(cards)` | Those face-up monsters inflict piercing battle damage, or can't be destroyed by battle, while they stay face-up on the field (Pure Chaos) |
 | `cannot_attack_while_face_up(cards)` | They can't attack while they stay face-up on the field (Silent Doom) |
 | `cannot_be_tributed(cards)` | They can't be Tributed while they stay as they are (Archfiend's Roar) |
 | `cannot_be_tributed_this_turn(cards)` | They can't be Tributed for the rest of this turn, whoever controls them (Mind Control: `take_control($target.1, 1, until = end_phase), cannot_attack_this_turn($out.1), cannot_be_tributed_this_turn($out.1)`) |
@@ -1441,7 +1442,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 
 | Condition | `$event.card` | `$event.by` / `$event.amount` |
 |---|---|---|
-| `during($user.standby_phase)`, `end_phase`, `battle_phase_start` | | |
+| `during($user.standby_phase)`, `end_phase`, `main_phase_1_start`, `battle_phase_start` | | |
 | `when(duel_start())`: the first turn's Draw Phase, the opening hands dealt | | |
 | `when(normal_draw($user))`: before the normal draw, which still happens | | |
 | `when(summoned($user, NORMAL \| FLIP \| SPECIAL \| TRIBUTE \| RITUAL \| FUSION))`: any of these; once for monsters summoned together | the monster | |
@@ -1452,6 +1453,7 @@ happens. The effect then goes on a chain (rule `sigil-effects-use-the-chain`).
 | `when(monster_destroyed($user, by = effect, together = true))`: once for the monsters destroyed together; the filter `other_name_than_destroyed` leaves out all their names (Grandmaster's Scroll) | the first of them | |
 | `when(monster_destroyed($opp, by = $user, together = true))`: "you destroy an opponent's monster by card effect", once for those destroyed together (Anime Rule #2) | the first of them | / their ATK, added up |
 | `when(destroyed_to_graveyard($user))`: a monster of theirs, to their GY | the monster | as above |
+| `when(monster_flipped($user))` | the monster flipped face-up, by a Flip Summon, an attack or an effect | |
 | `when(monster_left_field($user))` | the monster, if it isn't in the hand or Deck | |
 | `when(sent_to_graveyard($user))`: a monster, to their GY from anywhere; `by = $opp`: by the opponent's card effect | the monster | |
 | `when(monster_returned_to_hand($user \| $opp))`: once for each monster | the monster | |

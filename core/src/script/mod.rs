@@ -139,6 +139,18 @@ pub struct Compiled {
     pub sigils: FilePair,
 }
 
+/// Compile the one `sigil` block of `src`, a script written in the game
+/// (Pure Chaos), to its bytecode. No procs or templates of its own.
+pub fn compile_sigil(src: &str, idents: &Idents) -> Result<Vec<u8>, Error> {
+    const FILE: &str = "rolled.ygo";
+    let parsed = parser::parse_file(FILE, src)?;
+    let [def] = parsed.sigils.as_slice() else {
+        return Err(Error { file: FILE.into(), line: 1, col: 1, msg: "expected one `sigil` block".into() });
+    };
+    let def = expand::Shared::default().expand(FILE, def)?;
+    compile::compile_card(FILE, &def, idents).map(|c| c.bytes)
+}
+
 /// Compile the cards of `.ygo` sources, each (its name, its text), into
 /// `cards.dat` and `cards.idx`. Every error is reported, not just the first.
 pub fn compile_sources(sources: &[(String, String)], idents: &Idents) -> Result<FilePair, Vec<Error>> {

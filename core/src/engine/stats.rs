@@ -632,9 +632,15 @@ impl Duel {
     /// A Spell/Trap's rule names its monster (Heart of Clear Water's
     /// equipped monster, Ninjitsu Art of Decoy's linked one).
     pub(super) fn battle_proof(&self, r: CardRef) -> bool {
-        self.own_rule(r, rule::BATTLE_PROOF)
+        self.has_gift(r, crate::state::GIFT_BATTLE_PROOF)
+            || self.own_rule(r, rule::BATTLE_PROOF)
             || self.turn_rule(rule::BATTLE_PROOF, r)
             || self.live_rules(rule::BATTLE_PROOF).into_iter().any(|(at, pred)| at.loc != Location::Monster && self.script_pred_on(at, pred, r))
+    }
+
+    /// An effect gave the monster at `r` that while it stays face-up.
+    fn has_gift(&self, r: CardRef, gift: u8) -> bool {
+        self.field_card(r).is_some_and(|m| m.position.is_face_up() && m.gifts & gift != 0)
     }
 
     /// Lord of D.: the card at `r`, on the field, can't be targeted by card
@@ -1083,7 +1089,7 @@ impl Duel {
     /// Sword Beast) or its equip card's (Fairy Meteor Crush).
     pub(super) fn pierces(&self, r: CardRef) -> bool {
         // Meteorain.
-        if self.turn_rule(rule::PIERCING_IF, r) {
+        if self.turn_rule(rule::PIERCING_IF, r) || self.has_gift(r, crate::state::GIFT_PIERCING) {
             return true;
         }
         self.turn_grant(r, false) || self.continuous().into_iter().any(|(_, at, c)| match c {

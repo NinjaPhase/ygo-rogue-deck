@@ -15,6 +15,9 @@ pub struct News {
     /// The step that destroyed the monster (`lasting.batch`): those of one
     /// step were destroyed together.
     pub(super) batch: u32,
+    /// Monsters Summoned at the same time: which of `SigilState::summons`,
+    /// from 1 (0: none).
+    pub(super) summon: usize,
 }
 
 impl News {
@@ -43,6 +46,9 @@ pub(super) struct SigilState {
     /// `answering` till they all did.
     answers: Vec<Pending>,
     pub(super) answering: bool,
+    /// The monsters Summoned at the same time, for each Summon this turn a
+    /// sigil heard (`$event.cards`).
+    pub(super) summons: Vec<Vec<Tracked>>,
     /// The names of the monsters destroyed, in which step and whose.
     pub(super) destroyed: Vec<(u32, PlayerId, CardId)>,
     /// The links already heard.
@@ -80,6 +86,12 @@ impl Duel {
     /// protection stops (rule `sigils-are-not-cards`).
     pub(super) fn is_sigil(&self, r: CardRef) -> bool {
         r.loc == Location::Sigil
+    }
+
+    /// What the script of the sigil or curse `id` says it does (its
+    /// effects' labels).
+    pub fn sigil_label(&self, id: CardId) -> Option<String> {
+        Some(self.db.script(id)?.effects.iter().filter_map(|e| e.label.as_deref()).collect::<Vec<_>>().join(" "))
     }
 
     /// The effect resolving is a sigil's or curse's.
@@ -314,12 +326,15 @@ impl Duel {
             self.lasting.sigils.how.clear();
             return;
         }
+        let together = group.iter().filter_map(|&(r, _)| self.tracked(r)).collect();
+        self.lasting.sigils.summons.push(together);
+        let news = News { summon: self.lasting.sigils.summons.len(), ..News::default() };
         let mut all: Vec<Todo> = Vec::new();
         for &(r, _) in group {
             let uid = self.tracked(r).map(|t| t.uid);
             let how = self.lasting.sigils.how.iter().filter(|(u, _)| Some(*u) == uid).fold(0, |a, (_, b)| a | b);
             let tribute = if bits & summon::NORMAL != 0 && self.field_card(r).is_some_and(|m| m.tributes > 0) { summon::TRIBUTE } else { 0 };
-            for t in self.sigils_answering(event::SUMMONED, r.player, bits | how | tribute, Some(r), News::default()) {
+            for t in self.sigils_answering(event::SUMMONED, r.player, bits | how | tribute, Some(r), news) {
                 let key = |t: &Todo| if let Todo::Effect(c) | Todo::Unchained(c) = t { Some((c.is, c.effect)) } else { None };
                 if !all.iter().any(|a| key(a) == key(&t)) {
                     all.push(t);

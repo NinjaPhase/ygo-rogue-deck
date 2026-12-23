@@ -482,7 +482,9 @@ impl Duel {
         let mut sigil_ids: [Vec<CardId>; 2] = Default::default();
         for (n, (p, s)) in cfg.sigils.iter().enumerate().flat_map(|(p, l)| l.iter().map(move |s| (p, s))).enumerate() {
             let id = SIGIL_ID_BASE + n as CardId;
-            if !db.insert_sigil(id, &s.id, &s.name) {
+            if let Some(src) = &s.script {
+                db.insert_sigil_source(id, src, &s.name).map_err(DuelError::Scripts)?;
+            } else if !db.insert_sigil(id, &s.id, &s.name) {
                 return Err(DuelError::UnknownSigil(s.id.clone()));
             }
             sigil_ids[p].push(id);

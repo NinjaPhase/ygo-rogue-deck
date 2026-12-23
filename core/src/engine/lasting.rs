@@ -779,7 +779,9 @@ impl Duel {
 
     /// The monster at `r` was flipped face-up: each face-up card with
     /// `pins_flipped_monsters` on the field holds it (Judgment of the Desert).
+    /// The sigils that answer a flip trigger too.
     pub(super) fn mark_flipped(&mut self, r: CardRef) {
+        self.sigils_hear(crate::script::op::event::TURNED_FACE_UP, r.player, 0, Some(r), super::sigils::News::default());
         if r.loc != Location::Monster || self.rules(rule::PINS_FLIPPED).is_empty() {
             return;
         }

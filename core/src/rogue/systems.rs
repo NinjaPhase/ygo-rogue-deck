@@ -326,13 +326,17 @@ impl RogueRun {
         let Some(base) = self.chaos_base(data) else { return };
         let avoid = self.chaos.as_ref().map(|c| c.template.clone());
         let mut rng = ChaCha8Rng::seed_from_u64(seed ^ 0x6368_616f_73);
-        self.chaos = super::pure_chaos::generate(db, base, deck, &mut rng, avoid.as_deref());
+        let attributes = self.transplants(data);
+        self.chaos = super::pure_chaos::generate(db, base, deck, &mut rng, avoid.as_deref(), &attributes);
     }
 
     /// Keep a Pure Chaos effect for `deck`: roll one if there is none, or
-    /// if the kept one no longer works with any of its cards (a Deck edit).
+    /// if the kept one no longer works with any of its cards (a Deck edit),
+    /// is about an Attribute a Transplant sigil took away, or has no script
+    /// that compiles (one from an older version of the game).
     pub fn ensure_chaos(&mut self, db: &CardDb, data: &RogueData, deck: &[CardId]) {
-        if deck.is_empty() || self.chaos.as_ref().is_some_and(|c| c.touches_deck(deck)) {
+        let attributes = self.transplants(data);
+        if deck.is_empty() || self.chaos.as_ref().is_some_and(|c| c.touches_deck(deck) && c.keeps_attribute(&attributes) && c.compiles(db)) {
             return;
         }
         let seed = self.between_seed(0x656e_7375_7265, deck.len() as u64);

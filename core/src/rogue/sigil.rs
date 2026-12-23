@@ -91,6 +91,10 @@ pub struct SigilDef {
     /// What it did as each duel started, as old JSON: kept, not run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub start: Vec<serde_json::Value>,
+    /// Its YGOScript source, for one written in the run (Pure Chaos's rolled
+    /// effect). The others' are in `core/scripts/rogue`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script: Option<String>,
     /// Those effects in words, after the stat sentences.
     #[serde(default)]
     pub effect_text: Option<String>,
@@ -264,13 +268,14 @@ impl SigilDef {
 
     /// Whether it does something in a duel besides stats.
     pub fn has_effects(&self) -> bool {
-        !self.effects.is_empty() || !self.start.is_empty()
+        !self.effects.is_empty() || !self.start.is_empty() || self.script.is_some()
     }
 
-    /// It in a Duel: `None` with no script (all it does is the run's).
+    /// It in a Duel: `None` with no script (all it does is the run's, or
+    /// Pure Chaos with nothing rolled).
     /// With what was chosen for it, `RogueRun::duel_card`.
     pub fn duel_card(&self, db: &crate::card::CardDb) -> Option<crate::engine::SigilCard> {
-        db.sigil_scripted(&self.id).then(|| crate::engine::SigilCard { id: self.id.clone(), name: self.name.clone(), choice: None, carried: 0 })
+        (self.script.is_some() || db.sigil_scripted(&self.id)).then(|| crate::engine::SigilCard { id: self.id.clone(), name: self.name.clone(), choice: None, carried: 0, script: self.script.clone() })
     }
 
     /// Whether what it does in a Duel is all there: nothing, or scripted.
@@ -280,9 +285,10 @@ impl SigilDef {
 
     /// Whether it needs a script for part of what it does: stat boosts,
     /// card effects, what it does as a duel starts, the opening hand and
-    /// hand size, Phoenix Feather's save, weighted coins and dice, Pure
-    /// Chaos. Duels run only YGOScript, so without one such a sigil doesn't
-    /// work (see [`super::RogueData::gate`]). LP, coins, prices, turn order
+    /// hand size, Phoenix Feather's save, weighted coins and dice. Duels run
+    /// only YGOScript, so without one such a sigil doesn't work (see
+    /// [`super::RogueData::gate`]). Pure Chaos brings its own, written as it
+    /// is rolled. LP, coins, prices, turn order
     /// and the shop are the run's, and work.
     pub fn duel_half(&self) -> bool {
         self.has_effects()
@@ -293,7 +299,6 @@ impl SigilDef {
             || self.hand_limit_less > 0
             || self.consumed_on_save
             || self.run.iter().any(|r| match r {
-                super::RunEffect::PureChaos => true,
                 super::RunEffect::Choose { pick: super::ChoiceKind::Archetype | super::ChoiceKind::Race, .. } => true,
                 super::RunEffect::Choose { weight, .. } => *weight > 0,
                 _ => false,

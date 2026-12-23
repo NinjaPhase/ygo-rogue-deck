@@ -650,6 +650,12 @@ impl Duel {
             }
             Op::This => st.stack.push(Value::Cards(env.this.into_iter().collect())),
             Op::EventCard => st.stack.push(Value::Cards(env.event.into_iter().collect())),
+            // A sigil's: the monsters Summoned at the same time, those still
+            // there.
+            Op::EventCards if env.news.summon > 0 => {
+                let group = self.lasting.sigils.summons.get(env.news.summon - 1);
+                st.stack.push(Value::Cards(group.into_iter().flatten().filter_map(|&t| self.find(t)).collect()));
+            }
             Op::EventCards => st.stack.push(Value::Cards(env.event.map(|r| self.happened_with(r)).unwrap_or_default())),
             Op::EventBy => st.stack.push(Value::Cards(env.news.by.and_then(|t| self.find(t)).into_iter().collect())),
             Op::EventAmount => st.stack.push(Value::Int(env.news.amount)),
@@ -5307,12 +5313,28 @@ impl Duel {
                     }
                 }
             }
-            // Set from the user's hand (Dust Tornado), the last first so the
-            // others keep their places.
+            // Set from the user's hand (Dust Tornado) or Deck (Pure Chaos),
+            // the last first so the others keep their places.
             Op::SetCard => {
-                let mut what: Vec<CardRef> = cards(pop()).into_iter().filter(|r| r.loc == Location::Hand && r.player == me && !self.spell_trap_sets_locked(me)).collect();
+                let mut what: Vec<CardRef> = cards(pop()).into_iter().filter(|r| matches!(r.loc, Location::Hand | Location::Deck) && r.player == me && !self.spell_trap_sets_locked(me)).collect();
                 what.sort_by_key(|r| std::cmp::Reverse(r.idx));
-                let done = what.into_iter().filter(|r| self.set_spell_trap(me, r.idx, ev)).collect();
+                let mut done = Vec::new();
+                for r in what {
+                    if r.loc == Location::Hand {
+                        if self.set_spell_trap(me, r.idx, ev) {
+                            done.push(r);
+                        }
+                        continue;
+                    }
+                    let (Some(zone), Some(card)) = (self.players[me].free_spell_trap_zone(), self.card_at(r)) else { continue };
+                    if self.card(card).is_none_or(|c| c.is_monster() || c.subtypes.contains(&Subtype::Field)) {
+                        continue;
+                    }
+                    let Some((moved, _)) = self.take(r, ev) else { continue };
+                    self.players[me].spell_traps[zone] = Some(FieldCard::placed(moved, Position::FaceDownDefense, self.turn));
+                    ev.push(Event::SetSpellTrap { player: me, zone, card, field: false });
+                    done.push(CardRef::spell_trap(me, zone));
+                }
                 st.stack.push(Value::Cards(done));
             }
             // Into the owner's Deck, shuffled (The Forceful Sentry), or on top

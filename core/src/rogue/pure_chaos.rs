@@ -1,15 +1,17 @@
 //! Pure Chaos (upstream's `pure_chaos.py`): a sigil whose effect is rolled
 //! for the run's current Deck (Main and Extra), and rolled again after
-//! every duel. Each effect is built from what existing sigils do (stat
-//! boosts, `effects`, `start`), touches at least one card really in the
-//! Deck (a Type, Attribute, archetype, card kind, Level or one named card),
-//! and only helps its owner.
+//! every duel. Each effect touches at least one card really in the Deck (a
+//! Type, Attribute, archetype, card kind, Level or one named card), and only
+//! helps its owner. What it does in a Duel is YGOScript, written here as it
+//! is rolled, kept in the run's save and in the Duel's config, and compiled
+//! as the Duel starts (`CardDb::insert_sigil_source`).
 
 use rand::Rng;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
 
 use crate::card::{CardData, CardDb, CardId, CardKind, Subtype};
+
+use crate::script::card_ident;
 
 use super::sigil::{BoostPer, SigilDef, race_label};
 
@@ -18,17 +20,33 @@ use super::sigil::{BoostPer, SigilDef, race_label};
 pub struct ChaosEffect {
     /// The kind of effect (upstream's `TEMPLATES` key: `atk`, `open_named`...).
     pub template: String,
-    /// Pure Chaos with this effect: its stat boost, `effects`, `start` and
-    /// `effect_text` (the rest is the data's Pure Chaos).
+    /// Pure Chaos with this effect: its `script`, its text, and its stat
+    /// boost for the trunk (the rest is the data's Pure Chaos).
     pub sigil: SigilDef,
     /// The Deck's cards it works with (ids, each once).
     pub touches: Vec<CardId>,
+    /// The Attribute it is about, if it is about one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attribute: Option<String>,
 }
 
 impl ChaosEffect {
     /// Whether it still works with `deck` (a card it touches is in it).
     pub fn touches_deck(&self, deck: &[CardId]) -> bool {
         deck.iter().any(|id| self.touches.contains(id))
+    }
+
+    /// Whether the Deck's monsters still have the Attribute it is about,
+    /// when Transplant sigils give them `attributes` (upstream's
+    /// `_lost_attribute`).
+    pub fn keeps_attribute(&self, attributes: &[String]) -> bool {
+        attributes.is_empty() || self.attribute.as_ref().is_none_or(|a| attributes.iter().any(|b| b.eq_ignore_ascii_case(a)))
+    }
+
+    /// Whether it has a script that compiles: not one rolled before there
+    /// were any, or by a version of the game that wrote them differently.
+    pub fn compiles(&self, db: &CardDb) -> bool {
+        self.sigil.script.as_ref().is_some_and(|s| db.check_sigil_source(s).is_ok())
     }
 }
 
@@ -71,24 +89,25 @@ pub const CHAOS_TEMPLATES: [(&str, f64); 31] = [
 /// A new effect for `deck` (card ids, one per copy; Main and Extra Deck),
 /// made from `base` (the data's Pure Chaos). `None` for a Deck with
 /// nothing to build on. `avoid`: the last effect's template, rolled again
-/// only rarely (upstream: 0.15 of its weight).
-pub fn generate(db: &CardDb, base: &SigilDef, deck: &[CardId], rng: &mut impl Rng, avoid: Option<&str>) -> Option<ChaosEffect> {
-    roll(db, base, deck, rng, avoid, None)
+/// only rarely (upstream: 0.15 of its weight). `attributes`: those the run's
+/// Transplant sigils give every monster of the Deck, in place of its own.
+pub fn generate(db: &CardDb, base: &SigilDef, deck: &[CardId], rng: &mut impl Rng, avoid: Option<&str>, attributes: &[String]) -> Option<ChaosEffect> {
+    roll(db, base, deck, rng, avoid, None, attributes)
 }
 
 /// An effect of the template `key` for `deck`, if the Deck has something
 /// it can use (for tests and tools: every kind can be tried).
 pub fn generate_chaos_template(db: &CardDb, base: &SigilDef, deck: &[CardId], rng: &mut impl Rng, key: &str) -> Option<ChaosEffect> {
-    roll(db, base, deck, rng, None, Some(key))
+    roll(db, base, deck, rng, None, Some(key), &[])
 }
 
-fn roll(db: &CardDb, base: &SigilDef, deck: &[CardId], rng: &mut impl Rng, avoid: Option<&str>, only: Option<&str>) -> Option<ChaosEffect> {
+fn roll(db: &CardDb, base: &SigilDef, deck: &[CardId], rng: &mut impl Rng, avoid: Option<&str>, only: Option<&str>, attributes: &[String]) -> Option<ChaosEffect> {
     // Cards the database doesn't know are left out.
     let deck: Vec<CardId> = deck.iter().copied().filter(|&id| db.get(id).is_some()).collect();
     if deck.is_empty() {
         return None;
     }
-    let ctx = Ctx::new(db, &deck);
+    let ctx = Ctx::new(db, &deck, attributes);
     let mut options: Vec<(&str, f64, Vec<Pick>)> = CHAOS_TEMPLATES
         .iter()
         .filter(|(key, _)| only.is_none_or(|k| k == *key))
@@ -108,8 +127,15 @@ fn roll(db: &CardDb, base: &SigilDef, deck: &[CardId], rng: &mut impl Rng, avoid
         let mut touches = ctx.build(key, pick, rng, &mut sigil);
         touches.sort_unstable();
         touches.dedup();
-        if !touches.is_empty() {
-            return Some(ChaosEffect { template: key.to_string(), sigil, touches });
+        let attribute = match pick {
+            Pick::Subject(Subject { of: Of::Attribute(a), .. }) => Some(a.to_lowercase()),
+            _ => None,
+        };
+        let e = ChaosEffect { template: key.to_string(), sigil, touches, attribute };
+        // Another, should a script not compile (a card name scripts can't
+        // write).
+        if !e.touches.is_empty() && e.compiles(db) {
+            return Some(e);
         }
     }
     None
@@ -175,13 +201,13 @@ fn with_article(word: &str) -> String {
 }
 
 impl Subject {
-    fn new(of: Of, plural: String, single: String, deck: &[(CardId, &CardData)]) -> Subject {
+    fn new(db: &CardDb, of: Of, plural: String, single: String, deck: &[(CardId, &CardData)]) -> Subject {
         let mut s = Subject { of, plural, single, members: Vec::new() };
-        s.members = deck.iter().filter(|(_, c)| s.matches(c)).map(|(id, _)| *id).collect();
+        s.members = deck.iter().filter(|(id, c)| s.matches(db, *id, c)).map(|(id, _)| *id).collect();
         s
     }
 
-    fn kind(kind: Kind, deck: &[(CardId, &CardData)]) -> Subject {
+    fn kind(db: &CardDb, kind: Kind, deck: &[(CardId, &CardData)]) -> Subject {
         let (plural, single) = match kind {
             Kind::Normal => ("Normal Monsters", "a Normal Monster"),
             Kind::Effect => ("Effect Monsters", "an Effect Monster"),
@@ -190,16 +216,16 @@ impl Subject {
             Kind::Low => ("Level 4 or lower monsters", "a Level 4 or lower monster"),
             Kind::High => ("Level 5 or higher monsters", "a Level 5 or higher monster"),
         };
-        Subject::new(Of::Kind(kind), plural.into(), single.into(), deck)
+        Subject::new(db, Of::Kind(kind), plural.into(), single.into(), deck)
     }
 
-    fn matches(&self, c: &CardData) -> bool {
+    fn matches(&self, db: &CardDb, id: CardId, c: &CardData) -> bool {
         c.is_monster()
             && match &self.of {
                 Of::Race(r) => c.race.as_ref().is_some_and(|x| x.eq_ignore_ascii_case(r)),
                 Of::Attribute(a) => c.attribute.as_ref().is_some_and(|x| x.eq_ignore_ascii_case(a)),
-                // As a sigil's `names` match (case and all).
-                Of::Archetype(n) => c.name.contains(n.as_str()),
+                // As scripts look for it.
+                Of::Archetype(n) => db.is_archetype(id, n),
                 Of::Kind(Kind::Normal) => c.subtypes.contains(&Subtype::Normal),
                 Of::Kind(Kind::Effect) => c.subtypes.contains(&Subtype::Effect),
                 Of::Kind(Kind::Fusion) => c.subtypes.contains(&Subtype::Fusion),
@@ -219,37 +245,19 @@ impl Subject {
         self.members.iter().copied().filter(|&id| db.get(id).is_some_and(filter)).collect()
     }
 
-    /// A card filter for it (a monster, and its Type, Attribute ...), with
-    /// `more` on top.
-    fn filter(&self, more: Value) -> Value {
-        let mut m: Map<String, Value> = match more {
-            Value::Object(m) => m,
-            _ => Map::new(),
-        };
-        m.insert("kind".into(), json!("monster"));
-        let mut put = |k: &str, v: Value| {
-            m.insert(k.into(), v);
-        };
+    /// A YGOScript filter for it.
+    fn filter(&self) -> String {
         match &self.of {
-            Of::Race(r) => put("race", json!(r)),
-            Of::Attribute(a) => put("attribute", json!(a)),
-            Of::Archetype(n) => put("name_has", json!(n)),
-            Of::Kind(Kind::Normal) => put("subtype", json!("normal")),
-            Of::Kind(Kind::Effect) => put("subtype", json!("effect")),
-            Of::Kind(Kind::Fusion) => put("subtype", json!("fusion")),
-            Of::Kind(Kind::Ritual) => put("subtype", json!("ritual")),
-            Of::Kind(Kind::Low) => {
-                put("level_min", json!(1));
-                put("level_max", json!(4));
-            }
-            Of::Kind(Kind::High) => put("level_min", json!(5)),
+            Of::Race(r) => format!("monster & race == {}", constant(r)),
+            Of::Attribute(a) => format!("monster & attribute == {}", constant(a)),
+            Of::Archetype(n) => format!("monster & archetype(\"{n}\")"),
+            Of::Kind(Kind::Normal) => "monster & normal".into(),
+            Of::Kind(Kind::Effect) => "monster & effect".into(),
+            Of::Kind(Kind::Fusion) => "monster & fusion".into(),
+            Of::Kind(Kind::Ritual) => "monster & ritual".into(),
+            Of::Kind(Kind::Low) => "monster & level <= 4".into(),
+            Of::Kind(Kind::High) => "monster & level >= 5".into(),
         }
-        Value::Object(m)
-    }
-
-    /// Its face-up monsters on its owner's field.
-    fn yours(&self) -> Value {
-        self.filter(json!({"zone": ["monster"], "controller": "you", "face_up": true}))
     }
 
     /// Makes `s`'s main stat boost about these monsters.
@@ -270,6 +278,11 @@ impl Subject {
     fn is_kind(&self, kinds: &[Kind]) -> bool {
         matches!(self.of, Of::Kind(k) if kinds.contains(&k))
     }
+}
+
+/// A Type or Attribute as scripts write it: `BEAST_WARRIOR`.
+fn constant(name: &str) -> String {
+    name.to_uppercase().replace([' ', '-'], "_")
 }
 
 /// What a template is built on.
@@ -354,7 +367,7 @@ struct Ctx<'a> {
 }
 
 impl<'a> Ctx<'a> {
-    fn new(db: &'a CardDb, deck: &'a [CardId]) -> Ctx<'a> {
+    fn new(db: &'a CardDb, deck: &'a [CardId], attributes: &[String]) -> Ctx<'a> {
         let cards: Vec<(CardId, &CardData)> = deck.iter().filter_map(|&id| db.get(id).map(|c| (id, c))).collect();
         let monsters: Vec<(CardId, &CardData)> = cards.iter().copied().filter(|(_, c)| c.is_monster()).collect();
         let mut races: Vec<String> = monsters
@@ -374,11 +387,20 @@ impl<'a> Ctx<'a> {
         let mut subjects = Vec::new();
         for r in races {
             let label = race_label(&r);
-            subjects.push(Subject::new(Of::Race(r), format!("{label} monsters"), with_article(&format!("{label} monster")), &monsters));
+            subjects.push(Subject::new(db, Of::Race(r), format!("{label} monsters"), with_article(&format!("{label} monster")), &monsters));
+        }
+        // Transplant sigils: every monster has theirs, none its own.
+        if !attributes.is_empty() {
+            attrs = attributes.to_vec();
+            attrs.sort();
         }
         for a in attrs {
             let label = a.to_uppercase();
-            subjects.push(Subject::new(Of::Attribute(a), format!("{label} monsters"), with_article(&format!("{label} monster")), &monsters));
+            let mut s = Subject::new(db, Of::Attribute(a), format!("{label} monsters"), with_article(&format!("{label} monster")), &monsters);
+            if !attributes.is_empty() {
+                s.members = monsters.iter().map(|(id, _)| *id).collect();
+            }
+            subjects.push(s);
         }
         // An archetype only where at least 2 different monsters of the Deck
         // carry its name (copies of one card are no archetype). Upstream:
@@ -393,11 +415,11 @@ impl<'a> Ctx<'a> {
                     continue;
                 }
                 let label = format!("\"{part}\" monster");
-                subjects.push(Subject::new(Of::Archetype(part.clone()), format!("{label}s"), with_article(&label), &monsters));
+                subjects.push(Subject::new(db, Of::Archetype(part.clone()), format!("{label}s"), with_article(&label), &monsters));
             }
         }
         for k in [Kind::Normal, Kind::Effect, Kind::Fusion, Kind::Ritual, Kind::Low, Kind::High] {
-            subjects.push(Subject::kind(k, &monsters));
+            subjects.push(Subject::kind(db, k, &monsters));
         }
         subjects.retain(|s| !s.members.is_empty());
         Ctx { db, deck, subjects, monsters: monsters.len() }
@@ -517,226 +539,241 @@ impl<'a> Ctx<'a> {
     }
 
     fn build_subject(&self, key: &str, s: &Subject, rng: &mut impl Rng, sigil: &mut SigilDef) -> Vec<CardId> {
-        let (plural, single, bare) = (s.plural.as_str(), s.single.as_str(), s.bare());
-        // The monster that caused the trigger is one of them, its owner's.
-        let caused = s.filter(json!({"controller": "you"}));
+        let (plural, single, bare, f) = (s.plural.as_str(), s.single.as_str(), s.bare(), s.filter());
         let mut touches = s.members.clone();
-        let (effects, text) = match key {
-            "atk" => {
+        // A lasting effect.
+        let lasting = |rule: String| format!("continuous: [ {rule} ];");
+        // "If you control a face-up X".
+        let have = format!("count(face_up & {f}, $user.monster_zone) > 0");
+        // The monster Summoned is one of them.
+        let came = format!("count(face_up & {f}, $event.cards) > 0");
+        let these = format!("all(face_up & controlled & {f}, $event.cards)");
+        let (body, text) = match key {
+            // Stat boosts: worded as the other sigils', and kept as numbers
+            // for the trunk.
+            "atk" | "def" | "per_gy" => {
                 s.stat(sigil);
-                sigil.atk = self.amount(rng, s, &[500, 600, 700], &[300, 400], &[200, 300]);
-                return touches;
-            }
-            "def" => {
-                s.stat(sigil);
-                sigil.def = self.amount(rng, s, &[600, 800, 1000], &[400, 500], &[300, 400]);
-                return touches;
-            }
-            "per_gy" => {
-                s.stat(sigil);
-                sigil.atk = self.amount(rng, s, &[100], &[100, 50], &[50]);
-                sigil.per = Some(BoostPer::MonsterInGrave);
+                let mut per = "";
+                match key {
+                    "atk" => sigil.atk = self.amount(rng, s, &[500, 600, 700], &[300, 400], &[200, 300]),
+                    "def" => sigil.def = self.amount(rng, s, &[600, 800, 1000], &[400, 500], &[300, 400]),
+                    _ => {
+                        sigil.atk = self.amount(rng, s, &[100], &[100, 50], &[50]);
+                        sigil.per = Some(BoostPer::MonsterInGrave);
+                        per = ", per = count(monster, $user.graveyard)";
+                    }
+                }
+                let body = lasting(format!("boost({f} & controlled, {}, {}{per})", sigil.atk, sigil.def));
+                sigil.script = Some(script(&sigil.text(), &body));
                 return touches;
             }
             "pierce" => (
-                json!([{"trigger": {"on": "passive"}, "statics": [{"static": "piercing_for", "filter": s.filter(json!({"controller": "you"}))}]}]),
+                lasting(format!("piercing(face_up & controlled & {f})")),
                 format!("If {single} you control attacks a Defense Position monster, inflict piercing battle damage to your opponent."),
             ),
-            "battle_proof" => (
-                json!([{"trigger": {"on": "passive"}, "statics": [{"static": "indestructible", "filter": s.filter(json!({"zone": ["monster"], "controller": "you"})), "battle": true}]}]),
-                format!("{plural} you control cannot be destroyed by battle."),
-            ),
-            "effect_proof" => (
-                json!([{"trigger": {"on": "passive"}, "statics": [{"static": "indestructible", "filter": s.filter(json!({"zone": ["monster"], "controller": "you"})), "effect": true}]}]),
-                format!("{plural} you control cannot be destroyed by card effects."),
-            ),
+            "battle_proof" => (lasting(format!("cannot_be_destroyed_by_battle(controlled & {f})")), format!("{plural} you control cannot be destroyed by battle.")),
+            "effect_proof" => (lasting(format!("cannot_be_destroyed_by_effects(controlled & {f})")), format!("{plural} you control cannot be destroyed by card effects.")),
             "untargetable" => (
-                json!([{"trigger": {"on": "passive"}, "statics": [{"static": "no_target", "filter": s.filter(json!({"zone": ["monster"], "controller": "you"})), "by": "opponent"}]}]),
+                lasting(format!("opponent_cannot_target(controlled & {f})")),
                 format!("{plural} you control cannot be targeted by your opponent's card effects."),
             ),
             "extra_summon" => {
                 touches = s.cards(self.db, summonable);
                 (
-                    json!([{"trigger": {"on": "passive"}, "statics": [{"static": "extra_normal_summon_of", "filter": s.filter(json!({"controller": "you"}))}]}]),
+                    format!("limit: once_per_turn; continuous: [ additional_normal_summon(owned & {f}) ];"),
                     format!("You can Normal Summon 1 {bare} in addition to your Normal Summon/Set. (You can only gain this effect once per turn.)"),
                 )
             }
-            "second_attack" => (
-                json!([{"trigger": {"on": "passive"}, "statics": [{"static": "extra_attack_for", "filter": s.filter(json!({"zone": ["monster"], "controller": "you"}))}]}]),
-                format!("{plural} you control can make a second attack during each Battle Phase."),
-            ),
+            "second_attack" => (lasting(format!("second_attack(face_up & controlled & {f})")), format!("{plural} you control can make a second attack during each Battle Phase.")),
             "while_weaken" => {
                 let n = self.amount(rng, s, &[400, 500], &[300, 400], &[200, 300]);
                 (
-                    json!([{"trigger": {"on": "passive"}, "statics": [{"static": "boost", "filter": {"zone": ["monster"], "controller": "opponent"}, "atk": -n, "needs": s.yours()}]}]),
+                    lasting(format!("boost(monster & !controlled, -{n}, 0, while = {have})")),
                     format!("While you control a face-up {bare}, monsters your opponent controls lose {n} ATK."),
                 )
             }
             "open_search" => {
                 touches = s.cards(self.db, main_deck);
-                sigil.start = vec![start(json!({"op": "to_hand", "filter": s.filter(json!({}))}))];
-                // Upstream: the player chooses the card; here (as every
-                // start sigil's) a random one.
-                sigil.effect_text = Some(format!("At the start of the Duel: Add 1 random {bare} from your Deck to your hand."));
-                return touches;
+                (search(&f), format!("At the start of the Duel: Add 1 {bare} from your Deck to your hand."))
             }
             "standby_draw" => (
-                json!([{"trigger": {"on": "standby"}, "condition": [{"if": "count", "filter": s.yours(), "min": 1}], "operation": [{"op": "draw", "count": 1}]}]),
+                format!("condition: [ during($user.standby_phase), {have} ]; resolve: [ draw($user, 1) ];"),
                 format!("During your Standby Phase, if you control a face-up {bare}: Draw 1 card."),
             ),
             "summon_draw" => {
                 touches = s.cards(self.db, summonable);
                 (
-                    json!([{"trigger": {"on": "monster_normal_summoned"}, "once_per_turn_by_name": true, "condition": [{"if": "trigger_card", "filter": caused}], "operation": [{"op": "draw", "count": 1}]}]),
+                    format!("condition: [ when(summoned($user, NORMAL)), {came} ]; limit: once_per_turn; resolve: [ draw($user, 1) ];"),
                     format!("Once per turn, when {single} is Normal Summoned to your field: Draw 1 card."),
                 )
             }
             "summon_atk" => {
                 let n = self.amount(rng, s, &[600, 800], &[400, 500], &[300]);
                 (
-                    json!([{"trigger": {"on": "any_monster_summoned"}, "condition": [{"if": "trigger_card", "filter": s.yours()}], "operation": [{"op": "boost_until_end", "what": {"select": "trigger_card"}, "atk": n, "lasts": "forever"}]}]),
+                    format!("condition: [ when(summoned($user, NORMAL | FLIP | SPECIAL)), {came} ]; resolve: [ boost({these}, {n}, 0, until = face_up) ];"),
                     format!("Each time {single} is Summoned to your field: That monster gains {n} ATK."),
                 )
             }
             "summon_guard" => {
-                let pierce = rng.r#gen::<f64>() < 0.5;
-                let words = if pierce { "inflicts piercing battle damage to your opponent" } else { "cannot be destroyed by battle" };
+                let (gift, words) = if rng.r#gen::<f64>() < 0.5 {
+                    ("piercing_while_face_up", "inflicts piercing battle damage to your opponent")
+                } else {
+                    ("battle_proof_while_face_up", "cannot be destroyed by battle")
+                };
                 (
-                    json!([{"trigger": {"on": "any_monster_summoned"}, "condition": [{"if": "trigger_card", "filter": s.yours()}], "operation": [{"op": "grant", "what": {"select": "trigger_card"}, "piercing": pierce, "battle_proof": !pierce}]}]),
+                    format!("condition: [ when(summoned($user, NORMAL | FLIP | SPECIAL)), {came} ]; resolve: [ {gift}({these}) ];"),
                     format!("Each time {single} is Summoned to your field: That monster {words}."),
                 )
             }
             "battle_burn" => {
                 let n = self.amount(rng, s, &[500, 600], &[400], &[300]);
                 (
-                    json!([{"trigger": {"on": "monster_destroys_by_battle"}, "condition": [{"if": "trigger_card", "filter": caused}], "operation": [{"op": "damage", "to": "opponent", "amount": n}]}]),
+                    format!("condition: [ when(destroys_by_battle($user.monster_zone)), count({f}, $event.by) > 0 ]; resolve: [ damage($opp, {n}) ];"),
                     format!("Each time {single} you control destroys an opponent's monster by battle: Inflict {n} damage to your opponent."),
                 )
             }
             "battle_draw" => (
-                json!([{"trigger": {"on": "monster_destroys_by_battle"}, "once_per_turn_by_name": true, "condition": [{"if": "trigger_card", "filter": caused}], "operation": [{"op": "draw", "count": 1}]}]),
+                format!("condition: [ when(destroys_by_battle($user.monster_zone)), count({f}, $event.by) > 0 ]; limit: once_per_turn; resolve: [ draw($user, 1) ];"),
                 format!("Once per turn, if {single} you control destroys an opponent's monster by battle: Draw 1 card."),
             ),
             "fallen_draw" => (
-                // Upstream: any monster destroyed by battle; here one sent to
-                // the GY (a Token never gets there; it isn't in the Deck).
-                json!([{"trigger": {"on": "whenever", "event": "monster_destroyed", "who": "you"}, "once_per_turn_by_name": true, "condition": [{"if": "trigger_card", "filter": s.filter(json!({"zone": ["grave"], "controller": "you", "grave": {"battle": true}}))}], "operation": [{"op": "draw", "count": 1}]}]),
+                format!("condition: [ when(monster_destroyed($user, by = battle)), count({f}, $event.card) > 0 ]; limit: once_per_turn; resolve: [ draw($user, 1) ];"),
                 format!("Once per turn, if {single} you control is destroyed by battle: Draw 1 card."),
             ),
             "revive" => {
                 touches = s.cards(self.db, revivable);
-                let gy = s.filter(json!({"zone": ["grave"], "controller": "you", "summonable": true}));
+                let ask = format!("Special Summon 1 {bare} from your GY?");
                 (
-                    // Upstream: at the start of Main Phase 1, asked; here an
-                    // effect used in Main Phase 1, once per Duel.
-                    json!([{"trigger": {"on": "ignition"}, "once_per_duel": true, "phases": ["main1"], "condition": [{"if": "free_zones", "min": 1}, {"if": "count", "filter": gy, "min": 1}], "operation": [{"op": "pick", "name": "m", "filter": gy, "prompt": format!("Choose {single} in your GY to Special Summon"), "good": true}, {"op": "special_summon", "what": {"select": "chosen", "name": "m"}}]}]),
-                    format!("Once per Duel, during your Main Phase 1, if {single} is in your GY: You can Special Summon 1 {bare} from your GY."),
+                    format!(
+                        "{} condition: [ during($user.main_phase_1_start), free_zones($user) > 0, count({f} & summonable, $user.graveyard) > 0 ]; limit: once_per_duel;
+        resolve: [ special_summon(select({f} & summonable, 1, $user.graveyard, select = true)) ];",
+                        you_can(&ask)
+                    ),
+                    format!("Once per Duel, at the start of your Main Phase 1, if {single} is in your GY: You can Special Summon 1 {bare} from your GY."),
                 )
             }
             "deck_summon" => {
                 touches = s.cards(self.db, low_summon);
-                let deck = s.filter(json!({"zone": ["deck"], "controller": "you", "level_max": 4, "summonable": true}));
+                let ask = format!("Special Summon 1 random Level 4 or lower {bare} from your Deck?");
                 (
-                    json!([{"trigger": {"on": "standby"}, "optional": true, "once_per_duel": true, "condition": [{"if": "free_zones", "min": 1}, {"if": "count", "filter": deck, "min": 1}], "operation": [{"op": "special_summon", "what": {"select": "random", "filter": deck}}]}]),
+                    format!(
+                        "{} condition: [ during($user.standby_phase), free_zones($user) > 0, count({f} & level <= 4 & summonable, $user.deck) > 0 ]; limit: once_per_duel;
+        resolve: [ special_summon(random({f} & level <= 4 & summonable, 1, $user.deck), position = attack), shuffle_deck($user) ];",
+                        you_can(&ask)
+                    ),
                     format!("Once per Duel, during your Standby Phase: You can Special Summon 1 random Level 4 or lower {bare} from your Deck."),
                 )
             }
             "end_heal" => {
                 let n = one_of(rng, &[300, 500, 700]);
                 (
-                    json!([{"trigger": {"on": "end_phase"}, "condition": [{"if": "your_turn"}, {"if": "count", "filter": s.yours(), "min": 1}], "operation": [{"op": "recover", "to": "you", "amount": n}]}]),
+                    format!("condition: [ during($user.end_phase), {have} ]; resolve: [ gain_lp($user, {n}) ];"),
                     format!("During your End Phase, if you control a face-up {bare}: Gain {n} LP."),
                 )
             }
             _ => return Vec::new(),
         };
-        sigil.effects = decls(effects);
-        sigil.effect_text = Some(text);
+        write(sigil, text, &body);
         touches
     }
 
     fn build_named(&self, key: &str, id: CardId, rng: &mut impl Rng, sigil: &mut SigilDef) -> Vec<CardId> {
         let name = format!("\"{}\"", self.card(id).name);
-        let (effects, text) = match key {
+        let f = format!("name == {}", card_ident(&self.card(id).name));
+        let (body, text) = match key {
             "while_card" => {
                 let n = one_of(rng, &[300, 400, 500]);
                 (
-                    json!([{"trigger": {"on": "passive"}, "statics": [{"static": "boost", "filter": {"zone": ["monster"], "controller": "you"}, "atk": n, "needs": {"zone": ["monster"], "controller": "you", "face_up": true, "ids": [id]}}]}]),
+                    format!("continuous: [ boost(controlled, {n}, 0, while = count(face_up & {f}, $user.monster_zone) > 0) ];"),
                     format!("While you control a face-up {name}, monsters you control gain {n} ATK."),
                 )
             }
-            "open_named" => {
-                sigil.start = vec![start(json!({"op": "to_hand", "filter": {"ids": [id]}}))];
-                sigil.effect_text = Some(format!("At the start of the Duel: Add 1 {name} from your Deck to your hand."));
-                return vec![id];
-            }
-            "gy_named" => {
-                let gy = json!({"zone": ["grave"], "controller": "you", "ids": [id]});
-                (
-                    // Upstream: at the start of Main Phase 1, asked; here an
-                    // effect used in Main Phase 1, once per Duel.
-                    json!([{"trigger": {"on": "ignition"}, "once_per_duel": true, "phases": ["main1"], "condition": [{"if": "count", "filter": gy, "min": 1}], "operation": [{"op": "pick", "name": "c", "filter": gy, "prompt": format!("Choose {name} in your GY to add to your hand"), "good": true}, {"op": "add_to_hand", "what": {"select": "chosen", "name": "c"}}]}]),
-                    format!("Once per Duel, during your Main Phase 1, if {name} is in your GY: You can add 1 {name} from your GY to your hand."),
-                )
-            }
+            // Every copy is the same: there is nothing to choose.
+            "open_named" => (
+                format!(
+                    "condition: [ when(duel_start()), count({f} & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(random({f} & addable, 1, $user.deck)), shuffle_deck($user) ];"
+                ),
+                format!("At the start of the Duel: Add 1 {name} from your Deck to your hand."),
+            ),
+            "gy_named" => (
+                format!(
+                    "{} condition: [ during($user.main_phase_1_start), count({f} & addable, $user.graveyard) > 0 ]; limit: once_per_duel;
+        resolve: [ add_to_hand(random({f} & addable, 1, $user.graveyard)) ];",
+                    you_can(&format!("Add 1 {name} from your GY to your hand?"))
+                ),
+                format!("Once per Duel, at the start of your Main Phase 1, if {name} is in your GY: You can add 1 {name} from your GY to your hand."),
+            ),
             _ => return Vec::new(),
         };
-        sigil.effects = decls(effects);
-        sigil.effect_text = Some(text);
+        write(sigil, text, &body);
         vec![id]
     }
 }
 
 fn build_cards(key: &str, rng: &mut impl Rng, sigil: &mut SigilDef) {
-    let (effects, text) = match key {
-        "open_spell" | "open_trap" => {
-            let kind = if key == "open_spell" { "Spell" } else { "Trap" };
-            sigil.start = vec![start(json!({"op": "to_hand", "filter": {"kind": kind.to_lowercase()}}))];
-            sigil.effect_text = Some(format!("At the start of the Duel: Add 1 random {kind} from your Deck to your hand."));
-            return;
-        }
-        "open_set" => {
-            sigil.start = vec![start(json!({"op": "set", "filter": {"kind_not": "monster", "subtype_not": "field"}}))];
-            sigil.effect_text = Some("At the start of the Duel: Set 1 random Spell/Trap from your Deck, except a Field Spell.".into());
-            return;
-        }
+    let (body, text) = match key {
+        "open_spell" => (search("spell"), "At the start of the Duel: Add 1 Spell from your Deck to your hand.".to_string()),
+        "open_trap" => (search("trap"), "At the start of the Duel: Add 1 Trap from your Deck to your hand.".to_string()),
+        "open_set" => (
+            "condition: [ when(duel_start()), free_spell_trap_zones($user) > 0, count((spell | trap) & !field, $user.deck) > 0 ];
+        resolve: [ set_card(random((spell | trap) & !field, 1, $user.deck)), shuffle_deck($user) ];"
+                .to_string(),
+            "At the start of the Duel: Set 1 random Spell/Trap from your Deck, except a Field Spell.".to_string(),
+        ),
         "tribute_draw" => (
-            json!([{"trigger": {"on": "monster_normal_summoned"}, "condition": [{"if": "trigger_card", "filter": {"controller": "you", "tributes_min": 1}}], "operation": [{"op": "draw", "count": 1}]}]),
+            "condition: [ when(summoned($user, TRIBUTE)) ]; resolve: [ draw($user, 1) ];".to_string(),
             "Each time you Tribute Summon a monster: Draw 1 card.".to_string(),
         ),
         "tribute_atk" => {
             let n = one_of(rng, &[500, 700]);
             (
-                json!([{"trigger": {"on": "monster_normal_summoned"}, "condition": [{"if": "trigger_card", "filter": {"controller": "you", "tributes_min": 1}}], "operation": [{"op": "boost_until_end", "what": {"select": "trigger_card"}, "atk": n, "lasts": "forever"}]}]),
+                format!("condition: [ when(summoned($user, TRIBUTE)) ]; resolve: [ boost($event.card, {n}, 0, until = face_up) ];"),
                 format!("Each time you Tribute Summon a monster: That monster gains {n} ATK."),
             )
         }
         "flip_draw" => (
-            json!([{"trigger": {"on": "whenever", "event": "monster_flipped", "who": "you"}, "once_per_turn_by_name": true, "operation": [{"op": "draw", "count": 1}]}]),
+            "condition: [ when(monster_flipped($user)) ]; limit: once_per_turn; resolve: [ draw($user, 1) ];".to_string(),
             "Once per turn, if a monster you control is flipped face-up: Draw 1 card.".to_string(),
         ),
-        "spell_recover" => {
-            let gy = json!({"zone": ["grave"], "controller": "you", "kind": "spell"});
-            (
-                json!([{"trigger": {"on": "end_phase"}, "optional": true, "once_per_duel": true, "condition": [{"if": "your_turn"}, {"if": "count", "filter": gy, "min": 1}], "operation": [{"op": "add_to_hand", "what": {"select": "random", "filter": gy}}]}]),
-                "Once per Duel, during your End Phase: You can add 1 random Spell from your GY to your hand.".to_string(),
-            )
-        }
+        "spell_recover" => (
+            format!(
+                "{} condition: [ during($user.end_phase), count(spell & addable, $user.graveyard) > 0 ]; limit: once_per_duel;
+        resolve: [ add_to_hand(random(spell & addable, 1, $user.graveyard)) ];",
+                you_can("Add 1 random Spell from your GY to your hand?")
+            ),
+            "Once per Duel, during your End Phase: You can add 1 random Spell from your GY to your hand.".to_string(),
+        ),
         _ => return,
     };
-    sigil.effects = decls(effects);
+    write(sigil, text, &body);
+}
+
+/// "Add 1 X from your Deck to your hand", its player choosing it.
+fn search(filter: &str) -> String {
+    format!(
+        "condition: [ when(duel_start()), count({filter} & addable, $user.deck) > 0 ];
+        resolve: [ add_to_hand(select({filter} & addable, 1, $user.deck, select = true)), shuffle_deck($user) ];"
+    )
+}
+
+/// "You can": the question.
+fn you_can(prompt: &str) -> String {
+    format!("optional: true; prompt: {};", quoted(prompt))
+}
+
+/// Gives `sigil` its text, and the script that does it.
+fn write(sigil: &mut SigilDef, text: String, body: &str) {
+    sigil.script = Some(script(&text, body));
     sigil.effect_text = Some(text);
 }
 
-/// Effects written as sigil data (the same JSON as the sigil files: kept,
-/// not run).
-fn decls(v: Value) -> Vec<Value> {
-    match v {
-        Value::Array(a) => a,
-        v => vec![v],
-    }
+/// The YGOScript of a sigil whose one effect reads `text`.
+fn script(text: &str, body: &str) -> String {
+    format!("sigil pure_chaos {{\n    effect {{\n        label: {};\n        {body}\n    }}\n}}\n", quoted(text))
 }
 
-fn start(v: Value) -> Value {
-    v
+/// `text` as a YGOScript string.
+fn quoted(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }

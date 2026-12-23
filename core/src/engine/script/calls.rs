@@ -980,6 +980,14 @@ impl Duel {
                     }
                 }
             }
+            "piercing_while_face_up" | "battle_proof_while_face_up" => {
+                let gift = if name == "piercing_while_face_up" { crate::state::GIFT_PIERCING } else { crate::state::GIFT_BATTLE_PROOF };
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.gifts |= gift;
+                    }
+                }
+            }
             "cannot_attack_while_face_up" => {
                 let t: Vec<Tracked> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.tracked(r)).collect();
                 self.lasting.no_attack.extend(t);

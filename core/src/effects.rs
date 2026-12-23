@@ -380,6 +380,9 @@ pub enum Trigger {
     /// As the Battle Phase of `EffectDecl::during`'s player starts: a
     /// sigil's.
     BattleStart,
+    /// As the Main Phase 1 of `EffectDecl::during`'s player starts: a
+    /// sigil's.
+    MainStart,
     /// A sigil's or curse's `when(...)`: `EffectDecl::event` happened to
     /// `EffectDecl::whose`, of `EffectDecl::event_kinds`. Its conditions
     /// were checked as it happened (`engine/sigils.rs`).

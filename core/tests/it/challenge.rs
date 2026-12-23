@@ -299,7 +299,7 @@ fn every_opponents_sigil_gives_what_the_path_says() {
         let key = duel_core::script::file::opponents_key(&s.id);
         let own = if db.sigil_scripted(&key) { key } else { s.id.clone() };
         assert!(db.sigil_scripted(&own), "{own}");
-        let card = duel_core::engine::SigilCard { id: own.clone(), name: s.name.clone(), choice: None, carried: 0 };
+        let card = duel_core::engine::SigilCard { id: own.clone(), name: s.name.clone(), choice: None, carried: 0, script: None };
         let cfg = DuelConfig { sigils: [Vec::new(), vec![card]], ..Default::default() };
         let deck = vec![SILVER_FANG; 40];
         let (mut d, _) = Duel::new(db.clone(), [deck.clone(), deck], cfg).unwrap();
