@@ -2,19 +2,24 @@
 //! `docs/design/ui-themes/battle-fx.js`): the attacking card lifts, draws
 //! back and slams its target; what it destroys breaks like glass and its
 //! lights run to its pile; the damage flies out of the hit to the LP it
-//! comes off. Everything is worked out from the time alone.
+//! comes off. Everything is worked out from the time alone. Summons are
+//! drawn the same way, in [`summon`].
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::OnceLock;
 
-use duel_core::CardRef;
+use duel_core::{CardRef, Location};
 
 use super::camera::Camera;
 use super::gpu::{Blend, DrawItem, TexId};
 use super::math::{Vec3, v3};
 use super::textures::Textures;
+use super::layout::Placement;
 use super::{HUMAN, arrow_ends, hud, zone_rect};
 use crate::fx::{Clash, Wreck};
+
+pub mod summon;
+use summon::SummonView;
 
 /// The mockup's field pixels to a world unit (its card is 80 wide, ours
 /// 0.7).
@@ -55,14 +60,16 @@ pub fn lights(attribute: Option<&str>) -> Lights {
     }
 }
 
-/// What is playing: a whole battle, or one monster breaking up after it.
+/// What is playing: a whole battle, one monster breaking up after it, or a
+/// Summon or Set.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Playing {
     Clash(Clash),
     Wreck(Wreck),
+    Summon(SummonView),
 }
 
-/// The battle on the field now.
+/// The battle or Summon on the field now.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ClashView {
     pub playing: Playing,
@@ -78,6 +85,15 @@ impl ClashView {
         match &self.playing {
             Playing::Clash(c) => c.attacker == r || c.target.is_some_and(|t| t.0 == r),
             Playing::Wreck(w) => w.ghost.at == r,
+            Playing::Summon(s) => s.summon.cards.iter().any(|c| c.at == r),
+        }
+    }
+
+    /// Whether the plate of the card in zone `r` is hidden meanwhile.
+    pub fn hides_plate(&self, r: CardRef) -> bool {
+        match &self.playing {
+            Playing::Summon(s) => !s.settled(r, self.ms),
+            _ => self.draws(r),
         }
     }
 }
@@ -114,11 +130,13 @@ fn rnd(s: u32, i: u32, n: u32) -> f32 {
 }
 
 /// Where a card is: its middle, how it lies (`rz`), its tip toward the
-/// camera (`rx`: near edge up) and its size.
+/// camera (`rx`: near edge up), how far it's turned over (`ry`) and its
+/// size.
 #[derive(Debug, Clone, Copy)]
 struct Pose {
     p: Vec3,
     rx: f32,
+    ry: f32,
     rz: f32,
     s: f32,
 }
@@ -129,7 +147,9 @@ impl Pose {
         let (sz, cz) = self.rz.sin_cos();
         let (x, y) = (x * cz - y * sz, x * sz + y * cz);
         let (sx, cx) = self.rx.sin_cos();
-        self.p + v3(x, y * cx, y * sx)
+        let (y, z) = (y * cx, y * sx);
+        let (sy, cy) = self.ry.sin_cos();
+        self.p + v3(x * cy + z * sy, y, z * cy - x * sy)
     }
 
     /// Its corners in vertex order, `grow` times its size.
@@ -200,12 +220,14 @@ struct Draw<'a> {
     items: Vec<DrawItem>,
 }
 
-/// Draw items for `view`, over the field and the hands.
-pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId) -> Vec<DrawItem> {
+/// Draw items for `view`, over the field and the hands. `start`: where the
+/// card Summoned or Set was in the hand, as last drawn.
+pub fn draw(view: &ClashView, cam: &Camera, t: &Textures, dot: TexId, start: Option<Placement>) -> Vec<DrawItem> {
     let mut d = Draw { cam, t, dot, k: cam.height / 800.0, items: Vec::new() };
     match &view.playing {
         Playing::Clash(c) => d.clash(c, c.motion(view.ms), view.lights),
         Playing::Wreck(w) => d.wreck(w, home(w.ghost.at, w.ghost.defense), view.ms, 1.0, view.lights[0]),
+        Playing::Summon(s) => d.summon(s, view.ms, start),
     }
     d.items
 }
@@ -215,7 +237,7 @@ fn home(r: CardRef, defense: bool) -> Pose {
     let (x, y) = zone_rect(r).map_or((0.0, 0.0), |z| z.center());
     let turn = if defense { if r.player == HUMAN { -FRAC_PI_2 } else { FRAC_PI_2 } } else { 0.0 };
     let side = if r.player == HUMAN || defense { 0.0 } else { PI };
-    Pose { p: v3(x, y, 0.012), rx: 0.0, rz: side + turn, s: 1.0 }
+    Pose { p: v3(x, y, 0.012), rx: 0.0, ry: 0.0, rz: side + turn, s: 1.0 }
 }
 
 /// The attacker `t` ms into the battle.
@@ -235,6 +257,7 @@ fn attacker(c: &Clash, t: f32) -> Pose {
         let draw = 34.0 / PX * back;
         return Pose {
             p: v3(lerp(rest.p.x - ux * draw, hx, dash), lerp(rest.p.y - uy * draw, hy, dash), z(64.0 * up + 16.0 * back - 46.0 * dash)),
+            ry: 0.0,
             rx: dy * (-0.5 * back + 0.95 * dash),
             rz: rest.rz + ux * 0.9 * dy * dash * (1.0 - dash * 0.2),
             s: 1.0 + 0.1 * up,
@@ -247,6 +270,7 @@ fn attacker(c: &Clash, t: f32) -> Pose {
     let over = if held && back < 1.0 { back * TAU * dy } else { 0.0 };
     Pose {
         p: v3(lerp(hx, rest.p.x, back), lerp(hy, rest.p.y, back), z(lerp(34.0, 0.0, back) + hop)),
+        ry: 0.0,
         rx: dy * 0.45 * (1.0 - back) + over,
         rz: rest.rz + ux * 0.72 * dy * (1.0 - back),
         s: lerp(1.1, 1.0, back),
@@ -411,7 +435,7 @@ impl Draw<'_> {
     fn card(&mut self, (face, back): (TexId, TexId), p: Pose, white: f32, glow: f32, color: Rgb) {
         let z = (p.p.z * PX - 1.5).max(0.0);
         if z > 2.0 {
-            let flat = Pose { p: v3(p.p.x, p.p.y, 0.013), rx: 0.0, ..p };
+            let flat = Pose { p: v3(p.p.x, p.p.y, 0.013), rx: 0.0, ry: 0.0, ..p };
             let a = 0.55 - (z / 400.0).min(0.3);
             for g in [1.0, 1.05, 1.1] {
                 let q = flat.corners(g + z / 900.0);
@@ -439,7 +463,11 @@ impl Draw<'_> {
         if t <= SHATTER {
             self.pieces(w, p, t, dir, l);
         }
-        // Its lights run to its pile.
+        self.to_pile(w, p, t, l);
+    }
+
+    /// `w`'s lights running from `p` to its pile, `t` ms after it broke.
+    fn to_pile(&mut self, w: &Wreck, p: Pose, t: f32, l: Lights) {
         let u = t - Wreck::LEAVES;
         let Some(pile) = w.pile.and_then(zone_rect).filter(|_| (0.0..=560.0).contains(&u)) else { return };
         let (gx, gy) = pile.center();
@@ -682,7 +710,6 @@ pub fn figures(view: &ClashView, w: f32, h: f32, avatars: [bool; 2]) -> Figures 
 mod tests {
     use super::*;
     use crate::fx::Ghost;
-    use duel_core::Location;
 
     fn clash(from: CardRef, target: Option<CardRef>, defense: bool, dead: &[CardRef], damage: Option<(usize, i32, i32)>) -> ClashView {
         let wreck = |&at: &CardRef| Wreck {
@@ -743,7 +770,7 @@ mod tests {
         for mut v in cases {
             let Playing::Clash(c) = v.playing.clone() else { panic!() };
             while v.ms < c.dur().as_secs_f32() * 1000.0 {
-                for i in draw(&v, &cam, &t, TexId::fake(99)) {
+                for i in draw(&v, &cam, &t, TexId::fake(99), None) {
                     if let DrawItem::Poly { verts, tint, .. } = i {
                         assert!(verts.iter().all(|(p, _)| p.iter().all(|x| x.is_finite())) && tint.iter().all(|x| x.is_finite()));
                     }

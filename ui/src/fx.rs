@@ -52,22 +52,17 @@ const DRAW: Duration = Duration::from_millis(120);
 const TURN: Duration = Duration::from_millis(350);
 /// The equip mark's flight to its monster.
 const EQUIP_FLY: Duration = Duration::from_millis(500);
-/// The materials' spiral, the burst and the Fusion Monster's reveal.
-pub const FUSION: Duration = Duration::from_millis(2600);
+/// How much longer an opponent's monster is held up before it lands: the
+/// human didn't choose it, so they need a moment to see what it is.
+const THEIRS: f32 = 280.0;
 
 /// How a card is shown big beside the field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShowStyle {
     /// Faded in with a white boom over it, then faded out.
     Activate,
-    /// Faded in, held, faded out fast.
-    Summon,
-    /// A Flip Summon: as `Summon`, but left out for a monster with a FLIP
-    /// effect, whose activation is shown instead (see
-    /// [`Fx::drop_flip_shows`]).
-    FlipSummon,
-    /// A card shown, not activated (a Set card revealed): as `Summon`, no
-    /// activation boom.
+    /// A card shown, not activated (a Set card revealed): faded in, held,
+    /// faded out fast, no activation boom.
     Reveal,
 }
 
@@ -80,9 +75,7 @@ pub enum CueKind {
         card: CardId,
         style: ShowStyle,
         glow: Option<CardRef>,
-        /// A Special Summon's zone: the monster is left out of it until
-        /// this has played (shown, then it lands), so several summoned at
-        /// once (Scapegoat's Sheep) arrive one by one.
+        /// A monster's zone, left empty until this has played.
         at: Option<CardRef>,
         /// A Token: what summoned it (`FieldCard::token_from`), for its
         /// artwork (each Sheep its own colour).
@@ -119,10 +112,8 @@ pub enum CueKind {
     /// The equip mark flying from an Equip Card's zone to its monster,
     /// whose own mark waits until this has played.
     EquipFly { from: CardRef, to: CardRef },
-    /// A Fusion Summon: the materials spiral into the middle and fuse,
-    /// the Fusion Monster is revealed, then fades. `at`: its zone, left
-    /// empty until this has played (as a Special Summon's showcase).
-    Fusion { materials: Vec<CardId>, card: CardId, at: Option<CardRef> },
+    /// A monster Summoned or a card Set: how it reaches its zone.
+    Summon(Summon),
     /// A monster flying from one Monster Zone to another (Change of Heart:
     /// to the other side of the field, and back). It is drawn where it was
     /// (`from`) until this starts, then flies to `to`, which stays empty
@@ -244,6 +235,164 @@ impl Clash {
         }
         if self.damage.is_some() {
             out.push((self.seen(Self::LP_AT), Sfx::Damage, 1.0, 1.0));
+        }
+        out
+    }
+}
+
+/// Which way a card arrives (the mockup's Drop, Pedestal, Gate, Snap, Lock
+/// on, Vortex, Level stars and Pop, see `docs/design/ui-themes/card-fx.html`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arrive {
+    Normal,
+    Tribute,
+    Special,
+    Flip,
+    Set,
+    Fusion,
+    Ritual,
+    Token,
+}
+
+/// A card arriving in its zone.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Arrival {
+    pub card: CardId,
+    pub at: CardRef,
+    /// How it lies there.
+    pub defense: bool,
+    pub face_down: bool,
+    /// The hand slot it leaves, and how many copies of it came earlier in
+    /// that hand. `None`: it doesn't come from a hand.
+    pub from: Option<(usize, usize)>,
+}
+
+/// A Summon or Set as it is shown (drawn by `scene::clash::summon`). Its
+/// moments are in ms of each card's own motion (see [`Summon::motion`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Summon {
+    pub how: Arrive,
+    /// One, or several one just after another (Tokens, Cyber Jar's).
+    pub cards: Vec<Arrival>,
+    /// Its Tributes or materials, and the piles they go to.
+    pub used: Vec<Wreck>,
+    /// The zone of the Spell that Summons it.
+    pub spell: Option<CardRef>,
+    /// The size of each player's hand before.
+    pub hands: [usize; 2],
+}
+
+impl Summon {
+    /// When the Tributes break under the monster; a Ritual's go.
+    pub const CRUSH: f32 = 960.0;
+    pub const OFFERED: f32 = 1440.0;
+
+    /// When it lands.
+    pub fn hit(&self) -> f32 {
+        match self.how {
+            Arrive::Normal => 470.0,
+            Arrive::Tribute => Self::CRUSH,
+            Arrive::Special => 880.0,
+            Arrive::Flip => 560.0,
+            Arrive::Set => 330.0,
+            Arrive::Fusion => 1800.0,
+            Arrive::Ritual => 1820.0,
+            Arrive::Token => 260.0,
+        }
+    }
+
+    fn end(&self) -> f32 {
+        match self.how {
+            Arrive::Normal => 900.0,
+            Arrive::Tribute => 1650.0,
+            Arrive::Special => 1250.0,
+            Arrive::Flip => 1000.0,
+            Arrive::Set => 760.0,
+            Arrive::Fusion | Arrive::Ritual => 2250.0,
+            Arrive::Token => 620.0,
+        }
+    }
+
+    /// Between one card and the next.
+    fn step(&self) -> f32 {
+        if self.how == Arrive::Token { 130.0 } else { 220.0 }
+    }
+
+    /// The opponent's: when it is held up, and for how long.
+    fn pause(&self, i: usize) -> (f32, f32) {
+        let at = match self.how {
+            Arrive::Normal => 335.0,
+            Arrive::Tribute => 715.0,
+            Arrive::Special => 700.0,
+            Arrive::Ritual => 1700.0,
+            // Shown long enough, or not shown at all.
+            Arrive::Flip | Arrive::Set | Arrive::Fusion | Arrive::Token => return (0.0, 0.0),
+        };
+        let theirs = self.cards.get(i).is_some_and(|c| c.at.player != HUMAN && !c.face_down);
+        (at, if theirs { THEIRS } else { 0.0 })
+    }
+
+    /// Card `i`'s motion `ms` after the first began (negative: not yet).
+    pub fn motion(&self, i: usize, ms: f32) -> f32 {
+        let (t, (at, long)) = (ms - i as f32 * self.step(), self.pause(i));
+        if t < at { t } else { (t - long).max(at) }
+    }
+
+    /// When card `i`'s motion `t` is seen.
+    fn seen(&self, i: usize, t: f32) -> f32 {
+        let (at, long) = self.pause(i);
+        i as f32 * self.step() + t + if t > at { long } else { 0.0 }
+    }
+
+    pub fn dur(&self) -> Duration {
+        let end = (0..self.cards.len()).map(|i| self.seen(i, self.end())).fold(0.0, f32::max);
+        Duration::from_secs_f32(end / 1000.0)
+    }
+
+    /// When what it used has reached its pile.
+    fn used_arrives(&self) -> f32 {
+        match self.how {
+            Arrive::Tribute => Self::CRUSH + Wreck::ARRIVES,
+            Arrive::Ritual => Self::OFFERED + Wreck::ARRIVES,
+            // Taken into the vortex.
+            _ => 1300.0,
+        }
+    }
+
+    /// The jolts of the field: when, how many pixels.
+    fn jolts(&self) -> &'static [(f32, f32)] {
+        match self.how {
+            Arrive::Normal => &[(470.0, 5.0)],
+            Arrive::Tribute => &[(960.0, 15.0)],
+            Arrive::Special => &[(880.0, 5.0)],
+            Arrive::Flip => &[(560.0, 5.0)],
+            Arrive::Fusion => &[(1080.0, 9.0), (1800.0, 9.0)],
+            Arrive::Ritual => &[(1820.0, 9.0)],
+            Arrive::Set | Arrive::Token => &[],
+        }
+    }
+
+    fn sounds(&self) -> Vec<TimedSound> {
+        let one: &[TimedSound] = match self.how {
+            Arrive::Normal => &[(0.0, Sfx::Whoosh, 0.6, 1.0), (440.0, Sfx::Summon, 1.0, 1.0)],
+            Arrive::Tribute => &[(0.0, Sfx::Whoosh, 0.6, 1.0), (360.0, Sfx::Set, 1.0, 1.0), (900.0, Sfx::Summon, 1.0, 1.0), (960.0, Sfx::PackBoom, 0.9, 0.9)],
+            Arrive::Special => &[(0.0, Sfx::Whoosh, 0.8, 0.8), (260.0, Sfx::SpecialSummon, 1.0, 1.0)],
+            Arrive::Flip => &[(300.0, Sfx::Flip, 1.0, 1.0), (540.0, Sfx::Summon, 0.7, 1.0)],
+            Arrive::Set => &[(260.0, Sfx::Set, 1.0, 1.0)],
+            Arrive::Fusion => &[(260.0, Sfx::Fusion, 1.0, 1.0), (1080.0, Sfx::PackBoom, 0.8, 1.0), (1760.0, Sfx::SpecialSummon, 0.8, 1.0)],
+            Arrive::Ritual => &[(1480.0, Sfx::PackUltra, 0.8, 1.0), (1500.0, Sfx::SpecialSummon, 1.0, 1.0), (1820.0, Sfx::PackBoom, 0.6, 1.0)],
+            Arrive::Token => &[(0.0, Sfx::Token, 0.8, 1.0)],
+        };
+        let mut out: Vec<TimedSound> = (0..self.cards.len())
+            .flat_map(|i| {
+                // Several at once: each a little higher, the rest quieter.
+                let (gain, rate) = if i == 0 { (1.0, 1.0) } else { (0.6, 1.0 + 0.08 * (i % 5) as f32) };
+                one.iter().map(move |&(at, s, g, r)| (self.seen(i, at), s, g * gain, r * rate))
+            })
+            .collect();
+        if self.how == Arrive::Ritual {
+            // Each star taking its place.
+            out.extend((0..8).map(|i| (760.0 + i as f32 * 85.0, Sfx::Select, 0.5, 1.0 + 0.07 * i as f32)));
         }
         out
     }
@@ -423,6 +572,7 @@ impl Fx {
                 CueKind::Draw(d) => self.draws.push(d),
                 CueKind::Fly { from, to } => self.flights.push((from, to)),
                 CueKind::Clash(ref c) => self.timed = c.sounds(),
+                CueKind::Summon(ref s) => self.timed = s.sounds(),
                 _ => {}
             }
             self.active = Some((cue, now));
@@ -458,27 +608,34 @@ impl Fx {
         std::mem::take(&mut self.flights)
     }
 
-    /// Cards the queued effects will show big (showcases, fusions).
+    /// Cards the effects show big, now or next (showcases, Summons).
     pub fn upcoming(&self) -> Vec<CardId> {
-        self.queue
+        self.active
             .iter()
+            .map(|(c, _)| c)
+            .chain(self.queue.iter())
             .flat_map(|c| match &c.kind {
                 CueKind::Showcase { card, .. } => vec![*card],
-                CueKind::Fusion { materials, card, .. } => materials.iter().copied().chain([*card]).collect(),
+                CueKind::Summon(s) if s.how != Arrive::Token => s.cards.iter().filter(|c| !c.face_down).map(|c| c.card).collect(),
                 _ => Vec::new(),
             })
             .collect()
     }
 
-    /// `p`'s discarded cards still waiting in the hand (their discard
+    /// `p`'s cards still waiting in the hand (their discard or Summon
     /// hasn't played yet), as `(card, hand index before, nth)`: the hand
     /// is drawn with them in their places till they fly.
     pub fn hand_held(&self, p: PlayerId) -> Vec<(CardId, usize, usize)> {
         self.queue
             .iter()
-            .filter_map(|c| match c.kind {
-                CueKind::ToGrave(g) if g.at.loc == Location::Hand && g.at.player == p => Some((g.card, g.at.idx, g.nth)),
-                _ => None,
+            .flat_map(|c| {
+                let own: Vec<(CardId, usize, usize)> = match &c.kind {
+                    CueKind::ToGrave(g) if g.at.loc == Location::Hand && g.at.player == p => vec![(g.card, g.at.idx, g.nth)],
+                    CueKind::Summon(s) => s.cards.iter().filter(|c| c.at.player == p).filter_map(|c| c.from.map(|(i, nth)| (c.card, i, nth))).collect(),
+                    _ => Vec::new(),
+                };
+                let used = wrecks(&c.kind).iter().map(|w| w.ghost).filter(|g| g.at.loc == Location::Hand && g.at.player == p);
+                own.into_iter().chain(used.map(|g| (g.card, g.at.idx, g.nth)))
             })
             .collect()
     }
@@ -500,8 +657,12 @@ impl Fx {
     fn pile_pending(&self, pile: CardRef, now: Instant) -> Vec<CardId> {
         let wrecks = |c: &CueKind| -> Vec<Wreck> { wrecks(c).iter().filter(|w| w.pile == Some(pile)).copied().collect() };
         let flying = self.current_ms(now).into_iter().flat_map(|(kind, ms)| {
-            let broke = if let CueKind::Clash(c) = kind { c.motion(ms) - Clash::KILL } else { ms };
-            wrecks(kind).into_iter().filter(move |_| broke < Wreck::ARRIVES)
+            let there = match kind {
+                CueKind::Clash(c) => c.motion(ms) - Clash::KILL >= Wreck::ARRIVES,
+                CueKind::Summon(s) => s.motion(0, ms) >= s.used_arrives(),
+                _ => ms >= Wreck::ARRIVES,
+            };
+            wrecks(kind).into_iter().filter(move |_| !there)
         });
         let waiting = self.queue.iter().flat_map(|c| {
             let sent = match c.kind {
@@ -528,10 +689,13 @@ impl Fx {
     pub fn held_positions(&self) -> Vec<(CardRef, bool, bool)> {
         let mut out: Vec<(CardRef, bool, bool)> = Vec::new();
         for c in &self.queue {
-            if let CueKind::Turn { at, defense, face_down } = c.kind
-                && !out.iter().any(|(r, ..)| *r == at)
-            {
-                out.push((at, defense, face_down));
+            let was = match &c.kind {
+                CueKind::Turn { at, defense, face_down } => (*at, *defense, *face_down),
+                CueKind::Summon(Summon { how: Arrive::Flip, cards, .. }) => (cards[0].at, true, true),
+                _ => continue,
+            };
+            if !out.iter().any(|(r, ..)| *r == was.0) {
+                out.push(was);
             }
         }
         out
@@ -564,23 +728,21 @@ impl Fx {
             .collect()
     }
 
-    /// Leave out the Flip Summon showcase of monsters with a FLIP effect:
-    /// their effect's activation shows them.
-    pub fn drop_flip_shows(&mut self, has_flip_effect: impl Fn(CardId) -> bool) {
-        self.queue.retain(|c| !matches!(c.kind, CueKind::Showcase { card, style: ShowStyle::FlipSummon, .. } if has_flip_effect(card)));
-    }
-
-    /// Monster zones whose Special Summon is still being shown (or waits
-    /// to be): their monsters are left out until it has played.
+    /// Zones whose card is still to arrive (its Summon or Set waits): left
+    /// empty till it plays, and draws the card itself.
     pub fn summon_pending(&self) -> Vec<CardRef> {
         self.active
             .iter()
             .map(|(c, _)| c)
             .chain(self.queue.iter())
             .filter_map(|c| match c.kind {
-                CueKind::Showcase { at, .. } | CueKind::Fusion { at, .. } => at,
+                CueKind::Showcase { at, .. } => at,
                 _ => None,
             })
+            .chain(self.queue.iter().flat_map(|c| match &c.kind {
+                CueKind::Summon(s) if s.how != Arrive::Flip => s.cards.iter().map(|c| c.at).collect(),
+                _ => Vec::new(),
+            }))
             // A monster yet to fly in (once flying, it is drawn on its way).
             .chain(self.queue.iter().filter_map(|c| match c.kind {
                 CueKind::Fly { to, .. } => Some(to),
@@ -625,9 +787,25 @@ impl Fx {
     }
 
     /// How far the field is thrown now, in pixels: it shakes as an attack
-    /// hits, the harder the more damage it does.
+    /// hits, the harder the more damage it does, and as a monster lands.
     pub fn shake(&self, now: Instant) -> (f32, f32) {
-        let Some((CueKind::Clash(c), ms)) = self.current_ms(now) else { return (0.0, 0.0) };
+        let (c, ms) = match self.current_ms(now) {
+            Some((CueKind::Clash(c), ms)) => (c, ms),
+            Some((CueKind::Summon(s), ms)) => {
+                let mut out = (0.0, 0.0);
+                for i in 0..s.cards.len() {
+                    for &(at, amp) in s.jolts() {
+                        let (u, dur) = (s.motion(i, ms) - at, 180.0 + amp * 16.0);
+                        if (0.0..dur).contains(&u) {
+                            let a = amp * (1.0 - u / dur).powf(1.6);
+                            out = (out.0 + (u / 9.0).sin() * a, out.1 + (u / 11.0).cos() * a);
+                        }
+                    }
+                }
+                return out;
+            }
+            _ => return (0.0, 0.0),
+        };
         let (s, w) = (ms - Clash::HIT, c.weight());
         let dur = 220.0 + 300.0 * w;
         if !(0.0..dur).contains(&s) {
@@ -672,15 +850,23 @@ impl Fx {
                     CueKind::Fly { from, .. } => Some(from),
                     _ => None,
                 };
-                one.into_iter().chain(wrecks(&c.kind).iter().map(|w| w.ghost))
+                one.into_iter().chain(wrecks(&c.kind).iter().map(|w| w.ghost).filter(|g| g.at.loc != Location::Deck))
             })
             .collect()
     }
 
     /// Mark the queued cards leaving for the GY that are Tokens: they break
-    /// up in their zones instead (and take a little longer doing it).
+    /// up in their zones instead (and take a little longer doing it). Tokens
+    /// Summoned pop up, all of them together.
     pub fn mark_tokens(&mut self, is_token: impl Fn(CardId) -> bool) {
         for cue in &mut self.queue {
+            if let CueKind::Summon(s) = &mut cue.kind
+                && s.how == Arrive::Special
+                && s.cards.iter().all(|c| is_token(c.card))
+            {
+                s.how = Arrive::Token;
+                cue.dur = s.dur();
+            }
             if let CueKind::ToGrave(g) = &mut cue.kind
                 && g.at.loc != Location::Hand
                 && !g.token
@@ -692,6 +878,7 @@ impl Fx {
             let dead: &mut [Wreck] = match &mut cue.kind {
                 CueKind::Clash(c) => &mut c.dead,
                 CueKind::Wreck(w) => std::slice::from_mut(w),
+                CueKind::Summon(s) => &mut s.used,
                 _ => &mut [],
             };
             for w in dead.iter_mut().filter(|w| is_token(w.ghost.card)) {
@@ -825,6 +1012,34 @@ impl Fx {
         // Monsters turned face-up earlier in this batch (a face-down monster
         // flipped by an attack): they leave the field face-up.
         let mut flipped_now: Vec<CardRef> = Vec::new();
+        // The Spell resolving (or just activated), and its player.
+        let mut spell: Option<(PlayerId, CardId)> = None;
+        // This batch's own cues and flights: what a Summon takes over.
+        let (first_cue, first_move) = (self.queue.len(), self.moves.len());
+        let hands = [before[0].hand.len(), before[1].hand.len()];
+        // `card` arriving at `at`, `set` face-down (as it lies there now,
+        // unless it's gone again).
+        let arrival = |card: CardId, at: CardRef, set: bool| {
+            let landed = after[at.player].monsters.get(at.idx).and_then(|m| m.as_ref()).filter(|m| m.card == card && at.loc == Location::Monster);
+            Arrival {
+                card,
+                at,
+                defense: landed.map_or(set && at.loc == Location::Monster, |m| !m.position.is_attack()),
+                face_down: landed.map_or(set, |m| !m.position.is_face_up()),
+                from: None,
+            }
+        };
+        // The same, played from the hand.
+        let played = |card: CardId, at: CardRef, set: bool| {
+            let hand = &before[at.player].hand;
+            let copies = |pl: &Player| pl.hand.iter().filter(|&&c| c == card).count();
+            let left = copies(&before[at.player]) > copies(&after[at.player]);
+            Arrival { from: (0..hand.len()).find(|&i| left && hand[i] == card).map(|i| (i, 0)), ..arrival(card, at, set) }
+        };
+        let summon = |how: Arrive, card: Arrival, used: Vec<Wreck>, spell: Option<CardRef>| {
+            let s = Summon { how, cards: vec![card], used, spell, hands };
+            Cue::new(CueKind::Summon(s.clone()), s.dur(), None)
+        };
         for (i, e) in events.iter().enumerate() {
             let cue = match e {
                 Event::DuelStart { .. } => continue,
@@ -856,32 +1071,23 @@ impl Fx {
                     let nth = in_hand.saturating_sub(1 + later);
                     Cue::new(CueKind::Draw(Drawn { player: p, card: *card, nth, from: None }), DRAW, Some(Sfx::Draw))
                 }
-                Event::Summon { set: true, .. } | Event::SetSpellTrap { .. } => Cue::sound(Sfx::Set),
-                Event::Summon { card, .. } => Cue::new(
-                    CueKind::Showcase {
-                        card: *card,
-                        style: ShowStyle::Summon,
-                        glow: None,
-                        at: None,
-                        token_from: None,
-                    },
-                    SHOWCASE,
-                    Some(Sfx::Summon),
-                ),
-                Event::FlipSummon { player, zone, card } => {
-                    self.queue.push_back(turn(before, *player, *zone, Some(Sfx::Flip)));
-                    Cue::new(
-                    CueKind::Showcase {
-                        card: *card,
-                        style: ShowStyle::FlipSummon,
-                        glow: None,
-                        at: None,
-                        token_from: None,
-                    },
-                    SHOWCASE,
-                    None,
-                )
+                Event::Summon { player, card, zone, set } => {
+                    let to = played(*card, CardRef::monster(*player, *zone), *set);
+                    // Its Tributes, just before it (what was equipped to
+                    // them left in between).
+                    let tributes: Vec<(PlayerId, CardId)> = if *set {
+                        Vec::new()
+                    } else {
+                        tributed(&events[..i])
+                    };
+                    let used: Vec<Wreck> = tributes.into_iter().map(|(p, c)| self.claim((first_cue, first_move), before, after, p, c, &mut ghosted)).collect();
+                    summon(if *set { Arrive::Set } else if used.is_empty() { Arrive::Normal } else { Arrive::Tribute }, to, used, None)
                 }
+                Event::SetSpellTrap { player, zone, card, field } => {
+                    let at = if *field { CardRef::field_zone(*player) } else { CardRef::spell_trap(*player, *zone) };
+                    summon(Arrive::Set, played(*card, at, true), Vec::new(), None)
+                }
+                Event::FlipSummon { player, zone, card } => summon(Arrive::Flip, arrival(*card, CardRef::monster(*player, *zone), false), Vec::new(), None),
                 Event::Flip { player, zone, .. } => {
                     let at = CardRef::monster(*player, *zone);
                     flipped_now.push(at);
@@ -889,6 +1095,7 @@ impl Fx {
                 }
                 Event::Activate { player, card, .. } => {
                     let p = *player;
+                    spell = Some((p, *card));
                     // A sigil or curse has no zone on the field to light.
                     let sigil = *card >= duel_core::SIGIL_ID_BASE;
                     // Played from the hand (another copy may be set already:
@@ -932,7 +1139,10 @@ impl Fx {
                         // From the hand (Cocoon of Evolution with nothing
                         // to equip to): it flies like a discard.
                         let hand = &before[*player].hand;
-                        if let Some(i) = (0..hand.len()).find(|&i| hand[i] == *card && !discarded.contains(&i)) {
+                        // Not another copy of a monster sent from the field.
+                        let copies = |h: &duel_core::pile::Pile| h.iter().filter(|&&c| c == *card).count();
+                        let left = copies(hand) > copies(&after[*player].hand);
+                        if let Some(i) = (0..hand.len()).find(|&i| left && hand[i] == *card && !discarded.contains(&i)) {
                             discarded.push(i);
                             self.moves.push(Ghost {
                                 card: *card,
@@ -1061,17 +1271,7 @@ impl Fx {
                     if flipped_now.contains(&at) {
                         ghost.face_down = false;
                     }
-                    // Where it went: its owner's GY (no event says so) or
-                    // banished pile; neither for a Token, or one returned.
-                    let count = |pile: &duel_core::pile::Pile| pile.iter().filter(|&&c| c == *card).count();
-                    let pile = [*player, 1 - *player].into_iter().find_map(|p| {
-                        let (was, is) = (&before[p], &after[p]);
-                        if count(&is.graveyard) > count(&was.graveyard) {
-                            Some(CardRef::new(p, Location::Grave, 0))
-                        } else {
-                            (count(&is.banished) > count(&was.banished)).then(|| CardRef::new(p, Location::Banished, 0))
-                        }
-                    });
+                    let pile = pile_of(before, after, *player, *card);
                     let wreck = Wreck { ghost, pile };
                     if let Some(Cue { kind: CueKind::Clash(c), dur, .. }) = self.queue.back_mut()
                         && (c.attacker == at || c.target.is_some_and(|t| t.0 == at))
@@ -1133,7 +1333,11 @@ impl Fx {
                 ),
                 Event::PositionChanged { player, zone, .. } => turn(before, *player, *zone, None),
                 Event::FieldActivated { .. } => continue,
-                Event::ChainResolving { .. } | Event::ChainLink { .. } => continue,
+                Event::ChainLink { player, card, .. } => {
+                    spell = Some((*player, *card));
+                    continue;
+                }
+                Event::ChainResolving { .. } => continue,
                 Event::Revealed { card, .. } => Cue::new(
                     CueKind::Showcase {
                         card: *card,
@@ -1166,36 +1370,39 @@ impl Fx {
                         .iter()
                         .rposition(|e| matches!(e, Event::ChainLink { .. } | Event::ChainResolving { .. } | Event::Activate { .. }))
                         .map_or(0, |k| k + 1);
-                    let spell = activated.map(|(c, _)| c);
-                    let materials: Vec<CardId> = events[from..i]
+                    let cast = spell.map(|(_, c)| c);
+                    // Nor what was equipped to them.
+                    let equips: Vec<CardId> = self.queue.iter().skip(first_cue).filter_map(|c| match c.kind {
+                        CueKind::ToGrave(g) if matches!(g.at.loc, Location::SpellTrap | Location::FieldZone) => Some(g.card),
+                        _ => None,
+                    }).collect();
+                    let materials: Vec<(PlayerId, CardId)> = events[from..i]
                         .iter()
                         .filter_map(|e| match e {
-                            Event::SentToGrave { card, .. } | Event::Banished { card, .. } if Some(*card) != spell => Some(*card),
+                            Event::SentToGrave { player, card } | Event::Banished { player, card, .. } if Some(*card) != cast && !equips.contains(card) => Some((*player, *card)),
                             _ => None,
                         })
                         .collect();
-                    let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| m.card == *card);
-                    Cue::new(
-                        CueKind::Fusion { materials, card: *card, at: landed.map(|_| CardRef::monster(*player, *zone)) },
-                        FUSION,
-                        Some(Sfx::Fusion),
-                    )
+                    let used = materials.into_iter().map(|(p, c)| self.claim((first_cue, first_move), before, after, p, c, &mut ghosted)).collect();
+                    let by = spell.and_then(|(p, c)| spell_zone_of(&before[p], p, c));
+                    summon(Arrive::Fusion, arrival(*card, CardRef::monster(*player, *zone), false), used, by)
                 }
-                Event::SpecialSummon { player, card, zone }
-                | Event::RitualSummon { player, card, zone } => {
-                    // Only if it's still there (not gone in the same batch).
-                    let landed = after[*player].monsters.get(*zone).and_then(|m| m.as_ref()).filter(|m| m.card == *card);
-                    Cue::new(
-                    CueKind::Showcase {
-                        card: *card,
-                        style: ShowStyle::Summon,
-                        glow: None,
-                        at: landed.map(|_| CardRef::monster(*player, *zone)),
-                        token_from: None,
-                    },
-                    SHOWCASE,
-                    Some(Sfx::Summon),
-                )
+                Event::RitualSummon { player, card, zone } => {
+                    let used = tributed(&events[..i]).into_iter().map(|(p, c)| self.claim((first_cue, first_move), before, after, p, c, &mut ghosted)).collect();
+                    let by = spell.and_then(|(p, c)| spell_zone_of(&before[p], p, c));
+                    summon(Arrive::Ritual, played(*card, CardRef::monster(*player, *zone), false), used, by)
+                }
+                Event::SpecialSummon { player, card, zone } => {
+                    let to = arrival(*card, CardRef::monster(*player, *zone), false);
+                    // Several at once: one just after another.
+                    if let Some(Cue { kind: CueKind::Summon(s), dur, .. }) = self.queue.back_mut()
+                        && s.how == Arrive::Special
+                    {
+                        s.cards.push(to);
+                        *dur = s.dur();
+                        continue;
+                    }
+                    summon(Arrive::Special, to, Vec::new(), None)
                 }
                 // Off the field into the hand: it flies from its zone to its
                 // slot there, like a draw from the Deck.
@@ -1356,13 +1563,69 @@ impl Fx {
             self.queue.push_back(cue);
         }
     }
+
+    /// `player`'s `card`, used for a Summon: its own way to its pile (among
+    /// this batch's cues and flights, which start at `first`) is taken out,
+    /// for the Summon to show instead.
+    fn claim(&mut self, first: (usize, usize), before: &[Player; 2], after: &[Player; 2], player: PlayerId, card: CardId, ghosted: &mut Vec<CardRef>) -> Wreck {
+        let cue = (first.0..self.queue.len()).find(|&i| matches!(self.queue[i].kind, CueKind::ToGrave(g) if g.card == card));
+        let ghost = if let Some(Cue { kind: CueKind::ToGrave(g), .. }) = cue.and_then(|i| self.queue.remove(i)) {
+            g
+        } else if let Some(i) = (first.1..self.moves.len()).find(|&i| self.moves[i].card == card) {
+            self.moves.remove(i)
+        } else {
+            let on_field = [player, 1 - player].into_iter().find_map(|q| field_zone_of(&before[q], q, card, ghosted));
+            // Neither: from the Deck.
+            let (at, pos) = on_field.map_or((CardRef::new(player, Location::Deck, 0), Position::FaceUpAttack), |(r, f)| (r, f.position));
+            ghosted.push(at);
+            Ghost {
+                card,
+                at,
+                defense: !pos.is_attack() && at.loc == Location::Monster,
+                face_down: !pos.is_face_up(),
+                nth: 0,
+                token: false,
+                token_from: None,
+                to: Location::Grave,
+            }
+        };
+        Wreck { ghost, pile: pile_of(before, after, player, card) }
+    }
 }
 
-/// The monsters `cue` breaks up.
+/// The monsters Tributed at the end of `events`: whose, and which. What was
+/// equipped to them left in between.
+fn tributed(events: &[Event]) -> Vec<(PlayerId, CardId)> {
+    let mut out: Vec<(PlayerId, CardId)> = events
+        .iter()
+        .rev()
+        .take_while(|e| matches!(e, Event::Tribute { .. } | Event::SentToGrave { .. } | Event::Destroyed { .. }))
+        .filter_map(|e| if let Event::Tribute { player, card } = e { Some((*player, *card)) } else { None })
+        .collect();
+    out.reverse();
+    out
+}
+
+/// The pile `card` went to: its owner's GY or banished pile (`player`'s
+/// first); neither for a Token, or one returned.
+fn pile_of(before: &[Player; 2], after: &[Player; 2], player: PlayerId, card: CardId) -> Option<CardRef> {
+    let count = |pile: &duel_core::pile::Pile| pile.iter().filter(|&&c| c == card).count();
+    [player, 1 - player].into_iter().find_map(|p| {
+        let (was, is) = (&before[p], &after[p]);
+        if count(&is.graveyard) > count(&was.graveyard) {
+            Some(CardRef::new(p, Location::Grave, 0))
+        } else {
+            (count(&is.banished) > count(&was.banished)).then(|| CardRef::new(p, Location::Banished, 0))
+        }
+    })
+}
+
+/// The monsters `cue` breaks up or uses.
 fn wrecks(cue: &CueKind) -> &[Wreck] {
     match cue {
         CueKind::Clash(c) => &c.dead,
         CueKind::Wreck(w) => std::slice::from_ref(w),
+        CueKind::Summon(s) => &s.used,
         _ => &[],
     }
 }
@@ -1716,6 +1979,108 @@ mod tests {
         assert!(fx.take_moves().is_empty());
         assert_eq!(fx.hand_held(0), vec![(7, 0, 0), (7, 1, 1)], "card 8 left the hand too: the second 7 sits after the first");
         assert_eq!(fx.grave_pending(0, Instant::now()), vec![5, 7, 7]);
+    }
+
+    fn summons(fx: &Fx) -> Vec<Summon> {
+        fx.queue.iter().filter_map(|c| if let CueKind::Summon(s) = &c.kind { Some(s.clone()) } else { None }).collect()
+    }
+
+    fn up(card: CardId) -> Option<FieldCard> {
+        Some(FieldCard::new(card, Position::FaceUpAttack, 1))
+    }
+
+    #[test]
+    fn a_tribute_summon_takes_its_tributes_into_its_own_cue() {
+        let mut before = players(8000);
+        before[0].hand = vec![8, 9].into();
+        before[0].monsters[1] = up(5);
+        before[0].monsters[3] = up(6);
+        let mut after = players(8000);
+        after[0].hand = vec![8].into();
+        after[0].monsters[1] = up(9);
+        after[0].graveyard.push(duel_core::pile::Card::from(5));
+        after[0].graveyard.push(duel_core::pile::Card::from(6));
+        let events = [Event::Tribute { player: 0, card: 5 }, Event::Tribute { player: 0, card: 6 }, Event::Summon { player: 0, card: 9, zone: 1, set: false }];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &after);
+        assert_eq!(fx.queue.len(), 1, "{:?}", fx.queue);
+        let s = summons(&fx).remove(0);
+        assert_eq!((s.how, s.cards[0].at, s.cards[0].from), (Arrive::Tribute, CardRef::monster(0, 1), Some((1, 0))));
+        assert_eq!(s.used.iter().map(|w| w.ghost.at).collect::<Vec<_>>(), [CardRef::monster(0, 1), CardRef::monster(0, 3)]);
+        assert!(s.used.iter().all(|w| w.pile == Some(CardRef::new(0, Location::Grave, 0))));
+        let t0 = Instant::now();
+        fx.update(t0);
+        assert!(fx.ghosts().is_empty(), "the Summon draws them");
+        assert_eq!(fx.grave_pending(0, t0), vec![5, 6]);
+        fx.update(t0 + s.dur());
+        assert!(!fx.busy() && fx.grave_pending(0, t0 + s.dur()).is_empty());
+    }
+
+    #[test]
+    fn a_ritual_takes_tributes_from_the_hand_and_the_field() {
+        let mut before = players(8000);
+        before[1].hand = vec![7, 9].into();
+        before[1].monsters[2] = up(5);
+        let mut after = players(8000);
+        after[1].monsters[2] = up(9);
+        for c in [5, 7] {
+            after[1].graveyard.push(duel_core::pile::Card::from(c));
+        }
+        let events = [Event::Tribute { player: 1, card: 7 }, Event::Tribute { player: 1, card: 5 }, Event::RitualSummon { player: 1, card: 9, zone: 2 }];
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &after);
+        let s = summons(&fx).remove(0);
+        assert_eq!((fx.queue.len(), s.how), (1, Arrive::Ritual));
+        assert_eq!(s.used.iter().map(|w| w.ghost.at.loc).collect::<Vec<_>>(), [Location::Hand, Location::Monster]);
+    }
+
+    #[test]
+    fn an_opponents_monster_is_held_up_longer_to_be_read() {
+        let lasts = |p: usize| {
+            let mut before = players(8000);
+            before[p].hand = vec![9].into();
+            let mut after = players(8000);
+            after[p].monsters[0] = up(9);
+            let mut fx = Fx::new([8000, 8000]);
+            fx.push_events(&[Event::Summon { player: p, card: 9, zone: 0, set: false }], &before, &after);
+            summons(&fx).remove(0).dur()
+        };
+        let longer = (lasts(1) - lasts(0)).as_secs_f32() * 1000.0;
+        assert!((longer - THEIRS).abs() < 0.1, "{longer}");
+    }
+
+    #[test]
+    fn monsters_summoned_together_share_a_cue_and_tokens_pop() {
+        let before = players(8000);
+        let mut after = players(8000);
+        let events: Vec<_> = (0..4)
+            .map(|zone| {
+                after[0].monsters[zone] = up(9);
+                Event::SpecialSummon { player: 0, card: 9, zone }
+            })
+            .collect();
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&events, &before, &after);
+        let s = summons(&fx).remove(0);
+        assert_eq!((fx.queue.len(), s.how, s.cards.len()), (1, Arrive::Special, 4));
+        assert_eq!(fx.summon_pending().len(), 4, "not there till they arrive");
+        fx.mark_tokens(|_| true);
+        let t = summons(&fx).remove(0);
+        assert_eq!(t.how, Arrive::Token);
+        assert_eq!(fx.queue[0].dur, t.dur(), "as long as the pops take");
+    }
+
+    #[test]
+    fn a_flip_summoned_monster_lies_face_down_till_its_turn() {
+        let mut before = players(8000);
+        before[0].monsters[2] = Some(FieldCard::new(9, Position::FaceDownDefense, 1));
+        let mut after = players(8000);
+        after[0].monsters[2] = up(9);
+        let mut fx = Fx::new([8000, 8000]);
+        fx.push_events(&[Event::FlipSummon { player: 0, card: 9, zone: 2 }], &before, &after);
+        assert_eq!(summons(&fx)[0].how, Arrive::Flip);
+        assert_eq!(fx.held_positions(), vec![(CardRef::monster(0, 2), true, true)]);
+        assert!(fx.summon_pending().is_empty());
     }
 
     #[test]

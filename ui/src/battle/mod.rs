@@ -490,9 +490,6 @@ impl Battle {
                 self.fx.push_ticks(&marks_before, &self.field_marks());
                 self.marks_before = marks_before;
                 self.fx.mark_tokens(|c| self.duel.card(c).is_some_and(|d| d.is_token()));
-                self.fx.drop_flip_shows(|c| {
-                    self.duel.card(c).is_some_and(|d| d.effects.iter().any(|e| e.trigger == duel_core::effects::Trigger::Flip))
-                });
                 if let (Some((player, hand_idx, hand_len, card, nth)), Some(before)) = (source, before)
                     && let Some(to) = self.landing(player, card, &before)
                 {

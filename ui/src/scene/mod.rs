@@ -99,8 +99,8 @@ pub struct View<'a> {
 pub struct FxView {
     /// Attacker, defender (`None`: direct attack).
     pub arrow: Option<(CardRef, Option<CardRef>)>,
-    /// The battle playing: its monsters are drawn by [`clash`], over the
-    /// field.
+    /// The battle or Summon playing: its cards are drawn by [`clash`],
+    /// over the field.
     pub clash: Option<clash::ClashView>,
     /// A zone whose card is being activated.
     pub glow: Option<CardRef>,
@@ -117,11 +117,11 @@ pub struct FxView {
     /// Per player, discarded cards still drawn in the hand till their
     /// discard plays, as `(card, hand index before, nth)`.
     pub hand_held: [Vec<(CardId, usize, usize)>; 2],
-    /// Cards about to be shown big (queued showcases, fusions): their
+    /// Cards about to be shown big (showcases, Summons): their
     /// full-size faces are drawn ahead.
     pub upcoming: Vec<CardId>,
-    /// Monster zones whose Special Summon is still being shown: left empty
-    /// until it has played (it lands after).
+    /// Zones whose card is still to arrive: left empty until its Summon or
+    /// Set plays.
     pub summon_pending: Vec<CardRef>,
     /// Monsters drawn as they were until their turn plays: (zone, defense,
     /// face down).
@@ -219,6 +219,9 @@ pub struct Renderer {
     font: Font,
     /// The sprite layer's generated textures (see `sprites`).
     fx: Option<sprites::FxTextures>,
+    /// The card last played from a hand: where it went, and where it was
+    /// drawn in the hand (its Summon or Set starts there).
+    left_hand: Option<(CardRef, Placement)>,
 }
 
 /// The field rectangle of a zone reference, if it has one.
@@ -460,6 +463,8 @@ impl Builder<'_> {
             }
         }
 
+        // Drawn by the effect playing, or not there till its own plays.
+        let away = |r: CardRef| view.fx.summon_pending.contains(&r) || view.fx.clash.as_ref().is_some_and(|c| c.draws(r));
         for p in 0..2 {
             let pl = &duel.players[p];
             let cover = if p == HUMAN { t.cover } else { t.cover_opponent };
@@ -501,13 +506,13 @@ impl Builder<'_> {
                 let place = layout::field_placement(p, layout::banished_zone(p), false, hidden(top), 0.0);
                 self.card(AnimKey::Field(banished_ref(p), top), place, t.card(top), cover);
             }
-            if let Some(f) = &pl.field_zone {
+            if let Some(f) = pl.field_zone.as_ref().filter(|_| !away(CardRef::field_zone(p))) {
                 // A Set Field Spell is face-down.
                 let place = layout::field_placement(p, layout::field_spell_zone(p), false, !f.position.is_face_up(), 0.0);
                 self.card(AnimKey::Field(CardRef::field_zone(p), f.card), place, t.card(f.card), cover);
             }
             for z in 0..SPELL_TRAP_ZONES {
-                let Some(st) = &pl.spell_traps[z] else { continue };
+                let Some(st) = pl.spell_traps[z].as_ref().filter(|_| !away(CardRef::spell_trap(p, z))) else { continue };
                 let face_down = !st.position.is_face_up();
                 let place = layout::field_placement(p, layout::spell_zone(p, z), false, face_down, 0.0);
                 let quad = self.card(AnimKey::Field(CardRef::spell_trap(p, z), st.card), place, t.card(st.card), cover);
@@ -516,7 +521,7 @@ impl Builder<'_> {
             for z in 0..MONSTER_ZONES {
                 let Some(m) = &pl.monsters[z] else { continue };
                 let r = CardRef::monster(p, z);
-                if view.fx.summon_pending.contains(&r) || view.fx.clash.as_ref().is_some_and(|c| c.draws(r)) {
+                if away(r) {
                     continue;
                 }
                 let (defense, face_down) = match view.fx.held.iter().find(|(h, ..)| *h == r) {
@@ -733,12 +738,17 @@ impl Builder<'_> {
     }
 }
 
+/// Where `play`'s card was last drawn in the hand.
+fn play_start(anim: &Animator, play: &Play, now: Instant) -> Placement {
+    let p = play.player;
+    anim.current(AnimKey::Hand(p, play.card, play.nth), now)
+        .unwrap_or_else(|| layout::hand_placement(p, play.hand_idx, play.hand_len, p != HUMAN, false))
+}
+
 /// Start `play`'s flight from where its card was last drawn in the hand.
 fn start_play(anim: &mut Animator, play: &Play, now: Instant) {
     let p = play.player;
-    let from = anim
-        .current(AnimKey::Hand(p, play.card, play.nth), now)
-        .unwrap_or_else(|| layout::hand_placement(p, play.hand_idx, play.hand_len, p != HUMAN, false));
+    let from = play_start(anim, play, now);
     let to = match play.to.loc {
         Location::Grave => grave_ref(p),
         _ => play.to,
@@ -838,6 +848,7 @@ impl Renderer {
             animator: Animator::default(),
             font,
             fx: None,
+            left_hand: None,
         })
     }
 
@@ -854,6 +865,7 @@ impl Renderer {
 
     /// [`Renderer::play`] starting at `now` (a scenario's clock).
     pub fn play_at(&mut self, play: &Play, now: Instant) {
+        self.left_hand = Some((play.to, play_start(&self.animator, play, now)));
         start_play(&mut self.animator, play, now);
     }
 
@@ -924,7 +936,8 @@ impl Renderer {
         };
         if let Some(c) = &view.fx.clash {
             let dot = self.fx.get_or_insert_with(|| sprites::FxTextures::new(&mut self.gpu)).dot();
-            items.extend(clash::draw(c, &cam, &self.textures, dot));
+            let start = self.left_hand.filter(|&(to, _)| c.draws(to)).map(|(_, from)| from);
+            items.extend(clash::draw(c, &cam, &self.textures, dot, start));
         }
         if let Some(hud) = &view.hud {
             let _s = duel_core::prof::span("scene.hud_draw");
@@ -939,16 +952,6 @@ impl Renderer {
                 disc: self.textures.disc,
                 coin: self.textures.coin,
                 die: self.textures.die,
-                fusion: match &hud.effect {
-                    Some(HudEffect::Fusion { materials, card, .. }) => {
-                        let mut mats = [None; 3];
-                        for (slot, &m) in mats.iter_mut().zip(materials) {
-                            *slot = Some(self.textures.full_soon(m, &mut self.gpu));
-                        }
-                        Some((mats, self.textures.full_soon(*card, &mut self.gpu)))
-                    }
-                    _ => None,
-                },
             };
             let _b = duel_core::prof::span("scene.hud_build");
             items.extend(hud::build(hud, w as f32 / s, h as f32 / s, s, &mut self.font, showcase, &tex));

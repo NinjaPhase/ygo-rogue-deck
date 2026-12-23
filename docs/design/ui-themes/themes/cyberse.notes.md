@@ -76,7 +76,7 @@ Lab: `battle-fx.html` (with `battle-fx.css`, `battle-fx.js`; storyboards via `ba
 - What the styles share, and what each needs in the game, is written under the lab's stage.
 
 ## Card effects (chosen)
-Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has the rest. Sheets via `card_fx_shoot.py` (`--chosen` for only these) into `shots/card-fx/`. It and the battle lab draw with `fx-core.js`. Mockups only: none of this is in the game yet.
+Lab: `card-fx.html`, which opens on the chosen ideas (★); Show: All ideas has the rest. Sheets via `card_fx_shoot.py` (`--chosen` for only these) into `shots/card-fx/`. It and the battle lab draw with `fx-core.js`. **In the game: the eight Summons and Sets** (`ui/src/scene/clash/summon.rs`, timed by `Summon` in `ui/src/fx.rs`; `seeds/summons.json` to try them). Differences: an opponent's monster is held up 280 ms longer so it can be read, monsters Special Summoned together overlap in one cue, stars over the Ritual Monster's Level fly off past the row. A Tribute that isn't for a Tribute or Ritual Summon still slides to the Graveyard. The rest are mockups only.
 
 | Effect | Chosen | Effect | Chosen |
 |---|---|---|---|

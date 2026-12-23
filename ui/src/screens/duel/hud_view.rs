@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use crate::battle::Battle;
 use crate::fx::{Badge, CueKind, DICE_LAND};
+use crate::scene::clash::summon::SummonView;
 use crate::scene::clash::{ClashView, Playing, lights};
 use crate::scene::hud::{CardBadges, ChipKind, Hud, HudEffect, PlayerHud, ShowFace, Shown, StatPlate};
 use crate::scene::{FxView, HUMAN};
@@ -33,9 +34,9 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         s
     });
     let clash = clash_view(b, now);
-    // The fighters' plates and badges go while they fight: the clash shows
-    // its own numbers.
-    let away = |r| clash.as_ref().is_some_and(|c| c.draws(r));
+    // The fighters' plates and badges go while they fight (the clash shows
+    // its own numbers), a Summoned monster's till it has landed.
+    let away = |r| clash.as_ref().is_some_and(|c| c.hides_plate(r));
     let effect = b.fx.current(now).and_then(|(kind, t)| match kind {
         CueKind::Banner(text) => Some(HudEffect::Banner { text: text.clone(), t }),
         CueKind::Showcase { card, style, token_from, .. } => Some(HudEffect::Showcase {
@@ -52,7 +53,6 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         }),
         CueKind::Clash(_) => clash_view(b, now).map(|c| HudEffect::Clash(Box::new(c))),
         CueKind::Coin { results } => Some(HudEffect::Coin { results: results.clone(), t }),
-        CueKind::Fusion { materials, card, .. } => Some(HudEffect::Fusion { materials: materials.clone(), card: *card, t }),
         CueKind::Dice { player, result } => Some(HudEffect::Dice { mine: *player == HUMAN, result: *result, t }),
         _ => None,
     });
@@ -70,7 +70,7 @@ pub(crate) fn build_hud(b: &Battle, now: Instant) -> Hud {
         enabled: Vec::new(),
         hover: None,
         pad_focus: None,
-        // Not over a summoned monster still being shown (it lands after).
+        // Not over a zone whose monster is still to arrive.
         labels: {
             let pending = b.fx.summon_pending();
             stat_plates(b, now).into_iter().filter(|l| !pending.contains(&l.r) && !away(l.r)).collect()
@@ -127,13 +127,20 @@ fn dice_chips(b: &Battle, now: Instant) -> Vec<(duel_core::CardRef, i32, f32)> {
         .collect()
 }
 
-/// The battle playing now, with each fighter's lights by its attribute.
+/// The battle or Summon playing now, with each fighter's lights by its
+/// attribute.
 fn clash_view(b: &Battle, now: Instant) -> Option<ClashView> {
     let of = |card| lights(b.duel.card(card).and_then(|c| c.attribute.as_deref()));
     let (kind, ms) = b.fx.current_ms(now)?;
     match kind {
         CueKind::Clash(c) => Some(ClashView { playing: Playing::Clash(c.clone()), ms, lights: [of(c.card), of(c.target.map_or(c.card, |t| t.1))] }),
         CueKind::Wreck(w) => Some(ClashView { playing: Playing::Wreck(*w), ms, lights: [of(w.ghost.card); 2] }),
+        CueKind::Summon(s) => {
+            let level = |card| b.duel.card(card).map_or(1, |c| c.level.max(1));
+            let first = s.cards.first()?.card;
+            let view = SummonView { summon: s.clone(), level: level(first), used: s.used.iter().map(|w| level(w.ghost.card)).collect() };
+            Some(ClashView { playing: Playing::Summon(view), ms, lights: [of(first); 2] })
+        }
         _ => None,
     }
 }
@@ -156,7 +163,7 @@ pub(crate) fn fx_view(b: &Battle, now: Instant) -> FxView {
     };
     match b.fx.current(now) {
         Some((CueKind::Attack { from, to }, _)) => v.arrow = Some((*from, *to)),
-        Some((CueKind::Clash(_) | CueKind::Wreck(_), _)) => v.clash = clash_view(b, now),
+        Some((CueKind::Clash(_) | CueKind::Wreck(_) | CueKind::Summon(_), _)) => v.clash = clash_view(b, now),
         Some((CueKind::Showcase { glow, .. }, _)) => v.glow = *glow,
         Some((CueKind::Ticks(ticks), t)) => v.pops = ticks.iter().map(|tk| (tk.at, t)).collect(),
         Some((CueKind::ToGrave(g), t)) if g.token => v.vanish = Some((*g, t)),

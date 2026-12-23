@@ -266,10 +266,6 @@ pub enum HudEffect {
     Coin { results: Vec<bool>, t: f32 },
     /// A die tumbling onto `result`; `mine`: the human rolled it.
     Dice { mine: bool, result: u8, t: f32 },
-    /// A Fusion Summon (see [`crate::fx::CueKind::Fusion`]): the
-    /// materials' and the Fusion Monster's pictures are in
-    /// [`FxTex::fusion`].
-    Fusion { materials: Vec<CardId>, card: CardId, t: f32 },
 }
 
 /// A sigil's or curse's face, shown big in place of a card picture: its
@@ -297,9 +293,6 @@ pub struct FxTex {
     pub coin: [TexId; 2],
     /// Faces 1 to 6.
     pub die: [TexId; 6],
-    /// A Fusion Summon's pictures: up to 3 materials, then the Fusion
-    /// Monster.
-    pub fusion: Option<([Option<TexId>; 3], TexId)>,
 }
 
 /// Everything the HUD shows.
@@ -549,47 +542,6 @@ impl Painter<'_> {
         let s = self.s;
         let items = self.font.shadow_text(text, size * s, x * s, y * s, align, tint);
         self.items.extend(items);
-    }
-
-    /// A Fusion Summon at `t` (0..1) around (`cx`, `cy`): the materials
-    /// come in apart (to 0.15), spiral into the middle, turning faster and
-    /// shrinking as they close (to 0.55), a white burst (0.5 to 0.7), the
-    /// Fusion Monster swelling out of it (from 0.6) and fading (from 0.88).
-    #[allow(clippy::too_many_arguments)]
-    fn fusion(&mut self, mats: &[Option<TexId>; 3], card: TexId, t: f32, cx: f32, cy: f32, k: f32, disc: TexId) {
-        let (sw, sh) = (SHOW_W * k, SHOW_H * k);
-        let n = mats.iter().flatten().count().max(1) as f32;
-        // The spiral: 0 at the start, 1 when they meet.
-        let s = ((t - 0.15) / 0.4).clamp(0.0, 1.0);
-        let e = s * s;
-        let come = (t / 0.15).clamp(0.0, 1.0);
-        if t < 0.6 {
-            for (i, tex) in mats.iter().flatten().enumerate() {
-                // Side by side to start (two: left and right), then round
-                // and in, a turn and a half.
-                let start = std::f32::consts::PI * (1.0 + 2.0 * i as f32 / n);
-                let a = start + e * 3.0 * std::f32::consts::PI;
-                let r = 1.15 * sw * (1.0 - e) * (0.6 + 0.4 * come);
-                let size = 0.75 * (1.0 - 0.55 * e);
-                let (w, h) = (sw * size, sh * size);
-                let (x, y) = (cx + r * a.cos(), cy + 0.45 * r * a.sin());
-                let alpha = come * (1.0 - ((t - 0.5) / 0.1).clamp(0.0, 1.0));
-                self.image([x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0], [0.0, 0.0, 1.0, 1.0], *tex, alpha);
-            }
-        }
-        // The burst where they meet.
-        let burst = bump(t, 0.5, 0.2);
-        if burst > 0.0 {
-            let r = sh * (0.3 + 0.9 * ((t - 0.5) / 0.2).clamp(0.0, 1.0));
-            self.image([cx - r, cy - r, cx + r, cy + r], [0.0, 0.0, 1.0, 1.0], disc, 0.9 * burst);
-        }
-        // The Fusion Monster, out of the burst.
-        if t > 0.6 {
-            let grow = 0.6 + 0.4 * (1.0 - (1.0 - ((t - 0.6) / 0.15).clamp(0.0, 1.0)).powi(3));
-            let alpha = ((t - 0.6) / 0.08).clamp(0.0, 1.0) * (1.0 - ((t - 0.88) / 0.12).clamp(0.0, 1.0));
-            let (w, h) = (sw * grow, sh * grow);
-            self.image([cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0], [0.0, 0.0, 1.0, 1.0], card, alpha);
-        }
     }
 
     fn image(&mut self, r: [f32; 4], uv: [f32; 4], tex: TexId, alpha: f32) {
@@ -1208,11 +1160,6 @@ pub fn build(
             p.chroma(&text, 46.0 * k, cx, y - 20.0 * t * k, Align::Center, color, ghost);
         }
         Some(HudEffect::Clash(c)) => p.clash(&clash::figures(c, w, h, [0, 1].map(|i| hud.players[i].avatar)), w, h, pal),
-        Some(HudEffect::Fusion { t, .. }) => {
-            if let Some((mats, card)) = tex.fusion {
-                p.fusion(&mats, card, *t, cx, cy, k, disc);
-            }
-        }
         Some(HudEffect::Coin { results, t }) => p.coins(results, *t, cx, cy, k, tex),
         Some(HudEffect::Dice { mine, result, t }) => p.die(*mine, *result, *t, cx, cy, k, tex, pal),
         None => {}
@@ -1229,7 +1176,6 @@ mod tests {
             disc: TexId::fake(51),
             coin: [TexId::fake(60), TexId::fake(61)],
             die: std::array::from_fn(|i| TexId::fake(70 + i as u32)),
-            fusion: None,
         }
     }
 
@@ -1319,11 +1265,11 @@ mod tests {
         let (card, disc) = (TexId::fake(50), TexId::fake(51));
         let discs = |v: &[(TexId, f32, f32)]| v.iter().filter(|i| i.0 == disc).count();
 
-        let s = showcase(ShowStyle::Summon, 0.1, &mut font);
+        let s = showcase(ShowStyle::Reveal, 0.1, &mut font);
         assert_eq!(s.len(), 1);
         assert!(s[0].0 == card && s[0].1 < 1.0, "fading in");
-        assert_eq!(showcase(ShowStyle::Summon, 0.5, &mut font)[0].1, 1.0);
-        assert_eq!(discs(&showcase(ShowStyle::Summon, 0.6, &mut font)), 0);
+        assert_eq!(showcase(ShowStyle::Reveal, 0.5, &mut font)[0].1, 1.0);
+        assert_eq!(discs(&showcase(ShowStyle::Reveal, 0.6, &mut font)), 0);
 
         assert_eq!(discs(&showcase(ShowStyle::Activate, 0.3, &mut font)), 2);
         let a = showcase(ShowStyle::Activate, 0.6, &mut font);
