@@ -134,6 +134,16 @@ fn selection_banner(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
     let count = head.count;
     let strip = Strip::of(ask, Some(&head), head.head.clone()).count(count);
     let mut buttons = Vec::new();
+    // Every Fusion Material picked: the highlight goes to Done and stays on
+    // these two, in a layer over the field's.
+    let held = b.materials_held();
+    if held {
+        buttons.push(ask::button(ask, "cancel-sel", "Cancel", false, Some(PadButton::B), Some(180.0), |t| t.layer(1), cx, |this, _, _| {
+            if let Some(b) = this.battle_mut() {
+                b.cancel();
+            }
+        }));
+    }
     if b.done_in_bar() {
         let good = b.duel.pick_prompt().is_some_and(|(_, good)| good);
         let label = if b.duel.pick_ritual().is_some() {
@@ -145,7 +155,7 @@ fn selection_banner(ask: &Ask, cx: &mut Context<AppView>) -> Option<Div> {
         } else {
             "Done"
         };
-        buttons.push(ask::button(ask, "done-sel", label, true, None, Some(150.0), |t| t, cx, |this, _, _| {
+        buttons.push(ask::button(ask, "done-sel", label, true, None, Some(150.0), |t| if held { t.layer(1).primary() } else { t }, cx, |this, _, _| {
             if let Some(b) = this.battle_mut() {
                 b.done();
             }

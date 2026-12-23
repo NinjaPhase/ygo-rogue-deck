@@ -833,8 +833,15 @@ fn fusion_time_is_on_the_extra_deck_and_waits_for_done_at_each_pick() {
     b.click(Some(zone(2)));
     assert!(!b.selectable().contains(&zone(1)));
     b.click(Some(zone(0)));
-    // Both picked: they wait for Done.
-    assert!(b.can_finish() && b.selection.as_ref().is_some_and(|s| s.picked.len() == 2));
+    // Both picked: they wait for Done. Cancel: none, back on the field.
+    assert!(b.materials_held());
+    b.cancel();
+    assert!(!b.materials_held() && b.selection.as_ref().is_some_and(|s| s.picked.is_empty()));
+    assert_eq!(b.focus_request, Some(zone(0)));
+    b.click(Some(zone(2)));
+    assert!(!b.materials_held());
+    b.click(Some(zone(0)));
+    assert!(b.materials_held());
     b.done();
     drive(&mut b, |b| b.duel.prompt().kind == PromptKind::Idle);
     assert_eq!(b.duel.players[HUMAN].monsters.iter().flatten().filter(|m| m.card == FLAME_SWORDSMAN).count(), 1);

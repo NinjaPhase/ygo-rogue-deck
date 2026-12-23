@@ -232,7 +232,9 @@ impl AppView {
                     v.push((PadButton::X, "Close"));
                 } else {
                     let forced = b.selection.as_ref().is_some_and(|s| s.forced);
-                    if forced {
+                    if b.materials_held() {
+                        v.push((PadButton::B, "Cancel"));
+                    } else if forced {
                         // A on a card already picked in the hand takes it back.
                         if let Some(sel) = b.selection.as_ref()
                             && matches!(sel.kind, SelKind::HandPick { .. } | SelKind::FieldPick { .. })

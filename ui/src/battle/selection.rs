@@ -676,6 +676,12 @@ impl Battle {
         self.can_finish() && !fixed
     }
 
+    /// Every Fusion Material is picked: only Done and Cancel are left to
+    /// press (a controller's highlight stays on them).
+    pub fn materials_held(&self) -> bool {
+        self.selection.as_ref().is_some_and(|s| matches!(s.kind, SelKind::FieldPick { .. })) && self.duel.pick_narrows() && self.duel.pick_ritual().is_none() && self.can_finish()
+    }
+
     /// A pick's count for its head: the cards picked of the most, or for a
     /// Ritual Summon's Tributes, their Levels of the Level to make.
     fn pick_count(&self, sel: &Selection, max: usize) -> (usize, usize) {

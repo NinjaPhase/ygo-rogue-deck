@@ -151,7 +151,11 @@ pub(super) fn pick_grid_layer(ask: &Ask, grid: PickGrid, scroll: &ScrollHandle, 
                     b.detail_at = Some(r);
                 }
             });
-            let on: nav::Action = Box::new(move |this, _, _| {
+            let on: nav::Action = Box::new(move |this, _, cx| {
+                // Marked: on to Done (a controller's highlight).
+                if marks && !ordered && nth.is_none() && cx.global::<PadNav>().gamepad() {
+                    this.pending_focus = Some("pick-done".into());
+                }
                 if let Some(b) = this.battle_mut() {
                     if marks {
                         b.toggle_pick_order(r);

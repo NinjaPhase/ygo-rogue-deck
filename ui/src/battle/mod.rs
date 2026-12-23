@@ -836,6 +836,15 @@ impl Battle {
             self.version += 1;
             return;
         }
+        // The Fusion Materials picked: none of them, and back to the field.
+        if self.materials_held() {
+            if let Some(sel) = &mut self.selection {
+                sel.picked.clear();
+            }
+            self.focus_request = self.first_option();
+            self.version += 1;
+            return;
+        }
         // A Yes / No window: B answers No.
         if self.menu.is_none()
             && self.viewer.is_none()
