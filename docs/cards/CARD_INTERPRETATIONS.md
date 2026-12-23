@@ -1691,7 +1691,11 @@ Alphabetical.
   monster it copied is, by battle or effect; if that monster only leaves the
   field, it stays. (for review)
 - `victory-dragon` - A Duel here is the whole Match, so its direct attack that
-  wins the Duel is a win like any other. (for review)
+  wins the Duel is a win like any other. The other Match winners, Ulevo (3
+  Winged Beasts) and Meteo the Matchless (3 Beast-Warriors), are scripted
+  the same way: Tributes of that Type from their own field, Set or
+  Summoned, never Special Summoned. (EDOPro doesn't let them be Set: "must
+  be Tribute Summoned"; for review)
 - `dimension-fusion` - It can be activated while either player has a face-up
   banished monster that can be Special Summoned and a zone for it. Each
   player chooses theirs when they have more than zones; every monster is

@@ -1067,3 +1067,39 @@ fn silent_swordsman_lv7_cant_be_brought_back_from_the_graveyard() {
     d.players[0].hand = vec![REBORN].into();
     assert_eq!(options_at(&d, hand0()), vec![vec![CardRef::new(0, Location::Grave, 1)]]);
 }
+
+const ULEVO: CardId = 501000000;
+const METEO: CardId = 501000001;
+const TAKUHEE: CardId = 3170832; // Winged Beast
+const MOUNTAIN_WARRIOR: CardId = 4931562; // Beast-Warrior
+
+#[test]
+fn the_match_winners_need_three_tributes_of_their_type_and_win_on_a_direct_kill() {
+    for (winner, kind) in [(ULEVO, TAKUHEE), (METEO, MOUNTAIN_WARRIOR)] {
+        let mut d = coin_duel(0);
+        d.players[0].hand = vec![winner].into();
+        let tribute = |d: &Duel| d.legal_actions().iter().any(|a| matches!(a, Action::NormalSummon { .. }));
+        for z in 0..3 {
+            atk_pos(&mut d, 0, z, SILVER_FANG);
+        }
+        assert!(!tribute(&d), "{winner}");
+        for z in 0..3 {
+            atk_pos(&mut d, 0, z, kind);
+        }
+        assert!(tribute(&d), "{winner}");
+        d.apply(Action::NormalSummon { hand_idx: 0, tributes: vec![0, 1, 2] }).unwrap();
+        settle(&mut d);
+        let z = (0..5).find(|&z| monster(&d, 0, z) == Some(winner)).expect("summoned");
+        next_turn(&mut d, Phase::Main1);
+        next_turn(&mut d, Phase::Battle);
+        d.players[1].lp = 1000;
+        d.apply(Action::Attack { attacker: z, target: AttackTarget::Direct }).unwrap();
+        settle(&mut d);
+        assert!(matches!(d.result, Some(DuelResult::Win { winner: 0, .. })), "{winner}");
+        // Never Special Summoned.
+        let mut d = coin_duel(0);
+        d.players[0].graveyard = vec![winner].into();
+        d.players[0].hand = vec![REBORN].into();
+        assert!(options_at(&d, hand0()).is_empty(), "{winner}");
+    }
+}
