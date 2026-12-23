@@ -249,13 +249,13 @@ fn ancient_lamp_makes_the_attacker_battle_its_own_monster() {
 }
 
 #[test]
-fn smart_activation_keeps_mst_on_the_opponents_cards() {
+fn smart_activation_still_lets_mst_target_its_users_own_cards() {
     let mut d = third_turn(&[MST]);
     set_trap(&mut d, 0, 0, KUNAI);
     set_trap(&mut d, 1, 0, KUNAI);
     let mst = hand_ref(&d, 0, MST);
     let all: Vec<Action> = d.legal_actions().into_iter().filter(|a| matches!(a, Action::Activate { source, .. } if *source == mst)).collect();
+    // Both: the opponent's Set card and its user's own.
     assert_eq!(all.len(), 2);
-    let smart = d.smart_choices(0, all);
-    assert_eq!(smart, vec![Action::Activate { source: mst, targets: vec![CardRef::spell_trap(1, 0)] }]);
+    assert!(all.contains(&Action::Activate { source: mst, targets: vec![CardRef::spell_trap(0, 0)] }));
 }

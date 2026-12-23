@@ -231,8 +231,9 @@ PSCT punctuation says where each part of the text goes.
   window and offers every legal choice. Smart Activation, the default,
   stops only when there is something to activate, and a card marked
   `smart: opponent;` (Mystical Space Typhoon) counts only when it can
-  target an opponent's card, offering only those; FULL CHAIN offers its
-  user's own cards too. A `smart: opponent;` effect with no targets (Magic
+  target an opponent's card. That only decides whether to stop and ask:
+  once the player is choosing, every legal target is offered, their own
+  cards too, in any mode. A `smart: opponent;` effect with no targets (Magic
   Jammer, Solemn Judgment: every negator that answers either player's card
   or summon) counts only when what the window answers is the opponent's:
   the link just activated, or the monster being summoned. An effect whose only possible target is the

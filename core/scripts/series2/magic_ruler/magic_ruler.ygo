@@ -155,7 +155,8 @@ card mystical_space_typhoon {
         label: "Target 1 Spell/Trap on the field; destroy that target.";
         speed: quick;
         // Smart Activation: meant for the opponent's cards (rule
-        // `smart-activation`); FULL CHAIN offers its user's too.
+        // `smart-activation`): it stops its user only for those, but
+        // offers every target.
         smart: opponent;
         resolve: [
             target(spell | trap, 1, ($user | $opp).field, 1),
