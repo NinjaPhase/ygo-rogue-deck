@@ -8,7 +8,12 @@
 //! `assets/img/card_face/`). A card without artwork gets a blank one;
 //! without the parts there are no faces, and the screens show the skin's
 //! `unknown` picture.
+//!
+//! Drawing one takes ~100 ms on the Steam Deck, so each is drawn once and
+//! kept on disk (`DUEL_FACE_CACHE`, or `cache/faces/` beside the saves'
+//! folder): see [`cached`].
 
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -28,6 +33,48 @@ struct Faces {
     tokens: Vec<CardData>,
     /// Loaded parts, one taken by each face being drawn.
     pool: Mutex<Vec<Parts>>,
+    /// Where drawn faces are kept (`None`: they aren't).
+    cache: Option<PathBuf>,
+}
+
+/// Bump when `card_face` draws faces differently: faces drawn before are
+/// then drawn again.
+const CACHE_VERSION: u32 = 1;
+
+/// A hash that holds for the build (std's SipHash, fixed keys).
+fn stamp(h: impl Hash) -> u64 {
+    let mut s = std::hash::DefaultHasher::new();
+    h.hash(&mut s);
+    s.finish()
+}
+
+/// The folder drawn faces are kept in: one per version of the drawing and
+/// of the face's parts (their files' names, sizes and times), so a change
+/// to either draws them all again. Folders of other versions are deleted.
+fn cache_dir(parts: &Path) -> Option<PathBuf> {
+    let root = crate::paths::path_from("DUEL_FACE_CACHE", "cache/faces");
+    let mut files = Vec::new();
+    let mut dirs = vec![parts.to_path_buf()];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(&d).ok()?.flatten() {
+            let (path, meta) = (e.path(), e.metadata().ok()?);
+            if meta.is_dir() {
+                dirs.push(path);
+            } else {
+                files.push((path.strip_prefix(parts).ok()?.to_path_buf(), meta.len(), meta.modified().ok()));
+            }
+        }
+    }
+    files.sort();
+    let name = format!("{:016x}", stamp((CACHE_VERSION, files)));
+    if let Ok(old) = std::fs::read_dir(&root) {
+        for e in old.flatten().filter(|e| e.file_name() != name.as_str()) {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+    let dir = root.join(name);
+    std::fs::create_dir_all(&dir).map_err(|e| eprintln!("card faces: no cache in {}: {e}", dir.display())).ok()?;
+    Some(dir)
 }
 
 static FACES: OnceLock<Option<Faces>> = OnceLock::new();
@@ -46,7 +93,8 @@ fn faces() -> Option<&'static Faces> {
                 eprintln!("card faces: {e}");
                 Vec::new()
             });
-            Some(Faces { parts, db, tokens, pool: Mutex::new(vec![loaded]) })
+            let cache = cache_dir(&parts);
+            Some(Faces { parts, db, tokens, pool: Mutex::new(vec![loaded]), cache })
         })
         .as_ref()
 }
@@ -130,11 +178,60 @@ pub fn token_art(from: Option<(CardId, u8)>, arts: &[String]) -> Option<&str> {
 }
 
 /// Card `id`'s face with art `art` from `art_dir`, `width` wide (`None`:
-/// no such card, or no parts to draw it with).
+/// no such card, or no parts to draw it with): from the cache when it was
+/// drawn before, else drawn and kept there.
 pub fn render(art_dir: &Path, id: CardId, art: Option<&str>, width: u32) -> Option<RgbaImage> {
     let f = faces()?;
     let card = f.card(id)?;
-    let pic = match artwork(art_dir, id, art) {
+    let art_path = artwork(art_dir, id, art);
+    let Some(dir) = &f.cache else { return draw(f, card, art_path.as_deref(), width) };
+    let path = cached(dir, card, art, art_path.as_deref(), width);
+    if let Some(face) = image::open(&path).ok().map(|p| p.to_rgba8()).filter(|p| p.width() == width.min(card_face::WIDTH)) {
+        return Some(face);
+    }
+    let face = draw(f, card, art_path.as_deref(), width)?;
+    keep(&path, &face);
+    Some(face)
+}
+
+/// Where the face of `card` (art `art`, drawn from `art_path`) `width` wide
+/// is kept: named for the card, its art and the width, and a hash of the
+/// card's data and the artwork file (its size and time), so an edited card
+/// or new artwork is drawn again.
+fn cached(dir: &Path, card: &CardData, art: Option<&str>, art_path: Option<&Path>, width: u32) -> PathBuf {
+    let art_file = art_path.and_then(|p| std::fs::metadata(p).ok()).map(|m| (m.len(), m.modified().ok()));
+    let hash = stamp((format!("{card:?}"), art_path, art_file));
+    let art = art.map(|a| format!("_{a}")).unwrap_or_default();
+    dir.join(format!("{}{art}_{width}_{hash:016x}.jpg", card.id))
+}
+
+/// Keep a drawn face at `path`: written beside it and moved there, so a
+/// face being written is never read half-done.
+fn keep(path: &Path, face: &RgbaImage) {
+    // JPEG has no transparency: a face with any isn't kept (drawn each time).
+    if face.pixels().any(|p| p.0[3] != 255) {
+        return;
+    }
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    let written = std::fs::File::create(&tmp).map_err(image::ImageError::IoError).and_then(|f| {
+        let rgb = image::DynamicImage::ImageRgba8(face.clone()).to_rgb8();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(std::io::BufWriter::new(f), 92).encode_image(&rgb)
+    });
+    match written {
+        Ok(()) => {
+            let _ = std::fs::rename(&tmp, path);
+        }
+        Err(e) => {
+            eprintln!("card faces: {}: {e}", path.display());
+            let _ = std::fs::remove_file(&tmp);
+        }
+    }
+}
+
+/// Draw `card`'s face from the artwork at `art_path`, `width` wide.
+fn draw(f: &Faces, card: &CardData, art_path: Option<&Path>, width: u32) -> Option<RgbaImage> {
+    let id = card.id;
+    let pic = match art_path {
         Some(path) => image::open(&path).map_err(|e| eprintln!("card faces: {}: {e}", path.display())).ok().map(|p| p.to_rgba8()),
         None => None,
     };
@@ -204,7 +301,40 @@ pub fn source(art_dir: &Path, id: CardId, art: Option<&str>) -> Option<ImageSour
 
 #[cfg(test)]
 mod tests {
-    use super::token_art;
+    use super::{cached, keep, token_art};
+    use image::{Rgba, RgbaImage};
+
+    #[test]
+    fn a_cached_face_is_named_for_its_card_art_width_and_data() {
+        let dir = std::path::Path::new("cache");
+        let db = crate::paths::load_db().unwrap();
+        let card = db.get(89631139).unwrap().clone();
+        let base = cached(dir, &card, None, None, 610);
+        assert!(base.file_name().unwrap().to_str().unwrap().starts_with("89631139_610_"), "{}", base.display());
+        assert_eq!(cached(dir, &card, None, None, 610), base, "the same each time");
+        assert_ne!(cached(dir, &card, None, None, 300), base, "another width");
+        assert!(cached(dir, &card, Some("2"), None, 610).file_name().unwrap().to_str().unwrap().starts_with("89631139_2_610_"));
+        let mut edited = card.clone();
+        edited.atk = 2500;
+        assert_ne!(cached(dir, &edited, None, None, 610), base, "edited card data draws it again");
+    }
+
+    #[test]
+    fn a_kept_face_reads_back_and_one_with_transparency_isnt_kept() {
+        let dir = std::env::temp_dir().join(format!("face-cache-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let face = RgbaImage::from_pixel(61, 89, Rgba([200, 30, 30, 255]));
+        let path = dir.join("1_61_0.jpg");
+        keep(&path, &face);
+        let back = image::open(&path).unwrap().to_rgba8();
+        assert_eq!(back.dimensions(), (61, 89));
+        assert!(back.get_pixel(30, 40).0[0] > 180, "close to the drawn colour");
+        let clear = dir.join("2_61_0.jpg");
+        keep(&clear, &RgbaImage::from_pixel(61, 89, Rgba([0, 0, 0, 0])));
+        assert!(!clear.exists());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temporary file left");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn tokens_take_one_artwork_each() {

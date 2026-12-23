@@ -72,12 +72,12 @@ pub fn count_badge(text: impl Into<SharedString>, bg: Hsla, fg: Hsla) -> Div {
 
 /// A card picture filling its parent, outlined; highlighted by `t` (a
 /// 2px lit edge and a glow).
-fn picture(path: ImageSource, t: f32) -> Div {
+fn picture(path: Option<ImageSource>, t: f32) -> Div {
     div()
         .size_full()
         .border_1()
         .border_color(theme::cya(0.25))
-        .child(img(path).size_full().object_fit(ObjectFit::Contain))
+        .children(path.map(|p| img(p).size_full().object_fit(ObjectFit::Contain)))
         .when(t > 0.0, |d| d.border_2().border_color(theme::mix(theme::cya(0.25), theme::cy(), t)).shadow(cy::halo(theme::cya(0.75 * t), 20.0)))
 }
 
@@ -85,8 +85,9 @@ fn picture(path: ImageSource, t: f32) -> Div {
 /// top right), `in_deck` copies in the deck (a lime badge at its foot). A
 /// ghost (none left) keeps its place, faded with a dashed edge, its badge
 /// still bright. `dim`: can't go in the deck. Highlighted by `t`: it grows
-/// a tenth, lit, with corner ticks.
-pub fn mini_card(id: impl Into<ElementId>, path: ImageSource, w: f32, left: u32, in_deck: usize, dim: bool, t: f32) -> Stateful<Div> {
+/// a tenth, lit, with corner ticks. `path` `None`: the picture is left
+/// out (a tile scrolled out of view, so its face isn't drawn yet).
+pub fn mini_card(id: impl Into<ElementId>, path: Option<ImageSource>, w: f32, left: u32, in_deck: usize, dim: bool, t: f32) -> Stateful<Div> {
     let ghost = left == 0;
     let grow = 0.05 * w * t;
     let card = picture(path, t)
@@ -132,7 +133,7 @@ pub fn deck_card(id: impl Into<ElementId>, path: ImageSource, w: f32, t: f32) ->
         .w(px(w))
         .h(px(w * CARD_RATIO))
         .cursor_pointer()
-        .child(picture(path, t))
+        .child(picture(Some(path), t))
         .when(t > 0.0, |d| d.child(cy::ticks(theme::cy().opacity(t), 8.0, [4.0; 4])))
 }
 

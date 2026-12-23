@@ -1,5 +1,7 @@
 /target
 /saves
+# Card faces drawn once and kept (ui/src/faces.rs)
+/cache
 /.claude/worktrees/
 __pycache__/
 /logs
