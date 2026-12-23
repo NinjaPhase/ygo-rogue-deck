@@ -35,15 +35,23 @@ impl Duel {
     }
 
     /// A sigil keeps the face-up monster at `r` unaffected by `p`'s card
-    /// `id`, a Spell or Trap (Blessing of Mars, Agents of Heaven).
+    /// `id`: a Spell or Trap (Blessing of Mars, Agents of Heaven), or their
+    /// opponent's monster (Level Up Chain).
     pub(super) fn spell_trap_immune(&self, r: CardRef, p: PlayerId, id: CardId) -> bool {
         let asked = r.loc == Location::Monster
             && !self.lasting.asking_immune.get()
             && self.players.iter().any(|p| !p.sigils.is_empty())
             && self.field_card(r).is_some_and(|f| f.position.is_face_up())
-            && self.card(id).is_some_and(|c| matches!(c.kind, CardKind::Spell | CardKind::Trap));
+            && self.card(id).is_some_and(|c| matches!(c.kind, CardKind::Spell | CardKind::Trap | CardKind::Monster));
         if !asked {
             return false;
+        }
+        // Level Up Chain.
+        if self.card(id).is_some_and(|c| c.is_monster()) {
+            self.lasting.asking_immune.set(true);
+            let yes = p != r.player && self.opponents_sigil_rule(rule::OPPONENT_MONSTER_IMMUNE, r, p);
+            self.lasting.asking_immune.set(false);
+            return yes;
         }
         self.lasting.asking_immune.set(true);
         let yes = self.card(id).is_some_and(|c| c.name != "The Sanctuary in the Sky") && self.sigil_rule(rule::SPELL_TRAP_IMMUNE, r) || self.opponents_sigil_rule(rule::OPPONENT_SPELL_TRAP_IMMUNE, r, p);
@@ -75,15 +83,59 @@ impl Duel {
     }
 
     /// A sigil negates every Spell effect, or every Trap effect, that was
-    /// activated: that of the card `id` (Spells No More, Traps No More).
-    pub(super) fn activations_negated(&self, id: CardId) -> bool {
+    /// activated, or its player's monster effects (Spells No More, Traps No
+    /// More, Iron Silence): that of the link `l`.
+    pub(super) fn activations_negated(&self, l: &Link) -> bool {
         use crate::script::op::players_rule as pr;
-        let kind = match self.card(id).map(|c| c.kind) {
+        let kind = match self.card(l.card).map(|c| c.kind) {
+            Some(CardKind::Monster) => return l.source.loc != Location::SpellTrap && self.has_players_rule(l.player, pr::NEGATES_OWN_MONSTERS),
             Some(CardKind::Spell) => pr::NEGATES_SPELLS,
             Some(CardKind::Trap) => pr::NEGATES_TRAPS,
             _ => return false,
         };
         (0..2).any(|p| self.has_players_rule(p, kind))
+    }
+
+    /// `p` used one of the turn's Normal Summons or Sets: the only one, but
+    /// for a sigil's (Conscription Drum's 2, not more with another copy).
+    pub(super) fn use_normal_summon(&mut self, p: PlayerId) {
+        let turn = self.turn;
+        let most = self.players_rules(p, crate::script::op::players_rule::NORMAL_SUMMONS).into_iter().max().unwrap_or(1);
+        let used = &mut self.lasting.sigils.normal_uses[p];
+        *used = if used.0 == turn { (turn, used.1 + 1) } else { (turn, 1) };
+        if used.1 >= most {
+            self.players[p].normal_summoned_this_turn = true;
+        }
+    }
+
+    /// The turn of `p`'s next Standby Phase to end after now, or the one
+    /// after it if theirs is going on (Seal of the Sun).
+    pub(super) fn standby_after(&self, p: PlayerId) -> u32 {
+        match (self.turn_player == p, self.phase) {
+            (true, Phase::Draw) => self.turn,
+            (true, _) => self.turn + 2,
+            _ => self.turn + 1,
+        }
+    }
+
+    /// The monster at `r` isn't destroyed by card effects till a Standby
+    /// Phase ends (Seal of the Sun).
+    pub(super) fn sealed(&self, r: CardRef) -> bool {
+        let until = self.field_card(r).filter(|_| r.loc == Location::Monster).and_then(|f| f.effect_proof_until);
+        until.is_some_and(|t| self.turn < t || self.turn == t && matches!(self.phase, Phase::Draw | Phase::Standby))
+    }
+
+    /// The monster at `r` attacks with its DEF: from face-up Defense
+    /// Position, by a sigil (Shield Bash).
+    pub(super) fn attacks_with_def(&self, r: CardRef) -> bool {
+        self.players.iter().any(|p| !p.sigils.is_empty())
+            && self.field_card(r).is_some_and(|f| f.position == Position::FaceUpDefense)
+            && self.sigil_rule(rule::ATTACKS_WITH_DEF, r)
+    }
+
+    /// What the attacker at `r` battles with: its ATK, or its DEF.
+    pub(super) fn attack_value(&self, r: CardRef) -> i32 {
+        if self.attacks_with_def(r) { self.def(r) } else { self.atk(r) }
     }
 
     pub(super) fn unaffected(&self, r: CardRef) -> bool {

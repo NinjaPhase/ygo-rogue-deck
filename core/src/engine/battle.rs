@@ -574,7 +574,7 @@ impl Duel {
         {
             let (a_ref, d_ref) = (CardRef::monster(tp, attacker), CardRef::monster(op, z));
             if self.field_card(d_ref).is_some_and(|f| !f.position.is_attack())
-                && self.def(d_ref) > self.atk(a_ref)
+                && self.def(d_ref) > self.attack_value(a_ref)
                 && let Some((at, _)) = self.live_rules(rule::DESTROY_WEAKER_ATTACKERS).into_iter().find(|&(at, pred)| self.script_pred_on(at, pred, d_ref))
             {
                 // Its card's effect (Malice Doll of Demise).
@@ -900,7 +900,7 @@ impl Duel {
         if !self.in_attacking_position(a_ref) {
             return None;
         }
-        let atk = self.atk(a_ref);
+        let atk = self.attack_value(a_ref);
         let mut out = BattleOutcome::default();
         let zone = match target {
             AttackTarget::Direct => {

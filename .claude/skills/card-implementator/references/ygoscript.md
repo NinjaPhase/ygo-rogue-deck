@@ -721,6 +721,29 @@ curse frailty {
   `negate(trap)` in the same list (rule `no-more-spells-or-traps`).
 - `no_traps_on_normal_summon(<filter>)`: no Trap can be activated until the
   chain after the Normal Summon ends (Tactical Espionage).
+- `unaffected_by_opponents_monsters(<filter>)`: by the effects of the
+  opponent's monsters only (Level Up Chain).
+- `negates_own_monster_effects()`: each monster effect its player activates,
+  from anywhere, is negated as it resolves. For the face-up ones' other
+  effects add `negate_effects(monster & controlled)`, which doesn't stop
+  activations; `negate(...)` would (rule `iron-silence`).
+- **Attacks:**
+  - `attack_in_defense_with_def(<filter>)`: those in face-up Defense Position
+    can attack, and battle with their DEF (Shield Bash).
+  - `one_more_attack(<filter>)`: 1 attack more than they have, however many
+    copies (Berserker's Pact).
+  - `must_attack(<filter>)` from a sigil holds for every attack a monster
+    still has. `must_conduct_battle_phase()`: they can't skip it, a monster or
+    not (rule `berserkers-pact`).
+  - `cannot_attack(normal_summoned_this_turn & controlled)`: Normal Summoned
+    this turn; not Set, Flip or Special Summoned (Conscription Drum).
+- **Normal Summons:**
+  - `summon_or_set_without_tributing(<filter>)`: of monsters in the hand
+    (`owned & level >= 5`); not those that take 3 Tributes by their own text
+    (rule `no-tributes-needed`; Anime Rule #3).
+    `normal_summon_without_tributing(...)` doesn't let them be Set.
+  - `normal_summons_per_turn(2)`: that many Normal Summons or Sets each turn,
+    in any mix; the highest counts, copies don't add up (Conscription Drum).
 - **Effects that trigger** work as described below.
 - **Effects you activate** work as described at the end of this section.
 - **The opening hand, the hand size limit and the draws** (rules
@@ -839,6 +862,14 @@ curse frailty {
     `count(card, $user.field_zone) == 0`.
   - `activate_field_spell(<card>)`: that Field Spell is activated from the
     Deck, on a chain of its own (Heavenly Court).
+  - `add_copy_from_outside(<cards>)`: a copy of each, from outside the Duel,
+    goes to your hand (Echo Glass).
+  - `effect_proof_until_standby_phase_ends(<monsters>)`: card effects don't
+    destroy them until the end of your next Standby Phase (Seal of the Sun).
+  - `union_equip(<Union>, <monster>)` also takes a Union monster from the hand
+    or Deck. `lists_name_of($event.card)`, in a filter: cards whose `lists:`
+    has that card (`monster & union & lists_name_of($event.card)`; Union
+    Buster).
   - `shuffle_in_from_outside(parasite_paracide, $opp)`: 1 of that card, from
     outside the Duel, goes into that player's Deck.
   - `add_guardian_and_its_card($user)`: Guardian's Armory only.

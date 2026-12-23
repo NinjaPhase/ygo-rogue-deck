@@ -146,20 +146,22 @@ impl Duel {
     /// The turn player has a face-up monster that must attack (Berserk
     /// Gorilla): they enter their Battle Phase if they can.
     pub(super) fn must_enter_battle(&self, p: PlayerId) -> bool {
-        self.turn > 1 && !self.battle_phase_banned(p) && !self.live_rules(rule::MUST_ATTACK).is_empty() && (0..MONSTER_ZONES).any(|z| self.must_attack_rule(CardRef::monster(p, z)))
+        self.turn > 1
+            && !self.battle_phase_banned(p)
+            && (self.has_players_rule(p, crate::script::op::players_rule::MUST_BATTLE) || !self.live_rules(rule::MUST_ATTACK).is_empty() && (0..MONSTER_ZONES).any(|z| self.must_attack_rule(CardRef::monster(p, z))))
     }
 
     fn must_attack_rule(&self, r: CardRef) -> bool {
-        self.field_card(r).is_some_and(|f| f.position == Position::FaceUpAttack) && self.rule_on(rule::MUST_ATTACK, r)
+        self.field_card(r).is_some_and(|f| f.position.is_face_up()) && self.in_attacking_position(r) && self.rule_on(rule::MUST_ATTACK, r)
     }
 
     /// A monster of the turn player's must still attack this Battle Phase,
-    /// and can.
+    /// and can: with each of its attacks, if a sigil says so (as upstream).
     pub(super) fn attack_owed(&self) -> bool {
         !self.live_rules(rule::MUST_ATTACK).is_empty()
             && (0..MONSTER_ZONES).any(|z| {
                 let r = CardRef::monster(self.turn_player, z);
-                self.must_attack_rule(r) && self.field_card(r).is_some_and(|m| m.attacks_this_turn == 0) && self.may_attack(r) && !self.attack_targets(z).is_empty()
+                self.must_attack_rule(r) && (self.field_card(r).is_some_and(|m| m.attacks_this_turn == 0) || self.sigil_rule(rule::MUST_ATTACK, r)) && self.may_attack(r) && !self.attack_targets(z).is_empty()
             })
     }
 

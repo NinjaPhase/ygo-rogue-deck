@@ -50,6 +50,7 @@ impl Duel {
     pub(crate) fn survives_effect(&self, r: CardRef, p: PlayerId, id: CardId) -> bool {
         self.unaffected(r)
             || self.spell_trap_immune(r, p, id)
+            || self.sealed(r)
             || self.card(id).is_some_and(|c| matches!(c.kind, CardKind::Spell | CardKind::Trap)) && self.opponents_sigil_rule(rule::OPPONENT_SPELL_TRAP_PROOF, r, p)
             || self.rule_on(rule::EFFECT_DESTROY_PROOF, r)
             || self.turn_rule(rule::EFFECT_DESTROY_PROOF, r)
@@ -60,7 +61,7 @@ impl Duel {
     /// The monster in the hand at `r` is Normal Summoned with no Tributes,
     /// as a card or sigil makes it (Shadow of Anubis's Level 4).
     pub(crate) fn needs_no_tributes(&self, r: CardRef) -> bool {
-        self.level_of(r) <= 4 || self.sigil_rule(rule::NO_TRIBUTES_FOR, r)
+        self.level_of(r) <= 4 || self.usual_tributes(r) == 0 || self.sigil_rule(rule::NO_TRIBUTES_FOR, r)
     }
 
     /// The id in the sigil list of the sigil or curse whose card is `id`,

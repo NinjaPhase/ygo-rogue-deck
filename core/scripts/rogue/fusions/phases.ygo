@@ -31,3 +31,27 @@ sigil sun_gods_ascension {
         resolve: [ gain_lp($user, 1000 * count(face_up & race == DIVINE_BEAST, $user.monster_zone)) ];
     }
 }
+
+sigil jar_of_greed {
+    effect {
+        label: "During your first Standby Phase: Draw 1 card.";
+        condition: [ during($user.standby_phase), first_standby_phase() ];
+        limit: once_per_duel;
+        resolve: [ draw($user, 1) ];
+    }
+}
+
+sigil eye_of_the_typhoon {
+    effect {
+        label: "Once per turn, during your opponent's End Phase: You can target 1 Spell/Trap your opponent controls; destroy it, then look at all face-down monsters your opponent controls. They stay face-down, and their FLIP effects do not activate.";
+        condition: [ during($opp.end_phase) ];
+        optional: true;
+        prompt: "Destroy 1 Spell/Trap your opponent controls?";
+        limit: once_per_turn;
+        resolve: [
+            target(spell | trap, 1, $opp.field, 1),
+            destroy($target.1),
+            look(all(face_down, $opp.monster_zone))
+        ];
+    }
+}

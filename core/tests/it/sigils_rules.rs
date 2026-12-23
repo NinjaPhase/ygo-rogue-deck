@@ -289,7 +289,7 @@ fn barbarians_rage_makes_both_players_attack() {
         let mut d = duel_with(mine, theirs, &[]);
         place(&mut d, 0, 0, SILVER_FANG, ATT);
         place(&mut d, 1, 0, BEWD, DEF);
-        assert!(!d.legal_actions().contains(&Action::EndTurn));
+        assert!(!d.legal_actions().contains(&Action::ToEndPhase));
         to_phase(&mut d, Phase::Battle);
         assert!(!d.legal_actions().contains(&Action::NextPhase), "it must attack");
         attack_monster(&mut d, 0, 0);

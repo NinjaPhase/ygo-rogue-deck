@@ -24,3 +24,28 @@ sigil vampires_feast {
         resolve: [ gain_lp($user, 200) ];
     }
 }
+
+sigil pack_of_tyrants {
+    effect {
+        label: "Dinosaur monsters you control gain 600 ATK.";
+        continuous: [ boost(race == DINOSAUR & controlled, 600, 0) ];
+    }
+    effect {
+        label: "If a Dinosaur monster you control destroys an opponent's monster by battle: You can Special Summon 1 Level 4 or lower Dinosaur monster from your hand.";
+        condition: [
+            when(destroys_by_battle($user.monster_zone)),
+            count(race == DINOSAUR, $event.by) > 0,
+            free_zones($user) > 0,
+            count(monster & race == DINOSAUR & level <= 4 & summonable, $user.hand) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 Level 4 or lower Dinosaur monster from your hand?";
+        resolve: [ special_summon(select(monster & race == DINOSAUR & level <= 4 & summonable, 1, $user.hand)) ];
+    }
+    effect {
+        label: "Once per turn, if a Dinosaur monster you control destroys an opponent's monster by battle: It can make a second attack in a row.";
+        condition: [ when(destroys_by_battle($user.monster_zone)), count(race == DINOSAUR & chain_attackable, $event.by) > 0 ];
+        limit: once_per_turn;
+        resolve: [ attack_again($event.by) ];
+    }
+}

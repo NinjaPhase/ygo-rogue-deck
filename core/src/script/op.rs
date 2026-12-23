@@ -1049,6 +1049,9 @@ pub mod calls {
         // Its name is one of the Fusion Materials written on those cards
         // (Centrifugal Field). Compiled with the filter's card first.
         ("material_listed_on", "cc", 'b'),
+        // One of those cards is in this card's `lists:` (Union Buster's
+        // Union monsters). Compiled with the filter's card first.
+        ("lists_name_of", "cc", 'b'),
         // The lower of two numbers (Infernal Flame Emperor: up to 5, and no
         // more than the Spells/Traps on the field).
         ("lower_of", "ii", 'i'),
@@ -1351,6 +1354,12 @@ pub mod calls {
         // The sigil deals them that much damage, the second number more for
         // each time it did, and what it stopped since (Doomsday Clock).
         ("clock_strikes", "pii", 'n'),
+        // A copy of each of those cards, from outside the Duel, goes to the
+        // user's hand (Echo Glass).
+        ("add_copy_from_outside", "c", 'n'),
+        // Those monsters can't be destroyed by card effects until the end of
+        // the user's next Standby Phase (Seal of the Sun).
+        ("effect_proof_until_standby_phase_ends", "c", 'n'),
         // "Pandemonium" spares this card's player that much LP
         // (`archfiend_upkeep`).
         ("cost_prevented", "i", 'n'),
@@ -1960,6 +1969,20 @@ pub mod rule {
     /// `cannot_be_destroyed_by_opponents_spell_traps(<filter>)`: a sigil's
     /// (Invincible).
     pub const OPPONENT_SPELL_TRAP_PROOF: u16 = 257;
+    /// `attack_in_defense_with_def(<filter>)`: a sigil's; monsters it holds
+    /// for can attack from face-up Defense Position and use their DEF for
+    /// damage calculation (Shield Bash).
+    pub const ATTACKS_WITH_DEF: u16 = 258;
+    /// `summon_or_set_without_tributing(<filter>)`: a sigil's; monsters in
+    /// the hand it holds for need no Tribute for a Normal Summon or Set
+    /// (Anime Rule #3).
+    pub const NO_TRIBUTES_NEEDED: u16 = 259;
+    /// `unaffected_by_opponents_monsters(<filter>)`: a sigil's; by its
+    /// player's opponent's monster effects (Level Up Chain).
+    pub const OPPONENT_MONSTER_IMMUNE: u16 = 260;
+    /// `one_more_attack(<filter>)`: a sigil's; 1 more attack each Battle
+    /// Phase than those monsters have (Berserker's Pact).
+    pub const ONE_MORE_ATTACK: u16 = 261;
     /// `can_attack_when_summoned(<filter>)`: a sigil's; monsters it holds
     /// for can attack the turn they are Summoned, though their own effect
     /// says they can't (Toon Kingdom).
@@ -2136,6 +2159,10 @@ pub mod rule {
         ("unaffected_by_opponents_spell_traps", OPPONENT_SPELL_TRAP_IMMUNE),
         ("cannot_be_targeted_by_opponents_spell_traps", OPPONENT_SPELL_TRAP_UNTARGETABLE),
         ("cannot_be_destroyed_by_opponents_spell_traps", OPPONENT_SPELL_TRAP_PROOF),
+        ("attack_in_defense_with_def", ATTACKS_WITH_DEF),
+        ("summon_or_set_without_tributing", NO_TRIBUTES_NEEDED),
+        ("unaffected_by_opponents_monsters", OPPONENT_MONSTER_IMMUNE),
+        ("one_more_attack", ONE_MORE_ATTACK),
         ("can_attack_when_summoned", ATTACKS_WHEN_SUMMONED),
         ("level_four_in_hand", LEVEL_FOUR_IN_HAND),
         ("battle_damage_doubled_with", BATTLE_DAMAGE_DOUBLED_WITH),
@@ -2680,8 +2707,16 @@ pub mod players_rule {
     pub const NEGATES_SPELLS: i32 = 17;
     /// And every Trap effect (Traps No More).
     pub const NEGATES_TRAPS: i32 = 18;
+    /// They must conduct their Battle Phase, if able (Berserker's Pact).
+    pub const MUST_BATTLE: i32 = 19;
+    /// The monster effects they activate, from anywhere, are negated as they
+    /// resolve (Iron Silence).
+    pub const NEGATES_OWN_MONSTERS: i32 = 20;
+    /// That many Normal Summons or Sets each turn (Conscription Drum).
+    pub const NORMAL_SUMMONS: i32 = 21;
     /// Those written `name(n)`.
-    pub const NAMES: [(&str, i32); 5] = [
+    pub const NAMES: [(&str, i32); 6] = [
+        ("normal_summons_per_turn", NORMAL_SUMMONS),
         ("opening_hand", OPENING_HAND),
         ("hand_limit", HAND_LIMIT),
         ("hand_limit_change", HAND_LIMIT_CHANGE),
@@ -2689,7 +2724,9 @@ pub mod players_rule {
         ("more_tributes", MORE_TRIBUTES),
     ];
     /// Those written `name()`.
-    pub const PLAIN: [(&str, i32); 9] = [
+    pub const PLAIN: [(&str, i32); 11] = [
+        ("must_conduct_battle_phase", MUST_BATTLE),
+        ("negates_own_monster_effects", NEGATES_OWN_MONSTERS),
         ("cannot_tribute_summon", NO_TRIBUTE_SUMMONS),
         ("cannot_tribute_to_summon", NO_TRIBUTING),
         ("cannot_set_monsters", NO_MONSTER_SETS),
@@ -3378,6 +3415,9 @@ tests! {
     // Sacrifice the Weak).
     YOUR_WEAKEST = "your_weakest",
     YOUR_STRONGEST = "your_strongest",
+    // Normal Summoned this turn, not Set or Flip Summoned, and face-up
+    // since (Conscription Drum).
+    NORMAL_SUMMONED_THIS_TURN = "normal_summoned_this_turn",
 }
 
 /// What a `lists:` entry lists a card for.

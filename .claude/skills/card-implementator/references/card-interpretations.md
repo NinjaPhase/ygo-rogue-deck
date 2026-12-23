@@ -721,12 +721,14 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
   activated starts a chain, and players can respond to it like any other
   effect. Its stat boosts and lasting rules just apply, with no chain.
   (user) The exceptions below don't.
-- `sigils-without-a-chain` - These 10 use no chain, as in the old engine.
+- `sigils-without-a-chain` - These 11 use no chain, as in the old engine.
   Eight are a Summon you perform, like a monster's own summoning procedure,
   so the Summon itself can be negated: Spirit Sanctuary, Oblivion Fusion
   Destruction, Unbound Rite, Fusion Time, Spiritual Retribution, Silent Rite,
   Soul Fusion and Guardian's Call. The other two are Agents of Heaven (as you
   activate a Field Spell) and the curse Ojamagic (Standby Phase). (user)
+  The eleventh is Seal of the Sun: it also applies to the Egyptian Gods, whose
+  Normal Summon nothing can answer. As upstream. (for review)
   A declaration as the Duel starts uses none either (rule
   `sigils-declare-as-the-duel-starts`).
 - `sigil-trigger-order` - Effects that trigger at the same time, sigils' and
@@ -1082,5 +1084,43 @@ How sigils and curses behave in a Duel. "Sigil" below means both.
 - `gaias-bulwark` - In the opponent's Battle Phase you may change one of their
   monsters, a face-down one too, to Attack Position; only their
   monsters must attack. As upstream. (for review)
+- `iron-silence` - Your monsters' effects can still be activated, and their
+  costs paid; they are negated as they resolve, from the hand, Deck and GY too
+  (Sangan). As upstream. (for review)
+- `shield-bash` - Only face-up Defense Position monsters attack. One that loses
+  is destroyed, as an attacker is, and its player takes the difference.
+  As upstream. (for review)
+- `conscription-drum` - Two Normal Summons or Sets each turn; a second copy
+  adds none. A Set monster you Flip Summon can attack. As upstream.
+  (for review)
+- `no-tributes-needed` - Anime Rule #3, Duelist Kingdom Rules. Tributes can't be
+  given either. Monsters that take 3 by their own text (Obelisk, Victory
+  Dragon) still take 3: unlike Tribute-Free, upstream leaves their own
+  procedure as it is. Only a face-up Field Spell of your own counts.
+  (for review)
+- `berserkers-pact` - One attack more than the monster would have; copies don't
+  add up. Every attack must be made if it can be. The Battle Phase must be
+  conducted, a monster or not. As upstream. (for review)
+- `stars-aligned` - Face-down monsters on your field count with their Level. As
+  upstream. (for review)
+- `echo-glass` - The copy comes from outside the Duel. A Level 5 or higher
+  monster or a Token doesn't use it up; when several are Summoned at the same
+  time you pick one. As upstream. (for review)
+- `seal-of-the-sun` - For a Divine-Beast Summoned in your own Standby Phase or
+  later in your turn, until the end of your next turn's Standby Phase. It
+  ends when the monster leaves the field or is turned face-down. As upstream.
+  (for review)
+- `territory-and-apex-predator` - The loss stays while the monster is face-up,
+  whatever becomes of the Beasts. The Beasts are counted as the monster is
+  Summoned. Apex Predator's LP are only for the monsters it weakened, and only
+  when a Beast destroys one, not a Beast-Warrior. As upstream. (for review)
+- `cyclone-crown` - No limit: each Normal or Flip Summon of a WIND monster
+  returns a card. The attack can be made direct only while your one monster is
+  the WIND monster attacked, face-up. As upstream. (for review)
+- `pack-of-tyrants` - The Special Summon has no limit; the second attack in a row
+  is once per turn, and isn't optional to gain. As upstream. (for review)
+- `union-buster` - Not optional: with a Union that lists the monster in your hand
+  or Deck and a free Spell & Trap Zone, you pick one of them. It is
+  equipped as by its own effect. As upstream. (for review)
 - `curses-follow-the-sigil-rules` - Curses follow every rule here. When both
   change the same number, the sigils apply first, then the curses. (user)

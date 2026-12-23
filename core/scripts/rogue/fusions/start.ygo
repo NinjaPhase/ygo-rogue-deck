@@ -282,3 +282,46 @@ sigil grandmasters_scroll {
         resolve: [ special_summon(select(monster & archetype("Ninja") & summonable & other_name_than_destroyed, 1, $user.hand | $user.graveyard), position = set) ];
     }
 }
+
+sigil duelist_kingdom_rules {
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have a Field Spell in your Deck: Add 1 of them to your hand at random.";
+        condition: [ during(($user | $opp).standby_phase), count(field & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(field & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "While you control a face-up Field Spell, monsters you control gain ATK/DEF equal to 30% of their original ATK/DEF.";
+        continuous: [
+            boost(controlled, 1, 0, per = count(face_up, $user.field_zone) * (outer.original_atk * 3 / 10)),
+            boost(controlled, 0, 1, per = count(face_up, $user.field_zone) * (outer.original_def * 3 / 10))
+        ];
+    }
+    effect {
+        label: "You can Normal Summon or Set Level 5 or higher monsters without Tributing.";
+        continuous: [ summon_or_set_without_tributing(owned & level >= 5) ];
+    }
+}
+
+sigil level_up_chain {
+    effect {
+        label: "\"LV\" monsters you control gain 500 ATK.";
+        continuous: [ boost(archetype("LV") & controlled, 500, 0) ];
+    }
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have a Level 1–4 \"LV\" monster in your Deck: Add 1 of them to your hand at random.";
+        condition: [ during(($user | $opp).standby_phase), count(monster & archetype("LV") & level <= 4 & addable, $user.deck) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_to_hand(random(monster & archetype("LV") & level <= 4 & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Once per Duel, during either player's Standby Phase, if you have \"Level Up!\" in your Deck: Add it to your hand. (This applies to all Level Up Chain sigils.)";
+        condition: [ during(($user | $opp).standby_phase), count(name == level_up & addable, $user.deck) > 0 ];
+        limit: once_per_duel_by_name;
+        resolve: [ add_to_hand(random(name == level_up & addable, 1, $user.deck)), shuffle_deck($user) ];
+    }
+    effect {
+        label: "Your \"LV\" monsters are unaffected by your opponent's monster effects.";
+        continuous: [ unaffected_by_opponents_monsters(face_up & monster & archetype("LV") & controlled) ];
+    }
+}

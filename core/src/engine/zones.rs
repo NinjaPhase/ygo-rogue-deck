@@ -28,7 +28,7 @@ impl Duel {
         let Some(me) = self.tracked(r) else { return false };
         let (source, targets) = self.effect_link.clone().unwrap_or_default();
         // Aegis of the Ocean Dragon Lord: for the rest of the turn.
-        if self.rule_on(rule::EFFECT_DESTROY_PROOF, r) || self.turn_rule(rule::EFFECT_DESTROY_PROOF, r) {
+        if self.rule_on(rule::EFFECT_DESTROY_PROOF, r) || self.turn_rule(rule::EFFECT_DESTROY_PROOF, r) || self.sealed(r) {
             return true;
         }
         if targets.contains(&me) && self.rule_on(rule::TARGETED_DESTROY_PROOF, r) {

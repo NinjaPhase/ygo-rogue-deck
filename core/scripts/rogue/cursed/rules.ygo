@@ -32,3 +32,62 @@ sigil barbarians_rage {
         continuous: [ must_attack(attack_position & controlled) ];
     }
 }
+
+sigil iron_silence {
+    effect {
+        label: "Monsters you control gain 600 ATK/DEF.";
+        continuous: [ boost(controlled, 600, 600) ];
+    }
+    effect {
+        label: "Their effects are negated. Negate all your monsters' activated effects everywhere.";
+        continuous: [ negate_effects(monster & controlled), negates_own_monster_effects() ];
+    }
+}
+
+sigil shield_bash {
+    effect {
+        label: "Defense Position monsters you control can attack, using their DEF for damage calculation.";
+        continuous: [ attack_in_defense_with_def(face_up & controlled) ];
+    }
+    effect {
+        label: "Attack Position monsters you control cannot attack.";
+        continuous: [ cannot_attack(attack_position & controlled) ];
+    }
+}
+
+sigil conscription_drum {
+    effect {
+        label: "You can Normal Summon or Set 1 additional monster each turn.";
+        continuous: [ normal_summons_per_turn(2) ];
+    }
+    effect {
+        label: "Monsters you control cannot attack the turn they are Normal Summoned.";
+        continuous: [ cannot_attack(normal_summoned_this_turn & controlled) ];
+    }
+}
+
+sigil anime_rule_3 {
+    effect {
+        label: "You can Normal Summon or Set Level 5 or higher monsters without Tributing.";
+        continuous: [ summon_or_set_without_tributing(owned & level >= 5) ];
+    }
+    effect {
+        label: "Monsters you control lose 1000 ATK and DEF unless you control a face-up Field Spell.";
+        continuous: [ boost(controlled, -1000, -1000, while = count(face_up, $user.field_zone) == 0) ];
+    }
+}
+
+sigil berserkers_pact {
+    effect {
+        label: "Monsters you control can make 1 more attack during each Battle Phase than they otherwise could.";
+        continuous: [ one_more_attack(face_up & controlled) ];
+    }
+    effect {
+        label: "You cannot Set monsters or Special Summon them in Defense Position.";
+        continuous: [ cannot_set_monsters(), cannot_summon_in_defense() ];
+    }
+    effect {
+        label: "Monsters you control must attack, if able. You must conduct your Battle Phase, if able.";
+        continuous: [ must_attack(controlled), must_conduct_battle_phase() ];
+    }
+}

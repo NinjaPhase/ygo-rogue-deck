@@ -32,10 +32,14 @@ const ON_FIELD: &[u16] = &[
     rule::NO_ATTACK_TARGET,
     rule::CONTROL_LOCKED,
     rule::MUST_ATTACK,
+    rule::ATTACKS_WITH_DEF,
+    rule::OPPONENT_MONSTER_IMMUNE,
+    rule::ONE_MORE_ATTACK,
+    rule::CANNOT_ATTACK,
 ];
 
 /// Those about a monster in the hand.
-const IN_HAND: &[u16] = &[rule::LEVEL_FOUR_IN_HAND, rule::ADDITIONAL_NORMAL_SUMMON, rule::NO_TRIBUTES_FOR, rule::ONE_LESS_TRIBUTE];
+const IN_HAND: &[u16] = &[rule::LEVEL_FOUR_IN_HAND, rule::ADDITIONAL_NORMAL_SUMMON, rule::NO_TRIBUTES_FOR, rule::ONE_LESS_TRIBUTE, rule::NO_TRIBUTES_NEEDED];
 
 /// What a monster is: ATK, DEF, Level, Types, Attributes, names, archetypes.
 type Is = (i32, i32, u8, Vec<String>, Vec<String>, Vec<CardId>, Option<Vec<String>>);
@@ -115,7 +119,12 @@ impl Duel {
             for (i, id) in self.players[p].sigils.iter().map(|c| c.id).enumerate() {
                 let at = CardRef::sigil(p, i);
                 let effects = self.card(id).into_iter().flat_map(|c| c.effects.iter().enumerate());
-                let holds = |c: &Continuous| matches!(*c, Continuous::Rule { kind, pred } if kinds.contains(&kind) && self.script_pred_on(at, pred, r));
+                let holds = |c: &Continuous| match *c {
+                    Continuous::Rule { kind, pred } => kinds.contains(&kind) && self.script_pred_on(at, pred, r),
+                    // `cannot_attack(<filter>)`.
+                    Continuous::CannotAttackIf { who, pred } => kinds.contains(&rule::CANNOT_ATTACK) && players_for(who, p).contains(&r.player) && self.script_pred_on(at, pred, r),
+                    _ => false,
+                };
                 if effects.into_iter().any(|(k, e)| e.continuous.iter().any(holds) && !(e.limited() && self.sigil_used(at, k))) {
                     out.push(id);
                 }

@@ -55,6 +55,8 @@ pub(super) struct SigilState {
     /// The monsters Summoned at the same time, for each Summon this turn a
     /// sigil heard (`$event.cards`).
     pub(super) summons: Vec<Vec<Tracked>>,
+    /// The Normal Summons and Sets each player used in which turn.
+    pub(super) normal_uses: [(u32, i32); 2],
     /// The names of the monsters destroyed, in which step and whose.
     pub(super) destroyed: Vec<(u32, PlayerId, CardId)>,
     /// The links already heard.
@@ -327,7 +329,9 @@ impl Duel {
 
     /// Monsters were summoned at the same time: once for each effect, for
     /// the first of them it answers. `bits`: how (`op::summon`).
-    pub(super) fn sigils_hear_summon(&mut self, group: &[(CardRef, CardId)], bits: u16) {
+    /// `answered`: whether effects can answer it; if not (the Egyptian Gods),
+    /// only those with no chain apply (Seal of the Sun).
+    pub(super) fn sigils_hear_summon(&mut self, group: &[(CardRef, CardId)], bits: u16, answered: bool) {
         if self.players.iter().all(|p| p.sigils.is_empty()) {
             self.lasting.sigils.how.clear();
             return;
@@ -348,6 +352,7 @@ impl Duel {
             }
         }
         self.lasting.sigils.how.clear();
+        all.retain(|t| answered || matches!(t, Todo::Unchained(_)));
         self.sigils_trigger(all);
     }
 

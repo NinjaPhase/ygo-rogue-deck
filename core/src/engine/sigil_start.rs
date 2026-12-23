@@ -10,7 +10,7 @@ use crate::script::op::{players_rule, rule, summon_rule};
 impl Duel {
     /// The numbers `p`'s sigils and curses give for `kind`
     /// (`op::players_rule`).
-    fn players_rules(&self, p: PlayerId, kind: i32) -> Vec<i32> {
+    pub(super) fn players_rules(&self, p: PlayerId, kind: i32) -> Vec<i32> {
         self.sigil_effects(p)
             .filter_map(|(_, c)| match *c {
                 Continuous::PlayersRule { kind: k, n } if k == kind => Some(n),

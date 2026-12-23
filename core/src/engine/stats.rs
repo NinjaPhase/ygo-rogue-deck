@@ -467,6 +467,9 @@ impl Duel {
             // Tribute Free: 1 less, however many copies (as upstream).
             return (n >> 8) as usize - self.tributes_off(r).min(1);
         }
+        if r.loc == Location::Hand && self.sigil_rule(rule::NO_TRIBUTES_NEEDED, r) {
+            return 0;
+        }
         let n: usize = match self.level_of(r) {
             0..=4 => 0,
             5 | 6 => 1,
@@ -1056,7 +1059,7 @@ impl Duel {
         self.field_card(r).is_some_and(|m| {
             m.position.is_attack()
                 || m.position == Position::FaceUpDefense
-                    && self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::AttackInDefense)
+                    && (self.attacks_with_def(r) || self.continuous().into_iter().any(|(_, at, c)| at == r && c == Continuous::AttackInDefense))
         })
     }
 
@@ -1221,6 +1224,8 @@ impl Duel {
             // Gray Wing: twice this turn. Tyrant Dragon: twice while the
             // opponent controls a monster.
             .max(if self.can_attack_twice(r) { 2 } else { 1 })
+            // Berserker's Pact: 1 more, however many copies.
+            + i32::from(self.sigil_rule(rule::ONE_MORE_ATTACK, r))
     }
 
     fn can_attack_twice(&self, r: CardRef) -> bool {

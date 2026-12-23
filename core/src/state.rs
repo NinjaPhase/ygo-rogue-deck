@@ -162,6 +162,14 @@ pub struct FieldCard {
     /// (Blue-Eyes Radiance).
     #[serde(default)]
     pub unaffected_until: Option<u32>,
+    /// Not destroyed by card effects until the end of that turn's Standby
+    /// Phase (Seal of the Sun).
+    #[serde(default)]
+    pub effect_proof_until: Option<u32>,
+    /// The turn it was Normal Summoned in, not Set, while it stays face-up
+    /// (Conscription Drum).
+    #[serde(default)]
+    pub normal_turn: Option<u32>,
     /// Counters each removed instead of it being destroyed by another
     /// card's effect (Magic Reflector).
     #[serde(default)]
@@ -540,6 +548,8 @@ impl FieldCard {
             name_turn: None,
             treated_as: Vec::new(),
             unaffected_until: None,
+            effect_proof_until: None,
+            normal_turn: None,
             shields: 0,
             negated_turn: None,
             kept_until: None,
@@ -633,6 +643,8 @@ impl FieldCard {
         self.name_turn = None;
         self.treated_as.clear();
         self.unaffected_until = None;
+        self.effect_proof_until = None;
+        self.normal_turn = None;
         self.shields = 0;
         self.pinned.clear();
         self.desert.clear();

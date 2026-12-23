@@ -93,3 +93,49 @@ sigil the_divine_knowledge_from_agents {
         ];
     }
 }
+
+sigil seal_of_the_sun {
+    effect {
+        label: "Each time a Divine-Beast monster is Summoned to your field, it cannot be destroyed by card effects until the end of your next Standby Phase.";
+        condition: [ when(summoned($user, NORMAL | FLIP | SPECIAL)), count(face_up & race == DIVINE_BEAST, $event.cards) > 0 ];
+        maintenance: true;
+        resolve: [ effect_proof_until_standby_phase_ends(all(face_up & race == DIVINE_BEAST, $event.cards)) ];
+    }
+}
+
+sigil echo_glass {
+    effect {
+        label: "Once per Duel, the first time your opponent Normal, Flip, or Special Summons a face-up Level 4 or lower monster (not a Token): Add a copy of it to your hand.";
+        condition: [ when(summoned($opp, NORMAL | FLIP | SPECIAL)), count(face_up & level <= 4 & !token, $event.cards) > 0 ];
+        limit: once_per_duel;
+        resolve: [ add_copy_from_outside(select(face_up & level <= 4 & !token, 1, $event.cards)) ];
+    }
+}
+
+sigil territory {
+    effect {
+        label: "While you control 2 or more face-up Beast monsters, each monster your opponent Normal or Special Summons loses 500 ATK/DEF.";
+        condition: [
+            when(summoned($opp, NORMAL | SPECIAL)),
+            count(face_up, $event.cards) > 0,
+            count(face_up & race == BEAST, $user.monster_zone) >= 2
+        ];
+        resolve: [ boost(all(face_up, $event.cards), -500, -500, until = face_up) ];
+    }
+}
+
+sigil gate_calling {
+    effect {
+        label: "Once per turn, when you Tribute Summon or Special Summon \"Sanga of the Thunder\", \"Kazejin\" or \"Suijin\": You can Special Summon one of the other two from your hand.";
+        condition: [
+            when(summoned($user, TRIBUTE | SPECIAL)),
+            count(face_up & (name == sanga_of_the_thunder | name == kazejin | name == suijin), $event.card) > 0,
+            free_zones($user) > 0,
+            count((name == sanga_of_the_thunder | name == kazejin | name == suijin) & name != $event.card.name & summonable, $user.hand) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon one of the other two from your hand?";
+        limit: once_per_turn;
+        resolve: [ special_summon(select((name == sanga_of_the_thunder | name == kazejin | name == suijin) & name != $event.card.name & summonable, 1, $user.hand)) ];
+    }
+}

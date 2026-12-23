@@ -164,3 +164,43 @@ sigil quiet_library {
         resolve: [ gain_lp($user, 250) ];
     }
 }
+
+sigil waning_star {
+    effect {
+        label: "Once per turn, at the start of your Standby Phase: Reduce the Level of 1 random Level 2 or higher monster in your hand by 1 until the end of this turn.";
+        condition: [ during($user.standby_phase), count(monster & level >= 2, $user.hand) > 0 ];
+        limit: once_per_turn;
+        resolve: [ keep(random(monster & level >= 2, 1, $user.hand), 1), set_level_this_turn($out.1, $out.1.level - 1) ];
+    }
+}
+
+sigil stars_aligned {
+    effect {
+        label: "Once per turn, during your End Phase, if you have at least 1 monster in your GY and all monsters in your GY and on your field have the same Level: You can Special Summon 1 monster of that Level from your hand.";
+        condition: [
+            during($user.end_phase),
+            count(monster, $user.graveyard) > 0,
+            free_zones($user) > 0,
+            min(level, monster, $user.graveyard | $user.monster_zone) > 0,
+            min(level, monster, $user.graveyard | $user.monster_zone) == max(level, monster, $user.graveyard | $user.monster_zone),
+            count(monster & level == max(level, monster, $user.graveyard) & summonable, $user.hand) > 0
+        ];
+        optional: true;
+        prompt: "Special Summon 1 monster of that Level from your hand?";
+        limit: once_per_turn;
+        resolve: [
+            count(monster, $user.graveyard) > 0,
+            min(level, monster, $user.graveyard | $user.monster_zone) == max(level, monster, $user.graveyard | $user.monster_zone),
+            special_summon(select(monster & level == max(level, monster, $user.graveyard) & summonable, 1, $user.hand))
+        ];
+    }
+}
+
+sigil mind_reader {
+    effect {
+        label: "Once per turn, at the start of your Standby Phase, look at 1 Set card your opponent controls. It stays Set.";
+        condition: [ during($user.standby_phase), count(face_down, $opp.field) > 0 ];
+        limit: once_per_turn;
+        resolve: [ look(select(face_down, 1, $opp.field)) ];
+    }
+}

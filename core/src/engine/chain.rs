@@ -733,7 +733,7 @@ impl Duel {
                 || self.lasting.negated_monsters.contains(&(link.player, self.turn)) && self.card(link.card).is_some_and(|c| c.is_monster());
             // Two Freeds: only the first to resolve replaces the draw.
             let draw_used = link.trigger == Trigger::NormalDraw && self.normal_draw_used.replace(self.turn) == Some(self.turn);
-            let mut stopped = link.negated || negated || draw_used || self.activations_negated(link.card) || self.targeting_negated(&link, ev);
+            let mut stopped = link.negated || negated || draw_used || self.activations_negated(&link) || self.targeting_negated(&link, ev);
             if !stopped {
                 match self.archfiend_roll(&link, ev) {
                     Some(hit) => stopped = hit,
@@ -1226,11 +1226,12 @@ impl Duel {
         }
         if !set && let Some(m) = self.players[tp].monsters[zone].as_mut() {
             m.summoned_normally = Some(self.turn);
+            m.normal_turn = Some(self.turn);
         }
         // A summon an effect allows doesn't use it up (ygopro's
         // `Duel.Summon(tp, tc, true, nil)`).
         if counts {
-            self.players[tp].normal_summoned_this_turn = true;
+            self.use_normal_summon(tp);
         }
         self.note_normal_summon(tp);
         // A Normal Summon (a Set isn't a Summon) counts for Dark Magic
@@ -1323,6 +1324,7 @@ impl Duel {
             .flatten();
         if let Some(own) = unanswered {
             self.summon_triggers.clear();
+            self.sigils_hear_summon(&group, crate::script::op::summon::NORMAL, false);
             let (r, card) = group[0];
             self.lasting.own_chain = None;
             if own == 1 {
@@ -1383,7 +1385,7 @@ impl Duel {
                 }
             }
         }
-        self.sigils_hear_summon(&group, bit);
+        self.sigils_hear_summon(&group, bit, true);
         self.summon_group = if group.len() > 1 { group.iter().map(|&(r, _)| r).collect() } else { Vec::new() };
         // Eagle Eye: no Trap Card answers a Normal Summon of it.
         self.lasting.summon_trap_lock = (kind == SummonKind::Normal)

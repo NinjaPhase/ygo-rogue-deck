@@ -330,6 +330,7 @@ impl Duel {
             card_test::ITS_CARD_IS_FACE_UP => self.card_at(r).is_some_and(|id| self.summon_rule(id, crate::script::op::summon_rule::CONTROL_FACE_UP).is_some() && !self.needs_face_up_card(env.me, id)),
             card_test::HELD_STRONGEST => env.this.and_then(|t| self.field_card(t)).is_some_and(|f| self.tracked(r).is_some_and(|t| f.strongest.contains(&t))),
             card_test::YOUR_WEAKEST => self.weakest_of(env.me, false) == Some(r),
+            card_test::NORMAL_SUMMONED_THIS_TURN => r.loc == Location::Monster && self.field_card(r).is_some_and(|f| f.normal_turn == Some(self.turn)),
             card_test::YOUR_STRONGEST => self.weakest_of(env.me, true) == Some(r),
             card_test::GIFT_UNUSED => self.field_card(r).is_some_and(|f| r.loc == Location::Monster && !f.used_turn.contains(&(GIFT, self.turn))),
             card_test::COUNTER_TRAP => data.is_some_and(|c| c.kind == CardKind::Trap && c.subtypes.contains(&Subtype::Counter)),
@@ -424,6 +425,13 @@ impl Duel {
                 let listed = it.first().and_then(|&r| self.card_seen(r)).and_then(name).is_some_and(|n| {
                     by.iter().filter_map(|&r| self.card_seen(r)).filter_map(|id| self.db.script(id)).any(|s| s.lists.iter().any(|&(c, _)| name(c as CardId).as_ref() == Some(&n)))
                 });
+                Value::Int(listed as i32)
+            }
+            "lists_name_of" => {
+                let of = as_cards(st.stack.pop());
+                let it = as_cards(st.stack.pop());
+                let names: Vec<String> = of.iter().flat_map(|&r| self.names_of(r)).map(|id| self.name_key(id)).collect();
+                let listed = it.first().and_then(|&r| self.card_seen(r)).and_then(|id| self.db.script(id)).is_some_and(|s| s.lists.iter().any(|&(c, _)| names.contains(&self.name_key(c as CardId))));
                 Value::Int(listed as i32)
             }
             "material_listed_on" => {
@@ -673,6 +681,7 @@ impl Duel {
         let given = match name {
             "piercing_while_face_up" | "battle_proof_while_face_up" => Some((0, u32::MAX)),
             "cannot_attack_this_turn" => Some((0, turn)),
+            "effect_proof_until_standby_phase_ends" => Some((0, self.standby_after(me))),
             "unaffected_until_opponents_turn_ends" => Some((0, if self.turn_player == me { turn + 1 } else { turn + 2 })),
             "copy_monster" => Some((1, u32::MAX)),
             "copy_monster_this_turn" | "become_monster_this_turn" => Some((1, turn)),
@@ -775,6 +784,22 @@ impl Duel {
             "add_guardian_and_its_card" => {
                 for p in as_players(st.stack.pop()) {
                     self.add_guardian_and_its_card(p, ev);
+                }
+            }
+            "add_copy_from_outside" => {
+                let ids: Vec<CardId> = as_cards(st.stack.pop()).into_iter().filter_map(|r| self.card_at(r)).collect();
+                for card in ids {
+                    if self.put_in_hand(me, crate::pile::Card::fresh(card), ev) && !self.card(card).is_some_and(|c| c.is_extra_deck()) {
+                        ev.push(Event::AddedToHand { player: me, card });
+                    }
+                }
+            }
+            "effect_proof_until_standby_phase_ends" => {
+                let until = self.standby_after(me);
+                for r in as_cards(st.stack.pop()) {
+                    if let Some(m) = self.field_card_mut(r).filter(|m| r.loc == Location::Monster && m.position.is_face_up()) {
+                        m.effect_proof_until = Some(until);
+                    }
                 }
             }
             "clock_strikes" => {
@@ -1025,8 +1050,9 @@ impl Duel {
                     m.gemini = true;
                     m.summoned_turn = Some(turn);
                     m.summoned_normally = Some(turn);
+                    m.normal_turn = Some(turn);
                     let card = m.card;
-                    self.players[p].normal_summoned_this_turn = true;
+                    self.use_normal_summon(p);
                     self.players[p].summoned_this_turn = true;
                     self.note_normal_summon(p);
                     self.spawned.push(Todo::WouldSummon { r, card, kind: SummonKind::Normal });
@@ -1542,13 +1568,17 @@ impl Duel {
     /// equipped to the monster at `host` (`how`: by its own effect, or as
     /// Union Rider's). A host gone, or no zone for it: it goes to the GY.
     fn union_equip(&mut self, what: CardRef, host: Option<CardRef>, how: u8, me: PlayerId, ev: &mut Vec<Event>) {
-        if what.loc != Location::Monster || self.field_card(what).is_none() {
+        // From the hand or Deck: Union Buster.
+        let elsewhere = matches!(what.loc, Location::Hand | Location::Deck) && self.card_at(what).is_some();
+        if !elsewhere && (what.loc != Location::Monster || self.field_card(what).is_none()) {
             return;
         }
         let used = self.field_card(what).and_then(|f| f.union_used);
         let host_is = host.filter(|&h| h != what && h.loc == Location::Monster && self.field_card(h).is_some_and(|m| m.position.is_face_up())).and_then(|h| self.tracked(h));
         let (Some(host_is), Some(zone)) = (host_is, self.players[me].free_spell_trap_zone()) else {
-            self.send_to_grave(what, ev);
+            if !elsewhere {
+                self.send_to_grave(what, ev);
+            }
             return;
         };
         let owner = self.owner_of(what);

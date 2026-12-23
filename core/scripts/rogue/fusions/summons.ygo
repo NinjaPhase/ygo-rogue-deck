@@ -87,3 +87,83 @@ sigil agents_of_heaven {
         continuous: [ unaffected_by_opponents_spell_traps(controlled & monster & archetype("Agent") & on_field(name == the_sanctuary_in_the_sky)) ];
     }
 }
+
+sigil apex_predator {
+    effect {
+        label: "Beast and Beast-Warrior monsters you control gain 500 ATK.";
+        continuous: [ boost((race == BEAST | race == BEAST_WARRIOR) & controlled, 500, 0) ];
+    }
+    effect {
+        label: "While you control a face-up Beast monster, each monster your opponent Normal or Special Summons loses 800 ATK/DEF.";
+        condition: [
+            when(summoned($opp, NORMAL | SPECIAL)),
+            count(face_up, $event.cards) > 0,
+            count(face_up & race == BEAST, $user.monster_zone) > 0
+        ];
+        resolve: [
+            mark(all(face_up, $event.cards)),
+            boost(all(face_up, $event.cards), -800, -800, until = face_up)
+        ];
+    }
+    effect {
+        label: "Once per turn, if a Beast monster you control destroys one of those monsters by battle: Gain LP equal to its original ATK.";
+        condition: [
+            when(destroys_by_battle($user.monster_zone)),
+            count(race == BEAST, $event.by) > 0,
+            marked($event.card),
+            $event.amount > 0
+        ];
+        limit: once_per_turn;
+        resolve: [ gain_lp($user, $event.amount) ];
+    }
+}
+
+sigil cyclone_crown {
+    effect {
+        label: "WIND monsters you control gain 400 ATK.";
+        continuous: [ boost(attribute == WIND & controlled, 400, 0) ];
+    }
+    effect {
+        label: "Each time you Normal or Flip Summon a WIND monster: You can target 1 card your opponent controls; return it to the hand.";
+        condition: [ when(summoned($user, NORMAL | FLIP)), count(face_up & attribute == WIND, $event.card) > 0 ];
+        optional: true;
+        prompt: "Return 1 card your opponent controls to the hand?";
+        resolve: [
+            target(card, 1, $opp.field, 1),
+            return_to_hand($target.1)
+        ];
+    }
+    effect {
+        label: "When an opponent's monster declares an attack on a WIND monster you control, while it is the only monster you control: You can make that attack a direct attack.";
+        condition: [
+            when(attack_declared($opp)),
+            count(face_up & attribute == WIND, $event.by) > 0,
+            count(monster, $user.monster_zone) == 1
+        ];
+        optional: true;
+        prompt: "Make that attack a direct attack?";
+        resolve: [ make_direct_attack() ];
+    }
+}
+
+sigil union_buster {
+    effect {
+        label: "Monsters you control gain 400 ATK for each monster equipped to them.";
+        continuous: [ boost(controlled, 400, 0, per = count(all(monster, equips_of(outer)))) ];
+    }
+    effect {
+        label: "When you Normal Summon a monster whose name is listed on a Union monster in your hand or Deck: Equip 1 of those Union monsters to that monster.";
+        condition: [
+            when(summoned($user, NORMAL)),
+            count(face_up, $event.card) > 0,
+            free_spell_trap_zones($user) > 0,
+            count(monster & union & lists_name_of($event.card), $user.hand | $user.deck) > 0
+        ];
+        resolve: [
+            count(face_up & on_field, $event.card) > 0,
+            free_spell_trap_zones($user) > 0,
+            union_equip(select(monster & union & lists_name_of($event.card), 1, $user.hand | $user.deck, select = true), $event.card),
+            shuffle_deck($user)
+        ];
+    }
+}

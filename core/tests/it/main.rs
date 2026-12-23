@@ -34,6 +34,7 @@ mod sigils_dark_magician;
 mod sigils_luck;
 mod sigils_limits;
 mod sigils_shown;
+mod sigils_drawbacks;
 mod sigils_rules;
 mod sigils_start;
 mod sigils_curses;
